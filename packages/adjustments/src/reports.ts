@@ -49,9 +49,10 @@ export interface AdjustmentTally {
 }
 
 export interface ReasonTally extends AdjustmentTally {
-  reasonId: string;
+  /** Null on the one group of charge-keeping cancels given no reason. */
+  reasonId: string | null;
   /** The name the reason's most recent row in the range recorded. */
-  reasonName: string;
+  reasonName: string | null;
   /** Who asked for this reason, and how often; a guest's request is in `guestRequests`. */
   requesters: (PersonRef & { count: number })[];
   guestRequests: number;
@@ -104,8 +105,9 @@ export interface AdjustmentEntry {
   stage: AdjustmentStage | null;
   /** The stage group the report's totals count this row under. */
   stageGroup: AdjustmentStageGroup;
-  reasonId: string;
-  reasonName: string;
+  /** Both null on a charge-keeping cancel given no reason. */
+  reasonId: string | null;
+  reasonName: string | null;
   note: string | null;
   lineName: string | null;
   /** The bill line this adjusted; null on a discount on the whole bill. The rows a comp or
@@ -185,7 +187,7 @@ function emptyTally(): AdjustmentTally {
 interface Tallied {
   action: AdjustmentAction;
   stage: AdjustmentStage | null;
-  reasonId: string;
+  reasonId: string | null;
   reduction: Decimal;
   nominalValue: Decimal;
   requestedBy: string;
@@ -205,7 +207,7 @@ function add(tally: AdjustmentTally, row: Tallied): void {
 interface Accumulator extends AdjustmentTally {
   byAction: Record<AdjustmentAction, AdjustmentTally>;
   byStage: Record<AdjustmentStageGroup, AdjustmentTally>;
-  byReason: Map<string, ReasonAccumulator>;
+  byReason: Map<string | null, ReasonAccumulator>;
 }
 
 interface ReasonAccumulator extends AdjustmentTally {
@@ -258,7 +260,7 @@ function countedPeople(
 
 function totalsOf(
   acc: Accumulator,
-  reasonNames: Map<string, string>,
+  reasonNames: Map<string | null, string | null>,
   ref: (personId: string) => PersonRef,
 ): AdjustmentTotals {
   const byReason = [...acc.byReason].map(
@@ -271,12 +273,15 @@ function totalsOf(
       approvers: countedPeople(approvers, ref),
     }),
   );
-  byReason.sort(
-    (a, b) =>
+  byReason.sort((a, b) => {
+    if (a.reasonId === null || b.reasonId === null) return a.reasonId === null ? 1 : -1;
+    // A row with a reason id holds its name too (`adjustments_reason_ck`).
+    return (
       compareDecimal(b.reduction, a.reduction) ||
-      a.reasonName.localeCompare(b.reasonName) ||
-      a.reasonId.localeCompare(b.reasonId),
-  );
+      a.reasonName!.localeCompare(b.reasonName!) ||
+      a.reasonId.localeCompare(b.reasonId)
+    );
+  });
   return {
     count: acc.count,
     reduction: acc.reduction,
@@ -302,7 +307,7 @@ async function readReportRows(tx: Transaction, window: SQL) {
       action: adjustments.action,
       stage: adjustments.stage,
       reasonId: adjustments.reasonId,
-      newestReasonName: sql<string>`first_value(${adjustments.reasonName}) over (
+      newestReasonName: sql<string | null>`first_value(${adjustments.reasonName}) over (
         partition by ${adjustments.reasonId}
         order by ${adjustments.createdAt} desc, ${adjustments.id} desc)`,
       reduction: adjustments.reduction,
@@ -472,7 +477,7 @@ export async function computeAdjustmentReport(
   };
 
   for (const { creditedTo, sales } of credited) credit(creditedTo, sales);
-  const reasonNames = new Map<string, string>();
+  const reasonNames = new Map<string | null, string | null>();
   for (const row of rows) {
     reasonNames.set(row.reasonId, row.newestReasonName);
     tallyRow(overall, row);

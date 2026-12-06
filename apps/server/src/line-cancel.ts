@@ -407,12 +407,15 @@ export async function cancelItem(
         );
         invoice = await policy.completeAdjustment?.(bill!.id);
       } else {
-        if (typeof ask.reasonId !== "string" || ask.reasonId.trim().length === 0)
-          throw invalid("reasonId");
-        const reason = await findAdjustmentReason(tx, ask.reasonId);
-        if (reason.kind !== "void") throw new AppError("adjustment.action_not_allowed", {});
-        if (reason.noteRequired && (ask.note ?? "").trim().length === 0)
-          throw new AppError("adjustment.note_required", {});
+        let reason = null;
+        if (ask.reasonId !== undefined) {
+          if (typeof ask.reasonId !== "string" || ask.reasonId.trim().length === 0)
+            throw invalid("reasonId");
+          reason = await findAdjustmentReason(tx, ask.reasonId);
+          if (reason.kind !== "void") throw new AppError("adjustment.action_not_allowed", {});
+          if (reason.noteRequired && (ask.note ?? "").trim().length === 0)
+            throw new AppError("adjustment.note_required", {});
+        }
         const [actor] = await tx
           .select({ locale: persons.locale })
           .from(persons)
@@ -501,11 +504,14 @@ export async function cancelItem(
               stage: cancelled.stage,
             },
             quantity: thousandthsToDecimal(cancelled.removed),
-            reason: {
-              id: reason.id,
-              name: reasonNameIn(reason, actor.locale, policy.venueLocale),
-              policy: policySnapshotOf(reason, { maxBillComp: null }),
-            },
+            reason:
+              reason === null
+                ? null
+                : {
+                    id: reason.id,
+                    name: reasonNameIn(reason, actor.locale, policy.venueLocale),
+                    policy: policySnapshotOf(reason, { maxBillComp: null }),
+                  },
             action: "cancel",
             percentBp: null,
             beforeAmount: value,

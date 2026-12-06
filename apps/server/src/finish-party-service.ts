@@ -182,6 +182,7 @@ async function finish(
       item.preparationStarted === undefined
     )
       throw invalid("preparationStarted");
+    if (item.reasonId === undefined) throw invalid("reasonId");
   }
   const byBill = new Map<string, { dish: (typeof remaining)[number]["line"]; off: number }[]>();
   for (const { line, quantity } of remaining) {

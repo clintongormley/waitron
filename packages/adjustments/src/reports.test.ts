@@ -131,7 +131,8 @@ async function line(
 
 interface Ask {
   bill: string;
-  reason: AdjustmentReason;
+  /** Null for a charge-keeping cancel given no reason. */
+  reason: AdjustmentReason | null;
   /** The reason's name as the row snapshots it. */
   reasonName: string;
   action: AdjustmentAction;
@@ -181,11 +182,14 @@ async function adjust(ask: Ask): Promise<string> {
                 stage: ask.line.stage,
               },
         quantity: ask.line === undefined ? null : lineQuantity,
-        reason: {
-          id: ask.reason.id,
-          name: ask.reasonName,
-          policy: policySnapshotOf(ask.reason, { maxBillComp: null }),
-        },
+        reason:
+          ask.reason === null
+            ? null
+            : {
+                id: ask.reason.id,
+                name: ask.reasonName,
+                policy: policySnapshotOf(ask.reason, { maxBillComp: null }),
+              },
         action: ask.action,
         percentBp: ask.percentBp ?? null,
         beforeAmount: decimal(ask.before),
@@ -1174,6 +1178,61 @@ describe("stages, reasons and guests", () => {
       },
     ]);
     expect((await entries()).map((row) => row.reasonName)).toEqual(["Complaint (es)", "Complaint"]);
+  });
+
+  it("tallies cancels given no reason as one group with no id and no name, after the named reasons", async () => {
+    const alex = await person("Alex");
+    const reason = await seedReason(db);
+    const wrongTable = await seedReason(db);
+    const visit = await bill();
+    const base = { bill: visit.id, by: alex, at: "2026-09-15T19:00:00.000Z" };
+    const keptCancel = {
+      action: "cancel" as const,
+      before: "9.00",
+      after: "9.00",
+      nominal: "9.00",
+      chargeKept: true,
+    };
+    const dish = { name: "Steak", list: "9.00", creditedTo: alex, stage: "fired" as const };
+    await adjust({
+      ...base,
+      reason,
+      reasonName: "House",
+      action: "comp",
+      line: { name: "Coffee", list: "1.50", creditedTo: alex, stage: "served" },
+      before: "1.50",
+      after: "0.00",
+      nominal: "1.50",
+    });
+    await adjust({
+      ...base,
+      ...keptCancel,
+      reason: wrongTable,
+      reasonName: "Wrong table",
+      line: dish,
+    });
+    await adjust({ ...base, ...keptCancel, reason: null, reasonName: "", line: dish });
+    await adjust({
+      ...base,
+      ...keptCancel,
+      reason: null,
+      reasonName: "",
+      line: dish,
+      at: "2026-09-15T19:30:00.000Z",
+    });
+
+    const read = await report();
+
+    expect(read.overall.byReason.map((row) => [row.reasonName, row.count])).toEqual([
+      ["House", 1],
+      ["Wrong table", 1],
+      [null, 2],
+    ]);
+    expect(read.overall.byReason[2]).toMatchObject({ reasonId: null, reasonName: null });
+    expect(personRow(read, alex).byReason.at(-1)).toMatchObject({ reasonId: null, count: 2 });
+    const [newest] = await entries();
+    expect(newest).toMatchObject({ action: "cancel", reasonId: null, reasonName: null });
+    expect((await page({ reasonId: reason.id })).entries).toHaveLength(1);
   });
 
   it("names a reason by the row with the larger id when its two newest rows share a time", async () => {

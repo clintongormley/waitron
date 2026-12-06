@@ -74,7 +74,8 @@ interface Row {
   before: number;
   after: number;
   nominal: number;
-  reason: string;
+  /** Null for a charge-keeping cancel given no reason. */
+  reason: string | null;
   chargeKept: boolean;
   preparationStarted: boolean | null;
   requestedBy: string;
@@ -94,17 +95,20 @@ async function insertRow(db: Database, row: Row): Promise<void> {
     lineQuantity: row.line === null ? null : row.line.quantity + 1000,
     lineListUnitPrice: row.line === null ? null : row.nominal,
     creditedTo: null,
-    reasonId: randomUUID(),
+    reasonId: row.reason === null ? null : randomUUID(),
     reasonName: row.reason,
-    policySnapshot: {
-      kind: "comp",
-      actions: [row.action],
-      maxPercentBp: null,
-      maxAmount: null,
-      maxBillComp: null,
+    policySnapshot:
+      row.reason === null
+        ? null
+        : {
+            kind: "comp",
+            actions: [row.action],
+            maxPercentBp: null,
+            maxAmount: null,
+            maxBillComp: null,
 
-      noteRequired: false,
-    },
+            noteRequired: false,
+          },
     action: row.action,
     quantity: row.line?.quantity ?? null,
     percentBp: row.percentBp,
@@ -389,6 +393,34 @@ describe("ADJUSTMENTS_PERSONAL_DATA", () => {
       chargeKept: false,
       preparationStarted: true,
       yourPart: ["requested", "approved"],
+    });
+  });
+
+  it("gives a charge-keeping cancel with no reason a null reason", async () => {
+    const orders = await seedFixture();
+    await insertRow(suite.db, {
+      id: "00000000-0000-4000-8000-000000000008",
+      createdAt: "2026-10-07T18:30:00.000Z",
+      workingOrderId: orders[43],
+      action: "cancel",
+      line: { name: "Olive bread", quantity: 1000, stage: "fired" },
+      percentBp: null,
+      before: 325,
+      after: 325,
+      nominal: 325,
+      reason: null,
+      chargeKept: true,
+      preparationStarted: false,
+      requestedBy: LUIS,
+      approvedBy: null,
+      note: "",
+    });
+    const parsed = JSON.parse(await fileOf(LUIS)) as { entries: unknown[] };
+    expect(parsed.entries.at(-1)).toMatchObject({
+      action: "cancel",
+      item: "Olive bread",
+      reason: null,
+      chargeKept: true,
     });
   });
 

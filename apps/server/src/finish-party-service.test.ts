@@ -27,7 +27,7 @@ import { seedWorkingOrder } from "@waitron/db/testing/seed.js";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { kitchenTicketWords } from "./i18n/kitchen-ticket.js";
 import { readBillEditState } from "./bill-editing.js";
-import { readPartyFinishReadiness } from "./finish-party-service.js";
+import { finishPartyService, readPartyFinishReadiness } from "./finish-party-service.js";
 import { saveDraft } from "./order-drafts.js";
 import { finishTable } from "./party-close.js";
 import { listStationQueue } from "./working-order-station-queue.js";
@@ -246,10 +246,53 @@ describe("finishing paid food service", () => {
     expect(await snapshot(p)).toEqual(before);
   });
 
+  it("refuses a dish cancellation with no reason without cancelling anything", async () => {
+    const p = await fixture();
+    const body = await confirm(p);
+    delete (body.cancellations[1] as { reasonId?: string }).reasonId;
+    const before = await snapshot(p);
+    const answer = await post(p, body);
+    expect(answer.status).toBe(400);
+    expect(answer.body).toMatchObject({
+      error: { code: "management.request_invalid", params: { field: "reasonId" } },
+    });
+    expect(await snapshot(p)).toEqual(before);
+  });
+
+  it("refuses a dish cancellation with no reason when called directly, writing nothing", async () => {
+    const p = await fixture();
+    const body = await confirm(p);
+    delete (body.cancellations[1] as { reasonId?: string }).reasonId;
+    const before = await snapshot(p);
+    await expect(
+      inTx(venue, (tx) =>
+        finishPartyService(tx, venue.cfg, {
+          ...body,
+          partyId: p.partyId,
+          operatorId: venue.staffId,
+          admission: testTradingAdmission(),
+        }),
+      ),
+    ).rejects.toMatchObject({ code: "management.request_invalid", params: { field: "reasonId" } });
+    expect(await snapshot(p)).toEqual(before);
+  });
+
   it("keeps the outstanding bill refusal ahead of the food confirmation", async () => {
     const p = await fixture(false);
     const before = await snapshot(p);
     expect(await post(p, await confirm(p))).toMatchObject({
+      status: 409,
+      body: { error: { code: "party.bill_outstanding" } },
+    });
+    expect(await snapshot(p)).toEqual(before);
+  });
+
+  it("keeps the outstanding bill refusal ahead of a dish cancellation's missing reason", async () => {
+    const p = await fixture(false);
+    const body = await confirm(p);
+    delete (body.cancellations[1] as { reasonId?: string }).reasonId;
+    const before = await snapshot(p);
+    expect(await post(p, body)).toMatchObject({
       status: 409,
       body: { error: { code: "party.bill_outstanding" } },
     });

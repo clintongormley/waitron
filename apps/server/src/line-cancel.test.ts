@@ -476,19 +476,35 @@ describe("Cancel item service command", () => {
     expect(await snapshot(order)).toEqual(after);
   });
 
-  it.each([undefined, "", " "])(
-    "requires a reason for a charged cancellation (%j)",
-    async (reasonId) => {
-      const order = await fixture();
-      await startExtra(order);
-      const before = await snapshot(order);
-      await expect(cancel(order, { ...(await askFor(order)), reasonId })).rejects.toMatchObject({
-        code: "management.request_invalid",
-        params: { field: "reasonId" },
-      });
-      expect(await snapshot(order)).toEqual(before);
-    },
-  );
+  it("records a charged cancellation with no reason as three empty reason columns", async () => {
+    const order = await fixture();
+    await startExtra(order);
+    const before = await snapshot(order);
+    await cancel(order, { ...(await askFor(order)), reasonId: undefined });
+    const after = await snapshot(order);
+    expect(after.lines).toEqual(before.lines);
+    expect(after.adjustments).toHaveLength(1);
+    expect(after.adjustments[0]).toMatchObject({
+      action: "cancel",
+      chargeKept: true,
+      reasonId: null,
+      reasonName: null,
+      policySnapshot: null,
+      note: null,
+    });
+    expect(after.cancellations).toMatchObject([{ quantity: 2000, wasStarted: true }]);
+  });
+
+  it.each(["", " "])("requires a reason for a charged cancellation (%j)", async (reasonId) => {
+    const order = await fixture();
+    await startExtra(order);
+    const before = await snapshot(order);
+    await expect(cancel(order, { ...(await askFor(order)), reasonId })).rejects.toMatchObject({
+      code: "management.request_invalid",
+      params: { field: "reasonId" },
+    });
+    expect(await snapshot(order)).toEqual(before);
+  });
 
   it.each(["not-found", "deleted", "wrong-action", "note"] as const)(
     "refuses an invalid charged cancellation reason (%s) without changing service or money",

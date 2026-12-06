@@ -2171,6 +2171,8 @@ for (const locale of ["en", "es"] as const) {
         row.shared_from_bill_name = null;
         row.shared_from_percent_bp = null;
       }
+      for (const name of ["reason_id", "reason_name", "policy_snapshot"])
+        adjustmentRows.columns.find((column) => column.name === name)!.notnull = 0;
       const draftLines = expected[phase].tables.order_draft_lines!;
       draftLines.columns.splice(
         draftLines.columns.findIndex((column) => column.name === "draft_id") + 1,
