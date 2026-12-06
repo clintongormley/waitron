@@ -141,7 +141,7 @@ describe("the receipt screen's top bar", () => {
     }
   });
 
-  it("runs the full width of a phone for a full invoice found from a bill, which the paid ticket keeps inset", async () => {
+  it("spans the width of the box the receipt screen is mounted in on a 390 px phone for a full invoice found from a bill, while a paid ticket keeps its side padding", async () => {
     const width = window.innerWidth;
     const height = window.innerHeight;
     await page.viewport(390, 844);
@@ -197,7 +197,7 @@ describe("the receipt screen's paper", () => {
   );
 
   it.each(["light", "dark"] as const)(
-    "sets the paper a space in from a phone's sides, with the rows under it reaching a little past its edges (%s)",
+    "sets the paper a space in from the receipt screen's sides on a phone, with the rows under it reaching a little past its edges (%s)",
     async (theme) => {
       await pageAt(390, 844);
       try {

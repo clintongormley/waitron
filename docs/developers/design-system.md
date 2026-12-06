@@ -7840,29 +7840,29 @@ screens use the same two-layer **More** in their bottom bar. Their page-level Ba
 with their headings. The screen behind a drill is inert. On handhelds, Find a bill shows
 the operator’s table shortcuts beside More. Back from a table opened there returns to Find a bill.
 
-A finished sale opened from Find a bill, or from another screen, fills the screen as frame `bf` 1
-draws it (`apps/till/src/screens/till-receipt-screen.ts`). Its top bar says **Find a bill** on
+A finished sale opened from Find a bill, or from another screen, opens on the receipt screen of
+frame `bf` 1 (`apps/till/src/screens/till-receipt-screen.ts`). Its top bar says **Find a bill** on
 Back (**Back** when it returns to another screen), heads the screen with the receipt number and,
 when a Find a bill row opened it, puts that row's place, time and person under the number. The
 receipt sits on a paper card: `--wt-color-surface`, a 1 px `--wt-color-border` line,
 `--wt-radius-sm` corners, `--wt-shadow-1`, `--wt-font-family-mono` at 12.5 px
-(`(3 × --wt-font-size-sm + --wt-font-size-md) / 4`) on 1.5 lines, and dashed rules between its parts. The line saying how a full invoice went sits above the card; the
-other card machine's facts, a full invoice's delivery state, the receipt's email action and email
-state, and the note naming what took lines off the receipt keep their usual look under it. The
-receipt's print status ("Printing completed.", **Check print status**) shows once Print again is
-pressed, or from the start when the print failed or its status could not be read. A foot holds action rows reaching `--wt-space-1`
-past the card's edges: **Print again** (`printer`, hinting this device's receipt printer; on a
-device that may choose printers it opens the printer choices at the end of the receipt and scrolls
-them into view),
-**Make it a full invoice** (`page`, "for a company") or **Open the full invoice** (`page`), and
-**Refund** (`undo`, hinting "up to" what is left on every way the receipt was paid, tips included,
-once that read answers). The hint is display only: the box still sets the refund's limit. The
-printer choices and the print status are as wide as the rows and line up with them. On a phone
-held sideways (`LANDSCAPE_PHONE`) the rows stand in a column at the right, beside the receipt,
-under the full-width top bar, so the receipt keeps most of the screen's height. The band above the
-top bar and beside the screen is the till frame's page padding, as on Find a bill, which opens it;
-it stays for now, and a follow-up removes it from every screen opened over the till at once. Within `PHONE_WIDTH` the paper is `--wt-space-4` in from each side of the screen and the
-rows `--wt-space-3`; wider screens cap the paper at the ticket column's width.
+(`(3 × --wt-font-size-sm + --wt-font-size-md) / 4`) on 1.5 lines, and dashed rules between its
+parts. The line saying how a full invoice went sits above the card; the other card machine's facts,
+a full invoice's delivery state, the receipt's email action and email state, and the note naming
+what took lines off the receipt keep their usual look under it. The receipt's print status
+("Printing completed.", **Check print status**) shows once Print again is pressed, or from the
+start when the print failed or its status could not be read. A foot holds action rows reaching
+`--wt-space-1` past the card's edges: **Print again** (`printer`, hinting this device's receipt
+printer; on a device that may choose printers it opens the printer choices at the end of the
+receipt and scrolls them into view), **Make it a full invoice** (`page`, "for a company") or
+**Open the full invoice** (`page`), and **Refund** (`undo`, hinting "up to" what is left on every
+way the receipt was paid, tips included, once that read answers). The hint is display only: the box
+still sets the refund's limit. The printer choices and the print status are as wide as the rows and
+line up with them. On a phone held sideways (`LANDSCAPE_PHONE`) the rows stand in a column at the
+right, beside the receipt, under the full-width top bar, so the receipt keeps most of the screen's
+height. The band above the top bar is the till frame's page padding, as on Find a bill, which opens
+it. Within `PHONE_WIDTH` the paper is `--wt-space-4` in from each side of the receipt screen and
+the rows `--wt-space-3`; wider screens cap the paper at the ticket column's width.
 
 **Kitchen screens** in the chooser lists the available Pass, Pass display or prep stations when
 the device and profile permit them. When there is work, a green pill shows how many dishes the pass
