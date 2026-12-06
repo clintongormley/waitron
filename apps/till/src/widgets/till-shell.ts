@@ -157,6 +157,7 @@ export class TillShell extends LitElement {
   @property({ type: Boolean }) showCounter = true;
   @property({ attribute: false }) counterFloorContext?: CounterFloorContext;
   @property({ attribute: false }) floorKitchenRows: readonly FloorKitchenRow[] = [];
+  @property({ attribute: false }) allowedZoneCount?: number;
   @property({ attribute: false }) floorKitchenOpen = false;
   @property({ attribute: false }) drillMenu = false;
   /** The drill's screen has its own top bar: the drill box reaches the window's top and sides and

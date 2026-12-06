@@ -15680,6 +15680,7 @@ export class TillApp extends LitElement {
                               this.#onTabSelect("floor");
                             });
                           }}
+                          .allowedZoneCount=${this.deviceZoneSelection?.zones.length}
                           .floorKitchenRows=${floorKitchenRows(this.profileKitchenScreen, this.#affordanceList, this.#kitchenEntryCounts.counts)}
                           .floorKitchenOpen=${this.drill?.fromFloorChooser ?? false}
                           .drillMenu=${!signingIn && this.drill !== undefined && this.drill.kind !== "table-order"}

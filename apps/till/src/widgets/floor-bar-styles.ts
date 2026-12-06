@@ -173,6 +173,17 @@ export const floorBarStyles = css`
     background: var(--wt-color-surface);
     border-block-start: 1px solid var(--wt-color-border);
   }
+  .floor-zone-name {
+    align-self: center;
+    min-width: 0;
+    padding-inline-start: calc(var(--wt-space-4) - var(--wt-space-3));
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+    font-size: var(--wt-font-size-md);
+    font-weight: var(--wt-font-weight-bold);
+    color: var(--wt-color-text);
+  }
   [data-drill-controls] > .floor-bar {
     grid-template-columns: minmax(0, 1fr) auto;
   }
@@ -198,6 +209,10 @@ export const floorBarStyles = css`
 
     :is([data-counter-controls], [data-wide-floor-controls]) .floor-bar .operator {
       align-self: center;
+    }
+
+    .floor-zone-name {
+      padding-inline-start: 0;
     }
   }
   .floor-bar::after {

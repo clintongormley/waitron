@@ -1,0 +1,103 @@
+import { afterEach, expect, it } from "vitest";
+import { page } from "vitest/browser";
+import { cleanupWidgets, mountWidget } from "./test-helpers.js";
+import type { TillShell } from "./till-shell.js";
+import type { CounterFloorContext, FloorKitchenRow } from "./floor-bar.js";
+import { currentLocale, setLocale } from "../i18n/t.js";
+import "./till-shell.js";
+
+const locale = currentLocale();
+const { innerWidth: width, innerHeight: height } = window;
+afterEach(async () => {
+  cleanupWidgets();
+  setLocale(locale);
+  await page.viewport(width, height);
+});
+
+const deli = { id: "deli", name: "Mostrador de charcutería" };
+
+async function counterBar(
+  options: {
+    counterZones?: readonly { id: string; name: string }[];
+    allowedZoneCount?: number;
+    floorKitchenRows?: readonly FloorKitchenRow[];
+    counterFloorContext?: CounterFloorContext;
+  } = {},
+) {
+  const { counterZones = [deli], floorKitchenRows = [] } = options;
+  const allowedZoneCount = "allowedZoneCount" in options ? options.allowedZoneCount : 1;
+  setLocale("es-ES");
+  await page.viewport(390, 844);
+  const { el } = await mountWidget<TillShell>("till-shell", {
+    formFactor: "phone-portrait",
+    activeScreen: "counter",
+    operatorName: "Ana",
+    counterZones,
+    selectedCounterZoneId: counterZones[0]!.id,
+    allowedZoneCount,
+    floorKitchenRows,
+    counterFloorContext: options.counterFloorContext,
+  });
+  await el.updateComplete;
+  return el.shadowRoot!.querySelector<HTMLElement>("[data-floor-bar]")!;
+}
+
+it("names the device's only zone as plain bar text where the zone button was", async () => {
+  const bar = await counterBar();
+  expect(bar.querySelector("[data-floor-zone-chooser]")).toBeNull();
+  const name = bar.querySelector<HTMLElement>("[data-floor-zone-name]")!;
+  expect(name.textContent!.trim()).toBe(deli.name);
+  expect(name.querySelector("button, wt-button, wt-icon, [aria-hidden]")).toBeNull();
+  expect(name.textContent).not.toContain("⌃");
+  const look = getComputedStyle(name);
+  expect(look.fontSize).toBe("14px");
+  expect(look.fontWeight).toBe(
+    getComputedStyle(bar).getPropertyValue("--wt-font-weight-bold").trim(),
+  );
+  expect(look.color).toBe(getComputedStyle(bar).color);
+  expect(look.backgroundColor).toBe("rgba(0, 0, 0, 0)");
+  expect(look.borderStyle).toBe("none");
+  const words = document.createRange();
+  words.selectNodeContents(name);
+  expect(words.getBoundingClientRect().left - bar.getBoundingClientRect().left).toBe(16);
+  const menu = bar.querySelector<HTMLElement>("[data-test=more-menu]")!;
+  expect(menu).not.toBeNull();
+  expect(menu.getBoundingClientRect().left - name.getBoundingClientRect().right).toBe(8);
+});
+
+it("cuts a long only zone's name on one line and keeps the bar's height", async () => {
+  const twoZones = await counterBar({ counterZones: [deli, { id: "bar", name: "Bar" }] });
+  const buttonBarHeight = twoZones.getBoundingClientRect().height;
+  cleanupWidgets();
+  const bar = await counterBar({
+    counterZones: [{ id: "deli", name: "Mostrador de charcutería y quesos de la casa del pueblo" }],
+  });
+  expect(bar.getBoundingClientRect().height).toBe(buttonBarHeight);
+  const name = bar.querySelector<HTMLElement>("[data-floor-zone-name]")!;
+  const look = getComputedStyle(name);
+  expect(look.whiteSpace).toBe("nowrap");
+  expect(look.textOverflow).toBe("ellipsis");
+  expect(name.scrollWidth).toBeGreaterThan(name.clientWidth);
+  expect(name.getBoundingClientRect().height).toBeLessThan(24);
+});
+
+it.each([
+  ["two zones", { counterZones: [deli, { id: "bar", name: "Bar" }], allowedZoneCount: 2 }],
+  ["a kitchen screen", { floorKitchenRows: [{ label: "Pase" }] }],
+  [
+    "a dining room shown too",
+    {
+      counterFloorContext: {
+        zones: [{ id: "room", name: "Comedor", displayOrder: 0, closed: false }],
+        tables: [],
+        ready: [],
+      },
+    },
+  ],
+  ["a second zone the device may choose", { allowedZoneCount: 2 }],
+  ["the device's zones not yet read", { allowedZoneCount: undefined }],
+] as const)("keeps the zone button with %s", async (_, options) => {
+  const bar = await counterBar(options);
+  expect(bar.querySelector("[data-floor-zone-chooser]")).not.toBeNull();
+  expect(bar.querySelector("[data-floor-zone-name]")).toBeNull();
+});

@@ -1056,6 +1056,19 @@ it("starts on the Counter floor for a counter-only till and opens the basket fro
   );
 });
 
+it.each([
+  ["names the only zone a device may use as plain text in the Counter bar", [zones[0]!], true],
+  ["keeps the zone button while the device may choose another zone", zones, false],
+] as const)("%s", async (_, allowed, plain) => {
+  const { el } = await mount({ ...selection(["bar"], "bar"), zones: allowed });
+  await vi.waitFor(() =>
+    expect(shell(el).shadowRoot!.querySelector("[data-floor-bar]")).not.toBeNull(),
+  );
+  const bar = shell(el).shadowRoot!.querySelector("[data-floor-bar]")!;
+  expect(bar.querySelector("[data-floor-zone-name]")?.textContent).toBe(plain ? "Bar" : undefined);
+  expect(zoneChooser(el) === null).toBe(plain);
+});
+
 it("loads the two Counter queues once at sign-in and reads no empty table map", async () => {
   const { api } = await mount(selection(["bar", "room"], "bar"));
   await vi.waitFor(() => {
