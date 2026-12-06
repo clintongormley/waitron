@@ -20,7 +20,8 @@ what remains and asks for the next tender. Confirmed final settlement and succes
 issuance, including a settling edit or genuine zero-total completion, open **Receipt / Full
 invoice / None**. Closing the table remains a separate action with its existing service checks.
 
-Each card reader has the saved setting **Prints its own slip automatically**, default **false**.
+Each card reader has the saved setting **Prints its own slip automatically** (labelled **Prints its
+own slip** since 2026-12-06, A1854 Part 5), default **false**.
 True means no Waitron card slip. False offers **Print card slip** at payment, initially unticked.
 This setting describes the reader; Waitron does not control its printer. There is no provider
 print toggle, hardware-control qualification prerequisite, unknown-capability fallback or disabled
