@@ -1242,8 +1242,8 @@ it.each([
   ],
   [
     "box.shutdown_unavailable",
-    "Checked shutdown is unavailable. It requires the main box with Cloud off. It needs saved backups switched on with at least one destination, or a numbered backup key when there are no saved backup settings. Any joined spare must be reachable, and a joined spare and a direct continuous copy cannot both be checked in one shutdown.",
-    "El apagado con comprobación no está disponible. Requiere el servidor principal con Cloud desactivado. Necesita que las copias guardadas estén activadas y tengan al menos un destino, o una clave de copia numerada si no hay ajustes de copia guardados. Debe haber conexión con el servidor de reserva vinculado, si lo hay, y no se pueden comprobar a la vez un servidor de reserva vinculado y una copia continua directa.",
+    "Checked shutdown is unavailable. It requires the main box with Cloud off. It needs saved backups switched on with at least one destination, or a numbered backup key when there are no saved backup settings. If the venue has other boxes, there can only be one, and it must be a joined spare this box can reach. Checked shutdown cannot check a spare and a direct continuous copy together.",
+    "El apagado con comprobación no está disponible. Requiere el servidor principal con Cloud desactivado. Necesita que las copias guardadas estén activadas y tengan al menos un destino, o una clave de copia numerada si no hay ajustes de copia guardados. Si el local tiene otros servidores, solo puede haber uno y tiene que ser un servidor de reserva vinculado y accesible desde este servidor. El apagado con comprobación no puede verificar a la vez un servidor de reserva y una copia continua directa.",
   ],
   [
     "box.shutdown_bucket_unchecked",

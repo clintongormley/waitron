@@ -5276,7 +5276,7 @@ export const en = {
   "box_status.shutdown.failed_destination": "The affected backup destination is {destination}.",
   "box_status.shutdown.retry": "Retry backup",
   "box_status.shutdown.stalled":
-    "The backup upload timed out and work is paused. Waitron can keep waiting only while that backup is still available.",
+    "The backup upload has stalled and work is paused. Waitron can keep waiting until the upload’s time limit runs out.",
   "box_status.shutdown.keep_waiting": "Keep waiting",
   "box_status.shutdown.anyway": "Shut down anyway",
   "box_status.shutdown.anyway_question": "Shut down without making another backup?",
@@ -10720,7 +10720,7 @@ export const es: Record<StringKey, string> = {
     "El destino de copia de seguridad afectado es {destination}.",
   "box_status.shutdown.retry": "Volver a hacer la copia",
   "box_status.shutdown.stalled":
-    "Se agotó el tiempo de espera al enviar la copia de seguridad y el trabajo está en pausa. Waitron solo puede seguir esperando mientras esa copia siga disponible.",
+    "El envío de la copia de seguridad se ha atascado y el trabajo está en pausa. Waitron puede seguir esperando hasta que se agote el tiempo de envío.",
   "box_status.shutdown.keep_waiting": "Seguir esperando",
   "box_status.shutdown.anyway": "Apagar de todos modos",
   "box_status.shutdown.anyway_question": "¿Apagar sin hacer otra copia?",
