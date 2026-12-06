@@ -189,7 +189,7 @@ function placeClear(
   width: number,
   from: MenuPanelPlace | undefined,
 ): MenuPanelPlace | undefined {
-  const over = clear.top - frame.top - gap;
+  const over = Math.min(clear.top - frame.top - gap, last);
   const under = clear.bottom - frame.top + gap;
   const besideEnd = clear.left - frame.left - gap;
   const room = {

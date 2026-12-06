@@ -266,6 +266,19 @@ test.each([
   },
 );
 
+test.each([
+  { height: 200, side: "above", top: 352, bottom: 552, left: 670 },
+  { height: 550, side: "beside", top: 8, bottom: 552, left: 312 },
+] as const)(
+  "ends a $height px panel above the floor's gap, $side a row starting below the floor",
+  async ({ height, left, ...expected }) => {
+    const { row, panel, show } = await rowPlacement(575, 40);
+    expectPlacement(panel, show(height), expected);
+    expect(panel.getBoundingClientRect().left).toBe(left);
+    expectClear(panel, row);
+  },
+);
+
 test("places it as without the row when there is no room beside it either", async () => {
   const { panel, show } = await rowPlacement(200, 100, 100);
   expectPlacement(panel, show(320), { side: "bottom", top: 232, bottom: 552 });
