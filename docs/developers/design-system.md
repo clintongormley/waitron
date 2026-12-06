@@ -8216,7 +8216,9 @@ lines and its summary were read at the revision the cancel's new read names. A r
 lines counts as a changed read only when the bill, read again, lists fewer of the row's dishes, and
 the sheet closes with that message once none of them is left; otherwise the sheet stays as it was
 and says only "Request unsuccessful, please try again." Back on the answers is named for the dish and reopens its More sheet;
-on a later step it goes back one step. The Counter keeps the Cancel item dialog. A row of one dish with no Serve buttons,
+on a later step it goes back one step. The Counter opens the same sheet, headed "Cancel {dish}", with
+no Back on its answers; its amounts are worked out from the Counter's own lines, and shown only where
+the order's discounts were read at those lines' revision. A row of one dish with no Serve buttons,
 because a dish left is held or not released, or because it is wholly served or cancelled but
 charged, shows More alone on the dish's own line, after the price and level with the name's first
 line. Where the box is narrower than 330 px, as on a phone held
@@ -8782,8 +8784,8 @@ Cases: `apps/dashboard/src/screens/box-status-screen.test.ts`, its `box-status-s
 
 ### Counter basket and payment space
 
-A saved Counter row's × removes an unsent dish locally. On a sent dish it opens the existing
-Cancel item dialog, as does the row's Cancel action; confirmation refreshes the saved basket,
+A saved Counter row's × removes an unsent dish locally. On a sent dish it opens the Cancel sheet,
+as does the row's Cancel action; confirmation refreshes the saved basket,
 or, when the cancellation settles the order, opens its receipt and clears the basket.
 Discard opens a held order when its sent dishes still need cancellation. A kept charge stays payable.
 
@@ -8819,7 +8821,7 @@ Quantity, variant, extras and note are staged in that panel together.
 An unchanged Save stays quiet and disabled; the ×, Escape and leaving keep the shared draft
 protection. Sent lines are read-only. A sent, unpaid Counter dish can offer Move to station in that
 panel using its separately checked movement facts. Table draft, group, course and sending controls
-keep their own placement and permissions. A sent dish leaves its bill through Cancel item;
+keep their own placement and permissions. A sent dish leaves its bill through the Cancel sheet;
 Change dish changes its details or increases its count.
 
 On the Counter and the side-by-side table screen, the status row above the menu or selected list

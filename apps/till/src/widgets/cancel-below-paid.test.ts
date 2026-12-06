@@ -3,8 +3,8 @@ import { setLocale } from "../i18n/t.js";
 import type { CancelBelowPaidView } from "../state/cancel-below-paid.js";
 import type { RemoveDiscountDetail } from "./bill-discount-row.js";
 import { cleanupWidgets, mountWidget, tokenColour } from "./test-helpers.js";
-import "./cancel-item-dialog.js";
-import type { TillCancelItemDialog } from "./cancel-item-dialog.js";
+import "./cancel-sheet.js";
+import type { TillCancelSheet } from "./cancel-sheet.js";
 
 beforeEach(() => setLocale("en"));
 afterEach(cleanupWidgets);
@@ -29,24 +29,47 @@ const view = (over: Partial<CancelBelowPaidView> = {}): CancelBelowPaidView => (
   ...over,
 });
 
-async function mount(over: Partial<TillCancelItemDialog> = {}) {
-  const mounted = await mountWidget<TillCancelItemDialog>("till-cancel-item-dialog", {
+async function mount(over: Partial<TillCancelSheet> = {}) {
+  const mounted = await mountWidget<TillCancelSheet>("till-cancel-sheet", {
     name: "Burger",
     lineId: "dish",
+    consent: {
+      billId: "bill",
+      revision: 4,
+      billRevision: 2,
+      context: {
+        billStatus: "open",
+        stage: "not_started",
+        components: [
+          {
+            id: "ticket",
+            lineId: "dish",
+            state: "queued",
+            firedAt: "2026-10-19T10:00:00Z",
+            requestedAt: null,
+            stationId: "station-1",
+            quantity: "1.000",
+            kitchenQuantity: "1.000",
+            servedQuantity: "0.000",
+            cancelledQuantity: "0.000",
+          },
+        ],
+      },
+    },
     belowPaid: view(),
     ...over,
   });
   await mounted.el.updateComplete;
   return mounted;
 }
-const removals = (el: TillCancelItemDialog) => [
+const removals = (el: TillCancelSheet) => [
   ...el.shadowRoot!.querySelectorAll<HTMLElementTagNameMap["wt-button"]>(
     "[data-cancel-discount-remove]",
   ),
 ];
 
-describe("the Cancel item window's part-paid statement (dt-e 1)", () => {
-  it("states the problem in the text colour above the foot, then one outlined Remove per discount", async () => {
+describe("the Cancel sheet's part-paid statement (dt-e 1)", () => {
+  it("states the problem in the text colour below the answers, then one outlined Remove per discount", async () => {
     const { el } = await mount();
     const sentence = el.shadowRoot!.querySelector<HTMLElement>("[data-cancel-below-paid]")!;
 
@@ -63,10 +86,12 @@ describe("the Cancel item window's part-paid statement (dt-e 1)", () => {
       "Remove the 10% off the bill",
     ]);
     expect(removals(el).map((button) => button.variant)).toEqual(["secondary", "secondary"]);
-    const actions = el.shadowRoot!.querySelector("wt-form-actions")!;
+    const answers = [...el.shadowRoot!.querySelectorAll("wt-answer-row")];
+    expect(answers).not.toHaveLength(0);
     expect(
       removals(el).every(
-        (button) => button.compareDocumentPosition(actions) & Node.DOCUMENT_POSITION_FOLLOWING,
+        (button) =>
+          button.compareDocumentPosition(answers.at(-1)!) & Node.DOCUMENT_POSITION_PRECEDING,
       ),
     ).toBe(true);
   });
@@ -77,7 +102,12 @@ describe("the Cancel item window's part-paid statement (dt-e 1)", () => {
     const [button] = removals(el);
     const inner = button!.shadowRoot!.querySelector("button")!;
 
-    expect(button!.getBoundingClientRect().width).toBe(body.getBoundingClientRect().width);
+    const padding = getComputedStyle(body);
+    expect(button!.getBoundingClientRect().width).toBe(
+      body.getBoundingClientRect().width -
+        parseFloat(padding.paddingLeft) -
+        parseFloat(padding.paddingRight),
+    );
     expect(inner.getBoundingClientRect().height).toBeGreaterThanOrEqual(52);
   });
 

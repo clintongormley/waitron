@@ -43,7 +43,7 @@ order** to change and send again; for a started dish it says the kitchen has sta
 the **Cancel** sheet. It is hidden while the bill holds a payment, and on a served, discounted,
 set-menu, own-price or partly cancelled dish.
 At a table, **Cancel…** under a sent dish's **More** (⋮) opens the **Cancel** sheet to remove sent
-dishes. At the counter, × on a sent dish opens the **Cancel item** window. Unsent dishes stay in
+dishes. At the counter, × on a sent dish opens the same sheet, with no **Back**. Unsent dishes stay in
 **New order**, where you can edit or remove them before sending.
 
 Each bill has one saved New order and one editor while it contains unsent dishes. You and a
@@ -54,13 +54,12 @@ it does not send the dishes. Groups belong to the table and can contain dishes f
 A new payment is refused while its bill has unsent dishes. The till says **This bill cannot be paid
 while it has unsent dishes.** Another bill's unsent dishes do not block this payment.
 
-On a saved Counter bill, × removes an unsent dish locally and opens **Cancel item** for a sent
-dish. The row's Cancel action opens the same window. Discard opens a held order whose sent dishes
+On a saved Counter bill, × removes an unsent dish locally and opens the **Cancel** sheet for a sent
+dish. The row's Cancel action opens the same sheet. Discard opens a held order whose sent dishes
 still need cancellation; a kept charge remains on the bill to pay. Whole-basket saves refuse to
 remove or reduce sent dishes and their extras.
 
-On a paid bill, the **Cancel** sheet offers **Cancel and refund**, and the **Cancel item** window
-**Refund**, only when this device can return an original cash or card payment that still has money
+On a paid bill, the **Cancel** sheet offers **Cancel and refund** only when this device can return an original cash or card payment that still has money
 available toward the bill. The device profile must allow that payment method. When payments have
 money left but this device's profile allows none of their methods, they say **This device cannot
 refund this payment.** Cancelling the dish stops its kitchen work; returning

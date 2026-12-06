@@ -1933,7 +1933,7 @@ describe("till-app: service cancellation consent", () => {
     );
   });
 
-  it("passes on to the Cancel item window that staff said the kitchen has started the dish", async () => {
+  it("passes on to the Cancel sheet that staff said the kitchen has started the dish", async () => {
     const methods = apiFor();
     const { el } = await mountApp(methods);
     await openTable4(el);

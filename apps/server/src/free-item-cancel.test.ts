@@ -174,7 +174,7 @@ function cancel(
   );
 }
 
-/** The cancellation read the Cancel item window opens with, for a row of `lineIds` when given. */
+/** The cancellation read the Cancel sheet opens with, for a row of `lineIds` when given. */
 async function consent(t: Ticket, line: { id: string }, lineIds?: string[]) {
   const query = lineIds === undefined ? "" : `?${lineIds.map((id) => `lineIds=${id}`).join("&")}`;
   const answer = await send(

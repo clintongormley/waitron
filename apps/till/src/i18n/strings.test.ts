@@ -640,7 +640,7 @@ describe("Print the bill's refused wording", () => {
   );
 });
 
-describe("the Cancel item window's line for free items coming back with the last paid dish", () => {
+describe("the Cancel sheet's line for free items coming back with the last paid dish", () => {
   it.each([
     ["en-GB", "Comes back with it, given free: {dishes}"],
     ["es-ES", "Vuelve con él, por invitación: {dishes}"],

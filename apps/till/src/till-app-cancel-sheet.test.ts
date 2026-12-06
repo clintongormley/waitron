@@ -127,7 +127,6 @@ describe("a table's sent dish cancels in a step sheet", () => {
     );
     await expect.poll(() => cancelSheet(el)).not.toBeNull();
     await cancelSheet(el)!.updateComplete;
-    expect(el.shadowRoot!.querySelector("till-cancel-item-dialog")).toBeNull();
     expect(cancelSheet(el)!.backLabel).toBe("Vino");
     expect(cancelSheet(el)!.anchor).toBe(
       panelOf(el).shadowRoot!.querySelector("li[data-open] [data-sent-more]"),

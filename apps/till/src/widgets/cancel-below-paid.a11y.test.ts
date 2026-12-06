@@ -3,8 +3,8 @@ import { setLocale } from "../i18n/t.js";
 import { cancelBelowPaidView, type ListedDiscount } from "../state/cancel-below-paid.js";
 import type { PendingDiscountView } from "@waitron/shared";
 import { cleanupWidgets, expectNoA11yViolations, mountWidget } from "./test-helpers.js";
-import "./cancel-item-dialog.js";
-import type { TillCancelItemDialog } from "./cancel-item-dialog.js";
+import "./cancel-sheet.js";
+import type { TillCancelSheet } from "./cancel-sheet.js";
 
 afterEach(() => {
   cleanupWidgets();
@@ -37,12 +37,12 @@ const states: [string, () => ReturnType<typeof cancelBelowPaidView>][] = [
 ];
 
 describe.each(["light", "dark"] as const)(
-  "the Cancel item window's part-paid statement a11y (%s)",
+  "the Cancel sheet's part-paid statement a11y (%s)",
   (theme) => {
     it.each(states)("%s", async (_state, belowPaid) => {
       setLocale("en");
-      const { host } = await mountWidget<TillCancelItemDialog>(
-        "till-cancel-item-dialog",
+      const { host } = await mountWidget<TillCancelSheet>(
+        "till-cancel-sheet",
         { name: "Burger", lineId: "dish", belowPaid: belowPaid() },
         theme,
       );
