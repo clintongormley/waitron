@@ -1,13 +1,14 @@
 import { randomUUID } from "node:crypto";
 import { sql } from "drizzle-orm";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { readHistoryNodes } from "@waitron/db";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { computeCategorySales, currentBusinessDay, resolveVenueClock } from "@waitron/reporting";
 import { nodeId as brandNodeId } from "@waitron/shared";
 import { readBillBalance } from "./bill-balance.js";
-import { readFindBill } from "./find-bill-bills.js";
+import { readFindBill, readFindBills } from "./find-bill-bills.js";
+import { parseBillsQuery } from "./find-bill-query.js";
 import type { TransactionRow } from "./find-bill-types.js";
 import {
   adminTillCookie,
@@ -131,6 +132,126 @@ function categoryFigures() {
   });
 }
 
+/** Gives `amount` back on the full invoice `invoiceSaleId` through Give money back, as an
+ * administrator presses it there. */
+async function giveBackOnFullInvoice(invoiceSaleId: string, amount: string) {
+  const given = await send(
+    venue().app,
+    adminCookie,
+    "POST",
+    `/api/transactions/${invoiceSaleId}/give-back`,
+    await pressBody(invoiceSaleId, amount),
+  );
+  expect(given.status, JSON.stringify(given.json)).toBe(200);
+}
+
+/** §1's table at the counter: the four dishes, the €22.00 deposit and €49.50 paid; the bill and
+ * the table's ticket. */
+async function exampleAtCounter() {
+  const billId = await placedAtCounter("Burger", "Salad", "Bottle of wine", "Bottle of wine");
+  await advance(billId, "22.00");
+  await payRest(billId, "49.50");
+  return { billId, saleId: await restId(billId) };
+}
+
+describe("Find a bill's Bills tab after Give money back, with and without a deposit", () => {
+  const cases: [string, () => Promise<string>, [string, string, string]][] = [
+    [
+      "no deposit, €10.00 back",
+      async () => {
+        const billId = await placedAtCounter("Burger", "Salad");
+        await payRest(billId, "27.50");
+        await giveBack(await restId(billId), "10.00");
+        return billId;
+      },
+      ["27.50", "17.50", "0.00"],
+    ],
+    [
+      "a deposit, €10.00 back from the ticket's own money",
+      async () => {
+        const { billId, saleId } = await exampleAtCounter();
+        await giveBack(saleId, "10.00");
+        return billId;
+      },
+      ["71.50", "61.50", "0.00"],
+    ],
+    [
+      "a deposit, all €49.50 of the ticket's own money back",
+      async () => {
+        const { billId, saleId } = await exampleAtCounter();
+        await giveBack(saleId, "49.50");
+        return billId;
+      },
+      ["71.50", "22.00", "0.00"],
+    ],
+    [
+      "the ticket made a full invoice, €10.00 back",
+      async () => {
+        const { billId, saleId } = await exampleAtCounter();
+        const { invoiceSaleId } = await makeFullInvoice(venue().app, adminCookie, saleId);
+        await giveBackOnFullInvoice(invoiceSaleId, "10.00");
+        return billId;
+      },
+      ["71.50", "61.50", "0.00"],
+    ],
+    [
+      "the ticket made a full invoice, €55.00 back",
+      async () => {
+        const { billId, saleId } = await exampleAtCounter();
+        const { invoiceSaleId } = await makeFullInvoice(venue().app, adminCookie, saleId);
+        await giveBackOnFullInvoice(invoiceSaleId, "55.00");
+        return billId;
+      },
+      ["71.50", "16.50", "0.00"],
+    ],
+    [
+      "€49.50 back, then €5.50",
+      async () => {
+        const { billId, saleId } = await exampleAtCounter();
+        await giveBack(saleId, "49.50");
+        await giveBack(saleId, "5.50");
+        return billId;
+      },
+      ["71.50", "16.50", "0.00"],
+    ],
+    [
+      "€10.00 back, then €45.00",
+      async () => {
+        const { billId, saleId } = await exampleAtCounter();
+        await giveBack(saleId, "10.00");
+        await giveBack(saleId, "45.00");
+        return billId;
+      },
+      ["71.50", "16.50", "0.00"],
+    ],
+    [
+      "a €100.00 deposit on €120.00, the ticket made a full invoice, €30.00 back",
+      async () => {
+        const billId = await placedAtCounter("Tasting menu");
+        await advance(billId, "100.00");
+        await payRest(billId, "20.00");
+        const { invoiceSaleId } = await makeFullInvoice(
+          venue().app,
+          adminCookie,
+          await restId(billId),
+        );
+        await giveBackOnFullInvoice(invoiceSaleId, "30.00");
+        return billId;
+      },
+      ["120.00", "90.00", "0.00"],
+    ],
+  ];
+
+  it.each(cases)("%s: total, paid and still owed", async (_, made, figures) => {
+    const billId = await made();
+
+    const row = await inTx(venue(), (tx) => readFindBill(tx, billId));
+    const balance = await inTx(venue(), (tx) => readBillBalance(tx, billId));
+    expect([row.total, row.paid, row.stillOwed]).toEqual(figures);
+    expect(balance.received).toBe(figures[1]);
+  });
+});
+
 describe("§1's example, €55.00 given back on the table's ticket", () => {
   it("Find a bill's Bills tab reads a counter bill as €16.50 kept of its €71.50, owing nothing, what its Pay window reads as received", async () => {
     const billId = await placedAtCounter("Burger", "Salad", "Bottle of wine", "Bottle of wine");
@@ -146,6 +267,41 @@ describe("§1's example, €55.00 given back on the table's ticket", () => {
       "0.00",
       "16.50",
     ]);
+  });
+
+  it("Find a bill reads the money given back on a bill's ticket from the ticket's corrections by index, never through every refund", async () => {
+    const billId = await placedAtCounter("Burger", "Salad", "Bottle of wine", "Bottle of wine");
+    await advance(billId, "22.00");
+    await payRest(billId, "49.50");
+    await giveBack(await restId(billId), "55.00");
+
+    const plans = await inTx(venue(), async (tx) => {
+      const execute = vi.spyOn(tx, "execute");
+      let statements: unknown[];
+      try {
+        await readFindBill(tx, billId);
+        await readFindBills(tx, parseBillsQuery(new URLSearchParams()));
+        statements = execute.mock.calls.map(([statement]) => statement);
+      } finally {
+        execute.mockRestore();
+      }
+      const found: string[] = [];
+      for (const statement of statements) {
+        if (typeof statement === "string") continue;
+        const { rows } = await tx.execute<{ detail: string }>(sql`explain query plan ${statement}`);
+        const plan = rows.map(({ detail }) => detail).join("\n");
+        if (plan.includes("invoice_correction_refunds")) found.push(plan);
+      }
+      return found;
+    });
+    expect(plans).toHaveLength(3);
+    for (const plan of plans) {
+      expect(plan).toMatch(
+        /SEARCH ic USING INDEX invoice_corrections_submission_key \(original_sale_id=\?\)/,
+      );
+      expect(plan).not.toMatch(/SEARCH tr USING INDEX refunds_recovery_idx/);
+      expect(plan).not.toMatch(/SCAN (tr|icr|ic)\b/);
+    }
   });
 
   it("Find a bill's Transactions tab lists the €5.50 given back from the deposit's payment under the table's ticket, beside its €49.50", async () => {

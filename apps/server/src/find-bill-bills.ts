@@ -78,6 +78,16 @@ function findBillsRelation(
           then bp.applied - coalesce((select sum(br.applied_amount) from refunds br
             where br.bill_payment_id = bp.id and br.state = 'completed'),0)
           else a.total + coalesce((select sum(ac.total) from sales ac where ${correctivesOf(sql`ac`, sql`a.id`)}),0) end`;
+  // What the ticket's filed corrections gave back from other sales' payments (an advance's it took
+  // off). Corrections open only on a settled ticket, so `original_sale_id` is the ticket itself,
+  // even when staff pressed on the full invoice it was made into. The unary `+` keeps SQLite from
+  // reading every completed refund through the refunds' state index.
+  const fromOtherPayments = sql`(select coalesce(sum(tr.applied_amount),0) from invoice_corrections ic
+          join invoice_correction_refunds icr on icr.invoice_correction_id = ic.id
+          join refunds tr on tr.id = icr.tender_refund_id
+          join tenders t on t.id = tr.tender_id
+          where ic.original_sale_id = s.id and ic.state = 'filed' and +tr.state = 'completed'
+            and (tr.sale_id is not s.id or t.sale_id <> s.id))`;
   return sql`with facts as (
     select wo.id, wo.opened_at, wo.order_number, wo.party_id,
       case when ud.id is null then wo.bill_name else coalesce(wo.bill_name, wo.label) end as bill_name,
@@ -106,8 +116,8 @@ function findBillsRelation(
           join tenders t on t.id = tr.tender_id
           join invoice_correction_refunds icr on icr.tender_refund_id = tr.id
           join invoice_corrections ic on ic.id = icr.invoice_correction_id
-          where tr.state = 'completed' and ic.state = 'filed' and ((tr.sale_id = s.id and t.sale_id = s.id)
-            or exists(select 1 from sales c where c.id = ic.corrective_sale_id and ${correctivesOf(sql`c`, sql`s.id`)})))
+          where tr.sale_id = s.id and t.sale_id = s.id and tr.state = 'completed' and ic.state = 'filed')
+        - ${fromOtherPayments}
       else (select coalesce(sum(${paymentHolds}),0)
         from bill_payments bp
         left join bill_advances ba on ba.bill_payment_id = bp.id
