@@ -1239,8 +1239,49 @@ describe("delivery after payment", () => {
     expect(status()).toBe("No receipt printer selected");
     el.receiptEquipment = roleOf("receipt", bar, [bar]);
     await el.updateComplete;
-    expect(status()).toBe("Closing prints the receipt.");
+    expect(status()).toBe("Receipt options");
   });
+
+  for (const [invoiceType, language, label, panel] of [
+    ["F2", "en-GB", "Receipt options", "Receipt"],
+    ["F2", "es-ES", "Opciones del ticket", "Ticket"],
+    ["F1", "en-GB", "Invoice options", "Full invoice"],
+    ["F1", "es-ES", "Opciones de la factura", "Factura completa"],
+  ] as const)
+    it(`offers ${label} where closing will print the ${invoiceType} document, in ${language}`, async () => {
+      setLocale(language);
+      const bar = equipmentItem("bar", "Bar", { kind: "receipt" });
+      const { el } = await mountWidget<TillSettlementDocumentDialog>(
+        "till-settlement-document-dialog",
+        {
+          result: { ...invoiceOf("30.00"), invoiceType },
+          paid: { amount: "30.00", method: "cash", change: null, tip: "0.00" },
+          canPrintReceipt: true,
+          originalReceiptAvailable: true,
+          originalReceiptPrint: { status: "not_queued" },
+          receiptEquipment: roleOf("receipt", bar, [bar]),
+          deliveries: {
+            current: null,
+            history: [],
+            originalCompleted: false,
+            originalPrinterId: null,
+            actions: {
+              print: null,
+              receiptInstead: null,
+              retryOriginal: null,
+              email: { designation: "original" as const },
+            },
+          },
+        },
+      );
+      const receipt = el.shadowRoot!.querySelector('[slot="receipt"]')!;
+      expect(receipt.textContent!.replace(/\s+/g, " ").trim()).toBe(label);
+      const link = page.getByRole("button", { name: label, exact: true });
+      await link.click({ timeout: 2000 });
+      await expect
+        .element(page.getByRole("dialog", { name: panel, exact: true }), { timeout: 2000 })
+        .toBeVisible();
+    });
 
   it("keeps the original's waiting status quiet and offers delivery when the printer needs paper", async () => {
     const el = await mountPaid(original);

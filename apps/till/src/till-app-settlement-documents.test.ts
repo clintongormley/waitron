@@ -466,13 +466,13 @@ it.each(["open", "invoice read fails"])(
 );
 
 it.each([
-  ["prepare", false, true],
-  ["prepare", true, true],
-  ["demo", true, true],
-  ["live", false, false],
+  ["prepare", false],
+  ["prepare", true],
+  ["demo", true],
+  ["live", false],
 ] as const)(
-  "splits the %s settlement mark for simulator %s",
-  async (onboardingIntent, simulatedCardPayment, practice) => {
+  "shows no practice box on the %s Paid screen for simulator %s",
+  async (onboardingIntent, simulatedCardPayment) => {
     const api = stubApi({
       getTill: vi.fn().mockResolvedValue({
         ...till,
@@ -529,14 +529,10 @@ it.each([
     await flush(el);
     const dialog = el.shadowRoot!.querySelector("till-settlement-document-dialog")!;
     expect(dialog.shadowRoot!.querySelector("till-paid-screen")).not.toBeNull();
-    const notice = dialog.shadowRoot!.querySelector("[data-test=simulation-notice]");
-    expect(notice !== null).toBe(practice);
-    if (practice) {
-      expect(notice!.textContent).toContain(receiptLabelsFor("es-ES").practice);
-      expect(notice!.textContent!.includes(receiptLabelsFor("es-ES").noRealCharge)).toBe(
-        simulatedCardPayment,
-      );
-    }
+    expect(dialog.shadowRoot!.querySelector("[data-test=simulation-notice]")).toBeNull();
+    const words = dialog.shadowRoot!.textContent!;
+    expect(words).not.toContain(receiptLabelsFor("es-ES").practice);
+    expect(words).not.toContain(receiptLabelsFor("es-ES").noRealCharge);
   },
 );
 

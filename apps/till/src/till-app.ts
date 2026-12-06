@@ -14304,7 +14304,6 @@ export class TillApp extends LitElement {
       paymentSlip: this.#paymentSlip(this.ticketWorkingOrderId, document.slipPaymentId),
       canOpenDrawer: this.#mayOpenDrawer,
       canPrintReceipt: this.#mayPrintReceipt,
-      simulated: this.onboardingIntent === "prepare" || this.onboardingIntent === "demo",
       invoiceLocale: this.invoiceLocale,
       invoicePrintersEnabled: this.deviceId !== undefined,
       documentDelivery: this.#documentDelivery,

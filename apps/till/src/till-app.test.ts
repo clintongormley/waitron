@@ -7255,7 +7255,7 @@ describe("till-app", () => {
     expect(ticket(el)!.invoiceLocale).toBe("ca-ES");
   });
 
-  it("marks the ticket as simulated on a preparation installation", async () => {
+  it("shows no practice box on a preparation installation's Paid screen", async () => {
     const { el } = await mountWidget<TillApp>("till-app", {
       api: stubApi({
         getTill: vi.fn().mockResolvedValue({ ...till, onboardingIntent: "prepare" }),
@@ -7265,8 +7265,9 @@ describe("till-app", () => {
     c.store.addProduct(coffee, "1");
     emit(c, "confirm-payment", { method: "cash", amount: "2.00" });
     await flush(el);
-    expect(ticket(el)?.simulated).toBe(true);
-    expect(ticket(el)!.shadowRoot!.querySelector("[data-test=simulation-notice]")).not.toBeNull();
+    expect(ticket(el)).not.toBeNull();
+    expect(ticket(el)!.shadowRoot!.querySelector("[data-test=simulation-notice]")).toBeNull();
+    expect(ticket(el)!.shadowRoot!.textContent).not.toContain("DOCUMENTO DE PRUEBA");
   });
 
   it("retrieve then pay: recordSale settles under the RETRIEVED order's own id, not a fresh one", async () => {
@@ -12608,7 +12609,6 @@ describe("till-app", () => {
         const view = ticket(el)!;
         expect(view).not.toBeNull();
         expect(view.result).toBe(result);
-        expect(view.simulatedCardPayment).toBe(simulatedCardPayment);
       },
     );
 

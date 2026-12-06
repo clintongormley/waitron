@@ -6,7 +6,7 @@ import { deliveryWords } from "../screens/ticket-delivery.js";
 import { TillTicketView } from "../screens/till-ticket-view.js";
 import { currentLocale, fill, t } from "../i18n/t.js";
 import { formatMoney } from "@waitron/shared";
-import { receiptLabelsFor, shownRecipientAddress } from "@waitron/country-packs";
+import { shownRecipientAddress } from "@waitron/country-packs";
 import { paymentSlipButton, type PaymentSlipAction } from "./pay-equipment.js";
 import { billLabel, stillOwed } from "../state/bill-state.js";
 import type { PaidPayment } from "../state/paid-payment.js";
@@ -81,10 +81,6 @@ export class TillSettlementDocumentDialog extends TillTicketView {
 
       .paid-receipt p.receipt-status {
         font-size: var(--wt-font-size-md);
-      }
-
-      .paid-receipt p.simulation-notice {
-        margin-block-end: var(--wt-space-2);
       }
 
       .bill-check {
@@ -229,7 +225,10 @@ export class TillSettlementDocumentDialog extends TillTicketView {
     );
   }
 
-  #paidReceiptStatus(): { text: string; state?: "done" | "failed" | "pending" } {
+  #paidReceiptStatus(): {
+    text: string;
+    state?: "done" | "failed" | "pending" | "options";
+  } {
     if (this.receiptNeedsHandover) return { text: t("invoice.print_done") };
     const original = this.deliveries?.history.find(
       (attempt) => attempt.designation === "original" && attempt.status === "sent",
@@ -277,20 +276,17 @@ export class TillSettlementDocumentDialog extends TillTicketView {
       return { text: t("paid.delivery_loading"), state: "pending" };
     const closing = this.#closingState();
     if (closing === "no-printer") return { text: t("paid.receipt_no_printer") };
+    if (closing === "prints")
+      return {
+        text: t(invoice ? "paid.invoice_options" : "paid.receipt_options"),
+        state: "options",
+      };
     return {
       text:
         closing === null
           ? t(invoice ? "invoice.not_delivered" : "paid.receipt_not_sent")
           : this.#closingText(closing),
     };
-  }
-
-  #practiceNotice() {
-    if (!this.simulated) return nothing;
-    const labels = receiptLabelsFor(this.result.locale ?? this.invoiceLocale);
-    return html`<p class="simulation-notice" data-test="simulation-notice">
-      ${labels.practice} ${this.simulatedCardPayment ? html`<br />${labels.noRealCharge}` : nothing}
-    </p>`;
   }
 
   #paidReceipt() {
@@ -300,7 +296,6 @@ export class TillSettlementDocumentDialog extends TillTicketView {
       class="paid-receipt"
       ?data-delivery-failed=${state === "failed"}
     >
-      ${this.#practiceNotice()}
       ${
         state !== "done" &&
         state !== "pending" &&
@@ -308,7 +303,7 @@ export class TillSettlementDocumentDialog extends TillTicketView {
           ? html`<wt-button
               variant="link"
               class="receipt-status"
-              aria-label=${`${text} — ${t("paid.open_delivery")}`}
+              aria-label=${state === "options" ? text : `${text} — ${t("paid.open_delivery")}`}
               data-paid-delivery
               @click=${() => {
                 this.paidDelivery = true;
@@ -548,7 +543,6 @@ export class TillSettlementDocumentDialog extends TillTicketView {
         this.#close();
       }}
     >
-      ${this.#practiceNotice()}
       ${
         this.cashChange !== null && this.cashChange !== "0.00"
           ? html`<p data-settlement-change>
