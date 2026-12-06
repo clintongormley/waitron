@@ -28,14 +28,20 @@ import {
   currentBusinessDay,
   resolveVenueClock,
 } from "@waitron/reporting";
-import { addDecimal, centsToDecimal, decimal, nodeId as brandNodeId } from "@waitron/shared";
+import {
+  AppError,
+  addDecimal,
+  centsToDecimal,
+  decimal,
+  nodeId as brandNodeId,
+} from "@waitron/shared";
 import { filedInvoiceOf } from "@waitron/fiscal-verifactu/test/invoice-records.js";
 import {
   correctiveRecordsOf,
   filedInvoicesOf,
 } from "@waitron/fiscal-verifactu/test/invoice-records.js";
 import { listAccountantExport } from "./accountant-export.js";
-import { advancesTakenOff } from "./advance-taken-off.js";
+import { advancesTakenOff, refuseTakenOffAdvance } from "./advance-taken-off.js";
 import { readBillAdvances } from "./bill-advances.js";
 import { readBillEditState } from "./bill-editing.js";
 import { DEVICE_COOKIE } from "./device-session.js";
@@ -52,7 +58,7 @@ import {
 import { billRefundFields } from "./testing/bill-payment-fixture.js";
 import { inTx, paymentRows, send, statusOf } from "./testing/bill-venue.js";
 import { enrolDeviceForTest } from "./testing/enrol.js";
-import { adminTillCookie, makeFullInvoice } from "./testing/full-invoice-give-back.js";
+import { adminTillCookie, makeFullInvoice, payPart } from "./testing/full-invoice-give-back.js";
 import { openCorrection } from "./testing/invoice-correction.js";
 import { BASIC_ACTIONS } from "./testing/session-device.js";
 import { SESSION_COOKIE } from "./till-session.js";
@@ -1068,6 +1074,77 @@ describe("Giving back an advance on a bill printed, or reopened, after it was ta
 
     expect(given.status, JSON.stringify(given.json)).toBe(200);
     expect(await refundsOf(advanceId)).toEqual([{ state: "completed", appliedAmount: 2000 }]);
+  });
+
+  /** `refuseTakenOffAdvance`'s answer on `advanceId`: its refusal, or "admitted". */
+  async function takenOffAnswer(advanceId: string) {
+    try {
+      await inTx(venue(), (tx) => refuseTakenOffAdvance(tx, advanceId));
+      return "admitted";
+    } catch (error) {
+      if (!(error instanceof AppError)) throw error;
+      return { code: error.code, params: error.params };
+    }
+  }
+
+  /** Gives the whole €52.00 the reader took on the receipt `finalSaleId` back through Give money
+   * back, the card company's answer still awaited: its correction stays open. */
+  async function givenBackAwaitingCard(finalSaleId: string): Promise<void> {
+    venue().card.scriptNextRefund({
+      made: false,
+      answer: { kind: "uncertain", reason: "network" },
+    });
+    const given = await giveBack(
+      finalSaleId,
+      "52.00",
+      venue().cookie,
+      await tenderIdOf(finalSaleId),
+    );
+    expect(given.status, JSON.stringify(given.json)).toBe(200);
+    expect(given.json).toMatchObject({
+      parts: [{ kind: "correction", amount: "52.00", state: "pending" }],
+      underWay: { state: "open", left: "0.00" },
+    });
+  }
+
+  it("the table's receipt that took the advance off opens Correct invoice on the advance only once it is settled, holds no money and has no correction open", async () => {
+    const unpaid = await seated("Grill for two");
+    const unpaidAdvance = await advance(unpaid, "20.00");
+    const unpaidReceipt = await print(unpaid);
+    await leftUnpaid(unpaid);
+    const held = await seated("Grill for two");
+    const heldAdvance = await advance(held, "20.00");
+    const heldReceipt = await payRestOf(held, "52.00");
+    const awaiting = await seated("Grill for two");
+    const awaitingAdvance = await advance(awaiting, "20.00");
+    await payPart(venue(), awaiting, { reader: "52.00" });
+    const awaitingReceipt = (await fixture.invoiceOf(venue(), awaiting)).id;
+    await givenBackAwaitingCard(awaitingReceipt);
+    const emptied = await seated("Grill for two");
+    const emptiedAdvance = await advance(emptied, "20.00");
+    await givenBack(await payRestOf(emptied, "52.00"), "52.00");
+    const refusal = async (saleId: string, finalSaleId: string, finalMoneyLeft: string) => ({
+      code: "advance.taken_off_final_invoice",
+      params: {
+        saleId,
+        finalSaleId,
+        invoiceNumber: (await advanceFacts(finalSaleId)).invoiceNumber,
+        finalMoneyLeft,
+      },
+    });
+
+    expect(await takenOffAnswer(unpaidAdvance)).toEqual(
+      await refusal(unpaidAdvance, unpaidReceipt, "0.00"),
+    );
+    expect(await takenOffAnswer(heldAdvance)).toEqual(
+      await refusal(heldAdvance, heldReceipt, "52.00"),
+    );
+    const open = await refusal(awaitingAdvance, awaitingReceipt, "0.00");
+    expect(await takenOffAnswer(awaitingAdvance)).toEqual({
+      ...open,
+      params: { ...open.params, finalCorrectionOpen: true },
+    });
+    expect(await takenOffAnswer(emptiedAdvance)).toBe("admitted");
   });
 
   it("RA-D4 on a printed full invoice: Refund a payment on the advance says to reopen the bill, the reopen files an R4 naming the customer, and the advance is given back on the reopened bill", async () => {
