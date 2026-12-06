@@ -153,6 +153,23 @@ const agents: PrintAgentRow[] = [
     enrolledAt: "2026-08-19T09:00:00.000Z",
   },
 ];
+const activeBarAgent: PrintAgentRow = { ...agents[1]!, active: true };
+
+const pageRow = (over: Partial<PagePrinterRow> = {}): PagePrinterRow => ({
+  id: "pp1",
+  name: "Office",
+  host: "10.0.0.56",
+  port: 631,
+  resourcePath: "/ipp/print",
+  documentFormat: "application/pdf",
+  supportedFormats: ["application/pdf"],
+  media: "iso_a4_210x297mm",
+  resolutionDpi: 300,
+  active: true,
+  agentId: "a1",
+  agentName: "Kitchen agent",
+  ...over,
+});
 
 const printers: Printer[] = [
   {
@@ -2063,13 +2080,16 @@ describe("printers-screen", () => {
     expect(text(el, "[data-test=agent-last-seen-a2]")).toBe(t("printers.last_seen_never", "es-ES"));
   });
 
-  it("labels when an agent last heard from a printer as Last seen", async () => {
+  it("explains printer reach and distinguishes agent and printer check-in labels", async () => {
     setLocale("en-GB");
     const { el } = await mountWidget<PrintersScreen>("dashboard-printers-screen", {
       api: stubApi({ listDiscoveredPrinters: vi.fn().mockResolvedValue(discovered) }),
     });
     await flush(el);
     await selectTab(el, "agents");
+    expect(text(el, ".print-agents-intro")).toContain(
+      "A network receipt printer can print through any of them. An office printer uses the agent it was added through.",
+    );
     const table = q(el, "[data-test=agents-table]")!;
     const headings = [...table.shadowRoot!.querySelectorAll("th")].map((cell) =>
       cell.textContent?.trim(),
@@ -2083,18 +2103,6 @@ describe("printers-screen", () => {
 
     expect(q(el, "[data-test=printer-detail-last-seen]")?.previousElementSibling?.textContent).toBe(
       "Last seen",
-    );
-  });
-
-  it("explains which agents can serve network receipt and office printers", async () => {
-    setLocale("en-GB");
-    const { el } = await mountWidget<PrintersScreen>("dashboard-printers-screen", {
-      api: stubApi(),
-    });
-    await flush(el);
-    await selectTab(el, "agents");
-    expect(text(el, ".print-agents-intro")).toContain(
-      "A network receipt printer can print through any of them. An office printer uses the agent it was added through.",
     );
   });
 
@@ -2825,11 +2833,10 @@ describe("printers-screen", () => {
       api: stubApi({
         listAgents: vi.fn().mockResolvedValue([
           { ...agents[0]!, host: "kitchen.local" },
-          { ...agents[1]!, active: true },
+          activeBarAgent,
           {
-            ...agents[1]!,
+            ...activeBarAgent,
             id: "a3",
-            active: true,
             onThisBox: false,
             spare: { address: "spare.local:8443" },
           },
@@ -2866,20 +2873,11 @@ describe("printers-screen", () => {
   });
 
   it("shows the saved printers each agent reaches and its reported Bluetooth status", async () => {
-    const office: PagePrinterRow = {
-      id: "pp1",
+    const office = pageRow({
       name: "Accounts",
       host: "office.local",
-      port: 631,
       resourcePath: "/ipp/accounts",
-      documentFormat: "application/pdf",
-      supportedFormats: ["application/pdf"],
-      media: "iso_a4_210x297mm",
-      resolutionDpi: 300,
-      active: true,
-      agentId: "a1",
-      agentName: "Kitchen agent",
-    };
+    });
     const bluetooth: DiscoveredPrinter = {
       ...discovered[1]!,
       printerId: "p4",
@@ -2890,7 +2888,7 @@ describe("printers-screen", () => {
     const api = stubApi({
       listAgents: vi.fn().mockResolvedValue([
         { ...agents[0]!, bluetooth: "available" },
-        { ...agents[1]!, active: true, bluetooth: "no_controller" },
+        { ...activeBarAgent, bluetooth: "no_controller" },
         { ...agents[0]!, id: "a3", name: "Third agent" },
       ]),
       listPrinters: vi.fn().mockResolvedValue([
@@ -14291,21 +14289,6 @@ describe("one table for every printer", () => {
     localStorage.removeItem("waitron.printers.table:column-order");
   });
 
-  const pageRow = (over: Partial<PagePrinterRow> = {}): PagePrinterRow => ({
-    id: "pp1",
-    name: "Office",
-    host: "10.0.0.56",
-    port: 631,
-    resourcePath: "/ipp/print",
-    documentFormat: "application/pdf",
-    supportedFormats: ["application/pdf"],
-    media: "iso_a4_210x297mm",
-    resolutionDpi: 300,
-    active: true,
-    agentId: "a1",
-    agentName: "Kitchen agent",
-    ...over,
-  });
   const PAGE_ROWS = [
     pageRow(),
     pageRow({ id: "pp2", name: "Back office", host: "10.0.0.57" }),
@@ -16136,20 +16119,12 @@ describe("searching and filtering the printer tables", () => {
     agents[0]!,
     { ...agents[1]!, id: "a3", name: "Terrace agent", active: true, host: "10.0.0.20" },
   ];
-  const officePrinter: PagePrinterRow = {
-    id: "pp1",
+  const officePrinter = pageRow({
     name: "Back office",
-    host: "10.0.0.56",
-    port: 631,
-    resourcePath: "/ipp/print",
-    documentFormat: "application/pdf",
-    supportedFormats: ["application/pdf"],
-    media: "iso_a4_210x297mm",
     resolutionDpi: 600,
-    active: true,
     agentId: "a3",
     agentName: "Terrace agent",
-  };
+  });
   const barJob: PrintJobRow = {
     ...jobs[0]!,
     id: "j3",
