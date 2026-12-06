@@ -36,11 +36,11 @@ export const catalanLanguageSettings = {
     "mostren els noms dels plats en {language}. Els tiquets ja impresos no canvien.",
   "venue_languages.blank_names": "Els noms sense traduir",
   "venue_languages.blank_change": "en altres idiomes es mostren en {language} en lloc de {old}.",
-  "receipts.language_invalid": "La llengua triada no està disponible per als tiquets.",
+  "receipts.language_invalid": "L’idioma triat no està disponible per als tiquets.",
   "receipts.language_orders_open":
-    "No es pot canviar la llengua dels tiquets mentre hi ha {count} comandes obertes.",
+    "No es pot canviar l’idioma dels tiquets mentre hi ha {count} comandes obertes.",
   "receipts.language_orders_open_one":
-    "No es pot canviar la llengua dels tiquets mentre hi ha 1 comanda oberta.",
+    "No es pot canviar l’idioma dels tiquets mentre hi ha 1 comanda oberta.",
   "receipts.language_stored":
     "Per defecte, els tiquets s’imprimeixen en {stored} fins que canviïs a {fixed}.",
   "receipt_language.warning":
@@ -53,7 +53,7 @@ export const catalanLanguageSettings = {
   "content_languages.enabled": "Idiomes activats",
   "content_languages.inherits": "Si un nom queda en blanc, es mostra en {language}",
   "content_languages.remove_versions":
-    "No es pot treure mentre tingui variants actives ({languages}).",
+    "No es pot treure mentre tingui variants actives — {languages}.",
   "content_languages.add": "Afegeix un idioma",
   "content_languages.choose": "Tria un idioma",
   "content_languages.actions": "Accions",
@@ -124,7 +124,7 @@ export const catalanLanguageSettings = {
   "translations.missing_in": "Falta en",
   "translations.show": "Mostra",
   "translations.missing_language": "Falta en {language}",
-  "translations.missing_any": "Sense traduir en algun idioma",
+  "translations.missing_any": "Falta en algun idioma",
   "translations.language_title": "Traduccions en {language}",
   "translations.language_intro": "Falten {count} noms en {language}. Els canvis es desen junts.",
   "translations.language_intro_one": "Falta 1 nom en {language}. Els canvis es desen junts.",
@@ -214,7 +214,7 @@ export const valencianLanguageSettings = {
   "content_languages.help":
     "Els noms que veuen els clients en cada idioma que oferixes. Si un nom queda en blanc, es mostra en {main}, l’idioma principal.",
   "content_languages.remove_versions":
-    "No es pot traure mentre tinga variants actives ({languages}).",
+    "No es pot traure mentre tinga variants actives — {languages}.",
   "content_languages.add": "Afig un idioma",
   "content_languages.settings_hint": "Per a oferir un altre idioma o canviar el principal, ves a",
   "content_gaps.area_warning_one":
