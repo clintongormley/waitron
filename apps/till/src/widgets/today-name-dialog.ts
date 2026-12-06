@@ -185,7 +185,7 @@ export class TillTodayNameDialog extends LitElement {
       : this.refusal?.field === "name"
         ? refusalText
         : "";
-    const footError = fieldError !== "" ? t("form.fix_fields") : refusalText;
+    const footError = fieldError === "" ? refusalText : "";
     const saveAction = saveActionState(this.#scope);
     return html`<wt-dialog
       ${trackDialog()}

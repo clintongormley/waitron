@@ -155,12 +155,9 @@ export class TillUnpaidDepartureDialog extends LitElement {
     return this.#refusalOnReason() ? this.#refusalText(this.shownRefusal!) : null;
   }
 
-  #bottomMessage(fieldError: string | null): string {
-    const parts: string[] = [];
-    if (fieldError !== null) parts.push(t("form.fix_fields"));
-    if (this.shownRefusal !== null && !this.#refusalOnReason())
-      parts.push(this.#refusalText(this.shownRefusal));
-    return parts.join(" ");
+  #bottomMessage(): string {
+    if (this.shownRefusal === null || this.#refusalOnReason()) return "";
+    return this.#refusalText(this.shownRefusal);
   }
 
   #emit(type: string, detail: unknown = {}): void {
@@ -253,7 +250,7 @@ export class TillUnpaidDepartureDialog extends LitElement {
           <p class="muted" data-departure-next>${t("departure.approval_next")}</p>
         </div>
         <div slot="footer">
-          ${formMessage(this.#bottomMessage(fieldError))}
+          ${formMessage(this.#bottomMessage())}
           <wt-foot-button-bar>
             <wt-button
               variant="primary"

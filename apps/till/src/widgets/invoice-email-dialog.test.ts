@@ -191,7 +191,7 @@ describe("the till invoice email dialog", () => {
     el.refusal = { code: "management.request_invalid", field: "recipient" };
     await el.updateComplete;
     expect(field(el).error).toBe(t("invoice.email_invalid"));
-    expect(bottom(el)).toBe(t("form.fix_fields"));
+    expect(bottom(el)).toBe("");
     expect(await sendState(el)).toEqual(ready);
     await type(el, "ana@example.org");
     expect(field(el).error).toBe("");

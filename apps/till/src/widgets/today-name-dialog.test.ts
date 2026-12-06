@@ -166,7 +166,7 @@ describe("till-today-name-dialog", () => {
     expect(seen.named).toEqual([{ name: null }, { name: "Bo" }, { name: null }]);
   });
 
-  it("refuses a 41-character name beside the field and in the form's line without sending it, and works again once fixed", async () => {
+  it("refuses a 41-character name beside the field without sending it, and works again once fixed", async () => {
     const el = await mountDialog();
     const seen = captured(el);
 
@@ -176,7 +176,7 @@ describe("till-today-name-dialog", () => {
 
     expect(seen.named).toEqual([]);
     expect(field(el).error).toBe("Use at most 40 characters");
-    expect(bottom(el).error).toBe(t("form.fix_fields"));
+    expect(bottom(el).error).toBe("");
     expect(save(el).disabled).toBe(true);
 
     await type(el, "x".repeat(40));
@@ -195,7 +195,7 @@ describe("till-today-name-dialog", () => {
     await el.updateComplete;
 
     expect(field(el).error).toBe("Another table already has that name");
-    expect(bottom(el).error).toBe(t("form.fix_fields"));
+    expect(bottom(el).error).toBe("");
     expect(save(el).disabled).toBe(false);
 
     await type(el, "Bar 2");
@@ -211,7 +211,7 @@ describe("till-today-name-dialog", () => {
     });
 
     expect(field(el).error).toBe("Use at most 40 characters");
-    expect(bottom(el).error).toBe(t("form.fix_fields"));
+    expect(bottom(el).error).toBe("");
   });
 
   it("shows a refusal that names no field in the form's line, not under the field", async () => {

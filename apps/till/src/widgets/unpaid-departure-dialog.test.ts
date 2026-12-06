@@ -99,7 +99,7 @@ describe("till-unpaid-departure-dialog: the reason", () => {
     expect(asked).toEqual([{ reason: "Left while we cleared the terrace" }]);
   });
 
-  it("marks the reason required, says it under the field and above the action, and sends nothing", async () => {
+  it("marks the reason required, says so under the field, and sends nothing", async () => {
     const el = await mount();
     const asked = capture(el, "unpaid-departure-continue");
 
@@ -109,7 +109,7 @@ describe("till-unpaid-departure-dialog: the reason", () => {
 
     expect(asked).toEqual([]);
     expect(reason(el).error).toBe(t("departure.reason_invalid"));
-    expect(message(el)).toBe(t("form.fix_fields"));
+    expect(message(el)).toBe("");
     expect(confirm(el).disabled).toBe(true);
     await type(el, "x".repeat(501));
     expect(reason(el).error).toBe(t("departure.reason_long"));
@@ -148,7 +148,7 @@ describe("till-unpaid-departure-dialog: refusals", () => {
     const el = await mount({ refusal: { code: "management.request_invalid", field: "reason" } });
 
     expect(reason(el).error).toBe(codeMessage("management.request_invalid"));
-    expect(message(el)).toBe(t("form.fix_fields"));
+    expect(message(el)).toBe("");
     await type(el, "Ran off");
     expect(reason(el).error).toBe("");
     expect(message(el)).toBe("");

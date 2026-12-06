@@ -47,7 +47,7 @@ export function renderInvoiceEmailDialog(
       heading: t(copy ? "invoice.email_copy" : "invoice.email_send"),
       address: t("invoice.email"),
       invalid: t("invoice.email_invalid"),
-      fixFields: t("form.fix_fields"),
+      fixFields: "",
       send: t("action.send"),
       cancel: t("action.cancel"),
     }}

@@ -364,7 +364,7 @@ describe("Change", () => {
     await sheet(el)!.updateComplete;
     expect(sheet(el)).not.toBeNull();
     expect(emailError(el)).toBe("Enter an email address such as name@example.com.");
-    expect(sheetBottom(el)).toBe("Correct the highlighted fields to continue.");
+    expect(sheetBottom(el)).toBe("");
     expect(done(el).disabled).toBe(true);
     await vi.waitFor(() =>
       expect(sheet(el)!.shadowRoot!.activeElement?.getAttribute("name")).toBe("email"),
@@ -390,7 +390,7 @@ describe("Change", () => {
     await sheet(el)!.updateComplete;
     expect(sheet(el)).not.toBeNull();
     expect(emailError(el)).toBe("Enter an email address such as name@example.com.");
-    expect(sheetBottom(el)).toBe("Correct the highlighted fields to continue.");
+    expect(sheetBottom(el)).toBe("");
   });
 
   it("Enter on an address that is not one presses Done, which marks it, and not Give back", async () => {
