@@ -2508,7 +2508,7 @@ describe("till-app: service cancellation consent", () => {
       ["table.sent_not_started", "cancel.started_charge", "cancel.started_no_charge"],
     ],
     ["open", "started", ["cancel.started_charge", "cancel.started_no_charge"]],
-    ["settled", "started", ["cancel_item.still_charge"]],
+    ["settled", "started", ["cancel.paid_still_charge"]],
   ] as const)(
     "native Sent Cancel reads %s/%s consent before offering a money choice",
     async (status, stage, choices) => {
@@ -2860,7 +2860,7 @@ describe("till-app: service cancellation consent", () => {
     const widget = cancelDialog(el)!;
     expect(widget.shadowRoot!.querySelector("[data-few-words-confirm]")).toBeNull();
     expect(widget.shadowRoot!.querySelector("[data-reason]")).toBeNull();
-    await clickChoice(el, '[data-answer="cancel_item.still_charge"]');
+    await clickChoice(el, '[data-answer="cancel.paid_still_charge"]');
     await chooseChargedReason(el);
     await clickChoice(el, "[data-few-words-confirm]");
     expect(methods.cancelItem).toHaveBeenCalledTimes(2);
@@ -3072,7 +3072,7 @@ describe("till-app: service cancellation consent", () => {
     await openCancel(el);
     expect(cancelDialog(el)?.name).toBe("Recorded wine");
     expect(cancelDialog(el)?.consent?.context.billStatus).toBe("settled");
-    await clickChoice(el, '[data-answer="cancel_item.still_charge"]');
+    await clickChoice(el, '[data-answer="cancel.paid_still_charge"]');
     await chooseChargedReason(el);
     await clickChoice(el, "[data-few-words-confirm]");
     expect(cancelDialog(el)).toBeNull();
@@ -3870,7 +3870,7 @@ describe("till-app: service cancellation consent", () => {
         });
         await flush(el);
         expect(methods.cancelItem).not.toHaveBeenCalled();
-        await clickChoice(el, '[data-answer="cancel_item.still_charge"]');
+        await clickChoice(el, '[data-answer="cancel.paid_still_charge"]');
         await chooseChargedReason(el);
         await clickChoice(el, "[data-few-words-confirm]");
         expect(methods.cancelItem).toHaveBeenCalledOnce();
@@ -5228,7 +5228,7 @@ describe("till-app: service cancellation consent", () => {
       expect(
         cancelDialog(el)!.shadowRoot!.querySelector('[data-answer="cancel_item.refund"]'),
       ).toBeNull();
-      await clickChoice(el, '[data-answer="cancel_item.still_charge"]');
+      await clickChoice(el, '[data-answer="cancel.paid_still_charge"]');
       await chooseChargedReason(el);
       await clickChoice(el, "[data-few-words-confirm]");
       expect(methods.cancelItem).toHaveBeenCalledOnce();

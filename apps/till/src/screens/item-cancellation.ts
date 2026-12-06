@@ -22,7 +22,7 @@ import type { Reread, Screen, SettlementDocument } from "../state/till-app-types
 import type { WorkingOrderStore } from "../state/working-order.js";
 import { cancelRefundFill, REASON_REFUSALS } from "../till-app-helpers.js";
 import { refusalField } from "../widgets/adjustment-dialog.js";
-import type { CancelItemChoice } from "../state/cancel-answers.js";
+import type { CancelAmounts, CancelItemChoice } from "../state/cancel-answers.js";
 import type { GiveBackFill } from "../widgets/give-back-draft.js";
 import { approverRefusal } from "../widgets/supervisor-override-dialog.js";
 
@@ -50,7 +50,9 @@ interface ItemCancellationHost {
   readonly activeTabId: string | undefined;
   readonly tabLines: readonly TabLine[];
   readonly partyBills: readonly PartyBill[];
+  readonly tabRevision: number;
   readonly currentOrders: CurrentOrders | null;
+  readonly currentOrdersUnread: boolean;
   readonly adjusting: Adjusting | null;
   readonly adjustOpening: boolean;
   readonly groupCommandBusy: boolean;
@@ -454,40 +456,37 @@ export class ItemCancellation {
     }
   }
 
-  /** The row `open` cancelled from, as the bill now reads: on a table, a row of several dishes
-   * keeps those still listed on the bill, and the amounts are worked out again from the bill read
-   * again; undefined once none of its dishes is left. */
-  async #rowAfterChange(
-    open: CancellingItem,
-  ): Promise<Pick<CancellingItem, "lineId" | "lineIds" | "amounts"> | undefined> {
-    if (open.counter !== undefined)
-      return {
-        lineId: open.lineId,
-        ...(open.lineIds === undefined ? {} : { lineIds: open.lineIds }),
-      };
+  /** The portions of `open`'s row its bill lists once read again, in line order, and whether its
+   * lines or Current orders were read. A paid bill's dishes are listed by Current orders alone. The
+   * lines read are the open bill's, and a caller drops the answer once that is no longer `open`'s. */
+  async #membersAfterChange(open: CancellingItem): Promise<{ ids: string[]; read: boolean }> {
     await this.host.rereadAmounts(open.billId, open.visit);
+    const subject = open.lineIds ?? [open.lineId];
+    const orders = this.host.currentOrdersUnread ? null : this.host.currentOrders;
     const lines = this.host.tabLines;
-    let ids = [open.lineId];
-    if (open.lineIds !== undefined) {
-      // A paid bill's dishes are listed by Current orders alone.
-      const orders = this.host.currentOrders;
-      const listed = new Map<string, number>(
-        [
-          ...(orders?.ungrouped ?? []),
-          ...(orders?.groups ?? []).flatMap((group) => group.rows),
-        ].map((row) => [row.lineId, row.lineNo]),
-      );
-      for (const line of lines) if (line.parentLineNo == null) listed.set(line.id, line.lineNo);
-      ids = open.lineIds
-        .filter((id) => listed.has(id))
-        .sort((a, b) => listed.get(a)! - listed.get(b)!);
-      if (ids.length === 0) return undefined;
-    }
-    const row = { lineId: ids[0]!, ...(ids.length > 1 ? { lineIds: ids } : {}) };
+    const listed = new Map<string, number>();
+    for (const row of [
+      ...(orders?.ungrouped ?? []),
+      ...(orders?.groups ?? []).flatMap((group) => group.rows),
+    ])
+      if (row.workingOrderId === open.billId) listed.set(row.lineId, row.lineNo);
+    for (const line of lines) if (line.parentLineNo == null) listed.set(line.id, line.lineNo);
+    return {
+      ids: subject.filter((id) => listed.has(id)).sort((a, b) => listed.get(a)! - listed.get(b)!),
+      read: orders !== null || lines.some((line) => subject.includes(line.id)),
+    };
+  }
+
+  /** The amounts for `ids` on bill `billId`, the open one, only where its lines and its summary were
+   * last read at `revision`. */
+  #amountsAt(billId: string, ids: readonly string[], revision: number): CancelAmounts | undefined {
+    if (this.host.tabRevision !== revision) return undefined;
+    const bill = this.host.partyBills.find((one) => one.workingOrderId === billId);
+    if (bill?.revision !== revision) return undefined;
+    const lines = this.host.tabLines;
     const dishes = ids.map((id) => lines.find((line) => line.id === id));
-    if (open.amounts === undefined || !dishes.every((dish) => dish !== undefined)) return row;
-    const bill = this.host.partyBills.find((one) => one.workingOrderId === open.billId);
-    return { ...row, amounts: cancelAmounts(dishes, lines, bill) };
+    if (!dishes.every((dish) => dish !== undefined)) return undefined;
+    return cancelAmounts(dishes, lines, bill);
   }
 
   async #refuseItemCancellation(
@@ -500,12 +499,21 @@ export class ItemCancellation {
   ): Promise<void> {
     if (!this.itemCancellationShown(open)) return;
     const refused = error as { code?: string; field?: unknown; reason?: unknown } | undefined;
-    // The box answers a row whose lines no longer go together this way, as when another till
-    // cancelled one of them.
-    const code =
-      refused?.code === "management.request_invalid" && refused.field === "lineIds"
+    const rowRefused =
+      open.counter === undefined &&
+      open.lineIds !== undefined &&
+      refused?.code === "management.request_invalid" &&
+      refused.field === "lineIds";
+    const after = rowRefused ? await this.#membersAfterChange(open) : undefined;
+    if (!this.itemCancellationShown(open)) return;
+    // The box refuses a row's lines alike when another till has taken one of them off this bill
+    // and for a fault in Waitron, so the refusal counts as a changed dish only when the bill, read
+    // again, lists fewer of them.
+    const code = !rowRefused
+      ? (refused?.code ?? "server.internal")
+      : after!.read && after!.ids.length < open.lineIds!.length
         ? "tab.cancel_context_changed"
-        : (refused?.code ?? "server.internal");
+        : "server.internal";
     const reason = refused?.reason;
     const said =
       code === "tab.free_item_with_dish"
@@ -526,13 +534,21 @@ export class ItemCancellation {
       (code === "tab.free_item_with_dish" && reason === "not_listed")
     ) {
       try {
-        const row = await this.#rowAfterChange(open);
+        const members =
+          open.counter === undefined
+            ? (after ?? (await this.#membersAfterChange(open)))
+            : undefined;
         if (!this.itemCancellationShown(open)) return;
-        if (row === undefined) {
+        const ids =
+          members === undefined || open.lineIds === undefined
+            ? (open.lineIds ?? [open.lineId])
+            : members.ids;
+        if (ids.length === 0) {
           this.closeCancelItem();
           this.host.errorKey = { code };
           return;
         }
+        const row = { lineId: ids[0]!, ...(ids.length > 1 ? { lineIds: ids } : {}) };
         const consent = await open.api.getCancellation(
           open.partyId ?? { billId: open.billId },
           row.lineId,
@@ -546,12 +562,17 @@ export class ItemCancellation {
         if (!this.itemCancellationShown(open)) return;
         this.closeCancelItem();
         if (consent.billId !== open.billId) return;
+        const amounts =
+          open.amounts === undefined || members === undefined
+            ? undefined
+            : this.#amountsAt(open.billId, ids, consent.billRevision);
         const kept: CancellingItem = { ...open };
         delete kept.lineIds;
         delete kept.amounts;
         this.host.cancellingItem = {
           ...kept,
           ...row,
+          ...(amounts === undefined ? {} : { amounts }),
           id: ++this.host.cancelItems,
           consent,
           refundableTenders,

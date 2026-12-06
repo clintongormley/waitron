@@ -314,7 +314,7 @@ export function cancelAnswers(facts: CancelAnswerFacts, draft: Quantity & Starte
     if (asksStarted) return { asksStarted, answers: [], ...known };
     const answers: CancelAnswer[] = [
       {
-        words: "cancel_item.still_charge",
+        words: "cancel.paid_still_charge",
         does: null,
         reason: "optional",
         choice: choice("keep_charge", answered),

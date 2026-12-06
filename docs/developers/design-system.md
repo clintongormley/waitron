@@ -8117,9 +8117,11 @@ for each discount it lists. A reason refused for want of a note moves to Add a f
 sent that the box leaves unanswered closes the sheet while a supervisor check left unanswered stays
 as the sheet's message, a PIN refused shows in the PIN window, a discount that no longer applies closes it for the
 sheet headed Not cancelled: check the discount, and after a changed read the sheet returns to the
-answers, its rows and amounts worked out again from the bill read again. A refusal of the row's
-lines, as when another till cancelled one of them, counts as a changed read, and the sheet closes
-with that message once none of the row's dishes is left. Back on the answers is named for the dish and reopens its More sheet;
+answers, its rows worked out again from the bill read again, with an amount only where the bill's
+lines and its summary were read at the revision the cancel's new read names. A refusal of the row's
+lines counts as a changed read only when the bill, read again, lists fewer of the row's dishes, and
+the sheet closes with that message once none of them is left; otherwise the sheet stays as it was
+and says only "Request unsuccessful, please try again." Back on the answers is named for the dish and reopens its More sheet;
 on a later step it goes back one step. The Counter keeps the Cancel item dialog. A row of one dish with no Serve buttons,
 because a dish left is held or not released, or because it is wholly served or cancelled but
 charged, shows More alone on the dish's own line, after the price and level with the name's first

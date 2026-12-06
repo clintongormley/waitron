@@ -11238,8 +11238,14 @@ export class TillApp extends LitElement {
       get partyBills() {
         return app.partyBills;
       },
+      get tabRevision() {
+        return app.tabRevision;
+      },
       get currentOrders() {
         return app.currentOrders;
+      },
+      get currentOrdersUnread() {
+        return app.currentOrdersUnread;
       },
       get adjusting() {
         return app.adjusting;

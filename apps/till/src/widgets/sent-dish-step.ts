@@ -30,7 +30,7 @@ export function sentDishStep(
   return {
     style: orderSheetPlacement(screen()?.orderSheetInsets ?? { start: 0, end: 0 }),
     anchor: more() ?? null,
-    floor: screen()?.shadowRoot?.querySelector("[data-order-foot-bar]") ?? null,
+    floor: screen()?.footBar() ?? null,
     back: () => {
       if (!step.showing() || step.busy) return;
       step.close();

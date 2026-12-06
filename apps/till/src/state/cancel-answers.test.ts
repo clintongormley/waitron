@@ -422,7 +422,7 @@ describe("cancelAnswers", () => {
     expect(summary({ consent: read("settled") })).toEqual({
       asksStarted: false,
       answers: [
-        ["cancel_item.still_charge", null, undefined, "optional", "keep_charge", undefined],
+        ["cancel.paid_still_charge", null, undefined, "optional", "keep_charge", undefined],
       ],
     });
   });
@@ -430,7 +430,7 @@ describe("cancelAnswers", () => {
     expect(summary({ consent: read("settled"), refundAvailable: true }, "2")).toEqual({
       asksStarted: false,
       answers: [
-        ["cancel_item.still_charge", null, undefined, "optional", "keep_charge", undefined],
+        ["cancel.paid_still_charge", null, undefined, "optional", "keep_charge", undefined],
         ["cancel_item.refund", null, "€6.67", "optional", "refund", undefined],
       ],
     });
@@ -456,7 +456,7 @@ describe("cancelAnswers", () => {
     expect(summary(over, "3", false)).toEqual({
       asksStarted: false,
       answers: [
-        ["cancel_item.still_charge", null, undefined, "optional", "keep_charge", false],
+        ["cancel.paid_still_charge", null, undefined, "optional", "keep_charge", false],
         ["cancel_item.refund", null, "€10.00", "optional", "refund", false],
       ],
     });

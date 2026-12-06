@@ -234,7 +234,7 @@ it("the refund row sends a refund with the free items when it takes all", async 
   const { el, calls } = await mount({ consent: read, refundAvailable: true });
   await stepCount(el, 1);
   await stepCount(el, 1);
-  expect(labels(el)).toEqual([t("cancel_item.still_charge"), "Cancel and refund €11.67"]);
+  expect(labels(el)).toEqual([t("cancel.paid_still_charge"), "Cancel and refund €11.67"]);
   const row = root(el).querySelector(answer("cancel_item.refund"))!;
   expect(row.getAttribute("description")).toBe("Comes back with it, given free: 1 × Water");
   await tap(el, answer("cancel_item.refund"));

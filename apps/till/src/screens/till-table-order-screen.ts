@@ -897,6 +897,10 @@ export class TillTableOrderScreen extends LitElement {
   get orderSheetInsets() {
     return orderSheetInsets(this.wide ? this.renderRoot.querySelector("[data-draft-pane]") : null);
   }
+  /** The order's Pay and Send, which a tall sheet stays above. */
+  footBar(): Element | null {
+    return this.renderRoot.querySelector("[data-order-foot-bar]");
+  }
   readonly #readOrderSheetInsets = () => this.orderSheetInsets;
   /** Below that width, which of browsing and the order is shown. */
   @state() private view: "menu" | "order" = "menu";
