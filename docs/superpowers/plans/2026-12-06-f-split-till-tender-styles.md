@@ -15,7 +15,10 @@ one hour to open the PR. The move covers only the widget’s local stylesheet.
 - [ ] Before and after the move, run the existing Chromium tests from `apps/till`.
   `pnpm exec vitest run src/widgets/tender-pay --reporter=default --maxWorkers=2`
   `pnpm exec vitest run src/screens/till-counter-screen.layout.test.ts -t 'keeps the opened ticket row and Pay in reach|keeps the basket beside the menu|keeps the cash-at-till explanation' --reporter=default --maxWorkers=2`
-  These cover the tender grid, button widths, card form spacing and outcomes, accessibility, and Counter layout.
+  These cover the tender grid, button widths, card form spacing and outcomes, and accessibility.
+  The selected Counter checks assert that the ticket row and Pay stay in reach, the basket fits beside the
+  menu, and the cash-at-till explanation spans the payment card. The stylesheet comparison below
+  checks both landscape-phone rules.
 - [ ] Cut and paste that template into sibling `tender-pay-styles.ts` and export it as `tenderPayStyles`.
   Move `css`, `unsafeCSS` and `LANDSCAPE_PHONE` to the new module. Put the `tenderPayStyles` import
   where `LANDSCAPE_PHONE` was and use it in the final `styles` slot, after `helpAnchorStyles`.
