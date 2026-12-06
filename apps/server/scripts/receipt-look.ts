@@ -875,12 +875,32 @@ const BACK_OUTS: Record<string, (locale: string) => ReceiptDocumentInput> = {
             tax: "2.00",
             rate: "10.00",
           },
-          advance: { invoiceNumber: "S/90", issuedOn: "2026-03-19" },
+          advance: { invoiceNumber: "S/90", issuedOn: "2026-03-19", base: "20.00", tax: "2.00" },
         },
       ],
       vatBreakdown: [{ rate: "10.00", base: "-45.00", tax: "-4.50" }],
       total: "-49.50",
     }),
+};
+// The advance kept on a full invoice's corrective, where its own figures print across the roll.
+BACK_OUTS["back-out-advance-full"] = (locale) => {
+  const { result: sale } = BACK_OUTS["back-out-advance"]!(locale);
+  const input = fixture(locale);
+  return {
+    ...input,
+    result: {
+      ...input.result,
+      invoiceType: "R1",
+      invoiceNumber: "FR/3",
+      issuedAt: sale.issuedAt,
+      corrects: { invoiceNumber: "FF/2", issuedAt: "2026-10-13T14:53:00.000Z", oneLine: "service" },
+      lines: sale.lines,
+      vatBreakdown: sale.vatBreakdown,
+      total: sale.total,
+      tender: { method: "unpaid" },
+      qr: aeatQr("B12345678", "FR/3", "13-10-2026", sale.total),
+    },
+  };
 };
 for (const locale of ["es-ES", "en-GB"])
   for (const [name, inLocale] of Object.entries(BACK_OUTS))

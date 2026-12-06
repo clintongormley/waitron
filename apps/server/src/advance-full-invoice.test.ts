@@ -22,6 +22,7 @@ import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { saleId as brandSaleId, seriesId as brandSeriesId } from "@waitron/shared";
 import {
   advanceBills,
+  ownFigures,
   printed,
   provisionAdvanceVenue,
   spanish,
@@ -792,12 +793,13 @@ describe("the table's invoice that took an advance off made a full invoice", () 
     const credit = await readTicket(creditSaleId);
     expect(credit.total).toBe("-90.00");
     const creditLines = printed(credit);
-    // The credit prints one line for the meal and keeps the advance's line.
+    // One line for the meal, then the advance's line with its own figures beneath it.
     const meal = creditLines.indexOf(`${spanish.restaurantService} -120,00`);
     expect(meal, JSON.stringify(creditLines)).not.toBe(-1);
-    expect(creditLines.slice(meal, meal + 3)).toEqual([
+    expect(creditLines.slice(meal, meal + 4)).toEqual([
       `${spanish.restaurantService} -120,00`,
       `-1 ${words} 30,00`,
+      ownFigures("27,27", "10%", "2,73"),
       "TOTAL -90,00 €",
     ]);
     expect(creditLines.join("\n")).not.toContain("Tasting menu");
