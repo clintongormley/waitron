@@ -129,6 +129,18 @@ it("insets the both-lists notice on a 390 px phone Counter like the New order bu
   expect(notice.right).toBeCloseTo(button.right, 0);
 });
 
+it("insets the no-box notice on a 390 px phone Counter like the New order button below it", async () => {
+  const el = await phoneCounter(false);
+  await vi.waitFor(() =>
+    expect(el.shadowRoot!.querySelector("wt-banner[data-no-box]")).not.toBeNull(),
+  );
+  const notice = el.shadowRoot!.querySelector("wt-banner[data-no-box]")!.getBoundingClientRect();
+  const button = newOrderButton(el);
+
+  expect(notice.left).toBeCloseTo(button.left, 0);
+  expect(notice.right).toBeCloseTo(button.right, 0);
+});
+
 it("draws the no-box notice's Try again at least 44 px tall on a 390 px phone Counter", async () => {
   const el = await phoneCounter(false);
   await vi.waitFor(() =>

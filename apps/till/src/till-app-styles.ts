@@ -82,7 +82,8 @@ export const tillAppStyles = css`
 
   /* On a phone the Counter runs to the screen's edges and insets its New order button. */
   @media ${unsafeCSS(PHONE_WIDTH)} {
-    .refresh-notice[data-active] {
+    .refresh-notice[data-active],
+    wt-banner[data-server-notice]:has(~ till-shell) {
       margin-inline: calc(var(--wt-space-3) - var(--wt-page-padding, 0px));
     }
   }
