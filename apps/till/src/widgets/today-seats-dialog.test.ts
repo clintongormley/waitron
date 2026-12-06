@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, expect, it } from "vitest";
-import { userEvent } from "vitest/browser";
+import { page, userEvent } from "vitest/browser";
 import { cleanupWidgets, mountWidget } from "./test-helpers.js";
 import { setLocale } from "../i18n/t.js";
 import "./today-seats-dialog.js";
@@ -179,4 +179,37 @@ it("names Save in Spanish", async () => {
   setLocale("es-ES");
   const el = await mount({ seats: 8 });
   expect(action(el).textContent!.trim()).toBe("Guardar");
+});
+
+it("keeps the window's width when the refusal shows, at phone width", async () => {
+  await page.viewport(390, 900);
+  try {
+    const el = await mount({ seats: 6 });
+    const panel = () =>
+      el.shadowRoot!.querySelector("wt-dialog")!.shadowRoot!.querySelector('[part="dialog"]')!;
+    const atRest = panel().getBoundingClientRect().width;
+
+    await offer(el, 0);
+    action(el).click();
+    await el.updateComplete;
+    await bottom(el).updateComplete;
+    expect(bottom(el).error).toBe("Correct the highlighted fields to continue.");
+
+    expect(panel().getBoundingClientRect().width).toBe(atRest);
+    const cancel = el.shadowRoot!.querySelector("[data-seats-cancel]")!.getBoundingClientRect();
+    expect(cancel.right).toBeLessThan(action(el).getBoundingClientRect().left);
+  } finally {
+    await page.viewport(1280, 900);
+  }
+});
+
+it("starts the seats label at Cancel's edge and ends the box at Save's", async () => {
+  const el = await mount({ seats: 6 });
+  await field(el).updateComplete;
+  const label = field(el).shadowRoot!.querySelector('[part="label"]')!.getBoundingClientRect();
+  const box = countStepper(field(el))!.getBoundingClientRect();
+  const cancel = el.shadowRoot!.querySelector("[data-seats-cancel]")!.getBoundingClientRect();
+
+  expect(label.left).toBe(cancel.left);
+  expect(box.right).toBe(action(el).getBoundingClientRect().right);
 });

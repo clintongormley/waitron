@@ -6,8 +6,9 @@ import "./wt-stepper.js";
 
 /** A "how many" line: the caller's label at the start and `wt-stepper`'s box at the end.
  * Each step sends `wt-count-change` with `{ value }`, `null` when cleared; the stepper's own
- * `wt-change` stops here. The page owns `value`: a step it does not take is undrawn. An `error` sets `aria-invalid` on the host, where `focusFirstInvalid`
- * looks. */
+ * `wt-change` stops here. `--wt-count-row-inset` sets the space from its edges, the menu row's by
+ * default. The page owns `value`: a step it does not take is undrawn. An `error` sets
+ * `aria-invalid` on the host, where `focusFirstInvalid` looks. */
 @customElement("wt-count-row")
 export class WtCountRow extends LitElement {
   static override shadowRootOptions = { ...LitElement.shadowRootOptions, delegatesFocus: true };
@@ -23,7 +24,8 @@ export class WtCountRow extends LitElement {
         justify-content: space-between;
         align-items: center;
         gap: var(--wt-space-3);
-        padding: calc(var(--wt-space-1) * 1.5) var(--wt-menu-row-padding-start) var(--wt-space-3);
+        padding: calc(var(--wt-space-1) * 1.5)
+          var(--wt-count-row-inset, var(--wt-menu-row-padding-start)) var(--wt-space-3);
         color: var(--wt-color-text);
         font-size: calc((3 * var(--wt-font-size-md) + var(--wt-font-size-lg)) / 4);
       }
@@ -35,9 +37,10 @@ export class WtCountRow extends LitElement {
         margin-inline-start: var(--wt-space-1);
       }
       .error {
+        contain: inline-size;
         overflow-wrap: anywhere;
         margin: 0;
-        padding: 0 var(--wt-menu-row-padding-start) var(--wt-space-3);
+        padding: 0 var(--wt-count-row-inset, var(--wt-menu-row-padding-start)) var(--wt-space-3);
         font-size: var(--wt-font-size-sm);
       }
     `,

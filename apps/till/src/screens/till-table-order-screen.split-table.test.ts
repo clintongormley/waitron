@@ -297,6 +297,32 @@ describe("Split a table's panel at phone width", () => {
 });
 
 describe("Split a table's panel", () => {
+  it("lines both guest boxes up at the end of the summary's width, with a refusal under one and none", async () => {
+    await page.viewport(390, 844);
+    const el = await mountScreen();
+    await toPanel(el);
+    await pickDish(el, "b1", "soup");
+    await typeCount(el, "leaving", "0");
+    split(el).click();
+    await el.updateComplete;
+    await Promise.all([
+      stepper(el, "staying").updateComplete,
+      stepper(el, "leaving").updateComplete,
+    ]);
+    expect(stepper(el, "leaving").error).not.toBe("");
+    expect(stepper(el, "staying").error).toBe("");
+
+    const takes = q(el, "[data-split-takes]")!.getBoundingClientRect();
+    for (const side of ["staying", "leaving"] as const) {
+      const row = stepper(el, side);
+      const label = row.shadowRoot!.querySelector('[part="label"]')!.getBoundingClientRect();
+      expect([label.left, countStepper(row).getBoundingClientRect().right], side).toEqual([
+        takes.left,
+        takes.right,
+      ]);
+    }
+  });
+
   it("opens above a long order and keeps the Split action visible when resized to a phone", async () => {
     const viewport = [innerWidth, innerHeight] as const;
     await page.viewport(1280, 800);

@@ -37,6 +37,11 @@ export class TillTodaySeatsDialog extends LitElement {
         display: flex;
         flex-direction: column;
         gap: var(--wt-space-4);
+        --wt-count-row-inset: 0;
+      }
+      /* The refusal above the buttons wraps within the width the heading and the count set. */
+      wt-form-actions {
+        contain: inline-size;
       }
     `,
   ];

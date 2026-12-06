@@ -6,7 +6,7 @@ import { codeMessage } from "../i18n/codes.js";
 import type { TableParty, TableState, TableToday } from "../api/floor-api.js";
 import { groupSplitOf } from "../state/floor-today.js";
 import "./split-joined-dialog.js";
-import { countShown, offerCount, stepCountTo } from "./count-row.test-helpers.js";
+import { countShown, countStepper, offerCount, stepCountTo } from "./count-row.test-helpers.js";
 import type { SplitJoinedDetail, TillSplitJoinedDialog } from "./split-joined-dialog.js";
 
 afterEach(cleanupWidgets);
@@ -649,4 +649,15 @@ it.each([
   } else {
     expect(seen.confirmed).toEqual([{ partIds: ["c5"], seats: Number(want) }]);
   }
+});
+
+it("starts the seats label at Tables to split off's edge and ends the box at its end", async () => {
+  const el = await mount();
+  await choose(el, ["c5"]);
+  const seats = seatsField(el)!;
+  await seats.updateComplete;
+  const label = seats.shadowRoot!.querySelector('[part="label"]')!.getBoundingClientRect();
+  const box = countStepper(seats).getBoundingClientRect();
+  const field = pick(el).getBoundingClientRect();
+  expect([label.left, box.right]).toEqual([field.left, field.right]);
 });
