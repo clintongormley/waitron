@@ -956,8 +956,8 @@ pedido**. Una cuenta cobrada en otra caja sigue en tu pantalla, marcada como **P
 cuenta abierta para ver los platos que envía otra caja.
 
 Debajo del pedido, el pie mantiene **Cobrar** y **Enviar**. **Cobrar** muestra lo que aún debe esta
-cuenta, incluidos los platos sin enviar. En un dispositivo que no cobra, **A pagar** muestra ese
-importe en lugar de **Cobrar**. Cuando más de una cuenta de la mesa debe dinero,
+cuenta, incluidos los platos sin enviar. Sin **Cobrar pagos**, **A pagar** muestra ese importe en
+lugar de **Cobrar**. Cuando más de una cuenta de la mesa debe dinero,
 **Pendiente de pago en la mesa**, encima del pie, muestra lo que debe toda la mesa, incluidos los
 platos sin enviar de cualquiera de sus cuentas. Abre **Cobrar** para elegir el idioma del ticket
 o una factura completa. Para introducir los datos antes de cobrar, elige **Factura completa** en
@@ -1053,7 +1053,7 @@ anula el ticket y reabre la cuenta, lista para [**Mover platos**](table-service.
 Lo ya pagado cuenta para ella. Sus descuentos vuelven a la cuenta reabierta, y puedes quitarlos
 antes de volver a imprimirla. En una factura completa, una factura rectificativa la anula; la
 cuenta reabierta, y cada cuenta nueva a la que muevas sus platos, empieza como factura completa al
-mismo cliente. **Reabrir cuenta** requiere **Cobrar pagos**.
+mismo cliente. Necesitas **Cobrar pagos** para reabrir una cuenta.
 Si **Reabrir cuenta** muestra platos sin servir, elige **Marcar como servidos** para los que
 llegaron. Cuando algo de la cuenta ya se ha servido y no se ha pagado nada, **Parar estos platos y
 reabrir** para cada plato que siga en la lista y lo deja fuera de la cuenta reabierta, salvo uno que

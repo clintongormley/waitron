@@ -395,7 +395,7 @@ describe("till-table-order-screen: a bill paid elsewhere or paid too much", () =
     ).not.toBeNull();
   });
 
-  it("shows one amount still to pay on a device that cannot take payment", async () => {
+  it("shows one amount still to pay for a person who may not take payment", async () => {
     const el = await mountScreen({
       bills: [partlyPaid],
       billBalance: balance({ outstanding: "39.0" }),

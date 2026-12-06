@@ -898,8 +898,8 @@ till stays on your screen, marked **Paid**. Keep the bill open to see dishes ano
 to it.
 
 Below the order, the foot keeps **Pay** and **Send**. **Pay** shows what this bill still owes,
-including dishes not yet sent. On a device that does not take payments, **To pay** shows that
-amount instead of **Pay**. When more than one of the table's bills owes money, **Still to pay at
+including dishes not yet sent. Without **Take payments**, **To pay** shows that amount instead of
+**Pay**. When more than one of the table's bills owes money, **Still to pay at
 this table** above the foot shows what the whole table owes, dishes not yet sent on any of its
 bills included. Open **Pay** to choose a receipt language or a full invoice. To enter invoice
 details before paying, choose **Full invoice** from the bill's **⋮**. On a bill that has taken a
@@ -991,7 +991,7 @@ cancels the existing receipt and reopens the bill, ready for [**Move dishes**](t
 Money already paid counts towards it. Its discounts come back on the reopened bill, and you can
 remove them before you print it again. On a full invoice, a corrective invoice cancels it; the
 reopened bill, and each new bill you move its dishes to, starts as a full invoice to the same
-customer. **Reopen bill** needs **Take payments**.
+customer. You need **Take payments** to reopen a bill.
 If **Reopen bill** lists dishes not yet served, choose **Mark served** for any that came. Once
 something on the bill has been served and nothing has been paid, **Stop these dishes and reopen**
 stops every dish still listed and leaves it off the reopened bill, except one the kitchen had

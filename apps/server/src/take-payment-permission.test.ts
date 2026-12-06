@@ -31,7 +31,7 @@ import {
 } from "./testing/split-after-print-fixture.js";
 import "./errors.js";
 
-// Every built-in role holds `payment.take`, and this venue has only those, so no person here can be
+// This venue has only the built-in roles, which hold `payment.take` by default, so no person here can be
 // refused it: `authorize` is wrapped to refuse that one permission while `gate.deny` is set, after letting `gate.allowFirst` checks
 // of it through, and to record what it was asked.
 const gate = vi.hoisted(() => ({
