@@ -2,7 +2,7 @@ import { testTradingAdmission } from "./testing/trading-admission.js";
 import { placeOrder } from "./testing/order-writer-fixture.js";
 import { randomUUID } from "node:crypto";
 import { eq, sql } from "drizzle-orm";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { deviceProfiles, devices, workingOrders } from "@waitron/db";
@@ -24,10 +24,15 @@ import {
   tendersOfBill,
   type BillVenue,
 } from "./testing/bill-venue.js";
+import {
+  expectRefused as expectSplitRefused,
+  printed,
+  split,
+} from "./testing/split-after-print-fixture.js";
 import "./errors.js";
 
-// Every role holds `payment.take`, so no real person can be refused it: `authorize` is wrapped
-// to refuse that one permission while `gate.deny` is set, after letting `gate.allowFirst` checks
+// Every built-in role holds `payment.take`, and this venue has only those, so no person here can be
+// refused it: `authorize` is wrapped to refuse that one permission while `gate.deny` is set, after letting `gate.allowFirst` checks
 // of it through, and to record what it was asked.
 const gate = vi.hoisted(() => ({
   deny: false,
@@ -468,6 +473,57 @@ describe("POST /api/working-orders/:id/item-payments needs payment.take on every
     expect(answer).toMatchObject({ status: 200, json: { payment: { outcome: "received" } } });
     expectAsked();
     expect((await billState(party.tabId)).itemBills).toHaveLength(1);
+  });
+});
+
+describe("POST /api/working-orders/:id/split-after-print needs payment.take", () => {
+  // Printing the bill first needs a till that prints receipts; the other suites here need one
+  // that does not.
+  let restoreCapabilities: () => Promise<void>;
+  beforeAll(async () => {
+    const [profile] = await inTx(venue, (tx) =>
+      tx
+        .select({ id: deviceProfiles.id, capabilities: deviceProfiles.capabilities })
+        .from(deviceProfiles)
+        .innerJoin(devices, eq(devices.deviceProfileId, deviceProfiles.id))
+        .where(eq(devices.id, venue.deviceId)),
+    );
+    const capabilities = profile!.capabilities as string[];
+    const setCapabilities = (next: string[]) =>
+      inTx(venue, (tx) =>
+        tx
+          .update(deviceProfiles)
+          .set({ capabilities: next })
+          .where(eq(deviceProfiles.id, profile!.id)),
+      );
+    await setCapabilities([...capabilities, "print-receipt"]);
+    restoreCapabilities = () => setCapabilities(capabilities);
+  });
+  afterAll(() => restoreCapabilities());
+
+  it("refuses Reopen bill, filing nothing and leaving the bill printed", async () => {
+    const party = await printed(venue, await seatedWith(venue, "Croquettes", "Tarta"));
+    gate.deny = true;
+
+    const refused = await expectSplitRefused(
+      venue,
+      party.tabId,
+      () => split(venue, party.tabId, venue.cookie),
+      { status: 403, code: "authorization.not_permitted" },
+    );
+
+    expect(refused.json.params).toEqual({ permission: "payment.take" });
+    expectAsked();
+  });
+
+  it("reopens the same printed bill when the permission is held", async () => {
+    const party = await printed(venue, await seatedWith(venue, "Croquettes", "Tarta"));
+
+    const answer = await split(venue, party.tabId, venue.cookie);
+
+    expect(answer.status, JSON.stringify(answer.json)).toBe(200);
+    expectAsked();
+    expect(await statusOf(venue, party.tabId)).toBe("abandoned");
   });
 });
 
