@@ -159,6 +159,7 @@ export class TillCancelCreditDialog extends LitElement {
   @property({ attribute: false }) mode: CancelCreditMode = "cancel";
   @property({ attribute: false }) canMarkServed = false;
   @property({ type: Boolean }) forPayment = false;
+  @property({ attribute: false }) panelInset = 0;
   @property({ attribute: false }) invoiceNumber: string | null = null;
   /** The legal name of the customer a full invoice names; null on a receipt. */
   @property({ attribute: false }) customer: string | null = null;
@@ -482,6 +483,7 @@ export class TillCancelCreditDialog extends LitElement {
     return html`<wt-dialog
       ${trackDialog()}
       .open=${this.active}
+      .panelInset=${this.panelInset}
       .beforeClose=${this.#scope ? this.#beforeClose : undefined}
       .heading=${t(TEXT[this.mode].title)}
       .dismissible=${!this.busy}

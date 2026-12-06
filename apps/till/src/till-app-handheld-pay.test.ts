@@ -1458,7 +1458,9 @@ describe("payment choices on an issued table bill", () => {
     const reopen = reopenDialog(el);
     expect(reopen?.invoiceNumber).toBe("A/7");
     await reopen!.updateComplete;
-    expect(text(reopen!.shadowRoot!.querySelector("[data-cancel-credit-scope]"))).toContain("A/7");
+    expect(text(reopen!.shadowRoot!.querySelector("[data-cancel-credit-scope]"))).toBe(
+      "This cancels receipt A/7 with a corrective invoice and reopens the bill.",
+    );
     const back = reopen!.shadowRoot!.querySelector<HTMLElement>("[data-cancel-credit-close]")!;
     expect(text(back)).toBe(t("action.back"));
     back.click();

@@ -10689,6 +10689,7 @@ export class TillApp extends LitElement {
       leaveTable: (...args) => app.#leaveTable(...args),
       loadLinesAndBills: (...args) => app.#loadLinesAndBills(...args),
       notePartyRevision: (...args) => app.#notePartyRevision(...args),
+      payPanelInset: (billId) => app.#payOrderPanePlacement({ billId }).start,
       orderScreenShown: (...args) => app.#orderScreenShown(...args),
       ownBillsChange: (...args) => app.#ownBillsChange(...args),
       presentLateSend: (prompt) => app.#presentLateSend(prompt),
