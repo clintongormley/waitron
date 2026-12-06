@@ -22,7 +22,7 @@ const REFUSAL: Record<SelfResetRefusal, StringKey> = {
 export function resetThisBoxRefusal(reason: unknown): string {
   return typeof reason === "string" && Object.hasOwn(REFUSAL, reason)
     ? t(REFUSAL[reason as SelfResetRefusal])
-    : codeMessage("membership.self_reset_failed");
+    : codeMessage("server.internal");
 }
 
 async function setupIsReady(signal: AbortSignal): Promise<boolean> {

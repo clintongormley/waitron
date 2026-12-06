@@ -1503,21 +1503,21 @@ it("has a sentence in both languages for each refusal of a box asking to join", 
   }
 });
 
-it("words an Add as spare refused while another box is being or was just added as a next step", () => {
+it("names the other spare when Add as spare is refused", () => {
   expect(codeMessage("mirror.join_other_approved", "en")).toBe(
-    "Another box is being added as a spare, or was added a moment ago. Wait for it to finish joining, then try this one again in a few minutes.",
+    "Another box is being added as a spare, or was added a moment ago.",
   );
   expect(codeMessage("mirror.join_other_approved", "es")).toBe(
-    "Se está añadiendo otro servidor como reserva, o se añadió hace un momento. Espera a que termine de unirse y vuelve a intentarlo con este dentro de unos minutos.",
+    "Se está añadiendo otro servidor como reserva, o se añadió hace un momento.",
   );
 });
 
-it("words an Add as spare sent before the new box chose Join as a next step", () => {
+it("says the new box has yet to confirm Join", () => {
   expect(codeMessage("mirror.join_not_confirmed", "en")).toBe(
-    "The new box has not chosen Join yet. Choose Join on the new box, then Add as spare here.",
+    "The new box has not chosen Join yet.",
   );
   expect(codeMessage("mirror.join_not_confirmed", "es")).toBe(
-    "El servidor nuevo aún no ha elegido Unirse. Elige Unirse en el servidor nuevo y después Añadir como reserva aquí.",
+    "Aún no se ha elegido Unirse en el servidor nuevo.",
   );
 });
 

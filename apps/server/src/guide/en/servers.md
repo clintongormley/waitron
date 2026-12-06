@@ -92,7 +92,7 @@ If the list fails to reload after **Remove from venue** or **Clear from list**, 
 
 ## Reset a Demo or Preparation box {#reset-this-box}
 
-Open the **Servers** page at the box’s own address and choose **Reset this box** from the menu on the **This box** row. You need **Manage boxes**. If the menu asks you to remove another box first, follow [Remove a spare box](servers.md#remove-a-spare).
+Open the **Servers** page at the box’s own address and choose **Reset this box** from the menu on the **This box** row. You need **Manage boxes**. If a spare is still part of the venue, follow [Remove a spare box](servers.md#remove-a-spare).
 
 On a Preparation box, download a [configuration export](backups.md#configuration-export) first if you want to reuse your setup. Reset erases the venue’s data, local backups and the Waitron Cloud connection. Keep the export somewhere you can reach after the reset.
 

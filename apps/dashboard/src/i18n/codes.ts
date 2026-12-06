@@ -2041,25 +2041,19 @@ export const CODE_MESSAGES: Readonly<
     en: "Waitron's own records contradict that outcome, so it was not recorded.",
     es: "Los registros de Waitron contradicen ese resultado, así que no se ha registrado.",
   },
-  "membership.self_reset_failed": {
-    en: "The box couldn’t start the reset. Try again.",
-    es: "El servidor no pudo iniciar el restablecimiento. Inténtalo de nuevo.",
-    "ca-ES": "El servidor no ha pogut iniciar el restabliment. Torna-ho a provar.",
-  },
   "membership.node_not_found": {
-    en: "That box is not on this venue's list of boxes. Refresh the list.",
-    es: "Ese servidor no está en la lista de servidores del local. Actualiza la lista.",
-    "ca-ES": "Aquest servidor no és a la llista de servidors del local. Actualitza la llista.",
-    "ca-ES-valencia":
-      "Este servidor no està en la llista de servidors del local. Actualitza la llista.",
+    en: "That box is not on this venue's list of boxes.",
+    es: "Ese servidor no está en la lista de servidores del local.",
+    "ca-ES": "Aquest servidor no és a la llista de servidors del local.",
+    "ca-ES-valencia": "Este servidor no està en la llista de servidors del local.",
   },
   "membership.not_primary": {
-    en: "Only the main box can remove a box or clear it from the list. Open this page on the main box.",
-    es: "Solo el servidor principal puede retirar un servidor o quitarlo de la lista. Abre esta página en el servidor principal.",
+    en: "Only the main box can remove a box or clear it from the list.",
+    es: "Solo el servidor principal puede retirar un servidor o quitarlo de la lista.",
     "ca-ES":
-      "Només el servidor principal pot treure un servidor del local o treure’l de la llista. Obre aquesta pàgina al servidor principal.",
+      "Només el servidor principal pot treure un servidor del local o treure’l de la llista.",
     "ca-ES-valencia":
-      "Només el servidor principal pot traure un servidor del local o traure’l de la llista. Obri esta pàgina en el servidor principal.",
+      "Només el servidor principal pot traure un servidor del local o traure’l de la llista.",
   },
   "membership.node_is_primary": {
     en: "The main box cannot be removed or cleared from the list.",
@@ -2140,90 +2134,78 @@ export const CODE_MESSAGES: Readonly<
       "Este servidor ja no demana incorporar-se: s’ha afegit des d’una altra pàgina, s’ha esgotat el temps o algú ha triat «No» o «Torna a començar».",
   },
   "mirror.join_not_confirmed": {
-    en: "The new box has not chosen Join yet. Choose Join on the new box, then Add as spare here.",
-    es: "El servidor nuevo aún no ha elegido Unirse. Elige Unirse en el servidor nuevo y después Añadir como reserva aquí.",
-    "ca-ES":
-      "Encara no s’ha triat «Uneix-te» al servidor nou. Tria-hi «Uneix-te» i després tria «Afegeix com a servidor de reserva» aquí.",
-    "ca-ES-valencia":
-      "Encara no s’ha triat «Unix-te» en el servidor nou. Tria «Unix-te» allí i després tria «Afig com a servidor de reserva» ací.",
+    en: "The new box has not chosen Join yet.",
+    es: "Aún no se ha elegido Unirse en el servidor nuevo.",
+    "ca-ES": "Encara no s’ha triat «Uneix-te» al servidor nou.",
+    "ca-ES-valencia": "Encara no s’ha triat «Unix-te» en el servidor nou.",
   },
   "mirror.join_in_progress": {
-    en: "This box's copy is already being prepared. Wait a moment.",
-    es: "Ya se está preparando la copia para este servidor. Espera un momento.",
-    "ca-ES": "Ja s’està preparant la còpia per a aquest servidor. Espera un moment.",
-    "ca-ES-valencia": "Ja s’està preparant la còpia per a este servidor. Espera un moment.",
+    en: "This box's copy is already being prepared.",
+    es: "Ya se está preparando la copia para este servidor.",
+    "ca-ES": "Ja s’està preparant la còpia per a aquest servidor.",
+    "ca-ES-valencia": "Ja s’està preparant la còpia per a este servidor.",
   },
   "mirror.join_other_approved": {
-    en: "Another box is being added as a spare, or was added a moment ago. Wait for it to finish joining, then try this one again in a few minutes.",
-    es: "Se está añadiendo otro servidor como reserva, o se añadió hace un momento. Espera a que termine de unirse y vuelve a intentarlo con este dentro de unos minutos.",
-    "ca-ES":
-      "S’està afegint un altre servidor de reserva o se n’ha afegit un fa un moment. Espera que s’acabi d’incorporar i torna-ho a provar amb aquest d’aquí a uns minuts.",
+    en: "Another box is being added as a spare, or was added a moment ago.",
+    es: "Se está añadiendo otro servidor como reserva, o se añadió hace un momento.",
+    "ca-ES": "S’està afegint un altre servidor de reserva o se n’ha afegit un fa un moment.",
     "ca-ES-valencia":
-      "S’està afegint un altre servidor de reserva o se n’ha afegit un fa un moment. Espera que s’acabe d’incorporar i torna-ho a provar amb este d’ací a uns minuts.",
+      "S’està afegint un altre servidor de reserva o se n’ha afegit un fa un moment.",
   },
   "mirror.join_stopped_after_listing": {
-    en: "This join stopped while the new box's copy was being prepared, so nothing was sent, but this page now lists the new box. Choose Remove from venue in its row, then Clear from list, then choose Start again on the new box.",
-    es: "Esta unión se detuvo mientras se preparaba la copia del servidor nuevo, así que no se ha enviado nada, pero esta página ya muestra el servidor nuevo. Elige Retirar del local en su fila y después Quitar de la lista; luego elige Empezar de nuevo en el servidor nuevo.",
+    en: "This join stopped while the new box's copy was being prepared. Nothing was sent, but the new box is on the list.",
+    es: "Esta unión se detuvo mientras se preparaba la copia del servidor nuevo. No se ha enviado nada, pero el servidor nuevo está en la lista.",
     "ca-ES":
-      "La incorporació s’ha aturat mentre es preparava la còpia del servidor nou. No s’ha enviat res, però el servidor nou ja surt a la llista. A la seva fila, tria «Treu del local» i després «Treu de la llista». Al servidor nou, tria «Torna a començar».",
+      "La incorporació s’ha aturat mentre es preparava la còpia del servidor nou. No s’ha enviat res, però el servidor nou ja surt a la llista.",
     "ca-ES-valencia":
-      "La incorporació s’ha parat mentre es preparava la còpia del servidor nou. No s’ha enviat res, però el servidor nou ja apareix en la llista. En la seua fila, tria «Trau del local» i després «Trau de la llista». En el servidor nou, tria «Torna a començar».",
+      "La incorporació s’ha parat mentre es preparava la còpia del servidor nou. No s’ha enviat res, però el servidor nou ja apareix en la llista.",
   },
   "mirror.spare_already_joined": {
-    en: "This venue already has a spare box. Remove it on this page before adding another.",
-    es: "Este local ya tiene un servidor de reserva. Retíralo en esta página antes de añadir otro.",
-    "ca-ES":
-      "Aquest local ja té un servidor de reserva. Treu-lo del local en aquesta pàgina abans d’afegir-ne un altre.",
-    "ca-ES-valencia":
-      "Este local ja té un servidor de reserva. Trau-lo del local en esta pàgina abans d’afegir-ne un altre.",
+    en: "This venue already has a spare box.",
+    es: "Este local ya tiene un servidor de reserva.",
+    "ca-ES": "Aquest local ja té un servidor de reserva.",
+    "ca-ES-valencia": "Este local ja té un servidor de reserva.",
   },
   "mirror.bucket_stream_active": {
-    en: "Continuous copy to your backup location is on. Turn it off under Backups to add a spare; your backup location then stops receiving the venue's changes.",
-    es: "La copia continua a tu ubicación de la copia de seguridad está activada. Desactívala en Copias de seguridad para añadir un servidor de reserva; tu ubicación de la copia de seguridad dejará de recibir los cambios del local.",
+    en: "A spare cannot be added while continuous copy to your backup location is on.",
+    es: "No se puede añadir un servidor de reserva mientras la copia continua a la ubicación de la copia de seguridad esté activada.",
     "ca-ES":
-      "La còpia contínua a la teva ubicació de la còpia de seguretat està activada. Desactiva-la a «Còpies de seguretat» per afegir un servidor de reserva. La teva ubicació de la còpia de seguretat deixarà de rebre els canvis del local.",
+      "No es pot afegir un servidor de reserva mentre la còpia contínua a la ubicació de la còpia de seguretat estigui activada.",
     "ca-ES-valencia":
-      "La còpia contínua a la teua ubicació de la còpia de seguretat està activada. Desactiva-la en «Còpies de seguretat» per a afegir un servidor de reserva. La teua ubicació de la còpia de seguretat deixarà de rebre els canvis del local.",
+      "No es pot afegir un servidor de reserva mentre la còpia contínua a la ubicació de la còpia de seguretat estiga activada.",
   },
   "mirror.clocks_apart": {
-    en: "The two boxes' clocks are more than 10 minutes apart (this box {primaryAt}, the new box {standbyAt}). If the new box's time is wrong, connect it to the internet for a minute so it sets its clock, then choose No on it and Join again.",
-    es: "Los relojes de los dos servidores se separan más de 10 minutos (este {primaryAt}, el nuevo {standbyAt}). Si la hora del servidor nuevo es incorrecta, conéctalo a internet un minuto para que ajuste su reloj y elige No en él y después Unirse otra vez.",
+    en: "The two boxes' clocks are at least 10 minutes apart (this box {primaryAt}, the new box {standbyAt}).",
+    es: "Hay al menos 10 minutos de diferencia entre los relojes de los dos servidores (este {primaryAt}, el nuevo {standbyAt}).",
     "ca-ES":
-      "Hi ha més de 10 minuts de diferència entre els rellotges dels dos servidors (aquest marca {primaryAt} i el nou, {standbyAt}). Si l’hora del servidor nou és incorrecta, connecta’l a internet durant un minut perquè s’ajusti el rellotge. Després tria-hi «No» i torna a triar «Uneix-te».",
+      "Hi ha almenys 10 minuts de diferència entre els rellotges dels dos servidors (aquest marca {primaryAt} i el nou, {standbyAt}).",
     "ca-ES-valencia":
-      "Hi ha més de 10 minuts de diferència entre els rellotges dels dos servidors (este marca {primaryAt} i el nou, {standbyAt}). Si l’hora del servidor nou és incorrecta, connecta’l a internet durant un minut perquè s’ajuste el rellotge. Després tria «No» allí i torna a triar «Unix-te».",
+      "Hi ha almenys 10 minuts de diferència entre els rellotges dels dos servidors (este marca {primaryAt} i el nou, {standbyAt}).",
   },
   "mirror.standby_name_taken": {
-    en: "Another box here has the same short name as the new box. Choose No on the new box, then Join again; it picks a new name.",
-    es: "Otro servidor de este local tiene el mismo nombre corto que el nuevo. Elige No en el servidor nuevo y después Unirse otra vez; tomará otro nombre.",
-    "ca-ES":
-      "Un altre servidor d’aquest local té el mateix nom curt que el servidor nou. Al servidor nou, tria «No» i torna a triar «Uneix-te». El servidor triarà un altre nom.",
-    "ca-ES-valencia":
-      "Un altre servidor d’este local té el mateix nom curt que el servidor nou. En el servidor nou, tria «No» i torna a triar «Unix-te». El servidor triarà un altre nom.",
+    en: "Another box here has the same short name as the new box.",
+    es: "Otro servidor de este local tiene el mismo nombre corto que el nuevo.",
+    "ca-ES": "Un altre servidor d’aquest local té el mateix nom curt que el servidor nou.",
+    "ca-ES-valencia": "Un altre servidor d’este local té el mateix nom curt que el servidor nou.",
   },
   "mirror.membership_full": {
-    en: "This venue's list of boxes is full ({limit} boxes). If a box is already removed, choose Clear from list on it. Otherwise, choose Remove from venue on a box you no longer use, then Clear from list. Then choose Start again on the new box.",
-    es: "La lista de servidores de este local está llena ({limit} servidores). Si ya hay un servidor retirado, elige Quitar de la lista en ese servidor. Si no, elige Retirar del local en un servidor que ya no uses y después Quitar de la lista. Luego elige Empezar de nuevo en el servidor nuevo.",
-    "ca-ES":
-      "La llista de servidors d’aquest local és plena ({limit} servidors). Si ja hi ha un servidor retirat, tria «Treu de la llista» a la seva fila. Si no, tria «Treu del local» en un servidor que ja no facis servir i després «Treu de la llista». Al servidor nou, tria «Torna a començar».",
-    "ca-ES-valencia":
-      "La llista de servidors d’este local està plena ({limit} servidors). Si ja hi ha un servidor retirat, tria «Trau de la llista» en la seua fila. Si no, tria «Trau del local» en un servidor que ja no faces servir i després «Trau de la llista». En el servidor nou, tria «Torna a començar».",
+    en: "This venue's list of boxes is full ({limit} boxes).",
+    es: "La lista de servidores de este local está llena ({limit} servidores).",
+    "ca-ES": "La llista de servidors d’aquest local és plena ({limit} servidors).",
+    "ca-ES-valencia": "La llista de servidors d’este local està plena ({limit} servidors).",
   },
   "mirror.standby_removed": {
-    en: "The new box asked under the name of a box removed from this venue. Choose No on the new box, then Join again; it picks a new name.",
-    es: "El servidor nuevo lo pidió con el nombre de un servidor retirado de este local. Elige No en el servidor nuevo y después Unirse otra vez; tomará otro nombre.",
-    "ca-ES":
-      "El servidor nou ha demanat incorporar-se amb el nom d’un servidor retirat del local. Al servidor nou, tria «No» i torna a triar «Uneix-te». El servidor triarà un altre nom.",
+    en: "The new box asked under the name of a box removed from this venue.",
+    es: "El servidor nuevo lo pidió con el nombre de un servidor retirado de este local.",
+    "ca-ES": "El servidor nou ha demanat incorporar-se amb el nom d’un servidor retirat del local.",
     "ca-ES-valencia":
-      "El servidor nou ha demanat incorporar-se amb el nom d’un servidor retirat del local. En el servidor nou, tria «No» i torna a triar «Unix-te». El servidor triarà un altre nom.",
+      "El servidor nou ha demanat incorporar-se amb el nom d’un servidor retirat del local.",
   },
   "mirror.standby_invalid": {
-    en: "The new box's request could not be read, so nothing was sent. Choose Start again on the new box.",
-    es: "No se ha podido leer la solicitud del servidor nuevo, así que no se ha enviado nada. Elige Empezar de nuevo en el servidor nuevo.",
-    "ca-ES":
-      "No s’ha pogut llegir la sol·licitud del servidor nou i no s’ha enviat res. Al servidor nou, tria «Torna a començar».",
-    "ca-ES-valencia":
-      "No s’ha pogut llegir la sol·licitud del servidor nou i no s’ha enviat res. En el servidor nou, tria «Torna a començar».",
+    en: "The new box's request could not be read, so nothing was sent.",
+    es: "No se ha podido leer la solicitud del servidor nuevo, así que no se ha enviado nada.",
+    "ca-ES": "No s’ha pogut llegir la sol·licitud del servidor nou i no s’ha enviat res.",
+    "ca-ES-valencia": "No s’ha pogut llegir la sol·licitud del servidor nou i no s’ha enviat res.",
   },
   // Setting up a venue (`apps/server/src/provision.ts`) and joining as a spare
   // (`apps/server/src/adopt.ts`) both record whether it is a preparation or the real venue; the
@@ -2241,9 +2223,9 @@ export const CODE_MESSAGES: Readonly<
     es: "No se han podido leer los ajustes de un módulo en este servidor, así que no se ha podido hacer. No se ha cambiado nada.",
   },
   "membership.write_contended": {
-    en: "The list of boxes was being changed at the same moment. Try again.",
-    es: "La lista de servidores se estaba cambiando en ese mismo momento. Vuelve a intentarlo.",
-    "ca-ES": "La llista de servidors s’estava canviant en aquell moment. Torna-ho a provar.",
+    en: "This change was not saved because the list of boxes changed at the same time.",
+    es: "El cambio no se ha guardado porque la lista de servidores ha cambiado al mismo tiempo.",
+    "ca-ES": "El canvi no s’ha desat perquè la llista de servidors ha canviat al mateix temps.",
   },
   "handover.request_invalid": {
     en: "The request to hand the work over to another box was not valid, so nothing was changed. Start the handover again.",

@@ -473,7 +473,7 @@ describe("servers screen list", () => {
     expect(body).not.toContain("55555555");
   });
 
-  it("directs staff to the main box to remove a box", async () => {
+  it("says only the main box can remove or clear boxes", async () => {
     const onStandby: ServerListing = {
       term: 3,
       nodes: listing.nodes.map((n) => ({
@@ -486,7 +486,7 @@ describe("servers screen list", () => {
     };
     const el = await mount(stubApi({ listServers: vi.fn().mockResolvedValue(onStandby) }));
     expect(el.shadowRoot!.querySelector("[data-test=not-primary]")!.textContent!.trim()).toBe(
-      "Only the main box can remove machines or clear them from the list. Open this screen on the main box.",
+      "Only the main box can remove boxes or clear them from the list.",
     );
   });
 

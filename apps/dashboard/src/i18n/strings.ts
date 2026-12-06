@@ -2721,13 +2721,11 @@ export const en = {
   "servers.join_add": "Add as spare",
   "servers.join_waiting": "Now choose Join on the new box.",
   "servers.join_approved": "Added. The new box finishes joining while its join page is open.",
-  "servers.join_recovery_key_missing":
-    "This box has no backup key, which a spare needs. Use “Change the backup key” on the Recovery pack card under Backups, or “Make a new master key” if that is the card's only choice, then choose Check again.",
+  "servers.join_recovery_key_missing": "This box has no backup key, which a spare needs.",
   "servers.join_module_config_invalid":
     "A module's settings on this box could not be read, so the new box's copy was not prepared and nothing was sent.",
   "servers.no_address": "No address",
-  "servers.not_primary":
-    "Only the main box can remove machines or clear them from the list. Open this screen on the main box.",
+  "servers.not_primary": "Only the main box can remove boxes or clear them from the list.",
   "servers.this_server": "This box",
   "servers.standing.primary": "Main box",
   "servers.standing.standby": "Spare box",
@@ -2763,11 +2761,12 @@ export const en = {
   "servers.self_reset_word": "reset",
   "servers.self_reset_confirm": "Type “{word}” to confirm",
   "servers.self_reset_sign_in": "Sign in again if asked to authorise the reset.",
-  "servers.self_reset_environment": "You can reset a Demo or Preparation box here.",
-  "servers.self_reset_local": "Open the Servers page from this box’s own address to reset it.",
-  "servers.self_reset_joined": "This box joined another box. You can reset it from its terminal.",
-  "servers.self_reset_other_boxes": "Remove the other boxes from this venue first.",
-  "servers.self_reset_pending": "A reset is already in progress. Wait for Setup to open.",
+  "servers.self_reset_environment": "Only Demo or Preparation boxes can be reset here.",
+  "servers.self_reset_local": "The box cannot be reset from this address.",
+  "servers.self_reset_joined": "This box cannot be reset here because it joined another box.",
+  "servers.self_reset_other_boxes":
+    "This box cannot be reset in its current role or while it is linked to other boxes.",
+  "servers.self_reset_pending": "A reset is already in progress.",
   "servers.self_reset_wait": "The box is restarting. Setup will open when it is ready.",
   "servers.self_reset_open": "Open Setup",
   "servers.self_reset_timeout":
@@ -8095,12 +8094,12 @@ export const es: Record<StringKey, string> = {
   "servers.join_approved":
     "Añadido. El servidor nuevo termina de unirse mientras su página de unión está abierta.",
   "servers.join_recovery_key_missing":
-    "Este servidor no tiene clave de las copias, que el servidor de reserva necesita. Usa «Cambiar la clave de las copias» en la tarjeta Paquete de recuperación de Copias de seguridad, o «Crear una clave maestra nueva» si es la única opción de la tarjeta, y vuelve a elegir Comprobar.",
+    "Este servidor no tiene clave de las copias. El servidor de reserva necesita una.",
   "servers.join_module_config_invalid":
     "No se han podido leer los ajustes de un módulo en este servidor, así que no se ha preparado la copia del servidor nuevo y no se ha enviado nada.",
   "servers.no_address": "Sin dirección",
   "servers.not_primary":
-    "Solo el servidor principal puede retirar máquinas o quitarlas de la lista. Abre esta pantalla en el servidor principal.",
+    "Solo el servidor principal puede retirar servidores o quitarlos de la lista.",
   "servers.this_server": "Este servidor",
   "servers.standing.primary": "Servidor principal",
   "servers.standing.standby": "Servidor de reserva",
@@ -8141,14 +8140,12 @@ export const es: Record<StringKey, string> = {
   "servers.self_reset_sign_in":
     "Si se te pide, vuelve a iniciar sesión para autorizar el restablecimiento.",
   "servers.self_reset_environment":
-    "Aquí puedes restablecer un servidor en modo Demostración o Preparación.",
-  "servers.self_reset_local":
-    "Abre Servidores desde la dirección de este servidor para restablecerlo.",
-  "servers.self_reset_joined":
-    "Este servidor se unió a otro. Puedes restablecerlo desde su terminal.",
-  "servers.self_reset_other_boxes": "Retira primero los demás servidores de este local.",
-  "servers.self_reset_pending":
-    "Ya hay un restablecimiento en curso. Espera a que se abra la configuración inicial.",
+    "Aquí solo se pueden restablecer servidores en modo Demostración o Preparación.",
+  "servers.self_reset_local": "El servidor no se puede restablecer desde esta dirección.",
+  "servers.self_reset_joined": "Este servidor no se puede restablecer aquí porque se unió a otro.",
+  "servers.self_reset_other_boxes":
+    "Este servidor no se puede restablecer en su función actual ni mientras esté vinculado a otros servidores.",
+  "servers.self_reset_pending": "Ya hay un restablecimiento en curso.",
   "servers.self_reset_wait":
     "El servidor se está reiniciando. La configuración inicial se abrirá cuando esté lista.",
   "servers.self_reset_open": "Abrir la configuración inicial",
