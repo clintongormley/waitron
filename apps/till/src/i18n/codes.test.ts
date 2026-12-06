@@ -121,8 +121,8 @@ it.each([
   ],
   [
     "server.waiting_sales",
-    "No box is taking sales right now. The till carries on as soon as one does.",
-    "Ningún servidor acepta ventas ahora mismo. La caja continúa en cuanto uno las acepte.",
+    "No box is taking sales right now.",
+    "Ningún servidor acepta ventas ahora mismo.",
   ],
   [
     "party.not_found",

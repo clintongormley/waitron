@@ -28,6 +28,10 @@ import "../widgets/about-button.js";
 import "../widgets/main-server-strip.js";
 import { trackDialog } from "../widgets/track-dialog.js";
 import { noticeLine, noticeLineStyles } from "../widgets/notice-strip.js";
+import {
+  serverConnectionNotice,
+  serverConnectionNoticeStyles,
+} from "../widgets/server-connection-notice.js";
 import type { TillApi } from "../api/client.js";
 import type { SalesWait } from "../api/server-router.js";
 import type { StaffMember, StaffNotice } from "../api/device-session-api.js";
@@ -73,6 +77,7 @@ export class TillLockScreen extends LitElement {
     chooserStyles,
     noticeLineStyles,
     firstReadNoticeStyles,
+    serverConnectionNoticeStyles,
     css`
       :host {
         display: flex;
@@ -315,6 +320,8 @@ export class TillLockScreen extends LitElement {
   @property({ type: Boolean }) serverWaiting = false;
   @property({ attribute: false }) salesWait?: SalesWait;
   @property({ type: Boolean }) noBoxAnswering = false;
+  /** The till's own start read failed; while no box answers, the screen names that cause instead. */
+  @property({ type: Boolean }) bootFailed = false;
 
   @property({ type: Boolean }) mainServerSilent = false;
   @property({ attribute: false }) mainSilentSince: number | null = null;
@@ -553,6 +560,14 @@ export class TillLockScreen extends LitElement {
       <div class=${pinScreen ? "screen pin-screen" : "screen chooser-screen"}>
         ${this.#renderLogo()}
         ${
+          this.#noBoxCausedFailure()
+            ? serverConnectionNotice(true, undefined, {
+                label: "server.check_again",
+                run: this.#checkAgain,
+              })
+            : nothing
+        }
+        ${
           this.kitchenUnavailable
             ? html`<p class="status" role="status">${t("login.kitchen_unavailable")}</p>
                 <wt-button
@@ -667,6 +682,11 @@ export class TillLockScreen extends LitElement {
     >`;
   }
 
+  /** A load failure that no box answering explains; the screen shows that cause instead. */
+  #noBoxCausedFailure(): boolean {
+    return this.noBoxAnswering && (this.bootFailed || this.errorKey === "login.load_failed");
+  }
+
   #visibleSalesWait(): SalesWait | undefined {
     return this.mainServerSilent || this.#kitchen() ? undefined : this.salesWait;
   }
@@ -718,6 +738,7 @@ export class TillLockScreen extends LitElement {
       return html`<p class="status" role="status">${t("login.loading")}</p>`;
     }
     if (this.staff.length === 0) {
+      if (this.errorKey === "login.load_failed" && this.#noBoxCausedFailure()) return nothing;
       return this.errorKey
         ? html`<p class="status error" role="alert">
             ${this.errorKey === "storage.disk_full" ? codeMessage(this.errorKey) : t(this.errorKey)}

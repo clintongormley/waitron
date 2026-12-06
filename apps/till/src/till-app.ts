@@ -1094,6 +1094,11 @@ export class TillApp extends LitElement {
     this.#decideReload();
   };
 
+  async #checkBoxesNow(): Promise<void> {
+    await this.router?.checkNow();
+    if (this.router?.noBoxAnswering === false) await this.#counterListRefresh.retryPending();
+  }
+
   readonly #onSalesWait = (): void => {
     if (this.screen !== "lock" || this.formFactor === "kds") return;
     if (!this.router?.waiting && !this.#venueLocaleReady && this.errorKey === "boot.error") {
@@ -15350,7 +15355,7 @@ export class TillApp extends LitElement {
             : nothing
         }
         ${mealEndError === undefined ? nothing : errorLine(mealEndError)}
-        ${this.errorKey ? errorLine(this.errorKey) : nothing}
+        ${this.errorKey && !(this.errorKey === "boot.error" && noBoxAnswering && this.formFactor !== "kds") ? errorLine(this.errorKey) : nothing}
         ${
           this.deviceZonesNotice && !this.#unreadFloorWithoutTables()
             ? zoneReadNotice(
@@ -15500,10 +15505,12 @@ export class TillApp extends LitElement {
               ></till-find-bill-dialog>`
             : nothing
         }
-        ${this.#counterListRefresh.renderRefreshNotice("held")}
-        ${this.#counterListRefresh.renderRefreshNotice("waiting")}
+        ${this.#counterListRefresh.renderRefreshNotice("held", noBoxAnswering && shellFormFactor !== undefined)}
+        ${this.#counterListRefresh.renderRefreshNotice("waiting", noBoxAnswering && shellFormFactor !== undefined)}
         ${
-          shellFormFactor === undefined
+          shellFormFactor === undefined ||
+          (this.activeTabKey === "floor" &&
+            (this.signInReadView ?? this.firstFloorView) === "box-unreachable")
             ? nothing
             : renderShellServerNotice(this.router, mainServerStrip, {
                 fullScreen: !this.deviceMode,
@@ -15514,6 +15521,7 @@ export class TillApp extends LitElement {
                 cloudRefused: this.cloudEmergencyRefused,
                 switchToSpare: () => void this.#onSwitchToSpare(),
                 startInCloud: () => void this.#onStartInCloud(),
+                tryNow: () => void this.#checkBoxesNow(),
               })
         }
         ${
@@ -15790,6 +15798,7 @@ export class TillApp extends LitElement {
                           .serverWaiting=${this.router?.waiting ?? false}
                           .salesWait=${salesWait}
                           .noBoxAnswering=${noBoxAnswering}
+                          .bootFailed=${this.errorKey === "boot.error"}
                           .mainServerSilent=${mainServerStrip !== undefined}
                           .spareAnswering=${mainServerStrip?.spareAnswering ?? false}
                           .mainSilentSince=${this.router?.mainSilentSince ?? null}

@@ -70,6 +70,7 @@ it("says only that it can't reach the box, with no switch, when no server answer
   expect(el.shadowRoot!.querySelector(".heading")!.textContent!.trim()).toBe(
     "Can't reach the box.",
   );
+  expect(el.shadowRoot!.textContent).not.toContain("WiFi");
   expect(el.shadowRoot!.textContent).not.toContain(t("server.main_silent"));
   expect(button(el)).toBeNull();
 });

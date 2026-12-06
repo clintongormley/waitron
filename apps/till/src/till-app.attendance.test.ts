@@ -122,6 +122,7 @@ describe("till attendance sign-in flow", () => {
       expect(f.api.getAttendanceInbox).toHaveBeenCalledTimes(2);
       expect(open.shadowRoot!.querySelector('p[role="status"]')?.textContent?.trim()).toBe(words);
     });
+    expect(open.shadowRoot!.textContent).not.toContain("WiFi");
     expect(retry()).not.toBeNull();
     expect(banner()).toBeNull();
 

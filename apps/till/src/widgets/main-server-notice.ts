@@ -27,6 +27,7 @@ interface ServerNoticeControls {
   cloudRefused: boolean;
   switchToSpare: () => void;
   startInCloud: () => void;
+  tryNow: () => void;
 }
 
 export function renderShellServerNotice(
@@ -52,5 +53,8 @@ export function renderShellServerNotice(
       @start-in-cloud=${controls.startInCloud}
     ></till-main-server-strip>`;
   if (!router?.waiting) return nothing;
-  return serverConnectionNotice(router.noBoxAnswering, router.waitingFor);
+  return serverConnectionNotice(router.noBoxAnswering, router.waitingFor, {
+    label: "refresh.try_now",
+    run: controls.tryNow,
+  });
 }

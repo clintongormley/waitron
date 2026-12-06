@@ -196,7 +196,15 @@ export class CounterListRefresh {
     this.callbacks.requestUpdate();
   }
 
-  renderRefreshNotice(list: RefreshList): TemplateResult {
-    return renderRefreshNotice(list, this.#refreshRetries[list], () => this.#retryRefresh(list));
+  /** Retries every list whose refresh is waiting to try again. */
+  async retryPending(): Promise<void> {
+    const lists = Object.keys(this.#refreshRetries) as RefreshList[];
+    await Promise.all(lists.map((list) => this.#retryRefresh(list)));
+  }
+
+  /** `hidden` keeps the list's retry running but says nothing, while a notice says no box answers. */
+  renderRefreshNotice(list: RefreshList, hidden = false): TemplateResult {
+    const retry = hidden ? undefined : this.#refreshRetries[list];
+    return renderRefreshNotice(list, retry, () => this.#retryRefresh(list));
   }
 }

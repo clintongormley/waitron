@@ -1,0 +1,247 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import type { TillApp } from "./till-app.js";
+import "./till-app.js";
+import { ServerRouter } from "./api/server-router.js";
+import { cleanupWidgets, mountWidget, startCounterBasket } from "./widgets/test-helpers.js";
+import { currentLocale, setLocale, t } from "./i18n/t.js";
+import { en, es } from "./i18n/strings.js";
+import { emit, flush, lock, resetBillPayDrafts, stubApi, till } from "../test/bill-pay-app.js";
+
+const BOX = "https://box.deli.test";
+const UNREACHABLE = "Can't reach the box.";
+
+let previous = currentLocale();
+beforeEach(() => {
+  previous = currentLocale();
+  setLocale("en");
+  resetBillPayDrafts();
+});
+afterEach(() => {
+  cleanupWidgets();
+  setLocale(previous);
+});
+
+/** A probe fetch that fails at the network level until `answering.box` is set. */
+function boxFetch(answering: { box: boolean }) {
+  return vi.fn(async () => {
+    if (!answering.box) throw new TypeError("Failed to fetch");
+    return Response.json({ acceptingSales: true, term: 1 });
+  }) as unknown as typeof fetch;
+}
+
+function memoryStorage(): Pick<Storage, "getItem" | "setItem"> {
+  const data = new Map<string, string>();
+  return { getItem: (k) => data.get(k) ?? null, setItem: (k, v) => void data.set(k, v) };
+}
+
+/** Every text node under `root`, open shadow roots included, joined with spaces. */
+function deepText(root: Node): string {
+  const parts: string[] = [];
+  const walk = (node: Node): void => {
+    if (node.nodeType === Node.TEXT_NODE) parts.push(node.textContent ?? "");
+    if (node instanceof Element && node.shadowRoot) walk(node.shadowRoot);
+    for (const child of Array.from(node.childNodes)) walk(child);
+  };
+  walk(root);
+  return parts.join(" ").replace(/\s+/g, " ");
+}
+
+function occurrences(haystack: string, needle: string): number {
+  return haystack.split(needle).length - 1;
+}
+
+/** Every `wt-button` under `root`, open shadow roots included. */
+function deepButtons(root: Node): HTMLElement[] {
+  const found: HTMLElement[] = [];
+  const walk = (node: Node): void => {
+    if (node instanceof HTMLElement && node.localName === "wt-button") found.push(node);
+    if (node instanceof Element && node.shadowRoot) walk(node.shadowRoot);
+    for (const child of Array.from(node.childNodes)) walk(child);
+  };
+  walk(root);
+  return found;
+}
+
+const failed = () => vi.fn().mockRejectedValue(new TypeError("Failed to fetch"));
+
+describe("the wording of the no-box messages", () => {
+  it("says only that no box takes sales, in English and Spanish", () => {
+    expect(en["server.waiting_sales"]).toBe("No box is taking sales right now.");
+    expect(es["server.waiting_sales"]).toBe("Ningún servidor acepta ventas ahora mismo.");
+  });
+
+  it("says only that the box cannot be reached, in English and Spanish", () => {
+    expect(en["server.none_answering"]).toBe(UNREACHABLE);
+    expect(es["server.none_answering"]).toBe("No se puede conectar con el servidor.");
+  });
+});
+
+describe("the Counter while no box answers", () => {
+  async function counterApp(answering: { box: boolean }, api: Record<string, unknown>) {
+    const fetchImpl = boxFetch(answering);
+    const router = new ServerRouter({ origin: BOX, fetchImpl, storage: memoryStorage() });
+    const { el } = await mountWidget<TillApp>("till-app", { api: stubApi(api), router });
+    await flush(el);
+    emit(lock(el), "logged-in", { personId: "p1", displayName: "Ana", permissions: [] });
+    await flush(el);
+    await startCounterBasket(el);
+    await flush(el);
+    return { el, router, fetchImpl };
+  }
+
+  it("shows one Can't reach the box notice with one Try now, and no list refresh notices", async () => {
+    const { el, router } = await counterApp(
+      { box: false },
+      { listWorkingOrders: failed(), listCounterWaiting: failed() },
+    );
+    expect(el.shadowRoot!.querySelectorAll("[data-refresh-notice][data-active]")).toHaveLength(2);
+
+    await router.probeNow();
+    await flush(el);
+
+    const words = deepText(el.shadowRoot!);
+    expect(occurrences(words, UNREACHABLE)).toBe(1);
+    expect(words).not.toContain(t("refresh.held"));
+    expect(words).not.toContain(t("refresh.waiting"));
+    expect(el.shadowRoot!.querySelector("[data-refresh-notice][data-active]")).toBeNull();
+    const tryNow = deepButtons(el.shadowRoot!).filter(
+      (button) => button.textContent!.trim() === t("refresh.try_now"),
+    );
+    expect(tryNow).toHaveLength(1);
+    expect(tryNow[0]!.closest("[data-no-box]")).not.toBeNull();
+  });
+
+  it("Try now asks the boxes again and, once one answers, reads the lists again", async () => {
+    const answering = { box: false };
+    const listWorkingOrders = failed();
+    const listCounterWaiting = failed();
+    const { el, router, fetchImpl } = await counterApp(answering, {
+      listWorkingOrders,
+      listCounterWaiting,
+    });
+    await router.probeNow();
+    await flush(el);
+    const probes = vi.mocked(fetchImpl).mock.calls.length;
+    const reads = listWorkingOrders.mock.calls.length;
+    answering.box = true;
+    listWorkingOrders.mockResolvedValue([]);
+    listCounterWaiting.mockResolvedValue([]);
+
+    el.shadowRoot!.querySelector<HTMLElement>("[data-no-box] wt-button")!.click();
+    await vi.waitFor(() => expect(router.noBoxAnswering).toBe(false));
+    await flush(el);
+
+    expect(vi.mocked(fetchImpl).mock.calls.length).toBeGreaterThan(probes);
+    expect(listWorkingOrders.mock.calls.length).toBeGreaterThan(reads);
+    expect(el.shadowRoot!.querySelector("[data-no-box]")).toBeNull();
+    expect(el.shadowRoot!.querySelector("[data-refresh-notice][data-active]")).toBeNull();
+  });
+
+  it("still names the one list that failed while the box answers", async () => {
+    const { el, router } = await counterApp(
+      { box: true },
+      { listWorkingOrders: failed(), listCounterWaiting: vi.fn().mockResolvedValue([]) },
+    );
+    await router.probeNow();
+    await flush(el);
+
+    const words = deepText(el.shadowRoot!);
+    expect(words).toContain(t("refresh.held"));
+    expect(words).not.toContain(t("refresh.waiting"));
+    expect(words).not.toContain(UNREACHABLE);
+    expect(el.shadowRoot!.querySelectorAll("[data-refresh-notice][data-active]")).toHaveLength(1);
+  });
+});
+
+describe("the sign-in screen while no box answers", () => {
+  const offline = { code: "server.waiting_sales", status: 503 };
+
+  async function signInApp(answering: { box: boolean }, api: Record<string, unknown>) {
+    const router = new ServerRouter({
+      origin: BOX,
+      fetchImpl: boxFetch(answering),
+      storage: memoryStorage(),
+    });
+    const { el } = await mountWidget<TillApp>("till-app", { api: stubApi(api), router });
+    await flush(el);
+    await router.probeNow();
+    await flush(el);
+    await lock(el).updateComplete;
+    return { el, router };
+  }
+
+  it("shows the one Can't reach the box notice and its one button instead of the load failures", async () => {
+    const { el } = await signInApp(
+      { box: false },
+      {
+        getTill: vi.fn().mockRejectedValue(offline),
+        listStaff: vi.fn().mockRejectedValue(offline),
+      },
+    );
+
+    const words = deepText(el.shadowRoot!);
+    expect(occurrences(words, UNREACHABLE)).toBe(1);
+    expect(words).not.toContain(t("boot.error"));
+    expect(words).not.toContain(t("login.load_failed"));
+    const buttons = deepButtons(lock(el).shadowRoot!).filter((button) =>
+      button.closest("[data-no-box]"),
+    );
+    expect(buttons.map((button) => button.textContent!.trim())).toEqual([t("server.check_again")]);
+  });
+
+  it("keeps the load failures when the box answers", async () => {
+    const { el } = await signInApp(
+      { box: true },
+      {
+        getTill: vi.fn().mockRejectedValue({ code: "server.internal" }),
+        listStaff: vi.fn().mockRejectedValue({ code: "server.internal" }),
+      },
+    );
+
+    const words = deepText(el.shadowRoot!);
+    expect(words).toContain(t("boot.error"));
+    expect(words).toContain(t("login.load_failed"));
+    expect(words).not.toContain(UNREACHABLE);
+  });
+
+  it("keeps a loaded roster quiet after one unanswered round", async () => {
+    const { el } = await signInApp(
+      { box: false },
+      {
+        listStaff: vi.fn().mockResolvedValue([{ personId: "p1", displayName: "Ana" }]),
+        getTill: vi.fn().mockResolvedValue(till),
+      },
+    );
+
+    const words = deepText(el.shadowRoot!);
+    expect(words).toContain("Ana");
+    expect(words).not.toContain(UNREACHABLE);
+  });
+});
+
+describe("the Floor while no box answers", () => {
+  it("says once that the box cannot be reached when its first read failed for that cause", async () => {
+    const offline = { code: "server.waiting_sales", status: 503 };
+    const router = new ServerRouter({
+      origin: BOX,
+      fetchImpl: boxFetch({ box: false }),
+      storage: memoryStorage(),
+    });
+    const api = stubApi({
+      getTablesState: vi.fn().mockRejectedValue(offline),
+      listZones: vi.fn().mockRejectedValue(offline),
+    });
+    const { el } = await mountWidget<TillApp>("till-app", { api, router });
+    await flush(el);
+    emit(lock(el), "logged-in", { personId: "p1", displayName: "Ana", permissions: [] });
+    await flush(el);
+    await router.probeNow();
+    await flush(el);
+    emit(el.shadowRoot!.querySelector("till-shell")!, "screen-select", { screen: "floor" });
+    await flush(el, 10);
+
+    const words = deepText(el.shadowRoot!);
+    expect(words).toContain(t("offline.title"));
+    expect(occurrences(words, "reach the box")).toBe(1);
+  });
+});

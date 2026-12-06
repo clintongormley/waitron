@@ -17,8 +17,8 @@ If you see **Can't reach the box**, check that this device is on the venue's WiF
 box is switched on. If it is, you may need to
 [install its certificate again](table-service.md#certificate-trust).
 
-If you were already signed in, keep the till open while it checks again. In **Check your times**,
-press **Retry read** if the read failed.
+If you were already signed in, keep the till open while it checks again, or press **Try now**. In
+**Check your times**, press **Retry read** if the read failed.
 
 ## Read the notice line {#notice-line}
 
