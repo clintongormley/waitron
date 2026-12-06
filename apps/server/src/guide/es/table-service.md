@@ -457,9 +457,9 @@ Puedes cerrar la ventana e iniciar una nueva devolución más tarde.
 Cuando termine la devolución, elige **Ver justificante** junto a ella en los pagos de la cuenta.
 Si lo abriste desde **Cobrar**, la parte de un comensal, la revisión de platos, **¿Cobrar otro?**,
 una confirmación de **Efectivo** u **Otro datáfono**, la pantalla **Pagado** de un comensal o
-**Cobrar al siguiente**, usa **Atrás**, el botón Atrás del navegador o Esc para volver a esa pantalla.
-En **Buscar cuenta**, los mismos controles te devuelven a la confirmación del pago de una cuenta
-del mostrador si abriste el justificante allí.
+**Cobrar al siguiente**, usa **Atrás**, el botón Atrás del navegador o Esc para volver a esa pantalla
+con tus elecciones intactas. En **Buscar cuenta**, los mismos controles te devuelven a la confirmación
+del pago de una cuenta del mostrador si abriste el justificante allí.
 Después de facturar, puedes abrir la devolución en **Buscar cuenta**.
 Elige **Imprimir** para la primera copia. Puedes reimprimirla desde la **Cola de impresión** del panel durante siete días.
 

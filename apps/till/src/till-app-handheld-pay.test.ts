@@ -4238,14 +4238,12 @@ describe("till-app: the next guest on a handheld", () => {
     await takeCash(el, { tendered: "39" });
     const paidPath = billPath + "/payment/paid";
     await expect.poll(() => location.pathname).toBe(paidPath);
-    await expect
-      .poll(() =>
-        paidScreen(el)
-          ?.shadowRoot?.querySelector("wt-top-bar")
-          ?.shadowRoot?.querySelector("wt-button")
-          ?.matches(":focus-within"),
-      )
-      .toBe(true);
+    await expect.poll(() => paidScreen(el)).not.toBeNull();
+    const back = page.elementLocator(paidScreen(el)!).getByRole("button", {
+      name: t("action.pay"),
+      exact: true,
+    });
+    await expect.poll(() => back.element().matches(":focus")).toBe(true);
 
     const link = () => paidScreen(el)?.querySelector('[data-payment-refund-ack="refund-1"]');
     const acknowledgment = () => el.shadowRoot!.querySelector("till-refund-acknowledgment");
