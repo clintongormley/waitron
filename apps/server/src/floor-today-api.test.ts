@@ -1740,6 +1740,24 @@ describe("Update layout", () => {
     expect(await floorToday(live("three"))).toMatchObject({ takenOff: false });
   });
 
+  it("still protects Lunch bookings when the planned layout changes during Lunch", async () => {
+    const { d, live } = await ownersExample();
+    await book(live("nine"), "14:30:00");
+    await inTx(v, (tx) =>
+      tx
+        .update(menuPeriods)
+        .set({ floorPlanSetId: d.dinner })
+        .where(eq(menuPeriods.id, d.lunchPeriod)),
+    );
+
+    expect(await recordOf(d.zoneId)).toMatchObject({ setId: d.standard });
+    expect(await refusal(today(live("nine"), "take-off"))).toMatchObject({
+      status: 409,
+      body: { error: { code: "table.booked", params: { tableId: live("nine"), time: "14:30" } } },
+    });
+    expect(await floorToday(live("nine"))).toMatchObject({ takenOff: false });
+  });
+
   it("protects Dinner bookings after an early Update layout and keeps later take-offs at Dinner", async () => {
     const { d, live } = await ownersExample();
     await book(live("nine"), "21:00:00");

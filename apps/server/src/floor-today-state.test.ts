@@ -433,7 +433,7 @@ describe("the till's table-state answer says what needs moving", () => {
       }
       await inTx(v, async (tx) => {
         await leaveMergesRestoring(tx, ids);
-        await takeOffToday(tx, ids[0]!);
+        await takeOffToday(tx, ids[0]!, REMOVALS, NOW);
         await moveToday(tx, ids.at(-1)!, { x: 99, y: 0 });
       });
       expect((await todayRow(v, ids.at(-1)!))!.x).toBe(99);

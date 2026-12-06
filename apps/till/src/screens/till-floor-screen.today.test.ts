@@ -76,6 +76,7 @@ function stubApi() {
   return {
     moveToday: vi.fn<TillApi["moveToday"]>(answer),
     mergeToday: vi.fn<TillApi["mergeToday"]>(answer),
+    takeOffToday: vi.fn<TillApi["takeOffToday"]>(answer),
   };
 }
 
@@ -593,6 +594,28 @@ describe("till-floor-screen: the room's revision on today's plan", () => {
     const el = await mount(at7(), api);
     await drop(el, { tableId: "t1", x: 12, y: 5, targetId: null });
     expect(api.moveToday).toHaveBeenCalledExactlyOnceWith("t1", { x: 12, y: 5 }, 7);
+  });
+
+  it("waits for a move's answer before sending a take-off from the map", async () => {
+    const api = stubApi();
+    let acceptMove!: (answer: FloorAnswer) => void;
+    api.moveToday.mockReturnValueOnce(new Promise((resolve) => (acceptMove = resolve)));
+    const el = await mount(at7(), api);
+    await drop(el, { tableId: "t1", x: 12, y: 5, targetId: null });
+    expect(api.moveToday).toHaveBeenCalledExactlyOnceWith("t1", { x: 12, y: 5 }, 7);
+
+    mapOf(el).dispatchEvent(
+      new CustomEvent("wt-table-bin-drop", {
+        detail: { tableId: "t2" },
+        bubbles: true,
+        composed: true,
+      }),
+    );
+    await settle(el);
+    const sentWhileMoving = api.takeOffToday.mock.calls.length;
+    acceptMove({ zoneId: "z1", revision: 8 });
+    await vi.waitFor(() => expect(api.takeOffToday).toHaveBeenCalledExactlyOnceWith("t2", 8));
+    expect(sentWhileMoving).toBe(0);
   });
 
   it("a merge's seats send uses the revision read at the drop, not a later read's", async () => {

@@ -116,6 +116,12 @@ describe("zones and their tables", () => {
     ]);
   });
 
+  it("draws an open tab without offering the drag bin", () => {
+    const open = table({ id: "open", hasOpenTab: true, today: today() });
+    const [drawn] = mapTables([open], now);
+    expect(drawn!.canUseDragBin).toBeUndefined();
+  });
+
   it("gives a merge's members one status and one description", () => {
     const t4 = table({
       id: "t4",

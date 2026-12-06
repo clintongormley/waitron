@@ -384,7 +384,7 @@ describe("nameToday refuses a name in use, writing nothing", () => {
     const { table } = await LONG_TABLE();
     const name = suffixed("Window");
     await rename(table.bar!, name);
-    await inTx(v, (tx) => takeOffToday(tx, table.bar!));
+    await inTx(v, (tx) => takeOffToday(tx, table.bar!, REMOVALS, new Date()));
     const before = await everything();
 
     expect(await refused(rename(table.c3!, name))).toEqual({
@@ -411,7 +411,7 @@ describe("nameToday refuses a name in use, writing nothing", () => {
 describe("nameToday refuses a table the map does not offer", () => {
   it("a table taken off", async () => {
     const { table } = await LONG_TABLE();
-    await inTx(v, (tx) => takeOffToday(tx, table.bar!));
+    await inTx(v, (tx) => takeOffToday(tx, table.bar!, REMOVALS, new Date()));
     const before = await everything();
 
     expect(await refused(rename(table.bar!, suffixed("Window")))).toEqual({
@@ -609,7 +609,7 @@ describe("what moves, ends or keeps today's name", () => {
 
     await inTx(v, (tx) => backToSaved(tx, v.cfg, [], table.window!, new Date()));
     expect(await nameOf(table.window!)).toBe(window);
-    await inTx(v, (tx) => takeOffToday(tx, table.window!));
+    await inTx(v, (tx) => takeOffToday(tx, table.window!, REMOVALS, new Date()));
     await inTx(v, (tx) => putBackToday(tx, table.window!));
     expect(await nameOf(table.window!)).toBe(window);
     await inTx(v, (tx) => moveToday(tx, table.window!, { x: 64, y: 4 }));

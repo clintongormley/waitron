@@ -31,7 +31,7 @@ export class TillDragBin extends LitElement {
       block-size: var(--wt-space-5);
       --wt-action-native-icon-color: var(--wt-color-danger);
     }
-    :host([hot]) {
+    :host([hot]:not([slot="drag-bin"])) {
       border-style: solid;
       box-shadow: inset 0 0 0 2px var(--wt-color-danger);
     }

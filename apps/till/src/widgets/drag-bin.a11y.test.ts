@@ -12,6 +12,16 @@ describe.each(["light", "dark"] as const)("drag bin a11y (%s theme)", (theme) =>
     await expectNoA11yViolations(host);
   });
 
+  it("keeps the floor target's dashed edge when the table is over it", async () => {
+    const { el } = await mountWidget<TillDragBin>(
+      "till-drag-bin",
+      { hot: true, slot: "drag-bin" },
+      theme,
+    );
+    expect(getComputedStyle(el).borderTopStyle).toBe("dashed");
+    expect(getComputedStyle(el).borderTopWidth).toBe("2px");
+  });
+
   it("draws the bin icon in the danger colour, as the word", async () => {
     const { el, host } = await mountWidget<TillDragBin>("till-drag-bin", {}, theme);
     const probe = document.createElement("span");

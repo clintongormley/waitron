@@ -117,7 +117,8 @@ interface Drag {
   /** Head of the target group marked on the last drawn move. */
   targetId: string | null;
   canUseBin: boolean;
-  overBin: boolean;
+  /** The preview stays above the bin while the pointer is over it. */
+  binTop: number | null;
 }
 
 /**
@@ -409,7 +410,7 @@ export class WtFloorMap extends LitElement {
       holdDrag: this.#onHoldDrag,
       holdDrop: ({ x, y }) => {
         const drag = this.#drag;
-        const overBin = drag?.canUseBin === true && this.#binContains(x, y);
+        const overBin = drag?.canUseBin === true && this.#binAt(x, y) !== null;
         this.#endDrag();
         if (drag === null) return;
         if (overBin) this.#send("wt-table-bin-drop", drag.tableId);
@@ -468,7 +469,7 @@ export class WtFloorMap extends LitElement {
   }
 
   #endDrag(): void {
-    if (this.#drag?.overBin) this.#bin()?.removeAttribute("hot");
+    if (this.#drag?.binTop != null) this.#bin()?.removeAttribute("hot");
     this.#clearHeld();
     this.#drag = null;
     this.#dragCrop = null;
@@ -490,17 +491,15 @@ export class WtFloorMap extends LitElement {
     return this.querySelector<HTMLElement>('[slot="drag-bin"]');
   }
 
-  #binContains(x: number, y: number): boolean {
+  #binAt(x: number, y: number): DOMRect | null {
     const box = this.#bin()?.getBoundingClientRect();
-    return (
-      box !== undefined &&
-      box.width > 0 &&
-      box.height > 0 &&
-      x >= box.left &&
-      x < box.right &&
-      y >= box.top &&
-      y < box.bottom
-    );
+    return box !== undefined && x >= box.left && x < box.right && y >= box.top && y < box.bottom
+      ? box
+      : null;
+  }
+
+  #previewTop(drag: Drag | null, top: number, height: number): string {
+    return px(Math.min(top, (drag?.binTop ?? Infinity) - height));
   }
 
   readonly #onHoldDrag = (at: GesturePoint & { dx: number; dy: number }): void => {
@@ -521,8 +520,10 @@ export class WtFloorMap extends LitElement {
     const targetId = this.#overlapTarget(members!, movedX, movedY);
     const drag = this.#drag;
     const canUseBin = first.canUseDragBin === true;
-    const overBin = canUseBin && this.#binContains(at.x, at.y);
-    if (overBin !== (drag?.overBin ?? false)) this.#bin()?.toggleAttribute("hot", overBin);
+    const bin = canUseBin ? this.#binAt(at.x, at.y) : null;
+    const binTop = bin === null ? null : bin.top - this.getBoundingClientRect().top;
+    if ((binTop !== null) !== (drag?.binTop != null))
+      this.#bin()?.toggleAttribute("hot", binTop !== null);
     if (
       drag?.tableId === first.id &&
       drag.x === x &&
@@ -531,11 +532,11 @@ export class WtFloorMap extends LitElement {
       drag.dy === movedY &&
       drag.targetId === targetId &&
       drag.canUseBin === canUseBin &&
-      drag.overBin === overBin
+      drag.binTop === binTop
     ) {
       return;
     }
-    this.#drag = { tableId: first.id, dx: movedX, dy: movedY, x, y, targetId, canUseBin, overBin };
+    this.#drag = { tableId: first.id, dx: movedX, dy: movedY, x, y, targetId, canUseBin, binTop };
     if (!this.#touched) {
       const before = this.#crop();
       this.#dragCrop = this.#grownCrop(this.#dragCrop);
@@ -1086,7 +1087,7 @@ export class WtFloorMap extends LitElement {
     const cue = named && showsCue(drawn, view.scale) ? first.cue : null;
     const job = first.job ?? null;
     const drag = this.#drag?.tableId === first.id && !group.fixed ? this.#drag : null;
-    const dropTarget = this.#drag?.overBin ? null : this.#markedTarget(this.#drag);
+    const dropTarget = this.#drag?.binTop != null ? null : this.#markedTarget(this.#drag);
     const allergy = members.some((member) => member.allergy);
     const caption = named
       ? renderCaption({
@@ -1126,7 +1127,11 @@ export class WtFloorMap extends LitElement {
       ].join(", ")}
       style=${styleMap({
         left: px(view.x + (box.x + (drag?.dx ?? 0)) * view.scale),
-        top: px(view.y + (box.y + (drag?.dy ?? 0)) * view.scale),
+        top: this.#previewTop(
+          drag,
+          view.y + (box.y + (drag?.dy ?? 0)) * view.scale,
+          box.height * view.scale,
+        ),
         width: px(box.width * view.scale),
         height: px(box.height * view.scale),
       })}
@@ -1170,7 +1175,7 @@ export class WtFloorMap extends LitElement {
     if (!group?.fixed) return nothing;
     const enlarged = targets?.get(group);
     const box = enlarged ?? group.box;
-    const target = drag?.overBin ? null : this.#markedTarget(drag);
+    const target = drag?.binTop != null ? null : this.#markedTarget(drag);
     const from = centreOf(box, view);
     const to = target === null ? null : centreOf(targets?.get(target) ?? target.box, view);
     return html`<span
@@ -1178,7 +1183,11 @@ export class WtFloorMap extends LitElement {
         aria-hidden="true"
         style=${styleMap({
           left: px(view.x + (box.x + drag!.dx) * view.scale),
-          top: px(view.y + (box.y + drag!.dy) * view.scale),
+          top: this.#previewTop(
+            drag,
+            view.y + (box.y + drag!.dy) * view.scale,
+            box.height * view.scale,
+          ),
           width: px(box.width * view.scale),
           height: px(box.height * view.scale),
         })}

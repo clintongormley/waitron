@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { commands } from "vitest/browser";
 import { cleanupWidgets, mountWidget } from "../widgets/test-helpers.js";
 import { setLocale } from "../i18n/t.js";
 import { codeMessage } from "../i18n/codes.js";
@@ -441,9 +442,16 @@ describe("till-floor-screen: the details sheet's changes for today", () => {
     const api = stubApi();
     api.takeOffToday.mockRejectedValueOnce({ code: "table.booked", tableId: "t2", time: "14:30" });
     const joined = { joinId: "pair", joinSeats: 8, zoneRevision: 7 };
-    const el = await mount([planned("t1", 2, joined), planned("t2", 4, joined)], api);
-    const map = el.shadowRoot!.querySelector("wt-floor-map")!;
-    send(map, "wt-table-bin-drop", { tableId: "t1" });
+    const el = await mount(
+      [planned("t1", 2, joined), planned("t2", 4, joined), planned("t3", 20)],
+      api,
+    );
+    el.style.height = "560px";
+    await commands.mouseDrag([
+      ':nth-match(wt-floor-map [data-table-id="t1"] [part="shape"], 1)',
+      'wt-floor-map [data-table-id="t3"] [part="shape"]',
+      "wt-floor-map till-drag-bin",
+    ]);
     await settle(el);
 
     expect(api.takeOffToday).toHaveBeenCalledExactlyOnceWith("t1", 7);

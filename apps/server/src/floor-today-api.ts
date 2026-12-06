@@ -183,7 +183,7 @@ export function mountFloorTodayApi(app: Hono, deps: TillApiDeps, log: Logger, ru
   });
   tableRoute("rotate", () => ({ write: (tx, tableId) => rotateToday(tx, tableId) }));
   tableRoute("take-off", () => ({
-    write: (tx, tableId, _plans, now) => takeOffToday(tx, tableId, { removals, now }),
+    write: (tx, tableId, _plans, now) => takeOffToday(tx, tableId, removals, now),
   }));
   tableRoute("put-back", () => ({ write: (tx, tableId) => putBackToday(tx, tableId) }));
   tableRoute("place", (body) => {

@@ -1,3 +1,4 @@
+import { render } from "lit";
 import { afterEach, beforeEach, expect, it } from "vitest";
 import { userEvent } from "vitest/browser";
 import { cleanupWidgets, mountWidget } from "./test-helpers.js";
@@ -96,7 +97,7 @@ it("is a menu named Today's plan holding the three actions", async () => {
   expect(menu.getAttribute("label")).toBe("Today's plan");
   expect([...menu.querySelectorAll("wt-button")].map(text)).toEqual([
     "Add a spare table",
-    "Taken off today",
+    "Taken off",
     "Reset to Dinner plan",
   ]);
   expect(dialogOf(el, "spares").open).toBe(false);
@@ -168,7 +169,8 @@ it("lists the tables taken off today in number order, each with Put back", async
 
   const dialog = dialogOf(el, "taken-off");
   expect(dialog.open).toBe(true);
-  expect(dialog.heading).toBe("Taken off today");
+  expect(dialog.hasAttribute("full-screen")).toBe(true);
+  expect(dialog.querySelector("wt-top-bar")?.heading).toBe("Taken off");
   expect(
     [...dialog.querySelectorAll<HTMLElement>("[data-taken-off]")].map((row) => [
       row.dataset.takenOff,
@@ -228,12 +230,17 @@ it("asks before resetting the zone, and sends nothing on Cancel", async () => {
   expect(dialog.open).toBe(false);
 });
 
-it("Cancel closes a list without sending anything", async () => {
+it("Cancel or Back closes a list without sending anything", async () => {
   const el = await mount();
   const seen = captured(el);
   for (const name of ["spares", "taken-off"]) {
     await choose(el, name);
-    dialogOf(el, name).querySelector<HTMLElement>("[data-cancel]")!.click();
+    const dialog = dialogOf(el, name);
+    if (name === "taken-off")
+      dialog
+        .querySelector("wt-top-bar")!
+        .dispatchEvent(new CustomEvent("wt-back", { bubbles: true, composed: true }));
+    else dialog.querySelector<HTMLElement>("[data-cancel]")!.click();
     await el.updateComplete;
     expect(dialogOf(el, name).open).toBe(false);
   }
@@ -262,7 +269,7 @@ it("speaks Spanish", async () => {
   expect(menu.getAttribute("label")).toBe("Plano de hoy");
   expect([...menu.querySelectorAll("wt-button")].map(text)).toEqual([
     "Añadir mesa de reserva",
-    "Quitadas hoy",
+    "Quitadas",
     "Volver al plano Dinner",
   ]);
   await choose(el, "reset");
@@ -324,13 +331,27 @@ it("lists spares and tables taken off by their names for today, in that name's o
 });
 
 it("counts a taken-off group once and puts it back from one row", async () => {
-  const joined = { takenOff: true, placement: null, joinId: "joined", joinName: "Window pair" };
+  const joined = {
+    takenOff: true,
+    placement: null,
+    joinId: "joined",
+    joinSeats: 8,
+    joinName: "Window pair",
+  };
   const el = await mount([
     table("t2", joined),
     table("t3", joined),
     table("t9", { takenOff: true }),
   ]);
   const seen = captured(el);
+  const layout = document.createElement("div");
+  el.append(layout);
+  render(el.layoutLayer()!.rows, layout);
+  expect(
+    layout.querySelector<HTMLElementTagNameMap["wt-menu-row"]>(
+      '[data-menu-item="taken-off"] wt-menu-row',
+    )!.value,
+  ).toBe(2);
   await choose(el, "taken-off");
 
   const controls = [...dialogOf(el, "taken-off").querySelectorAll<HTMLElement>("[data-taken-off]")];
@@ -338,6 +359,7 @@ it("counts a taken-off group once and puts it back from one row", async () => {
     "9",
     "Window pair",
   ]);
+  expect(text(controls[1]!.querySelector("[data-seats]"))).toBe("8 seats");
   controls[1]!.querySelector<HTMLElement>("[data-put-back]")!.click();
   expect(seen).toEqual([
     { type: "zone-put-back", detail: { tableId: "t2" }, bubbles: true, composed: true },

@@ -361,16 +361,12 @@ describe("till-floor-screen: the zone menu on a phone and wider", () => {
     const el = await mountAt(1280);
     const toggle = el.shadowRoot!.querySelector<HTMLElement>(".actions [data-view-toggle]");
     expect(toggle?.textContent?.trim()).toBe("List");
-    expect(await entries(el)).toEqual([
-      "Add a spare table",
-      "Taken off today",
-      "Reset to Dinner plan",
-    ]);
+    expect(await entries(el)).toEqual(["Add a spare table", "Taken off", "Reset to Dinner plan"]);
   });
 
   it("offers no reset while the zone records no set", async () => {
     const el = await mountAt(1280, { zones: [{ ...inside, layoutSetName: null }] });
-    expect(await entries(el)).toEqual(["Add a spare table", "Taken off today"]);
+    expect(await entries(el)).toEqual(["Add a spare table", "Taken off"]);
   });
 
   it("asks before the reset with the new second line", async () => {
@@ -389,7 +385,7 @@ describe("till-floor-screen: the zone menu on a phone and wider", () => {
       "List",
       "heading: Today's plan · Inside",
       "Add a spare table",
-      "Taken off today",
+      "Taken off",
       "Reset to Dinner plan",
     ]);
     await chooseItem(el, "view");

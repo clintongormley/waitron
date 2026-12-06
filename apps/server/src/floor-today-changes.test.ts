@@ -56,7 +56,7 @@ useVenueDb({
   },
 });
 
-const takeOff = (tableId: string) => inTx(v, (tx) => takeOffToday(tx, tableId));
+const takeOff = (tableId: string) => inTx(v, (tx) => takeOffToday(tx, tableId, REMOVALS, NOW));
 const putBack = (tableId: string) => inTx(v, (tx) => putBackToday(tx, tableId));
 const seats = (tableId: string, n: number) => inTx(v, (tx) => seatsToday(tx, tableId, n));
 const back = (tableId: string) => inTx(v, (tx) => backToSaved(tx, v.cfg, REMOVALS, tableId, NOW));

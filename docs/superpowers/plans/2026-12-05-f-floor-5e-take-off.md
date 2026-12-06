@@ -1,6 +1,6 @@
 # Lane F · 5e Take off
 
-Staff can take a free single table or joined group off the Floor from its menu or by dragging it to **Take off**. **Put back** under **Taken off** restores its places in that layout. Propose one row and one count per group, with Put back as its undo. Turn, the undo notice (including Take off), the tinted layout banner and the refusal’s booking-move action follow separately. [Pass 1, 5e](2026-11-26-till-handheld-redesign-pass-1.md) · [Approved redesign, §§9.6 and 14.3](../specs/2026-11-26-till-handheld-redesign-design.md) · [Decision 12](../specs/2026-12-01-till-floor-plan-fit-swipe-design.md#12-a-joined-group-behaves-as-one-table-owner)
+Staff can take a free single table or joined group off the Floor from its menu or by dragging it to **Take off**. **Put back** under **Taken off** restores its places in that layout. Show one row and one count per group, with Put back as its undo. The 7 December 00:11 watcher clearance keeps the map fit and gives the full-screen list a seat count, with no take-off time. Turn, the undo notice (including Take off), the tinted layout banner and the refusal’s booking-move action follow separately. [Pass 1, 5e](2026-11-26-till-handheld-redesign-pass-1.md) · [Approved redesign, §§9.6 and 14.3](../specs/2026-11-26-till-handheld-redesign-design.md) · [Decision 12](../specs/2026-12-01-till-floor-plan-fit-swipe-design.md#12-a-joined-group-behaves-as-one-table-owner)
 
 ## Server
 

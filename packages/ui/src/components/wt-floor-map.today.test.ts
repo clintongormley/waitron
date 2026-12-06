@@ -143,6 +143,9 @@ it.each(["bin", "map", "cancel"] as const)(
     const bin = document.createElement("div");
     bin.slot = "drag-bin";
     bin.style.height = "48px";
+    bin.style.width = "120px";
+    bin.style.marginLeft = "90px";
+    bin.style.transform = "translateY(-120px)";
     el.append(bin);
     const removed: unknown[] = [];
     el.addEventListener("wt-table-bin-drop", (event) =>
@@ -157,13 +160,19 @@ it.each(["bin", "map", "cancel"] as const)(
     up(el, 375, 150);
     expect(bin.getBoundingClientRect().height).toBe(0);
     hold(el, 375, 150);
-    move(el, 345, 150);
+    move(el, 150, 150);
     await el.updateComplete;
+    expect(targets(el)).toEqual(["t2"]);
     const target = await boxIn(el, bin);
     expect(target.height).toBe(48);
     const x = target.left + target.width / 2;
     const y = target.top + target.height / 2;
     move(el, x, y);
+    await el.updateComplete;
+    expect(targets(el)).toEqual([]);
+    expect(bin.hasAttribute("hot")).toBe(true);
+    const shownName = await boxIn(el, button(el, "t1").querySelector('[part="name"]')!);
+    expect(shownName.top + shownName.height).toBeLessThanOrEqual(target.top);
     if (end === "bin") up(el, x, y);
     else if (end === "map") up(el, 295, 140);
     else pointer(window, "pointercancel", at(el, x, y));
@@ -172,8 +181,24 @@ it.each(["bin", "map", "cancel"] as const)(
     expect(removed).toEqual(end === "bin" ? [{ tableId: "t1" }] : []);
     expect(drops).toHaveLength(end === "map" ? 1 : 0);
     expect(bin.getBoundingClientRect().height).toBe(0);
+    expect(bin.hasAttribute("hot")).toBe(false);
   },
 );
+
+it("does not show the bin when dragging a table that cannot use it", async () => {
+  const el = await map([t1, t2]);
+  const bin = document.createElement("div");
+  bin.slot = "drag-bin";
+  bin.style.height = "48px";
+  el.append(bin);
+  hold(el, 375, 150);
+  move(el, 150, 150);
+  await el.updateComplete;
+  expect(targets(el)).toEqual(["t2"]);
+  expect(bin.getBoundingClientRect().height).toBe(0);
+  up(el, 150, 150);
+  expect(drops).toHaveLength(1);
+});
 
 const stools = [17, 53, 89].map((x, i) => ({
   ...t(`b${i}`, `B${i}`, { x, y: 59, width: 2, height: 2, shape: "round" }),

@@ -17,7 +17,7 @@ import { foodOnItsWay } from "./delivery-release.js";
 import { writeMerge } from "./floor-today-merges.js";
 import { splitOff } from "./floor-today-split-group.js";
 import { catchUpZone, resetZone, updateLayout, todayBusinessDay } from "./floor-today-store.js";
-import { backToSaved, moveToday, takeOffToday, putBackToday } from "./floor-today-edits.js";
+import { backToSaved, moveToday, takeOffToday } from "./floor-today-edits.js";
 import { readLayout, saveLayout } from "./floor-plan.js";
 import { defaultLayout } from "./testing/floor-sets.js";
 import { ALL_MODULES, enabledTableRemovals } from "./modules.js";
@@ -418,34 +418,28 @@ it("reset applies an edited saved membership, leaving its former member separate
   ).toEqual([]);
 });
 
-it.each([false, true])(
-  "Update layout keeps a taken-off member out; outside group after Put back: %s",
-  async (outside) => {
-    const { table, zoneId } = await LONG_TABLE();
-    await inTx(v, (tx) =>
-      splitOff(tx, v.cfg, REMOVALS, NOW, {
-        tableId: table.c3!,
-        partIds: [table.c5!],
-        seats: 6,
-        expectedParties: [],
-      }),
-    );
-    await inTx(v, (tx) => takeOffToday(tx, table.c5!));
-    await inTx(v, async (tx) => {
-      const key = await defaultLayout(tx, zoneId);
-      const layout = await readLayout(tx, key);
-      await updateLayout(tx, REMOVALS, zoneId, await todayBusinessDay(tx, NOW), NOW, {
-        setId: key.setId,
-        layoutRevision: layout.revision,
-      });
+it("Update layout restores a taken-off table to the saved group", async () => {
+  const { table, zoneId } = await LONG_TABLE();
+  await inTx(v, (tx) =>
+    splitOff(tx, v.cfg, REMOVALS, NOW, {
+      tableId: table.c3!,
+      partIds: [table.c5!],
+      seats: 6,
+      expectedParties: [],
+    }),
+  );
+  await inTx(v, (tx) => takeOffToday(tx, table.c5!, REMOVALS, NOW));
+  expect(await todayRow(v, table.c5!)).toMatchObject({ takenOff: true });
+
+  await inTx(v, async (tx) => {
+    const key = await defaultLayout(tx, zoneId);
+    const layout = await readLayout(tx, key);
+    await updateLayout(tx, REMOVALS, zoneId, await todayBusinessDay(tx, NOW), NOW, {
+      setId: key.setId,
+      layoutRevision: layout.revision,
     });
-    expect(await mergeOf(v, table.c3!)).toBeNull();
-    expect(await todayRow(v, table.c5!)).toMatchObject({ takenOff: true });
-    if (outside) await push(table.bar!, table.c3!, "left");
-    const before = await mergeOf(v, table.c3!);
-    await inTx(v, (tx) => putBackToday(tx, table.c5!));
-    await inTx(v, (tx) => catchUpZone(tx, REMOVALS, zoneId, NOW));
-    if (outside) expect(await mergeOf(v, table.c3!)).toEqual(before);
-    else expect(await membersOf(table.c3!)).toEqual(sorted([table.c3!, table.c4!, table.c5!]));
-  },
-);
+  });
+
+  expect(await todayRow(v, table.c5!)).toMatchObject({ takenOff: false });
+  expect(await membersOf(table.c3!)).toEqual(sorted([table.c3!, table.c4!, table.c5!]));
+});

@@ -82,7 +82,8 @@ export async function placeSpareToday(
 export async function takeOffToday(
   tx: Transaction,
   tableId: string,
-  bookings?: { removals: readonly TableRemoval[]; now: Date },
+  removals: readonly TableRemoval[],
+  now: Date,
 ): Promise<void> {
   const { row, merge, zoneId } = await todayOf(tx, tableId);
   const members = merge?.members ?? [row];
@@ -90,7 +91,7 @@ export async function takeOffToday(
   const ids = members.map((member) => member.tableId);
   await refuseUnfree(tx, ids);
   for (const id of ids) await refuseDeliveryPending(tx, id);
-  if (bookings !== undefined) await refuseBooked(tx, zoneId, ids, bookings.removals, bookings.now);
+  await refuseBooked(tx, zoneId, ids, removals, now);
   await setTakenOff(tx, ids, true);
 }
 
@@ -111,9 +112,12 @@ async function refuseBooked(
     .from(floorZones)
     .where(eq(floorZones.id, zoneId));
   if (zone?.setId == null) return;
-  const window = (await floorBookingWindows(tx, zone.departmentId, now, zone.occurrence)).get(
-    zone.setId,
-  );
+  const window = (
+    await floorBookingWindows(tx, zone.departmentId, now, {
+      setId: zone.setId,
+      occurrence: zone.occurrence,
+    })
+  ).get(zone.setId);
   if (window === undefined) return;
   for (const removal of removals) {
     const bookings = await removal.bookingsOnTables?.(tx, ids, window.fromDate, window.throughDate);

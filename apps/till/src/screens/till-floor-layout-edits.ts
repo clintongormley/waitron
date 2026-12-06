@@ -475,9 +475,16 @@ export class FloorLayoutEdits {
           },
         );
         return;
-      case "take-off":
-        send((sent) => api.takeOffToday(table.id, sent));
+      case "take-off": {
+        const context = this.#context(api);
+        this.#queueToday(table.zoneId, async () => {
+          if (!this.#inContext(context, true)) return;
+          await this.#settle(
+            this.send(this.#revision(table.zoneId), (sent) => api.takeOffToday(table.id, sent)),
+          );
+        });
         return;
+      }
     }
   }
 
