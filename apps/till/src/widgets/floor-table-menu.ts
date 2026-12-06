@@ -36,6 +36,7 @@ export interface FloorDetailsOptions {
   billBusy: boolean;
   choose: (action: FloorPartyAction, partyId: string) => void;
   requestBill: (party: TableParty, requested: boolean) => void;
+  moveDelivery?: (table: TableState) => void;
   todayAction: (event: Event) => void;
   close: () => void;
 }
@@ -57,6 +58,7 @@ export function floorDetailsSheet(options: FloorDetailsOptions): TemplateResult 
     .billBusy=${options.billBusy}
     .choosePartyAction=${options.choose}
     .requestPartyBill=${options.requestBill}
+    .moveDelivery=${options.moveDelivery}
     @today-action=${options.todayAction}
     @details-close=${(event: Event) => {
       event.stopPropagation();

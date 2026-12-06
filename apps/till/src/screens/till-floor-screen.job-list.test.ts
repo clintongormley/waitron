@@ -33,6 +33,33 @@ const ready: TableSignal = {
   ],
 };
 
+it("opens Move delivery from the delivery row only when the till takes orders", async () => {
+  const { el } = await mountWidget<TillFloorScreen>("till-floor-screen", {
+    zones: [zone],
+    tables: [
+      table({
+        state: "delivery-pending",
+        pendingDeliveries: 1,
+        movableDeliveries: [{ id: "order-12", orderNumber: 12 }],
+      }),
+    ],
+    tablesAnswered: true,
+    wideFloor: true,
+    api: { moveDelivery: vi.fn() } as unknown as TillFloorScreen["api"],
+  });
+  const move = page.getByRole("button", { name: /Move delivery · Table 4/ });
+  await expect.element(move, { timeout: 2000 }).not.toBeInTheDocument();
+
+  el.canChangeToday = true;
+  await move.click({ timeout: 2000 });
+
+  const sheet = page.getByRole("dialog", { name: "Move delivery" });
+  await expect.element(sheet, { timeout: 2000 }).toBeVisible();
+  await expect
+    .element(page.getByRole("button", { name: "Order #12" }), { timeout: 2000 })
+    .toBeVisible();
+});
+
 it("shows the transfer once above the narrow map or in the jobs list", async () => {
   await pageAt(390, 844);
   const { el } = await mountWidget<TillFloorScreen>("till-floor-screen", {

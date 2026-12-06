@@ -74,6 +74,7 @@ import type { TillApiDeps } from "./till-api-deps.js";
 import { requireSession, assertStillSignedIn, assertRequestDevice } from "./till-session.js";
 import { snoozeTableWarning } from "./table-warnings.js";
 import { listTablesWithState } from "./working-order-table-state.js";
+import { profileAllows } from "@waitron/layouts";
 import { readZoneScope, inScope, checkZones } from "./zone-access.js";
 import type { TillSaleDeps } from "./working-order-context.js";
 import type { Logger } from "./logger.js";
@@ -145,9 +146,15 @@ export function mountTillTableRoutes(
       const { device } = await requireSession(deps, c);
       const read = async (tx: Transaction) => {
         const scope = await readZoneScope(tx, device.deviceProfileId);
-        return (await listTablesWithState(tx, deps.floorAnnotators ?? [], undefined, log)).filter(
-          (table) => inScope(scope, table.zoneId),
-        );
+        return (
+          await listTablesWithState(
+            tx,
+            deps.floorAnnotators ?? [],
+            undefined,
+            log,
+            profileAllows(device, "take-orders"),
+          )
+        ).filter((table) => inScope(scope, table.zoneId));
       };
       const current = await deps.db.withWriteLock(async () => {
         if (await todayReconciliationDue(deps.db, deps.clock.now().instant)) return null;

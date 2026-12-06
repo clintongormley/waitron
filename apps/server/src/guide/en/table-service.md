@@ -1274,6 +1274,16 @@ When you join tables to seat guests, **Join tables** leaves out any table that n
 If an unsent order blocks a join from the map, choose **Take over draft** for each bill listed.
 Close the message and drag again or use **Join tables** again.
 
+## Move a delivery to another table {#move-delivery}
+
+On **Floor**, open the delivery table's details or find its delivery row in **List**. Choose
+**Move delivery**, select the order and pick another table in the same zone. Check the order number
+and destination, then tap **Move delivery**. The kitchen sees the new destination on its MOVED notice.
+
+You can move paid and unpaid deliveries while their food is still on its way. The bill follows the
+order. A receipt you already issued keeps its original table name. Start the move on **Floor** and
+choose a table in the delivery's current zone.
+
 ## Floor plan sets {#floor-plan-sets}
 
 Use **Floor plans** in the dashboard to arrange the same tables for different services. You could

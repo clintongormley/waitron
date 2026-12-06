@@ -1358,6 +1358,16 @@ Cuando unes mesas para sentar a clientes, **Unir mesas** deja fuera cualquier me
 Si un pedido sin enviar impide unir mesas desde el mapa, elige **Tomar el pedido** en cada cuenta
 indicada. Cierra el aviso y vuelve a arrastrar la mesa o a elegir **Unir mesas**.
 
+## Mover una entrega a otra mesa {#move-delivery}
+
+En **Sala**, abre los detalles de la mesa de entrega o busca su fila de entrega en **Lista**. Elige
+**Mover entrega**, selecciona el pedido y elige otra mesa de la misma zona. Comprueba el número de
+pedido y la mesa de destino y pulsa **Mover entrega**. Cocina recibe un aviso con la nueva mesa.
+
+Puedes mover entregas pagadas o pendientes de pago mientras la comida esté en camino. La cuenta va
+con el pedido. Un tique ya emitido conserva el nombre de la mesa original. Empieza en **Sala** y
+elige una mesa de la zona actual de la entrega.
+
 ## Conjuntos de planos de sala {#floor-plan-sets}
 
 Abre **Planos de sala** en el panel para distribuir las mismas mesas según el servicio. Por

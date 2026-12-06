@@ -116,6 +116,49 @@ afterEach(() => {
 });
 
 describe("till-floor-screen's details sheet", () => {
+  it("moves only the chosen delivery to another table in its zone", async () => {
+    const orders = [
+      { id: "order-12", orderNumber: 12 },
+      { id: "order-15", orderNumber: 15 },
+    ];
+    const source = table("t4", {
+      state: "delivery-pending",
+      pendingDeliveries: 2,
+      movableDeliveries: orders,
+    });
+    const target = table("t5");
+    const el = await mount([source, target, table("t6", { zoneId: "z2" })]);
+    const moveDelivery = vi.fn().mockResolvedValue(undefined);
+    Object.assign(el, { canChangeToday: true, api: { moveDelivery } });
+    const refresh = vi.fn(() => {
+      el.tables = [
+        { ...source, pendingDeliveries: 1, movableDeliveries: [orders[0]!] },
+        { ...target, pendingDeliveries: 1, movableDeliveries: [orders[1]!] },
+      ];
+    });
+    el.addEventListener("floor-refresh", refresh);
+    await askDetails(el, "t4");
+
+    await page.getByRole("button", { name: "Move delivery", exact: true }).click({ timeout: 2000 });
+    await page.getByRole("button", { name: "Order #15", exact: true }).click({ timeout: 2000 });
+    const picker = page.getByRole("dialog", { name: "Choose a table" });
+    await expect.element(picker, { timeout: 2000 }).toBeVisible();
+    expect(page.getByRole("button", { name: "Terrace 6 Free", exact: true }).all()).toHaveLength(0);
+    await page
+      .getByRole("button", { name: "Terrace 5 Free", exact: true })
+      .click({ timeout: 2000 });
+    expect(moveDelivery).not.toHaveBeenCalled();
+    const confirm = page.getByRole("dialog", { name: "Confirm delivery move" });
+    await expect.element(confirm, { timeout: 2000 }).toBeVisible();
+    await expect.element(page.getByText("Order #15 · Terrace 5"), { timeout: 2000 }).toBeVisible();
+    await page.getByRole("button", { name: "Move delivery", exact: true }).click({ timeout: 2000 });
+
+    expect(moveDelivery).toHaveBeenCalledExactlyOnceWith("t4", "order-15", "t5");
+    expect(refresh).toHaveBeenCalledOnce();
+    await expect.element(confirm, { timeout: 2000 }).not.toBeInTheDocument();
+    expect(sheetText(await askDetails(el, "t5"), "[data-delivery]")).toContain("1");
+  });
+
   it("shows one line of party details in a bottom sheet with an Open the order button", async () => {
     const openedAt = "2026-10-10T18:24:00.000Z";
     const el = await mount([
