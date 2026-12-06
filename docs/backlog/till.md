@@ -2175,9 +2175,10 @@ was the last timing trial. Size each subsequent move to open within three hours.
 [Left unpaid, Cancel with credit and Print the bill extraction plan](../superpowers/plans/2026-12-05-f-split-till-unpaid-departure.md),
 [Table and bill actions extraction plan](../superpowers/plans/2026-12-05-f-split-till-bill-movement.md),
 [Counter tender stylesheet extraction plan](../superpowers/plans/2026-12-06-f-split-till-tender-styles.md),
-[Counter basket adjustment controls extraction plan](../superpowers/plans/2026-12-06-f-split-till-basket-adjustments.md) and
-[Till component stylesheet extraction plan](../superpowers/plans/2026-12-06-f-split-till-modifier-picker-styles.md).
-The dish options picker and the adjustment dialog still exceed 1,000 lines after their stylesheet moves.
+[Counter basket adjustment controls extraction plan](../superpowers/plans/2026-12-06-f-split-till-basket-adjustments.md),
+[Till component stylesheet extraction plan](../superpowers/plans/2026-12-06-f-split-till-modifier-picker-styles.md) and
+[Floor List cards and Till shell menus extraction plan](../superpowers/plans/2026-12-06-f-split-till-floor-list-shell-layout.md).
+The Floor screen, Till shell, dish options picker and adjustment dialog still exceed 1,000 lines after these moves.
 
 ## Check the till above a tablet's own keyboard again (left open by A1563, typing on the till with a keyboard, #3986)
 

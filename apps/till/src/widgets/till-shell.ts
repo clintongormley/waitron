@@ -2,18 +2,13 @@ import { LitElement, type PropertyValues, type TemplateResult, html, nothing } f
 import { actionChoiceStyles } from "@waitron/ui/src/components/wt-row-actions.js";
 import "@waitron/ui/src/components/wt-switch.js";
 import { customElement, property, queryAssignedElements, state } from "lit/decorators.js";
-import { live } from "lit/directives/live.js";
 import {
-  THEME_SELECTED_EVENT,
   TickingClock,
   ThemeChoiceController,
   VENUE_LOGO_RETRY_MS,
   VenueLogoController,
   baseStyles,
   popupIndex,
-  reportVenueLogoFailure,
-  reportVenueLogoLoaded,
-  type ThemeChoice,
   type VenueLogoState,
   type WtRowActions,
 } from "@waitron/ui";
@@ -24,24 +19,16 @@ import {
   drillControls,
   floorBarTable,
   floorControls,
-  floorHoursRows,
   floorMoreRow,
-  floorMoreSheet,
-  floorTransferRow,
   measureFloorControls,
   startingFloorControls,
-  transferMoreBadge,
-  transferMoreLabel,
   type CounterFloorContext,
   type FloorKitchenRow,
 } from "./floor-bar.js";
 import { floorBarStyles } from "./floor-bar-styles.js";
-import { floorMoreLayers } from "./floor-menu-layers.js";
-import { floorClockStyles, floorOperatorLine, floorShiftActions } from "./floor-clock-controls.js";
-import { type HelpKey, helpBadgeLabel, helpText } from "../i18n/help-strings.js";
+import { floorClockStyles } from "./floor-clock-controls.js";
 import { LocaleChangeController } from "../state/locale-controller.js";
-import { canPressBuzz } from "../press-buzz.js";
-import { PressBuzzController, pressBuzzOn, setPressBuzz } from "../press-buzz-choice.js";
+import { PressBuzzController } from "../press-buzz-choice.js";
 import { HelpIdleController } from "../state/help-idle.js";
 import type { FormFactor } from "../layout.js";
 import {
@@ -50,7 +37,6 @@ import {
   type BuiltInScreen,
 } from "../built-in-screens.js";
 import type { TillClockState } from "../api/attendance-api.js";
-import type { TillClockAction } from "../state/clocking.js";
 import type { BarTable } from "../state/bar-tables.js";
 import "@waitron/ui/src/components/wt-language-chooser.js";
 import "@waitron/ui/src/components/wt-row-actions.js";
@@ -61,15 +47,25 @@ import "@waitron/ui/src/components/wt-venue-logo.js";
 import "@waitron/ui/src/components/wt-powered-by.js";
 import { PHONE_WIDTH, chooserStyles } from "./chooser-styles.js";
 import { counterHeaderStyles, counterStripItems } from "./counter-header-styles.js";
+import {
+  brandMark,
+  chooser,
+  counterLogo,
+  floorMenu,
+  helpSwitch,
+  menu,
+  operatorMenu,
+  operatorName,
+  tillMenu,
+  transferStatus,
+  type ShellMenus,
+} from "./till-shell-menus.js";
 import { tillShellStyles } from "./till-shell-styles.js";
 import { edgeHidesHeader, markOrderEdge, shellEdgeStyles } from "./shell-edge.js";
 import { edgeFadeStyles, markOverflow, oncePerFrame } from "./edge-fade.js";
-import { menuThemeChoices, themeChooser } from "./theme-chooser.js";
+import { themeChooser } from "./theme-chooser.js";
 import "./guide-sheet.js";
-import { hoursApprovalMenuItem } from "./till-hours-approval-menu-item.js";
-import { tillTestingMenu } from "./till-testing-menu.js";
-import { waiterFloatMenu, type WaiterFloatMenuOptions } from "./till-waiter-float-menu.js";
-import { reportAvailable } from "../problem-report.js";
+import { type WaiterFloatMenuOptions } from "./till-waiter-float-menu.js";
 import { aboutHeading, readLegalAbout } from "../legal-about.js";
 import type { LegalAbout } from "@waitron/shared";
 
@@ -78,9 +74,6 @@ type TabScreen = Exclude<BuiltInScreen, "order">;
 
 /** The table buttons' fade spans this many `--wt-space-6`, as `wt-tabs`'s does. */
 const FADE_SPACES = 2;
-
-/** The product WORDMARK: a fixed name, never translated UI copy. */
-const BRAND = "Waitron";
 
 export type ShellAffordance = "station" | "expo" | "schedule" | "find-bill";
 
@@ -111,10 +104,6 @@ function logoKey(state: VenueLogoState): string {
   return state.kind === "logo"
     ? JSON.stringify([state.logo.light, state.logo.dark, state.failed])
     : state.kind;
-}
-
-function closeMenuOf(from: Element): void {
-  from.closest<WtRowActions>("wt-row-actions")?.hide({ restoreFocus: true });
 }
 
 /**
@@ -779,52 +768,8 @@ export class TillShell extends LitElement {
     }
   }
 
-  #brandMark(): TemplateResult {
-    const state = this.#venueLogo.state;
-    if (state.kind === "waiting") return html`<wt-venue-logo size="bar"></wt-venue-logo>`;
-    if (state.kind === "none") return html`<span class="brand">${BRAND}</span>`;
-    const { logo } = state;
-    return html`<wt-venue-logo
-      size="bar"
-      light=${logo.light}
-      dark=${logo.dark ?? nothing}
-      alt=${this.legalName}
-      @wt-logo-error=${() => reportVenueLogoFailure(logo)}
-      @wt-logo-load=${() => reportVenueLogoLoaded(logo)}
-      ><span class="brand" slot="fallback">${BRAND}</span></wt-venue-logo
-    >`;
-  }
-
-  #counterLogo(): TemplateResult | typeof nothing {
-    const state = this.#venueLogo.state;
-    if (state.kind !== "logo") return nothing;
-    const { logo } = state;
-    return html`<wt-venue-logo
-      class="counter-logo"
-      size="bar"
-      light=${logo.light}
-      dark=${logo.dark ?? nothing}
-      alt=${this.legalName}
-      ?data-room=${this.counterLogoRoom}
-      @wt-logo-error=${() => reportVenueLogoFailure(logo)}
-      @wt-logo-load=${() => reportVenueLogoLoaded(logo)}
-    ></wt-venue-logo>`;
-  }
-
   #emit(type: string, detail?: unknown): void {
     this.dispatchEvent(new CustomEvent(type, { detail, bubbles: true, composed: true }));
-  }
-
-  #chooser(layout: "menu" | "group" | "segmented" = "menu"): TemplateResult | typeof nothing {
-    return this.loadLocales !== undefined
-      ? html`<wt-language-chooser
-          layout=${layout}
-          label=${t("shell.language")}
-          active=${currentLocale()}
-          .loadLocales=${this.loadLocales}
-          @wt-locale-selected=${layout === "menu" ? nothing : (event: Event) => closeMenuOf(event.currentTarget as Element)}
-        ></wt-language-chooser>`
-      : nothing;
   }
 
   #barless(): boolean {
@@ -833,400 +778,6 @@ export class TillShell extends LitElement {
 
   #drawsCorner(): boolean {
     return this.#barless() && this.loadLocales !== undefined;
-  }
-
-  #helpSwitch(): TemplateResult {
-    return html`<wt-help-switch
-      data-test="help-switch"
-      label=${helpText("help.label")}
-    ></wt-help-switch>`;
-  }
-
-  /** A menu option with its help badge beside it; `help` is undefined for an option without one. */
-  #withHelp(option: TemplateResult, help: HelpKey | undefined, label: string): TemplateResult {
-    return help === undefined
-      ? option
-      : html`<wt-menu-row help=${helpText(help)} help-label=${helpBadgeLabel(label)}
-          >${option}</wt-menu-row
-        >`;
-  }
-
-  #transferText(): string {
-    return this.transferCount === undefined
-      ? ""
-      : t("department_transfer.open").replace("{count}", String(this.transferCount));
-  }
-
-  #transferStatus(): TemplateResult {
-    return html`<span class="visually-hidden" role="status" data-test="department-transfers-status"
-      >${this.#transferText()}</span
-    >`;
-  }
-
-  #transferButton(menu: "handheld" | "till"): TemplateResult | typeof nothing {
-    if (!this.transferAvailable) return nothing;
-    const open = () => this.#emit("open-transfers");
-    const label = t("department_transfer.short");
-    return this.#withHelp(
-      html`<wt-button icon="menu-open" data-open-transfers @click=${open}
-        >${label}${
-          menu === "till"
-            ? html`<span class="transfer-menu-value">
-                ${this.transferCount ?? nothing}
-                <wt-icon name="chevron-right" aria-hidden="true"></wt-icon>
-              </span>`
-            : nothing
-        }</wt-button
-      >`,
-      "help.more.transfers",
-      label,
-    );
-  }
-
-  /** A handheld's More entries for the screens and settings. */
-  #items(
-    inFloorMenu = false,
-  ): Record<
-    | "find-bill"
-    | "expo"
-    | "station"
-    | "schedule"
-    | "profile"
-    | "zones"
-    | "equipment"
-    | "transfer-count"
-    | "transfer-button",
-    TemplateResult | typeof nothing
-  > {
-    const button = (
-      cls: string | typeof nothing,
-      type: string,
-      label: string,
-      help?: HelpKey,
-    ): TemplateResult =>
-      inFloorMenu
-        ? floorMoreRow(label, () => this.#emit(type), {
-            className: cls === nothing ? undefined : cls,
-            help,
-            value: type === "open-profile" ? this.floorProfileName : undefined,
-          })
-        : this.#withHelp(
-            html`<wt-button
-              icon=${cls === "zones" || cls === "equipment" ? "menu-settings" : "menu-open"}
-              class=${cls}
-              @click=${() => this.#emit(type)}
-              >${label}</wt-button
-            >`,
-            help,
-            label,
-          );
-    const affordance = (item: ShellAffordance, type: string, label: string, help?: HelpKey) =>
-      this.affordances.includes(item) ? button(item, type, label, help) : nothing;
-    return {
-      "find-bill": affordance("find-bill", "find-bill", t("find_bill.open")),
-      expo: affordance("expo", "show-expo", t("expo.open"), "help.more.pass"),
-      station: affordance("station", "show-station", t("station.open")),
-      schedule: affordance("schedule", "show-schedule", t("schedule.open")),
-      profile: this.canSwitchProfile
-        ? button("profile", "open-profile", t("profile.open"), "help.more.profile")
-        : nothing,
-      zones: button("zones", "open-device-zones", t("device_zones.title"), "help.more.zones"),
-      equipment: button("equipment", "open-equipment", t("equipment.open"), "help.more.equipment"),
-      "transfer-count":
-        this.transferCount !== undefined
-          ? html`<span data-test="department-transfers">${this.#transferText()}</span>`
-          : nothing,
-      "transfer-button": inFloorMenu ? nothing : this.#transferButton("handheld"),
-    };
-  }
-
-  /** The name and its menu on the bar. A handheld's Theme and Log out are in More instead, so
-   * without the clock its menu would be empty and the name is drawn alone. */
-  #operatorMenu(): TemplateResult {
-    if (this.formFactor !== "till" && !this.clockAvailable) return this.#operatorName();
-    return html`<wt-row-actions
-      class="operator-menu"
-      align="end"
-      label=${`${this.operatorName}${this.clockAvailable ? `: ${this.#clockLabel()}` : ""}`}
-    >
-      <span slot="trigger">${this.#operatorName()}</span>
-      ${this.#operatorActions(this.formFactor === "till")}
-    </wt-row-actions>`;
-  }
-
-  #clockLabel(): string {
-    if (this.clockState === null) return t("clock.unknown");
-    return t(
-      this.clockState.state === "working"
-        ? "clock.working"
-        : this.clockState.state === "on_break"
-          ? "clock.on_break"
-          : "clock.clocked_out",
-    );
-  }
-
-  #operatorName(): TemplateResult {
-    return html`<span class="operator"
-      ><span class="operator-label">${this.operatorName}</span>${
-        this.clockAvailable
-          ? html` ${this.clockState?.state === "out" ? nothing : html`<span class=${`clock-dot ${this.clockState?.state ?? "unknown"}`} aria-hidden="true"></span>`}
-              <span class="visually-hidden" data-clock-state>${this.#clockLabel()}</span>`
-          : nothing
-      }</span
-    >`;
-  }
-
-  #operatorActions(theme: boolean, inFloorMenu = false): TemplateResult {
-    const state = this.clockState;
-    const disabled = this.clockBusy || state === null;
-    const action = (kind: TillClockAction, label: string) => {
-      const click = () => this.#emit("clock-action", { action: kind });
-      return inFloorMenu
-        ? floorMoreRow(label, click, { clock: kind, disabled })
-        : html`<wt-button
-            icon=${inFloorMenu ? nothing : { in: "menu-clock-in", out: "menu-logout", "break-start": "menu-start-break", "break-end": "menu-end-break" }[kind]}
-            data-clock-action=${kind}
-            variant=${disabled || inFloorMenu ? "secondary" : "primary"}
-            .disabled=${disabled}
-            @click=${click}
-            >${label}</wt-button
-          >`;
-    };
-    const clockOut =
-      this.clockAvailable && state !== null && state.state !== "out"
-        ? action("out", t("clock.out"))
-        : nothing;
-    return html`${inFloorMenu ? floorOperatorLine(this.operatorName, this.clockAvailable ? state : undefined, this.#clock.now) : nothing}
-    ${
-      this.clockAvailable
-        ? html`
-            ${this.clockError ? html`<span class="clock-message" role="status">${this.clockError}</span>` : nothing}
-            ${
-              state === null
-                ? inFloorMenu
-                  ? floorMoreRow(t("clock.retry"), () => this.#emit("retry-clock-read"), {
-                      clock: "retry",
-                      disabled: this.clockBusy,
-                    })
-                  : html`<wt-button
-                      icon="menu-retry"
-                      data-clock-retry
-                      .disabled=${this.clockBusy}
-                      @click=${() => this.#emit("retry-clock-read")}
-                      >${t("clock.retry")}</wt-button
-                    >`
-                : state.state === "out"
-                  ? action("in", t("clock.in"))
-                  : inFloorMenu
-                    ? floorShiftActions(state.state, disabled, (kind) =>
-                        this.#emit("clock-action", { action: kind }),
-                      )
-                    : html` ${state.state === "working" ? action("break-start", t("clock.break_start")) : action("break-end", t("clock.break_end"))}
-                      ${clockOut}`
-            }
-            ${inFloorMenu ? nothing : this.#operatorHours()}
-          `
-        : nothing
-    }${theme ? this.#themeChoices() : nothing}`;
-  }
-
-  #operatorHours(inFloorMenu = false): TemplateResult | typeof nothing {
-    if (!this.clockAvailable) return nothing;
-    if (inFloorMenu) return floorHoursRows(this.hoursBusy, () => this.#emit("my-hours"));
-    return html`
-      <wt-button
-        icon="menu-hours"
-        data-my-hours
-        .disabled=${this.hoursBusy}
-        @click=${() => this.#emit("my-hours")}
-        >${t("hours.mine")}</wt-button
-      >
-    `;
-  }
-
-  /** The Floor More sheet stays open on a Theme pick and ignores the checked one; others close. */
-  #themeChoices(inFloorMenu = false): TemplateResult {
-    const onPick = (choice: ThemeChoice, from: Element) => {
-      this.#emit(THEME_SELECTED_EVENT, { choice });
-      if (!inFloorMenu) closeMenuOf(from);
-    };
-    return html`${menuThemeChoices(onPick, inFloorMenu)}${this.#pressBuzzSwitch()}`;
-  }
-
-  #pressBuzzSwitch(): TemplateResult | typeof nothing {
-    if (!canPressBuzz()) return nothing;
-    return html`<wt-switch
-      class="press-buzz-switch"
-      data-test="press-buzz-switch"
-      name="pressBuzz"
-      label=${t("press_buzz.label")}
-      .checked=${live(pressBuzzOn())}
-      @wt-change=${(event: CustomEvent<{ checked: boolean }>) => {
-        setPressBuzz(event.detail.checked);
-        this.requestUpdate();
-      }}
-    ></wt-switch>`;
-  }
-
-  /** A handheld's More, in the design's order: the name's group, the screens, Settings, About Waitron, Log out,
-   * then Powered by while a venue logo is in use. */
-  #menu(nameInMore: boolean): TemplateResult {
-    const items = this.#items();
-    const screens = [
-      items.expo,
-      items.station,
-      items["find-bill"],
-      items.schedule,
-      hoursApprovalMenuItem(this.hoursApprovalCount, () => this.#emit("hours-approval")),
-      items.profile,
-      this.#drawerItem("close"),
-      this.#drawerItem("cash"),
-      items["transfer-count"],
-      items["transfer-button"],
-    ];
-    return html`<wt-row-actions
-      icon="hamburger"
-      align="end"
-      data-test="more-menu"
-      .iconSize=${"lg"}
-      label=${transferMoreLabel(this.transferCount)}
-    >
-      ${transferMoreBadge(this.transferCount)}
-      ${
-        nameInMore
-          ? html`${this.#operatorName()}${this.#operatorActions(false)}
-              <hr class="menu-rule" />`
-          : nothing
-      }
-      ${waiterFloatMenu(this.waiterFloat)}
-      ${
-        screens.some((screen) => screen !== nothing)
-          ? html`${screens}
-              <hr class="menu-rule" />`
-          : nothing
-      }
-      <div class="settings-group" role="group" aria-labelledby="settings-heading">
-        <span id="settings-heading" class="settings-heading">${t("device_zones.settings")}</span>
-        ${items.zones}${items.equipment}${this.#chooser("group")}${this.#themeChoices()}
-      </div>
-      <hr class="menu-rule" />
-      ${this.#reportOption()}${this.#aboutOption()}
-      <wt-button icon="menu-logout" class="logout" @click=${() => this.#emit("logout")}
-        >${t("shell.logout")}</wt-button
-      >
-      ${this.#poweredBy()}
-    </wt-row-actions>`;
-  }
-
-  #floorMenu(helpInBar = false): TemplateResult {
-    const items = this.#items(true);
-    return floorMoreSheet(
-      this.transferCount,
-      this.clockAvailable && this.clockState?.state === "on_break",
-      floorMoreLayers({
-        operator: html`${this.#operatorActions(false, true)}${waiterFloatMenu(this.waiterFloat)}`,
-        bills: [
-          items["find-bill"],
-          this.#drawerItem("cash", true),
-          this.#drawerItem("close", true),
-        ],
-        transfer: (hasOtherActions) =>
-          floorTransferRow(this, () => this.#emit("open-transfers"), hasOtherActions),
-        time: [this.#operatorHours(true), items.schedule],
-        settings: html`${this.#chooser("segmented")}${this.#themeChoices(true)}${items.equipment}${items.profile}`,
-        information: html`${this.#reportOption(true)}${this.#aboutOption(true)}`,
-        help: helpInBar ? nothing : this.#helpSwitch(),
-        logout: floorMoreRow(t("shell.logout"), () => this.#emit("logout"), {
-          className: "logout",
-        }),
-        poweredBy: this.#poweredBy(),
-        approvals: this.floorApprovalPending ? undefined : (this.hoursApprovalCount ?? 0),
-        incoming: this.transferCount ?? 0,
-        open: (action) => this.#emit(action),
-      }),
-    );
-  }
-
-  #reportOption(inFloorMenu = false): TemplateResult | typeof nothing {
-    if (!reportAvailable()) return nothing;
-    const open = (event: Event) =>
-      this.#emit("open-problem-report", {
-        opener: (event.currentTarget as HTMLElement).closest<WtRowActions>("wt-row-actions")!,
-      });
-    const label = t("problem_report.title");
-    return inFloorMenu
-      ? floorMoreRow(label, open, { className: "report-problem", report: true })
-      : html`<wt-button icon="menu-report" data-report-problem class="report-problem" @click=${open}
-          >${label}</wt-button
-        >`;
-  }
-
-  #poweredBy(): TemplateResult | typeof nothing {
-    const state = this.#venueLogo.state;
-    return state.kind === "logo" && !state.failed
-      ? html`<hr class="menu-rule" />
-          <wt-powered-by class="powered-by" label=${t("login.powered_by")}></wt-powered-by>`
-      : nothing;
-  }
-
-  #drawerItem(action: "close" | "cash", inFloorMenu = false) {
-    if (!this.canCloseDrawer) return nothing;
-    const open = (event: Event) =>
-      this.#emit(`open-drawer-${action}`, {
-        opener: (event.currentTarget as HTMLElement).closest("wt-row-actions"),
-      });
-    const label = t(
-      action === "cash"
-        ? "drawer_entry.title"
-        : inFloorMenu
-          ? "floor.close_drawer"
-          : "drawer_close.title",
-    );
-    return inFloorMenu
-      ? floorMoreRow(label, open, { className: `drawer-${action}` })
-      : html`<wt-button
-          icon=${action === "close" ? "menu-drawer" : "menu-cash"}
-          class=${`drawer-${action}`}
-          @click=${open}
-          >${label}</wt-button
-        >`;
-  }
-
-  #tillMenu(): TemplateResult {
-    const action = (cls: string, event: string, label: string, help?: HelpKey) =>
-      this.#withHelp(
-        html`<wt-button
-          icon=${cls === "logout" ? "menu-logout" : cls === "settings" ? "menu-settings" : "menu-open"}
-          class=${cls}
-          @click=${() => this.#emit(event)}
-          >${label}</wt-button
-        >`,
-        help,
-        label,
-      );
-    return html`<wt-row-actions
-      icon="hamburger"
-      align="end"
-      data-test="more-menu"
-      data-till-menu
-      .iconSize=${"lg"}
-      label=${transferMoreLabel(this.transferCount)}
-    >
-      ${transferMoreBadge(this.transferCount)}${waiterFloatMenu(this.waiterFloat)}${this.affordances.includes("find-bill") ? action("find-bill", "find-bill", t("find_bill.open")) : nothing}
-      ${this.#transferButton("till")}
-      ${this.affordances.includes("schedule") ? action("schedule", "show-schedule", t("schedule.open")) : nothing}
-      ${hoursApprovalMenuItem(this.hoursApprovalCount, () => this.#emit("hours-approval"))}
-      ${this.canSwitchProfile ? action("profile", "open-profile", t("profile.open"), "help.more.profile") : nothing}
-      ${this.#drawerItem("close")} ${this.#drawerItem("cash")} ${this.#chooser("group")}
-      ${action("settings", "open-settings", t("device_zones.settings"), "help.more.settings")}
-      ${this.#reportOption()}${this.#aboutOption()} ${action("logout", "logout", t("shell.logout"))}
-      ${
-        this.testingKitchen && this.affordances.includes("station")
-          ? tillTestingMenu(() => this.#emit("show-station"))
-          : nothing
-      }
-      ${this.#poweredBy()}
-    </wt-row-actions>`;
   }
 
   #screenTitle(screen: TabScreen): string {
@@ -1326,6 +877,13 @@ export class TillShell extends LitElement {
   }
 
   override render(): TemplateResult {
+    const menus: ShellMenus = {
+      shell: this,
+      emit: (type, detail) => this.#emit(type, detail),
+      aboutOption: (inFloorMenu) => this.#aboutOption(inFloorMenu),
+      clockNow: this.#clock.now,
+      logo: this.#venueLogo.state,
+    };
     const hasDrill = this.floorKitchenOpen || this.drillNodes?.length > 0;
     const floor = this.querySelector<TillFloorScreen>(":scope > till-floor-screen");
     const handheld = this.formFactor === "phone-portrait";
@@ -1378,10 +936,10 @@ export class TillShell extends LitElement {
     const wideFloor = bottomFloor !== null && !this.narrowFloor;
     const brand = till
       ? counterFooter || wideFloor
-        ? this.#counterLogo()
+        ? counterLogo(this.#venueLogo.state, this.legalName, this.counterLogoRoom)
         : nothing
       : wideFloor
-        ? this.#brandMark()
+        ? brandMark(this.#venueLogo.state, this.legalName)
         : nothing;
     return html`
       <div class="shell">
@@ -1406,7 +964,7 @@ export class TillShell extends LitElement {
             ? this.#drawsCorner()
               ? html`<div class="language-corner">
                   ${this.canChooseDevice ? html`<wt-button data-switch-device variant="secondary" @click=${() => this.#emit("switch-device")}>${t("device.switch")}</wt-button>` : nothing}
-                  ${this.#helpSwitch()}${this.#aboutCorner()}${themeChooser()}${this.#chooser()}
+                  ${helpSwitch()}${this.#aboutCorner()}${themeChooser()}${chooser(this)}
                 </div>`
               : nothing
             : html`
@@ -1415,7 +973,7 @@ export class TillShell extends LitElement {
                   ?data-narrow-counter=${narrowCounter}
                   ?data-inline-counter=${counterOnPhone && !narrowCounter && !hasPass}
                 >
-                  ${this.formFactor === "till" ? this.#counterLogo() : this.steps > 0 || this.phone ? nothing : this.#brandMark()}
+                  ${this.formFactor === "till" ? counterLogo(this.#venueLogo.state, this.legalName, this.counterLogoRoom) : this.steps > 0 || this.phone ? nothing : brandMark(this.#venueLogo.state, this.legalName)}
                   ${
                     this.formFactor === "till"
                       ? html`<div class=${narrowCounter ? "counter-navigation" : "till-strip"}>
@@ -1430,12 +988,12 @@ export class TillShell extends LitElement {
                       : tabs
                   }
                   <div class="session">
-                    ${this.formFactor === "till" ? html`${this.#helpSwitch()}${this.#operatorMenu()}${this.#tillMenu()}` : html`${nameInMore ? nothing : this.#operatorMenu()}${this.#helpSwitch()}${this.#menu(nameInMore)}`}
+                    ${this.formFactor === "till" ? html`${helpSwitch()}${operatorMenu(menus)}${tillMenu(menus)}` : html`${nameInMore ? nothing : operatorMenu(menus)}${helpSwitch()}${menu(menus, nameInMore)}`}
                   </div>
                 </header>
               `
         }
-        ${!this.#barless() ? this.#transferStatus() : nothing}
+        ${!this.#barless() ? transferStatus(this) : nothing}
         ${this.#barless() ? nothing : html`<slot name="notices"></slot>`}
         <div class="region" ?data-bar-below=${bottomFloor || counterFooter || startingFooter}>
           <main class="body" ?inert=${hasDrill} @floor-footer-update=${() => this.requestUpdate()}>
@@ -1450,18 +1008,18 @@ export class TillShell extends LitElement {
             ? floorControls(
                 this,
                 bottomFloor ?? undefined,
-                html`${counterSession ? html`${this.#operatorName()}${this.#helpSwitch()}` : nothing}
-                ${this.#floorMenu(counterSession)}`,
+                html`${counterSession ? html`${operatorName(this)}${helpSwitch()}` : nothing}
+                ${floorMenu(menus, counterSession)}`,
                 this.#clock.now,
                 (event, detail) => this.#emit(event, detail),
               )
             : drillFooter
               ? drillControls(
-                  this.#floorMenu(),
+                  floorMenu(menus),
                   findBillShortcuts ? this.#primaryTabs([], undefined, false, "") : nothing,
                 )
               : startingFooter
-                ? startingFloorControls(this.#tillMenu())
+                ? startingFloorControls(tillMenu(menus))
                 : nothing
         }
       </div>
