@@ -3673,15 +3673,13 @@ describe("till-app: a bill paid more than it comes to", () => {
 
   it("opening Refund from Pay keeps the Pay address", async () => {
     const { el } = await mountApp({
-      getBillBalance: vi
-        .fn()
-        .mockResolvedValue(
-          balanceOf({
-            received: "5.00",
-            outstanding: "115.00",
-            payments: [paymentOf({ applied: "5.00" })],
-          }),
-        ),
+      getBillBalance: vi.fn().mockResolvedValue(
+        balanceOf({
+          received: "5.00",
+          outstanding: "115.00",
+          payments: [paymentOf({ applied: "5.00" })],
+        }),
+      ),
     });
     await openTable(el);
     await openDialog(el, "rest");
