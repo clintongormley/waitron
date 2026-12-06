@@ -1,4 +1,4 @@
-import { insertA4Printer } from "@waitron/db/testing/printers.js";
+import { insertA4Printer, setPrinterListsForTest } from "@waitron/db/testing/printers.js";
 import { Hono } from "hono";
 import { randomUUID } from "node:crypto";
 import { beforeEach, expect, it, onTestFinished, vi } from "vitest";
@@ -943,6 +943,141 @@ it("a device with no receipt printer refuses with receipt.no_printer without add
   );
   const before = await jobs();
   expect(await reprint(id)).toMatchObject({ status: 409, json: { code: "receipt.no_printer" } });
+  expect(await jobs()).toEqual(before);
+});
+let hostNo = 0;
+/** A receipt printer appended to the device's profile receipt list. */
+async function listedReceiptPrinter(fields: Partial<typeof printers.$inferInsert> = {}) {
+  const profileId = await profile();
+  return inTx(venue, async (tx) => {
+    const [row] = await tx
+      .insert(printers)
+      .values({ name: "Bar", transport: "network_tcp", host: `10.0.9.${++hostNo}`, ...fields })
+      .returning({ id: printers.id });
+    const [held] = await tx
+      .select({ lists: deviceProfiles.printerLists })
+      .from(deviceProfiles)
+      .where(eq(deviceProfiles.id, profileId));
+    const receipt = held!.lists.receipt;
+    await setPrinterListsForTest(tx, profileId, {
+      receipt: { ids: [...(receipt?.ids ?? []), row!.id], defaultId: receipt?.defaultId ?? null },
+    });
+    return row!.id;
+  });
+}
+async function otherDevice() {
+  const profileId = await profile();
+  const [row] = await inTx(venue, (tx) =>
+    tx
+      .insert(devices)
+      .values({ deviceProfileId: profileId, label: "Terrace till", tokenHash: randomUUID() })
+      .returning({ id: devices.id }),
+  );
+  return row!.id;
+}
+async function savedPrinters() {
+  return inTx(venue, async (tx) => ({
+    device: await tx
+      .select({ receiptPrinterId: devices.receiptPrinterId })
+      .from(devices)
+      .where(eq(devices.id, venue.deviceId)),
+    profiles: await tx.select({ lists: deviceProfiles.printerLists }).from(deviceProfiles),
+  }));
+}
+it("prints a reprint on a receipt printer chosen from the device's list, for that copy only", async () => {
+  const id = await billlessSale(venue);
+  const bar = await listedReceiptPrinter();
+  const saved = await savedPrinters();
+  const before = await jobs();
+  expect((await reprint(id, { printerId: bar })).status).toBe(200);
+  const after = await jobs();
+  expect(after.prints).toHaveLength(before.prints.length + 1);
+  expect(after.prints.at(-1)).toMatchObject({ saleId: id, printerId: bar });
+  expect(after.reprints.at(-1)).toMatchObject({ saleId: id, printJobId: after.prints.at(-1)!.id });
+  expect(await savedPrinters()).toEqual(saved);
+  expect(saved.device[0]!.receiptPrinterId).toBe(venue.printerId);
+  expect((await reprint(id)).status).toBe(200);
+  expect((await jobs()).prints.at(-1)).toMatchObject({ saleId: id, printerId: venue.printerId });
+});
+it("accepts the device's own receipt printer and a portable one this device holds", async () => {
+  const id = await billlessSale(venue);
+  const held = await listedReceiptPrinter({
+    portable: true,
+    heldByDeviceId: venue.deviceId,
+    heldAt: "2026-12-06T09:00:00Z",
+  });
+  for (const printerId of [venue.printerId, held]) {
+    expect((await reprint(id, { printerId })).status).toBe(200);
+    expect((await jobs()).prints.at(-1)).toMatchObject({ saleId: id, printerId });
+  }
+});
+it.each([
+  ["switched off", () => listedReceiptPrinter({ active: false })],
+  ["deleted", () => listedReceiptPrinter({ active: false, deletedAt: "2026-12-06T09:00:00Z" })],
+  [
+    "an A4 printer on the invoice list",
+    async () => {
+      const profileId = await profile();
+      return inTx(venue, async (tx) => {
+        const page = await insertA4Printer(tx);
+        await listInvoicePrinter(tx, { profileId, pagePrinterId: page, isDefault: false });
+        return page;
+      });
+    },
+  ],
+  [
+    "a receipt printer off the device's list",
+    async () =>
+      (
+        await inTx(venue, (tx) =>
+          tx
+            .insert(printers)
+            .values({ name: "Kitchen pass", transport: "network_tcp", host: "10.0.8.1" })
+            .returning({ id: printers.id }),
+        )
+      )[0]!.id,
+  ],
+  [
+    "a portable printer another device holds",
+    async () =>
+      listedReceiptPrinter({
+        portable: true,
+        heldByDeviceId: await otherDevice(),
+        heldAt: "2026-12-06T09:00:00Z",
+      }),
+  ],
+  ["an unknown id", async () => randomUUID()],
+])(
+  "refuses a reprint on %s with receipt.printer_unavailable and queues nothing",
+  async (_, make) => {
+    const id = await billlessSale(venue);
+    const printerId = await make();
+    const before = await jobs();
+    expect(await reprint(id, { printerId })).toMatchObject({
+      status: 409,
+      json: { code: "receipt.printer_unavailable" },
+    });
+    expect(await jobs()).toEqual(before);
+  },
+);
+it("refuses a malformed chosen printer id without an audit or print", async () => {
+  const id = await billlessSale(venue),
+    before = await jobs();
+  expect(await reprint(id, { printerId: "bar" })).toMatchObject({
+    status: 400,
+    json: { code: "management.request_invalid", params: { field: "printerId" } },
+  });
+  expect(await jobs()).toEqual(before);
+});
+it("checks the receipt's zone before a chosen printer", async () => {
+  const original = await saleOf(await placedIssuedBill(venue, "Small beer"));
+  const bar = await listedReceiptPrinter();
+  await serveZones([venue.zoneId]);
+  const before = await jobs();
+  expect(await reprint(original.id, { printerId: bar })).toMatchObject({
+    status: 403,
+    json: { code: "service_zone.not_allowed" },
+  });
   expect(await jobs()).toEqual(before);
 });
 it("preserves frozen extras, option answers, unit quantities and F1 list prices", async () => {

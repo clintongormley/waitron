@@ -191,6 +191,17 @@ it.each([undefined, "en-GB"])(
     expect(JSON.parse(String(init!.body))).toEqual(language === undefined ? {} : { language });
   },
 );
+it.each([
+  [undefined, { printerId: "printer-bar" }],
+  ["en-GB", { language: "en-GB", printerId: "printer-bar" }],
+])("sends a chosen printer with a historical reprint, language %s", async (language, body) => {
+  const fetcher = vi.fn<typeof fetch>(async () => new Response(null, { status: 200 }));
+  const api = new TillApi("", fetcher);
+  expect(await api.reprintTransaction("sale/id", language, "printer-bar")).toBeUndefined();
+  const [url, init] = fetcher.mock.calls[0]!;
+  expect(url).toBe("/api/transactions/sale%2Fid/reprint");
+  expect(JSON.parse(String(init!.body))).toEqual(body);
+});
 it("keeps a historical reprint refusal as a failed action", async () => {
   const fetcher = vi.fn<typeof fetch>(async () =>
     response({ error: { code: "device.forbidden_action", params: { action: "reprint" } } }, 403),

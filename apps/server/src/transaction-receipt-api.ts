@@ -5,6 +5,7 @@ import {
   printers,
   printJobs,
   receiptReprints,
+  receiptRollColumns,
   saleReissues,
   sales,
   withTransaction,
@@ -13,8 +14,10 @@ import {
 import { enqueuePrintJob } from "@waitron/printing";
 import { readJsonBody, requireBodyUuid } from "@waitron/server-kit";
 import { AppError, isUuid, saleId as brandSaleId } from "@waitron/shared";
+import { profileAllows } from "@waitron/layouts";
 import { advancesTakenOff } from "./advance-taken-off.js";
-import { assertDeviceCapability } from "./device-session.js";
+import { assertDeviceCapability, type DeviceBinding } from "./device-session.js";
+import { readOfferedPrinters } from "./document-printer-offers.js";
 import { resolveTransactionScope } from "./find-bill-transactions.js";
 import type { Logger } from "./logger.js";
 import {
@@ -40,6 +43,7 @@ import {
   resolveInvoicePrinter,
   resolveReceiptPrinter,
   saleReceiptLayout,
+  type DevicePrinter,
 } from "./receipt-print.js";
 import { requestCfg } from "./request-config.js";
 import { requireRecipient } from "./till-request-fields.js";
@@ -385,9 +389,12 @@ export function mountTransactionReceiptApi(
       await assertDeviceCapability(deps, c, "print-receipt", "reprint", session.device);
       await assertRequestDevice(deps, c, session);
       const id = parsedId(c.req.param("saleId"));
-      const { language } = await readJsonBody<{ language?: unknown }>(c);
+      const body = await readJsonBody<{ language?: unknown; printerId?: unknown }>(c);
+      const { language } = body;
       if (language !== undefined && typeof language !== "string")
         throw new AppError("management.request_invalid", { field: "language" });
+      const printerId =
+        body.printerId === undefined ? undefined : requireBodyUuid(body.printerId, "printerId");
       const cfg = requestCfg(deps.cfg, session);
       await withTransaction(deps.db, async (tx) => {
         const scope = await resolveTransactionScope(tx, id);
@@ -403,7 +410,11 @@ export function mountTransactionReceiptApi(
           !(await readOfferedReceiptLanguages(tx)).includes(language)
         )
           throw new AppError("management.request_invalid", { field: "language" });
-        const printer = await resolveReceiptPrinter(tx, cfg.origin);
+        const own = await resolveReceiptPrinter(tx, cfg.origin);
+        const printer =
+          printerId === undefined || printerId === own?.id
+            ? own
+            : await chosenReceiptPrinter(tx, session.device, printerId);
         if (printer === undefined) throw new AppError("receipt.no_printer", {});
         let copy: { jobId: string } | undefined;
         if (ticket.invoiceType === "R1" || ticket.invoiceType === "R4") {
@@ -453,4 +464,26 @@ export function mountTransactionReceiptApi(
       return c.body(null, 200);
     }),
   );
+}
+
+/** `printerId` when `device` may print a receipt on it now: its receipt list holds only switched-on
+ * printers, and a portable one only while this device holds it. Nothing is saved. */
+async function chosenReceiptPrinter(
+  tx: Transaction,
+  device: DeviceBinding,
+  printerId: string,
+): Promise<DevicePrinter> {
+  const offered = await readOfferedPrinters(
+    tx,
+    { deviceId: device.deviceId, profileId: device.deviceProfileId },
+    "receipt",
+  );
+  const [row] = offered.printers.some((listed) => listed.id === printerId)
+    ? await tx
+        .select({ id: printers.id, hasCashDrawer: printers.hasCashDrawer, ...receiptRollColumns })
+        .from(printers)
+        .where(and(isReceiptPrinter(), eq(printers.id, printerId)))
+    : [];
+  if (row === undefined) throw new AppError("receipt.printer_unavailable", {});
+  return { ...row, opensDrawer: profileAllows(device, "open-cash-drawer") };
 }
