@@ -417,7 +417,8 @@ export class TillNavigation {
       (from === "confirm" ||
         from === "items-review" ||
         from === "amount-review" ||
-        from === "second-card");
+        from === "second-card" ||
+        from === "paid");
     if (
       (phase === "refund-acknowledgment" || phase === "paid") &&
       from !== "pay" &&

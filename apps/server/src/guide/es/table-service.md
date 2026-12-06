@@ -458,8 +458,10 @@ Cuando termine la devolución, elige **Ver justificante** junto a ella en los pa
 Si abriste el justificante desde el formulario de **Cobrar** donde elegiste qué pagar, desde la
 parte de un comensal, al revisar los platos, desde la pregunta **¿Cobrar otro?** o desde una
 confirmación de **Efectivo** u **Otro datáfono**, usa **Atrás**, el botón Atrás del navegador o Esc
-para volver a esa pantalla con tus elecciones intactas. En **Buscar cuenta**, los mismos controles te devuelven a la confirmación
-del pago de una cuenta del mostrador si abriste el justificante desde esa confirmación.
+para volver a esa pantalla con tus elecciones intactas. En **Buscar cuenta**, los mismos controles
+te devuelven a la confirmación del pago de una cuenta del mostrador si abriste el justificante allí.
+Desde la pantalla **Pagado** de un comensal o **Cobrar al siguiente**, **Atrás** te devuelve al
+resultado del cobro para que puedas seguir cobrando el importe pendiente.
 Después de facturar, puedes abrir la devolución en **Buscar cuenta**.
 Elige **Imprimir** para la primera copia. Puedes reimprimirla desde la **Cola de impresión** del panel durante siete días.
 

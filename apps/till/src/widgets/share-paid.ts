@@ -18,7 +18,7 @@ const money = (amount: string): string => formatMoney(decimal(amount), currentLo
 
 /** Called once for each Paid screen drawn, so focus moves to it as it replaces what was there. */
 export const focusOnArrival = (element?: Element) =>
-  void (element as TillPaidScreen | undefined)?.focusBack();
+  void (element as TillPaidScreen | undefined)?.focusBack({ preserveFocus: true });
 
 export interface PaidContinuation {
   readonly balance: BillBalance;

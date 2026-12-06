@@ -4197,6 +4197,79 @@ describe("till-app: the next guest on a handheld", () => {
     },
   );
 
+  it("browser Back and Escape return from an acknowledgment to the same guest's Paid screen", async () => {
+    const { getBillBalance: refundBalance, getTenderRefundAcknowledgment } = completedBillRefund();
+    const [refundedPayment] = (await refundBalance("wo-4")).payments;
+    const earlierPayment = { ...refundedPayment!, applied: "4.00", tendered: "4.00", left: "3.00" };
+    const getBillBalance = vi
+      .fn()
+      .mockResolvedValue(
+        balanceOf({ received: "3.00", outstanding: "117.00", payments: [earlierPayment] }),
+      );
+    const paid = paymentOf({
+      id: "first-cash",
+      applied: "39.00",
+      tendered: "39.00",
+      kind: "share",
+      shareOf: 3,
+    });
+    const balance = balanceOf({
+      received: "42.00",
+      outstanding: "78.00",
+      payments: [earlierPayment, paid],
+    });
+    const { el } = await mountApp(
+      onPhone({
+        getBillBalance,
+        getTenderRefundAcknowledgment,
+        previewBillPayment: vi.fn().mockResolvedValue(cash("39.00", "0.00")),
+        takeBillPayment: vi.fn(async () => {
+          getBillBalance.mockResolvedValue(balance);
+          return takenOf(paid, balance);
+        }),
+      }),
+    );
+    const order = await openPhoneTable(el);
+    const billPath = location.pathname;
+    await pressPaySheet(el, order);
+    await choosePayWay(el, "share");
+    await splitAmong(el, 3);
+    await choosePayMethod(el, "cash");
+    await takeCash(el, { tendered: "39" });
+    const paidPath = billPath + "/payment/paid";
+    await expect.poll(() => location.pathname).toBe(paidPath);
+
+    const link = () => paidScreen(el)?.querySelector('[data-payment-refund-ack="refund-1"]');
+    const acknowledgment = () => el.shadowRoot!.querySelector("till-refund-acknowledgment");
+    const push = vi.spyOn(history, "pushState");
+    onTestFinished(() => push.mockRestore());
+    for (const close of [() => history.back(), () => userEvent.keyboard("{Escape}")]) {
+      await expect.poll(() => link()).toBeVisible();
+      push.mockClear();
+      await userEvent.click(link()!);
+      await expect.poll(acknowledgment).not.toBeNull();
+      expect(push).toHaveBeenCalledOnce();
+      expect(location.pathname).toBe(billPath + "/payment/refund-acknowledgment");
+      await close();
+      await expect.poll(() => location.pathname).toBe(paidPath);
+      await expect.poll(acknowledgment).toBeNull();
+      expect(paidScreen(el)?.heading).toBe(t("paid.title"));
+      expect(paidScreen(el)?.subtitle).toContain(money("78.00"));
+      await paidScreen(el)?.updateComplete;
+      await expect.poll(() => link()?.matches(":focus-within")).toBe(true);
+    }
+
+    await press(el, "[data-pay-next]");
+    await expect.poll(() => location.pathname).toBe(billPath + "/payment/share");
+    await expect
+      .poll(
+        () =>
+          dialog(el)?.shadowRoot?.querySelector<WtTopBar>("[data-quiet-pay] wt-top-bar")?.heading,
+      )
+      .toBe("Guest 2 of 3");
+    expect(api.takeBillPayment).toHaveBeenCalledOnce();
+  });
+
   it("Back to Table leaves Pay from Paid", async () => {
     const { el, billPath } = await firstCashPayment("share");
     await userEvent.click(paidScreen(el)!.shadowRoot!.querySelector("[data-pay-close]")!);

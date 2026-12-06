@@ -219,12 +219,13 @@ export class TillPaidScreen extends LitElement {
   @state() private resultGiven = false;
   readonly #landscape = new MediaQueryController(this, LANDSCAPE_PHONE);
 
-  async focusBack(): Promise<void> {
+  async focusBack({ preserveFocus = false } = {}): Promise<void> {
     await this.updateComplete;
     const bar = this.renderRoot.querySelector<WtTopBar>("wt-top-bar")!;
     await bar.updateComplete;
     const back = bar.shadowRoot!.querySelector<WtButton>("wt-button");
     await back?.updateComplete;
+    if (preserveFocus && this.matches(":focus-within")) return;
     back?.focus();
   }
 

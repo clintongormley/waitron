@@ -432,9 +432,9 @@ Once the refund is complete, choose **View acknowledgment** next to it in the bi
 If you opened the acknowledgment from the **Pay** form where you chose what to pay, a guest’s
 share, dish review, the **Take another?** question, or a **Cash** or **Other card machine**
 confirmation, use **Back**, your browser’s Back or Escape to return to that screen with your
-choices intact. The same controls
-return you to a Counter payment confirmation in **Find a bill** if you opened the acknowledgment
-from that confirmation.
+choices intact. The same controls return you to a Counter payment confirmation in **Find a bill**
+if you opened the acknowledgment there. From a guest’s **Paid** screen or **Take the next**,
+**Back** returns you to the payment result so you can keep collecting the remaining balance.
 After invoicing, you can open the refund in **Find a bill**.
 Choose **Print** for the first copy. You can reprint it from the dashboard’s **Print queue** for seven days.
 
