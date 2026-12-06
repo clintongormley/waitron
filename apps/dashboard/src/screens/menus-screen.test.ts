@@ -6705,6 +6705,15 @@ describe("publishing", () => {
     await el.updateComplete;
   }
 
+  it.each(["ca-ES", "ca-ES-valencia"])("labels Publish later in %s", async (locale) => {
+    await at([1280, 844], locale, async () => {
+      await mountPreview();
+      const name = t("menu_publications.schedule");
+      expect(name).not.toBe(t("menu_publications.schedule", "en"));
+      await expect.element(page.getByRole("button", { name })).toBeVisible();
+    });
+  });
+
   it("refreshes a stale scheduled preview while retaining the date draft and asking again", async () => {
     const warned = {
       ...lunchPreview(),

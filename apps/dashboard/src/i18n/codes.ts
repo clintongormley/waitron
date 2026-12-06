@@ -17,26 +17,39 @@ export const CODE_MESSAGES: Readonly<
   "customer_menu.address_invalid": {
     en: "Use 1 to 63 lowercase letters, digits or hyphens. Start and end with a letter or digit.",
     es: "Usa de 1 a 63 letras minúsculas, dígitos o guiones. Empieza y termina con una letra o un dígito.",
+    "ca-ES":
+      "Aquesta adreça no és vàlida. Admet entre 1 i 63 lletres minúscules, xifres o guionets, amb una lletra o xifra a cada extrem.",
+    "ca-ES-valencia":
+      "Esta adreça no és vàlida. Admet entre 1 i 63 lletres minúscules, xifres o guionets, amb una lletra o xifra en cada extrem.",
   },
   "customer_menu.address_taken": {
     en: "Another menu already uses this address.",
     es: "Otra carta ya usa esta dirección.",
+    "ca-ES": "Una altra carta ja fa servir aquesta adreça.",
+    "ca-ES-valencia": "Una altra carta ja fa servir esta adreça.",
   },
   "customer_menu.style_is_default": {
     en: "Make another style the venue default before deleting this one.",
     es: "Elige otro estilo predeterminado para el local antes de eliminar este.",
+    "ca-ES": "Aquest estil és el del local per defecte.",
+    "ca-ES-valencia": "Este estil és el del local per defecte.",
   },
   "customer_menu.style_in_use": {
     en: "Save another style for the menus using this one before deleting it.",
     es: "Guarda otro estilo para las cartas que usan este antes de eliminarlo.",
+    "ca-ES": "Encara hi ha cartes que fan servir aquest estil.",
+    "ca-ES-valencia": "Encara hi ha cartes que fan servir este estil.",
   },
   "customer_menu.style_name_taken": {
     en: "Another style already uses this name.",
     es: "Otro estilo ya usa este nombre.",
+    "ca-ES": "Un altre estil ja té aquest nom.",
+    "ca-ES-valencia": "Un altre estil ja té este nom.",
   },
   "customer_menu.not_published": {
     en: "Publish the menu from Preview before switching it on.",
     es: "Publica la carta desde Vista previa antes de activarla.",
+    "ca-ES": "La carta encara no s’ha publicat.",
   },
   "diet.invalid_contains_tag": {
     en: "Choose a valid dietary contains tag",

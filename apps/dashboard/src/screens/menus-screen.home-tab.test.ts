@@ -385,6 +385,19 @@ describe("the Structure tab without the home", () => {
 });
 
 describe("the Home page tab's shortcuts", () => {
+  it.each([
+    ["ca-ES", "en"],
+    ["ca-ES-valencia", "ca-ES"],
+  ])("labels the shortcut action in %s", async (locale, fallback) => {
+    const previous = currentLocale();
+    onTestFinished(() => setLocale(previous));
+    setLocale(locale);
+    await mountHome();
+    const name = t("home.add_shortcuts");
+    expect(name).not.toBe(t("home.add_shortcuts", fallback));
+    await expect.element(page.getByRole("button", { name })).toBeVisible();
+  });
+
   it("hands the preview the home's shortcuts to edit", async () => {
     const el = await mountHome();
     expect(preview(el)!.shortcuts).toEqual(menuHome().shortcuts);

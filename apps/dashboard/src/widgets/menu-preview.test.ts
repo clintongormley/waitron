@@ -1030,6 +1030,14 @@ it("shows a never-published menu whole, as its first publish would make it live"
   expect(await topNames(tree)).toEqual(["Burger para clientes", "Drinks para clientes"]);
 });
 
+it.each(["ca-ES", "ca-ES-valencia"])("names the whole-menu view in %s", async (locale) => {
+  setLocale(locale);
+  const el = await mount({});
+  const heading = text(q(el, '[data-test="document"] h2'));
+  expect(heading).toBe(t("menu_preview.document_heading"));
+  expect(heading).not.toBe(t("menu_preview.document_heading", "en"));
+});
+
 it("names the whole-menu view in Spanish", async () => {
   setLocale("es-ES");
   const el = await mount({});
