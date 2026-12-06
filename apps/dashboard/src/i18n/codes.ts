@@ -2667,10 +2667,14 @@ export const CODE_MESSAGES: Readonly<
   "theme.name_taken": {
     en: "A theme with this name already exists.",
     es: "Ya existe un tema con este nombre.",
+    "ca-ES": "Ja hi ha un tema amb aquest nom.",
+    "ca-ES-valencia": "Ja hi ha un tema amb este nom.",
   },
   "theme.not_found": {
     en: "This theme no longer exists.",
     es: "Este tema ya no existe.",
+    "ca-ES": "Aquest tema ja no existeix.",
+    "ca-ES-valencia": "Este tema ja no existix.",
   },
   "server.internal": {
     en: "Request unsuccessful, please try again.",

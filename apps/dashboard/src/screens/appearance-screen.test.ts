@@ -81,6 +81,21 @@ it("heads the page and hands the card the list and the editing right", async () 
   expect(card(el)!.api).toBe(api);
 });
 
+it.each(["ca-ES", "ca-ES-valencia"])("opens the Appearance editor in %s", async (locale) => {
+  setLocale(locale);
+  const { api } = stubApi([json(listOf(GREEN))]);
+  const el = await mount(api);
+  expect(text(q(el, "h1"))).toBe("Aspecte");
+  await expect.poll(() => brand(el)).toBe("#1e5b3a");
+  const edit = card(el)!.shadowRoot!.querySelector<WtButton>("[data-test=edit]")!;
+  await userEvent.click(edit);
+  await expect
+    .poll(() =>
+      card(el)?.shadowRoot?.querySelector('wt-input[name="brandColor"]')?.getAttribute("label"),
+    )
+    .toBe("Color de marca");
+});
+
 it("hands the Look card the taxpayer's legal name, and a new one", async () => {
   const { api } = stubApi([json(listOf(GREEN))]);
   const { el } = await mountWidget<Screen>("dashboard-appearance-screen", {

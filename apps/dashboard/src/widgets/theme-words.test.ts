@@ -14,6 +14,7 @@ import {
 import { WAITRON_DEFAULTS, deriveTheme } from "@waitron/ui-core/theme/waitron";
 import { currentContentLanguages, setContentLanguages } from "@waitron/ui";
 import { en, es, type StringKey } from "../i18n/strings.js";
+import { catalanAppearance, valencianAppearance } from "../i18n/strings/appearance.js";
 import { fill, setLocale } from "../i18n/t.js";
 import { ADVANCED_SECTIONS, type AdvancedSectionId, inSection } from "./advanced-sections.js";
 import {
@@ -687,6 +688,15 @@ describe("the preview's sample name", () => {
   const before = currentContentLanguages();
   afterEach(() => {
     setContentLanguages(before);
+  });
+
+  it.each([
+    ["ca", catalanAppearance["appearance.preview_product"]],
+    ["ca-ES-valencia", valencianAppearance["appearance.preview_product"]],
+  ])("keeps the sample name in %s when the dashboard is in English", (lang, text) => {
+    setLocale("en-GB");
+    setContentLanguages({ defaultLanguage: lang, languages: [lang] });
+    expect(previewProductName()).toEqual({ text, lang });
   });
 
   it("the preview's sample name is in the venue's content language when the strings have it", () => {
