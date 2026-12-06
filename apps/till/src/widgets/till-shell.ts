@@ -261,24 +261,21 @@ export class TillShell extends LitElement {
 
   @queryAssignedElements({ slot: "drill" }) private drillNodes!: HTMLElement[];
 
-  @state() private phone = false;
+  readonly #phoneWidth = new MediaQueryController(this, PHONE_WIDTH);
   readonly #wideFloor = new MediaQueryController(this, POS_WIDE);
 
   get isNarrowFloor(): boolean {
     return !this.#wideFloor.matches;
   }
 
+  private get phone(): boolean {
+    return this.#phoneWidth.matches;
+  }
+
   #floorControls?: HTMLElement;
-  #phoneWidth?: MediaQueryList;
-  readonly #onPhoneWidth = (event: MediaQueryListEvent) => {
-    this.phone = event.matches;
-  };
 
   override connectedCallback(): void {
     super.connectedCallback();
-    this.#phoneWidth = window.matchMedia(PHONE_WIDTH);
-    this.phone = this.#phoneWidth.matches;
-    this.#phoneWidth.addEventListener("change", this.#onPhoneWidth);
     if (this.hasUpdated) this.#watchHiddenBelow();
     if (this.hasUpdated) this.#observe();
     if (this.hasUpdated && this.formFactor !== "till") this.#retryHiddenLogo();
@@ -286,8 +283,7 @@ export class TillShell extends LitElement {
 
   override disconnectedCallback(): void {
     super.disconnectedCallback();
-    this.#phoneWidth?.removeEventListener("change", this.#onPhoneWidth);
-    this.#phoneWidth = undefined;
+    this.#heldName = undefined;
     this.#observer?.disconnect();
     this.#observer = undefined;
     if (this.#floorControls) this.#emit("floor-controls-resized", 0);
@@ -310,8 +306,7 @@ export class TillShell extends LitElement {
     this.#stopLogoRetry();
   }
 
-  /** With More closed and above phone width: 0, the brand mark (the venue's logo, or the word) and
-   * the name on the bar; 1, the brand mark hidden; 2, the brand mark hidden and the name in More. */
+  /** Fitting stages above phone width: 0 keeps the brand, 1 hides it, and 2 also moves the name. */
   @state() private steps = 0;
   @state() private counterLogoRoom = false;
   #run = 0;
@@ -339,12 +334,15 @@ export class TillShell extends LitElement {
   #watchedTable?: Element;
   #watchedPopup?: Element;
   #watchedZonePopup?: Element;
-  #shownName = false;
-  #heldName?: boolean;
-  readonly #onPopupToggle = () => {
-    this.#release();
-    if (this.#menuOpen()) return;
-    if (this.#stepBackOwed) void this.#fit();
+  #heldName?: { menu: WtRowActions; inMore: boolean };
+  readonly #onSessionToggle = (event: CustomEvent<{ open: boolean }>) => {
+    const menu = event.target as WtRowActions;
+    if (menu.parentElement !== event.currentTarget) return;
+    if (event.detail.open) {
+      this.#heldName = { menu, inMore: this.#nameInMore() };
+    } else if (this.#heldName?.menu === menu) {
+      this.#release(menu);
+    }
   };
   readonly #onZonePopupToggle = () => void this.#measureCounterLogo();
   /** Runs inside `showPopover`, before `wt-row-actions` places the popup, so it is placed at its
@@ -363,36 +361,38 @@ export class TillShell extends LitElement {
     return menu;
   }
 
-  /** An open More can hold the name though `steps` puts it on the bar; once it has closed, above
-   * phone width, raise `steps` to cover it, so closing it moves nothing back before the fit steps
-   * back. Runs before every render as well as on the toggle event, because a render can come between
-   * closing and that event. */
-  #release(): void {
-    const held = this.#heldName;
-    if (held === undefined || this.#menuOpen()) return;
+  #release(menu: WtRowActions): void {
+    const wasInMore = this.#heldName?.inMore;
     this.#heldName = undefined;
-    if (this.phone || !held || this.steps >= 2) return;
-    this.steps = 2;
-    this.#stepBackOwed = true;
+    if (wasInMore && this.formFactor !== "till" && !this.isNarrowFloor && this.steps < 2) {
+      // Keep space for the name out of the bar until the fit checks that it can return.
+      this.steps = 2;
+      this.#stepBackOwed = true;
+    }
+    if (this.#nameInMore() && menu.matches(".operator-menu:focus-within")) {
+      this.renderRoot
+        .querySelector('.session > [data-test="more-menu"]')
+        ?.shadowRoot?.querySelector("button")
+        ?.focus();
+    }
+    this.requestUpdate();
+    if (this.#stepBackOwed) void this.#fit();
   }
 
-  /** On a handheld everything but the name is always in More. While More is open the name does not
-   * move from it to the bar, whatever `steps` now selects. */
   #nameInMore(): boolean {
-    return this.phone || this.steps >= 2 || (this.#menuOpen() && this.#shownName);
+    if (this.#heldName?.menu.isConnected) return this.#heldName.inMore;
+    return this.isNarrowFloor || (this.formFactor !== "till" && this.steps >= 2);
   }
 
   override willUpdate(changed: PropertyValues): void {
     super.willUpdate(changed);
     markOrderEdge(this, this.drillNodes ?? []);
-    if (this.formFactor !== "till") {
-      this.counterLogoRoom = false;
-      this.#release();
-    }
+    if (this.formFactor !== "till") this.counterLogoRoom = false;
   }
 
   override updated(changed: PropertyValues): void {
     super.updated(changed);
+    if (this.#heldName?.menu.isConnected === false) this.#heldName = undefined;
     void this.#settled().then(() => this.#watchHiddenBelow());
     this.#observe();
     if (this.formFactor === "till") {
@@ -550,13 +550,10 @@ export class TillShell extends LitElement {
     this.#watchPopup(this.#popup());
   }
 
-  /** The handheld bar's More only: these handlers cap it as it opens, and step the fit
-   * back once it closes. */
+  /** Cap the handheld bar’s More before it opens. */
   #watchPopup(popup: Element | undefined): void {
     if (popup === this.#watchedPopup) return;
-    this.#watchedPopup?.removeEventListener("toggle", this.#onPopupToggle);
     this.#watchedPopup?.removeEventListener("beforetoggle", this.#onPopupOpening);
-    popup?.addEventListener("toggle", this.#onPopupToggle);
     popup?.addEventListener("beforetoggle", this.#onPopupOpening);
     this.#watchedPopup = popup;
   }
@@ -742,10 +739,10 @@ export class TillShell extends LitElement {
     if (this.phone) {
       // More draws its popup after the shell has rendered, so its toggle listener is attached here.
       this.#observe();
-      if (!this.#menuOpen()) this.#stepBackOwed = false;
+      if (!this.#heldName) this.#stepBackOwed = false;
       return;
     }
-    if (this.#stepBackOwed && !this.#menuOpen()) {
+    if (this.#stepBackOwed && !this.#heldName) {
       // Still owed until it finishes: a newer fit, which may owe none of its own (after a
       // `transferCount` change), finishes it instead.
       while (this.steps > 0) {
@@ -906,8 +903,6 @@ export class TillShell extends LitElement {
       floor.openCounterFromCue = this.openFloorCounter;
     }
     const nameInMore = this.#nameInMore();
-    this.#shownName = nameInMore;
-    if (this.#menuOpen()) this.#heldName = nameInMore;
     const screens = builtInScreensFor(this.formFactor).filter(
       (screen): screen is TabScreen =>
         screen !== "order" &&
@@ -933,7 +928,7 @@ export class TillShell extends LitElement {
           )
         : [];
     const till = this.formFactor === "till";
-    const counterSession = counterFooter && till && !this.phone && this.operatorName !== "";
+    const counterSession = counterFooter && !this.isNarrowFloor && this.operatorName !== "";
     const findBillShortcuts =
       !till &&
       this.barTables.length > 0 &&
@@ -992,8 +987,8 @@ export class TillShell extends LitElement {
                         </div>`
                       : tabs
                   }
-                  <div class="session">
-                    ${this.formFactor === "till" ? html`${helpSwitch()}${operatorMenu(menus)}${tillMenu(menus)}` : html`${nameInMore ? nothing : operatorMenu(menus)}${helpSwitch()}${menu(menus, nameInMore)}`}
+                  <div class="session" @wt-row-actions-toggle=${this.#onSessionToggle}>
+                    ${till ? helpSwitch() : nothing}${nameInMore ? nothing : operatorMenu(menus)}${till ? tillMenu(menus, nameInMore) : html`${helpSwitch()}${menu(menus, nameInMore)}`}
                   </div>
                 </header>
               `

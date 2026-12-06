@@ -1244,7 +1244,8 @@ zone to switch, or use Up and Down and press Enter. Tap **More** (☰) for your 
 Open **Bills and cash** to find a bill or see transfers. Choose **Start break** below your name.
 Use **End break** above the bottom bar when you're ready to return. Choose **Clock out**, review
 your day and confirm to clock out and log out.
-Open **More**, then **This device**, for **Equipment**, **Language** and **Theme**.
+When **More** is in the bottom bar, look beside it for **Help**. On a narrow screen, open **More**
+for **Help**. Open **More**, then **This device**, for **Equipment**, **Language** and **Theme**.
 
 ## Serve a closed zone {#closed-zone}
 

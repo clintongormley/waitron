@@ -80,6 +80,18 @@ const handheld: Partial<TillShell> = {
 };
 
 const LONG_NAME = "Alex Morgan Smith Jones";
+const clockedOut = {
+  clockAvailable: true,
+  clockState: {
+    personId: "person",
+    businessDay: "2026-12-06",
+    state: "out",
+    lastEntryId: null,
+    firstClockIn: false,
+    shiftStart: null,
+    breakStart: null,
+  },
+} satisfies Partial<TillShell>;
 
 const till: Partial<TillShell> = {
   formFactor: "till",
@@ -152,11 +164,10 @@ describe("till-shell's language chooser in More, beside the Help switch", () => 
       expect(chooserInMore(el)).toBe(true);
       expect(moreChooser(el)!.getAttribute("layout")).toBe("group");
       const help = switchOf(el);
-      expect(help.nextElementSibling!.classList.contains("operator-menu")).toBe(true);
+      expect(help.nextElementSibling).toBe(moreOf(el));
+      expect(moreOf(el)!.querySelector(".operator-label")?.textContent).toBe(LONG_NAME);
+      expect(moreOf(el)!.querySelector('[data-test="theme-row"]')).not.toBeNull();
       await expectTappable(help);
-      await expectTappable(
-        el.shadowRoot!.querySelector<HTMLElement & LitElement>(".session > .operator-menu")!,
-      );
       await expectTappable(moreOf(el)!);
       expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(window.innerWidth);
       const tabs = el.shadowRoot!.querySelector<HTMLElement>(".head .tabs")!;
@@ -196,6 +207,85 @@ describe("till-shell's language chooser in More, beside the Help switch", () => 
       expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(window.innerWidth);
     },
   );
+
+  it.each([handheld, till])(
+    "moves the $formFactor operator and clock actions at 800 px",
+    async (props) => {
+      setLocale("en-GB");
+      await page.viewport(799, 844);
+      const { el } = await mountWidget<TillShell>("till-shell", {
+        ...props,
+        ...clockedOut,
+      });
+      const root = el.shadowRoot!;
+      const operator = () =>
+        root.querySelector<HTMLElement & LitElement>(".session > .operator-menu");
+      const clockIn = (menu: Element) =>
+        menu.querySelector<HTMLElement & LitElement>('[data-clock-action="in"]')!;
+      const clockAction = vi.fn();
+      el.addEventListener("clock-action", clockAction);
+      await settle(el);
+      expect(operator()).toBeNull();
+      await openMore(el);
+      expect(moreOf(el)!.querySelector(".operator-label")?.textContent).toBe(props.operatorName);
+      await expectTappable(clockIn(moreOf(el)!));
+      await userEvent.click(clockIn(moreOf(el)!).shadowRoot!.querySelector("button")!);
+      expect(clockAction.mock.calls.map(([event]) => event.detail)).toEqual([{ action: "in" }]);
+      await userEvent.keyboard("{Escape}");
+
+      await page.viewport(800, 844);
+      await vi.waitFor(() => expect(operator()).not.toBeNull());
+      expect(moreOf(el)!.querySelector(".operator-label")).toBeNull();
+      await expectTappable(operator()!);
+      await userEvent.click(operator()!.shadowRoot!.querySelector("button")!);
+      await expectTappable(clockIn(operator()!));
+      await userEvent.click(clockIn(operator()!).shadowRoot!.querySelector("button")!);
+      expect(clockAction.mock.calls.map(([event]) => event.detail)).toEqual([
+        { action: "in" },
+        { action: "in" },
+      ]);
+    },
+  );
+
+  it("keeps a focused clock action through narrowing and returns focus to More on Escape", async () => {
+    setLocale("en-GB");
+    await page.viewport(800, 844);
+    const { el } = await mountWidget<TillShell>("till-shell", { ...handheld, ...clockedOut });
+    await settle(el);
+    const operator = el.shadowRoot!.querySelector(".operator-menu")!;
+    await userEvent.click(operator.shadowRoot!.querySelector("button")!);
+    const clockIn = operator
+      .querySelector('[data-clock-action="in"]')!
+      .shadowRoot!.querySelector("button")!;
+    clockIn.focus();
+    await page.viewport(799, 844);
+    await settle(el);
+    expect(clockIn.matches(":focus")).toBe(true);
+    expect(moreOf(el)!.querySelector(".operator-label")).toBeNull();
+    await userEvent.keyboard("{Escape}");
+    await vi.waitFor(() => expect(el.shadowRoot!.querySelector(".operator-menu")).toBeNull());
+    expect(moreOf(el)!.shadowRoot!.querySelector("button")!.matches(":focus")).toBe(true);
+    await userEvent.keyboard("{Enter}");
+    expect(popupOf(el).matches(":popover-open")).toBe(true);
+    expect(moreOf(el)!.querySelector(".operator-label")?.textContent).toBe("Ana");
+  });
+
+  it("fits a Spanish handheld bar with a long venue name at 700 px", async () => {
+    setLocale("es-ES");
+    await page.viewport(700, 844);
+    const { el } = await mountWidget<TillShell>("till-shell", {
+      ...handheld,
+      legalName: "The Long Waterfront Restaurant and Garden Dining Room".repeat(3),
+    });
+    await settle(el);
+    expect(el.shadowRoot!.querySelector(".session > .operator")).toBeNull();
+    const bar = el.shadowRoot!.querySelector<HTMLElement>("header.head")!;
+    expect(bar.scrollWidth).toBeLessThanOrEqual(bar.clientWidth);
+    await expectTappable(switchOf(el));
+    await expectTappable(moreOf(el)!);
+    await openMore(el);
+    expect(moreOf(el)!.querySelector(".operator-label")?.textContent).toBe("Ana");
+  });
 
   it("in More the languages sit in the Settings group, after Equipment and before Theme", async () => {
     await page.viewport(320, 844);

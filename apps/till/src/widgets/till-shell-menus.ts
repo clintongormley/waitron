@@ -466,7 +466,7 @@ function drawerItem({ shell, emit }: ShellMenus, action: "close" | "cash", inFlo
       >`;
 }
 
-export function tillMenu(context: ShellMenus): TemplateResult {
+export function tillMenu(context: ShellMenus, nameInMore = false): TemplateResult {
   const { shell, emit, aboutOption } = context;
   const action = (cls: string, event: string, label: string, help?: HelpKey) =>
     withHelp(
@@ -487,7 +487,14 @@ export function tillMenu(context: ShellMenus): TemplateResult {
     .iconSize=${"lg"}
     label=${transferMoreLabel(shell.transferCount)}
   >
-    ${transferMoreBadge(shell.transferCount)}${waiterFloatMenu(shell.waiterFloat)}${shell.affordances.includes("find-bill") ? action("find-bill", "find-bill", t("find_bill.open")) : nothing}
+    ${transferMoreBadge(shell.transferCount)}
+    ${
+      nameInMore
+        ? html`${operatorName(shell)}${operatorActions(context, true)}
+            <hr class="menu-rule" />`
+        : nothing
+    }
+    ${waiterFloatMenu(shell.waiterFloat)}${shell.affordances.includes("find-bill") ? action("find-bill", "find-bill", t("find_bill.open")) : nothing}
     ${transferButton(context, "till")}
     ${shell.affordances.includes("schedule") ? action("schedule", "show-schedule", t("schedule.open")) : nothing}
     ${hoursApprovalMenuItem(shell.hoursApprovalCount, () => emit("hours-approval"))}

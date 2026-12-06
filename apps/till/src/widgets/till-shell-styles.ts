@@ -71,14 +71,11 @@ export const tillShellStyles = css`
     gap: var(--wt-space-2);
   }
 
-  .head:has(.till-strip) .operator,
+  .head:has(.till-strip) .session > .operator-menu .operator,
   :is([data-counter-controls], [data-wide-floor-controls]) .floor-bar .operator {
     max-width: calc(var(--wt-tap-min) * 6);
   }
-  .head.phone:has(.till-strip) .operator {
-    max-width: calc(var(--wt-tap-min) * 3);
-  }
-  .head:has(.till-strip) .operator-label,
+  .head:has(.till-strip) .session > .operator-menu .operator-label,
   :is([data-counter-controls], [data-wide-floor-controls]) .floor-bar .operator-label {
     min-width: 0;
     overflow: hidden;
@@ -128,6 +125,10 @@ export const tillShellStyles = css`
 
   .till-strip wt-row-actions::part(trigger):focus-visible {
     outline-offset: calc(-1 * var(--wt-focus-offset));
+  }
+
+  .head[data-narrow-counter] .counter-shortcuts {
+    flex-basis: min-content;
   }
 
   .session {

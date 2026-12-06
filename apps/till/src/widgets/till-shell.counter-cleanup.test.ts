@@ -1,4 +1,4 @@
-import { afterEach, expect, it, vi } from "vitest";
+import { afterEach, expect, it, onTestFinished, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import { currentLocale, setLocale } from "../i18n/t.js";
 import { cleanupWidgets, mountWidget } from "./test-helpers.js";
@@ -32,7 +32,8 @@ it.each([
       expect(root.querySelector("[data-counter-orders]")).toBeNull();
       expect(root.querySelector(".till-strip [data-open-transfers]")).toBeNull();
       expect(root.querySelector(".till-strip .expo")).not.toBeNull();
-      expect(root.querySelector(".session > .operator-menu")?.textContent).toContain(
+      const operatorLocation = width < 800 ? '[data-test="more-menu"]' : ".operator-menu";
+      expect(root.querySelector(`${operatorLocation} .operator-label`)?.textContent).toBe(
         "Alex Morgan Smith Jones",
       );
       const more = root.querySelector<WtRowActions>('[data-test="more-menu"]')!;
@@ -52,9 +53,9 @@ it.each([
       expect(root.querySelector(".allergens")).toBeNull();
       await more.updateComplete;
       const moreTrigger = more.shadowRoot!.querySelector("button")!;
-      const operator = root.querySelector<WtRowActions>(".operator-menu")!;
-      await operator.updateComplete;
-      for (const trigger of [moreTrigger, operator.shadowRoot!.querySelector("button")!]) {
+      const help = root.querySelector("wt-help-switch")!;
+      await help.updateComplete;
+      for (const trigger of [moreTrigger, help.shadowRoot!.querySelector("button")!]) {
         const box = trigger.getBoundingClientRect();
         expect(box.width).toBeGreaterThanOrEqual(44);
         expect(box.left).toBeGreaterThanOrEqual(0);
@@ -270,7 +271,10 @@ it("a Theme pick in More emits one selection and closes More onto its trigger", 
   expect(trigger.matches(":focus")).toBe(true);
 });
 
-it("opens Transfers from More with the keyboard", async () => {
+it("opens Transfers from narrow More with the keyboard", async () => {
+  const { innerWidth: width, innerHeight: height } = window;
+  await page.viewport(390, 844);
+  onTestFinished(() => page.viewport(width, height));
   const { el } = await mountWidget<TillShell>("till-shell", {
     transferAvailable: true,
     affordances: ["find-bill"],
@@ -284,6 +288,7 @@ it("opens Transfers from More with the keyboard", async () => {
   await userEvent.keyboard("{Enter}");
   const transfer = more.querySelector("[data-open-transfers]");
   expect(transfer).not.toBeNull();
+  await userEvent.tab();
   await userEvent.tab();
   await userEvent.tab();
   expect(transfer!.shadowRoot!.activeElement).toBe(transfer!.shadowRoot!.querySelector("button"));
@@ -311,15 +316,18 @@ it.each([390, 1280])(
           breakStart: null,
         },
       });
-      const operator = el.shadowRoot!.querySelector<HTMLElement>(".operator")!;
-      const marker = el.shadowRoot!.querySelector<HTMLElement>(".clock-dot")!;
+      const menu = el.shadowRoot!.querySelector<WtRowActions>(
+        width < 800 ? '[data-test="more-menu"]' : ".operator-menu",
+      )!;
+      await menu.updateComplete;
+      if (width < 800) await userEvent.click(menu.shadowRoot!.querySelector("button")!);
+      const operator = menu.querySelector<HTMLElement>(".operator")!;
+      const marker = operator.querySelector<HTMLElement>(".clock-dot")!;
       const box = marker.getBoundingClientRect();
       expect(box.width).toBeGreaterThan(0);
       expect(box.right).toBeLessThanOrEqual(operator.getBoundingClientRect().right);
       expect(box.left).toBeGreaterThanOrEqual(operator.getBoundingClientRect().left);
-      const menu = el.shadowRoot!.querySelector<WtRowActions>(".operator-menu")!;
-      await menu.updateComplete;
-      await userEvent.click(menu.shadowRoot!.querySelector("button")!);
+      if (width >= 800) await userEvent.click(menu.shadowRoot!.querySelector("button")!);
       expect(menu.shadowRoot!.querySelector("[popover]")!.matches(":popover-open")).toBe(true);
       expect(menu.querySelector('[data-clock-action="break-start"]')).not.toBeNull();
       expect(menu.querySelector('[data-clock-action="out"]')).not.toBeNull();

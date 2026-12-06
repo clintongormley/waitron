@@ -76,19 +76,38 @@ it.each([
   ["till", "Choose zones for this device"],
 ] as const)("keeps Counter's navigation in the bottom bar on a %s", async (formFactor, label) => {
   setLocale("en-GB");
-  const { el } = await mountWidget<TillShell>("till-shell", {
-    formFactor,
-    activeScreen: "counter",
-    operatorName: "Ana",
-    counterZones: [{ id: "bar", name: "Bar" }],
-    selectedCounterZoneId: "bar",
-  });
-  const root = el.shadowRoot!;
-  const chooser = root.querySelector("[data-floor-bar] [data-floor-zone-chooser]")!;
-  expect(chooser.querySelector("[data-open-device-zones] wt-menu-row")?.getAttribute("label")).toBe(
-    label,
-  );
-  expect(root.querySelector("header.head")).toBeNull();
+  await page.viewport(799, 844);
+  try {
+    const { el } = await mountWidget<TillShell>("till-shell", {
+      formFactor,
+      activeScreen: "counter",
+      operatorName: "Ana",
+      counterZones: [{ id: "bar", name: "Bar" }],
+      selectedCounterZoneId: "bar",
+    });
+    const root = el.shadowRoot!;
+    const chooser = root.querySelector("[data-floor-bar] [data-floor-zone-chooser]")!;
+    expect(
+      chooser.querySelector("[data-open-device-zones] wt-menu-row")?.getAttribute("label"),
+    ).toBe(label);
+    expect(root.querySelector("header.head")).toBeNull();
+    const bar = root.querySelector("[data-floor-bar]")!;
+    const menu = bar.querySelector("wt-row-actions.floor-menu")!;
+    const trigger = menu.shadowRoot!.querySelector("button")!;
+    expect(bar.querySelector(".operator-label")).toBeNull();
+    expect(bar.querySelector(':scope > [data-test="help-switch"]')).toBeNull();
+    await userEvent.click(trigger);
+    const help = () => root.querySelector('[data-test="help-switch"]');
+    await vi.waitFor(() => expect(help()?.closest("wt-row-actions")).toBe(menu));
+    await page.viewport(800, 844);
+    await vi.waitFor(() => expect(bar.querySelector(".operator-label")?.textContent).toBe("Ana"));
+    await userEvent.keyboard("{Escape}");
+    expect(trigger.matches(":focus")).toBe(true);
+    expect(help()?.closest("[data-floor-bar]")).toBe(bar);
+    expect(help()?.closest("wt-row-actions")).toBeNull();
+  } finally {
+    await page.viewport(1280, 900);
+  }
 });
 
 it("keeps Pass visible without a scroll hint when Transfers moves to More", async () => {
@@ -286,8 +305,10 @@ async function openHandheldMore(affordances: ShellAffordance[]) {
     });
   const expectPopupUnderTrigger = () => vi.waitFor(underTrigger);
   return {
+    el,
     menu,
     popup,
+    trigger,
     resizeUntilTriggerMoves,
     expectPopupUnderTriggerBelowCap,
     expectPopupUnderTrigger,
@@ -344,8 +365,28 @@ it("the handheld More menu follows ☰ when a wider window moves it", async () =
   await page.viewport(390, 844);
   try {
     const more = await openHandheldMore(["find-bill", "schedule", "station"]);
+    const row = more.menu.querySelector("wt-button.logout")!.shadowRoot!.querySelector("button")!;
+    const barName = () => more.el.shadowRoot!.querySelector(".session > .operator");
+    const moreName = () => more.menu.querySelector(".operator-label")?.textContent;
+    row.focus();
     await more.resizeUntilTriggerMoves(1024, 768);
     await more.expectPopupUnderTriggerBelowCap();
+    expect(row.matches(":focus")).toBe(true);
+    expect(moreName()).toBe("Ana");
+    expect(barName()).toBeNull();
+    await userEvent.keyboard("{Escape}");
+    await vi.waitFor(() => expect(barName()?.textContent?.trim()).toBe("Ana"));
+    expect(more.trigger.matches(":focus")).toBe(true);
+
+    await userEvent.click(more.trigger);
+    row.focus();
+    await more.resizeUntilTriggerMoves(390, 844);
+    expect(row.matches(":focus")).toBe(true);
+    expect(barName()?.textContent?.trim()).toBe("Ana");
+    expect(moreName()).toBeUndefined();
+    await userEvent.keyboard("{Escape}");
+    await vi.waitFor(() => expect(moreName()).toBe("Ana"));
+    expect(more.trigger.matches(":focus")).toBe(true);
   } finally {
     await page.viewport(1280, 900);
   }

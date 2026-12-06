@@ -3817,16 +3817,11 @@ in `packages/ui/src/help-mode.test.ts`). `wt-help-switch` is the button that tur
 the dashboard shows one in its banner and turns help off whenever it returns to the sign-in screen
 (see "Dashboard banner").
 
-On the till, `till-shell` alone draws a `wt-help-switch`, on its bar: on a till, first in the bar's
-session row, before the person's menu and More; on a handheld, after the person's name while the
-name is on the bar, and before More, so Help and More stay together at the end whether or not the
-name is in More. When More is in the Floor bottom bar, its first layer holds the Help switch.
-The lock screen (drawn in the shell's place) has none.
-On a station screen and in kiosk mode, where the shell draws no bar, the switch goes first in the
-corner, before the theme and language choosers (station screens below). On a till at phone width nothing else
-leaves the bar for it, so the tab strip, which already scrolls sideways there, gets narrower: 8 px
-wide at 320 px with a long name, pinned as a known limit in `till-shell.help-phone.test.ts` and left
-to the owner in the backlog. Help goes off whenever the till shows its lock screen (`#setScreen` in
+On the till, `till-shell` draws the `wt-help-switch`. In the top bar it sits before the operator’s
+menu on the till presentation and immediately before More on the handheld presentation. On Floor
+and Counter it sits beside More in the bottom bar from 800 px, or in More’s first layer below that
+width. The lock screen has no Help switch. On a station screen and in kiosk mode the switch sits
+first in the corner, before Theme and Language. Help goes off whenever the till shows its lock screen (`#setScreen` in
 `till-app.ts`): logging out, the idle sign-out, a move to another server and boot all pass through
 it, and a new person signs in only from there, so the next person starts with help off; a profile
 switch and a change of tab keep it as it was. With help on, these menu options carry a badge through
@@ -7681,11 +7676,9 @@ drawn outside the shell. Setup's card header starts its controls with the same �
 The Theme chooser (`wt-theme-chooser`) sits just before the language chooser in setup's card header,
 the till's sign-in and join screens and the prep station display's and kiosk mode's corner, and in the
 dashboard's banner while nobody is signed in (signed in, Theme is in the account menu; see
-"Dashboard banner"). On a signed-in till the shell's bar has no Theme chooser: Theme, then Vibrate on button press where
-the device has a touch screen and its browser supports vibration, are in the signed-in person's menu under their name, Log out is in More, and the clock actions stay under the name. On a signed-in
-handheld, More holds Theme and Log out at every width, and the person's menu holds their clock
-and hours actions. In the handheld More menu away from the Floor bottom bar, Theme and Vibrate on
-button press end the Settings group. The Floor bottom bar's menu puts a segmented Theme control in
+"Dashboard banner"). On the till presentation, Theme and Vibrate on button press (when supported) travel with the
+operator’s top-bar menu. They are in More when the name is there. The handheld presentation keeps
+Theme, Vibrate on button press and Log out in More. Theme and vibration end its Settings group. The Floor bottom bar's menu puts a segmented Theme control in
 **This device**, followed by Vibrate on button press where the browser offers it. Log out
 stays at the end of the first layer, above the "Powered by" line while a
 venue logo is in use (A1096). Measured 2026-10-17 in A681's re-look of the till's person menu: as
@@ -7699,8 +7692,8 @@ the till. The dashboard banner's lockup (`wt-waitron-lockup`) follows the choice
 tokens.
 
 A till keeps Counter, Floor and Pass on a horizontally scrollable strip, subject to
-the device and person's permissions. More shows the pending transfer count. Help, the operator and More
-stay reachable while the strip scrolls. Strip controls draw keyboard outlines inside their edges.
+the device and person's permissions. More shows the pending transfer count. Help and More stay
+reachable while the strip scrolls. Strip controls draw keyboard outlines inside their edges.
 While a venue logo is in use and has loaded, it is drawn first in the bar (`wt-venue-logo`,
 `size="bar"`, alt the legal name, no fallback) while every strip control fits beside it; otherwise
 the box stays in the page, out of the row and hidden, so it keeps its image and its retry. Nothing
@@ -7711,7 +7704,8 @@ address changes while it shows (a new logo, or Light/Dark switching on a theme w
 the new image is 0 px wide until it loads, so the logo leaves the row and the strip shifts back, then
 forward once it loads. Cases: `apps/till/src/widgets/till-shell.counter-logo.test.ts`.
 
-On a till, More holds Find a bill followed by Transfers where available, then My schedule, Profile when there is a profile choice,
+On a till top bar, the operator name and clock actions move into More below 800 px. More also
+holds Find a bill followed by Transfers where available, then My schedule, Profile when there is a profile choice,
 Language, Settings, About Waitron and Log out, then, while a venue logo is in use and has not failed, a rule and
 `wt-powered-by` with `login.powered_by` (A1096), last even when Testing shows. Settings holds Equipment and Zones on this device. The Stations entry appears
 only under Testing on Demo or Preparation installs with the existing station permission. Live tills
@@ -7748,10 +7742,10 @@ fade also re-sizes when the selected button changes width; that change leaves a 
 strip where you put it. Order
 has no tab on a handheld.
 
-Above phone width the bar fits itself, and only two things ever leave it: the brand mark first, then
-the name, which moves into More with its clock actions. The brand mark (the venue's logo,
-`size="bar"`, with the word "Waitron" as its fallback; the word alone with no logo) shows whenever
-everything fits, and is never drawn at phone width, where the name is always in More. While the logo
+Below 800 px, the operator name and clock actions live in More. At 800 px and above the handheld
+bar fits itself, hiding the brand first and moving the name into More if needed. The brand mark
+shows above phone width while room allows. It uses the venue’s logo (`size="bar"`) or the word
+"Waitron". While the logo
 has failed and the bar leaves it out at its first step, the bar steps back every
 `VENUE_LOGO_RETRY_MS` so the box can ask for the image again. Every other entry is in More at every
 width, in this order, the groups separated by a token-coloured rule: the name with its clock state,
@@ -7761,8 +7755,8 @@ My schedule, Profile and Transfers, each where offered; a `role="group"` headed 
 Waitron and Log out;
 then, while a venue logo is in use and has not failed, `wt-powered-by` with `login.powered_by`
 (A1096). With the name on the bar, its menu holds only the clock actions, My hours and Fix my hours,
-and without the clock the name is drawn alone. Opening More holds its contents steady until it
-closes. More opens under ☰ and, when it is taller than the room below, scrolls rather than moving up
+and without the clock the name is drawn alone. The operator controls hold their place while either
+top-bar menu is open. If narrowing moves the operator menu into More on Escape, focus goes to More. More opens under ☰ and, when it is taller than the room below, scrolls rather than moving up
 over the bar (A1123). While items lie below what shows, its bottom `--wt-space-6` fades into its
 surface colour, drawn over the items so its border and shadow stay whole; the fade goes once the last
 item is reached, and follows the menu or its rows changing size as well as scrolling.

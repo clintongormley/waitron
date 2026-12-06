@@ -1184,15 +1184,17 @@ describe("a handheld's More", () => {
     }).finally(() => setLocale(locale));
   });
 
-  it("a till without the clock keeps its name menu, holding Theme alone", async () => {
-    const { el } = await mountWidget<TillShell>("till-shell", {
-      ...full,
-      formFactor: "till",
-      activeScreen: "counter",
+  it("a wide till without the clock keeps its name menu, holding Theme alone", async () => {
+    await atViewport(1280, async () => {
+      const { el } = await mountWidget<TillShell>("till-shell", {
+        ...full,
+        formFactor: "till",
+        activeScreen: "counter",
+      });
+      const name = el.shadowRoot!.querySelector("header .session > wt-row-actions.operator-menu")!;
+      expect(name).not.toBeNull();
+      expect(contents(name)).toEqual(["theme", "vibrate"]);
     });
-    const name = el.shadowRoot!.querySelector("header .session > wt-row-actions.operator-menu")!;
-    expect(name).not.toBeNull();
-    expect(contents(name)).toEqual(["theme", "vibrate"]);
   });
 });
 
@@ -2325,7 +2327,7 @@ describe("till-shell above phone width", () => {
   });
 
   it("puts the name back on the bar, and the brand, once the screen is wide enough", async () => {
-    await atViewport(700, async () => {
+    await atViewport(1024, async () => {
       const tables = tablesOf(await tablesMoving(full.operatorName!));
       const { el } = await mountWidget<TillShell>("till-shell", { ...full, barTables: tables });
       await settle(el);
@@ -2587,13 +2589,14 @@ describe("till-shell above phone width", () => {
     );
   });
 
-  it("keeps an open More, gaining what is left, when the screen narrows into phone width", async () => {
+  it("keeps the name on the bar until More closes after narrowing", async () => {
     await withLocale("en-GB", () =>
       atViewport(1024, async () => {
         const { el } = await mountWidget<TillShell>("till-shell", full);
         await settle(el);
         const menu = menuOf(el)!;
-        expect(inMore(el).length).toBeLessThan(leaveOrder.length);
+        const fitted = inMore(el);
+        expect(fitted.length).toBeLessThan(leaveOrder.length);
         await userEvent.click(triggerOf(el));
         await vi.waitFor(() => expect(triggerOf(el).getAttribute("aria-expanded")).toBe("true"));
         await page.viewport(390, 844);
@@ -2601,6 +2604,9 @@ describe("till-shell above phone width", () => {
         expect(menuOf(el)).toBe(menu);
         expect(triggerOf(el).getAttribute("aria-expanded")).toBe("true");
         expect(popoverOpen(el)).toBe(true);
+        expect(inMore(el)).toEqual(fitted);
+        await userEvent.keyboard("{Escape}");
+        await settle(el);
         expect(inMore(el)).toEqual(leaveOrder.map(([k]) => k));
       }),
     );

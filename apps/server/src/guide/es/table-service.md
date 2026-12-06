@@ -1327,7 +1327,9 @@ otra zona para cambiar, o usa las flechas arriba y abajo y pulsa Enter. Abre **M
 Abre **Cuentas y efectivo** para buscar una cuenta o revisar los traspasos. Elige
 **Iniciar descanso** debajo de tu nombre. Pulsa **Terminar descanso** encima de la barra inferior cuando
 vuelvas. Elige **Fichar salida**, revisa tu jornada y confirma para fichar la salida y cerrar sesión.
-Abre **Más** y luego **Este dispositivo** para encontrar **Equipo**, **Idioma** y **Tema**.
+Cuando **Más** esté en la barra inferior, busca **Ayuda** a su lado. En una pantalla estrecha,
+abre **Más** para encontrar **Ayuda**. Abre **Más** y luego **Este dispositivo** para encontrar **Equipo**,
+**Idioma** y **Tema**.
 
 ## Atiende una zona cerrada {#closed-zone}
 

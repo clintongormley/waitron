@@ -265,8 +265,8 @@ to resume. Choose **Not now** to open the till without recording either action.
 
 Use **Start break** and **End break** for a pause during your shift. Choose **Clock out** when your work ends, review your day and confirm. To leave the till while staying clocked in, use **Log out**.
 
-Open **My hours** from your name's menu, or from **More** on a handheld. If you see **Your time**
-in **More**, open it first. Choose **Week** or
+Open **My hours** from your name’s menu or from **More**. If you see **Your time** in **More**, open
+it first. Choose **Week** or
 **Month** to compare your recorded time with the rota. Open a day to see its rota, recorded
 times, and who added them.
 
