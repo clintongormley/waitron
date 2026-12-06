@@ -779,6 +779,15 @@ it("says that a variant can no longer be used here, in English and Spanish", () 
   );
 });
 
+it.each([
+  ["en", "That print agent no longer exists."],
+  ["es-ES", "Ese agente de impresión ya no existe."],
+  ["ca-ES", "Aquest agent d’impressió ja no existeix."],
+  ["ca-ES-valencia", "Este agent d’impressió ja no existix."],
+] as const)("shows the missing print agent refusal as a sentence in %s", (locale, sentence) => {
+  expect(codeMessage("agent.not_found", locale)).toBe(sentence);
+});
+
 it("says that a product no longer exists, in English and Spanish", () => {
   expect(codeMessage("product.not_found", "en")).toBe("This product no longer exists.");
   expect(codeMessage("product.not_found", "es")).toBe("Este producto ya no existe.");

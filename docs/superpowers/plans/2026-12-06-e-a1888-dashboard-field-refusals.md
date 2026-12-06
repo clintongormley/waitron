@@ -11,7 +11,7 @@ can show the reason for a request refusal that names no displayed field.
 editors in `menu-structure-save.ts`, `menu-online-save.ts`, `set-menu-dishes.ts`,
 `set-menu-lines-form.ts` and `set-menu-terms-form.ts`. The latter’s separate Add window is short.
 Include the in-page department editor in `packages/venue-service/src/dashboard/department-settings.ts`.
-Treat other forms as short, including nested dialogs. Staff details is the named exception:
+Treat other windows as short, including nested dialogs. Staff details is the named exception:
 `person-edit.ts` is a `wt-modal`, as are Add staff and Product editor. Count fields in Staff details
 as named by the owner. In Product editor keep the inline and variant-row errors, opening the section
 and focusing the error as today. The watcher confirmed these window choices on 6 December at
@@ -54,14 +54,19 @@ instruction variants (including fiscal Put right and marked-name, surcharge and 
   `packages/media/src/dashboard/image-library.test.ts`. Keep Product editor’s folded-section focus
   assertion in `apps/dashboard/src/widgets/product-editor.test.ts`.
 - Show Lane P one before-and-after pair each for Staff Add, Staff details and the Printers refusal.
-  Look at phone and desktop in light and dark, English and Spanish during verification.
+  Also show Product editor with an error on one variant row and no other errors. Look at phone
+  and desktop in light and dark, English and Spanish during verification.
 
 Two PRs (watcher, 6 December 14:01 CET). The first removes the instruction from short Dashboard
-forms and brings the Staff Add and Printers pairs to Lane P. The second adds the long-form count,
-checks the wording across the Dashboard, and removes the remaining Setup copies. Check Lane I’s
-A1879 changes before editing Setup. Bring Staff details to Lane P with the second PR. The combined
-estimate remains 450–650 production and 500–700 test lines changed. Update the live guidance in
-Forms, Conventions, Shared pieces and Modifiers. Preserve dated decisions. Lane B owns
+windows, sign-in steps and the affected single-field settings. Bring the Staff Add, Printers and
+Product editor pairs to Lane P. The second adds the long-form count, checks the wording across
+the Dashboard, and removes the remaining Setup copies. Check Lane I’s A1879 changes before
+editing Setup. Include scheduled backups, Tax office filters, other card
+machines, appearance, VAT return, My schedule, backups, venue privacy and zone repair in cut 2
+(watcher, 6 December 14:49 CET). At 390 px, if a field can be out of view of its submit button,
+classify the form as long. Record each verdict in the second PR and bring Staff details to Lane P.
+The combined estimate remains 450–650 production and 500–700 test lines changed. Update the
+live guidance in Forms, Conventions, Shared pieces and Modifiers. Preserve dated decisions. Lane B owns
 `.claude/rules/ui.md` (#5286). Lane I owns the Till cleanup and the Forms rule in `DESIGN.md`. The
 watcher assigned the Orders screen to Lane D in [#5362](https://github.com/clintongormley/waitron/pull/5362)
 on 6 December at 14:23 CET.

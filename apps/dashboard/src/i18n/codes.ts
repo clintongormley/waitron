@@ -1449,10 +1449,10 @@ export const CODE_MESSAGES: Readonly<
     "ca-ES-valencia": "Este treball d’impressió ja no existix",
   },
   "agent.not_found": {
-    en: "That print agent no longer exists",
-    es: "Ese agente de impresión ya no existe",
-    "ca-ES": "Aquest agent d’impressió ja no existeix",
-    "ca-ES-valencia": "Este agent d’impressió ja no existix",
+    en: "That print agent no longer exists.",
+    es: "Ese agente de impresión ya no existe.",
+    "ca-ES": "Aquest agent d’impressió ja no existeix.",
+    "ca-ES-valencia": "Este agent d’impressió ja no existix.",
   },
   "allergen.kinds_required": {
     en: "Choose which cereals",
