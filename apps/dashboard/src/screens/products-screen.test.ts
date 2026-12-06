@@ -2625,7 +2625,7 @@ describe("menu-screen", () => {
     refuse({ code: "product.takeaway_vat_changed", params, status: 409 });
     await flush(el);
     expect(el.shadowRoot!.querySelector("[role=alert]")?.textContent?.trim()).toBe(
-      "Its takeaway VAT changed to 10% while you were editing. Save again to use your choice from today.",
+      "Its takeaway VAT changed to 10% while you were editing.",
     );
   });
 

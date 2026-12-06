@@ -217,10 +217,7 @@ export class TakeawayVatChangeDialog extends LitElement {
   }
 
   #fromRefusalWords(refusal: unknown): string {
-    if (this.#isPast())
-      return this.earliest !== null && this.today !== null && this.earliest <= this.today
-        ? t("takeaway_vat_change.no_longer_past")
-        : t("takeaway_vat_change.today_refused");
+    if (this.#isPast()) return t("takeaway_vat_change.no_longer_past");
     return codeOf(refusal) === "product.invalid" &&
       this.earliest &&
       this.draft.from >= this.earliest

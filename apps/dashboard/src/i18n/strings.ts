@@ -3152,21 +3152,17 @@ export const en = {
     "Recorded: {rate} from {day}. The report for your accountant is also in the corrections workbook on the VAT return screen.",
   "editor.takeaway_vat_download_report": "Download the report",
   "editor.takeaway_vat_changes_shown_again": "The product's rates are shown again.",
-  "editor.takeaway_vat_changes_stale":
-    "The rates shown may be out of date; open the product again to load them.",
+  "editor.takeaway_vat_changes_stale": "The rates shown may be out of date.",
   "takeaway_vat_change.heading": "Change takeaway VAT",
   "takeaway_vat_change.rate": "Rate",
   "takeaway_vat_change.from": "From",
   "takeaway_vat_change.count_one": "1 product",
   "takeaway_vat_change.count": "{count} products",
-  "takeaway_vat_change.too_early": "Choose {day} or a later day.",
-  "takeaway_vat_change.later_day": "Choose a later day.",
-  "takeaway_vat_change.today_refused":
-    "Today's rate is the one above. Choose an earlier or a later day.",
-  "takeaway_vat_change.no_longer_past":
-    "That day is no longer before today. Choose an earlier or a later day.",
-  "takeaway_vat_change.day_moved":
-    "Today's date changed while this window was open. Choose the day again.",
+  "takeaway_vat_change.too_early": "The earliest day for a scheduled change is {day}.",
+  "takeaway_vat_change.later_day": "That day is too early for a scheduled change.",
+  "takeaway_vat_change.today_refused": "A scheduled change can't start today.",
+  "takeaway_vat_change.no_longer_past": "That day is no longer before today.",
+  "takeaway_vat_change.day_moved": "Today's date changed while this window was open.",
   "takeaway_vat_change.past_note":
     "{day} is before today. Sales from today take {rate}. Tickets already issued stay as they are and nothing is sent to AEAT: the takeaway sales charged another rate since {since} go on a report for your accountant.",
   "takeaway_vat_change.past_note_until":
@@ -3174,7 +3170,7 @@ export const en = {
   "takeaway_vat_change.day_required": "Choose a day.",
   "takeaway_vat_change.rate_required": "Choose a rate.",
   "takeaway_vat_change.day_unknown":
-    "The venue's date is not known, so no change can be scheduled. Check the time zone on the Venue tab in Venue settings.",
+    "The venue's date is not known, so no change can be scheduled.",
   "takeaway_vat_change.replaces_same_day": "A change already set for that day is replaced.",
   "takeaway_vat_change.later_days_kept": "Changes already set for later days still happen.",
   "takeaway_vat_change.keeps_own_one": "{names} keeps its own rate.",
@@ -3184,7 +3180,7 @@ export const en = {
   "takeaway_vat_change.deleted": "No takeaway VAT was changed: {name} was deleted.",
   "takeaway_vat_change.refused": "No takeaway VAT was changed. {reason}",
   "takeaway_vat_change.selection_changed":
-    "The selected products changed while this window was open, so no takeaway VAT was changed. What is shown here is up to date; choose Save to try again.",
+    "The selected products changed while this window was open, so no takeaway VAT was changed. What is shown here is up to date.",
   "takeaway_vat_change.selection_empty":
     "No takeaway VAT was changed: the selection no longer holds any product.",
   "editor.rate_percent": "{rate}%",
@@ -3858,8 +3854,7 @@ export const en = {
   "payments.delete_unknown": "{names} ({count})",
   "payments.discovery_heading": "Add a card reader",
   "payments.discovery_intro": "Already connected to your {provider} account:",
-  "payments.discovery_failed":
-    "Could not check which readers are already connected. You can still pair a new reader.",
+  "payments.discovery_failed": "Could not check which readers are already connected.",
   "payments.discovery_empty": "No readers are connected to this provider account.",
   "payments.discovery_loading": "Checking connected readers…",
   "payments.already_added": "Already added",
@@ -4764,7 +4759,7 @@ export const en = {
   "equipment.hide_code": "Hide code",
   "equipment.copy_code": "Copy code",
   "equipment.code_copied": "Code copied.",
-  "equipment.copy_failed": "Select and copy the code above.",
+  "equipment.copy_failed": "Could not copy the code.",
   "equipment.nfc_ready": "Hold a sticker against the phone.",
   "equipment.nfc_written_printer": "Sticker written. Stick it on the printer.",
   "equipment.nfc_written_reader": "Sticker written. Stick it on the card reader.",
@@ -4776,11 +4771,9 @@ export const en = {
     "Lock the sticker you just wrote? This is permanent: you cannot rewrite or unlock it. Hold that same sticker against the phone.",
   "equipment.nfc_hold": "Hold the sticker against the phone.",
   "equipment.nfc_locked": "Sticker locked permanently.",
-  "equipment.nfc_failed": "Hold the sticker still and try again.",
-  "equipment.nfc_blocked":
-    "NFC is blocked for Waitron. Allow it in this app’s or browser’s permissions, then try again.",
-  "equipment.nfc_write_failed":
-    "Hold the sticker still and try again. A locked sticker can’t be rewritten.",
+  "equipment.nfc_failed": "Could not lock the sticker.",
+  "equipment.nfc_blocked": "NFC is blocked for Waitron.",
+  "equipment.nfc_write_failed": "Could not write the sticker. A locked sticker can’t be rewritten.",
   "printers.portable": "Portable printer",
   "printers.portable_hint":
     "Carried by one person, such as a belt printer; one device holds it at a time.",
@@ -8567,21 +8560,17 @@ export const es: Record<StringKey, string> = {
     "Registrado: {rate} desde el {day}. El informe para tu gestor también está en el libro de correcciones de la pantalla Modelo 303 (IVA).",
   "editor.takeaway_vat_download_report": "Descargar el informe",
   "editor.takeaway_vat_changes_shown_again": "Se vuelven a mostrar los tipos de IVA del producto.",
-  "editor.takeaway_vat_changes_stale":
-    "Puede que los tipos de IVA mostrados no estén al día; vuelve a abrir el producto para cargarlos.",
+  "editor.takeaway_vat_changes_stale": "Puede que los tipos de IVA mostrados no estén al día.",
   "takeaway_vat_change.heading": "Cambiar el IVA para llevar",
   "takeaway_vat_change.rate": "Tipo de IVA",
   "takeaway_vat_change.from": "Desde",
   "takeaway_vat_change.count_one": "1 producto",
   "takeaway_vat_change.count": "{count} productos",
-  "takeaway_vat_change.too_early": "Elige el {day} o un día posterior.",
-  "takeaway_vat_change.later_day": "Elige un día posterior.",
-  "takeaway_vat_change.today_refused":
-    "El tipo de hoy es el de arriba. Elige un día anterior o posterior.",
-  "takeaway_vat_change.no_longer_past":
-    "Ese día ya no es anterior a hoy. Elige un día anterior o posterior.",
-  "takeaway_vat_change.day_moved":
-    "La fecha de hoy cambió mientras la ventana estaba abierta. Vuelve a elegir el día.",
+  "takeaway_vat_change.too_early": "El primer día para un cambio programado es el {day}.",
+  "takeaway_vat_change.later_day": "Ese día es demasiado pronto para un cambio programado.",
+  "takeaway_vat_change.today_refused": "Un cambio programado no puede empezar hoy.",
+  "takeaway_vat_change.no_longer_past": "Ese día ya no es anterior a hoy.",
+  "takeaway_vat_change.day_moved": "La fecha de hoy cambió mientras la ventana estaba abierta.",
   "takeaway_vat_change.past_note":
     "El {day} es anterior a hoy. Las ventas desde hoy llevan el {rate}. Los tiques ya emitidos se quedan como están y no se envía nada a la AEAT: las ventas para llevar cobradas con otro tipo desde el {since} van a un informe para tu gestor.",
   "takeaway_vat_change.past_note_until":
@@ -8589,7 +8578,7 @@ export const es: Record<StringKey, string> = {
   "takeaway_vat_change.day_required": "Elige un día.",
   "takeaway_vat_change.rate_required": "Elige un tipo de IVA.",
   "takeaway_vat_change.day_unknown":
-    "No se sabe la fecha del local, así que no se puede programar ningún cambio. Revisa la zona horaria en la pestaña Local de Ajustes del local.",
+    "No se sabe la fecha del local, así que no se puede programar ningún cambio.",
   "takeaway_vat_change.replaces_same_day":
     "Se sustituye cualquier cambio ya previsto para ese día.",
   "takeaway_vat_change.later_days_kept":
@@ -8602,7 +8591,7 @@ export const es: Record<StringKey, string> = {
   "takeaway_vat_change.deleted": "No se cambió ningún IVA para llevar: {name} se eliminó.",
   "takeaway_vat_change.refused": "No se cambió ningún IVA para llevar. {reason}",
   "takeaway_vat_change.selection_changed":
-    "Los productos seleccionados cambiaron mientras la ventana estaba abierta, así que no se cambió ningún IVA para llevar. Lo que se muestra aquí está actualizado; elige Guardar para volver a intentarlo.",
+    "Los productos seleccionados cambiaron mientras la ventana estaba abierta, así que no se cambió ningún IVA para llevar. Lo que se muestra aquí está actualizado.",
   "takeaway_vat_change.selection_empty":
     "No se cambió ningún IVA para llevar: la selección ya no contiene ningún producto.",
   "editor.rate_percent": "{rate} %",
@@ -9283,8 +9272,7 @@ export const es: Record<StringKey, string> = {
   "payments.delete_unknown": "{names} ({count})",
   "payments.discovery_heading": "Añadir un lector de tarjetas",
   "payments.discovery_intro": "Ya conectados a tu cuenta de {provider}:",
-  "payments.discovery_failed":
-    "No se ha podido comprobar qué lectores están conectados. Puedes vincular un lector nuevo.",
+  "payments.discovery_failed": "No se ha podido comprobar qué lectores están conectados.",
   "payments.discovery_empty": "No hay lectores conectados a esta cuenta del proveedor.",
   "payments.discovery_loading": "Comprobando lectores conectados…",
   "payments.already_added": "Ya añadido",
@@ -10208,7 +10196,7 @@ export const es: Record<StringKey, string> = {
   "equipment.hide_code": "Ocultar código",
   "equipment.copy_code": "Copiar código",
   "equipment.code_copied": "Código copiado.",
-  "equipment.copy_failed": "Selecciona y copia el código de arriba.",
+  "equipment.copy_failed": "No se pudo copiar el código.",
   "equipment.nfc_ready": "Mantén una pegatina junto al teléfono.",
   "equipment.nfc_written_printer": "Pegatina escrita. Pégala en la impresora.",
   "equipment.nfc_written_reader": "Pegatina escrita. Pégala en el lector de tarjetas.",
@@ -10220,11 +10208,10 @@ export const es: Record<StringKey, string> = {
     "¿Bloquear la pegatina que acabas de escribir? Es permanente: no podrás reescribirla ni desbloquearla. Mantén esa misma pegatina junto al teléfono.",
   "equipment.nfc_hold": "Mantén la pegatina junto al teléfono.",
   "equipment.nfc_locked": "Pegatina bloqueada permanentemente.",
-  "equipment.nfc_failed": "Mantén la pegatina quieta e inténtalo de nuevo.",
-  "equipment.nfc_blocked":
-    "NFC está bloqueado para Waitron. Permítelo en los permisos de esta aplicación o del navegador y vuelve a intentarlo.",
+  "equipment.nfc_failed": "No se pudo bloquear la pegatina.",
+  "equipment.nfc_blocked": "NFC está bloqueado para Waitron.",
   "equipment.nfc_write_failed":
-    "Mantén la pegatina quieta e inténtalo de nuevo. Una pegatina bloqueada no se puede reescribir.",
+    "No se pudo escribir la pegatina. Una pegatina bloqueada no se puede reescribir.",
   "printers.portable": "Impresora portátil",
   "printers.portable_hint":
     "La lleva una persona, como una impresora de cinturón; la tiene un solo dispositivo a la vez.",

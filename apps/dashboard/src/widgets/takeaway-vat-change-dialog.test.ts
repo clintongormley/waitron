@@ -98,7 +98,7 @@ it("refuses a day before the earliest under From once Save is pressed, and holds
   await userEvent.click(save());
   await el.updateComplete;
   expect(saved).not.toHaveBeenCalled();
-  expect(from().error).toBe("Choose 1 Jan 2027 or a later day.");
+  expect(from().error).toBe("The earliest day for a scheduled change is 1 Jan 2027.");
   expect(bottom()).toBe(FIX);
   expect(save().disabled).toBe(true);
   await setFrom(el, from(), "2027-01-01");
@@ -152,16 +152,15 @@ it("refuses to save while the venue's day is unknown, rather than taking the bro
   expect(save().disabled).toBe(true);
   save().click();
   expect(saved).not.toHaveBeenCalled();
-  expect(bottom()).toBe(
-    "The venue's date is not known, so no change can be scheduled. Check the time zone on the Venue tab in Venue settings.",
-  );
+  expect(bottom()).toBe("The venue's date is not known, so no change can be scheduled.");
 });
 
-it("names the Venue settings tab in Spanish when the venue's day is unknown", async () => {
+it("says in Spanish why a change cannot be scheduled when the venue's day is unknown", async () => {
   const { el, bottom } = await fixture({ earliest: null });
   setLocale("es-ES");
   await el.updateComplete;
-  expect(bottom()).toContain(`${es["venue_settings.card.venue"]} de ${es["venue_settings.title"]}`);
+  expect(bottom()).toBe(es["takeaway_vat_change.day_unknown"]);
+  expect(bottom()).not.toContain(es["venue_settings.title"]);
 });
 
 it("fills From with the earliest day when it arrives after opening and From is untouched", async () => {
@@ -195,13 +194,13 @@ it.each([
   [
     { code: "product.invalid", params: { field: "takeawayVatFrom" } },
     "from",
-    "Choose a later day.",
+    "That day is too early for a scheduled change.",
     es["takeaway_vat_change.later_day"],
   ],
   [
     { code: "management.request_invalid", params: { field: "from" } },
     "from",
-    "Choose 1 Jan 2027 or a later day.",
+    "The earliest day for a scheduled change is 1 Jan 2027.",
     tooEarlyEs("2027-01-01"),
   ],
   [
@@ -249,13 +248,13 @@ it("names the new earliest day in a From refusal once the earliest day has moved
   el.earliest = "2027-01-02";
   await el.updateComplete;
   expect(from().value).toBe("2027-01-01");
-  expect(from().error).toBe("Choose 2 Jan 2027 or a later day.");
+  expect(from().error).toBe("The earliest day for a scheduled change is 2 Jan 2027.");
   setLocale("es-ES");
   await el.updateComplete;
   expect(from().error).toBe(tooEarlyEs("2027-01-02"));
 });
 
-it("accepts a From later than the earliest day and words a server refusal of it as a later day", async () => {
+it("accepts a From later than the earliest day and explains a date refusal under From", async () => {
   const { el, rate, from, save } = await fixture();
   await chooseOption(rate(), "21");
   await setFrom(el, from(), "2027-03-01");
@@ -264,7 +263,7 @@ it("accepts a From later than the earliest day and words a server refusal of it 
   expect(save().disabled).toBe(false);
   el.refusal = { code: "product.invalid", params: { field: "takeawayVatFrom" } };
   await el.updateComplete;
-  expect(from().error).toBe("Choose a later day.");
+  expect(from().error).toBe("That day is too early for a scheduled change.");
   setLocale("es-ES");
   await el.updateComplete;
   expect(from().error).toBe(es["takeaway_vat_change.later_day"]);

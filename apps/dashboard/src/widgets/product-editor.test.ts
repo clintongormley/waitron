@@ -7629,7 +7629,7 @@ describe("the takeaway VAT changes scheduled for later days", () => {
     expect(dialog.open).toBe(false);
     expect(api.getProductEditor).toHaveBeenCalledExactlyOnceWith("coffee");
     expect(listMessage(el)).toBe(
-      "The takeaway VAT for that day changed meanwhile. The rates shown may be out of date; open the product again to load them.",
+      "The takeaway VAT for that day changed meanwhile. The rates shown may be out of date.",
     );
     expect(listMessage(el)).not.toContain("shown again");
     expect(listed(el)).toEqual([]);
@@ -7660,7 +7660,7 @@ describe("the takeaway VAT changes scheduled for later days", () => {
     const from = dialog.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-input"]>(
       "wt-input[name=takeawayVatFrom]",
     )!;
-    expect(from.error).toBe("Choose a later day.");
+    expect(from.error).toBe("That day is too early for a scheduled change.");
     expect(from.value).toBe("2027-01-01");
     expect(
       dialog.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-combobox"]>(

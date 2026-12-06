@@ -1508,8 +1508,8 @@ export const CODE_MESSAGES: Readonly<
   },
   // `codeMessage` names the rate when the refusal carries one.
   "product.takeaway_vat_changed": {
-    en: "Its takeaway VAT changed while you were editing. Save again to use your choice from today.",
-    es: "Su IVA para llevar cambió mientras lo editabas. Guarda de nuevo para aplicar tu elección desde hoy.",
+    en: "Its takeaway VAT changed while you were editing.",
+    es: "Su IVA para llevar cambió mientras lo editabas.",
   },
   // `codeMessage` words the `started` reason.
   "product.takeaway_vat_change_gone": {
@@ -1889,8 +1889,8 @@ export const CODE_MESSAGES: Readonly<
       "La ubicació de la còpia de seguretat no ha respost. Revisa la connexió a internet d’este servidor i l’adreça de la ubicació.",
   },
   "reader.not_listed": {
-    en: "This reader is no longer listed by the payment provider. Check the list and try again.",
-    es: "Este lector ya no aparece en la lista del proveedor de pagos. Revisa la lista e inténtalo de nuevo.",
+    en: "This reader is no longer listed by the payment provider.",
+    es: "Este lector ya no aparece en la lista del proveedor de pagos.",
   },
   "reader.not_found": {
     en: "That card reader no longer exists",
@@ -1917,20 +1917,20 @@ export const CODE_MESSAGES: Readonly<
     es: "Ese lector de tarjetas se estaba eliminando mientras se añadía.",
   },
   "payment.provider_disabled": {
-    en: "Turn on this provider in Modules before adding a reader",
-    es: "Activa este proveedor en Módulos antes de añadir un lector",
+    en: "This payment provider is switched off.",
+    es: "Este proveedor de pagos está desactivado.",
   },
   "payment.provider_in_use": {
     en: "This provider still has card readers switched on.",
     es: "Este proveedor todavía tiene lectores de tarjetas activados.",
   },
   "payment.provider_credential_rejected": {
-    en: "The payment provider rejected those details — check them and try again",
-    es: "El proveedor de pagos rechazó esos datos; revísalos e inténtalo de nuevo",
+    en: "The payment provider rejected those details.",
+    es: "El proveedor de pagos rechazó esos datos.",
   },
   "payment.provider_merchant_ambiguous": {
-    en: "That key covers more than one merchant — choose which one to connect",
-    es: "Esa clave cubre más de un comercio; elige cuál conectar",
+    en: "That key covers more than one merchant.",
+    es: "Esa clave cubre más de un comercio.",
   },
   "payment.provider_unknown": {
     en: "That payment provider is not available",
@@ -1941,12 +1941,12 @@ export const CODE_MESSAGES: Readonly<
     es: "Hay un problema con la configuración del proveedor de pagos",
   },
   "payment.pairing_expired": {
-    en: "The reader did not pair in time — start the pairing again",
-    es: "El lector no se emparejó a tiempo; vuelve a iniciar el emparejamiento",
+    en: "The reader did not pair in time.",
+    es: "El lector no se emparejó a tiempo.",
   },
   "payment.pairing_refused": {
-    en: "The reader refused to pair — check the code and try again",
-    es: "El lector rechazó el emparejamiento; comprueba el código e inténtalo de nuevo",
+    en: "The reader refused to pair.",
+    es: "El lector rechazó el emparejamiento.",
   },
   "payment.credential_environment_mismatch": {
     en: "Those credentials are for a different environment (test vs live) than this venue",
@@ -2774,24 +2774,24 @@ registerCodeMessages(CODE_MESSAGES);
 
 const TAKEAWAY_VAT_WORDS: Readonly<Record<string, { en: string; es: string }>> = {
   changed_to: {
-    en: "Its takeaway VAT changed to {rate} while you were editing. Save again to use your choice from today.",
-    es: "Su IVA para llevar cambió a {rate} mientras lo editabas. Guarda de nuevo para aplicar tu elección desde hoy.",
+    en: "Its takeaway VAT changed to {rate} while you were editing.",
+    es: "Su IVA para llevar cambió a {rate} mientras lo editabas.",
   },
   changed_to_product: {
-    en: "Its takeaway VAT changed to its product's rate while you were editing. Save again to use your choice from today.",
-    es: "Su IVA para llevar pasó a ser el de su producto mientras lo editabas. Guarda de nuevo para aplicar tu elección desde hoy.",
+    en: "Its takeaway VAT changed to its product's rate while you were editing.",
+    es: "Su IVA para llevar pasó a ser el de su producto mientras lo editabas.",
   },
   own_rate_before_today: {
-    en: "This variant had a takeaway VAT rate of its own before today, so it keeps one. Choose {rate} to match its product from today; it will not follow the product's later changes.",
-    es: "Esta variante tenía un IVA para llevar propio antes de hoy, así que lo conserva. Elige {rate} para igualarlo al de su producto desde hoy; no seguirá los cambios posteriores del producto.",
+    en: "This variant had a takeaway VAT rate of its own before today, so it keeps one. Its product's current rate is {rate}.",
+    es: "Esta variante tenía un IVA para llevar propio antes de hoy, así que lo conserva. El tipo actual de su producto es del {rate}.",
   },
   change_started: {
     en: "That change has already started, so it can no longer be removed.",
     es: "Ese cambio ya ha empezado, así que ya no se puede quitar.",
   },
   scheduled_changes: {
-    en: "This variant has takeaway VAT changes scheduled, so it keeps a rate of its own. Remove them below to have it follow its product.",
-    es: "Esta variante tiene cambios de IVA para llevar programados, así que conserva un IVA propio. Quítalos más abajo para que siga a su producto.",
+    en: "This variant has takeaway VAT changes scheduled, so it keeps a rate of its own.",
+    es: "Esta variante tiene cambios de IVA para llevar programados, así que conserva un IVA propio.",
   },
 };
 

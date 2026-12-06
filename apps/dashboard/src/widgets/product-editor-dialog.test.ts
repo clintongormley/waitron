@@ -164,9 +164,7 @@ describe("a takeaway rate that changed while the editor was open", () => {
       takeawayVatRateWas: "10.00",
     });
     expect(editor.open).toBe(true);
-    expect(takeaway(editor).error).toBe(
-      "Its takeaway VAT changed to 21% while you were editing. Save again to use your choice from today.",
-    );
+    expect(takeaway(editor).error).toBe("Its takeaway VAT changed to 21% while you were editing.");
     expect(takeaway(editor).error).not.toBe(t("editor.field_rejected"));
     expect(takeaway(editor).value).toBe("4.00");
     editor.shadowRoot!.querySelector<HTMLElement>("[data-test=save]")!.click();
@@ -200,7 +198,7 @@ describe("a takeaway rate that changed while the editor was open", () => {
     await editor.updateComplete;
     await save(el, editor);
     expect(takeaway(editor).error).toBe(
-      "Its takeaway VAT changed to its product's rate while you were editing. Save again to use your choice from today.",
+      "Its takeaway VAT changed to its product's rate while you were editing.",
     );
     editor.shadowRoot!.querySelector<HTMLElement>("[data-test=save]")!.click();
     await vi.waitFor(() => expect(updateProductEditor).toHaveBeenCalledTimes(2));
@@ -222,12 +220,12 @@ describe("a variant that cannot go back to its product's rate", () => {
     [
       "en-GB",
       "own_rate_before_today",
-      "This variant had a takeaway VAT rate of its own before today, so it keeps one. Choose 10% to match its product from today; it will not follow the product's later changes.",
+      "This variant had a takeaway VAT rate of its own before today, so it keeps one. Its product's current rate is 10%.",
     ],
     [
       "en-GB",
       "scheduled_changes",
-      "This variant has takeaway VAT changes scheduled, so it keeps a rate of its own. Remove them below to have it follow its product.",
+      "This variant has takeaway VAT changes scheduled, so it keeps a rate of its own.",
     ],
     [
       "es-ES",

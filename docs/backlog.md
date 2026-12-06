@@ -768,10 +768,10 @@ Detail: [backlog/dashboard.md](backlog/dashboard.md).
 
 _Formerly entries spread across the old sections, C125 among them; part of A9._ Detail: [backlog/languages.md](backlog/languages.md).
 
-- **A1879. Refusals say what failed.** Check the remaining Till refund and box-status notice
-  hints and finish the Dashboard refusals and alerts, including takeaway VAT, sign-in, equipment,
-  payments, backup actions and box management. Update server, setup, print agent and recovery pack.
-  Keep the fiscal module wording in its own change.
+- **A1879. Refusals say what failed.** Check the remaining Till field refusals, discount check
+  refusals, refund and box-status notices. Finish the Dashboard sign-in, device profiles, held
+  payments, backup actions and box management wording. Update server, setup, print agent and
+  recovery pack. Keep the fiscal module wording in its own change.
   [Plan](superpowers/plans/2026-12-05-a1879-refusal-copy.md)
 
 - **Native speaker review** (bundle of 3, size S, needs a third party). [Detail](backlog/languages.md#bundle-native-speaker-review)
