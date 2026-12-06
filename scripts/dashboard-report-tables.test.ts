@@ -6,9 +6,6 @@ import { sourceFilesIn } from "./no-till-as-issuer.mjs";
 
 const root = join(import.meta.dirname, "..");
 const remaining: Record<string, number> = {
-  "packages/adjustments/src/dashboard/adjustment-report-screen.ts": 1,
-  "packages/adjustments/src/dashboard/reason-tables.ts": 1,
-
   // Editable drafts and print previews.
   "apps/dashboard/src/widgets/course-list.ts": 1,
   "apps/dashboard/src/widgets/extra-list-form.ts": 1,
@@ -16,6 +13,9 @@ const remaining: Record<string, number> = {
   "apps/dashboard/src/widgets/option-list-form.ts": 1,
   "apps/dashboard/src/widgets/product-editor.ts": 1,
   "apps/dashboard/src/widgets/variant-table.ts": 1,
+
+  // Reorderable reasons in Adjustments settings.
+  "packages/adjustments/src/dashboard/reason-tables.ts": 1,
 
   // Rota, scheduling and venue grids.
   "packages/staffing/src/dashboard/rota-by-area.ts": 1,

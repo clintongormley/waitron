@@ -2855,7 +2855,7 @@ export class WtDataTable<Row = unknown> extends LitElement {
       expandAll === nothing
     )
       return nothing;
-    return html`<div class="table-toolbar">
+    return html`<div class="table-toolbar" part="toolbar">
       ${hasFilters ? this.#renderFiltersTrigger(activeCount) : nothing}
       <slot name="toolbar-start"></slot>
       ${

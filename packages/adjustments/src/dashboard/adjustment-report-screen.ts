@@ -85,6 +85,12 @@ interface PersonRow {
   approvalsGiven: number | null;
 }
 
+interface BreakdownRow {
+  key: string;
+  label: string;
+  tally: AdjustmentTally;
+}
+
 const quantityFormat = perLocale(
   (locale) => new Intl.NumberFormat(locale, { maximumFractionDigits: 3 }),
 );
@@ -228,6 +234,7 @@ export class AdjustmentReportScreen extends LitElement {
         display: flex;
         flex-wrap: wrap;
         gap: 0 var(--wt-space-6);
+        container-type: inline-size;
       }
       .breakdowns section {
         flex: 1 1 calc(var(--wt-tap-min) * 8);
@@ -236,36 +243,39 @@ export class AdjustmentReportScreen extends LitElement {
       .breakdowns section.wide {
         flex-basis: 100%;
       }
-      .scroll {
-        overflow-x: auto;
+      .breakdowns wt-data-table {
+        margin-block-start: var(--wt-space-6);
+      }
+      .breakdowns h2[slot="toolbar-start"] {
+        align-self: end;
+        margin: 0 0 var(--wt-space-1);
+      }
+      .breakdowns wt-data-table::part(toolbar) {
+        margin-block-end: var(--wt-space-1);
+      }
+      .breakdowns wt-data-table::part(column-count),
+      .breakdowns wt-data-table::part(column-reduction),
+      .breakdowns wt-data-table::part(column-cancelled) {
+        text-wrap: wrap;
+      }
+      @container (min-width: 800px) {
+        .wide wt-data-table::part(column-count),
+        .wide wt-data-table::part(column-reduction),
+        .wide wt-data-table::part(column-cancelled) {
+          inline-size: 14%;
+        }
+        .wide wt-data-table::part(column-requestedBy) {
+          padding-inline-start: calc(
+            var(--wt-table-cell-padding-inline, var(--wt-space-3)) + var(--wt-space-4)
+          );
+        }
+        .wide wt-data-table::part(requested-by) {
+          margin-inline-start: var(--wt-space-4);
+        }
       }
       wt-combobox[name="reason"] {
         width: fit-content;
         max-width: 100%;
-      }
-      table {
-        width: 100%;
-        border-collapse: collapse;
-      }
-      th,
-      td {
-        padding: var(--wt-space-2) var(--wt-space-1);
-        border-bottom: 1px solid var(--wt-color-border);
-        text-align: start;
-      }
-      thead th {
-        font-size: var(--wt-font-size-sm);
-        color: var(--wt-color-text-muted);
-      }
-      tbody th {
-        font-weight: var(--wt-font-weight-normal);
-      }
-      .num {
-        text-align: end;
-        font-variant-numeric: tabular-nums;
-      }
-      td.num {
-        white-space: nowrap;
       }
       .entries-head {
         display: flex;
@@ -631,7 +641,7 @@ export class AdjustmentReportScreen extends LitElement {
     const stage = (key: AdjustmentStageGroup): DataTableColumn<PersonRow> => ({
       key,
       label: stageName(key),
-      align: "end",
+      numeric: true,
       choosable: "shown",
       sortValue: (row) => row.totals.byStage[key].count,
       cell: (row) => html`<span part="amount">${tallyCell(row.totals.byStage[key])}</span>`,
@@ -646,7 +656,7 @@ export class AdjustmentReportScreen extends LitElement {
       {
         key: "count",
         label: t("adjustment_report.column.count"),
-        align: "end",
+        numeric: true,
         choosable: "shown",
         sortValue: (row) => row.totals.count,
         cell: (row) => count(row.totals.count),
@@ -654,7 +664,7 @@ export class AdjustmentReportScreen extends LitElement {
       {
         key: "reduction",
         label: t("adjustment_report.column.reduction"),
-        align: "end",
+        numeric: true,
         choosable: "shown",
         sortValue: (row) => Number(row.totals.reduction),
         cell: (row) => amount(row.totals.reduction),
@@ -662,7 +672,7 @@ export class AdjustmentReportScreen extends LitElement {
       {
         key: "sales",
         label: t("adjustment_report.column.sales"),
-        align: "end",
+        numeric: true,
         choosable: "shown",
         sortValue: (row) => (row.sales === null ? null : Number(row.sales)),
         cell: (row) => (row.sales === null ? NONE : amount(row.sales)),
@@ -670,7 +680,7 @@ export class AdjustmentReportScreen extends LitElement {
       {
         key: "rate",
         label: t("adjustment_report.column.rate"),
-        align: "end",
+        numeric: true,
         choosable: "shown",
         sortValue: (row) => (row.ratePercent === null ? null : Number(row.ratePercent)),
         cell: (row) => html`<span part="amount">${rate(row.ratePercent)}</span>`,
@@ -678,7 +688,7 @@ export class AdjustmentReportScreen extends LitElement {
       {
         key: "cancelled",
         label: t("adjustment_report.column.cancelled"),
-        align: "end",
+        numeric: true,
         choosable: "shown",
         sortValue: (row) => Number(row.totals.cancelledNominalValue),
         cell: (row) => amount(row.totals.cancelledNominalValue),
@@ -693,7 +703,7 @@ export class AdjustmentReportScreen extends LitElement {
       {
         key: "approvalsGiven",
         label: t("adjustment_report.column.approvals_given"),
-        align: "end",
+        numeric: true,
         choosable: "hidden",
         sortValue: (row) => row.approvalsGiven,
         cell: (row) => (row.approvalsGiven === null ? NONE : count(row.approvalsGiven)),
@@ -763,7 +773,7 @@ export class AdjustmentReportScreen extends LitElement {
       {
         key: "quantity",
         label: t("adjustment_report.entries.quantity"),
-        align: "end",
+        numeric: true,
         choosable: "shown",
         cell: (entry) =>
           entry.quantity === null ? NONE : quantityFormat(locale).format(Number(entry.quantity)),
@@ -771,7 +781,7 @@ export class AdjustmentReportScreen extends LitElement {
       {
         key: "reduction",
         label: t("adjustment_report.column.reduction"),
-        align: "end",
+        numeric: true,
         choosable: "shown",
         sortValue: (entry) => Number(entry.reduction),
         cell: (entry) => amount(entry.reduction),
@@ -779,7 +789,7 @@ export class AdjustmentReportScreen extends LitElement {
       {
         key: "listValue",
         label: t("adjustment_report.entries.list_value"),
-        align: "end",
+        numeric: true,
         choosable: "shown",
         sortValue: (entry) => Number(entry.nominalValue),
         cell: (entry) => amount(entry.nominalValue),
@@ -787,7 +797,7 @@ export class AdjustmentReportScreen extends LitElement {
       {
         key: "refunded",
         label: t("adjustment_report.entries.refunded"),
-        align: "end",
+        numeric: true,
         choosable: "shown",
         sortValue: (entry) =>
           entry.refunded.length === 0
@@ -835,7 +845,7 @@ export class AdjustmentReportScreen extends LitElement {
       {
         key: "order",
         label: t("adjustment_report.entries.order"),
-        align: "end",
+        numeric: true,
         choosable: "shown",
         sortValue: (entry) => entry.orderNumber,
         cell: (entry) => String(entry.orderNumber),
@@ -843,47 +853,82 @@ export class AdjustmentReportScreen extends LitElement {
     ];
   }
 
-  #breakdown(
+  #breakdown<Row extends BreakdownRow>(
     test: string,
     heading: string,
     first: string,
-    lines: { label: string; tally: AdjustmentTally; extra?: (TemplateResult[] | string)[] }[],
-    extraHeadings: string[] = [],
+    lines: Row[],
+    totals: AdjustmentTally,
+    extraColumns: DataTableColumn<Row>[] = [],
   ): TemplateResult {
     const id = `${test}-heading`;
-    const wide = extraHeadings.length > 0;
-    const table = html`<table data-test=${test} aria-labelledby=${id}>
-      <thead>
-        <tr>
-          <th scope="col">${first}</th>
-          <th scope="col" class="num">${t("adjustment_report.column.count")}</th>
-          <th scope="col" class="num">${t("adjustment_report.column.reduction")}</th>
-          <th scope="col" class="num">${t("adjustment_report.column.cancelled")}</th>
-          ${extraHeadings.map((heading) => html`<th scope="col">${heading}</th>`)}
-        </tr>
-      </thead>
-      <tbody>
-        ${lines.map(
-          ({ label, tally, extra = [] }) =>
-            html`<tr>
-              <th scope="row">${label}</th>
-              <td class="num">${count(tally.count)}</td>
-              <td class="num">${money(tally.reduction)}</td>
-              <td class="num">${money(tally.cancelledNominalValue)}</td>
-              ${extra.map((cell) => html`<td>${cell}</td>`)}
-            </tr>`,
-        )}
-      </tbody>
-    </table>`;
-    return html`<section class=${wide ? "wide" : ""}>
-      <h2 id=${id} data-test=${id}>${heading}</h2>
-      ${
-        wide
-          ? html`<div class="scroll" tabindex="0" role="region" aria-labelledby=${id}>
-              ${table}
-            </div>`
-          : table
-      }
+    const columns: DataTableColumn<Row>[] = [
+      {
+        key: "label",
+        label: first,
+        rowHeader: true,
+        sortValue: (row) => row.label,
+        cell: (row) => row.label,
+      },
+      {
+        key: "count",
+        label: t("adjustment_report.column.count"),
+        numeric: true,
+        choosable: "shown",
+        sortValue: (row) => row.tally.count,
+        cell: (row) => count(row.tally.count),
+      },
+      {
+        key: "reduction",
+        label: t("adjustment_report.column.reduction"),
+        numeric: true,
+        choosable: "shown",
+        sortValue: (row) => Number(row.tally.reduction),
+        cell: (row) => money(row.tally.reduction),
+      },
+      {
+        key: "cancelled",
+        label: t("adjustment_report.column.cancelled"),
+        numeric: true,
+        choosable: "shown",
+        sortValue: (row) => Number(row.tally.cancelledNominalValue),
+        cell: (row) => money(row.tally.cancelledNominalValue),
+      },
+      ...extraColumns,
+    ];
+    return html`<section class=${extraColumns.length > 0 ? "wide" : ""}>
+      <wt-data-table
+        data-test=${test}
+        aria-label=${heading}
+        viewKey=${`waitron.adjustments.report.${test}`}
+        report
+        wrap-to-fit
+        customiseColumnsLabel=${t("adjustments.customise_columns")}
+        customiseLabel=${t("adjustments.customise")}
+        restoreColumnsLabel=${t("adjustments.restore_columns")}
+        doneLabel=${t("adjustments.done")}
+        moveColumnLabel=${t("adjustments.move_column")}
+        showColumnLabel=${t("adjustments.show_column")}
+        hideColumnLabel=${t("adjustments.hide_column")}
+        alwaysShownColumnLabel=${t("adjustments.column_always_shown")}
+        lastShownColumnLabel=${t("adjustments.column_last_shown")}
+        columnPositionLabel=${t("adjustments.column_position")}
+        .rows=${lines}
+        .columns=${columns}
+        .rowKey=${(row: Row) => row.key}
+        .totalsRows=${[
+          {
+            label: t("adjustment_report.total"),
+            cells: {
+              count: count(totals.count),
+              reduction: money(totals.reduction),
+              cancelled: money(totals.cancelledNominalValue),
+            },
+          },
+        ]}
+      >
+        <h2 slot="toolbar-start" id=${id} data-test=${id}>${heading}</h2>
+      </wt-data-table>
     </section>`;
   }
 
@@ -971,19 +1016,26 @@ export class AdjustmentReportScreen extends LitElement {
         heading("action"),
         t("adjustment_report.column.action"),
         KINDS.map(({ kind, actions }) => ({
+          key: kind,
           label: kindTotalName(kind),
           tally: sumTallies(actions.map((action) => totals.byAction[action])),
         })),
+        totals,
       )}
       ${this.#breakdown(
         "by-stage",
         heading("stage"),
         t("adjustment_report.column.stage"),
-        STAGES.map((stage) => ({ label: stageName(stage), tally: totals.byStage[stage] })),
+        STAGES.map((stage) => ({
+          key: stage,
+          label: stageName(stage),
+          tally: totals.byStage[stage],
+        })),
+        totals,
       )}
       ${
         totals.byReason.length === 0
-          ? html`<section>
+          ? html`<section class="wide">
               <h2 id="by-reason-heading" data-test="by-reason-heading">${heading("reason")}</h2>
               <p class="hint" data-test="no-reasons">${t("adjustment_report.no_reasons")}</p>
             </section>`
@@ -992,16 +1044,27 @@ export class AdjustmentReportScreen extends LitElement {
               heading("reason"),
               t("adjustment_report.column.reason"),
               totals.byReason.map((reason) => ({
+                key: reason.reasonId ?? "no-reason",
                 label: reasonLabel(reason.reasonName),
                 tally: reason,
-                extra: [
-                  peopleCell(reason.requesters, reason.guestRequests),
-                  peopleCell(reason.approvers),
-                ],
               })),
+              totals,
               [
-                t("adjustment_report.entries.requested_by"),
-                t("adjustment_report.column.approved_by"),
+                {
+                  key: "requestedBy",
+                  label: t("adjustment_report.entries.requested_by"),
+                  choosable: "shown",
+                  cell: ({ tally }) =>
+                    html`<div part="requested-by">
+                      ${peopleCell(tally.requesters, tally.guestRequests)}
+                    </div>`,
+                },
+                {
+                  key: "approvedBy",
+                  label: t("adjustment_report.column.approved_by"),
+                  choosable: "shown",
+                  cell: ({ tally }) => peopleCell(tally.approvers),
+                },
               ],
             )
       }
