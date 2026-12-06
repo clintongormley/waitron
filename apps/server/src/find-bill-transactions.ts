@@ -76,13 +76,12 @@ export function saleScopeInZones(saleId: SQL, inZones: OrderZoneCondition): SQL 
     select 1 from scope_orders so where not (${inZones(sql`so.order_id`)}))`;
 }
 
-/** For a refund a correction gave from the payment of an advance the corrected ticket took off, that
- * ticket, where staff gave it; otherwise null. */
+/** For a refund a correction gave, the ticket corrected, where staff gave it, even from the payment
+ * of an advance that ticket took off; otherwise null. */
 function givenThroughTicket(refund: SQL): SQL {
   return sql`select ic.original_sale_id from invoice_correction_refunds icr
     join invoice_corrections ic on ic.id = icr.invoice_correction_id
-    where icr.tender_refund_id = ${refund}.id and exists(select 1 from sale_lines dl
-      where dl.sale_id = ic.original_sale_id and dl.deducts_sale_id = ${refund}.sale_id)`;
+    where icr.tender_refund_id = ${refund}.id`;
 }
 
 export function findTransactionsRelation(inZones?: OrderZoneCondition, saleIds?: SQL): SQL {
