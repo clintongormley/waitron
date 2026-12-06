@@ -186,13 +186,13 @@ import type { SaveKitchenNoteDetail, TillOrderKitchenNote } from "./widgets/orde
 import { WorkingOrderStore } from "./state/working-order.js";
 import { heldRefusal } from "./state/held-refusal.js";
 import { basketLinesOf } from "./state/held-order.js";
+import { askStoredDeadEnds, type StoredDeadEndsAsk } from "./state/stored-dead-ends.js";
 import {
   DRAFT_REFUSALS,
   DraftSync,
   TABLE_REQUEST_LIMIT_MS,
   asRefusal,
   limited,
-  pause,
   resendUnanswered,
   settledWithin,
   type DraftRefused,
@@ -4698,41 +4698,8 @@ export class TillApp extends LitElement {
     });
   }
 
-  async #askStoredDeadEnds(
-    workingOrderId: string,
-    asked: { api: TillApi; expectedEdit: BillEditExpected | null; current: () => boolean },
-    toZoneId?: string,
-  ): Promise<boolean> {
-    if (!asked.current()) return false;
-    const question = limited(3_000);
-    let answer: DeadEndAnswer | undefined;
-    try {
-      answer = await Promise.race([
-        asked.api.askOrderDeadEnds(workingOrderId, toZoneId),
-        pause(question.signal).then(() => undefined),
-      ]);
-    } catch {
-      return asked.current();
-    } finally {
-      question.done();
-    }
-    if (!asked.current()) return false;
-    if (!answer?.sends || answer.deadEnds.length === 0) return true;
-    const decision = await this.#openDeadEnds(answer, false);
-    if (decision === null || !asked.current()) return false;
-    try {
-      await asked.api.setMakeAt(
-        workingOrderId,
-        answer.revision!,
-        decision.choices,
-        asked.expectedEdit,
-      );
-      return asked.current();
-    } catch (error) {
-      if ((error as { code?: string }).code === "route.station_inactive")
-        return this.#askStoredDeadEnds(workingOrderId, asked, toZoneId);
-      throw error;
-    }
+  #askStoredDeadEnds(workingOrderId: string, asked: StoredDeadEndsAsk, toZoneId?: string) {
+    return askStoredDeadEnds(this.#openDeadEnds.bind(this), workingOrderId, asked, toZoneId);
   }
 
   /** A payment on `id` went out and staff may still need to see what became of it. */
@@ -7362,6 +7329,10 @@ export class TillApp extends LitElement {
     const open = this.billPaying;
     if (open === null || open.openingRefund) return this.#renderBillRefunding();
     const quiet = quietPayOf(open);
+    const bill =
+      open.surface === "table"
+        ? this.partyBills.find((row) => row.workingOrderId === open.billId)
+        : undefined;
     const zones = this.deviceZoneSelection?.zones ?? this.profileServiceZones;
     const counterZone = zones.find((zone) => zone.id === this.counterServiceZoneId)?.name;
     const send = this.#paymentsOut.get(open.billId);
