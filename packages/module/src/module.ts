@@ -55,9 +55,11 @@ import type { ModuleHandoverContribution } from "./handover.js";
 import type { ModuleAlerts } from "./alerts.js";
 import type { StaffNoticeSource } from "./staff-notices.js";
 import type { TableRemoval } from "./table-removal.js";
+import type { LastOrderService, MakerOutcome } from "./last-orders-types.js";
 import "./errors.js";
 
 export type { TableRemoval } from "./table-removal.js";
+export type * from "./last-orders-types.js";
 
 export type ActivityActor = {
   personId: string | null;
@@ -431,6 +433,8 @@ export interface ZoneMenuState {
   /** Digest of current course, reporting category, deleted modifier lists and
    *  published set-menu dish availability. */
   readonly liveFields: string;
+  /** Digest of today's runs of the zone's department and their last orders. */
+  readonly lastOrdersRevision: string;
 }
 
 export interface ZoneMenuOfferVariant {
@@ -451,31 +455,6 @@ export interface ZoneMenuOfferVariant {
   readonly dietOverride: unknown;
   readonly dietaryDeclarations: readonly string[];
 }
-
-export type PreparationRoute =
-  { readonly kind: "station"; readonly stationId: string } | { readonly kind: "no_preparation" };
-
-export interface LastOrderRun {
-  periodId: string;
-  periodName: string;
-  occurrenceKey: string;
-  menuIds: readonly string[];
-  start: number;
-  end: number;
-  offsets: readonly (PreparationRoute & { minutes: number })[];
-}
-
-export interface LastOrderService {
-  departmentId: string;
-  minute: number;
-  runs: readonly LastOrderRun[];
-}
-
-/** What the rules say for one product at one moment. */
-export type MakerOutcome =
-  | { readonly kind: "made"; readonly route: PreparationRoute }
-  | { readonly kind: "no_replacement"; readonly stationId: string }
-  | { readonly kind: "no_station" };
 
 /** Where an extra pick is made, given where its dish is going. */
 export type ExtraMakerOutcome =
@@ -899,6 +878,7 @@ export interface VenueServiceContribution {
     tx: Transaction,
     departmentId: string,
     at: Date,
+    prepared?: { lastOrders?: "always" },
   ): Promise<{
     departmentId: string;
     periodOccurrenceKey: string | null;

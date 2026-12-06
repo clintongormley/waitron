@@ -12,14 +12,15 @@ export interface LastOrdersDecision {
   stopped: boolean;
 }
 
-function cutoff(run: LastOrderRun, maker: PreparationRoute): number {
-  return (
+function cutoff(dayEnd: number, run: LastOrderRun, maker: PreparationRoute): number {
+  return Math.min(
+    dayEnd,
     run.end +
-    (run.offsets.find((offset) =>
-      offset.kind === "no_preparation"
-        ? maker.kind === "no_preparation"
-        : maker.kind === "station" && maker.stationId === offset.stationId,
-    )?.minutes ?? 0)
+      (run.offsets.find((offset) =>
+        offset.kind === "no_preparation"
+          ? maker.kind === "no_preparation"
+          : maker.kind === "station" && maker.stationId === offset.stationId,
+      )?.minutes ?? 0),
   );
 }
 
@@ -37,7 +38,7 @@ export async function lastOrderDishes<Key>(
 ): Promise<ReadonlyMap<Key, LastOrdersDecision>> {
   const decisions = new Map<Key, LastOrdersDecision>();
   if (service === undefined) return decisions;
-  const { minute, runs } = service;
+  const { minute, runs, dayEnd } = service;
   const started = [...runs].reverse().filter((run) => run.start <= minute);
   if (
     !started.some(
@@ -106,8 +107,9 @@ export async function lastOrderDishes<Key>(
         if (minute < run.end) unavailable.add(key);
         continue;
       }
-      const ownCutoff = cutoff(run, original.route);
-      const otherCutoff = successor?.kind === "made" ? cutoff(run, successor.route) : -Infinity;
+      const ownCutoff = cutoff(dayEnd, run, original.route);
+      const otherCutoff =
+        successor?.kind === "made" ? cutoff(dayEnd, run, successor.route) : -Infinity;
       if (minute < run.end && minute < ownCutoff) {
         decisions.set(key, { run, route: original.route, stopped: false });
       } else if (
@@ -118,7 +120,10 @@ export async function lastOrderDishes<Key>(
       } else {
         const route =
           successor?.kind === "made" && otherCutoff > ownCutoff ? successor.route : original.route;
-        if (known === undefined || cutoff(run, route) > cutoff(known.run, known.route))
+        if (
+          known === undefined ||
+          cutoff(dayEnd, run, route) > cutoff(dayEnd, known.run, known.route)
+        )
           decisions.set(key, { run, route, stopped: true });
       }
     }
@@ -135,7 +140,12 @@ export interface DishStop {
 
 type Routing = Pick<MakerResolver, "makers" | "productsSoldIn">;
 
-function remembered(routing: () => Promise<Routing>): () => Promise<Routing> {
+/** Routing read once per period for every dish asked about: an outcome depends only on its own
+ * product, so one read for the whole list answers every shorter list the rule asks. */
+function remembered(
+  routing: () => Promise<Routing>,
+  productIds: readonly string[],
+): () => Promise<Routing> {
   let opened: Promise<Routing> | undefined;
   const answers = new Map<string, Promise<unknown>>();
   const once = <T>(key: unknown[], read: () => Promise<T>): Promise<T> => {
@@ -145,19 +155,17 @@ function remembered(routing: () => Promise<Routing>): () => Promise<Routing> {
   };
   return () =>
     (opened ??= routing().then((resolver) => ({
-      makers: (zoneId, productIds, periodId) =>
-        once(["makers", zoneId, productIds, periodId], () =>
-          resolver.makers(zoneId, productIds, periodId),
-        ),
+      makers: (zoneId, _asked, periodId) =>
+        once(["makers", zoneId, periodId], () => resolver.makers(zoneId, productIds, periodId)),
       productsSoldIn: (menuIds) => once(["sold", menuIds], () => resolver.productsSoldIn(menuIds)),
     })));
 }
 
 /**
  * Each dish's stop by {@link lastOrderDishes} itself, evaluated at the minutes the rule can change
- * at (each started run's start, its end, and its end plus each offset): a dish on sale now gets
- * the first stop after now; a dish stopped now gets the minute from which it has stayed stopped, so
- * an earlier block of the same period never lends its stop to a later one.
+ * at (each run's start, its end, and its end plus each offset, none past the business day's end):
+ * a dish on sale now gets the first stop after now; a dish stopped now gets the minute from which
+ * it has stayed stopped, so an earlier block of the same period never lends its stop to a later one.
  */
 export async function dishStopTimes<Key>(
   service: LastOrderService | undefined,
@@ -167,17 +175,20 @@ export async function dishStopTimes<Key>(
 ): Promise<ReadonlyMap<Key, DishStop>> {
   const stops = new Map<Key, DishStop>();
   if (service === undefined) return stops;
-  const once = remembered(routing);
-  const now = service.minute;
+  const once = remembered(routing, [...new Set(dishes.map(({ productId }) => productId))]);
+  const { minute: now, dayEnd } = service;
   const decide = (minute: number, list: typeof dishes) =>
     lastOrderDishes({ ...service, minute }, zoneId, list, once);
-  const started = service.runs.filter(({ start }) => start <= now);
-  const stopMinutes = new Set(
-    started.flatMap(({ end, offsets }) => [end, ...offsets.map(({ minutes }) => end + minutes)]),
+  const boundaries = new Set(
+    service.runs.flatMap(({ start, end, offsets }) =>
+      [start, end, ...offsets.map(({ minutes }) => end + minutes)].map((minute) =>
+        Math.min(minute, dayEnd),
+      ),
+    ),
   );
   const current = await decide(now, dishes);
   let stopped = dishes.filter(({ key }) => current.get(key)?.stopped === true);
-  const earlier = [...new Set([now, ...stopMinutes, ...started.map(({ start }) => start)])]
+  const earlier = [...new Set([now, ...boundaries])]
     .filter((minute) => minute <= now)
     .sort((a, b) => b - a);
   for (const minute of earlier) {
@@ -188,7 +199,7 @@ export async function dishStopTimes<Key>(
       stops.set(key, { stopsAt: minute, route: decisions.get(key)!.route });
   }
   let pending = dishes.filter(({ key }) => current.get(key)?.stopped !== true);
-  for (const minute of [...stopMinutes].filter((m) => m > now).sort((a, b) => a - b)) {
+  for (const minute of [...boundaries].filter((m) => m > now).sort((a, b) => a - b)) {
     if (pending.length === 0) break;
     for (const [key, { stopped: isStopped, route }] of await decide(minute, pending))
       if (isStopped) stops.set(key, { stopsAt: minute, route });

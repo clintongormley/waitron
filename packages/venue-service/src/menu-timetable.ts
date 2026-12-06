@@ -317,6 +317,7 @@ export async function resolveDepartmentService(
       ? {
           departmentId,
           minute: moment.minute,
+          dayEnd: context.endMinute,
           runs: runs.map((run) => {
             const period = periods.find(({ id }) => id === run.periodId)!;
             const span = rangeSpanInDay(run, context);

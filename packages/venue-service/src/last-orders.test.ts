@@ -5,7 +5,7 @@ import {
   type Transaction,
   withTransaction,
 } from "@waitron/db";
-import { seedActivityActor } from "@waitron/db/testing/seed.js";
+import { seedActivityActor, seedBusinessDay } from "@waitron/db/testing/seed.js";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { eq } from "drizzle-orm";
 import { expect, it } from "vitest";
@@ -45,8 +45,12 @@ async function mealtimes(tx: Transaction) {
   await setRoutingCell(tx, address, { kind: "station", stationId: bar!.id }, [
     { periodId: lunch, target: { kind: "station", stationId: kitchen!.id } },
   ]);
+  let makersAsked = 0;
   return {
     ...venue,
+    get makersAsked() {
+      return makersAsked;
+    },
     departmentId,
     address,
     lunch,
@@ -79,9 +83,16 @@ async function mealtimes(tx: Transaction) {
         { key: "dessert", productId: venue.sirloin },
         { key: "toast", productId: venue.bravas },
       ].map((dish) => ({ ...dish, menuId: venue.lunch }));
-      const stops = await dishStopTimes(service.lastOrders, venue.zoneId, dishes, () =>
-        routingAt(tx, at),
-      );
+      const stops = await dishStopTimes(service.lastOrders, venue.zoneId, dishes, async () => {
+        const resolver = await routingAt(tx, at);
+        return {
+          ...resolver,
+          makers: (...asked: Parameters<typeof resolver.makers>) => {
+            makersAsked += 1;
+            return resolver.makers(...asked);
+          },
+        };
+      });
       return Object.fromEntries(
         [...stops].map(([key, { stopsAt, route }]) => [
           key,
@@ -251,9 +262,10 @@ it("gives each dish of the worked example its stop and the station it then asks"
       dessert: { after: 90, route: bar },
       toast: { after: 90, route: bar },
     });
+    expect(v.makersAsked).toBe(2);
   }));
 
-it("gives no stop to a dish the next period sells", () =>
+it("stops a dish the next period sells only when that period ends", () =>
   withTransaction(suite.db, async (tx) => {
     const v = await mealtimes(tx);
     await workedExample(v, tx);
@@ -262,8 +274,8 @@ it("gives no stop to a dish the next period sells", () =>
       { periodId: v.dinner, startsAt: "15:00", endsAt: "18:00" },
     ]);
     expect((await v.stops(new Date("2026-10-05T14:30:00+02:00"))).toast).toEqual({
-      after: null,
-      route: null,
+      after: 210,
+      route: { kind: "station", stationId: v.bar },
     });
   }));
 
@@ -325,5 +337,37 @@ it("gives a later block of the same period its own stop, not an earlier block's"
     expect((await v.stops(new Date("2026-10-05T18:50:00+02:00"))).main).toEqual({
       after: -5,
       route: kitchen,
+    });
+  }));
+
+it("stops a dish when a later period that does not sell it starts before its stand-in's cutoff", () =>
+  withTransaction(suite.db, async (tx) => {
+    const v = await mealtimes(tx);
+    await workedExample(v, tx);
+    const kitchen = { kind: "station", stationId: v.kitchen } as const;
+    await setRoutingCell(tx, v.address, { kind: "station", stationId: v.bar }, [
+      { periodId: v.lunch, target: kitchen },
+      { periodId: v.dinner, target: kitchen },
+    ]);
+    await updateMenuPeriod(tx, v.dinner, { menuId: v.brunch });
+    await v.open([
+      { periodId: v.lunch, startsAt: "12:00", endsAt: "15:00" },
+      { periodId: v.dinner, startsAt: "15:30", endsAt: "18:00" },
+    ]);
+    expect((await v.stops(new Date("2026-10-05T14:30:00+02:00"))).dessert).toEqual({
+      after: 60,
+      route: kitchen,
+    });
+  }));
+
+it("stops a dish whose station goes on past the changeover when the business day ends", () =>
+  withTransaction(suite.db, async (tx) => {
+    const v = await mealtimes(tx);
+    await seedBusinessDay(tx, { dayCutover: "05:00:00" });
+    await workedExample(v, tx);
+    await v.open([{ periodId: v.lunch, startsAt: "20:00", endsAt: "05:00" }]);
+    expect((await v.stops(new Date("2026-10-06T04:55:00+02:00"))).dessert).toEqual({
+      after: 5,
+      route: { kind: "station", stationId: v.bar },
     });
   }));
