@@ -125,13 +125,13 @@ function categoryFigures() {
   });
 }
 
-/** §1's table at the counter: the four dishes, the €22.00 deposit and €49.50 paid; the bill and
- * the table's ticket. */
+/** §1's table at the counter: the four dishes, the €22.00 deposit and €49.50 paid; the bill, the
+ * deposit and the table's ticket. */
 async function exampleAtCounter() {
   const billId = await placedAtCounter("Burger", "Salad", "Bottle of wine", "Bottle of wine");
-  await advance(billId, "22.00");
+  const advanceId = await advance(billId, "22.00");
   await payRest(billId, "49.50");
-  return { billId, saleId: await restId(billId) };
+  return { billId, advanceId, saleId: await restId(billId) };
 }
 
 describe("Find a bill's Bills tab after Give money back, with and without a deposit", () => {
@@ -180,6 +180,15 @@ describe("Find a bill's Bills tab after Give money back, with and without a depo
         const { billId, saleId } = await exampleAtCounter();
         const { invoiceSaleId } = await makeFullInvoice(venue().app, adminCookie, saleId);
         await giveBack(invoiceSaleId, "55.00", "cash", adminCookie);
+        return billId;
+      },
+      ["71.50", "16.50", "0.00"],
+    ],
+    [
+      "§1's example, €55.00 back",
+      async () => {
+        const { billId, saleId } = await exampleAtCounter();
+        await giveBack(saleId, "55.00");
         return billId;
       },
       ["71.50", "16.50", "0.00"],
@@ -356,27 +365,8 @@ describe("a full invoice made from the table's ticket after Give money back", ()
 });
 
 describe("§1's example, €55.00 given back on the table's ticket", () => {
-  it("Find a bill's Bills tab reads a counter bill as €16.50 kept of its €71.50, owing nothing, what its Pay window reads as received", async () => {
-    const billId = await placedAtCounter("Burger", "Salad", "Bottle of wine", "Bottle of wine");
-    await advance(billId, "22.00");
-    await payRest(billId, "49.50");
-    await giveBack(await restId(billId), "55.00");
-
-    const row = await inTx(venue(), (tx) => readFindBill(tx, billId));
-    const balance = await inTx(venue(), (tx) => readBillBalance(tx, billId));
-    expect([row.total, row.paid, row.stillOwed, balance.received]).toEqual([
-      "71.50",
-      "16.50",
-      "0.00",
-      "16.50",
-    ]);
-  });
-
   it("Find a bill's Bills tab lists the deposit under the table's ticket only, never as a row of its own", async () => {
-    const billId = await placedAtCounter("Burger", "Salad", "Bottle of wine", "Bottle of wine");
-    const advanceId = await advance(billId, "22.00");
-    await payRest(billId, "49.50");
-    const saleId = await restId(billId);
+    const { billId, advanceId, saleId } = await exampleAtCounter();
     await giveBack(saleId, "55.00");
 
     const listed = await inTx(venue(), async (tx) => {
@@ -396,10 +386,8 @@ describe("§1's example, €55.00 given back on the table's ticket", () => {
   });
 
   it("Find a bill reads the money given back on a bill's ticket from the ticket's corrections by index, never through every refund", async () => {
-    const billId = await placedAtCounter("Burger", "Salad", "Bottle of wine", "Bottle of wine");
-    await advance(billId, "22.00");
-    await payRest(billId, "49.50");
-    await giveBack(await restId(billId), "55.00");
+    const { billId, saleId } = await exampleAtCounter();
+    await giveBack(saleId, "55.00");
 
     const plans = await inTx(venue(), async (tx) => {
       const execute = vi.spyOn(tx, "execute");
