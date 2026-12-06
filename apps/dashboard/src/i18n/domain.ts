@@ -1,5 +1,16 @@
-import { BUILT_IN_ROLE_NAMES, PERSON_STATUS_NAMES } from "@waitron/shared";
-import { currentLocale, resolveNameTable, type NameTable } from "@waitron/dashboard-kit";
+import {
+  BUILT_IN_ROLE_NAMES,
+  PERSON_STATUS_NAMES,
+  type AllergenCode,
+  type Kind,
+  type RegionalStaffText,
+} from "@waitron/shared";
+import {
+  currentLocale,
+  pickLocale,
+  resolveNameTable,
+  type NameTable,
+} from "@waitron/dashboard-kit";
 import type { AccessRole } from "../api/staff-api.js";
 import type { PersonRole } from "../api/account-api.js";
 import type { Printer } from "../api/printing-api.js";
@@ -54,6 +65,40 @@ const ALLERGEN_KIND_NAMES: NameTable = {
   pistachios: { en: "Pistachios", es: "Pistachos" },
   macadamia: { en: "Macadamia or Queensland nuts", es: "Nueces macadamia o nueces de Australia" },
 };
+
+const REGIONAL_ALLERGEN_NAMES: Record<string, RegionalStaffText> = {
+  gluten: { "ca-ES": "Cereals amb gluten" },
+  crustaceans: { "ca-ES": "Crustacis" },
+  eggs: { "ca-ES": "Ous" },
+  fish: { "ca-ES": "Peix" },
+  peanuts: { "ca-ES": "Cacauets" },
+  soybeans: { "ca-ES": "Soja" },
+  milk: { "ca-ES": "Llet" },
+  nuts: { "ca-ES": "Fruita seca de clofolla", "ca-ES-valencia": "Fruits de corfa" },
+  celery: { "ca-ES": "Api" },
+  mustard: { "ca-ES": "Mostassa" },
+  sesame: { "ca-ES": "Grans de sèsam" },
+  sulphites: { "ca-ES": "Diòxid de sofre i sulfits" },
+  lupin: { "ca-ES": "Tramussos" },
+  molluscs: { "ca-ES": "Mol·luscs", "ca-ES-valencia": "Mol·luscos" },
+  wheat: { "ca-ES": "Blat" },
+  rye: { "ca-ES": "Sègol" },
+  barley: { "ca-ES": "Ordi" },
+  oats: { "ca-ES": "Civada", "ca-ES-valencia": "Avena" },
+  spelt: { "ca-ES": "Espelta" },
+  kamut: { "ca-ES": "Blat khorasan" },
+  almonds: { "ca-ES": "Ametlles", "ca-ES-valencia": "Ametles" },
+  hazelnuts: { "ca-ES": "Avellanes" },
+  walnuts: { "ca-ES": "Nous", "ca-ES-valencia": "Anous" },
+  cashews: { "ca-ES": "Anacards" },
+  pecans: { "ca-ES": "Pacanes" },
+  brazil_nuts: { "ca-ES": "Nous del Brasil", "ca-ES-valencia": "Anous del Brasil" },
+  pistachios: { "ca-ES": "Festucs", "ca-ES-valencia": "Pistatxos" },
+  macadamia: {
+    "ca-ES": "Nous de macadàmia o d’Austràlia",
+    "ca-ES-valencia": "Anous de macadàmia o d’Austràlia",
+  },
+} satisfies Record<AllergenCode | Kind, RegionalStaffText>;
 
 const BREACH_KIND_NAMES: NameTable = {
   rest_too_short: {
@@ -219,12 +264,17 @@ export function allergenStateName(value: string, locale: string = currentLocale(
   return resolveNameTable(ALLERGEN_STATE_NAMES, value, locale);
 }
 
+function localizedAllergenName(names: NameTable, code: string, locale: string): string {
+  if (!Object.hasOwn(names, code)) return code;
+  return pickLocale({ ...names[code]!, ...REGIONAL_ALLERGEN_NAMES[code] }, locale);
+}
+
 export function allergenName(code: string, locale: string = currentLocale()): string {
-  return resolveNameTable(ALLERGEN_NAMES, code, locale);
+  return localizedAllergenName(ALLERGEN_NAMES, code, locale);
 }
 
 export function allergenKindName(kind: string, locale: string = currentLocale()): string {
-  return resolveNameTable(ALLERGEN_KIND_NAMES, kind, locale);
+  return localizedAllergenName(ALLERGEN_KIND_NAMES, kind, locale);
 }
 
 export function allergenLabel(

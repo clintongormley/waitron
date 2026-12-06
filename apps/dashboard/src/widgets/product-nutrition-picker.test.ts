@@ -75,6 +75,19 @@ async function click(el: ProductNutritionPicker, choice: string) {
   await el.updateComplete;
 }
 
+it.each([
+  ["ca-ES", "Ametlles"],
+  ["ca-ES-valencia", "Ametles"],
+])("shows the product's allergen and selected nut labels in %s", async (locale, almonds) => {
+  setLocale(locale);
+  const { el } = await mount({
+    allergens: { nuts: { kinds: ["almonds"] } },
+    dietaryDeclarations: [],
+  });
+  expect(chip(el, "allergen-milk").textContent?.trim()).toBe("Llet");
+  expect(chip(el, "kind-nuts-almonds").textContent?.trim()).toBe(almonds);
+});
+
 it("distinguishes untouched allergens from explicit None and emits only the edited field", async () => {
   const { el, changes } = await mount();
   expect(chip(el, "none").getAttribute("aria-pressed")).toBe("false");
