@@ -1019,7 +1019,6 @@ export class ImageLibrary extends LitElement {
     if (refusedField && !checked.get(refusal.field))
       errors.set(refusal.field, codeMessage(refusal.code));
     const fileError = errors.get("file") ?? "";
-    const marked = [...errors.values()].some(Boolean);
     const reloadFailure = this.reloadFailure;
     const bottom = bottomMessage(
       refusal && !refusedField ? `${t("image.save_error")} ${codeMessage(refusal.code)}` : null,
@@ -1030,7 +1029,6 @@ export class ImageLibrary extends LitElement {
               : codeMessage(reloadFailure)
           }`
         : null,
-      marked ? t("image.fix_fields") : null,
     );
     const image = editor.image;
     const preview = liveMediaImage(image.filename, "square");

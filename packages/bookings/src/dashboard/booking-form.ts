@@ -428,7 +428,6 @@ export class BookingForm extends LitElement {
             .error=${this.#feedback.message(
               { request: this.error, ...errors, tableId: tableError },
               fields,
-              t("booking.fix_fields"),
             )}
           >
             <wt-button

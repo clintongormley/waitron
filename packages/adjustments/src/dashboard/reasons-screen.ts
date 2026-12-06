@@ -22,7 +22,6 @@ import {
   ContentLanguageController,
   currentContentLanguages,
   FormFeedback,
-  bottomMessage,
   draftScopeFor,
   rowActivateStyles,
   saveActionState,
@@ -1062,10 +1061,6 @@ export class AdjustmentReasonsScreen extends LitElement {
     );
     const errors: LimitErrors = { ...refused, ...own };
     const value = this.#limitValue();
-    const bottom = bottomMessage(
-      this.limitError ?? null,
-      Object.keys(errors).length > 0 ? t("adjustments.fix_fields") : null,
-    );
     return html`<div class="limit-fields">
         <wt-price-input
           name="maxBillComp"
@@ -1092,7 +1087,7 @@ export class AdjustmentReasonsScreen extends LitElement {
             >${t("adjustments.limit.hint")}</wt-help-tooltip
           ></wt-price-input
         >
-        <wt-form-actions .error=${bottom}
+        <wt-form-actions .error=${this.limitError ?? ""}
           ><wt-button
             variant=${saveActionState(this.#limitScope).variant}
             slot="start"
@@ -1375,10 +1370,6 @@ export class AdjustmentReasonsScreen extends LitElement {
     const checked = this.#reasonFeedback.validation(this.#check());
     const errors = { ...this.#reasonFeedback.remaining(this.refusedFields), ...checked };
     const invalid = Object.keys(checked).length > 0;
-    const bottom = bottomMessage(
-      this.editorError ?? null,
-      Object.keys(errors).length > 0 ? t("adjustments.fix_fields") : null,
-    );
     return keyed(
       editor,
       html`<wt-modal
@@ -1397,7 +1388,7 @@ export class AdjustmentReasonsScreen extends LitElement {
         }}
       >
         <div class="form">${this.#reasonForm(errors)}</div>
-        <wt-form-actions slot="footer" .error=${bottom}
+        <wt-form-actions slot="footer" .error=${this.editorError ?? ""}
           ><wt-button
             slot="cancel"
             variant="secondary"

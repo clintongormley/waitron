@@ -263,8 +263,6 @@ function button(el: AdjustmentReasonsScreen, test: string): HTMLElement & { disa
   return find(el, `[data-test="${test}"]`) as HTMLElement & { disabled: boolean };
 }
 
-const FIX_FIELDS = "Correct the highlighted fields to continue.";
-
 /** The help-mode bubble a field holds in its help slot. */
 function helpTip(el: AdjustmentReasonsScreen, name: string): HTMLElement {
   const tip = field(el, name).querySelector<HTMLElement>(":scope > wt-help-tooltip");
@@ -1403,7 +1401,7 @@ describe("the editor", () => {
       await press(el, "save-editor");
       expect(besideField(el, under)).toBe(message);
       expect(besideField(el, under === "kind" ? "noteRequired" : "kind")).toBe("");
-      expect(await bottom(el)).toBe(FIX_FIELDS);
+      expect(await bottom(el)).toBe("");
       expect(button(el, "save-editor").disabled).toBe(false);
     },
   );
@@ -1532,7 +1530,7 @@ describe("the editor", () => {
     });
   });
 
-  it("explains an invalid submission beside each field and in one message above Save, keeping the values", async () => {
+  it("explains an invalid submission beside each field, keeping the values", async () => {
     const api = fakeApi();
     const el = await mount(api);
     await press(el, "add-comp");
@@ -1548,7 +1546,7 @@ describe("the editor", () => {
       maxPercent: "Enter a percentage above 0 and up to 100, with at most two decimals.",
       maxAmount: "Enter an amount above 0 with at most two decimals, such as 30.00.",
     };
-    expect(await bottom(el)).toBe(FIX_FIELDS);
+    expect(await bottom(el)).toBe("");
     for (const [key, message] of Object.entries(expected)) {
       expect(besideField(el, key), key).toBe(message);
     }
@@ -1584,7 +1582,7 @@ describe("the editor", () => {
       await type(el, input, ` ${"a".repeat(501)} `);
       await press(el, "save-editor");
       expect(besideField(el, shownBeside)).toBe(message);
-      expect(await bottom(el)).toBe(t("adjustments.fix_fields"));
+      expect(await bottom(el)).toBe("");
       expect(button(el, "save-editor").disabled).toBe(true);
       expect(api.updateReason).not.toHaveBeenCalled();
       await type(el, input, ` ${"a".repeat(500)} `);
@@ -1659,7 +1657,7 @@ describe("the editor", () => {
     expect(api.createReason).toHaveBeenCalledTimes(1);
   });
 
-  it("puts the server's refusal of a field beside that field, and says so above Save", async () => {
+  it("puts the server's refusal of a field beside that field", async () => {
     const el = await mount(
       fakeApi({
         updateReason: vi.fn().mockRejectedValue({
@@ -1673,7 +1671,7 @@ describe("the editor", () => {
     await press(el, "save-editor");
     const message = "Enter a percentage above 0 and up to 100, with at most two decimals.";
     expect(besideField(el, "maxPercent")).toBe(message);
-    expect(await bottom(el)).toBe(FIX_FIELDS);
+    expect(await bottom(el)).toBe("");
     expect(modal(el)).not.toBeNull();
   });
 
@@ -1693,7 +1691,7 @@ describe("the editor", () => {
     await type(el, "name", "Edited complaint");
     await press(el, "save-editor");
     expect(besideField(el, fieldName)).toBe(message);
-    expect(await bottom(el)).toBe(FIX_FIELDS);
+    expect(await bottom(el)).toBe("");
     expect(button(el, "save-editor").disabled).toBe(false);
   });
 
@@ -1718,7 +1716,7 @@ describe("the editor", () => {
       await type(el, "name", "Edited complaint");
       await press(el, "save-editor");
       expect(besideField(el, fieldName)).toBe(message);
-      expect(await bottom(el)).toBe(t("adjustments.fix_fields"));
+      expect(await bottom(el)).toBe("");
     },
   );
 
@@ -1736,7 +1734,7 @@ describe("the editor", () => {
     await toggleAction(el, "comp");
     await press(el, "save-editor");
     expect(besideField(el, "name")).toBe("Another reason already has this name");
-    expect(await bottom(el)).toBe(FIX_FIELDS);
+    expect(await bottom(el)).toBe("");
     expect(button(el, "save-editor").disabled).toBe(false);
     expect(modal(el)).not.toBeNull();
   });
@@ -1877,7 +1875,7 @@ describe("the editor's messages", () => {
     expect(el.shadowRoot!.querySelector("wt-form-error-summary")).toBeNull();
   });
 
-  it("marks the fields on a failed press, says so above Save, focuses the first and holds Save", async () => {
+  it("marks the fields on a failed press, focuses the first and holds Save", async () => {
     const el = await mount(fakeApi());
     await press(el, "add-comp");
     await type(el, "names-en", "Birthday guest");
@@ -1886,7 +1884,7 @@ describe("the editor's messages", () => {
     expect(besideField(el, "name")).toBe("Enter a name.");
     expect(besideField(el, "actions")).toBe("Choose at least one action.");
     expect(actionBox(el, "comp").getAttribute("aria-invalid")).toBe("true");
-    expect(await bottom(el)).toBe(FIX_FIELDS);
+    expect(await bottom(el)).toBe("");
     expect(el.shadowRoot!.activeElement).toBe(field(el, "name"));
     expect(button(el, "save-editor").disabled).toBe(true);
     expect(el.shadowRoot!.querySelector("wt-form-error-summary")).toBeNull();
@@ -1910,7 +1908,7 @@ describe("the editor's messages", () => {
     await press(el, "save-editor");
     await type(el, "name", "Birthday");
     expect(besideField(el, "name")).toBe("");
-    expect(await bottom(el)).toBe(FIX_FIELDS);
+    expect(await bottom(el)).toBe("");
     expect(button(el, "save-editor").disabled).toBe(true);
     await toggleAction(el, "comp");
     expect(besideField(el, "actions")).toBe("");
@@ -1922,7 +1920,7 @@ describe("the editor's messages", () => {
     expect(besideField(el, "maxPercent")).toBe(
       "Enter a percentage above 0 and up to 100, with at most two decimals.",
     );
-    expect(await bottom(el)).toBe(FIX_FIELDS);
+    expect(await bottom(el)).toBe("");
     expect(button(el, "save-editor").disabled).toBe(true);
     await type(el, "maxPercent", "100");
     expect(button(el, "save-editor").disabled).toBe(false);
@@ -1957,7 +1955,7 @@ describe("the editor's messages", () => {
     expect(besideField(el, "maxPercent")).toBe(
       "Enter a percentage above 0 and up to 100, with at most two decimals.",
     );
-    expect(await bottom(el)).toBe(FIX_FIELDS);
+    expect(await bottom(el)).toBe("");
   });
 
   it("marks every name in the languages when the server refuses the names", async () => {
@@ -1991,9 +1989,9 @@ describe("the editor's messages", () => {
       expect(besideField(el, key), key).toBe("");
     }
     await type(el, "name", "");
-    expect(await bottom(el)).toBe(`Request unsuccessful, please try again. ${FIX_FIELDS}`);
+    expect(await bottom(el)).toBe("Request unsuccessful, please try again.");
     await press(el, "save-editor");
-    expect(await bottom(el)).toBe(FIX_FIELDS);
+    expect(await bottom(el)).toBe("");
     await type(el, "name", "Complaint corrected");
     await press(el, "save-editor");
     expect(api.updateReason).toHaveBeenCalledTimes(2);
@@ -2022,13 +2020,14 @@ describe("the editor's messages", () => {
     expect(await bottom(el)).toBe("");
   });
 
-  it("says it in Spanish when the dashboard does", async () => {
+  it("marks a field in Spanish when the dashboard does", async () => {
     setLocale("es");
     const el = await mount(fakeApi());
     await press(el, "add-comp");
     await type(el, "names-en", "Birthday guest");
     await press(el, "save-editor");
-    expect(await bottom(el)).toBe(ES["adjustments.fix_fields"]);
+    expect(besideField(el, "name")).toBe(ES["adjustments.error.name"]);
+    expect(await bottom(el)).toBe("");
   });
 });
 
@@ -2543,7 +2542,7 @@ describe("the bill comp limit", () => {
   });
 
   it.each(["12.345", "abc", "-5", "1e2", "1234567890"])(
-    "refuses %j beside the field and above Save, focuses it, and holds Save until it is fixed",
+    "refuses %j beside the field, focuses it, and holds Save until it is fixed",
     async (typed) => {
       const api = withLimit(null);
       const el = await mount(api);
@@ -2551,7 +2550,7 @@ describe("the bill comp limit", () => {
       await press(el, "save-limit");
       expect(api.saveSettings).not.toHaveBeenCalled();
       expect(besideField(el, "maxBillComp")).toBe(LIMIT_INVALID);
-      expect(limitBottom(el)).toBe(FIX_FIELDS);
+      expect(limitBottom(el)).toBe("");
       expect(el.shadowRoot!.activeElement).toBe(limit(el));
       expect(button(el, "save-limit").disabled).toBe(true);
       expect(limit(el).value).toBe(typed);
@@ -2578,7 +2577,7 @@ describe("the bill comp limit", () => {
       await type(el, "maxBillComp", "20");
       await press(el, "save-limit");
       expect(besideField(el, named)).toBe(message);
-      expect(limitBottom(el)).toBe(FIX_FIELDS);
+      expect(limitBottom(el)).toBe("");
       expect(el.shadowRoot!.activeElement).toBe(field(el, named));
       expect(button(el, "save-limit").disabled).toBe(false);
       expect(saved(el)).toBe("");
@@ -2587,7 +2586,7 @@ describe("the bill comp limit", () => {
       expect(limitBottom(el)).toBe("");
       await press(el, "save-limit");
       expect(besideField(el, named)).toBe(message);
-      expect(limitBottom(el)).toBe(FIX_FIELDS);
+      expect(limitBottom(el)).toBe("");
     },
   );
 

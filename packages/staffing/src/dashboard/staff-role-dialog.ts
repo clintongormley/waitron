@@ -317,8 +317,6 @@ export class StaffRoleDialog extends LitElement {
         tf("staffing.role.people_not_saved", { reason: codeMessage(this.holdersRefusal.code) }),
       );
     if (this.refusal && !this.refused(this.refusal)) messages.push(codeMessage(this.refusal.code));
-    if ((["name", "colour", "people", "worksIn"] as const).some((field) => this.fieldError(field)))
-      messages.push(t("staffing.role.fix_fields"));
     if (messages.length < 2) return messages.join("");
     return messages.map((message) => (/[.!?]$/.test(message) ? message : `${message}.`)).join(" ");
   }

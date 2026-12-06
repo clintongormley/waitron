@@ -981,7 +981,7 @@ describe("putting a case right", () => {
     );
     expect(
       (details.querySelector("wt-form-actions") as HTMLElement & { error: string }).error,
-    ).toBe("Correct the field marked above.");
+    ).toBe("");
     (details.querySelector("[data-test=stop]") as HTMLElement).click();
     await vi.waitFor(() => expect(details).toHaveProperty("open", false));
     expect(remedyCalls(request)).toHaveLength(0);
@@ -999,7 +999,7 @@ describe("putting a case right", () => {
     );
     expect(
       (details.querySelector("wt-form-actions") as HTMLElement & { error: string }).error,
-    ).toBe("Correct the field marked above.");
+    ).toBe("");
     expect(remedyCalls(request)).toHaveLength(0);
   });
 
@@ -1531,7 +1531,7 @@ describe("replacing a simplified invoice AEAT refused for a future date", () => 
     await userEvent.click(action(details));
     await screen.updateComplete;
     expect(dateField(details).error).toBe("Choose a day no later than today.");
-    expect(bottomMessage(details)).toBe("Correct the field marked above.");
+    expect(bottomMessage(details)).toBe("");
     expect(action(details).disabled).toBe(true);
     await vi.waitFor(() =>
       expect(focused()).toBe(dateField(details).shadowRoot!.querySelector("input")),
@@ -1681,7 +1681,7 @@ describe("replacing a simplified invoice AEAT refused for a future date", () => 
     await vi.waitFor(() =>
       expect(dateField(details).error).toBe(t("fiscal_filing.refused.operation_date")),
     );
-    expect(bottomMessage(details)).toBe("Correct the field marked above.");
+    expect(bottomMessage(details)).toBe("");
     expect(action(details).disabled).toBe(false);
   });
 

@@ -126,7 +126,6 @@ const en = {
   "aeat_certificate.dialog.hide_passphrase": "Hide certificate passphrase",
   "aeat_certificate.dialog.passphrase_shown": "Passphrase shown",
   "aeat_certificate.dialog.passphrase_hidden": "Passphrase hidden",
-  "aeat_certificate.dialog.fix_fields": "Correct the highlighted fields to continue.",
   "aeat_certificate.dialog.cancel": "Cancel",
   "aeat_certificate.dialog.save": "Save",
   "aeat_certificate.dialog.busy": "Checking with AEAT…",
@@ -268,7 +267,6 @@ const en = {
   "fiscal_filing.put_right.description_too_long": "Keep the description to 500 characters.",
   "fiscal_filing.put_right.description_control":
     "Remove the invisible character AEAT does not accept; it may have come with pasted text.",
-  "fiscal_filing.put_right.fix_fields": "Correct the field marked above.",
   "fiscal_filing.put_right.send": "Send the correction",
   "fiscal_filing.put_right.sending": "Sending…",
   "fiscal_filing.put_right.stop": "Stop",
@@ -549,7 +547,6 @@ const es: Record<AeatCertificateKey, string> = {
   "aeat_certificate.dialog.hide_passphrase": "Ocultar la contraseña del certificado",
   "aeat_certificate.dialog.passphrase_shown": "Contraseña visible",
   "aeat_certificate.dialog.passphrase_hidden": "Contraseña oculta",
-  "aeat_certificate.dialog.fix_fields": "Corrige los campos marcados para continuar.",
   "aeat_certificate.dialog.cancel": "Cancelar",
   "aeat_certificate.dialog.save": "Guardar",
   "aeat_certificate.dialog.busy": "Comprobando con la AEAT…",
@@ -692,7 +689,6 @@ const es: Record<AeatCertificateKey, string> = {
     "La descripción no puede pasar de 500 caracteres.",
   "fiscal_filing.put_right.description_control":
     "Quita el carácter invisible que la AEAT no acepta; puede haber venido con un texto pegado.",
-  "fiscal_filing.put_right.fix_fields": "Corrige el campo marcado arriba.",
   "fiscal_filing.put_right.send": "Enviar la subsanación",
   "fiscal_filing.put_right.sending": "Enviando…",
   "fiscal_filing.put_right.stop": "Parar",

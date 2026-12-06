@@ -278,7 +278,7 @@ describe("stripe-connect-form", () => {
     expect(connectDisabled(el)).toBe(false);
   });
 
-  it("on an invalid press marks the key, says so above Connect, focuses the key and disables Connect", async () => {
+  it("on an invalid press marks the key, focuses the key and disables Connect", async () => {
     const request = vi.fn() as unknown as DashboardRequest;
     const { el } = await mountWidget<StripeConnectForm>("stripe-connect-form", { request });
 
@@ -287,7 +287,7 @@ describe("stripe-connect-form", () => {
 
     expect(request).not.toHaveBeenCalled();
     expect(fieldError(el, "secret-key")).toBe(t("payments.stripe.secret_key_required"));
-    expect(await bottomOf(el)).toBe(t("payments.stripe.fix_fields"));
+    expect(await bottomOf(el)).toBe("");
     expect(connectDisabled(el)).toBe(true);
     await vi.waitFor(() => expect(focused(el, "secret-key")).toBe(true));
     expect((q(el, "[data-test=webhook-secret]") as unknown as { value: string }).value).toBe(
@@ -308,7 +308,7 @@ describe("stripe-connect-form", () => {
 
     await setInput(el, "secret-key", " ");
     expect(fieldError(el, "secret-key")).toBe(t("payments.stripe.secret_key_required"));
-    expect(await bottomOf(el)).toBe(t("payments.stripe.fix_fields"));
+    expect(await bottomOf(el)).toBe("");
     expect(connectDisabled(el)).toBe(true);
   });
 
@@ -365,7 +365,7 @@ describe("stripe-connect-form", () => {
     expect(await bottomOf(el)).toBe("");
   });
 
-  it("says a refusal and the generic sentence together when the key then breaks", async () => {
+  it("keeps the request refusal when the key then breaks", async () => {
     registerCodeMessages({
       "payment.provider_unknown": {
         en: "Stripe connect copy for this test",
@@ -381,9 +381,7 @@ describe("stripe-connect-form", () => {
     await connect(el);
     await setInput(el, "secret-key", "");
 
-    expect(await bottomOf(el)).toBe(
-      `Stripe connect copy for this test ${t("payments.stripe.fix_fields")}`,
-    );
+    expect(await bottomOf(el)).toBe("Stripe connect copy for this test");
     expect(connectDisabled(el)).toBe(true);
   });
 

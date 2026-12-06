@@ -601,9 +601,7 @@ describe("sumup-add-reader", () => {
 
       await fillAndPair(el);
       await setInput(el, "pairing-code", "");
-      expect(await bottomOf(el)).toBe(
-        `${t("payments.sumup.pairing_failed")} ${t("payments.sumup.fix_fields")}`,
-      );
+      expect(await bottomOf(el)).toBe(t("payments.sumup.pairing_failed"));
       expect(pairDisabled(el)).toBe(true);
 
       await setInput(el, "pairing-code", "EFGH5678");
@@ -1029,7 +1027,7 @@ describe("sumup-add-reader", () => {
     expect(pairDisabled(el)).toBe(false);
   });
 
-  it("on an invalid press marks the fields, says so above Pair, focuses the first and disables Pair", async () => {
+  it("on an invalid press marks the fields, focuses the first and disables Pair", async () => {
     const request = stubRequest({});
     const { el } = await mountWidget<SumUpAddReader>("sumup-add-reader", { request });
 
@@ -1039,7 +1037,7 @@ describe("sumup-add-reader", () => {
     expect(request).not.toHaveBeenCalled();
     expect(fieldError(el, "reader-name")).toBe(t("payments.sumup.reader_name_required"));
     expect(fieldError(el, "pairing-code")).toBe("");
-    expect(await bottomOf(el)).toBe(t("payments.sumup.fix_fields"));
+    expect(await bottomOf(el)).toBe("");
     expect(pairDisabled(el)).toBe(true);
     await vi.waitFor(() => expect(focused(el, "reader-name")).toBe(true));
     expect((q(el, "[data-test=pairing-code]") as unknown as { value: string }).value).toBe(

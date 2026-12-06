@@ -139,6 +139,7 @@ it("marks missing fields after an invalid attempt, then lets a server refusal re
   expect(field("endsAt").error).toBeTruthy();
   await vi.waitFor(() => expect(el.shadowRoot!.activeElement).toBe(field("area")));
   expect(button("save").disabled).toBe(true);
+  expect(el.shadowRoot!.querySelector("wt-form-actions")!.error).toBe("");
   await change("area", "station:kitchen");
   await change("staffRoleId", "sous");
   await change("endsAt", "17:00");
@@ -151,7 +152,7 @@ it("marks missing fields after an invalid attempt, then lets a server refusal re
   expect(button("save").disabled).toBe(false);
   expect(
     (el.shadowRoot!.querySelector("wt-form-actions")! as HTMLElement & { error: string }).error,
-  ).toBe("Correct the highlighted fields to continue.");
+  ).toBe("");
   button("save").click();
   await vi.waitFor(() => expect(el.open).toBe(false));
   expect(api.addRotaShift).toHaveBeenCalledTimes(2);
@@ -269,7 +270,7 @@ it.each([
   expect(button("save").disabled).toBe(false);
   expect(
     (el.shadowRoot!.querySelector("wt-form-actions")! as HTMLElement & { error: string }).error,
-  ).toBe("Correct the highlighted fields to continue.");
+  ).toBe("");
 });
 
 it("does not offer a hidden job role for a new assignment", async () => {
