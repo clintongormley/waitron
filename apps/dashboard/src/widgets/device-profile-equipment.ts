@@ -67,6 +67,12 @@ export const profileEquipmentStyles = css`
       overflow-wrap: anywhere;
     }
   }
+  @media (width > 768px) {
+    wt-data-table[data-test="printer-assignments"]::part(column-name)::before,
+    wt-data-table[data-test="printer-assignments"]::part(printer-job-cell)::before {
+      border-inline-end: 0;
+    }
+  }
   wt-data-table[data-test="printer-assignments"]::part(printer-job-cell) {
     padding-block: var(--wt-space-1);
     vertical-align: middle;
