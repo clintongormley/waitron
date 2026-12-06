@@ -265,6 +265,7 @@ describe("the mixed bill given back in two steps (§2.1's second row)", () => {
     };
 
     await offTheWine("50.00");
+    await sweep();
 
     expect(await backOutFiled(saleId, [advanceId])).toEqual({
       table: [{ kind: "R5 I", total: "-50.00", names: [await numberOf(saleId)] }],
