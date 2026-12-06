@@ -781,7 +781,7 @@ it("offers Remove for a set menu and removes that placement", async () => {
   expect(removes).toEqual([{ path: [], memberId: "m-daily" }]);
 });
 
-it("links a set menu's whole row and opens it once when a click moves slightly", async () => {
+it("gives a set menu one focusable link and opens it once from the Price cell", async () => {
   const el = await mount({
     menus: [{ id: "daily", name: "Daily menu", active: true, kind: "set_menu", setPrice: "14.00" }],
     nodes: [{ memberId: "m-daily", ref: { kind: "set_menu", menuId: "daily" } }],

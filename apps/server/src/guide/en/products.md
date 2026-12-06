@@ -418,7 +418,7 @@ Check **Offered on** to see which menus sell a set menu. Choose a menu name to o
 
 Open the full menu that will offer the set menu. In **Structure**, open the actions for the
 menu or section where it belongs, choose **Set menu…** and pick it.
-Select its row to open the editor. Ctrl-click (Cmd-click on a Mac) to open it in a new tab.
+Choose its row to open the editor. Ctrl-click (Cmd-click on a Mac) to open it in a new tab.
 Use **Preview** to see the placement, later edits and anything you need to fix. Publish the full
 menu to send the current set menu to the tills. Each later edit reaches the tills when you publish
 the full menu again.
