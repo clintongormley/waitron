@@ -2711,7 +2711,6 @@ export class TillApp extends LitElement {
     return true;
   }
 
-  /** A Pay locked on a send that got no answer, or on one out from another dialog. */
   #billPayLocked(open: BillPaying): boolean {
     return (
       this.#unansweredPayments.get(open.billId)?.unconfirmed === true ||
@@ -12400,6 +12399,7 @@ export class TillApp extends LitElement {
     if (now === null) return;
     if (order !== undefined && !current()) return this.#closeBillPaying();
     if (excess === null) {
+      this.#navigation.openPay(now.billId, now.surface, "payments");
       this.billPaying = { ...now, openingRefund: false, paymentsOnly: true };
       return;
     }

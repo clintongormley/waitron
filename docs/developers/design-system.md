@@ -7455,13 +7455,15 @@ from Find a bill. On a handheld, the camera also adds this step from Cash confir
 Pay panel beside a Counter order.
 Back, Escape and the camera’s Back button return to the screen beneath it with its choices intact.
 A scan removes the camera’s step before sending the equipment pick.
-**View acknowledgment** adds `/payment/refund-acknowledgment` from Pay, a guest's share, dish
+From a table bill or Counter order, **View payments** adds `/payment/payments`. **Close** or browser
+Back returns you to the bill or order.
+**View acknowledgment** adds `/payment/refund-acknowledgment` from that list, Pay, a guest's share, dish
 review, the second-card question, **Paid** after a guest's share, **Take the next**, or a Cash
 or Other card machine confirmation with its own address, once the box has sent the acknowledgment.
 The full-form confirmation in separate Counter Pay adds it from `/payment/pay`.
 When the acknowledgment adds a step, browser Back, Escape and the acknowledgment's **Back**
 return you to the screen beneath it with your choices intact and focus on **View acknowledgment**.
-While confirmation is locked on **Check again**, the acknowledgment’s **Back** closes it in place.
+While Pay is locked on **Check again**, the acknowledgment’s **Back** closes it in place.
 After a part payment at a table or in separate Counter Pay with its own address, **Paid** and
 **Take the next** add `/payment/paid`. On a handheld, **Take the next** also adds this step in
 the Pay panel beside a Counter order. Browser Back, Escape and the **Pay** button in Paid's top
