@@ -75,6 +75,11 @@ it("names the step after the paired reader, with a tick, and asks which profiles
   expect(root().querySelector("#equipment-profile-unavailable-kitchen")?.textContent).toBe(
     t("equipment_profiles.reader_unavailable"),
   );
+  await expect.element(tick("kitchen")).toHaveAccessibleName("Kitchen");
+  await expect
+    .element(tick("kitchen"))
+    .toHaveAccessibleDescription(t("equipment_profiles.reader_unavailable"));
+  await expect.element(tick("deli")).toHaveAccessibleName("Deli till");
   const buttons = [...root().querySelectorAll("wt-form-actions wt-button")];
   expect(buttons.map((button) => button.textContent?.trim())).toEqual([
     t("equipment_profiles.add_another_reader"),
@@ -155,4 +160,44 @@ it("keeps Add another reader beside Try again when the profiles fail to load", a
   expect(
     [...actions().querySelectorAll("wt-button")].map((button) => button.textContent?.trim()),
   ).toEqual([t("equipment_profiles.add_another_reader"), t("equipment_profiles.retry")]);
+  const addAnother = actions().querySelector<HTMLElement & { disabled: boolean }>(
+    "[data-test=add-another-reader]",
+  )!;
+  expect(addAnother.disabled).toBe(false);
+});
+
+it("keeps Done and Add another reader quiet and disabled while the profiles load", async () => {
+  const save = vi.fn().mockResolvedValue(undefined);
+  let release!: (value: typeof choices) => void;
+  const { el } = await mountWidget<EquipmentProfilePicker>("dashboard-equipment-profile-picker", {
+    assignment: {
+      kind: "reader",
+      name: "Terrace Solo",
+      selectEligible: true,
+      load: () => new Promise<typeof choices>((resolve) => (release = resolve)),
+      save,
+    },
+  });
+  const events: string[] = [];
+  for (const name of ["equipment-profiles-closed", "equipment-profiles-add-another"])
+    el.addEventListener(name, () => events.push(name));
+  const button = (test: string) =>
+    el.shadowRoot!.querySelector<HTMLElement & { disabled: boolean }>(`[data-test=${test}]`)!;
+  await expect
+    .poll(() => el.shadowRoot!.querySelector("[role=status]")?.textContent)
+    .toBe(t("equipment_profiles.loading"));
+  expect(button("save-equipment-profiles").disabled).toBe(true);
+  expect(button("save-equipment-profiles").getAttribute("variant")).toBe("secondary");
+  expect(button("add-another-reader").disabled).toBe(true);
+  button("save-equipment-profiles").click();
+  button("add-another-reader").click();
+  await el.updateComplete;
+  expect(save).not.toHaveBeenCalled();
+  expect(events).toEqual([]);
+  expect(el.shadowRoot!.querySelector("wt-dialog")!.open).toBe(true);
+
+  release(choices);
+  await expect.poll(() => button("save-equipment-profiles").disabled).toBe(false);
+  expect(button("save-equipment-profiles").getAttribute("variant")).toBe("primary");
+  expect(button("add-another-reader").disabled).toBe(false);
 });

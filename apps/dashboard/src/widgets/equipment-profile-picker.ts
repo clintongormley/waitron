@@ -112,6 +112,10 @@ export class EquipmentProfilePicker extends LitElement {
     }
   }
 
+  get #loading(): boolean {
+    return this.choices === undefined && this.error === null;
+  }
+
   readonly #beforeClose = async (reason: LeaveReason) =>
     !this.busy &&
     (!this.#leave ||
@@ -127,7 +131,12 @@ export class EquipmentProfilePicker extends LitElement {
   /** A reader's step may finish with nothing ticked: the route only adds, so there is nothing to
    * send, and the empty ticks are committed so the unsaved-changes guard does not ask. */
   async #save(addAnother = false): Promise<void> {
-    if (this.busy || (this.selected.length === 0 && this.assignment.kind !== "reader")) return;
+    if (
+      this.busy ||
+      this.#loading ||
+      (this.selected.length === 0 && this.assignment.kind !== "reader")
+    )
+      return;
     this.error = null;
     this.busy = true;
     const submitted = this.selected;
@@ -148,6 +157,7 @@ export class EquipmentProfilePicker extends LitElement {
     const { kind, name } = this.assignment;
     const reader = kind === "reader";
     const failed = this.choices === undefined && this.error !== null;
+    const loading = this.#loading;
     const retry = html`<wt-button variant="primary" @click=${() => void this.#load()}
       >${t("equipment_profiles.retry")}</wt-button
     >`;
@@ -204,7 +214,7 @@ export class EquipmentProfilePicker extends LitElement {
             ? html`<wt-button
                 slot="cancel"
                 data-test="add-another-reader"
-                ?disabled=${this.busy}
+                ?disabled=${this.busy || loading}
                 @click=${() => void this.#save(true)}
                 >${t("equipment_profiles.add_another_reader")}</wt-button
               >`
@@ -223,7 +233,8 @@ export class EquipmentProfilePicker extends LitElement {
             : reader
               ? html`<wt-button
                   data-test="save-equipment-profiles"
-                  variant="primary"
+                  variant=${loading ? "secondary" : "primary"}
+                  ?disabled=${loading}
                   ?loading=${this.busy}
                   @click=${() => void this.#save()}
                   >${t("action.done")}</wt-button

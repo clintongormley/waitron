@@ -164,8 +164,9 @@ Si rechazas una solicitud, el agente puede volver a aparecer debajo de las demá
 Para añadir un lector, abre **Lectores de tarjetas** en **Hardware** y elige **Añadir un lector de tarjetas** junto al título.
 Elige el proveedor si se te pide y añade un lector de su lista o empareja uno nuevo.
 Si no hay ningún proveedor conectado, sigue el enlace **Conectar un proveedor de tarjetas** para configurar uno primero.
-Marca los perfiles que cobran con tarjeta en él y elige **Listo**; desmárcalos todos para dejarlo
-sin ninguno. Puedes marcar los perfiles que tengan activado **Cobra con tarjeta en un lector conectado**.
+Un lector nuevo o eliminado pregunta después qué perfiles cobran con tarjeta en él: márcalos y
+elige **Listo**; desmárcalos todos para dejarlo sin ninguno. Puedes marcar los perfiles que tengan
+activado **Cobra con tarjeta en un lector conectado**.
 
 Haz clic en la fila de un lector para editarlo. También puedes abrir un lector o un dispositivo en otra pestaña desde el menú del enlace del navegador.
 
@@ -179,6 +180,6 @@ basta acercar el teléfono.
 
 Abre **Lectores de tarjetas** en **Hardware**, busca el lector y elige **Eliminar…** en su menú. Si el proveedor lo permite, también se quita el lector de tu cuenta del proveedor; si el proveedor no lo confirma, el lector sigue en la lista, desactivado. La confirmación indica las asignaciones que se eliminan. Si hay un cobro en curso, deja que termine primero.
 
-Cuando vuelvas a añadir un lector eliminado o desactivado, si se reconoce el registro, verás «Eliminado o desactivado»: elige **Añadir**. Marca los perfiles que cobran con tarjeta en él y elige **Listo**.
+Cuando vuelvas a añadir un lector eliminado o desactivado, si se reconoce el registro, verás «Eliminado o desactivado»: elige **Añadir**.
 
 En **Otros datáfonos**, en la misma página, añade cada datáfono que no se conecta a Waitron, con su nombre y adónde van sus pagos, y elige **Guardar**.

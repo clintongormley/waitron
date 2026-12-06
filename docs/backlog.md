@@ -1214,7 +1214,9 @@ The spec assigns the [monthly shared UI sweep](superpowers/specs/2026-12-02-one-
 - **A1806. One of each, round 7: search boxes and pick-several lists** (owner, 2026-12-02). Search
   uses the shared outlined field, and closed pick-several fields show the picked names. Add products,
   the device profile pickers and scheduled declaration corrections share their tick rows. Retire the
-  unused allergen picker. Lane item;
+  unused allergen picker. Card readers' "{name} is paired" step (A1854 4b) uses those rows too, so it
+  draws a line between profiles and the browser's own box size where frame r12 has no lines and 20 px
+  boxes; whether the tick rows gain options for that look is open. Lane item;
   [spec](superpowers/specs/2026-12-02-one-of-each-ui-design.md#round-7--search-boxes-and-pick-several-lists-a1806).
 - **A1807. One of each, round 8: number, money, percentage and time entry** (owner, 2026-12-02).
   The till’s shared keypad has 1 2 3 on top and follows the selected amount on Pay. Adjustments,

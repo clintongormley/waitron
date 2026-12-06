@@ -1196,6 +1196,7 @@ describe("guided printer calibration", () => {
     expect(q(el, "[data-test=save-equipment-profiles]")!.textContent!.trim()).toBe(
       t("equipment_profiles.save"),
     );
+    expect(q(el, "[data-test=save-equipment-profiles]")).toHaveProperty("disabled", true);
     expect(q(el, "[data-test=add-another-reader]")).toBeNull();
     expect(q(el, "[data-test=leave-equipment-unassigned]")!.textContent!.trim()).toBe(
       t("equipment_profiles.leave"),
