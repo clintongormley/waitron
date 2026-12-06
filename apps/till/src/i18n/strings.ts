@@ -859,6 +859,8 @@ export const en = {
   "waiting.paid_not_handed_over": "Paid, not handed over",
   "waiting.deferred_not_handed_over": "Deferred payment, not handed over",
   "waiting.hand_over": "Handed over",
+  "waiting.note": "Note",
+  "waiting.move_station": "Move…",
   "waiting.hand_over_error": "Could not hand the order over.",
   "waiting.pay_error": "Could not open the order to take its payment.",
   // An order's dishes counted, then by where they stand
@@ -3921,6 +3923,8 @@ export const es: Record<StringKey, string> = {
   "waiting.paid_not_handed_over": "Pagado, sin entregar",
   "waiting.deferred_not_handed_over": "Pago aplazado, sin entregar",
   "waiting.hand_over": "Entregado",
+  "waiting.note": "Nota",
+  "waiting.move_station": "Mover…",
   "waiting.hand_over_error": "No se pudo entregar el pedido.",
   "waiting.pay_error": "No se pudo abrir el pedido para cobrarlo.",
   "order_counts.items": "{n} artículos",

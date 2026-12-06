@@ -159,9 +159,9 @@ export class TillCounterWaiting extends LitElement {
           ? html`<wt-button
               data-waiting-kitchen-note
               variant="secondary"
-              aria-label=${`${t("kitchen_note.title")} ${scope}`}
+              aria-label=${`${t("waiting.note")} ${scope}`}
               @click=${() => this.#emit("edit-waiting-kitchen-note", { id: order.id })}
-              >${t("kitchen_note.title")}</wt-button
+              >${t("waiting.note")}</wt-button
             >`
           : nothing
       }
@@ -186,9 +186,9 @@ export class TillCounterWaiting extends LitElement {
           ? html`<wt-button
               data-waiting-move-station
               variant="secondary"
-              aria-label=${`${t("table.move_station")} ${scope}`}
+              aria-label=${`${t("waiting.move_station")} ${scope}`}
               @click=${() => this.#emit("move-waiting-order", { id: order.id })}
-              >${t("table.move_station")}</wt-button
+              >${t("waiting.move_station")}</wt-button
             >`
           : nothing
       }

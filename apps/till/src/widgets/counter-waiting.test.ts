@@ -260,10 +260,10 @@ describe("till-counter-waiting", () => {
       });
       const row = rowOf(el, "wo-paid");
 
-      expect(buttons(row)).toEqual([t("waiting.hand_over"), t("table.move_station")]);
+      expect(buttons(row)).toEqual([t("waiting.hand_over"), t("waiting.move_station")]);
       const action = moveButton(el, "wo-paid")!;
       expect(action.getAttribute("variant")).toBe("secondary");
-      expect(action.ariaLabel).toBe(`${t("table.move_station")} #11 Ana`);
+      expect(action.ariaLabel).toBe(`${t("waiting.move_station")} #11 Ana`);
     });
 
     it("is not offered on a paid order with nothing left to move", async () => {
