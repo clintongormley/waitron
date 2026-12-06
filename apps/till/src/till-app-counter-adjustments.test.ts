@@ -2838,6 +2838,31 @@ describe("till-app: comping a stored counter order", () => {
         sheet.shadowRoot!.querySelector('[data-answer="cancel.started_no_charge"]'),
       ).not.toBeNull();
     });
+
+    it.each([
+      ["someone else changed the order", { code: "working_order.out_of_date", status: 409 }],
+      [
+        "a free dish comes back with it",
+        { code: "tab.free_item_with_dish", reason: "not_listed", status: 409 },
+      ],
+    ])(
+      "closes, saying the dish changed, when %s and the order no longer lists the dish",
+      async (_, refusal) => {
+        const order = heldOrder(5);
+        order.lines = order.lines.filter((line) => line.workingOrderLineId !== "l-1");
+        const lines = listing(5);
+        lines.lines = lines.lines.filter((line) => line.id !== "l-1");
+        const { el, getCancellation } = await refusedThen(refusal, {
+          consent: { ...counterCancellationRead(5), billRevision: 5 },
+          order,
+          lines,
+        });
+        await expect.poll(() => cancelSheet(el)).toBeNull();
+        await flush(el);
+        expect(getCancellation).toHaveBeenCalledTimes(1);
+        expect(banner(el)?.textContent).toContain(codeMessage("tab.cancel_context_changed"));
+      },
+    );
   });
 
   describe("focus once the Counter's Cancel sheet closes", () => {

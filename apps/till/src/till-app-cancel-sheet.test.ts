@@ -681,6 +681,94 @@ describe("a table's sent dish cancels in a step sheet", () => {
     expect(banner(el)?.textContent).toContain(codeMessage("tab.cancel_context_changed"));
   });
 
+  it("closes, saying the dish changed, when a free dish coming back with it leaves nothing to cancel on the dish read again", async () => {
+    const read = cancellationStubs().getCancellation;
+    let cancelledElsewhere = false;
+    const getCancellation = vi.fn(async (...args: [unknown, string]) => {
+      const one: CancellationRead = await read(...args);
+      if (!cancelledElsewhere) return one;
+      return {
+        ...one,
+        context: {
+          ...one.context,
+          components: one.context.components.map((component) => ({
+            ...component,
+            cancelledQuantity: component.quantity,
+          })),
+        },
+      };
+    });
+    const el = await tableWithSentWine({
+      getCancellation,
+      cancelItem: vi.fn(async () => {
+        cancelledElsewhere = true;
+        throw { code: "tab.free_item_with_dish", reason: "not_listed" };
+      }),
+    });
+    await openCancelSheet(el);
+    await tapInSheet(el, '[data-answer="cancel.started_charge"]');
+    await tapInSheet(el, "[data-no-reason]");
+    await expect.poll(() => getCancellation.mock.calls.length).toBe(2);
+    await flush(el);
+    expect(cancelSheet(el)).toBeNull();
+    expect(banner(el)?.textContent).toContain(codeMessage("tab.cancel_context_changed"));
+  });
+
+  it("closes, saying a free dish comes back with it, when the dish cannot be read again after that refusal", async () => {
+    const read = cancellationStubs().getCancellation;
+    let refused = false;
+    const getCancellation = vi.fn(async (...args: [unknown, string]) => {
+      if (refused) throw new Error("offline");
+      return read(...args);
+    });
+    const el = await tableWithSentWine({
+      getCancellation,
+      cancelItem: vi.fn(async () => {
+        refused = true;
+        throw { code: "tab.free_item_with_dish", reason: "not_listed" };
+      }),
+    });
+    await openCancelSheet(el);
+    await tapInSheet(el, '[data-answer="cancel.started_charge"]');
+    await tapInSheet(el, "[data-no-reason]");
+    await expect.poll(() => cancelSheet(el)).toBeNull();
+    expect(getCancellation).toHaveBeenCalledTimes(2);
+    expect(banner(el)?.textContent).toContain(
+      codeMessage("tab.free_item_with_dish", undefined, { reason: "not_listed" }),
+    );
+  });
+
+  it("closes, saying the dish changed, when a free dish coming back with a row leaves none of its dishes on the bill", async () => {
+    const line2 = { ...sentWine, id: "line-2", lineNo: 2 };
+    let cancelledElsewhere = false;
+    const getTabLines = vi.fn(async () => ({
+      lines: cancelledElsewhere ? [] : [sentWine, line2],
+      revision: cancelledElsewhere ? 2 : 1,
+    }));
+    const { getCancellation } = cancellationStubs();
+    const el = await tableWithSentWine({
+      getTabLines,
+      getCancellation,
+      cancelItem: vi.fn(async () => {
+        cancelledElsewhere = true;
+        throw { code: "tab.free_item_with_dish", reason: "not_listed" };
+      }),
+      readCurrentOrders: vi.fn(async () => ({
+        ...orders,
+        ungrouped: cancelledElsewhere
+          ? []
+          : [...orders.ungrouped, row("line-2", "Vino", "1.000", { lineNo: 2 })],
+      })),
+    });
+    emitCancelItem(el, { lineId: "line-1", lineIds: ["line-1", "line-2"] });
+    await expect.poll(() => cancelSheet(el)).not.toBeNull();
+    await tapInSheet(el, '[data-answer="cancel.started_charge"]');
+    await tapInSheet(el, "[data-no-reason]");
+    await expect.poll(() => cancelSheet(el)).toBeNull();
+    expect(banner(el)?.textContent).toContain(codeMessage("tab.cancel_context_changed"));
+    expect(getCancellation).toHaveBeenCalledTimes(1);
+  });
+
   it("keeps a paid bill's dish on a changed read, though the bill's lines cannot be read", async () => {
     const read = cancellationStubs().getCancellation;
     const getCancellation = vi.fn(async (...args: [unknown, string]) => {

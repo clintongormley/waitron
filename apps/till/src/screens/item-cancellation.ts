@@ -584,7 +584,8 @@ export class ItemCancellation {
   }
 
   /** After a refusal, the Counter's order read again and the sheet opened afresh on what is left of
-   * the row, its amounts worked out again, saying `refusal`; closed, saying it, when nothing is.
+   * the row, its amounts worked out again, saying `refusal`; closed, saying the dish changed, when
+   * the order read again lists none of it.
    * "row", a refusal of the row's lines: as on a table, it counts as the dish having changed only
    * when the order, read again, lists fewer of the row's dishes. */
   async #reopenCounter(
@@ -614,7 +615,7 @@ export class ItemCancellation {
       read === "read" &&
       !this.host.hasLeftCounterOrder(open.billId, open.session)
     )
-      this.host.errorKey = { code };
+      this.host.errorKey = { code: "tab.cancel_context_changed" };
   }
 
   async #refuseItemCancellation(
@@ -677,7 +678,7 @@ export class ItemCancellation {
             : members.ids;
         if (ids.length === 0) {
           this.closeCancelItem();
-          this.host.errorKey = { code };
+          this.host.errorKey = { code: "tab.cancel_context_changed" };
           return;
         }
         const row = { lineId: ids[0]!, ...(ids.length > 1 ? { lineIds: ids } : {}) };
@@ -695,7 +696,7 @@ export class ItemCancellation {
         this.closeCancelItem();
         if (consent.billId !== open.billId) return;
         if (!cancelLeft({ lineId: row.lineId, lineIds: row.lineIds, consent })) {
-          this.host.errorKey = { code };
+          this.host.errorKey = { code: "tab.cancel_context_changed" };
           return;
         }
         const amounts =
@@ -719,7 +720,7 @@ export class ItemCancellation {
       } catch {
         if (this.itemCancellationShown(open)) {
           this.closeCancelItem();
-          this.host.errorKey = { code };
+          this.host.errorKey = typeof reason === "string" ? { code, reason } : { code };
         }
       }
     } else if (
