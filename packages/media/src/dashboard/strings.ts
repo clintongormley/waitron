@@ -292,14 +292,14 @@ const es: Record<keyof typeof en, string> = {
   "image.uses_error": "No se pudo consultar dónde se usa esta imagen.",
 };
 const catalanMedia = {
-  "image.adjust_framing": "Ajusta l’enquadrament",
-  "image.replace_photo": "Substitueix la foto",
+  "image.adjust_framing": "Enquadra la foto",
+  "image.replace_photo": "Substitueix",
   "image.zoom": "Zoom (%)",
   "image.reset": "Restableix",
   "image.done": "Fet",
   "image.photo_position": "Posició de la foto",
   "image.framing_instruction":
-    "Arrossega la foto per triar què es veu. Les fletxes la mouen un 1 %; amb Maj premuda, un 10 %.",
+    "Arrossega la foto per triar què es veu. Les fletxes la mouen un 1 %. Si prems Maj, la mouen un 10 %.",
   "image.photo_loading": "S’està carregant la foto…",
   "image.photo_load_error": "No s’ha pogut carregar la foto.",
   "image.reload_photo": "Descarta els canvis i torna a carregar la foto",
@@ -401,7 +401,6 @@ const catalanMedia = {
   "image.select": "Fes servir la imatge",
   "image.empty": "No s’ha trobat cap imatge.",
   "image.required": "Aquest camp és obligatori.",
-  "image.fix_fields": "Corregeix els camps marcats per continuar.",
   "image.load_error": "No s’ha pogut carregar la biblioteca d’imatges.",
   "image.save_error": "No s’ha pogut desar la imatge.",
   "image.delete_error": "No s’ha pogut eliminar la imatge.",
@@ -416,7 +415,7 @@ const catalanMedia = {
   "image.previous": "Anterior",
   "image.next": "Següent",
   "image.page": "Imatges",
-  "image.default": "Per defecte",
+  "image.default": "per defecte",
   "image.inherited": "heretada",
   "image.deleted_product": "Producte eliminat",
   "image.deleted_variant": "Variant eliminada",
@@ -436,10 +435,10 @@ const catalanMedia = {
 };
 
 const valencianMedia = {
-  "image.replace_photo": "Substituïx la foto",
+  "image.replace_photo": "Substituïx",
   "image.reset": "Restablix",
   "image.framing_instruction":
-    "Arrossega la foto per a triar què es veu. Les fletxes la mouen un 1 %; amb Maj premuda, un 10 %.",
+    "Arrossega la foto per a triar què es veu. Les fletxes la mouen un 1 %. Si prems Maj, la mouen un 10 %.",
   "image.upload_drop_hint": "També pots amollar les fotos en qualsevol punt d’esta pàgina.",
   "image.empty_drop_hint": "També pots amollar les fotos ací.",
   "image.upload_help":
@@ -465,7 +464,6 @@ const valencianMedia = {
   "image.save": "Guarda",
   "image.select": "Usa la imatge",
   "image.required": "Este camp és obligatori.",
-  "image.fix_fields": "Corregix els camps marcats per a continuar.",
   "image.save_error": "No s’ha pogut guardar la imatge.",
   "image.confirm": "Vols eliminar esta foto?",
   "image.confirm_help": "Esta acció no es pot desfer.",

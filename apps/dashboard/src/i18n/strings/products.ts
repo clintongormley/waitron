@@ -1,6 +1,24 @@
 import type { StringKey } from "../strings.js";
 
 export const catalanProducts = {
+  "action.more_actions": "Més accions",
+  "kitchen.courses_title": "Ordre dels plats",
+  "members.missing": "Ja no està disponible",
+  "menus.retry": "Torna-ho a provar",
+  "modifiers.allergens": "Al·lèrgens",
+  "modifiers.none_specified": "Sense especificar",
+  "modifiers.dietary_preferences": "Preferències dietètiques",
+  "diet.section": "Ajustos de dieta",
+  "diet.vegan": "Vegà",
+  "diet.vegetarian": "Vegetarià",
+  "diet.halal": "Halal",
+  "diet.kosher": "Caixer",
+  "diet.yes": "Sí",
+  "diet.no": "No",
+  "diet.contains_meat": "Conté carn",
+  "diet.contains_fish": "Conté peix",
+  "diet.contains_add": "Afegeix",
+  "diet.contains_remove": "Treu",
   "add_products.empty": "Encara no hi ha productes.",
   "allergen.origin": "Origen",
   "allergen.contains": "Conté",
@@ -334,6 +352,13 @@ export const catalanProducts = {
 } satisfies Partial<Record<StringKey, string>>;
 
 export const valencianProducts = {
+  "kitchen.courses_title": "Orde dels plats",
+  "diet.contains_add": "Afig",
+  "diet.contains_remove": "Trau",
+  "folders.changed_unshown":
+    "El contingut de les categories ha canviat mentres s’eliminaven. No s’ha eliminat res. Les quantitats que es mostren són les actuals.",
+  "takeaway_vat_change.too_early": "El primer dia possible per a programar un canvi és {day}.",
+  "takeaway_vat_change.replaces_same_day": "Se substituïx el canvi programat per al mateix dia.",
   "products.search_short": "Busca",
   "products.add_product": "Afig un producte",
   "products.add_needs_unit": "Cal una unitat per a afegir productes.",

@@ -41,6 +41,12 @@ it("names the box address in a Valencian passkey refusal", () => {
   );
 });
 
+it.each(["ca-ES", "ca-ES-valencia"])("resolves shared Products controls in %s", (locale) => {
+  expect.soft(t("action.more_actions", locale)).toBe("Més accions");
+  expect.soft(t("modifiers.allergens", locale)).toBe("Al·lèrgens");
+  expect(t("modifiers.none_specified", locale)).toBe("Sense especificar");
+});
+
 it("explains in Valencian why a started VAT change cannot be removed", () => {
   expect(
     codeMessage("product.takeaway_vat_change_gone", "ca-ES-valencia", { reason: "started" }),

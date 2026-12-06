@@ -2,6 +2,7 @@ import {
   codeMessage as registeredCodeMessage,
   codeOf,
   registerCodeMessages,
+  type NameTable,
 } from "@waitron/dashboard-kit";
 import { formatBytes, type RegionalStaffText } from "@waitron/shared";
 import { formatRecentMinute } from "../date-utils.js";
@@ -605,6 +606,8 @@ export const CODE_MESSAGES: Readonly<
   "unit.not_found": {
     en: "That unit could not be found.",
     es: "No se ha encontrado esa unidad.",
+    "ca-ES": "No s’ha trobat aquesta unitat.",
+    "ca-ES-valencia": "No s’ha trobat esta unitat.",
   },
   "unit.target_not_found": {
     en: "The unit you chose no longer exists.",
@@ -1201,6 +1204,8 @@ export const CODE_MESSAGES: Readonly<
   "course.not_found": {
     en: "That course no longer exists",
     es: "Ese orden de plato ya no existe",
+    "ca-ES": "Aquest ordre de plat ja no existeix",
+    "ca-ES-valencia": "Este orde de plat ja no existix",
   },
   "device.not_found": {
     en: "That device no longer exists",
@@ -1520,6 +1525,7 @@ export const CODE_MESSAGES: Readonly<
     en: "It is on a live or scheduled menu.",
     es: "Está en una carta publicada o programada.",
     "ca-ES": "És en una carta publicada o programada.",
+    "ca-ES-valencia": "Està en una carta publicada o programada.",
   },
   "product.name_taken": {
     en: "Another active product or variant already has this name.",
@@ -2686,6 +2692,8 @@ export const CODE_MESSAGES: Readonly<
   "clock.unconfirmed": {
     en: "Not recorded: the box is waiting for its time to be confirmed.",
     es: "No se ha registrado: el servidor espera a que se confirme su hora.",
+    "ca-ES": "No s’ha registrat: el servidor espera que es confirmi l’hora.",
+    "ca-ES-valencia": "No s’ha registrat: el servidor espera que es confirme l’hora.",
   },
   "clock.check_expired": {
     en: "The check took too long.",
@@ -2751,42 +2759,41 @@ export const SET_MENU_FIELDS: Record<string, { en: string; es: string }> = {
 
 registerCodeMessages(CODE_MESSAGES);
 
-const TAKEAWAY_VAT_WORDS: Readonly<Record<string, { en: string; es: string } & RegionalStaffText>> =
-  {
-    changed_to: {
-      en: "Its takeaway VAT changed to {rate} while you were editing.",
-      es: "Su IVA para llevar cambió a {rate} mientras lo editabas.",
-      "ca-ES": "L’IVA per emportar ha canviat a {rate} mentre l’editaves.",
-      "ca-ES-valencia": "L’IVA per a emportar ha canviat a {rate} mentres l’editaves.",
-    },
-    changed_to_product: {
-      en: "Its takeaway VAT changed to its product's rate while you were editing.",
-      es: "Su IVA para llevar pasó a ser el de su producto mientras lo editabas.",
-      "ca-ES": "L’IVA per emportar ha passat a ser el del producte mentre l’editaves.",
-      "ca-ES-valencia": "L’IVA per a emportar ha passat a ser el del producte mentres l’editaves.",
-    },
-    own_rate_before_today: {
-      en: "This variant had a takeaway VAT rate of its own before today, so it keeps one. Its product's current rate is {rate}.",
-      es: "Esta variante tenía un IVA para llevar propio antes de hoy, así que lo conserva. El tipo actual de su producto es del {rate}.",
-      "ca-ES":
-        "La variant conserva l’IVA per emportar propi perquè ja el tenia abans d’avui. L’IVA actual del seu producte és {rate}.",
-      "ca-ES-valencia":
-        "La variant conserva l’IVA per a emportar propi perquè ja el tenia abans de hui. L’IVA actual del seu producte és {rate}.",
-    },
-    change_started: {
-      en: "That change has already started, so it can no longer be removed.",
-      es: "Ese cambio ya ha empezado, así que ya no se puede quitar.",
-      "ca-ES": "El canvi ja ha començat i no es pot treure.",
-      "ca-ES-valencia": "El canvi ja ha començat i no es pot traure.",
-    },
-    scheduled_changes: {
-      en: "This variant has takeaway VAT changes scheduled, so it keeps a rate of its own.",
-      es: "Esta variante tiene cambios de IVA para llevar programados, así que conserva un IVA propio.",
-      "ca-ES": "La variant conserva un IVA per emportar propi perquè té canvis programats.",
-      "ca-ES-valencia":
-        "La variant conserva un IVA per a emportar propi perquè té canvis programats.",
-    },
-  };
+export const TAKEAWAY_VAT_WORDS: Readonly<NameTable> = {
+  changed_to: {
+    en: "Its takeaway VAT changed to {rate} while you were editing.",
+    es: "Su IVA para llevar cambió a {rate} mientras lo editabas.",
+    "ca-ES": "L’IVA per emportar ha canviat a {rate} mentre l’editaves.",
+    "ca-ES-valencia": "L’IVA per a emportar ha canviat a {rate} mentres l’editaves.",
+  },
+  changed_to_product: {
+    en: "Its takeaway VAT changed to its product's rate while you were editing.",
+    es: "Su IVA para llevar pasó a ser el de su producto mientras lo editabas.",
+    "ca-ES": "L’IVA per emportar ha passat a ser el del producte mentre l’editaves.",
+    "ca-ES-valencia": "L’IVA per a emportar ha passat a ser el del producte mentres l’editaves.",
+  },
+  own_rate_before_today: {
+    en: "This variant had a takeaway VAT rate of its own before today, so it keeps one. Its product's current rate is {rate}.",
+    es: "Esta variante tenía un IVA para llevar propio antes de hoy, así que lo conserva. El tipo actual de su producto es del {rate}.",
+    "ca-ES":
+      "La variant conserva l’IVA per emportar propi perquè ja el tenia abans d’avui. L’IVA actual del seu producte és {rate}.",
+    "ca-ES-valencia":
+      "La variant conserva l’IVA per a emportar propi perquè ja el tenia abans de hui. L’IVA actual del seu producte és {rate}.",
+  },
+  change_started: {
+    en: "That change has already started, so it can no longer be removed.",
+    es: "Ese cambio ya ha empezado, así que ya no se puede quitar.",
+    "ca-ES": "El canvi ja ha començat i no es pot treure.",
+    "ca-ES-valencia": "El canvi ja ha començat i no es pot traure.",
+  },
+  scheduled_changes: {
+    en: "This variant has takeaway VAT changes scheduled, so it keeps a rate of its own.",
+    es: "Esta variante tiene cambios de IVA para llevar programados, así que conserva un IVA propio.",
+    "ca-ES": "La variant conserva un IVA per emportar propi perquè té canvis programats.",
+    "ca-ES-valencia":
+      "La variant conserva un IVA per a emportar propi perquè té canvis programats.",
+  },
+};
 
 function takeawayVatWords(key: string, locale: string, rate = ""): string {
   const percent = rate ? vatRateText(rate, locale) : "";

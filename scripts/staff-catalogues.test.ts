@@ -1,5 +1,8 @@
 import { expect, it } from "vitest";
-import { CODE_MESSAGES as dashboardCodes } from "../apps/dashboard/src/i18n/codes.js";
+import {
+  CODE_MESSAGES as dashboardCodes,
+  TAKEAWAY_VAT_WORDS,
+} from "../apps/dashboard/src/i18n/codes.js";
 import {
   catalanBackupRecovery,
   valencianBackupRecovery,
@@ -283,6 +286,12 @@ const topics: { name: string; english: Strings; base: Strings; overrides?: Strin
     overrides: productCodeText("ca-ES-valencia"),
   },
   {
+    name: "Catalan and Valencian dashboard takeaway VAT reasons",
+    english: localizedCodeText(TAKEAWAY_VAT_WORDS, "en"),
+    base: localizedCodeText(TAKEAWAY_VAT_WORDS, "ca-ES"),
+    overrides: localizedCodeText(TAKEAWAY_VAT_WORDS, "ca-ES-valencia"),
+  },
+  {
     name: "Catalan and Valencian image library",
     english: MEDIA_STRINGS.en,
     base: MEDIA_STRINGS["ca-ES"],
@@ -322,9 +331,19 @@ const topics: { name: string; english: Strings; base: Strings; overrides?: Strin
 
 function dashboardProducts(strings: Strings): Strings {
   const sections =
-    /^(add_to_menus|allergen|categories|category|editor|folders|image|inherit|product|products|takeaway_vat_change)\.|^help\.products\./;
+    /^(add_to_menus|allergen|categories|category|diet|editor|folders|image|inherit|product|products|takeaway_vat_change)\.|^help\.products\./;
+  const sharedKeys = new Set([
+    "action.more_actions",
+    "add_products.empty",
+    "kitchen.courses_title",
+    "members.missing",
+    "menus.retry",
+    "modifiers.allergens",
+    "modifiers.none_specified",
+    "modifiers.dietary_preferences",
+  ]);
   return Object.fromEntries(
-    Object.entries(strings).filter(([key]) => sections.test(key) || key === "add_products.empty"),
+    Object.entries(strings).filter(([key]) => sections.test(key) || sharedKeys.has(key)),
   );
 }
 
@@ -342,7 +361,9 @@ function localizedCodeText(
 function productCodeText(locale: "en" | "ca-ES" | "ca-ES-valencia"): Strings {
   const messages = Object.fromEntries(
     Object.entries(dashboardCodes).filter(([code]) =>
-      /^(category|allergen|product|media)\./.test(code),
+      /^(category|allergen|product|media)\.|^(clock\.unconfirmed|course\.not_found|unit\.not_found)$/.test(
+        code,
+      ),
     ),
   );
   return localizedCodeText(messages, locale);
