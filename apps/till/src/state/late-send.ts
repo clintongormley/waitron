@@ -8,10 +8,11 @@ export interface EndedPeriod {
   menuId: string;
   periodName: string;
   /** The station that has stopped taking the dish, when the last orders read marked it, with its
-   * id and the box's instant it stopped, in ms. */
+   * id, the box's instant it stopped, in ms, and the venue's time zone to show that in. */
   station?: string;
   stationId?: string;
   stoppedAt?: number;
+  timeZone?: string;
 }
 
 export interface LateSendIndex {
@@ -62,12 +63,15 @@ export interface LateSendRefusal {
 }
 
 /** A station a refusal asks; `stationId` null: dishes no station makes, named by their period.
- * `stoppedAt`: an ISO instant, null when unknown. */
+ * `stoppedAt`: an ISO instant, null when unknown; `timeZone`: the venue's, to show it in.
+ * `workingOrderLineIds`: on a send of stored dishes, the stored lines it asks. */
 export interface RefusedStation {
   stationId: string | null;
   name: string;
   stoppedAt: string | null;
+  timeZone?: string;
   menuItemIds: string[];
+  workingOrderLineIds?: string[];
 }
 
 const textOrNull = (value: unknown) => value === null || typeof value === "string";
@@ -78,7 +82,9 @@ function isRefusedStation(value: unknown): value is RefusedStation {
     textOrNull(value.stationId) &&
     typeof value.name === "string" &&
     textOrNull(value.stoppedAt) &&
-    isTextList(value.menuItemIds)
+    (value.timeZone === undefined || typeof value.timeZone === "string") &&
+    isTextList(value.menuItemIds) &&
+    (value.workingOrderLineIds === undefined || isTextList(value.workingOrderLineIds))
   );
 }
 
@@ -146,6 +152,9 @@ function lateSendParams(
           stations: stations.map((station) => ({
             ...station,
             menuItemIds: [...station.menuItemIds],
+            ...(station.workingOrderLineIds === undefined
+              ? {}
+              : { workingOrderLineIds: [...station.workingOrderLineIds] }),
           })),
         }
       : {}),
@@ -259,7 +268,8 @@ export function endedPeriodEquals(a: EndedPeriod | undefined, b: EndedPeriod | u
     a?.periodName === b?.periodName &&
     a?.station === b?.station &&
     a?.stationId === b?.stationId &&
-    a?.stoppedAt === b?.stoppedAt
+    a?.stoppedAt === b?.stoppedAt &&
+    a?.timeZone === b?.timeZone
   );
 }
 

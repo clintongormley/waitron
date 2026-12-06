@@ -107,6 +107,7 @@ export class LastOrders {
       station: dish.station.name,
       stationId: dish.station.id,
       stoppedAt: dish.stopsAt!,
+      timeZone: this.answer.timeZone,
     };
   }
 

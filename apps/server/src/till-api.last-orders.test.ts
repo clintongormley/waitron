@@ -202,6 +202,7 @@ it("gives each dish its stop and station while Lunch runs, read at 14:30", async
     menus: [{ menuId: v.menu, periodName: "Lunch", ended: false, until: null }],
     dishes: expect.arrayContaining(dishes(v, "14:45", "16:00")),
     now: instant("14:30"),
+    timeZone: "Europe/Madrid",
   });
   expect(answer.dishes).toHaveLength(2);
   // The Counter's unsaved basket sends an id with no bill behind it.

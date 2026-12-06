@@ -42,6 +42,7 @@ const stations: TillLateSendDialog["stations"] = [
     stationId: "s-kitchen",
     name: "Kitchen",
     stoppedAt: Date.UTC(2026, 11, 6, 13, 45),
+    timeZone: "Europe/Madrid",
     dishes: [dishes[0]!],
   },
   { stationId: "s-bar", name: "Bar", stoppedAt: null, dishes: [dishes[1]!] },

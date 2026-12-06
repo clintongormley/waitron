@@ -5,13 +5,17 @@ import type { Dining } from "@waitron/shared";
 /**
  * A station the late dishes ask, with the latest instant it stopped for one of them; `stationId`
  * null groups dishes no station makes, under their period's name. `stoppedAt` is null when no dish
- * of the group has a period that ran today.
+ * of the group has a period that ran today; `timeZone` is the venue's, which the till shows it in.
+ * A send of stored dishes names the stored lines each station asks, as two lines of one dish can
+ * ask different stations.
  */
 interface LateSendStation {
   stationId: string | null;
   name: string;
   stoppedAt: string | null;
+  timeZone: string;
   menuItemIds: string[];
+  workingOrderLineIds?: string[];
 }
 
 declare module "@waitron/shared" {

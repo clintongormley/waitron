@@ -433,6 +433,7 @@ describe("closed zones take no new service", () => {
         stationId: expect.any(String),
         name: expect.any(String),
         stoppedAt: expect.any(String),
+        timeZone: "Europe/Madrid",
         menuItemIds: [line(v).menuItemId],
       },
     ]);
@@ -961,6 +962,7 @@ describe("existing service in a closed zone", () => {
                           stationId: expect.any(String),
                           name: "Cocina",
                           stoppedAt: "2026-10-05T21:30:00.000Z",
+                          timeZone: "Europe/Madrid",
                           menuItemIds: [line(v).menuItemId],
                         },
                       ],

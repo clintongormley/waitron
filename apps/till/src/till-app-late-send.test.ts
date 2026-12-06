@@ -6,7 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { userEvent } from "vitest/browser";
 import { cleanupWidgets, draftServer, mountWidget } from "./widgets/test-helpers.js";
 import { TillApp } from "./till-app.js";
-import { clockTime, fill, setLocale, t } from "./i18n/t.js";
+import { clockTime, setLocale, t } from "./i18n/t.js";
 import { codeMessage } from "./i18n/codes.js";
 import type { TillLockScreen } from "./screens/till-lock-screen.js";
 import type { TillTableOrderScreen } from "./screens/till-table-order-screen.js";
@@ -596,6 +596,11 @@ const BREAKFAST_ENDED = refusal(
 
 const heading = (el: TillApp) => windowOf(el)!.shadowRoot!.querySelector("wt-dialog")!.heading;
 
+// Tokyo keeps no summer time and is neither this machine's zone nor CI's, so a stop drawn in the
+// till's own zone reads differently from the venue's 14:45.
+const VENUE_ZONE = "Asia/Tokyo";
+const VENUE_STOP = "2026-12-06T05:45:00.000Z";
+
 describe("a table's send into a closed zone", () => {
   it("asks once about the closure and ended period, then confirms both on the same submission", async () => {
     const { departmentId, menus, menuItemIds, needsManager } = BREAKFAST_ENDED;
@@ -640,7 +645,7 @@ describe("a table's send into a closed zone", () => {
   });
   it("asks the station the combined refusal names, and confirms it beside the zone", async () => {
     const { departmentId, menus, menuItemIds, needsManager } = BREAKFAST_ENDED;
-    const stoppedAt = "2026-12-06T13:45:00.000Z";
+    const stoppedAt = VENUE_STOP;
     const el = await lateTable({
       submitDraft: vi.fn(drafts.submitDraft).mockRejectedValueOnce({
         code: "service_zone.closed",
@@ -656,7 +661,15 @@ describe("a table's send into a closed zone", () => {
           })),
           menuItemIds,
           needsManager,
-          stations: [{ stationId: "st-kitchen", name: "Kitchen", stoppedAt, menuItemIds }],
+          stations: [
+            {
+              stationId: "st-kitchen",
+              name: "Kitchen",
+              stoppedAt,
+              timeZone: VENUE_ZONE,
+              menuItemIds,
+            },
+          ],
         },
       }),
     });
@@ -670,15 +683,7 @@ describe("a table's send into a closed zone", () => {
       heading: section.querySelector("h3")?.textContent?.trim(),
       dishes: [...section.querySelectorAll("li")].map((li) => li.textContent?.trim()),
     }));
-    expect(sections).toEqual([
-      {
-        heading: fill(t("late_send.station_closed_at"), {
-          station: "Kitchen",
-          time: clockTime(Date.parse(stoppedAt)),
-        }),
-        dishes: ["1× Omelette"],
-      },
-    ]);
+    expect(sections).toEqual([{ heading: "Kitchen closed at 14:45", dishes: ["1× Omelette"] }]);
 
     await choose(el, "data-late-agreed");
 
@@ -829,13 +834,18 @@ describe("a table's send from the refusal", () => {
 });
 
 const KITCHEN_ID = "0193a5b4-0000-7000-8000-00000000000a";
-const KITCHEN_STOP = "2026-12-06T13:45:00.000Z";
 /** As BREAKFAST_ENDED, naming the station each refused dish asks. */
 function stationRefusal(items: string[]) {
   return {
     ...refusal([{ menuId: BREAKFAST_MENU.id, periodName: "Breakfast" }], items),
     stations: [
-      { stationId: KITCHEN_ID, name: "Kitchen", stoppedAt: KITCHEN_STOP, menuItemIds: items },
+      {
+        stationId: KITCHEN_ID,
+        name: "Kitchen",
+        stoppedAt: VENUE_STOP,
+        timeZone: VENUE_ZONE,
+        menuItemIds: items,
+      },
     ],
   };
 }
@@ -850,12 +860,8 @@ describe("a table's send asking a station", () => {
     });
     await act(el, "send-all");
 
-    expect(heading(el)).toBe(
-      fill(t("late_send.station_closed_at"), {
-        station: "Kitchen",
-        time: clockTime(Date.parse(KITCHEN_STOP)),
-      }),
-    );
+    expect(clockTime(Date.parse(VENUE_STOP))).not.toBe("14:45");
+    expect(heading(el)).toBe("Kitchen closed at 14:45");
     expect(buttonText(el, "data-late-agreed")).toBe("Kitchen agreed — send all");
     await choose(el, "data-late-agreed");
 
@@ -3275,8 +3281,9 @@ describe("extras added to a sent dish after its period", () => {
 
 describe("a dish whose station has stopped taking orders", () => {
   /** Last orders in which `dish` of `of` stops at Kitchen `stopsIn` from the first read. */
-  function stopping(of: Menu, dish: string, stopsIn: number) {
-    const at = (ms: number) => new Date(Date.now() + ms).toISOString();
+  /** `now`: the box's time when it answers, in ms. */
+  function stopping(of: Menu, dish: string, stopsIn: number, now = Date.now()) {
+    const at = (ms: number) => new Date(now + ms).toISOString();
     const stopsAt = at(stopsIn);
     const menuItemId = offerId(of, dish);
     return vi.fn(async () => ({
@@ -3287,14 +3294,15 @@ describe("a dish whose station has stopped taking orders", () => {
         noPreparation: false,
       })),
       now: at(0),
+      timeZone: VENUE_ZONE,
     }));
   }
 
   /** Mounts the till, its Steak stopping at Kitchen `stopsIn` from now (a minute ago by default),
    * and returns how to open table 2. */
-  async function withSteakStopped(stopsIn = -60_000) {
+  async function withSteakStopped(stopsIn = -60_000, now?: number) {
     current = menu("lunch");
-    const { el } = await mountApp({ lastOrders: stopping(LUNCH, "Steak", stopsIn) });
+    const { el } = await mountApp({ lastOrders: stopping(LUNCH, "Steak", stopsIn, now) });
     await flush(el);
     emit(lock(el), "logged-in", { personId: "p1", displayName: "Ana", permissions: [] });
     const openTable = async () => {
@@ -3357,22 +3365,21 @@ describe("a dish whose station has stopped taking orders", () => {
         station: "Kitchen",
         stationId: "st-kitchen",
         stoppedAt: expect.any(Number),
+        timeZone: VENUE_ZONE,
       },
     ]);
   });
 
-  it("asks Kitchen by name before the Send, and its agreement names the station", async () => {
-    const { el, openTable } = await withSteakStopped();
+  it("asks Kitchen by name before the Send, at its stop in the venue's time zone, and its agreement names the station", async () => {
+    const { el, openTable } = await withSteakStopped(-60_000, Date.parse(VENUE_STOP) + 60_000);
     store = (await openTable()).store;
     store.addProduct(menuOfferToTillProduct(offer(LUNCH, "Steak"), "v1"), "1");
-    const stoppedAt = store.lines[0]!.endedPeriod!.stoppedAt!;
+    expect(clockTime(store.lines[0]!.endedPeriod!.stoppedAt!)).not.toBe("14:45");
     await flush(el);
 
     await act(el, "send-all");
 
-    expect(heading(el)).toBe(
-      fill(t("late_send.station_closed_at"), { station: "Kitchen", time: clockTime(stoppedAt) }),
-    );
+    expect(heading(el)).toBe("Kitchen closed at 14:45");
     expect(api.submitDraft).not.toHaveBeenCalled();
     await choose(el, "data-late-agreed");
     expect(submissions().map((each) => each.lateSend)).toEqual([
@@ -3409,6 +3416,7 @@ describe("a dish whose station has stopped taking orders", () => {
         stationId: "st-bar",
         name: "Bar",
         stoppedAt: new Date().toISOString(),
+        timeZone: VENUE_ZONE,
         menuItemIds: [offerId(of, dish)],
       },
     ],

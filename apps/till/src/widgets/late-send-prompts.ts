@@ -36,6 +36,7 @@ interface StationLines {
   stationId: string | null;
   name: string;
   stoppedAt: number | null;
+  timeZone?: string;
   lines: OrderLine[];
 }
 
@@ -92,15 +93,23 @@ export function lateSendPrompt(
   };
 }
 
+/** A stored line a station names goes under that station alone, as two lines of one dish can ask
+ * different stations; any other line goes under each station asking its offer. */
 function refusedByStation(
   listed: readonly OrderLine[],
   stations: readonly RefusedStation[],
 ): StationLines[] {
-  return stations.map(({ stationId, name, stoppedAt, menuItemIds }) => ({
+  const named = new Set(stations.flatMap((station) => station.workingOrderLineIds ?? []));
+  return stations.map(({ stationId, name, stoppedAt, timeZone, menuItemIds, ...station }) => ({
     stationId,
     name,
     stoppedAt: stoppedAt === null ? null : Date.parse(stoppedAt),
-    lines: listed.filter((line) => menuItemIds.includes(line.product.menuItemId ?? "")),
+    timeZone,
+    lines: listed.filter((line) =>
+      line.workingOrderLineId !== undefined && named.has(line.workingOrderLineId)
+        ? station.workingOrderLineIds?.includes(line.workingOrderLineId) === true
+        : menuItemIds.includes(line.product.menuItemId ?? ""),
+    ),
   }));
 }
 
@@ -128,7 +137,7 @@ export function withRest(
 function markedByStation(marked: readonly OrderLine[]): StationLines[] {
   const groups = new Map<string, StationLines>();
   for (const line of marked) {
-    const { periodName, station, stationId, stoppedAt } = line.endedPeriod!;
+    const { periodName, station, stationId, stoppedAt, timeZone } = line.endedPeriod!;
     const named = station !== undefined && stationId !== undefined;
     const key = named ? `station:${stationId}` : `period:${periodName}`;
     const group = groups.get(key) ?? {
@@ -138,8 +147,10 @@ function markedByStation(marked: readonly OrderLine[]): StationLines[] {
       lines: [],
     };
     group.lines.push(line);
-    if (named && stoppedAt !== undefined && (group.stoppedAt ?? -Infinity) < stoppedAt)
+    if (named && stoppedAt !== undefined && (group.stoppedAt ?? -Infinity) < stoppedAt) {
       group.stoppedAt = stoppedAt;
+      group.timeZone = timeZone;
+    }
     groups.set(key, group);
   }
   return [...groups.values()];

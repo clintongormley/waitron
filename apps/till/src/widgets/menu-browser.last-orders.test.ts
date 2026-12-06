@@ -170,6 +170,11 @@ describe("last orders on the menu's tiles", () => {
       expect(clockOf(tile(el, name)) !== null, name).toBe(state !== undefined);
       expect(hiddenWords(tile(el, name)), name).toBe(words);
     }
+    for (const name of ["Steak", "Stew"])
+      expect(
+        tile(el, name).querySelector(".last-orders-words")!.getBoundingClientRect().width,
+        name,
+      ).toBe(1);
   });
 
   it("clocks a section only when every dish under it has the clock", async () => {

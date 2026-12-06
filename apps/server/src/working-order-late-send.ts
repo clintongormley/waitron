@@ -48,6 +48,8 @@ type LateDish = {
   periodName: string;
   stationId?: string;
   stoppedAt: string | null;
+  /** On a send of stored dishes, the stored line the refusal names. */
+  namedId?: string;
 };
 
 /** When `stationId`, or with none the period itself, stopped for the latest run of `periodId`
@@ -81,7 +83,9 @@ export function coversLateDishes(
   );
 }
 
-/** The stations `late` asks, each with the latest stop among its dishes; no station: its period. */
+/** The stations `late` asks, each with the latest stop among its dishes and, on a send of stored
+ * dishes, the stored lines it asks: two lines of one dish can ask different stations. No station:
+ * its period. */
 async function lateStations(tx: Transaction, late: readonly LateDish[]) {
   const ids = [...new Set(late.flatMap(({ stationId }) => stationId ?? []))];
   const names = new Map(
@@ -94,18 +98,30 @@ async function lateStations(tx: Transaction, late: readonly LateDish[]) {
             .where(inArray(kitchenStations.id, ids))
         ).map(({ id, name }) => [id, name]),
   );
+  const { timeZone } = await readVenueClock(tx);
   const stations = new Map<
     string | null,
-    { stationId: string | null; name: string; stoppedAt: string | null; menuItemIds: string[] }
+    {
+      stationId: string | null;
+      name: string;
+      stoppedAt: string | null;
+      timeZone: string;
+      menuItemIds: string[];
+      workingOrderLineIds?: string[];
+    }
   >();
-  for (const { stationId = null, menuItemId, periodName, stoppedAt } of late) {
-    const held = stations.get(stationId);
+  for (const { stationId = null, menuItemId, periodName, stoppedAt, namedId } of late) {
+    let held = stations.get(stationId);
     if (held === undefined) {
       const name = stationId === null ? periodName : names.get(stationId)!;
-      stations.set(stationId, { stationId, name, stoppedAt, menuItemIds: [menuItemId] });
-      continue;
+      held = { stationId, name, stoppedAt, timeZone, menuItemIds: [] };
+      stations.set(stationId, held);
     }
     if (!held.menuItemIds.includes(menuItemId)) held.menuItemIds.push(menuItemId);
+    if (namedId !== undefined) {
+      held.workingOrderLineIds ??= [];
+      if (!held.workingOrderLineIds.includes(namedId)) held.workingOrderLineIds.push(namedId);
+    }
     if (stoppedAt !== null && (held.stoppedAt === null || stoppedAt > held.stoppedAt))
       held.stoppedAt = stoppedAt;
   }

@@ -19,11 +19,13 @@ export interface LateSendDish {
 }
 
 /** A station that stopped taking orders and its dishes; `stationId` null: dishes no station makes,
- * `name` being their period's. `stoppedAt`: the instant it stopped, in ms, when known. */
+ * `name` being their period's. `stoppedAt`: the instant it stopped, in ms, when known, shown only
+ * in `timeZone`, the venue's: the till's own zone may differ. */
 export interface LateSendStation {
   stationId: string | null;
   name: string;
   stoppedAt: number | null;
+  timeZone?: string;
   dishes: readonly LateSendDish[];
 }
 
@@ -113,11 +115,14 @@ export class TillLateSendDialog extends LitElement {
     return t("late_send.heading_many").replace("{periods}", () => periods);
   }
 
-  #stationHeading({ stationId, name, stoppedAt }: LateSendStation): string {
+  #stationHeading({ stationId, name, stoppedAt, timeZone }: LateSendStation): string {
     if (stationId === null) return fill(t("late_send.heading"), { period: name });
-    return stoppedAt === null
+    return stoppedAt === null || timeZone === undefined
       ? fill(t("last_orders.closed"), { station: name })
-      : fill(t("late_send.station_closed_at"), { station: name, time: clockTime(stoppedAt) });
+      : fill(t("late_send.station_closed_at"), {
+          station: name,
+          time: clockTime(stoppedAt, timeZone),
+        });
   }
 
   #stationCheck({ stationId, name }: LateSendStation): string {

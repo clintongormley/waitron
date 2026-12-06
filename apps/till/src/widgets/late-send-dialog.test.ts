@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import { cleanupWidgets, mountWidget } from "./test-helpers.js";
-import { fill, setLocale, t } from "../i18n/t.js";
+import { clockTime, fill, setLocale, t } from "../i18n/t.js";
 import { TillLateSendDialog } from "./late-send-dialog.js";
 
 afterEach(() => {
@@ -174,9 +174,17 @@ describe("till-late-send-dialog", () => {
   );
 
   describe("by station", () => {
-    const at = (hour: number, minute: number) => new Date(2026, 11, 6, hour, minute).getTime();
-    const kitchen = { stationId: "s-kitchen", name: "Kitchen", stoppedAt: at(14, 45) };
-    const bar = { stationId: "s-bar", name: "Bar", stoppedAt: at(16, 30) };
+    // Tokyo keeps no summer time and is neither this machine's zone nor CI's, so a time drawn in
+    // the till's own zone reads differently.
+    const timeZone = "Asia/Tokyo";
+    const kitchenStop = Date.parse("2026-12-06T05:45:00Z");
+    const kitchen = { stationId: "s-kitchen", name: "Kitchen", stoppedAt: kitchenStop, timeZone };
+    const bar = {
+      stationId: "s-bar",
+      name: "Bar",
+      stoppedAt: Date.parse("2026-12-06T07:30:00Z"),
+      timeZone,
+    };
     const omelette = [dishes[0]!];
     const steak = [dishes[1]!];
     const groupHeadings = (el: TillLateSendDialog) =>
@@ -184,7 +192,8 @@ describe("till-late-send-dialog", () => {
     const checks = (el: TillLateSendDialog) =>
       [...el.shadowRoot!.querySelectorAll("p")].map((line) => words(line));
 
-    it("names the one station and when it closed, and asks it about one dish", async () => {
+    it("names the one station and when it closed, in the venue's time zone, and asks it about one dish", async () => {
+      expect(clockTime(kitchenStop)).not.toBe("14:45");
       const { el } = await mount({
         dishes: omelette,
         stations: [{ ...kitchen, dishes: omelette }],
@@ -246,6 +255,15 @@ describe("till-late-send-dialog", () => {
         "Check with Kitchen before sending:",
         "Check with the station before sending:",
       ]);
+    });
+
+    it("says closed with no time when the venue's time zone is unknown", async () => {
+      const { el } = await mount({
+        dishes: omelette,
+        stations: [{ ...kitchen, timeZone: undefined, dishes: omelette }],
+        purpose: "send",
+      });
+      expect(dialog(el).heading).toBe("Kitchen closed");
     });
 
     it("names the closed zone above each station the late dishes ask, and agrees for them", async () => {

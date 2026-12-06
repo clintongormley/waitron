@@ -142,5 +142,5 @@ export async function readLastOrders(
     const { periodName, ended } = period;
     return [{ menuId, periodName, ended, until: ended ? (latest.get(menuId) ?? null) : null }];
   });
-  return { stations, menus, dishes: answered, now: at.toISOString() };
+  return { stations, menus, dishes: answered, now: at.toISOString(), timeZone: clock.timeZone };
 }

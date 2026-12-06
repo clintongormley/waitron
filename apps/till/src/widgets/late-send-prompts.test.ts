@@ -16,18 +16,26 @@ function line(name: string, menuItemId: string, endedPeriod?: EndedPeriod): Orde
 }
 
 const lunch = { menuId: "m-lunch", periodName: "Lunch" };
-const kitchen = { ...lunch, station: "Kitchen", stationId: "st-kitchen", stoppedAt: 1_000 };
-const bar = { ...lunch, station: "Bar", stationId: "st-bar", stoppedAt: 2_000 };
+const timeZone = "Europe/Madrid";
+const kitchen = {
+  ...lunch,
+  station: "Kitchen",
+  stationId: "st-kitchen",
+  stoppedAt: 1_000,
+  timeZone,
+};
+const bar = { ...lunch, station: "Bar", stationId: "st-bar", stoppedAt: 2_000, timeZone };
 const steak = line("Steak", "mi-steak", kitchen);
 const flan = line("Flan", "mi-flan", bar);
 const toast = line("Toast", "mi-toast", { menuId: "m-breakfast", periodName: "Breakfast" });
 const coffee = line("Coffee", "mi-coffee");
 
 const shown = (prompt: LateSendPrompt | undefined) =>
-  prompt?.stations?.map(({ stationId, name, stoppedAt, dishes }) => ({
+  prompt?.stations?.map(({ stationId, name, stoppedAt, timeZone, dishes }) => ({
     stationId,
     name,
     stoppedAt,
+    ...(timeZone === undefined ? {} : { timeZone }),
     dishes: dishes.map((dish) => dish.name),
   }));
 
@@ -49,8 +57,8 @@ describe("showMarkedLateSend", () => {
   it("groups the marked dishes by the station each asks, and a dish the read does not answer by its period", async () => {
     const { prompt, retry } = marked([steak, coffee, flan, toast]);
     expect(shown(prompt)).toEqual([
-      { stationId: "st-kitchen", name: "Kitchen", stoppedAt: 1_000, dishes: ["Steak"] },
-      { stationId: "st-bar", name: "Bar", stoppedAt: 2_000, dishes: ["Flan"] },
+      { stationId: "st-kitchen", name: "Kitchen", stoppedAt: 1_000, timeZone, dishes: ["Steak"] },
+      { stationId: "st-bar", name: "Bar", stoppedAt: 2_000, timeZone, dishes: ["Flan"] },
       { stationId: null, name: "Breakfast", stoppedAt: null, dishes: ["Toast"] },
     ]);
     expect(prompt!.dishes.map((dish) => dish.name)).toEqual(["Steak", "Flan", "Toast"]);
@@ -82,9 +90,10 @@ describe("askedPrompt", () => {
       stationId: "st-bar",
       name: "Bar",
       stoppedAt: "2026-12-06T16:30:00.000Z",
+      timeZone,
       menuItemIds: ["mi-flan"],
     },
-    { stationId: null, name: "Lunch", stoppedAt: null, menuItemIds: ["mi-steak"] },
+    { stationId: null, name: "Lunch", stoppedAt: null, timeZone, menuItemIds: ["mi-steak"] },
   ];
 
   it("lists each refused dish under the station the refusal names, and agrees for the named stations", async () => {
@@ -100,12 +109,68 @@ describe("askedPrompt", () => {
         stationId: "st-bar",
         name: "Bar",
         stoppedAt: Date.parse(stations[0]!.stoppedAt!),
+        timeZone,
         dishes: ["Flan"],
       },
-      { stationId: null, name: "Lunch", stoppedAt: null, dishes: ["Steak"] },
+      { stationId: null, name: "Lunch", stoppedAt: null, timeZone, dishes: ["Steak"] },
     ]);
     await prompt.agree();
     expect(retry).toHaveBeenCalledWith({ menuIds: ["m-lunch"], stationIds: ["st-bar"] });
+  });
+
+  it("lists each stored line under the station that asks it when two lines of one dish ask different stations", () => {
+    const stored = (id: string) => ({ ...line("Salad", "mi-salad"), workingOrderLineId: id });
+    const [first, second] = [stored("wol-1"), stored("wol-2")];
+    const station = (stationId: string, name: string, lineId: string) => ({
+      stationId,
+      name,
+      stoppedAt: null,
+      menuItemIds: ["mi-salad"],
+      workingOrderLineIds: [lineId],
+    });
+    const prompt = askedPrompt(
+      {
+        listed: [first, second],
+        periods,
+        stations: [
+          station("st-kitchen", "Kitchen", "wol-1"),
+          station("st-bar", "Bar", "wol-2"),
+          { stationId: "st-grill", name: "Grill", stoppedAt: null, menuItemIds: ["mi-salad"] },
+        ],
+      },
+      "stored",
+      vi.fn(),
+      vi.fn(),
+    );
+    expect(prompt.stations?.map(({ name, dishes }) => ({ name, dishes: dishes.length }))).toEqual([
+      { name: "Kitchen", dishes: 1 },
+      { name: "Bar", dishes: 1 },
+      { name: "Grill", dishes: 0 },
+    ]);
+  });
+
+  it("lists a dish by its offer when the basket does not hold the stored line the station names", () => {
+    const prompt = askedPrompt(
+      {
+        listed: [steak],
+        periods,
+        stations: [
+          {
+            stationId: "st-kitchen",
+            name: "Kitchen",
+            stoppedAt: null,
+            menuItemIds: ["mi-steak"],
+            workingOrderLineIds: ["wol-unknown"],
+          },
+        ],
+      },
+      "stored",
+      vi.fn(),
+      vi.fn(),
+    );
+    expect(shown(prompt)).toEqual([
+      { stationId: "st-kitchen", name: "Kitchen", stoppedAt: null, dishes: ["Steak"] },
+    ]);
   });
 
   it("keeps the periods' window for a refusal naming no station", async () => {
@@ -124,6 +189,7 @@ describe("closedZonePrompt", () => {
     stationId: "st-kitchen",
     name: "Kitchen",
     stoppedAt: "2026-12-06T13:45:00.000Z",
+    timeZone,
     menuItemIds: ["mi-steak"],
   };
 
@@ -141,6 +207,7 @@ describe("closedZonePrompt", () => {
         stationId: "st-kitchen",
         name: "Kitchen",
         stoppedAt: Date.parse(kitchenStation.stoppedAt),
+        timeZone,
         dishes: ["Steak"],
       },
     ]);

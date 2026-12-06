@@ -117,6 +117,7 @@ describe("lateSendRefusalOf", () => {
     stationId: "st-kitchen",
     name: "Kitchen",
     stoppedAt: "2026-12-06T14:45:00.000Z",
+    timeZone: "Europe/Madrid",
     menuItemIds: ["toast-breakfast"],
   };
   const unmade = { stationId: null, name: "Breakfast", stoppedAt: null, menuItemIds: ["jam"] };
@@ -137,10 +138,17 @@ describe("lateSendRefusalOf", () => {
     });
   });
 
+  it("reads the stored lines each station asks", () => {
+    const stored = { ...kitchen, workingOrderLineIds: ["wol-1"] };
+    expect(lateSendRefusalOf(withStations([stored]))?.stations).toEqual([stored]);
+  });
+
   it.each([
     ["not a list", "Kitchen"],
     ["a station without a name", [{ ...kitchen, name: 7 }]],
     ["a stop that is not text", [{ ...kitchen, stoppedAt: 1 }]],
+    ["a time zone that is not text", [{ ...kitchen, timeZone: 1 }]],
+    ["stored lines that are not text", [{ ...kitchen, workingOrderLineIds: [1] }]],
     ["dishes that are not text", [{ ...kitchen, menuItemIds: [1] }]],
   ])("reads the refusal without its stations when they are %s", (_case, stations) => {
     expect(lateSendRefusalOf(withStations(stations))).toEqual({
@@ -409,6 +417,7 @@ describe("endedPeriodOf with the last orders read", () => {
     menus: [{ menuId: "lunch", periodName: "Lunch", ended: false, until: null }],
     dishes: [dish("beer-lunch", -5), dish("soup-lunch", 5), dish("jam-breakfast", -5, false)],
     now: new Date(now).toISOString(),
+    timeZone: "Europe/Madrid",
   });
   const offers = index([beerLunch, toast, offer("jam-breakfast", "breakfast", "jam")]);
   const marked = (menuItemId: string, extra?: Partial<OrderLine>) =>
@@ -421,6 +430,7 @@ describe("endedPeriodOf with the last orders read", () => {
       station: "Kitchen",
       stationId: "st-kitchen",
       stoppedAt: now - 5 * 60_000,
+      timeZone: "Europe/Madrid",
     });
     expect(marked("jam-breakfast")).toBeUndefined();
   });

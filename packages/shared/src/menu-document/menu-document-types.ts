@@ -524,4 +524,6 @@ export interface LastOrdersState {
   }[];
   /** The box's time when it answered. */
   now: string;
+  /** The venue's, which the till shows a stop in; absent from an empty answer. */
+  timeZone?: string;
 }
