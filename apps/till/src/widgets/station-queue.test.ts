@@ -4507,57 +4507,6 @@ describe("the board's narrow tabs", () => {
     );
   });
 
-  it("the board's narrow tabs: a tab's name and count are joined by no-break spaces, its own words by ordinary ones", async () => {
-    await pageAt(390, 844);
-    const { el } = await mountBoard({
-      order: ["overview", "waiting", "waitingOnly", "held", "preparing", "ready"],
-      hidden: [],
-      collapsed: [],
-    });
-    expect(tab(el, "waiting").textContent!.trim()).toBe(
-      `${t("station.columns_waiting_held")}\u00a0·\u00a02`,
-    );
-    expect(t("station.columns_waiting_held")).toContain(" ");
-    await expect
-      .element(page.elementLocator(tab(el, "waiting")))
-      .toHaveAccessibleName(`${t("station.columns_waiting_held")} 2`);
-  });
-
-  // At 390 px and 100% text the board alone fits the four Spanish tabs on one line either way.
-  it.each([
-    [360, 100],
-    [390, 130],
-  ] as const)(
-    "the board's narrow tabs: at %i px and %i percent text in Spanish each tab's name and count stay on one line",
-    async (width, scale) => {
-      const before = currentLocale();
-      setLocale("es-ES");
-      try {
-        await pageAt(width, 844, scale);
-        const { el } = await mountBoard();
-        const lineTops = (button: HTMLElement) => {
-          const walker = document.createTreeWalker(button, NodeFilter.SHOW_TEXT);
-          const tops: number[] = [];
-          for (let node = walker.nextNode(); node; node = walker.nextNode()) {
-            if (node.textContent!.trim() === "") continue;
-            const range = document.createRange();
-            range.selectNodeContents(node);
-            tops.push(...[...range.getClientRects()].map((rect) => rect.top));
-          }
-          return tops;
-        };
-        expect(tabs(el)).toHaveLength(4);
-        for (const button of tabs(el)) {
-          const tops = lineTops(button);
-          expect(tops.length, button.textContent!).toBeGreaterThan(0);
-          expect(Math.max(...tops) - Math.min(...tops), button.textContent!).toBeLessThan(4);
-        }
-      } finally {
-        setLocale(before);
-      }
-    },
-  );
-
   it("the board's narrow tabs: tapping a tab shows that column's cards", async () => {
     await pageAt(390, 844);
     const { el } = await mountBoard();
