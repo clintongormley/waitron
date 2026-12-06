@@ -23,11 +23,11 @@ and the [owner’s recorded design](../specs/2026-12-04-items-open-as-links-desi
 - [ ] Run both changed suites and `apps/dashboard/src/widgets/menu-structure-table.a11y.test.ts`.
       The widget test checks the set-menu row’s tab stops. The accessibility suite checks the
       surrounding tree. In Chromium, use Enter, Ctrl/Cmd-click, middle-click and the context
-      menu. Check the target editor, the original tab and the reorder grip. Capture 390 and
-      1440 px in English and Spanish in both themes. Update `docs/developers/design-system.md`,
+      menu. Check the target editor, the original tab and the reorder grip. Capture 390 px in
+      light and 1440 px in dark, both in English and Spanish. Update `docs/developers/design-system.md`,
       `docs/backlog.md` (including Lane H) and `apps/server/src/guide/{en,es}/products.md`.
       Run the guide guards and the Lane H checks before `finish-branch`.
 
-About 15–35 production lines and 50–85 test lines, plus the plan and guide updates. Product
+About 20 production lines and 50–85 test lines, plus the plan and guide updates. Product
 and section editors opened inside Structure stay for a later address slice. Other tables and
 invoice links stay in the rollout queue. This slice uses the existing Set menus address and editor.
