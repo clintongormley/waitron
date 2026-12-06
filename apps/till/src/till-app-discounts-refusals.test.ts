@@ -138,7 +138,7 @@ describe("Print the bill, unpaid departure and the deferred close ask Check the 
 });
 
 describe("other requests refused because a discount no longer applies say what was not done", () => {
-  it("a move: Not moved, and Back to Move dishes", async () => {
+  it("a blocked move names the discount and offers Back to Move dishes", async () => {
     const stub = api({ moveDishes: vi.fn().mockRejectedValue(refused(menuGone)) });
     const { el } = await mountWidget<TillApp>("till-app", { api: stub });
     await openTable(el);
@@ -148,7 +148,7 @@ describe("other requests refused because a discount no longer applies say what w
     await flush(el, 6);
 
     expect(stub.moveDishes).toHaveBeenCalledOnce();
-    expect(heading(el)).toBe("Not moved: check the discount");
+    expect(heading(el)).toBe("Move blocked by a discount");
     expect(back(el)).toBe("Back to Move dishes");
     expect(sentences(el)).toEqual([menuGoneSaid]);
     expect(banner(el)?.textContent ?? "").not.toContain(
@@ -165,7 +165,7 @@ describe("other requests refused because a discount no longer applies say what w
     expect(review, "Back to Move dishes brings the form back").toHaveBeenCalledOnce();
   });
 
-  it("a cancel: Not cancelled, the Cancel item window closed, and Back to the bill", async () => {
+  it("a blocked cancellation counts the discounts, closes Cancel item and offers Back to the bill", async () => {
     const stub = api({
       getCancellation: vi.fn().mockResolvedValue(consent()),
       cancelItem: vi.fn().mockRejectedValue(refused(menuGone, { ...menuGone, discountId: "d-2" })),
@@ -178,7 +178,7 @@ describe("other requests refused because a discount no longer applies say what w
     await flush(el, 6);
 
     expect(stub.cancelItem).toHaveBeenCalledOnce();
-    expect(heading(el)).toBe("Not cancelled: check 2 discounts");
+    expect(heading(el)).toBe("Cancellation blocked by 2 discounts");
     expect(back(el)).toBe("Back to the bill");
     expect(cancelWindow(el)).toBeNull();
   });
@@ -202,7 +202,7 @@ describe("a sent dish's change refused because a discount no longer applies", ()
     await flush(el, 6);
 
     expect(stub.updateOrderLine).toHaveBeenCalledOnce();
-    expect(heading(el)).toBe("Not changed: check the discount");
+    expect(heading(el)).toBe("Change blocked by a discount");
     expect(back(el)).toBe("Back to the bill");
     expect(sentences(el)).toEqual([menuGoneSaid]);
     expect(banner(el)?.textContent ?? "").not.toContain(
@@ -462,7 +462,7 @@ const reasons = [
   },
 ];
 
-it("a comp refused because a discount no longer applies: Not given, the comp window closed", async () => {
+it("a blocked comp names the existing discount and closes the comp window", async () => {
   const stub = api({
     listAdjustmentReasons: vi.fn().mockResolvedValue(reasons),
     previewAdjustment: vi.fn().mockRejectedValue(refused(menuGone)),
@@ -481,7 +481,7 @@ it("a comp refused because a discount no longer applies: Not given, the comp win
   await flush(el, 6);
 
   expect(stub.previewAdjustment).toHaveBeenCalledOnce();
-  expect(heading(el)).toBe("Not given: check the discount");
+  expect(heading(el)).toBe("Discount blocked by an existing discount");
   expect(back(el)).toBe("Back to the bill");
   expect(sentences(el)).toEqual([menuGoneSaid]);
   expect(comp()).toBeNull();
@@ -620,7 +620,7 @@ describe("the Counter's Keep as tip, refused because a discount no longer applie
     });
 
     expect(stub.keepOverpaidAsTip).toHaveBeenCalledOnce();
-    expect(heading(el)).toBe("Tip not kept: check the discount");
+    expect(heading(el)).toBe("Tip not kept because of a discount");
     expect(sentences(el)).toEqual([tenCutSaid]);
     expect(banner(el)?.textContent ?? "").not.toContain(t("sale.error"));
   });

@@ -85,7 +85,7 @@ describe("the question about an amount off a dish whose price changed", () => {
     expect(question.ask(refusal(burger), request("pay"))).toBe(true);
 
     const view = question.view!;
-    expect(view.heading).toBe("Not paid: check the discount");
+    expect(view.heading).toBe("Payment blocked by a discount");
     expect(view.back).toBe("Back to the bill");
     expect(view.items.map((item) => item.sentence)).toEqual([
       "The Burger had €2.00 off. It is now the Burger (Large): keep the €2.00 off, change it or remove it?",
@@ -97,7 +97,7 @@ describe("the question about an amount off a dish whose price changed", () => {
     const { question, request } = setUp();
     question.ask(refusal(soup), request());
 
-    expect(question.view!.heading).toBe("Not saved: check the discount");
+    expect(question.view!.heading).toBe("Save blocked by a discount");
     expect(question.view!.items[0]!.sentence).toBe(
       "The Soup's price has changed. It has €3.00 off: keep it, change it or remove it?",
     );

@@ -68,7 +68,7 @@ describe("moving a whole bill, refused because a discount no longer applies", ()
     const el = await move({ moveBill: vi.fn().mockRejectedValue(refused(menuGone)) });
 
     expect(api.moveBill).toHaveBeenCalledOnce();
-    expect(heading(el)).toBe("Not moved: check the discount");
+    expect(heading(el)).toBe("Move blocked by a discount");
     expect(back(el)).toBe("Back to the bill");
     expect(sentences(el)).toEqual([menuGoneSaid]);
     expect(banner(el)?.textContent ?? "").not.toContain(
@@ -128,7 +128,7 @@ describe("keeping an overpayment as tip on a table's bill, refused because a dis
     const el = await keep({ keepOverpaidAsTip: vi.fn().mockRejectedValue(refused(menuGone)) });
 
     expect(api.keepOverpaidAsTip).toHaveBeenCalledOnce();
-    expect(heading(el)).toBe("Tip not kept: check the discount");
+    expect(heading(el)).toBe("Tip not kept because of a discount");
     expect(back(el)).toBe("Back to the bill");
     expect(sentences(el)).toEqual([menuGoneSaid]);
     expect(banner(el)?.textContent ?? "").not.toContain(
@@ -236,7 +236,7 @@ describe("moving a held Counter order to a table, refused because a discount no 
     const el = await move({ moveBill: vi.fn().mockRejectedValue(refused(menuGone)) });
 
     expect(api.moveBill).toHaveBeenCalledOnce();
-    expect(heading(el)).toBe("Not moved: check the discount");
+    expect(heading(el)).toBe("Move blocked by a discount");
     expect(sentences(el)).toEqual([menuGoneSaid]);
     expect(banner(el)?.textContent ?? "").not.toContain(
       codeMessage("adjustment.no_longer_applies"),

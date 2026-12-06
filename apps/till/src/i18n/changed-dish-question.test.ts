@@ -47,7 +47,7 @@ describe("the question about an amount off a dish whose price changed, in Spanis
     });
 
     const view = question.view!;
-    expect(view.heading).toBe("No se ha cambiado: revisa 2 descuentos");
+    expect(view.heading).toBe("No se ha podido cambiar debido a 2 descuentos");
     expect(view.items.map((item) => item.sentence)).toEqual([
       "Burger tenía un descuento de 2,00 €. Ahora es Burger (Large): ¿mantienes el descuento de 2,00 €, lo cambias o lo quitas?",
       "Ha cambiado el precio de Soup. Tiene un descuento de 3,00 €: ¿lo mantienes, lo cambias o lo quitas?",
