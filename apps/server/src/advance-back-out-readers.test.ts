@@ -346,6 +346,24 @@ describe("a full invoice made from the table's ticket after Give money back", ()
     expect(paidOn(paper)).toBe(paper.total);
   });
 
+  it("a deposit given €5.00 back on its own ticket before the table took its €17.00 off, then €55.00 back on the table: it lists the €16.50 its payment kept, adding up to its total", async () => {
+    const billId = await seated("Burger", "Salad", "Bottle of wine", "Bottle of wine");
+    const advanceId = await advance(billId, "22.00");
+    await giveBack(advanceId, "5.00");
+    await payRest(billId, "54.50");
+    const saleId = await restId(billId);
+    await giveBack(saleId, "55.00");
+
+    const { invoiceSaleId } = await makeFullInvoice(venue().app, adminCookie, saleId);
+
+    const paper = await paperPayments(invoiceSaleId);
+    expect(paper).toEqual({
+      total: "16.50",
+      payments: [["cash", "16.50", ["5.00", "0.50"]]],
+    });
+    expect(paidOn(paper)).toBe(paper.total);
+  });
+
   it("after €10.00 back from the ticket's own money, it lists the ticket's payment and not the deposit's, which it still takes off", async () => {
     const { saleId } = await exampleTable("cash");
     await giveBack(saleId, "10.00");
