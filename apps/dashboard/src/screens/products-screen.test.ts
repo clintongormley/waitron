@@ -3607,6 +3607,41 @@ describe("menu-screen", () => {
     },
   );
 
+  it.each(["refused", "inactive"] as const)(
+    "keeps the newer editor open when the old product read returns %s",
+    async (result) => {
+      history.replaceState(null, "", "/products/product/p1");
+      const firstRead = deferred<ProductEditorValue | Promise<never>>();
+      const next = { ...value, id: "p2", name: "Rice" };
+      const getProductEditor = vi
+        .fn()
+        .mockReturnValueOnce(firstRead.promise)
+        .mockResolvedValue(next);
+      const api = stubApi({
+        getProductEditor,
+        listProducts: vi
+          .fn()
+          .mockResolvedValue([products[0], { ...products[0], id: next.id, name: next.name }]),
+      });
+      const { el } = await mountWidget<ProductsScreen>("dashboard-products-screen", { api });
+      await expect.poll(() => getProductEditor.mock.calls).toEqual([["p1"]]);
+
+      history.replaceState(null, "", "/products/product/p2");
+      window.dispatchEvent(new PopStateEvent("popstate"));
+      await expect.poll(() => editor(el).value?.id).toBe("p2");
+
+      firstRead.resolve(
+        result === "refused"
+          ? Promise.reject({ code: "product.not_found", status: 404 })
+          : { ...value, active: false },
+      );
+      await flush(el);
+      expect(location.pathname).toBe("/products/product/p2");
+      expect(editor(el).value?.id).toBe("p2");
+      expect(el.shadowRoot!.querySelector(".error[role=alert]")).toBeNull();
+    },
+  );
+
   it.each([null, "c1"])("returns from Add product to the list (%s)", async (category) => {
     const address = category === null ? "/products" : "/products/category/c1";
     history.replaceState(null, "", address);
