@@ -1577,6 +1577,37 @@ describe("TillApi", () => {
     expect(replay).toEqual(confirmed);
   });
 
+  it("sends a new payment, not the unanswered one, when only the agreed stations differ", async () => {
+    const fetchStub = vi
+      .fn()
+      .mockRejectedValueOnce(new TypeError("Failed to fetch"))
+      .mockResolvedValueOnce(
+        jsonResponse({ outcome: "received", invoice: { invoiceNumber: "A/1" } }),
+      );
+    const api = new TillApi("", fetchStub);
+    const pay = (stationIds: string[]) =>
+      api.recordSale(
+        [{ menuItemId: "mi-p", quantity: "1" }],
+        { method: "cash", amount: "5.00" },
+        "wo1",
+        undefined,
+        undefined,
+        undefined,
+        undefined,
+        null,
+        "eat_in",
+        null,
+        { menuIds: ["lunch"], stationIds },
+      );
+
+    await expect(pay(["kitchen"])).rejects.toThrow(TypeError);
+    await pay(["kitchen", "bar"]);
+
+    const [unanswered, retried] = postedBodies(fetchStub);
+    expect(retried.basket.lateSend).toEqual({ menuIds: ["lunch"], stationIds: ["kitchen", "bar"] });
+    expect(retried.submissionId).not.toBe(unanswered.submissionId);
+  });
+
   it.each(["open", "placed"] as const)(
     "returns a %s whole bill's earlier slip failure with the ticket",
     async (status) => {

@@ -429,8 +429,7 @@ function emitGrouped(
     if (
       lateMarks &&
       item.afterPeriod !== undefined &&
-      (item.afterPeriod !== mark?.afterPeriod ||
-        item.afterPeriodUnasked !== mark.afterPeriodUnasked)
+      (mark === undefined || item.afterPeriodUnasked !== mark.afterPeriodUnasked)
     )
       emitLateMark(b, item, locale);
     mark = item.afterPeriod === undefined ? undefined : item;

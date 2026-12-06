@@ -154,15 +154,14 @@ export class TillLateSendDialog extends LitElement {
     });
   }
 
+  /** "send all" only where Send the rest can be offered: sending a New order. */
   #agreedWords(): string {
     const save = this.purpose === "save";
     const [only, ...more] = this.stations;
     if (only === undefined) return t(save ? "late_send.agreed_save" : "late_send.agreed");
-    if (more.length > 0)
-      return t(save ? "late_send.stations_agreed_save" : "late_send.stations_agreed");
-    return fill(t(save ? "late_send.station_agreed_save" : "late_send.station_agreed"), {
-      station: only.name,
-    });
+    const ending = save ? "_save" : this.purpose === "send" ? "" : "_send";
+    if (more.length > 0) return t(`late_send.stations_agreed${ending}`);
+    return fill(t(`late_send.station_agreed${ending}`), { station: only.name });
   }
 
   #removeWords(): string {

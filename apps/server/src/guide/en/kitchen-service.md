@@ -351,45 +351,55 @@ also applies to cancellation slips from **Finish table**. The **Also on this ord
 corrections such as **HOLD CHANGED** print identical dishes together. Weighed dishes always print
 one by one.
 
-## A dish sent after its period ended {#after-period}
+## A dish sent after last orders {#after-period}
 
 To set when each station takes its last orders for a period, open [Periods](opening-hours.md#periods). In **Prep stations**, open **Routes**, choose a cell and select **A different station at certain times**. Then use **Any other time, and after last orders** to choose the station for times outside the listed periods.
 
 On the till, an unsent dish whose period ended earlier the same business day shows a warning sign
 and **Lunch ended**. A dish whose station has stopped taking orders shows **Kitchen closed**, with
-the station's name, and asks the same. When you send it from a table, or pay for, send or park the order at the
-counter, the till lists the dishes. Check with the station that handles them for the period shown.
-**Station agreed — send** sends them, and **Remove them** takes them off the order. On a park the
-button reads **Station agreed — save**. The same window opens when the box finds such a dish before
-the till has marked it.
+the station's name. When you send such a dish from a table, or pay for, send or park the order at
+the counter, the till opens a window. Its heading names the station and when it stopped taking
+orders, such as **Kitchen closed at 14:45**, followed by **Check with Kitchen before sending:** and
+the dishes. The same window opens when the box finds such a dish before the till has marked it.
 
-A dish saved before its period ended on a parked counter order asks the same when you place it
-after the period; **Don't send them** leaves it unsent.
-An extra added to a parked dish after its period asks the same when you place it, even when the
-station already agreed to the dish.
+- **Cancel** closes the window and changes nothing.
+- **Remove it**, or **Remove them** for several dishes, takes the dishes off the order.
+- **Send the rest** appears only when you send a table's New order that also holds dishes that do
+  not ask. It sends those and leaves the listed dishes in the New order.
+- **Kitchen agreed — send all** carries on with every dish. On a park it reads **Kitchen agreed — save**.
 
-Adding an extra to a sent dish after its period ended opens the same window:
-**Station agreed — send** adds the extra, and **Don't add them** leaves the dish as it was.
+When dishes of several stations ask, each station has its own heading and list, and the button
+reads **Stations agreed — send all**. A dish no station makes is listed under its period, such as
+**Lunch has ended**, with **Check with the station before sending:**.
 
-If the till says a dish's period has ended without listing dishes, review the order and remove
-dishes from ended periods before sending again.
+A dish saved before last orders on a parked counter order asks the same when you place it later;
+**Kitchen agreed — send** sends it and **Don't send them** leaves it unsent. An extra added to a
+parked dish after last orders asks the same when you place it, even when the station already agreed
+to the dish.
+
+Adding an extra to a sent dish after its station has stopped taking orders opens the same window:
+**Kitchen agreed — send** adds the extra, and **Don't add them** leaves the dish as it was.
+
+If the till says **A dish's station has stopped taking orders.** without listing dishes, review the
+order and remove those dishes before sending again.
 
 A dish that the period now running also sells is not marked and is sent as usual. A dish added on
-an earlier business day and never parked or sent shows **Last orders have ended** and cannot be
-sent: at a table, **Remove** takes it off and **Keep** leaves it in the order unsent, and at the
-counter you can take payment only once it is removed.
+an earlier business day and never parked or sent shows **No longer on sale** and cannot be sent: at
+a table, **Remove** takes it off and **Keep** leaves it in the order unsent, and at the counter you
+can take payment only once it is removed.
 
-A dish sent after its period ended earlier the same business day, once the station agreed, carries a mark.
-On its station ticket a line above it reads `** AFTER LAST ORDERS — AGREED **`.
-A divider ends that run before the next unmarked dish; a new group or station heading also ends it.
-On the station screen, the card shows **After last orders — agreed** above it.
-A dish sent without asking anyone, such as when a saved counter bill is paid or a bill moves to a
-table, carries the mark without "agreed": `** AFTER LAST ORDERS **` and **After last orders**.
+A dish sent after last orders, once the station agreed, carries a mark. On its station ticket a line
+above it reads `** AFTER LAST ORDERS — AGREED **`. On the station screen, the card shows
+**After last orders — agreed** above it. A dish sent without asking anyone, such as when a saved counter
+bill is paid or a bill moves to a table, carries the mark without "agreed":
+`** AFTER LAST ORDERS **` and **After last orders**. Marked dishes in a row share one mark, even when their periods
+differ; a dish with the other mark starts a new one. On the ticket, a divider ends the run before the
+next unmarked dish, and a new group or station heading also ends it.
 
 Each department sets whether sending such a dish needs a manager, or a manager's PIN, with
 **Manager's PIN to send after last orders** under **Courses and stations** on its **Service**
 tab in the dashboard. Off, anyone who can send confirms with the station. When it is on and the
-person sending is not a manager, the till asks for a manager's PIN after **Station agreed**.
+person sending is not a manager, the till asks for a manager's PIN after the agree button.
 
 ## Request cooking from the till {#request-cooking}
 

@@ -271,6 +271,31 @@ describe("till-late-send-dialog", () => {
       expect(words(button(el, "remove"))).toBe(secondary);
     });
 
+    it.each([
+      ["extras", "en-GB", "Kitchen agreed — send", "Stations agreed — send"],
+      ["stored", "en-GB", "Kitchen agreed — send", "Stations agreed — send"],
+      ["extras", "es-ES", "Kitchen acepta — enviar", "Las estaciones aceptan — enviar"],
+      ["stored", "es-ES", "Kitchen acepta — enviar", "Las estaciones aceptan — enviar"],
+    ] as const)(
+      "never says send all for the %s choice, which has no Send the rest, in %s",
+      async (purpose, locale, one, several) => {
+        const single = await mount({ dishes, stations: [{ ...kitchen, dishes }], purpose }, locale);
+        expect(words(button(single.el, "agreed"))).toBe(one);
+        const two = await mount(
+          {
+            dishes,
+            stations: [
+              { ...kitchen, dishes: omelette },
+              { ...bar, dishes: steak },
+            ],
+            purpose,
+          },
+          locale,
+        );
+        expect(words(button(two.el, "agreed"))).toBe(several);
+      },
+    );
+
     it("offers Send the rest only when asked to, between Remove and the agreement", async () => {
       const { el, host } = await mount({
         dishes: omelette,

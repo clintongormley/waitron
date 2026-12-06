@@ -165,7 +165,8 @@ export class TillApi extends FindBillApi {
     {
       person: SessionPerson | null;
       key: string;
-      menuIds: string | undefined;
+      /** The late dishes' menus and stations the request was agreed for. */
+      agreed: string;
       /** The answers about changed dishes the request carried: a later send without any repeats it. */
       answers: string | undefined;
       needsZoneAnswer?: true;
@@ -589,7 +590,7 @@ export class TillApi extends FindBillApi {
     // As in the server's fingerprint, the approvals do not make two payments different.
     delete basketFields.customItemApproval;
     delete basketFields.discountApprover;
-    const menuIds = JSON.stringify(lateSend?.menuIds);
+    const agreed = JSON.stringify([lateSend?.menuIds, lateSend?.stationIds]);
     const answers = answersKey(changedDishDiscounts);
     const key = JSON.stringify([
       status,
@@ -613,7 +614,7 @@ export class TillApi extends FindBillApi {
       pending?.person === person &&
       pending.key === key &&
       (answers === undefined || pending.answers === answers) &&
-      (pending.menuIds === menuIds ||
+      (pending.agreed === agreed ||
         pending.needsZoneAnswer ||
         ("basket" in pending.request && pending.request.basket.closedZoneId !== undefined))
         ? pending
@@ -672,7 +673,7 @@ export class TillApi extends FindBillApi {
     const sent = {
       person,
       key,
-      menuIds,
+      agreed,
       answers: "basket" in request ? answersKey(request.basket.changedDishDiscounts) : undefined,
       request,
     };

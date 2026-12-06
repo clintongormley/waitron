@@ -171,12 +171,12 @@ const CODE_MESSAGES: Record<string, { en: string; es: string }> = {
     es: "Esa carta no está disponible en el periodo actual.",
   },
   "menu_period.last_orders": {
-    en: "Last orders have passed for this item.",
-    es: "Ya ha pasado la hora del último pedido de este artículo.",
+    en: "The station that makes this dish has stopped taking orders.",
+    es: "La estación que prepara este plato ya no admite pedidos.",
   },
   "menu_period.ended": {
-    en: "A dish's period has ended.",
-    es: "Ha terminado el periodo de un plato.",
+    en: "A dish's station has stopped taking orders.",
+    es: "La estación de un plato ya no admite pedidos.",
   },
   "department_transfer.desk_unavailable": {
     en: "That department has no usable receiving desk. It can be chosen in the dashboard, under Departments and zones, in the department's Transfers.",

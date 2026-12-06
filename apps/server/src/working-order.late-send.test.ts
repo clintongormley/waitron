@@ -529,6 +529,33 @@ it("names the period that stopped last when only Lunch has offsets", async () =>
   });
 });
 
+it("names Lunch itself, from its end, for a Lunch dish no station makes sent after Lunch", async () => {
+  at("15:05");
+  const v = await venueWithLastOrders();
+  await withTransaction(suite.db, (tx) =>
+    tx
+      .update(kitchenStations)
+      .set({ isDefault: false })
+      .where(eq(kitchenStations.id, v.stations.kitchen)),
+  );
+  const id = randomUUID();
+  await expect(open(v, [{ menuItemId: v.salad, quantity: "1" }], id)).rejects.toMatchObject({
+    code: "menu_period.ended",
+    params: {
+      menus: [{ menuId: v.menus.setLunch, periodName: "Lunch" }],
+      stations: [
+        {
+          stationId: null,
+          name: "Lunch",
+          stoppedAt: "2026-10-05T13:00:00.000Z",
+          menuItemIds: [v.salad],
+        },
+      ],
+    },
+  });
+  expect(await orderRows(id)).toEqual([]);
+});
+
 it("keeps an unroutable Dinner dish out of the Lunch refusal", async () => {
   at("19:30");
   const v = await venueWithLastOrders();

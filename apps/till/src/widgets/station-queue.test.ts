@@ -2805,11 +2805,9 @@ describe("till-station-queue — a dish sent after its period", () => {
     ]);
   });
 
-  it("gives each period its own mark", async () => {
+  it("gives consecutive dishes of two periods with the same mark one mark", async () => {
     const el = await mount([line("tortilla", starters, "Lunch"), line("cava", starters, "Brunch")]);
-    expect(rows(el)).toEqual([
-      ["After last orders — agreed", "tortilla", "After last orders — agreed", "cava"],
-    ]);
+    expect(rows(el)).toEqual([["After last orders — agreed", "tortilla", "cava"]]);
   });
 
   it("words a dish sent without asking anyone without agreed, under its own mark", async () => {

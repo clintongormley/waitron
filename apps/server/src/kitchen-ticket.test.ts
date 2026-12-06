@@ -1764,6 +1764,32 @@ describe("a dish sent after its period", () => {
     },
   );
 
+  it("prints one mark above consecutive dishes of two periods with the same mark", () => {
+    const lines = printedLines(
+      formatKitchenTicket(
+        ticket([
+          { qty: 1, name: "Steak", afterPeriod: "Lunch" },
+          { qty: 1, name: "Cava", afterPeriod: "Brunch" },
+          { qty: 1, name: "Flan", afterPeriod: "Brunch", afterPeriodUnasked: true },
+        ]),
+        KITCHEN_80,
+        TEST_TIME_ZONE,
+      ),
+    );
+    expect(lines).toEqual([
+      "Kitchen",
+      "Table 4",
+      "Order A-17",
+      "14:30",
+      "** AFTER LAST ORDERS — AGREED **",
+      "1 x Steak",
+      "1 x Cava",
+      "** AFTER LAST ORDERS **",
+      "1 x Flan",
+      "",
+    ]);
+  });
+
   it("prints the mark in the ticket's language", () => {
     const lines = printedLines(
       formatKitchenTicket(

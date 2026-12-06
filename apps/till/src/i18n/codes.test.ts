@@ -939,9 +939,13 @@ it("names a full disk, a card charged but not recorded, and a wrong clock in bot
   }
 });
 
-it("words a dish whose period has ended, in both languages", () => {
-  expect(codeMessage("menu_period.ended", "en")).toBe("A dish's period has ended.");
-  expect(codeMessage("menu_period.ended", "es")).toBe("Ha terminado el periodo de un plato.");
+it("words a late dish by its station, in both languages", () => {
+  expect(codeMessage("menu_period.ended", "en")).toBe(
+    "A dish's station has stopped taking orders.",
+  );
+  expect(codeMessage("menu_period.ended", "es")).toBe(
+    "La estación de un plato ya no admite pedidos.",
+  );
 });
 
 it("words the box clock's check refusals plainly, in both languages, never as the generic sentence", () => {
@@ -1983,5 +1987,14 @@ it("words each refused recall by what failed, in English and Spanish", () => {
   );
   expect(codeMessage("line_recall.cancelled_part", "es")).toBe(
     "Parte de este plato está cancelada.",
+  );
+});
+
+it("words a dish whose station has stopped taking orders, in both languages", () => {
+  expect(codeMessage("menu_period.last_orders", "en")).toBe(
+    "The station that makes this dish has stopped taking orders.",
+  );
+  expect(codeMessage("menu_period.last_orders", "es")).toBe(
+    "La estación que prepara este plato ya no admite pedidos.",
   );
 });

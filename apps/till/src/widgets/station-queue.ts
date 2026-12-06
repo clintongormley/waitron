@@ -559,8 +559,8 @@ export class TillStationQueue extends LitElement {
     </div>`;
   }
 
-  /** A mark row goes above each run of consecutive lines with the same mark (its period, and whether
-   *  anyone was asked), within one head. */
+  /** A mark row goes above each run of consecutive lines with the same mark (whether anyone was
+   *  asked), within one head. */
   #sectionLines(
     rows: readonly StationQueueItem[][],
     row: (members: StationQueueItem[]) => TemplateResult,
@@ -570,7 +570,7 @@ export class TillStationQueue extends LitElement {
       const previous = rows[index - 1]?.[0];
       const mark =
         first.afterPeriod !== undefined &&
-        (previous?.afterPeriod !== first.afterPeriod ||
+        (previous?.afterPeriod === undefined ||
           previous.afterPeriodUnasked !== first.afterPeriodUnasked)
           ? html`<li class="after-period" data-after-period>${afterPeriodWords(first)}</li>`
           : nothing;
