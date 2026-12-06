@@ -334,46 +334,66 @@ export const CODE_MESSAGES: Readonly<
   "menu_section.not_found": {
     en: "This section, or the item in it, no longer exists.",
     es: "Esta sección, o el elemento que contiene, ya no existe.",
+    "ca-ES": "Aquesta secció o l’element que conté ja no existeix.",
+    "ca-ES-valencia": "Esta secció o l’element que conté ja no existix.",
   },
   "menu_section.invalid": {
     en: "The section details or its position could not be saved.",
     es: "No se pudieron guardar los datos de la sección o su posición.",
+    "ca-ES": "No s’han pogut desar les dades de la secció o la seva posició.",
+    "ca-ES-valencia": "No s’han pogut guardar les dades de la secció o la seua posició.",
   },
   "menu_section.translation_required": {
     en: "Add the section's customer-facing name in the main language, or remove the customer-facing names.",
     es: "Añade el nombre de la sección para el cliente en el idioma principal, o quita los nombres para el cliente.",
+    "ca-ES": "Falta el nom de la secció per als clients en l’idioma principal.",
   },
   "menu_section.member_cycle": {
     en: "A section cannot contain itself, directly or through another section.",
     es: "Una sección no puede contenerse a sí misma, ni directamente ni a través de otra sección.",
+    "ca-ES":
+      "Una secció no es pot contenir a si mateixa, ni directament ni a través d’una altra secció.",
   },
   "menu_section.member_duplicate": {
     en: "This list already contains that item.",
     es: "Esta lista ya contiene ese elemento.",
+    "ca-ES": "Aquesta llista ja conté l’element.",
+    "ca-ES-valencia": "Esta llista ja conté l’element.",
   },
   "menu_section.wrong_role": {
     en: "A menu's own list cannot be used this way.",
     es: "La lista propia de una carta no se puede usar de esta forma.",
+    "ca-ES": "La llista pròpia d’una carta no es pot fer servir així.",
+    "ca-ES-valencia": "La llista pròpia d’una carta no es pot usar així.",
   },
   "menu_section.membership_invalid": {
     en: "Some of the chosen items cannot be used.",
     es: "Algunos de los elementos elegidos no se pueden usar.",
+    "ca-ES": "Alguns dels elements triats no es poden incloure.",
   },
   "menu.reset_required": {
     en: "This venue has a menu in an unsupported format.",
     es: "Este local tiene una carta en un formato no compatible.",
+    "ca-ES": "Aquest local té una carta en un format incompatible.",
+    "ca-ES-valencia": "Este local té una carta en un format incompatible.",
   },
   "menu.shortcut_unreachable": {
     en: "Only products and sections that are on this menu can be shortcuts on its Device Home Page.",
     es: "Solo los productos y secciones que están en esta carta pueden ser accesos directos en su pantalla inicial.",
+    "ca-ES": "La pantalla inicial només admet dreceres a productes i seccions d’aquesta carta.",
+    "ca-ES-valencia":
+      "La pantalla inicial només admet dreceres a productes i seccions d’esta carta.",
   },
   "menu.clashes_unresolved": {
     en: "The menu cannot be published with conflicting prices.",
     es: "La carta no se puede publicar con precios en conflicto.",
+    "ca-ES": "La carta no es pot publicar mentre hi hagi preus en conflicte.",
+    "ca-ES-valencia": "La carta no es pot publicar mentres hi haja preus en conflicte.",
   },
   "menu.changed_since_preview": {
     en: "This menu changed after the preview was shown, so it was not published.",
     es: "Esta carta ha cambiado después de mostrar la vista previa, así que no se ha publicado.",
+    "ca-ES": "La carta ha canviat després de la vista prèvia i no s’ha publicat.",
   },
   "menu_patch.base_changed": {
     en: "Another version went live while you were patching. Changes that still fit can be kept.",
@@ -747,26 +767,38 @@ export const CODE_MESSAGES: Readonly<
   "menu.deleted": {
     en: "This menu was deleted.",
     es: "Se ha eliminado esta carta o este menú.",
+    "ca-ES": "S’ha eliminat aquesta carta o aquest menú tancat.",
+    "ca-ES-valencia": "S’ha eliminat esta carta o este menú tancat.",
   },
   "menu.delete_default": {
     en: "The venue default menu changed or its replacement is no longer available.",
     es: "La carta predeterminada del local cambió o su sustituta ya no está disponible.",
+    "ca-ES":
+      "La carta per defecte del local ha canviat o la seva substituta ja no està disponible.",
+    "ca-ES-valencia":
+      "La carta per defecte del local ha canviat o la seua substituta ja no està disponible.",
   },
   "menu_period.delete_replacement": {
     en: "The period or the available menus changed.",
     es: "El periodo o las cartas disponibles han cambiado.",
+    "ca-ES": "El període o les cartes disponibles han canviat.",
   },
   "menu.not_found": {
     en: "That menu could not be found",
     es: "No se ha encontrado esa carta",
+    "ca-ES": "No s’ha trobat aquesta carta",
+    "ca-ES-valencia": "No s’ha trobat esta carta",
   },
   "menu_item.not_found": {
     en: "This item is no longer on the menu.",
     es: "Este artículo ya no está en la carta.",
+    "ca-ES": "Aquest element ja no és a la carta.",
+    "ca-ES-valencia": "Este element ja no està en la carta.",
   },
   "menu_item.has_variants": {
     en: "A product with variants is priced on its variants.",
     es: "Un producto con variantes se cobra por sus variantes.",
+    "ca-ES": "Un producte amb variants es cobra al preu de la variant.",
   },
   "set_menu.not_found": {
     en: "That set menu could not be found.",
