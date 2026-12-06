@@ -3885,7 +3885,7 @@ export class DashboardApp extends LitElement {
       case "device-profiles":
         return html`<dashboard-device-profiles-screen
           .api=${this.api}
-          .canOpen=${this.#canOpenScreen}
+          .canOpenReaders=${this.#canOpenScreen("payments")}
         ></dashboard-device-profiles-screen>`;
       case "box-status":
         return html`<dashboard-box-status-screen

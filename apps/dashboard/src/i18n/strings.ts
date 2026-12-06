@@ -3630,8 +3630,6 @@ export const en = {
   "device_profiles.capability.hand-over-orders": "Hands orders over",
   "device_profiles.capability.run-the-pass": "Runs the pass",
   "device_profiles.capability.close-deferred": "Closes bills as deferred payments",
-  "device_profiles.receipt_printers": "Receipt printers",
-  "device_profiles.payment_slip_printers": "Payment slip printers",
   "device_profiles.no_printers": "Add a printer first.",
   "device_profiles.printers_loading": "Loading printers…",
   "device_profiles.kitchen_screens": "Screen",
@@ -3656,7 +3654,8 @@ export const en = {
   "device_profiles.printer_default": "Default",
   "device_profiles.printer_make_default": "Make default",
   "device_profiles.printer_jobs_hint":
-    "Tick what each printer does for this till. When more than one printer does the same job, choose which one to use by default.",
+    "Tick what each printer does for this till. Where two printers do the same job, the till uses the one marked Default and offers the other.",
+  "device_profiles.printer_invoice_only": "Invoices only",
   "device_profiles.err_printer_default_not_listed":
     "The default printer is not assigned to this job.",
   "device_profiles.readers_empty": "No card readers are set up yet.",
@@ -4719,8 +4718,6 @@ export const en = {
   "vat_return.type_refused": "Choose one of the declaration types offered",
   "vat_return.download": "Download file",
   "vat_return.download_corrections": "Download corrections (XLSX)",
-  "device_profiles.cash_drawer_printers": "Cash drawers",
-  "device_profiles.invoice_printers": "Invoice printers",
   "device_profiles.receipt_default": "Default receipt printer",
   "device_profiles.payment_slip_default": "Default payment slip printer",
   "device_profiles.cash_drawer_default": "Default cash drawer",
@@ -4729,7 +4726,7 @@ export const en = {
   "device_profiles.default_none": "No default",
   "device_profiles.no_drawer_attached": "no drawer attached",
   "device_profiles.err_default_not_listed": "The default is outside the list of allowed choices.",
-  "device_profiles.err_no_cash_drawer": "A printer added to this list has no cash drawer attached.",
+  "device_profiles.err_no_cash_drawer": "An assigned printer has no cash drawer attached.",
   "device_profiles.card_readers": "Card readers",
   "device_profiles.reader_default": "Default card reader",
   "devices.from_profile": "from the profile",
@@ -9049,8 +9046,6 @@ export const es: Record<StringKey, string> = {
   "device_profiles.capability.hand-over-orders": "Entrega pedidos",
   "device_profiles.capability.run-the-pass": "Lleva el pase",
   "device_profiles.capability.close-deferred": "Cierra cuentas como pago aplazado",
-  "device_profiles.receipt_printers": "Impresoras de tickets",
-  "device_profiles.payment_slip_printers": "Impresoras de justificantes de pago",
   "device_profiles.no_printers": "Añade primero una impresora.",
   "device_profiles.printers_loading": "Cargando impresoras…",
   "device_profiles.kitchen_screens": "Pantalla",
@@ -9075,7 +9070,8 @@ export const es: Record<StringKey, string> = {
   "device_profiles.printer_default": "Predeterminada",
   "device_profiles.printer_make_default": "Hacer predeterminada",
   "device_profiles.printer_jobs_hint":
-    "Marca qué hace cada impresora para este punto de venta. Si varias impresoras hacen la misma tarea, elige cuál se usa por defecto.",
+    "Marca qué hace cada impresora para este punto de venta. Si dos impresoras hacen la misma tarea, el punto de venta usa la marcada como Predeterminada y ofrece la otra.",
+  "device_profiles.printer_invoice_only": "Solo facturas",
   "device_profiles.err_printer_default_not_listed":
     "La impresora predeterminada no está asignada a esta tarea.",
   "device_profiles.readers_empty": "Todavía no hay lectores de tarjetas configurados.",
@@ -10167,8 +10163,6 @@ export const es: Record<StringKey, string> = {
   "vat_return.type_refused": "Elige uno de los tipos de declaración ofrecidos",
   "vat_return.download": "Descargar fichero",
   "vat_return.download_corrections": "Descargar correcciones (XLSX)",
-  "device_profiles.cash_drawer_printers": "Cajones portamonedas",
-  "device_profiles.invoice_printers": "Impresoras de facturas",
   "device_profiles.receipt_default": "Impresora de tickets predeterminada",
   "device_profiles.payment_slip_default": "Impresora de justificantes predeterminada",
   "device_profiles.cash_drawer_default": "Cajón predeterminado",
@@ -10179,7 +10173,7 @@ export const es: Record<StringKey, string> = {
   "device_profiles.err_default_not_listed":
     "El valor predeterminado no está entre las opciones permitidas.",
   "device_profiles.err_no_cash_drawer":
-    "Una impresora añadida a esta lista no tiene cajón conectado.",
+    "Una de las impresoras asignadas no tiene un cajón de caja conectado.",
   "device_profiles.card_readers": "Lectores de tarjetas",
   "device_profiles.reader_default": "Lector de tarjetas predeterminado",
   "devices.from_profile": "del perfil",

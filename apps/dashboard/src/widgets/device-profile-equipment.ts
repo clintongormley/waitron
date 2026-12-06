@@ -47,15 +47,20 @@ interface PrinterListsProps<L extends PrinterList> {
 }
 
 export const profileEquipmentStyles = css`
+  wt-data-table[data-test="printer-assignments"]::part(printer-job-cell) {
+    padding-block: var(--wt-space-1);
+    vertical-align: middle;
+  }
   wt-data-table[data-test="printer-assignments"]::part(printer-assignment) {
     display: flex;
     align-items: center;
-    gap: var(--wt-space-2);
+    gap: var(--wt-space-1);
     min-block-size: var(--wt-tap-min);
   }
   wt-data-table[data-test="printer-assignments"]::part(printer-tick) {
     display: inline-flex;
     align-items: center;
+    justify-content: center;
     min-block-size: var(--wt-tap-min);
     min-inline-size: var(--wt-space-5);
   }
@@ -65,15 +70,26 @@ export const profileEquipmentStyles = css`
     block-size: var(--wt-space-4);
     accent-color: var(--wt-color-primary);
   }
+  wt-data-table[data-test="printer-assignments"]::part(printer-checkbox):disabled {
+    opacity: var(--wt-opacity-disabled);
+  }
   wt-data-table[data-test="printer-assignments"]::part(printer-note) {
     color: var(--wt-color-text-muted);
     font-size: var(--wt-font-size-sm);
   }
-  .equipment-heading {
+  .equipment-heading,
+  #profile-readers-heading {
     margin: var(--wt-space-3) 0 var(--wt-space-2);
     color: var(--wt-color-text-muted);
     text-transform: uppercase;
     font-size: var(--wt-font-size-sm);
+  }
+  [data-test="printer-jobs-hint"],
+  [data-test="profile-readers-default"] {
+    max-inline-size: var(--wt-form-max-width);
+  }
+  [data-test="printer-jobs-hint"] {
+    margin-block-end: var(--wt-space-4);
   }
   [data-test="no-profile-readers"] a {
     color: var(--wt-color-primary-text);
@@ -139,9 +155,18 @@ function printerColumn<L extends PrinterList>(
     label,
     cell: (printer) => {
       const checked = listed.includes(printer.id);
-      if (printer.hasCashDrawer === undefined && list.key !== "invoicePrinterIds") return nothing;
+      const officeOnly = printer.hasCashDrawer === undefined && list.key !== "invoicePrinterIds";
       const drawerless = list.key === "cashDrawerPrinterIds" && !printer.hasCashDrawer;
-      if (drawerless && !checked) return nothing;
+      if (officeOnly || (drawerless && !checked)) {
+        const reason = t(
+          officeOnly
+            ? "device_profiles.printer_invoice_only"
+            : "device_profiles.no_drawer_attached",
+        );
+        return html`<span part="printer-note" role="img" aria-label=${reason} title=${reason}
+          >–</span
+        >`;
+      }
       const unavailable = !printer.active || drawerless;
       const note = drawerless ? t("device_profiles.no_drawer_attached") : "";
       return html`<span part="printer-assignment">
@@ -152,6 +177,7 @@ function printerColumn<L extends PrinterList>(
             data-test="${list.test}-${printer.id}"
             data-printer-job=${list.test}
             data-printer-id=${printer.id}
+            ?data-printer-drawerless=${drawerless}
             name=${list.key}
             aria-label="${label}: ${printerLabel(printer)}${note ? ` (${note})` : ""}"
             aria-invalid=${error ? "true" : nothing}
@@ -169,19 +195,21 @@ function printerColumn<L extends PrinterList>(
               ? html`<span part="printer-note" data-test="${list.test}-current-${printer.id}"
                   >${t("device_profiles.printer_default")}</span
                 >`
-              : html`<wt-button
-                  variant="link"
-                  size="sm"
-                  data-test="${list.test}-default-${printer.id}"
-                  aria-label="${t("device_profiles.printer_make_default")}: ${printerLabel(printer)} · ${label}"
-                  @click=${(event: Event) => {
-                    (event.currentTarget as HTMLElement).parentElement
-                      ?.querySelector("input")
-                      ?.focus();
-                    onPrinterDefault(list, printer.id);
-                  }}
-                  >${t("device_profiles.printer_make_default")}</wt-button
-                >`
+              : unavailable
+                ? nothing
+                : html`<wt-button
+                    variant="link"
+                    size="sm"
+                    data-test="${list.test}-default-${printer.id}"
+                    aria-label="${t("device_profiles.printer_make_default")}: ${printerLabel(printer)} · ${label}"
+                    @click=${(event: Event) => {
+                      (event.currentTarget as HTMLElement).parentElement
+                        ?.querySelector("input")
+                        ?.focus();
+                      onPrinterDefault(list, printer.id);
+                    }}
+                    >${t("device_profiles.printer_make_default")}</wt-button
+                  >`
         }
       </span>`;
     },
@@ -208,11 +236,14 @@ export function renderDeviceProfilePrinterLists<L extends PrinterList>(
     ${
       rows.length === 0
         ? html`<p class="field" data-test="no-printers">${t("device_profiles.no_printers")}</p>`
-        : html`<p class="hint">${t("device_profiles.printer_jobs_hint")}</p>
+        : html`<p class="hint" data-test="printer-jobs-hint">
+              ${t("device_profiles.printer_jobs_hint")}
+            </p>
             <wt-data-table
               data-test="printer-assignments"
               aria-label=${title}
               .rowKey=${(printer: PrinterAssignmentRow) => printer.id}
+              .rowCellParts=${() => "printer-job-cell"}
               .rows=${rows}
               .columns=${columns}
             ></wt-data-table>`

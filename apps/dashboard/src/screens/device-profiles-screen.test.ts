@@ -1448,6 +1448,7 @@ describe("device-profiles-screen printer lists", () => {
     expect(oldSlip.getAttribute("aria-label")).toContain("Old (Deshabilitada)");
     expect(oldReceipt.checked).toBe(false);
     expect(oldReceipt.disabled).toBe(true);
+    expect(profilePrinterControl(el, "payment-slip-printers-default-pr4")).toBeNull();
     await expectSaveQuiet(el);
     rename(el);
     await save(el);
@@ -3122,22 +3123,31 @@ describe("device-profiles-screen equipment defaults, drawers and card readers", 
     expect(field(el, "payment-slip-printers-error")).toBeNull();
   });
 
-  it("a no_cash_drawer refusal shows under the drawer list", async () => {
-    const { el } = await editListed({
-      updateDeviceProfile: vi.fn().mockRejectedValue({
-        code: "device_profile.invalid",
-        params: { reason: "no_cash_drawer", field: "cashDrawerPrinterIds" },
-      }),
-    });
-    rename(el);
-    await save(el);
-    expect(
-      el.shadowRoot!.querySelector("[data-test=cash-drawer-printers-error]")?.textContent?.trim(),
-    ).toBe(
-      `${t("device_profiles.printer_job.cash_drawer")} · ${t("device_profiles.err_no_cash_drawer")}`,
-    );
-    expect(el.shadowRoot!.activeElement).toBe(field(el, "cash-drawer-printers-error"));
-  });
+  it.each([
+    [[], "cash-drawer-printers-error"],
+    [["pr1", "pr2"], "cash-drawer-printers-pr2"],
+  ] as const)(
+    "puts the drawer refusal at the right control for %j",
+    async (cashDrawerPrinterIds, target) => {
+      const { el } = await editListed(
+        {
+          updateDeviceProfile: vi.fn().mockRejectedValue({
+            code: "device_profile.invalid",
+            params: { reason: "no_cash_drawer", field: "cashDrawerPrinterIds" },
+          }),
+        },
+        { ...listedProfile, cashDrawerPrinterIds: [...cashDrawerPrinterIds] },
+      );
+      rename(el);
+      await save(el);
+      expect(field(el, "cash-drawer-printers-error").textContent?.trim()).toBe(
+        `${t("device_profiles.printer_job.cash_drawer")} · ${t("device_profiles.err_no_cash_drawer")}`,
+      );
+      const active =
+        profilePrinterTable(el)?.shadowRoot?.activeElement ?? el.shadowRoot!.activeElement;
+      expect(active?.getAttribute("data-test")).toBe(target);
+    },
+  );
 
   function a4(id: string, name: string, active = true): PagePrinterRow {
     return {
@@ -3613,8 +3623,8 @@ describe("device-profiles-screen equipment defaults, drawers and card readers", 
     });
     await selectProfileTab(el, "equipment");
     expect(
-      el.shadowRoot!.querySelector("[data-test=no-profile-readers]")?.textContent ?? "",
-    ).toContain("Todavía no hay lectores de tarjetas configurados.");
+      el.shadowRoot!.querySelector("[data-test=no-profile-readers]")?.textContent?.trim(),
+    ).toBe(t("device_profiles.readers_empty"));
   });
 
   const bottom = (el: DeviceProfilesScreen) =>

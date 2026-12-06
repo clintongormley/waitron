@@ -1480,6 +1480,21 @@ describe("dashboard-app", () => {
     expect(screen.shadowRoot!.querySelector("a[href='/payments']")).toBeNull();
   });
 
+  it("removes the empty group's Card readers link when access changes on the open screen", async () => {
+    history.replaceState(null, "", "/device-profiles/profile/dp1/view/equipment");
+    const getMe = vi.fn().mockResolvedValue(meResponse);
+    const { el, screen } = await mountOnDeviceProfiles({ getMe });
+    const link = () => screen.shadowRoot!.querySelector("a[href='/payments']");
+    await expect.poll(link).not.toBeNull();
+    getMe.mockResolvedValue({
+      ...meResponse,
+      permissions: meResponse.permissions.filter((permission) => permission !== "hardware.manage"),
+    });
+    document.dispatchEvent(new Event("visibilitychange"));
+    await expect.poll(() => navItem(el, "payments")).toBeNull();
+    expect(link()).toBeNull();
+  });
+
   it.each([
     ["its close button", closeProfileButton],
     ["Back", () => history.back()],

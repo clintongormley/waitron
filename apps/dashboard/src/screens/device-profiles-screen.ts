@@ -757,7 +757,7 @@ export class DeviceProfilesScreen extends LitElement {
   ];
 
   @property({ attribute: false }) api!: DashboardApi;
-  @property({ attribute: false }) canOpen: (screen: string) => boolean = () => false;
+  @property({ type: Boolean }) canOpenReaders = false;
   readonly #queries = new DashboardQueries(
     this,
     () => this.api,
@@ -1286,8 +1286,9 @@ export class DeviceProfilesScreen extends LitElement {
         "wt-data-table[data-test=printer-assignments]",
       );
       await table?.updateComplete;
+      const refusedDrawer = field === "drawerList" ? "[data-printer-drawerless]" : "";
       const tick = table?.shadowRoot?.querySelector<HTMLInputElement>(
-        `input[data-printer-job=${printers.test}]:checked`,
+        `input[data-printer-job=${printers.test}]${refusedDrawer}:checked`,
       );
       if (tick) {
         tick.focus();
@@ -2349,7 +2350,7 @@ export class DeviceProfilesScreen extends LitElement {
 
   #renderReaders(errors: FieldErrors): TemplateResult | typeof nothing {
     if (!this.#readersShown()) return nothing;
-    if (!this.#readerChoicesShown()) return renderEmptyProfileReaders(this.canOpen("payments"));
+    if (!this.#readerChoicesShown()) return renderEmptyProfileReaders(this.canOpenReaders);
     const listed = this.draftReaders.readerIds;
     const label = (reader: ReaderRow) =>
       reader.active

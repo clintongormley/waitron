@@ -148,8 +148,6 @@ export const catalanDevices = {
   "device_profiles.capability.hand-over-orders": "Lliura comandes",
   "device_profiles.capability.run-the-pass": "Gestiona el passaplats",
   "device_profiles.capability.close-deferred": "Tanca comptes per cobrar-los més endavant",
-  "device_profiles.receipt_printers": "Impressores de tiquets",
-  "device_profiles.payment_slip_printers": "Impressores de comprovants de pagament",
   "device_profiles.no_printers": "Primer afegeix una impressora.",
   "device_profiles.printers_loading": "Carregant les impressores…",
   "device_profiles.kitchen_screens": "Pantalla",
@@ -174,7 +172,8 @@ export const catalanDevices = {
   "device_profiles.printer_default": "Predeterminada",
   "device_profiles.printer_make_default": "Fes-la predeterminada",
   "device_profiles.printer_jobs_hint":
-    "Marca què fa cada impressora per a aquest punt de venda. Si diverses impressores fan la mateixa tasca, tria quina es fa servir per defecte.",
+    "Marca què fa cada impressora per a aquest punt de venda. Si dues impressores fan la mateixa tasca, el punt de venda fa servir la marcada com a Predeterminada i ofereix l’altra.",
+  "device_profiles.printer_invoice_only": "Només factures",
   "device_profiles.err_printer_default_not_listed":
     "La impressora predeterminada no està assignada a aquesta tasca.",
   "device_profiles.readers_empty": "Encara no hi ha cap lector de targetes configurat.",
@@ -252,8 +251,6 @@ export const catalanDevices = {
   "device_profiles.err_shared_display_action":
     "En una pantalla d’estació només es poden prendre, preparar i lliurar comandes.",
   "device_profiles.err_starting_screen": "La pantalla inicial no està disponible en aquest perfil.",
-  "device_profiles.cash_drawer_printers": "Calaixos de caixa",
-  "device_profiles.invoice_printers": "Impressores de factures",
   "device_profiles.receipt_default": "Impressora de tiquets predeterminada",
   "device_profiles.payment_slip_default": "Impressora de comprovants de pagament predeterminada",
   "device_profiles.cash_drawer_default": "Calaix de caixa predeterminat",
@@ -264,7 +261,7 @@ export const catalanDevices = {
   "device_profiles.err_default_not_listed":
     "El valor predeterminat no és entre les opcions permeses.",
   "device_profiles.err_no_cash_drawer":
-    "Una impressora que has afegit no té cap calaix de caixa connectat.",
+    "Una de les impressores assignades no té cap calaix de caixa connectat.",
   "device_profiles.card_readers": "Lectors de targetes",
   "device_profiles.reader_default": "Lector de targetes predeterminat",
   "equipment.none": "Cap",
