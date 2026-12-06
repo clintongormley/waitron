@@ -353,13 +353,10 @@ it("keeps a Daily's 50%, written when its bill was printed and held again on the
     .from(adjustments)
     .where(eq(adjustments.workingOrderId, bill.tabId));
 
-  const { billId } = await splitAfterPrint(
-    specDeps(spec),
-    venue.cfg,
-    bill.tabId,
-    venue.operator,
-    true,
-  );
+  const { billId } = await splitAfterPrint(specDeps(spec), venue.cfg, bill.tabId, venue.operator, {
+    stopUnserved: true,
+    mayStop: true,
+  });
 
   const [again, ...others] = await held(billId);
   expect(others).toEqual([]);

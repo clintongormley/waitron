@@ -56,7 +56,12 @@ import {
 } from "./bill-payment-types.js";
 import { getBillBalance, readBillBalance, type BillBalance } from "./bill-balance.js";
 import { refuseCoveredWhileInvoiceRefused } from "./bill-payment-rows.js";
-import { assertProfileAction, type DeviceBinding } from "./device-session.js";
+import {
+  assertMayReopenPrinted,
+  assertProfileAction,
+  mayStopDishes,
+  type DeviceBinding,
+} from "./device-session.js";
 import { outsideCardDetails } from "./outside-card.js";
 import { withSettledSlip } from "./payment-slip-print.js";
 import type { BillEditExpected } from "./order-drafts.js";
@@ -426,7 +431,7 @@ async function reopenIfPrinted(
   if (bill?.status !== "placed") return { ...sent, sentOrder: false };
   if (await sentCounterOrderWithoutReceipt(tx, sent.fromBillId, bill))
     return { ...sent, sentOrder: true };
-  assertProfileAction(device, "take-orders");
+  assertMayReopenPrinted(device, { stopsDishes: false });
   await guardBillParty(tx, bill, { operatorId: operator.personId, ...sent.party }, { bump: false });
   await requireBillEditors(tx, [sent.fromBillId], operator.personId, sent.expectedEdits);
   const { billId, party, lineCopies } = await reopenToSplitIn(
@@ -436,6 +441,7 @@ async function reopenIfPrinted(
     sent.fromBillId,
     operator,
     bill,
+    { stopUnserved: false, mayStop: mayStopDishes(device) },
   );
   const picks = sent.picks.map((pick) => {
     const copy = lineCopies.get(pick.lineId);
@@ -505,8 +511,9 @@ async function itemsMove(
  * ({@link moveItemsToNewBill}) and the payment covers it whole. Cash and a hand-keyed card issue its
  * ticket in that transaction; a reader card is collected after it commits, and one that charges
  * nothing puts the items back (`failBillPayment`). A resend of the same submission answers as the
- * first did. On a printed bill, or with an `invoice` choice, the device's profile must allow
- * `take-orders`; a printed bill is reopened first, in the same transaction ({@link reopenIfPrinted}).
+ * first did. A printed bill is reopened first, in the same transaction ({@link reopenIfPrinted}), on
+ * a profile that takes orders or any payment ({@link assertMayReopenPrinted}); an `invoice` choice
+ * needs `take-orders`.
  */
 export async function payForItems(
   deps: BillPaymentDeps | ReaderBillPaymentDeps,

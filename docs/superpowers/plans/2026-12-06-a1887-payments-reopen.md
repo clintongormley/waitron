@@ -128,8 +128,8 @@ scope; see D2.
   `split-after-print-money.ts`, `cancel-credit.ts` and `pay-for-items.ts` finds no use of "drawer".
   The payment that follows still checks `assertTakesTender` and `assertTakesCash`
   (`device-session.ts:355-377`, `bill-payments-api.ts:437,602`).
-- **Who the person must be:** unchanged (D3). Reopen bill asks for no person permission today
-  (`till-drawer-and-cancel-routes.ts:146` names none). The corrective names the signed-in person (`packages/core/src/correction-reopen.ts:42`), as the test
+- **Who the person must be:** unchanged (D3; superseded 2026-12-06 by #5365, see D3). Reopen bill asked for no person permission when this plan was written
+  (`till-drawer-and-cancel-routes.ts:146` named none). The corrective names the signed-in person (`packages/core/src/correction-reopen.ts:42`), as the test
   "needs no sale.rectify, and names unserved dishes first" (`split-after-print.test.ts:373`) shows.
 - **The corrective itself:** it is built by `creditWholeInvoice` (`cancel-credit.ts:87-156`) and
   `recordCorrection`, from the invoice and the request settings. None of `cancel-credit.ts`,
@@ -204,7 +204,8 @@ the new route drops `assertRequestDevice`.
 **Deletion controls**, each run once and its failure recorded in the pull request:
 
 - Make the helper accept `take-orders` only, as today, and N1 fails (it is also N1's first red run).
-- Drop step 4 from the route, and N2 fails with 200.
+- Drop step 4 from the route, and N2 fails with 200. _(2026-12-06: since the `canStop` fix it fails
+  with `409 bill.unserved_dishes`, `canStop: false`, the service's own refusal.)_
 - Make the helper pass when no action matches, and N3 fails.
 - Restore `take-orders` at `pay-for-items.ts:428`, and the changed `:1307` test fails.
 - Remove the helper call there, and N4 fails.
@@ -220,7 +221,10 @@ the new route drops `assertRequestDevice`.
   follows the bill's choice (`apps/server/src/guide/en/table-service.md:1426-1428`). *Recommend out of
   scope.* Bringing it in would change the two checks at `full-invoice-reissue-api.ts:88,106` and the
   test at `full-invoice-reissue-api.test.ts:460`.
-- **D3. No new person permission.** Reopen bill asks none today on any till. *Recommend keeping it
+- **D3. No new person permission.** _(Superseded 2026-12-06: on the owner's "Those permissions should
+  be merged", #5365 made Reopen bill ask the person for `payment.take` on every till, and the till
+  hides it from a person without it; see `2026-12-06-a1887-permissions-merge.md`. #5325 keeps that
+  check and adds this plan's device rule beside it.)_ Reopen bill asks none today on any till. *Recommend keeping it
   that way*: the payment that follows still needs the `payment.take` permission
   (`bill-payments-api.ts:428`). The alternative is to require `payment.take` only on this path. That
   refuses with `authorization.not_permitted`, whose Reopen bill words describe an approver
@@ -228,6 +232,10 @@ the new route drops `assertRequestDevice`.
   a payments-only till, someone without `payment.take` could file the corrective and then be unable to
   take the payment. The bill is left open for someone who can. D4 closes that on the till.
 - **D4. For lane E's follow-up, not this pull request:** on a till without `take-orders`:
+  _(2026-12-06: #5365 offers Reopen bill only to a person holding `payment.take`, and #5325 answers
+  `canStop: false` to a device without `take-orders`, so the till does not offer Stop these dishes
+  and reopen there. The Pay window on a printed bill still offers such a till only the whole bill,
+  `bill-pay-dialog.ts` `wholeAsPrinted`.)_
   - offer Reopen bill (and Pay for items on a printed bill) only to a person holding `payment.take`,
     the till's own rule for offering payment (`#canPayFromFloor`, `till-app.ts:8695-8701`);
   - do not show **Stop these dishes and reopen**, its sentence (`strings.ts:2711-2713`), or

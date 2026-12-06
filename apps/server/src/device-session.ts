@@ -375,3 +375,29 @@ export function assertTakesTender(
   if (tender === "hand-keyed-card") assertProfileAction(device, "hand-keyed-card-payment");
   if (tender === "reader-card") assertProfileAction(device, "integrated-card-payment", "pay");
 }
+
+const PAYMENT_ACTIONS = [
+  "take-cash",
+  "integrated-card-payment",
+  "hand-keyed-card-payment",
+] as const satisfies readonly ProfileAction[];
+
+/** Whether a reopen of a printed bill on this device may stop its unserved dishes: no device, or a
+ * profile that takes orders. */
+export function mayStopDishes(device: DeviceBinding | null): boolean {
+  return device === null || profileAllows(device, "take-orders");
+}
+
+/**
+ * Reopening a printed bill (Reopen bill, or Pay for items on it) is allowed to a profile that takes
+ * orders, or, when no dish is stopped, to one that takes any payment. Refused as `take-orders`;
+ * `null` (no device) passes.
+ */
+export function assertMayReopenPrinted(
+  device: DeviceBinding | null,
+  { stopsDishes }: { stopsDishes: boolean },
+): void {
+  if (mayStopDishes(device)) return;
+  if (!stopsDishes && PAYMENT_ACTIONS.some((action) => profileAllows(device!, action))) return;
+  throw new AppError("device.forbidden_action", { action: "take-orders" });
+}

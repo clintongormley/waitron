@@ -12,6 +12,7 @@ import {
   withTransaction,
   floorZones,
   personRoles,
+  roles,
   taxpayer,
   workingOrderLines,
   workingOrders,
@@ -92,18 +93,20 @@ async function profile(capabilities: readonly string[], formFactor: FormFactor =
   return row!.id;
 }
 
-/** The session cookie of `role` signed in on a till whose profile lists `capabilities`, and the
- * device's id. */
+/** The session cookie of `role` (or `personId`, whose PIN is 5555) signed in on a till whose
+ * profile lists `capabilities`, and the device's id. */
 async function signIn(
   capabilities: readonly string[],
   role: BuiltInRoleKey = "admin",
+  personId?: string,
 ): Promise<{ cookie: string; deviceId: string }> {
-  return signInOn(await profile(capabilities), role);
+  return signInOn(await profile(capabilities), role, personId);
 }
 
 async function signInOn(
   profileId: string,
   role: BuiltInRoleKey = "admin",
+  personId?: string,
 ): Promise<{ cookie: string; deviceId: string }> {
   const device = await enrolDeviceForTest(suite.db, v.cfg, {
     name: `Till ${randomUUID()}`,
@@ -115,7 +118,7 @@ async function signInOn(
       "content-type": "application/json",
       cookie: `${DEVICE_COOKIE}=${device.deviceId}.${device.token}`,
     },
-    body: JSON.stringify({ personId: await person(role), pin: "5555" }),
+    body: JSON.stringify({ personId: personId ?? (await person(role)), pin: "5555" }),
   });
   expect(login.status).toBe(200);
   return {
@@ -237,7 +240,6 @@ const ROUTES: readonly Row[] = [
   ordering("POST", `/api/working-orders/${id}/place`),
   ordering("POST", `/api/working-orders/${id}/rounds`),
   ordering("POST", `/api/working-orders/${id}/cancel`),
-  ordering("POST", `/api/working-orders/${id}/split-after-print`),
   ordering("PUT", `/api/working-orders/${id}/make-at`),
   ordering("POST", `/api/working-orders/${id}/lines/move-station`),
   ordering("PUT", `/api/working-orders/${id}/lines/1`),
@@ -526,10 +528,17 @@ type RouteGroup = {
 const EXTERNAL_ACTION_ROUTES: readonly RouteGroup[] = [
   {
     proof: "session device (source)",
-    actions: ["take-orders"],
+    actions: ["take-orders", "take-cash", "integrated-card-payment", "hand-keyed-card-payment"],
     basis:
-      'Its writes are always undone; take-orders only on a printed bill or with an invoice choice. This file: "refuses its preview the same way" and "refuses an invoice choice with Pay for items on a till without take-orders, even on a bill already reopened, writing nothing"',
+      'Its writes are always undone; on a printed bill take-orders or any payment action, and take-orders with an invoice choice. This file: "previews it the same way, writing nothing", "refuses Pay for items\' preview on a printed bill on a till that neither takes orders nor takes payment" and "refuses an invoice choice with Pay for items on a till without take-orders, even on a bill already reopened, writing nothing"',
     routes: ["POST /api/working-orders/:id/item-payments/preview"],
+  },
+  {
+    proof: "matching request (source)",
+    actions: ["take-orders", "take-cash", "integrated-card-payment", "hand-keyed-card-payment"],
+    basis:
+      'Take-orders or any payment action; take-orders to stop dishes, and without it an unserved-dishes refusal answers `canStop` false. This file: "reopens a printed bill on a till that takes payments but not orders", "tells a till without take-orders that it cannot stop a printed bill\'s unserved dishes", "refuses Stop these dishes and reopen on a till without take-orders, writing nothing" and "refuses Reopen bill on a till that neither takes orders nor takes payment, writing nothing"',
+    routes: ["POST /api/working-orders/:id/split-after-print"],
   },
   {
     proof: "matching request (source)",
@@ -1227,11 +1236,13 @@ describe("the person's permission and the profile's action are both needed", () 
     expect(paid).toMatchObject({ status: 200, body: { balance: { status: "settled" } } });
   });
 
-  /** Pay for the bill's first dish in cash, at 3.00, on a till without take-orders. */
+  /** Pay for the bill's first dish in cash, at 3.00, on a till without take-orders (by default, the
+   * one lacking only take-orders). */
   async function payFirstDishWithoutTakeOrders(
     billId: string,
     path = "item-payments",
     invoice?: unknown,
+    cookie = sessions.get("take-orders")!,
   ) {
     const [line] = await suite.db
       .select({ id: workingOrderLines.id })
@@ -1250,7 +1261,7 @@ describe("the person's permission and the profile's action are both needed", () 
         ? {}
         : { partyId: bill!.partyId, expectedPartyRevision: await revisionOf(v, bill!.partyId) };
     return send(
-      sessions.get("take-orders")!,
+      cookie,
       "POST",
       `/api/working-orders/${billId}/${path}`,
       path === "item-payments"
@@ -1305,25 +1316,212 @@ describe("the person's permission and the profile's action are both needed", () 
     return tabId;
   }
 
-  it("refuses Pay for items on a printed bill on a till without take-orders, reopening nothing", async () => {
+  it("pays for items on a printed bill on a till without take-orders, reopening it", async () => {
     const billId = await printedTableBill();
-    const before = filed();
+    const before = filed() as { bills: number; sales: number };
 
     const paid = await payFirstDishWithoutTakeOrders(billId);
 
-    expect({ status: paid.status, error: paid.body.error }).toEqual(forbidden("take-orders"));
+    expect(paid.status, JSON.stringify(paid.body)).toBe(200);
+    expect(await statusOfBill(billId)).toBe("abandoned");
+    // The corrective and the item's ticket.
+    expect((filed() as { sales: number }).sales).toBe(before.sales + 2);
+  });
+
+  it("previews it the same way, writing nothing", async () => {
+    const billId = await printedTableBill();
+    const before = filed();
+
+    const previewed = await payFirstDishWithoutTakeOrders(billId, "item-payments/preview");
+
+    expect(previewed.status, JSON.stringify(previewed.body)).toBe(200);
     expect(await statusOfBill(billId)).toBe("placed");
     expect(filed()).toEqual(before);
   });
 
-  it("refuses its preview the same way", async () => {
+  it("refuses Pay for items' preview on a printed bill on a till that neither takes orders nor takes payment", async () => {
+    const { cookie } = await signIn(["print-receipt"]);
     const billId = await printedTableBill();
+    const before = filed();
 
-    const previewed = await payFirstDishWithoutTakeOrders(billId, "item-payments/preview");
+    const previewed = await payFirstDishWithoutTakeOrders(
+      billId,
+      "item-payments/preview",
+      undefined,
+      cookie,
+    );
 
     expect({ status: previewed.status, error: previewed.body.error }).toEqual(
       forbidden("take-orders"),
     );
+    expect(await statusOfBill(billId)).toBe("placed");
+    expect(filed()).toEqual(before);
+  });
+
+  it.each(["take-cash", "integrated-card-payment", "hand-keyed-card-payment"] as const)(
+    "reopens a printed bill on a till that takes payments but not orders: %s",
+    async (action) => {
+      const { cookie } = await signIn([action]);
+      const billId = await printedTableBill();
+
+      const reopened = await send(
+        cookie,
+        "POST",
+        `/api/working-orders/${billId}/split-after-print`,
+        {},
+      );
+
+      expect(reopened.status, JSON.stringify(reopened.body)).toBe(200);
+      expect(reopened.body.correctiveNumber).toEqual(expect.any(String));
+    },
+  );
+
+  /** What a reopen, and a reopen stopping dishes, would add to. */
+  const reopenWrites = () =>
+    suite.db.all(sql`select (select count(*) from working_orders) as bills,
+      (select count(*) from sales) as sales,
+      (select count(*) from line_service_cancellations) as stops,
+      (select count(*) from kitchen_notices where kind = 'void') as voids`)[0] as Record<
+      string,
+      number
+    >;
+
+  /** The Caña served and the Flan not, printed anyway: a bill whose unserved dishes may be
+   * stopped. */
+  async function unservedBill(): Promise<string> {
+    const { tabId } = await seat(v, await v.table(`Unserved ${randomUUID().slice(0, 8)}`));
+    await order(v, tabId, "Caña", "Flan");
+    await withTransaction(suite.db, (tx) => serveLine(tx, v.cfg, tabId, 1));
+    await printOrderForTest(
+      { admission: testTradingAdmission(), db: suite.db, backend: v.backend, clock: v.clock },
+      v.cfg,
+      tabId,
+      OPERATOR,
+    );
+    return tabId;
+  }
+
+  it("asks the person for Take payments before reopening a printed bill on a till that takes payments but not orders", async () => {
+    const [admin] = await suite.db
+      .select({ permissions: roles.permissions })
+      .from(roles)
+      .where(eq(roles.builtInKey, "admin"));
+    const suffix = randomUUID();
+    const [role] = await suite.db
+      .insert(roles)
+      .values({
+        name: `Admin without payment.take ${suffix}`,
+        nameFolded: `admin without payment.take ${suffix}`,
+        permissions: admin!.permissions.filter((held) => held !== "payment.take"),
+      })
+      .returning({ id: roles.id, permissions: roles.permissions });
+    const [someone] = await seedPersons(suite.db, {
+      displayName: `Cannot collect ${randomUUID()}`,
+      pinHash: hashPin("5555"),
+    });
+    await withTransaction(suite.db, async (tx) => {
+      await tx.delete(personRoles).where(eq(personRoles.personId, someone!.id));
+      await tx.insert(personRoles).values({ personId: someone!.id, roleId: role!.id });
+    });
+    const { cookie } = await signIn(["take-cash"], "admin", someone!.id);
+    const billId = await printedTableBill();
+    const before = reopenWrites();
+    const reopen = () =>
+      send(cookie, "POST", `/api/working-orders/${billId}/split-after-print`, {});
+
+    const refused = await reopen();
+
+    expect({ status: refused.status, error: refused.body.error }).toEqual({
+      status: 403,
+      error: { code: "authorization.not_permitted", params: { permission: "payment.take" } },
+    });
+    expect(await statusOfBill(billId)).toBe("placed");
+    expect(reopenWrites()).toEqual(before);
+
+    await suite.db
+      .update(roles)
+      .set({ permissions: [...role!.permissions, "payment.take"] })
+      .where(eq(roles.id, role!.id));
+    const reopened = await reopen();
+
+    expect(reopened.status, JSON.stringify(reopened.body)).toBe(200);
+    expect(await statusOfBill(billId)).toBe("abandoned");
+  });
+
+  it("tells a till without take-orders that it cannot stop a printed bill's unserved dishes", async () => {
+    const billId = await unservedBill();
+    const unserved = (answer: { status: number; body: Record<string, unknown> }) => {
+      const error = answer.body.error as { code: string; params: { canStop: unknown } };
+      return { status: answer.status, code: error.code, canStop: error.params.canStop };
+    };
+    const reopen = async (capabilities: readonly string[]) =>
+      unserved(
+        await send(
+          (await signIn(capabilities)).cookie,
+          "POST",
+          `/api/working-orders/${billId}/split-after-print`,
+          {},
+        ),
+      );
+
+    expect(await reopen(["take-cash"])).toEqual({
+      status: 409,
+      code: "bill.unserved_dishes",
+      canStop: false,
+    });
+    expect(unserved(await payFirstDishWithoutTakeOrders(billId))).toEqual({
+      status: 409,
+      code: "bill.unserved_dishes",
+      canStop: false,
+    });
+    expect(await reopen(CAPABILITY_FLAGS)).toEqual({
+      status: 409,
+      code: "bill.unserved_dishes",
+      canStop: true,
+    });
+    expect(await statusOfBill(billId)).toBe("placed");
+  });
+
+  it("refuses Stop these dishes and reopen on a till without take-orders, writing nothing", async () => {
+    const { cookie } = await signIn(["take-cash"]);
+    const billId = await unservedBill();
+    const before = reopenWrites();
+
+    const refused = await send(cookie, "POST", `/api/working-orders/${billId}/split-after-print`, {
+      stopUnserved: true,
+    });
+
+    expect({ status: refused.status, error: refused.body.error }).toEqual(forbidden("take-orders"));
+    expect(await statusOfBill(billId)).toBe("placed");
+    expect(reopenWrites()).toEqual(before);
+
+    const control = await unservedBill();
+    const stopped = await send(
+      (await signIn(CAPABILITY_FLAGS)).cookie,
+      "POST",
+      `/api/working-orders/${control}/split-after-print`,
+      { stopUnserved: true },
+    );
+    expect(stopped.status, JSON.stringify(stopped.body)).toBe(200);
+    // The kitchen is told to stop the fired Flan.
+    expect(reopenWrites().voids).toBe(before.voids! + 1);
+  });
+
+  it("refuses Reopen bill on a till that neither takes orders nor takes payment, writing nothing", async () => {
+    const { cookie } = await signIn(["print-receipt", "open-cash-drawer", "close-deferred"]);
+    const billId = await printedTableBill();
+    const before = reopenWrites();
+
+    const refused = await send(
+      cookie,
+      "POST",
+      `/api/working-orders/${billId}/split-after-print`,
+      {},
+    );
+
+    expect({ status: refused.status, error: refused.body.error }).toEqual(forbidden("take-orders"));
+    expect(await statusOfBill(billId)).toBe("placed");
+    expect(reopenWrites()).toEqual(before);
   });
 
   /** A table's bill printed as a full invoice and reopened by Reopen bill, on a till that may do
