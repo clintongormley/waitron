@@ -92,7 +92,7 @@ sticker they tap instead.
 
 ## Print queue {#print-queue}
 
-Open **Print queue** to see why a job is waiting. On a phone, scroll across the table to see dates and actions. To add or remove a computer that prints, see [Print agents](printers.md#print-agents). If no print agent sees a USB or Bluetooth
+Open **Print queue** to see why a job is waiting. On a phone, scroll across the table to see dates. To add or remove a computer that prints, see [Print agents](printers.md#print-agents). If no print agent sees a USB or Bluetooth
 printer, check the printer connection and its print agent. A connection message can appear
 alongside the last reported printing error. For a failed send, the status names the reason, with
 the printer and the number of failed attempts below it. The preview shows the same reason.

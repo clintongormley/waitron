@@ -184,9 +184,12 @@ export const printerListStyles = css`
       --wt-focus-offset: -2px;
     }
   }
-  [data-test="jobs-table"]:not([wrap-to-fit])::part(job-actions) {
-    flex-wrap: wrap;
-    max-inline-size: calc(7 * var(--wt-space-6));
+  wt-data-table::part(printer-provenance) {
+    border: 1px solid var(--wt-color-border);
+    border-radius: var(--wt-radius-sm);
+    padding: 0 var(--wt-space-2);
+    font-size: var(--wt-font-size-sm);
+    white-space: nowrap;
   }
   [data-test="jobs-table"]:not([wrap-to-fit])::part(job-failed) {
     display: inline-block;
@@ -195,18 +198,16 @@ export const printerListStyles = css`
   [data-test="jobs-table"]:not([wrap-to-fit])::part(job-reason) {
     max-inline-size: calc(6 * var(--wt-space-6));
   }
+  [data-test="jobs-table"][wrap-to-fit] {
+    --wt-table-cell-padding-inline: var(--wt-space-1);
+  }
   [data-test="jobs-table"][wrap-to-fit]::part(column-status) {
-    min-inline-size: calc(5 * var(--wt-space-6) + var(--wt-space-5));
+    min-inline-size: calc(5 * var(--wt-space-6) + var(--wt-space-2));
   }
   [data-test="jobs-table"][wrap-to-fit]::part(column-attempts),
   [data-test="jobs-table"][wrap-to-fit]::part(column-queued),
   [data-test="jobs-table"][wrap-to-fit]::part(column-delivered),
   [data-test="jobs-table"][wrap-to-fit]::part(job-date) {
-    white-space: nowrap;
-  }
-  [data-test="jobs-table"][wrap-to-fit]::part(job-actions) {
-    flex-direction: column;
-    align-items: stretch;
     white-space: nowrap;
   }
 `;

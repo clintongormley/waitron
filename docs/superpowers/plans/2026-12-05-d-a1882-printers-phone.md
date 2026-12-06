@@ -1,5 +1,10 @@
 # A1882 · Printers at phone width
 
+After #5298 landed on 6 December, the Queue kept its pinned menu for **View printout** and
+**Reprint** and its separate **Print on another printer** action. The watcher’s 13:02 clearance
+keeps those controls. Below 440 px, 4 px horizontal cell padding and a 168 px minimum for Status
+keep the leading text clear of the menu. Dates remain to the right in the same scroll region.
+
 The Lane D queue records the owner’s answer on 5 December while reviewing #5260, “Land it, and fix the phone layout next (Recommended)”. The watcher’s 18:40 and 18:45 notes assign this next, using the layout landed in #5158 (`619e6ddfc9`). The [Printers design](../specs/2026-12-01-printers-page-design.md) decisions 4 and 12 and the Page head frames cover the title, Add and the leading Printer columns.
 
 ## What staff will be able to use

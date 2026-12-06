@@ -1712,6 +1712,7 @@ describe("the Print queue tab at phone width", () => {
         setLocale(locale);
         await page.viewport(390, 844);
         const { el, host } = await mountWidget<PrintersScreen>("dashboard-printers-screen", {
+          canManage: true,
           api: stubApi({
             listRecentJobs: vi
               .fn()
@@ -1739,12 +1740,18 @@ describe("the Print queue tab at phone width", () => {
         const details = q(el, "[data-test=job-send-attempts-j1]")!;
         expect.soft(details.getBoundingClientRect().width).toBeGreaterThanOrEqual(160);
 
+        const menuSelector = "[data-test=print-job-actions-j2]";
+        expectRowMenusOnScreen(q(el, "[data-test=jobs-table]")!, 1, menuSelector);
+        const menu = q(el, menuSelector)!;
+        const statusContent = document.createRange();
+        statusContent.selectNodeContents(status);
+        expect
+          .soft(statusContent.getBoundingClientRect().right)
+          .toBeLessThanOrEqual(menu.closest("td")!.getBoundingClientRect().left);
         scroll.scrollLeft = scroll.scrollWidth;
+        await userEvent.click(menu.shadowRoot!.querySelector("button")!);
         for (const action of ["view-job-j2", "resend-job-j2"]) {
-          const button = q(el, `[data-test=${action}]`)!.shadowRoot!.querySelector("button")!;
-          const bounds = button.getBoundingClientRect();
-          expect(bounds.left).toBeGreaterThanOrEqual(frame.left);
-          expect(bounds.right).toBeLessThanOrEqual(frame.right);
+          expect(q(el, `[data-test=${action}]`)!.getBoundingClientRect().width).toBeGreaterThan(0);
         }
       } finally {
         window.removeEventListener("error", recordResizeError);
@@ -1786,11 +1793,11 @@ it.each(["es-ES", "ca-ES"])(
 
     const table = q(el, "[data-test=jobs-table]")!;
     expect(table.hasAttribute("wrap-to-fit")).toBe(false);
-    const frame = table.shadowRoot!.querySelector(".scroll")!.getBoundingClientRect();
+    const menuSelector = "[data-test=print-job-actions-j2]";
+    expectRowMenusOnScreen(table, 1, menuSelector, false);
+    await userEvent.click(q(el, menuSelector)!.shadowRoot!.querySelector("button")!);
     for (const action of ["view-job-j2", "resend-job-j2"]) {
-      expect
-        .soft(q(el, `[data-test=${action}]`)!.getBoundingClientRect().right)
-        .toBeLessThanOrEqual(frame.right);
+      expect(q(el, `[data-test=${action}]`)!.getBoundingClientRect().width).toBeGreaterThan(0);
     }
   },
 );

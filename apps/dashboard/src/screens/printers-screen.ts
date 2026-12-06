@@ -411,13 +411,6 @@ export class PrintersScreen extends LitElement {
         max-width: calc(2 * var(--wt-cell-name-max-width));
         white-space: normal;
       }
-      wt-data-table::part(printer-provenance) {
-        border: 1px solid var(--wt-color-border);
-        border-radius: var(--wt-radius-sm);
-        padding: 0 var(--wt-space-2);
-        font-size: var(--wt-font-size-sm);
-        white-space: nowrap;
-      }
       wt-data-table::part(discovered-details) {
         max-width: 28vw;
         overflow-wrap: anywhere;
