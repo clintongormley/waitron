@@ -1,6 +1,6 @@
 import { NO_ORDER_WARN_MINUTES, QUIET_WARN_MINUTES } from "@waitron/shared";
 import type { DashboardPanelRenderer } from "@waitron/dashboard-kit";
-import { currentLocale } from "@waitron/dashboard-kit";
+import { currentLocale, invalidFieldsMessage } from "@waitron/dashboard-kit";
 import { LitElement, css, html, nothing } from "lit";
 import { createRef, ref } from "lit/directives/ref.js";
 import { customElement, property, state } from "lit/decorators.js";
@@ -878,11 +878,11 @@ export class DepartmentSettings extends LitElement {
     if (!this.department?.active || !this.draft) return nothing;
     if (this.tab === "receipt") return this.receipt?.renderFooter?.(slot) ?? nothing;
     const state = saveActionState(this.scope);
-    const highlighted = Object.keys(this.shownErrors).length > 0;
+    const count = slot === "footer" ? 0 : Object.keys(this.shownErrors).length;
     return html`<wt-form-actions
       slot=${slot ?? nothing}
       .showError=${slot !== "footer"}
-      .error=${bottomMessage(this.failure, highlighted ? t("venue.fix_fields") : "")}
+      .error=${bottomMessage(this.failure, invalidFieldsMessage(count))}
       ><wt-button
         slot="cancel"
         variant="secondary"

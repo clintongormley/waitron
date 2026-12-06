@@ -16,7 +16,7 @@ import "@waitron/ui/src/components/wt-master-key-input.js";
 import "@waitron/ui/src/components/wt-switch.js";
 import "@waitron/ui/src/components/wt-button.js";
 import "@waitron/ui/src/components/wt-form-actions.js";
-import { codeOf, type DashboardRequest } from "@waitron/dashboard-kit";
+import { codeOf, invalidFieldsMessage, type DashboardRequest } from "@waitron/dashboard-kit";
 import { browserTimeZone } from "@waitron/shared";
 import {
   CONFLICT_RECOVERY_STRINGS,
@@ -432,6 +432,7 @@ export class ConflictRecovery extends LitElement {
     const invalid = this.attempted && !this.key;
     const keyWords: MasterKeyInputCopy = MASTER_KEY_FIELD_WORDS[this.locale];
     const isolationInvalid = this.isolationAttempted && (!this.offline || !this.noParallel);
+    const invalidKeyCount = this.active?.length && (invalid || this.keyRefusal !== null) ? 1 : 0;
     return html`<main>
         <h1>${this.t("conflict_recovery.title")}</h1>
         <p>${this.t("conflict_recovery.preserved")}</p>
@@ -499,7 +500,7 @@ export class ConflictRecovery extends LitElement {
                 ${this.uncertain ? html`<p role="status">${this.t("conflict_recovery.uncertain")}</p>` : nothing}
                 ${this.restart ? html`<p role="status">${this.t("conflict_recovery.restart")}</p>` : nothing}
                 <wt-form-actions
-                  .error=${[invalid || isolationInvalid || this.keyRefusal !== null ? this.t("conflict_recovery.invalid") : "", this.refusal].filter(Boolean).join(" ")}
+                  .error=${[invalidFieldsMessage(invalidKeyCount, this.locale), this.refusal].filter(Boolean).join(" ")}
                 >
                   <wt-button
                     slot="cancel"

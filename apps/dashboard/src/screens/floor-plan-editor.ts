@@ -1,3 +1,4 @@
+import { invalidFieldsMessage } from "@waitron/dashboard-kit";
 import { LitElement, css, html, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import {
@@ -846,7 +847,14 @@ export class FloorPlanEditor extends LitElement {
   }
 
   #fixMessage(): EditorMessage {
-    return { ...actionMessage(() => t("form.fix_fields")), fix: true };
+    return {
+      ...actionMessage(() => {
+        const marks = this.mark === null ? this.typedMarks : [...this.typedMarks, this.mark];
+        const fields = new Set(marks.map(({ key, field }) => JSON.stringify([key, field])));
+        return invalidFieldsMessage(fields.size);
+      }),
+      fix: true,
+    };
   }
 
   #setMark(mark: FieldMark): void {

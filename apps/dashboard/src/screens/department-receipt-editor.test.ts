@@ -140,7 +140,7 @@ it("puts a server refusal beside its translated field and keeps the retry enable
   await expect
     .poll(() => receiptField(el, "headerSubtitle-ca-ES").error)
     .toBe(t("receipts.trim_too_long").replace("{max}", "80"));
-  expect(receiptRoot(el).querySelector("wt-form-actions")!.error).toBe(t("form.fix_fields"));
+  expect(receiptRoot(el).querySelector("wt-form-actions")!.error).toBe("1 field is not valid.");
   expect(receiptSave(el).disabled).toBe(false);
 });
 it.each([undefined, "unknown", "email"])(
@@ -221,7 +221,7 @@ it.each(["printTradingName"] as const)(
     await expect
       .poll(() => receiptRoot(el).querySelector(`[data-field-error=${field}]`)?.textContent)
       .toBeTruthy();
-    expect(receiptRoot(el).querySelector("wt-form-actions")!.error).toBe(t("form.fix_fields"));
+    expect(receiptRoot(el).querySelector("wt-form-actions")!.error).toBe("1 field is not valid.");
     expect(receiptSave(el).disabled).toBe(false);
   },
 );

@@ -43,7 +43,6 @@ export const venueEn = {
   "email.from.label": "Sender email",
   "email.from.hint": "invoices@example.com",
   "email.from.error": "Enter a valid sender email address.",
-  "email.fix_fields": "Correct the highlighted fields to continue.",
   "email.accepted": "The mail server accepted the test message. Check your inbox.",
   "email.test_host_not_found": "No mail server has this name. Check the spelling.",
   "email.test_connection_refused":
@@ -168,7 +167,6 @@ export const venueEn = {
   "venue.error.territory_unsupported": "Setup is not available for this fiscal territory yet.",
   "venue.error.province": "Choose the province that matches the postal code.",
   "venue.error.series_codes": "Use a different code for each invoice series.",
-  "venue.fix_fields": "Correct the highlighted fields to continue.",
 
   "venue.locale.es_es": "Spanish (España)",
   "venue.locale.ca_es": "Catalan (Català)",
@@ -241,7 +239,6 @@ export const venueEn = {
   "cert.passphrase_hint": "The passphrase set when exporting",
   "cert.show_passphrase": "Show certificate passphrase",
   "cert.hide_passphrase": "Hide certificate passphrase",
-  "cert.fix_fields": "Correct the highlighted fields to continue.",
   "cert.file_unreadable": "We couldn't read that file. Please choose the certificate file again.",
   "cert.refusal.passphrase_wrong": "The certificate passphrase is incorrect.",
   "cert.refusal.unreadable": "Choose a valid .pfx or .p12 certificate file.",
@@ -338,7 +335,6 @@ export const venueEs: Record<keyof typeof venueEn, string> = {
   "email.from.label": "Correo del remitente",
   "email.from.hint": "facturas@example.com",
   "email.from.error": "Introduce una dirección válida para el remitente.",
-  "email.fix_fields": "Corrige los campos marcados para continuar.",
   "email.accepted": "El servidor de correo ha aceptado la prueba. Revisa tu bandeja.",
   "email.test_host_not_found":
     "No hay ningún servidor de correo con este nombre. Revisa cómo está escrito.",
@@ -466,7 +462,6 @@ export const venueEs: Record<keyof typeof venueEn, string> = {
     "La configuración aún no está disponible para este territorio fiscal.",
   "venue.error.province": "Elige la provincia que corresponde al código postal.",
   "venue.error.series_codes": "Usa un código distinto para cada serie de facturas.",
-  "venue.fix_fields": "Corrige los campos marcados para continuar.",
 
   "venue.locale.es_es": "Español (España)",
   "venue.locale.ca_es": "Catalán (Català)",
@@ -542,7 +537,6 @@ export const venueEs: Record<keyof typeof venueEn, string> = {
   "cert.passphrase_hint": "La contraseña que elegiste al exportar",
   "cert.show_passphrase": "Mostrar la contraseña del certificado",
   "cert.hide_passphrase": "Ocultar la contraseña del certificado",
-  "cert.fix_fields": "Corrige los campos marcados para continuar.",
   "cert.refusal.passphrase_wrong": "La contraseña del certificado es incorrecta.",
   "cert.refusal.unreadable": "Elige un archivo de certificado .pfx o .p12 válido.",
   "cert.refusal.too_large": "Este archivo es demasiado grande para ser un certificado.",
@@ -643,7 +637,6 @@ export const venueCa: Record<keyof typeof venueEn, string> = {
   "email.from.label": "Adreça electrònica del remitent",
   "email.from.hint": "invoices@example.com",
   "email.from.error": "Indica una adreça electrònica vàlida per al remitent.",
-  "email.fix_fields": "Cal corregir els camps marcats abans de continuar.",
   "email.accepted":
     "El servidor de correu ha acceptat el missatge de prova. Revisa la bústia d’entrada.",
   "email.test_host_not_found":
@@ -768,7 +761,6 @@ export const venueCa: Record<keyof typeof venueEn, string> = {
   "venue.error.territory_unsupported": "El territori fiscal triat encara no admet la configuració.",
   "venue.error.province": "Tria la província que correspon al codi postal.",
   "venue.error.series_codes": "Fes servir un codi diferent per a cada sèrie de factures.",
-  "venue.fix_fields": "Cal corregir els camps marcats abans de continuar.",
 
   "venue.locale.es_es": "Castellà (España)",
   "venue.locale.ca_es": "Català",
@@ -843,7 +835,6 @@ export const venueCa: Record<keyof typeof venueEn, string> = {
   "cert.passphrase_hint": "La contrasenya que vas triar en exportar-lo",
   "cert.show_passphrase": "Mostra la contrasenya del certificat",
   "cert.hide_passphrase": "Amaga la contrasenya del certificat",
-  "cert.fix_fields": "Cal corregir els camps marcats abans de continuar.",
   "cert.file_unreadable": "No s’ha pogut llegir el fitxer. Torna a triar el fitxer del certificat.",
   "cert.refusal.passphrase_wrong": "La contrasenya del certificat és incorrecta.",
   "cert.refusal.unreadable": "Tria un fitxer de certificat .pfx o .p12 vàlid.",

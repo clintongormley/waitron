@@ -93,7 +93,7 @@ exceptions and leaves its listed product fixes open.
 Mark required fields visibly. On an invalid submission, explain each error beside its field
 (owner, 2026-09-30, C97) and keep the action disabled until the form's checks pass. Keep the top
 free of a validation summary (owner, 2026-09-28). On a long form, include the number of invalid
-fields in one localized line above the buttons (owner, 2026-12-06, A1888, planned for cut 2).
+fields in one localized line above the buttons (owner, 2026-12-06, A1888).
 Use the 390 px check in Forms for in-page forms (watcher, 2026-12-06). Staff details is long, as
 named by the owner. A short form uses inline field errors. The footer also reports a request refusal that has no field to mark. Use the `wt-form-actions` in the footer slot when the
 dialog has one (owner, 2026-10-17, A849). A form that saves opens

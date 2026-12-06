@@ -77,7 +77,7 @@ describe.each(["light", "dark"] as const)("Cloud restore screen at phone width (
     );
     el.shadowRoot!.querySelector<HTMLElement>("[data-test=restore]")!.click();
     await el.updateComplete;
-    expect(await bottomOf(el)).toBe("Correct the highlighted fields to continue.");
+    expect(await bottomOf(el)).toMatch(/[1-9]\d* fields? (?:is|are) not valid\./);
     expect(el.shadowRoot!.querySelector("#acknowledge-error")).not.toBeNull();
     expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(375);
     await expectNoA11yViolations(host);
@@ -139,7 +139,7 @@ describe.each(["light", "dark"] as const)("Cloud restore screen at phone width (
       el.shadowRoot!.querySelector<HTMLElement>("[data-test=restore]")!.click();
       await el.updateComplete;
       expect(el.shadowRoot!.querySelector("#old-box-gone-error")).not.toBeNull();
-      expect(await bottomOf(el)).toBe("Correct the highlighted fields to continue.");
+      expect(await bottomOf(el)).toMatch(/[1-9]\d* fields? (?:is|are) not valid\./);
       await expectNoA11yViolations(host);
       cleanupWidgets();
     }

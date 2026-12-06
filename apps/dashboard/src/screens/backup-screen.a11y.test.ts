@@ -499,7 +499,7 @@ describe.each(["light", "dark"] as const)("backup-screen a11y (%s theme)", (them
     const folder = q(el, "[data-test=destination]") as HTMLElementTagNameMap["wt-input"];
     expect(folder.error).toBe(t("backup.destination.folder_required"));
     expect(actions().error).toBe(
-      `${codeMessage("backup.archive_test_failed")} ${t("backup.archive_test.timed_out")} ${t("form.fix_fields")}`,
+      `${codeMessage("backup.archive_test_failed")} ${t("backup.archive_test.timed_out")} 1 field is not valid.`,
     );
     await expectNoA11yViolations(host);
   });

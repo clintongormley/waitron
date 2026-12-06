@@ -278,7 +278,7 @@ it("marks every bad changed field, focuses the first and disables only until fix
   expect(field(el, "addressLine1").shadowRoot!.activeElement?.getAttribute("name")).toBe(
     "addressLine1",
   );
-  expect(actions(el).error).toBe("Correct the highlighted fields to continue.");
+  expect(actions(el).error).toBe("2 fields are not valid.");
   expect(save(el).disabled).toBe(true);
   expect(api.patchVenueDetails).not.toHaveBeenCalled();
   change(el, "addressLine1", "New street");
@@ -314,7 +314,7 @@ it("maps a server name refusal to venueName with a retryable Save", async () => 
   expect(field(el, "venueName").error).not.toBe("");
   expect(field(el, "city").error).toBe("");
   expect(el.shadowRoot!.activeElement).toBe(field(el, "venueName"));
-  expect(actions(el).error).toBe("Correct the highlighted fields to continue.");
+  expect(actions(el).error).toBe("1 field is not valid.");
   expect(save(el).disabled).toBe(false);
 });
 it("keeps the draft and opening expected values across an external edit; Cancel adopts latest", async () => {
@@ -397,7 +397,7 @@ it("read failures and recovery cannot erase an action refusal", async () => {
   await flush(el);
   await flush(el);
   expect(field(el, "addressLine1").error).toBe(refusal);
-  expect(actions(el).error).toContain("highlighted");
+  expect(actions(el).error).toBe("1 field is not valid.");
 });
 it("does not PATCH or prompt when all values are unchanged, and keeps the quiet form open", async () => {
   const { api } = rig();
@@ -983,7 +983,7 @@ it("puts a sales-lock refusal from the server beside its field in words that rea
   await flush(el);
   await click(el, "[data-test=save]");
   expect(field(el, "addressLine1").error).toBe("Locked: the venue has recorded sales.");
-  expect(actions(el).error).toBe("Correct the highlighted fields to continue.");
+  expect(actions(el).error).toBe("1 field is not valid.");
 });
 
 it.each(["en-GB", "es-ES"])(
@@ -1247,7 +1247,7 @@ it.each([
     "under its field",
     { code: "venue.detail_locked", params: { field: "addressLine1", reason: "sales" } },
     "Locked: the venue has recorded sales.",
-    "Correct the highlighted fields to continue.",
+    "1 field is not valid.",
   ],
   [
     "at the bottom",
@@ -1520,7 +1520,9 @@ it.each([
   await click(el, "[data-test=acknowledge]");
   await click(el, "[data-test=save]");
   expect(field(el, "timeZone").error).toBe(explanation);
-  expect(actions(el).error).toBe(t("form.fix_fields"));
+  expect(actions(el).error).toBe(
+    locale === "es" ? "1 campo no es válido." : "1 field is not valid.",
+  );
   expect(save(el).disabled).toBe(false);
 });
 
@@ -1530,11 +1532,11 @@ it("keeps one bottom correction message when the language changes, then clears i
   change(el, "addressLine1", "");
   await flush(el);
   await click(el, "[data-test=save]");
-  expect(actions(el).error).toBe(t("form.fix_fields"));
+  expect(actions(el).error).toBe("1 field is not valid.");
   setLocale("es");
   el.requestUpdate();
   await el.updateComplete;
-  expect(actions(el).error).toBe(t("form.fix_fields"));
+  expect(actions(el).error).toBe("1 campo no es válido.");
   change(el, "addressLine1", "Corrected street");
   await flush(el);
   expect(actions(el).error).toBe("");

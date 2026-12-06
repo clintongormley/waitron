@@ -1,3 +1,4 @@
+import { invalidFieldsMessage } from "@waitron/dashboard-kit";
 import { LitElement, css, html, nothing, type TemplateResult, type PropertyValues } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import {
@@ -866,7 +867,7 @@ export class VenueDetailsPanel extends LitElement {
     const formError = this.#feedback.message(
       { request: this.actionError, ...this.errors },
       new Set(Object.keys(this.errors)),
-      t("form.fix_fields"),
+      invalidFieldsMessage,
     );
     return html`${
       this.readError && !formError

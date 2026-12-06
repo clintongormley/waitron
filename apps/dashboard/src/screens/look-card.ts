@@ -1,7 +1,9 @@
+import { invalidFieldsMessage } from "@waitron/dashboard-kit";
 import { LitElement, css, html, nothing, type PropertyValues, type TemplateResult } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import { keyed } from "lit/directives/keyed.js";
 import {
+  bottomMessage,
   baseStyles,
   draftScopeFor,
   focusFirstInvalid,
@@ -1034,14 +1036,13 @@ export class LookCard extends LitElement {
       : "";
     const handErrors = this.#errorsFor(draft);
     const textErrors = this.#textErrorsFor(draft);
-    const message =
-      codeError ||
-      Object.keys(handErrors).length > 0 ||
-      Object.keys(textErrors).length > 0 ||
-      this.refusedLogo ||
-      this.refusedTextScale
-        ? t("form.fix_fields")
-        : this.actionError;
+    const marked =
+      Number(Boolean(codeError)) +
+      Object.keys(handErrors).length +
+      Object.keys(textErrors).length +
+      Number(this.refusedLogo !== null) +
+      Number(Boolean(this.refusedTextScale));
+    const message = bottomMessage(this.actionError, invalidFieldsMessage(marked));
     const saveAction = saveActionState(this.#scope);
     const busy = this.submitting;
     return html`<p class="editing-line" data-test="editing-line">

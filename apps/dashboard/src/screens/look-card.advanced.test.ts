@@ -224,7 +224,7 @@ describe("the Look card's Advanced section", () => {
     expect(disclosure(el).hasAttribute("has-error")).toBe(true);
     expect(handCode(el, "light", "bg").error).toBe("This colour code is invalid.");
     expect(handCode(el, "dark", "bg").error).toBe("");
-    expect(await bottom(el)).toBe(t("form.fix_fields"));
+    expect(await bottom(el)).toBe("1 field is not valid.");
     const inner = handCode(el, "light", "bg").shadowRoot!.querySelector("input");
     await expect.poll(() => focused(el)).toBe(inner);
     expect(button(el, "save").disabled).toBe(true);
@@ -258,7 +258,7 @@ describe("the Look card's Advanced section", () => {
     await userEvent.click(button(el, "save"));
     await expect.poll(() => handCode(el, "light", "bg").error).toBe(t("form.invalid_colour_code"));
     expect(disclosure(el).open).toBe(true);
-    expect(await bottom(el)).toBe(t("form.fix_fields"));
+    expect(await bottom(el)).toBe("1 field is not valid.");
     expect(button(el, "save").disabled).toBe(false);
     const inner = handCode(el, "light", "bg").shadowRoot!.querySelector("input");
     await expect.poll(() => focused(el)).toBe(inner);
@@ -1130,7 +1130,7 @@ describe("text set by hand in Advanced", () => {
     expect(disclosure(el).hasAttribute("has-error")).toBe(true);
     expect(sizeBox(el, "sm").error).toBe("Enter a whole number from 8 to 40.");
     expect(sizeBox(el, "md").error).toBe("");
-    expect(await bottom(el)).toBe(t("form.fix_fields"));
+    expect(await bottom(el)).toBe("1 field is not valid.");
     const inner = sizeBox(el, "sm").shadowRoot!.querySelector("input");
     await expect.poll(() => focused(el)).toBe(inner);
     expect(button(el, "save").disabled).toBe(true);
@@ -1273,7 +1273,7 @@ describe("a refused text setting and Advanced's closed line", () => {
     expect(sizeBox(el, "sm").error).toBe("Enter a whole number from 8 to 40.");
     expect(sizeBox(el, "md").error).toBe("");
     expect(disclosure(el).open).toBe(true);
-    expect(await bottom(el)).toBe(t("form.fix_fields"));
+    expect(await bottom(el)).toBe("1 field is not valid.");
     expect(button(el, "save").disabled).toBe(false);
 
     await refusedOn(el, saveTheme, "text.weight.bold");
@@ -1281,7 +1281,7 @@ describe("a refused text setting and Advanced's closed line", () => {
     expect(sizeBox(el, "sm").error).toBe("");
     await refusedOn(el, saveTheme, "text.family");
     expect(choice(el, "text.family").error).toBe("Pick one of the choices in the list.");
-    expect(await bottom(el)).toBe(t("form.fix_fields"));
+    expect(await bottom(el)).toBe("1 field is not valid.");
   });
 
   it("Spanish text errors at 130% keep the family and weight widths and remain inside them", async () => {

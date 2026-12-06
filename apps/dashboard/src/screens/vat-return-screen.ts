@@ -195,7 +195,6 @@ export class VatReturnScreen extends LitElement {
     const typeError = this.#typeMissing
       ? t("vat_return.type_required")
       : (this.refused.declarationType ?? "");
-    const marked = typeError !== "" || Object.keys(this.refused).length > 0;
     return html`<h1>${t("vat_return.title")}</h1>
       <dashboard-handover-report-warning .api=${this.api}></dashboard-handover-report-warning>
       <p class="intro">${t("vat_return.intro")}</p>
@@ -236,7 +235,7 @@ export class VatReturnScreen extends LitElement {
           @wt-change=${(event: CustomEvent<{ value: string }>) =>
             this.#change("declarationType", event.detail.value)}
         ></wt-combobox>
-        <wt-form-actions .error=${this.refusal || (marked ? t("form.fix_fields") : "")}>
+        <wt-form-actions .error=${this.refusal}>
           <wt-button
             variant="primary"
             data-test="download"

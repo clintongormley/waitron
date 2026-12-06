@@ -6,7 +6,7 @@ import {
 } from "@waitron/shared";
 import { currentContentLanguages } from "@waitron/ui";
 import { currentLocale } from "../i18n/t.js";
-import { unitPresentation } from "@waitron/menu/src/unit-presentation.js";
+import { staffUnitPresentation } from "@waitron/menu/src/unit-presentation.js";
 import { EACH_UNIT_ID } from "@waitron/menu/src/unit-validation.js";
 import type { TillProduct } from "../api/menu-api.js";
 
@@ -42,7 +42,7 @@ export function unitName(
   locale: string = currentLocale(),
 ): string {
   const unit = productUnit(product);
-  return unitPresentation(unit, locale, currentContentLanguages()).abbreviation;
+  return staffUnitPresentation(unit, locale, currentContentLanguages()).abbreviation;
 }
 
 export function productUnit(

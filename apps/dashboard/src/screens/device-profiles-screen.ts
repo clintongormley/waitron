@@ -1,4 +1,4 @@
-import { QueryController, tableNoMatches } from "@waitron/dashboard-kit";
+import { invalidFieldsMessage, QueryController, tableNoMatches } from "@waitron/dashboard-kit";
 import { compareLabels } from "@waitron/shared";
 import type { DataTableColumn, WtDataTable } from "@waitron/ui/src/components/wt-data-table.js";
 import { dashboardQuery } from "../api/live-queries.js";
@@ -1266,9 +1266,10 @@ export class DeviceProfilesScreen extends LitElement {
     return tabs.map(({ key, label }) => ({
       key,
       label: t(label),
-      marked: FIELDS.some((field) => errors[field] && this.#fieldTab(field) === key)
-        ? t("form.fix_fields")
-        : undefined,
+      marked:
+        invalidFieldsMessage(
+          FIELDS.filter((field) => errors[field] && this.#fieldTab(field) === key).length,
+        ) || undefined,
     }));
   }
 
@@ -2573,7 +2574,7 @@ export class DeviceProfilesScreen extends LitElement {
     const message = this.#feedback.message(
       { request: this.errorKey === null ? undefined : codeMessage(this.errorKey) },
       new Set(FIELDS.filter((field) => errors[field])),
-      t("form.fix_fields"),
+      invalidFieldsMessage,
     );
     return html`
       <div class="editor" data-test="editor-form" data-editing-id=${this.editingId ?? nothing}>

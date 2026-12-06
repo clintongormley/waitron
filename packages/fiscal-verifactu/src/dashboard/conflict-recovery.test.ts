@@ -236,21 +236,13 @@ it("a key that is not whole is not sent and the field says so", async () => {
   );
   expect(
     (screen.shadowRoot!.querySelector("wt-form-actions") as HTMLElement & { error: string }).error,
-  ).toBe("Correct the highlighted fields to continue.");
+  ).toBe("");
 });
 
 const REFUSED_NAME = "2026-10-17 · K7QX";
-for (const [locale, line, invalid] of [
-  [
-    "en",
-    `Wrong master key. Use the one dated ${REFUSED_NAME}.`,
-    "Correct the highlighted fields to continue.",
-  ],
-  [
-    "es",
-    `Clave maestra incorrecta. Usa la del ${REFUSED_NAME}.`,
-    "Corrige los campos señalados para continuar.",
-  ],
+for (const [locale, line] of [
+  ["en", `Wrong master key. Use the one dated ${REFUSED_NAME}.`],
+  ["es", `Clave maestra incorrecta. Usa la del ${REFUSED_NAME}.`],
 ] as const)
   it(`a refused key shows 'Wrong master key. Use the one dated {name}.' with the name the box sent (${locale})`, async () => {
     const { screen, calls } = await mount(async (body) => {
@@ -269,7 +261,7 @@ for (const [locale, line, invalid] of [
     const actions = screen.shadowRoot!.querySelector("wt-form-actions") as HTMLElement & {
       error: string;
     };
-    expect(actions.error).toBe(invalid);
+    expect(actions.error).toBe("");
     expect(screen.shadowRoot!.textContent).not.toContain(line);
     expect(calls).toHaveLength(1);
   });
@@ -641,12 +633,12 @@ it.each([
       expect(screen.shadowRoot!.querySelector("[data-confirm-time]")).not.toBeNull(),
     );
     await click(screen, "confirm-time");
-    await vi.waitFor(() =>
-      expect(
-        (screen.shadowRoot!.querySelector("wt-form-actions") as HTMLElement & { error: string })
-          .error,
-      ).not.toBe(""),
-    );
+    await vi.waitFor(() => {
+      const message = screen.shadowRoot!.querySelector("wt-form-actions")!.error;
+      expect(code === "promotion.break_glass_invalid" ? keyField(screen).error : message).not.toBe(
+        "",
+      );
+    });
     expect(screen.shadowRoot!.querySelector("[data-confirm-time]")).toBeNull();
     expect(screen.shadowRoot!.querySelector("[data-action=confirm-time]")).toBeNull();
     expect(screen.shadowRoot!.querySelector(`[data-action=${then}]`)).not.toBeNull();

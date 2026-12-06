@@ -240,13 +240,13 @@ it("says nothing before the first Save, then marks a web page without its prefix
   await save(el);
   expect(r.api.putVenuePrivacy).not.toHaveBeenCalled();
   expect(input(el, "privacyNoticeUrl")!.error).toBe(t("venue_privacy.web_address_invalid"));
-  expect(bottom(el)).toBe(t("form.fix_fields"));
+  expect(bottom(el)).toBe("");
   await expect
     .poll(() => input(el, "privacyNoticeUrl")!.shadowRoot!.activeElement)
     .toBe(native(el, "privacyNoticeUrl"));
 });
 
-it("after a failed Save, fixing the field clears both messages and breaking it brings them back", async () => {
+it("after a failed Save, fixing the field clears its message and breaking it brings it back", async () => {
   const el = await mount(rig().api);
   await edit(el);
   await type(el, "privacyNoticeUrl", "example.com/privacy");
@@ -258,7 +258,7 @@ it("after a failed Save, fixing the field clears both messages and breaking it b
   expect(saveButton(el).disabled).toBe(false);
   await type(el, "privacyNoticeUrl", "example.com");
   expect(input(el, "privacyNoticeUrl")!.error).toBe(t("venue_privacy.web_address_invalid"));
-  expect(bottom(el)).toBe(t("form.fix_fields"));
+  expect(bottom(el)).toBe("");
   expect(saveButton(el).disabled).toBe(true);
 });
 
@@ -273,7 +273,7 @@ it("marks an email without a full domain on Save", async () => {
   expect(r.api.putVenuePrivacy).not.toHaveBeenCalled();
   expect(input(el, "privacyEmail")!.error).toBe(t("venue_privacy.email_invalid"));
   expect(input(el, "privacyNoticeUrl")!.error).toBe("");
-  expect(bottom(el)).toBe(t("form.fix_fields"));
+  expect(bottom(el)).toBe("");
   expect(saveButton(el).disabled).toBe(true);
   await expect
     .poll(() => input(el, "privacyEmail")!.shadowRoot!.activeElement)
@@ -291,7 +291,7 @@ it.each([
   await save(el);
   expect(r.api.putVenuePrivacy).not.toHaveBeenCalled();
   expect(input(el, name)!.error).toBe(fill("venue_privacy.too_long", { max }));
-  expect(bottom(el)).toBe(t("form.fix_fields"));
+  expect(bottom(el)).toBe("");
 });
 
 it("a server refusal naming the email goes under that field, and Save stays enabled", async () => {
@@ -306,7 +306,7 @@ it("a server refusal naming the email goes under that field, and Save stays enab
   await save(el);
   await expect.poll(() => input(el, "privacyEmail")!.error).toBe(t("venue_privacy.email_invalid"));
   expect(input(el, "privacyNoticeUrl")!.error).toBe("");
-  expect(bottom(el)).toBe(t("form.fix_fields"));
+  expect(bottom(el)).toBe("");
   expect(saveButton(el).disabled).toBe(false);
   expect(saveButton(el).loading).toBe(false);
 });
@@ -435,7 +435,7 @@ it("in Spanish the three refusal messages are the Spanish words", async () => {
   await save(el);
   expect(input(el, "privacyNoticeUrl")!.error).toBe(es["venue_privacy.web_address_invalid"]);
   expect(input(el, "privacyEmail")!.error).toBe(es["venue_privacy.email_invalid"]);
-  expect(bottom(el)).toBe(es["form.fix_fields"]);
+  expect(bottom(el)).toBe("");
   await type(el, "privacyEmail", "a@" + "b".repeat(250) + ".es");
   expect(input(el, "privacyEmail")!.error).toBe(
     es["venue_privacy.too_long"].replace("{max}", "254"),

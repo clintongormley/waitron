@@ -1,5 +1,5 @@
 import { takesExtras } from "@waitron/menu/src/unit-extras.js";
-import { unitPresentation } from "@waitron/menu/src/unit-presentation.js";
+import { staffUnitPresentation } from "@waitron/menu/src/unit-presentation.js";
 import {
   rowActionTail,
   FormFeedback,
@@ -699,7 +699,7 @@ export class ProductEditor extends LitElement {
     return this.value?.inherited ?? null;
   }
   private unitText(unit: UnitChoice) {
-    return unitPresentation(unit, currentLocale(), currentContentLanguages());
+    return staffUnitPresentation(unit, currentLocale(), currentContentLanguages());
   }
   private unitLabel(unit: UnitChoice) {
     const { name, abbreviation: abbr } = this.unitText(unit);

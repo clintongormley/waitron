@@ -164,10 +164,8 @@ export class SetupLiveSourceScreen extends LitElement {
   override render(): TemplateResult {
     const fieldsInvalid = this.#artifactMissing || this.#passphraseShort;
     const fieldRefused = this.#passphraseRefused || this.#artifactRefused;
-    const bottom = [
-      ...(this.errorMessage && !this.refusalDismissed && !fieldRefused ? [this.errorMessage] : []),
-      ...(fieldsInvalid || fieldRefused ? [t("live_source.fix_fields")] : []),
-    ].join(" ");
+    const bottom =
+      this.errorMessage && !this.refusalDismissed && !fieldRefused ? this.errorMessage : "";
     return html`<div class="choices">
       <wt-card raised data-test="import-form">
         <h1>${t("live_source.heading")}</h1>

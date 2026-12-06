@@ -591,6 +591,27 @@ it.each([
   },
 );
 
+it("labels the built-in piece unit in Spanish with Catalan-only menu content", async () => {
+  setLocale("es-ES");
+  setContentLanguages({ defaultLanguage: "ca", languages: ["ca"] });
+  const piece = {
+    id: "00000000-0000-0000-0000-000000000001",
+    staffName: "Each",
+    staffAbbreviation: "ea",
+    name: { en: "Each", es: "Unidad", ca: "Unitat" },
+    abbreviation: { en: "ea", es: "ud", ca: "u" },
+  };
+  const { el } = await mountWidget<ProductEditor>("dashboard-product-editor", {
+    open: true,
+    value: { ...product, unitId: piece.id, variants: [small] },
+    locales: ["ca"],
+    units: [piece],
+  });
+  const price = control<{ label: string; unit: string }>(el, "unit-price");
+  expect(price.label).toBe("Precio base por ud");
+  expect(price.unit).toBe("por ud");
+});
+
 it("hands the variant window no unit when the product has none, so its price reads Price", async () => {
   setLocale("en-GB");
   try {

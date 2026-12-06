@@ -1,3 +1,4 @@
+import { invalidFieldsMessage } from "@waitron/dashboard-kit";
 import { LitElement, css, html, nothing, type PropertyValues } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import { live } from "lit/directives/live.js";
@@ -241,7 +242,7 @@ export class SetMenuDishes extends LitElement {
         if (reason) errors[id] = fill("menus.change_not_saved", { name, reason });
       }
     }
-    return this.#feedback.message(errors, fields, t("form.fix_fields"));
+    return this.#feedback.message(errors, fields, invalidFieldsMessage);
   }
 
   async #refresh(): Promise<void> {

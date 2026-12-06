@@ -1259,7 +1259,7 @@ it.each([
   });
 
   await vi.waitFor(() => expect(field(el, control).error).not.toBe(""));
-  expect(table(el).errorMessage).toBe(en["form.fix_fields"]);
+  expect(table(el).errorMessage).toBe("");
 });
 
 it("clears an earlier field refusal once a read succeeds", async () => {

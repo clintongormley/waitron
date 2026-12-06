@@ -784,7 +784,6 @@ _Formerly entries spread across the old sections, C125 among them; part of A9._ 
 - **A1879. Refusals say what failed.** Check the remaining Till field refusals, discount checks,
   refunds and box-status notices. Apply the [6 December form decision](developers/design-system.md#forms)
   to the remaining forms, including Till payment and table order, other Till dialogs and box pages.
-  Dashboard form summaries belong to A1888.
   Check the other Server recovery and start-up pages, the remaining Setup catalogues and shell
   messages, print-agent diagnostics and recovery-pack messages.
   Keep the fiscal module wording in its own change.

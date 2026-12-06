@@ -19,7 +19,7 @@ import "@waitron/ui/src/components/wt-help-tooltip.js";
 import "@waitron/ui/src/components/wt-form-actions.js";
 import { actionsStyles, errorStyles, fieldStyles } from "../form-styles.js";
 import { type KeptRestoreRequest, dispatchRestoreRequested, dispatchSetupGoto } from "../events.js";
-import { t } from "../i18n/t.js";
+import { invalidFieldsMessage, t } from "../i18n/t.js";
 import { masterKeyFieldWords, refusedKeyName } from "../i18n/master-key-words.js";
 import { LocaleChangeController } from "../i18n/locale-controller.js";
 import { oldBoxQuestion } from "./old-box-question.js";
@@ -81,6 +81,7 @@ export class SetupRestoreScreen extends LitElement {
   /** As `setup-recovery-copy` last announced. */
   @state() private reviewNeeded = false;
   @state() private recoveryInvalid = false;
+  @state() private recoveryInvalidCount = 0;
   /** As `setup-recovery-copy` last announced. */
   @state() private preview?: RecoveryBackupPreview;
   @state() private previewRefusal?: RestoreField;
@@ -284,9 +285,15 @@ export class SetupRestoreScreen extends LitElement {
       this.feedback.shows("refusal") && this.invalidField === undefined
         ? (this.errorMessage ?? null)
         : null,
-      fieldsInvalid || refused !== undefined || this.previewRefusal !== undefined
-        ? t("restore.fix_fields")
-        : null,
+      invalidFieldsMessage(
+        [
+          fileError,
+          keyError,
+          this.feedback.attempted && !this.acknowledged,
+          this.feedback.attempted && this.#oldBoxUnanswered,
+          refused !== undefined && refused !== "file" && refused !== "masterKey",
+        ].filter(Boolean).length + this.recoveryInvalidCount,
+      ),
       this.reviewNeeded ? t("restore.review_first") : null,
     );
     return html`
@@ -345,9 +352,10 @@ export class SetupRestoreScreen extends LitElement {
           event.stopPropagation();
           if (event.detail.field === this.invalidField) this.feedback.dismiss("field");
         }}
-        @recovery-invalid=${(event: CustomEvent<{ invalid: boolean }>) => {
+        @recovery-invalid=${(event: CustomEvent<{ invalid: boolean; invalidCount: number }>) => {
           event.stopPropagation();
           this.recoveryInvalid = event.detail.invalid;
+          this.recoveryInvalidCount = event.detail.invalidCount;
         }}
         .api=${this.api}
         .boxAddress=${this.boxAddress}

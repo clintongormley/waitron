@@ -68,9 +68,7 @@ it("requires all three factors and sends recovery codes in place of authenticato
   expect(el.shadowRoot!.textContent).toContain(startEn["emergency.no_passkeys"]);
   await click(el, "sign-in");
   expect(el.shadowRoot!.querySelectorAll("wt-input[invalid]")).toHaveLength(3);
-  expect(el.shadowRoot!.querySelector("wt-form-actions")?.shadowRoot?.textContent).toContain(
-    startEn["emergency.fix_fields"],
-  );
+  expect(el.shadowRoot!.querySelector("wt-form-actions")!.error).toBe("");
   await fill(el, "email", "nora@example.test");
   await fill(el, "password", " secret ");
   const password = el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-input"]>(

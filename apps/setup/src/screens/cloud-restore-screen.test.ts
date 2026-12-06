@@ -52,7 +52,7 @@ function fieldMessages(el: SetupCloudRestoreScreen): string[] {
     p.textContent!.trim(),
   );
 }
-const FIX_FIELDS = "Correct the highlighted fields to continue.";
+const FIELD_COUNT = /[1-9]\d* fields? (?:is|are) not valid\./;
 const ACKNOWLEDGE_PROBLEM =
   "Confirm that the old box and surviving peers are stopped, and that you accept losing changes after this snapshot.";
 
@@ -381,7 +381,7 @@ describe("Cloud restore screen", () => {
     q(el, "[data-test=restore]")!.click();
     await el.updateComplete;
     expect(fieldMessages(el)).toEqual([ACKNOWLEDGE_PROBLEM]);
-    expect(await bottomOf(el)).toBe(FIX_FIELDS);
+    expect(await bottomOf(el)).toMatch(FIELD_COUNT);
     el.view = { ...el.view, state: "awaiting_owner", point: undefined };
     await el.updateComplete;
     el.view = {
@@ -396,7 +396,7 @@ describe("Cloud restore screen", () => {
     };
     await el.updateComplete;
     expect(fieldMessages(el)).toEqual([]);
-    expect(await bottomOf(el)).not.toContain(FIX_FIELDS);
+    expect(await bottomOf(el)).not.toMatch(FIELD_COUNT);
     expect(await bottomOf(el)).toContain("Cloud recovery is unavailable");
     el.errorMessage = undefined;
     await el.updateComplete;
@@ -494,7 +494,7 @@ describe("Cloud restore screen listing what is still unanswered", () => {
     q(el, "[data-test=restore]")!.click();
     await el.updateComplete;
     expect(fieldMessages(el)).toEqual([ACKNOWLEDGE_PROBLEM]);
-    expect(await bottomOf(el)).toBe(FIX_FIELDS);
+    expect(await bottomOf(el)).toMatch(FIELD_COUNT);
     expect(acknowledge.getAttribute("aria-invalid")).toBe("true");
     expect(acknowledge.getAttribute("aria-describedby")).toBe("acknowledge-error");
     expect(q(el, "#acknowledge-error")!.textContent).toBe(ACKNOWLEDGE_PROBLEM);
@@ -511,7 +511,7 @@ describe("Cloud restore screen listing what is still unanswered", () => {
     q(el, "[data-test=restore]")!.click();
     await el.updateComplete;
     expect(fieldMessages(el)).toEqual([ACKNOWLEDGE_PROBLEM, oldBoxProblem()]);
-    expect(await bottomOf(el)).toBe(FIX_FIELDS);
+    expect(await bottomOf(el)).toMatch(FIELD_COUNT);
     await tick(el, "[data-test=acknowledge]");
     expect(fieldMessages(el)).toEqual([oldBoxProblem()]);
     expect(q(el, "#acknowledge-error")).toBeNull();
@@ -566,7 +566,7 @@ describe("Cloud restore screen listing what is still unanswered", () => {
     expect(q(el, "[data-test=restore]")!.hasAttribute("disabled")).toBe(false);
     q(el, "[data-test=restore]")!.click();
     await el.updateComplete;
-    expect(await bottomOf(el)).toBe(FIX_FIELDS);
+    expect(await bottomOf(el)).toMatch(FIELD_COUNT);
   });
 
   it("shows a refusal of starting recovery in the bottom row and leaves Start working", async () => {
@@ -590,7 +590,7 @@ describe("Cloud restore screen showing the server's refusal of a detail", () => 
       invalidField: "oldBoxGone",
     });
     expect(q(el, "#old-box-gone-error")!.textContent).toBe(CHECK_OLD_BOX);
-    expect(await bottomOf(el)).toBe(FIX_FIELDS);
+    expect(await bottomOf(el)).toMatch(FIELD_COUNT);
     await tick(el, "[data-test=old-box-gone]");
     expect(q(el, "#old-box-gone-error")).toBeNull();
     expect(q(el, "[data-test=old-box-gone]")!.getAttribute("aria-invalid")).toBe("false");
@@ -613,7 +613,7 @@ describe("Cloud restore screen showing the server's refusal of a detail", () => 
     el.invalidField = "oldBoxGone";
     await el.updateComplete;
     expect(q(el, "#old-box-gone-error")!.textContent).toBe(CHECK_OLD_BOX);
-    expect(await bottomOf(el)).toBe(FIX_FIELDS);
+    expect(await bottomOf(el)).toMatch(FIELD_COUNT);
   });
 
   it("keeps a field's refusal away once the owner edits the field, through a new message about it", async () => {
@@ -644,7 +644,7 @@ describe("Cloud restore screen showing the server's refusal of a detail", () => 
     q(el, "[data-test=restore]")!.click();
     await el.updateComplete;
     const pressed = fieldMessages(el);
-    expect(await bottomOf(el)).toBe(FIX_FIELDS);
+    expect(await bottomOf(el)).toMatch(FIELD_COUNT);
     el.invalidField = "oldBoxGone";
     await el.updateComplete;
     expect(fieldMessages(el)).toEqual(pressed);
@@ -692,7 +692,7 @@ describe("Cloud restore screen in Spanish", () => {
     expect(fieldMessages(el)).toEqual([
       "Confirma que el servidor anterior y los demás servidores que queden están detenidos, y que aceptas perder los cambios posteriores a esta instantánea.",
     ]);
-    expect(await bottomOf(el)).toBe("Corrige los campos marcados para continuar.");
+    expect(await bottomOf(el)).toBe("2 campos no son válidos.");
   });
 
   it("switches language live, keeping the acknowledgement already ticked", async () => {

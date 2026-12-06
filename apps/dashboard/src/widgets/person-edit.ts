@@ -1,5 +1,6 @@
 import { LitElement, css, html, nothing, type PropertyValues } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
+import { invalidFieldsMessage } from "@waitron/dashboard-kit";
 import { isValidVenueTelephone } from "@waitron/country-packs";
 import { deriveDisplayName, isValidEmail, isSupportedLocale } from "@waitron/shared";
 import {
@@ -614,7 +615,7 @@ export class PersonEdit extends LitElement {
     const errors = this.#errors();
     const s = saveActionState(this.#scope);
     const fieldKeys = new Set(FIELDS.filter((key) => Boolean(errors[key])));
-    const bottom = this.#feedback.message(errors, fieldKeys, t("form.fix_fields"));
+    const bottom = this.#feedback.message(errors, fieldKeys, invalidFieldsMessage);
     return html`
       <wt-modal
         size="standard"

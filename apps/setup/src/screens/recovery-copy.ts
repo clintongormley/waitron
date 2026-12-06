@@ -227,7 +227,7 @@ export class SetupRecoveryCopy extends LitElement {
     this.#notifyReviewNeeded(false);
     this.dispatchEvent(
       new CustomEvent("recovery-invalid", {
-        detail: { invalid: false },
+        detail: { invalid: false, invalidCount: 0 },
         bubbles: true,
         composed: true,
       }),

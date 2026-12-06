@@ -59,7 +59,7 @@ function fieldMessages(el: SetupRestoreBucketScreen): string[] {
 function controlOf(el: SetupRestoreBucketScreen, field: "bucket"): HTMLElement {
   return q(el, `[data-test=${field}]`)!.shadowRoot!.querySelector<HTMLElement>("input")!;
 }
-const FIX_FIELDS = "Correct the highlighted fields to continue.";
+const FIELD_COUNT = /[1-9]\d* fields? (?:is|are) not valid\./;
 
 async function expectSharedFieldsUnmarked(el: SetupRestoreBucketScreen): Promise<void> {
   for (const field of ["bucket"] as const) {
@@ -89,7 +89,7 @@ describe("SetupRestoreBucketScreen", () => {
     q(el, "[data-test=restore]")!.click();
     await el.updateComplete;
     expect(listener).not.toHaveBeenCalled();
-    expect(await bottomOf(el)).toBe(FIX_FIELDS);
+    expect(await bottomOf(el)).toMatch(FIELD_COUNT);
     expect(el.shadowRoot!.querySelectorAll("[required]")).toHaveLength(6);
     expect(fieldMessages(el)).toEqual([
       ...Array<string>(4).fill("Check your backup location's details."),
@@ -180,7 +180,7 @@ describe("SetupRestoreBucketScreen", () => {
     await el.updateComplete;
     expect(listener).not.toHaveBeenCalled();
     expect(fieldMessages(el)).toEqual(["Confirm that this is your business."]);
-    expect(await bottomOf(el)).toBe(FIX_FIELDS);
+    expect(await bottomOf(el)).toMatch(FIELD_COUNT);
     expect(q(el, "#venue-confirmed-error")!.textContent).toBe(
       "Confirm that this is your business.",
     );
@@ -242,7 +242,7 @@ describe("SetupRestoreBucketScreen", () => {
     await el.updateComplete;
     expect(listener).not.toHaveBeenCalled();
     expect(fieldMessages(el)).toEqual(["Confirm that the old box is switched off for good."]);
-    expect(await bottomOf(el)).toBe(FIX_FIELDS);
+    expect(await bottomOf(el)).toMatch(FIELD_COUNT);
     expect(q(el, "[data-test=old-box-gone]")!.getAttribute("aria-invalid")).toBe("true");
     expect(q(el, "#old-box-gone-error")!.textContent).toBe(
       "Confirm that the old box is switched off for good.",
@@ -389,7 +389,7 @@ describe("SetupRestoreBucketScreen", () => {
       );
       expect(fieldMessages(el)).toEqual([REFUSAL]);
       expect(controlOf(el, "bucket").getAttribute("aria-invalid")).toBe("true");
-      expect(await bottomOf(el)).toBe(FIX_FIELDS);
+      expect(await bottomOf(el)).toMatch(FIELD_COUNT);
       expect(q<HTMLElement & { disabled: boolean }>(el, "[data-test=restore]")!.disabled).toBe(
         false,
       );
@@ -423,7 +423,7 @@ describe("SetupRestoreBucketScreen", () => {
       q(el, "[data-test=restore]")!.click();
       await el.updateComplete;
       const pressed = fieldMessages(el);
-      expect(await bottomOf(el)).toBe(FIX_FIELDS);
+      expect(await bottomOf(el)).toMatch(FIELD_COUNT);
       el.invalidField = "bucket";
       await el.updateComplete;
       expect(fieldMessages(el)).toEqual(pressed);
@@ -569,7 +569,7 @@ describe("SetupRestoreBucketScreen", () => {
       });
       q(el, "[data-test=restore]")!.click();
       await el.updateComplete;
-      expect(await bottomOf(el)).toBe(FIX_FIELDS);
+      expect(await bottomOf(el)).toMatch(FIELD_COUNT);
     });
   });
 });
@@ -606,7 +606,9 @@ describe("SetupRestoreBucketScreen in Spanish", () => {
       "Confirma que ningún otro servidor en funcionamiento tiene datos más recientes.",
       "Confirma que este es tu negocio.",
     ]);
-    expect(await bottomOf(el)).toBe("Corrige los campos marcados para continuar.");
+    const key = el.shadowRoot!.querySelector("wt-master-key-input")!;
+    expect(key.attempted).toBe(true);
+    expect(await bottomOf(el)).toBe("7 campos no son válidos.");
   });
 
   it("switches language live, keeping the bucket already entered", async () => {

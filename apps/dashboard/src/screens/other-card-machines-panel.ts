@@ -1,7 +1,9 @@
+import { invalidFieldsMessage } from "@waitron/dashboard-kit";
 import { css, html, LitElement, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import { repeat } from "lit/directives/repeat.js";
 import {
+  bottomMessage,
   baseStyles,
   draftScopeFor,
   FormFeedback,
@@ -385,10 +387,12 @@ export class OtherCardMachinesPanel extends LitElement {
   }
 
   #message(errors: Record<string, string>): string {
-    if (Object.keys(errors).length > 0) return t("form.fix_fields");
     const error = this.saveError || this.readError;
-    if (error === "other_card_machines.refreshed") return t("other_card_machines.refreshed");
-    return error && codeMessage(error);
+    const reason =
+      error === "other_card_machines.refreshed"
+        ? t("other_card_machines.refreshed")
+        : error && codeMessage(error);
+    return bottomMessage(reason, invalidFieldsMessage(Object.keys(errors).length));
   }
 
   override render() {

@@ -1,3 +1,4 @@
+import { invalidFieldsMessage } from "@waitron/dashboard-kit";
 import { LitElement, css, html, nothing, type PropertyValues } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import {
@@ -245,7 +246,7 @@ export class SetMenuTermsForm extends LitElement {
     const action = saveActionState(this.#scope);
     const actions = html`<wt-form-actions
       slot=${this.creating ? "footer" : nothing}
-      .error=${this.#feedback.message(errors, fieldKeys, t("form.fix_fields"))}
+      .error=${this.#feedback.message(errors, fieldKeys, this.creating ? undefined : invalidFieldsMessage)}
     >
       ${
         this.creating

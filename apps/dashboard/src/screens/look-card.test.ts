@@ -672,7 +672,7 @@ describe("editing the Look card in place", () => {
     await el.updateComplete;
     expect(saveTheme).not.toHaveBeenCalled();
     expect(codeField(el).error).toBe("This colour code is invalid.");
-    expect(await bottom(el)).toBe(t("form.fix_fields"));
+    expect(await bottom(el)).toBe("1 field is not valid.");
     expect(button(el, "save").disabled).toBe(true);
     await expect.poll(() => el.shadowRoot!.activeElement).toBe(codeField(el));
     await typeInCode(el, "#123456");
@@ -691,7 +691,7 @@ describe("editing the Look card in place", () => {
     });
     await userEvent.click(button(el, "save"));
     await expect.poll(() => codeField(el).error).toBe("This colour code is invalid.");
-    expect(await bottom(el)).toBe(t("form.fix_fields"));
+    expect(await bottom(el)).toBe("1 field is not valid.");
     expect(button(el, "save").disabled).toBe(false);
     await expect.poll(() => el.shadowRoot!.activeElement).toBe(codeField(el));
     for (const refusal of [
@@ -967,7 +967,7 @@ describe("the logo in the editor", () => {
     expect(errorTexts(el)).toEqual([t("appearance.logo_not_found")]);
     expect(upload(el, "light").invalid).toBe(true);
     expect(upload(el, "dark").invalid).toBe(false);
-    expect(await bottom(el)).toBe(t("form.fix_fields"));
+    expect(await bottom(el)).toBe("1 field is not valid.");
     expect(button(el, "save").disabled).toBe(false);
     await expect.poll(() => el.shadowRoot!.activeElement).toBe(field(el));
     expect(field(el).shadowRoot!.activeElement).toBe(upload(el, "light"));
@@ -983,7 +983,7 @@ describe("the logo in the editor", () => {
     await field(el).updateComplete;
     expect(errorTexts(el)).toEqual([t("appearance.logo_dark_without_light")]);
     expect(upload(el, "dark").invalid).toBe(true);
-    expect(await bottom(el)).toBe(t("form.fix_fields"));
+    expect(await bottom(el)).toBe("1 field is not valid.");
     expect(button(el, "save").disabled).toBe(false);
     await expect.poll(() => field(el).shadowRoot!.activeElement).toBe(upload(el, "dark"));
 
@@ -2188,7 +2188,7 @@ describe("the Text size slider", () => {
     await expect.poll(() => slider(el).error).toBe(t("appearance.bad_text_size"));
     await slider(el).updateComplete;
     expect(range(el).getAttribute("aria-invalid")).toBe("true");
-    expect(await bottom(el)).toBe(t("form.fix_fields"));
+    expect(await bottom(el)).toBe("1 field is not valid.");
     expect(button(el, "save").disabled).toBe(false);
     await expect.poll(() => slider(el).shadowRoot!.activeElement).toBe(range(el));
 

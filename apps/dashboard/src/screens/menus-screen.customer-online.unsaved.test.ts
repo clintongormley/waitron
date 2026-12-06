@@ -613,7 +613,7 @@ it("previews the default style draft and updates the tab after Save style", asyn
   const save = page.getByRole("button", { name: "Save style", exact: true });
   await expect.element(dialog).toBeVisible();
   await expect
-    .element(page.getByText(t("form.fix_fields")), { timeout: 1500 })
+    .element(page.getByText("1 field is not valid."), { timeout: 1500 })
     .not.toBeInTheDocument();
   await expect
     .poll(() => {

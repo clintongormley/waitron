@@ -99,13 +99,16 @@ export class FormFeedback {
   message(
     errors: Record<string, string | undefined>,
     fieldKeys: ReadonlySet<string>,
-    fixFields = "",
+    fixFields: string | ((count: number) => string) = "",
   ): string {
+    const count = fieldKeys.size;
+    const fieldMessage =
+      count === 0 ? null : typeof fixFields === "string" ? fixFields : fixFields(count);
     return bottomMessage(
       ...Object.entries(errors)
         .filter(([key, message]) => message && !fieldKeys.has(key))
         .map(([, message]) => message!),
-      fieldKeys.size > 0 ? fixFields : null,
+      fieldMessage,
     );
   }
 

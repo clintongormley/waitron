@@ -317,7 +317,7 @@ export class EmergencyStartScreen extends LitElement {
                 <p>${t("emergency.authenticator")}</p>
                 <p>${t("emergency.no_passkeys")}</p>
                 <wt-form-actions
-                  .error=${this.feedback.message({ request: this.error }, this.invalid(), t("emergency.fix_fields"))}
+                  .error=${this.feedback.message({ request: this.error }, this.invalid())}
                 >
                   <wt-button
                     data-action="sign-in"

@@ -414,7 +414,7 @@ export class FirstFiscalScreen extends LitElement {
                 }}
               ></wt-input
               ><wt-form-actions
-                .error=${serialInvalid ? t.fix : this.error === "serials" ? t.refusal : ""}
+                .error=${!serialInvalid && this.error === "serials" ? t.refusal : ""}
                 ><wt-button
                   data-test="candidates"
                   variant=${this.busy ? "secondary" : "primary"}
@@ -435,7 +435,7 @@ export class FirstFiscalScreen extends LitElement {
               <p>${t.publicOnly}</p>
               ${this.#file("allocation-file", t.allocation, "allocationFile")}
               ${this.error === "allocation" ? html`<p class="error" data-test="allocation-error" role="alert">${t.inputError}</p>` : nothing}
-              <wt-form-actions .error=${this.error === "allocation" ? t.fix : ""}
+              <wt-form-actions
                 ><wt-button
                   data-test="import"
                   variant=${this.draft.allocationFile ? "primary" : "secondary"}
@@ -498,7 +498,7 @@ export class FirstFiscalScreen extends LitElement {
                   this.#change({ fingerprint: event.detail.value });
                 }}
               ></wt-textarea>
-              <wt-form-actions .error=${fingerprintInvalid || this.error === "key" ? t.fix : ""}
+              <wt-form-actions
                 ><wt-button
                   data-test="enrol"
                   variant=${this.draft.keyFile ? "primary" : "secondary"}

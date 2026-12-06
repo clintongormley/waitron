@@ -174,8 +174,14 @@ describe.each(["light", "dark"] as const)("department-edit-dialog %s", (theme) =
       await settings.updateComplete;
       departmentSave(settings).click();
       await expect
-        .poll(async () => (await formMessageOf(departmentActions(settings)))?.textContent)
-        .toContain("Correct the highlighted fields");
+        .poll(
+          () =>
+            settings.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-combobox"]>(
+              "[name=receivingProfileId]",
+            )?.error,
+        )
+        .toBeTruthy();
+      expect(await formMessageOf(departmentActions(settings))).toBeNull();
     }
     if (state === "transfers" || state === "refusal")
       expect(

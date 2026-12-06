@@ -9,6 +9,20 @@ export const GENERIC_ALERT = {
   es: "Algo requiere atención",
 };
 
+export const INVALID_FIELD = {
+  en: "1 field is not valid.",
+  es: "1 campo no es válido.",
+  "ca-ES": "1 camp no és vàlid.",
+  "ca-ES-valencia": "1 camp no és vàlid.",
+};
+
+export const INVALID_FIELDS = {
+  en: "{count} fields are not valid.",
+  es: "{count} campos no son válidos.",
+  "ca-ES": "{count} camps no són vàlids.",
+  "ca-ES-valencia": "{count} camps no són vàlids.",
+};
+
 export const TABLE_NO_MATCHES = {
   en: "Nothing matches your search or filters.",
   es: "Nada coincide con tu búsqueda ni con tus filtros.",

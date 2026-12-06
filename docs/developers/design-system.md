@@ -3983,9 +3983,10 @@ bring back only that key's dismissal when the form has more than one refusal pro
 validation, message precedence and direct `updated()` focus behavior when adopting it.
 Use `message(errors, fieldKeys)` in a short form. Pass the errors your form has selected and
 mark the keys the form already shows. The footer keeps unplaced refusals in entry order. Leave a
-table's own message out of `errors` when the table already shows it. Older callers may still pass
-a translated line as the third argument.
-`bottomMessage` joins message strings; `formMessage` renders them.
+table's own message out of `errors` when the table already shows it. In a long Dashboard form,
+pass `invalidFieldsMessage` as the third argument and use the same set of controls that receive
+inline errors. The formatter uses the Dashboard language and counts each marked control once.
+`bottomMessage` joins message strings and `formMessage` renders them.
 
 Field errors wrap within the control's existing width without widening it. An intrinsic-width
 number stepper may widen to fit its error; a stepper given an explicit width keeps that width.
@@ -4158,8 +4159,7 @@ screens apply it too ([#5286](https://github.com/clintongormley/waitron/pull/528
   message instead, until the operator submits again;
 - short forms show invalid-field errors beside the fields. Long forms also show a localized line
   above the buttons saying what failed, such as “1 field is not valid.” The owner chose “Short:
-  none; long: say what” on 2026-12-06. The long-form rollout is planned for A1888 cut 2. For an
-  in-page form, check at 390 px whether a field can be out of view of its submit button (watcher,
+  none; long: say what” on 2026-12-06. For an in-page form, check at 390 px whether a field can be out of view of its submit button (watcher,
   2026-12-06, A1888). Staff details is long, as the owner named it. Add user and Product editor
   use short-form feedback. Bring a refusal that names no displayed field to `wt-form-actions` so
   its own sentence is visible and announced. In a long form it can sit alongside the field count.

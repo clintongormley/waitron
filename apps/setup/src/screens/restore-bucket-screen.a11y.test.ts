@@ -37,7 +37,7 @@ describe.each(["light", "dark"] as const)(
       );
       el.shadowRoot!.querySelector<HTMLElement>("[data-test=restore]")!.click();
       await el.updateComplete;
-      expect(await bottomOf(el)).toBe("Correct the highlighted fields to continue.");
+      expect(await bottomOf(el)).toMatch(/[1-9]\d* fields? (?:is|are) not valid\./);
       await expectNoA11yViolations(host);
     });
 

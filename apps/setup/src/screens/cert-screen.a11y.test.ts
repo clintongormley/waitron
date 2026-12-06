@@ -26,7 +26,7 @@ describe.each(["light", "dark"] as const)("setup-cert-screen a11y (%s theme)", (
     const { el, host } = await mountWidget<SetupCertScreen>("setup-cert-screen", {}, theme);
     el.shadowRoot!.querySelector<HTMLElement>("[data-test=next]")!.click();
     await el.updateComplete;
-    expect(await bottomOf(el)).toBe("Correct the highlighted fields to continue.");
+    expect(await bottomOf(el)).toBe("");
     await expectNoA11yViolations(host);
   });
 

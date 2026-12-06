@@ -6,6 +6,8 @@ import { startCa, startEn, startEs, startValencia } from "./strings/start.js";
 import { venueCa, venueEn, venueEs, venueValencia } from "./strings/venue.js";
 
 export const commonEn = {
+  "form.invalid_field": "1 field is not valid.",
+  "form.invalid_fields": "{count} fields are not valid.",
   "unsaved.heading": "Discard unsaved changes?",
   "unsaved.message": "Your changes have not been saved.",
   "unsaved.keep": "Keep editing",
@@ -17,6 +19,8 @@ export const commonEn = {
 } as const;
 
 export const commonCa: Record<keyof typeof commonEn, string> = {
+  "form.invalid_field": "1 camp no és vàlid.",
+  "form.invalid_fields": "{count} camps no són vàlids.",
   "unsaved.heading": "Vols descartar els canvis sense desar?",
   "unsaved.message": "Els canvis encara no s’han desat.",
   "unsaved.keep": "Continua editant",
@@ -46,6 +50,8 @@ export const en = {
 export type StringKey = keyof typeof en;
 
 export const es: Record<StringKey, string> = {
+  "form.invalid_field": "1 campo no es válido.",
+  "form.invalid_fields": "{count} campos no son válidos.",
   "unsaved.heading": "¿Descartar los cambios sin guardar?",
   "unsaved.message": "Tus cambios no se han guardado.",
   "unsaved.keep": "Seguir editando",

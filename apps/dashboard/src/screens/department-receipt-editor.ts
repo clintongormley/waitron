@@ -3,7 +3,7 @@ import { LitElement, css, html, nothing, type PropertyValues } from "lit";
 import { createRef, ref } from "lit/directives/ref.js";
 import { customElement, property, state } from "lit/decorators.js";
 import { untranslatedLanguages, type DepartmentReceiptWrite } from "@waitron/shared";
-import { QueryController } from "@waitron/dashboard-kit";
+import { invalidFieldsMessage, QueryController } from "@waitron/dashboard-kit";
 import {
   baseStyles,
   FormFeedback,
@@ -690,11 +690,11 @@ export class DepartmentReceiptEditor extends LitElement {
     if (!this.department) return nothing;
     const action = saveActionState(this.#scope);
     const problems = this.#feedback.attempted ? this.#problems() : {};
-    const hasErrors = Object.keys({ ...problems, ...this.errors }).length > 0;
+    const count = Object.keys({ ...problems, ...this.errors }).length;
     return html` <wt-form-actions
       slot=${slot ?? nothing}
       .showError=${slot !== "footer"}
-      .error=${bottomMessage(hasErrors ? t("form.fix_fields") : "", this.actionError)}
+      .error=${bottomMessage(slot === "footer" ? "" : invalidFieldsMessage(count), this.actionError)}
     >
       <wt-button
         slot="cancel"

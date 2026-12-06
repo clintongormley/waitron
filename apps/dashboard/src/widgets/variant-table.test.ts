@@ -312,6 +312,29 @@ it("reports which variant's availability changed, and does not let the switch's 
   expect(changed).not.toHaveBeenCalled();
 });
 
+it("keeps the row menu's keyboard focus ring inside the table at 390 px", async () => {
+  const { innerWidth, innerHeight } = window;
+  await page.viewport(390, 844);
+  try {
+    const table = await mountTable();
+    const menu = table.shadowRoot!.querySelector<WtRowActions>('[data-test="actions-1"]')!;
+    await menu.updateComplete;
+    const trigger = menu.shadowRoot!.querySelector<HTMLButtonElement>('[part="trigger"]')!;
+    await focusByKeyboard(trigger);
+    const style = getComputedStyle(trigger);
+    expect(style.outlineStyle).toBe("solid");
+    const ringRight =
+      trigger.getBoundingClientRect().right +
+      parseFloat(style.outlineWidth) +
+      parseFloat(style.outlineOffset);
+    expect(ringRight).toBeLessThanOrEqual(
+      table.shadowRoot!.querySelector(".wrap")!.getBoundingClientRect().right,
+    );
+  } finally {
+    await page.viewport(innerWidth, innerHeight);
+  }
+});
+
 it("edits and removes the variant whose row the menu belongs to", async () => {
   const el = await mountTable();
   const edit = listen(el, "wt-edit");

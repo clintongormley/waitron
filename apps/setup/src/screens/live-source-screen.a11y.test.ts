@@ -32,7 +32,7 @@ describe.each(["light", "dark"] as const)("setup-live-source-screen a11y (%s the
     );
     el.shadowRoot!.querySelector<HTMLElement>("[data-test=import]")!.click();
     await el.updateComplete;
-    expect(await bottomOf(el)).toBe("Correct the highlighted fields to continue.");
+    expect(await bottomOf(el)).toBe("");
     await expectNoA11yViolations(host);
   });
 

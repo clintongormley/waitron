@@ -220,13 +220,7 @@ it.each(
     await field.updateComplete;
     expect(input.getAttribute("aria-invalid")).toBe("true");
     await expect.poll(() => field.shadowRoot!.activeElement).toBe(input);
-    expect(departmentActions(owner).error).toBe(
-      kind === "zone"
-        ? ""
-        : locale === "es"
-          ? VENUE_SERVICE_STRINGS.es["venue.fix_fields"]
-          : "Correct the highlighted fields to continue.",
-    );
+    expect(departmentActions(owner).error).toBe("");
     expect(save().disabled).toBe(true);
     await change("Corrected");
     await field.updateComplete;
@@ -323,13 +317,7 @@ it.each(
       );
     await name.updateComplete;
     expect(name.shadowRoot!.querySelector("input")!.getAttribute("aria-invalid")).toBe("true");
-    expect(departmentActions(owner).error).toBe(
-      kind === "zone"
-        ? ""
-        : locale === "es"
-          ? VENUE_SERVICE_STRINGS.es["venue.fix_fields"]
-          : "Correct the highlighted fields to continue.",
-    );
+    expect(departmentActions(owner).error).toBe("");
     expect(save().disabled).toBe(false);
     expect(modal.open).toBe(true);
     expect(owner.shadowRoot!.querySelector("[data-test=enable-name-clash]")).toBeNull();

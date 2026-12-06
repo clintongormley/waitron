@@ -1,3 +1,4 @@
+import { invalidFieldsMessage } from "@waitron/dashboard-kit";
 import {
   CUSTOMER_MENU_PHOTO_SIZES,
   isCustomerMenuAddress,
@@ -933,7 +934,7 @@ export class MenuOnlineSave implements ReactiveController {
     const message = this.#feedback.message(
       { address, form },
       new Set(address ? ["address"] : []),
-      t("form.fix_fields"),
+      invalidFieldsMessage,
     );
     return html`<wt-form-actions class="structure-actions" .error=${message}>
         <wt-button

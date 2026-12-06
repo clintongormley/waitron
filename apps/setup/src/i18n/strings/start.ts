@@ -38,7 +38,6 @@ export const startEn = {
   "emergency.actor": "Signed in as {name}.",
   "emergency.stops": "This copy stops by",
   "emergency.sign_out": "Sign out",
-  "emergency.fix_fields": "Correct the highlighted fields to sign in.",
   "emergency.required": "Enter this value.",
   "emergency.loading": "Reading this copy…",
   "emergency.retry": "Try again",
@@ -90,7 +89,6 @@ export const startEn = {
   "connect.primary_url.refused":
     "This address can't be used. Enter the main box's name, starting with https://, for example https://waitron.local. An IP address on the venue's network, such as https://192.168.1.10, is not accepted.",
   "connect.primary_url.hint": "https://waitron.local",
-  "connect.fix_fields": "Correct the highlighted fields to continue.",
   "connect.back": "Back",
   "connect.join": "Join",
   "connect.start_again": "Start again",
@@ -220,7 +218,6 @@ export const startEn = {
   "admin.password_hidden": "Password hidden",
   "admin.show_pin": "Show PIN",
   "admin.hide_pin": "Hide PIN",
-  "admin.fix_fields": "Correct the highlighted fields to continue.",
   "admin.back": "Back",
   "admin.next": "Next",
 
@@ -281,7 +278,6 @@ export const startEs: Record<keyof typeof startEn, string> = {
   "emergency.actor": "Sesión iniciada como {name}.",
   "emergency.stops": "Esta copia se detiene como máximo el",
   "emergency.sign_out": "Cerrar sesión",
-  "emergency.fix_fields": "Corrige los campos marcados para iniciar sesión.",
   "emergency.required": "Introduce este valor.",
   "emergency.loading": "Leyendo esta copia…",
   "emergency.retry": "Volver a intentar",
@@ -335,7 +331,6 @@ export const startEs: Record<keyof typeof startEn, string> = {
   "connect.primary_url.refused":
     "No se puede usar esta dirección. Escribe el nombre del servidor principal, empezando por https://, por ejemplo https://waitron.local. No se acepta una dirección IP de la red del local, como https://192.168.1.10.",
   "connect.primary_url.hint": "https://waitron.local",
-  "connect.fix_fields": "Corrige los campos marcados para continuar.",
   "connect.back": "Volver",
   "connect.join": "Unirse",
   "connect.start_again": "Empezar de nuevo",
@@ -468,7 +463,6 @@ export const startEs: Record<keyof typeof startEn, string> = {
   "admin.password_hidden": "Contraseña oculta",
   "admin.show_pin": "Mostrar PIN",
   "admin.hide_pin": "Ocultar PIN",
-  "admin.fix_fields": "Corrige los campos marcados para continuar.",
   "admin.back": "Volver",
   "admin.next": "Siguiente",
 
@@ -528,7 +522,6 @@ export const startCa: Record<keyof typeof startEn, string> = {
   "emergency.actor": "Sessió iniciada com a {name}.",
   "emergency.stops": "Data i hora límit de funcionament de la còpia:",
   "emergency.sign_out": "Tanca la sessió",
-  "emergency.fix_fields": "Cal corregir els camps marcats abans d’iniciar sessió.",
   "emergency.required": "El camp és obligatori.",
   "emergency.loading": "S’està llegint la còpia…",
   "emergency.retry": "Torna-ho a provar",
@@ -583,7 +576,6 @@ export const startCa: Record<keyof typeof startEn, string> = {
   "connect.primary_url.refused":
     "L’adreça indicada no es pot fer servir. Escriu el nom del servidor principal començant per https://, per exemple https://waitron.local. No s’accepten adreces IP de la xarxa del local com ara https://192.168.1.10.",
   "connect.primary_url.hint": "https://waitron.local",
-  "connect.fix_fields": "Cal corregir els camps marcats abans de continuar.",
   "connect.back": "Enrere",
   "connect.join": "Uneix-te",
   "connect.start_again": "Torna a començar",
@@ -719,7 +711,6 @@ export const startCa: Record<keyof typeof startEn, string> = {
   "admin.password_hidden": "Contrasenya amagada",
   "admin.show_pin": "Mostra el PIN",
   "admin.hide_pin": "Amaga el PIN",
-  "admin.fix_fields": "Cal corregir els camps marcats abans de continuar.",
   "admin.back": "Enrere",
   "admin.next": "Següent",
 

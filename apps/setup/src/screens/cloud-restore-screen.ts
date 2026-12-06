@@ -22,7 +22,7 @@ import { SetupRecoveryCopy } from "./recovery-copy.js";
 import type { CloudRecoveryView } from "../api/client.js";
 import { dispatchSetupGoto, type CloudRestoreActionDetail } from "../events.js";
 import { errorStyles, fieldStyles } from "../form-styles.js";
-import { localTime, t } from "../i18n/t.js";
+import { invalidFieldsMessage, localTime, t } from "../i18n/t.js";
 import { LocaleChangeController } from "../i18n/locale-controller.js";
 import { oldBoxQuestion } from "./old-box-question.js";
 
@@ -85,6 +85,7 @@ export class SetupCloudRestoreScreen extends LitElement {
   /** As `setup-recovery-copy` last announced. */
   @state() private reviewNeeded = false;
   @state() private recoveryInvalid = false;
+  @state() private recoveryInvalidCount = 0;
   @state() private reviewing = false;
   @state() private reviewed = false;
   private readonly feedback = new FormFeedback(this);
@@ -263,9 +264,16 @@ export class SetupCloudRestoreScreen extends LitElement {
       this.#shows(this.invalidField)
         ? null
         : (shownRefusal ?? (notice ? t(`cloud_restore.selection.${notice}`) : null)),
-      fieldsInvalid || refused !== undefined || keyError !== undefined
-        ? t("cloud_restore.fix_fields")
-        : null,
+      approved
+        ? invalidFieldsMessage(
+            [
+              keyError,
+              acknowledgeInvalid,
+              refused === "oldBoxGone" || (this.feedback.attempted && this.#oldBoxUnanswered),
+              refused !== undefined && refused !== "masterKey" && refused !== "oldBoxGone",
+            ].filter(Boolean).length + this.recoveryInvalidCount,
+          )
+        : "",
       approved && this.reviewNeeded ? t("restore.review_first") : null,
     );
     return html`
@@ -387,9 +395,12 @@ export class SetupCloudRestoreScreen extends LitElement {
                             if (event.detail.field === this.invalidField)
                               this.feedback.dismiss("field");
                           }}
-                          @recovery-invalid=${(event: CustomEvent<{ invalid: boolean }>) => {
+                          @recovery-invalid=${(
+                            event: CustomEvent<{ invalid: boolean; invalidCount: number }>,
+                          ) => {
                             event.stopPropagation();
                             this.recoveryInvalid = event.detail.invalid;
+                            this.recoveryInvalidCount = event.detail.invalidCount;
                           }}
                           @recovery-review-needed=${(event: CustomEvent<{ needed: boolean }>) => {
                             event.stopPropagation();

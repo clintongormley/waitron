@@ -324,9 +324,7 @@ export class VenuePrivacyPanel extends LitElement {
       @keydown=${(event: KeyboardEvent) => submitOnEnter(event, this.shadowRoot!.querySelector<HTMLElement>("[data-test=save]"))}
     >
       ${PRIVACY_CONTACT_FIELDS.map((field) => this.#field(field, errors))}
-      <wt-form-actions
-        .error=${Object.keys(errors).length > 0 ? t("form.fix_fields") : this.actionError}
-      >
+      <wt-form-actions .error=${this.actionError}>
         <wt-button
           slot="cancel"
           data-test="cancel"

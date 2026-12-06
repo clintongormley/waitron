@@ -52,7 +52,7 @@ import "@waitron/ui/src/components/wt-form-actions.js";
 import "@waitron/ui/src/components/wt-address-lookup.js";
 import "@waitron/ui/src/components/wt-switch.js";
 import { countryName } from "../country-name.js";
-import { currentLocale, format, t } from "../i18n/t.js";
+import { invalidFieldsMessage, currentLocale, format, t } from "../i18n/t.js";
 import type { StringKey } from "../i18n/strings.js";
 import { LocaleChangeController } from "../i18n/locale-controller.js";
 import { RECEIPT_LANGUAGES } from "../receipt-languages.js";
@@ -1260,7 +1260,7 @@ export class SetupVenueScreen extends LitElement {
         ...Object.fromEntries(errors),
       },
       fieldErrors,
-      t("venue.fix_fields"),
+      invalidFieldsMessage,
     );
     return html`
       <h1>${t("venue.heading")}</h1>

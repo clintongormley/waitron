@@ -36,8 +36,6 @@ async function bottomOf(el: SetupAdminScreen): Promise<string> {
   return actions.shadowRoot!.querySelector("[data-error]")?.textContent?.trim() ?? "";
 }
 
-const FIX_FIELDS = "Correct the highlighted fields to continue.";
-
 afterEach(() => {
   cleanupWidgets();
   setLocale("en-GB");
@@ -118,7 +116,7 @@ describe("setup-admin-screen", () => {
     q(el, "[data-test=next]")!.click();
     await el.updateComplete;
     expect(events).toEqual([]);
-    expect(await bottomOf(el)).toBe(FIX_FIELDS);
+    expect(await bottomOf(el)).toBe("1 field is not valid.");
     expect(q(el, "[data-test=email]")!.hasAttribute("invalid")).toBe(true);
     expect(q(el, "[data-test=displayName]")!.hasAttribute("invalid")).toBe(false);
   });
@@ -131,7 +129,7 @@ describe("setup-admin-screen", () => {
     q(el, "[data-test=next]")!.click();
     await el.updateComplete;
     expect(events).toEqual([]);
-    expect(await bottomOf(el)).toBe(FIX_FIELDS);
+    expect(await bottomOf(el)).toBe("5 fields are not valid.");
     const actions = el.shadowRoot!.querySelector("wt-form-actions")!;
     expect(actions.shadowRoot!.querySelector("[data-error]")!.getAttribute("role")).toBe("alert");
     expect(q(el, "[data-test=password]")!.hasAttribute("invalid")).toBe(true);
@@ -156,7 +154,7 @@ describe("setup-admin-screen", () => {
     const events = collect(host);
     q(el, "[data-test=next]")!.click();
     await el.updateComplete;
-    expect(await bottomOf(el)).toBe(FIX_FIELDS);
+    expect(await bottomOf(el)).toBe("6 fields are not valid.");
     await type(el, "firstNames", "Alba");
     await type(el, "lastNames", "Ramos");
     await type(el, "displayName", "Alba");
@@ -336,7 +334,7 @@ it.each([
     expect(q(el, `[data-test=${blank}]`)!.hasAttribute("invalid")).toBe(true);
     expect(q(el, `[data-test=${filled}]`)!.hasAttribute("invalid")).toBe(false);
     expect(q(el, `[data-test=${blank}]`)!.getAttribute("error")).toBe(message);
-    expect(await bottomOf(el)).toBe(FIX_FIELDS);
+    expect(await bottomOf(el)).toBe("1 field is not valid.");
   },
 );
 
@@ -423,7 +421,7 @@ it("labels the account form and names a blank field in Spanish", async () => {
   await type(el, "pin", "1234");
   q(el, "[data-test=next]")!.click();
   await el.updateComplete;
-  expect(await bottomOf(el)).toBe("Corrige los campos marcados para continuar.");
+  expect(await bottomOf(el)).toBe("1 campo no es válido.");
   expect(q(el, "[data-test=lastNames]")!.getAttribute("error")).toBe("Introduce tus apellidos.");
 });
 
@@ -473,7 +471,7 @@ describe("setup-admin-screen form messages", () => {
     expect(q(el, "[data-test=lastNames]")!.getAttribute("error")).toBe("Enter your last name(s).");
     expect(q(el, "[data-test=email]")!.getAttribute("error")).toBe("Enter your email.");
     expect(q(el, "[data-test=firstNames]")!.getAttribute("error")).toBe("");
-    expect(await bottomOf(el)).toBe(FIX_FIELDS);
+    expect(await bottomOf(el)).toBe("4 fields are not valid.");
     const lastNames = q(el, "[data-test=lastNames]")!;
     expect(lastNames.shadowRoot!.activeElement).toBe(lastNames.shadowRoot!.querySelector("input"));
     expect(next(el).hasAttribute("disabled")).toBe(true);

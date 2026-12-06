@@ -101,7 +101,6 @@ export const en = {
   "access_roles.load_error": "Access roles could not be loaded. Try Refresh.",
   "access_roles.empty": "No access roles.",
   "access_roles.name_required": "Enter a role name.",
-  "access_roles.fix_fields": "Correct the highlighted fields to continue.",
   "access_roles.limited":
     "You can change or copy a role only when you hold every permission it grants.",
   "access_roles.actions": "Role actions",
@@ -5420,7 +5419,6 @@ export const es: Record<StringKey, string> = {
   "access_roles.load_error": "No se han podido cargar los roles de acceso. Pulsa Actualizar.",
   "access_roles.empty": "No hay roles de acceso.",
   "access_roles.name_required": "Introduce un nombre para el rol.",
-  "access_roles.fix_fields": "Corrige los campos marcados para continuar.",
   "access_roles.limited": "Solo puedes cambiar o copiar un rol si tienes todos sus permisos.",
   "access_roles.actions": "Acciones del rol",
   "permission.payment.take": "Cobrar pagos",

@@ -157,7 +157,7 @@ it("marks a malformed changed postcode on Save and lets a corrected postcode be 
   expect(messages.error).toBe("");
   await press(el, "[data-test=save]");
   expect(postcode.error).toBe(t("venue_details.postcode_invalid"));
-  expect(messages.error).toBe(t("form.fix_fields"));
+  expect(messages.error).toBe("1 field is not valid.");
   expect(await state(el)).toEqual(blocked);
   expect(api.patchVenueDetails).not.toHaveBeenCalled();
 

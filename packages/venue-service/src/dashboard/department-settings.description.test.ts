@@ -138,7 +138,7 @@ it("a refused description shows its refusal under the field and stays unsaved wh
   expect(editor.descriptionSaves).toEqual(["Rejected service"]);
   expect(form.hasUnsavedChanges).toBe(true);
   const actions = departmentActions(form);
-  expect(actions.error).toBe("Correct the highlighted fields to continue.");
+  expect(actions.error).toBe("");
   // The settings part is committed: putting the description back leaves nothing unsaved.
   await editDepartmentField(form, "operationDescription", "Dining service");
   expect(field.error).toBe("");
@@ -186,7 +186,7 @@ it("an invalid description is explained inline and blocks the save", async () =>
   await userEvent.click(page.elementLocator(departmentSave(form)));
   const field = descriptionField(form)!;
   await expect.poll(() => field.error).toBe("Description required");
-  expect(departmentActions(form).error).toBe("Correct the highlighted fields to continue.");
+  expect(departmentActions(form).error).toBe("");
   expect(departmentSave(form).disabled).toBe(true);
   await expect
     .poll(() => field.shadowRoot!.activeElement)

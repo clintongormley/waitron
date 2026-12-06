@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it } from "vitest";
 import { page, userEvent } from "vitest/browser";
-import { setLocale, type DashboardRequest } from "@waitron/dashboard-kit";
+import { invalidFieldsMessage, setLocale, type DashboardRequest } from "@waitron/dashboard-kit";
 import { cleanup, host, formMessageOf } from "@waitron/ui/src/test-helpers.js";
 import { expectNoA11yViolations, mountThemed } from "@waitron/ui/src/a11y-helpers.js";
 import { VenueServiceApi, type VenueServiceView } from "./client.js";
@@ -164,7 +164,7 @@ describe.each(["light", "dark"] as const)("department-settings %s", (theme) => {
             (await formMessageOf(settings.shadowRoot!.querySelector("wt-form-actions")!))
               ?.textContent,
         )
-        .toContain("Correct the highlighted fields");
+        .toMatch(/[1-9]\d* fields? (?:is|are) not valid\./);
     }
     await expectNoA11yViolations(host);
   });
@@ -306,7 +306,7 @@ describe.each(["light", "dark"] as const)("Settings transfers bounds (%s)", (the
           async () =>
             (await formMessageOf(el.shadowRoot!.querySelector("wt-form-actions")!))?.textContent,
         )
-        .toContain(locale === "en" ? "Correct the highlighted fields" : "Corrige");
+        .toBe(invalidFieldsMessage(1, locale));
       await expectNoA11yViolations(host);
     } finally {
       await page.viewport(old[0]!, old[1]!);
@@ -393,7 +393,7 @@ describe.each(["light", "dark"] as const)("department-settings estimated margin 
           async () =>
             (await formMessageOf(el.shadowRoot!.querySelector("wt-form-actions")!))?.textContent,
         )
-        .toContain("Correct the highlighted fields");
+        .toMatch(/[1-9]\d* fields? (?:is|are) not valid\./);
     }
     await expectNoA11yViolations(host);
   });

@@ -28,6 +28,11 @@ export function t(key: StringKey, l: string = locale): string {
   return staffCatalogueText(l, (tag) => catalogues[tag]?.[key]) ?? en[key];
 }
 
+export function invalidFieldsMessage(count: number): string {
+  if (count === 0) return "";
+  return format(count === 1 ? "form.invalid_field" : "form.invalid_fields", { count });
+}
+
 export function passwordVisibility(l: string = locale) {
   return {
     show: t("admin.show_password", l),

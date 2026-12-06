@@ -25,7 +25,6 @@ export const catalanUsersAndAccessRoles = {
   "access_roles.load_error": "No s’han pogut carregar els rols d’accés. Prem Actualitza.",
   "access_roles.empty": "No hi ha cap rol d’accés.",
   "access_roles.name_required": "Introdueix un nom per al rol.",
-  "access_roles.fix_fields": "Corregeix els camps marcats per continuar.",
   "access_roles.limited":
     "Només pots canviar o copiar un rol si tens tots els permisos que concedeix.",
   "access_roles.actions": "Accions del rol",
@@ -221,7 +220,6 @@ export const valencianUsersAndAccessRoles = {
   "access_roles.search": "Busca rols d’accés",
   "access_roles.add": "Afig un rol d’accés",
   "access_roles.name_required": "Introduïx un nom per al rol.",
-  "access_roles.fix_fields": "Corregix els camps marcats per a continuar.",
   "access_roles.limited":
     "Només pots canviar o copiar un rol si tens tots els permisos que concedix.",
   "permission.payments.providers.manage.help":

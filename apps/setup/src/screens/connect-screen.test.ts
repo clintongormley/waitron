@@ -134,7 +134,7 @@ describe("setup-connect-screen: the address", () => {
     const { el, api } = await mount();
     await press(el, "join");
     expect(q(el, "[data-test=primaryUrl]")!.hasAttribute("invalid")).toBe(true);
-    expect(await bottomOf(el)).toBe("Correct the highlighted fields to continue.");
+    expect(await bottomOf(el)).toBe("");
     expect(api.startJoin).not.toHaveBeenCalled();
   });
 
@@ -150,7 +150,7 @@ describe("setup-connect-screen: the address", () => {
     await vi.waitFor(() =>
       expect(q(el, "[data-test=primaryUrl]")!.getAttribute("error")).toMatch(/can't be used/),
     );
-    expect(await bottomOf(el)).toBe("Correct the highlighted fields to continue.");
+    expect(await bottomOf(el)).toBe("");
   });
 });
 

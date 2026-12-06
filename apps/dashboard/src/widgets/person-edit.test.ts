@@ -1,3 +1,4 @@
+import { invalidFieldsMessage } from "@waitron/dashboard-kit";
 import { SUPPORTED_LOCALES } from "@waitron/shared";
 import { useLocale } from "../testing/locale-setup.js";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -355,7 +356,7 @@ describe("person-edit server refusals", () => {
     await el.updateComplete;
     const message = codeMessage("person.display_name_taken");
     expect(fieldError(el, "edit-display-name")).toBe(message);
-    expect(await bottomOf(el)).toBe(t("form.fix_fields"));
+    expect(await bottomOf(el)).toBe(invalidFieldsMessage(1, "es-ES"));
     expect(await saveDisabled(el)).toBe(false);
 
     change(el, "edit-display-name", "Ada L");
@@ -395,7 +396,7 @@ describe("person-edit server refusals", () => {
     el.error = code;
     await el.updateComplete;
     expect(fieldError(el, testId)).toBe(codeMessage(code));
-    expect(await bottomOf(el)).toBe(t("form.fix_fields"));
+    expect(await bottomOf(el)).toBe(invalidFieldsMessage(1, "es-ES"));
     expect(await saveDisabled(el)).toBe(false);
 
     change(el, testId, fixed);
@@ -417,7 +418,7 @@ describe("person-edit server refusals", () => {
     el.error = "management.request_invalid";
     await el.updateComplete;
     expect(fieldError(el, "edit-email")).toBe(codeMessage("management.request_invalid"));
-    expect(await bottomOf(el)).toBe(t("form.fix_fields"));
+    expect(await bottomOf(el)).toBe(invalidFieldsMessage(1, "es-ES"));
     expect(await saveDisabled(el)).toBe(false);
   });
 
@@ -480,7 +481,7 @@ describe("person-edit server refusals", () => {
     expect(saved).toBe(false);
     expect(fieldError(el, "edit-display-name")).toBe(message);
     expect(fieldError(el, "edit-last-names")).toBe(t("form.last_names_required"));
-    expect(await bottomOf(el)).toBe(t("form.fix_fields"));
+    expect(await bottomOf(el)).toBe(invalidFieldsMessage(2, "es-ES"));
   });
 
   it("still sends a Save whose own checks pass, for the server to judge the name again", async () => {
@@ -530,7 +531,7 @@ describe("person-edit server refusals", () => {
     const message = codeMessage("person.display_name_taken");
     expect(displayName(el)).toBe("Ada");
     expect(fieldError(el, "edit-display-name")).toBe(message);
-    expect(await bottomOf(el)).toBe(t("form.fix_fields"));
+    expect(await bottomOf(el)).toBe(invalidFieldsMessage(1, "es-ES"));
   });
 });
 
@@ -567,7 +568,7 @@ describe("person-edit validation and keyboard submit", () => {
     await el.updateComplete;
     await new Promise((resolve) => setTimeout(resolve));
 
-    expect(await bottomOf(el)).toBe(t("form.fix_fields"));
+    expect(await bottomOf(el)).toBe(invalidFieldsMessage(2, "es-ES"));
     expect(saveOf(el).hasAttribute("disabled")).toBe(true);
     const lastNames = el.shadowRoot!.querySelector("[data-test=edit-last-names]")!;
     expect(lastNames.shadowRoot!.activeElement).toBe(lastNames.shadowRoot!.querySelector("input"));
@@ -636,10 +637,10 @@ describe("person-edit validation and keyboard submit", () => {
     await el.updateComplete;
     saveOf(el).click();
     await el.updateComplete;
-    expect(await bottomOf(el)).toBe(t("form.fix_fields"));
+    expect(await bottomOf(el)).toBe(invalidFieldsMessage(1, "es-ES"));
   });
 
-  it("shows a refusal and the generic sentence together when both apply", async () => {
+  it("keeps a request refusal visible as the marked-field count clears", async () => {
     const { el } = await mountWidget<PersonEdit>("dashboard-person-edit", {
       canAdminister: true,
       canChangeEmail: true,
@@ -652,7 +653,40 @@ describe("person-edit validation and keyboard submit", () => {
     await el.updateComplete;
     el.error = "server.internal";
     await el.updateComplete;
-    expect(await bottomOf(el)).toBe(`${codeMessage("server.internal")} ${t("form.fix_fields")}`);
+    expect(await bottomOf(el)).toBe(
+      `${codeMessage("server.internal")} ${invalidFieldsMessage(1, "es-ES")}`,
+    );
+    change(el, "edit-first-names", "Ada");
+    await el.updateComplete;
+    expect(await bottomOf(el)).toBe(codeMessage("server.internal"));
+  });
+
+  it("counts a marked refusal alongside a local error and removes each fixed field", async () => {
+    const { el } = await mountWidget<PersonEdit>("dashboard-person-edit", {
+      canAdminister: true,
+      canChangeEmail: true,
+      person,
+      open: true,
+    });
+    change(el, "edit-first-names", "");
+    await el.updateComplete;
+    saveOf(el).click();
+    await el.updateComplete;
+    el.error = "person.display_name_taken";
+    await el.updateComplete;
+
+    expect(fieldError(el, "edit-display-name")).toBe(codeMessage("person.display_name_taken"));
+    expect(await bottomOf(el)).toBe(invalidFieldsMessage(2, "es-ES"));
+
+    change(el, "edit-display-name", "Ada Augusta");
+    await el.updateComplete;
+    expect(fieldError(el, "edit-display-name")).toBe("");
+    expect(await bottomOf(el)).toBe(invalidFieldsMessage(1, "es-ES"));
+
+    change(el, "edit-first-names", "Ada");
+    await el.updateComplete;
+    expect(await bottomOf(el)).toBe("");
+    expect(await saveDisabled(el)).toBe(false);
   });
 
   it("starts again when reopened: no messages, Save quiet until an edit and then working", async () => {

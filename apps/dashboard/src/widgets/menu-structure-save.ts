@@ -6,7 +6,7 @@ import {
   saveActionState,
   type DraftScope,
 } from "@waitron/ui";
-import { QueryController } from "@waitron/dashboard-kit";
+import { invalidFieldsMessage, QueryController } from "@waitron/dashboard-kit";
 import type { MenuStructureSaveInput, MenuStructureSaveResult } from "@waitron/shared";
 import { isProductPrice } from "@waitron/menu/src/modifier-limits.js";
 import type { DashboardApi, MenuPriceRow } from "../api/client.js";
@@ -269,7 +269,7 @@ export class MenuStructureSave implements ReactiveController {
     const action = saveActionState(this.#scope);
     const disabled = this.saving || blocked || action.unchanged;
     const fields = new Set(this.priceErrors.keys());
-    const message = this.#feedback.message({ form: this.message }, fields, t("form.fix_fields"));
+    const message = this.#feedback.message({ form: this.message }, fields, invalidFieldsMessage);
     return html`<wt-form-actions class="structure-actions" .error=${message}
       >${undo}<wt-button
         slot="cancel"

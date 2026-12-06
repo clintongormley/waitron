@@ -70,7 +70,7 @@ it("marks both invalid contacts and enables Save only after both are repaired", 
   await clickReceiptSave(el);
   expect(receiptField(el, "phone").error).toBe(t("receipts.invalid_phone"));
   expect(receiptField(el, "email").error).toBe(t("receipts.invalid_email"));
-  expect(receiptRoot(el).querySelector("wt-form-actions")!.error).toBe(t("form.fix_fields"));
+  expect(receiptRoot(el).querySelector("wt-form-actions")!.error).toBe("2 fields are not valid.");
   expect(receiptSave(el).disabled).toBe(true);
   await editReceipt(el, "phone", "910000000");
   expect(receiptSave(el).disabled).toBe(true);
@@ -142,7 +142,7 @@ it("a last-language footer refusal focuses its textarea and survives edits to an
   expect(refused.shadowRoot!.activeElement).toBe(refused.shadowRoot!.querySelector("textarea"));
   await editReceipt(el, "email", "bar@example.com");
   expect(refused.error).not.toBe("");
-  expect(receiptRoot(el).querySelector("wt-form-actions")!.error).toBe(t("form.fix_fields"));
+  expect(receiptRoot(el).querySelector("wt-form-actions")!.error).toBe("1 field is not valid.");
   await editReceipt(el, "footerMessage-ca-ES", "Fixed");
   expect(refused.error).toBe("");
   expect(receiptRoot(el).querySelector("wt-form-actions")!.error).toBe("");
@@ -184,7 +184,7 @@ it("a refused address switch is explained beside it and clears when the switch i
   await expect
     .poll(() => receiptRoot(el).querySelector("[data-field-error=printAddress]")?.textContent)
     .toBe(codeMessage("receipt.invalid"));
-  expect(receiptRoot(el).querySelector("wt-form-actions")!.error).toBe(t("form.fix_fields"));
+  expect(receiptRoot(el).querySelector("wt-form-actions")!.error).toBe("1 field is not valid.");
   const toggle = receiptRoot(el).querySelector<HTMLElementTagNameMap["wt-switch"]>(
     "wt-switch[name=printAddress]",
   )!;
@@ -273,7 +273,7 @@ it.each([
       )
       .toBe(sentence);
     expect(upload.invalid).toBe(true);
-    expect(receiptRoot(el).querySelector("wt-form-actions")!.error).toBe(t("form.fix_fields"));
+    expect(receiptRoot(el).querySelector("wt-form-actions")!.error).toBe("1 field is not valid.");
     expect(receiptSave(el).disabled).toBe(false);
     await editReceipt(el, "email", "bar@example.com");
     expect(
@@ -464,7 +464,7 @@ it("keeps a request failure beside the local correction summary when the draft b
   await editReceipt(el, "phone", "not a telephone");
   expect(receiptField(el, "phone").error).toBe(t("receipts.invalid_phone"));
   expect(receiptRoot(el).querySelector("wt-form-actions")!.error).toBe(
-    `${t("form.fix_fields")} ${codeMessage("management.failed")}`,
+    `1 field is not valid. ${codeMessage("management.failed")}`,
   );
   expect(receiptSave(el).disabled).toBe(true);
   await editReceipt(el, "phone", "+34 912 345 678");

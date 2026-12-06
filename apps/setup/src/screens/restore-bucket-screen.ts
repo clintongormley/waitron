@@ -34,7 +34,7 @@ import {
 import type { RecoveryEntryField } from "./recovery-allocation.js";
 import type { SetupRecoveryCopy } from "./recovery-copy.js";
 import "./recovery-copy.js";
-import { passwordVisibility, t, format } from "../i18n/t.js";
+import { invalidFieldsMessage, passwordVisibility, t, format } from "../i18n/t.js";
 import { masterKeyFieldWords, refusedKeyName } from "../i18n/master-key-words.js";
 import { LocaleChangeController } from "../i18n/locale-controller.js";
 import { oldBoxQuestion } from "./old-box-question.js";
@@ -108,6 +108,7 @@ export class SetupRestoreBucketScreen extends LitElement {
   /** As `setup-recovery-copy` last announced. */
   @state() private reviewNeeded = false;
   @state() private recoveryInvalid = false;
+  @state() private recoveryInvalidCount = 0;
 
   @state() private previewField?: BucketLocationField | "masterKey";
   @state() private previewKeyName?: string;
@@ -305,19 +306,21 @@ export class SetupRestoreBucketScreen extends LitElement {
     });
   }
 
-  #renderBucketField(field: BucketLocationField, refused: BucketField | undefined) {
-    const error =
-      field === "prefix" && this.folders !== undefined
-        ? t(
-            this.folders.length === 0
-              ? "restore_bucket.folder_required"
-              : "restore_bucket.choose_folder",
-          )
-        : refused === field
-          ? this.errorMessage
-          : this.previewField === field || (this.feedback.attempted && this.#missing(field))
-            ? t("restore_bucket.check.bucket")
-            : undefined;
+  #bucketFieldError(field: BucketLocationField, refused: BucketField | undefined) {
+    return field === "prefix" && this.folders !== undefined
+      ? t(
+          this.folders.length === 0
+            ? "restore_bucket.folder_required"
+            : "restore_bucket.choose_folder",
+        )
+      : refused === field
+        ? this.errorMessage
+        : this.previewField === field || (this.feedback.attempted && this.#missing(field))
+          ? t("restore_bucket.check.bucket")
+          : undefined;
+  }
+
+  #renderBucketField(field: BucketLocationField, error: string | undefined) {
     if (field === "prefix" && this.folders?.length) {
       return html`<wt-combobox
         class="field"
@@ -393,21 +396,31 @@ export class SetupRestoreBucketScreen extends LitElement {
             : undefined;
     const acknowledgeInvalid = this.feedback.attempted && !this.acknowledged;
     const fieldsInvalid = this.feedback.attempted && this.#incomplete;
+    const fieldErrors = new Map(
+      bucketFields.map((field) => [field, this.#bucketFieldError(field, refused)]),
+    );
+    const marked = [
+      ...fieldErrors.values(),
+      keyError ?? (this.feedback.attempted && this.masterKey === ""),
+      acknowledgeInvalid,
+      refused === "oldBoxGone" || (this.feedback.attempted && this.#oldBoxUnanswered),
+      refused === "venueConfirmed" || (this.feedback.attempted && this.#venueUnconfirmed),
+      refused !== undefined &&
+        refused !== "masterKey" &&
+        refused !== "oldBoxGone" &&
+        refused !== "venueConfirmed" &&
+        !fieldErrors.has(refused as BucketLocationField),
+    ].filter(Boolean).length;
     const bottom = bottomMessage(
       this.#shows(this.invalidField) ? null : (shownRefusal ?? null),
-      fieldsInvalid ||
-        refused !== undefined ||
-        this.previewField !== undefined ||
-        this.folders !== undefined
-        ? t("restore_bucket.fix_fields")
-        : null,
+      invalidFieldsMessage(marked + this.recoveryInvalidCount),
       this.reviewNeeded ? t("restore.review_first") : null,
     );
     return html`
       <h1>${t("restore_bucket.heading")}</h1>
       <p>${t("restore_bucket.intro")}</p>
       <p>${t("restore.replace_warning")}</p>
-      ${bucketFields.map((field) => this.#renderBucketField(field, refused))}
+      ${bucketFields.map((field) => this.#renderBucketField(field, fieldErrors.get(field)))}
       <wt-master-key-input
         class="field"
         data-test="master-key"
@@ -468,9 +481,10 @@ export class SetupRestoreBucketScreen extends LitElement {
           event.stopPropagation();
           if (event.detail.field === this.invalidField) this.feedback.dismiss("field");
         }}
-        @recovery-invalid=${(event: CustomEvent<{ invalid: boolean }>) => {
+        @recovery-invalid=${(event: CustomEvent<{ invalid: boolean; invalidCount: number }>) => {
           event.stopPropagation();
           this.recoveryInvalid = event.detail.invalid;
+          this.recoveryInvalidCount = event.detail.invalidCount;
         }}
         .api=${this.api}
         .boxAddress=${this.boxAddress}

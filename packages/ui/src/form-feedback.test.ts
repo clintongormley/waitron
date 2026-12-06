@@ -121,6 +121,21 @@ it("keeps unshown refusals in order and adds one correction for marked fields", 
   );
 });
 
+it("counts each marked control once alongside unplaced refusals", async () => {
+  const { feedback } = await mountFeedback();
+  const errors = {
+    form: "Request refused.",
+    name: "Name required.",
+    email: "Email refused.",
+    hiddenLanguage: "Translation missing.",
+  };
+  const count = (n: number) => `Fields: ${n}.`;
+  expect(feedback.message(errors, new Set(["name", "email", "name"]), count)).toBe(
+    "Request refused. Translation missing. Fields: 2.",
+  );
+  expect(feedback.message({ form: "Request refused." }, new Set(), count)).toBe("Request refused.");
+});
+
 it("renews only the named dismissals and still renews every one when none is named", async () => {
   const host = await mountFeedback();
   host.errors = { refusal: "Request refused", field: "Name taken", other: "Try again" };
