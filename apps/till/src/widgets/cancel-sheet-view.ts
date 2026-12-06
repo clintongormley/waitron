@@ -25,7 +25,7 @@ export interface CancelSheetView {
   >;
   belowPaid: CancelBelowPaidView | null;
   removeBelowPaid: (event: CustomEvent<RemoveDiscountDetail>) => void;
-  /** The PIN window's cancel: the sheet takes taps again on the step that sent. */
+  /** The PIN window's cancel: closes it, leaving the sheet or the Counter window as it was. */
   cancelApproval: (event: Event) => void;
   /** Whether `open` is still the cancellation being shown. */
   showing: () => boolean;

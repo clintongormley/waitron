@@ -100,7 +100,7 @@ export class TillCancelSheet extends LitElement {
   @state() private shownRefusal = "";
   @state() private shownRefusalField: TillCancelSheet["refusalField"] = null;
   #key?: string;
-  /** Outlives `tapped`, which clears once the box stops answering: a refusal can come after. */
+  /** `tapped` names only the row; this keeps the answer and reason a refusal of the note steps back to. */
   #sent?: { answer: CancelAnswer; reason?: AdjustmentReason };
 
   #busy(): boolean {
