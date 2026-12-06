@@ -143,3 +143,30 @@ it("draws the no-box notice's Try again at least 44 px tall on a 390 px phone Co
     action.shadowRoot!.querySelector("[part=button]")!.getBoundingClientRect().height,
   ).toBeGreaterThanOrEqual(44);
 });
+
+function floorBar(el: TillApp): DOMRect {
+  const shell = el.shadowRoot!.querySelector("till-shell")!;
+  return shell.shadowRoot!.querySelector("[data-floor-bar]")!.getBoundingClientRect();
+}
+
+it.each([
+  ["no box answering", false],
+  ["both lists failing", true],
+])(
+  "keeps the Counter's bottom bar on a 390 × 844 phone screen with the %s notice above it",
+  async (_name, boxAnswers) => {
+    const el = await phoneCounter(boxAnswers);
+    // index.html's #app, which holds the app at the page's full height.
+    el.parentElement!.style.height = "100%";
+    await vi.waitFor(() =>
+      expect(
+        el.shadowRoot!.querySelector(
+          boxAnswers ? "[data-refresh-notice=both][data-active]" : "wt-banner[data-no-box]",
+        ),
+      ).not.toBeNull(),
+    );
+    await flush(el);
+
+    expect(floorBar(el).bottom).toBeLessThanOrEqual(844);
+  },
+);
