@@ -2686,8 +2686,6 @@ export const en = {
   "split.unconfirmed": "Reopen bill got no answer, so it may have been done.",
   "split.refused_left_unpaid": "This bill was recorded as left unpaid, so its guests have gone.",
   "split.refused_payments": "This bill holds a payment, so it cannot be cancelled and credited.",
-  "split.refused_not_permitted":
-    "The person who approved this cannot issue corrective receipts and invoices.",
   "split.refused_not_at_table": "Only a table's bill can be reopened.",
   "split.refused_not_issued": "This bill has no receipt yet.",
   "split.done":
@@ -5627,8 +5625,6 @@ export const es: Record<StringKey, string> = {
   "split.unconfirmed": "Reabrir cuenta no obtuvo respuesta, así que puede que se haya hecho.",
   "split.refused_left_unpaid": "Esta cuenta se registró como no pagada: los clientes se han ido.",
   "split.refused_payments": "Esta cuenta tiene un pago, así que no se puede cancelar ni abonar.",
-  "split.refused_not_permitted":
-    "La persona que lo ha aprobado no puede emitir tickets y facturas rectificativos.",
   "split.refused_not_at_table": "Solo se puede reabrir la cuenta de una mesa.",
   "split.refused_not_issued": "Esta cuenta aún no tiene ticket.",
   "split.done":

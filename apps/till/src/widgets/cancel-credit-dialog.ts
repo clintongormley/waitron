@@ -10,7 +10,7 @@ import { trackDialog } from "./track-dialog.js";
 import { fill, t } from "../i18n/t.js";
 import { codeMessage } from "../i18n/codes.js";
 import type { StringKey } from "../i18n/strings.js";
-import { REASON_MAX, type DialogRefusal } from "../state/bill-payment.js";
+import { REASON_MAX, isTakePaymentRefusal, type DialogRefusal } from "../state/bill-payment.js";
 import type { MealEndUnservedDish, PartyBill } from "../api/floor-api.js";
 import type { CancelFiled } from "../api/orders-api.js";
 import type { TillApi } from "../api/client.js";
@@ -35,6 +35,8 @@ export type ServedDish = Omit<MealEndUnservedDish, "released">;
 /** A refusal; `bill.unserved_dishes` carries the dishes it lists, and `canStop` when Reopen bill
  * may stop them instead; `bill.served_dishes` carries `served`. */
 export interface CancelCreditRefusal extends DialogRefusal {
+  /** The permission an `authorization.not_permitted` names. */
+  permission?: string;
   dishes?: readonly MealEndUnservedDish[];
   canStop?: boolean;
   served?: readonly ServedDish[];
@@ -84,7 +86,6 @@ const REFUSALS: Record<string, StringKey> = {
   approvers: "cancel_credit.approvers_failed",
   "bill.payments_received": "cancel_credit.refused_payments",
   "order.payment_in_flight": "cancel_credit.refused_payment_in_flight",
-  "authorization.not_permitted": "cancel_credit.refused_not_permitted",
 };
 
 /** A refusal's wording on a full invoice, where it says receipt on a receipt. */
@@ -96,7 +97,10 @@ const TEXT = {
   cancel: {
     title: "cancel_credit.title",
     confirm: "cancel_credit.confirm",
-    refusals: REFUSALS,
+    refusals: {
+      ...REFUSALS,
+      "authorization.not_permitted": "cancel_credit.refused_not_permitted",
+    },
   },
   split: {
     title: "split.title",
@@ -105,7 +109,6 @@ const TEXT = {
       ...REFUSALS,
       network: "split.unconfirmed",
       "bill.payments_received": "split.refused_payments",
-      "authorization.not_permitted": "split.refused_not_permitted",
       "bill.left_unpaid": "split.refused_left_unpaid",
       "bill.not_at_table": "split.refused_not_at_table",
       "bill.not_issued": "split.refused_not_issued",
@@ -235,6 +238,8 @@ export class TillCancelCreditDialog extends LitElement {
   #refusalText(refusal: DialogRefusal): string {
     const recovery = recoveryRefusalText(refusal);
     if (recovery !== null) return recovery;
+    if (this.mode === "split" && isTakePaymentRefusal(refusal))
+      return t("take_payment.not_permitted");
     const refusals: Record<string, StringKey> = TEXT[this.mode].refusals;
     if (!Object.hasOwn(refusals, refusal.code)) return codeMessage(refusal.code);
     const key = refusals[refusal.code]!;

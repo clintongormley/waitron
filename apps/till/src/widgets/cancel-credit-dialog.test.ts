@@ -424,6 +424,27 @@ describe("till-cancel-credit-dialog: Reopen bill", () => {
     expect(text(root(el).querySelector(".body"))).not.toContain("PIN");
   });
 
+  it("says a reopen refused for Take payments as the payment refusals do, in English and Spanish", async () => {
+    const refusal = { code: "authorization.not_permitted", permission: "payment.take" };
+    const el = await mount({ mode: "split", refusal });
+
+    expect(actions(el).error).toBe("You do not have permission to take payments");
+
+    setLocale("es");
+    el.requestUpdate();
+    await el.updateComplete;
+    expect(actions(el).error).toBe("No tienes permiso para cobrar");
+  });
+
+  it("says a reopen refused for another permission in the shared message for its code", async () => {
+    const el = await mount({
+      mode: "split",
+      refusal: { code: "authorization.not_permitted", permission: "sale.rectify" },
+    });
+
+    expect(actions(el).error).toBe(codeMessage("authorization.not_permitted"));
+  });
+
   it("continues at once, and closes with nothing to keep", async () => {
     const el = await mount({ mode: "split" });
     const continued = capture(el, "cancel-credit-continue");
@@ -644,10 +665,7 @@ describe("till-cancel-credit-dialog: Reopen bill", () => {
       "bill.payments_received",
       "This bill holds a payment, so it cannot be cancelled and credited.",
     ],
-    [
-      "authorization.not_permitted",
-      "The person who approved this cannot issue corrective receipts and invoices.",
-    ],
+    ["authorization.not_permitted", codeMessage("authorization.not_permitted")],
   ])("words %s for a split, not for a cancel", async (code, sentence) => {
     const el = await mount({ mode: "split", refusal: { code } });
 
