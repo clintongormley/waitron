@@ -15,6 +15,7 @@ import { mountBillDiscountsApi } from "./bill-discounts-api.js";
 import { mountLineCancelApi } from "./line-cancel-api.js";
 import { mountDepartmentTransferApi } from "./department-transfer-api.js";
 import { mountFloorTodayApi } from "./floor-today-api.js";
+import { mountFloorDeliveryApi } from "./floor-delivery-api.js";
 import { mountStationTodayApi } from "./station-today-api.js";
 import { mountPartyAllergyApi } from "./party-allergy-api.js";
 import { mountOrderKitchenNoteApi } from "./order-kitchen-note-api.js";
@@ -145,6 +146,7 @@ export function mountTillApi(root: Hono, deps: TillApiDeps, log: Logger): void {
   mountPartyAllergyApi(app, deps, log, run);
   mountDepartmentTransferApi(app, deps, log, run);
   mountFloorTodayApi(app, deps, log, run);
+  mountFloorDeliveryApi(app, deps, log, catchUpFloor);
   mountInvoiceLookupApi(app, deps, log, run);
   mountFindBillApi(app, deps, log, run);
   /** For a read: a failed check reads as no mail. */

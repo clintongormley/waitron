@@ -239,6 +239,10 @@ const CODE_MESSAGES: Record<string, { en: string; es: string }> = {
     en: "That table is off today's plan.",
     es: "Esa mesa está quitada hoy.",
   },
+  "table.delivery_other_zone": {
+    en: "That table is in another zone.",
+    es: "Esa mesa está en otra zona.",
+  },
   "floor_today.out_of_date": {
     en: "The floor has changed.",
     es: "La sala ha cambiado.",

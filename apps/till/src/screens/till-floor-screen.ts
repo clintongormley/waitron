@@ -59,6 +59,7 @@ import type { FloorMapTable, WtFloorMap, ZoneTab } from "@waitron/ui";
 import { partyTablesName } from "@waitron/shared";
 import { currentLocale, fill, t } from "../i18n/t.js";
 import { floorDetailsSheet, type FloorDetailsOptions } from "../widgets/floor-table-menu.js";
+import { FloorDeliveryMove } from "../widgets/floor-move-delivery.js";
 import "../widgets/seat-dialog.js";
 import "../widgets/today-name-dialog.js";
 import type {
@@ -93,7 +94,6 @@ import { type TableWarning } from "../state/table-signals.js";
 import { signalChipStyles } from "../widgets/signal-chips.js";
 import { snoozeWarningDetail, stepChipStyles, warningCardStyles } from "../widgets/step-chip.js";
 import { helpAnchorStyles, helpBadge } from "../widgets/help-badge.js";
-
 import {
   floorJobList,
   floorJobListStyles,
@@ -305,6 +305,7 @@ export class TillFloorScreen extends LitElement {
   #rereadTimer?: { stop(): void };
 
   readonly #phone = new MediaQueryController(this, PHONE_WIDTH);
+  readonly #deliveryMove = new FloorDeliveryMove(this, () => this.#requestFloorRefresh());
 
   constructor() {
     super();
@@ -644,6 +645,7 @@ export class TillFloorScreen extends LitElement {
         }),
       requestBill: (party, requested) => void this.#jobActions.requestBill(party, requested, close),
       todayAction: (event) => this.#layoutEdits.onTodayAction(event),
+      moveDelivery: this.canChangeToday ? this.#deliveryMove.open : undefined,
     });
   }
 
@@ -1112,6 +1114,7 @@ export class TillFloorScreen extends LitElement {
             canPay: this.canPayFloorJobs,
             clear: (table) => this.#markCleared(table),
             move: this.canChangeToday ? (table) => this.#markMoved(table) : undefined,
+            moveDelivery: this.canChangeToday ? this.#deliveryMove.open : undefined,
             moving: (table) => this.#layoutEdits.pendingAction(table.id) !== undefined,
             snooze: this.canSnoozeWarnings
               ? (table, warning) => this.#onWarningSnooze(table, warning)
@@ -1229,7 +1232,7 @@ export class TillFloorScreen extends LitElement {
         ${this.useFloorFooter ? nothing : this.pagingDots()} ${this.#seatDialog()}
         ${this.#waitingDialog("clear")} ${this.#waitingDialog("move")} ${this.#detailsSheet()}
         ${this.#layoutEdits.seatsPrompt()} ${this.#layoutEdits.splitJoined()}
-        ${this.#renameWindow()} ${this.#layoutEdits.joinWith()}
+        ${this.#renameWindow()} ${this.#layoutEdits.joinWith()} ${this.#deliveryMove.render()}
       </section>
     `;
   }

@@ -55,6 +55,42 @@ function deliveryTable(v: PartyVenue, label: string): Promise<string> {
 }
 
 describe("releaseDeliveries", () => {
+  it("moves an uncollected settled delivery without changing its revision or receipt label", async () => {
+    const v = await setupPartyVenue(suite.db);
+    const from = await deliveryTable(v, "Terrace 4");
+    const to = await deliveryTable(v, "Terrace 5");
+    const id = await settledDelivery(v, from);
+    const before = await billRow(v, id);
+
+    await inTx(v, async (tx) =>
+      tx.run(sql`update working_orders set delivery_table_id = ${to} where id = ${id}`),
+    );
+
+    expect(await billRow(v, id)).toEqual({ ...before, deliveryTableId: to });
+  });
+
+  it.each([
+    ["a delivery label change", false, sql`delivery_table_label = 'Changed'`],
+    ["a bill name change", false, sql`bill_name = 'Changed'`],
+    ["collection already recorded", true, null],
+  ] as const)("refuses a settled delivery move with %s", async (_name, collected, change) => {
+    const v = await setupPartyVenue(suite.db);
+    const from = await deliveryTable(v, "Terrace 4");
+    const to = await deliveryTable(v, "Terrace 5");
+    const id = await settledDelivery(v, from);
+    if (collected) await inTx(v, (tx) => handOverOrder(tx, v.cfg, id));
+    const refusal = await captureError(() =>
+      inTx(v, async (tx) =>
+        tx.run(
+          sql`update working_orders set delivery_table_id = ${to}${change === null ? sql`` : sql`, ${change}`} where id = ${id}`,
+        ),
+      ),
+    );
+
+    expect(triggerRaised(refusal, TRANSITION_REFUSAL)).toBe(true);
+    expect((await billRow(v, id)).deliveryTableId).toBe(from);
+  });
+
   it("lets go of the table on a settled, collected order and keeps its name", async () => {
     const v = await setupPartyVenue(suite.db);
     const t4 = await deliveryTable(v, "Terrace 4");

@@ -121,6 +121,12 @@ export interface TableState {
   /** The GROSS draft total of the party's open bills; present with `hasOpenTab`. */
   tabTotal?: string;
   pendingDeliveries: number;
+  movableDeliveries?: {
+    id: string;
+    orderNumber: number;
+    dish: { name: string; count: number } | null;
+    paid: boolean;
+  }[];
   /**
    * The unserved lines of every bill of the party's family that is not abandoned, paid ones
    * included, whatever their kitchen state.
@@ -158,6 +164,7 @@ export async function listTablesWithState(
   annotators: readonly FloorAnnotator[] = [],
   now: Date = new Date(),
   log?: Logger,
+  includeMovableDeliveries = false,
 ): Promise<TableState[]> {
   const off = await readPendingOff(tx);
   const result = await tx.execute<{
@@ -173,6 +180,7 @@ export async function listTablesWithState(
     // Classified in JS, never in SQL, so server and client share one classifier.
     tab_unserved_lines: string;
     pending_deliveries: number;
+    movable_deliveries: string | null;
     needs_clearing_since: string | null;
   }>(sql`
     with recursive family(root, id) as (
@@ -190,7 +198,8 @@ export async function listTablesWithState(
       cast(coalesce(tab.pending_to_serve, 0) as int) as pending_to_serve,
       cast(coalesce(tab.ready_to_serve, 0) as int) as ready_to_serve,
       coalesce(tab.unserved_lines, '[]') as tab_unserved_lines,
-      cast(coalesce(del.pending, 0) as int) as pending_deliveries
+      cast(coalesce(del.pending, 0) as int) as pending_deliveries,
+      del.movable as movable_deliveries
     from dining_tables dt
     left join (
       select pt.table_id,
@@ -243,8 +252,25 @@ export async function listTablesWithState(
       group by pt.table_id
     ) tab on tab.table_id = dt.id
     left join (
-      select delivery_table_id, cast(count(*) as int) as pending
+      select delivery_table_id, cast(count(*) as int) as pending,
+        json_group_array(json_object(
+          'id', working_orders.id,
+          'orderNumber', order_number,
+          'dish', json((
+            select json_object('name', line.name, 'count', count(*) over ())
+            from working_order_lines line
+            where line.working_order_id = working_orders.id and line.parent_line_id is null
+            order by line.line_no limit 1
+          )),
+          'paid', json(case when working_orders.status = 'settled' and not exists (
+            select 1 from deferred_closures where working_order_id = working_orders.id
+          ) then 'true' else 'false' end)
+        ) order by order_number) filter (
+            where ${includeMovableDeliveries} and party_id is null
+              and working_orders.zone_id = delivery_table.zone_id
+          ) as movable
       from ${workingOrders}
+      left join dining_tables delivery_table on delivery_table.id = delivery_table_id
       where ${foodOnItsWay()}
       group by delivery_table_id
     ) del on del.delivery_table_id = dt.id
@@ -298,6 +324,13 @@ export async function listTablesWithState(
       ...(waitingLine === undefined ? {} : { waitingSince: waitingLine.queuedAt }),
       ...(waitingLine?.stationName == null ? {} : { waitingStationName: waitingLine.stationName }),
       pendingDeliveries,
+      ...(r.movable_deliveries == null || r.movable_deliveries === "[]"
+        ? {}
+        : {
+            movableDeliveries: JSON.parse(r.movable_deliveries) as NonNullable<
+              TableState["movableDeliveries"]
+            >,
+          }),
       today: today.get(r.id)!,
       nextReservation: null as { time: string } | null,
       party: party ?? null,

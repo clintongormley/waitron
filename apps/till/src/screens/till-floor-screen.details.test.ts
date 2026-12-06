@@ -116,6 +116,80 @@ afterEach(() => {
 });
 
 describe("till-floor-screen's details sheet", () => {
+  it("moves only the chosen delivery to another table in its zone", async () => {
+    const orders = [
+      { id: "order-12", orderNumber: 12, dish: { name: "Soup", count: 1 }, paid: false },
+      { id: "order-15", orderNumber: 15, dish: { name: "Salad", count: 2 }, paid: true },
+    ];
+    const source = table("t4", {
+      state: "delivery-pending",
+      pendingDeliveries: 2,
+      movableDeliveries: orders,
+    });
+    const target = table("t5");
+    const el = await mount([
+      source,
+      target,
+      table("t6", { zoneId: "z2" }),
+      table("t7", { today: today({ takenOff: true, placement: null }) }),
+      table("t8"),
+    ]);
+    const moveDelivery = vi.fn().mockResolvedValue(undefined);
+    const start = page.getByRole("button", { name: "Move delivery", exact: true });
+    await askDetails(el, "t4");
+    await expect.element(start, { timeout: 2000 }).not.toBeInTheDocument();
+    Object.assign(el, { canChangeToday: true, api: { moveDelivery } });
+    const refresh = vi.fn(() => {
+      el.tables = [
+        { ...source, pendingDeliveries: 1, movableDeliveries: [orders[0]!] },
+        { ...target, pendingDeliveries: 1, movableDeliveries: [orders[1]!] },
+      ];
+    });
+    el.addEventListener("floor-refresh", refresh);
+    const menu = await askDetails(el, "t4");
+
+    await expect.element(start, { timeout: 2000 }).toBeVisible();
+    expect(
+      menu.shadowRoot!.querySelector("[data-move-delivery] wt-menu-row")?.hasAttribute("chevron"),
+    ).toBe(true);
+    await start.click({ timeout: 2000 });
+    const [first, second] = el.shadowRoot!.querySelectorAll("wt-step-sheet wt-choice-tile");
+    expect
+      .soft(second!.getBoundingClientRect().top - first!.getBoundingClientRect().bottom)
+      .toBeGreaterThanOrEqual(4);
+    await page
+      .getByRole("button", { name: "Order #15 Salad · 2 items · Paid", exact: true })
+      .click({ timeout: 2000 });
+    const picker = page.getByRole("dialog", { name: "Choose a table" });
+    await expect.element(picker, { timeout: 2000 }).toBeVisible();
+    await expect
+      .element(page.getByText("Order #15", { exact: true }), { timeout: 2000 })
+      .toBeVisible();
+    expect(page.getByRole("button", { name: "Terrace 6 Free", exact: true }).all()).toHaveLength(0);
+    expect(page.getByRole("button", { name: "Terrace 7 Free", exact: true }).all()).toHaveLength(0);
+    const [firstTable, secondTable] = el.shadowRoot!.querySelectorAll(
+      "wt-step-sheet wt-choice-tile",
+    );
+    expect(
+      secondTable!.getBoundingClientRect().top - firstTable!.getBoundingClientRect().bottom,
+    ).toBeGreaterThanOrEqual(4);
+    await page
+      .getByRole("button", { name: "Terrace 5 Free", exact: true })
+      .click({ timeout: 2000 });
+    expect(moveDelivery).not.toHaveBeenCalled();
+    const confirm = page.getByRole("dialog", { name: "Move to another table" });
+    await expect.element(confirm, { timeout: 2000 }).toBeVisible();
+    await expect
+      .element(page.getByText("Order #15 · From Terrace 4 to Terrace 5"), { timeout: 2000 })
+      .toBeVisible();
+    await page.getByRole("button", { name: "Move delivery", exact: true }).click({ timeout: 2000 });
+
+    expect(moveDelivery).toHaveBeenCalledExactlyOnceWith("t4", "order-15", "t5");
+    expect(refresh).toHaveBeenCalledOnce();
+    await expect.element(confirm, { timeout: 2000 }).not.toBeInTheDocument();
+    expect(sheetText(await askDetails(el, "t5"), "[data-delivery]")).toContain("1");
+  });
+
   it("shows one line of party details in a bottom sheet with an Open the order button", async () => {
     const openedAt = "2026-10-10T18:24:00.000Z";
     const el = await mount([

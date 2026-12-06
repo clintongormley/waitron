@@ -4144,13 +4144,15 @@ BEGIN
         AND new.editor_version IS old.editor_version
         AND new.delivery_table_label IS old.delivery_table_label)
     -- settled: party, bill number, bill name and editor may change (owner, 2026-11-04)
+    -- A settled delivery without a party may change its destination alone until collected.
     OR (old.status = 'settled' AND new.status = 'settled'
         AND new.kitchen_ticketed IS old.kitchen_ticketed
         AND (new.party_id IS NOT old.party_id
           OR new.bill_number IS NOT old.bill_number
           OR new.bill_name IS NOT old.bill_name
           OR new.editor_id IS NOT old.editor_id
-          OR new.editor_version IS NOT old.editor_version)
+          OR new.editor_version IS NOT old.editor_version
+          OR new.delivery_table_id IS NOT old.delivery_table_id)
         AND new.id IS old.id
         AND new.source IS old.source
         AND new.device_id IS old.device_id
@@ -4167,7 +4169,14 @@ BEGIN
         AND new.copied_fingerprint IS old.copied_fingerprint
         AND new.settled_at IS old.settled_at
         AND new.collected_at IS old.collected_at
-        AND new.delivery_table_id IS old.delivery_table_id
+        AND (new.delivery_table_id IS old.delivery_table_id
+          OR (old.delivery_table_id IS NOT NULL AND new.delivery_table_id IS NOT NULL
+            AND old.collected_at IS NULL
+            AND old.party_id IS NULL AND new.party_id IS NULL
+            AND new.bill_number IS old.bill_number
+            AND new.bill_name IS old.bill_name
+            AND new.editor_id IS old.editor_id
+            AND new.editor_version IS old.editor_version))
         AND new.delivery_table_label IS old.delivery_table_label
         AND new.revision IS old.revision
         AND new.invoice_type IS old.invoice_type

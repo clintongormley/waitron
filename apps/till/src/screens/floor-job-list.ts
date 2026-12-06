@@ -38,6 +38,7 @@ interface ListActions {
   canPay: boolean;
   clear: (table: TableState) => void;
   move?: (table: TableState) => void;
+  moveDelivery?: (table: TableState) => void;
   moving: (table: TableState) => boolean;
   snooze?: (table: TableState, warning: TableWarning) => void;
 }
@@ -207,7 +208,13 @@ function otherRows(other: Jobs["other"], actions: ListActions) {
                       ? action(t("floor.snooze_warning"), label, () =>
                           actions.snooze!(table, warning),
                         )
-                      : nothing;
+                      : kind === "delivery" &&
+                          actions.moveDelivery &&
+                          table.movableDeliveries?.length
+                        ? action(t("floor.move_delivery"), label, () =>
+                            actions.moveDelivery!(table),
+                          )
+                        : nothing;
             return row(table, kind, text, tableDetails(table, label, kind), time, actions, button);
           },
         )}

@@ -304,6 +304,12 @@ export interface TableState {
   tabLineCount?: number;
   tabTotal?: string;
   pendingDeliveries: number;
+  movableDeliveries?: {
+    id: string;
+    orderNumber: number;
+    dish: { name: string; count: number } | null;
+    paid: boolean;
+  }[];
   pendingToServe: number;
   readyToServe: number;
   /**
@@ -386,6 +392,9 @@ export class FloorApi extends InvoiceDeliveryApi {
   /** The live-floor occupancy read-model → `GET /api/tables/state`, one row per active table. */
   getTablesState(options: ReadOptions = {}): Promise<TableState[]> {
     return this.#request<TableState[]>("/api/tables/state", "GET", undefined, options.signal);
+  }
+  moveDelivery(sourceId: string, orderId: string, targetId: string): Promise<void> {
+    return this.#request(`/api/tables/${sourceId}/move-delivery`, "POST", { orderId, targetId });
   }
   /**
    * Seat a party at a free table → `POST /api/tables/:tableId/seat`, which opens its tab. `guestCount`

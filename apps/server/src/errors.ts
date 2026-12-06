@@ -668,6 +668,8 @@ declare module "@waitron/shared" {
     "table.merged": { tableId: string };
     /** Taking a table off for today found an order with food on its way to it. */
     "table.delivery_pending": { tableId: string };
+    /** A delivery move named a table outside the order's recorded zone. */
+    "table.delivery_other_zone": Record<string, never>;
     /** Mark moved would join separate tables while a member has an open delivery order. */
     "table.open_delivery_order": { tableId: string };
     /**

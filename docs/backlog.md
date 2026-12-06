@@ -489,7 +489,7 @@ _Formerly the kitchen entries in the opening part of the old Track A (before A1)
   (TILL-REDESIGN-1).**
   The booking card and seating a booking from the till in §9.7 remain open.
   On the floor, rotating and taking off joined tables and the new seats and Split questions remain open.
-  Moving food and its bill to another table after separating a group remains open (A1881).
+  Moving a delivery and its bill across zones remains open, as does starting the move from the bill.
   Bring the venue's Other card machines picker to presented orders without a receipt, ordinary Counter
   payments and Find a bill.
   [Spec](superpowers/specs/2026-11-26-till-handheld-redesign-design.md) · [Detail](backlog/till.md#till-and-handheld-redesign-passes-1-and-2-the-floor-the-order-the-menu-and-payment-till-redesign-1)

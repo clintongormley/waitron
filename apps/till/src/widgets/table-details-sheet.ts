@@ -201,6 +201,7 @@ export class TillTableDetailsSheet extends LitElement {
   /** The device's profile allows `take-orders`, so a warning can be snoozed. */
   @property({ attribute: false }) canSnoozeWarnings = false;
   @property({ attribute: false }) primary?: FloorMenuPrimary;
+  @property({ attribute: false }) moveDelivery?: (table: TableState) => void;
 
   @property({ attribute: false }) api?: TillApi;
   @property({ attribute: false }) pendingDraftSave?: PendingFloorDraftSave;
@@ -410,6 +411,20 @@ export class TillTableDetailsSheet extends LitElement {
     >
       ${floorTableHeader(table, heading, now, details, this.#outstanding, this.canSnoozeWarnings)}
       ${floorTableMenuPrimary(this.primary, () => this.#emit("details-close"))}
+      ${
+        this.moveDelivery && table.movableDeliveries?.length
+          ? html`<button
+              type="button"
+              data-move-delivery
+              @click=${() => {
+                this.#emit("details-close");
+                this.moveDelivery?.(table);
+              }}
+            >
+              <wt-menu-row label=${t("floor.move_delivery")} chevron></wt-menu-row>
+            </button>`
+          : nothing
+      }
       ${party === null ? nothing : this.#partyActions(table, party, choose)} ${todayActions}
       ${party === null ? nothing : html`<div data-keep-open>${finishTableButton(() => choose("finish"), this.billBusy)}</div>`}
     </wt-row-actions>`;
