@@ -692,7 +692,8 @@ See [device equipment defaults](backlog/till.md#device-equipment-defaults-w100-1
   (the "paired" step) and 5a (the edit dialog's Used by). Still
   open: phone rows (Part 2's last task; a phone row keeps its ⋮ menu, owner, 2026-12-06), Part 5b
   (tips move to Venue settings → Venue), Part 6 (the guide page) and Part 7 (the dashboard's phone
-  padding, 8 to 12 px on every page).
+  padding, 8 to 12 px on every page). On the paired step, decide whether the shared ticks gain an
+  option for frame r12's 20 px boxes and rows without dividing lines (left open by A1806).
 
 - **A742 — the guest types what they pay, and a tip (owner, 2026-10-15; on the backlog, NOT to be
   queued yet).** A flow where staff hand the device to the customer, who enters how much they want
@@ -1218,13 +1219,6 @@ The spec assigns the [monthly shared UI sweep](superpowers/specs/2026-12-02-one-
   Till Floor, Close drawer and Floor plans use the shared states. The shared table uses the common empty state.
   [spec](superpowers/specs/2026-12-02-one-of-each-ui-design.md#round-2--loading-couldnt-load-nothing-here-a1799),
   [plan](superpowers/plans/2026-12-02-a1799-load-empty-error.md).
-- **A1806. One of each, round 7: search boxes and pick-several lists** (owner, 2026-12-02). Search
-  uses the shared outlined field, and closed pick-several fields show the picked names. Add products,
-  the device profile pickers and scheduled declaration corrections share their tick rows. Retire the
-  unused allergen picker. Card readers' "{name} is paired" step (A1854 4b) uses those rows too, so it
-  draws a line between profiles and the browser's own box size where frame r12 has no lines and 20 px
-  boxes; whether the tick rows gain options for that look is open. Lane item;
-  [spec](superpowers/specs/2026-12-02-one-of-each-ui-design.md#round-7--search-boxes-and-pick-several-lists-a1806).
 - **A1807. One of each, round 8: number, money, percentage and time entry** (owner, 2026-12-02).
   The till’s shared keypad has 1 2 3 on top and follows the selected amount on Pay. Adjustments,
   refunds and the other typed-amount screens still need the keypad. Lane E;

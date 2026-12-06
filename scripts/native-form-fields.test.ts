@@ -306,9 +306,7 @@ test("literal search fields use the shared outlined search", () => {
       const type = attributeValue(attributes, "type");
       const fieldName = attributeValue(attributes, "name") ?? "";
       const namedSearch = tag === "wt-input" && /(?:^|-)search(?:-|$)/.test(fieldName);
-      const unusedPicker =
-        fieldName === "allergen-search" && name === "apps/dashboard/src/widgets/allergen-picker.ts";
-      if (type !== "search" && (!namedSearch || unusedPicker)) return false;
+      if (type !== "search" && !namedSearch) return false;
       return (
         tag !== "wt-input" ||
         type !== "search" ||

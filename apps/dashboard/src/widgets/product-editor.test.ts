@@ -1,6 +1,5 @@
 import { typedTextBox } from "@waitron/ui/src/test-helpers.js";
 import { calendarColourName } from "@waitron/dashboard-kit";
-import { allergensFromChoices } from "./allergen-choices.js";
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import {
@@ -72,7 +71,7 @@ it("keeps a variant's explicit empty diet when only its allergens change", async
   const el = await mountVariant({ ...glass, dietaryDeclarations: [] });
   el.shadowRoot!.querySelector("dashboard-product-nutrition-picker")!.dispatchEvent(
     new CustomEvent("wt-nutrition-change", {
-      detail: { field: "allergens", value: allergensFromChoices(["eggs"]) },
+      detail: { field: "allergens", value: { eggs: {} } },
       bubbles: true,
       composed: true,
     }),
@@ -1702,7 +1701,7 @@ it("retains a compact-picker allergen selection across an unrelated edit", async
   const picker = el.shadowRoot!.querySelector("dashboard-product-nutrition-picker")!;
   picker.dispatchEvent(
     new CustomEvent("wt-nutrition-change", {
-      detail: { field: "allergens", value: allergensFromChoices(["milk"]) },
+      detail: { field: "allergens", value: { milk: {} } },
       bubbles: true,
       composed: true,
     }),
@@ -1748,7 +1747,7 @@ it("keeps stored kinds when another allergen is added", async () => {
     new CustomEvent("wt-nutrition-change", {
       detail: {
         field: "allergens",
-        value: allergensFromChoices(["gluten:wheat", "gluten:barley", "nuts:walnuts"]),
+        value: { gluten: { kinds: ["wheat", "barley"] }, nuts: { kinds: ["walnuts"] } },
       },
       bubbles: true,
       composed: true,
@@ -4972,7 +4971,7 @@ it("saves explicit allergen None and an emptied dietary choice independently on 
   });
   el.shadowRoot!.querySelector("dashboard-product-nutrition-picker")!.dispatchEvent(
     new CustomEvent("wt-nutrition-change", {
-      detail: { field: "allergens", value: allergensFromChoices([]) },
+      detail: { field: "allergens", value: {} },
       bubbles: true,
       composed: true,
     }),
@@ -7012,7 +7011,7 @@ it("saves selected cereal and nut kinds and preserves them on a later diet edit"
     new CustomEvent("wt-nutrition-change", {
       detail: {
         field: "allergens",
-        value: allergensFromChoices(["gluten:wheat", "gluten:barley", "nuts:walnuts", "milk"]),
+        value: { gluten: { kinds: ["wheat", "barley"] }, nuts: { kinds: ["walnuts"] }, milk: {} },
       },
       bubbles: true,
       composed: true,
@@ -7062,7 +7061,7 @@ it("opens Details for a refused allergen kind, marks the picker and allows retry
   expect(saveButton(el).disabled).toBe(false);
   el.shadowRoot!.querySelector("dashboard-product-nutrition-picker")!.dispatchEvent(
     new CustomEvent("wt-nutrition-change", {
-      detail: { field: "allergens", value: allergensFromChoices(["gluten:wheat"]) },
+      detail: { field: "allergens", value: { gluten: { kinds: ["wheat"] } } },
       bubbles: true,
       composed: true,
     }),
