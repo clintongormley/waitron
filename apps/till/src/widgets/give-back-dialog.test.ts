@@ -236,7 +236,7 @@ describe("the choice", () => {
     expect(badge.getAttribute("mode")).toBe("help-mode");
     expect(badge.getAttribute("aria-label")).toBe("Help: Refund");
     expect(text(badge)).toBe(
-      "Refund a guest: for a dish, as goodwill, or the extra paid on top. If you close it before it is all refunded, tap the refunds strip at the top of Find a bill and choose the receipt; if it is not there, open Refund on the receipt again on this till.",
+      "Refund a guest: for a dish, as goodwill, or the extra paid on top. If you close it before it is all refunded, tap the refunds strip at the top of Find a bill and choose the receipt; if it is not there, open Refund on the receipt again on this device.",
     );
     expect(badge.getAttribute("guide-href")).toBe(guideHref("table-service.give-money-back"));
   });
@@ -2323,7 +2323,11 @@ describe("sending", () => {
     );
     const again = () => root(el).querySelector<HTMLElement>("[data-check-again]");
     again()!.click();
-    await vi.waitFor(() => expect(outcomeText(el)).toContain(t("give_back.still_waiting")));
+    await vi.waitFor(() =>
+      expect(outcomeText(el)).toContain(
+        "The card company has not answered yet. The rest is still waiting on this device.",
+      ),
+    );
     cleanupWidgets();
     const { el: reopened } = await mount(api);
     expect(outcomeText(reopened)).toContain("€5.00 is waiting for the card company's answer.");

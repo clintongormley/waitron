@@ -1999,7 +1999,6 @@ export class TillFloorScreen extends LitElement {
           firstRead !== undefined
             ? firstFloorRead(
                 firstRead,
-                this.handheld,
                 () => this.#requestFloorRefresh({ zones: true }),
                 shapes?.length
                   ? html`<wt-floor-map

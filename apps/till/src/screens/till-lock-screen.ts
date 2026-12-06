@@ -562,9 +562,7 @@ export class TillLockScreen extends LitElement {
                   >${t("find_page.retry")}</wt-button
                 >`
             : this.kitchenLoading
-              ? html`<div class="first-content-read">
-                  ${firstReadNotice(this.kitchenRead, false)}
-                </div>`
+              ? html`<div class="first-content-read">${firstReadNotice(this.kitchenRead)}</div>`
               : this.selected
                 ? this.#renderPin(this.selected)
                 : this.#renderList()

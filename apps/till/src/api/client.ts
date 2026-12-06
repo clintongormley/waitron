@@ -113,10 +113,9 @@ export function isNetworkFailure(err: unknown): boolean {
   return err instanceof TypeError || (err instanceof DOMException && err.name === "AbortError");
 }
 
-/** The router's refusal means it sent nothing, so callers deciding a write's outcome still use
- * `isNetworkFailure` for an unanswered request. */
+/** An aborted read only says we stopped waiting. The router's refusal means it sent nothing. */
 export function isBoxUnreachable(error: unknown): boolean {
-  return isNetworkFailure(error) || (isRecord(error) && error.code === NO_BOX_ANSWERING);
+  return error instanceof TypeError || (isRecord(error) && error.code === NO_BOX_ANSWERING);
 }
 
 export type { ContainsTag, DietLabel, DietOverride, DietProfile } from "@waitron/shared";

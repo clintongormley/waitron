@@ -109,7 +109,7 @@ export const firstReadNoticeStyles = css`
 export function firstReadNotice(
   view: FirstReadView | { failed: string },
   copy: { waiting: string; retry: string; unreachable?: string; connectionHint?: string },
-  retry?: () => void,
+  retry?: (() => void) | { whileWaiting: () => void },
   inline = false,
   retrying = false,
 ) {
@@ -117,6 +117,12 @@ export function firstReadNotice(
   const waiting = stage === "waiting";
   const unreachable = stage === "unreachable";
   const failed = stage === "failed" || unreachable;
+  const retryAction =
+    failed && typeof retry === "function"
+      ? retry
+      : waiting && typeof retry === "object"
+        ? retry.whileWaiting
+        : undefined;
   const errorMessage = unreachable
     ? html`<strong>${copy.unreachable}</strong> ${copy.connectionHint}`
     : typeof view === "object"
@@ -154,13 +160,13 @@ export function firstReadNotice(
       ${errorMessage}
     </div>
     ${
-      failed && retry !== undefined
+      retryAction !== undefined
         ? html`<wt-button
             variant="secondary"
             data-floor-retry
             data-first-read-retry
             ?loading=${retrying}
-            @click=${retry}
+            @click=${retryAction}
             >${copy.retry}</wt-button
           >`
         : nothing

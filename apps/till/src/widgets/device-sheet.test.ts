@@ -508,7 +508,7 @@ describe("till-device-sheet: the Invoice printer row", () => {
     emailAvailable: false,
     emailNeedsReceiptContact: false,
   };
-  const listed = (name: string) => ({ name, options: invoicePrinterOptions(OPTIONS, true) });
+  const listed = (name: string) => ({ name, options: invoicePrinterOptions(OPTIONS) });
 
   async function mountInvoice(props: Partial<TillDeviceSheet> = {}) {
     const mounted = await mountSheet({ invoicePrinter: listed("Office"), ...props });
@@ -529,7 +529,7 @@ describe("till-device-sheet: the Invoice printer row", () => {
     ]);
     const row = box(el, "invoicePrinterId");
     expect(row.label).toBe(t("equipment.invoice"));
-    expect(row.options).toEqual(invoicePrinterOptions(OPTIONS, true));
+    expect(row.options).toEqual(invoicePrinterOptions(OPTIONS));
     expect(row.value).toBe("a4");
     el.invoicePrinter = null;
     await el.updateComplete;
@@ -545,15 +545,12 @@ describe("till-device-sheet: the Invoice printer row", () => {
   });
 
   it("closes on the row its id names, not the first row with its name, and on the name alone when no row is that printer", async () => {
-    const twins = invoicePrinterOptions(
-      {
-        ...OPTIONS,
-        printers: OPTIONS.printers.map((printer) =>
-          printer.id === "pp-back" ? { ...printer, name: "Office" } : printer,
-        ),
-      },
-      true,
-    );
+    const twins = invoicePrinterOptions({
+      ...OPTIONS,
+      printers: OPTIONS.printers.map((printer) =>
+        printer.id === "pp-back" ? { ...printer, name: "Office" } : printer,
+      ),
+    });
     const { el } = await mountInvoice({
       invoicePrinter: { name: "Office", row: "pp-back", options: twins },
     });
@@ -609,7 +606,7 @@ describe("till-device-sheet: the Invoice printer row", () => {
       ],
     };
     const { el } = await mountInvoice({
-      invoicePrinter: { name: "Office", options: invoicePrinterOptions(options, true) },
+      invoicePrinter: { name: "Office", options: invoicePrinterOptions(options) },
     });
     await open(el);
     const { field } = await openInvoiceList(el);
@@ -636,7 +633,7 @@ describe("till-device-sheet: the Invoice printer row", () => {
       try {
         await page.viewport(width, height);
         const { el } = await mountInvoice({
-          invoicePrinter: { name: "Office", options: invoicePrinterOptions(OPTIONS, width < 800) },
+          invoicePrinter: { name: "Office", options: invoicePrinterOptions(OPTIONS) },
         });
         await open(el);
         const scroller = el.shadowRoot!.querySelector<HTMLElement>(".scroll")!;

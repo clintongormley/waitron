@@ -1023,10 +1023,10 @@ margins, as the party name panel's fields are. Its fields come from the block `t
 fields and hands them to the screen, which sends them on. It is a block of its own so another screen can reuse it. Under Send the invoice, Print it and
 Email it are a `wt-segmented-control`, shown only when email is offered.
 Its Printer dropdown lists the A4 printers under "A4 printers", the device's own invoice printer
-first with "This till's invoice printer" (or "This phone's…") as its second line, then the others
+first with "This device's invoice printer" as its second line, then the others
 in the server's name order; then, under "Receipt printers", the device's own invoice printer when
-it is a receipt printer, with the same second line, its own receipt printer with "This till's
-receipt printer" (or "This phone's…") as its second line, the others by name, and last a plain
+it is a receipt printer, with the same second line, its own receipt printer with "This device's
+receipt printer" as its second line, the others by name, and last a plain
 "Receipt printer" row when no receipt printer of its own is listed; each A4 row reads closed as
 "{name} (A4)" and each receipt row as "{name} (receipt)", and the dropdown keeps that order
 (`preserve-order`).
@@ -7523,7 +7523,7 @@ puts `wt-language-chooser` at the trailing end of its top bar: in the setup wiza
 after the logo; in the dashboard's banner only while nobody is signed in, just after the Theme
 chooser with nothing following it (signed in, the languages are a `layout="group"` row in the
 account menu; see "Dashboard banner"); inside More on a signed-in till or handheld. In the Floor
-bottom bar's More, Language is the first row under **This phone**, before Theme. The other handheld
+bottom bar's More, Language is the first row under **This device**, before Theme. The other handheld
 More menu puts the language chooser in Settings, after Equipment and before Theme. A till screen with no
 top bar — the sign-in and join screens, the prep station display and kiosk mode, whose shell draws no bar
 — holds it at the top right, above the content. The prep station display's and kiosk mode's corner
@@ -7543,7 +7543,7 @@ the device has a touch screen and its browser supports vibration, are in the sig
 handheld, More holds Theme and Log out at every width, and the person's menu holds their clock
 and hours actions. In the handheld More menu away from the Floor bottom bar, Theme and Vibrate on
 button press end the Settings group. The Floor bottom bar's menu puts a segmented Theme control in
-**This phone**, followed by Vibrate on button press where the browser offers it. Log out
+**This device**, followed by Vibrate on button press where the browser offers it. Log out
 stays at the end of the first layer, above the "Powered by" line while a
 venue logo is in use (A1096). Measured 2026-10-17 in A681's re-look of the till's person menu: as
 three rows before Log out, the group pushed Log out below the visible More menu at 360×640, 360×740,
@@ -7676,8 +7676,8 @@ including one with an empty canvas list. No earlier canvas settings are carried 
 Real-Chromium cases in `till-app-boot-and-counter.test.ts`, the shell suites
 and `till-app-kitchen-note.test.ts` cover the fixed mounts, fallback navigation and note drafts.
 
-On a POS device, **Choose zones for this phone** on a phone or **Choose zones for this device**
-on a tablet or till lets staff choose which permitted zones it shows and where it starts.
+On a POS device, **Choose zones for this device** lets staff choose which permitted zones
+it shows and where it starts.
 These choices stay with the device and profile
 across operators and restarts. A display choice grants no permission.
 

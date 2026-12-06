@@ -1,5 +1,5 @@
 import { OLD_INVOICE_NUMBER_MAX } from "@waitron/shared";
-import type { TillApi } from "../api/client.js";
+import { isBoxUnreachable, type TillApi } from "../api/client.js";
 import type { BillEditExpected } from "../api/order-types.js";
 import type { TillSaleResult } from "../api/payments-api.js";
 import { codeMessage } from "../i18n/codes.js";
@@ -81,7 +81,10 @@ function refusedOn(bill: CopiedBill, error: unknown): CopiedBill {
   const { code, field } = (error ?? {}) as { code?: unknown; field?: unknown };
   if (code === "management.request_invalid" && field === "oldInvoiceNumber")
     return { ...bill, numberError: fill(t("copied_bill.number_too_long"), { max }) };
-  if (typeof code !== "string") return { ...bill, refusal: t("offline.title") };
+  if (typeof code !== "string") {
+    const refusal = isBoxUnreachable(error) ? t("offline.title") : codeMessage("server.internal");
+    return { ...bill, refusal };
+  }
   const key = REFUSALS[code];
   return { ...bill, refusal: key === undefined ? codeMessage(code) : t(key) };
 }

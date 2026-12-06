@@ -26,7 +26,6 @@ type Inputs = Pick<
   | "refusal"
   | "refusalField"
   | "offerSimplified"
-  | "handheld"
   | "deviceId"
 >;
 
@@ -59,7 +58,6 @@ export function renderInvoiceDetails(view: InvoiceDetailsView) {
     .refusalField=${view.refusalField}
     .offerSimplified=${view.offerSimplified}
     .saveLabel=${view.saveLabel ?? ""}
-    .handheld=${view.handheld}
     .deviceId=${view.deviceId}
     @invoice-recipient-simplified=${(event: Event) => view.simplified(screen(event))}
     @invoice-recipient-edit=${(event: CustomEvent<{ field: string }>) =>

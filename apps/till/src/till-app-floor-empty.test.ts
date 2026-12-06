@@ -169,6 +169,8 @@ const floorOf = (el: TillApp) => el.shadowRoot!.querySelector<TillFloorScreen>("
 const noTables = (el: TillApp) => floorOf(el)?.shadowRoot?.querySelector("[data-floor-no-tables]");
 const readFailed = (el: TillApp) =>
   floorOf(el)?.shadowRoot?.querySelector("[data-floor-read-failed]");
+const readStatus = (el: TillApp) =>
+  floorOf(el)?.shadowRoot?.querySelector("[role=status][data-first-read-status]");
 const drawn = (el: TillApp, id: string) =>
   floorOf(el)?.shadowRoot?.querySelector(`[data-table="${id}"]`);
 
@@ -218,8 +220,7 @@ it("says the read failed when the first tables read fails, and draws the tables 
     return [freeTable];
   });
   const el = await onFloor(stubApi({ getTablesState }), true);
-  expect(readFailed(el)?.textContent).toContain("Can't reach the box");
-  expect(readFailed(el)?.textContent).toContain("Check this phone is on the venue's WiFi.");
+  expect(readFailed(el)?.textContent?.trim()).toBe("This device could not reach the box.");
   expect(noTables(el)).toBeNull();
 
   failing = false;
@@ -231,7 +232,7 @@ it("says the read failed when the first tables read fails, and draws the tables 
   expect(noTables(el)).toBeNull();
 });
 
-it("names the failed Floor read when the box replies with HTTP 500", async () => {
+it("uses the generic refusal when the first Floor read returns an unknown failure", async () => {
   const fetchTables = vi
     .fn<typeof fetch>()
     .mockResolvedValueOnce(Response.json({ error: { code: "server.internal" } }, { status: 500 }))
@@ -241,7 +242,7 @@ it("names the failed Floor read when the box replies with HTTP 500", async () =>
   const el = await onFloor(stubApi({ getTablesState: client.getTablesState.bind(client) }), true);
   const retry = () => floorOf(el)!.shadowRoot!.querySelector<HTMLElement>("[data-floor-retry]");
 
-  expect(readFailed(el)?.textContent?.trim()).toBe("The tables could not be loaded.");
+  expect(readFailed(el)?.textContent?.trim()).toBe("Request unsuccessful, please try again.");
   expect(retry()?.textContent?.trim()).toBe("Try again");
   expect(noTables(el)).toBeNull();
 
@@ -251,14 +252,14 @@ it("names the failed Floor read when the box replies with HTTP 500", async () =>
   vi.useRealTimers();
   await settle(el);
   expect(fetchTables).toHaveBeenCalledTimes(2);
-  expect(readFailed(el)?.textContent?.trim()).toBe("The tables could not be loaded.");
+  expect(readFailed(el)?.textContent?.trim()).toBe("Request unsuccessful, please try again.");
 
   retry()!.click();
   await vi.waitFor(() => expect(drawn(el, "t1")).toBeTruthy());
   expect(readFailed(el)).toBeNull();
 });
 
-it("keeps the Floor's WiFi advice when the till's router finds no box answering", async () => {
+it("names the unreachable box when the Floor router finds none answering", async () => {
   const fetchBox = vi.fn<typeof fetch>().mockRejectedValue(new TypeError("Failed to fetch"));
   const router = new ServerRouter({
     origin: location.origin,
@@ -270,7 +271,7 @@ it("keeps the Floor's WiFi advice when the till's router finds no box answering"
   const client = new TillApi("", withServerTarget(fetchBox, router));
   const el = await onFloor(stubApi({ getTablesState: client.getTablesState.bind(client) }), true);
 
-  expect(readFailed(el)?.textContent).toContain("Check this phone is on the venue's WiFi.");
+  expect(readFailed(el)?.textContent?.trim()).toBe("This device could not reach the box.");
   expect(fetchBox).not.toHaveBeenCalledWith(
     expect.stringContaining("/api/tables/state"),
     expect.anything(),
@@ -405,7 +406,7 @@ it("retries a slow Floor with fresh tables and zones, ignoring the old answers",
   expect(listZones).toHaveBeenCalledOnce();
   expect(getTablesState.mock.calls[0]?.[0]?.signal?.aborted).toBe(false);
   expect(listZones.mock.calls[0]?.[0]?.signal?.aborted).toBe(false);
-  expect(readFailed(el)?.textContent).toContain("Can't reach the box");
+  expect(readStatus(el)?.textContent?.trim()).toBe("Still waiting for the box…");
   expect(noTables(el)).toBeNull();
 
   floorOf(el)!.shadowRoot!.querySelector<HTMLElement>("[data-floor-retry]")!.click();
@@ -441,6 +442,10 @@ it("lets a poll recover the first Floor after its outstanding requests reach the
 
   expect(getTablesState.mock.calls[0]?.[0]?.signal?.aborted).toBe(true);
   expect(listZones.mock.calls[0]?.[0]?.signal?.aborted).toBe(true);
+  expect(readStatus(el)?.textContent?.trim()).toBe("Still waiting for the box…");
+  expect(floorOf(el)!.shadowRoot!.querySelector("[data-floor-retry]")?.textContent?.trim()).toBe(
+    "Try again",
+  );
   emit(floorOf(el)!, "floor-refresh", { poll: true });
   await vi.waitFor(() => expect(drawn(el, "t1")).toBeTruthy());
   expect(getTablesState).toHaveBeenCalledTimes(2);
@@ -644,7 +649,7 @@ it("loads the next operator's Floor while its first reply waits", async () => {
   await settle(el);
 
   expect(getTablesState).toHaveBeenCalledTimes(2);
-  expect(readFailed(el)?.textContent).toContain("Can't reach the box");
+  expect(readStatus(el)?.textContent?.trim()).toBe("Still waiting for the box…");
   expect(drawn(el, "t1")).toBeNull();
 });
 

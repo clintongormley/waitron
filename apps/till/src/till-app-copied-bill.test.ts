@@ -221,13 +221,24 @@ it("shows another refusal of the answer in the question, in its code's words", a
   expect(dialog(el)).toBeNull();
 });
 
-it("says the answer got no reply in the question when the box cannot be reached", async () => {
+it.each([
+  [
+    "a connection failure",
+    new TypeError("Failed to fetch"),
+    "This device could not reach the box.",
+  ],
+  [
+    "an unknown failure",
+    new Error("Unrecognised answer"),
+    "Request unsuccessful, please try again.",
+  ],
+])("describes %s when answering whether a copied bill was paid", async (_, error, refusal) => {
   const { el } = await openMarked({
-    answerCopiedBill: vi.fn().mockRejectedValue(new TypeError("Failed to fetch")),
+    answerCopiedBill: vi.fn().mockRejectedValue(error),
   });
   await pressPay(el);
   await inSheet(el, "[data-copied-normal]");
-  expect(text(sheet(el)!.shadowRoot!.querySelector('[role="alert"]'))).toBe(t("offline.title"));
+  expect(text(sheet(el)!.shadowRoot!.querySelector('[role="alert"]'))).toBe(refusal);
 });
 
 it("asks when Find bill's Pay is refused for an unanswered copied bill, reading the bill first", async () => {

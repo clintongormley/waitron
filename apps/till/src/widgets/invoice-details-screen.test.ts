@@ -251,20 +251,17 @@ describe("till-invoice-details-screen's printer list", () => {
     }));
   }
 
-  it.each([
-    { handheld: false, own: "This till's invoice printer" },
-    { handheld: true, own: "This phone's invoice printer" },
-  ])(
-    "lists the A4 printers, its own invoice printer first with a second line, then the receipt printer, each under its heading (handheld: $handheld)",
-    async ({ handheld, own }) => {
-      const el = await mount({ deliveryOptions: listed, handheld });
-      expect(await openList(el)).toEqual([
-        { heading: "A4 printers", rows: [["Office", own], ["Annex"], ["Cellar"]] },
-        { heading: "Receipt printers", rows: [["Receipt printer"]] },
-      ]);
-      expect(printerField(el).preserveOrder).toBe(true);
-    },
-  );
+  it("lists its own A4 invoice printer first with a second line, under the A4 heading", async () => {
+    const el = await mount({ deliveryOptions: listed });
+    expect(await openList(el)).toEqual([
+      {
+        heading: "A4 printers",
+        rows: [["Office", "This device's invoice printer"], ["Annex"], ["Cellar"]],
+      },
+      { heading: "Receipt printers", rows: [["Receipt printer"]] },
+    ]);
+    expect(printerField(el).preserveOrder).toBe(true);
+  });
 
   it.each([
     [390, 844],
@@ -418,36 +415,22 @@ describe("till-invoice-details-screen's printer list", () => {
 
     it.each([
       {
-        handheld: true,
         locale: "en",
-        invoice: "This phone's invoice printer",
-        receipt: "This phone's receipt printer",
+        invoice: "This device's invoice printer",
+        receipt: "This device's receipt printer",
       },
       {
-        handheld: false,
-        locale: "en",
-        invoice: "This till's invoice printer",
-        receipt: "This till's receipt printer",
-      },
-      {
-        handheld: true,
         locale: "es",
-        invoice: es["invoice.own_printer_phone"],
-        receipt: es["invoice.own_receipt_printer_phone"],
-      },
-      {
-        handheld: false,
-        locale: "es",
-        invoice: es["invoice.own_printer_till"],
-        receipt: es["invoice.own_receipt_printer_till"],
+        invoice: es["invoice.own_printer"],
+        receipt: es["invoice.own_receipt_printer"],
       },
     ] as const)(
-      "lists its own receipt printer first under Receipt printers, then the others by name ($locale, handheld: $handheld)",
-      async ({ handheld, locale, invoice, receipt }) => {
+      "lists its own receipt printer first under Receipt printers, then the others by name ($locale)",
+      async ({ locale, invoice, receipt }) => {
         const previous = currentLocale();
         setLocale(locale);
         try {
-          const el = await mount({ deliveryOptions: all, handheld });
+          const el = await mount({ deliveryOptions: all });
           expect(await openList(el)).toEqual([
             {
               heading: t("invoice.printers_a4"),
@@ -464,14 +447,13 @@ describe("till-invoice-details-screen's printer list", () => {
     it("heads Receipt printers with its own invoice printer when that is a receipt printer, and starts on it", async () => {
       const el = await mount({
         deliveryOptions: { ...receiptOnly, printers: [{ ...bar, own: "invoice" }, terrace] },
-        handheld: true,
       });
       expect(await openList(el)).toEqual([
         {
           heading: "Receipt printers",
           rows: [
-            ["Bar", "This phone's invoice printer"],
-            ["Terrace", "This phone's receipt printer"],
+            ["Bar", "This device's invoice printer"],
+            ["Terrace", "This device's receipt printer"],
           ],
         },
       ]);

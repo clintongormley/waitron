@@ -1,8 +1,9 @@
 import { afterEach, expect, it, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
+import { readStateCopy } from "@waitron/ui/src/i18n/read-state-strings.js";
 import type { SavedDrawerCount } from "../api/drawer-api.js";
 import { NO_BOX_ANSWERING } from "../api/server-router.js";
-import { currentLocale, setLocale, t } from "../i18n/t.js";
+import { currentLocale, setLocale } from "../i18n/t.js";
 import {
   cleanupWidgets,
   expectNoA11yViolations,
@@ -387,8 +388,8 @@ it("retries a silent first drawer read before opening the drawer", async ({ onTe
   vi.useRealTimers();
   expect(retry()).toBeTruthy();
   expect(el.shadowRoot!.querySelector("wt-placeholder")).toBeNull();
-  expect(el.shadowRoot!.querySelector("[data-first-read-status]")?.textContent).toContain(
-    t("first_read.till_network"),
+  expect(el.shadowRoot!.querySelector("[data-first-read-status]")?.textContent?.trim()).toBe(
+    readStateCopy("es-ES").waiting,
   );
   const body = el
     .shadowRoot!.querySelector("wt-dialog")!
@@ -436,7 +437,7 @@ it("draws visible placeholders against the dark drawer panel", async () => {
   expect(getComputedStyle(shape).backgroundColor).not.toBe(getComputedStyle(panel).backgroundColor);
 });
 
-it("names the failed drawer read and retries it when the box replies with HTTP 500", async () => {
+it("uses the generic refusal and retries when the first drawer read returns an unknown failure", async () => {
   setLocale("en-GB");
   const requests = api();
   requests.readDrawerClose.mockRejectedValueOnce({ code: "server.internal", status: 500 });
@@ -446,7 +447,7 @@ it("names the failed drawer read and retries it when the box replies with HTTP 5
   });
   await vi.waitFor(() =>
     expect(el.shadowRoot!.querySelector("[data-first-read-status]")?.textContent?.trim()).toBe(
-      "The drawer could not be loaded.",
+      "Request unsuccessful, please try again.",
     ),
   );
   expect(action(el, "sign-in")).toBeNull();
@@ -457,7 +458,7 @@ it("names the failed drawer read and retries it when the box replies with HTTP 5
   await vi.waitFor(() => expect(action(el, "count")).toBeTruthy());
 });
 
-it("keeps the drawer's connection advice when the till's router finds no box answering", async () => {
+it("names the unreachable box when the drawer router finds none answering", async () => {
   setLocale("en-GB");
   const requests = api();
   requests.readDrawerClose.mockRejectedValue({ code: NO_BOX_ANSWERING, status: 503 });
@@ -467,7 +468,7 @@ it("keeps the drawer's connection advice when the till's router finds no box ans
   });
   await vi.waitFor(() =>
     expect(el.shadowRoot!.querySelector("[data-first-read-status]")?.textContent).toContain(
-      "Check this till is connected to the venue's network.",
+      "This device could not reach the box.",
     ),
   );
 });

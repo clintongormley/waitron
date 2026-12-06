@@ -120,7 +120,6 @@ export class HoursDayDialog extends LitElement {
   @property({ type: Boolean, reflect: true }) dashboard = false;
   @property() date = "";
   @property({ type: Boolean }) reading = false;
-  @property({ type: Boolean }) handheld = false;
   @state() private firstRead: FirstReadView = "quiet";
   #stopLoading?: () => void;
   override disconnectedCallback(): void {
@@ -294,6 +293,7 @@ export class HoursDayDialog extends LitElement {
   }
 
   override render() {
+    const stage = !this.dashboard && this.firstRead === "unreachable" ? "waiting" : this.firstRead;
     const view = this.view?.date === this.date && !this.reading ? this.view : null;
     const title = this.date
       ? dateWords(this.locale, this.date, { weekday: "long", day: "numeric", month: "long" })
@@ -327,16 +327,12 @@ export class HoursDayDialog extends LitElement {
             ? html`<div class="first-content-read">
                 <wt-placeholder></wt-placeholder><wt-placeholder></wt-placeholder
                 ><wt-placeholder></wt-placeholder>
-                ${firstReadNotice(this.firstRead, {
+                ${firstReadNotice(stage, {
                   ...readStateCopy(this.locale),
-                  unreachable: this.#t("first_read.unreachable"),
-                  connectionHint: this.#t(
-                    this.dashboard
-                      ? "first_read.dashboard_network"
-                      : this.handheld
-                        ? "first_read.phone_wifi"
-                        : "first_read.till_network",
-                  ),
+                  ...(this.dashboard && {
+                    unreachable: this.#t("first_read.unreachable"),
+                    connectionHint: this.#t("first_read.dashboard_network"),
+                  }),
                 })}
               </div>`
             : nothing

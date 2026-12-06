@@ -776,7 +776,6 @@ export class TillTableOrderScreen extends LitElement {
   @property({ attribute: false }) openingTable?: TableState;
   @property({ attribute: false }) menuFirstRead?: FirstReadView;
   @property({ attribute: false }) retryMenuRead?: () => void;
-  @property({ type: Boolean }) menuReadOnPhone = false;
   @state() private orderRead: FirstReadView = "quiet";
   /** The keypad that last said it is weighing, held only while it is still drawn. */
   @state() private weigher: Element | null = null;
@@ -2444,7 +2443,6 @@ export class TillTableOrderScreen extends LitElement {
       table: this.openingTable,
       menuRead: this.menuFirstRead,
       orderRead: this.orderRead,
-      handheld: this.menuReadOnPhone,
       retry: this.retryMenuRead,
       embedded: this.embedded,
       orderId: this.orderId,

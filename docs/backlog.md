@@ -483,8 +483,7 @@ _Formerly the kitchen entries in the opening part of the old Track A (before A1)
   [Spec](superpowers/specs/2026-11-26-till-handheld-redesign-design.md) · [Detail](backlog/till.md#till-and-handheld-redesign-passes-1-and-2-the-floor-the-order-the-menu-and-payment-till-redesign-1)
 
 - **A1761. Point of Sale screens that follow the available width.** In slice 3, adapt the remaining
-  screens to the device's available width, update the Point of Sale wording and retire the handheld
-  payment refresh timers.
+  screens to the device's available width and retire the handheld payment refresh timers.
   [Design and box measurement](superpowers/specs/2026-12-01-a1761-pos-device-design.md).
 
 - **A1766. Back through till dialogs.** Give the remaining dialogs and full-screen pages their

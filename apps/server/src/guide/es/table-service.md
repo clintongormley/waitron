@@ -114,9 +114,7 @@ llave. Introduce el recuento en el teclado numérico y elige **Guardar recuento*
 diferencia, si la hay, y podrás elegir **Volver a contar** una vez. Si sales después de guardar el
 recuento, elige **Cerrar cajón** en cualquier caja asignada al mismo cajón para continuar.
 
-Si al cerrar el cajón ves **No se puede conectar con el servidor**, comprueba la conexión de la
-caja y pulsa **Reintentar**.
-Si ves **No se pudo cargar el cajón**, pulsa **Reintentar**.
+Si aparece un error de carga al elegir **Cerrar cajón**, pulsa **Reintentar**.
 
 Si Waitron te pide que vuelvas a contar tras un movimiento de efectivo, elige **Volver a contar**
 e indica cuánto hay ahora en el cajón.
@@ -604,7 +602,7 @@ imprima. Un ticket rectificativo o una factura
 rectificativa que no se imprime solo se puede imprimir desde **Buscar cuenta**.
 
 Si cierras la ventana antes de que vuelva todo el dinero, toca la franja de devoluciones de arriba
-en **Buscar cuenta** y busca allí el ticket. Si no está, la devolución espera en esta caja: vuelve a abrir
+en **Buscar cuenta** y busca allí el ticket. Si no está, la devolución espera en este dispositivo: vuelve a abrir
 **Devolución** en el ticket para continuar. Si está, elígelo en **Buscar cuenta** para continuar:
 
 - **Devolver … en efectivo** o **Devolver … a la tarjeta** devuelve lo que queda de esa forma.
@@ -749,9 +747,7 @@ En una pantalla de mano ancha, usa **✎** para volver a cualquier mesa donde te
 ## Abrir el plano o la carta cuando el servidor tarda {#floor-first-read}
 
 Si ves **Esperando al servidor…** en el plano o la carta, espera un momento a que se cargue.
-Si ves **No se puede conectar con el servidor**, comprueba la conexión de la caja o que el móvil
-esté en el WiFi del local. Pulsa **Reintentar** cuando aparezca.
-Si ves **No se pudieron cargar las mesas** en el plano, pulsa **Reintentar**.
+Pulsa **Reintentar** cuando aparezca.
 
 ## Tomar un pedido en un móvil {#phone-order}
 
@@ -1293,7 +1289,7 @@ otra zona para cambiar, o usa las flechas arriba y abajo y pulsa Enter. Abre **M
 Abre **Cuentas y efectivo** para buscar una cuenta o revisar los traspasos. Elige
 **Iniciar descanso** debajo de tu nombre. Pulsa **Terminar descanso** encima de la barra inferior cuando
 vuelvas. Elige **Fichar salida**, revisa tu jornada y confirma para fichar la salida y cerrar sesión.
-Abre **Más** y luego **Este móvil** para encontrar **Equipo**, **Idioma** y **Tema**.
+Abre **Más** y luego **Este dispositivo** para encontrar **Equipo**, **Idioma** y **Tema**.
 
 ## Atiende una zona cerrada {#closed-zone}
 
@@ -1363,7 +1359,7 @@ Cuando una mesa indique **Por mover**, muévela y elige **Marcar movida**.
 ## Elegir el equipo de este dispositivo {#equipment}
 
 En la barra superior, abre **Más**, **Ajustes** y **Equipo**.
-En la barra inferior, abre **Más**, **Este móvil** y **Equipo**. En cada lista disponible,
+En la barra inferior, abre **Más**, **Este dispositivo** y **Equipo**. En cada lista disponible,
 elige el equipo que quieres usar en este dispositivo, o **Heredar** para seguir la elección de su perfil.
 
 Si el lector del perfil indica **Disponible para elegir**, selecciona **Heredar**
@@ -1379,7 +1375,7 @@ equipo que lleva otro dispositivo, confirma **Quitárselo**.
 ## Cambiar el perfil de este dispositivo {#device-profile}
 
 Cuando este dispositivo está aprobado para otro perfil que tienes permiso para usar, **Más** (☰)
-ofrece **Perfil**. Abre primero **Este móvil** si **Más** está en la barra inferior. Elige otro
+ofrece **Perfil**. Abre primero **Este dispositivo** si **Más** está en la barra inferior. Elige otro
 **Perfil de dispositivo** y toca **Cambiar**.
 
 Antes de cambiar, aparca o vacía el pedido en curso. Si hay un pago con tarjeta en curso,
@@ -1395,8 +1391,7 @@ Para elegir qué zonas muestra este dispositivo, consulta
 
 Un dispositivo muestra todas las zonas que permite su perfil. Si solo atiendes la terraza, las demás
 zonas estorban, así que puedes elegir cuáles muestra este dispositivo y en cuál se abre.
-En **Sala** o **Mostrador**, toca el nombre de la zona abajo y elige **Elegir zonas para este móvil**
-o **Elegir zonas para este dispositivo**.
+En **Sala** o **Mostrador**, toca el nombre de la zona abajo y elige **Elegir zonas para este dispositivo**.
 Si **Más** (☰) ofrece **Ajustes**, también puedes elegir **Zonas en este dispositivo** allí.
 Marca **Mostrar** en cada zona que quieras, elige la que **Abre primero** y toca **Guardar**.
 Tu elección tiene prioridad sobre la zona inicial del perfil. Si no has elegido ninguna y el perfil

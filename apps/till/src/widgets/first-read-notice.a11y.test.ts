@@ -11,7 +11,7 @@ afterEach(() => {
 });
 
 it.each(["light", "dark"] as const)(
-  "announces the Floor wait and the refusal without speaking Try again in %s",
+  "announces the Floor wait and keeps Try again separate in %s",
   async (theme) => {
     setLocale("en-GB");
     const { el, host } = await mountWidget<TillFloorScreen & { firstRead: string }>(
@@ -28,12 +28,11 @@ it.each(["light", "dark"] as const)(
 
     el.firstRead = "unreachable";
     await el.updateComplete;
-    const message = root.querySelector("[role=alert][data-first-read-status]");
+    const message = root.querySelector("[role=status][data-first-read-status]");
     const retry = root.querySelector("[data-floor-retry]");
-    expect(message?.textContent).toContain("Can't reach the box");
-    expect(message?.textContent?.replace(/\s+/g, " ").trim()).toBe(
-      "Can't reach the box Check this phone is on the venue's WiFi.",
-    );
+    expect(root.querySelector("[role=alert][data-first-read-status]")).toBeNull();
+    expect(root.querySelector(".first-read-notice wt-spinner")).not.toBeNull();
+    expect(message?.textContent?.replace(/\s+/g, " ").trim()).toBe("Still waiting for the box…");
     expect(message?.textContent).not.toContain("Try again");
     expect(retry?.textContent).toContain("Try again");
     expect(message?.contains(retry)).toBe(false);
@@ -41,14 +40,14 @@ it.each(["light", "dark"] as const)(
   },
 );
 
-it("offers network help for a fixed till", async () => {
+it("names the unreachable box for a wide device", async () => {
   setLocale("en-GB");
   const { el } = await mountWidget<TillFloorScreen>("till-floor-screen", {
-    firstRead: "unreachable",
+    firstRead: "box-unreachable",
     handheld: false,
   });
 
-  expect(el.shadowRoot!.querySelector("[data-first-read-status]")?.textContent).toContain(
-    "Check this till is connected to the venue's network.",
+  expect(el.shadowRoot!.querySelector("[data-first-read-status]")?.textContent?.trim()).toBe(
+    "This device could not reach the box.",
   );
 });

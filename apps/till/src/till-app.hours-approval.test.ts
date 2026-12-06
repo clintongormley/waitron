@@ -1042,7 +1042,9 @@ it("explains a decision the signed-in person may not make", async () => {
   f.sendAttendanceManagerCommand.mockRejectedValueOnce({ code: "authorization.not_permitted" });
   await open(f.el);
   await userEvent.click(buttonLabelled(f.el, "Decline"));
-  await vi.waitFor(() => expect(alertText(f.el)).toBe("You cannot approve hours from this till."));
+  await vi.waitFor(() =>
+    expect(alertText(f.el)).toBe("You cannot approve hours from this device."),
+  );
   expect(
     [...screen(f.el)!.shadowRoot!.querySelectorAll("wt-button")].map((button) =>
       button.textContent?.trim(),
@@ -1165,7 +1167,7 @@ it("keeps the Floor approval shortcut focused as its count arrives and opens the
   }
 });
 
-it.each(["Hours to approve", "This phone"])(
+it.each(["Hours to approve", "This device"])(
   "keeps Floor approvals after a failed read and hides a confirmed zero while %s has focus",
   async (focusedRow) => {
     await pageAt(390, 844);
@@ -1196,12 +1198,12 @@ it.each(["Hours to approve", "This phone"])(
       f.getAttendanceManagerQueue.mockReturnValue(held.promise);
       await userEvent.click(trigger);
       await expect.element(entry, { timeout: 1_000 }).toBeVisible();
-      const phone = page.getByRole("button", { name: /^This phone/ });
-      if (focusedRow === "This phone") await phone.click();
+      const phone = page.getByRole("button", { name: /^This device/ });
+      if (focusedRow === "This device") await phone.click();
       else (entry.element() as HTMLElement).focus();
       held.resolve(empty);
       await expect.poll(() => shell.floorApprovalPending).toBe(false);
-      if (focusedRow === "This phone") await page.getByRole("button", { name: "Back" }).click();
+      if (focusedRow === "This device") await page.getByRole("button", { name: "Back" }).click();
       await expect.poll(() => phone.query()?.matches(":focus")).toBe(true);
       expect(entry.query()).toBeNull();
     } finally {

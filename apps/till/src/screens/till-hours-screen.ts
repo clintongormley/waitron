@@ -21,7 +21,6 @@ export class TillHoursScreen extends HoursView {
     `,
   ];
   @property() firstRead: FirstReadView = "quiet";
-  @property({ type: Boolean }) handheld = false;
   @property() backLabel = "";
 
   constructor() {
@@ -41,7 +40,7 @@ export class TillHoursScreen extends HoursView {
         : html`<div class="first-content-read">
             <wt-placeholder></wt-placeholder><wt-placeholder></wt-placeholder
             ><wt-placeholder></wt-placeholder>
-            ${firstReadNotice(this.firstRead, this.handheld, () => this.emit(new Event("retry"), "hours-refresh"))}
+            ${firstReadNotice(this.firstRead, () => this.emit(new Event("retry"), "hours-refresh"))}
           </div>`
     }`;
   }

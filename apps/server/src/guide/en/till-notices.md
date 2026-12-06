@@ -155,7 +155,7 @@ sales right now**, keep it open. The till carries on as soon as a box takes sale
 
 ## Keep a report about a problem {#problem-report}
 
-If the till behaves unexpectedly, choose **Report a problem** from **☰**. Open **This phone**
+If the till behaves unexpectedly, choose **Report a problem** from **☰**. Open **This device**
 first when **☰** is in the bottom bar. On the sign-in, clock or attendance page, use the button
 above the page when it appears. Open the till over HTTPS to see the button.
 

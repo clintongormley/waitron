@@ -131,7 +131,6 @@ export class TillMenuBrowser extends LitElement {
   @property({ attribute: false }) menu?: TillZoneMenu;
   @property({ attribute: false }) firstRead?: FirstReadView;
   @property({ attribute: false }) retryFirstRead?: () => void;
-  @property({ type: Boolean }) handheld = false;
   /** A menu box is slotted, so the head is drawn, and weighing waits, before a menu is chosen. */
   @property({ type: Boolean }) hasMenuBox = false;
   /** Keeps the head in view while the tiles scroll under it. */
@@ -803,7 +802,7 @@ export class TillMenuBrowser extends LitElement {
     }
     const showContent = view !== nothing;
     if (!showContent && stage !== undefined) {
-      return firstMenuRead(stage, this.handheld, this.retryFirstRead);
+      return firstMenuRead(stage, this.retryFirstRead);
     }
     if (!showContent && !this.hasMenuBox) return nothing;
     return html`

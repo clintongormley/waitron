@@ -169,7 +169,7 @@ servidor vuelve a aceptar ventas.
 ## Guarda un informe sobre un problema {#problem-report}
 
 Si la caja se comporta de forma inesperada, elige **Informar de un problema** en **☰**. Abre primero
-**Este móvil** si **☰** está en la barra inferior. En la página de inicio de sesión, de fichaje o
+**Este dispositivo** si **☰** está en la barra inferior. En la página de inicio de sesión, de fichaje o
 de asistencia, usa el botón encima de la página cuando aparezca. Abre la caja por HTTPS para ver
 el botón.
 

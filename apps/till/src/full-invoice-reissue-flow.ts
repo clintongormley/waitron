@@ -14,7 +14,6 @@ export interface FullInvoiceFlowDeps {
   /** Null when the options could not be read in time. */
   readOptions(orderId: string): Promise<InvoiceDeliveryOptions | null>;
   lookupAddress: TillApi["addressLookup"];
-  handheld(): boolean;
   /** Opens a sale's ticket as Find a bill opens a row. */
   openInvoice(saleId: string): Promise<void>;
   /** Hands focus to the ticket once the details close, as the till's other overlays do. */
@@ -202,7 +201,6 @@ export class FullInvoiceReissueFlow {
       refusal: open.refusal.message,
       refusalField: open.refusal.field,
       offerSimplified: false,
-      handheld: this.#deps.handheld(),
       saveLabel: t("full_invoice.make"),
       simplified: () => undefined,
       edited: (field) => {
