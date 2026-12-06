@@ -21,6 +21,7 @@ function fakeMetrics(overrides: Partial<CaptionMetrics> = {}): CaptionMetrics {
     badgeSpace: 12,
     inset: 4,
     jobInset: 6,
+    cueInset: 0,
     cueIconSpace: 14,
     ...overrides,
   };

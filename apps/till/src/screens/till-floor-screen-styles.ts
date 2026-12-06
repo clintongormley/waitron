@@ -120,15 +120,21 @@ export const tillFloorScreenStyles = css`
 
   .card-head {
     display: flex;
+    flex-wrap: wrap;
     align-items: baseline;
     justify-content: space-between;
-    gap: var(--wt-space-2);
+    column-gap: var(--wt-space-3);
     width: 100%;
+  }
+
+  .card-head > :first-child {
+    min-inline-size: 0;
   }
 
   .label {
     font-size: var(--wt-font-size-lg);
     font-weight: var(--wt-font-weight-bold);
+    overflow-wrap: anywhere;
   }
 
   .saved-label,
@@ -137,7 +143,8 @@ export const tillFloorScreenStyles = css`
     font-size: var(--wt-font-size-sm);
   }
 
-  .saved-label {
+  .saved-label,
+  .capacity {
     white-space: nowrap;
   }
 

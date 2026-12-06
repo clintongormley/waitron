@@ -238,6 +238,30 @@ it("shows the delivery count beside the icon when the full label does not fit", 
   expect(wide.querySelector('[part="cue"]')?.textContent?.trim()).toBe("2 to deliver");
 });
 
+it("keeps the delivery name and status clear of both edges of a small table", async () => {
+  await page.viewport(390, 700);
+  const { map } = await compactMap(260, 340, [
+    {
+      ...table("Window", 5, 7, 7),
+      label: "Veranda",
+      cue: { icon: "floor-step", text: "1 to be delivered", compact: "1" },
+    },
+    table("T2", 25, 7),
+  ]);
+  const tile = button(map, "Window");
+  const tileBox = tile.getBoundingClientRect();
+  const name = tile.querySelector('[part="name"]')!;
+  const cue = tile.querySelector('[part="cue"]')!;
+  expect(cue.textContent?.trim()).toBe("1");
+  const range = document.createRange();
+  range.selectNodeContents(name);
+  for (const box of [...range.getClientRects(), cue.getBoundingClientRect()]) {
+    expect(box.left - tileBox.left).toBeGreaterThanOrEqual(11.9);
+    expect(tileBox.right - box.right).toBeGreaterThanOrEqual(11.9);
+  }
+  expect(tile.getAttribute("aria-label")).toContain("Veranda, 1 to be delivered");
+});
+
 it("keeps the full collection job when three lines fit inside the table", async () => {
   await page.viewport(390, 700);
   const cue = { icon: "floor-ready", text: "2" } as const;
