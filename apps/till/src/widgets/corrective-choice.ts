@@ -16,6 +16,7 @@ import "@waitron/ui/src/components/wt-input.js";
 import "@waitron/ui/src/components/wt-form-actions.js";
 import { trackDialog } from "./track-dialog.js";
 import { t } from "../i18n/t.js";
+import { byDefaultThenName } from "../state/printer-order.js";
 import type {
   CorrectiveChoice,
   CorrectiveDelivery,
@@ -361,14 +362,18 @@ export class TillCorrectiveSheet extends LitElement {
     );
   }
   #options() {
+    const way = this.choice.default;
+    const defaultId = way === null || way.medium === "email" ? null : way.printerId;
     return [
-      ...this.choice.printers.map((printer) => ({
-        value: `print:${printer.id}`,
-        label: (printer.kind === "a4"
-          ? t("invoice.delivery_a4_on")
-          : t("give_back.corrective_receipt_on")
-        ).replace("{printer}", () => printer.name),
-      })),
+      ...byDefaultThenName(this.choice.printers, (printer) => printer.id === defaultId).map(
+        (printer) => ({
+          value: `print:${printer.id}`,
+          label: (printer.kind === "a4"
+            ? t("invoice.delivery_a4_on")
+            : t("give_back.corrective_receipt_on")
+          ).replace("{printer}", () => printer.name),
+        }),
+      ),
       ...(this.choice.emailAvailable
         ? [{ value: "email", label: t("invoice.delivery_email") }]
         : []),

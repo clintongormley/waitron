@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { LitElement } from "lit";
 import { page, userEvent } from "vitest/browser";
 import type { WtCombobox } from "@waitron/ui";
-import { cleanupWidgets, mountWidget, tokenColour } from "./test-helpers.js";
+import { cleanupWidgets, mountWidget, shownOptions, tokenColour } from "./test-helpers.js";
 import { setLocale, t } from "../i18n/t.js";
 import { payNotice, payNoticeStyles } from "./pay-equipment.js";
 import type { TillPayEquipment } from "./pay-equipment.js";
@@ -244,6 +244,22 @@ describe("till-pay-equipment", () => {
       expect(printer.placeholder).toBe("Elige una impresora");
       expect(printer.value).toBe("p1");
       expect(printer.options.map((each) => each.label)).toEqual(["Barra", "Terraza"]);
+    });
+
+    it("lists the receipt printers with the default first, then the others by name", async () => {
+      const [caja, zeta, beta, alvaro] = ["Caja", "Zeta", "beta", "Álvaro"].map((name) =>
+        item(name, name),
+      );
+      const el = await mount({
+        open: true,
+        equipment: equipment(byDefault(zeta!, [caja!, zeta!, beta!, alvaro!])),
+      });
+      expect(await shownOptions(box(el, "receiptPrinterId")!)).toEqual([
+        "Zeta",
+        "Álvaro",
+        "beta",
+        "Caja",
+      ]);
     });
 
     it("marks the reader required only while a card is the method", async () => {

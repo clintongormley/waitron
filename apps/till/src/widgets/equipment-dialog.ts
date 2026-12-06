@@ -26,6 +26,7 @@ import type {
   RoleEquipment,
 } from "../api/device-session-api.js";
 import type { CapabilityFlag } from "../layout.js";
+import { roleChoices } from "../state/printer-order.js";
 
 interface NfcRecord {
   recordType: string;
@@ -472,7 +473,7 @@ export class TillEquipmentDialog extends LitElement {
     const label = t(`equipment.${row.role}`);
     const options: ComboboxOption[] = [
       inheritEquipmentOption(equipment),
-      ...equipment.choices.map((choice) => ({ value: choice.id, label: optionLabel(choice) })),
+      ...roleChoices(equipment).map((choice) => ({ value: choice.id, label: optionLabel(choice) })),
     ];
     // A choice the device may not newly make (switched off, off the list) stays shown as chosen.
     const chosen = equipment.chosen;
@@ -500,6 +501,7 @@ export class TillEquipmentDialog extends LitElement {
           search="auto"
           hide-label
           label=${label}
+          ?preserve-order=${row.role !== "card_terminal"}
           inherited-suffix=${t("inherit.suffix")}
           searchPlaceholder=${t("form.combobox_search")}
           noResultsLabel=${t("form.combobox_no_results")}

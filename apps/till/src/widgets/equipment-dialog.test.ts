@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { page } from "vitest/browser";
 import { chooseOption } from "@waitron/ui/src/test-helpers.js";
 import type { WtCombobox } from "@waitron/ui";
-import { cleanupWidgets, mountWidget } from "./test-helpers.js";
+import { cleanupWidgets, mountWidget, shownOptions } from "./test-helpers.js";
 import { setLocale, t } from "../i18n/t.js";
 import { codeMessage } from "../i18n/codes.js";
 import "./equipment-dialog.js";
@@ -231,6 +231,25 @@ describe("till-equipment-dialog", () => {
     expect(receipt.value).toBe("P1");
   });
 
+  it("lists a printer role's default first, then the others by name", async () => {
+    setLocale("es");
+    const [caja, zeta, beta, alvaro] = ["Caja", "Zeta", "beta", "Álvaro"].map((name) =>
+      item(name, name),
+    );
+    const el = await mountDialog({
+      equipment: equipment({
+        payment_slip: onDefault("payment_slip", zeta!, [caja!, zeta!, beta!, alvaro!]),
+      }),
+    });
+    expect(await shownOptions(combobox(el, "paymentSlipPrinterId")!)).toEqual([
+      "Heredar: Zeta",
+      "Zeta",
+      "Álvaro",
+      "beta",
+      "Caja",
+    ]);
+  });
+
   it("shows None until this device holds the profile's portable printer", async () => {
     const el = await mountDialog({
       equipment: equipment({ receipt: onDefault("receipt", PP, [PP], null) }),
@@ -250,10 +269,10 @@ describe("till-equipment-dialog", () => {
 
     expect(optionLabels(combobox(el, "paymentSlipPrinterId")!)).toEqual([
       "Inherit: None",
-      "Bar printer",
       t("equipment.option_held")
         .replace("{item}", "Portable printer")
         .replace("{device}", "Bar till"),
+      "Bar printer",
     ]);
     expect(resolvedText(el, "payment_slip")).toBeUndefined();
     expect(contextText(el, "payment_slip")).toBe(

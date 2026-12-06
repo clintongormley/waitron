@@ -263,6 +263,47 @@ describe("till-invoice-details-screen's printer list", () => {
     expect(printerField(el).preserveOrder).toBe(true);
   });
 
+  it("lists each group's own printers first, then the others by name", async () => {
+    setLocale("es");
+    const printer = (
+      name: string,
+      kind: "a4" | "receipt",
+      own: "invoice" | "receipt" | null = null,
+    ) => ({ id: `${kind}-${name}`, name, kind, own });
+    const el = await mount({
+      deliveryOptions: {
+        ...listed,
+        printers: [
+          printer("Caja", "a4"),
+          printer("Zeta", "a4", "invoice"),
+          printer("beta", "a4"),
+          printer("Álvaro", "a4"),
+          printer("Caja", "receipt"),
+          printer("Zeta", "receipt", "receipt"),
+          printer("Yate", "receipt", "invoice"),
+          printer("beta", "receipt"),
+          printer("Álvaro", "receipt"),
+        ],
+      },
+    });
+    expect(await openList(el)).toEqual([
+      {
+        heading: t("invoice.printers_a4"),
+        rows: [["Zeta", t("invoice.own_printer")], ["Álvaro"], ["beta"], ["Caja"]],
+      },
+      {
+        heading: t("invoice.printers_receipt"),
+        rows: [
+          ["Yate", t("invoice.own_printer")],
+          ["Zeta", t("invoice.own_receipt_printer")],
+          ["Álvaro"],
+          ["beta"],
+          ["Caja"],
+        ],
+      },
+    ]);
+  });
+
   it.each([
     [390, 844],
     [1024, 768],

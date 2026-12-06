@@ -5,26 +5,28 @@ import type {
   InvoicePrinterChoice,
 } from "../api/invoice-delivery-api.js";
 import type { InvoicePrinterOption } from "../widgets/invoice-details-fields.js";
+import { byDefaultThenName } from "./printer-order.js";
 
 /** The Printer row of the device's own A4 invoice printer. */
 export const OWN_A4 = "a4";
 
-/** The A4 printers offered: its own invoice printer first, then the others in the server's order. */
+/** The A4 printers offered: its own invoice printer first, then the others by name. */
 export function a4Printers(options: InvoiceDeliveryOptions | null): InvoicePrinterChoice[] {
   const printers = (options?.printers ?? []).filter((printer) => printer.kind === "a4");
-  return [
-    ...printers.filter((printer) => printer.own === "invoice"),
-    ...printers.filter((printer) => printer.own !== "invoice"),
-  ];
+  return byDefaultThenName(printers, (printer) => printer.own === "invoice");
 }
 
 /** The receipt printers offered: its own invoice printer, its own receipt printer, then the
- * others in the server's order. */
+ * others by name. */
 export function receiptPrinters(options: InvoiceDeliveryOptions | null): InvoicePrinterChoice[] {
   const printers = (options?.printers ?? []).filter((printer) => printer.kind === "receipt");
-  return (["invoice", "receipt", null] as const).flatMap((own) =>
-    printers.filter((printer) => printer.own === own),
-  );
+  return [
+    ...printers.filter((printer) => printer.own === "invoice"),
+    ...byDefaultThenName(
+      printers.filter((printer) => printer.own !== "invoice"),
+      (printer) => printer.own === "receipt",
+    ),
+  ];
 }
 
 /** Receipt paper without a printer named: listed only when none of its own is offered by name. */

@@ -3,7 +3,13 @@ import { page, userEvent } from "vitest/browser";
 import type { WtCombobox, WtRowActions } from "@waitron/ui";
 import { actionSheetPart, chooseOption } from "@waitron/ui/src/test-helpers.js";
 import { cameraShowing } from "@waitron/ui/test/qr-camera.js";
-import { cleanupWidgets, loadPhoneFont, mountWidget, PHONE_FONT } from "./test-helpers.js";
+import {
+  cleanupWidgets,
+  loadPhoneFont,
+  mountWidget,
+  PHONE_FONT,
+  shownOptions,
+} from "./test-helpers.js";
 import { setLocale, t } from "../i18n/t.js";
 import "./device-sheet.js";
 import type { DeviceSheetPick, TillDeviceSheet } from "./device-sheet.js";
@@ -129,6 +135,29 @@ describe("till-device-sheet", () => {
       expect(isOpen(el)).toBe(false);
       vi.restoreAllMocks();
     }
+  });
+
+  it("lists a printer role's default first, then the others by name", async () => {
+    setLocale("es");
+    const [caja, zeta, beta, alvaro] = ["Caja", "Zeta", "beta", "Álvaro"].map((name) =>
+      equipmentItem(name, name),
+    );
+    const slip = {
+      ...roleOf("payment_slip", null, [caja!, zeta!, beta!, alvaro!]),
+      default: zeta!,
+    };
+    const base = equipment();
+    const { el } = await mountSheet({
+      equipment: {
+        roles: base.roles.map((role) => (role.role === "payment_slip" ? slip : role)),
+      },
+    });
+    expect(await shownOptions(box(el, "paymentSlipPrinterId"))).toEqual([
+      "Zeta",
+      "Álvaro",
+      "beta",
+      "Caja",
+    ]);
   });
 
   it("keeps the upright camera gap and lets Done scroll into the sideways panel", async () => {

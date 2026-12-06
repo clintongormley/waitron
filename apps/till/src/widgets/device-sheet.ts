@@ -28,6 +28,7 @@ import type {
 import type { CapabilityFlag } from "../layout.js";
 import type { EquipmentCode } from "../state/equipment-nfc.js";
 import { type FixedReader, payPrinterOf, payReaderOf } from "../state/pay-equipment.js";
+import { roleChoices } from "../state/printer-order.js";
 
 registerIcons({
   ...DROPDOWN_ICONS,
@@ -352,7 +353,7 @@ export class TillDeviceSheet extends LitElement {
     const shown = this.#shown(role);
     const saving = this.saving?.role === row.role ? this.saving : null;
     const value = saving?.id ?? shown?.id ?? "";
-    const options: ComboboxOption[] = role.choices.map((choice) => ({
+    const options: ComboboxOption[] = roleChoices(role).map((choice) => ({
       value: choice.id,
       label: optionLabel(choice),
       ...(choice.busy ? { disabled: true } : {}),
@@ -418,7 +419,7 @@ export class TillDeviceSheet extends LitElement {
         search="never"
         label=${label}
         placeholder=${placeholder}
-        ?preserve-order=${invoice}
+        ?preserve-order=${role !== "card_terminal"}
         ?stay-in-box=${invoice}
         ?disabled=${this.disabled}
         ?highlight=${this.highlighted.has(role)}
