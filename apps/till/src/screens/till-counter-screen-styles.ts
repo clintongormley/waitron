@@ -146,11 +146,6 @@ export const counterScreenStyles = [
       font-weight: var(--wt-font-weight-bold);
     }
 
-    .width-probe {
-      height: 0;
-      margin-inline: var(--wt-wide-probe-inset, 0px);
-    }
-
     :host([wide]) .body.grid-body {
       padding: 0;
     }

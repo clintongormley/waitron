@@ -5,7 +5,13 @@ import type { WtButton, WtStepSheet } from "@waitron/ui";
 import { DraftStore } from "../state/draft-sync.js";
 import { setLocale } from "../i18n/t.js";
 import type { TillBasket } from "../widgets/basket.js";
-import { cleanupWidgets, tokenColour, pressTick, focusTick } from "../widgets/test-helpers.js";
+import {
+  cleanupWidgets,
+  tokenColour,
+  pressTick,
+  focusTick,
+  resizeTestWindow,
+} from "../widgets/test-helpers.js";
 import {
   beer,
   flan,
@@ -457,6 +463,7 @@ describe("New order: compact rows", () => {
 
   async function wide(over: Parameters<typeof mount>[0] = {}) {
     const mounted = await mount(over);
+    await resizeTestWindow(1280);
     mounted.el.style.width = "1280px";
     await resized(mounted.el);
     return mounted;
@@ -1124,6 +1131,7 @@ describe("New order: course headings", () => {
 
   it("puts dishes moved to + New course after every other course, held, and sends them as the pills say with their own course", async () => {
     const { el, host } = await mount({ courses });
+    await resizeTestWindow(1280);
     host.style.width = "1280px";
     await resized(el);
     const draft = store(el);

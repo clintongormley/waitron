@@ -1,4 +1,5 @@
 import { expect, vi } from "vitest";
+import { resizeTestWindow } from "../widgets/test-helpers.js";
 import { DraftStore } from "../state/draft-sync.js";
 import type { TillBasket } from "../widgets/basket.js";
 import { current, groups, now } from "./till-table-order-screen.current-orders.test-helpers.js";
@@ -23,6 +24,7 @@ export async function open(width = "1280px") {
     },
   ]);
   const { el, host } = await mount({ draftStore: draft, currentOrders: current(), groups, now });
+  if (width !== "") await resizeTestWindow(parseInt(width, 10));
   el.style.width = width;
   await resized(el);
   await baskets(el);

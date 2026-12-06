@@ -5,7 +5,7 @@ import { DraftStore } from "../state/draft-sync.js";
 import type { TillBasket } from "../widgets/basket.js";
 import type { TillProductInfo } from "../widgets/product-info.js";
 import "../widgets/product-info.js";
-import { cleanupWidgets, mountWidget } from "../widgets/test-helpers.js";
+import { cleanupWidgets, mountWidget, resizeTestWindow } from "../widgets/test-helpers.js";
 import { allergenLabel } from "../i18n/allergen-names.js";
 import { en, es } from "../i18n/strings.js";
 import { fill, setLocale } from "../i18n/t.js";
@@ -41,6 +41,7 @@ async function open(products: TillProduct[]) {
     products.map((product) => ({ product, quantity: "1", place: { kind: "fire" as const } })),
   );
   const { el } = await mount({ draftStore: draft });
+  await resizeTestWindow(1280);
   el.style.width = "1280px";
   await resized(el);
   await settled(el);

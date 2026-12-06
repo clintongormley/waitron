@@ -4,6 +4,7 @@ import {
   expectNoA11yViolations,
   mountWidget,
   pickerCancel,
+  resizeTestWindow,
 } from "../widgets/test-helpers.js";
 import { setLocale } from "../i18n/t.js";
 import { DraftStore } from "../state/draft-sync.js";
@@ -24,7 +25,8 @@ afterEach(cleanupWidgets);
 describe.each(["light", "dark"] as const)(
   "till-table-order-screen a11y: a draft line that cannot be sold now (%s theme)",
   (theme) => {
-    async function flaggedDraft(width: string) {
+    async function flaggedDraft(width: number) {
+      await resizeTestWindow(width);
       const draftStore = new DraftStore();
       draftStore.loadFrom(draftStore.id, [
         { product: beer, quantity: "2", unavailableOnServer: true },
@@ -42,7 +44,7 @@ describe.each(["light", "dark"] as const)(
         },
         theme,
       );
-      mounted.host.style.width = width;
+      mounted.host.style.width = `${width}px`;
       await resized(mounted.el);
       await settled(mounted.el);
       return mounted;
@@ -64,7 +66,7 @@ describe.each(["light", "dark"] as const)(
     }
 
     it("has no violations beside browsing, with Remove and Keep in each flagged row's panel", async () => {
-      const { el, host } = await flaggedDraft("1280px");
+      const { el, host } = await flaggedDraft(1280);
       const picker = await openDraftLine(el, 0);
       mustShow(el, '[data-flag-remove="0"]');
       await expectNoA11yViolations(host);
@@ -76,7 +78,7 @@ describe.each(["light", "dark"] as const)(
     });
 
     it("has no violations on Order at phone width, once a line is kept", async () => {
-      const { el, host } = await flaggedDraft("390px");
+      const { el, host } = await flaggedDraft(390);
       await showView(el, "order", { scripted: true });
       await settled(el);
       const picker = await openDraftLine(el, 0);
@@ -92,7 +94,7 @@ describe.each(["light", "dark"] as const)(
     });
 
     it("has no violations after direct Send leaves named warnings in the order", async () => {
-      const { el, host } = await flaggedDraft("1280px");
+      const { el, host } = await flaggedDraft(1280);
       el.shadowRoot!.querySelector<HTMLElement>('[data-draft-action="send-all"]')!.click();
       await settled(el);
       mustShow(el, "[data-flag-warning]");

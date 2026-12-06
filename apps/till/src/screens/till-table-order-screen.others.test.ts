@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { userEvent } from "vitest/browser";
-import { cleanupWidgets } from "../widgets/test-helpers.js";
+import { cleanupWidgets, resizeTestWindow } from "../widgets/test-helpers.js";
 import { fill, setLocale, t } from "../i18n/t.js";
 import type { OrderLine } from "../state/working-order.js";
 import type { OtherDraft, TillTableOrderScreen } from "./till-table-order-screen.js";
@@ -78,6 +78,7 @@ const closing = (el: TillTableOrderScreen) =>
 /** A screen wide enough to show the draft beside browsing. */
 async function wide(over: Partial<TillTableOrderScreen> = {}) {
   const mounted = await mount(over);
+  await resizeTestWindow(1280);
   mounted.host.style.width = "1280px";
   await resized(mounted.el);
   return mounted;

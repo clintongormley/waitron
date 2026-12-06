@@ -1,3 +1,4 @@
+import { resizeTestWindow } from "../widgets/test-helpers.js";
 import { expect } from "vitest";
 import { userEvent } from "vitest/browser";
 import type { WtDialog, WtRowActions } from "@waitron/ui";
@@ -7,7 +8,7 @@ import { resized, showView } from "./till-table-order-screen.test-helpers.js";
 import { openSentDetails } from "../../test/open-sent-row.js";
 
 export async function sentPanelFor(screen: TillTableOrderScreen): Promise<TillSentOrders> {
-  screen.style.width = "1280px";
+  await resizeTestWindow(1280);
   await resized(screen);
   const panel = screen.shadowRoot!.querySelector<TillSentOrders>("till-sent-orders")!;
   await panel.updateComplete;

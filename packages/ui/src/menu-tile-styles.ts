@@ -19,6 +19,9 @@ export const menuNamePhoneSize: CSSResult = css`calc((3 * var(--wt-font-size-md)
  * it. A media condition cannot read a custom property. */
 export const MENU_WIDE_SCREEN = "(width >= 720px)";
 
+export const menuTileHeight = css`calc(var(--wt-tap-min) + var(--wt-space-6))`;
+export const menuWideTileHeight = css`calc(2 * var(--wt-tap-min) - var(--wt-space-1))`;
+
 /**
  * The menu's tiles as the till draws them, shared with the dashboard's Device home preview. A tile is a `.tile` (a `wt-button`, or a `div` where it is not a
  * control) holding a `.label`; `[data-painted]` fills it from `--tile-fill` and `--tile-ink`. The
@@ -37,7 +40,7 @@ export const menuTileStyles: CSSResult = css`
     --count-ring: var(--wt-menu-count-ring-width);
     padding-block-start: calc(var(--count-outside) + var(--count-ring));
     padding-inline-end: calc(var(--count-outside) + var(--count-ring));
-    --menu-tile-height: calc(var(--wt-tap-min) + var(--wt-space-6));
+    --menu-tile-height: ${menuTileHeight};
     /* The till's side-by-side tiles are narrower than drawn, where 15 px would cut a name a tile
        showing a count holds whole. */
     --menu-name-size: ${menuNamePhoneSize};
@@ -49,7 +52,7 @@ export const menuTileStyles: CSSResult = css`
 
   @media ${unsafeCSS(MENU_WIDE_SCREEN)} {
     .grid {
-      --menu-tile-height: calc(2 * var(--wt-tap-min) - var(--wt-space-1));
+      --menu-tile-height: ${menuWideTileHeight};
       --menu-name-size: var(--wt-font-size-md);
     }
 

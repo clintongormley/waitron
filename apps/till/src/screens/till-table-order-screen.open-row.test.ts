@@ -4,7 +4,13 @@ import type { WtStepper } from "@waitron/ui";
 import { DraftStore, DraftSync } from "../state/draft-sync.js";
 import type { TillBasket } from "../widgets/basket.js";
 import type { TillModifierPicker } from "../widgets/modifier-picker.js";
-import { cleanupWidgets, draftServer, pickerCancel, pressTick } from "../widgets/test-helpers.js";
+import {
+  cleanupWidgets,
+  draftServer,
+  pickerCancel,
+  pressTick,
+  resizeTestWindow,
+} from "../widgets/test-helpers.js";
 import { en, es } from "../i18n/strings.js";
 import { currentLocale, fill, setLocale, t } from "../i18n/t.js";
 import { formatMoney } from "@waitron/shared";
@@ -45,6 +51,7 @@ async function open(lines: OrderLine[] = [], tablePayFirst = false) {
         ],
   );
   const { el } = await mount({ draftStore: draft, tablePayFirst });
+  await resizeTestWindow(1280);
   el.style.width = "1280px";
   await resized(el);
   await settled(el);
@@ -264,6 +271,7 @@ it("a step pressed while the draft is saving reaches the server in the next save
   sync.store.addProduct(beer, "2");
   await vi.waitFor(() => expect(server.saveDraft).toHaveBeenCalledOnce());
   const { el } = await mount({ draftStore: sync.store });
+  await resizeTestWindow(1280);
   el.style.width = "1280px";
   await resized(el);
   await settled(el);
@@ -512,6 +520,7 @@ describe("opening a row near the window's foot", () => {
       menus: menuOf(many),
       draftStore: draft,
     });
+    await resizeTestWindow(width);
     host.style.width = `${width}px`;
     host.style.height = `${height}px`;
     host.style.overflowY = "auto";
@@ -564,7 +573,7 @@ describe("opening a row near the window's foot", () => {
     "at %i × %i the opened box's foot, Note included, stops a space above the bar, or side by side the order's bottom",
     async (width, height) => {
       const { el, host } = await inWindow(width, height);
-      expect(el.wide).toBe(width >= 720);
+      expect(el.wide).toBe(width >= 800);
       const scroller = orderScroller(el, host);
       const index = 8;
       await lastShowing(el, host, index);
@@ -588,7 +597,7 @@ describe("opening a row near the window's foot", () => {
     async (width, height) => {
       setLocale("es");
       const { el, host } = await inWindow(width, height);
-      expect(el.wide).toBe(width >= 720);
+      expect(el.wide).toBe(width >= 800);
       const scroller = orderScroller(el, host);
       if (el.wide)
         expect(orderPane(el).getBoundingClientRect().height).toBeGreaterThanOrEqual(
@@ -640,7 +649,7 @@ describe("opening a row near the window's foot", () => {
       expect(docked).not.toBeNull();
       expect(docked!.querySelector("[data-selection-foot]")).toBeNull();
       const scroller = orderScroller(el, host);
-      expect(scroller === host).toBe(toWidth < 720);
+      expect(scroller === host).toBe(toWidth < 800);
       scroller.scrollTop = 0;
       await scrollSettled(scroller);
       await lastShowing(el, host, 8);

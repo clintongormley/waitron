@@ -7,8 +7,6 @@ import { LANDSCAPE_PHONE } from "../widgets/chooser-styles.js";
 import type { TillCounterScreen } from "./till-counter-screen.js";
 import type { TillTableOrderScreen } from "./till-table-order-screen.js";
 
-export const DRAFT_SIDE_BY_SIDE_MIN_WIDTH = 720;
-
 export const dockedPayPanelStyles = css`
   wt-dialog[data-pay-docked][full-screen]::part(body) {
     border-inline-start: var(--wt-field-line-width) solid

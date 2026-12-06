@@ -60,7 +60,7 @@ describe("till-table-order-screen: last-added saved-line identity", () => {
         original.draftLineId = "weighed-line";
         original.product = { ...original.product, name: "Jamón 1.5, 2 small" };
         // Side by side the table draws no Last added; the store still follows the saved line.
-        const drawn = width < 720;
+        const drawn = width < 800;
         expect(bar(el)?.checkVisibility() ?? false).toBe(drawn);
         const replacement = structuredClone(original);
 

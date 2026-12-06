@@ -4,7 +4,7 @@ import { afterEach, beforeEach, expect, it } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import { setLocale } from "../i18n/t.js";
 import type { TillSentOrders } from "../widgets/sent-orders.js";
-import { cleanupWidgets } from "../widgets/test-helpers.js";
+import { cleanupWidgets, resizeTestWindow } from "../widgets/test-helpers.js";
 import type { TabLine } from "../api/kitchen-api.js";
 import {
   beer,
@@ -54,8 +54,9 @@ function collect(el: TillTableOrderScreen, type: string) {
   el.addEventListener(type, (event) => events.push(event as CustomEvent));
   return events;
 }
-async function sent(over: Partial<TillTableOrderScreen> & {} = {}) {
+async function sent(over: Partial<TillTableOrderScreen> = {}, windowWidth = 1280) {
   const mounted = await mount({ currentOrders: current(), groups, now, ...over });
+  await resizeTestWindow(windowWidth);
   mounted.el.style.width = "1280px";
   await resized(mounted.el);
   await panel(mounted.el).updateComplete;
@@ -117,7 +118,7 @@ it("opens a sent dish’s More sheet over the order on a wide till and a phone",
   const previous = [innerWidth, innerHeight] as const;
   try {
     await page.viewport(1920, 1080);
-    const { el } = await sent();
+    const { el } = await sent({}, 1920);
     el.style.width = "100%";
     await resized(el);
     const openSheet = async () =>
@@ -160,6 +161,7 @@ it.each([1280, 844])(
   "at %ipx beside the menu, gives the sent section and the stuck selection foot one left edge at the divider",
   async (width) => {
     const { el } = await sent();
+    await resizeTestWindow(width);
     el.style.width = `${width}px`;
     await resized(el);
     el.draftStore!.addProduct(beer, "1");
@@ -182,6 +184,7 @@ it.each([1280, 390])(
   "at %ipx leaves the page's space below the sent part before the New order heading",
   async (width) => {
     const { el } = await sent();
+    await resizeTestWindow(width);
     el.style.width = `${width}px`;
     el.style.setProperty("--wt-space-3", "20px");
     await resized(el);
@@ -213,6 +216,7 @@ it("the draft already counts 330 ml as one item while keeping its quantity", asy
   };
   const { el } = await sent({ products: [drink] });
   el.style.width = "390px";
+  await resizeTestWindow(390);
   await resized(el);
   el.draftStore!.addProduct(drink, "330");
   await el.updateComplete;
@@ -649,6 +653,7 @@ it("closing a sent dish's window after the screen narrows gives focus to the men
   await el.updateComplete;
   expect(find(el, "[data-sent-line-dialog]").hasAttribute("open")).toBe(true);
   el.style.width = "390px";
+  await resizeTestWindow(390);
   await resized(el);
   await showView(el, "menu", { scripted: true });
   expect(find(el, "[data-draft-pane]").checkVisibility()).toBe(false);

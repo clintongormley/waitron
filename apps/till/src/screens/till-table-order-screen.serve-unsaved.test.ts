@@ -5,7 +5,7 @@ import { LitElement, html } from "lit";
 import { LeaveController } from "@waitron/ui";
 import type { WtDialog } from "@waitron/ui";
 import type { TillSentOrders } from "../widgets/sent-orders.js";
-import { cleanupWidgets, mountWidget } from "../widgets/test-helpers.js";
+import { cleanupWidgets, mountWidget, resizeTestWindow } from "../widgets/test-helpers.js";
 import { setLocale, t } from "../i18n/t.js";
 import "./till-table-order-screen.js";
 import type { TillTableOrderScreen } from "./till-table-order-screen.js";
@@ -53,6 +53,7 @@ async function mount() {
   const { el: app } = await mountWidget<ServeLeaveApp>("serve-leave-test-app", {});
   const screen = app.shadowRoot!.querySelector<TillTableOrderScreen>("till-table-order-screen")!;
   await screen.updateComplete;
+  await resizeTestWindow(1280);
   screen.style.width = "1280px";
   await resized(screen);
   await openServing(screen);

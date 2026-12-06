@@ -3,7 +3,7 @@ import { userEvent } from "vitest/browser";
 import type { WtRowActions } from "@waitron/ui";
 import { setLocale } from "../i18n/t.js";
 import type { TillSentOrders } from "../widgets/sent-orders.js";
-import { cleanupWidgets } from "../widgets/test-helpers.js";
+import { cleanupWidgets, resizeTestWindow } from "../widgets/test-helpers.js";
 import { current, groups, now } from "./till-table-order-screen.current-orders.test-helpers.js";
 import { mount, resized, showView } from "./till-table-order-screen.test-helpers.js";
 import { openPartyMenu } from "./till-table-order-screen.bill-switcher.test-helpers.js";
@@ -15,6 +15,7 @@ it.each([390, 1280])(
   "reorders from Sent alone at %s px, including when the table menu opens",
   async (width) => {
     const { el } = await mount({ orderId: "wo-4", groups, currentOrders: current(), now });
+    await resizeTestWindow(width);
     el.style.width = `${width}px`;
     await resized(el);
     await showView(el, "order", { ifShown: true });

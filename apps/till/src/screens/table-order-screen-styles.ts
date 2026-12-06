@@ -89,10 +89,6 @@ export const tableOrderScreenStyles = css`
     isolation: isolate;
   }
 
-  .width-probe {
-    height: 0;
-  }
-
   .screen-head {
     display: contents;
   }

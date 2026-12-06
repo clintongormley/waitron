@@ -26,6 +26,7 @@ import {
   servedMenus,
   quantityButton,
   pressTick,
+  resizeTestWindow,
 } from "../widgets/test-helpers.js";
 import "./till-table-order-screen.js";
 import type { SubmitDraftDetail, TillTableOrderScreen } from "./till-table-order-screen.js";
@@ -608,6 +609,7 @@ describe.each(["light", "dark"] as const)("till-table-order-screen a11y (%s them
         },
       ]);
       el.draftStore = draft;
+      await resizeTestWindow(1280);
       el.style.width = "1280px";
       await resized(el);
       await pressTick(el.shadowRoot!.querySelector<HTMLElement>('[data-draft-select="0"]')!);

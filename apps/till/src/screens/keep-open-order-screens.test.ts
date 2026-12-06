@@ -4,7 +4,7 @@ import type { MenuState } from "../api/client.js";
 import { es } from "../i18n/strings.js";
 import { currentLocale, setLocale } from "../i18n/t.js";
 import { WorkingOrderStore } from "../state/working-order.js";
-import { cleanupWidgets, mountWidget } from "../widgets/test-helpers.js";
+import { cleanupWidgets, mountWidget, resizeTestWindow } from "../widgets/test-helpers.js";
 import { TillCounterScreen } from "./till-counter-screen.js";
 import { TillTableOrderScreen } from "./till-table-order-screen.js";
 import { resized } from "./till-table-order-screen.test-helpers.js";
@@ -57,7 +57,7 @@ for (const kind of ["counter", "table"] as const) {
       { language: "es-ES", want: es["service.open_until"].replace("{time}", "14:00") },
     ])("shows the period line as status text: $want", async ({ language, want }) => {
       setLocale(language);
-      const { el, host } = await mount({
+      const { el } = await mount({
         open: true,
         zoneOpen: true,
         periodName: "Lunch",
@@ -69,7 +69,7 @@ for (const kind of ["counter", "table"] as const) {
         // A narrow table's menu sheet draws no open period; side by side shows it.
         expect(el.shadowRoot!.querySelector("[data-menu-sheet]")).not.toBeNull();
         expect(el.shadowRoot!.querySelector("[data-service-period]")).toBeNull();
-        host.style.width = "1280px";
+        await resizeTestWindow(1280);
         await resized(el as TillTableOrderScreen);
       }
       const line = el.shadowRoot!.querySelector("[data-service-period]")!;

@@ -1,5 +1,9 @@
 import { afterEach, beforeEach, expect, it } from "vitest";
-import { cleanupWidgets, expectNoA11yViolations } from "../widgets/test-helpers.js";
+import {
+  cleanupWidgets,
+  expectNoA11yViolations,
+  resizeTestWindow,
+} from "../widgets/test-helpers.js";
 import { userEvent } from "vitest/browser";
 import { sentPanelFor } from "./till-table-order-screen.sent.test-helpers.js";
 import { openSentDetails } from "../../test/open-sent-row.js";
@@ -57,6 +61,7 @@ const kitchen: Station = {
 
 async function draft(stations: Station[], makeAt?: string) {
   const { el } = await mount({ stations });
+  await resizeTestWindow(1280);
   el.parentElement!.style.width = "1280px";
   await resized(el);
   store(el).loadFrom(store(el).id, [

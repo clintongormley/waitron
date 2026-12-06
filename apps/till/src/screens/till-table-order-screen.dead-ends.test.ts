@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { userEvent } from "vitest/browser";
-import { cleanupWidgets } from "../widgets/test-helpers.js";
+import { cleanupWidgets, resizeTestWindow } from "../widgets/test-helpers.js";
 import { setLocale } from "../i18n/t.js";
 import type { DeadEndAnswer } from "../api/drafts-api.js";
 import type { OrderLine } from "../state/working-order.js";
@@ -63,6 +63,7 @@ function checkSaved(el: TillTableOrderScreen) {
 }
 async function saved(lines: OrderLine[]) {
   const { el } = await mount();
+  await resizeTestWindow(1280);
   el.parentElement!.style.width = "1280px";
   await resized(el);
   store(el).loadFrom(store(el).id, lines);

@@ -9,10 +9,14 @@ export class MediaQueryController implements ReactiveController {
   #list?: MediaQueryList;
   readonly #onChange = (event: MediaQueryListEvent) => {
     this.matches = event.matches;
-    this.#host.requestUpdate();
+    this.changed(event.matches);
   };
 
-  constructor(host: ReactiveControllerHost, query: string) {
+  constructor(
+    host: ReactiveControllerHost,
+    query: string,
+    private readonly changed: (matches: boolean) => void = () => host.requestUpdate(),
+  ) {
     this.#host = host;
     this.#query = query;
     host.addController(this);

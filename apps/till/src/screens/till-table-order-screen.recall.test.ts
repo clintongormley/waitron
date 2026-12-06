@@ -11,7 +11,7 @@ import { setLocale } from "../i18n/t.js";
 import type { TillBasket } from "../widgets/basket.js";
 import type { TillModifierPicker } from "../widgets/modifier-picker.js";
 import type { TillSentOrders } from "../widgets/sent-orders.js";
-import { cleanupWidgets } from "../widgets/test-helpers.js";
+import { cleanupWidgets, resizeTestWindow } from "../widgets/test-helpers.js";
 import { flan, mount, resized, showView } from "./till-table-order-screen.test-helpers.js";
 import {
   current,
@@ -24,7 +24,7 @@ import {
 } from "./till-table-order-screen.current-orders.test-helpers.js";
 import "./till-table-order-screen.js";
 import type { TillTableOrderScreen } from "./till-table-order-screen.js";
-import { openSentDetails, openSentRow, sentRowButton } from "../../test/open-sent-row.js";
+import { openSentDetails, openSentRow } from "../../test/open-sent-row.js";
 
 beforeEach(() => setLocale("en"));
 afterEach(() => {
@@ -118,6 +118,7 @@ async function openFlan(over: Partial<TillTableOrderScreen> = {}) {
     lines: [flanLine(), cream],
     ...over,
   });
+  await resizeTestWindow(1280);
   el.style.width = "1280px";
   await resized(el);
   const panel = el.shadowRoot!.querySelector<TillSentOrders>("till-sent-orders")!;
@@ -594,10 +595,11 @@ it("keeps the sheet open while the app's command runs, and says there why the di
 
 it("keeps another row's ⋮ disabled while the app's command runs", async () => {
   const { el, panel } = await recallWhileBusy();
-  // A tap where the row is drawn, as a person's lands, whatever lies over it.
-  await userEvent.click(sentRowButton(panel, "l-croq"), { force: true });
-  await el.updateComplete;
-  await panel.updateComplete;
+  await userEvent.keyboard("{Escape}");
+  await expect
+    .poll(() => inSheet(panel, "[data-sent-more]")?.hasAttribute("data-open"))
+    .toBe(false);
+  expect(el.groupCommandBusy).toBe(true);
   const other = await openSentRow(panel, "l-croq");
   expect(other.querySelector("[data-sent-more]")?.hasAttribute("disabled")).toBe(true);
 });

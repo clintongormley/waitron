@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { cleanupWidgets, textRects } from "../widgets/test-helpers.js";
+import { cleanupWidgets, textRects, resizeTestWindow } from "../widgets/test-helpers.js";
 import { fill, setLocale, t } from "../i18n/t.js";
 import { en } from "../i18n/strings.js";
 import type { OrderLine } from "../state/working-order.js";
@@ -47,6 +47,7 @@ const standIn = (quantity: string): OrderLine => ({
 /** A 1280 px screen whose draft holds `lines`. */
 async function holding(lines: OrderLine[], over: Partial<TillTableOrderScreen> = {}) {
   const mounted = await mount(over);
+  await resizeTestWindow(1280);
   mounted.host.style.width = "1280px";
   await resized(mounted.el);
   store(mounted.el).loadFrom(store(mounted.el).id, lines);

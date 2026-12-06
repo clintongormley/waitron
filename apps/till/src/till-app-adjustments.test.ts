@@ -14,6 +14,7 @@ import {
   expectNoA11yViolations,
   panelBackButton,
   type DraftServer,
+  resizeTestWindow,
 } from "./widgets/test-helpers.js";
 import { TillApp } from "./till-app.js";
 import { DraftStore, TABLE_REQUEST_LIMIT_MS } from "./state/draft-sync.js";
@@ -2544,6 +2545,7 @@ describe("till-app: service cancellation consent", () => {
       });
       const { el } = await mountApp(methods);
       const order = await openTable4(el);
+      await resizeTestWindow(1280);
       order.style.width = "1280px";
       await new Promise((resolve) => requestAnimationFrame(resolve));
       await new Promise((resolve) => requestAnimationFrame(resolve));

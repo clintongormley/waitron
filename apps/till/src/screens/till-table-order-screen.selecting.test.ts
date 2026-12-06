@@ -739,8 +739,8 @@ it.each([
   "at %i × %i the Move to sheet is a panel over the order column above Move when the window is over 480 px wide, else a bottom sheet across the window",
   async (width, height, panel) => {
     await page.viewport(width, height);
-    const { el } = await open(width < 720 ? `${width}px` : undefined);
-    if (width < 720) await showView(el, "order", { ifShown: true });
+    const { el } = await open(width < 800 ? `${width}px` : undefined);
+    if (width < 800) await showView(el, "order", { ifShown: true });
     await baskets(el);
     await selectTwo(el);
     await userEvent.click(move(el));

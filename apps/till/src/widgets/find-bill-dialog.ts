@@ -26,17 +26,12 @@ import type { StringKey } from "../i18n/strings.js";
 import { codeMessage } from "../i18n/codes.js";
 import { trackDialog } from "./track-dialog.js";
 import { CashPayHost, cashCheck, cashPayStyles, cashRows, figureRowsStyles } from "./cash-pay.js";
-import { LANDSCAPE_PHONE, PHONE_WIDTH } from "./chooser-styles.js";
+import { LANDSCAPE_PHONE, PHONE_WIDTH, POS_WIDE } from "./chooser-styles.js";
 import { MediaQueryController } from "../state/media-query-controller.js";
 import { orderColumnWidth } from "../screens/order-column-styles.js";
-import {
-  DRAFT_SIDE_BY_SIDE_MIN_WIDTH,
-  dockedPayPanelStyles,
-} from "../screens/table-action-panel-placement.js";
+import { dockedPayPanelStyles } from "../screens/table-action-panel-placement.js";
 
-/** Where a table order shows its column beside the menu and docks Pay in it. The order measures
- * its own box against the same width, so it switches a few pixels wider than this. */
-const ORDER_COLUMN_BESIDE = `(min-width: ${DRAFT_SIDE_BY_SIDE_MIN_WIDTH}px) and (not (${LANDSCAPE_PHONE}))`;
+const ORDER_COLUMN_BESIDE = `${POS_WIDE} and (not (${LANDSCAPE_PHONE}))`;
 
 /** What the collection window closed to: a receipt to make a full invoice, or the pay-later window. */
 export type FindBillCloseDetail = { saleId: string } | { deferred: true };

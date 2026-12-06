@@ -4,7 +4,7 @@ import type { BillEditExpected } from "../api/order-types.js";
 import { DraftStore } from "../state/draft-sync.js";
 import { setLocale } from "../i18n/t.js";
 import type { TillBasket } from "../widgets/basket.js";
-import { cleanupWidgets, pressTick } from "../widgets/test-helpers.js";
+import { cleanupWidgets, pressTick, resizeTestWindow } from "../widgets/test-helpers.js";
 import { current, groups, now } from "./till-table-order-screen.current-orders.test-helpers.js";
 import { beer, flan, mount, resized } from "./till-table-order-screen.test-helpers.js";
 import type { TillTableOrderScreen } from "./till-table-order-screen.js";
@@ -50,6 +50,7 @@ async function open() {
     now,
     billEdit: { ...observation },
   });
+  await resizeTestWindow(1280);
   el.style.width = "1280px";
   await resized(el);
   return { el, draft };

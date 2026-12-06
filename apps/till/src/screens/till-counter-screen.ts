@@ -46,7 +46,9 @@ import { customItemTile } from "../widgets/menu-tiles.js";
 import "../widgets/basket.js";
 import { OpenDraftRow } from "../widgets/draft-row-open.js";
 import { counterScreenStyles } from "./till-counter-screen-styles.js";
-import { KeyboardBand, lastAddedRow, newRows, WideProbe } from "./order-columns.js";
+import { KeyboardBand, lastAddedRow, newRows } from "./order-columns.js";
+import { MediaQueryController } from "../state/media-query-controller.js";
+import { POS_WIDE } from "../widgets/chooser-styles.js";
 import "../widgets/last-added.js";
 import "../widgets/total.js";
 import { opensCounterPay } from "../widgets/tender-pay.js";
@@ -390,17 +392,18 @@ export class TillCounterScreen extends LitElement {
   readonly #notifyPaneResize = () => {
     if (!this.isConnected) return;
     this.#placeOrderPanels();
+    this.renderRoot.querySelector("till-basket")?.placeOrderPanels();
     this.dispatchEvent(new CustomEvent("order-pane-resized", { bubbles: true, composed: true }));
   };
 
   readonly #paneResize = new ResizeObserver(this.#notifyPaneResize);
 
-  readonly #wideProbe = new WideProbe(this, (wide) => this.#measure(wide));
+  readonly #wideWindow = new MediaQueryController(this, POS_WIDE, (wide) => this.#measure(wide));
 
   override connectedCallback(): void {
     super.connectedCallback();
     this.#paneResize.observe(this);
-    this.#wideProbe.measure();
+    this.#measure(this.#wideWindow.matches);
   }
 
   #measure(wide: boolean): void {
@@ -946,13 +949,7 @@ export class TillCounterScreen extends LitElement {
   readonly #backToCounter = () =>
     this.#emit("new-sale", { returnToCounter: () => this.returnToOverview() });
 
-  /** One probe across the queue and the sale, because {@link WideProbe} watches the first. */
   override render() {
-    return html`<div class="width-probe"></div>
-      ${this.#screen()}`;
-  }
-
-  #screen() {
     if (
       !this.paidPane &&
       this.counterFloor &&

@@ -7,7 +7,7 @@ import { DraftStore } from "../state/draft-sync.js";
 import { WorkingOrderStore } from "../state/working-order.js";
 import { setLocale } from "../i18n/t.js";
 import type { TillSentOrders } from "../widgets/sent-orders.js";
-import { cleanupWidgets } from "../widgets/test-helpers.js";
+import { cleanupWidgets, resizeTestWindow } from "../widgets/test-helpers.js";
 import { mount, resized } from "./till-table-order-screen.test-helpers.js";
 import { current, groups, now } from "./till-table-order-screen.current-orders.test-helpers.js";
 import type { TillTableOrderScreen } from "./till-table-order-screen.js";
@@ -68,6 +68,7 @@ function capture(el: TillTableOrderScreen, type: string) {
 }
 async function openLine(kind: "held" | "served", over: Partial<TillTableOrderScreen> = {}) {
   const { el } = await mount({ currentOrders: current(), groups, now, ...over });
+  await resizeTestWindow(1280);
   el.style.width = "1280px";
   await resized(el);
   const panel = el.shadowRoot!.querySelector<TillSentOrders>("till-sent-orders")!;
@@ -401,6 +402,7 @@ it("offers Cancel… on a paid bill's unserved slice only", async () => {
   cleanupWidgets();
 
   const { el } = await mount({ ...paid(), groups, now });
+  await resizeTestWindow(1280);
   el.style.width = "1280px";
   await resized(el);
   const panel = el.shadowRoot!.querySelector<TillSentOrders>("till-sent-orders")!;

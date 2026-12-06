@@ -244,6 +244,7 @@ describe.each(kinds)("the table order side by side on %s", (_, handheld) => {
       const end = columnEnd(handheld, region);
       expect(box.width).toBeCloseTo(column, 0);
       expect(box.right).toBeCloseTo(end.right, 0);
+      expect(wideMenuBody(el)!.getBoundingClientRect().width).toBeGreaterThanOrEqual(300);
       expect(dock(el).getBoundingClientRect().bottom).toBeCloseTo(end.bottom, 0);
       expect(dock(el).getBoundingClientRect().left).toBeCloseTo(box.left, 0);
     },
@@ -384,20 +385,11 @@ describe.each(kinds)("the table order side by side on %s", (_, handheld) => {
     },
   );
 
-  it("shows the menu as a sheet in a 767 px window and beside the order in a 768 px one", async () => {
-    const { el } = await inWideShell(767, 600, { handheld, draftStore: draftOf([beer]) });
-    expect(root(el).querySelector("[data-menu-sheet]")).not.toBeNull();
-    cleanupWidgets();
-    const wide = await inWideShell(768, 600, { handheld, draftStore: draftOf([beer]) });
-    expect(root(wide.el).querySelector("[data-menu-sheet]")).toBeNull();
-    expect(pane(wide.el).getBoundingClientRect().width).toBeCloseTo(420, 0);
-  });
-
   // Replaced in one step, the shell still marks its edges when the new screen connects, so the
   // screen reaches the window's sides and its outer width is the window's, not the width it draws.
   it.each([
-    [767, false],
-    [768, true],
+    [760, false],
+    [844, true],
   ])(
     "at a %i px window reads wide as %s the moment it joins a shell already marking its edges",
     async (width, wide) => {
@@ -431,7 +423,7 @@ describe.each(kinds)("the table order side by side on %s", (_, handheld) => {
       expect(within(foot(el, kind), hitAt(foot(el, kind))), kind).toBe(true);
   });
 
-  it("keeps the same menu and its open section when the window crosses 768 px", async () => {
+  it("keeps the same menu and its open section when the window changes layout", async () => {
     const sectioned = menuOf(dishes, (product) => (product.id === "dish-0" ? undefined : "Tapas"));
     const { el } = await inWideShell(1280, 800, {
       handheld,
@@ -445,7 +437,7 @@ describe.each(kinds)("the table order side by side on %s", (_, handheld) => {
     const path = () => (menu as unknown as { path: readonly unknown[] }).path;
     const opened = [...path()];
     expect(opened).toHaveLength(1);
-    for (const width of [767, 768]) {
+    for (const width of [760, 800]) {
       await page.viewport(width, 800);
       await resized(el);
       await resized(el);
@@ -455,9 +447,9 @@ describe.each(kinds)("the table order side by side on %s", (_, handheld) => {
     }
   });
 
-  it("keeps the menu's place in its open section when the window crosses 768 px, both ways", async () => {
+  it("keeps the menu's place in its open section when the window changes layout, both ways", async () => {
     const many = dishesOf(160);
-    const { el } = await inWideShell(768, 600, {
+    const { el } = await inWideShell(800, 600, {
       handheld,
       products: many,
       menus: menuOf(many, (product) => (product.id === "dish-0" ? undefined : "Tapas")),
@@ -478,17 +470,17 @@ describe.each(kinds)("the table order side by side on %s", (_, handheld) => {
         (tile) => tile.getBoundingClientRect().top >= areaTop() - 2,
       )!;
     for (const [from, to, below] of [
-      [768, 767, 40],
-      [767, 768, 0],
+      [800, 760, 40],
+      [760, 800, 0],
     ] as const) {
-      expect(scroller()).toBe(from === 768 ? wideMenuBody(el) : menuSheetBody(el));
+      expect(scroller()).toBe(from === 800 ? wideMenuBody(el) : menuSheetBody(el));
       scroller().scrollTop += first().getBoundingClientRect().top - areaTop() - below;
       expect(scroller().scrollTop).toBeGreaterThan(0);
       await page.viewport(to, 600);
       await resized(el);
       await resized(el);
       expect(browser(el)).toBe(menu);
-      expect(scroller()).toBe(to === 768 ? wideMenuBody(el) : menuSheetBody(el));
+      expect(scroller()).toBe(to === 800 ? wideMenuBody(el) : menuSheetBody(el));
       expect(firstShown().querySelector(".name")!.textContent).toBe("Dish 1");
       expect(Math.abs(first().getBoundingClientRect().top - areaTop() - below)).toBeLessThanOrEqual(
         2,

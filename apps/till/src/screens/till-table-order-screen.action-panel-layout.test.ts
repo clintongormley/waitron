@@ -180,7 +180,7 @@ it.each(["merge", "move-bill"])(
     await expect.poll(bounds).toEqual([0, 0, 390, 844]);
     await userEvent.click(back);
     await expect.poll(() => root.querySelector("[data-action-panel]")).toBeNull();
-    expect(root.activeElement).toBe(root.querySelector("[data-menu-sheet]"));
+    expect(root.activeElement).toBe(root.querySelector("[data-table-menu]"));
   },
 );
 

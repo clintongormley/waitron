@@ -413,6 +413,24 @@ describe("Find a bill", () => {
     ).toBe(sentence);
   });
 
+  it.each([
+    [760, 900],
+    [844, 390],
+  ])("opens Cash Pay across the full %i × %i window", async (width, height) => {
+    await pageAt(width, height);
+    try {
+      const el = await mount();
+      await pressCollect(el);
+      const dialog = el
+        .shadowRoot!.querySelector("wt-dialog")!
+        .shadowRoot!.querySelector("dialog")!;
+      const { left, right } = dialog.getBoundingClientRect();
+      expect([left, right]).toEqual([0, width]);
+    } finally {
+      await resetPage();
+    }
+  });
+
   it("keeps the collector readable at phone width", async () => {
     await page.viewport(390, 844);
     try {

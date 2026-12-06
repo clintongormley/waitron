@@ -12,6 +12,7 @@ import {
   servedMenus,
   showCounterMenu,
   tokenColour,
+  resizeTestWindow,
 } from "../widgets/test-helpers.js";
 import "./till-counter-screen.js";
 
@@ -224,6 +225,7 @@ for (const kind of ["counter", "table"] as const) {
       expect(el.shadowRoot!.querySelector("[data-menu-sheet]")).not.toBeNull();
       for (const line of ["[data-service-period]", "[data-service-zone]", "[data-receipt-status]"])
         expect(el.shadowRoot!.querySelector(line), line).toBeNull();
+      await resizeTestWindow(1280);
       host.style.width = "1280px";
       await resized(el as TillTableOrderScreen);
     }

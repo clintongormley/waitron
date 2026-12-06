@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { userEvent } from "vitest/browser";
 import { seated } from "../../test/party-app-fixture.js";
 import type { WtButton } from "@waitron/ui";
-import { cleanupWidgets, pageAt, resetPage } from "../widgets/test-helpers.js";
+import { cleanupWidgets, pageAt, resetPage, resizeTestWindow } from "../widgets/test-helpers.js";
 import { setLocale } from "../i18n/t.js";
 import type { TillTableOrderScreen } from "./till-table-order-screen.js";
 import type { PrintProblem } from "../api/kitchen-api.js";
@@ -100,8 +100,9 @@ describe("till-table-order-screen while loading", () => {
     expect(shown(el, "[data-loading]")).not.toBeNull();
   });
 
-  it("follows the screen's width after loading ends", async () => {
+  it("follows the window width after loading ends", async () => {
     const { el, host } = await mount({ loading: true });
+    await resizeTestWindow(1280);
     host.style.width = "1280px";
     await resized(el);
     vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
@@ -118,8 +119,10 @@ describe("till-table-order-screen while loading", () => {
     const sideBySide = () => shown(el, "[data-draft-pane]")?.checkVisibility() ?? false;
     expect(sideBySide()).toBe(true);
     host.style.width = "400px";
+    await resizeTestWindow(400);
     await resized(el);
     expect(sideBySide()).toBe(false);
+    await resizeTestWindow(1280);
     host.style.width = "1280px";
     await resized(el);
     expect(sideBySide()).toBe(true);

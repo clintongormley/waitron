@@ -4,7 +4,7 @@ import type { TillTableOrderScreen } from "./till-table-order-screen.js";
 import { setLocale } from "../i18n/t.js";
 import { DraftStore } from "../state/draft-sync.js";
 import type { OrderLine } from "../state/working-order.js";
-import { cleanupWidgets } from "../widgets/test-helpers.js";
+import { cleanupWidgets, resizeTestWindow } from "../widgets/test-helpers.js";
 import {
   beer,
   flan,
@@ -51,6 +51,7 @@ function checkSaved(el: TillTableOrderScreen): Promise<RoutingCheck> {
 }
 async function checked() {
   const { el, host } = await mount();
+  await resizeTestWindow(1280);
   host.style.width = "1280px";
   await resized(el);
   const draft = store(el);

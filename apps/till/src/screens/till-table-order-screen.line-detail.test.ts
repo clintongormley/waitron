@@ -5,7 +5,7 @@ import type { TillModifierPicker } from "../widgets/modifier-picker.js";
 import type { TillBasket } from "../widgets/basket.js";
 import { DraftStore } from "../state/draft-sync.js";
 import type { TillDeadEndsSection } from "../widgets/dead-ends-section.js";
-import { cleanupWidgets, pickerCancel } from "../widgets/test-helpers.js";
+import { cleanupWidgets, pickerCancel, resizeTestWindow } from "../widgets/test-helpers.js";
 import { setLocale, t } from "../i18n/t.js";
 import {
   beer,
@@ -13,6 +13,7 @@ import {
   mount,
   openRowControls,
   resized,
+  showView,
   store,
 } from "./till-table-order-screen.test-helpers.js";
 import { heldViews, placeFor } from "../state/draft-place.js";
@@ -31,6 +32,7 @@ async function holding() {
       { id: "dessert", name: "Dessert", displayOrder: 2, fireNowZoneIds: [] },
     ],
   });
+  await resizeTestWindow(1280);
   mounted.host.style.width = "1280px";
   await resized(mounted.el);
   const draft = store(mounted.el) as DraftStore;
@@ -324,14 +326,16 @@ function spaceThree(picker: TillModifierPicker, token = "--wt-space-3"): number 
 it.each([false, true])(
   "separates the sections under a row's note by one gap at 390, and starts the declarations a group's gap below them, with tools %s",
   async (withTools) => {
-    const { el } = await holding();
+    const { el, host } = await holding();
     if (withTools) {
       store(el).lines[0]!.unavailableOnServer = true;
       store(el).emit("changed");
     }
-    const picker = await open(el);
+    host.style.width = "390px";
     await page.viewport(390, 844);
     await resized(el);
+    await showView(el, "order", { ifShown: true });
+    const picker = await open(el);
     const root = picker.shadowRoot!;
     const courseField = root.querySelector('[name="course"]')!;
     const facts = root.querySelector("[data-line-nutrition] > :first-child")!;

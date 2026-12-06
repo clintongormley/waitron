@@ -38,7 +38,6 @@ import { currentLocale, differentPeopleText, setLocale, t } from "./i18n/t.js";
 import { codeMessage } from "./i18n/codes.js";
 import { es } from "./i18n/strings.js";
 import type { TillTableOrderScreen } from "./screens/till-table-order-screen.js";
-import { DRAFT_SIDE_BY_SIDE_MIN_WIDTH } from "./screens/till-table-order-screen.js";
 import type { TillMenuBrowser } from "./widgets/menu-browser.js";
 import type { TillUnpaidDepartureDialog } from "./widgets/unpaid-departure-dialog.js";
 import type { TillSupervisorOverrideDialog } from "./widgets/supervisor-override-dialog.js";
@@ -2214,6 +2213,37 @@ describe("till-app: table actions on the party", () => {
     },
   );
 
+  it("returns focus to the party actions after a Floor name window is closed at phone width", async () => {
+    const initialSize = [innerWidth, innerHeight] as const;
+    await page.viewport(1180, 820);
+    try {
+      const { el } = await mountApp({
+        getTill: vi.fn().mockResolvedValue({
+          ...till,
+          capabilities: [...till.capabilities, "take-orders"],
+        }),
+      });
+      emit(await toFloor(el), "open-table", {
+        tableId: "t4",
+        seated: true,
+        floorAction: { kind: "name", partyId: "v1" },
+      });
+      await flush(el);
+      const order = tableOrder(el)!;
+      const menu = order.shadowRoot!.querySelector("[data-party-menu]")!;
+      const opener = menu.shadowRoot!.querySelector("button")!;
+      const editor = () => order.shadowRoot!.querySelector("till-party-name-dialog");
+      await expect.poll(editor).not.toBeNull();
+      await page.viewport(390, 844);
+      await expect.poll(() => order.wide).toBe(false);
+      emit(editor()!, "party-name-cancel");
+      await expect.poll(editor).toBeNull();
+      expect(menu.shadowRoot!.activeElement).toBe(opener);
+    } finally {
+      await page.viewport(...initialSize);
+    }
+  });
+
   it("names the party at the revision it read, and the floor then shows the name", async () => {
     const named = seated({}, { revision: 4, name: "Ana", displayName: "Ana" });
     const reads = floorThat([table4, table7, table9], [named, table7, table9]);
@@ -2634,10 +2664,7 @@ describe("A803 name bill", () => {
           setBillName: vi.fn().mockRejectedValue({ code: "draft.taken_over", ownerName: "Bea" }),
         });
         const order = await openPartyTable(el);
-        // The screen measures its width after it is drawn; refuse only once it has.
-        await expect
-          .poll(() => (order as unknown as { wide: boolean }).wide)
-          .toBe(width >= DRAFT_SIDE_BY_SIDE_MIN_WIDTH);
+        await expect.poll(() => (order as unknown as { wide: boolean }).wide).toBe(width >= 800);
         beaDraftOnTab();
 
         emit(order, "name-bill", { billId: "wo-4", name: "Clint" });

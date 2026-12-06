@@ -1,5 +1,10 @@
-import { css, html, nothing, type TemplateResult } from "lit";
+import { css, html, nothing, unsafeCSS, type TemplateResult } from "lit";
 import { DROPDOWN_ICONS, registerIcons } from "@waitron/ui";
+import {
+  MENU_WIDE_SCREEN,
+  menuTileHeight,
+  menuWideTileHeight,
+} from "@waitron/ui/src/menu-tile-styles.js";
 import "@waitron/ui/src/components/wt-foot-button-bar.js";
 import "@waitron/ui/src/components/wt-full-screen-panel.js";
 import { countText, t } from "../i18n/t.js";
@@ -89,15 +94,22 @@ export const tableMenuSheetStyles = [
       container-type: size;
     }
 
-    /* In the narrow menu sheet, room above the keypad for one tile row and the gap above it: the row
-     height menu-tile-styles.ts gives --menu-tile-height below 720 px, repeated here because the
-     keypad is outside .grid. On a sheet too short for both, the keypad scrolls within itself.
-     Scrolling clips at the padding edge, so the side padding gives an edge key's focus ring room,
-     unpainted, and the equal negative margin leaves the keys in place. */
+    /* The keypad is outside .grid but must leave room for its tile height and gap. */
+    .menu-sheet {
+      --menu-sheet-tile-height: ${menuTileHeight};
+    }
+
+    @media ${unsafeCSS(MENU_WIDE_SCREEN)} {
+      .menu-sheet {
+        --menu-sheet-tile-height: ${menuWideTileHeight};
+      }
+    }
+
+    /* The side padding leaves room for focus rings. The equal negative margin keeps the keys in place. */
     .menu-sheet till-menu-browser::part(weigh) {
       max-block-size: max(
         var(--wt-tap-min),
-        calc(100cqb - var(--wt-tap-min) - var(--wt-space-6) - var(--wt-space-2))
+        calc(100cqb - var(--menu-sheet-tile-height) - var(--wt-space-2))
       );
       overflow-y: auto;
       padding-inline: var(--wt-space-1);

@@ -39,6 +39,7 @@ import {
   tokenColour,
   pressTick,
   focusTick,
+  resizeTestWindow,
 } from "../widgets/test-helpers.js";
 import {
   orderBackButton,
@@ -243,6 +244,7 @@ async function sentRowsShown(el: TillTableOrderScreen) {
 }
 
 async function sentFallbackFor(el: TillTableOrderScreen): Promise<HTMLElement> {
+  await resizeTestWindow(960);
   el.style.width = "960px";
   await resized(el);
   const fallback = el.shadowRoot!.querySelector<HTMLElement>("[data-sent-fallback]")!;
@@ -1772,6 +1774,7 @@ describe("till-table-order-screen", () => {
         ...over,
         draftStore: draft,
       });
+      await resizeTestWindow(1280);
       mounted.el.style.width = "1280px";
       await resized(mounted.el);
       return { ...mounted, draft };
@@ -5633,6 +5636,7 @@ it("shows a retained table line's recorded name and modifier answer after live n
       },
     ],
   });
+  await resizeTestWindow(1280);
   el.style.width = "1280px";
   await resized(el);
   const row = el.shadowRoot!.querySelector("[data-sent-fallback-line]")!;
@@ -5663,6 +5667,7 @@ it("shows a tab line's frozen options answers in the STAFF wording", async () =>
       },
     ],
   });
+  await resizeTestWindow(1280);
   el.style.width = "1280px";
   await resized(el);
   expect(
@@ -5941,6 +5946,7 @@ describe("A668 nutrition after table-order names", () => {
       groups: [{ ...orderGroup("held", "held"), lineIds: [line.id] }],
       currentOrders: null,
     });
+    await resizeTestWindow(1280);
     el.style.width = "1280px";
     await resized(el);
     const name = el.shadowRoot!.querySelector("[data-sent-fallback-line] .sent-fallback-name")!;
@@ -5963,6 +5969,7 @@ describe("A668 nutrition after table-order names", () => {
         { ...servedLine, nutrition: { allergens: { eggs: {} }, dietaryDeclarations: ["halal"] } },
       ],
     });
+    await resizeTestWindow(1280);
     el.style.width = "1280px";
     await resized(el);
     expect(
