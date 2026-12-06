@@ -434,7 +434,7 @@ export class TillCorrectiveSheet extends LitElement {
               ></wt-input>`
             : nothing
         }
-        <wt-form-actions .error=${error === "" ? "" : t("form.fix_fields")}>
+        <wt-form-actions>
           <wt-button
             slot="cancel"
             variant="secondary"

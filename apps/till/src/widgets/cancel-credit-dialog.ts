@@ -207,6 +207,18 @@ export class TillCancelCreditDialog extends LitElement {
     this.#scope?.commit("");
   }
 
+  override updated(changed: PropertyValues<this>): void {
+    if (
+      changed.has("refusal") &&
+      this.active &&
+      !this.busy &&
+      this.done === null &&
+      this.mode !== "split" &&
+      this.#refusalOnReason()
+    )
+      void focusFirstInvalid(this.renderRoot);
+  }
+
   showResult(done: CancelCreditDone): void {
     this.done = done;
     this.#scope?.commit(this.reason);
@@ -241,12 +253,9 @@ export class TillCancelCreditDialog extends LitElement {
     return t(this.customer === null ? key : (FULL_INVOICE[key] ?? key));
   }
 
-  #bottomMessage(fieldError: string | null): string {
-    const parts: string[] = [];
-    if (fieldError !== null) parts.push(t("form.fix_fields"));
-    if (this.shownRefusal !== null && !this.#refusalOnReason() && !this.#listsDishes())
-      parts.push(this.#refusalText(this.shownRefusal));
-    return parts.join(" ");
+  #bottomMessage(): string {
+    if (this.shownRefusal === null || this.#refusalOnReason() || this.#listsDishes()) return "";
+    return this.#refusalText(this.shownRefusal);
   }
 
   #emit(type: string, detail: unknown = {}): void {
@@ -455,7 +464,7 @@ export class TillCancelCreditDialog extends LitElement {
               ${t(this.customer === null ? "cancel_credit.approval_next" : "cancel_credit.approval_full")}
             </p>`
       }
-      <wt-form-actions .error=${this.#bottomMessage(fieldError)}
+      <wt-form-actions .error=${this.#bottomMessage()}
         >${recoveryLink(this.shownRefusal)}
         <wt-button
           slot="cancel"

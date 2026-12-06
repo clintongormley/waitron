@@ -90,10 +90,11 @@ exceptions and leaves its listed product fixes open.
 
 ## New or changed forms use the shared UI contract in `docs/developers/design-system.md` → Forms
 
-Required fields are visibly marked; an attempted invalid submission shows explanatory text beside
-every bad field and one localized message at the bottom of the form, on its own line above the
-buttons (owner, 2026-09-30, C97; in a dialog whose footer slot holds its `wt-form-actions`, in the footer directly above them, owner, 2026-10-17, A849), and the action stays disabled until
-the form's own checks pass — no summary at the top (owner, 2026-09-28). A form that saves opens
+Mark required fields. An attempted invalid submission explains the error beside each invalid field.
+A long form also says what failed in one localized line directly above the buttons. The summary
+belongs only there (owner, 2026-09-28), in the footer when it holds the buttons (owner, 2026-10-17,
+A849). For a short form, the field errors provide the explanation (owner, 2026-12-06, A1888,
+updating C97). The action stays disabled until the form's own checks pass. A form that saves opens
 with that action quiet (`secondary`) and disabled until its draft changes (owner decision,
 2026-10-07, A331: "open a form with the Save button transparent (and disabled?). but as soon as you
 make a change, make the Save button active/blue"; how, and the exceptions:
@@ -2648,6 +2649,8 @@ These excerpts retain the supporting detail and full guard limits from `CLAUDE.m
 They are source excerpts, not new experiments or changes to the rules.
 
 ### New or changed forms use the shared UI contract in [design-system.md](design-system.md) → Forms.
+
+_On 2026-12-06 the owner changed the bottom-message rule below. See [Forms](design-system.md#forms)._
 
 **New or changed forms use the shared UI contract in [design-system.md](design-system.md) → Forms.**
 Required fields visibly marked; an invalid submission explains itself beside every bad field and in

@@ -140,9 +140,7 @@ it.each([3, 12])(
     await userEvent.click(seat(el));
     await expect.poll(() => field(el).shadowRoot!.activeElement).toBe(input);
     expect(field(el).error).toBe(t("table.name_too_long"));
-    expect(el.renderRoot.querySelector(".form-message")?.textContent?.trim()).toBe(
-      t("form.fix_fields"),
-    );
+    expect(el.renderRoot.querySelector(".form-message")).toBeNull();
     expect(seat(el).disabled).toBe(true);
     expect(seen).toEqual([]);
     expect(el.renderRoot.querySelector("till-numeric-pad")?.value).toBe(

@@ -750,7 +750,6 @@ export class TillPartyAllergyDialog extends LitElement {
   override render() {
     if (!this.view || !this.active) return nothing;
     const save = saveActionState(this.#scope);
-    const fieldError = (this.attempted && this.#invalid()) || this.fieldRefusal !== null;
     const clash = this.#dishes().some((d) => {
       const guest = this.draft.guests[this.draft.ticks[lineKey(d.line)] ?? -1];
       return (
@@ -761,9 +760,6 @@ export class TillPartyAllergyDialog extends LitElement {
     const disabled = this.busy || this.retryOnly || this.confirmation !== null;
     const editing = this.mode === "edit";
     const title = this.page === "question" ? t("allergy.question") : t("allergy.title");
-    const message = [fieldError ? t("form.fix_fields") : "", this.refusal]
-      .filter(Boolean)
-      .join(" ");
     const primary = html`${this.page !== "question" ? html`<wt-button data-primary variant=${this.mode === "edit" ? save.variant : "primary"} ?disabled=${this.busy || this.confirmation !== null || (this.mode === "edit" && save.unchanged) || (this.attempted && this.#invalid())} @click=${() => void this.#submit()}>${this.mode === "edit" ? t("allergy.save") : this.page === "guests" ? t("allergy.next") : clash ? t("allergy.anyway") : t("allergy.send")}</wt-button>` : nothing}`;
     const content = html`<div
       class="content"
@@ -815,7 +811,7 @@ export class TillPartyAllergyDialog extends LitElement {
       ${
         editing
           ? nothing
-          : html`<wt-form-actions .error=${message}>
+          : html`<wt-form-actions .error=${this.refusal}>
               <wt-button
                 slot="cancel"
                 data-cancel
@@ -864,7 +860,7 @@ export class TillPartyAllergyDialog extends LitElement {
                 ></wt-top-bar>
                 ${content}
                 <div slot="footer">
-                  ${formMessage(message)}
+                  ${formMessage(this.refusal)}
                   <wt-foot-button-bar>${primary}</wt-foot-button-bar>
                 </div>
               </wt-full-screen-panel>`

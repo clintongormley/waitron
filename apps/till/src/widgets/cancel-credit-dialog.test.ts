@@ -110,7 +110,7 @@ describe("till-cancel-credit-dialog: the reason", () => {
     expect(asked).toEqual([{ reason: "Charged to the wrong table" }]);
   });
 
-  it("marks the reason required, says it under the field and above the action, and sends nothing", async () => {
+  it("marks the reason required, says so under the field, and sends nothing", async () => {
     const el = await mount();
     const asked = capture(el, "cancel-credit-continue");
 
@@ -120,7 +120,7 @@ describe("till-cancel-credit-dialog: the reason", () => {
 
     expect(asked).toEqual([]);
     expect(reason(el)!.error).toBe(t("cancel_credit.reason_invalid"));
-    expect(actions(el).error).toBe(t("form.fix_fields"));
+    expect(actions(el).error).toBe("");
     expect(confirm(el).disabled).toBe(true);
     await type(el, "x".repeat(501));
     expect(reason(el)!.error).toBe(t("cancel_credit.reason_long"));
@@ -197,10 +197,19 @@ describe("till-cancel-credit-dialog: refusals", () => {
   ])(
     "puts a refusal of the reason ($code) beside the reason, until it is changed",
     async (refusal) => {
-      const el = await mount({ refusal });
+      const el = await mount();
+      await type(el, "Wrong account");
+      confirm(el).focus();
+      expect(root(el).activeElement).toBe(confirm(el));
+      el.refusal = refusal;
+      await el.updateComplete;
 
-      expect(reason(el)!.error).toBe(t("cancel_credit.reason_invalid"));
-      expect(actions(el).error).toBe(t("form.fix_fields"));
+      const field = reason(el)!;
+      expect(field.error).toBe(t("cancel_credit.reason_invalid"));
+      await expect
+        .poll(() => field.shadowRoot!.activeElement)
+        .toBe(field.shadowRoot!.querySelector("input"));
+      expect(actions(el).error).toBe("");
       await type(el, "Wrong table");
       expect(reason(el)!.error).toBe("");
       expect(actions(el).error).toBe("");

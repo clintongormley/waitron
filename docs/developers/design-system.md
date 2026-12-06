@@ -3980,11 +3980,10 @@ render-before-focus work for forms that repeat it. Reset it when the form resets
 bring back only that key's dismissal when the form has more than one refusal property, and ask
 `shows(key)` whether a key is still shown. Preserve field mapping,
 validation, message precedence and direct `updated()` focus behavior when adopting it.
-Use `message(errors, fieldKeys, fixFields)` to assemble the bottom message: give it the
-messages already selected by your form, the keys marked beside fields, and the translated
-correction sentence. It keeps unshown refusals in entry order, omits field text, and adds the
-correction when any field is marked. Leave a table's own message out of `errors` when the table
-already shows it.
+Use `message(errors, fieldKeys, fixFields)` to assemble the bottom message. Pass the messages
+already selected by your form, the keys marked beside fields, and the translated line for a long
+form or an empty string for a short form. It keeps refusals shown only at the bottom in entry
+order. Leave a table's own message out of `errors` when the table already shows it.
 `bottomMessage` joins message strings; `formMessage` renders them.
 
 Field errors wrap within the control's existing width without widening it. An intrinsic-width
@@ -4125,11 +4124,11 @@ refusal's pair, and none the stopped press's. The line goes when the next take-o
 the hold, and when the panel closes. A marked count's bottom message still follows both. A take-over
 refused because it names someone not signed in has no line: the till locks instead.
 
-The Cash screen shows no generic "Correct the highlighted fields to continue." sentence (owner,
-2026-12-04: "i would remove the "correct the highlighted fields" block - it's redundant on a short
-form"). Nor do the till's amount screens (the discount and comp, part refund, Give back, changed
-dish, Counter card tip, dish options and Close drawer windows): a marked
-field's own sentence says what failed. Other forms are not yet changed. See the Cash screen's paragraph.
+The owner extended the Cash screen's rule on 2026-12-06 (A1888): “Short: none; long: say what”.
+In a short form such as a dialog or keypad, the error beside the field gives the explanation. This
+includes the till’s Cash and amount screens described above. A long form, such as a staff details
+page, also shows one localized line above the buttons that says what failed, for example
+“1 field is not valid”.
 
 - mark every required field with `required`; `wt-input` renders the visible asterisk and forwards
   the native constraint. A field with `hide-label` draws no asterisk, so where one sits in a table
@@ -4137,10 +4136,10 @@ field's own sentence says what failed. Other forms are not yet changed. See the 
   Extras list's Portion column);
 - the primary action works until the first submission (for a form that saves, once its draft has
   changed — below). If that
-  submission is invalid, pass a plain-language sentence to each invalid field's `error` property,
-  pass ONE localized sentence to `wt-form-actions`'s `error` property (it shows on its own line at
-  the bottom of the form, above the buttons — in a dialog whose footer holds the row, in the footer directly above them — and is
-  announced), move focus to the first invalid field with `focusFirstInvalid(form)`, passing the
+  submission is invalid, pass a plain-language sentence to each invalid field's `error` property.
+  In a long form, pass one localized summary to `wt-form-actions`'s `error` property so it appears
+  directly above the buttons and is announced. Move focus to the first invalid field with
+  `focusFirstInvalid(form)`, passing the
   shadow root when it holds only the form, and the form or dialog element when the shadow root
   holds more (a table, other panels), so focus cannot land on a marked control elsewhere on the
   page, and keep the entered values;
@@ -4151,18 +4150,17 @@ field's own sentence says what failed. Other forms are not yet changed. See the 
   reached — never disables the action by itself. When handling it empties or reveals a required
   field, that field's own check holds the action until the field is filled. A refusal whose code or
   params name a field the form shows puts its sentence under that field, and stays there until the
-  operator changes that field or submits again — except a sign-in's refusal, which marks no
-  field ("A login's refusal never says whether the account exists" in
+  operator changes that field or submits again. In a short form, use `focusFirstInvalid` when a
+  box refusal marks a field so its explanation is read. A sign-in's refusal marks no field
+  ("A login's refusal never says whether the account exists" in
   [conventions-ui.md](conventions-ui.md)). In the setup wizard the sentence under the field
   speaks about that field alone: a "Check the …" sentence, or one that says what is wrong with that
   field (owner, 2026-09-29, C62). A refusal that names no field the form shows (a
   network failure, a conflict, a field in a language the form does not show) goes in the bottom
   message instead, until the operator submits again;
-- the bottom message is the refusal's own sentence when the refusal names no field the form shows.
-  When a field is marked — by the form's own checks, or by a refusal placed under it — the bottom
-  message is the form's generic sentence, equivalent to "Correct the highlighted fields to
-  continue." (the Cash screen and the till's amount screens show none, as above); a field's own sentence is never repeated at the bottom. A refusal that names no field
-  and a marked field together show both, one after the other. The Patch live menu window adds,
+- show a refusal that names no field in the bottom message. A short form shows field errors beside
+  the field. A long form can show both a request refusal and a summary of its marked fields, one
+  after the other. The Patch live menu window adds,
   last, the sentences saying how many changes a newer live version dropped or a removed content
   language cut, so they are seen however far down its form the person is working;
 - a folded section (`wt-disclosure`) holding an invalid field opens on a failed submission — every

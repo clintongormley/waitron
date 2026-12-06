@@ -359,7 +359,6 @@ export class TillOrderKitchenNote extends LitElement {
     const action = saveActionState(this.#scope);
     const invalid = this.attempted && this.#tooLong();
     const fieldError = invalid ? t("kitchen_note.too_long") : this.fieldRefusal;
-    const error = [fieldError ? t("form.fix_fields") : "", this.refusal].filter(Boolean).join(" ");
     const field = html`<wt-textarea
       name="kitchenNote"
       autocomplete="off"
@@ -430,13 +429,13 @@ export class TillOrderKitchenNote extends LitElement {
                 <p class="note-guidance" data-note-guidance aria-hidden="true">${guidance}</p>
               </div>
               <div class="table-foot" slot="footer">
-                ${formMessage(error)}
+                ${formMessage(this.refusal)}
                 <wt-foot-button-bar layout="row">${clear} ${save}</wt-foot-button-bar>
               </div>
             </wt-full-screen-panel>`
           : html`<div class="fields">
               ${field}
-              <wt-form-actions .error=${error}>
+              <wt-form-actions .error=${this.refusal}>
                 <wt-button
                   slot="cancel"
                   data-cancel

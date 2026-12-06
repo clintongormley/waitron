@@ -83,7 +83,7 @@ it("stages Clear in the editor and sends null only when saved", async () => {
   expect(sent).toEqual([{ scopeKey: "order:a", revision: 7, visit: 0, note: null }]);
 });
 
-it("shows an overlong value beside the field and above the buttons, then recovers on edit", async () => {
+it("shows the length error beside the field, then recovers on edit", async () => {
   const el = await mount();
   await open(el);
   // A programmatic value exercises validation even when native maxlength prevents ordinary typing.
@@ -99,9 +99,7 @@ it("shows an overlong value beside the field and above the buttons, then recover
   await userEvent.click(page.elementLocator(button(el, "save")));
   await el.updateComplete;
   expect(field.error).toContain("2,000");
-  expect(el.shadowRoot!.querySelector("wt-form-actions")!.error).toBe(
-    "Correct the highlighted fields to continue.",
-  );
+  expect(el.shadowRoot!.querySelector("wt-form-actions")!.error).toBe("");
   expect(button(el, "save").disabled).toBe(true);
   await fill(el, "Short note");
   expect(field.error).toBe("");

@@ -355,8 +355,8 @@ be found is solid teal from the start.
   text in browsers that support CSS field sizing.
 - **Focus:** the bottom line thickens to 2px of Waitron Teal and the label turns teal.
   An invalid field shows the focus ring when focused by keyboard.
-- **Error:** a red bottom line and the error under the field; one short message above the form's
-  buttons.
+- **Error:** a red bottom line and a message under each invalid field. In a long form, also show
+  one line above the buttons saying what failed, such as “2 fields are not valid.”
 - **Placeholder and hints:** muted ink, upright.
 
 ### Navigation

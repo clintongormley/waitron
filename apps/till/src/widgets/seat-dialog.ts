@@ -4,7 +4,6 @@ import { customElement, property, state } from "lit/decorators.js";
 import { PARTY_NAME_MAX } from "@waitron/shared";
 import { baseStyles, draftScopeFor, focusFirstInvalid, submitOnEnter } from "@waitron/ui";
 import type { DraftScope, LeaveCoordinator, LeaveReason, WtDialog } from "@waitron/ui";
-import { formMessage, formMessageStyles } from "@waitron/ui/src/components/wt-form-actions.js";
 import "@waitron/ui/src/components/wt-choice-tile.js";
 import "@waitron/ui/src/components/wt-foot-button-bar.js";
 import "@waitron/ui/src/components/wt-full-screen-panel.js";
@@ -27,7 +26,6 @@ const tileCounts = [1, 2, 3, 4, 5, 6, 7];
 export class TillSeatDialog extends LitElement {
   static override styles = [
     baseStyles,
-    formMessageStyles,
     css`
       .fields {
         display: grid;
@@ -331,7 +329,6 @@ export class TillSeatDialog extends LitElement {
           </div>
         </div>
         <div slot="footer">
-          ${formMessage(error ? t("form.fix_fields") : "")}
           <wt-foot-button-bar>
             <wt-button
               data-seat-confirm

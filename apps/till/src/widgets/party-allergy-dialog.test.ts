@@ -3,7 +3,7 @@ import type { WtButton, WtInput, WtTextarea } from "@waitron/ui";
 import { page, userEvent } from "vitest/browser";
 import type { PartyAllergyRead, AllergyPatch } from "@waitron/module";
 import { cleanupWidgets, mountWidget } from "./test-helpers.js";
-import { currentLocale, setLocale, t } from "../i18n/t.js";
+import { currentLocale, setLocale } from "../i18n/t.js";
 import { TillPartyAllergyDialog } from "./party-allergy-dialog.js";
 
 const original = currentLocale();
@@ -509,9 +509,7 @@ describe("A669 allergy dialog", () => {
     expect(el.shadowRoot!.querySelector<WtInput>('wt-input[name="guest-0-who"]')!.error).toBe(
       "Check this guest",
     );
-    expect(el.shadowRoot!.querySelector('[slot="footer"] [role="alert"]')?.textContent).toBe(
-      t("form.fix_fields"),
-    );
+    expect(el.shadowRoot!.querySelector('[slot="footer"] [role="alert"]')).toBeNull();
     expect((el.shadowRoot!.querySelector("[data-primary]") as HTMLButtonElement).disabled).toBe(
       false,
     );
@@ -590,7 +588,7 @@ describe("A669 allergy dialog", () => {
     const field = el.shadowRoot!.querySelector<WtInput>('wt-input[name="guest-1-who"]');
     expect(field).not.toBeNull();
     expect(field!.error).toBe("Check this guest");
-    expect(el.shadowRoot!.querySelector("wt-form-actions")!.error).not.toBe("");
+    expect(el.shadowRoot!.querySelector("wt-form-actions")!.error).toBe("");
   });
   it("keeps the edited guest's control and assignments when a refreshed review reorders guests", async () => {
     const el = await mount("allergies", "edit");
