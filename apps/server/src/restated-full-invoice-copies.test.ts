@@ -235,7 +235,7 @@ describe("every copy of an R1 restating a full invoice", () => {
 });
 
 describe("an R1 giving a full invoice back to zero", () => {
-  it("files by differences and prints the corrective's own rows, naming no amount of the correction", async () => {
+  it("files by differences and prints it as correcting the invoice in full, naming no amount of the correction", async () => {
     const { saleId } = await steakAndSalad();
     await giveBackOff(saleId, "37.00");
     expect(correctiveRecordsOf(venue.db, saleId)).toEqual([r1(-3700)]);
@@ -245,7 +245,7 @@ describe("an R1 giving a full invoice back to zero", () => {
     expect(document.result.corrects?.inFull).toBeUndefined();
     const replaced = (await emailDocument(saleId)).result.invoiceNumber;
     for (const [copy, text] of Object.entries(await copiesOf(corrective!))) {
-      expect(text, copy).toContain(`${L.correctsInvoice} ${replaced}`);
+      expect(text, copy).toContain(`${L.correctsInvoiceInFull} ${replaced}`);
       expect(text, copy).toContain(money("-37.00"));
       expect(text, copy).not.toContain(L.replacesInvoiceInFull);
       expect(text, copy).not.toContain(L.rectificationAmount);
