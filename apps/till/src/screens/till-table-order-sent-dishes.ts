@@ -48,7 +48,12 @@ import {
   sentChangeSeedOf,
   storedSentFacts,
 } from "../state/sent-change-seed.js";
-import { cancelAmounts, isStarted, lineAdjustTarget, rowAdjustTarget } from "../state/adjust-target.js";
+import {
+  cancelAmounts,
+  isStarted,
+  lineAdjustTarget,
+  rowAdjustTarget,
+} from "../state/adjust-target.js";
 import type { PartyBill } from "../api/floor-api.js";
 import type { OrderLinePatch } from "../api/orders-api.js";
 import type {
@@ -66,20 +71,6 @@ import {
   sentRowPortionKey,
 } from "../state/portion-groups.js";
 import { type SentRow, formsOneSentRow } from "../state/sent-sections.js";
-
-function findSlice(
-  slices: readonly SentSlice[],
-  kind: SentSlice["kind"],
-  workingOrderId: string,
-  lineId: string,
-): SentSlice | undefined {
-  return slices.find(
-    (slice) =>
-      slice.kind === kind &&
-      slice.row.lineId === lineId &&
-      slice.row.workingOrderId === workingOrderId,
-  );
-}
 
 export function stationAllowsChange(row: TabLine): boolean {
   return (
@@ -163,13 +154,11 @@ interface SentDishesOptions {
 }
 
 export class TableOrderSentDishes {
+  readonly #host: SentDishesOptions["host"];
   readonly #change: SentChangeFlow<SentLinePending>;
 
-  get #host() {
-    return this.options.host;
-  }
-
   constructor(private readonly options: SentDishesOptions) {
+    this.#host = options.host;
     this.#change = new SentChangeFlow(options.host, {
       where: () => ({ billId: this.#host.orderId, store: this.options.draftStore() }),
       pending: () => this.options.sentLinePending,
@@ -431,9 +420,13 @@ export class TableOrderSentDishes {
     const lineIds = served ? info.servedLineIds : (info.lineIds ?? [info.lineId]);
     if (lineIds === undefined) return;
     const slices = this.#sentSlices(this.#host.currentOrders!);
+    const kind = served ? "served" : info.kind;
     const members: SentSlice[] = [];
     for (const lineId of lineIds) {
-      const member = findSlice(slices, served ? "served" : info.kind, info.workingOrderId, lineId);
+      const member = slices.find(
+        ({ kind: sliceKind, row }) =>
+          sliceKind === kind && row.lineId === lineId && row.workingOrderId === info.workingOrderId,
+      );
       if (member === undefined) return;
       members.push(member);
     }
