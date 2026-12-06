@@ -1,4 +1,10 @@
-import { openNewProfile, selectProfileTab, profileAction } from "../testing/profile-table.js";
+import {
+  openNewProfile,
+  selectProfileTab,
+  profileAction,
+  profilePrinterControl,
+  profilePrinterTable,
+} from "../testing/profile-table.js";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import { setHelpMode } from "@waitron/ui";
@@ -189,23 +195,22 @@ describe.each(["light", "dark"] as const)("device-profiles-screen a11y (%s theme
   it("renders the editor form accessibly", async () => {
     const { el, host } = await mountWidget<DeviceProfilesScreen>(
       "dashboard-device-profiles-screen",
-      { api: stubApi() },
+      { api: stubApi(), canOpenReaders: true },
       theme,
     );
     await flush(el);
     await profileAction(el, "edit-p1");
     await flush(el);
-    await vi.waitFor(() => {
-      if (!el.shadowRoot!.querySelector("[data-test=receipt-printers-up-pr1]"))
-        throw new Error("printer lists");
-    });
-    // Both printer lists, with order buttons and a switched-off printer still listed.
-    expect(el.shadowRoot!.querySelector("[data-test=receipt-printers-up-pr1]")).not.toBeNull();
-    expect(el.shadowRoot!.querySelector("[data-test=payment-slip-printers-pr-old]")).not.toBeNull();
+    await expect
+      .poll(() => profilePrinterControl(el, "payment-slip-printers-pr-old"))
+      .not.toBeNull();
     for (const item of el.shadowRoot!.querySelector("wt-tabs")!.items) {
       await selectProfileTab(el, item.key);
       await expectNoA11yViolations(host);
     }
+    expect(
+      el.shadowRoot!.querySelector("[data-test=no-profile-readers] a[href='/payments']"),
+    ).not.toBeNull();
   });
 
   it.each([
@@ -355,19 +360,18 @@ describe.each(["light", "dark"] as const)("device-profiles-screen a11y (%s theme
         expect(el.shadowRoot!.querySelector("[data-test=profile-readers]")).not.toBeNull(),
       );
       await selectProfileTab(el, "equipment");
-      expect(el.shadowRoot!.querySelector("[data-test=cash-drawer-printers-pr2]")).not.toBeNull();
+      expect(profilePrinterControl(el, "cash-drawer-printers-pr2")).not.toBeNull();
       await expectNoA11yViolations(host);
       await rename(el, "Bar");
       el.shadowRoot!.querySelector<HTMLElement>("[data-test=profile-save]")!.click();
       await flush(el);
       await flush(el);
       expect(
-        (
-          el.shadowRoot!.querySelector("[data-test=receipt-printers-default]") as HTMLElement & {
-            error: string;
-          }
-        ).error,
-      ).not.toBe("");
+        el.shadowRoot!.querySelector("[data-test=receipt-printers-error]")?.textContent,
+      ).toContain(t("device_profiles.err_printer_default_not_listed"));
+      expect(profilePrinterTable(el)?.shadowRoot?.activeElement).toBe(
+        profilePrinterControl(el, "receipt-printers-pr1"),
+      );
       expect(el.shadowRoot!.querySelector("wt-tabs")!.value).toBe("equipment");
       expect(el.scrollWidth).toBeLessThanOrEqual(width);
       await expectNoA11yViolations(host);

@@ -3,6 +3,7 @@ import {
   openNewProfile,
   selectProfileTab,
   profileAction,
+  profilePrinterControl,
 } from "../testing/profile-table.js";
 import { LitElement, html } from "lit";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -58,6 +59,7 @@ const printers = [
   printer("pr2", "Kitchen"),
   printer("pr3", "Terrace"),
   printer("pr4", "Drawer", { hasCashDrawer: true }),
+  printer("pr5", "Side counter", { hasCashDrawer: true }),
   // Switched off since the slip list took it; the list keeps it.
   printer("pr-old", "Old", { active: false }),
 ];
@@ -151,8 +153,8 @@ const till: DeviceProfile = {
   receiptPrinterDefaultId: "pr1",
   paymentSlipPrinterDefaultId: "pr-old",
   cashDrawerPrinterDefaultId: "pr4",
-  invoicePrinterIds: [],
-  invoicePrinterDefaultId: null,
+  invoicePrinterIds: ["pr1", "pr2"],
+  invoicePrinterDefaultId: "pr1",
   startingScreen: "show-station",
   departmentId: "d1",
   // z4 is switched off since, and was the starting zone: the form shows z2 alone, starting there.
@@ -231,7 +233,7 @@ const q = <T extends HTMLElement = HTMLElement>(el: DeviceProfilesScreen, test: 
   el
     .shadowRoot!.querySelector("wt-data-table")
     ?.shadowRoot?.querySelector<T>(`[data-test=${test}]`) ??
-  null;
+  profilePrinterControl<T>(el, test);
 const save = (el: DeviceProfilesScreen) =>
   q<HTMLElementTagNameMap["wt-button"]>(el, "profile-save")!;
 
@@ -280,7 +282,17 @@ async function typeName(el: DeviceProfilesScreen, value: string) {
 }
 
 async function change(el: DeviceProfilesScreen, test: string, value: string | boolean) {
-  q(el, test)!.dispatchEvent(
+  const control = q(el, test)!;
+  if (
+    control instanceof HTMLInputElement &&
+    control.dataset.printerJob &&
+    typeof value === "boolean"
+  ) {
+    if (control.checked !== value) control.click();
+    await el.updateComplete;
+    return;
+  }
+  control.dispatchEvent(
     new CustomEvent("wt-change", {
       detail: typeof value === "boolean" ? { checked: value } : { value },
     }),
@@ -361,9 +373,10 @@ describe("the device profile editor's Save", () => {
     expect(checked(el, "profile-kitchen-choice-station")).toBe(true);
     expect(value(el, "profile-starting-screen")).toBe("show-station");
     expect(checked(el, "payment-slip-printers-pr-old")).toBe(true);
-    expect(value(el, "receipt-printers-default")).toBe("pr1");
-    expect(value(el, "payment-slip-printers-default")).toBe("pr-old");
-    expect(value(el, "cash-drawer-printers-default")).toBe("pr4");
+    expect(q(el, "receipt-printers-current-pr1")).not.toBeNull();
+    expect(q(el, "payment-slip-printers-current-pr-old")).not.toBeNull();
+    expect(checked(el, "cash-drawer-printers-pr4")).toBe(true);
+    expect(q(el, "invoice-printers-current-pr1")).not.toBeNull();
     expect(checked(el, "profile-reader-r-off")).toBe(true);
     expect(value(el, "profile-readers-default")).toBe("r1");
     expect(await state(el)).toEqual(quiet);
@@ -568,14 +581,9 @@ describe("the device profile editor's Save", () => {
       (el) => change(el, "receipt-printers-pr3", false),
     ],
     [
-      "the receipt printers' order",
-      (el) => click(el, "receipt-printers-down-pr2"),
-      (el) => click(el, "receipt-printers-up-pr2"),
-    ],
-    [
       "the receipt default",
-      (el) => change(el, "receipt-printers-default", "pr2"),
-      (el) => change(el, "receipt-printers-default", "pr1"),
+      (el) => click(el, "receipt-printers-default-pr2"),
+      (el) => click(el, "receipt-printers-default-pr1"),
     ],
     [
       "a slip printer",
@@ -584,11 +592,8 @@ describe("the device profile editor's Save", () => {
     ],
     [
       "the drawer list",
-      (el) => change(el, "cash-drawer-printers-pr4", false),
-      async (el) => {
-        await change(el, "cash-drawer-printers-pr4", true);
-        await change(el, "cash-drawer-printers-default", "pr4");
-      },
+      (el) => change(el, "cash-drawer-printers-pr5", true),
+      (el) => change(el, "cash-drawer-printers-pr5", false),
     ],
     [
       "an invoice printer",
@@ -597,8 +602,8 @@ describe("the device profile editor's Save", () => {
     ],
     [
       "the invoice default",
-      (el) => change(el, "invoice-printers-default", "pr1"),
-      (el) => change(el, "invoice-printers-default", ""),
+      (el) => click(el, "invoice-printers-default-pr2"),
+      (el) => click(el, "invoice-printers-default-pr1"),
     ],
     [
       "a card reader",

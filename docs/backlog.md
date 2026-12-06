@@ -465,10 +465,10 @@ _Formerly the kitchen entries in the opening part of the old Track A (before A1)
 
 ### The till, devices and table service
 
-- **A1849. Device profiles page redesign** (owner, 2026-12-04, approved over mock-ups). The
-  printers tab needs one row per printer, the list needs "Used by" and a way to resolve an in-use
-  delete, and the kitchen profile,
-  phone layout, wording and shared style changes remain open. Lane D; [spec](superpowers/specs/2026-12-04-a1849-device-profiles-redesign-design.md).
+- **A1849. Device profiles page redesign** (owner, 2026-12-04, approved over mock-ups). Keep printer
+  names visible while you scroll the assignment table on a phone. The list needs "Used by" and a way to resolve an
+  in-use delete. The kitchen profile, phone layout, wording and shared style changes
+  remain open. Lane D; [spec](superpowers/specs/2026-12-04-a1849-device-profiles-redesign-design.md).
 
 - **A1851. Devices page and pairing a device** (owner, 2026-12-04, approved over mock-ups).
   Finish the device's pairing screens and use "pair" across the journey. In the dashboard,

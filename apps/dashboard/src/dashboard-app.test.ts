@@ -1453,6 +1453,48 @@ describe("dashboard-app", () => {
       move();
     });
 
+  it("asks about the dirty device profile when opening Card readers from its empty group", async () => {
+    history.replaceState(null, "", "/device-profiles/profile/dp1/view/equipment");
+    const { el, screen, rename } = await mountOnDeviceProfiles();
+    const link = () => screen.shadowRoot!.querySelector<HTMLAnchorElement>("a[href='/payments']");
+    await expect.poll(link).not.toBeNull();
+    await rename("Back counter");
+    await userEvent.click(link()!);
+    await expect.poll(() => el.shadowRoot!.querySelector("wt-unsaved-changes")!.open).toBe(true);
+    expect(location.pathname).toBe("/device-profiles/profile/dp1/view/equipment");
+  });
+
+  it("omits the empty group's Card readers link without permission to open that page", async () => {
+    history.replaceState(null, "", "/device-profiles/profile/dp1/view/equipment");
+    const { screen } = await mountOnDeviceProfiles({
+      getMe: vi.fn().mockResolvedValue({
+        ...meResponse,
+        permissions: meResponse.permissions.filter(
+          (permission) => permission !== "hardware.manage",
+        ),
+      }),
+    });
+    await expect
+      .poll(() => screen.shadowRoot!.querySelector("[data-test=no-profile-readers]"))
+      .not.toBeNull();
+    expect(screen.shadowRoot!.querySelector("a[href='/payments']")).toBeNull();
+  });
+
+  it("removes the empty group's Card readers link when access changes on the open screen", async () => {
+    history.replaceState(null, "", "/device-profiles/profile/dp1/view/equipment");
+    const getMe = vi.fn().mockResolvedValue(meResponse);
+    const { el, screen } = await mountOnDeviceProfiles({ getMe });
+    const link = () => screen.shadowRoot!.querySelector("a[href='/payments']");
+    await expect.poll(link).not.toBeNull();
+    getMe.mockResolvedValue({
+      ...meResponse,
+      permissions: meResponse.permissions.filter((permission) => permission !== "hardware.manage"),
+    });
+    document.dispatchEvent(new Event("visibilitychange"));
+    await expect.poll(() => navItem(el, "payments")).toBeNull();
+    expect(link()).toBeNull();
+  });
+
   it.each([
     ["its close button", closeProfileButton],
     ["Back", () => history.back()],

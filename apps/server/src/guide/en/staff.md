@@ -210,8 +210,10 @@ Pass, switch on both **Can fire and mark orders ready** and **Marks dishes ready
 screen, choose its screen under **Station screens**. Open a marked tab to fix its field,
 then choose **Save**.
 
-In **Printers and card readers**, switch on the equipment this profile can use. To reorder
-the selected printers in the list, use **Move up** or **Move down** beside the printer.
+In **Printers and card readers**, tick the jobs each printer can do for this profile. The first
+usable printer you tick for a job becomes its default. When several printers are ticked, use
+**Make default** to choose which one tills use when they follow this profile. Select a column
+heading to sort the table. Choose card readers below it.
 
 To print station tickets, choose the printer in **Prep stations**.
 

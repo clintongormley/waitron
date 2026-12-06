@@ -19,12 +19,7 @@ const OTHER_SERVERS = [
 
 // "Equipo" meaning a staff team or a piece of equipment, each allowed once in its file.
 const OTHER_EQUIPOS: Record<string, string[]> = {
-  "staff.md": [
-    "roles de acceso del equipo",
-    "**Equipo** →",
-    "**Equipo**",
-    "activa los equipos que puede usar este perfil",
-  ],
+  "staff.md": ["roles de acceso del equipo", "**Equipo** →", "**Equipo**"],
   "table-service.md": [
     "**Equipo de este dispositivo**",
     "**Equipo**, **Idioma**",

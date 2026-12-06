@@ -1,4 +1,5 @@
 import { expect } from "vitest";
+import type { WtDataTable } from "@waitron/ui/src/components/wt-data-table.js";
 import { userEvent } from "vitest/browser";
 import type { ProfilePurpose } from "../device-profile-types.js";
 import type { DashboardApi } from "../api/client.js";
@@ -7,6 +8,19 @@ import type { DeviceProfilesScreen } from "../screens/device-profiles-screen.js"
 
 export function profileListRoot(screen: DeviceProfilesScreen): ShadowRoot {
   return screen.shadowRoot!.querySelector("wt-data-table")!.shadowRoot!;
+}
+
+export function profilePrinterTable(screen: DeviceProfilesScreen) {
+  return screen.shadowRoot!.querySelector<WtDataTable>(
+    "wt-data-table[data-test=printer-assignments]",
+  );
+}
+
+export function profilePrinterControl<T extends HTMLElement = HTMLElement>(
+  screen: DeviceProfilesScreen,
+  id: string,
+): T | null {
+  return profilePrinterTable(screen)?.shadowRoot?.querySelector<T>(`[data-test="${id}"]`) ?? null;
 }
 
 export async function profileAction(screen: DeviceProfilesScreen, id: string) {

@@ -2,6 +2,7 @@ import {
   counterProfileFlags,
   openNewProfile,
   profileAction,
+  profilePrinterControl,
   withProfileListRead,
 } from "../testing/profile-table.js";
 import { afterEach, expect, it, onTestFinished } from "vitest";
@@ -99,11 +100,20 @@ function q(screen: DeviceProfilesScreen, id: string) {
     screen
       .shadowRoot!.querySelector("wt-data-table")
       ?.shadowRoot?.querySelector<HTMLElement>(`[data-test=${id}]`) ??
-    null
+    profilePrinterControl(screen, id)
   );
 }
 function change(screen: DeviceProfilesScreen, id: string, value: string | boolean) {
-  q(screen, id)!.dispatchEvent(
+  const control = q(screen, id)!;
+  if (
+    control instanceof HTMLInputElement &&
+    control.dataset.printerJob &&
+    typeof value === "boolean"
+  ) {
+    if (control.checked !== value) control.click();
+    return;
+  }
+  control.dispatchEvent(
     new CustomEvent("wt-change", {
       detail: typeof value === "boolean" ? { checked: value } : { value },
     }),
@@ -205,7 +215,6 @@ for (const [id, initial, edited] of [
   ["profile-role-job-waiter", true, false],
   ["cap-take-orders", false, true],
   ["payment-slip-printers-r1", false, true],
-  ["receipt-printers-default", "", "r1"],
 ] as const) {
   it(`W69 profile ${id} protects changed values and clears a revert`, async () => {
     const { screen } = await mount();
@@ -227,12 +236,12 @@ it("W69 profile department and zone selection revert without depending on touche
   change(screen, "profile-every-zone", true);
   expect(unload()).toBe(false);
 });
-it("W69 profile printer preference order is protected and a move back is clean", async () => {
-  const { screen } = await mount();
-  q(screen, "receipt-printers-down-r1")!.click();
+it("protects a changed receipt default and clears a revert", async () => {
+  const { screen } = await mount({}, { ...profile, receiptPrinterDefaultId: "r1" });
+  q(screen, "receipt-printers-default-r2")!.click();
   expect(unload()).toBe(true);
   await screen.updateComplete;
-  q(screen, "receipt-printers-up-r1")!.click();
+  q(screen, "receipt-printers-default-r1")!.click();
   expect(unload()).toBe(false);
 });
 it("W69 kitchen profile lists are protected with clean reverts", async () => {
@@ -790,8 +799,6 @@ it("W100 reading the profile's card readers leaves the opened editor clean", asy
 });
 for (const [id, initial, edited] of [
   ["cash-drawer-printers-r1", false, true],
-  ["cash-drawer-printers-default", "", "r2"],
-  ["payment-slip-printers-default", "", "r1"],
   ["profile-reader-rb", false, true],
   ["profile-readers-default", "", "ra"],
 ] as const) {
@@ -821,7 +828,6 @@ const office = {
 for (const [id, initial, edited] of [
   ["invoice-printers-pg1", false, true],
   ["invoice-printers-r2", false, true],
-  ["invoice-printers-default", "", "pg1"],
 ] as const) {
   it(`A661 profile ${id} protects changed values and clears a revert`, async () => {
     const { screen } = await mountWithEquipment({ listPagePrinters: async () => [office] });

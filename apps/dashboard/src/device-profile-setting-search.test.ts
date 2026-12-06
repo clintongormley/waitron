@@ -58,6 +58,16 @@ it("resolves offered profile settings passively", async () => {
   expect((await resolve("passScreenZones", "capabilities")).map((r) => r.id)).toEqual(["p/+"]);
   expect((await resolve("passScreenZones", "kitchen")).map((r) => r.id)).toEqual(["monitor"]);
   expect((await resolve("invoicePrinterIds", "equipment")).map((r) => r.id)).toEqual(["p/+"]);
+  for (const key of [
+    "receiptPrinterDefaultId",
+    "paymentSlipPrinterDefaultId",
+    "cashDrawerPrinterDefaultId",
+    "invoicePrinterDefaultId",
+  ]) {
+    expect(await resolve(key, "equipment"), key).toEqual([
+      { id: "p/+", label: "Counter", path: "/device-profiles/profile/p%2F%2B/view/equipment" },
+    ]);
+  }
   answers["/management-api/page-printers"] = [];
   expect(await resolve("invoicePrinterIds", "equipment")).toEqual([]);
   expect(

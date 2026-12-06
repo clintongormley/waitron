@@ -76,6 +76,7 @@ const allowed = new Map<string, Reason>([
     'apps/dashboard/src/widgets/category-sales-table.ts | ${t("sales.category_report")}',
     "nothing to offer",
   ],
+  ["apps/dashboard/src/widgets/device-profile-equipment.ts | ${title}", "picker"],
   [
     'apps/dashboard/src/screens/dashboard-sales-screen.ts | ${t("sales.vat_title")}',
     "nothing to offer",
