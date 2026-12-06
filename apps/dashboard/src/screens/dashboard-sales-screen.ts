@@ -274,6 +274,7 @@ export class SalesScreen extends LitElement {
         if (this.#rangeChosen) return;
         this.#rangeChosen = true;
         this.businessDay = businessDay;
+        if (this.resettingBusinessDay) this.customDates = false;
         this.resettingBusinessDay = false;
         if (this.from === businessDay && this.to === businessDay) return;
         this.from = businessDay;
@@ -293,9 +294,15 @@ export class SalesScreen extends LitElement {
   }
 
   #chooseDates(key: string): void {
-    this.customDates = key === "custom";
-    if (this.customDates) return;
-    this.businessDay = undefined;
+    if (key === "custom") {
+      this.customDates = true;
+      if (this.resettingBusinessDay) {
+        this.resettingBusinessDay = false;
+        this.#rangeChosen = true;
+        this.#queries.release("getSalesOverview");
+      }
+      return;
+    }
     this.resettingBusinessDay = true;
     this.incompleteDates = { from: false, to: false };
     this.#rangeChosen = false;
