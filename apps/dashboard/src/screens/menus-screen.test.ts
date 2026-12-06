@@ -28,6 +28,8 @@ import {
   clickRowBlank,
   expectRowMenusOnScreen,
   formMessageOf,
+  loadPhoneFont,
+  PHONE_FONT,
   tableSearchInput,
 } from "@waitron/ui/src/test-helpers.js";
 import { MenusScreen } from "./menus-screen.js";
@@ -667,7 +669,12 @@ it.each([
   ["ca-ES-valencia", "Afig una carta", "Busca en esta carta"],
 ])("shows the Menu list and Structure tab in %s", async (locale, add, search) => {
   await at([390, 844], locale, async () => {
+    const font = await loadPhoneFont();
+    onTestFinished(() => {
+      document.fonts.delete(font);
+    });
     const el = await mount();
+    el.parentElement!.style.setProperty("--wt-font-family", PHONE_FONT);
     await expect.element(page.getByRole("heading", { name: "Cartes", exact: true })).toBeVisible();
     expect(text(headerAdd(el))).toBe(add);
     await openMenuRow(el, "menu-lunch");
