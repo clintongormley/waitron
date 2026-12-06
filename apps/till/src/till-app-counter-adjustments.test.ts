@@ -2839,6 +2839,42 @@ describe("till-app: comping a stored counter order", () => {
       ).not.toBeNull();
     });
 
+    it("closes, leaving the order's own sentence, when someone else changed the order and it cannot be read again", async () => {
+      const getCancellation = vi.fn().mockResolvedValue(counterCancellationRead());
+      const { el, sheet } = await opened({
+        getCancellation,
+        cancelItem: vi.fn().mockRejectedValue({ code: "working_order.out_of_date", status: 409 }),
+        retrieveWorkingOrder: vi
+          .fn()
+          .mockResolvedValueOnce(heldOrder(4))
+          .mockRejectedValue(new TypeError("Failed to fetch")),
+      });
+      emit(sheet, "cancel-item-choice", {
+        lineId: "l-1",
+        quantity: "1",
+        outcome: "remove_charge",
+        consent: sheet.consent,
+      });
+      await expect.poll(() => cancelSheet(el)).toBeNull();
+      await flush(el);
+      expect(getCancellation).toHaveBeenCalledTimes(1);
+      expect(banner(el)!.textContent!.trim()).toBe(t("held.reread_failed"));
+    });
+
+    it("keeps a sheet opened again open when the sheet closed before it asks to close", async () => {
+      const { el, sheet: first } = await opened();
+      await userEvent.keyboard("{Escape}");
+      await flush(el);
+      expect(cancelSheet(el)).toBeNull();
+      await press(el, inBasket(el, '[data-cancel-line="0"]')!);
+      await expect.poll(() => cancelSheet(el)).not.toBeNull();
+      const second = cancelSheet(el)!;
+      expect(second).not.toBe(first);
+      first.dispatchEvent(new CustomEvent("cancel-item-close", { bubbles: true, composed: true }));
+      await flush(el);
+      expect(cancelSheet(el)).toBe(second);
+    });
+
     it.each([
       ["someone else changed the order", { code: "working_order.out_of_date", status: 409 }],
       [
