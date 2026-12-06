@@ -102,6 +102,9 @@ Each question as the owner saw it, then the answer, verbatim.
 11. After the spec was written, in the session's closing note: "One thing for later: the Printers
     page still says "Let in" for print agents. You weren't asked about it, so the spec leaves it
     alone. Tell me if it should say "pair" too." — **"pair too"**. See Part 6.
+12. On the dashboard number-step picture for #5333, the owner said **"Remove the sentence"**
+    (watcher relay, 2026-12-06 10:42). This removes the grey note quoted in decision 7 and keeps
+    "Tap the number {name} is showing."
 
 ## The words
 
@@ -171,9 +174,8 @@ After:
   open." (F5). The dialog is sized to its content (F19). Under **Asking to pair**, each waiting row
   shows the name, "Asked a few seconds ago", then **Deny** and **Pair**. The Pair button is the
   default 44 px size, teal only when it is the one waiting row and secondary otherwise (F24).
-- **m3, Pair {name}:** "Tap the number {name} is showing.", the three numbers, then a note: "You
-  get one try. If {name} shows none of these numbers, press **Deny**: it may not be your device."
-  (F11, F12). Footer: **Back** on the left, which returns to m2 and **leaves the request waiting**
+- **m3, Pair {name}:** "Tap the number {name} is showing." and the three numbers (decision 12).
+  Footer: **Back** on the left, which returns to m2 and **leaves the request waiting**
   (F9: today closing this step sends a deny), and **Deny** on the right in the danger outline. Deny
   is the only way to refuse from the dashboard: neither Back nor closing the Add a device dialog
   ever sends a deny. After a wrong number, the message says: "The device has to ask again: on the
