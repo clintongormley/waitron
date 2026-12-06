@@ -8,6 +8,7 @@ import {
   refusedLines,
   storedLateSendAsked,
 } from "./late-send.js";
+import { LastOrders } from "./last-orders.js";
 import type { OrderLine } from "./working-order.js";
 
 function offer(
@@ -304,5 +305,78 @@ describe("isLateSendManagerRefusal", () => {
     ["null", null],
   ])("is false for %s", (_label, error) => {
     expect(isLateSendManagerRefusal(error)).toBe(false);
+  });
+});
+
+describe("endedPeriodOf with the last orders read", () => {
+  const MINUTE = 60_000;
+  const now = Date.parse("2026-12-06T14:50:00Z");
+  const at = (minutes: number) => new Date(now + minutes * MINUTE).toISOString();
+  const stops = LastOrders.read(
+    {
+      stations: [{ id: "st-kitchen", name: "Kitchen" }],
+      menus: [{ menuId: "lunch", periodName: "Lunch", ended: false, until: null }],
+      dishes: [
+        {
+          menuId: "lunch",
+          menuItemId: "beer-lunch",
+          stopsAt: at(-5),
+          stationId: "st-kitchen",
+          noPreparation: false,
+        },
+        {
+          menuId: "lunch",
+          menuItemId: "soup-lunch",
+          stopsAt: at(5),
+          stationId: "st-kitchen",
+          noPreparation: false,
+        },
+        {
+          menuId: "lunch",
+          menuItemId: "bread-lunch",
+          stopsAt: at(-5),
+          stationId: null,
+          noPreparation: true,
+        },
+      ],
+      now: at(0),
+    },
+    now,
+  );
+  const offers = index([
+    beerLunch,
+    offer("soup-lunch", "lunch", "soup"),
+    offer("bread-lunch", "lunch", "bread"),
+    toast,
+  ]);
+
+  it("marks a stopped dish of a running menu with the station it asks", () => {
+    expect(endedPeriodOf(line("beer-lunch"), offers, stops, now)).toEqual({
+      menuId: "lunch",
+      periodName: "Lunch",
+      station: "Kitchen",
+    });
+  });
+
+  it("marks a stopped No preparation dish without a station", () => {
+    expect(endedPeriodOf(line("bread-lunch"), offers, stops, now)).toEqual({
+      menuId: "lunch",
+      periodName: "Lunch",
+      station: null,
+    });
+  });
+
+  it("does not mark a dish still counting down, or a stored line", () => {
+    expect(endedPeriodOf(line("soup-lunch"), offers, stops, now)).toBeUndefined();
+    expect(
+      endedPeriodOf(line("beer-lunch", { workingOrderLineId: "wol-1" }), offers, stops, now),
+    ).toBeUndefined();
+  });
+
+  it("keeps the period's mark for a dish the read does not answer", () => {
+    expect(endedPeriodOf(line("toast-breakfast"), offers, stops, now)).toEqual({
+      menuId: "breakfast",
+      periodName: "Breakfast",
+    });
   });
 });

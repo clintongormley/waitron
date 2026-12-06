@@ -2,6 +2,12 @@ import "@waitron/ui/src/components/wt-input.js";
 import type { FirstReadView } from "../state/first-read.js";
 import type { LastOrders } from "../state/last-orders.js";
 import { LastOrdersTicker, sectionMenuItemIds } from "./last-orders-tiles.js";
+import {
+  dishClosedWords,
+  dishLastOrdersWords,
+  lastOrdersLine,
+  lastOrdersLineStyles,
+} from "./last-orders-line.js";
 import { firstMenuRead, firstReadNoticeStyles } from "./first-read-notice.js";
 import { needsModifierPicker } from "../state/order-line.js";
 import { refreshProductDeclarations } from "../state/menu-refresh.js";
@@ -131,6 +137,7 @@ export class TillMenuBrowser extends LitElement {
     compactDishNameStyles,
     menuPathStyles,
     menuBrowserStyles,
+    lastOrdersLineStyles,
   ];
 
   /** The menu as a zone-offers body serves it: its structure and its Device Home Page. Nothing
@@ -581,6 +588,7 @@ export class TillMenuBrowser extends LitElement {
       this.#dishHandlers,
       this.countWords,
       this.lastOrders?.dishState(product.menuItemId),
+      dishLastOrdersWords(this.lastOrders, product.menuItemId),
     );
   }
 
@@ -844,7 +852,7 @@ export class TillMenuBrowser extends LitElement {
                       </div>`
                 }
               </div>
-              ${path}
+              ${lastOrdersLine(this.lastOrders, this.products)} ${path}
             </div>`
       }
       ${
@@ -863,6 +871,7 @@ export class TillMenuBrowser extends LitElement {
         this.infoProduct
           ? html`<till-product-info
               .product=${this.infoProduct}
+              .closedWords=${dishClosedWords(this.lastOrders, this.infoProduct.menuItemId)}
               @close-info=${(event: Event) => {
                 event.stopPropagation();
                 this.infoProduct = undefined;

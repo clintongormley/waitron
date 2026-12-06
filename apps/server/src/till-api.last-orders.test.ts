@@ -4,7 +4,7 @@ import { withTransaction } from "@waitron/db";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { addProductToMenu, createMenu, createProduct } from "@waitron/menu";
-import type { LastOrdersState } from "@waitron/shared";
+import { newRowId, type LastOrdersState } from "@waitron/shared";
 import {
   createServiceZone,
   readBusinessDayScheduleRevision,
@@ -203,6 +203,16 @@ it("gives Lunch's menus at 15:20 to a bill that ordered during Lunch, not to a n
   expect(answer.dishes).toEqual(expect.arrayContaining(dishes(v, "14:45", "16:00")));
   expect(await read(v, lateBill.tabId)).toEqual(nothing("15:20"));
   expect(await read(v)).toEqual(nothing("15:20"));
+});
+
+it("answers an id with no bill behind it, as the Counter's unsaved basket sends, as if no bill was given", async () => {
+  at("14:30");
+  const v = await lunchVenue();
+  const unsaved = newRowId();
+  expect(await read(v, unsaved)).toEqual(await read(v));
+  await seat(v, 0, true);
+  at("15:20");
+  expect(await read(v, unsaved)).toEqual(nothing("15:20"));
 });
 
 it("counts a joined party when either party ordered during Lunch", async () => {

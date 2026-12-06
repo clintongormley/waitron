@@ -1,4 +1,4 @@
-import { LitElement, css, html } from "lit";
+import { LitElement, css, html, nothing } from "lit";
 import { customElement, property } from "lit/decorators.js";
 import { baseStyles, ContentLanguageController } from "@waitron/ui";
 import type { TillProduct } from "../api/menu-api.js";
@@ -37,12 +37,21 @@ export class TillProductInfo extends LitElement {
       wt-icon {
         flex-shrink: 0;
       }
+      .last-orders {
+        display: flex;
+        align-items: center;
+        gap: var(--wt-space-2);
+        margin: 0 0 var(--wt-space-2);
+        font-weight: var(--wt-font-weight-bold);
+      }
       .pending {
         color: var(--wt-color-text);
       }
     `,
   ];
   @property({ attribute: false }) product!: TillProduct;
+  /** "Kitchen closed" while the station that makes the dish has stopped taking orders. */
+  @property({ attribute: false }) closedWords?: string;
 
   #emit(name: "close-info" | "add-product"): void {
     this.dispatchEvent(
@@ -61,6 +70,13 @@ export class TillProductInfo extends LitElement {
         this.#emit("close-info");
       }}
     >
+      ${
+        this.closedWords === undefined
+          ? nothing
+          : html`<p class="last-orders" data-last-orders-closed>
+              <wt-icon name="clock" aria-hidden="true"></wt-icon>${this.closedWords}
+            </p>`
+      }
       ${dishFacts(product)}
       <wt-button
         slot="footer"

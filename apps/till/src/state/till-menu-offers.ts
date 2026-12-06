@@ -21,7 +21,7 @@ import { heldRefusal } from "./held-refusal.js";
 import { localStorageOrNull } from "./local-storage.js";
 import { isStale, refreshBasket, repriceRebuilt, type BasketRefresh } from "./menu-refresh.js";
 import { menuServiceChanged } from "./menu-state-poll.js";
-import { noteLastOrdersPoll } from "./last-orders-read.js";
+import { lastOrdersOf, noteLastOrdersPoll } from "./last-orders-read.js";
 import {
   NO_ORDERING_COPIES,
   withCopiesRead,
@@ -416,7 +416,7 @@ export class TillMenuOffers {
     const bill = this.host.partyBills().find((row) => row.workingOrderId === sync.billId);
     const reasons = this.tableOffers.blocks(store.lines, this.tableOffers.setMenuLookup(bill));
     store.setBlocked(reasons, notify);
-    store.setEndedPeriods(this.tableOffers.endedPeriods(store.lines), notify);
+    store.setEndedPeriods(this.tableOffers.endedPeriods(store.lines, lastOrdersOf(store)), notify);
     if (source === undefined) return;
     const versions = bill?.setMenus?.recorded ?? {};
     store.setUnavailableOnServer(
@@ -481,7 +481,10 @@ export class TillMenuOffers {
       .setBlocked(this.counterOffers.blocks(this.host.store().lines, lookup), notify);
     this.host
       .store()
-      .setEndedPeriods(this.counterOffers.endedPeriods(this.host.store().lines), notify);
+      .setEndedPeriods(
+        this.counterOffers.endedPeriods(this.host.store().lines, lastOrdersOf(this.host.store())),
+        notify,
+      );
     const unsaved = this.host.store().lines.filter((line) => line.workingOrderLineId === undefined);
     this.host.setBasketStale(
       unsaved.some((line) => line.blocked === undefined && isStale(line, versions, lookup)),

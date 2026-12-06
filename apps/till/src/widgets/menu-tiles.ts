@@ -31,7 +31,7 @@ const COUNT_WORDS: Record<CountWords, readonly [StringKey, StringKey]> = {
 /** A dish's tile. A tap on a sellable dish runs `onTap` with the tile; on a sold-out one it opens
  * the dish's information, as holding it or Shift+F10 does. `count` is the dish's items in the order being
  * taken (a table's New order or the Counter's basket); undefined, or 0, draws none. A stopped dish
- * is faded but still taps as any sellable dish does. */
+ * is faded but still taps as any sellable dish does; `stopWords` say its clock to a screen reader. */
 export function dishTile(
   product: TillProduct,
   count: number | undefined,
@@ -39,6 +39,7 @@ export function dishTile(
   handlers: DishTileHandlers,
   words: CountWords,
   stop: DishStop = "normal",
+  stopWords?: string,
 ): TemplateResult {
   const sellable = hasSomethingToSell(product);
   const paint = menuTilePaint(product.color);
@@ -81,6 +82,7 @@ export function dishTile(
       }`,
       nameStart: counted > 0 ? html`<span class="name-start" ${countedName()}></span>` : nothing,
       after: html`${sellable ? nothing : html`<span class="sold-out">${t("menu.sold_out")}</span>`}
+      ${stopWords === undefined ? nothing : html`<span class="last-orders-words">, ${stopWords}</span>`}
       ${
         counted > 0
           ? html`<span class="in-order-words">, ${countText(counted, ...COUNT_WORDS[words])}</span>`

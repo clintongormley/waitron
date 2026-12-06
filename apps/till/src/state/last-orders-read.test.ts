@@ -4,6 +4,7 @@ import type { LastOrdersState } from "@waitron/shared";
 import type { MenuStateAnswer } from "../api/menu-api.js";
 import {
   LastOrdersRead,
+  lastOrdersOf,
   noteLastOrdersPoll,
   type LastOrdersApi,
   type LastOrdersTarget,
@@ -198,6 +199,20 @@ describe("LastOrdersRead", () => {
     noteLastOrdersPoll(zoneId, service("Lunch"), "setup-2");
     await settle(host);
     expect(lastOrders).toHaveBeenCalledTimes(3);
+  });
+
+  it("lends its answer to the order it reads for, following that order, until the screen goes", async () => {
+    const first = new WorkingOrderStore();
+    const { host } = await mount({ zoneId: freshZone(), store: null });
+    expect(host.read.state).toBeDefined();
+    await retarget(host, { store: first });
+    expect(lastOrdersOf(first)).toBe(host.read.state);
+    const second = new WorkingOrderStore();
+    await retarget(host, { store: second });
+    expect(lastOrdersOf(first)).toBeUndefined();
+    expect(lastOrdersOf(second)).toBe(host.read.state);
+    host.remove();
+    expect(lastOrdersOf(second)).toBeUndefined();
   });
 
   it("cancels its read when the screen goes", async () => {

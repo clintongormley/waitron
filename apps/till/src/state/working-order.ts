@@ -839,7 +839,8 @@ export class WorkingOrderStore {
       const mark = marks[index];
       if (
         line.endedPeriod?.menuId === mark?.menuId &&
-        line.endedPeriod?.periodName === mark?.periodName
+        line.endedPeriod?.periodName === mark?.periodName &&
+        line.endedPeriod?.station === mark?.station
       )
         return;
       changed = true;

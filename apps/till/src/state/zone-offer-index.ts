@@ -2,6 +2,7 @@ import type { MenuState, MenuUnavailable } from "../api/client.js";
 import type { TillMenuOffer, TillProduct, TillZoneMenu, ZoneOffers } from "../api/menu-api.js";
 import { menuOfferToTillProduct } from "../api/menu-api.js";
 import { endedPeriodOf, type EndedPeriod } from "./late-send.js";
+import type { LastOrders } from "./last-orders.js";
 import { type BlockReason, lineBlock, withUnavailable } from "./menu-refresh.js";
 import {
   lookupSetMenuLine,
@@ -188,9 +189,11 @@ export class ZoneOfferIndex {
   }
 
   /** The ended period each line is marked with; nothing while the offers could not be read. */
-  endedPeriods(lines: readonly OrderLine[]): (EndedPeriod | undefined)[] {
+  endedPeriods(lines: readonly OrderLine[], lastOrders?: LastOrders): (EndedPeriod | undefined)[] {
     return lines.map((line) =>
-      this.loaded && line.setMenuId === undefined ? endedPeriodOf(line, this) : undefined,
+      this.loaded && line.setMenuId === undefined
+        ? endedPeriodOf(line, this, lastOrders)
+        : undefined,
     );
   }
 }

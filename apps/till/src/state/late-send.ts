@@ -1,11 +1,14 @@
 import type { LateSend } from "../api/drafts-api.js";
 import { approverRefusal, type ApproverRefusal } from "../widgets/supervisor-override-dialog.js";
 import type { TillMenuOffer } from "../api/menu-api.js";
+import type { LastOrders } from "./last-orders.js";
 import type { OrderLine } from "./working-order.js";
 
 export interface EndedPeriod {
   menuId: string;
   periodName: string;
+  /** Set when the last orders read stopped the dish: the station it asks, null for No preparation. */
+  station?: string | null;
 }
 
 export interface LateSendIndex {
@@ -16,8 +19,23 @@ export interface LateSendIndex {
   ended: ReadonlyMap<string, string>;
 }
 
-export function endedPeriodOf(line: OrderLine, index: LateSendIndex): EndedPeriod | undefined {
+export function endedPeriodOf(
+  line: OrderLine,
+  index: LateSendIndex,
+  lastOrders?: LastOrders,
+  tillNow = Date.now(),
+): EndedPeriod | undefined {
   if (line.workingOrderLineId !== undefined) return undefined;
+  const dish = lastOrders?.dish(line.product.menuItemId);
+  if (dish !== undefined) {
+    if (lastOrders!.dishState(line.product.menuItemId, tillNow) !== "stopped") return undefined;
+    const menu = lastOrders!.answer.menus.find((entry) => entry.menuId === dish.menuId);
+    return {
+      menuId: dish.menuId,
+      periodName: menu?.periodName ?? "",
+      station: dish.noPreparation ? null : (dish.station?.name ?? null),
+    };
+  }
   const offer = index.byId.get(line.product.menuItemId ?? "");
   if (offer === undefined || index.selectable.has(offer.menuId)) return undefined;
   const periodName = index.ended.get(offer.menuId);

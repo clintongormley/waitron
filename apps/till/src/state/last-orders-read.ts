@@ -27,6 +27,12 @@ const polled = new Map<
   { service: MenuStateAnswer["service"]; setupRevision: string | undefined }
 >();
 const pollListeners = new Set<(zoneId: string) => void>();
+const heldFor = new WeakMap<WorkingOrderStore, LastOrders>();
+
+/** The last orders a shown screen holds for this New order or basket, which mark its stopped dishes. */
+export function lastOrdersOf(store: WorkingOrderStore): LastOrders | undefined {
+  return heldFor.get(store);
+}
 
 /** Called with each menu-state poll's answer: a zone whose service or setup moved since its last
  * poll has every screen showing it read its last orders again. */
@@ -53,6 +59,7 @@ export class LastOrdersRead implements ReactiveController {
   state?: LastOrders;
   #key?: string;
   #zoneId?: string;
+  #store?: WorkingOrderStore;
   #read?: AbortController;
   readonly #onPoll = (zoneId: string) => {
     if (zoneId === this.#zoneId && this.target().store?.sending !== true) void this.#fetch();
@@ -71,6 +78,7 @@ export class LastOrdersRead implements ReactiveController {
 
   hostDisconnected(): void {
     pollListeners.delete(this.#onPoll);
+    this.#hold(undefined);
     this.#read?.abort();
     this.#read = undefined;
     this.#key = undefined;
@@ -78,6 +86,7 @@ export class LastOrdersRead implements ReactiveController {
 
   hostUpdated(): void {
     const { zoneId, billId, store } = this.target();
+    if ((store ?? undefined) !== this.#store) this.#hold(this.state, store ?? undefined);
     const sending = store?.sending === true;
     const key = [zoneId, billId ?? "", (store?.lineCount ?? 0) > 0, sending].join("|");
     if (key === this.#key) return;
@@ -87,11 +96,19 @@ export class LastOrdersRead implements ReactiveController {
       this.#read?.abort();
       this.#read = undefined;
       if (this.state !== undefined) {
-        this.state = undefined;
+        this.#hold(undefined);
         this.host.requestUpdate();
       }
     }
     if (zoneId !== "" && !sending) void this.#fetch();
+  }
+
+  #hold(state: LastOrders | undefined, store = this.#store): void {
+    if (this.#store !== undefined && heldFor.get(this.#store) === this.state)
+      heldFor.delete(this.#store);
+    this.#store = store;
+    this.state = state;
+    if (store !== undefined && state !== undefined) heldFor.set(store, state);
   }
 
   async #fetch(): Promise<void> {
@@ -103,7 +120,7 @@ export class LastOrdersRead implements ReactiveController {
     try {
       const answer = await api.lastOrders(zoneId, billId, { signal: read.signal });
       if (this.#read !== read) return;
-      this.state = LastOrders.read(answer);
+      this.#hold(LastOrders.read(answer));
       this.host.requestUpdate();
     } catch {
       // A failed read keeps the last answer: its stops are instants, still right as time passes.
