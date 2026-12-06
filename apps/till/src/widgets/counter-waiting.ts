@@ -106,13 +106,16 @@ export class TillCounterWaiting extends LitElement {
 
   @property({ type: Boolean }) canEditKitchenNote = false;
 
-  @state() private expanded = new Set<string>();
+  @state() private expanded: string | null = null;
 
   protected override willUpdate(changed: PropertyValues<this>): void {
-    if (changed.has("orders")) {
-      const ids = new Set(this.orders.map((order) => order.id));
-      this.expanded = new Set([...this.expanded].filter((id) => ids.has(id)));
-    }
+    if (changed.has("orders") && !this.orders.some(({ id }) => id === this.expanded))
+      this.expanded = null;
+  }
+
+  /** Closes the open order's preview; the floor calls it when an order in another list opens. */
+  closePreview(): void {
+    this.expanded = null;
   }
 
   #togglePreview(event: Event, id: string): void {
@@ -122,10 +125,8 @@ export class TillCounterWaiting extends LitElement {
         .some((target) => target instanceof Element && target.classList.contains("controls"))
     )
       return;
-    const next = new Set(this.expanded);
-    if (next.has(id)) next.delete(id);
-    else next.add(id);
-    this.expanded = next;
+    this.expanded = this.expanded === id ? null : id;
+    if (this.expanded !== null) this.#emit("waiting-order-open", { id });
   }
 
   #emit(type: string, detail: object): void {
@@ -142,7 +143,7 @@ export class TillCounterWaiting extends LitElement {
     const scope = waitingScope(order);
     const label = orderLabel(order);
     const pay = order.status === "placed";
-    const expanded = this.expanded.has(order.id);
+    const expanded = this.expanded === order.id;
     const readyCount =
       this.floor && pay && order.counts.ready > 0
         ? ` · ${countText(order.counts.ready, "order_counts.ready", "order_counts.ready_one")}`

@@ -87,6 +87,10 @@ export class TillCounterFloor extends LitElement {
       .now=${this.#clock.now}
       .canEditKitchenNote=${this.canEditKitchenNote}
       .canMoveStation=${this.canMoveStation}
+      @waiting-order-open=${(event: Event) => {
+        for (const list of this.renderRoot.querySelectorAll("till-counter-waiting"))
+          if (list !== event.currentTarget) list.closePreview();
+      }}
     ></till-counter-waiting>`;
   }
 

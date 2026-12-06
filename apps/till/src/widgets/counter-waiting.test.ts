@@ -428,6 +428,33 @@ describe("A738 order item previews", () => {
     expect(buttons(row)).toContain("Pay");
   });
 
+  it.each([false, true])(
+    "A1891 opening a second order closes the first (floor %s)",
+    async (floor) => {
+      const second = { ...paid, id: "wo-second", orderNumber: 14, items };
+      const { el } = await mountWidget<TillCounterWaiting>("till-counter-waiting", {
+        floor,
+        orders: [{ ...sent, items }, second],
+      });
+      const expandedStates = () =>
+        [...el.shadowRoot!.querySelectorAll("button.summary")].map((button) =>
+          button.getAttribute("aria-expanded"),
+        );
+      const summaries = () => el.shadowRoot!.querySelectorAll<HTMLButtonElement>("button.summary");
+      await userEvent.click(summaries()[0]!);
+      await el.updateComplete;
+      expect(expandedStates()).toEqual(["true", "false"]);
+      await userEvent.click(summaries()[1]!);
+      await el.updateComplete;
+      expect(expandedStates()).toEqual(["false", "true"]);
+      const previews = [...el.shadowRoot!.querySelectorAll<HTMLElement>(".order-preview")];
+      expect(previews.map((preview) => preview.hidden)).toEqual([true, false]);
+      await userEvent.click(summaries()[1]!);
+      await el.updateComplete;
+      expect(expandedStates()).toEqual(["false", "false"]);
+    },
+  );
+
   it("A738 toggles an order preview without retrieving it", async () => {
     const { el } = await mountWidget<TillCounterWaiting>("till-counter-waiting", {
       orders: [{ ...sent, items }],
