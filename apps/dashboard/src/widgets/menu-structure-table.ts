@@ -210,9 +210,6 @@ export class MenuStructureTable extends LitElement {
         font-size: var(--wt-font-size-sm);
         min-inline-size: 0;
       }
-      wt-data-table::part(set-menu-link) {
-        color: var(--wt-color-primary-text);
-      }
       wt-data-table::part(note) {
         color: var(--wt-color-text-muted);
         font-size: var(--wt-font-size-sm);
@@ -1249,26 +1246,11 @@ export class MenuStructureTable extends LitElement {
       : nothing;
     const { node, key } = row;
     if (node.ref.kind === "set_menu") {
-      const { menuId } = node.ref;
-
       return menuTreeCell(
         "section",
         productMediaFrame(null, null, false, false, "prep-station"),
         html`<span part="name-stack folder-stack">
-          ${
-            this.selecting
-              ? this.#nameSpan(row)
-              : html`<a
-                  part="set-menu-link"
-                  href=${setMenuAddress(menuId)}
-                  @click=${(event: MouseEvent) => {
-                    if (leftToBrowser(event)) return;
-                    event.preventDefault();
-                    this.#send("wt-set-menu-open", { menuId });
-                  }}
-                  >${row.name}</a
-                >`
-          }
+          ${this.#nameSpan(row)}
           <span part="note">${t("menus.set_menu_kind")}</span>
           ${refusal}
         </span>`,
@@ -1700,6 +1682,11 @@ export class MenuStructureTable extends LitElement {
           if (row.kind === "member" && row.node.ref.kind === "set_menu")
             this.#send("wt-set-menu-open", { menuId: row.node.ref.menuId });
         }}
+        .rowHref=${(row: TableRow) =>
+          row.kind === "member" && row.node.ref.kind === "set_menu"
+            ? setMenuAddress(row.node.ref.menuId)
+            : null}
+        .rowLinkDraggable=${false}
         .rowClickLabel=${(row: TableRow) => `${t("menus.open")}: ${row.name}`}
         .rowToggleParts=${(row: TableRow) => (row.kind === "root" ? "structure-root-toggle" : "")}
         .rowToggleLabel=${(row: TableRow, expanded: boolean) =>

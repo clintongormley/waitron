@@ -158,7 +158,7 @@ export function treeDragDetails(
     '[part~="drag-count"], [part~="count"], [part~="variant-count"]',
   );
   const name = row?.querySelector(
-    '[part~="name"], [part~="product-name"], [part~="set-menu-link"], [part~="folder-name"] strong',
+    '[part~="name"], [part~="product-name"], [part~="folder-name"] strong',
   );
   return {
     mediaSize,

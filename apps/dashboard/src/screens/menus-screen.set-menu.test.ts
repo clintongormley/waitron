@@ -772,19 +772,43 @@ it("offers only unplaced set menus when the selected list already holds one", as
   expect(page.getByRole("option", { name: "Daily menu" }).elements()).toHaveLength(0);
 });
 
-it("shows a placed set menu's price and opens its editor from the structure row", async () => {
+it("opens a placed set menu from its row link and returns to the expanded section on Back", async () => {
   const client = api();
-  const structure = await client.getMenuStructure("lunch");
-  client.getMenuStructure.mockResolvedValue(withSectionAndPlacement(structure));
+  const structure = withSectionAndPlacement(await client.getMenuStructure("lunch"));
+  client.getMenuStructure.mockResolvedValue({
+    ...structure,
+    root: { ...structure.root, members: structure.root.members.slice(1) },
+    nodes: [{ ...structure.nodes[1]!, children: [placement] }],
+  });
   await mount("/menus/menu/lunch/view/structure", client);
-  const name = page.getByRole("link", { name: "Daily menu", exact: true });
-  await expect.element(name).toBeVisible();
-  const row = name.element().closest("tr");
+  await page.getByRole("button", { name: "Show what is in Starters" }).click();
+  const sectionPath = "/menus/menu/lunch/view/structure/section/first";
+  const link = page.getByRole("link", { name: "Open: Daily menu", exact: true });
+  await expect.element(link).toBeVisible();
+  const row = link.element().closest("tr");
   expect(row?.textContent).toContain("€14.00");
   expect(row?.textContent).toContain("Set menu");
-  await expect.element(name).toHaveAttribute("href", dailyPath);
-  await name.click();
+  await expect.element(link).toHaveAttribute("href", dailyPath);
+
+  let dirty = true;
+  const request = vi.fn<NavigationLeave["request"]>().mockResolvedValue("kept");
+  const guard = new NavigationGuard(window, { isDirty: () => dirty, request });
+  onTestFinished(() => guard.dispose());
+  const push = vi.spyOn(history, "pushState");
+  onTestFinished(() => push.mockRestore());
+  await link.click();
+  expect(request).toHaveBeenCalledOnce();
+  expect(location.pathname).toBe(sectionPath);
+  expect(push).not.toHaveBeenCalled();
+
+  dirty = false;
+  (link.element() as HTMLElement).focus();
+  await userEvent.keyboard("{Enter}");
   expect(location.pathname).toBe(dailyPath);
+  expect(push).toHaveBeenCalledOnce();
+  history.back();
+  await vi.waitFor(() => expect(location.pathname).toBe(sectionPath));
+  await expect.element(link).toBeVisible();
 });
 
 it("moves a set-menu placement into a section without editing the set menu", async () => {
@@ -857,7 +881,7 @@ it("removes the placement while leaving the set menu available to add", async ()
   await expect.element(page.getByRole("button", { name: "Set menu…", exact: true })).toBeVisible();
   expect(client.removeSectionMember).not.toHaveBeenCalled();
   expect(client.saveMenuStructure).not.toHaveBeenCalled();
-  expect(page.getByRole("link", { name: "Daily menu", exact: true }).elements()).toHaveLength(0);
+  expect(page.getByRole("button", { name: "Actions: Daily menu" }).elements()).toHaveLength(0);
   await rootActions.click();
   await page.getByRole("button", { name: "Save", exact: true }).click();
   expect(client.saveMenuStructure).toHaveBeenCalledExactlyOnceWith(

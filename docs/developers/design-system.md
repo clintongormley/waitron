@@ -2332,6 +2332,9 @@ These tables turn off native link dragging with `rowLinkDraggable` so a slight p
 still opens the row. Extras and Options add one history entry when you open a saved list from its
 row, its row menu, or the Used by window. Back closes the editor and Forward reopens it.
 
+A set menu placed in Menu Structure links to its editor under Set menus. The reorder grip and
+the row's actions keep their own controls. Back returns to the same Structure view.
+
 Orders also turns off native link dragging. Its row address carries the list filters. Back closes
 the details and any printer picker opened from them. Card readers and Devices also turn off link
 dragging. The row and its menu’s Edit action both open Edit over the list and add the item address

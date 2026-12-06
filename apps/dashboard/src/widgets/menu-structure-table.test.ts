@@ -1,10 +1,10 @@
-import { page, userEvent } from "vitest/browser";
+import { cdp, page, userEvent } from "vitest/browser";
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { registerIcons } from "@waitron/ui";
 import {
   chooseOption,
-  clickRowBlank,
   expectRowMenusOnScreen,
+  rowBlankSpot,
 } from "@waitron/ui/src/test-helpers.js";
 import { tableNoMatches } from "@waitron/dashboard-kit";
 import { cleanupWidgets, paletteFill, combinedFixture, mountWidget } from "./test-helpers.js";
@@ -781,16 +781,54 @@ it("offers Remove for a set menu and removes that placement", async () => {
   expect(removes).toEqual([{ path: [], memberId: "m-daily" }]);
 });
 
-it("opens a set menu once from a click on its Price cell's blank space", async () => {
+it("gives a set menu one focusable link and opens it once from the Price cell", async () => {
   const el = await mount({
     menus: [{ id: "daily", name: "Daily menu", active: true, kind: "set_menu", setPrice: "14.00" }],
     nodes: [{ memberId: "m-daily", ref: { kind: "set_menu", menuId: "daily" } }],
+    reordering: true,
   });
   const opens = listen(el, "wt-set-menu-open");
+  const placement = row(el, "m-daily")!;
+  const link = page.getByRole("link", { name: "Open: Daily menu", exact: true });
+  expect(
+    [...placement.querySelectorAll<HTMLAnchorElement>("a[href]")]
+      .filter((anchor) => anchor.tabIndex >= 0)
+      .map((anchor) => anchor.getAttribute("href")),
+  ).toEqual(["/set-menus/menu/daily"]);
+  await expect.element(link).toHaveAttribute("draggable", "false");
+  expect(
+    page.getByRole("button", { name: "Open: Daily menu", exact: true }).elements(),
+  ).toHaveLength(0);
+  const grip = placement.querySelector<HTMLButtonElement>('[part~="drag-grip"]')!;
+  expect(grip.tabIndex).toBe(0);
+  await expect.element(page.getByRole("button", { name: "Actions: Daily menu" })).toBeVisible();
+
   const price = all(el, 'tr[data-row-key="m-daily"] td').find((cell) =>
     cell.textContent!.includes("14.00"),
   )!;
-  await clickRowBlank(price);
+  const spot = await rowBlankSpot(price);
+  expect(spot.button).toBe(link.element());
+  const box = price.getBoundingClientRect();
+  const frame = window.frameElement!.getBoundingClientRect();
+  const scale = frame.width / innerWidth;
+  const mouse = cdp();
+  const x = frame.left + (box.left + spot.position.x) * scale;
+  const y = frame.top + (box.top + spot.position.y) * scale;
+  await mouse.send("Input.dispatchMouseEvent", {
+    type: "mousePressed",
+    x,
+    y,
+    button: "left",
+    clickCount: 1,
+  });
+  await mouse.send("Input.dispatchMouseEvent", { type: "mouseMoved", x: x + 8, y, buttons: 1 });
+  await mouse.send("Input.dispatchMouseEvent", {
+    type: "mouseReleased",
+    x: x + 8,
+    y,
+    button: "left",
+    clickCount: 1,
+  });
   expect(opens).toEqual([{ menuId: "daily" }]);
 });
 
