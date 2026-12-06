@@ -2501,7 +2501,7 @@ export class PaymentsScreen extends LitElement {
           aria-label=${t("nav.payments")}
           ?searchable=${tools}
           searchLabel=${t("payments.readers_search")}
-          .viewKey=${tools ? "waitron.payments.readers.table" : undefined}
+          viewKey=${tools ? "waitron.payments.readers.table" : nothing}
           customiseColumnsLabel=${t("table.customise_columns")}
           customiseLabel=${t("table.customise")}
           restoreColumnsLabel=${t("table.restore_columns")}
