@@ -1,6 +1,6 @@
 import { LitElement, type PropertyValues, type TemplateResult, css, html, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
-import { baseStyles, pageTitleStyles } from "@waitron/ui";
+import { TickingClock, baseStyles, pageTitleStyles } from "@waitron/ui";
 import { formatAbsoluteTime } from "@waitron/shared";
 import "@waitron/ui/src/components/wt-button.js";
 import "@waitron/ui/src/components/wt-card.js";
@@ -276,7 +276,7 @@ export class SetupDoneScreen extends LitElement {
    */
   #life = 0;
 
-  #timer?: ReturnType<typeof setTimeout>;
+  readonly #pollClock = new TickingClock(this, undefined, undefined, { startOnConnect: false });
 
   constructor() {
     super();
@@ -309,7 +309,7 @@ export class SetupDoneScreen extends LitElement {
 
   override firstUpdated(): void {
     const tick = this.mirrorJoin ? () => this.#joinTick() : () => this.#tick();
-    this.#timer = setTimeout(() => void tick(), this.startDelayMs);
+    this.#pollClock.schedule(() => void tick(), this.startDelayMs);
   }
 
   override disconnectedCallback(): void {
@@ -317,7 +317,6 @@ export class SetupDoneScreen extends LitElement {
     this.#life += 1;
     this.nodeRecoveryKey = undefined;
     this.#releaseRecoveryPack();
-    if (this.#timer !== undefined) clearTimeout(this.#timer);
     this.#joinRequest?.abort();
   }
 
@@ -340,7 +339,7 @@ export class SetupDoneScreen extends LitElement {
     }
     if (this.joined || this.lost) this.revealed = true;
     if (this.joined) return;
-    this.#timer = setTimeout(
+    this.#pollClock.schedule(
       () => void this.#joinTick(),
       this.lost ? this.lostPollIntervalMs : this.pollIntervalMs,
     );
@@ -391,7 +390,7 @@ export class SetupDoneScreen extends LitElement {
     const elapsed = performance.now() - this.#openedAt;
     if (elapsed >= EXTENDED_RESTART_MS) this.restartWait = "extended";
     else if (elapsed >= this.lostAfterMs) this.restartWait = "slow";
-    this.#timer = setTimeout(() => void this.#tick(), this.pollIntervalMs);
+    this.#pollClock.schedule(() => void this.#tick(), this.pollIntervalMs);
   }
 
   // Check for restore clock confirmation and failed-start pages before interpreting health.

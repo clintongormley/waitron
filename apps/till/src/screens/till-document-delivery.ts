@@ -124,7 +124,6 @@ export class TillDocumentDelivery {
   #invoicePrinterChoice?: EquipmentChange;
   #invoicePrinterSaved = false;
   readonly #deliveryClock: TickingClock;
-  #deliveryReread?: () => void;
   #receiptPrintVisit = 0;
   #refundPrint?: object;
 
@@ -134,11 +133,6 @@ export class TillDocumentDelivery {
   ) {
     this.#deliveryClock = new TickingClock(host, DELIVERY_REREAD_MS, undefined, {
       startOnConnect: false,
-      onTick: () => {
-        const reread = this.#deliveryReread;
-        this.stopDeliveryReread();
-        reread?.();
-      },
     });
   }
 
@@ -588,16 +582,14 @@ export class TillDocumentDelivery {
       )
     )
       return;
-    this.#deliveryReread = () => {
+    this.#deliveryClock.schedule(() => {
       if (!this.#ticketIsCurrent(target, session, visit)) return;
       void this.#readTicketDelivery(target, session, visit);
-    };
-    this.#deliveryClock.start();
+    });
   }
 
   stopDeliveryReread(): void {
     this.#deliveryClock.stop();
-    this.#deliveryReread = undefined;
   }
 
   async onPrintInvoice(): Promise<void> {

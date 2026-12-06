@@ -121,6 +121,33 @@ afterEach(() => {
 });
 
 describe("setup-done-screen", () => {
+  it("waits before the first restart read and measures the next wait from its answer", async () => {
+    vi.useFakeTimers();
+    try {
+      let release!: () => void;
+      const answer = new Promise<void>((resolve) => {
+        release = resolve;
+      });
+      const getStatus = vi.fn(() => answer);
+      await mountDone(getStatus, { startDelayMs: 800, pollIntervalMs: 1500 });
+      await vi.advanceTimersByTimeAsync(799);
+      expect(getStatus).not.toHaveBeenCalled();
+      await vi.advanceTimersByTimeAsync(1);
+      expect(getStatus).toHaveBeenCalledTimes(1);
+
+      await vi.advanceTimersByTimeAsync(1800);
+      expect(getStatus).toHaveBeenCalledTimes(1);
+      release();
+      await vi.advanceTimersByTimeAsync(1499);
+      expect(getStatus).toHaveBeenCalledTimes(1);
+      await vi.advanceTimersByTimeAsync(1);
+      expect(getStatus).toHaveBeenCalledTimes(2);
+    } finally {
+      cleanupWidgets();
+      vi.useRealTimers();
+    }
+  });
+
   it("hands the master key box the pack PDF while the page is open, and drops it on leaving", async () => {
     const el = await mountDone(() => new Promise(() => {}), {
       onboardingIntent: "prepare",
@@ -1973,6 +2000,29 @@ describe("the joining page", () => {
     q(el, `[data-test=task-${task}]`)!.getAttribute("data-done");
   const stateText = (el: SetupDoneScreen, task: string) =>
     q(el, `[data-test=task-${task}-state]`)!.textContent!.trim();
+
+  it("waits before the first join read and waits longer after losing the box", async () => {
+    vi.useFakeTimers();
+    try {
+      const { nodeCalls } = await mountJoining([unreachable], {
+        startDelayMs: 800,
+        pollIntervalMs: 1500,
+        lostAfterMs: 0,
+        lostPollIntervalMs: 5000,
+      });
+      await vi.advanceTimersByTimeAsync(799);
+      expect(nodeCalls()).toBe(0);
+      await vi.advanceTimersByTimeAsync(1);
+      expect(nodeCalls()).toBe(1);
+      await vi.advanceTimersByTimeAsync(4999);
+      expect(nodeCalls()).toBe(1);
+      await vi.advanceTimersByTimeAsync(1);
+      expect(nodeCalls()).toBe(2);
+    } finally {
+      cleanupWidgets();
+      vi.useRealTimers();
+    }
+  });
 
   it("says it is joining, then changes by itself to joined and ticks the first task", async () => {
     const { el, nodeCalls } = await mountJoining([

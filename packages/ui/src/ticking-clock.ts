@@ -41,6 +41,15 @@ export class TickingClock implements ReactiveController {
     }, this.#intervalMs);
   }
 
+  schedule(run: () => void, delayMs = this.#intervalMs): void {
+    if (!this.#connected) return;
+    this.stop();
+    this.#timer = setInterval(() => {
+      this.stop();
+      run();
+    }, delayMs);
+  }
+
   stop(): void {
     if (this.#timer !== undefined) clearInterval(this.#timer);
     this.#timer = undefined;

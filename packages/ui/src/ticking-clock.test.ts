@@ -138,6 +138,53 @@ describe("TickingClock", () => {
     expect(host.updates).toBe(0);
   });
 
+  it("runs a scheduled callback once at the supplied delay", () => {
+    const host = new StubHost();
+    const clock = new TickingClock(host as never, 1000, undefined, { startOnConnect: false });
+    const run = vi.fn();
+    clock.hostConnected();
+    clock.schedule(run, 250);
+    vi.advanceTimersByTime(249);
+    expect(run).not.toHaveBeenCalled();
+    vi.advanceTimersByTime(1);
+    expect(run).toHaveBeenCalledTimes(1);
+    vi.advanceTimersByTime(1000);
+    expect(run).toHaveBeenCalledTimes(1);
+  });
+
+  it("replaces a pending callback and lets it schedule the next one", () => {
+    const host = new StubHost();
+    const clock = new TickingClock(host as never, 1000, undefined, { startOnConnect: false });
+    const replaced = vi.fn();
+    const next = vi.fn();
+    clock.hostConnected();
+    clock.schedule(replaced, 100);
+    clock.schedule(() => clock.schedule(next), 200);
+    vi.advanceTimersByTime(1199);
+    expect(replaced).not.toHaveBeenCalled();
+    expect(next).not.toHaveBeenCalled();
+    vi.advanceTimersByTime(1);
+    expect(next).toHaveBeenCalledTimes(1);
+  });
+
+  it("cancels a scheduled callback on stop or disconnect and ignores requests while disconnected", () => {
+    const host = new StubHost();
+    const clock = new TickingClock(host as never, 1000, undefined, { startOnConnect: false });
+    const run = vi.fn();
+    clock.hostConnected();
+    clock.schedule(run);
+    clock.stop();
+    vi.advanceTimersByTime(1000);
+    expect(run).not.toHaveBeenCalled();
+
+    clock.schedule(run);
+    clock.hostDisconnected();
+    clock.schedule(run);
+    clock.hostConnected();
+    vi.advanceTimersByTime(1000);
+    expect(run).not.toHaveBeenCalled();
+  });
+
   it("advances a real host's rendering from the moment that host connects", async () => {
     const widget = new TickingWidget();
     const startedAt = Date.now();
