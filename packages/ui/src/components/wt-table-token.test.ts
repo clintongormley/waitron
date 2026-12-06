@@ -35,12 +35,12 @@ async function mountToken(
 ): Promise<HTMLElement> {
   const el = (await mount("<wt-table-token></wt-table-token>")) as HTMLElement & {
     table: FloorTable;
-    labels?: TableTokenLabels;
+    badgeLabels?: TableTokenLabels;
     reducedMotion?: boolean;
     updateComplete: Promise<unknown>;
   };
   el.table = t;
-  if (labels) el.labels = labels;
+  if (labels) el.badgeLabels = labels;
   if (reducedMotion !== undefined) el.reducedMotion = reducedMotion;
   await el.updateComplete;
   return el;

@@ -72,14 +72,14 @@ export const tillShellStyles = css`
   }
 
   .head:has(.till-strip) .operator,
-  [data-counter-controls] .floor-bar .operator {
+  :is([data-counter-controls], [data-wide-floor-controls]) .floor-bar .operator {
     max-width: calc(var(--wt-tap-min) * 6);
   }
   .head.phone:has(.till-strip) .operator {
     max-width: calc(var(--wt-tap-min) * 3);
   }
   .head:has(.till-strip) .operator-label,
-  [data-counter-controls] .floor-bar .operator-label {
+  :is([data-counter-controls], [data-wide-floor-controls]) .floor-bar .operator-label {
     min-width: 0;
     overflow: hidden;
     text-overflow: ellipsis;

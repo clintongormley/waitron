@@ -1,7 +1,7 @@
 import { css, unsafeCSS } from "lit";
 import { menuSheetSectionHeadingStyles } from "@waitron/ui";
 import { floorZonePagingStyles } from "../screens/floor-zone-paging.js";
-import { PHONE_WIDTH } from "./chooser-styles.js";
+import { PHONE_WIDTH, POS_WIDE } from "./chooser-styles.js";
 import { floorMenuLayerStyles } from "./floor-menu-layers.js";
 
 export const floorZoneMarkStyles = css`
@@ -17,9 +17,15 @@ export const floorZoneMarkStyles = css`
     --floor-mark-color: var(--wt-color-table-bill);
     --floor-mark-text: var(--wt-color-on-table-bill);
   }
-  :is([data-mark-warning], [data-mark="overdue"], [data-mark="fire"], [data-mark="table-warning"]) {
+  :is([data-mark="overdue"], [data-mark="fire"], [data-mark="table-warning"]) {
     --floor-mark-color: var(--wt-color-warning);
     --floor-mark-text: var(--wt-color-on-warning);
+  }
+  [data-mark-warning] {
+    --floor-mark-outline: var(--wt-field-line-width) solid var(--wt-color-warning);
+  }
+  [data-mark="clearing"] {
+    --floor-mark-outline: var(--wt-field-line-width) dashed var(--wt-color-warning);
   }
   .floor-zone-mark {
     margin-inline-start: auto;
@@ -27,8 +33,13 @@ export const floorZoneMarkStyles = css`
     border-radius: var(--wt-radius-full);
     background: var(--floor-mark-color, var(--wt-color-field-fill));
     color: var(--floor-mark-text, var(--wt-color-text));
+    outline: var(--floor-mark-outline, none);
     font-size: calc((var(--wt-font-size-sm) + var(--wt-font-size-md)) / 2);
     font-weight: var(--wt-font-weight-bold);
+  }
+  .floor-zone-mark[data-mark="clearing"] {
+    background: transparent;
+    color: var(--wt-color-warning);
   }
 `;
 
@@ -99,6 +110,41 @@ export const floorScreenLayoutStyles = css`
   }
 `;
 
+export const floorOtherZoneStyles = css`
+  [data-floor-other-zone] {
+    margin: var(--wt-space-1) max(var(--wt-space-3), env(safe-area-inset-right)) var(--wt-space-2)
+      max(var(--wt-space-3), env(safe-area-inset-left));
+  }
+  [data-floor-other-zone]::part(button) {
+    min-block-size: var(--wt-tap-min);
+    justify-content: start;
+    background: var(--wt-color-tab-warning-tint);
+    border-color: transparent;
+    font-size: calc((3 * var(--wt-font-size-md) + var(--wt-font-size-lg)) / 4);
+    font-weight: var(--wt-font-weight-normal);
+    text-align: start;
+  }
+  [data-floor-other-zone] > span::before {
+    content: "";
+    display: inline-block;
+    inline-size: var(--wt-space-2);
+    block-size: var(--wt-space-2);
+    margin-inline-end: var(--wt-space-2);
+    border-radius: var(--wt-radius-full);
+    background: var(--floor-mark-color, var(--wt-color-warning));
+    outline: var(--floor-mark-outline, none);
+    vertical-align: middle;
+  }
+  [data-floor-other-zone][data-mark="clearing"] > span::before {
+    background: transparent;
+  }
+  [data-floor-other-zone] wt-icon {
+    flex: none;
+    margin-inline-start: auto;
+    color: var(--wt-color-text-muted);
+  }
+`;
+
 export const floorBarStyles = css`
   ${floorZonePagingStyles}
   ${floorMenuLayerStyles}
@@ -109,6 +155,7 @@ export const floorBarStyles = css`
     flex: none;
   }
   .floor-bar {
+    --floor-control-size: calc(var(--wt-tap-min) + var(--wt-space-1));
     --wt-floor-name-font-size: calc((var(--wt-font-size-md) + 3 * var(--wt-font-size-lg)) / 4);
     --wt-row-actions-sheet-inline-inset: var(--wt-page-padding, 0px);
     position: relative;
@@ -129,10 +176,18 @@ export const floorBarStyles = css`
   [data-drill-controls] > .floor-bar > .floor-menu {
     grid-column: 2;
   }
-  @media (min-width: 800px) {
+  @media ${unsafeCSS(POS_WIDE)} {
     .floor-bar {
       padding-left: max(var(--wt-space-4), env(safe-area-inset-left));
     }
+    [data-wide-floor-controls] .floor-bar wt-help-switch {
+      --wt-tap-min: var(--floor-control-size);
+      align-self: center;
+      border-radius: var(--wt-radius-md);
+      outline: var(--wt-field-line-width) solid var(--wt-color-border);
+      outline-offset: calc(-1 * var(--wt-field-line-width));
+    }
+
     .floor-bar [data-floor-zone-chooser] {
       inline-size: calc(7 * var(--wt-tap-min) + var(--wt-space-6));
       max-inline-size: 100%;
@@ -142,7 +197,7 @@ export const floorBarStyles = css`
       inline-size: calc(6 * var(--wt-tap-min) - var(--wt-space-1));
     }
 
-    [data-counter-controls] .floor-bar .operator {
+    :is([data-counter-controls], [data-wide-floor-controls]) .floor-bar .operator {
       align-self: center;
     }
   }
@@ -225,7 +280,7 @@ export const floorBarStyles = css`
     min-inline-size: calc(var(--wt-tap-min) * 1.5);
   }
   .floor-bar > wt-row-actions::part(trigger) {
-    min-block-size: calc(var(--wt-tap-min) + var(--wt-space-1));
+    min-block-size: var(--floor-control-size);
     inline-size: 100%;
     border: 1px solid var(--wt-color-border);
     background: var(--wt-color-surface);
@@ -298,19 +353,6 @@ export const floorBarStyles = css`
     --wt-font-weight-normal: var(--wt-font-weight-bold);
     color: var(--wt-color-primary-text);
   }
-  [data-floor-other-zone] {
-    margin: var(--wt-space-1) max(var(--wt-space-3), env(safe-area-inset-right)) var(--wt-space-2)
-      max(var(--wt-space-3), env(safe-area-inset-left));
-  }
-  [data-floor-other-zone]::part(button) {
-    min-block-size: var(--wt-tap-min);
-    justify-content: start;
-    background: var(--wt-color-tab-warning-tint);
-    border-color: transparent;
-    font-size: calc((3 * var(--wt-font-size-md) + var(--wt-font-size-lg)) / 4);
-    font-weight: var(--wt-font-weight-normal);
-    text-align: start;
-  }
   @media ${unsafeCSS(PHONE_WIDTH)} {
     [data-counter-controls] [data-floor-other-zone]::part(button) {
       padding-inline: var(--wt-space-2);
@@ -330,20 +372,6 @@ export const floorBarStyles = css`
       margin-inline-start: var(--wt-space-1);
     }
   }
-  [data-floor-other-zone] > span::before {
-    content: "";
-    display: inline-block;
-    inline-size: var(--wt-space-2);
-    block-size: var(--wt-space-2);
-    margin-inline-end: var(--wt-space-2);
-    border-radius: var(--wt-radius-full);
-    background: var(--floor-mark-color, var(--wt-color-warning));
-    vertical-align: middle;
-  }
-  [data-floor-other-zone] wt-icon {
-    flex: none;
-    margin-inline-start: auto;
-    color: var(--wt-color-text-muted);
-  }
+  ${floorOtherZoneStyles}
   ${floorZoneMarkStyles}
 `;

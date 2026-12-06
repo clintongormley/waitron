@@ -58,10 +58,11 @@ function row(
   title: string,
   detail: string | TemplateResult,
   time: string | undefined,
-  open: ListActions["open"],
+  actions: ListActions,
   button: TemplateResult | typeof nothing,
   warning = false,
 ): TemplateResult {
+  const room = actions.rooms?.find(({ key }) => key === table.zoneId)?.name;
   return html`<li
     class="floor-job"
     data-job=${kind}
@@ -73,12 +74,12 @@ function row(
       data-floor-table=${table.id}
       ?data-floor-draft=${kind === "not-sent"}
       type="button"
-      @click=${() => open(table, kind === "not-sent" ? { draft: true } : undefined)}
+      @click=${() => actions.open(table, kind === "not-sent" ? { draft: true } : undefined)}
     >
       <span class="floor-job-title"
         >${title}${time === undefined ? nothing : html` <span class="floor-job-time">${time}</span>`}</span
       >
-      <span class="floor-job-detail">${detail}</span>
+      <span class="floor-job-detail">${detail}${room ? ` · ${room}` : nothing}</span>
     </button>
     ${button}
   </li>`;
@@ -158,7 +159,7 @@ function stationRows(stations: Jobs["stations"], now: number, actions: ListActio
               label,
               detail,
               minutes === undefined ? undefined : elapsedAgo(since, now),
-              actions.open,
+              actions,
               collect && station.collection?.items?.length
                 ? action(
                     t("floor.job_collected"),
@@ -207,36 +208,10 @@ function otherRows(other: Jobs["other"], actions: ListActions) {
                           actions.snooze!(table, warning),
                         )
                       : nothing;
-            return row(
-              table,
-              kind,
-              text,
-              tableDetails(table, label, kind),
-              time,
-              actions.open,
-              button,
-            );
+            return row(table, kind, text, tableDetails(table, label, kind), time, actions, button);
           },
         )}
       </ul> `;
-}
-
-function jobsByRoom(rooms: readonly ZoneTab[], jobs: Jobs, now: number, actions: ListActions) {
-  return repeat(
-    rooms,
-    ({ key }) => key,
-    ({ key, name }) => {
-      const stations = jobs.stations
-        .map((rows) => rows.filter(({ table }) => table.zoneId === key))
-        .filter((rows) => rows.length > 0);
-      const other = jobs.other.filter(({ table }) => table.zoneId === key);
-      if (stations.length === 0 && other.length === 0) return nothing;
-      return html`<section data-floor-job-zone>
-        <h2 class="floor-job-section">${name}</h2>
-        ${stationRows(stations, now, actions)} ${otherRows(other, actions)}
-      </section>`;
-    },
-  );
 }
 
 export function floorJobList(jobs: Jobs, now: number, actions: ListActions): TemplateResult {
@@ -256,6 +231,9 @@ export function floorJobList(jobs: Jobs, now: number, actions: ListActions): Tem
       <h2>${t("floor.job_nothing_to_do")}</h2>
       <p>${seated}. ${free}.</p>
     </div>`;
+  const stations = actions.allZones
+    ? [...jobs.stations].sort(([a], [b]) => a!.since - b!.since)
+    : jobs.stations;
   return html`<div class="floor-jobs" data-floor-job-list>
     <div class="floor-job-undo">
       <span role="status"
@@ -264,12 +242,10 @@ export function floorJobList(jobs: Jobs, now: number, actions: ListActions): Tem
       ${collectedName === undefined ? nothing : action(t("expo.undo"), collectedName, () => collect!.undo(), collect!.undoBusy)}
     </div>
     ${
-      actions.rooms === undefined
-        ? jobs.stations.length === 0
-          ? nothing
-          : html`<h2 class="floor-job-section">${t("floor.job_to_collect")}</h2>
-              ${stationRows(jobs.stations, now, actions)}`
-        : jobsByRoom(actions.rooms, jobs, now, actions)
+      stations.length === 0
+        ? nothing
+        : html`<h2 class="floor-job-section">${t("floor.job_to_collect")}</h2>
+            ${stationRows(stations, now, actions)}`
     }
     ${
       actions.counters.length === 0
@@ -292,9 +268,8 @@ export function floorJobList(jobs: Jobs, now: number, actions: ListActions): Tem
               )}
             </ul>`
     }
-    ${(actions.rooms === undefined && jobs.other.length > 0) || actions.transfers.length > 0 ? html`<h2 class="floor-job-section">${t("floor.job_other")}</h2>` : nothing}
-    ${transferJobs(actions.transfers, now, actions.zoneId)}
-    ${actions.rooms === undefined ? otherRows(jobs.other, actions) : nothing}
+    ${jobs.other.length > 0 || actions.transfers.length > 0 ? html`<h2 class="floor-job-section">${t("floor.job_other")}</h2>` : nothing}
+    ${transferJobs(actions.transfers, now, actions.zoneId)} ${otherRows(jobs.other, actions)}
     ${tableCount(jobs.calm, seated, actions.card)} ${tableCount(jobs.free, free, actions.card)}
   </div>`;
 }
@@ -441,8 +416,8 @@ export const floorJobListStyles = css`
   .floor-job[data-job="ready"] {
     --job-color: var(--wt-color-success);
   }
-  .floor-job[data-job-warning] {
-    --job-color: var(--wt-color-warning);
+  .floor-job[data-job="clearing"] {
+    border-inline-start-style: dashed;
   }
   .floor-job[data-job="forgotten"] {
     --job-color: var(--wt-color-danger);
@@ -505,6 +480,9 @@ export const floorJobListStyles = css`
     font-size: var(--wt-font-size-md);
     font-variant-numeric: tabular-nums;
     white-space: nowrap;
+  }
+  .floor-job[data-job-warning] .floor-job-time {
+    color: var(--wt-color-warning);
   }
   [data-transfer-job] .floor-job-time {
     color: var(--wt-color-text-muted);

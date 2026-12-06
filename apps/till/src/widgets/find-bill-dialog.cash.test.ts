@@ -240,7 +240,7 @@ describe("Find a bill: where the Cash screen sits", () => {
       .shadowRoot!.querySelector("dialog")!
       .getBoundingClientRect();
 
-  it("at 390 px in Spanish the Back label wraps rather than being cut", async () => {
+  it("at 390 px in Spanish the full Back label fits on one line beside the title", async () => {
     const face = await loadPhoneFont();
     await pageAt(390, 844);
     try {
@@ -252,7 +252,10 @@ describe("Find a bill: where the Cash screen sits", () => {
       const label = bar.shadowRoot!.querySelector<HTMLElement>('[part="back-label"]')!;
       expect(label.textContent).toBe(t("find_bill.title"));
       expect(label.clientWidth).toBeGreaterThanOrEqual(label.scrollWidth);
-      expect(Array.from(textRects(label)).every((line) => line.right <= 390)).toBe(true);
+      expect(textRects(label)).toHaveLength(1);
+      const heading = bar.shadowRoot!.querySelector('[part="heading"]')!.getBoundingClientRect();
+      expect(label.getBoundingClientRect().right).toBeLessThanOrEqual(heading.left);
+      expect(heading.left + heading.width / 2).toBeCloseTo(195, 0);
     } finally {
       document.fonts.delete(face);
       await resetPage();

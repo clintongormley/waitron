@@ -1400,7 +1400,7 @@ describe("A841 the till follows the theme in use", () => {
     expect(themeFetch).toHaveBeenCalledTimes(1);
   });
 
-  it("a moved theme hash brings a new logo into a handheld's bar without a reload", async () => {
+  it("a moved theme hash adds Powered by to wide Floor More without a reload", async () => {
     const handheld = till("pos");
     const before = { width: innerWidth, height: innerHeight };
     await page.viewport(1280, 844);
@@ -1415,18 +1415,17 @@ describe("A841 the till follows the theme in use", () => {
       });
       await flush(el);
       await signIn(el);
-      const bar = () => shell(el).shadowRoot!.querySelector(".head")!;
-      await vi.waitFor(() => expect(bar().querySelector(":scope > .brand")).not.toBeNull());
-      expect(bar().querySelector("wt-venue-logo")).toBeNull();
+      const root = shell(el).shadowRoot!;
+      const more = () => root.querySelector('[data-floor-bar] [data-test="more-menu"]');
+      await vi.waitFor(() => expect(more()).not.toBeNull());
+      expect(root.querySelector(".head")).toBeNull();
+      expect(more()!.querySelector("wt-powered-by")).toBeNull();
       const light = png(120, 40);
       themeAnswer = { ...FIXTURE_ANSWER, hash: "h2", logo: { light, dark: null } };
       api.menuState.mockImplementation(async () => state("v1", "lf-1", "s2"));
       await poll(el);
-      await vi.waitFor(() =>
-        expect(bar().querySelector("wt-venue-logo")?.getAttribute("light")).toBe(light),
-      );
-      expect(bar().querySelector("wt-venue-logo")!.getAttribute("alt")).toBe("Bar Pepe");
-      expect(bar().querySelector(":scope > .brand")).toBeNull();
+      await vi.waitFor(() => expect(more()?.querySelector("wt-powered-by")).toBeTruthy());
+      expect(root.querySelector(".head")).toBeNull();
       expect(themeFetch).toHaveBeenCalledTimes(2);
     } finally {
       await page.viewport(before.width, before.height);

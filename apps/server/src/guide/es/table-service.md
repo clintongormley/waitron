@@ -1222,15 +1222,14 @@ nombre no se imprime en las comandas de estación ni en los tickets.
 
 ## Ver qué mesas tienen comida lista {#ready-bar}
 
-En **Sala**, consulta cuántos platos están listos en cada mesa. Si el aviso encima de la barra
-indica que hay comida lista en otra zona, tócalo para ir allí. También puedes ver el aviso de
-cada zona en el menú de zonas.
+En **Sala**, consulta qué mesas tienen platos listos. Toca el aviso de otra zona para ir allí.
+Busca el aviso al principio de la columna de tareas, o encima de la barra en una pantalla
+estrecha. También puedes ver el aviso de cada zona en el menú de zonas.
 
-Para ver los platos listos en varias salas, elige **Todas las zonas**. Busca el nombre de la sala al
-lado de los mapas o consulta **Para recoger** en la lista completa. Cada fila indica la mesa y
-cuánto tiempo lleva esperando su comida. La fila se resalta al alcanzar
-el tiempo de [**Listo sin recoger**](kitchen-service.md#service-lifetime) de la estación. Toca la
-fila para abrir la mesa.
+Para ver los platos listos en varias salas, elige **Todas las zonas** y consulta **Para recoger**.
+Cada fila indica la mesa y cuánto tiempo lleva esperando su comida. El tiempo aparece en ámbar al
+alcanzar el aviso de [**Listo sin recoger**](kitchen-service.md#service-lifetime) de la estación.
+Toca la fila para abrir la mesa.
 
 ## Configurar las mesas del bar y la recogida {#bar-seating}
 
@@ -1274,8 +1273,9 @@ un grupo más grande. Escribe un nombre si quieres verlo en **Sala** y en el ped
 3 comensales** si son tres. Se abre el pedido con la carta. Toca una mesa ocupada para abrir su
 pedido o una mesa pendiente de recoger para marcarla como recogida.
 
-En una pantalla estrecha, abre **Lista** para ver las tareas de la zona. **Para recoger** agrupa las
-mesas por estación de preparación y muestra primero la que más lleva esperando. Cuando hayas servido
+En una pantalla ancha, puedes ver las tareas de la sala al lado del mapa. En una pantalla
+estrecha, abre **Lista** para verlas. **Para recoger** agrupa las mesas por estación de preparación
+y muestra primero la mesa que más lleva esperando en cada grupo. Cuando hayas servido
 todos los platos listos de la mesa, toca **Recogido** en cualquier fila que lo ofrezca. Un toque
 marca esos platos como recogidos en todas las estaciones. Si lo has pulsado por error, toca
 **Deshacer**. En **Otras tareas**, comprueba el pase y el número de platos en la fila y toca
@@ -1284,23 +1284,21 @@ el cobro de la primera cuenta pendiente.
 Toca el resto de una fila para abrir la mesa, o un recuento con flecha para encontrar una mesa
 ocupada o libre.
 
-Toca una fila de **Aceptar traspaso** para revisar la solicitud. En el mapa aparece encima de las
-mesas. En la lista, búscala en **Otras tareas**.
+Toca una fila de **Aceptar traspaso** para revisar la solicitud. Búscala en **Otras tareas** o
+encima de las mesas si usas **Mapa** en una pantalla estrecha.
 
-Si atiendes varias salas, elige **Todas las zonas** en el menú de zonas. En una pantalla ancha, toca
-el mapa de una sala para abrirla o consulta sus tareas al lado de los mapas. Toca **Lista** para ver
-la lista a todo el ancho y **Mapa** para volver a ver los mapas. En una pantalla estrecha,
-**Todas las zonas** abre la lista.
-Toca una tarea de una mesa para abrir la mesa y vuelve a **Sala** para seguir donde lo dejaste.
+Si atiendes varias salas, elige **Todas las zonas** en el menú de zonas. Las tareas de recogida se
+agrupan por estación de preparación en todas las salas, empezando por la estación cuyos platos más
+llevan esperando. En una pantalla ancha, toca el mapa de una sala para abrirla. Toca una tarea de
+una mesa para abrir la mesa y vuelve a **Sala** para seguir donde lo dejaste.
 Si tu TPV también atiende el mostrador, toca la fila de un mostrador con pedidos listos para abrir
-su cola. Cuando veas una sola sala, toca la tarea encima de la barra inferior para ir a la zona que
-necesita tu atención.
+su cola. Cuando veas una sola sala, toca la tarea que aparece al principio de la columna de tareas,
+o encima de la barra inferior en una pantalla estrecha, para ir a la zona que necesita tu atención.
 
-Toca **Lista** o **Mapa** abajo para cambiar la vista. El dispositivo guarda tu elección para cada zona, así
-que la zona se abre igual la próxima vez, y cambiar una zona no cambia las demás. Una zona que no
-has cambiado se abre como mapa cuando tiene mesas colocadas en su plano, y como lista cuando no
-tiene ninguna. Si las mesas están demasiado juntas para tocarlas en el mapa, cambia esa zona a
-**Lista**. Cuando el mapa muestre **Arrastra para ver más**, arrástralo para ver las demás.
+En una pantalla estrecha, toca **Lista** o **Mapa** abajo para cambiar la vista. El dispositivo
+guarda tu elección para cada zona. Una zona que no has cambiado se abre como mapa cuando tiene
+mesas colocadas en su plano y como lista cuando no tiene ninguna. Cuando el mapa muestre
+**Arrastra para ver más**, arrástralo para ver las demás.
 Toca el nombre de la zona abajo y busca la marca junto a tu zona actual. Toca
 otra zona para cambiar, o usa las flechas arriba y abajo y pulsa Enter. Abre **Más** (☰) para fichar.
 Abre **Cuentas y efectivo** para buscar una cuenta o revisar los traspasos. Elige

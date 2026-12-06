@@ -74,7 +74,23 @@ export function floorAcceptsPaging(host: HTMLElement): boolean {
   return true;
 }
 
-export function swipeRoom(
+export function swipeRooms(
+  rooms: readonly ZoneTab[],
+  activeKey: string | undefined,
+  tables: readonly TableState[],
+  view: (id: string) => FloorView | undefined,
+  drawnAt: number,
+) {
+  const at = rooms.findIndex(({ key }) => key === activeKey);
+  return at < 0
+    ? null
+    : {
+        previous: swipeRoom(rooms[at - 1], tables, view, drawnAt),
+        next: swipeRoom(rooms[at + 1], tables, view, drawnAt),
+      };
+}
+
+function swipeRoom(
   room: ZoneTab | undefined,
   tables: readonly TableState[],
   view: (id: string) => FloorView | undefined,

@@ -293,6 +293,34 @@ it("keeps the full collection job when three lines fit inside the table", async 
   expect(button(map, "T2").querySelector('[part="cue"]')?.textContent?.trim()).toBe("Kitchen 2′");
 });
 
+it("uses the short job inside a round table while keeping its full name for speech", async () => {
+  const cue = { icon: "floor-ready", text: "2" } as const;
+  const job = {
+    text: "Collect from Kitchen",
+    time: "4 min ago",
+    compact: "Kitchen",
+    compactTime: "4′",
+  };
+  const round = table("Round", 5, 7, 4);
+  const { map } = await compactMap(260, 340, [
+    { ...round, placement: { ...round.placement, shape: "round" }, cue, job },
+    { ...table("Square", 14, 7, 4), cue, job },
+    table("End", 25, 7),
+  ]);
+  map.setAttribute("fit-round-captions", "");
+  await zoom(map, 2.4);
+  map.style.fontFamily = "sans-serif";
+  map.style.fontSize = "12px";
+  map.requestUpdate();
+  await map.updateComplete;
+  const target = button(map, "Round");
+  expect(button(map, "Square").querySelector('[part="job"]')?.textContent).toBe(
+    "Collect from Kitchen",
+  );
+  expect(target.querySelector('[part="cue"]')?.textContent?.trim()).toBe("Kitchen 4′");
+  expect(target.getAttribute("aria-label")).toBe("Round, Collect from Kitchen, 4 min ago, Free");
+});
+
 it("leaves an inset beside a full job and wraps whole words", async () => {
   await page.viewport(390, 700);
   const { map } = await compactMap(250, 210, [

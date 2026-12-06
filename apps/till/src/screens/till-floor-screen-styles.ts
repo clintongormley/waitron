@@ -10,12 +10,21 @@ export const tillFloorScreenStyles = css`
     min-height: 100%;
   }
 
+  :host([data-wide-floor]) {
+    block-size: 100%;
+    min-block-size: 0;
+  }
+
   .screen {
     display: flex;
     flex: 1;
     flex-direction: column;
     gap: var(--wt-space-4);
     padding: var(--wt-space-4);
+  }
+
+  :host([data-wide-floor]) .screen {
+    min-block-size: 0;
   }
 
   @media ${unsafeCSS(PHONE_WIDTH)} {
@@ -59,6 +68,11 @@ export const tillFloorScreenStyles = css`
   .tray {
     row-gap: var(--wt-space-4);
     padding-bottom: var(--wt-space-4);
+  }
+
+  :host([data-wide-floor]) .map:not(:has(> wt-floor-map)) .tray-label {
+    align-self: center;
+    width: auto;
   }
 
   /* A responsive grid: cards flow to fill the width, wrapping onto new rows on a narrow till. */

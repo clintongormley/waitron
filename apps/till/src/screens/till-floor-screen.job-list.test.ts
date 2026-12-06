@@ -33,7 +33,7 @@ const ready: TableSignal = {
   ],
 };
 
-it("shows the incoming transfer on the phone Map and once after collection in All zones", async () => {
+it("shows the transfer once above the narrow map or in the jobs list", async () => {
   await pageAt(390, 844);
   const { el } = await mountWidget<TillFloorScreen>("till-floor-screen", {
     zones: [
@@ -83,6 +83,11 @@ it("shows the incoming transfer on the phone Map and once after collection in Al
   expect(root.querySelector('[data-job="ready"]')!.compareDocumentPosition(job.element())).toBe(
     Node.DOCUMENT_POSITION_FOLLOWING,
   );
+  await page.viewport(844, 390);
+  Object.assign(el, { allZones: false, wideFloor: true });
+  await expect.element(job, { timeout: 2000 }).toBeVisible();
+  expect(job.all()).toHaveLength(1);
+  expect(job.element().closest("[data-floor-job-list]")).not.toBeNull();
 });
 
 it("ticks a transfer's wait even when there are no table jobs", async () => {
@@ -106,13 +111,39 @@ it("ticks a transfer's wait even when there are no table jobs", async () => {
   }
 });
 
-it("groups wide All zones jobs by room without repeating shared actions", async () => {
+it("groups All zones collection by station, most urgent first, without repeating shared actions", async () => {
   const markServed = vi.fn().mockResolvedValue({ revision: 4 });
   const unmarkServed = vi.fn().mockResolvedValue({ revision: 5 });
   const { el } = await mountWidget<TillFloorScreen>("till-floor-screen", {
     zones: [zone, { ...zone, id: "z2", name: "Terrace", displayOrder: 1 }],
     tables: [
       seated({ signals: [ready] }),
+      seated(
+        { id: "t9", label: "9", zoneId: "z2", signals: [ready] },
+        { id: "v9", tableIds: ["t9"] },
+      ),
+      seated(
+        {
+          id: "t10",
+          label: "10",
+          zoneId: "z2",
+          signals: [
+            {
+              kind: "ready",
+              byStation: [
+                {
+                  stationId: "kitchen",
+                  stationName: "Kitchen",
+                  count: 1,
+                  oldestReadyAt: new Date(now - 480_000).toISOString(),
+                  readyWarningAfterMinutes: 3,
+                },
+              ],
+            },
+          ],
+        },
+        { id: "v10", tableIds: ["t10"] },
+      ),
       seated(
         {
           id: "t8",
@@ -124,7 +155,7 @@ it("groups wide All zones jobs by room without repeating shared actions", async 
     ],
     useFloorFooter: true,
     allZones: true,
-    wideOverview: true,
+    wideFloor: true,
     tablesAnswered: true,
     counterReady: [{ id: "counter", name: "Counter", words: "1 order ready" }],
     incomingTransfers: [pendingTransfer],
@@ -133,14 +164,21 @@ it("groups wide All zones jobs by room without repeating shared actions", async 
     now,
   });
   const jobs = el.shadowRoot!.querySelector("[data-floor-job-list]")!;
-  const rooms = [...jobs.querySelectorAll("[data-floor-job-zone]")];
-  expect(rooms.map((room) => room.querySelector("h2")?.textContent?.trim())).toEqual([
-    "Comedor",
-    "Terrace",
+  const stations = [...jobs.querySelectorAll(".floor-job-station")];
+  expect(stations.map((station) => station.textContent?.trim().replace(/\s+/g, " "))).toEqual([
+    "Kitchen 1 table",
+    "Bar 2 tables",
   ]);
-  expect(rooms[0]!.textContent).toContain("Bar");
-  expect(rooms[0]!.textContent).toContain("2 Lager");
-  expect(rooms[1]!.querySelector('[data-job-table="t8"]')).not.toBeNull();
+  const barJobs = stations[1]!.nextElementSibling!;
+  expect(
+    [...barJobs.querySelectorAll<HTMLElement>("[data-job-table]")].map(
+      (row) => row.dataset.jobTable,
+    ),
+  ).toEqual(["t4", "t9"]);
+  expect(barJobs.textContent).toContain("2 Lager");
+  expect(barJobs.querySelector('[data-job-table="t4"]')?.textContent).toContain("Comedor");
+  expect(barJobs.querySelector('[data-job-table="t9"]')?.textContent).toContain("Terrace");
+  expect(jobs.querySelector('[data-job-table="t8"]')).not.toBeNull();
   expect(page.getByRole("button", { name: /Counter.*1 order ready/ }).all()).toHaveLength(1);
   expect(page.getByRole("button", { name: /Incoming tab transfer/ }).all()).toHaveLength(1);
   await page.getByRole("button", { name: /Collected.*Table 4/ }).click();
@@ -149,6 +187,41 @@ it("groups wide All zones jobs by room without repeating shared actions", async 
   expect(undo.all()).toHaveLength(1);
   await undo.click();
   expect(unmarkServed).toHaveBeenCalledOnce();
+});
+
+it("opens another room’s joined table from an All zones job", async () => {
+  const joined = (id: string, label: string, x: number) =>
+    table({
+      id,
+      label,
+      zoneId: "z2",
+      ...(x === 0 ? { nextReservation: { time: "21:30" } } : {}),
+      today: {
+        placement: { x, y: 0, width: 2, height: 2, shape: "rect", rotation: 0 },
+        seats: 2,
+        fixed: false,
+        takenOff: false,
+        joinId: "join-terrace",
+        joinSeats: 4,
+        zoneRevision: 0,
+      },
+    });
+  const { el } = await mountWidget<TillFloorScreen>("till-floor-screen", {
+    zones: [zone, { ...zone, id: "z2", name: "Terrace" }],
+    selectedZoneId: zone.id,
+    tables: [table(), joined("t7", "7", 0), joined("t8", "8", 3)],
+    tablesAnswered: true,
+    useFloorFooter: true,
+    wideFloor: true,
+    allZones: true,
+    canChangeToday: true,
+    now,
+  });
+  const root = el.shadowRoot!;
+  await userEvent.click(root.querySelector('[data-job-table="t7"] button')!);
+  const seat = root.querySelector("till-seat-dialog")!;
+  expect(seat.tableLabel).toBe("7+8");
+  expect(seat.room).toBe("Terrace");
 });
 
 it.each([true, false])(
@@ -385,7 +458,7 @@ it("keeps opening the table and opening Pay on separate keyboard targets", async
   ]);
 });
 
-it("uses the approved title and strip sizes, and colours clearing and overdue collection as warnings", async () => {
+it("keeps the collection colour when its minutes warn and shows clearing with a dashed strip", async () => {
   const clearing = table({
     id: "t6",
     label: "6",
@@ -402,15 +475,19 @@ it("uses the approved title and strip sizes, and colours clearing and overdue co
   expect(root.querySelector(".floor-job-tables")).toBeNull();
   const collection = root.querySelector('[data-job="ready"]')!;
   const edge = () => getComputedStyle(collection).borderInlineStartColor;
+  const minutes = collection.querySelector(".floor-job-time")!;
   const fresh = edge();
+  expect(getComputedStyle(minutes).color).toBe(fresh);
   expect(getComputedStyle(collection).borderInlineStartWidth).toBe("6px");
   el.now = now + 60_000;
   await el.updateComplete;
-  expect(edge()).not.toBe(fresh);
+  expect(edge()).toBe(fresh);
   expect(collection.textContent).toContain("3 min");
   const clear = root.querySelector('[data-job="clearing"]')!;
   expect.soft(getComputedStyle(clear.querySelector(".floor-job-title")!).fontSize).toBe("16px");
-  expect(getComputedStyle(clear).borderInlineStartColor).toBe(edge());
+  expect(getComputedStyle(clear).borderInlineStartStyle).toBe("dashed");
+  expect(getComputedStyle(minutes).color).toBe(getComputedStyle(clear).borderInlineStartColor);
+  expect(getComputedStyle(minutes).color).not.toBe(fresh);
 });
 
 it("keeps the Spanish guest count and bill amount on one line beside Snooze at phone width", async () => {

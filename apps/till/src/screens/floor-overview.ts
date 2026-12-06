@@ -1,8 +1,9 @@
 import { css, html, nothing, type TemplateResult } from "lit";
 import { repeat } from "lit/directives/repeat.js";
+import { keyed } from "lit/directives/keyed.js";
 import { cardFrameStyles, type FloorMapTable, type ZoneTab } from "@waitron/ui";
 import { zoneMark, type ZoneJob } from "../widgets/floor-bar.js";
-import { floorZoneMarkStyles } from "../widgets/floor-bar-styles.js";
+import { floorOtherZoneStyles, floorZoneMarkStyles } from "../widgets/floor-bar-styles.js";
 
 export interface OverviewRoom extends ZoneTab {
   tables: FloorMapTable[];
@@ -14,8 +15,8 @@ export function floorOverview(
   select: (key: string) => void,
   jobs: TemplateResult | typeof nothing,
 ): TemplateResult {
-  return html`<div data-floor-overview>
-    <div class="overview-maps">
+  return floorColumns(
+    html`<div class="overview-maps">
       ${repeat(
         rooms,
         ({ key }) => key,
@@ -31,6 +32,7 @@ export function floorOverview(
                 : html`<wt-floor-map
                     inert
                     aria-hidden="true"
+                    fit-round-captions
                     .tables=${tables}
                     .fitKey=${key}
                     .reducedMotion=${true}
@@ -39,20 +41,36 @@ export function floorOverview(
           </article>`;
         },
       )}
-    </div>
-    ${jobs}
+    </div>`,
+    jobs,
+    nothing,
+    null,
+  );
+}
+
+export function floorColumns(
+  map: TemplateResult,
+  jobs: TemplateResult | typeof nothing,
+  otherZone: TemplateResult | typeof nothing,
+  zone: string | null | undefined,
+): TemplateResult {
+  return html`<div data-floor-columns ?data-floor-overview=${zone === null}>
+    ${map} ${keyed(zone, html`<div class="floor-work">${otherZone}${jobs}</div>`)}
   </div>`;
 }
 
 export const floorOverviewStyles = css`
   ${floorZoneMarkStyles}
+  ${floorOtherZoneStyles}
 
-  [data-floor-overview] {
+  [data-floor-columns] {
     display: grid;
     flex: 1;
     grid-template-columns: minmax(0, 1fr) min(44%, var(--wt-till-ticket-column-width));
+    grid-template-rows: minmax(0, 1fr);
+    min-block-size: 0;
     gap: var(--wt-space-4);
-    padding-block: var(--wt-space-4);
+    padding-block: var(--wt-space-3);
   }
   .overview-maps {
     display: grid;
@@ -61,9 +79,14 @@ export const floorOverviewStyles = css`
     gap: var(--wt-space-4);
   }
   .overview-room,
-  [data-floor-overview] > .floor-jobs {
+  .floor-work {
     ${cardFrameStyles}
+  }
+  .floor-work {
+    min-block-size: 0;
     padding: 0;
+    overflow-y: auto;
+    overscroll-behavior: contain;
   }
   .overview-room {
     position: relative;
@@ -101,11 +124,23 @@ export const floorOverviewStyles = css`
     max-block-size: calc(5 * var(--wt-space-6));
     outline: none;
   }
+  .overview-maps:not(:has(> :nth-child(3))) {
+    align-content: stretch;
+  }
+  .overview-maps:not(:has(> :nth-child(3))) .overview-room {
+    display: flex;
+    flex-direction: column;
+  }
+  .overview-maps:not(:has(> :nth-child(3))) wt-floor-map {
+    min-block-size: 0;
+    max-block-size: none;
+    aspect-ratio: auto;
+  }
   .overview-room wt-floor-map::part(name),
   .overview-room wt-floor-map::part(name-probe) {
     font-size: var(--wt-font-size-sm);
   }
-  [data-floor-overview] [data-floor-calm] {
+  .floor-work [data-floor-calm] {
     padding: var(--wt-space-4);
   }
 `;

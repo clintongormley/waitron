@@ -100,6 +100,11 @@ export class TillFindBillDialog extends LitElement {
       wt-dialog[data-pay-docked] wt-top-bar::part(back) {
         max-inline-size: none;
       }
+      @media (min-width: 390px) {
+        [data-cash-pay] wt-top-bar::part(back) {
+          max-inline-size: none;
+        }
+      }
     `,
   ];
 

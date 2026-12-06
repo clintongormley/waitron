@@ -201,7 +201,7 @@ export class WtTableToken extends LitElement {
 
   @property({ attribute: false }) table!: FloorTable;
 
-  @property({ attribute: false }) labels: TableTokenLabels = {};
+  @property({ attribute: false }) badgeLabels: TableTokenLabels = {};
 
   /** Writes the tab total as this locale writes euros; empty writes the amount and " €". */
   @property() locale = "";
@@ -224,7 +224,7 @@ export class WtTableToken extends LitElement {
   /** A non-colour tell, shown whatever the motion preference. */
   #forgottenMarker(t: FloorTable): TemplateResult | typeof nothing {
     if (t.timingBand !== "forgotten") return nothing;
-    const label = this.labels.forgotten;
+    const label = this.badgeLabels.forgotten;
     return label
       ? html`<span class="forgotten-marker" data-forgotten role="img" aria-label=${label}></span>`
       : html`<span class="forgotten-marker" data-forgotten aria-hidden="true"></span>`;
@@ -244,7 +244,7 @@ export class WtTableToken extends LitElement {
           ${
             t.seats != null
               ? html`<span class="capacity"
-                  >${t.seats}${this.labels.covers ? ` ${this.labels.covers}` : nothing}</span
+                  >${t.seats}${this.badgeLabels.covers ? ` ${this.badgeLabels.covers}` : nothing}</span
                 >`
               : nothing
           }
@@ -259,14 +259,14 @@ export class WtTableToken extends LitElement {
           ${
             t.pendingToServe > 0
               ? html`<span class="badge to-serve" data-to-serve
-                  >${t.pendingToServe}${this.labels.toServe ? ` ${this.labels.toServe}` : nothing}</span
+                  >${t.pendingToServe}${this.badgeLabels.toServe ? ` ${this.badgeLabels.toServe}` : nothing}</span
                 >`
               : nothing
           }
           ${
             t.reservedTime != null
               ? html`<span class="badge reserved" data-reserved
-                  >${this.labels.reserved ? html`${this.labels.reserved} ` : nothing}${t.reservedTime}</span
+                  >${this.badgeLabels.reserved ? html`${this.badgeLabels.reserved} ` : nothing}${t.reservedTime}</span
                 >`
               : nothing
           }
@@ -285,7 +285,7 @@ export class WtTableToken extends LitElement {
 
   #fireDueChip(t: FloorTable): TemplateResult | typeof nothing {
     if (t.fireDue !== true) return nothing;
-    const label = this.labels.fireDue;
+    const label = this.badgeLabels.fireDue;
     return label
       ? html`<span class="badge fire-due" data-fire-due
           ><wt-icon name="floor-fire" size="sm"></wt-icon>${label}</span
@@ -298,7 +298,7 @@ export class WtTableToken extends LitElement {
   #unsentMark(t: FloorTable): TemplateResult | typeof nothing {
     const owners = t.unsentDrafts ?? [];
     if (owners.length === 0) return nothing;
-    const label = this.labels.unsent;
+    const label = this.badgeLabels.unsent;
     const names = owners.filter((name) => name !== "").join(", ");
     const name = [label, names].filter((part) => part).join(": ");
     return name

@@ -198,6 +198,7 @@ export function renderCaption({
   metrics,
   width,
   height,
+  round = false,
   allergy,
   outlined,
   fill,
@@ -209,6 +210,7 @@ export function renderCaption({
   metrics?: CaptionMetrics | undefined;
   width: number;
   height: number;
+  round?: boolean;
   allergy: boolean;
   outlined: boolean;
   fill?: FloorMapFill | undefined;
@@ -216,11 +218,20 @@ export function renderCaption({
   const inset = metrics?.inset ?? 0;
   const outlineInset = outlined ? inset + 1 : 0;
   const fillInset = fill === undefined ? 0 : inset;
-  const space = width - 2 * (outlineInset + fillInset);
-  const captionHeight = height - (allergy ? (metrics?.badgeSpace ?? 0) : 0);
-  const compactSpace = outlined ? space : space - 2 * inset;
+  const longWidth = round ? width * Math.SQRT1_2 : width;
+  const compactHeight = metrics?.compactHeight ?? 0;
+  // The short caption is centred in a shallower band, where the round table is wider.
+  const shortWidth = round
+    ? width * Math.sqrt(Math.max(0, 1 - (compactHeight / height) ** 2))
+    : width;
+  const space = longWidth - 2 * (outlineInset + fillInset);
+  const captionHeight =
+    (round ? height * Math.SQRT1_2 : height) - (allergy ? (metrics?.badgeSpace ?? 0) : 0);
+  const compactSpace = shortWidth - 2 * (outlineInset + fillInset + (outlined ? 0 : inset));
   const singleWord = job !== null && !/\s/.test(job.text);
-  const jobSpace = singleWord ? compactSpace : width - 2 * ((metrics?.jobInset ?? 0) + fillInset);
+  const jobSpace = singleWord
+    ? space - (outlined ? 0 : 2 * inset)
+    : longWidth - 2 * ((metrics?.jobInset ?? 0) + fillInset);
   const time = job?.time;
   const fullTimeFits =
     time === undefined || metrics === undefined || metrics.jobWidthOf(time) <= jobSpace;
