@@ -152,6 +152,25 @@ describe("till-floor-screen: the details sheet's changes for today", () => {
     expect((await openSheet(el, "t1")).actions).toBe(true);
   });
 
+  it("keeps the table details and the primary button inside the sheet's side margins", async () => {
+    const el = await mount([planned("t1", 2)], stubApi());
+    const sheet = await openSheet(el, "t1");
+    const actions = sheet.shadowRoot!.querySelector("wt-row-actions")!;
+    await actions.updateComplete;
+    const step = actions.shadowRoot!.querySelector("wt-step-sheet")!;
+    await step.updateComplete;
+    const surface = step.shadowRoot!.querySelector('[part="sheet"]')!;
+    const header = sheet.shadowRoot!.querySelector(".table-menu-header")!;
+    const primary = sheet.shadowRoot!.querySelector(".table-menu-primary")!;
+    await expect.poll(() => surface.getBoundingClientRect().width).toBeGreaterThan(0);
+    const box = surface.getBoundingClientRect();
+    for (const content of [header, primary]) {
+      const bounds = content.getBoundingClientRect();
+      expect(bounds.left - box.left).toBeGreaterThanOrEqual(15.9);
+      expect(box.right - bounds.right).toBeGreaterThanOrEqual(15.9);
+    }
+  });
+
   it("offers no changes to a device whose profile takes no orders", async () => {
     const el = await mount([planned("t1", 2)], stubApi(), false);
     expect((await openSheet(el, "t1")).actions).toBe(false);
