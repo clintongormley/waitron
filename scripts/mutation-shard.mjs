@@ -48,7 +48,7 @@ export const HEAVY_FILES = {
   shared: { "src/set-menu-grouping.ts": 3 },
 };
 
-// Stryker omits mutations that cross a range boundary.
+// Match source text so each boundary follows its marker when lines above it move.
 const UI_RANGE_START_MARKERS = {
   "src/components/wt-combobox.ts": [
     [1, "  private get filteredOptions("],
