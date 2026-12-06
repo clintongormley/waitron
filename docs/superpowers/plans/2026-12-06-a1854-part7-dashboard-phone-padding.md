@@ -21,8 +21,26 @@ wraps without leaving one word alone on its last line.
   390 px" pins 8 px on both sides today. Change its expected 8 to 12 (both sides) — a changed test
   check the spec deliberately changes; listed in the PR's "Changed test checks". Watch it fail
   against the old CSS, then make the CSS change.
-- Check the wide layout is unchanged: the same file's wide-screen gutter cases (search `paddingLeft`
-  / `table-body-gutter`) still pass.
+- The edit sits inside the phone-width rule, so wider screens cannot change; no wide-screen test pins
+  the gutter (`rg paddingLeft` finds only the phone case at :6888).
+- **This gives back 8 px of table width a phone gained on purpose:** A653 slice 1 (#2667,
+  4ffcd8484c) cut the phone gutter from 40 to 8 px "so tables have more room on a phone". The spec's
+  F33 (owner's "All 34") reverses half of that; the Products picture shows what a table loses, and the
+  PR says so.
+- `docs/developers/design-system.md:6066-6069` ("Spacing rhythm") states the 8 px gutter
+  (`--wt-space-2`); rewrite it to `--wt-space-3` (12 px) in the same commit.
+
+## Task 1b — the Image library keeps its 16 px
+
+- `packages/media/src/dashboard/image-library-styles.ts:220-223` adds its own
+  `padding-inline: var(--wt-space-2)` at phone width, on top of the shell's 8 px, to reach the
+  16 px its approved frames show (A1655, f5d48451f9). With the shell at 12 px it would be 20 px.
+  Change it to `var(--wt-space-1)` (12 + 4 = 16).
+- Test first: `apps/dashboard/src/dashboard-app.test.ts:6324` "keeps a page gutter around the Image
+  library in the phone dashboard" only checks at least 16 px, so it would stay green at 20. Tighten it
+  to exactly 16 px on both sides for the header, filters and grid (`toBe(gutter)`); watch it fail at
+  20 px after Task 1's change, then change the media padding. Listed in "Changed test checks"
+  (stricter). Question Q2 below.
 - Look at Devices, Printers and Card readers at 390 × 844 in light and dark, plus one table page
   (Products) and one form page (Venue settings → Venue), and compare with the same pages on main:
   nothing cut off or wrapping worse because 8 px less width is available. Pictures to
@@ -32,10 +50,14 @@ wraps without leaving one word alone on its last line.
 
 - `apps/dashboard/src/screens/payments-screen.ts`, the `.banner` rule (the simulator banner,
   `data-test="simulator-banner"`): add `text-wrap: pretty`.
-- No unit test: `text-wrap` changes only where the browser breaks lines, which a DOM test cannot
-  read without measuring line boxes, and the result depends on the font. Check by picture at 390 px
-  in English and Spanish ("charged." / "cobra." not alone on the last line); if the picture shows no
-  difference from main at 390, say so in the PR.
+- No unit test. A browser test could measure the last line's words (as `wordBoxes` in
+  `apps/dashboard/src/widgets/theme-preview.test.ts:643` does), and the fresh read measured on this
+  Mac that at 14–17 px plain wrapping leaves "charged." alone at 340–348 px wide while `pretty` keeps
+  two words. But the break depends on the system font, and CI runs Linux with another font, so the
+  test could pass there with the line removed: it would not protect anything in CI. Check by an
+  English picture at 390 px instead ("charged." not alone on the last line) and say in the PR why
+  there is no test. Spanish ("…ninguna tarjeta real.") leaves several words on its last line either
+  way, so its picture is shown but proves nothing.
 
 ## Docs and backlog
 
@@ -43,14 +65,17 @@ wraps without leaving one word alone on its last line.
   (line ~695) is deleted. Its one remaining open point becomes a short entry in the same area: on the
   paired step, whether the shared ticks gain an option for frame r12's 20 px boxes and rows without
   dividing lines (left open by A1806).
-- `docs/developers/design-system.md`: no sentence states the shell's 8 px phone gutter today (grep
-  `space-2` / "8 px" near "phone"), so nothing to change; if the implementer finds one, it follows.
+- `docs/developers/design-system.md` "Spacing rhythm": as Task 1.
+- The PR sets the Card readers phone picture beside frame r2 and lists the difference: r2 draws the
+  content 16 px in and the header 24 px in (a simplified frame, no ☰ or account menu); the build has
+  12 px content and an 8 px header row.
 
 ## Checks
 
 - `pnpm --filter @waitron/dashboard exec vitest run src/dashboard-app.test.ts
-  src/screens/payments-screen*.test.ts` (read the Tests count).
-- Dashboard typecheck; prettier on changed files.
+  src/screens/payments-screen*.test.ts` (read the Tests count); the media package's image library
+  tests (`rg -l image-library packages/media/src`).
+- Dashboard and media typecheck; prettier on changed files.
 
 ## Q1 (for the watcher)
 
@@ -58,3 +83,11 @@ Does the banner row (logo, ☰, account) and the toast stack move to 12 px at ph
 logo's left edge lines up with the content? (a) **recommended:** no — the spec names the content
 only, and the banner's lockup is tuned to fit at 400 px; the 4 px difference is shown in the
 pictures. (b) yes, all three to 12 px, checked at 360 and 390 px.
+
+## Q2 (for the watcher)
+
+The Image library's own phone padding: (a) **recommended:** reduce it so the page stays at the 16 px
+its approved frames show (A1655); (b) leave it, so it becomes 20 px.
+
+Fresh read: CHANGE, no Critical (two Important — the design-system sentence and the Image library —
+and four Minor, all folded in above).
