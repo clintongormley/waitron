@@ -2885,6 +2885,13 @@ describe("printers-screen", () => {
       ]),
       listPrinters: vi.fn().mockResolvedValue([
         { ...printers[0]!, lastPrintAgentId: "a2" },
+        {
+          ...printers[0]!,
+          id: "off",
+          name: "Switched-off printer",
+          lastPrintAgentId: "a2",
+          active: false,
+        },
         { ...printers[2]!, active: true },
         {
           ...printers[2]!,
