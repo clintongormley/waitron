@@ -3,8 +3,9 @@ import { page, userEvent } from "vitest/browser";
 import { chooseOption } from "@waitron/ui/src/test-helpers.js";
 import { LiveData, type DashboardRequest } from "@waitron/dashboard-kit";
 import type { AttendanceDayView, OwnAttendanceCommand } from "@waitron/dashboard-modules";
+import { hoursText } from "@waitron/dashboard-modules/hours-ui";
 import { cleanupWidgets, mountWidget } from "./test-helpers.js";
-import { currentLocale, setLocale, t } from "../i18n/t.js";
+import { currentLocale, setLocale } from "../i18n/t.js";
 import { hoursView, hoursWithPending } from "../../test/hours-fixtures.js";
 import {
   attendanceEntry,
@@ -782,11 +783,18 @@ it.each([
     );
     if (receipt === "a lost receipt reply") {
       setLocale("es-ES");
-      await el.updateComplete;
-      await questions.updateComplete;
-      expect(questions.shadowRoot!.querySelector("[data-retry]")?.textContent?.trim()).toBe(
-        t("attendance.retry_read"),
-      );
+      const name = hoursText("es-ES", "attendance.retry_read");
+      await expect
+        .element(page.elementLocator(questions).getByRole("button", { name, exact: true }), {
+          timeout: 2000,
+        })
+        .toBeEnabled();
+      await userEvent.keyboard("{Escape}");
+      await expect
+        .element(page.elementLocator(el).getByRole("button", { name, exact: true }), {
+          timeout: 2000,
+        })
+        .toBeEnabled();
     }
   },
 );

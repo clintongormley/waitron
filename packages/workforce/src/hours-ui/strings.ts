@@ -79,7 +79,6 @@ export const hoursViewEnglish = {
   "attendance.no_times": "No recorded times on this date.",
   "attendance.overtaken": "A newer change replaced this request. Check its history.",
   "attendance.retry_read": "Retry read",
-  "attendance.questions_retry_read": "Retry read",
   "attendance.retry_response": "Retry response",
   "attendance.settled": "Dispute settled",
   "attendance.waiting_manager": "Waiting for a manager",
@@ -228,7 +227,6 @@ export const hoursViewSpanish: Record<keyof typeof hoursViewEnglish, string> = {
   "attendance.overtaken":
     "Un cambio posterior ha sustituido esta solicitud. Consulta su historial.",
   "attendance.retry_read": "Reintentar",
-  "attendance.questions_retry_read": "Volver a consultar",
   "attendance.retry_response": "Reintentar respuesta",
   "attendance.settled": "Desacuerdo resuelto",
   "attendance.waiting_manager": "Pendiente de un responsable",

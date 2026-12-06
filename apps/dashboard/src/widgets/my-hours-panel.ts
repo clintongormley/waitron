@@ -680,6 +680,7 @@ export class MyHoursPanel extends LitElement {
     if (!this.active) return nothing;
     const disabled = this.#blocked || this.editorOpen;
     const workerDay = this.editorChanges.length || this.#editorItem ? undefined : this.editorDay;
+    const retryReadLabel = hoursText(currentLocale(), "attendance.retry_read");
     return html`<div class="content">
       <div class="heading">
         <h1 tabindex="-1">${t("hours.mine")}</h1>
@@ -714,7 +715,7 @@ export class MyHoursPanel extends LitElement {
                 variant="secondary"
                 .disabled=${this.busy || this.reading}
                 @click=${() => void this.#retryRead()}
-                >${t("attendance.retry_read")}</wt-button
+                >${retryReadLabel}</wt-button
               >`
           : nothing
       }
@@ -739,7 +740,7 @@ export class MyHoursPanel extends LitElement {
                 variant="secondary"
                 .disabled=${this.busy}
                 @click=${() => void this.#retryRead()}
-                >${t("attendance.retry_read")}</wt-button
+                >${retryReadLabel}</wt-button
               >`
           : nothing
       }
