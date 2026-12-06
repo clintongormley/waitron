@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, expect, it } from "vitest";
-import { cancelAmounts } from "./till-table-order-screen.sent.test-helpers.js";
+import { expectedCancelAmounts } from "./till-table-order-screen.sent.test-helpers.js";
 import { page, userEvent } from "vitest/browser";
 import { LitElement, html } from "lit";
 import { LeaveController, type WtDialog, type WtTextarea } from "@waitron/ui";
@@ -775,7 +775,7 @@ it("refuses a lower total at its field, with Cancel… beside it, which asks bef
       {
         lineId: "l-flan",
         preparationStarted: true,
-        amounts: cancelAmounts({ "l-flan": "4.00" }, "2.000"),
+        amounts: expectedCancelAmounts({ "l-flan": "4.00" }, "2.000"),
       },
     ]);
   await expect.poll(() => dialog.open).toBe(false);
@@ -1183,7 +1183,7 @@ it("passes on from the refused window's Cancel… that the kitchen has started t
       {
         lineId: "l-flan",
         preparationStarted: true,
-        amounts: cancelAmounts({ "l-flan": "4.00" }, "2.000"),
+        amounts: expectedCancelAmounts({ "l-flan": "4.00" }, "2.000"),
       },
     ]);
 });

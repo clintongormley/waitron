@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, expect, it } from "vitest";
-import { cancelAmounts } from "./till-table-order-screen.sent.test-helpers.js";
+import { expectedCancelAmounts } from "./till-table-order-screen.sent.test-helpers.js";
 import { page, userEvent } from "vitest/browser";
 import {
   actionSheetPart,
@@ -224,7 +224,7 @@ it("A803 portion grouping: Cancel… on a grouped row names every member", async
     {
       lineId: "s-1",
       lineIds: ["s-1", "s-2", "s-3"],
-      amounts: cancelAmounts({ "s-1": "10.50", "s-2": "10.50", "s-3": "10.50" }, "3"),
+      amounts: expectedCancelAmounts({ "s-1": "10.50", "s-2": "10.50", "s-3": "10.50" }, "3"),
     },
   ]);
 });
@@ -309,7 +309,9 @@ it("A803 portion grouping: two identical unbound one-unit lines show as two rows
   const events = capture(el, "cancel-item");
   await openMore(el);
   await userEvent.click(s(el, "[data-sent-line-void]"));
-  expect(events).toEqual([{ lineId: "s-1", amounts: cancelAmounts({ "s-1": "10.50" }, "1.000") }]);
+  expect(events).toEqual([
+    { lineId: "s-1", amounts: expectedCancelAmounts({ "s-1": "10.50" }, "1.000") },
+  ]);
 });
 
 it("A803 portion grouping: Undo served on a grouped row asks how many and takes back the first ones", async () => {
@@ -460,7 +462,7 @@ it.each(["open", "settled"] as const)(
         lineId: "s-2",
         lineIds: ["s-2", "s-3"],
         ...(status === "open"
-          ? { amounts: cancelAmounts({ "s-2": "10.50", "s-3": "10.50" }, "2") }
+          ? { amounts: expectedCancelAmounts({ "s-2": "10.50", "s-3": "10.50" }, "2") }
           : {}),
       },
     ]);
@@ -472,7 +474,9 @@ it("A803 portion grouping: a part-served row's window voids and comps its served
   const cancels = capture(el, "cancel-item");
   await openMore(el);
   await servedPart(el, "void");
-  expect(cancels).toEqual([{ lineId: "s-1", amounts: cancelAmounts({ "s-1": "10.50" }, "1.000") }]);
+  expect(cancels).toEqual([
+    { lineId: "s-1", amounts: expectedCancelAmounts({ "s-1": "10.50" }, "1.000") },
+  ]);
   expect(s(el, "li[data-open] [data-sent-facts]")).toBeNull();
   cleanupWidgets();
 
@@ -498,7 +502,7 @@ it("A803 portion grouping: two served portions of a part-served row are voided a
     {
       lineId: "s-1",
       lineIds: ["s-1", "s-2"],
-      amounts: cancelAmounts({ "s-1": "10.50", "s-2": "10.50" }, "2"),
+      amounts: expectedCancelAmounts({ "s-1": "10.50", "s-2": "10.50" }, "2"),
     },
   ]);
   cleanupWidgets();
@@ -660,7 +664,7 @@ it.each([
     "void",
     "served",
     "cancel-item",
-    [{ lineId: "s-1", amounts: cancelAmounts({ "s-1": "10.50" }, "1.000") }],
+    [{ lineId: "s-1", amounts: expectedCancelAmounts({ "s-1": "10.50" }, "1.000") }],
   ],
   [
     "void",
@@ -670,7 +674,7 @@ it.each([
       {
         lineId: "s-2",
         lineIds: ["s-2", "s-3"],
-        amounts: cancelAmounts({ "s-2": "10.50", "s-3": "10.50" }, "2"),
+        amounts: expectedCancelAmounts({ "s-2": "10.50", "s-3": "10.50" }, "2"),
       },
     ],
   ],

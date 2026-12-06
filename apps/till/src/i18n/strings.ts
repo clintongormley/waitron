@@ -4520,10 +4520,11 @@ export const es: Record<StringKey, string> = {
   "table.change_dish": "Cambiar plato",
   "table.change_dish_lower": "La cantidad no puede ser menor que la enviada.",
   "table.change_dish_started": "{dish} ya se está preparando y no se puede cambiar.",
-  "table.change_dish_started_named": "{name} ya ha empezado {dish}, así que no se puede cambiar.",
+  "table.change_dish_started_named":
+    "{name} ya ha empezado a preparar {dish}, así que no se puede cambiar.",
   "table.change_dish_started_void": "{dish} ya se está preparando y no se puede cambiar.",
   "table.change_dish_started_void_named":
-    "{name} ya ha empezado {dish}, así que no se puede cambiar.",
+    "{name} ya ha empezado a preparar {dish}, así que no se puede cambiar.",
   "table.change_dish_fired_void": "{dish} ya se ha enviado y no se puede cambiar.",
   "table.change_dish_fired_void_named": "{dish} ya se ha enviado a {name} y no se puede cambiar.",
   "table.change_dish_served_void": "{dish} ya se ha servido y no se puede cambiar.",

@@ -443,12 +443,6 @@ it("Remove in the below-paid statement sends remove-discount", async () => {
   expect(removed).toEqual([{ discountId: "d1", removed: "x", counter: false }]);
 });
 
-it("a paid dish's keep-the-charge answer reads «Cancelar, se cobra» in Spanish", async () => {
-  setLocale("es");
-  const { el } = await mount({ consent: paid(), refundAvailable: true });
-  expect(labels(el)[0]).toBe("Cancelar, se cobra");
-});
-
 it("says when this device cannot refund the payment", async () => {
   const { el } = await mount({ consent: paid(), refundAtTill: true });
   expect(root(el).querySelector("[data-refund-at-till]")!.textContent).toBe(

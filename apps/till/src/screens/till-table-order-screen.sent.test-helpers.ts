@@ -65,6 +65,9 @@ export async function sentFallbackFor(screen: TillTableOrderScreen): Promise<HTM
 
 /** The `amounts` a sent dish's `cancel-item` carries: what the bill holds for each dish named, on
  * a bill with no held discounts and no set-menu dishes. */
-export function cancelAmounts(totals: Record<string, string>, quantity: string): CancelAmounts {
+export function expectedCancelAmounts(
+  totals: Record<string, string>,
+  quantity: string,
+): CancelAmounts {
   return { price: { totals, quantity }, discounts: [], setMenuDishes: new Map() };
 }

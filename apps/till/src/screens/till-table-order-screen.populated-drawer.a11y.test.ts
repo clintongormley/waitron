@@ -7,7 +7,7 @@ import {
   storedExtra,
   storedServed,
 } from "./till-table-order-screen.sent-fallback.test-helpers.js";
-import { cancelAmounts, sentAction } from "./till-table-order-screen.sent.test-helpers.js";
+import { expectedCancelAmounts, sentAction } from "./till-table-order-screen.sent.test-helpers.js";
 import { resized, showView } from "./till-table-order-screen.test-helpers.js";
 import { cleanupWidgets, expectNoA11yViolations, mountWidget } from "../widgets/test-helpers.js";
 import { currentLocale, setLocale } from "../i18n/t.js";
@@ -142,7 +142,10 @@ describe.each(["en", "es"] as const)("table menu with sent dishes in %s", (local
         await userEvent.click(cancel);
         expect(seen.map((event) => [event.detail, event.bubbles, event.composed])).toEqual([
           [
-            { lineId: "stored-dish", amounts: cancelAmounts({ "stored-dish": "8.00" }, "2.000") },
+            {
+              lineId: "stored-dish",
+              amounts: expectedCancelAmounts({ "stored-dish": "8.00" }, "2.000"),
+            },
             true,
             true,
           ],
