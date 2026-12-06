@@ -126,16 +126,21 @@ for (const locale of ["en-GB", "es-ES"]) {
         const footer = () => el.shadowRoot!.querySelector<HTMLElement>("[data-floor-bar]");
         await vi.waitFor(() => expect(footer()).not.toBeNull());
         const actions = footer()!.querySelector('wt-row-actions[data-test="more-menu"]')!;
-        const view = footer()!.querySelector<HTMLElement>("[data-view-toggle]")!;
-        const pressView = async () => {
-          await userEvent.click(view);
+        const view = footer()!.querySelector<HTMLElement>("[data-view-toggle]");
+        if (width < 800) {
+          expect(view).not.toBeNull();
+          await userEvent.click(view!);
           await floor.updateComplete;
-        };
-        await pressView();
-        expect(floor.shadowRoot!.querySelector("wt-floor-map")).toBeNull();
-        await pressView();
+          expect(floor.shadowRoot!.querySelector("wt-floor-map")).toBeNull();
+          await userEvent.click(view!);
+          await floor.updateComplete;
+        } else {
+          expect(view).toBeNull();
+        }
         expect(floor.shadowRoot!.querySelector("wt-floor-map")).not.toBeNull();
-        await userEvent.click(actions.shadowRoot!.querySelector("button")!);
+        await page
+          .getByRole("button", { name: actions.getAttribute("label")!, exact: true })
+          .click();
         const popupOpen = () =>
           actions.shadowRoot!.querySelector("[popover]")!.matches(":popover-open");
         expect(popupOpen()).toBe(true);
@@ -145,17 +150,18 @@ for (const locale of ["en-GB", "es-ES"]) {
         const controlRow = footer()!.getBoundingClientRect();
         expect(controlRow.right).toBeLessThanOrEqual(width);
         expect(controlRow.top).toBeGreaterThan(floor.getBoundingClientRect().top);
+        const endControl = view ?? actions;
         if (width >= 800) {
           expect(zoneControl.getBoundingClientRect().width).toBeLessThan(400);
           expect(
-            view.getBoundingClientRect().left - zoneControl.getBoundingClientRect().right,
+            endControl.getBoundingClientRect().left - zoneControl.getBoundingClientRect().right,
           ).toBeGreaterThan(300);
         }
         const mid = (element: Element) => {
           const { top, height } = element.getBoundingClientRect();
           return top + height / 2;
         };
-        expect(Math.abs(mid(view) - mid(zoneControl))).toBeLessThan(1);
+        expect(Math.abs(mid(endControl) - mid(zoneControl))).toBeLessThan(1);
         await page.screenshot({
           path: `__screenshots__/a740-zones/floor-${locale}-${theme}-${width}.png`,
         });

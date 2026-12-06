@@ -32,6 +32,7 @@ export function floorOverview(
                 : html`<wt-floor-map
                     inert
                     aria-hidden="true"
+                    fit-round-captions
                     .tables=${tables}
                     .fitKey=${key}
                     .reducedMotion=${true}

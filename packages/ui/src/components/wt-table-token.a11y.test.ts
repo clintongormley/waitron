@@ -8,7 +8,7 @@ afterEach(cleanup);
 
 interface Token extends HTMLElement {
   table: FloorTable;
-  labels: {
+  badgeLabels: {
     covers?: string;
     toServe?: string;
     reserved?: string;
@@ -36,7 +36,7 @@ function tableData(overrides: Partial<FloorTable> = {}): FloorTable {
 async function mountToken(t: FloorTable, theme: "light" | "dark"): Promise<Token> {
   const el = (await mountThemed("<wt-table-token></wt-table-token>", theme)) as Token;
   el.table = t;
-  el.labels = { covers: "plazas", toServe: "por servir", reserved: "Reservada" };
+  el.badgeLabels = { covers: "plazas", toServe: "por servir", reserved: "Reservada" };
   await el.updateComplete;
   return el;
 }
@@ -97,7 +97,7 @@ describe.each(["light", "dark"] as const)("wt-table-token a11y (%s theme)", (the
       tableData({ state: "open-tab", tabTotal: "12.00", unsentDrafts: ["Alex", "Sam"] }),
       theme,
     );
-    el.labels = { ...el.labels, unsent: "Sin enviar" };
+    el.badgeLabels = { ...el.badgeLabels, unsent: "Sin enviar" };
     await el.updateComplete;
     await expectNoA11yViolations(host);
   });
@@ -123,7 +123,7 @@ describe.each(["light", "dark"] as const)("wt-table-token a11y (%s theme)", (the
       tableData({ state: "open-tab", tabTotal: "12.00", pendingToServe: 2, fireDue: true }),
       theme,
     );
-    el.labels = { ...el.labels, fireDue: "Fire now" };
+    el.badgeLabels = { ...el.badgeLabels, fireDue: "Fire now" };
     await el.updateComplete;
     expect(el.shadowRoot!.querySelector("[data-fire-due]")).not.toBeNull();
     await expectNoA11yViolations(host);
@@ -181,7 +181,7 @@ describe.each(["light", "dark"] as const)("wt-table-token a11y (%s theme)", (the
       tableData({ state: "open-tab", tabTotal: "12.00", fireDue: true }),
       theme,
     );
-    el.labels = { ...el.labels, fireDue: "Time to fire" };
+    el.badgeLabels = { ...el.badgeLabels, fireDue: "Time to fire" };
     await el.updateComplete;
     const icon = el.shadowRoot!.querySelector<HTMLElement & { updateComplete: Promise<unknown> }>(
       "[data-fire-due] wt-icon",
@@ -199,7 +199,7 @@ describe.each(["light", "dark"] as const)("wt-table-token a11y (%s theme)", (the
 
   test("a forgotten-band token with a LABELLED marker (app-supplied accessible name) is accessible", async () => {
     const el = await mountToken(tableData({ state: "open-tab", timingBand: "forgotten" }), theme);
-    el.labels = { ...el.labels, forgotten: "Olvidada" };
+    el.badgeLabels = { ...el.badgeLabels, forgotten: "Olvidada" };
     await el.updateComplete;
     await expectNoA11yViolations(host);
   });

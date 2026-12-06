@@ -11,6 +11,7 @@ interface FloorMapPanel {
   unplaced: TableState[];
   activeKey: string | undefined;
   showMap: boolean;
+  fitRoundCaptions: boolean;
   transfers: TemplateResult | typeof nothing;
   compact: boolean;
   copy: WtFloorMap["copy"];
@@ -30,6 +31,7 @@ export function floorMapPanel({
   unplaced,
   activeKey,
   showMap,
+  fitRoundCaptions,
   transfers,
   compact,
   copy,
@@ -52,6 +54,7 @@ export function floorMapPanel({
               .tables=${onMap}
               .fitKey=${activeKey ?? ""}
               .compact=${compact}
+              .fitRoundCaptions=${fitRoundCaptions}
               .copy=${copy}
               .reducedMotion=${reducedMotion}
               .canDrag=${canDrag}
@@ -96,7 +99,7 @@ export function floorTrayItem(
       .table=${floorTableToken(table, drawnAt, fireDue)}
       .reducedMotion=${reducedMotion}
       .locale=${currentLocale()}
-      .labels=${{
+      .badgeLabels=${{
         covers: t("floor.capacity"),
         toServe: t("floor.to_serve"),
         reserved: t("floor.reserved"),

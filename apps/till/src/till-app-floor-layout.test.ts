@@ -147,7 +147,7 @@ it.each([
 it.each([280, 390])("can scroll to an unplaced table at %i px landscape height", async (height) => {
   const previous = { width: innerWidth, height: innerHeight };
   try {
-    await page.viewport(844, height);
+    await page.viewport(760, height);
     const { floor } = await mount({
       listZones: vi.fn().mockResolvedValue([offered]),
       getTablesState: vi

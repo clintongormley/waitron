@@ -2017,6 +2017,7 @@ export class TillFloorScreen extends LitElement {
       unplaced,
       activeKey,
       showMap: !this.wideFloor || onMap.length > 0,
+      fitRoundCaptions: this.wideFloor,
       transfers: this.wideFloor
         ? nothing
         : transferJobs(this.incomingTransfers, this.#drawnAt, activeKey),

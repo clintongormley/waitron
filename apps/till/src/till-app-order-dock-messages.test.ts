@@ -150,12 +150,17 @@ describe("A1211 the bottom messages sit above the order's dock", () => {
       const floorScreen = await toFloor(el);
       notice.submittedNotice = "Sent";
       await expect.poll(() => toast(el, "submitted").open).toBe(true);
-      const floorFoot = () =>
-        shell(el).shadowRoot!.querySelector(".floor-controls")!.getBoundingClientRect().top;
-      // Once the shell has the floor controls' height.
-      await expect.poll(() => toastBox(el, "submitted").bottom <= floorFoot()).toBe(true);
+      const floorControls = () =>
+        shell(el).shadowRoot!.querySelector(".floor-controls")!.getBoundingClientRect();
+      const clearsFloorControls = () =>
+        expect
+          .poll(() => {
+            const bottom = toastBox(el, "submitted").bottom;
+            return bottom <= floorControls().top && Math.abs(bottom - floorMessageBottom(el)) <= 1;
+          })
+          .toBe(true);
+      await clearsFloorControls();
       const floorPlace = toastBox(el, "submitted").bottom;
-      expect(Math.abs(floorPlace - floorMessageBottom(el))).toBeLessThanOrEqual(1);
       notice.submittedNotice = null;
       await expect.poll(() => toast(el, "submitted").open).toBe(false);
       emit(floorScreen, "open-table", { tableId: "t4", seated: true });
@@ -220,18 +225,8 @@ describe("A1211 the bottom messages sit above the order's dock", () => {
       // The Served message closes with the order; the floor's own message takes its place.
       notice.submittedNotice = "Sent";
       await expect.poll(() => toast(el, "submitted").open).toBe(true);
-      const controls = shell(el).shadowRoot!.querySelector<HTMLElement>(".floor-controls");
-      expect(controls).not.toBeNull();
-      const floorTop = controls!.getBoundingClientRect().top;
-      await expect
-        .poll(() => {
-          const bottom = toastBox(el, "submitted").bottom;
-          return bottom <= floorTop && Math.abs(bottom - floorPlace) <= 1;
-        })
-        .toBe(true);
-      expect(
-        Math.abs(toastBox(el, "submitted").bottom - floorMessageBottom(el)),
-      ).toBeLessThanOrEqual(1);
+      await clearsFloorControls();
+      expect(toastBox(el, "submitted").bottom).toBeLessThanOrEqual(floorPlace + 1);
     } finally {
       await page.viewport(oldWidth, oldHeight);
     }

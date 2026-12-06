@@ -288,6 +288,8 @@ export class WtFloorMap extends LitElement {
   /** Keep tables tappable when only part of the plan can fit on the screen. */
   @property({ type: Boolean }) compact = false;
 
+  @property({ type: Boolean, attribute: "fit-round-captions" }) fitRoundCaptions = false;
+
   @property({ attribute: false }) copy: Partial<FloorMapCopy> = {};
 
   /** `undefined` reads `prefers-reduced-motion` on every render; a test sets it. */
@@ -1063,6 +1065,7 @@ export class WtFloorMap extends LitElement {
           metrics,
           width: box.width * view.scale,
           height: box.height * view.scale,
+          round: this.fitRoundCaptions && !merged && first.placement.shape === "round",
           allergy,
           outlined: members.some((member) => member.outline !== null),
           fill: merged ? first.fill : undefined,
