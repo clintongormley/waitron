@@ -62,7 +62,8 @@ export interface MenuStatePollOptions {
 
 interface ContextRead {
   controller: AbortController;
-  done: PromiseWithResolvers<void>;
+  done: Promise<void>;
+  finish(): void;
 }
 
 /**
@@ -110,11 +111,13 @@ export class MenuStatePoll {
 
   refreshContext(): Promise<void> {
     if (!this.running || !this.#options.onTick) return Promise.resolve();
-    if (this.#tickRead) return this.#tickRead.done.promise;
-    const read = { controller: new AbortController(), done: Promise.withResolvers<void>() };
+    if (this.#tickRead) return this.#tickRead.done;
+    let finish!: () => void;
+    const done = new Promise<void>((resolve) => (finish = resolve));
+    const read = { controller: new AbortController(), done, finish };
     this.#tickRead = read;
     void this.#readTick(read);
-    return read.done.promise;
+    return done;
   }
 
   #tick(): void {
@@ -123,12 +126,12 @@ export class MenuStatePoll {
   }
 
   async #readTick(read: ContextRead): Promise<void> {
-    const { controller, done } = read;
+    const { controller, finish } = read;
     const release = () => {
       clearTimeout(limit);
       this.#reads.delete(controller);
       if (this.#tickRead === read) this.#tickRead = undefined;
-      done.resolve();
+      finish();
     };
     const limit = setTimeout(() => controller.abort(), READ_LIMIT_MS);
     controller.signal.addEventListener("abort", release, { once: true });

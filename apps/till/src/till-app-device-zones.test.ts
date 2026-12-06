@@ -2760,7 +2760,9 @@ describe("a handheld's zones", () => {
       await vi.waitFor(() =>
         expect(api.getDeviceZones).toHaveBeenCalledTimes(readsBeforeRetry + 1),
       );
-      const button = el.shadowRoot!.querySelector("wt-button[data-retry-device-zones]")!;
+      const button = el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-button"]>(
+        "wt-button[data-retry-device-zones]",
+      )!;
       expect(button.loading).toBe(true);
       button.click();
       expect(api.getDeviceZones).toHaveBeenCalledTimes(readsBeforeRetry + 1);
