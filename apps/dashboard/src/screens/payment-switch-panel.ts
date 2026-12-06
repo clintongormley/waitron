@@ -1,6 +1,7 @@
-import { css, html, LitElement, nothing } from "lit";
+import { html, LitElement, nothing } from "lit";
 import { property, state } from "lit/decorators.js";
 import { draftScopeFor, saveActionState, type DraftScope } from "@waitron/ui";
+import { firstReadNotice, firstReadNoticeStyles } from "@waitron/ui/src/first-read-notice.js";
 import "@waitron/ui/src/components/wt-button.js";
 import "@waitron/ui/src/components/wt-form-actions.js";
 import "@waitron/ui/src/components/wt-switch.js";
@@ -14,17 +15,7 @@ import { switchHintStyles, switchWithHint } from "../widgets/switch-hint.js";
 
 type Field = "tipsEnabled" | "testProviders";
 
-export const paymentSwitchStyles = [
-  switchHintStyles,
-  css`
-    .error {
-      color: var(--wt-color-danger);
-    }
-    .retry {
-      justify-self: start;
-    }
-  `,
-];
+export const paymentSwitchStyles = [switchHintStyles, firstReadNoticeStyles];
 
 /** A Prepare box alone may switch test accounts on, so a value read elsewhere is sent off. */
 function asRead(view: PaymentSettingsView): Omit<PaymentSettingsEdit, "revision"> {
@@ -158,14 +149,14 @@ export abstract class PaymentSwitchPanel extends LitElement {
   /** Nothing unless the latest read failed: then what failed, and a control that reads again. */
   protected renderReadError(retryLabel: string) {
     return this.readError
-      ? html`<p class="error" role="alert" data-test="read-error">${codeMessage(this.readError)}</p>
-          <wt-button
-            class="retry"
-            data-test="retry"
-            variant="secondary"
-            @click=${() => this.#watch()}
-            >${retryLabel}</wt-button
-          >`
+      ? html`<div data-test="read-error">
+          ${firstReadNotice(
+            { failed: codeMessage(this.readError) },
+            { waiting: "", retry: retryLabel },
+            () => this.#watch(),
+            true,
+          )}
+        </div>`
       : nothing;
   }
 

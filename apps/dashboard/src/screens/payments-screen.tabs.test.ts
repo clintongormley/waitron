@@ -685,17 +685,17 @@ it("leaves the same section's gap above the readers when the test-accounts box s
   const inside = (selector: string) =>
     root.querySelector("dashboard-payments-settings")?.shadowRoot?.querySelector(selector) ?? null;
   await vi.waitFor(() => {
-    expect(inside("[data-test=retry]")).not.toBeNull();
+    expect(inside("[data-test=read-error] [data-first-read-retry]")).not.toBeNull();
     expect(root.querySelector("[data-test=readers-section]")).not.toBeNull();
   });
   expect(inside("wt-form-actions")).toBeNull();
   const readers = root.querySelector("[data-test=readers-section]")!.getBoundingClientRect();
-  const retry = inside("[data-test=retry]")!.getBoundingClientRect();
+  const notice = inside("[data-test=read-error]")!.getBoundingClientRect();
   const sectionGap = Number.parseFloat(
     getComputedStyle(el).getPropertyValue("--wt-space-5").trim() || "NaN",
   );
   expect(sectionGap).toBeGreaterThan(0);
-  expect(readers.top - retry.bottom).toBe(sectionGap);
+  expect(readers.top - notice.bottom).toBe(sectionGap);
 });
 
 it("puts the test-accounts box straight under the simulated banner, at the top of the page", async () => {

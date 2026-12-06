@@ -1,6 +1,7 @@
 import { afterEach, expect, it, vi } from "vitest";
 import { page } from "vitest/browser";
 import type { DashboardApi } from "../api/client.js";
+import { codeMessage } from "../i18n/codes.js";
 import type { PaymentSettingsView } from "../api/payments-api.js";
 import { setLocale } from "../i18n/t.js";
 import { cleanupWidgets, expectHintUnderLabel, mountWidget } from "../widgets/test-helpers.js";
@@ -100,10 +101,12 @@ it("shows a failed first read under its heading with Try again, and Try again re
   const root = el.shadowRoot!;
   await expect.poll(() => root.querySelector("[data-test=read-error]")).toBeTruthy();
   expect(el.hidden).toBe(false);
-  expect(root.querySelector("[data-test=read-error]")!.getAttribute("role")).toBe("alert");
+  expect(root.querySelector("[data-test=read-error] [role=alert]")?.textContent?.trim()).toBe(
+    codeMessage("server.unavailable"),
+  );
   await expect.element(page.getByRole("heading", { name: "Settings" })).toBeVisible();
   expect(root.querySelector("wt-switch, wt-form-actions")).toBeNull();
-  const retry = root.querySelector<HTMLElement>("[data-test=retry]")!;
+  const retry = root.querySelector<HTMLElement>("[data-test=read-error] [data-first-read-retry]")!;
   expect(retry.textContent!.trim()).toBe("Try again");
   retry.click();
   await expect
@@ -111,7 +114,7 @@ it("shows a failed first read under its heading with Try again, and Try again re
     .toBeVisible();
   expect(getPaymentSettings).toHaveBeenCalledTimes(2);
   expect(root.querySelector("[data-test=read-error]")).toBeNull();
-  expect(root.querySelector("[data-test=retry]")).toBeNull();
+  expect(root.querySelector("[data-test=read-error] [data-first-read-retry]")).toBeNull();
 });
 
 it.each([

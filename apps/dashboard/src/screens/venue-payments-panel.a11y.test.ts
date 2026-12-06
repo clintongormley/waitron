@@ -40,7 +40,9 @@ it.each(cases)("Payments box: $locale / $theme", async ({ theme, locale }) => {
     );
     const root = el.shadowRoot!;
     if (state === "read-error") {
-      await expect.poll(() => root.querySelector("[data-test=retry]")).toBeTruthy();
+      await expect
+        .poll(() => root.querySelector("[data-test=read-error] [data-first-read-retry]"))
+        .toBeTruthy();
     } else {
       const tips = page.getByRole("switch", { name: t("venue_settings.tips_label") });
       await expect.element(tips).not.toBeChecked();

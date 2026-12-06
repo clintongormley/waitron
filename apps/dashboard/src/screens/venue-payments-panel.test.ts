@@ -1,6 +1,7 @@
 import { afterEach, expect, it, vi } from "vitest";
 import { page } from "vitest/browser";
 import type { DashboardApi } from "../api/client.js";
+import { codeMessage } from "../i18n/codes.js";
 import type { PaymentSettingsView } from "../api/payments-api.js";
 import { setLocale, t } from "../i18n/t.js";
 import { en as english } from "../i18n/strings.js";
@@ -140,15 +141,17 @@ it("shows a read failure with Retry and no switch, and Retry recovers", async ()
   });
   const root = el.shadowRoot!;
   await expect.poll(() => root.querySelector("[data-test=read-error]")).toBeTruthy();
-  expect(root.querySelector("[data-test=read-error]")!.getAttribute("role")).toBe("alert");
+  expect(root.querySelector("[data-test=read-error] [role=alert]")?.textContent?.trim()).toBe(
+    codeMessage("server.unavailable"),
+  );
   expect(root.querySelector("wt-switch, wt-form-actions")).toBeNull();
-  const retry = root.querySelector<HTMLElement>("[data-test=retry]")!;
+  const retry = root.querySelector<HTMLElement>("[data-test=read-error] [data-first-read-retry]")!;
   expect(retry.textContent!.trim()).toBe("Retry");
   retry.click();
   await expect.element(page.getByRole("switch", { name: "Offer tips at the till" })).toBeVisible();
   expect(getPaymentSettings).toHaveBeenCalledTimes(2);
   expect(root.querySelector("[data-test=read-error]")).toBeNull();
-  expect(root.querySelector("[data-test=retry]")).toBeNull();
+  expect(root.querySelector("[data-test=read-error] [data-first-read-retry]")).toBeNull();
 });
 
 it("says a conflicting save was refused in Catalan for a Catalan session", async () => {

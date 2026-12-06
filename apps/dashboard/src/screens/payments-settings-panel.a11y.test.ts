@@ -42,7 +42,9 @@ it.each(cases)(
       );
       const root = el.shadowRoot!;
       if (state === "read-error") {
-        await expect.poll(() => root.querySelector("[data-test=retry]")).toBeTruthy();
+        await expect
+          .poll(() => root.querySelector("[data-test=read-error] [data-first-read-retry]"))
+          .toBeTruthy();
       } else {
         const providers = page.getByRole("switch", { name: t("payments.test_providers_label") });
         await (state === "on"
