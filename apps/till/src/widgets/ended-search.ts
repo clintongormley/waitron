@@ -1,0 +1,91 @@
+import { foldForSearch, type NameSearch } from "@waitron/shared";
+import type { TillProduct } from "../api/menu-api.js";
+import type { OfferedMenu } from "../state/ended-menus.js";
+import type { LastOrders } from "../state/last-orders.js";
+import { orderableMenus, visibleProducts, type MenuFilters } from "../menu-filter.js";
+import type { SearchResult } from "./menu-index.js";
+import { productName } from "./product-name.js";
+
+/** The heading over a menu's search results: an ended menu goes under its period's name. */
+export function resultsHeading(menu: OfferedMenu): string {
+  return menu.periodName ?? menu.name;
+}
+
+/** The menus search reads: each orderable one, then each ended menu no longer offered whose
+ * stopped dishes search alone shows. */
+export function searchedMenus(menus: readonly OfferedMenu[]): OfferedMenu[] {
+  return [
+    ...orderableMenus(menus),
+    ...menus.filter((menu) => !menu.orderable && menu.stopped !== undefined),
+  ];
+}
+
+/** Every ended menu's stopped dishes. */
+export function stoppedDishes(menus: readonly OfferedMenu[]): TillProduct[] {
+  return menus.flatMap((menu) => menu.stopped ?? []);
+}
+
+/** An ended menu's stopped dishes that pass the filters and match the search; the grid leaves them
+ * out, so only search finds them. */
+export function stoppedResults(
+  menu: OfferedMenu,
+  filters: MenuFilters,
+  search: NameSearch,
+): SearchResult[] {
+  if (menu.stopped === undefined || menu.stopped.length === 0) return [];
+  return search(
+    visibleProducts([...menu.stopped], "", filters).map((product): [SearchResult, string] => [
+      { kind: "product", product },
+      foldForSearch(productName(product)),
+    ]),
+  );
+}
+
+/** A heading of search results over other menus: a menu of its own, or an ended period. */
+export interface ResultGroup {
+  heading: string;
+  menuId?: string;
+  period?: string;
+  menus: OfferedMenu[];
+}
+
+/**
+ * Each menu not ended under its own name, then each ended period, its menus under one heading with
+ * its name, in the order the last orders list them; a menu they do not list follows in the order
+ * given.
+ */
+export function resultGroups(
+  menus: readonly OfferedMenu[],
+  lastOrders: LastOrders | undefined,
+): ResultGroup[] {
+  const listed = lastOrders?.answer.menus.map(({ menuId }) => menuId) ?? [];
+  const rank = (menu: OfferedMenu) => {
+    const at = listed.indexOf(menu.id);
+    return at === -1 ? listed.length : at;
+  };
+  const periods = new Map<string, OfferedMenu[]>();
+  for (const menu of [...menus]
+    .filter((each) => each.periodName !== undefined)
+    .sort((a, b) => rank(a) - rank(b)))
+    periods.set(menu.periodName!, [...(periods.get(menu.periodName!) ?? []), menu]);
+  return [
+    ...menus
+      .filter((menu) => menu.periodName === undefined)
+      .map((menu) => ({ heading: menu.name, menuId: menu.id, menus: [menu] })),
+    ...[...periods].map(([period, grouped]) => ({ heading: period, period, menus: grouped })),
+  ];
+}
+
+export function resultKey(result: SearchResult): string {
+  if (result.kind === "product") return `product:${result.product.productId ?? result.product.id}`;
+  if (result.kind === "section") return `section:${result.section.sectionId}`;
+  return `set_menu:${result.row.copy.menuId}`;
+}
+
+/** `results` less each dish, section or set menu an earlier menu under the same heading showed,
+ * as `shown` records them; one menu's own copies of a section all show. */
+export function unseenResults(results: SearchResult[], shown: Set<string>): SearchResult[] {
+  const unseen = results.filter((result) => !shown.has(resultKey(result)));
+  for (const result of results) shown.add(resultKey(result));
+  return unseen;
+}

@@ -828,7 +828,9 @@ para volver a ver **Cobrar y enviar**.
 
 Toca el nombre de la carta, arriba del todo, para ver qué periodo está en curso y cuál viene
 después, y para cambiar entre las cartas disponibles ahora. Una carta cuyo periodo no está en curso
-no aparece. Desplázate más allá del primer bloque para encontrar **Accesos directos** o **Carta
+no aparece, salvo para una mesa o un pedido del Mostrador que pidió durante un periodo ya terminado: las cartas de ese periodo
+siguen en la lista, por ejemplo «Almuerzo, hasta las 16:00», solo con los platos cuyas estaciones aún
+admiten pedidos, aunque no haya ningún periodo en curso. Desplázate más allá del primer bloque para encontrar **Accesos directos** o **Carta
 completa**, según cuál venga después. La misma carta empieza en el mismo orden en todos los dispositivos TPV.
 Toca un botón con una carpeta para abrir esa sección. Un intervalo de precios indica cuánto
 cuestan las variantes. Toca el producto para elegir una y ver su precio.
@@ -850,6 +852,15 @@ menos de diez minutos, y la línea bajo la búsqueda dice cuál y cuándo, por e
 pedidos en 8 min». Cuando esa estación ya no admite pedidos, el plato se ve atenuado y la línea dice
 «Cocina: no admite pedidos»: puedes añadir el plato igualmente, y entre tus platos nuevos, o en la
 cesta en el **Mostrador**, queda marcado «Cocina: no admite pedidos».
+
+En una mesa, o un pedido del Mostrador, que pidió durante un periodo ya terminado, la búsqueda también muestra los platos de ese
+periodo cuyas estaciones ya no admiten pedidos, bajo el nombre del periodo, atenuados y con un reloj.
+Toca uno para añadirlo.
+
+Cuando termina un periodo con una mesa abierta, la mesa conserva su carta y la línea bajo la
+búsqueda dice «Ha terminado Almuerzo». Para ver las cartas nuevas, toca el nombre de la carta y elige
+una, o vuelve a abrir la mesa. En el **Mostrador**, una cesta con platos conserva su carta hasta que
+la vacías o empiezas la venta siguiente.
 
 **Lo último añadido**, abajo, muestra el último plato que has añadido en una ventana de menos
 de 800 píxeles de ancho. En la mayoría de platos puedes cambiar ahí la cantidad o

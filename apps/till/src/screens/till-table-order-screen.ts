@@ -115,6 +115,7 @@ import { lineProductName, productName } from "../widgets/product-name.js";
 import { quantityText, servableDishes, serveListed, trimQuantity } from "../widgets/dish-format.js";
 import { WorkingOrderStore, type OrderLine } from "../state/working-order.js";
 import { LastOrdersRead } from "../state/last-orders-read.js";
+import { lastOrdersClosed, menusOffered, sellsFrom } from "../state/ended-menus.js";
 import { servedOfText } from "../widgets/sent-dish-sheet.js";
 import { toWireLineExtras, toWireModifiers, toWireProductIdentity } from "../state/order-line.js";
 import "../widgets/basket.js";
@@ -1117,10 +1118,7 @@ export class TillTableOrderScreen extends LitElement {
           offer.variants.some(({ id, available }) => id === product.variantId && available))
       );
     }
-    return (
-      this.productSelectable?.(product) !== false &&
-      this.menus.some((menu) => menu.id === product.menuId && menu.orderable)
-    );
+    return this.productSelectable?.(product) !== false && sellsFrom(this.menus, product);
   }
 
   @state() private setMenuBillView = false;
@@ -2113,7 +2111,7 @@ export class TillTableOrderScreen extends LitElement {
     zoneId: this.zoneId,
     billId: this.orderId,
     store: this.#draftStore,
-    closed: this.service?.open === false,
+    closed: lastOrdersClosed(this.service, this.menus),
   }));
 
   #menuBrowser(store: WorkingOrderStore): TemplateResult {
@@ -2934,7 +2932,7 @@ export class TillTableOrderScreen extends LitElement {
 
   #gridBody(draft: WorkingOrderStore): TemplateResult | typeof nothing {
     if (this.service === null) return nothing;
-    if (this.service.open && this.menus.some((menu) => menu.orderable))
+    if (menusOffered(this.service, this.menus))
       return html`${keyed(this.orderId, this.#menuBrowser(draft))}`;
     return html`${menuSwitcher(this.menus, "", this.service, false)}
     ${this.service.open ? html`<p role="status" data-last-orders-ended>${t("menu.last_orders_ended")}</p>` : nothing}

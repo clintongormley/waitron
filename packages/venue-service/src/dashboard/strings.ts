@@ -937,6 +937,8 @@ const en = {
   "period.last_orders_before": "{duration} before the end",
   "period.last_orders_after": "{duration} after the end",
   "period.last_orders_read_failed": "Could not load Last orders.",
+  "period.last_orders_after_end":
+    "After {period} ends, its dishes stay on sale only for tables that ordered during {period}.",
   "period.not_painted": "Nowhere yet",
   "period.no_periods": "No periods",
   "period.now": "Now",
@@ -2075,6 +2077,8 @@ const es: Record<keyof typeof en, string> = {
   "period.last_orders_before": "{duration} antes del final",
   "period.last_orders_after": "{duration} después del final",
   "period.last_orders_read_failed": "No se han podido cargar los últimos pedidos.",
+  "period.last_orders_after_end":
+    "Cuando termina {period}, sus platos siguen a la venta solo para las mesas que pidieron durante {period}.",
   "period.not_painted": "En ningún sitio todavía",
   "period.no_periods": "Sin periodos",
   "period.now": "Ahora",

@@ -219,7 +219,7 @@ running period, and an open table's menu stays put.
    clock; nothing in the New order is dropped. The new menus show when the table is next opened or
    picked in the box. A table that did not order during the period with an empty New order, and an
    empty Counter order, follow the new menus at once; a Counter order with lines keeps its menu until
-   it is sent, paid or cleared.
+   it is cleared or the next sale starts.
 5. **The period form's note** (backlog A1568: "Ship the form's note … alongside the till's
    ended-menu restriction"): "After {period} ends, its dishes stay on sale only for tables that
    ordered during {period}", English and Spanish, in the Last orders section

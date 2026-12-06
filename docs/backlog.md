@@ -423,10 +423,8 @@ _Formerly A2 and B1._ Detail: [backlog/setup.md](backlog/setup.md).
   station stops taking its orders before or after the end. You can set the times on a period and
   see later station hours in Calendar. The till shows each dish's clock, fades stopped dishes and
   says which stations have stopped; sending a stopped dish names its station and can send the rest.
-  Left: the ended period's
-  menus for tables that ordered during it (the menu box, search, no running period), an open table's
-  menu kept when its period ends, and the demo. Ship the form's note about which tables can
-  order alongside the till's ended-menu restriction.
+  A table that ordered during a period keeps that period's menu after it ends, and an open table's
+  menu stays put. Left: the demo.
   [Design](superpowers/specs/2026-11-24-last-orders-per-station-design.md) ·
   [Plan](superpowers/plans/2026-12-06-a1568-4-till-last-orders.md)
 

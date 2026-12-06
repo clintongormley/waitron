@@ -168,6 +168,10 @@ export class PeriodDialog extends LitElement {
         color: var(--wt-color-primary-text);
         text-align: end;
       }
+      .after-end {
+        margin-block: var(--wt-space-2) 0;
+        color: var(--wt-color-text-muted);
+      }
       .last-orders-error {
         margin: 0;
         color: var(--wt-color-danger);
@@ -645,6 +649,13 @@ export class PeriodDialog extends LitElement {
           },
         )}
       </div>
+      ${
+        this.draft.name.trim()
+          ? html`<p class="after-end">
+              ${format("period.last_orders_after_end", { period: this.draft.name.trim() })}
+            </p>`
+          : nothing
+      }
       ${
         rows.length
           ? html`<a class="prep-stations" href="/prep-stations/view/routing"

@@ -329,7 +329,7 @@ next opened or the waiter picks one in the dropdown, which is up to date. Only t
 back. What has stopped, and what asks, follows the clock: the marks and the heading change on time
 without a reload, through the same refresh that notices a period ending today, and a dish already in
 the New order is never dropped. A Counter order keeps its menu until it is sent, paid or cleared
-(**my call**). A table that did not order during the period and has nothing in its New order is the
+(**my call**; 2026-12-06, as built: a sent or paid Counter order keeps it until the next sale starts). A table that did not order during the period and has nothing in its New order is the
 exception: it goes to the new menus when the period ends, or it would be shown dishes it cannot order
 (**owner**, "y"); so does a Counter order with nothing on it (**my call**).
 

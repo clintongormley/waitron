@@ -11,6 +11,8 @@ import { codeMessage } from "./i18n/codes.js";
 import type { TillLockScreen } from "./screens/till-lock-screen.js";
 import type { TillTableOrderScreen } from "./screens/till-table-order-screen.js";
 import type { TillCounterScreen } from "./screens/till-counter-screen.js";
+import type { TillMenuSwitcher } from "./widgets/menu-switcher.js";
+import { menuBoxName, menuBoxRows, openMenuBox } from "./widgets/menu-switcher.test-helpers.js";
 import type { CapabilityFlag } from "./layout.js";
 import { menuOfferToTillProduct } from "./api/menu-api.js";
 import type { MenuState, TillApi } from "./api/client.js";
@@ -102,15 +104,24 @@ const lunchRunning = {
   periodOccurrenceKey: '["department","2026-10-12","Lunch","12:00"]',
 };
 
-/** Breakfast running with the Breakfast menu orderable, or Lunch running with Breakfast ended earlier today. */
+/** No period running, Breakfast and Lunch both ended earlier today. */
+const noneRunning = {
+  ...breakfastRunning,
+  open: false,
+  periodName: null,
+  periodOccurrenceKey: null,
+};
+
+/** Breakfast running with the Breakfast menu orderable, Lunch running with Breakfast ended earlier
+ * today, or both ended with no period running. */
 function menu(
-  phase: "breakfast" | "lunch",
+  phase: "breakfast" | "lunch" | "after",
   zoneId = "zone-dining-room",
   serviceMode: ZoneOffers["context"]["serviceMode"] = "table_tab",
 ): ZoneOffers {
-  const running = phase === "breakfast" ? BREAKFAST_MENU.id : LUNCH.id;
+  const running = { breakfast: BREAKFAST_MENU.id, lunch: LUNCH.id, after: null }[phase];
   return {
-    service: phase === "breakfast" ? breakfastRunning : lunchRunning,
+    service: { breakfast: breakfastRunning, lunch: lunchRunning, after: noneRunning }[phase],
     context: {
       dining: null,
       departmentName: "Restaurant",
@@ -124,7 +135,12 @@ function menu(
       name: menu.name,
       isDefault: menu.id === running,
       orderable: menu.id === running,
-      endedPeriodName: phase === "lunch" && menu.id === BREAKFAST_MENU.id ? "Breakfast" : null,
+      endedPeriodName:
+        phase === "breakfast" || menu.id === running
+          ? null
+          : menu.id === BREAKFAST_MENU.id
+            ? "Breakfast"
+            : "Lunch",
       audience: "customer",
       versionId: "v1",
       structure: {
@@ -3273,6 +3289,29 @@ describe("extras added to a sent dish after its period", () => {
   });
 });
 
+/** Mounts the till under `phase` and signs in, and returns how to open table 2: its menu browser,
+ * once drawn. */
+async function signedIn(phase: "lunch" | "after", overrides: Record<string, unknown>) {
+  current = menu(phase);
+  const { el } = await mountApp(overrides);
+  await flush(el);
+  emit(lock(el), "logged-in", { personId: "p1", displayName: "Ana", permissions: [] });
+  const openTable = async () => {
+    await flush(el);
+    emit(el.shadowRoot!.querySelector("till-shell")!, "screen-select", { screen: "floor" });
+    await flush(el);
+    emit(el.shadowRoot!.querySelector("till-floor-screen")!, "open-table", {
+      tableId: "t2",
+      seated: true,
+    });
+    await flush(el, 6);
+    return screen(el).querySelector<HTMLElement & { store: WorkingOrderStore }>(
+      "till-menu-browser",
+    )!;
+  };
+  return { el, openTable };
+}
+
 describe("a dish whose station has stopped taking orders", () => {
   /** Last orders in which `dish` of `of` stops at Kitchen `stopsIn` from the first read. */
   /** `now`: the box's time when it answers, in ms. `ownStop`: whether that is Kitchen's own stop. */
@@ -3296,26 +3335,7 @@ describe("a dish whose station has stopped taking orders", () => {
   /** Mounts the till, its Steak stopping at Kitchen `stopsIn` from now (a minute ago by default),
    * and returns how to open table 2. */
   async function withSteakStopped(stopsIn = -60_000, now?: number, ownStop?: boolean) {
-    current = menu("lunch");
-    const { el } = await mountApp({
-      lastOrders: stopping(LUNCH, "Steak", stopsIn, now, ownStop),
-    });
-    await flush(el);
-    emit(lock(el), "logged-in", { personId: "p1", displayName: "Ana", permissions: [] });
-    const openTable = async () => {
-      await flush(el);
-      emit(el.shadowRoot!.querySelector("till-shell")!, "screen-select", { screen: "floor" });
-      await flush(el);
-      emit(el.shadowRoot!.querySelector("till-floor-screen")!, "open-table", {
-        tableId: "t2",
-        seated: true,
-      });
-      await flush(el, 6);
-      return screen(el).querySelector<HTMLElement & { store: WorkingOrderStore }>(
-        "till-menu-browser",
-      )!;
-    };
-    return { el, openTable };
+    return signedIn("lunch", { lastOrders: stopping(LUNCH, "Steak", stopsIn, now, ownStop) });
   }
 
   it("is added at a tap, and its row in the New order says the station closed", async () => {
@@ -3485,6 +3505,590 @@ describe("a dish whose station has stopped taking orders", () => {
         { menuIds: [BREAKFAST_MENU.id], stationIds: ["st-kitchen"] },
         { menuIds: [BREAKFAST_MENU.id], stationIds: ["st-kitchen", "st-bar"] },
       ],
+    });
+  });
+});
+
+describe("an ended menu still offered to a table that ordered during its period", () => {
+  /** Last orders read now in which `of` ended and offers its dishes until `until` from now; each of
+   * `stops` stops at Kitchen that far from now. `running` is also answered, as still on. */
+  function endedRead(of: Menu, until: number, stops: Record<string, number>, running?: Menu) {
+    const at = (ms: number) => new Date(Date.now() + ms).toISOString();
+    return vi.fn(async () => ({
+      stations: [{ id: "st-kitchen", name: "Kitchen" }],
+      menus: [
+        ...(running === undefined
+          ? []
+          : [{ menuId: running.id, periodName: running.name, ended: false, until: null }]),
+        { menuId: of.id, periodName: of.name, ended: true, until: at(until) },
+      ],
+      dishes: Object.entries(stops).map(([dish, stopsIn]) => ({
+        menuId: of.id,
+        menuItemId: offerId(of, dish),
+        stopsAt: at(stopsIn),
+        stationId: "st-kitchen",
+        noPreparation: false,
+      })),
+      now: at(0),
+    }));
+  }
+
+  const switcherOf = (root: ParentNode) =>
+    root.querySelector<TillMenuSwitcher>("till-menu-switcher")!;
+  const rowNames = (switcher: TillMenuSwitcher) =>
+    menuBoxRows(switcher).map((row) =>
+      row.querySelector("[data-menu-row-name]")!.textContent!.trim(),
+    );
+  const tileNames = (browser: HTMLElement) =>
+    [...browser.shadowRoot!.querySelectorAll<HTMLElement>("wt-button.tile")].map((tile) =>
+      tile.querySelector(".name")!.textContent!.trim(),
+    );
+
+  it("lists it after the running menu, and adds its dish still on sale to the New order", async () => {
+    const lastOrders = endedRead(
+      BREAKFAST_MENU,
+      40 * 60_000,
+      { Omelette: 40 * 60_000, Coffee: -5 * 60_000 },
+      LUNCH,
+    );
+    const { el, openTable } = await signedIn("lunch", { lastOrders });
+    const browser = await openTable();
+    store = browser.store;
+    const until = clockTime(Date.now() + 40 * 60_000);
+    const switcher = switcherOf(screen(el));
+    await openMenuBox(switcher);
+    expect(rowNames(switcher)).toEqual(["Lunch", `Breakfast menu, until ${until}`]);
+
+    await userEvent.click(menuBoxRows(switcher)[1]!);
+    await flush(el);
+    expect(menuBoxName(switcher)).toBe("Breakfast menu");
+    expect(tileNames(browser)).toEqual(["Omelette"]);
+    await userEvent.click(browser.shadowRoot!.querySelector<HTMLElement>("wt-button.tile")!);
+    await flush(el);
+
+    expect(names()).toEqual(["Omelette"]);
+  });
+
+  /** Breakfast ended and offered until 2.5 seconds from now, its Omelette stopping then. */
+  const endingSoon = () =>
+    endedRead(BREAKFAST_MENU, 2_500, { Omelette: 2_500, Coffee: -5 * 60_000 }, LUNCH);
+
+  const breakfastRow = (switcher: TillMenuSwitcher) =>
+    menuBoxRows(switcher).find((row) =>
+      row.querySelector("[data-menu-row-name]")!.textContent!.trim().startsWith("Breakfast menu"),
+    )!;
+
+  it("goes back to the running menu when the chosen ended menu stops being offered", async () => {
+    const { el, openTable } = await signedIn("lunch", { lastOrders: endingSoon() });
+    const browser = await openTable();
+    const switcher = switcherOf(screen(el));
+    await switcher.updateComplete;
+    breakfastRow(switcher).click();
+    await flush(el);
+    expect(menuBoxName(switcher)).toBe("Breakfast menu");
+
+    await vi.waitFor(() => expect(menuBoxName(switcher)).toBe("Lunch"), { timeout: 4_000 });
+    await flush(el);
+    expect(tileNames(browser)).toEqual(["Steak", "Coffee"]);
+  });
+
+  it("goes back to the running menu at the Counter when the chosen ended menu stops being offered", async () => {
+    const el = await counterBasket(
+      {
+        lastOrders: endingSoon(),
+        listDefaultZoneOffers: vi.fn(async () => menu("lunch", "zone-bar", "prepay")),
+        listZoneOffers: vi.fn(async () => menu("lunch", "zone-bar", "prepay")),
+        menuState: vi.fn(async () => polled(menu("lunch", "zone-bar", "prepay"))),
+      },
+      { products: [] },
+    );
+    const counter = counterScreen(el);
+    emit(counter.shadowRoot!.querySelector("till-counter-floor")!, "counter-new-order");
+    await flush(el);
+    const switcher = switcherOf(counter.shadowRoot!);
+    await switcher.updateComplete;
+    breakfastRow(switcher).click();
+    await flush(el);
+    expect(menuBoxName(switcher)).toBe("Breakfast menu");
+
+    await vi.waitFor(() => expect(menuBoxName(switcher)).toBe("Lunch"), { timeout: 4_000 });
+  });
+
+  it("is not listed to a table whose last orders name only the running menu", async () => {
+    const { el, openTable } = await signedIn("lunch", {
+      lastOrders: vi.fn(async () => ({
+        stations: [],
+        menus: [{ menuId: LUNCH.id, periodName: "Lunch", ended: false, until: null }],
+        dishes: [],
+        now: new Date().toISOString(),
+      })),
+    });
+    await openTable();
+    const switcher = switcherOf(screen(el));
+    await openMenuBox(switcher);
+
+    expect(rowNames(switcher)).toEqual(["Lunch"]);
+  });
+
+  it("is browsed with no period running: the only menu listed, its stopped dish gone", async () => {
+    const lastOrders = endedRead(LUNCH, 30 * 60_000, { Steak: 30 * 60_000, Coffee: -60_000 });
+    const { el, openTable } = await signedIn("after", { lastOrders });
+    const browser = await openTable();
+    const until = clockTime(Date.now() + 30 * 60_000);
+
+    expect(lastOrders).toHaveBeenCalledWith("zone-dining-room", "wo-7", expect.anything());
+    expect(tileNames(browser)).toEqual(["Steak"]);
+    const switcher = switcherOf(screen(el));
+    expect(menuBoxName(switcher)).toBe("Lunch");
+    await openMenuBox(switcher);
+    expect(rowNames(switcher)).toEqual([`Lunch, until ${until}`]);
+  });
+
+  it("is browsed at the Counter with no period running", async () => {
+    const lastOrders = endedRead(LUNCH, 30 * 60_000, { Steak: 30 * 60_000, Coffee: -60_000 });
+    const el = await counterBasket(
+      {
+        lastOrders,
+        listDefaultZoneOffers: vi.fn(async () => menu("after", "zone-bar", "prepay")),
+        listZoneOffers: vi.fn(async () => menu("after", "zone-bar", "prepay")),
+        menuState: vi.fn(async () => polled(menu("after", "zone-bar", "prepay"))),
+      },
+      { products: [] },
+    );
+    const counter = counterScreen(el);
+    emit(counter.shadowRoot!.querySelector("till-counter-floor")!, "counter-new-order");
+    await flush(el);
+
+    expect(lastOrders).toHaveBeenCalledWith("zone-bar", counter.store.id, expect.anything());
+    const browser = counter.shadowRoot!.querySelector<HTMLElement>("till-menu-browser")!;
+    expect(tileNames(browser)).toEqual(["Steak", "Custom item"]);
+    expect(menuBoxName(switcherOf(counter.shadowRoot!))).toBe("Lunch");
+  });
+
+  /** Types `text` into the browser's search; each results heading with its tiles' names. */
+  async function searched(el: TillApp, browser: HTMLElement, text: string) {
+    const input = browser
+      .shadowRoot!.querySelector("wt-input")!
+      .shadowRoot!.querySelector("input")!;
+    input.value = text;
+    input.dispatchEvent(new Event("input", { bubbles: true, composed: true }));
+    await flush(el);
+    return [...browser.shadowRoot!.querySelectorAll('[data-region="results"] section > h3')].map(
+      (heading) => [
+        heading.textContent!.trim(),
+        [...heading.parentElement!.querySelectorAll("wt-button.tile .name")].map((name) =>
+          name.textContent!.trim(),
+        ),
+      ],
+    );
+  }
+  const resultTile = (browser: HTMLElement, name: string) =>
+    [
+      ...browser.shadowRoot!.querySelectorAll<HTMLElement>(
+        '[data-region="results"] wt-button.tile',
+      ),
+    ].find((tile) => tile.querySelector(".name")!.textContent!.trim() === name)!;
+  /** Breakfast ended a minute ago with all its dishes, Lunch running. */
+  const allStopped = () =>
+    endedRead(BREAKFAST_MENU, -60_000, { Omelette: -60_000, Coffee: -5 * 60_000 }, LUNCH);
+
+  it("finds a stopped dish of a period whose every dish has stopped, and adds it at a tap", async () => {
+    const { el, openTable } = await signedIn("lunch", { lastOrders: allStopped() });
+    const browser = await openTable();
+    store = browser.store;
+
+    expect(await searched(el, browser, "Omelette")).toEqual([
+      ["Lunch (this menu)", []],
+      ["Breakfast menu", ["Omelette"]],
+    ]);
+    expect(resultTile(browser, "Omelette").dataset.lastOrders).toBe("stopped");
+    await userEvent.click(resultTile(browser, "Omelette"));
+    await flush(el);
+
+    expect(names()).toEqual(["Omelette"]);
+    const switcher = switcherOf(screen(el));
+    await openMenuBox(switcher);
+    expect(rowNames(switcher)).toEqual(["Lunch"]);
+  });
+
+  it("finds and adds such a dish at the Counter", async () => {
+    const lastOrders = allStopped();
+    const el = await counterBasket(
+      {
+        lastOrders,
+        listDefaultZoneOffers: vi.fn(async () => menu("lunch", "zone-bar", "prepay")),
+        listZoneOffers: vi.fn(async () => menu("lunch", "zone-bar", "prepay")),
+        menuState: vi.fn(async () => polled(menu("lunch", "zone-bar", "prepay"))),
+      },
+      { products: [] },
+    );
+    const counter = counterScreen(el);
+    emit(counter.shadowRoot!.querySelector("till-counter-floor")!, "counter-new-order");
+    await flush(el);
+    const browser = counter.shadowRoot!.querySelector<HTMLElement>("till-menu-browser")!;
+
+    expect(lastOrders).toHaveBeenCalledWith("zone-bar", counter.store.id, expect.anything());
+    expect(await searched(el, browser, "Omelette")).toEqual([
+      ["Lunch (this menu)", []],
+      ["Breakfast menu", ["Omelette"]],
+    ]);
+    resultTile(browser, "Omelette").click();
+    await flush(el);
+
+    expect(counterNames(el)).toEqual(["Omelette"]);
+  });
+
+  it("keeps the closed view with no period running once every ended dish has stopped", async () => {
+    const lastOrders = endedRead(LUNCH, -60_000, { Steak: -60_000, Coffee: -5 * 60_000 });
+    const { el, openTable } = await signedIn("after", { lastOrders });
+    await openTable();
+
+    expect(lastOrders).toHaveBeenCalledWith("zone-dining-room", "wo-7", expect.anything());
+    expect([
+      switcherOf(screen(el)) !== null,
+      screen(el).querySelector("till-menu-browser") !== null,
+    ]).toEqual([true, false]);
+  });
+
+  describe("held when its period ends while the order is open", () => {
+    /** Last orders read while `current` or the Counter's menus run a period: `of`'s Steak and
+     * Coffee 20 minutes off; once no period runs, `after`'s answer, if any, else nothing. */
+    function aroundTheEnd(of: Menu, after?: ReturnType<typeof endedRead>) {
+      const at = (ms: number) => new Date(Date.now() + ms).toISOString();
+      return vi.fn(async (zoneId: string) => {
+        const running = (zoneId === "zone-bar" ? counterMenus : current).service.open;
+        if (!running || (zoneId === "zone-bar" && counterMenus.service.periodName !== "Breakfast"))
+          return after === undefined
+            ? { stations: [], menus: [], dishes: [], now: at(0) }
+            : after();
+        return {
+          stations: [{ id: "st-kitchen", name: "Kitchen" }],
+          menus: [{ menuId: of.id, periodName: of.name, ended: false, until: null }],
+          dishes: of.products.map((dish) => ({
+            menuId: of.id,
+            menuItemId: offerId(of, dish),
+            stopsAt: at(20 * 60_000),
+            stationId: "st-kitchen",
+            noPreparation: false,
+          })),
+          now: at(0),
+        };
+      });
+    }
+    const line = (browser: HTMLElement) =>
+      browser
+        .shadowRoot!.querySelector('[data-last-orders-note="line"]')
+        ?.textContent!.replace(/\s+/g, " ")
+        .trim();
+    const tile = (browser: HTMLElement, name: string) =>
+      [...browser.shadowRoot!.querySelectorAll<HTMLElement>("wt-button.tile")].find(
+        (each) => each.querySelector(".name")!.textContent!.trim() === name,
+      )!;
+    const ordered = endedRead(LUNCH, 40 * 60_000, { Steak: -60_000, Coffee: 40 * 60_000 });
+
+    it("keeps a table's layout with its New order, says Lunch ended and marks the stopped dish", async () => {
+      const { el, openTable } = await signedIn("lunch", {
+        lastOrders: aroundTheEnd(LUNCH, ordered),
+      });
+      const browser = await openTable();
+      store = browser.store;
+      store.addProduct(menuOfferToTillProduct(offer(LUNCH, "Coffee"), "v1"), "1");
+      await flush(el);
+
+      await poll(el);
+      current = menu("after");
+      await poll(el);
+      await flush(el);
+
+      const shown = screen(el).querySelector<HTMLElement>("till-menu-browser")!;
+      expect(tileNames(shown)).toEqual(["Steak", "Coffee"]);
+      expect(tile(shown, "Steak").dataset.lastOrders).toBe("stopped");
+      expect(line(shown)).toBe("Lunch ended · Kitchen closed");
+      expect(menuBoxName(switcherOf(screen(el)))).toBe("Lunch");
+      expect(names()).toEqual(["Coffee"]);
+    });
+
+    it("keeps the open section and its stopped dish when the ended answer is read before the new menus", async () => {
+      const mains = {
+        kind: "section" as const,
+        sectionId: "sec-mains",
+        internalName: "mains",
+        names: { en: "Mains" },
+        image: null,
+        color: null,
+        members: [
+          { kind: "product" as const, menuItemId: offerId(LUNCH, "Steak"), productId: "Steak" },
+        ],
+      };
+      const withMains = (offers: ZoneOffers): ZoneOffers => ({
+        ...offers,
+        menus: offers.menus.map((each) =>
+          each.id !== LUNCH.id
+            ? each
+            : {
+                ...each,
+                structure: {
+                  members: [
+                    mains,
+                    { kind: "product", menuItemId: offerId(LUNCH, "Coffee"), productId: "Coffee" },
+                  ],
+                },
+              },
+        ),
+      });
+      let readNewMenus: (() => void) | undefined;
+      const { el, openTable } = await signedIn("lunch", {
+        lastOrders: aroundTheEnd(LUNCH, ordered),
+        listZoneOffers: vi.fn(async (zoneId: string) => {
+          if (zoneId !== "zone-dining-room") return BAR;
+          const read = current;
+          if (!read.service.open) await new Promise<void>((resolve) => (readNewMenus = resolve));
+          return read;
+        }),
+      });
+      current = withMains(current);
+      const browser = await openTable();
+      store = browser.store;
+      store.addProduct(menuOfferToTillProduct(offer(LUNCH, "Coffee"), "v1"), "1");
+      await flush(el);
+      const sectionTile = [
+        ...browser.shadowRoot!.querySelectorAll<HTMLElement>('wt-button[data-kind="section"]'),
+      ].find((each) => each.querySelector(".name")!.textContent!.trim() === "Mains")!;
+      await userEvent.click(sectionTile);
+      await flush(el);
+      const opened = (shown: HTMLElement) => ({
+        section: shown
+          .shadowRoot!.querySelector("nav.breadcrumb [aria-current]")
+          ?.textContent!.trim(),
+        dishes: [...shown.shadowRoot!.querySelectorAll('[data-region="section"] .name')].map(
+          (name) => name.textContent!.trim(),
+        ),
+        notFound: shown.shadowRoot!.querySelector('[role="alert"]')?.textContent!.trim(),
+      });
+      expect(opened(browser)).toEqual({ section: "Mains", dishes: ["Steak"], notFound: undefined });
+
+      await poll(el);
+      current = withMains(menu("after"));
+      await poll(el);
+      await flush(el);
+      expect(opened(browser)).toEqual({ section: "Mains", dishes: ["Steak"], notFound: undefined });
+      readNewMenus!();
+      await flush(el);
+
+      const shown = screen(el).querySelector<HTMLElement>("till-menu-browser")!;
+      expect(opened(shown)).toEqual({ section: "Mains", dishes: ["Steak"], notFound: undefined });
+      expect(line(shown)).toBe("Lunch ended · Kitchen closed");
+      expect(menuBoxName(switcherOf(screen(el)))).toBe("Lunch");
+    });
+
+    it("keeps the layout of a table that ordered during Lunch, its New order empty", async () => {
+      const { el, openTable } = await signedIn("lunch", {
+        lastOrders: aroundTheEnd(LUNCH, ordered),
+      });
+      await openTable();
+
+      await poll(el);
+      current = menu("after");
+      await poll(el);
+      await flush(el);
+
+      const shown = screen(el).querySelector<HTMLElement>("till-menu-browser")!;
+      expect(tileNames(shown)).toEqual(["Steak", "Coffee"]);
+      expect(line(shown)).toBe("Lunch ended · Kitchen closed");
+    });
+
+    it("follows the new menus at once on a table that did not order during Lunch, its New order empty", async () => {
+      const { el, openTable } = await signedIn("lunch", { lastOrders: aroundTheEnd(LUNCH) });
+      await openTable();
+
+      await poll(el);
+      current = menu("after");
+      await poll(el);
+      await flush(el);
+
+      expect(screen(el).querySelector("till-menu-browser")).toBeNull();
+    });
+
+    it("keeps the layout of a table that did not order during Lunch while its New order has a dish", async () => {
+      const { el, openTable } = await signedIn("lunch", { lastOrders: aroundTheEnd(LUNCH) });
+      const browser = await openTable();
+      store = browser.store;
+      store.addProduct(menuOfferToTillProduct(offer(LUNCH, "Coffee"), "v1"), "1");
+      await flush(el);
+
+      await poll(el);
+      current = menu("after");
+      await poll(el);
+      await flush(el);
+
+      const shown = screen(el).querySelector<HTMLElement>("till-menu-browser")!;
+      expect(tileNames(shown)).toEqual(["Steak", "Coffee"]);
+      expect(line(shown)).toBe("Lunch ended");
+      expect(names()).toEqual(["Coffee"]);
+    });
+
+    it("follows the new menus without a last-orders answer, keeping the New order's dish", async () => {
+      const { el, openTable } = await signedIn("lunch", {
+        lastOrders: vi.fn(async () => {
+          throw new Error("offline");
+        }),
+      });
+      const browser = await openTable();
+      store = browser.store;
+      store.addProduct(menuOfferToTillProduct(offer(LUNCH, "Coffee"), "v1"), "1");
+      await flush(el);
+
+      await poll(el);
+      current = menu("after");
+      await poll(el);
+      await flush(el);
+
+      expect(screen(el).querySelector("till-menu-browser")).toBeNull();
+      expect(names()).toEqual(["Coffee"]);
+    });
+
+    it("shows the new menus when the table is opened again", async () => {
+      const { el, openTable } = await signedIn("lunch", {
+        lastOrders: aroundTheEnd(LUNCH, ordered),
+      });
+      await openTable();
+      await poll(el);
+      current = menu("after");
+      await poll(el);
+      await flush(el);
+
+      const reopened = await openTable();
+
+      expect(tileNames(reopened)).toEqual(["Coffee"]);
+      const switcher = switcherOf(screen(el));
+      await openMenuBox(switcher);
+      expect(rowNames(switcher)).toEqual([`Lunch, until ${clockTime(Date.now() + 40 * 60_000)}`]);
+    });
+
+    it("shows the new menus when a menu is picked in the box", async () => {
+      const { el, openTable } = await signedIn("lunch", {
+        lastOrders: aroundTheEnd(LUNCH, ordered),
+      });
+      await openTable();
+      await poll(el);
+      current = menu("after");
+      await poll(el);
+      await flush(el);
+
+      const switcher = switcherOf(screen(el));
+      await openMenuBox(switcher);
+      await userEvent.click(menuBoxRows(switcher)[0]!);
+      await flush(el);
+
+      const shown = screen(el).querySelector<HTMLElement>("till-menu-browser")!;
+      expect(tileNames(shown)).toEqual(["Coffee"]);
+      expect(line(shown)).toBeUndefined();
+    });
+
+    it("keeps a Counter order's menu while it has lines, and follows once it is cleared", async () => {
+      const el = await counterBasket(
+        { lastOrders: aroundTheEnd(BREAKFAST_MENU) },
+        { products: ["Omelette"] },
+      );
+      const counter = counterScreen(el);
+      await poll(el);
+      counterMenus = menu("lunch", "zone-bar", "prepay");
+      await poll(el);
+      await flush(el);
+
+      const browser = () => counter.shadowRoot!.querySelector<HTMLElement>("till-menu-browser")!;
+      expect(menuBoxName(switcherOf(counter.shadowRoot!))).toBe("Breakfast menu");
+      expect(tileNames(browser())).toEqual(["Omelette", "Coffee", "Custom item"]);
+      expect(line(browser())).toBe("Breakfast ended");
+
+      counter.store.clear();
+      await flush(el);
+      emit(counter.shadowRoot!.querySelector("till-counter-floor")!, "counter-new-order");
+      await flush(el);
+
+      expect(menuBoxName(switcherOf(counter.shadowRoot!))).toBe("Lunch");
+      expect(rowNames(switcherOf(counter.shadowRoot!))).toEqual(["Lunch"]);
+    });
+
+    /** A Counter basket holding a Coffee of the Breakfast menu (never marked: Lunch sells it
+     * too), kept on that menu once Lunch starts. */
+    async function heldCounter(
+      overrides: Record<string, unknown> = {},
+      flow: "prepay" | "ticket_then_pay" = "prepay",
+    ) {
+      const el = await counterBasket(
+        { lastOrders: aroundTheEnd(BREAKFAST_MENU), ...overrides },
+        { products: ["Coffee"], flow },
+      );
+      await poll(el);
+      counterMenus = menu("lunch", "zone-bar", flow);
+      await poll(el);
+      await flush(el);
+      expect(rowNames(switcherOf(counterScreen(el).shadowRoot!))).toEqual([
+        "Lunch",
+        "Breakfast menu",
+      ]);
+      return el;
+    }
+
+    it("keeps a Counter order's menu until it is paid and the next sale starts", async () => {
+      const el = await heldCounter();
+      const counter = counterScreen(el);
+      emit(counter, "confirm-payment", CASH);
+      await flush(el, 6);
+      expect(api.recordSale).toHaveBeenCalledOnce();
+      expect(rowNames(switcherOf(counter.shadowRoot!))).toEqual(["Lunch", "Breakfast menu"]);
+
+      emit(counter, "new-sale");
+      await flush(el);
+      emit(counter.shadowRoot!.querySelector("till-counter-floor")!, "counter-new-order");
+      await flush(el);
+
+      expect(menuBoxName(switcherOf(counter.shadowRoot!))).toBe("Lunch");
+      expect(rowNames(switcherOf(counter.shadowRoot!))).toEqual(["Lunch"]);
+    });
+
+    it("keeps a Counter order's menu until it is sent and the next sale starts", async () => {
+      const el = await heldCounter(
+        {
+          parkOrder: vi.fn().mockResolvedValue({ id: "wo-new", orderNumber: 7 }),
+          placeOrder: vi.fn().mockResolvedValue({ id: "wo-new", status: "placed" }),
+          askSaleDeadEnds: vi.fn().mockResolvedValue({ sends: false, deadEnds: [], stations: [] }),
+        },
+        "ticket_then_pay",
+      );
+      const counter = counterScreen(el);
+      emit(counter, "place-order");
+      await flush(el, 6);
+
+      expect(api.placeOrder).toHaveBeenCalledOnce();
+      expect(rowNames(switcherOf(counter.shadowRoot!))).toEqual(["Lunch", "Breakfast menu"]);
+
+      emit(counter, "new-sale");
+      await flush(el);
+      emit(counter.shadowRoot!.querySelector("till-counter-floor")!, "counter-new-order");
+      await flush(el);
+
+      expect(menuBoxName(switcherOf(counter.shadowRoot!))).toBe("Lunch");
+      expect(rowNames(switcherOf(counter.shadowRoot!))).toEqual(["Lunch"]);
+    });
+
+    it("follows the new menus at once on an empty Counter order", async () => {
+      const el = await counterBasket(
+        { lastOrders: aroundTheEnd(BREAKFAST_MENU) },
+        { products: [] },
+      );
+      const counter = counterScreen(el);
+      emit(counter.shadowRoot!.querySelector("till-counter-floor")!, "counter-new-order");
+      await flush(el);
+      expect(menuBoxName(switcherOf(counter.shadowRoot!))).toBe("Breakfast menu");
+      await poll(el);
+      counterMenus = menu("lunch", "zone-bar", "prepay");
+      await poll(el);
+      await flush(el);
+
+      expect(menuBoxName(switcherOf(counter.shadowRoot!))).toBe("Lunch");
+      expect(rowNames(switcherOf(counter.shadowRoot!))).toEqual(["Lunch"]);
     });
   });
 });

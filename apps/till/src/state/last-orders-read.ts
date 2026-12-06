@@ -18,14 +18,14 @@ export interface LastOrdersTarget {
   zoneId: string;
   billId?: string;
   store?: WorkingOrderStore | null;
-  /** The screen's service says no period is running, so no menu is shown to mark. */
+  /** No period is running, none ended earlier today and no menu is held, so nothing is read. */
   closed?: boolean;
 }
 
 /**
  * Holds the last orders of the order a screen shows, and puts them on its store, whose stopped
- * dishes they mark. It reads them when the order opens or its service opens (never while no
- * period is running), after its first dish is added and after a send (an order the table has
+ * dishes they mark. It reads them when the order opens or its service opens (never while the screen
+ * says it is `closed`), after its first dish is added and after a send (an order the table has
  * begun may let it order from a period that has ended), and at a poll of its zone that says the
  * service, setup or last orders moved, or that follows a failed read, or once the tablet's clock
  * and its steady clock disagree by over a minute. One timer fires at the

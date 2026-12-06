@@ -3,6 +3,7 @@ import { page, userEvent } from "vitest/browser";
 import { DEFAULT_HOME_ORDER, type DocumentMember } from "@waitron/shared";
 import { es } from "../i18n/strings.js";
 import { fill, setLocale } from "../i18n/t.js";
+import { EndedMenuOffers, type OfferedMenu } from "../state/ended-menus.js";
 import { LastOrders, setMenuDishKey } from "../state/last-orders.js";
 import { WorkingOrderStore } from "../state/working-order.js";
 import { beer } from "../screens/till-table-order-screen.test-helpers.js";
@@ -12,6 +13,8 @@ import "./menu-browser.js";
 import type { TillMenuBrowser } from "./menu-browser.js";
 import type { TillProductInfo } from "./product-info.js";
 import type { TillProduct, TillZoneMenu } from "../api/menu-api.js";
+import type { OrderingCopy } from "../state/set-menus.js";
+import { daily } from "../../test/set-menu-widgets.js";
 
 const MINUTE = 60_000;
 
@@ -398,5 +401,251 @@ describe.each(["light", "dark"] as const)("last orders on the menu (%s)", (theme
     expect(tile(el, "Hake").hasAttribute("data-painted")).toBe(true);
     expect(line(el)).not.toBeNull();
     await expectNoA11yViolations(host);
+  });
+});
+
+describe("search after a period ends", () => {
+  const product = (key: Key, menuId: string) => ({
+    ...products[KEYS.indexOf(key)]!,
+    menuId,
+  });
+  const afternoon: TillZoneMenu = {
+    ...menu,
+    id: "menu-afternoon",
+    name: "Afternoon",
+    structure: { members: [member("toast")] },
+  };
+  /** Lunch ended at 15:00; its hake stopped then and its flan stays on sale to the table. */
+  const lunch = {
+    ...menu,
+    name: "Lunch dishes",
+    isDefault: false,
+    until: new Date(Date.now() + 40 * MINUTE).toISOString(),
+    periodName: "Lunch",
+    stopped: [product("hake", "menu-lunch")],
+  };
+
+  /** Searches `text` with `shown` shown (Afternoon by default) beside Lunch, or beside `shown` when
+   * it is a Lunch menu, and `more`. */
+  async function searched(
+    text: string,
+    more: TillZoneMenu[] = [],
+    {
+      served = [],
+      setMenuCopies = [],
+      stops = {},
+      shown = afternoon,
+    }: {
+      served?: TillProduct[];
+      setMenuCopies?: OrderingCopy[];
+      stops?: Stops;
+      shown?: OfferedMenu;
+    } = {},
+  ) {
+    const toast = product("toast", "menu-afternoon");
+    const flan = product("flan", "menu-lunch");
+    const [onSale, elsewhere] = shown === afternoon ? [toast, flan] : [flan, toast];
+    const { el } = await mountWidget<TillMenuBrowser>("till-menu-browser", {
+      menu: shown,
+      menus: [afternoon, shown === afternoon ? lunch : shown, ...more],
+      products: [onSale],
+      unfilteredProducts: [onSale],
+      servedProducts: [elsewhere, ...served],
+      setMenuCopies,
+      store: new WorkingOrderStore(),
+      lastOrders: lastOrders({ hake: [-20, "kitchen"], flan: [40, "bar"], ...stops }),
+    });
+    const input = el.shadowRoot!.querySelector("wt-input")!.shadowRoot!.querySelector("input")!;
+    input.value = text;
+    input.dispatchEvent(new Event("input", { bubbles: true, composed: true }));
+    await el.updateComplete;
+    const group = el.shadowRoot!.querySelector<HTMLElement>(
+      '[data-region="results"] section[data-period="Lunch"]',
+    );
+    const tiles = [...(group?.querySelectorAll<HTMLElement>("wt-button.tile") ?? [])];
+    const named = (name: string) =>
+      tiles.find((each) => each.querySelector(".name")!.textContent!.trim() === name)!;
+    const headings = [
+      ...el.shadowRoot!.querySelectorAll('[data-region="results"] section > h3'),
+    ].map((heading) => [
+      heading.textContent!.trim(),
+      [...heading.parentElement!.querySelectorAll("wt-button.tile .name")].map((name) =>
+        name.textContent!.trim(),
+      ),
+    ]);
+    return {
+      el,
+      group,
+      named,
+      names: tiles.map((each) => each.querySelector(".name")!.textContent!.trim()),
+      headings,
+    };
+  }
+
+  it("lists a stopped dish faded with the clock under the period's name, and tapping adds it", async () => {
+    const { el, group, named } = await searched("hake");
+    expect(group!.querySelector("h3")!.textContent!.trim()).toBe("Lunch");
+    expect(named("Hake").dataset.lastOrders).toBe("stopped");
+    expect(clockOf(named("Hake"))).not.toBeNull();
+    named("Hake").click();
+    await el.updateComplete;
+    expect(el.store.lines.map((each) => each.product.name)).toEqual(["Hake"]);
+  });
+
+  it("gathers the stopped dishes of the period's two menus under one heading", async () => {
+    const drinks = {
+      ...lunch,
+      id: "menu-lunch-drinks",
+      name: "Lunch drinks",
+      structure: { members: [member("steak")] },
+      stopped: [product("steak", "menu-lunch-drinks")],
+    };
+    const { el, names } = await searched("ak", [drinks]);
+    const headings = [...el.shadowRoot!.querySelectorAll('[data-region="results"] h3')].map(
+      (heading) => heading.textContent!.trim(),
+    );
+    expect(headings).toEqual(["Afternoon (this menu)", "Lunch"]);
+    expect(names).toEqual(["Hake", "Steak"]);
+  });
+
+  it("lists a section or set menu two of the period's menus hold once under its heading", async () => {
+    const drinks = (id: string) => ({
+      ...lunch,
+      id,
+      name: id,
+      structure: {
+        members: [
+          section("Mixed", ["flan"]),
+          { kind: "set_menu" as const, menuId: daily.menuId, name: daily.name },
+        ],
+      },
+      stopped: [],
+    });
+    const { el, names } = await searched("m", [drinks("bar-a"), drinks("bar-b")], {
+      served: [product("flan", "bar-a"), product("flan", "bar-b")],
+      setMenuCopies: [{ copy: daily, versionId: "lunch" }],
+    });
+
+    expect(
+      el.shadowRoot!.querySelectorAll('[data-region="results"] section[data-period="Lunch"]'),
+    ).toHaveLength(1);
+    expect(names).toEqual(["Mixed", "Daily menu"]);
+  });
+
+  it("keeps the shown ended menu's period under one heading, a dish two of its menus hold once", async () => {
+    const drinks = {
+      ...lunch,
+      id: "menu-lunch-drinks",
+      name: "Lunch drinks",
+      structure: { members: [member("hake"), member("steak")] },
+      stopped: [product("hake", "menu-lunch-drinks"), product("steak", "menu-lunch-drinks")],
+    };
+
+    expect((await searched("ak", [drinks], { shown: lunch })).headings).toEqual([
+      ["Lunch (this menu)", ["Hake", "Steak"]],
+    ]);
+  });
+
+  it("keeps a held menu's period under one heading once every dish of its period has stopped", async () => {
+    const wine = { ...menu, id: "menu-wine", name: "Wine", isDefault: false };
+    const stew = product("stew", "menu-wine");
+    /** Lunch read at `minutes` from now: running, or ended with every dish stopped. */
+    const answer = (ended: boolean, minutes: number) =>
+      LastOrders.read({
+        stations: [{ id: "st-kitchen", name: "Kitchen" }],
+        menus: ["menu-lunch", "menu-wine"].map((menuId) => ({
+          menuId,
+          periodName: "Lunch",
+          ended,
+          until: ended ? new Date(Date.now() - 10 * MINUTE).toISOString() : null,
+        })),
+        dishes: [
+          {
+            menuId: "menu-wine",
+            menuItemId: "mi-stew",
+            stopsAt: new Date(Date.now() - 10 * MINUTE).toISOString(),
+            stationId: "st-kitchen",
+            noPreparation: false,
+          },
+        ],
+        now: new Date(Date.now() + minutes * MINUTE).toISOString(),
+      });
+    const service = {
+      open: true,
+      zoneOpen: true,
+      periodName: "Lunch",
+      periodOccurrenceKey: "lunch",
+      keepOpen: null,
+      closedZoneName: null,
+    };
+    let shownMenus: OfferedMenu[] = [];
+    const offers = new EndedMenuOffers(
+      (offered) => (shownMenus = offered),
+      () => {},
+    );
+    offers.setMenus([menu, wine]);
+    offers.setProducts([product("flan", "menu-lunch"), stew]);
+    const running = answer(false, -60);
+    offers.follow(running);
+    offers.holdAtEnd(
+      service,
+      { ...service, open: false, periodName: null, periodOccurrenceKey: null },
+      "menu-lunch",
+      running,
+    );
+    offers.setMenus([
+      { ...menu, orderable: false, endedPeriodName: "Lunch" },
+      { ...wine, orderable: false, endedPeriodName: "Lunch" },
+    ]);
+    offers.follow(answer(true, 0));
+    const [held, ended] = shownMenus;
+
+    expect((await searched("stew", [ended!], { shown: held! })).headings).toEqual([
+      ["Lunch (this menu)", ["Stew"]],
+    ]);
+  });
+
+  it("lists the stopped dishes of a period whose every dish has stopped, and tapping adds one", async () => {
+    const breakfast = {
+      ...menu,
+      id: "menu-breakfast",
+      name: "Breakfast dishes",
+      isDefault: false,
+      orderable: false,
+      periodName: "Breakfast",
+      stopped: [product("stew", "menu-breakfast")],
+    };
+    const { el } = await searched("stew", [breakfast], { stops: { stew: [-30, "kitchen"] } });
+    const group = el.shadowRoot!.querySelector<HTMLElement>(
+      '[data-region="results"] section[data-period="Breakfast"]',
+    )!;
+    const stew = group.querySelector<HTMLElement>("wt-button.tile")!;
+
+    expect(group.querySelector("h3")!.textContent!.trim()).toBe("Breakfast");
+    expect(stew.querySelector(".name")!.textContent!.trim()).toBe("Stew");
+    expect(stew.dataset.lastOrders).toBe("stopped");
+    stew.click();
+    await el.updateComplete;
+    expect(el.store.lines.map((each) => each.product.menuId)).toEqual(["menu-breakfast"]);
+  });
+
+  it("lists the period's dishes on sale as they are, beside its stopped ones", async () => {
+    const { names, named } = await searched("a");
+    expect(names).toEqual(["Flan", "Hake"]);
+    expect(named("Flan").hasAttribute("data-last-orders")).toBe(false);
+  });
+
+  it("opens a stopped dish's product window on a long press", async () => {
+    const { el, named } = await searched("hake");
+    named("Hake").dispatchEvent(
+      new KeyboardEvent("keydown", { key: "F10", shiftKey: true, bubbles: true, composed: true }),
+    );
+    await el.updateComplete;
+    const info = el.shadowRoot!.querySelector("till-product-info")!;
+    await info.updateComplete;
+    expect(
+      info.shadowRoot!.querySelector('[data-last-orders-note="closed"]')!.textContent!.trim(),
+    ).toBe("Kitchen closed");
+    await userEvent.keyboard("{Escape}");
   });
 });

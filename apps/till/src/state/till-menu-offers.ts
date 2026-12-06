@@ -13,6 +13,7 @@ import type { DeviceZoneSelection } from "@waitron/venue-service";
 import type { StoredLines } from "../widgets/basket.js";
 import { dialogOpenUnder } from "../widgets/track-dialog.js";
 import { CounterCopiesRead } from "./counter-copies-read.js";
+import { endedChoice, EndedMenuOffers } from "./ended-menus.js";
 import type { CounterError } from "./counter-error.js";
 import { rebuildReturned } from "./draft-lines.js";
 import { TABLE_REQUEST_LIMIT_MS } from "./draft-request.js";
@@ -117,6 +118,20 @@ export class TillMenuOffers {
     this.counterOffers.ownSetMenuLookup(this.currentCounterSetMenuBill)(line);
   readonly #counterGridOffers = new ZoneOfferIndex();
   readonly tableOffers = new ZoneOfferIndex();
+  readonly #counterShown = new EndedMenuOffers(
+    (menus) => {
+      this.host.setMenus(menus);
+      this.host.setSelectedMenuId(endedChoice(this.host.selectedMenuId(), menus));
+    },
+    (products) => this.host.setProducts(products),
+  );
+  readonly #tableShown = new EndedMenuOffers(
+    (menus) => {
+      this.host.setTableMenus(menus);
+      this.host.setTableSelectedMenuId(endedChoice(this.host.tableSelectedMenuId(), menus));
+    },
+    (products) => this.host.setTableProducts(products),
+  );
   readonly #tableGridOffers = new ZoneOfferIndex();
   /** Each zone's latest offers, numbered when the read was sent. */
   readonly #zoneOffers = new Map<string, { read: number; zoneOffers: ZoneOffers }>();
@@ -181,8 +196,11 @@ export class TillMenuOffers {
 
   #selectTableMenu(id: string): void {
     if (!this.host.isConnected()) return;
-    if (id !== "" && !this.host.tableMenus().some((menu) => menu.id === id && menu.orderable))
+    const released = this.#tableShown.release();
+    if (id !== "" && !this.host.tableMenus().some((menu) => menu.id === id && menu.orderable)) {
+      if (released) this.followTableMenu();
       return;
+    }
     this.host.setTableSelectedMenuId(id);
     this.#rememberZoneMenu(this.host.tableZoneId(), this.host.tableService(), id);
   }
@@ -234,16 +252,23 @@ export class TillMenuOffers {
           );
       }
       return (
-        this.counterOffers.selectable.has(product.menuId ?? "") &&
+        (this.counterOffers.selectable.has(product.menuId ?? "") ||
+          this.#counterShown.offersEnded(product)) &&
         (this.#pendingCounterMenus === undefined ||
           (this.counterOffers.byId.has(product.menuItemId ?? "") &&
             this.counterOffers.versions.get(product.menuId ?? "") === product.menuVersionId))
       );
     };
     if (deferGrid) {
+      this.#counterShown.holdAtEnd(
+        this.host.counterService(),
+        zoneOffers.service,
+        this.host.selectedMenuId(),
+        this.host.store().lastOrders,
+      );
       this.#pendingCounterMenus = zoneOffers.menus;
-      this.host.setMenus(
-        this.host.menus().map((menu) => {
+      this.#counterShown.setMenus(
+        this.#counterShown.menus.map((menu) => {
           const live = zoneOffers.menus.find((entry) => entry.id === menu.id);
           return {
             ...menu,
@@ -256,7 +281,7 @@ export class TillMenuOffers {
     } else {
       this.#pendingCounterMenus = undefined;
       this.#counterGridOffers.load(zoneOffers, loaded);
-      this.host.setMenus(zoneOffers.menus);
+      this.#counterShown.setMenus(zoneOffers.menus);
     }
     this.#counterDefaultMenuId =
       zoneOffers.defaultMenuId === undefined
@@ -314,7 +339,7 @@ export class TillMenuOffers {
   }
 
   #showCounterOffers(): void {
-    this.host.setProducts(this.#counterGridOffers.products());
+    this.#counterShown.setProducts(this.#counterGridOffers.products());
     this.evaluateBasket();
   }
 
@@ -338,13 +363,22 @@ export class TillMenuOffers {
           this.host.tableService()?.periodOccurrenceKey !==
             zoneOffers.service.periodOccurrenceKey)) &&
       this.#tableMenuBusy();
+    this.#tableShown.releaseUnless(this.host.tableOfferRequest());
+    if (loaded && zoneId === this.host.tableZoneId() && this.tableOffers.loaded)
+      this.#tableShown.holdAtEnd(
+        this.host.tableService(),
+        zoneOffers.service,
+        this.host.tableSelectedMenuId(),
+        this.host.draftSync()?.store.lastOrders,
+        this.host.tableOfferRequest(),
+      );
     if (zoneId !== this.host.tableZoneId()) this.host.setTableDining(null);
     this.host.setTableZoneId(zoneId);
     this.tableOffers.load(zoneOffers, loaded);
     if (deferGrid) {
       this.#pendingTableMenus = zoneOffers.menus;
-      this.host.setTableMenus(
-        this.host.tableMenus().map((menu) => {
+      this.#tableShown.setMenus(
+        this.#tableShown.menus.map((menu) => {
           const live = zoneOffers.menus.find((entry) => entry.id === menu.id);
           return {
             ...menu,
@@ -357,7 +391,7 @@ export class TillMenuOffers {
     } else {
       this.#pendingTableMenus = undefined;
       this.#tableGridOffers.load(zoneOffers, loaded);
-      this.host.setTableMenus(zoneOffers.menus);
+      this.#tableShown.setMenus(zoneOffers.menus);
     }
     this.#tableDefaultMenuId =
       zoneOffers.defaultMenuId === undefined
@@ -367,7 +401,7 @@ export class TillMenuOffers {
     this.host.setTableDepartmentName(loaded ? (zoneOffers.context?.departmentName ?? "") : "");
     if (loaded && zoneOffers.context !== undefined)
       this.host.setTableDining(zoneOffers.context.dining ?? null);
-    this.host.setTableProducts(this.#tableGridOffers.products());
+    this.#tableShown.setProducts(this.#tableGridOffers.products());
     if (!loaded) return;
     const { versions } = this.tableOffers;
     if (versions.size !== before.size || [...versions].some(([id, v]) => before.get(id) !== v))
@@ -421,6 +455,8 @@ export class TillMenuOffers {
   /** A fresh read clears the server's unavailable flag only for the offers it refreshed. */
   markDraft(source?: "zone" | "bill", notify = true): void {
     const sync = this.host.draftSync();
+    if (this.#tableShown.follow(sync?.store.lastOrders, !this.#tableMenuBusy()))
+      this.followTableMenu();
     if (sync === undefined) return;
     const { store } = sync;
     this.#remarkOn(store, () => this.markDraft());
@@ -490,6 +526,7 @@ export class TillMenuOffers {
     const lookup = this.#counterSetMenuLookup();
     const store = this.host.store();
     this.#remarkOn(store, () => this.evaluateBasket());
+    this.#counterShown.follow(store.lastOrders);
     store.setBlocked(this.counterOffers.blocks(store.lines, lookup), notify);
     store.setEndedPeriods(this.counterOffers.endedPeriods(store.lines, store.lastOrders), notify);
     const unsaved = this.host.store().lines.filter((line) => line.workingOrderLineId === undefined);
@@ -515,7 +552,7 @@ export class TillMenuOffers {
       this.#polledOccurrences.set(zoneId, state.service.periodOccurrenceKey);
       const busy = this.#counterMenuBusy();
       const counterMoved =
-        menusMoved(this.host.menus(), state.menus) ||
+        menusMoved(this.#counterShown.menus, state.menus) ||
         state.liveFields !== this.counterOffers.liveFields;
       if ((counterMoved || serviceMoved) && busy) {
         this.#counterOffersDue = true;
@@ -532,13 +569,13 @@ export class TillMenuOffers {
       if (state.dining !== undefined) this.host.setTableDining(state.dining);
       const unavailableMoved = this.tableOffers.setUnavailable(state.unavailable);
       if (this.#tableGridOffers.setUnavailable(state.unavailable) || unavailableMoved) {
-        this.host.setTableProducts(this.#tableGridOffers.products());
+        this.#tableShown.setProducts(this.#tableGridOffers.products());
         this.#markRounds();
         this.markDraft("zone");
       }
       const serviceMoved = menuServiceChanged(state.service, this.host.tableService());
       if (
-        !menusMoved(this.host.tableMenus(), state.menus) &&
+        !menusMoved(this.#tableShown.menus, state.menus) &&
         state.liveFields === this.tableOffers.liveFields &&
         !serviceMoved
       ) {
@@ -601,9 +638,12 @@ export class TillMenuOffers {
     defaultMenuId: string | null,
   ): string {
     const identity = this.#zoneMenuIdentity(zoneId);
-    if (identity !== undefined)
-      return this.#menuMemory().resolve(identity, occurrenceKey, menus, defaultMenuId);
-    return menus.find((menu) => menu.id === defaultMenuId && menu.orderable)?.id ?? "";
+    return endedChoice(
+      identity !== undefined
+        ? this.#menuMemory().resolve(identity, occurrenceKey, menus, defaultMenuId)
+        : (menus.find((menu) => menu.id === defaultMenuId && menu.orderable)?.id ?? ""),
+      menus,
+    );
   }
 
   #rememberZoneMenu(
@@ -632,11 +672,12 @@ export class TillMenuOffers {
         return;
       }
       if (this.#pendingCounterMenus !== undefined) {
-        this.host.setMenus(this.#pendingCounterMenus);
+        this.#counterShown.release();
+        this.#counterShown.setMenus(this.#pendingCounterMenus);
         this.#pendingCounterMenus = undefined;
         this.#counterGridOffers.load({
           offers: this.counterOffers.live,
-          menus: this.host.menus(),
+          menus: this.#counterShown.menus,
           setMenus: this.counterOffers.setMenus,
         });
         this.#showCounterOffers();
@@ -664,21 +705,23 @@ export class TillMenuOffers {
 
   followTableMenu(): void {
     if (!this.#tableMenuBusy() && this.#pendingTableMenus !== undefined) {
-      this.host.setTableMenus(this.#pendingTableMenus);
+      this.#tableShown.setMenus(this.#pendingTableMenus);
       this.#pendingTableMenus = undefined;
       this.#tableGridOffers.load({
         offers: this.tableOffers.live,
-        menus: this.host.tableMenus(),
+        menus: this.#tableShown.menus,
         setMenus: this.tableOffers.setMenus,
       });
-      this.host.setTableProducts(this.#tableGridOffers.products());
+      this.#tableShown.setProducts(this.#tableGridOffers.products());
     }
-    const menuId = this.resolveZoneMenu(
-      this.host.tableZoneId(),
-      this.host.tableService()?.periodOccurrenceKey ?? null,
-      this.host.tableMenus(),
-      this.#tableDefaultMenuId,
-    );
+    const menuId =
+      this.#tableShown.heldMenuId ??
+      this.resolveZoneMenu(
+        this.host.tableZoneId(),
+        this.host.tableService()?.periodOccurrenceKey ?? null,
+        this.host.tableMenus(),
+        this.#tableDefaultMenuId,
+      );
     this.#tableMenuPending =
       this.#pendingTableMenus !== undefined || menuId !== this.host.tableSelectedMenuId();
     if (this.#tableMenuBusy()) return;
