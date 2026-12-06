@@ -1003,27 +1003,25 @@ it("explains each manager refusal for a post-invoice refund in both languages", 
 });
 
 it("words a missing or expired clock check in both languages", () => {
-  expect(codeMessage("clock.check_expired", "en")).toBe("The check took too long. Try again.");
-  expect(codeMessage("clock.check_expired", "es")).toBe(
-    "La comprobación ha tardado demasiado. Vuelve a intentarlo.",
-  );
+  expect(codeMessage("clock.check_expired", "en")).toBe("The check took too long.");
+  expect(codeMessage("clock.check_expired", "es")).toBe("La comprobación ha tardado demasiado.");
 });
 
 it("words a refusal while the start's time is unconfirmed in both languages", () => {
   expect(codeMessage("clock.unconfirmed", "en")).toBe(
-    "Not recorded: the box is waiting for its time to be confirmed. Confirm it on the Box status page, or with “Check the time” on a till.",
+    "Not recorded: the box is waiting for its time to be confirmed.",
   );
   expect(codeMessage("clock.unconfirmed", "es")).toBe(
-    "No se ha registrado: el servidor espera a que se confirme su hora. Confírmala en Estado del servidor o con «Comprobar la hora» en una caja.",
+    "No se ha registrado: el servidor espera a que se confirme su hora.",
   );
 });
 
 it("says a product the box waits to date was not saved, rather than not recorded", () => {
   expect(en["editor.clock_unconfirmed"]).toBe(
-    "Not saved: the box is waiting for its time to be confirmed. Confirm it on the Box status page, or with “Check the time” on a till.",
+    "Not saved: the box is waiting for its time to be confirmed.",
   );
   expect(es["editor.clock_unconfirmed"]).toBe(
-    "No se ha guardado: el servidor espera a que se confirme su hora. Confírmala en Estado del servidor o con «Comprobar la hora» en una caja.",
+    "No se ha guardado: el servidor espera a que se confirme su hora.",
   );
 });
 

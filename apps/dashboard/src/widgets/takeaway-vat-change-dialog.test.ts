@@ -285,10 +285,7 @@ it.each([
     { code: "product.takeaway_vat_change_gone", params: { reason: "started" } },
     "That change has already started, so it can no longer be removed.",
   ],
-  [
-    { code: "clock.unconfirmed" },
-    "Not recorded: the box is waiting for its time to be confirmed. Confirm it on the Box status page, or with “Check the time” on a till.",
-  ],
+  [{ code: "clock.unconfirmed" }, "Not recorded: the box is waiting for its time to be confirmed."],
 ] as const)(
   "shows %o's own words as the one bottom message, in English and Spanish",
   async (error, words) => {

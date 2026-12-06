@@ -1005,12 +1005,10 @@ export const CODE_MESSAGES: Readonly<
     "ca-ES-valencia": "Ja hi ha un perfil de dispositiu amb este nom",
   },
   "device_profile.in_use": {
-    en: "This profile is still assigned to a device — give the device another profile first.",
-    es: "Este perfil todavía está asignado a un dispositivo. Asigna otro perfil al dispositivo primero.",
-    "ca-ES":
-      "Aquest perfil encara està assignat a un dispositiu. Assigna-li primer un altre perfil.",
-    "ca-ES-valencia":
-      "Este perfil encara està assignat a un dispositiu. Assigna-li primer un altre perfil.",
+    en: "This profile is still assigned to a device.",
+    es: "Este perfil todavía está asignado a un dispositivo.",
+    "ca-ES": "Aquest perfil encara està assignat a un dispositiu.",
+    "ca-ES-valencia": "Este perfil encara està assignat a un dispositiu.",
   },
   "device_profile.invalid": {
     en: "The device profile isn't valid",
@@ -1251,10 +1249,10 @@ export const CODE_MESSAGES: Readonly<
       "Hi ha un pagament en curs en este dispositiu. Torna-ho a provar quan acabe o es cancel·le",
   },
   "device_profile.incompatible": {
-    en: "That profile is for another kind of device. Untick it",
-    es: "Ese perfil es para otro tipo de dispositivo. Desmárcalo",
-    "ca-ES": "Aquest perfil és per a un altre tipus de dispositiu. Desmarca’l",
-    "ca-ES-valencia": "Este perfil és per a un altre tipus de dispositiu. Desmarca’l",
+    en: "That profile is for another kind of device.",
+    es: "Ese perfil es para otro tipo de dispositivo.",
+    "ca-ES": "Aquest perfil és per a un altre tipus de dispositiu.",
+    "ca-ES-valencia": "Este perfil és per a un altre tipus de dispositiu.",
   },
   "station.not_allowed": {
     en: "This device's profile does not list that station. Choose one it lists",
@@ -1265,17 +1263,16 @@ export const CODE_MESSAGES: Readonly<
       "El perfil d’este dispositiu no inclou esta estació. Tria’n una de les que inclou",
   },
   "device_profile.access_invalid": {
-    en: "Something this profile names is no longer available. Check its choices and save again",
-    es: "Algo que nombra este perfil ya no está disponible. Revisa sus opciones y vuelve a guardar",
-    "ca-ES": "Alguna opció d’aquest perfil ja no està disponible. Revisa-les i torna a desar",
-    "ca-ES-valencia":
-      "Alguna opció d’este perfil ja no està disponible. Revisa-les i torna a guardar",
+    en: "Something this profile uses is no longer available.",
+    es: "Algo que usa este perfil ya no está disponible.",
+    "ca-ES": "Alguna opció d’aquest perfil ja no està disponible.",
+    "ca-ES-valencia": "Alguna opció d’este perfil ja no està disponible.",
   },
   "device_profile.admission_invalid": {
-    en: "Check who can sign in on this profile and save again",
-    es: "Revisa quién puede iniciar sesión con este perfil y vuelve a guardar",
-    "ca-ES": "Revisa qui pot iniciar sessió amb aquest perfil i torna a desar",
-    "ca-ES-valencia": "Revisa qui pot iniciar sessió amb este perfil i torna a guardar",
+    en: "The sign-in choices for this profile could not be saved.",
+    es: "No se pudieron guardar las opciones de inicio de sesión de este perfil.",
+    "ca-ES": "No s’han pogut desar les opcions d’inici de sessió d’aquest perfil.",
+    "ca-ES-valencia": "No s’han pogut guardar les opcions d’inici de sessió d’este perfil.",
   },
   "device.equipment_held": {
     en: "Another device has that equipment now. Choose another",
@@ -2696,20 +2693,20 @@ export const CODE_MESSAGES: Readonly<
     es: "No se ha registrado: la hora del servidor es incorrecta.",
   },
   "clock.unconfirmed": {
-    en: "Not recorded: the box is waiting for its time to be confirmed. Confirm it on the Box status page, or with “Check the time” on a till.",
-    es: "No se ha registrado: el servidor espera a que se confirme su hora. Confírmala en Estado del servidor o con «Comprobar la hora» en una caja.",
+    en: "Not recorded: the box is waiting for its time to be confirmed.",
+    es: "No se ha registrado: el servidor espera a que se confirme su hora.",
   },
   "clock.check_expired": {
-    en: "The check took too long. Try again.",
-    es: "La comprobación ha tardado demasiado. Vuelve a intentarlo.",
+    en: "The check took too long.",
+    es: "La comprobación ha tardado demasiado.",
   },
   "clock.set_refused": {
-    en: "The box's clock was not set. See the Clock row.",
-    es: "No se ha puesto en hora el servidor. Mira la fila Reloj.",
+    en: "The box's clock was not set.",
+    es: "No se ha puesto en hora el servidor.",
   },
   "clock.set_failed": {
-    en: "The box could not set its clock. See the Clock row.",
-    es: "El servidor no ha podido poner su reloj en hora. Mira la fila Reloj.",
+    en: "The box could not set its clock.",
+    es: "El servidor no ha podido poner su reloj en hora.",
   },
   "theme.name_taken": {
     en: "A theme with this name already exists.",

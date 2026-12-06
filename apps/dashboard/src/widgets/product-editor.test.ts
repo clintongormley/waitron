@@ -7492,9 +7492,7 @@ describe("the takeaway VAT changes scheduled for later days", () => {
     const { el } = await mountScheduled(scheduled(), api);
     removeButton(el)!.click();
     await settled(el);
-    expect(listMessage(el)).toBe(
-      "Not recorded: the box is waiting for its time to be confirmed. Confirm it on the Box status page, or with “Check the time” on a till.",
-    );
+    expect(listMessage(el)).toBe("Not recorded: the box is waiting for its time to be confirmed.");
     expect(listed(el)).toEqual(["21% from 1 Jan 2999"]);
     expect(removeButton(el)!.hasAttribute("disabled")).toBe(false);
   });
@@ -7678,9 +7676,7 @@ describe("the takeaway VAT changes scheduled for later days", () => {
     const { el } = await mountScheduled(scheduled([]), api);
     const { dialog } = await scheduleIn(el, "4.00", "2999-01-01");
     expect(dialog.open).toBe(true);
-    expect(dialogBottom(el)).toBe(
-      "Not recorded: the box is waiting for its time to be confirmed. Confirm it on the Box status page, or with “Check the time” on a till.",
-    );
+    expect(dialogBottom(el)).toBe("Not recorded: the box is waiting for its time to be confirmed.");
     expect(listMessage(el)).toBe("");
     expect(api.getProductEditor).not.toHaveBeenCalled();
   });

@@ -163,14 +163,13 @@ export const catalanDevices = {
   "device_profiles.every_zone_venue": "Totes les zones",
   "device_profiles.show_other_stations": "Mostra al passaplats els plats de les altres estacions",
   "device_profiles.zone_disabled_mark": "Eliminada",
-  "device_profiles.err_list_empty": "Activa’n com a mínim una o activa-les totes",
+  "device_profiles.err_list_empty": "No hi ha cap opció seleccionada en aquesta llista.",
   "device_profiles.saved": "S’ha desat.",
   "device_profiles.narrowed_device": "{device} ja no mostra {lost}.",
   "device_profiles.move_up": "Mou amunt",
   "device_profiles.move_down": "Mou avall",
   "device_profiles.inactivity_timeout_label": "Tancament automàtic de la sessió (minuts)",
-  "device_profiles.err_inactivity":
-    "Introdueix els minuts amb un sol separador decimal o deixa el camp buit perquè no es tanqui mai.",
+  "device_profiles.err_inactivity": "El valor en minuts no té un format numèric vàlid.",
   "device_profiles.where_heading": "On dona servei",
   "device_profiles.department": "Departament",
   "device_profiles.department_hint":
@@ -227,24 +226,20 @@ export const catalanDevices = {
   "device_profiles.kitchen_screens_hint":
     "Tots els dispositius amb aquest perfil fan servir aquesta pantalla.",
   "device_profiles.err_department_required":
-    "Tria el departament per al qual aquest perfil pren comandes",
+    "Aquest perfil no té cap departament per prendre comandes.",
   "device_profiles.err_department":
-    "Comprova el departament. Potser s’ha desactivat. Tria’n un altre.",
-  "device_profiles.err_zones_required":
-    "Tria almenys una zona o activa «Totes les zones d’aquest departament»",
-  "device_profiles.err_department_no_zones":
-    "Aquest departament no té zones. Afegeix-ne una a «Departaments i zones».",
-  "device_profiles.err_zones":
-    "Comprova les zones. Totes han d’estar activades i pertànyer a aquest departament.",
-  "device_profiles.err_starting_zone_required": "Tria la zona inicial del dispositiu",
+    "A aquest perfil li falta el departament o el departament no està disponible.",
+  "device_profiles.err_zones_required": "Aquest perfil no té cap zona de servei seleccionada.",
+  "device_profiles.err_department_no_zones": "Aquest departament no té zones.",
+  "device_profiles.err_zones": "Falten les zones de servei d’aquest perfil o no estan disponibles.",
+  "device_profiles.err_starting_zone_required":
+    "Aquest perfil no té cap zona inicial seleccionada.",
   "device_profiles.err_starting_zone":
-    "Comprova la zona inicial. Ha de ser una de les zones on dona servei el perfil.",
-  "device_profiles.err_roles":
-    "Un dels rols de feina seleccionats ja no està disponible. Torna a triar",
+    "La zona inicial ha de ser una de les zones on dona servei aquest perfil.",
+  "device_profiles.err_roles": "Un dels rols de feina seleccionats ja no està disponible.",
   "device_profiles.err_shared_display_action":
-    "En una pantalla d’estació només es poden prendre, preparar i lliurar comandes. Desactiva les altres accions.",
-  "device_profiles.err_starting_screen":
-    "Tria una pantalla d’aquest perfil o la primera pestanya del disseny.",
+    "En una pantalla d’estació només es poden prendre, preparar i lliurar comandes.",
+  "device_profiles.err_starting_screen": "La pantalla inicial no està disponible en aquest perfil.",
   "device_profiles.cash_drawer_printers": "Calaixos de caixa",
   "device_profiles.invoice_printers": "Impressores de factures",
   "device_profiles.receipt_default": "Impressora de tiquets predeterminada",
@@ -254,9 +249,10 @@ export const catalanDevices = {
   "device_profiles.a4_choice": "{name} · A4",
   "device_profiles.default_none": "Sense predeterminat",
   "device_profiles.no_drawer_attached": "sense calaix connectat",
-  "device_profiles.err_default_not_listed": "Tria un element de la llista o «Sense predeterminat»",
+  "device_profiles.err_default_not_listed":
+    "El valor predeterminat no és entre les opcions permeses.",
   "device_profiles.err_no_cash_drawer":
-    "Una impressora que has afegit no té cap calaix de caixa connectat. Indica primer a «Impressores» que en té un",
+    "Una impressora que has afegit no té cap calaix de caixa connectat.",
   "device_profiles.card_readers": "Lectors de targetes",
   "device_profiles.reader_default": "Lector de targetes predeterminat",
   "equipment.none": "Cap",
@@ -344,8 +340,7 @@ export const valencianDevices = {
   "device_profiles.capability.hand-over-orders": "Entrega comandes",
   "device_profiles.no_printers": "Primer afig una impressora.",
   "device_profiles.saved": "S’ha guardat.",
-  "device_profiles.err_inactivity":
-    "Introduïx els minuts amb un sol separador decimal o deixa el camp buit perquè no es tanque mai.",
+  "device_profiles.err_inactivity": "El valor en minuts no té un format numèric vàlid.",
   "device_profiles.department_hint":
     "Les comandes que es prenen amb este perfil pertanyen a este departament",
   "device_profiles.every_zone": "Totes les zones d’este departament",
@@ -379,17 +374,13 @@ export const valencianDevices = {
   "device_profiles.kitchen_screens_hint":
     "Tots els dispositius amb este perfil usen esta pantalla.",
   "device_profiles.err_department_required":
-    "Tria el departament per al qual este perfil pren comandes",
-  "device_profiles.err_zones_required":
-    "Tria almenys una zona o activa «Totes les zones d’este departament»",
-  "device_profiles.err_department_no_zones":
-    "Este departament no té zones. Afig-ne una a «Departaments i zones».",
-  "device_profiles.err_zones":
-    "Comprova les zones. Totes han d’estar activades i pertànyer a este departament.",
+    "Este perfil no té cap departament per a prendre comandes.",
+  "device_profiles.err_zones_required": "Este perfil no té cap zona de servici seleccionada.",
+  "device_profiles.err_department_no_zones": "Este departament no té zones.",
+  "device_profiles.err_zones": "Falten les zones de servici d’este perfil o no estan disponibles.",
   "device_profiles.err_starting_zone":
-    "Comprova la zona inicial. Ha de ser una de les zones on dona servici el perfil.",
+    "La zona inicial ha de ser una de les zones on dona servici este perfil.",
   "device_profiles.err_shared_display_action":
-    "En una pantalla d’estació només es poden prendre, preparar i entregar comandes. Desactiva les altres accions.",
-  "device_profiles.err_starting_screen":
-    "Tria una pantalla d’este perfil o la primera pestanya del disseny.",
+    "En una pantalla d’estació només es poden prendre, preparar i entregar comandes.",
+  "device_profiles.err_starting_screen": "La pantalla inicial no està disponible en este perfil.",
 } satisfies Partial<Record<keyof typeof catalanDevices, string>>;

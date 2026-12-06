@@ -1448,9 +1448,7 @@ describe("dashboard-box-status-screen's check of the box's clock with this devic
     const el = await mountClock(api);
     await open(el);
     expect(dialog(el).open).toBe(true);
-    expect(footerMessage(el)).toBe(
-      "This screen is the box itself, so its clock is the box's own. Use your phone or another computer.",
-    );
+    expect(footerMessage(el)).toBe("The box cannot check its time against its own clock.");
     expect(q(el, "[data-test=clock-check-times]")).toBeNull();
     expect(buttons(el)).toEqual([["clock-check-close", "secondary", "Close"]]);
     expect(api.liveData.refresh).toHaveBeenCalled();
@@ -1627,43 +1625,43 @@ describe("dashboard-box-status-screen's check of the box's clock with this devic
       [
         "synchronised",
         "box_status.clock.admin.set.refused.synchronised",
-        "The box keeps its clock in time over the internet and says it is right, so it does not take a time from a device. If your device's time is right, check the box's internet connection.",
+        "The box keeps its clock in time over the internet and says it is right, so it does not take a time from a device.",
         false,
       ],
       [
         "stale",
         "box_status.clock.admin.set.refused.stale",
-        "The box's clock changed while this was being checked. Close this and check again.",
+        "The box's clock changed while this was being checked.",
         true,
       ],
       [
         "host_unavailable",
         "box_status.clock.admin.set.refused.host_unavailable",
-        "This box cannot set its own clock: the part of the box that does that is not answering. If the box can reach the internet, its time service may still put the clock right by itself. Close this and check again in a few minutes.",
+        "This box cannot set its own clock: the part of the box that does that is not answering. If the box can reach the internet, its time service may still put the clock right by itself.",
         false,
       ],
       [
         "target_invalid",
         "box_status.clock.admin.set.refused.target_invalid",
-        "Your device's date is not one the box can take. Check your device's date and time.",
+        "Your device's date is not one the box can take.",
         false,
       ],
       [
         "pending_step",
         "box_status.clock.admin.set.refused.pending_step",
-        "The box has not finished saving its last clock change. Try again in a minute.",
+        "The box has not finished saving its last clock change.",
         false,
       ],
       [
         "same_machine",
         "box_status.clock.admin.set.refused.same_machine",
-        "This screen is the box itself, so its clock is the box's own. Use your phone or another computer.",
+        "The box cannot check its time against its own clock.",
         true,
       ],
       [
         "not_stopped",
         "box_status.clock.admin.set.refused.not_stopped",
-        "The box's clock no longer needs setting. See the Clock row.",
+        "The box's clock no longer needs setting.",
         true,
       ],
     ] as const;
@@ -1702,15 +1700,11 @@ describe("dashboard-box-status-screen's check of the box's clock with this devic
     });
 
     it.each([
-      [
-        "refused",
-        "box_status.clock.admin.set.failed.refused",
-        "The box could not set its clock. Close this and check again.",
-      ],
+      ["refused", "box_status.clock.admin.set.failed.refused", "The box could not set its clock."],
       [
         "unverified",
         "box_status.clock.admin.set.failed.unverified",
-        "The box moved its clock but could not confirm it landed on your device's time. Close this and check again.",
+        "The box moved its clock but could not confirm it landed on your device's time.",
       ],
     ] as const)("words a set that failed as %s, in each language", async (reason, key, words) => {
       for (const locale of ["en", "es"]) {
@@ -1804,7 +1798,7 @@ describe("dashboard-box-status-screen's check of the box's clock with this devic
       );
       await open(el);
       await useThisTime(el);
-      expect(footerMessage(el)).toBe("The box's clock was not set. See the Clock row.");
+      expect(footerMessage(el)).toBe("The box's clock was not set.");
       expect(footerMessage(el)).toBe(codeMessage("clock.set_refused"));
       expect(q(el, "[data-test=clock-set-confirm]")).not.toBeNull();
     });
@@ -1960,9 +1954,7 @@ describe("dashboard-box-status-screen's check of the box's clock with this devic
       await flush(el);
       const refusal = q(el, "[data-test=row-clock] [data-test=clock-confirm-refused]");
       expect(refusal!.getAttribute("role")).toBe("alert");
-      expect(text(refusal)).toBe(
-        "The box's clock changed while this was being sent. Check the date and time above again, then press the button again.",
-      );
+      expect(text(refusal)).toBe("The box's clock changed while this was being sent.");
       expect(confirmButton(el)!.hasAttribute("disabled")).toBe(false);
     });
 
