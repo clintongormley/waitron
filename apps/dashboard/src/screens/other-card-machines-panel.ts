@@ -113,6 +113,10 @@ export class OtherCardMachinesPanel extends LitElement {
         gap: var(--wt-space-3);
         --wt-form-actions-in-place: true;
       }
+      /* The property drops the bar's chrome where style queries work; this keeps it unstuck everywhere. */
+      .settings-card > wt-form-actions {
+        position: static;
+      }
     `,
   ];
 

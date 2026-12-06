@@ -501,6 +501,9 @@ it("keeps Add a machine and Save inside the bordered box, on one line, Add on th
     expect(box.querySelector("h2")).toBeNull();
     const actions = box.querySelector<HTMLElement>("wt-form-actions")!;
     expect(getComputedStyle(actions).position).not.toBe("sticky");
+    box.style.setProperty("--wt-form-actions-in-place", "false");
+    expect(getComputedStyle(actions).position).toBe("static");
+    box.style.removeProperty("--wt-form-actions-in-place");
     const buttons = [...actions.querySelectorAll("wt-button")];
     const add = buttons.find((b) => b.textContent?.trim() === "Add a machine")!;
     const saveButton = buttons.find((b) => b.textContent?.trim() === "Save")!;
