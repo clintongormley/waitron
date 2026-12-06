@@ -253,7 +253,6 @@ it.each(["light", "dark"] as const)("marks the selected till tab in %s", async (
   el.append(drill);
   el.activeScreen = "counter";
   await vi.waitFor(() => {
-    expect(counterTrigger()).toBeDefined();
     expect(getComputedStyle(counterTrigger()!, "::after").borderBlockEnd).toBe(underline);
   });
 

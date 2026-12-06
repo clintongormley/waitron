@@ -272,10 +272,11 @@ describe("till-shell's language chooser in More, beside the Help switch", () => 
     expect(moreOf(el)!.querySelector(".operator-label")?.textContent).toBe(props.operatorName);
     await userEvent.keyboard("{Escape}");
     await vi.waitFor(() =>
-      expect(el.shadowRoot!.querySelector(".session .operator-label")?.textContent).toBe(
-        props.operatorName,
-      ),
+      expect(
+        el.shadowRoot!.querySelector(".session > .operator-menu .operator-label")?.textContent,
+      ).toBe(props.operatorName),
     );
+    expect(moreOf(el)!.querySelector(".operator-label")).toBeNull();
   });
 
   it("keeps the handheld pending count clear of the More icon", async () => {

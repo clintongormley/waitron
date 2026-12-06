@@ -333,6 +333,7 @@ export class TillShell extends LitElement {
   #watchedTable?: Element;
   #watchedZonePopup?: Element;
   #heldName?: { menu: WtRowActions; inMore: boolean };
+  // Theme and Language keep their own toggle events inside their choosers.
   readonly #onSessionToggle = (event: CustomEvent<{ open: boolean }>) => {
     const menu = event.target as WtRowActions;
     if (event.detail.open) {
