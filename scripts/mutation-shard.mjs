@@ -42,10 +42,22 @@ export const HEAVY_FILES = {
     "src/components/wt-data-table.ts": 14,
     "src/components/wt-dialog.ts": 6,
     "src/components/wt-floor-plan-canvas.ts": 2,
-    "src/components/wt-icon.ts": 3,
+    "src/components/wt-icon.ts": 5,
   },
   "ui-core": {},
   shared: { "src/set-menu-grouping.ts": 3 },
+};
+
+// Match source text so each boundary follows its marker when lines above it move.
+const UI_RANGE_START_MARKERS = {
+  "src/components/wt-combobox.ts": [
+    [1, "  private get filteredOptions("],
+    [3, "  private triggerLabelledBy("],
+  ],
+  "src/components/wt-icon.ts": [
+    [1, '  "menu-pair":'],
+    [2, "registerIcons({"],
+  ],
 };
 
 /**
@@ -116,14 +128,13 @@ export function shardFiles(pkg, shard, total, root = REPO_ROOT) {
     .sort()
     .flatMap((path) => {
       const lines = readFileSync(join(packageDir, path), "utf8").split("\n");
-      // Split between class members to avoid cutting through a mutation's span.
-      const rangeStarts =
-        pkg === "ui" && path === "src/components/wt-combobox.ts"
-          ? new Map([
-              [1, lines.findIndex((line) => line.startsWith("  private get filteredOptions(")) + 1],
-              [3, lines.findIndex((line) => line.startsWith("  private triggerLabelledBy(")) + 1],
-            ])
-          : undefined;
+      const markers = pkg === "ui" ? (UI_RANGE_START_MARKERS[path] ?? []) : [];
+      const rangeStarts = new Map(
+        markers.map(([range, marker]) => [
+          range,
+          lines.findIndex((line) => line.startsWith(marker)) + 1,
+        ]),
+      );
       return splitRanges(path, lines.length, heavy[path], rangeStarts);
     });
   const costsPath = join(packageDir, "mutation-costs.json");
