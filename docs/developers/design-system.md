@@ -8833,12 +8833,11 @@ confirmation opens only for an own-receipt question newly needed, a press after 
 unanswered read, or a lost answer, which offers Check again under the same submission.
 In Table Pay and Counter Pay, choose any card tip on Pay. Other card machine shows the total
 with the tip, the venue's machines and the optional operation number. **It went through**
-records the payment, and **It was declined** returns to Pay. The presented bill, ordinary
-Counter payment and Find a bill still open the form for the payment details before
-confirmation. A presented bill uses its whole
-payment confirmation, with Pay in parts offered when it still has a balance and no issued invoice.
-To record a presented bill's payment from another card machine, the foot button reads **It went
-through · €80.52**, using the bill's outstanding amount.
+records the payment, and **It was declined** returns to Pay. Ordinary Counter payments and Find a bill
+still open the form for the payment details before confirmation.
+For a presented order without a receipt, the form has fields for the machine name and operation
+number. The foot button reads **It went through · €80.52**, using the bill's outstanding amount.
+Pay in parts is available while there is a balance and no card payment has an unknown outcome.
 A presented bill's Cash opens the same Cash screen at the bill's whole amount. There the till works
 out the change as the cash less that amount, a short amount disables the button with
 `bill_pay.tendered_short` under the cash, and the one press sends the cash with no check with the

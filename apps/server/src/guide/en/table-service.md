@@ -129,10 +129,12 @@ through and Waitron could not record it, keep the card machine's slip and do not
 customer again. If the bill changes and you need to choose whether the payer gets their own
 receipt, go back to Pay and answer that question before recording the charge.
 
-For a presented bill, ordinary Counter payments or **Find a bill**, enter the machine name
-by hand. Use **Card taken on** to record which account received the payment when the
-venue has SumUp connected. If your venue takes tips, enter the tip in Pay before choosing
-the machine so the amount you type includes it.
+If your venue takes tips, enter the tip in Table or Counter **Pay** before choosing the machine
+so the amount you type includes it.
+
+For a presented order without a receipt, an ordinary Counter payment or **Find a bill**, enter
+the machine name by hand. Use **Card taken on** to record which account received the payment
+when the venue has SumUp connected.
 
 You can check these details in **Sales & takings** when you select a single day. **Other card
 machines** shows the current payment state and successful refunds, even if they changed later.
@@ -1483,7 +1485,7 @@ To use a separate machine, follow [Use another card machine](table-service.md#ou
 If the venue takes tips, choose **Enter tip** in Pay before starting the reader or opening
 **Other card machine**. To take it off before starting the payment, choose **Edit tip**,
 then **Remove tip**.
-For a presented bill, ordinary Counter payments or **Find a bill**, enter the tip with the other
+For ordinary Counter payments or **Find a bill**, enter the tip with the other
 payment details. The confirmation shows **Paid off the bill**, **Tip** and **Charged on the card**.
 An amount above what is still due becomes a tip, so check the full card charge with the guest before
 sending it. For example, a €50 card contribution towards €40 still due pays €40 off the bill and adds a €10

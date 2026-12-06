@@ -206,7 +206,6 @@ export class TillBillPayDialog extends LitElement {
   @property({ attribute: false }) printedCustomer: string | null = null;
   /** The language the bill prints in, while the venue offers more than one. */
   @property({ attribute: false }) receiptLanguage: string | null = null;
-  /** The answer to the own-receipt question; null while unanswered. */
   @state() private ownReceipt: boolean | null = null;
   @property({ type: Boolean }) confirmationLocked = false;
   /** Why Items is shown disabled, under the choices; null while it is offered. */
@@ -218,8 +217,6 @@ export class TillBillPayDialog extends LitElement {
   @property({ type: Boolean }) counter = false;
   /** The printed bill this window paid from was credited, as the till words it; null if not. */
   @property({ attribute: false }) credited: string | null = null;
-  /** Whether the venue takes tips; without them the dialog asks for and offers none. The app sets
-   * it from the till's setup. */
   @property({ type: Boolean }) tipsEnabled = true;
   /** The provider of this device's card reader, which a card is charged on; `none` takes a card on
    * a separate terminal, keyed by hand. */
@@ -231,11 +228,9 @@ export class TillBillPayDialog extends LitElement {
   @property({ attribute: false }) receiptGuests: number | null = null;
   /** A handheld offers Whole bill, and a card on a separate terminal as a method of its own. */
   @property({ type: Boolean }) handheld = false;
-  /** What a sticker's tap or scan did, shown in Pay or its device sheet. */
   @property({ attribute: false }) notice: PayNotice | null = null;
   /** On a handheld, whether the profile takes a card on a reader, whether or not one is held. */
   @property({ type: Boolean }) takesReaderCard = false;
-  /** On a handheld, whether the profile takes a card keyed on a separate terminal. */
   @property({ type: Boolean }) takesManualCard = false;
   @property() tableName = "";
   @property({ attribute: false }) openingBack = "";
@@ -783,8 +778,6 @@ export class TillBillPayDialog extends LitElement {
     };
   }
 
-  /** Whether a card method is keyed on a separate terminal: Other card machine on a handheld, and
-   * a till's card when the till has no reader. */
   #keyed(method: Method): boolean {
     return method === "manual" || (!this.handheld && this.cardReader === "none");
   }
@@ -1468,12 +1461,10 @@ export class TillBillPayDialog extends LitElement {
     return this.quiet && !this.counter;
   }
 
-  /** The share's Pay is what is on screen, with nothing being sent. */
   get #onSharePay(): boolean {
     return this.#opening && this.#sharePay && this.splitShown === null && !this.busy;
   }
 
-  /** Pay is one guest's share of Split equally. */
   get #sharePay(): boolean {
     return this.#splitsOnScreen && this.chosenWay === "share" && !this.shareWays && this.#canAsk();
   }
@@ -1763,7 +1754,6 @@ export class TillBillPayDialog extends LitElement {
     return html`${this.#noticeList([between], notice, withList)}`;
   }
 
-  /** Pay's notices in the order they show, each `nothing` when it has nothing to say. */
   #noticeList(
     between: (TemplateResult | typeof nothing)[],
     notice = true,
@@ -2474,7 +2464,6 @@ export class TillBillPayDialog extends LitElement {
   }
 
   #confirmStep(asked: PayRequest, preview: AllocationPreview): SheetView {
-    // A cash preview always carries its change, and a card's its charge.
     const cash = asked.pay.method === "cash" ? asked.pay : null;
     const ownReceiptAsked = this.#ownReceiptAsked(preview);
     const unanswered = ownReceiptAsked && this.ownReceipt === null;
