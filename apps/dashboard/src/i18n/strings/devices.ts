@@ -78,12 +78,10 @@ export const catalanDevices = {
   "devices.section.identity": "Nom i perfil",
   "devices.section.station": "Es prepara aquí",
   "devices.cash_drawer_now": "Calaix de caixa",
-  "devices.err_equipment_held":
-    "{device} l’està fent servir. Tria’n un altre o agafa’l des del mateix dispositiu",
-  "devices.err_reader_busy":
-    "Hi ha un pagament en curs en aquest lector de targetes. Tria’n un altre o espera que acabi",
+  "devices.err_equipment_held": "{device} l’està fent servir.",
+  "devices.err_reader_busy": "Hi ha un pagament en curs en aquest lector de targetes.",
   "devices.err_reader_not_allowed":
-    "Aquest perfil no pot fer servir aquest lector de targetes o el lector està desactivat. Tria’n un altre",
+    "Aquest perfil no pot fer servir aquest lector de targetes o el lector està desactivat.",
   "device_profiles.title": "Perfils de dispositiu",
   "device_profiles.create": "Afegeix un perfil",
   "device_profiles.add_title": "Afegeix un perfil",
@@ -302,12 +300,10 @@ export const valencianDevices = {
   "devices.delete_irreversible":
     "Es conserven l’historial i la configuració. Per a tornar a usar este dispositiu, tria «Afig un dispositiu». Les sessions tancades continuen tancades.",
   "devices.section.station": "Es prepara ací",
-  "devices.err_equipment_held":
-    "{device} l’està usant. Tria’n un altre o agafa’l des del mateix dispositiu",
-  "devices.err_reader_busy":
-    "Hi ha un pagament en curs en este lector de targetes. Tria’n un altre o espera que acabe",
+  "devices.err_equipment_held": "{device} l’està usant.",
+  "devices.err_reader_busy": "Hi ha un pagament en curs en este lector de targetes.",
   "devices.err_reader_not_allowed":
-    "Este perfil no pot usar este lector de targetes o el lector està desactivat. Tria’n un altre",
+    "Este perfil no pot usar este lector de targetes o el lector està desactivat.",
   "device_profiles.create": "Afig un perfil",
   "device_profiles.add_title": "Afig un perfil",
   "device_profiles.purpose_lead":

@@ -6501,10 +6501,10 @@ it("shows office printer holds and allows viewing uncertain invoice pages", asyn
   });
   await flush(el);
   expect(text(el, "[data-test=job-wait-held-page]")).toBe(
-    "Back office is out of paper. Add paper and it will print.",
+    "Back office is out of paper. The job will print when paper is available.",
   );
   expect(text(el, "[data-test=job-wait-cover-open-page]")).toBe(
-    "Waiting at Back office (a cover is open). Check the printer. It will print when ready.",
+    "Waiting at Back office (a cover is open). It will print when ready.",
   );
   expect(text(el, "[data-test=job-status-held-page]")).toBe("Held");
   expect(text(el, "[data-test=job-status-queued-page]")).toBe("Held");
@@ -13920,21 +13920,21 @@ describe("one table for every printer", () => {
     [
       "en-GB",
       1,
-      "Check the printer",
+      "Print failed",
       "Last print failed at 18:11",
       "1 printer needs attention. Shown first.",
     ],
     [
       "es-ES",
       1,
-      "Revisa la impresora",
+      "No se pudo imprimir",
       "La última impresión falló a\u00a0las\u00a018:11",
       "1 impresora necesita atención. Aparece primero.",
     ],
     [
       "es-ES",
       2,
-      "Revisa la impresora",
+      "No se pudo imprimir",
       "La última impresión falló a\u00a0las\u00a018:11",
       "2 impresoras necesitan atención. Aparecen primero.",
     ],

@@ -526,7 +526,7 @@ describe("refusals", () => {
       "names the box's own address when the browser refuses a passkey for this page's address",
       "waitron.local",
       "https://waitron.local",
-      "Passkeys cannot be used at this address. Open the box at https://waitron.local to use one.",
+      "Passkeys for the box at https://waitron.local cannot be used at this address.",
     ],
     [
       "still says the passkey could not be verified when the browser refuses it at the passkey's own address",

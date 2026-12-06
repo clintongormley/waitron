@@ -4698,8 +4698,7 @@ it.each(["en-GB", "es-ES"])(
       await vi.waitFor(async () =>
         expect(await bottomOf(el)).toBe(codeMessage("passkey.verification_failed")),
       );
-      if (locale === "en-GB")
-        expect(await bottomOf(el)).toBe("Could not verify the passkey. Try again.");
+      if (locale === "en-GB") expect(await bottomOf(el)).toBe("Could not verify the passkey.");
       await userEvent.click(
         el.shadowRoot!.querySelector<HTMLElement>("[data-test=passkey-login]")!,
       );

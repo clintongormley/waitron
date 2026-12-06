@@ -35,9 +35,9 @@ it("falls back to the English base for an unknown locale", () => {
   expect(t("action.save", "fr")).toBe("Save");
 });
 
-it("keeps the recommended address in a Valencian passkey refusal", () => {
+it("names the box address in a Valencian passkey refusal", () => {
   expect(codeMessage("passkey.wrong_address", "ca-ES-valencia", { address: "box.example" })).toBe(
-    "Les claus d’accés no es poden usar en esta adreça. Obri el servidor en box.example per a usar-ne una.",
+    "Les claus d’accés del servidor en box.example no es poden usar en esta adreça.",
   );
 });
 

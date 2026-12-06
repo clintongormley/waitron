@@ -44,7 +44,7 @@ To configure delivery of these links, open [Email settings](email.md#set-up). If
 
 To sign in with a different email address, choose **Change** beside the address on the sign-in screen.
 
-If Waitron cannot verify your passkey, you can retry or choose **Use your password** to sign in.
+If Waitron says it could not verify your passkey, **Log in with passkey** and **Use your password** are both available.
 On the password screen, **I’ve forgotten my password** requests an email with a link to choose
 a new password. The acknowledgement is the same for every address; it does not confirm that an
 account exists or can sign in. Resetting a password does not enable a disabled account.

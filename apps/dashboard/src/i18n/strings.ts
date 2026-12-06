@@ -1842,8 +1842,7 @@ export const en = {
   "profile.email_code": "Email confirmation code",
   "profile.email_code_hint": "Enter the six-digit code sent to your new email address.",
   "profile.email_code_required": "Enter the code from your email",
-  "profile.email_code_refused":
-    "This code is incorrect or no longer valid. Check it, or change your email again to get a new one.",
+  "profile.email_code_refused": "This code is incorrect or no longer valid.",
   "profile.authenticator": "Authenticator app",
   "profile.authenticator_enabled": "An authenticator app is enabled.",
   "profile.authenticator_hint": "Use an authenticator app for an extra sign-in check.",
@@ -1879,7 +1878,7 @@ export const en = {
   "fresh_sign_in.code_hint": "6-digit code from your app, or one of your recovery codes",
   "fresh_sign_in.code_required": "Enter a code from your authenticator app or a recovery code",
   "fresh_sign_in.code_no_longer_needed":
-    "Your account no longer uses an authenticator app, so no code is needed. Choose Continue again.",
+    "Your account no longer uses an authenticator app, so no code is needed.",
   "fresh_sign_in.use_passkey": "Use your passkey",
   "fresh_sign_in.use_passkey_instead": "Use a passkey instead of the password",
   "fresh_sign_in.heading": "Confirm it is you",
@@ -1887,10 +1886,9 @@ export const en = {
     "Sign in again to continue. This confirmation covers protected actions in this browser for 15 minutes, or until you sign out.",
   "fresh_sign_in.confirm": "Continue",
   "fresh_sign_in.no_way_in": "To continue, sign in again with a password or a passkey.",
-  "fresh_sign_in.passkey_not_registered":
-    "You have no passkey on your account yet. To add one, open Account settings from the person icon at the top of the page and choose Add passkey; or sign in with your password here.",
+  "fresh_sign_in.passkey_not_registered": "You have no passkey on your account yet.",
   "fresh_sign_in.profile_failed":
-    "Your sign-in details could not be read, so this form cannot ask you to sign in again yet. Try again reads them once more.",
+    "Your sign-in details could not be read, so this form cannot ask you to sign in again yet.",
   "fresh_sign_in.retry": "Try again",
   "recovery_pack_dialog.heading": "Print the recovery pack",
   "recovery_pack_dialog.intro": "Type your master key to print a new copy of the recovery pack.",
@@ -2018,7 +2016,7 @@ export const en = {
   "login.email": "Email",
   "login.change_email": "Change email address",
   "login.password": "Password",
-  "login.failed": "The login failed. Check your details and try again.",
+  "login.failed": "The login failed.",
   "login.factor_heading": "Confirm it’s you",
   "login.authenticator_code": "Authenticator code",
   "login.recovery_code": "Recovery code",
@@ -2042,10 +2040,9 @@ export const en = {
     "Use your password to sign in or request a password reset email.",
   "login.passkey_email_recovery_choices":
     "Continue to enter your password or request a password reset email.",
-  "login.passkey_unknown":
-    "This passkey is no longer registered with Waitron. Use another way to log in.",
+  "login.passkey_unknown": "This passkey is no longer registered with Waitron.",
   "login.passkey_forgotten":
-    "This passkey is no longer registered with Waitron, so this browser has been asked to remove it. Use another way to log in.",
+    "This passkey is no longer registered with Waitron, so this browser has been asked to remove it.",
   "login.reset_by_email": "I’ve forgotten my password",
   "login.reset_by_email_hint": "Get an email with a link to choose a new password.",
   "login.check_email": "Check your email",
@@ -2443,7 +2440,7 @@ export const en = {
   "printers.list_full_invoices": "Full invoices (A4)",
   "printers.list_prints_nothing": "Nothing yet",
   "printers.list_unreachable": "Can’t be reached",
-  "printers.list_failed": "Check the printer",
+  "printers.list_failed": "Print failed",
   "printers.list_off": "Turned off",
   "printers.list_unused": "Not used yet",
   "printers.list_working": "Working",
@@ -2539,8 +2536,7 @@ export const en = {
   "printers.scan_loading": "Scanning…",
   "printers.discovered_title": "Discovered printers",
   "printers.scan_empty": "No printers found yet. Still searching…",
-  "printers.no_discovered":
-    "No printers found. Check that the printer is on and connected, then scan again.",
+  "printers.no_discovered": "No printers found.",
   "printers.discovered_all_added": "Every printer found is already added.",
   "printers.discovered_found_by": "Found by {agent}",
 
@@ -2586,9 +2582,9 @@ export const en = {
   "printers.test_page_held": "Test page waiting at the printer: {reason}",
   "printers.test_page_held_no_reason": "Test page waiting at the printer",
   "printers.test_page_hold_paper_out": "out of paper",
-  "printers.job_paper_out": "{printer} is out of paper. Add paper and it will print.",
-  "printers.job_held":
-    "Waiting at {printer} ({reason}). Check the printer. It will print when ready.",
+  "printers.job_paper_out":
+    "{printer} is out of paper. The job will print when paper is available.",
+  "printers.job_held": "Waiting at {printer} ({reason}). It will print when ready.",
   "printers.job_switched_to_receipt": "Switched to a receipt printer",
   "printers.job_result_restart": "The box restarted before it received a result.",
   "printers.job_result_timeout": "No result was reported in time.",
@@ -2611,8 +2607,7 @@ export const en = {
   "printers.pair_again_dialog": "Pair again…",
   "printers.pair_again_looking":
     "Put {printer} in pairing mode near its print agent. Looking for it…",
-  "printers.pair_again_missing":
-    "{printer} was not found. Check it is on and in pairing mode, then look again.",
+  "printers.pair_again_missing": "{printer} was not found.",
   "printers.pair_again_look": "Look again",
   "printers.pair_again_done": "{printer} is paired again and active.",
   "printers.pair_again_switching_on": "{printer} is already paired. Enabling it…",
@@ -4729,12 +4724,10 @@ export const en = {
   "devices.section.identity": "Name and profile",
   "devices.section.station": "Made here",
   "devices.cash_drawer_now": "Cash drawer",
-  "devices.err_equipment_held":
-    "{device} has it now. Choose another, or take it on the device itself",
-  "devices.err_reader_busy":
-    "A payment is in progress on this card reader. Choose another, or wait until it finishes",
+  "devices.err_equipment_held": "{device} has it now.",
+  "devices.err_reader_busy": "A payment is in progress on this card reader.",
   "devices.err_reader_not_allowed":
-    "This profile cannot use that card reader, or it has been disabled. Choose another",
+    "This profile cannot use that card reader, or it has been disabled.",
   "equipment.none": "None",
   "equipment.none_printer": "None",
   "equipment.carried_by": "carried by {device}",
@@ -7206,8 +7199,7 @@ export const es: Record<StringKey, string> = {
   "profile.email_code_hint":
     "Introduce el código de seis dígitos enviado a tu nueva dirección de correo.",
   "profile.email_code_required": "Introduce el código de tu correo",
-  "profile.email_code_refused":
-    "Este código no es correcto o ya no es válido. Revísalo o vuelve a cambiar tu correo para recibir uno nuevo.",
+  "profile.email_code_refused": "Este código no es correcto o ya no es válido.",
   "profile.authenticator": "Aplicación de autenticación",
   "profile.authenticator_enabled": "Hay una aplicación de autenticación activada.",
   "profile.authenticator_hint": "Usa una aplicación de autenticación como comprobación adicional.",
@@ -7244,7 +7236,7 @@ export const es: Record<StringKey, string> = {
   "fresh_sign_in.code_required":
     "Introduce un código de tu app de autenticación o un código de recuperación",
   "fresh_sign_in.code_no_longer_needed":
-    "Tu cuenta ya no usa una app de autenticación, así que no hace falta ningún código. Vuelve a elegir Continuar.",
+    "Tu cuenta ya no usa una app de autenticación, así que no hace falta ningún código.",
   "fresh_sign_in.use_passkey": "Usar tu passkey",
   "fresh_sign_in.use_passkey_instead": "Usar una passkey en lugar de la contraseña",
   "fresh_sign_in.heading": "Confirma que eres tú",
@@ -7253,10 +7245,9 @@ export const es: Record<StringKey, string> = {
   "fresh_sign_in.confirm": "Continuar",
   "fresh_sign_in.no_way_in":
     "Para continuar, vuelve a identificarte con una contraseña o una passkey.",
-  "fresh_sign_in.passkey_not_registered":
-    "Todavía no tienes ninguna passkey en tu cuenta. Para añadir una, abre Configuración de la cuenta desde el icono de persona en la parte superior de la página y elige Añadir passkey; o identifícate aquí con tu contraseña.",
+  "fresh_sign_in.passkey_not_registered": "Todavía no tienes ninguna passkey en tu cuenta.",
   "fresh_sign_in.profile_failed":
-    "No se han podido leer tus datos de acceso, así que este formulario aún no puede pedirte que vuelvas a identificarte. Volver a intentarlo los lee otra vez.",
+    "No se han podido leer tus datos de acceso, así que este formulario aún no puede pedirte que vuelvas a identificarte.",
   "fresh_sign_in.retry": "Volver a intentarlo",
   "recovery_pack_dialog.heading": "Imprimir el paquete de recuperación",
   "recovery_pack_dialog.intro":
@@ -7390,7 +7381,7 @@ export const es: Record<StringKey, string> = {
   "login.email": "Correo electrónico",
   "login.change_email": "Cambiar correo electrónico",
   "login.password": "Contraseña",
-  "login.failed": "No se ha podido iniciar sesión. Revisa tus datos y vuelve a intentarlo.",
+  "login.failed": "No se ha podido iniciar sesión.",
   "login.factor_heading": "Confirma que eres tú",
   "login.authenticator_code": "Código del autenticador",
   "login.recovery_code": "Código de recuperación",
@@ -7414,10 +7405,9 @@ export const es: Record<StringKey, string> = {
     "Usa tu contraseña para iniciar sesión o pedir un correo para restablecerla.",
   "login.passkey_email_recovery_choices":
     "Continúa para introducir tu contraseña o pedir un correo para restablecerla.",
-  "login.passkey_unknown":
-    "Esta passkey ya no está registrada en Waitron. Inicia sesión de otra forma.",
+  "login.passkey_unknown": "Esta passkey ya no está registrada en Waitron.",
   "login.passkey_forgotten":
-    "Esta passkey ya no está registrada en Waitron, así que se ha pedido a este navegador que la elimine. Inicia sesión de otra forma.",
+    "Esta passkey ya no está registrada en Waitron, así que se ha pedido a este navegador que la elimine.",
   "login.reset_by_email": "¿Has olvidado tu contraseña?",
   "login.reset_by_email_hint": "Recibe un correo con un enlace para elegir una contraseña nueva.",
   "login.check_email": "Revisa tu correo",
@@ -7817,7 +7807,7 @@ export const es: Record<StringKey, string> = {
   "printers.list_full_invoices": "Facturas completas (A4)",
   "printers.list_prints_nothing": "Nada todavía",
   "printers.list_unreachable": "Sin conexión",
-  "printers.list_failed": "Revisa la impresora",
+  "printers.list_failed": "No se pudo imprimir",
   "printers.list_off": "Desactivada",
   "printers.list_unused": "Todavía sin usar",
   "printers.list_working": "Funciona",
@@ -7913,8 +7903,7 @@ export const es: Record<StringKey, string> = {
   "printers.scan_loading": "Buscando…",
   "printers.discovered_title": "Impresoras detectadas",
   "printers.scan_empty": "Aún no se ha encontrado ninguna impresora. Seguimos buscando…",
-  "printers.no_discovered":
-    "No se ha encontrado ninguna impresora. Comprueba que esté encendida y conectada, y vuelve a buscar.",
+  "printers.no_discovered": "No se ha encontrado ninguna impresora.",
   "printers.discovered_all_added": "Todas las impresoras encontradas ya están añadidas.",
   "printers.discovered_found_by": "Detectada por {agent}",
 
@@ -7960,9 +7949,9 @@ export const es: Record<StringKey, string> = {
   "printers.test_page_held": "Página de prueba esperando en la impresora: {reason}",
   "printers.test_page_held_no_reason": "Página de prueba esperando en la impresora",
   "printers.test_page_hold_paper_out": "sin papel",
-  "printers.job_paper_out": "{printer} se ha quedado sin papel. Añade papel y se imprimirá.",
-  "printers.job_held":
-    "En espera en {printer} ({reason}). Revisa la impresora. Se imprimirá cuando esté lista.",
+  "printers.job_paper_out":
+    "{printer} se ha quedado sin papel. El trabajo se imprimirá cuando haya papel.",
+  "printers.job_held": "En espera en {printer} ({reason}). Se imprimirá cuando esté lista.",
   "printers.job_switched_to_receipt": "Se cambió a una impresora de tickets",
   "printers.job_result_restart": "El servidor se reinició antes de recibir el resultado.",
   "printers.job_result_timeout": "No se recibió el resultado a tiempo.",
@@ -7986,8 +7975,7 @@ export const es: Record<StringKey, string> = {
   "printers.pair_again_dialog": "Emparejar de nuevo…",
   "printers.pair_again_looking":
     "Pon {printer} en modo de emparejamiento cerca de su agente de impresión. Buscándola…",
-  "printers.pair_again_missing":
-    "No se ha encontrado {printer}. Comprueba que esté encendida y en modo de emparejamiento, y vuelve a buscar.",
+  "printers.pair_again_missing": "No se ha encontrado {printer}.",
   "printers.pair_again_look": "Buscar de nuevo",
   "printers.pair_again_done": "{printer} vuelve a estar emparejada y activa.",
   "printers.pair_again_switching_on": "{printer} ya está emparejada. Habilitándola…",
@@ -10168,12 +10156,10 @@ export const es: Record<StringKey, string> = {
   "devices.section.identity": "Nombre y perfil",
   "devices.section.station": "Se prepara aquí",
   "devices.cash_drawer_now": "Cajón portamonedas",
-  "devices.err_equipment_held":
-    "Ahora lo tiene {device}. Elige otro, o cógelo desde el propio dispositivo",
-  "devices.err_reader_busy":
-    "Hay un cobro en curso en este lector de tarjetas. Elige otro, o espera a que termine",
+  "devices.err_equipment_held": "Ahora lo tiene {device}.",
+  "devices.err_reader_busy": "Hay un cobro en curso en este lector de tarjetas.",
   "devices.err_reader_not_allowed":
-    "Este perfil no puede usar ese lector de tarjetas, o el lector se ha deshabilitado. Elige otro",
+    "Este perfil no puede usar ese lector de tarjetas, o el lector se ha deshabilitado.",
   "equipment.none": "Ninguno",
   "equipment.none_printer": "Ninguna",
   "equipment.carried_by": "lo lleva {device}",

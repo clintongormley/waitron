@@ -11,7 +11,7 @@ beforeEach(() => {
 afterEach(() => setLocale(previousLocale));
 
 it("resolves a known code to its Spanish copy", () => {
-  expect(codeMessage("password.invalid", "es")).toBe("Contraseña incorrecta, inténtalo de nuevo");
+  expect(codeMessage("password.invalid", "es")).toBe("Contraseña incorrecta");
 });
 
 it.each(["ca-ES", "ca-ES-valencia"])("words an invalid business-day time in %s", (locale) => {
@@ -113,15 +113,15 @@ it("words a Cloud connection with nothing left to finish in both languages, nami
 });
 
 it("resolves a known code to its English copy", () => {
-  expect(codeMessage("password.invalid", "en")).toBe("Incorrect password, try again");
+  expect(codeMessage("password.invalid", "en")).toBe("Incorrect password");
 });
 
 it("falls back to English for a known code in an unknown language", () => {
-  expect(codeMessage("password.invalid", "fr")).toBe("Incorrect password, try again");
+  expect(codeMessage("password.invalid", "fr")).toBe("Incorrect password");
 });
 
 it("strips a region subtag before the language lookup", () => {
-  expect(codeMessage("totp.invalid", "es-ES")).toBe("Código incorrecto, inténtalo de nuevo");
+  expect(codeMessage("totp.invalid", "es-ES")).toBe("Código incorrecto");
 });
 
 it("defaults to the active locale when none is passed", () => {
@@ -741,25 +741,25 @@ it("says a category delete deleted nothing because the categories' contents chan
 
 it("says a printer a device cannot use may have been disabled, in the Printers screen's word", () => {
   expect(codeMessage("device.binding_invalid", "en")).toBe(
-    "This profile cannot use that printer or card reader, or it has been disabled. Choose another",
+    "This profile cannot use that printer or card reader, or it has been disabled.",
   );
   expect(codeMessage("device.binding_invalid", "es")).toBe(
-    "Este perfil no puede usar esa impresora o lector de tarjetas, o se ha deshabilitado. Elige otro",
+    "Este perfil no puede usar esa impresora o lector de tarjetas, o se ha deshabilitado.",
   );
 });
 
 it("says disabled, never deactivated, for a record that is switched off and kept", () => {
   expect(codeMessage("person.self_deactivation", "en")).toBe(
-    "You cannot disable the account you are signed in with. To disable it, sign out, then sign in with another account that can manage it.",
+    "You cannot disable the account you are signed in with.",
   );
   expect(codeMessage("person.self_deactivation", "es")).toBe(
-    "No puedes deshabilitar la cuenta con la que has iniciado sesión. Para deshabilitarla, cierra la sesión e inicia sesión con otra cuenta que pueda gestionarla.",
+    "No puedes deshabilitar la cuenta con la que has iniciado sesión.",
   );
   expect(codeMessage("person.suspended", "en")).toBe(
-    "The account you were signed in with is disabled. Log in with another account. An account that can manage it can enable it again under Users and send it a new invitation.",
+    "The account you were signed in with is disabled.",
   );
   expect(codeMessage("person.suspended", "es")).toBe(
-    "La cuenta con la que habías iniciado sesión está deshabilitada. Inicia sesión con otra cuenta. Una cuenta con permiso para gestionarla puede volver a habilitarla en Usuarios y enviarle una nueva invitación.",
+    "La cuenta con la que habías iniciado sesión está deshabilitada.",
   );
   expect(codeMessage("payment.provider_in_use", "es")).toBe(
     "Este proveedor todavía tiene lectores de tarjetas activados.",
