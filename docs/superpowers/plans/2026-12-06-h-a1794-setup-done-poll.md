@@ -2,9 +2,9 @@
 
 Setup Done should check a restarting or joining box on the same schedule through the shared
 `TickingClock`. [A1794 item 8](../specs/2026-12-02-one-of-each-ui-design.md#a1794--consolidations-with-no-look-to-decide)
-asks for shared refresh timers, and the backlog names Setup Done. Keep its three waits (800 ms
-first, 1,500 ms between regular checks and 5,000 ms when a joining box stops answering), measured
-from the same points as today. Keep its separate request deadlines, route choices, words and layout.
+asks for shared refresh timers. The backlog named Setup Done when this slice began. Keep its three
+waits (800 ms first, 1,500 ms between regular checks and 5,000 ms when a joining box stops
+answering), measured from the same points as today. Keep its separate request deadlines, route choices, words and layout.
 
 1. In `scripts/shared-display-clocks.test.ts`, count literal `setTimeout(` calls in `done-screen.ts`.
    Run the root check before editing the screen and expect four calls where the check allows one,
@@ -36,7 +36,7 @@ from the same points as today. Keep its separate request deadlines, route choice
 5. Run the three `done-screen*.test.ts` files and the five handover/Connect files in the handover
    retry plan. Run `ticking-clock.test.ts`, Setup and UI typechecks and the root source check. Run
    the existing Till delivery reread cases and the unchanged `write-path.e2e.test.ts`, `inmutabilidad.test.ts`, `till-api.sell-published.test.ts`
-   and `till-app-menu-refresh.test.ts`. Document `schedule` and its Till user in
+   and `till-app-menu-refresh.test.ts`. Document `schedule` and its users in
    `docs/developers/shared-pieces.md` and take Done out of `docs/backlog.md`. Keep the
    documented model-watch fallback outside this slice. Sign off and run two Claude branch reviews
    for the shared clock contract and polling lifecycle. Push through the usual hook and land after CI passes.
