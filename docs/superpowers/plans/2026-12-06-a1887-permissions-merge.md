@@ -1,126 +1,135 @@
 # A1887: make "may reopen a printed bill" the same permission as "may take payments"
 
-Status: plan for the watcher (lane L, 2026-12-06); permissions are a risk trigger: full review; the
-owner lands it. Read at main `ef021380bfb3f9fb039c9e1e2e405c585da2d4a5`, and #5325 at its head
-`83721fb596`. Receipts: **[read]** a `file:line` at that main unless it names #5325's worktree;
-**[ran]** a command I ran.
+Status: plan for the watcher (lane L, 2026-12-06), revised after its fresh-context review;
+permissions are a risk trigger: full review; the owner lands it. Read at main
+`ef021380bfb3f9fb039c9e1e2e405c585da2d4a5`, #5325 at `83721fb596` and #5222 at `70e156eff3`.
+Receipts: **[read]** a `file:line` at that main unless it names a PR; **[ran]** a command I ran;
+**[reviewer ran]** the review's own experiment, not repeated here.
 
-## 1. What gates Reopen bill and Pay for items on a printed bill today
+## 1. Today
 
-There is **no permission for reopening**. The permission catalogue holds `payment.take`,
-`sale.void`, `sale.refund`, `sale.rectify` and others, nothing about reopening
-[read `packages/identity/src/permissions.ts:10-33`; ran `rg -n -i reopen packages/identity` → none].
+There is **no permission for reopening** [read `packages/identity/src/permissions.ts:10-33`; ran
+`rg -n -i reopen packages/identity` → none].
 
-- **Reopen bill** (`POST /api/working-orders/:id/split-after-print`) asks for a signed-in person on a
-  device whose profile takes orders, and nothing about the person
-  [read `apps/server/src/till-drawer-and-cancel-routes.ts:144-146`]. The corrective it files is
-  approved by the signed-in person "with no permission" [read
-  `packages/core/src/correction-reopen.ts:16,42`; `record-correction.ts:261`]. This has been so since
-  1c2057aadf (2026-11-25) [ran `git blame -L 146,146` on the route]: the owner's "no approver PIN
-  for Reopen" ("1 A") [read `docs/superpowers/plans/2026-11-24-a1515-1-pay-for-items-new-bill.md:26`].
-  #5325 widens the device rule to "takes orders, or takes any payment" and still asks nothing of
-  the person [read #5325 diff, `device-session.ts` `assertMayReopenPrinted`; its plan D3, `:223-229`].
-- **Pay for items** already needs `payment.take` before anything is written
-  [read `apps/server/src/bill-payments-api.ts:593-596`]; on a printed bill main adds "takes orders"
-  [read `pay-for-items.ts:428`], which #5325 widens as above. Its preview needs only a session and
-  writes nothing [read `bill-payments-api.ts:569-571`].
-- **The till** offers Reopen bill on any printed bill with a receipt that was not left unpaid,
-  whatever the person holds [read `apps/till/src/screens/till-table-order-screen.ts:6102,6132-6136`].
-- **The "approver" words.** The dialog turns `authorization.not_permitted` on Reopen bill into
-  "The person who approved this cannot issue corrective receipts and invoices." [read
-  `apps/till/src/widgets/cancel-credit-dialog.ts:108`; `apps/till/src/i18n/strings.ts:2718`, Spanish
-  `:5684`]. Reopen bill has no approver and asks no permission, so I believe the server never sends
-  that code here (reading only: no `authorize` on the path above; not run).
+- **Reopen bill** (`POST /api/working-orders/:id/split-after-print`) asks for a session on a device
+  that takes orders, nothing about the person [read `apps/server/src/till-drawer-and-cancel-routes.ts:144-146`];
+  the corrective is approved by the signed-in person "with no permission" [read
+  `packages/core/src/correction-reopen.ts:16,42`]. Since 1c2057aadf (2026-11-25) [ran `git blame`],
+  the owner's "no approver PIN for Reopen" ("1 A") [read `docs/superpowers/plans/2026-11-24-a1515-1-pay-for-items-new-bill.md:26`].
+  #5325 widens the device rule to "takes orders, or takes any payment" [read #5325, `assertMayReopenPrinted`].
+- **Pay for items** checks `payment.take` on arrival only [read `apps/server/src/bill-payments-api.ts:595`].
+  **Print the bill** checks it on arrival and again inside its write, "because access may be
+  withdrawn while the request waits in the queue" [read `meal-end-api.ts:49-66`, `:78-81`].
+- **The till** offers Reopen bill on any printed bill with a receipt, whoever is signed in [read
+  `apps/till/src/screens/till-table-order-screen.ts:6102,6132-6136`]. Its refusal words for
+  `authorization.not_permitted` speak of an approver who does not exist here [read
+  `widgets/cancel-credit-dialog.ts:108`, `i18n/strings.ts:2718`].
+- **#5222** (lane E, open) adds a second way in: on a printed table bill, the Pay dialog's **Split
+  equally** or **An amount** confirms Reopen bill through `cancel-credit.ts` `openForPayment` and
+  the same route [read `gh pr diff 5222`, `till-app.ts` `#onPayReopen`, `bill-pay-dialog.ts` `pay-reopen`].
 
-So the gap the review found exists **on main today** on every till that takes orders: a person whose
-role lacks `payment.take` can file the corrective and then cannot take the money. #5325 adds
-payments-only tills to it. All four built-in roles hold `payment.take` [read `permissions.ts:11`,
-admin `:69`], so only a custom role, or an edited one, can lack it [read
-`packages/identity/src/roles.ts:294-308`: a role is created with any declared set].
+So on main a person whose role lacks `payment.take` can file the corrective and then cannot collect.
+Every built-in role holds it [read `permissions.ts:11,69`]; only a custom or edited role can lack it
+[read `packages/identity/src/roles.ts:294-308`].
 
-## 2. Every reader of `payment.take` [ran `rg -c 'payment\.take'`, tests and `docs/` split out]
+## 2. Who reads `payment.take` [ran `rg -c 'payment\.take'`]
 
-- **Server (17 matches, comments included):** `bill-payments-api.ts:428,595,655,670`; `till-draft-routes.ts:390`;
-  `department-transfer-api.ts:38`; `deferred-close-api.ts:155,177`; `meal-end-api.ts:66,77-80`
-  (Print the bill: "issuing the ticket is the first step of taking payment", `:72-73`);
-  `bill-refunds.ts:268`; `bill-overpaid.ts:41-48`.
-- **Till (10 matches):** `till-app.ts:916,8700,10376,14400,14576,14803`; `screens/print-bill.ts:155`;
-  `state/bill-payment.ts:345`; comments in `till-counter-screen.ts:215`,
-  `till-table-order-screen.ts:4322`. (`till-app.ts:13819` and `bill-payments-list.ts` match only
-  `payment.takenOffBy`.)
-- **Dashboard (role editor):** `i18n/permissions.ts:15-19`; label and help `strings.ts:19-20,106`,
-  Spanish `:5331-5332,5417`; Catalan and Valencian `strings/users-and-access-roles.ts:35-37,229-230`.
-- **Catalogue and roles:** `packages/identity/src/permissions.ts:11`; built-in roles take their sets
-  from it when first created [read `roles.ts:151-171`]; demo seed expects it in staff, supervisor
-  and manager [read `apps/server/scripts/demo-seed/seed.madrid-baseline.test.ts:1316-1331`].
-- **Guard:** `scripts/access-role-permissions.test.ts` (every declared id has a label in both
-  languages). No other script under `scripts/` names `payment.take` [ran `rg -l` over `scripts`].
-- **Tests:** dashboard 7 files/41 matches, server 5/30, till 20/54, identity 6/23, composition 1,
-  db 1. **Docs:** 6 plans/specs, and `docs/developers/conventions-ui.md:691`. **Guide:** none.
-- **Readers of a reopen permission:** none exist (section 1).
+Server routes: `bill-payments-api.ts`, `till-draft-routes.ts:390`, `department-transfer-api.ts:38`,
+`deferred-close-api.ts`, `meal-end-api.ts`, `bill-refunds.ts:268`, `bill-overpaid.ts`. Till:
+`till-app.ts:916,8700,10376,14400,14576,14803`, `screens/print-bill.ts:155`,
+`state/bill-payment.ts:345`. Dashboard role editor labels in four languages; the catalogue and
+built-in roles; guard `scripts/access-role-permissions.test.ts`. No reader of a reopen permission.
 
-## 3. Which permissions merge, and the name
+## 3. The reading of "Those permissions should be merged" (owner, 2026-12-06 09:34)
 
-Only one of the two is a permission, so "merge" can only mean one of these:
+- **A (recommended):** reopening becomes part of `payment.take` on every till.
+- B: only on payments-only tills (#5325's case): keeps main's gap; two rules for one button.
+- C: merge **Issue corrective receipts and invoices** (`sale.rectify`), as the till's words
+  suggest: staff would gain every corrective [read `record-correction.ts:261-282`]. Not recommended.
+- **The reviewer's other reading:** the same "can reopen, cannot collect" on a device whose profile
+  takes orders but no payment method. Payment methods are device-profile actions (`take-cash`,
+  `integrated-card-payment`, `hand-keyed-card-payment`), not a person's permission [read
+  `packages/layouts/src/device-types.ts:37-48`]. The owner's words were about permissions, so
+  **keep it out** unless the watcher says otherwise.
 
-| Reading | What changes | Cost |
-| --- | --- | --- |
-| **A (watcher's; recommended):** reopening becomes part of `payment.take`, on every till | Reopen bill's route asks `payment.take`; the till offers Reopen bill only to holders | ~1 server line; the gap closes on main's order-taking tills too |
-| B: only on payments-only tills (the Codex ask) | as A, only when the profile lacks "takes orders" | keeps main's gap; two rules for one button |
-| C: the owner may think Reopen bill needs **Issue corrective receipts and invoices** (`sale.rectify`), as the till's refusal words say | merging `sale.rectify` into `payment.take` | staff would gain every corrective, refunds' and the dashboard's included [read `record-correction.ts:261-282`]: **not recommended** |
+Keep the id `payment.take`: a role import refuses undeclared ids [read `roles.ts:184-200`], so a
+new id means rewriting stored roles. Keep the label "Take payments"; its help text, in all four
+languages, adds that it also lets the person reopen a printed bill. Nothing stored changes: a role
+with `payment.take` keeps Reopen bill; a custom role without it loses it.
 
-**Keep the id `payment.take`.** Stored roles hold permission ids as text, and a role import refuses
-an id the catalogue does not declare [read `roles.ts:184-200`]; a new id means rewriting stored
-roles (no data-migration code before go-live, so a reset of every venue), plus about 150 test
-matches. Keep the label "Take payments"; add to its help text, in all four languages, that it
-also lets the person reopen a printed bill.
+## 4. The change
 
-## 4. What an existing role gets
-
-Nothing stored changes: no schema change, no seed change, no migration, no venue reset. A role with
-`payment.take` (every built-in role) keeps Reopen bill. A custom role without it loses Reopen bill,
-which today anyone signed in on an order-taking till can use. CLAUDE.md §3's "no data-migration code
-until go-live" is not engaged, because no stored value changes.
-
-## 5. Where it goes
-
-**Recommend a separate PR off main, landed before #5325.** The gap is main's, not only #5325's; the
-change is small and a risk trigger on its own, so its full review reads only it; #5325 then rebases
-over one conflicting line (its route's `requireSession`) and corrects its plan's D3 and PR body.
-Into #5325 instead: one landing for the owner, but #5325's green, reviewed diff changes and the
-whole branch is reviewed again. Stacked on #5325: ties the fix to #5325's landing.
-
-## 6. The change, and its refusal words
-
-1. Server: the route asks `requireSession(deps, c, { action: "take-orders", permission:
-   "payment.take" })` (on #5325: `{ permission: "payment.take" }`), as Pay for items' route does. No
-   approver PIN ("1 A"). Refusal: `authorization.not_permitted` `{ permission: "payment.take" }`,
-   before the bill is read or anything is filed. Pay for items is unchanged.
-2. Till: Reopen bill offered only when `takesPayment` (already bound from `payment.take`,
+1. **Server:** the route asks `requireSession(deps, c, { action: "take-orders", permission:
+   "payment.take" })` (on #5325: `{ permission: "payment.take" }`), on arrival only (D6). Refusal
+   `authorization.not_permitted { permission: "payment.take" }`, before the bill is read. No approver
+   PIN. `requireSession` checks the permission before the device's actions [read
+   `apps/server/src/till-session.ts:229-234`], so a non-holder on a till that does not take orders
+   is now told about the permission, not the device. Harmless: both refuse and file nothing.
+2. **Till, bill menu:** Reopen bill offered only when `takesPayment` (bound from `payment.take`,
    `till-app.ts:14576,14803`), as Print the bill is (`till-table-order-screen.ts:798-799`).
-3. Words: the dialog maps that refusal to the till's existing "You do not have permission to take
-   payments" / "No tienes permiso para cobrar" [read `strings.ts:2121,5083`; used by
-   `widgets/pay-refusal.ts:67`]: what failed, no next step. Delete `split.refused_not_permitted`.
-4. Guide: one sentence in English and Spanish after `table-service.md:977-982` (es `:1041`): "You
-   need **Take payments** for this." Correct `conventions-ui.md:691` ("every role holds" is true only
-   of built-in roles) and the matching comment at `take-payment-permission.test.ts:29`.
+3. **Till, #5222's Pay-dialog path:** the order screen's Pay is not hidden from non-holders on main:
+   `#payOffered` reads `canSettle` [read `till-table-order-screen.ts:4272-4278`], which nothing
+   binds [ran `git grep canSettle` → defaults only]; the floor's Pay does check [read
+   `till-app.ts:8698-8705`]. Not run in a browser. The Pay dialog's other ways are already refused
+   to a non-holder with "You do not have permission to take payments" [read
+   `widgets/pay-refusal.ts:67`], so Split equally or An amount there follows them: the server
+   refuses Reopen bill and the confirm dialog shows that sentence. If Pay turns out never to open
+   for a non-holder, the path is unreachable and nothing changes. Hiding Pay itself is main's own gap,
+   outside this plan.
+4. **Words:** the dialog matches the refusal on `code` and `permission === "payment.take"`, as
+   `isTakePaymentRefusal` does [read `state/bill-payment.ts:345`], not on every
+   `authorization.not_permitted`, and shows `take_payment.not_permitted` ("You do not have permission
+   to take payments" / "No tienes permiso para cobrar", `strings.ts:2121,5083`): what failed, no next
+   step. Delete `split.refused_not_permitted`; split no longer inherits the approver line from
+   `REFUSALS` (`cancel-credit-dialog.ts:82-88`), so another permission refusal falls to
+   `codeMessage` (`:237`).
+5. **Guide:** after `table-service.md:977-982` (es `:1041`): "You need **Take payments** for this."
+6. **Prose to correct:** `conventions-ui.md:691` and `take-payment-permission.test.ts:29` ("every
+   role holds" is true only of built-in roles); #5325's plan D3 and PR body. **Kept deliberately:**
+   `correction-reopen.ts:16` ("Its person authorizes, with no permission") and
+   `split-after-print.ts:104-108`, still true of those functions; the route asks the permission.
 
-## 7. Size, tests, decisions
+## 5. Where it goes, and landing order
 
-About 25 product lines (server 1, till 3, strings and help 10, guide 2) and 90 test lines; no
-migration. Tests: new cases in `apps/server/src/take-payment-permission.test.ts` (after `:441`)
-refusing Reopen bill without `payment.take` with nothing filed and the bill still printed, through a
-real custom role (as `till-api.fiscal-sale-paths.test.ts:2540` edits a role), plus a printed-bill
-Pay for items refusal; `till-table-order-screen.table-menu.test.ts:859-866,881,896` gain a case
-without `takesPayment`; `cancel-credit-dialog.test.ts` a split refusal case near `:420`;
-`apps/till/src/i18n/strings.test.ts:716-720` drops the deleted key. I expect no existing test to
-change, since every test role holds `payment.take` (`take-payment-permission.test.ts:29`); not run.
+**Recommend a separate PR off main, landed before #5325**: the gap is main's, and its full review
+then reads only it; #5325 rebases over one line. #5222 overlaps in `cancel-credit-dialog.ts` (it
+edits `:158`, `:423`, `:456`, `:475`; this PR `:82-108`, `:233-240`) and `table-service.md` (it
+edits `:1393-1409`; this PR `:977-982`). Overlap is never a reason to wait (owner, 2026-11-01,
+`~/waitron-campaign-l/RUNNER.md:31-33`): whoever lands second rebases and keeps both sides.
 
-Decisions for the watcher:
-- **D1 Reading:** A, B or C. *Recommend A.* If the owner meant C, it needs the owner, not this plan.
-- **D2 Name:** keep `payment.take` and add to its help text, or rename it. *Recommend keep.*
+## 6. Tests, each with its deletion control
+
+- Server, `take-payment-permission.test.ts` after `:441`: Reopen bill refused without `payment.take`
+  (the file's `gate.deny`, `:29-31`), nothing filed, the bill still printed. Control: remove
+  `permission: "payment.take"` from the route → this case fails.
+- Till, `till-table-order-screen.table-menu.test.ts` near `:1058`: no Reopen bill without
+  `takesPayment`. Control: remove the `takesPayment` condition from `#billDocumentItems`
+  (`:6132`) → it fails.
+- Dialog, `cancel-credit-dialog.test.ts` near `:420`: a split refused for `payment.take` reads "You
+  do not have permission to take payments". Control: restore the old mapping at `:108` → it fails.
+- `apps/till/src/i18n/strings.test.ts:716-720` drops the deleted key.
+- No printed-bill Pay for items case: `take-payment-permission.test.ts:441-461` already refuses it,
+  since the route checks `payment.take` before reading the bill (`bill-payments-api.ts:595`).
+- Existing tests [reviewer ran]: a throwaway worktree at `ef021380bf` with the route line applied ran
+  all 31 server test files that call split-after-print [ran `git grep -l split-after-print` → 31]:
+  1,407 passed. The control, asking `sale.rectify` instead, failed 5 in `split-after-print.test.ts`
+  (including "needs no sale.rectify", `:373`), so the line was live. Till tests were not run.
+
+About 25 product lines and 70 test lines; no migration.
+
+## Decisions for the watcher
+
+- **D1 Reading:** A, B or C. *Recommend A.* C needs the owner, not this plan.
+- **D2 Name:** keep `payment.take` with longer help text, or rename. *Recommend keep.*
 - **D3 Where:** separate PR first, into #5325, or stacked. *Recommend separate PR first.*
-- **D4 Till:** hide Reopen bill from non-holders, or show it and refuse. *Recommend hide*, as Pay
-  and Print the bill are hidden.
-- **D5 Words:** reuse "You do not have permission to take payments", or a new sentence naming the
-  reopen. *Recommend reuse.*
+- **D4 Till:** on the bill menu, hide Reopen bill from non-holders or show and refuse. *Recommend
+  hide*, as Print the bill is. On #5222's Pay path, refuse with the server's words (section 4.3).
+- **D5 Words:** reuse "You do not have permission to take payments", or new words. *Recommend reuse.*
+- **D6 When the permission is checked:** (a) on arrival only, as Pay for items; or (b) also inside
+  the issuance transaction in `reopenToSplitIn` (`apps/server/src/split-after-print.ts:109`), as
+  Print the bill, which would also cover Pay for items on a printed bill. *Recommend (a)*: a
+  permission withdrawn while a request waits in the queue is the kind of clash the owner drops
+  ("An unlikely clash like these gets dropped, not fixed", 2026-11-09, `RUNNER.md:83`). Its test is
+  the new arrival case above, as `take-payment-permission.test.ts:448` is Pay for items'; (b) would
+  need its own in-transaction case.
+- **D7 Payment methods on the device:** in or out of scope. *Recommend out* (section 3).
