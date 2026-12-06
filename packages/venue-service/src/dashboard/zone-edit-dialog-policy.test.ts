@@ -82,6 +82,40 @@ it("saves Pay before sending for an inheriting table zone and leaves counter zon
     ]);
 });
 
+it.each([
+  ["table", "Terrace 4", "Terrace 4 has dishes waiting for payment."],
+  ["bill", null, "Bill 47 has dishes waiting for payment."],
+] as const)(
+  "names the %s when Pay before sending cannot be switched off",
+  async (_kind, tableName, notice) => {
+    await mount("z2");
+    const model = structuredClone(el.model!);
+    model.salePolicies.zones.find(({ zoneId }) => zoneId === "z2")!.tablePayFirst = true;
+    el.model = model;
+    await el.updateComplete;
+    const control = el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-switch"]>(
+      "wt-switch[name=tablePayFirst]",
+    )!;
+    await control.updateComplete;
+    const input = control.shadowRoot!.querySelector("input")!;
+    expect(input.checked).toBe(true);
+    const writes: unknown[] = [];
+    el.api = settingsApi((async (_path, method, body) => {
+      if (method === "GET") return { tables: [] };
+      writes.push(body);
+      throw { code: "zone.table_payment_waiting", params: { tableName, orderNumber: 47 } };
+    }) as DashboardRequest);
+    await userEvent.click(input);
+    await userEvent.click(button("save-editor"));
+    await expect
+      .poll(() => el.shadowRoot!.querySelector("wt-form-actions")!.error)
+      .toContain(notice);
+    expect(writes).toMatchObject([{ tablePayFirst: false }]);
+    expect(el.shadowRoot!.querySelector("wt-modal")!.open).toBe(true);
+    expect(button("save-editor").disabled).toBe(false);
+  },
+);
+
 async function change(value: Partial<import("./service-settings-fields.js").ServiceSettingsValue>) {
   fields().dispatchEvent(
     new CustomEvent("service-settings-change", {

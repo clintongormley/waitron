@@ -211,6 +211,18 @@ it("choosing the Service tab records /view/service and Back returns to Details",
   await expect.poll(() => form.tab).toBe("details");
   expect(form.isConnected).toBe(true);
 });
+it("choosing Details writes the canonical department address once", async () => {
+  const shell = await mount("/venue-operations/department/d1/view/service");
+  const form = await departmentSettings(shell);
+  const push = vi.spyOn(history, "pushState");
+  const replace = vi.spyOn(history, "replaceState");
+  await selectDepartmentTab(form, "details");
+  await expect.poll(() => location.pathname).toBe("/venue-operations/department/d1");
+  expect(written(push)).toEqual(["/venue-operations/department/d1"]);
+  expect(replace).not.toHaveBeenCalled();
+  expect(form.tab).toBe("details");
+  expect(await departmentSettings(shell)).toBe(form);
+});
 it("a tab change whose address write does not land puts the form back on the address's tab", async () => {
   const shell = await mount("/venue-operations/department/d1");
   const form = await departmentSettings(shell);
@@ -434,6 +446,16 @@ it("/view/receipt opens the department dialog on its Receipts tab", async () => 
     form.shadowRoot!.querySelector("[data-test=receipt-panel]"),
   ]);
   expect(location.pathname).toBe("/venue-operations/department/d1/view/receipt");
+});
+it("an editor losing its department returns to the list with the refusal", async () => {
+  const shell = await mount("/venue-operations/department/d1/view/receipt");
+  const editor = shell.shadowRoot!.querySelector("department-edit-dialog")!;
+  editor.dispatchEvent(new CustomEvent("gone", { detail: { departmentId: "d1" } }));
+  await expect.poll(() => location.pathname).toBe("/venue-operations");
+  expect(shell.shadowRoot!.querySelector("department-edit-dialog")).toBeNull();
+  expect(shell.shadowRoot!.querySelector("[role=status]")?.textContent?.trim()).toBe(
+    "This department no longer exists.",
+  );
 });
 it("navigationScopes is [] for another offered tab of the open department and undefined for another department, a zone or receipt", async () => {
   const at = (path: string) => new URL(path, location.origin);

@@ -269,10 +269,19 @@ it("a refused keyboard move keeps grip focus during and after the request", asyn
   await el.updateComplete;
   await table.updateComplete;
   const focusedWhileSaving = table.shadowRoot!.activeElement;
-  reject({ code: "zone.not_found" });
+  try {
+    await userEvent.keyboard(" ");
+    expect(grip.getAttribute("aria-pressed")).toBeNull();
+  } finally {
+    reject({ code: "zone.not_found" });
+  }
   await expect
     .poll(() => el.shadowRoot!.querySelector('[role="alert"]')?.textContent)
     .toBe("The change could not be saved.");
+  await userEvent.keyboard("{Enter}");
+  expect(grip.getAttribute("aria-pressed")).toBe("true");
+  await userEvent.keyboard("{Escape}");
+  expect(grip.getAttribute("aria-pressed")).toBeNull();
   expect(focusedWhileSaving).toBe(grip);
   expect(table.shadowRoot!.activeElement).toBe(grip);
 });

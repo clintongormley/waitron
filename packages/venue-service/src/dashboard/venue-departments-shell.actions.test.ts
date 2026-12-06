@@ -317,6 +317,25 @@ it.each(["cancel", "save"] as const)(
     await expect.poll(() => menu.shadowRoot!.activeElement).toBe(trigger);
   },
 );
+it("cancelling zone Edit returns focus to the originating zone menu", async () => {
+  const { shell } = await mount();
+  const { table } = await listTable(shell);
+  const action = table.shadowRoot!.querySelector<HTMLElement>("[data-test=edit-zone-z1]")!;
+  const menu = action.closest("wt-row-actions")!;
+  await menu.updateComplete;
+  const trigger = menu.shadowRoot!.querySelector<HTMLButtonElement>("button")!;
+  await userEvent.click(page.elementLocator(trigger));
+  await userEvent.click(page.elementLocator(action));
+  await expect
+    .poll(() => location.pathname)
+    .toBe("/venue-operations/department/d1/view/zones/zone/z1");
+  const editor = shell.shadowRoot!.querySelector("zone-edit-dialog")!;
+  await editor.updateComplete;
+  const cancel = editor.shadowRoot!.querySelector("wt-button[slot=cancel]")!;
+  await userEvent.click(page.elementLocator(cancel));
+  await expect.poll(() => location.pathname).toBe("/venue-operations");
+  await expect.poll(() => menu.shadowRoot!.activeElement).toBe(trigger);
+});
 it("a late refresh refusal does not hide a newer successfully delivered snapshot", async () => {
   const { shell } = await mount();
   let reject!: (error: Error) => void;
