@@ -169,6 +169,9 @@ export const floorTableMenuStyles = css`
   .floor-table-menu::part(trigger) {
     display: none;
   }
+  .floor-table-menu::part(rows) {
+    padding-inline: var(--wt-space-4);
+  }
   .table-menu-header {
     display: flex;
     align-items: start;

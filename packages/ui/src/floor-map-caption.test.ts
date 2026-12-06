@@ -21,6 +21,8 @@ function fakeMetrics(overrides: Partial<CaptionMetrics> = {}): CaptionMetrics {
     badgeSpace: 12,
     inset: 4,
     jobInset: 6,
+    cueInset: 0,
+    minCueSpace: 44,
     cueIconSpace: 14,
     ...overrides,
   };
@@ -139,6 +141,31 @@ describe("renderCaption: which name fits", () => {
       width: 100,
     });
     expect(caption.name).toBe("ABCDEFGHIJ");
+  });
+
+  it("uses the short name when only it fits inside a compact cue's inset", () => {
+    const caption = renderCaption({
+      ...base,
+      shortLabel: "T1",
+      cue,
+      metrics: fakeMetrics({ cueInset: 12 }),
+      width: 112,
+    });
+    expect(caption.name).toBe("T1");
+  });
+
+  it("keeps a long delivery name from shrinking to unreadable type", () => {
+    const view = shown(
+      renderCaption({
+        ...base,
+        label: "Conservatory",
+        cue,
+        metrics: fakeMetrics({ nameSize: 17 }),
+        width: 36,
+      }),
+    );
+    const name = view.querySelector<HTMLElement>('[part="name"] span')!;
+    expect(name.style.fontSize).toBe("10px");
   });
 
   it("fits the name of a table with a job but no cue in the whole width", () => {
@@ -372,6 +399,22 @@ describe("renderCaption: the cue", () => {
   it("shows the compact cue when the whole text is one pixel too wide beside its icon", () => {
     const view = cueView({ icon: "floor-bill", text: "Seated", compact: "S" }, 61);
     expect(view.querySelector(".cue-text")?.textContent).toBe("S");
+  });
+
+  it("chooses the short cue when the whole cue would fill the inset", () => {
+    const delivery: FloorMapCue = { icon: "floor-step", text: "To serve", compact: "1" };
+    const metrics = fakeMetrics({ cueInset: 12 });
+    expect(cueView(delivery, 101, metrics).querySelector(".cue-text")?.textContent).toBe("1");
+    expect(cueView(delivery, 102, metrics).querySelector(".cue-text")?.textContent).toBe(
+      "To serve",
+    );
+  });
+
+  it("keeps the count beside the icon on a map tile barely wide enough to show a cue", () => {
+    const delivery: FloorMapCue = { icon: "floor-step", text: "To serve", compact: "1" };
+    const view = cueView(delivery, 36, fakeMetrics({ cueInset: 12 }));
+    expect(view.querySelector("wt-icon")?.getAttribute("name")).toBe("floor-step");
+    expect(view.querySelector(".cue-text")?.textContent).toBe("1");
   });
 
   it("gives a cue without an icon the whole space", () => {

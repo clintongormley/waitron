@@ -1001,6 +1001,19 @@ describe("till-floor-screen: today's names", () => {
     expect(getComputedStyle(saved).whiteSpace).toBe("nowrap");
   });
 
+  it("keeps the covers together on a narrow List card with a renamed table", async () => {
+    const el = await mount([planned("t4", 3, { name: "Veranda" }), bar()], stubApi());
+    await listView(el);
+    const head = card(el, "t4").querySelector<HTMLElement>(".card-head")!;
+    head.style.inlineSize = "112px";
+    const range = document.createRange();
+    range.selectNodeContents(head.querySelector(".capacity")!);
+    expect(new Set([...range.getClientRects()].map(({ top }) => top)).size).toBe(1);
+    const label = head.querySelector(".label")!.getBoundingClientRect();
+    const saved = head.querySelector(".saved-label")!.getBoundingClientRect();
+    expect(saved.bottom).toBeLessThanOrEqual(label.bottom);
+  });
+
   it("a party named after its renamed table shows no second name", async () => {
     const el = await mount([counter4(seatedAt("Window", ["t4"])), bar()], stubApi());
     await listView(el);

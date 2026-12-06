@@ -10,6 +10,7 @@ import { groupStep, AppError, NEW_TABLE_SIZE } from "@waitron/shared";
 import { eq, inArray, or } from "drizzle-orm";
 import { tableNeedsMoving, markMoved } from "./floor-today-mark-moved.js";
 import { leaveMerges } from "./floor-today-merges.js";
+import { deliveryTablesMatching, foodOnItsWay } from "./delivery-release.js";
 import {
   refuseDeliveryPending,
   placementOf,
@@ -108,7 +109,6 @@ export async function seatsToday(tx: Transaction, tableId: string, seats: number
     .set(todaySet({ seats }))
     .where(eq(diningTables.id, today.row.tableId));
 }
-/** Back restores the entire current join from the last reset. */
 export async function backToSaved(
   tx: Transaction,
   cfg: TradingContext,
@@ -135,14 +135,17 @@ export async function backToSaved(
       throw new AppError("table.not_on_today_plan", { tableId: id });
     return row;
   });
+  let restored = saved;
   if (merge !== null) {
     const spares = saved.filter((row) => row.x === null).map((row) => row.tableId!);
     await refuseUnfree(tx, spares);
-    for (const id of spares) await refuseDeliveryPending(tx, id);
+    const deliverySpares = await deliveryTablesMatching(tx, spares, foodOnItsWay());
+    // Keep the destination where the runner expects to find it.
+    restored = saved.filter((row) => !deliverySpares.has(row.tableId!));
   }
   await withMovedSlips(tx, cfg, merge === null ? null : { tables: members }, async () => {
     await leaveMerges(tx, members);
-    for (const row of saved) {
+    for (const row of restored) {
       await tx
         .update(diningTables)
         .set(
@@ -155,7 +158,7 @@ export async function backToSaved(
         )
         .where(eq(diningTables.id, row.tableId!));
     }
-    if (merge !== null) await restoreSavedJoins(tx, saved);
+    if (merge !== null) await restoreSavedJoins(tx, restored);
   });
 }
 

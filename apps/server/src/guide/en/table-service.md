@@ -1227,8 +1227,14 @@ On a touch screen, hold the table for a moment before dragging it. To join from 
 single table and let go to open its actions, then choose **Join tables**.
 
 To take tables out of a group, open it and choose **Split tables…**. Tick the tables to take out
-and confirm **Split**. To return the whole group to its saved places, open it and choose
-**Back to saved place**.
+and confirm **Split**. To separate the group and return its tables to their saved places, open
+it and choose **Back to saved place**. If food is on its way to a table that would go back to
+the spare tray, that table stays where it is under its own name. The food still goes to that
+table, even if a returning table overlaps it on the map. Find the delivery table by its name
+in **List**.
+
+If the table shows **Needs moving**, **Back to saved place** applies the pending layout like
+**Mark moved**. A delivery still on its way can hold that layout change.
 
 When you join tables to seat guests, **Join tables** leaves out any table that needs clearing or moving until you mark it cleared or moved.
 

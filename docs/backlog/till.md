@@ -2068,6 +2068,8 @@ The order shows the allergy warning only for recorded allergies. Select unsent d
 or by course to remove them.
 Hold a table in Map or List and release to see its summary and jobs, open its order or seat a
 party.
+Choose a colour for deliveries on their way. A delivery-only table has no colour of its own: strong
+blue on Map (“Order not sent”), red edge in the List grid.
 The ⋮ beside the bill picker opens the current bill's actions. Merge bills and Move this bill
 open with Back above the list of choices.
 Table Pay uses the

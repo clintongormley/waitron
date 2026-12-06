@@ -621,7 +621,7 @@ describe("till-table-details-sheet", () => {
     expect(getComputedStyle(find(el, ".chips")!).marginTop).toBe("0px");
   });
 
-  it("aligns the swatch with the table name and the action rows with the sheet edges", async () => {
+  it("aligns the swatch with the table name and insets action rows by 16 px", async () => {
     const el = await mount({
       table: table({ ...seated, party: party() }),
       actions: true,
@@ -634,8 +634,10 @@ describe("till-table-details-sheet", () => {
     const box = (selector: string) => find(el, selector)!.getBoundingClientRect();
     expect(box(".table-menu-swatch").top).toBeCloseTo(box("h2").top);
     const surface = actionSheetPart(find(el, "wt-row-actions")!.shadowRoot!);
-    expect(box("[data-action=guests]").left).toBeCloseTo(surface.getBoundingClientRect().left);
-    expect(box("[data-action=guests]").right).toBeCloseTo(surface.getBoundingClientRect().right);
+    const sheetBounds = surface.getBoundingClientRect();
+    const rowBounds = box("[data-action=guests]");
+    expect(rowBounds.left - sheetBounds.left).toBeCloseTo(16);
+    expect(sheetBounds.right - rowBounds.right).toBeCloseTo(16);
     expect(getComputedStyle(surface).backgroundColor).toBe(
       tokenColour(el.shadowRoot!, "--wt-color-surface"),
     );

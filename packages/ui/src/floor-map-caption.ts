@@ -1,4 +1,5 @@
 import { css, html, nothing } from "lit";
+import { styleMap } from "lit/directives/style-map.js";
 import type { FloorMapCue, FloorMapFill, FloorMapJob } from "./floor-map-fills.js";
 
 export const captionStyles = css`
@@ -48,6 +49,15 @@ export const captionStyles = css`
 
   [part="caption"][data-short-inset] {
     max-width: calc(100% - 2 * var(--wt-space-1));
+  }
+
+  [part="caption"][data-compact-cue] {
+    margin-inline: clamp(0px, (100% - var(--wt-tap-min)) / 2, var(--wt-space-3));
+
+    [part="name"] {
+      text-align: center;
+      overflow-wrap: normal;
+    }
   }
 
   :is([part="caption"]:is([data-compact], [data-short-time]), .name-probe, .job-probe) {
@@ -119,6 +129,8 @@ export interface CaptionMetrics {
   badgeSpace: number;
   inset: number;
   jobInset: number;
+  cueInset: number;
+  minCueSpace: number;
   cueIconSpace: number;
 }
 
@@ -144,6 +156,7 @@ export function captionMetrics(root: HTMLElement | DocumentFragment): CaptionMet
   const nameSize = Number.parseFloat(styles.fontSize);
   const smallSize = Number.parseFloat(jobStyle.inlineSize);
   const inset = Number.parseFloat(styles.getPropertyValue("--wt-space-1")) || 0;
+  const wideInset = Number.parseFloat(styles.getPropertyValue("--wt-space-3")) || 0;
   return {
     widthOf: (text) => {
       canvas.font = nameFont;
@@ -168,9 +181,11 @@ export function captionMetrics(root: HTMLElement | DocumentFragment): CaptionMet
     nameSize,
     compactHeight: Number.parseFloat(styles.lineHeight) + Number.parseFloat(jobStyle.lineHeight),
     threeLineHeight: 1.2 * (nameSize + 3 * Number.parseFloat(jobStyle.fontSize) + smallSize),
-    badgeSpace: Number.parseFloat(styles.getPropertyValue("--wt-space-3")) || 0,
+    badgeSpace: wideInset,
     inset,
     jobInset: (Number.parseFloat(styles.getPropertyValue("--wt-space-2")) || 0) + inset / 2,
+    cueInset: wideInset,
+    minCueSpace: Number.parseFloat(styles.getPropertyValue("--wt-tap-min")) || 0,
     cueIconSpace: smallSize + inset,
   };
 }
@@ -199,13 +214,13 @@ export function renderCaption({
   fill?: FloorMapFill | undefined;
 }) {
   const inset = metrics?.inset ?? 0;
-  const space = width - (outlined ? 2 * (inset + 1) : 0) - (fill === undefined ? 0 : 2 * inset);
+  const outlineInset = outlined ? inset + 1 : 0;
+  const fillInset = fill === undefined ? 0 : inset;
+  const space = width - 2 * (outlineInset + fillInset);
   const captionHeight = height - (allergy ? (metrics?.badgeSpace ?? 0) : 0);
   const compactSpace = outlined ? space : space - 2 * inset;
   const singleWord = job !== null && !/\s/.test(job.text);
-  const jobSpace = singleWord
-    ? compactSpace
-    : width - 2 * ((metrics?.jobInset ?? 0) + (fill === undefined ? 0 : inset));
+  const jobSpace = singleWord ? compactSpace : width - 2 * ((metrics?.jobInset ?? 0) + fillInset);
   const time = job?.time;
   const fullTimeFits =
     time === undefined || metrics === undefined || metrics.jobWidthOf(time) <= jobSpace;
@@ -224,7 +239,13 @@ export function renderCaption({
     compact !== undefined &&
     (metrics === undefined ||
       (captionHeight >= metrics.compactHeight && metrics.jobWidthOf(compact) <= compactSpace));
-  const nameSpace = cue === null ? space : full ? jobSpace : showCompact ? compactSpace : space;
+  const compactCue = job === null && cue?.compact !== undefined;
+  const cueInset =
+    compactCue && metrics !== undefined
+      ? Math.max(outlineInset, Math.min(metrics.cueInset, (width - metrics.minCueSpace) / 2))
+      : outlineInset;
+  const cueWidth = width - 2 * (cueInset + fillInset);
+  const nameSpace = cue === null ? space : full ? jobSpace : showCompact ? compactSpace : cueWidth;
   const fullWidth = shortLabel === undefined ? 0 : (metrics?.widthOf(label) ?? 0);
   const name =
     shortLabel !== undefined &&
@@ -242,7 +263,21 @@ export function renderCaption({
       >`,
     };
   }
-  const cueSpace = space - (cue.icon === null ? 0 : (metrics?.cueIconSpace ?? 0));
+  const cueSpace = cueWidth - (cue.icon === null ? 0 : (metrics?.cueIconSpace ?? 0));
+  const singleWordName = compactCue && !/\s/.test(name);
+  const nameWidth = singleWordName ? (metrics?.widthOf(name) ?? 0) : 0;
+  // Leave room inside the cue width for glyphs whose widths round up when rendered.
+  const fittedNameWidth = cueWidth - inset / 2;
+  const fontSize =
+    metrics !== undefined && fittedNameWidth > 0 && nameWidth > fittedNameWidth
+      ? `${Math.max(Math.round(metrics.nameSize * 0.6), Math.floor((metrics.nameSize * fittedNameWidth) / nameWidth))}px`
+      : undefined;
+  const wrapName =
+    compactCue &&
+    !singleWordName &&
+    !allergy &&
+    metrics !== undefined &&
+    captionHeight >= metrics.nameSize * 3.6;
   const cueText =
     cue.compact === undefined || metrics === undefined || metrics.jobWidthOf(cue.text) <= cueSpace
       ? cue.text
@@ -263,11 +298,15 @@ export function renderCaption({
       part="caption"
       data-fill=${fill ?? nothing}
       ?data-job=${job !== null}
+      ?data-compact-cue=${compactCue}
       ?data-compact=${job !== null && !full}
       ?data-short-inset=${job !== null && (!full || singleWord)}
       ?data-short-time=${full && !fullTimeFits}
     >
-      <span part="name">${name}</span> ${detail}
+      <span part="name" ?data-wrap=${wrapName}
+        >${fontSize === undefined ? name : html`<span style=${styleMap({ fontSize })}>${name}</span>`}</span
+      >
+      ${detail}
     </span>`,
   };
 }

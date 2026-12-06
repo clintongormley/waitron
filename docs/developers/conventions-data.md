@@ -2391,8 +2391,10 @@ Till client split inventory retain the shapes used at those checkpoints.
 When one group joins another, its tables keep their first pre-join places for Split. The target
 keeps its group, name and positions. When the target is a single table, the moving group keeps
 its name. The contact table allows rounding to the grid. Every other table in the room must
-stay clear of the moving group. Back restores every member from the last reset and rebuilds any
-complete saved group.
+stay clear of the moving group. Back ends the current join, restores members from the last reset
+and rebuilds complete saved groups from those rows. A member going back to the spare tray stays at
+its current place under its own name while food is on its way to it. Its order keeps the same
+delivery table.
 Party and bill links stay in place. The join routes snapshot sent work at tables in both groups
 before writing. [A1771 plan](../superpowers/plans/2026-12-05-f-a1771-floor-group-drag.md)
 
@@ -2581,7 +2583,8 @@ its new place (`standsIn`, `apps/server/src/joined-split-layout.ts`): drawn, it 
 place, TypeScript skips tables leaving in the same pass. SQL skips pending members of the same
 saved group. Both skip tables taken off today, tables needing moving, and tables already standing
 at their own recorded place. `floor-catch-up.test.ts` exercises these cases at the SQL gate and on
-the resulting map. Mark moved and Back to its saved place accept occupied places.
+the resulting map. Mark moved and Back to its saved place accept occupied places. A returning
+member of a joined group can therefore overlap a delivery table that Back keeps in place.
 
 A closing party keeps its table names as text and releases its `party_tables` rows
 (`closePartyTables`, `apps/server/src/party-close.ts`). Permanent removal releases order delivery
@@ -2651,10 +2654,10 @@ from a party with no name, stores the shown names of that moment; an issued bill
 was issued with. The closing party's `table_names`, the orders list and its table filter keep saved
 names.
 
-Back to its saved place puts a table at its reset row's place; on a table that needs moving it is
-Mark moved (`backToSaved`, `apps/server/src/floor-today-edits.ts`). Back takes the table out of
-its merge first: in a merge of three the partners stay where they stand, and in a merge of two the
-partner goes back to where it stood before the merge.
+Back to its saved place puts a table at its reset row's place. On a table that needs moving it
+applies Mark moved, including that action's delivery checks. Otherwise, Back on a joined table
+ends today's join and returns its members, keeping any delivery spares in place
+(`backToSaved`, `apps/server/src/floor-today-edits.ts`).
 
 Measured on 2026-10-11, Node v26.7.0, after applying every manifest migration to `node:sqlite`:
 `pragma_foreign_key_list` reports six incoming keys, all `ON DELETE NO ACTION`:

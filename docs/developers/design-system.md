@@ -1317,7 +1317,9 @@ scrim. Its 40 × 5 px handle is `--wt-color-border`, centred `--wt-space-3` from
 When the sheet takes focus on opening it draws no outline. A row reached by keys draws its own.
 Use `menuSheetBackStyles` for a Back button you put in the rows so it lines up with a step's Back.
 
-Run the rows to both edges of the sheet. Each menu choice and answer has a 1 px
+Run the rows to both edges of the sheet. In the Floor's table details sheet, inset the
+header, primary button and action rows by `--wt-space-4` (16 px) on both sides, as shown
+in the Floor's table details drawing. Each menu choice and answer has a 1 px
 `--wt-color-border` line underneath, including the last one. A `data-sheet-heading` labels a
 section in small muted capitals. The wide panel leaves `--wt-space-4` above its first row. In a
 panel without `sheet-heading`, the gap scrolls with the rows so they reach the rounded top edge.

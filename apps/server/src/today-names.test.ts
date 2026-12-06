@@ -717,6 +717,38 @@ describe("a counter order delivered to a table of a group that ends, as the kitc
     expect(slips).toHaveLength(1);
     expect(slips[0]!.join(" ")).toContain(fromTo(annaBirthday, await labelOf(table.c6!)));
   });
+
+  it("Back prints one MOVED slip from the group name to its spare delivery table's own name", async () => {
+    const { table } = await plannedZone(
+      v,
+      [
+        { key: "a", label: "Table 9", place: { x: 40, y: 0 } },
+        { key: "spare", label: "Counter 6", place: null },
+      ],
+      NOW,
+    );
+    await post(
+      `/api/tables/${table.spare!}/today/place`,
+      await withRevision(v, table.spare!, { x: 20, y: 0 }),
+    );
+    const ownName = suffixed("Window");
+    const groupName = suffixed("Anna birthday");
+    await rename(table.spare!, ownName);
+    await post(
+      `/api/tables/${table.a!}/today/merge`,
+      await withRevision(v, table.a!, { targetId: table.spare!, side: "left", seats: 6 }),
+    );
+    await rename(table.spare!, groupName);
+    await deliveredCounterOrder(table.spare!);
+
+    const printed = await jobsFrom(async () =>
+      post(`/api/tables/${table.a!}/today/back`, await withRevision(v, table.a!, {})),
+    );
+
+    const slips = printed.filter(isMovedSlip);
+    expect(slips).toHaveLength(1);
+    expect(slips[0]!.join(" ")).toContain(fromTo(groupName, ownName));
+  });
 });
 
 describe("a counter order delivered to a table split off a seated group, as the kitchen sees it", () => {

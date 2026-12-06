@@ -20,6 +20,7 @@ import { saveLayout, type ZonePlanSave } from "./floor-plan.js";
 import { defaultLayout } from "./testing/floor-sets.js";
 import { resetZone } from "./floor-today-store.js";
 import { listTablesWithState } from "./working-order-table-state.js";
+import { handOverOrder } from "./working-order-counter.js";
 import {
   backToSaved,
   moveToday,
@@ -426,46 +427,91 @@ describe("today's changes", () => {
     expect(await mergeOf(v, table.b!)).toBeNull();
   });
 
-  it.each([
-    ["guests", "tab.already_open"],
-    ["food", "table.delivery_pending"],
-  ] as const)(
-    "refuses to return a joined table with %s to the spare tray",
-    async (blockedBy, code) => {
-      const { zoneId, table } = await plannedZone(
-        v,
-        [
-          { key: "a", place: { x: 0, y: 0 } },
-          { key: "s", place: null },
-        ],
-        NOW,
-      );
-      await inTx(v, (tx) => placeSpareToday(tx, table.s!, { x: 8, y: 0 }));
-      await merge(zoneId, [
-        { tableId: table.a!, beforeX: 0, beforeY: 0 },
-        { tableId: table.s!, beforeX: 20, beforeY: 0 },
-      ]);
-      if (blockedBy === "guests") {
-        await seat(v, table.s!);
-      } else {
-        const bill = await counterOrder(v, "Paella");
-        await inTx(v, (tx) =>
-          tx
-            .update(workingOrders)
-            .set({ deliveryTableId: table.s! })
-            .where(eq(workingOrders.id, bill)),
-        );
-        await pay(v, bill, "20.00");
-      }
-      const before = await everything();
+  it("refuses to return a joined table with guests to the spare tray", async () => {
+    const { zoneId, table } = await plannedZone(
+      v,
+      [
+        { key: "a", place: { x: 0, y: 0 } },
+        { key: "s", place: null },
+      ],
+      NOW,
+    );
+    await inTx(v, (tx) => placeSpareToday(tx, table.s!, { x: 8, y: 0 }));
+    await merge(zoneId, [
+      { tableId: table.a!, beforeX: 0, beforeY: 0 },
+      { tableId: table.s!, beforeX: 20, beforeY: 0 },
+    ]);
+    await seat(v, table.s!);
+    const before = await everything();
 
-      await expect(back(table.a!)).rejects.toMatchObject({
-        code,
-        params: { tableId: table.s },
-      });
-      expect(await everything()).toEqual(before);
-    },
-  );
+    await expect(back(table.a!)).rejects.toMatchObject({
+      code: "tab.already_open",
+      params: { tableId: table.s },
+    });
+    expect(await everything()).toEqual(before);
+  });
+
+  it("Back keeps a joined spare with food on its way where it stands, even at an occupied saved place", async () => {
+    const { zoneId, table } = await plannedZone(
+      v,
+      [
+        { key: "a", place: { x: 0, y: 0 } },
+        { key: "delivery", place: null },
+        { key: "handedOver", place: null },
+      ],
+      NOW,
+    );
+    const name = `Window ${floorLabelSuffix()}`;
+    const placement = { x: 2, y: 1, width: 7, height: 6, shape: "rect", rotation: 15 } as const;
+    await setToday(table.a!, { x: 10 });
+    await setToday(table.delivery!, { ...placement, name, seats: 2 });
+    await inTx(v, (tx) => placeSpareToday(tx, table.handedOver!, { x: 18, y: 0 }));
+    await merge(zoneId, [
+      { tableId: table.a!, beforeX: 0, beforeY: 0 },
+      { tableId: table.delivery!, beforeX: 30, beforeY: 0 },
+      { tableId: table.handedOver!, beforeX: 40, beforeY: 0 },
+    ]);
+    const bill = await counterOrder(v, "Paella");
+    await inTx(v, (tx) =>
+      tx
+        .update(workingOrders)
+        .set({ deliveryTableId: table.delivery! })
+        .where(eq(workingOrders.id, bill)),
+    );
+    await pay(v, bill, "20.00");
+    const collected = await counterOrder(v, "Paella");
+    await inTx(v, (tx) =>
+      tx
+        .update(workingOrders)
+        .set({ deliveryTableId: table.handedOver! })
+        .where(eq(workingOrders.id, collected)),
+    );
+    await pay(v, collected, "20.00");
+    await inTx(v, (tx) => handOverOrder(tx, v.cfg, collected));
+
+    await back(table.a!);
+
+    const floor = await inTx(v, (tx) => listTablesWithState(tx));
+    expect(floor.find(({ id }) => id === table.delivery)).toMatchObject({
+      state: "delivery-pending",
+      today: { placement, seats: 2, name, joinId: null },
+    });
+    expect(floor.find(({ id }) => id === table.a)?.today).toMatchObject({
+      placement: place(0, 0),
+      joinId: null,
+    });
+    expect(floor.find(({ id }) => id === table.handedOver)?.today).toMatchObject({
+      placement: null,
+      joinId: null,
+    });
+    const [order] = await inTx(v, (tx) =>
+      tx
+        .select({ deliveryTableId: workingOrders.deliveryTableId })
+        .from(workingOrders)
+        .where(eq(workingOrders.id, bill)),
+    );
+    expect(order?.deliveryTableId).toBe(table.delivery);
+  });
 
   it("sends a table the last reset copied as a spare back to the spares", async () => {
     const { table } = await plannedZone(v, [{ key: "spare", place: null }], NOW);
