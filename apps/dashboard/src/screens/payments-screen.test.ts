@@ -743,9 +743,7 @@ describe("reader discovery and status", () => {
     await openAdd(el);
     const dialog = q(el, "[data-test=reader-discovery]")!;
     expect(dialog.querySelector("p")!.textContent!.trim()).toBe("On your Acme Pay account");
-    expect(dialog.textContent).toContain(
-      "Not listed? A reader that has never been paired needs its code: press Pair a new reader.",
-    );
+    expect(dialog.textContent).toContain("Not listed? Press Pair a new reader.");
     expect(variantOf(el, "pair-new-reader")).toBe("secondary");
   });
 
@@ -758,13 +756,13 @@ describe("reader discovery and status", () => {
     expect(q(el, "[data-test=discovery-row-n-1] [data-test=name-n-1]")).not.toBeNull();
   });
 
-  it("shows a reader deleted earlier with its name, serial, what adding brings back and an Add", async () => {
+  it("shows a reader removed or switched off earlier with its name, serial, what adding brings back and an Add", async () => {
     const { el } = await mount(
       stubApi({ availableReaders: vi.fn().mockResolvedValue(LISTED_READERS) }),
     );
     await openAdd(el);
     expect(rowText(el, "n-2")).toBe(
-      "Old Solo · serial 110099990001 Deleted earlier. Adding it brings back its name and slip setting. Add",
+      "Old Solo · serial 110099990001 Removed or switched off. Adding it brings back its name and slip setting. Add",
     );
     expect(q(el, "[data-test=discovery-row-n-2] strong")!.textContent).toBe("Old Solo");
     expect(q(el, "[data-test=name-n-2]")).toBeNull();
@@ -1027,7 +1025,7 @@ describe("reader discovery and status", () => {
     expect(q(el, "[data-test=adopt-v-2]")!.textContent!.trim()).toBe("Añadir");
     expect(q(el, "[data-test=name-v-2]")).toBeNull();
     expect(q(el, "[data-test=reader-discovery]")!.textContent).toContain(
-      "Eliminado anteriormente. Al añadirlo se recuperan su nombre y su ajuste de justificante.",
+      "Eliminado o desactivado. Al añadirlo se recuperan su nombre y su ajuste de justificante.",
     );
   });
 

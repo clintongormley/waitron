@@ -177,8 +177,8 @@ Para que el personal recoja un lector al escanearlo, elige **Etiqueta QR…** en
 etiqueta en él. En Chrome en un teléfono Android, **Pegatina NFC…** escribe una pegatina a la que
 basta acercar el teléfono.
 
-Abre **Lectores de tarjetas** en **Hardware**, busca el lector y elige **Eliminar…** en su menú. Si el proveedor lo permite, también se quita el lector de tu cuenta del proveedor. La confirmación indica las asignaciones que se eliminan. Si hay un cobro en curso, deja que termine primero.
+Abre **Lectores de tarjetas** en **Hardware**, busca el lector y elige **Eliminar…** en su menú. Si el proveedor lo permite, también se quita el lector de tu cuenta del proveedor; si el proveedor no lo confirma, el lector sigue en la lista, desactivado. La confirmación indica las asignaciones que se eliminan. Si hay un cobro en curso, deja que termine primero.
 
-Cuando vuelvas a añadir un lector eliminado, si se reconoce el registro, verás «Eliminado anteriormente»: elige **Añadir**. Marca los perfiles que deben usarlo y elige **Guardar perfiles**.
+Cuando vuelvas a añadir un lector eliminado o desactivado, si se reconoce el registro, verás «Eliminado o desactivado»: elige **Añadir**. Marca los perfiles que deben usarlo y elige **Guardar perfiles**.
 
 En **Otros datáfonos**, en la misma página, añade cada datáfono que no se conecta a Waitron, con su nombre y adónde van sus pagos, y elige **Guardar**.

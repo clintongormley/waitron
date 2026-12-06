@@ -3813,7 +3813,8 @@ export const en = {
   "payments.connect_provider": "Connect a card provider",
   "payments.reader_unavailable": "Unavailable",
   "payments.reader_unpaired": "Unpaired",
-  "payments.reader_retained": "Deleted earlier. Adding it brings back its name and slip setting.",
+  "payments.reader_retained":
+    "Removed or switched off. Adding it brings back its name and slip setting.",
   "payments.reader_col_battery": "Battery",
   "payments.readers_loading": "Checking card readers…",
   "payments.readers_load_failed": "Couldn't load your card readers.",
@@ -3860,8 +3861,7 @@ export const en = {
   "payments.already_added": "Already in Waitron",
   "payments.reader_not_in_waitron": "not in Waitron yet",
   "payments.reader_serial": "serial {serial}",
-  "payments.pair_hint":
-    "Not listed? A reader that has never been paired needs its code: press Pair a new reader.",
+  "payments.pair_hint": "Not listed? Press Pair a new reader.",
   "payments.pair_new": "Pair a new reader",
   "payments.name_required": "Enter a reader name",
   "payments.connection": "Connection",
@@ -9239,7 +9239,7 @@ export const es: Record<StringKey, string> = {
   "payments.reader_unavailable": "No disponible",
   "payments.reader_unpaired": "Sin emparejar",
   "payments.reader_retained":
-    "Eliminado anteriormente. Al añadirlo se recuperan su nombre y su ajuste de justificante.",
+    "Eliminado o desactivado. Al añadirlo se recuperan su nombre y su ajuste de justificante.",
   "payments.reader_col_battery": "Batería",
   "payments.readers_loading": "Comprobando los lectores de tarjetas…",
   "payments.readers_load_failed": "No se han podido cargar tus lectores de tarjetas.",
@@ -9288,8 +9288,7 @@ export const es: Record<StringKey, string> = {
   "payments.already_added": "Ya está en Waitron",
   "payments.reader_not_in_waitron": "aún no está en Waitron",
   "payments.reader_serial": "n.º de serie {serial}",
-  "payments.pair_hint":
-    "¿No aparece? Un lector que nunca se ha emparejado necesita su código: pulsa Emparejar un lector nuevo.",
+  "payments.pair_hint": "¿No aparece? Pulsa Emparejar un lector nuevo.",
   "payments.pair_new": "Emparejar un lector nuevo",
   "payments.name_required": "Introduce un nombre para el lector",
   "payments.connection": "Conexión",
