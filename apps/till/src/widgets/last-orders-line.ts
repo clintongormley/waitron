@@ -52,11 +52,11 @@ export function dishLastOrdersWords(
 
 /** Every station with a stopped dish among `menuItemIds`, then the soonest within its ten minutes,
  * stations stopping at the same minute named together. */
-export function lastOrdersLineText(
+export function lastOrdersLineParts(
   state: LastOrders | undefined,
   menuItemIds: readonly (string | undefined)[],
-): string | undefined {
-  if (state === undefined) return undefined;
+): string[] {
+  if (state === undefined) return [];
   const at = state.boxNow();
   const closed = new Set<string>();
   const counting = new Map<number, { stopsAt: number; stations: Set<string> }>();
@@ -82,13 +82,24 @@ export function lastOrdersLineText(
   const group = counting.get(soonest);
   if (group !== undefined)
     parts.push(countingText(names(group.stations), minutesToFire(group.stopsAt, at)));
-  return parts.length === 0 ? undefined : parts.join(" · ");
+  return parts;
 }
 
-/** The clock and bold words of a dish's or the menu's last orders. */
-export function lastOrdersNote(text: string, kind: "line" | "closed"): TemplateResult {
+/** The clock and words of a dish's or the menu's last orders; each of several parts wraps as a
+ * unit where it fits, so a narrow line breaks at a " · ". */
+export function lastOrdersNote(
+  words: string | readonly string[],
+  kind: "line" | "closed",
+): TemplateResult {
+  const parts = typeof words === "string" ? [words] : words;
   return html`<p class="last-orders-note" data-last-orders-note=${kind}>
-    <wt-icon name="clock" aria-hidden="true"></wt-icon><span>${text}</span>
+    <wt-icon name="clock" aria-hidden="true"></wt-icon
+    ><span
+      >${parts.map(
+        (part, index) =>
+          html`${index === 0 ? nothing : " · "}<span class="last-orders-part">${part}</span>`,
+      )}</span
+    >
   </p>`;
 }
 
@@ -97,11 +108,11 @@ export function lastOrdersLine(
   state: LastOrders | undefined,
   shown: readonly TillProduct[],
 ): TemplateResult | typeof nothing {
-  const text = lastOrdersLineText(
+  const parts = lastOrdersLineParts(
     state,
     shown.map((product) => product.menuItemId),
   );
-  return text === undefined ? nothing : lastOrdersNote(text, "line");
+  return parts.length === 0 ? nothing : lastOrdersNote(parts, "line");
 }
 
 export const lastOrdersNoteStyles = css`
@@ -118,9 +129,19 @@ export const lastOrdersNoteStyles = css`
     flex-shrink: 0;
   }
 
+  .last-orders-part {
+    display: inline-block;
+  }
+
   [data-last-orders-note="line"] {
     padding-block-start: var(--wt-space-2);
-    font-size: var(--wt-font-size-sm);
+    font-size: var(--wt-font-size-md);
+    font-weight: var(--wt-font-weight-normal);
+  }
+
+  [data-last-orders-note="line"] wt-icon {
+    width: var(--wt-font-size-md);
+    height: var(--wt-font-size-md);
   }
 
   [data-last-orders-note="closed"] {

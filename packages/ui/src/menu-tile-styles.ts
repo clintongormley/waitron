@@ -180,6 +180,10 @@ export const menuTileStyles: CSSResult = css`
     width: var(--wt-font-size-md);
     height: var(--wt-font-size-md);
     margin: 0;
+    color: var(--wt-color-text);
+  }
+
+  .tile[data-last-orders="stopped"] wt-icon.last-orders {
     color: var(--wt-color-text-muted);
   }
 

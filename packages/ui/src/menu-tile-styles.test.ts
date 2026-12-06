@@ -253,7 +253,7 @@ describe.each(["light", "dark"] as const)("last orders on a tile (%s)", (theme) 
     return { root, named, face, clock };
   }
 
-  it("paints the clock muted in a dish's top corner, or a section's when asked, and fades a stopped dish", async () => {
+  it("paints the clock in a dish's top corner, or a section's when asked, full ink while counting and muted once stopped, and fades a stopped dish", async () => {
     const { root, named, face, clock } = await drawLastOrders();
     const token = (property: "color" | "backgroundColor", name: string) =>
       tokenIn(root, property, `var(--wt-color-${name})`);
@@ -270,17 +270,17 @@ describe.each(["light", "dark"] as const)("last orders on a tile (%s)", (theme) 
     );
     expect(clock("Toast")).toBeNull();
     expect(getComputedStyle(face("Bravas")).color).toBe(token("color", "text"));
-    for (const [dish, border, text] of [
-      ["Bravas", "border", undefined],
-      ["Squid", "border", "text-muted"],
-      ["Prawns", "palette-blue", "text-muted"],
+    for (const [dish, border, text, clockInk] of [
+      ["Bravas", "border", undefined, "text"],
+      ["Squid", "border", "text-muted", "text-muted"],
+      ["Prawns", "palette-blue", "text-muted", "text-muted"],
     ] as const) {
       const look = getComputedStyle(face(dish));
       expect(look.backgroundColor, dish).toBe(token("backgroundColor", "surface"));
       expect(look.borderTopColor, dish).toBe(token("color", border));
       expect(look.opacity, dish).toBe("1");
       expect(face(dish).disabled, dish).toBe(false);
-      expect(getComputedStyle(clock(dish)!).color, dish).toBe(token("color", "text-muted"));
+      expect(getComputedStyle(clock(dish)!).color, dish).toBe(token("color", clockInk));
       if (text !== undefined)
         for (const part of [".name", ".price"])
           expect(getComputedStyle(named(dish).querySelector(part)!).color, dish + part).toBe(
@@ -289,6 +289,7 @@ describe.each(["light", "dark"] as const)("last orders on a tile (%s)", (theme) 
     }
     expect(named("Mains").getAttribute("data-last-orders")).toBe("clock");
     expect(clock("Mains")?.getAttribute("name")).toBe("clock");
+    expect(getComputedStyle(clock("Mains")!).color).toBe(token("color", "text"));
     expect(named("Mains").querySelector('wt-icon[name="menu-section"]')).not.toBeNull();
     expect(named("Desserts").hasAttribute("data-last-orders")).toBe(false);
     expect(clock("Desserts")).toBeNull();

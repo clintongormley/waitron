@@ -122,6 +122,29 @@ function tile(el: TillMenuBrowser, name: string): HTMLElement {
   return found;
 }
 
+function tokenIn(root: ShadowRoot, property: "fontSize" | "fontWeight", value: string) {
+  const probe = document.createElement("span");
+  probe.style[property] = value;
+  root.append(probe);
+  const out = getComputedStyle(probe)[property];
+  probe.remove();
+  return out;
+}
+
+/** The boxes of the line's words `part`, one per line they are drawn on. */
+function partBoxes(note: HTMLElement, part: string): DOMRect[] {
+  const walker = document.createTreeWalker(note, NodeFilter.SHOW_TEXT);
+  for (let node = walker.nextNode(); node !== null; node = walker.nextNode()) {
+    const at = node.textContent!.indexOf(part);
+    if (at === -1) continue;
+    const range = document.createRange();
+    range.setStart(node, at);
+    range.setEnd(node, at + part.length);
+    return [...range.getClientRects()];
+  }
+  throw new Error(`no text ${part}`);
+}
+
 const clockOf = (tile: HTMLElement) => tile.querySelector('wt-icon.last-orders[name="clock"]');
 const hiddenWords = (tile: HTMLElement) =>
   tile.querySelector(".last-orders-words")?.textContent!.replace(/\s+/g, " ").trim();
@@ -209,6 +232,32 @@ describe("the last-orders line", () => {
     );
   });
 
+  it("uses the Body text style beside a clock of the same size", async () => {
+    const { el } = await mount(lastOrders({ steak: [-1, "kitchen"], hake: [8, "bar"] }));
+    const root = el.shadowRoot!;
+    const look = getComputedStyle(line(el)!);
+    const size = tokenIn(root, "fontSize", "var(--wt-font-size-md)");
+    expect(look.fontSize).toBe(size);
+    expect(look.fontWeight).toBe(tokenIn(root, "fontWeight", "var(--wt-font-weight-normal)"));
+    const clock = line(el)!.querySelector('wt-icon[name="clock"]')!.getBoundingClientRect();
+    expect([clock.width, clock.height]).toEqual([parseFloat(size), parseFloat(size)]);
+  });
+
+  it("breaks a narrow line between its parts rather than inside one", async () => {
+    setLocale("es");
+    const { el } = await mount(
+      lastOrders({ steak: [-1, "kitchen"], stew: [-1, "grill"], hake: [8, "bar"] }),
+      320,
+    );
+    const closed = fill(es["last_orders.closed_many"], { station: "Kitchen y Grill" });
+    const counting = fill(es["last_orders.counting"], { station: "Bar", n: "8" });
+    expect(lineText(el)).toBe(`${closed} · ${counting}`);
+    const first = partBoxes(line(el)!, closed);
+    const second = partBoxes(line(el)!, counting);
+    expect(new Set(first.map((box) => box.top)).size).toBe(1);
+    expect(second[0]!.top).toBeGreaterThan(first[0]!.top);
+  });
+
   it("sits on a line of its own under the search row at phone width", async () => {
     const { el } = await mount(lastOrders({ steak: [-1, "kitchen"], hake: [8, "bar"] }), 390);
     const search = el.shadowRoot!.querySelector('[data-region="search"]')!.getBoundingClientRect();
@@ -255,6 +304,18 @@ describe("the product window of a stopped dish", () => {
     expect(gap(root.querySelector("[data-last-orders-note]")!, contains!)).toBe(
       gap(root.querySelector("[data-allergens]")!, dietary!),
     );
+  });
+
+  it("keeps the closed words bold", async () => {
+    const { el } = await mountWidget<TillProductInfo>("till-product-info", {
+      product: products[0]!,
+      closedWords: "Kitchen closed",
+    });
+    await el.updateComplete;
+    const root = el.shadowRoot!;
+    expect(
+      getComputedStyle(root.querySelector('[data-last-orders-note="closed"]')!).fontWeight,
+    ).toBe(tokenIn(root, "fontWeight", "var(--wt-font-weight-bold)"));
   });
 });
 
