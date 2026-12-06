@@ -344,7 +344,7 @@ it("Remove in the below-paid statement sends remove-discount", async () => {
   expect(removed).toEqual([{ discountId: "d1", removed: "x", counter: false }]);
 });
 
-it("says when the money must be refunded at a till", async () => {
+it("says when this device cannot refund the payment", async () => {
   const { el } = await mount({ consent: paid(), refundAtTill: true });
   expect(root(el).querySelector("[data-refund-at-till]")!.textContent).toBe(
     t("cancel_item.refund_at_till"),

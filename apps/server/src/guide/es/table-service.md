@@ -497,18 +497,16 @@ de ese plato, elige primero **Cuántos**. Después toca una respuesta:
 - **Empezado, se cobra** o **Empezado, no se cobra**, cuando la estación lo muestra empezado.
 
 **Empezado, se cobra** lo mantiene en la cuenta, y la estación deja de prepararlo. Las demás
-respuestas lo quitan de la cuenta. Una respuesta muestra su importe cuando la caja puede calcularlo.
+respuestas lo quitan de la cuenta.
 **Quitarlo de la cuenta** y **Aún no se ha empezado** envían la cancelación al momento. **Empezado,
 no se cobra** pregunta **¿Por qué?** y necesita un motivo. **Empezado, se cobra** pregunta **¿Por
 qué? (opcional)**: toca un motivo, o **Sin motivo** al final de la lista. Un motivo que necesita una
-nota te pide **Añade unas palabras** y enviarlas con el botón. Cualquier otro motivo envía la
+nota pasa a **Añade unas palabras**: escríbelas y envíalas con el botón. Cualquier otro motivo envía la
 cancelación con un toque. Quitar el cobro de un plato empezado puede requerir el PIN de un
 supervisor.
 
 **Atrás**, con el nombre del plato, vuelve a la hoja **Más** (⋮) del plato; desde **¿Por qué?**
-vuelve a las respuestas. Esc o un toque fuera de la hoja la cierra y deja el plato como estaba. Si
-los motivos no se pueden cargar, la hoja dice **No se pudieron cargar los motivos.**, con
-**Reintentar**.
+vuelve a las respuestas. Esc o un toque fuera de la hoja la cierra y deja el plato como estaba.
 
 ## Cancelar un plato de una cuenta pagada {#cancel-paid-dish}
 
@@ -521,7 +519,7 @@ sus propias respuestas. **Cuántos** llega hasta los que aún no se han servido.
 a la estación pero nadie lo ha marcado como empezado, responde primero a **¿La cocina ya lo ha
 empezado?**. Después toca **Cancelar y cobrar**, que mantiene el cobro en la cuenta, o **Cancelar y
 devolver** con el importe. Las dos preguntan **¿Por qué? (opcional)**: toca un motivo, o **Sin
-motivo**. Ninguna respuesta viene elegida. Si no puedes hacer devoluciones, alguien que pueda
+motivo**. Si no puedes hacer devoluciones, alguien que pueda
 introduce su PIN.
 
 Un plato por invitación puede volver con el último plato pagado de la cuenta: la respuesta

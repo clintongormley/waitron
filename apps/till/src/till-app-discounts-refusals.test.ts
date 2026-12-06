@@ -165,7 +165,7 @@ describe("other requests refused because a discount no longer applies say what w
     expect(review, "Back to Move dishes brings the form back").toHaveBeenCalledOnce();
   });
 
-  it("a cancel: Not cancelled, the Cancel item window closed, and Back to the bill", async () => {
+  it("a cancel: Not cancelled, the Cancel sheet closed, and Back to the bill", async () => {
     const stub = api({
       getCancellation: vi.fn().mockResolvedValue(consent()),
       cancelItem: vi.fn().mockRejectedValue(refused(menuGone, { ...menuGone, discountId: "d-2" })),
@@ -380,7 +380,7 @@ describe("dt-e 1: a cancel that would leave the bill below what has been paid of
     ]);
   });
 
-  it("a refused Remove says why inside the Cancel item window, not in the bill's banner behind it", async () => {
+  it("a refused Remove says why inside the Cancel sheet, not in the bill's banner behind it", async () => {
     const stub = partPaidApi({
       cancelItem: vi.fn().mockRejectedValue(belowPaid([listed])),
       removeDiscount: vi.fn().mockRejectedValue({ code: "working_order.out_of_date", status: 409 }),

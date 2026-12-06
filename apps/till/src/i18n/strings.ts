@@ -4036,7 +4036,7 @@ export const es: Record<StringKey, string> = {
   "cancel.reason_prompt": "Motivo de la cancelación",
   "cancel.off_bill": "Quitarlo de la cuenta",
   "cancel.started_charge": "Empezado, se cobra",
-  "cancel.started_charge_says": "Sigue en la cuenta; cocina lo para",
+  "cancel.started_charge_says": "Sigue en la cuenta; la cocina lo para",
   "cancel.started_no_charge": "Empezado, no se cobra",
   "cancel.why": "¿Por qué?",
   "cancel.why_optional": "¿Por qué? (opcional)",

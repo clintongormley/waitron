@@ -470,7 +470,7 @@ is left, choose **How many** first. Then tap one answer:
 - **Started, still charge** or **Started, don't charge**, when the station shows it started.
 
 **Started, still charge** keeps it on the bill, and the station stops making it. The other answers
-take it off the bill. An answer shows its amount where the till can work it out. **Take it off the
+take it off the bill. **Take it off the
 bill** and **Not started yet** send the cancel straight away. **Started, don't charge** asks **Why?**
 and needs a reason. **Started, still charge** asks **Why? (optional)**: tap a reason, or **No
 reason** at the end of the list. A reason that needs a note asks you to **Add a few words** and send
@@ -478,8 +478,7 @@ them with the button. Any other reason sends the cancel with one tap. Removing a
 charge may need a supervisor's PIN.
 
 **Back**, named after the dish, returns to the dish's **More** (⋮) sheet; from **Why?** it returns
-to the answers. Escape or a tap outside the sheet closes it and leaves the dish as it is. If the
-reasons cannot load, the sheet says **Could not load the reasons.**, with **Retry**.
+to the answers. Escape or a tap outside the sheet closes it and leaves the dish as it is.
 
 ## Cancel a dish on a paid bill {#cancel-paid-dish}
 
@@ -491,7 +490,7 @@ The **Cancel** sheet works as for [an unpaid dish](table-service.md#cancel-sent-
 own answers. **How many** goes up to the number not yet served. If the dish has gone to the station
 but nobody has marked it started, answer **Has the kitchen started it?** first. Then tap **Cancel,
 still charge**, which keeps the charge on the bill, or **Cancel and refund** with the amount. Both
-ask **Why? (optional)**: tap a reason, or **No reason**. Neither answer is chosen for you. If you
+ask **Why? (optional)**: tap a reason, or **No reason**. If you
 cannot give refunds yourself, someone who can enters their PIN.
 
 A dish given free can come back with the last paid dish on the bill: that dish's **Cancel and

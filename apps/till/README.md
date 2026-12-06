@@ -61,8 +61,9 @@ remove or reduce sent dishes and their extras.
 
 On a paid bill, the **Cancel** sheet offers **Cancel and refund**, and the **Cancel item** window
 **Refund**, only when this device can return an original cash or card payment that still has money
-available toward the bill. The device profile must allow that payment method. Otherwise they say
-**This device cannot refund this payment.** Cancelling the dish stops its kitchen work; returning
+available toward the bill. The device profile must allow that payment method. When such a payment
+has money left but this device's profile does not allow its method, they say **This device cannot
+refund this payment.** Cancelling the dish stops its kitchen work; returning
 money remains a separate step.
 
 The [courses and groups design](../../docs/superpowers/specs/2026-10-16-a773-courses-and-groups-design.md)

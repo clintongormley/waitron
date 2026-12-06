@@ -3879,7 +3879,7 @@ describe("till-app: service cancellation consent", () => {
         expect(
           cancelDialog(el)!.shadowRoot!.querySelector('[data-answer="cancel_item.refund"]'),
         ).toBeNull();
-        expect(cancelDialog(el)!.shadowRoot!.textContent).not.toContain("Refund it at a till");
+        expect(cancelDialog(el)!.shadowRoot!.querySelector("[data-refund-at-till]")).toBeNull();
         expect(api.refundTransaction).not.toHaveBeenCalled();
       },
     );
@@ -3900,7 +3900,7 @@ describe("till-app: service cancellation consent", () => {
       expect(
         cancelDialog(el)!.shadowRoot!.querySelector('[data-answer="cancel_item.refund"]'),
       ).not.toBeNull();
-      expect(cancelDialog(el)!.shadowRoot!.textContent).not.toContain("Refund it at a till");
+      expect(cancelDialog(el)!.shadowRoot!.querySelector("[data-refund-at-till]")).toBeNull();
     });
 
     it.each([

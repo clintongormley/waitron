@@ -25,14 +25,14 @@ export interface CancelSheetView {
   >;
   belowPaid: CancelBelowPaidView | null;
   removeBelowPaid: (event: CustomEvent<RemoveDiscountDetail>) => void;
-  /** The PIN window's cancel, back to the reasons. */
+  /** The PIN window's cancel: the sheet takes taps again on the step that sent. */
   cancelApproval: (event: Event) => void;
   /** Whether `open` is still the cancellation being shown. */
   showing: () => boolean;
 }
 
 /** Cancel… for a table's sent dish, as a step sheet where the dish's ⋮ sheet was, whose Back reopens
- * that sheet; the Counter's in its Cancel item window. Either way with today's PIN window over it. */
+ * that sheet; the Counter's in its Cancel item window. Either way with the PIN window over it. */
 export function cancelSheetView(view: CancelSheetView): TemplateResult {
   const { open, cancellation } = view;
   const refundAvailable = cancellation.cancellationRefundAvailable(open);
