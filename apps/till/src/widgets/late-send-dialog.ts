@@ -139,9 +139,10 @@ export class TillLateSendDialog extends LitElement {
         </ul>`;
   }
 
-  #byStation() {
+  /** `sections`: each station under its own heading even when it is the only one. */
+  #byStation(sections: boolean) {
     const [only, ...more] = this.stations;
-    if (only !== undefined && more.length === 0)
+    if (!sections && only !== undefined && more.length === 0)
       return html`<p>${this.#stationCheck(only)}</p>
         ${this.#dishList(only.dishes)}`;
     return this.stations.map((station, index) => {
@@ -154,7 +155,6 @@ export class TillLateSendDialog extends LitElement {
     });
   }
 
-  /** "send all" only where Send the rest can be offered: sending a New order. */
   #agreedWords(): string {
     const save = this.purpose === "save";
     const [only, ...more] = this.stations;
@@ -172,7 +172,7 @@ export class TillLateSendDialog extends LitElement {
 
   override render() {
     const zone = this.closedZone;
-    const byStation = zone === undefined && this.stations.length > 0;
+    const byStation = this.stations.length > 0;
     const heading =
       zone !== undefined
         ? fill(t("late_send.zone_closed_at"), { time: zone.closesAt, zone: zone.closedZoneName })
@@ -191,10 +191,14 @@ export class TillLateSendDialog extends LitElement {
         this.#emit("wt-late-send-cancelled");
       }}
     >
-      ${zone !== undefined && this.periodNames.length > 0 ? html`<p>${this.#heading()}</p>` : nothing}
+      ${
+        zone !== undefined && !byStation && this.periodNames.length > 0
+          ? html`<p>${this.#heading()}</p>`
+          : nothing
+      }
       ${
         byStation
-          ? this.#byStation()
+          ? this.#byStation(zone !== undefined)
           : html`${this.periodNames.length === 0 ? nothing : html`<p>${t("late_send.check")}</p>`}
             ${this.#dishList(this.dishes)}`
       }

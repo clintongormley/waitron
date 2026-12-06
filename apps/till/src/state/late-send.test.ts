@@ -3,6 +3,7 @@ import type { TillMenuOffer, TillProduct } from "../api/menu-api.js";
 import {
   endedPeriodOf,
   isLateSendManagerRefusal,
+  joinedAgreement,
   lateSendAsked,
   lateSendRefusalOf,
   refusedLines,
@@ -341,6 +342,33 @@ describe("storedLateSendAsked", () => {
         line("toast-breakfast", { workingOrderLineId: "wol-1" }),
       ]),
     ).toBeUndefined();
+  });
+});
+
+describe("joinedAgreement", () => {
+  const kitchen = { menuIds: ["lunch"], stationIds: ["st-kitchen"] };
+  const override = { personId: "p-manager", pin: "1234" };
+
+  it("keeps the stations agreed earlier in the send beside those agreed now, with only the new PIN", () => {
+    expect(
+      joinedAgreement(
+        { ...kitchen, override },
+        { menuIds: ["lunch", "dinner"], stationIds: ["st-bar", "st-kitchen"] },
+      ),
+    ).toEqual({ menuIds: ["lunch", "dinner"], stationIds: ["st-kitchen", "st-bar"] });
+    const pin = { personId: "p-other", pin: "9999" };
+    expect(
+      joinedAgreement(kitchen, { menuIds: ["lunch"], stationIds: ["st-bar"], override: pin }),
+    ).toEqual({ menuIds: ["lunch"], stationIds: ["st-kitchen", "st-bar"], override: pin });
+  });
+
+  it("names no station when the agreement now names none, and takes either side alone", () => {
+    expect(joinedAgreement(kitchen, { menuIds: ["breakfast"] })).toEqual({
+      menuIds: ["lunch", "breakfast"],
+    });
+    expect(joinedAgreement(undefined, kitchen)).toBe(kitchen);
+    expect(joinedAgreement(kitchen, undefined)).toBe(kitchen);
+    expect(joinedAgreement(undefined, undefined)).toBeUndefined();
   });
 });
 

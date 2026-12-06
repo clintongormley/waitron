@@ -42,6 +42,7 @@ import {
 import { STORED_WAY_CHANGED, BILL_LEFT_REFUSALS } from "./state/table-refusals.js";
 import {
   APPROVER_REFUSALS,
+  joinedAgreement,
   lateSendApprovalAsked,
   lateSendAsked,
   storedLateSendAsked,
@@ -4186,7 +4187,7 @@ export class TillApp extends LitElement {
         .find((node) => node instanceof HTMLElement && node.localName === "till-tender-pay") as
         HTMLElementTagNameMap["till-tender-pay"] | undefined);
     const retry = (confirmed: LateSend | undefined, zoneId = closedZoneId) =>
-      this.#onConfirmPayment(event, false, confirmed ?? lateSend, form, zoneId);
+      this.#onConfirmPayment(event, false, joinedAgreement(lateSend, confirmed), form, zoneId);
     if (customRates.askBasketRates(this.#store, this.#rates.ask, retry)) return;
     if (this.counterService?.zoneOpen !== false && this.#askLateSendAtCounter(lateSend, retry))
       return;
@@ -4403,7 +4404,7 @@ export class TillApp extends LitElement {
       return;
     }
     const retry = (confirmed: LateSend | undefined, zoneId = closedZoneId) =>
-      this.#onCollectCard(event, confirmed ?? lateSend, zoneId);
+      this.#onCollectCard(event, joinedAgreement(lateSend, confirmed), zoneId);
     if (customRates.askBasketRates(this.#store, this.#rates.ask, retry)) return;
     if (this.counterService?.zoneOpen !== false && this.#askLateSendAtCounter(lateSend, retry))
       return;
@@ -5168,7 +5169,7 @@ export class TillApp extends LitElement {
     )
       return;
     const retry = (confirmed: LateSend | undefined, zoneId = closedZoneId) =>
-      this.#onPlaceOrder(false, false, false, confirmed, zoneId);
+      this.#onPlaceOrder(false, false, false, joinedAgreement(lateSend, confirmed), zoneId);
     if (customRates.askBasketRates(this.#store, this.#rates.ask, retry)) return;
     if (this.counterService?.zoneOpen !== false && this.#askLateSendAtCounter(lateSend, retry))
       return;
@@ -6244,7 +6245,7 @@ export class TillApp extends LitElement {
   ): Promise<void> {
     if (this.parking || this.#refuseOverLimit(true)) return;
     const retry = (confirmed: LateSend | undefined, zoneId = closedZoneId) =>
-      this.#onParkOrder(event, false, confirmed, zoneId);
+      this.#onParkOrder(event, false, joinedAgreement(lateSend, confirmed), zoneId);
     if (customRates.askBasketRates(this.#store, this.#rates.ask, retry)) return;
     if (
       this.counterService?.zoneOpen !== false &&
@@ -12432,7 +12433,7 @@ export class TillApp extends LitElement {
       return;
     if (this.#refuseOverLimit()) return;
     const retry = (confirmed: LateSend | undefined, zoneId = closedZoneId) =>
-      this.#onCounterBillPay(event, false, confirmed ?? lateSend, zoneId);
+      this.#onCounterBillPay(event, false, joinedAgreement(lateSend, confirmed), zoneId);
     if (customRates.askBasketRates(this.#store, this.#rates.ask, retry)) return;
     if (this.counterService?.zoneOpen !== false && this.#askLateSendAtCounter(lateSend, retry))
       return;

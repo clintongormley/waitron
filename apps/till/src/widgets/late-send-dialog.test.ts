@@ -248,6 +248,42 @@ describe("till-late-send-dialog", () => {
       ]);
     });
 
+    it("names the closed zone above each station the late dishes ask, and agrees for them", async () => {
+      const { el } = await mount({
+        dishes,
+        periodNames: ["Lunch"],
+        stations: [
+          { ...kitchen, dishes: omelette },
+          { ...bar, dishes: steak },
+        ],
+        closedZone: { zoneId: "z-terrace", closedZoneName: "Terrace", closesAt: "22:00" },
+        purpose: "send",
+      });
+      expect(dialog(el).heading).toBe("Terrace closed at 22:00");
+      expect(groupHeadings(el)).toEqual(["Kitchen closed at 14:45", "Bar closed at 16:30"]);
+      expect(checks(el)).toEqual([
+        "Check with Kitchen before sending:",
+        "Check with Bar before sending:",
+        "Do it anyway?",
+      ]);
+      expect(rows(el)).toEqual(["2× Omelette", "1× Steak"]);
+      expect(button(el, "remove")).toBeNull();
+      expect(words(button(el, "agreed"))).toBe("Stations agreed — send all");
+    });
+
+    it("gives one station its own heading under the closed zone's", async () => {
+      const { el } = await mount({
+        dishes: omelette,
+        periodNames: ["Lunch"],
+        stations: [{ ...kitchen, dishes: omelette }],
+        closedZone: { zoneId: "z-terrace", closedZoneName: "Terrace", closesAt: "22:00" },
+        purpose: "send",
+      });
+      expect(dialog(el).heading).toBe("Terrace closed at 22:00");
+      expect(groupHeadings(el)).toEqual(["Kitchen closed at 14:45"]);
+      expect(words(button(el, "agreed"))).toBe("Kitchen agreed — send all");
+    });
+
     it.each([
       ["one station", [{ ...kitchen, dishes }], "Kitchen agreed — save"],
       [

@@ -232,6 +232,37 @@ export function withoutOverride({ menuIds, stationIds }: LateSend): LateSend {
   return stationIds === undefined ? { menuIds } : { menuIds, stationIds };
 }
 
+/**
+ * `agreed` with the menus and stations `sent` already agreed for the same send, so a retry after the
+ * box names another station still covers the stations the till's own marks asked. A manager's PIN
+ * is `agreed`'s alone: it approved that agreement. When `agreed` names no station, neither does the
+ * result.
+ */
+export function joinedAgreement(
+  sent: LateSend | undefined,
+  agreed: LateSend | undefined,
+): LateSend | undefined {
+  if (sent === undefined || agreed === undefined) return agreed ?? sent;
+  const { stationIds, ...rest } = agreed;
+  return {
+    ...rest,
+    menuIds: [...new Set([...sent.menuIds, ...agreed.menuIds])],
+    ...(stationIds === undefined
+      ? {}
+      : { stationIds: [...new Set([...(sent.stationIds ?? []), ...stationIds])] }),
+  };
+}
+
+export function endedPeriodEquals(a: EndedPeriod | undefined, b: EndedPeriod | undefined): boolean {
+  return (
+    a?.menuId === b?.menuId &&
+    a?.periodName === b?.periodName &&
+    a?.station === b?.station &&
+    a?.stationId === b?.stationId &&
+    a?.stoppedAt === b?.stoppedAt
+  );
+}
+
 /** A send refused because confirming it needs a manager's PIN. */
 export function isLateSendManagerRefusal(error: unknown): boolean {
   return (

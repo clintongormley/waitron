@@ -4,6 +4,7 @@ import type { EndedPeriod } from "../state/late-send.js";
 import type { OrderLine } from "../state/working-order.js";
 import {
   askedPrompt,
+  closedZonePrompt,
   showMarkedLateSend,
   withRest,
   type LateSendPrompt,
@@ -113,6 +114,47 @@ describe("askedPrompt", () => {
     expect(prompt.stations).toBeUndefined();
     await prompt.agree();
     expect(retry).toHaveBeenCalledWith({ menuIds: ["m-lunch"] });
+  });
+});
+
+describe("closedZonePrompt", () => {
+  const zone = { zoneId: "z-terrace", closedZoneName: "Terrace", closesAt: "22:00" };
+  const lateSend = { menus: [lunch] as const, menuItemIds: ["mi-steak"] };
+  const kitchenStation = {
+    stationId: "st-kitchen",
+    name: "Kitchen",
+    stoppedAt: "2026-12-06T13:45:00.000Z",
+    menuItemIds: ["mi-steak"],
+  };
+
+  it("lists the late dish under the station the combined refusal names, and agrees for it with the zone", async () => {
+    const retry = vi.fn();
+    const prompt = closedZonePrompt(
+      { ...zone, lateSend: { ...lateSend, stations: [kitchenStation] } },
+      [steak, coffee],
+      "send",
+      retry,
+    );
+    expect(prompt.closedZone?.zoneId).toBe("z-terrace");
+    expect(shown(prompt)).toEqual([
+      {
+        stationId: "st-kitchen",
+        name: "Kitchen",
+        stoppedAt: Date.parse(kitchenStation.stoppedAt),
+        dishes: ["Steak"],
+      },
+    ]);
+    await prompt.agree();
+    expect(retry).toHaveBeenCalledWith({ menuIds: ["m-lunch"], stationIds: ["st-kitchen"] });
+  });
+
+  it("agrees for the menus alone when the combined refusal names no station, and for nothing with no late dish", async () => {
+    const retry = vi.fn();
+    const prompt = closedZonePrompt({ ...zone, lateSend }, [steak], "send", retry);
+    expect(prompt.stations).toBeUndefined();
+    await prompt.agree();
+    await closedZonePrompt(zone, [steak], "send", retry).agree();
+    expect(retry.mock.calls).toEqual([[{ menuIds: ["m-lunch"] }], [undefined]]);
   });
 });
 

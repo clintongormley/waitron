@@ -177,13 +177,15 @@ export function closedZonePrompt(
   cancel?: () => void,
 ): LateSendPrompt {
   const late = zone.lateSend;
+  const listed = late === undefined ? [] : refusedLines(lines, late);
   return {
     ...lateSendPrompt(
-      late === undefined ? [] : refusedLines(lines, late),
+      listed,
       late?.menus ?? [],
       purpose,
       (confirmed) => retry(late === undefined ? undefined : confirmed),
       () => undefined,
+      late?.stations === undefined ? [] : refusedByStation(listed, late.stations),
     ),
     closedZone: zone,
     cancel,

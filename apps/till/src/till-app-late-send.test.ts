@@ -638,6 +638,57 @@ describe("a table's send into a closed zone", () => {
       }),
     ]);
   });
+  it("asks the station the combined refusal names, and confirms it beside the zone", async () => {
+    const { departmentId, menus, menuItemIds, needsManager } = BREAKFAST_ENDED;
+    const stoppedAt = "2026-12-06T13:45:00.000Z";
+    const el = await lateTable({
+      submitDraft: vi.fn(drafts.submitDraft).mockRejectedValueOnce({
+        code: "service_zone.closed",
+        status: 409,
+        zoneId: "zone-dining-room",
+        closedZoneName: "Terrace",
+        closesAt: "22:00",
+        lateSend: {
+          departmentId,
+          menus: menus.map(({ menuId, periodName }) => ({
+            menuId,
+            closedMenuPeriodName: periodName,
+          })),
+          menuItemIds,
+          needsManager,
+          stations: [{ stationId: "st-kitchen", name: "Kitchen", stoppedAt, menuItemIds }],
+        },
+      }),
+    });
+    current = { ...current, service: { ...current.service, zoneOpen: false } };
+    await poll(el);
+
+    await act(el, "send-all");
+
+    expect(heading(el)).toBe("Terrace closed at 22:00");
+    const sections = [...windowOf(el)!.shadowRoot!.querySelectorAll("section")].map((section) => ({
+      heading: section.querySelector("h3")?.textContent?.trim(),
+      dishes: [...section.querySelectorAll("li")].map((li) => li.textContent?.trim()),
+    }));
+    expect(sections).toEqual([
+      {
+        heading: fill(t("late_send.station_closed_at"), {
+          station: "Kitchen",
+          time: clockTime(Date.parse(stoppedAt)),
+        }),
+        dishes: ["1× Omelette"],
+      },
+    ]);
+
+    await choose(el, "data-late-agreed");
+
+    expect(windowOf(el)).toBeNull();
+    expect(submissions()[1]).toMatchObject({
+      submissionId: submissions()[0]!.submissionId,
+      closedZoneId: "zone-dining-room",
+      lateSend: { menuIds: [BREAKFAST_MENU.id], stationIds: ["st-kitchen"] },
+    });
+  });
   it("keeps the period answer when the later question names only the zone", async () => {
     const el = await lateTable({
       submitDraft: vi.fn(drafts.submitDraft).mockRejectedValueOnce({
@@ -712,7 +763,7 @@ describe("a table's send from the refusal", () => {
     expect(submissions().map((each) => each.lateSend)).toEqual([
       undefined,
       { menuIds: [BREAKFAST_MENU.id] },
-      { menuIds: ["brunch"] },
+      { menuIds: [BREAKFAST_MENU.id, "brunch"] },
     ]);
   });
 
@@ -3348,5 +3399,74 @@ describe("a dish whose station has stopped taking orders", () => {
     expect(stations()).toEqual([undefined]);
 
     await vi.waitFor(() => expect(stations()).toEqual(["Kitchen"]), { timeout: 4_000 });
+  });
+
+  /** The box's refusal of `dish` of `of`, naming Bar where the till's read named Kitchen. */
+  const barRefusal = (of: Menu, dish: string) => ({
+    ...refusal([{ menuId: of.id, periodName: of.name }], [offerId(of, dish)]),
+    stations: [
+      {
+        stationId: "st-bar",
+        name: "Bar",
+        stoppedAt: new Date().toISOString(),
+        menuItemIds: [offerId(of, dish)],
+      },
+    ],
+  });
+
+  it("sends once the box names another station, keeping the till's agreed station, without asking it again", async () => {
+    const { el, openTable } = await withSteakStopped();
+    store = (await openTable()).store;
+    store.addProduct(menuOfferToTillProduct(offer(LUNCH, "Steak"), "v1"), "1");
+    await flush(el);
+    api.submitDraft!.mockRejectedValueOnce(barRefusal(LUNCH, "Steak"));
+
+    await act(el, "send-all");
+    await choose(el, "data-late-agreed");
+    expect(heading(el)).toMatch(/^Bar closed at /);
+    await choose(el, "data-late-agreed");
+
+    expect({
+      prompt: windowOf(el) === null ? null : heading(el),
+      lateSends: submissions().map((each) => each.lateSend),
+    }).toEqual({
+      prompt: null,
+      lateSends: [
+        { menuIds: [LUNCH.id], stationIds: ["st-kitchen"] },
+        { menuIds: [LUNCH.id], stationIds: ["st-kitchen", "st-bar"] },
+      ],
+    });
+  });
+
+  it("pays at the Counter once the box names another station, without asking the till's again", async () => {
+    const recordSale = vi
+      .fn()
+      .mockRejectedValueOnce(barRefusal(BREAKFAST_MENU, "Omelette"))
+      .mockResolvedValue(saleResult);
+    const el = await counterBasket(
+      { lastOrders: stopping(BREAKFAST_MENU, "Omelette", -60_000), recordSale },
+      { products: ["Omelette"] },
+    );
+    await vi.waitFor(() =>
+      expect(counterScreen(el).store.lines.map((line) => line.endedPeriod?.station)).toEqual([
+        "Kitchen",
+      ]),
+    );
+    emit(counterScreen(el), "confirm-payment", CASH);
+    await flush(el, 6);
+
+    await choose(el, "data-late-agreed");
+    await choose(el, "data-late-agreed");
+
+    expect({
+      prompt: windowOf(el) === null ? null : heading(el),
+      lateSends: recordSale.mock.calls.map((call) => call[10]),
+    }).toEqual({
+      prompt: null,
+      lateSends: [
+        { menuIds: [BREAKFAST_MENU.id], stationIds: ["st-kitchen"] },
+        { menuIds: [BREAKFAST_MENU.id], stationIds: ["st-kitchen", "st-bar"] },
+      ],
+    });
   });
 });

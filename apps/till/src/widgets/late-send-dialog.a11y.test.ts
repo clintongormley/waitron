@@ -67,6 +67,32 @@ describe.each(["light", "dark"] as const)(
   },
 );
 
+describe.each(["light", "dark"] as const)(
+  "till-late-send-dialog in a closed zone by station a11y (%s theme)",
+  (theme) => {
+    it.each([
+      ["one station", stations.slice(0, 1)],
+      ["two stations", stations],
+    ])("has no violations with %s", async (_state, shown) => {
+      setLocale("es-ES");
+      const { host, el } = await mountWidget<TillLateSendDialog>(
+        "till-late-send-dialog",
+        {
+          dishes,
+          periodNames: ["Lunch"],
+          stations: shown,
+          closedZone: { zoneId: "z-terrace", closedZoneName: "Terraza", closesAt: "22:00" },
+          purpose: "send",
+        },
+        theme,
+      );
+      await new Promise((resolve) => setTimeout(resolve, 0));
+      expect(el.shadowRoot!.querySelectorAll("section h3")).toHaveLength(shown.length);
+      await expectNoA11yViolations(host);
+    });
+  },
+);
+
 describe("till-late-send-dialog's stations for a screen reader", () => {
   it("labels each station's list with its own heading", async () => {
     const { el } = await mountWidget<TillLateSendDialog>("till-late-send-dialog", {

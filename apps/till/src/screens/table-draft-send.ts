@@ -30,6 +30,7 @@ import {
 import type { TablesRead } from "../state/floor-table-opening.js";
 import {
   closedZoneQuestionOf,
+  joinedAgreement,
   lateSendApprovalAsked,
   lateSendAsked,
   type LateSendAsked,
@@ -338,7 +339,7 @@ export class TableDraftSend {
       const confirmation = { zoneId: closedZone.zoneId, submissionId };
       this.host.presentLateSend(
         closedZonePrompt(closedZone, sent, "send", (confirmed) =>
-          this.#sendDraft(detail, confirmed ?? lateSend, carried, confirmation),
+          this.#sendDraft(detail, joinedAgreement(lateSend, confirmed), carried, confirmation),
         ),
       );
       return;
@@ -349,7 +350,8 @@ export class TableDraftSend {
         askedPrompt(
           asked,
           "send",
-          (confirmed) => this.#sendDraft(detail, confirmed, carried, closed),
+          (confirmed) =>
+            this.#sendDraft(detail, joinedAgreement(lateSend, confirmed), carried, closed),
           (listed) => this.host.removeDraftLines(store, listed),
         ),
         { ...detail, groups, sent },
