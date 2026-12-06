@@ -62,8 +62,7 @@ export interface BillRefundView {
 
 export interface BillPaymentView extends OutsideCardDetails {
   externalRef?: string;
-  /** It paid an advance, whose own sale is `saleId`; `left` and `tipLeft` are what Correct
-   * invoice on that ticket has not given back. */
+  /** It paid an advance, whose own sale is `saleId`. */
   hasTicket?: true;
   saleId?: string;
   /** Once the advance's receipt was made a full invoice: that invoice's sale, which `ticket`

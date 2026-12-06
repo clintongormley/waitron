@@ -1,7 +1,15 @@
 import { randomUUID } from "node:crypto";
-import { asc, eq, inArray } from "drizzle-orm";
+import { asc, eq, inArray, sql } from "drizzle-orm";
 import { describe, expect, it } from "vitest";
-import { incidents, invoiceCorrections, refunds, saleLines, sales, tenders } from "@waitron/db";
+import {
+  incidents,
+  invoiceCorrections,
+  refunds,
+  saleLines,
+  sales,
+  tenders,
+  workingOrders,
+} from "@waitron/db";
 import { filedInvoiceOf, filedInvoicesOf } from "@waitron/fiscal-verifactu/test/invoice-records.js";
 import { listAdjustmentReasons } from "@waitron/adjustments";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
@@ -18,6 +26,7 @@ import {
 } from "./testing/advance-bills.js";
 import { inTx, send } from "./testing/bill-venue.js";
 import { adminSessionOf, fileBackOut, fileCorrectiveOf } from "./testing/invoice-correction.js";
+import * as afterPrint from "./testing/split-after-print-fixture.js";
 import { testTradingAdmission } from "./testing/trading-admission.js";
 
 // Give money back on the table's ticket that took a deposit off (A1885 Route A plan, §1's example
@@ -31,6 +40,9 @@ useVenueDb({
   timeoutMs: 60_000,
   setup: async (db) => {
     advanceVenue = await provisionAdvanceVenue(db);
+    // Print the bill prints on the till's receipt printer, which the venue's till profile allows.
+    db.run(sql`update device_profiles set capabilities = json_insert(capabilities, '$[#]', 'print-receipt')
+      where name = 'Counter till'`);
   },
 });
 
@@ -707,6 +719,90 @@ describe("Filing a correction of the table's ticket that gave a deposit's money 
     expect(shown).toMatchObject({ received: "61.50", outstanding: "0.00", overpaid: "0.00" });
     expect(shown.payments.find((payment) => payment.saleId === advanceId)).toMatchObject({
       left: "22.00",
+    });
+  });
+
+  it("a second give-back after the back-out leaves what one deposit's cash gave back counted until its correction files", async () => {
+    const { saleId, depositIds } = await tableWith(
+      [
+        ["cash", "11.00"],
+        ["card", "11.00"],
+      ],
+      [["cash", "49.50"]],
+    );
+    await giveBack(saleId, "55.00");
+    expect((await correctionsOf(saleId)).map((row) => row.state)).toEqual(["filed"]);
+
+    await giveBack(saleId, "10.00");
+
+    expect((await correctionsOf(saleId)).map((row) => row.state)).toEqual(["filed", "open"]);
+    expect(await refundsOf(depositIds[0]!)).toEqual([
+      { appliedAmount: 550, state: "completed" },
+      { appliedAmount: 550, state: "completed" },
+    ]);
+    const shown = await payWindowOf(saleId);
+    expect(shown).toMatchObject({ total: "16.50", received: "16.50", outstanding: "0.00" });
+    expect(shown.payments.find((payment) => payment.saleId === depositIds[0])).toMatchObject({
+      left: "5.50",
+    });
+  });
+
+  it("money Refund a payment gave back from the deposit while its printed ticket was left unpaid stays in the deposit's left after the back-out, and is given back once", async () => {
+    const billId = await seated("Burger", "Salad", "Bottle of wine", "Bottle of wine");
+    const advanceId = await advance(billId, "22.00");
+    const [bill] = await inTx(venue(), (tx) =>
+      tx
+        .select({ partyId: workingOrders.partyId })
+        .from(workingOrders)
+        .where(eq(workingOrders.id, billId)),
+    );
+    const partyId = bill!.partyId!;
+    await afterPrint.printed(venue(), { partyId, tabId: billId });
+    const departed = await send(
+      venue().app,
+      venue().cookie,
+      "POST",
+      `/api/parties/${partyId}/unpaid-departure`,
+      {
+        billId,
+        expectedPartyRevision: afterPrint.revisionOf(venue(), partyId),
+        reason: "Left without paying",
+        override: override(),
+      },
+    );
+    expect(departed.status, JSON.stringify(departed.json)).toBe(200);
+    const plain = await send(
+      venue().app,
+      venue().cookie,
+      "POST",
+      `/api/transactions/${advanceId}/refunds`,
+      {
+        submissionId: randomUUID(),
+        tenderId: await tenderOf(advanceId),
+        appliedAmount: "5.00",
+        tipAmount: "0.00",
+        reason: "Paid too much",
+        override: override(),
+      },
+    );
+    expect(plain.status, JSON.stringify(plain.json)).toBe(200);
+    expect((await cash(billId, "49.50")).status).toBe(200);
+    const saleId = await restId(billId);
+
+    await giveBack(saleId, "55.00");
+
+    expect((await correctionsOf(saleId)).map((row) => row.state)).toEqual(["filed"]);
+    expect(
+      (await refundsOf(advanceId)).sort((one, other) => one.appliedAmount - other.appliedAmount),
+    ).toEqual([
+      { appliedAmount: 500, state: "completed" },
+      { appliedAmount: 550, state: "completed" },
+    ]);
+    const shown = await payWindowOf(saleId);
+    expect(shown).toMatchObject({ total: "16.50", received: "16.50", outstanding: "0.00" });
+    expect(shown.payments.find((payment) => payment.saleId === advanceId)).toMatchObject({
+      left: "16.50",
+      givenBack: "5.00",
     });
   });
 

@@ -77,24 +77,6 @@ export async function correctionPaymentSales(
   return [...own, ...advances];
 }
 
-/** Of the advances `advanceIds`, those the invoice that took each off has backed out
- * ({@link correctionPaymentSales}: its filed correctives reverse the advance's deduction line). */
-export async function backedOutAdvances(
-  tx: Transaction,
-  advanceIds: readonly string[],
-): Promise<Set<string>> {
-  const backedOut = new Set<string>();
-  if (advanceIds.length === 0) return backedOut;
-  const tickets = new Set(
-    [...(await advancesTakenOff(tx, advanceIds)).values()].map((by) => by.saleId),
-  );
-  for (const ticket of tickets)
-    for (const sale of await correctionPaymentSales(tx, ticket))
-      if (sale.advance?.standing === false && advanceIds.includes(sale.saleId))
-        backedOut.add(sale.saleId);
-  return backedOut;
-}
-
 /**
  * Whether the advance `line` takes off no longer stands at it: what the advance stands at
  * (`standsAtCents`, read from the invoice a correction of it is filed against) is not the line's
