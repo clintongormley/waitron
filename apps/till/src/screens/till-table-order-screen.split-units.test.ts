@@ -254,6 +254,19 @@ it("reveals a folded portion's warning and holds the group open", async () => {
   expect(basket.shadowRoot!.querySelector('[data-draft-row="1"] .not-offered')).toBeVisible();
 });
 
+it("keeps the destination folded when the most recently added dish moves there", async () => {
+  const { el, draft } = await expandedUnits();
+  await userEvent.click(fold(el)!);
+  draft.addMerging(beer, "1");
+  draft.setLinePlaces([3], { kind: "new", slot: 1 });
+  await el.updateComplete;
+  expect(fold(el)?.getAttribute("aria-expanded")).toBe("false");
+  draft.setLinePlaces([3], { kind: "fire" });
+  await el.updateComplete;
+  expect(fold(el)?.querySelector(".row-qty")?.textContent?.trim()).toBe("4");
+  expect(fold(el)?.getAttribute("aria-expanded")).toBe("false");
+});
+
 it("starts a fresh read of separate saved portions folded", async () => {
   const { el, draft } = await expandedUnits();
   draft.loadFrom(

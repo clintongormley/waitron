@@ -206,7 +206,7 @@ export class WorkingOrderStore {
     return this.#lines.length;
   }
 
-  /** The line the latest add made or grew, while that line is still in the order. */
+  /** The latest addition's line, while it remains where it was added. */
   get lastAdded(): OrderLine | undefined {
     const line = this.#lastAdded;
     return line !== undefined && this.#lines.includes(line) ? line : undefined;
@@ -677,7 +677,10 @@ export class WorkingOrderStore {
     const lines = indexes.flatMap((index) => this.#lines[index] ?? []);
     if (lines.length === 0) return;
     if (shift !== undefined) this.#shiftSlots(shift.from);
-    this.#leaveFamilies(lines.filter((line) => !samePlace(line.place, place)));
+    const moving = lines.filter((line) => !samePlace(line.place, place));
+    this.#leaveFamilies(moving);
+    if (this.#lastAdded !== undefined && moving.includes(this.#lastAdded))
+      this.#lastAdded = undefined;
     for (const line of lines) line.place = { ...place };
     this.#changedLines();
   }
