@@ -247,16 +247,30 @@ export class AdjustmentReportScreen extends LitElement {
         margin-block-start: var(--wt-space-6);
       }
       .breakdowns h2[slot="toolbar-start"] {
-        margin: 0;
+        align-self: end;
+        margin: 0 0 var(--wt-space-1);
+      }
+      .breakdowns wt-data-table::part(toolbar) {
+        margin-block-end: var(--wt-space-1);
       }
       .breakdowns wt-data-table::part(column-count),
       .breakdowns wt-data-table::part(column-reduction),
       .breakdowns wt-data-table::part(column-cancelled) {
         text-wrap: wrap;
       }
-      @container (max-width: 440px) {
-        .breakdowns wt-data-table {
-          --wt-table-cell-padding-inline: var(--wt-space-1);
+      @container (min-width: 800px) {
+        .wide wt-data-table::part(column-count),
+        .wide wt-data-table::part(column-reduction),
+        .wide wt-data-table::part(column-cancelled) {
+          inline-size: 14%;
+        }
+        .wide wt-data-table::part(column-requestedBy) {
+          padding-inline-start: calc(
+            var(--wt-table-cell-padding-inline, var(--wt-space-3)) + var(--wt-space-4)
+          );
+        }
+        .wide wt-data-table::part(requested-by) {
+          margin-inline-start: var(--wt-space-4);
         }
       }
       wt-combobox[name="reason"] {
@@ -1040,7 +1054,10 @@ export class AdjustmentReportScreen extends LitElement {
                   key: "requestedBy",
                   label: t("adjustment_report.entries.requested_by"),
                   choosable: "shown",
-                  cell: ({ tally }) => peopleCell(tally.requesters, tally.guestRequests),
+                  cell: ({ tally }) =>
+                    html`<div part="requested-by">
+                      ${peopleCell(tally.requesters, tally.guestRequests)}
+                    </div>`,
                 },
                 {
                   key: "approvedBy",

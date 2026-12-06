@@ -251,10 +251,9 @@ describe("the adjustment report", () => {
 
   /** The people a By reason cell lists, one per line. */
   function peopleIn(el: AdjustmentReportScreen, reasonRow: number, column: number): string[] {
-    const cell = part(el, "by-reason")!
-      .shadowRoot!.querySelectorAll("tbody tr")
-      [reasonRow]!.querySelectorAll("th, td")[column]!;
-    return [...cell.querySelectorAll("div")].map((line) => text(line));
+    const table = part(el, "by-reason")!.shadowRoot!;
+    const row = table.querySelectorAll<HTMLTableRowElement>("tbody tr")[reasonRow]!;
+    return row.cells[column]!.innerText.trim().split("\n");
   }
 
   it("lists a reason's guest requests after its people, and a person the directory no longer holds as unknown", async () => {
@@ -503,10 +502,19 @@ describe("the adjustment report", () => {
         for (const name of ["by-action", "by-stage", "by-reason"]) {
           const table = part(el, name)!.shadowRoot!;
           const box = table.querySelector<HTMLElement>('[role="region"]')!;
-          const lastFigure = table.querySelector("tfoot td:nth-child(4)")!.getBoundingClientRect();
-          expect(lastFigure.right, name).toBeLessThanOrEqual(
+          const firstLabel = table.querySelector("tbody th[scope=row]")!;
+          const lastFigure = table.querySelector("tfoot td:nth-child(4)")!;
+          expect(lastFigure.getBoundingClientRect().right, name).toBeLessThanOrEqual(
             box.getBoundingClientRect().right + 0.5,
           );
+          expect(
+            parseFloat(getComputedStyle(firstLabel).paddingInlineStart),
+            name,
+          ).toBeGreaterThanOrEqual(12);
+          expect(
+            parseFloat(getComputedStyle(lastFigure).paddingInlineEnd),
+            name,
+          ).toBeGreaterThanOrEqual(12);
         }
       });
     },
@@ -519,17 +527,42 @@ describe("the adjustment report", () => {
         const el = await mount(fakeApi());
         for (const name of ["by-action", "by-stage", "by-reason"]) {
           const heading = part(el, `${name}-heading`)!.getBoundingClientRect();
-          const chooser = part(el, name)!
-            .shadowRoot!.querySelector(".columns-trigger")!
-            .getBoundingClientRect();
-          expect((heading.top + heading.bottom) / 2, name).toBeCloseTo(
-            (chooser.top + chooser.bottom) / 2,
-            0,
-          );
+          const table = part(el, name)!.shadowRoot!;
+          const chooser = table.querySelector(".columns-trigger")!.getBoundingClientRect();
+          const card = table.querySelector('[role="region"]')!.getBoundingClientRect();
+          expect(chooser.top, name).toBeLessThan(heading.top);
+          expect(chooser.bottom, name).toBeGreaterThanOrEqual(heading.bottom);
+          expect(card.top - heading.bottom, name).toBeLessThanOrEqual(12);
         }
       });
     },
   );
+
+  it("gives By reason's desktop figures similar spacing and separates them from the people", async () => {
+    await atWidth(1440, async () => {
+      const el = await mount(fakeApi());
+      const card = part(el, "by-reason")!;
+      const table = card.shadowRoot!;
+      const cells = table.querySelector("tbody tr")!.children;
+      const boxes = [...cells].map((cell) => cell.getBoundingClientRect());
+      const countToReduction = boxes[2]!.right - boxes[1]!.right;
+      const reductionToCancelled = boxes[3]!.right - boxes[2]!.right;
+      expect(Math.abs(countToReduction - reductionToCancelled)).toBeLessThanOrEqual(1);
+      const requestedBy = document.createRange();
+      requestedBy.selectNodeContents(cells[4]!);
+      const cancelledContentRight =
+        boxes[3]!.right - parseFloat(getComputedStyle(cells[3]!).paddingInlineEnd);
+      expect(
+        requestedBy.getBoundingClientRect().left - cancelledContentRight,
+      ).toBeGreaterThanOrEqual(36);
+      card.style.setProperty("--wt-table-cell-padding-inline", "var(--wt-space-2)");
+      const heading = table.querySelector('[part="column-heading-requestedBy"]')!;
+      expect(heading.getBoundingClientRect().left).toBeCloseTo(
+        requestedBy.getBoundingClientRect().left,
+        0,
+      );
+    });
+  });
 });
 
 describe("the range", () => {
