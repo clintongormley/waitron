@@ -170,6 +170,7 @@ export class TillBillPayDialog extends LitElement {
   @property({ attribute: false }) taken: PayTaken | null = null;
   @property({ attribute: false }) refunded: RefundNotice | null = null;
   @property({ type: Boolean }) showsRefundAcknowledgment = false;
+  @property({ type: Boolean }) paymentsOnly = false;
   @property({ type: Boolean }) busy = false;
   @property({ attribute: false }) readerPaymentInFlight = false;
   @property({ type: Boolean }) sumUpConnected = false;
@@ -989,6 +990,7 @@ export class TillBillPayDialog extends LitElement {
   get #opening(): boolean {
     return (
       this.quiet &&
+      !this.paymentsOnly &&
       overpaidOf(this.balance) === null &&
       !this.showsRefundAcknowledgment &&
       !this.scanning &&
@@ -1101,20 +1103,24 @@ export class TillBillPayDialog extends LitElement {
   }
 
   override render() {
-    const panel = this.#splitScreen() ?? this.#paidScreen() ?? this.#cardWaiting();
+    const panel = this.paymentsOnly
+      ? null
+      : (this.#splitScreen() ?? this.#paidScreen() ?? this.#cardWaiting());
     const opening = this.#opening || panel !== null || (this.#cashPressed && this.busy);
     const view = opening
       ? undefined
       : this.showsRefundAcknowledgment
         ? { body: html`<slot name="refund-acknowledgment"></slot>`, actions: nothing }
-        : this.scanning
-          ? payScanView(
-              this,
-              () => this.#backFromScan(),
-              this.handheld ? this.notice : null,
-              () => this.#finishScan(),
-            )
-          : this.#body();
+        : this.paymentsOnly
+          ? this.#paymentsView()
+          : this.scanning
+            ? payScanView(
+                this,
+                () => this.#backFromScan(),
+                this.handheld ? this.notice : null,
+                () => this.#finishScan(),
+              )
+            : this.#body();
     return html`<wt-dialog
       ${trackDialog()}
       .panelInset=${this.panelInset}
@@ -1600,7 +1606,7 @@ export class TillBillPayDialog extends LitElement {
   }
 
   get canTrackRefundAcknowledgment(): boolean {
-    if (this.confirmationLocked || this.nextOffered) return false;
+    if (this.paymentsOnly || this.confirmationLocked || this.nextOffered) return false;
     return !this.preview || !!this.qrHistory || !!this.#tenderChild();
   }
 
@@ -1824,7 +1830,19 @@ export class TillBillPayDialog extends LitElement {
         };
   }
 
+  #paymentsView(): SheetView {
+    return {
+      body: this.#payments(),
+      actions: html`<wt-form-actions slot="footer" .error=${this.#bottomMessage(new Map())}>
+        <wt-button variant="secondary" @click=${() => this.#requestClose()}
+          >${t("bill_pay.close")}</wt-button
+        >
+      </wt-form-actions>`,
+    };
+  }
+
   #heading(): string {
+    if (this.paymentsOnly) return t("bill_pay.payments");
     if (!this.handheld) return t("bill_pay.title");
     return this.tableName === ""
       ? t("action.pay")
@@ -1898,6 +1916,7 @@ export class TillBillPayDialog extends LitElement {
   #payments(): TemplateResult | typeof nothing {
     return paymentsList({
       balance: this.balance,
+      showHeading: !this.paymentsOnly,
       busy: this.busy,
       pendingShown: this.handheld && this.taken?.pending !== undefined,
       emit: (type, detail) => this.#emit(type, detail),

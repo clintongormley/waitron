@@ -651,10 +651,10 @@ describe("till-table-order-screen: a bill paid elsewhere or paid too much", () =
     expect(el.shadowRoot!.querySelector("[data-keep-as-tip]")).toBeNull();
   });
 
-  it("Give back asks for the excess to be refunded", async () => {
+  it("Refund on the bill asks to open the direct refund for its excess", async () => {
     const el = await mountScreen({ bills: [overpaidBill], billBalance: overpaidBalance });
     const seen: CustomEvent[] = [];
-    el.addEventListener("refund-excess", (event) => seen.push(event as CustomEvent));
+    el.addEventListener("table-give-back", (event) => seen.push(event as CustomEvent));
 
     await press(el, "[data-give-back]");
 

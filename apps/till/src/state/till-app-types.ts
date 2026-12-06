@@ -6,6 +6,7 @@ import type { BillEditExpected } from "../api/order-types.js";
 import type {
   AdjustmentReason,
   AllocationPreview,
+  BillBalance,
   BillPaymentView,
   ShownInvoice,
   Tender,
@@ -235,11 +236,10 @@ export interface DeferredSend {
   live: () => boolean;
 }
 
-/** A refund of one payment, opened from the bill payment dialog `payId`: what was asked, and
- * whether staff are to give a card back on its terminal first. */
 export interface BillRefunding extends PayingOrder {
   id: number;
-  payId: number;
+  payId?: number;
+  live?: { balance: BillBalance; current: () => boolean };
   payment: BillPaymentView;
   /** An amount to offer as the part given back: the excess a refused move named. */
   suggested: string | null;

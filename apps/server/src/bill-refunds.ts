@@ -25,7 +25,7 @@ import { withIssuanceTransaction } from "@waitron/core";
 import { findSubmission, requireRefundableBill } from "./bill-payments.js";
 import { issueIfFullyPaid } from "./bill-payment-settlement.js";
 import { readBillBalance, toRefundView } from "./bill-balance.js";
-import { readOnePaymentMoney, stillOwedOnIssuedBill } from "./bill-payment-rows.js";
+import { readBillExcess, readOnePaymentMoney, stillOwedOnIssuedBill } from "./bill-payment-rows.js";
 import { overpaidBy } from "./bill-payment-money.js";
 import type { BillBalance, BillRefundView } from "./bill-balance.js";
 import {
@@ -50,6 +50,7 @@ import { enqueueRefundDrawer } from "./receipt-print.js";
 import type { TenderKind } from "./device-session.js";
 import type { DeviceRequestConfig, TradingContext } from "./trading-context.js";
 import { fingerprint } from "./parties.js";
+import { OVERPAID_REFUND_REASON } from "./i18n/bill-refund.js";
 import {
   refusePaymentInFlight,
   refusePendingPartPayment,
@@ -64,6 +65,7 @@ export interface BillRefundRequest {
   appliedAmount: string;
   tipAmount: string;
   reason: string;
+  overpaid?: true;
   /** The PIN of a person holding the permission the refund needs, for an operator who lacks it; a
    * confirmed standalone-terminal refund that needs `sale.refund` requires one even from an
    * operator who holds it. */
@@ -123,6 +125,7 @@ export function refundFingerprint(
   reason: string,
   manualConfirmed = false,
   cashInstead = false,
+  overpaid = false,
 ): string {
   return fingerprint({
     paymentId,
@@ -131,6 +134,7 @@ export function refundFingerprint(
     reason,
     ...(manualConfirmed ? { manualConfirmed: true } : {}),
     ...(cashInstead ? { cashInstead: true } : {}),
+    ...(overpaid ? { overpaid: true } : {}),
   });
 }
 
@@ -249,6 +253,7 @@ export async function refundBillPayment(
             req.reason,
             provided?.provider === MANUAL_PROVIDER && req.manualConfirmed === true,
             cashInstead,
+            req.overpaid,
           );
           const earlier = await findSubmission(tx, workingOrderId, req.submissionId);
           const dayCloseExtra =
@@ -304,6 +309,15 @@ export async function refundBillPayment(
             await refusePendingPartPayment(tx, [workingOrderId], "any");
           } else {
             await refusePaymentInFlight(tx, [workingOrderId]);
+          }
+
+          if (req.overpaid) {
+            const excess = dayCloseExtra ?? (await readBillExcess(tx, workingOrderId)).excess;
+            if (excess === undefined || applied > decimalToCents(excess))
+              throw new AppError("bill.overpaid_changed", {
+                workingOrderId,
+                overpaid: money(excess ?? ZERO),
+              });
           }
 
           const held = await readOnePaymentMoney(tx, payment);
@@ -366,7 +380,9 @@ export async function refundBillPayment(
             fingerprint: print,
             appliedAmount: applied,
             tipAmount: tip,
-            reason: req.reason,
+            reason: req.overpaid
+              ? OVERPAID_REFUND_REASON[cfg.locale.startsWith("es") ? "es" : "en"]
+              : req.reason,
             authorizedBy: approver.authorizedBy,
             requestedBy: operator.personId,
             createdAt: reading.instant.toISOString(),

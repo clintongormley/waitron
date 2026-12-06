@@ -120,6 +120,85 @@ function capture<T>(el: TillBillRefundDialog, type: string): T[] {
   return seen;
 }
 
+it("resets the overpaid refund when changing payments, and only returns the amount entered", async () => {
+  const first = paymentOf({
+    id: "first",
+    applied: "40.00",
+    tip: "3.00",
+    receivedAt: new Date(2026, 8, 30, 20, 5).toISOString(),
+  });
+  const same = paymentOf({ id: "same", applied: "20.00" });
+  const smaller = paymentOf({ id: "smaller", applied: "8.00" });
+  const el = await mount({
+    payment: first,
+    suggested: "10.00",
+    overpaid: {
+      excess: "10.00",
+      bill: "Bill 1",
+      payments: [first, same, smaller],
+    },
+  });
+  const requests = capture(el, "bill-refund-continue");
+  const pickPayment = (payment: BillPaymentView) => {
+    el.payment = payment;
+    el.suggested = payment === smaller ? "8.00" : "10.00";
+  };
+  el.addEventListener("bill-refund-payment", (event) =>
+    pickPayment((event as CustomEvent<BillPaymentView>).detail),
+  );
+
+  expect(
+    root(el).querySelector<HTMLElementTagNameMap["wt-answer-row"]>(
+      "wt-answer-row[data-refund-payment-choice=first]",
+    )?.description,
+  ).toBe(`Paid ${money("43.00")} · 20:05`);
+  expect(text(root(el).querySelector("[data-refund-reason]"))).toBe("Reason: Overpaid");
+  expect(root(el).querySelector("[data-refund-how-much]")).toBeNull();
+  await type(el, "amount", "11.00");
+  await click(el, '[data-refund-payment-choice="same"]');
+  expect(field(el, "amount")?.value).toBe("10.00");
+  await click(el, '[data-refund-payment-choice="smaller"]');
+  expect(field(el, "amount")?.value).toBe("8.00");
+  await type(el, "amount", "8.01");
+  await click(el, "[data-refund-continue]");
+  expect(requests).toEqual([]);
+  expect(field(el, "amount")?.error).not.toBe("");
+  el.refusal = { code: "bill.refund_exceeds_payment", applied: "7.00" };
+  await el.updateComplete;
+  await type(el, "amount", "7.01");
+  await click(el, "[data-refund-continue]");
+  expect(requests).toEqual([]);
+  await type(el, "amount", "7.00");
+  await click(el, "[data-refund-continue]");
+  expect(requests).toEqual([
+    { appliedAmount: "7.00", tipAmount: "0.00", reason: "Overpaid", overpaid: true },
+  ]);
+});
+
+it("asks for an ordinary reason and approval above the excess", async () => {
+  const payment = paymentOf();
+  const el = await mount({
+    payment,
+    suggested: "10.00",
+    pinFreeUpTo: "10.00",
+    overpaid: { excess: "10.00", bill: "Bill 1", payments: [payment] },
+  });
+  const requests = capture<RefundAsk>(el, "bill-refund-continue");
+
+  await type(el, "amount", "10.01");
+  expect(root(el).querySelector("wt-dialog")?.heading).toBe(t("bill_refund.title"));
+  expect(field(el, "reason")).not.toBeNull();
+  expect(root(el).querySelector("[data-refund-reason]")).toBeNull();
+  expect(text(root(el).querySelector("[data-refund-next]"))).toBe(t("bill_refund.approval_next"));
+  await click(el, "[data-refund-continue]");
+  expect(requests).toEqual([]);
+  await choose(el, "much");
+  await click(el, "[data-refund-continue]");
+  expect(requests).toEqual([
+    { appliedAmount: "10.01", tipAmount: "0.00", reason: "Charged too much" },
+  ]);
+});
+
 it("shows the drawer notice when one cash payment can refund the excess", async () => {
   const el = await mount({ suggested: "10.00", pinFreeUpTo: "10.00" });
   expect(text(root(el).querySelector("[data-cash-payout-note]"))).toBe(

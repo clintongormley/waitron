@@ -13,6 +13,7 @@ import { billTotalPair } from "./bill-total-pair.js";
 export interface PaymentsListHost {
   readonly balance: BillBalance | null;
   readonly busy: boolean;
+  readonly showHeading: boolean;
   /** The sheet shows a card at the reader itself, so its row does not say where it waits. */
   readonly pendingShown: boolean;
   emit(type: string, detail: unknown): void;
@@ -113,8 +114,12 @@ export function paymentsList(host: PaymentsListHost): TemplateResult | typeof no
   const choosingRefund =
     overpaidOf(balance) !== null &&
     balance.payments.filter((payment) => refundOffered(payment, balance.status)).length > 1;
-  return html`<section class="payments" data-pay-payments aria-labelledby="payments-heading">
-    <h3 id="payments-heading">${t("bill_pay.payments")}</h3>
+  return html`<section
+    class="payments"
+    data-pay-payments
+    aria-labelledby=${host.showHeading ? "payments-heading" : nothing}
+  >
+    ${host.showHeading ? html`<h3 id="payments-heading">${t("bill_pay.payments")}</h3>` : nothing}
     ${choosingRefund ? html`<p class="muted" data-refund-excess-guidance>${t("bill_pay.choose_refund_payment")}</p>` : nothing}
     <ol>
       ${balance.payments.map((payment, index) =>

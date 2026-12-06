@@ -25,6 +25,7 @@ export interface PayingOrder {
 }
 
 export interface BillPaying extends PayingOrder {
+  openingRefund?: boolean;
   id: number;
   way: PayDialog.PayWay;
   amount: string;
@@ -39,6 +40,7 @@ export interface BillPaying extends PayingOrder {
   refunded: PayDialog.RefundNotice | null;
   refunding?: true;
   refundExcess?: true;
+  paymentsOnly?: true;
   /** Pay for items' invoice on a printed full invoice, for this window's payment only. */
   itemsInvoice?: ItemsInvoice;
   /** A part payer's own receipt when it is not the bill's choice, for this window's payment only. */

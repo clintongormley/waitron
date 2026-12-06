@@ -446,7 +446,7 @@ encargado introduce su PIN. En una devolución en efectivo, entrega el dinero al
 resultado te lo indique.
 
 Si una cuenta abierta muestra que se ha pagado de más, elige **Devolver** con el importe que sobra
-en esa cuenta. Si se pueden devolver varios pagos, elige uno en los pagos de la cuenta.
+en esa cuenta. La ventana de devolución elige un pago. Si se puede devolver otro, puedes elegirlo allí.
 
 Si un cambio dejara la cuenta por debajo del total de los pagos con ticket o factura propios, [devuelve
 la diferencia en esos documentos](table-service.md#give-money-back) antes de volver a intentarlo.
@@ -1500,13 +1500,16 @@ Pulsa **Tarjeta** u **Otro datáfono** para anotar un pago que ya has cobrado en
 ventana pide una forma de pago, elígela, pulsa **Continuar** y comprueba el importe en la confirmación.
 
 **Una cuenta pagada de más.** Una cuenta puede recibir más de lo que suma, por ejemplo una
-aportación seguida de platos cobrados en una cuenta propia. Entonces indica cuánto de más y no
-ofrece **Cobrar**. Elige **Devolver 5,00 €** para devolver lo que sobra; para ese importe no hace
-falta el PIN de un encargado. Si el local acepta propinas, **Dejar 5,00 € de propina** lo guarda
-como propina.
+aportación seguida de platos cobrados en una cuenta propia. Entonces indica cuánto de más y
+ofrece **Devolver 5,00 €**. La ventana se abre sobre la cuenta con el pago y el importe ya
+elegidos. Elige otro pago si el cliente te lo pide. Si ningún pago sin documento propio admite la
+devolución, el punto de venta abre la devolución en el ticket o la factura de un pago que tenga uno.
+Si introduces más de lo pagado de más en la ventana de la cuenta, elige un motivo y confirma con
+permiso para hacer devoluciones. Abre **Ver pagos** para consultar los justificantes de devoluciones
+anteriores. Si el local acepta propinas, **Dejar 5,00 € de propina** guarda el exceso como propina.
 
-Si la cuenta suma 0,00 €, pulsa **Cerrar** cuando veas la confirmación de la devolución. En la
-cuenta, elige **Efectivo** o **Tarjeta** y pulsa **Confirmar cobro** por 0,00 € para cerrarla.
+Cuando veas la confirmación de la devolución en una cuenta de 0,00 €, elige **Efectivo** o
+**Tarjeta** y pulsa **Confirmar cobro** por 0,00 € para cerrarla.
 
 **Un ticket o una factura propios.** Cuando un cliente paga una parte de una cuenta que aún no tiene
 factura, pregúntale si quiere su propio ticket o factura por ese importe. En **Una cantidad**, elige

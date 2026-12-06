@@ -259,6 +259,7 @@ export interface DialogRefusal {
   field?: string;
   recoveryUrl?: string;
   invoiceNumber?: string;
+  applied?: string;
 }
 
 /** The longest reason a refund or an unpaid departure is sent with. */
@@ -280,6 +281,7 @@ export function refusalOf(error: unknown, changes = true): PayRefusal {
   const refused = error as {
     code?: unknown;
     field?: unknown;
+    applied?: unknown;
     chargeable?: unknown;
     permission?: unknown;
     action?: unknown;
@@ -302,6 +304,9 @@ export function refusalOf(error: unknown, changes = true): PayRefusal {
     code: typeof refused.code === "string" ? refused.code : "server.internal",
     ...(unsent === undefined ? {} : { unsent }),
     ...(typeof refused.field === "string" ? { field: refused.field } : {}),
+    ...(refused.code === "bill.refund_exceeds_payment" && typeof refused.applied === "string"
+      ? { applied: refused.applied }
+      : {}),
     ...(typeof refused.chargeable === "string" ? { chargeable: refused.chargeable } : {}),
     ...(typeof refused.permission === "string" ? { permission: refused.permission } : {}),
     ...(typeof refused.action === "string" ? { action: refused.action } : {}),

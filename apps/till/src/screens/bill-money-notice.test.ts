@@ -4,6 +4,7 @@ import { decimal, formatMoney } from "@waitron/shared";
 import type { BillBalance } from "../api/payments-api.js";
 import { currentLocale, setLocale } from "../i18n/t.js";
 import { beingPaidNotice, billOrderTotals } from "./bill-money-notice.js";
+import { completedBillRefund, paymentOf } from "../../test/bill-pay-app.js";
 
 const money = (amount: string) => formatMoney(decimal(amount), currentLocale());
 const text = (node: Element | null) => (node?.textContent ?? "").replace(/\s+/g, " ").trim();
@@ -78,6 +79,16 @@ describe("bill money notices", () => {
     expect(host.querySelector("[data-keep-as-tip]")).toBeNull();
   });
 
+  it("says when either action closes the bill, and drops the promise with an unsent dish", () => {
+    const paid = balance({ payments: [paymentOf({ applied: "15.00" })] });
+    overpaid({ balance: paid, closeLabel: "Bill 1" });
+    expect(text(host.querySelector("[data-closes-bill]"))).toBe(
+      `Either one closes Bill 1 at ${money("10.00")}.`,
+    );
+    overpaid({ balance: paid });
+    expect(host.querySelector("[data-closes-bill]")).toBeNull();
+  });
+
   it("offers only Give back on a bill that comes to nothing, as there is no sale to tip on", () => {
     const asked = overpaid({
       balance: balance({ total: "0.00", outstanding: "-15.00", overpaid: "15.00" }),
@@ -96,6 +107,20 @@ describe("bill money notices", () => {
     expect(
       host.querySelector<HTMLElement & { disabled: boolean }>("[data-keep-as-tip]")!.disabled,
     ).toBe(true);
+  });
+
+  it("keeps payment history after a full refund without adding new totals", async () => {
+    const bill = balance({
+      received: "0.00",
+      outstanding: "10.00",
+      overpaid: "0.00",
+    });
+    const refunded = await completedBillRefund(bill).getBillBalance(bill.workingOrderId);
+    const actions = overpaid({ balance: refunded });
+
+    expect(host.querySelector("[data-bill-totals]")).toBeNull();
+    host.querySelector<HTMLElement>("[data-view-payments]")!.click();
+    expect(actions).toEqual(["give back null"]);
   });
 
   it("offers neither overpayment action when the balance names no excess", () => {
