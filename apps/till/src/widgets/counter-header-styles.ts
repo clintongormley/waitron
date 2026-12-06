@@ -38,6 +38,11 @@ export const counterHeaderStyles = css`
     border-color: var(--wt-color-border);
   }
 
+  :is(.till-strip, .counter-navigation) > .tabs .tab[aria-pressed="true"],
+  .head [data-counter-zones][data-active]::part(trigger) {
+    box-shadow: inset 0 calc(-1 * var(--wt-field-line-width-active)) var(--wt-color-primary);
+  }
+
   .head[data-narrow-counter] {
     flex-wrap: wrap;
   }
@@ -99,12 +104,12 @@ export const counterHeaderStyles = css`
     text-overflow: ellipsis;
   }
 
-  [data-till-menu] > wt-count-badge {
+  :is([data-till-menu], .head [data-test="more-menu"]) > wt-count-badge {
     inset-block-start: calc(-1 * var(--wt-space-1));
     inset-inline-end: calc(-1 * var(--wt-space-1));
   }
 
-  [data-till-menu] > wt-count-badge::part(badge) {
+  :is([data-till-menu], .head [data-test="more-menu"]) > wt-count-badge::part(badge) {
     min-width: var(--wt-space-4);
     line-height: var(--wt-space-4);
   }

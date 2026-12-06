@@ -270,6 +270,17 @@ describe("till-shell's language chooser in More, beside the Help switch", () => 
     expect(moreOf(el)!.querySelector(".operator-label")?.textContent).toBe("Ana");
   });
 
+  it("keeps the handheld pending count clear of the More icon", async () => {
+    await page.viewport(390, 844);
+    const { el } = await mountWidget<TillShell>("till-shell", { ...handheld, transferCount: 2 });
+    const more = moreOf(el)!;
+    await more.updateComplete;
+    const icon = more.shadowRoot!.querySelector("wt-icon")!.getBoundingClientRect();
+    const badge = more.querySelector("wt-count-badge")!.getBoundingClientRect();
+    expect(badge.left).toBeGreaterThanOrEqual(icon.right - 4);
+    expect(badge.top).toBeLessThan(icon.top);
+  });
+
   it("fits a Spanish handheld bar with a long venue name at 700 px", async () => {
     setLocale("es-ES");
     await page.viewport(700, 844);

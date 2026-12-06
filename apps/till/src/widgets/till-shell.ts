@@ -295,7 +295,6 @@ export class TillShell extends LitElement {
     this.#watchedBar = undefined;
     this.#watchedStrip = undefined;
     this.#watchedTable = undefined;
-    this.#watchPopup(undefined);
     this.#watchHiddenBelow();
     this.#overflowFrame.cancel();
     this.#hiddenBelowFrame.cancel();
@@ -332,7 +331,6 @@ export class TillShell extends LitElement {
   #watchedBar?: Element;
   #watchedStrip?: Element;
   #watchedTable?: Element;
-  #watchedPopup?: Element;
   #watchedZonePopup?: Element;
   #heldName?: { menu: WtRowActions; inMore: boolean };
   readonly #onSessionToggle = (event: CustomEvent<{ open: boolean }>) => {
@@ -340,18 +338,15 @@ export class TillShell extends LitElement {
     if (menu.parentElement !== event.currentTarget) return;
     if (event.detail.open) {
       this.#heldName = { menu, inMore: this.#nameInMore() };
+      if (this.formFactor !== "till" && menu.dataset.test === "more-menu") {
+        this.#capMoreBelowTrigger();
+      }
     } else if (this.#heldName?.menu === menu) {
       this.#release(menu);
     }
   };
   readonly #onZonePopupToggle = () => void this.#measureCounterLogo();
-  /** Runs inside `showPopover`, before `wt-row-actions` places the popup, so it is placed at its
-   * capped height under ☰ rather than moved up over the bar to fit. */
-  readonly #onPopupOpening = (event: Event) => {
-    if ((event as ToggleEvent).newState !== "open") return;
-    this.#capMoreBelowTrigger();
-  };
-
+  /** Sets the popup’s height limit before `wt-row-actions` places it below the trigger. */
   #capMoreBelowTrigger(): WtRowActions {
     const menu = this.renderRoot.querySelector<WtRowActions>(
       'wt-row-actions[data-test="more-menu"]',
@@ -547,21 +542,12 @@ export class TillShell extends LitElement {
     if (this.formFactor === "till") return;
     this.#observeStrip();
     this.#observeBar();
-    this.#watchPopup(this.#popup());
   }
 
-  /** Cap the handheld bar’s More before it opens. */
-  #watchPopup(popup: Element | undefined): void {
-    if (popup === this.#watchedPopup) return;
-    this.#watchedPopup?.removeEventListener("beforetoggle", this.#onPopupOpening);
-    popup?.addEventListener("beforetoggle", this.#onPopupOpening);
-    this.#watchedPopup = popup;
-  }
-
-  /** Marks the handheld bar's More again whenever what it hides below can change: a scroll, the
+  /** Marks the top bar’s More again whenever what it hides below can change: a scroll, the
    * popup's own box (opening, closing, a new cap) or its content's (rows drawn after it opened). */
   #watchHiddenBelow(): void {
-    const popup = this.isConnected && this.formFactor !== "till" ? this.#popup() : undefined;
+    const popup = this.isConnected ? this.#popup() : undefined;
     if (popup === this.#fadedPopup) return;
     this.#fadedPopup?.removeEventListener("scroll", this.#hiddenBelowFrame.schedule);
     this.#hiddenBelowObserver?.disconnect();
@@ -737,8 +723,6 @@ export class TillShell extends LitElement {
       return run !== this.#run;
     };
     if (this.phone) {
-      // More draws its popup after the shell has rendered, so its toggle listener is attached here.
-      this.#observe();
       if (!this.#heldName) this.#stepBackOwed = false;
       return;
     }

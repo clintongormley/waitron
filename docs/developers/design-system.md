@@ -7693,7 +7693,8 @@ tokens.
 
 A till keeps Counter, Floor and Pass on a horizontally scrollable strip, subject to
 the device and person's permissions. More shows the pending transfer count. Help and More stay
-reachable while the strip scrolls. Strip controls draw keyboard outlines inside their edges.
+reachable while the strip scrolls. A primary underline marks the selected tab or zone chooser.
+Strip controls draw keyboard outlines inside their edges.
 While a venue logo is in use and has loaded, it is drawn first in the bar (`wt-venue-logo`,
 `size="bar"`, alt the legal name, no fallback) while every strip control fits beside it; otherwise
 the box stays in the page, out of the row and hidden, so it keeps its image and its retry. Nothing

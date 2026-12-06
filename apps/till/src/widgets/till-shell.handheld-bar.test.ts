@@ -309,9 +309,12 @@ describe("a handheld's More on a short phone", () => {
   };
 
   for (const theme of ["light", "dark"] as const) {
-    it(`opens below ☰ and scrolls rather than covering it, at 360×640 in ${theme}`, async () => {
+    it.each([
+      [360, 640],
+      [844, 390],
+    ])(`opens below ☰ and scrolls at %i × %i in ${theme}`, async (width, height) => {
       setLocale("es-ES");
-      await atViewport(360, 640, async () => {
+      await atViewport(width, height, async () => {
         const menu = await mountFullMenu(theme);
         const trigger = menu.shadowRoot!.querySelector("button")!;
         await userEvent.click(trigger);
@@ -325,6 +328,9 @@ describe("a handheld's More on a short phone", () => {
         (menu as WtRowActions).hide();
         (menu as WtRowActions).show();
         expect(popup.getBoundingClientRect().top, "placed under ☰ as it opens").toBe(box.top);
+        popup.scrollTop = popup.scrollHeight;
+        const logout = menu.querySelector(".logout")!;
+        expect(logout.getBoundingClientRect().bottom).toBeLessThanOrEqual(innerHeight);
       });
     });
 

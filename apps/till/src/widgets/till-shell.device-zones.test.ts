@@ -99,12 +99,18 @@ it.each([
     await userEvent.click(trigger);
     const help = () => root.querySelector('[data-test="help-switch"]');
     await vi.waitFor(() => expect(help()?.closest("wt-row-actions")).toBe(menu));
+    const helpRow = page.getByText("Help", { exact: true });
+    await expect.element(helpRow).toBeVisible();
     await page.viewport(800, 844);
     await vi.waitFor(() => expect(bar.querySelector(".operator-label")?.textContent).toBe("Ana"));
+    await vi.waitFor(() => expect(helpRow.query()).toBeNull());
     await userEvent.keyboard("{Escape}");
     expect(trigger.matches(":focus")).toBe(true);
     expect(help()?.closest("[data-floor-bar]")).toBe(bar);
     expect(help()?.closest("wt-row-actions")).toBeNull();
+    const helpButton = help()!.shadowRoot!.querySelector("button")!;
+    expect(helpButton.getBoundingClientRect().width).toBe(trigger.getBoundingClientRect().width);
+    expect(getComputedStyle(help()!).outlineStyle).toBe("solid");
   } finally {
     await page.viewport(1280, 900);
   }
@@ -182,18 +188,26 @@ it.each(["light", "dark"] as const)(
   },
 );
 
-it("paints the selected Floor tab with its border token beside the counter menu", async () => {
-  const { el } = await mountWidget<TillShell>("till-shell", {
-    activeScreen: "floor",
-    counterZones: [
-      { id: "bar", name: "Bar" },
-      { id: "shop", name: "Shop" },
-    ],
-  });
+it.each(["light", "dark"] as const)("marks the selected till tab in %s", async (theme) => {
+  const { el } = await mountWidget<TillShell>(
+    "till-shell",
+    {
+      activeScreen: "floor",
+      counterZones: [
+        { id: "bar", name: "Bar" },
+        { id: "shop", name: "Shop" },
+      ],
+    },
+    theme,
+  );
   el.style.setProperty("--wt-color-border", "rgb(13, 27, 39)");
+  el.style.setProperty("--wt-color-primary", "rgb(11, 83, 94)");
   const floor = el.shadowRoot!.querySelector<HTMLButtonElement>("button.tab")!;
   expect(floor.getAttribute("aria-pressed")).toBe("true");
   expect(getComputedStyle(floor).borderTopColor).toBe("rgb(13, 27, 39)");
+  expect(getComputedStyle(floor).boxShadow).toContain("rgb(11, 83, 94)");
+  const counter = el.shadowRoot!.querySelector("[data-counter-zones]")!;
+  expect(getComputedStyle(counter.shadowRoot!.querySelector("button")!).boxShadow).toBe("none");
 });
 
 it("a long counter menu follows a phone rotation and keeps its last zone reachable", async () => {
@@ -1301,7 +1315,7 @@ it("joins the Counter sheets to the bar with Log out in reach at 1024 × 640", a
 
 it("shows which way Counter More can scroll when an open cash float arrives", async () => {
   const { innerWidth: width, innerHeight: height } = window;
-  await page.viewport(1024, 640);
+  await page.viewport(1024, 588);
   try {
     const { el, menu, rows } = await mountShortCounterMore();
     let answer!: () => void;

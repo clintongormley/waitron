@@ -278,10 +278,8 @@ export function floorMoreLayers(options: {
       }
       ${options.approvals === undefined ? html`<div data-floor-waiting>${approval}</div>` : nothing}
       ${bills.length > 1 ? link(billsLayer) : (bills[0] ?? nothing)}
-      ${time.length > 1 ? link(timeLayer) : (time[0] ?? nothing)} ${link(phone)}<wt-menu-row
-        .label=${helpText("help.label")}
-        >${options.help}</wt-menu-row
-      >
+      ${time.length > 1 ? link(timeLayer) : (time[0] ?? nothing)} ${link(phone)}
+      ${options.help === nothing ? nothing : html`<wt-menu-row .label=${helpText("help.label")}>${options.help}</wt-menu-row>`}
       ${options.logout} ${options.poweredBy}
     `,
   );

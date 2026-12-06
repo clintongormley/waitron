@@ -187,9 +187,10 @@ it("shows the count in More and keeps the menu reachable in short landscape", as
     expect.soft(trailing?.getBoundingClientRect().left).toBeGreaterThan(row.left + row.width / 2);
     const popup = more.shadowRoot!.querySelector<HTMLElement>("[popover]")!;
     expect(popup.getBoundingClientRect().bottom).toBeLessThan(innerHeight);
-    await vi.waitFor(() => expect(popup.scrollHeight).toBeGreaterThan(popup.clientHeight));
+    await vi.waitFor(() => expect(more.dataset.overflow).toBe("end"));
     const logout = more.querySelector(".logout")!.shadowRoot!.querySelector("button")!;
     popup.scrollTop = popup.scrollHeight;
+    await vi.waitFor(() => expect(more.dataset.overflow).toBeUndefined());
     expect(logout.getBoundingClientRect().bottom).toBeLessThan(
       popup.getBoundingClientRect().bottom,
     );
