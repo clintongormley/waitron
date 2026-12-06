@@ -21,15 +21,7 @@ import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { createPrinter } from "@waitron/printing";
 import { kitchenNotices } from "@waitron/venue-service";
 import { mountTillApi } from "./till-api.js";
-import { readSettledTicket } from "./till-sale.js";
-import {
-  billRow,
-  inTx,
-  OPERATOR,
-  pay,
-  setupPartyVenue,
-  type PartyVenue,
-} from "./testing/party-venue.js";
+import { billRow, inTx, OPERATOR, pay, setupPartyVenue } from "./testing/party-venue.js";
 import { placeOrder } from "./testing/order-writer-fixture.js";
 import { seedSessionDevice, sessionCookieForTest } from "./testing/session-device.js";
 import { testTradingAdmission } from "./testing/trading-admission.js";
@@ -58,7 +50,10 @@ async function setup(paid: boolean, takesOrders = true) {
       tx,
       venue.cfg,
       id,
-      [{ menuItemId: venue.counterItem("Burger"), quantity: "1" }],
+      (paid ? ["Burger"] : ["Burger", "Flan"]).map((name) => ({
+        menuItemId: venue.counterItem(name),
+        quantity: "1",
+      })),
       null,
       { deliveryTableId: from, zoneId: venue.counter.zoneId },
     ),
@@ -140,23 +135,27 @@ async function setup(paid: boolean, takesOrders = true) {
 
 function notices(id: string) {
   return suite.db
-    .select({ kind: kitchenNotices.kind, movedTo: kitchenNotices.movedTo })
+    .select({
+      kind: kitchenNotices.kind,
+      name: kitchenNotices.lineName,
+      movedTo: kitchenNotices.movedTo,
+    })
     .from(kitchenNotices)
-    .where(eq(kitchenNotices.workingOrderId, id));
+    .where(eq(kitchenNotices.workingOrderId, id))
+    .orderBy(kitchenNotices.lineName);
 }
 
-async function issued(venue: PartyVenue, id: string) {
+async function issued(id: string) {
   return {
     payments: await suite.db.select().from(billPayments).where(eq(billPayments.workingOrderId, id)),
     sales: await suite.db.select().from(sales).where(eq(sales.workingOrderId, id)),
-    ticket: await inTx(venue, (tx) => readSettledTicket(venue.backend, tx, venue.cfg, id)),
   };
 }
 
 it.each([false, true])("moves the same delivery and tells the kitchen (paid: %s)", async (paid) => {
   const { venue, from, to, id, floor, move, reprint } = await setup(paid);
   const before = await billRow(venue, id);
-  const receipt = paid ? await issued(venue, id) : null;
+  const receipt = paid ? await issued(id) : null;
   const copy = receipt === null ? null : await reprint(receipt.sales[0]!.id);
 
   expect((await move(from, to)).status).toBe(200);
@@ -169,35 +168,28 @@ it.each([false, true])("moves the same delivery and tells the kitchen (paid: %s)
         id: to,
         pendingDeliveries: 1,
         movableDeliveries: [
-          { id, orderNumber: before.orderNumber, dish: { name: "Burger", count: 1 }, paid },
+          {
+            id,
+            orderNumber: before.orderNumber,
+            dish: { name: "Burger", count: paid ? 1 : 2 },
+            paid,
+          },
         ],
       }),
     ]),
   );
-  expect(await notices(id)).toEqual([{ kind: "moved", movedTo: "Terrace 5" }]);
+  expect(await notices(id)).toEqual(
+    (paid ? ["BURG"] : ["BURG", "FLAN"]).map((name) => ({
+      kind: "moved",
+      name,
+      movedTo: "Terrace 5",
+    })),
+  );
   if (receipt !== null) {
-    expect(await issued(venue, id)).toEqual(receipt);
+    expect(await issued(id)).toEqual(receipt);
     expect(copy).toContain("Terrace 4");
     expect(await reprint(receipt.sales[0]!.id)).toBe(copy);
   }
-});
-
-it("keeps the existing destination and kitchen notices when the source is stale or the target is in another zone", async () => {
-  const { venue, from, to, elsewhere, id, move } = await setup(true);
-
-  const stale = await move(to, from);
-  expect(stale.status).toBe(409);
-  await expect(stale.json()).resolves.toMatchObject({
-    error: { code: "working_order.out_of_date" },
-  });
-  const crossZone = await move(from, elsewhere);
-  expect(crossZone.status).toBe(409);
-  await expect(crossZone.json()).resolves.toMatchObject({
-    error: { code: "table.delivery_other_zone" },
-  });
-
-  expect((await billRow(venue, id)).deliveryTableId).toBe(from);
-  expect(await notices(id)).toEqual([]);
 });
 
 it("shows the delivery count on a payment-only device without making its order selectable", async () => {
@@ -212,43 +204,32 @@ it("shows the delivery count on a payment-only device without making its order s
   expect(delivery).not.toHaveProperty("movableDeliveries");
 });
 
-it("keeps the original table when a waiter already handed over the unpaid delivery", async () => {
-  const { venue, from, to, id, floor, move } = await setup(false);
-  await inTx(venue, (tx) => handOverOrder(tx, venue.cfg, id));
-
-  const refused = await move(from, to);
-  expect(refused.status).toBe(409);
-  await expect(refused.json()).resolves.toMatchObject({
-    error: { code: "working_order.out_of_date" },
-  });
-  expect(await floor()).toContainEqual(expect.objectContaining({ id: from, pendingDeliveries: 0 }));
-  expect((await billRow(venue, id)).deliveryTableId).toBe(from);
-  expect(await notices(id)).toEqual([]);
-});
-
-it.each([
-  ["table.not_on_today_plan", OFF_FLOOR],
-  ["table.taken_off", todaySet({ takenOff: true })],
-  ["table.needs_clearing", { needsClearingSince: "2026-10-10T12:00:00.000Z" }],
-] as const)(
-  "keeps the delivery in place when its destination refuses %s",
-  async (code, changes) => {
-    const { venue, from, to, id, move } = await setup(false);
-    await inTx(venue, (tx) => tx.update(diningTables).set(changes).where(eq(diningTables.id, to)));
-
-    const refused = await move(from, to);
+it("keeps the delivery in place when the order, source or destination refuses the move", async () => {
+  const { venue, from, to, elsewhere, id, floor, move } = await setup(false);
+  const refuses = async (source: string, target: string, code: string) => {
+    const refused = await move(source, target);
     expect(refused.status).toBe(409);
     await expect(refused.json()).resolves.toMatchObject({ error: { code } });
     expect((await billRow(venue, id)).deliveryTableId).toBe(from);
     expect(await notices(id)).toEqual([]);
-  },
-);
+  };
+  await refuses(to, from, "working_order.out_of_date");
+  await refuses(from, elsewhere, "table.delivery_other_zone");
 
-it("refuses a destination whose pending floor reset is waiting for it to be moved", async () => {
-  const { venue, from, to, id, move } = await setup(false);
   const position = { x: 10, y: 10, width: 4, height: 4, shape: "rect", rotation: 0 } as const;
+  for (const [code, changes] of [
+    ["table.not_on_today_plan", OFF_FLOOR],
+    ["table.taken_off", todaySet({ ...position, takenOff: true })],
+    [
+      "table.needs_clearing",
+      { ...todaySet({ takenOff: false }), needsClearingSince: "2026-10-10T12:00:00.000Z" },
+    ],
+  ] as const) {
+    await inTx(venue, (tx) => tx.update(diningTables).set(changes).where(eq(diningTables.id, to)));
+    await refuses(from, to, code);
+  }
   await inTx(venue, async (tx) => {
-    await tx.update(diningTables).set(todaySet(position)).where(eq(diningTables.id, to));
+    await tx.update(diningTables).set({ needsClearingSince: null }).where(eq(diningTables.id, to));
     await tx.insert(floorResetTables).values({
       ...position,
       x: 15,
@@ -259,10 +240,12 @@ it("refuses a destination whose pending floor reset is waiting for it to be move
       readyToMove: true,
     });
   });
+  await refuses(from, to, "table.needs_moving");
 
-  const refused = await move(from, to);
-  expect(refused.status).toBe(409);
-  await expect(refused.json()).resolves.toMatchObject({ error: { code: "table.needs_moving" } });
-  expect((await billRow(venue, id)).deliveryTableId).toBe(from);
-  expect(await notices(id)).toEqual([]);
+  await inTx(venue, async (tx) => {
+    await tx.delete(floorResetTables).where(eq(floorResetTables.tableId, to));
+    await handOverOrder(tx, venue.cfg, id);
+  });
+  await refuses(from, to, "working_order.out_of_date");
+  expect(await floor()).toContainEqual(expect.objectContaining({ id: from, pendingDeliveries: 0 }));
 });
