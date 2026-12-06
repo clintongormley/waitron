@@ -33,6 +33,31 @@ describe.each(["light", "dark"] as const)("wt-stepper a11y (%s theme)", (theme) 
   });
 });
 
+describe.each(["light", "dark"] as const)("wt-stepper blank a11y (%s theme)", (theme) => {
+  test("a blank count: the group is named and shows an en dash", async () => {
+    const el = (await mountThemed(
+      '<wt-stepper label="Guests" min="1"></wt-stepper>',
+      theme,
+    )) as HTMLElementTagNameMap["wt-stepper"];
+    el.value = null;
+    await el.updateComplete;
+    await expectNoA11yViolations(host);
+    const group = page.getByRole("group", { name: "Guests" });
+    await expect.element(group.getByText("–")).toBeInTheDocument();
+    await expect.element(group.getByRole("button", { name: "Decrease Guests" })).toBeDisabled();
+    await expect.element(group.getByRole("button", { name: "Increase Guests" })).toBeEnabled();
+  });
+
+  test("clearable at min: − stays enabled", async () => {
+    await mountThemed(
+      '<wt-stepper label="Guests" value="1" min="1" clearable></wt-stepper>',
+      theme,
+    );
+    await expectNoA11yViolations(host);
+    await expect.element(page.getByRole("button", { name: "Decrease Guests" })).toBeEnabled();
+  });
+});
+
 describe.each(["light", "dark"] as const)("wt-stepper bin a11y (%s theme)", (theme) => {
   test("at min with a remove label: the bin is a named, enabled button", async () => {
     const el = (await mountThemed(

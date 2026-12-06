@@ -42,7 +42,7 @@ export function splitGuestsField(
   text: string,
   busy: boolean,
   error: string,
-  onChange: (event: Event) => void,
+  onChange: (event: Event, text: string) => void,
 ) {
   return guestsStepper({
     name: `${side}Guests`,
@@ -67,7 +67,6 @@ interface SplitPickStep {
   takeOverMessage: string | TemplateResult | null;
   relocationRefusal: string;
   attempted: boolean;
-  countRefused: boolean;
   asking: boolean;
   hasTable: boolean;
   busy: boolean;
@@ -101,7 +100,6 @@ export function splitPickStep({
   takeOverMessage,
   relocationRefusal,
   attempted,
-  countRefused,
   asking,
   hasTable,
   busy,
@@ -161,15 +159,7 @@ export function splitPickStep({
           </p>`
     }
     ${formMessage(relocationRefusal)}
-    <wt-form-actions
-      .error=${
-        readFailed
-          ? t("table.split_read_failed")
-          : (attempted && countsBad) || countRefused
-            ? t("form.fix_fields")
-            : ""
-      }
-    ></wt-form-actions>
+    <wt-form-actions .error=${readFailed ? t("table.split_read_failed") : ""}></wt-form-actions>
   </div>`;
   const actions = html`<wt-foot-button-bar>
     ${

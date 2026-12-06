@@ -7,6 +7,7 @@ import "./till-floor-screen.js";
 import type { TillApi } from "../api/client.js";
 import type { FloorZone, TableParty, TableState, TableToday } from "../api/floor-api.js";
 import { nextFloorMoment } from "../state/floor-today.js";
+import { countShown, countStepper } from "../widgets/count-row.test-helpers.js";
 
 const zone: FloorZone = {
   id: "z1",
@@ -393,9 +394,9 @@ describe("till-floor-screen: the details sheet's changes for today", () => {
     const dialog = el.shadowRoot!.querySelector("till-today-seats-dialog")!;
     await dialog.updateComplete;
     expect(dialog.seats).toBe(0);
-    const stepper =
-      dialog.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-number-stepper"]>("[name=seats]")!;
-    expect(stepper.shadowRoot!.querySelector("input")!.value).toBe("");
+    const row = dialog.shadowRoot!.querySelector("wt-count-row[name=seats]")!;
+    await countStepper(row).updateComplete;
+    expect(countShown(row)).toBe("–");
   });
 
   it("Change seats cancelled sends nothing and re-reads nothing", async () => {

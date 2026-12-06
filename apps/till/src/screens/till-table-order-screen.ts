@@ -71,7 +71,8 @@ import { tableActionPanel } from "./table-action-panel.js";
 import { orderSheetInsets, placeOrderPanels } from "./table-action-panel-placement.js";
 import { tableBillPrintPanel } from "./table-bill-print-panel.js";
 import { keyed } from "lit/directives/keyed.js";
-import { focusFirstInvalid, submitOnEnter } from "@waitron/ui";
+import { focusFirstInvalid } from "@waitron/ui";
+import { deepestFocus, hostsBetween, submitCountOnEnter } from "../widgets/count-row.js";
 import "../widgets/fired-ago.js";
 import "../widgets/sent-orders.js";
 import type { SentLineInfo, SentReorderDetail } from "../widgets/sent-orders.js";
@@ -3440,12 +3441,10 @@ export class TillTableOrderScreen extends LitElement {
       <wt-form-actions
         slot="footer"
         .error=${
-          change?.fixFields
-            ? t("form.fix_fields")
-            : (refused?.message ??
-              (pending !== null && this.sentChangeOvertaken === pending
-                ? t("held.changed_elsewhere")
-                : ""))
+          refused?.message ??
+          (pending !== null && this.sentChangeOvertaken === pending
+            ? t("held.changed_elsewhere")
+            : "")
         }
       >
         <wt-button
@@ -5385,8 +5384,8 @@ export class TillTableOrderScreen extends LitElement {
   #followBusyFocus(): void {
     if (this.busy) {
       const active = (this.renderRoot as ShadowRoot).activeElement;
-      this.#busyFocus = active?.matches("[data-split-pick] wt-number-stepper")
-        ? ((active.shadowRoot?.activeElement as HTMLElement | null) ?? undefined)
+      this.#busyFocus = active?.matches("[data-split-pick] wt-count-row")
+        ? deepestFocus(active)
         : undefined;
       return;
     }
@@ -5397,7 +5396,7 @@ export class TillTableOrderScreen extends LitElement {
 
   async #refocusCount(control: HTMLElement): Promise<void> {
     await this.updateComplete;
-    await ((control.getRootNode() as ShadowRoot).host as LitElement).updateComplete;
+    for (const host of hostsBetween(control, this.renderRoot)) await host.updateComplete;
     if (document.activeElement === document.body) control.focus();
   }
 
@@ -5449,10 +5448,10 @@ export class TillTableOrderScreen extends LitElement {
       text,
       this.busy,
       this.#splitCountError(text) || refused,
-      (event) => {
+      (event, value) => {
         event.stopPropagation();
         if (!this.#actionControlCurrent(event)) return;
-        set((event as CustomEvent<{ value: string }>).detail.value);
+        set(value);
         if (refused !== "") this.splitCountRefusal = null;
         this.#actionScope?.changed();
       },
@@ -5520,7 +5519,6 @@ export class TillTableOrderScreen extends LitElement {
       takeOverMessage: this.splitTakeOverMessage,
       relocationRefusal: this.relocationRefusal,
       attempted: this.splitAttempted,
-      countRefused: this.splitCountRefusal !== null,
       asking: this.splitAsking,
       hasTable: row !== undefined,
       busy: this.busy,
@@ -5559,7 +5557,10 @@ export class TillTableOrderScreen extends LitElement {
       },
       onCountKey: (event: KeyboardEvent) => {
         if (!this.#actionControlCurrent(event)) return;
-        submitOnEnter(event, this.renderRoot.querySelector<HTMLElement>("[data-split-confirm]"));
+        submitCountOnEnter(
+          event,
+          this.renderRoot.querySelector<HTMLElement>("[data-split-confirm]"),
+        );
       },
       onRefund: (event: CustomEvent<{ billId?: string; bill?: string }>) =>
         this.#refundFromSplit(event),

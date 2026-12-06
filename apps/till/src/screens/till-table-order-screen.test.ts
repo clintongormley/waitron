@@ -74,6 +74,7 @@ import {
   openTableMenu,
 } from "./till-table-order-screen.bill-switcher.test-helpers.js";
 import { openSentRow, sentServeButton } from "../../test/open-sent-row.js";
+import { stepCountTo } from "../widgets/count-row.test-helpers.js";
 
 const coffee: TillProduct = {
   id: "cafe",
@@ -5173,18 +5174,16 @@ describe("till-table-order-screen", () => {
       await el.updateComplete;
       await dialog.updateComplete;
 
-      const field = dialog.shadowRoot!.querySelector("wt-input")!;
+      const field = dialog.shadowRoot!.querySelector("wt-count-row")!;
       await field.updateComplete;
-      const input = field.shadowRoot!.querySelector("input")!;
-      expect(input.value).toBe("6");
+      expect(field.value).toBe(6);
       const save = dialog.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-button"]>(
         "wt-button[data-guests-save]",
       )!;
       await save.updateComplete;
       expect(save.shadowRoot!.querySelector("button")!.disabled).toBe(true);
-      for (const value of ["4", "3"]) {
-        input.value = value;
-        input.dispatchEvent(new Event("input", { bubbles: true, composed: true }));
+      for (const value of [4, 3]) {
+        await stepCountTo(field, value);
         await dialog.updateComplete;
       }
       await save.updateComplete;

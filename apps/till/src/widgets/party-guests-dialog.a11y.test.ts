@@ -1,9 +1,9 @@
 import { afterEach, describe, expect, it } from "vitest";
-import { page, userEvent } from "vitest/browser";
 import { cleanupWidgets, expectNoA11yViolations, mountWidget } from "./test-helpers.js";
 import { setLocale, t } from "../i18n/t.js";
 import "./party-guests-dialog.js";
 import type { TillPartyGuestsDialog } from "./party-guests-dialog.js";
+import { enterCount } from "./count-row.test-helpers.js";
 
 afterEach(cleanupWidgets);
 
@@ -11,8 +11,7 @@ const saveButton = (el: TillPartyGuestsDialog) =>
   el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-button"]>("[data-guests-save]")!;
 
 async function fill(el: TillPartyGuestsDialog, value: string): Promise<void> {
-  const field = el.shadowRoot!.querySelector("wt-input")!;
-  await userEvent.fill(page.elementLocator(field.shadowRoot!.querySelector("input")!), value);
+  await enterCount(el.shadowRoot!.querySelector("wt-count-row")!, value);
   await el.updateComplete;
 }
 
@@ -53,7 +52,7 @@ describe.each(["light", "dark"] as const)("till-party-guests-dialog a11y (%s the
     await fill(el, "0");
     saveButton(el).click();
     await el.updateComplete;
-    expect(el.shadowRoot!.querySelector("wt-input")!.error).toBe(t("seat.guest_count_invalid"));
+    expect(el.shadowRoot!.querySelector("wt-count-row")!.error).toBe(t("seat.guest_count_invalid"));
     await expectNoA11yViolations(host);
   });
 

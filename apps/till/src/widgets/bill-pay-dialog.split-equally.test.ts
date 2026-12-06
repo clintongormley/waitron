@@ -1005,7 +1005,7 @@ describe("till-bill-pay-dialog: an equal share on Counter", () => {
     expect(root(el).querySelector("wt-share-list")).toBeNull();
   });
 
-  it("keeps the typed count of people still to pay when returning from Other card machine", async () => {
+  it("keeps the count of people still to pay when returning from Other card machine", async () => {
     const el = await mount({ counter: true });
     await choose(el, "share");
 
@@ -1017,5 +1017,15 @@ describe("till-bill-pay-dialog: an equal share on Counter", () => {
     expect(peopleField(el)).toBeNull();
     await back(payTopBar(el), el);
     expect(peopleField(el)).toHaveProperty("value", 3);
+  });
+
+  it("says the count of people still to pay is required", async () => {
+    const el = await mount({ counter: true });
+    await choose(el, "share");
+    const stepper = peopleField(el) as WtStepper;
+    await stepper.updateComplete;
+    expect(
+      stepper.shadowRoot!.querySelector('[role="group"]')!.getAttribute("aria-description"),
+    ).toBe(t("form.required"));
   });
 });

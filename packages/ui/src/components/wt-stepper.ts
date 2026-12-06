@@ -20,7 +20,8 @@ const mark = (plus: boolean, length: number) => {
 };
 
 /** A count with − and + buttons and nothing to type. Given `removeLabel`, − is a bin at `min` that
- * sends `wt-remove` instead of stepping. */
+ * sends `wt-remove` instead of stepping. A `null` count is blank, drawn as "–" with − disabled and
+ * no bin: it has nothing to remove or decrease. */
 @customElement("wt-stepper")
 export class WtStepper extends LitElement {
   static override shadowRootOptions = delegatesFocusShadowRootOptions;
@@ -154,7 +155,7 @@ export class WtStepper extends LitElement {
     `,
   ];
 
-  @property({ type: Number }) value = 0;
+  @property({ type: Number }) value: number | null = 0;
   @property({ type: Number }) min = 0;
   @property({ type: Number }) max: number | null = null;
   @property() label = "";
@@ -170,24 +171,39 @@ export class WtStepper extends LitElement {
   @property() description = "";
   /** Names the bin, given `label`; with none, − is disabled at `min` and there is no bin. */
   @property({ attribute: false }) removeLabel: ((label: string) => string) | null = null;
+  /** − at `min` empties the count to `null`; a bin, when `removeLabel` draws one, takes its place. */
+  @property({ type: Boolean }) clearable = false;
 
   #focused: Element | null = null;
 
   get #atMin(): boolean {
-    return this.value <= this.min;
+    return this.value === null || this.value <= this.min;
+  }
+
+  get #bin(): boolean {
+    return this.removeLabel !== null && this.value !== null && this.value <= this.min;
+  }
+
+  get #clears(): boolean {
+    return this.clearable && this.value !== null;
   }
 
   get #atMax(): boolean {
-    return this.max !== null && this.value >= this.max;
+    return this.max !== null && this.value !== null && this.value >= this.max;
   }
 
   // The buttons' disabled state is drawn a render late, so a click can still reach a refused step.
   private step(delta: -1 | 1, event: Event): void {
-    if (this.disabled || (delta < 0 ? this.#atMin : this.#atMax)) {
+    if (this.disabled || (delta < 0 ? this.#atMin && !this.#clears : this.#atMax)) {
       event.stopPropagation();
       return;
     }
-    const next = this.value + delta;
+    const next =
+      this.value === null
+        ? Math.min(Math.max(this.min, 1), this.max ?? Infinity)
+        : delta < 0 && this.value <= this.min
+          ? null
+          : this.value + delta;
     this.value = next;
     dispatchWtChange(this, event, { value: next });
   }
@@ -195,7 +211,7 @@ export class WtStepper extends LitElement {
   private pressBin(event: Event): void {
     event.stopPropagation();
     // As `step`: the bin's disabled state is drawn a render late.
-    if (this.disabled || !this.#atMin) return;
+    if (this.disabled || !this.#bin) return;
     this.dispatchEvent(
       new CustomEvent("wt-remove", {
         detail: { value: this.value },
@@ -247,7 +263,7 @@ export class WtStepper extends LitElement {
         aria-description=${this.description || nothing}
       >
         ${
-          removeLabel !== null && atMin
+          removeLabel !== null && this.#bin
             ? html`<button
                 type="button"
                 data-remove
@@ -261,14 +277,20 @@ export class WtStepper extends LitElement {
                 type="button"
                 data-step="-1"
                 aria-label=${this.decreaseLabel(this.label)}
-                ?disabled=${this.disabled || atMin}
+                ?disabled=${this.disabled || (atMin && !this.#clears)}
                 @click=${(event: Event) => this.step(-1, event)}
               >
                 ${mark(false, markLength)}
               </button>`
         }
         <span class="count" aria-live="polite"
-          >${portion && this.max !== null ? this.formatCount(this.value, this.max) : this.value}</span
+          >${
+            this.value === null
+              ? "–"
+              : portion && this.max !== null
+                ? this.formatCount(this.value, this.max)
+                : this.value
+          }</span
         >
         <button
           type="button"

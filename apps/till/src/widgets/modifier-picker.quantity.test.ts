@@ -114,6 +114,41 @@ it.each(["0", "-1", "2.5", "abc", "1.2.3", ""])(
   },
 );
 
+it.each([
+  ["a whole count of a unit dish", product, "2", "wt-count-row"],
+  ["half a unit dish", product, "0.5", "wt-input"],
+  [
+    "a weighed dish",
+    {
+      ...product,
+      unit: {
+        id: "kg",
+        staffName: "Staff unit",
+        staffAbbreviation: "su",
+        name: { en: "Kilograms" },
+        abbreviation: { en: "kg" },
+        precision: 3,
+        hardwareUnit: null,
+      },
+    },
+    "0.350",
+    "wt-price-input",
+  ],
+] as const)(
+  "Change dish draws %s with the control for it",
+  async (_case, dish, quantity, control) => {
+    const { el } = await mountWidget<TillModifierPicker>("till-modifier-picker", {
+      product: dish,
+      quantity,
+      inline: true,
+      lineDetails: true,
+      initialSelections: {},
+    });
+    await el.updateComplete;
+    expect(el.shadowRoot!.querySelector('[name="quantity"]')!.localName).toBe(control);
+  },
+);
+
 it("A738 a decimal quantity changes Save and running price without rounding", async () => {
   const prior = currentLocale();
   setLocale("es-ES");
@@ -324,3 +359,61 @@ describe("a weighed row's amount on the till keypad", () => {
     expect(el.shadowRoot!.querySelector("till-numeric-pad")).toBeNull();
   });
 });
+
+it("starts the below-sent message at the same edge as the slotted action under it", async () => {
+  const { el } = await mountWidget<TillModifierPicker>("till-modifier-picker", {
+    product,
+    quantity: "2",
+    lineDetails: true,
+    inline: true,
+    initialSelections: {},
+    minQuantity: "2",
+    minQuantityMessage: "The quantity cannot go below what was sent.",
+  });
+  const action = document.createElement("button");
+  action.slot = "min-quantity-action";
+  action.textContent = "Cancel…";
+  el.append(action);
+  const row = el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-count-row"]>(
+    'wt-count-row[name="quantity"]',
+  )!;
+  await userEvent.click(quantityButton(row.shadowRoot!.querySelector("wt-stepper")!, -1));
+  el.confirm();
+  await el.updateComplete;
+  await row.updateComplete;
+
+  const message = row.shadowRoot!.querySelector("[data-error]")!;
+  expect(message.textContent).toBe("The quantity cannot go below what was sent.");
+  const text = document.createRange();
+  text.selectNodeContents(message);
+  expect(text.getBoundingClientRect().left).toBe(action.getBoundingClientRect().left);
+});
+
+it.each(["en-GB", "es-ES"] as const)(
+  "Change dish marks its Quantity count required, and says so, in %s",
+  async (locale) => {
+    const prior = currentLocale();
+    setLocale(locale);
+    const label = t("table.split_quantity");
+    try {
+      const { el } = await mountWidget<TillModifierPicker>("till-modifier-picker", {
+        product,
+        quantity: "2",
+        inline: true,
+        lineDetails: true,
+        initialSelections: {},
+      });
+      const row = el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-count-row"]>(
+        'wt-count-row[name="quantity"]',
+      )!;
+      await row.updateComplete;
+      expect(row.label).toBe(label);
+      expect(row.shadowRoot!.querySelector("[data-required]")?.textContent).toBe("*");
+      await expect
+        .element(page.getByRole("group", { name: label }))
+        .toHaveAttribute("aria-description", t("form.required"));
+    } finally {
+      setLocale(prior);
+    }
+  },
+);

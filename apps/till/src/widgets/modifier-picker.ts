@@ -85,8 +85,6 @@ export interface ModifierChangeDetail extends Pick<ModifierConfirmDetail, "quant
   changed: boolean;
   /** Whether {@link confirm} would save now. */
   savable: boolean;
-  /** Whether the host should show `form.fix_fields` now. */
-  fixFields: boolean;
 }
 
 /**
@@ -687,7 +685,6 @@ export class TillModifierPicker extends LitElement {
       changed: !saveAction.unchanged,
       savable:
         !this.disabled && !this.readOnly && !saveAction.unchanged && !quantityRefused && satisfied,
-      fixFields: !this.readOnly && quantityRefused,
       ...(this.#editsQuantity ? { quantity: this.editedQuantity } : {}),
       ...(extras.length === 0 ? {} : { extras }),
     };
@@ -696,7 +693,6 @@ export class TillModifierPicker extends LitElement {
       last !== undefined &&
       last.changed === report.changed &&
       last.savable === report.savable &&
-      last.fixFields === report.fixFields &&
       last.quantity === report.quantity &&
       sameExtraSelections(last.extras ?? [], report.extras ?? [])
     )
@@ -883,15 +879,16 @@ export class TillModifierPicker extends LitElement {
       padValue: this.#quantityTyped ? this.editedQuantity : "",
       error,
       needsMinimum: this.feedback.attempted && this.#quantityBelowMinimum(),
-      onChange: (event) => this.#changeQuantity(event),
+      counts: this.#countsQuantity,
+      onChange: (event, value) => this.#takeQuantity(event, value),
       onEnter: () => pressIfEnabled(this.shadowRoot!.querySelector(".confirm")),
     });
   }
 
-  #changeQuantity(event: CustomEvent<{ value: string }>): void {
+  #takeQuantity(event: CustomEvent, value: string): void {
     event.stopPropagation();
     if (!this.isConnected || !this.active || this.disabled || this.readOnly) return;
-    this.editedQuantity = event.detail.value;
+    this.editedQuantity = value;
     this.#quantityTyped = true;
     this.#scope?.changed();
   }
@@ -901,6 +898,10 @@ export class TillModifierPicker extends LitElement {
   #quantityShown(): boolean {
     if (this.feedback.attempted) return true;
     return !soldByTheUnit(this.product) && this.#quantityTyped;
+  }
+
+  get #countsQuantity(): boolean {
+    return this.inline && soldByTheUnit(this.product) && Number.isInteger(Number(this.quantity));
   }
 
   #renderCourse() {

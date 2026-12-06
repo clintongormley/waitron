@@ -3,6 +3,7 @@ import { page, userEvent } from "vitest/browser";
 import { cleanupWidgets, mountWidget } from "./test-helpers.js";
 import { setLocale } from "../i18n/t.js";
 import "./today-seats-dialog.js";
+import { countButton, countShown, stepCountTo } from "./count-row.test-helpers.js";
 import type { TillTodaySeatsDialog, TodaySeatsDetail } from "./today-seats-dialog.js";
 
 afterEach(cleanupWidgets);
@@ -31,11 +32,10 @@ async function actionState(el: TillTodaySeatsDialog) {
 }
 const quiet = { variant: "secondary", disabled: true, innerDisabled: true };
 const ready = { variant: "primary", disabled: false, innerDisabled: false };
-async function type(el: TillTodaySeatsDialog, value: string) {
-  const field =
-    el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-number-stepper"]>("[name=seats]")!;
-  await field.updateComplete;
-  await userEvent.fill(page.elementLocator(field.shadowRoot!.querySelector("input")!), value);
+const seatsRow = (el: TillTodaySeatsDialog) =>
+  el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-count-row"]>("wt-count-row[name=seats]")!;
+async function type(el: TillTodaySeatsDialog, value: number) {
+  await stepCountTo(seatsRow(el), value);
   await el.updateComplete;
 }
 function confirmations(el: TillTodaySeatsDialog) {
@@ -50,11 +50,8 @@ it("Join waits for a number", async () => {
   for (const seats of [null, 0]) {
     const el = await mount({ seats, action: "join" });
     expect(await actionState(el)).toEqual(quiet);
-    expect(
-      el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-number-stepper"]>("[name=seats]")!
-        .value,
-    ).toBe("");
-    await type(el, "6");
+    expect(countShown(seatsRow(el))).toBe("–");
+    await type(el, 6);
     expect(await actionState(el)).toEqual(ready);
     cleanupWidgets();
   }
@@ -63,9 +60,9 @@ it("Join waits for a number", async () => {
 it("Save waits for a change and goes quiet again when it is undone", async () => {
   const el = await mount({ seats: 6, action: "save" });
   expect(await actionState(el)).toEqual(quiet);
-  await type(el, "7");
+  await type(el, 7);
   expect(await actionState(el)).toEqual(ready);
-  await type(el, "6");
+  await type(el, 6);
   expect(await actionState(el)).toEqual(quiet);
 });
 
@@ -77,29 +74,26 @@ it("a press that reaches Save's handler with nothing changed sends nothing", asy
   actionButton(el).click();
   await el.updateComplete;
   expect(sent).toEqual([]);
-  expect(
-    el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-number-stepper"]>("[name=seats]")!.error,
-  ).toBe("");
+  expect(seatsRow(el).error).toBe("");
 });
 
 it("after a save that leaves the dialog open, Save is quiet again", async () => {
   const el = await mount({ seats: 6, action: "save" });
   const sent = confirmations(el);
-  await type(el, "7");
+  await type(el, 7);
   actionButton(el).click();
   expect(sent).toEqual([{ seats: 7 }]);
   expect(await actionState(el)).toEqual(quiet);
 });
 
-it("the − and + buttons are changes like typing", async () => {
+it("the − and + buttons are changes", async () => {
   const el = await mount({ seats: 6, action: "save" });
-  const field =
-    el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-number-stepper"]>("[name=seats]")!;
+  const field = seatsRow(el);
   await field.updateComplete;
-  field.shadowRoot!.querySelector<HTMLButtonElement>("[data-step='1']")!.click();
+  countButton(field, 1).click();
   expect(await actionState(el)).toEqual(ready);
-  expect(field.value).toBe("7");
-  field.shadowRoot!.querySelector<HTMLButtonElement>("[data-step='-1']")!.click();
+  expect(field.value).toBe(7);
+  countButton(field, -1).click();
   expect(await actionState(el)).toEqual(quiet);
 });
 

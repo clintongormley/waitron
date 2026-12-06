@@ -532,3 +532,128 @@ test("the default variant keeps its one box", async () => {
   expect(getComputedStyle(minus).borderTopStyle).toBe("none");
   expect(getComputedStyle(parts(el).group).borderTopStyle).toBe("solid");
 });
+
+function nullableChanges(el: Element): (number | null)[] {
+  const seen: (number | null)[] = [];
+  el.addEventListener("wt-change", (e) =>
+    seen.push((e as CustomEvent<{ value: number | null }>).detail.value),
+  );
+  return seen;
+}
+
+async function blank(attributes: string): Promise<Stepper> {
+  const el = (await mount(`<wt-stepper label="Guests" ${attributes}></wt-stepper>`)) as Stepper;
+  el.value = null;
+  await el.updateComplete;
+  return el;
+}
+
+test("a blank count draws an en dash, with − disabled and + enabled", async () => {
+  const el = await blank('min="1"');
+  expect(parts(el).count.textContent?.trim()).toBe("–");
+  expect(parts(el).minus.disabled).toBe(true);
+  expect(parts(el).plus.disabled).toBe(false);
+});
+
+test("a blank portion stepper draws an en dash, not its count out of the maximum", async () => {
+  const el = await blank('variant="portion" max="3"');
+  expect(parts(el).count.textContent?.trim()).toBe("–");
+});
+
+test.each([
+  ["min 0 gives 1", 'min="0"', 1],
+  ["min 3 gives 3", 'min="3"', 3],
+  ["a max below 1 caps it", 'min="0" max="0"', 0],
+])("+ from blank: %s", async (_, attributes, expected) => {
+  const el = await blank(attributes);
+  const seen = nullableChanges(el);
+  parts(el).plus.click();
+  await el.updateComplete;
+  expect(seen).toEqual([expected]);
+  expect(el.value).toBe(expected);
+  expect(parts(el).count.textContent?.trim()).toBe(String(expected));
+});
+
+test("a − click at blank, before the redraw, emits nothing", async () => {
+  const el = (await mount('<wt-stepper label="Guests" value="2" min="1"></wt-stepper>')) as Stepper;
+  const seen = nullableChanges(el);
+  el.value = null;
+  parts(el).minus.click();
+  await el.updateComplete;
+  expect(seen).toEqual([]);
+  expect(el.value).toBeNull();
+});
+
+test("clearable: − at min empties the count to null and draws an en dash", async () => {
+  const el = (await mount('<wt-stepper label="Guests" value="2" min="1"></wt-stepper>')) as Stepper;
+  el.clearable = true;
+  await el.updateComplete;
+  const seen = nullableChanges(el);
+  parts(el).minus.click();
+  await el.updateComplete;
+  expect(parts(el).minus.disabled).toBe(false);
+  parts(el).minus.click();
+  parts(el).minus.click();
+  await el.updateComplete;
+  expect(seen).toEqual([1, null]);
+  expect(el.value).toBeNull();
+  expect(parts(el).count.textContent?.trim()).toBe("–");
+  expect(parts(el).minus.disabled).toBe(true);
+  parts(el).plus.click();
+  await el.updateComplete;
+  expect(seen).toEqual([1, null, 1]);
+});
+
+test("without clearable, − stays disabled at min and emits nothing", async () => {
+  const el = (await mount('<wt-stepper label="Guests" value="1" min="1"></wt-stepper>')) as Stepper;
+  const seen = nullableChanges(el);
+  expect(parts(el).minus.disabled).toBe(true);
+  parts(el).minus.click();
+  await el.updateComplete;
+  expect(seen).toEqual([]);
+  expect(el.value).toBe(1);
+});
+
+test("the clearable attribute sets clearable", async () => {
+  const el = (await mount(
+    '<wt-stepper label="Guests" value="1" min="1" clearable></wt-stepper>',
+  )) as Stepper;
+  expect(el.clearable).toBe(true);
+  expect(parts(el).minus.disabled).toBe(false);
+});
+
+test("with removeLabel and clearable both set, the bin keeps its place and sends wt-remove", async () => {
+  const el = (await mount('<wt-stepper label="Guests" value="1" min="1"></wt-stepper>')) as Stepper;
+  el.removeLabel = (label) => `Remove ${label}`;
+  el.clearable = true;
+  await el.updateComplete;
+  const seen = nullableChanges(el);
+  const removed: number[] = [];
+  el.addEventListener("wt-remove", (e) =>
+    removed.push((e as CustomEvent<{ value: number }>).detail.value),
+  );
+  el.shadowRoot!.querySelector<HTMLButtonElement>("button[data-remove]")!.click();
+  await el.updateComplete;
+  expect(removed).toEqual([1]);
+  expect(seen).toEqual([]);
+  expect(el.value).toBe(1);
+});
+
+test("a blank count offers no bin: − stays disabled and a stale bin click sends nothing", async () => {
+  const el = (await mount('<wt-stepper label="Guests" value="1" min="1"></wt-stepper>')) as Stepper;
+  el.removeLabel = (label) => `Remove ${label}`;
+  el.clearable = true;
+  await el.updateComplete;
+  const staleBin = el.shadowRoot!.querySelector<HTMLButtonElement>("button[data-remove]")!;
+  const removed: (number | null)[] = [];
+  el.addEventListener("wt-remove", (e) =>
+    removed.push((e as CustomEvent<{ value: number | null }>).detail.value),
+  );
+  el.value = null;
+  staleBin.click();
+  await el.updateComplete;
+  expect(removed).toEqual([]);
+  expect(el.shadowRoot!.querySelector("button[data-remove]")).toBeNull();
+  expect(parts(el).minus.disabled).toBe(true);
+  expect(parts(el).count.textContent?.trim()).toBe("–");
+});
