@@ -15,11 +15,12 @@ to see all optional modules.
 
 ## Enable tips or a test account {#payment-settings}
 
-Open **Card readers** under **Hardware** and go to **Settings**. Turn on
-**Offer tips at the till** and choose **Save**. With tips on, **Pay** on a table's bill first shows
-the guest their bill.
+Open **Venue settings → Venue** and find **Payments**. Turn on **Offer tips at the till** and
+choose **Save**. With tips on, **Pay** on a table's bill first shows the guest their bill.
 
-On a Prepare box, configure your provider's test credentials in **Modules** first. In **Settings** on **Card readers**, turn on **Use card providers' test accounts** and choose **Save**.
+On a Prepare box, configure your provider's test credentials in **Modules** first. Open
+**Card readers** under **Hardware**. In **Settings** at the top of the page, turn on
+**Use card providers' test accounts** and choose **Save**.
 Turn it off to return to the card simulator.
 
 ## Disconnect a card provider {#disconnect-provider}
