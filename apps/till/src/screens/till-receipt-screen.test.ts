@@ -336,6 +336,56 @@ describe("the receipt's print status", () => {
     expect(status(el)?.textContent).toContain(t("invoice.print_done"));
   });
 
+  it.each([
+    [
+      "a device that may print",
+      true,
+      { status: "failed", jobId: "j1", canRetry: true } as const,
+      "invoice.print_failed" as const,
+    ],
+    [
+      "a device that may not print",
+      false,
+      { status: "failed", jobId: "j1", canRetry: false } as const,
+      "invoice.print_auto_retry" as const,
+    ],
+  ])(
+    "shows a failed print and Check print status from the start on %s",
+    async (_, canPrintReceipt, originalReceiptPrint, key) => {
+      const { el } = await mountFound({
+        historicalDelivery: true,
+        canPrintReceipt,
+        originalReceiptPrint,
+      });
+      expect(status(el)?.textContent).toContain(t(key));
+      const check = el.shadowRoot!.querySelector<HTMLElement>("[data-test=refresh-receipt]");
+      expect(check?.getBoundingClientRect().height).toBeGreaterThan(0);
+    },
+  );
+
+  it("shows a print status it could not read, and Check print status, from the start", async () => {
+    const { el } = await mountFound({
+      historicalDelivery: true,
+      originalReceiptPrint: done,
+      originalReceiptReadFailed: true,
+    });
+    expect(status(el)?.textContent).toContain(t("invoice.print_status_failed"));
+    expect(el.shadowRoot!.querySelector("[data-test=refresh-receipt]")).not.toBeNull();
+  });
+
+  it("hides the next receipt's routine status after Print again, and keeps it through a re-read", async () => {
+    const { el } = await mountFound({ historicalDelivery: true, originalReceiptPrint: done });
+    await userEvent.click(tile(el, "[data-test=reprint]")!);
+    await el.updateComplete;
+    el.result = { ...result };
+    el.originalReceiptPrint = { ...done };
+    await el.updateComplete;
+    expect(status(el)?.textContent).toContain(t("invoice.print_done"));
+    el.result = { ...result, invoiceNumber: "A/2" };
+    await el.updateComplete;
+    expect(status(el)).toBeNull();
+  });
+
   it("keeps the receipt's email action and email state on the screen from the start", async () => {
     const failed = {
       id: "email-1",
@@ -566,6 +616,14 @@ describe("the receipt screen in the till", () => {
     expect([box.top, box.left, box.width]).toEqual([0, 0, 844]);
   });
 
+  it("keeps to the window's sides beside a sideways floor that carries its job list", async () => {
+    const view = await openFound(780, 390);
+    const floor = view.parentElement!.querySelector(":scope > till-floor-screen");
+    expect(floor?.hasAttribute("data-floor-job-list")).toBe(true);
+    const box = view.getBoundingClientRect();
+    expect([box.left, box.right]).toEqual([0, 780]);
+  });
+
   it("reaches the top and sides of a phone held upright", async () => {
     document.body.style.setProperty("--wt-page-padding", "8px");
     const view = await openFound(390, 844);
@@ -583,103 +641,97 @@ describe("the receipt screen in the till", () => {
 });
 
 describe("the receipt screen on a phone held sideways", () => {
+  afterEach(resetPage);
+
   it("gives the receipt at least half the screen's height and keeps every row whole, the printer choices brought into view where the receipt scrolls", async () => {
-    const width = window.innerWidth;
-    const height = window.innerHeight;
-    await page.viewport(844, 390);
-    try {
-      const bar = equipmentItem("bar", "Bar");
-      const { el, host } = await mountFound({
-        invoicePrintersEnabled: true,
-        receiptEquipment: roleOf("receipt", bar, [bar]),
-        refundable: true,
-        refundableTenders: [tender({ appliedRemaining: "9.40" })],
-        fullInvoiceApi: { previewFullInvoice: vi.fn().mockResolvedValue(preview) },
-        saleId: "sale-1",
-      });
-      host.style.blockSize = `${SIDEWAYS_ROOM}px`;
-      await vi.waitFor(() =>
-        expect(offer(el)?.shadowRoot!.querySelector("[data-full-invoice-make]")).not.toBeNull(),
-      );
-      const scroller = el
-        .shadowRoot!.querySelector("wt-full-screen-panel")!
-        .shadowRoot!.querySelector<HTMLElement>(".body")!;
-      const view = () => scroller.getBoundingClientRect();
-      const toggle = tile(el, "[data-test=document-print-toggle]")!;
-      const rows = () => [
-        toggle,
-        offer(el)!.shadowRoot!.querySelector("[data-full-invoice-make]")!,
-        tile(el, "[data-give-back]")!,
-      ];
-      const rowsWhole = () => {
-        const room = host.getBoundingClientRect();
-        for (const row of rows()) {
-          const box = row.getBoundingClientRect();
-          expect(box.top).toBeGreaterThanOrEqual(room.top);
-          expect(box.bottom).toBeLessThanOrEqual(room.bottom);
-          expect(box.left).toBeGreaterThanOrEqual(room.left);
-          expect(box.right).toBeLessThanOrEqual(room.right);
-          expect(box.left >= view().right || box.top >= view().bottom).toBe(true);
-        }
-      };
-      expect(view().height).toBeGreaterThanOrEqual(390 / 2);
-      expect(view().bottom).toBeLessThanOrEqual(host.getBoundingClientRect().bottom);
-      rowsWhole();
-      await userEvent.click(toggle);
-      await el.updateComplete;
-      const choices = el.shadowRoot!.querySelector<HTMLElement>("section.invoice-printer")!;
-      expect(choices.querySelector("[data-test=reprint]")).not.toBeNull();
-      expect(view().height).toBeGreaterThanOrEqual(390 / 2);
-      await vi.waitFor(() =>
-        expect(Math.abs(choices.getBoundingClientRect().top - view().top)).toBeLessThan(1),
-      );
-      rowsWhole();
-      const controls = choices.querySelectorAll<HTMLElement>("wt-button, wt-combobox");
-      expect(controls.length).toBeGreaterThan(1);
-      for (const control of controls) {
-        control.scrollIntoView({ block: "nearest" });
-        const box = control.getBoundingClientRect();
-        // Scrolling lands on whole pixels; the paper's 18.75 px lines leave half a pixel over.
-        expect(box.top).toBeGreaterThanOrEqual(view().top - 0.5);
-        expect(box.bottom).toBeLessThanOrEqual(view().bottom + 0.5);
+    await pageAt(844, 390);
+    const bar = equipmentItem("bar", "Bar");
+    const { el, host } = await mountFound({
+      invoicePrintersEnabled: true,
+      receiptEquipment: roleOf("receipt", bar, [bar]),
+      refundable: true,
+      refundableTenders: [tender({ appliedRemaining: "9.40" })],
+      fullInvoiceApi: { previewFullInvoice: vi.fn().mockResolvedValue(preview) },
+      saleId: "sale-1",
+    });
+    host.style.blockSize = `${SIDEWAYS_ROOM}px`;
+    await vi.waitFor(() =>
+      expect(offer(el)?.shadowRoot!.querySelector("[data-full-invoice-make]")).not.toBeNull(),
+    );
+    const scroller = el
+      .shadowRoot!.querySelector("wt-full-screen-panel")!
+      .shadowRoot!.querySelector<HTMLElement>(".body")!;
+    const view = () => scroller.getBoundingClientRect();
+    const toggle = tile(el, "[data-test=document-print-toggle]")!;
+    const rows = () => [
+      toggle,
+      offer(el)!.shadowRoot!.querySelector("[data-full-invoice-make]")!,
+      tile(el, "[data-give-back]")!,
+    ];
+    const rowsWhole = () => {
+      const room = host.getBoundingClientRect();
+      for (const row of rows()) {
+        const box = row.getBoundingClientRect();
+        expect(box.top).toBeGreaterThanOrEqual(room.top);
+        expect(box.bottom).toBeLessThanOrEqual(room.bottom);
+        expect(box.left).toBeGreaterThanOrEqual(room.left);
+        expect(box.right).toBeLessThanOrEqual(room.right);
+        expect(box.left >= view().right || box.top >= view().bottom).toBe(true);
       }
-    } finally {
-      await page.viewport(width, height);
+    };
+    expect(view().height).toBeGreaterThanOrEqual(390 / 2);
+    expect(view().bottom).toBeLessThanOrEqual(host.getBoundingClientRect().bottom);
+    rowsWhole();
+    await userEvent.click(toggle);
+    await el.updateComplete;
+    const choices = el.shadowRoot!.querySelector<HTMLElement>("section.invoice-printer")!;
+    expect(choices.querySelector("[data-test=reprint]")).not.toBeNull();
+    expect(view().height).toBeGreaterThanOrEqual(390 / 2);
+    await vi.waitFor(() =>
+      expect(Math.abs(choices.getBoundingClientRect().top - view().top)).toBeLessThan(1),
+    );
+    rowsWhole();
+    const controls = choices.querySelectorAll<HTMLElement>("wt-button, wt-combobox");
+    expect(controls.length).toBeGreaterThan(1);
+    for (const control of controls) {
+      control.scrollIntoView({ block: "nearest" });
+      const box = control.getBoundingClientRect();
+      // Scrolling lands on whole pixels; the paper's 18.75 px lines leave half a pixel over.
+      expect(box.top).toBeGreaterThanOrEqual(view().top - 0.5);
+      expect(box.bottom).toBeLessThanOrEqual(view().bottom + 0.5);
     }
   });
 });
 
-describe("the receipt screen on a tablet", () => {
-  it("lines the printer choices and the print status up with the rows", async () => {
-    const width = window.innerWidth;
-    const height = window.innerHeight;
-    await page.viewport(1280, 800);
-    try {
-      const bar = equipmentItem("bar", "Bar");
-      const { el } = await mountFound({
-        invoicePrintersEnabled: true,
-        historicalDelivery: true,
-        originalReceiptPrint: { status: "done", jobId: "j1", canRetry: false },
-        receiptEquipment: roleOf("receipt", bar, [bar]),
-        refundable: true,
-        refundableTenders: [tender({ appliedRemaining: "9.40" })],
-      });
-      const toggle = tile(el, "[data-test=document-print-toggle]")!;
-      await userEvent.click(toggle);
-      await el.updateComplete;
-      const rows = [toggle, tile(el, "[data-give-back]")!].map((row) =>
-        row.getBoundingClientRect(),
-      );
-      const status = el.shadowRoot!.querySelector("[data-test=original-delivery]")!;
-      const choices = el.shadowRoot!.querySelector("section.invoice-printer")!;
-      for (const box of [status, choices].map((part) => part.getBoundingClientRect()))
-        for (const row of rows) {
-          expect(box.left).toBeCloseTo(row.left, 0);
-          expect(box.right).toBeCloseTo(row.right, 0);
-        }
-    } finally {
-      await page.viewport(width, height);
-    }
+describe("the receipt screen's printer choices and print status", () => {
+  afterEach(resetPage);
+
+  it.each([
+    ["a tablet", 1280, 800],
+    ["a phone", 390, 844],
+  ])("line up with the rows on %s", async (_, width, height) => {
+    await pageAt(width, height);
+    const bar = equipmentItem("bar", "Bar");
+    const { el } = await mountFound({
+      invoicePrintersEnabled: true,
+      historicalDelivery: true,
+      originalReceiptPrint: { status: "done", jobId: "j1", canRetry: false },
+      receiptEquipment: roleOf("receipt", bar, [bar]),
+      refundable: true,
+      refundableTenders: [tender({ appliedRemaining: "9.40" })],
+    });
+    const toggle = tile(el, "[data-test=document-print-toggle]")!;
+    await userEvent.click(toggle);
+    await el.updateComplete;
+    const rows = [toggle, tile(el, "[data-give-back]")!].map((row) => row.getBoundingClientRect());
+    const status = el.shadowRoot!.querySelector("[data-test=original-delivery]")!;
+    const choices = el.shadowRoot!.querySelector("section.invoice-printer")!;
+    const boxes = [status, choices].map((part) => part.getBoundingClientRect());
+    for (const box of boxes)
+      for (const row of rows) {
+        expect(box.left).toBeCloseTo(row.left, 0);
+        expect(box.right).toBeCloseTo(row.right, 0);
+      }
   });
 });
 

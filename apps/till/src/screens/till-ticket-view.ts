@@ -22,6 +22,7 @@ import {
   fullInvoiceLineNote,
   outsidePaymentFacts,
   printAgainRow,
+  printStatusShown,
   receiptScreenStyles,
   refundRow,
   renderReceiptScreen,
@@ -118,8 +119,7 @@ export class TillTicketView extends LitElement {
   @property({ attribute: false }) receiptEquipment?: RoleEquipment;
   @property() deviceReceiptPrinter?: string;
   @state() private documentPrinterOpen = false;
-  /** A found receipt shows its print status only once Print again is pressed. */
-  @state() private printAgainPressed = false;
+  @state() private printAgainOn?: string;
   @state() protected printDocument: "receipt" | "invoice" | null = null;
   @state() private takingPrinter: EquipmentItem | null = null;
 
@@ -785,8 +785,7 @@ export class TillTicketView extends LitElement {
       !uncertain &&
       !this.#handoverConfirmed;
     if (closingPrints && !deliversAsFullInvoice(this.result)) return this.renderDelivery();
-    const printStatusShown =
-      !this.historical || this.printAgainPressed || deliversAsFullInvoice(this.result);
+    const statusShown = printStatusShown(this, this.printAgainOn, failedButSuperseded);
     return html`
       ${
         (deliversAsFullInvoice(this.result) && (!this.historical || this.historicalDelivery)) ||
@@ -815,7 +814,7 @@ export class TillTicketView extends LitElement {
                 // prints the original says what happens next; "not sent to a printer", or a receipt
                 // failure that no longer matters, would contradict either.
                 closingPrints ||
-                !printStatusShown ||
+                !statusShown ||
                 (!this.originalReceiptReadFailed &&
                   ((notQueued && attempt != null && attempt.medium !== "receipt") ||
                     failedButSuperseded))
@@ -838,7 +837,7 @@ export class TillTicketView extends LitElement {
                   : nothing
               }
               ${
-                closingPrints || this.autoRefreshDelivery || !printStatusShown
+                closingPrints || this.autoRefreshDelivery || !statusShown
                   ? nothing
                   : html`<wt-button
                       variant="secondary"
@@ -933,7 +932,7 @@ export class TillTicketView extends LitElement {
     const open = choosesPrinter ? this.documentPrinterOpen : undefined;
     const printer = this.receiptEquipment?.resolved?.name ?? this.deviceReceiptPrinter;
     const printAgain = printAgainRow(open, printer, () => {
-      this.printAgainPressed = true;
+      this.printAgainOn = r.invoiceNumber;
       return choosesPrinter ? this.#toggleDocumentPrinter() : this.#reprint();
     });
     const giveBack = () =>

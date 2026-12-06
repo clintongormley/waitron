@@ -2380,8 +2380,6 @@ describe("A790 recorded document then printer", () => {
       },
       "F2",
     );
-    expect(part(el, "refresh-receipt")).toBeNull();
-    await press(el, "document-print-toggle");
     expect(part(el, "refresh-receipt")).not.toBeNull();
     const checked = vi.fn();
     el.addEventListener("refresh-receipt", checked);

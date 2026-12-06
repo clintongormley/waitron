@@ -9,6 +9,8 @@ import "@waitron/ui/src/components/wt-top-bar.js";
 import { currentLocale, fill, t } from "../i18n/t.js";
 import type { RefundableTender } from "../api/tender-refund-types.js";
 import type { TransactionReceipt } from "../api/payments-api.js";
+import type { OriginalReceiptPrint } from "../api/invoice-delivery-api.js";
+import { deliversAsFullInvoice } from "./ticket-delivery.js";
 import { outsideCardSummary } from "../widgets/outside-card.js";
 import { LANDSCAPE_PHONE, PHONE_WIDTH } from "../widgets/chooser-styles.js";
 
@@ -19,6 +21,27 @@ export function refundLeft(tenders: readonly RefundableTender[]): string | null 
     tenders.flatMap((tender) => [decimal(tender.appliedRemaining), decimal(tender.tipRemaining)]),
   );
   return compareDecimal(decimal(left), decimal("0")) > 0 ? left : null;
+}
+
+/** Whether a ticket shows its original's print status: a found simplified receipt keeps it back
+ * until Print again is pressed for that receipt, unless its print failed or could not be read. */
+export function printStatusShown(
+  view: {
+    historical: boolean;
+    result: TransactionReceipt;
+    originalReceiptPrint?: OriginalReceiptPrint;
+    originalReceiptReadFailed: boolean;
+  },
+  printAgainOn: string | undefined,
+  failedButSuperseded: boolean,
+): boolean {
+  return (
+    !view.historical ||
+    printAgainOn === view.result.invoiceNumber ||
+    deliversAsFullInvoice(view.result) ||
+    view.originalReceiptReadFailed ||
+    (view.originalReceiptPrint?.status === "failed" && !failedButSuperseded)
+  );
 }
 
 export function renderReceiptScreen(parts: {
@@ -158,8 +181,9 @@ export const receiptScreenStyles = css`
     }
   }
 
-  /* Beside a sideways floor's job list the shell's region already reaches past the page's padding
-     (floor-bar-styles.ts), which would carry this screen past the window's sides. */
+  /* While the floor screen, as the shell's direct child, carries its job list (data-floor-job-list),
+     the shell's region reaches past the page's padding (floor-bar-styles.ts), which would carry
+     this screen past the window's sides. */
   @media (orientation: landscape) {
     :host([historical]) {
       margin-inline: calc(-1 * var(--wt-floor-job-list-margin, 0px));
@@ -206,6 +230,12 @@ export const receiptScreenStyles = css`
 
     .receipt-body :is(.ticket, .full-invoice-line, .taken-off-by) {
       max-width: none;
+    }
+
+    /* The rows sit in the foot, whose side padding is a space-1 narrower than the body's. */
+    .receipt-body :is(section.invoice-printer, .original-delivery) {
+      inline-size: auto;
+      margin-inline: calc(-1 * var(--wt-space-1));
     }
   }
 
