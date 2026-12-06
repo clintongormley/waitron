@@ -1390,7 +1390,6 @@ export function codeHasWords(code: string): boolean {
   return code === "venue.time_zone_not_ready" || Object.hasOwn(CODE_MESSAGES, code);
 }
 
-/** Always a readable sentence, never the raw code. `locale` may be a full BCP-47 tag ("es-ES"). */
 const PAID_BY_ADVANCES = {
   en: "The payments on account {invoiceNumbers} paid for this.",
   es: "Los pagos a cuenta {invoiceNumbers} pagaron esto.",
@@ -1401,17 +1400,21 @@ function paidByAdvanceMessage(locale: string, params?: { invoiceNumbers?: unknow
   if (
     !Array.isArray(numbers) ||
     numbers.length === 0 ||
-    !numbers.every((number) => typeof number === "string")
+    !numbers.every((number): number is string => typeof number === "string")
   )
     return pickLocale(GENERIC, locale);
-  return numbers.length === 1
-    ? pickLocale(CODE_MESSAGES["give_back.paid_by_advance"]!, locale).replace(
-        "{invoiceNumber}",
-        () => numbers[0] as string,
-      )
-    : pickLocale(PAID_BY_ADVANCES, locale).replace("{invoiceNumbers}", () => numbers.join(", "));
+  if (numbers.length === 1)
+    return pickLocale(CODE_MESSAGES["give_back.paid_by_advance"]!, locale).replace(
+      "{invoiceNumber}",
+      () => numbers[0]!,
+    );
+  const listed = new Intl.ListFormat(pickLocale({ en: "en-GB", es: "es-ES" }, locale)).format(
+    numbers,
+  );
+  return pickLocale(PAID_BY_ADVANCES, locale).replace("{invoiceNumbers}", () => listed);
 }
 
+/** Always a readable sentence, never the raw code. `locale` may be a full BCP-47 tag ("es-ES"). */
 export function codeMessage(
   code: string,
   locale: string = currentLocale(),
@@ -1739,4 +1742,5 @@ export const CODE_TABLES: Readonly<Record<string, unknown>> = {
   GIVE_BACK_NOT_RECORDED_BY_CODE,
   GIVE_BACK_RECORDS_NEED_CHECKING,
   GIVE_BACK_NOT_RECORDED_NOW,
+  PAID_BY_ADVANCES,
 };

@@ -1321,11 +1321,18 @@ it("names the payment or payments on account that paid for a dish with nothing l
   expect(codeMessage("give_back.paid_by_advance", "es", one)).toBe(
     "El pago a cuenta S/90 pagó esto.",
   );
+  const three = { invoiceNumbers: ["S/90", "S/91", "S/92"] };
   expect(codeMessage("give_back.paid_by_advance", "en", two)).toBe(
-    "The payments on account S/90, S/91 paid for this.",
+    "The payments on account S/90 and S/91 paid for this.",
   );
   expect(codeMessage("give_back.paid_by_advance", "es", two)).toBe(
-    "Los pagos a cuenta S/90, S/91 pagaron esto.",
+    "Los pagos a cuenta S/90 y S/91 pagaron esto.",
+  );
+  expect(codeMessage("give_back.paid_by_advance", "en", three)).toBe(
+    "The payments on account S/90, S/91 and S/92 paid for this.",
+  );
+  expect(codeMessage("give_back.paid_by_advance", "es-ES", three)).toBe(
+    "Los pagos a cuenta S/90, S/91 y S/92 pagaron esto.",
   );
   for (const malformed of [{}, { invoiceNumbers: [] }, { invoiceNumbers: [3] }])
     expect(codeMessage("give_back.paid_by_advance", "en", malformed)).toBe(
