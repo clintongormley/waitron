@@ -559,6 +559,10 @@ En un ticket anterior, elige **Devolución**. **¿Qué se devuelve?** ofrece tre
 - **Un importe**. Escribe en **A devolver** el importe que elijas, hasta el saldo que aparece.
 - **La propina**. Devuelve una parte o todo lo que el cliente pagó de más sobre la cuenta.
 
+En el ticket o factura propios de un pago que la cuenta ya descontó, cuando esa cuenta está pagada,
+no queda nada pagado en ella y no hay ninguna devolución suya en curso, lo que devuelvas, salvo la propina, se registra
+como rectificativa del ticket o factura propios del pago.
+
 Elige un motivo en **Por qué**. Si eliges uno como **Otro motivo**, escribe también una nota. Pulsa
 **Siguiente**.
 

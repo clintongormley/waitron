@@ -527,6 +527,10 @@ On a past receipt, choose **Refund**. **What is the refund for?** offers three c
 - **An amount**. Enter the amount in **Refund**, up to the balance shown.
 - **The tip**. Refund some or all of the money the guest paid on top of the bill.
 
+On a payment's own receipt or invoice that the bill took off, once that bill is paid, nothing paid
+on it is left and no refund of it is under way, what you give back, apart from the tip, is filed as a corrective of the
+payment's own receipt or invoice.
+
 Choose a reason under **Why**. A reason such as **Other** also asks for a note. Choose **Next**.
 
 Under **How it goes back**, choose a method. Each shows how much you can refund that way.

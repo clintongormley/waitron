@@ -1,16 +1,18 @@
 import { randomUUID } from "node:crypto";
-import { and, eq } from "drizzle-orm";
+import { and, eq, sql } from "drizzle-orm";
 import { describe, expect, it, onTestFinished, vi } from "vitest";
 import {
   floorZones,
   invoiceCorrections,
   refunds,
   sales,
+  tenders,
   workingOrderLines,
   withTransaction,
 } from "@waitron/db";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { seedDeviceProfiles } from "@waitron/db/testing/seed.js";
+import { filedInvoiceOf, filedInvoicesOf } from "@waitron/fiscal-verifactu/test/invoice-records.js";
 import { refusedByAeat } from "@waitron/fiscal-verifactu/test/write-path-fixtures.js";
 import { loginWithPin } from "@waitron/identity";
 import { listAdjustmentReasons } from "@waitron/adjustments";
@@ -93,6 +95,57 @@ async function rowCount(): Promise<number> {
     const saleRows = await tx.select({ id: sales.id }).from(sales);
     return refundRows.length + correctionRows.length + saleRows.length;
   });
+}
+
+/** Gives `amount` of `saleId` back in cash as goodwill through Give money back, as its preview
+ * answers; the press's answer, once it is checked to have succeeded. */
+async function giveBack(saleId: string, amount: string) {
+  const request = { purpose: "goodwill", amount, extra: "0.00", way: "cash" };
+  const shown = await preview(saleId, request);
+  expect(shown.status, JSON.stringify(shown.json)).toBe(200);
+  const [reason] = await inTx(venue(), (tx) => listAdjustmentReasons(tx));
+  const given = await send(
+    venue().app,
+    venue().cookie,
+    "POST",
+    `/api/transactions/${saleId}/give-back`,
+    {
+      ...request,
+      reasonId: reason!.id,
+      note: "Money given back",
+      expected: shown.json.parts,
+      submissionIds: {
+        refund: randomUUID(),
+        extra: randomUUID(),
+        correction: randomUUID(),
+        leg: randomUUID(),
+      },
+      override: { personId: venue().adminId, pin: "1234" },
+    },
+  );
+  expect(given.status, JSON.stringify(given.json)).toBe(200);
+  return given;
+}
+
+/** The sales correcting `saleId`, oldest first. */
+async function correctivesOf(saleId: string): Promise<string[]> {
+  const rows = await inTx(venue(), (tx) =>
+    tx
+      .select({ id: sales.id })
+      .from(sales)
+      .where(eq(sales.correctsSaleId, saleId))
+      .orderBy(sql`${sales}.rowid`),
+  );
+  return rows.map((row) => row.id);
+}
+
+function refundsOf(saleId: string) {
+  return inTx(venue(), (tx) =>
+    tx
+      .select({ appliedAmount: refunds.appliedAmount, state: refunds.state })
+      .from(refunds)
+      .where(eq(refunds.saleId, saleId)),
+  );
 }
 
 describe("GET /api/transactions/:saleId/give-back and its preview", () => {
@@ -282,45 +335,76 @@ describe("POST …/give-back/preview on a part payment's ticket", () => {
       json: reason,
     });
   });
-  it("offers a plain refund of the advance once the final invoice has no money left", async () => {
-    const billId = await seated("Tasting menu");
-    const advanceId = await advance(billId, "30.00");
-    await payRest(billId, "90.00");
+  it("once the table's ticket is given back to zero, gives the rest back on the advance's own ticket, filing it restated by substitution, and refuses a plain refund of its money", async () => {
+    const billId = await seated("Grill for two");
+    const advanceId = await advance(billId, "22.00");
+    await payRest(billId, "50.00");
     const finalId = await restId(billId);
-    const request = { purpose: "goodwill", amount: "90.00", extra: "0.00", way: "cash" };
-    const shown = await preview(finalId, request);
-    expect(shown.status, JSON.stringify(shown.json)).toBe(200);
-    const [reason] = await inTx(venue(), (tx) => listAdjustmentReasons(tx));
-    const given = await send(
+
+    const tableGiven = await giveBack(finalId, "50.00");
+    expect(tableGiven.json).toMatchObject({
+      parts: [{ kind: "correction", amount: "50.00", state: "completed" }],
+    });
+    const [toZero] = await correctivesOf(finalId);
+    expect(filedInvoiceOf(venue().db, toZero!)).toMatchObject({
+      kind: "R5",
+      correctionKind: "I",
+      total: "-50.00",
+    });
+    const [tender] = await inTx(venue(), (tx) =>
+      tx.select({ id: tenders.id }).from(tenders).where(eq(tenders.saleId, advanceId)),
+    );
+    const plain = await send(
       venue().app,
       venue().cookie,
       "POST",
-      `/api/transactions/${finalId}/give-back`,
+      `/api/transactions/${advanceId}/refunds`,
       {
-        ...request,
-        reasonId: reason!.id,
-        note: "Money given back",
-        expected: shown.json.parts,
-        submissionIds: {
-          refund: randomUUID(),
-          extra: randomUUID(),
-          correction: randomUUID(),
-          leg: randomUUID(),
-        },
+        submissionId: randomUUID(),
+        tenderId: tender!.id,
+        appliedAmount: "5.50",
+        tipAmount: "0.00",
+        reason: "Paid too much",
         override: { personId: venue().adminId, pin: "1234" },
       },
     );
-    expect(given.status, JSON.stringify(given.json)).toBe(200);
-    expect(given.json).toMatchObject({
-      parts: [{ kind: "correction", amount: "90.00", state: "completed" }],
+    expect(plain.status, JSON.stringify(plain.json)).toBe(409);
+    expect(plain.json).toMatchObject({
+      code: "tender.refund_of_advance",
+      params: { tenderId: tender!.id, saleId: advanceId },
     });
 
-    const answer = await preview(advanceId, { purpose: "goodwill", amount: "10.00" });
+    const advanceGiven = await giveBack(advanceId, "5.50");
 
-    expect(answer.status, JSON.stringify(answer.json)).toBe(200);
-    expect(answer.json).toMatchObject({
-      parts: [{ kind: "refund", amount: "10.00", way: "cash" }],
+    expect(advanceGiven.json).toMatchObject({
+      parts: [{ kind: "correction", amount: "5.50", state: "completed" }],
     });
+    const [restated, ...more] = await correctivesOf(advanceId);
+    expect(more).toEqual([]);
+    const filed = filedInvoiceOf(venue().db, restated!);
+    expect(filed).toMatchObject({ kind: "R5", correctionKind: "S", total: "16.50" });
+    expect(filed.corrects.map((invoice) => invoice.number)).toEqual([
+      filedInvoiceOf(venue().db, advanceId).number,
+    ]);
+    const [record] = filedInvoicesOf(venue().db, restated!, new Date());
+    expect(record!.errors).toEqual([]);
+    expect(record!.breakdown).toEqual([["10.00", "15.00", "1.50"]]);
+    const [replaced] = venue().db.all<{ amounts: string }>(
+      sql`select importe_rectificacion as amounts from verifactu_records where sale_id = ${restated!}`,
+    );
+    expect(JSON.parse(replaced!.amounts)).toEqual({
+      BaseRectificada: "20.00",
+      CuotaRectificada: "2.00",
+    });
+    const bill = await send(
+      venue().app,
+      venue().cookie,
+      "GET",
+      `/api/working-orders/${billId}/payments`,
+    );
+    expect(bill.status, JSON.stringify(bill.json)).toBe(200);
+    expect(bill.json).toMatchObject({ received: "16.50" });
+    expect(await refundsOf(advanceId)).toEqual([{ appliedAmount: 550, state: "completed" }]);
   });
 });
 

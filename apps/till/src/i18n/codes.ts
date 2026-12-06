@@ -750,8 +750,8 @@ const CODE_MESSAGES: Record<string, { en: string; es: string }> = {
     es: "Este pago se cobró a cuenta y tiene su propio ticket o factura{invoiceNumber}, así que no se devuelve desde la cuenta.",
   },
   "advance.taken_off_final_invoice": {
-    en: "This payment on account was already taken off the table's bill{invoiceNumber}, so dishes or goodwill cannot be refunded from this ticket or invoice yet. First open Refund on {receipt}: it refunds money paid on {it}. Once nothing paid on {it} is left, Refund on this ticket or invoice refunds the rest.",
-    es: "Este pago a cuenta ya se descontó en la cuenta de la mesa{invoiceNumber}, así que aún no se puede devolver desde este ticket o factura dinero de platos o por cortesía. Primero devuelve dinero con Devolución en {receipt}: devuelve dinero pagado en {it}. Cuando no quede nada pagado en {it}, Devolución en este ticket o factura devuelve el resto.",
+    en: "This payment on account was taken off the table's bill{invoiceNumber}, so dishes or goodwill cannot be refunded from this ticket or invoice yet.",
+    es: "Este pago a cuenta se descontó en la cuenta de la mesa{invoiceNumber}, así que aún no se puede devolver desde este ticket o factura dinero de platos o por cortesía.",
   },
   "advance.correction_open": {
     en: "The receipt cannot be issued while a refund on the payment on account{invoiceNumber} is under way.",
@@ -1301,23 +1301,29 @@ export function freeItemAtFinishMessage(reason: unknown, locale: string = curren
     : codeMessage("tab.free_item_with_dish", locale);
 }
 
-/** `advance.taken_off_final_invoice` once nothing paid on the table's bill is left to give back. */
+/** `advance.taken_off_final_invoice` while the table's bill still holds `{money}` paid on it. */
+const TAKEN_OFF_MONEY_LEFT = {
+  en: "This payment on account was taken off the table's bill{invoiceNumber}, which still holds {money} paid on it, so dishes or goodwill cannot be refunded from this ticket or invoice yet.",
+  es: "Este pago a cuenta se descontó en la cuenta de la mesa{invoiceNumber}, en la que aún quedan {money} pagados, así que aún no se puede devolver desde este ticket o factura dinero de platos o por cortesía.",
+};
+
+/** `advance.taken_off_final_invoice` once nothing paid on the table's bill is left. */
 const TAKEN_OFF_NOTHING_LEFT = {
-  en: "This payment on account was already taken off the table's bill{invoiceNumber}, and nothing paid on {it} is left to refund. Refund on this ticket or invoice still refunds money from this payment.",
-  es: "Este pago a cuenta ya se descontó en la cuenta de la mesa{invoiceNumber} y no queda nada pagado en {it} por devolver. Devolución en este ticket o factura sigue devolviendo dinero de este pago.",
+  en: "This payment on account was taken off the table's bill{invoiceNumber}, and nothing paid on it is left.",
+  es: "Este pago a cuenta se descontó en la cuenta de la mesa{invoiceNumber}, y no queda nada pagado en ella.",
 };
 
 /** `advance.taken_off_final_invoice` while the table's bill is still being paid. */
 const TAKEN_OFF_NOT_FULLY_PAID = {
-  en: "This payment on account was already taken off the table's bill{invoiceNumber}, which is not fully paid yet, so dishes or goodwill cannot be refunded from this ticket or invoice yet. Once {receipt} is fully paid, first open Refund on {it}: it refunds money paid on {it}. Once nothing paid on {it} is left, Refund on this ticket or invoice refunds the rest.",
-  es: "Este pago a cuenta ya se descontó en la cuenta de la mesa{invoiceNumber}, que aún no está pagada del todo, así que aún no se puede devolver desde este ticket o factura dinero de platos o por cortesía. Cuando {receipt} se haya pagado del todo, devuelve primero dinero con Devolución en {it}: devuelve dinero pagado en {it}. Cuando no quede nada pagado en {it}, Devolución en este ticket o factura devuelve el resto.",
+  en: "This payment on account was taken off the table's bill{invoiceNumber}, which is not fully paid yet, so dishes or goodwill cannot be refunded from this ticket or invoice yet.",
+  es: "Este pago a cuenta se descontó en la cuenta de la mesa{invoiceNumber}, que aún no está pagada del todo, así que aún no se puede devolver desde este ticket o factura dinero de platos o por cortesía.",
 };
 
-/** `advance.taken_off_final_invoice` while the table's bill is still being paid and it can
- * be reopened. */
-const TAKEN_OFF_REOPEN_BILL = {
-  en: "Reopen the bill, then refund it.",
-  es: "Reabre la cuenta y luego devuelve el dinero.",
+/** `advance.taken_off_final_invoice` while a correction of the table's bill, or a refund of its
+ * payments' money, is under way. */
+const TAKEN_OFF_CORRECTION_OPEN = {
+  en: "This payment on account was taken off the table's bill{invoiceNumber}, whose refund is still under way, so dishes or goodwill cannot be refunded from this ticket or invoice yet.",
+  es: "Este pago a cuenta se descontó en la cuenta de la mesa{invoiceNumber}, cuya devolución aún está en curso, así que aún no se puede devolver desde este ticket o factura dinero de platos o por cortesía.",
 };
 
 /** `invoice_correction.money_short` when nothing paid on the receipt is left and it took payments
@@ -1399,6 +1405,7 @@ export function codeMessage(
     finalMoneyLeft?: unknown;
     finalNotFullyPaid?: unknown;
     reopenBill?: unknown;
+    finalCorrectionOpen?: unknown;
     moneyLeft?: unknown;
     advanceInvoiceNumbers?: unknown;
     advances?: unknown;
@@ -1518,26 +1525,42 @@ function takenOffMessage(
         finalMoneyLeft?: unknown;
         finalNotFullyPaid?: unknown;
         reopenBill?: unknown;
+        finalCorrectionOpen?: unknown;
       }
     | undefined,
 ): string {
-  if (params?.reopenBill === true) return pickLocale(TAKEN_OFF_REOPEN_BILL, locale);
   const number = typeof params?.invoiceNumber === "string" ? params.invoiceNumber : undefined;
+  const left = params?.finalMoneyLeft;
   const message = pickLocale(
-    isZeroMoney(params?.finalMoneyLeft)
-      ? TAKEN_OFF_NOTHING_LEFT
-      : params?.finalNotFullyPaid === true
-        ? TAKEN_OFF_NOT_FULLY_PAID
-        : CODE_MESSAGES["advance.taken_off_final_invoice"]!,
+    params?.reopenBill === true || params?.finalNotFullyPaid === true
+      ? TAKEN_OFF_NOT_FULLY_PAID
+      : params?.finalCorrectionOpen === true
+        ? TAKEN_OFF_CORRECTION_OPEN
+        : isZeroMoney(left)
+          ? TAKEN_OFF_NOTHING_LEFT
+          : isMoney(left)
+            ? TAKEN_OFF_MONEY_LEFT
+            : CODE_MESSAGES["advance.taken_off_final_invoice"]!,
     locale,
   );
-  return message.replace(/\{(invoiceNumber|receipt|it)\}/g, (_, field: string) => {
-    if (field === "invoiceNumber") return number === undefined ? "" : ` ${number}`;
-    if (number !== undefined) return number;
-    return field === "receipt"
-      ? pickLocale({ en: "that bill", es: "esa cuenta" }, locale)
-      : pickLocale({ en: "it", es: "ella" }, locale);
-  });
+  return message.replace(/\{(invoiceNumber|money)\}/g, (_, field: string) =>
+    field === "money"
+      ? formatMoney(left as string, locale)
+      : number === undefined
+        ? ""
+        : ` ${number}`,
+  );
+}
+
+/** Whether `value` is a money amount. */
+function isMoney(value: unknown): value is string {
+  if (typeof value !== "string") return false;
+  try {
+    decimal(value);
+    return true;
+  } catch {
+    return false;
+  }
 }
 
 /** Whether `value` is a money amount of nothing; false for anything that is not an amount. */
@@ -1689,9 +1712,10 @@ export const CODE_TABLES: Readonly<Record<string, unknown>> = {
   REISSUE_NOT_ADMITTED,
   FREE_ITEM_WITH_DISH,
   FREE_ITEM_AT_FINISH,
+  TAKEN_OFF_MONEY_LEFT,
   TAKEN_OFF_NOTHING_LEFT,
   TAKEN_OFF_NOT_FULLY_PAID,
-  TAKEN_OFF_REOPEN_BILL,
+  TAKEN_OFF_CORRECTION_OPEN,
   MONEY_SHORT_NOTHING_LEFT,
   MONEY_SHORT_ADVANCES,
   DINING_FIXED,

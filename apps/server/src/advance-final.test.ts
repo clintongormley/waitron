@@ -392,7 +392,7 @@ describe("the rest's invoice takes the advances off", () => {
     expect(ticket).not.toHaveProperty("payments");
   });
 
-  it("example 1 by Print the bill, then €20 of the advance back by Refund a payment: refused, telling staff to reopen the bill; the bill still owes €90 and the advance still counts €30 with nothing given back", async () => {
+  it("example 1 by Print the bill, then €20 of the advance back by Refund a payment: refused `advance.taken_off_final_invoice` with `reopenBill`; the bill still owes €90 and the advance still counts €30 with nothing given back", async () => {
     const bill = await seated("Tasting menu");
     const advanceId = await advance(bill.billId, "30.00");
     await printTheBill(bill);
@@ -446,7 +446,7 @@ describe("the rest's invoice takes the advances off", () => {
     ).toEqual([]);
   });
 
-  it("example 1 by Print the bill, €50 paid on it: Refund a payment of the advance is refused, telling staff to reopen the bill, and once it is fully paid, refused as on any paid receipt", async () => {
+  it("example 1 by Print the bill, €50 paid on it: Refund a payment of the advance is refused `advance.taken_off_final_invoice` with `reopenBill`, and once it is fully paid, refused as on any paid receipt", async () => {
     const bill = await seated("Tasting menu");
     const advanceId = await advance(bill.billId, "30.00");
     await printTheBill(bill);
@@ -494,7 +494,7 @@ describe("the rest's invoice takes the advances off", () => {
     ).toEqual([]);
   });
 
-  it("example 1, the €90 given back from the rest's invoice by Correct invoice, then the €30 advance back in cash by Refund a payment: the drawer records the €30 leaving it", async () => {
+  it("example 1, the €90 given back from the rest's invoice by Correct invoice, then the €30 advance back in cash by Correct invoice on it: the drawer records the €30 leaving it", async () => {
     const bill = await seated("Tasting menu");
     const advanceId = await advance(bill.billId, "30.00");
     expect((await cash(bill.billId, "90.00")).status).toBe(200);
@@ -522,28 +522,33 @@ describe("the rest's invoice takes the advances off", () => {
         override,
       }),
     ).toMatchObject({ status: 200, json: { correction: { state: "filed" } } });
-    const giveBack = async (saleId: string, amount: string) => {
-      const [tender] = await inTx(venue, (tx) =>
-        tx.select({ id: tenders.id }).from(tenders).where(eq(tenders.saleId, saleId)),
-      );
-      const given = await send(
+    const correctAdvance = await openedCorrection(
+      venue,
+      advanceId,
+      {
+        submissionId: randomUUID(),
+        gross: "30.00",
+        reasonId: reason!.id,
+        note: "Paid too much",
+        expectedSplit: await previewedSplit(venue, advanceId, { gross: "30.00" }),
+        override,
+      },
+      venue.cookie,
+    );
+
+    expect(
+      await send(
         venue.app,
         venue.cookie,
         "POST",
-        `/api/transactions/${saleId}/refunds`,
+        `/api/invoice-corrections/${correctAdvance}/cash`,
         {
           submissionId: randomUUID(),
-          tenderId: tender!.id,
-          appliedAmount: amount,
-          tipAmount: "0.00",
-          reason: "Paid too much",
+          amount: "30.00",
           override,
         },
-      );
-      expect(given.status, JSON.stringify(given.json)).toBe(200);
-    };
-
-    await giveBack(advanceId, "30.00");
+      ),
+    ).toMatchObject({ status: 200, json: { correction: { state: "filed" } } });
 
     const [refund] = await inTx(venue, (tx) =>
       tx.select().from(refunds).where(eq(refunds.saleId, advanceId)),

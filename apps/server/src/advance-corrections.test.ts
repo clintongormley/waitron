@@ -691,38 +691,20 @@ describe("an advance once the rest's invoice has taken it off", () => {
     ).toEqual([]);
   });
 
-  it("gives the advance's money back by a plain refund once nothing paid on the rest's invoice is left to give back, capped at what is left of the payment and filing nothing; a bill refund and Correct invoice on it stay refused", async () => {
-    const { billId, advanceId, finalSaleId, paymentId, tenderId, refusal } = await takenOff();
+  it("once nothing paid on the rest's invoice is left to give back, refuses a plain refund and a bill refund of the advance's money, writing nothing, and Correct invoice on the advance files it restated, refusing more than its €30.00", async () => {
+    const { billId, advanceId, finalSaleId, paymentId, tenderId } = await takenOff();
     await correct(finalSaleId, "90.00", [{ rate: "10.00", base: "81.82", tax: "8.18" }]);
-    const emptied = { ...refusal, params: { ...refusal.params, finalMoneyLeft: "0.00" } };
+    const invoiceNumber = (await advanceFacts(advanceId)).invoiceNumber;
     const before = await countRows();
 
-    expect(await refundAdvance(advanceId, tenderId, "30.01")).toMatchObject({
-      status: 409,
-      json: {
-        code: "tender.refund_exceeds_payment",
-        params: { tenderId, applied: "30.00", tip: "0.00" },
-      },
-    });
-    const given = await refundAdvance(advanceId, tenderId, "20.00");
-    expect(given.status, JSON.stringify(given.json)).toBe(200);
-    expect(await refundAdvance(advanceId, tenderId, "10.01")).toMatchObject({
-      status: 409,
-      json: {
-        code: "tender.refund_exceeds_payment",
-        params: { tenderId, applied: "10.00", tip: "0.00" },
-      },
-    });
-
-    expect(await countRows()).toEqual(before);
-    expect(
-      await inTx(venue(), (tx) =>
-        tx
-          .select({ state: refunds.state, appliedAmount: refunds.appliedAmount })
-          .from(refunds)
-          .where(eq(refunds.saleId, advanceId)),
-      ),
-    ).toEqual([{ state: "completed", appliedAmount: 2000 }]);
+    for (const amount of ["30.01", "20.00", "10.00"])
+      expect(await refundAdvance(advanceId, tenderId, amount)).toEqual({
+        status: 409,
+        json: {
+          code: "tender.refund_of_advance",
+          params: { tenderId, saleId: advanceId, invoiceNumber },
+        },
+      });
     const billRefund = await send(
       venue().app,
       venue().cookie,
@@ -736,9 +718,35 @@ describe("an advance once the rest's invoice has taken it off", () => {
         override: supervisor(),
       },
     );
-    expect(billRefund.status, JSON.stringify(billRefund.json)).toBe(409);
-    for (const refused of [billRefund, await preview(advanceId, "10.00")])
-      expect(refused.json).toEqual(emptied);
+    expect(billRefund).toEqual({
+      status: 409,
+      json: {
+        code: "bill.refund_of_advance",
+        params: { paymentId, saleId: advanceId, invoiceNumber },
+      },
+    });
+    expect(await countRows()).toEqual(before);
+    expect(
+      await inTx(venue(), (tx) => tx.select().from(refunds).where(eq(refunds.saleId, advanceId))),
+    ).toEqual([]);
+
+    expect((await preview(advanceId, "30.01")).json).toEqual({
+      code: "sale.correction_amount_invalid",
+      params: {},
+    });
+    const restated = await correct(advanceId, "10.00", [
+      { rate: "10.00", base: "9.09", tax: "0.91" },
+    ]);
+    expect(restatementOf(restated, advanceId)).toEqual({ kind: "S", total: "20.00" });
+    expect(recordOf(restated)).toEqual([["10.00", "18.18", "1.82"]]);
+    expect(
+      await inTx(venue(), (tx) =>
+        tx
+          .select({ state: refunds.state, appliedAmount: refunds.appliedAmount })
+          .from(refunds)
+          .where(eq(refunds.saleId, advanceId)),
+      ),
+    ).toEqual([{ state: "completed", appliedAmount: 1000 }]);
   });
 
   /** A correction for the whole of `advanceId`, opened while the table's bill was still open and
@@ -934,28 +942,6 @@ describe("Correct invoice on the rest's invoice for more than its payments hold"
     }
   }
 
-  /** Gives `amount` of the payment on account `saleId`'s cash back by a plain refund. */
-  async function plainRefund(saleId: string, amount: string) {
-    const [tender] = await inTx(venue(), (tx) =>
-      tx.select({ id: tenders.id }).from(tenders).where(eq(tenders.saleId, saleId)),
-    );
-    const given = await send(
-      venue().app,
-      venue().cookie,
-      "POST",
-      `/api/transactions/${saleId}/refunds`,
-      {
-        submissionId: randomUUID(),
-        tenderId: tender!.id,
-        appliedAmount: amount,
-        tipAmount: "0.00",
-        reason: "Goodwill",
-        override: supervisor(),
-      },
-    );
-    expect(given.status, JSON.stringify(given.json)).toBe(200);
-  }
-
   it("names the advances the rest's invoice took off, in its lines' order, and none on a bill without advances", async () => {
     const rest = await restOf(["Tasting menu"], ["30.00", "20.00"], "70.00");
     const numbers = [
@@ -989,7 +975,7 @@ describe("Correct invoice on the rest's invoice for more than its payments hold"
     });
   });
 
-  it("names only the advances Refund a payment could still give money back from", async () => {
+  it("names only the advances whose payments still hold money, once Correct invoice on each advance gave its money back", async () => {
     const rest = await restOf(["Tasting menu"], ["30.00", "20.00"], "70.00");
     const short = async () => {
       return (await preview(rest.saleId, "0.01")).json;
@@ -1001,11 +987,11 @@ describe("Correct invoice on the rest's invoice for more than its payments hold"
 
     await keptBack(rest.saleId, "69.99", "70.00");
     await goodwill(rest.saleId, "0.01");
-    await plainRefund(rest.advanceIds[0]!, "30.00");
+    await correct(rest.advanceIds[0]!, "30.00", [{ rate: "10.00", base: "27.27", tax: "2.73" }]);
     expect(await short()).toEqual(
       shortOf([(await advanceFacts(rest.advanceIds[1]!)).invoiceNumber]),
     );
-    await plainRefund(rest.advanceIds[1]!, "20.00");
+    await correct(rest.advanceIds[1]!, "20.00", [{ rate: "10.00", base: "18.18", tax: "1.82" }]);
     expect(await short()).toEqual(shortOf([]));
   });
 });
@@ -1039,7 +1025,7 @@ describe("what is left of an advance, on the bill's payments", () => {
     expect(await shownAdvance(billId)).toMatchObject({ left: "0.00", tipLeft: "0.00" });
   });
 
-  it("shows money a plain refund gave back from a taken-off advance as givenBack, leaving its left and the settled bill's received as they were", async () => {
+  it("shows money Correct invoice gave back on a taken-off advance, once the rest's invoice was given back to zero, off its left and the settled bill's total and received, not as givenBack", async () => {
     const rest = await restOf(["Tasting menu"], ["30.00"], "90.00");
     await correct(rest.saleId, "90.00", [{ rate: "10.00", base: "81.82", tax: "8.18" }]);
     const balance = async () => {
@@ -1055,31 +1041,15 @@ describe("what is left of an advance, on the bill's payments", () => {
     const before = await balance();
     expect(before).toMatchObject({ received: "30.00" });
     expect(await shownAdvance(rest.billId)).toMatchObject({ left: "30.00", givenBack: "0.00" });
-    const [tender] = await inTx(venue(), (tx) =>
-      tx.select({ id: tenders.id }).from(tenders).where(eq(tenders.saleId, rest.advanceIds[0]!)),
-    );
 
-    const given = await send(
-      venue().app,
-      venue().cookie,
-      "POST",
-      `/api/transactions/${rest.advanceIds[0]}/refunds`,
-      {
-        submissionId: randomUUID(),
-        tenderId: tender!.id,
-        appliedAmount: "20.00",
-        tipAmount: "0.00",
-        reason: "Paid too much",
-        override: supervisor(),
-      },
-    );
+    await correct(rest.advanceIds[0]!, "20.00", [{ rate: "10.00", base: "18.18", tax: "1.82" }]);
 
-    expect(given.status, JSON.stringify(given.json)).toBe(200);
-    expect(await balance()).toMatchObject({ total: before.total, received: "30.00" });
+    expect(before).toMatchObject({ total: "30.00" });
+    expect(await balance()).toMatchObject({ total: "10.00", received: "10.00" });
     expect(await shownAdvance(rest.billId)).toMatchObject({
-      left: "30.00",
+      left: "10.00",
       tipLeft: "0.00",
-      givenBack: "20.00",
+      givenBack: "0.00",
     });
   });
 });
