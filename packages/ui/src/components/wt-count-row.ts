@@ -1,11 +1,12 @@
 import { LitElement, type PropertyValues, css, html, nothing } from "lit";
 import { customElement, property } from "lit/decorators.js";
+import { live } from "lit/directives/live.js";
 import { baseStyles } from "../base-styles.js";
 import "./wt-stepper.js";
 
 /** A "how many" line: the caller's label at the start and `wt-stepper`'s box at the end.
  * Each step sends `wt-count-change` with `{ value }`, `null` when cleared; the stepper's own
- * `wt-change` stops here. An `error` sets `aria-invalid` on the host, where `focusFirstInvalid`
+ * `wt-change` stops here. The page owns `value`: a step it does not take is undrawn. An `error` sets `aria-invalid` on the host, where `focusFirstInvalid`
  * looks. */
 @customElement("wt-count-row")
 export class WtCountRow extends LitElement {
@@ -64,14 +65,15 @@ export class WtCountRow extends LitElement {
 
   private onChange(event: CustomEvent<{ value: number | null }>): void {
     event.stopPropagation();
-    this.value = event.detail.value;
     this.dispatchEvent(
       new CustomEvent("wt-count-change", {
-        detail: { value: this.value },
+        detail: { value: event.detail.value },
         bubbles: true,
         composed: true,
       }),
     );
+    // The stepper has already drawn the step; redraw so it shows the value the page kept.
+    this.requestUpdate();
   }
 
   override render() {
@@ -85,7 +87,7 @@ export class WtCountRow extends LitElement {
         >
         <wt-stepper
           variant="box"
-          .value=${this.value}
+          .value=${live(this.value)}
           .min=${this.min}
           .max=${this.max}
           .label=${this.label}

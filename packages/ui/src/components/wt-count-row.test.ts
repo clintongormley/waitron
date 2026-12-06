@@ -14,9 +14,17 @@ const stepper = (el: Element) => el.shadowRoot!.querySelector<WtStepper>("wt-ste
 const part = (el: Element, name: string) =>
   el.shadowRoot!.querySelector<HTMLElement>(`[part~="${name}"]`)!;
 
-async function countRow(attributes = 'label="How many" value="1" min="1" max="2"') {
+/** Mounts a row whose page takes each step as its new value, unless `ignore`. */
+async function countRow(
+  attributes = 'label="How many" value="1" min="1" max="2"',
+  { ignore = false } = {},
+) {
   const el = (await mountInShadowRoot(`<wt-count-row ${attributes}></wt-count-row>`)) as WtCountRow;
   applyTokens((el.getRootNode() as ShadowRoot).host as HTMLElement);
+  if (!ignore)
+    el.addEventListener("wt-count-change", (event) => {
+      el.value = (event as CustomEvent<{ value: number | null }>).detail.value;
+    });
   const events: Event[] = [];
   for (const type of ["wt-count-change", "wt-change"])
     document.addEventListener(type, (event) => events.push(event));
@@ -58,6 +66,27 @@ describe("counting", () => {
     el.value = 2;
     await el.updateComplete;
     expect(stepper(el).value).toBe(2);
+  });
+
+  it("keeps showing its page's value when the page ignores a step", async () => {
+    const { el, events } = await countRow('label="How many" value="1" min="1" max="3"', {
+      ignore: true,
+    });
+    await userEvent.click(page.getByRole("button", { name: "Increase How many" }));
+    expect(events.map((event) => (event as CustomEvent).detail)).toEqual([{ value: 2 }]);
+    await el.updateComplete;
+    await stepper(el).updateComplete;
+    expect([el.value, stepper(el).value]).toEqual([1, 1]);
+    expect(stepper(el).shadowRoot!.querySelector("[aria-live]")!.textContent!.trim()).toBe("1");
+  });
+
+  it("shows the step at once when its page takes it", async () => {
+    const { el } = await countRow('label="How many" value="1" min="1" max="3"');
+    await userEvent.click(page.getByRole("button", { name: "Increase How many" }));
+    await el.updateComplete;
+    await stepper(el).updateComplete;
+    expect([el.value, stepper(el).value]).toEqual([2, 2]);
+    expect(stepper(el).shadowRoot!.querySelector("[aria-live]")!.textContent!.trim()).toBe("2");
   });
 
   it("names the buttons with the page's own words", async () => {

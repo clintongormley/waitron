@@ -6,7 +6,7 @@ import { cleanupWidgets, mountWidget } from "./test-helpers.js";
 import { setLocale, t } from "../i18n/t.js";
 import "./party-guests-dialog.js";
 import type { PartyGuestsDetail, TillPartyGuestsDialog } from "./party-guests-dialog.js";
-import { countButton, enterCount } from "./count-row.test-helpers.js";
+import { countButton, countShown, countStepper, enterCount } from "./count-row.test-helpers.js";
 
 class PartyGuestsLeaveApp extends LitElement {
   readonly leave = new LeaveController(this);
@@ -177,7 +177,11 @@ it("retained departed party-guests controls cannot submit, cancel or replace the
   expect(app.closes).toBe(0);
   app.shadowRoot!.appendChild(form);
   await form.updateComplete;
-  expect(form.shadowRoot!.querySelector("wt-count-row")!.value).toBe(4);
+  const shown = form.shadowRoot!.querySelector("wt-count-row")!;
+  expect(shown.value).toBe(4);
+  await shown.updateComplete;
+  await countStepper(shown).updateComplete;
+  expect(countShown(shown)).toBe("4");
   expect(unload()).toBe(true);
 });
 it("a parent rerender does not reset the typed count or pending warning", async () => {
