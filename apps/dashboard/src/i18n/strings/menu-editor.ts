@@ -1,6 +1,7 @@
 import type { StringKey } from "../strings.js";
 
 export const catalanMenuEditor = {
+  "action.download": "Baixa",
   "home.add_shortcuts": "Afegeix dreceres",
   "home.picker_shortcuts": "Productes i seccions",
   "home.choose_shortcuts": "Tria les dreceres",
@@ -158,7 +159,7 @@ export const catalanMenuEditor = {
   "customer_menu.print_large": "Grans",
   "customer_menu.print_icons": "Icones i llegenda",
   "customer_menu.print_words": "Paraules",
-  "customer_menu.print_style": "Del mateix estil",
+  "customer_menu.print_style": "De l’estil",
   "customer_menu.print_white": "Blanc",
   "customer_menu.print_sections": "Seccions",
   "customer_menu.print_outside_sections": "Fora de les seccions",
@@ -264,7 +265,11 @@ export const catalanMenuEditor = {
 } satisfies Partial<Record<StringKey, string>>;
 
 export const valencianMenuEditor = {
+  "action.download": "Descarrega",
   "home.add_shortcuts": "Afig dreceres",
+  "home.shortcut_removed": "«{name}» ja no està en la pantalla inicial.",
+  "home.shortcut_refused": "No s’ha pogut guardar «{name}». {reason}",
+  "home.shortcuts_dropped": "S’ha guardat la pantalla inicial sense {names}.",
   "home.remove": "Trau la drecera",
   "home.not_shown_nothing_to_order": "No es mostra: no hi ha res per a demanar en esta secció",
   "home.not_shown_disabled_menu": "No es mostra: està en una carta inclosa desactivada",
@@ -273,11 +278,22 @@ export const valencianMenuEditor = {
   "home.search_placeholder": "Busca en la carta",
   "home.results": "Resultats de la busca",
   "home.no_results": "Cap producte coincidix amb la busca",
+  "menu_preview.changed_in_products": "canvi en Productes",
+  "menu_preview.changed_in_modifiers": "canvi en Extres",
   "menu_preview.override_set": "{name}: preu fixat en esta carta",
   "menu_preview.override_cleared": "{name}: ja no té un preu fixat en esta carta",
+  "menu_preview.see_blockers": "Les correccions pendents es mostren en Previsualització.",
   "menu_preview.nothing":
     "No hi ha res per a publicar. La versió {number} coincidix amb esta carta.",
   "menu_preview.no_changes": "No hi ha canvis per a mostrar.",
+  "menu_preview.set_menu_saved_again": "S’ha tornat a guardar {name}",
+  "menu_preview.declarations_advisory":
+    "Els canvis d’al·lèrgens o dietes de {names} encara no estan en la carta publicada.",
+  "menu_preview.extra_portion_precision":
+    "La porció guardada de {product} en {list} és de {amount} i supera els {precision} decimals de la unitat.",
+  "menu_preview.failed_kept":
+    "No s’ha pogut publicar {menu}. La versió {number} continua publicada i els canvis seguixen guardats. {reason}",
+  "menu_preview.failed": "No s’ha pogut publicar {menu}. Els canvis seguixen guardats. {reason}",
   "menu_preview.shortcut_missing_one":
     "1 drecera de la pantalla inicial de {menu} apunta a un element que ja no està en la carta. Queda com un espai buit fins que es retire.",
   "menu_preview.shortcut_missing":
@@ -295,6 +311,7 @@ export const valencianMenuEditor = {
   "customer_menu.download_qr": "Descarrega el codi QR",
   "customer_menu.embed_summary": "Mostra esta carta en el teu web.",
   "customer_menu.embed_hint": "Apega este codi on vulgues que aparega la carta en el teu web.",
+  "customer_menu.share_on_save": "L’enllaç i el codi QR canvien quan es guarda la carta.",
   "customer_menu.take_offline": "Vols traure la carta d’internet?",
   "customer_menu.published_only": "Esta previsualització mostra la carta publicada.",
   "customer_menu.unpublished": "Esta carta encara no s’ha publicat.",
@@ -306,6 +323,9 @@ export const valencianMenuEditor = {
   "customer_menu.style.text_contrast": "El text pot costar de llegir amb este color de pàgina.",
   "customer_menu.style.heading_contrast":
     "Els títols poden costar de llegir amb este color de pàgina.",
-  "customer_menu.style.affected": "També es canviarà l’estil de {menus} quan es dese.",
+  "customer_menu.style.affected": "També es canviarà l’estil de {menus} quan es guarde.",
+  "customer_menu.style.save": "Guarda l’estil",
+  "customer_menu.style.new": "Guarda com a estil nou…",
+  "customer_menu.style.create": "Guarda com a estil nou",
   "customer_menu.style.delete_staged": "{name} encara està seleccionat en esta pestanya.",
 } satisfies Partial<Record<keyof typeof catalanMenuEditor, string>>;

@@ -759,6 +759,17 @@ it("focuses the invalid address after Save and lets the manager correct it", asy
   await expect.element(saveButton()).toBeEnabled();
 });
 
+it.each(["ca-ES", "ca-ES-valencia"])("labels the QR download in %s", async (locale) => {
+  setLocale(locale);
+  const cloud = vi.fn(async () => ({ status: "ready", origin: "https://cafe.example.test" }));
+  await open(undefined, { ...initial, enabled: true }, cloud);
+  const accessibleName = t("customer_menu.download_qr");
+  const download = page.getByRole("button", { name: accessibleName });
+  await expect.element(download).toBeEnabled();
+  const button = (download.element().getRootNode() as ShadowRoot).host;
+  expect(button.textContent?.trim()).toBe(accessibleName.split(" ")[0]);
+});
+
 it("keeps the draft while switching between Settings and Preview on a phone", async () => {
   await page.viewport(390, 800);
   try {

@@ -183,6 +183,16 @@ it("uses the same Spanish term for fonts in the selectors, uploads and licence n
   );
 });
 
+it("uses the same Valencian save verb for a style and the menu", async () => {
+  setLocale("ca-ES-valencia");
+  await mount();
+  await page.getByRole("button", { name: t("customer_menu.style.change"), exact: true }).click();
+  const save = page.getByRole("button", { name: t("customer_menu.style.save"), exact: true });
+  await expect.element(save).toBeVisible();
+  const button = (save.element().getRootNode() as ShadowRoot).host;
+  expect(button.textContent?.trim().split(" ")[0]).toBe(t("action.save"));
+});
+
 it("shows complete Catalan font labels in the two-column Style dialog", async () => {
   setLocale("ca-ES");
   const viewport = [innerWidth, innerHeight] as const;

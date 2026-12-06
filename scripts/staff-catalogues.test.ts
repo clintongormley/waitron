@@ -370,7 +370,9 @@ function dashboardMenuEditor(strings: Strings): Strings {
   return Object.fromEntries(
     Object.entries(strings).filter(
       ([key]) =>
-        /^(home|menu_preview|customer_menu)\./.test(key) || key === "menu_publications.schedule",
+        /^(home|menu_preview|customer_menu)\./.test(key) ||
+        key === "menu_publications.schedule" ||
+        key === "action.download",
     ),
   );
 }
