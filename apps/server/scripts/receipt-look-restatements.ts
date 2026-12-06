@@ -856,3 +856,56 @@ RESTATEMENTS["set-menu-share"] = {
     method: "unpaid",
   },
 };
+
+// A1885: S/101 (burger 16.50, salad 11.00, two bottles of wine 44.00, less S/90's 22.00 payment on
+// account) restated after 55.00 of goodwill with S/90 backed out: 16.50, no payment on account.
+export const BACKED_OUT: Omit<TillSaleResult, "qr" | "qrText"> = {
+  orderLabel: "Table 4",
+  orderNumber: 12,
+  simulatedCardPayment: false,
+  receiptTrim: {},
+  venueAddress: ["Calle Mayor 1", "28013 Madrid"],
+  venueAddressLine: "Calle Mayor 1, 28013 Madrid, Madrid",
+  receiptSettings: { printAddress: false },
+  issuedOffsetMinutes: 60,
+  invoiceEvidence: {
+    taxpayerId: "61000002T",
+    environment: "preproduction",
+    invoiceNumber: "SR/8",
+    issuedDate: "2026-03-20",
+    recordEvidence: "5B1F0E8C2D7A4936B1C04E2F9A8D7C6B5E4F3A2918273645546372819ABCDEF0",
+    series: "SR",
+  },
+  invoiceType: "R5",
+  corrects: {
+    invoiceNumber: "S/101",
+    issuedAt: "2026-03-20T21:30:00.000Z",
+    issuedOffsetMinutes: 60,
+    inFull: true,
+    rectificationAmount: "-33.00",
+    backsOut: { reduction: "-55.00", advances: [{ invoiceNumber: "S/90", amount: "22.00" }] },
+  },
+  issuer: { venueName: "Tarjetas SL", nif: "61000002T" },
+  locale: "es-ES",
+  namesLocale: "es-ES",
+  invoiceNumber: "SR/8",
+  issuedAt: "2026-03-20T22:10:00.000Z",
+  total: "16.50",
+  vatBreakdown: [{ rate: "10.00", base: "15.00", tax: "1.50" }],
+  lines: [
+    ["Burger", "1", "16.50"],
+    ["Salad", "1", "11.00"],
+    ["Bottle of wine", "2", "44.00"],
+  ].map(([name, quantity, gross]) => ({
+    descriptions: { "es-ES": name!, "en-GB": name! },
+    optionSnapshots: [],
+    quantity: quantity!,
+    unitName: null,
+    unitPrecision: null,
+    gross: gross!,
+    parentLineNo: null,
+    vatRate: "10.00",
+  })),
+  reductions: [{ rate: "10.00", gross: "55.00", base: "50.00", tax: "5.00" }],
+  tender: { method: "unpaid" },
+};

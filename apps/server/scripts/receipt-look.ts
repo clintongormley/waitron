@@ -11,7 +11,7 @@ import { FULL_INVOICE_DOCUMENT_FIXTURE } from "../src/testing/full-invoice-fixtu
 import type { ReceiptDocumentInput } from "../src/receipt-document.js";
 import type { BankAccount } from "@waitron/db";
 import type { TillSaleResult } from "../src/till-sale.js";
-import { RESTATEMENTS } from "./receipt-look-restatements.js";
+import { BACKED_OUT, RESTATEMENTS } from "./receipt-look-restatements.js";
 
 const { default: sharp } = await import("sharp");
 const args = process.argv.slice(2);
@@ -994,4 +994,27 @@ for (const [name, sample] of Object.entries(RESTATEMENTS)) {
         }),
         `restatement-${name}-${locale}-${paper}.png`,
       );
+}
+
+// A1885: SR/8, S/101 restated with its payment on account backed out, on paper, A4 and PDF.
+for (const locale of ["es-ES", "en-GB"]) {
+  const input: ReceiptDocumentInput = {
+    result: {
+      ...BACKED_OUT,
+      qr: aeatQr("61000002T", "SR/8", "20-03-2026", BACKED_OUT.total),
+      qrText: FULL_INVOICE_DOCUMENT_FIXTURE.result.qrText,
+    },
+    issuer: BACKED_OUT.issuer!,
+    receipt: {},
+    invoiceLocale: locale,
+    namesLocale: locale,
+  };
+  const pages = a4Pictures ? await renderInvoiceRaster(input, 300) : [];
+  for (const [index, page] of pages.entries())
+    await sharp(page.pixels, { raw: { width: page.width, height: page.height, channels: 1 } })
+      .png()
+      .toFile(join(out, `backed-out-${locale}-a4-page${index + 1}.png`));
+  writeFileSync(join(out, `backed-out-${locale}-a4.pdf`), await renderInvoicePdf(input));
+  for (const [paper, printer] of Object.entries(PRINTERS))
+    await ticketPng(formatReceipt({ ...input, printer }), `backed-out-${locale}-${paper}.png`);
 }

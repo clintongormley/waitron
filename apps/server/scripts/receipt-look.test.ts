@@ -37,7 +37,7 @@ it("renders English sample identities and dishes while retaining the Spanish inv
         await loading.destroy();
       }
     }
-    expect(Object.keys(texts)).toHaveLength(47);
+    expect(Object.keys(texts)).toHaveLength(49);
     const spanish = receiptLabelsFor("es-ES");
     for (const locale of ["es-ES", "en-GB", "ca-ES", "gl-ES", "eu-ES"] as const) {
       const labels = receiptLabelsFor(locale);
