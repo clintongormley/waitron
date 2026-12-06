@@ -5,7 +5,7 @@ import {
   departments,
   floorZones,
   kitchenStations,
-  menuPeriods,
+  menus,
   products,
   readVenueClock,
   routingCellPeriods,
@@ -971,7 +971,7 @@ export async function routingAt(
     return { ...routedMoment, periods: new Map([[departmentId, periodId]]) };
   };
   let stationNames: ReadonlyMap<string, StationTodayState> | undefined;
-  let withOffsets: Set<string> | undefined;
+  let activeDepartments: Set<string> | undefined;
   const lastOrders = new Map<string, LastOrderService | undefined>();
   const productFacts = async (productIds: readonly string[]) => {
     const spellingByUuid = new Map<string, string>();
@@ -1009,21 +1009,15 @@ export async function routingAt(
     at,
     async lastOrdersFor(departmentId) {
       if (moment === null) return undefined;
-      withOffsets ??= new Set(
+      activeDepartments ??= new Set(
         (
           await tx
-            .selectDistinct({ id: menuPeriods.departmentId })
-            .from(menuPeriods)
-            .innerJoin(departments, eq(departments.id, menuPeriods.departmentId))
-            .where(
-              and(
-                eq(departments.active, true),
-                sql`json_array_length(${menuPeriods.lastOrders}) > 0`,
-              ),
-            )
+            .select({ id: departments.id })
+            .from(departments)
+            .where(eq(departments.active, true))
         ).map(({ id }) => id),
       );
-      if (!withOffsets.has(departmentId)) return undefined;
+      if (!activeDepartments.has(departmentId)) return undefined;
       if (!lastOrders.has(departmentId))
         lastOrders.set(
           departmentId,
@@ -1033,7 +1027,16 @@ export async function routingAt(
     },
     async productsSoldIn(menuIds) {
       const sold = new Set<string>();
-      for (const { document } of (await readLiveDocuments(tx, menuIds)).values()) {
+      const active =
+        menuIds.length === 0
+          ? []
+          : (
+              await tx
+                .select({ id: menus.id })
+                .from(menus)
+                .where(and(inArray(menus.id, [...menuIds]), eq(menus.active, true)))
+            ).map(({ id }) => id);
+      for (const { document } of (await readLiveDocuments(tx, active)).values()) {
         const offers = [
           ...documentOffers(document).filter(({ ordering }) => ordering !== "not_sold_separately"),
           ...documentSetMenuOffers(document),

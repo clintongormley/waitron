@@ -80,7 +80,7 @@ que lo prepara, o **A ningún sitio**, y pulsa **Añadir**. En un pedido para ll
 **IVA para llevar**. Si después cambias el pedido a **Para llevar**, la caja te lo pide: en ese
 momento si el pedido ya está guardado y, si no, antes de guardarlo o de cobrarlo.
 
-Si aparece **Ya no se admiten pedidos** y tu zona sigue abierta, encontrarás **Artículo libre**
+Si aparece **Ahora no se puede pedir nada** y tu zona sigue abierta, encontrarás **Artículo libre**
 debajo del aviso.
 
 Necesitas **Añadir artículos libres**, que tienen por defecto los supervisores y los encargados. Sin
@@ -1312,8 +1312,8 @@ Abre **Más** y luego **Este dispositivo** para encontrar **Equipo**, **Idioma**
 
 Consulta la hora de cierre de la zona en el plano. Cuando el TPV pregunte por una zona cerrada,
 confirma para seguir con esa acción o elige
-**Cancelar** para abandonarla. Si el aviso también indica que ha terminado un periodo, consulta con
-la estación antes de confirmar. Para cambiar el horario de la zona ese día, usa **Calendario** en
+**Cancelar** para abandonarla. Si el aviso también lista platos, consulta con su estación antes de
+confirmar. Para cambiar el horario de la zona ese día, usa **Calendario** en
 el panel.
 
 ## Unir y separar mesas {#join-tables}

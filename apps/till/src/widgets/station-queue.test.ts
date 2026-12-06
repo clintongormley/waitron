@@ -2750,7 +2750,7 @@ describe("till-station-queue — a dish sent after its period", () => {
       line("tortilla", starters, "Lunch"),
       line("entrecot", starters, "Lunch"),
     ]);
-    expect(rows(el)).toEqual([["After Lunch — agreed", "tortilla", "entrecot"]]);
+    expect(rows(el)).toEqual([["After last orders — agreed", "tortilla", "entrecot"]]);
   });
 
   it("marks again after an unmarked dish between two marked ones", async () => {
@@ -2760,15 +2760,15 @@ describe("till-station-queue — a dish sent after its period", () => {
       line("entrecot", starters, "Lunch"),
     ]);
     expect(rows(el)).toEqual([
-      ["After Lunch — agreed", "tortilla", "bread", "After Lunch — agreed", "entrecot"],
+      ["After last orders — agreed", "tortilla", "bread", "After last orders — agreed", "entrecot"],
     ]);
   });
 
   it("marks under each course head, never one row across two heads", async () => {
     const el = await mount([line("tortilla", starters, "Lunch"), line("entrecot", mains, "Lunch")]);
     expect(rows(el)).toEqual([
-      ["After Lunch — agreed", "tortilla"],
-      ["After Lunch — agreed", "entrecot"],
+      ["After last orders — agreed", "tortilla"],
+      ["After last orders — agreed", "entrecot"],
     ]);
   });
 
@@ -2800,16 +2800,26 @@ describe("till-station-queue — a dish sent after its period", () => {
       ),
     );
     expect(cardRows).toEqual([
-      ["After Lunch — agreed", "tortilla"],
-      ["After Lunch — agreed", "entrecot"],
+      ["After last orders — agreed", "tortilla"],
+      ["After last orders — agreed", "entrecot"],
     ]);
   });
 
-  it("gives each period its own mark", async () => {
+  it("gives consecutive dishes of two periods with the same mark one mark", async () => {
     const el = await mount([line("tortilla", starters, "Lunch"), line("cava", starters, "Brunch")]);
-    expect(rows(el)).toEqual([
-      ["After Lunch — agreed", "tortilla", "After Brunch — agreed", "cava"],
-    ]);
+    expect(rows(el)).toEqual([["After last orders — agreed", "tortilla", "cava"]]);
+  });
+
+  it("shows identical dishes of two periods under one mark as one row", async () => {
+    const tortilla = (id: string, period: string) => ({
+      ...line(id, starters, period),
+      name: "Tortilla",
+      quantity: "1.000",
+      unitPrecision: 0,
+    });
+    const el = await mount([tortilla("lunch", "Lunch"), tortilla("brunch", "Brunch")]);
+    expect(rows(el)).toEqual([["After last orders — agreed", "lunch"]]);
+    expect(el.shadowRoot!.querySelector("[data-item]")!.textContent).toContain("2×");
   });
 
   it("words a dish sent without asking anyone without agreed, under its own mark", async () => {
@@ -2819,7 +2829,7 @@ describe("till-station-queue — a dish sent after its period", () => {
       line("flan", starters, "Lunch", true),
     ]);
     expect(rows(el)).toEqual([
-      ["After Lunch — agreed", "tortilla", "After Lunch", "entrecot", "flan"],
+      ["After last orders — agreed", "tortilla", "After last orders", "entrecot", "flan"],
     ]);
   });
 
@@ -2827,8 +2837,8 @@ describe("till-station-queue — a dish sent after its period", () => {
     const previous = currentLocale();
     setLocale("es-ES");
     try {
-      const el = await mount([line("tortilla", starters, "Lunch $&", true)]);
-      expect(rows(el)).toEqual([["Tras Lunch $&", "tortilla"]]);
+      const el = await mount([line("tortilla", starters, "Lunch", true)]);
+      expect(rows(el)).toEqual([["Tras los últimos pedidos", "tortilla"]]);
     } finally {
       setLocale(previous);
     }
@@ -2842,16 +2852,15 @@ describe("till-station-queue — a dish sent after its period", () => {
   it("board: marks a marked dish within its card, and not an unmarked one", async () => {
     const el = await mount([line("tortilla", starters, "Lunch"), line("bread", starters)]);
     expect(el.shadowRoot!.querySelectorAll("[data-card]")).toHaveLength(1);
-    expect(rows(el)).toEqual([["After Lunch — agreed", "tortilla", "bread"]]);
+    expect(rows(el)).toEqual([["After last orders — agreed", "tortilla", "bread"]]);
   });
 
   it("board: words the mark in Spanish", async () => {
     const previous = currentLocale();
     setLocale("es-ES");
     try {
-      const el = await mount([line("tortilla", starters, "Lunch $&")]);
-      const expected = t("station.after_period").replace("{period}", () => "Lunch $&");
-      expect(expected).not.toContain("After");
+      const el = await mount([line("tortilla", starters, "Lunch")]);
+      const expected = "Tras los últimos pedidos — aceptado";
       expect(
         el.shadowRoot!.querySelector("[data-card] [data-after-period]")!.textContent!.trim(),
       ).toBe(expected);
@@ -2864,9 +2873,8 @@ describe("till-station-queue — a dish sent after its period", () => {
     const previous = currentLocale();
     setLocale("es-ES");
     try {
-      const el = await mount([line("tortilla", starters, "Lunch $&")]);
-      const expected = t("station.after_period").replace("{period}", () => "Lunch $&");
-      expect(expected).not.toContain("After");
+      const el = await mount([line("tortilla", starters, "Lunch")]);
+      const expected = "Tras los últimos pedidos — aceptado";
       expect(rows(el)).toEqual([[expected, "tortilla"]]);
     } finally {
       setLocale(previous);

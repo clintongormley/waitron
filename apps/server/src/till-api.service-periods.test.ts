@@ -491,6 +491,8 @@ const periodEnded = (v: Venue, menu: MenuName, periodName: string, menuItemId: s
         menus: [{ menuId: v.menus[menu], periodName }],
         menuItemIds: [menuItemId],
         needsManager: false,
+        stations: expect.any(Array),
+        timeZone: "Europe/Madrid",
       },
     },
   },
@@ -665,11 +667,11 @@ describe("service periods gate only added dishes and added stored quantities", (
     const before = await sendAsTill(v, "GET", `/api/working-orders/${held.id}`);
     at(mondayAt("14:05"));
     const lunchEnded = {
-      status: 400,
+      status: 409,
       body: {
         error: {
-          code: "menu_period.not_running",
-          params: { departmentId: v.restaurant, menuId: v.menus["Midday menu"] },
+          code: "menu_period.last_orders",
+          params: { menuItemId: v.toast.midday },
         },
       },
     };
@@ -979,11 +981,11 @@ describe("service periods gate only added dishes and added stored quantities", (
       const before = await sendAsTill(v, "GET", `/api/working-orders/${held.id}`);
       at(mondayAt(time));
       expect(await editMealLine(v, held.id, { quantity: "2" })).toEqual({
-        status: 400,
+        status: 409,
         body: {
           error: {
-            code: "menu_period.not_running",
-            params: { departmentId: v.restaurant, menuId: v.menus["Midday menu"] },
+            code: "menu_period.last_orders",
+            params: { menuItemId: v.toast.midday },
           },
         },
       });
@@ -1252,11 +1254,11 @@ describe("service periods gate only added dishes and added stored quantities", (
           quantity: "2",
         }),
       ).toEqual({
-        status: 400,
+        status: 409,
         body: {
           error: {
-            code: "menu_period.not_running",
-            params: { departmentId: v.restaurant, menuId: v.menus["Midday menu"] },
+            code: "menu_period.last_orders",
+            params: { menuItemId: v.toast.midday },
           },
         },
       });
@@ -2028,14 +2030,14 @@ describe("a dish whose period ended earlier today", () => {
       });
     });
 
-    it("at 14:05 that also raises the stored Lunch line is refused not_running even confirmed, and changes nothing", async () => {
+    it("at 14:05 that also raises the stored Lunch line is refused last_orders even confirmed, and changes nothing", async () => {
       const { v, held, before, saved } = await saveAfterLunch("2", true);
       expect(saved).toEqual({
-        status: 400,
+        status: 409,
         body: {
           error: {
-            code: "menu_period.not_running",
-            params: { departmentId: v.restaurant, menuId: v.menus["Midday menu"] },
+            code: "menu_period.last_orders",
+            params: { menuItemId: v.toast.midday },
           },
         },
       });
@@ -2045,8 +2047,8 @@ describe("a dish whose period ended earlier today", () => {
   });
 
   describe("a dish parked during its period and sent after it", () => {
-    const lunchMark = `** ${KITCHEN_LATE_SEND_WORDS.es.mark.replace("{period}", "Lunch").toLocaleUpperCase("es")} **`;
-    const unaskedLunchMark = `** ${KITCHEN_LATE_SEND_WORDS.es.unaskedMark.replace("{period}", "Lunch").toLocaleUpperCase("es")} **`;
+    const lunchMark = `** ${KITCHEN_LATE_SEND_WORDS.es.mark.toLocaleUpperCase("es")} **`;
+    const unaskedLunchMark = `** ${KITCHEN_LATE_SEND_WORDS.es.unaskedMark.toLocaleUpperCase("es")} **`;
     /** The Midday Toast parked at `parkedAt`, with every dish made at one station with its own printer. */
     const parkedAtLunch = async (
       parkedAt = "13:50",
@@ -2137,6 +2139,8 @@ describe("a dish whose period ended earlier today", () => {
               menus: [{ menuId: v.menus["Midday menu"], periodName: "Lunch" }],
               menuItemIds: [v.toast.midday],
               needsManager: false,
+              stations: expect.any(Array),
+              timeZone: "Europe/Madrid",
               workingOrderLineIds: [lineId],
             },
           },
@@ -2231,7 +2235,6 @@ describe("a dish whose period ended earlier today", () => {
         { unitPriceGross: 400, latePeriodName: "Lunch", lateConfirmedBy: null },
       ]);
       expect(await latePeriodIdsOf(id)).toMatchObject([{ latePeriodId: null }]);
-      expect(unaskedLunchMark).toBe("** TRAS LUNCH **");
       expect(await printed(printerId)).toEqual([
         expect.stringContaining(`\n${unaskedLunchMark}\n`),
       ]);
@@ -2303,6 +2306,8 @@ describe("a dish whose period ended earlier today", () => {
               menus: [{ menuId: v.menus["Midday menu"], periodName: "Midday menu" }],
               menuItemIds: [v.toast.midday],
               needsManager: false,
+              stations: expect.any(Array),
+              timeZone: "Europe/Madrid",
               workingOrderLineIds: [lineId],
             },
           },
@@ -2906,7 +2911,7 @@ describe("kitchen routing for current and confirmed late dishes", () => {
   });
 
   /** The venue's tickets print in its Spanish locale; the mark's words come from the table. */
-  const lunchMark = `\\*\\* ${KITCHEN_LATE_SEND_WORDS.es.mark.replace("{period}", "Lunch").toLocaleUpperCase("es")} \\*\\*`;
+  const lunchMark = `\\*\\* ${KITCHEN_LATE_SEND_WORDS.es.mark.toLocaleUpperCase("es")} \\*\\*`;
 
   const lateGroup = async (
     c: Awaited<ReturnType<typeof cocktailVenue>>,

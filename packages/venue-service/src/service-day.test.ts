@@ -239,3 +239,16 @@ it("treats a skipped final cutover as the chronological boundary while checking 
   };
   expect(serviceDay.clockTimeSkippedInDay(dated, "2026-03-28", "02:15", true)).toBe(true);
 });
+
+it.each([
+  ["an ordinary night", "2027-10-24", "2027-10-24T22:00:00Z", "2027-10-25T00:30:00.000Z"],
+  ["a minute the clocks skip", "2027-03-27", "2027-03-28T00:00:00Z", "2027-03-28T01:00:00.000Z"],
+  ["before the clocks go back", "2027-10-30", "2027-10-31T00:10:00Z", "2027-10-31T00:30:00.000Z"],
+  ["after the clocks go back", "2027-10-30", "2027-10-31T01:10:00Z", "2027-10-31T01:30:00.000Z"],
+])("places 02:30 on %s", (_, businessDay, at, instant) => {
+  expect(
+    serviceDay
+      .serviceMinuteInstant("Europe/Madrid", businessDay, "05:00", 1290, new Date(at))
+      .toISOString(),
+  ).toBe(instant);
+});

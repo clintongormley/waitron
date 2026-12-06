@@ -766,9 +766,9 @@ department's season week for that weekday; paint replaces the stretches it cover
 period closing that stretch. A date Closed all day closes every department. See "Special days"
 below.
 
-When any period of a department has station last orders, order entry, stored sends and dispatch use
+In every department, order entry, stored sends and dispatch use
 the same [routing rule](../superpowers/specs/2026-11-24-last-orders-per-station-design.md#2-is-this-dish-on-sale)
-for all its periods: a period with none stops every station at its end; while a period runs, a
+for all its periods: a period with no station last orders stops every station at its end; while a period runs, a
 stopped station's dish goes where the next period, or Any other time, would send it, and once it
 has ended, where the period running then sends it. A station can stop before the period ends. Another station can take over at the original menu
 price. A sent dish's new extras use the station holding that dish. A stopped quantity increase
@@ -776,15 +776,15 @@ asks the till to keep the original quantity.
 
 Without station adjustments, a period's menus can be picked and sent from its start until its end: for
 Lunch 12:00–14:00, 14:00 itself is refused (`orderableMenuIds` in `resolveDepartmentService`,
-`packages/venue-service/src/menu-timetable.ts`). A dish line whose period has ended is refused
-`menu_period.not_running` (`apps/server/src/working-order-pricing.ts`). Raising the quantity of
-a stored dish after its period ends can give `menu_period.not_running` or, for a linked set-menu
-dish, `menu_period.last_orders`. Unchanged lines, decreases and notes keep their stored-line
+`packages/venue-service/src/menu-timetable.ts`). Raising the quantity of
+a stored dish after its station has stopped is refused `menu_period.last_orders` (409), even with
+`lateSend` (`apps/server/src/working-order-pricing.ts`). Unchanged lines, decreases and notes keep their stored-line
 behaviour. A new dish whose period ended earlier the same business day (`endedMenus`) is the
 exception: `priceOrderLines` accepts it at its taken price when a menu the running period offers
 in the zone also sells its product and variant, including inside a set menu. Otherwise the server
 refuses a dish that needs preparation with
-`menu_period.ended` (409) unless the request's `lateSend` names its menu and, where its department's
+`menu_period.ended` (409) unless the request's `lateSend` names its menu (and its station, when `lateSend` carries
+`stationIds`; `coversLateDishes`, `apps/server/src/working-order-late-send.ts`) and, where its department's
 `late_send_needs_manager` is on, someone holding `venue.configure` authorises it — the
 sender, or a manager's PIN (`apps/server/src/late-send.ts`). The kitchen ticket and kitchen screen
 read the stored `late_period_name` and whether there was a confirmer through `readLateSendMarks`.
@@ -823,7 +823,7 @@ finishing or collecting a party (`releaseHeldWorkOf`, `apps/server/src/order-gro
 and splitting a table or moving a bill onto one (`groupArrivingDishes`,
 `apps/server/src/order-group-transfer.ts`) never ask: they mark the dish
 with no confirmer (`late_confirmed_by` null, `recordLateSendMarks`), and `readLateSendMarks`
-reports it as not agreed, so its ticket and station card read "After <period>" without "agreed". A dish parked on an earlier
+reports it as not agreed, so its ticket and station card read "After last orders" without "— agreed". A dish parked on an earlier
 business day is judged by today's periods alone: placed before today's period selling its menu has
 ended, or on a day no period sells it, it is sent to its station unasked and unmarked.
 
@@ -841,7 +841,7 @@ the server sends it without asking)
 read does not answer.
 For extras added to a sent dish through Change dish, it opens the window
 from the refusal alone (`#lateExtrasDish`, `apps/till/src/till-app.ts`). For stored dishes it
-lists the refusal's `workingOrderLineIds` (`storedLinesAsked`, `apps/till/src/state/late-send.ts`). It sends `lateSend` only after the waiter chooses Station agreed in its late-send window
+lists the refusal's `workingOrderLineIds` (`storedLinesAsked`, `apps/till/src/state/late-send.ts`). It sends `lateSend` only after the waiter chooses the agree button in its late-send window
 (`till-late-send-dialog`; plan D34–D38). Saving an unsent table draft does not check the window:
 the till gates additions and increases, and the server checks the window when the order is sent. A
 period save changes no time and takes no clock revision. Picking and sending remain separate from the department's actual open

@@ -17,6 +17,10 @@ export interface LastOrderService {
   /** The minute the business day ends at: no last orders reach past it. */
   dayEnd: number;
   runs: readonly LastOrderRun[];
+  /** What places a minute of this business day in time (`lastOrdersInstant`): `at` is the moment
+   * this service was resolved for, and a minute the clocks repeat is the occurrence on its side of
+   * the change. */
+  clock: { timeZone: string; businessDay: string; dayCutover: string; at: string };
 }
 
 /** What the rules say for one product at one moment. */

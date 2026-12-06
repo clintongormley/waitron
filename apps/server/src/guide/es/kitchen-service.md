@@ -388,46 +388,59 @@ El ajuste también se aplica a los tickets de anulación de **Cerrar mesa**. La 
 este pedido** y las correcciones como **EN ESPERA CAMBIADO** imprimen juntos los platos iguales.
 Los platos al peso siempre se imprimen uno a uno.
 
-## Un plato enviado tras acabar su periodo {#after-period}
+## Un plato enviado tras los últimos pedidos {#after-period}
 
 Para elegir cuándo recibe cada estación sus últimos pedidos de un periodo, abre [Periodos](opening-hours.md#periods). En **Estaciones de preparación**, abre **Rutas**, elige una celda y pulsa **Otra estación a ciertas horas**. Después, usa **Resto del día y tras últimos pedidos** para elegir la estación fuera de los periodos de la lista.
 
 En la caja, un plato sin enviar cuyo periodo acabó antes en el mismo día de servicio muestra un
 signo de aviso y **Ha terminado Almuerzo**. Un plato cuya estación ya no admite pedidos muestra
-**Cocina: no admite pedidos**, con el nombre de la estación, y pregunta lo mismo. Cuando lo envías desde una mesa, o cobras, envías o
-aparcas el pedido en el mostrador, la caja muestra esos platos. Consulta con la estación que los
-prepara en el periodo indicado. **La estación acepta — enviar** los envía y **Quitarlos** los quita
-del pedido. Al aparcar, el botón dice **La estación acepta — guardar**. La misma ventana se abre
-cuando el servidor encuentra un plato así antes de que la caja lo haya marcado.
+**Cocina: no admite pedidos**, con el nombre de la estación. Cuando envías un plato así desde una
+mesa, o cobras, envías o aparcas el pedido en el mostrador, la caja abre una ventana. Su título
+nombra la estación, por ejemplo **Cocina dejó de admitir pedidos a las 14:45**, y debajo aparecen
+**Consulta con Cocina antes de enviar:** y los platos. La misma ventana se abre cuando el servidor
+encuentra un plato así antes de que la caja lo haya marcado.
 
-Un plato guardado antes de que acabara su periodo en un pedido aparcado del mostrador pregunta
-lo mismo cuando haces el pedido tras el periodo; **No enviarlos** lo deja sin enviar. Un extra añadido a un plato aparcado
-después de su periodo pregunta lo mismo cuando haces el pedido, aunque la estación ya aceptara el
-plato.
+- **Cancelar** cierra la ventana sin cambiar nada.
+- **Quitarlo**, o **Quitarlos** si son varios platos, los quita del pedido.
+- **Enviar el resto** solo aparece cuando envías el Nuevo pedido de una mesa que también tiene
+  platos que no preguntan. Envía esos y deja los platos de la lista en el Nuevo pedido.
+- **Cocina acepta — enviar todo** sigue adelante con todos los platos. Al aparcar, el botón dice
+  **Cocina acepta — guardar**.
 
-Añadir un extra a un plato ya enviado después de que acabe su periodo abre la misma ventana:
-**La estación acepta — enviar** añade el extra y **No añadirlos** deja el plato como estaba.
+Cuando preguntan platos de varias estaciones, cada estación tiene su propio título y su lista, y el
+botón dice **Las estaciones aceptan — enviar todo**. Un plato que no prepara ninguna estación
+aparece bajo su periodo, por ejemplo **Ha terminado Almuerzo**, con **Consulta con la estación
+antes de enviar:**.
 
-Si la caja dice que ha terminado el periodo de un plato sin mostrar una lista, revisa el
-pedido y quita los platos de periodos terminados antes de volver a enviarlo.
+Un plato guardado antes de los últimos pedidos en un pedido aparcado del mostrador pregunta lo mismo
+cuando haces el pedido más tarde; **Cocina acepta — enviar** lo envía y **No enviarlos** lo deja
+sin enviar. Un extra añadido a un plato aparcado después de los últimos pedidos pregunta lo mismo
+cuando haces el pedido, aunque la estación ya aceptara el plato.
+
+Añadir un extra a un plato ya enviado después de que su estación deje de admitir pedidos abre la
+misma ventana: **Cocina acepta — enviar** añade el extra y **No añadirlos** deja el plato como
+estaba.
+
+Si la caja dice **La estación de un plato ya no admite pedidos.** sin mostrar una lista, revisa el
+pedido y quita esos platos antes de volver a enviarlo.
 
 Un plato que también vende el periodo en curso no se marca y se envía como siempre. Un plato que
-se añadió en un día de servicio anterior y nunca se aparcó ni se envió muestra **Ya no se admiten
-pedidos** y no se puede enviar: en una mesa, **Quitar** lo quita y **Dejar** lo deja en el pedido
-sin enviar, y en el mostrador solo puedes cobrar cuando lo has quitado.
+se añadió en un día de servicio anterior y nunca se aparcó ni se envió muestra **Ya no está a la
+venta** y no se puede enviar: en una mesa, **Quitar** lo quita y **Dejar** lo deja en el pedido sin
+enviar, y en el mostrador solo puedes cobrar cuando lo has quitado.
 
-Un plato enviado después de que su periodo acabara antes en el mismo día de servicio, una vez que la
-estación lo ha aceptado, lleva una marca con el nombre de su periodo. En su comanda de estación, una
-línea encima dice `** TRAS ALMUERZO — ACEPTADO **`. En el papel, una línea separadora termina ese
-bloque antes del siguiente plato sin marca; un nuevo encabezado de grupo o estación también lo
-termina. En la pantalla de estación, la tarjeta muestra **Tras Almuerzo — aceptado** encima del plato.
-Un plato enviado sin preguntar a nadie, por ejemplo al cobrar una cuenta guardada del mostrador o al
-pasar una cuenta a una mesa, lleva la marca sin «aceptado»: `** TRAS ALMUERZO **` y **Tras Almuerzo**.
+Un plato enviado tras los últimos pedidos, una vez que la estación lo ha aceptado, lleva una marca.
+En su comanda de estación, una línea encima dice `** TRAS LOS ÚLTIMOS PEDIDOS — ACEPTADO **`. En
+la pantalla de estación, la tarjeta muestra **Tras los últimos pedidos — aceptado** encima del
+plato. Un plato enviado sin preguntar a nadie, por ejemplo al cobrar una cuenta guardada del
+mostrador o al pasar una cuenta a una mesa, lleva la marca sin «aceptado»:
+`** TRAS LOS ÚLTIMOS PEDIDOS **` y **Tras los últimos pedidos**. En el papel, una línea separadora termina ese bloque antes del siguiente plato sin marca; un
+nuevo encabezado de grupo o estación también lo termina.
 
 Cada departamento fija si enviar un plato así necesita un encargado, o el PIN de un encargado,
-con **PIN de encargado para enviar tras acabar el periodo** en **Orden de platos y estaciones**, en su pestaña
+con **PIN de encargado para enviar tras los últimos pedidos** en **Orden de platos y estaciones**, en su pestaña
 **Servicio** del panel. Desactivado, quien puede enviar lo confirma con la estación. Si está activado y
-quien envía no es encargado, la caja pide el PIN de un encargado tras **La estación acepta**.
+quien envía no es encargado, la caja pide el PIN de un encargado tras el botón de aceptar.
 
 ## Pide la preparación desde la caja {#request-cooking}
 

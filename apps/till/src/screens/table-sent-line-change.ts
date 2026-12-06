@@ -195,7 +195,7 @@ export class TableSentLineChange {
     if (asked !== undefined) {
       // Don't add them only abandons the change: the dish was never changed, so Sent is read as it
       // stands.
-      this.host.openLateSend(asked.listed, asked.periods, "extras", retry, () => {
+      this.host.openLateSend(asked, "extras", retry, () => {
         if (identity() && !left()) void this.host.loadTabLines();
       });
       return;

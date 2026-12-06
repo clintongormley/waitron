@@ -1003,6 +1003,7 @@ describe("a person without the permission, through a supervisor's PIN", () => {
         menus: [{ menuId: "cat-default", periodName: "Breakfast" }],
         menuItemIds: ["offer-tostada"],
         needsManager: false,
+        timeZone: "Europe/Madrid",
       })
       .mockResolvedValue({ id: "wo-1", orderNumber: 5 });
     const { el, counter } = await pinApp({ api: { parkOrder } });
@@ -1520,6 +1521,7 @@ describe("a custom item's approval at Pay", () => {
           menus: [{ menuId: "cat-default", periodName: "Breakfast" }],
           menuItemIds: ["offer-tostada"],
           needsManager: true,
+          timeZone: "Europe/Madrid",
         })
         .mockRejectedValueOnce({
           code: "authorization.not_permitted",

@@ -47,6 +47,7 @@ import type { LateSendConfirmation } from "./late-send.js";
 import { updateHeldOrder, updateOrderLine } from "./working-order-held-write.js";
 import { createOpenOrder } from "./working-order-open.js";
 import { lateUnsentDishes } from "./working-order-late-send.js";
+import { readLastOrders } from "./till-last-orders.js";
 import { fireableLineColumns } from "./working-order-kitchen-fire.js";
 import { readBillEditState } from "./bill-editing.js";
 import { createTable } from "./testing/live-table.js";
@@ -229,11 +230,12 @@ const open = (v: MealVenue, lines: Line[], id = randomUUID(), lateSend?: LateSen
     ),
   );
 
-/** A confirmation covering `menuIds`, confirmed by `personId`. */
-const confirming = (menuIds: string[], personId = randomUUID()) => ({
+/** A confirmation covering `menuIds`, and `stationIds` when given, confirmed by `personId`. */
+const confirming = (menuIds: string[], personId = randomUUID(), stationIds?: string[]) => ({
   personId,
   lateSend: {
     menuIds: new Set(menuIds),
+    ...(stationIds === undefined ? {} : { stationIds: new Set(stationIds) }),
     confirm: vi.fn<LateSendConfirmation["confirm"]>((tx) => ensureOperator(tx, personId)),
   },
 });
@@ -333,6 +335,237 @@ it.each([
     .innerJoin(ticketItems, eq(ticketItems.workingOrderLineId, workingOrderLines.id))
     .where(eq(workingOrderLines.workingOrderId, id));
   expect(sent).toEqual([{ stationId: v.stations[destination], price: 400 }]);
+});
+
+it.each([
+  ["14:50", "salad", "kitchen", "Kitchen", "12:45"],
+  ["16:30", "toast", "bar", "Bar", "14:00"],
+] as const)(
+  "names at %s the station a stopped %s asks, and when it stopped",
+  async (time, dish, station, name, stoppedUtc) => {
+    at(time);
+    const v = await venueWithLastOrders();
+    const menuItemId = dish === "salad" ? v.salad : v.toast.setLunch;
+    await expect(open(v, [{ menuItemId, quantity: "1" }])).rejects.toMatchObject({
+      code: "menu_period.ended",
+      params: {
+        timeZone: "Europe/Madrid",
+        stations: [
+          {
+            stationId: v.stations[station],
+            name,
+            stoppedAt: `2026-10-05T${stoppedUtc}:00.000Z`,
+            menuItemIds: [menuItemId],
+          },
+        ],
+      },
+    });
+  },
+);
+
+it("refuses a main at 14:50 when the agreement names only Bar, and sends it when it names Kitchen", async () => {
+  at("14:50");
+  const v = await venueWithLastOrders();
+  const id = randomUUID();
+  const salad = [{ menuItemId: v.salad, quantity: "1" }];
+  const onlyBar = confirming([v.menus.setLunch], randomUUID(), [v.stations.bar]);
+  await expect(open(v, salad, id, onlyBar.lateSend)).rejects.toMatchObject({
+    code: "menu_period.ended",
+  });
+  expect(await orderRows(id)).toEqual([]);
+  const kitchen = confirming([v.menus.setLunch], randomUUID(), [v.stations.kitchen]);
+  await open(v, salad, id, kitchen.lateSend);
+  expect(await marksOf(id)).toEqual([
+    { latePeriodName: "Lunch", lateConfirmedBy: kitchen.personId },
+  ]);
+});
+
+it("names Kitchen and when it stopped for a parked main placed at 14:50", async () => {
+  at("14:44");
+  const v = await venueWithLastOrders();
+  const id = randomUUID();
+  await open(v, [{ menuItemId: v.salad, quantity: "1" }], id);
+  at("14:50");
+  const reply = await sendAsTill(v, "POST", `/api/working-orders/${id}/place`);
+  expect(reply).toMatchObject({
+    status: 409,
+    body: {
+      error: {
+        code: "menu_period.ended",
+        params: {
+          timeZone: "Europe/Madrid",
+          stations: [
+            {
+              stationId: v.stations.kitchen,
+              name: "Kitchen",
+              stoppedAt: "2026-10-05T12:45:00.000Z",
+              menuItemIds: [v.salad],
+            },
+          ],
+        },
+      },
+    },
+  });
+});
+
+/** Lunch's dishes go to Kitchen in Lunch and in Dinner, now from 15:30, and to Bar between. */
+const dinnerAtHalfPast = (v: Awaited<ReturnType<typeof venueWithLastOrders>>) =>
+  withTransaction(suite.db, async (tx) => {
+    const kitchen = { kind: "station", stationId: v.stations.kitchen } as const;
+    await setRoutingCell(
+      tx,
+      { row: { kind: "all" }, zoneId: v.diningZone },
+      { kind: "station", stationId: v.stations.bar },
+      [
+        { periodId: v.lunch, target: kitchen },
+        { periodId: v.dinner, target: kitchen },
+      ],
+    );
+    await replaceMenuWeek(
+      tx,
+      v.restaurant,
+      Array.from({ length: 7 }, (_, weekday) => ({
+        weekday,
+        slots: [
+          { periodId: v.lunch, startsAt: "12:00", endsAt: "15:00" },
+          { periodId: v.dinner, startsAt: "15:30", endsAt: "18:00" },
+        ],
+      })),
+      new Date(),
+      await readBusinessDayScheduleRevision(tx),
+    );
+  });
+
+it.each(["new", "parked"] as const)(
+  "names Kitchen without a time for a %s Lunch main stopped at the changeover, as the till's read does",
+  async (kind) => {
+    at("14:30");
+    const v = await venueWithLastOrders();
+    await dinnerAtHalfPast(v);
+    const till = await withTransaction(suite.db, (tx) =>
+      readLastOrders(tx, v.diningZone, null, new Date()),
+    );
+    // The salad stops when Dinner starts, not at Kitchen's own last orders, 14:45.
+    expect(till.dishes.find(({ menuItemId }) => menuItemId === v.salad)).toMatchObject({
+      stopsAt: "2026-10-05T13:30:00.000Z",
+      stationId: v.stations.kitchen,
+      ownStop: false,
+    });
+    const id = randomUUID();
+    const salad = [{ menuItemId: v.salad, quantity: "1" }];
+    if (kind === "parked") await open(v, salad, id);
+    at("15:40");
+    const refusal =
+      kind === "new"
+        ? await open(v, salad, id).then(
+            () => undefined,
+            (error: { code: string; params: unknown }) => error,
+          )
+        : (await sendAsTill(v, "POST", `/api/working-orders/${id}/place`)).body.error;
+    expect(refusal).toMatchObject({
+      code: "menu_period.ended",
+      params: {
+        stations: [
+          {
+            stationId: v.stations.kitchen,
+            name: "Kitchen",
+            stoppedAt: null,
+            menuItemIds: [v.salad],
+          },
+        ],
+      },
+    });
+  },
+);
+
+it("names Bar without a time for a Lunch main sent after Dinner, as the till's read does", async () => {
+  at("14:30");
+  const v = await venueWithLastOrders();
+  await dinnerAtHalfPast(v);
+  const bill = await sendAtTable(v, [{ menuItemId: v.toast.setLunch, quantity: "1" }]);
+  at("18:10");
+  const till = await withTransaction(suite.db, (tx) =>
+    readLastOrders(tx, v.diningZone, bill, new Date()),
+  );
+  // Bar's own last orders for Lunch are at 16:00; the salad stopped when Dinner started.
+  expect(till.dishes.find(({ menuItemId }) => menuItemId === v.salad)).toMatchObject({
+    stopsAt: "2026-10-05T13:30:00.000Z",
+    stationId: v.stations.bar,
+    ownStop: false,
+  });
+  await expect(open(v, [{ menuItemId: v.salad, quantity: "1" }])).rejects.toMatchObject({
+    code: "menu_period.ended",
+    params: {
+      stations: [
+        { stationId: v.stations.bar, name: "Bar", stoppedAt: null, menuItemIds: [v.salad] },
+      ],
+    },
+  });
+});
+
+it("names a station's latest own stop among its late dishes", async () => {
+  at("14:30");
+  const v = await venueWithLastOrders();
+  await dinnerAtHalfPast(v);
+  const kitchen = { kind: "station", stationId: v.stations.kitchen } as const;
+  const [soup, stew] = await withTransaction(suite.db, async (tx) => {
+    await updateMenuPeriod(tx, v.dinner, { lastOrders: [{ ...kitchen, minutes: -15 }] });
+    const dish = async (name: string, menuId: string) => {
+      const productId = (
+        await createProduct(tx, { categoryId: null, name, pricingUnit: "each", unitPrice: "5.00" })
+      ).id;
+      const { id } = await addProductToMenu(tx, { menuId, productId });
+      await publishWorkingMenu(tx, menuId);
+      await setRoutingCell(
+        tx,
+        { row: { kind: "product", productId }, zoneId: v.diningZone },
+        kitchen,
+        [],
+      );
+      return id;
+    };
+    return [await dish("Soup", v.menus.setLunch), await dish("Stew", v.menus.brunch)];
+  });
+  at("18:10");
+  await expect(
+    open(v, [
+      { menuItemId: soup!, quantity: "1" },
+      { menuItemId: stew!, quantity: "1" },
+      { menuItemId: v.salad, quantity: "1" },
+    ]),
+  ).rejects.toMatchObject({
+    code: "menu_period.ended",
+    params: {
+      stations: [
+        // Kitchen stopped taking Lunch's soup at 14:45 and Dinner's stew at 17:45.
+        {
+          stationId: v.stations.kitchen,
+          stoppedAt: "2026-10-05T15:45:00.000Z",
+          menuItemIds: [soup, stew],
+        },
+        // Bar's own last orders for Lunch are at 16:00; the salad stopped when Dinner started.
+        { stationId: v.stations.bar, stoppedAt: null, menuItemIds: [v.salad] },
+      ],
+    },
+  });
+});
+
+it("sends a No preparation dish after its last orders without asking, and marks it", async () => {
+  at("14:50");
+  const v = await venueWithLastOrders();
+  await withTransaction(suite.db, async (tx) => {
+    await setRoutingCell(
+      tx,
+      { row: { kind: "product", productId: v.saladId }, zoneId: v.diningZone },
+      { kind: "no_preparation" },
+    );
+    await updateMenuPeriod(tx, v.lunch, {
+      lastOrders: [{ kind: "no_preparation", minutes: -15 }],
+    });
+  });
+  const id = randomUUID();
+  await open(v, [{ menuItemId: v.salad, quantity: "1" }], id);
+  expect(await marksOf(id)).toEqual([{ latePeriodName: "Lunch", lateConfirmedBy: null }]);
 });
 
 it("asks at Bar's cutoff for a Lunch dish it took over", async () => {
@@ -441,6 +674,62 @@ it("names the period that stopped last when only Lunch has offsets", async () =>
   });
 });
 
+it("names Lunch itself, from its end, for a Lunch dish no station makes sent after Lunch", async () => {
+  at("15:05");
+  const v = await venueWithLastOrders();
+  await withTransaction(suite.db, (tx) =>
+    tx
+      .update(kitchenStations)
+      .set({ isDefault: false })
+      .where(eq(kitchenStations.id, v.stations.kitchen)),
+  );
+  const id = randomUUID();
+  await expect(open(v, [{ menuItemId: v.salad, quantity: "1" }], id)).rejects.toMatchObject({
+    code: "menu_period.ended",
+    params: {
+      menus: [{ menuId: v.menus.setLunch, periodName: "Lunch" }],
+      stations: [
+        {
+          stationId: null,
+          name: "Lunch",
+          stoppedAt: "2026-10-05T13:00:00.000Z",
+          menuItemIds: [v.salad],
+        },
+      ],
+    },
+  });
+  expect(await orderRows(id)).toEqual([]);
+});
+
+it("names the end of Lunch's later block for a Lunch dish no station makes", async () => {
+  at("09:00");
+  const v = await venueWithLastOrders();
+  await withTransaction(suite.db, async (tx) => {
+    await tx
+      .update(kitchenStations)
+      .set({ isDefault: false })
+      .where(eq(kitchenStations.id, v.stations.kitchen));
+    await replaceMenuWeek(
+      tx,
+      v.restaurant,
+      Array.from({ length: 7 }, (_, weekday) => ({
+        weekday,
+        slots: [
+          { periodId: v.lunch, startsAt: "10:00", endsAt: "11:00" },
+          { periodId: v.lunch, startsAt: "12:00", endsAt: "15:00" },
+        ],
+      })),
+      new Date(),
+      await readBusinessDayScheduleRevision(tx),
+    );
+  });
+  at("15:05");
+  await expect(open(v, [{ menuItemId: v.salad, quantity: "1" }])).rejects.toMatchObject({
+    code: "menu_period.ended",
+    params: { stations: [{ stationId: null, stoppedAt: "2026-10-05T13:00:00.000Z" }] },
+  });
+});
+
 it("keeps an unroutable Dinner dish out of the Lunch refusal", async () => {
   at("19:30");
   const v = await venueWithLastOrders();
@@ -533,6 +822,78 @@ it("uses Lunch's cutoff after a parked dish moves to another department", async 
   });
 });
 
+// The first salad keeps the restaurant's Lunch, which the Terrace's routing outside its own lunch
+// sends to Kitchen; the second, added on the Terrace, keeps Terrace lunch, which sends it to Bar.
+it("names which stored salad each station asks when a bill moved to the Terrace holds one from each department", async () => {
+  at("14:20");
+  const v = await venueWithLastOrders();
+  const id = randomUUID();
+  await open(v, [{ menuItemId: v.salad, quantity: "1" }], id);
+  await withTransaction(suite.db, async (tx) => {
+    const dept = await createBareDepartment(tx, "Terrace", new Date());
+    const { id: zone } = await createServiceZone(tx, { name: "Terrace", departmentId: dept });
+    const period = async (name: string, menuId: string) =>
+      (await saveMenuPeriod(tx, dept, { name, menuId, staffMenuIds: [] })).id;
+    const terraceLunch = await period("Terrace lunch", v.menus.setLunch);
+    const afternoon = await period("Afternoon", v.menus.drinks);
+    await replaceMenuWeek(
+      tx,
+      dept,
+      Array.from({ length: 7 }, (_, weekday) => ({
+        weekday,
+        slots: [
+          { periodId: terraceLunch, startsAt: "12:00", endsAt: "14:30" },
+          { periodId: afternoon, startsAt: "14:30", endsAt: "20:00" },
+        ],
+      })),
+      new Date(),
+      await readBusinessDayScheduleRevision(tx),
+    );
+    await setRoutingCell(
+      tx,
+      { row: { kind: "product", productId: v.saladId }, zoneId: zone },
+      { kind: "station", stationId: v.stations.kitchen },
+      [{ periodId: terraceLunch, target: { kind: "station", stationId: v.stations.bar } }],
+    );
+    await VENUE_SERVICE.retargetOrderContext(tx, id, zone);
+  });
+  at("14:25");
+  const [first] = await linesOf(id);
+  await updateHeldOrder({ admission: testTradingAdmission(), db: suite.db }, v.cfg, id, {
+    revision: await revisionOf(id),
+    expectedEdit: null,
+    lines: [
+      { workingOrderLineId: first!.id, menuItemId: v.salad, quantity: "1" },
+      { menuItemId: v.salad, quantity: "1" },
+    ],
+  });
+  const second = (await linesOf(id)).find((line) => line.id !== first!.id)!;
+  at("14:50");
+  await expect(
+    withTransaction(suite.db, async (tx) => {
+      const lines = await tx
+        .select(fireableLineColumns)
+        .from(workingOrderLines)
+        .where(eq(workingOrderLines.workingOrderId, id));
+      await lateUnsentDishes(tx, id, lines, { ask: undefined });
+    }),
+  ).rejects.toMatchObject({
+    code: "menu_period.ended",
+    params: {
+      menuItemIds: [v.salad],
+      workingOrderLineIds: [first!.id, second.id],
+      stations: [
+        {
+          stationId: v.stations.kitchen,
+          menuItemIds: [v.salad],
+          workingOrderLineIds: [first!.id],
+        },
+        { stationId: v.stations.bar, menuItemIds: [v.salad], workingOrderLineIds: [second.id] },
+      ],
+    },
+  });
+});
+
 it.each([
   ["14:45", "salad", false],
   ["15:20", "toast", true],
@@ -602,6 +963,28 @@ describe("a dish whose period ended earlier today", () => {
       ).toEqual([{ latePeriodName: null, lateConfirmedBy: null }]);
     },
   );
+
+  it("names the station of a main sent after Lunch ends when no period has last orders", async () => {
+    at("14:05");
+    const v = await mealVenue();
+    const kitchen = await withTransaction(suite.db, (tx) =>
+      createStation(tx, { name: "Kitchen", isDefault: true }),
+    );
+    await expect(open(v, [{ menuItemId: v.salad, quantity: "1" }])).rejects.toMatchObject({
+      code: "menu_period.ended",
+      params: {
+        menus: [{ menuId: v.menus.setLunch, periodName: "Lunch" }],
+        stations: [
+          {
+            stationId: kitchen.id,
+            name: "Kitchen",
+            stoppedAt: "2026-10-05T12:00:00.000Z",
+            menuItemIds: [v.salad],
+          },
+        ],
+      },
+    });
+  });
 
   it("answers product.unavailable, not menu_period.ended, when it is sold out", async () => {
     at("14:05");
@@ -891,7 +1274,7 @@ describe("a dish whose period has not ended today", () => {
 });
 
 describe("a raised quantity of a stored line", () => {
-  it("keeps menu_period.not_running after its period ends, beside a fresh dish of that period, and changes nothing", async () => {
+  it("refuses menu_period.last_orders after its period ends, beside a fresh dish of that period, and changes nothing", async () => {
     at("13:50");
     const v = await mealVenue();
     const id = randomUUID();
@@ -909,8 +1292,8 @@ describe("a raised quantity of a stored line", () => {
         ],
       }),
     ).rejects.toMatchObject({
-      code: "menu_period.not_running",
-      params: { departmentId: v.restaurant, menuId: v.menus.setLunch },
+      code: "menu_period.last_orders",
+      params: { menuItemId: v.toast.setLunch },
     });
     expect(await linesOf(id)).toEqual(before);
   });

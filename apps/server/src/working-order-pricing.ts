@@ -41,7 +41,12 @@ import {
   centsToDecimal,
 } from "@waitron/shared";
 import { setMenuALaCartePrices } from "@waitron/orders-sales/a-la-carte-price.js";
-import { lastOrderDishes, offeredKey, type LastOrdersDecision } from "@waitron/venue-service";
+import {
+  lastOrderDishes,
+  offeredKey,
+  stopInstants,
+  type LastOrdersDecision,
+} from "@waitron/venue-service";
 import { and, inArray, eq } from "drizzle-orm";
 import { closedZoneRefusal } from "./closed-zone-refusal.js";
 import { countsAsCourses } from "./counts-as-courses.js";
@@ -75,6 +80,7 @@ import {
   confirmLateDishes,
   coversLateDishes,
   endedPeriodMakers,
+  endedStop,
   lateDishesQuestion,
 } from "./working-order-late-send.js";
 import { takesExtras } from "@waitron/menu/src/unit-extras.js";
@@ -411,7 +417,10 @@ export async function priceOrderLines(
   // Dishes and extras added to sent dishes can be marked when their menu ended earlier today.
   const ended = new Map<(typeof requestedLines)[number], EndedMenu>();
   const periodOf = new Map<string, EndedMenu>();
-  const cutoffs = new Map<(typeof requestedLines)[number], LastOrdersDecision>();
+  const cutoffs = new Map<
+    (typeof requestedLines)[number],
+    LastOrdersDecision & { stoppedAt: string | null }
+  >();
   let alsoSold: ReadonlySet<string> = new Set();
   const marks = new Map<number, NonNullable<LineContextInput["late"]>>();
   const checked = (line: (typeof requestedLines)[number]) =>
@@ -463,13 +472,10 @@ export async function priceOrderLines(
         departmentId === service.departmentId
           ? service.lastOrders
           : await (await routing()).lastOrdersFor(departmentId);
-      for (const [line, decision] of await lastOrderDishes(
-        settings,
-        context.zoneId,
-        dishes,
-        routing,
-      ))
-        cutoffs.set(line, decision);
+      const decisions = await lastOrderDishes(settings, context.zoneId, dishes, routing);
+      const stops = await stopInstants(settings!, context.zoneId, dishes, decisions, routing);
+      for (const [line, decision] of decisions)
+        cutoffs.set(line, { ...decision, stoppedAt: stops.get(line)! });
     }
     if (items.length > 0) {
       alsoSold = await VENUE_SERVICE.productsOfferedIn(
@@ -488,6 +494,7 @@ export async function priceOrderLines(
     periodId: string;
     periodName: string;
     stationId?: string;
+    stoppedAt: string | null;
   }[] = [];
   const endedDishes: { id: string; productId: string; periodId: string }[] = [];
   const versionOf = new Map(offers.menus.map((menu) => [menu.id, menu.versionId]));
@@ -529,6 +536,7 @@ export async function priceOrderLines(
             periodId,
             periodName,
             stationId: cutoff.route.stationId,
+            stoppedAt: cutoff.stoppedAt,
           });
       }
     } else if (
@@ -630,14 +638,22 @@ export async function priceOrderLines(
       (choice?.kind === "made" && choice.route.kind === "station"
         ? choice.route.stationId
         : undefined);
-    confirmations.push({ index, menuItemId: line.menuItemId, ...ended.get(line)!, stationId });
+    const stoppedAt = endedStop(service!.lastOrders, periodId, stationId);
+    confirmations.push({
+      index,
+      menuItemId: line.menuItemId,
+      ...ended.get(line)!,
+      stationId,
+      stoppedAt,
+    });
   }
   confirmations.sort((a, b) => a.index - b.index);
   if (closedZone !== undefined) {
     if (confirmations.length === 0 || coversLateDishes(lateSend, confirmations)) throw closedZone;
     const departmentId = service!.departmentId;
     const needsManager = await VENUE_SERVICE.readLateSendNeedsManager(tx, departmentId);
-    const { menus, ...lateSendQuestion } = lateDishesQuestion(
+    const { menus, ...lateSendQuestion } = await lateDishesQuestion(
+      tx,
       departmentId,
       confirmations,
       needsManager,

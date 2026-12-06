@@ -305,7 +305,7 @@ it("asks before sending from an ended unrecorded copy and records the confirmed 
   });
   await expect(send(draft, "fire")).rejects.toMatchObject({
     code: "menu_period.ended",
-    params: { menus: [{ menuId: daily.fullMenuId, periodName: "Lunch" }] },
+    params: { menus: [{ menuId: daily.fullMenuId, periodName: "Dinner" }] },
   });
   const sent = await send(draft, "fire", {
     menuIds: new Set([daily.fullMenuId]),
@@ -316,7 +316,7 @@ it("asks before sending from an ended unrecorded copy and records the confirmed 
     setMenuRole: "dish",
     setMenuId: daily.menuId,
     unitPriceGross: 0,
-    latePeriodName: "Lunch",
+    latePeriodName: "Dinner",
     lateConfirmedBy: venue.operator.personId,
   });
   expect((await getBillBalance(venue, draft.billId)).total).toBe(quote.json.total);
@@ -497,7 +497,7 @@ it("asks when neither period still sells a dish from a linked set menu", async (
   );
   await expect(send(draft, "fire")).rejects.toMatchObject({
     code: "menu_period.ended",
-    params: { menus: [{ menuId: daily.fullMenuId, periodName: "Lunch" }] },
+    params: { menus: [{ menuId: daily.fullMenuId, periodName: "Dinner" }] },
   });
   const sent = await send(draft, "fire", {
     menuIds: new Set([daily.fullMenuId]),
@@ -506,7 +506,7 @@ it("asks when neither period still sells a dish from a linked set menu", async (
   expect(sent.groups[0]).toMatchObject({ state: "fired" });
   expect(await dishRow(sent.groups[0]!.lineIds[0]!)).toMatchObject({
     setMenuRole: "dish",
-    latePeriodName: "Lunch",
+    latePeriodName: "Dinner",
   });
 });
 

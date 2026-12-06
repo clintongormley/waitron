@@ -2,6 +2,7 @@ import { afterEach, expect, it } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import { cleanupWidgets, measured, mountWidget, textRects } from "./test-helpers.js";
 import { courses, daily, filtered } from "../../test/set-menu-widgets.js";
+import { LastOrders } from "../state/last-orders.js";
 
 import { TillSetMenuFolder } from "./set-menu-folder.js";
 
@@ -73,6 +74,77 @@ it("uses a listed variant's course and surcharge when a dish is sold as a varian
   expect(drink.querySelector("wt-button")?.textContent?.replace(/\s+/g, " ").trim()).toBe(
     "Wine +€2.00",
   );
+});
+
+it("clocks a choice within ten minutes of its stop and fades a stopped one, which still taps", async () => {
+  const now = Date.now();
+  const at = (minutes: number) => new Date(now + minutes * 60_000).toISOString();
+  const dish = (menuItemId: string, menuVersionId: string, minutes: number) => ({
+    menuId: "menu-lunch",
+    menuItemId,
+    menuVersionId,
+    stopsAt: at(minutes),
+    stationId: "st-kitchen",
+    ownStop: true,
+    noPreparation: false,
+  });
+  const { el } = await mountWidget<TillSetMenuFolder>("till-set-menu-folder", {
+    copy: daily,
+    versionId: "lunch",
+    courseNames: courses,
+    lastOrders: LastOrders.read({
+      stations: [{ id: "st-kitchen", name: "Kitchen" }],
+      menus: [{ menuId: "menu-lunch", periodName: "Lunch", ended: false, until: null }],
+      // Another full menu's copy of the soup has stopped; this folder's has not.
+      dishes: [dish("soup", "dinner", -1), dish("soup", "lunch", 5), dish("sirloin", "lunch", -1)],
+      now: at(0),
+      timeZone: "Europe/Madrid",
+    }),
+  });
+  const picked: unknown[] = [];
+  el.addEventListener("pick-set-menu-dish", (event) => picked.push((event as CustomEvent).detail));
+  const [soup, sirloin] = [...el.shadowRoot!.querySelectorAll<HTMLElement>("wt-button")];
+  const words = (button: HTMLElement) =>
+    button.querySelector(".last-orders-words")?.textContent!.replace(/\s+/g, " ").trim();
+  expect([soup!.dataset.lastOrders, sirloin!.dataset.lastOrders]).toEqual(["clock", "stopped"]);
+  for (const button of [soup!, sirloin!])
+    expect(button.querySelector('wt-icon.last-orders[name="clock"]')).not.toBeNull();
+  expect([words(soup!), words(sirloin!)]).toEqual([
+    ", Kitchen last orders in 5 min",
+    ", Kitchen closed",
+  ]);
+  const token = (property: "color" | "backgroundColor", name: string) => {
+    const probe = document.createElement("span");
+    probe.style[property] = `var(--wt-color-${name})`;
+    el.shadowRoot!.append(probe);
+    const value = getComputedStyle(probe)[property];
+    probe.remove();
+    return value;
+  };
+  // A tint on every choice, so only a stopped look that sets its own background shows the surface.
+  el.style.setProperty("--wt-action-background", "var(--wt-color-surface-sunken)");
+  const face = (button: HTMLElement) =>
+    getComputedStyle(button.shadowRoot!.querySelector("[part~='button']")!);
+  const clock = (button: HTMLElement) => button.querySelector<HTMLElement>("wt-icon.last-orders")!;
+  expect(token("backgroundColor", "surface")).not.toBe(token("backgroundColor", "surface-sunken"));
+  expect(token("color", "text")).not.toBe(token("color", "text-muted"));
+  expect([face(sirloin!).color, face(sirloin!).backgroundColor]).toEqual([
+    token("color", "text-muted"),
+    token("backgroundColor", "surface"),
+  ]);
+  expect([face(soup!).color, face(soup!).backgroundColor]).toEqual([
+    token("color", "text"),
+    token("backgroundColor", "surface-sunken"),
+  ]);
+  expect([getComputedStyle(clock(soup!)).color, getComputedStyle(clock(sirloin!)).color]).toEqual([
+    token("color", "text"),
+    token("color", "text-muted"),
+  ]);
+  const box = clock(sirloin!).getBoundingClientRect();
+  expect([box.width, box.height]).toEqual([14, 14]);
+  expect(sirloin!.querySelector(".last-orders-words")!.getBoundingClientRect().width).toBe(1);
+  await userEvent.click(sirloin!);
+  expect(picked).toEqual([{ setMenuId: "daily", offer: daily.offers[1], versionId: "lunch" }]);
 });
 
 function shownChoices(el: TillSetMenuFolder): [string, boolean][] {

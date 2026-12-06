@@ -572,9 +572,11 @@ pairs that fill with the theme's matching text token (`packages/ui/src/menu-tile
 sold-out tiles, the fill recedes to an edge stripe and the label uses the standard text colour.
 A dish within ten minutes of its station's last orders, or past them, carries the `clock` icon,
 `--wt-font-size-md` square, `--wt-space-1` from the tile's top start corner, in
-`--wt-color-text-muted` (a painted tile's own ink). A stopped dish (`data-last-orders="stopped"`) is
+`--wt-color-text`, `--wt-color-text-muted` once stopped (a painted tile's own ink). A stopped dish (`data-last-orders="stopped"`) is
 drawn on `--wt-color-surface` with its name and price in `--wt-color-text-muted` and stays tappable;
-the sold-out look wins when both apply. Under the menu box, search and filters, one line led by the
+the sold-out look wins when both apply. A set menu's choice uses the same clock and stopped look
+(`lastOrdersStyles` in `packages/ui/src/menu-tile-styles.ts`, used by
+`apps/till/src/widgets/set-menu-folder.ts`). Under the menu box, search and filters, one line led by the
 clock names the stations closed, then the soonest counting down (`lastOrdersLine`,
 `apps/till/src/widgets/last-orders-line.ts`).
 [Tile colours and contrast checks](products.md#colour).
@@ -7840,13 +7842,13 @@ the status line's words, and the narrowing applies once the person leaves the ta
 
 ### The station screen's late-send mark
 
-A dish sent after its period ended, once the station agreed, carries "After {period} — agreed"
+A dish sent after last orders, once the station agreed, carries "After last orders — agreed"
 (`station.after_period`) in a warning chip: `--wt-color-warning` with `--wt-color-on-warning` text,
 bold, the printing-problem chip's style (`.after-period`, `apps/till/src/widgets/station-queue-styles.ts`).
-A dish sent after its period without asking anyone (a saved counter bill paid, a bill moved to a
-table, a party finished or collected, a table split) carries "After {period}"
-(`station.after_period_unasked`) in the same chip, and the ticket prints `** AFTER {PERIOD} **`. A
-change between the two marks starts a new run.
+A dish sent after last orders without asking anyone (a saved counter bill paid, a bill moved to a
+table, a party finished or collected, a table split) carries "After last orders"
+(`station.after_period_unasked`) in the same chip, and the ticket prints `** AFTER LAST ORDERS **`. A
+change between the two marks starts a new run; a change of period does not.
 On a card it is a row of its own above each run of consecutive dishes with the same mark, within
 one course. The pass shows no mark. The station ticket prints the same words in
 capitals between `**` above each such run. A full-width dashed divider separates that run from
@@ -8427,21 +8429,34 @@ closed" (`last_orders.closed`) in the same style. Colour and a symbol, never col
 holds neither Pay nor Send. On the counter's basket wider than a phone, a marked dish's name and
 mark take the whole row and its quantity, price and buttons move to the row below, because the name
 column is too narrow for the mark. A dish from a menu neither running nor ended earlier the same
-business day keeps the blocked chip "Last orders have ended" (`.not-offered`).
+business day keeps the blocked chip "No longer on sale" (`.not-offered`).
 
 The window is `till-late-send-dialog` (`apps/till/src/widgets/late-send-dialog.ts`), a `wt-dialog`
-carrying `trackDialog()`. Its heading is "{period} has ended", or "{periods} have ended" with the
-names joined by `Intl.ListFormat`; then "Check with the station before sending:" and the dishes,
-one per line as `dishLine` spells them ("2× Tortilla"). The footer holds Remove them (secondary)
-then Station agreed — send (primary); on a counter Park the primary reads Station agreed — save,
-because a park stores the order without sending it. When Change dish adds
+carrying `trackDialog()`. With one station, its heading is "{station} closed at {time}", the time
+that station's own last orders stopped the dishes, in the venue's time zone; when they stopped for
+another reason, such as a later period that does not sell them, or the time is unknown, it is
+"{station} closed" (`last_orders.closed`). A group of dishes no station
+makes is headed "{period} has ended" with "Check with the station before sending:". Then
+"Check with {station} before sending:" and the dishes, one per line as `dishLine` spells them
+("2× Tortilla"). With several, the heading is "Stations closed" and each station has its own
+`<section aria-labelledby>` holding an `h3` with its "{station} closed at {time}" (or "{station}
+closed", as above), its "Check with
+{station} before sending:" and its dishes. The footer (`.actions`) holds Cancel, then Remove it, or
+Remove them for more than one dish (secondary), then Send the rest (secondary) on a table's New
+order that also holds dishes that do not ask, then "{station} agreed — send all", or "Stations
+agreed — send all" for several stations (primary); on a counter Park the primary reads "{station}
+agreed — save", because a park stores the order without sending it. At `PHONE_WIDTH` the footer's
+buttons stack into a column. When Change dish adds
 extras to a sent dish, the window lists the dish with its added extras ("1× Omelette + Bacon"), and
 the secondary reads Don't add them, which abandons the change. For a parked order's Place,
-the secondary reads Don't send them, which leaves them unsent. The window holds a choice, not staged input,
+the secondary reads Don't send them, which leaves them unsent. In both, the primary reads
+"{station} agreed — send" ("Stations agreed — send"). In a closed zone the heading is "{zone}
+closed at {time}", each station has its own section even when it is the only one, then "Do it
+anyway?"; the footer holds Cancel and the agree button, or Continue when no dish is late. The window holds a choice, not staged input,
 so it takes no draft scope and has no `*.unsaved.test.ts`; Escape or closing it sends nothing and
 removes nothing. The app draws one at a time (`lateSendWindow` in `apps/till/src/till-app.ts`).
 
-When Station agreed is refused for want of `venue.configure`, the manager's PIN step reuses
+When the agree button is refused for want of `venue.configure`, the manager's PIN step reuses
 `till-supervisor-override-dialog` with the people from
 `GET /api/service-day/authorizers`; that dialog registers its own digits with the leave coordinator.
 
@@ -9060,7 +9075,7 @@ receipt request the Receipts tab uses, with the saved receipt and not the Receip
 after the department's settings; if that request is refused, the field shows the refusal and stays
 unsaved while the settings stand. Service holds “Orders and payment”, with the service settings
 and the zones that differ, and “Courses and stations”, with the manager's
-PIN switch for sending after a period ends. Tables follows Service when the department has an active zone that takes orders at tables. Its No order yet and Quiet table fields set when the corresponding floor warnings appear. Each can be turned off. Needs clearing controls whether the till marks the table for clearing when the party leaves. These settings join the department’s shared Save. Courses keeps the venue’s course names, order, Fire now / Hold for later choice and each held course’s reminder delay. Receipts, between Tables and Transfers,
+PIN switch for sending after last orders. Tables follows Service when the department has an active zone that takes orders at tables. Its No order yet and Quiet table fields set when the corresponding floor warnings appear. Each can be turned off. Needs clearing controls whether the till marks the table for clearing when the party leaves. These settings join the department’s shared Save. Courses keeps the venue’s course names, order, Fire now / Hold for later choice and each held course’s reminder delay. Receipts, between Tables and Transfers,
 holds the department's receipt
 editor, and is offered only to someone with `venue.configure`. Transfers holds the allowed
 destinations and the receiving desk profile, and is offered only while two or more departments are

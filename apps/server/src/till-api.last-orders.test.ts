@@ -32,6 +32,7 @@ import { createTable } from "./testing/live-table.js";
 import { openPartyTab } from "./testing/serve-line.js";
 import { combineParties } from "./testing/table-action-fixture.js";
 import { saveDraftForTest } from "./testing/draft-command-fixture.js";
+import { setMenuOnFullMenu } from "./testing/set-menu-bill-fixture.js";
 
 const suite = useVenueDb({
   migrations: migrationOptionsFor(manifestSets(), null),
@@ -139,6 +140,7 @@ async function lunchVenue(
         steak,
         steakId,
         flan,
+        flanId,
         kitchen,
         bar,
         tables,
@@ -169,7 +171,13 @@ const seat = (v: Venue, table: number, ordering: boolean) =>
     }),
   );
 
-const nothing = (now: string) => ({ stations: [], menus: [], dishes: [], now: instant(now) });
+const nothing = (now: string, timeZone = "Europe/Madrid") => ({
+  stations: [],
+  menus: [],
+  dishes: [],
+  now: instant(now),
+  timeZone,
+});
 
 const dishes = (v: Venue, steakStops: string, flanStops: string, flanAsks = v.bar) => [
   {
@@ -177,6 +185,7 @@ const dishes = (v: Venue, steakStops: string, flanStops: string, flanAsks = v.ba
     menuItemId: v.steak,
     stopsAt: instant(steakStops),
     stationId: v.kitchen,
+    ownStop: true,
     noPreparation: false,
   },
   {
@@ -184,6 +193,7 @@ const dishes = (v: Venue, steakStops: string, flanStops: string, flanAsks = v.ba
     menuItemId: v.flan,
     stopsAt: instant(flanStops),
     stationId: flanAsks,
+    ownStop: true,
     noPreparation: false,
   },
 ];
@@ -200,10 +210,33 @@ it("gives each dish its stop and station while Lunch runs, read at 14:30", async
     menus: [{ menuId: v.menu, periodName: "Lunch", ended: false, until: null }],
     dishes: expect.arrayContaining(dishes(v, "14:45", "16:00")),
     now: instant("14:30"),
+    timeZone: "Europe/Madrid",
   });
   expect(answer.dishes).toHaveLength(2);
   // The Counter's unsaved basket sends an id with no bill behind it.
   expect(await read(v, newRowId())).toEqual(answer);
+});
+
+it("gives a set menu's dish the stop and station the same dish has a la carte", async () => {
+  at("14:30");
+  const v = await lunchVenue();
+  const daily = await withTransaction(suite.db, (tx) => setMenuOnFullMenu(tx, v.menu, v.flanId));
+  const answer = await read(v);
+  expect(answer.dishes).toEqual(
+    expect.arrayContaining([
+      ...dishes(v, "14:45", "16:00"),
+      {
+        menuId: v.menu,
+        menuItemId: daily.menuItemId,
+        menuVersionId: daily.versionId,
+        stopsAt: instant("16:00"),
+        stationId: v.bar,
+        ownStop: true,
+        noPreparation: false,
+      },
+    ]),
+  );
+  expect(answer.dishes).toHaveLength(3);
 });
 
 it("gives Lunch's menus at 15:20 to a bill whose party, joined or not, ordered during Lunch, and to no other", async () => {
@@ -308,6 +341,7 @@ it("stops every dish at Lunch's end when no station has last orders", async () =
 it.each([
   [
     "the zone is closed",
+    "Europe/Madrid",
     async (v: Venue) =>
       withTransaction(suite.db, async (tx) =>
         replaceZoneClosedWeek(
@@ -323,16 +357,17 @@ it.each([
   ],
   [
     "the venue's clock cannot be read",
+    "Nowhere/Never",
     async () =>
       suite.db.run(
         sql`update settings set doc = json_set(doc, '$.timeZone', ${"Nowhere/Never"}) where module = 'business_day'`,
       ),
   ],
-] as const)("answers no dishes while %s", async (_, stop) => {
+] as const)("answers no dishes while %s, in the venue's time zone", async (_, timeZone, stop) => {
   at("14:30");
   const v = await lunchVenue();
   await stop(v);
-  expect(await read(v)).toEqual(nothing("14:30"));
+  expect(await read(v)).toEqual(nothing("14:30", timeZone));
 });
 
 it("moves menu-state's last-orders revision when a period's last orders, the Routes, the category tree or a station's name change, not as time passes", async () => {

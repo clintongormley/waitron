@@ -80,10 +80,12 @@ function lastOrders(stops: Stops): LastOrders {
         menuItemId: `mi-${key}`,
         stopsAt: minutes === null ? null : at(minutes),
         stationId: station === null ? null : `st-${station}`,
+        ownStop: minutes !== null,
         noPreparation: minutes !== null && station === null,
       };
     }),
     now: at(0),
+    timeZone: "Europe/Madrid",
   });
 }
 
@@ -170,6 +172,11 @@ describe("last orders on the menu's tiles", () => {
       expect(clockOf(tile(el, name)) !== null, name).toBe(state !== undefined);
       expect(hiddenWords(tile(el, name)), name).toBe(words);
     }
+    for (const name of ["Steak", "Stew"])
+      expect(
+        tile(el, name).querySelector(".last-orders-words")!.getBoundingClientRect().width,
+        name,
+      ).toBe(1);
   });
 
   it("clocks a section only when every dish under it has the clock", async () => {

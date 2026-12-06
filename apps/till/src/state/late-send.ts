@@ -1,14 +1,24 @@
 import type { LateSend } from "../api/drafts-api.js";
 import { approverRefusal, type ApproverRefusal } from "../widgets/supervisor-override-dialog.js";
 import type { TillMenuOffer } from "../api/menu-api.js";
-import type { LastOrders } from "./last-orders.js";
+import { setMenuDishKey, type LastOrders } from "./last-orders.js";
 import type { OrderLine } from "./working-order.js";
+
+/** When a station stopped taking a dish by its own last orders: the box's instant, in ms, and the
+ * venue's time zone to show it in, as the till's own may differ. */
+export interface StationStop {
+  at: number;
+  timeZone: string;
+}
 
 export interface EndedPeriod {
   menuId: string;
   periodName: string;
-  /** The station that has stopped taking the dish, when the last orders read marked it. */
+  /** The station that has stopped taking the dish, when the last orders read marked it, with its
+   * id and, when the dish stopped by that station's own last orders, when. */
   station?: string;
+  stationId?: string;
+  stopped?: StationStop;
 }
 
 export interface LateSendIndex {
@@ -26,6 +36,12 @@ export function endedPeriodOf(
   at?: number,
 ): EndedPeriod | undefined {
   if (line.workingOrderLineId !== undefined) return undefined;
+  if (line.setMenuId !== undefined) {
+    const { menuVersionId, menuItemId } = line.product;
+    return menuVersionId === undefined || menuItemId === undefined
+      ? undefined
+      : lastOrders?.stoppedMark(setMenuDishKey(menuVersionId, menuItemId), at);
+  }
   if (lastOrders?.dish(line.product.menuItemId) !== undefined)
     return lastOrders.stoppedMark(line.product.menuItemId, at);
   const offer = index.byId.get(line.product.menuItemId ?? "");
@@ -44,11 +60,38 @@ export function endedPeriodOf(
 }
 
 /** What a `menu_period.ended` refusal names: the ended menus, and the late dishes by offer id —
- * and, on a send of stored dishes, the stored lines they are on. */
+ * and, on a send of stored dishes, the stored lines they are on. `timeZone`: the venue's, to show
+ * a station's stop in. */
 export interface LateSendRefusal {
   menus: readonly [EndedPeriod, ...EndedPeriod[]];
   menuItemIds: string[];
   workingOrderLineIds?: string[];
+  stations?: RefusedStation[];
+  timeZone: string;
+}
+
+/** A station a refusal asks; `stationId` null: dishes no station makes, named by their period.
+ * `stoppedAt`: an ISO instant, null when unknown. `workingOrderLineIds`: on a send of stored
+ * dishes, the stored lines it asks. */
+export interface RefusedStation {
+  stationId: string | null;
+  name: string;
+  stoppedAt: string | null;
+  menuItemIds: string[];
+  workingOrderLineIds?: string[];
+}
+
+const textOrNull = (value: unknown) => value === null || typeof value === "string";
+
+function isRefusedStation(value: unknown): value is RefusedStation {
+  return (
+    isRecord(value) &&
+    textOrNull(value.stationId) &&
+    typeof value.name === "string" &&
+    textOrNull(value.stoppedAt) &&
+    isTextList(value.menuItemIds) &&
+    (value.workingOrderLineIds === undefined || isTextList(value.workingOrderLineIds))
+  );
 }
 
 export interface ClosedZoneQuestion {
@@ -98,7 +141,8 @@ function lateSendParams(
   params: Record<string, unknown>,
   nameKey: "periodName" | "closedMenuPeriodName" = "periodName",
 ): LateSendRefusal | undefined {
-  const { menus, menuItemIds, workingOrderLineIds } = params;
+  const { menus, menuItemIds, workingOrderLineIds, stations, timeZone } = params;
+  if (typeof timeZone !== "string") return undefined;
   if (!Array.isArray(menus) || !menus.every(isRecord)) return undefined;
   const periods = menus.map((menu) => ({ menuId: menu.menuId, periodName: menu[nameKey] }));
   if (!periods.every(isEndedPeriod)) return undefined;
@@ -110,6 +154,18 @@ function lateSendParams(
     menus: [head, ...tail],
     menuItemIds: [...menuItemIds],
     ...(workingOrderLineIds === undefined ? {} : { workingOrderLineIds: [...workingOrderLineIds] }),
+    ...(Array.isArray(stations) && stations.every(isRefusedStation)
+      ? {
+          stations: stations.map((station) => ({
+            ...station,
+            menuItemIds: [...station.menuItemIds],
+            ...(station.workingOrderLineIds === undefined
+              ? {}
+              : { workingOrderLineIds: [...station.workingOrderLineIds] }),
+          })),
+        }
+      : {}),
+    timeZone,
   };
 }
 
@@ -135,7 +191,12 @@ export function refusedLines<T extends OrderLine>(
 export interface LateSendAsked {
   listed: OrderLine[];
   periods: LateSendRefusal["menus"];
+  stations?: RefusedStation[];
+  timeZone: string;
 }
+
+const stationsOf = ({ stations, timeZone }: LateSendRefusal) =>
+  stations === undefined ? { timeZone } : { stations, timeZone };
 
 /** Undefined when the refusal carries no usable params or names none of `lines`. */
 export function lateSendAsked(
@@ -146,7 +207,9 @@ export function lateSendAsked(
   const refusal = lateSendRefusalOf(error);
   if (refusal === undefined) return undefined;
   const listed = refusedLines(lines, refusal, extrasAddedTo);
-  return listed.length === 0 ? undefined : { listed, periods: refusal.menus };
+  return listed.length === 0
+    ? undefined
+    : { listed, periods: refusal.menus, ...stationsOf(refusal) };
 }
 
 /**
@@ -173,14 +236,51 @@ function storedLinesAsked<L>(
   lines: readonly L[],
   idOf: (line: L) => string | undefined,
   offerOf: (line: L) => string | null | undefined,
-): { listed: L[]; periods: LateSendRefusal["menus"] } | undefined {
+): (Omit<LateSendAsked, "listed"> & { listed: L[] }) | undefined {
   const refusal = lateSendRefusalOf(error);
   if (refusal?.workingOrderLineIds === undefined) return undefined;
   const ids = new Set<string | undefined>(refusal.workingOrderLineIds);
   const byId = lines.filter((line) => ids.has(idOf(line)));
   const offers = new Set<string | null | undefined>(refusal.menuItemIds);
   const listed = byId.length > 0 ? byId : lines.filter((line) => offers.has(offerOf(line)));
-  return { listed, periods: refusal.menus };
+  return { listed, periods: refusal.menus, ...stationsOf(refusal) };
+}
+
+/** `lateSend` without its manager's PIN. */
+export function withoutOverride({ menuIds, stationIds }: LateSend): LateSend {
+  return stationIds === undefined ? { menuIds } : { menuIds, stationIds };
+}
+
+/**
+ * `agreed` with the menus and stations `sent` already agreed for the same send, so a retry after the
+ * box names another station still covers the stations the till's own marks asked. A manager's PIN
+ * is `agreed`'s alone: it approved that agreement. When `agreed` names no station, neither does the
+ * result.
+ */
+export function joinedAgreement(
+  sent: LateSend | undefined,
+  agreed: LateSend | undefined,
+): LateSend | undefined {
+  if (sent === undefined || agreed === undefined) return agreed ?? sent;
+  const { stationIds, ...rest } = agreed;
+  return {
+    ...rest,
+    menuIds: [...new Set([...sent.menuIds, ...agreed.menuIds])],
+    ...(stationIds === undefined
+      ? {}
+      : { stationIds: [...new Set([...(sent.stationIds ?? []), ...stationIds])] }),
+  };
+}
+
+export function endedPeriodEquals(a: EndedPeriod | undefined, b: EndedPeriod | undefined): boolean {
+  return (
+    a?.menuId === b?.menuId &&
+    a?.periodName === b?.periodName &&
+    a?.station === b?.station &&
+    a?.stationId === b?.stationId &&
+    a?.stopped?.at === b?.stopped?.at &&
+    a?.stopped?.timeZone === b?.stopped?.timeZone
+  );
 }
 
 /** A send refused because confirming it needs a manager's PIN. */

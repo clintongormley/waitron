@@ -754,6 +754,7 @@ export class TillMenuBrowser extends LitElement {
               .courseNames=${this.setMenuCourses}
               .busy=${this.store.editsLocked}
               .choiceOf=${choiceOf}
+              .lastOrders=${this.lastOrders}
               @pick-set-menu-dish=${(event: CustomEvent<PickSetMenuDishDetail>) => this.#pickSetMenu(event.detail)}
             ></till-set-menu-folder>`
       }

@@ -250,7 +250,7 @@ export async function resolveDepartmentService(
   tx: Transaction,
   departmentId: string,
   at: Date,
-  prepared?: { clock?: BusinessDayClock; plan?: DayPlan; lastOrders?: "always" },
+  prepared?: { clock?: BusinessDayClock; plan?: DayPlan },
 ): Promise<DepartmentService> {
   await assertDepartment(tx, departmentId);
   const clock = prepared?.clock ?? (await readVenueClock(tx));
@@ -312,30 +312,33 @@ export async function resolveDepartmentService(
     for (const menuId of sourceMenuIds)
       endedPeriod.set(menuId, { periodId: range.periodId, periodName, sourceMenuIds });
   }
-  const lastOrders =
-    prepared?.lastOrders === "always" || periods.some(({ lastOrders }) => lastOrders.length > 0)
-      ? {
-          departmentId,
-          minute: moment.minute,
-          dayEnd: context.endMinute,
-          runs: runs.map((run) => {
-            const period = periods.find(({ id }) => id === run.periodId)!;
-            const span = rangeSpanInDay(run, context);
-            return {
-              periodId: period.id,
-              periodName: period.name,
-              occurrenceKey: occurrenceKey(departmentId, moment.businessDay, run),
-              menuIds: menusOf(period.id),
-              start: span.start,
-              end: Math.min(span.end, context.endMinute),
-              offsets: period.lastOrders,
-            };
-          }),
-        }
-      : undefined;
+  const lastOrders = {
+    departmentId,
+    minute: moment.minute,
+    dayEnd: context.endMinute,
+    runs: runs.map((run) => {
+      const period = periods.find(({ id }) => id === run.periodId)!;
+      const span = rangeSpanInDay(run, context);
+      return {
+        periodId: period.id,
+        periodName: period.name,
+        occurrenceKey: occurrenceKey(departmentId, moment.businessDay, run),
+        menuIds: menusOf(period.id),
+        start: span.start,
+        end: Math.min(span.end, context.endMinute),
+        offsets: period.lastOrders,
+      };
+    }),
+    clock: {
+      timeZone: clock.timeZone,
+      businessDay: moment.businessDay,
+      dayCutover: context.dayCutover,
+      at: at.toISOString(),
+    },
+  };
   return {
     departmentId,
-    ...(lastOrders === undefined ? {} : { lastOrders }),
+    lastOrders,
     open: period !== undefined,
     periodId: period?.id ?? null,
     periodOccurrenceKey:

@@ -512,13 +512,21 @@ export interface LastOrdersState {
   dishes: {
     menuId: string;
     menuItemId: string;
+    /** Only on a set menu's dish, which `menuItemId` names in that set menu: the version of the
+     * full menu `menuId` holding it. */
+    menuVersionId?: string;
     /** Null when no period's routing makes the dish; otherwise at the latest when the business day
      * ends. */
     stopsAt: string | null;
     /** The station a stopped dish asks; null with no stop, or for No preparation. */
     stationId: string | null;
+    /** Whether `stopsAt` is that station's own last orders; false when the dish stops then for
+     * another reason, as a later period that does not sell it starting. */
+    ownStop: boolean;
     noPreparation: boolean;
   }[];
   /** The box's time when it answered. */
   now: string;
+  /** The venue's, which the till shows a stop in. */
+  timeZone: string;
 }
