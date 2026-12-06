@@ -194,7 +194,7 @@ for (const kind of ["cash", "weight", "label", "reference"] as const) {
     expect(unload()).toBe(false);
   });
 }
-it("reverted reference and zero cash close directly", async () => {
+it("a reverted reference closes directly, and Back from Cash asks nothing", async () => {
   const { app, form } = await mount();
   await click(form, ".pay-card");
   await fill(form, ".ref-input", "typed");
@@ -262,6 +262,25 @@ it("disconnect aborts a pending Cancel and reconnect keeps the opening baseline"
   await choose(app, "discard");
   expect(app.parks).toEqual([]);
 });
+it("reattached with Cash up, the cash chosen is kept and guarded again", async () => {
+  const { app, form } = await mount();
+  await click(form, ".pay");
+  await press(form, "5");
+  form.remove();
+  expect(unload()).toBe(false);
+  app.shadowRoot!.appendChild(form);
+  await form.updateComplete;
+  expect(form.shadowRoot!.querySelector("till-numeric-pad")!.value).toBe("5");
+  expect(unload()).toBe(true);
+  const leaving = app.leave.coordinator.request({
+    scopes: [form],
+    reason: "navigation",
+    proceed() {},
+  });
+  expect((await question(app)).open).toBe(true);
+  await choose(app, "keep");
+  expect(await leaving).toBe("kept");
+});
 it("busy entry controls do not discard or submit a staged reference", async () => {
   const { app, form } = await mount();
   await click(form, ".pay-card");
@@ -282,7 +301,7 @@ it("busy entry controls do not discard or submit a staged reference", async () =
   expect(form.shadowRoot!.querySelector<WtInput>(".ref-input")!.value).toBe("TX-007");
   expect(unload()).toBe(true);
 });
-it("the tip protects page leave but cash Cancel preserves it", async () => {
+it("the tip protects page leave but Back from Cash preserves it", async () => {
   const { app, form } = await mount();
   form.cardProvider = "stripe_on_device";
   form.tipsEnabled = true;

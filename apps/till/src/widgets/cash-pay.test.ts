@@ -1,5 +1,9 @@
-import { describe, expect, it } from "vitest";
-import { cashCheck } from "./cash-pay.js";
+import { afterEach, describe, expect, it } from "vitest";
+import { LitElement, nothing } from "lit";
+import { t } from "../i18n/t.js";
+import { CashPayHost, cashCheck } from "./cash-pay.js";
+import { cleanupWidgets, mountWidget } from "./test-helpers.js";
+import { typeCash } from "../../test/cash-pay.js";
 
 describe("cashCheck", () => {
   it.each([
@@ -17,5 +21,67 @@ describe("cashCheck", () => {
     ["90", "", { valid: true, short: false, change: null }],
   ] as const)("checks %j handed over against %j due", (tendered, due, expected) => {
     expect(cashCheck(tendered, due)).toEqual(expected);
+  });
+});
+
+/** A bare host for the Cash screen, so its check can be read with cash chosen as a person would. */
+class CashHostTest extends LitElement {
+  readonly cash = new CashPayHost(this);
+  override render() {
+    return this.cash.shown
+      ? this.cash.render({
+          billName: "",
+          due: "80.52",
+          change: null,
+          error: "",
+          refusal: "",
+          notices: [],
+          recovery: nothing,
+          busy: false,
+          ready: false,
+          back() {},
+          proceed() {},
+        })
+      : nothing;
+  }
+}
+customElements.define("cash-host-test", CashHostTest);
+
+async function withCash(typed: string): Promise<CashPayHost> {
+  const { el } = await mountWidget<CashHostTest>("cash-host-test", {});
+  el.cash.open(undefined);
+  await el.updateComplete;
+  if (typed !== "") await typeCash(el, typed);
+  return el.cash;
+}
+
+describe("CashPayHost's check of the cash chosen", () => {
+  afterEach(cleanupWidgets);
+
+  it.each([
+    ["", "80.52", { short: false, change: null, error: "", ready: false }, null],
+    ["0", "80.52", { short: false, change: null, error: "", ready: false }, null],
+    ["50", "80.52", { short: true, change: null, error: "short", ready: false }, null],
+    ["80.52", "80.52", { short: false, change: "0.00", error: "", ready: true }, "80.52"],
+    ["90", "80.52", { short: false, change: "9.48", error: "", ready: true }, "90"],
+    ["90,5", "80.52", { short: false, change: "9.98", error: "", ready: true }, "90.5"],
+    ["90", null, { short: false, change: null, error: "", ready: true }, "90"],
+  ] as const)("%j handed over against %j due", async (typed, due, expected, sent) => {
+    const cash = await withCash(typed);
+    expect(cash.check(due)).toEqual({
+      ...expected,
+      error: expected.error === "short" ? t("bill_pay.tendered_short") : "",
+    });
+    expect(cash.toSend(due)).toBe(sent);
+  });
+
+  it("a host that does not take cash now is never ready, though it still shows the change", async () => {
+    const cash = await withCash("90");
+    expect(cash.check("80.52", false)).toEqual({
+      short: false,
+      change: "9.48",
+      error: "",
+      ready: false,
+    });
   });
 });

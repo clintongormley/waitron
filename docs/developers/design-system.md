@@ -8941,8 +8941,8 @@ whose receipt was already issued, opens it at what the box says the order still 
 window width of at least 800 CSS px. It fills the window below that width and in short landscape
 (maximum height 480 CSS px). All three share the screen's host,
 `CashPayHost` in `widgets/cash-pay.ts`, and the check made at the press, `cashCheck`. The host
-focuses the screen's keypad when Cash opens and, when it closes, the control that opened it; Cash
-stays up, disabled, while its payment is sent. On Find a bill, a send that ends with no answer
+focuses the screen's keypad when Cash opens and, when it closes, the control that opened it. On a
+presented bill and Find a bill, Cash stays up, disabled, while its payment is sent. On Find a bill, a send that ends with no answer
 returns to the sheet, which shows the cash sent; on a presented bill it closes the sheet, and Pay
 opens it again showing the cash sent. Both draw the cash sent with `cashRows`, in a
 `<dl class="figure-rows">` styled by `figureRowsStyles`, which Pay's confirmation also uses.

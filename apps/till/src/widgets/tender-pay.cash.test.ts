@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { userEvent } from "vitest/browser";
+import { page, userEvent } from "vitest/browser";
 import { LitElement, html } from "lit";
 import { LeaveController } from "@waitron/ui";
 import { formatMoney } from "@waitron/shared";
@@ -81,6 +81,12 @@ async function questionOpen(app: CounterCashApp): Promise<boolean> {
   return q.open;
 }
 
+function unload(): boolean {
+  const event = new Event("beforeunload", { cancelable: true });
+  window.dispatchEvent(event);
+  return event.defaultPrevented;
+}
+
 const text = (node: Element | null | undefined) =>
   (node?.textContent ?? "").replace(/\s+/g, " ").trim();
 
@@ -97,6 +103,30 @@ describe("the Counter's form, collecting an issued order: Cash", () => {
     expect(form.shadowRoot!.querySelector(".confirm")).toBeNull();
   });
 
+  it("names the order in the top bar: its label, else the name the order panel gives it", async () => {
+    const { app, form } = await mount();
+    const subtitle = () =>
+      cashScreen(form)!.querySelector<HTMLElement & { subtitle: string }>("wt-top-bar")!.subtitle;
+    await pressCash(form);
+    expect(subtitle()).toBe(t("floor.unsent_bill_unnumbered"));
+    await backFromCash(form);
+    app.store.label = "Riley";
+    await form.updateComplete;
+    await pressCash(form);
+    expect(subtitle()).toBe("Riley");
+  });
+
+  it("a card's answer arriving over Cash leaves Cash, dropping its cash and its guard", async () => {
+    const { form } = await mount();
+    await pressCash(form);
+    await pressCashKeys(form, ["5", "0"]);
+    expect(unload()).toBe(true);
+    form.cardOutcome = { outcome: "declined" };
+    await form.updateComplete;
+    expect(cashScreen(form)).toBeNull();
+    expect(unload()).toBe(false);
+  });
+
   it("sits beside the order column, as Pay's window does", async () => {
     const { form } = await mount();
     form.readOrderSheetInsets = () => ({ start: 320, end: 0 });
@@ -106,6 +136,23 @@ describe("the Counter's form, collecting an issued order: Cash", () => {
     )!;
     expect(dialog.panelInset).toBe(320);
     expect(dialog.hasAttribute("data-pay-docked")).toBe(true);
+  });
+
+  it("takes the whole screen on a phone held sideways", async () => {
+    const before = { width: window.innerWidth, height: window.innerHeight };
+    await page.viewport(844, 390);
+    try {
+      const { form } = await mount();
+      form.readOrderSheetInsets = () => ({ start: 320, end: 0 });
+      await pressCash(form);
+      const dialog = form.shadowRoot!.querySelector<HTMLElement & { panelInset?: number }>(
+        "wt-dialog",
+      )!;
+      expect(dialog.panelInset).toBe(0);
+      expect(dialog.hasAttribute("data-pay-docked")).toBe(false);
+    } finally {
+      await page.viewport(before.width, before.height);
+    }
   });
 
   it("a part-paid bill shows what is still owed, and €70 is not short", async () => {
@@ -176,6 +223,7 @@ describe("the Counter's form, collecting an issued order: Cash", () => {
       expect(cashScreen(form)).toBeNull();
       expect(form.shadowRoot!.querySelector(".pay")).not.toBeNull();
       expect(app.collected).toEqual([]);
+      expect(app.store.lines).toHaveLength(1);
     });
   }
 
@@ -190,8 +238,20 @@ describe("the Counter's form, collecting an issued order: Cash", () => {
     expect(form.shadowRoot!.querySelector("till-numeric-pad")).toBeNull();
     expect(form.shadowRoot!.querySelector(".row.change")).toBeNull();
     expect(text(form.shadowRoot!.querySelector(".amount.total"))).toBe(money("0.00"));
+    expect(form.shadowRoot!.querySelector(".confirm")!.hasAttribute("disabled")).toBe(false);
     form.shadowRoot!.querySelector<HTMLElement>(".confirm")!.click();
     expect(readOwed).not.toHaveBeenCalled();
     expect(app.collected).toEqual([{ method: "cash", amount: "0" }]);
+  });
+
+  it("at €0.00, Escape after pressing Cash does what Cancel does: back to the Counter, nothing sent", async () => {
+    const { app, form } = await mount("0.00");
+    await userEvent.click(form.shadowRoot!.querySelector<HTMLElement>(".pay")!);
+    await form.updateComplete;
+    await userEvent.keyboard("{Escape}");
+    await form.updateComplete;
+    expect(form.shadowRoot!.querySelector(".confirm")).toBeNull();
+    expect(form.shadowRoot!.querySelector(".pay")).not.toBeNull();
+    expect(app.collected).toEqual([]);
   });
 });
