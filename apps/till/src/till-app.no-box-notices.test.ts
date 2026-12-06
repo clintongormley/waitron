@@ -386,6 +386,8 @@ describe("a signed-in till while the main box stays silent", () => {
     const strip = el.shadowRoot!.querySelector("till-main-server-strip");
     expect(strip).not.toBeNull();
     expect(strip!.shadowRoot!.querySelector("[data-switch-to-spare]")).not.toBeNull();
+    // The shared banner puts its message in two frames after it joins the page.
+    await vi.waitFor(() => expect(deepText(el.shadowRoot!)).toContain(UNREACHABLE));
     const words = deepText(el.shadowRoot!);
     expect(occurrences(words, UNREACHABLE)).toBe(1);
     expect(occurrences(words, "reach the box")).toBe(1);
