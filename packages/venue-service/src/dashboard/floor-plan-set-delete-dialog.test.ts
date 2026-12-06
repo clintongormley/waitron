@@ -154,10 +154,15 @@ it("says the read failed and offers Try again", async () => {
 it("marks Replace with on an invalid choice, and keeps Delete live after any refusal", async () => {
   const el = await mount(impactOf());
   await choose(el, "private");
+  const remove = confirm(el);
+  await remove.updateComplete;
+  remove.shadowRoot!.querySelector("button")!.focus();
+  expect(el.shadowRoot!.activeElement).toBe(remove);
   el.refusal = { code: "floor_plan_set.invalid", params: { field: "replaceWith" } };
   await el.updateComplete;
   expect(picker(el)!.error).toBe("Choose another set.");
   expect(bottom(el)).toBe("");
+  await expect.poll(() => el.shadowRoot!.activeElement).toBe(picker(el));
   expect(confirm(el).disabled).toBe(false);
   await choose(el, "");
   expect(picker(el)!.error).toBe("");

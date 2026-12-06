@@ -231,12 +231,17 @@ it("shows an unsuitable printer's refusal under the printer until another is cho
   });
   const reprinted = vi.fn();
   el.addEventListener("reprinted", reprinted);
-  reprint(el).click();
+  const send = reprint(el);
+  await send.updateComplete;
+  send.shadowRoot!.querySelector("button")!.focus();
+  expect(el.shadowRoot!.activeElement).toBe(send);
+  send.click();
   await vi.waitFor(() =>
     expect(combobox(el)!.error).toBe(codeMessage("print_job.printer_unsuitable")),
   );
   const dialog = el.shadowRoot!.querySelector("wt-dialog")!;
   expect(await dialogMessageOf(dialog)).toBe("");
+  await expect.poll(() => el.shadowRoot!.activeElement).toBe(combobox(el));
   expect(reprint(el).disabled).toBe(false);
   expect(reprint(el).loading).toBe(false);
   expect(reprinted).not.toHaveBeenCalled();

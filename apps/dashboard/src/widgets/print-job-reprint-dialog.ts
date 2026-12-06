@@ -1,6 +1,6 @@
 import { LitElement, css, html, nothing, type PropertyValues } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
-import { baseStyles, type WtDialog } from "@waitron/ui";
+import { baseStyles, focusFirstInvalid, type WtDialog } from "@waitron/ui";
 import "@waitron/ui/src/components/wt-dialog.js";
 import "@waitron/ui/src/components/wt-button.js";
 import "@waitron/ui/src/components/wt-combobox.js";
@@ -119,6 +119,11 @@ export class PrintJobReprintDialog extends LitElement {
       else this.errorKey = code;
     } finally {
       if (opening === this.#opening) this.sending = false;
+    }
+    if (this.printerErrorKey !== null) {
+      await this.updateComplete;
+      if (opening === this.#opening && this.printerErrorKey !== null)
+        await focusFirstInvalid(this.renderRoot);
     }
   }
 

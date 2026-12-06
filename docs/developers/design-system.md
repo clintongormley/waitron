@@ -4157,8 +4157,9 @@ page, also shows one localized line above the buttons that says what failed, for
   network failure, a conflict, a field in a language the form does not show) goes in the bottom
   message instead, until the operator submits again;
 - on a short form, put each field's error beside it. On a long form, also give the number of
-  invalid fields in one line above the buttons (owner, 2026-12-06, A1888). Bring a refusal that names
-  no displayed field to `wt-form-actions` so its own sentence is visible and announced. The Patch
+  invalid fields in one line above the buttons (owner, 2026-12-06, A1888, planned for cut 2). Bring a
+  refusal that names no displayed field to `wt-form-actions` so its own sentence is visible and
+  announced. The Patch
   live menu window adds the sentences about changes a newer version or a removed content language
   dropped;
 - a folded section (`wt-disclosure`) holding an invalid field opens on a failed submission — every

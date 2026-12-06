@@ -1044,9 +1044,14 @@ describe("printing a full invoice", () => {
     });
     const el = await openInvoice(api);
     await chooseListed(el, OFFICE_PRINTER.id);
-    printButton(el).click();
+    const print = printButton(el);
+    await print.updateComplete;
+    print.shadowRoot!.querySelector("button")!.focus();
+    expect(el.shadowRoot!.activeElement).toBe(print);
+    print.click();
     await vi.waitFor(() => expect(chooser(el)?.error).toBe("That printer is unavailable."));
     expect(await errorMessage(el)).toBeNull();
+    await expect.poll(() => el.shadowRoot!.activeElement).toBe(chooser(el));
     expect(printButton(el).disabled).toBe(false);
     expect(el.shadowRoot!.querySelector("wt-dialog")!.open).toBe(true);
   });
