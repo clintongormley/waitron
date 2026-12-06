@@ -816,7 +816,7 @@ it("still announces pending transfers with a floor chooser board open", async ()
   expect(announcement?.textContent).toBe("Transfers (1 pending)");
 });
 
-it("shows the active language in the joined floor menu choice and gives Log out no arrow", async () => {
+it("shows the active language in the joined floor menu choice, draws its words as Theme's, draws no line under the back arrow and gives Log out no arrow", async () => {
   setLocale("en-GB");
   await page.viewport(390, 844);
   try {
@@ -865,11 +865,7 @@ it("shows the active language in the joined floor menu choice and gives Log out 
       return [style.fontSize, style.fontWeight];
     };
     const themeWords = words(theme.getByRole("radio").elements()[0]!);
-    const probe = document.createElement("span");
-    probe.style.fontSize = "var(--wt-font-size-md)";
-    el.shadowRoot!.append(probe);
-    expect(themeWords[0]).toBe(getComputedStyle(probe).fontSize);
-    probe.remove();
+    expect(themeWords[0]).toBe("14px");
     for (const radio of [spanish!, english!]) expect(words(radio)).toEqual(themeWords);
     expect(
       getComputedStyle(chooser.shadowRoot!.querySelector(".choice-group-label")!).fontSize,

@@ -67,7 +67,7 @@ function rowLook(row: Element, label: string, popup: Element) {
 const popupOf = (menu: Element) => menu.shadowRoot!.querySelector("[popover]")!;
 
 it.each([390, 1024])(
-  "at %ipx, More's Theme row looks like its Language row and draws no line of its own",
+  "at %ipx, More's Theme row looks like its Language row, ends its bar as far in as its label starts, sits 8px under the Language bar and draws no line of its own",
   async (width) => {
     await page.viewport(width, 844);
     const { el } = await mountWidget<TillShell>("till-shell", {
@@ -101,7 +101,7 @@ it.each([390, 1024])(
   },
 );
 
-it("the name menu's Theme row looks like More's Language row, draws no line of its own and leaves the same room below the bar as beside it", async () => {
+it("on a till without a touch screen, the name menu's Theme row looks like More's Language row, draws no line of its own and leaves the same room below the bar as beside it", async () => {
   forgetTouchScreen();
   await page.viewport(1024, 768);
   const { el } = await mountWidget<TillShell>("till-shell", {
