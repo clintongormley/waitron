@@ -46,8 +46,7 @@ export function menuDishFace({
   </span>`;
 }
 
-/** The clock in a tile's top corner, drawn on a dish within ten minutes of its last orders or
- * past them, and on a section whose every dish has it. */
+/** The last-orders clock in a tile's top start corner. */
 export function menuTileClock(): TemplateResult {
   return html`<wt-icon class="last-orders" name="clock" aria-hidden="true"></wt-icon>`;
 }

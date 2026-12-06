@@ -814,8 +814,8 @@ en la cesta en el **Mostrador**.
 Un reloj en la esquina de un plato indica que la estación que lo prepara deja de admitir pedidos en
 menos de diez minutos, y la línea bajo la búsqueda dice cuál y cuándo, por ejemplo «Cocina: últimos
 pedidos en 8 min». Cuando esa estación ya no admite pedidos, el plato se ve atenuado y la línea dice
-«Cocina: no admite pedidos»: puedes añadir el plato igualmente, y entre tus platos nuevos queda
-marcado «Cocina: no admite pedidos».
+«Cocina: no admite pedidos»: puedes añadir el plato igualmente, y entre tus platos nuevos, o en la
+cesta en el **Mostrador**, queda marcado «Cocina: no admite pedidos».
 
 **Lo último añadido**, abajo, muestra el último plato que has añadido en una pantalla de mesa o de
 Mostrador de menos de 720 px de ancho. En la mayoría de platos puedes cambiar ahí la cantidad o

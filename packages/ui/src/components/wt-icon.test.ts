@@ -143,6 +143,21 @@ it.each([
       [12, 5.5],
     ],
   ],
+  [
+    "clock",
+    "a ring with an hour hand to twelve and a minute hand to four: ring and hands inked, the face between them empty",
+    [
+      [8, 2.1],
+      [2.1, 8],
+      [8, 5.5],
+      [10, 9.2],
+    ],
+    [
+      [5, 8],
+      [11, 5.5],
+      [8, 11.5],
+    ],
+  ],
 ] as const)("draws %s as %s", async (name, _shape, inked, empty) => {
   const icon = await mount(`<wt-icon name="${name}"></wt-icon>`);
   const d = icon.shadowRoot!.querySelector("svg path")!.getAttribute("d")!;
@@ -197,28 +212,4 @@ it.each(Object.keys(FRAME_DRAWINGS))("the shared %s icon is the frame's drawing"
   }
   expect(frameInk).toBeGreaterThan(100);
   expect(mismatched / frameInk).toBeLessThan(0.05);
-});
-
-it("draws the clock: its ring and both hands inked, the face between them empty", async () => {
-  const icon = await mount(`<wt-icon name="clock"></wt-icon>`);
-  const d = icon.shadowRoot!.querySelector("svg path")!.getAttribute("d")!;
-  const ink = await inkAt48(
-    `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" width="48" height="48"><path d="${d}"/></svg>`,
-  );
-  const alphaAt = (x: number, y: number) =>
-    ink[(Math.round(y * 3) * 48 + Math.round(x * 3)) * 4 + 3]!;
-  // The ring at twelve and at nine, the hour hand above the middle, the minute hand towards four.
-  for (const [x, y] of [
-    [8, 2.1],
-    [2.1, 8],
-    [8, 5.5],
-    [10, 9.2],
-  ])
-    expect(alphaAt(x!, y!), `${x},${y}`).toBeGreaterThan(127);
-  for (const [x, y] of [
-    [5, 8],
-    [11, 5.5],
-    [8, 11.5],
-  ])
-    expect(alphaAt(x!, y!), `${x},${y}`).toBeLessThan(128);
 });

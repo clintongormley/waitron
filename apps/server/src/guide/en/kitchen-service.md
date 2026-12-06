@@ -356,7 +356,8 @@ one by one.
 To set when each station takes its last orders for a period, open [Periods](opening-hours.md#periods). In **Prep stations**, open **Routes**, choose a cell and select **A different station at certain times**. Then use **Any other time, and after last orders** to choose the station for times outside the listed periods.
 
 On the till, an unsent dish whose period ended earlier the same business day shows a warning sign
-and **Lunch ended**. When you send it from a table, or pay for, send or park the order at the
+and **Lunch ended**. A dish whose station has stopped taking orders shows **Kitchen closed**, with
+the station's name, and asks the same. When you send it from a table, or pay for, send or park the order at the
 counter, the till lists the dishes. Check with the station that handles them for the period shown.
 **Station agreed — send** sends them, and **Remove them** takes them off the order. On a park the
 button reads **Station agreed — save**. The same window opens when the box finds such a dish before

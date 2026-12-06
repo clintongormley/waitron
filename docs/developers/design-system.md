@@ -570,6 +570,13 @@ Categories, products and menu sections use named palette colours. Their swatches
 fill token. On the till and in the Dashboard Device Home Page preview, a painted product tile
 pairs that fill with the theme's matching text token (`packages/ui/src/menu-tile-styles.ts`). For
 sold-out tiles, the fill recedes to an edge stripe and the label uses the standard text colour.
+A dish within ten minutes of its station's last orders, or past them, carries the `clock` icon,
+`--wt-font-size-md` square, `--wt-space-1` from the tile's top start corner, in
+`--wt-color-text-muted` (a painted tile's own ink). A stopped dish (`data-last-orders="stopped"`) is
+drawn on `--wt-color-surface` with its name and price in `--wt-color-text-muted` and stays tappable;
+the sold-out look wins when both apply. Under the menu box, search and filters, one line led by the
+clock names the stations closed, then the soonest counting down (`lastOrdersLine`,
+`apps/till/src/widgets/last-orders-line.ts`).
 [Tile colours and contrast checks](products.md#colour).
 
 The Look card, Advanced and Menu Style use `colourValueField` from
@@ -8346,7 +8353,8 @@ An unsent dish whose period ended earlier the same business day carries "⚠ {pe
 (`basket.period_ended`, `periodEndedMarker` in `apps/till/src/widgets/draft-row.ts`): the "⚠" hidden
 from screen readers, then the words, bold, `--wt-font-size-sm`, in `--wt-color-warning` on the
 line's own background, and a `--wt-space-1` bar in `--wt-color-warning` on the line's leading edge
-(`.period-ended-entry`). Colour and a symbol, never colour alone. It is a warning, not a block: it
+(`.period-ended-entry`). A dish whose station has stopped taking orders carries "⚠ {station}
+closed" (`last_orders.closed`) in the same style. Colour and a symbol, never colour alone. It is a warning, not a block: it
 holds neither Pay nor Send. On the counter's basket wider than a phone, a marked dish's name and
 mark take the whole row and its quantity, price and buttons move to the row below, because the name
 column is too narrow for the mark. A dish from a menu neither running nor ended earlier the same
