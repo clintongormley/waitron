@@ -4181,7 +4181,6 @@ export const en = {
   "menu_prices.own_sections": "this menu's sections",
   "menu_prices.category_filter": "Filter by main category",
   "menu_prices.all_categories": "All categories",
-  "menu_prices.menu_price": "Menu price",
   "menu_prices.all_prices": "All prices",
   "menu_prices.clashes_only": "Clashes",
   "menu_prices.range": "{low} – {high}",
@@ -4224,7 +4223,6 @@ export const en = {
   "menus.remove_section_contents":
     "Its contents come off this menu. The products stay in the library.",
   "menus.empty_section": "This section is empty.",
-  "menus.selection_mixed_note": "Delete sections and remove other items separately.",
   "menus.delete_sections_heading": "Delete {count} sections?",
   "menus.delete_sections_heading_one": "Delete 1 section?",
   "menus.delete_sections_item": "{name} and the {count} sections below it",
@@ -9597,7 +9595,6 @@ export const es: Record<StringKey, string> = {
   "menu_prices.own_sections": "las secciones de esta carta",
   "menu_prices.category_filter": "Filtrar por categoría principal",
   "menu_prices.all_categories": "Todas las categorías",
-  "menu_prices.menu_price": "Precio de la carta",
   "menu_prices.all_prices": "Todos los precios",
   "menu_prices.clashes_only": "Con conflictos",
   "menu_prices.range": "{low} – {high}",
@@ -9641,7 +9638,6 @@ export const es: Record<StringKey, string> = {
   "menus.remove_section_contents":
     "Su contenido se quita de esta carta. Los productos se quedan en la biblioteca.",
   "menus.empty_section": "Esta sección está vacía.",
-  "menus.selection_mixed_note": "Elimina las secciones y quita los demás elementos por separado.",
   "menus.delete_sections_heading": "¿Eliminar {count} secciones?",
   "menus.delete_sections_heading_one": "¿Eliminar 1 sección?",
   "menus.delete_sections_item": "{name} y las {count} secciones debajo",

@@ -2,8 +2,8 @@ import type { StringKey } from "../strings.js";
 
 export const catalanMenuStructure = {
   "action.delete_changes": "Què canvia",
-  "action.moved_into": "S’ha mogut {item} a {section}",
-  "action.moved_out": "S’ha tret {item} de la secció i ara és a {list}",
+  "action.moved_into": "{item} s’ha mogut a {section}",
+  "action.moved_out": "{item} s’ha tret de la secció i ara és a {list}",
   "members.name": "Nom",
   "members.kind": "Tipus",
   "members.kind_product": "Producte",
@@ -125,7 +125,7 @@ export const catalanMenuStructure = {
   "menus.remove_selected_heading": "Vols treure {count} elements?",
   "menus.remove_selected_heading_one": "Vols treure 1 element?",
   "menus.remove_selected_from": "{name}, de {list}",
-  "menus.section_removal_on_save": "Aquesta secció es traurà quan premis Desa.",
+  "menus.section_removal_on_save": "Aquesta secció s’eliminarà quan premis Desa.",
   "menus.removals_on_save": "Els elements es trauran quan premis Desa.",
   "menus.removed_one": "S’ha tret {name}",
   "menus.removed_many": "S’han tret {count} elements",
@@ -136,8 +136,6 @@ export const catalanMenuStructure = {
   "menus.remove_section_contents":
     "El contingut es treu d’aquesta carta. Els productes es mantenen a la biblioteca.",
   "menus.empty_section": "Aquesta secció és buida.",
-  "menus.selection_mixed_note":
-    "Les seccions s’eliminen i els altres elements es treuen per separat.",
   "menus.delete_sections_heading": "Vols eliminar {count} seccions?",
   "menus.delete_sections_heading_one": "Vols eliminar 1 secció?",
   "menus.delete_sections_item": "{name} i les {count} seccions que conté",
@@ -212,6 +210,7 @@ export const catalanMenuStructure = {
 } satisfies Partial<Record<StringKey, string>>;
 
 export const valencianMenuStructure = {
+  "action.moved_out": "{item} s’ha tret de la secció i ara està en {list}",
   "members.remove_from": "Trau de {list}",
   "add_products.search": "Busca productes",
   "add_products.on_menu": "En esta carta",
@@ -257,14 +256,12 @@ export const valencianMenuStructure = {
   "menus.remove_selected": "Trau de la carta",
   "menus.remove_selected_heading": "Vols traure {count} elements?",
   "menus.remove_selected_heading_one": "Vols traure 1 element?",
-  "menus.section_removal_on_save": "Esta secció es traurà quan premes Guarda.",
+  "menus.section_removal_on_save": "Esta secció s’eliminarà quan premes Guarda.",
   "menus.removals_on_save": "Els elements es trauran quan premes Guarda.",
   "menus.remove_selected_confirm": "Trau",
   "menus.remove_section_contents":
     "El contingut es trau d’esta carta. Els productes es mantenen a la biblioteca.",
   "menus.empty_section": "Esta secció està buida.",
-  "menus.selection_mixed_note":
-    "Les seccions s’eliminen i els altres elements es trauen per separat.",
   "menus.publish_waits_clash": "1 conflicte impedix publicar",
   "menus.publish_waits_clashes": "{count} conflictes impedixen publicar",
   "menus.open_included": "Obri {name}",
