@@ -1356,7 +1356,8 @@ handles belong to A672. (2026-10-16: A672 built those corner handles.) The curre
   the Name window by the owner's answer, 2026-10-15).** Asked whether such a save should be
   refused so the waiter sees the other count first, the owner answered "(a) keep it — the last count
   saved wins", and gave the same answer, (a), for the Name window. The Name window's save sends the
-  party revision this till holds (`#onNameParty`, `apps/till/src/till-app.ts`). 2026-11-06, A803 4c:
+  party revision this till holds (`onNameParty`, `apps/till/src/screens/table-bill-actions.ts`).
+  2026-11-06, A803 4c:
   Split a table has no window of its own any more; both counts are set in its panel, beside the ticks.
 - **Guests: the waiter changes the count at any time, joined tables add their counts, and only Split
   a table asks again (A713, owner 2026-10-15).** Owner's words: "add joined counts. the waiter should
