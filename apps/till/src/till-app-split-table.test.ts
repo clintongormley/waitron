@@ -2784,7 +2784,7 @@ describe("till-app: Split a table's panel compares what the waiter saw", () => {
           expect(String(steppers("stayingGuests").value ?? "")).toBe(staying);
           expect(String(steppers("leavingGuests").value ?? "")).toBe(leaving);
           expect(steppers(stepper).error).toBe(t("seat.guest_count_invalid"));
-          expect(bottom(el).error).toBe(t("form.fix_fields"));
+          expect(bottom(el).error).toBe("");
           expect(banner(el)).toBeNull();
           expect(reads()).toEqual(before);
         },

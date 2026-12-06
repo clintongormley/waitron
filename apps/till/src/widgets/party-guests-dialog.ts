@@ -4,7 +4,6 @@ import { customElement, property, state } from "lit/decorators.js";
 import { trackDialog } from "./track-dialog.js";
 import { baseStyles, focusFirstInvalid, draftScopeFor, saveActionState } from "@waitron/ui";
 import type { WtDialog, DraftScope, LeaveCoordinator, LeaveReason } from "@waitron/ui";
-import { formMessage, formMessageStyles } from "@waitron/ui/src/components/wt-form-actions.js";
 import "@waitron/ui/src/components/wt-foot-button-bar.js";
 import "@waitron/ui/src/components/wt-full-screen-panel.js";
 import "@waitron/ui/src/components/wt-top-bar.js";
@@ -29,7 +28,6 @@ export interface PartyGuestsDetail {
 export class TillPartyGuestsDialog extends LitElement {
   static override styles = [
     baseStyles,
-    formMessageStyles,
     css`
       .fields {
         margin: var(--wt-space-4);
@@ -37,12 +35,6 @@ export class TillPartyGuestsDialog extends LitElement {
         flex-direction: column;
         gap: var(--wt-space-4);
         --wt-count-row-inset: 0;
-        width: var(--wt-form-max-width);
-        max-width: calc(100% - 2 * var(--wt-space-4));
-      }
-
-      .form-message {
-        padding-inline: var(--wt-space-4);
       }
     `,
   ];
@@ -207,7 +199,6 @@ export class TillPartyGuestsDialog extends LitElement {
           ></wt-count-row>
         </div>
         <div slot="footer">
-          ${formMessage(error === "" ? "" : t("form.fix_fields"))}
           <wt-foot-button-bar>
             <wt-button
               data-guests-save

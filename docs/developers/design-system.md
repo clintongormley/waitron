@@ -4122,7 +4122,7 @@ message. While a ticked bill is held that is the held sentence, and each says so
 does not: what stands in the way, and that the take-over failed. With no ticked bill held, it sits
 beside a no-field refusal or a stopped press's sentence if one is showing; a case pins the no-field
 refusal's pair, and none the stopped press's. The line goes when the next take-over is pressed, when a press of Split gets past
-the hold, and when the panel closes. A marked count's bottom message still follows both. A take-over
+the hold, and when the panel closes. A take-over
 refused because it names someone not signed in has no line: the till locks instead.
 
 The short-form rule continues the Cash decision (owner, 2026-12-04): “i would remove the

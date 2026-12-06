@@ -373,10 +373,11 @@ function footerSentence(el: TillTableOrderScreen): HTMLElement | null {
   return dialog.shadowRoot!.querySelector<HTMLElement>(".footer > .form-message");
 }
 
-it("names the fields to fix on its own line above the buttons after Change dish with a refused quantity", async () => {
+it("marks a refused quantity at its field alone after Change dish, with no sentence above the buttons", async () => {
   const el = await openRow({ lines: [line()] });
   const picker = q<TillModifierPicker>(el, "till-modifier-picker")!;
-  await enterCount(picker.shadowRoot!.querySelector("wt-count-row")!, "1.5");
+  const count = picker.shadowRoot!.querySelector("wt-count-row")!;
+  await enterCount(count, "1.5");
   await picker.updateComplete;
   await el.updateComplete;
   expect(footerSentence(el)?.textContent?.trim() ?? "").toBe("");
@@ -385,10 +386,8 @@ it("names the fields to fix on its own line above the buttons after Change dish 
   await userEvent.click(button);
   await picker.updateComplete;
   await el.updateComplete;
-  await expect.poll(() => footerSentence(el)?.textContent?.trim()).toBe(t("form.fix_fields"));
-  const sentence = footerSentence(el)!.getBoundingClientRect();
-  for (const action of [q(el, "[data-sent-line-close]")!, button])
-    expect(sentence.bottom).toBeLessThanOrEqual(action.getBoundingClientRect().top);
+  await expect.poll(() => count.error).toBe(t("line.quantity_invalid"));
+  expect(footerSentence(el)?.textContent?.trim() ?? "").toBe("");
   expect(button.hasAttribute("disabled")).toBe(true);
 });
 
@@ -760,7 +759,7 @@ it("refuses a lower total at its field, with Cancel… beside it, which asks bef
   expect(dialog.open).toBe(true);
   expect(quantityField(el)).toEqual({ error: t("table.change_dish_lower"), voidShown: true });
   expect(q(el, "[data-sent-change-void]")!.textContent!.trim()).toBe("Cancelar…");
-  await expect.poll(() => footerSentence(el)?.textContent?.trim()).toBe(t("form.fix_fields"));
+  expect(footerSentence(el)?.textContent?.trim() ?? "").toBe("");
   expect(q(el, "[data-sent-change]")!.hasAttribute("disabled")).toBe(true);
   await setQuantity(el, "2");
   expect(quantityField(el)).toEqual({ error: "", voidShown: false });

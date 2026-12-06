@@ -177,14 +177,14 @@ it("suggests Long table's remaining seats, required only while two or more would
   expect(seatsField(el)).toBeNull();
 });
 
-it("explains a Split with every part chosen, beside the field and at the foot, and keeps Split disabled until fixed", async () => {
+it("explains a Split with every part chosen beside the field alone, and keeps Split disabled until fixed", async () => {
   const el = await mount();
   const seen = captured(el);
   await choose(el, ["c3", "c4", "c5"]);
   await press(el);
   expect(seen.confirmed).toEqual([]);
   expect(pick(el).error).toBe("All tables are selected. At least one must stay joined.");
-  expect(foot(el).error).toBe("Correct the highlighted fields to continue.");
+  expect(foot(el).error).toBe("");
   expect(action(el).disabled).toBe(true);
   await choose(el, ["c4", "c5"]);
   expect(pick(el).error).toBe("");
@@ -199,7 +199,7 @@ it("explains a Split with no table chosen beside the field", async () => {
   await press(el);
   expect(seen.confirmed).toEqual([]);
   expect(pick(el).error).toBe("No tables selected to split off.");
-  expect(foot(el).error).toBe("Correct the highlighted fields to continue.");
+  expect(foot(el).error).toBe("");
 });
 
 it("explains a Split with no seats beside Seats", async () => {
@@ -209,10 +209,20 @@ it("explains a Split with no seats beside Seats", async () => {
   await blankSeats(el);
   await press(el);
   expect(seen.confirmed).toEqual([]);
-  expect(seatsField(el)!.error).toBe("Enter 1 to 999");
+  expect(seatsField(el)!.error).toBe("No seat count");
   expect(pick(el).error).toBe("");
-  expect(foot(el).error).toBe("Correct the highlighted fields to continue.");
+  expect(foot(el).error).toBe("");
   expect(action(el).disabled).toBe(true);
+});
+
+it("explains seats outside 1 to 999 beside Seats", async () => {
+  const el = await mount();
+  await choose(el, ["c5"]);
+  await offerCount(seatsField(el)!, 1000);
+  await el.updateComplete;
+  await press(el);
+  expect(seatsField(el)!.error).toBe("Seats must be from 1 to 999");
+  expect(foot(el).error).toBe("");
 });
 
 it("sends the parts and the seats", async () => {
@@ -258,7 +268,7 @@ it("shows a refusal naming partIds under Tables to split off until the choice ch
   el.refusal = { code: "merge.member_invalid", field: "partIds" };
   await el.updateComplete;
   expect(pick(el).error).toBe(codeMessage("merge.member_invalid"));
-  expect(foot(el).error).toBe("Correct the highlighted fields to continue.");
+  expect(foot(el).error).toBe("");
   expect(action(el).disabled).toBe(false);
   await choose(el, ["c5"]);
   expect(pick(el).error).toBe("");
@@ -282,7 +292,7 @@ it("shows a refusal naming Seats under Seats until the number changes", async ()
   await el.updateComplete;
   expect(seatsField(el)!.error).toBe(codeMessage("merge.seats_required"));
   expect(pick(el).error).toBe("");
-  expect(foot(el).error).toBe("Correct the highlighted fields to continue.");
+  expect(foot(el).error).toBe("");
   await setSeats(el, 7);
   expect(seatsField(el)!.error).toBe("");
   expect(foot(el).error).toBe("");
@@ -357,6 +367,9 @@ it("speaks Spanish", async () => {
   await setSeats(el, 4);
   await press(el);
   expect(pick(el).error).toBe("No hay mesas seleccionadas para separar.");
+  await choose(el, ["c5"]);
+  await blankSeats(el);
+  expect(seatsField(el)!.error).toBe("Falta el número de plazas");
 });
 
 for (const [width, height] of [
@@ -448,7 +461,7 @@ describe("on a group", () => {
     expect(seats.label).toBe("Seats for what stays");
     await blankSeats(el);
     await press(el);
-    expect(seats.error).toBe("Enter 1 to 999");
+    expect(seats.error).toBe("No seat count");
     await setSeats(el, 10);
     await press(el);
     expect(seen.confirmed).toEqual([{ partIds: ["c5"], seats: 10 }]);
@@ -518,7 +531,7 @@ describe("on a group", () => {
     });
   };
 
-  it("explains a Split ticking every table the guests hold, beside the field and at the foot, and keeps Split disabled until fixed", async () => {
+  it("explains a Split ticking every table the guests hold beside the field alone, and keeps Split disabled until fixed", async () => {
     const el = await mountSeated("bar");
     const seen = captured(el);
     await choose(el, ["bar"]);
@@ -526,7 +539,7 @@ describe("on a group", () => {
     await press(el);
     expect(seen.confirmed).toEqual([]);
     expect(pick(el).error).toBe("Leave one of the guests' tables.");
-    expect(foot(el).error).toBe("Correct the highlighted fields to continue.");
+    expect(foot(el).error).toBe("");
     expect(action(el).disabled).toBe(true);
     await choose(el, ["c3"]);
     expect(pick(el).error).toBe("");
@@ -551,7 +564,7 @@ describe("on a group", () => {
     el.refusal = { code: "merge.strands_party", field: "partIds" };
     await el.updateComplete;
     expect(pick(el).error).toBe("Leave one of the guests' tables");
-    expect(foot(el).error).toBe("Correct the highlighted fields to continue.");
+    expect(foot(el).error).toBe("");
     expect(action(el).disabled).toBe(false);
     await choose(el, ["c3"]);
     expect(pick(el).error).toBe("");
@@ -645,9 +658,9 @@ it.each([
     await stepCountTo(seatsField(el)!, null);
     expect(countShown(seatsField(el)!)).toBe("–");
     expect(seen.confirmed).toEqual([]);
-    expect(seatsField(el)!.error).toBe("Enter 1 to 999");
+    expect(seatsField(el)!.error).toBe("No seat count");
     expect(seatsField(el)!.shadowRoot!.querySelector("[data-error]")!.textContent).toBe(
-      "Enter 1 to 999",
+      "No seat count",
     );
   } else {
     expect(seen.confirmed).toEqual([{ partIds: ["c5"], seats: Number(want) }]);

@@ -236,7 +236,7 @@ describe("till-floor-screen: splitting a saved ordinary group", () => {
     expect(open.refusal).toEqual({ code: "merge.member_invalid", field: "partIds" });
     await open.updateComplete;
     expect(pickError(el)).toBe(codeMessage("merge.member_invalid"));
-    expect(footError(el)).toBe("Correct the highlighted fields to continue.");
+    expect(footError(el)).toBe("");
     expect(floorRefusal(el)).toBeNull();
     expect(refreshes.count).toBe(1);
 
@@ -674,7 +674,7 @@ describe("till-floor-screen: Split tables… on a group", () => {
     expect(windowOf(el)).toBe(opened);
     await opened.updateComplete;
     expect(pickError(el)).toBe("Leave one of the guests' tables");
-    expect(footError(el)).toBe("Correct the highlighted fields to continue.");
+    expect(footError(el)).toBe("");
     expect(floorRefusal(el)).toBeNull();
   });
 

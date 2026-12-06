@@ -1167,7 +1167,7 @@ describe("Split a table's panel", () => {
     for (const side of ["staying", "leaving"] as const) {
       const other: Side = side === "staying" ? "leaving" : "staying";
       it.each(["0", "1000", "2.5", "abc"])(
-        `refuses %s in the ${side} field beside it and at the bottom, disables Split, and works again once fixed`,
+        `refuses %s in the ${side} field beside it alone, disables Split, and works again once fixed`,
         async (bad) => {
           const el = await mountScreen();
           const sent = heard<SplitTableDetail>(el, "split-table");
@@ -1179,9 +1179,9 @@ describe("Split a table's panel", () => {
 
           expect(sent).toEqual([]);
           expect(q(el, "[data-action-panel]")).not.toBeNull();
-          expect(stepper(el, side).error).toBe(t("seat.guest_count_invalid"));
+          expect(stepper(el, side).error).toBe("Guests must be from 1 to 999");
           expect(stepper(el, other).error).toBe("");
-          expect(bottom(el).error).toBe(t("form.fix_fields"));
+          expect(bottom(el).error).toBe("");
           expect(split(el).disabled).toBe(true);
           await vi.waitFor(() => expect(focused(el)).toBe(stepper(el, side)));
 
@@ -1677,7 +1677,7 @@ describe("A803 split: reopening with a refusal", () => {
     return { el, sent, prompt: prompts[0]!.prompt };
   }
 
-  it("reopen: a refusal naming a count shows what was sent, under that stepper, with the bottom message and Split enabled", async () => {
+  it("reopen: a refusal naming a count shows what was sent, under that stepper alone, with Split enabled", async () => {
     const { el, sent, prompt } = await sentOnce();
 
     await refuse(el, reopenedAt({ field: "leaving", message: "Too many", prompt }));
@@ -1689,7 +1689,7 @@ describe("A803 split: reopening with a refusal", () => {
     expect(stepper(el, "leaving").value).toBe(2);
     expect(stepper(el, "leaving").error).toBe("Too many");
     expect(stepper(el, "staying").error).toBe("");
-    expect(bottom(el).error).toBe(t("form.fix_fields"));
+    expect(bottom(el).error).toBe("");
     expect(refusalLine(el)).toBeNull();
     expect(split(el).disabled).toBe(false);
     expect(split(el).getAttribute("variant")).toBe("primary");
@@ -2064,7 +2064,7 @@ describe("A803 split: Everything ticked", () => {
 
     expect(anyway().disabled).toBe(true);
     expect(stepper(el, "leaving").error).toBe(t("seat.guest_count_invalid"));
-    expect(bottom(el).error).toBe(t("form.fix_fields"));
+    expect(bottom(el).error).toBe("");
     expect(q(el, "[data-split-question]")).not.toBeNull();
     expect(sent).toEqual([]);
 
@@ -2459,12 +2459,14 @@ describe("A803 split: a read and a selected bill", () => {
     const { el } = await selected();
     await setCount(el, "leaving", "0");
     await press(el);
-    expect(bottom(el).error).toBe(t("form.fix_fields"));
+    expect(stepper(el, "leaving").error).toBe(t("seat.guest_count_invalid"));
+    expect(bottom(el).error).toBe("");
 
     el.partyDrafts = [draft("b3", "luis", "Luis")];
     await settled(el);
 
-    expect(bottom(el).error).toBe(t("form.fix_fields"));
+    expect(stepper(el, "leaving").error).toBe(t("seat.guest_count_invalid"));
+    expect(bottom(el).error).toBe("");
     expect(sentence(el)).toBe(taken("Luis"));
   });
 
@@ -2979,7 +2981,8 @@ describe("A803 split: a read and a selected bill", () => {
       await press(el);
       expect(sent).toEqual([]);
       expect(refusalLine(el)).toBeNull();
-      expect(bottom(el).error).toBe(t("form.fix_fields"));
+      expect(stepper(el, "leaving").error).toBe(t("seat.guest_count_invalid"));
+      expect(bottom(el).error).toBe("");
 
       await setCount(el, "leaving", "1");
       await press(el);

@@ -3441,12 +3441,10 @@ export class TillTableOrderScreen extends LitElement {
       <wt-form-actions
         slot="footer"
         .error=${
-          change?.fixFields
-            ? t("form.fix_fields")
-            : (refused?.message ??
-              (pending !== null && this.sentChangeOvertaken === pending
-                ? t("held.changed_elsewhere")
-                : ""))
+          refused?.message ??
+          (pending !== null && this.sentChangeOvertaken === pending
+            ? t("held.changed_elsewhere")
+            : "")
         }
       >
         <wt-button
@@ -5521,7 +5519,6 @@ export class TillTableOrderScreen extends LitElement {
       takeOverMessage: this.splitTakeOverMessage,
       relocationRefusal: this.relocationRefusal,
       attempted: this.splitAttempted,
-      countRefused: this.splitCountRefusal !== null,
       asking: this.splitAsking,
       hasTable: row !== undefined,
       busy: this.busy,
