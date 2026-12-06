@@ -265,8 +265,8 @@ const CODE_MESSAGES: Record<string, { en: string; es: string }> = {
     es: "Esa mesa ya no está unida a estas mesas",
   },
   "merge.split_all": {
-    en: "All joined tables are selected.",
-    es: "Se han seleccionado todas las mesas unidas.",
+    en: "This split would leave no tables joined.",
+    es: "Esta separación dejaría todas las mesas sin unir.",
   },
   "merge.strands_party": {
     en: "This split would leave some guests without a table.",

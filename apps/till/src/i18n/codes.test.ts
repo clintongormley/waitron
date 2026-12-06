@@ -827,8 +827,8 @@ it("says each refusal of splitting tables off a group in English and Spanish", (
     ],
     [
       "merge.split_all",
-      "All joined tables are selected.",
-      "Se han seleccionado todas las mesas unidas.",
+      "This split would leave no tables joined.",
+      "Esta separación dejaría todas las mesas sin unir.",
     ],
     [
       "merge.strands_party",
