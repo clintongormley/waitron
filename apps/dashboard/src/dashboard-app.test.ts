@@ -9813,6 +9813,20 @@ describe("the Products screen in the shell", () => {
     }
   });
 
+  it("lets the table reach 8 px from a 390 px phone's edges while the heading keeps 12 px", async () => {
+    const width = window.innerWidth,
+      height = window.innerHeight;
+    try {
+      const { screen, table } = await openProducts(390, 844);
+      expect(screen.shadowRoot!.querySelector("h1")!.getBoundingClientRect().left).toBe(12);
+      const box = table.getBoundingClientRect();
+      expect(box.left).toBe(8);
+      expect(window.innerWidth - box.right).toBe(8);
+    } finally {
+      await page.viewport(width, height);
+    }
+  });
+
   it.each([
     [390, 844],
     [375, 667],

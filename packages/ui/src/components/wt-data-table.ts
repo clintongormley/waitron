@@ -201,6 +201,7 @@ export class WtDataTable<Row = unknown> extends LitElement {
         flex-direction: column;
         min-width: 0;
         max-block-size: var(--wt-table-max);
+        margin-inline: calc(-1 * var(--wt-table-bleed-inline, 0px));
       }
 
       .pagination {
