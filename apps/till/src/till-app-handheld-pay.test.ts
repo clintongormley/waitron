@@ -1477,7 +1477,7 @@ describe("payment choices on an issued table bill", () => {
     expect(sent()).toEqual([]);
   });
 
-  it.each(["dishes", "bill"] as const)(
+  it.each(["dishes", "bill", "balance"] as const)(
     "closes Pay on the cancelled bill when it cannot read the reopened %s",
     async (missing) => {
       const { el, splitAfterPrint } = await openPrintedPay();
@@ -1491,6 +1491,18 @@ describe("payment choices on an issued table bill", () => {
       await expect.poll(() => reopenDialog(el)).not.toBeNull();
       await reopenDialog(el)!.updateComplete;
       if (missing === "bill") vi.mocked(api.getPartyBills).mockResolvedValue([cancelled]);
+      if (missing === "balance") {
+        vi.mocked(api.getPartyBills).mockResolvedValue([
+          cancelled,
+          { ...successor, hasPayments: true, outstanding: "90.00" },
+        ]);
+        const readBalance = vi.mocked(api.getBillBalance).getMockImplementation()!;
+        vi.mocked(api.getBillBalance).mockImplementation((id, options) =>
+          id === "wo-5"
+            ? Promise.reject(new TypeError("Failed to fetch"))
+            : readBalance(id, options),
+        );
+      }
       reopenDialog(el)!
         .shadowRoot!.querySelector<HTMLElement>("[data-cancel-credit-confirm]")!
         .click();

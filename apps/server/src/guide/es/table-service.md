@@ -1510,6 +1510,8 @@ pago en el lector conectado o **Efectivo** para indicar cuánto te ha entregado 
 Pulsa **Tarjeta** u **Otro datáfono** para anotar un pago que ya has cobrado en otro datáfono. Si la
 ventana pide una forma de pago, elígela, pulsa **Continuar** y comprueba el importe en la confirmación.
 
+En un pedido presentado sin ticket, confirma el cobro de otro datáfono con **Pago aceptado**.
+
 **Una cuenta pagada de más.** Una cuenta puede recibir más de lo que suma, por ejemplo una
 aportación seguida de platos cobrados en una cuenta propia. Entonces indica cuánto de más y
 ofrece **Devolver 5,00 €**. La ventana se abre sobre la cuenta con el pago y el importe ya
