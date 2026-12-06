@@ -167,8 +167,12 @@ it("keeps the restore waiting when the identity check fails for a reason other t
     files.lstat.mockImplementation(real);
   }
   expect(answer.status).toBe(409);
-  expect(await answer.text()).toContain(
+  const html = await answer.text();
+  expect(html).toContain(
     "<p>The restore could not be thrown away completely. The box remains stopped.</p>",
+  );
+  expect(html).toContain(
+    "<p>No se ha podido descartar por completo la restauración. El servidor sigue detenido.</p>",
   );
   expect(log).toHaveBeenCalledWith("warn", "recovery.restore_discard_move_failed", {
     errorCode: null,
