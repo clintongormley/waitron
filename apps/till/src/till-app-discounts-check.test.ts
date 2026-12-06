@@ -23,6 +23,7 @@ import {
   openDialog,
   openTable,
   press,
+  reviewAmount,
   resetBillPayDrafts,
   shell,
   stubApi,
@@ -152,10 +153,10 @@ describe("the pay paths ask Check the discount when the box refuses because one 
     await inPay(el, [
       () => choosePayWay(el, "contribution"),
       () => type(el, "amount", "120"),
-      () => choosePayMethod(el, "manual"),
-      () => press(el, "[data-pay-continue]"),
+      () => reviewAmount(el),
     ]);
 
+    await expect.poll(() => sheet(el)).not.toBeNull();
     expect(api.previewBillPayment).toHaveBeenCalledWith(
       "wo-4",
       expect.objectContaining({ amount: "120", method: "card" }),

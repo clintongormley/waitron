@@ -280,10 +280,11 @@ it.each(["en-GB", "es-ES"])(
     await type(el, "amount", "40");
     await choosePayMethod(el, "manual");
     await type(el, "externalRef", "123");
+    await expect.poll(() => inDialog(el, "[data-pay-continue]")?.disabled).toBe(false);
     await press(el, "[data-pay-continue]");
-    emit(dialog(el)!, "bill-pay-confirm", {});
-    await flush(el);
-    expect(inDialog(el, "wt-form-actions")!.error).toBe(t("sale.chain_handed_over_manual_card"));
+    await expect
+      .poll(() => inDialog(el, "wt-form-actions")?.error)
+      .toBe(t("sale.chain_handed_over_manual_card"));
     expect(write).toHaveBeenCalledOnce();
   },
 );

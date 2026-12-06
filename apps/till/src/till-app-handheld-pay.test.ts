@@ -5008,7 +5008,9 @@ describe("till-app: a card the reader has not answered, on a handheld", () => {
     const question = () => inDialog(el, "[data-pay-card-ask]");
     const ref = () => inDialog(el, 'wt-input[name="externalRef"]');
     const openQuestion = async () => {
-      await press(el, "[data-pay-continue]");
+      const record = () => inDialog(el, "[data-pay-continue]");
+      await expect.poll(() => record()?.disabled).toBe(false);
+      await userEvent.click(record()!);
       await expect.poll(question).not.toBeNull();
     };
 
@@ -5029,7 +5031,9 @@ describe("till-app: a card the reader has not answered, on a handheld", () => {
     onTestFinished(() => replace.mockRestore());
     const confirmation = vi.fn<(event: Event) => void>();
     dialog(el)!.addEventListener("bill-pay-confirm", confirmation);
-    await press(el, "[data-pay-card-ask-take]");
+    const take = () => inDialog(el, "[data-pay-card-ask-take]");
+    await expect.poll(() => take()?.disabled).toBe(false);
+    await userEvent.click(take()!);
     await expect.poll(() => confirmation.mock.calls.length).toBe(1);
     expect(question()).toBeNull();
     expect(

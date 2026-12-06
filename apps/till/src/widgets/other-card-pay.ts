@@ -115,7 +115,9 @@ export function otherCardPay(view: {
       view.breakdown === "" ? nothing : html`<span slot="breakdown">${view.breakdown}</span>`,
     body: html`${
         amount === ""
-          ? html`<p role="status">${t("bill_pay.reading")}</p>`
+          ? view.feedback === ""
+            ? html`<p role="status">${t("bill_pay.reading")}</p>`
+            : nothing
           : html`<ol class="other-card-steps">
               <li>${fill(t("other_card.type_amount"), { amount })}</li>
               <li>${t("other_card.wait")}</li>

@@ -7681,8 +7681,8 @@ describe("A773 Pay saves the bill's New order before payment", () => {
         kind: "allocated",
         applied: "3.00",
         tip: "0.00",
-        change: "0.00",
-        charged: null,
+        change: null,
+        charged: "3.00",
       }),
       takeBillPayment,
     });
@@ -7693,11 +7693,9 @@ describe("A773 Pay saves the bill's New order before payment", () => {
     emit(order, "bill-pay", { way: "contribution", lines: [], amount: "3.00" });
     await flush(el, 8);
     await typePay(el, "externalRef", "manual-1");
+    await expect.poll(() => inPay("[data-pay-continue]")?.hasAttribute("disabled")).toBe(false);
     inPay("[data-pay-continue]")!.click();
-    await flush(el, 8);
-    inPay("[data-pay-confirm]")!.click();
-    await flush(el);
-    expect(takeBillPayment).toHaveBeenCalledOnce();
+    await expect.poll(() => takeBillPayment.mock.calls.length).toBe(1);
     emit(payDialog()!, "bill-pay-close");
     await expect.poll(payDialog).toBeNull();
     await tap(el, "Beer");

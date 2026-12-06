@@ -288,10 +288,10 @@ export class TillBillPayDialog extends LitElement {
   readonly #cashFit = new CashFit(this, this.#compactKeys);
   @state() private simulationOutcome: "captured" | "declined" | "attempting" = "captured";
   get #shownRefusal(): PayRefusal | null {
-    return this.#feedback.shows("refusal")
-      ? (this.refusal ??
-          (this.#opening && !this.quietEntry ? (this.#openingQuote()?.refusal ?? null) : null))
-      : null;
+    if (!this.#feedback.shows("refusal")) return null;
+    if (this.refusal !== null || !this.#opening || (this.quietEntry && !this.#beforeManual))
+      return this.refusal;
+    return this.#openingQuote()?.refusal ?? null;
   }
   @state() private askingSecondCard = false;
   @state() private rowOpen = false;
