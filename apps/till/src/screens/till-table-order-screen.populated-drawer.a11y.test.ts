@@ -7,7 +7,7 @@ import {
   storedExtra,
   storedServed,
 } from "./till-table-order-screen.sent-fallback.test-helpers.js";
-import { expectedCancelAmounts, sentAction } from "./till-table-order-screen.sent.test-helpers.js";
+import { sentAction } from "./till-table-order-screen.sent.test-helpers.js";
 import { resized, showView } from "./till-table-order-screen.test-helpers.js";
 import { cleanupWidgets, expectNoA11yViolations, mountWidget } from "../widgets/test-helpers.js";
 import { currentLocale, setLocale } from "../i18n/t.js";
@@ -146,7 +146,7 @@ describe.each(["en", "es"] as const)("table menu with sent dishes in %s", (local
           [
             {
               lineId: "stored-dish",
-              amounts: expectedCancelAmounts({ "stored-dish": "8.00" }, "2.000"),
+              amountsKnown: true,
             },
             true,
             true,

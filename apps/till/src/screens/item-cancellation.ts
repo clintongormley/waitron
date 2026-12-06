@@ -33,11 +33,12 @@ import { cancelLeft, type CancelAmounts, type CancelItemChoice } from "../state/
 import type { GiveBackFill } from "../widgets/give-back-draft.js";
 import { approverRefusal } from "../widgets/supervisor-override-dialog.js";
 
-/** What a screen's `cancel-item` event names: the row to cancel, and what staff already said of it. */
-export type CancelItemDetail = Pick<
-  CancellingItem,
-  "lineId" | "lineIds" | "preparationStarted" | "amounts"
->;
+/** What a screen's `cancel-item` event names: the row to cancel, and what staff already said of it.
+ * `amountsKnown`: the screen found every dish of the row on an open bill whose summary is at its
+ * lines' revision; without it the sheet shows no amounts. */
+export type CancelItemDetail = Pick<CancellingItem, "lineId" | "lineIds" | "preparationStarted"> & {
+  amountsKnown?: true;
+};
 
 type CancellationScope = Pick<
   CancellingItem,
@@ -211,9 +212,9 @@ export class ItemCancellation {
       if (consent.billId !== opening.billId || !this.host.billCompositionUnchanged(opening.bill))
         return;
       const amounts =
-        event.detail.amounts === undefined
-          ? undefined
-          : this.#amountsAt(opening.billId, event.detail.lineIds ?? [lineId], consent.billRevision);
+        event.detail.amountsKnown === true
+          ? this.#amountsAt(opening.billId, event.detail.lineIds ?? [lineId], consent.billRevision)
+          : undefined;
       this.host.cancellingItem = {
         ...opening,
         id: ++this.host.cancelItems,

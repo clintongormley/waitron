@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
+import type { PendingDiscountView } from "@waitron/shared";
 import type { WtRowActions, WtStepSheet } from "@waitron/ui";
 import {
   banner,
@@ -387,6 +388,41 @@ describe("a table's sent dish cancels in a step sheet", () => {
     await expect.poll(() => stepSheet(el).message).toBe(codeMessage("tab.cancel_context_changed"));
     await cancelSheet(el)!.updateComplete;
     expect(amount()).toBe("−€24.00");
+  });
+
+  it("works the amounts out with the bill's held discounts, showing none under a whole-bill percentage", async () => {
+    const tenPercent: PendingDiscountView = {
+      id: "d-10",
+      target: { kind: "bill" },
+      action: "discount_percent",
+      percentBp: 1000,
+      amount: null,
+      takes: "3.00",
+      holds: "yes",
+      origin: "given",
+      reasonName: "Regular",
+    };
+    const read = cancellationStubs().getCancellation;
+    const el = await tableWithSentWine({
+      getCancellation: vi.fn(async (...args: [unknown, string]) => ({
+        ...(await read(...args)),
+        billRevision: 1,
+      })),
+      getPartyBills: vi
+        .fn()
+        .mockResolvedValue([{ ...tabBill, revision: 1, discounts: [tenPercent] }, checkBill]),
+    });
+    await openCancelSheet(el);
+    expect(cancelSheet(el)!.amounts).toEqual({
+      price: { totals: { "line-1": "30.00" }, quantity: "1.000" },
+      discounts: [tenPercent],
+      setMenuDishes: new Map(),
+    });
+    expect(
+      cancelSheet(el)!
+        .shadowRoot!.querySelector('[data-answer="cancel.started_no_charge"]')!
+        .getAttribute("amount"),
+    ).toBe("");
   });
 
   it("shows no amount on opening while the bill's summary is not held", async () => {

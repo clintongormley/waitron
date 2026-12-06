@@ -114,7 +114,7 @@ export function cancelPrice(dishes: readonly TabLine[], lines: readonly TabLine[
 }
 
 /** What the Cancel sheet's answers work their amounts out from, for `dishes` on `bill`. */
-export function cancelAmounts(
+function cancelAmounts(
   dishes: readonly TabLine[],
   lines: readonly TabLine[],
   bill: { discounts: readonly PendingDiscountView[]; setMenus?: PartyBill["setMenus"] },

@@ -337,7 +337,7 @@ it.each(["owner", "paid", "unmovable", "started", "row-unmovable"] as const)(
   },
 );
 
-it("Cancel passes on what the bill holds for the dish, the bill's held discounts and its set-menu dishes", async () => {
+it("Cancel on an open bill holding a discount, its summary at its lines' revision, says the amounts can be worked out", async () => {
   const tenPercent: PendingDiscountView = {
     id: "d-10",
     target: { kind: "bill" },
@@ -361,11 +361,7 @@ it("Cancel passes on what the bill holds for the dish, the bill's held discounts
   expect(seen.map((event) => event.detail)).toEqual([
     {
       lineId: "l-flan",
-      amounts: {
-        price: { totals: { "l-flan": "4.00" }, quantity: "2.000" },
-        discounts: [tenPercent],
-        setMenuDishes: new Map(),
-      },
+      amountsKnown: true,
     },
   ]);
 });
