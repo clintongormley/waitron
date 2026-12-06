@@ -161,6 +161,13 @@ new read makes it bigger while it is open"; the A1812 stepper branch (`feat/a181
 in six as well. Other sessions' browser tests were running on the same Mac. No CI sighting is
 recorded yet. Finding what the placement waits on before it measures is the next step.
 
+**The till's handheld case "at 844 × 390 keeps the selected room map and the bar in place while
+jobs scroll" fails now and then: `apps/till/src/till-app-device-zones.test.ts`** (added by
+[#5376](https://github.com/clintongormley/waitron/pull/5376), A1761-3). On 2026-12-07 lane A ran the
+whole file on a throwaway checkout of `main` at `485dae3e24` five times: one run had 1 failed of 181.
+On A1891's branch it failed 2 of 6 whole-file runs and passed alone twice. The failure message was not
+kept; the next sighting should save it. Not yet diagnosed.
+
 **The stream supervisor's "stops its own leftover configured with an absolute path" case has failed
 once on CI (2026-12-04): `packages/stream/src/supervisor.test.ts`.** On PR #4961, run
 [47401139147](https://github.com/clintongormley/waitron/actions/runs/47401139147) attempt 1,
