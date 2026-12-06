@@ -486,8 +486,8 @@ not read. The check requires a complete queued workflow list, readable job inven
 readable completed run list to confirm the queue is moving. It reads completed runs only when a
 current observation shows free slots, neither inventory gap occurred, and some waiting run has no
 recent pickup of its own. An individual run can stay out of the alarm indefinitely while recent
-starts cover the free slots. When those starts age out of the five-minute window, the still-waiting
-run raises the alarm if slots are free.
+starts cover the free slots. Once fewer starts remain in the five-minute window than slots are
+free, the next check raises the alarm for waiting runs without a recent pickup of their own.
 When `check` finds a waiting job old enough to raise the alarm, it reads the current capacity
 variable with the same dedicated read credential as planner recovery. It falls back to the
 workflow snapshot if that read is unavailable. On an alarm, the job log and step summary include the
