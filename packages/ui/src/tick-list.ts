@@ -2,7 +2,7 @@ import { searchBy } from "@waitron/shared";
 import { css, html, nothing, type TemplateResult } from "lit";
 import { live } from "lit/directives/live.js";
 import { repeat } from "lit/directives/repeat.js";
-import { visuallyHiddenStyles } from "./base-styles.js";
+import { disabledStyles, visuallyHiddenStyles } from "./base-styles.js";
 import { emptyReadMessage, emptyReadMessageStyles } from "./empty-read-message.js";
 import "./components/wt-input.js";
 
@@ -93,7 +93,7 @@ export const tickListStyles = css`
     accent-color: var(--wt-color-primary);
   }
   .tick-list-rows label:has(input:disabled) {
-    cursor: default;
+    ${disabledStyles}
   }
   .tick-list-rows li,
   .tick-list-rows input {
@@ -113,7 +113,24 @@ export const tickListStyles = css`
   }
   .tick-list-rows small {
     display: block;
+    padding-block-end: var(--wt-space-2);
     color: var(--wt-color-text-muted);
+    font-size: var(--wt-font-size-sm);
+  }
+  @supports (grid-template-columns: subgrid) {
+    .tick-list-rows li:has(> small) {
+      display: grid;
+      grid-template-columns: auto minmax(0, 1fr) auto;
+      column-gap: var(--wt-space-2);
+    }
+    .tick-list-rows li:has(> small) > label {
+      display: grid;
+      grid-column: 1 / -1;
+      grid-template-columns: subgrid;
+    }
+    .tick-list-rows small {
+      grid-column: 2 / -1;
+    }
   }
   .tick-list .notice,
   .tick-list-count {

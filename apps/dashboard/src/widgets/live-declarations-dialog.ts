@@ -1,7 +1,7 @@
 import { css, html, LitElement, nothing, type PropertyValues } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import type { DeclarationMenu } from "@waitron/menu";
-import { tickListRows, tickListStyles } from "@waitron/ui";
+import { baseStyles, tickListRows, tickListStyles } from "@waitron/ui";
 import type { DashboardApi } from "../api/client.js";
 import { conjunctionList } from "../i18n/list.js";
 import { fill, t } from "../i18n/t.js";
@@ -18,6 +18,7 @@ export interface LiveDeclarationQuestion {
 @customElement("dashboard-live-declarations-dialog")
 export class LiveDeclarationsDialog extends LitElement {
   static override styles = css`
+    ${baseStyles}
     ${tickListStyles}
 
     p {

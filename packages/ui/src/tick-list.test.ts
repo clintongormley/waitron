@@ -1,7 +1,7 @@
 import { html, render } from "lit";
 import { afterEach, expect, it } from "vitest";
 import { page } from "vitest/browser";
-import { tickList, tickListRows, tickListStyles } from "./index.js";
+import { applyTokens, tickList, tickListRows, tickListStyles } from "./index.js";
 
 const rows = [
   { id: "ginger", label: "Fresh Ginger" },
@@ -159,4 +159,32 @@ it("keeps an unavailable row's reason separate from its name", async () => {
   const box = page.getByRole("checkbox", { name: "Barrel Gin", exact: true });
   await expect.element(box).toBeDisabled();
   await expect.element(box).toHaveAccessibleDescription("Sold out");
+});
+
+it("dims unavailable choices and aligns their reason under the name", async () => {
+  host = document.createElement("div");
+  document.body.append(host);
+  applyTokens(host);
+  render(
+    html`<style>
+        ${tickListStyles.cssText}
+      </style>
+      ${tickListRows({
+        name: "drink",
+        rows: [
+          { id: "tonic", label: "Tonic" },
+          { id: "barrel", label: "Barrel Gin", disabled: true, description: "Sold out" },
+        ],
+        getSelected: () => new Set(),
+        change: () => {},
+      })}`,
+    host,
+  );
+  const [available, unavailable] = host.querySelectorAll("label");
+  const name = unavailable!.querySelector(".name")!;
+  const reason = host.querySelector("small")!;
+  expect.soft(getComputedStyle(available!).opacity).toBe("1");
+  expect.soft(getComputedStyle(unavailable!).opacity).toBe("0.5");
+  expect.soft(reason.getBoundingClientRect().left).toBe(name.getBoundingClientRect().left);
+  expect(getComputedStyle(reason).paddingBottom).toBe("8px");
 });
