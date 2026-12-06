@@ -17,8 +17,7 @@ const reader: ReaderRow = {
   active: true,
   canEnable: true,
   printsOwnSlipAutomatically: false,
-  deviceCount: 0,
-  deviceNames: [],
+  usedBy: [],
 };
 const available: AvailableReader[] = [
   { providerRef: "a1", name: "Counter", status: "available", model: "Solo", serial: "SN1" },

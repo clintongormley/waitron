@@ -850,7 +850,14 @@ describe("readers — lifecycle and screens", () => {
       .set({ cardReaders: { ids: [first, second, unused], defaultId: first } })
       .where(eq(deviceProfiles.id, profile!.id));
     const rows: { id: string; label: string }[] = [];
-    for (const label of ["Terrace till", "Bar till", "Own choice", "Disabled till"])
+    for (const label of [
+      "Terrace till",
+      "Bar till",
+      "Own choice",
+      "Disabled till",
+      "Counter",
+      "Garden till",
+    ])
       rows.push({
         id: (await seedDeviceRow(suite.db, { label, profileId: profile!.id })).deviceId,
         label,
@@ -863,27 +870,32 @@ describe("readers — lifecycle and screens", () => {
       .update(devices)
       .set({ cardReaderId: second })
       .where(eq(devices.id, rows.find((row) => row.label === "Own choice")!.id));
+    await suite.db
+      .update(devices)
+      .set({ cardReaderId: first })
+      .where(eq(devices.id, rows.find((row) => row.label === "Counter")!.id));
+    await suite.db
+      .update(devices)
+      .set({ cardReaderId: second })
+      .where(eq(devices.id, rows.find((row) => row.label === "Garden till")!.id));
     const response = await send(app, "GET", "/management-api/payments/readers", {
       cookie: venue.managerCookie,
     });
     expect(response.status).toBe(200);
     const listed = (await response.json()) as {
       id: string;
-      deviceCount: number;
-      deviceNames: string[];
+      usedBy: { name: string; fromProfile: boolean }[];
     }[];
-    expect(listed.find((row) => row.id === first)).toMatchObject({
-      deviceCount: 2,
-      deviceNames: ["Bar till", "Terrace till"],
-    });
-    expect(listed.find((row) => row.id === second)).toMatchObject({
-      deviceCount: 1,
-      deviceNames: ["Own choice"],
-    });
-    expect(listed.find((row) => row.id === unused)).toMatchObject({
-      deviceCount: 0,
-      deviceNames: [],
-    });
+    expect(listed.find((row) => row.id === first)?.usedBy).toEqual([
+      { name: "Bar till", fromProfile: true },
+      { name: "Counter", fromProfile: false },
+      { name: "Terrace till", fromProfile: true },
+    ]);
+    expect(listed.find((row) => row.id === second)?.usedBy).toEqual([
+      { name: "Garden till", fromProfile: false },
+      { name: "Own choice", fromProfile: false },
+    ]);
+    expect(listed.find((row) => row.id === unused)?.usedBy).toEqual([]);
   });
 
   it("does not repeat a device whose explicit reader is also its profile default", async () => {
@@ -912,8 +924,7 @@ describe("readers — lifecycle and screens", () => {
         printsOwnSlipAutomatically: false,
         active: true,
         canEnable: true,
-        deviceCount: 1,
-        deviceNames: ["Counter"],
+        usedBy: [{ name: "Counter", fromProfile: false }],
       },
     ]);
   });
@@ -965,7 +976,7 @@ describe("readers — lifecycle and screens", () => {
       printsOwnSlipAutomatically: false,
     });
 
-    // Point a device at the reader, then the list's deviceCount reflects it.
+    // Point a device at the reader, then the list's usedBy reflects it.
     const device = await seedDevice();
     await listOnProfile(device, readerId);
     await send(app, "PUT", `/management-api/payments/devices/${device}/reader`, {
@@ -974,8 +985,8 @@ describe("readers — lifecycle and screens", () => {
     });
     const list = (await (
       await send(app, "GET", "/management-api/payments/readers", { cookie: venue.managerCookie })
-    ).json()) as { id: string; deviceCount: number }[];
-    expect(list.find((r) => r.id === readerId)!.deviceCount).toBe(1);
+    ).json()) as { id: string; usedBy: unknown[] }[];
+    expect(list.find((r) => r.id === readerId)!.usedBy).toHaveLength(1);
   });
 });
 
@@ -1718,8 +1729,7 @@ describe("reader adoption and local management", () => {
         printsOwnSlipAutomatically: false,
         active: false,
         canEnable: false,
-        deviceCount: 0,
-        deviceNames: [],
+        usedBy: [],
       },
     ]);
     paired = true;
@@ -1734,8 +1744,7 @@ describe("reader adoption and local management", () => {
         printsOwnSlipAutomatically: false,
         active: true,
         canEnable: true,
-        deviceCount: 0,
-        deviceNames: [],
+        usedBy: [],
       },
     ]);
   });

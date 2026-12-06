@@ -766,8 +766,7 @@ const readerRow = (id: string, name: string) => ({
   name,
   active: true,
   canEnable: true,
-  deviceCount: 0,
-  deviceNames: [],
+  usedBy: [],
 });
 async function mountWithEquipment(overrides: Partial<DashboardApi> = {}) {
   const mounted = await mount({

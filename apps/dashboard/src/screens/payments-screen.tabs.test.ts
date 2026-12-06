@@ -15,8 +15,7 @@ const reader: ReaderRow = {
   name: "Counter",
   active: true,
   canEnable: true,
-  deviceCount: 0,
-  deviceNames: [],
+  usedBy: [],
 };
 
 function api(readers: ReaderRow[] = [reader], overrides: Partial<DashboardApi> = {}): DashboardApi {

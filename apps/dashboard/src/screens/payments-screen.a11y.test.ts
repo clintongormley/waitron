@@ -53,8 +53,10 @@ const READERS: ReaderRow[] = [
     active: true,
     canEnable: true,
     printsOwnSlipAutomatically: false,
-    deviceCount: 2,
-    deviceNames: ["Bar till", "Terrace till"],
+    usedBy: [
+      { name: "Bar till", fromProfile: false },
+      { name: "Terrace till", fromProfile: false },
+    ],
   },
   {
     id: "r-2",
@@ -63,8 +65,7 @@ const READERS: ReaderRow[] = [
     active: false,
     canEnable: true,
     printsOwnSlipAutomatically: false,
-    deviceCount: 0,
-    deviceNames: [],
+    usedBy: [],
   },
 ];
 

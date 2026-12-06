@@ -2281,12 +2281,14 @@ export class PaymentsScreen extends LitElement {
         key: "deviceCount",
         choosable: "shown",
         label: t("payments.reader_col_in_use_by"),
-        searchValue: (reader) => reader.deviceNames.join(" "),
-        cell: (reader) =>
-          html`<span data-test=${`reader-use-${reader.id}`} title=${reader.deviceNames.join(", ")}
-            >${reader.deviceNames.slice(0, 2).join(", ")}${reader.deviceNames.length > 2 ? ` +${reader.deviceNames.length - 2}` : ""}</span
-          >`,
-        sortValue: (reader) => reader.deviceCount,
+        searchValue: (reader) => reader.usedBy.map((u) => u.name).join(" "),
+        cell: (reader) => {
+          const names = reader.usedBy.map((u) => u.name);
+          return html`<span data-test=${`reader-use-${reader.id}`} title=${names.join(", ")}
+            >${names.slice(0, 2).join(", ")}${names.length > 2 ? ` +${names.length - 2}` : ""}</span
+          >`;
+        },
+        sortValue: (reader) => reader.usedBy.length,
       },
       {
         key: "actions",

@@ -72,8 +72,10 @@ const READERS: ReaderRow[] = [
     active: true,
     canEnable: true,
     printsOwnSlipAutomatically: false,
-    deviceCount: 2,
-    deviceNames: ["Bar till", "Terrace till"],
+    usedBy: [
+      { name: "Bar till", fromProfile: false },
+      { name: "Terrace till", fromProfile: false },
+    ],
   },
 ];
 
@@ -239,20 +241,27 @@ describe("payments-screen", () => {
     ["es-ES", "En uso por"],
   ])("shows configured device names, shortening a long list, in %s", async (locale, heading) => {
     const readers = [
-      { ...READERS[0]!, id: "none", name: "Unused", deviceCount: 0, deviceNames: [] },
+      { ...READERS[0]!, id: "none", name: "Unused", usedBy: [] },
       {
         ...READERS[0]!,
         id: "two",
         name: "Two tills",
-        deviceCount: 2,
-        deviceNames: ["Bar till", "Terrace till"],
+        usedBy: [
+          { name: "Bar till", fromProfile: false },
+          { name: "Terrace till", fromProfile: false },
+        ],
       },
       {
         ...READERS[0]!,
         id: "many",
         name: "Many tills",
-        deviceCount: 5,
-        deviceNames: ["Bar till", "Terrace till", "Counter", "Garden", "Upstairs"],
+        usedBy: [
+          { name: "Bar till", fromProfile: false },
+          { name: "Terrace till", fromProfile: false },
+          { name: "Counter", fromProfile: false },
+          { name: "Garden", fromProfile: false },
+          { name: "Upstairs", fromProfile: false },
+        ],
       },
     ];
     const { el } = await mount(stubApi({ listReaders: vi.fn().mockResolvedValue(readers) }));
@@ -1134,18 +1143,17 @@ describe("payments-screen remaining edges", () => {
         active: true,
         canEnable: true,
         printsOwnSlipAutomatically: false,
-        deviceCount: 10,
-        deviceNames: [
-          "Till 1",
-          "Till 2",
-          "Till 3",
-          "Till 4",
-          "Till 5",
-          "Till 6",
-          "Till 7",
-          "Till 8",
-          "Till 9",
-          "Till 10",
+        usedBy: [
+          { name: "Till 1", fromProfile: false },
+          { name: "Till 2", fromProfile: false },
+          { name: "Till 3", fromProfile: false },
+          { name: "Till 4", fromProfile: false },
+          { name: "Till 5", fromProfile: false },
+          { name: "Till 6", fromProfile: false },
+          { name: "Till 7", fromProfile: false },
+          { name: "Till 8", fromProfile: false },
+          { name: "Till 9", fromProfile: false },
+          { name: "Till 10", fromProfile: false },
         ],
       },
       {
@@ -1155,17 +1163,16 @@ describe("payments-screen remaining edges", () => {
         active: true,
         canEnable: true,
         printsOwnSlipAutomatically: false,
-        deviceCount: 9,
-        deviceNames: [
-          "Till 1",
-          "Till 2",
-          "Till 3",
-          "Till 4",
-          "Till 5",
-          "Till 6",
-          "Till 7",
-          "Till 8",
-          "Till 9",
+        usedBy: [
+          { name: "Till 1", fromProfile: false },
+          { name: "Till 2", fromProfile: false },
+          { name: "Till 3", fromProfile: false },
+          { name: "Till 4", fromProfile: false },
+          { name: "Till 5", fromProfile: false },
+          { name: "Till 6", fromProfile: false },
+          { name: "Till 7", fromProfile: false },
+          { name: "Till 8", fromProfile: false },
+          { name: "Till 9", fromProfile: false },
         ],
       },
     ];
@@ -1662,8 +1669,7 @@ describe("the readers table at phone width", () => {
       active: true,
       canEnable: true,
       printsOwnSlipAutomatically: false,
-      deviceCount: 0,
-      deviceNames: [],
+      usedBy: [],
     },
   ];
   it.each(["en-GB", "es-ES"])(
@@ -2378,8 +2384,7 @@ describe("searching and filtering the card readers", () => {
       active: true,
       canEnable: true,
       printsOwnSlipAutomatically: false,
-      deviceCount: 1,
-      deviceNames: ["Patio till"],
+      usedBy: [{ name: "Patio till", fromProfile: false }],
     },
     {
       id: "r-3",
@@ -2388,8 +2393,7 @@ describe("searching and filtering the card readers", () => {
       active: false,
       canEnable: false,
       printsOwnSlipAutomatically: false,
-      deviceCount: 0,
-      deviceNames: [],
+      usedBy: [],
     },
   ];
   async function mountReaders(): Promise<PaymentsScreen> {
