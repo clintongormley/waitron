@@ -478,18 +478,17 @@ total to decide whether the pool is full.
 The check reports waiting runs with recent pickups, and runs waiting their turn, separately from
 the runs named in the alarm.
 When the pool is not shown full, a waiting run stays out of the alarm, as waiting its turn, when a
-capacity observation less than five minutes old exists, the number of server jobs that got a runner
-and started in the five minutes before the scan is at least the free slots in that observation, and
-none of those jobs was created after the run's oldest waiting job. Those jobs are counted from the
-queued and running CI runs the scan read, and from those of the first 100 completed CI runs GitHub
-lists that were updated in the last five minutes. GitHub lists completed runs newest-created first,
-so a re-run of a run created before those 100 is not read. A picked-up job with no readable
-creation time counts as newer. No run waits its turn when the queued workflow list was short, a
-run's job inventory was unreadable, or the completed runs could not be read; the completed runs are
-read only when a current observation exists, neither inventory gap occurred, and some waiting run
-has no recent pickup of its own. So a waiting run stays in the alarm when a job from another run
-the check read, created after its oldest waiting job, got a runner in those five minutes, when no
-server job started, or when fewer started than slots are free.
+capacity observation less than five minutes old exists and the number of server jobs that got a
+runner and started in the five minutes before the scan is at least the free slots in that
+observation. Those jobs are counted from the queued and running CI runs the scan read, and from
+those of the first 100 completed CI runs GitHub lists that were updated in the last five minutes.
+GitHub lists completed runs newest-created first, so a re-run of a run created before those 100 is
+not read. No run waits its turn when the queued workflow list was short, a run's job inventory was
+unreadable, or the completed runs could not be read. The check reads completed runs only when a
+current observation exists, neither inventory gap occurred, and some waiting run has no recent
+pickup of its own. A waiting run with no recent pickup of its own raises the alarm when fewer jobs
+have started than slots are free. If a run keeps waiting while other jobs are picked up, the alarm
+includes it once those starts stop and slots are free.
 When `check` finds a waiting job old enough to raise the alarm, it reads the current capacity
 variable with the same dedicated read credential as planner recovery. It falls back to the
 workflow snapshot if that read is unavailable. On an alarm, the job log and step summary include the
