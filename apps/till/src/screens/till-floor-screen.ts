@@ -50,44 +50,28 @@ import {
   mergeLabel,
   resolveActiveTabKey,
 } from "@waitron/ui";
-import type { FloorMapDrop, FloorMapTable, WtFloorMap, ZoneTab } from "@waitron/ui";
+import type { FloorMapTable, WtFloorMap, ZoneTab } from "@waitron/ui";
 import { partyTablesName } from "@waitron/shared";
 import { currentLocale, fill, t } from "../i18n/t.js";
 import { floorDetailsSheet, type FloorDetailsOptions } from "../widgets/floor-table-menu.js";
 import "../widgets/seat-dialog.js";
-import "../widgets/today-seats-dialog.js";
-import "../widgets/join-with-dialog.js";
-import "../widgets/split-joined-dialog.js";
-import type { SplitJoinedDetail, TillSplitJoinedDialog } from "../widgets/split-joined-dialog.js";
-import "../widgets/floor-zone-menu.js";
 import "../widgets/today-name-dialog.js";
 import type {
   TillTodayNameDialog,
   TodayNameDetail,
   TodayNameRefusal,
 } from "../widgets/today-name-dialog.js";
-import type { JoinWithPickDetail } from "../widgets/join-with-dialog.js";
-import { otherPartyRead, seatedRead } from "../widgets/table-targets.js";
-import type { TodaySeatsDetail } from "../widgets/today-seats-dialog.js";
+import "../widgets/floor-zone-menu.js";
 import { codeMessage } from "../i18n/codes.js";
 import {
-  type DropAction,
-  type SheetAction,
-  backGroupRefusal,
-  dropAction,
-  dropSeatingRefusal,
   detailsHeading,
   groupName,
-  groupSplitOf,
   needsMovingToday,
-  nextFloorMoment,
   normalGroupName,
   onTodaysPlan,
-  pendingPlaces,
-  sheetActions,
   savedNameUnder,
-  seatsAtFreeTable,
   seatsGuests,
+  sheetActions,
   shownName,
   spareSpot,
   tableSentence,
@@ -95,25 +79,9 @@ import {
   type CarriedRevision,
 } from "../state/floor-today.js";
 import type { SeatConfirmDetail } from "../widgets/seat-dialog.js";
-import {
-  drawnGroupKey,
-  listedTables,
-  mapTables,
-  seatsFor,
-  seatingCapacity,
-  totalSeats,
-} from "../state/floor-map.js";
+import { listedTables, mapTables, seatingCapacity } from "../state/floor-map.js";
 import type { TillApi } from "../api/client.js";
-import type {
-  FloorAnswer,
-  FloorZone,
-  JoinMerge,
-  TableState,
-  TableParty,
-  TodayPlacement,
-} from "../api/floor-api.js";
-import type { BillEditExpected } from "../api/order-types.js";
-import { TABLE_REQUEST_LIMIT_MS, limited } from "../state/draft-sync.js";
+import type { FloorZone, TableState, TodayPlacement } from "../api/floor-api.js";
 import { delayUntil, nextCountdownChange, reminderDueAt } from "../state/release-reminder.js";
 import { nextMapJobMinute, reminderClock } from "../state/floor-look.js";
 import { type TableWarning } from "../state/table-signals.js";
@@ -138,82 +106,27 @@ import {
 
 import { type Waiting, needsClearing } from "./floor-table-indicators.js";
 
-export type TodayAction = "leave-here" | "mark-moved";
+import {
+  FloorLayoutEdits,
+  type FloorJoinRefusal,
+  type FloorRefreshDetail,
+  type Refused,
+  type ZonedTable,
+} from "./till-floor-layout-edits.js";
+export type {
+  FloorJoinRefusal,
+  FloorRefreshDetail,
+  TodayAction,
+} from "./till-floor-layout-edits.js";
 
-/** `poll` is the 15-second re-read; `zones` asks for the zones as well as the tables. */
-export interface FloorRefreshDetail {
-  poll?: true;
-  zones?: true;
-}
-
-type JoinAction = Extract<DropAction, { kind: "join" }>;
-
-export interface FloorJoinRefusal {
-  cause: unknown;
-  api: TillApi;
-  operatorSession: number;
-  parties: readonly { party: TableParty; edits: BillEditExpected[] }[];
-  current: () => boolean;
-}
-
-/** What a floor change was asked under; a change to any of it retires the question. */
-interface FloorContext {
-  api: TillApi;
-  operatorSession: number;
-  connection: number;
-  zone: string | undefined;
-  selectedZone: string | undefined;
-}
-
-interface PendingDrop {
-  context: FloorContext;
-  places: Map<string, TodayPlacement>;
-  acrossZones: boolean;
-  answeredAt?: number;
-}
-
-interface FloorJoin extends FloorContext {
-  drop: PendingDrop;
-  action: JoinAction;
-  room: Room;
-  read: AbortController;
-  parties: { party: TableParty; edits: BillEditExpected[] }[];
-}
-
-type ZonedTable = TableState & { zoneId: string };
-
-/** A room and its revision as the screen saw it when a change was asked for. */
-interface Room {
-  zoneId: string;
-  revision: number | null;
-}
-
-interface SplitShown {
-  joined: TableState;
-  parts: TableState[];
-  name: string;
-  asksSeats(staying: readonly string[]): boolean;
-  guestsMoveTo(ticked: readonly string[]): string[];
-  strandsGuests(ticked: readonly string[]): boolean;
-}
-
-interface SplittingJoined {
-  tableId: string;
-  /** What the window showed when Split was pressed, until its answer arrives. */
-  sent: SplitShown | null;
-  refusal: { code: string; field?: string } | null;
-  /** The server refused for want of seats, which the till's own `asksSeats` did not foresee. */
-  seatsRequired: boolean;
-}
-
-interface RenameShown {
+export interface RenameShown {
   table: TableState;
   heading: string;
   normalName: string;
   savedValue: string;
 }
 
-interface Renaming {
+export interface Renaming {
   tableId: string;
   /** The name at opening. The waiter's draft lives in the window's own `value`; this one is never
    * changed, so a floor read never replaces what the waiter typed. */
@@ -225,9 +138,6 @@ interface Renaming {
   sent: RenameShown | null;
   refusal: TodayNameRefusal | null;
 }
-
-/** A server refusal: its code, and its params as the client spreads them beside it. */
-type Refused = { code?: string; field?: unknown } & Record<string, unknown>;
 
 function placedAt(table: TableState, pending: Map<string, TodayPlacement>): TableState {
   const placement = pending.get(table.id);
@@ -343,25 +253,33 @@ export class TillFloorScreen extends LitElement {
     null;
   /** The floor's last refusal, in its code's words. */
   @state() private refusal: string | null = null;
-  /** A table's Leave it here or Mark moved being sent; any other press for it is ignored meanwhile. */
-  @state() private sendingToday: ReadonlyMap<string, TodayAction> = new Map();
-  /** A merge's seats, or Change seats, waiting for the seats prompt. */
-  @state() private askingSeats: {
-    heading: string;
-    seats: number | null;
-    action: "join" | "save";
-    resend: (seats: number) => void;
-    context: FloorContext;
-    drop?: PendingDrop;
-  } | null = null;
-  /** Join with…'s table; closed when the table leaves the map. */
-  @state() private joiningWith: { tableId: string } | null = null;
-  /** The table Split tables… was opened on, while its window is open; `#splitShown` says when a
-   * floor read closes it. */
-  @state() private splittingJoined: SplittingJoined | null = null;
   @state() private renaming: Renaming | null = null;
-  #joinWork: FloorJoin | null = null;
-  #connection = 0;
+
+  readonly #layoutEdits = new FloorLayoutEdits({
+    host: this,
+    zone: () => this.#zone,
+    openTable: (table, seat, seatingRefusal) => this.#openTable(table, seat, seatingRefusal),
+    shownAs: (table) => this.#shownAs(table),
+    linkOf: (table) => this.#linkOf(table),
+    linkName: (linkId) => this.#linkName(linkId),
+    mergeName: (table) => this.#mergeName(table),
+    refusalText: (refused) => this.#refusalText(refused),
+    setRefusal: (refusal) => {
+      this.refusal = refusal;
+    },
+    clearRefusedZone: () => {
+      this.refusedZoneId = null;
+    },
+    requestFloorRefresh: (detail) => this.#requestFloorRefresh(detail),
+    openRename: (table) => {
+      this.renaming = this.#renameOpening(table);
+    },
+    renaming: () => this.renaming,
+    renameShown: (renaming) => this.#renameShown(renaming),
+    setRenaming: (renaming) => {
+      this.renaming = renaming;
+    },
+  });
 
   readonly #url = new UrlStateController(
     this,
@@ -375,9 +293,6 @@ export class TillFloorScreen extends LitElement {
   /** The zone on screen, worked out in `willUpdate` when one of `#zoneInputs` changes. */
   #zone!: ZoneOnScreen;
   #zoneInputs?: readonly unknown[];
-  #drops = new Set<PendingDrop>();
-  /** Each room's revision as this screen's last change there answered it, and that answer's `nextFloorMoment`. */
-  #carried = new Map<string | null, CarriedRevision>();
   #mapCopy = { locale: "", copy: { label: "", allergy: "", pan: "" } };
 
   /** The clock the last render was drawn by. */
@@ -412,8 +327,7 @@ export class TillFloorScreen extends LitElement {
   override disconnectedCallback(): void {
     super.disconnectedCallback();
     this.ownerDocument.removeEventListener("keydown", this.#onPageKey);
-    this.#connection++;
-    this.#retireStale();
+    this.#layoutEdits.disconnected();
     clearTimeout(this.#reminderTimer);
     this.#rereadTimer?.stop();
     this.#rereadTimer = undefined;
@@ -427,7 +341,7 @@ export class TillFloorScreen extends LitElement {
       this.#rereadTimer = undefined;
     }
     if (changed.has("api") || changed.has("operatorSession") || changed.has("selectedZoneId"))
-      this.#clearJoin();
+      this.#layoutEdits.clearJoin();
     if (changed.has("selectedZoneId")) {
       this.activeZone = this.selectedZoneId;
     }
@@ -454,15 +368,9 @@ export class TillFloorScreen extends LitElement {
       this.details = null;
     this.#zone = this.#zoneOnScreen();
     // Retiring is judged against the zone now on screen, and can put back what a drop drew.
-    this.#retireStale();
+    this.#layoutEdits.retireStale();
     this.#zone = this.#zoneOnScreen();
-    if (this.joiningWith !== null && this.#joining(this.joiningWith.tableId) === undefined)
-      this.joiningWith = null;
-    if (this.splittingJoined !== null && this.#splitShown(this.splittingJoined) === undefined) {
-      if (this.splittingJoined.refusal !== null)
-        this.refusal = codeMessage(this.splittingJoined.refusal.code);
-      this.splittingJoined = null;
-    }
+    this.#layoutEdits.reconcileDialogs();
     if (this.renaming !== null && this.#renameShown(this.renaming) === undefined) {
       if (this.renaming.refusal !== null) this.refusal = codeMessage(this.renaming.refusal.code);
       this.renaming = null;
@@ -722,7 +630,7 @@ export class TillFloorScreen extends LitElement {
       actions: this.canChangeToday,
       canSnoozeWarnings: this.canSnoozeWarnings,
       tables: this.tables,
-      offersJoinWith: this.#offersJoinWith(table),
+      offersJoinWith: this.#layoutEdits.offersJoinWith(table),
       api: this.api,
       pendingDraftSave: this.pendingDraftSave,
       billBusy: this.#jobActions.busy,
@@ -732,7 +640,7 @@ export class TillFloorScreen extends LitElement {
           ...(details.draft ? { draft: true } : {}),
         }),
       requestBill: (party, requested) => void this.#jobActions.requestBill(party, requested, close),
-      todayAction: (event) => this.#onTodayAction(event),
+      todayAction: (event) => this.#layoutEdits.onTodayAction(event),
     });
   }
 
@@ -751,12 +659,6 @@ export class TillFloorScreen extends LitElement {
     if (this.canChangeToday) return { label: "floor.menu_seat", run: () => this.#openTable(table) };
   }
 
-  #offersJoinWith(table: TableState): boolean {
-    if (seatsGuests(this.zones.find((zone) => zone.id === table.zoneId))) return true;
-    const joining = this.#joining(table.id);
-    return joining !== undefined && this.#joinTargets(joining, joining.today.placement).length > 0;
-  }
-
   #markCleared(table: TableState): void {
     if (!this.tables.some((current) => current.id === table.id)) return;
     this.clearing = null;
@@ -764,43 +666,17 @@ export class TillFloorScreen extends LitElement {
   }
 
   #markMoved(table: TableState): void {
-    this.#sendTodayAction(table, "mark-moved", (api, sent) => api.markMovedToday(table.id, sent));
+    this.moving = null;
+    this.#layoutEdits.sendTodayAction(table, "mark-moved", (api, sent) =>
+      api.markMovedToday(table.id, sent),
+    );
   }
 
   #leaveHere(table: TableState): void {
-    this.#sendTodayAction(table, "leave-here", (api, sent) => api.leaveHereToday(table.id, sent));
-  }
-
-  readonly #todayTurns = new Map<string | null, Promise<void>>();
-
-  #sendTodayAction(
-    table: TableState,
-    action: TodayAction,
-    call: (api: TillApi, revision: number) => Promise<FloorAnswer>,
-  ): void {
     this.moving = null;
-    const api = this.api;
-    if (api === undefined || !this.tables.some((current) => current.id === table.id)) return;
-    if (this.sendingToday.has(table.id)) return;
-    this.refusal = null;
-    this.sendingToday = new Map(this.sendingToday).set(table.id, action);
-    this.#queueToday(table.zoneId, async () => {
-      try {
-        await this.#settle(this.#send(this.#revision(table.zoneId), (sent) => call(api, sent)));
-      } finally {
-        const sending = new Map(this.sendingToday);
-        sending.delete(table.id);
-        this.sendingToday = sending;
-      }
-    });
-  }
-
-  #queueToday(zoneId: string | null, run: () => Promise<void>): void {
-    const previous = this.#todayTurns.get(zoneId) ?? Promise.resolve();
-    const turn = previous.then(run).finally(() => {
-      if (this.#todayTurns.get(zoneId) === turn) this.#todayTurns.delete(zoneId);
-    });
-    this.#todayTurns.set(zoneId, turn);
+    this.#layoutEdits.sendTodayAction(table, "leave-here", (api, sent) =>
+      api.leaveHereToday(table.id, sent),
+    );
   }
 
   #emit(type: string, detail: unknown): void {
@@ -852,471 +728,6 @@ export class TillFloorScreen extends LitElement {
       this.#openTable(found, null, undefined, this.#compactFloor ? { draft: true } : undefined);
   }
 
-  #previewDrop(api: TillApi, action: DropAction): PendingDrop {
-    const drop = {
-      context: this.#context(api),
-      places: pendingPlaces(this.#zone.visible, action),
-      acrossZones: action.kind === "move",
-    };
-    this.#drops = new Set(this.#drops).add(drop);
-    this.requestUpdate();
-    return drop;
-  }
-
-  #forgetDrop(drop: PendingDrop | undefined): void {
-    if (drop === undefined || !this.#drops.delete(drop)) return;
-    this.#drops = new Set(this.#drops);
-    this.requestUpdate();
-  }
-
-  #dropCurrent(drop: PendingDrop): boolean {
-    return this.#drops.has(drop) && this.#inContext(drop.context, drop.acrossZones);
-  }
-
-  /** The room's revision as this screen last saw it: the highest of its read and each answer, its
-   * own or the app's, that came after that read started. A room's revision only rises within one
-   * venue database, so of a read and an answer that overlapped, the higher is the later; an answer
-   * that came before the read started is left out, so a lower revision a read brings still counts. */
-  #revision(zoneId: string | null): number | null {
-    const read =
-      this.tables.find((each) => each.zoneId === zoneId && each.today !== null)?.today!
-        .zoneRevision ?? null;
-    const answered = [this.#carried.get(zoneId), this.carriedRevisions.get(zoneId)].flatMap(
-      (carried) =>
-        carried !== undefined && this.tablesReadAt < carried.answeredAt ? [carried.revision] : [],
-    );
-    return answered.length === 0 ? read : Math.max(...answered, read ?? 0);
-  }
-
-  /** The room of the table a drop acted on, which `dropAction` found in `#zone.visible`. */
-  #dropRoom(tableId: string): Room {
-    const { zoneId } = this.#zone.visible.find((each) => each.id === tableId)!;
-    return { zoneId, revision: this.#revision(zoneId) };
-  }
-
-  #dropZone(tableId: string): FloorZone | undefined {
-    const { zoneId } = this.#zone.visible.find((each) => each.id === tableId)!;
-    return this.zones.find((zone) => zone.id === zoneId);
-  }
-
-  /** A null revision is answered here as a stale one is, without being sent: only the zone routes
-   * accept null. */
-  #send<T>(revision: number | null, call: (revision: number) => Promise<T>): Promise<T> {
-    return revision === null ? Promise.reject({ code: "floor_today.out_of_date" }) : call(revision);
-  }
-
-  #onDragEnd(event: Event): void {
-    event.stopPropagation();
-    this.#onDrop((event as CustomEvent<FloorMapDrop>).detail);
-  }
-
-  #onDrop(drop: FloorMapDrop): void {
-    this.#clearJoin();
-    this.refusal = null;
-    this.refusedZoneId = null;
-    const action = dropAction(this.#zone.visible, drop);
-    if (seatsAtFreeTable(action) && !seatsGuests(this.#dropZone(drop.tableId))) {
-      this.refusal = codeMessage("service_zone.mode_incompatible");
-      return;
-    }
-    switch (action.kind) {
-      case "say":
-        this.refusal = action.message;
-        return;
-      case "move": {
-        const api = this.api;
-        if (api === undefined) return;
-        const preview = this.#previewDrop(api, action);
-        const { zoneId } = this.#dropRoom(drop.tableId);
-        this.#queueToday(zoneId, async () => {
-          if (!this.#dropCurrent(preview)) return;
-          await this.#settle(
-            this.#send(this.#revision(zoneId), (revision) =>
-              api.moveToday(action.tableId, { x: action.x, y: action.y }, revision),
-            ),
-            { drop: preview },
-          );
-        });
-        return;
-      }
-      case "merge": {
-        const api = this.api;
-        if (api === undefined) return;
-        const preview = this.#previewDrop(api, action);
-        const revision = this.#dropRoom(drop.tableId).revision;
-        this.askingSeats = {
-          heading: action.heading,
-          seats: this.#joinSeats(action.tableId, action.targetId),
-          action: "join",
-          resend: (chosen) => void this.#merge(api, action, revision, chosen, preview),
-          context: preview.context,
-          drop: preview,
-        };
-        return;
-      }
-      case "seat": {
-        const table = this.#zone.visible.find((each) => each.id === action.tableId)!;
-        const saved = dropAction(this.#zone.visible.map(withoutTodaysNames), drop);
-        this.#openTable(
-          table,
-          {
-            heading: action.heading,
-            named: saved.kind === "seat" && saved.heading !== action.heading,
-            withTableIds: action.withTableIds,
-          },
-          dropSeatingRefusal(action, this.#zone.visible),
-        );
-        return;
-      }
-      case "join": {
-        if (this.api === undefined) return;
-        const blocked = dropSeatingRefusal(action, this.#zone.visible);
-        if (blocked !== undefined) {
-          this.refusal = blocked;
-          return;
-        }
-        const preview = this.#previewDrop(this.api, action);
-        const room = this.#dropRoom(drop.tableId);
-        void this.#prepareJoin(this.api, action, room, preview);
-        return;
-      }
-      default:
-        return;
-    }
-  }
-
-  #onTodayAction(event: Event): void {
-    event.stopPropagation();
-    this.refusal = null;
-    const { action, tableId } = (event as CustomEvent<{ action: SheetAction; tableId: string }>)
-      .detail;
-    // The sheet is drawn only while `tables` holds its table.
-    const table = this.tables.find((each) => each.id === tableId)!;
-    const api = this.api;
-    if (api === undefined) return;
-    const revision = this.#revision(table.zoneId);
-    const send = (call: (revision: number) => Promise<FloorAnswer>) =>
-      void this.#settle(this.#send(revision, call));
-    switch (action) {
-      case "join-with":
-        this.joiningWith = { tableId };
-        return;
-      case "split-off":
-        this.splittingJoined = { tableId, sent: null, refusal: null, seatsRequired: false };
-        return;
-      case "rotate":
-        send((sent) => api.rotateToday(table.id, sent));
-        return;
-      case "seats":
-        this.askingSeats = {
-          heading: this.#shownAs(table),
-          seats: seatsFor(table) ?? 0,
-          action: "save",
-          resend: (seats) => send((sent) => api.setSeatsToday(table.id, seats, sent)),
-          context: this.#context(api),
-        };
-        return;
-      case "rename":
-        this.renaming = this.#renameOpening(table);
-        return;
-      case "back":
-        void this.#settle(
-          this.#send(revision, (sent) => api.backToSavedToday(table.id, sent)),
-          {
-            offerRefusal: (cause) => {
-              const refused = (cause ?? {}) as Refused;
-              const member = this.tables.find(({ id }) => id === refused.tableId);
-              const words = backGroupRefusal(refused.code, table, member);
-              if (words === undefined) return false;
-              this.refusal = words;
-              return true;
-            },
-          },
-        );
-        return;
-      case "take-off":
-        send((sent) => api.takeOffToday(table.id, sent));
-        return;
-    }
-  }
-
-  /** The zone's table Join with… was opened for, while the map draws it. */
-  #joining(tableId: string): (ZonedTable & { today: { placement: TodayPlacement } }) | undefined {
-    return this.#zone.visible.find(
-      (each): each is ZonedTable & { today: { placement: TodayPlacement } } =>
-        each.id === tableId && each.today?.placement != null,
-    );
-  }
-
-  /**
-   * One per group of the zone on today's plan, a party linked across groups counting once, its first member
-   * in the map's label order named as the map names it, leaving out every group a drop of `table` on it would do nothing with,
-   * or would seat guests at a table that cannot take them, sorted by those names.
-   */
-  #joinTargets(table: TableState, from: TodayPlacement): TableState[] {
-    const zoneTables = this.#zone.visible;
-    const seats = seatsGuests(this.zones.find((zone) => zone.id === table.zoneId));
-    const seen = new Set<string>();
-    const targets: TableState[] = [];
-    for (const each of [...zoneTables].sort((a, b) => inNumberOrder(a.label, b.label))) {
-      if (!onTodaysPlan(each)) continue;
-      const linkId = this.#linkOf(each);
-      const group = drawnGroupKey(each, linkId);
-      if (seen.has(group)) continue;
-      seen.add(group);
-      const drop = { tableId: table.id, x: from.x, y: from.y, targetId: each.id };
-      const action = dropAction(zoneTables, drop);
-      if (
-        action.kind === "none" ||
-        (!seats && seatsAtFreeTable(action)) ||
-        dropSeatingRefusal(action, zoneTables) !== undefined
-      )
-        continue;
-      const label = linkId === null ? this.#mergeName(each) : this.#linkName(linkId);
-      // `tableTarget` draws a table's own name for today ahead of its label.
-      targets.push({
-        ...each,
-        label: label ?? shownName(each),
-        today: { ...each.today!, name: null },
-      });
-    }
-    return targets.sort((a, b) => inNumberOrder(a.label, b.label));
-  }
-
-  /** The dialog is drawn only while `#joining` finds its table, so the pick finds it too. */
-  #onJoinWithPick(event: Event): void {
-    event.stopPropagation();
-    const { tableId, targetId } = (event as CustomEvent<JoinWithPickDetail>).detail;
-    const { x, y } = this.#joining(tableId)!.today.placement;
-    this.#onDrop({ tableId, x, y, targetId });
-  }
-
-  #joinWith(): TemplateResult | typeof nothing {
-    const joining = this.joiningWith === null ? undefined : this.#joining(this.joiningWith.tableId);
-    if (joining === undefined) return nothing;
-    return html`<till-join-with-dialog
-      .table=${joining}
-      .targets=${this.#joinTargets(joining, joining.today.placement)}
-      .heading=${t("floor.join_with_title").replace("{table}", () => shownName(joining))}
-      @join-with-pick=${(event: Event) => this.#onJoinWithPick(event)}
-      @join-with-close=${(event: Event) => {
-        event.stopPropagation();
-        this.joiningWith = null;
-      }}
-    ></till-join-with-dialog>`;
-  }
-
-  #clearJoin(): void {
-    if (this.#joinWork === null) return;
-    this.#joinWork.read.abort();
-    this.#forgetDrop(this.#joinWork.drop);
-    this.#joinWork = null;
-    this.askingSeats = null;
-  }
-
-  #context(api: TillApi): FloorContext {
-    return {
-      api,
-      operatorSession: this.operatorSession,
-      connection: this.#connection,
-      zone: this.#zone.activeKey,
-      selectedZone: this.selectedZoneId,
-    };
-  }
-
-  #inContext(context: FloorContext, acrossZones = false): boolean {
-    return (
-      this.isConnected &&
-      this.api === context.api &&
-      this.operatorSession === context.operatorSession &&
-      this.#connection === context.connection &&
-      (acrossZones ||
-        (this.#zone.activeKey === context.zone && this.selectedZoneId === context.selectedZone))
-    );
-  }
-
-  #joinCurrent(asked: FloorJoin): boolean {
-    return this.#joinWork === asked && this.#inContext(asked);
-  }
-
-  #retireStale(): void {
-    if (this.#joinWork !== null && !this.#joinCurrent(this.#joinWork)) this.#clearJoin();
-    if (this.askingSeats !== null && !this.#inContext(this.askingSeats.context)) this.#closeSeats();
-    // A read started before the answer may still show the old placement.
-    for (const drop of this.#drops) {
-      if (
-        !this.#dropCurrent(drop) ||
-        (this.tablesAnswered &&
-          drop.answeredAt !== undefined &&
-          this.tablesReadAt > drop.answeredAt)
-      )
-        this.#forgetDrop(drop);
-    }
-  }
-
-  /** Closes the seats prompt, retiring its join and putting back what its drop drew. */
-  #closeSeats(): void {
-    this.#forgetDrop(this.askingSeats?.drop);
-    this.#clearJoin();
-    this.askingSeats = null;
-  }
-
-  async #prepareJoin(
-    api: TillApi,
-    action: JoinAction,
-    room: Room,
-    drop: PendingDrop,
-  ): Promise<void> {
-    const asked: FloorJoin = {
-      ...drop.context,
-      action,
-      drop,
-      room,
-      read: new AbortController(),
-      parties: [],
-    };
-    this.#joinWork = asked;
-    const limit = limited(TABLE_REQUEST_LIMIT_MS, asked.read.signal);
-    try {
-      for (const party of [action.party, ...(action.other === null ? [] : [action.other])]) {
-        const answer = await api.listDrafts(party.id, { signal: limit.signal });
-        if (!this.#joinCurrent(asked)) return;
-        asked.parties.push({
-          party,
-          edits: answer.billEdits.map(({ billId, editorVersion, draftId, draftRevision }) => ({
-            billId,
-            editorVersion,
-            draftId,
-            draftRevision,
-          })),
-        });
-      }
-      const expectedEdits = asked.parties
-        .flatMap(({ edits }) => edits)
-        .sort((a, b) => (a.billId < b.billId ? -1 : a.billId > b.billId ? 1 : 0));
-      if (new Set(expectedEdits.map(({ billId }) => billId)).size !== expectedEdits.length)
-        throw { code: "draft.out_of_date" };
-      const { merge } = action;
-      if (merge === null) await this.#join(asked, null, expectedEdits);
-      else
-        this.askingSeats = {
-          heading: action.heading,
-          seats: this.#joinSeats(merge.moving, merge.target),
-          action: "join",
-          resend: (chosen) => void this.#join(asked, { ...merge, seats: chosen }, expectedEdits),
-          context: asked,
-          drop,
-        };
-    } catch (cause) {
-      if (!this.#joinCurrent(asked)) return;
-      const code = (cause as { code?: string } | undefined)?.code;
-      this.refusal =
-        code === "draft.taken_over" || code === "draft.out_of_date"
-          ? codeMessage(code)
-          : t("table.draft_read_failed");
-      this.#clearJoin();
-      this.#requestFloorRefresh();
-    } finally {
-      limit.done();
-    }
-  }
-
-  async #join(
-    asked: FloorJoin,
-    merge: JoinMerge | null,
-    expectedEdits: BillEditExpected[],
-  ): Promise<void> {
-    if (!this.#joinCurrent(asked)) return;
-    this.#joinWork = null;
-    const { api, action, room, drop } = asked;
-    const { party, tableId, other } = action;
-    const revisions = {
-      expectedPartyRevision: party.revision,
-      ...otherPartyRead(
-        other === null ? null : { id: other.id, revision: other.revision },
-        party.id,
-      ),
-      expectedEdits,
-    };
-    const call =
-      merge === null
-        ? api.joinTables(party.id, tableId, revisions).then(() => null)
-        : this.#send(room.revision, async (zoneRevision) => {
-            const answer = await api.joinTables(party.id, tableId, revisions, {
-              ...merge,
-              zoneRevision,
-            });
-            const revision = answer.zoneRevisions?.[room.zoneId];
-            return revision === undefined ? null : { zoneId: room.zoneId, revision };
-          });
-    await this.#settle(call, {
-      drop,
-      offerRefusal: (cause) =>
-        this.offerJoinConflicts?.({
-          cause,
-          api,
-          operatorSession: asked.operatorSession,
-          parties: asked.parties,
-          current: () => this.#inContext(asked),
-        }) === true,
-    });
-  }
-
-  async #merge(
-    api: TillApi,
-    action: Extract<DropAction, { kind: "merge" }>,
-    revision: number | null,
-    seats: number,
-    drop: PendingDrop,
-  ): Promise<void> {
-    drop.acrossZones = true;
-    await this.#settle(
-      this.#send(revision, (sent) =>
-        api.mergeToday(
-          action.tableId,
-          { targetId: action.targetId, side: action.side, seats },
-          sent,
-        ),
-      ),
-      { drop },
-    );
-  }
-
-  #joinSeats(movingId: string, targetId: string): number | null {
-    return totalSeats(
-      [movingId, targetId].map((id) => {
-        const table = this.tables.find((each) => each.id === id);
-        return table === undefined ? null : seatsFor(table);
-      }),
-    );
-  }
-
-  async #settle(
-    call: Promise<FloorAnswer | null>,
-    {
-      refresh,
-      drop,
-      offerRefusal,
-    }: {
-      refresh?: FloorRefreshDetail;
-      drop?: PendingDrop;
-      offerRefusal?: (cause: unknown) => boolean;
-    } = {},
-  ): Promise<void> {
-    try {
-      const answer = await call;
-      if (drop !== undefined && !this.#dropCurrent(drop)) return;
-      this.#carry(answer);
-      if (drop !== undefined) drop.answeredAt = nextFloorMoment();
-    } catch (cause) {
-      if (drop !== undefined && !this.#dropCurrent(drop)) return;
-      const refused = (cause ?? {}) as Refused;
-      if (offerRefusal?.(cause) !== true) this.refusal = this.#refusalText(refused);
-      this.#forgetDrop(drop);
-    }
-    this.#requestFloorRefresh(refresh);
-  }
-
   #refusalText(refused: Refused): string {
     const code = refused.code ?? "server.internal";
     return this.#namedRefusal(code, refused) ?? codeMessage(code);
@@ -1349,141 +760,6 @@ export class TillFloorScreen extends LitElement {
       default:
         return undefined;
     }
-  }
-
-  #carry(answer: FloorAnswer | null): void {
-    if (answer !== null)
-      this.#carried.set(answer.zoneId, {
-        revision: answer.revision,
-        answeredAt: nextFloorMoment(),
-      });
-  }
-
-  #seatsPrompt(): TemplateResult | typeof nothing {
-    const asking = this.askingSeats;
-    if (asking === null) return nothing;
-    return html`<till-today-seats-dialog
-      .action=${asking.action}
-      .heading=${t("floor.seats_title").replace("{table}", () => asking.heading)}
-      .seats=${asking.seats}
-      @today-seats-confirm=${(event: Event) => {
-        event.stopPropagation();
-        if (this.askingSeats !== asking) return;
-        this.askingSeats = null;
-        asking.resend((event as CustomEvent<TodaySeatsDetail>).detail.seats);
-      }}
-      @today-seats-cancel=${(event: Event) => {
-        event.stopPropagation();
-        if (this.askingSeats !== asking) return;
-        this.#closeSeats();
-      }}
-    ></till-today-seats-dialog>`;
-  }
-
-  /** The table Split tables… was opened on, while it still offers Split tables…. */
-  #splitting(tableId: string): TableState | undefined {
-    return this.tables.find(
-      (each) => each.id === tableId && sheetActions(each).includes("split-off"),
-    );
-  }
-
-  #splitShown(splitting: SplittingJoined): SplitShown | undefined {
-    if (splitting.sent !== null)
-      return this.tables.some((each) => each.id === splitting.tableId) ? splitting.sent : undefined;
-    const joined = this.#splitting(splitting.tableId);
-    if (joined === undefined) return undefined;
-    const group = groupSplitOf(
-      joined,
-      this.tables.filter((each) => each.zoneId === joined.zoneId),
-    );
-    if (group === null) return undefined;
-    const { members, name, asksSeats, guestsMoveTo, strandsGuests } = group;
-    return { joined, parts: members, name, asksSeats, guestsMoveTo, strandsGuests };
-  }
-
-  #splitJoined(): TemplateResult | typeof nothing {
-    const splitting = this.splittingJoined;
-    const shown = splitting === null ? undefined : this.#splitShown(splitting);
-    if (splitting === null || shown === undefined) return nothing;
-    return html`<till-split-joined-dialog
-      .joined=${shown.joined}
-      .parts=${shown.parts}
-      .name=${shown.name}
-      .asksSeats=${shown.asksSeats}
-      .guestsMoveTo=${shown.guestsMoveTo}
-      .strandsGuests=${shown.strandsGuests}
-      .seatsRequired=${splitting.seatsRequired}
-      .busy=${splitting.sent !== null}
-      .refusal=${splitting.refusal}
-      @split-joined-confirm=${(event: CustomEvent<SplitJoinedDetail>) => {
-        event.stopPropagation();
-        void this.#splitOff(event.currentTarget as TillSplitJoinedDialog, event.detail);
-      }}
-      @split-joined-cancel=${(event: Event) => {
-        event.stopPropagation();
-        this.splittingJoined = null;
-      }}
-    ></till-split-joined-dialog>`;
-  }
-
-  /**
-   * The window stays open while the split is sent. The answer is applied only to the window that
-   * sent it: that window closes if the table it was opened on leaves the floor read meanwhile, and
-   * another can open. A refusal shows in the window while the floor still offers Split tables…, and
-   * otherwise on the floor, unless another Split tables… window has opened.
-   */
-  async #splitOff(dialog: TillSplitJoinedDialog, detail: SplitJoinedDetail): Promise<void> {
-    const splitting = this.splittingJoined;
-    const shown = splitting === null ? undefined : this.#splitShown(splitting);
-    const api = this.api;
-    if (splitting === null || shown === undefined || splitting.sent !== null || api === undefined)
-      return;
-    const sending = { ...splitting, sent: shown, refusal: null };
-    this.splittingJoined = sending;
-    const revision = this.#revision(shown.joined.zoneId);
-    const observed = shown.parts.filter((table) => detail.partIds.includes(table.id));
-    const expectedParties = [
-      ...new Map(
-        observed.flatMap((table) => {
-          const party = seatedRead(table);
-          return party === null ? [] : [[party.id, party] as const];
-        }),
-      ).values(),
-    ];
-    try {
-      this.#carry(
-        await this.#send(revision, (sent) =>
-          api.splitOffToday(
-            splitting.tableId,
-            {
-              partIds: detail.partIds,
-              expectedParties,
-              ...(detail.seats === null ? {} : { seats: detail.seats }),
-            },
-            sent,
-          ),
-        ),
-      );
-      if (this.splittingJoined === sending) {
-        dialog.commit();
-        this.splittingJoined = null;
-      }
-    } catch (cause) {
-      const refused = (cause ?? {}) as { code?: string; field?: unknown };
-      const code = refused.code ?? "server.internal";
-      if (this.splittingJoined === sending && this.#splitting(splitting.tableId) !== undefined)
-        this.splittingJoined = {
-          ...splitting,
-          sent: null,
-          refusal: typeof refused.field === "string" ? { code, field: refused.field } : { code },
-          seatsRequired: splitting.seatsRequired || code === "merge.seats_required",
-        };
-      else if (this.splittingJoined === sending || this.splittingJoined === null) {
-        this.splittingJoined = null;
-        this.refusal = codeMessage(code);
-      }
-    }
-    this.#requestFloorRefresh();
   }
 
   /** A table in a group renames the group. */
@@ -1554,50 +830,16 @@ export class TillFloorScreen extends LitElement {
       .refusal=${renaming.refusal}
       @today-name-confirm=${(event: CustomEvent<TodayNameDetail>) => {
         event.stopPropagation();
-        void this.#rename(event.currentTarget as TillTodayNameDialog, event.detail.name);
+        void this.#layoutEdits.rename(
+          event.currentTarget as TillTodayNameDialog,
+          event.detail.name,
+        );
       }}
       @today-name-cancel=${(event: Event) => {
         event.stopPropagation();
         this.renaming = null;
       }}
     ></till-today-name-dialog>`;
-  }
-
-  /** A refusal shows in the window, keeping what was typed, while the window would still be shown
-   * before Save; otherwise it shows on the floor and the window closes, unless another Rename window
-   * has opened. */
-  async #rename(dialog: TillTodayNameDialog, name: string | null): Promise<void> {
-    const renaming = this.renaming;
-    const shown = renaming === null ? undefined : this.#renameShown(renaming);
-    const api = this.api;
-    if (renaming === null || renaming.sent !== null || shown === undefined || api === undefined)
-      return;
-    const sending = { ...renaming, sent: shown, refusal: null };
-    this.renaming = sending;
-    try {
-      this.#carry(
-        await this.#send(this.#revision(shown.table.zoneId), (sent) =>
-          api.nameToday(renaming.tableId, name, sent),
-        ),
-      );
-      if (this.renaming === sending) {
-        dialog.commit();
-        this.renaming = null;
-      }
-    } catch (cause) {
-      const refused = (cause ?? {}) as { code?: string; field?: unknown };
-      const code = refused.code ?? "server.internal";
-      if (this.renaming === sending && this.#renameShown(renaming) !== undefined)
-        this.renaming = {
-          ...renaming,
-          refusal: typeof refused.field === "string" ? { code, field: refused.field } : { code },
-        };
-      else if (this.renaming === sending || this.renaming === null) {
-        this.renaming = null;
-        this.refusal = codeMessage(code);
-      }
-    }
-    this.#requestFloorRefresh();
   }
 
   #zoneMenu(
@@ -1621,36 +863,23 @@ export class TillFloorScreen extends LitElement {
         this.#toggleView(view);
       }}
       @zone-place-spare=${(event: CustomEvent<{ tableId: string }>) =>
-        this.#onZoneChange(event, zoneId, (api, revision) =>
-          this.#send(revision, (sent) =>
+        this.#layoutEdits.onZoneChange(event, zoneId, (api, revision) =>
+          this.#layoutEdits.send(revision, (sent) =>
             api.placeSpareToday(event.detail.tableId, spareSpot(this.#zone.visible), sent),
           ),
         )}
       @zone-put-back=${(event: CustomEvent<{ tableId: string }>) =>
-        this.#onZoneChange(event, zoneId, (api, revision) =>
-          this.#send(revision, (sent) => api.putBackToday(event.detail.tableId, sent)),
+        this.#layoutEdits.onZoneChange(event, zoneId, (api, revision) =>
+          this.#layoutEdits.send(revision, (sent) => api.putBackToday(event.detail.tableId, sent)),
         )}
       @zone-reset=${(event: CustomEvent<{ zoneId: string }>) =>
-        this.#onZoneChange(
+        this.#layoutEdits.onZoneChange(
           event,
           event.detail.zoneId,
           (api, revision) => api.resetZoneToday(event.detail.zoneId, revision),
           { zones: true },
         )}
     ></till-floor-zone-menu>`;
-  }
-
-  #onZoneChange(
-    event: Event,
-    zoneId: string | null,
-    call: (api: TillApi, revision: number | null) => Promise<FloorAnswer>,
-    refresh?: FloorRefreshDetail,
-  ): void {
-    event.stopPropagation();
-    this.refusal = null;
-    const api = this.api;
-    if (api === undefined) return;
-    void this.#settle(call(api, this.#revision(zoneId)), { refresh });
   }
 
   #requestFloorRefresh(detail?: FloorRefreshDetail): void {
@@ -1675,7 +904,7 @@ export class TillFloorScreen extends LitElement {
         data-update-layout
         variant="primary"
         @click=${(event: Event) =>
-          this.#onZoneChange(
+          this.#layoutEdits.onZoneChange(
             event,
             zone.id,
             (api, revision) =>
@@ -1705,7 +934,7 @@ export class TillFloorScreen extends LitElement {
       this.refusedZoneId,
       this.viewOverride,
       this.viewMemory,
-      this.#drops,
+      this.#layoutEdits.pendingDrops,
       currentLocale(),
       reminderClock(this.tables, this.#drawnAt),
     ];
@@ -1733,7 +962,8 @@ export class TillFloorScreen extends LitElement {
         : this.tables.filter(({ zoneId }) => zoneId !== null && roomKeys.has(zoneId)),
     );
     const pending = new Map<string, TodayPlacement>();
-    for (const drop of this.#drops) for (const [id, place] of drop.places) pending.set(id, place);
+    for (const drop of this.#layoutEdits.pendingDrops)
+      for (const [id, place] of drop.places) pending.set(id, place);
     const drawn = pending.size === 0 ? visible : visible.map((table) => placedAt(table, pending));
     const onMap = mapTables(drawn, this.#drawnAt);
     const mapIds = new Set(onMap.map((table) => table.id));
@@ -1883,7 +1113,7 @@ export class TillFloorScreen extends LitElement {
             canPay: this.canPayFloorJobs,
             clear: (table) => this.#markCleared(table),
             move: this.canChangeToday ? (table) => this.#markMoved(table) : undefined,
-            moving: (table) => this.sendingToday.has(table.id),
+            moving: (table) => this.#layoutEdits.pendingAction(table.id) !== undefined,
             snooze: this.canSnoozeWarnings
               ? (table, warning) => this.#onWarningSnooze(table, warning)
               : undefined,
@@ -1999,7 +1229,8 @@ export class TillFloorScreen extends LitElement {
         }
         ${this.useFloorFooter ? nothing : this.pagingDots()} ${this.#seatDialog()}
         ${this.#waitingDialog("clear")} ${this.#waitingDialog("move")} ${this.#detailsSheet()}
-        ${this.#seatsPrompt()} ${this.#splitJoined()} ${this.#renameWindow()} ${this.#joinWith()}
+        ${this.#layoutEdits.seatsPrompt()} ${this.#layoutEdits.splitJoined()}
+        ${this.#renameWindow()} ${this.#layoutEdits.joinWith()}
       </section>
     `;
   }
@@ -2050,7 +1281,7 @@ export class TillFloorScreen extends LitElement {
       },
       onTap: (event) => this.#onCanvasOpen(event),
       onDetails: (event) => this.#onDetails(event),
-      onDragEnd: (event) => this.#onDragEnd(event),
+      onDragEnd: (event) => this.#layoutEdits.onDragEnd(event),
     });
   }
 
@@ -2093,7 +1324,7 @@ export class TillFloorScreen extends LitElement {
   #card(table: TableState): TemplateResult {
     return floorListCard(table, {
       drawnAt: this.#drawnAt,
-      pendingAction: this.sendingToday.get(table.id),
+      pendingAction: this.#layoutEdits.pendingAction(table.id),
       canSnoozeWarnings: this.canSnoozeWarnings,
       prefersReducedMotion: () => this.#prefersReducedMotion(),
       fireDue: (shown) => this.#fireDue(shown),
