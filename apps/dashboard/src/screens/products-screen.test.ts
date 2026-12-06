@@ -2997,7 +2997,9 @@ describe("menu-screen", () => {
       });
     }
     const coursesWindow = (el: ProductsScreen) =>
-      el.shadowRoot!.querySelector<HTMLElement & { open: boolean }>("[data-test=courses-dialog]")!;
+      el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-modal"]>(
+        "[data-test=courses-dialog]",
+      )!;
     const courseList = (el: ProductsScreen) =>
       el.shadowRoot!.querySelector<LitElement>("dashboard-course-list");
     const inList = (el: ProductsScreen, selector: string) =>
@@ -3084,7 +3086,7 @@ describe("menu-screen", () => {
         setLocale(locale);
         const el = await openCourses(courseApi());
 
-        const heading = (coursesWindow(el) as HTMLElement & { heading: string }).heading;
+        const { heading } = coursesWindow(el);
         expect(heading).toBe("Ordre dels plats");
         expect(courseBox(el).getAttribute("label")).toBe(heading);
       },
@@ -3093,7 +3095,7 @@ describe("menu-screen", () => {
     it("opens from Edit courses… holding the course list, headed Courses, with one Done button", async () => {
       const api = courseApi();
       const el = await openCourses(api);
-      const dialog = coursesWindow(el) as HTMLElement & { open: boolean; heading: string };
+      const dialog = coursesWindow(el);
       expect(dialog.open).toBe(true);
       expect(dialog.heading).toBe(t("kitchen.courses_title"));
       expect(courseList(el)!.closest("[data-test=courses-dialog]")).toBe(dialog);
@@ -3475,7 +3477,7 @@ describe("menu-screen", () => {
         // follows.
         await el.shadowRoot!.querySelector<CourseList>("dashboard-course-list")!.settled();
         await el.updateComplete;
-        await (coursesWindow(el) as unknown as LitElement).updateComplete;
+        await coursesWindow(el).updateComplete;
         emit(editor(el), "wt-create-related", { kind: "unit" });
         await el.updateComplete;
         const unitForm = el.shadowRoot!.querySelector("dashboard-unit-form")!;
