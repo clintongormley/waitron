@@ -393,6 +393,9 @@ export class PaymentsScreen extends LitElement {
 
   @property({ attribute: false }) simulatedCardPayments?: boolean;
 
+  /** Only a Prepare box offers the providers' test accounts, so only it draws their settings. */
+  @property({ attribute: false }) onboardingIntent?: "demo" | "prepare" | "live";
+
   @property({ attribute: false }) surface: "readers" | "checks" = "readers";
 
   /** This session may open Device profiles and change a profile's readers there. */
@@ -2607,12 +2610,16 @@ export class PaymentsScreen extends LitElement {
             </p>`
           : nothing
       }
-      <dashboard-payments-settings
-        .api=${this.api}
-        @payment-simulator-changed=${(event: CustomEvent<boolean>) => {
-          this.simulatedCardPayments = event.detail;
-        }}
-      ></dashboard-payments-settings>
+      ${
+        this.onboardingIntent === "prepare"
+          ? html`<dashboard-payments-settings
+              .api=${this.api}
+              @payment-simulator-changed=${(event: CustomEvent<boolean>) => {
+                this.simulatedCardPayments = event.detail;
+              }}
+            ></dashboard-payments-settings>`
+          : nothing
+      }
       ${errorText ? html`<p class="error" role="alert">${errorText}</p>` : nothing}
       ${this.#needsCardProvider() ? cardProviderNeeded() : this.#renderReaderTable(tools)}
       <dashboard-other-card-machines

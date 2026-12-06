@@ -62,6 +62,7 @@ describe("Card readers tools", () => {
       const { el } = await mountWidget<PaymentsScreen>("dashboard-payments-screen", {
         api: api(readers, { listPaymentProviders: vi.fn().mockResolvedValue(providers) }),
         panels: [],
+        onboardingIntent: "prepare",
       });
       await vi.waitFor(() =>
         expect(
@@ -99,6 +100,7 @@ describe("Card readers tools", () => {
           .mockResolvedValue([{ providerId: "acme", state: "not_connected" }]),
       }),
       panels: [],
+      onboardingIntent: "prepare",
     });
     const root = el.shadowRoot!;
     await vi.waitFor(() =>
@@ -391,6 +393,7 @@ it.each(["readers", "checks"] as const)(
       api: client,
       panels: [],
       surface,
+      onboardingIntent: "prepare",
     });
     const allowed = surface === "readers" ? readerReads : recoveryReads;
     const excluded = surface === "readers" ? recoveryReads : readerReads;
@@ -556,6 +559,7 @@ it.each([
         }),
       }),
       panels: [],
+      onboardingIntent: "prepare",
     });
     await vi.waitFor(() =>
       expect(el.shadowRoot!.querySelector("dashboard-payments-settings")).not.toBeNull(),
@@ -645,6 +649,7 @@ it("leaves the same section's gap between each heading and what is drawn above i
       getOtherCardMachines: vi.fn().mockResolvedValue({ otherCardMachines: [], revision: 0 }),
     }),
     panels: [],
+    onboardingIntent: "prepare",
   });
   const root = el.shadowRoot!;
   const inside = (host: string, selector: string) =>
@@ -678,6 +683,7 @@ it("puts the test-accounts box straight under the simulated banner, at the top o
       }),
     }),
     panels: [],
+    onboardingIntent: "prepare",
   });
   const root = el.shadowRoot!;
   await vi.waitFor(() => expect(root.querySelector("[data-test=simulator-banner]")).not.toBeNull());
@@ -688,3 +694,22 @@ it("puts the test-accounts box straight under the simulated banner, at the top o
     expect(settings.shadowRoot!.querySelector("h2")?.textContent).toBe("Settings"),
   );
 });
+
+it.each(["demo", "live", undefined] as const)(
+  "on a box set up for %s, draws no test-accounts box and never reads payment settings",
+  async (onboardingIntent) => {
+    const client = api([reader]);
+    const { el } = await mountWidget<PaymentsScreen>("dashboard-payments-screen", {
+      api: client,
+      panels: [],
+      onboardingIntent,
+    });
+    await vi.waitFor(() => expect(client.listReaders).toHaveBeenCalled());
+    await vi.mocked(client.listReaders).mock.results[0]!.value;
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    await el.updateComplete;
+    expect(el.shadowRoot!.querySelector("[data-test=readers-section]")).not.toBeNull();
+    expect(el.shadowRoot!.querySelector("dashboard-payments-settings")).toBeNull();
+    expect(client.getPaymentSettings).not.toHaveBeenCalled();
+  },
+);
