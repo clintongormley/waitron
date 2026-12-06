@@ -48,6 +48,20 @@ it("keeps new Till timers in the shared helpers", () => {
   ).toEqual([]);
 });
 
+// Weaker than its name: checks direct arrow callbacks with these method names in two files.
+// It misses aliases, renamed methods, indirect callbacks and copies elsewhere.
+it("keeps Setup handover and Connect retries in the shared clock", () => {
+  const directRetry =
+    /\bsetTimeout\s*\(\s*\(\s*\)\s*=>\s*void\s+this\.#(poll|takeFollowed|waitForHeld|readHeldCopy|waitForPlaced|read)\s*\(/g;
+  const copies = ["handover", "connect"].flatMap((screen) => {
+    const file = `apps/setup/src/screens/${screen}-screen.ts`;
+    return [...readFileSync(join(ROOT, file), "utf8").matchAll(directRetry)].map(
+      ([, method]) => `${file}: #${method}`,
+    );
+  });
+  expect(copies, "Use TickingClock for these Setup retries.").toEqual([]);
+});
+
 // Weaker than its name: counts literal setInterval calls in Dashboard app and module views.
 // It can match comments and misses aliases and recurring timeouts.
 it("keeps new Dashboard timers in the shared helpers", () => {

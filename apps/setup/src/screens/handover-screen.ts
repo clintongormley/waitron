@@ -424,7 +424,33 @@ export class SetupHandoverScreen extends LitElement {
     if (this.#checksMain) this.#startMainCheck();
   };
   #controller?: AbortController;
-  #timer?: ReturnType<typeof setTimeout>;
+  readonly #pollRetry = this.#retryClock();
+  // Signing in again while a copy is being placed can schedule a separate retry.
+  readonly #copyRetry = this.#retryClock();
+
+  #retryClock() {
+    let pending: (() => void) | undefined;
+    const clock = new TickingClock(this, 2000, undefined, {
+      startOnConnect: false,
+      onTick: () => {
+        const run = pending;
+        stop();
+        run?.();
+      },
+    });
+    const stop = () => {
+      clock.stop();
+      pending = undefined;
+    };
+    return {
+      schedule(run: () => void) {
+        stop();
+        pending = run;
+        clock.start();
+      },
+      stop,
+    };
+  }
   constructor() {
     super();
     new LocaleChangeController(this);
@@ -500,7 +526,8 @@ export class SetupHandoverScreen extends LitElement {
   }
   #restartPolling(): void {
     this.#controller?.abort();
-    clearTimeout(this.#timer);
+    this.#pollRetry.stop();
+    this.#copyRetry.stop();
     clearTimeout(this.#heldTimer);
     const controller = new AbortController();
     this.#controller = controller;
@@ -518,7 +545,8 @@ export class SetupHandoverScreen extends LitElement {
     this.#left = true;
     this.#stopAutofill();
     this.#controller?.abort();
-    clearTimeout(this.#timer);
+    this.#pollRetry.stop();
+    this.#copyRetry.stop();
     this.#mainCheckController?.abort();
     this.#mainCheckController = undefined;
     this.#silentTicker.stop();
@@ -559,7 +587,7 @@ export class SetupHandoverScreen extends LitElement {
       this.readFailed = true;
     }
     if (!controller.signal.aborted && !activated(this.status) && !closed(this.status)) {
-      this.#timer = setTimeout(() => void this.#poll(controller), 2000);
+      this.#pollRetry.schedule(() => void this.#poll(controller));
     }
   }
   #startMainCheck(): void {
@@ -1180,13 +1208,13 @@ export class SetupHandoverScreen extends LitElement {
       } else {
         this.actionError = t(refusal);
         this.heldWaiting = true;
-        this.#timer = setTimeout(() => void this.#waitForHeld(controller), 2000);
+        this.#copyRetry.schedule(() => void this.#waitForHeld(controller));
       }
       return;
     }
     if (controller.signal.aborted) return;
     if (answer.state === "catching-up") {
-      this.#timer = setTimeout(() => void this.#takeFollowed(controller), 2000);
+      this.#copyRetry.schedule(() => void this.#takeFollowed(controller));
       return;
     }
     clearTimeout(this.#heldTimer);
@@ -1223,7 +1251,7 @@ export class SetupHandoverScreen extends LitElement {
     } catch (cause) {
       if (controller.signal.aborted) return;
       if ((cause as { code?: unknown } | null)?.code === undefined) {
-        this.#timer = setTimeout(() => void this.#waitForHeld(controller), 2000);
+        this.#copyRetry.schedule(() => void this.#waitForHeld(controller));
         return;
       }
       this.heldWaiting = false;
@@ -1263,7 +1291,7 @@ export class SetupHandoverScreen extends LitElement {
       if ((cause as { code?: unknown } | null)?.code === undefined) {
         this.heldWaiting = true;
         this.busy = false;
-        this.#timer = setTimeout(() => void this.#readHeldCopy(controller), 2000);
+        this.#copyRetry.schedule(() => void this.#readHeldCopy(controller));
         return;
       }
       this.heldWaiting = this.busy = false;
@@ -1293,7 +1321,7 @@ export class SetupHandoverScreen extends LitElement {
         this.backupRestarting = this.followRestarting = this.restarting = this.busy = false;
         return;
       }
-      this.#timer = setTimeout(() => void this.#waitForPlaced(controller), 2000);
+      this.#pollRetry.schedule(() => void this.#waitForPlaced(controller));
     }
   }
   async #selectBackup(): Promise<void> {

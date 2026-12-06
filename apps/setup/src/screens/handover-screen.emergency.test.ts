@@ -2045,9 +2045,38 @@ it("Continue first brings the copy up to date, waits for the restart, then shows
   );
 });
 
+it("keeps the restart check pending when a new sign-in needs its own retry", async () => {
+  const { el, posts } = await mount({ held: true, takes: ["restarting", "catching-up"] });
+  await toMethods(el);
+  await edit(el, "handover-password", signIn.password);
+  // Seed the displayed preview so the sign-in is available during the restart.
+  Reflect.set(el, "copyPreview", preview);
+  vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "setInterval", "clearInterval"] });
+  q(el, "[data-test=sign-in-password]").click();
+  await vi.waitFor(() => {
+    expect(el.shadowRoot!.textContent).toContain(t("handover.emergency.followed_restarting"));
+    expect(previews(posts)).toBe(2);
+  });
+  await vi.advanceTimersByTimeAsync(0);
+  expect(vi.getTimerCount()).toBe(1);
+  await vi.advanceTimersByTimeAsync(2000);
+  await el.updateComplete;
+  expect(q(el, "[data-test=emergency-copy]")).not.toBeNull();
+  expect(vi.getTimerCount()).toBe(1);
+  expect(button(el, "sign-in-password").disabled).toBe(false);
+  q(el, "[data-test=sign-in-password]").click();
+  await vi.waitFor(() => expect(vi.getTimerCount()).toBe(3));
+  const reads = previews(posts);
+  await vi.advanceTimersByTimeAsync(2000);
+  expect(previews(posts)).toBe(reads + 1);
+  expect(followedTakes(posts)).toBe(3);
+});
+
 it("while the spare catches up the page waits and says so, then offers the copy this spare holds", async () => {
   const { el, posts } = await mount({ held: true, takes: ["catching-up"] });
-  vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "Date"] });
+  vi.useFakeTimers({
+    toFake: ["setTimeout", "clearTimeout", "setInterval", "clearInterval", "Date"],
+  });
   await check(el);
   await vi.waitFor(() => catchingUp(el));
   expect(followedTakes(posts)).toBe(1);
@@ -2062,13 +2091,13 @@ it("while the spare catches up the page waits and says so, then offers the copy 
   expect(q(el, "[data-test=emergency-held]")).not.toBeNull();
   expect(el.shadowRoot!.textContent).toContain(t("handover.emergency.still_catching_up"));
   expect(q(el, "[data-test=use-backup-file]")).toBeNull();
+  await vi.advanceTimersByTimeAsync(500);
   const taken = followedTakes(posts);
-  vi.useRealTimers();
   q(el, "[data-test=emergency-held]").click();
   await vi.waitFor(() =>
     expect(q(el, "[data-test=emergency-copy]").textContent).toContain(t("handover.emergency.copy")),
   );
-  await new Promise((resolve) => setTimeout(resolve, 2500));
+  await vi.advanceTimersByTimeAsync(2500);
   expect(followedTakes(posts)).toBe(taken);
   expect(step(el, "follow")).not.toBe("working");
   expect(Reflect.get(el, "following")).toBe(false);
@@ -2085,7 +2114,7 @@ it.each([
   "a refused take (%s) names its cause and, once the box answers again, offers the copy this spare holds",
   async (code, key) => {
     const { el, posts } = await mount({ held: true, takes: [code] });
-    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "setInterval", "clearInterval"] });
     await check(el);
     await vi.waitFor(() => expect(actions(el)).toContain(t(key)));
     expect(q(el, "[data-test=emergency-held]")).toBeNull();
@@ -2123,7 +2152,9 @@ it("from the press, waits visibly and offers the held copy at 60 seconds even wh
   let release!: () => void;
   const takeGate = new Promise<void>((resolve) => (release = resolve));
   const { el, posts } = await mount({ held: true, takes: ["catching-up"], takeGate });
-  vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "Date"] });
+  vi.useFakeTimers({
+    toFake: ["setTimeout", "clearTimeout", "setInterval", "clearInterval", "Date"],
+  });
   await check(el);
   await vi.waitFor(() => expect(followedTakes(posts)).toBe(1));
   await el.updateComplete;
@@ -2136,6 +2167,21 @@ it("from the press, waits visibly and offers the held copy at 60 seconds even wh
   expect(q(el, "[data-test=emergency-held]")).not.toBeNull();
   expect(followedTakes(posts)).toBe(1);
   release();
+  await vi.advanceTimersByTimeAsync(0);
+  await vi.advanceTimersByTimeAsync(1999);
+  expect(followedTakes(posts)).toBe(1);
+  await vi.advanceTimersByTimeAsync(1);
+  expect(followedTakes(posts)).toBe(2);
+});
+
+it("cancels a scheduled take when the page is left", async () => {
+  const { el, posts } = await mount({ held: true, takes: ["catching-up"] });
+  vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "setInterval", "clearInterval"] });
+  await check(el);
+  await vi.waitFor(() => expect(vi.getTimerCount()).toBe(2));
+  window.dispatchEvent(new PageTransitionEvent("pagehide"));
+  await vi.advanceTimersByTimeAsync(2000);
+  expect(followedTakes(posts)).toBe(1);
 });
 
 it.each(["en-GB", "es-ES"])(
@@ -2213,7 +2259,7 @@ it("pressing the held copy while the old process is still going down waits for t
     takes: ["handover.chain_broken"],
     lateRestart: true,
   });
-  vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+  vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "setInterval", "clearInterval"] });
   await check(el);
   await vi.waitFor(() => expect(actions(el)).toContain(t("handover.emergency.followed_failed")));
   await vi.advanceTimersByTimeAsync(2000);
@@ -2260,7 +2306,9 @@ it.each(["en-GB", "es-ES"])(
 
 it("a person only the up-to-date copy knows waits for it, with no held copy to offer", async () => {
   const { el, posts } = await mount({ held: true, unknownToHeld: true, takes: ["catching-up"] });
-  vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "Date"] });
+  vi.useFakeTimers({
+    toFake: ["setTimeout", "clearTimeout", "setInterval", "clearInterval", "Date"],
+  });
   await check(el);
   await vi.waitFor(() => catchingUp(el));
   await vi.advanceTimersByTimeAsync(62_000);
@@ -2326,7 +2374,9 @@ it("a backup placed earlier is shown without a take", async () => {
 
 it("while a newer copy catches up, an earlier followed copy is offered as held without calling it the joining copy", async () => {
   const { el } = await mount({ takes: ["catching-up"] });
-  vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "Date"] });
+  vi.useFakeTimers({
+    toFake: ["setTimeout", "clearTimeout", "setInterval", "clearInterval", "Date"],
+  });
   await check(el);
   await vi.waitFor(() => catchingUp(el));
   await vi.advanceTimersByTimeAsync(60_000);
@@ -2458,7 +2508,7 @@ it("a taken copy whose check is then refused says why and shows no copy", async 
 
 it("after a refused take, a declaration saved elsewhere meanwhile is resumed instead of offering the held copy", async () => {
   const { el } = await mount({ held: true, takes: ["handover.chain_broken"], later: ["declared"] });
-  vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+  vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "setInterval", "clearInterval"] });
   await check(el);
   await vi.waitFor(() => expect(actions(el)).toContain(t("handover.emergency.followed_failed")));
   await vi.advanceTimersByTimeAsync(6000);
@@ -2475,7 +2525,7 @@ it("after a refused take, a refused check once the box is back says why and stop
     takes: ["handover.chain_broken"],
     later: ["password.throttled"],
   });
-  vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+  vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "setInterval", "clearInterval"] });
   await check(el);
   await vi.waitFor(() => expect(actions(el)).toContain(t("handover.emergency.followed_failed")));
   await vi.advanceTimersByTimeAsync(6000);
@@ -4006,7 +4056,9 @@ it("a passkey answer the held copy did not know still signs in after catching up
     proof,
     takes: [...Array<string>(66).fill("catching-up"), "restarting"],
   });
-  vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "Date"] });
+  vi.useFakeTimers({
+    toFake: ["setTimeout", "clearTimeout", "setInterval", "clearInterval", "Date"],
+  });
   await choosePasskey(el);
   await vi.waitFor(() => catchingUp(el));
   // The held copy's answer goes on to 66 takes that wait while catching up, then the one caught up.
@@ -4031,7 +4083,9 @@ it("one passkey prompt covers a catch-up that lasts over 15 minutes with the pag
     proof,
     takes: [...Array<string>(4).fill("catching-up"), "restarting"],
   });
-  vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "Date"] });
+  vi.useFakeTimers({
+    toFake: ["setTimeout", "clearTimeout", "setInterval", "clearInterval", "Date"],
+  });
   await choosePasskey(el);
   await vi.waitFor(() => catchingUp(el));
   const started = Date.now();
@@ -4057,7 +4111,9 @@ it("a kept passkey answer the spare has forgotten by a later catch-up request sa
   proof.refusals = ["passkey.not_registered"];
   proof.unknownLapses = true;
   const { el, posts } = await mount({ proof, takes: ["catching-up", "restarting"] });
-  vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "Date"] });
+  vi.useFakeTimers({
+    toFake: ["setTimeout", "clearTimeout", "setInterval", "clearInterval", "Date"],
+  });
   await choosePasskey(el);
   await vi.waitFor(() => catchingUp(el));
   await vi.advanceTimersByTimeAsync(2000);
@@ -4080,7 +4136,7 @@ it("a passkey take the held copy refused, then sent to the held copy, keeps the 
   const proof = newProof();
   proof.refusals = ["passkey.not_registered"];
   const { el } = await mount({ proof, held: true, takes: ["handover.copy_predates_destination"] });
-  vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+  vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "setInterval", "clearInterval"] });
   await choosePasskey(el);
   await vi.waitFor(() =>
     expect(actions(el)).toContain(t("handover.emergency.followed_not_admitted")),

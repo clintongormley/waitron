@@ -318,7 +318,7 @@ describe("setup-connect-screen: waiting", () => {
   );
 
   it("keeps the time left moving while its reads fail", async () => {
-    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "performance"] });
+    vi.useFakeTimers({ toFake: ["setInterval", "clearInterval", "performance"] });
     const api = stubApi({ ...WAITING, timeLeftMs: 3 * 60_000 });
     const { el } = await mount(api, { handle: "h1" });
     expect(text(el, "[data-test=time-left]")).toBe("Time left: 3 min");
@@ -349,7 +349,7 @@ describe("setup-connect-screen: waiting", () => {
   });
 
   it("reads the join every 2 seconds while it waits, but never while its own start is still waiting", async () => {
-    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    vi.useFakeTimers({ toFake: ["setInterval", "clearInterval"] });
     const api = stubApi(WAITING);
     api.joinState
       .mockResolvedValueOnce(WAITING)
@@ -649,7 +649,7 @@ describe("setup-connect-screen: Join on the code", () => {
 
 describe("setup-connect-screen: added by the main box", () => {
   it("hands Finish joining to the shell by itself, once, however often the join is read", async () => {
-    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    vi.useFakeTimers({ toFake: ["setInterval", "clearInterval"] });
     const api = stubApi(WAITING);
     const { el } = await mount(api, { handle: "h1" });
     const finished = vi.fn();
@@ -673,7 +673,7 @@ describe("setup-connect-screen: added by the main box", () => {
   });
 
   it("does not hand it on again when a refusal comes back, but offers Try again, which does", async () => {
-    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    vi.useFakeTimers({ toFake: ["setInterval", "clearInterval"] });
     const { el, api } = await mount(stubApi(APPROVED), { handle: "h1" });
     const finished = vi.fn();
     el.addEventListener("join-finish-requested", finished);
@@ -1043,7 +1043,7 @@ describe("setup-connect-screen: nothing leaves the screen while a request is out
 
 describe("setup-connect-screen: an answer that arrives after the screen moved on", () => {
   it("shows the address field when its first read fails, and reads no more without a handle", async () => {
-    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    vi.useFakeTimers({ toFake: ["setInterval", "clearInterval"] });
     const api = stubApi();
     api.joinState.mockRejectedValue({ code: "server.internal" });
     const { el } = await mount(api);
@@ -1061,7 +1061,7 @@ describe("setup-connect-screen: an answer that arrives after the screen moved on
   ] as const)(
     "keeps the new code when a read sent before No and a new Join %s afterwards",
     async (_, settle) => {
-      vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+      vi.useFakeTimers({ toFake: ["setInterval", "clearInterval"] });
       const api = stubApi(WAITING);
       api.startJoin.mockResolvedValue({ ...STARTED, code: "105377", handle: "h2" });
       const { el } = await mount(api, { handle: "h1" });
