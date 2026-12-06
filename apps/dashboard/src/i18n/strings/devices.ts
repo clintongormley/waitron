@@ -172,7 +172,7 @@ export const catalanDevices = {
   "device_profiles.printer_default": "Predeterminada",
   "device_profiles.printer_make_default": "Fes-la predeterminada",
   "device_profiles.printer_jobs_hint":
-    "Marca què fa cada impressora per a aquest punt de venda. Si dues impressores fan la mateixa tasca, el punt de venda fa servir la marcada com a Predeterminada i ofereix l’altra.",
+    "Marca què fa cada impressora per a aquesta caixa. Si dues impressores fan la mateixa tasca, la caixa fa servir la marcada com a Predeterminada i ofereix l’altra.",
   "device_profiles.printer_invoice_only": "Només factures",
   "device_profiles.err_printer_default_not_listed":
     "La impressora predeterminada no està assignada a aquesta tasca.",

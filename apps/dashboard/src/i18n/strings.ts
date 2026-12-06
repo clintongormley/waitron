@@ -9070,7 +9070,7 @@ export const es: Record<StringKey, string> = {
   "device_profiles.printer_default": "Predeterminada",
   "device_profiles.printer_make_default": "Hacer predeterminada",
   "device_profiles.printer_jobs_hint":
-    "Marca qué hace cada impresora para este punto de venta. Si dos impresoras hacen la misma tarea, el punto de venta usa la marcada como Predeterminada y ofrece la otra.",
+    "Marca qué hace cada impresora para esta caja. Si dos impresoras hacen la misma tarea, la caja usa la marcada como Predeterminada y ofrece la otra.",
   "device_profiles.printer_invoice_only": "Solo facturas",
   "device_profiles.err_printer_default_not_listed":
     "La impresora predeterminada no está asignada a esta tarea.",

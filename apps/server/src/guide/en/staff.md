@@ -210,9 +210,9 @@ screen, choose its screen under **Station screens**. Open a marked tab to fix it
 then choose **Save**.
 
 In **Printers and card readers**, tick the jobs each printer can do for this profile. The first
-printer you tick for a job becomes its default. When several printers are ticked for a job, use
-**Make default** beside the printer you want the till to use. Select a column heading to sort
-the table. Choose card readers below it.
+usable printer you tick for a job becomes its default. When several printers are ticked, use
+**Make default** to choose which one tills use when they follow this profile. Select a column
+heading to sort the table. Choose card readers below it.
 
 To print station tickets, choose the printer in **Prep stations**.
 

@@ -1,8 +1,9 @@
 import { type TemplateResult, css, html, nothing } from "lit";
 import { repeat } from "lit/directives/repeat.js";
+import { createLabelComparator } from "@waitron/shared";
 import type { DataTableColumn } from "@waitron/ui/src/components/wt-data-table.js";
 import { printerLabel } from "../i18n/domain.js";
-import { t } from "../i18n/t.js";
+import { currentLocale, t } from "../i18n/t.js";
 import type { StringKey } from "../i18n/strings.js";
 import { renderSwitchGroup } from "./device-profile-switch-group.js";
 
@@ -247,6 +248,8 @@ export function renderDeviceProfilePrinterLists<L extends PrinterList>(
       <wt-spinner decorative size="sm"></wt-spinner> ${t("device_profiles.printers_loading")}
     </p>`;
   const title = t("nav.printers");
+  const compare = createLabelComparator(currentLocale());
+  const byName = rows.toSorted((a, b) => compare(a.name, b.name));
   const columns: DataTableColumn<PrinterAssignmentRow>[] = [
     {
       key: "name",
@@ -270,7 +273,7 @@ export function renderDeviceProfilePrinterLists<L extends PrinterList>(
               sortKey="name"
               .rowKey=${(printer: PrinterAssignmentRow) => printer.id}
               .rowCellParts=${() => "printer-job-cell"}
-              .rows=${rows}
+              .rows=${byName}
               .columns=${columns}
             ></wt-data-table>`
     }

@@ -5,11 +5,12 @@ Staff can assign printers to jobs and manage the defaults in one table. This sli
 ## Owner decisions on 6 December
 
 At 09:12 the owner chose “Automatic default (Recommended)” and “Drop the arrows (Recommended)”.
-The first assignment sets the default. Removing the default passes it to the first available
+The first usable assignment sets the default. Removing the default passes it to the first available
 assignment by name. At 09:14 the owner said, “For the printer order, in the table sort alphabetically
 by default (or by column name when chosen).” The dashboard uses the shared table’s sort controls.
 The watcher’s 09:45 note assigns the till picker order to A1889. These decisions supersede the
 initial sort and default rules below. The screen test checks the save payload and keyboard sorting.
+The watcher’s 11:01 note leaves defaults from older saves as stored until the assignment changes.
 
 ## Decisions before building
 

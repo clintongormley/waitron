@@ -3107,6 +3107,26 @@ describe("device-profiles-screen equipment defaults, drawers and card readers", 
     expect(savedExtras(api)).toMatchObject({ receiptPrinterDefaultId: "pr2" });
   });
 
+  it("sets the default when the first usable printer joins a switched-off assignment", async () => {
+    const { api, el } = await editListed(
+      { listPrinters: async () => [venuePrinters[0]!, { ...venuePrinters[1]!, active: false }] },
+      { ...listedProfile, receiptPrinterIds: ["pr2"], receiptPrinterDefaultId: null },
+    );
+    toggle(el, "receipt-printers-pr1", true);
+    await flush(el);
+    await save(el);
+    expect(savedExtras(api)).toMatchObject({ receiptPrinterDefaultId: "pr1" });
+  });
+
+  it("keeps Save quiet after undoing an added printer on a job with no default", async () => {
+    const { el } = await editListed();
+    toggle(el, "payment-slip-printers-pr1", true);
+    await flush(el);
+    toggle(el, "payment-slip-printers-pr1", false);
+    await flush(el);
+    await expectSaveQuiet(el);
+  });
+
   it("clears the default when no remaining assignment can be chosen", async () => {
     const { api, el } = await editListed({
       listPrinters: async () => [venuePrinters[0]!, { ...venuePrinters[1]!, active: false }],
@@ -3115,6 +3135,19 @@ describe("device-profiles-screen equipment defaults, drawers and card readers", 
     await flush(el);
     await save(el);
     expect(savedExtras(api)).toMatchObject({ receiptPrinterDefaultId: null });
+  });
+
+  it("keeps keyboard focus on the last job unticked when a switched-off printer disappears", async () => {
+    const { el } = await editListed({
+      listPrinters: async () => [venuePrinters[0]!, { ...venuePrinters[1]!, active: false }],
+    });
+    await selectProfileTab(el, "equipment");
+    const tick = profilePrinterControl<HTMLInputElement>(el, "receipt-printers-pr2")!;
+    const root = profilePrinterTable(el)!.shadowRoot!;
+    tick.focus();
+    await userEvent.keyboard(" ");
+    expect(tick.isConnected).toBe(false);
+    expect(root.activeElement).toBe(root.querySelector("[data-sort=receiptPrinterIds]"));
   });
 
   it("lets staff remove a saved drawer assignment from a printer without a drawer", async () => {
@@ -3337,7 +3370,10 @@ describe("device-profiles-screen equipment defaults, drawers and card readers", 
     };
     const withOffices = { listPagePrinters: vi.fn().mockResolvedValue(offices) };
     it("sorts the printer table by name or by the selected job without changing the draft", async () => {
-      const { el } = await editListed(withOffices, invoiceProfile);
+      const { el } = await editListed(
+        { ...withOffices, listPrinters: async () => [...venuePrinters].reverse() },
+        { ...invoiceProfile, invoicePrinterIds: ["pr3", "pr2"], invoicePrinterDefaultId: "pr3" },
+      );
       await selectProfileTab(el, "equipment");
       const root = profilePrinterTable(el)!.shadowRoot!;
       const rowKeys = () =>
@@ -3346,14 +3382,14 @@ describe("device-profiles-screen equipment defaults, drawers and card readers", 
       const invoices = root.querySelector<HTMLButtonElement>("[data-sort=invoicePrinterIds]")!;
       invoices.focus();
       await userEvent.keyboard("{Enter}");
-      expect(rowKeys().slice(0, 2).sort()).toEqual(["pg3", "pr2"]);
+      expect(rowKeys().slice(0, 2)).toEqual(["pr2", "pr3"]);
       expect(invoices.closest("th")?.getAttribute("aria-sort")).toBe("ascending");
       expect(root.activeElement).toBe(invoices);
       await expectSaveQuiet(el);
 
       const counter = profilePrinterControl<HTMLInputElement>(el, "invoice-printers-pr1")!;
       await userEvent.click(counter);
-      expect(rowKeys().slice(0, 3).sort()).toEqual(["pg3", "pr1", "pr2"]);
+      expect(rowKeys().slice(0, 3)).toEqual(["pr1", "pr2", "pr3"]);
       expect(root.activeElement).toBe(counter);
     });
 

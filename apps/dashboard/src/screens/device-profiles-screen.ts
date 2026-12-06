@@ -1700,14 +1700,16 @@ export class DeviceProfilesScreen extends LitElement {
       checkbox.checked,
     );
     const currentDefault = this.draftPrinterLists[list.defaultKey];
+    const assigned = visible.filter((printer) => listed.includes(printer.id));
+    const available = assigned.filter((printer) => availableForPrinterJob(printer, list.key));
     const needsDefault =
-      currentDefault === null ? listed.length === 1 : !listed.includes(currentDefault);
+      currentDefault === null
+        ? available.length === 1 &&
+          assigned.length === listed.length &&
+          !sameOrderedIds(listed, this.#loaded?.[list.key] ?? [])
+        : !listed.includes(currentDefault);
     const defaultId = needsDefault
-      ? (visible
-          .filter(
-            (printer) => listed.includes(printer.id) && availableForPrinterJob(printer, list.key),
-          )
-          .sort((a, b) => compareLabels(a.name, b.name, currentLocale()))[0]?.id ?? null)
+      ? (available.sort((a, b) => compareLabels(a.name, b.name, currentLocale()))[0]?.id ?? null)
       : currentDefault;
     this.draftPrinterLists = {
       ...this.draftPrinterLists,
@@ -1722,9 +1724,13 @@ export class DeviceProfilesScreen extends LitElement {
     if (wasFocused) {
       await this.updateComplete;
       await (root.host as WtDataTable<PrinterAssignmentRow>).updateComplete;
-      // When sorting moves the row, the browser can drop its focused checkbox.
-      if (checkbox.isConnected && this.ownerDocument.activeElement === this.ownerDocument.body)
-        checkbox.focus();
+      // The focused tick can move or disappear when an assignment changes.
+      if (this.ownerDocument.activeElement === this.ownerDocument.body) {
+        const jobHeading = root.host.isConnected
+          ? root.querySelector<HTMLElement>(`[data-sort=${list.key}]`)
+          : this.renderRoot.querySelector<HTMLElement>("[data-test=profile-save]");
+        (checkbox.isConnected ? checkbox : jobHeading)?.focus();
+      }
     }
   }
 
