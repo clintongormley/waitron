@@ -9416,4 +9416,10 @@ A manager's day editor is the same in both apps: a full-screen panel whose Back 
 opened from (**To approve**, or **Hours** on the dashboard's page for a chosen person), the day's
 shifts with **Add a break** inside a shift and **Add a shift** below them, the worked total,
 **Why**, and **Save and send to** the worker. On a change nobody asked for, a shift that starts
-that day with no clock-out shows an empty **Clocked out** time; left empty, no clock-out is sent.
+that day with no clock-out shows an empty **Clocked out** time beside that shift's date; left
+empty, no clock-out is sent. The worked total shows only once every time is filled. A changed
+time's note names Waitron's time and the worker's ("Marta asked for 18:30."); in a dispute it names
+both versions ("You proposed 19:00 · Marta says 20:00."). On the dashboard the form and Save sit in
+one column centred under the title; the till keeps its own layout. The dashboard's **To approve**
+cards and **Details** history write dates and times as the **Hours** page does ("Wed 2 Dec, 09:00",
+recorded "Today 20:00"), and each history line names its clock time.

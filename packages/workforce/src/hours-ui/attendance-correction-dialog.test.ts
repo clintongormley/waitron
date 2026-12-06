@@ -10,6 +10,7 @@ import { dayRequest, hoursDay, hoursView } from "../../test/hours-view-fixtures.
 import type { AttendanceChange } from "../attendance-contract.js";
 import type { AttendanceCorrectionDialog } from "./attendance-correction-dialog.js";
 import "./attendance-correction-dialog.js";
+import { hoursViewEnglish, hoursViewSpanish } from "./strings.js";
 
 afterEach(cleanup);
 const original: AttendanceChange = {
@@ -95,10 +96,8 @@ it("keeps an added break inside its shift and dates a new overnight shift before
   await addBreak.click();
   await addBreak.click();
   await shift(1).getByRole("button", { name: "Remove added break" }).last().click();
-  const text = page.elementLocator(el);
-  await expect
-    .element(text.getByText("Fill in the times to see the new total.").first())
-    .toBeVisible();
+  expect(el.shadowRoot!.querySelector(".time-note")?.textContent ?? "").not.toContain("Worked");
+  expect(el.shadowRoot!.querySelector(".spoken-total")!.textContent).toBe("");
   const edit = async (control: string, value: string) => {
     field(el, control).dispatchEvent(
       new CustomEvent("wt-change", { detail: { value }, bubbles: true }),
@@ -172,6 +171,102 @@ it.each(["worker_request", "manager_proposal"] as const)(
     expect(sent.map((event) => event.detail.changes)).toEqual([[change]]);
   },
 );
+
+describe("a dispute's note names both versions", () => {
+  const proposal = (workerAt: string) =>
+    dayRequest({
+      direction: "manager_proposal",
+      status: "disputed",
+      changes: [
+        { target: { entryId: "time-3" }, at: "2026-01-05T18:00:00.000Z", offsetMinutes: 60 },
+      ],
+      workerVersion: {
+        changes: [{ target: { entryId: "time-3" }, at: workerAt, offsetMinutes: 60 }],
+      },
+    });
+  const note = (el: AttendanceCorrectionDialog) =>
+    el
+      .shadowRoot!.querySelector("[data-requested-time] .time-note")!
+      .textContent!.replace(/\s+/g, " ");
+
+  it.each([
+    ["en-GB", hoursViewEnglish],
+    ["es-ES", hoursViewSpanish],
+  ] as const)(
+    "in %s, says what the manager proposed and what the worker says",
+    async (locale, words) => {
+      const { el } = await mount({
+        locale,
+        managerDay: {
+          name: "Javier",
+          view: dayWithShifts(),
+          item: proposal("2026-01-05T17:00:00.000Z"),
+        },
+      });
+      const proposed = words["hours.you_proposed"].replace("{time}", "19:00");
+      const says = words["hours.worker_says"]
+        .replace("{displayName}", "Javier")
+        .replace("{time}", "18:00");
+      expect(note(el).trim()).toMatch(
+        new RegExp(`^${proposed} · ${says} ${words["hours.worked_would_be"].split("{time}")[0]}`),
+      );
+    },
+  );
+
+  it("keeps Waitron's time when the worker says another", async () => {
+    const { el } = await mount({
+      managerDay: {
+        name: "Javier",
+        view: dayWithShifts(),
+        item: proposal("2026-01-05T17:30:00.000Z"),
+      },
+    });
+    expect(note(el)).toContain("Waitron: 18:00 · You proposed 19:00 · Javier says 18:30.");
+  });
+});
+
+it("marks a blank added shift's empty fields and sends nothing when Save is pressed", async () => {
+  const { el } = await mount({ managerDay: { name: "Javier", view: dayWithShifts() } });
+  const sent = watch(el);
+  await page.getByRole("button", { name: "Add a shift" }).click();
+  expect(save(el).hasAttribute("disabled")).toBe(false);
+  await userEvent.click(save(el));
+  const error = (name: string) =>
+    (field(el, name) as HTMLElementTagNameMap["wt-input" | "wt-textarea"]).error;
+  expect([error("attendanceTime4"), error("attendanceTime5"), error("attendanceReason")]).toEqual([
+    hoursViewEnglish["attendance.time_required"],
+    hoursViewEnglish["attendance.time_required"],
+    hoursViewEnglish["attendance.reason_required"],
+  ]);
+  expect([error("attendanceDate4"), error("attendanceDate5")]).toEqual(["", ""]);
+  expect(el.shadowRoot!.textContent).not.toContain("Worked would be");
+  expect(sent).toEqual([]);
+});
+
+it.each([
+  [true, "centres"],
+  [false, "keeps the till's"],
+])("at 1440 px wide, dashboard=%s %s form and Save column", async (dashboard) => {
+  const previous = { width: window.innerWidth, height: window.innerHeight };
+  await page.viewport(1440, 900);
+  try {
+    const { el } = await mount({
+      dashboard,
+      managerDay: { name: "Javier", view: dayWithShifts() },
+    });
+    const fields = el.shadowRoot!.querySelector(".manager-fields")!.getBoundingClientRect();
+    const saveBox = save(el).getBoundingClientRect();
+    const middle = (box: DOMRect) => box.left + box.width / 2;
+    if (dashboard) {
+      expect(Math.abs(middle(fields) - window.innerWidth / 2)).toBeLessThan(2);
+      expect(Math.abs(middle(saveBox) - middle(fields))).toBeLessThan(2);
+    } else {
+      expect(fields.left).toBeLessThan(2);
+    }
+  } finally {
+    await page.viewport(previous.width, previous.height);
+  }
+});
 
 it("shows separate break choices and sends only the selected correction from a full day", async () => {
   const day = dayWithShifts();
@@ -291,6 +386,10 @@ describe("a manager's direct edit of an unfinished shift", () => {
     expect((field(el, "attendanceTime1") as HTMLElementTagNameMap["wt-input"]).label).toBe(
       "Clocked out",
     );
+    const date = () => (field(el, "attendanceDate1") as HTMLElementTagNameMap["wt-input"]).value;
+    expect(date()).toBe("2026-01-05");
+    await fill(el, "attendanceTime1", "01:30");
+    expect(date()).toBe("2026-01-06");
     const sent = watch(el);
     await fill(el, "attendanceTime1", "17:00");
     await fill(el, "attendanceReason", "Forgot to clock out");

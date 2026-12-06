@@ -814,13 +814,25 @@ export class AttendanceCorrectionsScreen extends LitElement {
   #retryCommand(): void {
     if (this.retry && this.#pending) void this.#send(this.#pending, true);
   }
-  #history(entry: Entry) {
-    const timeZone = this.mode === "hours" ? this.view?.timeZone : undefined;
+  #history(entry: Entry, view: AttendanceDayView) {
+    const byId = new Map<string, Entry>(
+      [
+        ...view.record.entries.map(({ entry }) => entry),
+        ...view.items.flatMap(({ history }) => history),
+      ].map((entry) => [entry.entryId, entry]),
+    );
+    let corrected = entry;
+    while (!corrected.extension?.missingEntryKind && corrected.correctsEntryId) {
+      const next = byId.get(corrected.correctsEntryId);
+      if (!next) break;
+      corrected = next;
+    }
     return managerAttendanceHistory(
       entry,
       (id) => this.#person(id),
-      timeZone,
+      view.timeZone,
       this.periodFrom?.start,
+      corrected.extension?.missingEntryKind ?? corrected.entryKind,
     );
   }
   override render() {
@@ -884,7 +896,7 @@ export class AttendanceCorrectionsScreen extends LitElement {
               html`<article>
                 <p>
                   <strong>${this.#person(item.personId)}</strong> ·
-                  ${item.date ?? wallClock(item.changes[0]!.at, item.changes[0]!.offsetMinutes).date}
+                  ${hoursDate(item.date ?? wallClock(item.changes[0]!.at, item.changes[0]!.offsetMinutes).date, this.periodFrom?.start)}
                 </p>
                 <p>${item.reason}</p>
                 ${item.status === "disputed" ? renderDisputeComparison(item, item.date ?? wallClock(item.changes[0]!.at, item.changes[0]!.offsetMinutes).date) : nothing}
@@ -914,11 +926,11 @@ export class AttendanceCorrectionsScreen extends LitElement {
           ? html`<section data-day>
               <h2>
                 ${this.#person(this.view.personId)} ·
-                ${this.mode === "hours" ? hoursDate(this.view.date, this.periodFrom?.start) : this.view.date}
+                ${hoursDate(this.view.date, this.periodFrom?.start)}
               </h2>
               ${this.view.record.entries.length === 0 ? html`<p>${t("attendance.no_times")}</p>` : nothing}
               <ul>
-                ${this.view.record.entries.map((projected) => html`${this.#history(projected.entry)}${projected.effective && projected.author.kind === "automatic" ? html`<li>${t("attendance.automatic_counted")}</li>` : nothing}${projected.confirmedByWorker ? html`<li>${t("attendance.confirmed_by_worker")}</li>` : nothing}${projected.selfApproved ? html`<li>${t("attendance.self_approved")}</li>` : nothing}`)}
+                ${this.view.record.entries.map((projected) => html`${this.#history(projected.entry, this.view!)}${projected.effective && projected.author.kind === "automatic" ? html`<li>${t("attendance.automatic_counted")}</li>` : nothing}${projected.confirmedByWorker ? html`<li>${t("attendance.confirmed_by_worker")}</li>` : nothing}${projected.selfApproved ? html`<li>${t("attendance.self_approved")}</li>` : nothing}`)}
               </ul>
               ${this.view.items.map(
                 (item) =>
@@ -926,7 +938,7 @@ export class AttendanceCorrectionsScreen extends LitElement {
                     <p>${statusLabel(item.status)}</p>
                     <p>${item.reason}</p>
                     <ul>
-                      ${item.history.map((entry) => this.#history(entry))}
+                      ${item.history.map((entry) => this.#history(entry, this.view!))}
                     </ul>
                   </article>`,
               )}

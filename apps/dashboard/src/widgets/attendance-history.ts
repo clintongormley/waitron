@@ -46,8 +46,9 @@ export function attendanceStatus(status: CorrectionItem["status"]): string {
 export function managerAttendanceHistory(
   entry: AttendancePrompt["history"][number],
   person: (id: string) => string,
-  timeZone?: string,
-  periodStart?: string,
+  timeZone: string,
+  periodStart: string | undefined,
+  kind: string,
 ) {
   const author = entry.extension?.authorKind ?? "worker";
   const label =
@@ -56,13 +57,8 @@ export function managerAttendanceHistory(
       : entry.entryKind === "correction"
         ? t("attendance.proposed")
         : t("attendance.original");
-  const kind = entry.extension?.missingEntryKind ?? entry.entryKind;
-  const time = timeZone
-    ? hoursTime(entry.eventAt, entry.offsetMinutes, timeZone, undefined, periodStart)
-    : storedAttendanceTime(entry.eventAt, entry.offsetMinutes);
-  const recordedAt = timeZone
-    ? formatRecentMinute(entry.recordedAt, currentLocale(), { timeZone })
-    : entry.recordedAt;
+  const time = hoursTime(entry.eventAt, entry.offsetMinutes, timeZone, undefined, periodStart);
+  const recordedAt = formatRecentMinute(entry.recordedAt, currentLocale(), { timeZone });
   return html`<li>
     <span data-entry-kind
       >${kind === "in" || kind === "out" || kind === "break_start" || kind === "break_end" ? t(`clock.${kind}`) : nothing}</span

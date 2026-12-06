@@ -11,6 +11,7 @@ import type { LitElement } from "lit";
 import { cleanupWidgets, mountWidget, streamsOver } from "../widgets/test-helpers.js";
 import { currentLocale, setLocale } from "../i18n/t.js";
 import "./attendance-corrections-screen.js";
+import { hoursDate } from "../hours-format.js";
 
 const item: CorrectionItem = {
   id: "request-1",
@@ -275,7 +276,9 @@ async function change(root: ParentNode, name: string, value: string) {
 async function details(root: ParentNode) {
   await expect.poll(() => root.querySelector("[data-detail]")).not.toBeNull();
   await click(root, "[data-detail]");
-  await expect.poll(() => root.querySelector("[data-day]")?.textContent).toContain("2026-10-14");
+  await expect
+    .poll(() => root.querySelector("[data-day]")?.textContent)
+    .toContain(hoursDate("2026-10-14"));
 }
 
 it.each(["current", "changed"] as const)(
@@ -420,10 +423,18 @@ describe("dashboard attendance corrections", () => {
     expect(m.root.textContent).toContain("Asked to change");
     expect(m.root.textContent).toContain("Finished days");
     expect(m.root.textContent).toContain("Disputed");
+    expect(m.root.querySelector("article")!.textContent!.replace(/\s+/g, " ")).toContain(
+      "Ana Worker · Wed 14 Oct",
+    );
     await details(m.root);
-    expect(m.root.querySelector("[data-entry-kind]")?.textContent).toBe("Clock out");
-    expect(m.root.textContent).toContain("2026-10-14 18:00 +02:00");
-    expect(m.root.textContent).toContain("2026-10-14 18:30 +02:00");
+    expect(
+      [...m.root.querySelectorAll("[data-entry-kind]")].map((kind) => kind.textContent),
+    ).toEqual(["Clock out", "Clock out"]);
+    const text = m.root.querySelector("[data-day]")!.textContent!.replace(/\s+/g, " ");
+    expect(text).toContain("Clock out · Original time: Wed 14 Oct, 18:00");
+    expect(text).toContain("Clock out · Proposed time: Wed 14 Oct, 18:30");
+    expect(text).toContain("Recorded: 15 Oct 06:00");
+    expect(text).not.toMatch(/\+02:00|T\d\d:/);
     expect(m.root.textContent).toContain("Closed the shop late");
     expect(m.root.textContent).toContain("already counts");
     expect(m.reads.every((read) => read.passive === "1")).toBe(true);
@@ -1057,7 +1068,7 @@ it("a busy write rejects double clicks and departed controls cannot start anothe
   expect(m.commands).toHaveLength(1);
   late.resolve({ commandId: m.commands[0]!.commandId, entryIds: ["one"], replayed: false });
 });
-it("shows recorded negative offsets, automatic authors, worker acknowledgment and stored self-approval", async () => {
+it("shows a negative offset's recorded wall time, automatic authors, worker acknowledgment and stored self-approval", async () => {
   const m = await mount();
   const automatic = {
     ...day.record.entries[0]!,
@@ -1101,7 +1112,7 @@ it("shows recorded negative offsets, automatic authors, worker acknowledgment an
   };
   await details(m.root);
   const text = m.root.querySelector("[data-day]")!.textContent!;
-  expect(text).toContain("2026-10-14 12:00 -04:00");
+  expect(text).toContain("Wed 14 Oct, 12:00");
   expect(text).toContain("Automatic");
   expect(text).toContain("Confirmed by the worker");
   expect(text).toContain("Self-approved by an admin");
@@ -1115,7 +1126,7 @@ it("a replaced automatic finish remains visible as history but is not described 
     record: { ...m.data.day.record, entries: [{ ...day.record.entries[0]!, effective: false }] },
   };
   await details(m.root);
-  expect(m.root.querySelector("[data-day]")!.textContent).toContain("2026-10-14 18:00 +02:00");
+  expect(m.root.querySelector("[data-day]")!.textContent).toContain("Wed 14 Oct, 18:00");
   expect(m.root.querySelector("[data-day]")!.textContent).not.toContain("already counts");
 });
 it("the proposal's own recovery controls check a lost command before explicitly resending the same body", async () => {

@@ -2,7 +2,6 @@ import type { CorrectionItem } from "../attendance-contract.js";
 
 export const hoursViewEnglish = {
   "hours.worked_would_be": "Worked would be {time}.",
-  "hours.worked_total_pending": "Fill in the times to see the new total.",
   "hours.worked_total_invalid": "Fix the times to see the new total.",
   "hours.why": "Why",
   "hours.which_time": "Which time",
@@ -12,6 +11,8 @@ export const hoursViewEnglish = {
   "hours.save_to_worker": "Save and send to {name}",
   "hours.right_time": "The right time",
   "hours.requested_time": "{displayName} asked for {time}.",
+  "hours.you_proposed": "You proposed {time}",
+  "hours.worker_says": "{displayName} says {time}.",
   "hours.remove_shift": "Remove added shift",
   "hours.remove_break": "Remove added break",
   "hours.recorded_time": "Waitron: {time}",
@@ -146,7 +147,6 @@ export const hoursViewEnglish = {
 
 export const hoursViewSpanish: Record<keyof typeof hoursViewEnglish, string> = {
   "hours.worked_would_be": "El tiempo trabajado sería de {time}.",
-  "hours.worked_total_pending": "Introduce las horas para ver el nuevo total.",
   "hours.worked_total_invalid": "Corrige las horas para ver el nuevo total.",
   "hours.why": "Motivo",
   "hours.which_time": "Qué fichaje",
@@ -156,6 +156,8 @@ export const hoursViewSpanish: Record<keyof typeof hoursViewEnglish, string> = {
   "hours.save_to_worker": "Guardar y enviar a {name}",
   "hours.right_time": "Hora correcta",
   "hours.requested_time": "{displayName} pidió las {time}.",
+  "hours.you_proposed": "Propusiste las {time}",
+  "hours.worker_says": "{displayName} indica las {time}.",
   "hours.remove_shift": "Quitar el turno añadido",
   "hours.remove_break": "Quitar el descanso añadido",
   "hours.recorded_time": "Waitron: {time}",

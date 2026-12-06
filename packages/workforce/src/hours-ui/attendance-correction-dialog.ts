@@ -125,8 +125,11 @@ export class AttendanceCorrectionDialog extends LitElement {
       this.#zone = this.timeZone;
       this.draft = {
         rows: this.managerDay
-          ? managerDayRows(this.managerDay).map(({ change, kind, shift, optional }) => ({
-              ...timeDraft(change),
+          ? managerDayRows(this.managerDay).map(({ change, kind, shift, optional }, _, rows) => ({
+              ...timeDraft(
+                change,
+                optional && wallTime(rows.find((row) => row.shift === shift)!.change).slice(0, 10),
+              ),
               kind,
               shift,
               ...(optional && { optional }),
@@ -568,15 +571,10 @@ export class AttendanceCorrectionDialog extends LitElement {
       manager && all && !timesInvalid && !shiftStillOpen
         ? previewDayMinutes(manager.view, all)
         : undefined;
-    const pendingTotal = shiftStillOpen
-      ? ""
-      : all
-        ? this.#feedback.attempted
-          ? this.#t("hours.worked_total_invalid")
-          : ""
-        : errors.rows.some(({ offset }) => offset)
-          ? ""
-          : this.#t("hours.worked_total_pending");
+    const pendingTotal =
+      !shiftStillOpen && all && this.#feedback.attempted
+        ? this.#t("hours.worked_total_invalid")
+        : "";
     const worked =
       manager && (minutes !== undefined || pendingTotal)
         ? html` <span aria-hidden="true"

@@ -130,21 +130,32 @@ export function managerDayField(
       wall.slice(11, 16) + dayOffsetSuffix(wall.slice(0, 10), shiftDate).replace(" ", "\u00a0")
     );
   };
+  const dispute = day.item?.direction === "manager_proposal";
+  const sameTarget = (changes: AttendanceChange[]) =>
+    changes.filter((change) => key(change.target) === key(target));
+  const proposal =
+    dispute &&
+    ("entryId" in target
+      ? sameTarget(day.item!.changes)[0]
+      : request && sameTarget(day.item!.changes)[sameTarget(requested(day)).indexOf(request)]);
   const recordedTime = previous && display(previous.eventAt, previous.offsetMinutes);
   const recordedWall = previous && storedAttendanceTime(previous.eventAt, previous.offsetMinutes);
   const before =
-    recordedTime && (request || recordedWall?.slice(0, 16) !== `${date} ${time}`)
+    recordedTime && ((request && !dispute) || recordedWall?.slice(0, 16) !== `${date} ${time}`)
       ? t(locale, "hours.recorded_time", { time: recordedTime })
       : "";
+  const proposed =
+    proposal &&
+    t(locale, "hours.you_proposed", { time: display(proposal.at, proposal.offsetMinutes) });
   const asked =
     request &&
-    t(locale, "hours.requested_time", {
+    t(locale, dispute ? "hours.worker_says" : "hours.requested_time", {
       displayName: day.name,
       time: display(request.at, request.offsetMinutes),
     });
   return {
     label: kind ? t(locale, `hours.entry_${kind}`) : t(locale, "attendance.time"),
-    notes: [before, asked].filter(Boolean).join(" · "),
+    notes: [before, proposed, asked].filter(Boolean).join(" · "),
     requested: !!request,
   };
 }
