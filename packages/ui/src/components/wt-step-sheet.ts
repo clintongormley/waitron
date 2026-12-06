@@ -2,7 +2,7 @@ import { LitElement, css, html, nothing, type PropertyValues } from "lit";
 import { customElement, property, query } from "lit/decorators.js";
 import { baseStyles } from "../base-styles.js";
 import { Gestures } from "../gestures.js";
-import { drawnElements, isTabbable, tabbables } from "../tabbable.js";
+import { deepActiveElement, drawnElements, isTabbable, tabbables } from "../tabbable.js";
 import "./wt-icon.js";
 import "./wt-dialog.js";
 import type { WtDialog } from "./wt-dialog.js";
@@ -359,7 +359,8 @@ export class WtStepSheet extends LitElement {
     }
     if (!actions) {
       if (this.layer.matches(":popover-open")) return;
-      this.#opener = deepActiveElement();
+      const active = deepActiveElement();
+      this.#opener = active instanceof HTMLElement ? active : null;
       this.#menu =
         this.anchor?.shadowRoot?.querySelector<HTMLElement>("[popover]:popover-open") ?? null;
       this.toggleAttribute("data-over-menu", this.#menu !== null);
@@ -638,12 +639,6 @@ async function drawn(elements: Element[]): Promise<void> {
   await drawn(
     updating.flatMap((element) => (element.shadowRoot ? [...element.shadowRoot.children] : [])),
   );
-}
-
-function deepActiveElement(): HTMLElement | null {
-  let active = document.activeElement;
-  while (active?.shadowRoot?.activeElement) active = active.shadowRoot.activeElement;
-  return active instanceof HTMLElement ? active : null;
 }
 
 declare global {
