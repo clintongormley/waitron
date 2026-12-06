@@ -1,9 +1,10 @@
 import { afterEach, beforeEach, expect, it } from "vitest";
-import { page, userEvent } from "vitest/browser";
+import { userEvent } from "vitest/browser";
 import { cleanupWidgets, mountWidget } from "./test-helpers.js";
 import { setLocale, t } from "../i18n/t.js";
 import "./party-guests-dialog.js";
 import type { PartyGuestsDetail, TillPartyGuestsDialog } from "./party-guests-dialog.js";
+import { countButton, countShown, countStepper, enterCount } from "./count-row.test-helpers.js";
 
 afterEach(cleanupWidgets);
 beforeEach(() => setLocale("en"));
@@ -31,9 +32,7 @@ async function saveState(el: TillPartyGuestsDialog) {
 const quiet = { variant: "secondary", disabled: true, innerDisabled: true };
 const ready = { variant: "primary", disabled: false, innerDisabled: false };
 async function type(el: TillPartyGuestsDialog, value: string) {
-  const field = el.shadowRoot!.querySelector("wt-input")!;
-  await field.updateComplete;
-  await userEvent.fill(page.elementLocator(field.shadowRoot!.querySelector("input")!), value);
+  await enterCount(el.shadowRoot!.querySelector("wt-count-row")!, value);
   await el.updateComplete;
 }
 function confirmations(el: TillPartyGuestsDialog) {
@@ -72,15 +71,16 @@ it("a press that reaches Save's handler on an untouched count sends nothing and 
   saveButton(el).click();
   await el.updateComplete;
   expect(counted).toEqual([]);
-  expect(el.shadowRoot!.querySelector("wt-input")!.error).toBe("");
+  expect(el.shadowRoot!.querySelector("wt-count-row")!.error).toBe("");
 });
 
-it("Enter in the field on an untouched count sends nothing", async () => {
+it("Enter on the row's buttons on an untouched count sends nothing", async () => {
   const el = await mount({ value: "2", savedValue: "2" });
   const counted = confirmations(el);
-  el.shadowRoot!.querySelector("wt-input")!
-    .shadowRoot!.querySelector("input")!
-    .dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true, composed: true }));
+  const row = el.shadowRoot!.querySelector("wt-count-row")!;
+  await countStepper(row).updateComplete;
+  countButton(row, 1).focus();
+  await userEvent.keyboard("{Enter}");
   await el.updateComplete;
   expect(counted).toEqual([]);
 });
@@ -110,9 +110,10 @@ it("when the stored count changes elsewhere, an untouched field follows it and S
   const el = await mount({ value: "3", savedValue: "3" });
   el.savedValue = "6";
   expect(await saveState(el)).toEqual(quiet);
-  const input = el.shadowRoot!.querySelector("wt-input")!.shadowRoot!.querySelector("input")!;
+  const row = el.shadowRoot!.querySelector("wt-count-row")!;
+  await countStepper(row).updateComplete;
   expect(el.value).toBe("6");
-  expect(input.value).toBe("6");
+  expect(countShown(row)).toBe("6");
   await type(el, "4");
   expect(await saveState(el)).toEqual(ready);
   await type(el, "3");

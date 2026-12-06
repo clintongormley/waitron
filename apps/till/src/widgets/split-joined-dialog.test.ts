@@ -6,6 +6,7 @@ import { codeMessage } from "../i18n/codes.js";
 import type { TableParty, TableState, TableToday } from "../api/floor-api.js";
 import { groupSplitOf } from "../state/floor-today.js";
 import "./split-joined-dialog.js";
+import { countShown, offerCount, stepCountTo } from "./count-row.test-helpers.js";
 import type { SplitJoinedDetail, TillSplitJoinedDialog } from "./split-joined-dialog.js";
 
 afterEach(cleanupWidgets);
@@ -95,7 +96,7 @@ async function mount(props: Partial<TillSplitJoinedDialog> = {}): Promise<TillSp
 const pick = (el: TillSplitJoinedDialog) =>
   el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-combobox"]>("[name=split-off]")!;
 const seatsField = (el: TillSplitJoinedDialog) =>
-  el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-number-stepper"]>("[name=seats]");
+  el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-count-row"]>("wt-count-row[name=seats]");
 const action = (el: TillSplitJoinedDialog) =>
   el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-button"]>("[data-split-action]")!;
 const cancelButton = (el: TillSplitJoinedDialog) =>
@@ -109,10 +110,13 @@ async function choose(el: TillSplitJoinedDialog, values: string[]): Promise<void
   );
   await el.updateComplete;
 }
-async function typeSeats(el: TillSplitJoinedDialog, value: string): Promise<void> {
-  const input = seatsField(el)!.shadowRoot!.querySelector<HTMLInputElement>("input")!;
-  input.value = value;
-  input.dispatchEvent(new Event("input", { bubbles: true, composed: true }));
+async function typeSeats(el: TillSplitJoinedDialog, value: number): Promise<void> {
+  await stepCountTo(seatsField(el)!, value);
+  await el.updateComplete;
+}
+/** Required seats have no − to blank them, so blank is offered as the row would send it. */
+async function blankSeats(el: TillSplitJoinedDialog): Promise<void> {
+  await offerCount(seatsField(el)!, null);
   await el.updateComplete;
 }
 async function press(el: TillSplitJoinedDialog): Promise<void> {
@@ -166,7 +170,7 @@ it("suggests Long table's remaining seats, required only while two or more would
   const seats = seatsField(el)!;
   expect(seats).not.toBeNull();
   expect(seats.required).toBe(true);
-  expect(seats.value).toBe("8");
+  expect(seats.value).toBe(8);
   expect([seats.min, seats.max]).toEqual([1, 999]);
   expect(seats.label).toBe("Seats for what stays");
   await choose(el, ["c5", "c4"]);
@@ -191,7 +195,7 @@ it("explains a Split with every part chosen, beside the field and at the foot, a
 it("explains a Split with no table chosen beside the field", async () => {
   const el = await mount();
   const seen = captured(el);
-  await typeSeats(el, "6");
+  await typeSeats(el, 6);
   await press(el);
   expect(seen.confirmed).toEqual([]);
   expect(pick(el).error).toBe("No tables selected to split off.");
@@ -202,7 +206,7 @@ it("explains a Split with no seats beside Seats", async () => {
   const el = await mount();
   const seen = captured(el);
   await choose(el, ["c5"]);
-  await typeSeats(el, "");
+  await blankSeats(el);
   await press(el);
   expect(seen.confirmed).toEqual([]);
   expect(seatsField(el)!.error).toBe("Enter 1 to 999");
@@ -215,7 +219,7 @@ it("sends the parts and the seats", async () => {
   const el = await mount();
   const seen = captured(el);
   await choose(el, ["c5"]);
-  await typeSeats(el, "6");
+  await typeSeats(el, 6);
   await press(el);
   expect(seen.confirmed).toEqual([{ partIds: ["c5"], seats: 6 }]);
 });
@@ -224,7 +228,7 @@ it("sends no seats when one part would be left", async () => {
   const el = await mount();
   const seen = captured(el);
   await choose(el, ["c5"]);
-  await typeSeats(el, "6");
+  await typeSeats(el, 6);
   await choose(el, ["c5", "c4"]);
   await press(el);
   expect(seen.confirmed).toEqual([{ partIds: ["c4", "c5"], seats: null }]);
@@ -273,13 +277,13 @@ it("shows a refusal naming partIds under Tables to split off until the choice ch
 it("shows a refusal naming Seats under Seats until the number changes", async () => {
   const el = await mount();
   await choose(el, ["c5"]);
-  await typeSeats(el, "6");
+  await typeSeats(el, 6);
   el.refusal = { code: "merge.seats_required", field: "seats" };
   await el.updateComplete;
   expect(seatsField(el)!.error).toBe(codeMessage("merge.seats_required"));
   expect(pick(el).error).toBe("");
   expect(foot(el).error).toBe("Correct the highlighted fields to continue.");
-  await typeSeats(el, "7");
+  await typeSeats(el, 7);
   expect(seatsField(el)!.error).toBe("");
   expect(foot(el).error).toBe("");
 });
@@ -309,7 +313,7 @@ it("disables every field and refuses to close while busy", async () => {
   const el = await mount();
   const seen = captured(el);
   await choose(el, ["c5"]);
-  await typeSeats(el, "6");
+  await typeSeats(el, 6);
   el.busy = true;
   await el.updateComplete;
   expect(pick(el).disabled).toBe(true);
@@ -328,7 +332,7 @@ it("disables every field and refuses to close while busy", async () => {
 it("names every field", async () => {
   const el = await mount();
   expect(pick(el).name).toBe("split-off");
-  expect(seatsField(el)!.name).toBe("seats");
+  expect(seatsField(el)!.getAttribute("name")).toBe("seats");
 });
 
 it("speaks Spanish", async () => {
@@ -347,7 +351,7 @@ it("speaks Spanish", async () => {
   await choose(el, ["c3", "c4"]);
   expect(text(el)).toContain("Los clientes pasan a Counter 5");
   await choose(el, []);
-  await typeSeats(el, "4");
+  await typeSeats(el, 4);
   await press(el);
   expect(pick(el).error).toBe("No hay mesas seleccionadas para separar.");
 });
@@ -368,9 +372,9 @@ for (const [width, height] of [
         const label = pick(el).shadowRoot!.querySelector<HTMLElement>(".field-label-text")!;
         const empty = window.getBoundingClientRect().width;
         expect(label.scrollWidth).toBeLessThanOrEqual(label.clientWidth);
-        const box = (field: HTMLElement) =>
-          field.shadowRoot!.querySelector(".field")!.getBoundingClientRect().right;
-        expect(box(seatsField(el)!)).toBeCloseTo(box(pick(el)), 0);
+        const box = (field: HTMLElement, selector: string) =>
+          field.shadowRoot!.querySelector(selector)!.getBoundingClientRect().right;
+        expect(box(seatsField(el)!, "[part=row]")).toBeCloseTo(box(pick(el), ".field"), 0);
         expect(window.getBoundingClientRect().right).toBeLessThanOrEqual(width);
         await choose(el, ["c3", "c4", "c5"]);
         await press(el);
@@ -427,7 +431,7 @@ describe("on a group", () => {
     const el = await mountGroup();
     const seen = captured(el);
     await choose(el, ["bar"]);
-    expect(seatsField(el)!.value).toBe("12");
+    expect(seatsField(el)!.value).toBe(12);
     await press(el);
     expect(seen.confirmed).toEqual([{ partIds: ["bar"], seats: 12 }]);
   });
@@ -439,10 +443,10 @@ describe("on a group", () => {
     const seats = seatsField(el)!;
     expect(seats.required).toBe(true);
     expect(seats.label).toBe("Seats for what stays");
-    await typeSeats(el, "");
+    await blankSeats(el);
     await press(el);
     expect(seats.error).toBe("Enter 1 to 999");
-    await typeSeats(el, "10");
+    await typeSeats(el, 10);
     await press(el);
     expect(seen.confirmed).toEqual([{ partIds: ["c5"], seats: 10 }]);
   });
@@ -454,10 +458,10 @@ describe("on a group", () => {
     const seats = seatsField(el)!;
     expect(seats.required).toBe(true);
     expect(seats.label).toBe("Seats for what stays");
-    await typeSeats(el, "");
+    await blankSeats(el);
     await press(el);
     expect(seen.confirmed).toEqual([]);
-    await typeSeats(el, "10");
+    await typeSeats(el, 10);
     await press(el);
     expect(seen.confirmed).toEqual([{ partIds: ["bar"], seats: 10 }]);
   });
@@ -523,7 +527,7 @@ describe("on a group", () => {
     expect(action(el).disabled).toBe(true);
     await choose(el, ["c3"]);
     expect(pick(el).error).toBe("");
-    await typeSeats(el, "8");
+    await typeSeats(el, 8);
     expect(foot(el).error).toBe("");
     expect(action(el).disabled).toBe(false);
   });
@@ -532,7 +536,7 @@ describe("on a group", () => {
     const el = await mountSeated("bar", "c3");
     const seen = captured(el);
     await choose(el, ["bar"]);
-    await typeSeats(el, "8");
+    await typeSeats(el, 8);
     await press(el);
     expect(pick(el).error).toBe("");
     expect(seen.confirmed).toEqual([{ partIds: ["bar"], seats: 8 }]);
@@ -611,12 +615,12 @@ describe("today's names", () => {
 it("A747 prefills the tables staying joined and follows selection until edited", async () => {
   const el = await mount();
   await choose(el, ["c5"]);
-  expect(seatsField(el)!.value).toBe("8");
+  expect(seatsField(el)!.value).toBe(8);
   await choose(el, ["c4"]);
-  expect(seatsField(el)!.value).toBe("6");
-  await typeSeats(el, "5");
+  expect(seatsField(el)!.value).toBe(6);
+  await typeSeats(el, 5);
   await choose(el, ["c5"]);
-  expect(seatsField(el)!.value).toBe("5");
+  expect(seatsField(el)!.value).toBe(5);
   const seen = captured(el);
   await press(el);
   expect(seen.confirmed).toEqual([{ partIds: ["c5"], seats: 5 }]);
@@ -631,12 +635,17 @@ it.each([
     parts: [part("c3", "Counter 3", a), part("c4", "Counter 4", b), part("c5", "Counter 5", 4)],
   });
   await choose(el, ["c5"]);
-  expect(seatsField(el)!.value).toBe(want);
+  expect(seatsField(el)!.value).toBe(want === "" ? null : Number(want));
   const seen = captured(el);
   await press(el);
   if (want === "") {
+    await stepCountTo(seatsField(el)!, null);
+    expect(countShown(seatsField(el)!)).toBe("–");
     expect(seen.confirmed).toEqual([]);
     expect(seatsField(el)!.error).toBe("Enter 1 to 999");
+    expect(seatsField(el)!.shadowRoot!.querySelector("[data-error]")!.textContent).toBe(
+      "Enter 1 to 999",
+    );
   } else {
     expect(seen.confirmed).toEqual([{ partIds: ["c5"], seats: Number(want) }]);
   }

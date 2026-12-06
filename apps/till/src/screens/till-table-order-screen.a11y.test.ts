@@ -956,8 +956,8 @@ describe.each(["light", "dark"] as const)("till-table-order-screen a11y (%s them
         ...over,
       } as NonNullable<TillTableOrderScreen["splitRefusal"]>;
       await el.updateComplete;
-      const leaving = el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-number-stepper"]>(
-        'wt-number-stepper[name="leavingGuests"]',
+      const leaving = el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-count-row"]>(
+        'wt-count-row[name="leavingGuests"]',
       )!;
       await leaving.updateComplete;
       const said =

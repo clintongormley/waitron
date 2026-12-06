@@ -38,6 +38,7 @@ import {
   tableOrder,
   till,
 } from "../test/allergy-app-fixture.js";
+import { countButton, enterCount } from "./widgets/count-row.test-helpers.js";
 
 const locale = currentLocale();
 beforeEach(() => {
@@ -1991,17 +1992,15 @@ describe("till-app: Split a table's panel compares what the waiter saw", () => {
       }
       refuse();
       await flush(el, 6);
-      const leaving = q<HTMLElementTagNameMap["wt-number-stepper"]>(
+      const leaving = q<HTMLElementTagNameMap["wt-count-row"]>(
         el,
-        'wt-number-stepper[name="leavingGuests"]',
+        'wt-count-row[name="leavingGuests"]',
       )!;
       expect(leaving.error).toBe(t("seat.guest_count_invalid"));
       expect(tickBox(el, "b2").checked).toBe(true);
       expect(banner(el)).toBeNull();
 
-      const input = leaving.shadowRoot!.querySelector<HTMLInputElement>("input")!;
-      input.value = "1";
-      input.dispatchEvent(new Event("input", { bubbles: true, composed: true }));
+      await enterCount(leaving, "1");
       if (when === "while the count is corrected") {
         moved.now = true;
         await refreshDrafts(el);
@@ -2751,11 +2750,10 @@ describe("till-app: Split a table's panel compares what the waiter saw", () => {
 
     describe("a refused count", () => {
       async function typeCount(el: TillApp, name: string, value: string): Promise<void> {
-        const input = q(el, `wt-number-stepper[name="${name}"]`)!.shadowRoot!.querySelector(
-          "input",
-        )!;
-        input.value = value;
-        input.dispatchEvent(new Event("input", { bubbles: true, composed: true }));
+        await enterCount(
+          q<HTMLElementTagNameMap["wt-count-row"]>(el, `wt-count-row[name="${name}"]`)!,
+          value,
+        );
         await flush(el);
       }
 
@@ -2782,9 +2780,9 @@ describe("till-app: Split a table's panel compares what the waiter saw", () => {
             prompt: expect.any(Object),
           });
           const steppers = (name: string) =>
-            q<HTMLElementTagNameMap["wt-number-stepper"]>(el, `wt-number-stepper[name="${name}"]`)!;
-          expect(String(steppers("stayingGuests").value)).toBe(staying);
-          expect(String(steppers("leavingGuests").value)).toBe(leaving);
+            q<HTMLElementTagNameMap["wt-count-row"]>(el, `wt-count-row[name="${name}"]`)!;
+          expect(String(steppers("stayingGuests").value ?? "")).toBe(staying);
+          expect(String(steppers("leavingGuests").value ?? "")).toBe(leaving);
           expect(steppers(stepper).error).toBe(t("seat.guest_count_invalid"));
           expect(bottom(el).error).toBe(t("form.fix_fields"));
           expect(banner(el)).toBeNull();
@@ -2803,10 +2801,7 @@ describe("till-app: Split a table's panel compares what the waiter saw", () => {
         await pressSplit(el);
 
         expect(
-          q<HTMLElementTagNameMap["wt-number-stepper"]>(
-            el,
-            'wt-number-stepper[name="leavingGuests"]',
-          )!.error,
+          q<HTMLElementTagNameMap["wt-count-row"]>(el, 'wt-count-row[name="leavingGuests"]')!.error,
         ).toBe(t("seat.guest_count_invalid"));
       });
 
@@ -3704,11 +3699,10 @@ describe("till-app: Split a table's panel compares what the waiter saw", () => {
           }),
         });
         await pickDish(el, "b2", "steak");
-        const leaving = q(el, 'wt-number-stepper[name="leavingGuests"]')!.shadowRoot!.querySelector(
-          "input",
-        )!;
-        leaving.value = "2";
-        leaving.dispatchEvent(new Event("input", { bubbles: true, composed: true }));
+        await enterCount(
+          q<HTMLElementTagNameMap["wt-count-row"]>(el, 'wt-count-row[name="leavingGuests"]')!,
+          "2",
+        );
         await pressSplit(el);
         expect(question(el)).not.toBeNull();
         expect(panelOpen(el)).toBe(false);
@@ -3724,10 +3718,8 @@ describe("till-app: Split a table's panel compares what the waiter saw", () => {
         });
         expect(
           String(
-            q<HTMLElementTagNameMap["wt-number-stepper"]>(
-              el,
-              'wt-number-stepper[name="leavingGuests"]',
-            )!.value,
+            q<HTMLElementTagNameMap["wt-count-row"]>(el, 'wt-count-row[name="leavingGuests"]')!
+              .value,
           ),
         ).toBe("2");
         expect(refusal(el)).toBeNull();
@@ -5208,11 +5200,10 @@ describe("till-app: Split a table's panel compares what the waiter saw", () => {
       await tick(el, "b2");
       await tick(el, "wo-4");
       expect(footRefusal(el)).not.toBeUndefined();
-      const leaving = q(el, 'wt-number-stepper[name="leavingGuests"]')!.shadowRoot!.querySelector(
-        "input",
-      )!;
-      leaving.value = "abc";
-      leaving.dispatchEvent(new Event("input", { bubbles: true, composed: true }));
+      await enterCount(
+        q<HTMLElementTagNameMap["wt-count-row"]>(el, 'wt-count-row[name="leavingGuests"]')!,
+        "abc",
+      );
       await flush(el);
 
       await pressSplit(el);
@@ -5510,11 +5501,9 @@ describe("till-app: Split a table's panel compares what the waiter saw", () => {
         expect(splitButton(el).disabled).toBe(true);
         expect(splitButton(el).variant).toBe("secondary");
 
-        q(el, 'wt-number-stepper[name="stayingGuests"]')!
-          .shadowRoot!.querySelector("input")!
-          .dispatchEvent(
-            new KeyboardEvent("keydown", { key: "Enter", bubbles: true, composed: true }),
-          );
+        countButton(q(el, 'wt-count-row[name="stayingGuests"]')!, 1).dispatchEvent(
+          new KeyboardEvent("keydown", { key: "Enter", bubbles: true, composed: true }),
+        );
         await flush(el, 6);
 
         expect(api.splitTable!.mock.calls).toEqual([]);

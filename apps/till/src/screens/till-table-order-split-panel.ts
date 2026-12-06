@@ -42,7 +42,7 @@ export function splitGuestsField(
   text: string,
   busy: boolean,
   error: string,
-  onChange: (event: Event) => void,
+  onChange: (event: Event, text: string) => void,
 ) {
   return guestsStepper({
     name: `${side}Guests`,

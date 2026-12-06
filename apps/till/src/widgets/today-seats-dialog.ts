@@ -2,16 +2,17 @@ import { LitElement, css, html } from "lit";
 import { live } from "lit/directives/live.js";
 import { customElement, property, state } from "lit/decorators.js";
 import { trackDialog } from "./track-dialog.js";
-import {
-  baseStyles,
-  focusFirstInvalid,
-  submitOnEnter,
-  draftScopeFor,
-  saveActionState,
-} from "@waitron/ui";
+import { baseStyles, focusFirstInvalid, draftScopeFor, saveActionState } from "@waitron/ui";
 import type { WtDialog, DraftScope, LeaveCoordinator, LeaveReason } from "@waitron/ui";
 import "@waitron/ui/src/components/wt-form-actions.js";
-import "@waitron/ui/src/components/wt-number-stepper.js";
+import {
+  countOf,
+  decreaseLabel,
+  focusCountRow,
+  increaseLabel,
+  submitCountOnEnter,
+  textOf,
+} from "./count-row.js";
 import { t } from "../i18n/t.js";
 
 export interface TodaySeatsDetail {
@@ -88,7 +89,7 @@ export class TillTodaySeatsDialog extends LitElement {
 
   override async firstUpdated(): Promise<void> {
     await this.renderRoot.querySelector<WtDialog>("wt-dialog")!.updateComplete;
-    this.renderRoot.querySelector<HTMLElement>("wt-number-stepper")!.focus();
+    await focusCountRow(this.renderRoot.querySelector("wt-count-row")!);
   }
 
   #actionState() {
@@ -101,10 +102,10 @@ export class TillTodaySeatsDialog extends LitElement {
     return this.attempted && seatsFrom(this.value) === null;
   }
 
-  #onInput(event: CustomEvent<{ value: string }>): void {
+  #onCount(event: CustomEvent<{ value: number | null }>): void {
     event.stopPropagation();
     if (!this.isConnected || !this.active) return;
-    this.value = event.detail.value;
+    this.value = textOf(event.detail.value);
     this.#scope?.changed();
   }
 
@@ -153,23 +154,23 @@ export class TillTodaySeatsDialog extends LitElement {
       @wt-close=${(event: Event) => this.#closed(event)}
     >
       <div class="fields">
-        <wt-number-stepper
+        <wt-count-row
           name="seats"
           required
           .min=${1}
           .max=${SEATS_MAX}
           .label=${t("floor.seats_label")}
-          .decreaseLabel=${(label: string) => t("action.decrease").replace("{label}", label)}
-          .increaseLabel=${(label: string) => t("action.increase").replace("{label}", label)}
-          .value=${live(this.value)}
+          .decreaseLabel=${decreaseLabel}
+          .increaseLabel=${increaseLabel}
+          .value=${live(countOf(this.value))}
           .error=${invalid ? t("floor.seats_invalid") : ""}
-          @wt-change=${(event: CustomEvent<{ value: string }>) => this.#onInput(event)}
+          @wt-count-change=${(event: CustomEvent<{ value: number | null }>) => this.#onCount(event)}
           @keydown=${(event: KeyboardEvent) =>
-            submitOnEnter(
+            submitCountOnEnter(
               event,
               this.shadowRoot!.querySelector<HTMLElement>("[data-seats-action]"),
             )}
-        ></wt-number-stepper>
+        ></wt-count-row>
         <wt-form-actions .error=${invalid ? t("form.fix_fields") : ""}>
           <wt-button
             slot="cancel"

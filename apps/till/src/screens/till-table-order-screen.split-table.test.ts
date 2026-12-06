@@ -20,6 +20,13 @@ import type { TabLine } from "../api/kitchen-api.js";
 import { billLabel } from "../state/bill-state.js";
 import { partyBill, switcherParty } from "./till-table-order-screen.bill-switcher.test-helpers.js";
 import { leaveMenuSheet } from "./till-table-order-screen.test-helpers.js";
+import {
+  countButton,
+  countShown,
+  countStepper,
+  enterCount,
+  pressCount,
+} from "../widgets/count-row.test-helpers.js";
 
 function dish(id: string, lineNo: number, price: string, over: Partial<TabLine> = {}): TabLine {
   return {
@@ -209,14 +216,11 @@ async function pickDish(el: TillTableOrderScreen, billId: string, row: string): 
 
 type Side = "staying" | "leaving";
 const stepper = (el: TillTableOrderScreen, side: Side) =>
-  q<HTMLElementTagNameMap["wt-number-stepper"]>(el, `wt-number-stepper[name="${side}Guests"]`)!;
-const nativeInput = (el: TillTableOrderScreen, side: Side) =>
-  stepper(el, side).shadowRoot!.querySelector<HTMLInputElement>("input")!;
+  q<HTMLElementTagNameMap["wt-count-row"]>(el, `wt-count-row[name="${side}Guests"]`)!;
+const plusButton = (el: TillTableOrderScreen, side: Side) => countButton(stepper(el, side), 1);
 
 async function typeCount(el: TillTableOrderScreen, side: Side, value: string): Promise<void> {
-  const input = nativeInput(el, side);
-  input.value = value;
-  input.dispatchEvent(new Event("input", { bubbles: true, composed: true }));
+  await enterCount(stepper(el, side), value);
   await el.updateComplete;
 }
 
@@ -270,8 +274,7 @@ describe("Split a table's panel at phone width", () => {
     const note = q(el, "[data-split-new-bill-note]")!;
     const guests = q(el, ".split-counts")!;
     const row = q(el, "[data-split-pick] wt-foot-button-bar")!;
-    const stepButton = (step: string) =>
-      stepper(el, "leaving").shadowRoot!.querySelector(`[data-step="${step}"]`)!;
+    const stepButton = (step: string) => countButton(stepper(el, "leaving"), step === "1" ? 1 : -1);
 
     const between = (above: Element, below: Element) => box(below).top - box(above).bottom;
     const gaps = {
@@ -384,8 +387,8 @@ describe("Split a table's panel", () => {
     });
     await toPanel(el);
 
-    expect(nativeInput(el, "staying").value).toBe("");
-    expect(nativeInput(el, "leaving").value).toBe("");
+    expect(stepper(el, "staying").value).toBe(null);
+    expect(stepper(el, "leaving").value).toBe(null);
   });
 
   it("the list step's heading names the party, and it lists the party's tables", async () => {
@@ -502,12 +505,12 @@ describe("Split a table's panel", () => {
     const el = await mountScreen();
     await toPanel(el);
 
-    expect(nativeInput(el, "staying").name).toBe("stayingGuests");
-    expect(nativeInput(el, "leaving").name).toBe("leavingGuests");
+    expect(stepper(el, "staying").getAttribute("name")).toBe("stayingGuests");
+    expect(stepper(el, "leaving").getAttribute("name")).toBe("leavingGuests");
     expect(stepper(el, "staying").label).toBe("Guests at T7");
     expect(stepper(el, "leaving").label).toBe("Guests at T8");
-    expect(nativeInput(el, "staying").value).toBe("5");
-    expect(nativeInput(el, "leaving").value).toBe("");
+    expect(stepper(el, "staying").value).toBe(5);
+    expect(stepper(el, "leaving").value).toBe(null);
     expect(stepper(el, "staying").error).toBe("");
     expect(bottom(el).error).toBe("");
   });
@@ -520,8 +523,10 @@ describe("Split a table's panel", () => {
       await toPanel(el);
 
       for (const side of ["staying", "leaving"] as const) {
-        expect(stepper(el, side).placeholder).toBe("");
-        expect(nativeInput(el, side).hasAttribute("placeholder")).toBe(false);
+        expect("placeholder" in stepper(el, side)).toBe(false);
+        expect(
+          countStepper(stepper(el, side)).shadowRoot!.querySelector("[placeholder]"),
+        ).toBeNull();
       }
     },
   );
@@ -534,7 +539,24 @@ describe("Split a table's panel", () => {
     await typeCount(el, "leaving", "2");
 
     expect(changes).toEqual([]);
-    expect(nativeInput(el, "leaving").value).toBe("2");
+    expect(stepper(el, "leaving").value).toBe(2);
+  });
+
+  it("− at 1 empties that side's count, and Split records no count for it", async () => {
+    const el = await mountScreen();
+    const sent = heard<SplitTableDetail>(el, "split-table");
+    await toPanel(el);
+    await typeCount(el, "leaving", "1");
+
+    await pressCount(stepper(el, "leaving"), -1);
+    await el.updateComplete;
+
+    expect(stepper(el, "leaving").value).toBe(null);
+    expect(countShown(stepper(el, "leaving"))).toBe("–");
+    split(el).click();
+    await el.updateComplete;
+    expect(sent).toHaveLength(1);
+    expect(sent[0]!.guestCounts).toEqual({ staying: 5, leaving: null });
   });
 
   it("offers Split at once in its own colour once the read has answered", async () => {
@@ -1004,7 +1026,7 @@ describe("Split a table's panel", () => {
     await settled(el);
 
     expect(splitPicker(el)!.split.whole.size).toBe(0);
-    expect(nativeInput(el, "leaving").value).toBe("");
+    expect(stepper(el, "leaving").value).toBe(null);
     expect(stepper(el, "leaving").error).toBe("");
     expect(split(el).disabled).toBe(false);
   });
@@ -1135,9 +1157,7 @@ describe("Split a table's panel", () => {
           expect(stepper(el, other).error).toBe("");
           expect(bottom(el).error).toBe(t("form.fix_fields"));
           expect(split(el).disabled).toBe(true);
-          await vi.waitFor(() =>
-            expect(stepper(el, side).shadowRoot!.activeElement).toBe(nativeInput(el, side)),
-          );
+          await vi.waitFor(() => expect(focused(el)).toBe(stepper(el, side)));
 
           await typeCount(el, side, "2");
 
@@ -1181,7 +1201,7 @@ describe("Split a table's panel", () => {
     });
 
     const enter = (el: TillTableOrderScreen, side: Side) =>
-      nativeInput(el, side).dispatchEvent(
+      plusButton(el, side).dispatchEvent(
         new KeyboardEvent("keydown", { key: "Enter", bubbles: true, composed: true }),
       );
 
@@ -1195,27 +1215,31 @@ describe("Split a table's panel", () => {
       await stepper(el, "leaving").updateComplete;
       expect(stepper(el, "leaving").disabled).toBe(true);
       expect(stepper(el, "staying").disabled).toBe(true);
-      expect(nativeInput(el, "leaving").disabled).toBe(true);
+      await countStepper(stepper(el, "leaving")).updateComplete;
+      expect(plusButton(el, "leaving").disabled).toBe(true);
 
       el.busy = false;
       await el.updateComplete;
       await stepper(el, "leaving").updateComplete;
-      expect(nativeInput(el, "leaving").disabled).toBe(false);
-      expect(nativeInput(el, "leaving").value).toBe("2");
+      await countStepper(stepper(el, "leaving")).updateComplete;
+      expect(plusButton(el, "leaving").disabled).toBe(false);
+      expect(stepper(el, "leaving").value).toBe(2);
     });
 
     describe("a count holding focus when the till goes busy", () => {
       const control = (el: TillTableOrderScreen, selector: string) =>
-        stepper(el, "leaving").shadowRoot!.querySelector<HTMLElement>(selector)!;
+        countStepper(stepper(el, "leaving")).shadowRoot!.querySelector<HTMLElement>(selector)!;
       async function focusThenBusy(el: TillTableOrderScreen, selector: string) {
         control(el, selector).focus();
-        expect(stepper(el, "leaving").shadowRoot!.activeElement).toBe(control(el, selector));
+        expect(countStepper(stepper(el, "leaving")).shadowRoot!.activeElement).toBe(
+          control(el, selector),
+        );
         el.busy = true;
         await expect.poll(() => document.activeElement).toBe(document.body);
       }
 
       it.each([
-        ["the typed count", "input"],
+        ["the minus button", '[data-step="-1"]'],
         ["the plus button", '[data-step="1"]'],
       ])("%s gets focus back when the till is free", async (_name, selector) => {
         const el = await mountScreen();
@@ -1226,14 +1250,14 @@ describe("Split a table's panel", () => {
         el.busy = false;
 
         await expect
-          .poll(() => stepper(el, "leaving").shadowRoot!.activeElement)
+          .poll(() => countStepper(stepper(el, "leaving")).shadowRoot!.activeElement)
           .toBe(control(el, selector));
       });
 
       it("focus the waiter has since moved elsewhere stays there", async () => {
         const el = await mountScreen();
         await toPanel(el);
-        await focusThenBusy(el, "input");
+        await focusThenBusy(el, '[data-step="1"]');
         const heading = q(el, "[data-action-heading]")!;
         heading.focus();
 
@@ -1635,8 +1659,8 @@ describe("A803 split: reopening with a refusal", () => {
     expect(inPanel(el)).toBe(true);
     expect([...ticked(el).whole]).toEqual(["b3"]);
     expect([...ticked(el).picks.get("b1")!]).toEqual(["salad"]);
-    expect(stepper(el, "staying").value).toBe("3");
-    expect(stepper(el, "leaving").value).toBe("2");
+    expect(stepper(el, "staying").value).toBe(3);
+    expect(stepper(el, "leaving").value).toBe(2);
     expect(stepper(el, "leaving").error).toBe("Too many");
     expect(stepper(el, "staying").error).toBe("");
     expect(bottom(el).error).toBe(t("form.fix_fields"));
@@ -2032,7 +2056,7 @@ describe("A803 split: Everything ticked", () => {
     split(el).click();
     await settled(el);
 
-    nativeInput(el, "leaving").dispatchEvent(
+    plusButton(el, "leaving").dispatchEvent(
       new KeyboardEvent("keydown", {
         key: "Enter",
         bubbles: true,
@@ -2101,7 +2125,7 @@ describe("A803 split: Everything ticked", () => {
     const { el } = await everythingTicked();
     split(el).click();
     await settled(el);
-    nativeInput(el, "leaving").focus();
+    plusButton(el, "leaving").focus();
 
     el.bills = [...board08.bills, partyBill("b4", 4, "10.00")];
     el.splitRead = {
@@ -2114,7 +2138,7 @@ describe("A803 split: Everything ticked", () => {
     await settled(el);
 
     expect(q(el, "[data-split-question]")).toBeNull();
-    expect(focused(el)?.matches("wt-number-stepper")).toBe(true);
+    expect(focused(el)?.matches("wt-count-row")).toBe(true);
   });
 
   it("Everything ticked: the question and its note are announced", async () => {
@@ -2211,7 +2235,7 @@ describe("A803 split: a read and a selected bill", () => {
   const gone = (bill: string) => fill(t("table.split_bill_gone"), { bill });
   const changed = (bill: string) => fill(t("table.split_changed"), { bill });
   const enter = (el: TillTableOrderScreen, side: Side) =>
-    nativeInput(el, side).dispatchEvent(
+    plusButton(el, side).dispatchEvent(
       new KeyboardEvent("keydown", { key: "Enter", bubbles: true, composed: true }),
     );
 

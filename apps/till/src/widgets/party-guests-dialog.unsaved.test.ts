@@ -6,6 +6,7 @@ import { cleanupWidgets, mountWidget } from "./test-helpers.js";
 import { setLocale, t } from "../i18n/t.js";
 import "./party-guests-dialog.js";
 import type { PartyGuestsDetail, TillPartyGuestsDialog } from "./party-guests-dialog.js";
+import { countButton, enterCount } from "./count-row.test-helpers.js";
 
 class PartyGuestsLeaveApp extends LitElement {
   readonly leave = new LeaveController(this);
@@ -37,12 +38,10 @@ async function mount(props: Partial<PartyGuestsLeaveApp> = {}) {
   return { app, form };
 }
 async function fill(form: TillPartyGuestsDialog, value: string) {
-  const field = form.shadowRoot!.querySelector("wt-input")!;
-  await field.updateComplete;
-  const input = field.shadowRoot!.querySelector<HTMLInputElement>("input")!;
-  await userEvent.fill(page.elementLocator(input), value);
+  const row = form.shadowRoot!.querySelector("wt-count-row")!;
+  await enterCount(row, value);
   await form.updateComplete;
-  return input;
+  return row;
 }
 async function closeWithBack(form: TillPartyGuestsDialog) {
   const closed = new Promise<void>((resolve) =>
@@ -84,7 +83,7 @@ function saveState(form: TillPartyGuestsDialog) {
 for (const action of ["Escape", "Back"]) {
   it(`party guests ${action} keeps the typed count, then discards without sending`, async () => {
     const { app, form } = await mount();
-    const input = await fill(form, "4");
+    const row = await fill(form, "4");
     if (action === "Escape") await userEvent.keyboard("{Escape}");
     else await page.getByRole("button", { name: "Back", exact: true }).click();
     const q = await question(app);
@@ -93,18 +92,14 @@ for (const action of ["Escape", "Back"]) {
     expect(app.submitted).toEqual([]);
     q.shadowRoot!.querySelector<HTMLElement>("[data-choice=keep]")!.click();
     await expect.poll(() => q.open).toBe(false);
-    expect(input.value).toBe("4");
-    if (action === "Escape")
-      expect(
-        input.getRootNode() instanceof ShadowRoot &&
-          (input.getRootNode() as ShadowRoot).activeElement,
-      ).toBe(input);
+    expect(row.value).toBe(4);
+    if (action === "Escape") expect(form.shadowRoot!.activeElement).toBe(row);
     await userEvent.keyboard("{Escape}");
     await question(app);
     q.shadowRoot!.querySelector<HTMLElement>("[data-choice=discard]")!.click();
     await expect.poll(() => app.closes).toBe(1);
     expect(form.shadowRoot!.querySelector("wt-dialog")!.open).toBe(false);
-    expect(input.value).toBe("2");
+    expect(row.value).toBe(2);
     expect(app.submitted).toEqual([]);
     expect(unload()).toBe(false);
   });
@@ -122,18 +117,18 @@ it("a count typed back to the stored one, however spelled, closes without a warn
 });
 it("an invalid count remains protected after validation refuses it", async () => {
   const { app, form } = await mount();
-  const input = await fill(form, "0");
+  const row = await fill(form, "0");
   form.shadowRoot!.querySelector<HTMLElement>("[data-guests-save]")!.click();
   await form.updateComplete;
   expect(app.submitted).toEqual([]);
-  expect(form.shadowRoot!.querySelector("wt-input")!.error).toBe(t("seat.guest_count_invalid"));
+  expect(form.shadowRoot!.querySelector("wt-count-row")!.error).toBe(t("seat.guest_count_invalid"));
   expect(unload()).toBe(true);
   await userEvent.keyboard("{Escape}");
   const q = await question(app);
   expect(q.open).toBe(true);
   q.shadowRoot!.querySelector<HTMLElement>("[data-choice=keep]")!.click();
   await expect.poll(() => q.open).toBe(false);
-  expect(input.value).toBe("0");
+  expect(row.value).toBe(0);
   expect(app.submitted).toEqual([]);
 });
 it("submitting sends the count directly and commits it without a discard question", async () => {
@@ -150,7 +145,7 @@ it("submitting sends the count directly and commits it without a discard questio
 });
 it("disconnect aborts a party-guests leave decision; reconnect retains the original baseline", async () => {
   const { app, form } = await mount();
-  const input = await fill(form, "4");
+  const row = await fill(form, "4");
   await userEvent.keyboard("{Escape}");
   const q = await question(app);
   expect(q.open).toBe(true);
@@ -162,33 +157,32 @@ it("disconnect aborts a party-guests leave decision; reconnect retains the origi
   expect(app.closes).toBe(0);
   app.shadowRoot!.appendChild(form);
   await form.updateComplete;
-  expect(input.value).toBe("4");
+  expect(row.value).toBe(4);
   expect(unload()).toBe(true);
   await userEvent.keyboard("{Escape}");
   expect((await question(app)).open).toBe(true);
 });
 it("retained departed party-guests controls cannot submit, cancel or replace the draft", async () => {
   const { app, form } = await mount();
-  const input = await fill(form, "4");
+  const row = await fill(form, "4");
   const submit = form.shadowRoot!.querySelector<HTMLElement>("[data-guests-save]")!;
   form.remove();
   submit.click();
   form.shadowRoot!.querySelector("wt-top-bar")!.shadowRoot!.querySelector("wt-button")!.click();
-  input.value = "7";
-  input.dispatchEvent(new Event("input", { bubbles: true, composed: true }));
-  input.dispatchEvent(
+  countButton(row, 1).click();
+  countButton(row, 1).dispatchEvent(
     new KeyboardEvent("keydown", { key: "Enter", bubbles: true, composed: true }),
   );
   expect(app.submitted).toEqual([]);
   expect(app.closes).toBe(0);
   app.shadowRoot!.appendChild(form);
   await form.updateComplete;
-  expect(form.shadowRoot!.querySelector("wt-input")!.value).toBe("4");
+  expect(form.shadowRoot!.querySelector("wt-count-row")!.value).toBe(4);
   expect(unload()).toBe(true);
 });
 it("a parent rerender does not reset the typed count or pending warning", async () => {
   const { app, form } = await mount();
-  const input = await fill(form, "4");
+  const row = await fill(form, "4");
   await userEvent.keyboard("{Escape}");
   const q = await question(app);
   expect(q.open).toBe(true);
@@ -198,7 +192,7 @@ it("a parent rerender does not reset the typed count or pending warning", async 
   expect(q.open).toBe(true);
   q.shadowRoot!.querySelector<HTMLElement>("[data-choice=keep]")!.click();
   await expect.poll(() => q.open).toBe(false);
-  expect(input.value).toBe("4");
+  expect(row.value).toBe(4);
   expect(unload()).toBe(true);
 });
 it("a party-guests submission invalidates a pending Discard and reconnect keeps the accepted baseline", async () => {
@@ -225,7 +219,7 @@ it("a party-guests submission invalidates a pending Discard and reconnect keeps 
 });
 it("a refused submitted count starts dirty against the stored count", async () => {
   const { app, form } = await mount({ value: "4", savedValue: "2", refusal: "Count refused" });
-  expect(form.shadowRoot!.querySelector("wt-input")!.error).toBe("Count refused");
+  expect(form.shadowRoot!.querySelector("wt-count-row")!.error).toBe("Count refused");
   expect(unload()).toBe(true);
   await userEvent.keyboard("{Escape}");
   const q = await question(app);
@@ -250,12 +244,12 @@ it("a stored count changed elsewhere moves an untouched window with it, which th
 });
 it("a count typed before the stored one changes elsewhere stays unsaved against the new stored count", async () => {
   const { app, form } = await mount();
-  const input = await fill(form, "4");
+  const row = await fill(form, "4");
   app.savedValue = "6";
   app.requestUpdate();
   await app.updateComplete;
   await form.updateComplete;
-  expect(input.value).toBe("4");
+  expect(row.value).toBe(4);
   expect(unload()).toBe(true);
   await fill(form, "6");
   expect(unload()).toBe(false);
@@ -263,7 +257,7 @@ it("a count typed before the stored one changes elsewhere stays unsaved against 
 it("a count stored elsewhere while an untouched window is taken out moves the window with it once it is put back", async () => {
   const { app, form } = await mount();
   await storeWhileDetached(app, form, "6");
-  expect(form.shadowRoot!.querySelector("wt-input")!.value).toBe("6");
+  expect(form.shadowRoot!.querySelector("wt-count-row")!.value).toBe(6);
   expect(unload()).toBe(false);
   expect(saveState(form)).toEqual({ variant: "secondary", disabled: true });
   await closeWithBack(form);
@@ -272,9 +266,9 @@ it("a count stored elsewhere while an untouched window is taken out moves the wi
 });
 it("a typed count stored elsewhere while the window is taken out counts as saved once it is put back", async () => {
   const { app, form } = await mount();
-  const input = await fill(form, "4");
+  const row = await fill(form, "4");
   await storeWhileDetached(app, form, "4");
-  expect(input.value).toBe("4");
+  expect(row.value).toBe(4);
   expect(unload()).toBe(false);
   expect(saveState(form)).toEqual({ variant: "secondary", disabled: true });
   await fill(form, "2");
