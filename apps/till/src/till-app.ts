@@ -15676,7 +15676,7 @@ export class TillApp extends LitElement {
                         html`<till-shell
                           .formFactor=${shellFormFactor}
                           .activeScreen=${signingIn ? openingScreen : this.activeTabKey}
-                          ?data-opening-zones=${signingIn}
+                          .openingZones=${signingIn && this.deviceZoneSelection === null}
                           .starting=${signingIn && openingScreen === undefined}
                           @floor-controls-resized=${(event: CustomEvent<number>) => {
                             this.style.setProperty(

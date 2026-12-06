@@ -149,6 +149,7 @@ export interface FloorKitchenRow {
 }
 
 export interface FloorChooserActions {
+  disabled?: boolean;
   choose: () => void;
   chooseLabel: string;
   counters: readonly { id: string; name: string; words?: string }[];
@@ -207,6 +208,7 @@ export function floorControls(
   const context = shell.counterFloorContext;
   const ready = floor?.counterReady ?? context?.ready ?? [];
   const actions: FloorChooserActions = {
+    disabled: shell.starting || shell.openingZones,
     choose: () => emit("open-device-zones"),
     chooseLabel: t("floor.choose_device_zones"),
     counters: shell.showCounter
@@ -258,7 +260,6 @@ export function floorControls(
               {
                 active: undefined,
                 activeCounter: shell.selectedCounterZoneId,
-                disabled: shell.starting,
                 view: "list",
                 allZones: false,
                 select,
@@ -348,7 +349,6 @@ export function floorZoneControls(
   {
     active,
     activeCounter,
-    disabled = false,
     view,
     allZones,
     select,
@@ -359,7 +359,6 @@ export function floorZoneControls(
   }: {
     active: string | undefined;
     activeCounter?: string;
-    disabled?: boolean;
     view: "map" | "list";
     allZones: boolean;
     select: (key: string) => void;
@@ -368,7 +367,15 @@ export function floorZoneControls(
     pending?: ReturnType<typeof pendingFloorControls>;
     layout?: FloorMenuLayer;
   },
-  { choose, chooseLabel, counters, openCounter, kitchen, openKitchen }: FloorChooserActions,
+  {
+    disabled,
+    choose,
+    chooseLabel,
+    counters,
+    openCounter,
+    kitchen,
+    openKitchen,
+  }: FloorChooserActions,
 ) {
   const name = allZones
     ? t("floor.all_zones")

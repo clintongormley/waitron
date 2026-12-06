@@ -343,6 +343,58 @@ describe("the POS presentation", () => {
     await vi.waitFor(() => expect(counter(el)).not.toBeNull());
   });
 
+  it.each([
+    [390, 844, true],
+    [844, 390, true],
+    [1280, 800, false],
+  ] as const)(
+    "shows separate table shapes and keeps the opening zone control still at %i × %i",
+    async (width, height, smallScreen) => {
+      await pageAt(width, height);
+      onTestFinished(resetPage);
+      if (smallScreen) history.replaceState(null, "", "/pos/tabs/floor");
+      const chosen = deviceZonesFixture([], ["look-zone"]);
+      let answer!: (value: typeof chosen) => void;
+      const getDeviceZones = vi.fn(
+        () => new Promise<typeof chosen>((resolve) => (answer = resolve)),
+      );
+      const { el } = await mountApp(
+        {
+          getTill: vi.fn().mockResolvedValue({ ...till, formFactor: "pos" }),
+          getDeviceZones,
+        },
+        { smallScreen },
+      );
+      await toCounter(el);
+      await vi.waitFor(() => expect(getDeviceZones).toHaveBeenCalledOnce());
+      const chooser = () =>
+        shell(el)?.shadowRoot?.querySelector<HTMLElementTagNameMap["wt-row-actions"]>(
+          "[data-floor-bar] [data-floor-zone-chooser]",
+        );
+      const floor = () => el.shadowRoot!.querySelector("till-floor-screen");
+      const standIns = () =>
+        (floor()?.shadowRoot ?? el.shadowRoot!).querySelectorAll(
+          ".first-floor-read wt-placeholder",
+        );
+      let openingWidth: number;
+      try {
+        await vi.waitFor(() => expect(standIns()).toHaveLength(8));
+        const positions = [...standIns()].map((item) => item.getBoundingClientRect());
+        expect(new Set(positions.map(({ left }) => left)).size).toBe(2);
+        expect(chooser()?.disabled).toBe(true);
+        openingWidth = chooser()!.getBoundingClientRect().width;
+      } finally {
+        answer(chosen);
+      }
+      await vi.waitFor(() => {
+        expect(floor()).not.toBeNull();
+        expect(floor()?.firstRead).toBeUndefined();
+      });
+      await vi.waitFor(() => expect(chooser()?.disabled).toBe(false));
+      if (width >= 844) expect(chooser()!.getBoundingClientRect().width).toBe(openingWidth);
+    },
+  );
+
   it("lists a station allowed by the live till profile in the zone chooser", async () => {
     const { el } = await mountApp({
       getDeviceIdentity: vi.fn().mockResolvedValue({

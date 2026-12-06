@@ -151,6 +151,7 @@ export class TillShell extends LitElement {
   @property() formFactor: FormFactor = "till";
   @property() activeScreen?: BuiltInScreen;
   @property({ type: Boolean }) starting = false;
+  @property({ type: Boolean }) openingZones = false;
   @property({ attribute: false }) counterZones: readonly { id: string; name: string }[] = [];
   @property() selectedCounterZoneId = "";
   @property({ type: Boolean }) showCounter = true;
