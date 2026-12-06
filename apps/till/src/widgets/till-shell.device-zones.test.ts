@@ -125,7 +125,7 @@ it.each(["en-GB", "es-ES"] as const)(
     try {
       const { el } = await mountWidget<TillShell>("till-shell", {
         activeScreen: "counter",
-        operatorName: "Ana García",
+        operatorName: "Ana Jones",
         affordances: ["expo"],
         transferAvailable: true,
         transferCount: 2,
