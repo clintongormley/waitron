@@ -86,27 +86,9 @@ export class TillFindBillDialog extends LitElement {
         flex-direction: column;
         gap: var(--wt-space-2);
       }
-      /* Top-aligned, so the icon stays level with the label's first line when the label wraps. */
-      .actions wt-choice-tile::part(button) {
-        container-type: inline-size;
-        flex-wrap: wrap;
-        align-content: center;
-        align-items: flex-start;
-        row-gap: 0;
-      }
-      /* Capped at the line less the row's 20px icon and the tile's gap, so a long label wraps
-         beside the icon instead of pushing it onto a line of its own. */
-      .actions wt-choice-tile::part(label) {
-        inline-size: max-content;
-        max-inline-size: calc(
-          100cqi - var(--wt-space-4) - var(--wt-space-1) - var(--wt-space-2) - var(--wt-space-1) / 2
-        );
-      }
-      /* Drops under the label when the two do not fit on one line, and then fills that line, so
-         the hint stays on one line at the row's right end; the tile's own cap of half the row
-         would wrap it and leave it short of the end. */
+      /* One line wherever it sits: the tile's cap of half the row would wrap the Spanish "for a
+         company" hint at 320 px. */
       .actions wt-choice-tile::part(hint) {
-        flex: 1 0 auto;
         max-inline-size: none;
       }
       .methods {
@@ -450,7 +432,7 @@ export class TillFindBillDialog extends LitElement {
                       .hint=${t("deferred_close.title_hint")}
                       .disabled=${this.busy}
                       @click=${() => this.#back({ deferred: true })}
-                      ><wt-icon slot="leading" name="menu-unpaid"></wt-icon
+                      ><wt-icon slot="leading" name="card-clock"></wt-icon
                     ></wt-choice-tile>`
               }
             </div>`

@@ -228,7 +228,7 @@ describe("Find a bill", () => {
       expect(rowHeight).toBeGreaterThanOrEqual(44);
       for (const [selector, icon, hint] of [
         ["[data-full-invoice-instead]", "page", t("full_invoice.make_hint")],
-        ["[data-close-deferred]", "menu-unpaid", t("deferred_close.title_hint")],
+        ["[data-close-deferred]", "card-clock", t("deferred_close.title_hint")],
       ] as const) {
         const row = el.shadowRoot!.querySelector<
           HTMLElement & { updateComplete: Promise<unknown> }
@@ -269,7 +269,7 @@ describe("Find a bill", () => {
     [390, "en"],
     [390, "es"],
   ] as const)(
-    "at %i px in %s, keeps each row's icon beside its label and its hint on one line at the row's right end, under the label when it has no room beside it",
+    "at %i px in %s, keeps each row's hint on one line, at the row's right end beside the label or else under the label from its left edge with the icon centred on both lines",
     async (width, locale) => {
       const face = await loadPhoneFont();
       try {
@@ -282,7 +282,10 @@ describe("Find a bill", () => {
         const el = await mount({ ...debt, receiptSaleId: "sale-1", deferred });
         el.style.setProperty("--wt-font-family", PHONE_FONT);
         await document.fonts.ready;
-        await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
+        // Two frames: the tile notices a wrapped label in the first frame's resize check.
+        await new Promise<void>((resolve) =>
+          requestAnimationFrame(() => requestAnimationFrame(() => resolve())),
+        );
         for (const selector of ["[data-full-invoice-instead]", "[data-close-deferred]"]) {
           const row = el.shadowRoot!.querySelector<
             HTMLElement & { updateComplete: Promise<unknown> }
@@ -319,30 +322,45 @@ describe("Find a bill", () => {
             ).toBeLessThan(0.5);
           }
           const firstLine = labelLines[0]!;
-          expect(
-            Math.abs((icon.top + icon.bottom) / 2 - (firstLine.top + firstLine.bottom) / 2),
-            `${selector} icon level with the label's first line`,
-          ).toBeLessThan(firstLine.height / 4);
           expect(hintLines, `${selector} hint on one line`).toHaveLength(1);
           const hintLine = hintLines[0]!;
-          expect(
-            Math.abs(hintLine.right - contentRight),
-            `${selector} hint at the right end`,
-          ).toBeLessThan(1);
           for (const line of [...labelLines, hintLine]) {
             expect(line.right, `${selector} inside the row`).toBeLessThanOrEqual(
               contentRight + 0.5,
             );
           }
-          const labelBottom = Math.max(...labelLines.map((line) => line.bottom));
+          const iconMiddle = (icon.top + icon.bottom) / 2;
           const hintMiddle = (hintLine.top + hintLine.bottom) / 2;
           const besideLabel = labelLines.some(
             (line) => hintMiddle > line.top && hintMiddle < line.bottom,
           );
-          if (!besideLabel) {
+          if (besideLabel) {
+            expect(
+              Math.abs(hintLine.right - contentRight),
+              `${selector} hint at the right end`,
+            ).toBeLessThan(1);
+          } else {
+            const labelBottom = Math.max(...labelLines.map((line) => line.bottom));
             expect(hintLine.top, `${selector} hint under the label`).toBeGreaterThanOrEqual(
               labelBottom - 0.5,
             );
+            expect(
+              Math.abs(hintLine.left - firstLine.left),
+              `${selector} hint from the label's left edge`,
+            ).toBeLessThan(0.5);
+          }
+          if (labelLineCount > 1) {
+            expect(
+              Math.abs(iconMiddle - (firstLine.top + firstLine.bottom) / 2),
+              `${selector} icon level with the label's first line`,
+            ).toBeLessThan(1);
+          } else {
+            const wordsTop = Math.min(firstLine.top, hintLine.top);
+            const wordsBottom = Math.max(firstLine.bottom, hintLine.bottom);
+            expect(
+              Math.abs(iconMiddle - (wordsTop + wordsBottom) / 2),
+              `${selector} icon centred on the words`,
+            ).toBeLessThan(1);
           }
         }
       } finally {

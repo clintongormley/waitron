@@ -343,3 +343,83 @@ test("a tile with no size keeps the default tile's 56px height, 18px label and 1
   expect(getComputedStyle(tile.shadowRoot!.querySelector("[part=label]")!).fontSize).toBe("18px");
   expect(getComputedStyle(tile.shadowRoot!.querySelector("[part=hint]")!).fontSize).toBe("14px");
 });
+
+test("a row-sized action draws its icon at --wt-menu-row-icon-size", async () => {
+  const tile = await mount(
+    '<wt-choice-tile size="row" check-position="none" label="Print again" hint="Bar"><wt-icon slot="leading" name="printer"></wt-icon></wt-choice-tile>',
+  );
+  expect(getComputedStyle(host).getPropertyValue("--wt-menu-row-icon-size").trim()).toBe("20px");
+  host.style.setProperty("--wt-menu-row-icon-size", "24px");
+  const iconBox = tile.querySelector("wt-icon")!.getBoundingClientRect();
+  expect(iconBox.width).toBe(24);
+  expect(iconBox.height).toBe(24);
+});
+
+const deferredRow =
+  '<wt-choice-tile size="row" check-position="none" label="Close as deferred payment" hint="pay later"><wt-icon slot="leading" name="card-clock"></wt-icon></wt-choice-tile>';
+
+function rowParts(tile: Element) {
+  const button = tile.shadowRoot!.querySelector("button")!;
+  const label = tile.shadowRoot!.querySelector<HTMLElement>("[part=label]")!;
+  const hint = tile.shadowRoot!.querySelector<HTMLElement>("[part=hint]")!;
+  const icon = tile.querySelector("wt-icon")!.getBoundingClientRect();
+  const middle = (box: { top: number; bottom: number }) => (box.top + box.bottom) / 2;
+  return {
+    button,
+    labelLines: [...textLines(label)],
+    hintLines: [...textLines(hint)],
+    icon,
+    middle,
+  };
+}
+
+test("a row-sized action whose hint has no room on the label's line puts the hint under the label at its left edge and centres the icon on the two lines", async () => {
+  const tile = await mount(deferredRow);
+  host.style.inlineSize = "300px";
+  await vi.waitFor(() => {
+    const { labelLines, hintLines, icon, middle } = rowParts(tile);
+    expect(labelLines).toHaveLength(1);
+    expect(hintLines).toHaveLength(1);
+    const [label, hint] = [labelLines[0]!, hintLines[0]!];
+    expect(hint.top).toBeGreaterThanOrEqual(label.bottom - 0.5);
+    expect(Math.abs(hint.left - label.left)).toBeLessThan(0.5);
+    expect(Math.abs(middle(icon) - (label.top + hint.bottom) / 2)).toBeLessThan(1);
+  });
+});
+
+test("a row-sized action whose label wraps keeps its icon level with the label's first line, and centres it again once the label fits", async () => {
+  const tile = await mount(deferredRow);
+  host.style.inlineSize = "200px";
+  await vi.waitFor(() => {
+    const { labelLines, hintLines, icon, middle } = rowParts(tile);
+    expect(new Set(labelLines.map((line) => Math.round(line.top))).size).toBeGreaterThan(1);
+    expect(Math.abs(middle(icon) - middle(labelLines[0]!))).toBeLessThan(1);
+    expect(hintLines[0]!.top).toBeGreaterThanOrEqual(labelLines.at(-1)!.bottom - 0.5);
+    expect(Math.abs(hintLines[0]!.left - labelLines[0]!.left)).toBeLessThan(0.5);
+  });
+  host.style.inlineSize = "600px";
+  await vi.waitFor(() => {
+    const { button, labelLines, icon, middle } = rowParts(tile);
+    expect(labelLines).toHaveLength(1);
+    expect(Math.abs(middle(icon) - middle(button.getBoundingClientRect()))).toBeLessThan(1);
+  });
+});
+
+test("a row-sized action moved elsewhere on the page still follows its label's wrapping, and one that stops being a row stops", async () => {
+  const tile = await mount(deferredRow);
+  const button = tile.shadowRoot!.querySelector("button")!;
+  host.style.inlineSize = "200px";
+  await vi.waitFor(() => expect(button.hasAttribute("data-label-wraps")).toBe(true));
+  tile.remove();
+  host.append(tile);
+  host.style.inlineSize = "600px";
+  await vi.waitFor(() => {
+    const { labelLines, icon, middle } = rowParts(tile);
+    expect(labelLines).toHaveLength(1);
+    expect(Math.abs(middle(icon) - middle(button.getBoundingClientRect()))).toBeLessThan(1);
+  });
+  host.style.inlineSize = "200px";
+  await vi.waitFor(() => expect(button.hasAttribute("data-label-wraps")).toBe(true));
+  tile.setAttribute("size", "default");
+  await vi.waitFor(() => expect(button.hasAttribute("data-label-wraps")).toBe(false));
+});

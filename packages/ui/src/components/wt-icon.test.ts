@@ -72,13 +72,21 @@ it.each(ICONS)("registers %s", async (name) => {
   expect(path!.getAttribute("d") ?? "").not.toBe("");
 });
 
-it.each(["search", "card", "cash", "undo", "printer", "page", "close", "pencil", "column-grip"])(
-  "registers the shared %s icon",
-  async (name) => {
-    const icon = await mount(`<wt-icon name="${name}"></wt-icon>`);
-    expect(icon.shadowRoot!.querySelector("svg path")?.getAttribute("d")).toMatch(/^M/);
-  },
-);
+it.each([
+  "search",
+  "card",
+  "cash",
+  "undo",
+  "printer",
+  "page",
+  "card-clock",
+  "close",
+  "pencil",
+  "column-grip",
+])("registers the shared %s icon", async (name) => {
+  const icon = await mount(`<wt-icon name="${name}"></wt-icon>`);
+  expect(icon.shadowRoot!.querySelector("svg path")?.getAttribute("d")).toMatch(/^M/);
+});
 
 it.each([
   ["menu-section", "a folder outline, its outside and its inside", 2],
@@ -179,6 +187,8 @@ const FRAME_DRAWINGS: Record<string, string> = {
   undo: `<g stroke-width="2.2"><path d="M9 14L4 9l5-5"/><path d="M4 9h11a5 5 0 0 1 0 10h-2"/></g>`,
   printer: `<g stroke-width="2"><path d="M6 9V3h12v6"/><rect x="3" y="9" width="18" height="8" rx="2"/><path d="M6 14h12v7H6z"/></g>`,
   page: `<g stroke-width="2"><path d="M14 3H6v18h12V7z"/><path d="M14 3v4h4M9 12h6M9 16h6"/></g>`,
+  // No frame draws it: a card whose corner holds a clock, for paying later, in the frames' style.
+  "card-clock": `<g stroke-width="2"><path d="M8 16H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v2"/><path d="M3 8h18"/><circle cx="16" cy="16" r="5"/><path d="M16 13.5V16h2"/></g>`,
   // The till's menu box frame (where it is kept: docs/superpowers/specs/2026-11-27-till-menu-period-dropdown-design.md §4),
   // `.mpick svg` and `.mdrop .mr .ck svg`.
   "dropdown-chevron": `<path stroke-width="2.2" d="M6 9l6 6 6-6"/>`,

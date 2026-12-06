@@ -1136,9 +1136,11 @@ way, so picking never moves it onto another line; the default is bold at every s
 tile's thicker border never makes it taller or shifts what it holds. A group where several
 choices can be on at once uses `togglePill`, not this tile. `size="row"` with `check-position="none"` is an action row, such as Find a bill's
 "Full invoice instead": at least `--wt-menu-row-height` tall, the label at
-`--wt-menu-row-label-size`, a 13px medium muted hint at the end, at most half the row's inner width, wrapping there and
-breaking a word with no spaces where it must, and a 20px `leading` icon in
-`--wt-color-primary-text` that never shrinks.
+`--wt-menu-row-label-size`, a 13px medium muted hint and a `leading` icon at `--wt-menu-row-icon-size` (20px) in
+`--wt-color-primary-text` that never shrinks. The hint sits at the end of the label's line when it fits there, at most
+half the width beside the icon, wrapping there and breaking a word with no spaces where it must. When it does not fit,
+it goes under the label, starting at the label's left edge, and the icon is centred on the two lines. A label that
+wraps keeps the icon level with its first line.
 
 Use `togglePill` and `togglePillStyles` (`packages/ui/src/toggle-pill.ts`) for a group where
 several choices can be on at once, such as allergens, diets and the till's menu filter. Put the
@@ -3379,7 +3381,7 @@ Variant- and state-like properties (`variant`, `size`, `align`, `name`, `raised`
 
 The `inherit` arrow is built in. Importing `@waitron/ui` also registers the shared icons in
 `packages/ui/src/components/wt-icon.ts`: `MENU_ICONS`, `check`, `home`, `chevron-left`,
-`chevron-up`, `chevron-right`, `search`, `card`, `cash`, `undo`, `printer`, `page` (a page with lines, for a full invoice), `close`, `pencil`, `choice-check`, `dropdown-chevron`, `padlock`, `column-grip`, `menu-section`, `menu-filter`, `clock` and `backspace`
+`chevron-up`, `chevron-right`, `search`, `card`, `cash`, `undo`, `printer`, `page` (a page with lines, for a full invoice), `card-clock` (a card whose corner holds a clock, for paying later), `close`, `pencil`, `choice-check`, `dropdown-chevron`, `padlock`, `column-grip`, `menu-section`, `menu-filter`, `clock` and `backspace`
 (a tag pointing left with an ×, which every till keypad draws on its backspace key). Register other
 icons in the consuming app using `registerIcons`; a name an app registers again replaces the shared drawing there, as the
 dashboard's `search`, `undo`, `close` and `pencil` do.
