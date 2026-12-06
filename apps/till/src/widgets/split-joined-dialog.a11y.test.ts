@@ -120,7 +120,7 @@ describe.each(["light", "dark"] as const)("till-split-joined-dialog a11y (%s the
     el.shadowRoot!.querySelector<HTMLElement>("[data-split-action]")!.click();
     await el.updateComplete;
     expect(el.shadowRoot!.querySelector("wt-combobox")!.error).toBe(
-      "Deja una de las mesas de los clientes.",
+      "Esta separación dejaría a algunos clientes sin mesa.",
     );
     await expectNoA11yViolations(host);
   });

@@ -466,7 +466,7 @@ describe("till-floor-screen: dragging on today's plan — joins and seating", ()
     await settle(el);
 
     expect(el.shadowRoot!.querySelector("till-today-seats-dialog")).toBeNull();
-    expect(refusal(el)).toBe("Enter the seats for this merge");
+    expect(refusal(el)).toBe("The number of seats for the joined tables is missing.");
   });
 
   it("without an api a join sends nothing and draws nothing new", async () => {

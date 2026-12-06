@@ -257,20 +257,20 @@ const CODE_MESSAGES: Record<string, { en: string; es: string }> = {
   },
 
   "merge.seats_required": {
-    en: "Enter the seats for this merge",
-    es: "Indica las plazas de esta unión",
+    en: "The number of seats for the joined tables is missing.",
+    es: "Falta el número de plazas de las mesas unidas.",
   },
   "merge.member_invalid": {
     en: "That table is no longer joined to these tables",
     es: "Esa mesa ya no está unida a estas mesas",
   },
   "merge.split_all": {
-    en: "Leave at least one table joined",
-    es: "Deja al menos una mesa unida",
+    en: "Every table in the group is selected.",
+    es: "Están seleccionadas todas las mesas del grupo.",
   },
   "merge.strands_party": {
-    en: "Leave one of the guests' tables",
-    es: "Deja una de las mesas de los clientes",
+    en: "This split would leave some guests without a table.",
+    es: "Esta separación dejaría a algunos clientes sin mesa.",
   },
   "table.not_on_today_plan": {
     en: "That table is not on today's plan",

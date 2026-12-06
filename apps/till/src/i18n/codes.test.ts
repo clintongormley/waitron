@@ -816,15 +816,24 @@ it("says a name another table already has, in English and Spanish", () => {
 it("says each refusal of splitting tables off a group in English and Spanish", () => {
   const words: [string, string, string][] = [
     [
+      "merge.seats_required",
+      "The number of seats for the joined tables is missing.",
+      "Falta el número de plazas de las mesas unidas.",
+    ],
+    [
       "merge.member_invalid",
       "That table is no longer joined to these tables",
       "Esa mesa ya no está unida a estas mesas",
     ],
-    ["merge.split_all", "Leave at least one table joined", "Deja al menos una mesa unida"],
+    [
+      "merge.split_all",
+      "Every table in the group is selected.",
+      "Están seleccionadas todas las mesas del grupo.",
+    ],
     [
       "merge.strands_party",
-      "Leave one of the guests' tables",
-      "Deja una de las mesas de los clientes",
+      "This split would leave some guests without a table.",
+      "Esta separación dejaría a algunos clientes sin mesa.",
     ],
   ];
   for (const [code, en, es] of words) {

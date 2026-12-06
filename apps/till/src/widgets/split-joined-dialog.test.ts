@@ -183,7 +183,7 @@ it("explains a Split with every part chosen beside the field alone, and keeps Sp
   await choose(el, ["c3", "c4", "c5"]);
   await press(el);
   expect(seen.confirmed).toEqual([]);
-  expect(pick(el).error).toBe("All tables are selected. At least one must stay joined.");
+  expect(pick(el).error).toBe("Every table in the group is selected.");
   expect(foot(el).error).toBe("");
   expect(action(el).disabled).toBe(true);
   await choose(el, ["c4", "c5"]);
@@ -358,9 +358,7 @@ it("speaks Spanish", async () => {
     .toHaveAttribute("aria-description", "Obligatorio");
   await choose(el, ["c3", "c4", "c5"]);
   await press(el);
-  expect(pick(el).error).toBe(
-    "Se han seleccionado todas las mesas. Al menos una debe seguir unida.",
-  );
+  expect(pick(el).error).toBe("Están seleccionadas todas las mesas del grupo.");
   await choose(el, ["c3", "c4"]);
   expect(text(el)).toContain("Los clientes pasan a Counter 5");
   await choose(el, []);
@@ -538,7 +536,7 @@ describe("on a group", () => {
     expect(pick(el).error).toBe("");
     await press(el);
     expect(seen.confirmed).toEqual([]);
-    expect(pick(el).error).toBe("Leave one of the guests' tables.");
+    expect(pick(el).error).toBe("This split would leave some guests without a table.");
     expect(foot(el).error).toBe("");
     expect(action(el).disabled).toBe(true);
     await choose(el, ["c3"]);
@@ -558,12 +556,12 @@ describe("on a group", () => {
     expect(seen.confirmed).toEqual([{ partIds: ["bar"], seats: 8 }]);
   });
 
-  it("shows a merge.strands_party refusal under the list as the guests' tables, until the choice changes, without disabling Split", async () => {
+  it("shows a merge.strands_party refusal under the list with the reason the split was refused, until the choice changes, without disabling Split", async () => {
     const el = await mountGroup();
     await choose(el, ["bar"]);
     el.refusal = { code: "merge.strands_party", field: "partIds" };
     await el.updateComplete;
-    expect(pick(el).error).toBe("Leave one of the guests' tables");
+    expect(pick(el).error).toBe("This split would leave some guests without a table.");
     expect(foot(el).error).toBe("");
     expect(action(el).disabled).toBe(false);
     await choose(el, ["c3"]);
@@ -599,7 +597,7 @@ describe("on a group", () => {
     expect(seatsField(el)!.label).toBe("Plazas para lo que queda");
     el.refusal = { code: "merge.strands_party", field: "partIds" };
     await el.updateComplete;
-    expect(pick(el).error).toBe("Deja una de las mesas de los clientes");
+    expect(pick(el).error).toBe("Esta separación dejaría a algunos clientes sin mesa.");
   });
 });
 
