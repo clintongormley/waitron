@@ -384,6 +384,9 @@ describe("sumup-add-reader", () => {
       // The processing orphan is removed so it cannot be picked as a default reader.
       expect(request).toHaveBeenCalledWith(DELETE_PATH, "DELETE");
       expect(request.removeCalls()).toBe(1);
+      const requestCount = vi.mocked(request).mock.calls.length;
+      await vi.advanceTimersByTimeAsync(PAIRING_POLL_MS);
+      expect(request).toHaveBeenCalledTimes(requestCount);
 
       // Try again returns to the form with a cleared code.
       q(el, "[data-test=try-again]")!.click();

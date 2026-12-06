@@ -141,7 +141,6 @@ export class SumUpAddReader extends LitElement {
     this.#scope?.dispose();
     this.#scope = undefined;
     this.#leave = undefined;
-    this.#pollClock.stop();
     void this.#removeOrphan(this.#attempt);
     this.#attempt = undefined;
     this.name = "";
