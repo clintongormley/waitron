@@ -50,13 +50,16 @@ export class TillSplitJoinedDialog extends LitElement {
         padding: 0;
         color: var(--wt-color-text-muted);
       }
+      .choice-label {
+        font-size: calc(var(--wt-font-size-lg) - var(--wt-field-line-width));
+      }
       .choice-seats,
       [data-guests-move] {
         color: var(--wt-color-text-muted);
         font-size: var(--wt-font-size-md);
       }
       wt-foot-button-bar:only-child {
-        padding-block-start: var(--wt-space-2);
+        padding-block-start: var(--wt-space-4);
       }
       .choice-error,
       [data-split-refusal] {
@@ -119,7 +122,7 @@ export class TillSplitJoinedDialog extends LitElement {
     if (!this.#seatsEdited)
       this.seats = String(totalSeats(this.#left().map((part) => part.today?.seats ?? null)) ?? "");
     if (this.#scope) return;
-    this.#baseline ??= { chosen: [], seats: this.seats };
+    this.#baseline ??= { chosen: this.#picked(), seats: this.seats };
     const { coordinator, scope } = draftScopeFor<Draft>(this, {
       id: this,
       current: () => ({ chosen: this.#picked(), seats: this.seats }),
@@ -153,9 +156,10 @@ export class TillSplitJoinedDialog extends LitElement {
     this.#scope?.commit(this.#baseline);
   }
 
-  /** The chosen parts that are still parts, in the order the parts are given. */
+  /** In display order. A seated pair defaults to moving the second table away. */
   #picked(): string[] {
-    return this.parts.map((part) => part.id).filter((id) => this.chosen.includes(id));
+    const picked = this.parts.map((part) => part.id).filter((id) => this.chosen.includes(id));
+    return picked.length === 0 && this.#choiceKind() === "keep" ? [this.parts[1]!.id] : picked;
   }
 
   #choiceKind(): "empty-pair" | "keep" | "remove" {
@@ -311,7 +315,7 @@ export class TillSplitJoinedDialog extends LitElement {
           <span class="choice-control-mark" aria-hidden="true">
             ${keep ? nothing : html`<wt-icon name="choice-check"></wt-icon>`}
           </span>
-          <span
+          <span class="choice-label"
             >${shownName(part)}
             ${seats === null ? nothing : html`<small class="choice-seats"> · ${countText(seats, "floor.seats", "floor.seats_one")}</small>`}
           </span>

@@ -56,6 +56,10 @@
   --wt-menu-sheet-bottom-offset: 0px;
   --wt-menu-sheet-panel-breakpoint: 480px;
   --wt-menu-sheet-panel-width: 420px;
+  --wt-floor-question-width: 400px;
+  --wt-floor-seat-button-size: 64px;
+  --wt-floor-seat-number-size: 3rem;
+  --wt-choice-mark-size: 22px;
   --wt-color-sheet-pill: light-dark(var(--wt-color-surface-sunken), var(--wt-color-surface-raised));
   --wt-menu-sheet-handle-width: 40px;
   --wt-menu-sheet-handle-height: 5px;

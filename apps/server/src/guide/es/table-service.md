@@ -1360,10 +1360,10 @@ el panel.
 Arrastra una mesa o un grupo sobre otra mesa u otro grupo hasta que se resalte. Suelta y confirma.
 En una pantalla táctil, mantén pulsada la mesa un momento antes de arrastrarla. Para unir desde
 el menú, mantén pulsada una mesa sin unir, levanta el dedo y elige **Unir mesas**. Usa **−** y **+**
-si se te pregunta cuántas plazas tiene el grupo. El número de comensales se muestra aparte.
+si se te pregunta cuántas plazas tiene el grupo.
 
 Para sacar mesas de un grupo, ábrelo y elige **Separar mesas…**. Si se te pregunta en qué mesa se
-quedan los comensales, elige esa mesa. Si aparecen casillas, marca las mesas que quieres sacar.
+quedan los clientes, elige esa mesa. Si aparecen casillas, marca las mesas que quieres sacar.
 Pulsa **Separar**. Si quedan dos o más mesas unidas, indica sus plazas en la siguiente ventana y
 confirma.
 

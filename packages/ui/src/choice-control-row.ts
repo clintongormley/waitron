@@ -54,8 +54,8 @@ export const choiceControlRowStyles = css`
     display: grid;
     place-items: center;
     flex: none;
-    inline-size: 22px;
-    block-size: 22px;
+    inline-size: var(--wt-choice-mark-size);
+    block-size: var(--wt-choice-mark-size);
     border: var(--wt-field-line-width-active) solid var(--wt-color-field-line);
     border-radius: calc(var(--wt-radius-sm) + var(--wt-field-line-width));
     --wt-action-native-icon-color: var(--wt-color-on-primary);
@@ -97,8 +97,8 @@ export const choiceControlRowStyles = css`
   @media (forced-colors: active) {
     .choice-control-row > input {
       position: static;
-      inline-size: 22px;
-      block-size: 22px;
+      inline-size: var(--wt-choice-mark-size);
+      block-size: var(--wt-choice-mark-size);
       opacity: 1;
     }
 

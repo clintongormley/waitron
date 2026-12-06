@@ -72,6 +72,8 @@ see [Primitives](design-system.md#primitives).
 - `wt-sheet` gives a sheet its heading, handle and content area. See **Tables** below **Table 4** and **Till menu**.
 - `wt-step-sheet` gives a till sheet a heading, a back action and a swipe to dismiss. The copied-bill
   question uses its modal mode. Select **Step sheet** in the workbench to see **Why?**.
+- `choiceControlRowStyles` draws the radio and tick rows in the Floor Split question. The native
+  input stays the control for the whole row. [Source](../../packages/ui/src/choice-control-row.ts)
 - `wt-floor-plan-canvas` edits the position and shape of tables on a floor plan. See the upper floor preview with **T1**, **T2** and **Bar 1**.
 - `wt-floor-map` shows tables and their service state. See the lower floor preview with **Terrace 6** and **Terrace 7**.
 - `wt-table-token` draws one table and its service indicators. [Source](../../packages/ui/src/components/wt-table-token.ts)

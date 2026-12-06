@@ -136,7 +136,10 @@ function captured(el: TillSplitJoinedDialog) {
   return seen;
 }
 
-it("moves away the other table when staff choose where a pair's guests stay", async () => {
+it.each([
+  ["keeps the first table by default", null, "c4"],
+  ["keeps the second table when chosen", /Counter 4/, "c3"],
+] as const)("%s and splits the other one from a seated pair", async (_, choice, away) => {
   const seated = { ...party, tableIds: ["c3", "c4"] };
   const el = await mount({
     parts: parts()
@@ -146,23 +149,39 @@ it("moves away the other table when staff choose where a pair's guests stay", as
   const seen = captured(el);
   const mark = splitChoices(el)[1]!.nextElementSibling!;
   expect(mark.getBoundingClientRect().width).toBe(22);
-  await page.getByRole("radio", { name: /Counter 4/ }).click();
+  expect(splitChoices(el).map((input) => input.checked)).toEqual([true, false]);
+  if (choice !== null) {
+    await page.getByRole("radio", { name: choice }).click();
+    expect(splitChoices(el).map((input) => input.checked)).toEqual([false, true]);
+  }
   await press(el);
-  expect(seen.confirmed).toEqual([{ partIds: ["c3"], seats: null }]);
+  expect(seen.confirmed).toEqual([{ partIds: [away], seats: null }]);
 });
 
 it("splits an empty pair in one confirmation", async () => {
   const el = await mount({ parts: parts().slice(0, 2) });
   const seen = captured(el);
   expect(text(el)).toContain("Split Counter 3 and Counter 4?");
+  const headingBox = el.renderRoot.querySelector("h2")!.getBoundingClientRect();
+  const footer = el.renderRoot.querySelector("wt-foot-button-bar")!;
+  const divider = footer.renderRoot.querySelector("footer")!.getBoundingClientRect().top;
+  expect(divider - headingBox.bottom).toBeGreaterThanOrEqual(16);
   await press(el);
   expect(seen.confirmed).toEqual([{ partIds: ["c4"], seats: null }]);
+});
+
+it("keeps a selection refusal visible on an empty pair without a choice list", async () => {
+  const el = await mount({ parts: parts().slice(0, 2) });
+  el.refusal = { code: "merge.member_invalid", field: "partIds" };
+  await el.updateComplete;
+  expect(footError(el)).toBe(codeMessage("merge.member_invalid"));
 });
 
 it("leaves the last unticked table disabled until staff untick another", async () => {
   const el = await mount();
   const last = page.getByRole("checkbox", { name: /Counter 5/ });
   const mark = splitChoices(el)[2]!.nextElementSibling!;
+  expect(getComputedStyle(mark.nextElementSibling!).fontSize).toBe("17px");
   const enabledFill = getComputedStyle(mark).backgroundColor;
   await page.getByRole("checkbox", { name: /Counter 3/ }).click();
   const second = page.getByRole("checkbox", { name: /Counter 4/ });

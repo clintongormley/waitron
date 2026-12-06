@@ -1349,6 +1349,13 @@ The [till sheet guard](../../scripts/till-sheet-implementations.test.ts) counts 
 in application and package source. Code that builds the names or draws a copy using other names
 escapes that check.
 
+Set `centered` on a modal step sheet to centre it at wide widths. Set
+`--wt-step-sheet-centered-width` to choose its width. Join, Change seats and Split seats use
+`--wt-floor-question-width` and a round `wt-count-row`. That row passes the round variant to
+`wt-stepper`. Use `--wt-stepper-round-size` and `--wt-stepper-round-number` to size the buttons
+and count, `--wt-stepper-round-gap` for the gap, and `--wt-stepper-round-line`,
+`--wt-stepper-round-border` and `--wt-stepper-round-mark` for the button outline and ink.
+
 A `wt-row-actions` selection returns focus to its trigger before the action runs, so an action
 that opens a dialog can take focus and return it there on close. An outside click keeps focus at
 its destination. With slotted `role="menu"` content, the trigger has `aria-haspopup="menu"`;

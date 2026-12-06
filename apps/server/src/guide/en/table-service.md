@@ -1274,11 +1274,11 @@ confirm. To change a zone's hours for the day, use **Calendar** in the dashboard
 Drag a table or joined group over another table or group until it highlights, then let go and confirm.
 On a touch screen, hold the table for a moment before dragging it. To join from the menu, hold a
 single table and let go to open its actions, then choose **Join tables**. Use **−** and **+** if the
-till asks how many seats the group has. The guest count is shown separately.
+till asks how many seats the group has.
 
 To take tables out of a group, open it and choose **Split tables…**. If the till asks which table
-the guests keep, choose that table. Otherwise, tick the tables you want to take out and choose
-**Split**. If two or more tables stay joined, set their seats in the next window and confirm.
+the guests keep, choose that table. If there are tick boxes, tick the tables you want to take out.
+Choose **Split**. If two or more tables stay joined, set their seats in the next window and confirm.
 
 To separate the group and return its tables to their saved places, open
 it and choose **Back to saved place**. If food is on its way to a table that would go back to
