@@ -46,7 +46,7 @@ export function mountPaymentsReaderRoutes(
   app.get("/management-api/payments/readers", (c) =>
     run(c, log, async () => {
       const sessionId = requireManagementSession(c);
-      const { readers, assignments } = await gated(sessionId, async (tx) => ({
+      const { readers, assignments, profiles } = await gated(sessionId, async (tx) => ({
         readers: await tx
           .select({
             id: cardReaders.id,
@@ -71,6 +71,7 @@ export function mountPaymentsReaderRoutes(
           .innerJoin(deviceProfiles, eq(deviceProfiles.id, devices.deviceProfileId))
           .where(eq(devices.active, true))
           .orderBy(devices.label, devices.id),
+        profiles: await readerProfileChoices(tx),
       }));
       const usersByReader = new Map<string, { name: string; fromProfile: boolean }[]>();
       for (const assignment of assignments) {
@@ -81,11 +82,19 @@ export function mountPaymentsReaderRoutes(
         users.push({ name: assignment.name, fromProfile: assignment.chosenReaderId === null });
         usersByReader.set(readerId, users);
       }
+      const profilesByReader = new Map<string, string[]>();
+      for (const { name, readerIds } of profiles)
+        for (const readerId of readerIds) {
+          const names = profilesByReader.get(readerId) ?? [];
+          names.push(name);
+          profilesByReader.set(readerId, names);
+        }
       return c.json(
         readers.map(({ unpairedAt, ...r }) => ({
           ...r,
           canEnable: unpairedAt === null,
           usedBy: usersByReader.get(r.id) ?? [],
+          profiles: profilesByReader.get(r.id) ?? [],
         })),
       );
     }),
@@ -158,7 +167,8 @@ export function mountPaymentsReaderRoutes(
   app.get("/management-api/payments/reader-profile-choices", (c) =>
     run(c, log, async () => {
       const sessionId = requireManagementSession(c);
-      return c.json(await gated(sessionId, readerProfileChoices));
+      const profiles = await gated(sessionId, readerProfileChoices);
+      return c.json(profiles.map(({ id, name, eligible }) => ({ id, name, eligible })));
     }),
   );
 

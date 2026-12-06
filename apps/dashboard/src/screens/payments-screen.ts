@@ -79,6 +79,8 @@ import {
   usesInheritedMark,
 } from "../widgets/reader-list-columns.js";
 import { inheritedNote } from "../widgets/inherited-mark.js";
+import { readerUsedBy, readerUsedByStyles } from "../widgets/reader-used-by.js";
+import { readerSlipHint, readerSlipHintStyles } from "../widgets/reader-slip-hint.js";
 import "../widgets/reader-details-dialog.js";
 import { modelName } from "../widgets/reader-model.js";
 import { HardwareDeleteDialog } from "../widgets/hardware-delete-dialog.js";
@@ -92,7 +94,7 @@ import type { EquipmentProfileAssignment } from "../widgets/equipment-profile-pi
 
 export const readerSettingFields = [
   { name: "reader-name", labelKey: "payments.reader_col_name" },
-  { name: "prints-own-slip-automatically", labelKey: "payments.prints_own_slip_automatically" },
+  { name: "prints-own-slip-automatically", labelKey: "payments.prints_own_slip" },
 ] as const;
 
 function paymentRefusalText(error: unknown): string {
@@ -224,6 +226,8 @@ export class PaymentsScreen extends LitElement {
     titleRowStyles,
     cardProviderNeededStyles,
     readerListStyles,
+    readerUsedByStyles,
+    readerSlipHintStyles,
     pageToastStyles,
     css`
       :host {
@@ -393,6 +397,9 @@ export class PaymentsScreen extends LitElement {
   @property({ attribute: false }) simulatedCardPayments?: boolean;
 
   @property({ attribute: false }) surface: "readers" | "checks" = "readers";
+
+  /** This session may open Device profiles and change a profile's readers there. */
+  @property({ attribute: false }) canChangeProfiles = false;
 
   @property({ attribute: false }) panels: readonly CardProviderPanel[] = CARD_PROVIDER_PANELS;
 
@@ -2462,6 +2469,7 @@ export class PaymentsScreen extends LitElement {
     if (this.editor === null) return nothing;
     const editor = this.editor;
     const { reader } = editor;
+    const listed = this.readers?.find(({ id }) => id === reader.id) ?? reader;
     const invalid = this.editAttempted && !this.editName.trim();
     const save = saveActionState(this.#editScope);
     const dialogMessage = this.dialogError && codeMessage(this.dialogError);
@@ -2474,7 +2482,7 @@ export class PaymentsScreen extends LitElement {
       .open=${true}
       .dismissible=${!this.busy}
       .beforeClose=${this.#readerLeave ? this.#beforeEditorClose : undefined}
-      heading=${`${t("payments.edit_reader")}: ${reader.name}`}
+      heading=${fill("payments.edit_named", { name: reader.name })}
       @wt-close=${(event: Event) => {
         event.stopPropagation();
         if (this.editor === editor) void this.#closeEditor();
@@ -2503,7 +2511,8 @@ export class PaymentsScreen extends LitElement {
       <wt-switch
         name="prints-own-slip-automatically"
         data-test="reader-own-slip"
-        label=${t("payments.prints_own_slip_automatically")}
+        label=${t("payments.prints_own_slip")}
+        description=${t("payments.prints_own_slip_hint")}
         .checked=${this.editOwnSlip}
         ?disabled=${this.busy}
         @wt-change=${(event: CustomEvent<{ checked: boolean }>) => {
@@ -2517,6 +2526,7 @@ export class PaymentsScreen extends LitElement {
           this.#editScope?.changed();
         }}
       ></wt-switch>
+      ${readerSlipHint()} ${readerUsedBy(listed, this.canChangeProfiles)}
       <wt-form-actions slot="footer" .error=${bottom}>
         <wt-button
           slot="cancel"

@@ -1827,6 +1827,13 @@ export class DashboardApp extends LitElement {
 
   #canOpenScreen = (screen: string): boolean => this.#permittedScreen(screen) === screen;
 
+  /** Device profiles opens on `venue.view`, but the server lists profiles only for `venue.configure`. */
+  #canChangeProfiles(): boolean {
+    return (
+      this.#canOpenScreen("device-profiles") && this.#sessionPermissions.includes("venue.configure")
+    );
+  }
+
   override willUpdate(changed: PropertyValues): void {
     if (changed.has("screen") || changed.has("calendarNavView")) this.#openGroupOf(this.screen);
     if (changed.has("screen") && this.screen === "login") void this.#readAbout();
@@ -3875,6 +3882,7 @@ export class DashboardApp extends LitElement {
             this.#sessionPermissions.includes("venue.configure")
           }
           .canOpen=${this.#canOpenScreen}
+          .canChangeProfiles=${this.#canChangeProfiles()}
         ></dashboard-printers-screen>`;
       case "floor-plan":
         return html`<dashboard-floor-plan-editor .api=${this.api}
@@ -3961,6 +3969,7 @@ export class DashboardApp extends LitElement {
           .api=${this.api}
           .request=${this.request}
           .simulatedCardPayments=${this.simulatedCardPayments}
+          .canChangeProfiles=${this.#canChangeProfiles()}
         ></dashboard-payments-screen>`;
       case "alerts":
         return html`<dashboard-alerts-screen

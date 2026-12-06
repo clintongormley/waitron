@@ -15,6 +15,7 @@ const reader: ReaderRow = {
   name: "Counter",
   active: true,
   canEnable: true,
+  profiles: [],
   usedBy: [],
 };
 

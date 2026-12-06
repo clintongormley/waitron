@@ -395,7 +395,7 @@ Si falla tu solicitud de impresión, puedes pulsar **Imprimir justificante de pa
 Para sustituir un justificante que ya se imprimió, usa
 **Reimprimir** en la [Cola de impresión](printers.md#print-queue).
 
-Si un lector de tarjetas imprime su propio justificante de pago, abre **Lectores de tarjetas** en **Hardware**, edita ese lector y activa **Imprime su propio justificante automáticamente**. Después elige
+Si un lector de tarjetas imprime su propio justificante de pago, abre **Lectores de tarjetas** en **Hardware**, edita ese lector y activa **Imprime su propio justificante**. Después elige
 **Guardar**. Waitron deja los justificantes de ese lector en manos del propio lector. Este ajuste
 describe el lector; no cambia la configuración de su impresora. Empieza desactivado en un lector nuevo.
 

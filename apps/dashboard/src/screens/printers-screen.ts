@@ -695,6 +695,8 @@ export class PrintersScreen extends LitElement {
   /** The session holds `hardware.manage` and `venue.configure`, as the Prep stations editor
    *  requires: Put on every station is offered. */
   @property({ type: Boolean }) canManageStationPrinters = false;
+  /** The session may open Device profiles and load its profiles there. */
+  @property({ type: Boolean }) canChangeProfiles = false;
   /** Whether the person may open a dashboard screen; a Used by name links only to one they may. */
   @property({ attribute: false }) canOpen: (screen: string) => boolean = () => false;
   /** How long to wait between reads of an A4 test page that is still out. */
@@ -3888,8 +3890,8 @@ export class PrintersScreen extends LitElement {
 
   /** The profiles, their departments and the prep stations that use one printer. */
   #renderUsedBy(profiles: PrinterProfileOffer[], stations: PrinterStationName[]): TemplateResult {
-    const link = (screen: string, href: string, name: string) =>
-      this.canOpen(screen) ? html`<a href=${href}>${name}</a>` : name;
+    const link = (allowed: boolean, href: string, name: string) =>
+      allowed ? html`<a href=${href}>${name}</a>` : name;
     const departments = new Map<string, string>();
     for (const { departmentId, departmentName } of profiles)
       if (departmentId !== null && departmentName !== null)
@@ -3903,7 +3905,7 @@ export class PrintersScreen extends LitElement {
             html`<div data-test=${`printer-used-by-profile-${offer.profileId}`}>
               ${usedByProfileLine(
                 link(
-                  "device-profiles",
+                  this.canChangeProfiles,
                   `/device-profiles/profile/${encodeURIComponent(offer.profileId)}`,
                   offer.profileName,
                 ),
@@ -3921,7 +3923,7 @@ export class PrintersScreen extends LitElement {
             .sort(([, a], [, b]) => a.localeCompare(b))
             .map(([id, name]) =>
               link(
-                "venue-operations",
+                this.canOpen("venue-operations"),
                 `/venue-operations/department/${encodeURIComponent(id)}`,
                 name,
               ),
@@ -3935,7 +3937,7 @@ export class PrintersScreen extends LitElement {
         value: commaList(
           stations.map(({ stationId, stationName }) =>
             link(
-              "prep-stations",
+              this.canOpen("prep-stations"),
               `/prep-stations/view/stations/station/${encodeURIComponent(stationId)}`,
               stationName,
             ),

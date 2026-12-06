@@ -370,7 +370,7 @@ already printed, use **Reprint** in
 [Print queue](printers.md#print-queue).
 
 If a card reader prints its own payment slip, open **Card readers** under **Hardware**, edit that
-reader and turn on **Prints its own slip automatically**, then choose **Save**. Waitron then leaves
+reader and turn on **Prints its own slip**, then choose **Save**. Waitron then leaves
 that reader's payment slips to the reader. This setting describes the reader; it does not change
 its printer's settings. It starts off for a new reader.
 

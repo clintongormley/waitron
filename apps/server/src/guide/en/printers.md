@@ -160,7 +160,9 @@ A new or removed reader then asks which profiles take card payments on it: tick 
 **Done**; untick them all to leave it on none. You can tick profiles with **Takes cards on a connected
 card reader** switched on.
 
-Click a reader’s row to edit it. You can also open a reader or device in another tab from the browser’s link menu.
+Click a reader’s row to edit it: rename it or turn on **Prints its own slip**. **Used by** lists
+the devices where it was chosen on the device and the device profiles that list it; choose
+**Change in Device profiles** to change which profiles use it. You can also open a reader or device in another tab from the browser’s link menu.
 
 To see what is wrong with a reader, choose **Details** in its menu.
 

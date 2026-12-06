@@ -2,6 +2,7 @@ import { LitElement, html } from "lit";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import { LeaveController } from "@waitron/ui";
+import { LiveData } from "@waitron/dashboard-kit";
 import { chooseOption, formMessageOf } from "@waitron/ui/src/test-helpers.js";
 import { cleanupWidgets, mountWidget } from "../widgets/test-helpers.js";
 import { setLocale, t } from "../i18n/t.js";
@@ -29,6 +30,7 @@ const readers: ReaderRow[] = [
     active: true,
     canEnable: true,
     printsOwnSlipAutomatically: false,
+    profiles: [],
     usedBy: [{ name: "Front till", fromProfile: false }],
   },
 ];
@@ -152,12 +154,14 @@ async function noComplaint(el: PaymentsScreen, dialog: string) {
 async function mount(
   api: DashboardApi = stubApi(),
   surface: PaymentsScreen["surface"] = "readers",
+  props: Partial<PaymentsScreen> = {},
 ) {
   const { el } = await mountWidget<PaymentsScreen>("dashboard-payments-screen", {
     api,
     surface,
     request: vi.fn() as unknown as PaymentsScreen["request"],
     panels: [],
+    ...props,
   });
   await vi.waitFor(() =>
     expect(
@@ -173,8 +177,8 @@ async function openReader(el: PaymentsScreen) {
   await settle(el);
 }
 
-async function openRename(api: DashboardApi = stubApi()) {
-  const mounted = await mount(api);
+async function openRename(api: DashboardApi = stubApi(), props: Partial<PaymentsScreen> = {}) {
+  const mounted = await mount(api, "readers", props);
   await openReader(mounted.el);
   return mounted;
 }
@@ -190,6 +194,118 @@ async function openAttest(api: DashboardApi = stubApi(), el?: PaymentsScreen) {
 
 const value = (el: PaymentsScreen, test: string) =>
   q<HTMLElement & { value: string }>(el, `[data-test=${test}]`)!.value;
+
+describe("the Edit reader dialog's content", () => {
+  const usedReader = (overrides: Partial<ReaderRow>): ReaderRow[] => [
+    { ...readers[0]!, ...overrides },
+  ];
+  const text = (node: Element | null) => node?.textContent?.replace(/\s+/g, " ").trim();
+
+  it("names the reader in its heading and explains the slip switch", async () => {
+    const { el } = await openRename();
+    const dialog = q<HTMLElementTagNameMap["wt-dialog"]>(el, "[data-test=reader-editor]")!;
+    expect(dialog.heading).toBe("Edit Front counter");
+    const toggle = q<HTMLElementTagNameMap["wt-switch"]>(el, "[data-test=reader-own-slip]")!;
+    expect(toggle.label).toBe("Prints its own slip");
+    const hint = "The reader prints the card slip itself, so the till doesn't print one.";
+    expect(toggle.description).toBe(hint);
+    const shown = q(el, "[data-test=reader-own-slip-hint]")!;
+    expect(text(shown)).toBe(hint);
+    expect(shown.checkVisibility()).toBe(true);
+    const bodySize = parseFloat(getComputedStyle(q(el, "[data-test=reader-used-by]")!).fontSize);
+    expect(parseFloat(getComputedStyle(shown).fontSize)).toBeLessThan(bodySize);
+  });
+
+  it("lists the devices that chose it and the device profiles that hold it, the kind muted", async () => {
+    const listReaders = vi.fn().mockResolvedValue(
+      usedReader({
+        usedBy: [
+          { name: "Front till", fromProfile: false },
+          { name: "Waiter 1", fromProfile: true },
+          { name: "Bar till", fromProfile: false },
+        ],
+        profiles: ["Waiter", "Deli till"],
+      }),
+    );
+    const { el } = await openRename(stubApi({ listReaders }));
+    const devices = q(el, "[data-test=reader-used-by-devices]");
+    const profiles = q(el, "[data-test=reader-used-by-profiles]");
+    expect(text(devices)).toBe("Front till and Bar till · chosen on the device");
+    expect(text(profiles)).toBe("Waiter and Deli till · device profiles");
+    for (const line of [devices!, profiles!]) {
+      const kind = line.querySelector(".muted")!;
+      expect(text(kind)).toMatch(/^· /);
+      expect(getComputedStyle(kind).color).not.toBe(getComputedStyle(line).color);
+    }
+    expect(q(el, "[data-test=reader-used-by-none]")).toBeNull();
+  });
+
+  it("joins the names in the screen's language", async () => {
+    setLocale("es");
+    const listReaders = vi
+      .fn()
+      .mockResolvedValue(usedReader({ usedBy: [], profiles: ["Waiter", "Deli till"] }));
+    const { el } = await openRename(stubApi({ listReaders }));
+    const dialog = q<HTMLElementTagNameMap["wt-dialog"]>(el, "[data-test=reader-editor]")!;
+    expect(dialog.heading).toBe("Editar Front counter");
+    expect(text(q(el, "[data-test=reader-used-by-profiles]"))).toBe(
+      `Waiter y Deli till · ${t("payments.reader_used_by_profiles")}`,
+    );
+    expect(q(el, "[data-test=reader-used-by-devices]")).toBeNull();
+  });
+
+  it("says None, muted, when no device chose it and no device profile holds it", async () => {
+    const listReaders = vi
+      .fn()
+      .mockResolvedValue(
+        usedReader({ usedBy: [{ name: "Waiter 1", fromProfile: true }], profiles: [] }),
+      );
+    const { el } = await openRename(stubApi({ listReaders }));
+    const none = q(el, "[data-test=reader-used-by-none]")!;
+    expect(text(none)).toBe("None");
+    expect(getComputedStyle(none).color).not.toBe(
+      getComputedStyle(q(el, "[data-test=reader-used-by]")!).color,
+    );
+    expect(q(el, "[data-test=reader-used-by-devices]")).toBeNull();
+    expect(q(el, "[data-test=reader-used-by-profiles]")).toBeNull();
+  });
+
+  it("links to Device profiles at an address a new tab can open", async () => {
+    const { el } = await openRename(stubApi(), { canChangeProfiles: true });
+    const link = q<HTMLElementTagNameMap["wt-button"]>(el, "[data-test=reader-device-profiles]")!;
+    expect(text(link)).toBe("Change in Device profiles");
+    expect(link.variant).toBe("link");
+    await link.updateComplete;
+    expect(link.shadowRoot!.querySelector("a")!.getAttribute("href")).toBe("/device-profiles");
+  });
+
+  it("leaves the link out for a person who cannot change device profiles, still listing who uses it", async () => {
+    const listReaders = vi.fn().mockResolvedValue(usedReader({ profiles: ["Waiter"] }));
+    const { el } = await openRename(stubApi({ listReaders }));
+    expect(q(el, "[data-test=reader-device-profiles]")).toBeNull();
+    expect(text(q(el, "[data-test=reader-used-by-devices]"))).toBe(
+      "Front till · chosen on the device",
+    );
+    expect(text(q(el, "[data-test=reader-used-by-profiles]"))).toBe("Waiter · device profiles");
+  });
+
+  it("shows a device profile change while open, keeping the name typed before it", async () => {
+    const listReaders = vi
+      .fn()
+      .mockResolvedValueOnce(usedReader({ profiles: [] }))
+      .mockResolvedValue(usedReader({ profiles: ["Waiter"] }));
+    const api = Object.assign(stubApi({ listReaders }), { liveData: new LiveData() });
+    const { el } = await openRename(api);
+    expect(q(el, "[data-test=reader-used-by-profiles]")).toBeNull();
+    await type(el, "edit-reader-name", "Back counter");
+    api.liveData.invalidate([{ type: "device_profiles", id: "dp-waiter" }]);
+    await vi.waitFor(() =>
+      expect(text(q(el, "[data-test=reader-used-by-profiles]"))).toBe("Waiter · device profiles"),
+    );
+    expect(value(el, "edit-reader-name")).toBe("Back counter");
+    expect(await state(el, "save-reader")).toEqual(ready);
+  });
+});
 
 describe("the Rename reader dialog's Save", () => {
   it("a later slip-setting change remains dirty after the captured save succeeds", async () => {

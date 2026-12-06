@@ -17,6 +17,7 @@ const reader: ReaderRow = {
   name: "Counter",
   active: true,
   canEnable: true,
+  profiles: [],
   usedBy: [],
 };
 function client(readers: ReaderRow[], overrides: Partial<DashboardApi> = {}) {
