@@ -3076,6 +3076,20 @@ describe("menu-screen", () => {
       await flush(el);
     }
 
+    it.each(["ca-ES", "ca-ES-valencia"])(
+      "uses the same course name in the picker and its dialog in %s",
+      async (locale) => {
+        const previous = currentLocale();
+        onTestFinished(() => setLocale(previous));
+        setLocale(locale);
+        const el = await openCourses(courseApi());
+
+        const heading = (coursesWindow(el) as HTMLElement & { heading: string }).heading;
+        expect(heading).toBe("Ordre dels plats");
+        expect(courseBox(el).getAttribute("label")).toBe(heading);
+      },
+    );
+
     it("opens from Edit courses… holding the course list, headed Courses, with one Done button", async () => {
       const api = courseApi();
       const el = await openCourses(api);

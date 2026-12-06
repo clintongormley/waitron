@@ -164,7 +164,7 @@ export const catalanProducts = {
   "editor.group_nutrition": "Al·lèrgens i dieta",
   "editor.ordered_on_own_group": "Comanda",
   "editor.per_unit": "per {unit}",
-  "editor.summary_course": "Temps del servei",
+  "editor.summary_course": "Ordre dels plats",
   "editor.field_rejected": "El servidor ha rebutjat aquest valor.",
   "editor.clock_unconfirmed": "No s’ha desat: el servidor espera que es confirmi l’hora.",
   "editor.price": "Preu",
@@ -181,7 +181,7 @@ export const catalanProducts = {
   "editor.no_modifiers": "Cap llista coincideix amb la cerca.",
   "editor.create_extra_list": "Afegeix una llista d’extres…",
   "editor.create_option_list": "Afegeix una llista d’opcions…",
-  "editor.edit_courses": "Edita els temps del servei…",
+  "editor.edit_courses": "Edita l’ordre dels plats…",
   "editor.choose": "Tria…",
   "editor.unit_each": "Per unitat",
   "editor.unit_chooser_each": "Per unitat",
@@ -226,7 +226,7 @@ export const catalanProducts = {
   "product.vat": "IVA",
   "product.unit": "Unitat",
   "product.category": "Categoria",
-  "product.course": "Temps del servei",
+  "product.course": "Ordre dels plats",
   "product.search": "Cerca productes",
   "product.delete_extra_lists": "Es treu d’aquestes llistes d’extres:",
   "product.delete_extra_lists_many": "Es treuen d’aquestes llistes d’extres:",
@@ -251,8 +251,8 @@ export const catalanProducts = {
   "product.allergens": "Al·lèrgens",
   "product.dietary_info": "Informació dietètica",
   "product.filter_any": "Qualsevol",
-  "product.filter_course_all": "Qualsevol temps del servei",
-  "product.filter_no_course": "Sense temps del servei",
+  "product.filter_course_all": "Qualsevol",
+  "product.filter_no_course": "Sense especificar",
   "product.has_variants": "Amb variants",
   "product.no_variants": "Sense variants",
   "product.has_modifiers": "Amb extres o opcions",
@@ -312,7 +312,7 @@ export const catalanProducts = {
   "help.products.price":
     "El preu inclou l’IVA i és per unitat. Si vens per pes o en unitats amb decimals, la caixa et demana la quantitat. En els altres casos, cada toc ven una unitat.",
   "help.products.course":
-    "El plat surt en aquest temps del servei, tret que el personal el canviï a la comanda de taula. Com a extra, surt amb el plat que l’inclou.",
+    "El plat surt en l’ordre que tries, tret que el personal el canviï a la comanda de taula. Com a extra, surt amb el plat que l’inclou.",
   "help.products.variants":
     "Versions del producte, com ara mides, cadascuna amb un nom propi. Una variant sense preu es ven al preu del producte. Quan es publica una carta amb una variant activa, la caixa només en ven les variants.",
   "help.products.availability":
@@ -390,7 +390,6 @@ export const valencianProducts = {
   "editor.reorder_variant": "Arrossega per a reordenar",
   "editor.open_variant": "Obri",
   "editor.open_variant_blocked": "No es pot obrir la variant mentres hi haja canvis per a guardar.",
-  "editor.summary_course": "Temps del servici",
   "editor.field_rejected": "El servidor ha rebutjat este valor.",
   "editor.clock_unconfirmed": "No s’ha guardat: el servidor espera que es confirme l’hora.",
   "editor.add_variant": "Afig una variant",
@@ -401,7 +400,6 @@ export const valencianProducts = {
   "editor.no_modifiers": "Cap llista coincidix amb la busca.",
   "editor.create_extra_list": "Afig una llista d’extres…",
   "editor.create_option_list": "Afig una llista d’opcions…",
-  "editor.edit_courses": "Edita els temps del servici…",
   "editor.unit_usage_warning":
     "Canviar esta unitat afecta les racions en estes llistes d’extres i cartes:",
   "editor.unit_usage_unavailable":
@@ -413,7 +411,6 @@ export const valencianProducts = {
   "image.add_photo": "Afig una foto",
   "image.remove_logo_name": "Trau el logotip",
   "product.new": "Afig un producte",
-  "product.course": "Temps del servici",
   "product.search": "Busca productes",
   "product.delete_extra_lists": "Es trau d’estes llistes d’extres:",
   "product.delete_extra_lists_many": "Es trauen d’estes llistes d’extres:",
@@ -427,8 +424,6 @@ export const valencianProducts = {
   "product.off_menus": "Es trau de les {count} cartes on és.",
   "product.off_menus_one": "Es trau de l’única carta on és.",
   "product.off_menus_unknown": "Es trau de totes les cartes on és.",
-  "product.filter_course_all": "Qualsevol temps del servici",
-  "product.filter_no_course": "Sense temps del servici",
   "product.clear_search_filters": "Esborra la busca i els filtres",
   "product.saved_hidden": "S’ha guardat {name}, però la busca o els filtres l’amaguen.",
   "product.change_takeaway_vat": "Canvia l’IVA per a emportar",
@@ -448,7 +443,7 @@ export const valencianProducts = {
   "help.products.dine_in_vat":
     "Tot el menjar i la beguda que es consumix al local té el mateix tipus d’IVA. Waitron l’actualitza quan canvia la llei.",
   "help.products.course":
-    "El plat ix en este temps del servici, llevat que el personal el canvie en la comanda de taula. Com a extra, ix amb el plat que l’inclou.",
+    "El plat ix en l’ordre que tries, llevat que el personal el canvie en la comanda de taula. Com a extra, ix amb el plat que l’inclou.",
   "takeaway_vat_change.heading": "Canvia l’IVA per a emportar",
   "takeaway_vat_change.later_day": "Este dia és massa prompte per a programar un canvi.",
   "takeaway_vat_change.no_longer_past": "Este dia ja no és anterior a hui.",
