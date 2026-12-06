@@ -1,9 +1,10 @@
 import { afterEach, expect, test } from "vitest";
-import { userEvent } from "vitest/browser";
+import { commands, userEvent } from "vitest/browser";
 import { cleanup, emulateForcedColours, mount } from "../test-helpers.js";
 import "./wt-button.js";
 
 afterEach(async () => {
+  await commands.parkPointer();
   cleanup();
   await emulateForcedColours(null);
 });
@@ -32,18 +33,32 @@ test("a link keeps its size and has system text, no border box and a visible foc
   expect(getComputedStyle(button).color).toBe(getComputedStyle(system).color);
 });
 
-test("a navigation link uses system link text and a visible focus ring", async () => {
-  const el = await mount('<wt-button variant="primary" href="#account">Account</wt-button>');
-  const link = el.shadowRoot!.querySelector("a")!;
-  expect(link).toBeInstanceOf(HTMLAnchorElement);
-  await emulateForcedColours("active");
-  const system = document.createElement("span");
-  el.parentElement!.append(system);
-  system.style.color = "LinkText";
-  expect(getComputedStyle(link).color).toBe(getComputedStyle(system).color);
-  await userEvent.tab();
-  expect(link.matches(":focus-visible")).toBe(true);
-  system.style.color = "Highlight";
-  expect(getComputedStyle(link).outlineColor).toBe(getComputedStyle(system).color);
-  expect(parseFloat(getComputedStyle(link).outlineWidth)).toBeGreaterThan(0);
-});
+test.each(["primary", "secondary"])(
+  "a %s navigation link uses button colours and keeps its keyboard focus ring",
+  async (variant) => {
+    await commands.parkPointer();
+    const linkHost = await mount(
+      `<wt-button variant="${variant}" href="#account">Account</wt-button>`,
+    );
+    const buttonHost = await mount(`<wt-button variant="${variant}">Account</wt-button>`);
+    const link = linkHost.shadowRoot!.querySelector("a")!;
+    const button = buttonHost.shadowRoot!.querySelector("button")!;
+    await emulateForcedColours("active");
+    const paint = (element: HTMLElement) => {
+      const { color, backgroundColor, borderTopColor } = getComputedStyle(element);
+      return { color, backgroundColor, borderTopColor };
+    };
+    expect(paint(link)).toEqual(paint(button));
+    await userEvent.hover(button);
+    const hovered = paint(button);
+    await userEvent.hover(link);
+    expect(paint(link)).toEqual(hovered);
+    await userEvent.tab();
+    expect(link.matches(":focus-visible")).toBe(true);
+    const system = document.createElement("span");
+    system.style.color = "Highlight";
+    linkHost.parentElement!.append(system);
+    expect(getComputedStyle(link).outlineColor).toBe(getComputedStyle(system).color);
+    expect(parseFloat(getComputedStyle(link).outlineWidth)).toBeGreaterThan(0);
+  },
+);

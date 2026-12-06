@@ -68,6 +68,15 @@ test.each(["primary", "secondary"])("a %s link paints like its button", async (v
   expect(paint(link)).toEqual(hovered);
 });
 
+test("a ghost link picks up its caller's hover fill", async () => {
+  const el = await mount('<wt-button variant="ghost" href="#account">Account</wt-button>');
+  const link = el.shadowRoot!.querySelector("a")!;
+  host.style.setProperty("--wt-action-hover", "rgb(12, 34, 56)");
+  expect(getComputedStyle(link).backgroundColor).toBe("rgba(0, 0, 0, 0)");
+  await userEvent.hover(link);
+  expect(getComputedStyle(link).backgroundColor).toBe("rgb(12, 34, 56)");
+});
+
 test("defaults to the secondary variant", async () => {
   const el = await mount("<wt-button>x</wt-button>");
   expect(el.getAttribute("variant")).toBe("secondary");

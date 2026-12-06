@@ -129,6 +129,19 @@ export class WtButton extends LitElement {
       }
 
       @media (forced-colors: active) {
+        a.control:any-link {
+          --wt-action-text: ButtonText;
+          --wt-action-danger-text: ButtonText;
+          --wt-action-border-color: ButtonBorder;
+          border-color: var(--wt-action-border-color);
+        }
+        a.control:any-link:hover {
+          --wt-action-border-color: Highlight;
+        }
+        :host(:not([variant="ghost"], [variant="link"])) a.control:any-link {
+          --wt-action-background: ButtonFace;
+          --wt-action-hover: ButtonFace;
+        }
         :host([variant="link"]) .control {
           border-color: Canvas;
         }
@@ -235,7 +248,6 @@ export class WtButton extends LitElement {
           role=${this.disabled ? "link" : nothing}
           aria-disabled=${this.disabled ? "true" : nothing}
           aria-label=${this.ariaLabel ?? nothing}
-          aria-description=${this.ariaDescription ?? nothing}
           @click=${this.disabled ? this.ignoreDisabledLink : nothing}
         >
           ${icon}
