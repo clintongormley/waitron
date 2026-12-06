@@ -2437,6 +2437,7 @@ export const en = {
   "bill_pay.waiting_since": "Waiting for {time}",
   "bill_pay.retry": "Try again",
   "presented_pay.balance": "Bill presented",
+  "presented_pay.manual_accepted": "It went through · {amount}",
   "presented_pay.parts": "Pay in parts",
   "presented_pay.whole_only":
     "This bill has already been presented: it is paid whole, in one payment.",
@@ -2658,6 +2659,10 @@ export const en = {
   "split.done_full": "Corrective invoice {number} for {customer} issued. The bill is reopened.",
   "split.done_full_unnumbered":
     "A corrective invoice for {customer} was issued. The bill is reopened.",
+  "split.payment_scope":
+    "This cancels receipt {number} with a corrective invoice and reopens the bill.",
+  "split.payment_scope_full":
+    "This cancels invoice {number} to {customer} with a corrective invoice and reopens the bill.",
   "split.confirm": "Reopen bill",
   "split.unserved": "Some dishes on this bill are not marked served, so it cannot be reopened yet.",
   "split.unserved_held":
@@ -5354,6 +5359,7 @@ export const es: Record<StringKey, string> = {
   "bill_pay.waiting_since": "Esperando desde hace {time}",
   "bill_pay.retry": "Reintentar",
   "presented_pay.balance": "Cuenta presentada",
+  "presented_pay.manual_accepted": "Pago aceptado · {amount}",
   "presented_pay.parts": "Cobrar por partes",
   "presented_pay.whole_only": "Esta cuenta ya está presentada: se cobra entera, en un solo pago.",
   "bill_pay.taken": "Pago cobrado.",
@@ -5579,6 +5585,10 @@ export const es: Record<StringKey, string> = {
     "Factura rectificativa {number} para {customer} emitida. La cuenta está reabierta.",
   "split.done_full_unnumbered":
     "Se emitió una factura rectificativa para {customer}. La cuenta está reabierta.",
+  "split.payment_scope":
+    "Esto anula el ticket {number} con una factura rectificativa y reabre la cuenta.",
+  "split.payment_scope_full":
+    "Esto anula la factura {number} de {customer} con una factura rectificativa y reabre la cuenta.",
   "split.confirm": "Reabrir cuenta",
   "split.unserved":
     "Algunos platos de esta cuenta no están marcados como servidos, así que aún no se puede reabrir.",

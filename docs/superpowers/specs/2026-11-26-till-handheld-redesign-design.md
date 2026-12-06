@@ -325,6 +325,13 @@ Back while the card is at the reader (a SumUp payment still waiting keeps its sm
 link, §7.6), "Pay the next guest" carrying a split on, a declined card's
 retry, paying never freeing the table, and the drawer opening only on a device whose profile allows it, a phone included (owner, 2026-11-26 17:20).
 
+On 5 December 2026 the owner extended the printed-bill choices: “we need to be able to reopen the
+bill (ie issue a corrective) and proceed to let the customers pay however they want” (Lane E
+`questions.md`, 11:17 CET, A1747). **Whole bill** collects on the printed bill. **Split equally** and
+**An amount** ask you to confirm **Reopen bill**. **Items** reopens the bill when you collect for the
+selected dishes. **Full invoice instead** uses the receipt's existing full-invoice action. The 6
+December 04:28 watcher note confirms that reopened bills use the ordinary receipt choices in §7.9.
+
 ### 7.9 (pass 3) The ways to pay
 
 Decided with the owner on the evening of 2026-11-26 from pictures `ba`–`bd` (§12). The example

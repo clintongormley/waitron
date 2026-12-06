@@ -17,7 +17,7 @@ class PresentedPayLeaveApp extends LitElement {
         .open=${true}
         .amount=${"30.00"}
         .takesCash=${true}
-        .takesManualCard=${true}
+        .capabilities=${["hand-keyed-card-payment"]}
         @presented-pay-close=${() => this.closes++}
         @presented-pay=${(event: CustomEvent<PresentedPayDetail>) => this.paid.push(event.detail)}
       ></till-presented-pay-dialog
@@ -44,7 +44,7 @@ function click(form: TillPresentedPayDialog, selector: string) {
   form.shadowRoot!.querySelector<HTMLElement>(selector)!.click();
 }
 async function openCash(form: TillPresentedPayDialog) {
-  click(form, "[data-presented-pay-take]");
+  click(form, "[data-quiet-pay-cash]");
   await form.updateComplete;
 }
 function back(form: TillPresentedPayDialog) {
@@ -104,13 +104,11 @@ for (const route of ["Back", "Escape"] as const) {
   });
 }
 
-for (const [opener, route] of [
-  ['input[name="method"][value="cash"]', "Escape"],
-  ["[data-presented-pay-take]", "Back"],
-] as const) {
-  it(`Cash opened from ${opener} takes focus to its keypad, and ${route} hands it back`, async () => {
+for (const route of ["Back", "Escape"] as const) {
+  it(`Cash takes focus to its keypad, and ${route} hands it back to Cash on Pay`, async () => {
     const { form } = await mount();
-    await userEvent.click(form.shadowRoot!.querySelector<HTMLElement>(opener)!);
+    const opener = () => form.shadowRoot!.querySelector("wt-button[data-quiet-pay-cash]")!;
+    await userEvent.click(opener());
     await form.updateComplete;
     expect(onCash(form)).toBe(true);
     await expect.poll(deepActive).toBe(cashKeypad(form));
@@ -118,8 +116,7 @@ for (const [opener, route] of [
     else await userEvent.keyboard("{Escape}");
     await form.updateComplete;
     expect(onCash(form)).toBe(false);
-    const control = form.shadowRoot!.querySelector<HTMLElement>(opener)!;
-    await expect.poll(deepActive).toBe(control.shadowRoot?.querySelector("button") ?? control);
+    await expect.poll(deepActive).toBe(opener().shadowRoot!.querySelector("button"));
   });
 }
 it("a navigation away with typed cash asks first, and closes only on Discard", async () => {
@@ -147,20 +144,24 @@ it("an untouched sheet, or cash typed back to empty, closes without a question",
   expect(unload()).toBe(false);
   back(form);
   await expect.poll(() => onCash(form)).toBe(false);
-  click(form, "[data-presented-pay-close]");
+  form
+    .shadowRoot!.querySelector("wt-top-bar")!
+    .dispatchEvent(new CustomEvent("wt-back", { bubbles: true, composed: true }));
   await expect.poll(() => app.closes).toBe(1);
   expect((await question(app)).open).toBe(false);
 });
 
 it("a typed operation number counts, compared trimmed", async () => {
   const { app, form } = await mount();
-  click(form, 'input[name="method"][value="manual"]');
+  click(form, "[data-quiet-pay-manual]");
   await form.updateComplete;
   await fill(form, "externalRef", "   ");
   expect(unload()).toBe(false);
   await fill(form, "externalRef", " slip-9 ");
   expect(unload()).toBe(true);
-  click(form, "[data-presented-pay-close]");
+  form
+    .shadowRoot!.querySelector("wt-top-bar")!
+    .dispatchEvent(new CustomEvent("wt-back", { bubbles: true, composed: true }));
   expect((await question(app)).open).toBe(true);
   await answer(app, "keep");
   click(form, "[data-presented-pay-take]");
@@ -168,6 +169,29 @@ it("a typed operation number counts, compared trimmed", async () => {
   expect(app.paid).toEqual([
     { method: "manual", externalProvider: "other", externalRef: "slip-9" },
   ]);
+});
+
+it("Escape from Other card machine discards the details and returns to Pay on Discard", async () => {
+  const { app, form } = await mount();
+  click(form, "[data-quiet-pay-manual]");
+  await form.updateComplete;
+  await fill(form, "externalRef", "slip-9");
+
+  await userEvent.keyboard("{Escape}");
+  expect((await question(app)).open).toBe(true);
+  await answer(app, "discard");
+  await expect
+    .poll(() => form.shadowRoot!.querySelector("wt-top-bar")?.heading)
+    .toBe(t("action.pay"));
+  expect(app.closes).toBe(0);
+  expect(app.paid).toEqual([]);
+  click(form, "[data-quiet-pay-manual]");
+  await form.updateComplete;
+  expect(
+    form.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-input"]>(
+      'wt-input[name="externalRef"]',
+    )!.value,
+  ).toBe("");
 });
 
 it("a payment being sent drops a pending question and blocks closing; a refusal keeps the draft", async () => {
@@ -193,7 +217,7 @@ it("a payment being sent drops a pending question and blocks closing; a refusal 
 
 it("after a refusal on Cash, Back leaves a sheet whose Take payment works", async () => {
   const { app, form } = await mount();
-  form.takesManualCard = false;
+  form.capabilities = [];
   await form.updateComplete;
   await openCash(form);
   await fill(form, "tendered", "90");
@@ -209,7 +233,7 @@ it("after a refusal on Cash, Back leaves a sheet whose Take payment works", asyn
   await expect.poll(() => onCash(form)).toBe(false);
   await form.updateComplete;
   const take = form.shadowRoot!.querySelector<HTMLElement & { disabled: boolean }>(
-    "[data-presented-pay-take]",
+    "[data-quiet-pay-cash]",
   )!;
   expect(take.disabled).toBe(false);
   expect(
@@ -247,7 +271,7 @@ it("outside-card details alone protect the draft and normalized reverts are clea
   const { form } = await mount();
   form.sumUpConnected = true;
   await form.updateComplete;
-  click(form, 'input[name="method"][value="manual"]');
+  click(form, "[data-quiet-pay-manual]");
   await form.updateComplete;
   expect(unload()).toBe(false);
   await fill(form, "externalMachine", " Spare ");

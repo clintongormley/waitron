@@ -373,9 +373,19 @@ describe("Pay's Full invoice instead at a table", () => {
     expect(shownIn(takeBillPayment.mock.calls[0]!)).toEqual({ taxId: recipient.taxId });
   });
 
+  const reissueReceipt = {
+    getTill: vi.fn().mockResolvedValue({
+      ...till,
+      capabilities: [...till.capabilities, "take-orders"],
+      fullInvoices: true,
+    }),
+    previewFullInvoice: vi.fn().mockResolvedValue(undefined),
+  };
+
   it("opens a printed receipt's bill's receipt, to make it a full invoice, and Back returns to the table", async () => {
     const getTransactionReceipt = vi.fn().mockResolvedValue(invoiceOf("120.00"));
     const { el } = await openTablePay({
+      ...reissueReceipt,
       getPartyBills: vi
         .fn()
         .mockResolvedValue([
@@ -416,6 +426,7 @@ describe("Pay's Full invoice instead at a table", () => {
       },
     ]);
     const { el } = await openTablePay({
+      ...reissueReceipt,
       getPartyBills: vi
         .fn()
         .mockResolvedValue([

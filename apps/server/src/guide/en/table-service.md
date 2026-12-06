@@ -1399,8 +1399,12 @@ for the dishes before trying again. If they are on a separate bill, pay that bil
 bill switcher.
 While their card is still out, the till that
 took it shows **Being paid on** and the number of their bill; do not charge those dishes again.
-On a printed bill, **Items** cancels the existing receipt and reopens the bill. On a full invoice,
-a corrective invoice cancels it. On a Counter order
+On a printed bill, choose **Whole bill** to collect the amount as printed. For **Split equally**
+or **An amount**, confirm **Reopen bill** first. When you pay with **Items**, the bill reopens as you
+collect for the selected dishes. Reopening cancels the existing receipt or issues a corrective
+for the full invoice. To make the printed receipt a full invoice, choose **Full invoice instead**.
+
+On a Counter order
 already sent to the kitchen with no receipt yet, **Items** puts the chosen dishes on a bill of their
 own. On **Counter**, its row shows the order's number in brackets. Once such an order is moved to a table, it is
 paid with **An amount**, **Split equally** or **Whole bill**, not by item; when its bill is
@@ -1410,6 +1414,9 @@ Check **To pay** and answer any receipt questions on **Pay**. Choose **Charge** 
 the connected reader or **Cash** to enter what the guest handed over. Choose **Card** or **Other
 card machine** to record a payment you already took on a separate machine. If the window asks for
 a payment method, select it, choose **Continue** and check the amount on the confirmation.
+
+For a presented order without a receipt, confirm a payment from another card machine with
+**It went through**.
 
 **A bill paid more than it comes to.** A bill can take more than it comes to, for example a
 contribution followed by dishes paid on a bill of their own. It then says how much more and

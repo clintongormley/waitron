@@ -5,7 +5,6 @@ import {
 } from "./state/table-print-status.js";
 import type { TableWarningSnooze } from "./widgets/step-chip.js";
 import type { PayNotice, PaymentSlipAction } from "./widgets/pay-equipment.js";
-import { outsideCardValues } from "./widgets/outside-card.js";
 import type { UnreadDiningChoice } from "./widgets/dining-choice.js";
 import { TillLiveConnection, TILL_LIVE_TYPES } from "./api/live-connection.js";
 import { standsAsFullInvoice } from "./screens/ticket-delivery.js";
@@ -311,6 +310,7 @@ import {
 } from "./state/deferred-close.js";
 import "./widgets/presented-pay-dialog.js";
 import type { PresentedPayDetail, TillPresentedPayDialog } from "./widgets/presented-pay-dialog.js";
+import { PresentedTender } from "./state/presented-tender.js";
 import type {
   InvoiceRecipientDetail,
   TillInvoiceDetailsScreen,
@@ -637,6 +637,7 @@ import type {
   AskedBill,
   BillRefunding,
   CancelCrediting,
+  ReopenedPaymentWay,
   DeferredSend,
   Drill,
   MealEndAnswer,
@@ -7369,12 +7370,15 @@ export class TillApp extends LitElement {
     const stop = send?.dialogId === open.id ? send.readerStop : undefined;
     const reason = this.#equipmentFlow.payReaderReason();
     const choice = this.#payInvoiceChoice(open);
+    const printedTableBill = this.#issuedTableBill(open);
     return html`<till-bill-pay-dialog
         .payHistory=${quiet ? this.#navigation : undefined}
         .qrHistory=${quiet ? undefined : this.#navigation}
         .counterPay=${open.surface === "counter"}
         .panelInset=${this.#payOrderPanePlacement(open).start}
         .quiet=${quiet}
+        .printedTableBill=${printedTableBill}
+        @pay-reopen=${(event: CustomEvent<ReopenedPaymentWay>) => this.#onPayReopen(open, event.detail)}
         .billName=${this.#payItems.billName(open) ?? ""}
         .openingBack=${open.counterPayPanel ? [t("tab.counter"), counterZone].filter(Boolean).join(" · ") : ""}
         .counterZoneName=${counterZone ?? ""}
@@ -7597,6 +7601,40 @@ export class TillApp extends LitElement {
         ...observation,
         shownInvoice: shownInvoiceOf(heldInvoiceOf(undefined, row)),
       };
+  }
+
+  #issuedTableBill(open: BillPaying): boolean {
+    return (
+      open.surface === "table" &&
+      open.printed === true &&
+      this.partyBills.some((bill) => bill.workingOrderId === open.billId && bill.receiptAvailable)
+    );
+  }
+
+  #onPayReopen(open: BillPaying, way: ReopenedPaymentWay): void {
+    this.#requestLeave(() => {
+      const current = this.#billPayingNow(open.id);
+      if (
+        current === null ||
+        current.busy ||
+        this.#billPayLocked(current) ||
+        this.activeTabId !== current.billId ||
+        this.#unknownCardOutcome.has(current.billId) ||
+        !this.capabilities.includes("take-orders") ||
+        !this.#issuedTableBill(current)
+      )
+        return;
+      this.#cancelCredit.openForPayment(current.billId, way);
+    });
+  }
+
+  async #payAfterReopen(billId: string, way: ReopenedPaymentWay): Promise<void> {
+    if (this.activeTabId !== billId) return;
+    const pay = await this.#openBillPaying("whole", this.#payLinesOnScreen());
+    if (pay === null || this.activeTabId !== billId || this.#billPayingNow(pay.id) === null) return;
+    await this.updateComplete;
+    if (this.activeTabId === billId && this.#billPayingNow(pay.id) !== null)
+      this.shadowRoot!.querySelector("till-bill-pay-dialog")?.openPartPayment(way);
   }
 
   #onPayChooseInvoice(open: BillPaying): void {
@@ -8237,12 +8275,11 @@ export class TillApp extends LitElement {
       .tableName=${this.#activeTableTitle()}
       .billName=${billLabel(bill)}
       .takesCash=${this.#takesCash()}
-      .takesManualCard=${this.capabilities.includes("hand-keyed-card-payment")}
-      .takesReaderCard=${this.capabilities.includes("integrated-card-payment")}
+      .capabilities=${this.capabilities}
       .equipment=${this.deviceEquipment}
-      .canScan=${canFilm()}
       .notice=${this.nfcNotice}
-      .askNfc=${this.nfcPermission === "prompt"}
+      .nfcPermission=${this.nfcPermission}
+      .nfcUnavailable=${this.#equipmentFlow.nfcUnavailable}
       .fixedReader=${this.#fixedPayReader()}
       .autoPicking=${this.payAutoPicking}
       .readerReason=${reason?.line ?? null}
@@ -8261,8 +8298,8 @@ export class TillApp extends LitElement {
       @pay-equipment-sticker=${(event: CustomEvent<EquipmentCode>) =>
         void this.#equipmentFlow.pickUpSticker(event.detail)}
       @pay-equipment-nfc=${() => this.#equipmentFlow.askNfc()}
-      @presented-pay=${(event: Event) => void this.#onPresentedPay(event)}
-      @presented-pay-resend=${() => void this.#onPresentedResend()}
+      @presented-pay=${(event: CustomEvent<PresentedPayDetail>) => void this.#presentedTender.pay(event.detail)}
+      @presented-pay-resend=${() => void this.#presentedTender.resend()}
       @presented-pay-parts=${() => {
         if (!canPayInParts || this.submitting || this.#presentedNow(open.id) === null) return;
         this.#closePresented(open.id);
@@ -10553,7 +10590,9 @@ export class TillApp extends LitElement {
   readonly #offerFloorJoinConflicts = (asked: FloorJoinRefusal) =>
     this.#tableBillConflicts.offerFloorJoinConflicts(asked);
   readonly #unpaidDeparture = new UnpaidDeparture(this.#billActionHost);
-  readonly #cancelCredit = new CancelCredit(this.#billActionHost);
+  readonly #cancelCredit = new CancelCredit(this.#billActionHost, (billId, way) =>
+    this.#payAfterReopen(billId, way),
+  );
   readonly #printBill = new PrintBill(this.#billActionHost);
 
   #createBillActionHost(
@@ -10650,6 +10689,7 @@ export class TillApp extends LitElement {
       leaveTable: (...args) => app.#leaveTable(...args),
       loadLinesAndBills: (...args) => app.#loadLinesAndBills(...args),
       notePartyRevision: (...args) => app.#notePartyRevision(...args),
+      payPanelInset: (billId) => app.#payOrderPanePlacement({ billId }).start,
       orderScreenShown: (...args) => app.#orderScreenShown(...args),
       ownBillsChange: (...args) => app.#ownBillsChange(...args),
       presentLateSend: (prompt) => app.#presentLateSend(prompt),
@@ -10794,6 +10834,10 @@ export class TillApp extends LitElement {
       resend: app.#resend.bind(app),
       retakePartyFromFloor: (...args) => app.#retakePartyFromFloor(...args),
       sentNow: (...args) => app.#sentNow(...args),
+      closePayForBill: (billId) => {
+        if (app.billPaying?.surface === "table" && app.billPaying.billId === billId)
+          app.#closeBillPaying();
+      },
       switchToBill: (...args) => app.#switchToBill(...args),
       tableMenuActive: (...args) => app.#tableMenuActive(...args),
       wholePaymentUnanswered: (billId) => app.#unansweredWholePayments.has(billId),
@@ -12077,70 +12121,22 @@ export class TillApp extends LitElement {
     };
   }
 
-  /** The presented bill's whole-payment sheet reopens locked on a tender that got no answer. */
-  async #onPresentedPay(event: Event): Promise<void> {
-    const open = this.#presentedNow();
-    if (open === null || this.submitting) return;
-    const bill = this.partyBills.find((row) => row.workingOrderId === open.billId);
-    if (bill === undefined) return;
-    if (this.#presentedHeld(open)) return;
-    const detail = (event as CustomEvent<PresentedPayDetail>).detail;
-    this.presentedPaying = { ...open, refusal: null };
-    this.#paymentsStarted++;
-    if (detail.method === "card") {
-      await this.#payPresentedOnReader(open.id, bill, detail.readerId);
-      return;
-    }
-    const tender: ConfirmPaymentDetail =
-      detail.method === "cash"
-        ? { method: "cash", amount: detail.tendered }
-        : {
-            method: "card",
-            amount: bill.outstanding,
-            ...(detail.externalRef === undefined ? {} : { externalRef: detail.externalRef }),
-            ...outsideCardValues(detail),
-          };
-    const paid = await this.#payWholeTab(tender, (error, earlierUnanswered) => {
-      if (this.#presentedNow(open.id) === null) return false;
-      if (this.#copiedBills.refused(error, open.billId)) {
-        this.#closePresented(open.id);
-        return true;
-      }
-      if (isNetworkFailure(error)) {
-        this.#closePresented(open.id);
-        return false;
-      }
-      this.#showPresentedRefusal(
-        open.id,
-        this.#counterRefusal(
-          wholeTabErrorOf(error, { manualCard: tender.method === "card" }, earlierUnanswered),
-        ),
-      );
-      return true;
-    });
-    if (paid) this.#closePresented(open.id);
-  }
-
-  /** The locked sheet's one action: {@link #payWholeTab} sends the payment it holds for the bill as
-   * it was first sent. With no answer again the sheet stays, still locked. */
-  async #onPresentedResend(): Promise<void> {
-    const open = this.#presentedNow();
-    if (open === null || this.submitting) return;
-    const held = this.#unansweredWholePayments.get(open.billId);
-    if (held === undefined || this.#presentedHeld(open)) return;
-    this.presentedPaying = { ...open, refusal: null };
-    const manualCard = held.tender.method === "card";
-    const paid = await this.#payWholeTab(held.tender, (error, earlierUnanswered) => {
-      if (this.#presentedNow(open.id) === null) return false;
-      if (!isNetworkFailure(error) && !unknownAfterRefusalBeforeRoute(error, earlierUnanswered))
-        this.#showPresentedRefusal(
-          open.id,
-          this.#counterRefusal(wholeTabErrorOf(error, { manualCard })),
-        );
-      return true;
-    });
-    if (paid) this.#closePresented(open.id);
-  }
+  readonly #presentedTender = new PresentedTender({
+    current: (id) => this.#presentedNow(id),
+    submitting: () => this.submitting,
+    bill: (id) => this.partyBills.find((row) => row.workingOrderId === id),
+    held: (open) => this.#presentedHeld(open),
+    show: (open) => (this.presentedPaying = open),
+    start: () => {
+      this.#paymentsStarted++;
+    },
+    payOnReader: (...args) => this.#payPresentedOnReader(...args),
+    payWhole: (...args) => this.#payWholeTab(...args),
+    copiedRefusal: (...args) => this.#copiedBills.refused(...args),
+    refuse: (id, error) => this.#showPresentedRefusal(id, this.#counterRefusal(error)),
+    unanswered: (billId) => this.#unansweredWholePayments.get(billId)?.tender,
+    close: (id) => this.#closePresented(id),
+  });
 
   async #payPresentedOnReader(
     id: number,
@@ -12241,7 +12237,6 @@ export class TillApp extends LitElement {
       if (this.#copiedBills.refused(error, billId)) return this.#closePresented(id);
       paidMeanwhile = isPaymentsReceived(error);
       readerLost =
-        this.handheldMode &&
         this.#presentedNow(id) !== null &&
         (error as { code?: unknown } | null)?.code === "reader.not_held";
       if (!readerLost)
@@ -12260,6 +12255,7 @@ export class TillApp extends LitElement {
       this.submitting = false;
       this.sendingTender = null;
     }
+    if (readerLost) await this.updateComplete;
     if (readerLost) await this.#onReaderNotHeld("till-presented-pay-dialog", billId);
     if (paidMeanwhile && this.activeTabId === billId) await this.#loadPartyBills();
   }

@@ -8694,6 +8694,12 @@ bill's choice and no line is shown. On a table's An amount, the **Part payment**
 receipt** choice takes the question's place: with Separate receipt chosen, Pay after the keypad
 shows that line alone, in place of the bill's.
 
+A presented bill opens the same full-screen Pay panel for its outstanding amount. The top bar
+names the bill under Pay and goes back to the table. Equipment, Charge, Cash and Other card
+machine use the same controls. Pay in parts and Close as deferred payment sit below the amount
+when available. Other card machine opens the operation and machine fields with Back to Pay.
+A payment sent with no answer opens Confirm payment with the original tender locked for resend.
+
 On a table, Split equally opens its own full-screen panel (`till-split-equally`): a top bar whose
 back says Pay, the muted question, a round `wt-stepper` for the guests, a `wt-share-list` of every
 guest's share with the guests already paid ticked, the cent note when the shares still to pay
@@ -8810,6 +8816,8 @@ confirmation opens only for an own-receipt question newly needed, a press after 
 unanswered read, or a lost answer, which offers Check again under the same submission.
 Card and Other card machine open a form with the card tip (where tips are on) and the payment's details before confirmation. A presented bill uses its whole
 payment confirmation, with Pay in parts offered when it still has a balance and no issued invoice.
+To record a presented bill's payment from another card machine, the foot button reads **It went
+through · €80.52**, using the bill's outstanding amount.
 A presented bill's Cash opens the same Cash screen at the bill's whole amount. There the till works
 out the change as the cash less that amount, a short amount disables the button with
 `bill_pay.tendered_short` under the cash, and the one press sends the cash with no check with the
@@ -8827,7 +8835,10 @@ The Counter’s open €0.00 set menu with no payments uses **Confirm payment** 
 Other zero-total Counter orders use the whole-order controls. Retained whole-payment confirmations
 use their existing windows.
 
-Whole bill asks the server for one share of the current balance.
+Whole bill asks the server for one share of the current balance. On a printed table bill, that
+payment goes to the bill as printed. Split equally and An amount open Reopen bill with the original
+number and Back. After confirmation, Pay opens the chosen step on the reopened bill. An amount
+starts on Part payment. Full invoice instead opens the printed receipt's existing invoice action.
 Items groups matching whole portions with the bill screen's grouping key and a count control;
 the request carries the selected members' line ids (`ItemPick.lineId`), and Pay for items moves
 them to a bill of their own; on a printed bill the server first reopens it, crediting its receipt,
