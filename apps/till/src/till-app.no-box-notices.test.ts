@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { TillApp } from "./till-app.js";
 import "./till-app.js";
-import { ServerRouter } from "./api/server-router.js";
+import { MAIN_SILENT_MS, ServerRouter } from "./api/server-router.js";
 import { cleanupWidgets, mountWidget, startCounterBasket } from "./widgets/test-helpers.js";
 import { currentLocale, setLocale, t } from "./i18n/t.js";
 import { en, es } from "./i18n/strings.js";
@@ -294,6 +294,65 @@ describe("the Floor while no box answers", () => {
     emit(el.shadowRoot!.querySelector("till-shell")!, "screen-select", { screen: "floor" });
     await flush(el, 10);
 
+    const words = deepText(el.shadowRoot!);
+    expect(words).toContain(t("offline.title"));
+    expect(occurrences(words, "reach the box")).toBe(1);
+  });
+});
+
+describe("a signed-in till while the main box stays silent", () => {
+  const SPARE = "https://spare.deli.test";
+  const servers = [
+    { url: BOX, nodeId: "main", label: "Main", standing: "serving-primary" as const },
+    { url: SPARE, nodeId: "spare", label: "Spare", standing: "serving-secondary" as const },
+  ];
+  const offline = { code: "server.waiting_sales", status: 503 };
+
+  afterEach(() => vi.useRealTimers());
+
+  /** Signed in on the Counter, the main box silent past MAIN_SILENT_MS; the spare answers only if asked. */
+  async function prolongedOutage(spareAnswers: boolean) {
+    const fetchImpl = vi.fn(async (input: RequestInfo | URL) => {
+      if (spareAnswers && String(input).startsWith(SPARE))
+        return Response.json({ acceptingSales: false, term: 1, nodeId: "spare" });
+      throw new TypeError("Failed to fetch");
+    }) as unknown as typeof fetch;
+    const router = new ServerRouter({
+      origin: "https://venue.deli.test",
+      fetchImpl,
+      storage: memoryStorage(),
+    });
+    const api = stubApi({
+      getTill: vi.fn().mockResolvedValue({ ...till, servers }),
+      getTablesState: vi.fn().mockRejectedValue(offline),
+      listZones: vi.fn().mockRejectedValue(offline),
+    });
+    const { el } = await mountWidget<TillApp>("till-app", { api, router });
+    await flush(el);
+    router.setServers(servers);
+    emit(lock(el), "logged-in", { personId: "p1", displayName: "Ana", permissions: [] });
+    await flush(el);
+    await startCounterBasket(el);
+    await flush(el);
+    const started = Date.now();
+    await router.probeNow();
+    vi.setSystemTime(new Date(Math.max(started, router.mainSilentSince!) + MAIN_SILENT_MS + 1000));
+    await router.checkNow();
+    el.requestUpdate();
+    await flush(el);
+    expect(router.noBoxAnswering).toBe(!spareAnswers);
+    expect(el.shadowRoot!.querySelector("till-main-server-strip")).not.toBeNull();
+    return { el, router, fetchImpl };
+  }
+
+  it("keeps the switch to the spare on the Floor after its first read found no box", async () => {
+    const { el } = await prolongedOutage(true);
+    emit(el.shadowRoot!.querySelector("till-shell")!, "screen-select", { screen: "floor" });
+    await flush(el, 10);
+
+    const strip = el.shadowRoot!.querySelector("till-main-server-strip");
+    expect(strip).not.toBeNull();
+    expect(strip!.shadowRoot!.querySelector("[data-switch-to-spare]")).not.toBeNull();
     const words = deepText(el.shadowRoot!);
     expect(words).toContain(t("offline.title"));
     expect(occurrences(words, "reach the box")).toBe(1);

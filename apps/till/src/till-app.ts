@@ -15506,11 +15506,12 @@ export class TillApp extends LitElement {
         }
         ${this.#counterListRefresh.renderRefreshNotices(noBoxAnswering && shellFormFactor !== undefined)}
         ${
-          shellFormFactor === undefined ||
-          (this.activeTabKey === "floor" &&
-            (this.signInReadView ?? this.firstFloorView) === "box-unreachable")
+          shellFormFactor === undefined
             ? nothing
             : renderShellServerNotice(this.router, mainServerStrip, {
+                floorSaysUnreachable:
+                  this.activeTabKey === "floor" &&
+                  (this.signInReadView ?? this.firstFloorView) === "box-unreachable",
                 fullScreen: !this.deviceMode,
                 switchBusy: this.spareSwitchBusy,
                 refused: this.mainServerRefused,

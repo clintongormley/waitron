@@ -28,6 +28,8 @@ interface ServerNoticeControls {
   switchToSpare: () => void;
   startInCloud: () => void;
   tryNow: () => void;
+  /** The Floor's own notice already says the box cannot be reached, with its own retry. */
+  floorSaysUnreachable: boolean;
 }
 
 export function renderShellServerNotice(
@@ -52,7 +54,7 @@ export function renderShellServerNotice(
       @switch-to-spare=${controls.switchToSpare}
       @start-in-cloud=${controls.startInCloud}
     ></till-main-server-strip>`;
-  if (!router?.waiting) return nothing;
+  if (!router?.waiting || controls.floorSaysUnreachable) return nothing;
   return serverConnectionNotice(router.noBoxAnswering, router.waitingFor, {
     label: "refresh.try_now",
     run: controls.tryNow,
