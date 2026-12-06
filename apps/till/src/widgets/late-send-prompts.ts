@@ -8,6 +8,7 @@ import {
   type EndedPeriod,
   type LateSendAsked,
   type RefusedStation,
+  type StationStop,
 } from "../state/late-send.js";
 import { currentLocale } from "../i18n/t.js";
 import type { OrderLine } from "../state/working-order.js";
@@ -35,8 +36,7 @@ export interface LateSendPrompt {
 interface StationLines {
   stationId: string | null;
   name: string;
-  stoppedAt: number | null;
-  timeZone?: string;
+  stopped: StationStop | null;
   lines: OrderLine[];
 }
 
@@ -98,13 +98,13 @@ export function lateSendPrompt(
 function refusedByStation(
   listed: readonly OrderLine[],
   stations: readonly RefusedStation[],
+  timeZone: string,
 ): StationLines[] {
   const named = new Set(stations.flatMap((station) => station.workingOrderLineIds ?? []));
-  return stations.map(({ stationId, name, stoppedAt, timeZone, menuItemIds, ...station }) => ({
+  return stations.map(({ stationId, name, stoppedAt, menuItemIds, ...station }) => ({
     stationId,
     name,
-    stoppedAt: stoppedAt === null ? null : Date.parse(stoppedAt),
-    timeZone,
+    stopped: stoppedAt === null ? null : { at: Date.parse(stoppedAt), timeZone },
     lines: listed.filter((line) =>
       line.workingOrderLineId !== undefined && named.has(line.workingOrderLineId)
         ? station.workingOrderLineIds?.includes(line.workingOrderLineId) === true
@@ -120,8 +120,8 @@ export function askedPrompt(
   retry: (lateSend: LateSend) => void | Promise<void>,
   remove: (listed: readonly OrderLine[]) => void,
 ): LateSendPrompt {
-  const { listed, periods, stations } = asked;
-  const byStation = stations === undefined ? [] : refusedByStation(listed, stations);
+  const { listed, periods, stations, timeZone } = asked;
+  const byStation = stations === undefined ? [] : refusedByStation(listed, stations, timeZone);
   return lateSendPrompt(listed, periods, purpose, retry, remove, byStation);
 }
 
@@ -137,20 +137,18 @@ export function withRest(
 function markedByStation(marked: readonly OrderLine[]): StationLines[] {
   const groups = new Map<string, StationLines>();
   for (const line of marked) {
-    const { periodName, station, stationId, stoppedAt, timeZone } = line.endedPeriod!;
+    const { periodName, station, stationId, stopped } = line.endedPeriod!;
     const named = station !== undefined && stationId !== undefined;
     const key = named ? `station:${stationId}` : `period:${periodName}`;
     const group = groups.get(key) ?? {
       stationId: named ? stationId : null,
       name: named ? station : periodName,
-      stoppedAt: null,
+      stopped: null,
       lines: [],
     };
     group.lines.push(line);
-    if (named && stoppedAt !== undefined && (group.stoppedAt ?? -Infinity) < stoppedAt) {
-      group.stoppedAt = stoppedAt;
-      group.timeZone = timeZone;
-    }
+    if (named && stopped !== undefined && (group.stopped?.at ?? -Infinity) < stopped.at)
+      group.stopped = stopped;
     groups.set(key, group);
   }
   return [...groups.values()];
@@ -196,7 +194,7 @@ export function closedZonePrompt(
       purpose,
       (confirmed) => retry(late === undefined ? undefined : confirmed),
       () => undefined,
-      late?.stations === undefined ? [] : refusedByStation(listed, late.stations),
+      late?.stations === undefined ? [] : refusedByStation(listed, late.stations, late.timeZone),
     ),
     closedZone: zone,
     cancel,

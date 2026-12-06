@@ -80,10 +80,12 @@ function lastOrders(stops: Stops): LastOrders {
         menuItemId: `mi-${key}`,
         stopsAt: minutes === null ? null : at(minutes),
         stationId: station === null ? null : `st-${station}`,
+        ownStop: minutes !== null,
         noPreparation: minutes !== null && station === null,
       };
     }),
     now: at(0),
+    timeZone: "Europe/Madrid",
   });
 }
 

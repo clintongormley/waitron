@@ -85,6 +85,7 @@ it("clocks a choice within ten minutes of its stop and fades a stopped one, whic
     menuVersionId,
     stopsAt: at(minutes),
     stationId: "st-kitchen",
+    ownStop: true,
     noPreparation: false,
   });
   const { el } = await mountWidget<TillSetMenuFolder>("till-set-menu-folder", {
@@ -97,6 +98,7 @@ it("clocks a choice within ten minutes of its stop and fades a stopped one, whic
       // Another full menu's copy of the soup has stopped; this folder's has not.
       dishes: [dish("soup", "dinner", -1), dish("soup", "lunch", 5), dish("sirloin", "lunch", -1)],
       now: at(0),
+      timeZone: "Europe/Madrid",
     }),
   });
   const picked: unknown[] = [];

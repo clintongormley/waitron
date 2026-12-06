@@ -146,6 +146,9 @@ export interface DishStop {
   stopsAt: number | null;
   /** The station the stopped dish asks; null with no stop. */
   route: PreparationRoute | null;
+  /** Whether `stopsAt` is `route`'s own last orders for the run the dish is judged by; false when
+   * the dish stops then for another reason, as a later period that does not sell it starting. */
+  ownStop: boolean;
 }
 
 type Routing = Pick<MakerResolver, "makers" | "productsSoldIn">;
@@ -209,8 +212,14 @@ async function stoppedSince<Key>(
         ? current
         : await lastOrderDishes({ ...service, minute }, zoneId, stopped, once);
     stopped = stopped.filter(({ key }) => decisions.get(key)?.stopped === true);
-    for (const { key } of stopped)
-      stops.set(key, { stopsAt: minute, route: current.get(key)!.route });
+    for (const { key } of stopped) {
+      const { run, route } = current.get(key)!;
+      stops.set(key, {
+        stopsAt: minute,
+        route,
+        ownStop: minute === cutoff(service.dayEnd, run, route),
+      });
+    }
   }
   return stops;
 }
@@ -239,17 +248,24 @@ export async function dishStopTimes<Key>(
     .filter((m) => m > now)
     .sort((a, b) => a - b)) {
     if (pending.length === 0) break;
-    for (const [key, { stopped: isStopped, route }] of await decide(minute, pending))
-      if (isStopped) stops.set(key, { stopsAt: minute, route });
+    for (const [key, { stopped: isStopped, run, route }] of await decide(minute, pending))
+      if (isStopped)
+        stops.set(key, {
+          stopsAt: minute,
+          route,
+          ownStop: minute === cutoff(service.dayEnd, run, route),
+        });
     pending = pending.filter(({ key }) => !stops.has(key));
   }
-  for (const { key } of pending) stops.set(key, { stopsAt: null, route: null });
+  for (const { key } of pending) stops.set(key, { stopsAt: null, route: null, ownStop: false });
   return stops;
 }
 
 /**
- * The instant each dish `decisions` has stopped stopped at, as {@link dishStopTimes} gives it to
- * the till; `decisions` is {@link lastOrderDishes}'s answer for the same service and dishes.
+ * For each dish `decisions` has stopped, the instant it stopped at, as {@link dishStopTimes} gives
+ * it to the till, when that is the station it asks stopping by its own last orders; null when it
+ * stopped then for another reason. `decisions` is {@link lastOrderDishes}'s answer for the same
+ * service and dishes.
  */
 export async function stopInstants<Key>(
   service: LastOrderService,
@@ -257,10 +273,15 @@ export async function stopInstants<Key>(
   dishes: Dishes<Key>,
   decisions: ReadonlyMap<Key, LastOrdersDecision>,
   routing: () => Promise<Routing>,
-): Promise<ReadonlyMap<Key, string>> {
+): Promise<ReadonlyMap<Key, string | null>> {
   const stopped = dishes.filter(({ key }) => decisions.get(key)?.stopped === true);
   if (stopped.length === 0) return new Map();
   const once = remembered(routing, [...new Set(stopped.map(({ productId }) => productId))]);
   const stops = await stoppedSince(service, zoneId, stopped, decisions, once);
-  return new Map([...stops].map(([key, { stopsAt }]) => [key, service.instantOf(stopsAt!)]));
+  return new Map(
+    [...stops].map(([key, { stopsAt, ownStop }]) => [
+      key,
+      ownStop ? service.instantOf(stopsAt!) : null,
+    ]),
+  );
 }

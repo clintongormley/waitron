@@ -98,14 +98,12 @@ async function lateStations(tx: Transaction, late: readonly LateDish[]) {
             .where(inArray(kitchenStations.id, ids))
         ).map(({ id, name }) => [id, name]),
   );
-  const { timeZone } = await readVenueClock(tx);
   const stations = new Map<
     string | null,
     {
       stationId: string | null;
       name: string;
       stoppedAt: string | null;
-      timeZone: string;
       menuItemIds: string[];
       workingOrderLineIds?: string[];
     }
@@ -114,7 +112,7 @@ async function lateStations(tx: Transaction, late: readonly LateDish[]) {
     let held = stations.get(stationId);
     if (held === undefined) {
       const name = stationId === null ? periodName : names.get(stationId)!;
-      held = { stationId, name, stoppedAt, timeZone, menuItemIds: [] };
+      held = { stationId, name, stoppedAt, menuItemIds: [] };
       stations.set(stationId, held);
     }
     if (!held.menuItemIds.includes(menuItemId)) held.menuItemIds.push(menuItemId);
@@ -144,6 +142,7 @@ export async function lateDishesQuestion(
     needsManager,
     ...(lineIds === undefined ? {} : { workingOrderLineIds: [...lineIds] }),
     stations: await lateStations(tx, late),
+    timeZone: (await readVenueClock(tx)).timeZone,
   };
 }
 
@@ -274,7 +273,7 @@ async function judgeLateUnsent(
       settings.set(departmentId, await (await routing()).lastOrdersFor(departmentId));
   }
   const routed = new Map<string, LastOrdersDecision>();
-  const stops = new Map<string, string>();
+  const stops = new Map<string, string | null>();
   if ([...settings.values()].some((service) => service !== undefined)) {
     const stored = await tx
       .select({ id: workingOrderLines.id, productId: workingOrderLines.productId })

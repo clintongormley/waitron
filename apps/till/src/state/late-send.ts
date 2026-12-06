@@ -4,15 +4,21 @@ import type { TillMenuOffer } from "../api/menu-api.js";
 import { setMenuDishKey, type LastOrders } from "./last-orders.js";
 import type { OrderLine } from "./working-order.js";
 
+/** When a station stopped taking a dish by its own last orders: the box's instant, in ms, and the
+ * venue's time zone to show it in, as the till's own may differ. */
+export interface StationStop {
+  at: number;
+  timeZone: string;
+}
+
 export interface EndedPeriod {
   menuId: string;
   periodName: string;
   /** The station that has stopped taking the dish, when the last orders read marked it, with its
-   * id, the box's instant it stopped, in ms, and the venue's time zone to show that in. */
+   * id and, when the dish stopped by that station's own last orders, when. */
   station?: string;
   stationId?: string;
-  stoppedAt?: number;
-  timeZone?: string;
+  stopped?: StationStop;
 }
 
 export interface LateSendIndex {
@@ -54,22 +60,23 @@ export function endedPeriodOf(
 }
 
 /** What a `menu_period.ended` refusal names: the ended menus, and the late dishes by offer id —
- * and, on a send of stored dishes, the stored lines they are on. */
+ * and, on a send of stored dishes, the stored lines they are on. `timeZone`: the venue's, to show
+ * a station's stop in. */
 export interface LateSendRefusal {
   menus: readonly [EndedPeriod, ...EndedPeriod[]];
   menuItemIds: string[];
   workingOrderLineIds?: string[];
   stations?: RefusedStation[];
+  timeZone: string;
 }
 
 /** A station a refusal asks; `stationId` null: dishes no station makes, named by their period.
- * `stoppedAt`: an ISO instant, null when unknown; `timeZone`: the venue's, to show it in.
- * `workingOrderLineIds`: on a send of stored dishes, the stored lines it asks. */
+ * `stoppedAt`: an ISO instant, null when unknown. `workingOrderLineIds`: on a send of stored
+ * dishes, the stored lines it asks. */
 export interface RefusedStation {
   stationId: string | null;
   name: string;
   stoppedAt: string | null;
-  timeZone?: string;
   menuItemIds: string[];
   workingOrderLineIds?: string[];
 }
@@ -82,7 +89,6 @@ function isRefusedStation(value: unknown): value is RefusedStation {
     textOrNull(value.stationId) &&
     typeof value.name === "string" &&
     textOrNull(value.stoppedAt) &&
-    (value.timeZone === undefined || typeof value.timeZone === "string") &&
     isTextList(value.menuItemIds) &&
     (value.workingOrderLineIds === undefined || isTextList(value.workingOrderLineIds))
   );
@@ -135,7 +141,8 @@ function lateSendParams(
   params: Record<string, unknown>,
   nameKey: "periodName" | "closedMenuPeriodName" = "periodName",
 ): LateSendRefusal | undefined {
-  const { menus, menuItemIds, workingOrderLineIds, stations } = params;
+  const { menus, menuItemIds, workingOrderLineIds, stations, timeZone } = params;
+  if (typeof timeZone !== "string") return undefined;
   if (!Array.isArray(menus) || !menus.every(isRecord)) return undefined;
   const periods = menus.map((menu) => ({ menuId: menu.menuId, periodName: menu[nameKey] }));
   if (!periods.every(isEndedPeriod)) return undefined;
@@ -158,6 +165,7 @@ function lateSendParams(
           })),
         }
       : {}),
+    timeZone,
   };
 }
 
@@ -184,9 +192,11 @@ export interface LateSendAsked {
   listed: OrderLine[];
   periods: LateSendRefusal["menus"];
   stations?: RefusedStation[];
+  timeZone: string;
 }
 
-const stationsOf = ({ stations }: LateSendRefusal) => (stations === undefined ? {} : { stations });
+const stationsOf = ({ stations, timeZone }: LateSendRefusal) =>
+  stations === undefined ? { timeZone } : { stations, timeZone };
 
 /** Undefined when the refusal carries no usable params or names none of `lines`. */
 export function lateSendAsked(
@@ -268,8 +278,8 @@ export function endedPeriodEquals(a: EndedPeriod | undefined, b: EndedPeriod | u
     a?.periodName === b?.periodName &&
     a?.station === b?.station &&
     a?.stationId === b?.stationId &&
-    a?.stoppedAt === b?.stoppedAt &&
-    a?.timeZone === b?.timeZone
+    a?.stopped?.at === b?.stopped?.at &&
+    a?.stopped?.timeZone === b?.stopped?.timeZone
   );
 }
 

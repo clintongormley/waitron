@@ -520,10 +520,13 @@ export interface LastOrdersState {
     stopsAt: string | null;
     /** The station a stopped dish asks; null with no stop, or for No preparation. */
     stationId: string | null;
+    /** Whether `stopsAt` is that station's own last orders; false when the dish stops then for
+     * another reason, as a later period that does not sell it starting. */
+    ownStop: boolean;
     noPreparation: boolean;
   }[];
   /** The box's time when it answered. */
   now: string;
-  /** The venue's, which the till shows a stop in; absent from an empty answer. */
-  timeZone?: string;
+  /** The venue's, which the till shows a stop in. */
+  timeZone: string;
 }

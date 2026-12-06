@@ -2381,17 +2381,20 @@ describe("setEndedPeriods", () => {
       periodName: "Lunch",
       station: "Kitchen",
       stationId: "st-kitchen",
-      stoppedAt: 1_000,
+      stopped: { at: 1_000, timeZone: "Europe/Madrid" },
     };
     store.setEndedPeriods([mark]);
     const changed = vi.fn();
     store.subscribe(changed);
-    store.setEndedPeriods([{ ...mark }]);
+    store.setEndedPeriods([{ ...mark, stopped: { ...mark.stopped } }]);
     expect(changed).not.toHaveBeenCalled();
-    store.setEndedPeriods([{ ...mark, stoppedAt: 2_000 }]);
-    expect(store.lines[0]!.endedPeriod?.stoppedAt).toBe(2_000);
-    store.setEndedPeriods([{ ...mark, stoppedAt: 2_000, stationId: "st-bar" }]);
+    const later = { ...mark, stopped: { ...mark.stopped, at: 2_000 } };
+    store.setEndedPeriods([later]);
+    expect(store.lines[0]!.endedPeriod?.stopped?.at).toBe(2_000);
+    store.setEndedPeriods([{ ...later, stationId: "st-bar" }]);
     expect(store.lines[0]!.endedPeriod?.stationId).toBe("st-bar");
-    expect(changed).toHaveBeenCalledTimes(2);
+    store.setEndedPeriods([{ ...later, stationId: "st-bar", stopped: undefined }]);
+    expect(store.lines[0]!.endedPeriod?.stopped).toBeUndefined();
+    expect(changed).toHaveBeenCalledTimes(3);
   });
 });

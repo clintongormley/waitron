@@ -28,10 +28,12 @@ const answer = (stopsAt: string | null, now = new Date()): LastOrdersState => ({
       menuItemId: "mi-main",
       stopsAt,
       stationId: stopsAt === null ? null : "st-kitchen",
+      ownStop: stopsAt !== null,
       noPreparation: false,
     },
   ],
   now: now.toISOString(),
+  timeZone: "Europe/Madrid",
 });
 
 const hosts: ReadHost[] = [];

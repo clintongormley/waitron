@@ -21,21 +21,19 @@ const kitchen = {
   ...lunch,
   station: "Kitchen",
   stationId: "st-kitchen",
-  stoppedAt: 1_000,
-  timeZone,
+  stopped: { at: 1_000, timeZone },
 };
-const bar = { ...lunch, station: "Bar", stationId: "st-bar", stoppedAt: 2_000, timeZone };
+const bar = { ...lunch, station: "Bar", stationId: "st-bar", stopped: { at: 2_000, timeZone } };
 const steak = line("Steak", "mi-steak", kitchen);
 const flan = line("Flan", "mi-flan", bar);
 const toast = line("Toast", "mi-toast", { menuId: "m-breakfast", periodName: "Breakfast" });
 const coffee = line("Coffee", "mi-coffee");
 
 const shown = (prompt: LateSendPrompt | undefined) =>
-  prompt?.stations?.map(({ stationId, name, stoppedAt, timeZone, dishes }) => ({
+  prompt?.stations?.map(({ stationId, name, stopped, dishes }) => ({
     stationId,
     name,
-    stoppedAt,
-    ...(timeZone === undefined ? {} : { timeZone }),
+    stopped,
     dishes: dishes.map((dish) => dish.name),
   }));
 
@@ -57,9 +55,9 @@ describe("showMarkedLateSend", () => {
   it("groups the marked dishes by the station each asks, and a dish the read does not answer by its period", async () => {
     const { prompt, retry } = marked([steak, coffee, flan, toast]);
     expect(shown(prompt)).toEqual([
-      { stationId: "st-kitchen", name: "Kitchen", stoppedAt: 1_000, timeZone, dishes: ["Steak"] },
-      { stationId: "st-bar", name: "Bar", stoppedAt: 2_000, timeZone, dishes: ["Flan"] },
-      { stationId: null, name: "Breakfast", stoppedAt: null, dishes: ["Toast"] },
+      { stationId: "st-kitchen", name: "Kitchen", stopped: kitchen.stopped, dishes: ["Steak"] },
+      { stationId: "st-bar", name: "Bar", stopped: bar.stopped, dishes: ["Flan"] },
+      { stationId: null, name: "Breakfast", stopped: null, dishes: ["Toast"] },
     ]);
     expect(prompt!.dishes.map((dish) => dish.name)).toEqual(["Steak", "Flan", "Toast"]);
     await prompt!.agree();
@@ -67,6 +65,16 @@ describe("showMarkedLateSend", () => {
       menuIds: ["m-lunch", "m-breakfast"],
       stationIds: ["st-kitchen", "st-bar"],
     });
+  });
+
+  it("gives a station the stop of its dishes that stopped by its own last orders, and none when no dish did", () => {
+    const tart = line("Tart", "mi-tart", { ...lunch, station: "Bar", stationId: "st-bar" });
+    expect(shown(marked([tart, flan]).prompt)).toEqual([
+      { stationId: "st-bar", name: "Bar", stopped: bar.stopped, dishes: ["Tart", "Flan"] },
+    ]);
+    expect(shown(marked([tart]).prompt)).toEqual([
+      { stationId: "st-bar", name: "Bar", stopped: null, dishes: ["Tart"] },
+    ]);
   });
 
   it("keeps the periods alone when the read answers none of the marked dishes", async () => {
@@ -90,16 +98,15 @@ describe("askedPrompt", () => {
       stationId: "st-bar",
       name: "Bar",
       stoppedAt: "2026-12-06T16:30:00.000Z",
-      timeZone,
       menuItemIds: ["mi-flan"],
     },
-    { stationId: null, name: "Lunch", stoppedAt: null, timeZone, menuItemIds: ["mi-steak"] },
+    { stationId: null, name: "Lunch", stoppedAt: null, menuItemIds: ["mi-steak"] },
   ];
 
   it("lists each refused dish under the station the refusal names, and agrees for the named stations", async () => {
     const retry = vi.fn();
     const prompt = askedPrompt(
-      { listed: [steak, flan], periods, stations },
+      { listed: [steak, flan], periods, stations, timeZone },
       "send",
       retry,
       vi.fn(),
@@ -108,11 +115,10 @@ describe("askedPrompt", () => {
       {
         stationId: "st-bar",
         name: "Bar",
-        stoppedAt: Date.parse(stations[0]!.stoppedAt!),
-        timeZone,
+        stopped: { at: Date.parse(stations[0]!.stoppedAt!), timeZone },
         dishes: ["Flan"],
       },
-      { stationId: null, name: "Lunch", stoppedAt: null, timeZone, dishes: ["Steak"] },
+      { stationId: null, name: "Lunch", stopped: null, dishes: ["Steak"] },
     ]);
     await prompt.agree();
     expect(retry).toHaveBeenCalledWith({ menuIds: ["m-lunch"], stationIds: ["st-bar"] });
@@ -137,6 +143,7 @@ describe("askedPrompt", () => {
           station("st-bar", "Bar", "wol-2"),
           { stationId: "st-grill", name: "Grill", stoppedAt: null, menuItemIds: ["mi-salad"] },
         ],
+        timeZone,
       },
       "stored",
       vi.fn(),
@@ -163,19 +170,20 @@ describe("askedPrompt", () => {
             workingOrderLineIds: ["wol-unknown"],
           },
         ],
+        timeZone,
       },
       "stored",
       vi.fn(),
       vi.fn(),
     );
     expect(shown(prompt)).toEqual([
-      { stationId: "st-kitchen", name: "Kitchen", stoppedAt: null, dishes: ["Steak"] },
+      { stationId: "st-kitchen", name: "Kitchen", stopped: null, dishes: ["Steak"] },
     ]);
   });
 
   it("keeps the periods' window for a refusal naming no station", async () => {
     const retry = vi.fn();
-    const prompt = askedPrompt({ listed: [steak], periods }, "send", retry, vi.fn());
+    const prompt = askedPrompt({ listed: [steak], periods, timeZone }, "send", retry, vi.fn());
     expect(prompt.stations).toBeUndefined();
     await prompt.agree();
     expect(retry).toHaveBeenCalledWith({ menuIds: ["m-lunch"] });
@@ -184,12 +192,11 @@ describe("askedPrompt", () => {
 
 describe("closedZonePrompt", () => {
   const zone = { zoneId: "z-terrace", closedZoneName: "Terrace", closesAt: "22:00" };
-  const lateSend = { menus: [lunch] as const, menuItemIds: ["mi-steak"] };
+  const lateSend = { menus: [lunch] as const, menuItemIds: ["mi-steak"], timeZone };
   const kitchenStation = {
     stationId: "st-kitchen",
     name: "Kitchen",
     stoppedAt: "2026-12-06T13:45:00.000Z",
-    timeZone,
     menuItemIds: ["mi-steak"],
   };
 
@@ -206,8 +213,7 @@ describe("closedZonePrompt", () => {
       {
         stationId: "st-kitchen",
         name: "Kitchen",
-        stoppedAt: Date.parse(kitchenStation.stoppedAt),
-        timeZone,
+        stopped: { at: Date.parse(kitchenStation.stoppedAt), timeZone },
         dishes: ["Steak"],
       },
     ]);
@@ -227,7 +233,12 @@ describe("closedZonePrompt", () => {
 
 describe("withRest", () => {
   it("offers Send the rest only when another line is left to send", () => {
-    const prompt = askedPrompt({ listed: [steak], periods: [lunch] }, "send", vi.fn(), vi.fn());
+    const prompt = askedPrompt(
+      { listed: [steak], periods: [lunch], timeZone },
+      "send",
+      vi.fn(),
+      vi.fn(),
+    );
     const rest = vi.fn();
     expect(withRest(prompt, [coffee], rest).rest).toBe(rest);
     expect(withRest(prompt, [], rest).rest).toBeUndefined();

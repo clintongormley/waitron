@@ -178,12 +178,15 @@ describe("till-late-send-dialog", () => {
     // the till's own zone reads differently.
     const timeZone = "Asia/Tokyo";
     const kitchenStop = Date.parse("2026-12-06T05:45:00Z");
-    const kitchen = { stationId: "s-kitchen", name: "Kitchen", stoppedAt: kitchenStop, timeZone };
+    const kitchen = {
+      stationId: "s-kitchen",
+      name: "Kitchen",
+      stopped: { at: kitchenStop, timeZone },
+    };
     const bar = {
       stationId: "s-bar",
       name: "Bar",
-      stoppedAt: Date.parse("2026-12-06T07:30:00Z"),
-      timeZone,
+      stopped: { at: Date.parse("2026-12-06T07:30:00Z"), timeZone },
     };
     const omelette = [dishes[0]!];
     const steak = [dishes[1]!];
@@ -245,8 +248,8 @@ describe("till-late-send-dialog", () => {
       const { el } = await mount({
         dishes,
         stations: [
-          { ...kitchen, stoppedAt: null, dishes: omelette },
-          { stationId: null, name: "Lunch", stoppedAt: null, dishes: steak },
+          { ...kitchen, stopped: null, dishes: omelette },
+          { stationId: null, name: "Lunch", stopped: null, dishes: steak },
         ],
         purpose: "send",
       });
@@ -255,15 +258,6 @@ describe("till-late-send-dialog", () => {
         "Check with Kitchen before sending:",
         "Check with the station before sending:",
       ]);
-    });
-
-    it("says closed with no time when the venue's time zone is unknown", async () => {
-      const { el } = await mount({
-        dishes: omelette,
-        stations: [{ ...kitchen, timeZone: undefined, dishes: omelette }],
-        purpose: "send",
-      });
-      expect(dialog(el).heading).toBe("Kitchen closed");
     });
 
     it("names the closed zone above each station the late dishes ask, and agrees for them", async () => {

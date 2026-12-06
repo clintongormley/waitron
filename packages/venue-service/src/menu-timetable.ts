@@ -336,6 +336,7 @@ export async function resolveDepartmentService(
         moment.businessDay,
         context.dayCutover,
         minute,
+        at,
       ).toISOString(),
   };
   return {

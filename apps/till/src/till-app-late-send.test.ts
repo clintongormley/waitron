@@ -578,6 +578,11 @@ describe("a table's send from the marks", () => {
   });
 });
 
+// Tokyo keeps no summer time and is neither this machine's zone nor CI's, so a stop drawn in the
+// till's own zone reads differently from the venue's 14:45.
+const VENUE_ZONE = "Asia/Tokyo";
+const VENUE_STOP = "2026-12-06T05:45:00.000Z";
+
 /** The server's 409 for dishes it finds late that the till had not marked (D21's params). */
 function refusal(periods: readonly { menuId: string; periodName: string }[], items: string[]) {
   return {
@@ -587,6 +592,7 @@ function refusal(periods: readonly { menuId: string; periodName: string }[], ite
     menus: periods,
     menuItemIds: items,
     needsManager: false,
+    timeZone: VENUE_ZONE,
   };
 }
 const BREAKFAST_ENDED = refusal(
@@ -596,11 +602,6 @@ const BREAKFAST_ENDED = refusal(
 
 const heading = (el: TillApp) => windowOf(el)!.shadowRoot!.querySelector("wt-dialog")!.heading;
 
-// Tokyo keeps no summer time and is neither this machine's zone nor CI's, so a stop drawn in the
-// till's own zone reads differently from the venue's 14:45.
-const VENUE_ZONE = "Asia/Tokyo";
-const VENUE_STOP = "2026-12-06T05:45:00.000Z";
-
 describe("a table's send into a closed zone", () => {
   it("asks once about the closure and ended period, then confirms both on the same submission", async () => {
     const { departmentId, menus, menuItemIds, needsManager } = BREAKFAST_ENDED;
@@ -609,6 +610,7 @@ describe("a table's send into a closed zone", () => {
       menus: menus.map(({ menuId, periodName }) => ({ menuId, closedMenuPeriodName: periodName })),
       menuItemIds,
       needsManager,
+      timeZone: VENUE_ZONE,
     };
     const el = await lateTable({
       submitDraft: vi.fn(drafts.submitDraft).mockRejectedValueOnce({
@@ -661,15 +663,8 @@ describe("a table's send into a closed zone", () => {
           })),
           menuItemIds,
           needsManager,
-          stations: [
-            {
-              stationId: "st-kitchen",
-              name: "Kitchen",
-              stoppedAt,
-              timeZone: VENUE_ZONE,
-              menuItemIds,
-            },
-          ],
+          stations: [{ stationId: "st-kitchen", name: "Kitchen", stoppedAt, menuItemIds }],
+          timeZone: VENUE_ZONE,
         },
       }),
     });
@@ -843,7 +838,6 @@ function stationRefusal(items: string[]) {
         stationId: KITCHEN_ID,
         name: "Kitchen",
         stoppedAt: VENUE_STOP,
-        timeZone: VENUE_ZONE,
         menuItemIds: items,
       },
     ],
@@ -3281,8 +3275,8 @@ describe("extras added to a sent dish after its period", () => {
 
 describe("a dish whose station has stopped taking orders", () => {
   /** Last orders in which `dish` of `of` stops at Kitchen `stopsIn` from the first read. */
-  /** `now`: the box's time when it answers, in ms. */
-  function stopping(of: Menu, dish: string, stopsIn: number, now = Date.now()) {
+  /** `now`: the box's time when it answers, in ms. `ownStop`: whether that is Kitchen's own stop. */
+  function stopping(of: Menu, dish: string, stopsIn: number, now = Date.now(), ownStop = true) {
     const at = (ms: number) => new Date(now + ms).toISOString();
     const stopsAt = at(stopsIn);
     const menuItemId = offerId(of, dish);
@@ -3291,6 +3285,7 @@ describe("a dish whose station has stopped taking orders", () => {
       menus: [{ menuId: of.id, periodName: of.name, ended: false, until: null }],
       dishes: [{ menuId: of.id, menuItemId, stopsAt, stationId: "st-kitchen" }].map((row) => ({
         ...row,
+        ownStop,
         noPreparation: false,
       })),
       now: at(0),
@@ -3300,9 +3295,11 @@ describe("a dish whose station has stopped taking orders", () => {
 
   /** Mounts the till, its Steak stopping at Kitchen `stopsIn` from now (a minute ago by default),
    * and returns how to open table 2. */
-  async function withSteakStopped(stopsIn = -60_000, now?: number) {
+  async function withSteakStopped(stopsIn = -60_000, now?: number, ownStop?: boolean) {
     current = menu("lunch");
-    const { el } = await mountApp({ lastOrders: stopping(LUNCH, "Steak", stopsIn, now) });
+    const { el } = await mountApp({
+      lastOrders: stopping(LUNCH, "Steak", stopsIn, now, ownStop),
+    });
     await flush(el);
     emit(lock(el), "logged-in", { personId: "p1", displayName: "Ana", permissions: [] });
     const openTable = async () => {
@@ -3364,8 +3361,7 @@ describe("a dish whose station has stopped taking orders", () => {
         periodName: "Lunch",
         station: "Kitchen",
         stationId: "st-kitchen",
-        stoppedAt: expect.any(Number),
-        timeZone: VENUE_ZONE,
+        stopped: { at: expect.any(Number), timeZone: VENUE_ZONE },
       },
     ]);
   });
@@ -3374,13 +3370,28 @@ describe("a dish whose station has stopped taking orders", () => {
     const { el, openTable } = await withSteakStopped(-60_000, Date.parse(VENUE_STOP) + 60_000);
     store = (await openTable()).store;
     store.addProduct(menuOfferToTillProduct(offer(LUNCH, "Steak"), "v1"), "1");
-    expect(clockTime(store.lines[0]!.endedPeriod!.stoppedAt!)).not.toBe("14:45");
+    expect(clockTime(store.lines[0]!.endedPeriod!.stopped!.at)).not.toBe("14:45");
     await flush(el);
 
     await act(el, "send-all");
 
     expect(heading(el)).toBe("Kitchen closed at 14:45");
     expect(api.submitDraft).not.toHaveBeenCalled();
+    await choose(el, "data-late-agreed");
+    expect(submissions().map((each) => each.lateSend)).toEqual([
+      { menuIds: [LUNCH.id], stationIds: ["st-kitchen"] },
+    ]);
+  });
+
+  it("asks Kitchen without a time when the Steak stopped for another reason than Kitchen's own last orders", async () => {
+    const { el, openTable } = await withSteakStopped(-60_000, undefined, false);
+    store = (await openTable()).store;
+    store.addProduct(menuOfferToTillProduct(offer(LUNCH, "Steak"), "v1"), "1");
+    await flush(el);
+
+    await act(el, "send-all");
+
+    expect(heading(el)).toBe("Kitchen closed");
     await choose(el, "data-late-agreed");
     expect(submissions().map((each) => each.lateSend)).toEqual([
       { menuIds: [LUNCH.id], stationIds: ["st-kitchen"] },
@@ -3416,7 +3427,6 @@ describe("a dish whose station has stopped taking orders", () => {
         stationId: "st-bar",
         name: "Bar",
         stoppedAt: new Date().toISOString(),
-        timeZone: VENUE_ZONE,
         menuItemIds: [offerId(of, dish)],
       },
     ],

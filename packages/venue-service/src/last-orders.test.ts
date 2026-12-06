@@ -437,3 +437,84 @@ it.each([
     ).toBe(stopped);
   }),
 );
+
+it("dates a stop in the hour the clocks repeat by the pass the server is judging", () =>
+  withTransaction(suite.db, async (tx) => {
+    const v = await mealtimes(tx);
+    await seedBusinessDay(tx, { dayCutover: "05:00:00" });
+    await updateMenuPeriod(tx, v.lunch, {
+      lastOrders: [{ kind: "station", stationId: v.kitchen, minutes: 30 }],
+    });
+    await v.open([{ periodId: v.lunch, startsAt: "20:00", endsAt: "02:00" }]);
+    await kitchenMain(tx, v);
+    // Sunday 31 October 2027: Madrid's clocks go back from 03:00 to 02:00 at 01:00 UTC, so 02:10,
+    // 02:30 and 02:40 each happen twice.
+    for (const [time, stopped, stopsAt] of [
+      ["2027-10-31T00:10:00Z", false, "2027-10-31T00:30:00.000Z"],
+      ["2027-10-31T00:40:00Z", true, "2027-10-31T00:30:00.000Z"],
+      ["2027-10-31T01:10:00Z", false, "2027-10-31T01:30:00.000Z"],
+      ["2027-10-31T01:40:00Z", true, "2027-10-31T01:30:00.000Z"],
+    ] as const) {
+      const at = new Date(time);
+      const service = (await resolveDepartmentService(tx, v.departmentId, at)).lastOrders!;
+      const main = { key: "main", menuId: service.runs[0]!.menuIds[0]!, productId: v.soup };
+      const decisions = await lastOrderDishes(service, v.zoneId, [main], () => routingAt(tx, at));
+      expect(decisions.get("main")?.stopped ?? false, time).toBe(stopped);
+      const stops = await dishStopTimes(service, v.zoneId, [main], () => routingAt(tx, at));
+      const read = service.instantOf(stops.get("main")!.stopsAt!);
+      expect(read, time).toBe(stopsAt);
+      expect(Date.parse(read) <= at.getTime(), time).toBe(stopped);
+      if (stopped)
+        expect(
+          (await stopInstants(service, v.zoneId, [main], decisions, () => routingAt(tx, at))).get(
+            "main",
+          ),
+          time,
+        ).toBe(stopsAt);
+    }
+  }));
+
+it("tells a station's own stop from a dish stopping because a later period does not sell it", () =>
+  withTransaction(suite.db, async (tx) => {
+    const v = await mealtimes(tx);
+    await workedExample(v, tx);
+    const kitchen = { kind: "station", stationId: v.kitchen } as const;
+    const bar = { kind: "station", stationId: v.bar } as const;
+    await setRoutingCell(tx, v.address, bar, [
+      { periodId: v.lunch, target: kitchen },
+      { periodId: v.dinner, target: kitchen },
+    ]);
+    await updateMenuPeriod(tx, v.dinner, { menuId: v.brunch });
+    await v.open([
+      { periodId: v.lunch, startsAt: "12:00", endsAt: "15:00" },
+      { periodId: v.dinner, startsAt: "15:30", endsAt: "18:00" },
+    ]);
+    await kitchenMain(tx, v);
+    const read = async (time: string) => {
+      const at = new Date(`2026-10-05T${time}:00+02:00`);
+      const service = (await resolveDepartmentService(tx, v.departmentId, at)).lastOrders!;
+      const menuId = service.runs[0]!.menuIds[0]!;
+      const dishes = [
+        { key: "main", menuId, productId: v.soup },
+        { key: "dessert", menuId, productId: v.sirloin },
+      ];
+      const stops = await dishStopTimes(service, v.zoneId, dishes, () => routingAt(tx, at));
+      const decisions = await lastOrderDishes(service, v.zoneId, dishes, () => routingAt(tx, at));
+      const instants = await stopInstants(service, v.zoneId, dishes, decisions, () =>
+        routingAt(tx, at),
+      );
+      return { stops: Object.fromEntries(stops), instants: Object.fromEntries(instants) };
+    };
+    expect((await read("14:30")).stops).toEqual({
+      main: { stopsAt: 525, route: kitchen, ownStop: true },
+      dessert: { stopsAt: 570, route: kitchen, ownStop: false },
+    });
+    // Bar, which Lunch's dessert asks once Dinner has ended, stops taking it at 16:00.
+    expect(await read("18:10")).toEqual({
+      stops: {
+        main: { stopsAt: 525, route: kitchen, ownStop: true },
+        dessert: { stopsAt: 570, route: bar, ownStop: false },
+      },
+      instants: { main: "2026-10-05T12:45:00.000Z", dessert: null },
+    });
+  }));

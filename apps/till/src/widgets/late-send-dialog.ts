@@ -1,5 +1,5 @@
 import { LitElement, css, html, nothing, unsafeCSS } from "lit";
-import type { ClosedZoneQuestion } from "../state/late-send.js";
+import type { ClosedZoneQuestion, StationStop } from "../state/late-send.js";
 import { customElement, property } from "lit/decorators.js";
 import { trackDialog } from "./track-dialog.js";
 import { baseStyles, type WtDialog } from "@waitron/ui";
@@ -19,13 +19,11 @@ export interface LateSendDish {
 }
 
 /** A station that stopped taking orders and its dishes; `stationId` null: dishes no station makes,
- * `name` being their period's. `stoppedAt`: the instant it stopped, in ms, when known, shown only
- * in `timeZone`, the venue's: the till's own zone may differ. */
+ * `name` being their period's. `stopped`: when it stopped, when known. */
 export interface LateSendStation {
   stationId: string | null;
   name: string;
-  stoppedAt: number | null;
-  timeZone?: string;
+  stopped: StationStop | null;
   dishes: readonly LateSendDish[];
 }
 
@@ -115,13 +113,13 @@ export class TillLateSendDialog extends LitElement {
     return t("late_send.heading_many").replace("{periods}", () => periods);
   }
 
-  #stationHeading({ stationId, name, stoppedAt, timeZone }: LateSendStation): string {
+  #stationHeading({ stationId, name, stopped }: LateSendStation): string {
     if (stationId === null) return fill(t("late_send.heading"), { period: name });
-    return stoppedAt === null || timeZone === undefined
+    return stopped === null
       ? fill(t("last_orders.closed"), { station: name })
       : fill(t("late_send.station_closed_at"), {
           station: name,
-          time: clockTime(stoppedAt, timeZone),
+          time: clockTime(stopped.at, stopped.timeZone),
         });
   }
 

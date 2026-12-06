@@ -32,6 +32,8 @@ export interface DishLastOrders {
   /** The box's instant, in ms; null when no period's routing makes the dish. */
   stopsAt: number | null;
   station: { id: string; name: string } | null;
+  /** Whether `stopsAt` is the station's own last orders. */
+  ownStop: boolean;
   noPreparation: boolean;
 }
 
@@ -58,6 +60,7 @@ export class LastOrders {
           menuId: dish.menuId,
           stopsAt: dish.stopsAt === null ? null : Date.parse(dish.stopsAt),
           station: dish.stationId === null ? null : (stations.get(dish.stationId) ?? null),
+          ownStop: dish.ownStop,
           noPreparation: dish.noPreparation,
         },
       );
@@ -95,8 +98,9 @@ export class LastOrders {
     return menuItemIds.length > 0 && menuItemIds.every((id) => this.dishState(id, at) !== "normal");
   }
 
-  /** The mark of a dish whose station has stopped taking it. A No preparation dish, which has no
-   * station, has none: it sends without anyone being asked. */
+  /** The mark of a dish whose station has stopped taking it, with when only when that was the
+   * station's own last orders. A No preparation dish, which has no station, has none: it sends
+   * without anyone being asked. */
   stoppedMark(menuItemId: string | undefined, at = this.boxNow()): EndedPeriod | undefined {
     const dish = this.dish(menuItemId);
     if (dish?.station == null || this.dishState(menuItemId, at) !== "stopped") return undefined;
@@ -106,8 +110,7 @@ export class LastOrders {
       periodName: menu?.periodName ?? "",
       station: dish.station.name,
       stationId: dish.station.id,
-      stoppedAt: dish.stopsAt!,
-      timeZone: this.answer.timeZone,
+      ...(dish.ownStop ? { stopped: { at: dish.stopsAt!, timeZone: this.answer.timeZone } } : {}),
     };
   }
 

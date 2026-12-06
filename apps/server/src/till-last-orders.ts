@@ -67,9 +67,15 @@ export async function readLastOrders(
   billId: string | null,
   at: Date,
 ): Promise<LastOrdersState> {
-  const none: LastOrdersState = { stations: [], menus: [], dishes: [], now: at.toISOString() };
   const { departmentId } = await VENUE_SERVICE.resolveZoneContext(tx, zoneId);
   const clock = await readVenueClock(tx);
+  const none: LastOrdersState = {
+    stations: [],
+    menus: [],
+    dishes: [],
+    now: at.toISOString(),
+    timeZone: clock.timeZone,
+  };
   const service = (await VENUE_SERVICE.resolveDepartmentService(tx, departmentId, at, { clock }))
     .lastOrders;
   if (service === undefined || (await VENUE_SERVICE.closedZoneIdsAt(tx, at, [zoneId])).size > 0)
@@ -112,13 +118,14 @@ export async function readLastOrders(
     .map((dish) => ({ key: dish, menuId: dish.menuId, productId: dish.offer.productId }));
   const stops = await dishStopTimes(service, zoneId, dishes, () => VENUE_SERVICE.routingAt(tx, at));
   const answered = dishes.map(({ key: dish }) => {
-    const { stopsAt, route } = stops.get(dish)!;
+    const { stopsAt, route, ownStop } = stops.get(dish)!;
     return {
       menuId: dish.menuId,
       menuItemId: dish.offer.id,
       ...(dish.menuVersionId === undefined ? {} : { menuVersionId: dish.menuVersionId }),
       stopsAt: stopsAt === null ? null : service.instantOf(stopsAt),
       stationId: route?.kind === "station" ? route.stationId : null,
+      ownStop,
       noPreparation: route?.kind === "no_preparation",
     };
   });

@@ -12,6 +12,7 @@ const dish = (key: string, stopsAt: string | null, stationId: string | null) => 
   menuItemId: `mi-${key}`,
   stopsAt: stopsAt === null ? null : `2026-12-06T${stopsAt}:00.000Z`,
   stationId,
+  ownStop: stopsAt !== null,
   noPreparation: false,
 });
 /** The design's worked table at 14:30: Kitchen stops mains at 14:45, Bar takes desserts until 16:00,
@@ -28,6 +29,7 @@ const answer: LastOrdersState = {
     dish("toast", null, null),
   ],
   now: "2026-12-06T14:30:00.000Z",
+  timeZone: "Europe/Madrid",
 };
 
 /** Read when the tablet's steady clock reads 5 s; the box's moments are counted on from there. */
@@ -64,6 +66,7 @@ describe("LastOrders", () => {
       menuId: "m-lunch",
       stopsAt: at("14:45"),
       station: { id: "st-kitchen", name: "Kitchen" },
+      ownStop: true,
       noPreparation: false,
     });
     expect(read().dish("mi-toast")?.station).toBeNull();

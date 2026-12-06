@@ -971,10 +971,12 @@ it('marks a set-menu dish whose station has stopped "Kitchen closed" in the New 
           menuVersionId: "lunch",
           stopsAt: at(-1),
           stationId: "st-kitchen",
+          ownStop: true,
           noPreparation: false,
         },
       ],
       now: at(0),
+      timeZone: "Europe/Madrid",
     })),
   });
 

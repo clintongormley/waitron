@@ -425,7 +425,10 @@ describe("closed zones take no new service", () => {
       ...payment,
       basket: { ...payment.basket, closedZoneId: v.zoneId },
     });
-    expect(late).toMatchObject({ status: 409, json: { code: "menu_period.ended" } });
+    expect(late).toMatchObject({
+      status: 409,
+      json: { code: "menu_period.ended", params: { timeZone: "Europe/Madrid" } },
+    });
     const { stations } = (late.json as { params: { stations: { stationId: string | null }[] } })
       .params;
     expect(stations).toEqual([
@@ -433,11 +436,10 @@ describe("closed zones take no new service", () => {
         stationId: expect.any(String),
         name: expect.any(String),
         stoppedAt: expect.any(String),
-        timeZone: "Europe/Madrid",
         menuItemIds: [line(v).menuItemId],
       },
     ]);
-    const combined = { json: { params: { lateSend: { stations } } } };
+    const combined = { json: { params: { lateSend: { stations, timeZone: "Europe/Madrid" } } } };
     expect(await request(v, "POST", route, payment)).toMatchObject(combined);
     const otherStation = {
       ...payment,
@@ -962,10 +964,10 @@ describe("existing service in a closed zone", () => {
                           stationId: expect.any(String),
                           name: "Cocina",
                           stoppedAt: "2026-10-05T21:30:00.000Z",
-                          timeZone: "Europe/Madrid",
                           menuItemIds: [line(v).menuItemId],
                         },
                       ],
+                      timeZone: "Europe/Madrid",
                     },
                   },
                 },

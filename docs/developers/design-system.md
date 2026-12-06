@@ -8383,11 +8383,15 @@ column is too narrow for the mark. A dish from a menu neither running nor ended 
 business day keeps the blocked chip "No longer on sale" (`.not-offered`).
 
 The window is `till-late-send-dialog` (`apps/till/src/widgets/late-send-dialog.ts`), a `wt-dialog`
-carrying `trackDialog()`. With one station, its heading is "{station} closed at {time}"; a group of dishes no station
+carrying `trackDialog()`. With one station, its heading is "{station} closed at {time}", the time
+that station's own last orders stopped the dishes, in the venue's time zone; when they stopped for
+another reason, such as a later period that does not sell them, or the time is unknown, it is
+"{station} closed" (`last_orders.closed`). A group of dishes no station
 makes is headed "{period} has ended" with "Check with the station before sending:". Then
 "Check with {station} before sending:" and the dishes, one per line as `dishLine` spells them
 ("2× Tortilla"). With several, the heading is "Stations closed" and each station has its own
-`<section aria-labelledby>` holding an `h3` with its "{station} closed at {time}", its "Check with
+`<section aria-labelledby>` holding an `h3` with its "{station} closed at {time}" (or "{station}
+closed", as above), its "Check with
 {station} before sending:" and its dishes. The footer (`.actions`) holds Cancel, then Remove it, or
 Remove them for more than one dish (secondary), then Send the rest (secondary) on a table's New
 order that also holds dishes that do not ask, then "{station} agreed — send all", or "Stations
