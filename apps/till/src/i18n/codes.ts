@@ -722,8 +722,8 @@ const CODE_MESSAGES: Record<string, { en: string; es: string }> = {
     es: "Este fondo solo se puede liquidar en el cajón donde guardaste el recuento{printer}.",
   },
   "waiter_float.refund_at_till": {
-    en: "This till cannot give this cash refund because it has no cash drawer.",
-    es: "Esta caja no puede hacer esta devolución en efectivo porque no tiene cajón.",
+    en: "This device cannot give this cash refund because it has no cash drawer.",
+    es: "Este dispositivo no puede hacer esta devolución en efectivo porque no tiene cajón.",
   },
   "bill.refund_exceeds_payment": {
     en: "That is more than can be refunded from this payment. A tip is refunded only with the whole payment",

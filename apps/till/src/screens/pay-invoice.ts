@@ -30,7 +30,6 @@ export interface PayInvoiceDeps {
   /** Null when the options could not be read in time. */
   readOptions(orderId: string): Promise<InvoiceDeliveryOptions | null>;
   lookupAddress: TillApi["addressLookup"];
-  handheld(): boolean;
   deviceId(): string | undefined;
   panelInset(open: BillPaying): number;
   /** The bill's name as Pay shows it; null once the bill is gone. */
@@ -260,7 +259,6 @@ export class PayInvoiceFlow {
       refusal: "",
       refusalField: "",
       offerSimplified: full !== undefined && !receipt && open.receiptAllowed,
-      handheld: this.#deps.handheld(),
       deviceId: this.#deps.deviceId(),
       saveLabel: t("bill_pay.items_invoice_save"),
       simplified: () => {

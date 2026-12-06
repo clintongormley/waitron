@@ -38,8 +38,8 @@ function page(language: "en" | "es", words: typeof es, styles: string): string {
 <main>
   <header class="box-page-header">${PAGE_LOGO}</header>
   <h1>${words["offline.title"]}</h1>
-  <p>${words["offline.wifi"]}</p>
-  <p>${words["offline.already_on_wifi"]}</p>
+  <p>${words["offline.network"]}</p>
+  <p>${words["offline.already_connected"]}</p>
   <p><a target="_blank" rel="noopener">${words["trust.open_setup"]}</a></p>
   <p>${words["offline.opens_itself"]}</p>
 </main>

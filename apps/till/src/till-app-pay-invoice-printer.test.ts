@@ -163,9 +163,17 @@ describe("till-app: Pay's Invoice printer row", () => {
     const { el, api } = await openPay();
     expect(row(el, "receiptPrinterId")).toBeNull();
     await vi.waitFor(() =>
-      expect(row(el, "invoicePrinterId")?.options).toEqual(invoicePrinterOptions(OPTIONS, false)),
+      expect(row(el, "invoicePrinterId")?.options).toEqual(invoicePrinterOptions(OPTIONS)),
     );
-    expect(row(el, "invoicePrinterId")!.value).toBe("a4");
+    const field = row(el, "invoicePrinterId")!;
+    expect(field.value).toBe("a4");
+    field.shadowRoot!.querySelector<HTMLElement>(".trigger")!.click();
+    await field.updateComplete;
+    expect(
+      [...field.shadowRoot!.querySelectorAll(".option-description")].map((row) =>
+        row.textContent?.trim(),
+      ),
+    ).toEqual(["This device's invoice printer", "This device's receipt printer"]);
     expect(vi.mocked(api.getInvoiceDeliveryOptions).mock.calls.at(-1)?.[0]).toBe("wo-4");
   });
 

@@ -130,26 +130,25 @@ const tillReadStyles = css`
 
 export const firstReadNoticeStyles = [noticeStyles, tillReadStyles, emptyReadMessageStyles];
 
-export function firstReadNotice(view: FirstReadView, handheld: boolean, retry?: () => void) {
+export function firstReadNotice(view: FirstReadView, retry?: () => void) {
   return renderFirstReadNotice(
     typeof view === "object" ? { failed: t(view.failed) } : view,
     {
       ...readStateCopy(currentLocale()),
       unreachable: t("first_read.unreachable"),
-      connectionHint: t(handheld ? "first_read.phone_wifi" : "first_read.till_network"),
     },
     retry,
   );
 }
 
-export function firstMenuRead(stage: FirstReadView, handheld: boolean, retry?: () => void) {
+export function firstMenuRead(stage: FirstReadView, retry?: () => void) {
   return html`<div class="first-content-read first-menu-read">
     ${stage === "quiet" ? nothing : Array.from({ length: 72 }, () => html`<wt-placeholder></wt-placeholder>`)}
-    ${firstReadNotice(stage, handheld, retry)}
+    ${firstReadNotice(stage, retry)}
   </div>`;
 }
 
-export function firstOrderRead(stage: FirstReadView, handheld: boolean) {
+export function firstOrderRead(stage: FirstReadView) {
   return html`<div class="first-content-read first-order-read" data-loading>
     ${
       stage === "quiet"
@@ -169,13 +168,12 @@ export function firstOrderRead(stage: FirstReadView, handheld: boolean) {
             )}
           `
     }
-    ${firstReadNotice(stage, handheld)}
+    ${firstReadNotice(stage)}
   </div>`;
 }
 
 export function firstFloorRead(
   stage: FirstReadView,
-  handheld: boolean,
   retry: () => void,
   map?: TemplateResult,
   starting = false,
@@ -185,7 +183,7 @@ export function firstFloorRead(
     ?data-starting=${starting}
   >
     ${stage === "quiet" ? nothing : (map ?? html`<wt-placeholder></wt-placeholder>`)}
-    ${firstReadNotice(stage, handheld, retry)}
+    ${firstReadNotice(stage, retry)}
   </div>`;
 }
 

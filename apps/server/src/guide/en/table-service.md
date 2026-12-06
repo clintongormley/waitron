@@ -109,8 +109,7 @@ if it stays shut. Enter the count on the keypad and choose **Save the count**. W
 any difference. Choose **Count again** once if you want to check it. If you leave after saving a
 count, choose **Close drawer** again from any till assigned to it to pick up where you left off.
 
-If Close drawer says **Can't reach the box**, check the till's connection and choose **Try again**.
-If it says **The drawer could not be loaded**, choose **Try again**.
+If **Close drawer** shows an error while loading, choose **Try again**.
 
 If Waitron asks you to recount after cash moved, choose **Count again** and enter what is in the
 drawer now.
@@ -562,7 +561,7 @@ choose **Check again**, or by itself), or you finish the refund from **Find a bi
 from **Find a bill**.
 
 If you close the window before all the money is refunded, tap the refunds strip at the top of
-**Find a bill** and look for the receipt there. If it is not there, the refund is waiting on this till: open
+**Find a bill** and look for the receipt there. If it is not there, the refund is waiting on this device: open
 **Refund** on the receipt again to carry on. If it is there, choose it in **Find a bill** to carry
 on:
 
@@ -697,10 +696,8 @@ return to any table where you have unsent dishes.
 
 ## Open the Floor or menu when the box is slow {#floor-first-read}
 
-If the Floor or menu says **Still waiting for the box…**, give it a moment to load. If it says
-**Can't reach the box**, check your till's network connection or that your phone is on the venue's
-WiFi. Tap **Try again** when it appears.
-If the Floor says **The tables could not be loaded**, tap **Try again**.
+If the Floor or menu says **Still waiting for the box…**, give it a moment to load.
+Tap **Try again** when it appears.
 
 ## Take an order on a phone {#phone-order}
 
@@ -1207,7 +1204,7 @@ zone to switch, or use Up and Down and press Enter. Tap **More** (☰) for your 
 Open **Bills and cash** to find a bill or see transfers. Choose **Start break** below your name.
 Use **End break** above the bottom bar when you're ready to return. Choose **Clock out**, review
 your day and confirm to clock out and log out.
-Open **More**, then **This phone**, for **Equipment**, **Language** and **Theme**.
+Open **More**, then **This device**, for **Equipment**, **Language** and **Theme**.
 
 ## Serve a closed zone {#closed-zone}
 
@@ -1265,7 +1262,7 @@ When a table shows **Needs moving**, move it and choose **Mark moved**.
 
 ## Choose this device's equipment {#equipment}
 
-When **More** is in the bottom bar, choose **This phone**, then **Equipment**. In the top bar,
+When **More** is in the bottom bar, choose **This device**, then **Equipment**. In the top bar,
 open **More** and choose **Equipment** from the settings. In each available list, choose the equipment you want this device to use,
 or **Inherit** to follow its profile's choice.
 
@@ -1280,7 +1277,7 @@ If you use the list to choose equipment another device carries, confirm **Take i
 ## Switch this device's profile {#device-profile}
 
 When this device is approved for another profile you are allowed to use, **More** (☰) offers
-**Profile**. Open **This phone** first when **More** is in the bottom bar. Choose another
+**Profile**. Open **This device** first when **More** is in the bottom bar. Choose another
 **Device profile** and tap **Switch**.
 
 Before switching, park or clear the order in progress. If a card payment is still in progress,
@@ -1294,8 +1291,7 @@ To choose which zones this device shows, see
 
 A device shows every zone its profile allows. If you only work the terrace, the other zones get in
 the way, so you can choose which zones this device shows and which one it opens on.
-On **Floor** or **Counter**, tap the current zone at the bottom, then **Choose zones for this phone**
-or **Choose zones for this device**. If **More** (☰) offers **Settings**, you can also choose
+On **Floor** or **Counter**, tap the current zone at the bottom, then **Choose zones for this device**. If **More** (☰) offers **Settings**, you can also choose
 **Zones on this device** there. Tick **Show** for each
 zone you want, choose the one that **Opens first**, and tap **Save**. Your choice takes priority
 over the profile's starting zone. With neither set, you open on **Floor** if there are table zones,

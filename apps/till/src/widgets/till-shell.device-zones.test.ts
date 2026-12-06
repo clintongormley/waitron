@@ -72,7 +72,7 @@ it("opens the counter's checked zone list in the bottom bar and emits one select
 });
 
 it.each([
-  ["phone-portrait", "Choose zones for this phone"],
+  ["phone-portrait", "Choose zones for this device"],
   ["till", "Choose zones for this device"],
 ] as const)("keeps Counter's navigation in the bottom bar on a %s", async (formFactor, label) => {
   setLocale("en-GB");
@@ -403,7 +403,7 @@ it("keeps the Floor More sheet open through group changes and restores focus on 
     el.affordances = [];
     await trigger.click();
     await expect.element(dialog, { timeout: 1_000 }).toBeVisible();
-    await expect.element(page.getByRole("button", { name: /^This phone/ })).toBeVisible();
+    await expect.element(page.getByRole("button", { name: /^This device/ })).toBeVisible();
     expect(page.getByRole("button", { name: "Transfers None", exact: true }).query()).toBeNull();
   } finally {
     await page.viewport(1280, 900);
@@ -835,7 +835,7 @@ it("shows the active language in the joined floor menu choice and gives Log out 
     const logout = more().querySelector(".logout")!.shadowRoot!.querySelector("button")!;
     expect(logout.querySelector('[part="chevron"]')).toBeNull();
     expect(getComputedStyle(logout).fontWeight).toBe("600");
-    await page.getByRole("button", { name: /^This phone/ }).click();
+    await page.getByRole("button", { name: /^This device/ }).click();
     await expect
       .element(page.getByRole("button", { name: "Profile Waiter", exact: true }), {
         timeout: 1_000,
@@ -957,7 +957,7 @@ it.each([
         if (width === 1280) {
           expect(
             menu.querySelector("[data-open-device-zones] wt-menu-row")!.getAttribute("label"),
-          ).toBe("Choose zones for this phone");
+          ).toBe("Choose zones for this device");
         }
       }
       await page.viewport(width, height + 24);

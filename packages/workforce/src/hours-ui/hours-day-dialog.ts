@@ -120,7 +120,6 @@ export class HoursDayDialog extends LitElement {
   @property({ type: Boolean, reflect: true }) dashboard = false;
   @property() date = "";
   @property({ type: Boolean }) reading = false;
-  @property({ type: Boolean }) handheld = false;
   @state() private firstRead: FirstReadView = "quiet";
   #stopLoading?: () => void;
   override disconnectedCallback(): void {
@@ -329,14 +328,12 @@ export class HoursDayDialog extends LitElement {
                 ><wt-placeholder></wt-placeholder>
                 ${firstReadNotice(this.firstRead, {
                   ...readStateCopy(this.locale),
-                  unreachable: this.#t("first_read.unreachable"),
-                  connectionHint: this.#t(
-                    this.dashboard
-                      ? "first_read.dashboard_network"
-                      : this.handheld
-                        ? "first_read.phone_wifi"
-                        : "first_read.till_network",
+                  unreachable: this.#t(
+                    this.dashboard ? "first_read.dashboard_unreachable" : "first_read.unreachable",
                   ),
+                  ...(this.dashboard && {
+                    connectionHint: this.#t("first_read.dashboard_network"),
+                  }),
                 })}
               </div>`
             : nothing

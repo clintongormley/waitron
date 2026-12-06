@@ -30,9 +30,8 @@ it.each(["light", "dark"] as const)(
     await el.updateComplete;
     const message = root.querySelector("[role=alert][data-first-read-status]");
     const retry = root.querySelector("[data-floor-retry]");
-    expect(message?.textContent).toContain("Can't reach the box");
     expect(message?.textContent?.replace(/\s+/g, " ").trim()).toBe(
-      "Can't reach the box Check this phone is on the venue's WiFi.",
+      "This device could not reach the box.",
     );
     expect(message?.textContent).not.toContain("Try again");
     expect(retry?.textContent).toContain("Try again");
@@ -41,7 +40,7 @@ it.each(["light", "dark"] as const)(
   },
 );
 
-it("offers network help for a fixed till", async () => {
+it("names the unreachable box for a wide device", async () => {
   setLocale("en-GB");
   const { el } = await mountWidget<TillFloorScreen>("till-floor-screen", {
     firstRead: "unreachable",
@@ -49,6 +48,6 @@ it("offers network help for a fixed till", async () => {
   });
 
   expect(el.shadowRoot!.querySelector("[data-first-read-status]")?.textContent).toContain(
-    "Check this till is connected to the venue's network.",
+    "This device could not reach the box.",
   );
 });

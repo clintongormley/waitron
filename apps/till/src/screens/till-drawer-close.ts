@@ -291,9 +291,7 @@ export class TillDrawerClose extends LitElement {
       if (this.#permissionRefused(error)) {
         this.firstRead = undefined;
       } else if (attempt !== undefined) {
-        this.firstRead = isBoxUnreachable(error)
-          ? "unreachable"
-          : { failed: "first_read.drawer_failed" };
+        this.firstRead = isBoxUnreachable(error) ? "unreachable" : { failed: "first_read.failed" };
       } else {
         this.snapshot = null;
         this.error = t("drawer_close.read_failed");
@@ -564,7 +562,7 @@ export class TillDrawerClose extends LitElement {
       ? nothing
       : html`<div class="first-content-read">
           ${stage === "placeholder" || stage === "waiting" ? html`<wt-placeholder></wt-placeholder><wt-placeholder></wt-placeholder>` : nothing}
-          ${firstReadNotice(stage, false, () => {
+          ${firstReadNotice(stage, () => {
             if (firstReadFailed(this.firstRead)) void this.#load();
           })}
         </div>`;

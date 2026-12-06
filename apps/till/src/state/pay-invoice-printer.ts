@@ -34,7 +34,6 @@ interface PayInvoiceOptions {
 export function sheetInvoicePrinter(
   invoice: PayInvoice | null,
   read: InvoiceDeliveryOptions | null,
-  handheld: boolean,
 ): SheetInvoicePrinter | null {
   const delivery = invoice?.delivery;
   if (delivery?.by !== "print" || delivery.printer === null) return null;
@@ -42,7 +41,7 @@ export function sheetInvoicePrinter(
   return {
     name: delivery.printer,
     ...(id === undefined ? {} : { row: printerRowOf(read, id) ?? null }),
-    options: read === null ? [] : invoicePrinterOptions(read, handheld),
+    options: read === null ? [] : invoicePrinterOptions(read),
   };
 }
 
@@ -156,12 +155,8 @@ export class PayInvoicePrinter implements ReactiveController {
   }
 
   /** The row for Pay window `open`, whose line shows `invoice`. */
-  sheet(
-    open: BillPaying,
-    invoice: PayInvoice | null,
-    handheld: boolean,
-  ): SheetInvoicePrinter | null {
-    return sheetInvoicePrinter(invoice, this.#optionsOf(open.billId), handheld);
+  sheet(open: BillPaying, invoice: PayInvoice | null): SheetInvoicePrinter | null {
+    return sheetInvoicePrinter(invoice, this.#optionsOf(open.billId));
   }
 
   #optionsOf(billId: string): InvoiceDeliveryOptions | null {

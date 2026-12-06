@@ -62,7 +62,6 @@ interface TillOwnTimeCallbacks {
   drill(): Drill | undefined;
   hoursAllowed(): boolean;
   router(): ServerRouter | undefined;
-  handheld(): boolean;
   staff(): StaffMember[];
   clockPage(): SignInClockAction | false;
   setClockPage(page: SignInClockAction | false): void;
@@ -591,7 +590,6 @@ export class TillOwnTime {
               .view=${snapshot?.day ?? null}
               .date=${this.attendanceDayDate}
               .shifts=${this.hoursSnapshot?.shifts}
-              .handheld=${this.callbacks.handheld()}
               .staff=${this.callbacks.staff()}
               .reading=${snapshot?.dayReading || snapshot?.reading}
               .busy=${snapshot?.busy ?? false}
@@ -836,7 +834,6 @@ export class TillOwnTime {
       .view=${this.hoursSnapshot?.view ?? null}
       .shifts=${this.hoursSnapshot?.shifts}
       .firstRead=${this.hoursSnapshot?.firstRead ?? "quiet"}
-      .handheld=${this.callbacks.handheld()}
       .backLabel=${backLabel}
       .reading=${this.hoursSnapshot?.reading || this.attendanceSnapshot?.reading || false}
       .blocked=${this.attendanceSnapshot?.busy === true || this.attendanceSnapshot?.uncertainCommandId != null || this.attendanceSnapshot?.retryCommand != null || !this.attendanceSnapshot?.inbox || this.attendanceSnapshot?.readError != null}

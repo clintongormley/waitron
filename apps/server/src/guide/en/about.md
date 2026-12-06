@@ -9,7 +9,7 @@ To open it:
 
 - On the dashboard, choose **About Waitron** from the account menu, or the line at the foot of the
   sign-in page.
-- On a POS device, choose **About Waitron** from **More** (☰). Open **This phone** first when
+- On a POS device, choose **About Waitron** from **More** (☰). Open **This device** first when
   **More** is in the bottom bar.
 - On a station screen, on a POS device's sign-in screen, on the **Set up this device** and
   **Waiting for approval** screens, and in the setup wizard, choose **ⓘ**.

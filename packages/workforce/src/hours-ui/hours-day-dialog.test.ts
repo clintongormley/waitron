@@ -347,29 +347,25 @@ it("shows both times when the worker asked to add a missing shift", async () => 
 it.each([
   {
     dashboard: true,
-    handheld: false,
-    hint: "Check this device is connected to the venue's network.",
+    message: "Can't reach the box Check this device is connected to the venue's network.",
   },
-  { dashboard: false, handheld: true, hint: "Check this phone is on the venue's WiFi." },
-  {
-    dashboard: false,
-    handheld: false,
-    hint: "Check this till is connected to the venue's network.",
-  },
-])(
-  "shows the connection hint for a slow read ($dashboard, $handheld)",
-  async ({ dashboard, handheld, hint }) => {
-    const { el } = await mount({ dashboard, handheld });
-    vi.useFakeTimers();
-    el.reading = true;
-    await el.updateComplete;
-    await vi.advanceTimersByTimeAsync(15_000);
-    expect(el.shadowRoot!.querySelector("[data-first-read-status]")!.textContent).toContain(hint);
-    el.reading = false;
-    await el.updateComplete;
-    expect(el.shadowRoot!.querySelector("[data-first-read-status]")).toBeNull();
-  },
-);
+  { dashboard: false, message: "This device could not reach the box." },
+])("describes a first read that did not answer ($dashboard)", async ({ dashboard, message }) => {
+  const { el } = await mount({ dashboard });
+  vi.useFakeTimers();
+  el.reading = true;
+  await el.updateComplete;
+  await vi.advanceTimersByTimeAsync(15_000);
+  expect(
+    el
+      .shadowRoot!.querySelector("[data-first-read-status]")!
+      .textContent!.replace(/\s+/g, " ")
+      .trim(),
+  ).toBe(message);
+  el.reading = false;
+  await el.updateComplete;
+  expect(el.shadowRoot!.querySelector("[data-first-read-status]")).toBeNull();
+});
 
 it("contains the dashboard's recorded times in a rounded card", async () => {
   const { el } = await mount({ dashboard: true });

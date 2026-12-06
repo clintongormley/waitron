@@ -23,12 +23,12 @@ it.each([
   {
     path: "/pos/",
     locale: "en-GB",
-    heading: "Can't reach the box.",
+    heading: "This device could not reach the box.",
     paragraphs: [
-      "Check that this phone is on the venue's WiFi.",
-      "Already on the venue's WiFi? Check that the box is switched on. If it is, its certificate may need installing again.",
+      "This device uses the venue's network to reach the box.",
+      "If this device is already connected, the box may be switched off or its certificate may need installing again.",
       "Show me how",
-      "The till opens by itself when the box answers.",
+      "Point of Sale opens by itself when the box answers.",
     ],
   },
   {
@@ -36,8 +36,8 @@ it.each([
     locale: "es-ES",
     heading: es["offline.title"],
     paragraphs: [
-      es["offline.wifi"],
-      es["offline.already_on_wifi"],
+      es["offline.network"],
+      es["offline.already_connected"],
       es["trust.open_setup"],
       es["offline.opens_itself"],
     ],

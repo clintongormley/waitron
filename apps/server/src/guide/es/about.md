@@ -10,7 +10,7 @@ Para abrirla:
 
 - En el panel, elige **Acerca de Waitron** en el menú de cuenta, o la línea al pie de la página de
   inicio de sesión.
-- En un dispositivo TPV, elige **Acerca de Waitron** en **Más** (☰). Abre primero **Este móvil** si
+- En un dispositivo TPV, elige **Acerca de Waitron** en **Más** (☰). Abre primero **Este dispositivo** si
   **Más** está en la barra inferior.
 - En una pantalla de estación, en la pantalla de inicio de sesión de un dispositivo TPV, en las
   pantallas **Configurar este dispositivo** y **Esperando aprobación**, y en el asistente de

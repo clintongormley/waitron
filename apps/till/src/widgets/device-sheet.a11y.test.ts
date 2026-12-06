@@ -116,17 +116,14 @@ describe.each(["light", "dark"] as const)("till-device-sheet a11y (%s theme)", (
     vi.spyOn(navigator.mediaDevices, "getUserMedia").mockRejectedValue(
       new DOMException("Permission denied", "NotAllowedError"),
     );
-    const options = invoicePrinterOptions(
-      {
-        printers: [
-          { id: "pp-office", name: "Office", kind: "a4", own: "invoice" },
-          { id: "p1", name: "Bar", kind: "receipt", own: "receipt" },
-        ],
-        emailAvailable: false,
-        emailNeedsReceiptContact: false,
-      },
-      true,
-    );
+    const options = invoicePrinterOptions({
+      printers: [
+        { id: "pp-office", name: "Office", kind: "a4", own: "invoice" },
+        { id: "p1", name: "Bar", kind: "receipt", own: "receipt" },
+      ],
+      emailAvailable: false,
+      emailNeedsReceiptContact: false,
+    });
     const { el, host } = await opened(theme, {
       invoicePrinter: { name: "Office", options },
       errors: { invoice: "That printer is no longer on the list." },

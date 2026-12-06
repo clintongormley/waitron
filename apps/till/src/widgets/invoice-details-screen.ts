@@ -118,7 +118,6 @@ export class TillInvoiceDetailsScreen extends LitElement {
    * apart when the options could not be read. */
   @property({ attribute: false }) deviceId?: string;
   /** Words its own printers as this phone's rather than this till's. */
-  @property({ attribute: false }) handheld = false;
   /** The save's words; "" for Use full invoice. */
   @property({ attribute: false }) saveLabel = "";
   /** Offers a simplified invoice instead, for a bill already saved as a full one. */
@@ -202,7 +201,7 @@ export class TillInvoiceDetailsScreen extends LitElement {
     const savedOther =
       saved !== undefined && (saved.medium !== "receipt" || saved.printerId !== undefined);
     return (
-      invoicePrinterOptions(this.deliveryOptions, this.handheld).length > 1 ||
+      invoicePrinterOptions(this.deliveryOptions).length > 1 ||
       this.#emailAvailable() ||
       savedOther ||
       this.#choiceShown
@@ -366,7 +365,7 @@ export class TillInvoiceDetailsScreen extends LitElement {
     return html`<till-invoice-details-fields
       .refusal=${this.refusal}
       .refusalField=${this.refusalField}
-      .printers=${invoicePrinterOptions(this.deliveryOptions, this.handheld)}
+      .printers=${invoicePrinterOptions(this.deliveryOptions)}
       .startPrinter=${this.#startingMedium()}
       .emailOffered=${this.#emailAvailable()}
       .emailNote=${this.deliveryOptions?.emailNeedsReceiptContact === true ? t("invoice.email_needs_receipt_contact") : ""}

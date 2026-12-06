@@ -703,7 +703,6 @@ export class TillApp extends LitElement {
     api: () => this.api,
     readOptions: (orderId) => readInvoiceDeliveryOptions(this.api, orderId),
     lookupAddress: this.#lookupInvoiceAddress,
-    handheld: () => this.handheldMode,
     openInvoice: (saleId) =>
       this.#openHistoricalReceipt({ saleId, workingOrderId: null, refundId: null }),
     focusTicket: () =>
@@ -726,7 +725,6 @@ export class TillApp extends LitElement {
     printsReceipts: () => this.#mayPrintReceipt,
     api: () => this.api,
     lookupAddress: this.#lookupInvoiceAddress,
-    handheld: () => this.handheldMode,
     deviceId: () => this.deviceId,
     panelInset: (open) => this.#payOrderPanePlacement(open).start,
     counterName: () => this.#counterBillName() ?? this.#store.label ?? "",
@@ -3068,7 +3066,6 @@ export class TillApp extends LitElement {
     drill: () => this.drill,
     hoursAllowed: () => this.#allowsDestination("hours"),
     router: () => this.router,
-    handheld: () => this.formFactor !== "till",
     staff: () => this.staff,
     clockPage: () => this.clockPage,
     setClockPage: (page) => (this.clockPage = page),
@@ -7459,7 +7456,7 @@ export class TillApp extends LitElement {
         .equipmentBusy=${this.equipmentBusy || this.#payPrinter.busy}
         .equipmentSaving=${this.payEquipmentSaving}
         .equipmentErrors=${this.payEquipmentErrors}
-        .invoicePrinter=${this.#payPrinter.sheet(open, choice.invoice, this.handheldMode)}
+        .invoicePrinter=${this.#payPrinter.sheet(open, choice.invoice)}
         @pay-equipment-pick=${(event: CustomEvent<PayEquipmentPick>) =>
           void this.#equipmentFlow.onPayEquipmentPick(event.detail)}
         @pay-equipment-sticker=${(event: CustomEvent<EquipmentCode>) => void this.#payPrinter.sticker(event.detail)}
@@ -8398,7 +8395,7 @@ export class TillApp extends LitElement {
             if (!left() && current === this.#firstFloorRead)
               this.firstFloorView = isBoxUnreachable(error)
                 ? "unreachable"
-                : { failed: "first_read.floor_failed" };
+                : { failed: "first_read.failed" };
             return false;
           })
           .finally(() => {
@@ -11662,7 +11659,6 @@ export class TillApp extends LitElement {
       refusal: this.invoiceRecipientRefusal,
       refusalField: this.invoiceRecipientRefusalField,
       offerSimplified: this.#invoiceScreenOffersReceipt(),
-      handheld: this.handheldMode,
       deviceId: this.deviceId,
       simplified: (form) => {
         if (!this.#invoiceScreenOffersReceipt()) return;
@@ -14516,7 +14512,6 @@ export class TillApp extends LitElement {
       .openingTable=${this.barFloor.find(({ id }) => id === this.openingTableId)}
       .menuFirstRead=${this.tableMenuFirstRead}
       .retryMenuRead=${this.#tableOpener.retryMenuRead}
-      .menuReadOnPhone=${this.#handheld()}
       embedded
       .lines=${this.tabLines}
       .groups=${this.tabGroups}
@@ -14661,7 +14656,6 @@ export class TillApp extends LitElement {
       if (openingScreen === undefined)
         return firstFloorRead(
           this.signInReadView,
-          handheld,
           () => this.#signInRead?.retry(),
           undefined,
           true,
@@ -14743,7 +14737,6 @@ export class TillApp extends LitElement {
           .openingTable=${this.barFloor.find(({ id }) => id === this.openingTableId)}
           .menuFirstRead=${this.tableMenuFirstRead}
           .retryMenuRead=${this.#tableOpener.retryMenuRead}
-          .menuReadOnPhone=${this.#handheld()}
           .backLabelKey=${this.activeTabKey === "counter" ? "tab.counter" : "tab.floor"}
           slot="drill"
           .lines=${this.tabLines}

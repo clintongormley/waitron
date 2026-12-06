@@ -13,7 +13,7 @@ export const helpEn = {
   "help.payment":
     "Choose an amount, an equal share, items, or the whole amount left. On a table, Split equally sets the guests with − and +; at the Counter it asks how many people are still to pay. After a part payment, go on to the next guest.",
   "help.give_money_back":
-    "Refund a guest: for a dish, as goodwill, or the extra paid on top. If you close it before it is all refunded, tap the refunds strip at the top of Find a bill and choose the receipt; if it is not there, open Refund on the receipt again on this till.",
+    "Refund a guest: for a dish, as goodwill, or the extra paid on top. If you close it before it is all refunded, tap the refunds strip at the top of Find a bill and choose the receipt; if it is not there, open Refund on the receipt again on this device.",
   "help.counter.park":
     "Saves this order without taking payment and clears the basket for the next customer. The name is optional. Go back to Counter and tap the parked order to pick it up again.",
   "help.floor.tables_map":
@@ -33,7 +33,7 @@ export const helpEn = {
   "help.more.profile":
     "Switches this device to another profile it is approved for. Park or clear the order in progress first.",
   "help.more.settings":
-    "Opens this device's equipment and the zones it shows. In the zones, choose which ones appear on this till and which opens first.",
+    "Opens this device's equipment and the zones it shows. In the zones, choose which ones appear on this device and which opens first.",
   "help.more.zones":
     "Chooses which of this profile's zones this device shows, and which opens first.",
   "help.more.equipment":
@@ -70,7 +70,7 @@ export const helpEs: Record<HelpKey, string> = {
   "help.payment":
     "Elige una cantidad, una parte igual, artículos o todo lo que queda. En una mesa, Dividir a partes iguales fija los comensales con − y +; en Mostrador pregunta cuántas personas quedan por pagar. Tras un pago parcial, sigue con el siguiente comensal.",
   "help.give_money_back":
-    "Devuelve dinero a un cliente: por un plato, por cortesía o lo pagado de más. Si la cierras antes de que vuelva todo el dinero, toca la franja de devoluciones de arriba en Buscar cuenta y elige el ticket; si no está, vuelve a abrir Devolución en el ticket en esta caja.",
+    "Devuelve dinero a un cliente: por un plato, por cortesía o lo pagado de más. Si la cierras antes de que vuelva todo el dinero, toca la franja de devoluciones de arriba en Buscar cuenta y elige el ticket; si no está, vuelve a abrir Devolución en el ticket en este dispositivo.",
   "help.counter.park":
     "Guarda este pedido sin cobrarlo y vacía la cesta para el siguiente cliente. El nombre es opcional. Vuelve a Mostrador y toca el pedido aparcado para recuperarlo.",
   "help.floor.tables_map":
@@ -90,7 +90,7 @@ export const helpEs: Record<HelpKey, string> = {
   "help.more.profile":
     "Cambia este dispositivo a otro perfil para el que está aprobado. Antes, aparca o vacía el pedido en curso.",
   "help.more.settings":
-    "Abre el equipo de este dispositivo y las zonas que muestra. En las zonas, elige cuáles aparecen en esta caja y cuál se abre primero.",
+    "Abre el equipo de este dispositivo y las zonas que muestra. En las zonas, elige cuáles aparecen en este dispositivo y cuál se abre primero.",
   "help.more.zones":
     "Elige qué zonas de este perfil muestra este dispositivo y cuál se abre primero.",
   "help.more.equipment":

@@ -40,14 +40,11 @@ export function printerRow(printer: InvoicePrinterChoice): string {
  * printer by name, closed as "{name} (receipt)", or receipt paper. */
 export function invoicePrinterOptions(
   options: InvoiceDeliveryOptions | null,
-  handheld: boolean,
 ): InvoicePrinterOption[] {
   const a4 = t("invoice.printers_a4");
   const receipts = t("invoice.printers_receipt");
-  const own = t(handheld ? "invoice.own_printer_phone" : "invoice.own_printer_till");
-  const ownReceipt = t(
-    handheld ? "invoice.own_receipt_printer_phone" : "invoice.own_receipt_printer_till",
-  );
+  const own = t("invoice.own_printer");
+  const ownReceipt = t("invoice.own_receipt_printer");
   const plain = { value: "receipt", label: t("invoice.delivery_receipt"), group: receipts };
   return [
     ...a4Printers(options).map((printer) => ({

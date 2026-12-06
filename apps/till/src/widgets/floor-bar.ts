@@ -561,11 +561,7 @@ export function floorControls(
   const ready = floor?.counterReady ?? context?.ready ?? [];
   const actions: FloorChooserActions = {
     choose: () => emit("open-device-zones"),
-    chooseLabel: t(
-      floor !== undefined || shell.formFactor === "phone-portrait"
-        ? "floor.choose_zones"
-        : "floor.choose_device_zones",
-    ),
+    chooseLabel: t("floor.choose_device_zones"),
     counters: shell.showCounter
       ? shell.counterZones.map((zone) => ready.find(({ id }) => id === zone.id) ?? zone)
       : [],

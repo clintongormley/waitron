@@ -50,7 +50,6 @@ export function tableOrderLoading({
   table,
   menuRead,
   orderRead,
-  handheld,
   retry,
   embedded,
   orderId,
@@ -61,7 +60,6 @@ export function tableOrderLoading({
   table: TableState | undefined;
   menuRead: FirstReadView | undefined;
   orderRead: FirstReadView;
-  handheld: boolean;
   retry: (() => void) | undefined;
   embedded: boolean;
   orderId: string | undefined;
@@ -72,16 +70,14 @@ export function tableOrderLoading({
   const guests = table?.party?.guestCount;
   const menu =
     menuRead === undefined
-      ? firstMenuRead(orderRead === "quiet" ? "quiet" : "placeholder", handheld)
+      ? firstMenuRead(orderRead === "quiet" ? "quiet" : "placeholder")
       : html`<till-menu-browser
           data-loading
           .firstRead=${menuRead}
           .retryFirstRead=${retry}
-          .handheld=${handheld}
         ></till-menu-browser>`;
   const order = firstOrderRead(
     menuRead === undefined || orderRead === "quiet" ? orderRead : "placeholder",
-    handheld,
   );
   return html`
     <section
