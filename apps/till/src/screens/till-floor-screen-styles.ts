@@ -70,6 +70,11 @@ export const tillFloorScreenStyles = css`
     padding-bottom: var(--wt-space-4);
   }
 
+  :host([data-wide-floor]) .tray-label {
+    align-self: center;
+    width: auto;
+  }
+
   /* A responsive grid: cards flow to fill the width, wrapping onto new rows on a narrow till. */
   .grid {
     display: grid;

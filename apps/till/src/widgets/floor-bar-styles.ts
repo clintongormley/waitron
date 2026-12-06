@@ -140,6 +140,7 @@ export const floorBarStyles = css`
     flex: none;
   }
   .floor-bar {
+    --floor-control-size: calc(var(--wt-tap-min) + var(--wt-space-1));
     --wt-floor-name-font-size: calc((var(--wt-font-size-md) + 3 * var(--wt-font-size-lg)) / 4);
     --wt-row-actions-sheet-inline-inset: var(--wt-page-padding, 0px);
     position: relative;
@@ -165,7 +166,11 @@ export const floorBarStyles = css`
       padding-left: max(var(--wt-space-4), env(safe-area-inset-left));
     }
     [data-wide-floor-controls] .floor-bar wt-help-switch {
+      --wt-tap-min: var(--floor-control-size);
       align-self: center;
+      border-radius: var(--wt-radius-md);
+      outline: var(--wt-field-line-width) solid var(--wt-color-border);
+      outline-offset: calc(-1 * var(--wt-field-line-width));
     }
 
     .floor-bar [data-floor-zone-chooser] {
@@ -260,7 +265,7 @@ export const floorBarStyles = css`
     min-inline-size: calc(var(--wt-tap-min) * 1.5);
   }
   .floor-bar > wt-row-actions::part(trigger) {
-    min-block-size: calc(var(--wt-tap-min) + var(--wt-space-1));
+    min-block-size: var(--floor-control-size);
     inline-size: 100%;
     border: 1px solid var(--wt-color-border);
     background: var(--wt-color-surface);

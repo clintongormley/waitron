@@ -4017,7 +4017,9 @@ describe("a handheld's zones", () => {
       const table = () => map.shadowRoot!.querySelector("[data-table-id='t-room']")!;
       await vi.waitFor(() => {
         const bounds = map.getBoundingClientRect();
+        const work = root.querySelector(".floor-work")!.getBoundingClientRect();
         const shape = table().getBoundingClientRect();
+        expect(bounds.bottom).toBeGreaterThan(work.bottom - 24);
         expect(shape.width).toBeGreaterThan(0);
         expect(shape.width).toBeCloseTo(shape.height);
         expect(shape.left).toBeGreaterThanOrEqual(bounds.left);
@@ -4186,7 +4188,14 @@ describe("a handheld's zones", () => {
         selection(["bar", "room", "garden"], "room"),
         "phone-portrait",
         {
-          getTablesState: vi.fn().mockResolvedValue([room, ...jobs, readyIn("t-garden", "garden")]),
+          getTablesState: vi
+            .fn()
+            .mockResolvedValue([
+              room,
+              ...jobs,
+              readyIn("t-garden", "garden"),
+              tableIn("unplaced", "room"),
+            ]),
         },
       );
       el.parentElement!.id = "app";
@@ -4224,6 +4233,37 @@ describe("a handheld's zones", () => {
           "t-room",
         ),
       );
+    });
+
+    it("keeps the short wide Floor’s unplaced table beside its label", async () => {
+      await pageAt(844, 390);
+      const { el } = await mountHandheld(selection(["room", "garden"], "room"), "phone-portrait", {
+        getTablesState: vi.fn().mockResolvedValue([tableIn("unplaced", "room")]),
+      });
+      el.parentElement!.id = "app";
+      await vi.waitFor(() => {
+        const root = floor(el).shadowRoot!;
+        const label = root.querySelector(".tray-label")!.getBoundingClientRect();
+        const table = root.querySelector('[data-tray-table="unplaced"]')!.getBoundingClientRect();
+        expect(table.left).toBeGreaterThan(label.right);
+        expect(label.top).toBeLessThan(table.bottom);
+      });
+    });
+
+    it("gives Help the same touch target as More on wide Floor", async () => {
+      await pageAt(844, 390);
+      const { el } = await mountHandheld(selection(["room", "garden"], "room"), "phone-portrait");
+      await vi.waitFor(() => {
+        const bar = floorBar(el)!;
+        const help = bar.querySelector("wt-help-switch")!.shadowRoot!.querySelector("button")!;
+        const more = bar
+          .querySelector('[data-test="more-menu"]')!
+          .shadowRoot!.querySelector("button")!;
+        expect(help.getBoundingClientRect().height).toBeCloseTo(
+          more.getBoundingClientRect().height,
+          0,
+        );
+      });
     });
 
     it("the portrait floor aligns its outlined map with the controls and draws bold table names", async () => {

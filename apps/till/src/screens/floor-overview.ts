@@ -123,6 +123,18 @@ export const floorOverviewStyles = css`
     max-block-size: calc(5 * var(--wt-space-6));
     outline: none;
   }
+  .overview-maps:not(:has(> :nth-child(3))) {
+    align-content: stretch;
+  }
+  .overview-maps:not(:has(> :nth-child(3))) .overview-room {
+    display: flex;
+    flex-direction: column;
+  }
+  .overview-maps:not(:has(> :nth-child(3))) wt-floor-map {
+    min-block-size: 0;
+    max-block-size: none;
+    aspect-ratio: auto;
+  }
   .overview-room wt-floor-map::part(name),
   .overview-room wt-floor-map::part(name-probe) {
     font-size: var(--wt-font-size-sm);
