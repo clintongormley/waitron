@@ -105,10 +105,10 @@ it("words the office-printer refusals in both languages", () => {
 
 it("words a Cloud connection with nothing left to finish in both languages, naming Connect to Cloud", () => {
   expect(codeMessage("cloud.request_not_found", "en")).toBe(
-    "This box has no Cloud connection request waiting to finish. Choose Connect to Cloud to start again.",
+    "This box has no Cloud connection request waiting to finish.",
   );
   expect(codeMessage("cloud.request_not_found", "es")).toBe(
-    "Este servidor no tiene ninguna solicitud de conexión con Cloud pendiente de terminar. Elige Conectar con Cloud para empezar de nuevo.",
+    "Este servidor no tiene ninguna solicitud de conexión con Cloud pendiente de terminar.",
   );
 });
 
@@ -596,18 +596,13 @@ it("has a sentence in both languages for each refusal of Will not return", () =>
   }
 });
 
-it.each([
-  ["membership.standby_joined", "switched off", "apagado"],
-  [
-    "handover.operation_in_progress",
-    "before starting another handover or removing a box",
-    "antes de iniciar otro traspaso o retirar un servidor",
-  ],
-])("words %s as the next step a person can take", (code, enStep, esStep) => {
-  expect(codeMessage(code, "en")).toContain(enStep);
-  expect(codeMessage(code, "es")).toContain(esStep);
-  for (const language of ["en", "es"] as const)
-    expect(codeMessage(code, language)).not.toMatch(/cannot be removed|no se puede retirar/);
+it("names the active handover that blocks the request", () => {
+  expect(codeMessage("handover.operation_in_progress", "en")).toBe(
+    "This request was refused because a handover is already in progress.",
+  );
+  expect(codeMessage("handover.operation_in_progress", "es")).toBe(
+    "La solicitud se ha rechazado porque ya hay un traspaso en curso.",
+  );
 });
 
 it("has a sentence in both languages for each refusal of clearing a box", () => {
@@ -1142,10 +1137,10 @@ it("has a sentence in both languages for these handover refusals", () => {
 
 it("words a handover a newer list of boxes stopped as what happened, not as a fault", () => {
   expect(codeMessage("handover.superseded_during_start", "en")).toBe(
-    "Another box took over or the venue’s list of boxes changed. Open the current main box’s address to continue.",
+    "Another box took over or the venue’s list of boxes changed.",
   );
   expect(codeMessage("handover.superseded_during_start", "es")).toBe(
-    "Otro servidor ha pasado a llevar el local o ha cambiado la lista de servidores. Abre la dirección del servidor principal actual para continuar.",
+    "Otro servidor ha pasado a llevar el local o ha cambiado la lista de servidores.",
   );
 });
 
@@ -1182,10 +1177,10 @@ it.each([
 
 it("the backup-settings refusal says this box keeps selling and to try again in a minute", () => {
   expect(codeMessage("handover.backup_settings_differ", "en")).toBe(
-    "The spare does not hold this box's backup settings, so it did not accept the handover. This box keeps selling, and sends the spare its settings by itself. Try again in a minute.",
+    "The spare does not hold this box's backup settings, so it did not accept the handover. This box keeps selling, and sends the spare its settings by itself.",
   );
   expect(codeMessage("handover.backup_settings_differ", "es")).toBe(
-    "El servidor de reserva no tiene los ajustes de copia de seguridad de este servidor, así que no ha aceptado el traspaso. Este servidor sigue vendiendo y le envía sus ajustes solo. Vuelve a intentarlo dentro de un minuto.",
+    "El servidor de reserva no tiene los ajustes de copia de seguridad de este servidor, así que no ha aceptado el traspaso. Este servidor sigue vendiendo y le envía sus ajustes solo.",
   );
 });
 
@@ -1242,18 +1237,18 @@ it("explains an invalid contains tag in both languages", () => {
 it.each([
   [
     "box.shutdown_in_progress",
-    "This box is paused for shutdown. Open Box status to see its progress.",
-    "Este servidor está en pausa para apagarse. Abre Estado del servidor para ver el progreso.",
+    "This box is paused for shutdown.",
+    "Este servidor está en pausa para apagarse.",
   ],
   [
     "box.shutdown_unavailable",
-    "Checked shutdown needs the main box with Cloud off. If this box has a joined spare and a direct continuous copy, open the Servers page to hand over. If the joined spare is offline, reconnect it before trying again. Turn on saved backups with at least one destination, or download a copy with a numbered backup key if there are no saved backup settings.",
-    "Para apagar con comprobación, usa el servidor principal con Cloud desactivado. Si este servidor tiene uno de reserva vinculado y una copia continua directa, abre Servidores para transferir el servicio. Si el servidor de reserva vinculado está desconectado, vuelve a conectarlo antes de intentarlo de nuevo. Activa las copias guardadas con al menos un destino o descarga una copia con una clave numerada si no hay ajustes de copia guardados.",
+    "Checked shutdown is unavailable. It requires the main box with Cloud off. It needs saved backups switched on with at least one destination, or a numbered backup key when there are no saved backup settings. If the venue has other boxes, there can only be one, and it must be a joined spare this box can reach. Checked shutdown cannot check a spare and a direct continuous copy together.",
+    "El apagado con comprobación no está disponible. Requiere el servidor principal con Cloud desactivado. Necesita que las copias guardadas estén activadas y tengan al menos un destino, o una clave de copia numerada si no hay ajustes de copia guardados. Si el local tiene otros servidores, solo puede haber uno y tiene que ser un servidor de reserva vinculado y accesible desde este servidor. El apagado con comprobación no puede verificar a la vez un servidor de reserva y una copia continua directa.",
   ],
   [
     "box.shutdown_bucket_unchecked",
-    "Waitron could not confirm that your backup location received the final update. Check the connection and choose Retry check. To restart the continuous copy or change its settings, choose Cancel and resume work, then open Backups.",
-    "Waitron no pudo confirmar que la ubicación de la copia de seguridad recibió la última actualización. Comprueba la conexión y elige Volver a comprobar. Para reiniciar la copia continua o cambiar sus ajustes, elige Cancelar y reanudar el trabajo y abre Copias de seguridad.",
+    "Waitron could not confirm that your backup location received the final update.",
+    "Waitron no pudo confirmar que la ubicación de la copia de seguridad recibió la última actualización.",
   ],
 ])("explains the shutdown refusal %s in both languages", (code, english, spanish) => {
   expect(codeMessage(code, "en")).toBe(english);
@@ -1263,63 +1258,63 @@ it.each([
 it.each([
   [
     "handover.stepping_down",
-    "This box is handing over or has handed over the venue, so it refused this action. Use the main box’s address once that box is taking sales.",
-    "Este servidor está traspasando el local o ya lo ha traspasado, así que ha rechazado esta acción. Usa la dirección del servidor principal cuando ese servidor acepte ventas.",
+    "This box is handing over or has handed over the venue, so it refused this action.",
+    "Este servidor está traspasando el local o ya lo ha traspasado, así que ha rechazado esta acción.",
   ],
   [
     "handover.known_handover",
-    "This box has already handed over the venue. Open the current main box’s address to continue.",
-    "Este servidor ya ha traspasado el local. Abre la dirección del servidor principal actual para continuar.",
+    "This box has already handed over the venue.",
+    "Este servidor ya ha traspasado el local.",
   ],
   [
     "handover.peer_unknown",
-    "The sending box is not trusted for this request. Check the list of boxes on the current main box before trying again.",
-    "El servidor que envía la solicitud no está autorizado para hacerla. Revisa la lista de servidores en el servidor principal actual antes de volver a intentarlo.",
+    "The sending box is not trusted for this request.",
+    "El servidor que envía la solicitud no está autorizado para hacerla.",
   ],
   [
     "handover.not_stepped_down",
-    "The old box has not confirmed that it stopped for this handover. Keep both boxes connected and check the handover’s progress on the old box.",
-    "El servidor antiguo no ha confirmado que se haya detenido para este traspaso. Mantén ambos servidores conectados y consulta el progreso del traspaso en el servidor antiguo.",
+    "The old box has not confirmed that it stopped for this handover.",
+    "El servidor antiguo no ha confirmado que se haya detenido para este traspaso.",
   ],
   [
     "handover.operation_unknown",
-    "That box has no record of this handover. Open the Servers page on the current main box to check the current handover.",
-    "Ese servidor no tiene constancia de este traspaso. Abre la página Servidores en el servidor principal actual para consultar el traspaso actual.",
+    "That box has no record of this handover.",
+    "Ese servidor no tiene constancia de este traspaso.",
   ],
   [
     "handover.final_copy_changed",
-    "The old box’s venue data changed after its final copy was made. Keep both boxes connected while the copy is requested again.",
-    "Los datos del local en el servidor antiguo han cambiado después de hacer su copia final. Mantén ambos servidores conectados mientras se vuelve a pedir la copia.",
+    "The old box’s venue data changed after its final copy was made. Another copy is being requested.",
+    "Los datos del local en el servidor antiguo han cambiado después de hacer su copia final. Se está solicitando otra copia.",
   ],
   [
     "handover.source_unreachable",
-    "This box could not complete this handover step. It retries by itself. Check both boxes’ power, connections and free disk space, and the old box’s entry in the list of boxes.",
-    "Este servidor no ha podido completar este paso del traspaso. Lo reintenta solo. Comprueba la alimentación, las conexiones y el espacio libre de ambos servidores, y la entrada del servidor antiguo en la lista de servidores.",
+    "This box could not complete this handover step. It retries by itself.",
+    "Este servidor no ha podido completar este paso del traspaso. Lo reintenta solo.",
   ],
   [
     "handover.not_a_spare",
-    "This box is not a spare and cannot accept this handover. Open the Servers page on the main box and choose a joined spare.",
-    "Este servidor no es de reserva y no puede aceptar este traspaso. Abre la página Servidores en el servidor principal y elige un servidor de reserva que ya se haya unido.",
+    "This box is not a spare and cannot accept this handover.",
+    "Este servidor no es de reserva y no puede aceptar este traspaso.",
   ],
   [
     "handover.membership_mismatch",
-    "The boxes disagree about the venue or its list of boxes, or the sender is not listed as main. Check the Servers page on the current main box before trying again.",
-    "Los servidores no coinciden en el local o en su lista de servidores, o el remitente no figura como principal. Revisa la página Servidores en el servidor principal actual antes de volver a intentarlo.",
+    "The boxes disagree about the venue or its list of boxes, or the sender is not listed as main.",
+    "Los servidores no coinciden en el local o en su lista de servidores, o el remitente no figura como principal.",
   ],
   [
     "handover.indicator_untrusted",
-    "The final copy’s description could not be verified as coming from the old box. Check the list of boxes on the current main box before trying again.",
-    "No se ha podido verificar que la descripción de la copia final venga del servidor antiguo. Revisa la lista de servidores en el servidor principal actual antes de volver a intentarlo.",
+    "The final copy’s description could not be verified as coming from the old box.",
+    "No se ha podido verificar que la descripción de la copia final venga del servidor antiguo.",
   ],
   [
     "handover.copy_damaged",
-    "This copy failed its database check. A controlled handover requests another copy, but that cannot repair invalid data on the old box. If the checks keep failing, use the emergency procedure with a working backup.",
-    "Esta copia no ha superado la comprobación de su base de datos. Un traspaso controlado pide otra copia, pero eso no repara datos inválidos en el servidor antiguo. Si las comprobaciones siguen fallando, usa el procedimiento de emergencia con una copia de seguridad válida.",
+    "This copy failed its database check. A controlled handover requests another copy, but that cannot repair invalid data on the old box.",
+    "Esta copia no ha superado la comprobación de su base de datos. Un traspaso controlado pide otra copia, pero eso no repara datos inválidos en el servidor antiguo.",
   ],
   [
     "handover.chain_broken",
-    "The records in this copy failed their check, so this box has not taken over. Use the emergency procedure with a backup that passes its checks.",
-    "Los registros de esta copia no han superado su comprobación, así que este servidor no ha tomado el relevo. Usa el procedimiento de emergencia con una copia de seguridad que supere las comprobaciones.",
+    "The records in this copy failed their check, so this box has not taken over.",
+    "Los registros de esta copia no han superado su comprobación, así que este servidor no ha tomado el relevo.",
   ],
   [
     "handover.preparation_state_too_large",
@@ -1328,100 +1323,90 @@ it.each([
   ],
   [
     "handover.summary_mismatch",
-    "The copy’s contents do not match the old box’s description. Repeating the check does not repair that copy. Use the emergency procedure with a working backup.",
-    "El contenido de la copia no coincide con la descripción del servidor antiguo. Repetir la comprobación no repara esa copia. Usa el procedimiento de emergencia con una copia de seguridad válida.",
+    "The copy’s contents do not match the old box’s description. Repeating the check does not repair that copy.",
+    "El contenido de la copia no coincide con la descripción del servidor antiguo. Repetir la comprobación no repara esa copia.",
   ],
   [
     "handover.summary_unreadable",
-    "This box could not read the copy’s contents to check them. Keep both boxes connected while it retries. If it keeps failing, use the emergency procedure with a working backup.",
-    "Este servidor no ha podido leer el contenido de la copia para comprobarlo. Mantén ambos servidores conectados mientras lo reintenta. Si sigue fallando, usa el procedimiento de emergencia con una copia de seguridad válida.",
+    "This box could not read the copy’s contents to check them.",
+    "Este servidor no ha podido leer el contenido de la copia para comprobarlo.",
   ],
   [
     "handover.copy_lacks_destination",
-    "This copy has no usable record of this spare. Check the list of boxes on the old box; a controlled handover needs a spare that has finished joining.",
-    "Esta copia no tiene un registro válido de este servidor de reserva. Revisa la lista de servidores en el servidor antiguo; un traspaso controlado necesita un servidor de reserva que haya terminado de unirse.",
+    "This copy has no usable record of this spare. A controlled handover needs a spare that has finished joining.",
+    "Esta copia no tiene un registro válido de este servidor de reserva. Un traspaso controlado requiere un servidor de reserva que haya terminado de unirse.",
   ],
   [
     "handover.authoriser_not_permitted",
-    "The person who authorised this handover lacks Manage boxes permission in this copy. Check their permissions on the main box before starting another handover.",
-    "La persona que autorizó este traspaso no tiene permiso de Gestionar servidores en esta copia. Revisa sus permisos en el servidor principal antes de iniciar otro traspaso.",
+    "The person who authorised this handover lacks Manage boxes permission in this copy.",
+    "La persona que autorizó este traspaso no tiene permiso de Gestionar servidores en esta copia.",
   ],
   [
     "handover.preparation_state_unusable",
-    "This box cannot read or add to its module preparation file, so it has not placed the accepted copy. This is a fault in Waitron or this box’s disk. Retry a normal boot only after that file is repaired.",
-    "Este servidor no puede leer o ampliar su archivo de preparación de módulos, así que no ha colocado la copia aceptada. Es un fallo de Waitron o del disco de este servidor. Reintenta un arranque normal solo después de reparar ese archivo.",
+    "This box cannot read or add to its module preparation file, so it has not placed the accepted copy. This is a fault in Waitron or this box’s disk.",
+    "Este servidor no puede leer o ampliar su archivo de preparación de módulos, así que no ha colocado la copia aceptada. Es un fallo de Waitron o del disco de este servidor.",
   ],
   [
     "handover.accepted_copy_missing",
-    "The accepted copy is no longer on this box’s disk. This is a fault in Waitron or this box’s disk. Retry a normal boot only if that copy has been put back.",
-    "La copia aceptada ya no está en el disco de este servidor. Es un fallo de Waitron o del disco de este servidor. Reintenta un arranque normal solo si esa copia ha vuelto a su sitio.",
+    "The accepted copy is no longer on this box’s disk. This is a fault in Waitron or this box’s disk.",
+    "La copia aceptada ya no está en el disco de este servidor. Es un fallo de Waitron o del disco de este servidor.",
   ],
   [
     "handover.indicator_mismatch",
-    "The final copy’s description cannot be read or does not match this handover. Check the handover’s progress on both boxes before trying again.",
-    "La descripción de la copia final no se puede leer o no corresponde a este traspaso. Consulta el progreso del traspaso en ambos servidores antes de volver a intentarlo.",
+    "The final copy’s description cannot be read or does not match this handover.",
+    "La descripción de la copia final no se puede leer o no corresponde a este traspaso.",
   ],
   [
     "handover.copy_check_failed",
-    "This box could not finish checking the copy, so it has not taken over. A controlled handover retries by itself. In an emergency, choose Try again on the switch page, or use a working backup.",
-    "Este servidor no ha podido terminar de comprobar la copia, así que no ha tomado el relevo. Un traspaso controlado lo reintenta solo. En una emergencia, elige Volver a intentarlo en la página de cambio o usa una copia de seguridad válida.",
+    "This box could not finish checking the copy, so it has not taken over. A controlled handover retries by itself.",
+    "Este servidor no ha podido terminar de comprobar la copia, así que no ha tomado el relevo. Un traspaso controlado lo reintenta solo.",
   ],
   [
     "provisioning.database_ahead",
-    "The database contains changes this version of Waitron does not recognise. Install the same or a newer version of Waitron before trying again.",
-    "La base de datos contiene cambios que esta versión de Waitron no reconoce. Instala la misma versión de Waitron o una más reciente antes de volver a intentarlo.",
+    "The database contains changes this version of Waitron does not recognise.",
+    "La base de datos contiene cambios que esta versión de Waitron no reconoce.",
   ],
   [
     "handover.settings_unreadable",
-    "This box could not read the settings needed for handover. Choose Stop, restart this box and check its start page before trying again.",
-    "Este servidor no ha podido leer los ajustes necesarios para el traspaso. Elige Parar, reinícialo y revisa su página de inicio antes de volver a intentarlo.",
+    "This box could not read the settings needed for handover.",
+    "Este servidor no ha podido leer los ajustes necesarios para el traspaso.",
   ],
   [
     "handover.destination_settings_unreadable",
-    "The spare could not read the settings needed for handover. Choose Stop, restart the spare and check its start page before trying again.",
-    "El servidor de reserva no ha podido leer los ajustes necesarios para el traspaso. Elige Parar, reinícialo y revisa su página de inicio antes de volver a intentarlo.",
+    "The spare could not read the settings needed for handover.",
+    "El servidor de reserva no ha podido leer los ajustes necesarios para el traspaso.",
   ],
-])("gives truthful handover next steps for %s in both languages", (code, english, spanish) => {
+])("explains handover refusals for %s in both languages", (code, english, spanish) => {
   expect(codeMessage(code, "en")).toBe(english);
   expect(codeMessage(code, "es")).toBe(spanish);
 });
 
-it("offer-space and key refusals give truthful next steps in EN and ES", () => {
-  for (const [locale, copy, reserve, stopped, key, rejoin] of [
+it("offer-space and key refusals keep the space, sales and key details in EN and ES", () => {
+  for (const [locale, copy, reserve, stopped, key] of [
     [
       "en",
       "two whole copies",
       "space kept free so the box can start",
       "keeps selling",
       "different",
-      "join the spare again",
     ],
-    [
-      "es",
-      "dos copias enteras",
-      "espacio que se mantiene libre",
-      "sigue vendiendo",
-      "distinta",
-      "vuelve a unirlo",
-    ],
+    ["es", "dos copias enteras", "espacio que se mantiene libre", "sigue vendiendo", "distinta"],
   ] as const) {
     const room = codeMessage("handover.no_room_at_offer", locale);
     expect(room).toContain(copy);
     expect(room).toContain(reserve);
     expect(room).toContain(stopped);
-    expect(room).toContain(locale === "en" ? "Stop" : "Parar");
     const keys = codeMessage("handover.key_ring_mismatch", locale);
     expect(keys).toContain(key);
-    expect(keys).toContain(rejoin);
   }
 });
 
-it("a source preflight refusal keeps trading and names Stop and the handover guide in both languages", () => {
+it("a source preflight refusal says sales continue in both languages", () => {
   expect(codeMessage("handover.source_check_failed", "en")).toBe(
-    "This box could not verify the venue data for handover. You can keep selling here. Choose Stop and follow the handover guide before trying again.",
+    "This box could not verify the venue data for handover. Sales continue here.",
   );
   expect(codeMessage("handover.source_check_failed", "es")).toBe(
-    "Este servidor no ha podido verificar los datos del local para el traspaso. Puedes seguir vendiendo aquí. Elige Parar y sigue la guía de traspaso antes de volver a intentarlo.",
+    "Este servidor no ha podido verificar los datos del local para el traspaso. Las ventas continúan aquí.",
   );
 });
 

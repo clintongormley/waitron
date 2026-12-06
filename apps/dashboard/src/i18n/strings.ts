@@ -138,8 +138,7 @@ export const en = {
     "An emergency switch is recorded. Check the handover dates before using these figures.",
   "handover_warning.returned":
     "Invoices returned from another main box are recorded. This notice is independent of the dates selected here. Do not add the list’s amounts to report totals.",
-  "handover_warning.unavailable":
-    "Handover status could not be checked. Try Refresh handover status.",
+  "handover_warning.unavailable": "Handover status could not be checked.",
   "handover_warning.check": "Check handover intervals",
   "handover_warning.refresh": "Refresh handover status",
   "nav.handover_intervals": "Handover intervals",
@@ -752,14 +751,12 @@ export const en = {
   "cloud.recovery_refused": "Cloud recorded the refusal. This request cannot recover the account.",
   "cloud.recovery_empty":
     "There are no pending recovery requests for this box. If you just proved your email in Cloud, load again.",
-  "cloud.recovery_changed":
-    "This recovery request is no longer available. Load requests again to check the current requests.",
+  "cloud.recovery_changed": "This recovery request is no longer available.",
   "cloud.recovery_sign_in": "Sign in as administrator",
   "cloud.connect": "Connect to Cloud",
   "cloud.sign_in": "Sign in to Waitron Cloud",
-  "cloud.sign_in_cancelled":
-    "Cloud sign-in was cancelled. You can sign in again when you’re ready.",
-  "cloud.sign_in_retry": "The connection wasn’t completed. Sign in to Waitron Cloud to continue.",
+  "cloud.sign_in_cancelled": "Cloud sign-in was cancelled.",
+  "cloud.sign_in_retry": "The connection wasn’t completed.",
   "cloud.open": "Open Cloud",
   "cloud.code": "If Cloud asks for a code, enter this one.",
   "cloud.check": "Check connection",
@@ -822,7 +819,7 @@ export const en = {
   "cloud.retry_start": "Retry request",
   "cloud.restart": "Start again",
   "cloud.not_configured": "This box is not connected to Waitron Cloud",
-  "cloud.not_primary": "Open this page on your serving primary box to connect the venue.",
+  "cloud.not_primary": "This box is not the venue’s active main box.",
   "cloud.loading": "Checking Cloud connection…",
   "cloud.billing": "Plan and prices",
   "cloud.billing_plan": "Plan",
@@ -850,22 +847,17 @@ export const en = {
   "cloud.emergency_needs_authenticator":
     "The following users have permission but still need to set up two-factor authorisation:",
   "cloud.emergency_nobody": "Nobody",
-  "cloud.emergency_people_unavailable":
-    "Who can start could not be read. Reload this page to try again.",
+  "cloud.emergency_people_unavailable": "Who can start could not be read.",
   "cloud.emergency_permission":
-    "To see who can start the venue, sign in with permission to manage the box.",
+    "Viewing who can start this venue requires Manage boxes permission.",
   "cloud.emergency_sign_in": "Sign in as an administrator",
   "cloud.emergency_open": "Cloud reports that emergency start is available.",
-  "cloud.emergency_setting_off":
-    "Emergency start is switched off. The Cloud account owner can switch it on in the Cloud account.",
-  "cloud.emergency_level_inactive":
-    "Emergency start needs an active Connected plan. Check the plan in the Cloud account.",
-  "cloud.emergency_no_payment_method":
-    "Emergency start needs a payment method. The Cloud account owner can add one in the Cloud account.",
-  "cloud.emergency_not_provisioned":
-    "Cloud cannot start this venue yet. Check availability in the Cloud account.",
+  "cloud.emergency_setting_off": "Emergency start is switched off.",
+  "cloud.emergency_level_inactive": "Emergency start needs an active Connected plan.",
+  "cloud.emergency_no_payment_method": "Emergency start needs a payment method.",
+  "cloud.emergency_not_provisioned": "Cloud cannot start this venue yet.",
   "cloud.emergency_unavailable":
-    "Emergency-start details are not available. Cloud may not provide emergency hosting for this venue yet. Open the Cloud account to check availability, or try again later.",
+    "Emergency-start details are not available. Cloud may not provide emergency hosting for this venue yet.",
   "cloud.emergency_stale": "These details may have changed.",
   "cloud.emergency_checked": "Last checked",
   "cloud.emergency_daily": "About {amount} per day, excluding VAT ({vat})",
@@ -2696,8 +2688,7 @@ export const en = {
     "This account has no password, which you will need to sign in on the spare.",
   "servers.handover_password":
     "On the spare, you will need your administrator password and current authenticator code, if set up. Have them ready; a passkey or recovery code cannot finish the handover.",
-  "servers.handover_reconnect":
-    "Could not read handover progress. Keep both boxes connected and check progress again.",
+  "servers.handover_reconnect": "Could not read handover progress.",
   "servers.handover_check": "Check handover progress",
   "servers.handover_stop": "Stop",
   "servers.handover_sent":
@@ -5278,15 +5269,14 @@ export const en = {
     "Waitron pauses selling and staff clocking while it saves and checks a full backup at every saved destination. You need the backup and the master key to restore. An administrator must choose whether to sell here again when this box starts.",
   "box_status.shutdown.password_reason":
     "Use your password to confirm. You can use that password to sign back in and cancel, or to carry on when the box starts again. If you haven’t set a password, set one in Account settings before you continue.",
-  "box_status.shutdown.add_password":
-    "You need a password to shut down this box. Set a password in Account settings, then try again. If you only sign in with Google, add a passkey there first.",
+  "box_status.shutdown.add_password": "You need a password to shut down this box.",
   "box_status.shutdown.checking":
     "Waiting for work to finish and checking the final backup. Leave the box on.",
   "box_status.shutdown.paused": "Shutdown is paused. Leave the box on while you decide.",
   "box_status.shutdown.failed_destination": "The affected backup destination is {destination}.",
   "box_status.shutdown.retry": "Retry backup",
   "box_status.shutdown.stalled":
-    "The backup upload timed out and work is paused. Choose Keep waiting before the backup expires.",
+    "The backup upload has stalled and work is paused. Waitron can keep waiting until the upload’s time limit runs out.",
   "box_status.shutdown.keep_waiting": "Keep waiting",
   "box_status.shutdown.anyway": "Shut down anyway",
   "box_status.shutdown.anyway_question": "Shut down without making another backup?",
@@ -5455,8 +5445,7 @@ export const es: Record<StringKey, string> = {
     "Hay un traspaso de emergencia registrado. Comprueba las fechas del traspaso antes de usar estas cifras.",
   "handover_warning.returned":
     "Se han registrado facturas devueltas desde otro servidor principal. Este aviso es independiente de las fechas seleccionadas aquí. No añadas los importes de la lista a los totales del informe.",
-  "handover_warning.unavailable":
-    "No se pudo comprobar el estado del traspaso. Pulsa Actualizar el estado del traspaso.",
+  "handover_warning.unavailable": "No se pudo comprobar el estado del traspaso.",
   "handover_warning.check": "Comprobar los intervalos del traspaso",
   "handover_warning.refresh": "Actualizar el estado del traspaso",
   "nav.handover_intervals": "Intervalos del traspaso",
@@ -6085,15 +6074,12 @@ export const es: Record<StringKey, string> = {
     "Cloud ha registrado el rechazo. Esta solicitud ya no permite recuperar la cuenta.",
   "cloud.recovery_empty":
     "No hay solicitudes de recuperación pendientes para este servidor. Si acabas de verificar tu correo en Cloud, vuelve a cargarlas.",
-  "cloud.recovery_changed":
-    "Esta solicitud de recuperación ya no está disponible. Vuelve a cargar las solicitudes para comprobar cuáles siguen pendientes.",
+  "cloud.recovery_changed": "Esta solicitud de recuperación ya no está disponible.",
   "cloud.recovery_sign_in": "Entrar como administrador",
   "cloud.connect": "Conectar con Cloud",
   "cloud.sign_in": "Iniciar sesión en Waitron Cloud",
-  "cloud.sign_in_cancelled":
-    "Se ha cancelado el inicio de sesión en Cloud. Puedes volver a iniciarla cuando quieras.",
-  "cloud.sign_in_retry":
-    "La conexión no se ha completado. Inicia sesión en Waitron Cloud para continuar.",
+  "cloud.sign_in_cancelled": "Se ha cancelado el inicio de sesión en Cloud.",
+  "cloud.sign_in_retry": "La conexión no se ha completado.",
   "cloud.open": "Abrir Cloud",
   "cloud.code": "Si Cloud te pide un código, introduce este.",
   "cloud.check": "Comprobar conexión",
@@ -6160,7 +6146,7 @@ export const es: Record<StringKey, string> = {
   "cloud.retry_start": "Reintentar solicitud",
   "cloud.restart": "Empezar de nuevo",
   "cloud.not_configured": "Este servidor no está conectado a Waitron Cloud",
-  "cloud.not_primary": "Abre esta página en el servidor principal activo para conectar el local.",
+  "cloud.not_primary": "Este servidor no es el servidor principal activo del local.",
   "cloud.loading": "Comprobando la conexión con Cloud…",
   "cloud.billing": "Plan y precios",
   "cloud.billing_plan": "Plan",
@@ -6188,22 +6174,17 @@ export const es: Record<StringKey, string> = {
   "cloud.emergency_needs_authenticator":
     "Los siguientes usuarios tienen permiso, pero todavía tienen que configurar la verificación en dos pasos:",
   "cloud.emergency_nobody": "Nadie",
-  "cloud.emergency_people_unavailable":
-    "No se pudo consultar quién puede iniciar el local. Recarga esta página para volver a intentarlo.",
+  "cloud.emergency_people_unavailable": "No se pudo consultar quién puede iniciar el local.",
   "cloud.emergency_permission":
-    "Para ver quién puede iniciar el local, inicia sesión con permiso para gestionar el servidor.",
+    "Para ver quién puede iniciar el local se necesita el permiso Gestionar servidores.",
   "cloud.emergency_sign_in": "Iniciar sesión como administrador",
   "cloud.emergency_open": "Cloud indica que el arranque de emergencia está disponible.",
-  "cloud.emergency_setting_off":
-    "El arranque de emergencia está desactivado. El titular de la cuenta de Cloud puede activarlo en su cuenta.",
-  "cloud.emergency_level_inactive":
-    "El arranque de emergencia necesita un plan Conectado activo. Consulta el plan en la cuenta de Cloud.",
-  "cloud.emergency_no_payment_method":
-    "El arranque de emergencia necesita un método de pago. El titular puede añadirlo en la cuenta de Cloud.",
-  "cloud.emergency_not_provisioned":
-    "Cloud aún no puede iniciar este local. Consulta la disponibilidad en la cuenta de Cloud.",
+  "cloud.emergency_setting_off": "El arranque de emergencia está desactivado.",
+  "cloud.emergency_level_inactive": "El arranque de emergencia necesita un plan Conectado activo.",
+  "cloud.emergency_no_payment_method": "El arranque de emergencia necesita un método de pago.",
+  "cloud.emergency_not_provisioned": "Cloud aún no puede iniciar este local.",
   "cloud.emergency_unavailable":
-    "Los datos del arranque de emergencia no están disponibles. Es posible que Cloud aún no ofrezca alojamiento de emergencia para este local. Consulta la disponibilidad en la cuenta de Cloud o vuelve a intentarlo más tarde.",
+    "Los datos del arranque de emergencia no están disponibles. Es posible que Cloud aún no ofrezca alojamiento de emergencia para este local.",
   "cloud.emergency_stale": "Estos datos pueden haber cambiado.",
   "cloud.emergency_checked": "Última consulta",
   "cloud.emergency_daily": "Aproximadamente {amount} al día, sin IVA ({vat})",
@@ -8071,8 +8052,7 @@ export const es: Record<StringKey, string> = {
     "Esta cuenta no tiene contraseña; la necesitarás para acceder en el servidor de reserva.",
   "servers.handover_password":
     "En el servidor de reserva necesitarás tu contraseña de administrador y el código actual del autenticador, si está configurado. Tenlos preparados; una llave de acceso o un código de recuperación no permite completar el traspaso.",
-  "servers.handover_reconnect":
-    "No se pudo consultar el progreso. Mantén los dos servidores conectados y vuelve a consultarlo.",
+  "servers.handover_reconnect": "No se pudo consultar el progreso.",
   "servers.handover_check": "Consultar el progreso del traspaso",
   "servers.handover_stop": "Parar",
   "servers.handover_sent":
@@ -10731,8 +10711,7 @@ export const es: Record<StringKey, string> = {
     "Waitron pausa las ventas y los fichajes mientras guarda y comprueba una copia de seguridad completa en cada destino guardado. Necesitas la copia de seguridad y la clave maestra para restaurarla. Al arrancar, un administrador deberá decidir si se vuelve a vender aquí.",
   "box_status.shutdown.password_reason":
     "Usa tu contraseña para confirmar. Podrás usarla para volver a iniciar sesión y cancelar, o para continuar cuando el servidor vuelva a arrancar. Si aún no tienes contraseña, créala en Configuración de la cuenta antes de continuar.",
-  "box_status.shutdown.add_password":
-    "Necesitas una contraseña para apagar este servidor. Crea una contraseña en Configuración de la cuenta y vuelve a intentarlo. Si solo inicias sesión con Google, añade primero una llave de acceso allí.",
+  "box_status.shutdown.add_password": "Necesitas una contraseña para apagar este servidor.",
   "box_status.shutdown.checking":
     "Esperando a que termine el trabajo y comprobando la copia final. Deja el servidor encendido.",
   "box_status.shutdown.paused":
@@ -10741,7 +10720,7 @@ export const es: Record<StringKey, string> = {
     "El destino de copia de seguridad afectado es {destination}.",
   "box_status.shutdown.retry": "Volver a hacer la copia",
   "box_status.shutdown.stalled":
-    "Se agotó el tiempo de espera al enviar la copia y el trabajo está en pausa. Elige Seguir esperando antes de que caduque la copia.",
+    "El envío de la copia de seguridad se ha atascado y el trabajo está en pausa. Waitron puede seguir esperando hasta que se agote el tiempo de envío.",
   "box_status.shutdown.keep_waiting": "Seguir esperando",
   "box_status.shutdown.anyway": "Apagar de todos modos",
   "box_status.shutdown.anyway_question": "¿Apagar sin hacer otra copia?",

@@ -199,7 +199,7 @@ it("shows paid Cloud delivery failures on a phone even without a configured mail
   liveData.refresh();
   await vi.waitFor(() => {
     expect(q(el, "[role=status]")?.textContent).toBe(
-      "Waitron could not reach Cloud or verify its reply. Try again.",
+      "Waitron could not reach Cloud or verify its reply.",
     );
     expect(addressText.query()).toBeNull();
   });
@@ -282,7 +282,7 @@ it("shows the resume result and the failed status refresh separately", async () 
   await resume.click();
   await expect.element(page.getByText("Waitron Cloud resumed sending.")).toBeVisible();
   await expect
-    .element(page.getByText("Waitron could not reach Cloud or verify its reply. Try again."))
+    .element(page.getByText("Waitron could not reach Cloud or verify its reply."))
     .toBeVisible();
   await expect.element(resume).not.toBeInTheDocument();
 });

@@ -14,8 +14,7 @@ export const catalanServers = {
     "Aquest compte no té contrasenya. La necessitaràs per iniciar sessió al servidor de reserva.",
   "servers.handover_password":
     "Al servidor de reserva necessitaràs la contrasenya d’administrador i el codi actual de l’autenticador, si l’has configurat. Tingues-los a mà. Amb una clau d’accés o un codi de recuperació no pots completar el traspàs.",
-  "servers.handover_reconnect":
-    "No s’ha pogut consultar el progrés del traspàs. Mantén els dos servidors connectats i torna a consultar-lo.",
+  "servers.handover_reconnect": "No s’ha pogut consultar el progrés del traspàs.",
   "servers.handover_check": "Consulta el progrés del traspàs",
   "servers.handover_stop": "Atura",
   "servers.handover_sent":
@@ -143,8 +142,7 @@ export const valencianServers = {
     "Este compte no té contrasenya. La necessitaràs per a iniciar sessió en el servidor de reserva.",
   "servers.handover_password":
     "En el servidor de reserva necessitaràs la contrasenya d’administrador i el codi actual de l’autenticador, si l’has configurat. Tin-los a mà. Amb una clau d’accés o un codi de recuperació no pots completar el traspàs.",
-  "servers.handover_reconnect":
-    "No s’ha pogut consultar el progrés del traspàs. Mantín els dos servidors connectats i torna a consultar-lo.",
+  "servers.handover_reconnect": "No s’ha pogut consultar el progrés del traspàs.",
   "servers.handover_stop": "Para",
   "servers.handover_sent":
     "La sol·licitud s’ha enviat. Tancar esta finestra no la cancel·la. Consulta el progrés abans d’iniciar un altre traspàs.",

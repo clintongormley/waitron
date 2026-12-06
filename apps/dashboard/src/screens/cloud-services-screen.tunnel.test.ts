@@ -118,7 +118,7 @@ for (const locale of ["en", "es"] as const)
         expect(message).not.toContain("cloud.");
         expect(message).not.toBe(codeMessage("unrecognised", locale));
         if (code === "cloud.tunnel_plan_required" && locale === "en")
-          expect(message).toContain("free trial");
+          expect(message).toBe("Remote access needs a Cloud plan that includes it.");
         expect(message).not.toBe(
           codeMessage(
             code === "cloud.tunnel_conflict" ? "cloud.tunnel_unavailable" : "cloud.tunnel_conflict",
