@@ -1,4 +1,4 @@
-import { html } from "lit";
+import { html, type LitElement } from "lit";
 import { compareDecimal, decimal, isZeroDecimal } from "@waitron/shared";
 import type { StaffMember } from "../api/device-session-api.js";
 import type { TillApi } from "../api/client.js";
@@ -78,6 +78,28 @@ export function billRefunding(
 
 export function refundBalance(open: BillRefunding, paying: BillPaying | null): BillBalance | null {
   return open.live?.balance ?? (paying?.id === open.payId ? paying?.balance : null) ?? null;
+}
+
+export async function focusAfterRefundView(
+  host: LitElement,
+  action: "refund" | "refund-ack",
+  id: string,
+): Promise<void> {
+  await host.updateComplete;
+  const dialog = host.renderRoot.querySelector("till-bill-pay-dialog");
+  await dialog?.updateComplete;
+  const root = dialog?.shadowRoot;
+  const top = root?.querySelector("wt-top-bar");
+  await top?.updateComplete;
+  const fallback =
+    action === "refund"
+      ? "wt-form-actions wt-button"
+      : 'wt-price-input[name="tendered"], wt-input[name="externalRef"]';
+  const target =
+    root?.querySelector<HTMLElement>(`[data-payment-${action}="${CSS.escape(id)}"]`) ??
+    root?.querySelector<HTMLElement>(fallback) ??
+    top?.shadowRoot?.querySelector("wt-button");
+  target?.focus();
 }
 
 interface ReceiptRefundTarget {

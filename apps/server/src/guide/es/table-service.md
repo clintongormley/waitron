@@ -1516,8 +1516,9 @@ elegidos. Elige otro pago si el cliente te lo pide. Si ningún pago sin document
 devolución, el punto de venta abre la devolución en el ticket o la factura de un pago que tenga uno.
 Si introduces más de lo pagado de más en la ventana de la cuenta, elige un motivo y confirma con
 permiso para hacer devoluciones. Abre **Ver pagos** en la cuenta o en el pedido de mostrador para
-consultar los justificantes de devoluciones anteriores. Si el local acepta propinas, **Dejar 5,00 € de
-propina** guarda el exceso como propina.
+consultar los justificantes de devoluciones anteriores. Si abres la ventana de devolución de la
+cuenta desde **Ver pagos**, usa el botón o el gesto Atrás del navegador para volver a la lista.
+Si el local acepta propinas, **Dejar 5,00 € de propina** guarda el exceso como propina.
 
 Cuando veas la confirmación de la devolución en una cuenta de 0,00 €, elige **Efectivo** o
 **Tarjeta** y pulsa **Confirmar cobro** por 0,00 € para cerrarla.
