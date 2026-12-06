@@ -233,21 +233,34 @@ it.each(["light", "dark"] as const)("marks the selected till tab in %s", async (
     },
     theme,
   );
-  el.style.setProperty("--wt-color-border", "rgb(13, 27, 39)");
-  el.style.setProperty("--wt-color-primary", "rgb(11, 83, 94)");
-  el.style.setProperty("--wt-field-line-width-active", "2px");
+  const palette = getComputedStyle(el);
+  const color = (token: string) => {
+    const sample = document.createElement("span");
+    sample.style.color = palette.getPropertyValue(token);
+    return sample.style.color;
+  };
+  const underline = `${palette.getPropertyValue("--wt-field-line-width-active").trim()} solid ${color("--wt-color-primary")}`;
   const floor = el.shadowRoot!.querySelector<HTMLButtonElement>("button.tab")!;
   expect(floor.getAttribute("aria-pressed")).toBe("true");
-  expect(getComputedStyle(floor).borderTopColor).toBe("rgb(13, 27, 39)");
-  expect(getComputedStyle(floor, "::after").borderBlockEnd).toBe("2px solid rgb(11, 83, 94)");
-  const counter = el.shadowRoot!.querySelector("[data-counter-zones]")!;
-  const counterTrigger = counter.shadowRoot!.querySelector("button")!;
-  expect(getComputedStyle(counterTrigger, "::after").borderBlockEndWidth).toBe("0px");
-  el.counterZones = [];
+  expect(getComputedStyle(floor).borderTopColor).toBe(color("--wt-color-border"));
+  expect(getComputedStyle(floor, "::after").borderBlockEnd).toBe(underline);
+  const counterTrigger = () =>
+    el.shadowRoot!.querySelector("[data-counter-zones]")?.shadowRoot?.querySelector("button");
+  expect(getComputedStyle(counterTrigger()!, "::after").borderBlockEndWidth).toBe("0px");
+
+  const drill = document.createElement("div");
+  drill.slot = "drill";
+  el.append(drill);
   el.activeScreen = "counter";
+  await vi.waitFor(() => {
+    expect(counterTrigger()).toBeDefined();
+    expect(getComputedStyle(counterTrigger()!, "::after").borderBlockEnd).toBe(underline);
+  });
+
+  el.counterZones = [];
   await el.updateComplete;
   const selectedTab = el.shadowRoot!.querySelector('.tab[aria-selected="true"]')!;
-  expect(getComputedStyle(selectedTab, "::after").borderBlockEnd).toBe("2px solid rgb(11, 83, 94)");
+  expect(getComputedStyle(selectedTab, "::after").borderBlockEnd).toBe(underline);
 });
 
 it("a long counter menu follows a phone rotation and keeps its last zone reachable", async () => {

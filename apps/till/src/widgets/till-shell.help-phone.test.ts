@@ -247,10 +247,10 @@ describe("till-shell's language chooser in More, beside the Help switch", () => 
     },
   );
 
-  it("keeps a focused clock action through narrowing and returns focus to More on Escape", async () => {
+  it.each([handheld, till])("holds focus in the $formFactor menu on resize", async (props) => {
     setLocale("en-GB");
     await page.viewport(800, 844);
-    const { el } = await mountWidget<TillShell>("till-shell", { ...handheld, ...clockedOut });
+    const { el } = await mountWidget<TillShell>("till-shell", { ...props, ...clockedOut });
     await settle(el);
     const operator = el.shadowRoot!.querySelector(".operator-menu")!;
     await userEvent.click(operator.shadowRoot!.querySelector("button")!);
@@ -267,7 +267,15 @@ describe("till-shell's language chooser in More, beside the Help switch", () => 
     expect(moreOf(el)!.shadowRoot!.querySelector("button")!.matches(":focus")).toBe(true);
     await userEvent.keyboard("{Enter}");
     expect(popupOf(el).matches(":popover-open")).toBe(true);
-    expect(moreOf(el)!.querySelector(".operator-label")?.textContent).toBe("Ana");
+    await page.viewport(800, 844);
+    await settle(el);
+    expect(moreOf(el)!.querySelector(".operator-label")?.textContent).toBe(props.operatorName);
+    await userEvent.keyboard("{Escape}");
+    await vi.waitFor(() =>
+      expect(el.shadowRoot!.querySelector(".session .operator-label")?.textContent).toBe(
+        props.operatorName,
+      ),
+    );
   });
 
   it("keeps the handheld pending count clear of the More icon", async () => {

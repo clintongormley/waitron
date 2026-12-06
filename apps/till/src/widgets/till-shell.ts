@@ -335,7 +335,6 @@ export class TillShell extends LitElement {
   #heldName?: { menu: WtRowActions; inMore: boolean };
   readonly #onSessionToggle = (event: CustomEvent<{ open: boolean }>) => {
     const menu = event.target as WtRowActions;
-    if (menu.parentElement !== event.currentTarget) return;
     if (event.detail.open) {
       this.#heldName = { menu, inMore: this.#nameInMore() };
       if (this.formFactor !== "till" && menu.dataset.test === "more-menu") {
