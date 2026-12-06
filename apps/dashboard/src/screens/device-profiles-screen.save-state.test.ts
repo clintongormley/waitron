@@ -70,6 +70,7 @@ const readers: ReaderRow[] = [
     name: "Counter",
     active: true,
     canEnable: true,
+    profiles: [],
     usedBy: [],
   },
   {
@@ -79,6 +80,7 @@ const readers: ReaderRow[] = [
     name: "Terrace",
     active: true,
     canEnable: true,
+    profiles: [],
     usedBy: [],
   },
   {
@@ -88,6 +90,7 @@ const readers: ReaderRow[] = [
     name: "Old",
     active: false,
     canEnable: true,
+    profiles: [],
     usedBy: [],
   },
 ];

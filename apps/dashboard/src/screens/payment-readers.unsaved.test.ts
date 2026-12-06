@@ -17,6 +17,7 @@ const reader: ReaderRow = {
   active: true,
   canEnable: true,
   printsOwnSlipAutomatically: false,
+  profiles: [],
   usedBy: [],
 };
 const available: AvailableReader[] = [

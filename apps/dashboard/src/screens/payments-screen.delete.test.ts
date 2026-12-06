@@ -19,6 +19,7 @@ const counter: ReaderRow = {
   active: true,
   canEnable: true,
   printsOwnSlipAutomatically: false,
+  profiles: [],
   usedBy: [],
 };
 const terrace: ReaderRow = { ...counter, id: "terrace", name: "Terrace", active: false };

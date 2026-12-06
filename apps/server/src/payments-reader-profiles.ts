@@ -9,13 +9,15 @@ export async function readerProfileChoices(tx: Transaction) {
       name: deviceProfiles.name,
       formFactor: deviceProfiles.formFactor,
       capabilities: deviceProfiles.capabilities,
+      cardReaders: deviceProfiles.cardReaders,
     })
     .from(deviceProfiles)
     .where(isNull(deviceProfiles.retiredAt))
     .orderBy(deviceProfiles.name, deviceProfiles.id);
-  return profiles.map(({ id, name, formFactor, capabilities }) => ({
+  return profiles.map(({ id, name, formFactor, capabilities, cardReaders }) => ({
     id,
     name,
+    readerIds: cardReaders.ids ?? [],
     eligible: profileAllows(
       { formFactor, capabilities: capabilities as string[] },
       "integrated-card-payment",

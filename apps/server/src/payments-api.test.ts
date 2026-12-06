@@ -925,8 +925,57 @@ describe("readers — lifecycle and screens", () => {
         active: true,
         canEnable: true,
         usedBy: [{ name: "Counter", fromProfile: false }],
+        profiles: [expect.stringMatching(/^Perfil caja \d+$/)],
       },
     ]);
+  });
+
+  it("names the non-retired profiles whose reader list holds each reader, in name order", async () => {
+    const venue = await seedVenueWithStaff();
+    const app = mountApp(venue);
+    const shared = randomUUID();
+    const other = randomUUID();
+    const unlisted = randomUUID();
+    await suite.db.insert(cardReaders).values([
+      { id: shared, provider: "stripe", providerRef: nextRef(), name: "Shared reader" },
+      { id: other, provider: "stripe", providerRef: nextRef(), name: "Other reader" },
+      { id: unlisted, provider: "stripe", providerRef: nextRef(), name: "Unlisted reader" },
+    ]);
+    await seedDeviceProfiles(suite.db, [
+      {
+        name: "Zone tills",
+        formFactor: "pos",
+        capabilities: ["integrated-card-payment"],
+        cardReaders: { ids: [shared], defaultId: shared },
+      },
+      {
+        name: "Alpha tills",
+        formFactor: "pos",
+        capabilities: ["integrated-card-payment"],
+        cardReaders: { ids: [other, shared], defaultId: other },
+      },
+      {
+        name: "Kitchen screens",
+        formFactor: "kds",
+        cardReaders: { ids: [other], defaultId: null },
+      },
+      {
+        name: "Beta retired",
+        formFactor: "pos",
+        capabilities: ["integrated-card-payment"],
+        cardReaders: { ids: [shared, other, unlisted], defaultId: shared },
+        retiredAt: nowIso(),
+      },
+    ]);
+    const response = await send(app, "GET", "/management-api/payments/readers", {
+      cookie: venue.managerCookie,
+    });
+    expect(response.status).toBe(200);
+    const listed = (await response.json()) as { id: string; profiles: string[] }[];
+    const profilesOf = (id: string) => listed.find((row) => row.id === id)?.profiles;
+    expect(profilesOf(shared)).toEqual(["Alpha tills", "Zone tills"]);
+    expect(profilesOf(other)).toEqual(["Alpha tills", "Kitchen screens"]);
+    expect(profilesOf(unlisted)).toEqual([]);
   });
 
   it("refuses the reader-name list without a manager's permission", async () => {
@@ -1730,6 +1779,7 @@ describe("reader adoption and local management", () => {
         active: false,
         canEnable: false,
         usedBy: [],
+        profiles: [],
       },
     ]);
     paired = true;
@@ -1745,6 +1795,7 @@ describe("reader adoption and local management", () => {
         active: true,
         canEnable: true,
         usedBy: [],
+        profiles: [],
       },
     ]);
   });

@@ -53,6 +53,7 @@ const READERS: ReaderRow[] = [
     active: true,
     canEnable: true,
     printsOwnSlipAutomatically: false,
+    profiles: [],
     usedBy: [
       { name: "Bar till", fromProfile: false },
       { name: "Terrace till", fromProfile: true },
@@ -65,6 +66,7 @@ const READERS: ReaderRow[] = [
     active: false,
     canEnable: true,
     printsOwnSlipAutomatically: false,
+    profiles: [],
     usedBy: [],
   },
   {
@@ -74,6 +76,7 @@ const READERS: ReaderRow[] = [
     active: true,
     canEnable: true,
     printsOwnSlipAutomatically: false,
+    profiles: [],
     usedBy: [{ name: "Patio till", fromProfile: false }],
   },
 ];

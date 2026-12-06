@@ -43,6 +43,7 @@ export interface ReaderRow {
   active: boolean;
   canEnable: boolean;
   usedBy: ReaderUser[];
+  profiles: string[];
 }
 /** A device configured to use a reader; `fromProfile` when it takes its profile's default. */
 export interface ReaderUser {

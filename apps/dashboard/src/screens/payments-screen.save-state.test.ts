@@ -29,6 +29,7 @@ const readers: ReaderRow[] = [
     active: true,
     canEnable: true,
     printsOwnSlipAutomatically: false,
+    profiles: [],
     usedBy: [{ name: "Front till", fromProfile: false }],
   },
 ];

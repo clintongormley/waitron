@@ -267,6 +267,7 @@ const readers: ReaderRow[] = [
     name: "Front counter",
     active: true,
     canEnable: true,
+    profiles: [],
     usedBy: [{ name: "Front till", fromProfile: false }],
   },
   {
@@ -276,6 +277,7 @@ const readers: ReaderRow[] = [
     name: "Bar",
     active: true,
     canEnable: true,
+    profiles: [],
     usedBy: [],
   },
   // Retired: must be excluded from the picker's options.
@@ -286,6 +288,7 @@ const readers: ReaderRow[] = [
     name: "Old terminal",
     active: false,
     canEnable: true,
+    profiles: [],
     usedBy: [],
   },
 ];

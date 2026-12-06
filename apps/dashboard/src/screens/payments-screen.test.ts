@@ -79,6 +79,7 @@ const READERS: ReaderRow[] = [
     active: true,
     canEnable: true,
     printsOwnSlipAutomatically: false,
+    profiles: [],
     usedBy: [
       { name: "Bar till", fromProfile: false },
       { name: "Terrace till", fromProfile: false },
@@ -1316,6 +1317,7 @@ describe("payments-screen remaining edges", () => {
         active: true,
         canEnable: true,
         printsOwnSlipAutomatically: false,
+        profiles: [],
         usedBy: [
           { name: "Till 1", fromProfile: false },
           { name: "Till 2", fromProfile: false },
@@ -1336,6 +1338,7 @@ describe("payments-screen remaining edges", () => {
         active: true,
         canEnable: true,
         printsOwnSlipAutomatically: false,
+        profiles: [],
         usedBy: [
           { name: "Till 1", fromProfile: false },
           { name: "Till 2", fromProfile: false },
@@ -1845,6 +1848,7 @@ describe("the readers table at phone width", () => {
       active: true,
       canEnable: true,
       printsOwnSlipAutomatically: false,
+      profiles: [],
       usedBy: [],
     },
   ];
@@ -2560,6 +2564,7 @@ describe("searching and filtering the card readers", () => {
       active: true,
       canEnable: true,
       printsOwnSlipAutomatically: false,
+      profiles: [],
       usedBy: [{ name: "Patio till", fromProfile: false }],
     },
     {
@@ -2569,6 +2574,7 @@ describe("searching and filtering the card readers", () => {
       active: false,
       canEnable: false,
       printsOwnSlipAutomatically: false,
+      profiles: [],
       usedBy: [],
     },
     // Unknown status, so no search or filter above picks them; they make the table offer its tools.
@@ -2579,6 +2585,7 @@ describe("searching and filtering the card readers", () => {
       active: true,
       canEnable: true,
       printsOwnSlipAutomatically: false,
+      profiles: [],
       usedBy: [],
     })),
   ];
