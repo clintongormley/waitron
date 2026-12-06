@@ -21,8 +21,7 @@ export const shellEn = {
     "The setup on this box may already have used its invoice series, so the box does not repeat or replace it.",
   "shell.setup_not_accepted":
     "This box did not accept this request from this page, so nothing changed. Reload starts setup again from its first screen; what you typed on this page is not kept.",
-  "shell.setup_conflict":
-    "Another setup on this box is in the way, so the box did not do this. Reload shows where setup on this box stands and what can be done next.",
+  "shell.setup_conflict": "Another setup on this box is in the way, so the box did not do this.",
   "shell.provisioning.first_setup_held":
     "This box holds an unfinished first setup, so it sets nothing else up while that setup is there.",
   "shell.restore.first_setup_held":
@@ -224,7 +223,7 @@ export const shellEs: Record<keyof typeof shellEn, string> = {
   "shell.setup_not_accepted":
     "Este servidor no ha aceptado esta petición desde esta página, así que no ha cambiado nada. Recargar empieza la configuración de nuevo desde su primera pantalla; lo que has escrito en esta página no se guarda.",
   "shell.setup_conflict":
-    "Otra configuración de este servidor lo impide, así que el servidor no lo ha hecho. Recargar muestra en qué punto está la configuración de este servidor y qué se puede hacer después.",
+    "Otra configuración de este servidor lo impide, así que el servidor no lo ha hecho.",
   "shell.provisioning.first_setup_held":
     "Este servidor tiene una primera configuración sin terminar, así que no configura nada más mientras esa configuración siga ahí.",
   "shell.restore.first_setup_held":
@@ -435,7 +434,7 @@ export const shellCa: Record<keyof typeof shellEn, string> = {
   "shell.setup_not_accepted":
     "El servidor ha rebutjat la sol·licitud de la pàgina. No s’ha fet cap canvi. Si tornes a carregar la pàgina, la configuració tornarà a començar des de la primera pantalla i es perdrà el que hi has escrit.",
   "shell.setup_conflict":
-    "El servidor té una altra configuració en curs i no ha pogut completar l’operació. Torna a carregar la pàgina. Podràs veure l’estat de la configuració i què pots fer ara.",
+    "El servidor té una altra configuració en curs i no ha pogut completar l’operació.",
   "shell.provisioning.first_setup_held":
     "El servidor té una configuració inicial inacabada que impedeix iniciar-ne una altra.",
   "shell.restore.first_setup_held":

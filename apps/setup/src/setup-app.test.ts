@@ -276,8 +276,8 @@ const SETUP_NOT_ACCEPTED = [
   "Este servidor no ha aceptado esta petición desde esta página, así que no ha cambiado nada. Recargar empieza la configuración de nuevo desde su primera pantalla; lo que has escrito en esta página no se guarda.",
 ] as const;
 const SETUP_CONFLICT = [
-  "Another setup on this box is in the way, so the box did not do this. Reload shows where setup on this box stands and what can be done next.",
-  "Otra configuración de este servidor lo impide, así que el servidor no lo ha hecho. Recargar muestra en qué punto está la configuración de este servidor y qué se puede hacer después.",
+  "Another setup on this box is in the way, so the box did not do this.",
+  "Otra configuración de este servidor lo impide, así que el servidor no lo ha hecho.",
 ] as const;
 type HeldCode = "setup.owner_required" | "setup.attempt_uncertain" | "setup.attempt_conflict";
 const firstSetupHeldWords = (code: HeldCode, kind: keyof typeof FIRST_SETUP_HELD, locale: string) =>
