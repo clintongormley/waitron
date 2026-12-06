@@ -399,8 +399,11 @@ describe.each(["light", "dark"] as const)("device-profiles-screen a11y (%s theme
     const label = checkbox.closest("tr")!.querySelector('th[scope="row"]')!;
     const text = document.createRange();
     text.selectNodeContents(label.querySelector("span")!);
+    const edgeCue = () => getComputedStyle(scroll).maskImage;
+    await vi.waitFor(() => expect(edgeCue()).toContain("linear-gradient"));
     scroll.scrollLeft = scroll.scrollWidth;
     expect(scroll.scrollLeft).toBeGreaterThan(0);
+    await vi.waitFor(() => expect(edgeCue()).toBe("none"));
     expect(label.textContent).toContain(name);
     const { left, right } = text.getBoundingClientRect();
     expect(left).toBeGreaterThanOrEqual(scroll.getBoundingClientRect().left);
@@ -413,10 +416,13 @@ describe.each(["light", "dark"] as const)("device-profiles-screen a11y (%s theme
     await userEvent.keyboard("{Shift>}{Tab}{/Shift}");
     expect(root.activeElement).toBe(slip);
     expect(slip.getBoundingClientRect().left).toBeGreaterThan(label.getBoundingClientRect().right);
+    await vi.waitFor(() => expect(edgeCue()).toContain("linear-gradient"));
     await page.viewport(641, 900);
     expect(label.getBoundingClientRect().width).toBeLessThan(scroll.clientWidth / 3);
     await page.viewport(1440, 900);
     expect(text.getClientRects()).toHaveLength(1);
+    expect(scroll.scrollWidth).toBe(scroll.clientWidth);
+    await vi.waitFor(() => expect(edgeCue()).toBe("none"));
   });
 
   it.each([390, 1280])(

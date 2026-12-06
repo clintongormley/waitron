@@ -1,6 +1,19 @@
 import { css } from "lit";
 
 export const tablePinningStyles = css`
+  [data-scroll-cue][data-more-columns] {
+    mask: linear-gradient(
+        var(--fade-towards, to right),
+        var(--wt-color-bg) calc(100% - var(--wt-space-3)),
+        transparent
+      )
+      no-clip;
+  }
+
+  [data-scroll-cue]:dir(rtl) {
+    --fade-towards: to left;
+  }
+
   /* The opaque cell covers columns and raised controls as they scroll behind it. */
   :is([data-pinned="end"], [data-pinned="start"]:where(:not([colspan]))) {
     position: sticky;

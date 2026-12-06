@@ -1065,28 +1065,41 @@ export class WtDataTable<Row = unknown> extends LitElement {
     return this.#deliberatelyClosed;
   }
 
-  /** Indent and density respond to the scrolling box's own width. */
   #observeScroll(): void {
+    const sizesRows = this.rowParent || this.denseRows;
     const scroll =
-      this.rowParent || this.denseRows ? this.renderRoot.querySelector(".scroll") : null;
-    if (!scroll) {
-      this.#cancelNarrowFrame();
-      this.removeAttribute("narrow");
+      sizesRows || this.columns[0]?.pinned === "start"
+        ? this.renderRoot.querySelector<HTMLElement>(".scroll")
+        : null;
+    if (!scroll || !sizesRows) this.removeAttribute("narrow");
+    if (!this.isConnected) return;
+    if (scroll !== this.#observedScroll) {
+      this.#scrollObserver.disconnect();
+      this.#observedScroll = scroll;
+      if (scroll) {
+        this.#scrollObserver.observe(scroll);
+        this.measureWidth();
+      } else this.#cancelNarrowFrame();
     }
-    if (!this.isConnected || scroll === this.#observedScroll) return;
-    if (this.#observedScroll) this.#scrollObserver.unobserve(this.#observedScroll);
-    this.#observedScroll = scroll;
-    if (!scroll) return;
-    this.measureWidth();
-    this.#scrollObserver.observe(scroll);
+    if (scroll?.hasAttribute("data-scroll-cue"))
+      this.#scrollObserver.observe(scroll.firstElementChild!);
   }
 
   /** Takes the phone layout or not from the scrolling box's whole-pixel width now; a hidden box's 0
    * changes nothing. A screen showing a table it drew hidden calls this, or it follows a frame later. */
   measureWidth(): void {
     const width = this.#observedScroll?.clientWidth ?? 0;
-    if (width > 0) this.toggleAttribute("narrow", width <= NARROW_TABLE_WIDTH);
+    if ((this.rowParent || this.denseRows) && width > 0)
+      this.toggleAttribute("narrow", width <= NARROW_TABLE_WIDTH);
+    this.#showScrollCue();
   }
+
+  readonly #showScrollCue = (): void => {
+    const scroll = this.#observedScroll;
+    if (!scroll?.hasAttribute("data-scroll-cue")) return;
+    const remaining = scroll.scrollWidth - scroll.clientWidth - Math.abs(scroll.scrollLeft);
+    scroll.toggleAttribute("data-more-columns", remaining >= 1);
+  };
 
   #cancelNarrowFrame(): void {
     if (this.#narrowFrame !== null) cancelAnimationFrame(this.#narrowFrame);
@@ -3221,13 +3234,21 @@ export class WtDataTable<Row = unknown> extends LitElement {
     const sortColumn = this.#sortColumn(preferred);
     const activatorColumn = shown.findIndex((column) => column.activatesRow !== false);
     if (!isTree) {
+      const showScrollCue = shown[0]?.pinned === "start";
       const sorted = this.#sortedRows(visible, sortColumn, searchRanks);
       const rowKeys = sorted.map((row, index) => this.rowKey(row, index));
       const visibleKeys = sorted.flatMap((row, index) =>
         this.rowSelectable(row) ? [this.#selectionKey(row, this.rowKey(row, index))] : [],
       );
       return this.#withToolbar(
-        html`<div class="scroll" tabindex="0" role="region" aria-label=${label ?? nothing}>
+        html`<div
+          class="scroll"
+          tabindex="0"
+          role="region"
+          aria-label=${label ?? nothing}
+          ?data-scroll-cue=${showScrollCue}
+          @scroll=${showScrollCue ? this.#showScrollCue : nothing}
+        >
           <table
             aria-label=${this.report ? (label ?? nothing) : nothing}
             ?data-selectable=${this.selectable}
