@@ -1028,7 +1028,7 @@ describe("till-lock-screen", () => {
       "Can't reach the box",
       "It may be restarting, or this device may be off the venue's WiFi.",
     ],
-    ["waiting", "danger", "No box is taking sales", "The till carries on as soon as one does."],
+    ["waiting", "danger", "No box is taking sales", ""],
     ["bucket", "neutral", "The box is starting up", "The till carries on as soon as it is ready."],
   ] as const)(
     "replaces roster and PIN entry with the %s cover",
@@ -1051,6 +1051,28 @@ describe("till-lock-screen", () => {
       expect(
         query(el, ".roster, till-numeric-pad, .language-corner, wt-venue-logo, [data-check-again]"),
       ).toBeNull();
+    },
+  );
+
+  it.each([
+    ["en-GB", "No box is taking sales", "The till carries on as soon as one does."],
+    ["es-ES", "Ningún servidor acepta ventas", "La caja continúa en cuanto uno las acepte."],
+  ] as const)(
+    "shows the waiting cover's heading with no sentence under it in %s",
+    async (locale, heading, removed) => {
+      const before = currentLocale();
+      onTestFinished(() => setLocale(before));
+      setLocale(locale);
+      const { el } = await mountWidget<TillLockScreen>("till-lock-screen", { api: stubApi() });
+      await flush(el);
+      el.salesWait = { reason: "waiting", checking: false, nextCheckAt: performance.now() + 5_000 };
+      await el.updateComplete;
+      const cover = el.shadowRoot!.querySelector("wt-stop-screen")!;
+      await cover.updateComplete;
+      expect(cover.heading).toBe(heading);
+      expect(cover.shadowRoot!.textContent).toContain(heading);
+      expect(cover.shadowRoot!.textContent).not.toContain(removed);
+      expect(cover.shadowRoot!.querySelector(".description")).toBeNull();
     },
   );
 

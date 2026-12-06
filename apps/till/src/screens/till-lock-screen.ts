@@ -709,7 +709,7 @@ export class TillLockScreen extends LitElement {
       open
       tone=${reason === "bucket" ? "neutral" : "danger"}
       heading=${t(`server.cover.${reason}.heading`)}
-      description=${t(`server.cover.${reason}.description`)}
+      description=${reason === "waiting" ? "" : t(`server.cover.${reason}.description`)}
     >
       <div class="box-check" data-width-text=${countdown.replace("{n}", "00")}>
         <span

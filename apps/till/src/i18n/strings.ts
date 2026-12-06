@@ -2917,7 +2917,6 @@ export const en = {
   "server.cover.unreachable.description":
     "It may be restarting, or this device may be off the venue's WiFi.",
   "server.cover.waiting.heading": "No box is taking sales",
-  "server.cover.waiting.description": "The till carries on as soon as one does.",
   "server.cover.bucket.heading": "The box is starting up",
   "server.cover.bucket.description": "The till carries on as soon as it is ready.",
   "server.cover.checking": "Checking…",
@@ -5961,7 +5960,6 @@ export const es: Record<StringKey, string> = {
   "server.cover.unreachable.description":
     "Puede que se esté reiniciando o que este dispositivo no esté conectado a la red WiFi del local.",
   "server.cover.waiting.heading": "Ningún servidor acepta ventas",
-  "server.cover.waiting.description": "La caja continúa en cuanto uno las acepte.",
   "server.cover.bucket.heading": "El servidor se está iniciando",
   "server.cover.bucket.description": "La caja continúa en cuanto esté listo.",
   "server.cover.checking": "Comprobando…",
