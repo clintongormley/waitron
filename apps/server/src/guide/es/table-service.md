@@ -1400,7 +1400,6 @@ tampoco, entras en **Sala** si hay zonas de mesas o en el primer **Mostrador** s
 
 Elige el mostrador por su nombre en el selector de zonas de **Sala**. También puedes guardar un mostrador como la zona que **Abre primero**. En
 **Mostrador**, toca **Entregado** junto a un pedido listo o **Nuevo pedido** para empezar una cesta.
-**Nuevo pedido** también está disponible cuando no hay pedidos abiertos.
 En **Pedidos abiertos**, toca un pedido aparcado para recuperarlo o uno enviado para ver sus platos
 y acciones. Desde la cesta, toca **Volver al mostrador**. Toca el nombre del mostrador abajo para elegir otro mostrador, una zona de mesas o **Todas las zonas**.
 Tras abrir una mesa, mira

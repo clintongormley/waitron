@@ -1309,8 +1309,7 @@ or on the first **Counter** if there are only counter zones.
 
 Choose a counter by name in the Floor zone chooser. You can also
 save a counter as the zone that **Opens first**. On **Counter**, tap **Handed over** beside a ready
-order or **New order** to start a basket. **New order** is also available when there are no open
-orders. Under **Open orders**, tap a parked order to retrieve it
+order or **New order** to start a basket. Under **Open orders**, tap a parked order to retrieve it
 or a sent order to see its dishes and actions. Tap **Back to Counter** from the basket. Tap the counter’s name at the bottom to choose another counter, a table zone or
 **All zones**.
 After you open a table, see [Get back to your tables with unsent dishes](table-service.md#unsent-tables).

@@ -1900,6 +1900,9 @@ describe("till-menu-browser", () => {
         expect(resultsStatus(el)).toBe("No products match in any menu");
         const searchField = root(el).querySelector('[data-region="search"]')!;
         const results = root(el).querySelector('[data-region="results"]')!;
+        expect(getComputedStyle(results.querySelector('[role="status"]')!).textAlign).toBe(
+          "center",
+        );
         expect(results.getBoundingClientRect().top).toBeCloseTo(
           searchField.getBoundingClientRect().bottom,
         );

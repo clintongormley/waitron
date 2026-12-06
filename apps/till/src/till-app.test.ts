@@ -3098,6 +3098,9 @@ describe("till-app", () => {
         await expect
           .poll(() => counterFloor(el)?.querySelector('[role="status"]')?.textContent)
           .toBe(t("counter.floor_empty"));
+        expect(
+          getComputedStyle(counterFloor(el)!.querySelector('[role="status"]')!).textAlign,
+        ).toBe("center");
       });
 
       it("a held-orders read that never answers still installs the kitchen stations, waiting list and staff at sign-in", async () => {
