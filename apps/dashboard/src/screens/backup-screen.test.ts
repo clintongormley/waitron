@@ -686,34 +686,34 @@ describe("backup-screen", () => {
     expect(q(el, "[data-test=turn-off-cancel]")).not.toBeNull();
   });
 
-  it("shows the existing reason that the last backup stopped before saving a copy", async () => {
+  it("shows that the last backup stopped because the disk is low on space", async () => {
     const { el } = await mountWidget<BackupScreen>("dashboard-backup-screen", {
       api: stubApi({}, { ...ENABLED, runStoppedCode: "backup.staging_space_low" }),
       canManage: true,
     });
     await flush(el);
-    expect(q(el, "[data-test=backup-run-status]")?.textContent).toContain(
-      "queda poco espacio en el disco",
+    expect(q(el, "[data-test=backup-run-status]")?.textContent?.trim()).toBe(
+      "La última copia se detuvo porque queda poco espacio en el disco.",
     );
   });
 
   it.each([
-    ["en-GB", "Check the latest backup at each destination before trying again.", "Back up now"],
+    ["en-GB", "The backup settings changed while the backup was running.", "Back up now"],
     [
       "es-ES",
-      "Revisa la última copia de cada destino antes de volver a intentarlo.",
+      "La configuración de las copias de seguridad cambió mientras se hacía la copia.",
       "Hacer copia ahora",
     ],
   ] as const)(
-    "asks the manager to check destinations after a settings change (%s)",
-    async (locale, advice, action) => {
+    "shows that backup settings changed and leaves Back up now enabled (%s)",
+    async (locale, message, action) => {
       setLocale(locale);
       const { el } = await mountWidget<BackupScreen>("dashboard-backup-screen", {
         api: stubApi({}, { ...ENABLED, runStoppedCode: "backup.settings_changed" }),
         canManage: true,
       });
       await flush(el);
-      expect(q(el, "[data-test=backup-run-status]")?.textContent).toContain(advice);
+      expect(q(el, "[data-test=backup-run-status]")?.textContent?.trim()).toBe(message);
       await expect.element(page.getByRole("button", { name: action, exact: true })).toBeEnabled();
     },
   );
@@ -872,7 +872,9 @@ describe("backup-screen", () => {
     const api = stubApi({}, { ...OFF, isPrimary: false });
     const { el } = await mountWidget<BackupScreen>("dashboard-backup-screen", { api });
     await flush(el);
-    expect(q(el, "[data-test=not-primary]")).not.toBeNull();
+    expect(q(el, "[data-test=not-primary]")?.textContent?.trim()).toBe(
+      "Este servidor no es el principal del local.",
+    );
     expect(q(el, "[data-test=destination]")).toBeNull();
     expect(q(el, "[data-test=apply]")).toBeNull();
   });

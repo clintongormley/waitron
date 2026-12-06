@@ -2811,9 +2811,9 @@ export const en = {
   "backup.status.manual_running": "Manual backup in progress (started {time})",
   "backup.status.scheduled_running": "Scheduled backup in progress (started {time})",
   "backup.status.stopped_space_low":
-    "The last backup stopped because the box is low on disk space. Free space on Box status and try again.",
+    "The last backup stopped because the box is low on disk space.",
   "backup.status.stopped_settings_changed":
-    "The backup settings changed while the backup was running. Check the latest backup at each destination before trying again.",
+    "The backup settings changed while the backup was running.",
   "backup.status.on": "On",
   "backup.status.off": "Off",
   "backup.status.last": "Last backup",
@@ -2825,8 +2825,7 @@ export const en = {
   "backup.status.archive_current": "Backup under the current key",
   "backup.status.archive_yes": "yes",
   "backup.status.archive_no": "not yet",
-  "backup.status.not_primary":
-    "This node isn't the venue's primary, so backups are changed from the primary node.",
+  "backup.status.not_primary": "This box is not the venue’s main box.",
   "backup.status.stored_off": "Switched off — the saved destination is kept",
   "backup.status.load_failed": "Backups are off because the saved settings can't be used.",
   "backup_evidence.heading": "What the box recorded",
@@ -8205,9 +8204,9 @@ export const es: Record<StringKey, string> = {
   "backup.status.manual_running": "Copia manual en curso (inicio: {time})",
   "backup.status.scheduled_running": "Copia programada en curso (inicio: {time})",
   "backup.status.stopped_space_low":
-    "La última copia se detuvo porque queda poco espacio en el disco. Libera espacio en Estado del servidor y vuelve a intentarlo.",
+    "La última copia se detuvo porque queda poco espacio en el disco.",
   "backup.status.stopped_settings_changed":
-    "La configuración de las copias de seguridad cambió mientras se hacía la copia. Revisa la última copia de cada destino antes de volver a intentarlo.",
+    "La configuración de las copias de seguridad cambió mientras se hacía la copia.",
   "backup.status.on": "Activadas",
   "backup.status.off": "Desactivadas",
   "backup.status.last": "Última copia",
@@ -8219,8 +8218,7 @@ export const es: Record<StringKey, string> = {
   "backup.status.archive_current": "Copia con la clave actual",
   "backup.status.archive_yes": "sí",
   "backup.status.archive_no": "todavía no",
-  "backup.status.not_primary":
-    "Este nodo no es el principal del local, así que las copias de seguridad se cambian desde el nodo principal.",
+  "backup.status.not_primary": "Este servidor no es el principal del local.",
   "backup.status.stored_off": "Desactivadas; el destino guardado se conserva",
   "backup.status.load_failed":
     "Las copias están desactivadas porque no se pueden usar los ajustes guardados.",
