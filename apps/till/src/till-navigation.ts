@@ -32,7 +32,8 @@ export type PayChild =
   | "paid"
   | "refund-acknowledgment";
 type PayParent = [index: number, phase: PayPhase];
-type PayPhase = "pay" | "share" | PayChild | "split" | "receipt";
+type PayRoot = "pay" | "payments";
+type PayPhase = PayRoot | "share" | PayChild | "split" | "receipt";
 
 function isPayChild(phase: string | null | undefined): phase is PayChild {
   return (
@@ -336,14 +337,14 @@ export class TillNavigation {
     return collect !== undefined && this.read("till-collect") === collect.billId && this.back();
   }
 
-  openPay(billId: string, surface: "table" | "counter"): void {
+  openPay(billId: string, surface: "table" | "counter", phase: PayRoot = "pay"): void {
     if (surface === "table" && this.tableAddress()?.billId !== billId) return;
     if (surface === "counter" && this.tableAddress() !== undefined) return;
     const position = this.#position();
     if (!position) return;
     const current = this.#currentPay();
     this.#writePay(
-      "pay",
+      phase,
       current?.parent ?? position.index,
       current !== undefined,
       surface === "counter" ? billId : undefined,
@@ -412,9 +413,10 @@ export class TillNavigation {
     const pay = this.#currentPay();
     if (!pay) return false;
     const from = pay.phase;
-    const acknowledgmentFromChild =
+    const acknowledgmentFromOtherPhase =
       phase === "refund-acknowledgment" &&
-      (from === "confirm" ||
+      (from === "payments" ||
+        from === "confirm" ||
         from === "items-review" ||
         from === "amount-review" ||
         from === "second-card" ||
@@ -423,7 +425,7 @@ export class TillNavigation {
       (phase === "refund-acknowledgment" || phase === "paid") &&
       from !== "pay" &&
       from !== "share" &&
-      !acknowledgmentFromChild
+      !acknowledgmentFromOtherPhase
     )
       return false;
     const allowed =
@@ -441,7 +443,7 @@ export class TillNavigation {
                   from === "share" ||
                   from === "items-review" ||
                   from === "amount-review" ||
-                  acknowledgmentFromChild ||
+                  acknowledgmentFromOtherPhase ||
                   (phase === "second-card" && from === "other-card");
     if (allowed) this.#writePay(phase, pay.parent, false, pay.counterBill);
     return allowed;
@@ -542,7 +544,9 @@ export class TillNavigation {
     const found = this.host.renderRoot.querySelector("till-find-bill-dialog");
     return !!(
       bill?.busy ||
-      bill?.confirmationLocked ||
+      (bill?.paymentsOnly
+        ? this.host.renderRoot.querySelector("till-bill-refund-dialog")?.busy
+        : bill?.confirmationLocked) ||
       presented?.busy ||
       presented?.confirmation ||
       found?.busy ||

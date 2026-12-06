@@ -1606,7 +1606,8 @@ export class TillBillPayDialog extends LitElement {
   }
 
   get canTrackRefundAcknowledgment(): boolean {
-    if (this.paymentsOnly || this.confirmationLocked) return false;
+    if (this.paymentsOnly) return true;
+    if (this.confirmationLocked) return false;
     if (this.nextOffered) return this.#paidStep;
     return !this.preview || !!this.qrHistory || !!this.#tenderChild();
   }
@@ -1650,7 +1651,9 @@ export class TillBillPayDialog extends LitElement {
   }
 
   #backFromChild(phase: PayChild): boolean {
-    if (!this.isConnected || !this.#active || this.busy || this.confirmationLocked) return false;
+    if (!this.isConnected || !this.#active || this.busy) return false;
+    if (this.confirmationLocked && !(this.paymentsOnly && phase === "refund-acknowledgment"))
+      return false;
     const history =
       phase === "qr" || phase === "refund-acknowledgment" || phase === "paid"
         ? this.#separatePayHistory
