@@ -62,7 +62,9 @@ describe.each(["light", "dark"] as const)(
       (await mountThemed("<div></div>", theme)).append(el);
       await new Promise((resolve) => setTimeout(resolve));
       await el.updateComplete;
-      expect(el.shadowRoot!.querySelectorAll('[role="group"] button').length).toBe(
+      const bar = el.shadowRoot!.querySelector("wt-segmented-control")!;
+      await bar.updateComplete;
+      expect(bar.shadowRoot!.querySelectorAll('[role="radio"]').length).toBe(
         load === loadLocales ? 2 : 1,
       );
       await expectNoA11yViolations(host);

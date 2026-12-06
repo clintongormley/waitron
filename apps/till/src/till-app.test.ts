@@ -16961,13 +16961,22 @@ describe("till-app", () => {
       expect(menu.querySelector("wt-language-chooser")).not.toBeNull();
     });
 
-    /** Opens a chooser by its trigger and picks `code` from the list, as a person does. */
+    /**
+     * Picks `code` as a person does: from the list a chooser with a trigger opens, or from the
+     * joined bar a chooser inside a menu draws instead.
+     */
     async function pickLanguage(chooser: Element, code: string): Promise<void> {
-      chooser.shadowRoot!.querySelector<HTMLElement>('[data-test="lang-trigger"]')?.click();
-      await vi.waitFor(() => {
-        expect(chooser.shadowRoot!.querySelector(`[data-test="lang-${code}"]`)).not.toBeNull();
-      });
-      chooser.shadowRoot!.querySelector<HTMLElement>(`[data-test="lang-${code}"]`)!.click();
+      const root = chooser.shadowRoot!;
+      const trigger = root.querySelector<HTMLElement>('[data-test="lang-trigger"]');
+      const option = () =>
+        trigger
+          ? root.querySelector<HTMLElement>(`[data-test="lang-${code}"]`)
+          : root
+              .querySelector("wt-segmented-control")
+              ?.shadowRoot?.querySelector<HTMLElement>(`[role="radio"][value="${code}"]`);
+      trigger?.click();
+      await vi.waitFor(() => expect(option()).toBeTruthy());
+      option()!.click();
     }
 
     it("a pick from the bar's chooser saves the operator's language, then switches to it", async () => {
@@ -17623,7 +17632,11 @@ it("keeps More reachable below the scrolling counter and its language choices in
     const opened = await openMore(el, "phone");
     const language = opened.querySelector("wt-language-chooser")!;
     expect(language.getAttribute("layout")).toBe("segmented");
-    expect(language.shadowRoot!.querySelectorAll("button")).toHaveLength(2);
+    expect(
+      language
+        .shadowRoot!.querySelector("wt-segmented-control")!
+        .shadowRoot!.querySelectorAll('[role="radio"]'),
+    ).toHaveLength(2);
     const foot = tenderPay(el).shadowRoot!.querySelector<HTMLElement>(".foot-bar")!;
     expect(foot.getBoundingClientRect().bottom).toBeLessThanOrEqual(
       body.getBoundingClientRect().bottom,

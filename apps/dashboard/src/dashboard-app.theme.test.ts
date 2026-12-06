@@ -1,7 +1,8 @@
-import { commands, page } from "vitest/browser";
+import { commands, page, userEvent } from "vitest/browser";
 import {
   chooseTheme,
   startThemeChoice,
+  subscribeThemeChoice,
   THEME_STORAGE_KEY,
   type WtRowActions,
   type WtThemeChooser,
@@ -209,9 +210,14 @@ const accountInitials = (el: DashboardApp) =>
   getComputedStyle(q(el, "[slot=trigger]")!, "::before").content;
 const menuPopup = (el: DashboardApp) =>
   accountMenu(el).shadowRoot!.querySelector<HTMLElement>("[popover]")!;
+const themeBar = (el: DashboardApp) => q(el, "wt-segmented-control[data-test=theme-choices]")!;
 const choiceButtons = (el: DashboardApp) => [
-  ...el.shadowRoot!.querySelectorAll<HTMLButtonElement>("[data-test=theme-choices] button"),
+  ...themeBar(el).shadowRoot!.querySelectorAll<HTMLButtonElement>('[role="radio"]'),
 ];
+const themeChoice = (el: DashboardApp, choice: string) =>
+  choiceButtons(el).find((b) => b.value === choice)!;
+const menuTrigger = (el: DashboardApp) =>
+  accountMenu(el).shadowRoot!.querySelector<HTMLButtonElement>("button")!;
 const bg = (host: HTMLElement) => getComputedStyle(host).getPropertyValue("--wt-color-bg").trim();
 const DARK_BG = "#101216";
 
@@ -244,7 +250,7 @@ it("signed in, the banner has no theme chooser and the account menu holds the Th
     null,
     "profile-row",
     null,
-    "theme-choices",
+    "theme-row",
     "language-row",
     null,
     "about",
@@ -253,13 +259,15 @@ it("signed in, the banner has no theme chooser and the account menu holds the Th
   await openAccountMenu(el);
   expect(q(el, "[data-test=account-name]")?.textContent).toBe("Maya Ellen Patel");
   expect(q(el, "[data-test=account-email]")?.textContent?.trim()).toBe("maya@example.com");
-  const group = q(el, '[data-test=theme-choices][role="group"]')!;
-  await expect.element(group).toHaveAccessibleName("Theme");
+  const group = page.elementLocator(accountMenu(el)).getByRole("radiogroup", { name: "Theme" });
+  await expect.element(group).toBeVisible();
   const buttons = choiceButtons(el);
   for (const [i, name] of ["Light", "Dark", "Follow device"].entries())
     await expect.element(buttons[i]!).toHaveAccessibleName(name);
   expect(buttons).toHaveLength(3);
-  expect(buttons.map((b) => b.getAttribute("aria-pressed"))).toEqual(["false", "false", "true"]);
+  expect(buttons.map((b) => b.getAttribute("aria-checked"))).toEqual(["false", "false", "true"]);
+  expect(buttons.map((b) => b.textContent!.trim())).toEqual(["Light", "Dark", "Device"]);
+  expect(themeBar(el).shadowRoot!.querySelector("wt-icon")).toBeNull();
 });
 
 it("shows one initial and no email row for a one-word name without an email", async () => {
@@ -298,23 +306,90 @@ it("signed out, a pick in the banner turns the dashboard dark and is kept", asyn
   expect(bannerChooser(el)!.active).toBe("device");
 });
 
-it("signed in, a pick in the account menu turns the dashboard dark, closes the menu, and is marked next time", async () => {
+it("signed in, a pick in the account menu turns the dashboard dark, closes the menu onto its trigger, and is marked next time", async () => {
   await commands.emulateColorScheme("light");
   const { el, host } = await mountApp(signedInApi("en-GB"));
   startThemeChoice(host);
   await openAccountMenu(el);
-  q(el, "[data-test=theme-choice-dark]")!.click();
-  await vi.waitFor(() => expect(bg(host)).toBe(DARK_BG));
-  expect(localStorage.getItem(THEME_STORAGE_KEY)).toBe("dark");
-  expect(menuPopup(el).matches(":popover-open")).toBe(false);
+  const changes = vi.fn();
+  const stop = subscribeThemeChoice(changes);
+  try {
+    await userEvent.click(themeChoice(el, "dark"));
+    await vi.waitFor(() => expect(bg(host)).toBe(DARK_BG));
+    expect(localStorage.getItem(THEME_STORAGE_KEY)).toBe("dark");
+    await vi.waitFor(() => expect(menuPopup(el).matches(":popover-open")).toBe(false));
+    expect(menuTrigger(el).matches(":focus")).toBe(true);
+    expect(changes).toHaveBeenCalledOnce();
+  } finally {
+    stop();
+  }
   await el.updateComplete;
   await openAccountMenu(el);
-  expect(
-    ["light", "dark", "device"].map((choice) =>
-      q(el, `[data-test=theme-choice-${choice}]`)!.getAttribute("aria-pressed"),
-    ),
-  ).toEqual(["false", "true", "false"]);
+  expect(choiceButtons(el).map((b) => b.getAttribute("aria-checked"))).toEqual([
+    "false",
+    "true",
+    "false",
+  ]);
 });
+
+it("signed in, the arrow keys move along the Theme choices with the menu open and Enter commits one pick", async () => {
+  await commands.emulateColorScheme("light");
+  const { el, host } = await mountApp(signedInApi("en-GB"));
+  startThemeChoice(host);
+  await openAccountMenu(el);
+  const changes = vi.fn();
+  const stop = subscribeThemeChoice(changes);
+  try {
+    (themeBar(el) as HTMLElement).focus();
+    await userEvent.keyboard("{ArrowLeft}");
+    expect(themeChoice(el, "dark").matches(":focus")).toBe(true);
+    expect(changes).not.toHaveBeenCalled();
+    expect(menuPopup(el).matches(":popover-open")).toBe(true);
+    await userEvent.keyboard("{Enter}");
+    await vi.waitFor(() => expect(menuPopup(el).matches(":popover-open")).toBe(false));
+    expect(changes).toHaveBeenCalledOnce();
+    expect(localStorage.getItem(THEME_STORAGE_KEY)).toBe("dark");
+    expect(menuTrigger(el).matches(":focus")).toBe(true);
+  } finally {
+    stop();
+  }
+});
+
+it.each([
+  ["a click", (radio: HTMLButtonElement) => userEvent.click(radio)],
+  [
+    "Enter",
+    async (radio: HTMLButtonElement) => {
+      radio.focus();
+      await userEvent.keyboard("{Enter}");
+    },
+  ],
+] as const)(
+  "signed in, picking the checked Theme again with %s saves it again and closes the menu onto its trigger",
+  async (_, pick) => {
+    await commands.emulateColorScheme("light");
+    const { el, host } = await mountApp(signedInApi("en-GB"));
+    startThemeChoice(host);
+    chooseTheme("dark");
+    await el.updateComplete;
+    await openAccountMenu(el);
+    expect(themeChoice(el, "dark").getAttribute("aria-checked")).toBe("true");
+    // An unchanged choice notifies nobody, so the save shows the pick reached chooseTheme.
+    localStorage.removeItem(THEME_STORAGE_KEY);
+    const changes = vi.fn();
+    const stop = subscribeThemeChoice(changes);
+    try {
+      await pick(themeChoice(el, "dark"));
+      await vi.waitFor(() => expect(menuPopup(el).matches(":popover-open")).toBe(false));
+      expect(menuTrigger(el).matches(":focus")).toBe(true);
+      expect(localStorage.getItem(THEME_STORAGE_KEY)).toBe("dark");
+      expect(changes).not.toHaveBeenCalled();
+      expect(bg(host)).toBe(DARK_BG);
+    } finally {
+      stop();
+    }
+  },
+);
 
 it("labels the Theme choices in Spanish", async () => {
   const words = ["Claro", "Oscuro", "Según el dispositivo"];
@@ -334,8 +409,10 @@ it("labels the Theme choices in Spanish", async () => {
   const signedIn = await mountApp(signedInApi("es-ES"));
   await openAccountMenu(signedIn.el);
   await expect
-    .element(q(signedIn.el, '[data-test=theme-choices][role="group"]')!)
-    .toHaveAccessibleName("Tema");
+    .element(
+      page.elementLocator(accountMenu(signedIn.el)).getByRole("radiogroup", { name: "Tema" }),
+    )
+    .toBeVisible();
   const buttons = choiceButtons(signedIn.el);
   expect(buttons).toHaveLength(3);
   for (const [i, word] of words.entries())
@@ -387,6 +464,135 @@ it.each(
       expect(language.top, "the language chooser shares the lockup's row").toBeLessThan(
         logo.bottom,
       );
+    });
+  },
+);
+
+/** The drawn text node reading `text` in `root` or its shadow roots, never inside the bar itself. */
+function drawnText(root: Node, text: string): Text | undefined {
+  if (root instanceof Element && root.localName === "wt-segmented-control") return undefined;
+  if (root.nodeType === Node.TEXT_NODE && root.textContent!.trim() === text) return root as Text;
+  const shadow = root instanceof Element && root.shadowRoot ? [...root.shadowRoot.childNodes] : [];
+  for (const child of [...shadow, ...root.childNodes]) {
+    const found = drawnText(child, text);
+    if (found) return found;
+  }
+  return undefined;
+}
+
+function languageArrow(el: DashboardApp): Element {
+  return q(el, "[data-test=language-chooser]")!
+    .shadowRoot!.querySelector("[data-test=lang-trigger]")!
+    .querySelector("wt-icon")!;
+}
+
+it.each([1280, 390])(
+  "at %ipx, the account menu's Theme row looks like its Language row, its language arrow ends where the Theme bar ends, its language button still takes a press 16px past the arrow, and adds no line under it",
+  async (width) => {
+    const { el, host } = await mountApp(signedInApi("en-GB"));
+    await atViewport(host, width, async () => {
+      await openAccountMenu(el);
+      const look = (row: Element, label: string, end: Element) => {
+        const text = drawnText(row, label)!;
+        expect(text, `${label} is drawn`).toBeDefined();
+        const range = document.createRange();
+        range.selectNodeContents(text);
+        const style = getComputedStyle(text.parentElement!);
+        return {
+          fontSize: style.fontSize,
+          color: style.color,
+          fontWeight: style.fontWeight,
+          labelLeft: Math.round(range.getBoundingClientRect().left),
+          end: Math.round(end.getBoundingClientRect().right),
+        };
+      };
+      const theme = q(el, "[data-test=theme-row]")!;
+      const language = q(el, "[data-test=language-row]")!;
+      expect(
+        look(theme, "Theme", themeBar(el).shadowRoot!.querySelector('[role="radiogroup"]')!),
+      ).toEqual(look(language, "Language", languageArrow(el)));
+      const pressable = q(el, "[data-test=language-chooser]")!
+        .shadowRoot!.querySelector("[data-test=lang-trigger]")!
+        .shadowRoot!.querySelector("button")!;
+      const beyondArrow =
+        pressable.getBoundingClientRect().right - languageArrow(el).getBoundingClientRect().right;
+      expect(Math.round(beyondArrow), "the button still reaches past its arrow").toBe(16);
+      const end = pressable.getBoundingClientRect();
+      expect(
+        el.shadowRoot!.elementFromPoint(end.right - 2, (end.top + end.bottom) / 2),
+        "the button's far end takes a press",
+      ).toBe(q(el, "[data-test=language-chooser]"));
+      expect(getComputedStyle(theme).borderBlockEndWidth).toBe("0px");
+    });
+  },
+);
+
+it.each(
+  ([390, 1280] as const).flatMap((width) =>
+    (["light", "dark"] as const).map((theme) => [width, theme] as const),
+  ),
+)(
+  "at %ipx in the %s theme, the account menu's language button shows its whole keyboard focus outline",
+  async (width, theme) => {
+    const { el, host } = await mountApp(signedInApi("en-GB"), theme);
+    await atViewport(host, width, async () => {
+      await openAccountMenu(el);
+      const trigger = q(el, "[data-test=language-chooser]")!.shadowRoot!.querySelector<HTMLElement>(
+        "[data-test=lang-trigger]",
+      )!;
+      const button = trigger.shadowRoot!.querySelector("button")!;
+      button.focus();
+      await userEvent.keyboard("{Shift>}{Tab}{/Shift}{Tab}");
+      expect(trigger.shadowRoot!.activeElement).toBe(button);
+      expect(button.matches(":focus-visible")).toBe(true);
+      const style = getComputedStyle(button);
+      expect(style.outlineStyle).not.toBe("none");
+      expect(parseFloat(style.outlineWidth)).toBeGreaterThan(0);
+      const reach = parseFloat(style.outlineWidth) + parseFloat(style.outlineOffset);
+      const box = button.getBoundingClientRect();
+      const ring = {
+        left: box.left - reach,
+        right: box.right + reach,
+        top: box.top - reach,
+        bottom: box.bottom + reach,
+      };
+      const popup = menuPopup(el);
+      expect(getComputedStyle(popup).overflowX, "the menu clips what spills past it").not.toBe(
+        "visible",
+      );
+      let clipper: Element = button;
+      while (clipper !== popup) {
+        clipper =
+          clipper.assignedSlot ??
+          clipper.parentElement ??
+          (clipper.parentNode as ShadowRoot | null)?.host ??
+          popup;
+        const clip = getComputedStyle(clipper);
+        const at = clipper.getBoundingClientRect();
+        const inner = {
+          left: at.left + clipper.clientLeft,
+          right: at.left + clipper.clientLeft + clipper.clientWidth,
+          top: at.top + clipper.clientTop,
+          bottom: at.top + clipper.clientTop + clipper.clientHeight,
+        };
+        const label = `${clipper.localName}[data-test=${clipper.getAttribute("data-test")}]`;
+        if (clip.overflowX !== "visible") {
+          expect(ring.left, `${label} keeps the outline's start`).toBeGreaterThanOrEqual(
+            inner.left - 0.5,
+          );
+          expect(ring.right, `${label} keeps the outline's end`).toBeLessThanOrEqual(
+            inner.right + 0.5,
+          );
+        }
+        if (clip.overflowY !== "visible") {
+          expect(ring.top, `${label} keeps the outline's top`).toBeGreaterThanOrEqual(
+            inner.top - 0.5,
+          );
+          expect(ring.bottom, `${label} keeps the outline's bottom`).toBeLessThanOrEqual(
+            inner.bottom + 0.5,
+          );
+        }
+      }
     });
   },
 );

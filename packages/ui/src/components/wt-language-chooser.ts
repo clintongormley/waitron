@@ -3,8 +3,11 @@ import { customElement, property, query, state } from "lit/decorators.js";
 import { SUPPORTED_LOCALES } from "@waitron/shared";
 import { baseStyles, visuallyHiddenStyles } from "../base-styles.js";
 import { stagedLocaleLabels } from "../i18n/language-chooser.js";
+import { choiceGroupStyles } from "./choice-group-styles.js";
 import { actionChoiceCheck, actionChoiceStyles, type WtRowActions } from "./wt-row-actions.js";
+import type { WtSegmentedControl } from "./wt-segmented-control.js";
 import "./wt-button.js";
+import "./wt-segmented-control.js";
 import "./wt-icon.js";
 
 export interface WtLocaleOption {
@@ -24,15 +27,17 @@ export interface WtLocaleOption {
  * `role="menu"` container, so the role and `aria-checked` land on the element a screen reader
  * reaches (a `wt-button` does not forward a role or `aria-checked` to its inner button).
  *
- * `layout="group"` draws the languages as a labelled row of pressed-state buttons instead, for a
- * menu that already holds it; it loads them as soon as it joins the page, and shows only the
- * active language until they arrive.
+ * `layout="group"` draws the languages as a labelled joined bar instead, for a menu that already
+ * holds it; it loads them as soon as it joins the page, and shows only the active language until
+ * they arrive. The arrow keys only move focus there, and a pick of the active language is sent
+ * too, so the menu's owner, which closes it on `wt-locale-selected`, closes it once on every pick.
  */
 @customElement("wt-language-chooser")
 export class WtLanguageChooser extends LitElement {
   static override styles = [
     baseStyles,
     actionChoiceStyles,
+    choiceGroupStyles,
     css`
       :host {
         display: inline-block;
@@ -58,87 +63,20 @@ export class WtLanguageChooser extends LitElement {
         display: block;
       }
 
-      .group {
-        display: flex;
-        flex-wrap: wrap;
-        align-items: center;
+      :host([layout="segmented"]) .choice-group {
         gap: var(--wt-space-1);
-        padding-inline-start: var(--wt-space-4);
-      }
-
-      .group-label {
-        flex: 1;
-        color: var(--wt-color-text-muted);
-        font-size: var(--wt-font-size-sm);
-      }
-
-      .choice {
-        box-sizing: border-box;
-        display: inline-flex;
-        flex: none;
-        align-items: center;
-        justify-content: center;
-        min-width: var(--wt-tap-min);
-        min-height: var(--wt-tap-min);
-        padding: var(--wt-space-2);
-        border: 1px solid transparent;
-        border-radius: var(--wt-radius-md);
-        background: transparent;
-        color: var(--wt-color-text);
-        font: inherit;
-        cursor: pointer;
-      }
-      .choice:hover {
-        border-color: var(--wt-color-primary-text);
-      }
-      .choice[aria-pressed="true"] {
-        border-color: var(--wt-color-primary);
-        background: var(--wt-color-primary);
-        color: var(--wt-color-on-primary);
-      }
-      .choice:focus-visible {
-        outline: var(--wt-focus-ring);
-        outline-offset: var(--wt-focus-offset);
-      }
-
-      .choices {
-        display: contents;
-      }
-
-      :host([layout="segmented"]) .group {
         min-block-size: calc(var(--wt-tap-min) + var(--wt-space-2));
         padding-inline: var(--wt-menu-row-padding-start) var(--wt-space-4);
         border-block-end: 1px solid var(--wt-color-border);
       }
 
-      :host([layout="segmented"]) .group-label {
+      :host([layout="segmented"]) .choice-group-label {
         color: var(--wt-color-text);
         font-size: calc((var(--wt-font-size-md) + var(--wt-font-size-lg)) / 2);
       }
 
-      :host([layout="segmented"]) .choices {
-        display: flex;
-        border: 1px solid var(--wt-color-border);
-        border-radius: var(--wt-radius-md);
-      }
-
-      :host([layout="segmented"]) .choice {
-        border-radius: 0;
-        font-weight: var(--wt-font-weight-normal);
-      }
-
-      :host([layout="segmented"]) .choice:first-child {
-        border-start-start-radius: var(--wt-radius-md);
-        border-end-start-radius: var(--wt-radius-md);
-      }
-
-      :host([layout="segmented"]) .choice:last-child {
-        border-start-end-radius: var(--wt-radius-md);
-        border-end-end-radius: var(--wt-radius-md);
-      }
-
-      :host([layout="segmented"]) .choice:focus-visible {
-        position: relative;
+      :host([layout="segmented"]) wt-segmented-control::part(button) {
+        font-size: var(--wt-font-size-md);
       }
     `,
   ];
@@ -151,7 +89,7 @@ export class WtLanguageChooser extends LitElement {
 
   @property({ type: Boolean, attribute: "below-only" }) belowOnly = false;
 
-  /** The group's visible name, in `group` layout. */
+  /** The group's visible name, in `group` and `segmented` layout. */
   @property() label = "";
 
   @property({ attribute: false }) loadLocales: () => Promise<WtLocaleOption[]> = async () => [
@@ -302,23 +240,22 @@ export class WtLanguageChooser extends LitElement {
 
   #renderGroup() {
     const choices = this.locales ?? [{ code: this.active, label: this.#label(this.active) }];
-    return html`<div class="group" role="group" aria-labelledby="group-label">
-      <span id="group-label" class="group-label">${this.label}</span>
-      <div class="choices">
-        ${choices.map(
-          // The click is left to bubble: an enclosing wt-row-actions closes its menu on it.
-          (l) =>
-            html`<button
-              type="button"
-              class="choice"
-              aria-pressed=${String(l.code === this.active)}
-              data-test=${`lang-${l.code}`}
-              @click=${() => this.#choose(l.code)}
-            >
-              ${l.label}
-            </button>`,
-        )}
-      </div>
+    return html`<div class="choice-group">
+      <span class="choice-group-label" aria-hidden="true">${this.label}</span>
+      <wt-segmented-control
+        name="language"
+        label=${this.label}
+        hide-label
+        manual-activation
+        reselect
+        .value=${this.active}
+        .options=${choices.map((l) => ({ value: l.code, label: l.label }))}
+        @wt-change=${(event: CustomEvent<{ value: string }>) => {
+          event.stopPropagation();
+          (event.currentTarget as WtSegmentedControl).value = this.active;
+          this.#choose(event.detail.value);
+        }}
+      ></wt-segmented-control>
     </div>`;
   }
 
@@ -337,6 +274,7 @@ export class WtLanguageChooser extends LitElement {
           slot="opener"
           variant="secondary"
           data-test="lang-trigger"
+          exportparts="button: trigger"
           aria-haspopup="menu"
           aria-expanded=${this.open}
           @click=${this.#toggle}

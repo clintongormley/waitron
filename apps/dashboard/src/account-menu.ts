@@ -1,4 +1,5 @@
 import {
+  choiceGroupStyles,
   chooseTheme,
   personInitials,
   themeChoices,
@@ -12,6 +13,8 @@ import { css, html, nothing, type TemplateResult } from "lit";
 import { currentLocale, fill, t } from "./i18n/t.js";
 
 export const accountMenuStyles = css`
+  ${choiceGroupStyles}
+
   [data-test="account-menu"]::part(trigger) {
     display: grid;
     place-items: center;
@@ -57,19 +60,21 @@ export const accountMenuStyles = css`
     font-size: var(--wt-font-size-sm);
   }
 
-  [data-test="account-menu"] .theme-choices {
-    padding-block: var(--wt-space-2);
-    row-gap: var(--wt-space-2);
-  }
-
-  .account-language {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: var(--wt-space-2);
+  [data-test="account-menu"] .choice-group {
     padding: var(--wt-space-2) var(--wt-space-3);
     color: var(--wt-color-text-muted);
     font-size: var(--wt-font-size-sm);
+  }
+
+  /* The menu gives its buttons --wt-space-4 of end padding; pulling the button out by that much
+     ends its arrow where the Theme bar ends and keeps the whole button pressable. Its end then
+     meets the menu's clipping edge, so its focus outline is drawn inside it. */
+  [data-test="language-row"] wt-language-chooser {
+    margin-inline-end: calc(-1 * var(--wt-space-4));
+  }
+
+  [data-test="language-row"] wt-language-chooser::part(trigger):focus-visible {
+    outline-offset: calc(-1 * var(--wt-focus-offset));
   }
 `;
 
@@ -138,10 +143,15 @@ export function accountMenu(options: {
       active: options.theme,
       labels: options.themeLabels,
       shortDeviceLabel: t("theme.device_short"),
-      onPick: chooseTheme,
+      layout: "group",
+      reselect: true,
+      onPick: (choice, from) => {
+        chooseTheme(choice);
+        from.closest<WtRowActions>("wt-row-actions")!.hide({ restoreFocus: true });
+      },
     })}
-    <div class="account-language" data-test="language-row">
-      <span>${t("profile.language")}</span>
+    <div class="choice-group" data-test="language-row">
+      <span class="choice-group-label">${t("profile.language")}</span>
       <wt-language-chooser
         below-only
         data-keep-open
