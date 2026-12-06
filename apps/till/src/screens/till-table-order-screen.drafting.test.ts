@@ -298,9 +298,10 @@ describe("till-table-order-screen: Split quantity on a draft line", () => {
 
     const button = el.shadowRoot!.querySelector("[data-fold-draft-family]")!;
     const style = getComputedStyle(button);
-    expect(style.borderTopStyle).toBe("solid");
+    expect(getComputedStyle(button.parentElement!).borderBlockEndStyle).toBe("solid");
     expect(style.fontFamily).toBe(getComputedStyle(el).fontFamily);
-    expect(style.fontWeight).toBe("600");
+    expect(getComputedStyle(button.querySelector(".row-qty")!).fontWeight).toBe("600");
+    expect(getComputedStyle(button.querySelector(".row-name")!).fontWeight).toBe("500");
     expect(style.cursor).toBe("pointer");
   });
 
