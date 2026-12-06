@@ -1157,7 +1157,7 @@ Where each failure arrives differs, which is the part a session gets wrong:
 | --- | --- | --- |
 | `shared` | seven `mutation-shared` shards and `mutation-shared-aggregate` in `.github/workflows/ci.yml` | a pull request whose resolved scope contains the package, or a full run; ordinary main pushes skip shared mutation |
 | `ui-core` | `mutation-ui-core` in `.github/workflows/mutation.yml` calls the shared `mutation` matrix and `aggregate` jobs in `mutation-sharded.yml` | the nightly run, or a run started by hand that includes it, on the merged score of the six shards — a branch that thins a UI test goes green and reddens the next night, and a LOCAL `pnpm --filter @waitron/ui-core mutation` prints a score and gates nothing |
-| `ui` | `mutation-ui` in `.github/workflows/mutation.yml` calls the shared `mutation` matrix and `aggregate` jobs in `mutation-sharded.yml` | the nightly run, or a run started by hand that includes it, on the merged score of the 53 shards. The 90-point floor applies to that combined score. A local `pnpm --filter @waitron/ui mutation` prints a score without gating it. |
+| `ui` | `mutation-ui` in `.github/workflows/mutation.yml` calls the shared `mutation` matrix and `aggregate` jobs in `mutation-sharded.yml` | the nightly run, or a run started by hand that includes it, on the merged score of all UI shards. The 90-point floor applies to that combined score. A local `pnpm --filter @waitron/ui mutation` prints a score without gating it. |
 | `fiscal` | nothing in CI | only a local `pnpm --filter @waitron/fiscal mutation` |
 | `db` | `mutation-db` in `.github/workflows/mutation.yml` calls the shared `mutation` matrix and `aggregate` jobs in `mutation-sharded.yml` | the nightly run, or a run started by hand that includes it, on the merged score of the 28 shards. A local `pnpm --filter @waitron/db mutation` prints a score without gating it. |
 | `node-db` | the unsharded `mutation-node-db` job in `.github/workflows/mutation.yml` | the nightly run, or a run started by hand that includes it; a LOCAL `pnpm --filter @waitron/node-db mutation` fails below 90 too, because the bar is in its own config |
@@ -1511,7 +1511,7 @@ reports from runs [43559793352](https://github.com/clintongormley/waitron/action
 [43679554218](https://github.com/clintongormley/waitron/actions/runs/43679554218),
 [43712380973](https://github.com/clintongormley/waitron/actions/runs/43712380973),
 [43808061319](https://github.com/clintongormley/waitron/actions/runs/43808061319) and 44021607120.
-UI runs 53 shards with a 50-minute limit.
+Each UI job has a 50-minute limit.
 
 **4 December 2026.** The three cost tables used the available reports from the
 [3 December](https://github.com/clintongormley/waitron/actions/runs/47040256286) and
@@ -1543,6 +1543,13 @@ weights based on the time the job ran. The earlier `wt-menu-row.ts` weight alrea
 timeout. The 53-job matrix gives 20 jobs to whole files and five to the icon file, with new
 boundaries at `menu-pair` and `registerIcons`. The timing check for this layout is in the
 [A1843 follow-up plan](../superpowers/plans/2026-12-06-e-a1843-ui-mutation-headroom.md).
+
+In the [manual follow-up](https://github.com/clintongormley/waitron/actions/runs/47648379934), UI
+jobs 44 and 12 took 44m03s and 40m07s. The next layout uses job 44's measured weights of 5,120.1
+seconds for `navigation-guard.ts` and 1,671.2 for `page-language.ts` to put them on separate jobs.
+The data-table range in job 12 splits before `willUpdate`. The report recorded 3,303.7 and 3,646.8
+worker-seconds on either side of that boundary. The 54-job layout has 34 ranges and 20 whole-file
+jobs. The manual timing check measures it against 40 minutes per UI job.
 
 **Refreshing the browser tables.** Download available reports from several runs into separate
 folders. Set `pkg` to `ui` or `ui-core` in the recipe you run from the repository root. Download
