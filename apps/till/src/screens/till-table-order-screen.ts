@@ -3440,12 +3440,10 @@ export class TillTableOrderScreen extends LitElement {
       <wt-form-actions
         slot="footer"
         .error=${
-          change?.fixFields
-            ? t("form.fix_fields")
-            : (refused?.message ??
-              (pending !== null && this.sentChangeOvertaken === pending
-                ? t("held.changed_elsewhere")
-                : ""))
+          refused?.message ??
+          (pending !== null && this.sentChangeOvertaken === pending
+            ? t("held.changed_elsewhere")
+            : "")
         }
       >
         <wt-button
@@ -5649,15 +5647,7 @@ export class TillTableOrderScreen extends LitElement {
             </p>`
       }
       ${formMessage(this.relocationRefusal)}
-      <wt-form-actions
-        .error=${
-          readFailed
-            ? t("table.split_read_failed")
-            : (this.splitAttempted && countsBad) || this.splitCountRefusal !== null
-              ? t("form.fix_fields")
-              : ""
-        }
-      ></wt-form-actions>
+      <wt-form-actions .error=${readFailed ? t("table.split_read_failed") : ""}></wt-form-actions>
     </div>`;
     const actions = html`<wt-foot-button-bar>
       ${

@@ -1396,7 +1396,7 @@ describe("till-modifier-picker", () => {
       const seen = reports(el);
       labelRadio(el, "list-cooked", "label-rare").click();
       await el.updateComplete;
-      expect(seen.at(-1)).toMatchObject({ changed: true, savable: true, fixFields: false });
+      expect(seen.at(-1)).toMatchObject({ changed: true, savable: true });
       labelRadio(el, "list-cooked", "label-medium").click();
       await el.updateComplete;
       expect(seen.at(-1)).toMatchObject({ changed: false, savable: false });
@@ -1421,7 +1421,7 @@ describe("till-modifier-picker", () => {
         await el.updateComplete;
       }
       expect(seen).toHaveLength(1);
-      expect(seen[0]).toMatchObject({ changed: true, savable: true, fixFields: false });
+      expect(seen[0]).toMatchObject({ changed: true, savable: true });
     });
 
     it("reports the count and extras a confirm would send, as they move", async () => {
@@ -1527,7 +1527,7 @@ describe("till-modifier-picker", () => {
       expect(seen.at(-1)).toMatchObject({ changed: true, savable: true });
     });
 
-    it("shows a bad quantity only once confirmed, then says it blocks the save", async () => {
+    it("shows a bad quantity only once confirmed, then reports it unsavable", async () => {
       const { el } = await mountWidget<TillModifierPicker>("till-modifier-picker", {
         ...edited,
         inline: true,
@@ -1537,7 +1537,7 @@ describe("till-modifier-picker", () => {
       await enterCount(field, "0");
       await el.updateComplete;
       expect(field.error).toBe("");
-      expect(seen.at(-1)).toMatchObject({ changed: true, savable: true, fixFields: false });
+      expect(seen.at(-1)).toMatchObject({ changed: true, savable: true });
       const sent: ModifierConfirmDetail[] = [];
       el.addEventListener("wt-modifier-confirm", (e) =>
         sent.push((e as CustomEvent<ModifierConfirmDetail>).detail),
@@ -1546,7 +1546,7 @@ describe("till-modifier-picker", () => {
       await el.updateComplete;
       expect(sent).toEqual([]);
       expect(field.error).toBe(t("line.quantity_invalid"));
-      expect(seen.at(-1)).toMatchObject({ changed: true, savable: false, fixFields: true });
+      expect(seen.at(-1)).toMatchObject({ changed: true, savable: false });
     });
   });
 

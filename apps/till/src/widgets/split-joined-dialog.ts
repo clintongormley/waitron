@@ -154,9 +154,8 @@ export class TillSplitJoinedDialog extends LitElement {
   }
 
   #seatsError(): string {
-    return this.attempted && this.#asksSeats() && seatsFrom(this.seats) === null
-      ? t("floor.seats_invalid")
-      : "";
+    if (!this.attempted || !this.#asksSeats() || seatsFrom(this.seats) !== null) return "";
+    return this.seats.trim() === "" ? t("floor.seats_missing") : t("floor.seats_invalid");
   }
 
   /** A refusal naming a field not shown goes to the foot, so it is never silent. */
@@ -228,8 +227,7 @@ export class TillSplitJoinedDialog extends LitElement {
     const partsMessage = partsError || (refusal?.field === "partIds" ? refusalText : "");
     const seatsMessage = seatsError || (refusal?.field === "seats" ? refusalText : "");
     const invalid = partsError !== "" || seatsError !== "";
-    const footError =
-      invalid || partsMessage !== "" || seatsMessage !== "" ? t("form.fix_fields") : refusalText;
+    const footError = refusal?.field === "partIds" || refusal?.field === "seats" ? "" : refusalText;
     const actionState = saveActionState(this.#scope);
     const guestsMove = this.guestsMoveTo(this.#chosen());
     const heading = (key: "floor.split_title" | "floor.seats_title") =>

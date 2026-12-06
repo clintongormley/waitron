@@ -4122,14 +4122,17 @@ message. While a ticked bill is held that is the held sentence, and each says so
 does not: what stands in the way, and that the take-over failed. With no ticked bill held, it sits
 beside a no-field refusal or a stopped press's sentence if one is showing; a case pins the no-field
 refusal's pair, and none the stopped press's. The line goes when the next take-over is pressed, when a press of Split gets past
-the hold, and when the panel closes. A marked count's bottom message still follows both. A take-over
+the hold, and when the panel closes. A take-over
 refused because it names someone not signed in has no line: the till locks instead.
 
 The Cash screen shows no generic "Correct the highlighted fields to continue." sentence (owner,
 2026-12-04: "i would remove the "correct the highlighted fields" block - it's redundant on a short
 form"). Nor do the till's amount screens (the discount and comp, part refund, Give back, changed
-dish, Counter card tip, dish options and Close drawer windows): a marked
-field's own sentence says what failed. Other forms are not yet changed. See the Cash screen's paragraph.
+dish, Counter card tip, dish options and Close drawer windows), nor its count windows: Guests, Split
+a table, Today's seats, Split tables and a sent dish's Change dish (owner, 2026-12-06, through the
+watcher: "Short: none; long: say what"). A marked field's own sentence says what failed, and on
+the count windows a refusal that names no field shows where it did before. Other short forms still
+show the sentence until A1879 changes them. See the Cash screen's paragraph.
 
 - mark every required field with `required`; `wt-input` renders the visible asterisk and forwards
   the native constraint. A field with `hide-label` draws no asterisk, so where one sits in a table

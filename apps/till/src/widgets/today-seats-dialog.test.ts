@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, expect, it } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import { cleanupWidgets, mountWidget } from "./test-helpers.js";
-import { setLocale } from "../i18n/t.js";
+import { setLocale, t } from "../i18n/t.js";
 import "./today-seats-dialog.js";
 import {
   countButton,
@@ -31,7 +31,7 @@ async function setCount(el: TillTodaySeatsDialog, value: number): Promise<void> 
   await stepCountTo(field(el), value);
   await el.updateComplete;
 }
-async function offer(el: TillTodaySeatsDialog, value: number): Promise<void> {
+async function offer(el: TillTodaySeatsDialog, value: number | null): Promise<void> {
   await offerCount(field(el), value);
   await el.updateComplete;
 }
@@ -96,7 +96,7 @@ it("puts focus on − when it opens at the most seats, where + is disabled", asy
   expect(countStepper(field(el)).shadowRoot!.activeElement).toBe(countButton(field(el), -1));
 });
 
-it("refuses a number outside 1 to 999 beside the field and below the form", async () => {
+it("refuses a number outside 1 to 999 beside the field alone", async () => {
   const el = await mount({ seats: 6 });
   const seen = captured(el);
   expect(action(el).textContent!.trim()).toBe("Save");
@@ -107,9 +107,11 @@ it("refuses a number outside 1 to 999 beside the field and below the form", asyn
     await el.updateComplete;
 
     expect(seen.confirmed).toEqual([]);
-    expect(field(el).error).toBe("Enter 1 to 999");
-    expect(field(el).shadowRoot!.querySelector("[data-error]")!.textContent).toBe("Enter 1 to 999");
-    expect(bottom(el).error).toBe("Correct the highlighted fields to continue.");
+    expect(field(el).error).toBe("Seats must be from 1 to 999");
+    expect(field(el).shadowRoot!.querySelector("[data-error]")!.textContent).toBe(
+      "Seats must be from 1 to 999",
+    );
+    expect(bottom(el).error).toBe("");
     expect(action(el).disabled).toBe(true);
   }
 
@@ -132,10 +134,25 @@ for (const offered of [2.5]) {
     await el.updateComplete;
 
     expect(seen.confirmed).toEqual([]);
-    expect(field(el).error).toBe("Enter 1 to 999");
-    expect(bottom(el).error).toBe("Correct the highlighted fields to continue.");
+    expect(field(el).error).toBe("Seats must be from 1 to 999");
+    expect(bottom(el).error).toBe("");
   });
 }
+
+it("says there is no seat count when one is pressed without a count", async () => {
+  const el = await mount({ seats: 6 });
+  const seen = captured(el);
+  await offer(el, null);
+  expect(countShown(field(el))).toBe("–");
+
+  action(el).click();
+  await el.updateComplete;
+
+  expect(seen.confirmed).toEqual([]);
+  expect(field(el).error).toBe("No seat count");
+  expect(bottom(el).error).toBe("");
+  expect(action(el).disabled).toBe(true);
+});
 
 it("a count stepped away and back to the opened number is not a change", async () => {
   const el = await mount({ seats: 6 });
@@ -201,7 +218,9 @@ it("speaks Spanish", async () => {
   await offer(el, 0);
   action(el).click();
   await el.updateComplete;
-  expect(field(el).error).toBe("Escribe de 1 a 999");
+  expect(field(el).error).toBe("Las plazas deben ser de 1 a 999");
+  await offer(el, null);
+  expect(field(el).error).toBe(t("floor.seats_missing"));
 });
 
 it("names Save in Spanish", async () => {
@@ -210,7 +229,7 @@ it("names Save in Spanish", async () => {
   expect(action(el).textContent!.trim()).toBe("Guardar");
 });
 
-it("keeps the window's width when the refusal shows, at phone width", async () => {
+it("keeps the window's width when the count is refused, at phone width", async () => {
   await page.viewport(390, 900);
   try {
     const el = await mount({ seats: 6 });
@@ -221,8 +240,9 @@ it("keeps the window's width when the refusal shows, at phone width", async () =
     await offer(el, 0);
     action(el).click();
     await el.updateComplete;
-    await bottom(el).updateComplete;
-    expect(bottom(el).error).toBe("Correct the highlighted fields to continue.");
+    await field(el).updateComplete;
+    expect(field(el).error).toBe("Seats must be from 1 to 999");
+    expect(bottom(el).error).toBe("");
 
     expect(panel().getBoundingClientRect().width).toBe(atRest);
     const cancel = el.shadowRoot!.querySelector("[data-seats-cancel]")!.getBoundingClientRect();

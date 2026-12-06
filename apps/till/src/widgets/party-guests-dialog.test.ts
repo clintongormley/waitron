@@ -141,7 +141,7 @@ describe("till-party-guests-dialog", () => {
   });
 
   it.each([0, 1000, 2.5])(
-    "refuses %s beside the field and at the bottom without sending it, and works again once fixed",
+    "refuses %s beside the field alone without sending it, and works again once fixed",
     async (bad) => {
       const el = await mountDialog({ value: "2", savedValue: "2" });
       const seen = captured(el);
@@ -151,8 +151,8 @@ describe("till-party-guests-dialog", () => {
       await el.updateComplete;
 
       expect(seen.counted).toEqual([]);
-      expect(field(el).error).toBe(t("seat.guest_count_invalid"));
-      expect(bottom(el)).toBe(t("form.fix_fields"));
+      expect(field(el).error).toBe("Guests must be from 1 to 999");
+      expect(bottom(el)).toBe("");
       expect(save(el).disabled).toBe(true);
 
       // Steps of one from a count that is not whole never land on a whole one.
@@ -185,7 +185,7 @@ describe("till-party-guests-dialog", () => {
     });
 
     expect(field(el).error).toBe(t("seat.guest_count_invalid"));
-    expect(bottom(el)).toBe(t("form.fix_fields"));
+    expect(bottom(el)).toBe("");
     expect(save(el).disabled).toBe(false);
 
     await setCount(el, 5);
@@ -225,6 +225,30 @@ describe("till-party-guests-dialog", () => {
     } finally {
       document.removeEventListener("party-guests-confirm", listen);
       document.removeEventListener("party-guests-cancel", listen);
+    }
+  });
+
+  it("says in Spanish that the count is out of range", async () => {
+    setLocale("es");
+    const el = await mountDialog({ value: "2", savedValue: "2" });
+    await offer(el, 0);
+    save(el).click();
+    await el.updateComplete;
+    expect(field(el).error).toBe("Los comensales deben ser de 1 a 999");
+  });
+
+  it("starts the guests label at Save's edge and ends the box at Save's end, at 1024 wide", async () => {
+    await page.viewport(1024, 768);
+    try {
+      const el = await mountDialog({ value: "2", savedValue: "2" });
+      await field(el).updateComplete;
+      const label = field(el).shadowRoot!.querySelector('[part="label"]')!.getBoundingClientRect();
+      const box = countStepper(field(el)).getBoundingClientRect();
+      const button = save(el).getBoundingClientRect();
+      expect(Math.abs(label.left - button.left)).toBeLessThanOrEqual(1);
+      expect(Math.abs(box.right - button.right)).toBeLessThanOrEqual(1);
+    } finally {
+      await page.viewport(1280, 900);
     }
   });
 

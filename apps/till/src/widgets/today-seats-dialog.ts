@@ -39,10 +39,6 @@ export class TillTodaySeatsDialog extends LitElement {
         gap: var(--wt-space-4);
         --wt-count-row-inset: 0;
       }
-      /* The refusal above the buttons wraps within the width the heading and the count set. */
-      wt-form-actions {
-        contain: inline-size;
-      }
     `,
   ];
 
@@ -107,6 +103,11 @@ export class TillTodaySeatsDialog extends LitElement {
     return this.attempted && seatsFrom(this.value) === null;
   }
 
+  #error(): string {
+    if (!this.#invalid()) return "";
+    return this.value.trim() === "" ? t("floor.seats_missing") : t("floor.seats_invalid");
+  }
+
   #onCount(event: CustomEvent<{ value: number | null }>): void {
     event.stopPropagation();
     if (!this.isConnected || !this.active) return;
@@ -169,7 +170,7 @@ export class TillTodaySeatsDialog extends LitElement {
           .decreaseLabel=${decreaseLabel}
           .increaseLabel=${increaseLabel}
           .value=${live(countOf(this.value))}
-          .error=${invalid ? t("floor.seats_invalid") : ""}
+          .error=${this.#error()}
           @wt-count-change=${(event: CustomEvent<{ value: number | null }>) => this.#onCount(event)}
           @keydown=${(event: KeyboardEvent) =>
             submitCountOnEnter(
@@ -177,7 +178,7 @@ export class TillTodaySeatsDialog extends LitElement {
               this.shadowRoot!.querySelector<HTMLElement>("[data-seats-action]"),
             )}
         ></wt-count-row>
-        <wt-form-actions .error=${invalid ? t("form.fix_fields") : ""}>
+        <wt-form-actions>
           <wt-button
             slot="cancel"
             data-seats-cancel
