@@ -6040,6 +6040,98 @@ it("keeps View printout and Reprint distinct in the pinned menu", async () => {
   );
 });
 
+it.each([
+  [
+    "en-GB",
+    "Kitchen",
+    ["kitchen_ticket"],
+    "1 kitchen ticket is stuck on Kitchen.",
+    "Print it on another printer while you check it.",
+  ],
+  [
+    "es-ES",
+    "Cocina",
+    ["kitchen_ticket", "kitchen_ticket"],
+    "Hay 2 comandas de cocina atascadas en Cocina.",
+    "Imprímelas en otra impresora mientras la revisas.",
+  ],
+  [
+    "en-GB",
+    "Kitchen",
+    ["kitchen_ticket", "receipt"],
+    "2 printouts are stuck on Kitchen.",
+    "Print them on another printer while you check it.",
+  ],
+] as const)(
+  "names the offered printouts in the queue banner (%s, %j)",
+  async (locale, printer, kinds, title, hint) => {
+    const before = currentLocale();
+    setLocale(locale);
+    onTestFinished(() => setLocale(before));
+    const offered = kinds.map((kind, index): PrintJobRow => ({
+      ...jobs[0]!,
+      id: `stuck-${index}`,
+      printerName: printer,
+      status: "queued",
+      lastError: null,
+      printout: { kind },
+      stuck: true,
+      canResend: true,
+      reprintRule: "wide_enough",
+      reprintPrinterIds: ["p2"],
+    }));
+    const offer = {
+      sourcePrinterId: "p1",
+      printerName: printer,
+      jobIds: offered.map(({ id }) => id),
+      targetPrinterIds: ["p2"],
+      ownOnlyCount: 0,
+    };
+    const { el } = await mountWidget<PrintersScreen>("dashboard-printers-screen", {
+      api: stubApi({
+        listRecentJobs: vi.fn().mockResolvedValue(Object.assign(offered, { moveOffers: [offer] })),
+      }),
+      canManage: true,
+    });
+    await flush(el);
+    await selectTab(el, "queue");
+    expect(text(el, "[data-test=move-stuck-summary] strong")).toBe(title);
+    expect(text(el, "[data-test=move-stuck-summary]")).toContain(hint);
+  },
+);
+
+it("names the refused printer on both waiting and failed tickets", async () => {
+  const before = currentLocale();
+  setLocale("en-GB");
+  onTestFinished(() => setLocale(before));
+  const { el } = await mountWidget<PrintersScreen>("dashboard-printers-screen", {
+    api: stubApi({
+      listRecentJobs: vi.fn().mockResolvedValue([
+        {
+          ...jobs[0],
+          id: "waiting",
+          status: "queued",
+          lastError: null,
+          stuck: true,
+          waitReason: "print_job.connection_refused",
+        },
+        { ...jobs[0], attempts: 3, lastError: "print_job.connection_refused" },
+      ]),
+    }),
+  });
+  await flush(el);
+  await selectTab(el, "queue");
+  const waiting = q(el, "[data-test=job-wait-waiting]")!;
+  const failed = q(el, "[data-test=job-send-attempts-j1]")!;
+  expect.soft(waiting.textContent?.trim()).toBe("Kitchen refused the connection.");
+  expect
+    .soft(failed.textContent?.trim())
+    .toMatch(/^Kitchen refused the connection\.\s+Tried 3 times\.$/u);
+  expect.soft(getComputedStyle(waiting).fontSize).toBe(getComputedStyle(failed).fontSize);
+  expect.soft(getComputedStyle(waiting).color).toBe(getComputedStyle(failed).color);
+  expect(Number(getComputedStyle(q(el, "[data-test=job-status-waiting]")!).fontWeight)).toBe(600);
+});
+
 it.each(["single", "group"])(
   "moves the whole offered set and clears its result when the %s picker reopens",
   async (nextPicker) => {
@@ -6093,6 +6185,11 @@ it.each(["single", "group"])(
     expect(table.querySelectorAll("tr[data-row-key]")).toHaveLength(0);
     q(el, action)!.shadowRoot!.querySelector("wt-button")!.click();
     await flush(el);
+    const dialog = q(el, "dashboard-print-job-reprint-dialog")!.shadowRoot!.querySelector(
+      "wt-dialog",
+    )!;
+    expect.soft(dialog.getAttribute("heading")).toBe("Imprimir en otra impresora");
+    expect.soft(text(el, "[data-test=reprint-send]")).toBe("Imprimir");
     const choice = q(el, "wt-combobox[name=printerId]") as WtCombobox;
     expect(choice.options.map(({ value }) => value)).toEqual(["p3"]);
     expect(choice.value).toBe("");

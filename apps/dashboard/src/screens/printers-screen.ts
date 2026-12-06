@@ -85,10 +85,8 @@ import { a4Choices, jobStatusName, transportName } from "../i18n/domain.js";
 import {
   ENDED_BY_SERVER,
   JOB_STATUSES,
-  jobErrorMessage,
   jobReason,
   jobStatus,
-  jobWaitMessage,
 } from "../widgets/printer-job-status.js";
 import { formatRecentMinute } from "../date-utils.js";
 import {
@@ -107,6 +105,8 @@ import {
 import {
   movePrintoutColumn,
   printoutColumn,
+  printerQueueStyles,
+  queueJobStatusSearch,
   renderMoveResult,
   renderQueueJobStatus,
   renderQueueMoves,
@@ -392,6 +392,7 @@ export class PrintersScreen extends LitElement {
     settingsCardStyles,
     printerEditStyles,
     printerListStyles,
+    printerQueueStyles,
     css`
       :host {
         display: block;
@@ -408,16 +409,6 @@ export class PrintersScreen extends LitElement {
         font-size: var(--wt-font-size-sm);
         max-width: calc(2 * var(--wt-cell-name-max-width));
         white-space: normal;
-      }
-      /* The table is never narrower than its content (min-width: max-content, wt-data-table.ts),
-         so a long reason gets a width cap to make it wrap. */
-      wt-data-table::part(job-reason) {
-        max-width: calc(var(--wt-space-6) * 8);
-        overflow-wrap: anywhere;
-      }
-      .queue-move-attention::part(action) {
-        --wt-action-padding: var(--wt-space-2) var(--wt-space-3);
-        margin-block-end: 0;
       }
       wt-data-table::part(printer-provenance) {
         border: 1px solid var(--wt-color-border);
@@ -481,17 +472,6 @@ export class PrintersScreen extends LitElement {
         align-items: center;
       }
 
-      wt-data-table::part(job-failed),
-      wt-data-table::part(job-held),
-      wt-data-table::part(job-unknown) {
-        font-weight: var(--wt-font-weight-bold);
-      }
-      wt-data-table::part(job-send-details) {
-        max-width: calc(var(--wt-space-6) * 10);
-        margin-block: var(--wt-space-1) 0;
-        color: var(--wt-color-text-muted);
-        font-size: var(--wt-font-size-sm);
-      }
       .printer-filter {
         display: grid;
         gap: var(--wt-space-1);
@@ -4435,10 +4415,7 @@ export class PrintersScreen extends LitElement {
           value: jobStatus,
           options: JOB_STATUSES.map((status) => ({ value: status, label: jobStatusName(status) })),
         },
-        searchValue: (j) =>
-          [jobStatusName(jobStatus(j)), jobErrorMessage(j) ?? "", jobWaitMessage(j) ?? ""].join(
-            " ",
-          ),
+        searchValue: queueJobStatusSearch,
         cell: renderQueueJobStatus,
       },
       {
@@ -4514,7 +4491,7 @@ export class PrintersScreen extends LitElement {
             ${renderMoveResult(this.moveResult)}
             ${
               this.canManage
-                ? renderQueueMoves(this.jobs.moveOffers ?? [], (offer) => {
+                ? renderQueueMoves(this.jobs.moveOffers ?? [], this.jobs, (offer) => {
                     this.moveResult = null;
                     this.moveOffer = offer;
                   })

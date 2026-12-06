@@ -179,11 +179,8 @@ export class PrintJobReprintDialog extends LitElement {
     const offers = this.#offers();
     const chosen = this.printerId !== "";
     const open = job !== null || this.moveOffer !== null;
-    const heading = this.moveOffer
-      ? t("printers.move_stuck_title")
-      : this.elsewhereOnly
-        ? t("printers.move_one")
-        : t("printers.resend_job");
+    const moving = this.moveOffer !== null || this.elsewhereOnly;
+    const heading = t(moving ? "printers.move_one" : "printers.resend_job");
     return html`<wt-dialog
       .open=${open}
       heading=${heading}
@@ -215,7 +212,7 @@ export class PrintJobReprintDialog extends LitElement {
           ?disabled=${!chosen}
           ?loading=${this.sending}
           @click=${() => void this.#send(offers)}
-          >${t("printers.resend_job")}</wt-button
+          >${t(moving ? "printers.move_print" : "printers.resend_job")}</wt-button
         >
       </wt-form-actions>
     </wt-dialog>`;
