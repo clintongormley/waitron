@@ -60,13 +60,13 @@ export abstract class PaymentSwitchPanel extends LitElement {
     super.disconnectedCallback();
   }
 
-  protected viewReceived(_view: PaymentSettingsView): void {}
+  protected viewReceived?(view: PaymentSettingsView): void;
 
   #received(view: PaymentSettingsView): void {
     if (this.latest !== undefined && view.revision < this.latest.revision) return;
     this.latest = view;
     this.readError = "";
-    this.viewReceived(view);
+    this.viewReceived?.(view);
     if (!this.saving && !this.#scope?.isDirty()) this.#resetDraft(view);
   }
 
