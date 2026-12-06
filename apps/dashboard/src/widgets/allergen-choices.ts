@@ -17,12 +17,6 @@ export function allergenChoiceName(choice: string): string {
     : `${allergenName(code!)} (${allergenKindName(kind)})`;
 }
 
-export function allergenChoices(value: AllergenDeclaration): string[] {
-  return Object.entries(value ?? {}).flatMap(([code, entry]) =>
-    entry.kinds ? entry.kinds.map((kind) => `${code}:${kind}`) : [code],
-  );
-}
-
 export function allergensFromChoices(values: readonly string[]): NonNullable<AllergenDeclaration> {
   const result: NonNullable<AllergenDeclaration> = {};
   for (const choice of values) {
@@ -35,8 +29,4 @@ export function allergensFromChoices(values: readonly string[]): NonNullable<All
     }
   }
   return result;
-}
-
-export function allergensForComparison(value: AllergenDeclaration): AllergenDeclaration {
-  return value === null ? null : allergensFromChoices(allergenChoices(value).sort());
 }
