@@ -99,7 +99,7 @@ export const en = {
   "cancel_item.yes": "Yes",
   "cancel_item.no": "No",
   "cancel_item.started": "Already being prepared or served",
-  "cancel_item.refund_at_till": "Refund it at a till: choose Refund on the receipt.",
+  "cancel_item.refund_at_till": "This device cannot refund this payment.",
   "cancel_item.paid": "This bill is closed",
   "cancel_item.choice": "What happens to the charge?",
   "cancel_item.still_charge": "Cancel, still charge",
@@ -1788,7 +1788,7 @@ export const en = {
   "adjust.ask_approval": "Ask for approval",
   "adjust.do_discount": "Apply the discount",
   "adjust.do_cancel": "Cancel it",
-  "adjust.reasons_error": "Could not load the discount reasons.",
+  "adjust.reasons_error": "Could not load the reasons.",
   "adjust.unconfirmed":
     "The box did not answer, so the change may have been saved. The bill has been read again.",
   "adjust.unconfirmed_unread": "The box did not answer, so the change may have been saved.",
@@ -3055,7 +3055,7 @@ export const es: Record<StringKey, string> = {
   "cancel_item.yes": "Sí",
   "cancel_item.no": "No",
   "cancel_item.started": "Ya se está preparando o se ha servido",
-  "cancel_item.refund_at_till": "Devuélvelo en una caja: elige Devolución en el ticket.",
+  "cancel_item.refund_at_till": "Este dispositivo no puede devolver este pago.",
   "cancel_item.paid": "Esta cuenta ya está cerrada",
   "cancel_item.choice": "¿Qué pasa con el cobro?",
   "cancel_item.still_charge": "Cancelar y cobrar",
@@ -4736,7 +4736,7 @@ export const es: Record<StringKey, string> = {
   "adjust.ask_approval": "Pedir aprobación",
   "adjust.do_discount": "Aplicar el descuento",
   "adjust.do_cancel": "Cancelarlo",
-  "adjust.reasons_error": "No se pudieron cargar los motivos de descuento.",
+  "adjust.reasons_error": "No se pudieron cargar los motivos.",
   "adjust.unconfirmed":
     "El servidor no ha respondido, así que puede que el cambio se haya guardado. Se ha vuelto a leer la cuenta.",
   "adjust.unconfirmed_unread":

@@ -959,7 +959,7 @@ Held, Fire and the table's Send controls retain their own meanings.
 
 Use the existing modifiers window for line details. (2026-11-29, TILL-REDESIGN-ORDER-MENU 11b: line details now open the full-screen dish options panel, redesign §4 and §14.4 “Options”.) Sent extras and notes remain read-only; moving
 a sent unpaid Counter dish uses its separate current movement facts. A739 owns the payment-window
-redesign. Sent-dish removal uses Cancel item.
+redesign. Sent-dish removal uses Cancel item (2026-12-06, A1762 PR 5b-1: at a table, the Cancel sheet; the Counter keeps Cancel item).
 
 
 ### Installed modules release removed tables (A894, owner decision 2026-10-19)
@@ -1095,7 +1095,7 @@ visible numbers alone do not imply a numbering defect.
 
 ### Replacement order controls (A773)
 
-On a paid bill, Cancel item can cancel only the unserved remainder after earlier cancellations.
+On a paid bill, Cancel item (at a table, since 2026-12-06, the Cancel sheet) can cancel only the unserved remainder after earlier cancellations.
 Served food uses Refund a payment on the receipt, as
 [A758 section 3.3](https://github.com/clintongormley/waitron/blob/ebd0cc11d3bb50e77f2ace2b2ed8cb764b65375f/docs/superpowers/specs/2026-10-17-a758-adjustment-reasons-design.md#33-cancel-item-by-where-the-dish-is-picture-03)
 specifies. (2026-11-23: on a receipt Correct invoice can correct, money for served food goes back

@@ -1732,8 +1732,8 @@ it.each([
   ],
   [
     "not_listed",
-    "A dish given free comes back with this one. The window now lists it.",
-    "Un plato por invitación vuelve con este. La ventana ya lo muestra.",
+    "A dish given free comes back with this one, so the amount has changed.",
+    "Un plato por invitación vuelve con este, así que el importe ha cambiado.",
   ],
 ])("words tab.free_item_with_dish by its reason %s", (reason, english, spanish) => {
   expect(codeMessage("tab.free_item_with_dish", "en", { reason })).toBe(english);

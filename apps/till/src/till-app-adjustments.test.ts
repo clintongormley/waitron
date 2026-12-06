@@ -3844,9 +3844,7 @@ describe("till-app: service cancellation consent", () => {
         await openCancel(el);
         const widget = cancelDialog(el)!;
         expect(widget.shadowRoot!.querySelector('[data-answer="cancel_item.refund"]')).toBeNull();
-        expect(widget.shadowRoot!.textContent).toContain(
-          "Refund it at a till: choose Refund on the receipt.",
-        );
+        expect(widget.shadowRoot!.textContent).toContain("This device cannot refund this payment.");
         emit(widget, "cancel-item-choice", {
           lineId: "line-1",
           quantity: "1",
@@ -4373,7 +4371,7 @@ describe("till-app: service cancellation consent", () => {
       await flush(el);
       await expect.poll(() => cancelDialog(el)?.consent?.withFree).toEqual(withWater().withFree);
       expect(cancelDialog(el)!.refusal).toBe(
-        "A dish given free comes back with this one. The window now lists it.",
+        "A dish given free comes back with this one, so the amount has changed.",
       );
       expect(methods.getCancellation).toHaveBeenCalledTimes(2);
       expect(api.refundTransaction).not.toHaveBeenCalled();

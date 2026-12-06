@@ -8099,7 +8099,18 @@ Enter would send the dish. While Change… or Move to station… waits, that row
 strength and keeps focus; the other rows are disabled.
 Move to station… opens a `wt-step-sheet` anchored to the dish's More (`moveStationSheet`,
 `apps/till/src/widgets/move-station-sheet.ts`): the stations as `wt-answer-row`s across the same sheet surface, the one making
-the dish marked current with "Making it now", a Back to the dish's sheet, and one tap moves it. A row of one dish with no Serve buttons,
+the dish marked current with "Making it now", a Back to the dish's sheet, and one tap moves it.
+Cancel…, and Cancel it instead…, open a `wt-step-sheet` anchored to the dish's More (`till-cancel-sheet`,
+`apps/till/src/widgets/cancel-sheet.ts`; its answers from `cancelAnswers`, `apps/till/src/state/cancel-answers.ts`):
+a `wt-count-row` How many when more than one whole portion is left (a line naming the quantity for a
+weighed dish); on a paid bill, "Has the kitchen started it?" as the question line first where it applies;
+then the answers as `wt-answer-row`s, with an amount only where the till's sum matches the box's.
+An answer that asks a reason steps to Why? or Why? (optional), the reasons as `wt-answer-row`s with
+No reason last when optional, and a reason needing a note steps to Add a few words with one danger
+button (`apps/till/src/widgets/reason-steps.ts`). One tap sends: the tapped row turns busy and other
+taps are ignored. A refusal is the sheet's message on the step staff were at; after a changed read
+the sheet returns to the answers. Back on the answers is named for the dish and reopens its More sheet;
+on a later step it goes back one step. The Counter keeps the Cancel item dialog. A row of one dish with no Serve buttons,
 because a dish left is held or not released, or because it is wholly served or cancelled but
 charged, shows More alone on the dish's own line, after the price and level with the name's first
 line. Where the box is narrower than 330 px, as on a phone held

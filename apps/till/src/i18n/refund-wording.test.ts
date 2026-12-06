@@ -5,7 +5,7 @@ import { helpEn, helpEs } from "./help-strings.js";
 
 describe("A803 refund wording", () => {
   it.each([
-    ["cancel_item.refund_at_till", "Refund it at a till: choose Refund on the receipt."],
+    ["cancel_item.refund_at_till", "This device cannot refund this payment."],
     ["held.discard_holds_money", "This order still holds money from a payment."],
     ["table.finish_bill_holds_money", "A bill on this table owes nothing but still holds money."],
     [
@@ -173,7 +173,7 @@ describe("Devolución names the receipt's action in Spanish", () => {
     ["find_page.refund", "Devolución"],
     ["bill_pay.refunded", "Devuelto: {amount}"],
     ["bill_pay.given_back", "Devuelto: {amount}"],
-    ["cancel_item.refund_at_till", "Devuélvelo en una caja: elige Devolución en el ticket."],
+    ["cancel_item.refund_at_till", "Este dispositivo no puede devolver este pago."],
     [
       "cancel_item.free_served",
       "Un plato por invitación que iba con este ya se ha servido, así que no puede volver con él.",

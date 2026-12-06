@@ -138,6 +138,12 @@ The sheet steps in place (a Back arrow at its top returns to the ⋮ sheet):
   it.
 - Everything else finishes on the tap (see 6).
 
+**2026-12-06 (A1762 PR 5b-1, as built for tables):** Back on the answers is named for the dish and
+reopens the dish's ⋮ sheet; an answer shows its amount only where the till can know it (none for a
+dish under a held discount, in a set menu, on a bill with a whole-bill percentage discount, or when
+a share is not whole cents); after a changed read the sheet returns to the answers (§6 keeps the
+step for other refusals).
+
 ### 3. Discount (owner approved phones 3 and 4)
 
 - **How many**, as in Cancel;
