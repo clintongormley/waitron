@@ -86,6 +86,15 @@ async function mountApp(overrides: Record<string, unknown> = {}) {
 
 const billRefundWindow = (el: TillApp) => el.shadowRoot!.querySelector("till-bill-refund-dialog");
 
+async function revisitClosedPayment(orderPath: string): Promise<void> {
+  const forwarded = new Promise((resolve) =>
+    window.addEventListener("popstate", resolve, { once: true }),
+  );
+  history.forward();
+  await forwarded;
+  await expect.poll(() => location.pathname).toBe(orderPath);
+}
+
 function giveBackExcess(el: TillApp): void {
   emit(billRefundWindow(el)!, "bill-refund-continue", {
     appliedAmount: "5.00",
@@ -3559,6 +3568,8 @@ describe("till-app: a bill paid more than it comes to", () => {
     await userEvent.click(inDialog(el, "wt-form-actions wt-button")!);
     await expect.poll(() => dialog(el)).toBeNull();
     expect(location.pathname).toBe(orderPath);
+    await revisitClosedPayment(orderPath);
+    expect(dialog(el)).toBeNull();
     history.back();
     await expect.poll(() => location.pathname).toBe("/pos/tabs/floor");
   });
@@ -3602,12 +3613,7 @@ describe("till-app: a bill paid more than it comes to", () => {
       expect(location.pathname).toBe(orderPath);
       expect(dialog(el)).toBeNull();
       if (back === "browser") {
-        const forwarded = new Promise((resolve) =>
-          window.addEventListener("popstate", resolve, { once: true }),
-        );
-        history.forward();
-        await forwarded;
-        await expect.poll(() => location.pathname).toBe(orderPath);
+        await revisitClosedPayment(orderPath);
         expect(ticket()).toBeNull();
       }
       history.back();

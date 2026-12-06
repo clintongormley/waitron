@@ -12420,7 +12420,7 @@ export class TillApp extends LitElement {
     if (order) this.#navigation.openPay(now.billId, now.surface, "payments");
     const offered = balance.payments.filter((payment) => refundOffered(payment, balance.status));
     if (offered.length === 1) this.#refundPayment(now, offered[0]!, excess);
-    else this.billPaying = { ...now, openingRefund: false, refundExcess: true };
+    else if (!order) this.billPaying = { ...now, openingRefund: false, refundExcess: true };
   }
 
   /** Persist the Counter basket before the payment window allocates its stored dishes. */
