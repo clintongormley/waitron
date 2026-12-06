@@ -51,7 +51,7 @@ export type {
 
 /** `"product-selected"` is a widget-to-widget broadcast that does NOT mutate the basket.
  * `"refused"` reports an edit the basket refused, carrying {@link BasketRefusal}. `"last-orders"`:
- * {@link WorkingOrderStore.lastOrders} changed or a stop passed. `"menu-state"`: a zone's poll,
+ * {@link WorkingOrderStore.lastOrders} changed or a dish's mark or countdown moved. `"menu-state"`: a zone's poll,
  * carrying a `MenuStatePolled`. */
 export type WorkingOrderEvent = "changed" | "product-selected" | "refused" | LastOrdersEvent;
 

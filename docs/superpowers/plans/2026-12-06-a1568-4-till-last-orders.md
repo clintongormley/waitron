@@ -45,7 +45,7 @@ order and the device clock; those are folded in below.
 
 - **D1. The server works out each dish's stop time; the till keeps the clock.** A new read gives,
   for one zone and optionally one bill, every dish on the menus the table may order from, with the
-  instant it stops (`stopsAt`, or none before the business day ends) and the station it then asks.
+  instant it stops (`stopsAt`, at the latest the business day's end) and the station it then asks.
   The till draws the clocks, fading and heading from its own clock against those instants, so
   nothing is polled per minute. It re-reads on opening a table or Counter order, when the existing
   poll reports a service or setup change (`menuServiceChanged`, `setupRevision`, and the
@@ -102,7 +102,7 @@ which have stopped, on the table and Counter menus.
 1. **Server.** In `packages/venue-service/src/last-orders.ts` add `dishStopTimes` (D2), exported,
    with cases in `last-orders.test.ts` for the design's worked table (Kitchen −15, Bar +60, Desserts
    to Kitchen in Lunch and Bar at any other time): a main stops 14:45 and asks Kitchen; a dessert
-   stops 16:00 and asks Bar; a toast the next period sells has no stop; a stand-in uses its own
+   stops 16:00 and asks Bar; a toast the next period sells stops only when that period ends; a stand-in uses its own
    offset or zero; No preparation stops with its own offset. In `apps/server` add
    `GET /api/last-orders?zoneId=&billId=` (the D2 changes (a) and (b) to `lastOrderDishes` come first,
    with their tests; the server's existing late-send and pricing tests must stay green; till auth as

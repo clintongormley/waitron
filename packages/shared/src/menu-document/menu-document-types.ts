@@ -509,7 +509,8 @@ export interface LastOrdersState {
   dishes: {
     menuId: string;
     menuItemId: string;
-    /** Null when it does not stop before the business day ends. */
+    /** Null when no period's routing makes the dish; otherwise at the latest when the business day
+     * ends. */
     stopsAt: string | null;
     /** The station a stopped dish asks; null with no stop, or for No preparation. */
     stationId: string | null;

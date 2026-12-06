@@ -18,8 +18,8 @@ function closedText(names: readonly string[]): string {
   });
 }
 
-/** The words beside a marked dish, in the New order's row and the product window: its station
- * closed, or, for a dish the last orders read does not answer, its period ended. */
+/** The words beside a marked dish: its station closed, or, for a dish the last orders read does
+ * not answer, its period ended. */
 export function endedPeriodWords({ periodName, station }: EndedPeriod): string {
   return station === undefined
     ? t("basket.period_ended").replace("{period}", () => periodName)

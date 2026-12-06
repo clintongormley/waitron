@@ -24,8 +24,9 @@ export interface LastOrdersTarget {
  * Holds the last orders of the order a screen shows, and puts them on its store, whose stopped
  * dishes they mark. It reads them when the order opens, after its first dish is added and after a
  * send (an order the table has begun may let it order from a period that has ended), and at a poll
- * of its zone that says the service, setup or last orders moved, or that follows a failed read. One
- * timer fires at the next moment a dish's mark changes, telling the store (`"last-orders"`).
+ * of its zone that says the service, setup or last orders moved, or that follows a failed read, or
+ * once the tablet's clock and its steady clock disagree by over a minute. One timer fires at the
+ * next moment a dish's mark or countdown changes, telling the store (`"last-orders"`).
  */
 export class LastOrdersRead implements ReactiveController {
   /** The latest answer, with the zone and bill it was read for. */
@@ -103,7 +104,7 @@ export class LastOrdersRead implements ReactiveController {
     store.emit("last-orders");
   }
 
-  /** Waits for the next moment a mark of the shown answer changes. */
+  /** Waits for the next moment a mark or countdown of the shown answer changes. */
   #schedule(): void {
     clearTimeout(this.#timer);
     this.#timer = undefined;

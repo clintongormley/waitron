@@ -132,7 +132,8 @@ export async function lastOrderDishes<Key>(
 }
 
 export interface DishStop {
-  /** The service minute it stops at, or null when it does not stop before the day ends. */
+  /** The service minute it stops at, at the latest the business day's end; null when no period's
+   * routing makes it. */
   stopsAt: number | null;
   /** The station the stopped dish asks; null with no stop. */
   route: PreparationRoute | null;

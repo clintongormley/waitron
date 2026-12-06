@@ -18,13 +18,12 @@ export interface MenuStatePolled {
 
 export const CLOCK_WINDOW_MS = 10 * 60_000;
 
-/** How far the tablet's clock may move against its steady clock before the answer is read again:
- * its clock was corrected, or it slept while its steady clock did not count. */
+/** How far the tablet's clock may move against its steady clock before the answer is read again. */
 const DRIFT_MS = 60_000;
 
 export interface DishLastOrders {
   menuId: string;
-  /** The box's instant, in ms; null when it does not stop before the business day ends. */
+  /** The box's instant, in ms; null when no period's routing makes the dish. */
   stopsAt: number | null;
   station: { id: string; name: string } | null;
   noPreparation: boolean;
