@@ -2594,6 +2594,24 @@ describe("a deposit's cash the ticket took off", () => {
     expect(api.giveInvoiceCorrectionCash).not.toHaveBeenCalled();
   });
 
+  it.each([
+    [
+      refused("invoice_correction.own_money_left", { money: "39.50" }),
+      `The bill's own payments still hold ${formatMoney("39.50", "en")}.`,
+    ],
+    [
+      refused("invoice_correction.advance_money_left", { money: "22.00", invoiceNumber: "A/90" }),
+      `The payment on account A/90, taken off first, still holds ${formatMoney("22.00", "en")}.`,
+    ],
+  ])("says what money the box says the cash waits for (%o)", async (refusal, said) => {
+    const api = fakeApi();
+    api.giveInvoiceCorrectionCash.mockRejectedValueOnce(refusal);
+    const { el } = await mount(OPEN, api);
+
+    press(el, "cash");
+    await vi.waitFor(() => expect(bottom(el)).toBe(said));
+  });
+
   it("gives the ticket's own cash and the deposit's in one press when the ticket holds only cash", async () => {
     const api = fakeApi();
     api.getRefundableTenders.mockResolvedValue([

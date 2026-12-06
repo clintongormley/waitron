@@ -579,6 +579,27 @@ describe("refusalOf", () => {
     ).toEqual({ code: "advance.taken_off_final_invoice" });
   });
 
+  it("keeps the money a refund that must wait names, and the payment on account holding it, as text only", () => {
+    expect(
+      refusalOf({ code: "invoice_correction.own_money_left", status: 409, money: "39.50" }),
+    ).toEqual({ code: "invoice_correction.own_money_left", money: "39.50" });
+    expect(
+      refusalOf({
+        code: "invoice_correction.advance_money_left",
+        status: 409,
+        money: "22.00",
+        invoiceNumber: "A/90",
+      }),
+    ).toEqual({
+      code: "invoice_correction.advance_money_left",
+      money: "22.00",
+      invoiceNumber: "A/90",
+    });
+    expect(refusalOf({ code: "invoice_correction.own_money_left", money: 39.5 })).toEqual({
+      code: "invoice_correction.own_money_left",
+    });
+  });
+
   it("keeps the permission a refusal names as text", () => {
     expect(
       refusalOf({ code: "authorization.not_permitted", status: 403, permission: "sale.refund" }),
