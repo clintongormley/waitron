@@ -482,6 +482,11 @@ describe("till messages name the problem or the available control", () => {
       "No reason allows this yet.",
       "Todavía no hay ningún motivo que lo permita.",
     ],
+    [
+      "device.join_refused_hint",
+      "It ran out of time, or a manager stopped it.",
+      "Se agotó el tiempo o un responsable la detuvo.",
+    ],
   ] as const)("%s states the reason or the payment status", (key, english, spanish) => {
     expect(catalogues["en-GB"]?.[key]).toBe(english);
     expect(catalogues["es-ES"]?.[key]).toBe(spanish);
@@ -493,11 +498,6 @@ describe("till messages name the problem or the available control", () => {
       "station.printer_down",
       "Tickets are still shown here.",
       "Las comandas siguen apareciendo aquí.",
-    ],
-    [
-      "device.join_refused_hint",
-      "“Add a device” in the dashboard, under Devices",
-      "«Añadir un dispositivo» en el panel, en Dispositivos",
     ],
     ["card.pending_check", "under Check card payments", "en Comprobar pagos con tarjeta"],
     ["bill_pay.card_pending", "{amount} is held", "en esta cuenta hasta que termine"],

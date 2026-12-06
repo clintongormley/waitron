@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { render } from "lit";
-import { codeMessage, createRequest } from "@waitron/dashboard-kit";
+import { codeMessage, createRequest, t } from "@waitron/dashboard-kit";
 import { BOOKINGS_DASHBOARD } from "./index.js";
 import type { BookingsScreen } from "./bookings-screen.js";
 
@@ -25,6 +25,10 @@ describe("BOOKINGS_DASHBOARD contribution", () => {
   it("declares its strings in both languages, including the nav label", () => {
     expect(BOOKINGS_DASHBOARD.strings.en["nav.bookings"]).toBe("Bookings");
     expect(BOOKINGS_DASHBOARD.strings.es["nav.bookings"]).toBe("Reservas");
+  });
+
+  it.each(["ca-ES", "ca-ES-valencia"])("labels the bookings navigation in %s", (locale) => {
+    expect(t(BOOKINGS_DASHBOARD.screen.navLabelKey, locale)).toBe("Reserves");
   });
 
   it("words table.booked, which bookings declares, in both languages", () => {
