@@ -226,7 +226,7 @@ describe("createSetupApp — rendering", () => {
         "192.168.20.5",
       )
     ).text();
-    expect(closedHtml).toContain("open Add an agent on the Printers page");
+    expect(closedHtml).toContain("The print agent could not pair. It will keep asking to pair.");
     expect(closedHtml).toContain('name="serverUrl"');
   });
 
@@ -290,7 +290,7 @@ describe("createSetupApp — rendering", () => {
     expect(noJobsHtml).not.toContain("Last error");
   });
 
-  it("tells an unauthorized operator to save and approve again without asking for a restart", async () => {
+  it("says when pairing has been lost and shows the box address form", async () => {
     const unauthorized: AgentStatus = {
       phase: "unauthorized",
       serverUrl: "https://box.test",
@@ -306,9 +306,9 @@ describe("createSetupApp — rendering", () => {
         "192.168.20.5",
       )
     ).text();
-    expect(html).toContain("This agent no longer has approval.");
-    expect(html).toContain("Save the box address");
-    expect(html).toContain("approve the new join");
+    expect(html).toContain("<p>This print agent is no longer paired.</p>");
+    expect(html).toContain('name="serverUrl"');
+    expect(html).toContain('<button type="submit">Save</button>');
     expect(html).not.toContain("restart");
   });
 

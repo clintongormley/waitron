@@ -237,8 +237,8 @@ describe("setup archive restore unsaved changes", () => {
       )
       .toBe(
         reason === "unsupported"
-          ? "This backup uses an unsupported format. Install a Waitron version that supports it, then try again."
-          : "The backup manifest is damaged or incomplete. Choose another complete backup.",
+          ? "This backup uses an unsupported format."
+          : "The backup manifest is damaged or incomplete.",
       );
   });
   it("a refused request remains protected against the original empty form", async () => {

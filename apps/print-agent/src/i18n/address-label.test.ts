@@ -83,7 +83,10 @@ const connectionStates: {
   },
   { state: { phase: "pending" }, words: "Esperando aprobación." },
   { state: { phase: "pending", verificationCode: "123456" }, words: "Código de verificación:" },
-  { state: { phase: "pairing_closed" }, words: "«Añadir un agente»" },
+  {
+    state: { phase: "pairing_closed" },
+    words: "El agente de impresión no ha podido emparejarse. Seguirá intentándolo.",
+  },
   {
     state: { phase: "running" },
     words: "Aún no se ha impreso ningún trabajo",
@@ -94,7 +97,7 @@ const connectionStates: {
     words: "<dt>Último error</dt><dd>E42</dd>",
     snapshot: { joined: true },
   },
-  { state: { phase: "unauthorized" }, words: "Este agente ya no está autorizado." },
+  { state: { phase: "unauthorized" }, words: "Este agente de impresión ya no está emparejado." },
   {
     state: { phase: "unreachable" },
     words: "Conectar a otra red",

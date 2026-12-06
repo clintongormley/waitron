@@ -243,6 +243,10 @@ unchanged: an agent already keeps asking until **Add an agent** is open
   then tap this number."; "This agent no longer has approval… approve the new join in the
   dashboard" says it is no longer paired and to pair it again. "Join a new network" is about Wi-Fi
   and stays.
+- 2026-12-06, A1879: the lost-pairing refusal says “This print agent is no longer paired.”
+  The watcher applied the owner's [5 December refusal wording decision](../../developers/conventions-ui.md#refusals-say-what-failed-the-screen-shows-the-choices-left).
+  The print agent shows Save when you can edit its box address. If its container fixes the address,
+  the page shows the address as read-only.
 - Guide (`apps/server/src/guide/en/printers.md` and `es/`): "Let in", "approve" and "approving"
   become the pair words.
 - Any test that pins these strings changes with them; nothing else about print agents changes.

@@ -949,11 +949,7 @@ describe("setup-connect-screen: the words of every refusal of Join", () => {
       "Setup is already in progress on this box.",
       JOIN_ONLY,
     ],
-    [
-      { code: "setup.not_ready" },
-      "The box isn't ready yet. Wait a moment, then try again.",
-      JOIN_ONLY,
-    ],
+    [{ code: "setup.not_ready" }, "The box isn't ready yet.", JOIN_ONLY],
     [
       { code: "setup.adopt_incomplete" },
       "An earlier join of this box stopped partway. Reload this page to see how to clear it.",
