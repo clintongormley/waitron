@@ -48,6 +48,7 @@ import {
   draftRowTap,
   lineMarks,
   notOfferedMarker,
+  offeredExtraNutrition,
   pickQuantityBadge,
 } from "./draft-row.js";
 import { draftLinePrice } from "../state/draft-layout.js";
@@ -98,6 +99,7 @@ export class TillBasket extends LitElement {
    * line's row; `end-<n>` spans the row and its details at the trailing edge.
    */
   @property({ attribute: false }) lineIndexes?: readonly number[];
+  @property({ attribute: false }) draftPortionRows?: ReadonlyMap<number, "portion" | "folded">;
 
   @property({ type: Boolean, reflect: true }) stacked = false;
   @property({ type: Boolean, reflect: true, attribute: "line-details" }) lineDetails = false;
@@ -430,12 +432,7 @@ export class TillBasket extends LitElement {
             suitableFor: child.nutrition.dietaryDeclarations,
           };
     }
-    const item = (line.product.offeredModifiers ?? [])
-      .flatMap((entry) => (entry.kind === "extras" && entry.id === extra.listId ? entry.items : []))
-      .find((candidate) => candidate.productId === extra.productId);
-    return item === undefined
-      ? undefined
-      : { addAllergens: item.addAllergens, suitableFor: item.suitableFor };
+    return offeredExtraNutrition(line, extra);
   }
 
   override willUpdate(changed: PropertyValues<this>): void {
@@ -501,9 +498,11 @@ export class TillBasket extends LitElement {
     requestAnimationFrame(() => {
       if (!current()) return;
       const index = store.lines.indexOf(line);
-      const row = this.renderRoot
-        .querySelector<HTMLElement>(`[data-line-detail="${index}"]`)
-        ?.closest<HTMLElement>(".entry");
+      const row =
+        this.renderRoot
+          .querySelector<HTMLElement>(`[data-line-detail="${index}"]`)
+          ?.closest<HTMLElement>(".entry") ??
+        this.querySelector<HTMLElement>(`[data-draft-family-latest="${index}"]`);
       if (!row?.checkVisibility()) return;
       // The screen measures its dock now: a ResizeObserver would report it after this scroll.
       this.dispatchEvent(new Event("reveal-added"));
@@ -636,6 +635,8 @@ export class TillBasket extends LitElement {
         ${sentRows.length === 0 || this.counterRound ? nothing : html`<h3 class="counter-sent-heading" data-counter-sent>${t("table.sent_title")}</h3>`}
         ${ordered.map(({ line, index, listed, sent, counterSent }, position) => {
           const heading = this.counterRound ? counterRoundHeading(ordered, position) : nothing;
+          const portion = this.draftPortionRows?.get(index);
+          if (portion === "folded") return html`${heading}<slot name=${`before-${index}`}></slot>`;
           const setMenuPrice = line.setMenuId === undefined ? undefined : this.placedPrice?.(line);
           const ended = line.blocked === undefined ? line.endedPeriod : undefined;
           const discountIds = this.#discountLineIds(line);
@@ -658,6 +659,7 @@ export class TillBasket extends LitElement {
                       product: { ...line.product, unitPrice: previousUnit },
                     }),
               sent: compactSent,
+              portion: portion === "portion",
               coursePrice: this.coursePrices?.get(line),
               nutrition: this.#nutrition(line),
               extraNutrition: (extra) => this.#extraOwnNutrition(line, extra),

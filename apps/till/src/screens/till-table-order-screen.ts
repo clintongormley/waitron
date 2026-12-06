@@ -117,12 +117,8 @@ import {
 import { toWireLineExtras, toWireModifiers, toWireProductIdentity } from "../state/order-line.js";
 import "../widgets/basket.js";
 import { draftGrip, draftSelectBox, draftSelectLabel } from "../widgets/draft-row.js";
-import {
-  draftFamilyHeader,
-  draftSplitArrow,
-  foldDraftFamily,
-  splitDraftLine,
-} from "../widgets/draft-portions.js";
+import { draftSplitArrow, splitDraftLine } from "../widgets/draft-portions.js";
+import { tableDraftPortionRows } from "./table-draft-portions.js";
 import { OpenDraftRow } from "../widgets/draft-row-open.js";
 import { scrollAreaOf } from "../widgets/row-text.js";
 import { DraftDrag } from "./draft-drag.js";
@@ -1469,6 +1465,7 @@ export class TillTableOrderScreen extends LitElement {
     () => (this.wide && this.renderRoot.querySelector("[data-draft-pane]")) || scrollAreaOf(this),
   );
   #draftEpoch = 0;
+  readonly #openPortions = new WeakMap<OrderLine, string>();
   readonly #drag = new DraftDrag(this, {
     store: () => this.#draftStore,
     layout: (store) => this.#draftLayout(store),
@@ -2086,10 +2083,6 @@ export class TillTableOrderScreen extends LitElement {
 
   #selectedIndexes(lines: readonly OrderLine[]): Set<number> {
     return new Set(lines.flatMap((line, index) => (this.#selected.has(line) ? [index] : [])));
-  }
-
-  #toggleSelected(line: OrderLine): void {
-    this.#selecting.tick([line]);
   }
 
   refreshDraftRouting(store: WorkingOrderStore, sent: readonly OrderLine[]): void {
@@ -3654,7 +3647,9 @@ export class TillTableOrderScreen extends LitElement {
     const basket = [...this.renderRoot.querySelectorAll<TillBasket>("till-basket")].find(
       (basket) =>
         basket.store === store &&
-        (basket.lineIndexes === undefined || basket.lineIndexes.includes(index)),
+        (basket.lineIndexes === undefined ||
+          basket.lineIndexes.includes(index) ||
+          basket.querySelector(`[data-draft-family-latest="${index}"]`) !== null),
     );
     if (basket === undefined) return;
     await basket.updateComplete;
@@ -3833,6 +3828,8 @@ export class TillTableOrderScreen extends LitElement {
   #draftSections(store: WorkingOrderStore): TemplateResult {
     const layout = this.#draftLayout(store);
     const names = draftNames(store, layout, this.groups);
+    const scope = this.#draftArrangementScope();
+    const api = this.api;
     return html`<div class="draft-sections" data-draft-sections ?data-ruled=${this.tablePayFirst}>
       ${this.tablePayFirst ? nothing : draftTitle(false)}
       ${repeat(
@@ -3870,8 +3867,34 @@ export class TillTableOrderScreen extends LitElement {
               ${repeat(
                 group.sections,
                 (section) => section.course?.id ?? "",
-                (section) =>
-                  html`<section
+                (section) => {
+                  const place = JSON.stringify([group.key, section.course?.id]);
+                  const rows = tableDraftPortionRows({
+                    store,
+                    section: section.indexes,
+                    place,
+                    openPortions: this.#openPortions,
+                    selecting: this.#selecting.active,
+                    selected: this.#selected,
+                    tickOff: this.#tickOff(store),
+                    canToggle: () =>
+                      !this.busy && scope === this.#draftArrangementScope() && api === this.api,
+                    payFirst: this.tablePayFirst,
+                    canEdit: (line) => this.#canEditDraftLine(store, line),
+                    marked: (line) => this.#draftAllergyGuest(line) !== undefined,
+                    mustShow: (line) =>
+                      (line.makeAt === undefined && this.#routingRows.has(line)) ||
+                      this.#openRow.line(store) === line,
+                    dragging: (line) =>
+                      this.#drag.dragging && this.#drag.press?.chosen.includes(line) === true,
+                    line: (line, index, portion) =>
+                      this.#draftLine(store, line, index, place, portion),
+                    tick: (lines) => this.#selecting.tick(lines, true),
+                    tickControl: (line, index, ticked, toggle) =>
+                      this.#draftTick(line, index, ticked, undefined, store, toggle),
+                    update: () => this.requestUpdate(),
+                  });
+                  return html`<section
                     class="draft-section"
                     data-draft-section=${section.course?.id ?? ""}
                   >
@@ -3892,12 +3915,14 @@ export class TillTableOrderScreen extends LitElement {
                       .store=${store}
                       .revealAdded=${this.wide || this.view === "order"}
                       @reveal-added=${this.#sizeDockBeforeReveal}
-                      .lineIndexes=${section.indexes}
+                      .lineIndexes=${rows.indexes}
+                      .draftPortionRows=${rows.portions}
                       .coursePrices=${this.#setMenuDisplay?.draft}
                     >
-                      ${section.indexes.map((index) => this.#draftLine(store, store.lines[index]!, index))}
+                      ${rows.controls}
                     </till-basket>
-                  </section>`,
+                  </section>`;
+                },
               )}
             </div>
           </section>`;
@@ -3911,6 +3936,8 @@ export class TillTableOrderScreen extends LitElement {
     store: WorkingOrderStore,
     line: OrderLine,
     index: number,
+    place: string,
+    portion = false,
   ): TemplateResult | typeof nothing {
     const scope = this.#draftArrangementScope();
     const api = this.api;
@@ -3919,8 +3946,8 @@ export class TillTableOrderScreen extends LitElement {
       !this.busy &&
       scope === this.#draftArrangementScope() &&
       api === this.api;
-    const selected = this.#selected.has(line);
     const isFlagged = flagged(line);
+    const singlePortion = portion && line.noMerge === true && Number(line.quantity) === 1;
     const tools = [
       ...(isFlagged ? [this.#flagChoice(store, line, index)] : []),
       this.#draftRoutingWarning(store, line, index, true),
@@ -3930,57 +3957,37 @@ export class TillTableOrderScreen extends LitElement {
     const marked = mark === nothing ? nothing : html`<span slot=${`mark-${index}`}>${mark}</span>`;
     if (store.editsLocked) return marked;
     const selecting = this.#selecting.active;
-    const family = store.splitFamily(line) ?? [];
-    return html`${draftFamilyHeader(
-        store,
-        line,
-        index,
-        current,
-        () => this.#foldDraftFamily(store, line),
-        selecting
-          ? {
-              ticked: family.every((member) => this.#selected.has(member)),
-              disabled: this.#tickOff(store),
-              toggle: () => {
-                if (!this.#tickOff(store)) this.#selecting.toggle(family);
-              },
-            }
-          : undefined,
-      )}
-      ${this.tablePayFirst || selecting ? nothing : draftGrip(index)}
-      <button
-        slot=${`grip-${index}`}
-        type="button"
-        class="draft-row-select"
-        ?data-until-focused=${!selecting && !this.tablePayFirst}
-        ?data-wide-tap=${!selecting && this.tablePayFirst}
-        data-draft-select=${index}
-        role="checkbox"
-        aria-label=${draftSelectLabel(line, guest)}
-        @contextmenu=${preventTouchContextMenu}
-        aria-checked=${selected}
-        ?disabled=${this.#tickOff(store)}
-        @click=${() => {
-          if (!this.#tickOff(store)) this.#toggleSelected(line);
-        }}
-      >
-        ${draftSelectBox(selected)}
-      </button>
-      ${marked}
-      ${selecting ? nothing : draftSplitArrow(line, index, current, () => this.#splitDraftLine(store, line))}
-      ${this.#openRow.controls(store, line, index, {
+    return html`${this.tablePayFirst || selecting ? nothing : draftGrip(index)}
+    ${this.#draftTick(line, index, this.#selected.has(line), guest, store, () => this.#selecting.tick([line]))}
+    ${marked}
+    ${
+      selecting
+        ? nothing
+        : draftSplitArrow(line, index, current, () => {
+            this.#openPortions.set(line, place);
+            splitDraftLine(store, line);
+          })
+    }
+    ${this.#openRow.controls(
+      store,
+      line,
+      index,
+      {
         allowed: this.#canEditDraftLine(store, line),
+        binWithoutStepper: singlePortion,
         run: () => void this.#removeDraftLines(store, [line]),
-      })}
-      ${
-        tools.length === 0
-          ? nothing
-          : html`<div slot=${`detail-${index}`} class="draft-line-tools" data-draft-line-details>
-              ${tools}
-            </div>`
-      }
-      ${isFlagged ? html`<span slot=${`after-${index}`} data-flag-warning aria-hidden="true">⚠</span>` : nothing}
-      ${this.#draftRoutingWarning(store, line, index)}`;
+      },
+      singlePortion,
+    )}
+    ${
+      tools.length === 0
+        ? nothing
+        : html`<div slot=${`detail-${index}`} class="draft-line-tools" data-draft-line-details>
+            ${tools}
+          </div>`
+    }
+    ${isFlagged ? html`<span slot=${`after-${index}`} data-flag-warning aria-hidden="true">⚠</span>` : nothing}
+    ${this.#draftRoutingWarning(store, line, index)}`;
   }
 
   #draftRoutingWarning(
@@ -4039,17 +4046,33 @@ export class TillTableOrderScreen extends LitElement {
     return store.editsLocked || store.sending || this.groupCommandBusy;
   }
 
-  #draftActionable(store: WorkingOrderStore): boolean {
-    return this.isConnected && store === this.#draftStore && !this.groupCommandBusy;
-  }
-
-  #splitDraftLine(store: WorkingOrderStore, line: OrderLine): void {
-    if (this.#draftActionable(store)) splitDraftLine(store, line);
-  }
-
-  #foldDraftFamily(store: WorkingOrderStore, line: OrderLine): void {
-    if (this.#draftActionable(store) && foldDraftFamily(store, line, this.#selected))
-      this.requestUpdate();
+  #draftTick(
+    line: OrderLine,
+    index: number,
+    selected: boolean,
+    guest: string | undefined,
+    store: WorkingOrderStore,
+    toggle: () => void,
+  ): TemplateResult {
+    const selecting = this.#selecting.active;
+    return html`<button
+      slot=${`grip-${index}`}
+      type="button"
+      class="draft-row-select"
+      ?data-until-focused=${!selecting && !this.tablePayFirst}
+      ?data-wide-tap=${!selecting && this.tablePayFirst}
+      data-draft-select=${index}
+      role="checkbox"
+      aria-label=${draftSelectLabel(line, guest)}
+      @contextmenu=${preventTouchContextMenu}
+      aria-checked=${selected}
+      ?disabled=${this.#tickOff(store)}
+      @click=${() => {
+        if (!this.#tickOff(store)) toggle();
+      }}
+    >
+      ${draftSelectBox(selected)}
+    </button>`;
   }
 
   #flagChoice(store: WorkingOrderStore, line: OrderLine, index: number): TemplateResult {

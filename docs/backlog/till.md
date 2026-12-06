@@ -2065,7 +2065,8 @@ While you're working, More shows when your shift started, with the clock actions
 The table order has its own Floor button and shows the table name above the guests and party
 name. The table name opens the shared action sheet with Finish table at the end.
 The order shows the allergy warning only for recorded allergies. Select unsent dishes individually
-or by course to remove them.
+or by course to remove them. Unfold a new dish to edit its portions individually. Fold it to move
+the whole group. Identical portions regroup when you move them back into the same course.
 Hold a table in Map or List and release to see its summary and jobs, open its order or seat a
 party.
 Choose a colour for deliveries on their way. A delivery-only table has no colour of its own: strong

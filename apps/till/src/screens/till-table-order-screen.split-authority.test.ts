@@ -84,6 +84,12 @@ for (const kind of ["split", "fold"] as const) {
       control.click();
       expect(draft.lines).toEqual(before);
       expect(draft.lines.every((line, index) => line === identities[index])).toBe(true);
+      if (kind === "fold") {
+        await el.updateComplete;
+        expect(
+          el.shadowRoot!.querySelector("[data-fold-draft-family]")?.getAttribute("aria-expanded"),
+        ).toBe("true");
+      }
     },
   );
 
@@ -92,9 +98,13 @@ for (const kind of ["split", "fold"] as const) {
     el.billEdit = { draftRevision: 3, draftId: "draft", editorVersion: 2, billId: "wo-4" };
     control.click();
 
-    expect(draft.lines.map((row) => row.quantity)).toEqual(
-      kind === "split" ? ["1", "1", "1"] : ["3"],
-    );
+    expect(draft.lines.map((row) => row.quantity)).toEqual(["1", "1", "1"]);
+    if (kind === "fold") {
+      await el.updateComplete;
+      expect(
+        el.shadowRoot!.querySelector("[data-fold-draft-family]")?.getAttribute("aria-expanded"),
+      ).toBe("false");
+    }
     expect(draft.total).toBe("9.00");
   });
 

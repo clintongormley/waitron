@@ -118,6 +118,7 @@ see [Primitives](design-system.md#primitives).
 - Use `qrSvg` for an inline code, `qrPngDataUrl` for an image or download, and `qrModules` when you need to draw the squares yourself. ESLint's import rule blocks static imports of the encoder packages outside the shared module. [Source](../../packages/shared/src/qr.ts)
 - Use `renderBoxLabel`, `boxLabelAddress` and `drawBoxLabelQr` to show the case label for a box's emergency switch page. [Source](../../packages/ui/src/box-label.ts)
 - `wt-drag-copy.ts` shares the tilted copy, dashed empty slot and drop line styles. The copy sits under the pointer in lists and below it in trees, zones and shortcut tiles. Shortcut tiles use the whole-tile paint and full-size gap. In the till, a new dish stays within the basket as it follows the pointer vertically, and a sent group’s copy shows its title below the pointer. [Source](../../packages/ui/src/components/wt-drag-copy.ts)
+- The till's new and sent portion rows share the indent, page background and open-row inset from `row-text.ts`. The newest draft portion keeps its highlight. Table and Counter share `draftFamilyHeader` for the group row. [Source](../../apps/till/src/widgets/draft-portions.ts)
 - `DocumentPrinterForm` manages a document's printer choice, submission and recovery. [Source](../../packages/ui/src/document-printer-form.ts)
 - Use `Gestures` for pointer gestures such as drag and long press. Try dragging a table on the upper floor preview.
   Use `startHoldTimer` and `reachedDragThreshold` for a picker with its own selection rules, as the Calendar does.

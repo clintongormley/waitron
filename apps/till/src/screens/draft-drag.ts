@@ -19,6 +19,8 @@ import { CourseHeadingDragPaint } from "../widgets/course-heading-drag-paint.js"
 import { scrollAreaOf } from "../widgets/row-text.js";
 import { DraftLift } from "./draft-lift.js";
 
+import { familyLines } from "../widgets/draft-portions.js";
+
 /** What the drag reads from the order screen. */
 export interface DraftDragScreen {
   store(): WorkingOrderStore | null;
@@ -147,7 +149,9 @@ export class DraftDrag implements ReactiveController {
     if (line === undefined) return;
     const chosen = this.#screen.selected(line)
       ? store.lines.filter((candidate) => this.#screen.selected(candidate))
-      : [line];
+      : control.hasAttribute("data-draft-family-members")
+        ? familyLines(store, control)
+        : [line];
     this.#press = {
       store,
       lines: [...store.lines],
@@ -256,10 +260,11 @@ export class DraftDrag implements ReactiveController {
   #begin(at: { x: number; y: number }): void {
     const press = this.#press!;
     this.#suppressClick = true;
-    const row = [...this.#host.renderRoot.querySelectorAll<TillBasket>("till-basket")]
-      .find((basket) => basket.lineIndexes?.includes(press.index))
-      ?.shadowRoot?.querySelector(`[data-draft-row="${press.index}"]`)
-      ?.closest(".entry");
+    const row =
+      [...this.#host.renderRoot.querySelectorAll<TillBasket>("till-basket")]
+        .find((basket) => basket.lineIndexes?.includes(press.index))
+        ?.shadowRoot?.querySelector(`[data-draft-row="${press.index}"]`)
+        ?.closest(".entry") ?? press.control.closest(".draft-family-controls");
     if (row && press.course === undefined) this.#lift.show(this.#host.renderRoot, row, at);
     holdPageCursor();
     this.#cursorHeld = true;

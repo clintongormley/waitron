@@ -383,10 +383,10 @@ it("an unfolded dish's own row, where a hold starts selecting, opens no touch me
         pointerType: "touch",
       }),
     );
-  for (const form of [".draft-family-header", ".draft-family-row"]) {
-    if (form === ".draft-family-row") await holdRow(el, 0);
+  for (const selecting of [false, true]) {
+    if (selecting) await holdRow(el, 0);
     const family = q(el, "[data-fold-draft-family]");
-    expect(family.matches(form)).toBe(true);
+    expect(family.matches(".draft-family-toggle")).toBe(!selecting);
     expect(touchMenu(family)).toBe(true);
     const style = getComputedStyle(family);
     expect(style.userSelect).toBe("none");
@@ -447,7 +447,7 @@ it("at 390×844 an unfolded dish's own row is a plain row while selecting: its b
   expect(familyBox.left).toBe(plainBox.left);
   for (const single of [1, 2, 3])
     expect(box(el, single).querySelector(".draft-select-box")!.getBoundingClientRect().left).toBe(
-      plainBox.left,
+      plainBox.left + 24,
     );
   const row = family.getBoundingClientRect();
   const plain = entry(el, 0).getBoundingClientRect();

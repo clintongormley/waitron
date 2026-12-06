@@ -329,6 +329,8 @@ Drag is never the only way:
 2. **+ New course at rest** is a drop target only, as `af` 1 and `bi` 3 draw it. Recommend as drawn.
 3. **A moved portion** keeps its `noMerge` and stays its own row. An unfolded dish's header has no
    grip: fold it to drag all of them. Recommend yes.
+   The owner's 1 December regrouping decision supersedes the display rule. See
+   [PR 7b](2026-12-06-e-till-order-7b-unfold-portions.md).
 4. **Undo's colour.** `bi` 3 uses the other theme's teal, which has no token. Recommend bold surface
    colour.
 5. **The bin icon** is `menu-delete`, as the opened row's bin, against §14's `delete`. Recommend

@@ -7917,6 +7917,15 @@ During a course drag, a tilted copy of the title follows the pointer. The headin
 box and its dishes stay visible. A dashed blue line marks the landing gap. Release to move the
 course and its dishes together with their current timing, or press Escape to cancel.
 
+**Unfolding new portions.** Tap the row's chevron to see each portion below a group row with the
+dish's count and total. The group row has a raised teal chevron while open. Its portions use the
+same 24 px indent and page background as sent portions. A portion opens its own Options, Note and
+bin. A folded mixed group lists the count for each set of choices and sums the prices of its
+portions. At a table, folding changes what you see and preserves the saved portion lines. Matching
+portions group within the same course and release group when you move them back or reopen a draft.
+A folded group's tick or grip acts on all its portions. At the Counter, folding identical
+portions uses the existing saved-order fold and a mixed group folds on screen.
+
 **Selecting new rows** (`apps/till/src/screens/draft-selecting.ts`, the ticks in
 `apps/till/src/state/order-selection.ts`). On a table's order, Space on a new row's focused box, or a
 500 ms hold on a new row's button or on an unfolded dish's own row, ticks it and starts selecting, a

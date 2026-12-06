@@ -129,12 +129,13 @@ export class OpenDraftRow implements ReactiveController {
     line: OrderLine,
     index: number,
     remove?: { allowed: boolean; binWithoutStepper?: boolean; run: () => void },
+    portion = false,
   ): TemplateResult | typeof nothing {
     if (this.line(store) !== line) return nothing;
     const name = lineProductName(line.product);
     const count = Number(line.quantity);
     // A weighed dish's amount and a set-menu dish's count are changed in its details.
-    const stepped = soldByTheUnit(line.product) && line.setMenuId === undefined;
+    const stepped = !portion && soldByTheUnit(line.product) && line.setMenuId === undefined;
     const addable =
       store.canSelectProduct?.(line.product) !== false &&
       !line.notOfferedExtras?.some((extra) => extra.listId !== null && extra.productId !== null);

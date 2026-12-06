@@ -37,6 +37,9 @@ describe.each(["en", "es"] as const)("Split quantity %s", (locale) => {
       expect(control.assignedSlot?.name).toBe("end-0");
       const box = control.getBoundingClientRect();
       const entry = control.assignedSlot!.parentElement!.getBoundingClientRect();
+      const lastAddedBackground = getComputedStyle(
+        control.assignedSlot!.parentElement!,
+      ).backgroundColor;
       expect(box.width).toBeGreaterThanOrEqual(44);
       expect(box.height).toBeGreaterThan(44);
       expect(box.height).toBeCloseTo(entry.height, 0);
@@ -74,11 +77,21 @@ describe.each(["en", "es"] as const)("Split quantity %s", (locale) => {
       expect(pane.querySelectorAll("[data-split-draft-line]")).toHaveLength(0);
       const header = pane.querySelector<HTMLButtonElement>("[data-fold-draft-family]")!;
       expect(header.checkVisibility()).toBe(true);
-      expect(header.assignedSlot?.name).toBe("before-0");
+      const assigned = header.closest(".draft-family-controls")!.assignedSlot!;
+      expect(assigned.name).toBe("before-0");
       expect(header.getAttribute("aria-expanded")).toBe("true");
-      expect(header.textContent!.replace(/\s+/g, " ").trim()).toBe("Beer ×3 ⌃");
+      expect(header.querySelector(".row-qty")?.textContent?.trim()).toBe("3");
+      expect(header.querySelector(".row-name")?.textContent?.trim()).toBe("Beer");
+      expect(header.querySelector(".row-price")?.textContent?.trim()).toMatch(/9[.,]00/);
       const headerBox = header.getBoundingClientRect();
-      const firstRow = header.assignedSlot!.nextElementSibling!.getBoundingClientRect();
+      const firstPortion = assigned.nextElementSibling as HTMLElement;
+      const firstRow = firstPortion.getBoundingClientRect();
+      expect(firstPortion.hasAttribute("data-draft-portion")).toBe(true);
+      expect(getComputedStyle(firstPortion).paddingInlineStart).toBe("24px");
+      expect(getComputedStyle(assigned.assignedElements()[0]!).borderBlockEndWidth).toBe("1px");
+      expect(assigned.assignedElements()[0]!.getBoundingClientRect().height).toBeGreaterThanOrEqual(
+        56,
+      );
       expect(headerBox.height).toBeGreaterThanOrEqual(44);
       expect(headerBox.bottom).toBeLessThanOrEqual(firstRow.top);
       expect(headerBox.left).toBeGreaterThanOrEqual(0);
@@ -100,14 +113,29 @@ describe.each(["en", "es"] as const)("Split quantity %s", (locale) => {
       el.busy = false;
       await el.updateComplete;
       expect(header.disabled).toBe(false);
-      await userEvent.click(header);
+      header.focus();
+      await userEvent.keyboard(" ");
       await el.updateComplete;
+      await basket.updateComplete;
+      expect(header.getAttribute("aria-expanded")).toBe("false");
+      expect(header.matches(":focus")).toBe(true);
       expect(draft.lines.map((line) => [line.quantity, line.note])).toEqual([
-        ["3", "No ice, please"],
+        ["1", "No ice, please"],
+        ["1", "No ice, please"],
+        ["1", "No ice, please"],
       ]);
-      expect(pane.querySelector("[data-fold-draft-family]")).toBeNull();
-      expect(pane.querySelector("[data-split-draft-line]")).not.toBeNull();
+      expect(basket.shadowRoot!.querySelector("[data-draft-portion]")).toBeNull();
       await expectNoA11yViolations(host);
+      await page.screenshot({
+        element: pane,
+        path: `__screenshots__/order-7b-folded-${locale}-${theme}-${width}.png`,
+      });
+      await userEvent.click(header);
+      draft.addMerging(beer, "1", { note: "No ice, please" });
+      await el.updateComplete;
+      await basket.updateComplete;
+      const newest = basket.shadowRoot!.querySelector("[data-draft-portion][data-last-added]")!;
+      expect(getComputedStyle(newest).backgroundColor).toBe(lastAddedBackground);
     });
   });
 });

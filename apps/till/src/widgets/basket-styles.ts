@@ -2,7 +2,7 @@ import { css, unsafeCSS } from "lit";
 import { baseStyles } from "@waitron/ui";
 import { billNoteMenuStyles } from "./bill-note-menu.js";
 import { LANDSCAPE_PHONE } from "./chooser-styles.js";
-import { dietBadgeStyles } from "./diet-badges.js";
+import { allergenChipStyles, dietBadgeStyles } from "./diet-badges.js";
 import { draftRowStyles, notOfferedBadgeStyles } from "./draft-row.js";
 import { lineExtrasEditorStyles } from "./line-extras-editor.js";
 import { nutritionIconStyles } from "./nutrition-icons.js";
@@ -359,12 +359,7 @@ export const basketStyles = [
       border-inline-start: var(--wt-space-1) solid var(--wt-color-warning);
     }
 
-    .allergen-chip {
-      display: inline-block;
-      padding: 0 var(--wt-space-2);
-      border: 1px solid var(--wt-color-border);
-      border-radius: var(--wt-radius-full, 999px);
-    }
+    ${allergenChipStyles}
 
     /* A selected extra's OWN allergens/diet, indented under its option
        row, its own list beside the dish's own rows below. The chip/badge look comes from

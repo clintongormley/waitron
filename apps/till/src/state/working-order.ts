@@ -604,8 +604,12 @@ export class WorkingOrderStore {
     this.#changedLines();
   }
 
+  portionsOf(line: OrderLine): readonly OrderLine[] | undefined {
+    return this.#splitFamilies.get(line);
+  }
+
   splitFamily(line: OrderLine): readonly OrderLine[] | undefined {
-    const family = this.#splitFamilies.get(line);
+    const family = this.portionsOf(line);
     if (family === undefined) return undefined;
     const mergeable = { ...line };
     delete mergeable.noMerge;

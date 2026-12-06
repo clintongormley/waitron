@@ -3,6 +3,7 @@ import { type LitElement, type ReactiveController, css } from "lit";
 import type { OrderSelection } from "../state/order-selection.js";
 import type { OrderLine, WorkingOrderStore } from "../state/working-order.js";
 import type { TillBasket } from "../widgets/basket.js";
+import { familyLines } from "../widgets/draft-portions.js";
 import type { DraftRowTap } from "../widgets/draft-row.js";
 import { GRIP_WIDTH } from "../widgets/row-text.js";
 
@@ -106,14 +107,15 @@ export class DraftSelecting implements ReactiveController {
     if (line === undefined) return;
     this.#press = {
       store,
-      lines: family === null ? [line] : (store.splitFamily(line) ?? [line]),
+      lines: family === null ? [line] : familyLines(store, control),
     };
   };
 
   /** A row's tick box: at rest it starts selecting with those lines, as a hold does. */
-  tick(lines: readonly OrderLine[]): void {
+  tick(lines: readonly OrderLine[], focusFamily = false): void {
     const store = this.#screen.store();
     if (this.#active || store === null || !this.#start(store, lines)) this.toggle(lines);
+    else if (focusFamily) void this.#focusRow(store, lines[0]!, true);
   }
 
   #holdStart(): void {
@@ -177,14 +179,16 @@ export class DraftSelecting implements ReactiveController {
     if (store !== null && first !== undefined) void this.#focusRow(store, first);
   };
 
-  async #focusRow(store: WorkingOrderStore, line: OrderLine): Promise<void> {
+  async #focusRow(store: WorkingOrderStore, line: OrderLine, familyFirst = false): Promise<void> {
     await this.#host.updateComplete;
     const index = store.lines.indexOf(line);
     const basket = [...this.#host.renderRoot.querySelectorAll<TillBasket>("till-basket")].find(
       (candidate) => candidate.lineIndexes?.includes(index),
     );
     await basket?.updateComplete;
-    basket?.shadowRoot?.querySelector<HTMLElement>(`[${ROW}="${index}"]`)?.focus();
+    const row = basket?.shadowRoot?.querySelector<HTMLElement>(`[${ROW}="${index}"]`);
+    const family = basket?.querySelector<HTMLElement>(`[${FAMILY}="${index}"]`);
+    (familyFirst ? (family ?? row) : (row ?? family))?.focus();
   }
 }
 

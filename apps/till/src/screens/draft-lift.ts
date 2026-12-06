@@ -71,7 +71,7 @@ export class DraftLift {
     const grip = document.createElement("wt-icon");
     grip.setAttribute("name", "column-grip");
     grip.setAttribute("size", "lg");
-    copy.querySelector(".draft-row-grip")!.append(grip);
+    copy.querySelector(".draft-row-grip")?.append(grip);
     lines.append(copy);
     root.append(lines);
     // The basket's styles make the lift their size container too, so it takes the basket's width
@@ -82,7 +82,7 @@ export class DraftLift {
     // Clears half a one-line course heading and the copy's tilt.
     this.#below = Number.parseFloat(tokens.getPropertyValue("--wt-space-6"));
     this.#aboveBin = inset;
-    const basket = basketRoot.host;
+    const basket = row.closest("till-basket") ?? basketRoot.host;
     const content = basket.getBoundingClientRect();
     const edges = getComputedStyle(basket);
     const left = Number.parseFloat(edges.borderLeftWidth) + Number.parseFloat(edges.paddingLeft);

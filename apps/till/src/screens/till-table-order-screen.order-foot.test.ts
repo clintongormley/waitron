@@ -34,7 +34,7 @@ import {
 beforeEach(() => setLocale("en"));
 afterEach(cleanupWidgets);
 
-const dishes = Array.from({ length: 20 }, (_, n) => ({
+const dishes = Array.from({ length: 40 }, (_, n) => ({
   ...beer,
   id: `dish-${n}`,
   menuItemId: `offer-dish-${n}`,
@@ -413,11 +413,7 @@ describe("the selection foot shows only with a ticked new dish", () => {
 
 describe("the dock stays at the window's bottom", () => {
   const one = [{ product: beer, quantity: "1" }];
-  const long = [...dishes, ...dishes].map((product) => ({
-    product,
-    quantity: "1",
-    noMerge: true as const,
-  }));
+  const long = dishes.map((product) => ({ product, quantity: "1" }));
 
   /** Scrolled to the order's top and its end, the dock's bottom is the window's. Side by side the
    * order scrolls in its own pane and the window does not scroll. */

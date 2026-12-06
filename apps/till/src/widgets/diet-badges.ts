@@ -100,6 +100,15 @@ export function dietBadges(
   </span>`;
 }
 
+export const allergenChipStyles = css`
+  .allergen-chip {
+    display: inline-block;
+    padding: 0 var(--wt-space-2);
+    border: 1px solid var(--wt-color-border);
+    border-radius: var(--wt-radius-full, 999px);
+  }
+`;
+
 /** Shared into each host's `static styles`: a Lit template function cannot carry styles across shadow
  * boundaries. */
 export const dietBadgeStyles = css`

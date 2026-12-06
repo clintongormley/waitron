@@ -333,6 +333,35 @@ describe("DraftSync: saving", () => {
     ]);
   });
 
+  it("retains the IDs and places of split portions through moves, saves and a fresh read", async () => {
+    const draft = sync();
+    await draft.load();
+    draft.store.addProduct(beer, "3");
+    draft.store.splitLine(0);
+    expect(await draft.flush()).toBe("saved");
+    const ids = draft.store.lines.map((line) => line.draftLineId);
+    expect(new Set(ids).size).toBe(3);
+    draft.store.setLinePlaces([1], { kind: "new", slot: 1 });
+    expect(await draft.flush()).toBe("saved");
+    const reread = sync();
+    await reread.load();
+    expect(reread.store.lines.map((line) => line.draftLineId)).toEqual(ids);
+    expect(
+      server.drafts[0]!.lines.map(({ id, slot, quantity, noMerge }) => [
+        id,
+        slot,
+        Number(quantity),
+        noMerge,
+      ]),
+    ).toEqual([
+      [ids[0], 0, 1, true],
+      [ids[1], 1, 1, true],
+      [ids[2], 0, 1, true],
+    ]);
+    draft.drop();
+    reread.drop();
+  });
+
   it("attaches an answering save's IDs to the same lines after an in-flight edit", async () => {
     let answer!: () => void;
     server.saveDraft.mockImplementationOnce(async (partyId, save) => {
