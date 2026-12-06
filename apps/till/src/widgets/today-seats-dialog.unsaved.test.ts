@@ -5,7 +5,7 @@ import { LeaveController } from "@waitron/ui";
 import { cleanupWidgets, mountWidget } from "./test-helpers.js";
 import { setLocale, t } from "../i18n/t.js";
 import "./today-seats-dialog.js";
-import { countButton, countShown, stepCountTo } from "./count-row.test-helpers.js";
+import { countButton, countShown, countStepper, stepCountTo } from "./count-row.test-helpers.js";
 import type { TillTodaySeatsDialog, TodaySeatsDetail } from "./today-seats-dialog.js";
 
 class TodaySeatsLeaveApp extends LitElement {
@@ -137,6 +137,8 @@ it("retained departed controls cannot confirm, cancel or replace the number", as
   await form.updateComplete;
   await row.updateComplete;
   expect(row.value).toBe(9);
+  await countStepper(row).updateComplete;
+  expect(countShown(row)).toBe("9");
   expect(unload()).toBe(true);
 });
 
