@@ -160,22 +160,48 @@ export interface DeviceProof {
 }
 
 /**
+ * The device the chooser header names: `undefined` without the header, `null` when the server's
+ * chooser is off or the header is not a UUID.
+ */
+export function chosenDeviceId(deps: DeviceAuthDeps, c: Context): string | null | undefined {
+  const override = c.req.header(DEV_DEVICE_HEADER);
+  if (override === undefined) return undefined;
+  return (deps.deviceChooserEnabled ?? deps.devMode === true) && isUuid(override) ? override : null;
+}
+
+/**
+ * A device row the caller has just read in this request, with `devices.active` as read: a passive
+ * proof of that device checks the header or the cookie's token against it instead of reading the
+ * device again.
+ */
+export interface KnownDeviceRow extends Omit<DeviceBinding, "capabilities"> {
+  capabilities: unknown;
+  active: boolean;
+  tokenHash: string;
+  lastSeenAt: string | null;
+}
+
+/**
  * Reads and authenticates the request's device, returning its {@link DeviceProof} or `null` at
  * EVERY miss — a missing or malformed cookie, an unknown or revoked device, or a token that does
  * not match. The id selects the row and the token validates it. A read that matches writes the
  * `last_seen_at` sighting only when one is due and the read is not passive; that sequence is
- * {@link signInWithToken}'s, which {@link readDevDevice} repeats for the dev header.
+ * {@link signInWithToken}'s, which {@link readDevDevice} repeats for the dev header. `read` is used
+ * only by a passive proof, which writes nothing and so never reads the row again under the lock.
  */
 async function readDeviceProof(
   deps: DeviceAuthDeps,
   c: Context,
-  options: { passive?: boolean } = {},
+  options: { passive?: boolean; read?: KnownDeviceRow } = {},
 ): Promise<DeviceProof | null> {
+  const read = options.passive === true ? options.read : undefined;
   // The dev header WINS over the cookie and does not fall back to it: an override naming a bad
   // device is a clean miss, not a silent switch to the cookie's identity.
-  const override = c.req.header(DEV_DEVICE_HEADER);
+  const override = chosenDeviceId(deps, c);
   if (override !== undefined) {
-    if (!(deps.deviceChooserEnabled ?? deps.devMode === true) || !isUuid(override)) return null;
+    if (override === null) return null;
+    if (read?.deviceId === override)
+      return read.active ? { device: toDeviceBinding(override, read), tokenHash: null } : null;
     const device = await readDevDevice(deps.db, override, options);
     return device === null ? null : { device, tokenHash: null };
   }
@@ -185,6 +211,8 @@ async function readDeviceProof(
   const { id: deviceId, token } = parsed;
 
   const readRow = async (on: Database | Transaction) => {
+    // `active = true` is the revocation filter: a revoked device is simply not found.
+    if (read?.deviceId === deviceId) return read.active ? read : undefined;
     const [found] = await on
       .select({
         tokenHash: devices.tokenHash,
@@ -193,7 +221,6 @@ async function readDeviceProof(
       })
       .from(devices)
       .innerJoin(deviceProfiles, deviceProfileJoin)
-      // `active = true` is the revocation filter: a revoked device is simply not found.
       .where(and(eq(devices.id, deviceId), eq(devices.active, true)));
     return found;
   };
@@ -287,7 +314,7 @@ export async function requireDevice(deps: DeviceAuthDeps, c: Context): Promise<D
 export async function requireDeviceProof(
   deps: DeviceAuthDeps,
   c: Context,
-  options: { passive?: boolean } = {},
+  options: { passive?: boolean; read?: KnownDeviceRow } = {},
 ): Promise<DeviceProof> {
   const proof = await readDeviceProof(deps, c, options);
   if (proof === null) throw new AppError("device.unauthorized", {});
