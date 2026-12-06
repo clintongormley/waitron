@@ -112,6 +112,42 @@ describe("lateSendRefusalOf", () => {
     expect(lateSendRefusalOf({ code: "menu_period.ended", status: 409 })).toBeUndefined();
   });
 
+  const kitchen = {
+    stationId: "st-kitchen",
+    name: "Kitchen",
+    stoppedAt: "2026-12-06T14:45:00.000Z",
+    menuItemIds: ["toast-breakfast"],
+  };
+  const unmade = { stationId: null, name: "Breakfast", stoppedAt: null, menuItemIds: ["jam"] };
+  const withStations = (stations: unknown) => ({
+    code: "menu_period.ended",
+    status: 409,
+    menus,
+    menuItemIds: ["toast-breakfast", "jam"],
+    needsManager: false,
+    stations,
+  });
+
+  it("reads the stations the refusal asks, each with its stop and its dishes", () => {
+    expect(lateSendRefusalOf(withStations([kitchen, unmade]))).toEqual({
+      menus,
+      menuItemIds: ["toast-breakfast", "jam"],
+      stations: [kitchen, unmade],
+    });
+  });
+
+  it.each([
+    ["not a list", "Kitchen"],
+    ["a station without a name", [{ ...kitchen, name: 7 }]],
+    ["a stop that is not text", [{ ...kitchen, stoppedAt: 1 }]],
+    ["dishes that are not text", [{ ...kitchen, menuItemIds: [1] }]],
+  ])("reads the refusal without its stations when they are %s", (_case, stations) => {
+    expect(lateSendRefusalOf(withStations(stations))).toEqual({
+      menus,
+      menuItemIds: ["toast-breakfast", "jam"],
+    });
+  });
+
   it("reads the stored lines a Place's refusal names", () => {
     const error = {
       code: "menu_period.ended",
@@ -211,6 +247,16 @@ describe("lateSendAsked", () => {
     expect(asked?.listed[0]).toBe(toastLine);
   });
 
+  it("carries the refusal's stations beside its lines", () => {
+    const stations = [
+      { stationId: "st-bar", name: "Bar", stoppedAt: null, menuItemIds: ["toast-breakfast"] },
+    ];
+    const asked = lateSendAsked({ ...ended(["toast-breakfast"]), stations }, [
+      line("toast-breakfast"),
+    ]);
+    expect(asked?.stations).toEqual(stations);
+  });
+
   it("lists a stored line the request adds extras to, and not a stored line it leaves alone", () => {
     const changed = line("toast-breakfast", { workingOrderLineId: "wol-1" });
     const untouched = line("toast-breakfast", { workingOrderLineId: "wol-2" });
@@ -245,6 +291,18 @@ describe("storedLateSendAsked", () => {
     menuItemIds: ["toast-breakfast"],
     ...(workingOrderLineIds === undefined ? {} : { workingOrderLineIds }),
     needsManager: false,
+  });
+
+  it("carries the refusal's stations beside the stored lines", () => {
+    const stations = [
+      { stationId: "st-bar", name: "Bar", stoppedAt: null, menuItemIds: ["toast-breakfast"] },
+    ];
+    const stored = line("toast-breakfast", { workingOrderLineId: "wol-1" });
+    expect(storedLateSendAsked({ ...placeRefused(["wol-1"]), stations }, [stored])).toEqual({
+      listed: [stored],
+      periods: menus,
+      stations,
+    });
   });
 
   it("lists the stored lines the refusal names by id, in the basket's order", () => {
@@ -333,6 +391,8 @@ describe("endedPeriodOf with the last orders read", () => {
       menuId: "lunch",
       periodName: "Lunch",
       station: "Kitchen",
+      stationId: "st-kitchen",
+      stoppedAt: now - 5 * 60_000,
     });
     expect(marked("jam-breakfast")).toBeUndefined();
   });

@@ -6,7 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { userEvent } from "vitest/browser";
 import { cleanupWidgets, draftServer, mountWidget } from "./widgets/test-helpers.js";
 import { TillApp } from "./till-app.js";
-import { setLocale, t } from "./i18n/t.js";
+import { clockTime, fill, setLocale, t } from "./i18n/t.js";
 import { codeMessage } from "./i18n/codes.js";
 import type { TillLockScreen } from "./screens/till-lock-screen.js";
 import type { TillTableOrderScreen } from "./screens/till-table-order-screen.js";
@@ -318,8 +318,10 @@ let store: WorkingOrderStore;
 const windowOf = (el: TillApp) => el.shadowRoot!.querySelector("till-late-send-dialog");
 const windowDishes = (el: TillApp) =>
   [...windowOf(el)!.shadowRoot!.querySelectorAll("li")].map((li) => li.textContent?.trim());
-const buttonText = (el: TillApp, button: "data-late-remove" | "data-late-agreed") =>
-  windowOf(el)!.shadowRoot!.querySelector(`[${button}]`)!.textContent?.trim();
+const buttonText = (
+  el: TillApp,
+  button: "data-late-remove" | "data-late-rest" | "data-late-agreed",
+) => windowOf(el)!.shadowRoot!.querySelector(`[${button}]`)!.textContent?.trim();
 const names = () => store.lines.map((line) => line.product.name);
 const submissions = () => api.submitDraft!.mock.calls.map((call) => call[2] as DraftSubmission);
 
@@ -386,7 +388,10 @@ async function tick(el: TillApp, name: string): Promise<void> {
   await flush(el);
 }
 
-async function choose(el: TillApp, button: "data-late-remove" | "data-late-agreed"): Promise<void> {
+async function choose(
+  el: TillApp,
+  button: "data-late-remove" | "data-late-rest" | "data-late-agreed",
+): Promise<void> {
   windowOf(el)!.shadowRoot!.querySelector<HTMLElement>(`[${button}]`)!.click();
   await flush(el, 6);
 }
@@ -769,6 +774,99 @@ describe("a table's send from the refusal", () => {
       undefined,
       { menuIds: [BREAKFAST_MENU.id] },
     ]);
+  });
+});
+
+const KITCHEN_ID = "0193a5b4-0000-7000-8000-00000000000a";
+const KITCHEN_STOP = "2026-12-06T13:45:00.000Z";
+/** As BREAKFAST_ENDED, naming the station each refused dish asks. */
+function stationRefusal(items: string[]) {
+  return {
+    ...refusal([{ menuId: BREAKFAST_MENU.id, periodName: "Breakfast" }], items),
+    stations: [
+      { stationId: KITCHEN_ID, name: "Kitchen", stoppedAt: KITCHEN_STOP, menuItemIds: items },
+    ],
+  };
+}
+const OMELETTE_ASKS_KITCHEN = stationRefusal([offerId(BREAKFAST_MENU, "Omelette")]);
+const sentOffers = (submission: DraftSubmission) =>
+  drafts.sentGroups(submission).flatMap((group) => group.lines.map((line) => line.menuItemId));
+
+describe("a table's send asking a station", () => {
+  it("names the station and its stop, and Kitchen agreed sends the station with the menu", async () => {
+    const el = await breakfastTable({
+      submitDraft: vi.fn(drafts.submitDraft).mockRejectedValueOnce(OMELETTE_ASKS_KITCHEN),
+    });
+    await act(el, "send-all");
+
+    expect(heading(el)).toBe(
+      fill(t("late_send.station_closed_at"), {
+        station: "Kitchen",
+        time: clockTime(Date.parse(KITCHEN_STOP)),
+      }),
+    );
+    expect(buttonText(el, "data-late-agreed")).toBe("Kitchen agreed — send all");
+    await choose(el, "data-late-agreed");
+
+    expect(windowOf(el)).toBeNull();
+    expect(submissions().map((each) => each.lateSend)).toEqual([
+      undefined,
+      { menuIds: [BREAKFAST_MENU.id], stationIds: [KITCHEN_ID] },
+    ]);
+  });
+
+  it("keeps the station on the send a manager's PIN repeats", async () => {
+    const el = await breakfastTable({
+      submitDraft: vi
+        .fn(drafts.submitDraft)
+        .mockRejectedValueOnce(OMELETTE_ASKS_KITCHEN)
+        .mockRejectedValueOnce(MANAGER_NEEDED),
+      serviceDayAuthorizers: vi.fn().mockResolvedValue([MARTA]),
+    });
+    await act(el, "send-all");
+    await choose(el, "data-late-agreed");
+    await vi.waitFor(() => expect(approval(el)).not.toBeNull());
+
+    await authorize(el, "0123");
+
+    expect(submissions()[2]!.lateSend).toEqual({
+      menuIds: [BREAKFAST_MENU.id],
+      stationIds: [KITCHEN_ID],
+      override: { personId: MARTA.personId, pin: "0123" },
+    });
+  });
+
+  it("sends the Coffee alone on Send the rest and leaves the Omelette in the New order", async () => {
+    const el = await breakfastTable({
+      submitDraft: vi.fn(drafts.submitDraft).mockRejectedValueOnce(OMELETTE_ASKS_KITCHEN),
+    });
+    await act(el, "send-all");
+    expect(sentOffers(submissions()[0]!).sort()).toEqual([
+      offerId(BREAKFAST_MENU, "Coffee"),
+      offerId(BREAKFAST_MENU, "Omelette"),
+    ]);
+
+    await choose(el, "data-late-rest");
+
+    expect(windowOf(el)).toBeNull();
+    expect(submissions()).toHaveLength(2);
+    expect(submissions()[1]).not.toHaveProperty("lateSend");
+    expect(sentOffers(submissions()[1]!)).toEqual([offerId(BREAKFAST_MENU, "Coffee")]);
+    expect(names()).toEqual(["Omelette"]);
+  });
+
+  it("offers Send the rest only when the New order holds a dish that does not ask", async () => {
+    const el = await breakfastTable({
+      submitDraft: vi
+        .fn(drafts.submitDraft)
+        .mockRejectedValueOnce(
+          stationRefusal([offerId(BREAKFAST_MENU, "Omelette"), offerId(BREAKFAST_MENU, "Coffee")]),
+        ),
+    });
+    await act(el, "send-all");
+
+    expect(windowDishes(el).sort()).toEqual(["1× Coffee", "1× Omelette"]);
+    expect(windowOf(el)!.shadowRoot!.querySelector("[data-late-rest]")).toBeNull();
   });
 });
 
@@ -2599,7 +2697,7 @@ describe("counter place and park", () => {
       held: true,
     });
     await place(el);
-    expect(removeText(el)).toBe("Remove them");
+    expect(removeText(el)).toBe("Remove it");
     await choose(el, "data-late-remove");
 
     expect(storedLines(el)).toEqual([["Omelette", "wol-omelette"]]);
@@ -3202,7 +3300,32 @@ describe("a dish whose station has stopped taking orders", () => {
     const reopened = (await openTable()).store;
 
     expect(reopened.lines.map((line) => line.endedPeriod)).toEqual([
-      { menuId: LUNCH.id, periodName: "Lunch", station: "Kitchen" },
+      {
+        menuId: LUNCH.id,
+        periodName: "Lunch",
+        station: "Kitchen",
+        stationId: "st-kitchen",
+        stoppedAt: expect.any(Number),
+      },
+    ]);
+  });
+
+  it("asks Kitchen by name before the Send, and its agreement names the station", async () => {
+    const { el, openTable } = await withSteakStopped();
+    store = (await openTable()).store;
+    store.addProduct(menuOfferToTillProduct(offer(LUNCH, "Steak"), "v1"), "1");
+    const stoppedAt = store.lines[0]!.endedPeriod!.stoppedAt!;
+    await flush(el);
+
+    await act(el, "send-all");
+
+    expect(heading(el)).toBe(
+      fill(t("late_send.station_closed_at"), { station: "Kitchen", time: clockTime(stoppedAt) }),
+    );
+    expect(api.submitDraft).not.toHaveBeenCalled();
+    await choose(el, "data-late-agreed");
+    expect(submissions().map((each) => each.lateSend)).toEqual([
+      { menuIds: [LUNCH.id], stationIds: ["st-kitchen"] },
     ]);
   });
 

@@ -849,7 +849,9 @@ export class WorkingOrderStore {
       if (
         line.endedPeriod?.menuId === mark?.menuId &&
         line.endedPeriod?.periodName === mark?.periodName &&
-        line.endedPeriod?.station === mark?.station
+        line.endedPeriod?.station === mark?.station &&
+        line.endedPeriod?.stationId === mark?.stationId &&
+        line.endedPeriod?.stoppedAt === mark?.stoppedAt
       )
         return;
       changed = true;

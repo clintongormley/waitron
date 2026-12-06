@@ -1,9 +1,10 @@
-import { LitElement, css, html, nothing } from "lit";
+import { LitElement, css, html, nothing, unsafeCSS } from "lit";
 import type { ClosedZoneQuestion } from "../state/late-send.js";
 import { customElement, property } from "lit/decorators.js";
 import { trackDialog } from "./track-dialog.js";
 import { baseStyles, type WtDialog } from "@waitron/ui";
-import { currentLocale, t } from "../i18n/t.js";
+import { clockTime, currentLocale, fill, t } from "../i18n/t.js";
+import { PHONE_WIDTH } from "./chooser-styles.js";
 import { dishLine } from "./dish-format.js";
 
 export type LateSendPurpose = "send" | "save" | "extras" | "stored";
@@ -17,10 +18,22 @@ export interface LateSendDish {
   extras?: readonly string[];
 }
 
+/** A station that stopped taking orders and its dishes; `stationId` null: dishes no station makes,
+ * `name` being their period's. `stoppedAt`: the instant it stopped, in ms, when known. */
+export interface LateSendStation {
+  stationId: string | null;
+  name: string;
+  stoppedAt: number | null;
+  dishes: readonly LateSendDish[];
+}
+
+let sectionIds = 0;
+
 /**
- * Lists dishes whose period has ended and changes nothing itself: Remove them (Don't add them, for
- * extras; Don't send them, for stored dishes) sends `wt-late-send-removed`, Station agreed sends
- * `wt-late-send-agreed`, and dismissing it sends `wt-late-send-cancelled`.
+ * Lists dishes whose station stopped (or, without `stations`, whose period ended) and changes
+ * nothing itself: Remove (Don't add them, for extras; Don't send them, for stored dishes) sends
+ * `wt-late-send-removed`, Send the rest `wt-late-send-rest`, the agreement `wt-late-send-agreed`,
+ * and dismissing it `wt-late-send-cancelled`.
  */
 @customElement("till-late-send-dialog")
 export class TillLateSendDialog extends LitElement {
@@ -39,6 +52,26 @@ export class TillLateSendDialog extends LitElement {
       li {
         margin-bottom: var(--wt-space-1);
       }
+
+      h3 {
+        margin: 0 0 var(--wt-space-1);
+        font-size: var(--wt-font-size-md);
+      }
+
+      .actions {
+        flex: 1 1 auto;
+        display: flex;
+        flex-wrap: wrap;
+        justify-content: flex-end;
+        gap: var(--wt-space-2);
+      }
+
+      @media ${unsafeCSS(PHONE_WIDTH)} {
+        .actions {
+          flex-direction: column;
+          align-items: stretch;
+        }
+      }
     `,
   ];
 
@@ -48,12 +81,26 @@ export class TillLateSendDialog extends LitElement {
   @property({ attribute: false }) periodNames: readonly string[] = [""];
   @property({ attribute: false }) closedZone?: ClosedZoneQuestion;
 
+  /** When given, the dishes by the station that asks them, which replaces the periods' wording. */
+  @property({ attribute: false }) stations: readonly LateSendStation[] = [];
+
+  /** Offers Send the rest. */
+  @property({ type: Boolean }) rest = false;
+
+  readonly #sectionId = `late-send-${++sectionIds}`;
+
   /** `save`: a Park, which stores the order without sending it to the kitchen. `extras`: a change
    * adding extras to a sent dish, which the secondary choice abandons. `stored`: a Place of dishes
    * already stored on the order, which the secondary choice leaves there unsent. */
   @property() purpose: LateSendPurpose = "send";
 
-  #emit(type: "wt-late-send-removed" | "wt-late-send-agreed" | "wt-late-send-cancelled"): void {
+  #emit(
+    type:
+      | "wt-late-send-removed"
+      | "wt-late-send-rest"
+      | "wt-late-send-agreed"
+      | "wt-late-send-cancelled",
+  ): void {
     this.dispatchEvent(new CustomEvent(type, { bubbles: true, composed: true }));
   }
 
@@ -66,14 +113,75 @@ export class TillLateSendDialog extends LitElement {
     return t("late_send.heading_many").replace("{periods}", () => periods);
   }
 
+  #stationHeading({ stationId, name, stoppedAt }: LateSendStation): string {
+    if (stationId === null) return fill(t("late_send.heading"), { period: name });
+    return stoppedAt === null
+      ? fill(t("last_orders.closed"), { station: name })
+      : fill(t("late_send.station_closed_at"), { station: name, time: clockTime(stoppedAt) });
+  }
+
+  #stationCheck({ stationId, name }: LateSendStation): string {
+    return stationId === null
+      ? t("late_send.check")
+      : fill(t("late_send.check_station"), { station: name });
+  }
+
+  #dishList(dishes: readonly LateSendDish[]) {
+    return dishes.length === 0
+      ? nothing
+      : html`<ul>
+          ${dishes.map(
+            (dish) =>
+              html`<li>
+                ${dishLine(dish, dish.name)}${dish.extras?.length ? ` + ${dish.extras.join(", ")}` : ""}
+              </li>`,
+          )}
+        </ul>`;
+  }
+
+  #byStation() {
+    const [only, ...more] = this.stations;
+    if (only !== undefined && more.length === 0)
+      return html`<p>${this.#stationCheck(only)}</p>
+        ${this.#dishList(only.dishes)}`;
+    return this.stations.map((station, index) => {
+      const id = `${this.#sectionId}-${index}`;
+      return html`<section aria-labelledby=${id}>
+        <h3 id=${id}>${this.#stationHeading(station)}</h3>
+        <p>${this.#stationCheck(station)}</p>
+        ${this.#dishList(station.dishes)}
+      </section>`;
+    });
+  }
+
+  #agreedWords(): string {
+    const save = this.purpose === "save";
+    const [only, ...more] = this.stations;
+    if (only === undefined) return t(save ? "late_send.agreed_save" : "late_send.agreed");
+    if (more.length > 0)
+      return t(save ? "late_send.stations_agreed_save" : "late_send.stations_agreed");
+    return fill(t(save ? "late_send.station_agreed_save" : "late_send.station_agreed"), {
+      station: only.name,
+    });
+  }
+
+  #removeWords(): string {
+    if (this.purpose === "extras") return t("late_send.dont_add");
+    if (this.purpose === "stored") return t("late_send.dont_send");
+    return t(this.dishes.length === 1 ? "late_send.remove_one" : "late_send.remove");
+  }
+
   override render() {
     const zone = this.closedZone;
+    const byStation = zone === undefined && this.stations.length > 0;
     const heading =
-      zone === undefined
-        ? this.#heading()
-        : t("late_send.zone_closed_at")
-            .replace("{time}", () => zone.closesAt)
-            .replace("{zone}", () => zone.closedZoneName);
+      zone !== undefined
+        ? fill(t("late_send.zone_closed_at"), { time: zone.closesAt, zone: zone.closedZoneName })
+        : !byStation
+          ? this.#heading()
+          : this.stations.length === 1
+            ? this.#stationHeading(this.stations[0]!)
+            : t("late_send.stations_closed");
     return html`<wt-dialog
       ${trackDialog()}
       .open=${true}
@@ -85,60 +193,50 @@ export class TillLateSendDialog extends LitElement {
       }}
     >
       ${zone !== undefined && this.periodNames.length > 0 ? html`<p>${this.#heading()}</p>` : nothing}
-      ${this.periodNames.length === 0 ? nothing : html`<p>${t("late_send.check")}</p>`}
       ${
-        this.dishes.length === 0
-          ? nothing
-          : html`<ul>
-              ${this.dishes.map(
-                (dish) =>
-                  html`<li>
-                    ${dishLine(dish, dish.name)}${
-                      dish.extras?.length ? ` + ${dish.extras.join(", ")}` : ""
-                    }
-                  </li>`,
-              )}
-            </ul>`
+        byStation
+          ? this.#byStation()
+          : html`${this.periodNames.length === 0 ? nothing : html`<p>${t("late_send.check")}</p>`}
+            ${this.#dishList(this.dishes)}`
       }
       ${zone === undefined ? nothing : html`<p>${t("late_send.do_anyway")}</p>`}
-      <wt-button
-        slot="footer"
-        variant="secondary"
-        @click=${(event: Event) => void (event.currentTarget as HTMLElement).closest<WtDialog>("wt-dialog")!.requestClose("cancel")}
-        >${t("action.cancel")}</wt-button
-      >
-      ${
-        zone !== undefined
-          ? nothing
-          : html`<wt-button
-              slot="footer"
-              data-late-remove
-              variant="secondary"
-              @click=${() => this.#emit("wt-late-send-removed")}
-            >
-              ${t(
-                this.purpose === "extras"
-                  ? "late_send.dont_add"
-                  : this.purpose === "stored"
-                    ? "late_send.dont_send"
-                    : "late_send.remove",
-              )}
-            </wt-button>`
-      }
-      <wt-button
-        slot="footer"
-        data-late-agreed
-        variant="primary"
-        @click=${() => this.#emit("wt-late-send-agreed")}
-      >
-        ${t(
-          zone !== undefined && this.periodNames.length === 0
-            ? "late_send.continue"
-            : this.purpose === "save"
-              ? "late_send.agreed_save"
-              : "late_send.agreed",
-        )}
-      </wt-button>
+      <div slot="footer" class="actions">
+        <wt-button
+          variant="secondary"
+          @click=${(event: Event) => void (event.currentTarget as HTMLElement).closest<WtDialog>("wt-dialog")!.requestClose("cancel")}
+          >${t("action.cancel")}</wt-button
+        >
+        ${
+          zone !== undefined
+            ? nothing
+            : html`<wt-button
+                data-late-remove
+                variant="secondary"
+                @click=${() => this.#emit("wt-late-send-removed")}
+                >${this.#removeWords()}</wt-button
+              >`
+        }
+        ${
+          zone !== undefined || !this.rest
+            ? nothing
+            : html`<wt-button
+                data-late-rest
+                variant="secondary"
+                @click=${() => this.#emit("wt-late-send-rest")}
+                >${t("late_send.rest")}</wt-button
+              >`
+        }
+        <wt-button
+          data-late-agreed
+          variant="primary"
+          @click=${() => this.#emit("wt-late-send-agreed")}
+          >${
+            zone !== undefined && this.periodNames.length === 0
+              ? t("late_send.continue")
+              : this.#agreedWords()
+          }</wt-button
+        >
+      </div>
     </wt-dialog>`;
   }
 }

@@ -45,7 +45,7 @@ import {
   lateSendApprovalAsked,
   lateSendAsked,
   storedLateSendAsked,
-  type EndedPeriod,
+  withoutOverride,
   type LateSendAsked,
 } from "./state/late-send.js";
 import { asksCustomItemPin, isCustomItemRefusal } from "./state/custom-item-refusal.js";
@@ -429,7 +429,7 @@ import "./widgets/late-send-dialog.js";
 import type { LateSendPurpose } from "./widgets/late-send-dialog.js";
 import {
   askCounterClosedZone,
-  lateSendPrompt,
+  askedPrompt,
   showMarkedLateSend,
   renderLateSendPrompts,
   type LateSendPrompt,
@@ -4351,7 +4351,7 @@ export class TillApp extends LitElement {
     retry: (lateSend: LateSend) => Promise<void>,
     purpose: "send" | "save" = "send",
   ): void {
-    this.#openLateSend(asked.listed, asked.periods, purpose, retry, (listed) =>
+    this.#openLateSend(asked, purpose, retry, (listed) =>
       this.#removeDraftLines(this.#store, listed),
     );
   }
@@ -5346,8 +5346,7 @@ export class TillApp extends LitElement {
           ? lateSendApprovalAsked(error, lateSend)
           : undefined;
       // Declining leaves stored dishes on the parked order.
-      if (stored !== undefined)
-        this.#openLateSend(stored.listed, stored.periods, "stored", retry, () => undefined);
+      if (stored !== undefined) this.#openLateSend(stored, "stored", retry, () => undefined);
       else if (asked !== undefined) this.#openCounterLateSend(asked, retry);
       // Awaited before `finally` so `placing` stays set while the managers are read.
       else if (approval !== undefined)
@@ -10003,7 +10002,7 @@ export class TillApp extends LitElement {
       this.lateSendApproval = {
         authorizers,
         error: null,
-        lateSend: { menuIds: lateSend.menuIds },
+        lateSend: withoutOverride(lateSend),
         busy: false,
         dismissed: false,
         retry,
@@ -10029,13 +10028,12 @@ export class TillApp extends LitElement {
   }
 
   #openLateSend(
-    listed: readonly OrderLine[],
-    periods: readonly [EndedPeriod, ...EndedPeriod[]],
+    asked: LateSendAsked,
     purpose: LateSendPurpose,
     retry: (lateSend: LateSend) => Promise<void>,
     remove: (listed: readonly OrderLine[]) => void,
   ): void {
-    this.#presentLateSend(lateSendPrompt(listed, periods, purpose, retry, remove));
+    this.#presentLateSend(askedPrompt(asked, purpose, retry, remove));
   }
 
   /** As a line's own Remove does: a draft that can no longer be edited keeps them (`removeLine`). */
@@ -10947,8 +10945,8 @@ export class TillApp extends LitElement {
       presentLateSend: (prompt) => app.#presentLateSend(prompt),
       askLateSendApproval: (lateSend, pinError, retry, current) =>
         app.#askLateSendApproval(lateSend, pinError, retry, current),
-      openLateSend: (listed, periods, purpose, retry, remove) =>
-        app.#openLateSend(listed, periods, purpose, retry, remove),
+      openLateSend: (asked, purpose, retry, remove) =>
+        app.#openLateSend(asked, purpose, retry, remove),
       removeDraftLines: (store, listed) => app.#removeDraftLines(store, listed),
       hasLeftOrder: (orderId, visit) => app.#hasLeftOrder(orderId, visit),
       reloadTables: () => app.#reloadTables(),

@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import { cleanupWidgets, mountWidget } from "./test-helpers.js";
-import { setLocale } from "../i18n/t.js";
+import { fill, setLocale, t } from "../i18n/t.js";
 import { TillLateSendDialog } from "./late-send-dialog.js";
 
 afterEach(() => {
@@ -29,17 +29,18 @@ const dialog = (el: TillLateSendDialog) => el.shadowRoot!.querySelector("wt-dial
 const rows = (el: TillLateSendDialog) =>
   [...el.shadowRoot!.querySelectorAll("li")].map((row) => words(row));
 
-const button = (el: TillLateSendDialog, name: "remove" | "agreed") =>
+const button = (el: TillLateSendDialog, name: "remove" | "rest" | "agreed") =>
   el.shadowRoot!.querySelector<HTMLElement>(`[data-late-${name}]`)!;
 
 function captured(host: HTMLElement) {
-  const seen = { removed: 0, agreed: 0, cancelled: 0 };
+  const seen = { removed: 0, rest: 0, agreed: 0, cancelled: 0 };
   const shapes: { type: string; bubbles: boolean; composed: boolean }[] = [];
   const count = (key: keyof typeof seen) => (event: Event) => {
     seen[key]++;
     shapes.push({ type: event.type, bubbles: event.bubbles, composed: event.composed });
   };
   host.addEventListener("wt-late-send-removed", count("removed"));
+  host.addEventListener("wt-late-send-rest", count("rest"));
   host.addEventListener("wt-late-send-agreed", count("agreed"));
   host.addEventListener("wt-late-send-cancelled", count("cancelled"));
   return { seen, shapes };
@@ -63,7 +64,7 @@ describe("till-late-send-dialog", () => {
 
   it("puts Cancel before Remove them and Kitchen agreed in the footer", async () => {
     const { el } = await mount({ dishes, periodNames: ["Lunch"], purpose: "send" });
-    const footer = [...el.shadowRoot!.querySelectorAll('[slot="footer"]')];
+    const footer = [...el.shadowRoot!.querySelectorAll('[slot="footer"] wt-button')];
     expect(words(footer[0])).toBe("Cancel");
     expect(footer.slice(1)).toEqual([button(el, "remove"), button(el, "agreed")]);
   });
@@ -134,9 +135,9 @@ describe("till-late-send-dialog", () => {
     const { el, host } = await mount({ dishes, periodNames: ["Lunch"], purpose: "send" });
     const { seen, shapes } = captured(host);
     button(el, "remove").click();
-    expect(seen).toEqual({ removed: 1, agreed: 0, cancelled: 0 });
+    expect(seen).toEqual({ removed: 1, rest: 0, agreed: 0, cancelled: 0 });
     button(el, "agreed").click();
-    expect(seen).toEqual({ removed: 1, agreed: 1, cancelled: 0 });
+    expect(seen).toEqual({ removed: 1, rest: 0, agreed: 1, cancelled: 0 });
     expect(shapes).toEqual([
       { type: "wt-late-send-removed", bubbles: true, composed: true },
       { type: "wt-late-send-agreed", bubbles: true, composed: true },
@@ -166,9 +167,169 @@ describe("till-late-send-dialog", () => {
       }
       await closed;
       await vi.waitFor(() => expect(seen.cancelled).toBe(1));
-      expect(seen).toEqual({ removed: 0, agreed: 0, cancelled: 1 });
+      expect(seen).toEqual({ removed: 0, rest: 0, agreed: 0, cancelled: 1 });
       expect(shapes).toEqual([{ type: "wt-late-send-cancelled", bubbles: true, composed: true }]);
       expect(leaked).not.toHaveBeenCalled();
     },
   );
+
+  describe("by station", () => {
+    const at = (hour: number, minute: number) => new Date(2026, 11, 6, hour, minute).getTime();
+    const kitchen = { stationId: "s-kitchen", name: "Kitchen", stoppedAt: at(14, 45) };
+    const bar = { stationId: "s-bar", name: "Bar", stoppedAt: at(16, 30) };
+    const omelette = [dishes[0]!];
+    const steak = [dishes[1]!];
+    const groupHeadings = (el: TillLateSendDialog) =>
+      [...el.shadowRoot!.querySelectorAll("h3")].map((heading) => words(heading));
+    const checks = (el: TillLateSendDialog) =>
+      [...el.shadowRoot!.querySelectorAll("p")].map((line) => words(line));
+
+    it("names the one station and when it closed, and asks it about one dish", async () => {
+      const { el } = await mount({
+        dishes: omelette,
+        stations: [{ ...kitchen, dishes: omelette }],
+        purpose: "send",
+      });
+      expect(dialog(el).heading).toBe("Kitchen closed at 14:45");
+      expect(checks(el)).toEqual(["Check with Kitchen before sending:"]);
+      expect(rows(el)).toEqual(["2× Omelette"]);
+      expect(words(button(el, "remove"))).toBe("Remove it");
+      expect(words(button(el, "agreed"))).toBe("Kitchen agreed — send all");
+      expect(button(el, "rest")).toBeNull();
+    });
+
+    it("gives each of two stations its own heading, line and list", async () => {
+      const { el } = await mount({
+        dishes,
+        stations: [
+          { ...kitchen, dishes: omelette },
+          { ...bar, dishes: steak },
+        ],
+        purpose: "send",
+      });
+      expect(dialog(el).heading).toBe("Stations closed");
+      expect(groupHeadings(el)).toEqual(["Kitchen closed at 14:45", "Bar closed at 16:30"]);
+      const sections = [...el.shadowRoot!.querySelectorAll("section")].map((section) => ({
+        name: words(
+          el.shadowRoot!.getElementById(section.getAttribute("aria-labelledby") ?? "") ?? null,
+        ),
+        check: words(section.querySelector("p")),
+        dishes: [...section.querySelectorAll("li")].map((row) => words(row)),
+      }));
+      expect(sections).toEqual([
+        {
+          name: "Kitchen closed at 14:45",
+          check: "Check with Kitchen before sending:",
+          dishes: ["2× Omelette"],
+        },
+        {
+          name: "Bar closed at 16:30",
+          check: "Check with Bar before sending:",
+          dishes: ["1× Steak"],
+        },
+      ]);
+      expect(words(button(el, "remove"))).toBe("Remove them");
+      expect(words(button(el, "agreed"))).toBe("Stations agreed — send all");
+    });
+
+    it("says closed with no time when the stop is unknown, and the period for dishes no station makes", async () => {
+      const { el } = await mount({
+        dishes,
+        stations: [
+          { ...kitchen, stoppedAt: null, dishes: omelette },
+          { stationId: null, name: "Lunch", stoppedAt: null, dishes: steak },
+        ],
+        purpose: "send",
+      });
+      expect(groupHeadings(el)).toEqual(["Kitchen closed", "Lunch has ended"]);
+      expect(checks(el)).toEqual([
+        "Check with Kitchen before sending:",
+        "Check with the station before sending:",
+      ]);
+    });
+
+    it.each([
+      ["one station", [{ ...kitchen, dishes }], "Kitchen agreed — save"],
+      [
+        "two stations",
+        [
+          { ...kitchen, dishes: omelette },
+          { ...bar, dishes: steak },
+        ],
+        "Stations agreed — save",
+      ],
+    ])("says save on a Park with %s", async (_case, stations, agreed) => {
+      const { el } = await mount({ dishes, stations, purpose: "save" });
+      expect(words(button(el, "agreed"))).toBe(agreed);
+    });
+
+    it.each([
+      ["extras", "Don't add them"],
+      ["stored", "Don't send them"],
+    ] as const)("keeps the %s choice's own words", async (purpose, secondary) => {
+      const { el } = await mount({ dishes, stations: [{ ...kitchen, dishes }], purpose });
+      expect(words(button(el, "remove"))).toBe(secondary);
+    });
+
+    it("offers Send the rest only when asked to, between Remove and the agreement", async () => {
+      const { el, host } = await mount({
+        dishes: omelette,
+        stations: [{ ...kitchen, dishes: omelette }],
+        purpose: "send",
+        rest: true,
+      });
+      const footer = [...el.shadowRoot!.querySelectorAll('[slot="footer"] wt-button')];
+      expect(footer.map((each) => words(each))).toEqual([
+        "Cancel",
+        "Remove it",
+        "Send the rest",
+        "Kitchen agreed — send all",
+      ]);
+      expect(button(el, "rest").getAttribute("variant")).toBe("secondary");
+      const { seen, shapes } = captured(host);
+      button(el, "rest").click();
+      expect(seen).toEqual({ removed: 0, rest: 1, agreed: 0, cancelled: 0 });
+      expect(shapes).toEqual([{ type: "wt-late-send-rest", bubbles: true, composed: true }]);
+    });
+
+    it("words one station's window in Spanish", async () => {
+      const { el } = await mount(
+        {
+          dishes: omelette,
+          stations: [{ ...kitchen, dishes: omelette }],
+          purpose: "send",
+          rest: true,
+        },
+        "es-ES",
+      );
+      expect(dialog(el).heading).toBe(
+        fill(t("late_send.station_closed_at", "es"), { station: "Kitchen", time: "14:45" }),
+      );
+      expect(checks(el)).toEqual([
+        fill(t("late_send.check_station", "es"), { station: "Kitchen" }),
+      ]);
+      expect(words(button(el, "remove"))).toBe(t("late_send.remove_one", "es"));
+      expect(words(button(el, "rest"))).toBe(t("late_send.rest", "es"));
+      expect(words(button(el, "agreed"))).toBe(
+        fill(t("late_send.station_agreed", "es"), { station: "Kitchen" }),
+      );
+    });
+
+    it("words two stations' window in Spanish", async () => {
+      const { el } = await mount(
+        {
+          dishes,
+          stations: [
+            { ...kitchen, dishes: omelette },
+            { ...bar, dishes: steak },
+          ],
+          purpose: "save",
+        },
+        "es-ES",
+      );
+      expect(dialog(el).heading).toBe(t("late_send.stations_closed", "es"));
+      expect(words(button(el, "remove"))).toBe(t("late_send.remove", "es"));
+      expect(words(button(el, "agreed"))).toBe(t("late_send.stations_agreed_save", "es"));
+    });
+  });
 });

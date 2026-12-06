@@ -2371,3 +2371,27 @@ describe("WorkingOrderStore.customItemApproval", () => {
     expect(store.customItemApproval).toBeUndefined();
   });
 });
+
+describe("setEndedPeriods", () => {
+  it("takes a station's new stop time and tells listeners, and is quiet for the same mark", () => {
+    const store = new WorkingOrderStore();
+    store.addProduct(coffee, "1");
+    const mark = {
+      menuId: "lunch",
+      periodName: "Lunch",
+      station: "Kitchen",
+      stationId: "st-kitchen",
+      stoppedAt: 1_000,
+    };
+    store.setEndedPeriods([mark]);
+    const changed = vi.fn();
+    store.subscribe(changed);
+    store.setEndedPeriods([{ ...mark }]);
+    expect(changed).not.toHaveBeenCalled();
+    store.setEndedPeriods([{ ...mark, stoppedAt: 2_000 }]);
+    expect(store.lines[0]!.endedPeriod?.stoppedAt).toBe(2_000);
+    store.setEndedPeriods([{ ...mark, stoppedAt: 2_000, stationId: "st-bar" }]);
+    expect(store.lines[0]!.endedPeriod?.stationId).toBe("st-bar");
+    expect(changed).toHaveBeenCalledTimes(2);
+  });
+});

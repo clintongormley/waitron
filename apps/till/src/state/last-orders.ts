@@ -90,7 +90,13 @@ export class LastOrders {
     const dish = this.dish(menuItemId);
     if (dish?.station == null || this.dishState(menuItemId, at) !== "stopped") return undefined;
     const menu = this.answer.menus.find((entry) => entry.menuId === dish.menuId);
-    return { menuId: dish.menuId, periodName: menu?.periodName ?? "", station: dish.station.name };
+    return {
+      menuId: dish.menuId,
+      periodName: menu?.periodName ?? "",
+      station: dish.station.name,
+      stationId: dish.station.id,
+      stoppedAt: dish.stopsAt!,
+    };
   }
 
   /** The next instant a dish's mark changes or its countdown moves a minute; none once every stop

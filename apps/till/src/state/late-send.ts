@@ -7,8 +7,11 @@ import type { OrderLine } from "./working-order.js";
 export interface EndedPeriod {
   menuId: string;
   periodName: string;
-  /** The station that has stopped taking the dish, when the last orders read marked it. */
+  /** The station that has stopped taking the dish, when the last orders read marked it, with its
+   * id and the box's instant it stopped, in ms. */
   station?: string;
+  stationId?: string;
+  stoppedAt?: number;
 }
 
 export interface LateSendIndex {
@@ -49,6 +52,28 @@ export interface LateSendRefusal {
   menus: readonly [EndedPeriod, ...EndedPeriod[]];
   menuItemIds: string[];
   workingOrderLineIds?: string[];
+  stations?: RefusedStation[];
+}
+
+/** A station a refusal asks; `stationId` null: dishes no station makes, named by their period.
+ * `stoppedAt`: an ISO instant, null when unknown. */
+export interface RefusedStation {
+  stationId: string | null;
+  name: string;
+  stoppedAt: string | null;
+  menuItemIds: string[];
+}
+
+const textOrNull = (value: unknown) => value === null || typeof value === "string";
+
+function isRefusedStation(value: unknown): value is RefusedStation {
+  return (
+    isRecord(value) &&
+    textOrNull(value.stationId) &&
+    typeof value.name === "string" &&
+    textOrNull(value.stoppedAt) &&
+    isTextList(value.menuItemIds)
+  );
 }
 
 export interface ClosedZoneQuestion {
@@ -98,7 +123,7 @@ function lateSendParams(
   params: Record<string, unknown>,
   nameKey: "periodName" | "closedMenuPeriodName" = "periodName",
 ): LateSendRefusal | undefined {
-  const { menus, menuItemIds, workingOrderLineIds } = params;
+  const { menus, menuItemIds, workingOrderLineIds, stations } = params;
   if (!Array.isArray(menus) || !menus.every(isRecord)) return undefined;
   const periods = menus.map((menu) => ({ menuId: menu.menuId, periodName: menu[nameKey] }));
   if (!periods.every(isEndedPeriod)) return undefined;
@@ -110,6 +135,14 @@ function lateSendParams(
     menus: [head, ...tail],
     menuItemIds: [...menuItemIds],
     ...(workingOrderLineIds === undefined ? {} : { workingOrderLineIds: [...workingOrderLineIds] }),
+    ...(Array.isArray(stations) && stations.every(isRefusedStation)
+      ? {
+          stations: stations.map((station) => ({
+            ...station,
+            menuItemIds: [...station.menuItemIds],
+          })),
+        }
+      : {}),
   };
 }
 
@@ -135,7 +168,10 @@ export function refusedLines<T extends OrderLine>(
 export interface LateSendAsked {
   listed: OrderLine[];
   periods: LateSendRefusal["menus"];
+  stations?: RefusedStation[];
 }
+
+const stationsOf = ({ stations }: LateSendRefusal) => (stations === undefined ? {} : { stations });
 
 /** Undefined when the refusal carries no usable params or names none of `lines`. */
 export function lateSendAsked(
@@ -146,7 +182,9 @@ export function lateSendAsked(
   const refusal = lateSendRefusalOf(error);
   if (refusal === undefined) return undefined;
   const listed = refusedLines(lines, refusal, extrasAddedTo);
-  return listed.length === 0 ? undefined : { listed, periods: refusal.menus };
+  return listed.length === 0
+    ? undefined
+    : { listed, periods: refusal.menus, ...stationsOf(refusal) };
 }
 
 /**
@@ -173,14 +211,19 @@ function storedLinesAsked<L>(
   lines: readonly L[],
   idOf: (line: L) => string | undefined,
   offerOf: (line: L) => string | null | undefined,
-): { listed: L[]; periods: LateSendRefusal["menus"] } | undefined {
+): (Omit<LateSendAsked, "listed"> & { listed: L[] }) | undefined {
   const refusal = lateSendRefusalOf(error);
   if (refusal?.workingOrderLineIds === undefined) return undefined;
   const ids = new Set<string | undefined>(refusal.workingOrderLineIds);
   const byId = lines.filter((line) => ids.has(idOf(line)));
   const offers = new Set<string | null | undefined>(refusal.menuItemIds);
   const listed = byId.length > 0 ? byId : lines.filter((line) => offers.has(offerOf(line)));
-  return { listed, periods: refusal.menus };
+  return { listed, periods: refusal.menus, ...stationsOf(refusal) };
+}
+
+/** `lateSend` without its manager's PIN. */
+export function withoutOverride({ menuIds, stationIds }: LateSend): LateSend {
+  return stationIds === undefined ? { menuIds } : { menuIds, stationIds };
 }
 
 /** A send refused because confirming it needs a manager's PIN. */
