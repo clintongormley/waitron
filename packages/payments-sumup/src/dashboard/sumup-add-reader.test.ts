@@ -144,7 +144,7 @@ describe("sumup-add-reader", () => {
         onClose,
       });
       await fillAndPair(el);
-      q(el, "[data-test=cancel]")!.click();
+      q(el, "[data-test=back]")!.click();
       el.remove();
       add.resolve({ id: "r1", status: "processing" });
       await vi.advanceTimersByTimeAsync(PAIRING_LIFETIME_MS);
@@ -173,8 +173,8 @@ describe("sumup-add-reader", () => {
         onClose,
       });
       await fillAndPair(el);
-      q(el, "[data-test=cancel]")!.click();
-      q(el, "[data-test=cancel]")!.click();
+      q(el, "[data-test=back]")!.click();
+      q(el, "[data-test=back]")!.click();
       el.remove();
       await vi.advanceTimersByTimeAsync(PAIRING_LIFETIME_MS);
       expect(request.statusCalls()).toBe(1);
@@ -208,7 +208,7 @@ describe("sumup-add-reader", () => {
         await fillAndPair(el);
         await vi.advanceTimersByTimeAsync(PAIRING_POLL_MS);
 
-        q(el, "[data-test=cancel]")!.click();
+        q(el, "[data-test=back]")!.click();
         expect(onClose).toHaveBeenCalledTimes(1);
         expect(el.isConnected).toBe(false);
         expect(request.removeCalls()).toBe(0);
@@ -301,7 +301,7 @@ describe("sumup-add-reader", () => {
       await vi.advanceTimersByTimeAsync(PAIRING_POLL_MS);
       await vi.advanceTimersByTimeAsync(PAIRING_POLL_MS);
       expect(onAdded).not.toHaveBeenCalled();
-      expect(text(el, "[data-test=countdown]")).not.toBe("");
+      expect(text(el, "[data-test=pairing-progress]")).not.toBe("");
     } finally {
       vi.useRealTimers();
     }
@@ -316,15 +316,48 @@ describe("sumup-add-reader", () => {
       const { el } = await mountWidget<SumUpAddReader>("sumup-add-reader", { request });
 
       await fillAndPair(el);
-      expect(text(el, "[data-test=countdown]")).toBe(
+      expect(text(el, "[data-test=pairing-progress]")).toBe(
         t("payments.sumup.pairing_time_left").replace("{time}", "5:00"),
       );
 
       await vi.advanceTimersByTimeAsync(PAIRING_POLL_MS);
       await el.updateComplete;
-      expect(text(el, "[data-test=countdown]")).toBe(
+      expect(text(el, "[data-test=pairing-progress]")).toBe(
         t("payments.sumup.pairing_time_left").replace("{time}", "4:58"),
       );
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("keeps both fields in view, disabled with their values, under one waiting line while pairing", async () => {
+    vi.useFakeTimers();
+    try {
+      const request = stubRequest({
+        status: () => ({ online: false, pairingStatus: "processing" }),
+      });
+      const { el } = await mountWidget<SumUpAddReader>("sumup-add-reader", { request });
+
+      await fillAndPair(el);
+      for (const [testId, value] of [
+        ["reader-name", "Front counter"],
+        ["pairing-code", "ABCD1234"],
+      ]) {
+        const field = q(el, `[data-test=${testId}]`) as unknown as {
+          value: string;
+          disabled: boolean;
+        };
+        expect(field.value).toBe(value);
+        expect(field.disabled).toBe(true);
+      }
+      const line = q(el, "[data-test=pairing-progress]")!;
+      expect(line.querySelector("wt-spinner")).not.toBeNull();
+      expect(line.textContent!.trim()).toBe(
+        t("payments.sumup.pairing_time_left").replace("{time}", "5:00"),
+      );
+      expect(el.shadowRoot!.querySelectorAll("[data-test=pairing-progress]")).toHaveLength(1);
+      expect(pairDisabled(el)).toBe(true);
+      expect(q(el, "[data-test=pair]")!.hasAttribute("loading")).toBe(false);
     } finally {
       vi.useRealTimers();
     }
@@ -453,7 +486,7 @@ describe("sumup-add-reader", () => {
       expect(text(el, "[data-test=pairing-timeout]")).toBe(
         "Waitron está tardando demasiado en responder.",
       );
-      expect(text(el, "[data-test=countdown]")).toContain("4:58");
+      expect(text(el, "[data-test=pairing-progress]")).toContain("4:58");
       expect(request.removeCalls()).toBe(0);
       expect(q(el, "[data-test=try-again]")).toBeNull();
 
@@ -482,7 +515,9 @@ describe("sumup-add-reader", () => {
       await fillAndPair(el);
       await vi.advanceTimersByTimeAsync(PAIRING_LIFETIME_MS + PAIRING_POLL_MS);
       await el.updateComplete;
-      expect(q(el, "[data-test=countdown]")).toBeNull();
+      expect(text(el, "[data-test=pairing-progress]")).toBe(
+        t("payments.sumup.pairing_in_progress"),
+      );
       expect(q(el, "[data-test=pairing-timeout]")).not.toBeNull();
       expect(q(el, "[data-test=try-again]")).toBeNull();
       expect(request.removeCalls()).toBe(0);
@@ -595,7 +630,7 @@ describe("sumup-add-reader", () => {
       });
 
       await fillAndPair(el);
-      q(el, "[data-test=cancel]")!.click();
+      q(el, "[data-test=back]")!.click();
       expect(onClose).toHaveBeenCalledTimes(1);
 
       add.resolve({ id: "r1", status: "paired" });
@@ -624,7 +659,7 @@ describe("sumup-add-reader", () => {
       });
 
       await fillAndPair(el);
-      q(el, "[data-test=cancel]")!.click();
+      q(el, "[data-test=back]")!.click();
       add.resolve({ id: "r1", status: "processing" });
       await vi.advanceTimersByTimeAsync(PAIRING_LIFETIME_MS);
 
@@ -684,7 +719,7 @@ describe("sumup-add-reader", () => {
       await vi.advanceTimersByTimeAsync(PAIRING_POLL_MS);
       expect(request.statusCalls()).toBe(1);
 
-      q(el, "[data-test=cancel]")!.click();
+      q(el, "[data-test=back]")!.click();
       await vi.advanceTimersByTimeAsync(PAIRING_LIFETIME_MS);
 
       expect(onClose).toHaveBeenCalledTimes(1);
@@ -774,7 +809,7 @@ describe("sumup-add-reader", () => {
       const { el } = await mountWidget<SumUpAddReader>("sumup-add-reader", { request, onClose });
 
       await fillAndPair(el);
-      q(el, "[data-test=cancel]")!.click();
+      q(el, "[data-test=back]")!.click();
       await vi.advanceTimersByTimeAsync(PAIRING_LIFETIME_MS);
 
       expect(onClose).toHaveBeenCalledTimes(1);
@@ -921,7 +956,7 @@ describe("sumup-add-reader", () => {
     }
   });
 
-  it("closes without pairing when Cancel is pressed", async () => {
+  it("goes back without pairing when Back is pressed", async () => {
     const request = stubRequest({});
     const onAdded = vi.fn();
     const onClose = vi.fn();
@@ -931,7 +966,7 @@ describe("sumup-add-reader", () => {
       onClose,
     });
 
-    q(el, "[data-test=cancel]")!.click();
+    q(el, "[data-test=back]")!.click();
 
     expect(onClose).toHaveBeenCalledTimes(1);
     expect(onAdded).not.toHaveBeenCalled();
@@ -943,8 +978,8 @@ describe("sumup-add-reader", () => {
     const onClose = vi.fn();
     const { el } = await mountWidget<SumUpAddReader>("sumup-add-reader", { request, onClose });
 
-    q(el, "[data-test=cancel]")!.click();
-    q(el, "[data-test=cancel]")!.click();
+    q(el, "[data-test=back]")!.click();
+    q(el, "[data-test=back]")!.click();
 
     expect(onClose).toHaveBeenCalledTimes(1);
   });
@@ -1055,13 +1090,13 @@ describe("sumup-add-reader", () => {
     }
   });
 
-  it("ends the form in one action row with Cancel on the left and Pair as the primary action", async () => {
+  it("ends the form in one action row with Back on the left and Pair as the primary action", async () => {
     const request = stubRequest({});
     const { el } = await mountWidget<SumUpAddReader>("sumup-add-reader", { request });
 
     const actions = q(el, "wt-form-actions")!;
     expect(actions.getAttribute("slot")).toBe("footer");
-    expect(actions.querySelector("[data-test=cancel]")!.getAttribute("slot")).toBe("cancel");
+    expect(actions.querySelector("[data-test=back]")!.getAttribute("slot")).toBe("cancel");
     expect(actions.querySelector("[data-test=pair]")!.getAttribute("variant")).toBe("primary");
     expect(q(el, "wt-form-error-summary")).toBeNull();
   });

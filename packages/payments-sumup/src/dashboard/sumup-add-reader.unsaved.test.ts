@@ -53,7 +53,7 @@ function dialogClosed(form: SumUpAddReader): Promise<unknown> {
   return new Promise((resolve) => dialog.addEventListener("wt-close", resolve, { once: true }));
 }
 function cancel(form: SumUpAddReader) {
-  form.shadowRoot!.querySelector<HTMLElement>("[data-test=cancel]")!.click();
+  form.shadowRoot!.querySelector<HTMLElement>("[data-test=back]")!.click();
 }
 function add(form: SumUpAddReader) {
   form.shadowRoot!.querySelector<HTMLElement>("[data-test=pair]")!.click();
@@ -185,7 +185,7 @@ it("disconnect clears values and departed input, Pair, Cancel and close reports 
   await field(form, "pairing-code", "OLD_CODE");
   const oldField = form.shadowRoot!.querySelector("[data-test=reader-name]")!;
   const oldPair = form.shadowRoot!.querySelector<HTMLElement>("[data-test=pair]")!;
-  const oldCancel = form.shadowRoot!.querySelector<HTMLElement>("[data-test=cancel]")!;
+  const oldCancel = form.shadowRoot!.querySelector<HTMLElement>("[data-test=back]")!;
   const oldDialog = form.shadowRoot!.querySelector("wt-dialog")!;
   form.remove();
   expect(unload()).toBe(false);
