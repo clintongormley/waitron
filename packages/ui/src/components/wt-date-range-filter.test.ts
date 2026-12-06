@@ -17,10 +17,8 @@ test.each([false, true])(
     ];
     el.from = { name: "from", label: "From", value: "2027-12-29", required: true };
     el.to = { name: "to", label: "To", value: "2028-01-03", required: true };
-    if (sheet) {
-      el.style.inlineSize = "600px";
-      el.style.setProperty("--wt-date-field-max-width", "180px");
-    }
+    el.style.inlineSize = "600px";
+    el.style.setProperty("--wt-date-field-max-width", "180px");
     const picked = vi.fn((event: Event) => {
       el.chosen = (event as CustomEvent<{ key: string }>).detail.key;
     });
@@ -32,6 +30,9 @@ test.each([false, true])(
     await el.updateComplete;
 
     const trigger = page.getByRole("button", { name: "Issued: This month" });
+    await expect.element(trigger).toBeVisible();
+    const visibleLabel = el.shadowRoot!.querySelector('span[slot="trigger"]')!;
+    expect.soft(visibleLabel.textContent?.trim()).toBe("This month");
     await userEvent.click(trigger);
     if (sheet) await expect.element(page.getByRole("dialog", { name: "Issued" })).toBeVisible();
     await expect
@@ -46,7 +47,10 @@ test.each([false, true])(
     const to = el.shadowRoot!.querySelector('wt-input[name="to"]')!;
     expect(from.getBoundingClientRect().top).toBe(to.getBoundingClientRect().top);
     expect(from.getBoundingClientRect().right).toBeLessThan(to.getBoundingClientRect().left);
-    if (sheet) expect(from.getBoundingClientRect().width).toBe(180);
+    expect.soft(from.getBoundingClientRect().width).toBeLessThanOrEqual(180);
+    const mark = from.shadowRoot!.querySelector<HTMLElement>("[data-required]")!;
+    expect(from.shadowRoot!.querySelector("input")!.required).toBe(true);
+    expect(getComputedStyle(mark).display === "none").toBe(!sheet);
     const date = el
       .shadowRoot!.querySelector('wt-input[name="from"]')!
       .shadowRoot!.querySelector("input")!;

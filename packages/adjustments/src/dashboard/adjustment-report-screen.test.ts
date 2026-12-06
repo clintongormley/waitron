@@ -610,7 +610,7 @@ describe("the range", () => {
   it("explains a range that runs backwards beside both days, and clears both once it runs forwards", async () => {
     const el = await mount(fakeApi());
     await pick(el, "from", "2026-09-30");
-    const sentence = "Choose a first day on or before the last day.";
+    const sentence = "The first day is after the last day.";
     for (const field of ["from", "to"] as const) {
       const box = dayBox(el, field);
       expect(box.getAttribute("aria-invalid"), field).toBe("true");
@@ -669,13 +669,13 @@ describe("the range", () => {
     const el = await mount(api);
     await pick(el, "from", "2026-09-30");
     expect(api.getReport).toHaveBeenCalledTimes(1);
-    expect(day(el, "from").error).toBe("Choose a first day on or before the last day.");
+    expect(day(el, "from").error).toBe("The first day is after the last day.");
     const from = dayBox(el, "from");
     expect(from.getAttribute("aria-invalid")).toBe("true");
     expect(
       day(el, "from").shadowRoot!.getElementById(from.getAttribute("aria-describedby")!)!
         .textContent,
-    ).toBe("Choose a first day on or before the last day.");
+    ).toBe("The first day is after the last day.");
     expect(part(el, "people")).toBeNull();
     await pick(el, "to", "2026-09-30");
     expect(day(el, "from").error).toBe("");

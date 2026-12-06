@@ -218,6 +218,22 @@ describe("dashboard Orders", () => {
     },
   );
 
+  it("keeps the date chip in place when custom fields open below it", async () => {
+    const { el } = await loaded();
+    const trigger = page.getByRole("button", { name: /^Opened:/ });
+    const before = trigger.element().getBoundingClientRect();
+    await openCustomDates(el);
+    const after = trigger.element().getBoundingClientRect();
+    const from = dateFilterField(el, "from").getBoundingClientRect();
+    const status = el
+      .shadowRoot!.querySelector('wt-combobox[name="status"]')!
+      .getBoundingClientRect();
+    expect(after.top).toBeCloseTo(before.top);
+    expect(after.left).toBeCloseTo(status.left);
+    expect(from.top).toBeGreaterThan(after.bottom);
+    expect(from.bottom).toBeLessThan(status.top);
+  });
+
   it("keeps Any date and Only credited when the staff filter returns to Anyone", async () => {
     const { el, api } = await loaded(
       stubApi({
@@ -1397,15 +1413,18 @@ describe("dashboard Orders", () => {
   });
 
   it("shows a backwards range under To without sending the invalid range", async () => {
+    history.replaceState(null, "", "/orders/from/2026-09-10/to/2026-09-20");
     const { el, api } = await loaded();
     const choose = (name: string, value: string) =>
       (el.shadowRoot!.querySelector(`[name=${name}]`) ?? dateFilterField(el, name)).dispatchEvent(
         new CustomEvent("wt-change", { detail: { value }, bubbles: true, composed: true }),
       );
     await openCustomDates(el);
-    choose("from", "2026-09-30");
     choose("to", "2026-09-01");
-    await vi.waitFor(() => expect(dateFilterField(el, "to").error).toContain("on or after"));
+    await vi.waitFor(() =>
+      expect(dateFilterField(el, "to").error).toBe("The final date is before the first date."),
+    );
+    expect(location.pathname).toBe("/orders/from/2026-09-10/to/2026-09-20");
     expect(api.background.listOrdersPage).not.toHaveBeenCalled();
   });
 

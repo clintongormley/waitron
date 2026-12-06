@@ -77,6 +77,9 @@ export class SalesScreen extends LitElement {
       .pickers {
         margin-bottom: var(--wt-space-4);
       }
+      .pickers > .muted {
+        margin-block-start: 0;
+      }
       table {
         width: 100%;
         border-collapse: collapse;
@@ -394,6 +397,11 @@ export class SalesScreen extends LitElement {
     this.errorKey = null;
     this.close = null;
     this.period = null;
+    if (this.#rangeRunsBackwards()) {
+      this.#queries.release("getDailyClose");
+      this.#queries.release("getSalesPeriod");
+      return;
+    }
     try {
       if (this.from === this.to) {
         this.#queries.release("getSalesPeriod");
@@ -442,7 +450,13 @@ export class SalesScreen extends LitElement {
           { key: "custom", label: t("reports.custom_dates") },
         ]}
         .from=${{ name: "from", label: t("sales.from"), value: this.from, required: true }}
-        .to=${{ name: "to", label: t("sales.to"), value: this.to, required: true }}
+        .to=${{
+          name: "to",
+          label: t("sales.to"),
+          value: this.to,
+          required: true,
+          error: this.#rangeRunsBackwards() ? t("reports.range_backwards") : "",
+        }}
         @wt-date-preset=${(event: CustomEvent<{ key: string }>) => this.#chooseDates(event.detail.key)}
         @wt-date-edit=${this.#onDateChange}
         >${!this.customDates && this.businessDay ? html`<span class="muted">${formatAbsoluteDate(this.businessDay, currentLocale())}</span>` : nothing}</wt-date-range-filter
