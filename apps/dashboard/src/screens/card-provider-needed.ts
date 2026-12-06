@@ -25,7 +25,7 @@ export function cardProviderNeeded(): TemplateResult {
     role="region"
     aria-labelledby="card-provider-needed-title"
   >
-    <h2 id="card-provider-needed-title">${t("payments.connect_provider_title")}</h2>
+    <h2 slot="header" id="card-provider-needed-title">${t("payments.connect_provider_title")}</h2>
     <p>${t("payments.connect_provider_body")}</p>
     ${connectProviderButton("primary")}
   </wt-card>`;
@@ -36,9 +36,9 @@ export const cardProviderNeededStyles = css`
     max-inline-size: 720px;
   }
   .card-provider-needed h2 {
-    margin-block: 0 var(--wt-space-2);
+    margin-block-start: 0;
+    color: var(--wt-color-text);
     font-size: var(--wt-font-size-lg);
-    font-weight: var(--wt-font-weight-bold);
   }
   .card-provider-needed p {
     margin-block: 0 var(--wt-space-4);
