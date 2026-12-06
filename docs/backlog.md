@@ -472,7 +472,7 @@ _Formerly the kitchen entries in the opening part of the old Track A (before A1)
   phone, and fields follow what the profile supports. Update the devices guide and print-agent
   wording. The Devices list reuses what A1854 Part 2 built for Card readers:
   `apps/dashboard/src/widgets/table-tools.ts` (tools only past eight rows), `inherited-mark.ts`
-  (the "↳" mark and note) and `wt-relative-time`'s `day-only` Last seen. Lane D;
+  (the inherit mark and note) and `wt-relative-time`'s `day-only` Last seen. Lane D;
   [spec](superpowers/specs/2026-12-04-a1851-devices-and-pairing-design.md).
 
 - **Till and handheld redesign, passes 1 and 2: the floor, the order, the menu and payment

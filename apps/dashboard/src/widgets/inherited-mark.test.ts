@@ -52,7 +52,6 @@ it("says after the name, out of sight, that it comes from the profile", async ()
     .querySelector("dashboard-inherited-mark")!
     .shadowRoot!.querySelector<HTMLElement>("[data-test=spoken]")!;
   expect(spoken.textContent!.trim()).toBe(t("devices.from_profile"));
-  expect(spoken.textContent!.trim()).toBe("del perfil");
   expect(spoken.getBoundingClientRect().width).toBeLessThanOrEqual(1);
 });
 

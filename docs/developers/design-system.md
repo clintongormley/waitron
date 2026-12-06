@@ -3014,6 +3014,8 @@ visibility is remembered per browser in local storage under `<viewKey>:columns` 
 `{ [column key]: boolean }`, and order under `<viewKey>:column-order` as a list of keys. Unknown
 stored keys are ignored and newly added columns take their declared place. Sort and filter memory
 remains in session storage. Blocked storage and malformed JSON leave the defaults in place.
+Clearing `viewKey` returns the table to its default columns, order and filters; the stored choices
+stay and come back with the key, and the sort stays. Turning `searchable` off clears the search text.
 
 For a list searched and paged by the server, pass `serverPaging` with a zero-based `page`,
 positive `pageSize` and `total`. For example, `{ page: 1, pageSize: 50, total: 2314 }` draws
