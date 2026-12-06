@@ -1011,6 +1011,23 @@ it("sends nothing and re-reads the queue when the day no longer holds the reques
   expect(f.sendAttendanceManagerCommand).not.toHaveBeenCalled();
 });
 
+it("keeps an editor closed when another manager already answered the worker's request", async () => {
+  const f = await manager({ items: [requested], finishedDays: [] });
+  await open(f.el);
+  f.getAttendanceManagerDay.mockResolvedValue({ ...view, items: [] });
+  f.getAttendanceManagerQueue.mockResolvedValue({ items: [], finishedDays: [] });
+
+  await page.getByRole("button", { name: "Edit", exact: true }).click();
+
+  await vi.waitFor(() => expect(alertText(f.el)).toBe("These hours changed."));
+  const root = screen(f.el)!.shadowRoot!;
+  await vi.waitFor(() =>
+    expect(root.textContent).toContain("No hours are waiting for your approval."),
+  );
+  expect(root.querySelector("till-attendance-correction-dialog")).toBeNull();
+  expect(f.sendAttendanceManagerCommand).not.toHaveBeenCalled();
+});
+
 it("refuses a day read that answers for another day", async () => {
   const f = await manager({ items: [requested], finishedDays: [] });
   f.getAttendanceManagerDay.mockResolvedValue({ ...view, date: "2026-10-14" });

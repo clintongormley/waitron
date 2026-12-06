@@ -657,7 +657,7 @@ it("a known absent receipt offers an explicit retry of the identical command, wi
   expect(f.api.sendAttendanceCommand.mock.calls[1]![0]).toEqual(sent);
 });
 
-it("a recorded day's retime keeps its target and recovers a lost reply through the editor", async () => {
+it.each(["editor", "day"])("retries a lost retime from the %s", async (surface) => {
   const f = await clockApp({ state: clockState("working", "in") });
   f.api.getAttendanceInbox.mockResolvedValue(empty());
   f.api.getAttendanceDay.mockImplementation(async (date) => ({
@@ -722,7 +722,27 @@ it("a recorded day's retime keeps its target and recovers a lost reply through t
   await vi.waitFor(() => expect(editor.recovery).toBe("retry"));
   await vi.waitFor(() => expect(editor.busy).toBe(false));
   expect(f.api.sendAttendanceCommand).toHaveBeenCalledTimes(1);
-  await userEvent.click(editor.shadowRoot!.querySelector<HTMLElement>("[data-retry-command]")!);
+  if (surface === "day") {
+    await userEvent.click(
+      editor.shadowRoot!.querySelector("wt-top-bar")!.shadowRoot!.querySelector("wt-button")!,
+    );
+    const leave = await vi.waitFor(() => {
+      const question = f.el.shadowRoot!.querySelector("wt-unsaved-changes");
+      expect(question?.open).toBe(true);
+      return question!;
+    });
+    await leave.updateComplete;
+    await userEvent.click(leave.shadowRoot!.querySelector<HTMLElement>('[data-choice="discard"]')!);
+    await vi.waitFor(() =>
+      expect(f.el.shadowRoot!.querySelector("till-attendance-correction-dialog")).toBeNull(),
+    );
+    expect(day.view?.date).toBe("2026-01-05");
+    expect(f.api.sendAttendanceCommand).toHaveBeenCalledTimes(1);
+  }
+  const retrySurface = surface === "day" ? day : editor;
+  await userEvent.click(
+    retrySurface.shadowRoot!.querySelector<HTMLElement>("[data-retry-command]")!,
+  );
   await vi.waitFor(() => expect(f.api.sendAttendanceCommand).toHaveBeenCalledTimes(2));
   expect(f.api.sendAttendanceCommand.mock.calls[1]![0]).toEqual(originalCommand);
   await vi.waitFor(() =>
@@ -790,6 +810,74 @@ it("Cancel can return to work during uncertainty, and My hours can recover it wi
   expect(f.api.getAttendanceCommand).toHaveBeenCalledTimes(2);
   expect(f.api.clockIn).not.toHaveBeenCalled();
   expect(questions(f.el)).toBeNull();
+});
+
+it("My hours resends an absent response only when the worker presses Retry response", async () => {
+  const f = await clockApp();
+  f.api.getAttendanceInbox.mockResolvedValueOnce(inbox()).mockResolvedValue(empty());
+  f.api.sendAttendanceCommand.mockRejectedValueOnce(new TypeError("lost response"));
+  f.api.getAttendanceCommand
+    .mockRejectedValueOnce(new TypeError("offline"))
+    .mockResolvedValueOnce(null);
+  await signIn(f.el);
+  await questionButton(f.el, "[data-confirm]");
+  await vi.waitFor(() =>
+    expect(questions(f.el)?.shadowRoot!.textContent).toContain(
+      "Could not confirm whether your response was recorded.",
+    ),
+  );
+  await questionButton(f.el, "[data-cancel]");
+  await working(f.el);
+  await shellAction(f.el, "[data-my-hours]");
+  const hours = () => f.el.shadowRoot!.querySelector("till-hours-screen");
+  const retry = await vi.waitFor(() => {
+    const button =
+      hours()?.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-button"]>(
+        "[data-retry-response]",
+      );
+    expect(button?.disabled).toBe(false);
+    return button!;
+  });
+  expect(f.api.getAttendanceCommand).toHaveBeenCalledTimes(2);
+  expect(f.api.sendAttendanceCommand).toHaveBeenCalledTimes(1);
+  const original = structuredClone(f.api.sendAttendanceCommand.mock.calls[0]![0]);
+
+  await userEvent.click(retry);
+
+  await vi.waitFor(() => expect(hours()?.blocked).toBe(false));
+  expect(f.api.sendAttendanceCommand.mock.calls.map(([command]) => command)).toEqual([
+    original,
+    original,
+  ]);
+  expect(hours()?.shadowRoot!.querySelector("[data-retry-response]")).toBeNull();
+  expect(f.api.clockIn).not.toHaveBeenCalled();
+});
+
+it("returns to sign-in when revisiting My hours finds the attendance session closed", async () => {
+  const f = await clockApp({ state: clockState("working", "in") });
+  f.api.getAttendanceInbox.mockResolvedValue(empty());
+  await signIn(f.el);
+  await working(f.el);
+  f.api.getAttendanceInbox.mockRejectedValueOnce({ code: "session.not_open" });
+
+  await shellAction(f.el, "[data-my-hours]");
+
+  await vi.waitFor(() => expect(f.el.shadowRoot!.querySelector("till-lock-screen")).not.toBeNull());
+  expect(f.el.shadowRoot!.querySelector("till-hours-screen")).toBeNull();
+  expect(f.api.sendAttendanceCommand).not.toHaveBeenCalled();
+});
+
+it("returns to the roster when the initial clock read refuses a closed sign-in", async () => {
+  const f = await clockApp();
+  f.api.getClockState.mockRejectedValueOnce({ code: "session.not_open" });
+
+  await signIn(f.el);
+
+  await vi.waitFor(() => expect(f.api.logout).toHaveBeenCalledOnce());
+  await vi.waitFor(() => expect(f.el.shadowRoot!.querySelector("till-lock-screen")).not.toBeNull());
+  expect(clockPage(f.el)).toBeNull();
+  expect(questions(f.el)).toBeNull();
+  expect(f.api.clockIn).not.toHaveBeenCalled();
 });
 
 it("keeps Retry read usable when the initial clock read fails before attendance loads", async () => {

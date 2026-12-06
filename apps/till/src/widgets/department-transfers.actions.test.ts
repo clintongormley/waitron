@@ -230,6 +230,43 @@ it("a destination refusal marks the named field without disabling a valid retry"
     el.shadowRoot!.querySelector<HTMLElement & { disabled: boolean }>("[data-save-transfer]")!
       .disabled,
   ).toBe(false);
+
+  el.serviceZones = [...zones, { ...zones[0]!, id: "dining-room", name: "Dining room" }];
+  await el.updateComplete;
+  await change(el, "zoneId", "dining-room");
+  expect(
+    el.shadowRoot!.querySelector<HTMLElement & { error: string }>("[name=zoneId]")!.error,
+  ).toBe("");
+});
+
+it("keeps the acceptance visible while the receiving zone is being saved", async () => {
+  const { el } = await mount();
+  type Transfer = Awaited<ReturnType<TillApi["acceptDepartmentTransfer"]>>;
+  let answer!: (transfer: Transfer) => void;
+  const pending = new Promise<Transfer>((resolve) => (answer = resolve));
+  const accept = vi.spyOn(el.api, "acceptDepartmentTransfer").mockReturnValue(pending);
+  click(el, "[data-accept]");
+  const root = el.shadowRoot!;
+  await vi.waitFor(() =>
+    expect(
+      root.querySelector<HTMLElementTagNameMap["wt-button"]>("[data-save-transfer]")?.disabled,
+    ).toBe(false),
+  );
+  await change(el, "zoneId", "terrace");
+  click(el, "[data-save-transfer]");
+  await vi.waitFor(() => expect(accept).toHaveBeenCalledOnce());
+
+  const modal = root.querySelector("wt-dialog")!;
+  expect(await modal.requestClose("navigation")).toBe(false);
+  expect(modal.open).toBe(true);
+  expect(root.querySelector("[data-current-tab]")?.textContent).toContain("Lunch");
+  expect(root.querySelector<HTMLElement & { value: string }>("[name=zoneId]")?.value).toBe(
+    "terrace",
+  );
+
+  answer({ ...request, status: "accepted" });
+  await vi.waitFor(() => expect(root.querySelector("[data-save-transfer]")).toBeNull());
+  expect(await modal.requestClose("navigation")).toBe(true);
 });
 
 it("a never-answering table read is bounded and closing the dialog aborts it", async () => {
@@ -300,6 +337,46 @@ it("losing receiving access clears both current work and staged actions", async 
   save.click();
   expect(writes).toEqual([]);
 });
+
+it.each(["success", "refusal"])(
+  "a late acceptance %s leaves the receiving form closed after access is lost",
+  async (outcome) => {
+    const { el } = await mount();
+    type Transfer = Awaited<ReturnType<TillApi["acceptDepartmentTransfer"]>>;
+    let answer!: (transfer: Transfer) => void;
+    let refuse!: (error: unknown) => void;
+    const pending = new Promise<Transfer>((resolve, reject) => {
+      answer = resolve;
+      refuse = reject;
+    });
+    const accept = vi.spyOn(el.api, "acceptDepartmentTransfer").mockReturnValue(pending);
+    const changed = vi.fn();
+    el.addEventListener("transfer-changed", changed);
+    click(el, "[data-accept]");
+    const root = el.shadowRoot!;
+    await vi.waitFor(() =>
+      expect(
+        root.querySelector<HTMLElementTagNameMap["wt-button"]>("[data-save-transfer]")?.disabled,
+      ).toBe(false),
+    );
+    await change(el, "zoneId", "terrace");
+    click(el, "[data-save-transfer]");
+    await vi.waitFor(() => expect(accept).toHaveBeenCalledOnce());
+
+    el.snapshot = { ...el.snapshot, receivingAllowed: false };
+    await el.updateComplete;
+    expect(root.querySelector("[data-current-tab]")).toBeNull();
+    if (outcome === "success") answer({ ...request, status: "accepted" });
+    else refuse({ code: "department_transfer.not_pending" });
+    await pending.catch(() => undefined);
+    await el.updateComplete;
+
+    expect(changed).not.toHaveBeenCalled();
+    expect(root.querySelector("[data-save-transfer]")).toBeNull();
+    expect(root.querySelector('[role="alert"]')).toBeNull();
+  },
+);
+
 it("a table outside the chosen zone is refused locally beside the table field", async () => {
   const { el, writes } = await mount();
   click(el, "[data-accept]");

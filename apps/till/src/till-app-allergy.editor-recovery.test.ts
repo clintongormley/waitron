@@ -108,6 +108,29 @@ it("keeps one editor and refuses competing Fire requests while it holds input", 
   expect(api.fireHeldLine).not.toHaveBeenCalled();
 });
 
+it("keeps the guest's allergy information visible while the save is out", async () => {
+  let answer!: (view: PartyAllergyRead) => void;
+  const pending = new Promise<PartyAllergyRead>((resolve) => (answer = resolve));
+  const save = vi.fn().mockReturnValue(pending);
+  const { el } = await mountApp({ savePartyAllergy: save });
+  await openTable(el);
+  const { form, who } = await changedEditor(el);
+  await userEvent.click(form.shadowRoot!.querySelector<HTMLElement>("[data-primary]")!);
+  await vi.waitFor(() => expect(save).toHaveBeenCalledOnce());
+  await form.updateComplete;
+
+  const modal = form.shadowRoot!.querySelector("wt-dialog")!;
+  expect(await modal.requestClose("navigation")).toBe(false);
+  expect(modal.open).toBe(true);
+  expect(who.value).toBe("My pending guest");
+
+  const saved = allergyView("allergies");
+  answer({ ...saved, snapshot: { ...saved.snapshot, revision: 4 } });
+  await vi.waitFor(() => expect(dialog(el)).toBeNull());
+  expect(tableOrder(el)?.party?.id).toBe("v1");
+  expect(save).toHaveBeenCalledOnce();
+});
+
 it("does not close a new party's editor when the old party's save answers late", async () => {
   let finish!: (view: PartyAllergyRead) => void;
   const save = vi.fn(
