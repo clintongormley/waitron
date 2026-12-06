@@ -5,18 +5,13 @@ export const venueEn = {
   "email.heading": "Set up email",
   "email.cloud_checking":
     "Checking Cloud staff email… If you continue now, setup uses your mail server.",
-  "email.cloud_expired":
-    "Your Cloud sign-in is no longer available here. Sign in to Waitron Cloud again or set up your mail server below. The Cloud sign-in step takes you back to the venue details.",
-  "email.cloud_failed":
-    "The box could not check Cloud staff email. Try again or set up your mail server below.",
-  "email.cloud_imported":
-    "Cloud staff email is unavailable when you import a configuration. Set up your mail server below.",
-  "email.cloud_not_configured":
-    "Cloud sign-in is unavailable on this box. Set up your mail server below.",
+  "email.cloud_expired": "Your Cloud sign-in is no longer available here.",
+  "email.cloud_failed": "The box could not check Cloud staff email.",
+  "email.cloud_imported": "Cloud staff email is unavailable when you import a configuration.",
+  "email.cloud_not_configured": "Cloud sign-in is unavailable on this box.",
   "email.cloud_signed_out":
     "Sign in to Waitron Cloud to use it for staff email, or set up your mail server below. The Cloud sign-in step takes you back to the venue details.",
-  "email.cloud_unavailable":
-    "Cloud staff email is unavailable for this setup. Set up your mail server below. If you connect this box to Cloud after setup, check staff email in System → Email.",
+  "email.cloud_unavailable": "Cloud staff email is unavailable for this setup.",
   "email.cloud_retry": "Try again",
   "email.cloud_sign_in": "Sign in to Waitron Cloud",
   "email.cloud_staff_email": "Send staff email through Waitron Cloud",
@@ -47,20 +42,16 @@ export const venueEn = {
   "email.test_host_not_found": "No mail server has this name. Check the spelling.",
   "email.test_connection_refused":
     "Check the port: nothing at this mail server accepts connections on it.",
-  "email.test_starttls_refused":
-    "This mail server would not start encryption on this port. Try TLS on port 465 or STARTTLS on port 587, or try again later.",
-  "email.test_tls_refused": "This port does not start with TLS. Try STARTTLS on this port.",
+  "email.test_starttls_refused": "This mail server would not start encryption on this port.",
+  "email.test_tls_refused": "This port does not start with TLS.",
   "email.test_certificate_untrusted":
     "This mail server's certificate is not trusted, so Waitron will not send it your password.",
-  "email.test_login_refused":
-    "The mail server refused this user and password. Check both, then send the test again.",
+  "email.test_login_refused": "The mail server refused this user and password.",
   "email.test_login_required":
-    "This mail server does not offer a username-and-password login on this port. Check the port (usually 587 or 465). If it takes mail without a login, use another mail server for setup, then switch to this one later in System → Email on the dashboard.",
-  "email.test_timeout":
-    "The mail server did not answer in time. Check the port and the encryption.",
-  "email.test_refused":
-    "The mail server refused the test message. Check the settings and try again.",
-  "email.failed": "The test could not be completed. Try again.",
+    "This mail server does not offer a username-and-password login on this port. Check the port (usually 587 or 465).",
+  "email.test_timeout": "The mail server did not answer in time.",
+  "email.test_refused": "The mail server refused the test message.",
+  "email.failed": "Request unsuccessful, please try again.",
   "email.back": "Back",
   "email.next": "Continue",
   "email.test": "Send test message",
@@ -297,18 +288,15 @@ export const venueEs: Record<keyof typeof venueEn, string> = {
   "email.heading": "Configura el correo electrónico",
   "email.cloud_checking":
     "Comprobando el correo del personal en Cloud… Si continúas ahora, la configuración usará tu servidor de correo.",
-  "email.cloud_expired":
-    "Tu sesión de Cloud ya no está disponible aquí. Vuelve a iniciar sesión en Waitron Cloud o configura tu servidor de correo abajo. El paso de inicio de sesión te devuelve a los datos del local.",
-  "email.cloud_failed":
-    "El servidor no ha podido comprobar el correo del personal en Cloud. Vuelve a intentarlo o configura tu servidor de correo abajo.",
+  "email.cloud_expired": "Tu sesión de Cloud ya no está disponible aquí.",
+  "email.cloud_failed": "El servidor no ha podido comprobar el correo del personal en Cloud.",
   "email.cloud_imported":
-    "El correo del personal en Cloud no está disponible al importar una configuración. Configura tu servidor de correo abajo.",
-  "email.cloud_not_configured":
-    "No se puede iniciar sesión en Cloud en este servidor. Configura tu servidor de correo abajo.",
+    "El correo del personal en Cloud no está disponible al importar una configuración.",
+  "email.cloud_not_configured": "No se puede iniciar sesión en Cloud en este servidor.",
   "email.cloud_signed_out":
     "Inicia sesión en Waitron Cloud para usar el correo del personal o configura tu servidor de correo abajo. El paso de inicio de sesión te devuelve a los datos del local.",
   "email.cloud_unavailable":
-    "El correo del personal en Cloud no está disponible durante esta configuración. Configura tu servidor de correo abajo. Si conectas este servidor a Cloud después de configurarlo, comprueba el correo del personal en Sistema → Correo.",
+    "El correo del personal en Cloud no está disponible durante esta configuración.",
   "email.cloud_retry": "Volver a intentar",
   "email.cloud_sign_in": "Iniciar sesión en Waitron Cloud",
   "email.cloud_staff_email": "Enviar el correo del personal a través de Waitron Cloud",
@@ -340,21 +328,16 @@ export const venueEs: Record<keyof typeof venueEn, string> = {
     "No hay ningún servidor de correo con este nombre. Revisa cómo está escrito.",
   "email.test_connection_refused":
     "Revisa el puerto: el servidor de correo no acepta conexiones en él.",
-  "email.test_starttls_refused":
-    "El servidor de correo no ha iniciado el cifrado en este puerto. Prueba TLS en el puerto 465 o STARTTLS en el puerto 587, o inténtalo más tarde.",
-  "email.test_tls_refused":
-    "Este puerto no inicia la conexión con TLS. Prueba STARTTLS en este puerto.",
+  "email.test_starttls_refused": "El servidor de correo no ha iniciado el cifrado en este puerto.",
+  "email.test_tls_refused": "Este puerto no inicia la conexión con TLS.",
   "email.test_certificate_untrusted":
     "El certificado de este servidor de correo no es de confianza, por lo que Waitron no le enviará tu contraseña.",
-  "email.test_login_refused":
-    "El servidor de correo ha rechazado este usuario y contraseña. Revisa ambos y vuelve a enviar la prueba.",
+  "email.test_login_refused": "El servidor de correo ha rechazado este usuario y contraseña.",
   "email.test_login_required":
-    "Este servidor de correo no ofrece inicio de sesión con usuario y contraseña en este puerto. Revisa el puerto (normalmente 587 o 465). Si acepta correo sin iniciar sesión, usa otro servidor de correo para la configuración y cambia a este más adelante en Sistema → Correo, en el panel.",
-  "email.test_timeout":
-    "El servidor de correo no ha respondido a tiempo. Revisa el puerto y el cifrado.",
-  "email.test_refused":
-    "El servidor de correo ha rechazado la prueba. Revisa la configuración y vuelve a intentarlo.",
-  "email.failed": "No se ha podido completar la prueba. Vuelve a intentarlo.",
+    "Este servidor de correo no ofrece inicio de sesión con usuario y contraseña en este puerto. Revisa el puerto (normalmente 587 o 465).",
+  "email.test_timeout": "El servidor de correo no ha respondido a tiempo.",
+  "email.test_refused": "El servidor de correo ha rechazado la prueba.",
+  "email.failed": "No se pudo completar la solicitud. Inténtalo de nuevo.",
   "email.back": "Atrás",
   "email.next": "Continuar",
   "email.test": "Enviar mensaje de prueba",
@@ -599,18 +582,15 @@ export const venueCa: Record<keyof typeof venueEn, string> = {
   "email.heading": "Configura el correu electrònic",
   "email.cloud_checking":
     "S’està comprovant el correu del personal a Cloud… Si continues ara, es farà servir el teu servidor de correu.",
-  "email.cloud_expired":
-    "La sessió de Cloud ha deixat d’estar disponible. Torna a iniciar sessió a Waitron Cloud o configura el teu servidor de correu més avall. Si tornes a iniciar sessió, tornaràs a les dades del local.",
-  "email.cloud_failed":
-    "El servidor no ha pogut comprovar el correu del personal a Cloud. Torna-ho a provar o configura el teu servidor de correu més avall.",
+  "email.cloud_expired": "La sessió de Cloud ha deixat d’estar disponible.",
+  "email.cloud_failed": "El servidor no ha pogut comprovar el correu del personal a Cloud.",
   "email.cloud_imported":
-    "El correu del personal a Cloud no està disponible quan importes una configuració. Configura el teu servidor de correu més avall.",
-  "email.cloud_not_configured":
-    "El servidor no admet l’inici de sessió a Cloud. Configura el teu servidor de correu més avall.",
+    "El correu del personal a Cloud no està disponible quan importes una configuració.",
+  "email.cloud_not_configured": "El servidor no admet l’inici de sessió a Cloud.",
   "email.cloud_signed_out":
     "Si vols enviar el correu del personal amb Cloud, inicia sessió a Waitron Cloud. En fer-ho tornaràs a les dades del local. També pots configurar el teu servidor de correu més avall.",
   "email.cloud_unavailable":
-    "El correu del personal a Cloud no està disponible durant la configuració. Configura el teu servidor de correu més avall. Si després connectes el servidor a Cloud, comprova el correu del personal a Sistema → Correu.",
+    "El correu del personal a Cloud no està disponible durant la configuració.",
   "email.cloud_retry": "Torna-ho a provar",
   "email.cloud_sign_in": "Inicia sessió a Waitron Cloud",
   "email.cloud_staff_email": "Envia el correu del personal a través de Waitron Cloud",
@@ -643,20 +623,16 @@ export const venueCa: Record<keyof typeof venueEn, string> = {
     "No s’ha trobat cap servidor de correu amb el nom indicat. Comprova com està escrit.",
   "email.test_connection_refused":
     "Comprova el port. El servidor de correu no hi accepta connexions.",
-  "email.test_starttls_refused":
-    "El servidor de correu no ha iniciat el xifratge al port indicat. Prova TLS al port 465 o STARTTLS al port 587, o torna-ho a provar més tard.",
-  "email.test_tls_refused": "La connexió al port indicat no comença amb TLS. Prova-hi STARTTLS.",
+  "email.test_starttls_refused": "El servidor de correu no ha iniciat el xifratge al port indicat.",
+  "email.test_tls_refused": "La connexió al port indicat no comença amb TLS.",
   "email.test_certificate_untrusted":
     "El certificat d’aquest servidor de correu no és de confiança i Waitron no li enviarà la teva contrasenya.",
-  "email.test_login_refused":
-    "El servidor de correu ha rebutjat el nom d’usuari i la contrasenya. Comprova’ls i torna a enviar el missatge de prova.",
+  "email.test_login_refused": "El servidor de correu ha rebutjat el nom d’usuari i la contrasenya.",
   "email.test_login_required":
-    "El servidor de correu no permet iniciar sessió amb nom d’usuari i contrasenya al port indicat. Comprova el port (normalment el 587 o el 465). Si el servidor accepta correu sense iniciar sessió, fes la configuració amb un altre servidor de correu. Després podràs tornar al servidor que volies a Sistema → Correu, al tauler.",
-  "email.test_timeout":
-    "El servidor de correu no ha respost a temps. Comprova el port i el xifratge.",
-  "email.test_refused":
-    "El servidor de correu ha rebutjat el missatge de prova. Revisa els paràmetres i torna-ho a provar.",
-  "email.failed": "No s’ha pogut completar la prova. Torna-ho a provar.",
+    "El servidor de correu no permet iniciar sessió amb nom d’usuari i contrasenya al port indicat. Comprova el port (normalment el 587 o el 465).",
+  "email.test_timeout": "El servidor de correu no ha respost a temps.",
+  "email.test_refused": "El servidor de correu ha rebutjat el missatge de prova.",
+  "email.failed": "No s’ha pogut completar la sol·licitud. Torna-ho a provar.",
   "email.back": "Enrere",
   "email.next": "Continua",
   "email.test": "Envia un missatge de prova",

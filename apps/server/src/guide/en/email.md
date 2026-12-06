@@ -118,10 +118,12 @@ If it is missing, check the recipient address and your mail provider's delivery 
 
 If the result says the mail server name was not found, check its spelling. For a certificate
 refusal, use your provider's mail server name and a trusted certificate. If Waitron marks **Port**,
-check the port in your provider's settings.
+check the port in your provider's settings. Setup tests mail servers that offer a username and
+password. If yours accepts mail without a login, see [Set up a mail server](email.md#set-up).
 
-For an encryption refusal, follow the result's suggested encryption and port, then send another
-test. Changing encryption leaves the port you entered in place, so change that too when needed.
+If the mail server refuses encryption, check **Encryption** and **Port** against your mail
+provider's settings before sending another test. Changing encryption leaves the port you entered
+in place.
 
 If the mail server refuses the username or password, check both before testing again. For a timeout
 or another refusal, check the port and encryption, then retry.
