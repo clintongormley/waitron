@@ -19,6 +19,7 @@ import { hashPin, loginWithPin } from "@waitron/identity";
 import { eq } from "drizzle-orm";
 import { recordCorrection } from "./record-correction.js";
 import {
+  checkDeductionReversals,
   checkPartialCorrectionHistory,
   type PartialCorrectionHistory,
 } from "./partial-correction-breakdown.js";
@@ -667,5 +668,24 @@ describe("an invoice that takes an advance off (example 8)", () => {
     expect(() =>
       checkPartialCorrectionHistory(one, split("-0.95", "-0.10"), history(advanceNoGross)),
     ).toThrow(unusable);
+  });
+
+  it("refuses a reversal of an advance stored with no gross, which it cannot check whole", () => {
+    const reversal: RecordSaleLine = {
+      ...line(1, undefined, "10.00", "2.73", "3.00"),
+      unitPrice: "-3.00",
+      correctsLineId: "advance",
+      advanceRole: "deduction",
+      deductsSaleId: "advance-sale",
+    };
+    expect(() => checkDeductionReversals([reversal], lines, [])).not.toThrow();
+    const advanceNoGross = new Map([
+      ...lines,
+      ["advance", { ...lines.get("advance")!, lineGross: null }],
+    ]);
+    const atZero = { ...reversal, lineGross: "0.00" };
+    expect(() => checkDeductionReversals([atZero], advanceNoGross, [])).toThrow(
+      expect.objectContaining({ code: "sale.correction_breakdown_invalid" }),
+    );
   });
 });

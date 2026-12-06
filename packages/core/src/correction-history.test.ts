@@ -1616,7 +1616,8 @@ describe("a correction that backs the advances out", () => {
     ["a changed base", { lineTotal: "19.99" }],
     ["a changed gross", { lineGross: "21.99" }],
     ["a changed unit price", { unitPrice: "-11.00" }],
-    ["no advance role or deducted sale", { advanceRole: null, deductsSaleId: null }],
+    ["no advance role", { advanceRole: null }],
+    ["no deducted sale", { deductsSaleId: null }],
     ["another deducted sale", { deductsSaleId: "another" }],
   ] as const)(
     "refuses a reversal row with %s, on a checked split and on a derived one",

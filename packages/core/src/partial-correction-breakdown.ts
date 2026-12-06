@@ -51,8 +51,9 @@ interface Group {
  * The supplied split, checked against the correction's own total and lines, at the cent and
  * sorted by rate. Every amount is signed as filed: each dish row's gross below zero, its base at or
  * below it. A row of gross above zero, its base within nothing and that gross and its unit price at
- * or below zero, may stand beside them as a deduction reversed (`checkDeductionReversals` checks it
- * is one); without one the total is below zero, with one of either sign.
+ * or below zero, may stand beside them as a deduction reversed (`checkDeductionReversals` checks one
+ * naming a deduction reverses it whole; `checkPartialCorrectionHistory` refuses one naming a dish);
+ * without one the total is below zero, with one of either sign.
  */
 export function checkPartialCorrectionBreakdown(
   total: string,
@@ -147,6 +148,7 @@ export function checkDeductionReversals(
     if (
       named.has(id!) ||
       line.lineGross == null ||
+      source.lineGross === null ||
       basisPoints(line.vatRate) !== source.vatRate ||
       cents(line.unitPrice) !== source.unitPrice ||
       -thousandths(line.quantity) !== source.quantity ||
@@ -168,7 +170,8 @@ export function checkDeductionReversals(
  * correction or an earlier one reverses (rows `checkDeductionReversals` has passed) takes nothing
  * from the meal; an earlier reversal counts in the running figures at its rate. Refused with
  * `sale.correction_history_unusable` instead when what is stored cannot be checked: an invoice
- * line or an earlier correction of it with no gross, an earlier correction line at one of the
+ * line a dish row takes from, a deduction line, or a dish line at a deduction's rate, with no gross;
+ * an earlier correction of an invoice line with no gross; an earlier correction line at one of the
  * split's rates naming no invoice line, or an invoice breakdown without exactly one group at one
  * of them. Every line is known to name a line of the invoice.
  */
