@@ -60,6 +60,19 @@ interface PrinterListsProps<L extends PrinterList> {
 }
 
 export const profileEquipmentStyles = css`
+  @media (max-width: 768px) {
+    wt-data-table[data-test="printer-assignments"]::part(printer-assignment-name) {
+      display: block;
+      max-inline-size: max(calc(3 * var(--wt-tap-min)), calc(30vw - var(--wt-tap-min)));
+      overflow-wrap: anywhere;
+    }
+  }
+  @media (width > 768px) {
+    wt-data-table[data-test="printer-assignments"]::part(column-name)::before,
+    wt-data-table[data-test="printer-assignments"]::part(printer-job-cell)::before {
+      border-inline-end: 0;
+    }
+  }
   wt-data-table[data-test="printer-assignments"]::part(printer-job-cell) {
     padding-block: var(--wt-space-1);
     vertical-align: middle;
@@ -255,7 +268,8 @@ export function renderDeviceProfilePrinterLists<L extends PrinterList>(
       key: "name",
       label: t("device_profiles.printer_name"),
       rowHeader: true,
-      cell: printerLabel,
+      pinned: "start",
+      cell: (printer) => html`<span part="printer-assignment-name">${printerLabel(printer)}</span>`,
       sortValue: (printer) => printer.name,
     },
     ...lists.map((entry) => printerColumn(entry, props)),

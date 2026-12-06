@@ -252,6 +252,7 @@ export {
   STARTER_PROFILE_NAMES,
   STARTER_JOB_ROLE_NAMES,
   DEMO_JOB_ROLE_NAMES,
+  DEMO_PROFILE_NAMES,
 } from "./starter-content.js";
 
 export {

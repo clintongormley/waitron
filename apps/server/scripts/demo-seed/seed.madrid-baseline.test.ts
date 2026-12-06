@@ -2,7 +2,11 @@ import { madridWithPhotos, removeMadridSectionPhotos } from "./testing/madrid-ph
 import { madridWithMenuReleases } from "./testing/madrid-releases.js";
 import { withTransaction, persons, deviceProfiles } from "@waitron/db";
 import { listStaffAdmittedTo } from "@waitron/identity";
-import { STARTER_JOB_ROLE_NAMES, DEMO_JOB_ROLE_NAMES } from "@waitron/provisioning";
+import {
+  STARTER_JOB_ROLE_NAMES,
+  DEMO_JOB_ROLE_NAMES,
+  DEMO_PROFILE_NAMES,
+} from "@waitron/provisioning";
 import { madridWithRenamedTables } from "./testing/madrid-renamed-tables.js";
 import { madridWithFoldedTables } from "./testing/madrid-folded-tables.js";
 import {
@@ -3242,7 +3246,11 @@ for (const locale of ["en", "es"] as const) {
             row: id,
             column: "name",
             old: waiter ? "Móvil" : "Mostrador",
-            new: waiter ? "Camarero" : "Deli till",
+            new: waiter
+              ? "Camarero"
+              : locale === "es"
+                ? DEMO_PROFILE_NAMES["Deli till"].es
+                : "Deli till",
           });
       }
       if (renamedProfiles.length > 0)

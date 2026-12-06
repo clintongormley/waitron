@@ -22,6 +22,8 @@ import {
   STARTER_OPEN_PERIOD_NAMES,
 } from "@waitron/venue-service";
 import type { CountryDemoIdentity, DemoPlainText } from "@waitron/country";
+import { starterName } from "@waitron/country-packs";
+import { DEMO_PROFILE_NAMES } from "@waitron/provisioning";
 import { saveLayout } from "../../src/floor-plan.js";
 import { floorPlanSetsFor } from "../../src/floor-plan-sets.js";
 import type { SeedLocale } from "./locale.js";
@@ -174,7 +176,10 @@ export async function seedFloor(
       startingZoneId,
     });
     if (deli)
-      await tx.update(deviceProfiles).set({ name: "Deli till" }).where(eq(deviceProfiles.id, id));
+      await tx
+        .update(deviceProfiles)
+        .set({ name: starterName(DEMO_PROFILE_NAMES, "Deli till", locale) })
+        .where(eq(deviceProfiles.id, id));
   }
 
   for (const categoryId of deliListed?.categoryIds ?? [])

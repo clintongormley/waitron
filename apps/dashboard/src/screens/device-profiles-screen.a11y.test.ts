@@ -6,7 +6,7 @@ import {
   profilePrinterControl,
   profilePrinterTable,
 } from "../testing/profile-table.js";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import { setHelpMode } from "@waitron/ui";
 import { currentLocale, setLocale, t } from "../i18n/t.js";
@@ -381,6 +381,55 @@ describe.each(["light", "dark"] as const)("device-profiles-screen a11y (%s theme
       await page.viewport(1280, 900);
     },
   );
+
+  it("keeps the first column's full printer name visible beside a working Invoices checkbox", async () => {
+    await page.viewport(390, 900);
+    onTestFinished(() => page.viewport(1280, 900));
+    const name = "Restaurant terrace and private dining room printer near the exterior bar";
+    const { el } = await mountWidget<DeviceProfilesScreen>(
+      "dashboard-device-profiles-screen",
+      {
+        api: stubApi([...venuePrinters, { ...printer("pr-terrace", name), hasCashDrawer: true }]),
+      },
+      theme,
+    );
+    await flush(el);
+    await openNewProfile(el);
+    await selectProfileTab(el, "equipment");
+    const root = profilePrinterTable(el)!.shadowRoot!;
+    const scroll = root.querySelector<HTMLElement>(".scroll")!;
+    const checkbox = profilePrinterControl<HTMLInputElement>(el, "invoice-printers-pr-terrace")!;
+    const label = checkbox.closest("tr")!.querySelector('th[scope="row"]')!;
+    const text = document.createRange();
+    text.selectNodeContents(label.querySelector("span")!);
+    const edgeCue = () => getComputedStyle(scroll).maskImage;
+    const nameDivider = () => getComputedStyle(label, "::before").borderInlineEndWidth;
+    await vi.waitFor(() => expect(edgeCue()).toContain("linear-gradient"));
+    scroll.scrollLeft = scroll.scrollWidth;
+    expect(scroll.scrollLeft).toBeGreaterThan(0);
+    await vi.waitFor(() => expect(edgeCue()).toBe("none"));
+    expect(nameDivider()).toBe("1px");
+    expect(label.textContent).toContain(name);
+    const { left, right } = text.getBoundingClientRect();
+    expect(left).toBeGreaterThanOrEqual(scroll.getBoundingClientRect().left);
+    expect(right).toBeLessThan(checkbox.getBoundingClientRect().left);
+    await userEvent.click(checkbox);
+    expect(checkbox.checked).toBe(true);
+    const slip = profilePrinterControl(el, "payment-slip-printers-pr-terrace")!;
+    profilePrinterControl(el, "cash-drawer-printers-pr-terrace")!.focus();
+    scroll.scrollLeft = scroll.scrollWidth;
+    await userEvent.keyboard("{Shift>}{Tab}{/Shift}");
+    expect(root.activeElement).toBe(slip);
+    expect(slip.getBoundingClientRect().left).toBeGreaterThan(label.getBoundingClientRect().right);
+    await vi.waitFor(() => expect(edgeCue()).toContain("linear-gradient"));
+    await page.viewport(641, 900);
+    expect(label.getBoundingClientRect().width).toBeLessThan(scroll.clientWidth / 3);
+    await page.viewport(1440, 900);
+    expect(text.getClientRects()).toHaveLength(1);
+    expect(scroll.scrollWidth).toBe(scroll.clientWidth);
+    expect(nameDivider()).toBe("0px");
+    await vi.waitFor(() => expect(edgeCue()).toBe("none"));
+  });
 
   it.each([390, 1280])(
     "renders a kitchen display's kitchen screens, and a refusal under one, accessibly at %ipx",
