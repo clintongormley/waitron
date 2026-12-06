@@ -166,7 +166,7 @@ async function startPreparing(venue: AdjustmentVenue, lineId: string): Promise<v
   });
 }
 
-/** Cancels one of `lineId` through `cancelItem`, as the till's Cancel item dialog sends it, and
+/** Cancels one of `lineId` through `cancelItem`, as the till's Cancel sheet sends it, and
  * answers the `created_at` of the adjustment it recorded, if any. */
 async function voidLine(
   venue: AdjustmentVenue,

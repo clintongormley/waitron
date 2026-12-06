@@ -3197,7 +3197,7 @@ describe("till-app table ordering: changing and cancelling a sent line", () => {
     await flush(el);
   };
 
-  it("cancels one of a line through Cancel item with the quantity", async () => {
+  it("cancels one of a line through the Cancel sheet with the quantity", async () => {
     const cancelItem = vi.fn().mockResolvedValue({ revision: 4 });
     const { el, screen } = await openBurgerTab({ cancelItem });
 

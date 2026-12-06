@@ -43,7 +43,7 @@ order** to change and send again; for a started dish it says the kitchen has sta
 the **Cancel** sheet. It is hidden while the bill holds a payment, and on a served, discounted,
 set-menu, own-price or partly cancelled dish.
 At a table, **Cancel…** under a sent dish's **More** (⋮) opens the **Cancel** sheet to remove sent
-dishes. At the counter, × on a sent dish opens the same sheet, with no **Back**. Unsent dishes stay in
+dishes. At the counter, × on a sent dish opens the same sheet, with no **Back** on its answers. Unsent dishes stay in
 **New order**, where you can edit or remove them before sending.
 
 Each bill has one saved New order and one editor while it contains unsent dishes. You and a

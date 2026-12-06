@@ -1077,7 +1077,7 @@ describe("till-app: discarding a parked table bill", () => {
     expect(counter(el).heldOrders.map((row) => row.id)).toEqual(["wo-9"]);
   });
 
-  it("opens a held order when Forget requires its sent dishes to go through Cancel item", async () => {
+  it("opens a held order when Forget requires its sent dishes to go through the Cancel sheet", async () => {
     const { el, discard } = await parked({
       abandonWorkingOrder: vi.fn().mockRejectedValue({ code: "ticket.already_fired", status: 409 }),
     });
@@ -2573,7 +2573,7 @@ describe("till-app: comping a stored counter order", () => {
     });
   });
 
-  it("opens the Cancel sheet for a sent Counter dish, sends nothing on Stop, then refreshes after confirmation", async () => {
+  it("opens the Cancel sheet for a sent Counter dish, sends nothing when it is closed, then refreshes after a cancel", async () => {
     const consent = counterCancellationRead();
     const { context } = consent;
     const getCancellation = vi.fn().mockResolvedValue(consent);

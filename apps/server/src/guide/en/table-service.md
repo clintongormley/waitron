@@ -448,8 +448,8 @@ Choose **Print** for the first copy. You can reprint it from the dashboard’s *
 
 Use × to remove a dish you have not sent. For a sent dish, × and **Cancel** open the **Cancel**
 sheet, headed with the dish's name. It offers the same answers as at a table, described in
-[Cancel a sent dish at a table](table-service.md#cancel-sent-dish). It has no **Back**: Escape or a
-tap outside the sheet closes it and leaves the dish as it is. After a cancel, the basket refreshes
+[Cancel a sent dish at a table](table-service.md#cancel-sent-dish). Its answers have no **Back**:
+Escape or a tap outside the sheet closes it and leaves the dish as it is. After a cancel, the basket refreshes
 from the saved bill.
 If you choose **Discard** on a parked order with sent dishes, the till opens that order first.
 Cancel its sent dishes before discarding it. If you keep a cancelled dish's charge, pay the bill.
