@@ -15504,8 +15504,7 @@ export class TillApp extends LitElement {
               ></till-find-bill-dialog>`
             : nothing
         }
-        ${this.#counterListRefresh.renderRefreshNotice("held", noBoxAnswering && shellFormFactor !== undefined)}
-        ${this.#counterListRefresh.renderRefreshNotice("waiting", noBoxAnswering && shellFormFactor !== undefined)}
+        ${this.#counterListRefresh.renderRefreshNotices(noBoxAnswering && shellFormFactor !== undefined)}
         ${
           shellFormFactor === undefined ||
           (this.activeTabKey === "floor" &&

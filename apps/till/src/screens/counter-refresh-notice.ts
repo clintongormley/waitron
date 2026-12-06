@@ -3,7 +3,7 @@ import { t } from "../i18n/t.js";
 import type { RefreshList, RefreshRetry } from "../state/till-app-types.js";
 
 export function renderRefreshNotice(
-  list: RefreshList,
+  list: RefreshList | "both",
   retry: RefreshRetry | undefined,
   retryRefresh: () => Promise<void>,
 ): TemplateResult {

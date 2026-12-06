@@ -94,7 +94,7 @@ describe("the Counter while no box answers", () => {
       { box: false },
       { listWorkingOrders: failed(), listCounterWaiting: failed() },
     );
-    expect(el.shadowRoot!.querySelectorAll("[data-refresh-notice][data-active]")).toHaveLength(2);
+    expect(el.shadowRoot!.querySelectorAll("[data-refresh-notice][data-active]")).toHaveLength(1);
 
     await router.probeNow();
     await flush(el);
@@ -150,6 +150,26 @@ describe("the Counter while no box answers", () => {
     expect(words).not.toContain(t("refresh.waiting"));
     expect(words).not.toContain(UNREACHABLE);
     expect(el.shadowRoot!.querySelectorAll("[data-refresh-notice][data-active]")).toHaveLength(1);
+  });
+
+  it("names both lists in one notice when both fail while the box answers", async () => {
+    const { el, router } = await counterApp(
+      { box: true },
+      { listWorkingOrders: failed(), listCounterWaiting: failed() },
+    );
+    await router.probeNow();
+    await flush(el);
+
+    const words = deepText(el.shadowRoot!);
+    expect(occurrences(words, t("refresh.both"))).toBe(1);
+    expect(words).not.toContain(t("refresh.held"));
+    expect(words).not.toContain(t("refresh.waiting"));
+    expect(words).not.toContain(UNREACHABLE);
+    expect(el.shadowRoot!.querySelectorAll("[data-refresh-notice][data-active]")).toHaveLength(1);
+    const tryNow = deepButtons(el.shadowRoot!).filter(
+      (button) => button.textContent!.trim() === t("refresh.try_now"),
+    );
+    expect(tryNow).toHaveLength(1);
   });
 });
 

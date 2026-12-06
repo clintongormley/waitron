@@ -2314,6 +2314,19 @@ export const en = {
     "The order was handed over, but the list of waiting orders could not refresh.",
   "refresh.waiting_after_move":
     "The dishes were moved, but the list of waiting orders could not refresh.",
+  "refresh.both": "The lists of parked and waiting orders could not refresh.",
+  "refresh.both_after_park":
+    "The order was parked, but the lists of parked and waiting orders could not refresh.",
+  "refresh.both_after_sale":
+    "The sale was recorded, but the lists of parked and waiting orders could not refresh.",
+  "refresh.both_after_bill_move":
+    "The bill was moved, but the lists of parked and waiting orders could not refresh.",
+  "refresh.both_after_place":
+    "The order was placed, but the lists of parked and waiting orders could not refresh.",
+  "refresh.both_after_hand_over":
+    "The order was handed over, but the lists of parked and waiting orders could not refresh.",
+  "refresh.both_after_dishes_move":
+    "The dishes were moved, but the lists of parked and waiting orders could not refresh.",
   // `{n}` is substituted at the call site; `t()` does not interpolate.
   "refresh.retry_in": "Trying again in {n} seconds.",
   "refresh.retry_in_one": "Trying again in 1 second.",
@@ -5346,6 +5359,19 @@ export const es: Record<StringKey, string> = {
     "El pedido se entregó, pero la lista de pedidos pendientes no se pudo actualizar.",
   "refresh.waiting_after_move":
     "Los platos se pasaron, pero la lista de pedidos pendientes no se pudo actualizar.",
+  "refresh.both": "Las listas de pedidos aparcados y pendientes no se pudieron actualizar.",
+  "refresh.both_after_park":
+    "El pedido se aparcó, pero las listas de pedidos aparcados y pendientes no se pudieron actualizar.",
+  "refresh.both_after_sale":
+    "La venta se registró, pero las listas de pedidos aparcados y pendientes no se pudieron actualizar.",
+  "refresh.both_after_bill_move":
+    "La cuenta se movió, pero las listas de pedidos aparcados y pendientes no se pudieron actualizar.",
+  "refresh.both_after_place":
+    "El pedido se envió, pero las listas de pedidos aparcados y pendientes no se pudieron actualizar.",
+  "refresh.both_after_hand_over":
+    "El pedido se entregó, pero las listas de pedidos aparcados y pendientes no se pudieron actualizar.",
+  "refresh.both_after_dishes_move":
+    "Los platos se pasaron, pero las listas de pedidos aparcados y pendientes no se pudieron actualizar.",
   "refresh.retry_in": "Se reintentará en {n} segundos.",
   "refresh.retry_in_one": "Se reintentará en 1 segundo.",
   "refresh.retrying": "Reintentando…",
