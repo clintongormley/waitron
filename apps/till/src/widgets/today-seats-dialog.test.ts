@@ -218,7 +218,7 @@ it("speaks Spanish", async () => {
   await offer(el, 0);
   action(el).click();
   await el.updateComplete;
-  expect(field(el).error).toBe("Las plazas deben ser de 1 a 999");
+  expect(field(el).error).toBe(t("floor.seats_invalid"));
   await offer(el, null);
   expect(field(el).error).toBe(t("floor.seats_missing"));
 });

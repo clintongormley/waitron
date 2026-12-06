@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { page } from "vitest/browser";
 import { cleanupWidgets, mountWidget } from "./test-helpers.js";
-import { setLocale } from "../i18n/t.js";
+import { setLocale, t } from "../i18n/t.js";
 import { codeMessage } from "../i18n/codes.js";
 import type { TableParty, TableState, TableToday } from "../api/floor-api.js";
 import { groupSplitOf } from "../state/floor-today.js";
@@ -369,7 +369,7 @@ it("speaks Spanish", async () => {
   expect(pick(el).error).toBe("No hay mesas seleccionadas para separar.");
   await choose(el, ["c5"]);
   await blankSeats(el);
-  expect(seatsField(el)!.error).toBe("Falta el número de plazas");
+  expect(seatsField(el)!.error).toBe(t("floor.seats_missing"));
 });
 
 for (const [width, height] of [

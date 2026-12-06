@@ -234,7 +234,7 @@ describe("till-party-guests-dialog", () => {
     await offer(el, 0);
     save(el).click();
     await el.updateComplete;
-    expect(field(el).error).toBe("Los comensales deben ser de 1 a 999");
+    expect(field(el).error).toBe(t("seat.guest_count_invalid"));
   });
 
   it("starts the guests label at Save's edge and ends the box at Save's end, at 1024 wide", async () => {
