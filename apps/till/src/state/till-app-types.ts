@@ -1,3 +1,5 @@
+import type { MergeInvoiceQuestion } from "./merge-invoice.js";
+import type { BillEditConflictsPrompt } from "../widgets/bill-edit-conflicts-dialog.js";
 import type { TillApi } from "../api/client.js";
 import type { DeadEndAnswer } from "../api/drafts-api.js";
 import type { BillLookupRow } from "../api/find-bill-api.js";
@@ -288,3 +290,11 @@ export interface OwnBillsHold {
   take: () => void;
   release: () => void;
 }
+
+export interface MergeInvoiceAsk {
+  kind: "merge" | "move";
+  question: MergeInvoiceQuestion;
+  answer: (keep: "into" | "from") => Promise<void>;
+}
+
+export type ActiveBillEditConflict = BillEditConflictsPrompt & { current: () => boolean };
