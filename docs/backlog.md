@@ -100,7 +100,7 @@ the most risk, never on dates. Each bundle is one pull request. The review's wor
 **2. Go-live fixes that can start today.** They add no tables and no lane holds them. Till bundles
 run one after another, because they share `apps/till/src/till-app.ts`.
 
-- [A950. Automatic upgrades with rollback](backlog/box.md#automatic-upgrades-that-can-be-undone-until-the-first-order). Next, [rehearse and time an unsigned upgrade on the spare box](superpowers/plans/2026-12-06-f-a950-unsigned-spare-rehearsal.md).
+- [A950. Automatic upgrades with rollback](backlog/box.md#automatic-upgrades-with-rollback-until-a-clean-running-restart). Next, [rehearse and time an unsigned upgrade on the spare box](superpowers/plans/2026-12-06-f-a950-unsigned-spare-rehearsal.md).
 
 **3. Close A1308.** Prepare the [A1306 history rewrite](backlog/ci.md#a1306-rewrite-git-history-to-drop-the-development-artifacts)
 and run [the till's physical power-cut test before go-live](backlog/architecture.md#a1308-rationalise-the-tables-background-jobs-environment-variables-and-files).
@@ -939,7 +939,7 @@ The owner accepts the [quiet-box backup read limits](backlog/box.md#quiet-box-ba
 - **Automatic upgrades with rollback until a clean, running restart (A950).** A signed numbered release-to-release
   upgrade on a physical box, the first signed publication and live offer, automatic timer activation
   and paired upgrades are still open.
-  [Detail](backlog/box.md#automatic-upgrades-that-can-be-undone-until-the-first-order)
+  [Detail](backlog/box.md#automatic-upgrades-with-rollback-until-a-clean-running-restart)
 
 - **Finish the clock work: a check at every start and every change** (1 entry, size L, waits for another entry). Holds A798. [Detail](backlog/box.md#bundle-finish-the-clock-work-a-check-at-every-start-and-every-change)
 

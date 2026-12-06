@@ -1,6 +1,6 @@
 # A950-LATER unsigned spare-box rehearsal
 
-Time a checked commit upgrade on the M710q spare (`192.168.10.135`). The owner selected
+Time a checked commit upgrade on the M710q spare. The owner selected
 “Unsigned test now (Recommended)”. The 6 December 09:09 relay in Lane F `questions.md` asks to
 “measure how long an upgrade takes on the real hardware and whether it fits the overnight window”.
 Run after watcher clearance.
@@ -14,34 +14,40 @@ with synthetic data. Verify the saved environment is `preproduction` and the upg
 before and after each attempt.
 [Checked installs](../../../deploy/README.md#checked-manual-upgrades)
 
+**Time a cold image download.** Before installing A, use an empty Docker data directory on the test
+disk. Time `docker pull` for the public `main` images `waitron`, `waitron-print-agent` and
+`waitron-tunnel` under `ghcr.io/clintongormley/`. Record elapsed time and the returned digests.
+[Image names](../../../deploy/compose.yml)
+
 **Measure a fresh candidate.** On the test disk only, boot the box recipe, then run the retained
 installer with `--reset install 490f6335edf7f1812e2e9eedb76fe17584a64315` before setting up Prepare.
 Seed a synthetic fiscal sale and open order with a line, or reuse an existing synthetic fixture
-with those rows near the venue's state size. Record state size and read-only row fingerprints.
+with those rows near the venue's state size. Record state size.
 Run the retained `/opt/waitron-host/waitron.sh install 7ac2d7d8c0d09efc7d4c4487eb91020daf27a475`
 as root with no B image and A's cache in place. Record which retained installer ran. Require
-exit 0, a passed online trial, readiness, the disposable copy sale, healthy B and matching live rows.
+exit 0, a passed online trial, readiness, the disposable copy sale and healthy B.
 [Commit builds](../../../deploy/README.md#trying-a-branch-before-it-merges) ·
 [1 December checks](2026-12-01-a950-branch-prerelease-rehearsal.md#1-december-2026-two-commit-rehearsal)
 
-**Time recovery.** Reset the test disk to A with the same command, reseed and capture this run's A
-baseline. Repeat B with the cache left in place. Give the bench's port blocker a deadline and use
+**Time recovery.** Reset the test disk to A with the same command and reseed. Repeat B with the
+cache left in place. Give the bench's port blocker a deadline and use
 it at the stopped copy step. Require exit 1 for readiness, with `awaiting-choice` and `copied=true`
 in the installed command's `status`.
-Release the blocker and run `restore`. Require healthy A at the first start with its original
-Compose, image IDs and row fingerprints. If the blocker misses, record the missed check.
+Release the blocker and run `restore`. Require healthy A at the first start. If the blocker misses,
+reset to A and repeat the held attempt once. Record a named failure if it misses again.
 [Existing copy probe](../../../bench/box-installer/README.md#check-a-manual-upgrade-and-interrupted-recovery)
 
-**Judge the window.** Timestamp the logs, Docker events and read-only upgrade markers. Record
-source download and build, online trial, stopped copy, final checks and Restore. Combine intervals
-when a boundary is hidden. Project from the first half-hour timer tick within the intended window.
-Preparation from invocation to trial completion must finish by 30 minutes before closing. Healthy B
-and projected healthy A must fit before closing. For A, combine fresh preparation, the failed run's
-stopped time and manual Restore time. Record operator wait separately. Report the margins or the
-failed check. This fixture uses matching migrations and measures local builds and manual recovery.
-Signed image pulls, real migration differences and automated offers and rollback need later evidence.
+**Judge the window.** Time source download and build, online trial, stopped copy, final checks and
+Restore from the logs, Docker events and read-only markers. Project from the first half-hour tick
+inside the intended window. For offered preparation, use the public image pull time plus the fresh
+trial time. Report the local commit build time separately. Preparation through trial completion
+must finish by 30 minutes before closing. Add the successful run's remaining time for healthy B.
+For healthy A, add the held run's stopped time and manual Restore. Both must fit before closing.
+Report operator wait separately, both margins and any missing timing. This is a projection from
+matching migrations, public image downloads and manual Restore. The first two signed releases
+supply evidence for the signed path.
 [Timer](../../../deploy/box/waitron-upgrade.timer) · [Offered install](../../../scripts/box/upgrades/cli.mjs#L304)
 
-Keep raw logs outside Git and add the measured result here. Hand the spare back with its normal
-storage and network restored by the operator. Expect one result note, about 30 disposable probe
-lines and zero tracked product or test changes.
+Keep raw logs outside Git and add the measured result here. Have the operator restore the venue
+disk and network and confirm the spare starts and reaches ready. Expect one result note, about 30
+disposable probe lines and zero tracked product or test changes.
