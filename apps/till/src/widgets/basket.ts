@@ -336,7 +336,7 @@ export class TillBasket extends LitElement {
 
   override connectedCallback(): void {
     super.connectedCallback();
-    window.addEventListener("resize", this.#placeOrderPanels);
+    window.addEventListener("resize", this.placeOrderPanels);
     this.addEventListener("pointerdown", this.#clearPress, true);
     this.#gestures = new Gestures(this, {
       longPress: () => {
@@ -349,7 +349,7 @@ export class TillBasket extends LitElement {
   }
 
   override disconnectedCallback(): void {
-    window.removeEventListener("resize", this.#placeOrderPanels);
+    window.removeEventListener("resize", this.placeOrderPanels);
     this.removeEventListener("pointerdown", this.#clearPress, true);
     this.#gestures?.disconnect();
     this.#gestures = undefined;
@@ -513,7 +513,7 @@ export class TillBasket extends LitElement {
   @property({ type: Boolean }) hideKitchenNote = false;
   @property({ attribute: false }) readOrderSheetInsets?: () => OrderSheetInsets;
 
-  readonly #placeOrderPanels = () => {
+  readonly placeOrderPanels = () => {
     const insets = this.readOrderSheetInsets?.();
     if (insets === undefined) return;
     placeOrderSheet(this.renderRoot.querySelector("wt-row-actions"), insets);
@@ -572,7 +572,7 @@ export class TillBasket extends LitElement {
             billLabel,
             store.kitchenNote,
             busy,
-            this.#placeOrderPanels,
+            this.placeOrderPanels,
             () => this.renderRoot.querySelector("till-order-kitchen-note")?.openEditor("menu"),
             this.counterInvoice,
           )

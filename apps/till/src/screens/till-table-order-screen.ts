@@ -204,6 +204,7 @@ import {
   ShortWindow,
   TickedRowKept,
 } from "./order-columns.js";
+import { OrderPaneWidth } from "./order-pane-width.js";
 import { DraftUndo, undoBar } from "./draft-undo.js";
 import "../widgets/party-name-dialog.js";
 import "../widgets/party-guests-dialog.js";
@@ -892,14 +893,6 @@ export class TillTableOrderScreen extends LitElement {
   /** Below that width, which of browsing and the order is shown. */
   @state() private view: "menu" | "order" = "menu";
   readonly #wideWindow = new MediaQueryController(this, POS_WIDE, (wide) => this.#measure(wide));
-  #paneWidth?: number;
-  readonly #paneResize = new ResizeObserver(([entry]) => {
-    const width = entry!.contentRect.width;
-    if (this.#paneWidth === width) return;
-    this.#paneWidth = width;
-    this.#opening.placeWhenDrawn();
-    this.#orderPaneResized();
-  });
   #dockSizing?: ResizeObserver;
   #sizedDock?: HTMLElement;
   #sizedDockHolder?: HTMLElement;
@@ -1391,13 +1384,10 @@ export class TillTableOrderScreen extends LitElement {
     this.requestUpdate();
     this.#watchDraft();
     this.#measure(this.#wideWindow.matches);
-    this.#paneResize.observe(this);
     if (this.hasUpdated) this.#watchOrderRead();
   }
 
   override disconnectedCallback(): void {
-    this.#paneResize.disconnect();
-    this.#paneWidth = undefined;
     this.#draftPreview.follow();
     this.#stopOrderRead?.();
     this.#stopOrderRead = undefined;
@@ -1705,6 +1695,10 @@ export class TillTableOrderScreen extends LitElement {
     new SelectionFootFocus(this);
     new TickedRowKept(this);
     new AllergyTabStop(this);
+    new OrderPaneWidth(this, () => {
+      this.#opening.placeWhenDrawn();
+      this.#orderPaneResized();
+    });
     this.#band = new KeyboardBand(this, () => this.#draftStore, {
       grid: ".screen.columns",
       menu: "[data-browsing]:not([hidden])",

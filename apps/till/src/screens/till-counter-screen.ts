@@ -392,6 +392,7 @@ export class TillCounterScreen extends LitElement {
   readonly #notifyPaneResize = () => {
     if (!this.isConnected) return;
     this.#placeOrderPanels();
+    this.renderRoot.querySelector("till-basket")?.placeOrderPanels();
     this.dispatchEvent(new CustomEvent("order-pane-resized", { bubbles: true, composed: true }));
   };
 
