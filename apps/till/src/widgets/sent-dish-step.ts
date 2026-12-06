@@ -50,8 +50,8 @@ export function sentDishStep(
   };
 }
 
-/** A step the Counter raises for a sent dish in its basket: in the sheet's own place, with no Back,
- * and `dismissed` handing focus back once a dismissal closes it. */
+/** A step the Counter raises for a sent dish in its basket: in the sheet's own place, with no Back on its
+ * answers, and `dismissed` handing focus back once a dismissal closes it. */
 export function counterStep(
   step: Omit<SentDishStepState, "busy">,
   dismissed: () => void,

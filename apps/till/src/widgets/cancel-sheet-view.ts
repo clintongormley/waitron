@@ -33,7 +33,7 @@ export interface CancelSheetView {
 }
 
 /** Cancel… for a sent dish, as a step sheet with the PIN window over it: a table's where the dish's
- * ⋮ sheet was, whose Back reopens that sheet; the Counter's with no Back. */
+ * ⋮ sheet was, whose Back reopens that sheet; the Counter's with no Back on its answers. */
 export function cancelSheetView(view: CancelSheetView): TemplateResult {
   const { open, cancellation } = view;
   const refundAvailable = cancellation.cancellationRefundAvailable(open);
