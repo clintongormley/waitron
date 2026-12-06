@@ -67,8 +67,8 @@ type ApprovalRefusal = ErrorParams["sale.correction_approval_invalid"]["reason"]
  * target) is what backing it out of `target` files: `target` holds a deduction line taking it off
  * (`other_sale`) that no corrective of `target` has reversed (`backed_out`), the correction's
  * completed refunds include one on the payments of an advance `target` takes off
- * (`no_advance_refund`), and `credited` is what the advance stands at, as recordCorrection reads
- * it ({@link standsAtCents}), which is that deduction line's gross (`not_to_zero`). Every advance
+ * (`no_advance_refund`), and `credited` is what the advance stands at
+ * ({@link standsAtCents}), which is that deduction line's gross (`not_to_zero`). Every advance
  * `target` takes off is credited once any one's payment gave money back (a back-out reverses every
  * deduction line), so the refund may be on another advance's payments.
  */
