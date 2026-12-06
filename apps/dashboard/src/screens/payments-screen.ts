@@ -29,6 +29,7 @@ import "@waitron/ui/src/components/wt-disclosure.js";
 import "@waitron/ui/src/components/wt-input.js";
 import "@waitron/ui/src/components/wt-switch.js";
 import "@waitron/ui/src/components/wt-form-actions.js";
+import "@waitron/ui/src/components/wt-help-tooltip.js";
 import { CARD_PROVIDER_PANELS } from "@waitron/dashboard-modules";
 import { subscribeLocalDay, formatMoney, rawCentsToDecimal, stringToCents } from "@waitron/shared";
 import {
@@ -2364,6 +2365,14 @@ export class PaymentsScreen extends LitElement {
         if (version === this.#discoveryVersion) this.#closeDiscovery();
       }}
     >
+      <wt-help-tooltip
+        slot="help"
+        mode="help-mode"
+        aria-label=${fill("help.badge_label", { part: t("payments.discovery_heading") })}
+        guide-href=${guideHref("card-readers.add-reader")}
+        guide-label=${t("help.guide_link")}
+        >${t("payments.add_reader_help")}</wt-help-tooltip
+      >
       <div class="discovery-body">
         <p class="discovery-label">${fill("payments.discovery_intro", provider)}</p>
         ${

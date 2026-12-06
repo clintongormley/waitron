@@ -9,6 +9,7 @@ import {
 import { formMessageOf } from "@waitron/ui/src/test-helpers.js";
 import { cleanupWidgets, mountWidget } from "./test-helpers.js";
 import { t } from "./strings.js";
+import { guideHref } from "./help-guide.js";
 import { SumUpAddReader, PAIRING_LIFETIME_MS, PAIRING_POLL_MS } from "./sumup-add-reader.js";
 import type { AddReaderResult, ReaderStatus } from "./client.js";
 
@@ -116,6 +117,19 @@ async function fillAndPair(el: SumUpAddReader): Promise<void> {
 }
 
 describe("sumup-add-reader", () => {
+  it("explains pairing in a help bubble that links to the guide", async () => {
+    const { el } = await mountWidget<SumUpAddReader>("sumup-add-reader", {
+      request: stubRequest({}),
+    });
+    const tooltip = q(el, "wt-dialog > wt-help-tooltip")!;
+    expect(tooltip.getAttribute("slot")).toBe("help");
+    expect(tooltip.getAttribute("mode")).toBe("help-mode");
+    expect(tooltip.getAttribute("aria-label")).toBe(t("payments.sumup.help_label"));
+    expect(tooltip.textContent!.trim()).toBe(t("payments.sumup.pair_help"));
+    expect(tooltip.getAttribute("guide-href")).toBe(guideHref("pair-sumup"));
+    expect(tooltip.getAttribute("guide-label")).toBe(t("payments.sumup.guide_link"));
+  });
+
   it("turns off autocorrect, the capital first letter and spellcheck on the pairing code", async () => {
     const { el } = await mountWidget<SumUpAddReader>("sumup-add-reader", {
       request: stubRequest({}),

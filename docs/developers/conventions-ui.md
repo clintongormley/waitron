@@ -440,17 +440,17 @@ landing listener (`apps/server/src/landing-app.ts`, certificate help and the `/l
 Use `guideHref(key)` from `apps/dashboard/src/help-guide.ts` to link to a guide from the dashboard.
 Its `GUIDE_LINKS` list names the destination, and `guidePageHref` from
 `packages/ui/src/guide-page-href.ts` builds the address. It uses Spanish for `es` and `es-*`
-locales and English for the rest. The VeriFactu and Venue Service dashboards and the till have
-their own keyed lists. Setup and the image library pass the page and section directly to the
-same helper.
+locales and English for the rest. The VeriFactu and Venue Service dashboards, the SumUp pairing
+dialog and the till have their own keyed lists. Setup and the image library pass the page and
+section directly to the same helper.
 
 Use the address in a visible guide link or give it to `wt-help-tooltip` as `guide-href`, with
 the words for “Read more in the guide” as `guide-label`. The address is on the box's origin.
 In development the dashboard's Vite server sends `/help` to the box
 (`apps/dashboard/vite.config.ts`).
 
-Guard `scripts/guide-links.test.ts` is weaker than its name. It renders the pages in all four
-keyed lists and checks their named sections. It also searches non-test TypeScript under
+Guard `scripts/guide-links.test.ts` is weaker than its name. It renders the pages named in every
+keyed list it imports and checks their named sections. It also searches non-test TypeScript under
 `apps/*/src` and `packages/*/src` for contiguous `/help/` text outside the helper and the Server.
 Paths built from parts and separate copies of the locale rule can pass. Screen tests check the
 addresses of the direct Setup and Media links.

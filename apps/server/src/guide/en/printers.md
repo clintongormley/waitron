@@ -153,26 +153,4 @@ If you deny a request, the agent can appear again under the other requests as **
 
 ## Card readers {#card-readers}
 
-To add a reader, open **Card readers** in **Hardware** and choose **Add a card reader** beside the title.
-Choose the provider if asked, then add a reader from its list or pair a new one.
-If no provider is connected, follow **Connect a card provider** to set one up first.
-A new or removed reader then asks which profiles take card payments on it: tick them and choose
-**Done**; untick them all to leave it on none. You can tick profiles with **Takes cards on a connected
-card reader** switched on.
-
-Click a reader’s row to edit it: rename it or turn on **Prints its own slip**. **Used by** lists
-the devices where it was chosen on the device and the device profiles that list it; choose
-**Change in Device profiles** to change which profiles use it. You can also open a reader or device in another tab from the browser’s link menu.
-
-To see what is wrong with a reader, choose **Details** in its menu.
-
-Before paying, open **Devices** in **Hardware** and click your device’s row to set its card reader. If a card reader’s battery percentage is missing, check its charge on the reader itself.
-
-To let staff pick a reader up by scanning it, choose **QR label…** in its menu and stick the label
-on it. In Chrome on an Android phone, **NFC sticker…** writes a sticker they tap instead.
-
-Open **Card readers** in **Hardware**, find the reader and choose **Remove…** in its menu. Where the provider can, this also takes the reader out of your provider account; if the provider doesn’t confirm, the reader stays listed, switched off. The confirmation names the assignments removed. If a payment is in progress, let it finish first.
-
-When you add a removed or switched-off reader again, a recognised registration says “Removed or switched off”: choose **Add**.
-
-Under **Other card machines** on the same page, add each card machine that doesn't connect to Waitron, with its name and where its payments go, then choose **Save**.
+Card readers have their own page in this guide: [Card readers](card-readers.md).

@@ -167,28 +167,5 @@ Si rechazas una solicitud, el agente puede volver a aparecer debajo de las demá
 
 ## Lectores de tarjetas {#card-readers}
 
-Para añadir un lector, abre **Lectores de tarjetas** en **Hardware** y elige **Añadir un lector de tarjetas** junto al título.
-Elige el proveedor si se te pide y añade un lector de su lista o empareja uno nuevo.
-Si no hay ningún proveedor conectado, sigue el enlace **Conectar un proveedor de tarjetas** para configurar uno primero.
-Un lector nuevo o eliminado pregunta después qué perfiles cobran con tarjeta en él: márcalos y
-elige **Listo**; desmárcalos todos para dejarlo sin ninguno. Puedes marcar los perfiles que tengan
-activado **Cobra con tarjeta en un lector conectado**.
-
-Haz clic en la fila de un lector para editarlo: cámbiale el nombre o activa **Imprime su propio
-justificante**. **Usado por** muestra los dispositivos en los que se eligió en el propio dispositivo
-y los perfiles de dispositivo que lo incluyen; elige **Cambiar en Perfiles de dispositivo** para
-cambiar qué perfiles lo usan. También puedes abrir un lector o un dispositivo en otra pestaña desde el menú del enlace del navegador.
-
-Para ver qué le pasa a un lector, elige **Detalles** en su menú.
-
-Antes de cobrar, abre **Dispositivos** en **Hardware** y haz clic en la fila de tu dispositivo para asignarle un lector de tarjetas. Si no aparece el porcentaje de batería de un lector, comprueba su carga en el propio lector.
-
-Para que el personal recoja un lector al escanearlo, elige **Etiqueta QR…** en su menú y pega la
-etiqueta en él. En Chrome en un teléfono Android, **Pegatina NFC…** escribe una pegatina a la que
-basta acercar el teléfono.
-
-Abre **Lectores de tarjetas** en **Hardware**, busca el lector y elige **Eliminar…** en su menú. Si el proveedor lo permite, también se quita el lector de tu cuenta del proveedor; si el proveedor no lo confirma, el lector sigue en la lista, desactivado. La confirmación indica las asignaciones que se eliminan. Si hay un cobro en curso, deja que termine primero.
-
-Cuando vuelvas a añadir un lector eliminado o desactivado, si se reconoce el registro, verás «Eliminado o desactivado»: elige **Añadir**.
-
-En **Otros datáfonos**, en la misma página, añade cada datáfono que no se conecta a Waitron, con su nombre y adónde van sus pagos, y elige **Guardar**.
+Los lectores de tarjetas tienen su propia página en esta guía:
+[Lectores de tarjetas](card-readers.md).

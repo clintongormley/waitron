@@ -27,3 +27,8 @@ it("links the Invoices screen to the tax office guide in both languages", () => 
   expect(guideHref("invoices.overview", "en-GB")).toBe("/help/en/invoices");
   expect(guideHref("invoices.overview", "es")).toBe("/help/es/invoices");
 });
+
+it("links Add a card reader to its guide section in both languages", () => {
+  expect(guideHref("card-readers.add-reader", "en-GB")).toBe("/help/en/card-readers#add-reader");
+  expect(guideHref("card-readers.add-reader", "es")).toBe("/help/es/card-readers#add-reader");
+});

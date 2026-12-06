@@ -176,6 +176,23 @@ describe("the user guides", () => {
       "print-agents",
       "card-readers",
     ]);
+    expect(renderGuide(markdown!, GUIDE_PAGES).links).toContainEqual(
+      expect.objectContaining({ page: "card-readers" }),
+    );
+  });
+
+  it.each(GUIDE_LANGUAGES)("the card readers guide in %s registers its sections", (lang) => {
+    expect(GUIDE_PAGES).toContain("card-readers");
+    const markdown = readGuide(root, lang, "card-readers");
+    expect(markdown).toBeDefined();
+    expect(renderGuide(markdown!, GUIDE_PAGES).sections.map(({ id }) => id)).toEqual([
+      "connect-provider",
+      "add-reader",
+      "pair-sumup",
+      "offline-unknown",
+      "remove",
+      "other-card-machines",
+    ]);
   });
 
   it.each(GUIDE_LANGUAGES)("the appearance guide in %s registers its sections", (lang) => {
