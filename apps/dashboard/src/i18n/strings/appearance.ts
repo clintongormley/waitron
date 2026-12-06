@@ -271,6 +271,18 @@ export const catalanAppearance = {
 } satisfies Partial<Record<StringKey, string>>;
 
 export const valencianAppearance = {
+  "appearance.logo_replace_name": "Substituïx el logotip",
+  "appearance.logo_dark_replace_name": "Substituïx el logotip per a pantalles fosques",
+  "appearance.logo_print":
+    "Així s’imprimix als rebuts de {width} mm dels departaments sense logotip propi per als rebuts.",
+  "appearance.logo_print_failed": "No s’ha pogut mostrar com s’imprimix el logotip.",
+  "appearance.customer_menu_steps":
+    "Obri una carta en {menus}, ves a Carta per al client i tria Estil.",
+  "appearance.fix_all": "Corregix-ho tot",
+  "appearance.dialog_no_shade": "{name} ({mode}): cap tonalitat oferix prou contrast.",
+  "appearance.dialog_blocked":
+    "{name} ({mode}): cap tonalitat oferix prou contrast mentre {blockers}.",
+  "image.replace_logo": "Substituïx",
   "image.add_logo": "Afig un logotip",
   "image.remove_logo": "Trau",
   "appearance.logo_hint":
