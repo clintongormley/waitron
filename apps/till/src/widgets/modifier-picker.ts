@@ -25,6 +25,7 @@ import {
   quantityLabel,
 } from "../state/order-line.js";
 import { optionSnapshotOf } from "../state/held-options.js";
+import { countOf, decreaseLabel, increaseLabel, textOf } from "./count-row.js";
 import { sameExtraSelections } from "../state/held-extras.js";
 import { allergensWithExtras } from "../state/party-allergy.js";
 import {
@@ -85,8 +86,6 @@ export interface ModifierChangeDetail extends Pick<ModifierConfirmDetail, "quant
   changed: boolean;
   /** Whether {@link confirm} would save now. */
   savable: boolean;
-  /** Whether the host should show `form.fix_fields` now. */
-  fixFields: boolean;
 }
 
 /**
@@ -700,7 +699,6 @@ export class TillModifierPicker extends LitElement {
       changed: !saveAction.unchanged,
       savable:
         !this.disabled && !this.readOnly && !saveAction.unchanged && !quantityRefused && satisfied,
-      fixFields: !this.readOnly && quantityRefused,
       ...(this.#editsQuantity ? { quantity: this.editedQuantity } : {}),
       ...(extras.length === 0 ? {} : { extras }),
     };
@@ -709,7 +707,6 @@ export class TillModifierPicker extends LitElement {
       last !== undefined &&
       last.changed === report.changed &&
       last.savable === report.savable &&
-      last.fixFields === report.fixFields &&
       last.quantity === report.quantity &&
       sameExtraSelections(last.extras ?? [], report.extras ?? [])
     )
@@ -889,13 +886,14 @@ export class TillModifierPicker extends LitElement {
         : this.#quantityBelowMinimum()
           ? this.minQuantityMessage
           : t("line.quantity_invalid");
-    const change = (event: CustomEvent<{ value: string }>) => {
+    const take = (event: CustomEvent, value: string) => {
       event.stopPropagation();
       if (!this.isConnected || !this.active || this.disabled || this.readOnly) return;
-      this.editedQuantity = event.detail.value;
+      this.editedQuantity = value;
       this.#quantityTyped = true;
       this.#scope?.changed();
     };
+    const change = (event: CustomEvent<{ value: string }>) => take(event, event.detail.value);
     if (!soldByTheUnit(this.product)) {
       const entry = amountEntry({
         name: "quantity",
@@ -911,6 +909,22 @@ export class TillModifierPicker extends LitElement {
       });
       return html`${entry.field}${entry.pad}${this.#minQuantityAction()}`;
     }
+    if (this.#countsQuantity)
+      return html`<wt-count-row
+          name="quantity"
+          required
+          label=${t("table.split_quantity")}
+          .requiredLabel=${t("form.required")}
+          .min=${1}
+          .max=${null}
+          .value=${countOf(this.editedQuantity)}
+          .error=${error}
+          .decreaseLabel=${decreaseLabel}
+          .increaseLabel=${increaseLabel}
+          @wt-count-change=${(event: CustomEvent<{ value: number | null }>) =>
+            take(event, textOf(event.detail.value))}
+        ></wt-count-row
+        >${this.#minQuantityAction()}`;
     return html`<wt-input
         name="quantity"
         label=${t("table.split_quantity")}
@@ -934,6 +948,10 @@ export class TillModifierPicker extends LitElement {
   #quantityShown(): boolean {
     if (this.feedback.attempted) return true;
     return !soldByTheUnit(this.product) && this.#quantityTyped;
+  }
+
+  get #countsQuantity(): boolean {
+    return this.inline && soldByTheUnit(this.product) && Number.isInteger(Number(this.quantity));
   }
 
   #renderCourse() {

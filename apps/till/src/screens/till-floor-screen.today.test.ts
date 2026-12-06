@@ -19,6 +19,7 @@ import type {
 } from "../api/floor-api.js";
 import type { TillTableDetailsSheet } from "../widgets/table-details-sheet.js";
 import { nextFloorMoment } from "../state/floor-today.js";
+import { countShown, countStepper } from "../widgets/count-row.test-helpers.js";
 
 function zone(over: Partial<FloorZone> = {}): FloorZone {
   return {
@@ -352,7 +353,7 @@ describe("till-floor-screen: dragging on today's plan", () => {
     },
   );
 
-  it("a merge refused for another reason says why only after the seats are typed", async () => {
+  it("a merge refused for another reason says why only after the seats are set", async () => {
     const api = stubApi();
     api.mergeToday.mockRejectedValueOnce({ code: "table.merged", status: 409 });
     const el = await mount([planned("t1", 2), planned("t2", 20)], api);
@@ -383,7 +384,7 @@ describe("till-floor-screen: dragging on today's plan", () => {
     expect(refreshes.count).toBe(1);
   });
 
-  it("a merge refused for its seats, or for another field, after the seats are typed says why", async () => {
+  it("a merge refused for its seats, or for another field, after the seats are set says why", async () => {
     const api = stubApi();
     api.mergeToday
       .mockRejectedValueOnce({ code: "merge.seats_required", status: 400 })
@@ -1332,9 +1333,10 @@ describe("A747 joined seats defaults", () => {
     const dialog = el.shadowRoot!.querySelector("till-today-seats-dialog")!;
     expect(dialog.seats).toBe(want);
     await dialog.updateComplete;
-    const field = dialog.shadowRoot!.querySelector("wt-number-stepper")!;
+    const field = dialog.shadowRoot!.querySelector("wt-count-row")!;
     await field.updateComplete;
-    expect(field.shadowRoot!.querySelector("input")!.value).toBe(want === null ? "" : String(want));
+    await countStepper(field).updateComplete;
+    expect(countShown(field)).toBe(want === null ? "–" : String(want));
   });
 
   it("counts an existing group once using its current seats", async () => {

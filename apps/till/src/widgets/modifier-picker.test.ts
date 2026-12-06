@@ -16,6 +16,7 @@ import {
   quantityButton,
 } from "./test-helpers.js";
 import "./menu-browser.js";
+import { enterCount } from "./count-row.test-helpers.js";
 import type { TillMenuBrowser } from "./menu-browser.js";
 import {
   TillModifierPicker,
@@ -1344,10 +1345,7 @@ describe("till-modifier-picker", () => {
       return seen;
     }
     async function makeEdits(picker: TillModifierPicker) {
-      if (picker.inline)
-        picker
-          .shadowRoot!.querySelector('[name="quantity"]')!
-          .dispatchEvent(new CustomEvent("wt-change", { detail: { value: "3" } }));
+      if (picker.inline) await enterCount(picker.shadowRoot!.querySelector("wt-count-row")!, "3");
       else await stepPortionsTo(picker, 3);
       incButton(picker, "list-extras", "p-cheese")!.click();
       labelRadio(picker, "list-cooked", "label-rare").click();
@@ -1384,7 +1382,7 @@ describe("till-modifier-picker", () => {
       expect(root.querySelector(".cancel")).toBeNull();
       expect(root.querySelector('[id^="variant-"]')).toBeNull();
       expect(root.querySelector('wt-combobox[name="course"]')).toBeNull();
-      expect(root.querySelector('wt-input[name="quantity"]')).not.toBeNull();
+      expect(root.querySelector('wt-count-row[name="quantity"]')).not.toBeNull();
       expect(labelRadio(el, "list-cooked", "label-rare")).not.toBeNull();
       expect(stepCount(el, "list-extras", "p-cheese")).toBe("1");
       expect(root.querySelector('[data-test="line-note"]')).not.toBeNull();
@@ -1398,7 +1396,7 @@ describe("till-modifier-picker", () => {
       const seen = reports(el);
       labelRadio(el, "list-cooked", "label-rare").click();
       await el.updateComplete;
-      expect(seen.at(-1)).toMatchObject({ changed: true, savable: true, fixFields: false });
+      expect(seen.at(-1)).toMatchObject({ changed: true, savable: true });
       labelRadio(el, "list-cooked", "label-medium").click();
       await el.updateComplete;
       expect(seen.at(-1)).toMatchObject({ changed: false, savable: false });
@@ -1423,7 +1421,7 @@ describe("till-modifier-picker", () => {
         await el.updateComplete;
       }
       expect(seen).toHaveLength(1);
-      expect(seen[0]).toMatchObject({ changed: true, savable: true, fixFields: false });
+      expect(seen[0]).toMatchObject({ changed: true, savable: true });
     });
 
     it("reports the count and extras a confirm would send, as they move", async () => {
@@ -1438,9 +1436,7 @@ describe("till-modifier-picker", () => {
         quantity: "2",
         extras: [{ listId: "list-extras", productId: "p-cheese", quantity: 2 }],
       });
-      el.shadowRoot!.querySelector('[name="quantity"]')!.dispatchEvent(
-        new CustomEvent("wt-change", { detail: { value: "3" } }),
-      );
+      await enterCount(el.shadowRoot!.querySelector("wt-count-row")!, "3");
       await el.updateComplete;
       expect(seen.at(-1)).toMatchObject({ quantity: "3" });
     });
@@ -1455,9 +1451,7 @@ describe("till-modifier-picker", () => {
         inline: true,
       });
       const seen = reports(el);
-      el.shadowRoot!.querySelector('[name="quantity"]')!.dispatchEvent(
-        new CustomEvent("wt-change", { detail: { value: "2" } }),
-      );
+      await enterCount(el.shadowRoot!.querySelector("wt-count-row")!, "2");
       await el.updateComplete;
       expect(seen.at(-1)).toMatchObject({ changed: true, savable: false });
       pickBox(el, "list-bread", "p-white")!.click();
@@ -1533,19 +1527,17 @@ describe("till-modifier-picker", () => {
       expect(seen.at(-1)).toMatchObject({ changed: true, savable: true });
     });
 
-    it("shows a bad quantity only once confirmed, then says it blocks the save", async () => {
+    it("shows a bad quantity only once confirmed, then reports it unsavable", async () => {
       const { el } = await mountWidget<TillModifierPicker>("till-modifier-picker", {
         ...edited,
         inline: true,
       });
       const seen = reports(el);
-      const field = el.shadowRoot!.querySelector<HTMLElement & { error: string }>(
-        'wt-input[name="quantity"]',
-      )!;
-      field.dispatchEvent(new CustomEvent("wt-change", { detail: { value: "0" } }));
+      const field = el.shadowRoot!.querySelector("wt-count-row")!;
+      await enterCount(field, "0");
       await el.updateComplete;
       expect(field.error).toBe("");
-      expect(seen.at(-1)).toMatchObject({ changed: true, savable: true, fixFields: false });
+      expect(seen.at(-1)).toMatchObject({ changed: true, savable: true });
       const sent: ModifierConfirmDetail[] = [];
       el.addEventListener("wt-modifier-confirm", (e) =>
         sent.push((e as CustomEvent<ModifierConfirmDetail>).detail),
@@ -1554,7 +1546,7 @@ describe("till-modifier-picker", () => {
       await el.updateComplete;
       expect(sent).toEqual([]);
       expect(field.error).toBe(t("line.quantity_invalid"));
-      expect(seen.at(-1)).toMatchObject({ changed: true, savable: false, fixFields: true });
+      expect(seen.at(-1)).toMatchObject({ changed: true, savable: false });
     });
   });
 

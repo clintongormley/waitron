@@ -39,7 +39,7 @@ export function payInput(options: PayInputOptions): TemplateResult {
         max="999"
         .label=${label}
         .value=${Number(value)}
-        .description=${error ?? ""}
+        .description=${error || t("form.required")}
         .disabled=${disabled}
         .formatCount=${(count: number) => (count === 0 ? "—" : String(count))}
         .decreaseLabel=${(label: string) => fill(t("action.decrease"), { label })}

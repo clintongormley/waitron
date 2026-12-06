@@ -8,7 +8,7 @@ import "@waitron/ui/src/components/wt-button.js";
 import "@waitron/ui/src/components/wt-combobox.js";
 import "@waitron/ui/src/components/wt-dialog.js";
 import "@waitron/ui/src/components/wt-form-actions.js";
-import "@waitron/ui/src/components/wt-number-stepper.js";
+import { countOf, decreaseLabel, increaseLabel, textOf } from "./count-row.js";
 import type { TableState } from "../api/floor-api.js";
 import { countText, t } from "../i18n/t.js";
 import { codeMessage } from "../i18n/codes.js";
@@ -43,13 +43,11 @@ export class TillSplitJoinedDialog extends LitElement {
         display: flex;
         flex-direction: column;
         gap: var(--wt-space-4);
+        --wt-count-row-inset: 0;
         width: min(
           var(--wt-form-max-width),
           calc(var(--wt-dialog-max-width) - 2 * var(--wt-space-5))
         );
-      }
-      wt-number-stepper {
-        --wt-stepper-field-width: 100%;
       }
       p {
         margin: 0;
@@ -156,9 +154,8 @@ export class TillSplitJoinedDialog extends LitElement {
   }
 
   #seatsError(): string {
-    return this.attempted && this.#asksSeats() && seatsFrom(this.seats) === null
-      ? t("floor.seats_invalid")
-      : "";
+    if (!this.attempted || !this.#asksSeats() || seatsFrom(this.seats) !== null) return "";
+    return this.seats.trim() === "" ? t("floor.seats_missing") : t("floor.seats_invalid");
   }
 
   /** A refusal naming a field not shown goes to the foot, so it is never silent. */
@@ -178,11 +175,11 @@ export class TillSplitJoinedDialog extends LitElement {
     this.#scope?.changed();
   }
 
-  #onSeats(event: CustomEvent<{ value: string }>): void {
+  #onSeats(event: CustomEvent<{ value: number | null }>): void {
     event.stopPropagation();
     if (!this.isConnected || !this.active || this.busy) return;
     this.#seatsEdited = true;
-    this.seats = event.detail.value;
+    this.seats = textOf(event.detail.value);
     if (this.refusal?.field === "seats") this.refusalDismissed = true;
     this.#scope?.changed();
   }
@@ -230,8 +227,7 @@ export class TillSplitJoinedDialog extends LitElement {
     const partsMessage = partsError || (refusal?.field === "partIds" ? refusalText : "");
     const seatsMessage = seatsError || (refusal?.field === "seats" ? refusalText : "");
     const invalid = partsError !== "" || seatsError !== "";
-    const footError =
-      invalid || partsMessage !== "" || seatsMessage !== "" ? t("form.fix_fields") : refusalText;
+    const footError = refusal?.field === "partIds" || refusal?.field === "seats" ? "" : refusalText;
     const actionState = saveActionState(this.#scope);
     const guestsMove = this.guestsMoveTo(this.#chosen());
     const heading = (key: "floor.split_title" | "floor.seats_title") =>
@@ -267,19 +263,21 @@ export class TillSplitJoinedDialog extends LitElement {
         ></wt-combobox>
         ${
           this.#asksSeats()
-            ? html`<wt-number-stepper
+            ? html`<wt-count-row
                 name="seats"
                 required
                 .min=${1}
                 .max=${SEATS_MAX}
                 .label=${t("floor.seats_staying")}
-                .decreaseLabel=${(label: string) => t("action.decrease").replace("{label}", label)}
-                .increaseLabel=${(label: string) => t("action.increase").replace("{label}", label)}
-                .value=${live(this.seats)}
+                .requiredLabel=${t("form.required")}
+                .decreaseLabel=${decreaseLabel}
+                .increaseLabel=${increaseLabel}
+                .value=${live(countOf(this.seats))}
                 .disabled=${this.busy}
                 .error=${seatsMessage}
-                @wt-change=${(event: CustomEvent<{ value: string }>) => this.#onSeats(event)}
-              ></wt-number-stepper>`
+                @wt-count-change=${(event: CustomEvent<{ value: number | null }>) =>
+                  this.#onSeats(event)}
+              ></wt-count-row>`
             : nothing
         }
         ${

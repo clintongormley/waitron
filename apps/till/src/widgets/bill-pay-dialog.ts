@@ -212,8 +212,8 @@ export class TillBillPayDialog extends LitElement {
   @property({ attribute: false }) itemsBarred: StringKey | null = null;
   /** A Counter bill with no receipt; read with a `placed` balance. */
   @property({ type: Boolean }) sentWithoutReceipt = false;
-  /** A Counter order: an equal share asks for the people still to pay as a typed count, where a
-   * table's Pay opens Split equally. */
+  /** A Counter order: an equal share asks for the people still to pay, where a table's Pay opens
+   * Split equally. */
   @property({ type: Boolean }) counter = false;
   /** The printed bill this window paid from was credited, as the till words it; null if not. */
   @property({ attribute: false }) credited: string | null = null;

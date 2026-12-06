@@ -1,7 +1,7 @@
-import { css, html, type TemplateResult } from "lit";
+import { html, type TemplateResult } from "lit";
 import { live } from "lit/directives/live.js";
 import { isValidGuestCount, MAX_GUEST_COUNT } from "@waitron/shared";
-import "@waitron/ui/src/components/wt-number-stepper.js";
+import { countOf, decreaseLabel, increaseLabel, textOf } from "./count-row.js";
 import { t } from "../i18n/t.js";
 
 /** null records no count for that side. */
@@ -30,32 +30,27 @@ function canonical(value: string): string {
   return parsed === undefined ? `invalid:${value.trim()}` : String(parsed.guestCount);
 }
 
-export const guestsStepperStyles = css`
-  .guests {
-    --wt-stepper-field-width: calc(var(--wt-tap-min) * 3);
-  }
-`;
-
 export function guestsStepper(field: {
   text: string;
   disabled: boolean;
   error: string;
-  onChange: (event: Event) => void;
+  /** `text` is the count as the field's text: blank for none. */
+  onChange: (event: Event, text: string) => void;
   name?: string;
   label?: string;
 }): TemplateResult {
-  return html`<wt-number-stepper
+  return html`<wt-count-row
     name=${field.name ?? "guests"}
-    class="guests"
     clearable
     .min=${1}
     .max=${MAX_GUEST_COUNT}
     .label=${field.label ?? t("seat.guest_count")}
-    .decreaseLabel=${(label: string) => t("action.decrease").replace("{label}", label)}
-    .increaseLabel=${(label: string) => t("action.increase").replace("{label}", label)}
-    .value=${live(field.text)}
+    .decreaseLabel=${decreaseLabel}
+    .increaseLabel=${increaseLabel}
+    .value=${live(countOf(field.text))}
     .disabled=${field.disabled}
     .error=${field.error}
-    @wt-change=${field.onChange}
-  ></wt-number-stepper>`;
+    @wt-count-change=${(event: CustomEvent<{ value: number | null }>) =>
+      field.onChange(event, textOf(event.detail.value))}
+  ></wt-count-row>`;
 }
