@@ -946,7 +946,6 @@ export const en = {
   "kitchen_screen.switched": "Now showing: {screen}",
   "kitchen_screen.choose_again": "This device has no stations or zones to show here.",
   "kitchen_screen.offer_again_in_dashboard": "This device's profile no longer offers this screen.",
-  "station.open": "Stations",
   "station.title": "Stations",
   "station.back": "Back to counter",
   "station.pick": "Station",
@@ -3923,7 +3922,6 @@ export const es: Record<StringKey, string> = {
   "kitchen_screen.choose_again": "Este dispositivo no tiene estaciones ni zonas que mostrar aquí.",
   "kitchen_screen.offer_again_in_dashboard":
     "El perfil de este dispositivo ya no ofrece esta pantalla.",
-  "station.open": "Estaciones",
   "station.title": "Estaciones",
   "station.back": "Volver al mostrador",
   "station.pick": "Estación",

@@ -301,7 +301,7 @@ const CODE_MESSAGES: Record<string, { en: string; es: string }> = {
     es: "Esas mesas están en zonas distintas, así que no se pueden unir",
   },
   "service_zone.closed": {
-    en: "That area is closed now, so nothing new can be ordered there. Bills there can still be paid or moved.",
+    en: "That zone is closed now, so nothing new can be ordered there. Bills there can still be paid or moved.",
     es: "Esa zona está cerrada ahora, así que no se puede pedir nada nuevo. Las cuentas se pueden cobrar o mover.",
   },
   "service_zone.not_allowed": {

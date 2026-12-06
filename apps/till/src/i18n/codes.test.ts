@@ -745,7 +745,7 @@ it.each([
 
 it("explains the closed-zone refusal while preserving payment and move choices in both languages", () => {
   expect(codeMessage("service_zone.closed", "en")).toBe(
-    "That area is closed now, so nothing new can be ordered there. Bills there can still be paid or moved.",
+    "That zone is closed now, so nothing new can be ordered there. Bills there can still be paid or moved.",
   );
   expect(codeMessage("service_zone.closed", "es")).toBe(
     "Esa zona está cerrada ahora, así que no se puede pedir nada nuevo. Las cuentas se pueden cobrar o mover.",

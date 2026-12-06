@@ -3304,6 +3304,34 @@ describe("a handheld's zones", () => {
         .map((node) => node.textContent?.trim() ?? "")
         .filter((text) => text !== "");
 
+    it("reopens a counter-only handheld when the next background zone read answers", async () => {
+      const chosen = { ...selection(["bar"], "bar"), zones: [zones[0]!] };
+      const { el } = await mountHandheld(chosen, "phone-portrait", {
+        getDeviceZones: vi
+          .fn()
+          .mockResolvedValue(chosen)
+          .mockRejectedValueOnce({ code: "server.internal" }),
+        listDefaultZoneOffers: vi
+          .fn()
+          .mockResolvedValue({ ...zoneOffers("bar"), zones: chosen.zones }),
+        listZones: vi.fn().mockResolvedValue([floorZones[0]!]),
+      });
+      await vi.waitFor(() =>
+        expect(el.shadowRoot!.querySelector("[data-device-zones-empty] p")?.textContent).toBe(
+          t("device_zones.read_failed"),
+        ),
+      );
+      expect(el.shadowRoot!.querySelector("[data-retry-device-zones]")).not.toBeNull();
+      await tick(el);
+      await vi.waitFor(() =>
+        expect(el.shadowRoot!.querySelector("[data-device-zones-empty]")).toBeNull(),
+      );
+      await openZoneChooser(el);
+      await page.getByRole("menuitem", { name: "Bar", exact: true }).click();
+      await vi.waitFor(() => expect(counter(el)?.selectedServiceZoneId).toBe("bar"));
+      expect(notice(el)).not.toContain(t("device_zones.read_failed"));
+    });
+
     it("a failed zones read at sign-in keeps the handheld's other setup", async () => {
       const { el, api } = await mountHandheld(
         selection(["garden"], "garden"),
@@ -4301,11 +4329,12 @@ describe("a handheld's zones", () => {
         ).toBe(0),
       );
       await showZone(el, "room");
-      const button = root
-        .querySelector("[data-floor-map]")!
-        .shadowRoot!.querySelector<HTMLButtonElement>('[data-table-id="t-room"]')!;
-      expect(button.textContent).toContain("12");
-      await userEvent.click(button);
+      const roomTable = () =>
+        root
+          .querySelector("[data-floor-map]")
+          ?.shadowRoot?.querySelector<HTMLButtonElement>('[data-table-id="t-room"]');
+      await vi.waitFor(() => expect(roomTable()?.textContent ?? "").toContain("12"));
+      await userEvent.click(roomTable()!);
       await vi.waitFor(() =>
         expect(el.shadowRoot!.querySelector("till-table-order-screen")?.activeTableId).toBe(
           "t-room",
