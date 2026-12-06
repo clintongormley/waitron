@@ -424,6 +424,10 @@ const CODE_MESSAGES: Record<string, { en: string; es: string }> = {
     en: "This device has no receipt printer assigned and switched on to print a copy.",
     es: "Este dispositivo no tiene ninguna impresora de tickets asignada y activada para imprimir la copia.",
   },
+  "receipt.printer_unavailable": {
+    en: "That receipt printer is unavailable.",
+    es: "Esa impresora de tickets no está disponible.",
+  },
   "fiscal.taxpayer_domicile_missing": {
     en: "The business's registered address is missing, so a full invoice cannot be issued or corrected.",
     es: "Falta el domicilio fiscal del negocio, así que no se puede emitir ni rectificar una factura completa.",

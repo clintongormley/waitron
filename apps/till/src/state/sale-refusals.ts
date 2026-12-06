@@ -177,7 +177,11 @@ export function profileRefusalOf(
 
 export function reprintErrorKey(error: unknown): CounterError {
   const code = (error as { code?: string } | undefined)?.code;
-  return code === "storage.disk_full" || code === "receipt.no_printer" ? { code } : "reprint.error";
+  return code === "storage.disk_full" ||
+    code === "receipt.no_printer" ||
+    code === "receipt.printer_unavailable"
+    ? { code }
+    : "reprint.error";
 }
 
 /** What a refused payment says once `saleRefusalOf` and any check of the site's own have passed it by. */

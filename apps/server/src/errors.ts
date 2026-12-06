@@ -1350,6 +1350,11 @@ declare module "@waitron/shared" {
     /** A receipt, original or copy, asked of a device with no active receipt printer. */
     "receipt.no_printer": Record<string, never>;
     /**
+     * A receipt, original or copy, asked on a chosen printer that is not among this device's
+     * switched-on receipt printers now.
+     */
+    "receipt.printer_unavailable": Record<string, never>;
+    /**
      * A request named equipment the device may not newly choose: unknown, not on its profile's list
      * for the role, switched off, or an unavailable or unpaired reader
      * (`selectDeviceEquipment`). `field` carries the FIELD NAME only, never the id value.

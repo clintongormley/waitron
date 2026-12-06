@@ -787,6 +787,12 @@ it("says a receipt copy has no printer on this device in both languages", () => 
   expect(codeMessage("receipt.no_printer", "es")).toBe(
     "Este dispositivo no tiene ninguna impresora de tickets asignada y activada para imprimir la copia.",
   );
+  expect(codeMessage("receipt.printer_unavailable", "en")).toBe(
+    "That receipt printer is unavailable.",
+  );
+  expect(codeMessage("receipt.printer_unavailable", "es")).toBe(
+    "Esa impresora de tickets no está disponible.",
+  );
   expect(codeMessage("invoice_delivery.receipt_unavailable", "en")).toBe(
     "No receipt printer is assigned and switched on for this device to print the invoice on.",
   );

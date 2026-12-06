@@ -240,6 +240,19 @@ describe("dashboard Print invoice", () => {
     ]);
   });
 
+  it("prints on an A4 printer named in upper case", async () => {
+    const { billId, saleId } = await fullInvoice();
+    const answer = await printInvoice(
+      venue.adminDashboard,
+      billId,
+      printBody(randomUUID(), officeId.toUpperCase()),
+    );
+    expect(answer.status, JSON.stringify(answer.json)).toBe(200);
+    expect(await deliveriesOf(saleId)).toEqual([
+      expect.objectContaining({ medium: "a4", printerId: officeId }),
+    ]);
+  });
+
   it("answers a replayed request key with the same attempt and no second row", async () => {
     const { billId, saleId } = await fullInvoice();
     const key = randomUUID();

@@ -5,6 +5,7 @@ import {
   printers,
   printJobs,
   receiptReprints,
+  receiptRollColumns,
   saleReissues,
   sales,
   withTransaction,
@@ -14,7 +15,8 @@ import { enqueuePrintJob } from "@waitron/printing";
 import { readJsonBody, requireBodyUuid } from "@waitron/server-kit";
 import { AppError, isUuid, saleId as brandSaleId } from "@waitron/shared";
 import { advancesTakenOff } from "./advance-taken-off.js";
-import { assertDeviceCapability } from "./device-session.js";
+import { assertDeviceCapability, type DeviceBinding } from "./device-session.js";
+import { readOfferedPrinters } from "./document-printer-offers.js";
 import { resolveTransactionScope } from "./find-bill-transactions.js";
 import type { Logger } from "./logger.js";
 import {
@@ -40,6 +42,7 @@ import {
   resolveInvoicePrinter,
   resolveReceiptPrinter,
   saleReceiptLayout,
+  type DevicePrinter,
 } from "./receipt-print.js";
 import { requestCfg } from "./request-config.js";
 import { requireRecipient } from "./till-request-fields.js";
@@ -331,7 +334,7 @@ export function mountTransactionReceiptApi(
         );
         return c.json(attempt);
       }
-      const printerId = requireBodyUuid(body.printerId, "printerId");
+      const printerId = requireBodyUuid(body.printerId, "printerId").toLowerCase();
       const cfg = requestCfg(deps.cfg, session);
       const attempt = await withTransaction(deps.db, async (tx) => {
         const sale = await orderlessSale(tx, session, id);
@@ -385,9 +388,14 @@ export function mountTransactionReceiptApi(
       await assertDeviceCapability(deps, c, "print-receipt", "reprint", session.device);
       await assertRequestDevice(deps, c, session);
       const id = parsedId(c.req.param("saleId"));
-      const { language } = await readJsonBody<{ language?: unknown }>(c);
+      const body = await readJsonBody<{ language?: unknown; printerId?: unknown }>(c);
+      const { language } = body;
       if (language !== undefined && typeof language !== "string")
         throw new AppError("management.request_invalid", { field: "language" });
+      const printerId =
+        body.printerId === undefined
+          ? undefined
+          : requireBodyUuid(body.printerId, "printerId").toLowerCase();
       const cfg = requestCfg(deps.cfg, session);
       await withTransaction(deps.db, async (tx) => {
         const scope = await resolveTransactionScope(tx, id);
@@ -403,7 +411,11 @@ export function mountTransactionReceiptApi(
           !(await readOfferedReceiptLanguages(tx)).includes(language)
         )
           throw new AppError("management.request_invalid", { field: "language" });
-        const printer = await resolveReceiptPrinter(tx, cfg.origin);
+        const own = await resolveReceiptPrinter(tx, cfg.origin);
+        const printer =
+          printerId === undefined || printerId === own?.id
+            ? own
+            : await offeredReceiptPrinter(tx, session.device, printerId);
         if (printer === undefined) throw new AppError("receipt.no_printer", {});
         let copy: { jobId: string } | undefined;
         if (ticket.invoiceType === "R1" || ticket.invoiceType === "R4") {
@@ -429,6 +441,7 @@ export function mountTransactionReceiptApi(
             personId: session.personId,
             medium: "receipt",
             printJobId: job.jobId,
+            printerChosen: printer !== own,
           });
           if (!duplicate) return;
           copy = job;
@@ -453,4 +466,29 @@ export function mountTransactionReceiptApi(
       return c.body(null, 200);
     }),
   );
+}
+
+/**
+ * The printer `printerId` as `device` is offered it for receipts now: on its profile's receipt
+ * list, switched on, and, when portable, held by this device; otherwise refuses with
+ * `receipt.printer_unavailable`.
+ */
+async function offeredReceiptPrinter(
+  tx: Transaction,
+  device: DeviceBinding,
+  printerId: string,
+): Promise<DevicePrinter> {
+  const offered = await readOfferedPrinters(
+    tx,
+    { deviceId: device.deviceId, profileId: device.deviceProfileId },
+    "receipt",
+  );
+  const [row] = offered.printers.some((listed) => listed.id === printerId)
+    ? await tx
+        .select({ id: printers.id, hasCashDrawer: printers.hasCashDrawer, ...receiptRollColumns })
+        .from(printers)
+        .where(and(isReceiptPrinter(), eq(printers.id, printerId)))
+    : [];
+  if (row === undefined) throw new AppError("receipt.printer_unavailable", {});
+  return { ...row, opensDrawer: false };
 }
