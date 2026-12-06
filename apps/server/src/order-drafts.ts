@@ -68,7 +68,7 @@ import {
   requireBillEditor,
   transferBillEditor,
 } from "./bill-editing.js";
-import { refuseUnlessSetMenuBill, SET_MENU_DRAFT_LINE } from "./set-menu-bill.js";
+import { SET_MENU_DRAFT_LINE } from "./set-menu-bill.js";
 import {
   assertSetMenuPortion,
   setMenuOfferLookup,
@@ -463,7 +463,6 @@ export async function saveDraft(
     lines.map((line) => line.menuItemId),
   );
   const setMenuLines = lines.filter(hasSetMenu);
-  if (setMenuLines.length > 0) await refuseUnlessSetMenuBill(tx, billId);
   const setMenus = await setMenuOfferLookup(tx, billId, setMenuLines, zone.menus);
   const outsideZone = lines
     .filter((line) => !hasSetMenu(line) && !zone.offers.has(line.menuItemId))

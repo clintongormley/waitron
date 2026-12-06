@@ -421,6 +421,9 @@ D45)._
   grouping nothing technical needs it, and the owner did not keep it when asked on 24 November
   (**my call** until the owner confirms).
 
+_2026-12-06: The owner confirmed set menus for both dining choices at the Counter. See
+[A1515-6](../plans/2026-12-06-e-a1515-6-counter-set-menus.md)._
+
 ### 9. Bill, receipt, invoice, kitchen and reports
 
 Unchanged from what piece 4 built, except that the counts are worked out:

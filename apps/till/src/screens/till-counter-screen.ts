@@ -283,10 +283,7 @@ export class TillCounterScreen extends LitElement {
       : this.menuSelectionRequired
         ? this.menus.find((menu) => menu.id === this.selectedMenuId && menu.orderable)
         : shownMenu(this.menus, this.selectedMenuId);
-    const copies =
-      this.stage === "order" && this.store.dining === "eat_in" && open
-        ? this.setMenuCopies
-        : NO_ORDERING_COPIES;
+    const copies = this.stage === "order" && open ? this.setMenuCopies : NO_ORDERING_COPIES;
     const hasMenuBox = this.#menusOn();
     if (menu === undefined && copies.length === 0 && !hasMenuBox) return nothing;
     const served = this.products.filter((product) =>

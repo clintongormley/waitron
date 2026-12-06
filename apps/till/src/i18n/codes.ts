@@ -20,10 +20,6 @@ const CODE_MESSAGES: Record<string, { en: string; es: string }> = {
     en: "Connected card payments are off.",
     es: "Los pagos con tarjeta conectada están desactivados.",
   },
-  "set_menu.counter_takeaway": {
-    en: "Set menus can't be taken away.",
-    es: "Los menús no se pueden pedir para llevar.",
-  },
   "set_menu.moves_with_set_menu": {
     en: "{dishName} can only move together with its set menu.",
     es: "{dishName} solo puede moverse junto con su menú.",

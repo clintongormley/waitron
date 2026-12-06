@@ -2290,4 +2290,4 @@ _2026-11-26: what PR 4 was to do is done elsewhere or no longer wanted:_
   choosing every one of its dishes now does the same for a discounted one: rule C moves a set
   menu's discount with it (D51), against the spec's section 7, which kept it on its bill._
 
-_2026-12-06, [A1515-6](2026-12-06-e-a1515-6-counter-set-menus.md). The owner chose “Counter eat-in gets them”. Counter takeaway is à la carte. Moves preserve the prices and set-menu copies the order already holds._
+_2026-12-06, [A1515-6](2026-12-06-e-a1515-6-counter-set-menus.md). Counter orders can hold set menus in either dining choice. Seating a Counter order carries its saved set-menu prices and copies._

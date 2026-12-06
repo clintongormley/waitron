@@ -1,7 +1,7 @@
 import { and, eq, type Query } from "drizzle-orm";
 import { SQLiteSelectBase } from "drizzle-orm/sqlite-core";
 import { expect, it, vi } from "vitest";
-import { billSetMenuCopies, products, workingOrderLines, workingOrders } from "@waitron/db";
+import { billSetMenuCopies, products, workingOrderLines } from "@waitron/db";
 import { recordAdjustment } from "@waitron/adjustments";
 import { decimal, type ProductAllergens } from "@waitron/shared";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
@@ -15,18 +15,12 @@ import {
 } from "@waitron/menu";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { listZoneOffers } from "@waitron/venue-service";
-import {
-  readBillSetMenus,
-  readBillsSetMenus,
-  refuseUnlessSetMenuBill,
-  setMenuLineDescriptions,
-} from "./set-menu-bill.js";
+import { readBillSetMenus, readBillsSetMenus, setMenuLineDescriptions } from "./set-menu-bill.js";
 import { setMenuOfferLookup } from "./set-menu-offers.js";
 import { createCourse } from "./kitchen.js";
 import { partyOfOrder, readPartyBills } from "./parties.js";
 import { getHeldOrder } from "./working-order-held-read.js";
 import {
-  counterOrder,
   inTx,
   order,
   seatWithNoAllergies,
@@ -105,23 +99,6 @@ async function placeDish(id: string, lineNo: number) {
     return { setMenuLineId, lineId };
   });
 }
-
-it("admits a seated bill and a Counter eat-in order", async () => {
-  const seated = await tableBill();
-  const counter = await counterOrder(venue, "Burger");
-  await inTx(venue, (tx) => refuseUnlessSetMenuBill(tx, seated));
-  await inTx(venue, (tx) => refuseUnlessSetMenuBill(tx, counter));
-});
-
-it("refuses a takeaway Counter order", async () => {
-  const id = await counterOrder(venue, "Burger");
-  await inTx(venue, (tx) =>
-    tx.update(workingOrders).set({ dining: "takeaway" }).where(eq(workingOrders.id, id)),
-  );
-  await expect(inTx(venue, (tx) => refuseUnlessSetMenuBill(tx, id))).rejects.toMatchObject({
-    code: "set_menu.counter_takeaway",
-  });
-});
 
 it("reads the old copy and the copy a moved line brought with it", async () => {
   const id = await tableBill();

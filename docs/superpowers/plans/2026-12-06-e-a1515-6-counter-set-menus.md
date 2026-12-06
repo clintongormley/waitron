@@ -8,25 +8,25 @@ must settle [design §8’s open owner decision](../specs/2026-11-24-set-menus-a
 and clear this plan. The owner lands the PR after the two Claude run-it reads and green CI, as for A1515-1.
 
 The owner chose “Counter eat-in gets them (Recommended)”, recorded in Lane E’s `questions.md` at
-09:31 CET on 6 December. The watcher’s 19:38 CET clearance keeps Counter takeaway à la carte,
-refuses switching an already-priced Counter set menu to takeaway, and keeps the move route’s
-issuance transaction. Delivery and issued sales are outside this change.
+09:31 CET on 6 December. After the run-it reviews confirmed that Counter takeaway already had set
+menus, the owner chose “Keep them (Recommended)” at 20:31. The watcher recorded the corrected
+rule in the same file and cleared the build. The move route keeps its issuance transaction.
+Delivery and issued sales are outside this change.
 
 1. In `apps/server/src/till-api.set-menus.test.ts`, cover eat-in Park, Pay, another sent round and
    preflight with the existing €4.00 fixture. Require the saved covered dish and set-menu line,
    the payment total and the issued sale. Preserve the stored dining choice on held orders and the
    refusal from a zone fixed to the other dining choice. Run these cases against the base first.
-2. Use the stored dining choice and table association in `set-menu-bill.ts` for pricing, linking,
-   grouping, draft saves and dish moves. A new Counter basket uses the dining choice validated
-   against its zone. Replace the old eligibility error with the Counter takeaway refusal in the
-   server registry and till copy. Cover Park, Pay and preflight for takeaway as well as eat-in.
+2. Remove the seating requirement from pricing, linking, grouping, draft saves and dish moves.
+   Keep the zone’s dining policy for new Counter baskets. Cover Park, Pay and preflight in both
+   dining choices.
 3. Keep the saved copies and prices on a move or a dining switch. Remove late linking and the
    automatic invoice on whole-bill moves, with their result fields and till consumers. Keep the
    move transaction and the dish-move route’s issuance path. Retain the saved-row and draft checks.
 4. In `apps/till/src/till-app-set-menus.test.ts`, start on Eat here, open a folder, tap its dish and
-   check the basket. Watch the test fail first. Show and accept folders on Eat here. A refusal to
-   switch keeps the order and the controls on screen. Keep the reload when a switch saves custom
-   takeaway rates. Use the existing basket and Pay views and check them at both widths.
+   check the basket. Watch the test fail first. Offer the same folders on Eat here and Take away.
+   An unsent basket keeps its set-menu choices on a switch. Keep the reload when a switch saves
+   custom takeaway rates. Use the existing basket and Pay views and check them at both widths.
 5. Update the Counter set-menu instructions in `apps/server/src/guide/{en,es}/table-service.md`
    and the lunch demo example in both `products.md` guides. Run `guide-content.test.ts`. Read the
    two real published copies in `scripts/demo-seed/seed-set-menus.test.ts` and price the existing

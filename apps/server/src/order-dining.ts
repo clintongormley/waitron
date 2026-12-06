@@ -15,7 +15,6 @@ import {
   unchosenCustomLines,
   type CustomItemRate,
 } from "./custom-item.js";
-import { hasBillSetMenuLines, isSetMenuBillRow } from "./set-menu-bill.js";
 import "./errors.js";
 
 /** `dining` from a request body; absent, null or unknown, `management.request_invalid` names it. */
@@ -96,8 +95,8 @@ export async function storedOrderDining(tx: Transaction, workingOrderId: string)
  * Switch an open order between eaten here and takeaway at `revision`, moving its revision on. The
  * choice is the one the till's read offers ({@link readOrderDinings}): the order's own department,
  * not its zone's current one, must leave the way to the till, and nothing may be sent or paid.
- * An eat-in Counter order with a priced set menu cannot switch to takeaway. A request for the way
- * the order already has changes nothing, not even the revision, though rates sent with it are checked.
+ * A request for the way the order already has changes nothing, not even the revision, though rates
+ * sent with it are checked.
  * Taken away, every custom line whose takeaway rate nobody chose needs one in `customItemRates`, or
  * the switch is refused `order.custom_item_rate_required` naming them; rates sent with a switch to
  * eaten here are refused.
@@ -115,7 +114,6 @@ export async function switchOrderDining(
   const [order] = await tx
     .select({
       status: workingOrders.status,
-      partyId: workingOrders.partyId,
       revision: workingOrders.revision,
       dining: workingOrders.dining,
     })
@@ -136,11 +134,6 @@ export async function switchOrderDining(
   if (!switchable.has(workingOrderId)) {
     throw new AppError("order.dining_fixed", { dining: order.dining });
   }
-  if (
-    !isSetMenuBillRow({ partyId: order.partyId, dining }) &&
-    (await hasBillSetMenuLines(tx, workingOrderId))
-  )
-    throw new AppError("set_menu.counter_takeaway", {});
   const locked = await orderDiningLocked(tx, workingOrderId);
   if (locked !== null) throw new AppError("order.dining_locked", { reason: locked });
   if (dining === "takeaway") {

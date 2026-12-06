@@ -221,14 +221,6 @@ export async function createOpenOrder(
     copiedDining ??
     placement.keepDining ??
     (await VENUE_SERVICE.resolveOrderDining(tx, effectiveZoneId, placement.dining));
-  const unwrittenBill = lines.some(
-    (line) => SET_MENU_DRAFT_LINE in line && line[SET_MENU_DRAFT_LINE] !== undefined,
-  )
-    ? {
-        partyId: placement.partyId ?? null,
-        dining,
-      }
-    : undefined;
   const pricedLines = await priceOrderLines(
     tx,
     cfg,
@@ -239,7 +231,6 @@ export async function createOpenOrder(
     placement.invalidMakeAt ?? "refuse",
     "added",
     placement.lateSend,
-    unwrittenBill,
     routing,
     priceWithZone ? placement.zoneConfirmation : undefined,
     placement.customItemConfirmation === undefined
@@ -521,7 +512,6 @@ export async function priceTabRound(
     "refuse",
     bill === "quote" ? "quote" : "added",
     lateSend,
-    undefined,
     routing,
     zoneConfirmation,
   );

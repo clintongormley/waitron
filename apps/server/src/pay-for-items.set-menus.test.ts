@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { eq } from "drizzle-orm";
 import { describe, expect, it } from "vitest";
-import { saleLines, sales, workingOrderLines, workingOrders } from "@waitron/db";
+import { billSetMenuCopies, saleLines, sales, workingOrderLines, workingOrders } from "@waitron/db";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { decimal, negateDecimal } from "@waitron/shared";
@@ -12,7 +12,6 @@ import {
 } from "@waitron/venue-service";
 import { insertPartyBill } from "./parties.js";
 import { payForItems, previewPayForItems, type ItemPick } from "./pay-for-items.js";
-import { readGroupingCopies } from "./set-menu-regroup.js";
 import { storedOrderTotal } from "./stored-order-lines.js";
 import { parkOrder } from "./working-order-open.js";
 import { markServed } from "./working-order-serving.js";
@@ -659,7 +658,7 @@ describe("Pay for items prices chosen items as their own bill groups them", () =
     expect(await totalOf(tabId)).toBe("6.00");
   });
 
-  it("answers the stored prices of a bill that takes no set menus", async () => {
+  it("answers the stored prices of a bill with no recorded set menus", async () => {
     const tabId = randomUUID();
     await parkOrder({ db: venue.db }, venue.cfg, {
       id: tabId,
@@ -671,6 +670,8 @@ describe("Pay for items prices chosen items as their own bill groups them", () =
       ],
       operatorId: venue.operator.personId,
     });
+    await groupSpecBillByHand(spec, tabId, []);
+    await venue.db.delete(billSetMenuCopies).where(eq(billSetMenuCopies.workingOrderId, tabId));
     const bill = { partyId: null, tabId };
     const picks = [{ lineId: await specLineId(spec, tabId, "Hake") }];
 
@@ -678,38 +679,6 @@ describe("Pay for items prices chosen items as their own bill groups them", () =
     const newBill = await pay(bill, picks, "16.00");
 
     expect(await totalOf(newBill)).toBe("16.00");
-    expect(await totalOf(tabId)).toBe("6.00");
-  });
-
-  it("answers the stored prices of a bill holding set-menu copies that now takes no set menus", async () => {
-    const tabId = randomUUID();
-    await parkOrder({ db: venue.db }, venue.cfg, {
-      id: tabId,
-      zoneId: venue.counter.zoneId,
-      lines: [
-        { menuItemId: ordinary.Soup, quantity: "1" },
-        { menuItemId: ordinary.Hake, quantity: "1" },
-        { menuItemId: ordinary.Soup, quantity: "1" },
-      ],
-      operatorId: venue.operator.personId,
-      dining: "eat_in",
-    });
-    await groupSpecBillByHand(spec, tabId, []);
-    await venue.db
-      .update(workingOrders)
-      .set({ dining: "takeaway" })
-      .where(eq(workingOrders.id, tabId));
-    expect(await inTx(venue, (tx) => readGroupingCopies(tx, tabId))).not.toEqual([]);
-    const bill = { partyId: null, tabId };
-    const picks = [
-      { lineId: await specLineId(spec, tabId, "Soup") },
-      { lineId: await specLineId(spec, tabId, "Hake") },
-    ];
-
-    expect(await preview(bill, picks)).toBe("22.00");
-    const newBill = await pay(bill, picks, "22.00");
-
-    expect(await totalOf(newBill)).toBe("22.00");
     expect(await totalOf(tabId)).toBe("6.00");
   });
 });

@@ -30,8 +30,6 @@ import type { MenuDocument, SetMenuGrouping, SetMenuGroupingInput } from "@waitr
 import { serveRecordedSetMenus } from "@waitron/venue-service";
 import {
   hasBillSetMenuLines,
-  isSetMenuBill,
-  isSetMenuBillRow,
   readBillSetMenuVersions,
   setMenuLineDescriptions,
   type RecordedSetMenuVersion,
@@ -402,11 +400,9 @@ export async function regroupBills(
   return changed;
 }
 
-/** Whether {@link regroupBills} groups the bill over any set menu: a set-menu bill recording one. */
+/** Whether {@link regroupBills} has any recorded set menu to group the bill over. */
 export async function takesSetMenus(tx: Transaction, billId: string): Promise<boolean> {
-  return (
-    (await isSetMenuBill(tx, billId)) && (await readBillSetMenuVersions(tx, billId)).length > 0
-  );
+  return (await readBillSetMenuVersions(tx, billId)).length > 0;
 }
 
 /** An open bill's stored `set_menus_exact` and the copies it is grouped over; null when not open. */
@@ -417,23 +413,12 @@ async function readOpenBill(
   const [bill] = await tx
     .select({
       status: workingOrders.status,
-      dining: workingOrders.dining,
-      partyId: workingOrders.partyId,
       setMenusExact: workingOrders.setMenusExact,
     })
     .from(workingOrders)
     .where(eq(workingOrders.id, billId));
   if (bill?.status !== "open") return null;
-  return { setMenusExact: bill.setMenusExact, copies: await copiesOf(tx, billId, bill) };
-}
-
-/** The copies a bill is grouped over: none when it takes no set menus. */
-async function copiesOf(
-  tx: Transaction,
-  billId: string,
-  bill: Parameters<typeof isSetMenuBillRow>[0],
-): Promise<GroupingCopy[]> {
-  return isSetMenuBillRow(bill) ? readGroupingCopies(tx, billId) : [];
+  return { setMenusExact: bill.setMenusExact, copies: await readGroupingCopies(tx, billId) };
 }
 
 /** A removal's line writes: rows deleted with their extras, and rows left at a new size. */

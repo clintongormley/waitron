@@ -1646,11 +1646,6 @@ it.each([
 
 it.each([
   [
-    "set_menu.counter_takeaway",
-    "Set menus can't be taken away.",
-    "Los menús no se pueden pedir para llevar.",
-  ],
-  [
     "set_menu.worked_out_by_bill",
     "This is a set menu the bill works out by itself.",
     "Este es un menú que la cuenta calcula sola.",

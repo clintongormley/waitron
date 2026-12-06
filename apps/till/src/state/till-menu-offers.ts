@@ -216,7 +216,6 @@ export class TillMenuOffers {
     this.host.store().canSelectProduct = (product, setMenuId) => {
       if (!this.host.deviceZoneAllows(this.host.counterServiceZoneId())) return false;
       if (setMenuId !== undefined) {
-        if (this.host.store().dining !== "eat_in") return false;
         return this.counterOffers
           .ordering(this.currentCounterSetMenuBill)
           .some(

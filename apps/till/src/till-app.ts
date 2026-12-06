@@ -5886,15 +5886,6 @@ export class TillApp extends LitElement {
   /** The box switches saved orders and stores the takeaway rates staff choose. */
   async #switchCounterDining(dining: Dining): Promise<void> {
     const store = this.#store;
-    if (
-      dining === "takeaway" &&
-      store.lines.some(
-        (line) => line.setMenuId !== undefined && line.workingOrderLineId === undefined,
-      )
-    ) {
-      this.errorKey = { code: "set_menu.counter_takeaway" };
-      return this.#redrawDining();
-    }
     if (!store.persisted) {
       store.setDining(dining);
       return;

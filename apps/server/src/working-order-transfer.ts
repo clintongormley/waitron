@@ -41,12 +41,7 @@ import { carryOrderedPeriods } from "./ordered-periods.js";
 import { VENUE_SERVICE } from "./modules.js";
 import { grossLineTotal, extraQuantityFor } from "./order-line-quantities.js";
 import { recordPortionEvents, carryLineReductions } from "./order-portions.js";
-import {
-  isSetMenuBill,
-  refuseUnlessSetMenuBill,
-  carryBillSetMenuCopies,
-  recordBillSetMenuVersions,
-} from "./set-menu-bill.js";
+import { carryBillSetMenuCopies, recordBillSetMenuVersions } from "./set-menu-bill.js";
 import { recordedSetMenusListing } from "./set-menu-links.js";
 import { refuseMovingDiscountedDishes } from "./set-menu-moves.js";
 import { regroupBills } from "./set-menu-regroup.js";
@@ -166,8 +161,6 @@ export async function moveOrderLines(
     ({ setMenuRole, setMenuLineId }) =>
       setMenuRole === "dish" && (setMenuLineId === null || !movedMenuIds.has(setMenuLineId)),
   );
-  const toTakesSetMenus = movedMenus.length > 0 || looseDishes.length > 0;
-  if (toTakesSetMenus) await refuseUnlessSetMenuBill(tx, toTabId);
   const looseIds = looseDishes.map(({ id }) => id);
   await refuseMovingDiscountedDishes(tx, looseIds);
   if (lineNos === undefined) {
@@ -178,8 +171,7 @@ export async function moveOrderLines(
       versionId: setMenuVersionId!,
     }));
     const listing = await recordedSetMenusListing(tx, fromTabId, source);
-    if (listing.length > 0 && (toTakesSetMenus || (await isSetMenuBill(tx, toTabId))))
-      carried.push(...listing);
+    carried.push(...listing);
     if (carried.length > 0) await recordBillSetMenuVersions(tx, toTabId, carried);
   }
 

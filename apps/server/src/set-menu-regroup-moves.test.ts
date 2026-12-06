@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { eq, inArray } from "drizzle-orm";
+import { eq } from "drizzle-orm";
 import { expect, it, vi } from "vitest";
 import { workingOrders } from "@waitron/db";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
@@ -697,35 +697,29 @@ it("copies a not-cheapest Special row for row when a printed bill is reopened (D
   });
 });
 
-it("refuses a placed dish to a Counter takeaway order, and moves one charged a la carte (pin)", async () => {
+it("prices dishes moved from a set-menu bill as the eat-in Counter bill groups them", async () => {
   const source = await seated();
-  const counter = await counterOrder(venue, "Burger");
-  await inTx(venue, (tx) =>
-    tx
-      .update(workingOrders)
-      .set({ dining: "takeaway" })
-      .where(inArray(workingOrders.id, [counter, source.tabId])),
-  );
   await send(source, ["Soup", "Hake", "Sea bass"]);
+  const counter = await counterOrder(venue, "Burger");
   const lineNoOf = async (dish: SpecDish) =>
     (await specRows(spec, source.tabId)).find((row) => dishOf(row) === dish)!.lineNo;
 
-  await expect(
-    inTx(venue, async (tx) =>
-      moveOrderLines(tx, venue.cfg, source.tabId, counter, [await lineNoOf("Hake")]),
-    ),
-  ).rejects.toMatchObject({ code: "set_menu.counter_takeaway" });
   expect(await grouping(source.tabId)).toEqual(DAILY_AND_SEA_BASS);
-
   await inTx(venue, async (tx) =>
     moveOrderLines(tx, venue.cfg, source.tabId, counter, [await lineNoOf("Sea bass")]),
   );
-  expect((await grouping(counter)).rows).toContainEqual({
-    what: "Sea bass",
-    price: 1900,
-    in: null,
-  });
   expect(await grouping(source.tabId)).toEqual(SOUP_AND_HAKE_DAILY);
+  await inTx(venue, async (tx) =>
+    moveOrderLines(tx, venue.cfg, source.tabId, counter, [await lineNoOf("Hake")]),
+  );
+
+  expect((await grouping(source.tabId)).rows).toEqual([{ what: "Soup", price: 600, in: null }]);
+  expect((await grouping(counter)).rows).toEqual([
+    { what: "Burger", price: 1200, in: null },
+    { what: "Sea bass", price: 1900, in: null },
+    { what: "Hake", price: 0, in: "Daily menu 1" },
+    { what: "Daily menu 1", price: 1400 },
+  ]);
 });
 
 /** A bill of Soup and Hake held as a not-cheapest Special at 20.00, with 18.00 received. */

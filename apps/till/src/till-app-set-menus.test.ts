@@ -107,12 +107,12 @@ function counterPay(counter: TillCounterScreen) {
     .shadowRoot!.querySelector<HTMLElement>("[data-counter-pay]")!;
 }
 
-it("hides set-menu folders on a Counter takeaway order", async () => {
+it("shows the Counter set-menu folders on a takeaway order, with no count", async () => {
   const { counter } = await openFreshCounter("takeaway");
   await showCounterMenu(counter);
   await expect
     .element(page.elementLocator(counter).getByRole("button", { name: /Daily menu/ }))
-    .not.toBeInTheDocument();
+    .toBeVisible();
   expect(counter.shadowRoot!.querySelector("till-set-menu-counts")).toBeNull();
 });
 
@@ -144,11 +144,8 @@ it.each([
     if (closeMenu !== null) await userEvent.click(closeMenu);
     await userEvent.click(menu.getByText("Take away", { exact: true }));
     await flushCounter(el);
-    expect(counter.store.dining).toBe("eat_in");
+    expect(counter.store.dining).toBe("takeaway");
     expect(counter.store.lines[0]?.setMenuId).toBe(daily.menuId);
-    await expect
-      .element(page.elementLocator(el).getByText("Set menus can't be taken away."))
-      .toBeVisible();
   },
 );
 

@@ -10,11 +10,7 @@ import type { ZoneSelling, ZoneSetMenus } from "@waitron/module";
 import { copiesListing, newBillVersionOf, setMenuCopyOf, type SetMenuCopy } from "@waitron/shared";
 import { serveRecordedSetMenus } from "@waitron/venue-service";
 import { VENUE_SERVICE } from "./modules.js";
-import {
-  isSetMenuBill,
-  readBillSetMenuVersions,
-  type RecordedSetMenuVersion,
-} from "./set-menu-bill.js";
+import { readBillSetMenuVersions, type RecordedSetMenuVersion } from "./set-menu-bill.js";
 
 /** A dish as a set menu lists it: a variant by its parent's id and its own. */
 interface ListedDish {
@@ -93,7 +89,6 @@ export async function newSetMenuVersionsFor(
   { zoneId, selling, dishes }: SetMenuLinks,
 ): Promise<RecordedSetMenuVersion[]> {
   if (dishes.length === 0 || zoneId === undefined || !(await venueHasSetMenus(tx))) return [];
-  if (!(await isSetMenuBill(tx, billId))) return [];
   const bySource = new Map<readonly string[], ListedDish[]>();
   for (const dish of dishes) {
     const { sourceMenuIds } = dish;

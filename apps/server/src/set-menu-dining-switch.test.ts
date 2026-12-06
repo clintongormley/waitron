@@ -115,18 +115,27 @@ const DAILY = () => [
   { what: spec.daily.name, role: "set_menu", total: 1400 },
 ];
 
-it("refuses switching a Counter order with a priced set menu to takeaway, changing nothing", async () => {
-  const id = await counterOrder("eat_in", "Soup", "Hake");
-  expect(await shape(id)).toEqual(DAILY());
-  const before = await order(id);
+it.each([
+  ["eat_in", "takeaway"],
+  ["takeaway", "eat_in"],
+] as const)(
+  "keeps the priced Counter set menu when the dining lock refuses %s to %s",
+  async (from, to) => {
+    const id = await counterOrder(from, "Soup", "Hake");
+    expect(await shape(id)).toEqual(DAILY());
+    const recorded = await recordedSetMenus(id);
+    const { revision } = await order(id);
 
-  await expect(switchTo(id, "takeaway")).rejects.toMatchObject({
-    code: "set_menu.counter_takeaway",
-  });
+    await expect(switchTo(id, to)).rejects.toMatchObject({
+      code: "order.dining_locked",
+      params: { reason: "sent" },
+    });
 
-  expect(await order(id)).toEqual(before);
-  expect(await shape(id)).toEqual(DAILY());
-});
+    expect(await order(id)).toEqual({ dining: from, revision });
+    expect(await shape(id)).toEqual(DAILY());
+    expect(await recordedSetMenus(id)).toEqual(recorded);
+  },
+);
 
 it("switches an eat-in Counter order whose dishes are a la carte to takeaway", async () => {
   const id = await counterOrder("eat_in", "Soup");

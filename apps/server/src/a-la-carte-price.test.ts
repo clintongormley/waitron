@@ -212,7 +212,7 @@ function request(method: string, path: string, body?: unknown) {
   });
 }
 
-async function counterEatIn(lines: unknown[] = []) {
+async function counterTakeaway(lines: unknown[] = []) {
   const id = crypto.randomUUID();
   const zoneId = venue.counter.zoneId;
   await inTx(venue, async (tx) => {
@@ -227,15 +227,15 @@ async function counterEatIn(lines: unknown[] = []) {
       "till_choice",
     );
   });
-  return { id, zoneId, dining: "eat_in", lines };
+  return { id, zoneId, dining: "takeaway", lines };
 }
 
 /**
- * An eat-in Counter order holding an empty set menu of `copy` at line 2, with its revision and set-menu
+ * A counter takeaway holding an empty set menu of `copy` at line 2, with its revision and set-menu
  * state. Opened with a Flan the caller's save drops: an order opens with at least one line.
  */
 async function counterWithSetMenu(copy: typeof daily) {
-  const body = await counterEatIn([{ menuItemId: venue.counterItem("Flan"), quantity: "1" }]);
+  const body = await counterTakeaway([{ menuItemId: venue.counterItem("Flan"), quantity: "1" }]);
   expect((await request("POST", "/api/working-orders", body)).status).toBe(200);
   await inTx(venue, (tx) => seedBillSetMenu(tx, body.id, copy, 2));
   const held = await (await request("GET", `/api/working-orders/${body.id}`)).json();
@@ -346,7 +346,7 @@ it("writes the holding menu's price on a set-menu dish with a supplement", async
 });
 
 it("writes the a la carte price when a counter order is opened with dishes", async () => {
-  const body = await counterEatIn([{ menuItemId: venue.counterItem("Flan"), quantity: "1" }]);
+  const body = await counterTakeaway([{ menuItemId: venue.counterItem("Flan"), quantity: "1" }]);
   const opened = await request("POST", "/api/working-orders", body);
   expect(opened.status).toBe(200);
   expect(await rowsOf(body.id)).toMatchObject([

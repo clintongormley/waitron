@@ -18,8 +18,6 @@ import { readSentWork, type SentWork } from "./kitchen-ticket-paper.js";
 import { firedQuantity } from "./kitchen-ticket-state.js";
 import { moveBillDraftsToParty } from "./order-drafts.js";
 import { seatMergeMembers } from "./floor-today-merges.js";
-import { storedOrderDining } from "./order-dining.js";
-import { hasBillSetMenuLines, hasDraftSetMenuLines, isSetMenuBillRow } from "./set-menu-bill.js";
 import {
   readPartyBillIds,
   requireRelocatableBillEditors,
@@ -203,13 +201,6 @@ async function moveBillOnce(
   ];
   await requireRelocatableBillEditors(tx, affected, options.operatorId, options.expectedEdits);
   const expectedEdit = options.expectedEdits.find((e) => e.billId === billId)!;
-  if (
-    destination.kind === "counter" &&
-    !isSetMenuBillRow({ partyId: null, dining: await storedOrderDining(tx, billId) }) &&
-    ((await hasBillSetMenuLines(tx, billId)) ||
-      (expectedEdit.draftId !== null && (await hasDraftSetMenuLines(tx, expectedEdit.draftId))))
-  )
-    throw new AppError("set_menu.counter_takeaway", {});
   const zoneId = destination.kind === "party" ? await partyZone(tx, destination.partyId) : null;
   const open = path.status === "open";
   const activity =

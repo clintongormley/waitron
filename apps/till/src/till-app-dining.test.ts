@@ -146,24 +146,6 @@ describe("the counter's way of selling (A1522)", () => {
     expect(banner(el)).toBeNull();
   });
 
-  it("keeps the saved basket's total and choice when Take away is refused for a set menu", async () => {
-    const retrieveWorkingOrder = vi.fn().mockResolvedValue(savedOrder("open"));
-    const { el, counter } = await counterApp({
-      retrieveWorkingOrder,
-      switchDining: vi.fn().mockRejectedValue({ code: "set_menu.counter_takeaway" }),
-    });
-    emit(counter(), "retrieve-order", { id: "wo-1" });
-    await flush(el);
-
-    await chooseWay(el, counter(), "Take away");
-
-    expect(retrieveWorkingOrder).toHaveBeenCalledTimes(1);
-    expect(counter().store.total.toString()).toBe("1.80");
-    expect(counter().store.dining).toBe("eat_in");
-    expect(segmented(counter())!.value).toBe("eat_in");
-    expect(banner(el)?.textContent?.trim()).toBe("Set menus can't be taken away.");
-  });
-
   it("Take away on a saved order with unsaved edits keeps the edits, reading nothing", async () => {
     const retrieveWorkingOrder = vi.fn().mockResolvedValue(savedOrder("open"));
     const { el, counter } = await counterApp({ retrieveWorkingOrder });
