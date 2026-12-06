@@ -692,14 +692,9 @@ _Formerly A3, A8 and B6; part of A9._ Detail: [backlog/printers.md](backlog/prin
 _Formerly A6, and the old Track C's payments items; part of A9._ Detail: [backlog/payments.md](backlog/payments.md).
 See [device equipment defaults](backlog/till.md#device-equipment-defaults-w100-1332-owner-kept-every-default-2026-10-07) for how a default reader reaches a till.
 
-- **A1854. Card readers page, aligned with Devices** (owner, 2026-12-04, approved over mock-ups).
-  Details says what is wrong; the list follows the Devices list (button in the title row, status
-  dots, "↳" for profile use, Last seen, one row per reader on a phone); a first visit says to
-  connect the card provider; pairing ends on a "paired" step; tips move to Venue settings → Venue.
-  Lane A; [spec](superpowers/specs/2026-12-04-a1854-card-readers-design.md). Still open: Part 7
-  (the dashboard's phone padding, 8 to 12 px on every page). On the
-  paired step, decide whether the shared ticks gain an option for frame r12's 20 px boxes and rows
-  without dividing lines (left open by A1806).
+- **Card reader paired step's ticks.** On the paired step of pairing a card reader, decide whether
+  the shared ticks gain an option for frame r12's 20 px boxes and rows without dividing lines (left
+  open by A1806; [A1854 spec](superpowers/specs/2026-12-04-a1854-card-readers-design.md)).
 
 - **A742 — the guest types what they pay, and a tip (owner, 2026-10-15; on the backlog, NOT to be
   queued yet).** A flow where staff hand the device to the customer, who enters how much they want
