@@ -1,7 +1,8 @@
 # A1854 Part 4 — Card readers: adding and pairing (plan)
 
-Status: written 2026-12-06, waiting for the watcher's approval. A fresh read said CHANGE with no
-Critical; its eight points are folded in below. Spec:
+Status: cleared by the watcher 2026-12-06 05:56 with two changes, folded in below (Q1 (a): Add
+another reader saves the ticks, listed in the PR as a case r12 did not decide; Q2 (a): two PRs, 4a
+then 4b). A fresh read said CHANGE with no Critical; its eight points are folded in below. Spec:
 [2026-12-04-a1854-card-readers-design.md](../specs/2026-12-04-a1854-card-readers-design.md), Part 4
 and "The words" (frames `r10.png`, `r11.png`, `r12.png` in
 `~/waitron-campaign-shared/mockups/2026-12-04-a1854-card-readers/`; the owner answered "Yes, as
@@ -133,6 +134,10 @@ reader what to do instead and Pair a new reader is on the dialog). Spanish `es/p
 
 ### Tests (PR 4a)
 
+**Which layer tests what:** the "SumUp Solo" name helper once, in `reader-model.test.ts`; the add
+list and Details only check that they show its result. The rows, the one-teal rule and the hint in
+`payments-screen.test.ts`; the pair dialog's waiting state and Back in `sumup-add-reader.test.ts`.
+
 - `payments-screen.test.ts` (the discovery cases live there; `rg reader-discovery`): one case per
   row kind checking its text (product name, serial, the status line) and button; the
   one-teal rule over three addable rows (first primary, others secondary; after the first is added
@@ -165,9 +170,10 @@ just before it is replaced.
 - Heading "{name} is paired" (`equipment_profiles.reader_paired`); the name paragraph goes.
 - "Which device profiles take card payments on it?" (`equipment_profiles.reader_heading`) as the
   first body line.
-- Rows 44 px (`--wt-tap-min`), native checkboxes drawn 20 px (no shared checkbox row exists:
-  `wt-choice-row` is a navigation button; round 7's tick list (A1806) is where the picker moves onto
-  a shared piece; recorded as a difference from the spec's "shared checkbox row"); a greyed profile's reason on a muted line
+- Rows 44 px (`--wt-tap-min`), native checkboxes drawn 20 px, listed as a difference from the
+  spec's "shared checkbox row". The shared tick list (#5266, `packages/ui/src/tick-list.ts`) is not
+  used: it always draws a search box, a select-all row and dividers between rows, and r12 shows
+  none of them. A greyed profile's reason on a muted line
   under its name, inside the row: "Card payments are off in this profile"
   (`equipment_profiles.reader_unavailable`), no divider between rows.
 - Muted `--wt-font-size-md` line: "You can change this later in Device profiles."
@@ -213,6 +219,11 @@ Guide: `printers.md:154-155` (EN) and its Spanish twin say: tick the profiles th
 payments on it and choose **Done**; untick them all to leave it on none.
 
 ### Tests (PR 4b)
+
+**Which layer tests what:** the dialog's heading-icon slot in `packages/ui`; Done, Done with nothing
+ticked (no request, no unsaved-changes question) and a refused save in the picker's own test; Add
+another reader returning to the list and keeping a typed name in `payments-screen.test.ts`. The
+cases below name the file that owns each.
 
 - `equipment-profile-picker.unsaved.test.ts` and the reader step cases in `payments-screen.test.ts`:
   heading text and tick; Done with ticks calls `assignReaderProfiles` with them and closes; Done with
