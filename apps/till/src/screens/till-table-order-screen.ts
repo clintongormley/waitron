@@ -1,4 +1,9 @@
-import { sentMenuDishes, type OrderingCopy, type OwnSetMenuOffers } from "../state/set-menus.js";
+import {
+  TableOrderSentDishes,
+  stationAllowsChange,
+  type SentLinePending,
+} from "./till-table-order-sent-dishes.js";
+import { type OrderingCopy, type OwnSetMenuOffers } from "../state/set-menus.js";
 import {
   billDiscountsViews,
   discountFoot,
@@ -8,7 +13,6 @@ import {
 import { renderFlagChoice } from "../widgets/flag-choice.js";
 import { watchFirstRead, type FirstReadView } from "../state/first-read.js";
 import { tableOrderLoading } from "./table-order-loading.js";
-import type { CancelItemDetail } from "./item-cancellation.js";
 import { TableDraftPreview, draftPreviewAuthority } from "../state/table-draft-preview.js";
 import {
   newOrderRise,
@@ -33,7 +37,7 @@ import {
 import type { PartyAllergyRead } from "@waitron/module";
 import { allergyGuestWho, allergyMark } from "../widgets/party-allergy-mark.js";
 import { allergenLabel } from "../i18n/allergen-names.js";
-import { DraftStore, type RetainedDraftCandidate } from "../state/draft-sync.js";
+import { type RetainedDraftCandidate } from "../state/draft-sync.js";
 import { asServedAllergens, asServedDiet } from "../state/as-served.js";
 import { nutritionIcons } from "../widgets/nutrition-icons.js";
 import { nutritionDietLabels } from "../diet-labels.js";
@@ -81,13 +85,12 @@ import { deepestFocus, hostsBetween, submitCountOnEnter } from "../widgets/count
 import "../widgets/fired-ago.js";
 import "../widgets/sent-orders.js";
 import type { SentLineInfo, SentReorderDetail } from "../widgets/sent-orders.js";
-import { byFiringOrder, sentPanel, type SentSlice, waitsForFire } from "../state/sent-panel.js";
-import { type SentWindowCount, partlyServed, sentWindowShare } from "../state/sent-window.js";
+import { byFiringOrder, waitsForFire } from "../state/sent-panel.js";
+import { type SentWindowCount, partlyServed } from "../state/sent-window.js";
 import "@waitron/ui/src/components/wt-row-actions.js";
 import {
   conjunctionList,
   addDecimal,
-  allowsChangeAfterSending,
   compareDecimal,
   decimal,
   formatMoney,
@@ -112,15 +115,7 @@ import { lineProductName, productName } from "../widgets/product-name.js";
 import { quantityText, servableDishes, serveListed, trimQuantity } from "../widgets/dish-format.js";
 import { WorkingOrderStore, type OrderLine } from "../state/working-order.js";
 import { LastOrdersRead } from "../state/last-orders-read.js";
-import {
-  sentChoices,
-  type SentLineAction,
-  type SentOffers,
-  sentDishSheet,
-  sentPartStep,
-  sentSliceState,
-  servedOfText,
-} from "../widgets/sent-dish-sheet.js";
+import { servedOfText } from "../widgets/sent-dish-sheet.js";
 import { toWireLineExtras, toWireModifiers, toWireProductIdentity } from "../state/order-line.js";
 import "../widgets/basket.js";
 import { draftSelectBox, draftSelectLabel } from "../widgets/draft-row.js";
@@ -153,19 +148,8 @@ import { MenuCover } from "../widgets/menu-cover.js";
 import { menuSwitcher } from "../widgets/menu-switcher.js";
 import "../widgets/diet-filter.js";
 import "../widgets/modifier-picker.js";
-import type {
-  ModifierChangeDetail,
-  ModifierConfirmDetail,
-  TillModifierPicker,
-} from "../widgets/modifier-picker.js";
-import { sameOptionSelections } from "../state/held-options.js";
-import { SentChangeFlow, focusWithSent } from "./sent-change-flow.js";
-import { offeredListsOf } from "../state/order-line.js";
-import {
-  type SentChangeSeed,
-  sentChangeSeedOf,
-  storedSentFacts,
-} from "../state/sent-change-seed.js";
+import type { ModifierChangeDetail, ModifierConfirmDetail } from "../widgets/modifier-picker.js";
+import { focusWithSent } from "./sent-change-flow.js";
 import {
   partyScope,
   partyTablesLabel,
@@ -190,15 +174,7 @@ import {
   stillOwed,
 } from "../state/bill-state.js";
 import { helpBadge } from "../widgets/help-badge.js";
-import {
-  billGross,
-  isStarted,
-  lineAdjustTarget,
-  rowAdjustTarget,
-  cancelAmounts,
-  listedGross,
-  tabLineGross,
-} from "../state/adjust-target.js";
+import { billGross, lineAdjustTarget, listedGross, tabLineGross } from "../state/adjust-target.js";
 import { openBillTotal } from "../state/bill-total.js";
 import {
   footPayAmount,
@@ -237,7 +213,6 @@ import type {
 } from "../api/drafts-api.js";
 import type { BillBalance } from "../api/payments-api.js";
 import type {
-  CurrentOrderGroup,
   CurrentOrderRow,
   CurrentOrders,
   GroupLine,
@@ -268,14 +243,8 @@ import type { PayLine, PayWay } from "../widgets/bill-pay-dialog.js";
 import "../widgets/dead-ends-section.js";
 import { itemsPayLines } from "../state/bill-payment.js";
 import { billHasUnsent, billUnsentText } from "../state/bill-unsent.js";
-import {
-  type SentRowPortionKey,
-  apartInSetMenus,
-  sentPortionsApart,
-  sentSliceNotPrinted,
-  sentRowPortionKey,
-} from "../state/portion-groups.js";
-import { type SentRow, formsOneSentRow } from "../state/sent-sections.js";
+import { apartInSetMenus } from "../state/portion-groups.js";
+import { type SentRow } from "../state/sent-sections.js";
 import {
   pickGroups,
   pickRows,
@@ -541,33 +510,12 @@ type ActionStep =
  * were not. */
 const splitRowsUnreadSentence = (): string => t("table.split_updated_elsewhere");
 
-interface LinesIndex {
+export interface LinesIndex {
   lines: readonly TabLine[];
   byNo: Map<number, TabLine>;
   children: Map<number, TabLine[]>;
   /** The dishes an extra's station keeps from changing. */
   extraForbidsChange: Set<number>;
-}
-
-function findSlice(
-  slices: readonly SentSlice[],
-  kind: SentSlice["kind"],
-  workingOrderId: string,
-  lineId: string,
-): SentSlice | undefined {
-  return slices.find(
-    (slice) =>
-      slice.kind === kind &&
-      slice.row.lineId === lineId &&
-      slice.row.workingOrderId === workingOrderId,
-  );
-}
-
-function stationAllowsChange(row: TabLine): boolean {
-  return (
-    row.changesAfterSending === null ||
-    allowsChangeAfterSending(row.changesAfterSending, row.firedAt !== null)
-  );
 }
 
 @customElement("till-table-order-screen")
@@ -767,13 +715,7 @@ export class TillTableOrderScreen extends LitElement {
   /** The visible half of the app's guard against a second group command while one runs. */
   @property({ type: Boolean }) groupCommandBusy = false;
 
-  @state() private sentLinePending: {
-    info: SentLineInfo;
-    api: TillApi | undefined;
-    partyId: string | null;
-    billId: string | undefined;
-    visit: number;
-  } | null = null;
+  @state() private sentLinePending: SentLinePending | null = null;
   /** The pending row whose Change dish window is open, from Change… or a refused change. */
   @state() private sentWindow: TillTableOrderScreen["sentLinePending"] = null;
   /** The pending row whose sheet holds its choices while the app reads the stations for Move to
@@ -784,34 +726,6 @@ export class TillTableOrderScreen extends LitElement {
     pending: NonNullable<TillTableOrderScreen["sentLinePending"]>;
     action: "void" | "comp";
   } | null = null;
-  readonly #change = new SentChangeFlow<NonNullable<TillTableOrderScreen["sentLinePending"]>>(
-    this,
-    {
-      where: () => ({ billId: this.orderId, store: this.#draftStore }),
-      pending: () => this.sentLinePending,
-      blocked: () => this.busy || this.groupCommandBusy,
-      members: () => this.#sentLineMembers(),
-      lines: (members) => this.#sentChangeLines(members),
-      children: () => this.#linesIndex().children,
-      live: (line) => this.#liveProduct(line),
-      nameOf: (line) => this.#nameForLine(line),
-      bills: () => this.bills,
-      setMenuDishes: () => this.#menuDishes(),
-      focus: (...selectors) => this.#focusOpenSentRow(...selectors),
-      openWindow: (pending) => this.#openSentWindow(pending),
-      cancelStarted: (pending) => this.#actOnSentLine(pending, "void-kitchen-started"),
-      dispatch: (detail) => this.#dispatch("recall-line", detail),
-      sheetOpen: (lineId) =>
-        this.renderRoot
-          .querySelector("till-sent-orders")
-          ?.openMore(lineId)
-          ?.hasAttribute("data-open") === true,
-      letGo: (pending, lineId) => {
-        this.renderRoot.querySelector("till-sent-orders")?.openMore(lineId)?.hide();
-        if (this.sentLinePending === pending) this.sentLinePending = null;
-      },
-    },
-  );
   /** What the open Sent window's fields last reported, for the row it was opened on. */
   @state() private sentChange: {
     pending: NonNullable<TillTableOrderScreen["sentLinePending"]>;
@@ -819,15 +733,6 @@ export class TillTableOrderScreen extends LitElement {
   } | null = null;
   /** The app's answer to a Change dish the kitchen refused as started: the dish's line, and why. */
   @property({ attribute: false }) changeRefusal: { lineNo: number; message: string } | null = null;
-  /** Each line's last Change dish sent, kept so a refusal of it can reopen its window as it was
-   * left. By line, as changes to two dishes can be out at once and either may be refused. */
-  readonly #sentChangeAttempts = new Map<
-    number,
-    {
-      pending: NonNullable<TillTableOrderScreen["sentLinePending"]>;
-      selection: ModifierConfirmDetail;
-    }
-  >();
   /** The refusal the reopened Sent window shows, and the change it puts back in the fields. */
   @state() private sentChangeRefused: {
     pending: NonNullable<TillTableOrderScreen["sentLinePending"]>;
@@ -839,12 +744,71 @@ export class TillTableOrderScreen extends LitElement {
   @state() private sentChangeOvertaken: NonNullable<
     TillTableOrderScreen["sentLinePending"]
   > | null = null;
-  /** The product and selection the open Sent window's fields started from, and its dishes' counts. */
-  #sentChangeSeed?: SentChangeSeed<NonNullable<TillTableOrderScreen["sentLinePending"]>>;
-  readonly #beforeSentLineClose = (reason: LeaveReason): Promise<boolean> =>
-    this.renderRoot
-      .querySelector<TillModifierPicker>("[data-sent-change-fields]")
-      ?.requestLeave(reason) ?? Promise.resolve(true);
+  readonly #sent = TillTableOrderScreen.sentDishes(this);
+
+  // Keep the setters on the Lit screen so its state fields still schedule redraws.
+  private static sentDishes(screen: TillTableOrderScreen): TableOrderSentDishes {
+    return new TableOrderSentDishes({
+      host: screen,
+      get sentLinePending() {
+        return screen.sentLinePending;
+      },
+      set sentLinePending(value) {
+        screen.sentLinePending = value;
+      },
+      get sentWindow() {
+        return screen.sentWindow;
+      },
+      set sentWindow(value) {
+        screen.sentWindow = value;
+      },
+      get sentStationAsking() {
+        return screen.sentStationAsking;
+      },
+      set sentStationAsking(value) {
+        screen.sentStationAsking = value;
+      },
+      get sentPart() {
+        return screen.sentPart;
+      },
+      set sentPart(value) {
+        screen.sentPart = value;
+      },
+      get sentChange() {
+        return screen.sentChange;
+      },
+      set sentChange(value) {
+        screen.sentChange = value;
+      },
+      get sentChangeRefused() {
+        return screen.sentChangeRefused;
+      },
+      set sentChangeRefused(value) {
+        screen.sentChangeRefused = value;
+      },
+      get sentChangeOvertaken() {
+        return screen.sentChangeOvertaken;
+      },
+      set sentChangeOvertaken(value) {
+        screen.sentChangeOvertaken = value;
+      },
+      draftStore: () => screen.#draftStore,
+      shownBill: () => screen.#shownBill,
+      linesIndex: () => screen.#linesIndex(),
+      liveProduct: (line) => screen.#liveProduct(line),
+      nameForLine: (line) => screen.#nameForLine(line),
+      setMenus: () => screen.#setMenus,
+      allergy: () => screen.#allergy()?.snapshot ?? null,
+      unprintedLineIds: () => screen.#unprintedLineIds,
+      adjustName: (line) => screen.#adjustName(line),
+      displayQty: (quantity) => screen.#displayQty(quantity),
+      requestUnserve: (row, shown, members) => screen.#requestUnserve(row, shown, members),
+      openRecalled: (store, line) =>
+        screen.#openRow.open(store, line, () => focusWithSent(screen.renderRoot)),
+      dispatch: (type, detail) => screen.#dispatch(type, detail),
+    });
+  }
+
   @property({ type: Boolean, reflect: true }) wide = false;
   get orderPaneInset(): number {
     return this.orderSheetInsets.start;
@@ -1700,12 +1664,7 @@ export class TillTableOrderScreen extends LitElement {
     }
     if (changed.has("draftStore")) this.#kitchenNoteVisit++;
     if (this.#undo.store !== undefined && !this.#undoAllowed()) this.#undo.end();
-    if (changed.has("changeRefusal")) this.#reopenRefusedChange();
-    if (this.sentLinePending !== null && this.#sentLine() === undefined)
-      this.sentLinePending = null;
-    if (this.sentChangeRefused !== null && this.sentChangeRefused.pending !== this.sentLinePending)
-      this.sentChangeRefused = null;
-    if (this.sentChangeOvertaken !== this.sentLinePending) this.sentChangeOvertaken = null;
+    this.#sent.prepare(changed.has("changeRefusal"));
     this.#watchDraft();
     if (changed.has("orderId") && this.#selecting.active) this.#selecting.end();
     this.#endSelectingIfShut();
@@ -1823,49 +1782,7 @@ export class TillTableOrderScreen extends LitElement {
       this.billNaming = null;
       this.counting = null;
     }
-    this.#followSentPart();
-    this.#followSentChange();
-    this.#change.openRecalled(this.groupCommandBusy, (store, line) =>
-      this.#openRow.open(store, line, () => focusWithSent(this.renderRoot)),
-    );
-    this.#change.follow(this.renderRoot);
-  }
-
-  /** Once the which-part step's action may no longer take either part, goes back to the dish's
-   * actions for good, as the step's Back does; focus that was in the step moves with it. */
-  #followSentPart(): void {
-    const asked = this.sentPart;
-    if (asked === null) return;
-    const members = asked.pending === this.sentLinePending ? this.#sentLineMembers() : undefined;
-    const offers = members?.[0] === undefined ? undefined : this.#sentOffers(members).offers;
-    if (offers?.[asked.action] && offers[`${asked.action}Served`]) return;
-    this.sentPart = null;
-    const panel = this.renderRoot.querySelector<LitElement>("till-sent-orders");
-    const active = panel?.shadowRoot?.activeElement;
-    if (offers !== undefined && active?.closest("li[data-open]")?.querySelector("[data-sent-part]"))
-      this.#focusOpenSentRow(
-        `[data-sent-line-${asked.action}]`,
-        "[data-sent-action]:not([disabled])",
-      );
-  }
-
-  /** Keeps the open Sent window's fields on the dish as it is stored. Once the dish can no longer be
-   * changed, or its stored facts change, what the fields staged is thrown away and they start again
-   * from the dish as it is then. Runs last in `willUpdate`, after everything the check reads is
-   * current. */
-  #followSentChange(): void {
-    const seed = this.#sentChangeSeed;
-    if (this.sentChange === null && seed === undefined) return;
-    const pending = this.sentLinePending;
-    const members = pending === null ? undefined : this.#sentLineMembers();
-    const lines = members === undefined ? undefined : this.#sentChangeLines(members);
-    if (lines !== undefined && seed?.pending === pending) {
-      if (seed.stored === storedSentFacts(lines, this.#linesIndex().children)) return;
-      if (this.#sentChangeHeld(pending!)) this.sentChangeOvertaken = pending;
-      this.sentChangeRefused = null;
-    }
-    this.sentChange = null;
-    this.#sentChangeSeed = undefined;
+    this.#sent.follow();
   }
 
   override updated(): void {
@@ -2119,10 +2036,6 @@ export class TillTableOrderScreen extends LitElement {
     return this.#linesIndexed;
   }
 
-  #stationsAllowChange(line: TabLine): boolean {
-    return stationAllowsChange(line) && !this.#linesIndex().extraForbidsChange.has(line.lineNo);
-  }
-
   #productIndex?: {
     products: readonly TillProduct[];
     byOffer: Map<string, TillProduct>;
@@ -2146,37 +2059,6 @@ export class TillTableOrderScreen extends LitElement {
       (line.menuItemId === null ? undefined : byOffer.get(line.menuItemId)) ??
       (productId === null ? undefined : byId.get(productId))
     );
-  }
-
-  /** The dish line of each member a Sent window can change, or undefined when it is read-only. */
-  #sentChangeLines(members: readonly SentSlice[]): TabLine[] | undefined {
-    const zero = decimal("0");
-    if (
-      members.some(
-        (member) =>
-          (member.kind !== "held" && member.kind !== "fired") ||
-          compareDecimal(decimal(member.row.servedQuantity), zero) > 0,
-      )
-    )
-      return;
-    const lines = members.map((member) => this.#sentOrderLine(member));
-    if (lines.some((line) => line === undefined)) return;
-    const editable = (line: TabLine) =>
-      this.#liveProduct(line) !== undefined && this.#stationsAllowChange(line);
-    return (lines as TabLine[]).every(editable) ? (lines as TabLine[]) : undefined;
-  }
-
-  #sentChangeSeedFor(
-    pending: NonNullable<typeof this.sentLinePending>,
-    lines: readonly TabLine[],
-  ): SentChangeSeed<NonNullable<typeof this.sentLinePending>> {
-    if (this.#sentChangeSeed?.pending !== pending)
-      this.#sentChangeSeed = sentChangeSeedOf(pending, lines, {
-        children: this.#linesIndex().children,
-        live: this.#liveProduct(lines[0]!)!,
-        nameOf: (line) => this.#nameForLine(line),
-      });
-    return this.#sentChangeSeed;
   }
 
   /** A bill with no party is adjusted from the counter's basket, not from this screen. */
@@ -2324,7 +2206,7 @@ export class TillTableOrderScreen extends LitElement {
           }
           ${this.#actionPanel()}
         </div>
-        ${this.#orderDock(draft)} ${this.#sentLineDialog()} ${this.#fireGroupDialog()}
+        ${this.#orderDock(draft)} ${this.#sent.dialog()} ${this.#fireGroupDialog()}
         ${this.#serveDialog()} ${this.#takeOverDialog()} ${this.#nameDialog()}
         ${this.#billNameDialog()} ${this.#guestsDialog()} ${this.#billPrintChoice()}
       </section>
@@ -2660,10 +2542,7 @@ export class TillTableOrderScreen extends LitElement {
         .discounts=${this.#discounts()}
         .busy=${this.busy || this.groupCommandBusy || this.currentOrdersUnread}
         .floor=${this.footBar}
-        .holdOpenLineId=${
-          // The app's command ends a render after its answer, which must not close the sheet.
-          this.#change.of(this.sentLinePending) ? this.sentLinePending!.info.lineId : undefined
-        }
+        .holdOpenLineId=${this.#sent.holdOpenLineId()}
         .now=${this.now}
         @wt-row-actions-toggle=${this.#placeOrderPanels}
         @reorder-held=${(event: CustomEvent<SentReorderDetail>) => {
@@ -2688,25 +2567,9 @@ export class TillTableOrderScreen extends LitElement {
             return;
           this.#dispatch("reorder-groups", { heldGroupIds } satisfies ReorderGroupsDetail);
         }}
-        .sheetFor=${(row: SentRow, price: string) => this.#sentSheet(row, price)}
-        @sent-line-closed=${(event: Event) => {
-          event.stopPropagation();
-          const pending = this.sentLinePending;
-          if (this.sentWindow !== pending && !this.#change.of(pending)?.busy)
-            this.sentLinePending = null;
-          this.sentStationAsking = null;
-        }}
-        @sent-line-info=${(event: CustomEvent<SentLineInfo>) => {
-          event.stopPropagation();
-          if (!this.isConnected || this.busy || this.groupCommandBusy) return;
-          this.sentLinePending = {
-            info: event.detail,
-            api: this.api,
-            partyId: this.party?.id ?? null,
-            billId: this.orderId,
-            visit: this.serviceVisit,
-          };
-        }}
+        .sheetFor=${(row: SentRow, price: string) => this.#sent.sheet(row, price)}
+        @sent-line-closed=${(event: Event) => this.#sent.lineClosed(event)}
+        @sent-line-info=${(event: CustomEvent<SentLineInfo>) => this.#sent.lineInfo(event)}
         @fire-group=${(event: CustomEvent<FireGroupDetail>) => {
           event.stopPropagation();
           if (this.busy || this.groupCommandBusy) return;
@@ -2778,666 +2641,6 @@ export class TillTableOrderScreen extends LitElement {
     )
       return nothing;
     return html`<span data-sent-course>${this.#courseName(courseId, retainedCourse)}</span>`;
-  }
-
-  #sentLine(): SentSlice | undefined {
-    return this.#sentLineMembers()?.[0];
-  }
-
-  #sentSlicesRead?: { orders: CurrentOrders; billId: string; slices: SentSlice[] };
-
-  /** Every row Sent lists now, as its own slice; worked out once per read and bill. */
-  #sentSlices(orders: CurrentOrders): SentSlice[] {
-    const billId = this.orderId ?? "";
-    const read = this.#sentSlicesRead;
-    if (read?.orders === orders && read.billId === billId) return read.slices;
-    const model = sentPanel(orders, billId);
-    const slices = [...model.served, ...model.fired, ...model.held.flatMap((group) => group.rows)];
-    this.#sentSlicesRead = { orders, billId, slices };
-    return slices;
-  }
-
-  /** The portions the open sheet speaks for, by line number: the row's one slice, or every member
-   * of a grouped row while they all still show as that one row. */
-  #sentLineMembers(): SentSlice[] | undefined {
-    const info = this.#sentLineInfo();
-    return info && this.#sentPortions(info);
-  }
-
-  /** What Not served takes back: the sheet's own portions when they are served, else the served
-   * portions its row joins to them, while they are still the same dish. */
-  #sentTakeBack(
-    members: readonly SentSlice[] | undefined = this.#sentLineMembers(),
-  ): readonly SentSlice[] | undefined {
-    const info = this.#sentLineInfo();
-    if (members === undefined || info === undefined) return;
-    if (members[0]!.kind === "served") return members;
-    const served = this.#sentPortions(info, true);
-    if (served === undefined) return;
-    if (members.length === 1 && served.length === 1 && members[0]!.row === served[0]!.row)
-      return served;
-    return formsOneSentRow(members, this.#sentPortionKey(), served) ? served : undefined;
-  }
-
-  /** The served portions the sheet's row joins to other lines, for Cancel and Discount to take alone;
-   * `served` is {@link #sentTakeBack}'s answer for `members`. */
-  #sentServedApart(
-    members: readonly SentSlice[] | undefined,
-    served: readonly SentSlice[] | undefined,
-  ): readonly SentSlice[] | undefined {
-    return served?.some((slice) => members!.some((member) => member.row === slice.row))
-      ? undefined
-      : served;
-  }
-
-  #sentLineInfo(): SentLineInfo | undefined {
-    const pending = this.sentLinePending;
-    if (
-      pending === null ||
-      this.currentOrders === null ||
-      this.currentOrdersUnread ||
-      pending.api !== this.api ||
-      pending.partyId !== (this.party?.id ?? null) ||
-      pending.billId !== this.orderId ||
-      pending.visit !== this.serviceVisit
-    )
-      return;
-    return pending.info;
-  }
-
-  #sentMenuDishes?: {
-    setMenus: BillSetMenuState | undefined;
-    dishes: ReturnType<typeof sentMenuDishes>;
-  };
-
-  #menuDishes(): ReturnType<typeof sentMenuDishes> {
-    const setMenus = this.#setMenus;
-    let cached = this.#sentMenuDishes;
-    if (cached === undefined || cached.setMenus !== setMenus)
-      cached = this.#sentMenuDishes = { setMenus, dishes: sentMenuDishes(setMenus) };
-    return cached.dishes;
-  }
-
-  /** {@link sentRowPortionKey} as the sent rows draw it once the bill's lines and current orders
-   * agree, with each portion's allergy and set menu. */
-  #sentPortionKey(): (slice: SentSlice) => SentRowPortionKey | null {
-    const shown = sentPortionsApart(this.#allergy()?.snapshot ?? null, this.#menuDishes());
-    return (slice) =>
-      sentRowPortionKey(
-        slice,
-        this.lines,
-        shown(slice),
-        sentSliceNotPrinted(slice, this.#unprintedLineIds),
-      );
-  }
-
-  /** The slices `info` names, or its served ones, by line number, while all are identical portions. */
-  #sentPortions(info: SentLineInfo, served = false): SentSlice[] | undefined {
-    const lineIds = served ? info.servedLineIds : (info.lineIds ?? [info.lineId]);
-    if (lineIds === undefined) return;
-    const slices = this.#sentSlices(this.currentOrders!);
-    const members: SentSlice[] = [];
-    for (const lineId of lineIds) {
-      const member = findSlice(slices, served ? "served" : info.kind, info.workingOrderId, lineId);
-      if (member === undefined) return;
-      members.push(member);
-    }
-    members.sort((a, b) => a.row.lineNo - b.row.lineNo);
-    return formsOneSentRow(members, this.#sentPortionKey()) ? members : undefined;
-  }
-
-  /** Undo served for the open row. */
-  #unserveFromSentLine(pending: typeof this.sentLinePending, asked = false): void {
-    if (
-      pending === null ||
-      pending !== this.sentLinePending ||
-      !this.isConnected ||
-      this.busy ||
-      this.groupCommandBusy
-    )
-      return;
-    if (!asked && this.#sentChangeHeld(pending)) {
-      this.#askSentChangeLeave(() => this.#unserveFromSentLine(pending, true));
-      return;
-    }
-    const own = this.#sentLineMembers();
-    const members = this.#sentTakeBack(own);
-    if (
-      members === undefined ||
-      members.some((slice) => slice.kind !== "served" || !this.#sentBillOpen(slice.row))
-    )
-      return;
-    this.sentLinePending = null;
-    this.renderRoot.querySelector<WtDialog>("[data-sent-line-dialog]")!.closeAfter("saved");
-    this.#requestUnserve(
-      members[0]!.row,
-      sentWindowShare(own!, members),
-      members.length === 1 ? undefined : members.map((member) => member.row),
-    );
-  }
-
-  /** Sends Change dish for the open row; false when nothing was sent. */
-  #changeSentLine(
-    pending: NonNullable<typeof this.sentLinePending>,
-    detail: ModifierConfirmDetail,
-  ): boolean {
-    if (pending !== this.sentLinePending || !this.isConnected || this.busy || this.groupCommandBusy)
-      return false;
-    const members = this.#sentLineMembers();
-    const lines = members === undefined ? undefined : this.#sentChangeLines(members);
-    const seed = this.#sentChangeSeed;
-    if (lines === undefined || seed?.pending !== pending) return false;
-    const total = multiplyDecimal(
-      decimal(members![0]!.row.quantity),
-      decimal(String(members!.length)),
-    );
-    const [line, ...others] = [...lines].sort((a, b) => a.lineNo - b.lineNo) as [
-      TabLine,
-      ...TabLine[],
-    ];
-    const offered = offeredListsOf(seed.product);
-    const patch: OrderLinePatch = {
-      note: detail.note ?? null,
-      portionLineNos: others.map((other) => other.lineNo),
-      // Staff reach the window only through The kitchen can change it, or a refusal reopening it.
-      kitchenAgreed: true,
-    };
-    // The server takes a row's total only as digits, so "3.0" goes as "3".
-    const quantity = detail.quantity === undefined ? undefined : trimQuantity(detail.quantity);
-    if (quantity !== undefined && compareDecimal(decimal(quantity), total) !== 0)
-      patch.quantity = quantity;
-    const options = detail.options ?? [];
-    if (
-      offered.some((entry) => entry.kind === "options") &&
-      !sameOptionSelections(options, seed.selection.options ?? [])
-    )
-      patch.options = options;
-    const extras = toWireModifiers({ extras: detail.extras }).extras ?? [];
-    if (offered.some((entry) => entry.kind === "extras")) patch.extras = extras;
-    const change: ChangeLineDetail = {
-      lineNo: line.lineNo,
-      lineName: this.#nameForLine(line),
-      patch,
-      revision: this.revision,
-      expectedEdit: this.billEdit,
-      saleLine: {
-        menuItemId: line.menuItemId ?? undefined,
-        ...(line.parentProductId === null || line.productId === null
-          ? {}
-          : { variantId: line.productId }),
-        quantity: quantity ?? line.quantity,
-        options,
-        extras,
-        ...(detail.note ? { note: detail.note } : {}),
-      },
-    };
-    this.#sentChangeAttempts.set(line.lineNo, { pending, selection: detail });
-    this.sentLinePending = null;
-    this.renderRoot.querySelector<WtDialog>("[data-sent-line-dialog]")!.closeAfter("saved");
-    this.#dispatch("change-line", change);
-    return true;
-  }
-
-  /** Reopens the window of the Change dish the app says was refused, and tells the app whether it
-   * did: while another window is open, the change was not sent from here, or Sent does not show the
-   * dish, the app's banner says it instead. Either way the app then drops it, so a screen drawn
-   * afresh never says it again. */
-  #reopenRefusedChange(): void {
-    const refusal = this.changeRefusal;
-    if (refusal === null) return;
-    const attempt = this.#sentChangeAttempts.get(refusal.lineNo);
-    this.#sentChangeAttempts.delete(refusal.lineNo);
-    let shown = false;
-    if (attempt !== undefined && this.sentLinePending === null) {
-      const pending = { ...attempt.pending };
-      this.sentLinePending = this.sentWindow = pending;
-      shown = this.#sentLine() !== undefined;
-      if (shown)
-        this.sentChangeRefused = {
-          pending,
-          message: refusal.message,
-          selection: attempt.selection,
-        };
-      else this.sentLinePending = null;
-    }
-    this.#dispatch("change-refusal-taken", { refusal, shown });
-  }
-
-  /** The open window's fields hold a change that another of its actions would throw away. */
-  #sentChangeHeld(pending: NonNullable<typeof this.sentLinePending>): boolean {
-    return this.sentChange?.pending === pending && this.sentChange.detail.changed;
-  }
-
-  /** Asks the window's leave question, as Close does, and runs `act` only on Discard. */
-  #askSentChangeLeave(act: () => void): void {
-    const picker = this.renderRoot.querySelector<TillModifierPicker>("[data-sent-change-fields]");
-    if (picker === null) return;
-    void picker.requestLeave("navigation").then((leave) => {
-      if (leave) act();
-    });
-  }
-
-  #sentBillOpen(row: CurrentOrderRow): boolean {
-    const bill = this.bills.find((bill) => bill.workingOrderId === row.workingOrderId);
-    return row.billStatus === "open" && (bill === undefined || bill.status === "open");
-  }
-
-  #sentOrderLine(slice: SentSlice): TabLine | undefined {
-    if (
-      !this.#sentBillOpen(slice.row) ||
-      this.#draftStore?.editsLocked ||
-      this.#draftStore?.sending
-    )
-      return;
-    const line = this.#linesIndex().byNo.get(slice.row.lineNo);
-    return line?.id === slice.row.lineId && line.parentLineNo == null ? line : undefined;
-  }
-
-  #canMoveSent(slice: SentSlice): boolean {
-    const store = this.#draftStore;
-    const locked = store instanceof DraftStore ? store.compositionLocked : store?.editsLocked;
-    const line = this.lines.find((line) => line.id === slice.row.lineId);
-    const bill = this.bills.find((bill) => bill.workingOrderId === slice.row.workingOrderId);
-    return (
-      slice.kind !== "cancelled_charged" &&
-      (slice.row.billStatus === "open" || slice.row.billStatus === "placed") &&
-      (bill === undefined || bill.status === "open" || bill.status === "placed") &&
-      !locked &&
-      !store?.sending &&
-      (line === undefined ||
-        (line.lineNo === slice.row.lineNo &&
-          line.parentLineNo == null &&
-          line.movable &&
-          !isStarted(line))) &&
-      slice.row.kitchen?.movable === true &&
-      slice.row.kitchen.state === "queued"
-    );
-  }
-
-  #canFireSent(slice: SentSlice): boolean {
-    if (slice.kind !== "held") return false;
-    const group = this.currentOrders?.groups.find((group) =>
-      group.rows.some((row) => row.lineId === slice.row.lineId),
-    );
-    return (
-      group !== undefined && this.groups.find((known) => known.id === group.id)?.state !== "fired"
-    );
-  }
-
-  #canVoidSent(slice: SentSlice): boolean {
-    const store = this.#draftStore;
-    const locked = store instanceof DraftStore ? store.compositionLocked : store?.editsLocked;
-    const bill = this.bills.find((bill) => bill.workingOrderId === slice.row.workingOrderId);
-    return (
-      slice.kind !== "cancelled_charged" &&
-      !(
-        slice.kind === "served" &&
-        (slice.row.billStatus === "settled" || bill?.status === "settled")
-      ) &&
-      slice.row.billStatus !== "abandoned" &&
-      bill?.status !== "abandoned" &&
-      !locked &&
-      !this.#draftStore?.sending
-    );
-  }
-
-  /** What Discount… takes off the open sent dish and its priced extras; undefined when it may not be
-   * discounted or nothing on it still costs anything. A count of the cancelled portions comps
-   * exactly those: the server's split moves cancelled portions first (`splitLineServiceState`).
-   * A grouped cancelled row comps whole only, as the server takes part of a row from its portions
-   * not cancelled (`takenPortions`). */
-  #sentCompTarget(members: readonly SentSlice[]): AdjustTarget | undefined {
-    const lines = members.map((member) => this.#sentOrderLine(member));
-    const line = lines[0];
-    if (line === undefined || lines.some((one) => one === undefined)) return;
-    const zero = decimal("0");
-    const priced = (target: AdjustTarget) => compareDecimal(decimal(target.total), zero) > 0;
-    const target =
-      members.length > 1
-        ? rowAdjustTarget(lines as TabLine[], this.lines, this.#adjustName(line), (extra) =>
-            this.#adjustName(extra),
-          )
-        : lineAdjustTarget(line, this.lines, this.#adjustName(line));
-    if (!priced(target)) return;
-    target.extras =
-      members.length > 1
-        ? target.extras!.filter(priced)
-        : this.lines
-            .filter((row) => row.parentLineNo === line.lineNo)
-            .map((row) => lineAdjustTarget(row, this.lines, this.#adjustName(row)))
-            .filter(priced);
-    const slice = members[0]!;
-    if (slice.kind === "cancelled_charged") {
-      if (members.length > 1) target.unitTotal = null;
-      else if (
-        target.unitTotal !== null &&
-        compareDecimal(decimal(slice.quantity), decimal(target.quantity!)) < 0
-      )
-        target.startCount = slice.quantity;
-    }
-    return target;
-  }
-
-  #actOnSentLine(
-    pending: typeof this.sentLinePending,
-    action: SentLineAction | "void-kitchen-started",
-    asked = false,
-  ): void {
-    if (
-      pending === null ||
-      pending !== this.sentLinePending ||
-      !this.isConnected ||
-      this.busy ||
-      this.groupCommandBusy ||
-      this.sentStationAsking !== null
-    )
-      return;
-    if (!asked && this.#sentChangeHeld(pending)) {
-      this.#askSentChangeLeave(() => this.#actOnSentLine(pending, action, true));
-      return;
-    }
-    const apart = action === "void-served" || action === "comp-served";
-    const started = action === "void-kitchen-started";
-    const own = this.#sentLineMembers();
-    const members = apart ? this.#sentServedApart(own, this.#sentTakeBack(own)) : own;
-    const slice = members?.[0];
-    if (apart) action = action === "void-served" ? "void" : "comp";
-    else if (started) action = "void";
-    if (
-      members === undefined ||
-      slice === undefined ||
-      (action === "fire" && !members.every((member) => this.#canFireSent(member))) ||
-      (action === "station" && !members.every((member) => this.#canMoveSent(member))) ||
-      (action === "void" && !this.#canVoidSent(slice)) ||
-      (action === "comp" && this.#sentCompTarget(members) === undefined)
-    )
-      return;
-    // Move to station… keeps the sheet until its step takes over from it.
-    if (action !== "station") this.sentLinePending = null;
-    this.renderRoot.querySelector<WtDialog>("[data-sent-line-dialog]")!.closeAfter("saved");
-    const lineIds =
-      members.length > 1 ? { lineIds: members.map((member) => member.row.lineId) } : {};
-    if (action === "fire")
-      this.#dispatch("fire-held-line", { lineId: slice.row.lineId, ...lineIds });
-    else if (action === "comp")
-      this.#dispatch("adjust", { kind: "comp", target: this.#sentCompTarget(members)! });
-    else if (action === "void") {
-      const dishes = members.map((member) => this.#sentOrderLine(member));
-      const bill = this.#shownBill;
-      this.#dispatch("cancel-item", {
-        lineId: slice.row.lineId,
-        ...lineIds,
-        ...(started ? { preparationStarted: true } : {}),
-        // Without the bill's summary at the lines' revision, its discounts and set menus are
-        // unknown.
-        ...(bill?.revision === this.revision && dishes.every((dish) => dish !== undefined)
-          ? { amounts: cancelAmounts(dishes, this.lines, bill) }
-          : {}),
-      } satisfies CancelItemDetail);
-    } else {
-      this.sentStationAsking = pending;
-      this.#dispatch("move-station", {
-        workingOrderId: slice.row.workingOrderId,
-        lineId: slice.row.lineId,
-        ...lineIds,
-        name: slice.row.name,
-        stationId: slice.row.kitchen!.stationId,
-        asked: () => this.sentLinePending === pending,
-        settled: (opened: boolean) => {
-          if (!opened && this.sentStationAsking === pending) this.sentStationAsking = null;
-        },
-      });
-    }
-  }
-
-  #sentGroup(row: CurrentOrderRow): CurrentOrderGroup | undefined {
-    return this.currentOrders?.groups.find((group) =>
-      group.rows.some(
-        (member) => member.lineId === row.lineId && member.workingOrderId === row.workingOrderId,
-      ),
-    );
-  }
-
-  /** The open row's More sheet, while the sheet's pending dish is that row's; `price` as drawn. */
-  #sentSheet(row: SentRow, price: string): TemplateResult | typeof nothing {
-    const pending = this.sentLinePending;
-    const members = this.#sentLineMembers();
-    const slice = members?.[0];
-    const lead = slice?.row;
-    if (
-      pending === null ||
-      lead === undefined ||
-      !row.slices.some(
-        (each) =>
-          each.row.lineId === lead.lineId && each.row.workingOrderId === lead.workingOrderId,
-      )
-    )
-      return nothing;
-    const { offers, takeBack, apart } = this.#sentOffers(members!);
-    const share = sentWindowShare(members!, takeBack);
-    const recall = this.#change.of(pending);
-    const asked = this.sentPart?.pending === pending ? this.sentPart.action : undefined;
-    // Asked only while the action may still take either part, by the rule `sentChoices` asks by.
-    const part =
-      asked !== undefined && offers[asked] && offers[asked === "void" ? "voidServed" : "compServed"]
-        ? asked
-        : undefined;
-    return sentDishSheet({
-      row: lead,
-      line: this.#sentBillLine(lead),
-      extraLine: (extra) => this.#sentBillLine(lead, extra),
-      group: this.#sentGroup(lead),
-      station: this.stations.find((station) => station.id === lead.kitchen?.stationId)?.name,
-      quantity: share.quantity,
-      price,
-      state: sentSliceState(slice!, this.now),
-      served: slice!.kind === "fired" || partlyServed(share) ? servedOfText(share) : undefined,
-      allergy: allergyGuestWho(this.#allergy()?.snapshot ?? null, {
-        kind: "working",
-        id: lead.lineId,
-      }),
-      disabled:
-        this.busy ||
-        this.groupCommandBusy ||
-        this.sentStationAsking !== null ||
-        recall?.busy === true,
-      asking: this.sentStationAsking === pending,
-      change: this.#change.step(pending, offers),
-      choices: sentChoices(
-        recall?.busy === true && !recall.ask ? { ...recall.shown, change: "recall" } : offers,
-        (action) =>
-          action === "unserve"
-            ? this.#unserveFromSentLine(pending)
-            : action === "change"
-              ? this.#change.change(pending, offers.change, offers)
-              : this.#actOnSentLine(pending, action),
-        (action) => this.#askSentPart(pending, action),
-      ),
-      part:
-        part === undefined || apart === undefined
-          ? undefined
-          : sentPartStep(
-              part,
-              members!,
-              apart,
-              (served) => this.#actOnSentLine(pending, served ? `${part}-served` : part),
-              () => this.#askSentPart(pending, undefined, `[data-sent-line-${part}]`),
-            ),
-    });
-  }
-
-  /** What the sheet may offer for the pending dish's `members`; `apart` is the served part a partly
-   * served row's Cancel… and Discount… may take alone. */
-  #sentOffers(members: readonly SentSlice[]): {
-    offers: SentOffers;
-    takeBack: readonly SentSlice[] | undefined;
-    apart: readonly SentSlice[] | undefined;
-  } {
-    const takeBack = this.#sentTakeBack(members);
-    const apart = this.#sentServedApart(members, takeBack);
-    const offers: SentOffers = {
-      fire: members.every((member) => this.#canFireSent(member)),
-      unserve: takeBack !== undefined && takeBack.every((member) => this.#sentBillOpen(member.row)),
-      change: this.#change.offer(members) ?? false,
-      station: members.every((member) => this.#canMoveSent(member)),
-      comp: this.#sentCompTarget(members) !== undefined,
-      compServed: apart !== undefined && this.#sentCompTarget(apart) !== undefined,
-      void: this.#canVoidSent(members[0]!),
-      voidServed: apart !== undefined && this.#canVoidSent(apart[0]!),
-    };
-    return { offers, takeBack, apart };
-  }
-
-  #openSentWindow(pending: NonNullable<typeof this.sentLinePending>): void {
-    if (pending !== this.sentLinePending || this.busy || this.groupCommandBusy) return;
-    this.#change.clear();
-    this.sentWindow = pending;
-  }
-
-  /** Asks which part `action` takes, or with none goes back to the dish's actions; then focuses
-   * `focus` in the open row. */
-  #askSentPart(
-    pending: NonNullable<typeof this.sentLinePending>,
-    action: "void" | "comp" | undefined,
-    focus = "[data-sent-part]",
-  ): void {
-    if (pending !== this.sentLinePending || this.busy || this.groupCommandBusy) return;
-    this.sentPart = action === undefined ? null : { pending, action };
-    this.#focusOpenSentRow(focus);
-  }
-
-  /** Once drawn, focuses the first of `selectors` found in the open sent row. */
-  #focusOpenSentRow(...selectors: string[]): void {
-    void this.updateComplete.then(async () => {
-      const panel = this.renderRoot.querySelector<LitElement>("till-sent-orders");
-      await panel?.updateComplete;
-      for (const selector of selectors) {
-        const target = panel?.shadowRoot?.querySelector<HTMLElement>(`li[data-open] ${selector}`);
-        if (target) return target.focus();
-      }
-    });
-  }
-
-  #sentBillLine(
-    row: CurrentOrderRow,
-    extra?: CurrentOrderRow["extras"][number],
-  ): TabLine | undefined {
-    return row.workingOrderId === this.orderId
-      ? this.lines.find(
-          (line) =>
-            line.id === (extra?.lineId ?? row.lineId) &&
-            (extra === undefined
-              ? line.lineNo === row.lineNo && line.parentLineNo == null
-              : line.parentLineNo === row.lineNo),
-        )
-      : undefined;
-  }
-
-  /** The Change dish window, opened from a sent dish's Change…; its facts are on the ⋮ sheet. */
-  #sentLineDialog(): TemplateResult {
-    const pending = this.sentLinePending;
-    const members = this.#sentLineMembers();
-    const slice = members?.[0];
-    const row = slice?.row;
-    const count = members?.length ?? 1;
-    const shownQuantity =
-      row === undefined ? "0" : multiplyDecimal(decimal(row.quantity), decimal(String(count)));
-    const disabled = this.busy || this.groupCommandBusy;
-    const changeLines =
-      pending === null || members === undefined ? undefined : this.#sentChangeLines(members);
-    const seed =
-      changeLines === undefined ? undefined : this.#sentChangeSeedFor(pending!, changeLines);
-    const change = this.sentChange?.pending === pending ? this.sentChange.detail : undefined;
-    const changeReady = change?.savable === true && !disabled;
-    const refused =
-      this.sentChangeRefused?.pending === pending ? this.sentChangeRefused : undefined;
-    const voidable = slice !== undefined && this.#canVoidSent(slice);
-    const compable = members !== undefined && this.#sentCompTarget(members) !== undefined;
-    const refusedVoid = refused !== undefined && voidable;
-    const refusedComp = refused !== undefined && compable;
-    // More of a weighed dish is weighed on its own, so it goes in the New order.
-    const weighed = changeLines !== undefined && (changeLines[0]!.unitPrecision ?? 0) > 0;
-    return html`<wt-dialog
-      ${trackDialog()}
-      data-sent-line-dialog
-      .open=${row !== undefined && this.sentWindow === pending}
-      .heading=${t("table.change_dish")}
-      .beforeClose=${seed === undefined ? undefined : this.#beforeSentLineClose}
-      @wt-close=${(event: Event) => {
-        event.stopPropagation();
-        if (event.target === event.currentTarget && !(event.currentTarget as WtDialog).open)
-          this.sentLinePending = null;
-      }}
-    >
-      ${
-        seed === undefined
-          ? nothing
-          : keyed(
-              seed,
-              html`<till-modifier-picker
-                data-sent-change-fields
-                inline
-                withNote
-                lineDetails
-                ?quantityReadOnly=${weighed}
-                .minQuantity=${weighed ? undefined : this.#displayQty(shownQuantity)}
-                .minQuantityMessage=${t("table.change_dish_lower")}
-                .draftParent=${this}
-                .product=${seed.product}
-                .quantity=${this.#displayQty(shownQuantity)}
-                .initialSelections=${seed.selection}
-                .restoredSelection=${refused?.selection}
-                .disabled=${disabled}
-                @wt-modifier-change=${(event: CustomEvent<ModifierChangeDetail>) => {
-                  event.stopPropagation();
-                  if (pending !== this.sentLinePending) return;
-                  this.sentChange = { pending: pending!, detail: event.detail };
-                  if (event.detail.changed) this.sentChangeOvertaken = null;
-                }}
-                @wt-modifier-confirm=${(event: CustomEvent<ModifierConfirmDetail>) => {
-                  event.stopPropagation();
-                  if (!this.#changeSentLine(pending!, event.detail)) event.preventDefault();
-                }}
-                ><wt-button
-                  slot="min-quantity-action"
-                  variant="secondary"
-                  data-sent-change-void
-                  ?disabled=${disabled}
-                  @click=${() =>
-                    // A total below what was sent cannot be saved; Cancel… is the way on from it.
-                    this.#actOnSentLine(pending, "void-kitchen-started", true)}
-                  >${t("table.void_line")}</wt-button
-                ></till-modifier-picker
-              >`,
-            )
-      }
-      <wt-form-actions
-        slot="footer"
-        .error=${
-          refused?.message ??
-          (pending !== null && this.sentChangeOvertaken === pending
-            ? t("held.changed_elsewhere")
-            : "")
-        }
-      >
-        <wt-button
-          slot="cancel"
-          variant="secondary"
-          data-sent-line-close
-          @click=${(event: Event) => {
-            if (seed === undefined) this.sentLinePending = null;
-            else
-              void (event.currentTarget as HTMLElement)
-                .closest<WtDialog>("wt-dialog")!
-                .requestClose("navigation");
-          }}
-          >${t("table.submitted_close")}</wt-button
-        >
-        ${seed === undefined ? nothing : html`<wt-button data-sent-change variant=${changeReady ? "primary" : "secondary"} ?disabled=${!changeReady} @click=${() => this.renderRoot.querySelector<TillModifierPicker>("[data-sent-change-fields]")?.confirm()}>${t("table.change_dish")}</wt-button>`}
-        ${refusedVoid ? html`<wt-button variant="secondary" data-sent-change-refused-void ?disabled=${disabled} @click=${() => this.#actOnSentLine(pending, "void-kitchen-started")}>${t("table.void_line")}</wt-button>` : nothing}
-        ${refusedComp ? html`<wt-button variant="secondary" data-sent-change-refused-comp ?disabled=${disabled} @click=${() => this.#actOnSentLine(pending, "comp")}>${t("comp.title")}</wt-button>` : nothing}
-      </wt-form-actions>
-    </wt-dialog>`;
   }
 
   #retainedDraftPanel(): TemplateResult | typeof nothing {
@@ -3742,7 +2945,7 @@ export class TillTableOrderScreen extends LitElement {
     return html`${
         draft.sending
           ? html`<p class="round-sending" role="status" data-round-sending>
-              ${this.takeOverSent !== null ? t("table.taking_over") : this.#change.sendingWords()}
+              ${this.takeOverSent !== null ? t("table.taking_over") : this.#sent.sendingWords()}
             </p>`
           : nothing
       }
@@ -4550,7 +3753,7 @@ export class TillTableOrderScreen extends LitElement {
     shown: SentWindowCount,
     members?: readonly CurrentOrderRow[],
   ): void {
-    if (this.#serveRefused() || !this.#sentBillOpen(row)) return;
+    if (this.#serveRefused() || !this.#sent.billOpen(row)) return;
     this.#takeServeAuthority();
     const most = members === undefined ? this.#mostToUnserve(row) : decimal(String(members.length));
     if (
@@ -4648,7 +3851,7 @@ export class TillTableOrderScreen extends LitElement {
         found.some(
           (current) =>
             current === undefined ||
-            !this.#sentBillOpen(current) ||
+            !this.#sent.billOpen(current) ||
             compareDecimal(this.#mostToUnserve(current), decimal("0")) <= 0,
         ) ||
         picked.length === 0 ||
@@ -4665,7 +3868,7 @@ export class TillTableOrderScreen extends LitElement {
     const current = find(row);
     if (
       current === undefined ||
-      !this.#sentBillOpen(current) ||
+      !this.#sent.billOpen(current) ||
       compareDecimal(quantity, decimal("0")) <= 0 ||
       compareDecimal(quantity, this.#mostToUnserve(current)) > 0
     )

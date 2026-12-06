@@ -520,7 +520,8 @@ _Formerly the kitchen entries in the opening part of the old Track A (before A1)
   November 2026: "i can wait until the review, but i don't want this task to be forgotten. after the
   redesign we should reach a happy state with small files, so anything left that is big should be
   refactored". The Floor map, today’s layout edits and the Table Order split, move and draft
-  templates now have their own files. Size each subsequent move to open within three hours. [Detail](backlog/till.md#small-files-in-the-till-after-the-device-screens-redesign-split-till-app-rest-lane-f)
+  templates now have their own files. The Sent dish actions and Change dish window share a file of
+  their own. Size each subsequent move to open within three hours. [Detail](backlog/till.md#small-files-in-the-till-after-the-device-screens-redesign-split-till-app-rest-lane-f)
 
 - **Check the till above a tablet's own keyboard again (left open by A1563, typing on the till
   with a keyboard, #3986).** On 21 November the owner's Oppo phone passed, and so did the Pixel
