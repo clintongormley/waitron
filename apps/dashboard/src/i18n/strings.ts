@@ -5223,7 +5223,7 @@ export const en = {
   "box_status.clock.admin.set.refused.pending_step":
     "The box has not finished saving its last clock change.",
   "box_status.clock.admin.set.refused.same_machine":
-    "The box cannot check its time against its own clock.",
+    "This screen is the box itself, so its clock is the box's own.",
   "box_status.clock.admin.set.refused.not_stopped": "The box's clock no longer needs setting.",
   "box_status.clock.admin.set.refused.stopped":
     "The box's clock reads a date before 28 October 2024, so it cannot be kept as it is.",
@@ -10674,7 +10674,7 @@ export const es: Record<StringKey, string> = {
   "box_status.clock.admin.set.refused.pending_step":
     "El servidor aún no ha terminado de guardar su último cambio de hora.",
   "box_status.clock.admin.set.refused.same_machine":
-    "El servidor no puede comprobar la hora con su propio reloj.",
+    "Esta pantalla es el propio servidor, así que su hora es la del servidor.",
   "box_status.clock.admin.set.refused.not_stopped":
     "El reloj del servidor ya no necesita ponerse en hora.",
   "box_status.clock.admin.set.refused.stopped":

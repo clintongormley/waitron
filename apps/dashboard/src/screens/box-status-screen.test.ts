@@ -1448,7 +1448,7 @@ describe("dashboard-box-status-screen's check of the box's clock with this devic
     const el = await mountClock(api);
     await open(el);
     expect(dialog(el).open).toBe(true);
-    expect(footerMessage(el)).toBe("The box cannot check its time against its own clock.");
+    expect(footerMessage(el)).toBe("This screen is the box itself, so its clock is the box's own.");
     expect(q(el, "[data-test=clock-check-times]")).toBeNull();
     expect(buttons(el)).toEqual([["clock-check-close", "secondary", "Close"]]);
     expect(api.liveData.refresh).toHaveBeenCalled();
@@ -1655,7 +1655,7 @@ describe("dashboard-box-status-screen's check of the box's clock with this devic
       [
         "same_machine",
         "box_status.clock.admin.set.refused.same_machine",
-        "The box cannot check its time against its own clock.",
+        "This screen is the box itself, so its clock is the box's own.",
         true,
       ],
       [

@@ -339,6 +339,7 @@ export const valencianDevices = {
   "device_profiles.capability.print-receipt": "Imprimix tiquets i comprovants de pagament",
   "device_profiles.capability.hand-over-orders": "Entrega comandes",
   "device_profiles.no_printers": "Primer afig una impressora.",
+  "device_profiles.err_list_empty": "No hi ha cap opció seleccionada en esta llista.",
   "device_profiles.saved": "S’ha guardat.",
   "device_profiles.err_inactivity": "El valor en minuts no té un format numèric vàlid.",
   "device_profiles.department_hint":
@@ -375,9 +376,12 @@ export const valencianDevices = {
     "Tots els dispositius amb este perfil usen esta pantalla.",
   "device_profiles.err_department_required":
     "Este perfil no té cap departament per a prendre comandes.",
+  "device_profiles.err_department":
+    "A este perfil li falta el departament o el departament no està disponible.",
   "device_profiles.err_zones_required": "Este perfil no té cap zona de servici seleccionada.",
   "device_profiles.err_department_no_zones": "Este departament no té zones.",
   "device_profiles.err_zones": "Falten les zones de servici d’este perfil o no estan disponibles.",
+  "device_profiles.err_starting_zone_required": "Este perfil no té cap zona inicial seleccionada.",
   "device_profiles.err_starting_zone":
     "La zona inicial ha de ser una de les zones on dona servici este perfil.",
   "device_profiles.err_shared_display_action":

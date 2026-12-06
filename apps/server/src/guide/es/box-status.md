@@ -316,8 +316,8 @@ guardar su último cambio de hora, cierra el diálogo y vuelve a comprobarlo.
 
 El servidor da por buena la hora de tu dispositivo, así que comprueba antes que tu móvil u ordenador
 tiene la hora bien. Por la misma razón, nunca funciona desde la pantalla del propio servidor: ahí la
-hora del dispositivo es la del servidor, y el servidor lo rechaza con **El servidor no puede comprobar la
-hora con su propio reloj.**
+hora del dispositivo es la del servidor, y el servidor lo rechaza con **Esta pantalla es el propio
+servidor, así que su hora es la del servidor.**
 
 Cada vez que el servidor pone su reloj en hora, sea quien sea o lo que sea que lo puso, la campana
 tiene un aviso que lo dice, con la hora de antes y la de después y cuánto se movió el reloj, por

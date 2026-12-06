@@ -294,8 +294,8 @@ box had not finished saving its last clock change, close the dialog and check ag
 
 The box takes your device's word for the time, so check that your phone or computer shows the
 right time first. For the same reason this never works from the box's own screen: there, the
-device's clock is the box's clock, and the box refuses with **The box cannot check its time
-against its own clock.**
+device's clock is the box's clock, and the box refuses with **This screen is the box itself, so its
+clock is the box's own.**
 
 Each time the box sets its clock, whoever or whatever set it, the bell has an alert saying so, with
 the time before and after and how far the clock moved, for example **The box's clock was set from
