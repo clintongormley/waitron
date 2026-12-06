@@ -899,8 +899,8 @@ declare module "@waitron/shared" {
     "advance.exceeds_bill": { mealTotal: string; advances: string };
     /** A refund or correction of the advance `saleId` after the invoice `finalSaleId` took it off:
      * money comes back through Correct invoice on the document `invoiceNumber` names
-     * (`finalSaleId`'s own number, or that of the full invoice it was since made), which can still
-     * give back `finalMoneyLeft`; once that invoice is settled, holds no money and has no
+     * (`finalSaleId`'s own number, or that of the full invoice it was since made), whose own payments
+     * still hold `finalMoneyLeft`; once that invoice is settled, holds no money and has no
      * correction or refund of its payments under way, by Correct invoice on the advance's own
      * ticket, and no refusal is raised.
      * `finalCorrectionOpen` marks a settled invoice with a correction, or a refund of its payments'

@@ -37,7 +37,7 @@ import type { DeviceRequestConfig } from "./trading-context.js";
 import { requireEconomicWrite, type TradingAdmission } from "./trading-admission.js";
 
 /** The code (and params) the write would answer. Params stay as the refusal carries them: some
- * codes' params hold lists (`invoice_correction.money_short`'s invoice numbers). */
+ * codes' params hold lists (`give_back.paid_by_advance`'s invoice numbers). */
 export interface WaitReason {
   code: ErrorCode;
   params?: Record<string, unknown>;

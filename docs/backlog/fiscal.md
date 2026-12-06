@@ -96,8 +96,8 @@ VAT"). Leaving **Part payment** chosen or answering **No** keeps a plain part pa
 changes no line's price, and issues no invoice"). Printing the bill issues the ticket before
 payment; a payment after that is not an advance (question 2). Once the table's invoice has taken an
 advance off, the till refuses to correct the advance's own ticket (owner, 2026-11-20 14:26: "ok. it would be very weird for the staff to do
-this, but ok"; `advance.taken_off_final_invoice`, `apps/server/src/advance-taken-off.ts`). (2026-11-25: the two buttons became one Give money back, PR 2 of [docs/superpowers/plans/2026-11-24-give-money-back.md](../superpowers/plans/2026-11-24-give-money-back.md).) That
-invoice can give back at most what was paid on it. Once it is paid, holds no money and has no
+this, but ok"; `advance.taken_off_final_invoice`, `apps/server/src/advance-taken-off.ts`). (2026-11-25: the two buttons became one Give money back, PR 2 of [docs/superpowers/plans/2026-11-24-give-money-back.md](../superpowers/plans/2026-11-24-give-money-back.md).)
+Once the table's invoice is paid, holds no money and has no
 correction or refund of its payments under way, Give money back and Correct invoice open on the advance's own ticket, and what
 goes back there is filed: the advance's ticket restated by substitution when part of it goes back,
 taken to zero by differences when all of it does, or an R1 by differences to the customer when the
@@ -115,10 +115,11 @@ advance's payment that filed nothing (owner, 2026-11-21 16:36; the watcher's dec
 The owner chose Route A on 2026-12-06 (the advance taken to zero and the table's invoice restated
 without it, [docs/superpowers/plans/2026-12-06-a1885-route-a.md](../superpowers/plans/2026-12-06-a1885-route-a.md)).
 Before that plan's PR 2a, staff gave back on the table's invoice first and then on
-the advance's ticket (D1 (a)). Since PR 2a, Give money back on the table's invoice also pays from the
-payments of the advances it took off and files the advances' corrective with the restated invoice;
-until PR 2c the advance's own ticket still opens as above. Until the plan is built, category sales
-count the advance's corrective under payments on account (D2 (a)), [the 5 Dec plan §3.6](../superpowers/plans/2026-12-05-a1885-deposit-corrective.md). That corrective files at the advance's own rate, so where the dishes
+the advance's ticket (D1 (a)). Since PR 2a, Give money back on the table's invoice can also give back what its advances' payments
+hold, once its own payments' money is in the correction; when any of it comes from an advance, every
+advance it took off is credited to zero and filed with the table's invoice's corrective. Until PR 2c
+the advance's own ticket still opens as above. Until the plan is built, category sales count the
+advance's corrective under payments on account (D2 (a)), [the 5 Dec plan §3.6](../superpowers/plans/2026-12-05-a1885-deposit-corrective.md). A corrective filed on the advance's own ticket files at the advance's own rate, so where the dishes
 given back were at another rate the rates declared differ from those of the dishes kept (the 5 Dec plan's
 2026-12-06 note). A printed table's bill that cannot be reopened and has nothing paid on
 it (its party left unpaid, or a bill away from a table) still gives the advance back by a plain

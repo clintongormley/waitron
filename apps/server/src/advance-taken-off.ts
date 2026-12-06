@@ -113,9 +113,8 @@ export async function advancesTakenOff(
 }
 
 /**
- * What Correct invoice on the invoice `finalSaleId` can give back, tips aside: once it is paid, the
- * money its payments still hold, as `invoice_correction.money_short` reads it; while its bill is
- * still being paid, the money paid on it so far. A bill still being paid whose own state Reopen
+ * The money the invoice `finalSaleId`'s own payments still hold, tips aside, once it is paid; while
+ * its bill is still being paid, the money paid on it so far. A bill still being paid whose own state Reopen
  * bill admits ({@link billReopenRefusal}) is reopened first (`reopenBill`), even with nothing paid
  * on it, so the advance's money goes back with a corrective on the reopened bill; any other is
  * given back only once it is fully paid (`finalNotFullyPaid`). `settled` marks a paid invoice.
