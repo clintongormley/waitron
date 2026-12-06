@@ -1,6 +1,7 @@
 # A1854 Part 4 — Card readers: adding and pairing (plan)
 
-Status: written 2026-12-06, waiting for the watcher's approval. Spec:
+Status: written 2026-12-06, waiting for the watcher's approval. A fresh read said CHANGE with no
+Critical; its eight points are folded in below. Spec:
 [2026-12-04-a1854-card-readers-design.md](../specs/2026-12-04-a1854-card-readers-design.md), Part 4
 and "The words" (frames `r10.png`, `r11.png`, `r12.png` in
 `~/waitron-campaign-shared/mockups/2026-12-04-a1854-card-readers/`; the owner answered "Yes, as
@@ -16,7 +17,7 @@ which device profiles take card payments on it, and press Done or Add another re
 
 ## What is there today
 
-- **The add list** is `payments-screen.ts` `#renderDiscovery()` (lines 2321–2420): heading "Add a
+- **The add list** is `payments-screen.ts` `#renderDiscovery()` (lines 2286–2385): heading "Add a
   card reader" (`payments.discovery_heading`), intro "Already connected to your {provider}
   account:", then one `.discovery-row` per reader. A new reader (`status: "available"`) has a
   `wt-input` Name and an Add whose variant comes from `saveActionState(…, {savableAtOpen: true})`,
@@ -27,7 +28,9 @@ which device profiles take card payments on it, and press Done or Add another re
 - **The pair dialog** is `packages/payments-sumup/src/dashboard/sumup-add-reader.ts`: heading "Add a
   SumUp reader", the steps paragraph, Reader name and Pairing code. While waiting (`phase:
   "pairing"`) the fields disappear and the body shows the steps, "Waiting for the reader to
-  confirm…" and, as its own line, "{time} left"; Pair shows its loading spinner. Its Cancel already
+  confirm…" and, as its own line, "{time} left", hidden once the time reaches zero (polling goes on
+  past the code's five minutes when status reads time out: `sumup-add-reader.ts:345-350`, test
+  `sumup-add-reader.test.ts:469-485`); Pair shows its loading spinner. Its Cancel already
   goes back to the add list (`payments-screen.ts:2243-2250`, `onClose` reopens discovery).
 - **The profile step** is the shared `apps/dashboard/src/widgets/equipment-profile-picker.ts`, used
   by Card readers (`payments-screen.ts:960-974`, after a pair or an Add that created or restored a
@@ -45,9 +48,9 @@ which device profiles take card payments on it, and press Done or Add another re
 
 ### Task 1 — the add list (r10)
 
-Move the discovery dialog's body into a new `apps/dashboard/src/widgets/reader-discovery-list.ts`
-(render function and styles; the screen keeps state, drafts and `#adopt`), freeing room under the
-cap.
+The discovery dialog's rows stay in `payments-screen.ts` unless the build passes the 2,750-line
+cap; only then do the row render function and its styles move to
+`apps/dashboard/src/widgets/reader-discovery-list.ts` (the screen keeps state, drafts and `#adopt`).
 
 - Intro becomes a bold group label "On your {provider} account" (`payments.discovery_intro`).
   **Sizes:** the frames' 15 px and 13 px have no token (`packages/ui-core/src/tokens/structure.css:21-24`:
@@ -83,7 +86,9 @@ In `sumup-add-reader.ts` and its strings:
 - Field label "Name" (today "Reader name").
 - **While waiting** the two fields stay in view, disabled, with their typed values; under them one
   line: a `wt-spinner` then "Waiting for the reader to confirm… {time} left" (one string with a
-  `{time}` placeholder, muted, tabular numbers), the timeout line staying where it is today. Pair is
+  `{time}` placeholder, muted, tabular numbers), the timeout line staying where it is today. At
+  zero the line reads "Waiting for the reader to confirm…" alone (today's string, kept), and
+  today's zero test stays. Pair is
   disabled (not its loading spinner: the spinner now sits on the waiting line). Expired and failed
   keep today's messages and Try again.
 - Cancel becomes **Back** (same action: back to the add list).
@@ -108,7 +113,8 @@ In `sumup-add-reader.ts` and its strings:
 | `payments.sumup.add_reader_heading` | Pair a new SumUp reader | Emparejar un lector SumUp nuevo |
 | `payments.sumup.reader_name` | Name | Nombre |
 | `payments.sumup.pairing_steps` | (above) | (guide form) |
-| `payments.sumup.pairing_in_progress` | Waiting for the reader to confirm… {time} left | (guide form; replaces `pairing_time_left`, deleted) |
+| `payments.sumup.pairing_in_progress` | Waiting for the reader to confirm… (unchanged, used at zero) | unchanged |
+| `payments.sumup.pairing_time_left` | Waiting for the reader to confirm… {time} left | (guide form) |
 | `payments.sumup.cancel` → `payments.sumup.back` | Back | Atrás |
 
 "(guide form)": the implementer translates in the voice of the neighbouring Spanish strings and the
@@ -121,7 +127,9 @@ Catalan "Desaparellat" already uses the pairing family and stays.
 `apps/server/src/guide/en/printers.md:151-168` and `es/printers.md`'s twin: "add a reader from its
 list or pair a new one" stays; :168's "shows its saved name and print settings" becomes "says
 Deleted earlier" and "Otherwise, pair it using the provider's normal steps." is cut (it tells the
-reader what to do instead and Pair a new reader is on the dialog). PR 4b changes :154-155.
+reader what to do instead and Pair a new reader is on the dialog). Spanish `es/printers.md:165`'s
+"vincula uno nuevo" becomes "empareja uno nuevo". PR 4b changes :154-155 and :168's "choose
+**Save profiles**" (Spanish :182).
 
 ### Tests (PR 4a)
 
@@ -135,6 +143,8 @@ reader what to do instead and Pair a new reader is on the dialog). PR 4b changes
 - **Changed test checks** (each listed in the PR): every assertion on the old words above, and the
   `pairing-progress` / `countdown` checks that read two lines now reading one. The countdown
   assertions keep their values.
+- The "next Add turns teal" case edits another row's name first, so the list stays open after the
+  first Add (`payments-screen.ts:996-1001`).
 - Delete controls (H4): make every Add primary and the one-teal test fails; hide the fields while
   waiting and the waiting test fails. One sentence each in the PR.
 
@@ -155,7 +165,9 @@ just before it is replaced.
 - Heading "{name} is paired" (`equipment_profiles.reader_paired`); the name paragraph goes.
 - "Which device profiles take card payments on it?" (`equipment_profiles.reader_heading`) as the
   first body line.
-- Rows 44 px (`--wt-tap-min`), checkboxes 20 px; a greyed profile's reason on a muted line
+- Rows 44 px (`--wt-tap-min`), native checkboxes drawn 20 px (no shared checkbox row exists:
+  `wt-choice-row` is a navigation button; round 7's tick list (A1806) is where the picker moves onto
+  a shared piece; recorded as a difference from the spec's "shared checkbox row"); a greyed profile's reason on a muted line
   under its name, inside the row: "Card payments are off in this profile"
   (`equipment_profiles.reader_unavailable`), no divider between rows.
 - Muted `--wt-font-size-md` line: "You can change this later in Device profiles."
@@ -163,8 +175,18 @@ just before it is replaced.
   at least one is ticked, then closes; with none ticked it closes without a request (the route only
   adds, and a reader just created or restored is on no profile: CLAUDE.md §3's restore rule clears
   its assignments). Done is always enabled and teal: finishing the step is valid ticked or not.
-  **Add another reader** does the same as Done, then opens the add list for the same provider (Q1).
+  **Add another reader** does the same as Done, then asks the screen for the add list (Q1).
   A failed save keeps the step open with the refusal over the buttons, as today.
+- **Closing with no ticks** (Done or Add another reader) commits the empty ticks to the step's
+  draft scope and closes through `closeAfter("saved")`, like a save, so the unsaved-changes guard
+  (`equipment-profile-picker.ts:127-132`) never asks about the pre-ticks it unticked.
+- **Add another reader is the screen's action, not the picker's:** the picker sends an
+  `equipment-profiles-add-another` event after its save; `payments-screen` keeps the provider id
+  with the assignment and, if the add list for that provider is still open underneath (another row's
+  name was edited: `payments-screen.ts:996-1001`), only closes the step and returns to it, so the
+  edited names are kept; otherwise it opens the list with `#onAddReader(providerId)`.
+- **Profiles failed to load:** the footer keeps today's Try again in Done's place, with Add another
+  reader beside it.
 - Escape / the close button keep today's behaviour (close without saving; changed ticks ask the
   unsaved-changes question).
 - With several readers paired in one go (`#pairedReaders`), Add another reader after the last one
@@ -182,7 +204,10 @@ just before it is replaced.
 | Done | `action.done` (exists) | |
 
 Spanish checked by the implementer against the neighbouring strings; "Perfiles de dispositivo"
-must match the Spanish navigation label.
+must match the Spanish navigation label. **Catalan and Valencian:** the picker's words exist in both
+(`apps/dashboard/src/i18n/strings/printers.ts:406-415`, `:583`); the changed and new reader-step
+keys get Catalan and Valencian in the voice of their neighbours, so the step never mixes old words
+with English fallbacks.
 
 Guide: `printers.md:154-155` (EN) and its Spanish twin say: tick the profiles that take card
 payments on it and choose **Done**; untick them all to leave it on none.
@@ -194,11 +219,16 @@ payments on it and choose **Done**; untick them all to leave it on none.
   none ticked makes no request and closes; Add another reader saves then opens the add list; a
   refused save stays open with the message; a printer's step still reads "Which device profiles can
   use it?" with Leave unassigned and Save profiles (unchanged, in `printers-screen.test.ts`).
+- Untick all, Done: no unsaved-changes question appears and no request is made.
+- Add another reader with another row's name edited in the still-open list: the step closes and
+  the list shows the edited name; with the list closed, the list opens for the same provider.
 - Changed test checks: the reader cases that press Leave unassigned / Save profiles move to Done
-  (untick all + Done replaces Leave unassigned). Listed in the PR.
+  (untick all + Done replaces Leave unassigned), in `payments-screen.test.ts` and
+  `payment-readers.unsaved.test.ts`. Listed in the PR.
 - Delete controls: drop the "no ticks, no request" branch and its test fails; drop the save from Add
   another reader and its test fails.
-- The a11y suite gains the paired step (both themes).
+- A new `apps/dashboard/src/widgets/equipment-profile-picker.a11y.test.ts` covers the paired step
+  (loaded, a greyed profile, failed load) in both themes; none covers the picker today.
 
 Pictures for each PR: its frames at 1280 wide, light and dark, beside r10/r11/r12, and each dialog
 at 390 wide, with the differences listed.
@@ -207,8 +237,8 @@ at 390 wide, with the differences listed.
 
 | PR | Production | Tests | Docs |
 | --- | --- | --- | --- |
-| 4a | ~110: list file 90 (≈70 moved from the screen), pair dialog 20, strings 30 | ~90 added, ~25 changed | guide EN/ES ~6, backlog, this plan |
-| 4b | ~75: picker 45, wt-dialog slot 5, strings 15 | ~80 added, ~15 changed | guide EN/ES ~4, backlog |
+| 4a | ~70: list rows 35, pair dialog 20, strings 30 (EN/ES), minus ~15 replaced | ~90 added, ~25 changed | guide EN/ES ~6, backlog, this plan |
+| 4b | ~95: picker 45, screen add-another 15, wt-dialog slot 5, strings 30 (EN/ES/CA/VA) | ~80 added, ~15 changed | guide EN/ES ~4, backlog |
 
 ## Questions
 
