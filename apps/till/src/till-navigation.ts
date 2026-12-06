@@ -1,4 +1,9 @@
-import { UrlStateController, navigationGuardFor, type NavigationLeave } from "@waitron/ui";
+import {
+  UrlStateController,
+  leaveCoordinatorFor,
+  navigationGuardFor,
+  type NavigationLeave,
+} from "@waitron/ui";
 import type { LitElement } from "lit";
 import type { BuiltInScreen } from "./built-in-screens.js";
 import { diag } from "./diagnostics.js";
@@ -127,14 +132,11 @@ export class TillNavigation {
           !this.#writingWithinStep &&
           this.#approvedPayTraversal === undefined &&
           (this.#payLocked() ||
-            (this.#childBack(location.href)?.needsLeave ??
-              (!this.#withinPay() && leave.isDirty()))),
+            (this.#childBack(location.href)?.isDirty() ?? (!this.#withinPay() && leave.isDirty()))),
         request: async (proceed, signal, destination) => {
           if (this.#payLocked()) return "kept";
           const child = this.#childBack(destination);
-          return child
-            ? child.dialog.requestPayChildBack(child.phase, proceed, signal)
-            : leave.request(proceed, signal, destination);
+          return (child ?? leave).request(proceed, signal, destination);
         },
       },
     });
@@ -416,13 +418,16 @@ export class TillNavigation {
     const pay = this.#currentPay();
     if (!pay) return false;
     const from = pay.phase;
-    if (phase === "refund") {
-      if (from !== "payments") return false;
-      this.#writePay(phase, pay.parent, false, pay.counterBill);
-      return true;
-    }
-    const acknowledgmentFromOtherPhase =
-      phase === "refund-acknowledgment" &&
+    if (
+      phase === "refund" &&
+      from !== "payments" &&
+      (!this.#step() ||
+        !this.host.renderRoot.querySelector("till-bill-pay-dialog")?.canTrackRefundAcknowledgment)
+    )
+      return false;
+    const refundView = phase === "refund" || phase === "refund-acknowledgment";
+    const refundFromOtherPhase =
+      refundView &&
       (from === "payments" ||
         from === "confirm" ||
         from === "items-review" ||
@@ -430,10 +435,10 @@ export class TillNavigation {
         from === "second-card" ||
         from === "paid");
     if (
-      (phase === "refund-acknowledgment" || phase === "paid") &&
+      (refundView || phase === "paid") &&
       from !== "pay" &&
       from !== "share" &&
-      !acknowledgmentFromOtherPhase
+      !refundFromOtherPhase
     )
       return false;
     const allowed =
@@ -451,7 +456,7 @@ export class TillNavigation {
                   from === "share" ||
                   from === "items-review" ||
                   from === "amount-review" ||
-                  acknowledgmentFromOtherPhase ||
+                  refundFromOtherPhase ||
                   (phase === "second-card" && from === "other-card");
     if (allowed) this.#writePay(phase, pay.parent, false, pay.counterBill);
     return allowed;
@@ -509,15 +514,39 @@ export class TillNavigation {
       this.host.renderRoot.querySelector("till-bill-pay-dialog")?.leavePayChild(pay.phase);
   }
 
-  #childBack(destination: string) {
+  #childBack(destination: string): NavigationLeave | null {
     const pay = this.#currentPay();
-    if (!pay || !isPayChild(pay.phase) || pay.phase === "refund" || !this.#step()) return null;
-    const parent = this.#childParent(pay);
+    const step = this.#step();
+    if (!pay || !isPayChild(pay.phase) || !step) return null;
+    const phase = pay.phase;
+    const refund =
+      phase === "refund" && this.host.renderRoot.querySelector("till-bill-refund-dialog");
+    // Saving can remove Refund and its parent after Back has already targeted that parent.
+    const parent =
+      phase === "refund" && !refund
+        ? this.#steps.get(step.parent)?.payment
+        : this.#childParent(pay)?.[1];
     if (!parent) return null;
     const from = new URL(navigationGuardFor(window)!.href).pathname;
-    if (new URL(destination).pathname !== from.slice(0, -pay.phase.length) + parent[1]) return null;
+    if (new URL(destination).pathname !== from.slice(0, -phase.length) + parent) return null;
+    if (phase === "refund") {
+      if (parent === "payments") return null;
+      const scopes = refund ? [refund] : [];
+      const leave = leaveCoordinatorFor(this.host);
+      if (!leave) return null;
+      return {
+        isDirty: () => leave.isDirty(scopes),
+        request: (proceed, signal) =>
+          leave.request({ scopes, reason: "navigation", proceed, signal }),
+      };
+    }
     const dialog = this.host.renderRoot.querySelector("till-bill-pay-dialog");
-    return dialog && { dialog, phase: pay.phase, needsLeave: dialog.payChildNeedsLeave(pay.phase) };
+    return (
+      dialog && {
+        isDirty: () => dialog.payChildNeedsLeave(phase),
+        request: (proceed, signal) => dialog.requestPayChildBack(phase, proceed, signal),
+      }
+    );
   }
 
   #leavePayChild(dialog: HTMLElementTagNameMap["till-bill-pay-dialog"], phase: PayChildStep): void {
@@ -678,6 +707,7 @@ export class TillNavigation {
       if (this.#step()?.route === from.route) {
         if (isPayChild(pay.phase)) this.#livePay = { ...pay, index: to.index };
       } else if (
+        pay.phase === "refund" ||
         pay.phase === "items" ||
         (pay.phase === "items-review" && this.#steps.get(toIndex)?.payment === "items") ||
         (pay.phase === "share" && this.#steps.get(toIndex)?.payment === "split") ||

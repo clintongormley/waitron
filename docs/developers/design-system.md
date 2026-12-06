@@ -7600,6 +7600,9 @@ when it shows the list. **Close**, Escape or browser Back returns you to the bil
 Cancel and Escape return to the same list. Back with an edited amount asks whether to keep editing.
 Back waits while the box records the refund. A completed refund updates the list. Back closes the
 list and returns to the bill or order while it is still open.
+**Refund** adds `/payment/refund` in the same Pay views where **View acknowledgment** adds a step.
+Back, Cancel and Escape return to the same Pay form with its choices intact. Back asks about
+edits in Refund and waits while the box records it. On **Check again**, Refund closes in place.
 When **Give back** opens Refund directly, it adds `/payment/refund` over the bill or Counter order.
 Back, Cancel and Escape return you to that order. Back asks whether to keep an edited amount and
 waits while the box records the refund.
