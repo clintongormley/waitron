@@ -359,9 +359,20 @@ it("counts a taken-off group once and puts it back from one row", async () => {
     "9",
     "Window pair",
   ]);
+  expect(text(controls[1]!.querySelector(".taken-swatch"))).toBe("2+3");
   expect(text(controls[1]!.querySelector("[data-seats]"))).toBe("8 seats");
   controls[1]!.querySelector<HTMLElement>("[data-put-back]")!.click();
   expect(seen).toEqual([
     { type: "zone-put-back", detail: { tableId: "t2" }, bubbles: true, composed: true },
   ]);
+});
+
+it("keeps common table words together in an unnamed group", async () => {
+  const joined = { takenOff: true, placement: null, joinId: "joined", joinSeats: 8 };
+  const el = await mount([
+    table("t10", { ...joined, name: "Window 10" }),
+    table("t2", { ...joined, name: "Window 2" }),
+  ]);
+  await choose(el, "taken-off");
+  expect(text(dialogOf(el, "taken-off").querySelector("[data-label]"))).toBe("Window 2 + 10");
 });

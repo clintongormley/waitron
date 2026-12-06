@@ -15,7 +15,7 @@ describe.each(["light", "dark"] as const)("drag bin a11y (%s theme)", (theme) =>
   it("keeps the floor target's dashed edge when the table is over it", async () => {
     const { el } = await mountWidget<TillDragBin>(
       "till-drag-bin",
-      { hot: true, slot: "drag-bin" },
+      { hot: true, kind: "floor" },
       theme,
     );
     expect(getComputedStyle(el).borderTopStyle).toBe("dashed");

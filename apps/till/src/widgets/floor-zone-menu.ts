@@ -1,6 +1,7 @@
 import { emptyReadMessage, emptyReadMessageStyles } from "@waitron/ui/src/empty-read-message.js";
 import { LitElement, css, html, nothing, type TemplateResult } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
+import { partyTablesName } from "@waitron/shared";
 import { baseStyles, floorMapFillStyles, inNumberOrder, type WtDialog } from "@waitron/ui";
 import "@waitron/ui/src/components/wt-row-actions.js";
 import "@waitron/ui/src/components/wt-menu-row.js";
@@ -8,7 +9,13 @@ import "@waitron/ui/src/components/wt-full-screen-panel.js";
 import "@waitron/ui/src/components/wt-top-bar.js";
 import type { FloorZone, TableState } from "../api/floor-api.js";
 import { countText, t } from "../i18n/t.js";
-import { joinMembersById, shownName, sparesOf, takenOffOf } from "../state/floor-today.js";
+import {
+  joinMembersById,
+  shownName,
+  sparesOf,
+  takenOffOf,
+  tightName,
+} from "../state/floor-today.js";
 import { seatsFor } from "../state/floor-map.js";
 import { trackDialog } from "./track-dialog.js";
 import type { FloorMenuLayer } from "./floor-menu-layers.js";
@@ -61,13 +68,16 @@ export class TillFloorZoneMenu extends LitElement {
         flex: none;
         border-radius: var(--wt-radius-md);
         font-weight: var(--wt-font-weight-bold);
+        text-align: center;
+        overflow-wrap: anywhere;
+        overflow: hidden;
       }
 
       .taken-copy {
         display: grid;
         flex: 1;
         overflow-wrap: anywhere;
-        font-size: var(--wt-font-size-md);
+        font-size: calc((var(--wt-font-size-md) + var(--wt-font-size-lg)) / 2);
       }
 
       [data-seats] {
@@ -163,20 +173,18 @@ export class TillFloorZoneMenu extends LitElement {
     ${this.#cancel()}`;
   }
 
-  #takenOffRows(): { table: TableState; name: string }[] {
+  #takenOffRows(): { table: TableState; name: string; shortName: string }[] {
     const takenOff = takenOffOf(this.tables);
     const joins = joinMembersById(takenOff);
     return takenOff
       .flatMap((table) => {
         const members = joins.get(table.today!.joinId ?? "");
-        if (members === undefined) return [{ table, name: shownName(table) }];
+        if (members === undefined)
+          return [{ table, name: shownName(table), shortName: table.shortName }];
         if (members[0] !== table) return [];
         const name =
-          table.today?.joinName ??
-          inNameOrder([...members])
-            .map(shownName)
-            .join(" + ");
-        return [{ table, name }];
+          table.today?.joinName ?? partyTablesName(inNameOrder([...members]).map(shownName), " + ");
+        return [{ table, name, shortName: tightName(table, joins) }];
       })
       .sort((a, b) => inNumberOrder(a.name, b.name));
   }
@@ -186,12 +194,10 @@ export class TillFloorZoneMenu extends LitElement {
     return rows.length === 0
       ? emptyReadMessage(t("floor.none_taken_off"))
       : html`<div class="rows">
-          ${rows.map(({ table, name }) => {
+          ${rows.map(({ table, name, shortName }) => {
             const seats = seatsFor(table);
             return html`<div class="row taken-row" data-taken-off=${table.id}>
-              <span class="taken-swatch" data-fill="free" aria-hidden="true"
-                >${table.shortName}</span
-              >
+              <span class="taken-swatch" data-fill="free" aria-hidden="true">${shortName}</span>
               <span class="taken-copy">
                 <span data-label>${name}</span>
                 ${seats === null ? nothing : html`<span data-seats>${countText(seats, "floor.seats", "floor.seats_one")}</span>`}

@@ -68,7 +68,7 @@ export function floorMapPanel({
               @wt-table-details=${onDetails}
               @wt-table-drag-end=${onDragEnd}
               @wt-table-bin-drop=${onBinDrop}
-              >${canDrag ? html`<till-drag-bin slot="drag-bin" .label=${t("floor.menu_take_off")}></till-drag-bin>` : nothing}</wt-floor-map
+              >${canDrag ? html`<till-drag-bin slot="drag-bin" kind="floor" .label=${t("floor.menu_take_off")}></till-drag-bin>` : nothing}</wt-floor-map
             >`
           : nothing
       }
