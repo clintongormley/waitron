@@ -1159,7 +1159,7 @@ Where each failure arrives differs, which is the part a session gets wrong:
 | `ui-core` | `mutation-ui-core` in `.github/workflows/mutation.yml` calls the shared `mutation` matrix and `aggregate` jobs in `mutation-sharded.yml` | the nightly run, or a run started by hand that includes it, on the merged score of the six shards — a branch that thins a UI test goes green and reddens the next night, and a LOCAL `pnpm --filter @waitron/ui-core mutation` prints a score and gates nothing |
 | `ui` | `mutation-ui` in `.github/workflows/mutation.yml` calls the shared `mutation` matrix and `aggregate` jobs in `mutation-sharded.yml` | the nightly run, or a run started by hand that includes it, on the merged score of its forty-six shards — a single shard's own slice is never gated, and a LOCAL `pnpm --filter @waitron/ui mutation` prints a score and gates nothing |
 | `fiscal` | nothing in CI | only a local `pnpm --filter @waitron/fiscal mutation` |
-| `db` | `mutation-db` in `.github/workflows/mutation.yml` calls the shared `mutation` matrix and `aggregate` jobs in `mutation-sharded.yml` | the nightly run, or a run started by hand that includes it, on the merged score of the twenty shards — a single shard's own slice is never gated, and a LOCAL `pnpm --filter @waitron/db mutation` prints a score and gates nothing |
+| `db` | `mutation-db` in `.github/workflows/mutation.yml` calls the shared `mutation` matrix and `aggregate` jobs in `mutation-sharded.yml` | the nightly run, or a run started by hand that includes it, on the merged score of the 28 shards. A local `pnpm --filter @waitron/db mutation` prints a score without gating it. |
 | `node-db` | the unsharded `mutation-node-db` job in `.github/workflows/mutation.yml` | the nightly run, or a run started by hand that includes it; a LOCAL `pnpm --filter @waitron/node-db mutation` fails below 90 too, because the bar is in its own config |
 | `handover` | the unsharded `mutation-handover` job in `.github/workflows/mutation.yml` | the nightly run, or a run started by hand that includes it; a LOCAL `pnpm --filter @waitron/handover mutation` fails below 90 too, because the bar is in its own config |
 
@@ -1443,7 +1443,7 @@ list.
 
 ## db's mutation shards are packed by estimated cost
 
-`scripts/mutation-shard.mjs` packs every file selected for db mutation testing into twenty nightly shards by `packages/db/mutation-costs.json`, a table of
+`scripts/mutation-shard.mjs` packs every file selected for db mutation testing into 28 nightly shards by `packages/db/mutation-costs.json`, a table of
 estimated mutation seconds per file. A file the table does not name is weighed by its bytes at the
 table's own seconds per byte. `shared`, `ui-core` and `ui` use their own recorded-duration tables below.
 
@@ -1511,7 +1511,7 @@ reports from runs [43559793352](https://github.com/clintongormley/waitron/action
 [43679554218](https://github.com/clintongormley/waitron/actions/runs/43679554218),
 [43712380973](https://github.com/clintongormley/waitron/actions/runs/43712380973),
 [43808061319](https://github.com/clintongormley/waitron/actions/runs/43808061319) and 44021607120.
-UI runs 46 shards with a 50-minute limit.
+UI runs 53 shards with a 50-minute limit.
 
 **4 December 2026.** The three cost tables used the available reports from the
 [3 December](https://github.com/clintongormley/waitron/actions/runs/47040256286) and
@@ -1529,7 +1529,22 @@ using completed shard 43's 2,936 seconds at 8,444.5 refreshed weight. The new la
 12 files across jobs and gives `popup-helpers.ts` its own job. The 42m02s combobox range becomes two
 jobs at the boundary before `filteredOptions`. The [plan's estimates](../superpowers/plans/2026-12-05-e-a1843-mutation-repack.md)
 start with one observed rate per package and show how slower rates affect db and mixed UI jobs.
-Use the first scheduled run on the new layout to check the elapsed times.
+The 6 December nightly checked that layout.
+
+**6 December 2026 (A1843).** The nightly lost UI job 46 at its 50-minute limit with 13 mutations
+left. Its UI Core jobs passed within 13m45s. Database passed, with a slowest job of 23m57s.
+The new database table uses all 20 reports from that night. At the slowest observed
+rate, the heaviest mixed job in the 28-job replay projects at 19m17s. Sales and orders
+each get a job. In the nightly, orders took 11m29s alone and the job holding sales with
+five other files took 19m21s. [Nightly run](https://github.com/clintongormley/waitron/actions/runs/47611336218).
+
+The UI table uses the 45 completed reports. Twelve files from cancelled job 46 get scaled
+weights based on the time the job ran. The earlier `wt-menu-row.ts` weight already reflects a
+timeout. The 53-job matrix gives 20 jobs to whole files and five to the icon file, with new
+boundaries at `menu-pair` and `registerIcons`. After landing, run
+`gh workflow run mutation.yml --ref main -f packages=ui,ui-core,db` once. Require every report,
+all three aggregate scores at or above 90 and maxima of 40 minutes for UI and 20 minutes for
+UI Core and database. [Follow-up plan](../superpowers/plans/2026-12-06-e-a1843-ui-mutation-headroom.md).
 
 **Refreshing the browser tables.** Download available reports from several runs into separate
 folders. Set `pkg` to `ui` or `ui-core` in the recipe you run from the repository root. Download

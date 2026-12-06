@@ -294,7 +294,7 @@ describe("HEAVY_FILES", () => {
         "src/components/wt-data-table.ts": 14,
         "src/components/wt-dialog.ts": 6,
         "src/components/wt-floor-plan-canvas.ts": 2,
-        "src/components/wt-icon.ts": 3,
+        "src/components/wt-icon.ts": 5,
       },
       "ui-core": {},
       shared: { "src/set-menu-grouping.ts": 3 },
@@ -373,19 +373,21 @@ describe("shardFiles", () => {
     return dir;
   }
 
-  it("gives every range of every heavy file a shard of its own, files by path, ranges by line", () => {
+  const combobox = "src/components/wt-combobox.ts";
+  const icon = "src/components/wt-icon.ts";
+
+  function uiFixture(others) {
     const heavy = Object.keys(HEAVY_FILES.ui);
     const dir = fixturePackage(
       heavy.map((path) => `packages/ui/${path}`),
       "line\n".repeat(119),
     );
-    for (const path of ["src/a.ts", "src/b.ts", "src/c.ts", "src/d.ts", "src/e.ts"])
+    for (const path of others)
       writeFileSync(join(dir, "packages", "ui", path), "export const a = 1;\n");
     writeFileSync(
       join(dir, "packages", "ui", "stryker.config.json"),
       JSON.stringify({ mutate: ["src/**/*.ts"] }),
     );
-    const combobox = "src/components/wt-combobox.ts";
     writeFileSync(
       join(dir, "packages", "ui", combobox),
       "line\n".repeat(45) +
@@ -394,16 +396,30 @@ describe("shardFiles", () => {
         "  private triggerLabelledBy(\n" +
         "line\n".repeat(9),
     );
+    writeFileSync(
+      join(dir, "packages", "ui", icon),
+      "line\n".repeat(77) +
+        '  "menu-pair":\n' +
+        "line\n".repeat(42) +
+        "registerIcons({\n" +
+        "line\n".repeat(33),
+    );
+    return dir;
+  }
+
+  it("gives every range of every heavy file a shard of its own, files by path, ranges by line", () => {
+    const dir = uiFixture(["src/a.ts", "src/b.ts", "src/c.ts", "src/d.ts", "src/e.ts"]);
     const ranges = [
       ...["1-30", "31-45", "46-60", "61-90", "91-109", "110-120"].map(
         (range) => `${combobox}:${range}`,
       ),
-      ...heavy
-        .filter((path) => path !== combobox)
+      ...Object.keys(HEAVY_FILES.ui)
+        .filter((path) => path !== combobox && path !== icon)
         .sort()
         .flatMap((path) => splitRanges(path, 120, HEAVY_FILES.ui[path])),
+      ...["1-52", "53-77", "78-104", "105-120", "121-155"].map((range) => `${icon}:${range}`),
     ];
-    expect(ranges).toHaveLength(31);
+    expect(ranges).toHaveLength(33);
     const total = ranges.length + 3;
     const shards = Array.from({ length: total }, (_, i) => shardFilesOf("ui", i + 1, total, dir));
     expect(shards).toEqual([
@@ -446,31 +462,14 @@ describe("shardFiles", () => {
   });
 
   it("refuses a shard count that cannot hold the heavy ranges plus the other files", () => {
-    const heavy = Object.keys(HEAVY_FILES.ui);
-    const dir = fixturePackage(
-      heavy.map((path) => `packages/ui/${path}`),
-      "line\n".repeat(119),
+    const dir = uiFixture(["src/a.ts"]);
+    expect(() => shardFilesOf("ui", 1, 33, dir)).toThrow(
+      /33 shards cannot hold the 33 heavy ranges plus the other files/,
     );
-    writeFileSync(join(dir, "packages/ui/src/a.ts"), "export const a = 1;\n");
-    writeFileSync(
-      join(dir, "packages/ui/stryker.config.json"),
-      JSON.stringify({ mutate: ["src/**/*.ts"] }),
+    expect(() => shardFilesOf("ui", 1, 32, dir)).toThrow(
+      /32 shards cannot hold the 33 heavy ranges/,
     );
-    writeFileSync(
-      join(dir, "packages/ui/src/components/wt-combobox.ts"),
-      "line\n".repeat(45) +
-        "  private get filteredOptions(\n" +
-        "line\n".repeat(63) +
-        "  private triggerLabelledBy(\n" +
-        "line\n".repeat(9),
-    );
-    expect(() => shardFilesOf("ui", 1, 31, dir)).toThrow(
-      /31 shards cannot hold the 31 heavy ranges plus the other files/,
-    );
-    expect(() => shardFilesOf("ui", 1, 30, dir)).toThrow(
-      /30 shards cannot hold the 31 heavy ranges/,
-    );
-    expect(shardFilesOf("ui", 32, 32, dir)).toEqual(["src/a.ts"]);
+    expect(shardFilesOf("ui", 34, 34, dir)).toEqual(["src/a.ts"]);
   });
 });
 
