@@ -164,7 +164,7 @@ describe("a box asking to join, on the Servers screen", () => {
     await flush(el);
     await flush(el);
     expect(joinDialog(el).open).toBe(true);
-    expect(await message(el)).toBe("This box's copy is already being prepared. Wait a moment.");
+    expect(await message(el)).toBe("This box's copy is already being prepared.");
   });
 
   it("Add as spare on a request the new box has confirmed approves at once, with no code", async () => {
@@ -391,9 +391,7 @@ describe("a box asking to join, on the Servers screen", () => {
     const el = await mount(api);
     await check(el);
     await add(el);
-    expect(await message(el)).toBe(
-      "The list of boxes was being changed at the same moment. Try again.",
-    );
+    expect(await message(el)).toBe("The list of boxes was being changed at the same moment.");
     expect(dialogButton(el, "join-add")!.disabled).toBe(false);
     await add(el);
     expect(api.approveBoxJoin).toHaveBeenCalledTimes(2);
@@ -705,20 +703,16 @@ const REFUSALS: [route: "check" | "approve", error: object, words: string][] = [
     { code: "mirror.join_not_found" },
     "This box is no longer asking to join: it was added from another page, it ran out of time, or someone chose No or Start again.",
   ],
-  [
-    "check",
-    { code: "mirror.spare_already_joined" },
-    "This venue already has a spare box. Remove it on this page before adding another.",
-  ],
+  ["check", { code: "mirror.spare_already_joined" }, "This venue already has a spare box."],
   [
     "check",
     { code: "mirror.bucket_stream_active" },
-    "Continuous copy to your backup location is on. Turn it off under Backups to add a spare; your backup location then stops receiving the venue's changes.",
+    "A spare cannot be added while continuous copy to your backup location is on.",
   ],
   [
     "check",
     { code: "backup.recovery_key_missing" },
-    "This box has no backup key, which a spare needs. Use “Change the backup key” on the Recovery pack card under Backups, or “Make a new master key” if that is the card's only choice, then choose Check again.",
+    "This box has no backup key, which a spare needs.",
   ],
   [
     "check",
@@ -726,22 +720,22 @@ const REFUSALS: [route: "check" | "approve", error: object, words: string][] = [
       code: "mirror.clocks_apart",
       params: { primaryAt: "2026-11-21T10:00:00.000Z", standbyAt: "2026-11-21T10:30:00.000Z" },
     },
-    "The two boxes' clocks are more than 10 minutes apart (this box {primaryAt}, the new box {standbyAt}). If the new box's time is wrong, connect it to the internet for a minute so it sets its clock, then choose No on it and Join again.",
+    "The two boxes' clocks are at least 10 minutes apart (this box {primaryAt}, the new box {standbyAt}).",
   ],
   [
     "check",
     { code: "mirror.standby_name_taken" },
-    "Another box here has the same short name as the new box. Choose No on the new box, then Join again; it picks a new name.",
+    "Another box here has the same short name as the new box.",
   ],
   [
     "check",
     { code: "mirror.membership_full", params: { limit: 8 } },
-    "This venue's list of boxes is full (8 boxes). If a box is already removed, choose Clear from list on it. Otherwise, choose Remove from venue on a box you no longer use, then Clear from list. Then choose Start again on the new box.",
+    "This venue's list of boxes is full (8 boxes).",
   ],
   [
     "check",
     { code: "mirror.standby_removed" },
-    "The new box asked under the name of a box removed from this venue. Choose No on the new box, then Join again; it picks a new name.",
+    "The new box asked under the name of a box removed from this venue.",
   ],
   [
     "check",
@@ -753,35 +747,27 @@ const REFUSALS: [route: "check" | "approve", error: object, words: string][] = [
     { code: "mirror.not_provisioned" },
     "This box does not record whether this venue is a preparation venue or the real one, so it cannot be copied to a spare. Nothing was changed. This is a fault in Waitron.",
   ],
-  [
-    "approve",
-    { code: "mirror.join_not_confirmed" },
-    "The new box has not chosen Join yet. Choose Join on the new box, then Add as spare here.",
-  ],
-  [
-    "approve",
-    { code: "mirror.join_in_progress" },
-    "This box's copy is already being prepared. Wait a moment.",
-  ],
+  ["approve", { code: "mirror.join_not_confirmed" }, "The new box has not chosen Join yet."],
+  ["approve", { code: "mirror.join_in_progress" }, "This box's copy is already being prepared."],
   [
     "approve",
     { code: "mirror.join_other_approved" },
-    "Another box is being added as a spare, or was added a moment ago. Wait for it to finish joining, then try this one again in a few minutes.",
+    "Another box is being added as a spare, or was added a moment ago.",
   ],
   [
     "approve",
     { code: "mirror.membership_full", params: { limit: 8 } },
-    "This venue's list of boxes is full (8 boxes). If a box is already removed, choose Clear from list on it. Otherwise, choose Remove from venue on a box you no longer use, then Clear from list. Then choose Start again on the new box.",
+    "This venue's list of boxes is full (8 boxes).",
   ],
   [
     "approve",
     { code: "mirror.join_stopped_after_listing" },
-    "This join stopped while the new box's copy was being prepared, so nothing was sent, but this page now lists the new box. Choose Remove from venue in its row, then Clear from list, then choose Start again on the new box.",
+    "This join stopped while the new box's copy was being prepared. Nothing was sent, but the new box is on the list.",
   ],
   [
     "approve",
     { code: "mirror.standby_invalid" },
-    "The new box's request could not be read, so nothing was sent. Choose Start again on the new box.",
+    "The new box's request could not be read, so nothing was sent.",
   ],
   [
     "approve",

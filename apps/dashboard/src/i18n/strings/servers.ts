@@ -42,12 +42,12 @@ export const catalanServers = {
   "servers.join_approved":
     "Afegit. El servidor nou acaba d’incorporar-se mentre la seva pàgina d’incorporació és oberta.",
   "servers.join_recovery_key_missing":
-    "Aquest servidor no té la clau de les còpies de seguretat que necessita el servidor de reserva. Tria «Canvia la clau de les còpies» a la targeta «Paquet de recuperació» de «Còpies de seguretat». Si la targeta només ofereix «Crea una clau mestra nova», tria aquesta opció. Després tria «Torna a comprovar».",
+    "Aquest servidor no té la clau de les còpies de seguretat que necessita el servidor de reserva.",
   "servers.join_module_config_invalid":
     "No s’ha pogut llegir la configuració d’un mòdul d’aquest servidor. No s’ha preparat la còpia del servidor nou i no s’ha enviat res.",
   "servers.no_address": "Sense adreça",
   "servers.not_primary":
-    "Només el servidor principal pot treure servidors del local o de la llista. Obre aquesta pantalla al servidor principal.",
+    "Només el servidor principal pot treure servidors del local o de la llista.",
   "servers.this_server": "Aquest servidor",
   "servers.standing.primary": "Servidor principal",
   "servers.standing.standby": "Servidor de reserva",
@@ -88,14 +88,13 @@ export const catalanServers = {
   "servers.self_reset_sign_in":
     "Si se’t demana, torna a iniciar sessió per autoritzar el restabliment.",
   "servers.self_reset_environment":
-    "Aquí pots restablir un servidor en mode Demostració o Preparació.",
-  "servers.self_reset_local":
-    "Obre la pàgina Servidors des de l’adreça d’aquest servidor per restablir-lo.",
+    "Aquí només es poden restablir servidors en mode Demostració o Preparació.",
+  "servers.self_reset_local": "El servidor no es pot restablir des d’aquesta adreça.",
   "servers.self_reset_joined":
-    "Aquest servidor es va incorporar a un altre. El pots restablir des del seu terminal.",
-  "servers.self_reset_other_boxes": "Treu primer els altres servidors del local.",
-  "servers.self_reset_pending":
-    "Ja hi ha un restabliment en curs. Espera que s’obri la configuració inicial.",
+    "Aquest servidor no es pot restablir aquí perquè es va incorporar a un altre.",
+  "servers.self_reset_other_boxes":
+    "Aquest servidor no es pot restablir mentre tingui aquesta funció o estigui vinculat a altres servidors.",
+  "servers.self_reset_pending": "Ja hi ha un restabliment en curs.",
   "servers.self_reset_wait":
     "El servidor s’està reiniciant. La configuració inicial s’obrirà quan el servidor estigui a punt.",
   "servers.self_reset_open": "Obre la configuració inicial",
@@ -160,11 +159,11 @@ export const valencianServers = {
   "servers.join_approved":
     "Afegit. El servidor nou acaba d’incorporar-se mentre la seua pàgina d’incorporació està oberta.",
   "servers.join_recovery_key_missing":
-    "Este servidor no té la clau de les còpies de seguretat que necessita el servidor de reserva. Tria «Canvia la clau de les còpies» en la targeta «Paquet de recuperació» de «Còpies de seguretat». Si la targeta només oferix «Crea una clau mestra nova», tria esta opció. Després tria «Torna a comprovar».",
+    "Este servidor no té la clau de les còpies de seguretat que necessita el servidor de reserva.",
   "servers.join_module_config_invalid":
     "No s’ha pogut llegir la configuració d’un mòdul d’este servidor. No s’ha preparat la còpia del servidor nou i no s’ha enviat res.",
   "servers.not_primary":
-    "Només el servidor principal pot traure servidors del local o de la llista. Obri esta pantalla en el servidor principal.",
+    "Només el servidor principal pot traure servidors del local o de la llista.",
   "servers.this_server": "Este servidor",
   "servers.replaced_note":
     "Mantín-lo encés mentre retorna els seus registres de facturació i les hores treballades.",
@@ -186,17 +185,16 @@ export const valencianServers = {
   "servers.self_reset_keeps":
     "El servidor conserva el certificat i les adreces electròniques recollides en mode Demostració. Es reinicia i obri la configuració inicial.",
   "servers.self_reset_environment":
-    "Ací pots restablir un servidor en mode Demostració o Preparació.",
+    "Ací només es poden restablir servidors en mode Demostració o Preparació.",
   "servers.self_reset_confirm": "Escriu «{word}» per a confirmar-ho",
   "servers.self_reset_sign_in":
     "Si se’t demana, torna a iniciar sessió per a autoritzar el restabliment.",
-  "servers.self_reset_local":
-    "Obri la pàgina Servidors des de l’adreça d’este servidor per a restablir-lo.",
+  "servers.self_reset_local": "El servidor no es pot restablir des d’esta adreça.",
   "servers.self_reset_joined":
-    "Este servidor es va incorporar a un altre. El pots restablir des del seu terminal.",
-  "servers.self_reset_other_boxes": "Trau primer els altres servidors del local.",
-  "servers.self_reset_pending":
-    "Ja hi ha un restabliment en curs. Espera que s’òbriga la configuració inicial.",
+    "Este servidor no es pot restablir ací perquè es va incorporar a un altre.",
+  "servers.self_reset_other_boxes":
+    "Este servidor no es pot restablir mentre tinga esta funció o estiga vinculat a altres servidors.",
+  "servers.self_reset_pending": "Ja hi ha un restabliment en curs.",
   "servers.self_reset_wait":
     "El servidor s’està reiniciant. La configuració inicial s’obrirà quan el servidor estiga a punt.",
   "servers.self_reset_open": "Obri la configuració inicial",

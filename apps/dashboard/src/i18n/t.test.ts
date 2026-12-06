@@ -99,17 +99,11 @@ it.each(["ca-ES", "ca-ES-valencia"])(
 );
 
 it.each([
-  ["ca-ES", "Treu del local", "Treu de la llista"],
-  ["ca-ES-valencia", "Trau del local", "Trau de la llista"],
-] as const)(
-  "names the row actions when the Servers list is full in %s",
-  (locale, remove, clear) => {
-    const message = codeMessage("mirror.membership_full", locale, { limit: 6 });
-    expect(message).toContain("(6 servidors)");
-    expect(message).toContain(remove);
-    expect(message).toContain(clear);
-  },
-);
+  ["ca-ES", "La llista de servidors d’aquest local és plena (6 servidors)."],
+  ["ca-ES-valencia", "La llista de servidors d’este local està plena (6 servidors)."],
+] as const)("shows the full Servers list and its limit in %s", (locale, expected) => {
+  expect(codeMessage("mirror.membership_full", locale, { limit: 6 })).toBe(expected);
+});
 
 it.each([
   ["ca-ES", "no s’ha desat res."],
@@ -157,7 +151,7 @@ it.each([
   ],
   [
     "servers.self_reset_environment",
-    "Ací pots restablir un servidor en mode Demostració o Preparació.",
+    "Ací només es poden restablir servidors en mode Demostració o Preparació.",
   ],
   ["backup_check.success", "La còpia del {date} s’obri amb la clau mestra."],
 ] as const)("keeps the Valencian wording for %s", (key, label) => {

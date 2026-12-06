@@ -56,7 +56,9 @@ it("leaves a refused reset in the dialog with the reason and lets the operator t
   await userEvent.click(confirm);
   await vi.waitFor(async () => {
     const message = await formMessageOf(root.querySelector("wt-form-actions")!);
-    expect(message?.textContent).toContain("Remove the other boxes");
+    expect(message?.textContent?.trim()).toBe(
+      "This box cannot be reset in its current role or while it is linked to other boxes.",
+    );
     expect(confirm.disabled).toBe(false);
   });
 });
@@ -91,14 +93,14 @@ it("offers a manual setup link when the restarted box still has not opened setup
 it.each([
   { code: "membership.self_reset_unavailable", params: { reason: "unexpected_reason" } },
   { code: "membership.self_reset_failed" },
-])("shows the retry message for a refused reset with code $code", async (refusal) => {
+])("says the reset could not start with code $code", async (refusal) => {
   const send = vi.fn<DashboardApi["resetThisBox"]>().mockRejectedValue(refusal);
   const { root, field, confirm } = await mount(send);
   await page.elementLocator(field.shadowRoot!.querySelector("input")!).fill("reset");
   await userEvent.click(confirm);
   const message = () => formMessageOf(root.querySelector("wt-form-actions")!);
   await expect
-    .poll(async () => (await message())?.textContent)
-    .toContain("The box couldn’t start the reset. Try again.");
+    .poll(async () => (await message())?.textContent?.trim())
+    .toBe("The box couldn’t start the reset.");
   expect(confirm.disabled).toBe(false);
 });

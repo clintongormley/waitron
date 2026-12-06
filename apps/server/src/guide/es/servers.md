@@ -104,7 +104,7 @@ Si la lista no se carga después de **Retirar del local** o **Quitar de la lista
 
 ## Restablecer un servidor en modo Demostración o Preparación {#reset-this-box}
 
-Abre **Servidores** desde la dirección del propio servidor y elige **Restablecer este servidor** en el menú de la fila **Este servidor**. Necesitas el permiso **Gestionar servidores**. Si el menú te pide que retires otro servidor primero, sigue los pasos de [Retirar un servidor de reserva](servers.md#remove-a-spare).
+Abre **Servidores** desde la dirección del propio servidor y elige **Restablecer este servidor** en el menú de la fila **Este servidor**. Necesitas el permiso **Gestionar servidores**. Si el menú indica que el servidor no se puede restablecer mientras esté vinculado a otros servidores, sigue los pasos de [Retirar un servidor de reserva](servers.md#remove-a-spare).
 
 En modo Preparación, descarga primero una [exportación de la configuración](backups.md#configuration-export) si quieres reutilizarla. El restablecimiento borra los datos del local, las copias de seguridad locales y la conexión con Waitron Cloud. Guarda la exportación en un lugar al que puedas acceder después del restablecimiento.
 
