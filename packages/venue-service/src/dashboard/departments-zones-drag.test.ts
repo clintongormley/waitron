@@ -278,8 +278,10 @@ it("a refused keyboard move keeps grip focus during and after the request", asyn
   await expect
     .poll(() => el.shadowRoot!.querySelector('[role="alert"]')?.textContent)
     .toBe("The change could not be saved.");
-  await userEvent.keyboard("{Enter}{Escape}");
-  expect(writes).toHaveLength(1);
+  await userEvent.keyboard("{Enter}");
+  expect(grip.getAttribute("aria-pressed")).toBe("true");
+  await userEvent.keyboard("{Escape}");
+  expect(grip.getAttribute("aria-pressed")).toBeNull();
   expect(focusedWhileSaving).toBe(grip);
   expect(table.shadowRoot!.activeElement).toBe(grip);
 });
