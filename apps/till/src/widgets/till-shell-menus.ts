@@ -38,7 +38,7 @@ export interface ShellMenus {
   logo: VenueLogoState;
 }
 
-// The product wordmark is identical in every language.
+/** The product WORDMARK: a fixed name, never translated UI copy. */
 const BRAND = "Waitron";
 
 function closeMenuOf(from: Element): void {

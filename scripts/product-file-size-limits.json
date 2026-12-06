@@ -29,7 +29,7 @@
   "apps/setup/src/screens/handover-screen.ts": 2250,
   "apps/setup/src/screens/venue-screen.ts": 1500,
   "apps/setup/src/setup-app.ts": 3500,
-  "apps/till/src/screens/till-floor-screen.ts": 2158,
+  "apps/till/src/screens/till-floor-screen.ts": 2160,
   "apps/till/src/screens/till-table-order-screen.ts": 6478,
   "apps/till/src/till-app.ts": 15835,
   "apps/till/src/widgets/adjustment-dialog.ts": 1165,

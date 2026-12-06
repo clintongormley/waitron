@@ -16,7 +16,7 @@ import { servicePeriodStyles } from "../widgets/service-period.js";
 import { tillPath } from "../navigation.js";
 import { LitElement, type PropertyValues, type TemplateResult, html, nothing } from "lit";
 import { repeat } from "lit/directives/repeat.js";
-import { floorListCard, floorWaitingDialog, type TodayAction } from "./floor-list-cards.js";
+import { floorListCard, floorWaitingDialog } from "./floor-list-cards.js";
 import { floorMapStyles } from "./floor-map-styles.js";
 import { tillFloorScreenStyles } from "./till-floor-screen-styles.js";
 import { floorOverview, floorOverviewStyles, type OverviewRoom } from "./floor-overview.js";
@@ -136,6 +136,8 @@ import {
 } from "../state/floor-job-actions.js";
 
 import { type Waiting, floorTableToken, needsClearing } from "./floor-table-indicators.js";
+
+export type TodayAction = "leave-here" | "mark-moved";
 
 /** `poll` is the 15-second re-read; `zones` asks for the zones as well as the tables. */
 export interface FloorRefreshDetail {

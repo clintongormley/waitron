@@ -27,7 +27,7 @@ import {
   type Waiting,
 } from "./floor-table-indicators.js";
 
-export type TodayAction = "leave-here" | "mark-moved";
+import type { TodayAction } from "./till-floor-screen.js";
 
 interface WaitingActions {
   close(): void;
