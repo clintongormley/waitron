@@ -112,6 +112,7 @@ import {
 import { lineProductName, productName } from "../widgets/product-name.js";
 import { quantityText, servableDishes, serveListed, trimQuantity } from "../widgets/dish-format.js";
 import { WorkingOrderStore, type OrderLine } from "../state/working-order.js";
+import { LastOrdersRead } from "../state/last-orders-read.js";
 import {
   sentChoices,
   type SentLineAction,
@@ -2311,6 +2312,12 @@ export class TillTableOrderScreen extends LitElement {
   readonly #unfilteredProducts = memoVisibleProducts();
   readonly #unfilteredSearchProducts = memoVisibleProducts();
   readonly #inOrder = memoNewOrderByProduct();
+  readonly #lastOrders = new LastOrdersRead(this, () => ({
+    api: this.api,
+    zoneId: this.zoneId,
+    billId: this.orderId,
+    store: this.#draftStore,
+  }));
 
   #menuBrowser(store: WorkingOrderStore): TemplateResult {
     const menu = this.menuSelectionRequired
@@ -2346,6 +2353,7 @@ export class TillTableOrderScreen extends LitElement {
       )}
       .store=${store}
       .inOrder=${this.#inOrder(store.lines)}
+      .lastOrders=${this.#lastOrders.state}
       .readOrderSheetInsets=${this.#readOrderSheetInsets}
       weighs
     >

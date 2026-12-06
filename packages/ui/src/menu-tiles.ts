@@ -46,21 +46,30 @@ export function menuDishFace({
   </span>`;
 }
 
+/** The clock in a tile's top corner, drawn on a dish within ten minutes of its last orders or
+ * past them, and on a section whose every dish has it. */
+export function menuTileClock(): TemplateResult {
+  return html`<wt-icon class="last-orders" name="clock" aria-hidden="true"></wt-icon>`;
+}
+
 export function menuSectionTile(
   name: string,
   kindLabel: string,
   open?: () => void,
   filterNotice?: string,
+  clock = false,
 ): TemplateResult {
   const filtered = open === undefined;
   return html`<wt-button
     class="tile"
     data-kind="section"
+    data-last-orders=${clock ? "clock" : nothing}
     ?data-filtered=${filtered}
     ?disabled=${filtered}
     @click=${open ?? nothing}
   >
     <span class="label">
+      ${clock ? menuTileClock() : nothing}
       <wt-icon name="menu-section" aria-hidden="true"></wt-icon>
       <span class="name">${name}</span>
       <span class="section-kind">${kindLabel}</span>

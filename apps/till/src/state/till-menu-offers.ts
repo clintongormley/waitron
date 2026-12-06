@@ -21,6 +21,7 @@ import { heldRefusal } from "./held-refusal.js";
 import { localStorageOrNull } from "./local-storage.js";
 import { isStale, refreshBasket, repriceRebuilt, type BasketRefresh } from "./menu-refresh.js";
 import { menuServiceChanged } from "./menu-state-poll.js";
+import { noteLastOrdersPoll } from "./last-orders-read.js";
 import {
   NO_ORDERING_COPIES,
   withCopiesRead,
@@ -493,6 +494,7 @@ export class TillMenuOffers {
 
   onMenuState(zoneId: string, state: MenuStateAnswer): void {
     this.host.noteSetupRevision(state.setupRevision);
+    noteLastOrdersPoll(zoneId, state.service, state.setupRevision);
     if (zoneId === this.host.counterServiceZoneId()) {
       if (state.dining !== undefined) this.host.store().setDiningStart(state.dining);
       const unavailableMoved = this.counterOffers.setUnavailable(state.unavailable);

@@ -82,6 +82,7 @@ import type {
 import type { OrderLine, WorkingOrderStore } from "../state/working-order.js";
 import { draftFamilyHeader, draftSplitArrow, splitDraftLine } from "../widgets/draft-portions.js";
 import { heldRefusal } from "../state/held-refusal.js";
+import { LastOrdersRead } from "../state/last-orders-read.js";
 import type { StoredLines } from "../widgets/basket.js";
 import type { ReaderStopControl } from "../widgets/card-waiting.js";
 import type { CollectCardDetail, CardOutcome, CardProvider } from "../widgets/tender-pay.js";
@@ -246,6 +247,12 @@ export class TillCounterScreen extends LitElement {
   readonly #unfilteredSearchProducts = memoVisibleProducts();
 
   readonly #inOrder = memoNewOrderByProduct();
+  readonly #lastOrders = new LastOrdersRead(this, () => ({
+    api: this.api,
+    zoneId: this.selectedServiceZoneId,
+    billId: this.store?.id,
+    store: this.store,
+  }));
   readonly #openRow = new OpenDraftRow(
     this,
     () => !this.#editsDraft || this.busy || this.orderInFlight,
@@ -294,6 +301,7 @@ export class TillCounterScreen extends LitElement {
       .locked=${!this.#editsDraft || (this.roundNumber !== undefined && (this.busy || this.orderInFlight || this.store.editsLocked))}
       .weighs=${!this.wide && this.#editsDraft}
       .inOrder=${this.#inOrder(this.store.lines)}
+      .lastOrders=${this.#lastOrders.state}
       .readOrderSheetInsets=${this.#readOrderSheetInsets}
       countWords="items"
       .customItem=${this.#takesCustomItems()}

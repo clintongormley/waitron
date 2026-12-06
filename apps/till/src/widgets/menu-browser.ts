@@ -1,5 +1,7 @@
 import "@waitron/ui/src/components/wt-input.js";
 import type { FirstReadView } from "../state/first-read.js";
+import type { LastOrders } from "../state/last-orders.js";
+import { LastOrdersTicker, sectionMenuItemIds } from "./last-orders-tiles.js";
 import { firstMenuRead, firstReadNoticeStyles } from "./first-read-notice.js";
 import { needsModifierPicker } from "../state/order-line.js";
 import { refreshProductDeclarations } from "../state/menu-refresh.js";
@@ -112,6 +114,11 @@ export class TillMenuBrowser extends LitElement {
     super();
     new ContentLanguageController(this);
     new LocaleChangeController(this);
+    new LastOrdersTicker(
+      this,
+      () => this.lastOrders,
+      () => this.products,
+    );
   }
 
   static override styles = [
@@ -158,6 +165,8 @@ export class TillMenuBrowser extends LitElement {
   /** Product id → items of that dish in the order being taken (a table's New order or the
    * Counter's basket); a tile with a number above 0 shows it. */
   @property({ attribute: false }) inOrder?: ReadonlyMap<string, number>;
+  /** The open order's last orders, drawn as each dish's clock and fading. */
+  @property({ attribute: false }) lastOrders?: LastOrders;
   @property() countWords: CountWords = "unsent";
 
   /** Uses the shared amount keypad when this screen takes payment elsewhere. */
@@ -571,6 +580,7 @@ export class TillMenuBrowser extends LitElement {
       },
       this.#dishHandlers,
       this.countWords,
+      this.lastOrders?.dishState(product.menuItemId),
     );
   }
 
@@ -592,6 +602,7 @@ export class TillMenuBrowser extends LitElement {
       t("menu.section"),
       onTap,
       onTap === undefined ? t("menu.filtered_out") : undefined,
+      this.lastOrders?.everyClocked(sectionMenuItemIds(section.members)),
     );
   }
 

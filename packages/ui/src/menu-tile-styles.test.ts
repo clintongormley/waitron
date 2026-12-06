@@ -6,7 +6,14 @@ import { baseStyles } from "./base-styles.js";
 import { currentContentLanguages, setContentLanguages } from "./content-languages.js";
 import { menuPath, menuPathStyles } from "./menu-path.js";
 import "./components/wt-input.js";
-import { menuDishFace, menuHome, menuHomeStyles, menuSectionTile } from "./menu-tiles.js";
+import {
+  menuDishFace,
+  menuGrid,
+  menuHome,
+  menuHomeStyles,
+  menuSectionTile,
+  menuTileClock,
+} from "./menu-tiles.js";
 import { menuTilePaint, menuTileStyles } from "./menu-tile-styles.js";
 
 const originalLanguages = currentContentLanguages();
@@ -195,4 +202,110 @@ describe("menuTilePaint", () => {
       expect(menuTilePaint(color)).toBeUndefined();
     },
   );
+});
+
+function token(root: ShadowRoot, property: "color" | "backgroundColor", value: string) {
+  const probe = document.createElement("span");
+  probe.style[property] = value;
+  root.append(probe);
+  const out = getComputedStyle(probe)[property];
+  probe.remove();
+  return out;
+}
+
+describe.each(["light", "dark"] as const)("last orders on a tile (%s)", (theme) => {
+  async function drawLastOrders() {
+    await page.viewport(390, 800);
+    const root = menuRoot();
+    host!.setAttribute("data-theme", theme);
+    const dish = (name: string, state?: "clock" | "stopped", color?: string) =>
+      html`<wt-button
+        class="tile"
+        data-kind="product"
+        data-last-orders=${state ?? nothing}
+        ?data-painted=${color !== undefined}
+        style=${color === undefined ? nothing : menuTilePaint(color)!}
+        >${menuDishFace({
+          name,
+          price: "€5.00",
+          before: state === undefined ? nothing : menuTileClock(),
+        })}</wt-button
+      >`;
+    render(
+      menuGrid(
+        html`${dish("Bravas", "clock")}${dish("Squid", "stopped")}
+        ${dish("Prawns", "stopped", "blue")}${dish("Toast")}
+        ${menuSectionTile("Mains", "Section", () => {}, undefined, true)}
+        ${menuSectionTile("Desserts", "Section", () => {})}`,
+      ),
+      root,
+    );
+    const tiles = [...root.querySelectorAll<HTMLElement>("wt-button.tile")];
+    await Promise.all(
+      tiles.map(
+        (tile) => (tile as HTMLElement & { updateComplete: Promise<unknown> }).updateComplete,
+      ),
+    );
+    const named = (name: string) =>
+      tiles.find((tile) => tile.querySelector(".name")!.textContent === name)!;
+    const face = (name: string) => named(name).shadowRoot!.querySelector("button")!;
+    const clock = (name: string) => named(name).querySelector<HTMLElement>("wt-icon.last-orders");
+    return { root, named, face, clock };
+  }
+
+  it("draws the clock in a dish's top corner, muted, keeping the dish's normal colour", async () => {
+    const { root, named, face, clock } = await drawLastOrders();
+    const icon = clock("Bravas")!;
+    expect(icon.getAttribute("name")).toBe("clock");
+    expect(icon.getAttribute("aria-hidden")).toBe("true");
+    const box = icon.getBoundingClientRect();
+    expect([box.width, box.height]).toEqual([14, 14]);
+    const tile = named("Bravas").getBoundingClientRect();
+    const name = named("Bravas").querySelector(".name")!.getBoundingClientRect();
+    expect(box.left - tile.left).toBeLessThan(8);
+    expect(box.top - tile.top).toBeLessThan(8);
+    expect(box.right).toBeLessThanOrEqual(name.left + 1);
+    expect(getComputedStyle(icon).color).toBe(token(root, "color", "var(--wt-color-text-muted)"));
+    const look = getComputedStyle(face("Bravas"));
+    expect(look.backgroundColor).toBe(token(root, "backgroundColor", "var(--wt-color-surface)"));
+    expect(look.color).toBe(token(root, "color", "var(--wt-color-text)"));
+    expect(clock("Toast")).toBeNull();
+  });
+
+  it("fades a stopped dish's text and price, keeping its border, not sunken and still enabled", async () => {
+    const { root, named, face, clock } = await drawLastOrders();
+    const muted = token(root, "color", "var(--wt-color-text-muted)");
+    const surface = token(root, "backgroundColor", "var(--wt-color-surface)");
+    const look = getComputedStyle(face("Squid"));
+    expect(look.backgroundColor).toBe(surface);
+    expect(look.backgroundColor).not.toBe(
+      token(root, "backgroundColor", "var(--wt-color-surface-sunken)"),
+    );
+    expect(look.borderTopColor).toBe(token(root, "color", "var(--wt-color-border)"));
+    expect(look.opacity).toBe("1");
+    expect(face("Squid").disabled).toBe(false);
+    for (const part of [".name", ".price"])
+      expect(getComputedStyle(named("Squid").querySelector(part)!).color, part).toBe(muted);
+    expect(getComputedStyle(clock("Squid")!).color).toBe(muted);
+  });
+
+  it("fades a stopped painted dish to the surface, its colour kept as its border", async () => {
+    const { root, named, face, clock } = await drawLastOrders();
+    const muted = token(root, "color", "var(--wt-color-text-muted)");
+    const look = getComputedStyle(face("Prawns"));
+    expect(look.backgroundColor).toBe(token(root, "backgroundColor", "var(--wt-color-surface)"));
+    expect(look.borderTopColor).toBe(token(root, "color", "var(--wt-color-palette-blue)"));
+    for (const part of [".name", ".price"])
+      expect(getComputedStyle(named("Prawns").querySelector(part)!).color, part).toBe(muted);
+    expect(getComputedStyle(clock("Prawns")!).color).toBe(muted);
+  });
+
+  it("draws the clock on a section only when asked, beside its folder", async () => {
+    const { named, clock } = await drawLastOrders();
+    expect(named("Mains").getAttribute("data-last-orders")).toBe("clock");
+    expect(clock("Mains")?.getAttribute("name")).toBe("clock");
+    expect(named("Mains").querySelector('wt-icon[name="menu-section"]')).not.toBeNull();
+    expect(named("Desserts").hasAttribute("data-last-orders")).toBe(false);
+    expect(clock("Desserts")).toBeNull();
+  });
 });

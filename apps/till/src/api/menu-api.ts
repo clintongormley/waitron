@@ -12,6 +12,7 @@ import type {
   ServedSetMenu,
   ServedSetMenuOffer,
   ContentLanguages,
+  LastOrdersState,
 } from "@waitron/shared";
 import type { TillRequest, ReadOptions } from "./till-request.js";
 
@@ -254,6 +255,20 @@ export class MenuApi {
   menuState(zoneId: string, options: ReadOptions = {}): Promise<MenuStateAnswer> {
     return this.#request<MenuStateAnswer>(
       `/api/menu-state?zoneId=${encodeURIComponent(zoneId)}`,
+      "GET",
+      undefined,
+      options.signal,
+    );
+  }
+  /** Each dish's stop on the menus the zone, or with `billId` that bill's table, may order from. */
+  lastOrders(
+    zoneId: string,
+    billId: string | undefined,
+    options: ReadOptions = {},
+  ): Promise<LastOrdersState> {
+    const bill = billId === undefined ? "" : `&billId=${encodeURIComponent(billId)}`;
+    return this.#request<LastOrdersState>(
+      `/api/last-orders?zoneId=${encodeURIComponent(zoneId)}${bill}`,
       "GET",
       undefined,
       options.signal,
