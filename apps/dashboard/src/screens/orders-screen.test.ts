@@ -187,6 +187,37 @@ describe("dashboard Orders", () => {
     expect(read.mock.lastCall?.[0].to).toBeUndefined();
   });
 
+  it.each([
+    ["the business day", "/orders", "2026-09-30"],
+    ["Any date", "/orders/dates/any", ""],
+  ])(
+    "applies a custom range from %s as soon as both dates are present",
+    async (_mode, address, from) => {
+      history.replaceState(null, "", address);
+      const { el, api } = await loaded();
+      const read = vi.mocked(api.background.listOrdersPage);
+      await openCustomDates(el);
+      expect(dateFilterField(el, "from").value).toBe(from);
+      dateFilterField(el, "to").dispatchEvent(
+        new CustomEvent("wt-change", { detail: { value: "2026-10-05" } }),
+      );
+      if (!from) {
+        expect(location.pathname).toBe("/orders/dates/any");
+        dateFilterField(el, "from").dispatchEvent(
+          new CustomEvent("wt-change", { detail: { value: "2026-09-30" } }),
+        );
+      }
+      await expect
+        .poll(() => read.mock.lastCall?.[0])
+        .toMatchObject({
+          from: "2026-09-30",
+          to: "2026-10-05",
+          anyDate: false,
+        });
+      expect(location.pathname).toBe("/orders/from/2026-09-30/to/2026-10-05");
+    },
+  );
+
   it("keeps Any date and Only credited when the staff filter returns to Anyone", async () => {
     const { el, api } = await loaded(
       stubApi({
