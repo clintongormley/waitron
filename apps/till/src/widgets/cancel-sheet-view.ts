@@ -6,7 +6,7 @@ import type { CancellingItem } from "../state/bill-windows.js";
 import type { CancelBelowPaidView } from "../state/cancel-below-paid.js";
 import type { RemoveDiscountDetail } from "./bill-discount-row.js";
 import "./cancel-sheet.js";
-import { sentDishStep } from "./sent-dish-step.js";
+import { counterStep, sentDishStep } from "./sent-dish-step.js";
 import "./supervisor-override-dialog.js";
 
 export interface CancelSheetView {
@@ -45,16 +45,16 @@ export function cancelSheetView(view: CancelSheetView): TemplateResult {
     void cancellation.onCancelItemChoice(event);
   const reasons = (event: Event) => void cancellation.loadCancelReasons(event);
   const close = () => cancellation.closeCancelItem();
-  const step =
-    open.counter === undefined
-      ? sentDishStep(view.root, open.lineId, { showing: view.showing, close, busy })
-      : null;
+  const counter = open.counter !== undefined;
+  const step = counter
+    ? counterStep({ showing: view.showing, close }, view.dismissed)
+    : sentDishStep(view.root, open.lineId, { showing: view.showing, close, busy });
   const sheet = html`<till-cancel-sheet
-    style=${styleMap(step?.style ?? {})}
-    .anchor=${step?.anchor ?? null}
-    .floor=${step?.floor ?? null}
-    .clear=${step?.clear ?? null}
-    back-label=${step === null ? "" : open.name}
+    style=${styleMap(step.style)}
+    .anchor=${step.anchor}
+    .floor=${step.floor}
+    .clear=${step.clear}
+    back-label=${counter ? "" : open.name}
     .lineId=${open.lineId}
     .lineIds=${open.lineIds}
     .name=${open.name}
@@ -68,20 +68,13 @@ export function cancelSheetView(view: CancelSheetView): TemplateResult {
     .refusal=${open.refusal}
     .refusalField=${open.refusalField ?? null}
     .belowPaid=${view.belowPaid}
-    .counter=${step === null}
+    .counter=${counter}
     .preparationStarted=${open.preparationStarted === true}
     .amounts=${open.amounts}
     @cancel-item-choice=${choose}
     @cancel-item-reasons=${reasons}
-    @cancel-item-close=${
-      step?.dismiss ??
-      (() => {
-        if (!view.showing()) return;
-        close();
-        view.dismissed();
-      })
-    }
-    @cancel-item-back=${step?.back}
+    @cancel-item-close=${step.dismiss}
+    @cancel-item-back=${step.back}
     @remove-discount=${view.removeBelowPaid}
   ></till-cancel-sheet>`;
   return html`${sheet}${

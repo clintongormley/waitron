@@ -1556,10 +1556,7 @@ export class TillApp extends LitElement {
     lines: (counter) => (counter ? (this.counterLines?.lines ?? []) : this.tabLines),
     openComp: (detail) =>
       void this.#tillAdjustments.onAdjust(new CustomEvent("adjust", { detail })),
-    canReplace: (counter) =>
-      !counter ||
-      adjustableListing(this.#store, this.#basketStoredLines(), this.#counterOrderInFlight()) !==
-        null,
+    canReplace: (counter) => !counter || this.#counterListing() !== null,
     placed: (counter) => counter && this.stage === "collect",
   });
   readonly #counterDiscounts = billDiscountsViews();
@@ -10116,15 +10113,16 @@ export class TillApp extends LitElement {
     if (control === null || !takesFocus(control)) focusOutward(this.renderRoot);
   }
 
+  /** The listing the counter's basket adjusts (`adjustableListing`). */
+  #counterListing(): StoredLines | null {
+    return adjustableListing(this.#store, this.#basketStoredLines(), this.#counterOrderInFlight());
+  }
+
   /** The counter's basket still holds the stored order it held when `open` was opened, at the same
    * revision, and still as the basket requires to offer an adjustment: unchanged, and with no pay,
    * place or hold of it out. */
   #counterStillAdjustable(open: Pick<Adjusting, "orderId" | "revision">): boolean {
-    const listing = adjustableListing(
-      this.#store,
-      this.#basketStoredLines(),
-      this.#counterOrderInFlight(),
-    );
+    const listing = this.#counterListing();
     return (
       listing !== null && listing.orderId === open.orderId && listing.revision === open.revision
     );
@@ -11283,8 +11281,7 @@ export class TillApp extends LitElement {
       reloadCounterOrder: (billId, session) => app.#reloadCounterOrder(billId, session),
       heldOrders: () => app.heldOrders,
       counterExpectedEdit: (billId) => app.#counterExpectedEdit(billId),
-      counterListing: () =>
-        adjustableListing(app.#store, app.#basketStoredLines(), app.#counterOrderInFlight()),
+      counterListing: () => app.#counterListing(),
       counterOrderRead: (billId) => ({
         read: app.#billDiscounts.counterRead(billId),
         setMenus:

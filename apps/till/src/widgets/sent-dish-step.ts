@@ -16,7 +16,8 @@ export interface SentDishStep {
   floor: Element | null;
   /** The dish's row, passed to the step as `wt-step-sheet`'s `clear`. */
   clear: Element | null;
-  back: () => void;
+  /** None where the step has no Back. */
+  back?: () => void;
   dismiss: () => void;
 }
 
@@ -45,6 +46,25 @@ export function sentDishStep(
       if (!step.showing()) return;
       step.close();
       more()?.focus();
+    },
+  };
+}
+
+/** A step the Counter raises for a sent dish in its basket: in the sheet's own place, with no Back,
+ * and `dismissed` handing focus back once a dismissal closes it. */
+export function counterStep(
+  step: Omit<SentDishStepState, "busy">,
+  dismissed: () => void,
+): SentDishStep {
+  return {
+    style: {},
+    anchor: null,
+    floor: null,
+    clear: null,
+    dismiss: () => {
+      if (!step.showing()) return;
+      step.close();
+      dismissed();
     },
   };
 }
