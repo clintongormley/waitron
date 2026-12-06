@@ -17,9 +17,9 @@ export const catalanBackups = {
   "backup.status.manual_running": "Còpia manual en curs (inici: {time})",
   "backup.status.scheduled_running": "Còpia programada en curs (inici: {time})",
   "backup.status.stopped_space_low":
-    "L’última còpia s’ha aturat perquè queda poc espai al disc del servidor. Allibera espai a Estat del servidor i torna-ho a provar.",
+    "L’última còpia s’ha aturat perquè queda poc espai al disc del servidor.",
   "backup.status.stopped_settings_changed":
-    "Els ajustos de les còpies de seguretat han canviat mentre es feia la còpia. Revisa l’última còpia de cada destinació abans de tornar-ho a provar.",
+    "L’última còpia s’ha aturat perquè els ajustos han canviat mentre es feia.",
   "backup.status.on": "Activades",
   "backup.status.off": "Desactivades",
   "backup.status.last": "Última còpia",
@@ -32,7 +32,7 @@ export const catalanBackups = {
   "backup.status.archive_yes": "sí",
   "backup.status.archive_no": "encara no",
   "backup.status.not_primary":
-    "Aquest servidor no és el principal del local. Canvia els ajustos de les còpies de seguretat des del servidor principal.",
+    "Els ajustos de les còpies de seguretat només es poden canviar des del servidor principal.",
   "backup.status.stored_off": "Desactivades. Es conserva la destinació desada.",
   "backup.status.load_failed":
     "Les còpies estan desactivades perquè no es poden fer servir els ajustos desats.",
@@ -71,13 +71,12 @@ export const catalanBackups = {
   "backup.destination.stream_location": "Les còpies es desaran a",
   "backup.destination.folder_required": "Escriu la carpeta on vols desar les còpies.",
   "backup.destination.folder_scratch_refused":
-    "Aquesta carpeta és dins de {folder}, que el servidor buida en arrencar. Tria una carpeta de còpies que en quedi fora.",
-  "backup.destination.folder_unreadable":
-    "El servidor no ha pogut llegir aquesta carpeta. Tria una carpeta a la qual pugui accedir.",
+    "Aquesta carpeta és dins de {folder}, que el servidor buida en arrencar.",
+  "backup.destination.folder_unreadable": "El servidor no ha pogut llegir aquesta carpeta.",
   "backup.destination.folder_relative":
-    "Aquesta carpeta no és una ruta completa. Escriu la ruta completa, començant per /.",
+    "Aquesta carpeta no és una ruta completa que comenci per /.",
   "backup.destination.folder_refused":
-    "El servidor no pot fer servir aquesta carpeta. Treu-ne els tabuladors, els salts de línia i els altres caràcters de control.",
+    "La ruta de la carpeta no pot contenir tabuladors, salts de línia ni altres caràcters de control.",
   "backup.archive_test.timed_out": "L’emmagatzematge ha trigat massa a respondre.",
   "backup.archive_test.read_mismatch":
     "El fitxer de prova que s’ha llegit no és el que s’ha escrit.",
@@ -122,7 +121,7 @@ export const catalanBackups = {
   "stream.demo":
     "Un local en mode Demostració no ofereix la còpia a la teva ubicació de la còpia de seguretat.",
   "stream.settings_incomplete":
-    "Els ajustos desats de la ubicació de la còpia de seguretat són incomplets. Fes servir «Canvia la ubicació de la còpia de seguretat» per tornar-los a introduir o desactiva la còpia.",
+    "Els ajustos desats de la ubicació de la còpia de seguretat són incomplets.",
   "stream.status.state": "Còpia contínua",
   "stream.state.opening": "S’està iniciant",
   "stream.state.streaming": "Activada",
@@ -164,15 +163,15 @@ export const catalanBackups = {
     "Fes servir només lletres sense accent, xifres, espais i símbols bàsics del teclat. No es pot fer servir la cometa simple (').",
   "stream.field.check": "Comprova aquest valor.",
   "stream.error.recovery_key_too_short":
-    "La clau de les còpies d’aquest servidor és massa curta i la còpia contínua no la pot fer servir. Fes servir «Canvia la clau de les còpies» a la targeta «Paquet de recuperació» de més amunt. La clau nova substitueix la curta. Si la targeta només ofereix «Crea una clau mestra nova», tria aquesta opció.",
+    "La clau de les còpies d’aquest servidor és massa curta i la còpia contínua no la pot fer servir.",
   "stream.change": "Canvia la ubicació de la còpia de seguretat",
   "stream.turn_off": "Desactiva",
   "stream.restart": "Torna a iniciar la còpia",
   "stream.turn_off_confirm": "Vols desactivar aquesta còpia?",
   "stream.probe.encryption_unavailable":
-    "La ubicació de la còpia de seguretat ha rebutjat la comprovació del xifratge. Permet l’ús de claus de xifratge proporcionades pel client als ajustos d’aquesta ubicació o fes servir una clau d’accés amb permís per canviar aquest ajust. Després, torna a desar.",
+    "La ubicació de la còpia de seguretat ha rebutjat la comprovació del xifratge.",
   "stream.probe.encryption_ignored":
-    "Aquest proveïdor permet llegir un fitxer sense la seva clau de xifratge. Tria un proveïdor que admeti claus de xifratge proporcionades pel client i torna a desar.",
+    "Aquest proveïdor permet llegir un fitxer sense la seva clau de xifratge.",
   "stream.probe.access_denied":
     "La ubicació de la còpia de seguretat ha rebutjat aquesta clau d’accés.",
   "stream.probe.conditional_write_unsupported":
@@ -238,9 +237,9 @@ export const valencianBackups = {
   "backup.configuration.explanation":
     "Descarrega una còpia xifrada de les cartes, els plànols, els perfils del personal i els ajustos per a configurar un local nou. Les vendes, els registres de facturació i les credencials no es copien.",
   "backup.status.stopped_space_low":
-    "L’última còpia s’ha parat perquè queda poc d’espai en el disc del servidor. Allibera espai en Estat del servidor i torna-ho a provar.",
+    "L’última còpia s’ha parat perquè queda poc d’espai en el disc del servidor.",
   "backup.status.not_primary":
-    "Este servidor no és el principal del local. Canvia els ajustos de les còpies de seguretat des del servidor principal.",
+    "Els ajustos de les còpies de seguretat només es poden canviar des del servidor principal.",
   "backup.status.stored_off": "Desactivades. Es conserva la destinació guardada.",
   "backup.status.load_failed":
     "Les còpies estan desactivades perquè no es poden fer servir els ajustos guardats.",
@@ -268,13 +267,11 @@ export const valencianBackups = {
   "backup.destination.stream_location": "Les còpies es guardaran en",
   "backup.destination.folder_required": "Escriu la carpeta on vols guardar les còpies.",
   "backup.destination.folder_scratch_refused":
-    "Esta carpeta està dins de {folder}, que el servidor buida en arrancar. Tria una carpeta de còpies que quede fora.",
-  "backup.destination.folder_unreadable":
-    "El servidor no ha pogut llegir esta carpeta. Tria una carpeta a la qual puga accedir.",
-  "backup.destination.folder_relative":
-    "Esta carpeta no és una ruta completa. Escriu la ruta completa, començant per /.",
+    "Esta carpeta està dins de {folder}, que el servidor buida en arrancar.",
+  "backup.destination.folder_unreadable": "El servidor no ha pogut llegir esta carpeta.",
+  "backup.destination.folder_relative": "Esta carpeta no és una ruta completa que comence per /.",
   "backup.destination.folder_refused":
-    "El servidor no pot fer servir esta carpeta. Trau-ne els tabuladors, els salts de línia i els altres caràcters de control.",
+    "La ruta de la carpeta no pot contindre tabuladors, salts de línia ni altres caràcters de control.",
   "backup.archive_test.timed_out": "L’emmagatzematge ha tardat massa a respondre.",
   "backup.schedule.time_auto":
     "Deixa que ho decidisca el servidor (després del tancament i dels informes del dia)",
@@ -290,7 +287,7 @@ export const valencianBackups = {
   "stream.demo":
     "Un local en mode Demostració no oferix la còpia a la teua ubicació de la còpia de seguretat.",
   "stream.settings_incomplete":
-    "Els ajustos guardats de la ubicació de la còpia de seguretat són incomplets. Fes servir «Canvia la ubicació de la còpia de seguretat» per a tornar-los a introduir o desactiva la còpia.",
+    "Els ajustos guardats de la ubicació de la còpia de seguretat són incomplets.",
   "stream.status.lag": "Canvis que encara no estan en la ubicació de la còpia de seguretat",
   "stream.form.bucket_required": "Ompli el camp «Nom del contenidor».",
   "stream.form.save": "Guarda i activa",
@@ -302,12 +299,12 @@ export const valencianBackups = {
     "No es poden fer servir dos barres seguides ni una carpeta que es diga «.» o «..».",
   "stream.field.check": "Comprova este valor.",
   "stream.error.recovery_key_too_short":
-    "La clau de les còpies d’este servidor és massa curta i la còpia contínua no la pot fer servir. Fes servir «Canvia la clau de les còpies» en la targeta «Paquet de recuperació» de més amunt. La clau nova substituïx la curta. Si la targeta només oferix «Crea una clau mestra nova», tria esta opció.",
+    "La clau de les còpies d’este servidor és massa curta i la còpia contínua no la pot fer servir.",
   "stream.turn_off_confirm": "Vols desactivar esta còpia?",
   "stream.probe.encryption_unavailable":
-    "La ubicació de la còpia de seguretat ha rebutjat la comprovació del xifratge. Permet l’ús de claus de xifratge proporcionades pel client en els ajustos d’esta ubicació o fes servir una clau d’accés amb permís per a canviar este ajust. Després, torna a guardar.",
+    "La ubicació de la còpia de seguretat ha rebutjat la comprovació del xifratge.",
   "stream.probe.encryption_ignored":
-    "Este proveïdor permet llegir un fitxer sense la seua clau de xifratge. Tria un proveïdor que admeta claus de xifratge proporcionades pel client i torna a guardar.",
+    "Este proveïdor permet llegir un fitxer sense la seua clau de xifratge.",
   "stream.probe.access_denied":
     "La ubicació de la còpia de seguretat ha rebutjat esta clau d’accés.",
   "stream.probe.conditional_write_unsupported":

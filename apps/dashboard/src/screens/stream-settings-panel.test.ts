@@ -132,14 +132,8 @@ async function press(el: StreamSettingsPanel, button: string): Promise<void> {
 
 describe("stream-settings-panel: the bucket form", () => {
   it.each([
-    [
-      "en-GB",
-      "The saved backup location settings are incomplete. Change backup location to enter them again, or turn off the copy.",
-    ],
-    [
-      "es-ES",
-      "Los ajustes guardados de la ubicación de la copia de seguridad están incompletos. Usa Cambiar la ubicación de la copia de seguridad para introducirlos de nuevo o desactiva la copia.",
-    ],
+    ["en-GB", "The saved backup location settings are incomplete."],
+    ["es-ES", "Los ajustes guardados de la ubicación de la copia de seguridad están incompletos."],
   ] as const)("explains incomplete settings and offers repair in %s", async (locale, message) => {
     const before = currentLocale();
     setLocale(locale);
@@ -438,11 +432,11 @@ describe("stream-settings-panel: the bucket form", () => {
   it.each([
     [
       "en-GB",
-      "This venue has a spare box, listed on the Servers page, that receives the venue's copy or is about to, and a venue copies its data to one place at a time. Nothing was saved. To save your backup location here, choose Remove from venue on its row on the Servers page, then save again.",
+      "This venue already has a spare box for its continuous copy. The venue can copy its data to only one place at a time, so nothing was saved.",
     ],
     [
       "es-ES",
-      "Este local tiene un servidor de reserva, en la lista de Servidores, que recibe la copia del local o la recibirá pronto, y un local copia sus datos en un solo sitio a la vez. No se ha guardado nada. Para guardar aquí la ubicación de la copia de seguridad, elige Retirar del local en su fila de Servidores y vuelve a guardar.",
+      "Este local ya tiene un servidor de reserva para su copia continua. Solo se pueden copiar los datos a un sitio a la vez, así que no se ha guardado nada.",
     ],
   ] as const)(
     "explains in %s a Save refused because the venue copies to its standby, and leaves Save working",
@@ -852,7 +846,7 @@ describe("stream-settings-panel: once set up", () => {
   });
 
   it.each(["en-GB", "es-ES"])(
-    "in %s, points a too-short-key refusal at Change the backup key on the recovery pack card, with no button of its own",
+    "in %s, explains why the continuous copy cannot use the backup key, with no button inside the alert",
     async (locale) => {
       const before = currentLocale();
       setLocale(locale);
@@ -866,9 +860,10 @@ describe("stream-settings-panel: once set up", () => {
         fillRequired(el);
         await press(el, "save");
         const alert = text(el, "[role=alert]");
-        expect(alert).toContain(t("recovery_pack.title"));
-        expect(alert).toContain(
-          locale === "en-GB" ? "“Change the backup key”" : "«Cambiar la clave de las copias»",
+        expect(alert).toBe(
+          locale === "en-GB"
+            ? "The backup key this box holds is too short, so the continuous copy cannot use it."
+            : "La clave de las copias de este servidor es demasiado corta, así que la copia continua no puede usarla.",
         );
         expect(q(el, "[data-test=recovery-key-action]")).toBeNull();
       } finally {

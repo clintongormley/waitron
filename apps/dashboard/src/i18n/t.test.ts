@@ -114,16 +114,13 @@ it.each([
 );
 
 it.each([
-  ["ca-ES", "Treu del local", "No s’ha desat res."],
-  ["ca-ES-valencia", "Trau del local", "No s’ha guardat res."],
-] as const)(
-  "names the server action when the backup location cannot be saved in %s",
-  (locale, remove, noSave) => {
-    const message = codeMessage("backup.spare_stream_active", locale);
-    expect(message).toContain(remove);
-    expect(message).toContain(noSave);
-  },
-);
+  ["ca-ES", "no s’ha desat res."],
+  ["ca-ES-valencia", "no s’ha guardat res."],
+] as const)("names the spare box's copy when saving fails in %s", (locale, noSave) => {
+  const message = codeMessage("backup.spare_stream_active", locale);
+  expect(message).toContain("un servidor de reserva per a la còpia contínua.");
+  expect(message).toContain(noSave);
+});
 
 it.each(["ca-ES", "ca-ES-valencia"])(
   "names the invoice action and explains an unconfirmed menu schedule in the %s notices",

@@ -1626,50 +1626,45 @@ export const CODE_MESSAGES: Readonly<
     es: "Añade al menos una línea de IVA",
   },
   "backup.not_primary": {
-    en: "This node isn't the venue's primary — change backups from the primary node",
-    es: "Este nodo no es el principal del local; cambia las copias de seguridad desde el nodo principal",
-    "ca-ES":
-      "Aquest servidor no és el principal del local. Canvia els ajustos de les còpies de seguretat des del servidor principal.",
+    en: "Only the venue’s main box can manage backups.",
+    es: "Solo el servidor principal del local puede gestionar las copias de seguridad.",
+    "ca-ES": "Només el servidor principal del local pot gestionar les còpies de seguretat.",
     "ca-ES-valencia":
-      "Este servidor no és el principal del local. Canvia els ajustos de les còpies de seguretat des del servidor principal.",
+      "Només el servidor principal del local pot gestionar les còpies de seguretat.",
   },
   "backup.recovery_key_too_short": {
-    en: "The backup key this box holds is too short. Use “Change the backup key” on the Recovery pack card to replace it. If the card offers only “Make a new master key”, use that: it replaces the backup key too.",
-    es: "La clave de las copias que tiene este servidor es demasiado corta. Usa «Cambiar la clave de las copias» en la tarjeta Paquete de recuperación para sustituirla. Si la tarjeta solo ofrece «Crear una clave maestra nueva», usa esa opción: también sustituye la clave de las copias.",
-    "ca-ES":
-      "La clau de les còpies d’aquest servidor és massa curta. Tria «Canvia la clau de les còpies» a la targeta «Paquet de recuperació» per substituir-la. Si la targeta només ofereix «Crea una clau mestra nova», tria aquesta opció. També substitueix la clau de les còpies.",
-    "ca-ES-valencia":
-      "La clau de les còpies d’este servidor és massa curta. Tria «Canvia la clau de les còpies» en la targeta «Paquet de recuperació» per a substituir-la. Si la targeta només oferix «Crea una clau mestra nova», tria esta opció. També substituïx la clau de les còpies.",
+    en: "The backup key this box holds is too short.",
+    es: "La clave de las copias que tiene este servidor es demasiado corta.",
+    "ca-ES": "La clau de les còpies d’aquest servidor és massa curta.",
+    "ca-ES-valencia": "La clau de les còpies d’este servidor és massa curta.",
   },
   "backup.recovery_key_missing": {
-    en: "This box holds no backup key. Use “Change the backup key” on the Recovery pack card to make one. If the card offers only “Make a new master key”, use that: it makes a backup key too.",
-    es: "Este servidor no tiene clave de las copias. Usa «Cambiar la clave de las copias» en la tarjeta Paquete de recuperación para crearla. Si la tarjeta solo ofrece «Crear una clave maestra nueva», usa esa opción: también crea una clave de las copias.",
-    "ca-ES":
-      "El servidor no té cap clau de les còpies. Tria «Canvia la clau de les còpies» a la targeta «Paquet de recuperació» per crear-ne una. Si la targeta només ofereix «Crea una clau mestra nova», tria aquesta opció. També crea una clau de les còpies.",
-    "ca-ES-valencia":
-      "El servidor no té cap clau de les còpies. Tria «Canvia la clau de les còpies» en la targeta «Paquet de recuperació» per a crear-ne una. Si la targeta només oferix «Crea una clau mestra nova», tria esta opció. També crea una clau de les còpies.",
+    en: "This box holds no backup key.",
+    es: "Este servidor no tiene clave de las copias.",
+    "ca-ES": "El servidor no té cap clau de les còpies.",
+    "ca-ES-valencia": "El servidor no té cap clau de les còpies.",
   },
   "backup.key_number_unknown": {
-    en: "This box holds a backup key but cannot read its number, so changing it could make a key a removed box still has. Nothing was changed. Use “Make a new master key” on the Recovery pack card instead: it moves backups to a key no other box has.",
-    es: "Este servidor tiene una clave de las copias pero no puede leer su número, así que cambiarla podría crear una clave que aún tiene un servidor retirado. No se ha cambiado nada. Usa «Crear una clave maestra nueva» en la tarjeta Paquete de recuperación: pasa las copias a una clave que ningún otro servidor tiene.",
+    en: "This box cannot read the number of its backup key. Changing it could make a key that a removed box still holds, so nothing was changed.",
+    es: "Este servidor no puede leer el número de la clave de las copias. Cambiarla podría crear una clave que aún tiene un servidor retirado, así que no se ha cambiado nada.",
     "ca-ES":
-      "Aquest servidor té una clau de les còpies però no en pot llegir el número. Si la canvies, podries crear una clau que encara té un servidor retirat. No s’ha canviat res. Tria «Crea una clau mestra nova» a la targeta «Paquet de recuperació». Les còpies passaran a fer servir una clau que no té cap altre servidor.",
+      "Aquest servidor no pot llegir el número de la clau de les còpies. Canviar-la podria crear una clau que encara té un servidor retirat, de manera que no s’ha canviat res.",
     "ca-ES-valencia":
-      "Este servidor té una clau de les còpies però no en pot llegir el número. Si la canvies, podries crear una clau que encara té un servidor retirat. No s’ha canviat res. Tria «Crea una clau mestra nova» en la targeta «Paquet de recuperació». Les còpies passaran a fer servir una clau que no té cap altre servidor.",
+      "Este servidor no pot llegir el número de la clau de les còpies. Canviar-la podria crear una clau que encara té un servidor retirat, de manera que no s’ha canviat res.",
   },
   "promotion.break_glass_invalid": {
     en: "That is not the current master key. Check the recovery pack and type it again.",
     es: "Esa no es la clave maestra actual. Revisa el paquete de recuperación y vuelve a escribirla.",
   },
   "backup.destinations_invalid": {
-    en: "Check the backup destination",
-    es: "Revisa el destino de la copia de seguridad",
-    "ca-ES": "Revisa la destinació de les còpies de seguretat.",
+    en: "The backup destination is invalid.",
+    es: "El destino de la copia de seguridad no es válido.",
+    "ca-ES": "La destinació de les còpies de seguretat no és vàlida.",
   },
   "backup.cloud_needs_daily": {
     en: "Waitron Cloud keeps one copy a day, so it needs a backup every day.",
     es: "Waitron Cloud guarda una copia al día, así que necesita una copia de seguridad cada día.",
-    "ca-ES": "Waitron Cloud conserva una còpia al dia. Programa una còpia de seguretat cada dia.",
+    "ca-ES": "Waitron Cloud conserva una còpia al dia i necessita una còpia de seguretat cada dia.",
   },
   "backup.cloud_unavailable": {
     en: "Waitron Cloud backups are not available on this box yet.",
@@ -1680,34 +1675,33 @@ export const CODE_MESSAGES: Readonly<
       "Les còpies de seguretat en Waitron Cloud encara no estan disponibles en este servidor.",
   },
   "backup.request_invalid": {
-    en: "Check the backup settings and try again",
-    es: "Revisa los ajustes de la copia de seguridad e inténtalo de nuevo",
-    "ca-ES": "Revisa els ajustos de les còpies i torna-ho a provar.",
+    en: "The backup settings are invalid.",
+    es: "Los ajustes de la copia de seguridad no son válidos.",
+    "ca-ES": "Els ajustos de les còpies de seguretat no són vàlids.",
   },
   "backup.effective_mismatch": {
-    en: "The box could not confirm which backup key its backups use: the key it loaded is not the one it holds. Reload the page and try again. If this message comes back, stop changing backup settings here: this page cannot tell which key is right.",
-    es: "El servidor no ha podido confirmar qué clave usan sus copias: la clave que ha cargado no es la que tiene guardada. Recarga la página y vuelve a intentarlo. Si este mensaje vuelve a salir, no sigas cambiando los ajustes de las copias aquí: esta página no puede saber qué clave es la correcta.",
+    en: "The box could not confirm which backup key its backups use. The key it loaded differs from the one it has saved.",
+    es: "El servidor no ha podido confirmar qué clave usan sus copias. La clave que ha cargado es distinta de la que tiene guardada.",
     "ca-ES":
-      "El servidor no ha pogut confirmar quina clau fan servir les còpies. La clau que ha carregat no és la que té desada. Torna a carregar la pàgina i prova-ho de nou. Si el missatge torna a sortir, deixa de canviar els ajustos de les còpies aquí. Aquesta pàgina no pot determinar quina clau és la correcta.",
+      "El servidor no ha pogut confirmar quina clau fan servir les còpies. La clau que ha carregat és diferent de la que té desada.",
     "ca-ES-valencia":
-      "El servidor no ha pogut confirmar quina clau fan servir les còpies. La clau que ha carregat no és la que té guardada. Torna a carregar la pàgina i prova-ho de nou. Si el missatge torna a eixir, deixa de canviar els ajustos de les còpies ací. Esta pàgina no pot determinar quina clau és la correcta.",
+      "El servidor no ha pogut confirmar quina clau fan servir les còpies. La clau que ha carregat és diferent de la que té guardada.",
   },
   "backup.not_enabled": {
-    en: "Turn on scheduled backups before starting a backup.",
-    es: "Activa las copias programadas antes de iniciar una copia.",
-    "ca-ES": "Activa les còpies programades abans d’iniciar una còpia.",
+    en: "A backup could not start in the box’s current state.",
+    es: "No se ha podido iniciar una copia con el estado actual del servidor.",
+    "ca-ES": "No s’ha pogut iniciar una còpia amb l’estat actual del servidor.",
   },
   "backup.run_in_progress": {
-    en: "A backup was already running. Try again once it finishes.",
-    es: "Ya había una copia de seguridad en curso. Vuelve a intentarlo cuando termine.",
-    "ca-ES": "Ja hi havia una còpia en curs. Torna-ho a provar quan acabi.",
-    "ca-ES-valencia": "Ja hi havia una còpia en curs. Torna-ho a provar quan acabe.",
+    en: "A backup was already running.",
+    es: "Ya había una copia de seguridad en curso.",
+    "ca-ES": "Ja hi havia una còpia en curs.",
+    "ca-ES-valencia": "Ja hi havia una còpia en curs.",
   },
   "backup.reload_in_progress": {
-    en: "The box is still applying an earlier change. Wait a moment and try again.",
-    es: "El servidor todavía está aplicando un cambio anterior. Espera un momento y vuelve a intentarlo.",
-    "ca-ES":
-      "El servidor encara està aplicant un canvi anterior. Espera un moment i torna-ho a provar.",
+    en: "The box is still applying an earlier change.",
+    es: "El servidor todavía está aplicando un cambio anterior.",
+    "ca-ES": "El servidor encara està aplicant un canvi anterior.",
   },
   "backup.stream_held_by_another_box": {
     en: "Another box may be writing the copy, so this box refused to try again. Check Box status for the current reason. Use “Change backup location” in Backups only if you know this box is serving the venue. If another box replaced this one, switch this box off.",
@@ -1718,12 +1712,12 @@ export const CODE_MESSAGES: Readonly<
       "Pot ser que un altre servidor estiga escrivint la còpia. Per això, este servidor no ho ha tornat a provar. Consulta el motiu en «Estat del servidor». Fes servir «Canvia la ubicació de la còpia de seguretat» en «Còpies de seguretat» només si saps que este servidor té el local en marxa. Si un altre servidor l’ha substituït, apaga este servidor.",
   },
   "backup.spare_stream_active": {
-    en: "This venue has a spare box, listed on the Servers page, that receives the venue's copy or is about to, and a venue copies its data to one place at a time. Nothing was saved. To save your backup location here, choose Remove from venue on its row on the Servers page, then save again.",
-    es: "Este local tiene un servidor de reserva, en la lista de Servidores, que recibe la copia del local o la recibirá pronto, y un local copia sus datos en un solo sitio a la vez. No se ha guardado nada. Para guardar aquí la ubicación de la copia de seguridad, elige Retirar del local en su fila de Servidores y vuelve a guardar.",
+    en: "This venue already has a spare box for its continuous copy. The venue can copy its data to only one place at a time, so nothing was saved.",
+    es: "Este local ya tiene un servidor de reserva para su copia continua. Solo se pueden copiar los datos a un sitio a la vez, así que no se ha guardado nada.",
     "ca-ES":
-      "Aquest local té un servidor de reserva a la llista de «Servidors». Ja rep la còpia del local o està a punt de rebre-la. El local només envia les dades a un lloc alhora. No s’ha desat res. Tria «Treu del local» a la fila del servidor de reserva i torna a desar la ubicació de la còpia de seguretat.",
+      "Aquest local ja té un servidor de reserva per a la còpia contínua. Com que només es poden copiar les dades a un lloc alhora, no s’ha desat res.",
     "ca-ES-valencia":
-      "Este local té un servidor de reserva en la llista de «Servidors». Ja rep la còpia del local o està a punt de rebre-la. El local només envia les dades a un lloc alhora. No s’ha guardat res. Tria «Trau del local» en la fila del servidor de reserva i torna a guardar la ubicació de la còpia de seguretat.",
+      "Este local ja té un servidor de reserva per a la còpia contínua. Com que només es poden copiar les dades en un lloc alhora, no s’ha guardat res.",
   },
   "backup.stream_config_unsafe": {
     en: "The continuous copy cannot use one of these settings as written.",
@@ -1732,39 +1726,34 @@ export const CODE_MESSAGES: Readonly<
     "ca-ES-valencia": "La còpia contínua no pot fer servir un d’estos ajustos tal com està escrit.",
   },
   "backup.stream_test_failed": {
-    en: "Your backup location failed the test. Check the address, the key and its permissions.",
-    es: "La ubicación de la copia de seguridad no ha superado la prueba. Revisa la dirección, la clave y sus permisos.",
-    "ca-ES":
-      "La ubicació de la còpia de seguretat no ha superat la prova. Revisa l’adreça, la clau i els permisos.",
+    en: "Your backup location failed the test.",
+    es: "La ubicación de la copia de seguridad no ha superado la prueba.",
+    "ca-ES": "La ubicació de la còpia de seguretat no ha superat la prova.",
   },
   "backup.not_configured": {
-    en: "This box has no backup settings yet. Reload the page, then choose Turn on backups.",
-    es: "Este servidor aún no tiene ajustes de copia de seguridad. Recarga la página y elige Activar las copias.",
-    "ca-ES":
-      "Aquest servidor encara no té ajustos de còpies. Torna a carregar la pàgina i tria «Activa les còpies».",
-    "ca-ES-valencia":
-      "Este servidor encara no té ajustos de còpies. Torna a carregar la pàgina i tria «Activa les còpies».",
+    en: "This box has no backup settings yet.",
+    es: "Este servidor aún no tiene ajustes de copia de seguridad.",
+    "ca-ES": "Aquest servidor encara no té ajustos de còpies.",
+    "ca-ES-valencia": "Este servidor encara no té ajustos de còpies.",
   },
   "backup.stream_not_configured": {
-    en: "Set up the continuous copy first.",
-    es: "Configura primero la copia continua.",
-    "ca-ES": "Configura primer la còpia contínua.",
+    en: "The continuous copy is not set up.",
+    es: "La copia continua no está configurada.",
+    "ca-ES": "La còpia contínua no està configurada.",
   },
   "backup.archive_namespace_overlap": {
-    en: "The continuous copy and the scheduled backups would write into each other's folder in this storage. Choose a different folder for one of them.",
-    es: "La copia continua y las copias programadas escribirían una en la carpeta de la otra en este almacenamiento. Elige otra carpeta para una de ellas.",
+    en: "The continuous copy and the scheduled backups would write into each other’s folder in this storage.",
+    es: "La copia continua y las copias programadas escribirían una en la carpeta de la otra en este almacenamiento.",
     "ca-ES":
-      "La còpia contínua i les còpies programades escriurien cadascuna a la carpeta de l’altra en aquest emmagatzematge. Tria una altra carpeta per a una de les dues.",
+      "La còpia contínua i les còpies programades escriurien cadascuna a la carpeta de l’altra en aquest emmagatzematge.",
     "ca-ES-valencia":
-      "La còpia contínua i les còpies programades escriurien cada una en la carpeta de l’altra en este emmagatzematge. Tria una altra carpeta per a una de les dos.",
+      "La còpia contínua i les còpies programades escriurien cada una en la carpeta de l’altra en este emmagatzematge.",
   },
   "backup.archive_test_failed": {
-    en: "The storage failed the test, so nothing was saved. Check the address, the key and its permissions.",
-    es: "El almacenamiento no ha superado la prueba, así que no se ha guardado nada. Revisa la dirección, la clave y sus permisos.",
-    "ca-ES":
-      "L’emmagatzematge no ha superat la prova. No s’ha desat res. Revisa l’adreça, la clau i els permisos.",
-    "ca-ES-valencia":
-      "L’emmagatzematge no ha superat la prova. No s’ha guardat res. Revisa l’adreça, la clau i els permisos.",
+    en: "The storage failed the test, so nothing was saved.",
+    es: "El almacenamiento no ha superado la prueba, así que no se ha guardado nada.",
+    "ca-ES": "L’emmagatzematge no ha superat la prova. No s’ha desat res.",
+    "ca-ES-valencia": "L’emmagatzematge no ha superat la prova. No s’ha guardat res.",
   },
   "backup.archive_invalid": {
     en: "Waitron could not verify the saved backup.",
@@ -1881,12 +1870,10 @@ export const CODE_MESSAGES: Readonly<
     "ca-ES-valencia": "No s’han pogut llegir els ajustos guardats de la còpia contínua.",
   },
   "backup.stream_request_failed": {
-    en: "Your backup location did not answer. Check this box's internet connection and the address of your backup location.",
-    es: "La ubicación de la copia de seguridad no ha respondido. Revisa la conexión a internet de este servidor y la dirección de la ubicación de la copia de seguridad.",
-    "ca-ES":
-      "La ubicació de la còpia de seguretat no ha respost. Revisa la connexió a internet d’aquest servidor i l’adreça de la ubicació.",
-    "ca-ES-valencia":
-      "La ubicació de la còpia de seguretat no ha respost. Revisa la connexió a internet d’este servidor i l’adreça de la ubicació.",
+    en: "The request to your backup location failed.",
+    es: "Ha fallado la solicitud a la ubicación de la copia de seguridad.",
+    "ca-ES": "Ha fallat la sol·licitud a la ubicació de la còpia de seguretat.",
+    "ca-ES-valencia": "Ha fallat la sol·licitud a la ubicació de la còpia de seguretat.",
   },
   "reader.not_listed": {
     en: "This reader is no longer listed by the payment provider.",

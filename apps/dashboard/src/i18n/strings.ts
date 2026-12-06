@@ -2811,9 +2811,9 @@ export const en = {
   "backup.status.manual_running": "Manual backup in progress (started {time})",
   "backup.status.scheduled_running": "Scheduled backup in progress (started {time})",
   "backup.status.stopped_space_low":
-    "The last backup stopped because the box is low on disk space. Free space on Box status and try again.",
+    "The last backup stopped because the box is low on disk space.",
   "backup.status.stopped_settings_changed":
-    "The backup settings changed while the backup was running. Check the latest backup at each destination before trying again.",
+    "The last backup stopped because its settings changed while it was running.",
   "backup.status.on": "On",
   "backup.status.off": "Off",
   "backup.status.last": "Last backup",
@@ -2825,8 +2825,7 @@ export const en = {
   "backup.status.archive_current": "Backup under the current key",
   "backup.status.archive_yes": "yes",
   "backup.status.archive_no": "not yet",
-  "backup.status.not_primary":
-    "This node isn't the venue's primary, so backups are changed from the primary node.",
+  "backup.status.not_primary": "Backup settings can only be changed on the main box.",
   "backup.status.stored_off": "Switched off — the saved destination is kept",
   "backup.status.load_failed": "Backups are off because the saved settings can't be used.",
   "backup_evidence.heading": "What the box recorded",
@@ -2943,13 +2942,11 @@ export const en = {
   "backup.destination.stream_location": "Backups will be stored in",
   "backup.destination.folder_required": "Enter the folder to save backups in.",
   "backup.destination.folder_scratch_refused":
-    "This folder is inside {folder}, which the box empties at startup. Choose a backup folder outside it.",
-  "backup.destination.folder_unreadable":
-    "The box could not read this folder. Choose a folder the box can access.",
-  "backup.destination.folder_relative":
-    "This folder is not a full path. Enter the full path, starting with /.",
+    "This folder is inside {folder}, which the box empties at startup.",
+  "backup.destination.folder_unreadable": "The box could not read this folder.",
+  "backup.destination.folder_relative": "This folder is not a full path starting with /.",
   "backup.destination.folder_refused":
-    "The box cannot use this folder. Remove any tab, line break or other control character.",
+    "The folder path cannot contain tabs, line breaks or other control characters.",
   "backup.archive_test.timed_out": "The storage took too long to answer.",
   "backup.archive_test.read_mismatch": "The test file read back was not the one written.",
   "backup.archive_test.not_listed": "The test file was written but the storage did not list it.",
@@ -2988,8 +2985,7 @@ export const en = {
     "The box sends every change to your backup location, S3-compatible storage you own, within seconds. If the box is lost, a new one can be rebuilt from it with the recovery pack.",
   "stream.not_primary": "Only the main box sends the copy to your backup location.",
   "stream.demo": "A Demo venue does not offer a copy to your backup location.",
-  "stream.settings_incomplete":
-    "The saved backup location settings are incomplete. Change backup location to enter them again, or turn off the copy.",
+  "stream.settings_incomplete": "The saved backup location settings are incomplete.",
   "stream.status.state": "Continuous copy",
   "stream.state.opening": "Starting",
   "stream.state.streaming": "On",
@@ -3030,15 +3026,14 @@ export const en = {
     "Use only unaccented letters, digits, spaces and basic keyboard symbols. A single quote (') cannot be used.",
   "stream.field.check": "Check this value.",
   "stream.error.recovery_key_too_short":
-    "The backup key this box holds is too short, so the continuous copy cannot use it. Use “Change the backup key” on the Recovery pack card above: the new key replaces the short one. If the card offers only “Make a new master key”, use that instead.",
+    "The backup key this box holds is too short, so the continuous copy cannot use it.",
   "stream.change": "Change backup location",
   "stream.turn_off": "Turn off",
   "stream.restart": "Start the copy again",
   "stream.turn_off_confirm": "Turn off this copy?",
-  "stream.probe.encryption_unavailable":
-    "Your backup location refused the encryption check. Allow customer-supplied encryption keys in its settings, or use an access key allowed to change that setting. Then save again.",
+  "stream.probe.encryption_unavailable": "Your backup location refused the encryption check.",
   "stream.probe.encryption_ignored":
-    "This provider lets a file be read without its encryption key. Choose a provider that supports customer-supplied encryption keys, then save again.",
+    "This provider lets a file be read without its encryption key.",
   "stream.probe.access_denied": "Your backup location refused this access key.",
   "stream.probe.conditional_write_unsupported":
     "This storage does not support the safe-write check Waitron needs.",
@@ -8209,9 +8204,9 @@ export const es: Record<StringKey, string> = {
   "backup.status.manual_running": "Copia manual en curso (inicio: {time})",
   "backup.status.scheduled_running": "Copia programada en curso (inicio: {time})",
   "backup.status.stopped_space_low":
-    "La última copia se detuvo porque queda poco espacio en el disco. Libera espacio en Estado del servidor y vuelve a intentarlo.",
+    "La última copia se detuvo porque queda poco espacio en el disco.",
   "backup.status.stopped_settings_changed":
-    "La configuración de las copias de seguridad cambió mientras se hacía la copia. Revisa la última copia de cada destino antes de volver a intentarlo.",
+    "La última copia se detuvo porque sus ajustes cambiaron mientras se hacía.",
   "backup.status.on": "Activadas",
   "backup.status.off": "Desactivadas",
   "backup.status.last": "Última copia",
@@ -8224,7 +8219,7 @@ export const es: Record<StringKey, string> = {
   "backup.status.archive_yes": "sí",
   "backup.status.archive_no": "todavía no",
   "backup.status.not_primary":
-    "Este nodo no es el principal del local, así que las copias de seguridad se cambian desde el nodo principal.",
+    "Los ajustes de las copias solo se pueden cambiar en el servidor principal.",
   "backup.status.stored_off": "Desactivadas; el destino guardado se conserva",
   "backup.status.load_failed":
     "Las copias están desactivadas porque no se pueden usar los ajustes guardados.",
@@ -8345,13 +8340,11 @@ export const es: Record<StringKey, string> = {
   "backup.destination.stream_location": "Las copias se guardarán en",
   "backup.destination.folder_required": "Escribe la carpeta donde guardar las copias.",
   "backup.destination.folder_scratch_refused":
-    "Esta carpeta está dentro de {folder}, que el servidor vacía al arrancar. Elige una carpeta de copias fuera de ella.",
-  "backup.destination.folder_unreadable":
-    "El servidor no ha podido leer esta carpeta. Elige una carpeta a la que pueda acceder.",
-  "backup.destination.folder_relative":
-    "Esta carpeta no es una ruta completa. Escribe la ruta completa, empezando por /.",
+    "Esta carpeta está dentro de {folder}, que el servidor vacía al arrancar.",
+  "backup.destination.folder_unreadable": "El servidor no ha podido leer esta carpeta.",
+  "backup.destination.folder_relative": "Esta carpeta no es una ruta completa que empiece por /.",
   "backup.destination.folder_refused":
-    "El servidor no puede usar esta carpeta. Quita cualquier tabulador, salto de línea u otro carácter de control.",
+    "La ruta de la carpeta no puede contener tabuladores, saltos de línea ni otros caracteres de control.",
   "backup.archive_test.timed_out": "El almacenamiento ha tardado demasiado en responder.",
   "backup.archive_test.read_mismatch": "El archivo de prueba leído no era el que se escribió.",
   "backup.archive_test.not_listed":
@@ -8394,7 +8387,7 @@ export const es: Record<StringKey, string> = {
   "stream.demo":
     "Un local en Demostración no ofrece copia en tu ubicación de la copia de seguridad.",
   "stream.settings_incomplete":
-    "Los ajustes guardados de la ubicación de la copia de seguridad están incompletos. Usa Cambiar la ubicación de la copia de seguridad para introducirlos de nuevo o desactiva la copia.",
+    "Los ajustes guardados de la ubicación de la copia de seguridad están incompletos.",
   "stream.status.state": "Copia continua",
   "stream.state.opening": "Iniciando",
   "stream.state.streaming": "Activada",
@@ -8435,15 +8428,15 @@ export const es: Record<StringKey, string> = {
     "Usa solo letras sin tilde, cifras, espacios y símbolos básicos del teclado. No se puede usar la comilla simple (').",
   "stream.field.check": "Revisa este valor.",
   "stream.error.recovery_key_too_short":
-    "La clave de las copias de este servidor es demasiado corta, así que la copia continua no puede usarla. Usa «Cambiar la clave de las copias» en la tarjeta Paquete de recuperación, más arriba: la clave nueva sustituye a la corta. Si la tarjeta solo ofrece «Crear una clave maestra nueva», usa esa opción.",
+    "La clave de las copias de este servidor es demasiado corta, así que la copia continua no puede usarla.",
   "stream.change": "Cambiar la ubicación de la copia de seguridad",
   "stream.turn_off": "Desactivar",
   "stream.restart": "Volver a iniciar la copia",
   "stream.turn_off_confirm": "¿Desactivar esta copia?",
   "stream.probe.encryption_unavailable":
-    "La ubicación de la copia de seguridad ha rechazado la comprobación de cifrado. Permite claves de cifrado proporcionadas por el cliente en sus ajustes o usa una clave de acceso con permiso para cambiar ese ajuste. Después, vuelve a guardar.",
+    "La ubicación de la copia de seguridad ha rechazado la comprobación de cifrado.",
   "stream.probe.encryption_ignored":
-    "Este proveedor permite leer un archivo sin su clave de cifrado. Elige un proveedor que admita claves de cifrado proporcionadas por el cliente y vuelve a guardar.",
+    "Este proveedor permite leer un archivo sin su clave de cifrado.",
   "stream.probe.access_denied":
     "La ubicación de la copia de seguridad ha rechazado esta clave de acceso.",
   "stream.probe.conditional_write_unsupported":

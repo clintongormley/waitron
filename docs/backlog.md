@@ -774,7 +774,7 @@ _Formerly entries spread across the old sections, C125 among them; part of A9._ 
 
 - **A1879. Refusals say what failed.** Check the remaining Till field refusals, discount check
   refusals, refund and box-status notices. Finish the Dashboard sign-in, device profiles, held
-  payments, backup actions and box management wording. Update server, setup, print agent and
+  payments, recovery-pack actions and box management wording. Update server, setup, print agent and
   recovery pack. Keep the fiscal module wording in its own change.
   [Plan](superpowers/plans/2026-12-05-a1879-refusal-copy.md)
 
