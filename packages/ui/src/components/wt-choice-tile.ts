@@ -68,9 +68,6 @@ export class WtChoiceTile extends LitElement {
 
       :host([size="row"]) button {
         min-block-size: var(--wt-menu-row-height);
-        padding-inline: calc(
-          var(--wt-space-3) + var(--wt-space-1) / 2 - var(--wt-choice-border-width)
-        );
         font-size: var(--wt-menu-row-label-size);
       }
 

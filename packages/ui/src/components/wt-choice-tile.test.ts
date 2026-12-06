@@ -285,9 +285,10 @@ test("a row-sized action is a 52px line-bordered row: a 20px primary icon, a bol
   expect(iconBox.width).toBe(20);
   expect(iconBox.height).toBe(20);
   expect(getComputedStyle(icon).color).toBe("rgb(17, 90, 100)");
-  expect(iconBox.left - box.left).toBe(14);
+  expect(getComputedStyle(button).paddingInlineStart).toBe("14px");
+  expect(iconBox.left - box.left).toBe(15);
   expect(label.getBoundingClientRect().left - iconBox.right).toBe(10);
-  expect(box.right - hint.getBoundingClientRect().right).toBe(14);
+  expect(box.right - hint.getBoundingClientRect().right).toBe(15);
 });
 
 test("a 390px row-sized action with a long hint that has no spaces keeps its 20px icon and its label on one line, and wraps the hint inside the row", async () => {
