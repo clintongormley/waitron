@@ -69,8 +69,12 @@ import "../widgets/backup-audit.js";
 import "./other-card-machines-panel.js";
 import "./payments-settings-panel.js";
 import type { ReaderStatusKey } from "../widgets/reader-status.js";
-import { readerListColumns, usesInheritedMark } from "../widgets/reader-list-columns.js";
-import { inheritedNote, inheritedNoteStyles } from "../widgets/inherited-mark.js";
+import {
+  readerListColumns,
+  readerListStyles,
+  usesInheritedMark,
+} from "../widgets/reader-list-columns.js";
+import { inheritedNote } from "../widgets/inherited-mark.js";
 import "../widgets/reader-details-dialog.js";
 import { HardwareDeleteDialog } from "../widgets/hardware-delete-dialog.js";
 import { readerDeleteCopy } from "../widgets/reader-delete-copy.js";
@@ -213,7 +217,7 @@ export class PaymentsScreen extends LitElement {
     baseStyles,
     pageTitleStyles,
     titleRowStyles,
-    inheritedNoteStyles,
+    readerListStyles,
     pageToastStyles,
     css`
       :host {
@@ -2486,55 +2490,50 @@ export class PaymentsScreen extends LitElement {
       }
       ${errorText ? html`<p class="error" role="alert">${errorText}</p>` : nothing}
       <section data-test="readers-section">
-        <!-- A table keeps the column order it restored after its viewKey goes, so a new one. -->
-        ${keyed(
-          tools,
-          html`<wt-data-table
-            noMatchesMessage=${tableNoMatches()}
-            filterSearchPlaceholder=${t("categories.combobox_search")}
-            filterNoResultsLabel=${t("categories.combobox_no_results")}
-            filtersLabel=${t("table.filters")}
-            filteredColumnLabel=${t("table.filtered_column")}
-            filtersClearAllLabel=${t("table.filters_clear_all")}
-            filtersCloseLabel=${t("table.filters_close")}
-            aria-label=${t("nav.payments")}
-            ?searchable=${tools}
-            searchLabel=${t("payments.readers_search")}
-            .viewKey=${tools ? "waitron.payments.readers.table" : undefined}
-            customiseColumnsLabel=${t("table.customise_columns")}
-            customiseLabel=${t("table.customise")}
-            restoreColumnsLabel=${t("table.restore_columns")}
-            doneLabel=${t("table.done")}
-            moveColumnLabel=${t("table.move_column")}
-            showColumnLabel=${t("table.show_column")}
-            hideColumnLabel=${t("table.hide_column")}
-            alwaysShownColumnLabel=${t("table.column_always_shown")}
-            lastShownColumnLabel=${t("table.column_last_shown")}
-            columnPositionLabel=${t("table.column_position")}
-            .rows=${this.readers ?? []}
-            .columns=${this.#readerColumns(tools)}
-            .rowKey=${(reader: ReaderRow) => reader.id}
-            .rowHref=${(reader: ReaderRow) => {
-              const view = this.#url.read("view");
-              const list =
-                view === null ? "/payments" : `/payments/view/${encodePathSegment(view)}`;
-              return `${list}/reader/${encodePathSegment(reader.id)}`;
-            }}
-            .rowLinkDraggable=${false}
-            .rowClick=${(reader: ReaderRow, opener: HTMLElement) => {
-              if (!this.busy) void this.#editFromList(reader, opener);
-            }}
-            .rowClickLabel=${(reader: ReaderRow) => `${t("action.edit")}: ${reader.name}`}
-            .emptyMessage=${this.readers?.length ? tableNoMatches() : t("payments.readers_empty")}
-            .loading=${this.readers === undefined && this.readersLoadError === null}
-            .loadingMessage=${t("payments.readers_loading")}
-            .readError=${
-              this.readersLoadError === null
-                ? undefined
-                : { message: readersLoadMessage(this.readersLoadError), retry: this.#retryReaders }
-            }
-          ></wt-data-table>`,
-        )}
+        <wt-data-table
+          noMatchesMessage=${tableNoMatches()}
+          filterSearchPlaceholder=${t("categories.combobox_search")}
+          filterNoResultsLabel=${t("categories.combobox_no_results")}
+          filtersLabel=${t("table.filters")}
+          filteredColumnLabel=${t("table.filtered_column")}
+          filtersClearAllLabel=${t("table.filters_clear_all")}
+          filtersCloseLabel=${t("table.filters_close")}
+          aria-label=${t("nav.payments")}
+          ?searchable=${tools}
+          searchLabel=${t("payments.readers_search")}
+          .viewKey=${tools ? "waitron.payments.readers.table" : undefined}
+          customiseColumnsLabel=${t("table.customise_columns")}
+          customiseLabel=${t("table.customise")}
+          restoreColumnsLabel=${t("table.restore_columns")}
+          doneLabel=${t("table.done")}
+          moveColumnLabel=${t("table.move_column")}
+          showColumnLabel=${t("table.show_column")}
+          hideColumnLabel=${t("table.hide_column")}
+          alwaysShownColumnLabel=${t("table.column_always_shown")}
+          lastShownColumnLabel=${t("table.column_last_shown")}
+          columnPositionLabel=${t("table.column_position")}
+          .rows=${this.readers ?? []}
+          .columns=${this.#readerColumns(tools)}
+          .rowKey=${(reader: ReaderRow) => reader.id}
+          .rowHref=${(reader: ReaderRow) => {
+            const view = this.#url.read("view");
+            const list = view === null ? "/payments" : `/payments/view/${encodePathSegment(view)}`;
+            return `${list}/reader/${encodePathSegment(reader.id)}`;
+          }}
+          .rowLinkDraggable=${false}
+          .rowClick=${(reader: ReaderRow, opener: HTMLElement) => {
+            if (!this.busy) void this.#editFromList(reader, opener);
+          }}
+          .rowClickLabel=${(reader: ReaderRow) => `${t("action.edit")}: ${reader.name}`}
+          .emptyMessage=${this.readers?.length ? tableNoMatches() : t("payments.readers_empty")}
+          .loading=${this.readers === undefined && this.readersLoadError === null}
+          .loadingMessage=${t("payments.readers_loading")}
+          .readError=${
+            this.readersLoadError === null
+              ? undefined
+              : { message: readersLoadMessage(this.readersLoadError), retry: this.#retryReaders }
+          }
+        ></wt-data-table>
         ${
           usesInheritedMark(this.readers ?? [])
             ? inheritedNote(t("payments.reader_from_profile_note"))

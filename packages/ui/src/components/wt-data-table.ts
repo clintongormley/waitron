@@ -1418,7 +1418,16 @@ export class WtDataTable<Row = unknown> extends LitElement {
     if (changed.has("viewKey")) {
       for (const key of this.#temporaryFilters.keys()) this.restoreFilter(key);
       this.#restored = false;
+      // A table that stops keeping a view shows its defaults rather than the last one it restored,
+      // which its person may no longer have the tools to undo. The sort stays: headings still sort.
+      if (changed.get("viewKey") && !this.viewKey) {
+        this.#releaseColumnWidths();
+        this.columnChoices = {};
+        this.columnOrder = [];
+        this.filterSelections = {};
+      }
     }
+    if (changed.has("searchable") && !this.searchable) this.searchText = "";
     if (changed.has("viewKey") || changed.has("columns")) {
       this.#restoreView();
       if (this.#judgeFilters()) this.#persistView();

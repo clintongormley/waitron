@@ -320,10 +320,6 @@ export class DevicesScreen extends LitElement {
       :host {
         display: block;
       }
-      .title {
-        margin: 0;
-        color: var(--wt-color-text);
-      }
       .qr {
         display: block;
         width: calc(var(--wt-space-6) * 6);
@@ -2324,7 +2320,7 @@ export class DevicesScreen extends LitElement {
   override render(): TemplateResult {
     return html`
       <div class="heading">
-        <h1 class="title" tabindex="-1">${t("devices.title")}</h1>
+        <h1 tabindex="-1">${t("devices.title")}</h1>
         ${this.#renderAddButton()}
       </div>
 

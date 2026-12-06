@@ -463,7 +463,8 @@ From A334 (#1416, held reorder drags scroll at the list edge):
 
 From A176 (an empty table shows a proper empty box, with the screen's Add button, #1033):
 
-- **The Payments screen's readers table gets no button** (kept as deliberate, owner, 2026-10-17).
+- **The Card readers table's empty box gets no button** (kept as deliberate, owner, 2026-10-17):
+  Add a card reader sits in the page's title row.
 
 ### Save follows changes (A331)
 

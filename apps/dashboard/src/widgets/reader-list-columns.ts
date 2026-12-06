@@ -1,5 +1,5 @@
-import { html, nothing, type TemplateResult } from "lit";
-import { rowActionTail, type DataTableColumn } from "@waitron/ui";
+import { css, html, nothing, type TemplateResult } from "lit";
+import { isDayOnlyTime, rowActionTail, type DataTableColumn } from "@waitron/ui";
 import "@waitron/ui/src/components/wt-button.js";
 import "@waitron/ui/src/components/wt-row-actions.js";
 import type { ReaderRow, ReaderStatusView } from "../api/payments-api.js";
@@ -22,6 +22,16 @@ const READER_STATUS_FILTER: readonly ReaderStatusKey[] = [
 
 const LOW_BATTERY_PERCENT = 20;
 
+/** The parts this table's cells use; the screen hosting the table adds them to its styles. */
+export const readerListStyles = css`
+  wt-data-table::part(reader-muted) {
+    color: var(--wt-color-text-muted);
+  }
+  wt-data-table::part(reader-one-line) {
+    white-space: nowrap;
+  }
+`;
+
 export interface ReaderListColumns {
   tools: boolean;
   readers: readonly ReaderRow[];
@@ -37,14 +47,18 @@ export interface ReaderListColumns {
   onRemove: (reader: ReaderRow, event: Event) => void;
 }
 
-/** Table cells sit in the table's shadow root, where the screen's styles do not reach. */
 function muted(text: string, test: string): TemplateResult {
-  return html`<span data-test=${test} style="color: var(--wt-color-text-muted)">${text}</span>`;
+  return html`<span data-test=${test} part="reader-muted">${text}</span>`;
 }
 
 function statusView(context: ReaderListColumns, reader: ReaderRow): ReaderStatusView | undefined {
   const status = context.status(reader);
   return typeof status === "object" ? status : undefined;
+}
+
+function lastSeen(context: ReaderListColumns, reader: ReaderRow): string | undefined {
+  const at = statusView(context, reader)?.lastSeenAt;
+  return at !== undefined && isDayOnlyTime(at) ? at : undefined;
 }
 
 export function usesInheritedMark(readers: readonly ReaderRow[]): boolean {
@@ -115,7 +129,7 @@ export function readerListColumns(context: ReaderListColumns): DataTableColumn<R
       label: t("payments.reader_col_status"),
       searchValue: statusText,
       cell: (reader) =>
-        html`<span style="white-space: nowrap"
+        html`<span part="reader-one-line"
           ><dashboard-status-dot
             tone=${readerStatusTone(context.statusKey(reader))}
           ></dashboard-status-dot
@@ -130,7 +144,7 @@ export function readerListColumns(context: ReaderListColumns): DataTableColumn<R
         const battery = statusView(context, reader)?.batteryPercent;
         const test = `reader-battery-${reader.id}`;
         if (battery === undefined) return muted("—", test);
-        return html`<span style="white-space: nowrap"
+        return html`<span part="reader-one-line"
           >${
             battery < LOW_BATTERY_PERCENT
               ? html`<dashboard-status-dot tone="warning"></dashboard-status-dot>`
@@ -142,7 +156,7 @@ export function readerListColumns(context: ReaderListColumns): DataTableColumn<R
     {
       key: "usedBy",
       ...(tools && { choosable: "shown" }),
-      label: t("payments.reader_col_in_use_by"),
+      label: t("payments.reader_col_used_by"),
       searchValue: (reader) => reader.usedBy.map((user) => user.name).join(" "),
       cell: usedByCell,
       sortValue: (reader) => reader.usedBy.length,
@@ -152,7 +166,7 @@ export function readerListColumns(context: ReaderListColumns): DataTableColumn<R
       ...(tools && { choosable: "shown" }),
       label: t("payments.last_seen"),
       cell: (reader) => {
-        const at = statusView(context, reader)?.lastSeenAt;
+        const at = lastSeen(context, reader);
         const test = `reader-seen-${reader.id}`;
         if (at === undefined) return muted("—", test);
         return html`<span data-test=${test}
@@ -160,7 +174,7 @@ export function readerListColumns(context: ReaderListColumns): DataTableColumn<R
         >`;
       },
       sortValue: (reader) => {
-        const at = statusView(context, reader)?.lastSeenAt;
+        const at = lastSeen(context, reader);
         return at === undefined ? undefined : Date.parse(at);
       },
     },

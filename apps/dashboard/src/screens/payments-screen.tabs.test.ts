@@ -134,7 +134,7 @@ it.each(["readers", "checks"] as const)(
 
 const connected: PaymentProviderRow = { providerId: "acme", state: "connected" };
 
-it("opens discovery from the top Add reader for the only connected provider, without a panel", async () => {
+it("opens discovery from the top Add a card reader for the only connected provider, without a panel", async () => {
   const client = api([], {
     listPaymentProviders: vi
       .fn()

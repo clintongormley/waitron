@@ -8,7 +8,7 @@ import { codeMessage } from "../i18n/codes.js";
 import { formatRecentMinute } from "../date-utils.js";
 import type { DashboardApi } from "../api/client.js";
 import type { PaymentProviderRow, ReaderRow, ReaderStatusView } from "../api/payments-api.js";
-import { cleanupWidgets, mountWidget } from "../widgets/test-helpers.js";
+import { cleanupWidgets, computedColour, mountWidget } from "../widgets/test-helpers.js";
 import { rowBlankSpot } from "@waitron/ui/src/test-helpers.js";
 import {
   chooseOptions,
@@ -228,6 +228,11 @@ const qProfile = (el: PaymentsScreen, selector: string) =>
 const qCell = (el: PaymentsScreen, selector: string) =>
   el.shadowRoot!.querySelector("wt-data-table")!.shadowRoot!.querySelector<HTMLElement>(selector);
 
+const headers = (el: PaymentsScreen) =>
+  [...el.shadowRoot!.querySelector("wt-data-table")!.shadowRoot!.querySelectorAll("thead th")].map(
+    (th) => th.textContent!.replace(/[▲▼]/g, "").trim(),
+  );
+
 const detailsDialog = (el: PaymentsScreen) =>
   el.shadowRoot!.querySelector("dashboard-reader-details-dialog");
 const detailsPart = (el: PaymentsScreen, test: string) =>
@@ -370,17 +375,13 @@ describe("payments-screen", () => {
       ["usedBy", true],
       ["lastSeen", true],
     ]);
-    const headerLabels = () =>
-      [...root.querySelectorAll("thead th")].map((th) =>
-        th.textContent!.replace(/[▲▼]/g, "").trim(),
-      );
-    const before = headerLabels();
+    const before = headers(el);
     expect(before).toContain(t("payments.reader_col_provider"));
     const box = root.querySelector<HTMLInputElement>('input[data-column="provider"]')!;
     box.checked = false;
     box.dispatchEvent(new Event("change"));
     await table.updateComplete;
-    expect(headerLabels()).toEqual(
+    expect(headers(el)).toEqual(
       before.filter((text) => text !== t("payments.reader_col_provider")),
     );
     expect(JSON.parse(localStorage.getItem("waitron.payments.readers.table:columns")!)).toEqual({
@@ -2542,15 +2543,11 @@ describe("the card readers' title row and table tools", () => {
       columns: root.querySelector(".columns-trigger") !== null,
     };
   };
-  const headers = (el: PaymentsScreen) =>
-    [...table(el).shadowRoot!.querySelectorAll("thead th")].map((th) =>
-      th.textContent!.replace(/[▲▼]/g, "").trim(),
-    );
   const defaultOrder = () => [
     t("payments.reader_col_name"),
     t("payments.reader_col_status"),
     t("payments.reader_col_battery"),
-    t("payments.reader_col_in_use_by"),
+    t("payments.reader_col_used_by"),
     t("payments.last_seen"),
     t("payments.reader_col_actions"),
   ];
@@ -2608,6 +2605,41 @@ describe("the card readers' title row and table tools", () => {
     );
     expect(headers(el)).toEqual(defaultOrder());
   });
+
+  it("keeps the table and its focused row when a live update leaves 8 of 9 readers, and stops narrowing them", async () => {
+    const listReaders = vi.fn().mockResolvedValue(numbered(9));
+    const api = liveApi({
+      listReaders,
+      readerStatus: vi.fn((id: string) =>
+        Promise.resolve({ printsOwnSlipAutomatically: false, online: id !== "r-5" }),
+      ),
+    });
+    const { el } = await mount(api);
+    const before = table(el);
+    await before.updateComplete;
+    before.chooseFilter("status", ["online"]);
+    const search = tableSearchInput(before.shadowRoot!);
+    search.value = "Reader 2";
+    search.dispatchEvent(new Event("input"));
+    await before.updateComplete;
+    const shown = () =>
+      [...before.shadowRoot!.querySelectorAll("tbody tr[data-row-key]")].map((row) =>
+        row.getAttribute("data-row-key"),
+      );
+    expect(shown()).toEqual(["r-2"]);
+    const activator = () =>
+      before.shadowRoot!.querySelector<HTMLElement>('tr[data-row-key="r-2"] .row-activate')!;
+    activator().focus();
+    expect(before.shadowRoot!.activeElement).toBe(activator());
+
+    listReaders.mockResolvedValue(numbered(8));
+    api.liveData.refresh();
+    await vi.waitFor(() => expect(tools(el).search).toBe(false));
+    expect(table(el)).toBe(before);
+    expect(shown()).toEqual(numbered(8).map((reader) => reader.id));
+    expect(before.shadowRoot!.activeElement).toBe(activator());
+    expect(document.activeElement).toBe(el);
+  });
 });
 
 describe("the card readers' columns", () => {
@@ -2624,7 +2656,7 @@ describe("the card readers' columns", () => {
       printsOwnSlipAutomatically: false,
       online: false,
       batteryPercent: 14,
-      lastSeenAt: "2026-12-06T09:00:00.000Z",
+      lastSeenAt: "2026-12-01T09:00:00.000Z",
     },
     unk: { printsOwnSlipAutomatically: false, online: false, unreachable: true },
     pair: { printsOwnSlipAutomatically: false, online: false, pairingStatus: "processing" },
@@ -2641,12 +2673,12 @@ describe("the card readers' columns", () => {
     const dot = cell?.previousElementSibling;
     return dot?.localName === "dashboard-status-dot" ? dot.getAttribute("tone") : null;
   };
-  const headers = (el: PaymentsScreen) =>
-    [
-      ...el.shadowRoot!.querySelector("wt-data-table")!.shadowRoot!.querySelectorAll("thead th"),
-    ].map((th) => th.textContent!.replace(/[▲▼]/g, "").trim());
+  // Painted by the screen's ::part() rules, so this reads the colour the browser computed.
   const muted = (node: Element | null) =>
-    node instanceof HTMLElement && node.style.color === "var(--wt-color-text-muted)";
+    node instanceof HTMLElement &&
+    getComputedStyle(node).color ===
+      computedColour(node.getRootNode() as ShadowRoot, "var(--wt-color-text-muted)") &&
+    getComputedStyle(node).color !== getComputedStyle(node.parentElement!).color;
 
   it("puts a dot of its tone before each status word, on one line", async () => {
     const { el } = await mountColumns([
@@ -2681,6 +2713,9 @@ describe("the card readers' columns", () => {
       expect(qCell(el, "[data-test=reader-battery-off]")?.textContent).toBe("14%"),
     );
     expect(dotBefore(qCell(el, "[data-test=reader-battery-off]"))).toBe("warning");
+    expect(
+      getComputedStyle(qCell(el, "[data-test=reader-battery-off]")!.parentElement!).whiteSpace,
+    ).toBe("nowrap");
     expect(qCell(el, "[data-test=reader-battery-on]")!.textContent).toBe("82%");
     expect(dotBefore(qCell(el, "[data-test=reader-battery-on]"))).toBeNull();
     const none = qCell(el, "[data-test=reader-battery-unk]")!;
@@ -2709,11 +2744,9 @@ describe("the card readers' columns", () => {
     const none = qCell(el, "[data-test=reader-use-off]")!;
     expect(none.textContent).toBe("Ninguno");
     expect(muted(none)).toBe(true);
-    const note = q(el, "[data-test=readers-section] .inherited-note")!;
-    expect(note.querySelector("dashboard-inherited-mark")!.textContent).toBe(
-      "el dispositivo lo toma de su perfil.",
-    );
-    expect(note.textContent).not.toContain("↳");
+    const note = q(el, "[data-test=readers-section] [data-test=inherited-note]")!;
+    expect(note.localName).toBe("dashboard-inherited-mark");
+    expect(note.textContent).toBe("el dispositivo lo toma de su perfil.");
   });
 
   it("leaves the note out when no device takes a reader from its profile", async () => {
@@ -2722,7 +2755,7 @@ describe("the card readers' columns", () => {
     ]);
     expect(qCell(el, "[data-test=reader-use-on]")!.textContent!.trim()).toBe("Waiter 1");
     expect(qCell(el, "[data-test=reader-use-on] dashboard-inherited-mark")).toBeNull();
-    expect(q(el, ".inherited-note")).toBeNull();
+    expect(q(el, "[data-test=inherited-note]")).toBeNull();
   });
 
   it("shows the Provider column only while more than one provider is connected", async () => {
@@ -2743,7 +2776,7 @@ describe("the card readers' columns", () => {
     expect(headers(el)).toEqual(["Name", "Status", "Battery", "Used by", "Last seen", "Actions"]);
     await vi.waitFor(() => expect(qCell(el, "wt-relative-time")).not.toBeNull());
     const time = qCell(el, "[data-test=reader-seen-off] wt-relative-time")!;
-    expect(time.getAttribute("datetime")).toBe("2026-12-06T09:00:00.000Z");
+    expect(time.getAttribute("datetime")).toBe("2026-12-01T09:00:00.000Z");
     expect(time.hasAttribute("day-only")).toBe(true);
     for (const id of ["on", "gone"]) {
       const dash = qCell(el, `[data-test=reader-seen-${id}]`)!;
@@ -2755,8 +2788,8 @@ describe("the card readers' columns", () => {
   it("sorts Last seen by the time, not by its words", async () => {
     // Listed and named in the other order, so only the time puts them in this one.
     const seen: Record<string, string> = {
-      "a-late": "2026-12-06T10:00:00.000Z",
-      "b-early": "2026-12-05T10:00:00.000Z",
+      "a-late": "2026-12-01T10:00:00.000Z",
+      "b-early": "2026-11-30T10:00:00.000Z",
     };
     const { el } = await mount(
       stubApi({
@@ -2780,6 +2813,49 @@ describe("the card readers' columns", () => {
       row.querySelector("td")!.textContent!.trim(),
     );
     expect(names).toEqual(["b-early", "a-late"]);
+  });
+  it("treats a Last seen time it cannot read, or one ahead of now, as none", async () => {
+    // Listed missing-first, so only treating them as missing puts them last in both directions.
+    const seen: Record<string, string> = {
+      ahead: "2999-01-01T00:00:00.000Z",
+      garbled: "not a time",
+      early: "2026-11-30T10:00:00.000Z",
+      late: "2026-12-01T10:00:00.000Z",
+    };
+    const { el } = await mount(
+      stubApi({
+        listReaders: vi
+          .fn()
+          .mockResolvedValue(Object.keys(seen).map((id) => ({ ...READERS[0]!, id, name: id }))),
+        readerStatus: vi.fn((id: string) =>
+          Promise.resolve({
+            printsOwnSlipAutomatically: false,
+            online: true,
+            lastSeenAt: seen[id],
+          }),
+        ),
+      }),
+    );
+    await vi.waitFor(() =>
+      expect(qCell(el, "[data-test=reader-seen-late] wt-relative-time")).not.toBeNull(),
+    );
+    for (const id of ["ahead", "garbled"]) {
+      const dash = qCell(el, `[data-test=reader-seen-${id}]`)!;
+      expect(dash.textContent).toBe("—");
+      expect(dash.querySelector("wt-relative-time")).toBeNull();
+    }
+    const table = el.shadowRoot!.querySelector("wt-data-table")!;
+    const names = () =>
+      [...table.shadowRoot!.querySelectorAll("tbody tr")].map((row) =>
+        row.querySelector("td")!.textContent!.trim(),
+      );
+    const sort = table.shadowRoot!.querySelector<HTMLButtonElement>("button[data-sort=lastSeen]")!;
+    sort.click();
+    await table.updateComplete;
+    expect(names()).toEqual(["early", "late", "ahead", "garbled"]);
+    sort.click();
+    await table.updateComplete;
+    expect(names()).toEqual(["late", "early", "ahead", "garbled"]);
   });
 });
 
