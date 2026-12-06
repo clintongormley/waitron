@@ -736,9 +736,9 @@ export class TillTableOrderScreen extends LitElement {
   /** A bill payment on the bill on screen is being sent or got no answer: a tap on a bill-payment
    * control reopens it rather than starting one. */
   @property({ type: Boolean }) billPaymentHeld = false;
-  /** `false` hides the pay section. */
+  /** `false` hides Pay; a payment that got no answer still shows, without Confirm payment. */
   @property({ type: Boolean }) canSettle = true;
-  /** The signed-in person may take payment, which Print the bill needs; `false` hides it. */
+  /** The signed-in person may take payment, which Print the bill and Reopen bill need. */
   @property({ type: Boolean }) takesPayment = true;
   /** This device may print receipts; `false` hides what would need one. */
   @property({ type: Boolean }) canPrintReceipt = true;
@@ -2475,10 +2475,7 @@ export class TillTableOrderScreen extends LitElement {
   #orderSummary(draft: WorkingOrderStore | null): TemplateResult {
     const docked = draft !== null || this.#footPays();
     const totals = this.#billTotals(draft);
-    const actions =
-      this.#payOffered() && !this.#selecting.active
-        ? this.#paySection(docked, totals !== nothing)
-        : nothing;
+    const actions = this.#selecting.active ? nothing : this.#paySection(docked, totals !== nothing);
     return html`${this.#finishRefusal()} ${this.#mealEndOutcome()}
       ${beingPaidNotice(this.#balanceShown())}
       ${this.#showingSetMenuBill ? nothing : discountFoot(this.#discounts())}
@@ -2634,12 +2631,12 @@ export class TillTableOrderScreen extends LitElement {
     );
   }
 
-  /** A device that cannot take payment shows, without Pay, the amount Pay would show. */
   #billAmount(
     draft: WorkingOrderStore | null,
     totalsShown: boolean,
   ): TemplateResult | typeof nothing {
     if (this.canSettle || !this.#chargeable() || this.#overpaidHere() !== null) return nothing;
+    if (this.paymentConfirmation !== undefined) return nothing;
     if (totalsShown && this.#billHasUnsent()) return nothing;
     const pay = this.#payAmount(draft);
     const outstanding = totalsShown ? this.#balanceShown()?.outstanding : undefined;
@@ -4313,6 +4310,8 @@ export class TillTableOrderScreen extends LitElement {
   /** What the pay section holds besides the foot's Pay; the quiet-Pay sentence is drawn in the
    * dock when there is one. */
   #paySection(docked: boolean, totalsShown: boolean): TemplateResult | typeof nothing {
+    if (!this.#payOffered() && (this.canSettle || this.paymentConfirmation === undefined))
+      return nothing;
     const shown = this.#shownBill;
     const partlyPaid =
       this.paymentConfirmation === undefined &&
@@ -4321,7 +4320,7 @@ export class TillTableOrderScreen extends LitElement {
       !canCloseRefundedZeroBill(shown, this.#balanceShown())
         ? shown
         : undefined;
-    const sheet = this.#paysOnSheet(shown);
+    const sheet = this.canSettle && this.#paysOnSheet(shown);
     const unsent = docked ? nothing : this.#payUnsent();
     if (partlyPaid === undefined && !sheet)
       return html`<section
@@ -4340,6 +4339,7 @@ export class TillTableOrderScreen extends LitElement {
           .parks=${false}
           .payQuiet=${this.#payQuiet("tender")}
           .confirmation=${this.paymentConfirmation}
+          .resends=${this.canSettle}
         ></till-tender-pay>
         ${unsent}
       </section>`;
@@ -5996,7 +5996,7 @@ export class TillTableOrderScreen extends LitElement {
           )
         : nothing,
       reopen:
-        reopens && bill.leftUnpaid !== true
+        reopens && bill.leftUnpaid !== true && this.takesPayment
           ? billActionRow("split.action", () => this.#dispatch("split-after-print-bill", target), {
               hook: "reopen",
             })

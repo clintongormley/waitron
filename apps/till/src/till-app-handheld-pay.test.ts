@@ -2822,13 +2822,13 @@ describe("an unanswered presented payment on a handheld", () => {
     expect(text(inDialog(el, "[data-pay-confirm]"))).toBe(t("bill_pay.recheck"));
   });
 
-  /** Signs out, signs in as Luis, opens the table again and presses the bill's Pay. */
-  async function signInAgainAndReopen(el: TillApp): Promise<void> {
+  /** Signs out, signs in as Luis with `permissions` and opens the table again. */
+  async function signInAgain(el: TillApp, permissions: string[]) {
     emit(shell(el), "logout");
     await flush(el);
     const question = el.shadowRoot!.querySelector("wt-unsaved-changes");
     if (question?.open) await discardUnsavedLeave(el);
-    emit(lock(el), "logged-in", { personId: "p2", displayName: "Luis", permissions: [] });
+    emit(lock(el), "logged-in", { personId: "p2", displayName: "Luis", permissions });
     await flush(el);
     emit(shell(el), "screen-select", { screen: "floor" });
     await flush(el);
@@ -2836,7 +2836,12 @@ describe("an unanswered presented payment on a handheld", () => {
     await flush(el);
     const order = tableOrder(el);
     await showBillFooter(order);
-    await pressPaySheet(el, order);
+    return order;
+  }
+
+  /** Signs in again as Luis, who may take payments, and presses the bill's Pay. */
+  async function signInAgainAndReopen(el: TillApp): Promise<void> {
+    await pressPaySheet(el, await signInAgain(el, ["payment.take"]));
   }
 
   async function resend(el: TillApp): Promise<void> {
@@ -3057,6 +3062,30 @@ describe("an unanswered presented payment on a handheld", () => {
       expect(documentChoice(el)).not.toBeNull();
     },
   );
+  it.each(["cash", "manual"] as const)(
+    "a %s payment with no answer shows its warning, without Pay or a resend, to another person who may not take payments",
+    async (method) => {
+      const send = vi.fn().mockRejectedValue(noAnswer());
+      const { el } = await sentWithNoAnswer(method, send);
+      await closePresentedPay(el);
+
+      const order = await signInAgain(el, []);
+
+      const tender = order.shadowRoot!.querySelector("till-tender-pay");
+      await expect
+        .poll(() => tender?.shadowRoot?.querySelector('[role="status"]') ?? null)
+        .not.toBeNull();
+      expect(text(tender!.shadowRoot!.querySelector('[role="status"]'))).toBe(
+        t("sale.unconfirmed"),
+      );
+      expect(text(tender!.shadowRoot!.querySelector(".total"))).toBe(money("120.00"));
+      expect(tender!.shadowRoot!.querySelector(".confirm")).toBeNull();
+      expect(inOrder(order, "[data-pay-sheet]")).toBeNull();
+      expect(presented(el)).toBeNull();
+      expect(send).toHaveBeenCalledOnce();
+    },
+  );
+
   it("a resend carries the original request after another person's draft has changed the bill", async () => {
     const send = vi
       .fn()

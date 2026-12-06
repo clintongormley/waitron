@@ -395,7 +395,7 @@ it("shows no figure on Pay or the switcher when the box refuses to quote a disco
   );
 });
 
-it("shows no To pay figure on a device that cannot take payment while the box's quote for a discounted bill's new dish is out, then the box's", async () => {
+it("shows no To pay figure for a person who may not take payment while the box's quote for a discounted bill's new dish is out, then the box's", async () => {
   let answer!: () => void;
   const answered = new Promise<void>((resolve) => {
     answer = resolve;

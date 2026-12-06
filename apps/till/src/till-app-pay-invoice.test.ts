@@ -1118,7 +1118,7 @@ describe("Pay's invoice save across a sign-out", () => {
     await flush(el);
     if (el.shadowRoot!.querySelector("wt-unsaved-changes")?.open) await discardUnsavedLeave(el);
     await vi.waitFor(() => expect(dialog(el)).toBeNull());
-    await openTable(el, [], "p2");
+    await openTable(el, ["payment.take"], "p2");
   }
 
   function receiptInsteadUntilAnswered() {

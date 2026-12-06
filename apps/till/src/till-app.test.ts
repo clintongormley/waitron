@@ -823,11 +823,15 @@ function fakeSessionActivity() {
 }
 
 /** Boots the app, settles boot, and logs a person in — leaving the app on the counter. */
-async function toCounter(el: TillApp, basket = true): Promise<TillCounterScreen> {
+async function toCounter(
+  el: TillApp,
+  basket = true,
+  permissions: string[] = [],
+): Promise<TillCounterScreen> {
   await flush(el);
   // Log in as an operator without `venue.configure` by default — the permission tests below drive
   // one holding it.
-  emit(lock(el)!, "logged-in", { personId: "p1", displayName: "Ana", permissions: [] });
+  emit(lock(el)!, "logged-in", { personId: "p1", displayName: "Ana", permissions });
   await flush(el);
   if (basket) await startCounterBasket(el);
   return counter(el)!;
@@ -846,7 +850,7 @@ async function toTicket(el: TillApp): Promise<void> {
 /** Boots, logs in, opens the floor, then opens `table`'s tab — leaving the app on the table-order
  * screen. The app must be mounted with `getTablesState` returning `table` so the floor has it. */
 async function toTableOrder(el: TillApp, table: TableState): Promise<TillTableOrderScreen> {
-  await toCounter(el);
+  await toCounter(el, true, ["payment.take"]);
   selectTab(el, "floor");
   await flush(el);
   emit(floor(el)!, "open-table", { tableId: table.id, seated: table.hasOpenTab });
@@ -11543,7 +11547,7 @@ describe("till-app", () => {
         expect(tableOrder(el)!.orderId).toBe("order-b");
       });
 
-      it("a counter till can settle the tab — canSettle true (default)", async () => {
+      it("a counter till can settle the tab for a person who may take payments — canSettle true", async () => {
         const { el } = await mountApp({
           getTablesState: vi.fn().mockResolvedValue([openTable]),
           listZones: vi.fn().mockResolvedValue([floorZone]),
@@ -11571,7 +11575,7 @@ describe("till-app", () => {
         emit(lock(el)!, "logged-in", {
           personId: "p1",
           displayName: "Ana",
-          permissions: [],
+          permissions: ["payment.take"],
         });
         await flush(el);
         emit(floor(el)!, "open-table", { tableId: openTable.id, seated: openTable.hasOpenTab });

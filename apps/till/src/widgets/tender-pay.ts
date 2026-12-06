@@ -1,12 +1,8 @@
 import { tenderPayStyles } from "./tender-pay-styles.js";
 import { orderFootStyles, renderOrderFoot } from "./order-foot.js";
 import { readerStopControl, readerStopPending, type ReaderStopControl } from "./card-waiting.js";
-import {
-  outsideCardFields,
-  outsideCardValues,
-  outsideCardStyles,
-  outsideCardSummary,
-} from "./outside-card.js";
+import { outsideCardFields, outsideCardValues, outsideCardStyles } from "./outside-card.js";
+import { renderTenderConfirmation } from "./tender-confirmation.js";
 import type { OutsideCardDetails } from "../api/payments-api.js";
 import { EMPTY_MENU_FILTERS, type MenuFilters } from "../menu-filter.js";
 import { LitElement, html, nothing, type TemplateResult } from "lit";
@@ -237,6 +233,8 @@ export class TillTenderPay extends LitElement {
   /** The language this order's receipt prints in. */
   @property() receiptLanguage = "";
   @property({ attribute: false }) confirmation?: RetainedTender;
+  /** False draws {@link confirmation} without Confirm payment, which sends it again. */
+  @property({ type: Boolean }) resends = true;
   /** Read before Cash or a hand-keyed card collects a placed order, which may be part paid. */
   @property({ attribute: false }) readOwed?: OwedReader;
   /** The latest press's read, `owed` unset while unanswered. Each press makes a new object, so an
@@ -1333,52 +1331,11 @@ export class TillTenderPay extends LitElement {
   }
 
   #renderConfirmation(confirmation: RetainedTender) {
-    const { tender, outstanding } = confirmation;
-    return html`
-      <div class="summary">
-        ${outsideCardSummary(tender.method === "card" ? tender : {})}
-        <p class="tender-kind">${t(tender.method === "cash" ? "tender.cash" : "tender.card")}</p>
-        <div class="row">
-          <span class="label">${t("label.total")}</span>
-          <span class="amount total"
-            >${formatMoney(tender.method === "card" ? this.#cardTotal(outstanding, tender.addedTip) : outstanding, currentLocale())}</span
-          >
-        </div>
-        ${
-          tender.method === "cash"
-            ? html`<div class="row">
-                  <span class="label">${t("label.tendered")}</span>
-                  <span class="amount tendered"
-                    >${formatMoney(tender.amount, currentLocale())}</span
-                  >
-                </div>
-                <div class="row change">
-                  <span class="label">${t("label.change")}</span>
-                  <span class="amount"
-                    >${formatMoney(subtractDecimal(decimal(tender.amount), decimal(outstanding)), currentLocale())}</span
-                  >
-                </div>`
-            : html`<wt-input
-                name="externalRef"
-                .value=${tender.externalRef ?? ""}
-                .label=${t("tender.card_ref")}
-                disabled
-              ></wt-input>`
-        }
-      </div>
-      ${this.busy ? nothing : html`<p role="status">${t("sale.unconfirmed")}</p>`}
-      <div class="actions">
-        <wt-button
-          class="confirm"
-          variant="primary"
-          size="lg"
-          .loading=${this.busy && !this.held}
-          ?disabled=${this.busy}
-          @click=${() => this.#retryConfirmation(confirmation)}
-          >${t("action.confirm_payment")}</wt-button
-        >
-      </div>
-    `;
+    return renderTenderConfirmation(confirmation, {
+      busy: this.busy,
+      held: this.held,
+      ...(this.resends ? { onConfirm: () => this.#retryConfirmation(confirmation) } : {}),
+    });
   }
 
   #renderHolding() {

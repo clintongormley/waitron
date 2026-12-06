@@ -1644,9 +1644,10 @@ them. Narrow, it is a child of the screen, not of the
 order pane, since a sticky box cannot rise above its parent's top, and it is hidden on Menu. Side by
 side it is the order column's foot, under the order pane (next paragraph). The rest of the pay section (bill choices, the
 part-payment amounts, Still to pay at this table while a second bill owes) stays in the flow above
-it. A device that cannot take payment draws no Pay and no pay section; it shows Pay's amount
-read-only as a "To pay" row of its own (`[data-order-amount]`) just above Still to pay at this
-table. The screen measures the box into `--order-dock-size`, which the basket's lines and the action
+it. For a person without `payment.take` the screen draws no Pay and no pay section, except that a
+payment still waiting for its answer shows with its warning but without Confirm payment; otherwise
+it shows Pay's amount read-only as a "To pay" row of its own (`[data-order-amount]`) just above
+Still to pay at this table. The screen measures the box into `--order-dock-size`, which the basket's lines and the action
 panel keep clear (`scroll-margin-block-end`; 0 side by side, where the dock is not over the order),
 measuring it again just before the basket scrolls a dish just added into view, because that add may
 have just changed the dock (`reveal-added`), and also reports it to the app as
@@ -2098,7 +2099,7 @@ The bill picker and its actions sit together before the Eat here / Take away con
   invoice went to {printer}.", or the not-served list (`role="alert"`, with Mark served where it applies, Cancel and Print anyway, brought into view
   the same way); **Being paid on Bill 3** while the bill's chosen items wait for their card on a
   bill of their own; **Still to pay at this table** when a second bill owes money, counting every
-  bill's unsent dishes. On a device that cannot take payment, **To pay** shows Pay's amount when
+  bill's unsent dishes. For a person without `payment.take`, **To pay** shows Pay's amount when
   there is no **Still to pay** amount in the bill totals. After a payment, the bill shows **Total**
   and **Paid**, followed by **Still to pay** or **Overpaid**. The totals include the New order.
   **Refund** and **Keep as tip**, where offered, appear once there are no unsent dishes.
@@ -2106,7 +2107,8 @@ The bill picker and its actions sit together before the Eat here / Take away con
   [shared bill payment window](#shared-bill-payment-window) for payment amounts, Full invoice (with
   a saved customer's name and delivery below it), and receipt language when several are offered.
   The bill’s ⋮ also offers Full invoice. Retained whole-payment confirmations and zero-total
-  completion keep their inline controls. Discount the bill is never in the foot.
+  completion keep their inline controls; for a person without `payment.take` the confirmation has
+  no Confirm payment. Discount the bill is never in the foot.
 
 Guards: `apps/till/src/screens/till-table-order-screen.bill-switcher.test.ts`,
 `till-table-order-screen.table-menu.test.ts`, `till-table-order-screen.panel-footer.test.ts` ("A803

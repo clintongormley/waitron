@@ -14562,6 +14562,7 @@ export class TillApp extends LitElement {
       .canMarkServed=${this.capabilities.includes("hand-over-orders")}
       .canPrintReceipt=${this.#mayPrintReceipt}
       .takesPayment=${this.permissions.includes("payment.take")}
+      .canSettle=${this.permissions.includes("payment.take")}
       .nameRefusal=${this.nameRefusal}
       .billNameRefusal=${this.billNameRefusal}
       .revealOtherDrafts=${this.revealOtherDrafts}
@@ -14787,6 +14788,7 @@ export class TillApp extends LitElement {
           .canMarkServed=${this.capabilities.includes("hand-over-orders")}
           .canPrintReceipt=${this.#mayPrintReceipt}
           .takesPayment=${this.permissions.includes("payment.take")}
+          .canSettle=${this.permissions.includes("payment.take")}
           .nameRefusal=${this.nameRefusal}
           .billNameRefusal=${this.billNameRefusal}
           .revealOtherDrafts=${this.revealOtherDrafts}

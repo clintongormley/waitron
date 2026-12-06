@@ -1825,6 +1825,35 @@ describe("A803 LOOK F2: the foot of a bill that is not open", () => {
   });
 });
 
+describe("Pay on the table's order screen needs Take payments", () => {
+  it.each([
+    [["payment.take"], true, "standalone"],
+    [[], false, "standalone"],
+    [["payment.take"], true, "embedded"],
+    [[], false, "embedded"],
+  ] as const)("with permissions %j, offers Pay: %s, %s", async (permissions, offered, layout) => {
+    const { el } = await mountApp({
+      getPartyBills: vi
+        .fn()
+        .mockResolvedValue([billOf({ status: "placed", total: "7.80", outstanding: "7.80" })]),
+      ...(layout === "embedded"
+        ? {
+            getTill: vi.fn().mockResolvedValue({ ...till, formFactor: "pos" }),
+            getDeviceIdentity: vi
+              .fn()
+              .mockResolvedValue({ deviceId: "h1", name: "Handheld", formFactor: "pos" }),
+            smallScreen: true,
+          }
+        : {}),
+    });
+    const order = await openTable(el, [...permissions]);
+    expect(order.embedded).toBe(layout === "embedded");
+    await showBillFooter(order);
+
+    expect(order.shadowRoot!.querySelector("[data-pay-sheet]") !== null).toBe(offered);
+  });
+});
+
 describe("A803 LOOK F7: focus goes back to what opened Full invoice", () => {
   const recipient = {
     taxId: "12345678Z",
@@ -2519,7 +2548,7 @@ describe("till-app: a bill payment's refusals and retries", () => {
     ["placed", "cash", "part-paid"],
     ["placed", "card", "part-paid"],
   ] as const)(
-    "A773 shows the original %s bill's %s confirmation after reopening a %s bill as another operator",
+    "A773 shows the original %s bill's %s confirmation after reopening a %s bill as another operator, with Confirm payment only for one who may take payments",
     async (status, method, refreshed) => {
       const send = vi.fn().mockRejectedValue(new TypeError("Failed to fetch"));
       const { el } = await mountApp({
@@ -2577,10 +2606,19 @@ describe("till-app: a bill payment's refusals and retries", () => {
         expect(ref.shadowRoot!.querySelector("input")!.disabled).toBe(true);
       }
 
-      emit(shell(el), "logout");
-      await flush(el);
-      const question = el.shadowRoot!.querySelector("wt-unsaved-changes");
-      if (question?.open) await discardUnsavedLeave(el);
+      const reopenAs = async (personId: string, displayName: string, permissions: string[]) => {
+        emit(shell(el), "logout");
+        await flush(el);
+        const question = el.shadowRoot!.querySelector("wt-unsaved-changes");
+        if (question?.open) await discardUnsavedLeave(el);
+        emit(lock(el), "logged-in", { personId, displayName, permissions });
+        await flush(el);
+        emit(shell(el), "screen-select", { screen: "floor" });
+        await flush(el);
+        emit(floor(el), "open-table", { tableId: "t4", seated: true });
+        await flush(el);
+        await showBillFooter(tableOrder(el));
+      };
       vi.mocked(api.getTablesState).mockResolvedValue([
         heldTable({ guestCount: 9, outstanding: "0.00" }),
       ]);
@@ -2597,20 +2635,24 @@ describe("till-app: a bill payment's refusals and retries", () => {
         revision: 1,
         receiptTradingName: null,
       });
-      emit(lock(el), "logged-in", { personId: "p2", displayName: "Luis", permissions: [] });
-      await flush(el);
-      emit(shell(el), "screen-select", { screen: "floor" });
-      await flush(el);
-      emit(floor(el), "open-table", { tableId: "t4", seated: true });
-      await flush(el);
-      await showBillFooter(tableOrder(el));
+      await reopenAs("p2", "Luis", []);
       await expect
-        .poll(() => confirmation()?.shadowRoot?.querySelector(".confirm") ?? null)
+        .poll(() => confirmation()?.shadowRoot?.querySelector('[role="status"]') ?? null)
         .not.toBeNull();
       expect(text(confirmation().shadowRoot!.querySelector(".total"))).toBe(money("120.00"));
       expect(text(confirmation().shadowRoot!.querySelector('[role="status"]'))).toBe(
         t("sale.unconfirmed"),
       );
+      expect(confirmation().shadowRoot!.querySelector(".confirm")).toBeNull();
+      expect(tableOrder(el).shadowRoot!.querySelector("[data-pay-sheet]")).toBeNull();
+      expect(tableOrder(el).shadowRoot!.querySelector("[data-order-summary]")).toBeNull();
+      expect(send).toHaveBeenCalledOnce();
+
+      await reopenAs("p3", "Ana", ["payment.take"]);
+      await expect
+        .poll(() => confirmation()?.shadowRoot?.querySelector(".confirm") ?? null)
+        .not.toBeNull();
+      expect(text(confirmation().shadowRoot!.querySelector(".total"))).toBe(money("120.00"));
       expect(send).toHaveBeenCalledOnce();
       send.mockResolvedValueOnce(invoiceOf("120.00"));
       const confirm = confirmation().shadowRoot!.querySelector(".confirm")!;
