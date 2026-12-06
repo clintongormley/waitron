@@ -753,6 +753,35 @@ it("keeps recovery in the question dialog after a lost reply and returns to My h
   expect(sent).toHaveLength(1);
   expect(receiptReads).toBe(3);
 });
+it.each([
+  ["a lost receipt reply", "Could not confirm whether your response was recorded.", "Retry read"],
+  ["an absent receipt", "No response was recorded.", "Retry response"],
+])(
+  "shows what failed after %s and offers recovery as a button",
+  async (receipt, message, action) => {
+    const { el } = await mount({
+      fetch: async (url, method) => {
+        if (method === "POST") throw { code: "connection.lost" };
+        if (url.includes("/commands/")) {
+          if (receipt === "a lost receipt reply") throw { code: "connection.lost" };
+          return null;
+        }
+        return url.endsWith("/inbox") ? inbox() : hoursView({ selection: { kind: "week" } });
+      },
+    });
+    await ready(el);
+    await answerQuestion(el, "confirm");
+    const questions = el.shadowRoot!.querySelector("workforce-attendance-questions")!;
+    await expect
+      .element(page.elementLocator(questions).getByRole("button", { name: action }), {
+        timeout: 2000,
+      })
+      .toBeEnabled();
+    expect(questions.shadowRoot!.querySelector('[role="status"]')?.textContent?.trim()).toBe(
+      message,
+    );
+  },
+);
 it("month selections retire a held older summary", async () => {
   const held = deferred<unknown>();
   const { el, paths } = await mount({

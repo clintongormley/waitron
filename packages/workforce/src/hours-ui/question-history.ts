@@ -131,7 +131,7 @@ export function questionAttendanceHistory(
       const note =
         author === "manager" ? "attendance.added_by_manager" : "attendance.added_automatically";
       return html`<li>
-        ${t(`attendance.clocked_${entry.entryKind}`)}
+        ${withHourArticle(`attendance.clocked_${entry.entryKind}`, entry.eventAt, entry.offsetMinutes)}
         ${show(entry)}${
           author === "worker" ? nothing : html`<span class="muted"> · ${t(note)}</span>`
         }

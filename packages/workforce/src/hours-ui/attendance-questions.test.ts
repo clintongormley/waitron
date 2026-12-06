@@ -141,7 +141,7 @@ describe("attendance questions before work", () => {
     await el.updateComplete;
     expect(monday!.querySelector("h2")!.textContent).toBe("lunes, 23 de noviembre");
     expect(lines(monday!)).toEqual([
-      "Fichaste la entrada 19:10",
+      "Fichaste la entrada a las 19:10",
       "Fichaste la salida 19:35 · añadida automáticamente",
       "Respondiste 19:35",
     ]);
@@ -178,6 +178,11 @@ describe("attendance questions before work", () => {
       "01:30 +02:00",
       "02:35 +01:00",
     ]);
+    el.locale = "es-ES";
+    await el.updateComplete;
+    expect(words(el.shadowRoot!.querySelector("li")!)).toBe(
+      "Fichaste la entrada a la 01:30 +02:00",
+    );
   });
 
   it("shows the break range, manager entry and worker correction with its decline", async () => {

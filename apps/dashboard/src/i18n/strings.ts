@@ -365,7 +365,7 @@ export const en = {
   "clock.break_end": "End break",
 
   "attendance.retry_response": "Retry response",
-  "attendance.retry_response_message": "No response was recorded. You can retry the same response.",
+  "attendance.retry_response_message": "No response was recorded.",
   "attendance.check_reason": "Check the reason for the change.",
   "attendance.no_times": "No recorded times on this date.",
   "attendance.add_shift": "Add missing clock-in and clock-out",
@@ -414,8 +414,7 @@ export const en = {
   "attendance.disputed": "Disputed — both versions stay on record",
   "attendance.settled": "Dispute settled",
   "attendance.overtaken": "A newer change replaced this request. Check its history.",
-  "attendance.uncertain":
-    "The answer was lost. Retry read to check whether your response was recorded before sending again.",
+  "attendance.uncertain": "Could not confirm whether your response was recorded.",
   "attendance.stale":
     "The attendance record changed. Close this editor and open the current day before responding.",
   "attendance.request_stale":
@@ -5703,8 +5702,7 @@ export const es: Record<StringKey, string> = {
   "clock.break_end": "Fin del descanso",
 
   "attendance.retry_response": "Reintentar respuesta",
-  "attendance.retry_response_message":
-    "No se registró ninguna respuesta. Puedes reintentar la misma respuesta.",
+  "attendance.retry_response_message": "No se registró ninguna respuesta.",
   "attendance.check_reason": "Comprueba el motivo del cambio.",
   "attendance.no_times": "No hay horas registradas en esta fecha.",
   "attendance.add_shift": "Añadir entrada y salida que faltan",
@@ -5753,8 +5751,7 @@ export const es: Record<StringKey, string> = {
   "attendance.settled": "Desacuerdo resuelto",
   "attendance.overtaken":
     "Un cambio posterior ha sustituido esta solicitud. Consulta su historial.",
-  "attendance.uncertain":
-    "Se ha perdido la respuesta. Vuelve a consultar si tu respuesta se ha registrado antes de enviarla otra vez.",
+  "attendance.uncertain": "No se pudo confirmar si se registró tu respuesta.",
   "attendance.stale":
     "El registro ha cambiado. Cierra el editor y abre la jornada actual antes de responder.",
   "attendance.retry_read": "Volver a consultar",

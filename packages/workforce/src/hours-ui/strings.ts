@@ -261,7 +261,7 @@ export const hoursViewSpanish: Record<keyof typeof hoursViewEnglish, string> = {
   "attendance.add_missing_times": "Añadir fichajes que faltan",
   "attendance.some_times_missing": "Faltan algunos fichajes.",
   "attendance.no_times_recorded": "No hay fichajes.",
-  "attendance.clocked_in": "Fichaste la entrada",
+  "attendance.clocked_in": "Fichaste la entrada a la{plural}",
   "attendance.clocked_out": "Fichaste la salida",
   "attendance.added_automatically": "añadida automáticamente",
   "attendance.added_by_manager": "añadida por un responsable",
