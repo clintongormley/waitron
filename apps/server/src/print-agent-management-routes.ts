@@ -3,6 +3,7 @@ import { type Transaction, printAgents } from "@waitron/db";
 import { standingOf } from "@waitron/membership";
 import { isBluetoothAddress, isBluetoothPin } from "@waitron/print-agent";
 import {
+  codeOf,
   type Logger,
   requireManagementSession,
   requireUuidParam,
@@ -56,7 +57,10 @@ export function mountPrintAgentManagementRoutes(
           .from(printAgents)
           .orderBy(desc(printAgents.enrolledAt)),
       );
-      const membership = await deps.readMembership();
+      const membership = await deps.readMembership().catch((error: unknown) => {
+        log("warn", "print_agents.membership_read_failed", { errorCode: codeOf(error) });
+        return null;
+      });
       const address = deps.listIpv4?.()[0];
       const now = steadyNow();
       return c.json(

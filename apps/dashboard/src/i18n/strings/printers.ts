@@ -14,6 +14,7 @@ export const catalanPrinters = {
   "printers.agent_printers": "Impressores a què arriba",
   "printers.agent_bluetooth_on": "Activat",
   "printers.agent_bluetooth_off": "Desactivat",
+  "printers.agent_last_heard_from": "Última connexió",
   "printers.bluetooth_unavailable.failed": "L’agent no ha pogut comprovar el Bluetooth.",
   "printers.bluetooth_unavailable.dbus_unreachable":
     "L’agent no ha pogut accedir al servei del sistema que fa servir el Bluetooth.",

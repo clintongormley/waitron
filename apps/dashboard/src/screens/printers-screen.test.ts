@@ -2052,6 +2052,25 @@ describe("printers-screen", () => {
     expect(text(el, "[data-test=agent-last-seen-a2]")).toBe(t("printers.last_seen_never", "es-ES"));
   });
 
+  it("labels when an agent last heard from a printer as Last seen", async () => {
+    setLocale("en-GB");
+    const { el } = await mountWidget<PrintersScreen>("dashboard-printers-screen", {
+      api: stubApi({ listDiscoveredPrinters: vi.fn().mockResolvedValue(discovered) }),
+    });
+    await flush(el);
+    await selectTab(el, "agents");
+    const table = q(el, "[data-test=agents-table]")!;
+    const headings = [...table.shadowRoot!.querySelectorAll("th")].map((cell) =>
+      cell.textContent?.trim(),
+    );
+    expect(headings).toContain("Last heard from");
+    await openPrinterDetails(el, "p3");
+
+    expect(q(el, "[data-test=printer-detail-last-seen]")?.previousElementSibling?.textContent).toBe(
+      "Last seen",
+    );
+  });
+
   it("refreshes the three printer tables at midnight without losing saved columns or reading again", async () => {
     setLocale("en-GB");
     vi.useFakeTimers({ toFake: ["Date", "setTimeout", "clearTimeout"] });

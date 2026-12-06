@@ -146,7 +146,7 @@ export function printAgentColumns(
     {
       key: "lastSeen",
       choosable: "shown",
-      label: t("printers.last_seen"),
+      label: t("printers.agent_last_heard_from"),
       sortValue: (a) => a.lastSeenAt,
       cell: (a) =>
         html`<span data-test=${`agent-last-seen-${a.id}`}>

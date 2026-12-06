@@ -1220,6 +1220,7 @@ export const en = {
   "printers.agent_printers": "Printers it reaches",
   "printers.agent_bluetooth_on": "On",
   "printers.agent_bluetooth_off": "Off",
+  "printers.agent_last_heard_from": "Last heard from",
   "printers.bluetooth_unavailable.failed": "The agent could not check Bluetooth.",
   "printers.bluetooth_unavailable.dbus_unreachable":
     "The agent could not reach the system service that Bluetooth uses.",
@@ -1228,7 +1229,7 @@ export const en = {
   "printers.open": "Open",
   "printers.agent_host": "Host",
   "printers.status": "Status",
-  "printers.last_seen": "Last heard from",
+  "printers.last_seen": "Last seen",
   "printers.not_reported": "Not reported yet",
   "printers.actions": "Actions",
   "printers.row_actions": "Actions for {name}",
@@ -6569,6 +6570,7 @@ export const es: Record<StringKey, string> = {
   "printers.agent_printers": "Impresoras a las que llega",
   "printers.agent_bluetooth_on": "Activado",
   "printers.agent_bluetooth_off": "Desactivado",
+  "printers.agent_last_heard_from": "Último contacto",
   "printers.bluetooth_unavailable.failed": "El agente no pudo comprobar el Bluetooth.",
   "printers.bluetooth_unavailable.dbus_unreachable":
     "El agente no pudo acceder al servicio del sistema que usa el Bluetooth.",

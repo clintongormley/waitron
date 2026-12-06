@@ -528,7 +528,7 @@ describe("Print API — the agent lifecycle end to end", () => {
     expect(rows.find((r) => r.id === id)?.nodeId).toBe(someNode);
   });
 
-  it("identifies the serving spare agent and keeps its identity when its address is missing", async () => {
+  it("uses the membership chart only to identify the serving spare and its address", async () => {
     const spareNode = randomUUID();
     const evictedNode = randomUUID();
     const revokedNode = randomUUID();
@@ -577,6 +577,16 @@ describe("Print API — the agent lifecycle end to end", () => {
       expect.objectContaining({ id: spare, onThisBox: false, spare: { address: null } }),
     );
     expect(readMembership).toHaveBeenCalledTimes(2);
+
+    readMembership.mockRejectedValueOnce(new Error("Membership read failed"));
+    const withoutChart = await send(app, "GET", path, { cookie: managerCookie });
+    expect(withoutChart.status).toBe(200);
+    expect(await withoutChart.json()).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ id: main, onThisBox: true, spare: null }),
+        expect.objectContaining({ id: spare, onThisBox: false, spare: null }),
+      ]),
+    );
   });
 });
 
