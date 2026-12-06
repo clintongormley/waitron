@@ -682,3 +682,72 @@ test("turning equal segments off measures the row again, so the choices stay ins
   await el.updateComplete;
   expectInsideControl(el);
 });
+
+/** The box of `text`'s first occurrence inside `button`. */
+function textBox(button: HTMLButtonElement, text: string): DOMRect {
+  const walker = document.createTreeWalker(button, NodeFilter.SHOW_TEXT);
+  for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+    const at = node.textContent!.indexOf(text);
+    if (at < 0) continue;
+    const range = document.createRange();
+    range.setStart(node, at);
+    range.setEnd(node, at + text.length);
+    return range.getBoundingClientRect();
+  }
+  throw new Error(`no "${text}" in ${button.textContent}`);
+}
+
+test("an option's detail is drawn as its own line under its label, and its name reads both apart", async () => {
+  const el = await setup();
+  el.options = [
+    { value: "waiting", label: "Waiting", detail: "12" },
+    { value: "ready", label: "Ready", detail: "3", accessibleLabel: "Ready 3, 1 late" },
+  ];
+  el.value = "ready";
+  await el.updateComplete;
+  const [waiting, ready] = buttons(el);
+  const name = textBox(waiting!, "Waiting");
+  const detail = textBox(waiting!, "12");
+  expect(detail.top, "the detail starts below its label").toBeGreaterThanOrEqual(name.bottom - 1);
+  expect(detail.top - name.bottom, "no empty line between them").toBeLessThan(detail.height / 2);
+  const style = getComputedStyle(waiting!);
+  const contentTop =
+    waiting!.getBoundingClientRect().top +
+    parseFloat(style.borderTopWidth) +
+    parseFloat(style.paddingTop);
+  expect(Math.abs(name.top - contentTop), "no empty line above the label").toBeLessThan(
+    name.height / 2,
+  );
+  await expect.element(page.elementLocator(waiting!)).toHaveAccessibleName("Waiting 12");
+  await expect.element(page.elementLocator(ready!)).toHaveAccessibleName("Ready 3, 1 late");
+});
+
+test("an option without a detail draws its label alone, on one line", async () => {
+  const el = await setup();
+  el.options = [{ value: "waiting", label: "Waiting", detail: "12" }, ...options];
+  await el.updateComplete;
+  const plain = buttons(el).slice(1);
+  expect(plain.map((button) => button.children.length)).toEqual([0, 0, 0]);
+  expect(plain.map((button) => button.textContent!.trim())).toEqual(
+    options.map((option) => option.label),
+  );
+  expect(plain.map((button) => button.hasAttribute("aria-label"))).toEqual([false, false, false]);
+  expect(lineCount(buttons(el)[0]!)).toBe(2);
+  expect(plain.map(lineCount)).toEqual([1, 1, 1]);
+});
+
+test("a detail reads the muted token, and the selected choice's own ink once chosen", async () => {
+  const el = await setup();
+  host.style.setProperty("--wt-color-text-muted", "rgb(17, 18, 19)");
+  host.style.setProperty("--wt-segmented-selected-ink", "rgb(20, 21, 22)");
+  el.options = [
+    { value: "waiting", label: "Waiting", detail: "12" },
+    { value: "ready", label: "Ready", detail: "3" },
+  ];
+  el.value = "ready";
+  await el.updateComplete;
+  const detailOf = (button: HTMLButtonElement) => button.querySelector("[part~='detail']")!;
+  const [waiting, ready] = buttons(el);
+  expect(getComputedStyle(detailOf(waiting!)).color).toBe("rgb(17, 18, 19)");
+  expect(getComputedStyle(detailOf(ready!)).color).toBe("rgb(20, 21, 22)");
+});

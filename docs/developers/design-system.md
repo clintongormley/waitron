@@ -1221,7 +1221,10 @@ choice and returns focus to the menu's trigger. Add `reselect` where committing 
 should close the menu as any other pick does. Use `focusedOption` and
 `focusOption(value)` to return focus to a choice after replacing its layout. Use `accessibleLabel`
 when a choice needs a spoken label with more detail, and `attention` to expose a part for a visual
-cue.
+cue. Give a choice a `detail` to draw a second line under its label, the `detail` part, in
+`--wt-color-text-muted` (the chosen choice's own ink when chosen, since the muted colour fails
+contrast on the chosen fill in both themes); its spoken name is the label then the detail, with a
+space between. A choice with no `detail` draws its label alone, exactly as before.
 By default, a choice too wide for its share of the row wraps between words, never inside one, while the
 choices' longest words fit side by side. When they do not, the choices shrink to the control's
 space and break inside words; each stays at least the tap target wide, so only choices too many for
@@ -1230,8 +1233,7 @@ Use `scroll-overflow` in place of squeezing or `equal-width` when a crowded row 
 sideways. A row that fits once its labels wrap between words keeps them wrapped and does not
 scroll; only a row too wide even then scrolls, with each label on one line. A screen that never
 wants a label wrapped sets `text-wrap: nowrap` on `::part(button)`, as the station's column tabs
-do; a `\n` it keeps with `white-space-collapse: preserve-breaks` still breaks the line. The
-trailing edge fades while more choices are out of view. A changed choice scrolls into view without taking focus.
+do; a `detail` still draws on its own line. The trailing edge fades while more choices are out of view. A changed choice scrolls into view without taking focus.
 
 A `wt-row-actions` containing exactly one directly slotted button marked `data-action="delete"`
 uses its trigger as a trash button. Give that action a localized `aria-label` naming the row,
@@ -8460,8 +8462,9 @@ watches a zero-height `.width-probe` line at the top of the widget, not the host
 switch to tabs changes the host's height, which a watch on the host would report again in the same
 frame. The tabs (`station-queue.ts`) are a `wt-segmented-control` named "Columns", one choice per
 shown column in the layout's order, each its column's name with its count on the line below (the
-label "Waiting\n2"; `station-queue-styles.ts` keeps the break and keeps each name on one line, so a
-crowded row scrolls rather than wrapping a name; the accessible name is "Waiting 2"), Overview's
+name as the choice's label and the count as its `detail`; `station-queue-styles.ts` keeps each name
+on one line, so a crowded row scrolls rather than wrapping a name; the accessible name is
+"Waiting 2"), Overview's
 count being its rows to make. The first tab is chosen until a tap; the choice is kept while the
 widget is mounted, and when the tabs are drawn with its column hidden the first shown tab becomes
 the choice, so showing the column again does not bring its tab back. A heading tap that opens a collapsed

@@ -29,6 +29,19 @@ describe.each(["light", "dark"] as const)("%s", (theme) => {
     await el.updateComplete;
     await expectNoA11yViolations(host);
   });
+  test("choices with a detail line, one of them chosen", async () => {
+    const el = (await mountThemed(
+      '<wt-segmented-control label="Columns" scroll-overflow></wt-segmented-control>',
+      theme,
+    )) as HTMLElementTagNameMap["wt-segmented-control"];
+    el.options = [
+      { value: "waiting", label: "Waiting", detail: "12" },
+      { value: "ready", label: "Ready", detail: "3", attention: true },
+    ];
+    el.value = "waiting";
+    await el.updateComplete;
+    await expectNoA11yViolations(host);
+  });
   test.each(
     (["default", "dark"] as const).flatMap((variant) =>
       ["public", "staff_only", "not_sold_separately"].map((value) => [variant, value] as const),

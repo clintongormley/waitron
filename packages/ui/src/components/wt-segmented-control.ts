@@ -8,6 +8,8 @@ import "./wt-icon.js";
 export interface SegmentedOption {
   value: string;
   label: string;
+  /** Drawn as its own muted line under the label. */
+  detail?: string;
   inherited?: true;
   accessibleLabel?: string;
   attention?: boolean;
@@ -148,6 +150,14 @@ export class WtSegmentedControl extends LitElement {
         color: var(--wt-color-text-muted);
       }
       [aria-checked="true"] .inherit-icon {
+        color: inherit;
+      }
+      .detail {
+        display: block;
+        color: var(--wt-color-text-muted);
+      }
+      /* The muted ink fails contrast on the selected fill in both themes. */
+      [aria-checked="true"] .detail {
         color: inherit;
       }
       button:focus-visible {
@@ -395,6 +405,10 @@ export class WtSegmentedControl extends LitElement {
                       >${option.label}</span
                     >`
                   : option.label
+              }${
+                option.detail === undefined
+                  ? nothing
+                  : html`<span class="detail" part="detail">${option.detail}</span>`
               }
             </button>`,
         )}

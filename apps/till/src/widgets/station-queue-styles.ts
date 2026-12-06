@@ -33,15 +33,7 @@ export const stationQueueStyles = css`
   /* The control measures fit with wrapping allowed, so a row that fits only by wrapping a name
      would wrap it rather than scroll. */
   .column-tabs::part(button) {
-    white-space-collapse: preserve-breaks;
     text-wrap: nowrap;
-  }
-
-  /* The control's template puts a line break before each label, which preserve-breaks would draw
-     as an empty first line; the strut above it takes that line back. expectNameOverCount in
-     station-queue.test.ts fails if that line break goes. */
-  .column-tabs::part(button)::before {
-    margin-block-end: -1lh;
   }
 
   .column-tabs::part(attention) {

@@ -4443,26 +4443,21 @@ describe("the Overview column", () => {
   });
 });
 
-/** A narrow station tab's name sits on one line, unwrapped, and its count on the next, with no empty line around them. */
+/** A narrow station tab's name sits on one line, unwrapped, and its count on the control's detail line under it, with no empty line around them. */
 const expectNameOverCount = (button: HTMLElement, name: string, count: string) => {
-  expect(button.textContent!.trim()).toBe(`${name}\n${count}`);
-  const walker = document.createTreeWalker(button, NodeFilter.SHOW_TEXT);
-  let node = walker.nextNode() as Text | null;
-  while (node !== null && !node.data.includes(name)) node = walker.nextNode() as Text | null;
-  const start = node!.data.indexOf(name);
-  const range = (from: number, to: number) => {
-    const span = document.createRange();
-    span.setStart(node!, from);
-    span.setEnd(node!, to);
-    return span;
-  };
-  const nameRange = range(start, start + name.length);
+  const detail = button.querySelector<HTMLElement>('[part~="detail"]')!;
+  expect(detail.textContent).toBe(count);
+  const label = [...button.childNodes].filter(
+    (child): child is Text => child instanceof Text && child.data.trim() !== "",
+  );
+  expect(label.map((child) => child.data.trim())).toEqual([name]);
+  const nameRange = document.createRange();
+  nameRange.selectNodeContents(label[0]!);
   const nameBox = nameRange.getBoundingClientRect();
   const nameLines = [...nameRange.getClientRects()].filter((part) => part.width > 0);
   expect(nameLines.length).toBeGreaterThan(0);
   for (const part of nameLines) expect(Math.abs(part.top - nameLines[0]!.top)).toBeLessThan(1);
-  const countStart = node!.data.indexOf(count, start + name.length);
-  const countBox = range(countStart, countStart + count.length).getBoundingClientRect();
+  const countBox = detail.getBoundingClientRect();
   const line = countBox.height;
   expect(countBox.top).toBeGreaterThanOrEqual(nameBox.bottom - 1);
   expect(countBox.top - nameBox.bottom).toBeLessThan(line / 2);
