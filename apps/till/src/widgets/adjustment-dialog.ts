@@ -1,6 +1,11 @@
 import { LitElement, html, nothing, type PropertyValues, type TemplateResult } from "lit";
 import { adjustmentDialogStyles } from "./adjustment-dialog-styles.js";
-import { live } from "lit/directives/live.js";
+import {
+  renderAdjustmentForm,
+  renderCompForm,
+  type CompKind,
+  type Field,
+} from "./adjustment-dialog-fields.js";
 import { customElement, property, state } from "lit/decorators.js";
 import { baseStyles, focusFirstInvalid, submitOnEnter, leaveCoordinatorFor } from "@waitron/ui";
 import type { DraftScope, LeaveCoordinator, LeaveReason, WtDialog } from "@waitron/ui";
@@ -22,7 +27,7 @@ import {
 } from "@waitron/shared";
 import { choiceRowStyles } from "./choice-styles.js";
 import { trackDialog } from "./track-dialog.js";
-import { amountEntry, typedAmountEntryStyles } from "./till-amount-entry.js";
+import { typedAmountEntryStyles } from "./till-amount-entry.js";
 import { DialogKeysFit } from "./compact-keys.js";
 import { pressIfEnabled } from "../state/pad-keys.js";
 import { shownErrors } from "../state/shown-errors.js";
@@ -80,7 +85,7 @@ export interface AdjustmentChoice {
   amount?: string;
 }
 
-type CompKind = "free" | "percent" | "amount";
+type ValueChangeEvent = CustomEvent<{ value: string }>;
 interface AdjustmentDraft {
   compKind: CompKind;
   extraId: string | null;
@@ -91,7 +96,6 @@ interface AdjustmentDraft {
   note: string;
   value: string;
 }
-type Field = "reason" | "note" | "value" | "quantity";
 
 /** The field of the form a refusal is about, or null when it is about none the form shows. */
 export function refusalField(code: string, kind: AdjustKind, partial: boolean): Field | null {
@@ -559,9 +563,7 @@ export class TillAdjustmentDialog extends LitElement {
       ? this.#noReasons()
       : this.preview !== null && this.choice !== null
         ? this.#confirmStep(this.preview, this.choice)
-        : this.kind === "comp"
-          ? { fields: this.#compForm(target), actions: nothing }
-          : this.#form(target);
+        : this.#editStep(target);
     const body = html`<div class="body" ?data-fixed-width=${this.kind === "discount"}>
       ${panel ? nothing : html`<p class="scope" data-adjust-scope>${this.#scopeTitle(target)}</p>`}
       ${step.fields}
@@ -666,111 +668,114 @@ export class TillAdjustmentDialog extends LitElement {
     return t("comp.take_off").replace("{value}", value).replace("{n}", count);
   }
 
-  #compForm(target: AdjustTarget): TemplateResult {
+  #editStep(target: AdjustTarget) {
     const own = this.#shownOwnErrors();
     const errors = this.#fieldErrors(own);
-    const kinds = this.#compKinds();
-    const reason = this.#reason();
-    const extras = this.target?.extras ?? [];
-    return html` ${this.#reasonChoice(errors.get("reason"))}
-      ${
-        extras.length === 0
-          ? nothing
-          : html`<fieldset class="choice" data-adjust-target ?disabled=${this.busy}>
-              <legend>${t("comp.what")}</legend>
-              <div class="options">
-                ${[this.target!, ...extras].map((option) =>
-                  this.#radio(
-                    "adjustTarget",
-                    option.lineId!,
-                    option === this.target ? t("comp.whole_dish") : option.name,
-                    (this.extraId ?? this.target!.lineId) === option.lineId,
-                    () => {
-                      this.extraId = option === this.target ? null : option.lineId;
-                      this.count = null;
-                      this.#clearValue();
-                      this.#changed("quantity");
-                    },
-                  ),
-                )}
-              </div>
-            </fieldset>`
-      }
-      ${
-        kinds.length < 2
-          ? nothing
-          : html`<fieldset class="choice" data-discount-kind ?disabled=${this.busy}>
-              <legend>${t("comp.how_much")}</legend>
-              <div class="options">
-                ${kinds.map((kind) =>
-                  this.#radio(
-                    "discountKind",
-                    kind,
-                    kind === "free" ? t("comp.free") : kind === "percent" ? "%" : "€",
-                    this.compKind === kind,
-                    () => {
-                      this.compKind = kind;
-                      this.#clearValue();
-                      this.#changed("value");
-                    },
-                  ),
-                )}
-              </div>
-            </fieldset>`
-      }
-      ${this.compKind === "free" ? nothing : this.#discountFields(errors.get("value"))}
-      ${
-        !this.#partial()
-          ? nothing
-          : html`<wt-number-stepper
-              name="adjustQuantity"
-              .label=${t("adjust.quantity")}
-              .value=${this.#count()}
-              .min=${1}
-              .max=${Number(target.quantity)}
-              .disabled=${this.busy}
-              .error=${errors.get("quantity") ?? ""}
-              .decreaseLabel=${(label: string) => t("action.decrease").replace("{label}", label)}
-              .increaseLabel=${(label: string) => t("action.increase").replace("{label}", label)}
-              @keydown=${(event: KeyboardEvent) => this.#enter(event)}
-              @wt-change=${(event: CustomEvent<{ value: string }>) => {
-                event.stopPropagation();
-                if (this.isConnected && this.active && !this.busy) {
-                  this.count = event.detail.value;
-                  this.#changed("quantity");
-                }
-              }}
-            ></wt-number-stepper>`
-      }
-      <wt-input
-        name="note"
-        autocomplete="off"
-        .disabled=${this.busy}
-        .maxlength=${500}
-        .label=${t("adjust.note")}
-        .value=${live(this.note)}
-        .required=${reason?.noteRequired === true}
-        .error=${errors.get("note") ?? ""}
-        @wt-change=${(event: CustomEvent<{ value: string }>) => {
-          event.stopPropagation();
-          if (this.isConnected && this.active && !this.busy) {
-            this.note = event.detail.value;
-            this.#changed("note");
-          }
-        }}
-        @keydown=${(event: KeyboardEvent) => this.#enter(event)}
-      ></wt-input>
-      ${target.weighed === true ? html`<p class="detail" data-weighed-hint>${codeMessage("adjustment.weighed_partial")}</p>` : nothing}
-      <wt-form-actions .error=${this.#bottomMessage()}
-        >${this.#closeButton("cancel")}<wt-button
-          variant=${reason === undefined ? "secondary" : "primary"}
-          data-adjust-continue
-          .loading=${this.busy}
-          .disabled=${this.busy || reason === undefined || own.size > 0}
-          @click=${() => void this.#continue()}
-          >${this.#compLabel()}</wt-button
-        ></wt-form-actions
-      >`;
+    const fields = {
+      target,
+      busy: this.busy,
+      canAct: () => this.#canAct(),
+      panel: this.panelInset !== undefined,
+      partial: this.#partial(),
+      note: this.note,
+      reason: this.#reason(),
+      offered: this.#offered(),
+      reasonId: this.reasonId,
+      reasonLabel: (reason: AdjustmentReason) =>
+        this.kind === "comp" ? this.#reasonLabel(reason) : reason.name,
+      discountKinds: this.kind === "comp" ? [] : this.#discountKinds(),
+      discountKind: this.discountKind,
+      billFree: this.#billFree(),
+      percent: this.#percent(),
+      compactAmount: this.#keys.compactKeys,
+      wideAmount: this.kind === "discount",
+      value: this.value,
+      errors,
+      hasErrors: own.size > 0,
+      bottom: this.#bottomMessage(),
+      close: this.#closeButton("cancel"),
+      onReason: (reason: AdjustmentReason) => this.#selectReason(reason),
+      onDiscountKind: (kind: CompKind) => this.#selectDiscountKind(kind),
+      onValueChange: (event: ValueChangeEvent) => this.#changeValue(event),
+      onNoteChange: (event: ValueChangeEvent) => this.#changeNote(event),
+      onEnter: (event: KeyboardEvent) => this.#enter(event),
+      onPadEnter: () => pressIfEnabled(this.shadowRoot!.querySelector("[data-adjust-continue]")),
+      onContinue: () => void this.#continue(),
+    };
+    if (this.kind === "comp")
+      return {
+        fields: renderCompForm({
+          ...fields,
+          dish: this.target!,
+          extraId: this.extraId,
+          kinds: this.#compKinds(),
+          compKind: this.compKind,
+          count: this.#count(),
+          continueLabel: this.#compLabel(),
+          onTarget: (option) => {
+            this.extraId = option === this.target ? null : option.lineId;
+            this.count = null;
+            this.#clearValue();
+            this.#changed("quantity");
+          },
+          onCompKind: (kind) => {
+            this.compKind = kind;
+            this.#clearValue();
+            this.#changed("value");
+          },
+          onCountChange: (event) => {
+            event.stopPropagation();
+            if (!this.#canAct()) return;
+            this.count = event.detail.value;
+            this.#changed("quantity");
+          },
+        }),
+        actions: nothing,
+      };
+    return renderAdjustmentForm({
+      ...fields,
+      kind: this.kind,
+      quantity: this.quantity,
+      onQuantity: (quantity) => {
+        this.quantity = quantity;
+        this.#changed("quantity");
+      },
+      stepActions: (error, secondary, primary) => this.#stepActions(error, secondary, primary),
+    });
+  }
+
+  #canAct(): boolean {
+    return this.isConnected && this.active && !this.busy;
+  }
+
+  #selectReason(reason: AdjustmentReason): void {
+    if (!this.#canAct()) return;
+    this.reasonId = reason.id;
+    if (this.kind === "comp") this.#pickCompKind();
+    this.#changed("reason");
+  }
+
+  #selectDiscountKind(kind: CompKind): void {
+    if (!this.#canAct()) return;
+    this.discountKind = kind;
+    this.#clearValue();
+    if (this.#reason() === undefined) this.reasonId = "";
+    this.#changed("value");
+  }
+
+  #changeValue(event: ValueChangeEvent): void {
+    event.stopPropagation();
+    if (!this.#canAct()) return;
+    this.value = event.detail.value;
+    this.#valueTyped = true;
+    this.#changed("value");
+  }
+
+  #changeNote(event: ValueChangeEvent): void {
+    event.stopPropagation();
+    if (!this.#canAct()) return;
+    this.note = event.detail.value;
+    this.#changed("note");
   }
 
   #scopeTitle(target: AdjustTarget): string {
@@ -809,257 +814,8 @@ export class TillAdjustmentDialog extends LitElement {
     };
   }
 
-  #radio(
-    name: string,
-    value: string,
-    label: string,
-    checked: boolean,
-    pick: () => void,
-    opts: { required?: boolean; errorId?: string } = {},
-  ): TemplateResult {
-    return html`<label class="option">
-      <input
-        type="radio"
-        name=${name}
-        .value=${value}
-        .checked=${checked}
-        ?required=${opts.required === true}
-        aria-invalid=${opts.errorId === undefined ? nothing : "true"}
-        aria-describedby=${opts.errorId ?? nothing}
-        @change=${(event: Event) => {
-          event.stopPropagation();
-          if (!this.isConnected || !this.active || this.busy) return;
-          pick();
-        }}
-      />
-      <span>${label}</span>
-    </label>`;
-  }
-
-  #form(target: AdjustTarget) {
-    const own = this.#shownOwnErrors();
-    const errors = this.#fieldErrors(own);
-    const bottom = this.#bottomMessage();
-    const reason = this.#reason();
-    const cancelWording =
-      this.kind === "cancel"
-        ? html`<p class="lead">
-            ${
-              target.started === true
-                ? t("table.cancel_started")
-                : target.kitchenTold === true
-                  ? t("table.cancel_extra_told")
-                  : t("table.cancel_sent")
-            }
-          </p>`
-        : nothing;
-    const fields = html`${cancelWording}
-      ${this.#partial() ? this.#quantityChoice(target, errors.get("quantity")) : nothing}
-      ${this.kind === "discount" ? this.#discountKindChoice() : nothing}
-      ${this.#reasonChoice(errors.get("reason"))}
-      <wt-input
-        name="note"
-        autocomplete="off"
-        .disabled=${this.busy}
-        .maxlength=${500}
-        .label=${t("adjust.note")}
-        .value=${live(this.note)}
-        .required=${reason?.noteRequired === true}
-        .error=${errors.get("note") ?? ""}
-        @wt-change=${(event: CustomEvent<{ value: string }>) => {
-          event.stopPropagation();
-          if (!this.isConnected || !this.active || this.busy) return;
-          this.note = event.detail.value;
-          this.#changed("note");
-        }}
-        @keydown=${(event: KeyboardEvent) => this.#enter(event)}
-      ></wt-input>
-      ${this.kind === "discount" ? this.#amountField(errors.get("value")) : nothing}`;
-    const actions = this.#stepActions(
-      bottom,
-      this.#closeButton("cancel"),
-      html`<wt-button
-        variant="primary"
-        data-adjust-continue
-        .loading=${this.busy}
-        .disabled=${this.busy || own.size > 0}
-        @click=${() => void this.#continue()}
-      >
-        ${t(this.panelInset === undefined ? "adjust.continue" : "adjust.review_comp")}
-      </wt-button>`,
-    );
-    return { fields, actions };
-  }
-
   #enter(event: KeyboardEvent): void {
     submitOnEnter(event, this.shadowRoot!.querySelector<HTMLElement>("[data-adjust-continue]"));
-  }
-
-  #fieldsetError(which: Field, message: string | undefined): TemplateResult | typeof nothing {
-    return message === undefined
-      ? nothing
-      : html`<p class="field-error" id=${`${which}-error`} data-error-for=${which}>${message}</p>`;
-  }
-
-  #quantityChoice(target: AdjustTarget, error: string | undefined): TemplateResult {
-    const invalid = error === undefined ? {} : { errorId: "quantity-error" };
-    return html`<fieldset class="choice" data-quantity ?disabled=${this.busy}>
-      <legend>${t("adjust.quantity")}</legend>
-      <div class="options">
-        ${this.#radio(
-          "quantity",
-          "1",
-          t("adjust.quantity_one"),
-          this.quantity === "1",
-          () => {
-            this.quantity = "1";
-            this.#changed("quantity");
-          },
-          invalid,
-        )}
-        ${this.#radio(
-          "quantity",
-          "all",
-          t("adjust.quantity_all").replace("{n}", target.quantity ?? ""),
-          this.quantity === "all",
-          () => {
-            this.quantity = "all";
-            this.#changed("quantity");
-          },
-          invalid,
-        )}
-      </div>
-      ${this.#fieldsetError("quantity", error)}
-    </fieldset>`;
-  }
-
-  #discountFields(error: string | undefined): TemplateResult {
-    return html`${this.#discountKindChoice()}${this.#amountField(error)}`;
-  }
-
-  #amountField(error: string | undefined): TemplateResult | typeof nothing {
-    return this.#billFree() ? nothing : this.#valueField(error);
-  }
-
-  #discountKindChoice(): TemplateResult | typeof nothing {
-    const kinds = this.kind === "comp" ? [] : this.#discountKinds();
-    const pickKind = (kind: CompKind) => {
-      if (!this.isConnected || !this.active || this.busy) return;
-      this.discountKind = kind;
-      this.#clearValue();
-      if (this.#reason() === undefined) this.reasonId = "";
-      this.#changed("value");
-    };
-    return html`${
-      kinds.length > 1
-        ? this.panelInset !== undefined
-          ? html`<wt-segmented-control
-              name="discountKind"
-              equal-width
-              .label=${t("comp.how_much")}
-              .options=${kinds.map((kind) => ({
-                value: kind,
-                label: t(
-                  kind === "free"
-                    ? "comp.free"
-                    : kind === "percent"
-                      ? "comp.a_percentage"
-                      : "comp.an_amount",
-                ),
-              }))}
-              .value=${this.discountKind}
-              .disabled=${this.busy}
-              @wt-change=${(event: CustomEvent<{ value: CompKind }>) => {
-                event.stopPropagation();
-                pickKind(event.detail.value);
-              }}
-            ></wt-segmented-control>`
-          : html`<fieldset class="choice" data-discount-kind ?disabled=${this.busy}>
-              <legend>${t("comp.how_much")}</legend>
-              <div class="options">
-                ${kinds.map((kind) =>
-                  this.#radio(
-                    "discountKind",
-                    kind,
-                    kind === "free" ? t("comp.free") : kind === "percent" ? "%" : "€",
-                    this.discountKind === kind,
-                    () => pickKind(kind),
-                  ),
-                )}
-              </div>
-            </fieldset>`
-        : nothing
-    }`;
-  }
-
-  #valueField(error: string | undefined): TemplateResult {
-    const change = (event: CustomEvent<{ value: string }>) => {
-      event.stopPropagation();
-      if (!this.isConnected || !this.active || this.busy) return;
-      this.value = event.detail.value;
-      this.#valueTyped = true;
-      this.#changed("value");
-    };
-    const percent = this.#percent();
-    const entry = amountEntry({
-      name: percent ? "percent" : "amount",
-      label: t(percent ? "adjust.percent" : "adjust.amount"),
-      compact: this.#keys.compactKeys,
-      wideField: this.kind === "discount",
-      ...(percent ? { unit: "%" } : {}),
-      required: true,
-      value: this.value,
-      error: error ?? "",
-      disabled: this.busy,
-      change,
-      keydown: (event) => this.#enter(event),
-      enter: () => pressIfEnabled(this.shadowRoot!.querySelector("[data-adjust-continue]")),
-    });
-    return html`${entry.field}${entry.pad}`;
-  }
-
-  #reasonChoice(error: string | undefined): TemplateResult {
-    const panel = this.panelInset !== undefined;
-    const invalid = { required: true, ...(error === undefined ? {} : { errorId: "reason-error" }) };
-    const pick = (reason: AdjustmentReason) => {
-      if (!this.isConnected || !this.active || this.busy) return;
-      this.reasonId = reason.id;
-      if (this.kind === "comp") this.#pickCompKind();
-      this.#changed("reason");
-    };
-    return html`<fieldset
-      class="choice"
-      data-reasons
-      ?disabled=${this.busy}
-      aria-describedby=${panel ? (invalid.errorId ?? nothing) : nothing}
-    >
-      <legend>
-        ${t("adjust.reason")}<span class="required" data-reason-required aria-hidden="true">*</span>
-      </legend>
-      <div class=${panel ? "reason-tiles" : "options"}>
-        ${this.#offered().map((reason) =>
-          panel
-            ? html`<wt-choice-tile
-                data-reason=${reason.id}
-                check-position="start"
-                .label=${reason.name}
-                .selected=${this.reasonId === reason.id}
-                .disabled=${this.busy}
-                aria-invalid=${error === undefined ? nothing : "true"}
-                @click=${() => pick(reason)}
-              ></wt-choice-tile>`
-            : this.#radio(
-                "reason",
-                reason.id,
-                this.kind === "comp" ? this.#reasonLabel(reason) : reason.name,
-                this.reasonId === reason.id,
-                () => pick(reason),
-                invalid,
-              ),
-        )}
-      </div>
-      ${this.#fieldsetError("reason", error)}
-    </fieldset>`;
   }
 
   #confirmStep(preview: AdjustmentPreview, choice: AdjustmentChoice) {

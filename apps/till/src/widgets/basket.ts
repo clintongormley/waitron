@@ -11,30 +11,21 @@ import "@waitron/ui/src/components/wt-top-bar.js";
 import { counterBasketRows, counterRoundHeading } from "./counter-basket-rows.js";
 import type { SaveKitchenNoteDetail } from "./order-kitchen-note.js";
 import { billNoteMenu } from "./bill-note-menu.js";
-import { quantityText } from "./dish-format.js";
+import { renderBasketDishRow } from "./basket-dish-row.js";
 import { basketStyles } from "./basket-styles.js";
 import { placeOrderSheet, type OrderSheetInsets } from "../screens/table-action-panel-placement.js";
 import type { ModifierConfirmDetail, StagedRemoval } from "./modifier-picker.js";
 import type { ProductAllergens } from "@waitron/shared";
-import {
-  ContentLanguageController,
-  currentContentLanguages,
-  Gestures,
-  preventTouchContextMenu,
-} from "@waitron/ui";
+import { ContentLanguageController, Gestures, preventTouchContextMenu } from "@waitron/ui";
 import { LitElement, html, nothing, type PropertyValues } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
-import { type Decimal, decimal, formatMoney, multiplyDecimal } from "@waitron/shared";
-import { currentLocale, t } from "../i18n/t.js";
+import { type Decimal, decimal } from "@waitron/shared";
+import { t } from "../i18n/t.js";
 import type { CoursePrice } from "../state/table-set-menu-bill.js";
-import { setMenuTag } from "./set-menu-presentation.js";
 import { nutritionIcons } from "./nutrition-icons.js";
 import { nutritionDietLabels } from "../diet-labels.js";
 import { optionAnswers } from "./option-snapshot.js";
-import { extraGross, quantityLabel } from "../state/order-line.js";
 import { asServedAllergens, asServedDiet } from "../state/as-served.js";
-import { extraNutrition } from "./diet-badges.js";
-import { renderLineExtrasEditor } from "./line-extras-editor.js";
 import { StoreChangeController } from "../state/store-controller.js";
 import { extrasKeptForWithdrawnChoice } from "../state/working-order.js";
 import type {
@@ -43,24 +34,11 @@ import type {
   SelectedExtra,
   WorkingOrderStore,
 } from "../state/working-order.js";
-import {
-  draftRow,
-  draftRowTap,
-  lineMarks,
-  notOfferedMarker,
-  offeredExtraNutrition,
-  pickQuantityBadge,
-} from "./draft-row.js";
+import { draftRow, draftRowTap, offeredExtraNutrition } from "./draft-row.js";
 import { draftLinePrice } from "../state/draft-layout.js";
 import { revealAddedRow } from "./row-text.js";
-import { lineProductName, soldByTheUnit } from "./product-name.js";
-import {
-  dishesTarget,
-  dishTotal,
-  extraTotal,
-  lineIdsOf,
-  listedDishes,
-} from "./basket-listed-lines.js";
+import { lineProductName } from "./product-name.js";
+import { dishesTarget, lineIdsOf, listedDishes } from "./basket-listed-lines.js";
 import { adjustableListing, billGross, storedListing } from "../state/adjust-target.js";
 import type { AdjustKind, AdjustTarget } from "./adjustment-dialog.js";
 import {
@@ -693,191 +671,101 @@ export class TillBasket extends LitElement {
                   )
             }`;
           }
-          return html`
-            ${heading}<slot name=${`before-${index}`}></slot>
-            <div
-              class=${ended === undefined ? "entry" : "entry period-ended-entry"}
-              part=${counterSent ? "entry sent-entry" : "entry"}
-            >
-              <div class="entry-body">
-                <div
-                  class="line"
-                  @pointerdown=${(event: PointerEvent) => {
-                    this.#pressedLine =
-                      this.lineDetails &&
-                      !event
-                        .composedPath()
-                        .some(
-                          (node) =>
-                            node instanceof Element &&
-                            node.matches("wt-button, button, input, wt-input"),
-                        )
-                        ? line
-                        : null;
-                  }}
-                  @contextmenu=${(event: PointerEvent) => {
-                    if (this.#pressedLine === line) preventTouchContextMenu(event);
-                  }}
-                  @dblclick=${(event: MouseEvent) => {
-                    if (
-                      this.lineDetails &&
-                      !event
-                        .composedPath()
-                        .some(
-                          (node) =>
-                            node instanceof Element &&
-                            node.matches(
-                              "wt-button, button:not([data-draft-select]), input, wt-input",
-                            ),
-                        )
-                    )
-                      this.openLineDetails(line);
-                  }}
-                >
-                  <span class="name" part="name"
-                    ><slot name=${`lead-${index}`}
-                      ><span class="product-name" lang=${currentContentLanguages().defaultLanguage}
-                        >${this.#lineName(line)}</span
-                      ></slot
-                    >${setMenuTag(setMenuPrice)}${this.#nutrition(line)}${lineMarks(line)}</span
-                  >
-                  ${this.#quantityCell(line, index, sent || counterSent)}
-                  ${dishTotal(line, listed, line.setMenuId === undefined ? undefined : (setMenuPrice ?? this.ungroupedSetMenuPrice?.(line) ?? "0.00"))}
-                  ${
-                    this.lineDetails
-                      ? html`<wt-button
-                          variant="ghost"
-                          size="md"
-                          data-line-detail=${index}
-                          aria-label=${`${t("line.options.button")} · ${this.#lineName(line)}`}
-                          ?disabled=${this.store.sending || this.store.editsLocked || this.orderInFlight}
-                          @click=${() => this.openLineDetails(line)}
-                          ><span aria-hidden="true">ⓘ</span></wt-button
-                        >`
-                      : html`<wt-button
-                          class="note-toggle"
-                          variant="ghost"
-                          size="md"
-                          data-test=${`line-note-button-${index}`}
-                          aria-expanded=${this.editingLine === line}
-                          aria-label=${`${t("line.note.button")} ${this.#lineName(line)}`}
-                          @click=${() => this.#toggleEditor(line)}
-                        >
-                          ${t("line.note.button")}
-                        </wt-button>`
-                  }
-                  ${
-                    (sent && adjustable === null) || this.readOnly || this.store.editsLocked
-                      ? html`<wt-button class="remove-gap" variant="ghost" size="md" inert
-                          ><span aria-hidden="true">×</span></wt-button
-                        >`
-                      : html`<wt-button
-                          class="remove"
-                          variant="ghost"
-                          size="md"
-                          aria-label=${`${t("action.remove")} ${this.#lineName(line)}`}
-                          @click=${() => {
-                            if (this.orderInFlight) return;
-                            if (sent && listed !== undefined)
-                              this.#adjust(
-                                "cancel",
-                                dishesTarget(
-                                  listedDishes(line, (id) =>
-                                    id === undefined ? undefined : this.#listedById.get(id),
-                                  )!,
-                                  this.storedLines!,
-                                  this.#lineName(line),
-                                ),
-                              );
-                            else if (!this.#lineReadOnly(line)) this.store.removeLine(index);
-                          }}
-                        >
-                          <span aria-hidden="true">×</span>
-                        </wt-button>`
-                  }
-                </div>
-                ${discountsUnder(this.discounts, discountIds.dish, sent, discountIds.unclaimed)}
-                ${
-                  !this.lineDetails && !sent && this.makeAtStations.length > 1
-                    ? html`<div class="line-actions">
-                        <wt-button
-                          size="sm"
-                          variant="ghost"
-                          data-make-at=${index}
-                          @click=${() => this.dispatchEvent(new CustomEvent("open-make-at", { detail: index, bubbles: true, composed: true }))}
-                          >${this.#makeAtLabel(line)}</wt-button
-                        >
-                      </div>`
-                    : nothing
-                }
-                ${
-                  // Each row's actions sit straight under it, so a dish's are not read as its extra's.
-                  adjustable !== null && listed !== undefined
-                    ? this.#lineActions(line, index, listed, sent, adjustable)
-                    : nothing
-                }
-                ${this.#extrasRow(line, index)} ${this.#extrasEditor(line)}
-                ${(line.extras ?? []).map(
-                  // No remove control: a pick goes only with its dish. Its own allergens and diet sit
-                  // beside the dish's rows, never folded into them.
-                  (extra, i) => {
-                    const own = this.#extraOwnNutrition(line, extra);
-                    const listedExtra = this.#listedExtra(listed, extra);
-                    return html`
-                      <div class="option">
-                        <span class="name"
-                          >${extra.name}${this.lineDetails ? nothing : pickQuantityBadge(extra.quantity)}</span
-                        >
-                        ${this.lineDetails ? html`<span class="qty">${quantityText(multiplyDecimal(decimal(line.quantity), decimal(String(extra.quantity))))}</span>` : nothing}
-                        ${extraTotal(line, extra, listedExtra)}
-                        ${
-                          this.lineDetails && this.allowPickRemoval && !this.#lineReadOnly(line)
-                            ? html`<wt-button
-                                data-remove-extra=${`${extra.listId}/${extra.productId}`}
-                                variant="ghost"
-                                aria-label=${`${t("action.remove")} ${extra.name}`}
-                                @click=${() => this.#stageRemoval(line, { listId: extra.listId, productId: extra.productId })}
-                                >×</wt-button
-                              >`
-                            : nothing
-                        }
-                      </div>
-                      ${own ? extraNutrition(own, `option-allergens-${index}-${i}`, `option-diet-${index}-${i}`) : nothing}
-                      ${discountsUnder(this.discounts, discountIds.extras[i] ?? [], sent)}
-                      ${
-                        adjustable !== null && listedExtra !== undefined
-                          ? this.#extraActions(
-                              line,
-                              extra,
-                              `${index}-${i}`,
-                              listedExtra,
-                              sent,
-                              adjustable,
-                            )
-                          : nothing
-                      }
-                    `;
-                  },
-                )}
-                ${(line.notOfferedExtras ?? []).map(
-                  (extra, i) => html`
-                    <div class="option">
-                      <span class="name"
-                        >${extra.name}${pickQuantityBadge(extra.quantity)}${notOfferedMarker()}</span
-                      >
-                      <span class="option-total"
-                        >${formatMoney(extraGross(line, extra), currentLocale())}</span
-                      >
-                    </div>
-                    ${discountsUnder(this.discounts, discountIds.extras[(line.extras?.length ?? 0) + i] ?? [], sent)}
-                  `,
-                )}
-                ${this.#answers(line).map((answer) => html`<div class="option modifier-answer"><span class="name">${answer}</span></div>`)}
-                <div class="line-after"><slot name=${`after-${index}`}></slot></div>
-              </div>
-              <slot class="entry-end" name=${`end-${index}`}></slot>
-            </div>
-          `;
+          return renderBasketDishRow({
+            heading,
+            line,
+            index,
+            listed,
+            sent,
+            counterSent,
+            ended: ended !== undefined,
+            setMenuPrice,
+            ungroupedSetMenuPrice: () => this.ungroupedSetMenuPrice?.(line),
+            name: this.#lineName(line),
+            nutrition: this.#nutrition(line),
+            answers: this.#answers(line),
+            extraOwnNutrition: (extra) => this.#extraOwnNutrition(line, extra),
+            listExtra: (extra) => this.#listedExtra(listed, extra),
+            discounts: this.discounts,
+            discountIds,
+            adjustable: adjustable !== null,
+            lineActions:
+              adjustable !== null && listed !== undefined
+                ? () => this.#lineActions(line, index, listed, sent, adjustable)
+                : undefined,
+            extraActions:
+              adjustable === null
+                ? undefined
+                : (extra, place, listedExtra) =>
+                    this.#extraActions(line, extra, place, listedExtra, sent, adjustable),
+            makeAtLabel:
+              !this.lineDetails && !sent && this.makeAtStations.length > 1
+                ? this.#makeAtLabel(line)
+                : undefined,
+            lineDetails: this.lineDetails,
+            editing: this.editingLine === line,
+            readOnly: this.readOnly,
+            lineReadOnly: this.#lineReadOnly(line),
+            allowPickRemoval: this.allowPickRemoval,
+            editsLocked: this.store.editsLocked,
+            rowBlocked: this.#rowBlocked(),
+            counterRound: this.counterRound,
+            quantityBlocked: this.store.editsLocked || this.orderInFlight,
+            canSelectProduct: () => this.store.canSelectProduct?.(line.product) !== false,
+            onPointerDown: (event: PointerEvent) => {
+              this.#pressedLine =
+                this.lineDetails &&
+                !event
+                  .composedPath()
+                  .some(
+                    (node) =>
+                      node instanceof Element && node.matches("wt-button, button, input, wt-input"),
+                  )
+                  ? line
+                  : null;
+            },
+            onContextMenu: (event: PointerEvent) => {
+              if (this.#pressedLine === line) preventTouchContextMenu(event);
+            },
+            onDoubleClick: (event: MouseEvent) => {
+              if (
+                this.lineDetails &&
+                !event
+                  .composedPath()
+                  .some(
+                    (node) =>
+                      node instanceof Element &&
+                      node.matches("wt-button, button:not([data-draft-select]), input, wt-input"),
+                  )
+              )
+                this.openLineDetails(line);
+            },
+            onRemove: () => {
+              if (this.orderInFlight) return;
+              if (sent && listed !== undefined)
+                this.#adjust(
+                  "cancel",
+                  dishesTarget(
+                    listedDishes(line, (id) =>
+                      id === undefined ? undefined : this.#listedById.get(id),
+                    )!,
+                    this.storedLines!,
+                    this.#lineName(line),
+                  ),
+                );
+              else if (!this.#lineReadOnly(line)) this.store.removeLine(index);
+            },
+            onOpenDetails: () => this.openLineDetails(line),
+            onToggleEditor: () => this.#toggleEditor(line),
+            onStageRemoval: (removal) => this.#stageRemoval(line, removal),
+            onMakeAt: () =>
+              this.dispatchEvent(
+                new CustomEvent("open-make-at", { detail: index, bubbles: true, composed: true }),
+              ),
+            onNoteChange: (note) =>
+              this.store.setLineExtras(this.store.lines.indexOf(line), { note }),
+            onSetQuantity: (quantity) => this.store.setLineQuantity(index, quantity),
+          });
         })}
       </div>
       ${this.discounts === null ? nothing : discountFoot(this.discounts)}
@@ -945,106 +833,6 @@ export class TillBasket extends LitElement {
     return station === undefined
       ? t("move_station.make_at_unlisted")
       : `${t("move_station.make_at")}: ${station.name}`;
-  }
-
-  #extrasRow(line: OrderLine, index: number) {
-    if (line.note === undefined) return nothing;
-    return html`
-      <div class="line-extras" data-test=${`line-extras-${index}`}>
-        ${
-          this.lineDetails
-            ? html`<wt-button
-                  class="line-extras-note"
-                  variant="ghost"
-                  @click=${() => this.openLineDetails(line)}
-                  >${line.note}</wt-button
-                >
-                ${
-                  !this.#lineReadOnly(line)
-                    ? html`<wt-button
-                        data-remove-note
-                        variant="ghost"
-                        aria-label=${`${t("action.remove")} ${t("line.note.kitchen")}`}
-                        @click=${() => this.#stageRemoval(line, "note")}
-                        >×</wt-button
-                      >`
-                    : nothing
-                } `
-            : html`<span class="line-extras-note"
-                ><span class="line-extras-label">${t("line.note.kitchen")}:</span>
-                ${line.note}</span
-              >`
-        }
-      </div>
-    `;
-  }
-
-  #extrasEditor(line: OrderLine) {
-    if (this.editingLine !== line) return nothing;
-    return html`
-      <div class="line-extras-editor">
-        ${renderLineExtrasEditor({
-          note: line.note ?? "",
-          onNoteChange: (note) =>
-            this.store.setLineExtras(this.store.lines.indexOf(line), { note }),
-        })}
-      </div>
-    `;
-  }
-
-  /** `−` is disabled at 1: removing a line is the × control's job, never the stepper's. A dish the
-   * kitchen has has no `−`: less of it leaves only through Cancel. */
-  #quantityCell(line: OrderLine, index: number, sent: boolean) {
-    if (this.readOnly || (this.counterRound && sent) || line.setMenuId !== undefined)
-      return html`<span class="qty">${quantityLabel(line)}</span>`;
-    if (!soldByTheUnit(line.product)) {
-      const amount = quantityLabel(line);
-      return this.lineDetails && !sent
-        ? html`<wt-button
-            class="qty"
-            data-edit-amount
-            variant="ghost"
-            size="sm"
-            aria-label=${`${amount} · ${t("line.options.button")} · ${this.#lineName(line)}`}
-            ?disabled=${this.store.sending || this.store.editsLocked || this.orderInFlight}
-            @click=${() => this.openLineDetails(line)}
-            >${amount}</wt-button
-          >`
-        : html`<span class="qty">${amount}</span>`;
-    }
-    const count = Number(line.quantity);
-    const name = this.#lineName(line);
-    return html`
-      <span class="qty stepper">
-        ${
-          sent
-            ? html`<wt-button class="step-gap" variant="ghost" size="sm" inert
-                ><span aria-hidden="true">−</span></wt-button
-              >`
-            : html`<wt-button
-                class="step step-dec"
-                variant="ghost"
-                size="sm"
-                aria-label=${`${t("basket.decrease")} ${name}`}
-                ?disabled=${count <= 1 || this.store.editsLocked || this.orderInFlight}
-                @click=${() => this.store.setLineQuantity(index, String(count - 1))}
-              >
-                <span aria-hidden="true">−</span>
-              </wt-button>`
-        }
-        <span class="count">${line.quantity}</span>
-        <wt-button
-          class="step step-inc"
-          ?disabled=${this.store.editsLocked || this.orderInFlight || this.store.canSelectProduct?.(line.product) === false}
-          variant="ghost"
-          size="sm"
-          aria-label=${`${t("basket.increase")} ${name}`}
-          @click=${() => this.store.setLineQuantity(index, String(count + 1))}
-        >
-          <span aria-hidden="true">+</span>
-        </wt-button>
-      </span>
-    `;
   }
 
   #rowBlocked(): boolean {
