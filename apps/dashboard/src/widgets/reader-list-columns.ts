@@ -146,7 +146,7 @@ export function readerListColumns(context: ReaderListColumns): DataTableColumn<R
         if (battery === undefined) return muted("—", test);
         return html`<span part="reader-one-line"
           >${
-            battery < LOW_BATTERY_PERCENT
+            battery <= LOW_BATTERY_PERCENT
               ? html`<dashboard-status-dot tone="warning"></dashboard-status-dot>`
               : nothing
           }<span data-test=${test}>${battery}%</span></span
