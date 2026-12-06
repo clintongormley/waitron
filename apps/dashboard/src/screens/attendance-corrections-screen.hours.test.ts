@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import { page } from "vitest/browser";
+import { page, userEvent } from "vitest/browser";
 import { cleanupWidgets, streamsOver } from "../widgets/test-helpers.js";
 import { currentLocale, setLocale } from "../i18n/t.js";
 import { attendanceEntry } from "../../test/attendance-fixtures.js";
@@ -251,6 +251,32 @@ it("names the Hours page on the editor's back control", async () => {
   await editor.updateComplete;
   expect(editor.shadowRoot!.querySelector("wt-top-bar")!.backLabel).toBe("Hours");
 });
+
+it.each(["keyboard and Escape", "pointer and Back"] as const)(
+  "returns focus to the day's Edit after the editor closes, opened by %s",
+  async (how) => {
+    const m = await mountManagerHours();
+    await openDay(m.root);
+    const edit = m.root.querySelector<HTMLElement>("[data-edit-day]")!;
+    const editor = m.root.querySelector("workforce-attendance-correction-dialog")!;
+    if (how === "keyboard and Escape") {
+      edit.focus();
+      await userEvent.keyboard("{Enter}");
+    } else await userEvent.click(edit);
+    await expect.poll(() => editor.open).toBe(true);
+    await editor.updateComplete;
+    if (how === "keyboard and Escape") await userEvent.keyboard("{Escape}");
+    else
+      await userEvent.click(
+        editor
+          .shadowRoot!.querySelector("wt-top-bar")!
+          .shadowRoot!.querySelector<HTMLElement>("wt-button")!,
+      );
+    await expect.poll(() => editor.open).toBe(false);
+    await expect.poll(() => m.root.activeElement).toBe(edit);
+    expect(edit.shadowRoot!.activeElement?.localName).toBe("button");
+  },
+);
 
 it("a lost proposal recovers its receipt, closes the editor and reports a following refresh as a read failure", async () => {
   const m = await mountManagerHours();

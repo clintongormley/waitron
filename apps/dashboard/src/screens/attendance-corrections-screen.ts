@@ -1,5 +1,5 @@
 import { formatRecentMinute, subscribeLocalDay } from "@waitron/shared";
-import { LitElement, css, html, nothing, type PropertyValues } from "lit";
+import { LitElement, css, html, nothing, type PropertyValues, type ReactiveElement } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import { QueryController, type DashboardRequest, type LiveData } from "@waitron/dashboard-kit";
 import type {
@@ -211,8 +211,14 @@ export class AttendanceCorrectionsScreen extends LitElement {
   }
   override updated(changed: PropertyValues): void {
     if (changed.has("editorOpen") && !this.editorOpen) {
-      this.#editorReturnFocus?.focus();
+      const opener = this.#editorReturnFocus;
       this.#editorReturnFocus = undefined;
+      // Until the opener renders the re-enabling, its inner control is still disabled.
+      void Promise.resolve((opener as Partial<ReactiveElement> | undefined)?.updateComplete).then(
+        () => {
+          if (!this.editorOpen) opener?.focus();
+        },
+      );
     }
   }
   async #loadExportOptions(): Promise<void> {
@@ -955,7 +961,7 @@ export class AttendanceCorrectionsScreen extends LitElement {
         dashboard
         .locale=${currentLocale()}
         .managerDay=${this.editorDay ?? undefined}
-        .backLabel=${this.mode === "hours" ? t("hours.tab") : undefined}
+        .backLabel=${t(this.mode === "hours" ? "hours.tab" : "attendance.queue_heading")}
         .open=${this.editorOpen}
         .timeZone=${this.editorDay?.view.timeZone ?? "UTC"}
         .busy=${this.busy}

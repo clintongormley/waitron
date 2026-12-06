@@ -907,6 +907,40 @@ it("a direct Edit adds one missing clock-out to an unfinished shift without inve
   });
 });
 
+it.each(["keyboard and Escape", "pointer and Back"] as const)(
+  "returns focus to Details' Edit after the editor closes, opened by %s",
+  async (how) => {
+    const m = await mount();
+    await details(m.root);
+    const edit = m.root.querySelector<HTMLElement>("[data-edit-day]")!;
+    const editor = m.root.querySelector("workforce-attendance-correction-dialog")!;
+    if (how === "keyboard and Escape") {
+      edit.focus();
+      await userEvent.keyboard("{Enter}");
+    } else await userEvent.click(edit);
+    await expect.poll(() => editor.open).toBe(true);
+    await editor.updateComplete;
+    const bar = editor.shadowRoot!.querySelector("wt-top-bar")!;
+    expect(bar.backLabel).toBe("To approve");
+    if (how === "keyboard and Escape") await userEvent.keyboard("{Escape}");
+    else await userEvent.click(bar.shadowRoot!.querySelector<HTMLElement>("wt-button")!);
+    await expect.poll(() => editor.open).toBe(false);
+    await expect.poll(() => m.root.activeElement).toBe(edit);
+    expect(edit.shadowRoot!.activeElement?.localName).toBe("button");
+  },
+);
+
+it("names To approve on the editor's back control in Spanish", async () => {
+  setLocale("es-ES");
+  const m = await mount();
+  await details(m.root);
+  await click(m.root, "[data-edit-day]");
+  const editor = m.root.querySelector("workforce-attendance-correction-dialog")!;
+  await editor.updateComplete;
+  expect(editor.shadowRoot!.querySelector("wt-top-bar")!.backLabel).toBe("Por aprobar");
+  expect(editor.backLabel).toBe(m.root.querySelector("h1")!.textContent);
+});
+
 it("a POST that never answers reaches receipt recovery at the deadline and late success cannot create a new command", async () => {
   const m = await mount();
   await details(m.root);
