@@ -297,6 +297,7 @@ describe("the lists", () => {
       "apps/server/src/tax-office-list.kinds.e2e.test.ts",
       "apps/server/src/testing/later-sale-date-fixture.ts",
       "apps/server/src/upgrade-sale.test.ts",
+      "apps/till/src/state/printer-order.test.ts",
       "packages/identity/src/passkey-providers.ts",
       "packages/shared/src/locales.ts",
       "packages/venue-service/src/configuration-transfer.test.ts",

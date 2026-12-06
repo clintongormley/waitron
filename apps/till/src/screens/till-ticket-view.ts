@@ -33,6 +33,7 @@ import type {
 import type { TransactionReceipt } from "../api/payments-api.js";
 import type { TillReceiptFullInvoice } from "./till-receipt-full-invoice.js";
 import type { EquipmentItem, RoleEquipment } from "../api/device-session-api.js";
+import { roleChoices } from "../state/printer-order.js";
 
 export interface TicketIssuer {
   venueName: string;
@@ -401,13 +402,14 @@ export class TillTicketView extends LitElement {
                           name=${receipt ? "receiptPrinterId" : "invoicePrinterId"}
                           label=${t(receipt ? "equipment.receipt" : "equipment.invoice")}
                           search="auto"
+                          ?preserve-order=${true /* Printers arrive default first, then by name. */}
                           inherited-suffix=${t("inherit.suffix")}
                           searchPlaceholder=${t("form.combobox_search")}
                           noResultsLabel=${t("form.combobox_no_results")}
                           .value=${live(this.invoicePrinterValue ?? (role.selection === "default" ? "" : (role.chosenId ?? "")))}
                           .options=${[
                             inheritEquipmentOption(role),
-                            ...role.choices.map(paperOption),
+                            ...roleChoices(role).map(paperOption),
                             ...(offListChoice === null
                               ? []
                               : [{ ...paperOption(offListChoice), fixed: true }]),

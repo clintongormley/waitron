@@ -10,6 +10,7 @@ import type {
   TillActiveReader,
 } from "../api/device-session-api.js";
 import type { EquipmentCode } from "./equipment-nfc.js";
+import { roleChoices } from "./printer-order.js";
 
 /** No pay-sheet pick made yet of any role. */
 export const noEquipmentPicks = (): Record<EquipmentRole, number> => ({
@@ -135,7 +136,8 @@ export function readerChoices(equipment: DeviceEquipment | null): EquipmentItem[
 }
 
 export function printerChoices(equipment: DeviceEquipment | null): EquipmentItem[] {
-  return roleOf(equipment, "receipt")?.choices ?? [];
+  const role = roleOf(equipment, "receipt");
+  return role === undefined ? [] : roleChoices(role);
 }
 
 /** A fixed payment label; the instant simulator has no hardware id. */

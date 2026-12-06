@@ -3,7 +3,13 @@ import { page, userEvent } from "vitest/browser";
 import type { WtCombobox, WtRowActions } from "@waitron/ui";
 import { actionSheetPart, chooseOption } from "@waitron/ui/src/test-helpers.js";
 import { cameraShowing } from "@waitron/ui/test/qr-camera.js";
-import { cleanupWidgets, loadPhoneFont, mountWidget, PHONE_FONT } from "./test-helpers.js";
+import {
+  cleanupWidgets,
+  loadPhoneFont,
+  mountWidget,
+  PHONE_FONT,
+  shownOptions,
+} from "./test-helpers.js";
 import { setLocale, t } from "../i18n/t.js";
 import "./device-sheet.js";
 import type { DeviceSheetPick, TillDeviceSheet } from "./device-sheet.js";
@@ -129,6 +135,30 @@ describe("till-device-sheet", () => {
       expect(isOpen(el)).toBe(false);
       vi.restoreAllMocks();
     }
+  });
+
+  it("lists a printer role's default first, then the others by name", async () => {
+    setLocale("es");
+    const [kitchen, zeta, beta, alley] = ["Kitchen", "Zeta", "beta", "Alley"].map((name) =>
+      equipmentItem(name, name),
+    );
+    const slip = {
+      ...roleOf("payment_slip", null, [kitchen!, zeta!, beta!, alley!]),
+      default: zeta!,
+    };
+    const base = equipment();
+    const { el } = await mountSheet({
+      equipment: {
+        roles: base.roles.map((role) => (role.role === "payment_slip" ? slip : role)),
+      },
+    });
+    await open(el);
+    expect(await shownOptions(box(el, "paymentSlipPrinterId"))).toEqual([
+      "Zeta",
+      "Alley",
+      "beta",
+      "Kitchen",
+    ]);
   });
 
   it("keeps the upright camera gap and lets Done scroll into the sideways panel", async () => {
@@ -595,12 +625,14 @@ describe("till-device-sheet: the Invoice printer row", () => {
     return { field, trigger };
   }
 
-  it("lists the printers in the order it is given, its own first, as the full invoice screen's Printer field does", async () => {
+  it("lists its own printers first, then the others by name, as the full invoice screen's Printer field does", async () => {
     const options: InvoiceDeliveryOptions = {
       ...OPTIONS,
       printers: [
+        { id: "pp-stock", name: "Stockroom", kind: "a4", own: null },
         { id: "pp-back", name: "Back office", kind: "a4", own: null },
         { id: "pp-office", name: "Office", kind: "a4", own: "invoice" },
+        { id: "p3", name: "Window", kind: "receipt", own: null },
         { id: "p1", name: "Bar", kind: "receipt", own: null },
         { id: "p2", name: "Terrace", kind: "receipt", own: "receipt" },
       ],
@@ -617,8 +649,8 @@ describe("till-device-sheet: the Invoice printer row", () => {
       ),
     ]);
     expect(drawn).toEqual([
-      [t("invoice.printers_a4"), "Office", "Back office"],
-      [t("invoice.printers_receipt"), "Terrace", "Bar"],
+      [t("invoice.printers_a4"), "Office", "Back office", "Stockroom"],
+      [t("invoice.printers_receipt"), "Terrace", "Bar", "Window"],
     ]);
   });
 

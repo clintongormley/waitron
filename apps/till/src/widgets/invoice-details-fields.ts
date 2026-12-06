@@ -761,7 +761,7 @@ export class TillInvoiceDetailsFields extends LitElement {
               name="printer"
               search="never"
               open-below
-              ?preserve-order=${true /* The opener's order: its own invoice printer first, then the server's name order. */}
+              ?preserve-order=${true /* The opener's order: its own printers first, then the others by name. */}
               .label=${t("invoice.printer")}
               .options=${this.#printerChoices()}
               .value=${this.medium}

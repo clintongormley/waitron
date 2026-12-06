@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
-import { cleanupWidgets, mountWidget } from "./test-helpers.js";
+import { cleanupWidgets, mountWidget, shownOptions } from "./test-helpers.js";
+import type { WtCombobox } from "@waitron/ui";
 import { setLocale } from "../i18n/t.js";
 import { en, es } from "../i18n/strings.js";
 import { formatMoney } from "@waitron/shared";
@@ -413,12 +414,12 @@ describe("Change", () => {
     expect(line(el)).toBe("Corrective invoice: emailed to luis@example.com");
   });
 
-  it("opens on the first printer offered when the invoice would not be sent", async () => {
+  it("opens on the first printer shown when the invoice would not be sent", async () => {
     const { el } = await mount(answering({ ...A4, default: null }));
     await openSheet(el);
-    expect(inSheet<HTMLElement & { value: string }>(el, "wt-combobox[name=delivery]")!.value).toBe(
-      "print:office",
-    );
+    const field = inSheet<WtCombobox>(el, "wt-combobox[name=delivery]")!;
+    expect((await shownOptions(field))[0]).toBe("Receipt printer Bar");
+    expect(field.value).toBe("print:bar");
   });
 
   it("opens on email, with no address, when no printer is offered", async () => {
@@ -446,6 +447,26 @@ describe("Change", () => {
       "wt-combobox[name=delivery]",
     )!.options;
     expect(options.map((option) => option.value)).toEqual(["print:office", "print:bar"]);
+  });
+
+  it("lists the printer it goes to first, then the others by name", async () => {
+    setLocale("es");
+    const printer = (name: string) => ({ id: name, name, kind: "receipt" as const });
+    const { el } = await mount(
+      answering({
+        default: { medium: "receipt", printerId: "Zeta", printerName: "Zeta" },
+        printers: [printer("Kitchen"), printer("Zeta"), printer("beta"), printer("Alley")],
+        emailAvailable: false,
+        emailNeedsReceiptContact: false,
+      }),
+    );
+    await openSheet(el);
+    const field = inSheet<WtCombobox>(el, "wt-combobox[name=delivery]")!;
+    expect(await shownOptions(field)).toEqual(
+      ["Zeta", "Alley", "beta", "Kitchen"].map((name) =>
+        es["give_back.corrective_receipt_on"].replace("{printer}", name),
+      ),
+    );
   });
 
   it("says where Email would be that email needs the receipt's contact address", async () => {
@@ -576,9 +597,9 @@ describe("the sheet", () => {
     expect(done(el).disabled).toBe(false);
     done(el).click();
     await vi.waitFor(() => expect(sheet(el)).toBeNull());
-    expect(line(el)).toBe("Corrective invoice: printed on A4 · Office");
+    expect(line(el)).toBe("Corrective invoice: printed on the receipt printer · Bar");
     await press(el, api);
-    expect(asked(api)[0]!.correctiveDelivery).toEqual({ medium: "print", printerId: "office" });
+    expect(asked(api)[0]!.correctiveDelivery).toEqual({ medium: "print", printerId: "bar" });
   });
 });
 

@@ -5,8 +5,9 @@ import { codeMessage } from "../i18n/codes.js";
 import { qrSvg } from "@waitron/shared/src/qr.js";
 import { es } from "../i18n/strings.js";
 import { readStateCopy } from "@waitron/ui/src/i18n/read-state-strings.js";
+import type { WtCombobox } from "@waitron/ui";
 import { t as uiText, setLocale } from "../i18n/t.js";
-import { cleanupWidgets, mountWidget } from "../widgets/test-helpers.js";
+import { cleanupWidgets, mountWidget, shownOptions } from "../widgets/test-helpers.js";
 import { TillTicketView } from "./till-ticket-view.js";
 import type {
   InvoiceDeliveryAttempt,
@@ -2270,6 +2271,28 @@ describe("A790 recorded document then printer", () => {
     await userEvent.click(control!);
     await el.updateComplete;
   };
+
+  it("lists the receipt printers with the default first, then the others by name", async () => {
+    setLocale("es-ES");
+    const [kitchen, zeta, beta, alley] = ["Kitchen", "Zeta", "beta", "Alley"].map((name) =>
+      equipmentItem(name, name, { kind: "receipt" }),
+    );
+    const { el } = await mountChoice({
+      receiptEquipment: {
+        ...roleOf("receipt", null, [kitchen!, zeta!, beta!, alley!]),
+        default: zeta!,
+      },
+    });
+    await press(el, "document-print-toggle");
+    await press(el, "document-receipt");
+    const picker = el.shadowRoot!.querySelector<WtCombobox>("wt-combobox[name=receiptPrinterId]")!;
+    expect(await shownOptions(picker)).toEqual([
+      "Heredar: Ninguna",
+      ...["Zeta", "Alley", "beta", "Kitchen"].map(
+        (name) => `${name} · ${uiText("invoice.receipt_paper")}`,
+      ),
+    ]);
+  });
 
   it("opens F1 document choices without printing, then Receipt's named destination and Back", async () => {
     const { el } = await mountChoice();
