@@ -57,6 +57,7 @@ see [Primitives](design-system.md#primitives).
 - `wt-disclosure` opens a section from its heading row and can show a summary while closed. See **Kitchen**, **Descriptors** and **SumUp comparison**.
 - `wt-tabs` switches between views without leaving the screen. See **Status**, **Team** and **Menu**.
 - `wt-data-table` arranges records in columns with optional search, sorting and filters. Set `loading` for timed placeholders and `readError` for a retryable list failure. Select **Team** or **Menu**.
+- `showsTableTools` says whether a dashboard table offers its search, filters and column chooser: from `TABLE_TOOLS_FROM_ROWS` (9) rows, past about eight. [Source](../../apps/dashboard/src/widgets/table-tools.ts)
 - `wt-full-screen-panel` keeps the header and footer in view while the body scrolls. [Source](../../packages/ui/src/components/wt-full-screen-panel.ts)
 - `wt-top-bar` gives a screen its title, back or close action and a trailing action. [Source](../../packages/ui/src/components/wt-top-bar.ts)
 - `wt-foot-button-bar` lays out the primary actions and secondary link at the foot of a panel. [Source](../../packages/ui/src/components/wt-foot-button-bar.ts)
@@ -82,6 +83,8 @@ see [Primitives](design-system.md#primitives).
 - `dashboard-status-dot` puts a small coloured dot, a hollow ring or a small spinner before a dashboard status word, which carries the meaning. It carries its own styles, so it works inside a `wt-data-table` cell. See a printed job's status in the print preview and in the Printers jobs table's Status column, and **Unpublished changes** in the Menus list's Status column. [Source](../../apps/dashboard/src/widgets/status-dot.ts)
 - `wt-lozenge` shows a short status in a soft-tinted badge, grey, blue, green, amber or red by what it says. See [Status badges](design-system.md#status-badges-wt-lozenge). [Source](../../packages/ui/src/components/wt-lozenge.ts)
 - `wt-relative-time` shows a time relative to now. See **Updated** and **Closes** above **Ticket**.
+  Set `day-only` for a last-seen time: "Now" under a minute, "25 min ago" or "3 h ago" within the same day in its `time-zone`, then the day alone, "Yesterday" or "3 Nov". In the Dashboard, pass `dayOnly: true` to `relativeTime`. [Source](../../packages/ui/src/components/wt-relative-time.ts)
+- `inheritedMark` draws a muted "↳ {name}" for a device that takes a setting from its profile, and `inheritedNote` the muted note under the table explaining it, with the sentence you pass. The mark carries its own styles, so it works inside a `wt-data-table` cell; add `inheritedNoteStyles` to the screen's styles for the note. [Source](../../apps/dashboard/src/widgets/inherited-mark.ts)
 - `wt-initials` shows a person's initials in place of a photo. See the two initials badges beside the counts.
 - `personInitials` gives you the same initials when you draw your own badge, as the Dashboard account button does. [Source](../../packages/ui/src/person-initials.ts)
 - `wt-venue-logo` draws a venue logo at the size needed for a banner, bar or sign-in page. See the paired logos near the bottom.
