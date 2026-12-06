@@ -2414,7 +2414,6 @@ export class TillBillPayDialog extends LitElement {
     </fieldset>`;
   }
 
-  /** Takes the payment shown. */
   async #take(
     asked: PayRequest,
     preview: AllocationPreview,
