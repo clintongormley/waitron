@@ -120,7 +120,9 @@ it("keeps the guest's allergy information visible while the save is out", async 
   await form.updateComplete;
 
   const modal = form.shadowRoot!.querySelector("wt-dialog")!;
-  expect(await modal.requestClose("navigation")).toBe(false);
+  const finishClose = vi.fn();
+  void modal.requestClose("navigation").then(finishClose);
+  await vi.waitFor(() => expect(finishClose).toHaveBeenCalledExactlyOnceWith(false));
   expect(modal.open).toBe(true);
   expect(who.value).toBe("My pending guest");
 
