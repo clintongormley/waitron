@@ -82,6 +82,29 @@ it.each([false, true])(
   },
 );
 
+// Fails if the till prices an extra sold by its own measure as unit × amount without dividing by
+// the measure the price is for, where the box bills €1.50 per 0.050 at 0.150 as €4.50.
+it("prices a stored extra by the measure its price is for, as the box bills it", async () => {
+  const ham: TabLine = {
+    ...storedExtra,
+    quantity: "0.150",
+    priceQuantity: "0.050",
+    unitPrecision: 3,
+    unitPriceGross: "1.50",
+    listUnitPriceGross: "2.00",
+  };
+  const { el } = await mount({
+    lines: [{ ...storedDish, quantity: "1.000" }, ham],
+    currentOrders: null,
+  });
+  el.style.width = "1280px";
+  await resized(el);
+  const extra = el.shadowRoot!.querySelector('[data-sent-fallback-extra="stored-extra"]')!;
+  expect(extra.querySelector("[data-sent-fallback-price]")!.textContent!.replace(/\s/g, "")).toBe(
+    "Was€6.00€4.50",
+  );
+});
+
 it("only describes the pay-first fallback as saved while it has an unsent dish", async () => {
   const { el } = await mount({ tablePayFirst: true, lines: [storedServed], currentOrders: null });
   const heading = () => el.shadowRoot!.querySelector("[data-sent-fallback] h2")!.textContent;

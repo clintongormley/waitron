@@ -5,7 +5,6 @@ import {
   decimal,
   divideDecimal,
   grossOf,
-  multiplyDecimal,
   sumDecimals,
   toScale,
 } from "@waitron/shared";
@@ -79,10 +78,9 @@ export function lineAdjustTarget(
   line: TabLine,
   lines: readonly TabLine[],
   name: string,
-  gross: (row: TabLine) => Decimal = tabLineGross,
 ): AdjustTarget {
   const extras = lines.filter((row) => row.parentLineNo === line.lineNo);
-  const total = toScale(sumDecimals([line, ...extras].map(gross)), MONEY_SCALE);
+  const total = toScale(sumDecimals([line, ...extras].map(tabLineGross)), MONEY_SCALE);
   const isExtra = (line.parentLineNo ?? null) !== null;
   const dish = isExtra ? lines.find((row) => row.lineNo === line.parentLineNo) : undefined;
   return {
@@ -101,18 +99,11 @@ export function lineAdjustTarget(
   };
 }
 
-/** What the bill holds for a dish or a row of portions (`dishes`), each with its extras, each line
- * priced per its `priceQuantity` as the box prices it. */
+/** What the bill holds for a dish or a row of portions (`dishes`), each with its extras. */
 export function cancelPrice(dishes: readonly TabLine[], lines: readonly TabLine[]): CancelPrice {
-  const gross = (line: TabLine) =>
-    divideDecimal(
-      multiplyDecimal(decimal(line.unitPriceGross), decimal(line.quantity)),
-      decimal(line.priceQuantity ?? "1"),
-      MONEY_SCALE,
-    );
   return {
     totals: Object.fromEntries(
-      dishes.map((dish) => [dish.id, lineAdjustTarget(dish, lines, "", gross).total]),
+      dishes.map((dish) => [dish.id, lineAdjustTarget(dish, lines, "").total]),
     ),
     quantity: dishes.length > 1 ? String(dishes.length) : dishes[0]!.quantity,
   };
