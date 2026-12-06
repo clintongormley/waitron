@@ -335,7 +335,8 @@ export const catalanProducts = {
   "takeaway_vat_change.rate_required": "Cal un tipus d’IVA.",
   "takeaway_vat_change.day_unknown":
     "No es coneix la data del local i no es pot programar cap canvi.",
-  "takeaway_vat_change.replaces_same_day": "Se substitueix el canvi programat per al mateix dia.",
+  "takeaway_vat_change.replaces_same_day":
+    "El canvi nou substitueix el que ja hi ha per al mateix dia.",
   "takeaway_vat_change.later_days_kept":
     "Es mantenen els canvis programats per als dies posteriors.",
   "takeaway_vat_change.keeps_own_one": "{names} conserva el seu tipus d’IVA.",
@@ -352,7 +353,6 @@ export const catalanProducts = {
 } satisfies Partial<Record<StringKey, string>>;
 
 export const valencianProducts = {
-  "kitchen.courses_title": "Orde dels plats",
   "diet.contains_add": "Afig",
   "diet.contains_remove": "Trau",
   "folders.changed_unshown":

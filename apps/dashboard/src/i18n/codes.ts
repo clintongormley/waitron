@@ -1205,7 +1205,7 @@ export const CODE_MESSAGES: Readonly<
     en: "That course no longer exists",
     es: "Ese orden de plato ya no existe",
     "ca-ES": "Aquest ordre de plat ja no existeix",
-    "ca-ES-valencia": "Este orde de plat ja no existix",
+    "ca-ES-valencia": "Este ordre de plat ja no existix",
   },
   "device.not_found": {
     en: "That device no longer exists",
