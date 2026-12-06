@@ -647,6 +647,39 @@ describe("continuing a menu sheet from its anchor", () => {
     expect(sheet(el).getBoundingClientRect().bottom).toBeGreaterThan(300);
   });
 
+  it("grows up from its floor, rows whole, when a message arrives once it is held there", async () => {
+    const { el } = await flooredSheet(6, "bottom: 0; height: 80px", 200);
+    // Placements started by opening have finished, so only the message can move it now.
+    await frames(4);
+    const before = sheet(el).getBoundingClientRect();
+    expect(before.bottom).toBeCloseTo(712, 0);
+    el.message = "The kitchen did not answer, so the dish stays where it was.";
+    await el.updateComplete;
+    await frames(4);
+    const rows = sheet(el).querySelector<HTMLElement>('[part="rows"]')!;
+    expect(rows.scrollHeight).toBeLessThanOrEqual(rows.clientHeight + 1);
+    const box = sheet(el).getBoundingClientRect();
+    expect(box.height).toBeGreaterThan(before.height);
+    expect(box.top).toBeLessThan(before.top);
+    expect(box.bottom).toBeLessThanOrEqual(712.5);
+  });
+
+  it("is no longer held once its floor is replaced by one that is not drawn", async () => {
+    const { el } = await flooredSheet(6, "bottom: 0; height: 500px", 200);
+    await frames(4);
+    const rows = sheet(el).querySelector<HTMLElement>('[part="rows"]')!;
+    expect(sheet(el).getBoundingClientRect().bottom).toBeLessThanOrEqual(292.5);
+    expect(rows.scrollHeight).toBeGreaterThan(rows.clientHeight + 1);
+    const notDrawn = document.createElement("div");
+    notDrawn.style.cssText = "position: fixed; right: 0; bottom: 0; width: 400px; display: none";
+    host.append(notDrawn);
+    el.floor = notDrawn;
+    await el.updateComplete;
+    await frames(4);
+    expect(rows.scrollHeight).toBeLessThanOrEqual(rows.clientHeight + 1);
+    expect(sheet(el).getBoundingClientRect().bottom).toBeGreaterThan(300);
+  });
+
   it("is not held by a floor that is not drawn", async () => {
     for (const notDrawn of ["visibility: hidden", "width: 0", "display: none"]) {
       const { el } = await flooredSheet(6, `bottom: 0; height: 80px; ${notDrawn}`, 200);

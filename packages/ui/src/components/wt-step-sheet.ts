@@ -226,7 +226,7 @@ export class WtStepSheet extends LitElement {
   @property() align: "start" | "end" = "start";
   /** An element such as a page's own buttons. While it is drawn, its top, less a gap, stands for the
    * window's bottom margin in placing the wide panel where that is higher. The panel is placed
-   * again when it changes size, not when it only moves. */
+   * again when it changes size or is replaced, not when it only moves. */
   @property({ attribute: false }) floor: Element | null = null;
 
   @query("[popover]") private layer!: HTMLElement;
@@ -245,8 +245,9 @@ export class WtStepSheet extends LitElement {
   // The anchor's menu, open as this step opened, which shows until the step is seen.
   #menu: HTMLElement | null = null;
   // Rows added after opening can outgrow the panel's side. Placing it from this callback would
-  // resize the observed sheet inside it, which the browser reports as a loop. The rows are watched
-  // as well as the sheet: a sheet already as tall as its room grows no further. The floor is
+  // resize the observed sheet inside it, which the browser reports as a loop. The rows, and the
+  // box that holds them, are watched as well as the sheet: a sheet already as tall as its room
+  // grows no further, and a message drawn above the rows shrinks only that box. The floor is
   // watched too: its top moves as it grows.
   readonly #sheetResize = new ResizeObserver(() =>
     requestAnimationFrame(() => {
@@ -368,6 +369,7 @@ export class WtStepSheet extends LitElement {
       requestAnimationFrame(() => this.#settle());
     } else this.#takeOver();
     this.#sheetResize.observe(this.sheet);
+    this.#sheetResize.observe(this.rows);
     if (this.floor) this.#sheetResize.observe(this.floor);
     this.#watchRows();
     if (!actions) {
