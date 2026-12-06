@@ -79,6 +79,13 @@ const READERS: ReaderRow[] = [
   },
 ];
 
+// The table offers its tools only from nine rows.
+const NINE_READERS: ReaderRow[] = Array.from({ length: 9 }, (_, index) => ({
+  ...READERS[0]!,
+  id: `r-${index + 1}`,
+  name: `Reader ${index + 1}`,
+}));
+
 function stubApi(overrides: Partial<DashboardApi> = {}): DashboardApi {
   return {
     listPaymentProviders: vi.fn().mockResolvedValue(PROVIDERS),
@@ -329,7 +336,7 @@ describe("payments-screen", () => {
   it("offers the reader columns but the name and the actions in a translated column chooser, and remembers a hidden one", async () => {
     // In Spanish, because the table's own default label is the English "Columns".
     setLocale("es-ES");
-    const { el } = await mount();
+    const { el } = await mount(stubApi({ listReaders: vi.fn().mockResolvedValue(NINE_READERS) }));
     const table = el.shadowRoot!.querySelector("wt-data-table")!;
     const root = table.shadowRoot!;
     expect(root.querySelector(".columns-trigger")?.getAttribute("aria-label")).toBe(
@@ -2395,6 +2402,16 @@ describe("searching and filtering the card readers", () => {
       printsOwnSlipAutomatically: false,
       usedBy: [],
     },
+    // Unknown status, so no search or filter above picks them; they make the table offer its tools.
+    ...Array.from({ length: 6 }, (_, index) => ({
+      id: `stand-${index + 1}`,
+      provider: "acme",
+      name: `Stand ${index + 1}`,
+      active: true,
+      canEnable: true,
+      printsOwnSlipAutomatically: false,
+      usedBy: [],
+    })),
   ];
   async function mountReaders(): Promise<PaymentsScreen> {
     const { el } = await mount(
@@ -2404,6 +2421,7 @@ describe("searching and filtering the card readers", () => {
           Promise.resolve({
             printsOwnSlipAutomatically: false,
             online: id !== "r-2",
+            unreachable: id.startsWith("stand-"),
           } as ReaderStatusView),
         ),
       }),
@@ -2492,6 +2510,85 @@ describe("searching and filtering the card readers", () => {
     expect(
       table(el).shadowRoot!.querySelector(".filters-trigger")!.getAttribute("aria-label"),
     ).toBe(t("table.filters"));
+  });
+});
+
+describe("the card readers' title row and table tools", () => {
+  const numbered = (count: number) => NINE_READERS.slice(0, count);
+  const table = (el: PaymentsScreen) => el.shadowRoot!.querySelector("wt-data-table")!;
+  const tools = (el: PaymentsScreen) => {
+    const root = table(el).shadowRoot!;
+    return {
+      search: root.querySelector("wt-input.table-search") !== null,
+      filters: root.querySelector(".filters-trigger") !== null,
+      columns: root.querySelector(".columns-trigger") !== null,
+    };
+  };
+  const headers = (el: PaymentsScreen) =>
+    [...table(el).shadowRoot!.querySelectorAll("thead th")].map((th) =>
+      th.textContent!.replace(/[▲▼]/g, "").trim(),
+    );
+  const defaultOrder = () => [
+    t("payments.reader_col_name"),
+    t("payments.reader_col_provider"),
+    t("payments.reader_col_status"),
+    t("payments.reader_col_battery"),
+    t("payments.reader_col_in_use_by"),
+    t("payments.reader_col_actions"),
+  ];
+  afterEach(() => localStorage.removeItem("waitron.payments.readers.table:column-order"));
+
+  it("puts the title and Add a card reader in one row", async () => {
+    const { el } = await mount();
+    const heading = q(el, "h1")!;
+    expect(heading.parentElement).not.toBeNull();
+    const button = q(el, "[data-test=add-reader]")!;
+    expect(heading.parentElement).toBe(button.parentElement);
+    expect(heading.parentElement!.classList.contains("heading")).toBe(true);
+    expect(button.textContent!.trim()).toBe("Add a card reader");
+    setLocale("es-ES");
+    await el.requestUpdate();
+    await el.updateComplete;
+    expect(button.textContent!.trim()).toBe("Añadir un lector de tarjetas");
+  });
+
+  it("offers the search, filters and column chooser with 9 readers and none with 3", async () => {
+    const many = await mount(stubApi({ listReaders: vi.fn().mockResolvedValue(numbered(9)) }));
+    await table(many.el).updateComplete;
+    expect(tools(many.el)).toEqual({ search: true, filters: true, columns: true });
+    cleanupWidgets();
+    const few = await mount(stubApi({ listReaders: vi.fn().mockResolvedValue(numbered(3)) }));
+    await table(few.el).updateComplete;
+    expect(tools(few.el)).toEqual({ search: false, filters: false, columns: false });
+  });
+
+  it("draws the default column order with 3 readers, whatever order was saved", async () => {
+    localStorage.setItem(
+      "waitron.payments.readers.table:column-order",
+      JSON.stringify(["battery", "provider", "status", "deviceCount"]),
+    );
+    const { el } = await mount(stubApi({ listReaders: vi.fn().mockResolvedValue(numbered(3)) }));
+    await table(el).updateComplete;
+    expect(headers(el)).toEqual(defaultOrder());
+  });
+
+  it("drops the tools and the saved order when a live update leaves 3 of 9 readers", async () => {
+    localStorage.setItem(
+      "waitron.payments.readers.table:column-order",
+      JSON.stringify(["battery", "provider", "status", "deviceCount"]),
+    );
+    const listReaders = vi.fn().mockResolvedValue(numbered(9));
+    const api = liveApi({ listReaders });
+    const { el } = await mount(api);
+    await table(el).updateComplete;
+    expect(headers(el)[1]).toBe(t("payments.reader_col_battery"));
+    expect(tools(el).search).toBe(true);
+    listReaders.mockResolvedValue(numbered(3));
+    api.liveData.refresh();
+    await vi.waitFor(() =>
+      expect(tools(el)).toEqual({ search: false, filters: false, columns: false }),
+    );
+    expect(headers(el)).toEqual(defaultOrder());
   });
 });
 

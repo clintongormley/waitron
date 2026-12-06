@@ -161,7 +161,7 @@ Si rechazas una solicitud, el agente puede volver a aparecer debajo de las demá
 
 ## Lectores de tarjetas {#card-readers}
 
-Para añadir un lector, abre **Lectores de tarjetas** en **Hardware** y elige **Añadir lector** encima de la tabla.
+Para añadir un lector, abre **Lectores de tarjetas** en **Hardware** y elige **Añadir un lector de tarjetas** junto al título.
 Elige el proveedor si se te pide y añade un lector de su lista o vincula uno nuevo.
 Si no hay ningún proveedor conectado, elige **Configurar proveedores de tarjeta** para configurar uno primero.
 Deja marcados los perfiles que deben usar el lector nuevo y elige **Guardar perfiles**, o elige

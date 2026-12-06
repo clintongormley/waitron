@@ -77,6 +77,8 @@ import { HardwareDeleteDialog } from "../widgets/hardware-delete-dialog.js";
 import { readerDeleteCopy } from "../widgets/reader-delete-copy.js";
 import { readerDeletedNotice } from "../widgets/reader-deleted-notice.js";
 import { pageToastStyles, syncPageToast } from "../widgets/page-toast.js";
+import { showsTableTools } from "../widgets/table-tools.js";
+import { titleRowStyles } from "../widgets/title-row.js";
 import "../widgets/equipment-profile-picker.js";
 import type { EquipmentProfileAssignment } from "../widgets/equipment-profile-picker.js";
 
@@ -221,6 +223,7 @@ export class PaymentsScreen extends LitElement {
   static override styles = [
     baseStyles,
     pageTitleStyles,
+    titleRowStyles,
     pageToastStyles,
     css`
       :host {
@@ -2220,7 +2223,7 @@ export class PaymentsScreen extends LitElement {
     return readerStatusLabel(this.#statusKey(reader));
   }
 
-  #readerColumns(): DataTableColumn<ReaderRow>[] {
+  #readerColumns(tools: boolean): DataTableColumn<ReaderRow>[] {
     return [
       {
         key: "name",
@@ -2231,43 +2234,47 @@ export class PaymentsScreen extends LitElement {
       },
       {
         key: "provider",
-        choosable: "shown",
+        ...(tools && {
+          choosable: "shown",
+          filter: {
+            label: t("payments.reader_col_provider"),
+            allLabel: t("payments.filter_provider_all"),
+            multiple: true,
+            value: (reader) => reader.provider,
+            options: [...new Set((this.readers ?? []).map((reader) => reader.provider))].map(
+              (provider) => ({ value: provider, label: this.#providerName(provider) }),
+            ),
+          },
+        }),
         label: t("payments.reader_col_provider"),
-        filter: {
-          label: t("payments.reader_col_provider"),
-          allLabel: t("payments.filter_provider_all"),
-          multiple: true,
-          value: (reader) => reader.provider,
-          options: [...new Set((this.readers ?? []).map((reader) => reader.provider))].map(
-            (provider) => ({ value: provider, label: this.#providerName(provider) }),
-          ),
-        },
         cell: (reader) => this.#providerName(reader.provider),
         searchValue: (reader) => this.#providerName(reader.provider),
         sortValue: (reader) => this.#providerName(reader.provider),
       },
       {
         key: "status",
-        choosable: "shown",
+        ...(tools && {
+          choosable: "shown",
+          filter: {
+            preserveOrder: true,
+            label: t("payments.reader_col_status"),
+            allLabel: t("payments.filter_status_all"),
+            multiple: true,
+            value: (reader) => this.#statusKey(reader),
+            options: READER_STATUS_FILTER.map((key) => ({
+              value: key,
+              label: readerStatusLabel(key),
+            })),
+          },
+        }),
         label: t("payments.reader_col_status"),
-        filter: {
-          preserveOrder: true,
-          label: t("payments.reader_col_status"),
-          allLabel: t("payments.filter_status_all"),
-          multiple: true,
-          value: (reader) => this.#statusKey(reader),
-          options: READER_STATUS_FILTER.map((key) => ({
-            value: key,
-            label: readerStatusLabel(key),
-          })),
-        },
         searchValue: (reader) => this.#statusText(reader),
         cell: (reader) =>
           html`<span data-test="reader-status-${reader.id}">${this.#statusText(reader)}</span>`,
       },
       {
         key: "battery",
-        choosable: "shown",
+        ...(tools && { choosable: "shown" }),
         label: t("payments.reader_col_battery"),
         cell: (reader) => {
           const status = this.statuses.get(reader.id);
@@ -2279,7 +2286,7 @@ export class PaymentsScreen extends LitElement {
       },
       {
         key: "deviceCount",
-        choosable: "shown",
+        ...(tools && { choosable: "shown" }),
         label: t("payments.reader_col_in_use_by"),
         searchValue: (reader) => reader.usedBy.map((u) => u.name).join(" "),
         cell: (reader) => {
@@ -2526,10 +2533,14 @@ export class PaymentsScreen extends LitElement {
   }
 
   override render(): TemplateResult {
-    return html`<h1 tabindex="-1">
-        ${t(this.surface === "checks" ? "payments.checks_title" : "nav.payments")}
-      </h1>
-      ${this.surface === "checks" ? this.#renderChecks() : this.#renderReaders()}`;
+    if (this.surface === "checks")
+      return html`<h1 tabindex="-1">${t("payments.checks_title")}</h1>
+        ${this.#renderChecks()}`;
+    return html`<div class="heading">
+        <h1 tabindex="-1">${t("nav.payments")}</h1>
+        ${this.#renderAddReader()}
+      </div>
+      ${this.#renderReaders()}`;
   }
 
   #renderChecks(): TemplateResult {
@@ -2572,6 +2583,7 @@ export class PaymentsScreen extends LitElement {
       this.errorKey === "payments.linked_reader_missing"
         ? t("payments.linked_reader_missing")
         : this.errorKey && codeMessage(this.errorKey);
+    const tools = showsTableTools(this.readers?.length ?? 0);
     return html`
       ${
         this.simulatedCardPayments === true
@@ -2582,51 +2594,55 @@ export class PaymentsScreen extends LitElement {
       }
       ${errorText ? html`<p class="error" role="alert">${errorText}</p>` : nothing}
       <section data-test="readers-section">
-        <div class="reader-tools">${this.#renderAddReader()}</div>
-        <wt-data-table
-          noMatchesMessage=${tableNoMatches()}
-          filterSearchPlaceholder=${t("categories.combobox_search")}
-          filterNoResultsLabel=${t("categories.combobox_no_results")}
-          filtersLabel=${t("table.filters")}
-          filteredColumnLabel=${t("table.filtered_column")}
-          filtersClearAllLabel=${t("table.filters_clear_all")}
-          filtersCloseLabel=${t("table.filters_close")}
-          aria-label=${t("nav.payments")}
-          searchable
-          searchLabel=${t("payments.readers_search")}
-          viewKey="waitron.payments.readers.table"
-          customiseColumnsLabel=${t("table.customise_columns")}
-          customiseLabel=${t("table.customise")}
-          restoreColumnsLabel=${t("table.restore_columns")}
-          doneLabel=${t("table.done")}
-          moveColumnLabel=${t("table.move_column")}
-          showColumnLabel=${t("table.show_column")}
-          hideColumnLabel=${t("table.hide_column")}
-          alwaysShownColumnLabel=${t("table.column_always_shown")}
-          lastShownColumnLabel=${t("table.column_last_shown")}
-          columnPositionLabel=${t("table.column_position")}
-          .rows=${this.readers ?? []}
-          .columns=${this.#readerColumns()}
-          .rowKey=${(reader: ReaderRow) => reader.id}
-          .rowHref=${(reader: ReaderRow) => {
-            const view = this.#url.read("view");
-            const list = view === null ? "/payments" : `/payments/view/${encodePathSegment(view)}`;
-            return `${list}/reader/${encodePathSegment(reader.id)}`;
-          }}
-          .rowLinkDraggable=${false}
-          .rowClick=${(reader: ReaderRow, opener: HTMLElement) => {
-            if (!this.busy) void this.#editFromList(reader, opener);
-          }}
-          .rowClickLabel=${(reader: ReaderRow) => `${t("action.edit")}: ${reader.name}`}
-          .emptyMessage=${this.readers?.length ? tableNoMatches() : t("payments.readers_empty")}
-          .loading=${this.readers === undefined && this.readersLoadError === null}
-          .loadingMessage=${t("payments.readers_loading")}
-          .readError=${
-            this.readersLoadError === null
-              ? undefined
-              : { message: readersLoadMessage(this.readersLoadError), retry: this.#retryReaders }
-          }
-        ></wt-data-table>
+        <!-- A table keeps the column order it restored after its viewKey goes, so a new one. -->
+        ${keyed(
+          tools,
+          html`<wt-data-table
+            noMatchesMessage=${tableNoMatches()}
+            filterSearchPlaceholder=${t("categories.combobox_search")}
+            filterNoResultsLabel=${t("categories.combobox_no_results")}
+            filtersLabel=${t("table.filters")}
+            filteredColumnLabel=${t("table.filtered_column")}
+            filtersClearAllLabel=${t("table.filters_clear_all")}
+            filtersCloseLabel=${t("table.filters_close")}
+            aria-label=${t("nav.payments")}
+            ?searchable=${tools}
+            searchLabel=${t("payments.readers_search")}
+            .viewKey=${tools ? "waitron.payments.readers.table" : undefined}
+            customiseColumnsLabel=${t("table.customise_columns")}
+            customiseLabel=${t("table.customise")}
+            restoreColumnsLabel=${t("table.restore_columns")}
+            doneLabel=${t("table.done")}
+            moveColumnLabel=${t("table.move_column")}
+            showColumnLabel=${t("table.show_column")}
+            hideColumnLabel=${t("table.hide_column")}
+            alwaysShownColumnLabel=${t("table.column_always_shown")}
+            lastShownColumnLabel=${t("table.column_last_shown")}
+            columnPositionLabel=${t("table.column_position")}
+            .rows=${this.readers ?? []}
+            .columns=${this.#readerColumns(tools)}
+            .rowKey=${(reader: ReaderRow) => reader.id}
+            .rowHref=${(reader: ReaderRow) => {
+              const view = this.#url.read("view");
+              const list =
+                view === null ? "/payments" : `/payments/view/${encodePathSegment(view)}`;
+              return `${list}/reader/${encodePathSegment(reader.id)}`;
+            }}
+            .rowLinkDraggable=${false}
+            .rowClick=${(reader: ReaderRow, opener: HTMLElement) => {
+              if (!this.busy) void this.#editFromList(reader, opener);
+            }}
+            .rowClickLabel=${(reader: ReaderRow) => `${t("action.edit")}: ${reader.name}`}
+            .emptyMessage=${this.readers?.length ? tableNoMatches() : t("payments.readers_empty")}
+            .loading=${this.readers === undefined && this.readersLoadError === null}
+            .loadingMessage=${t("payments.readers_loading")}
+            .readError=${
+              this.readersLoadError === null
+                ? undefined
+                : { message: readersLoadMessage(this.readersLoadError), retry: this.#retryReaders }
+            }
+          ></wt-data-table>`,
+        )}
       </section>
       <dashboard-payments-settings
         .api=${this.api}

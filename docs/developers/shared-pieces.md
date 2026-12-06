@@ -57,6 +57,7 @@ see [Primitives](design-system.md#primitives).
 - `wt-disclosure` opens a section from its heading row and can show a summary while closed. See **Kitchen**, **Descriptors** and **SumUp comparison**.
 - `wt-tabs` switches between views without leaving the screen. See **Status**, **Team** and **Menu**.
 - `wt-data-table` arranges records in columns with optional search, sorting and filters. Set `loading` for timed placeholders and `readError` for a retryable list failure. Select **Team** or **Menu**.
+- `titleRowStyles` puts a dashboard page’s title on the left and its main action on the right, in a `.heading` row. See **Devices** and **Card readers**. [Source](../../apps/dashboard/src/widgets/title-row.ts)
 - `showsTableTools` says whether a dashboard table offers its search, filters and column chooser: from `TABLE_TOOLS_FROM_ROWS` (9) rows, past about eight. [Source](../../apps/dashboard/src/widgets/table-tools.ts)
 - `wt-full-screen-panel` keeps the header and footer in view while the body scrolls. [Source](../../packages/ui/src/components/wt-full-screen-panel.ts)
 - `wt-top-bar` gives a screen its title, back or close action and a trailing action. [Source](../../packages/ui/src/components/wt-top-bar.ts)
