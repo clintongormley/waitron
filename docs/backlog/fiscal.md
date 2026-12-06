@@ -108,13 +108,18 @@ From then on a plain refund of the advance's money is refused `tender.refund_of_
 refund of its payment `bill.refund_of_advance` (`refusePlainRefundOfAdvance` and
 `refuseAdvanceRefund`, the same file). Until then the till
 refuses with `advance.taken_off_final_invoice` and says only what failed: the table's invoice still
-holds money paid on it, is not fully paid yet, or its refund is still under way (decision D3 under
+holds money paid on it, is not fully paid yet, its refund is still under way or nothing paid on it
+is left (decision D3 under
 _Decisions and deliberate limits_). Before A1885 the rest went back as a plain refund of the
 advance's payment that filed nothing (owner, 2026-11-21 16:36; the watcher's decision of 16:54).
 Whether Route B stays, or the owner's Route A replaces it (the advance taken to zero and the table's
 invoice restated without it, §4 of
 [docs/superpowers/plans/2026-12-05-a1885-deposit-corrective.md](../superpowers/plans/2026-12-05-a1885-deposit-corrective.md)),
-is still the owner's choice. A printed table's bill that cannot be reopened and has nothing paid on
+is still the owner's choice. Until then staff give back on the table's invoice first and then on
+the advance's ticket (D1 (a)), and category sales count the advance's corrective under payments on
+account (D2 (a)), plan §3.6. That corrective files at the advance's own rate, so where the dishes
+given back were at another rate the rates declared differ from those of the dishes kept (the plan's
+2026-12-06 note). A printed table's bill that cannot be reopened and has nothing paid on
 it (its party left unpaid, or a bill away from a table) still gives the advance back by a plain
 refund that files nothing (`apps/server/src/reopen-with-advance.test.ts`, "a printed bill its party
 left unpaid cannot be reopened, …"). While the table's invoice is not paid in full and its bill can
@@ -1730,7 +1735,8 @@ activation writes the spare's dormant setup first.
 - **A deposit's refusal, once the table's ticket took it off, says only what failed (A1885
   decision D3 (a): the plan's recommendation, which the watcher found sound on 2026-12-06).** The
   till's `advance.taken_off_final_invoice` words no longer send staff anywhere: they say the table's
-  bill still holds money paid on it, is not fully paid yet, or its refund is still under way. This
+  bill still holds money paid on it, is not fully paid yet, its refund is still under way or nothing
+  paid on it is left. This
   replaces the owner's "Reopen the bill, then refund it." of 2026-11-25 under the owner's newer
   rule that a refusal says what failed and stops there; Reopen bill stays a button.
   [Plan §3.5–3.6](../superpowers/plans/2026-12-05-a1885-deposit-corrective.md)

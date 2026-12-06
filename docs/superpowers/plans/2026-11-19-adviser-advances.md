@@ -423,6 +423,9 @@ stops and reports to you rather than editing the test.
    **Changed 2026-11-22 (owner, 2026-11-21 16:36):** once nothing paid on the table's invoice is
    left to give back, Refund a payment on the advance's own ticket gives back the rest, filing
    nothing ([advance-manual-route](2026-11-21-advance-manual-route.md)).
+   **Changed 2026-12-06 (A1885 Task B1):** once that invoice is paid, holds no money and has no
+   correction open, the rest is given back on the advance's own ticket and filed instead
+   ([2026-12-05-a1885-deposit-corrective.md](2026-12-05-a1885-deposit-corrective.md) §3).
    A correction of an advance still open holds the table's invoice back
    (`advance.correction_open`, `refuseWhileAdvanceCorrectionOpen` in `bill-advances.ts`), so it
    cannot file a credit note after that invoice took the advance off. A reader payment started
