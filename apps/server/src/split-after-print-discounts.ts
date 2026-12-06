@@ -73,6 +73,7 @@ export async function giveDiscountsAgain(
       sharedFromPercentBp: record.sharedFromPercentBp,
       givenTogether: randomUUID(),
       position: (position += 1),
+      // Only a cancel may lack a reason (`adjustments_reason_ck`); GIVEN_AGAIN reads no cancel.
       reasonId: record.reasonId!,
       reasonName: record.reasonName!,
       policySnapshot: record.policySnapshot!,

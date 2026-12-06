@@ -118,7 +118,7 @@ the whole sales already recorded whose void you authorised, the refunds you aske
 or recorded the outcome of, and the cash-drawer openings you made or authorised. It also includes
 the cash you added, took out or counted, the drawer closes you finished, bill payments you requested
 or confirmed, and receipt reprints you requested. The `adjustments.json` file lists the
-item cancellations and discounts you made with a reason or approved for someone else. If you
+item cancellations and discounts you made or approved for someone else. If you
 decided any payment holds, look for `payment-holds.json`.
 
 Check `service-actions.json` for your order and table service actions and

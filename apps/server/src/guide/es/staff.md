@@ -125,8 +125,8 @@ registradas cuya anulación autorizaste, las devoluciones que pediste, autorizas
 registraste, y las aperturas del cajón de efectivo que hiciste o autorizaste. También incluye
 el efectivo que añadiste, retiraste o contaste, los cierres de cajón que terminaste, los pagos de
 cuentas que pediste o confirmaste y las reimpresiones de recibos que pediste. El archivo
-`adjustments.json` recoge las cancelaciones y los descuentos en una cuenta que hiciste indicando un
-motivo o que autorizaste a otra persona. Si tomaste alguna decisión sobre un pago retenido,
+`adjustments.json` recoge las cancelaciones y los descuentos en una cuenta que hiciste o que
+autorizaste a otra persona. Si tomaste alguna decisión sobre un pago retenido,
 búscala en `payment-holds.json`.
 
 Consulta `service-actions.json` para ver tus acciones en pedidos y en el servicio de mesas, y

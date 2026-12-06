@@ -35,6 +35,7 @@ export interface NewAdjustment {
   splits?: readonly AdjustmentSplit[];
   /** How much of the line the adjustment covered; null exactly when `line` is. */
   quantity: string | null;
+  /** Null only on a charge-keeping cancel given no reason (`adjustments_reason_ck`). */
   reason: { id: string; name: string; policy: AdjustmentPolicySnapshot } | null;
   action: AdjustmentAction;
   percentBp: number | null;
