@@ -48,6 +48,7 @@ export const HEAVY_FILES = {
   shared: { "src/set-menu-grouping.ts": 3 },
 };
 
+// Stryker omits mutations that cross a range boundary.
 const UI_RANGE_START_MARKERS = {
   "src/components/wt-combobox.ts": [
     [1, "  private get filteredOptions("],
@@ -127,7 +128,6 @@ export function shardFiles(pkg, shard, total, root = REPO_ROOT) {
     .sort()
     .flatMap((path) => {
       const lines = readFileSync(join(packageDir, path), "utf8").split("\n");
-      // Tie extra cuts to declarations so nearby edits move them with the code.
       const markers = pkg === "ui" ? (UI_RANGE_START_MARKERS[path] ?? []) : [];
       const rangeStarts = new Map(
         markers.map(([range, marker]) => [

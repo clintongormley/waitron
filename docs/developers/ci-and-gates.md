@@ -1157,7 +1157,7 @@ Where each failure arrives differs, which is the part a session gets wrong:
 | --- | --- | --- |
 | `shared` | seven `mutation-shared` shards and `mutation-shared-aggregate` in `.github/workflows/ci.yml` | a pull request whose resolved scope contains the package, or a full run; ordinary main pushes skip shared mutation |
 | `ui-core` | `mutation-ui-core` in `.github/workflows/mutation.yml` calls the shared `mutation` matrix and `aggregate` jobs in `mutation-sharded.yml` | the nightly run, or a run started by hand that includes it, on the merged score of the six shards — a branch that thins a UI test goes green and reddens the next night, and a LOCAL `pnpm --filter @waitron/ui-core mutation` prints a score and gates nothing |
-| `ui` | `mutation-ui` in `.github/workflows/mutation.yml` calls the shared `mutation` matrix and `aggregate` jobs in `mutation-sharded.yml` | the nightly run, or a run started by hand that includes it, on the merged score of its forty-six shards — a single shard's own slice is never gated, and a LOCAL `pnpm --filter @waitron/ui mutation` prints a score and gates nothing |
+| `ui` | `mutation-ui` in `.github/workflows/mutation.yml` calls the shared `mutation` matrix and `aggregate` jobs in `mutation-sharded.yml` | the nightly run, or a run started by hand that includes it, on the merged score of the 53 shards. A local `pnpm --filter @waitron/ui mutation` prints a score without gating it. |
 | `fiscal` | nothing in CI | only a local `pnpm --filter @waitron/fiscal mutation` |
 | `db` | `mutation-db` in `.github/workflows/mutation.yml` calls the shared `mutation` matrix and `aggregate` jobs in `mutation-sharded.yml` | the nightly run, or a run started by hand that includes it, on the merged score of the 28 shards. A local `pnpm --filter @waitron/db mutation` prints a score without gating it. |
 | `node-db` | the unsharded `mutation-node-db` job in `.github/workflows/mutation.yml` | the nightly run, or a run started by hand that includes it; a LOCAL `pnpm --filter @waitron/node-db mutation` fails below 90 too, because the bar is in its own config |
@@ -1541,10 +1541,8 @@ five other files took 19m21s. [Nightly run](https://github.com/clintongormley/wa
 The UI table uses the 45 completed reports. Twelve files from cancelled job 46 get scaled
 weights based on the time the job ran. The earlier `wt-menu-row.ts` weight already reflects a
 timeout. The 53-job matrix gives 20 jobs to whole files and five to the icon file, with new
-boundaries at `menu-pair` and `registerIcons`. After landing, run
-`gh workflow run mutation.yml --ref main -f packages=ui,ui-core,db` once. Require every report,
-all three aggregate scores at or above 90 and maxima of 40 minutes for UI and 20 minutes for
-UI Core and database. [Follow-up plan](../superpowers/plans/2026-12-06-e-a1843-ui-mutation-headroom.md).
+boundaries at `menu-pair` and `registerIcons`. The timing check for this layout is in the
+[A1843 follow-up plan](../superpowers/plans/2026-12-06-e-a1843-ui-mutation-headroom.md).
 
 **Refreshing the browser tables.** Download available reports from several runs into separate
 folders. Set `pkg` to `ui` or `ui-core` in the recipe you run from the repository root. Download
