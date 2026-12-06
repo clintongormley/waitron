@@ -42,7 +42,7 @@ import {
 } from "./testing/full-invoice-give-back.js";
 import { openedCorrection } from "./testing/invoice-correction.js";
 import { clockAtIso } from "./testing/later-sale-date-fixture.js";
-import { restatementFigures } from "./testing/restatement-figures.js";
+import { storedAndFiledFigures } from "./testing/stored-and-filed-figures.js";
 import {
   linkPaymentsOnAccount,
   listAccountantExport,
@@ -563,7 +563,7 @@ describe("money back on an advance made a full invoice", () => {
     const [r1, ...more] = await salesCorrecting(invoiceSaleId);
     expect(more).toEqual([]);
     expect(await salesCorrecting(advanceId)).toEqual([]);
-    expect(await restatementFigures(venue().db, r1!)).toEqual(advanceRestatedAt20);
+    expect(await storedAndFiledFigures(venue().db, r1!)).toEqual(advanceRestatedAt20);
 
     const invoice = await payRest(billId, "100.00");
 
@@ -583,7 +583,7 @@ describe("money back on an advance made a full invoice", () => {
     const [r1, ...more] = await salesCorrecting(invoiceSaleId);
     expect(more).toEqual([]);
     expect(await salesCorrecting(advanceId)).toEqual([]);
-    expect(await restatementFigures(venue().db, r1!)).toEqual(advanceRestatedAt20);
+    expect(await storedAndFiledFigures(venue().db, r1!)).toEqual(advanceRestatedAt20);
 
     const invoice = await payRest(billId, "100.00");
 
@@ -1107,7 +1107,7 @@ describe("the table's invoice that took an advance off made a full invoice", () 
     // The final full invoice is the 120.00 meal less the 30.00 advance: 90.00 at 10%, 81.82 and
     // 8.18. Less the 10.00 (9.09 and 0.91) given back, the R1 restates it at 80.00, 72.73 and 7.27.
     expect(filedBreakdown(invoiceSaleId)).toEqual([["10.00", "81.82", "8.18"]]);
-    expect(await restatementFigures(venue().db, r1!)).toEqual({
+    expect(await storedAndFiledFigures(venue().db, r1!)).toEqual({
       stored: {
         total: -1000,
         vatBreakdown: [{ rate: "10.00", base: "-9.09", tax: "-0.91" }],

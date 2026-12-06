@@ -48,7 +48,7 @@ import {
   setReceiptContact,
 } from "./testing/full-invoice-give-back.js";
 import { listInvoicePrinter } from "./testing/invoice-printer.js";
-import { restatementFigures } from "./testing/restatement-figures.js";
+import { storedAndFiledFigures } from "./testing/stored-and-filed-figures.js";
 import { testTradingAdmission } from "./testing/trading-admission.js";
 import "./errors.js";
 
@@ -457,7 +457,7 @@ describe("an own-receipt payment on a bill set for a full invoice", () => {
     });
     // The advance's 30.00 at 10% is 27.27 and 2.73; less the 10.00 (9.09 and 0.91) given back,
     // the R1 restates it at 20.00, 18.18 and 1.82.
-    expect(await restatementFigures(venue().db, r1)).toEqual({
+    expect(await storedAndFiledFigures(venue().db, r1)).toEqual({
       stored: {
         total: -1000,
         vatBreakdown: [{ rate: "10.00", base: "-9.09", tax: "-0.91" }],

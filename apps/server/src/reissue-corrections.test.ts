@@ -27,7 +27,7 @@ import { ask, type Part } from "./testing/full-invoice-give-back.js";
 import { inTx, provisionBillVenue, send, tabWith, type BillVenue } from "./testing/bill-venue.js";
 import { addTabRound } from "./testing/order-writer-fixture.js";
 import { REISSUE_CUSTOMER, reissue } from "./testing/reissued-receipt.js";
-import { restatementFigures } from "./testing/restatement-figures.js";
+import { storedAndFiledFigures } from "./testing/stored-and-filed-figures.js";
 import { readTransactionReceipt } from "./transaction-receipt.js";
 
 let venue: BillVenue;
@@ -786,7 +786,7 @@ describe("a dish given back in full before the swap", () => {
     expect(r1).toMatchObject({ total: -300, kind: "R1" });
     // The invoice's 6.00 at 10% is 5.45 and 0.55; less the 3.00 (2.73 and 0.27) given back, the R1
     // restates it at 3.00, 2.72 and 0.28, still filing no group at the emptied 21%.
-    expect(await restatementFigures(venue.db, r1!.id)).toEqual({
+    expect(await storedAndFiledFigures(venue.db, r1!.id)).toEqual({
       stored: {
         total: -300,
         vatBreakdown: [{ rate: "10.00", base: "-2.73", tax: "-0.27" }],

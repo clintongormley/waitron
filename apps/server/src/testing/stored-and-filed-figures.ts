@@ -6,7 +6,7 @@ import { filedInvoiceOf, filedInvoicesOf } from "@waitron/fiscal-verifactu/test/
  * A corrective's stored change and restated figures, and what its one record filed: its kind, its
  * `Desglose` as [rate, base, VAT] rows sorted, and its `ImporteRectificacion`.
  */
-export async function restatementFigures(db: Database, saleId: string) {
+export async function storedAndFiledFigures(db: Database, saleId: string) {
   const [stored] = await db
     .select({
       total: sales.total,
