@@ -258,6 +258,13 @@ export class AdjustmentReportScreen extends LitElement {
       .breakdowns wt-data-table::part(column-cancelled) {
         text-wrap: wrap;
       }
+      @container (max-width: 440px) {
+        .breakdowns wt-data-table::part(column-count),
+        .breakdowns wt-data-table::part(column-reduction),
+        .breakdowns wt-data-table::part(column-cancelled) {
+          padding-inline-start: var(--wt-space-1);
+        }
+      }
       @container (min-width: 800px) {
         .wide wt-data-table::part(column-count),
         .wide wt-data-table::part(column-reduction),
