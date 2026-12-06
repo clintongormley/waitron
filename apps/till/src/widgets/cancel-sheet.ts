@@ -65,6 +65,10 @@ export class TillCancelSheet extends LitElement {
       .below-paid {
         padding: var(--wt-space-2) var(--wt-menu-row-padding-start);
       }
+      /* Under an answer's line, as far as a question sits above its own. */
+      wt-answer-row + [data-sheet-message] {
+        padding-block-start: var(--wt-space-3);
+      }
     `,
   ];
   @property() name = "";

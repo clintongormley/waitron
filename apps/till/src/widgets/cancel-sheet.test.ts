@@ -450,6 +450,18 @@ it("says when this device cannot refund the payment", async () => {
   );
 });
 
+it("leaves the sheet's gap between the last answer's line and the refund statement", async () => {
+  const { el } = await mount({ consent: paid(), refundAtTill: true });
+  const rows = root(el).querySelectorAll("wt-answer-row");
+  const line = rows[rows.length - 1]!.getBoundingClientRect().bottom;
+  const text = document.createRange();
+  text.selectNodeContents(root(el).querySelector("[data-refund-at-till]")!);
+  const gap = text.getBoundingClientRect().top - line;
+  const space = parseFloat(getComputedStyle(el).getPropertyValue("--wt-space-3"));
+  expect(space).toBeGreaterThan(0);
+  expect(gap).toBeGreaterThanOrEqual(space);
+});
+
 it("says when the dish cannot be cancelled here", async () => {
   const read = consent();
   read.context.components[0]!.cancelledQuantity = "3.000";
