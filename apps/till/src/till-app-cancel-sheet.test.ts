@@ -78,8 +78,9 @@ async function openCancelSheet(el: TillApp) {
   await expect.poll(() => cancelSheet(el)).not.toBeNull();
   await cancelSheet(el)!.updateComplete;
 }
-/** The cancel read of a row, one kitchen component for each portion it names. */
-function portionReads() {
+/** The cancel read of a row, one kitchen component for each portion it names, its bill's state
+ * from `billStatus` when given. */
+function portionReads(billStatus?: () => "open" | "settled") {
   const read = cancellationStubs().getCancellation;
   return async (target: unknown, lineId: string, options?: { lineIds?: string[] }) => {
     const one = await read(target, lineId);
@@ -87,6 +88,7 @@ function portionReads() {
       ...one,
       context: {
         ...one.context,
+        ...(billStatus === undefined ? {} : { billStatus: billStatus() }),
         components: (options?.lineIds ?? [lineId]).map((id, i) => ({
           ...one.context.components[0]!,
           id: `kitchen-${i + 1}`,
@@ -435,7 +437,7 @@ describe("a table's sent dish cancels in a step sheet", () => {
     expect(cancelSheet(el)!.lineIds).toEqual(["line-1", "line-2"]);
   });
 
-  it("takes a refusal of a row's lines as the dish having changed, and offers what is left afresh", async () => {
+  it("takes a refusal of a row's lines as the dish having changed when the bill lists fewer of its portions, and offers what is left afresh", async () => {
     const line2 = { ...sentWine, id: "line-2", lineNo: 2 };
     let cancelledElsewhere = false;
     const getTabLines = vi.fn(async () => ({
@@ -539,24 +541,7 @@ describe("a table's sent dish cancels in a step sheet", () => {
       if (paid) throw { code: "working_order.not_open" };
       return { lines: [sentWine, { ...sentWine, id: "line-2", lineNo: 2 }], revision: 1 };
     });
-    const read = cancellationStubs().getCancellation;
-    const getCancellation = vi.fn(
-      async (target: unknown, lineId: string, options?: { lineIds?: string[] }) => {
-        const one = await read(target, lineId);
-        return {
-          ...one,
-          context: {
-            ...one.context,
-            billStatus: paid ? ("settled" as const) : ("open" as const),
-            components: (options?.lineIds ?? [lineId]).map((id, i) => ({
-              ...one.context.components[0]!,
-              id: `kitchen-${i + 1}`,
-              lineId: id,
-            })),
-          },
-        };
-      },
-    );
+    const getCancellation = vi.fn(portionReads(() => (paid ? "settled" : "open")));
     const el = await tableWithSentWine({
       getTabLines,
       getCancellation,
@@ -567,6 +552,41 @@ describe("a table's sent dish cancels in a step sheet", () => {
       readCurrentOrders: vi.fn().mockResolvedValue({
         ...orders,
         ungrouped: [...orders.ungrouped, row("line-2", "Vino", "1.000", { lineNo: 2 })],
+      }),
+    });
+    emitCancelItem(el, { lineId: "line-1", lineIds: ["line-1", "line-2"] });
+    await expect.poll(() => cancelSheet(el)).not.toBeNull();
+    await tapInSheet(el, '[data-answer="cancel.started_charge"]');
+    await tapInSheet(el, "[data-no-reason]");
+    await expect.poll(() => stepSheet(el).message).toBe(codeMessage("tab.cancel_context_changed"));
+    expect(getCancellation).toHaveBeenLastCalledWith(expect.anything(), "line-1", {
+      signal: expect.any(AbortSignal),
+      lineIds: ["line-1", "line-2"],
+    });
+    expect(cancelSheet(el)!.lineIds).toEqual(["line-1", "line-2"]);
+  });
+
+  it("keeps a paid row's dishes on a changed read when Current orders cannot be read again", async () => {
+    let paid = false;
+    const getTabLines = vi.fn(async () => {
+      if (paid) throw { code: "working_order.not_open" };
+      return { lines: [sentWine, { ...sentWine, id: "line-2", lineNo: 2 }], revision: 1 };
+    });
+    const twoDishes = {
+      ...orders,
+      ungrouped: [...orders.ungrouped, row("line-2", "Vino", "1.000", { lineNo: 2 })],
+    };
+    const getCancellation = vi.fn(portionReads(() => (paid ? "settled" : "open")));
+    const el = await tableWithSentWine({
+      getTabLines,
+      getCancellation,
+      cancelItem: vi.fn(async () => {
+        paid = true;
+        throw { code: "tab.cancel_context_changed" };
+      }),
+      readCurrentOrders: vi.fn(async () => {
+        if (paid) throw { code: "server.internal" };
+        return twoDishes;
       }),
     });
     emitCancelItem(el, { lineId: "line-1", lineIds: ["line-1", "line-2"] });

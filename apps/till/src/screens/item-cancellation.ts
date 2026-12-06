@@ -456,8 +456,8 @@ export class ItemCancellation {
     }
   }
 
-  /** The portions of `open`'s row its bill lists once read again, in line order, and whether its
-   * lines or Current orders were read. A paid bill's dishes are listed by Current orders alone. The
+  /** The portions of `open`'s row its bill lists once read again, in line order, and whether
+   * Current orders was read or the lines read list one of its portions. A paid bill's dishes are listed by Current orders alone. The
    * lines read are the open bill's, and a caller drops the answer once that is no longer `open`'s. */
   async #membersAfterChange(open: CancellingItem): Promise<{ ids: string[]; read: boolean }> {
     await this.host.rereadAmounts(open.billId, open.visit);
@@ -506,9 +506,9 @@ export class ItemCancellation {
       refused.field === "lineIds";
     const after = rowRefused ? await this.#membersAfterChange(open) : undefined;
     if (!this.itemCancellationShown(open)) return;
-    // The box refuses a row's lines alike when another till has taken one of them off this bill
-    // and for a fault in Waitron, so the refusal counts as a changed dish only when the bill, read
-    // again, lists fewer of them.
+    // The box refuses a row's lines alike for a fault in Waitron and for a row another till has
+    // changed; only a portion gone from this bill shows as the bill listing fewer of them, so only
+    // that counts as a changed dish.
     const code = !rowRefused
       ? (refused?.code ?? "server.internal")
       : after!.read && after!.ids.length < open.lineIds!.length
@@ -540,7 +540,7 @@ export class ItemCancellation {
             : undefined;
         if (!this.itemCancellationShown(open)) return;
         const ids =
-          members === undefined || open.lineIds === undefined
+          members === undefined || open.lineIds === undefined || !members.read
             ? (open.lineIds ?? [open.lineId])
             : members.ids;
         if (ids.length === 0) {
