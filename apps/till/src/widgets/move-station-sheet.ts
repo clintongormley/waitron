@@ -23,6 +23,7 @@ export function moveStationSheet(view: MoveStationSheetView): TemplateResult {
     open
     style=${styleMap(view.style)}
     .anchor=${view.anchor}
+    .floor=${view.floor}
     heading=${t("table.move_station_heading")}
     back-label=${open.name}
     ?busy=${open.busy}

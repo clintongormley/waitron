@@ -3222,7 +3222,7 @@ describe("till-app table ordering: changing and cancelling a sent line", () => {
       .shadowRoot!.querySelector("wt-count-row")!
       .shadowRoot!.querySelector("wt-stepper")!;
     await stepper.updateComplete;
-    await userEvent.click(stepper.shadowRoot!.querySelector<HTMLElement>('[data-step="-1"]')!);
+    await userEvent.click(stepper.shadowRoot!.querySelector<HTMLElement>('[data-step="1"]')!);
     await settle(el)();
     await cancelDialog(el)!.updateComplete;
     expect(message()).toBe("");

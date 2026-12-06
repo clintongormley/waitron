@@ -12,7 +12,9 @@ import { trimQuantity } from "../widgets/dish-format.js";
 import { portionLineFacts } from "./portion-groups.js";
 import type { TabLine } from "../api/kitchen-api.js";
 import type { AdjustTarget } from "../widgets/adjustment-dialog.js";
-import type { CancelPrice } from "./cancel-answers.js";
+import type { PartyBill } from "../api/floor-api.js";
+import type { CancelAmounts, CancelPrice } from "./cancel-answers.js";
+import { sentMenuDishes } from "./set-menus.js";
 import type { StoredLines } from "../widgets/basket.js";
 import type { WorkingOrderStore } from "./working-order.js";
 
@@ -106,6 +108,19 @@ export function cancelPrice(dishes: readonly TabLine[], lines: readonly TabLine[
       dishes.map((dish) => [dish.id, lineAdjustTarget(dish, lines, "").total]),
     ),
     quantity: dishes.length > 1 ? String(dishes.length) : dishes[0]!.quantity,
+  };
+}
+
+/** What the Cancel sheet's answers work their amounts out from, for `dishes` on `bill`. */
+export function cancelAmounts(
+  dishes: readonly TabLine[],
+  lines: readonly TabLine[],
+  bill: Pick<PartyBill, "discounts" | "setMenus"> | undefined,
+): CancelAmounts {
+  return {
+    price: cancelPrice(dishes, lines),
+    discounts: bill?.discounts ?? [],
+    setMenuDishes: sentMenuDishes(bill?.setMenus),
   };
 }
 

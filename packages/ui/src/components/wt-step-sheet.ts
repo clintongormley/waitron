@@ -223,6 +223,9 @@ export class WtStepSheet extends LitElement {
   @property({ attribute: false }) anchor: Element | null = null;
   /** The anchor's edge the wide panel lines up with, as that menu's `align`. */
   @property() align: "start" | "end" = "start";
+  /** While drawn, the wide panel's bottom stays above this element's top, as a page's own buttons
+   * under the anchor. */
+  @property({ attribute: false }) floor: Element | null = null;
 
   @query("[popover]") private layer!: HTMLElement;
   @query(".sheet") private sheet!: HTMLElement;
@@ -416,14 +419,21 @@ export class WtStepSheet extends LitElement {
       from && { place: from, same: from === this.#panelPlace },
       actions?.preferBelow ? "below" : "above",
       this.dockToBar,
+      this.#floorTop(),
     );
     if (this.#panelPlace)
       rememberMenuPanel(anchor!, actions?.host ?? this, this.#panelPlace, () => this.#isShown());
   };
 
-  /** Focuses the first enabled row control, else Back, else the sheet, once the slotted elements
-   * have drawn: a row not yet drawn holds no control to find. With `unlessInside`, focus that has
-   * come back inside the sheet meanwhile stays where it is. */
+  #floorTop(): number | undefined {
+    const box = this.floor?.getBoundingClientRect();
+    return box === undefined || box.height === 0 ? undefined : box.top;
+  }
+
+  /** Focuses the first enabled row marked `data-sheet-start`, else the first enabled row control,
+   * else Back, else the sheet, once the slotted elements have drawn: a row not yet drawn holds no
+   * control to find. With `unlessInside`, focus that has come back inside the sheet meanwhile stays
+   * where it is. */
   #focusStart(unlessInside = false): void {
     const focusing = (this.#focusing = Promise.all([
       this.dialog?.updateComplete,
@@ -440,9 +450,14 @@ export class WtStepSheet extends LitElement {
       this.sheet.focus();
       return;
     }
-    const first = [...tabbables(this.rows, undefined, true)].find(
-      (control) => control.getAttribute("aria-disabled") !== "true",
-    );
+    const start = '[data-sheet-start]:not([disabled], [aria-disabled="true"])';
+    const first =
+      slottedElements(this.rows)
+        .map((row) => (row.matches(start) ? row : row.querySelector(start)))
+        .find((row): row is HTMLElement => row instanceof HTMLElement) ??
+      [...tabbables(this.rows, undefined, true)].find(
+        (control) => control.getAttribute("aria-disabled") !== "true",
+      );
     (first ?? this.renderRoot.querySelector<HTMLElement>(".back") ?? this.sheet).focus();
   }
 

@@ -91,6 +91,8 @@ export class TillCancelSheet extends LitElement {
   @property({ attribute: "back-label" }) backLabel = "";
   /** The control whose menu sheet this sheet continues, as `wt-step-sheet`'s. */
   @property({ attribute: false }) anchor: Element | null = null;
+  /** As `wt-step-sheet`'s. */
+  @property({ attribute: false }) floor: Element | null = null;
   @state() private step: Step = { kind: "answers" };
   @state() private quantity = "";
   @state() private started: boolean | null = null;
@@ -154,7 +156,13 @@ export class TillCancelSheet extends LitElement {
     if (key !== this.#key) {
       this.#key = key;
       const remaining = cancelRemaining(this.#facts());
-      this.quantity = this.unitPrecision === 0 ? trimQuantity(remaining) : remaining;
+      // One tap sends with no Undo, so whole portions start at one; a weighed dish goes whole.
+      this.quantity =
+        this.unitPrecision !== 0
+          ? remaining
+          : Number(remaining) >= 1
+            ? "1"
+            : trimQuantity(remaining);
       this.started = this.preparationStarted ? true : null;
       this.step = { kind: "answers" };
       this.note = "";
@@ -276,6 +284,7 @@ export class TillCancelSheet extends LitElement {
               (started) =>
                 html`<wt-answer-row
                   data-started=${started ? "yes" : "no"}
+                  ?data-sheet-start=${!started}
                   label=${t(started ? "table.sent_started" : "table.sent_not_started")}
                   @click=${() => {
                     if (!this.#busy()) this.started = started;
@@ -289,6 +298,7 @@ export class TillCancelSheet extends LitElement {
               const free = answer.free ?? [];
               return html`<wt-answer-row
                 data-answer=${answer.words}
+                ?data-sheet-start=${index === 0}
                 label=${this.#answerLabel(answer)}
                 description=${
                   free.length > 0
@@ -339,6 +349,7 @@ export class TillCancelSheet extends LitElement {
     return html`<wt-step-sheet
       open
       .anchor=${this.anchor}
+      .floor=${this.floor}
       heading=${heading}
       back-label=${backLabel}
       ?busy=${busy}

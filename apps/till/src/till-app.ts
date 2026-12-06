@@ -11235,6 +11235,9 @@ export class TillApp extends LitElement {
       get tabLines() {
         return app.tabLines;
       },
+      get partyBills() {
+        return app.partyBills;
+      },
       get currentOrders() {
         return app.currentOrders;
       },

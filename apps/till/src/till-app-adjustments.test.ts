@@ -3343,7 +3343,7 @@ describe("till-app: service cancellation consent", () => {
       .shadowRoot!.querySelector("wt-count-row")!
       .shadowRoot!.querySelector("wt-stepper")!;
     await stepper.updateComplete;
-    await userEvent.click(stepper.shadowRoot!.querySelector<HTMLElement>('[data-step="-1"]')!);
+    await userEvent.click(stepper.shadowRoot!.querySelector<HTMLElement>('[data-step="1"]')!);
     await flush(el);
     await removeCharge(el);
     expect(tableOrder(el).lines).toMatchObject([{ quantity: "3.000", unitPriceGross: "30.00" }]);

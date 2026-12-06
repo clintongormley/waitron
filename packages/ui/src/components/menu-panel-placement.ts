@@ -42,6 +42,9 @@ export interface MenuPanelFrom {
  * the trigger, else the other edge, while it fits the window from there. Otherwise it is placed
  * fresh.
  *
+ * With a `floor`, a window y, an undocked panel's room ends a gap above it instead of at the
+ * window's bottom margin, where that is higher.
+ *
  * A trigger that is not drawn leaves the panel to its stylesheet, and returns nothing. */
 export function placeMenuPanel(
   layer: HTMLElement,
@@ -52,6 +55,7 @@ export function placeMenuPanel(
   from?: MenuPanelFrom,
   preferredSide: "above" | "below" = "above",
   dockToBar = false,
+  floor?: number,
 ): MenuPanelPlace | undefined {
   const { style } = panel;
   const box = trigger.getBoundingClientRect();
@@ -84,7 +88,10 @@ export function placeMenuPanel(
   const top = box.top - frame.top - gap;
   const bottom = box.bottom - frame.top + gap;
   const height = measure();
-  const last = frame.height - parseFloat(padding.paddingBottom) - gap;
+  const last = Math.min(
+    frame.height - parseFloat(padding.paddingBottom) - gap,
+    floor === undefined ? Infinity : floor - frame.top - gap,
+  );
   const above = Math.max(0, top - first);
   const below = Math.max(0, last - bottom);
   const fits = height <= last - first;

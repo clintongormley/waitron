@@ -367,6 +367,17 @@ describe("a table's sent dish moves station in a step sheet", () => {
     ]);
   });
 
+  it("keeps above the order's Pay and Send, as the Cancel sheet does", async () => {
+    const { el } = await tableWithSentWine();
+    const sheet = await openStationSheet(el);
+    expect(sheet.floor).toBe(
+      el
+        .shadowRoot!.querySelector("till-table-order-screen")!
+        .shadowRoot!.querySelector("[data-order-foot-bar]"),
+    );
+    expect(sheet.floor).not.toBeNull();
+  });
+
   it("moves the dish with one tap on another station, then closes", async () => {
     const { el, moveDishStation } = await tableWithSentWine();
     await openStationSheet(el);

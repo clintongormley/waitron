@@ -12,6 +12,8 @@ export interface SentDishStepState {
 export interface SentDishStep {
   style: StyleInfo;
   anchor: Element | null;
+  /** The order's Pay and Send, which a tall step stays above. */
+  floor: Element | null;
   back: () => void;
   dismiss: () => void;
 }
@@ -28,6 +30,7 @@ export function sentDishStep(
   return {
     style: orderSheetPlacement(screen()?.orderSheetInsets ?? { start: 0, end: 0 }),
     anchor: more() ?? null,
+    floor: screen()?.shadowRoot?.querySelector("[data-order-foot-bar]") ?? null,
     back: () => {
       if (!step.showing() || step.busy) return;
       step.close();

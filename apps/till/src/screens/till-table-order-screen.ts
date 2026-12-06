@@ -184,7 +184,7 @@ import {
   isStarted,
   lineAdjustTarget,
   rowAdjustTarget,
-  cancelPrice,
+  cancelAmounts,
   listedGross,
   tabLineGross,
 } from "../state/adjust-target.js";
@@ -3203,13 +3203,7 @@ export class TillTableOrderScreen extends LitElement {
         ...lineIds,
         ...(started ? { preparationStarted: true } : {}),
         ...(dishes.every((dish) => dish !== undefined)
-          ? {
-              amounts: {
-                price: cancelPrice(dishes, this.lines),
-                discounts: this.#shownBill?.discounts ?? [],
-                setMenuDishes: this.#menuDishes(),
-              },
-            }
+          ? { amounts: cancelAmounts(dishes, this.lines, this.#shownBill) }
           : {}),
       } satisfies CancelItemDetail);
     } else {

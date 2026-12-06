@@ -62,6 +62,28 @@ describe("opening and closing", () => {
     expect(deepActive()).toBe(el.querySelectorAll("button")[2]);
   });
 
+  it("focuses a row marked as the start ahead of an earlier control, inside a group too", async () => {
+    for (const marked of [
+      "<button data-sheet-start>Not started yet</button>",
+      '<div role="group"><button data-sheet-start>Not started yet</button></div>',
+    ]) {
+      await openSheet("", `<button>Fewer</button>${marked}<button>Started</button>`);
+      expect(deepActive()?.textContent).toBe("Not started yet");
+      cleanup();
+    }
+  });
+
+  it("passes over a disabled row marked as the start, to the first enabled control", async () => {
+    for (const marked of [
+      "<button data-sheet-start disabled>Not started yet</button>",
+      '<button data-sheet-start aria-disabled="true">Not started yet</button>',
+    ]) {
+      await openSheet("", `<button>Fewer</button>${marked}<button>Started</button>`);
+      expect(deepActive()?.textContent).toBe("Fewer");
+      cleanup();
+    }
+  });
+
   it("focuses Back when no row takes focus", async () => {
     const el = await openSheet('back-label="Void 1 Croquettes"', "<p>Nothing to choose</p>");
     expect(deepActive()).toBe(back(el));
@@ -487,6 +509,41 @@ describe("continuing a menu sheet from its anchor", () => {
     expect(rows.scrollHeight).toBe(rows.clientHeight);
     expect(box.bottom).toBeCloseTo(792, 0);
     expect(box.top).toBeLessThan(308);
+  });
+
+  it("keeps a wide panel's bottom above its floor, whole over its anchor when that is the room left", async () => {
+    await page.viewport(1280, 800);
+    const answers = Array.from(
+      { length: 6 },
+      (_, index) => `<wt-answer-row label="Reason ${index + 1}"></wt-answer-row>`,
+    ).join("");
+    const el = (await mount(
+      `<wt-step-sheet heading="Why?" back-label="Sirloin">${answers}</wt-step-sheet>`,
+    )) as WtStepSheet;
+    const opener = document.createElement("button");
+    opener.style.cssText = "position: fixed; width: 44px; height: 44px; right: 30px; top: 200px";
+    const foot = document.createElement("div");
+    foot.style.cssText = "position: fixed; inset: auto 0 0 auto; width: 400px; height: 80px";
+    const hidden = document.createElement("div");
+    host.append(opener, foot, hidden);
+    el.anchor = opener;
+    el.align = "end";
+    el.floor = hidden;
+    el.open = true;
+    await el.updateComplete;
+    const free = sheet(el).getBoundingClientRect();
+    expect(free.top).toBeCloseTo(252, 0);
+    expect(free.bottom).toBeGreaterThan(720);
+    el.open = false;
+    await el.updateComplete;
+    el.floor = foot;
+    el.open = true;
+    await el.updateComplete;
+    const box = sheet(el).getBoundingClientRect();
+    const rows = sheet(el).querySelector<HTMLElement>('[part="rows"]')!;
+    expect(box.bottom).toBeCloseTo(720 - 8, 0);
+    expect(box.top).toBeLessThan(252);
+    expect(rows.scrollHeight).toBeLessThanOrEqual(rows.clientHeight + 1);
   });
 
   it("is placed again, whole over its anchor, when rows arriving after it opened fit neither side", async () => {

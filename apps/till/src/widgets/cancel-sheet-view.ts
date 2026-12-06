@@ -50,6 +50,7 @@ export function cancelSheetView(view: CancelSheetView): TemplateResult {
     sheet = html`<till-cancel-sheet
       style=${styleMap(step.style)}
       .anchor=${step.anchor}
+      .floor=${step.floor}
       back-label=${open.name}
       .lineId=${open.lineId}
       .lineIds=${open.lineIds}

@@ -1,13 +1,14 @@
 import { compareDecimal, decimal } from "@waitron/shared";
 import { isNetworkFailure, type TillApi } from "../api/client.js";
 import type { StaffMember } from "../api/device-session-api.js";
-import type { TableParty } from "../api/floor-api.js";
+import type { PartyBill, TableParty } from "../api/floor-api.js";
 import type { CurrentOrders, TabLine } from "../api/kitchen-api.js";
 import type { CancellationRead, CancelItemRequest } from "../api/line-cancel-types.js";
 import type { TillSaleResult } from "../api/payments-api.js";
 import type { RefundableTender } from "../api/tender-refund-types.js";
 import { codeMessage } from "../i18n/codes.js";
 import { t } from "../i18n/t.js";
+import { cancelAmounts } from "../state/adjust-target.js";
 import { isBillMoneyRefusal } from "../state/bill-payment.js";
 import type { BillDiscountsController } from "../state/bill-discounts-controller.js";
 import type { Adjusting, BillComposition, CancellingItem } from "../state/bill-windows.js";
@@ -48,6 +49,7 @@ interface ItemCancellationHost {
   readonly orderParty: TableParty | null;
   readonly activeTabId: string | undefined;
   readonly tabLines: readonly TabLine[];
+  readonly partyBills: readonly PartyBill[];
   readonly currentOrders: CurrentOrders | null;
   readonly adjusting: Adjusting | null;
   readonly adjustOpening: boolean;
@@ -452,6 +454,42 @@ export class ItemCancellation {
     }
   }
 
+  /** The row `open` cancelled from, as the bill now reads: on a table, a row of several dishes
+   * keeps those still listed on the bill, and the amounts are worked out again from the bill read
+   * again; undefined once none of its dishes is left. */
+  async #rowAfterChange(
+    open: CancellingItem,
+  ): Promise<Pick<CancellingItem, "lineId" | "lineIds" | "amounts"> | undefined> {
+    if (open.counter !== undefined)
+      return {
+        lineId: open.lineId,
+        ...(open.lineIds === undefined ? {} : { lineIds: open.lineIds }),
+      };
+    await this.host.rereadAmounts(open.billId, open.visit);
+    const lines = this.host.tabLines;
+    let ids = [open.lineId];
+    if (open.lineIds !== undefined) {
+      // A paid bill's dishes are listed by Current orders alone.
+      const orders = this.host.currentOrders;
+      const listed = new Map<string, number>(
+        [
+          ...(orders?.ungrouped ?? []),
+          ...(orders?.groups ?? []).flatMap((group) => group.rows),
+        ].map((row) => [row.lineId, row.lineNo]),
+      );
+      for (const line of lines) if (line.parentLineNo == null) listed.set(line.id, line.lineNo);
+      ids = open.lineIds
+        .filter((id) => listed.has(id))
+        .sort((a, b) => listed.get(a)! - listed.get(b)!);
+      if (ids.length === 0) return undefined;
+    }
+    const row = { lineId: ids[0]!, ...(ids.length > 1 ? { lineIds: ids } : {}) };
+    const dishes = ids.map((id) => lines.find((line) => line.id === id));
+    if (open.amounts === undefined || !dishes.every((dish) => dish !== undefined)) return row;
+    const bill = this.host.partyBills.find((one) => one.workingOrderId === open.billId);
+    return { ...row, amounts: cancelAmounts(dishes, lines, bill) };
+  }
+
   async #refuseItemCancellation(
     open: CancellingItem,
     choice: CancelItemChoice,
@@ -461,8 +499,14 @@ export class ItemCancellation {
     approverId?: string,
   ): Promise<void> {
     if (!this.itemCancellationShown(open)) return;
-    const code = (error as { code?: string } | undefined)?.code ?? "server.internal";
-    const reason = (error as { reason?: unknown } | undefined)?.reason;
+    const refused = error as { code?: string; field?: unknown; reason?: unknown } | undefined;
+    // The box answers a row whose lines no longer go together this way, as when another till
+    // cancelled one of them.
+    const code =
+      refused?.code === "management.request_invalid" && refused.field === "lineIds"
+        ? "tab.cancel_context_changed"
+        : (refused?.code ?? "server.internal");
+    const reason = refused?.reason;
     const said =
       code === "tab.free_item_with_dish"
         ? codeMessage(code, undefined, { reason })
@@ -482,12 +526,19 @@ export class ItemCancellation {
       (code === "tab.free_item_with_dish" && reason === "not_listed")
     ) {
       try {
+        const row = await this.#rowAfterChange(open);
+        if (!this.itemCancellationShown(open)) return;
+        if (row === undefined) {
+          this.closeCancelItem();
+          this.host.errorKey = { code };
+          return;
+        }
         const consent = await open.api.getCancellation(
           open.partyId ?? { billId: open.billId },
-          open.lineId,
+          row.lineId,
           {
             signal,
-            ...(open.lineIds === undefined ? {} : { lineIds: open.lineIds }),
+            ...(row.lineIds === undefined ? {} : { lineIds: row.lineIds }),
           },
         );
         if (!this.itemCancellationShown(open)) return;
@@ -495,11 +546,12 @@ export class ItemCancellation {
         if (!this.itemCancellationShown(open)) return;
         this.closeCancelItem();
         if (consent.billId !== open.billId) return;
-        // What the bill held for the dish was taken before this read; it may no longer hold.
         const kept: CancellingItem = { ...open };
+        delete kept.lineIds;
         delete kept.amounts;
         this.host.cancellingItem = {
           ...kept,
+          ...row,
           id: ++this.host.cancelItems,
           consent,
           refundableTenders,
