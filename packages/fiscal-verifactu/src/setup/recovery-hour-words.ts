@@ -220,6 +220,7 @@ export const emergencyClockWords = {
 const recoveryHourCa = {
   ...clockWaitCa,
   ...checkVenueCa,
+  timeCheckIncomplete: "La comprovació de l’hora de recuperació no s’ha completat.",
   restoreInUse: `${clockWaitCa.inUse} Torna a carregar aquesta pàgina i comença la restauració de nou. Cada restauració crea sèries de factures noves.`,
   heading: "Recupera aquest servidor",
   promotionHeading: "Obre el local en aquest servidor",
@@ -270,6 +271,7 @@ export const recoveryHourStrings = {
   en: {
     ...clockWaitStrings.en,
     ...checkVenueStrings.en,
+    timeCheckIncomplete: "The recovery time check is incomplete.",
     restoreInUse: `${clockWaitStrings.en.inUse} Reload this page and start the restore again: a new restore creates new invoice series.`,
     heading: "Recover this box",
     promotionHeading: "Start the venue on this box",
@@ -297,6 +299,7 @@ export const recoveryHourStrings = {
   es: {
     ...clockWaitStrings.es,
     ...checkVenueStrings.es,
+    timeCheckIncomplete: "La comprobación de la hora de recuperación está incompleta.",
     restoreInUse: `${clockWaitStrings.es.inUse} Recarga esta página y vuelve a empezar la restauración: una restauración nueva crea series de facturas nuevas.`,
     heading: "Recuperar este servidor",
     promotionHeading: "Iniciar el local en este servidor",

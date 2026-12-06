@@ -3766,16 +3766,8 @@ describe("restore, configuration and fiscal-test outcomes", () => {
   });
 
   it.each([
-    [
-      "en-GB",
-      "This file is not a configuration export Waitron can read.",
-      "",
-    ],
-    [
-      "es-ES",
-      "Este archivo no es una exportación de configuración que Waitron pueda leer.",
-      "",
-    ],
+    ["en-GB", "This file is not a configuration export Waitron can read.", ""],
+    ["es-ES", "Este archivo no es una exportación de configuración que Waitron pueda leer.", ""],
   ])(
     "puts an unreadable configuration export under its file field (%s)",
     async (locale, message, fixFields) => {
@@ -6953,8 +6945,8 @@ describe("a recovery request refused because another setup holds the server", ()
       expect(await bottomOf(host)).toBe("");
       expect(entry()!.readCredentials()).toBeNull();
       await entry()!.updateComplete;
-      const count = entry()!.shadowRoot!.querySelector("wt-master-key-input") ? 4 : 3;
-      expect(await bottomOf(host)).toBe(`${count} fields are not valid.`);
+      expect(entry()!.shadowRoot!.querySelector("wt-master-key-input")).toBeNull();
+      expect(await bottomOf(host)).toBe("3 fields are not valid.");
       expect(entry()!.shadowRoot!.querySelector("wt-form-actions")!.error).toBe("");
     },
   );
