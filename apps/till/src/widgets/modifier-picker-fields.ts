@@ -7,6 +7,7 @@ import { extraGross } from "../state/order-line.js";
 import type { OrderLine, SelectedExtra } from "../state/working-order.js";
 import { lineProductName, soldByTheUnit, unitName } from "./product-name.js";
 import { amountEntry } from "./till-amount-entry.js";
+import { countOf, decreaseLabel, increaseLabel, textOf } from "./count-row.js";
 
 type FieldChange = (event: CustomEvent<{ value: string }>) => void;
 
@@ -17,7 +18,8 @@ interface PickerQuantity {
   padValue: string;
   error: string;
   needsMinimum: boolean;
-  onChange: FieldChange;
+  counts: boolean;
+  onChange: (event: CustomEvent, value: string) => void;
   onEnter: () => void;
 }
 
@@ -28,9 +30,11 @@ export function renderPickerQuantity({
   padValue,
   error,
   needsMinimum,
+  counts,
   onChange,
   onEnter,
 }: PickerQuantity) {
+  const change = (event: CustomEvent<{ value: string }>) => onChange(event, event.detail.value);
   const minimum = needsMinimum
     ? html`<div class="min-quantity-action"><slot name="min-quantity-action"></slot></div>`
     : nothing;
@@ -44,11 +48,25 @@ export function renderPickerQuantity({
       required: true,
       compact: true,
       error,
-      change: onChange,
+      change,
       enter: onEnter,
     });
     return html`${entry.field}${entry.pad}${minimum}`;
   }
+  if (counts)
+    return html`<wt-count-row
+        name="quantity"
+        label=${t("table.split_quantity")}
+        .min=${1}
+        .max=${null}
+        .value=${countOf(value)}
+        .error=${error}
+        .decreaseLabel=${decreaseLabel}
+        .increaseLabel=${increaseLabel}
+        @wt-count-change=${(event: CustomEvent<{ value: number | null }>) =>
+          onChange(event, textOf(event.detail.value))}
+      ></wt-count-row
+      >${minimum}`;
   return html`<wt-input
       name="quantity"
       label=${t("table.split_quantity")}
@@ -56,7 +74,7 @@ export function renderPickerQuantity({
       decimal-locale=${currentLocale()}
       .value=${value}
       .error=${error}
-      @wt-change=${onChange}
+      @wt-change=${change}
     ></wt-input
     >${minimum}`;
 }

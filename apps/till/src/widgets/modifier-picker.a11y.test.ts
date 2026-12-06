@@ -10,6 +10,7 @@ import "./modifier-picker.js";
 import type { TillModifierPicker } from "./modifier-picker.js";
 import type { OfferedExtrasList, OfferedModifier } from "../api/client.js";
 import { sellingValuesOf, type TillProduct } from "../api/menu-api.js";
+import { enterCount } from "./count-row.test-helpers.js";
 
 /** Three DIFFERENT texts per name, as every fixture in this package gives (CLAUDE.md §3). */
 function offeredItem(productId: string, staff: string, price: string, maxQuantity = 1) {
@@ -153,9 +154,7 @@ describe.each(["light", "dark"] as const)("till-modifier-picker a11y (%s theme)"
       theme,
     );
     await expectNoA11yViolations(host);
-    el.shadowRoot!.querySelector('[name="quantity"]')!.dispatchEvent(
-      new CustomEvent("wt-change", { detail: { value: "0" } }),
-    );
+    await enterCount(el.shadowRoot!.querySelector("wt-count-row")!, "0");
     el.confirm();
     await el.updateComplete;
     expect(

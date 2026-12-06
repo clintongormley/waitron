@@ -114,6 +114,41 @@ it.each(["0", "-1", "2.5", "abc", "1.2.3", ""])(
   },
 );
 
+it.each([
+  ["a whole count of a unit dish", product, "2", "wt-count-row"],
+  ["half a unit dish", product, "0.5", "wt-input"],
+  [
+    "a weighed dish",
+    {
+      ...product,
+      unit: {
+        id: "kg",
+        staffName: "Staff unit",
+        staffAbbreviation: "su",
+        name: { en: "Kilograms" },
+        abbreviation: { en: "kg" },
+        precision: 3,
+        hardwareUnit: null,
+      },
+    },
+    "0.350",
+    "wt-price-input",
+  ],
+] as const)(
+  "Change dish draws %s with the control for it",
+  async (_case, dish, quantity, control) => {
+    const { el } = await mountWidget<TillModifierPicker>("till-modifier-picker", {
+      product: dish,
+      quantity,
+      inline: true,
+      lineDetails: true,
+      initialSelections: {},
+    });
+    await el.updateComplete;
+    expect(el.shadowRoot!.querySelector('[name="quantity"]')!.localName).toBe(control);
+  },
+);
+
 it("A738 a decimal quantity changes Save and running price without rounding", async () => {
   const prior = currentLocale();
   setLocale("es-ES");

@@ -25,6 +25,7 @@ import {
 import "./till-table-order-screen.js";
 import type { TillTableOrderScreen } from "./till-table-order-screen.js";
 import { openSentDetails, openSentRow } from "../../test/open-sent-row.js";
+import { enterCount } from "../widgets/count-row.test-helpers.js";
 
 beforeEach(() => setLocale("en"));
 afterEach(() => {
@@ -376,9 +377,7 @@ it("opens the Change dish window from The kitchen can change it, its save saying
   const dialog = el.shadowRoot!.querySelector<WtDialog>("[data-sent-line-dialog]")!;
   const picker = dialog.querySelector<TillModifierPicker>("till-modifier-picker")!;
   await picker.updateComplete;
-  picker
-    .shadowRoot!.querySelector('[name="quantity"]')!
-    .dispatchEvent(new CustomEvent("wt-change", { detail: { value: "3" } }));
+  await enterCount(picker.shadowRoot!.querySelector("wt-count-row")!, "3");
   await picker.updateComplete;
   await el.updateComplete;
   await userEvent.click(el.shadowRoot!.querySelector("[data-sent-change]")!);
@@ -752,9 +751,7 @@ it.each(["bill.payments_received", "ticket.already_started"])(
     const dialog = el.shadowRoot!.querySelector<WtDialog>("[data-sent-line-dialog]")!;
     const picker = dialog.querySelector<TillModifierPicker>("till-modifier-picker")!;
     await picker.updateComplete;
-    picker
-      .shadowRoot!.querySelector('[name="quantity"]')!
-      .dispatchEvent(new CustomEvent("wt-change", { detail: { value: "3" } }));
+    await enterCount(picker.shadowRoot!.querySelector("wt-count-row")!, "3");
     await picker.updateComplete;
     await el.updateComplete;
     const closed = new Promise((resolve) =>

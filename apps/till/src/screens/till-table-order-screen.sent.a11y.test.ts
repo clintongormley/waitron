@@ -18,6 +18,7 @@ import {
 import { beer, flan, menuOf, resized, showView } from "./till-table-order-screen.test-helpers.js";
 import type { TillTableOrderScreen } from "./till-table-order-screen.js";
 import { openSentChange, openSentDetails, openSentRow } from "../../test/open-sent-row.js";
+import { enterCount } from "../widgets/count-row.test-helpers.js";
 
 afterEach(async () => {
   cleanupWidgets();
@@ -95,9 +96,7 @@ describe.each(["en", "es"] as const)("Sent on the table in %s", (locale) => {
         element: native,
         path: `__screenshots__/a1426-sent-change-${locale}-${theme}-${width}.png`,
       });
-      picker
-        .shadowRoot!.querySelector('[name="quantity"]')!
-        .dispatchEvent(new CustomEvent("wt-change", { detail: { value: "1.5" } }));
+      await enterCount(picker.shadowRoot!.querySelector("wt-count-row")!, "1.5");
       await (picker as HTMLElement & { updateComplete: Promise<boolean> }).updateComplete;
       await el.updateComplete;
       await userEvent.click(change);
@@ -113,9 +112,7 @@ describe.each(["en", "es"] as const)("Sent on the table in %s", (locale) => {
         element: native,
         path: `__screenshots__/a1426-sent-change-fix-${locale}-${theme}-${width}.png`,
       });
-      picker
-        .shadowRoot!.querySelector('[name="quantity"]')!
-        .dispatchEvent(new CustomEvent("wt-change", { detail: { value: "1" } }));
+      await enterCount(picker.shadowRoot!.querySelector("wt-count-row")!, "1");
       await (picker as HTMLElement & { updateComplete: Promise<boolean> }).updateComplete;
       await el.updateComplete;
       const voidButton = el.shadowRoot!.querySelector<HTMLElement>("[data-sent-change-void]")!;

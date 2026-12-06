@@ -883,15 +883,16 @@ export class TillModifierPicker extends LitElement {
       padValue: this.#quantityTyped ? this.editedQuantity : "",
       error,
       needsMinimum: this.feedback.attempted && this.#quantityBelowMinimum(),
-      onChange: (event) => this.#changeQuantity(event),
+      counts: this.#countsQuantity,
+      onChange: (event, value) => this.#takeQuantity(event, value),
       onEnter: () => pressIfEnabled(this.shadowRoot!.querySelector(".confirm")),
     });
   }
 
-  #changeQuantity(event: CustomEvent<{ value: string }>): void {
+  #takeQuantity(event: CustomEvent, value: string): void {
     event.stopPropagation();
     if (!this.isConnected || !this.active || this.disabled || this.readOnly) return;
-    this.editedQuantity = event.detail.value;
+    this.editedQuantity = value;
     this.#quantityTyped = true;
     this.#scope?.changed();
   }
@@ -901,6 +902,11 @@ export class TillModifierPicker extends LitElement {
   #quantityShown(): boolean {
     if (this.feedback.attempted) return true;
     return !soldByTheUnit(this.product) && this.#quantityTyped;
+  }
+
+  /** Change dish counts a whole number of a unit dish with − and +. */
+  get #countsQuantity(): boolean {
+    return this.inline && soldByTheUnit(this.product) && Number.isInteger(Number(this.quantity));
   }
 
   #renderCourse() {
