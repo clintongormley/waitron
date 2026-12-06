@@ -35,6 +35,12 @@ import {
   now,
   row,
 } from "./till-table-order-screen.current-orders.test-helpers.js";
+import {
+  countButton,
+  countShown,
+  enterCount,
+  pressCount,
+} from "../widgets/count-row.test-helpers.js";
 import "./till-table-order-screen.js";
 import type { ChangeLineDetail, TillTableOrderScreen } from "./till-table-order-screen.js";
 import { openSentChange, openSentDetails, sentFacts } from "../../test/open-sent-row.js";
@@ -366,9 +372,7 @@ function footerSentence(el: TillTableOrderScreen): HTMLElement | null {
 it("names the fields to fix on its own line above the buttons after Change dish with a refused quantity", async () => {
   const el = await openRow({ lines: [line()] });
   const picker = q<TillModifierPicker>(el, "till-modifier-picker")!;
-  picker
-    .shadowRoot!.querySelector('[name="quantity"]')!
-    .dispatchEvent(new CustomEvent("wt-change", { detail: { value: "1.5" } }));
+  await enterCount(picker.shadowRoot!.querySelector("wt-count-row")!, "1.5");
   await picker.updateComplete;
   await el.updateComplete;
   expect(footerSentence(el)?.textContent?.trim() ?? "").toBe("");
@@ -526,9 +530,7 @@ function changes(el: TillTableOrderScreen): ChangeLineDetail[] {
 
 async function setQuantity(el: TillTableOrderScreen, value: string) {
   const picker = q<TillModifierPicker>(el, "till-modifier-picker")!;
-  picker
-    .shadowRoot!.querySelector('[name="quantity"]')!
-    .dispatchEvent(new CustomEvent("wt-change", { detail: { value } }));
+  await enterCount(picker.shadowRoot!.querySelector("wt-count-row")!, value);
   await picker.updateComplete;
   await el.updateComplete;
 }
@@ -770,6 +772,36 @@ it("refuses a lower total at its field, with Cancel… beside it, which asks bef
   await expect.poll(() => voids).toEqual([{ lineId: "l-flan", preparationStarted: true }]);
   await expect.poll(() => dialog.open).toBe(false);
   expect(seen).toEqual([]);
+});
+
+it("steps a whole count with − and +, and − below the sent count refuses at the row with Cancel… beside it", async () => {
+  const el = await openRow({ lines: [line()] });
+  const seen = changes(el);
+  const picker = q<TillModifierPicker>(el, "till-modifier-picker")!;
+  await picker.updateComplete;
+  const row = picker.shadowRoot!.querySelector("wt-count-row")!;
+  expect(row.getAttribute("name")).toBe("quantity");
+  expect([row.label, row.min, row.max, countShown(row)]).toEqual([
+    t("table.split_quantity"),
+    1,
+    null,
+    "2",
+  ]);
+  expect(picker.shadowRoot!.querySelector("wt-input")).toBeNull();
+  await pressCount(row, -1);
+  await el.updateComplete;
+  expect(countShown(row)).toBe("1");
+  expect(countButton(row, -1).disabled).toBe(true);
+  await pressChange(el);
+  expect(seen).toEqual([]);
+  expect(quantityField(el)).toEqual({ error: t("table.change_dish_lower"), voidShown: true });
+  expect(row.error).toBe(t("table.change_dish_lower"));
+  await pressCount(row, 1, 2);
+  await el.updateComplete;
+  expect(countShown(row)).toBe("3");
+  expect(quantityField(el)).toEqual({ error: "", voidShown: false });
+  await pressChange(el);
+  expect(seen[0]!.patch.quantity).toBe("3");
 });
 
 it("refuses a fraction below the lowest total as a quantity the dish cannot take, with no Cancel… beside it", async () => {
@@ -1063,9 +1095,7 @@ it("reopens the window as it was left when the kitchen had started the dish, the
   await expect.poll(() => dialog.open).toBe(true);
   expect(await noteShown(el)).toBe("warm, no cream");
   const picker = q<TillModifierPicker>(el, "till-modifier-picker")!;
-  expect(
-    picker.shadowRoot!.querySelector<HTMLElement & { value: string }>('[name="quantity"]')!.value,
-  ).toBe("3");
+  expect(countShown(picker.shadowRoot!.querySelector("wt-count-row")!)).toBe("3");
   await expect.poll(() => footerSentence(el)?.textContent?.trim()).toBe(startedFlan);
   const change = q(el, "[data-sent-change]")!;
   await expect.poll(() => change.hasAttribute("disabled")).toBe(false);
