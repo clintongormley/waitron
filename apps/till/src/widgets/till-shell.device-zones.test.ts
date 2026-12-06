@@ -116,6 +116,39 @@ it.each([
   }
 });
 
+it.each(["en-GB", "es-ES"] as const)(
+  "keeps the active Counter top bar on one line at 390 px in %s",
+  async (locale) => {
+    setLocale(locale);
+    const { innerWidth: width, innerHeight: height } = window;
+    await page.viewport(390, 844);
+    try {
+      const { el } = await mountWidget<TillShell>("till-shell", {
+        activeScreen: "counter",
+        operatorName: "Ana García",
+        affordances: ["expo"],
+        transferAvailable: true,
+        transferCount: 2,
+      });
+      const root = el.shadowRoot!;
+      const tabs = root.querySelector<HTMLElement>(".head .tabs")!;
+      expect(tabs.querySelectorAll(".tab")).toHaveLength(2);
+      expect(tabs.scrollWidth).toBe(tabs.clientWidth);
+      const counter = tabs.querySelector('.tab[aria-selected="true"]')!;
+      const pass = root.querySelector(".expo")!;
+      const more = root.querySelector('[data-test="more-menu"]')!;
+      const middle = (control: Element) => {
+        const { top, height } = control.getBoundingClientRect();
+        return top + height / 2;
+      };
+      expect(middle(pass)).toBeCloseTo(middle(counter), 0);
+      expect(middle(more)).toBeCloseTo(middle(counter), 0);
+    } finally {
+      await page.viewport(width, height);
+    }
+  },
+);
+
 it("keeps Pass visible without a scroll hint when Transfers moves to More", async () => {
   const { innerWidth: width, innerHeight: height } = window;
   await page.viewport(320, 844);

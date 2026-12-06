@@ -58,15 +58,13 @@ export const counterHeaderStyles = css`
     flex-wrap: wrap;
   }
 
+  .head[data-narrow-counter] .tabs {
+    flex: 0 1 auto;
+  }
+
   .counter-shortcuts.edge-fade {
     --fade-width: var(--wt-space-4);
     scroll-padding-inline: var(--fade-start) var(--fade-end);
-  }
-
-  .head[data-narrow-counter] .tabs {
-    flex: 0 0 100%;
-    overflow: visible;
-    order: -1;
   }
 
   .head[data-inline-counter] {
