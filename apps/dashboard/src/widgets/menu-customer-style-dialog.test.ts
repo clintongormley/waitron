@@ -193,6 +193,29 @@ it("uses the same Valencian save verb for a style and the menu", async () => {
   expect(button.textContent?.trim().split(" ")[0]).toBe(t("action.save"));
 });
 
+it("leaves room around the Catalan Style action row when it wraps", async () => {
+  setLocale("ca-ES");
+  const viewport = [innerWidth, innerHeight] as const;
+  onTestFinished(async () => {
+    await page.viewport(...viewport);
+  });
+  await page.viewport(1280, 844);
+  const { el } = await mount();
+  await page.getByRole("button", { name: t("customer_menu.style.change"), exact: true }).click();
+  await expect
+    .element(page.getByRole("dialog", { name: t("customer_menu.style.heading") }))
+    .toBeVisible();
+  const root = el.shadowRoot!;
+  const picker = root
+    .querySelector('wt-combobox[name="customer-menu-style"]')!
+    .getBoundingClientRect();
+  const actions = root.querySelector(".style-controls")!.getBoundingClientRect();
+  const colours = root.querySelector(".fields .swatches")!.getBoundingClientRect();
+  const gap = parseFloat(getComputedStyle(el).getPropertyValue("--wt-space-2"));
+  expect.soft(actions.top - picker.bottom).toBeGreaterThanOrEqual(gap);
+  expect(colours.top - actions.bottom).toBeGreaterThanOrEqual(gap);
+});
+
 it("shows complete Catalan font labels in the two-column Style dialog", async () => {
   setLocale("ca-ES");
   const viewport = [innerWidth, innerHeight] as const;

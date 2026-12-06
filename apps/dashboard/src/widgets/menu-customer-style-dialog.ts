@@ -83,6 +83,10 @@ export class MenuCustomerStyleDialog extends LitElement {
         font-size: var(--wt-font-size-sm);
         color: var(--wt-color-text-muted);
       }
+      .style-choice {
+        display: grid;
+        gap: var(--wt-space-2);
+      }
       .style-controls,
       .style-name,
       .swatches {
@@ -648,7 +652,7 @@ export class MenuCustomerStyleDialog extends LitElement {
     const names = formatNames(affected);
     return html`<div class="layout">
       <div class="fields" ?inert=${paperNaming}>
-        <div>
+        <div class="style-choice">
           <wt-combobox
             name="customer-menu-style"
             label=${t("customer_menu.style.open")}

@@ -791,6 +791,16 @@ it("keeps the draft while switching between Settings and Preview on a phone", as
   }
 });
 
+it("uses the Valencian Print and Save verbs on the PDF action", async () => {
+  setLocale("ca-ES-valencia");
+  await open();
+  await page.getByRole("radio", { name: t("customer_menu.print"), exact: true }).click();
+  const name = t("customer_menu.print_action");
+  await expect.element(page.getByRole("button", { name, exact: true })).toBeVisible();
+  expect(name).toContain(t("equipment.print"));
+  expect(name).toContain(t("action.save").toLowerCase());
+});
+
 it("keeps Print settings while showing only the chosen panel on a phone", async () => {
   await page.viewport(390, 800);
   try {

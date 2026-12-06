@@ -1,7 +1,7 @@
 import type { StringKey } from "../strings.js";
 
 export const catalanMenuEditor = {
-  "action.download": "Baixa",
+  "action.download": "Descarrega",
   "home.add_shortcuts": "Afegeix dreceres",
   "home.picker_shortcuts": "Productes i seccions",
   "home.choose_shortcuts": "Tria les dreceres",
@@ -40,8 +40,8 @@ export const catalanMenuEditor = {
   "menu_preview.pane_changes": "Canvis",
   "menu_preview.pane_count": "Canvis ({count})",
   "menu_preview.pane_menu": "Carta",
-  "menu_preview.changed_in_products": "canvi a Productes",
-  "menu_preview.changed_in_modifiers": "canvi a Extres",
+  "menu_preview.changed_in_products": "canviat a Productes",
+  "menu_preview.changed_in_modifiers": "canviat a Extres",
   "menu_preview.override_set": "{name}: preu fixat en aquesta carta",
   "menu_preview.override_cleared": "{name}: ja no té un preu fixat en aquesta carta",
   "menu_preview.allergens_count_one": "1 producte amb al·lèrgens pendents de revisar",
@@ -139,12 +139,12 @@ export const catalanMenuEditor = {
   "customer_menu.computer": "Ordinador",
   "customer_menu.online_preview": "Previsualització en línia",
   "customer_menu.online_view": "Vista de la carta per als clients",
-  "customer_menu.view_panel": "Tauler de la carta per als clients",
+  "customer_menu.view_panel": "Panell de la carta per als clients",
   "customer_menu.print": "Impressió",
   "customer_menu.print_layout": "Disseny",
   "customer_menu.print_one-column": "Una columna",
   "customer_menu.print_two-columns": "Dues columnes",
-  "customer_menu.print_side-panel": "Tauler lateral",
+  "customer_menu.print_side-panel": "Panell lateral",
   "customer_menu.print_card": "Targeta",
   "customer_menu.print_price-list": "Llista de preus",
   "customer_menu.print_paper": "Paper",
@@ -191,7 +191,7 @@ export const catalanMenuEditor = {
   "customer_menu.qr_for": "Codi QR per a {address}",
   "customer_menu.qr_loading": "S’està preparant el codi QR…",
   "customer_menu.qr_failed": "No s’ha pogut preparar el codi QR.",
-  "customer_menu.download_qr": "Baixa el codi QR",
+  "customer_menu.download_qr": "Descarrega el codi QR",
   "customer_menu.print_qr": "Imprimeix el codi QR",
   "customer_menu.embed": "Codi d’inserció",
   "customer_menu.embed_summary": "Mostra aquesta carta al teu web.",
@@ -226,11 +226,10 @@ export const catalanMenuEditor = {
   "customer_menu.style.font_license":
     "Comprova que la llicència permet l’ús en línia, la incrustació en PDF i l’exportació de la configuració.",
   "customer_menu.style.font_invalid":
-    "El fitxer ha de contenir un únic tipus de lletra WOFF2. Es manté el tipus de lletra actual.",
-  "customer_menu.style.font_too_large":
-    "El fitxer supera els 256 KiB. Es manté el tipus de lletra actual.",
+    "El fitxer ha de contenir una sola lletra WOFF2. Es manté la lletra actual.",
+  "customer_menu.style.font_too_large": "El fitxer supera els 256 KiB. Es manté la lletra actual.",
   "customer_menu.style.font_unreadable":
-    "El navegador no ha pogut llegir el fitxer. Es manté el tipus de lletra actual.",
+    "El navegador no ha pogut llegir el fitxer. Es manté la lletra actual.",
   "customer_menu.style.uppercaseNames": "Noms dels plats",
   "customer_menu.style.plain": "Normal",
   "customer_menu.style.capitals": "MAJÚSCULES",
@@ -253,7 +252,7 @@ export const catalanMenuEditor = {
   "customer_menu.style.name": "Nom de l’estil",
   "customer_menu.style.rename_open": "Canvia el nom…",
   "customer_menu.style.rename": "Canvia el nom",
-  "customer_menu.style.make_default": "Fixa com a estil per defecte",
+  "customer_menu.style.make_default": "Fes-lo per defecte",
   "customer_menu.style.default_prompt": "Vols fer servir {name} com a estil per defecte del local?",
   "customer_menu.style.default_prompt_menus": "Les cartes {menus} faran servir {name}.",
   "customer_menu.style.delete_open": "Elimina…",
@@ -265,7 +264,6 @@ export const catalanMenuEditor = {
 } satisfies Partial<Record<StringKey, string>>;
 
 export const valencianMenuEditor = {
-  "action.download": "Descarrega",
   "home.add_shortcuts": "Afig dreceres",
   "home.shortcut_removed": "«{name}» ja no està en la pantalla inicial.",
   "home.shortcut_refused": "No s’ha pogut guardar «{name}». {reason}",
@@ -278,8 +276,10 @@ export const valencianMenuEditor = {
   "home.search_placeholder": "Busca en la carta",
   "home.results": "Resultats de la busca",
   "home.no_results": "Cap producte coincidix amb la busca",
-  "menu_preview.changed_in_products": "canvi en Productes",
-  "menu_preview.changed_in_modifiers": "canvi en Extres",
+  "home.breadcrumb": "Ubicació en la previsualització",
+  "menu_preview.set_menu_problems_in_editor": "Els detalls dels problemes estan en l’editor.",
+  "menu_preview.changed_in_products": "canviat en Productes",
+  "menu_preview.changed_in_modifiers": "canviat en Extres",
   "menu_preview.override_set": "{name}: preu fixat en esta carta",
   "menu_preview.override_cleared": "{name}: ja no té un preu fixat en esta carta",
   "menu_preview.see_blockers": "Les correccions pendents es mostren en Previsualització.",
@@ -287,6 +287,8 @@ export const valencianMenuEditor = {
     "No hi ha res per a publicar. La versió {number} coincidix amb esta carta.",
   "menu_preview.no_changes": "No hi ha canvis per a mostrar.",
   "menu_preview.set_menu_saved_again": "S’ha tornat a guardar {name}",
+  "menu_preview.home_display_changed": "Ha canviat què es mostra primer en la pantalla inicial",
+  "menu_preview.also_on": "també en {menus}",
   "menu_preview.declarations_advisory":
     "Els canvis d’al·lèrgens o dietes de {names} encara no estan en la carta publicada.",
   "menu_preview.extra_portion_precision":
@@ -305,12 +307,14 @@ export const valencianMenuEditor = {
   "customer_menu.print_two-columns": "Dos columnes",
   "customer_menu.print_small": "Menudes",
   "customer_menu.print_too_large": "Un element no cap en este paper.",
+  "customer_menu.print_action": "Imprimix o guarda en PDF",
   "customer_menu.photos_small": "Menudes",
   "customer_menu.not_public": "Els clients encara no poden obrir esta pàgina.",
   "customer_menu.status_failed": "No s’ha pogut comprovar si els clients poden obrir esta carta.",
-  "customer_menu.download_qr": "Descarrega el codi QR",
+  "customer_menu.print_qr": "Imprimix el codi QR",
   "customer_menu.embed_summary": "Mostra esta carta en el teu web.",
   "customer_menu.embed_hint": "Apega este codi on vulgues que aparega la carta en el teu web.",
+  "customer_menu.offline": "Els clients no poden obrir la carta mentres està fora de línia.",
   "customer_menu.share_on_save": "L’enllaç i el codi QR canvien quan es guarda la carta.",
   "customer_menu.take_offline": "Vols traure la carta d’internet?",
   "customer_menu.published_only": "Esta previsualització mostra la carta publicada.",
@@ -318,14 +322,21 @@ export const valencianMenuEditor = {
   "customer_menu.set_unpublished": "Cap carta publicada oferix este menú tancat.",
   "customer_menu.style.font_drop": "Amolla un fitxer ací o",
   "customer_menu.style.font_invalid":
-    "El fitxer ha de contindre un únic tipus de lletra WOFF2. Es manté el tipus de lletra actual.",
+    "El fitxer ha de contindre una sola lletra WOFF2. Es manté la lletra actual.",
   "customer_menu.style.logo_missing": "Este logotip no està disponible.",
   "customer_menu.style.text_contrast": "El text pot costar de llegir amb este color de pàgina.",
   "customer_menu.style.heading_contrast":
     "Els títols poden costar de llegir amb este color de pàgina.",
   "customer_menu.style.affected": "També es canviarà l’estil de {menus} quan es guarde.",
   "customer_menu.style.save": "Guarda l’estil",
+  "customer_menu.style.venue_default": "Usa l’estil per defecte del local",
+  "customer_menu.style.use": "Usa l’estil",
   "customer_menu.style.new": "Guarda com a estil nou…",
   "customer_menu.style.create": "Guarda com a estil nou",
+  "customer_menu.style.default_prompt": "Vols usar {name} com a estil per defecte del local?",
+  "customer_menu.style.default_prompt_menus": "Les cartes {menus} usaran {name}.",
   "customer_menu.style.delete_staged": "{name} encara està seleccionat en esta pestanya.",
+  "customer_menu.style.delete_in_use": "L’estil encara s’usa en {menus}.",
+  "customer_menu.style.delete_default_used":
+    "L’estil encara és el del local per defecte o s’usa en {menus}.",
 } satisfies Partial<Record<keyof typeof catalanMenuEditor, string>>;
