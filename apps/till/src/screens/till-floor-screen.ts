@@ -481,6 +481,7 @@ export class TillFloorScreen extends LitElement {
   @property({ type: Boolean }) allZones = false;
   @property({ attribute: false }) setAllZones?: (all: boolean) => void;
   @property({ attribute: false }) counterReady: readonly CounterReadyZone[] = [];
+  @property({ attribute: false }) openCounterFromCue?: FloorChooserActions["openCounter"];
   @property({ attribute: false }) incomingTransfers: readonly DepartmentTransfer[] = [];
   @property({ attribute: false }) refreshCounterWaiting?: () => void;
   #counterWatch?: { stop(): void };
@@ -1810,7 +1811,7 @@ export class TillFloorScreen extends LitElement {
     return floorZoneDots(this.#pagingRooms(), this.#zone?.activeKey);
   }
 
-  otherZoneLine(openCounter: FloorChooserActions["openCounter"]) {
+  otherZoneLine(openCounter = this.openCounterFromCue ?? this.#openCounterFloor) {
     if (!this.#zone || this.#showAllZones) return nothing;
     const { tabs, marks, activeKey } = this.#zone;
     return floorOtherZone(
@@ -2055,7 +2056,7 @@ export class TillFloorScreen extends LitElement {
     });
     return jobs === undefined
       ? map
-      : floorColumns(map, jobs, this.otherZoneLine(this.#openCounterFloor), activeKey);
+      : floorColumns(map, jobs, this.otherZoneLine(), activeKey);
   }
 
   #prefersReducedMotion(): boolean {

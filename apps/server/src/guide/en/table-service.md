@@ -1146,12 +1146,12 @@ can name a bill only at a table. The name is not printed on station tickets or r
 
 ## See which tables have food ready {#ready-bar}
 
-On **Floor**, check the ready count on each table. If the line above the bottom bar names another
-zone with food ready, tap it to open that zone. The zone menu also shows each zone's current cue.
+On **Floor**, check which tables have food ready. Tap the notice for another zone to open it. Look
+for the notice at the top of the jobs column, or above the bar on a narrow screen. The zone menu
+also shows the notice for each zone.
 
-To see ready dishes across rooms, choose **All zones**. Look under the room's name beside the maps,
-or under **To collect** in the full list. Each row names the table and shows how long its food has
-waited. Once it reaches the station's
+To see ready dishes across rooms, choose **All zones** and look under **To collect**. Each row names
+the table and shows how long its food has waited. Once it reaches the station's
 [**Ready warning** time](kitchen-service.md#service-lifetime), the row is highlighted. Tap the row
 to open the table.
 

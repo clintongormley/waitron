@@ -203,10 +203,7 @@ export function floorControls(
   emit: (type: string, detail?: unknown) => void,
   shortcuts: TemplateResult | typeof nothing = nothing,
 ): TemplateResult {
-  const openCounter = (zoneId: string) =>
-    shell.counterZones.length === 1 && zoneId === shell.selectedCounterZoneId
-      ? emit("screen-select", { screen: "counter", counterFloor: true })
-      : emit("counter-zone-selected", { zoneId, counterFloor: true });
+  const openCounter = shell.openFloorCounter;
   const context = shell.counterFloorContext;
   const ready = floor?.counterReady ?? context?.ready ?? [];
   const actions: FloorChooserActions = {

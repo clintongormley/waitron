@@ -1075,7 +1075,8 @@ it.each([
         docked(sheet);
       });
       await expectNoA11yViolations(host);
-      await userEvent.click(footer.querySelector<HTMLElement>("[data-view-toggle]")!);
+      const besideSheet = width >= 800 ? ".operator" : "[data-view-toggle]";
+      await userEvent.click(footer.querySelector<HTMLElement>(besideSheet)!);
       expect(popup.matches(":popover-open")).toBe(false);
       await vi.waitFor(() =>
         expect(getComputedStyle(footer).borderBlockStartColor).not.toBe("rgba(0, 0, 0, 0)"),

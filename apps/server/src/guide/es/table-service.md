@@ -1222,13 +1222,12 @@ nombre no se imprime en las comandas de estación ni en los tickets.
 
 ## Ver qué mesas tienen comida lista {#ready-bar}
 
-En **Sala**, consulta cuántos platos están listos en cada mesa. Si el aviso encima de la barra
-indica que hay comida lista en otra zona, tócalo para ir allí. También puedes ver el aviso de
-cada zona en el menú de zonas.
+En **Sala**, consulta qué mesas tienen platos listos. Toca el aviso de otra zona para ir allí.
+Busca el aviso al principio de la columna de tareas, o encima de la barra en una pantalla
+estrecha. También puedes ver el aviso de cada zona en el menú de zonas.
 
-Para ver los platos listos en varias salas, elige **Todas las zonas**. Busca el nombre de la sala al
-lado de los mapas o consulta **Para recoger** en la lista completa. Cada fila indica la mesa y
-cuánto tiempo lleva esperando su comida. La fila se resalta al alcanzar
+Para ver los platos listos en varias salas, elige **Todas las zonas** y consulta **Para recoger**.
+Cada fila indica la mesa y cuánto tiempo lleva esperando su comida. La fila se resalta al alcanzar
 el tiempo de [**Listo sin recoger**](kitchen-service.md#service-lifetime) de la estación. Toca la
 fila para abrir la mesa.
 

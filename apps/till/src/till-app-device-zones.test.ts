@@ -4209,6 +4209,7 @@ describe("a handheld's zones", () => {
       expect(shellRoot.querySelector("header.head")).toBeNull();
       expect(shellRoot.querySelector("[data-view-toggle]")).toBeNull();
       expect(scroller.querySelector("[data-floor-other-zone]")?.textContent).toContain("Garden");
+      expect(shellRoot.querySelector("[data-floor-other-zone]")).toBeNull();
       expect(readyRows(el).map((row) => row.dataset.jobTable)).toContain("t-room");
       expect(readyRows(el).map((row) => row.dataset.jobTable)).not.toContain("t-garden");
       const mapBox = map.getBoundingClientRect();
@@ -4235,6 +4236,42 @@ describe("a handheld's zones", () => {
       );
     });
 
+    it("opens a prepared Counter through the wide Floor cue without loading its menu again", async () => {
+      await pageAt(844, 390);
+      try {
+        const ready: CounterWaitingOrder = {
+          id: "pickup",
+          zoneId: "bar",
+          orderNumber: 41,
+          label: "Pickup cake",
+          status: "settled",
+          items: [],
+          counts: { ordered: 1, waiting: 0, ready: 1, held: 0, unsent: 0 },
+          total: "4.00",
+          openedAt: "2026-11-27T09:00:00.000Z",
+          settledAt: "2026-11-27T09:01:00.000Z",
+          readyAt: "2026-11-27T09:03:00.000Z",
+          collectedAt: null,
+          canHandOver: true,
+          serviceMode: null,
+          movableDishes: [],
+        };
+        const { el, api } = await mount(selection(["room", "bar"], "room"), {
+          listDefaultZoneOffers: vi.fn().mockResolvedValue(zoneOffers("bar")),
+          getTablesState: vi.fn().mockResolvedValue([readyIn("t-room", "room")]),
+          listCounterWaiting: vi.fn().mockResolvedValue([ready]),
+        });
+        const floor = el.shadowRoot!.querySelector("till-floor-screen")!;
+        const cue = () => floor.shadowRoot!.querySelector<HTMLElement>("[data-floor-other-zone]");
+        await vi.waitFor(() => expect(cue()?.textContent).toContain("Bar"));
+        await userEvent.click(cue()!);
+        await vi.waitFor(() => expect(counter(el)?.selectedServiceZoneId).toBe("bar"));
+        expect(api.listZoneOffers).not.toHaveBeenCalled();
+      } finally {
+        await resetPage();
+      }
+    });
+
     it("keeps the short wide Floor’s unplaced table beside its label", async () => {
       await pageAt(844, 390);
       const { el } = await mountHandheld(selection(["room", "garden"], "room"), "phone-portrait", {
@@ -4244,6 +4281,7 @@ describe("a handheld's zones", () => {
       await vi.waitFor(() => {
         const root = floor(el).shadowRoot!;
         const label = root.querySelector(".tray-label")!.getBoundingClientRect();
+        expect(root.querySelector("[data-floor-map]")).toBeNull();
         const table = root.querySelector('[data-tray-table="unplaced"]')!.getBoundingClientRect();
         expect(table.left).toBeGreaterThan(label.right);
         expect(label.top).toBeLessThan(table.bottom);

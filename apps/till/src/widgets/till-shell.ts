@@ -769,6 +769,14 @@ export class TillShell extends LitElement {
     this.dispatchEvent(new CustomEvent(type, { detail, bubbles: true, composed: true }));
   }
 
+  readonly openFloorCounter = (zoneId: string): void => {
+    if (this.counterZones.length === 1 && zoneId === this.selectedCounterZoneId) {
+      this.#emit("screen-select", { screen: "counter", counterFloor: true });
+    } else {
+      this.#emit("counter-zone-selected", { zoneId, counterFloor: true });
+    }
+  };
+
   #barless(): boolean {
     return this.kiosk || this.formFactor === "kds";
   }
@@ -895,6 +903,7 @@ export class TillShell extends LitElement {
     if (floor) {
       floor.useFloorFooter = !this.#barless();
       floor.wideFloor = !this.isNarrowFloor;
+      floor.openCounterFromCue = this.openFloorCounter;
     }
     const nameInMore = this.#nameInMore();
     this.#shownName = nameInMore;
@@ -1004,7 +1013,7 @@ export class TillShell extends LitElement {
             ? floorControls(
                 this,
                 bottomFloor ?? undefined,
-                html`${barSession ? html`${this.operatorName ? operatorName(this) : nothing}${helpSwitch()}` : nothing}
+                html`${barSession ? html`${operatorName(this)}${helpSwitch()}` : nothing}
                 ${floorMenu(menus, barSession)}`,
                 this.#clock.now,
                 (event, detail) => this.#emit(event, detail),
