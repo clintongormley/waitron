@@ -1213,10 +1213,6 @@ The spec assigns the [monthly shared UI sweep](superpowers/specs/2026-12-02-one-
   Counter and menu search use the common empty state.
   [spec](superpowers/specs/2026-12-02-one-of-each-ui-design.md#round-2--loading-couldnt-load-nothing-here-a1799),
   [plan](superpowers/plans/2026-12-02-a1799-load-empty-error.md).
-- **A1807. One of each, round 8: till counts** (owner, 2026-12-02). The Guests window's count
-  and a whole-unit row's quantity in the dish options still open the device keyboard; the spec puts
-  till counts on the − number + buttons (`wt-stepper`). Lane item;
-  [spec](superpowers/specs/2026-12-02-one-of-each-ui-design.md#round-8--number-money-percentage-and-time-of-day-entry-a1807).
 - **A1812. One of each, round 11: delete questions, date filters and printer choosers**
   (owner, 2026-12-02). Move the remaining saved-item confirmations to the shared delete dialog.
   Give unsaved removals on the till Undo. Find a bill and Invoices share the date range chip.
