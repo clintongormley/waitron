@@ -619,24 +619,20 @@ section both languages serve; `help-guide.test.ts` checks the dashboard's addres
 screen and dialog tests check only that each bubble is there with its label, words and address. No
 test checks that a guide sentence is true; the receipts above and the look on a real stack do.
 
-## Questions for the watcher
+## Decisions
 
-**Q1. Where do Edit, Used by, the labels and the battery-percentage line go?** The spec names six sections and
-none of them is Edit (Used by was added to Edit in Part 5a, after the spec).
+The watcher decided both questions on 2026-12-06 at 17:28 (`~/waitron-campaign/questions.md`):
 
-- (a) The page's opening paragraphs, before the first section, as Printers opens with its list
-  (`printers.md:3-5`); the six headings stay exactly as the spec names them. **Recommended:** no
-  departure from the owner-approved headings, and nothing links to Edit.
-- (b) A seventh section, "Edit a reader" `{#edit-reader}`, after "Add a reader".
+- **Q1 (a).** Edit, Used by, the labels and the battery line go in the page's opening paragraphs;
+  the six headings stay exactly as the spec names them.
+- **Q2 (a).** The SumUp bubble's link and words live in `payments-sumup`, with its own
+  `help-guide.ts`, plus one line in `scripts/guide-links.test.ts`.
 
-**Q2. Where do the SumUp bubble's link and words live?**
-
-- (a) In `payments-sumup`: its own `help-guide.ts` and three strings, as `fiscal-verifactu` and
-  `venue-service` do, plus one line in `scripts/guide-links.test.ts`. **Recommended:** the
-  established shape, and the `CardProviderPanel` contract both providers implement is untouched.
-- (b) The dashboard passes a help template into `renderAddReader`'s context: the guide link stays in
-  `apps/dashboard/src/help-guide.ts`, but `packages/dashboard-kit/src/card-provider-panel.ts:34-38`
-  and both providers' panels change.
+As built, the page and the pairing bubble drop the plan's sentences that tell the person what to do
+after a refusal or a failed attempt (the rule that a refusal says what failed and stops there): the
+pairing section's "check the code and choose Pair again", the Remove section's "Finish or cancel
+that payment … then choose Try again" and "Choose Remove… again later", the Offline section's
+"Choose Remove… again", and the bubble's "If the time runs out, choose Try again."
 
 ## Not verified
 

@@ -692,8 +692,8 @@ See [device equipment defaults](backlog/till.md#device-equipment-defaults-w100-1
   Details says what is wrong; the list follows the Devices list (button in the title row, status
   dots, "↳" for profile use, Last seen, one row per reader on a phone); a first visit says to
   connect the card provider; pairing ends on a "paired" step; tips move to Venue settings → Venue.
-  Lane A; [spec](superpowers/specs/2026-12-04-a1854-card-readers-design.md). Still open: Part 6
-  (the guide page) and Part 7 (the dashboard's phone padding, 8 to 12 px on every page). On the
+  Lane A; [spec](superpowers/specs/2026-12-04-a1854-card-readers-design.md). Still open: Part 7
+  (the dashboard's phone padding, 8 to 12 px on every page). On the
   paired step, decide whether the shared ticks gain an option for frame r12's 20 px boxes and rows
   without dividing lines (left open by A1806).
 

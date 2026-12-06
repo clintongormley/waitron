@@ -319,6 +319,10 @@ new page), with sections "Connect your card provider", "Add a reader", "Pair a n
 dashboard's help mode on Add a card reader and on the pairing-code step, linked as Printers' are in
 `apps/dashboard/src/help-guide.ts`.
 
+As built (2026-12-06): the page's opening paragraphs, before the six sections, hold the list, Edit,
+Used by, the battery line and the labels; the SumUp pairing bubble's link and words live in
+`packages/payments-sumup` (`src/dashboard/help-guide.ts`), as the watcher decided.
+
 ## Part 7 — shared and small (F33, F34)
 
 - **F33:** at phone width the dashboard shell's content padding is 8 px
