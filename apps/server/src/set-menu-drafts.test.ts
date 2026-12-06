@@ -78,7 +78,7 @@ it("reads a saved set-menu dish as unavailable after it sells out", async () => 
   }
 });
 
-it("refuses set-menu dishes on an eat-in bill with counter service", async () => {
+it("saves a set-menu dish on an eat-in bill with counter service", async () => {
   const bill = await tableBill();
   await inTx(venue, (tx) =>
     tx
@@ -86,7 +86,8 @@ it("refuses set-menu dishes on an eat-in bill with counter service", async () =>
       .set({ serviceMode: "ticket_then_pay" })
       .where(eq(workingOrders.id, bill.tabId)),
   );
-  await expect(save(bill, dessert())).rejects.toMatchObject({ code: "set_menu.not_seated" });
+  const draft = await save(bill, dessert());
+  expect(draft.lines).toMatchObject([{ menuItemId: daily.menuItemId, setMenuId: daily.menuId }]);
 });
 
 it("refuses a measured dish even when an existing copy lists it", async () => {

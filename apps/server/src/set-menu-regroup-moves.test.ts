@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { eq } from "drizzle-orm";
+import { eq, inArray } from "drizzle-orm";
 import { expect, it, vi } from "vitest";
 import { workingOrders } from "@waitron/db";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
@@ -697,10 +697,16 @@ it("copies a not-cheapest Special row for row when a printed bill is reopened (D
   });
 });
 
-it("refuses a placed dish to a counter order eaten here, and moves one charged a la carte (pin)", async () => {
+it("refuses a placed dish to a Counter takeaway order, and moves one charged a la carte (pin)", async () => {
   const source = await seated();
-  await send(source, ["Soup", "Hake", "Sea bass"]);
   const counter = await counterOrder(venue, "Burger");
+  await inTx(venue, (tx) =>
+    tx
+      .update(workingOrders)
+      .set({ dining: "takeaway" })
+      .where(inArray(workingOrders.id, [counter, source.tabId])),
+  );
+  await send(source, ["Soup", "Hake", "Sea bass"]);
   const lineNoOf = async (dish: SpecDish) =>
     (await specRows(spec, source.tabId)).find((row) => dishOf(row) === dish)!.lineNo;
 
@@ -708,7 +714,7 @@ it("refuses a placed dish to a counter order eaten here, and moves one charged a
     inTx(venue, async (tx) =>
       moveOrderLines(tx, venue.cfg, source.tabId, counter, [await lineNoOf("Hake")]),
     ),
-  ).rejects.toMatchObject({ code: "set_menu.not_seated" });
+  ).rejects.toMatchObject({ code: "set_menu.counter_takeaway" });
   expect(await grouping(source.tabId)).toEqual(DAILY_AND_SEA_BASS);
 
   await inTx(venue, async (tx) =>

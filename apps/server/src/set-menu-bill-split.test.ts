@@ -32,23 +32,24 @@ useVenueDb({
 
 const read = (billId: string) => inTx(fixture.venue, (tx) => readBillSetMenus(tx, billId));
 
-it("refuses to move an eat-in set-menu bill to the counter", async () => {
+it("keeps the priced set menu when moving an eat-in bill to the Counter", async () => {
   const { venue } = fixture;
   const source = await setMenuBill(fixture);
   const command = await commandFor(venue, source.partyId);
-  await expect(
-    inTx(venue, (tx) =>
-      moveBill(tx, venue.cfg, source.billId, { counter: { zoneId: null } }, command),
-    ),
-  ).rejects.toMatchObject({ code: "set_menu.bill_holds_set_menus" });
+  const before = await read(source.billId);
+  expect(before.setMenus).toHaveLength(1);
+  await inTx(venue, (tx) =>
+    moveBill(tx, venue.cfg, source.billId, { counter: { zoneId: null } }, command),
+  );
+  expect(await read(source.billId)).toEqual(before);
   const [bill] = await venue.db
     .select({ partyId: workingOrders.partyId })
     .from(workingOrders)
     .where(eq(workingOrders.id, source.billId));
-  expect(bill?.partyId).toBe(source.partyId);
+  expect(bill?.partyId).toBeNull();
 });
 
-it("refuses to leave a draft containing a set-menu dish at the eat-in counter", async () => {
+it("keeps the open set-menu draft when moving an eat-in bill to the Counter", async () => {
   const { venue, copy } = fixture;
   const seated = await seatWithNoAllergies(venue, await venue.table(crypto.randomUUID()));
   const draft = await saveSetMenuDraft(venue, seated, {
@@ -58,21 +59,24 @@ it("refuses to leave a draft containing a set-menu dish at the eat-in counter", 
     quantity: "1",
   });
   const command = await commandFor(venue, seated.partyId);
-  await expect(
-    inTx(venue, (tx) =>
-      moveBill(
-        tx,
-        venue.cfg,
-        seated.tabId,
-        { counter: { zoneId: null } },
-        { ...command, operatorId: draft.ownerId },
-      ),
+  await inTx(venue, (tx) =>
+    moveBill(
+      tx,
+      venue.cfg,
+      seated.tabId,
+      { counter: { zoneId: null } },
+      { ...command, operatorId: draft.ownerId },
     ),
-  ).rejects.toMatchObject({ code: "set_menu.not_seated" });
+  );
   expect(await inTx(venue, (tx) => readBillEditState(tx, seated.tabId))).toMatchObject({
     draftId: draft.id,
-    draftRevision: draft.revision,
+    draftRevision: draft.revision + 1,
   });
+  const [line] = await venue.db
+    .select({ menuItemId: orderDraftLines.menuItemId, setMenuId: orderDraftLines.setMenuId })
+    .from(orderDraftLines)
+    .where(eq(orderDraftLines.draftId, draft.id));
+  expect(line).toEqual({ menuItemId: copy.menuItemId, setMenuId: copy.menuId });
 });
 
 it("keeps the recorded menu and dish places when a whole bill moves to another table", async () => {

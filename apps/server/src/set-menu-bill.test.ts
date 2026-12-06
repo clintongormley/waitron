@@ -106,21 +106,21 @@ async function placeDish(id: string, lineNo: number) {
   });
 }
 
-it("admits a seated bill and refuses an eat-in counter order", async () => {
+it("admits a seated bill and a Counter eat-in order", async () => {
   const seated = await tableBill();
   const counter = await counterOrder(venue, "Burger");
   await inTx(venue, (tx) => refuseUnlessSetMenuBill(tx, seated));
-  await expect(inTx(venue, (tx) => refuseUnlessSetMenuBill(tx, counter))).rejects.toMatchObject({
-    code: "set_menu.not_seated",
-  });
+  await inTx(venue, (tx) => refuseUnlessSetMenuBill(tx, counter));
 });
 
-it("admits a takeaway counter order", async () => {
+it("refuses a takeaway Counter order", async () => {
   const id = await counterOrder(venue, "Burger");
   await inTx(venue, (tx) =>
     tx.update(workingOrders).set({ dining: "takeaway" }).where(eq(workingOrders.id, id)),
   );
-  await inTx(venue, (tx) => refuseUnlessSetMenuBill(tx, id));
+  await expect(inTx(venue, (tx) => refuseUnlessSetMenuBill(tx, id))).rejects.toMatchObject({
+    code: "set_menu.counter_takeaway",
+  });
 });
 
 it("reads the old copy and the copy a moved line brought with it", async () => {

@@ -125,7 +125,7 @@ describe("the counter's way of selling (A1522)", () => {
     expect(vi.mocked(api.recordSale).mock.calls[0]![8]).toBe("takeaway");
   });
 
-  it("Take away on a saved order switches it on the server and shows the way it now sells", async () => {
+  it("Take away on a saved order switches it on the server and shows the way it now sells without reading prices again", async () => {
     const { el, api, counter } = await counterApp({
       retrieveWorkingOrder: vi
         .fn()
@@ -139,31 +139,29 @@ describe("the counter's way of selling (A1522)", () => {
     await chooseWay(el, counter(), "Take away");
 
     expect(api.switchDining).toHaveBeenCalledExactlyOnceWith("wo-1", "takeaway", 2, null);
+    expect(api.retrieveWorkingOrder).toHaveBeenCalledTimes(1);
     expect(counter().store.dining).toBe("takeaway");
     expect(counter().store.revision).toBe(3);
     expect(segmented(counter())!.value).toBe("takeaway");
     expect(banner(el)).toBeNull();
   });
 
-  it("Take away on a saved order reads it again, so the set menus the server formed show", async () => {
-    const regrouped = { ...savedOrder("open", 3), dining: "takeaway" };
-    regrouped.lines = [{ ...regrouped.lines[0]!, quantity: "2.000" }];
-    const retrieveWorkingOrder = vi
-      .fn()
-      .mockResolvedValueOnce(savedOrder("open"))
-      .mockResolvedValue(regrouped);
-    const { el, counter } = await counterApp({ retrieveWorkingOrder });
+  it("keeps the saved basket's total and choice when Take away is refused for a set menu", async () => {
+    const retrieveWorkingOrder = vi.fn().mockResolvedValue(savedOrder("open"));
+    const { el, counter } = await counterApp({
+      retrieveWorkingOrder,
+      switchDining: vi.fn().mockRejectedValue({ code: "set_menu.counter_takeaway" }),
+    });
     emit(counter(), "retrieve-order", { id: "wo-1" });
     await flush(el);
-    expect(counter().store.total.toString()).toBe("1.80");
 
     await chooseWay(el, counter(), "Take away");
-    await flush(el);
 
-    expect(retrieveWorkingOrder).toHaveBeenCalledTimes(2);
-    expect(counter().store.total.toString()).toBe("3.60");
-    expect(counter().store.dining).toBe("takeaway");
-    expect(banner(el)).toBeNull();
+    expect(retrieveWorkingOrder).toHaveBeenCalledTimes(1);
+    expect(counter().store.total.toString()).toBe("1.80");
+    expect(counter().store.dining).toBe("eat_in");
+    expect(segmented(counter())!.value).toBe("eat_in");
+    expect(banner(el)?.textContent?.trim()).toBe("Set menus can't be taken away.");
   });
 
   it("Take away on a saved order with unsaved edits keeps the edits, reading nothing", async () => {

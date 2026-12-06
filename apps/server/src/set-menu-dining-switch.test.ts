@@ -109,53 +109,39 @@ async function switchTo(id: string, dining: Dining) {
   );
 }
 
-const A_LA_CARTE = () => [
-  { what: spec.productIds.Soup, role: null, total: 600 },
-  { what: spec.productIds.Hake, role: null, total: 1600 },
-];
-
 const DAILY = () => [
   { what: spec.productIds.Soup, role: "dish", total: 0 },
   { what: spec.productIds.Hake, role: "dish", total: 0 },
   { what: spec.daily.name, role: "set_menu", total: 1400 },
 ];
 
-it("groups an eat-in counter order's Soup and Hake into a Daily when it is switched to takeaway", async () => {
+it("refuses switching a Counter order with a priced set menu to takeaway, changing nothing", async () => {
   const id = await counterOrder("eat_in", "Soup", "Hake");
-  expect(await shape(id)).toEqual(A_LA_CARTE());
-  const { revision } = await order(id);
-
-  expect(await switchTo(id, "takeaway")).toBe(revision + 1);
-
-  expect(await order(id)).toEqual({ dining: "takeaway", revision: revision + 1 });
-  expect(await shape(id)).toEqual(DAILY());
-});
-
-it("refuses switching a takeaway counter order holding a set menu back to eat in, changing nothing", async () => {
-  const id = await counterOrder("takeaway", "Soup", "Hake");
   expect(await shape(id)).toEqual(DAILY());
   const before = await order(id);
 
-  await expect(switchTo(id, "eat_in")).rejects.toMatchObject({
-    code: "set_menu.bill_holds_set_menus",
+  await expect(switchTo(id, "takeaway")).rejects.toMatchObject({
+    code: "set_menu.counter_takeaway",
   });
 
   expect(await order(id)).toEqual(before);
   expect(await shape(id)).toEqual(DAILY());
 });
 
-it("switches a takeaway counter order whose dishes are a la carte back to eat in", async () => {
-  const id = await counterOrder("takeaway", "Soup");
+it("switches an eat-in Counter order whose dishes are a la carte to takeaway", async () => {
+  const id = await counterOrder("eat_in", "Soup");
   const { revision } = await order(id);
 
-  expect(await switchTo(id, "eat_in")).toBe(revision + 1);
+  expect(await switchTo(id, "takeaway")).toBe(revision + 1);
+  expect(await order(id)).toEqual({ dining: "takeaway", revision: revision + 1 });
 
   expect(await shape(id)).toEqual([{ what: spec.productIds.Soup, role: null, total: 600 }]);
 });
 
-it("groups an eat-in counter order's Soup and Hake into a Daily when it is seated at a table", async () => {
+it("keeps the priced Daily and its copies when an eat-in Counter order is seated", async () => {
   const id = await counterOrder("eat_in", "Soup", "Hake");
-  expect(await shape(id)).toEqual(A_LA_CARTE());
+  expect(await shape(id)).toEqual(DAILY());
+  const recorded = await recordedSetMenus(id);
   const tableId = await venue.table(randomUUID());
 
   await inTx(venue, (tx) =>
@@ -175,6 +161,7 @@ it("groups an eat-in counter order's Soup and Hake into a Daily when it is seate
   );
 
   expect(await shape(id)).toEqual(DAILY());
+  expect(await recordedSetMenus(id)).toEqual(recorded);
 });
 
 const SOUP_A_LA_CARTE = () => [{ what: spec.productIds.Soup, role: null, total: 600 }];

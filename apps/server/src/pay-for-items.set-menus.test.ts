@@ -636,17 +636,17 @@ describe("Pay for items prices chosen items as their own bill groups them", () =
     expect(await totalOf(bill.tabId)).toBe("2.00");
   });
 
-  it("prices and pays a dish of a Daily on a counter takeaway bill", async () => {
+  it("prices and pays a dish of a Daily on an eat-in Counter bill", async () => {
     const tabId = randomUUID();
     await parkOrder({ db: venue.db }, venue.cfg, {
       id: tabId,
-      zoneId: takeawayZoneId,
+      zoneId: venue.counter.zoneId,
       lines: [
         { menuItemId: ordinary.Soup, quantity: "1" },
         { menuItemId: ordinary.Sirloin, quantity: "1" },
       ],
       operatorId: venue.operator.personId,
-      dining: "takeaway",
+      dining: "eat_in",
     });
     const bill = { partyId: null, tabId };
     expect(await totalOf(tabId)).toBe("19.00");
@@ -663,7 +663,8 @@ describe("Pay for items prices chosen items as their own bill groups them", () =
     const tabId = randomUUID();
     await parkOrder({ db: venue.db }, venue.cfg, {
       id: tabId,
-      zoneId: venue.counter.zoneId,
+      zoneId: takeawayZoneId,
+      dining: "takeaway",
       lines: [
         { menuItemId: ordinary.Soup, quantity: "1" },
         { menuItemId: ordinary.Hake, quantity: "1" },
@@ -684,19 +685,19 @@ describe("Pay for items prices chosen items as their own bill groups them", () =
     const tabId = randomUUID();
     await parkOrder({ db: venue.db }, venue.cfg, {
       id: tabId,
-      zoneId: takeawayZoneId,
+      zoneId: venue.counter.zoneId,
       lines: [
         { menuItemId: ordinary.Soup, quantity: "1" },
         { menuItemId: ordinary.Hake, quantity: "1" },
         { menuItemId: ordinary.Soup, quantity: "1" },
       ],
       operatorId: venue.operator.personId,
-      dining: "takeaway",
+      dining: "eat_in",
     });
     await groupSpecBillByHand(spec, tabId, []);
     await venue.db
       .update(workingOrders)
-      .set({ dining: "eat_in" })
+      .set({ dining: "takeaway" })
       .where(eq(workingOrders.id, tabId));
     expect(await inTx(venue, (tx) => readGroupingCopies(tx, tabId))).not.toEqual([]);
     const bill = { partyId: null, tabId };

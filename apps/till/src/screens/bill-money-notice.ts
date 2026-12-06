@@ -163,19 +163,6 @@ function overpaidActions(notice: BillOrderTotals, excess: string, total: string)
   </div>`;
 }
 
-/** Where a Counter order went, with what its set menus there left it paid over, if anything. */
-export function movedToTableNotice(
-  table: string,
-  overpaid: string | undefined,
-  keepsTips: boolean,
-): string {
-  if (overpaid === undefined) return fill(t("counter.moved_to_table"), { table });
-  return fill(
-    t(keepsTips ? "counter.moved_to_table_overpaid" : "counter.moved_to_table_overpaid_give_back"),
-    { table, amount: formatMoney(decimal(overpaid), currentLocale()) },
-  );
-}
-
 /** Omit Go to bill when the overpaid bill is already on screen. */
 export function finishOverpaidRefusal(bill: PartyBill, go?: () => void): TemplateResult {
   const name = billNumberLabel(bill);

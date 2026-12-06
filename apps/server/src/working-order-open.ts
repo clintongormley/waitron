@@ -227,7 +227,6 @@ export async function createOpenOrder(
     ? {
         partyId: placement.partyId ?? null,
         dining,
-        serviceMode: (await VENUE_SERVICE.resolveZoneContext(tx, effectiveZoneId)).serviceMode,
       }
     : undefined;
   const pricedLines = await priceOrderLines(

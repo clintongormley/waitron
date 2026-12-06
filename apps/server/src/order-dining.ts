@@ -16,8 +16,6 @@ import {
   type CustomItemRate,
 } from "./custom-item.js";
 import { hasBillSetMenuLines, isSetMenuBillRow } from "./set-menu-bill.js";
-import { linkSetMenusForHeldDishes } from "./set-menu-links.js";
-import { regroupBills } from "./set-menu-regroup.js";
 import "./errors.js";
 
 /** `dining` from a request body; absent, null or unknown, `management.request_invalid` names it. */
@@ -98,10 +96,8 @@ export async function storedOrderDining(tx: Transaction, workingOrderId: string)
  * Switch an open order between eaten here and takeaway at `revision`, moving its revision on. The
  * choice is the one the till's read offers ({@link readOrderDinings}): the order's own department,
  * not its zone's current one, must leave the way to the till, and nothing may be sent or paid.
- * Taken away, an order that could not hold set menus before (eaten here at
- * the counter) records the set menus on sale that list its dishes and is grouped into the cheapest
- * set menus the search finds; eaten here at the counter, it may hold none. A request for the way the
- * order already has changes nothing, not even the revision, though rates sent with it are checked.
+ * An eat-in Counter order with a priced set menu cannot switch to takeaway. A request for the way
+ * the order already has changes nothing, not even the revision, though rates sent with it are checked.
  * Taken away, every custom line whose takeaway rate nobody chose needs one in `customItemRates`, or
  * the switch is refused `order.custom_item_rate_required` naming them; rates sent with a switch to
  * eaten here are refused.
@@ -120,7 +116,6 @@ export async function switchOrderDining(
     .select({
       status: workingOrders.status,
       partyId: workingOrders.partyId,
-      serviceMode: workingOrders.serviceMode,
       revision: workingOrders.revision,
       dining: workingOrders.dining,
     })
@@ -142,11 +137,10 @@ export async function switchOrderDining(
     throw new AppError("order.dining_fixed", { dining: order.dining });
   }
   if (
-    dining === "eat_in" &&
-    (order.partyId === null || order.serviceMode !== "table_tab") &&
+    !isSetMenuBillRow({ partyId: order.partyId, dining }) &&
     (await hasBillSetMenuLines(tx, workingOrderId))
   )
-    throw new AppError("set_menu.bill_holds_set_menus", {});
+    throw new AppError("set_menu.counter_takeaway", {});
   const locked = await orderDiningLocked(tx, workingOrderId);
   if (locked !== null) throw new AppError("order.dining_locked", { reason: locked });
   if (dining === "takeaway") {
@@ -159,10 +153,6 @@ export async function switchOrderDining(
     .update(workingOrders)
     .set({ dining, revision: revision + 1 })
     .where(eq(workingOrders.id, workingOrderId));
-  if (dining === "takeaway" && !isSetMenuBillRow(order)) {
-    await linkSetMenusForHeldDishes(tx, workingOrderId);
-    await regroupBills(tx, [workingOrderId]);
-  }
   await captureOrderEdit(
     tx,
     attendance,

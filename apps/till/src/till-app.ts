@@ -127,7 +127,7 @@ import {
   type Dining,
   type PendingDiscountView,
 } from "@waitron/shared";
-import { currentLocale, setLocale, t } from "./i18n/t.js";
+import { currentLocale, fill, setLocale, t } from "./i18n/t.js";
 import { codeMessage } from "./i18n/codes.js";
 import {
   SENT_DISH_SAVE_REFUSALS,
@@ -587,7 +587,6 @@ import "./widgets/payments-paused-dialog.js";
 import type { EquipmentCode } from "./state/equipment-nfc.js";
 import { isVersionRefusal } from "./state/menu-refresh.js";
 import { isOrderGone } from "./state/counter-copies-read.js";
-import { movedToTableNotice } from "./screens/bill-money-notice.js";
 import {
   billRefunding,
   chooseRefundPayment,
@@ -3126,12 +3125,7 @@ export class TillApp extends LitElement {
     presentLateSend: (prompt) => this.#presentLateSend(prompt),
     askDiscounts: (error, moving) => this.#billDiscounts.ask(error, moving),
     onTableRefusal: (error, live) => this.#onTableRefusal(error, live, seatingError),
-    sayMoved: (table, overpaid) => this.#sayMoved(table, overpaid),
-    printOwedReceipt: (orderId) => this.#printOwedReceipt(orderId),
-    showReceipt: (orderId, invoice) => {
-      this.result = invoice;
-      this.#showTicket(orderId, true, { surface: "counter", cashChange: null, keepsBasket: true });
-    },
+    sayMoved: (table) => this.#sayDone(fill(t("counter.moved_to_table"), { table })),
     refreshHeld: (message) => this.#refreshAfterWrite("held", message),
     resend: (write, signal, live) => this.#resend(write, signal, live),
   });
@@ -5889,10 +5883,18 @@ export class TillApp extends LitElement {
       screen.requestUpdate();
   }
 
-  /** An unsaved basket holds the way until its sale or save; a saved order is switched on the
-   * server, and read again when refused as no longer switchable or once taken away unedited. */
+  /** The box switches saved orders and stores the takeaway rates staff choose. */
   async #switchCounterDining(dining: Dining): Promise<void> {
     const store = this.#store;
+    if (
+      dining === "takeaway" &&
+      store.lines.some(
+        (line) => line.setMenuId !== undefined && line.workingOrderLineId === undefined,
+      )
+    ) {
+      this.errorKey = { code: "set_menu.counter_takeaway" };
+      return this.#redrawDining();
+    }
     if (!store.persisted) {
       store.setDining(dining);
       return;
@@ -5907,8 +5909,14 @@ export class TillApp extends LitElement {
     this.#diningSwitching = true;
     try {
       const edit = this.#counterExpectedEdit(id);
+      let choseRates = false;
       const switched = await customRates.switchAskingRates(
-        (...rates) => this.api.switchDining(id, dining, store.revision, edit, ...rates),
+        (rates) => {
+          choseRates = rates !== undefined;
+          return rates === undefined
+            ? this.api.switchDining(id, dining, store.revision, edit)
+            : this.api.switchDining(id, dining, store.revision, edit, rates);
+        },
         (lineIds) => customRates.basketRateQuestion(lineIds, store.lines, t("custom_item.title")),
         this.#rates.ask,
         current,
@@ -5918,7 +5926,7 @@ export class TillApp extends LitElement {
       if (switched === undefined) return this.#redrawDining();
       const { revision } = switched;
       store.adoptSwitchedDining(dining, revision);
-      if (dining === "takeaway" && !store.dirty) await this.#reloadCounterOrder(id, session);
+      if (choseRates && !store.dirty) await this.#reloadCounterOrder(id, session);
     } catch (error) {
       if (!current()) return;
       const code = (error as { code?: string } | undefined)?.code ?? "";
@@ -10373,11 +10381,6 @@ export class TillApp extends LitElement {
         this.floorReadFailed = true;
       }
     }
-  }
-
-  #sayMoved(table: string, overpaid?: string): void {
-    const keepsTips = this.tipsEnabled && this.permissions.includes("payment.take");
-    this.#sayDone(movedToTableNotice(table, overpaid, keepsTips));
   }
 
   #sayDone(words: string): void {

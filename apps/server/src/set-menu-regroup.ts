@@ -419,7 +419,6 @@ async function readOpenBill(
       status: workingOrders.status,
       dining: workingOrders.dining,
       partyId: workingOrders.partyId,
-      serviceMode: workingOrders.serviceMode,
       setMenusExact: workingOrders.setMenusExact,
     })
     .from(workingOrders)

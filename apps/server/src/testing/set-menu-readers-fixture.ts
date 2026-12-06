@@ -1,5 +1,5 @@
 import { and, eq } from "drizzle-orm";
-import { workingOrderLines, type Database } from "@waitron/db";
+import { workingOrderLines, workingOrders, type Database } from "@waitron/db";
 import { fireLines, unsentDishLines } from "../working-order-kitchen-fire.js";
 import { inTx, seatWithNoAllergies, setupPartyVenue } from "./party-venue.js";
 import { addPortionRound } from "./portion-bill.js";
@@ -15,11 +15,17 @@ export async function setupSetMenuReaders(db: Database) {
 
 export async function setMenuBill(
   { venue, copy }: Awaited<ReturnType<typeof setupSetMenuReaders>>,
-  { send = true }: { send?: boolean } = {},
+  { send = true, takeaway = false }: { send?: boolean; takeaway?: boolean } = {},
 ) {
   const tableId = await venue.table(crypto.randomUUID());
   const { tabId: billId, partyId } = await seatWithNoAllergies(venue, tableId);
   const { menuLineId, dishId } = await inTx(venue, async (tx) => {
+    if (takeaway) {
+      await tx
+        .update(workingOrders)
+        .set({ dining: "takeaway" })
+        .where(eq(workingOrders.id, billId));
+    }
     // Sent first: a send works out the bill's set menus, and would remove an empty one.
     const [{ lineId: dishId }] = await addPortionRound(tx, venue.cfg, billId, [
       { menuItemId: venue.item("Flan"), quantity: "1" },

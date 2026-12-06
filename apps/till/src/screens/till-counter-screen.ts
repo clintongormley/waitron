@@ -284,7 +284,7 @@ export class TillCounterScreen extends LitElement {
         ? this.menus.find((menu) => menu.id === this.selectedMenuId && menu.orderable)
         : shownMenu(this.menus, this.selectedMenuId);
     const copies =
-      this.stage === "order" && this.store.dining === "takeaway" && open
+      this.stage === "order" && this.store.dining === "eat_in" && open
         ? this.setMenuCopies
         : NO_ORDERING_COPIES;
     const hasMenuBox = this.#menusOn();

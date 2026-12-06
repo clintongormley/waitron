@@ -13,26 +13,19 @@ import type { Transaction } from "@waitron/db";
 import type { AllergyMoveRead, AllergyPatch } from "@waitron/module";
 import { AppError, isUuid, partyDisplayName } from "@waitron/shared";
 import { guardPathParty } from "./bill-actions.js";
-import { refuseBelowAdvances } from "./bill-advances.js";
-import { money } from "./bill-allocation.js";
-import { readBillExcess } from "./bill-payment-rows.js";
 import { enqueueMovedSlips } from "./kitchen-ticket-moves.js";
 import { readSentWork, type SentWork } from "./kitchen-ticket-paper.js";
 import { firedQuantity } from "./kitchen-ticket-state.js";
 import { moveBillDraftsToParty } from "./order-drafts.js";
 import { seatMergeMembers } from "./floor-today-merges.js";
 import { storedOrderDining } from "./order-dining.js";
-import { hasBillSetMenuLines, hasDraftSetMenuLines, isSetMenuBill } from "./set-menu-bill.js";
-import { linkSetMenusForHeldDishes } from "./set-menu-links.js";
-import { regroupBills } from "./set-menu-regroup.js";
+import { hasBillSetMenuLines, hasDraftSetMenuLines, isSetMenuBillRow } from "./set-menu-bill.js";
 import {
   readPartyBillIds,
   requireRelocatableBillEditors,
   relocateBillEditor,
 } from "./bill-editing.js";
 import type { BillEditExpected } from "./order-drafts.js";
-import { storedOrderTotal } from "./stored-order-lines.js";
-import type { TillSaleResult } from "./till-sale.js";
 import { VENUE_SERVICE } from "./modules.js";
 import { inheritKitchenNote } from "./order-kitchen-note.js";
 import {
@@ -60,7 +53,6 @@ import {
 } from "./parties.js";
 import type { OriginConfig, TradingContext } from "./trading-context.js";
 import { clearGroups, refuseHeldLeavingParty } from "./working-order-transfer.js";
-import { refusePaymentInFlight } from "./working-order-edit-state.js";
 import { lateUnsentDishes } from "./working-order-late-send.js";
 import {
   assertSendable,
@@ -98,15 +90,7 @@ export interface MoveBillOptions extends OtherPartyRead {
 export interface MoveBillResult {
   partyId: string | null;
   billId: string;
-  /** Present when seating a counter order issued its invoice. */
-  invoice?: TillSaleResult;
-  /** Present when seating a counter order changed its set menus and left it paid over its total: by
-   * how much. */
-  overpaid?: string;
 }
-
-/** Issues a bill whose set menus the move regrouped, if that left it fully paid. */
-export type IssueMovedBill = (billId: string) => Promise<TillSaleResult | null>;
 
 /** The intermediate bill carries the source's sent work for the MOVED slip. Both table notes stay
  * at their tables. */
@@ -168,7 +152,6 @@ export async function moveBill(
   to: MoveTarget,
   options: MoveBillOptions,
   attendance?: OrderAttendance,
-  issue?: IssueMovedBill,
   fromDishSplit?: BillFromDishSplit,
 ): Promise<MoveBillResult> {
   if ((options.submissionId === undefined) !== (options.allergy === undefined))
@@ -191,11 +174,11 @@ export async function moveBill(
       command.submissionId,
       "bill.move.allergy",
       { billId, to, ...command, zoneConfirmation: undefined },
-      () => moveBillOnce(tx, cfg, billId, to, command, attendance, issue, fromDishSplit),
+      () => moveBillOnce(tx, cfg, billId, to, command, attendance, fromDishSplit),
       cfg.madeHereSink,
     );
   }
-  return moveBillOnce(tx, cfg, billId, to, options, attendance, issue, fromDishSplit);
+  return moveBillOnce(tx, cfg, billId, to, options, attendance, fromDishSplit);
 }
 
 async function moveBillOnce(
@@ -205,7 +188,6 @@ async function moveBillOnce(
   to: MoveTarget,
   options: MoveBillOptions,
   attendance?: OrderAttendance,
-  issue?: IssueMovedBill,
   fromDishSplit?: BillFromDishSplit,
 ): Promise<MoveBillResult> {
   const path = await guardPathParty(tx, billId, options);
@@ -221,12 +203,13 @@ async function moveBillOnce(
   ];
   await requireRelocatableBillEditors(tx, affected, options.operatorId, options.expectedEdits);
   const expectedEdit = options.expectedEdits.find((e) => e.billId === billId)!;
-  if (destination.kind === "counter" && (await storedOrderDining(tx, billId)) !== "takeaway") {
-    if (await hasBillSetMenuLines(tx, billId))
-      throw new AppError("set_menu.bill_holds_set_menus", {});
-    if (expectedEdit.draftId !== null && (await hasDraftSetMenuLines(tx, expectedEdit.draftId)))
-      throw new AppError("set_menu.not_seated", {});
-  }
+  if (
+    destination.kind === "counter" &&
+    !isSetMenuBillRow({ partyId: null, dining: await storedOrderDining(tx, billId) }) &&
+    ((await hasBillSetMenuLines(tx, billId)) ||
+      (expectedEdit.draftId !== null && (await hasDraftSetMenuLines(tx, expectedEdit.draftId))))
+  )
+    throw new AppError("set_menu.counter_takeaway", {});
   const zoneId = destination.kind === "party" ? await partyZone(tx, destination.partyId) : null;
   const open = path.status === "open";
   const activity =
@@ -238,8 +221,6 @@ async function moveBillOnce(
         };
 
   const source = path.partyId === null ? null : await readSourceParty(tx, path.partyId);
-  // A counter order that could hold set menus recorded those on sale as each dish was ordered.
-  const linksOnSeating = source === null && !(await isSetMenuBill(tx, billId));
   const noteScope = path.partyId === null ? { workingOrderId: billId } : { partyId: path.partyId };
   let firers: ReadonlyMap<string, Firer> = new Map();
   let heldLineIds: string[] = [];
@@ -359,26 +340,12 @@ async function moveBillOnce(
     result = { partyId, billId };
   }
 
-  let regrouped = false;
   if (source !== null) await ensureFamilyBill(tx, cfg, source.id);
-  else if (linksOnSeating) {
-    await linkSetMenusForHeldDishes(tx, billId);
-    regrouped = (await regroupBills(tx, [billId])).has(billId);
-    if (regrouped) {
-      await refusePaymentInFlight(tx, [billId]);
-      // The bill may be left holding more than it comes to, as Pay for items leaves its source.
-      await refuseBelowAdvances(tx, billId, () => storedOrderTotal(tx, billId));
-    }
-  }
   await VENUE_SERVICE.withdrawPendingDepartmentTransfers(tx, [billId]);
 
   await printHoldTickets(tx, cfg, held);
   await enqueueMovedSlips(tx, cfg, before, result.billId);
-  if (!regrouped) return result;
-  const invoice = await issue?.(billId);
-  if (invoice != null) return { ...result, invoice };
-  const { excess } = await readBillExcess(tx, billId);
-  return excess === undefined ? result : { ...result, overpaid: money(excess) };
+  return result;
 }
 
 /**
@@ -562,8 +529,7 @@ async function counterLabel(tx: Transaction, party: SourceParty): Promise<string
 
 /**
  * One more write on an open or presented bill, without `bumpRevision`'s refusal of money in flight:
- * a card at the reader completes on the bill wherever it now is. A seating that regroups the bill's
- * set menus refuses that money itself (`moveBillOnce`).
+ * a card at the reader completes on the bill wherever it now is.
  */
 const movedRevision = sql`${workingOrders.revision} + 1`;
 

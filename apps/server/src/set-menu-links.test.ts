@@ -36,7 +36,6 @@ import { moveDishes } from "./testing/bill-action-fixture.js";
 import {
   billRow,
   commandFor,
-  counterOrder,
   inTx,
   OPERATOR,
   order,
@@ -53,7 +52,7 @@ import { addExtraList } from "./testing/working-order.test-support.js";
 let fixture: Awaited<ReturnType<typeof setupSetMenuReaders>>;
 let special: typeof fixture.copy;
 let coffee: { offerId: string; large: string; small: string; setMenuId: string };
-let takeaway: { zoneId: string; flanItem: string; burgerItem: string };
+let counterOffers: { zoneId: string; flanItem: string; burgerItem: string };
 
 useVenueDb({
   migrations: migrationOptionsFor(manifestSets(), null),
@@ -116,10 +115,10 @@ useVenueDb({
       await publishWorkingMenu(tx, copy.fullMenuId);
       return { offerId: offer.id, large: large!.id, small: small!.id, setMenuId };
     });
-    takeaway = await inTx(venue, async (tx) => {
-      const shop = await createDepartment(tx, { name: "Takeaway shop", orderStart: "counter" });
-      await setDepartmentSalePolicyField(tx, shop.id, "dining", "takeaway");
-      const zone = await createServiceZone(tx, { name: "Takeaway shop", departmentId: shop.id });
+    counterOffers = await inTx(venue, async (tx) => {
+      const shop = await createDepartment(tx, { name: "Counter shop", orderStart: "counter" });
+      await setDepartmentSalePolicyField(tx, shop.id, "dining", "till_choice");
+      const zone = await createServiceZone(tx, { name: "Counter shop", departmentId: shop.id });
       const offers = await offerProducts(tx, { zone: { zoneId: zone.id } });
       return {
         zoneId: offers.zoneId,
@@ -212,9 +211,9 @@ it("links nothing for a dish on no set menu", async () => {
   expect(await links(tabId)).toEqual([]);
 });
 
-it("links nothing on a counter order eaten in, and still takes the dish", async () => {
+it("links nothing on a takeaway Counter order, and still takes the dish", async () => {
   const { venue } = fixture;
-  const id = await counterOrder(venue, "Flan");
+  const id = await parkCounter(counterOffers.flanItem, "takeaway");
   expect(await links(id)).toEqual([]);
   const lines = await venue.db
     .select({ name: workingOrderLines.name })
@@ -237,18 +236,18 @@ it("links the set menus of a dish tapped in an a la carte folder", async () => {
   );
 });
 
-it("links the set menus of the dishes a takeaway order is created with", async () => {
+it("links the set menus of the dishes an eat-in Counter order is created with", async () => {
   const { venue, copy } = fixture;
   const versionId = await currentVersion();
   const id = randomUUID();
   await parkOrder({ db: venue.db }, venue.cfg, {
     id,
-    zoneId: takeaway.zoneId,
-    lines: [{ menuItemId: takeaway.flanItem, quantity: "1" }],
+    zoneId: counterOffers.zoneId,
+    lines: [{ menuItemId: counterOffers.flanItem, quantity: "1" }],
     operatorId: OPERATOR,
-    dining: "takeaway",
+    dining: "eat_in",
   });
-  expect((await billRow(venue, id)).dining).toBe("takeaway");
+  expect((await billRow(venue, id)).dining).toBe("eat_in");
   expect(byMenu(await links(id))).toEqual({
     [copy.menuId]: versionId,
     [special.menuId]: versionId,
@@ -276,31 +275,15 @@ it("brings the source's recorded set menus with a dish moved to a bill without l
   expect(byMenu(await links(target))).toEqual(recorded);
 });
 
-it("brings no set menus with a dish moved off a takeaway order switched to eaten in", async () => {
+it("brings no set menus with a dish moved off an eat-in order switched to takeaway", async () => {
   const { venue, copy } = fixture;
-  const choice = await inTx(venue, async (tx) => {
-    const shop = await createDepartment(tx, { name: "Choice shop", orderStart: "counter" });
-    await setDepartmentSalePolicyField(tx, shop.id, "dining", "till_choice");
-    const zone = await createServiceZone(tx, { name: "Choice shop", departmentId: shop.id });
-    return offerProducts(tx, { zone: { zoneId: zone.id } });
-  });
-  const id = randomUUID();
-  await parkOrder({ db: venue.db }, venue.cfg, {
-    id,
-    zoneId: choice.zoneId,
-    lines: [
-      { menuItemId: choice.offerFor(copy.productId), quantity: "1" },
-      { menuItemId: choice.offerFor(venue.productId("Burger")), quantity: "1" },
-    ],
-    operatorId: OPERATOR,
-    dining: "takeaway",
-  });
+  const id = await parkCounter(counterOffers.flanItem);
   expect((await links(id)).map(({ menuId }) => menuId).sort()).toEqual(
     [copy.menuId, special.menuId].sort(),
   );
   const { revision } = await billRow(venue, id);
   await inTx(venue, (tx) =>
-    switchOrderDining(tx, id, "eat_in", revision, { operatorId: OPERATOR, expectedEdit: null }),
+    switchOrderDining(tx, id, "takeaway", revision, { operatorId: OPERATOR, expectedEdit: null }),
   );
   const [dish] = await venue.db
     .select({ id: workingOrderLines.id })
@@ -319,19 +302,19 @@ it("brings no set menus with a dish moved off a takeaway order switched to eaten
     .from(workingOrderLines)
     .where(eq(workingOrderLines.workingOrderId, billId));
   expect(moved).toEqual([{ id: dish!.id }]);
-  expect((await billRow(venue, billId)).dining).toBe("eat_in");
+  expect((await billRow(venue, billId)).dining).toBe("takeaway");
   expect(await links(billId)).toEqual([]);
 });
 
-async function parkTakeaway(...menuItemIds: string[]) {
+async function parkCounter(menuItemId: string, dining: "eat_in" | "takeaway" = "eat_in") {
   const { venue } = fixture;
   const id = randomUUID();
   await parkOrder({ db: venue.db }, venue.cfg, {
     id,
-    zoneId: takeaway.zoneId,
-    lines: menuItemIds.map((menuItemId) => ({ menuItemId, quantity: "1" })),
+    zoneId: counterOffers.zoneId,
+    lines: [{ menuItemId, quantity: "1" }],
     operatorId: OPERATOR,
-    dining: "takeaway",
+    dining,
   });
   return id;
 }
@@ -364,11 +347,11 @@ async function saveAgain(
 it("links the set menus of a dish added when a parked order is saved again", async () => {
   const { copy } = fixture;
   const versionId = await currentVersion();
-  const id = await parkTakeaway(takeaway.burgerItem);
+  const id = await parkCounter(counterOffers.burgerItem);
   expect(await links(id)).toEqual([]);
   await saveAgain(id, [
-    { menuItemId: takeaway.burgerItem, quantity: "1" },
-    { menuItemId: takeaway.flanItem, quantity: "1" },
+    { menuItemId: counterOffers.burgerItem, quantity: "1" },
+    { menuItemId: counterOffers.flanItem, quantity: "1" },
   ]);
   expect(byMenu(await links(id))).toEqual({
     [copy.menuId]: versionId,
@@ -378,18 +361,18 @@ it("links the set menus of a dish added when a parked order is saved again", asy
 
 it("links nothing when a parked order is saved again unchanged", async () => {
   const { venue } = fixture;
-  const id = await parkTakeaway(takeaway.flanItem);
+  const id = await parkCounter(counterOffers.flanItem);
   await venue.db.delete(billSetMenuCopies).where(eq(billSetMenuCopies.workingOrderId, id));
-  await saveAgain(id, [{ menuItemId: takeaway.flanItem, quantity: "1" }]);
+  await saveAgain(id, [{ menuItemId: counterOffers.flanItem, quantity: "1" }]);
   expect(await links(id)).toEqual([]);
 });
 
 it("links the set menus of a dish whose quantity a saved-again parked order raises", async () => {
   const { venue, copy } = fixture;
   const versionId = await currentVersion();
-  const id = await parkTakeaway(takeaway.flanItem);
+  const id = await parkCounter(counterOffers.flanItem);
   await venue.db.delete(billSetMenuCopies).where(eq(billSetMenuCopies.workingOrderId, id));
-  await saveAgain(id, [{ menuItemId: takeaway.flanItem, quantity: "2" }]);
+  await saveAgain(id, [{ menuItemId: counterOffers.flanItem, quantity: "2" }]);
   const dishes = await venue.db
     .select({ id: workingOrderLines.id })
     .from(workingOrderLines)
@@ -406,13 +389,13 @@ it("links nothing when a saved-again parked order lowers a dish's quantity", asy
   const id = randomUUID();
   await parkOrder({ db: venue.db }, venue.cfg, {
     id,
-    zoneId: takeaway.zoneId,
-    lines: [{ menuItemId: takeaway.flanItem, quantity: "2" }],
+    zoneId: counterOffers.zoneId,
+    lines: [{ menuItemId: counterOffers.flanItem, quantity: "2" }],
     operatorId: OPERATOR,
-    dining: "takeaway",
+    dining: "eat_in",
   });
   await venue.db.delete(billSetMenuCopies).where(eq(billSetMenuCopies.workingOrderId, id));
-  await saveAgain(id, [{ menuItemId: takeaway.flanItem, quantity: "1" }]);
+  await saveAgain(id, [{ menuItemId: counterOffers.flanItem, quantity: "1" }]);
   const dishes = await venue.db
     .select({ id: workingOrderLines.id })
     .from(workingOrderLines)
@@ -425,11 +408,11 @@ it("links nothing when a saved-again parked order adds an extra to a dish it hol
   const { venue } = fixture;
   const cream = await inTx(venue, (tx) => addExtraList(tx, venue.productId("Flan"), "Cream"));
   await currentVersion();
-  const id = await parkTakeaway(takeaway.flanItem);
+  const id = await parkCounter(counterOffers.flanItem);
   await venue.db.delete(billSetMenuCopies).where(eq(billSetMenuCopies.workingOrderId, id));
   await saveAgain(id, [
     {
-      menuItemId: takeaway.flanItem,
+      menuItemId: counterOffers.flanItem,
       quantity: "1",
       extras: [{ listId: cream.listId, picks: [{ productId: cream.productId, quantity: 1 }] }],
     },

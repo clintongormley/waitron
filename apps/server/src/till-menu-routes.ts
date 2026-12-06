@@ -293,7 +293,6 @@ export function mountTillMenuRoutes(app: Hono, deps: TillApiDeps, log: Logger): 
             ? {
                 partyId: null,
                 dining: await VENUE_SERVICE.resolveOrderDining(tx, zoneId, requestedDining),
-                serviceMode: mode,
               }
             : undefined;
         const priced =

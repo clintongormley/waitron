@@ -56,7 +56,6 @@ export async function isSetMenuBill(tx: Transaction, workingOrderId: string): Pr
     .select({
       partyId: workingOrders.partyId,
       dining: workingOrders.dining,
-      serviceMode: workingOrders.serviceMode,
     })
     .from(workingOrders)
     .where(eq(workingOrders.id, workingOrderId));
@@ -65,22 +64,20 @@ export async function isSetMenuBill(tx: Transaction, workingOrderId: string): Pr
 
 /** {@link isSetMenuBill} for a bill row already read. */
 export function isSetMenuBillRow(
-  order: Pick<typeof workingOrders.$inferSelect, "partyId" | "dining" | "serviceMode">,
+  order: Pick<typeof workingOrders.$inferSelect, "partyId" | "dining">,
 ): boolean {
-  return (
-    order.dining === "takeaway" || (order.partyId !== null && order.serviceMode === "table_tab")
-  );
+  return order.dining === "eat_in" || order.partyId !== null;
 }
 
 /** `unwritten`: the bill's row when this transaction has not written it yet. */
 export async function refuseUnlessSetMenuBill(
   tx: Transaction,
   workingOrderId: string,
-  unwritten?: Pick<typeof workingOrders.$inferSelect, "partyId" | "dining" | "serviceMode">,
+  unwritten?: Pick<typeof workingOrders.$inferSelect, "partyId" | "dining">,
 ): Promise<void> {
   const holds =
     unwritten === undefined ? await isSetMenuBill(tx, workingOrderId) : isSetMenuBillRow(unwritten);
-  if (!holds) throw new AppError("set_menu.not_seated", {});
+  if (!holds) throw new AppError("set_menu.counter_takeaway", {});
 }
 
 /** Every (set menu, version) the bill records: a moved set menu can bring a second version (D26). */

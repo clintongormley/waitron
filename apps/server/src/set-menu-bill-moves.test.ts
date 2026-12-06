@@ -1,6 +1,6 @@
 import { eq } from "drizzle-orm";
 import { expect, it } from "vitest";
-import { billSetMenuCopies, ticketItems, workingOrderLines } from "@waitron/db";
+import { billSetMenuCopies, ticketItems, workingOrderLines, workingOrders } from "@waitron/db";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { updateMenuDetails } from "@waitron/menu";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
@@ -208,13 +208,16 @@ it("merges a menu with its places and brings across missing recorded copies", as
   expect(await copies(source.target)).toHaveLength(2);
 });
 
-it("refuses to move set-menu lines into an eat-in counter bill", async () => {
-  const source = await bills();
+it("refuses to move set-menu lines into a takeaway Counter bill", async () => {
   const { venue } = fixture;
+  const source = await setMenuBill(fixture, { takeaway: true });
   const counter = await counterOrder(venue, "Burger");
+  await inTx(venue, (tx) =>
+    tx.update(workingOrders).set({ dining: "takeaway" }).where(eq(workingOrders.id, counter)),
+  );
   await expect(
     inTx(venue, (tx) => moveOrderLines(tx, venue.cfg, source.billId, counter, undefined)),
-  ).rejects.toMatchObject({ code: "set_menu.not_seated" });
+  ).rejects.toMatchObject({ code: "set_menu.counter_takeaway" });
   expect(await lines(source.billId)).toHaveLength(2);
   expect(await lines(counter)).toHaveLength(1);
 });
