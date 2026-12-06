@@ -1,4 +1,4 @@
-import { page } from "vitest/browser";
+import { page, userEvent } from "vitest/browser";
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi, type Mock } from "vitest";
 import { html } from "lit";
 import type { CardProviderPanel } from "@waitron/dashboard-kit";
@@ -24,6 +24,8 @@ import { decodeQrImage } from "../testing/decode-qr.js";
 import type { EquipmentQrLabel } from "../widgets/equipment-qr-label.js";
 
 beforeEach(() => setLocale("en"));
+// The readers table draws phone rows at 48 rem wide or less; the browser opens narrower than that.
+beforeEach(() => page.viewport(1280, 900));
 beforeEach(() => {
   localStorage.removeItem("waitron.payments.readers.table:columns");
   sessionStorage.removeItem("waitron.payments.readers.table");
@@ -3247,5 +3249,138 @@ describe("the readers list while it loads and when it cannot load", () => {
       .filter((button) => button.getAttribute("variant") === "danger")
       .map((button) => button.getAttribute("data-test"));
     expect(red).toEqual(["delete-r-1"]);
+  });
+});
+
+describe("the card readers on a phone", () => {
+  const now = new Date();
+  const yesterdayNoon = new Date(now.getFullYear(), now.getMonth(), now.getDate() - 1, 12);
+  const PHONE_READERS: ReaderRow[] = [
+    {
+      ...READERS[0]!,
+      id: "bar",
+      name: "Bar Solo",
+      usedBy: [
+        { name: "Waiter 2", fromProfile: false },
+        { name: "Deli till", fromProfile: true },
+      ],
+    },
+    { ...READERS[0]!, id: "counter", name: "Counter reader", usedBy: [] },
+    { ...READERS[0]!, id: "old", name: "Old Solo", active: false, canEnable: false, usedBy: [] },
+  ];
+  const STATUSES: Record<string, ReaderStatusView> = {
+    bar: {
+      printsOwnSlipAutomatically: false,
+      online: true,
+      batteryPercent: 82,
+      lastSeenAt: yesterdayNoon.toISOString(),
+    },
+    counter: {
+      printsOwnSlipAutomatically: false,
+      online: false,
+      unreachable: true,
+      lastSeenAt: new Date(now.getTime() - 20_000).toISOString(),
+    },
+  };
+
+  async function mountAt(width: string) {
+    const mounted = await mount(
+      stubApi({
+        listReaders: vi.fn().mockResolvedValue(PHONE_READERS),
+        readerStatus: vi.fn((id: string) => Promise.resolve(STATUSES[id])),
+      }),
+    );
+    mounted.el.style.width = width;
+    if (width === "390px") await vi.waitFor(() => expect(headers(mounted.el)).toHaveLength(2));
+    return mounted;
+  }
+
+  const row = (el: PaymentsScreen, id: string) => qCell(el, `tbody tr[data-row-key="${id}"]`)!;
+  const part = (el: PaymentsScreen, id: string, name: string) =>
+    row(el, id).querySelector<HTMLElement>(`[part~="phone-row-${name}"]`)!;
+  // The words a person reads, a relative time's included, though they sit in its shadow root.
+  const read = (node: Node): string =>
+    node instanceof Element && node.localName === "wt-relative-time"
+      ? node.shadowRoot!.querySelector("time")!.textContent!.trim()
+      : node.nodeType === Node.TEXT_NODE
+        ? node.textContent!
+        : [...node.childNodes].map(read).join("");
+  const words = (node: Node) => read(node).replace(/\s+/g, " ").trim();
+
+  it("draws a summary and the row menu at 390 px wide, and the six columns above 48 rem", async () => {
+    const { el } = await mountAt("390px");
+    await vi.waitFor(() => expect(headers(el)).toEqual(["Card reader", "Actions"]));
+    expect(el.hasAttribute("phone-rows")).toBe(true);
+    expect(qCell(el, "[data-test=reader-status-bar]")).toBeNull();
+    el.style.width = "50rem";
+    await vi.waitFor(() =>
+      expect(headers(el)).toEqual(["Name", "Status", "Battery", "Used by", "Last seen", "Actions"]),
+    );
+    expect(part(el, "bar", "title")).toBeNull();
+  });
+
+  it("sums up a reader with a battery and a profile's device, one used by nothing and one never seen", async () => {
+    const { el } = await mountAt("390px");
+    await vi.waitFor(() => expect(row(el, "bar").querySelector("wt-relative-time")).not.toBeNull());
+    await vi.waitFor(() =>
+      expect(row(el, "counter").querySelector("wt-relative-time")).not.toBeNull(),
+    );
+    expect(words(part(el, "bar", "title"))).toBe("Bar Solo");
+    expect(words(part(el, "bar", "end"))).toBe("Online · 82%");
+    expect(part(el, "bar", "end").querySelector("dashboard-status-dot")!.getAttribute("tone")).toBe(
+      "success",
+    );
+    expect(words(part(el, "bar", "detail"))).toBe("Seen yesterday · Waiter 2, Deli till");
+    const time = part(el, "bar", "detail").querySelector("wt-relative-time")!;
+    expect(time.hasAttribute("day-only")).toBe(true);
+    expect(time.getAttribute("datetime")).toBe(yesterdayNoon.toISOString());
+    const marks = [...part(el, "bar", "detail").querySelectorAll("dashboard-inherited-mark")];
+    expect(marks.map((mark) => mark.textContent)).toEqual(["Deli till"]);
+
+    expect(words(part(el, "counter", "end"))).toBe("Unknown");
+    expect(
+      part(el, "counter", "end").querySelector("dashboard-status-dot")!.getAttribute("tone"),
+    ).toBe("hollow");
+    expect(words(part(el, "counter", "detail"))).toBe("Seen now · not used");
+
+    expect(words(part(el, "old", "end"))).toBe("Unpaired");
+    expect(words(part(el, "old", "detail"))).toBe("not used");
+    expect(q(el, "[data-test=readers-section] [data-test=inherited-note]")).not.toBeNull();
+  });
+
+  it("writes the summary in Spanish", async () => {
+    setLocale("es-ES");
+    const { el } = await mountAt("390px");
+    await vi.waitFor(() => expect(row(el, "bar").querySelector("wt-relative-time")).not.toBeNull());
+    expect(headers(el)).toEqual(["Lector de tarjetas", "Acciones"]);
+    expect(words(part(el, "bar", "detail"))).toBe("Visto ayer · Waiter 2, Deli till");
+    expect(words(part(el, "old", "detail"))).toBe("sin usar");
+  });
+
+  it("opens a reader's editor from a tap on its row", async () => {
+    const { el } = await mountAt("390px");
+    await vi.waitFor(() => expect(part(el, "bar", "title")).not.toBeNull());
+    const { click } = await rowBlankSpot(part(el, "bar", "detail").closest("td")!, (box) => ({
+      x: box.width - 6,
+      y: box.height - 4,
+    }));
+    await click();
+    await flush(el);
+    expect(el.shadowRoot!.querySelectorAll("[data-test=reader-editor]")).toHaveLength(1);
+    expect(q(el, "[data-test=edit-reader-name]")).not.toBeNull();
+  });
+
+  it("opens the row menu from its ⋮ without opening the editor", async () => {
+    const { el } = await mountAt("390px");
+    await vi.waitFor(() => expect(part(el, "bar", "title")).not.toBeNull());
+    const menu = row(el, "bar").querySelector("wt-row-actions")!;
+    await userEvent.click(menu.shadowRoot!.querySelector("button")!);
+    await flush(el);
+    expect(menu.shadowRoot!.querySelector("button")!.getAttribute("aria-expanded")).toBe("true");
+    expect(q(el, "[data-test=reader-editor]")).toBeNull();
+    qCell(el, "[data-test=details-bar]")!.click();
+    await flush(el);
+    expect(el.shadowRoot!.querySelectorAll("[data-test=reader-details]")).toHaveLength(1);
+    expect(q(el, "[data-test=reader-editor]")).toBeNull();
   });
 });

@@ -74,6 +74,7 @@ import "./other-card-machines-panel.js";
 import "./payments-settings-panel.js";
 import type { ReaderStatusKey } from "../widgets/reader-status.js";
 import {
+  PhoneRows,
   readerListColumns,
   readerListStyles,
   usesInheritedMark,
@@ -435,6 +436,7 @@ export class PaymentsScreen extends LitElement {
   #linkedReader: string | null = null;
   #addressReader: string | null = null;
   #requestedEdit?: { reader: ReaderRow; opener?: HTMLElement };
+  readonly #phone = new PhoneRows(this);
   readonly #url = new UrlStateController(this, () => this.#restoreReaderAddress(), dashboardPath);
   readonly #readerHistory = new DialogEntryHistory(this.#url, "reader");
 
@@ -2329,6 +2331,7 @@ export class PaymentsScreen extends LitElement {
   #readerColumns(tools: boolean): DataTableColumn<ReaderRow>[] {
     return readerListColumns({
       tools,
+      phone: this.#phone.narrow,
       readers: this.readers ?? [],
       showProvider:
         (this.providers?.filter((provider) => provider.state === "connected").length ?? 0) > 1,

@@ -1,5 +1,6 @@
 import { html } from "lit";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { page } from "vitest/browser";
 import { LiveData, registerCatalogue } from "@waitron/dashboard-kit";
 import type { DeleteImpact } from "@waitron/shared";
 import type { DashboardApi } from "../api/client.js";
@@ -173,6 +174,8 @@ function headingFocused(el: PaymentsScreen): boolean {
   return q(el, "h1") === focused();
 }
 
+// The readers table draws phone rows at 48 rem wide or less; the browser opens narrower than that.
+beforeEach(() => page.viewport(1280, 900));
 beforeEach(() => {
   setLocale("en");
   history.replaceState(null, "", "/payments/view/readers");

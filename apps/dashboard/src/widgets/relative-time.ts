@@ -13,12 +13,14 @@ export function relativeTime(
     deadline = false,
     calendar = false,
     dayOnly = false,
+    midSentence = false,
     now = browserNow,
     timeZone = "",
   }: {
     deadline?: boolean;
     calendar?: boolean;
     dayOnly?: boolean;
+    midSentence?: boolean;
     now?: () => Date;
     timeZone?: string;
   } = {},
@@ -31,6 +33,7 @@ export function relativeTime(
       ?future=${deadline}
       ?calendar=${calendar}
       ?day-only=${dayOnly}
+      ?mid-sentence=${midSentence}
       .now=${now}
     ></wt-relative-time
     >${after}`;

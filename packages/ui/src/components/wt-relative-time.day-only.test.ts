@@ -16,10 +16,10 @@ const DAY = 24 * HOUR;
 
 async function dayOnly(
   elapsed: number,
-  { locale = "en-GB", timeZone = "UTC", datetime = AT } = {},
+  { locale = "en-GB", timeZone = "UTC", datetime = AT, more = "" } = {},
 ): Promise<WtRelativeTime> {
   const el = (await mount(
-    `<wt-relative-time datetime="${datetime}" locale="${locale}" time-zone="${timeZone}" day-only></wt-relative-time>`,
+    `<wt-relative-time datetime="${datetime}" locale="${locale}" time-zone="${timeZone}" day-only ${more}></wt-relative-time>`,
   )) as WtRelativeTime;
   el.now = () => new Date(Date.parse(datetime) + elapsed);
   await el.updateComplete;
@@ -49,6 +49,19 @@ describe("day-only", () => {
       expect(words(await dayOnly(elapsed, { locale: "ca-ES" }))).toBe(catalan);
     },
   );
+
+  test.each([
+    ["at once", 0, "en-GB", "now"],
+    ["the next day", 12 * HOUR + 11 * MINUTE, "en-GB", "yesterday"],
+    ["the next day", 12 * HOUR + 11 * MINUTE, "es-ES", "ayer"],
+    ["the next day", 12 * HOUR + 11 * MINUTE, "ca-ES", "ahir"],
+    ["at once", 0, "es-ES", "ahora"],
+    ["25 minutes", 25 * MINUTE, "en-GB", "25 min ago"],
+    ["six days", 6 * DAY, "en-GB", "5 Oct"],
+    ["six days", 6 * DAY, "en-US", "Oct 5"],
+  ])("mid-sentence, %s on (%i ms) in %s reads %s", async (_, elapsed, locale, expected) => {
+    expect(words(await dayOnly(elapsed, { locale, more: "mid-sentence" }))).toBe(expected);
+  });
 
   test("names yesterday at 23:59 as Yesterday, not as minutes ago", async () => {
     const el = await dayOnly(2 * MINUTE, { datetime: "2026-10-05T23:59:00.000Z" });

@@ -476,7 +476,8 @@ _Formerly the kitchen entries in the opening part of the old Track A (before A1)
   phone, and fields follow what the profile supports. Update the devices guide and print-agent
   wording. The Devices list reuses what A1854 Part 2 built for Card readers:
   `apps/dashboard/src/widgets/table-tools.ts` (tools only past eight rows), `inherited-mark.ts`
-  (the inherit mark and note) and `wt-relative-time`'s `day-only` Last seen. Lane D;
+  (the inherit mark and note), `wt-relative-time`'s `day-only` Last seen and `phone-row.ts` (rows
+  on a phone). Lane D;
   [spec](superpowers/specs/2026-12-04-a1851-devices-and-pairing-design.md).
 
 - **Till and handheld redesign, passes 1 and 2: the floor, the order, the menu and payment
@@ -689,8 +690,8 @@ See [device equipment defaults](backlog/till.md#device-equipment-defaults-w100-1
   Unpair and Delete, owner, 2026-12-05) and 1c (Details with one shared status dot) and 2a (the
   list's title row, columns and Used by) and Other card machines in its own box and 3 (the first
   visit's Connect your card provider first box) and 4a (the add list and the pair dialog) and 4b
-  (the "paired" step) and 5a (the edit dialog's Used by). Still
-  open: phone rows (Part 2's last task; a phone row keeps its ⋮ menu, owner, 2026-12-06), Part 5b
+  (the "paired" step) and 5a (the edit dialog's Used by) and phone rows (a phone row keeps its ⋮
+  menu, owner, 2026-12-06). Still open: Part 5b
   (tips move to Venue settings → Venue), Part 6 (the guide page) and Part 7 (the dashboard's phone
   padding, 8 to 12 px on every page). On the paired step, decide whether the shared ticks gain an
   option for frame r12's 20 px boxes and rows without dividing lines (left open by A1806).
