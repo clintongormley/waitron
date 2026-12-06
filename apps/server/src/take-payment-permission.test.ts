@@ -479,7 +479,7 @@ describe("POST /api/working-orders/:id/item-payments needs payment.take on every
 describe("POST /api/working-orders/:id/split-after-print needs payment.take", () => {
   // Printing the bill first needs a till that prints receipts; the other suites here need one
   // that does not.
-  let restoreCapabilities: () => Promise<void>;
+  let restoreCapabilities: () => Promise<unknown>;
   beforeAll(async () => {
     const [profile] = await inTx(venue, (tx) =>
       tx
