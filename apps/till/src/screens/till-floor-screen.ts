@@ -17,6 +17,7 @@ import { tillPath } from "../navigation.js";
 import { LitElement, type PropertyValues, type TemplateResult, html, nothing } from "lit";
 import { repeat } from "lit/directives/repeat.js";
 import { floorListCard, floorWaitingDialog } from "./floor-list-cards.js";
+import { floorMapPanel, floorTrayItem } from "./till-floor-map-panel.js";
 import { floorMapStyles } from "./floor-map-styles.js";
 import { tillFloorScreenStyles } from "./till-floor-screen-styles.js";
 import { floorOverview, floorOverviewStyles, type OverviewRoom } from "./floor-overview.js";
@@ -114,7 +115,7 @@ import type {
 import type { BillEditExpected } from "../api/order-types.js";
 import { TABLE_REQUEST_LIMIT_MS, limited } from "../state/draft-sync.js";
 import { delayUntil, nextCountdownChange, reminderDueAt } from "../state/release-reminder.js";
-import { fireBadgeWords, nextMapJobMinute, reminderClock } from "../state/floor-look.js";
+import { nextMapJobMinute, reminderClock } from "../state/floor-look.js";
 import { type TableWarning } from "../state/table-signals.js";
 import { signalChipStyles } from "../widgets/signal-chips.js";
 import { snoozeWarningDetail, stepChipStyles, warningCardStyles } from "../widgets/step-chip.js";
@@ -135,7 +136,7 @@ import {
   type FloorJobSettled,
 } from "../state/floor-job-actions.js";
 
-import { type Waiting, floorTableToken, needsClearing } from "./floor-table-indicators.js";
+import { type Waiting, needsClearing } from "./floor-table-indicators.js";
 
 export type TodayAction = "leave-here" | "mark-moved";
 
@@ -2003,7 +2004,6 @@ export class TillFloorScreen extends LitElement {
     `;
   }
 
-  /** `fitKey` and `tables` change in one update, so a new zone is fitted to its own tables. */
   #plannedMap(
     onMap: FloorMapTable[],
     unplaced: TableState[],
@@ -2019,66 +2019,39 @@ export class TillFloorScreen extends LitElement {
             previous: swipeRoom(rooms[at - 1], this.tables, view, this.#drawnAt),
             next: swipeRoom(rooms[at + 1], this.tables, view, this.#drawnAt),
           };
-    return html`
-      <div class="map">
-        ${transferJobs(this.incomingTransfers, this.#drawnAt, activeKey)}
-        <wt-floor-map
-          data-floor-map
-          .tables=${onMap}
-          .fitKey=${activeKey ?? ""}
-          .compact=${this.#compactFloor}
-          .copy=${this.#floorMapCopy()}
-          .reducedMotion=${this.reducedMotion}
-          .canDrag=${this.canChangeToday}
-          .swipeZones=${swipes}
-          @wt-floor-map-page=${(event: CustomEvent<{ direction: -1 | 1 }>) => {
-            event.stopPropagation();
-            if (this.#pageZone(event.detail.direction)) event.preventDefault();
-          }}
-          @wt-table-tap=${(event: Event) => this.#onCanvasOpen(event)}
-          @wt-table-details=${(event: Event) => this.#onDetails(event)}
-          @wt-table-drag-end=${(event: Event) => this.#onDragEnd(event)}
-        ></wt-floor-map>
-        ${this.#tray(unplaced)}
-      </div>
-    `;
-  }
-
-  #tray(unplaced: TableState[]): TemplateResult | typeof nothing {
-    return unplaced.length > 0
-      ? html`<div class="tray" aria-label=${t("floor.unplaced")}>
-          <span class="tray-label">${t("floor.unplaced")}</span>
-          ${repeat(
-            unplaced,
-            ({ id }) => id,
-            (table) => this.#trayItem(table),
-          )}
-        </div>`
-      : nothing;
-  }
-
-  #trayItem(table: TableState): TemplateResult {
-    return html`<button
-      class="tray-item"
-      data-tray-table=${table.id}
-      data-floor-table=${table.id}
-      ?data-floor-draft=${this.#compactFloor}
-      @click=${() => this.#openTable(table, null, undefined, this.#compactFloor ? { draft: true } : undefined)}
-    >
-      <wt-table-token
-        .table=${floorTableToken(table, this.#drawnAt, this.#fireDue(table))}
-        .reducedMotion=${this.reducedMotion}
-        .locale=${currentLocale()}
-        .labels=${{
-          covers: t("floor.capacity"),
-          toServe: t("floor.to_serve"),
-          reserved: t("floor.reserved"),
-          unsent: t("floor.unsent_mark"),
-          fireDue: fireBadgeWords(table, this.#drawnAt),
-          forgotten: t("floor.forgotten"),
-        }}
-      ></wt-table-token>
-    </button>`;
+    return floorMapPanel({
+      onMap,
+      unplaced,
+      activeKey,
+      transfers: transferJobs(this.incomingTransfers, this.#drawnAt, activeKey),
+      compact: this.#compactFloor,
+      copy: this.#floorMapCopy(),
+      reducedMotion: this.reducedMotion,
+      canDrag: this.canChangeToday,
+      swipes,
+      drawTrayItem: (table) =>
+        floorTrayItem(
+          table,
+          this.#drawnAt,
+          this.#fireDue(table),
+          this.#compactFloor,
+          this.reducedMotion,
+          () =>
+            this.#openTable(
+              table,
+              null,
+              undefined,
+              this.#compactFloor ? { draft: true } : undefined,
+            ),
+        ),
+      onPage: (event: CustomEvent<{ direction: -1 | 1 }>) => {
+        event.stopPropagation();
+        if (this.#pageZone(event.detail.direction)) event.preventDefault();
+      },
+      onTap: (event) => this.#onCanvasOpen(event),
+      onDetails: (event) => this.#onDetails(event),
+      onDragEnd: (event) => this.#onDragEnd(event),
+    });
   }
 
   #prefersReducedMotion(): boolean {

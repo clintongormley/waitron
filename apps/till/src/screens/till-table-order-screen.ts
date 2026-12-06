@@ -50,7 +50,6 @@ import { optionAnswers } from "../widgets/option-snapshot.js";
 import {
   ContentLanguageController,
   formatDecimalInput,
-  formMessage,
   inNumberOrder,
   leaveCoordinatorFor,
   preventTouchContextMenu,
@@ -62,11 +61,16 @@ import { LANDSCAPE_PHONE, POS_WIDE } from "../widgets/chooser-styles.js";
 import { MediaQueryController } from "../state/media-query-controller.js";
 import { customElement, property, state } from "lit/decorators.js";
 import { trackDialog } from "../widgets/track-dialog.js";
-import { tableActionPanel, tableActionStep } from "./table-action-panel.js";
+import { splitGuestsField, splitPickStep, splitTableStep } from "./till-table-order-split-panel.js";
+import {
+  billTargetPicker,
+  tableTargetPicker,
+  moveDishesStep,
+} from "./till-table-order-move-panel.js";
+import { tableActionPanel } from "./table-action-panel.js";
 import { orderSheetInsets, placeOrderPanels } from "./table-action-panel-placement.js";
 import { tableBillPrintPanel } from "./table-bill-print-panel.js";
 import { keyed } from "lit/directives/keyed.js";
-import { repeat } from "lit/directives/repeat.js";
 import { focusFirstInvalid, submitOnEnter } from "@waitron/ui";
 import "../widgets/fired-ago.js";
 import "../widgets/sent-orders.js";
@@ -113,8 +117,15 @@ import {
 } from "../widgets/sent-dish-sheet.js";
 import { toWireLineExtras, toWireModifiers, toWireProductIdentity } from "../state/order-line.js";
 import "../widgets/basket.js";
-import { draftGrip, draftSelectBox, draftSelectLabel } from "../widgets/draft-row.js";
-import { draftSplitArrow, splitDraftLine } from "../widgets/draft-portions.js";
+import { draftSelectBox, draftSelectLabel } from "../widgets/draft-row.js";
+import { splitDraftLine } from "../widgets/draft-portions.js";
+import {
+  draftLine,
+  draftRoutingDetail,
+  draftRoutingWarning,
+  draftSection,
+  draftSections,
+} from "./till-table-order-draft-panel.js";
 import { tableDraftPortionRows } from "./table-draft-portions.js";
 import { OpenDraftRow } from "../widgets/draft-row-open.js";
 import { scrollAreaOf } from "../widgets/row-text.js";
@@ -125,7 +136,6 @@ import { draftTitle } from "./draft-title.js";
 import { renderSelectionFoot } from "../widgets/selection-foot.js";
 import { OrderSelection } from "../state/order-selection.js";
 import "@waitron/ui/src/components/wt-selecting-header.js";
-import { draftNewCourse } from "./draft-lift.js";
 import "../widgets/last-added.js";
 import "../widgets/drag-bin.js";
 import "../widgets/menu-browser.js";
@@ -155,8 +165,6 @@ import {
   partyTablesLabel,
   seatedRead,
   tablesLabel,
-  tableChoice,
-  tableTarget,
   type SeatedRead,
 } from "../widgets/table-targets.js";
 import {
@@ -286,12 +294,7 @@ import {
   type SplitSelection,
   type SplitSource,
 } from "../state/split-selection.js";
-import {
-  guestsStepper,
-  parseGuestCount,
-  sameGuestCount,
-  type SplitGuestsDetail,
-} from "../widgets/guest-count.js";
+import { parseGuestCount, sameGuestCount, type SplitGuestsDetail } from "../widgets/guest-count.js";
 import {
   billActionRow,
   billActions,
@@ -3827,106 +3830,75 @@ export class TillTableOrderScreen extends LitElement {
     const names = draftNames(store, layout, this.groups);
     const scope = this.#draftArrangementScope();
     const api = this.api;
-    return html`<div class="draft-sections" data-draft-sections ?data-ruled=${this.tablePayFirst}>
-      ${this.tablePayFirst ? nothing : draftTitle(false)}
-      ${repeat(
-        layout,
-        (group) => group.key,
-        (group) => {
-          const heading = names.get(group.key)!;
-          return html`<section
-            class="draft-group"
-            data-draft-group=${group.key}
-            aria-label=${heading.name}
-          >
-            ${
-              this.tablePayFirst
-                ? nothing
-                : draftCourseHeading(
-                    this,
-                    store,
-                    group,
-                    layout,
-                    heading,
-                    () => this.#canDragDraft(store),
-                    this.#selecting.active
-                      ? {
-                          selected: this.#selected,
-                          disabled: this.#tickOff(store),
-                          toggle: (lines) => {
-                            if (!this.#tickOff(store)) this.#selecting.toggleCourse(lines);
-                          },
-                        }
-                      : undefined,
-                  )
-            }
-            <div class="draft-group-rows">
-              ${repeat(
-                group.sections,
-                (section) => section.course?.id ?? "",
-                (section) => {
-                  const place = JSON.stringify([group.key, section.course?.id]);
-                  const rows = tableDraftPortionRows({
-                    store,
-                    section: section.indexes,
-                    place,
-                    openPortions: this.#openPortions,
-                    selecting: this.#selecting.active,
+    return draftSections({
+      layout,
+      names,
+      payFirst: this.tablePayFirst,
+      showNewCourse: this.#drag.dragging && !this.tablePayFirst && !this.#selecting.active,
+      drawHeading: (group, heading) =>
+        this.tablePayFirst
+          ? nothing
+          : draftCourseHeading(
+              this,
+              store,
+              group,
+              layout,
+              heading,
+              () => this.#canDragDraft(store),
+              this.#selecting.active
+                ? {
                     selected: this.#selected,
-                    tickOff: this.#tickOff(store),
-                    canToggle: () =>
-                      !this.busy && scope === this.#draftArrangementScope() && api === this.api,
-                    payFirst: this.tablePayFirst,
-                    canEdit: (line) => this.#canEditDraftLine(store, line),
-                    marked: (line) => this.#draftAllergyGuest(line) !== undefined,
-                    mustShow: (line) =>
-                      (line.makeAt === undefined && this.#routingRows.has(line)) ||
-                      this.#openRow.line(store) === line,
-                    dragging: (line) =>
-                      this.#drag.dragging && this.#drag.press?.chosen.includes(line) === true,
-                    line: (line, index, portion) =>
-                      this.#draftLine(store, line, index, place, portion),
-                    tick: (lines) => this.#selecting.tick(lines, true),
-                    tickControl: (line, index, ticked, toggle) =>
-                      this.#draftTick(line, index, ticked, undefined, store, toggle),
-                    update: () => this.requestUpdate(),
-                  });
-                  return html`<section
-                    class="draft-section"
-                    data-draft-section=${section.course?.id ?? ""}
-                  >
-                    <till-basket
-                      .hideKitchenNote=${true}
-                      .readOrderSheetInsets=${this.#readOrderSheetInsets}
-                      .lineDetails=${true}
-                      .compactRows=${true}
-                      .draftParent=${this}
-                      .courses=${this.courses}
-                      .orderInFlight=${this.groupCommandBusy}
-                      .openedLine=${this.#openRow.line(store)}
-                      .draggedLines=${this.#drag.dragging ? this.#drag.press?.chosen : undefined}
-                      .selectingLines=${this.#selecting.active ? this.#selected.ticked(store.lines) : undefined}
-                      .gripBoxes=${true}
-                      ?data-wide-tap=${this.tablePayFirst}
-                      stacked
-                      .store=${store}
-                      .revealAdded=${this.wide || this.view === "order"}
-                      @reveal-added=${this.#sizeDockBeforeReveal}
-                      .lineIndexes=${rows.indexes}
-                      .draftPortionRows=${rows.portions}
-                      .coursePrices=${this.#setMenuDisplay?.draft}
-                    >
-                      ${rows.controls}
-                    </till-basket>
-                  </section>`;
-                },
-              )}
-            </div>
-          </section>`;
-        },
-      )}
-      ${this.#drag.dragging && !this.tablePayFirst && !this.#selecting.active ? draftNewCourse() : nothing}
-    </div>`;
+                    disabled: this.#tickOff(store),
+                    toggle: (lines) => {
+                      if (!this.#tickOff(store)) this.#selecting.toggleCourse(lines);
+                    },
+                  }
+                : undefined,
+            ),
+      drawSection: (group, section) => {
+        const place = JSON.stringify([group.key, section.course?.id]);
+        const rows = tableDraftPortionRows({
+          store,
+          section: section.indexes,
+          place,
+          openPortions: this.#openPortions,
+          selecting: this.#selecting.active,
+          selected: this.#selected,
+          tickOff: this.#tickOff(store),
+          canToggle: () =>
+            !this.busy && scope === this.#draftArrangementScope() && api === this.api,
+          payFirst: this.tablePayFirst,
+          canEdit: (line) => this.#canEditDraftLine(store, line),
+          marked: (line) => this.#draftAllergyGuest(line) !== undefined,
+          mustShow: (line) =>
+            (line.makeAt === undefined && this.#routingRows.has(line)) ||
+            this.#openRow.line(store) === line,
+          dragging: (line) =>
+            this.#drag.dragging && this.#drag.press?.chosen.includes(line) === true,
+          line: (line, index, portion) => this.#draftLine(store, line, index, place, portion),
+          tick: (lines) => this.#selecting.tick(lines, true),
+          tickControl: (line, index, ticked, toggle) =>
+            this.#draftTick(line, index, ticked, undefined, store, toggle),
+          update: () => this.requestUpdate(),
+        });
+        return draftSection({
+          courseId: section.course?.id ?? "",
+          readOrderSheetInsets: this.#readOrderSheetInsets,
+          draftParent: this,
+          courses: this.courses,
+          orderInFlight: this.groupCommandBusy,
+          openedLine: this.#openRow.line(store),
+          draggedLines: this.#drag.dragging ? this.#drag.press?.chosen : undefined,
+          selectingLines: this.#selecting.active ? this.#selected.ticked(store.lines) : undefined,
+          payFirst: this.tablePayFirst,
+          store,
+          revealAdded: this.wide || this.view === "order",
+          onRevealAdded: this.#sizeDockBeforeReveal,
+          rows,
+          coursePrices: this.#setMenuDisplay?.draft,
+        });
+      },
+    });
   }
 
   #draftLine(
@@ -3948,43 +3920,41 @@ export class TillTableOrderScreen extends LitElement {
     const tools = [
       ...(isFlagged ? [this.#flagChoice(store, line, index)] : []),
       this.#draftRoutingWarning(store, line, index, true),
-    ].filter((tool) => tool !== nothing);
+    ].filter((tool): tool is TemplateResult => tool !== nothing);
     const mark = this.#draftAllergyMark(line);
     const guest = this.#draftAllergyGuest(line);
-    const marked = mark === nothing ? nothing : html`<span slot=${`mark-${index}`}>${mark}</span>`;
-    if (store.editsLocked) return marked;
-    const selecting = this.#selecting.active;
-    return html`${this.tablePayFirst || selecting ? nothing : draftGrip(index)}
-    ${this.#draftTick(line, index, this.#selected.has(line), guest, store, () => this.#selecting.tick([line]))}
-    ${marked}
-    ${
-      selecting
-        ? nothing
-        : draftSplitArrow(line, index, current, () => {
-            this.#openPortions.set(line, place);
-            splitDraftLine(store, line);
-          })
-    }
-    ${this.#openRow.controls(
-      store,
+    return draftLine({
       line,
       index,
-      {
-        allowed: this.#canEditDraftLine(store, line),
-        binWithoutStepper: singlePortion,
-        run: () => void this.#removeDraftLines(store, [line]),
+      mark,
+      editsLocked: store.editsLocked,
+      selecting: this.#selecting.active,
+      payFirst: this.tablePayFirst,
+      tools,
+      isFlagged,
+      current,
+      tick: () =>
+        this.#draftTick(line, index, this.#selected.has(line), guest, store, () =>
+          this.#selecting.tick([line]),
+        ),
+      onSplit: () => {
+        this.#openPortions.set(line, place);
+        splitDraftLine(store, line);
       },
-      singlePortion,
-    )}
-    ${
-      tools.length === 0
-        ? nothing
-        : html`<div slot=${`detail-${index}`} class="draft-line-tools" data-draft-line-details>
-            ${tools}
-          </div>`
-    }
-    ${isFlagged ? html`<span slot=${`after-${index}`} data-flag-warning aria-hidden="true">⚠</span>` : nothing}
-    ${this.#draftRoutingWarning(store, line, index)}`;
+      controls: () =>
+        this.#openRow.controls(
+          store,
+          line,
+          index,
+          {
+            allowed: this.#canEditDraftLine(store, line),
+            binWithoutStepper: singlePortion,
+            run: () => void this.#removeDraftLines(store, [line]),
+          },
+          singlePortion,
+        ),
+      warning: () => this.#draftRoutingWarning(store, line, index),
+    });
   }
 
   #draftRoutingWarning(
@@ -3995,15 +3965,7 @@ export class TillTableOrderScreen extends LitElement {
   ): TemplateResult | typeof nothing {
     const routing = this.#routingRows.get(line);
     if (routing === undefined || line.makeAt !== undefined) return nothing;
-    if (!detail)
-      return html`<div
-        slot=${`after-${index}`}
-        class="draft-routing-warning"
-        data-draft-routing-warning
-      >
-        <span aria-hidden="true">⚠</span>
-        ${t(routing.row.why === "closed" ? "dead_end.closed" : "dead_end.disabled").replace("{station}", () => routing.row.stationName)}
-      </div>`;
+    if (!detail) return draftRoutingWarning(routing.row, index);
     const current = () =>
       this.isConnected &&
       store === this.#draftStore &&
@@ -4012,31 +3974,30 @@ export class TillTableOrderScreen extends LitElement {
       !store.editsLocked &&
       !store.sending &&
       !this.groupCommandBusy;
-    return html`<div class="draft-routing-detail" data-draft-routing-detail>
-      <span aria-hidden="true">⚠</span>
-      <till-dead-ends-section
-        .answer=${{ sends: true, deadEnds: [{ ...routing.row, key: String(index), quantity: line.quantity }], stations: routing.stations }}
-        .allowRemove=${true}
-        ?inert=${store.sending || store.editsLocked || this.groupCommandBusy}
-        @make-at=${(event: CustomEvent<{ key: string; stationId: string }>) => {
-          event.stopPropagation();
-          if (
-            !current() ||
-            !routing.stations.some((station) => station.id === event.detail.stationId)
-          )
-            return;
-          store.setLineMakeAt(store.lines.indexOf(line), event.detail.stationId);
-          this.#routingRows.delete(line);
-          this.requestUpdate();
-        }}
-        @remove=${(event: Event) => {
-          event.stopPropagation();
-          if (!current()) return;
-          store.removeLine(store.lines.indexOf(line));
-          this.requestUpdate();
-        }}
-      ></till-dead-ends-section>
-    </div>`;
+    return draftRoutingDetail({
+      row: routing.row,
+      stations: routing.stations,
+      index,
+      quantity: line.quantity,
+      inert: store.sending || store.editsLocked || this.groupCommandBusy,
+      onMakeAt: (event: CustomEvent<{ key: string; stationId: string }>) => {
+        event.stopPropagation();
+        if (
+          !current() ||
+          !routing.stations.some((station) => station.id === event.detail.stationId)
+        )
+          return;
+        store.setLineMakeAt(store.lines.indexOf(line), event.detail.stationId);
+        this.#routingRows.delete(line);
+        this.requestUpdate();
+      },
+      onRemove: (event: Event) => {
+        event.stopPropagation();
+        if (!current()) return;
+        store.removeLine(store.lines.indexOf(line));
+        this.requestUpdate();
+      },
+    });
   }
 
   #tickOff(store: WorkingOrderStore): boolean {
@@ -5180,33 +5141,17 @@ export class TillTableOrderScreen extends LitElement {
 
   #splitTableStep(): TemplateResult {
     const party = this.party!;
-    const targets = party.tableIds.flatMap((id) => {
-      const row = this.tables.find((candidate) => candidate.id === id);
-      if (row === undefined) return [];
-      const seats = row.today?.seats;
-      const hint =
-        seats == null
-          ? t("floor.seats_not_set")
-          : countText(seats, "floor.seats", "floor.seats_one");
-      return [
-        tableChoice(row, hint, (event) => {
-          if (!this.#actionControlCurrent(event)) return;
-          this.splitTableId = id;
-          this.#openSplitPick(id);
-          this.#actionScope?.changed();
-        }),
-      ];
-    });
-    const context = this.#partyScope(party);
-    return tableActionStep(
-      "split-table",
-      {
-        title: t("table.action_split_table"),
-        subtitle: context,
-        label: fill(t("table.split_table_heading"), { party: context }),
-      },
-      html`<div class="action-options">${targets}</div>`,
+    return splitTableStep(
+      party.tableIds,
+      this.tables,
+      this.#partyScope(party),
       this.busy,
+      (id, event) => {
+        if (!this.#actionControlCurrent(event)) return;
+        this.splitTableId = id;
+        this.#openSplitPick(id);
+        this.#actionScope?.changed();
+      },
     );
   }
 
@@ -5498,20 +5443,20 @@ export class TillTableOrderScreen extends LitElement {
 
   #splitGuestsField(side: SplitSide, table: string, text: string, set: (value: string) => void) {
     const refused = this.splitCountRefusal?.field === side ? this.splitCountRefusal.message : "";
-    return guestsStepper({
-      name: `${side}Guests`,
-      label: fill(t("table.split_guests_at"), { table }),
+    return splitGuestsField(
+      side,
+      table,
       text,
-      disabled: this.busy,
-      error: this.#splitCountError(text) || refused,
-      onChange: (event) => {
+      this.busy,
+      this.#splitCountError(text) || refused,
+      (event) => {
         event.stopPropagation();
         if (!this.#actionControlCurrent(event)) return;
         set((event as CustomEvent<{ value: string }>).detail.value);
         if (refused !== "") this.splitCountRefusal = null;
         this.#actionScope?.changed();
       },
-    });
+    );
   }
 
   #splitSummaryLines(sources: readonly SplitSource[], leaving: string, kept: string) {
@@ -5562,125 +5507,66 @@ export class TillTableOrderScreen extends LitElement {
         party: this.#partyScope(party),
       }),
     };
-    const body = html` ${
-        sources?.length === 0 || readFailed
-          ? nothing
-          : html`<p class="split-note" data-split-hint>
-              ${fill(t("table.split_pick_hint"), { table: leaving, kept })}
-            </p>`
-      }
-      ${
-        sources === undefined
-          ? nothing
-          : html`<till-split-picker
-                .sources=${sources}
-                .split=${this.splitPicks}
-                .nameOf=${(line: TabLine) => this.#nameForLine(line)}
-                .markOf=${(line: TabLine) => this.#pickMark(line, placed, lines)}
-                .money=${(amount: string) => this.#money(amount)}
-                @split-picks=${(event: CustomEvent<{ split: SplitPicks }>) => {
-                  event.stopPropagation();
-                  if (!this.#actionControlCurrent(event)) return;
-                  this.splitPicks = event.detail.split;
-                  if (this.splitAsking) this.#leaveSplitQuestion();
-                  this.#actionScope?.changed();
-                }}
-                @split-bills-gone=${(event: Event) => {
-                  event.stopPropagation();
-                  this.renderRoot
-                    .querySelector<HTMLElement>("[data-split-pick] [data-action-heading]")
-                    ?.focus();
-                }}
-                @split-take-over=${(event: CustomEvent<SplitTakeOverDetail>) => {
-                  event.stopPropagation();
-                  if (!this.#actionControlCurrent(event)) return;
-                  const { billId, draftId, revision, ownerName } = event.detail;
-                  this.splitTakeOverMessage = null;
-                  this.takeOverPending = { id: draftId, revision, ownerName, billId };
-                }}
-              ></till-split-picker>
-              ${this.#splitSummaryLines(sources, leaving, kept)}`
-      }
-      <div
-        class="split-counts"
-        @keydown=${(event: KeyboardEvent) => {
-          if (!this.#actionControlCurrent(event)) return;
-          submitOnEnter(event, this.renderRoot.querySelector<HTMLElement>("[data-split-confirm]"));
-        }}
-      >
-        ${this.#splitGuestsField("staying", kept, this.splitStaying, (value) => {
+    return splitPickStep({
+      heading,
+      leaving,
+      kept,
+      sources,
+      picks: this.splitPicks,
+      holding,
+      countsBad,
+      readFailed,
+      message,
+      takeOverMessage: this.splitTakeOverMessage,
+      relocationRefusal: this.relocationRefusal,
+      attempted: this.splitAttempted,
+      countRefused: this.splitCountRefusal !== null,
+      asking: this.splitAsking,
+      hasTable: row !== undefined,
+      busy: this.busy,
+      nameOf: (line) => this.#nameForLine(line),
+      markOf: (line) => this.#pickMark(line, placed, lines),
+      money: (amount) => this.#money(amount),
+      summary: (sources) => this.#splitSummaryLines(sources, leaving, kept),
+      stayingField: () =>
+        this.#splitGuestsField("staying", kept, this.splitStaying, (value) => {
           this.splitStaying = value;
-        })}
-        ${this.#splitGuestsField("leaving", leaving, this.splitLeaving, (value) => {
+        }),
+      leavingField: () =>
+        this.#splitGuestsField("leaving", leaving, this.splitLeaving, (value) => {
           this.splitLeaving = value;
-        })}
-      </div>
-      ${
-        this.splitAsking && sources !== undefined
-          ? this.#splitQuestion(sources, leaving, kept)
-          : nothing
-      }`;
-    const messages = html`<div class="table-action-message">
-      ${
-        message === null
-          ? nothing
-          : html`<p
-              class="form-message"
-              role="alert"
-              data-split-refusal
-              @refund-excess=${(event: CustomEvent<{ billId?: string; bill?: string }>) =>
-                this.#refundFromSplit(event)}
-            >
-              ${message}
-            </p>`
-      }
-      ${
-        this.splitTakeOverMessage === null
-          ? nothing
-          : html`<p class="form-message" role="alert" data-split-take-over-refusal>
-              ${this.splitTakeOverMessage}
-            </p>`
-      }
-      ${formMessage(this.relocationRefusal)}
-      <wt-form-actions
-        .error=${
-          readFailed
-            ? t("table.split_read_failed")
-            : (this.splitAttempted && countsBad) || this.splitCountRefusal !== null
-              ? t("form.fix_fields")
-              : ""
-        }
-      ></wt-form-actions>
-    </div>`;
-    const actions = html`<wt-foot-button-bar>
-      ${
-        this.splitAsking
-          ? html`<wt-button
-                data-split-anyway
-                variant="secondary"
-                ?disabled=${countsBad}
-                @click=${(event: Event) => void this.#confirmSplitPick(event, true)}
-              >
-                ${t("table.split_anyway")}
-              </wt-button>
-              <wt-button
-                data-split-move-guests
-                variant="primary"
-                @click=${(event: Event) => this.#splitMoveGuests(event)}
-              >
-                ${t("table.action_move_guests")}
-              </wt-button>`
-          : html`<wt-button
-              data-split-confirm
-              variant=${sources === undefined || holding ? "secondary" : "primary"}
-              ?disabled=${sources === undefined || holding || (this.splitAttempted && countsBad)}
-              @click=${(event: Event) => void this.#confirmSplitPick(event)}
-            >
-              ${row === undefined ? heading.title : fill(t("table.split_confirm"), { table: heading.subtitle })}
-            </wt-button>`
-      }
-    </wt-foot-button-bar>`;
-    return tableActionStep("split-pick", heading, body, this.busy, html`${messages}${actions}`);
+        }),
+      question: (sources) => this.#splitQuestion(sources, leaving, kept),
+      onPicks: (event: CustomEvent<{ split: SplitPicks }>) => {
+        event.stopPropagation();
+        if (!this.#actionControlCurrent(event)) return;
+        this.splitPicks = event.detail.split;
+        if (this.splitAsking) this.#leaveSplitQuestion();
+        this.#actionScope?.changed();
+      },
+      onBillsGone: (event: Event) => {
+        event.stopPropagation();
+        this.renderRoot
+          .querySelector<HTMLElement>("[data-split-pick] [data-action-heading]")
+          ?.focus();
+      },
+      onTakeOver: (event: CustomEvent<SplitTakeOverDetail>) => {
+        event.stopPropagation();
+        if (!this.#actionControlCurrent(event)) return;
+        const { billId, draftId, revision, ownerName } = event.detail;
+        this.splitTakeOverMessage = null;
+        this.takeOverPending = { id: draftId, revision, ownerName, billId };
+      },
+      onCountKey: (event: KeyboardEvent) => {
+        if (!this.#actionControlCurrent(event)) return;
+        submitOnEnter(event, this.renderRoot.querySelector<HTMLElement>("[data-split-confirm]"));
+      },
+      onRefund: (event: CustomEvent<{ billId?: string; bill?: string }>) =>
+        this.#refundFromSplit(event),
+      onConfirmAnyway: (event) => void this.#confirmSplitPick(event, true),
+      onConfirm: (event) => void this.#confirmSplitPick(event),
+      onMoveGuests: (event) => this.#splitMoveGuests(event),
+    });
   }
 
   #splitQuestion(sources: readonly SplitSource[], leaving: string, kept: string): TemplateResult {
@@ -6128,40 +6014,14 @@ export class TillTableOrderScreen extends LitElement {
     const forTables =
       this.actionVerb === "move" || this.actionVerb === "join" || this.actionVerb === "move-bill";
     if (forTables) return this.#tablePicker();
-    const targets = this.#otherBills();
-    const kept = this.#shownBillLabel();
-    const body =
-      targets.length === 0
-        ? html`<p class="empty">${t("table.no_other_bills")}</p>`
-        : html`<div class="action-options">
-            ${targets.map(
-              (bill) =>
-                html`<wt-choice-tile
-                  check-position="none"
-                  data-target=${bill.workingOrderId}
-                  .label=${billLabel(bill)}
-                  .hint=${this.#money(bill.total)}
-                  @click=${(event: Event) => {
-                    if (this.#actionControlCurrent(event)) this.#pickBill(bill);
-                  }}
-                ></wt-choice-tile>`,
-            )}
-          </div>`;
-    return tableActionStep(
-      "target",
-      {
-        title: t("table.action_merge_bills"),
-        subtitle: kept ?? "",
-        label:
-          kept === undefined
-            ? t("table.actions_title")
-            : fill(t("table.merge_into"), {
-                bill: currentLocale() === "es-ES" ? billLabelInText(kept) : kept,
-              }),
-        showLabel: targets.length > 0,
-      },
-      body,
+    return billTargetPicker(
+      this.#otherBills(),
+      this.#shownBillLabel(),
       this.busy,
+      (amount) => this.#money(amount),
+      (bill, event) => {
+        if (this.#actionControlCurrent(event)) this.#pickBill(bill);
+      },
     );
   }
 
@@ -6171,70 +6031,37 @@ export class TillTableOrderScreen extends LitElement {
     const closed = (zoneId: string | null) =>
       this.zones.some((zone) => zone.id === zoneId && zone.closed);
     const targets = this.#tableTargets();
-    const heading = this.#tablePickerHeading();
-    const body = html`${
-      targets.length === 0 && !moveBill
-        ? html`<p class="empty">${t("table.no_other_tables")}</p>`
-        : html`<div class="action-options">
-            ${
-              moveBill
-                ? html`<wt-choice-tile
-                    check-position="none"
-                    data-target="counter"
-                    .label=${t("table.to_counter")}
-                    .hint=${closed(this.counterZoneId) ? t("floor.closed") : ""}
-                    @click=${() => this.#moveBillToCounter()}
-                  ></wt-choice-tile>`
-                : nothing
-            }
-            ${targets.map((table) => {
-              const guests = table.party?.guestCount;
-              const occupiedHint =
-                guests == null
-                  ? t("floor.status_seated")
-                  : countText(guests, "table.menu_guests", "table.menu_guest");
-              return tableTarget(
-                table,
-                this.party?.id,
-                (picked) => this.#pickTable(picked),
-                true,
-                closed(table.zoneId),
-                moveBill || moveDishes ? this.#targetTableName(table) : undefined,
-                moveDishes ? occupiedHint : undefined,
-              );
-            })}
-          </div>`
-    }`;
-    return tableActionStep(
-      "target",
-      {
-        title: t(
-          moveDishes
-            ? "table.action_move_dishes"
-            : moveBill
-              ? "table.action_move_bill"
-              : this.actionVerb === "move"
-                ? "table.action_move_guests"
-                : "table.action_join",
-        ),
-        subtitle: moveDishes
-          ? this.#moveDishesSubtitle()
+    const label = this.#tablePickerHeading();
+    return tableTargetPicker({
+      targets,
+      moveBill,
+      moveDishes,
+      partyId: this.party?.id,
+      busy: this.busy,
+      refusal: this.relocationRefusal,
+      label,
+      title: t(
+        moveDishes
+          ? "table.action_move_dishes"
           : moveBill
-            ? (this.#shownBillLabel() ?? "")
-            : this.party === null
-              ? ""
-              : this.#partyScope(this.party),
-        label: heading,
-        showLabel: moveBill || moveDishes,
-      },
-      body,
-      this.busy,
-      this.relocationRefusal === ""
-        ? nothing
-        : html`<div class="table-action-message" ?data-move-bill-refusal=${moveBill}>
-            ${formMessage(this.relocationRefusal)}
-          </div>`,
-    );
+            ? "table.action_move_bill"
+            : this.actionVerb === "move"
+              ? "table.action_move_guests"
+              : "table.action_join",
+      ),
+      subtitle: moveDishes
+        ? this.#moveDishesSubtitle()
+        : moveBill
+          ? (this.#shownBillLabel() ?? "")
+          : this.party === null
+            ? ""
+            : this.#partyScope(this.party),
+      closed,
+      counterClosed: () => closed(this.counterZoneId),
+      tableName: (table) => this.#targetTableName(table),
+      onCounter: () => this.#moveBillToCounter(),
+      onPick: (picked) => this.#pickTable(picked),
+    });
   }
 
   #targetTableName(table: TableState): string {
@@ -6365,73 +6192,39 @@ export class TillTableOrderScreen extends LitElement {
       label: t("table.move_dishes_how_many"),
       showLabel: true,
     };
-    const destination = (key: string, label: string, to: string | null) =>
-      html`<wt-choice-tile
-        variant="pill"
-        data-move-dishes-to=${key}
-        .label=${label}
-        .selected=${chosen === to}
-        ?disabled=${this.busy}
-        @click=${(event: Event) => {
-          if (!this.#actionControlCurrent(event)) return;
-          this.moveDishesTo = to;
-          this.#actionScope?.changed();
-        }}
-      ></wt-choice-tile>`;
-    const body = html`<till-portion-picker
-        mode="quantity"
-        .rows=${rows}
-        .picks=${this.moveDishesPicks}
-        .nameOf=${(line: TabLine) => this.#nameForLine(line)}
-        .markOf=${(line: TabLine) => this.#pickMark(line, sources.setMenus?.dishes ?? [], sources.lines)}
-        .money=${(amount: string) => this.#money(amount)}
-        @portion-picks=${(event: CustomEvent<{ picks: string[] }>) => {
-          event.stopPropagation();
-          if (!this.#actionControlCurrent(event)) return;
-          this.moveDishesPicks = new Set(event.detail.picks);
-          this.#actionScope?.changed();
-        }}
-      ></till-portion-picker>
-      <h2 class="table-action-list-label" id="move-dishes-to-heading" data-move-dishes-to-heading>
-        ${t("table.move_dishes_to")}
-      </h2>
-      <div class="move-dishes-destinations" role="group" aria-labelledby="move-dishes-to-heading">
-        ${bills.map((bill) => destination(bill.workingOrderId, billLabel(bill), bill.workingOrderId))}
-        ${destination("new", t("table.new_bill_menu"), null)}
-        ${
-          this.#tableTargets().length === 0
-            ? nothing
-            : html`<wt-choice-tile
-                variant="pill"
-                data-move-dishes-to="table"
-                .label=${table === undefined ? t("table.move_dishes_another_table") : this.#targetTableName(table)}
-                .selected=${table !== undefined}
-                ?disabled=${this.busy}
-                @click=${(event: Event) => {
-                  if (!this.#actionControlCurrent(event)) return;
-                  this.actionStep = "move-dishes-table";
-                  this.#stepFocus = "step";
-                }}
-              ></wt-choice-tile>`
-        }
-      </div>`;
-    const footer = html`<wt-foot-button-bar>
-      <wt-button
-        data-move-dishes-confirm
-        variant=${canMove ? "primary" : "secondary"}
-        ?disabled=${!canMove || this.busy}
-        @click=${(event: Event) => this.#confirmMoveDishes(event)}
-      >
-        <span class="move-dishes-action-label">
-          ${
-            lineIds.length === 0 || chosen === undefined
-              ? t("table.move_dishes_confirm")
-              : fill(t("table.move_dishes_action"), { count, to })
-          }
-        </span>
-      </wt-button>
-    </wt-foot-button-bar>`;
-    return tableActionStep("move-dishes", heading, body, this.busy, footer);
+    return moveDishesStep({
+      rows,
+      picks: this.moveDishesPicks,
+      chosen,
+      canMove,
+      bills,
+      count,
+      to,
+      heading,
+      busy: this.busy,
+      nameOf: (line) => this.#nameForLine(line),
+      markOf: (line) => this.#pickMark(line, sources.setMenus?.dishes ?? [], sources.lines),
+      money: (amount) => this.#money(amount),
+      hasTableTargets: () => this.#tableTargets().length > 0,
+      tableName: table === undefined ? undefined : this.#targetTableName(table),
+      onDestination: (to, event) => {
+        if (!this.#actionControlCurrent(event)) return;
+        this.moveDishesTo = to;
+        this.#actionScope?.changed();
+      },
+      onPicks: (event: CustomEvent<{ picks: string[] }>) => {
+        event.stopPropagation();
+        if (!this.#actionControlCurrent(event)) return;
+        this.moveDishesPicks = new Set(event.detail.picks);
+        this.#actionScope?.changed();
+      },
+      onTable: (event: Event) => {
+        if (!this.#actionControlCurrent(event)) return;
+        this.actionStep = "move-dishes-table";
+        this.#stepFocus = "step";
+      },
+      onConfirm: (event) => this.#confirmMoveDishes(event),
+    });
   }
 
   #backToDishes(): void {

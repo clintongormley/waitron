@@ -2179,8 +2179,9 @@ was the last timing trial. Size each subsequent move to open within three hours.
 [Counter tender stylesheet extraction plan](../superpowers/plans/2026-12-06-f-split-till-tender-styles.md),
 [Counter basket adjustment controls extraction plan](../superpowers/plans/2026-12-06-f-split-till-basket-adjustments.md),
 [Till component stylesheet extraction plan](../superpowers/plans/2026-12-06-f-split-till-modifier-picker-styles.md),
-[Floor List cards and Till shell menus extraction plan](../superpowers/plans/2026-12-06-f-split-till-floor-list-shell-layout.md) and
-[dish row and editor template extraction plan](../superpowers/plans/2026-12-06-f-split-till-dish-editors.md).
+[Floor List cards and Till shell menus extraction plan](../superpowers/plans/2026-12-06-f-split-till-floor-list-shell-layout.md),
+[dish row and editor template extraction plan](../superpowers/plans/2026-12-06-f-split-till-dish-editors.md) and
+[Floor map and Table Order panel extraction plan](../superpowers/plans/2026-12-06-f-split-till-floor-order-panels.md).
 The basket and adjustment dialog now fit within 1,000 lines. The Till app, Table Order screen,
 Floor screen, Bill pay dialog, Tender pay, Till shell and dish options picker still exceed 1,000
 lines. The [file-size limits](../../scripts/product-file-size-limits.json) list their caps.
