@@ -126,7 +126,8 @@ card reader. Choose the machine and type the amount shown in Pay on that card ma
 accepts the charge, enter the operation number from its slip if you have one and press **It went
 through**. If it declines the charge, press **It was declined** to return to Pay. If a charge went
 through and Waitron could not record it, keep the card machine's slip and do not charge the
-customer again.
+customer again. If the bill changes and you need to choose whether the payer gets their own
+receipt, go back to Pay and answer that question before recording the charge.
 
 For a presented bill, ordinary Counter payments or **Find a bill**, enter the machine name
 by hand. Use **Card taken on** to record which account received the payment when the
@@ -1416,8 +1417,8 @@ presented for collection, choose **Pay in parts** to see those choices.
 
 Check **To pay** and answer any receipt questions on **Pay**. Choose **Charge** to start
 the connected reader or **Cash** to enter what the guest handed over. Choose **Card** or **Other
-card machine** to record a payment you already took on a separate machine. If the window asks for
-a payment method, select it, choose **Continue** and check the amount on the confirmation.
+card machine** and check the amount before charging on a separate machine. Follow the steps in
+[Use another card machine](table-service.md#outside-card).
 
 For a presented order without a receipt, confirm a payment from another card machine with
 **It went through**.
@@ -1482,6 +1483,8 @@ To use a separate machine, follow [Use another card machine](table-service.md#ou
 If the venue takes tips, choose **Enter tip** in Pay before starting the reader or opening
 **Other card machine**. To take it off before starting the payment, choose **Edit tip**,
 then **Remove tip**.
+For a presented bill, ordinary Counter payments or **Find a bill**, enter the tip with the other
+payment details. The confirmation shows **Paid off the bill**, **Tip** and **Charged on the card**.
 An amount above what is still due becomes a tip, so check the full card charge with the guest before
 sending it. For example, a €50 card contribution towards €40 still due pays €40 off the bill and adds a €10
 tip. If the venue does not take tips, use the amount the refusal says can be charged.

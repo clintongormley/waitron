@@ -132,7 +132,8 @@ dispositivo no tiene lector. Elige el datáfono e introduce en él el importe in
 Si acepta el cobro, indica el número de operación del resguardo si lo tienes y pulsa
 **Cobro aceptado**. Si lo rechaza, pulsa **Cobro rechazado** para volver a Cobrar. Si el cobro
 se hizo pero Waitron no pudo registrarlo, guarda el resguardo del datáfono y no vuelvas a
-cobrar al cliente.
+cobrar al cliente. Si la cuenta cambia y tienes que decidir si el cliente quiere su propio
+ticket, vuelve a Cobrar y responde antes de registrar el cobro.
 
 En una cuenta presentada, un cobro directo en el mostrador o **Buscar cuenta**, escribe
 el nombre del datáfono. Si el local tiene SumUp conectado, indica en **Tarjeta cobrada en**
@@ -1579,6 +1580,9 @@ botón **Cobrar** antes de pulsarlo. Para usar otra máquina, sigue
 Si el local acepta propinas, pulsa **Introducir propina** en Cobrar antes de iniciar el lector
 o abrir **Otro datáfono**. Para retirar la propina antes de iniciar el pago, pulsa **Editar propina**
 y luego **Quitar propina**.
+En una cuenta presentada, un cobro directo en el mostrador o **Buscar cuenta**, introduce la
+propina con los demás datos del pago. La confirmación muestra el importe que se descuenta de la
+cuenta, la propina y el cargo en la tarjeta.
 Una cantidad superior a lo que queda se convierte en propina: confirma con el cliente el cargo
 completo antes de enviarlo. Por ejemplo, aportar 50 € con tarjeta cuando quedan 40 € descuenta
 40 € de la cuenta y añade 10 € de propina. Si el local no acepta propinas, usa el importe que el
