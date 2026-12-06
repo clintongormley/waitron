@@ -1139,7 +1139,7 @@ choices can be on at once uses `togglePill`, not this tile. `size="row"` with `c
 `--wt-menu-row-label-size`, a 13px medium muted hint and a `leading` icon at `--wt-menu-row-icon-size` (20px) in
 `--wt-color-primary-text` that never shrinks. The hint sits at the end of the label's line when it fits there, at most
 half the width beside the icon, wrapping there and breaking a word with no spaces where it must. When it does not fit,
-it goes under the label, each of its lines starting at the label's left edge, and the icon is centred on the two lines. A label that
+it goes under the label, each of its lines starting at the label's left edge, and the icon is centred on the label and hint. A label that
 wraps keeps the icon level with its first line.
 
 Use `togglePill` and `togglePillStyles` (`packages/ui/src/toggle-pill.ts`) for a group where

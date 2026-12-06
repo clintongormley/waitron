@@ -552,3 +552,37 @@ test("a row-sized action with a tall detail under its label keeps a wrapped hint
   expect(hintBox.left).toBeGreaterThan(labelLines[0]!.right);
   for (const line of hintLines) expect(Math.abs(line.right - hintBox.right)).toBeLessThan(0.5);
 });
+
+function expectIconLevelWithFirstLine(tile: Element) {
+  const button = tile.shadowRoot!.querySelector("button")!;
+  const label = tile.shadowRoot!.querySelector("[part=label]")!;
+  const lines = [...textLines(label.firstElementChild!)];
+  expect(new Set(lines.map((line) => Math.round(line.top))).size).toBe(2);
+  expect(button.hasAttribute("data-label-wraps")).toBe(true);
+  const icon = tile.querySelector("wt-icon")!.getBoundingClientRect();
+  expect(
+    Math.abs((icon.top + icon.bottom) / 2 - (lines[0]!.top + lines[0]!.bottom) / 2),
+  ).toBeLessThan(1);
+}
+
+test("a medium-weight row-sized action measures its label again when picking turns it bold, and again when unpicking turns it back", async () => {
+  const tile = await mount(mediumRow.replace('check-position="none"', 'check-position="end"'));
+  await betweenWeights(tile);
+  expectIconCentred(tile);
+  tile.setAttribute("selected", "");
+  await vi.waitFor(() => expectIconLevelWithFirstLine(tile));
+  tile.removeAttribute("selected");
+  await vi.waitFor(() => expectIconCentred(tile));
+});
+
+test("a medium-weight row-sized action measures its label again when its text changes and the bold copy keeps the label's size", async () => {
+  const tile = await mount(mediumRow);
+  await betweenWeights(tile);
+  const label = tile.shadowRoot!.querySelector<HTMLElement>("[part=label]")!;
+  const before = label.getBoundingClientRect();
+  tile.setAttribute("label", "Close as deferred payment now");
+  await (tile as HTMLElement & { updateComplete: Promise<unknown> }).updateComplete;
+  const after = label.getBoundingClientRect();
+  expect([after.width, after.height]).toEqual([before.width, before.height]);
+  await vi.waitFor(() => expectIconLevelWithFirstLine(tile));
+});

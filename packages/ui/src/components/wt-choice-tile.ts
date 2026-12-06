@@ -112,10 +112,10 @@ export class WtChoiceTile extends LitElement {
         color: var(--wt-color-primary-text);
       }
 
-      /* The icon is centred on the words, so a hint under a one-line label centres it on both
-         lines. A wrapped label instead puts the icon and the words at the top of one flex line,
-         itself centred in the row, so the icon stays level with the label's first line with or
-         without a hint. */
+      /* The icon is centred on the words, so a hint under a one-line label centres it on the
+         label and hint. A wrapped label instead puts the icon and the words at the top of one flex
+         line, itself centred in the row, so the icon stays level with the label's first line with
+         or without a hint. */
       :host([size="row"]) button[data-label-wraps] {
         flex-wrap: wrap;
         align-content: center;
@@ -229,10 +229,12 @@ export class WtChoiceTile extends LitElement {
   }
 
   protected override updated(changed: PropertyValues<this>): void {
-    // Observing again delivers a fresh reading, which a change of weight or hint needs: the hidden
-    // bold copy keeps the label's box the same size in either weight, and a hint that arrives
-    // under a label leaves the label's box as it was.
-    const remeasure = changed.has("size") || changed.has("labelWeight") || changed.has("hint");
+    // Observing again delivers a fresh reading. Each of these can change how many lines the
+    // visible label takes, or whether the hint drops, while the label's box keeps its size, so
+    // the observer would not fire.
+    const remeasure = (["size", "label", "labelWeight", "hint", "selected"] as const).some((key) =>
+      changed.has(key),
+    );
     if (remeasure && this.isConnected) this.#watchLabel();
   }
 

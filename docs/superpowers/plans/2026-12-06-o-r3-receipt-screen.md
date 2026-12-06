@@ -74,7 +74,7 @@ lines, 60 of tests. Light path, Codex run-it; pictures beside `bf`'s row.
 
 As built (2026-12-06, watcher 09:41): Close as deferred payment takes a new `card-clock` icon; the
 icon size is `--wt-menu-row-icon-size`; a hint with no room on the label's line drops under it, the
-icon centred on both lines.
+icon centred on the label and hint.
 
 ## R3c-1: the receipt screen
 
