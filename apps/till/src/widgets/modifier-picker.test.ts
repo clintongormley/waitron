@@ -1017,9 +1017,14 @@ describe("till-modifier-picker", () => {
       await el.updateComplete;
       expect(field.value).toBe("starters");
 
+      const sent: ModifierConfirmDetail[] = [];
+      el.addEventListener("wt-modifier-confirm", (event) =>
+        sent.push((event as CustomEvent<ModifierConfirmDetail>).detail),
+      );
       await chooseOption(field, "dessert");
       await el.updateComplete;
-      expect(field.value).toBe("dessert");
+      addButton(el).click();
+      expect(sent.map((detail) => detail.courseId)).toEqual(["dessert"]);
     });
 
     it("lists the variants only, never the parent, by their STAFF names", async () => {
