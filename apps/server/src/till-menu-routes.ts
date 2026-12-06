@@ -285,17 +285,18 @@ export function mountTillMenuRoutes(app: Hono, deps: TillApiDeps, log: Logger): 
         const menuActive = active.flatMap(({ line, key }) =>
           isCustom(line) ? [] : [{ line, key }],
         );
-        // A held order is priced as it is stored; a new one as the till will write it.
-        const unwrittenBill = async () =>
+        let dining: Dining | undefined;
+        const orderDining = async () =>
+          (dining ??=
+            order?.dining ??
+            (await VENUE_SERVICE.resolveOrderDining(tx, zoneId!, requestedDining)));
+        if (
+          sends &&
           order === undefined &&
           zoneId !== undefined &&
           menuActive.some(({ line }) => line[SET_MENU_DRAFT_LINE] !== undefined)
-            ? {
-                partyId: null,
-                dining: await VENUE_SERVICE.resolveOrderDining(tx, zoneId, requestedDining),
-                serviceMode: mode,
-              }
-            : undefined;
+        )
+          await orderDining();
         const priced =
           sends && menuActive.length > 0
             ? await priceOrderLines(
@@ -307,17 +308,9 @@ export function mountTillMenuRoutes(app: Hono, deps: TillApiDeps, log: Logger): 
                 undefined,
                 "ignore",
                 "none",
-                undefined,
-                await unwrittenBill(),
               )
             : null;
         const parents = priced?.lineRows.filter((line) => line.parentLineId === null) ?? [];
-        let dining: Dining | undefined;
-        // A new order holding lines always has a zone.
-        const customDining = async () =>
-          (dining ??=
-            order?.dining ??
-            (await VENUE_SERVICE.resolveOrderDining(tx, zoneId!, requestedDining)));
         const asked: DeadEndLine[] = [];
         if (sends) {
           let menuIndex = 0;
@@ -350,7 +343,7 @@ export function mountTillMenuRoutes(app: Hono, deps: TillApiDeps, log: Logger): 
             }
             const screened = screenCustomLine(
               line as unknown as Record<string | symbol, unknown>,
-              await customDining(),
+              await orderDining(),
             );
             asked.push(
               ...customDeadEndLine({

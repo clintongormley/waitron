@@ -5,28 +5,21 @@ import { saleLines, sales, workingOrderLines, workingOrders } from "@waitron/db"
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { decimal, negateDecimal } from "@waitron/shared";
-import {
-  createDepartment,
-  createServiceZone,
-  setDepartmentSalePolicyField,
-} from "@waitron/venue-service";
 import { insertPartyBill } from "./parties.js";
 import { payForItems, previewPayForItems, type ItemPick } from "./pay-for-items.js";
-import { readGroupingCopies } from "./set-menu-regroup.js";
 import { storedOrderTotal } from "./stored-order-lines.js";
 import { parkOrder } from "./working-order-open.js";
 import { markServed } from "./working-order-serving.js";
 import { moveDishes } from "./testing/bill-action-fixture.js";
 import { takeBillPayment } from "./testing/bill-payment-fixture.js";
 import { crystallised, discountRowsHeldOn, holdDiscount } from "./testing/bill-discounts.js";
-import { COMP_BILL_REASON, ensureOperator, reasonIdOf } from "./testing/cancel-line.js";
+import { COMP_BILL_REASON, reasonIdOf } from "./testing/cancel-line.js";
 import { placeGroups } from "./testing/group-submit-fixture.js";
 import { commandFor, inTx, seatWithNoAllergies, type PartyVenue } from "./testing/party-venue.js";
 import {
   addSpecDishesToFullMenu,
   cancelSpecLineKeepingCharge,
   compSpecLine,
-  groupSpecBillByHand,
   makeSpecRowOfTwo,
   printSpecBill,
   saveSpecDishes,
@@ -41,13 +34,11 @@ import {
   type SpecDish,
   type SpecVenue,
 } from "./testing/set-menu-spec-fixture.js";
-import { offerProducts } from "./testing/zone-offers.js";
 
 let spec: SpecVenue;
 let venue: PartyVenue;
 /** The full menu's offer of each dish, the same in every zone. */
 let ordinary: Record<SpecDish, string>;
-let takeawayZoneId: string;
 
 useVenueDb({
   migrations: migrationOptionsFor(manifestSets(), null),
@@ -56,13 +47,6 @@ useVenueDb({
   setup: async (db) => {
     spec = await setupSetMenuSpecVenue(db);
     venue = spec.venue;
-    takeawayZoneId = await inTx(venue, async (tx) => {
-      const shop = await createDepartment(tx, { name: "Takeaway shop", orderStart: "counter" });
-      await setDepartmentSalePolicyField(tx, shop.id, "dining", "takeaway");
-      const zone = await createServiceZone(tx, { name: "Takeaway shop", departmentId: shop.id });
-      await ensureOperator(tx, venue.operator.personId);
-      return (await offerProducts(tx, { zone: { zoneId: zone.id } })).zoneId;
-    });
     ordinary = await addSpecDishesToFullMenu(spec);
   },
 });
@@ -636,17 +620,17 @@ describe("Pay for items prices chosen items as their own bill groups them", () =
     expect(await totalOf(bill.tabId)).toBe("2.00");
   });
 
-  it("prices and pays a dish of a Daily on a counter takeaway bill", async () => {
+  it("prices and pays a dish of a Daily on an eat-in Counter bill", async () => {
     const tabId = randomUUID();
     await parkOrder({ db: venue.db }, venue.cfg, {
       id: tabId,
-      zoneId: takeawayZoneId,
+      zoneId: venue.counter.zoneId,
       lines: [
         { menuItemId: ordinary.Soup, quantity: "1" },
         { menuItemId: ordinary.Sirloin, quantity: "1" },
       ],
       operatorId: venue.operator.personId,
-      dining: "takeaway",
+      dining: "eat_in",
     });
     const bill = { partyId: null, tabId };
     expect(await totalOf(tabId)).toBe("19.00");
@@ -659,57 +643,25 @@ describe("Pay for items prices chosen items as their own bill groups them", () =
     expect(await totalOf(tabId)).toBe("6.00");
   });
 
-  it("answers the stored prices of a bill that takes no set menus", async () => {
+  it("answers the stored prices of Counter dishes outside every set menu", async () => {
     const tabId = randomUUID();
     await parkOrder({ db: venue.db }, venue.cfg, {
       id: tabId,
       zoneId: venue.counter.zoneId,
       lines: [
-        { menuItemId: ordinary.Soup, quantity: "1" },
-        { menuItemId: ordinary.Hake, quantity: "1" },
+        { menuItemId: venue.counterItem("Burger"), quantity: "1" },
+        { menuItemId: venue.counterItem("Water"), quantity: "1" },
       ],
       operatorId: venue.operator.personId,
     });
     const bill = { partyId: null, tabId };
-    const picks = [{ lineId: await specLineId(spec, tabId, "Hake") }];
+    const picks = [{ lineId: await specLineId(spec, tabId, "Water") }];
 
-    expect(await preview(bill, picks)).toBe("16.00");
-    const newBill = await pay(bill, picks, "16.00");
+    expect(await preview(bill, picks)).toBe("2.00");
+    const newBill = await pay(bill, picks, "2.00");
 
-    expect(await totalOf(newBill)).toBe("16.00");
-    expect(await totalOf(tabId)).toBe("6.00");
-  });
-
-  it("answers the stored prices of a bill holding set-menu copies that now takes no set menus", async () => {
-    const tabId = randomUUID();
-    await parkOrder({ db: venue.db }, venue.cfg, {
-      id: tabId,
-      zoneId: takeawayZoneId,
-      lines: [
-        { menuItemId: ordinary.Soup, quantity: "1" },
-        { menuItemId: ordinary.Hake, quantity: "1" },
-        { menuItemId: ordinary.Soup, quantity: "1" },
-      ],
-      operatorId: venue.operator.personId,
-      dining: "takeaway",
-    });
-    await groupSpecBillByHand(spec, tabId, []);
-    await venue.db
-      .update(workingOrders)
-      .set({ dining: "eat_in" })
-      .where(eq(workingOrders.id, tabId));
-    expect(await inTx(venue, (tx) => readGroupingCopies(tx, tabId))).not.toEqual([]);
-    const bill = { partyId: null, tabId };
-    const picks = [
-      { lineId: await specLineId(spec, tabId, "Soup") },
-      { lineId: await specLineId(spec, tabId, "Hake") },
-    ];
-
-    expect(await preview(bill, picks)).toBe("22.00");
-    const newBill = await pay(bill, picks, "22.00");
-
-    expect(await totalOf(newBill)).toBe("22.00");
-    expect(await totalOf(tabId)).toBe("6.00");
+    expect(await totalOf(newBill)).toBe("2.00");
+    expect(await totalOf(bill.tabId)).toBe("12.00");
   });
 });
 

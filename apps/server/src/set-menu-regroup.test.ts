@@ -793,7 +793,7 @@ it("groups a takeaway bill's sent dishes into its cheapest set menu, and takes i
   expect(row?.status).toBe("settled");
 });
 
-it("groups a counter takeaway bill's dishes into one set menu, leaving no empty one", async () => {
+it("groups a Counter takeaway bill's dishes into one set menu, leaving no empty one", async () => {
   const id = randomUUID();
   await parkOrder({ db: venue.db }, venue.cfg, {
     id,
@@ -818,23 +818,13 @@ it("groups a counter takeaway bill's dishes into one set menu, leaving no empty 
   ]);
 });
 
-it("writes nothing on a placed bill or a counter bill eaten here", async () => {
+it("writes nothing on a placed bill", async () => {
   const placed = await seated();
   await send(placed, "Soup", "Hake");
   await placeByHand(venue, placed.tabId);
-  const counter = randomUUID();
-  await parkOrder({ db: venue.db }, venue.cfg, {
-    id: counter,
-    zoneId: venue.counter.zoneId,
-    lines: [
-      { menuItemId: ordinary.Soup, quantity: "1" },
-      { menuItemId: ordinary.Hake, quantity: "1" },
-    ],
-    operatorId: OPERATOR,
-  });
-  const before = [await rows(placed.tabId), await rows(counter)];
-  expect(await regroup(placed.tabId, counter)).toEqual(new Set());
-  expect([await rows(placed.tabId), await rows(counter)]).toEqual(before);
+  const before = await rows(placed.tabId);
+  expect(await regroup(placed.tabId)).toEqual(new Set());
+  expect(await rows(placed.tabId)).toEqual(before);
 });
 
 it("changes nothing when a bill is regrouped with nothing changed", async () => {

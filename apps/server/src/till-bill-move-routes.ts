@@ -245,8 +245,6 @@ export function mountTillBillMoveRoutes(
             deps.attendance === undefined
               ? undefined
               : { recorder: deps.attendance, clock: deps.clock },
-            // Only a move that regroups the bill gets here, so no other needs the economic write this requires.
-            (id) => issueIfFullyPaid(tx, fiscal, sendCfg, id, personId),
           );
           if ("tableId" in to) await refuseTakenOff(tx, [to.tableId]);
           return moved;
@@ -301,7 +299,6 @@ async function moveDishesToTable(
       expectedEdits,
     },
     attendance,
-    undefined,
     { kitchenBefore: before },
   );
   await refuseTakenOff(tx, [tableId]);

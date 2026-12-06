@@ -504,6 +504,9 @@ checks are the ones below.
   zone, with the bill's charges unchanged and its refund still pending.)_
   _(2026-11-25, A1572: seating a Counter order is refused while a card payment or refund is pending
   when that changes its set menus, and issues it when that leaves it exactly paid.)_
+  _(2026-12-06, A1515-6 supersedes that exception. The Counter prices the set menu before seating.
+  Seating carries the saved prices and pending money, and issuance stays with payment.
+  [Step 3 of the plan](../plans/2026-12-06-e-a1515-6-counter-set-menus.md).)_
 
 **Both orders of every race are tested as sequential calls** (the engine takes one write
 transaction at a time, plan Global Constraints): cash then a card's P1 on the same last €40.00 (the

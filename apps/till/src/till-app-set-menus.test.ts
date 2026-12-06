@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, expect, it, onTestFinished, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import {
   emit as emitApp,
@@ -63,7 +63,11 @@ import {
 beforeEach(resetAllergyFixture);
 afterEach(cleanupWidgets);
 
-async function openCounterTakeaway(copy = daily, overrides: Record<string, unknown> = {}) {
+async function openFreshCounter(
+  dining: "eat_in" | "takeaway",
+  copy = daily,
+  overrides: Record<string, unknown> = {},
+) {
   resetBillPayDrafts();
   const zone = {
     ...offers,
@@ -89,8 +93,10 @@ async function openCounterTakeaway(copy = daily, overrides: Record<string, unkno
   await flushCounter(el);
   await startCounterBasket(el);
   const counter = el.shadowRoot!.querySelector("till-counter-screen")!;
-  await userEvent.click(page.elementLocator(counter).getByText("Take away", { exact: true }));
-  await vi.waitFor(() => expect(counter.store.dining).toBe("takeaway"));
+  if (dining === "takeaway") {
+    await userEvent.click(page.elementLocator(counter).getByText("Take away", { exact: true }));
+  }
+  await vi.waitFor(() => expect(counter.store.dining).toBe(dining));
   await flushCounter(el);
   return { api, el, counter };
 }
@@ -101,18 +107,53 @@ function counterPay(counter: TillCounterScreen) {
     .shadowRoot!.querySelector<HTMLElement>("[data-counter-pay]")!;
 }
 
-it("shows the counter its set-menu folders on a takeaway order, with no count", async () => {
-  const { counter } = await openCounterTakeaway();
+it("adds a takeaway Counter dish from a set-menu folder without asking for counts", async () => {
+  const { counter } = await openFreshCounter("takeaway");
   await showCounterMenu(counter);
-  await expect
-    .element(page.elementLocator(counter).getByRole("button", { name: /Daily menu/ }))
-    .toBeInTheDocument();
-  expect(counter.setMenuCopies.map(({ copy }) => copy.menuId)).toEqual([daily.menuId]);
+  const menu = page.elementLocator(counter);
+  await userEvent.click(menu.getByRole("button", { name: /Daily menu/ }));
+  await userEvent.click(menu.getByRole("button", { name: /Soup/ }));
   expect(counter.shadowRoot!.querySelector("till-set-menu-counts")).toBeNull();
+  expect(counter.store.lines).toMatchObject([
+    { setMenuId: daily.menuId, product: { menuItemId: "soup", menuVersionId: "v1" } },
+  ]);
 });
 
+it.each([
+  [390, 844],
+  [1280, 800],
+])(
+  "adds a dish from a set-menu folder to an eat-in Counter basket at %i × %i",
+  async (width, height) => {
+    const oldWidth = innerWidth;
+    const oldHeight = innerHeight;
+    onTestFinished(() => page.viewport(oldWidth, oldHeight));
+    await page.viewport(width, height);
+    const { counter, el } = await openFreshCounter("eat_in");
+    await showCounterMenu(counter);
+    const menu = page.elementLocator(counter);
+    const folder = menu.getByRole("button", { name: /Daily menu/ });
+    await expect.element(folder, { timeout: 1500 }).toBeVisible();
+    await userEvent.click(folder);
+    await userEvent.click(menu.getByRole("button", { name: /Soup/ }));
+    expect(counter.store.lines).toMatchObject([
+      {
+        quantity: "1",
+        setMenuId: daily.menuId,
+        product: { menuItemId: "soup", menuVersionId: "v1" },
+      },
+    ]);
+    const closeMenu = counter.shadowRoot!.querySelector<HTMLElement>("[data-menu-foot]");
+    if (closeMenu !== null) await userEvent.click(closeMenu);
+    await userEvent.click(menu.getByText("Take away", { exact: true }));
+    await flushCounter(el);
+    expect(counter.store.dining).toBe("takeaway");
+    expect(counter.store.lines[0]?.setMenuId).toBe(daily.menuId);
+  },
+);
+
 it.each(["fresh", "parked"])(
-  "shows prices for a %s takeaway and takes the amount confirmed in Pay",
+  "shows prices for %s eat-in and takes the amount confirmed in Pay",
   async (kind) => {
     const fromPark = kind === "parked";
     const tendered = fromPark ? "25" : "21";
@@ -159,7 +200,7 @@ it.each(["fresh", "parked"])(
     let beforeEdit = fromPark;
     const storedLines = () =>
       beforeEdit ? [kept, folderDish, groupedDish] : [fromPark ? kept : folderDish];
-    const { api, el, counter } = await openCounterTakeaway(copy, {
+    const { api, el, counter } = await openFreshCounter("eat_in", copy, {
       parkOrder: vi.fn(async ({ id }: { id: string }) => ({ id, orderNumber: 10 })),
       updateWorkingOrder: vi.fn(async () => {
         beforeEdit = false;
@@ -173,7 +214,7 @@ it.each(["fresh", "parked"])(
         label: null,
         expectedEdit: null,
         invoiceType: "F2",
-        dining: "takeaway",
+        dining: "eat_in",
         diningChoice: "locked",
         kitchenNote: { scope: { workingOrderId: id }, note: null, revision: 0, ownerRevision: 0 },
         setMenus: {
@@ -210,8 +251,8 @@ it.each(["fresh", "parked"])(
     const total = () => counterPay(counter).textContent;
     const pay = () => page.elementLocator(counterPay(counter));
     if (fromPark) {
-      emit(counter, "retrieve-order", { id: "parked-takeaway" });
-      await vi.waitFor(() => expect(counter.store.id).toBe("parked-takeaway"));
+      emit(counter, "retrieve-order", { id: "parked-eat-in" });
+      await vi.waitFor(() => expect(counter.store.id).toBe("parked-eat-in"));
       await price("22.00").toBeVisible();
       counter.store.removeLine(2);
       counter.store.removeLine(1);
@@ -267,7 +308,7 @@ async function reopenedSetMenu(total?: string) {
       label: null,
       expectedEdit: null,
       invoiceType: "F2",
-      dining: "takeaway",
+      dining: "eat_in",
       diningChoice: "locked",
       kitchenNote: { scope: { workingOrderId: id }, note: null, revision: 0, ownerRevision: 0 },
       setMenus: {

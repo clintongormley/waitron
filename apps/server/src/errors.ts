@@ -30,8 +30,6 @@ declare module "@waitron/shared" {
   interface ErrorParams {
     "set_menu.moves_with_set_menu": { dishName: string };
     "set_menu.worked_out_by_bill": Record<string, never>;
-    "set_menu.not_seated": Record<string, never>;
-    "set_menu.bill_holds_set_menus": Record<string, never>;
     "module.not_prepared": { module: string };
     "module.providers_enabled": Record<string, never>;
     "module.disabled": { module: string };

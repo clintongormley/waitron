@@ -627,8 +627,10 @@ order. A line not yet sent takes the new customer-facing or prep station name of
 or option at the next change to the order.
 
 When you set up a Madrid demo in English, its staff and prep station names are in English.
-At a table at lunch, open **Lunch menus** for the **Menu of the day** (€14) or the **Special
-menu** (€23). Try the **Sirloin** for an €8 supplement on the Menu of the day.
+At a table for four at lunch, open **Lunch menus**. Add four portions of **Gazpacho**, two of
+**Sirloin**, one of **Cod** and one of **Hake in batter**. The bill comes to €81 for those dishes.
+It includes three orders of the **Menu of the day** at €14 each, one **Special menu** at €23
+and two €8 Sirloin supplements.
 **Salad** uses the prep station name
 **SALAD · LUNCH** and a custom **Portion** unit, abbreviated **ptn**. **House coffee** has two
 variants and the prep station name **COFFEE · DOWNSTAIRS BAR**. Customer names keep the venue's

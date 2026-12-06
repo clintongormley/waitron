@@ -1,5 +1,4 @@
 import { eq } from "drizzle-orm";
-import { workingOrders } from "@waitron/db";
 import { expect, it } from "vitest";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { menuDocumentHash, menuVersions, updateMenuDetails, updateProduct } from "@waitron/menu";
@@ -76,17 +75,6 @@ it("reads a saved set-menu dish as unavailable after it sells out", async () => 
   } finally {
     await setAvailable(true);
   }
-});
-
-it("refuses set-menu dishes on an eat-in bill with counter service", async () => {
-  const bill = await tableBill();
-  await inTx(venue, (tx) =>
-    tx
-      .update(workingOrders)
-      .set({ serviceMode: "ticket_then_pay" })
-      .where(eq(workingOrders.id, bill.tabId)),
-  );
-  await expect(save(bill, dessert())).rejects.toMatchObject({ code: "set_menu.not_seated" });
 });
 
 it("refuses a measured dish even when an existing copy lists it", async () => {

@@ -20,14 +20,6 @@ const CODE_MESSAGES: Record<string, { en: string; es: string }> = {
     en: "Connected card payments are off.",
     es: "Los pagos con tarjeta conectada están desactivados.",
   },
-  "set_menu.not_seated": {
-    en: "A set menu cannot be added here. Set menus are only available at a seated table or on a takeaway or delivery order.",
-    es: "Aquí no se puede añadir un menú. Los menús solo están disponibles en una mesa ocupada o en un pedido para llevar o a domicilio.",
-  },
-  "set_menu.bill_holds_set_menus": {
-    en: "This bill holds set menus, which are only for a seated table or a takeaway or delivery order.",
-    es: "Esta cuenta tiene menús, que solo son para una mesa ocupada o un pedido para llevar o a domicilio.",
-  },
   "set_menu.moves_with_set_menu": {
     en: "{dishName} can only move together with its set menu.",
     es: "{dishName} solo puede moverse junto con su menú.",

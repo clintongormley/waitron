@@ -212,10 +212,14 @@ it("links nothing for a dish on no set menu", async () => {
   expect(await links(tabId)).toEqual([]);
 });
 
-it("links nothing on a counter order eaten in, and still takes the dish", async () => {
-  const { venue } = fixture;
+it("links the available set-menu copies when the Counter parks an eat-in dish", async () => {
+  const { venue, copy } = fixture;
+  const versionId = await currentVersion();
   const id = await counterOrder(venue, "Flan");
-  expect(await links(id)).toEqual([]);
+  expect(byMenu(await links(id))).toEqual({
+    [copy.menuId]: versionId,
+    [special.menuId]: versionId,
+  });
   const lines = await venue.db
     .select({ name: workingOrderLines.name })
     .from(workingOrderLines)
@@ -276,7 +280,7 @@ it("brings the source's recorded set menus with a dish moved to a bill without l
   expect(byMenu(await links(target))).toEqual(recorded);
 });
 
-it("brings no set menus with a dish moved off a takeaway order switched to eaten in", async () => {
+it("brings the recorded set menus with a dish moved off a takeaway order switched to eat-in", async () => {
   const { venue, copy } = fixture;
   const choice = await inTx(venue, async (tx) => {
     const shop = await createDepartment(tx, { name: "Choice shop", orderStart: "counter" });
@@ -295,9 +299,8 @@ it("brings no set menus with a dish moved off a takeaway order switched to eaten
     operatorId: OPERATOR,
     dining: "takeaway",
   });
-  expect((await links(id)).map(({ menuId }) => menuId).sort()).toEqual(
-    [copy.menuId, special.menuId].sort(),
-  );
+  const recorded = byMenu(await links(id));
+  expect(Object.keys(recorded).sort()).toEqual([copy.menuId, special.menuId].sort());
   const { revision } = await billRow(venue, id);
   await inTx(venue, (tx) =>
     switchOrderDining(tx, id, "eat_in", revision, { operatorId: OPERATOR, expectedEdit: null }),
@@ -320,7 +323,7 @@ it("brings no set menus with a dish moved off a takeaway order switched to eaten
     .where(eq(workingOrderLines.workingOrderId, billId));
   expect(moved).toEqual([{ id: dish!.id }]);
   expect((await billRow(venue, billId)).dining).toBe("eat_in");
-  expect(await links(billId)).toEqual([]);
+  expect(byMenu(await links(billId))).toEqual(recorded);
 });
 
 async function parkTakeaway(...menuItemIds: string[]) {

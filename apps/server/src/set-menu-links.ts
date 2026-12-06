@@ -4,18 +4,13 @@ import {
   menus,
   products,
   workingOrderLines,
-  workingOrders,
   type Transaction,
 } from "@waitron/db";
 import type { ZoneSelling, ZoneSetMenus } from "@waitron/module";
 import { copiesListing, newBillVersionOf, setMenuCopyOf, type SetMenuCopy } from "@waitron/shared";
 import { serveRecordedSetMenus } from "@waitron/venue-service";
 import { VENUE_SERVICE } from "./modules.js";
-import {
-  isSetMenuBill,
-  readBillSetMenuVersions,
-  type RecordedSetMenuVersion,
-} from "./set-menu-bill.js";
+import { readBillSetMenuVersions, type RecordedSetMenuVersion } from "./set-menu-bill.js";
 
 /** A dish as a set menu lists it: a variant by its parent's id and its own. */
 interface ListedDish {
@@ -94,7 +89,6 @@ export async function newSetMenuVersionsFor(
   { zoneId, selling, dishes }: SetMenuLinks,
 ): Promise<RecordedSetMenuVersion[]> {
   if (dishes.length === 0 || zoneId === undefined || !(await venueHasSetMenus(tx))) return [];
-  if (!(await isSetMenuBill(tx, billId))) return [];
   const bySource = new Map<readonly string[], ListedDish[]>();
   for (const dish of dishes) {
     const { sourceMenuIds } = dish;
@@ -144,30 +138,6 @@ export async function linkSetMenusFor(
         billSetMenuCopies.menuVersionId,
       ],
     });
-}
-
-/** {@link linkSetMenusFor} the dishes `billId` already holds, as its zone sells now. */
-export async function linkSetMenusForHeldDishes(tx: Transaction, billId: string): Promise<void> {
-  const [bill] = await tx
-    .select({ zoneId: workingOrders.zoneId })
-    .from(workingOrders)
-    .where(eq(workingOrders.id, billId));
-  if (bill?.zoneId == null) return;
-  const productIds = topLevelProductIds(
-    await tx
-      .select({
-        productId: workingOrderLines.productId,
-        parentLineId: workingOrderLines.parentLineId,
-        setMenuRole: workingOrderLines.setMenuRole,
-      })
-      .from(workingOrderLines)
-      .where(eq(workingOrderLines.workingOrderId, billId)),
-  );
-  await linkSetMenusFor(tx, billId, {
-    zoneId: bill.zoneId,
-    selling: new Date(),
-    dishes: await listedDishes(tx, productIds),
-  });
 }
 
 /** The (set menu, version) pairs `billId` records whose copy lists one of the top-level dishes among

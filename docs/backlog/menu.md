@@ -262,6 +262,9 @@ uses its payment quote. Split needs a price read for the table move itself.
 
 ## Decisions and deliberate limits
 
+- **The Counter sells set menus for Eat here and Take away** (owner, 2026-12-06).
+  [A1515-6 decision](../superpowers/plans/2026-12-06-e-a1515-6-counter-set-menus.md).
+
 - **Menu sorting on phones** (watcher, 2026-11-23). The Status heading sorts by status where
   it is visible. The phone layout sorts by Name when Status disappears.
   [Menus screen](../../apps/dashboard/src/screens/menus-screen.ts) applies the fallback in `updated`.

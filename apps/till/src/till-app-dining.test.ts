@@ -125,7 +125,7 @@ describe("the counter's way of selling (A1522)", () => {
     expect(vi.mocked(api.recordSale).mock.calls[0]![8]).toBe("takeaway");
   });
 
-  it("Take away on a saved order switches it on the server and shows the way it now sells", async () => {
+  it("Take away on a saved order switches it on the server and shows the way it now sells without reading prices again", async () => {
     const { el, api, counter } = await counterApp({
       retrieveWorkingOrder: vi
         .fn()
@@ -139,30 +139,10 @@ describe("the counter's way of selling (A1522)", () => {
     await chooseWay(el, counter(), "Take away");
 
     expect(api.switchDining).toHaveBeenCalledExactlyOnceWith("wo-1", "takeaway", 2, null);
+    expect(api.retrieveWorkingOrder).toHaveBeenCalledTimes(1);
     expect(counter().store.dining).toBe("takeaway");
     expect(counter().store.revision).toBe(3);
     expect(segmented(counter())!.value).toBe("takeaway");
-    expect(banner(el)).toBeNull();
-  });
-
-  it("Take away on a saved order reads it again, so the set menus the server formed show", async () => {
-    const regrouped = { ...savedOrder("open", 3), dining: "takeaway" };
-    regrouped.lines = [{ ...regrouped.lines[0]!, quantity: "2.000" }];
-    const retrieveWorkingOrder = vi
-      .fn()
-      .mockResolvedValueOnce(savedOrder("open"))
-      .mockResolvedValue(regrouped);
-    const { el, counter } = await counterApp({ retrieveWorkingOrder });
-    emit(counter(), "retrieve-order", { id: "wo-1" });
-    await flush(el);
-    expect(counter().store.total.toString()).toBe("1.80");
-
-    await chooseWay(el, counter(), "Take away");
-    await flush(el);
-
-    expect(retrieveWorkingOrder).toHaveBeenCalledTimes(2);
-    expect(counter().store.total.toString()).toBe("3.60");
-    expect(counter().store.dining).toBe("takeaway");
     expect(banner(el)).toBeNull();
   });
 

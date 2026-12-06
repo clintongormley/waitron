@@ -1637,7 +1637,6 @@ it.each([
 });
 
 it.each([
-  ["set_menu.not_seated", "seated table", "mesa ocupada"],
   ["set_menu.moves_with_set_menu", "Hake", "Hake"],
   ["set_menu.dish_sold_by_measure", "by weight", "al peso"],
 ] as const)("words %s in English and Spanish", (code, english, spanish) => {
@@ -1647,11 +1646,6 @@ it.each([
 });
 
 it.each([
-  [
-    "set_menu.bill_holds_set_menus",
-    "This bill holds set menus, which are only for a seated table or a takeaway or delivery order.",
-    "Esta cuenta tiene menús, que solo son para una mesa ocupada o un pedido para llevar o a domicilio.",
-  ],
   [
     "set_menu.worked_out_by_bill",
     "This is a set menu the bill works out by itself.",

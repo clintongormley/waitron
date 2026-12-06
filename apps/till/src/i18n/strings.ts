@@ -2284,10 +2284,6 @@ export const en = {
   "held.move_to_table": "Move to table",
   "held.no_tables": "The floor lists no tables to move it to",
   "counter.moved_to_table": "Moved to {table}",
-  "counter.moved_to_table_overpaid":
-    "Moved to {table}. It has been paid {amount} more than it now comes to: refund the extra, or keep it as a tip, on its bill there.",
-  "counter.moved_to_table_overpaid_give_back":
-    "Moved to {table}. It has been paid {amount} more than it now comes to: refund the extra on its bill there.",
   "counter.held_move_draft_conflict": "Someone else has unsent dishes on this parked order.",
   "bill.pay_with_bill_payments": "Part of this bill is already paid.",
   "bill.received_exceeds_total_excess":
@@ -5239,10 +5235,6 @@ export const es: Record<StringKey, string> = {
   "held.move_to_table": "Pasar a mesa",
   "held.no_tables": "El plano no tiene mesas a las que pasarlo",
   "counter.moved_to_table": "Pasado a {table}",
-  "counter.moved_to_table_overpaid":
-    "Pasado a {table}. Se han pagado {amount} de más: devuelve lo que sobra, o déjalo de propina, en su cuenta.",
-  "counter.moved_to_table_overpaid_give_back":
-    "Pasado a {table}. Se han pagado {amount} de más: devuelve lo que sobra en su cuenta.",
   "counter.held_move_draft_conflict":
     "Otra persona tiene platos sin enviar en este pedido aparcado.",
   "bill.pay_with_bill_payments": "Parte de esta cuenta ya está pagada.",

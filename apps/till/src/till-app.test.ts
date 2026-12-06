@@ -21175,39 +21175,7 @@ describe("the counter's held orders: moving one to a table, and paying a moved b
     },
   );
 
-  it("offers the receipt of an order the move issued, and closing it keeps the basket", async () => {
-    const { el, c } = await counterWith({
-      moveBill: vi
-        .fn()
-        .mockResolvedValue({ partyId: "v-new", billId: "wo-12", invoice: saleResult }),
-      getReceiptPrintStatus: vi.fn().mockResolvedValue({ status: "not_queued" }),
-    });
-    c.store.addProduct(coffee, "1");
-    await el.updateComplete;
-    const id = c.store.id;
-    const heldReads = vi.mocked(currentApi.listWorkingOrders).mock.calls.length;
-
-    emit(c, "move-held-order", { orderId: "wo-12", tableId: "t9", seated: null });
-    await flush(el);
-    await answerCounterMoveIfAsked(el);
-
-    expect(ticket(el)!.localName).toBe("till-settlement-document-dialog");
-    expect(ticket(el)!.result).toEqual(saleResult);
-    expect(ticket(el)!.originalReceiptAvailable).toBe(true);
-    expect(currentApi.getReceiptPrintStatus).toHaveBeenCalledWith("wo-12");
-    expect(toast(el).open).toBe(true);
-    expect(currentApi.listWorkingOrders).toHaveBeenCalledTimes(heldReads + 1);
-
-    closeTicket(el);
-    await flush(el);
-
-    expect(ticket(el)).toBeNull();
-    expect(counter(el)).not.toBeNull();
-    expect(c.store.id).toBe(id);
-    expect(c.store.lines).toHaveLength(1);
-  });
-
-  it("opens no ticket window for a move that issued nothing", async () => {
+  it("confirms the whole-bill move without opening or printing a receipt", async () => {
     const { el, c } = await counterWith();
 
     emit(c, "move-held-order", { orderId: "wo-12", tableId: "t9", seated: null });
@@ -21217,60 +21185,7 @@ describe("the counter's held orders: moving one to a table, and paying a moved b
     expect(currentApi.moveBill).toHaveBeenCalledOnce();
     expect(toast(el).open).toBe(true);
     expect(ticket(el)).toBeNull();
-  });
-
-  it.each([
-    [true, ["payment.take"], "counter.moved_to_table_overpaid"],
-    [true, [], "counter.moved_to_table_overpaid_give_back"],
-    [false, ["payment.take"], "counter.moved_to_table_overpaid_give_back"],
-  ] as const)(
-    "says what an order left overpaid was paid over, taking tips %s, permitted %j",
-    async (tipsEnabled, permissions, words) => {
-      const { el, c } = await counterWith({
-        getTill: vi.fn().mockResolvedValue({ ...till, tipsEnabled }),
-        moveBill: vi
-          .fn()
-          .mockResolvedValue({ partyId: "v-new", billId: "wo-12", overpaid: "6.00" }),
-      });
-      (el as unknown as { permissions: readonly string[] }).permissions = permissions;
-      emit(c, "move-held-order-open", { orderId: "wo-12" });
-      await flush(el);
-
-      emit(c, "move-held-order", { orderId: "wo-12", tableId: "t9", seated: null });
-      await flush(el);
-      await answerCounterMoveIfAsked(el);
-
-      expect(toast(el).open).toBe(true);
-      expect(toast(el).message).toBe(
-        t(words)
-          .replace("{table}", "Table 9")
-          .replace("{amount}", formatMoney("6.00", currentLocale())),
-      );
-      expect(toast(el).message).not.toMatch(/[{}]/);
-      expect(ticket(el)).toBeNull();
-    },
-  );
-
-  it("words an order left overpaid in both languages", () => {
-    const locale = currentLocale();
-    try {
-      setLocale("en");
-      expect(t("counter.moved_to_table_overpaid")).toBe(
-        "Moved to {table}. It has been paid {amount} more than it now comes to: refund the extra, or keep it as a tip, on its bill there.",
-      );
-      expect(t("counter.moved_to_table_overpaid_give_back")).toBe(
-        "Moved to {table}. It has been paid {amount} more than it now comes to: refund the extra on its bill there.",
-      );
-      setLocale("es");
-      expect(t("counter.moved_to_table_overpaid")).toBe(
-        "Pasado a {table}. Se han pagado {amount} de más: devuelve lo que sobra, o déjalo de propina, en su cuenta.",
-      );
-      expect(t("counter.moved_to_table_overpaid_give_back")).toBe(
-        "Pasado a {table}. Se han pagado {amount} de más: devuelve lo que sobra en su cuenta.",
-      );
-    } finally {
-      setLocale(locale);
-    }
+    expect(currentApi.printReceipt).not.toHaveBeenCalled();
   });
 
   it("offers to send a move again once it has had no answer for the time limit", async () => {
@@ -21302,10 +21217,7 @@ describe("the counter's held orders: moving one to a table, and paying a moved b
   });
 
   describe("an answer that comes after staff have moved on", () => {
-    async function lateAnswer(
-      result: object,
-      moveOn: (el: TillApp, c: TillCounterScreen) => unknown,
-    ) {
+    async function lateAnswer(moveOn: (el: TillApp, c: TillCounterScreen) => unknown) {
       let answer!: (result: unknown) => void;
       const mounted = await counterWith({
         moveBill: vi.fn(
@@ -21328,58 +21240,16 @@ describe("the counter's held orders: moving one to a table, and paying a moved b
       await moveOn(el, c);
       el.requestUpdate();
       await flush(el);
-      answer({ partyId: "v7", billId: "wo-12", ...result });
+      answer({ partyId: "v7", billId: "wo-12" });
       await flush(el);
       return el;
     }
     const allergyDialog = (el: TillApp) =>
       el.shadowRoot!.querySelector("till-party-allergy-dialog");
     const ringUp = (_: TillApp, c: TillCounterScreen) => c.store.addProduct(coffee, "1");
-    const openTable7 = async (el: TillApp) => {
-      selectTab(el, "floor");
-      await flush(el);
-      emit(floor(el)!, "open-table", { tableId: "t7", seated: true });
-      await flush(el);
-      expect(tableOrder(el)).not.toBeNull();
-    };
-
-    it.each([
-      ["the basket has changed", ringUp],
-      ["the floor is on screen", (el: TillApp) => selectTab(el, "floor")],
-      ["a table with a party is open", openTable7],
-    ] as const)("prints the receipt it owes once %s", async (_, moveOn) => {
-      const el = await lateAnswer({ invoice: saleResult }, moveOn);
-
-      expect(currentApi.printReceipt).toHaveBeenCalledExactlyOnceWith("wo-12", { ifOwed: true });
-      expect(ticket(el)).toBeNull();
-      expect(toast(el).open).toBe(false);
-    });
-
-    it.each([
-      ["the basket has changed", ringUp],
-      ["the floor is on screen", (el: TillApp) => selectTab(el, "floor")],
-      ["a table with a party is open", openTable7],
-    ] as const)("says what the order was paid over once %s", async (_, moveOn) => {
-      const el = await lateAnswer({ overpaid: "6.00" }, moveOn);
-
-      expect(toast(el).open).toBe(true);
-      expect(toast(el).message).toBe(
-        t("counter.moved_to_table_overpaid_give_back")
-          .replace("{table}", "Table 7")
-          .replace("{amount}", formatMoney("6.00", currentLocale())),
-      );
-      expect(currentApi.printReceipt).not.toHaveBeenCalled();
-    });
-
-    it("prints the receipt it owes once the till is off the page", async () => {
-      const el = await lateAnswer({ invoice: saleResult, overpaid: "6.00" }, (el) => el.remove());
-
-      expect(currentApi.printReceipt).toHaveBeenCalledExactlyOnceWith("wo-12", { ifOwed: true });
-      expect(ticket(el)).toBeNull();
-    });
 
     it("leaves a second move's allergy dialog up", async () => {
-      const el = await lateAnswer({}, async (el) => {
+      const el = await lateAnswer(async (el) => {
         selectTab(el, "floor");
         await flush(el);
         selectTab(el, "counter");
@@ -21422,19 +21292,18 @@ describe("the counter's held orders: moving one to a table, and paying a moved b
         return el;
       }
 
-      it("sends the move again and follows its answer", async () => {
+      it("sends the move again and keeps the new basket on its answer", async () => {
         const moveBill = vi.fn().mockResolvedValue({
           partyId: "v7",
           billId: "wo-12",
-          invoice: saleResult,
-          overpaid: "6.00",
         });
         const el = await droppedSend(ringUp, moveBill);
 
         expect(moveBill).toHaveBeenCalledTimes(2);
         expect(moveBill.mock.calls[1]!.slice(0, 4)).toEqual(moveBill.mock.calls[0]!.slice(0, 4));
-        expect(currentApi.printReceipt).toHaveBeenCalledExactlyOnceWith("wo-12", { ifOwed: true });
-        expect(toast(el).open).toBe(true);
+        expect(currentApi.printReceipt).not.toHaveBeenCalled();
+        expect(toast(el).open).toBe(false);
+        expect(counter(el)!.store.lines).toHaveLength(1);
       });
 
       it("says nothing when no send is answered", async () => {
@@ -21464,11 +21333,12 @@ describe("the counter's held orders: moving one to a table, and paying a moved b
       });
     });
 
-    it("says nothing of an order it neither issued nor overpaid", async () => {
-      const el = await lateAnswer({}, ringUp);
+    it("keeps the new basket when an earlier move completes", async () => {
+      const el = await lateAnswer(ringUp);
 
       expect(currentApi.printReceipt).not.toHaveBeenCalled();
       expect(toast(el).open).toBe(false);
+      expect(counter(el)!.store.lines).toHaveLength(1);
     });
 
     it.each([
@@ -21479,8 +21349,8 @@ describe("the counter's held orders: moving one to a table, and paying a moved b
         },
       ],
       ["operator", (el: TillApp) => emit(shell(el)!, "logout")],
-    ] as const)("does neither for another %s", async (_, moveOn) => {
-      const el = await lateAnswer({ invoice: saleResult, overpaid: "6.00" }, moveOn);
+    ] as const)("keeps the new %s free of a late move receipt or notice", async (_, moveOn) => {
+      const el = await lateAnswer(moveOn);
 
       expect(currentApi.printReceipt).not.toHaveBeenCalled();
       expect(toast(el)?.open ?? false).toBe(false);

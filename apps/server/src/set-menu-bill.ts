@@ -4,7 +4,6 @@ import {
   billSetMenuCopies,
   menuReleases,
   menuVersions,
-  orderDraftLines,
   products,
   statementChunks,
   workingOrderLines,
@@ -12,7 +11,6 @@ import {
   type Transaction,
 } from "@waitron/db";
 import {
-  AppError,
   contentLanguageCode,
   setMenuCopyOf,
   type BillSetMenuState,
@@ -40,47 +38,6 @@ export async function hasBillSetMenuLines(
     )
     .limit(1);
   return line !== undefined;
-}
-
-export async function hasDraftSetMenuLines(tx: Transaction, draftId: string): Promise<boolean> {
-  const [line] = await tx
-    .select({ id: orderDraftLines.id })
-    .from(orderDraftLines)
-    .where(and(eq(orderDraftLines.draftId, draftId), isNotNull(orderDraftLines.setMenuId)))
-    .limit(1);
-  return line !== undefined;
-}
-
-export async function isSetMenuBill(tx: Transaction, workingOrderId: string): Promise<boolean> {
-  const [order] = await tx
-    .select({
-      partyId: workingOrders.partyId,
-      dining: workingOrders.dining,
-      serviceMode: workingOrders.serviceMode,
-    })
-    .from(workingOrders)
-    .where(eq(workingOrders.id, workingOrderId));
-  return order !== undefined && isSetMenuBillRow(order);
-}
-
-/** {@link isSetMenuBill} for a bill row already read. */
-export function isSetMenuBillRow(
-  order: Pick<typeof workingOrders.$inferSelect, "partyId" | "dining" | "serviceMode">,
-): boolean {
-  return (
-    order.dining === "takeaway" || (order.partyId !== null && order.serviceMode === "table_tab")
-  );
-}
-
-/** `unwritten`: the bill's row when this transaction has not written it yet. */
-export async function refuseUnlessSetMenuBill(
-  tx: Transaction,
-  workingOrderId: string,
-  unwritten?: Pick<typeof workingOrders.$inferSelect, "partyId" | "dining" | "serviceMode">,
-): Promise<void> {
-  const holds =
-    unwritten === undefined ? await isSetMenuBill(tx, workingOrderId) : isSetMenuBillRow(unwritten);
-  if (!holds) throw new AppError("set_menu.not_seated", {});
 }
 
 /** Every (set menu, version) the bill records: a moved set menu can bring a second version (D26). */

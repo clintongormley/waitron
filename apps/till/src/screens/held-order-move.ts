@@ -66,9 +66,7 @@ interface HeldOrderMoveCallbacks {
   presentLateSend(prompt: LateSendPrompt): void;
   askDiscounts(error: unknown, moving: CheckRequest): Promise<true> | false;
   onTableRefusal(error: unknown, live: () => boolean): Promise<void>;
-  sayMoved(table: string, overpaid?: string): void;
-  printOwedReceipt(orderId: string): Promise<void> | undefined;
-  showReceipt(orderId: string, invoice: NonNullable<MoveBillResult["invoice"]>): void;
+  sayMoved(table: string): void;
   refreshHeld(message: "refresh.held" | "refresh.held_after_move"): Promise<void>;
   resend<T>(
     write: (signal: AbortSignal) => Promise<T>,
@@ -452,7 +450,6 @@ export class HeldOrderMove {
     const live = () => this.#counterRelocationCurrent(asked);
     const moveTo = this.callbacks.tables().find((table) => table.id === tableId);
     const label = moveTo === undefined ? "" : shownUnder(moveTo);
-    let moved: MoveBillResult | false;
     try {
       if (
         !(await this.callbacks.askStoredDeadEnds(
@@ -464,14 +461,8 @@ export class HeldOrderMove {
         return;
       if (!live()) return;
       const chooseAgain = held === undefined ? undefined : () => held.chooseMoveTableAgain(orderId);
-      moved = await this.#moveCounterWithAllergy(asked, chooseAgain);
-      if (!moved) return;
-      if (!this.host.isConnected || !live()) {
-        if (!this.#sameSession(asked)) return;
-        if (moved.invoice !== undefined) void this.callbacks.printOwedReceipt(orderId);
-        if (moved.overpaid !== undefined) this.callbacks.sayMoved(label, moved.overpaid);
-        return;
-      }
+      const moved = await this.#moveCounterWithAllergy(asked, chooseAgain);
+      if (!moved || !this.host.isConnected || !live()) return;
     } catch (error) {
       if (!live()) return;
       const code = (error as { code?: string } | undefined)?.code;
@@ -490,10 +481,7 @@ export class HeldOrderMove {
     if (this.callbacks.store().id === orderId) {
       this.callbacks.clearBasket();
     }
-    this.callbacks.sayMoved(label, moved.overpaid);
-    if (moved.invoice !== undefined) {
-      this.callbacks.showReceipt(orderId, moved.invoice);
-    }
+    this.callbacks.sayMoved(label);
     await this.callbacks.refreshHeld("refresh.held_after_move");
   }
 }

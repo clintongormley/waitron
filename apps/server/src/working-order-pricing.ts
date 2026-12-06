@@ -61,11 +61,7 @@ import {
 } from "./modifier-selection.js";
 import { VENUE_SERVICE } from "./modules.js";
 import { type RetainedCourseLine, RETAINED_COURSE } from "./retained-course.js";
-import {
-  SET_MENU_DRAFT_LINE,
-  type SetMenuDraftLine,
-  refuseUnlessSetMenuBill,
-} from "./set-menu-bill.js";
+import { SET_MENU_DRAFT_LINE, type SetMenuDraftLine } from "./set-menu-bill.js";
 import type { SetMenuLinks } from "./set-menu-links.js";
 import {
   type SetMenuOfferLookup,
@@ -312,7 +308,6 @@ export async function priceOrderLines(
   invalidMakeAt: "refuse" | "ignore" = "refuse",
   periodCheck: "added" | "quote" | "none" = "added",
   lateSend?: LateSendConfirmation,
-  unwrittenBill?: Parameters<typeof refuseUnlessSetMenuBill>[2],
   routing = routingOnce(tx, new Date()),
   zoneConfirmation?: ClosedZoneConfirmation,
   customItems?: CustomItems,
@@ -348,7 +343,6 @@ export async function priceOrderLines(
       invalidMakeAt,
       periodCheck,
       lateSend,
-      unwrittenBill,
       routing,
       zoneConfirmation,
       undefined,
@@ -399,7 +393,6 @@ export async function priceOrderLines(
       ? []
       : [{ ...line, setMenuId: draft.setMenuId, menuVersionId: line.menuVersionId ?? null }];
   });
-  if (setMenuLines.length > 0) await refuseUnlessSetMenuBill(tx, workingOrderId, unwrittenBill);
   const setMenus = await setMenuOfferLookup(tx, workingOrderId, setMenuLines, offers.menus);
   const selectedSetMenu = (line: (typeof requestedLines)[number]) => {
     if (line[STORED_SET_MENU_OFFER] !== undefined) return line[STORED_SET_MENU_OFFER];

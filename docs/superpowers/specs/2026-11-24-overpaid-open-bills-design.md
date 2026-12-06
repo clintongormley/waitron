@@ -327,7 +327,9 @@ request yet and still being edited) or **L** (`feat/give-money-back-till`).
   `adjustments-apply.ts:815`). Read, not run for each.
 - **Advances:** `refuseBelowAdvances` `pay-for-items.ts:207` moves to the callers above. _2026-11-25,
   A1572: it is exported from `bill-advances.ts` and seating a Counter order that changes its set menus
-  calls it too._ "Filing
+  calls it too._ _2026-12-06, A1515-6 supersedes that seating step. The Counter prices the set menu
+  before seating, and the move carries the saved prices.
+  [Step 3 of the plan](../plans/2026-12-06-e-a1515-6-counter-set-menus.md)._ "Filing
   needs no such step" `invoice-corrections.ts:591-598` is why the other order sticks;
   `advance.exceeds_bill` refuses printing. Refund of an advance: `bill.refund_of_advance`
   (`bill-refunds.ts:225`); lane L D18 opens its window on the ticket. Leave advances out of the

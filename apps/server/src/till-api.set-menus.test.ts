@@ -1,7 +1,7 @@
 import { eq } from "drizzle-orm";
 import { Hono } from "hono";
 import { expect, it, vi } from "vitest";
-import { floorZones, persons, ticketItems, workingOrderLines } from "@waitron/db";
+import { floorZones, persons, sales, ticketItems, workingOrderLines } from "@waitron/db";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { loginWithPin } from "@waitron/identity";
 import { updateMenuDetails } from "@waitron/menu";
@@ -153,12 +153,12 @@ async function counterTakeaway() {
 }
 
 /**
- * A counter takeaway holding an empty set menu of the fixture's copy at line 2, with its revision
+ * An eat-in Counter order holding an empty set menu of the fixture's copy at line 2, with its revision
  * and set-menu state. Opened with a Flan the caller's save drops: an order opens with a line.
  */
 async function counterWithSetMenu() {
   const { venue, copy } = fixture;
-  const body = await counterTakeaway();
+  const body = { ...(await counterTakeaway()), dining: "eat_in" };
   expect((await request("POST", "/api/working-orders", body)).status).toBe(200);
   await inTx(venue, (tx) => seedBillSetMenu(tx, body.id, copy, 2));
   const held = await (await request("GET", `/api/working-orders/${body.id}`)).json();
@@ -235,19 +235,6 @@ it("saves a dish tapped in a set-menu folder at its a la carte price without sen
       .from(ticketItems)
       .where(eq(ticketItems.workingOrderLineId, saved.lines[0].workingOrderLineId)),
   ).toEqual([{ lineId: saved.lines[0].workingOrderLineId }]);
-});
-
-it("refuses Eat in on a counter bill with a set menu using the set-menu refusal", async () => {
-  const { body, revision } = await counterWithSetMenu();
-  const path = `/api/working-orders/${body.id}`;
-  const switched = await request("PUT", `${path}/dining`, {
-    dining: "eat_in",
-    revision,
-    expectedEdit: null,
-  });
-  expect(switched.status).toBe(409);
-  expect(await switched.json()).toMatchObject({ error: { code: "set_menu.bill_holds_set_menus" } });
-  expect(await (await request("GET", path)).json()).toMatchObject({ dining: "takeaway", revision });
 });
 
 it("keeps sending from the held-order edit on a seated bill that has started service", async () => {
@@ -351,39 +338,35 @@ const billRows = (id: string) =>
     .where(eq(workingOrderLines.workingOrderId, id))
     .orderBy(workingOrderLines.lineNo);
 
-it.each(["park", "pay"] as const)(
-  "can %s a fresh Counter takeaway holding a dish tapped in a set-menu folder, charging the set menu's price",
-  async (mode) => {
-    const copy = await counterSetMenu();
-    const body = await freshBasket("takeaway");
-    const response = await sendFresh(mode, body);
-    expect(response.status, JSON.stringify(await response.clone().json())).toBe(200);
-    expect(await billRows(body.id)).toEqual([
-      { role: "dish", setMenuId: copy.menuId, price: 0 },
-      { role: "set_menu", setMenuId: copy.menuId, price: 400 },
-    ]);
-    const balance = await (await request("GET", `/api/working-orders/${body.id}/payments`)).json();
-    expect(balance).toMatchObject({
-      total: "4.00",
-      received: mode === "pay" ? "4.00" : "0.00",
-    });
-  },
-);
-
-it.each(["park", "pay"] as const)(
-  "refuses to %s a fresh eat-in Counter basket holding a dish tapped in a set-menu folder",
-  async (mode) => {
-    const body = await freshBasket("eat_in");
-    const response = await sendFresh(mode, body);
-    expect(response.status).toBe(409);
-    expect(await response.json()).toMatchObject({ error: { code: "set_menu.not_seated" } });
-    expect(await billRows(body.id)).toEqual([]);
-  },
-);
-
-it("pays a held Counter takeaway whose basket now holds a dish tapped in a set-menu folder", async () => {
+it.each([
+  ["park", "eat_in"],
+  ["pay", "eat_in"],
+  ["park", "takeaway"],
+  ["pay", "takeaway"],
+] as const)("can %s a fresh Counter basket (%s) at the set menu's price", async (mode, dining) => {
   const copy = await counterSetMenu();
-  const body = await freshBasket("takeaway");
+  const body = await freshBasket(dining);
+  const response = await sendFresh(mode, body);
+  expect(response.status, JSON.stringify(await response.clone().json())).toBe(200);
+  expect(await billRows(body.id)).toEqual([
+    { role: "dish", setMenuId: copy.menuId, price: 0 },
+    { role: "set_menu", setMenuId: copy.menuId, price: 400 },
+  ]);
+  const balance = await (await request("GET", `/api/working-orders/${body.id}/payments`)).json();
+  expect(balance).toMatchObject({
+    total: "4.00",
+    received: mode === "pay" ? "4.00" : "0.00",
+  });
+  const issued = await fixture.venue.db
+    .select({ total: sales.total })
+    .from(sales)
+    .where(eq(sales.workingOrderId, body.id));
+  expect(issued).toEqual(mode === "pay" ? [{ total: 400 }] : []);
+});
+
+it("pays a held eat-in Counter order whose basket now holds a dish tapped in a set-menu folder", async () => {
+  const copy = await counterSetMenu();
+  const body = await freshBasket("eat_in");
   const held = {
     ...body,
     lines: [{ menuItemId: fixture.venue.counterItem("Flan"), quantity: "1" }],
@@ -401,8 +384,8 @@ it("pays a held Counter takeaway whose basket now holds a dish tapped in a set-m
   ).toMatchObject({ total: "4.00", received: "4.00" });
 });
 
-it("groups a new takeaway set-menu dish on a sent Counter order at the set menu's price", async () => {
-  const body = await freshBasket("takeaway");
+it("groups a new set-menu dish on a sent eat-in Counter order at the set menu's price", async () => {
+  const body = await freshBasket("eat_in");
   const { venue } = fixture;
   await inTx(venue, (tx) =>
     venueService.setZoneSalePolicyOverride(tx, body.zoneId, "paidWhen", "ticket_then_pay"),
@@ -441,10 +424,15 @@ it("groups a new takeaway set-menu dish on a sent Counter order at the set menu'
 const askSaleDeadEnds = (body: Record<string, unknown>) =>
   request("POST", "/api/dead-ends/sale", body);
 
-it.each(["pay", "place"] as const)(
-  "answers the %s dead-end check for a fresh Counter takeaway holding a dish tapped in a set-menu folder",
-  async (step) => {
-    const body = await freshBasket("takeaway");
+it.each([
+  ["pay", "eat_in"],
+  ["place", "eat_in"],
+  ["pay", "takeaway"],
+  ["place", "takeaway"],
+] as const)(
+  "answers the %s dead-end check for a fresh Counter basket (%s)",
+  async (step, dining) => {
+    const body = await freshBasket(dining);
     const response = await askSaleDeadEnds({
       step,
       lines: body.lines,
@@ -456,50 +444,45 @@ it.each(["pay", "place"] as const)(
   },
 );
 
-it("refuses the dead-end check for a fresh eat-in Counter basket holding a dish tapped in a set-menu folder", async () => {
-  const body = await freshBasket("eat_in");
-  const response = await askSaleDeadEnds({
-    step: "pay",
-    lines: body.lines,
-    zoneId: body.zoneId,
-    dining: body.dining,
-  });
-  expect(response.status).toBe(409);
-  expect(await response.json()).toMatchObject({ error: { code: "set_menu.not_seated" } });
+it("refuses a fresh set-menu preflight with the wrong dining choice for its zone", async () => {
+  const { venue } = fixture;
+  const { lines, zoneId } = await freshBasket("takeaway");
+  const [{ departmentId }] = await venue.db
+    .select({ departmentId: floorZones.departmentId })
+    .from(floorZones)
+    .where(eq(floorZones.id, zoneId));
+  await inTx(venue, (tx) =>
+    venueService.setDepartmentSalePolicyField(tx, departmentId, "dining", "eat_in"),
+  );
+  try {
+    const response = await askSaleDeadEnds({ step: "pay", lines, zoneId, dining: "takeaway" });
+    expect(response.status).toBe(409);
+    expect(await response.json()).toMatchObject({ error: { code: "order.dining_fixed" } });
+  } finally {
+    await inTx(venue, (tx) =>
+      venueService.setDepartmentSalePolicyField(tx, departmentId, "dining", "till_choice"),
+    );
+  }
 });
 
-it("answers the dead-end check for a held Counter takeaway whose basket now holds a dish tapped in a set-menu folder", async () => {
-  const body = await freshBasket("takeaway");
-  const held = {
-    ...body,
-    lines: [{ menuItemId: fixture.venue.counterItem("Flan"), quantity: "1" }],
-  };
-  expect((await request("POST", "/api/working-orders", held)).status).toBe(200);
-  const response = await askSaleDeadEnds({
-    step: "pay",
-    lines: body.lines,
-    workingOrderId: body.id,
-  });
-  expect(response.status, JSON.stringify(await response.clone().json())).toBe(200);
-  expect(await response.json()).toMatchObject({ sends: true, deadEnds: [] });
-});
-
-it("prices a held eat-in Counter order's dead-end check as stored, whatever dining the request sends", async () => {
-  const body = await freshBasket("eat_in");
-  const held = {
-    ...body,
-    lines: [{ menuItemId: fixture.venue.counterItem("Flan"), quantity: "1" }],
-  };
-  expect((await request("POST", "/api/working-orders", held)).status).toBe(200);
-  const response = await askSaleDeadEnds({
-    step: "pay",
-    lines: body.lines,
-    workingOrderId: body.id,
-    dining: "takeaway",
-  });
-  expect(response.status, JSON.stringify(await response.clone().json())).toBe(409);
-  expect(await response.json()).toMatchObject({ error: { code: "set_menu.not_seated" } });
-});
+it.each(["eat_in", "takeaway"] as const)(
+  "answers the dead-end check for a held Counter basket (%s)",
+  async (dining) => {
+    const body = await freshBasket(dining);
+    const held = {
+      ...body,
+      lines: [{ menuItemId: fixture.venue.counterItem("Flan"), quantity: "1" }],
+    };
+    expect((await request("POST", "/api/working-orders", held)).status).toBe(200);
+    const response = await askSaleDeadEnds({
+      step: "pay",
+      lines: body.lines,
+      workingOrderId: body.id,
+    });
+    expect(response.status, JSON.stringify(await response.clone().json())).toBe(200);
+    expect(await response.json()).toMatchObject({ sends: true, deadEnds: [] });
+  },
+);
 
 it("saves and reads a set-menu draft offer without reservation fields", async () => {
   const { venue, copy } = fixture;
@@ -558,15 +541,15 @@ it("answers the dead-end check for a table draft line tapped in a set-menu folde
   expect(await response.json()).toMatchObject({ sends: true, deadEnds: [] });
 });
 
-it("takes exact cash for a Counter takeaway with a set-menu supplement and a paid extra", async () => {
+it("takes exact cash for eat-in at the Counter with a set-menu supplement and a paid extra", async () => {
   const copy = await counterSetMenu();
   const { versionId, listId, productId } = await inTx(fixture.venue, async (tx) => {
     await updateMenuDetails(tx, copy.menuId, { setPrice: "14.00" });
-    const extra = await addExtraList(tx, copy.productId, "Takeaway extra", { price: "2.00" });
+    const extra = await addExtraList(tx, copy.productId, "Paid extra", { price: "2.00" });
     const versionId = await priceSetMenuDish(tx, copy, { aLaCarte: 2400, supplementCents: 500 });
     return { versionId, ...extra };
   });
-  const { id, dining, zoneId, lines } = await freshBasket("takeaway");
+  const { id, dining, zoneId, lines } = await freshBasket("eat_in");
   const line = {
     ...lines[0]!,
     menuVersionId: versionId,
