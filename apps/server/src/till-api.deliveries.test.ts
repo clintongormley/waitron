@@ -879,6 +879,22 @@ describe("POST /api/sales/:id/deliveries (print on A4)", () => {
     ]);
   });
 
+  it("prints on its invoice printer named in upper case", async () => {
+    const v = await venue();
+    const { orderId, saleId } = await invoice(v);
+    const answer = await printInvoice(
+      v,
+      orderId,
+      randomUUID(),
+      undefined,
+      v.officeId.toUpperCase(),
+    );
+    expect(answer.status, JSON.stringify(answer.body)).toBe(200);
+    expect(await deliveryRows(saleId)).toEqual([
+      expect.objectContaining({ medium: "a4", printerId: v.officeId }),
+    ]);
+  });
+
   it("refuses its invoice printer once it is switched off, with no other printer standing in", async () => {
     const v = await venue();
     const { orderId, saleId } = await invoice(v);

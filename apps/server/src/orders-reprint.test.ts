@@ -223,6 +223,19 @@ describe("dashboard receipt reprint", () => {
     expect(job?.printerId).toBe(printer.id);
   });
 
+  it("prints on a printer named in upper case", async () => {
+    const billId = await placedIssuedBill(venue, "Small beer");
+    const answer = await post(venue.adminDashboard, billId, venue.printerId.toUpperCase());
+    expect(answer.status, JSON.stringify(answer.json)).toBe(202);
+    const [job] = await inTx(venue, (tx) =>
+      tx
+        .select()
+        .from(printJobs)
+        .where(eq(printJobs.id, (answer.json as { jobId: string }).jobId)),
+    );
+    expect(job?.printerId).toBe(venue.printerId);
+  });
+
   it("lets a staff dashboard session copy a receipt and a voided invoice", async () => {
     const paid = await placedIssuedBill(venue, "Small beer");
     const voided = await placedIssuedBill(venue, "Small beer");

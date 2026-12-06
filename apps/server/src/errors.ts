@@ -1349,7 +1349,10 @@ declare module "@waitron/shared" {
     "receipt.out_of_date": Record<string, never>;
     /** A receipt, original or copy, asked of a device with no active receipt printer. */
     "receipt.no_printer": Record<string, never>;
-    /** A receipt copy asked on a printer this device may not print receipts on now. */
+    /**
+     * A receipt, original or copy, asked on a chosen printer that is not among this device's
+     * switched-on receipt printers now.
+     */
     "receipt.printer_unavailable": Record<string, never>;
     /**
      * A request named equipment the device may not newly choose: unknown, not on its profile's list

@@ -253,7 +253,7 @@ export function mountTillSaleReceiptRoutes(
       const requestKey = requireBodyUuid(body.requestKey, "requestKey");
       const request = { requestKey, personId: session.personId };
       if (body.medium === "print") {
-        const printerId = requireBodyUuid(body.printerId, "printerId");
+        const printerId = requireBodyUuid(body.printerId, "printerId").toLowerCase();
         const attempt = await withTransaction(deps.db, async (tx) =>
           requestPrintDelivery(
             tx,

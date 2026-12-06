@@ -291,7 +291,10 @@ export class InvoiceDeliveryApi extends FullInvoiceReissueApi {
       options.signal,
     );
   }
-  /** `printerId` prints this copy only; the device's receipt printer stays as it is. */
+  /**
+   * `printerId` is used for this print only; the device's receipt printer stays as it is. Refused
+   * with `receipt.printer_unavailable` (409) when this device is not offered it for receipts now.
+   */
   async reprintTransaction(saleId: string, language?: string, printerId?: string): Promise<void> {
     await this.#request(`/api/transactions/${encodeURIComponent(saleId)}/reprint`, "POST", {
       ...(language === undefined ? {} : { language }),

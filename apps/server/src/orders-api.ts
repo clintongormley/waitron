@@ -283,7 +283,7 @@ export function mountOrdersApi(app: Hono, deps: OrdersApiDeps, log: Logger): voi
       const id = c.req.param("id").toLowerCase();
       if (!isUuid(id)) throw new AppError("working_order.not_found", { workingOrderId: id });
       const body = await readJsonBody<Record<string, unknown>>(c);
-      const printerId = requireBodyUuid(body.printerId, "printerId");
+      const printerId = requireBodyUuid(body.printerId, "printerId").toLowerCase();
       await assertDeviceCapability(deps, c, "print-receipt", "reprint");
       const queued = await withTransaction(deps.db, async (tx) => {
         const personId = await visibleOrderPerson(tx, sessionId, id);
@@ -317,7 +317,7 @@ export function mountOrdersApi(app: Hono, deps: OrdersApiDeps, log: Logger): voi
         });
         return c.json(attempt);
       }
-      const printerId = requireBodyUuid(body.printerId, "printerId");
+      const printerId = requireBodyUuid(body.printerId, "printerId").toLowerCase();
       await assertDeviceCapability(deps, c, "print-receipt", "invoice_delivery");
       const attempt = await withTransaction(deps.db, async (tx) => {
         const personId = await visibleOrderPerson(tx, sessionId, id);

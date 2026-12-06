@@ -871,6 +871,20 @@ it("an orderless R5 from Find a bill reads no delivery status and keeps its plai
   expect(api.getTransactionReceiptPrint).not.toHaveBeenCalled();
 });
 
+it("an orderless R5's Reprint refused on an unavailable receipt printer says so", async () => {
+  const { el } = await orderless({
+    getTransactionReceipt: vi
+      .fn()
+      .mockResolvedValue({ ...invoiceOf("12.00"), invoiceType: "R5", locale: "en-GB" }),
+    reprintTransaction: vi
+      .fn()
+      .mockRejectedValue({ code: "receipt.printer_unavailable", status: 409 }),
+  });
+  await press(el, "reprint");
+  const banner = el.shadowRoot!.querySelector('[role="alert"]');
+  expect(banner?.textContent).toContain(codeMessage("receipt.printer_unavailable"));
+});
+
 it("an orderless F1 offers no email, and an email press opens no address form", async () => {
   const { el, api } = await orderless({ emailTransactionInvoice: vi.fn() });
   expect(part(el, "original-delivery")).not.toBeNull();

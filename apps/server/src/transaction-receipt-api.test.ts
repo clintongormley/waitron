@@ -473,6 +473,31 @@ it("answers a repeated Find a bill email and email retry with their attempts whi
   });
   expect(await rows()).toEqual(written);
 });
+it("prints an orderless full invoice on its invoice printer named in upper case", async () => {
+  const sale = await projectionInvoice({
+    counterpartyTaxId: "B00000000",
+    counterpartyLegalName: "Stored recipient",
+    counterpartyCountryCode: "ES",
+    counterpartyAddress: "Stored address",
+  });
+  const profileId = await profile();
+  await inTx(venue, (tx) =>
+    listInvoicePrinter(tx, { profileId, printerId: venue.printerId, isDefault: true }),
+  );
+  const answer = await send(
+    venue.app,
+    venue.cookie,
+    "POST",
+    `/api/transactions/${sale.id}/deliveries`,
+    { medium: "print", requestKey: randomUUID(), printerId: venue.printerId.toUpperCase() },
+  );
+  expect(answer.status, JSON.stringify(answer.json)).toBe(200);
+  expect((await jobs()).prints.at(-1)).toMatchObject({
+    saleId: sale.id,
+    printerId: venue.printerId,
+    kind: "document",
+  });
+});
 it("keeps the original Invoice destination through status, retry and handover", async () => {
   const sale = await projectionInvoice({
     counterpartyTaxId: "B00000000",
@@ -999,6 +1024,12 @@ it("prints a reprint on a receipt printer chosen from the device's list, for tha
   expect((await reprint(id)).status).toBe(200);
   expect((await jobs()).prints.at(-1)).toMatchObject({ saleId: id, printerId: venue.printerId });
 });
+it("prints on a listed printer named in upper case", async () => {
+  const id = await billlessSale(venue);
+  const bar = await listedReceiptPrinter();
+  expect((await reprint(id, { printerId: bar.toUpperCase() })).status).toBe(200);
+  expect((await jobs()).prints.at(-1)).toMatchObject({ saleId: id, printerId: bar });
+});
 it("accepts the device's own receipt printer and a portable one this device holds", async () => {
   const id = await billlessSale(venue);
   const held = await listedReceiptPrinter({
@@ -1398,6 +1429,93 @@ it.each(["article_80", "other"] as const)(
         tx.select().from(invoiceDeliveries).where(eq(invoiceDeliveries.saleId, corrective.id)),
       ),
     ).toMatchObject([{ medium: "receipt", printJobId: prints[0]!.id }]);
+  },
+);
+/** A refund corrective of a full invoice that has never printed as its original. */
+async function unprintedFullCorrective() {
+  const recipient = { counterpartyTaxId: "B00000000", counterpartyLegalName: "Stored recipient" };
+  const original = await projectionInvoice(recipient);
+  return correctiveOf(original.id, false, {
+    ...recipient,
+    counterpartyCountryCode: "ES",
+    counterpartyAddress: "2 Main Street",
+    total: -1210,
+  });
+}
+async function receiptDeliveries(saleId: string) {
+  return inTx(venue, (tx) =>
+    tx
+      .select({ printJobId: invoiceDeliveries.printJobId, chosen: invoiceDeliveries.printerChosen })
+      .from(invoiceDeliveries)
+      .where(eq(invoiceDeliveries.saleId, saleId)),
+  );
+}
+it.each([
+  ["no printer named", false, () => ({})],
+  ["the device's own receipt printer named", false, () => ({ printerId: venue.printerId })],
+  [
+    "another listed receipt printer named",
+    true,
+    async () => ({ printerId: await listedReceiptPrinter() }),
+  ],
+] as const)(
+  "marks a corrective's original reprinted with %s as chosen: %s",
+  async (_, chosen, body) => {
+    const corrective = await unprintedFullCorrective();
+    expect((await reprint(corrective.id, await body())).status).toBe(200);
+    const job = (await jobs()).prints.at(-1)!;
+    expect(job).toMatchObject({ saleId: corrective.id, receiptCopy: false });
+    expect(await receiptDeliveries(corrective.id)).toEqual([{ printJobId: job.id, chosen }]);
+  },
+);
+it.each([
+  ["the device's own receipt printer", () => Promise.resolve(undefined), false],
+  ["a chosen receipt printer", (): Promise<string | undefined> => listedReceiptPrinter(), true],
+] as const)(
+  "refuses or retries a failed corrective original reprinted on %s: refused on a chosen printer that is not this device's invoice printer, retried on the device's own",
+  async (_, choose, withdrawn) => {
+    const corrective = await unprintedFullCorrective();
+    const printerId = await choose();
+    expect(
+      (await reprint(corrective.id, printerId === undefined ? {} : { printerId })).status,
+    ).toBe(200);
+    const original = (await jobs()).prints.at(-1)!;
+    expect(original.printerId).toBe(printerId ?? venue.printerId);
+    await inTx(venue, async (tx) => {
+      await tx
+        .update(printJobs)
+        .set({ status: "failed", attempts: MAX_DELIVERY_ATTEMPTS })
+        .where(eq(printJobs.id, original.id));
+      await tx
+        .update(invoiceDeliveries)
+        .set({
+          status: "failed",
+          failureCode: "transport_failed",
+          reportedAt: new Date().toISOString(),
+        })
+        .where(eq(invoiceDeliveries.printJobId, original.id));
+    });
+    const path = `/api/transactions/${corrective.id}/receipt-print`;
+    const status = await send(venue.app, venue.cookie, "GET", path);
+    expect(status.json).toMatchObject({ status: "failed", jobId: original.id, canRetry: true });
+    expect(status.json.printerWithdrawn === true).toBe(withdrawn);
+    const before = await jobs();
+    const retry = await send(venue.app, venue.cookie, "POST", `${path}/retry`, {});
+    if (withdrawn) {
+      expect(retry).toMatchObject({
+        status: 409,
+        json: { code: "invoice_delivery.printer_invalid" },
+      });
+      expect(await jobs()).toEqual(before);
+    } else {
+      expect(retry.status, JSON.stringify(retry.json)).toBe(200);
+      expect((await jobs()).prints.at(-1)).toMatchObject({
+        saleId: corrective.id,
+        printerId: venue.printerId,
+        receiptCopy: false,
+        resendOf: original.id,
+      });
+    }
   },
 );
 it("prints a replacement corrective's first till print as its original and later ones as copies", async () => {

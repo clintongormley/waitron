@@ -61,10 +61,11 @@ export const invoiceDeliveries = table(
     recipient: label("recipient"),
     // A person's "send the email again" made this row: its request key replays only as that action.
     madeByRetry: flag("made_by_retry").notNull().default(false),
-    // A print request chose this receipt row's printer, or it is a give-back's corrective print on
+    // A print request chose this receipt row's printer; or it is a give-back's corrective print on
     // any printer but the pressing device's own receipt printer as staff kept it
-    // (`ownReceiptPrinter`). A resend's own row stays false; a resend that takes the row over keeps
-    // the mark (`receiptPrinterWithdrawn`, apps/server).
+    // (`ownReceiptPrinter`), or an R1 or R4 Reprint on any printer but the device's own receipt
+    // printer. A resend's own row stays false; a resend that takes the row over keeps the mark
+    // (`receiptPrinterWithdrawn`, apps/server).
     printerChosen: flag("printer_chosen").notNull().default(false),
     // Automatic receipts may lack an operator.
     personId: id("person_id").references(() => persons.id),
