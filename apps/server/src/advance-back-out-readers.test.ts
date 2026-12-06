@@ -47,6 +47,7 @@ useVenueDb({
 
 const venue = () => advanceVenue.venue;
 const {
+  seated,
   exampleTable,
   advance,
   payRest,
@@ -270,6 +271,15 @@ async function paperPayments(saleId: string) {
   };
 }
 
+/** What the payments `paper` lists add up to. */
+function paidOn(paper: Awaited<ReturnType<typeof paperPayments>>): string {
+  const cents = paper.payments.reduce(
+    (sum, [, amount]) => sum + Math.round(Number(amount) * 100),
+    0,
+  );
+  return (cents / 100).toFixed(2);
+}
+
 describe("a full invoice made from the table's ticket after Give money back", () => {
   it("after €55.00 back, it lists the money kept from the deposit's payment, €16.50 of €22.00 with the €5.50 given back, as it lists the ticket's own", async () => {
     const { saleId } = await exampleTable("cash");
@@ -313,6 +323,27 @@ describe("a full invoice made from the table's ticket after Give money back", ()
       /SEARCH invoice_corrections USING INDEX invoice_corrections_submission_key \(original_sale_id=\?\)/,
     );
     expect(plans[0]).not.toMatch(/refunds_recovery_idx|SCAN refunds\b/);
+  });
+
+  it("two deposits, €10.00 and €12.00, both backed out by €55.00 back: it lists each deposit's payment, the €5.50 given back from the first, adding up to its €16.50", async () => {
+    const billId = await seated("Burger", "Salad", "Bottle of wine", "Bottle of wine");
+    await advance(billId, "10.00");
+    await advance(billId, "12.00");
+    await payRest(billId, "49.50");
+    const saleId = await restId(billId);
+    await giveBack(saleId, "55.00");
+
+    const { invoiceSaleId } = await makeFullInvoice(venue().app, adminCookie, saleId);
+
+    const paper = await paperPayments(invoiceSaleId);
+    expect(paper).toEqual({
+      total: "16.50",
+      payments: [
+        ["cash", "4.50", ["5.50"]],
+        ["cash", "12.00", []],
+      ],
+    });
+    expect(paidOn(paper)).toBe(paper.total);
   });
 
   it("after €10.00 back from the ticket's own money, it lists the ticket's payment and not the deposit's, which it still takes off", async () => {

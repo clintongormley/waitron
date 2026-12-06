@@ -1,9 +1,10 @@
-import { and, eq, sql } from "drizzle-orm";
+import { and, eq, isNotNull, sql } from "drizzle-orm";
 import {
   invoiceCorrectionRefunds,
   invoiceCorrections,
   ownCorrectivesOf,
   refunds,
+  saleLines,
   saleReissues,
   saleSettlements,
   sales,
@@ -11,7 +12,12 @@ import {
 } from "@waitron/db";
 import type { TillSaleResult } from "@waitron/orders-sales/receipt-sale-types.js";
 import { saleId as brandSaleId, type SaleId } from "@waitron/shared";
-import { readBillTenderLines, readReceiptPayments, type TenderRefund } from "./receipt-payments.js";
+import {
+  listed,
+  readBillTenderLines,
+  readReceiptPayments,
+  type TenderRefund,
+} from "./receipt-payments.js";
 import { readTenderBlock } from "./till-sale.js";
 
 type PaidSale = Pick<
@@ -50,13 +56,9 @@ export async function paymentSaleOf(tx: Transaction, saleId: SaleId): Promise<Sa
  * against that invoice or its replacement (`correctionTargetFor`) and prints its own refund, so
  * these are the ones filed before it, whatever order this box holds the rows in.
  */
-async function refundsBeforeReissue(
-  tx: Transaction,
-  receiptId: SaleId,
-): Promise<(TenderRefund & { saleId: string | null })[]> {
+async function refundsBeforeReissue(tx: Transaction, receiptId: SaleId): Promise<TenderRefund[]> {
   return tx
     .select({
-      saleId: refunds.saleId,
       tenderId: refunds.tenderId,
       method: refunds.method,
       appliedAmount: refunds.appliedAmount,
@@ -71,8 +73,9 @@ async function refundsBeforeReissue(
     .innerJoin(sales, eq(sales.id, invoiceCorrections.correctiveSaleId))
     .where(
       and(
-        // A correction opens only on the settled receipt itself. The unary `+` keeps SQLite from
-        // reading every completed refund through the refunds' state index.
+        // A correction opens only on the settled receipt (see `findBillsRelation`). The unary `+`
+        // keeps the planner off `refunds_recovery_idx`, through which it reads every completed
+        // refund.
         eq(invoiceCorrections.originalSaleId, receiptId),
         sql`+${refunds.state} = 'completed'`,
         ownCorrectivesOf(sql`${sales}`, sql`${receiptId}`),
@@ -81,12 +84,29 @@ async function refundsBeforeReissue(
     .orderBy(refunds.completedAt, sql`${refunds}.rowid`);
 }
 
+/** The advances the receipt `receiptId` took off whose deduction line a filed corrective of it, or
+ * of its replacement, reversed: the receipt no longer takes them off. */
+async function advancesBackedOut(tx: Transaction, receiptId: SaleId): Promise<SaleId[]> {
+  const rows = await tx
+    .selectDistinct({ advanceId: saleLines.deductsSaleId })
+    .from(sales)
+    .innerJoin(saleLines, eq(saleLines.saleId, sales.id))
+    .where(
+      and(
+        ownCorrectivesOf(sql`${sales}`, sql`${receiptId}`),
+        isNotNull(saleLines.deductsSaleId),
+        isNotNull(saleLines.correctsLineId),
+      ),
+    );
+  return rows.map((row) => brandSaleId(row.advanceId!));
+}
+
 /**
  * The payments a sale's paper lists, and what it still owes. A full invoice a receipt was made into
  * (`sale_reissues`) moved no money: it lists the receipt's payments, settled as the receipt is,
- * then the payments of each advance a correction of the receipt gave money back from (one the
- * receipt no longer takes off), each less the refunds its own total already has taken off. The
- * credit cancelling that receipt has none of its own and lists nothing.
+ * then the payments of each advance a correction of the receipt backed out, each less the refunds
+ * its own total already has taken off. The credit
+ * cancelling that receipt has none of its own and lists nothing.
  */
 export async function readSalePayments(
   tx: Transaction,
@@ -109,6 +129,7 @@ export async function readSalePayments(
     .from(sales)
     .leftJoin(saleSettlements, eq(saleSettlements.saleId, sales.id))
     .where(eq(sales.id, receiptId));
+  const backedOut = await advancesBackedOut(tx, receiptId);
   const given = await refundsBeforeReissue(tx, receiptId);
   const own = await readReceiptPayments(
     tx,
@@ -117,14 +138,11 @@ export async function readSalePayments(
     receipt!.settlementId !== null,
     given,
   );
-  const advanceLines = [];
-  for (const advanceId of new Set(given.map((refund) => refund.saleId)))
-    if (advanceId !== null && advanceId !== receiptId)
-      advanceLines.push(...(await readBillTenderLines(tx, brandSaleId(advanceId), given)));
-  const lines = [...(own.payments ?? []), ...advanceLines];
+  const advanceLines =
+    backedOut.length === 0 ? [] : await readBillTenderLines(tx, backedOut, given);
   return {
     tender: await readTenderBlock(tx, receiptId, receipt!.workingOrderId),
     ...own,
-    ...(lines.length === 0 ? {} : { payments: lines }),
+    ...listed([...(own.payments ?? []), ...advanceLines]),
   };
 }
