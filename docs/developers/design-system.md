@@ -4041,8 +4041,7 @@ style, is kept under the amount, and an error showing takes it: an error no tall
 clearing moves no key, and a taller one grows the window by the difference. When the body still
 scrolls with compact keys, it is scrolled so the keypad's last row ends above the buttons, with the
 body's padding left over shared between it and the heading, the keys keeping at least a quarter of
-it. On a phone, Find a bill stacks its
-two buttons full width. Give back's amount is a field with its label inside, like the others; its
+it. Give back's amount is a field with its label inside, like the others; its
 Why, the reason's box, the amount, its keypad and the "Refund up to" line form one column as wide as
 the compact keypad, centred, under any list of dishes; while its amount is refused, Next names no amount and the "Refund up to" line is hidden. A
 changed dish's Confirm sits in a foot pinned to the sheet's bottom edge over the questions, under a
