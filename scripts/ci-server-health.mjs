@@ -879,7 +879,7 @@ export async function healthCommand(command, requestOptions, { report, output, r
             ];
           } catch (error) {
             report(
-              `Completed CI runs unreadable; no run counts as waiting its turn: ${error.message}`,
+              `Completed CI runs unreadable; could not confirm the queue is moving: ${error.message}`,
             );
           }
         }

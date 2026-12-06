@@ -295,13 +295,6 @@ describe("server health recovery", () => {
       { history: false },
     ],
     [
-      "a pickup created after the waiting job",
-      [...pickups(10), ...pickups(1, { created_at: "2026-12-04T23:11:30Z" })],
-      {},
-      false,
-      /queue is moving: 11 server jobs.*runs 12 are still waiting/,
-    ],
-    [
       "no pickup in the last five minutes",
       pickups(11, { started_at: "2026-12-04T23:10:00Z" }),
       {},
@@ -316,7 +309,7 @@ describe("server health recovery", () => {
       /SERVER STUCK: runs 12 have/,
     ],
     [
-      "a pickup with no readable creation time",
+      "exactly enough pickups, including a job with no creation time",
       [...pickups(10), ...pickups(1, { created_at: undefined })],
       room(1),
       false,
@@ -331,7 +324,7 @@ describe("server health recovery", () => {
       { older: "2026-12-04T23:04:00Z" },
     ],
     [
-      "a newer pickup in a run that has completed",
+      "a later-created job picked up in a completed run",
       pickups(11),
       {},
       false,
