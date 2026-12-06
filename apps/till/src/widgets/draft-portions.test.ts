@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { TillProduct } from "../api/menu-api.js";
 import { WorkingOrderStore, type OrderLine } from "../state/working-order.js";
-import { groupDraftPortions, splitDraftLine } from "./draft-portions.js";
+import { groupDraftPortions, splitDraftLine, splitsIntoPortions } from "./draft-portions.js";
 
 const burger: TillProduct = {
   id: "burger",
@@ -102,12 +102,26 @@ describe("draft portion groups", () => {
     { place: { kind: "new", slot: 1 } },
     { note: "No ice" },
     { options: [{ listId: "side", labelId: "salad" }] },
-    { setMenuId: "lunch" },
     { workingOrderLineId: "recalled" },
     { product: { ...burger, unitPrice: "12.00" } },
   ])("keeps a loose portion with %j apart", (change) => {
     const store = loose({}, {}, change);
     expect(groups(store)).toEqual([[0, 1], [2]]);
+  });
+
+  it("can split a counted set-menu dish and keeps its portions separate", () => {
+    const line: OrderLine = { product: burger, quantity: "3", setMenuId: "lunch" };
+    const store = new WorkingOrderStore();
+    store.loadFrom("draft", [line]);
+
+    expect(splitsIntoPortions(line)).toBe(true);
+    splitDraftLine(store, line);
+    expect(store.lines.map(({ setMenuId, quantity }) => [setMenuId, quantity])).toEqual([
+      ["lunch", "1"],
+      ["lunch", "1"],
+      ["lunch", "1"],
+    ]);
+    expect(groups(store)).toEqual([[0], [1], [2]]);
   });
 
   it("keeps marked loose portions visible on their own", () => {
