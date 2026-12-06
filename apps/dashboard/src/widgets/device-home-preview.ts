@@ -131,6 +131,13 @@ export class DeviceHomePreview extends LitElement {
         border-radius: var(--wt-radius-md);
         background: var(--wt-color-bg);
       }
+      /* At 360px wide, inside the dashboard's 12px phone gutters, three of HOME_GRID_COLUMNS' 100px
+         columns fit only with this padding. */
+      @media (max-width: 48rem) {
+        .frame {
+          padding-inline: var(--wt-space-1);
+        }
+      }
       @container (inline-size >= 792px) {
         .frame {
           padding-inline: var(--wt-space-4);
