@@ -106,6 +106,7 @@ import { listInvoicePrinter } from "./testing/invoice-printer.js";
 import { offerProducts, type ZoneOffers } from "./testing/zone-offers.js";
 import type { OriginConfig } from "./trading-context.js";
 import { mountTillApi } from "./till-api.js";
+import { resolveOtherCardMachine } from "./outside-card.js";
 import { SESSION_COOKIE } from "./till-session.js";
 import { BASIC_ACTIONS, revokedDeviceSessionCookie } from "./testing/session-device.js";
 import "./errors.js";
@@ -1453,6 +1454,17 @@ describe("a contribution (design §8 test 2)", () => {
     expect(opens).toMatchObject([
       { reason: "card_slip", saleId: null, deviceId: venue.deviceId, printerId: venue.printerId },
     ]);
+  });
+
+  it("records a configured SumUp machine as another bank while SumUp is disconnected", async () => {
+    onTestFinished(() => configureOtherMachines([]));
+    await configureOtherMachines([configuredMachine]);
+    await expect(
+      inTx((tx) => resolveOtherCardMachine(tx, configuredMachine.id, true)),
+    ).resolves.toEqual({
+      externalMachine: "Patio terminal",
+      externalProvider: "other",
+    });
   });
 
   it("refuses a missing machine, then records and replays a configured machine payment", async () => {
@@ -6698,6 +6710,7 @@ describe("A1515 pay for items over HTTP", () => {
       expectedEdits: [await inTx((tx) => readBillEditState(tx, billId))],
       method: "card",
       otherCardMachineId: configuredMachine.id,
+      externalRef: "OP-12",
       applied: "12.00",
       tip: "0.00",
     };
@@ -6713,6 +6726,14 @@ describe("A1515 pay for items over HTTP", () => {
     await configureOtherMachines([{ ...configuredMachine, paysInto: "other" }]);
     const paid = await request("POST", path, body);
     expect(paid.status).toBe(200);
+    expect(paid.json.payment).toMatchObject({
+      outcome: "received",
+      payment: {
+        externalProvider: "other",
+        externalMachine: configuredMachine.name,
+        externalRef: "OP-12",
+      },
+    });
     const settledBillId = paid.json.billId as string;
     await configureOtherMachines([]);
     const replay = await request("POST", path, body);

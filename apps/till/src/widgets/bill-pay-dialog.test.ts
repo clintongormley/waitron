@@ -15,6 +15,7 @@ import {
 import { es } from "../i18n/strings.js";
 import { currentLocale, fill, setLocale, t } from "../i18n/t.js";
 import { codeMessage } from "../i18n/codes.js";
+import { rememberOtherCardMachine } from "../state/local-storage.js";
 import "./bill-pay-dialog.js";
 import { pendingCard, ungroupedItemsBill } from "../../test/bill-pay-fixtures.js";
 import {
@@ -410,12 +411,61 @@ it("shows the configured machines and goes back without recording a declined cha
     popup.getBoundingClientRect().bottom,
   );
   await userEvent.keyboard("{Escape}");
+  expect(picker!.style.marginBlockEnd).toBe("");
   expect(button(el, "[data-pay-continue]").disabled).toBe(true);
   await type(el, "externalRef", "0123");
   await click(el, "[data-other-card-declined]");
   expect(confirmed).toEqual([]);
   await click(el, "[data-quiet-pay-manual]");
   expect(field(el, "externalRef")?.value).toBe("");
+});
+
+it("uses the venue's last machine on entry and requires a new pick if it disappears", async () => {
+  const venue = "card-machine-test";
+  onTestFinished(() => localStorage.removeItem(`waitron.otherCardMachine.${venue}`));
+  const bank = { id: "bar", name: "Bar terminal", paysInto: "other" } as const;
+  const terrace = {
+    id: "terrace",
+    name: "Terrace terminal",
+    paysInto: "connected_account",
+  } as const;
+  const el = await mount({ quiet: true, way: "whole", handheld: true, takesManualCard: true });
+  el.otherCardMachines = [bank, terrace];
+  el.otherCardMachineVenue = venue;
+  await el.updateComplete;
+  rememberOtherCardMachine(venue, terrace.id);
+  const picker = () => root(el).querySelector<HTMLElementTagNameMap["wt-combobox"]>("wt-combobox")!;
+  await click(el, "[data-quiet-pay-manual]");
+  expect(picker().value).toBe(terrace.id);
+  await type(el, "externalRef", "OP-17");
+  el.refusal = { code: "management.request_invalid", field: "otherCardMachineId" };
+  el.otherCardMachines = [bank];
+  await el.updateComplete;
+  expect(picker().value).toBe("");
+  expect(picker().options.map(({ value }) => value)).toEqual([bank.id]);
+  expect(field(el, "externalRef")?.value).toBe("OP-17");
+  expect(button(el, "[data-pay-continue]").disabled).toBe(true);
+});
+
+it("explains why recording waits when the bill now needs a receipt choice", async () => {
+  const el = await mount({
+    quiet: true,
+    counter: true,
+    counterPay: true,
+    way: "contribution",
+    amount: "120",
+    ownReceiptOffered: true,
+    takesManualCard: true,
+  });
+  await showCardQuote(el, "120.00");
+  await click(el, "[data-quiet-pay-manual]");
+  expect(button(el, "[data-pay-continue]").disabled).toBe(false);
+  el.balance = balanceOf({ total: "130.00", outstanding: "130.00" });
+  await el.updateComplete;
+  expect(button(el, "[data-pay-continue]").disabled).toBe(true);
+  expect(
+    root(el).querySelector<HTMLElementTagNameMap["wt-form-actions"]>("wt-form-actions")?.error,
+  ).toBe(codeMessage("bill.allocation_changed"));
 });
 
 it.each([true, false])(

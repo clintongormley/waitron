@@ -18,6 +18,7 @@ export const otherCardPayStyles = css`
     border-radius: var(--wt-radius-md);
     background: var(--wt-color-surface-lifted);
     font-size: var(--wt-font-size-md);
+    line-height: 1.5;
   }
 
   .other-card-fields {
@@ -32,6 +33,10 @@ export const otherCardPayStyles = css`
 
   .other-card-fields wt-combobox::part(value) {
     font-weight: var(--wt-font-weight-bold);
+  }
+
+  .other-card-fields wt-combobox::part(selected-option) {
+    background: var(--wt-color-surface-lifted);
   }
 
   .other-card-reference {
@@ -64,6 +69,7 @@ export function otherCardPay(view: {
   type: (reference: string) => void;
 }) {
   const { machines, machineId, amount, busy, ready } = view;
+  // If the selected machine disappears, staff must choose before recording against another one.
   const single = machines.length === 1 && machines[0]?.id === machineId ? machines[0] : undefined;
   const fieldError = view.refused ? t("other_card.removed") : "";
   const destination = (machine: TillOtherCardMachine) =>

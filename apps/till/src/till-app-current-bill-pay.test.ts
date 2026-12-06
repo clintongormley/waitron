@@ -294,7 +294,7 @@ it("keeps a submitted preview intact, then shows refreshed items when staff go B
         change: "4.00",
         bill: {
           lines: [dishes[0]!],
-          setMenus: { dishes: [], setMenus: [], copies: [] },
+          setMenus: { dishes: [], setMenus: [], copies: [], recorded: {}, exact: true },
           discounts: [],
         },
       };

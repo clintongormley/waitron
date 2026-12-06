@@ -58,6 +58,7 @@ import {
 } from "@waitron/ui";
 import "@waitron/ui/src/components/wt-form-actions.js";
 import { pressIfEnabled } from "../state/pad-keys.js";
+import { lastOtherCardMachine } from "../state/local-storage.js";
 import { payInput, type PayAmountName } from "./bill-pay-input.js";
 import { payScope } from "./bill-pay-scope.js";
 import { payEquipmentRow, payNotice, payScanView, type SheetView } from "./pay-equipment.js";
@@ -88,6 +89,7 @@ import {
 import { holdsOtherPayments, shareGivenBack, shareList, shareTitle } from "./share-pay.js";
 import { paidFeedback, sharePaidScreen } from "./share-paid.js";
 import { currentLocale, fill, t } from "../i18n/t.js";
+import { codeMessage } from "../i18n/codes.js";
 import type { StringKey } from "../i18n/strings.js";
 import type { CapabilityFlag } from "../layout.js";
 import type { AllocationPreview, BillBalance } from "../api/payments-api.js";
@@ -183,7 +185,7 @@ export class TillBillPayDialog extends LitElement {
   @property({ attribute: false }) readerPaymentInFlight = false;
   @property({ type: Boolean }) sumUpConnected = false;
   @property({ attribute: false }) otherCardMachines: readonly TillOtherCardMachine[] = [];
-  @property({ attribute: false }) lastOtherCardMachine?: string;
+  @property({ attribute: false }) otherCardMachineVenue?: string;
   @state() private otherCardMachineId?: string;
   @property({ attribute: false }) readerStop: BillReaderStopStatus | null = null;
   @property({ attribute: false }) readerStopRefusal: PayRefusal | null = null;
@@ -1601,7 +1603,7 @@ export class TillBillPayDialog extends LitElement {
       this.otherCardMachineId =
         this.otherCardMachines.length === 1
           ? this.otherCardMachines[0]!.id
-          : this.lastOtherCardMachine;
+          : lastOtherCardMachine(this.otherCardMachineVenue);
     }
     this.method = method;
     this.quietEntry = true;
@@ -2333,6 +2335,8 @@ export class TillBillPayDialog extends LitElement {
     const preview = quote?.preview ?? this.preview;
     const shown = preview ?? this.#quoteForChoice();
     const refused = this.#shownRefusal?.field === "otherCardMachineId";
+    const receiptIncomplete =
+      preview !== null && this.#ownReceiptAsked(preview) && this.ownReceipt === null;
     return otherCardPay({
       billName: this.billName,
       amount: shown?.charged == null ? "" : this.#money(shown.charged),
@@ -2348,12 +2352,12 @@ export class TillBillPayDialog extends LitElement {
       sumUpConnected: this.sumUpConnected,
       reference: this.externalRef,
       refused,
-      feedback: refused ? "" : this.#bottomMessage(new Map()),
+      feedback: refused
+        ? ""
+        : this.#bottomMessage(new Map()) ||
+          (receiptIncomplete ? codeMessage("bill.allocation_changed") : ""),
       busy: this.busy,
-      ready:
-        preview != null &&
-        this.#manualCard() !== undefined &&
-        (!this.#ownReceiptAsked(preview) || this.ownReceipt !== null),
+      ready: preview !== null && this.#manualCard() !== undefined && !receiptIncomplete,
       back: () => this.#backFromChild("other-card"),
       decline: () => {
         if (this.busy) return;

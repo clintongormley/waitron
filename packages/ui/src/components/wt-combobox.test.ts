@@ -82,6 +82,7 @@ test("shows an option's trailing detail in its row and the selected field", asyn
   await userEvent.click(trigger);
   const option = el.shadowRoot!.querySelector<HTMLElement>('[role="option"]')!;
   await expect.element(option).toHaveAccessibleName("Terrace terminal SumUp");
+  expect(option.part.contains("selected-option")).toBe(true);
   const detail = option.querySelector<HTMLElement>(".option-trailing")!;
   expect(detail.getBoundingClientRect().left).toBeGreaterThanOrEqual(
     option.querySelector(".option-label")!.getBoundingClientRect().right,

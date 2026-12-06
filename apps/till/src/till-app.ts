@@ -7377,7 +7377,7 @@ export class TillApp extends LitElement {
         .counterZoneName=${counterZone ?? ""}
         .sumUpConnected=${this.sumUpConnected}
         .otherCardMachines=${this.otherCardMachines}
-        .lastOtherCardMachine=${tillStorage.lastOtherCardMachine(this.issuer?.nif)}
+        .otherCardMachineVenue=${this.issuer?.nif}
         .checkTimeOffered=${this.checkTimeOffered}
         .balance=${open.balance}
         .lines=${open.lines}

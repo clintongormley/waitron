@@ -122,9 +122,11 @@ to the floor or choose **Clock out** to finish your shift.
 ## Use another card machine {#outside-card}
 
 In Table or Counter **Pay**, choose **Other card machine**, or **Card** on a device with no
-card reader. Choose the machine and type the amount shown in Pay on that card machine. If the machine accepts
-the charge, enter the operation number from its slip if you have one and press **It went
-through**. If it declines the charge, press **It was declined** to return to Pay.
+card reader. Choose the machine and type the amount shown in Pay on that card machine. If it
+accepts the charge, enter the operation number from its slip if you have one and press **It went
+through**. If it declines the charge, press **It was declined** to return to Pay. If a charge went
+through and Waitron could not record it, keep the card machine's slip and do not charge the
+customer again.
 
 For a presented bill, ordinary Counter payments or **Find a bill**, enter the machine name
 by hand. Use **Card taken on** to record which account received the payment when the
@@ -359,7 +361,7 @@ payment was received; after a guest's equal share, it is at the foot of **Paid**
 final payment, use the link at the foot of **Paid**. The link appears
 when your device has a payment slip printer. A reader set to print its own slip handles that payment.
 A slip shows the payment and how it was made. For a separate card machine, it includes the machine
-and operation number you entered.
+name and any operation number you supplied.
 
 If your print request fails, you can press **Print payment slip** again. To replace a slip that
 already printed, use **Reprint** in
@@ -425,7 +427,7 @@ You can close the window and start a new refund later.
 
 Once the refund is complete, choose **View acknowledgment** next to it in the bill’s payments.
 If you opened the acknowledgment from **Pay**, a guest’s share, dish review, **Take another?**,
-a **Cash** or **Other card machine** confirmation, a guest’s **Paid** screen or **Take the next**,
+a **Cash** confirmation, a guest’s **Paid** screen or **Take the next**,
 use **Back**, your browser’s Back or Escape to return to that screen with your choices intact.
 The same controls return you to a Counter payment confirmation in **Find a bill** if you opened
 the acknowledgment there.
@@ -1477,10 +1479,9 @@ confirmation, open **Reader and printer** and use **Change** or **QR**. Check th
 **Charge** before pressing it.
 To use a separate machine, follow [Use another card machine](table-service.md#outside-card).
 
-If the venue takes tips and Waitron drives the reader, use **Enter tip** on the Pay screen.
-To take it off before starting the payment, choose **Edit tip**, then **Remove tip**. For a
-separate card machine, enter the tip with the other payment details. Its confirmation separates
-**Paid off the bill**, **Tip** and **Charged on the card**.
+If the venue takes tips, choose **Enter tip** in Pay before starting the reader or opening
+**Other card machine**. To take it off before starting the payment, choose **Edit tip**,
+then **Remove tip**.
 An amount above what is still due becomes a tip, so check the full card charge with the guest before
 sending it. For example, a €50 card contribution towards €40 still due pays €40 off the bill and adds a €10
 tip. If the venue does not take tips, use the amount the refusal says can be charged.

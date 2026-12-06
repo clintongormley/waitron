@@ -7508,8 +7508,9 @@ the share returns to Split equally, then to Pay and the bill. Leaving Pay with a
 asks whether to keep editing. The Counter Pay panel opens from the Counter screen and sits beside
 the order on a wide till. Separate Counter Pay opens on its own, including on a phone and from
 Find a bill.
-In table Pay, separate Counter Pay and the Counter Pay panel, Cash and Other card machine add `/payment/cash` and `/payment/other-card`. Confirmation over either method adds
-`/payment/confirm`.
+In Table Pay and Counter Pay, Cash and Other card machine add `/payment/cash` and
+`/payment/other-card`. When Cash opens its confirmation, it adds `/payment/confirm`. In these
+Pay screens, **It went through** records a charge directly from `/payment/other-card`.
 Back and Escape return from confirmation to the method.
 Back and Escape from the method return to the screen you opened it from. From Cash they return at
 once without a discard question and take nothing (owner, 2026-12-04: "neither should ask"). If
@@ -8830,7 +8831,11 @@ the refusal code's wording. Cash never asks about a tip (owner,
 2026-12-04: "drop it. tips in waitron attract tax. tips in cash that nobody knows about don't"). The
 confirmation opens only for an own-receipt question newly needed, a press after a refused or
 unanswered read, or a lost answer, which offers Check again under the same submission.
-Card and Other card machine open a form with the card tip (where tips are on) and the payment's details before confirmation. A presented bill uses its whole
+In Table Pay and Counter Pay, choose any card tip on Pay. Other card machine shows the total
+with the tip, the venue's machines and the optional operation number. **It went through**
+records the payment, and **It was declined** returns to Pay. The presented bill, ordinary
+Counter payment and Find a bill still open the form for the payment details before
+confirmation. A presented bill uses its whole
 payment confirmation, with Pay in parts offered when it still has a balance and no issued invoice.
 To record a presented bill's payment from another card machine, the foot button reads **It went
 through · €80.52**, using the bill's outstanding amount.
