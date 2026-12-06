@@ -1,4 +1,5 @@
 import { tenderPayStyles } from "./tender-pay-styles.js";
+import { TenderCash, tenderCashStyles } from "./tender-cash.js";
 import { orderFootStyles, renderOrderFoot } from "./order-foot.js";
 import { readerStopControl, readerStopPending, type ReaderStopControl } from "./card-waiting.js";
 import {
@@ -28,7 +29,6 @@ import {
   compareDecimal,
   decimal,
   formatMoney,
-  MAX_MONEY_INTEGER_DIGITS,
   PARTY_NAME_MAX,
   subtractDecimal,
   type Decimal,
@@ -181,6 +181,7 @@ export class TillTenderPay extends LitElement {
     formMessageStyles,
     helpAnchorStyles,
     tenderPayStyles,
+    tenderCashStyles,
   ];
 
   /** The order this widget settles. Set before the widget connects (its lifecycle subscribes). */
@@ -271,6 +272,7 @@ export class TillTenderPay extends LitElement {
   readonly #extrasOwner = {};
   #entryScope?: DraftScope<EntryDraft>;
   #extrasScope?: DraftScope<CardDraft>;
+  readonly #cash = new TenderCash(this);
   #entryBaseline?: EntryDraft;
   #extrasBaseline?: CardDraft;
   #entryView?: View;
@@ -312,6 +314,7 @@ export class TillTenderPay extends LitElement {
     this.#extrasScope?.dispose();
     this.#entryScope = undefined;
     this.#extrasScope = undefined;
+    this.#cash.release();
     this.#leave = undefined;
     if (this.owedAsk?.owed === undefined) this.owedAsk = undefined;
     super.disconnectedCallback();
@@ -346,7 +349,7 @@ export class TillTenderPay extends LitElement {
   #syncScopes(): void {
     if (!this.isConnected) return;
     this.#leave ??= leaveCoordinatorFor(this);
-    const editable = ["paying", "weighing", "holding", "card"].includes(this.view);
+    const editable = ["weighing", "holding", "card"].includes(this.view);
     if (this.#entryView !== this.view || !editable) {
       this.#entryScope?.dispose();
       this.#entryScope = undefined;
@@ -528,18 +531,6 @@ export class TillTenderPay extends LitElement {
     );
   }
 
-  #enteredDecimal(): Decimal | null {
-    const trimmed = this.entry
-      .trim()
-      .replace(/^(\d+)[.,]$/, "$1")
-      .replace(",", ".");
-    if (this.entry === "") return decimal("0");
-    if (!/^\d+(?:\.\d{1,2})?$/.test(trimmed)) return null;
-    const whole = trimmed.split(".")[0]!;
-    if (whole.length > MAX_MONEY_INTEGER_DIGITS) return null;
-    return decimal(trimmed.replace(/^0+(?=\d)/, ""));
-  }
-
   #onPadChange(event: Event): void {
     event.stopPropagation();
     const blocked = this.view === "weighing" ? this.#quantityBlocked() : this.busy;
@@ -571,6 +562,7 @@ export class TillTenderPay extends LitElement {
       this.#readOwedThen("cash", () => {
         this.entry = "";
         this.view = "paying";
+        if (this.#owesCash) this.#cash.open((this.#leave ??= leaveCoordinatorFor(this)), ".pay");
       }),
     );
   }
@@ -586,6 +578,10 @@ export class TillTenderPay extends LitElement {
 
   get #due(): Decimal {
     return amountOf(this.#owed?.owed) ?? this.store.total;
+  }
+
+  get #owesCash(): boolean {
+    return compareDecimal(this.#due, decimal("0")) > 0;
   }
 
   get #dueLabel(): StringKey {
@@ -802,6 +798,7 @@ export class TillTenderPay extends LitElement {
     this.#finishEntry();
     // The idle screen may draw no tip field to correct it in.
     if (this.view === "card" && this.#tipInvalid()) this.tipEntry = "";
+    this.#cash.close();
     this.selected = undefined;
     this.entry = "";
     this.labelEntry = "";
@@ -818,10 +815,11 @@ export class TillTenderPay extends LitElement {
    * disabled state. */
   #confirm(): void {
     if (!this.isConnected || this.busy || this.view !== "paying") return;
-    const amount = this.#enteredDecimal();
-    if (amount === null || compareDecimal(amount, this.#due) < 0) return;
+    const amount = this.#owesCash ? this.#cash.toSend(this.#due) : "0";
+    if (amount === null) return;
     const owed = amountOf(this.#owed?.owed);
     this.#finishEntry();
+    this.#cash.close();
     this.#resetTip();
     const detail: ConfirmPaymentDetail = {
       method: "cash",
@@ -908,7 +906,7 @@ export class TillTenderPay extends LitElement {
     }
   }
 
-  #onAmountKey(event: KeyboardEvent, action: ".add" | ".confirm"): void {
+  #onAmountKey(event: KeyboardEvent, action: ".add"): void {
     if (event.defaultPrevented || event.repeat) return;
     if (padInputFor(event, "decimal")?.kind === "escape") {
       event.preventDefault();
@@ -1497,49 +1495,33 @@ export class TillTenderPay extends LitElement {
     return this.renderRoot.querySelector<HTMLElement>(selector);
   }
 
+  /** Above zero, the shared Cash screen; at zero, nothing to hand over, so only Confirm. */
   #renderPaying() {
-    const total = this.#due;
-    const entered = this.#enteredDecimal();
-    const canConfirm = entered !== null && compareDecimal(entered, total) >= 0 && !this.busy;
-    const cash = amountEntry({
-      name: "tendered",
-      label: t("label.tendered"),
-      value: this.entry,
-      error: entered === null ? t("bill_pay.tendered_invalid") : "",
-      disabled: this.busy,
-      change: (event) => this.#onPadChange(event),
-      keydown: (event) => this.#onAmountKey(event, ".confirm"),
-      enter: () => pressIfEnabled(this.#button(".confirm")),
-      escape: () => pressIfEnabled(this.#button(".cancel")),
-    });
+    if (this.#owesCash)
+      return this.#cash.render({
+        billName: this.store.label ?? "",
+        due: this.#due,
+        busy: this.busy,
+        insets: this.readOrderSheetInsets,
+        back: () => this.#cancel(),
+        proceed: () => {
+          if (!this.#quietTap()) this.#confirm();
+        },
+      });
     return html`
       <div class="summary">
         <p class="tender-kind">${t("tender.cash")}</p>
         <div class="row">
           <span class="label">${t(this.#dueLabel)}</span>
-          <span class="amount total">${formatMoney(total, currentLocale())}</span>
+          <span class="amount total">${formatMoney(this.#due, currentLocale())}</span>
         </div>
-        ${cash.field}
-        ${
-          entered === null || compareDecimal(entered, total) < 0
-            ? nothing
-            : html`
-                <div class="row change">
-                  <span class="label">${t("label.change")}</span>
-                  <span class="amount"
-                    >${formatMoney(subtractDecimal(entered, total), currentLocale())}</span
-                  >
-                </div>
-              `
-        }
       </div>
-      ${cash.pad}
       <div class="actions">
         <wt-button
           class="confirm"
           variant=${this.payQuiet ? "secondary" : "primary"}
           size="lg"
-          ?disabled=${!canConfirm}
+          ?disabled=${this.busy}
           @click=${() => {
             if (!this.#quietTap()) this.#confirm();
           }}

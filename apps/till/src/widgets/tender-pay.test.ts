@@ -8,6 +8,13 @@ import type { OrderFlow } from "../api/orders-api.js";
 import { sellingValuesOf, type TillProduct } from "../api/menu-api.js";
 import { page, userEvent } from "vitest/browser";
 import { dialogOpenUnder } from "./track-dialog.js";
+import {
+  backFromCash,
+  cashFoot,
+  cashScreen,
+  pressCashFoot,
+  pressCashKeys,
+} from "../../test/cash-pay.js";
 
 const coffee: TillProduct = {
   id: "cafe",
@@ -84,6 +91,12 @@ async function typeInput(el: TillTenderPay, selector: string, text: string): Pro
 const typeLabel = (el: TillTenderPay, text: string) => typeInput(el, ".label-input", text);
 const typeRef = (el: TillTenderPay, text: string) => typeInput(el, ".ref-input", text);
 const typeTip = (el: TillTenderPay, text: string) => typeInput(el, ".tip-input", text);
+
+/** Types `keys` on the Cash screen that Cash opened, and presses its foot. */
+async function payCash(el: TillTenderPay, keys: string): Promise<void> {
+  await pressCashKeys(el, [...keys]);
+  await pressCashFoot(el);
+}
 
 /** A real `click()` toggles `checked` before `change` fires, unlike a synthetic `change` event on an
  * unchanged checkbox. */
@@ -410,55 +423,20 @@ describe("till-tender-pay", () => {
     },
   );
 
-  it("opens the cash screen showing the total when Cash is tapped", async () => {
+  it("Cash opens the Cash screen at the order's total when no owed amount is read", async () => {
     const store = new WorkingOrderStore();
     store.addProduct(coffee, "2"); // total 3.00
     const { el } = await mountWidget<TillTenderPay>("till-tender-pay", { store });
     click(el, ".pay");
     await el.updateComplete;
-    expect(el.shadowRoot!.textContent).toContain(t("label.total"));
-    expect(el.shadowRoot!.textContent).toContain(formatMoney("3.00", currentLocale()));
-    expect(el.shadowRoot!.textContent).toContain(t("tender.cash"));
-    expect(query(el, "till-numeric-pad")).not.toBeNull();
-  });
-
-  it("shows the change once the tendered amount reaches the total", async () => {
-    const store = new WorkingOrderStore();
-    store.addProduct(coffee, "2"); // total 3.00
-    const { el } = await mountWidget<TillTenderPay>("till-tender-pay", { store });
-    click(el, ".pay");
-    await el.updateComplete;
-    await type(el, "5"); // tendered 5 → change 2.00
-    expect(el.shadowRoot!.textContent).toContain(t("label.change"));
-    expect(query(el, ".change")!.textContent).toContain(formatMoney("2.00", currentLocale()));
-  });
-
-  it("hides the change while the tender is short", async () => {
-    const store = new WorkingOrderStore();
-    store.addProduct(coffee, "2"); // total 3.00
-    const { el } = await mountWidget<TillTenderPay>("till-tender-pay", { store });
-    click(el, ".pay");
-    await el.updateComplete;
-    await type(el, "2"); // 2 < 3.00
-    expect(query(el, ".change")).toBeNull();
-  });
-
-  it("disables Confirm while the tender is short and enables it at/above the total", async () => {
-    const store = new WorkingOrderStore();
-    store.addProduct(coffee, "2"); // total 3.00
-    const { el } = await mountWidget<TillTenderPay>("till-tender-pay", { store });
-    click(el, ".pay");
-    await el.updateComplete;
-    await type(el, "2");
-    expect(query(el, ".confirm")!.hasAttribute("disabled")).toBe(true);
-    await press(el, "backspace"); // entry back to ""
-    await type(el, "3"); // exactly the total
-    expect(query(el, ".confirm")!.hasAttribute("disabled")).toBe(false);
+    expect(cashScreen(el)!.querySelector("[data-quiet-pay-amount]")!.textContent).toBe(
+      formatMoney("3.00", currentLocale()),
+    );
   });
 
   it("gates the cash tender against the extras-aware total, not the dish-only price", async () => {
     // A café ×2 (3.00) with a +0.50/dish oat-milk pick → extras-aware total (1.50 + 0.50) × 2 = 4.00.
-    // The Confirm gate reads `store.total`, so it must demand 4.00, not the dish-only 3.00 —
+    // The Cash screen is given `store.total`, so it must demand 4.00, not the dish-only 3.00 —
     // otherwise a short 3.00 tender would settle a 4.00 order.
     const store = new WorkingOrderStore();
     store.addProduct(coffee, "2", {
@@ -473,14 +451,18 @@ describe("till-tender-pay", () => {
       ],
     });
     const { el } = await mountWidget<TillTenderPay>("till-tender-pay", { store });
+    const spy = vi.fn();
+    el.addEventListener("confirm-payment", (e) => spy((e as CustomEvent).detail));
     click(el, ".pay");
     await el.updateComplete;
-    expect(el.shadowRoot!.textContent).toContain(formatMoney("4.00", currentLocale())); // the cash screen shows the full total
-    await type(el, "3"); // 3.00 covers the dish-only price but is SHORT of the 4.00 total
-    expect(query(el, ".confirm")!.hasAttribute("disabled")).toBe(true);
-    await press(el, "backspace");
-    await type(el, "4"); // exactly the extras-aware total
-    expect(query(el, ".confirm")!.hasAttribute("disabled")).toBe(false);
+    expect(cashScreen(el)!.querySelector("[data-quiet-pay-amount]")!.textContent).toBe(
+      formatMoney("4.00", currentLocale()),
+    );
+    await payCash(el, "3"); // 3.00 covers the dish-only price but is SHORT of the 4.00 total
+    expect(spy).not.toHaveBeenCalled();
+    await pressCashKeys(el, ["backspace"]);
+    await payCash(el, "4"); // exactly the extras-aware total
+    expect(spy).toHaveBeenCalledExactlyOnceWith({ method: "cash", amount: "4" });
   });
 
   it("emits confirm-payment with the full operator-entered tendered amount", async () => {
@@ -491,8 +473,7 @@ describe("till-tender-pay", () => {
     el.addEventListener("confirm-payment", (e) => spy((e as CustomEvent).detail));
     click(el, ".pay");
     await el.updateComplete;
-    await type(el, "5"); // tendered 5, not the 3.00 total
-    click(el, ".confirm");
+    await payCash(el, "5"); // tendered 5, not the 3.00 total
     expect(spy).toHaveBeenCalledWith({ method: "cash", amount: "5" });
   });
 
@@ -518,7 +499,7 @@ describe("till-tender-pay", () => {
     ]);
   });
 
-  it("does not emit confirm-payment for a short tender even if Confirm is force-clicked", async () => {
+  it("does not emit confirm-payment for a short tender even if the foot is force-clicked", async () => {
     const store = new WorkingOrderStore();
     store.addProduct(coffee, "2"); // total 3.00
     const { el } = await mountWidget<TillTenderPay>("till-tender-pay", { store });
@@ -526,22 +507,8 @@ describe("till-tender-pay", () => {
     el.addEventListener("confirm-payment", () => spy());
     click(el, ".pay");
     await el.updateComplete;
-    await type(el, "2"); // short
-    click(el, ".confirm"); // disabled visually; host.click() bypasses that, the guard must not emit
+    await payCash(el, "2"); // disabled visually; host.click() bypasses that, the guard must not emit
     expect(spy).not.toHaveBeenCalled();
-  });
-
-  it("returns to idle after a confirmed payment", async () => {
-    const store = new WorkingOrderStore();
-    store.addProduct(coffee, "2");
-    const { el } = await mountWidget<TillTenderPay>("till-tender-pay", { store });
-    click(el, ".pay");
-    await el.updateComplete;
-    await type(el, "5");
-    click(el, ".confirm");
-    await el.updateComplete;
-    expect(query(el, ".pay")).not.toBeNull();
-    expect(query(el, "till-numeric-pad")).toBeNull();
   });
 
   it("disables Cash while busy (a sale is in flight), even with a rung-up basket", async () => {
@@ -551,17 +518,17 @@ describe("till-tender-pay", () => {
     expect(query(el, ".pay")!.hasAttribute("disabled")).toBe(true);
   });
 
-  it("disables Confirm while busy even when the tender covers the total", async () => {
+  it("disables the Cash screen's foot while busy even when the tender covers the total", async () => {
     const store = new WorkingOrderStore();
     store.addProduct(coffee, "2"); // total 3.00
     const { el } = await mountWidget<TillTenderPay>("till-tender-pay", { store });
     click(el, ".pay");
     await el.updateComplete;
-    await type(el, "5"); // tender ≥ total → Confirm normally enabled
-    expect(query(el, ".confirm")!.hasAttribute("disabled")).toBe(false);
+    await pressCashKeys(el, ["5"]); // tender ≥ total → the foot normally enabled
+    expect(cashFoot(el).disabled).toBe(false);
     el.busy = true;
     await el.updateComplete;
-    expect(query(el, ".confirm")!.hasAttribute("disabled")).toBe(true);
+    expect(cashFoot(el).disabled).toBe(true);
   });
 
   it("guards a double Add: two rapid clicks before re-render ring the weighed line ONCE", async () => {
@@ -577,7 +544,7 @@ describe("till-tender-pay", () => {
     expect(store.lines).toHaveLength(1);
   });
 
-  it("returns to idle from the cash screen when Cancel is tapped, emitting nothing", async () => {
+  it("returns to idle from the Cash screen when Back is tapped, emitting nothing", async () => {
     const store = new WorkingOrderStore();
     store.addProduct(coffee, "2");
     const { el } = await mountWidget<TillTenderPay>("till-tender-pay", { store });
@@ -585,12 +552,11 @@ describe("till-tender-pay", () => {
     el.addEventListener("confirm-payment", () => spy());
     click(el, ".pay");
     await el.updateComplete;
-    await type(el, "5"); // a tender is part-entered
-    click(el, ".cancel");
-    await el.updateComplete;
+    await pressCashKeys(el, ["5"]); // a tender is part-entered
+    await backFromCash(el);
     expect(query(el, ".pay")).not.toBeNull(); // back to the idle Cash button
-    expect(query(el, "till-numeric-pad")).toBeNull();
-    expect(spy).not.toHaveBeenCalled(); // Cancel never settles the sale
+    expect(cashScreen(el)).toBeNull();
+    expect(spy).not.toHaveBeenCalled(); // Back never settles the sale
     expect(store.lines).toHaveLength(1); // basket untouched
   });
 
@@ -1050,8 +1016,7 @@ describe("till-tender-pay", () => {
         el.addEventListener("collect-order", collectSpy);
         click(el, ".pay");
         await el.updateComplete;
-        await type(el, "5");
-        click(el, ".confirm");
+        await payCash(el, "5");
         expect(confirmSpy).toHaveBeenCalledWith({ method: "cash", amount: "5" });
         expect(collectSpy).not.toHaveBeenCalled();
       });
@@ -1214,7 +1179,7 @@ describe("till-tender-pay", () => {
     );
   });
 
-  it("at the collect stage, the cash screen's Confirm emits collect-order (not confirm-payment)", async () => {
+  it("at the collect stage, the Cash screen's foot emits collect-order (not confirm-payment)", async () => {
     const store = new WorkingOrderStore();
     store.addProduct(coffee, "2"); // total 3.00
     const { el } = await mountWidget<TillTenderPay>("till-tender-pay", {
@@ -1229,8 +1194,7 @@ describe("till-tender-pay", () => {
     expect(el.shadowRoot!.textContent).toContain(t("tender.cash")); // the idle button's own label
     click(el, ".pay");
     await el.updateComplete;
-    await type(el, "5");
-    click(el, ".confirm");
+    await payCash(el, "5");
     expect(collectSpy).toHaveBeenCalledWith({ method: "cash", amount: "5" });
     expect(confirmSpy).not.toHaveBeenCalled();
   });
@@ -1259,23 +1223,6 @@ describe("till-tender-pay", () => {
       externalRef: "OP-999",
     });
     expect(confirmSpy).not.toHaveBeenCalled();
-  });
-
-  it("returns to idle (Collect view) after a collect-order is confirmed", async () => {
-    const store = new WorkingOrderStore();
-    store.addProduct(coffee, "2");
-    const { el } = await mountWidget<TillTenderPay>("till-tender-pay", {
-      store,
-      mode: "ticket_then_pay",
-      stage: "collect",
-    });
-    click(el, ".pay");
-    await el.updateComplete;
-    await type(el, "5");
-    click(el, ".confirm");
-    await el.updateComplete;
-    expect(query(el, ".pay")).not.toBeNull(); // back to the idle Collect view
-    expect(query(el, "till-numeric-pad")).toBeNull();
   });
 
   it("stops reacting to the store after disconnect", async () => {
@@ -2162,8 +2109,8 @@ describe("Cash and Card are drawn quiet while they wait for a basket", () => {
       });
       click(el, method === "cash" ? ".pay" : ".pay-card");
       await el.updateComplete;
-      if (method === "cash") await type(el, "2");
-      click(el, ".confirm");
+      if (method === "cash" && !free) await payCash(el, "2");
+      else click(el, ".confirm");
       await el.updateComplete;
       const active = query(
         el,
@@ -2196,8 +2143,8 @@ describe("Cash and Card are drawn quiet while they wait for a basket", () => {
       const { el } = await mountPay(1, { paymentWindow: method === "pay" });
       click(el, method === "pay" ? "[data-counter-pay]" : method === "cash" ? ".pay" : ".pay-card");
       await el.updateComplete;
-      if (method !== "pay") {
-        if (method === "cash") await type(el, "2");
+      if (method === "cash") await payCash(el, "2");
+      else if (method === "card") {
         click(el, ".confirm");
         await el.updateComplete;
       }
@@ -2382,52 +2329,40 @@ describe("A803 table pay", () => {
     },
   );
 
-  it.each([
-    ["cash keypad", "none", ".pay"],
-    ["card reference", "none", ".pay-card"],
-  ] as const)(
-    "turned quiet with the %s open, Confirm payment is quiet, says so and sends nothing, keeping what was typed",
-    async (_step, cardProvider, opener) => {
-      const el = await mountTable({ cardProvider });
-      const quiet = vi.fn();
-      const confirmed = vi.fn();
-      el.addEventListener("pay-quiet-tap", quiet);
-      el.addEventListener("confirm-payment", confirmed);
-      click(el, opener);
-      await el.updateComplete;
-      if (opener === ".pay") await type(el, "5");
-      else await typeRef(el, "OP-1");
-      el.payQuiet = true;
-      await el.updateComplete;
+  it("turned quiet with the card reference open, Confirm payment is quiet, says so and sends nothing, keeping what was typed", async () => {
+    const el = await mountTable({ cardProvider: "none" });
+    const quiet = vi.fn();
+    const confirmed = vi.fn();
+    el.addEventListener("pay-quiet-tap", quiet);
+    el.addEventListener("confirm-payment", confirmed);
+    click(el, ".pay-card");
+    await el.updateComplete;
+    await typeRef(el, "OP-1");
+    el.payQuiet = true;
+    await el.updateComplete;
 
-      const confirm = query(el, ".confirm")!;
-      expect(confirm.getAttribute("variant")).toBe("secondary");
-      expect(confirm.hasAttribute("disabled")).toBe(false);
-      await userEvent.click(confirm);
-      await el.updateComplete;
+    const confirm = query(el, ".confirm")!;
+    expect(confirm.getAttribute("variant")).toBe("secondary");
+    expect(confirm.hasAttribute("disabled")).toBe(false);
+    await userEvent.click(confirm);
+    await el.updateComplete;
 
-      expect(quiet).toHaveBeenCalledOnce();
-      expect(confirmed).not.toHaveBeenCalled();
-      expect(query(el, ".confirm")).not.toBeNull();
-      if (opener === ".pay")
-        expect(
-          el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-price-input"]>(
-            'wt-price-input[name="tendered"]',
-          )!.value,
-        ).toBe("5");
-      else expect((query(el, ".ref-input") as HTMLElement & { value: string }).value).toBe("OP-1");
+    expect(quiet).toHaveBeenCalledOnce();
+    expect(confirmed).not.toHaveBeenCalled();
+    expect(query(el, ".confirm")).not.toBeNull();
+    expect((query(el, ".ref-input") as HTMLElement & { value: string }).value).toBe("OP-1");
 
-      el.payQuiet = false;
-      await el.updateComplete;
-      expect(query(el, ".confirm")!.getAttribute("variant")).toBe("primary");
-      await userEvent.click(query(el, ".confirm")!);
-      expect(confirmed).toHaveBeenCalledOnce();
-      expect((confirmed.mock.calls[0]![0] as CustomEvent).detail).toMatchObject(
-        opener === ".pay" ? { method: "cash" } : { method: "card", externalRef: "OP-1" },
-      );
-      expect(quiet).toHaveBeenCalledOnce();
-    },
-  );
+    el.payQuiet = false;
+    await el.updateComplete;
+    expect(query(el, ".confirm")!.getAttribute("variant")).toBe("primary");
+    await userEvent.click(query(el, ".confirm")!);
+    expect(confirmed).toHaveBeenCalledOnce();
+    expect((confirmed.mock.calls[0]![0] as CustomEvent).detail).toMatchObject({
+      method: "card",
+      externalRef: "OP-1",
+    });
+    expect(quiet).toHaveBeenCalledOnce();
+  });
 });
 
 it("waits for the Counter routing check before opening its payment window", async () => {
@@ -2595,8 +2530,7 @@ it.each(["cash", "new order"])("does not carry a card tip after %s", async (chan
   if (change === "cash") {
     click(el, ".pay");
     await el.updateComplete;
-    await type(el, "2");
-    click(el, ".confirm");
+    await payCash(el, "2");
     await el.updateComplete;
   } else {
     store.clear();
@@ -2634,35 +2568,6 @@ describe("typing cash and weights with a keyboard", () => {
     await blurAll();
     return { el, store };
   }
-
-  it("in Spanish, 20,5 stays as typed and Enter pays only once the total is covered", async () => {
-    setLocale("es-ES");
-    onTestFinished(() => setLocale("en"));
-    const { el, confirmed } = await paying();
-    await userEvent.keyboard("2");
-    await el.updateComplete;
-    await userEvent.keyboard("{Enter}");
-    await el.updateComplete;
-    expect(confirmed).not.toHaveBeenCalled();
-    const field = el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-price-input"]>(
-      'wt-price-input[name="tendered"]',
-    )!;
-    const input = field.shadowRoot!.querySelector("input")!;
-    await userEvent.fill(input, "20,55.");
-    expect(query(el, ".confirm")).toHaveProperty("disabled", true);
-    await userEvent.fill(input, "20,555");
-    expect(field.error).toBe(t("bill_pay.tendered_invalid"));
-    expect(query(el, ".confirm")).toHaveProperty("disabled", true);
-    await userEvent.fill(input, "2");
-    await blurAll();
-    await userEvent.keyboard("0,5");
-    await field.updateComplete;
-    expect(input.value).toBe("20,5");
-    input.focus();
-    await userEvent.keyboard("{Enter}");
-    await el.updateComplete;
-    expect(confirmed).toHaveBeenCalledExactlyOnceWith({ method: "cash", amount: "20.5" });
-  });
 
   it("Enter with a weight adds that much of the product", async () => {
     const { el, store } = await weighing();

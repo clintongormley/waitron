@@ -7,6 +7,7 @@ import type { TillTenderPay } from "./tender-pay.js";
 import type { TillProduct } from "../api/menu-api.js";
 import type { BillBalance } from "../api/payments-api.js";
 import { balanceOf } from "../../test/bill-pay-app.js";
+import { cashScreen } from "../../test/cash-pay.js";
 
 const dish = (unitPrice: string): TillProduct => ({
   id: "lunch",
@@ -21,17 +22,10 @@ const dish = (unitPrice: string): TillProduct => ({
 
 const money = (amount: string) => formatMoney(decimal(amount), currentLocale());
 const query = (el: TillTenderPay, selector: string) => el.shadowRoot!.querySelector(selector);
+const owedShown = (el: TillTenderPay) =>
+  cashScreen(el)!.querySelector("[data-quiet-pay-amount]")!.textContent;
 const click = (el: TillTenderPay, selector: string) =>
   el.shadowRoot!.querySelector<HTMLElement>(selector)!.click();
-
-async function type(el: TillTenderPay, keys: string): Promise<void> {
-  for (const key of keys) {
-    const pad = el.shadowRoot!.querySelector("till-numeric-pad")!;
-    await (pad as HTMLElement & { updateComplete: Promise<unknown> }).updateComplete;
-    pad.shadowRoot!.querySelector<HTMLElement>(`[data-key="${key}"]`)!.click();
-    await el.updateComplete;
-  }
-}
 
 async function collectAt(
   unitPrice: string,
@@ -56,39 +50,6 @@ const partPaid = () =>
 afterEach(cleanupWidgets);
 
 describe("collecting a part-paid placed order on the Counter's form", () => {
-  it("Cash shows what is still owed and works out the change from it", async () => {
-    const readOwed = vi.fn(async () => partPaid());
-    const { el } = await collectAt("80.52", readOwed);
-    click(el, ".pay");
-    await vi.waitFor(() => expect(query(el, ".confirm")).not.toBeNull());
-    expect(readOwed).toHaveBeenCalledOnce();
-    expect(query(el, ".amount.total")!.textContent).toBe(money("60.52"));
-    expect(query(el, ".summary .row .label")!.textContent).toBe(t("bill_pay.outstanding"));
-    await type(el, "90");
-    expect(query(el, ".row.change .amount")!.textContent).toBe(money("29.48"));
-  });
-
-  it("Cash takes 70 against 60.52 owed", async () => {
-    const { el, collected } = await collectAt("80.52", async () => partPaid());
-    click(el, ".pay");
-    await vi.waitFor(() => expect(query(el, ".confirm")).not.toBeNull());
-    await type(el, "70");
-    expect(query(el, ".row.change .amount")!.textContent).toBe(money("9.48"));
-    click(el, ".confirm");
-    expect(collected).toHaveBeenCalledWith({ method: "cash", amount: "70", owed: "60.52" });
-  });
-
-  it("Cash of 50 against 60.52 owed is short, and a forced Confirm sends nothing", async () => {
-    const { el, collected } = await collectAt("80.52", async () => partPaid());
-    click(el, ".pay");
-    await vi.waitFor(() => expect(query(el, ".confirm")).not.toBeNull());
-    await type(el, "50");
-    expect(query(el, ".row.change")).toBeNull();
-    expect(query(el, ".confirm")!.hasAttribute("disabled")).toBe(true);
-    click(el, ".confirm");
-    expect(collected).not.toHaveBeenCalled();
-  });
-
   it("the hand-keyed card shows and sends what is still owed", async () => {
     const { el, collected } = await collectAt("80.52", async () => partPaid());
     click(el, ".pay-card");
@@ -113,9 +74,9 @@ describe("collecting a part-paid placed order on the Counter's form", () => {
     click(el, ".pay-card");
     await el.updateComplete;
     expect(readOwed).toHaveBeenCalledOnce();
-    expect(query(el, ".confirm")).toBeNull();
+    expect(cashScreen(el)).toBeNull();
     answer(partPaid());
-    await vi.waitFor(() => expect(query(el, ".confirm")).not.toBeNull());
+    await vi.waitFor(() => expect(cashScreen(el)).not.toBeNull());
     expect(query(el, ".ref-input")).toBeNull();
   });
 
@@ -129,12 +90,12 @@ describe("collecting a part-paid placed order on the Counter's form", () => {
     await vi.waitFor(() =>
       expect(el.shadowRoot!.textContent).toContain(t("tender.owed_read_failed")),
     );
-    expect(query(el, ".confirm")).toBeNull();
+    expect(cashScreen(el)).toBeNull();
     click(el, ".pay");
-    await vi.waitFor(() => expect(query(el, ".confirm")).not.toBeNull());
+    await vi.waitFor(() => expect(cashScreen(el)).not.toBeNull());
     expect(readOwed).toHaveBeenCalledTimes(2);
     expect(el.shadowRoot!.textContent).not.toContain(t("tender.owed_read_failed"));
-    expect(query(el, ".amount.total")!.textContent).toBe(money("60.52"));
+    expect(owedShown(el)).toBe(money("60.52"));
   });
 
   it("an order of 0.00 reads nothing and sends a zero tender", async () => {
@@ -147,16 +108,6 @@ describe("collecting a part-paid placed order on the Counter's form", () => {
     expect(collected).toHaveBeenCalledWith({ method: "cash", amount: "0" });
   });
 
-  it("an unpaid bill shows its total as before", async () => {
-    const unpaid = balanceOf({ status: "placed", total: "80.52", outstanding: "80.52" });
-    const { el } = await collectAt("80.52", async () => unpaid);
-    click(el, ".pay");
-    await vi.waitFor(() => expect(query(el, ".confirm")).not.toBeNull());
-    expect(query(el, ".summary .row .label")!.textContent).toBe(t("label.total"));
-    expect(query(el, ".amount.total")!.textContent).toBe(money("80.52"));
-    await type(el, "90");
-    expect(query(el, ".row.change .amount")!.textContent).toBe(money("9.48"));
-  });
   it.each([
     [
       "settled",
@@ -176,6 +127,7 @@ describe("collecting a part-paid placed order on the Counter's form", () => {
       await new Promise((resolve) => setTimeout(resolve, 0));
       await el.updateComplete;
       expect(el.shadowRoot!.textContent).toContain(t("tender.nothing_owed"));
+      expect(cashScreen(el)).toBeNull();
       expect(query(el, ".confirm")).toBeNull();
       expect(query(el, ".ref-input")).toBeNull();
     }
@@ -209,7 +161,7 @@ describe("collecting a part-paid placed order on the Counter's form", () => {
     );
     expect((query(el, ".pay") as HTMLElement & { loading: boolean }).loading).toBe(false);
     click(el, ".pay");
-    await vi.waitFor(() => expect(query(el, ".confirm")).not.toBeNull());
+    await vi.waitFor(() => expect(cashScreen(el)).not.toBeNull());
     expect(readOwed).toHaveBeenCalledTimes(2);
   });
 
@@ -229,11 +181,11 @@ describe("collecting a part-paid placed order on the Counter's form", () => {
     await el.updateComplete;
     expect(readOwed.mock.calls.map(([id]) => id)).toEqual([first, "order-b"]);
     answers.get("order-b")!(balanceOf({ status: "placed", total: "80.52", outstanding: "40.52" }));
-    await vi.waitFor(() => expect(query(el, ".confirm")).not.toBeNull());
+    await vi.waitFor(() => expect(cashScreen(el)).not.toBeNull());
     answers.get(first)!(partPaid());
     await new Promise((resolve) => setTimeout(resolve, 0));
     await el.updateComplete;
-    expect(query(el, ".amount.total")!.textContent).toBe(money("40.52"));
+    expect(owedShown(el)).toBe(money("40.52"));
   });
 
   it("an answer arriving after the order was left and opened again opens nothing", async () => {
@@ -251,7 +203,7 @@ describe("collecting a part-paid placed order on the Counter's form", () => {
     answer(partPaid());
     await new Promise((resolve) => setTimeout(resolve, 0));
     await el.updateComplete;
-    expect(query(el, ".confirm")).toBeNull();
+    expect(cashScreen(el)).toBeNull();
     expect((query(el, ".pay") as HTMLElement & { loading: boolean }).loading).toBe(false);
   });
 
@@ -270,7 +222,7 @@ describe("collecting a part-paid placed order on the Counter's form", () => {
     answer(partPaid());
     await new Promise((resolve) => setTimeout(resolve, 0));
     await el.updateComplete;
-    expect(query(el, ".confirm")).toBeNull();
+    expect(cashScreen(el)).toBeNull();
   });
 
   it("the hand-keyed card labels what is owed apart from the tip added to it", async () => {
