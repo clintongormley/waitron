@@ -719,9 +719,8 @@ plato. Vuelve a tocarlo para cerrarlo. Un plato al peso, o de un menú, no tiene
 zona roja **Quitar** del pie. Toca **Deshacer** antes de 5 segundos para recuperarlos.
 
 Toca la flecha junto a un plato de varias porciones para verlas debajo del total. Puedes cambiar
-las **Opciones** o la **Nota** de cada porción. Toca la fila del grupo para volver a plegarla. El
-grupo plegado muestra cuántas porciones llevan cada opción, por ejemplo **2 Patatas · 1 Ensalada**.
-En una mesa, si devuelves una porción al mismo pase, vuelve al grupo cuando coinciden sus opciones.
+las **Opciones** o la **Nota** de cada porción. Toca la fila del total para volver a plegar las
+porciones. En esa fila verás cuántas llevan cada opción, por ejemplo **2 Patatas · 1 Ensalada**.
 
 Usa **Nota para la cocina** en las opciones del plato para dar indicaciones como «Salsa aparte».
 Para leer la nota en el pedido, busca el icono de mensaje debajo de las opciones del plato.

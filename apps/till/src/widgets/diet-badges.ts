@@ -100,8 +100,6 @@ export function dietBadges(
   </span>`;
 }
 
-/** Shared into each host's `static styles`: a Lit template function cannot carry styles across shadow
- * boundaries. */
 export const allergenChipStyles = css`
   .allergen-chip {
     display: inline-block;
@@ -111,6 +109,8 @@ export const allergenChipStyles = css`
   }
 `;
 
+/** Shared into each host's `static styles`: a Lit template function cannot carry styles across shadow
+ * boundaries. */
 export const dietBadgeStyles = css`
   .line-diet {
     display: flex;

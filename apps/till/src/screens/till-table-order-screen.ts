@@ -3647,7 +3647,9 @@ export class TillTableOrderScreen extends LitElement {
     const basket = [...this.renderRoot.querySelectorAll<TillBasket>("till-basket")].find(
       (basket) =>
         basket.store === store &&
-        (basket.lineIndexes === undefined || basket.lineIndexes.includes(index)),
+        (basket.lineIndexes === undefined ||
+          basket.lineIndexes.includes(index) ||
+          basket.querySelector(`[data-draft-family-latest="${index}"]`) !== null),
     );
     if (basket === undefined) return;
     await basket.updateComplete;
@@ -3872,10 +3874,9 @@ export class TillTableOrderScreen extends LitElement {
                     openPortions: this.#openPortions,
                     selecting: this.#selecting.active,
                     selected: this.#selected,
-                    busy: this.busy,
                     tickOff: this.#tickOff(store),
                     payFirst: this.tablePayFirst,
-                    canEdit: (line) => this.#canEditDraftLine(store, line),
+                    canEdit: (line) => !this.busy && this.#canEditDraftLine(store, line),
                     marked: (line) => this.#draftAllergyGuest(line) !== undefined,
                     mustShow: (line) =>
                       (line.makeAt === undefined && this.#routingRows.has(line)) ||
@@ -3884,7 +3885,7 @@ export class TillTableOrderScreen extends LitElement {
                       this.#drag.dragging && this.#drag.press?.chosen.includes(line) === true,
                     line: (line, index, portion) =>
                       this.#draftLine(store, line, index, place, portion),
-                    tick: (lines) => this.#selecting.tick(lines),
+                    tick: (lines) => this.#selecting.tick(lines, true),
                     tickControl: (line, index, ticked, toggle) =>
                       this.#draftTick(line, index, ticked, undefined, store, toggle),
                     update: () => this.requestUpdate(),
@@ -3942,6 +3943,7 @@ export class TillTableOrderScreen extends LitElement {
       scope === this.#draftArrangementScope() &&
       api === this.api;
     const isFlagged = flagged(line);
+    const singlePortion = portion && Number(line.quantity) === 1;
     const tools = [
       ...(isFlagged ? [this.#flagChoice(store, line, index)] : []),
       this.#draftRoutingWarning(store, line, index, true),
@@ -3968,10 +3970,10 @@ export class TillTableOrderScreen extends LitElement {
       index,
       {
         allowed: this.#canEditDraftLine(store, line),
-        binWithoutStepper: portion,
+        binWithoutStepper: singlePortion,
         run: () => void this.#removeDraftLines(store, [line]),
       },
-      portion,
+      singlePortion,
     )}
     ${
       tools.length === 0

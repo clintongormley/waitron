@@ -664,10 +664,7 @@ export class TillCounterScreen extends LitElement {
       return controls;
     const alike = store.splitFamily(line) !== undefined;
     const keepsOpen = family.some(
-      (member) =>
-        member === store.lastAdded ||
-        member === this.#openRow.line(store) ||
-        portionNeedsOwnRow(member),
+      (member) => member === this.#openRow.line(store) || portionNeedsOwnRow(member),
     );
     const expanded =
       keepsOpen || alike || family.some((member) => !this.#foldedPortions.has(member));
@@ -682,6 +679,9 @@ export class TillCounterScreen extends LitElement {
       indexes,
       expanded,
       keepsOpen,
+      lastAddedIndex: expanded
+        ? undefined
+        : indexes.find((index) => store.lines[index] === store.lastAdded),
       canToggle: current,
       toggle: () => {
         if (alike) store.foldSplitFamily(line);

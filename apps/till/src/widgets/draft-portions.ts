@@ -96,7 +96,6 @@ export function groupDraftPortions(
 /** A dish taking extras, in a whole count above one, can be split into portions of one. */
 export function splitsIntoPortions(line: OrderLine): boolean {
   return (
-    line.setMenuId === undefined &&
     takesExtras(line.product) &&
     Number.isInteger(Number(line.quantity)) &&
     Number(line.quantity) > 1
@@ -119,6 +118,7 @@ interface DraftFamilyView {
   indexes: readonly number[];
   expanded: boolean;
   keepsOpen?: boolean;
+  lastAddedIndex?: number;
   canToggle: () => boolean;
   toggle: () => void;
   plain?: boolean;
@@ -210,6 +210,7 @@ export function draftFamilyHeader(view: DraftFamilyView): TemplateResult {
     ? html`<div
         slot=${`before-${index}`}
         class="draft-family-controls"
+        data-draft-family-latest=${view.lastAddedIndex ?? nothing}
         ?data-plain=${view.plain}
         ?data-draft-dragging=${view.dragging && !expanded}
       >

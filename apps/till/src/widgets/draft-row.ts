@@ -352,8 +352,18 @@ export const draftRowStyles = css`
   :host .order-lines > .entry.draft-row[data-draft-portion]:not([data-open]) {
     ${portionRowStyles}
   }
+  :host .order-lines > .entry.draft-row[data-draft-portion][data-last-added]:not([data-open]) {
+    background: var(--wt-color-surface-lifted);
+  }
   :host .order-lines > .entry.draft-row[data-draft-portion][data-open] {
     ${openPortionRowStyles}
+  }
+  :host .order-lines > .entry.draft-row[data-plain][data-draft-portion]:not([data-open]) {
+    padding-inline-start: calc(var(--wt-space-3) + var(--wt-space-5));
+  }
+  :host .draft-row[data-draft-portion]:not([data-selecting]) .row-qty {
+    color: var(--wt-color-text-muted);
+    font-weight: var(--wt-font-weight-normal);
   }
   /* The slot a dragged row leaves: its place kept, its content hidden. */
   :host .order-lines > .entry.draft-row[data-draft-dragging] {
@@ -699,7 +709,11 @@ export const draftRowSlotStyles = css`
     grid-column: 1 / -1;
     grid-template-columns: ${GRIP_WIDTH} minmax(0, 1fr);
     background: var(--wt-color-surface);
-    box-shadow: inset 0 -1px 0 var(--wt-color-border);
+    border-block-end: var(--wt-field-line-width) solid var(--wt-color-border);
+  }
+  .draft-family-controls[data-draft-family-latest],
+  .draft-family-controls[data-draft-family-latest] > .draft-family-row {
+    background: var(--wt-color-surface-lifted);
   }
   .draft-family-controls[data-draft-dragging] {
     ${dragGapBorder}
@@ -714,6 +728,7 @@ export const draftRowSlotStyles = css`
   }
   .draft-family-controls > .draft-family-row {
     grid-column: 2;
+    min-height: calc(var(--wt-tap-min) + var(--wt-space-3) - var(--wt-field-line-width));
     box-shadow: none;
     grid-template-columns:
       minmax(calc(var(--wt-space-5) + var(--wt-space-1)), max-content)

@@ -17,7 +17,6 @@ interface TableDraftPortionRows {
   openPortions: WeakMap<OrderLine, string>;
   selecting: boolean;
   selected: OrderSelection;
-  busy: boolean;
   tickOff: boolean;
   payFirst: boolean;
   canEdit(line: OrderLine): boolean;
@@ -51,13 +50,10 @@ export function tableDraftPortionRows(view: TableDraftPortionRows) {
       continue;
     }
     const mustShow = family.some(
-      (member) =>
-        member === store.lastAdded ||
-        view.marked(member) ||
-        portionNeedsOwnRow(member) ||
-        view.mustShow(member),
+      (member) => view.marked(member) || portionNeedsOwnRow(member) || view.mustShow(member),
     );
     const expanded = open || mustShow;
+    const latest = members.find((index) => store.lines[index] === store.lastAdded);
     const allSelected = family.every((member) => view.selected.has(member));
     const current = () => family.every(view.canEdit);
     const choose = () => {
@@ -70,7 +66,8 @@ export function tableDraftPortionRows(view: TableDraftPortionRows) {
         dragging: family.some(view.dragging),
         expanded,
         keepsOpen: mustShow,
-        canToggle: () => !view.busy && current(),
+        lastAddedIndex: expanded ? undefined : latest,
+        canToggle: current,
         toggle: () => {
           for (const member of family) {
             if (expanded) {

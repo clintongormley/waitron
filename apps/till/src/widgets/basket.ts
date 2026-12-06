@@ -498,9 +498,11 @@ export class TillBasket extends LitElement {
     requestAnimationFrame(() => {
       if (!current()) return;
       const index = store.lines.indexOf(line);
-      const row = this.renderRoot
-        .querySelector<HTMLElement>(`[data-line-detail="${index}"]`)
-        ?.closest<HTMLElement>(".entry");
+      const row =
+        this.renderRoot
+          .querySelector<HTMLElement>(`[data-line-detail="${index}"]`)
+          ?.closest<HTMLElement>(".entry") ??
+        this.querySelector<HTMLElement>(`[data-draft-family-latest="${index}"]`);
       if (!row?.checkVisibility()) return;
       // The screen measures its dock now: a ResizeObserver would report it after this scroll.
       this.dispatchEvent(new Event("reveal-added"));

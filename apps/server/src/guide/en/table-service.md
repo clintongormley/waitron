@@ -676,8 +676,7 @@ at the foot. Tap **Undo** within 5 seconds to put the dishes back.
 
 Tap the arrow beside a dish of several portions to see each one below the dish's total. You can
 give a portion its own **Options** or **Note**. Tap the group's row to fold it again. A folded
-group shows how many portions have each choice, for example **2 Chips · 1 Salad**. At a table, a
-portion you move back to the same course rejoins the group when its choices match.
+group shows how many portions have each choice, for example **2 Chips · 1 Salad**.
 
 Use **Note for the kitchen** in the dish’s options for instructions such as “Sauce on the side”.
 Look for the speech bubble below the dish’s options to read its note on the order.

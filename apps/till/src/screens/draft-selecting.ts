@@ -112,9 +112,10 @@ export class DraftSelecting implements ReactiveController {
   };
 
   /** A row's tick box: at rest it starts selecting with those lines, as a hold does. */
-  tick(lines: readonly OrderLine[]): void {
+  tick(lines: readonly OrderLine[], focusFamily = false): void {
     const store = this.#screen.store();
     if (this.#active || store === null || !this.#start(store, lines)) this.toggle(lines);
+    else if (focusFamily) void this.#focusRow(store, lines[0]!, true);
   }
 
   #holdStart(): void {
@@ -178,7 +179,7 @@ export class DraftSelecting implements ReactiveController {
     if (store !== null && first !== undefined) void this.#focusRow(store, first);
   };
 
-  async #focusRow(store: WorkingOrderStore, line: OrderLine): Promise<void> {
+  async #focusRow(store: WorkingOrderStore, line: OrderLine, familyFirst = false): Promise<void> {
     await this.#host.updateComplete;
     const index = store.lines.indexOf(line);
     const basket = [...this.#host.renderRoot.querySelectorAll<TillBasket>("till-basket")].find(
@@ -186,7 +187,8 @@ export class DraftSelecting implements ReactiveController {
     );
     await basket?.updateComplete;
     const row = basket?.shadowRoot?.querySelector<HTMLElement>(`[${ROW}="${index}"]`);
-    (row ?? basket?.querySelector<HTMLElement>(`[${FAMILY}="${index}"]`))?.focus();
+    const family = basket?.querySelector<HTMLElement>(`[${FAMILY}="${index}"]`);
+    (familyFirst ? (family ?? row) : (row ?? family))?.focus();
   }
 }
 

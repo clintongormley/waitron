@@ -225,6 +225,30 @@ it("opens a portion's Options and Note without a quantity stepper", async () => 
   expect(controls.querySelector("wt-stepper")).toBeNull();
 });
 
+it("highlights a matching addition on its folded group", async () => {
+  const { el, draft } = await expandedUnits();
+  await userEvent.click(fold(el)!);
+  draft.addMerging(beer, "1");
+  await el.updateComplete;
+  expect(fold(el)?.getAttribute("aria-expanded")).toBe("false");
+  expect(fold(el)?.querySelector(".row-qty")?.textContent?.trim()).toBe("4");
+  expect(fold(el)?.closest("[data-draft-family-latest]")).toBeVisible();
+  expect(draft.lastAdded?.quantity).toBe("1");
+});
+
+it("keeps quantity controls for a counted line added to an open group", async () => {
+  const { el, draft } = await expandedUnits();
+  draft.addMerging(beer, "1");
+  draft.addMerging(beer, "1");
+  await el.updateComplete;
+  const basket = fold(el)!.closest("till-basket")!;
+  await basket.updateComplete;
+  await userEvent.click(basket.shadowRoot!.querySelector<HTMLElement>('[data-draft-row="3"]')!);
+  expect(basket.querySelector('[data-draft-open="3"] wt-stepper')).toBeVisible();
+  await userEvent.click(split(el, 3)!);
+  expect(draft.lines.map((line) => line.quantity)).toEqual(["1", "1", "1", "1", "1"]);
+});
+
 it("starts selecting from the folded group's keyboard checkbox", async () => {
   const { el } = await expandedUnits();
   await userEvent.click(fold(el)!);
@@ -234,9 +258,13 @@ it("starts selecting from the folded group's keyboard checkbox", async () => {
   await userEvent.keyboard(" ");
   await el.updateComplete;
   expect(fold(el)?.getAttribute("aria-checked")).toBe("true");
+  await expect.poll(() => fold(el)?.matches(":focus")).toBe(true);
   expect(el.shadowRoot!.querySelector("[data-draft-remove]")?.getAttribute("aria-label")).toBe(
     "Remove 3",
   );
+  await userEvent.keyboard("{Escape}");
+  await expect.poll(() => fold(el)?.getAttribute("aria-expanded")).toBe("false");
+  await expect.poll(() => fold(el)?.matches(":focus")).toBe(true);
 });
 
 it("reveals a folded portion's warning and holds the group open", async () => {
