@@ -2690,6 +2690,7 @@ export class PaymentsScreen extends LitElement {
         .rows=${this.readers ?? []}
         .columns=${this.#readerColumns(tools)}
         .layoutHiddenColumns=${readerListHidden(this.#phone.narrow)}
+        .rowCellParts=${() => "phone-row-cell"}
         ?wrap-to-fit=${this.#phone.narrow}
         .rowKey=${(reader: ReaderRow) => reader.id}
         .rowHref=${(reader: ReaderRow) => {

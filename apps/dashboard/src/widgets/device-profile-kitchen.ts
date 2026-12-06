@@ -1,8 +1,23 @@
 import { type TemplateResult, css, html, nothing } from "lit";
-import type { KitchenScreenKind, ProfileKitchenScreen } from "../api/devices-api.js";
+import type {
+  KitchenScreenKind,
+  ProfileKitchenScreen,
+  ProfileKitchenScreens,
+} from "../api/devices-api.js";
 import { KITCHEN_SCREEN_KINDS } from "../api/devices-api.js";
 import { t } from "../i18n/t.js";
 import { renderGroupError, renderSwitchGroup } from "./device-profile-switch-group.js";
+
+export const KITCHEN_NAVIGATION = {
+  station: "show-station",
+  pass: "show-expo",
+  pass_monitor: "show-expo",
+} as const;
+
+export function tillKitchenKind(screens: ProfileKitchenScreens, capabilities: readonly string[]) {
+  const kind = KITCHEN_SCREEN_KINDS.find((kind) => screens[kind] !== undefined);
+  return kind !== undefined && capabilities.includes(KITCHEN_NAVIGATION[kind]) ? kind : undefined;
+}
 
 type ListKey = "stationIds" | "zoneIds";
 
