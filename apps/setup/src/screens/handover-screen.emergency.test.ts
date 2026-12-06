@@ -3561,8 +3561,9 @@ it("starts no passkey offer once the page is left, and offers it again on the si
 
 it("renews no passkey offer while the page is hidden, and offers it again once it shows", async () => {
   const { autofills } = stubAutofill();
-  const { el } = await mount({ proof: newProof(), explanation: true });
-  vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+  const proof = newProof();
+  const { el } = await mount({ proof, explanation: true });
+  vi.useFakeTimers({ toFake: ["setInterval", "clearInterval"] });
   await startSwitching(el);
   await vi.waitFor(() => expect(autofills).toHaveLength(1));
   let hidden = true;
@@ -3579,6 +3580,7 @@ it("renews no passkey offer while the page is hidden, and offers it again once i
   await el.updateComplete;
   expect(asked()).toBe(before);
   await vi.advanceTimersByTimeAsync(180_000);
+  expect(proof.issued.size).toBe(1);
   expect(autofills).toHaveLength(1);
   hidden = false;
   document.dispatchEvent(new Event("visibilitychange"));
