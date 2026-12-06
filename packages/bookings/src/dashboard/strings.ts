@@ -82,7 +82,7 @@ const es: Record<keyof typeof en, string> = {
   "action.edit": "Editar",
 };
 
-export const BOOKINGS_STRINGS = { en, es };
+export const BOOKINGS_STRINGS = { en, es, "ca-ES": { "nav.bookings": "Reserves" } };
 
 /**
  * The `booking.*` codes and `table.booked`; the other `table.*` codes, `tab.*` and `server.internal`
