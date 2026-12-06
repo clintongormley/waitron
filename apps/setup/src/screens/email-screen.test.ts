@@ -418,7 +418,7 @@ const diagnostics = [
   [
     "email.test_login_required",
     "port",
-    "This mail server does not offer a username-and-password login on this port. Check the port (usually 587 or 465). If it takes mail without a login, use another mail server for setup, then switch to this one later in System → Email on the dashboard.",
+    "This mail server does not offer a username-and-password login on this port. Check the port (usually 587 or 465).",
   ],
   ["email.test_timeout", null, "The mail server did not answer in time."],
   ["email.test_refused", null, "The mail server refused the test message."],

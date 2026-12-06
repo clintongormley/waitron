@@ -796,7 +796,7 @@ _Formerly entries spread across the old sections, C125 among them; part of A9._ 
   and box-status notices. Apply the [6 December form decision](developers/design-system.md#forms)
   to the remaining forms, including Till payment and table order, other Till dialogs and box pages.
   Check the other Server recovery and start-up pages, Setup refusals outside the email check and
-  mail test, print-agent diagnostics and recovery-pack messages.
+  mail test, Dashboard mail-test diagnostics, print-agent diagnostics and recovery-pack messages.
   Keep the fiscal module wording in its own change.
   [Plan](superpowers/plans/2026-12-05-a1879-refusal-copy.md)
 

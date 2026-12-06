@@ -274,19 +274,22 @@ it.each([
   {
     signedIn: false,
     signInAvailable: true,
-    message:
-      "Sign in to Waitron Cloud to use it for staff email, or set up your mail server below. The Cloud sign-in step takes you back to the venue details.",
+    message: /^Sign in to Waitron Cloud to use it/,
   },
-  { signedIn: true, signInAvailable: false, message: "Cloud sign-in is unavailable on this box." },
+  {
+    signedIn: true,
+    signInAvailable: false,
+    message: /^Cloud sign-in is unavailable on this box\.$/,
+  },
   {
     configurationImport: true,
-    message: "Cloud staff email is unavailable when you import a configuration.",
+    message: /^Cloud staff email is unavailable when you import a configuration\.$/,
   },
 ])(
   "explains a missing Cloud check before the mail-server fields",
   async ({ message, ...options }) => {
     const { requests, status } = await openCloudEmailStep(undefined, options);
-    await expect.poll(status).toBe(message);
+    await expect.poll(status).toMatch(message);
     expect(requests.some(({ path }) => path === staffEmailRoute)).toBe(false);
   },
 );

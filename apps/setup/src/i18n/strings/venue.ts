@@ -48,7 +48,7 @@ export const venueEn = {
     "This mail server's certificate is not trusted, so Waitron will not send it your password.",
   "email.test_login_refused": "The mail server refused this user and password.",
   "email.test_login_required":
-    "This mail server does not offer a username-and-password login on this port. Check the port (usually 587 or 465). If it takes mail without a login, use another mail server for setup, then switch to this one later in System → Email on the dashboard.",
+    "This mail server does not offer a username-and-password login on this port. Check the port (usually 587 or 465).",
   "email.test_timeout": "The mail server did not answer in time.",
   "email.test_refused": "The mail server refused the test message.",
   "email.failed": "Request unsuccessful, please try again.",
@@ -334,7 +334,7 @@ export const venueEs: Record<keyof typeof venueEn, string> = {
     "El certificado de este servidor de correo no es de confianza, por lo que Waitron no le enviará tu contraseña.",
   "email.test_login_refused": "El servidor de correo ha rechazado este usuario y contraseña.",
   "email.test_login_required":
-    "Este servidor de correo no ofrece inicio de sesión con usuario y contraseña en este puerto. Revisa el puerto (normalmente 587 o 465). Si acepta correo sin iniciar sesión, usa otro servidor de correo para la configuración y cambia a este más adelante en Sistema → Correo, en el panel.",
+    "Este servidor de correo no ofrece inicio de sesión con usuario y contraseña en este puerto. Revisa el puerto (normalmente 587 o 465).",
   "email.test_timeout": "El servidor de correo no ha respondido a tiempo.",
   "email.test_refused": "El servidor de correo ha rechazado la prueba.",
   "email.failed": "No se pudo completar la solicitud. Inténtalo de nuevo.",
@@ -629,7 +629,7 @@ export const venueCa: Record<keyof typeof venueEn, string> = {
     "El certificat d’aquest servidor de correu no és de confiança i Waitron no li enviarà la teva contrasenya.",
   "email.test_login_refused": "El servidor de correu ha rebutjat el nom d’usuari i la contrasenya.",
   "email.test_login_required":
-    "El servidor de correu no permet iniciar sessió amb nom d’usuari i contrasenya al port indicat. Comprova el port (normalment el 587 o el 465). Si el servidor accepta correu sense iniciar sessió, fes la configuració amb un altre servidor de correu. Després podràs tornar al servidor que volies a Sistema → Correu, al tauler.",
+    "El servidor de correu no permet iniciar sessió amb nom d’usuari i contrasenya al port indicat. Comprova el port (normalment el 587 o el 465).",
   "email.test_timeout": "El servidor de correu no ha respost a temps.",
   "email.test_refused": "El servidor de correu ha rebutjat el missatge de prova.",
   "email.failed": "No s’ha pogut completar la sol·licitud. Torna-ho a provar.",
