@@ -129,7 +129,7 @@ export function checkPartialCorrectionBreakdown(
 
 /**
  * Refuses with `sale.correction_breakdown_invalid` unless each of `lines` naming a deduction line of
- * the invoice (`invoiceLines`, one stored below zero) reverses it whole, as
+ * the invoice (`invoiceLines`, one whose advance role is `deduction`) reverses it whole, as
  * `previewCorrectionAmounts` writes it with `backOut`: at its rate, unit price, advance role and
  * `deductsSaleId`, with its quantity, base and gross negated, and naming a deduction no other of
  * `lines` and no line of an earlier version (`earlierLines`) names.
@@ -278,7 +278,7 @@ export function checkPartialCorrectionHistory(
 
 /**
  * The invoice read as its meal, as `readCorrectionHistorySources` reads it for the calculator: what
- * a line stored below zero takes off at its rate is added back to the invoice's split, and what it
+ * a deduction line takes off at its rate is added back to the invoice's split, and what it
  * takes from the meal, unless it is one of `reversed`, counts as taken already (`deductionsTaken`).
  */
 function mealOf(
@@ -292,6 +292,7 @@ function mealOf(
   const deductions = lines.filter(([, line]) => isDeductionLine(line));
   const offAtRate = new Map<number, { base: number; tax: number }>();
   if (deductions.length === 0) return { offAtRate, taken: [] };
+  if (deductions.some(([, line]) => line.lineGross === null)) unusable();
   for (const [, line] of deductions) {
     const sum = offAtRate.get(line.vatRate) ?? { base: 0, tax: 0 };
     offAtRate.set(line.vatRate, {
@@ -299,7 +300,7 @@ function mealOf(
       tax: sum.tax + line.lineGross! - line.lineTotal,
     });
   }
-  const meal = lines.filter(([, line]) => line.lineGross === null || line.lineGross >= 0);
+  const meal = lines.filter(([, line]) => !isDeductionLine(line));
   if (meal.some(([, line]) => line.lineGross === null && offAtRate.has(line.vatRate))) unusable();
   return {
     offAtRate,
@@ -323,11 +324,8 @@ function mealOf(
   };
 }
 
-// Below zero means a deduction line: prices, quantities and discounts cannot go below zero
-// (`packages/db/src/schema/menus.ts:173`, `packages/menu/src/pricing.ts:263`, `:348`,
-// `packages/adjustments/src/spread.ts:243`).
-function isDeductionLine(line: { lineGross: number | null }): boolean {
-  return line.lineGross !== null && line.lineGross < 0;
+function isDeductionLine(line: { advanceRole: string | null }): boolean {
+  return line.advanceRole === "deduction";
 }
 
 function storedGroup(group: { rate: string; base: string; tax: string }): Group {

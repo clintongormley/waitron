@@ -1611,6 +1611,10 @@ describe("a correction that backs the advances out", () => {
   });
 
   it.each([
+    ["a changed rate", { vatRate: "21.00" }],
+    ["a changed quantity", { quantity: "-2" }],
+    ["a changed base", { lineTotal: "19.99" }],
+    ["a changed gross", { lineGross: "21.99" }],
     ["a changed unit price", { unitPrice: "-11.00" }],
     ["no advance role or deducted sale", { advanceRole: null, deductsSaleId: null }],
     ["another deducted sale", { deductsSaleId: "another" }],
@@ -1631,32 +1635,43 @@ describe("a correction that backs the advances out", () => {
             }
           : line,
       );
+      const total = sumDecimals(lines.map((line) => decimal(line.lineGross!)));
 
       for (const file of [fileLines, fileDerived]) {
-        expect(await captureError(() => file(rest.saleId, shown.total, lines))).toMatchObject({
+        expect(await captureError(() => file(rest.saleId, total, lines))).toMatchObject({
           code: "sale.correction_breakdown_invalid",
         });
       }
     },
   );
 
+  const atTen = (base: string, tax: string) => [{ rate: "10.00", base, tax }];
+
   it.each([
     [
       "in part",
       (row: Row) => [{ ...row, quantity: -500, lineTotal: 1000, lineGross: 1100 }],
-      "-40.00",
-      "-4.00",
+      atTen("-40.00", "-4.00"),
     ],
-    ["at another quantity", (row: Row) => [{ ...row, quantity: -2000 }], "-30.00", "-3.00"],
+    ["at another quantity", (row: Row) => [{ ...row, quantity: -2000 }], atTen("-30.00", "-3.00")],
     [
       "twice",
       (row: Row) => [row, { ...row, id: newId(), lineNo: row.lineNo + 1 }],
-      "-10.00",
-      "-1.00",
+      atTen("-10.00", "-1.00"),
     ],
+    [
+      "at another rate",
+      (row: Row) => [{ ...row, vatRate: 2100 }],
+      [
+        { rate: "10.00", base: "-50.00", tax: "-5.00" },
+        { rate: "21.00", base: "20.00", tax: "2.00" },
+      ],
+    ],
+    ["at another base", (row: Row) => [{ ...row, lineTotal: 1999 }], atTen("-30.01", "-2.99")],
+    ["at another gross", (row: Row) => [{ ...row, lineGross: 2199 }], atTen("-30.00", "-3.01")],
   ] as const)(
     "cannot read a history whose deduction an earlier version reversed %s",
-    async (_, reversed, base, tax) => {
+    async (_, reversed, vatBreakdown) => {
       const rest = await sellRest(MEAL, DEPOSIT, "49.50");
       const shown = await backOutPreview(rest.saleId, "55.00");
       // Written as the writer would, then stored with the reversal row changed, which it refuses.
@@ -1679,8 +1694,12 @@ describe("a correction that backs the advances out", () => {
       expect(error).toBe(rollBack);
       await suite.db.insert(sales).values({
         ...written!.sale,
-        vatBreakdown: [{ rate: "10.00", base, tax }],
-        total: decimalToCents(decimal(base)) + decimalToCents(decimal(tax)),
+        vatBreakdown: [...vatBreakdown],
+        total: vatBreakdown.reduce(
+          (sum, group) =>
+            sum + decimalToCents(decimal(group.base)) + decimalToCents(decimal(group.tax)),
+          0,
+        ),
       });
       await suite.db
         .insert(saleLines)

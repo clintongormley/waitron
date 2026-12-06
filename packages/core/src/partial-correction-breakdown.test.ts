@@ -650,7 +650,7 @@ describe("an invoice that takes an advance off (example 8)", () => {
     ).not.toThrow();
   });
 
-  it("cannot read an invoice with no single group at the advance's rate, or a dish there with no gross", () => {
+  it("cannot read an invoice with no single group at the advance's rate, a dish there with no gross, or an advance with no gross", () => {
     const unusable = expect.objectContaining({ code: "sale.correction_history_unusable" });
     const one = take([0, "-1.05"]);
     expect(() =>
@@ -659,6 +659,13 @@ describe("an invoice that takes an advance off (example 8)", () => {
     const noGross = new Map([...lines, ["dish-3", { ...dish, lineGross: null }]]);
     expect(() =>
       checkPartialCorrectionHistory(one, split("-0.95", "-0.10"), history(noGross)),
+    ).toThrow(unusable);
+    const advanceNoGross = new Map([
+      ...lines,
+      ["advance", { ...lines.get("advance")!, lineGross: null }],
+    ]);
+    expect(() =>
+      checkPartialCorrectionHistory(one, split("-0.95", "-0.10"), history(advanceNoGross)),
     ).toThrow(unusable);
   });
 });
