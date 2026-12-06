@@ -6644,7 +6644,7 @@ describe("till-app", () => {
         };
         await send();
         expect(addressError(el)).toBe(t("invoice.email_invalid"));
-        expect(message(el)).toBe(t("form.fix_fields"));
+        expect(message(el)).toBe("");
         expect(form(el)!.busy).toBe(false);
         expect(part(el, "delivery-refused")).toBeNull();
         expect(el.shadowRoot!.querySelector('[role="alert"]')).toBeNull();
