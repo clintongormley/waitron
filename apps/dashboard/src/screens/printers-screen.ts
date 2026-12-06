@@ -417,6 +417,9 @@ export class PrintersScreen extends LitElement {
         padding: 0 var(--wt-space-2);
         font-size: var(--wt-font-size-sm);
       }
+      [data-test="agents-table"]::part(printer-provenance) {
+        white-space: nowrap;
+      }
       wt-data-table::part(discovered-details) {
         max-width: 28vw;
         overflow-wrap: anywhere;

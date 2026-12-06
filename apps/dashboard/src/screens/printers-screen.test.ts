@@ -1749,6 +1749,8 @@ describe("the Agents tab at phone width", () => {
         const table = q(el, "[data-test=agents-table]")!;
         const scroll = table.shadowRoot!.querySelector<HTMLElement>(".scroll")!;
         expect.soft(scroll.scrollWidth).toBe(scroll.clientWidth);
+        const boxTag = q(el, "[data-test=agent-provenance-a2]")!;
+        expect(boxTag.getClientRects()).toHaveLength(1);
         expectRowMenusOnScreen(table, phoneAgents.length, "dashboard-row-actions", false);
       } finally {
         document.fonts.delete(font);
