@@ -531,7 +531,7 @@ refused by the box, as it is once deleted, stay on the device. [Record the date 
 That ends every staff sign-in on the device and stops it connecting. Waitron refuses Delete while
 a payment is in progress on it. Find who used it from
 the copies of each person's data. A deleted device can still ask to come back and appear under
-**Devices asking to join**. Never add a device you lost back to the venue.
+**Asking to pair**. Choose **Deny** for a device you lost.
 
 **A stolen phone or laptop used for the dashboard.** Deleting a device ends only its till
 sign-ins; a dashboard sign-in belongs to the person. So an admin opens **Users** and chooses

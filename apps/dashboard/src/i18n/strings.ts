@@ -2340,13 +2340,14 @@ export const en = {
   "devices.returning_hint": "Deleted device. Add it again to restore its settings.",
   "devices.returning_hint_profile_deleted":
     "Deleted device. Its profile was deleted: choose one to add it again.",
+  "devices.requested_as": "Asking as {name}",
   "devices.asked_again": "{name} asked again with new numbers.",
   "devices.name": "Name",
   "devices.join_loading": "Loading the numbers…",
   "devices.join_pick_profile": "Choose a profile",
   "devices.join_match_prompt": "Tap the number {name} is showing.",
   "devices.join_one_try":
-    "You get one try. If {name} shows none of these numbers, press Deny. It may not be your device.",
+    "You get one try. If {name} shows none of these numbers, press {deny}: it may not be your device.",
   "devices.join_choice_label": "Number {number}",
   "devices.delete_heading": "Delete device?",
   "devices.delete_refusals": "Why it can't be deleted",
@@ -7704,13 +7705,14 @@ export const es: Record<StringKey, string> = {
   "devices.returning_hint": "Dispositivo eliminado. Añádelo de nuevo para recuperar sus ajustes.",
   "devices.returning_hint_profile_deleted":
     "Dispositivo eliminado. Su perfil se eliminó: elige uno para añadirlo de nuevo.",
+  "devices.requested_as": "Solicitud a nombre de {name}",
   "devices.asked_again": "{name} ha vuelto a solicitar el alta con números nuevos.",
   "devices.name": "Nombre",
   "devices.join_loading": "Cargando los números…",
   "devices.join_pick_profile": "Elige un perfil",
   "devices.join_match_prompt": "Pulsa el número que muestra {name}.",
   "devices.join_one_try":
-    "Solo tienes un intento. Si {name} no muestra ninguno de estos números, pulsa Rechazar. Puede que no sea tu dispositivo.",
+    "Solo tienes un intento. Si {name} no muestra ninguno de estos números, pulsa {deny}: puede que no sea tu dispositivo.",
   "devices.join_choice_label": "Número {number}",
   "devices.delete_heading": "¿Eliminar el dispositivo?",
   "devices.delete_refusals": "Por qué no se puede eliminar",

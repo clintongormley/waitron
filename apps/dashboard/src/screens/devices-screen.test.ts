@@ -3910,7 +3910,14 @@ describe("add a device", () => {
     expect(at("[data-test=join-deny-r1]")).toBe(at("[data-test=pair-r1]"));
     await openPair(el);
     expect(bounds("pair-modal").width).toBeCloseTo(672, 0);
-    expect(bounds("pair-modal").height).toBeLessThan(400);
+    expect(bounds("pair-modal").height).toBeLessThan(450);
+    const add = q(el, "[data-test=add-device-modal]")!.shadowRoot!.querySelector("dialog")!;
+    expect(add.open).toBe(true);
+    expect(getComputedStyle(add).opacity).toBe("0");
+    const number = q(el, "[data-choice]")!.shadowRoot!.querySelector("button")!;
+    expect(number.getBoundingClientRect().width).toBeCloseTo(120, 0);
+    expect(number.getBoundingClientRect().height).toBeCloseTo(96, 0);
+    expect(getComputedStyle(number).fontSize).toBe("44px");
   });
 
   it("keeps the existing medium height when the number matches and settings open", async () => {
@@ -4246,6 +4253,9 @@ describe("add a device", () => {
     expect(buttons.map((b) => b.getAttribute("aria-label"))).toEqual(
       CHOICES.map((n) => t("devices.join_choice_label").replace("{number}", n)),
     );
+    const denial = q(el, ".number-note strong");
+    expect(denial?.textContent).toBe(t("printers.join_deny"));
+    expect(denial?.parentElement?.textContent).toContain(`${t("printers.join_deny")}:`);
     expect(q(el, "[data-test=pair-name]")).toBeNull();
   });
 
@@ -5023,15 +5033,20 @@ describe("add a device", () => {
   });
 
   it.each(["Back", "Escape"])("%s leaves the number and window available", async (action) => {
-    const api = stubApi();
+    const api = stubApi({
+      joinChallenge: vi
+        .fn()
+        .mockResolvedValueOnce({ choices: CHOICES })
+        .mockResolvedValueOnce({ choices: [...CHOICES].reverse() }),
+    });
     const el = await openAdd(api);
     const pair = d(el, "[data-test=pair-r1]")!;
     await userEvent.click(pair.shadowRoot!.querySelector("button")!);
     await vi.waitFor(() => expect(q(el, "[data-choice]")).not.toBeNull());
     const numbers = () =>
-      [...el.shadowRoot!.querySelectorAll("[data-choice]")].map((button) =>
-        button.textContent?.trim(),
-      );
+      [...el.shadowRoot!.querySelectorAll("[data-choice]")]
+        .map((button) => button.textContent?.trim())
+        .sort();
     const before = numbers();
     expect(before).toContain(REAL_NUMBER);
 
@@ -5067,52 +5082,104 @@ describe("add a device", () => {
   it.each(["row", "number"])("confirms Deny from the %s for the exact ask", async (place) => {
     const api = stubApi();
     const el = await openAdd(api);
-    if (place === "number") await openPair(el);
+    if (place === "number") {
+      const pair = d(el, "[data-test=pair-r1]")!.shadowRoot!.querySelector("button")!;
+      await userEvent.click(pair);
+      await vi.waitFor(() => expect(q(el, "[data-choice]")).not.toBeNull());
+    }
     const deny = () =>
       d(el, place === "row" ? "[data-test=join-deny-r1]" : "[data-test=pair-deny]");
 
     expect(deny()?.textContent?.trim()).toBe(t("printers.join_deny"));
-    deny()!.click();
+    await userEvent.click(deny()!.shadowRoot!.querySelector("button")!);
     await flush(el);
     expect(api.denyJoinRequest).not.toHaveBeenCalled();
     expect(deny()?.textContent?.trim()).toBe(t("printers.join_deny_confirm"));
-    deny()!.click();
+    await userEvent.click(deny()!.shadowRoot!.querySelector("button")!);
 
     await vi.waitFor(() => expect(d(el, "[data-test=waiting-row-r1]")).toBeNull());
     expect(q(el, "[data-test=pair-modal]")).toBeNull();
+    if (place === "number") {
+      const close = q(el, "[data-test=add-device-close]");
+      await vi.waitFor(() => expect(el.shadowRoot!.activeElement).toBe(close));
+    }
     expect(d(el, "[data-test=waiting-row-r2]")).not.toBeNull();
     expect(api.denyJoinRequest).toHaveBeenCalledExactlyOnceWith("r1", {
       createdAt: "2026-09-08T10:02:00.000Z",
     });
   });
 
-  it("leaves the number step available after a failed Deny, then closes it when the ask is gone", async () => {
-    const api = stubApi({
-      denyJoinRequest: vi
-        .fn()
-        .mockRejectedValueOnce({ code: "connection.failed" })
-        .mockRejectedValueOnce({ code: "join_request.not_found" }),
-    });
+  it("can match a number after pressing Deny once", async () => {
+    const api = stubApi();
     const el = await openAdd(api);
     await openPair(el);
+    await userEvent.click(q(el, "[data-test=pair-deny]")!.shadowRoot!.querySelector("button")!);
+    expect(text(el, "[data-test=pair-deny]")).toBe(t("printers.join_deny_confirm"));
 
-    const deny = () => q(el, "[data-test=pair-deny]")!;
-    expect(deny()?.textContent?.trim()).toBe(t("printers.join_deny"));
-    deny().click();
-    await flush(el);
-    deny().click();
-    await vi.waitFor(async () =>
-      expect(await bottomOf(el, "[data-test=pair-actions]")).toBe(codeMessage("connection.failed")),
-    );
-    expect(q(el, "[data-choice]")).not.toBeNull();
-
-    deny().click();
-    await flush(el);
-    deny().click();
-    await vi.waitFor(() => expect(q(el, "[data-test=pair-modal]")).toBeNull());
-    expect(d(el, "[data-test=waiting-row-r1]")).toBeNull();
-    expect(await bottomOf(el, "[data-test=add-device-actions]")).toBe("");
+    const choice = q(el, `[data-choice="${REAL_NUMBER}"]`)!.shadowRoot!.querySelector("button")!;
+    expect(choice.disabled).toBe(false);
+    await userEvent.click(choice);
+    await vi.waitFor(() => expect(q(el, "[data-test=pair-name]")).not.toBeNull());
+    expect(api.denyJoinRequest).not.toHaveBeenCalled();
   });
+
+  it("Escape keeps both dialogs and the hold while a confirmed Deny is unanswered", async () => {
+    const answer = Promise.withResolvers<void>();
+    const api = stubApi({ denyJoinRequest: vi.fn().mockReturnValue(answer.promise) });
+    const el = await openAdd(api);
+    await openPair(el);
+    const deny = q(el, "[data-test=pair-deny]")!.shadowRoot!.querySelector("button")!;
+    await userEvent.click(deny);
+    await userEvent.click(deny);
+    await vi.waitFor(() => expect(api.denyJoinRequest).toHaveBeenCalledTimes(1));
+
+    try {
+      await userEvent.keyboard("{Escape}");
+      await closeReportsDelivered();
+      for (const id of ["pair-modal", "add-device-modal"])
+        expect(q(el, `[data-test=${id}]`)?.shadowRoot?.querySelector("dialog")?.open).toBe(true);
+      expect(api.releasePairingHold).not.toHaveBeenCalled();
+    } finally {
+      answer.resolve();
+    }
+    await vi.waitFor(() => expect(q(el, "[data-test=pair-modal]")).toBeNull());
+  });
+
+  it.each(["row", "number"])(
+    "a failed Deny from the %s says why and can be retried",
+    async (place) => {
+      const api = stubApi({
+        denyJoinRequest: vi
+          .fn()
+          .mockRejectedValueOnce({ code: "connection.failed" })
+          .mockRejectedValueOnce({ code: "join_request.not_found" }),
+      });
+      const el = await openAdd(api);
+      if (place === "number") await openPair(el);
+
+      const deny = () =>
+        d(el, place === "row" ? "[data-test=join-deny-r1]" : "[data-test=pair-deny]")!;
+      const actions =
+        place === "row" ? "[data-test=add-device-actions]" : "[data-test=pair-actions]";
+      expect(deny()?.textContent?.trim()).toBe(t("printers.join_deny"));
+      deny().click();
+      await flush(el);
+      deny().click();
+      await vi.waitFor(async () =>
+        expect(await bottomOf(el, actions)).toBe(codeMessage("connection.failed")),
+      );
+
+      if (place === "number") expect(q(el, "[data-choice]")).not.toBeNull();
+      else expect((d(el, "[data-test=pair-r1]") as Button).disabled).toBe(false);
+
+      deny().click();
+      await flush(el);
+      deny().click();
+      await vi.waitFor(() => expect(d(el, "[data-test=waiting-row-r1]")).toBeNull());
+      expect(q(el, "[data-test=pair-modal]")).toBeNull();
+      expect(await bottomOf(el, "[data-test=add-device-actions]")).toBe("");
+    },
+  );
 
   it("closing Add while Pair is open releases the hold without denying the request", async () => {
     const api = stubApi();
@@ -5310,6 +5377,21 @@ describe("add a device", () => {
       } finally {
         setLocale(before);
       }
+    });
+
+    it("shows the requested name for pairing and preserves the returning device's saved name", async () => {
+      const el = await openAdd(waiting());
+      const cell = d(el, "[data-test=waiting-row-d2]")!.closest("td")!;
+      expect(cell.textContent).toContain(t("devices.requested_as").replace("{name}", "Tablet"));
+      expect(cell.textContent).toContain("Revoked pass");
+      await openPair(el, "d2");
+      expect(text(el, "#pair-prompt")).toBe(
+        t("devices.join_match_prompt").replace("{name}", "Tablet"),
+      );
+      q(el, `[data-choice="${REAL_NUMBER}"]`)!.click();
+      await vi.waitFor(() =>
+        expect((q(el, "[data-test=pair-name]") as Field)?.value).toBe("Revoked pass"),
+      );
     });
 
     it("whose profile was deleted says a profile must be chosen, in English and Spanish", async () => {

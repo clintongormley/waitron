@@ -54,13 +54,14 @@ export const catalanDevices = {
     "Dispositiu eliminat. Torna’l a afegir per recuperar-ne la configuració.",
   "devices.returning_hint_profile_deleted":
     "Dispositiu eliminat. El seu perfil també s’ha eliminat. Tria’n un per tornar-lo a afegir.",
+  "devices.requested_as": "Sol·licitud a nom de {name}",
   "devices.asked_again": "{name} ho ha tornat a demanar amb números nous.",
   "devices.name": "Nom",
   "devices.join_loading": "Carregant els números…",
   "devices.join_pick_profile": "Tria un perfil",
   "devices.join_match_prompt": "Toca el número que mostra {name}.",
   "devices.join_one_try":
-    "Només tens un intent. Si {name} no mostra cap d’aquests números, prem Denega. Pot ser que no sigui el teu dispositiu.",
+    "Només tens un intent. Si {name} no mostra cap d’aquests números, prem {deny}: pot ser que no sigui el teu dispositiu.",
   "devices.join_choice_label": "Número {number}",
   "devices.delete_heading": "Vols eliminar el dispositiu?",
   "devices.delete_refusals": "Per què no es pot eliminar",
@@ -298,7 +299,7 @@ export const valencianDevices = {
   "devices.window_open":
     "Els dispositius poden demanar l’aparellament mentre esta finestra estiga oberta.",
   "devices.join_one_try":
-    "Només tens un intent. Si {name} no mostra cap d’estos números, prem Denega. Pot ser que no siga el teu dispositiu.",
+    "Només tens un intent. Si {name} no mostra cap d’estos números, prem {deny}: pot ser que no siga el teu dispositiu.",
   "devices.add_hint":
     "Escaneja el codi amb la càmera del dispositiu, o obri {address} en el seu navegador i demana l’aparellament.",
   "devices.qr_alt": "Codi QR amb l’adreça per aparellar un dispositiu",
