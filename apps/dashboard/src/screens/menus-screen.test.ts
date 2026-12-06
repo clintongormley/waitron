@@ -28,6 +28,8 @@ import {
   clickRowBlank,
   expectRowMenusOnScreen,
   formMessageOf,
+  loadPhoneFont,
+  PHONE_FONT,
   tableSearchInput,
 } from "@waitron/ui/src/test-helpers.js";
 import { MenusScreen } from "./menus-screen.js";
@@ -661,6 +663,38 @@ async function mount(client: Api = api(), path = "/menus", theme?: "light" | "da
   await el.updateComplete;
   return el;
 }
+
+it.each([
+  ["ca-ES", "Afegeix una carta", "Cerca en aquesta carta"],
+  ["ca-ES-valencia", "Afig una carta", "Busca en esta carta"],
+])("shows the Menu list and Structure tab in %s", async (locale, add, search) => {
+  await at([390, 844], locale, async () => {
+    const font = await loadPhoneFont();
+    onTestFinished(() => {
+      document.fonts.delete(font);
+    });
+    const el = await mount();
+    el.parentElement!.style.setProperty("--wt-font-family", PHONE_FONT);
+    await expect.element(page.getByRole("heading", { name: "Cartes", exact: true })).toBeVisible();
+    expect(text(headerAdd(el))).toBe(add);
+    await openMenuRow(el, "menu-lunch");
+    await expect.element(page.getByRole("tab", { name: "Estructura" })).toBeVisible();
+    await expect.element(page.getByRole("columnheader", { name: "Preu" })).toBeVisible();
+    await expect.element(page.getByRole("searchbox", { name: search })).toBeVisible();
+
+    const tabs = q(el, "wt-tabs")!.shadowRoot!;
+    const strip = tabs.querySelector<HTMLElement>('[role="tablist"]')!;
+    const previewLabel = tabs.querySelector<HTMLElement>('[data-key="preview"] .label')!;
+    await expect
+      .poll(() => {
+        const fade = parseFloat(getComputedStyle(strip).getPropertyValue("--fade-end"));
+        return (
+          strip.getBoundingClientRect().right - fade - previewLabel.getBoundingClientRect().right
+        );
+      })
+      .toBeGreaterThanOrEqual(0);
+  });
+});
 
 it("shows the public address only on eligible menu rows in both layouts", async () => {
   const locale = currentLocale();

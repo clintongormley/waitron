@@ -30,3 +30,11 @@ it("uses the current Dashboard language when no locale is supplied", () => {
   setLocale("es");
   expect(calendarColourName("teal")).toBe("Turquesa");
 });
+
+it.each([
+  ["ca-ES", "Vermell"],
+  ["ca-ES-valencia", "Roig"],
+] as const)("names red in the shared colour picker in %s", (locale, word) => {
+  expect(calendarColourName("red", locale)).toBe(word);
+  expect(calendarColourName("blue", locale)).toBe("Blau");
+});

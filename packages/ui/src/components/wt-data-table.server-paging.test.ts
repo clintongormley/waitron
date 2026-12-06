@@ -1,4 +1,4 @@
-import { afterEach, expect, test, vi } from "vitest";
+import { afterEach, expect, onTestFinished, test, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import { cleanup, mount, mountInShadowRoot, tableSearchInput } from "../test-helpers.js";
 import { applyTokens } from "../tokens/index.js";
@@ -237,17 +237,30 @@ test("server search consumes its native input before reporting one composed quer
   expect((query.mock.calls[0]![0] as CustomEvent).bubbles).toBe(true);
 });
 
-test("clearing a server search issues one query without leaking a field event", async () => {
-  const { el, queries } = await table({ searchLabel: "Find bills" });
-  const fields = vi.fn();
-  el.addEventListener("wt-change", fields);
-  await userEvent.fill(page.getByRole("searchbox", { name: "Find bills" }), "Zed");
-  const clear = page.getByRole("button", { name: "Clear search" });
-  expect(clear.elements()).toHaveLength(1);
-  await userEvent.click(clear);
-  expect(queries.map((query) => query.search)).toEqual(["", "Zed", ""]);
-  expect(fields).not.toHaveBeenCalled();
-});
+test.each([
+  ["en", "Clear search"],
+  ["es-ES", /^Borrar /],
+  ["ca-ES", "Esborra la cerca"],
+  ["ca-ES-valencia", "Esborra la busca"],
+] as const)(
+  "clearing a server search in %s issues one query without leaking a field event",
+  async (locale, label) => {
+    const previous = document.documentElement.lang;
+    document.documentElement.lang = locale;
+    onTestFinished(() => {
+      document.documentElement.lang = previous;
+    });
+    const { el, queries } = await table({ searchLabel: "Find bills" });
+    const fields = vi.fn();
+    el.addEventListener("wt-change", fields);
+    await userEvent.fill(page.getByRole("searchbox", { name: "Find bills" }), "Zed");
+    const clear = page.getByRole("button", { name: label });
+    expect(clear.elements()).toHaveLength(1);
+    await userEvent.click(clear);
+    expect(queries.map((query) => query.search)).toEqual(["", "Zed", ""]);
+    expect(fields).not.toHaveBeenCalled();
+  },
+);
 
 test("page controls use surface and tap-size tokens", async () => {
   const { el } = await table();
