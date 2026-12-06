@@ -1,5 +1,5 @@
 import "./errors.js";
-import { and, eq, gt, inArray, isNotNull, isNull, notExists } from "drizzle-orm";
+import { and, eq, gt, inArray, isNull, notExists } from "drizzle-orm";
 import { alias } from "drizzle-orm/sqlite-core";
 import {
   invoiceSeries,
@@ -27,7 +27,7 @@ import { paidOnIssuedBill } from "./bill-payment-rows.js";
 import { billReopenRefusal } from "./bill-reopen-state.js";
 import { openCorrectionOf } from "./invoice-correction-legs.js";
 import { readRefundableTenders } from "./tender-refund-balance.js";
-import { readInvoiceNumber, readInvoiceNumbers } from "./stored-order-lines.js";
+import { readInvoiceNumber } from "./stored-order-lines.js";
 
 const ZERO = decimal("0.00");
 const fullInvoiceSales = alias(sales, "full_invoice_sales");
@@ -113,39 +113,8 @@ export async function advancesTakenOff(
 }
 
 /**
- * The invoice numbers of the advances the invoice `finalSaleId` took off ({@link advancesTakenOff})
- * whose payments still hold money, tips aside, as Refund a payment's cap reads it
- * ({@link readRefundableTenders}), in its lines' order; none for a corrective, which only
- * copies the deduction lines.
- */
-export async function refundableAdvanceNumbersTakenOffBy(
-  tx: Transaction,
-  finalSaleId: string,
-): Promise<string[]> {
-  const lines = await tx
-    .select({ advanceId: saleLines.deductsSaleId })
-    .from(saleLines)
-    .where(and(eq(saleLines.saleId, finalSaleId), isNotNull(saleLines.deductsSaleId)))
-    .orderBy(saleLines.lineNo);
-  const advanceIds = [...new Set(lines.map((line) => line.advanceId!))];
-  const takenOff = await advancesTakenOff(tx, advanceIds);
-  const refundableIds: string[] = [];
-  for (const id of advanceIds) {
-    if (takenOff.get(id)?.saleId !== finalSaleId) continue;
-    const left = sumDecimals([
-      ZERO,
-      ...(await readRefundableTenders(tx, id)).map((row) => decimal(row.appliedRemaining)),
-    ]);
-    if (compareDecimal(left, ZERO) > 0) refundableIds.push(id);
-  }
-  const numbers = await readInvoiceNumbers(tx, refundableIds);
-  return refundableIds.map((id) => numbers.get(id)!);
-}
-
-/**
- * What Correct invoice on the invoice `finalSaleId` can give back, tips aside: once it is paid, the
- * money its payments still hold, as `invoice_correction.money_short` reads it; while its bill is
- * still being paid, the money paid on it so far. A bill still being paid whose own state Reopen
+ * The money the invoice `finalSaleId`'s own payments still hold, tips aside, once it is paid; while
+ * its bill is still being paid, the money paid on it so far. A bill still being paid whose own state Reopen
  * bill admits ({@link billReopenRefusal}) is reopened first (`reopenBill`), even with nothing paid
  * on it, so the advance's money goes back with a corrective on the reopened bill; any other is
  * given back only once it is fully paid (`finalNotFullyPaid`). `settled` marks a paid invoice.

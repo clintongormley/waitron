@@ -17,6 +17,9 @@ export interface SavedTenderRefund {
   saleId: string;
   request: Omit<TenderRefundRequest, "override">;
   refundId: string | null;
+  /** The sale whose refund address the request is sent to and which the box records it against,
+   * when its payment is a deposit's `saleId` took off rather than `saleId`'s own. */
+  paidOn?: string;
 }
 /** The card company's answer about a refund asked about again, and the card it goes back to. */
 export type RefundAskedAgain = TenderRefundView & Pick<RefundableTender, "last4">;
@@ -141,9 +144,14 @@ export class TenderRefundAttempts {
         saleId: unknown;
         request: TenderRefundRequest;
         refundId: unknown;
+        paidOn?: unknown;
       };
       if (
         saved.version !== 1 ||
+        !(
+          saved.paidOn === undefined ||
+          (typeof saved.paidOn === "string" && saved.paidOn !== "")
+        ) ||
         saved.saleId !== saleId ||
         typeof saved.request.submissionId !== "string" ||
         saved.request.submissionId === "" ||
@@ -154,8 +162,31 @@ export class TenderRefundAttempts {
         saleId,
         request: { ...normalized(saved.request), submissionId: saved.request.submissionId },
         refundId: saved.refundId,
+        ...(saved.paidOn === undefined ? {} : { paidOn: saved.paidOn }),
       };
     });
+  }
+
+  /** The saved request for the refund `refundId` on a payment of the sale `paidOn`, under whichever
+   * sale it was given back from: a deposit's refund is saved under the bill that took it off. An
+   * entry that cannot be read is passed over. */
+  holding(scope: TenderRefundScope, refundId: string, paidOn: string): SavedTenderRefund | null {
+    const prefix = scopePrefix(scope);
+    const sales = this.#storage((storage) =>
+      Array.from({ length: storage.length }, (_, index) => storage.key(index))
+        .filter((key): key is string => key?.startsWith(prefix) === true)
+        .map((key) => key.slice(prefix.length)),
+    );
+    for (const sale of sales) {
+      let saved: SavedTenderRefund | null;
+      try {
+        saved = this.read(scope, JSON.parse(sale) as string);
+      } catch {
+        continue;
+      }
+      if (saved?.refundId === refundId && (saved.paidOn ?? saved.saleId) === paidOn) return saved;
+    }
+    return null;
   }
 
   #write(scope: TenderRefundScope, sent: SavedTenderRefund): void {
@@ -169,6 +200,7 @@ export class TenderRefundAttempts {
     saleId: string,
     ask: TenderRefundAsk,
     onCreated?: () => void,
+    paidOn?: string,
   ): SavedTenderRefund {
     const body = normalized(ask);
     const saved = this.read(scope, saleId);
@@ -180,6 +212,7 @@ export class TenderRefundAttempts {
       saleId,
       request: { ...body, submissionId: crypto.randomUUID() },
       refundId: null,
+      ...(paidOn === undefined ? {} : { paidOn }),
     };
     this.#write(scope, sent);
     onCreated?.();
@@ -190,7 +223,7 @@ export class TenderRefundAttempts {
     const current = this.read(scope, sent.saleId);
     if (current === null || current.request.submissionId !== sent.request.submissionId) return;
     if (
-      result.saleId !== sent.saleId ||
+      result.saleId !== (current.paidOn ?? sent.saleId) ||
       result.tenderId !== sent.request.tenderId ||
       result.appliedAmount !== sent.request.appliedAmount ||
       result.tipAmount !== sent.request.tipAmount ||
@@ -251,7 +284,7 @@ export class TenderRefundSession {
     const knownRefused = fresh || this.#refused.has(id);
     let result: TenderRefundView;
     try {
-      result = await this.api.refundTransaction(sent.saleId, {
+      result = await this.api.refundTransaction(sent.paidOn ?? sent.saleId, {
         ...sent.request,
         ...(override === undefined ? {} : { override }),
       });
@@ -296,16 +329,24 @@ export class TenderRefundSession {
     else this.#settled.set(sent.saleId, result);
   }
 
+  /** `paidOn`: the deposit's sale, when `ask`'s payment is a deposit `saleId` took off. */
   submit(
     saleId: string,
     ask: TenderRefundAsk,
     override?: TenderRefundRequest["override"],
+    paidOn?: string,
   ): Promise<TenderRefundView> {
     return this.#run(() => {
       let fresh = false;
-      const sent = this.attempts.prepare(this.scope, saleId, ask, () => {
-        fresh = true;
-      });
+      const sent = this.attempts.prepare(
+        this.scope,
+        saleId,
+        ask,
+        () => {
+          fresh = true;
+        },
+        paidOn,
+      );
       return this.#send(sent, override, fresh);
     });
   }
@@ -384,8 +425,8 @@ export class TenderRefundSession {
   /** Settles the request this device saved for the refund, if it saved one it can read. */
   #settleSaved(result: TenderRefundView): void {
     try {
-      const saved = this.read(result.saleId);
-      if (saved?.refundId === result.id) this.#answer(saved, result);
+      const saved = this.attempts.holding(this.scope, result.id, result.saleId);
+      if (saved !== null) this.#answer(saved, result);
     } catch (error) {
       if (!(error instanceof TenderRefundAttemptError && error.kind === "storage")) throw error;
     }

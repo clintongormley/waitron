@@ -16,7 +16,6 @@ import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { loginWithPin } from "@waitron/identity";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import {
-  centsToDecimal,
   decimal,
   decimalToCents,
   negateDecimal,
@@ -33,6 +32,7 @@ import {
 } from "./testing/advance-bills.js";
 import { inTx } from "./testing/bill-venue.js";
 import { adminTillCookie, makeFullInvoice } from "./testing/full-invoice-give-back.js";
+import { splitOfLines } from "./testing/invoice-correction.js";
 import { AS_ADMITTED } from "./invoice-correction-legs.js";
 import { readRestatedInvoice } from "./restated-invoice.js";
 import { readTransactionReceipt } from "./transaction-receipt.js";
@@ -260,23 +260,6 @@ describe("a restatement of a full invoice that took a payment on account off", (
   });
 });
 
-/** The split `lines` file: rate by rate, the sum of their bases and of their VAT. */
-function splitOf(lines: readonly RecordSaleLine[]) {
-  const byRate = new Map<string, { base: number; gross: number }>();
-  for (const line of lines) {
-    const was = byRate.get(line.vatRate) ?? { base: 0, gross: 0 };
-    byRate.set(line.vatRate, {
-      base: was.base + decimalToCents(decimal(line.lineTotal)),
-      gross: was.gross + decimalToCents(decimal(line.lineGross!)),
-    });
-  }
-  return [...byRate].map(([rate, { base, gross }]) => ({
-    rate: decimal(rate),
-    base: centsToDecimal(base),
-    tax: centsToDecimal(gross - base),
-  }));
-}
-
 /**
  * Gives `gross` back on the ticket `saleId`, backing its payments on account out: its `invoice_corrections` row opened, naming `lineIds` or no dish, the correction
  * core's backing-out preview shows filed through `recordCorrection`, and the row marked filed.
@@ -330,7 +313,7 @@ async function fileBackingOut(
     correctsSaleId: brandSaleId(saleId),
     total: preview.total,
     lines: preview.lines,
-    partialVatBreakdown: splitOf(preview.lines),
+    partialVatBreakdown: splitOfLines(preview.lines),
     clock: venue().clock,
     authz: { sessionId: session.id },
   });

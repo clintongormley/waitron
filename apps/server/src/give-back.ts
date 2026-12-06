@@ -18,6 +18,7 @@ import {
 } from "@waitron/identity";
 import { AppError, centsToDecimal, hasCode, type SaleId } from "@waitron/shared";
 import { invalid } from "./bill-allocation.js";
+import { correctionPaymentSales } from "./correction-payments.js";
 import { sameCorrectiveDelivery } from "./corrective-delivery.js";
 import type { DeviceBinding } from "./device-session.js";
 import {
@@ -250,10 +251,19 @@ async function matchesPayout(
     );
   if (rows.some((row) => row.method !== "cash")) return false;
   if (rows.length === 0) return true;
+  const paying = await correctionPaymentSales(tx, saleId);
   const originals = await tx
     .select({ id: tenders.id })
     .from(tenders)
-    .where(and(eq(tenders.saleId, saleId), eq(tenders.method, "cash")));
+    .where(
+      and(
+        inArray(
+          tenders.saleId,
+          paying.map((sale) => sale.saleId),
+        ),
+        eq(tenders.method, "cash"),
+      ),
+    );
   return rows.every((row) => originals.some(({ id }) => id === row.tenderId));
 }
 
@@ -437,7 +447,7 @@ export async function giveBack(
     };
   }
 
-  const { plan, rights } = await planWithRights(
+  const { plan, rights, paidOn } = await planWithRights(
     tx,
     deps,
     cfg,
@@ -494,6 +504,8 @@ export async function giveBack(
     granted.refund === undefined
       ? { requestedBy: who.personId, authorize: coveredRefundActor(who) }
       : { requestedBy: who.personId, authorizedBy: granted.refund.authorizedBy };
+  // A card's leg is the refund of one payment, which may be an advance's the invoice took off.
+  const legSaleId = ask.request.way === "cash" ? saleId : paidOn;
   const legRequest = (correctionId: string): TenderRefundRequest => ({
     submissionId: ask.ids.leg,
     tenderId: ask.request.way,
@@ -546,6 +558,7 @@ export async function giveBack(
               part.kind === "correction"
                 ? leg > 0
                   ? (correctionId: string, fresh: PartAuthority) => ({
+                      saleId: legSaleId,
                       request: legRequest(correctionId),
                       actor: {
                         requestedBy: who.personId,
@@ -637,7 +650,7 @@ export async function giveBack(
       const { refund: reserved } = await reserveTenderRefund(
         tx,
         cfg,
-        saleId,
+        legSaleId,
         legRequest(opened.correction.id),
         { requestedBy: who.personId, authorizedBy: granted.refund!.authorizedBy },
         createdAt,

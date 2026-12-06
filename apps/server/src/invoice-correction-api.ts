@@ -62,6 +62,8 @@ export function mountInvoiceCorrectionApi(
       "invoice_correction.chain_unsound": 409,
       "invoice_correction.not_open": 409,
       "invoice_correction.leg_too_large": 409,
+      "invoice_correction.own_money_left": 409,
+      "invoice_correction.advance_money_left": 409,
       "invoice_correction.cash_short": 409,
       "tender.refund_unavailable": 409,
       "tender.refund_in_progress": 409,

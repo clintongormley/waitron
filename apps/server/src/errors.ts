@@ -747,6 +747,9 @@ declare module "@waitron/shared" {
     "give_back.changed": { saleId: string };
     /** A give-back's card refund was not made, so nothing went back on that part. */
     "give_back.refund_failed": { refundId: string; tenderId: string };
+    /** Why Give money back shows a dish nothing to give back: the payments on account
+     * `invoiceNumbers` the ticket took off paid for it. A reason it shows, never thrown. */
+    "give_back.paid_by_advance": { invoiceNumbers: string[] };
     "invoice_correction.not_settled": { saleId: string };
     /** The cash a correction's cash request asks for is more than the invoice's cash payments still
      * hold for the sale, tips not counted. */
@@ -757,14 +760,18 @@ declare module "@waitron/shared" {
     "customer_change.give_back_open": { saleId: string; correctionId: string };
     /** Change customer is refused on an invoice whose bill is not paid yet: it is reopened instead. */
     "customer_change.reopen_first": { saleId: string };
-    /** The invoice's payments hold less money still refundable than the correction would give back.
-     * `advanceInvoiceNumbers` are the advances the invoice took off whose payments still hold money,
-     * tips aside. */
-    "invoice_correction.money_short": {
-      saleId: string;
-      moneyLeft: string;
-      gross: string;
-      advanceInvoiceNumbers: string[];
+    /** The payments a correction of the invoice pays from, its own and those of the advances it
+     * took off, hold less money still refundable than the correction would give back. */
+    "invoice_correction.money_short": { saleId: string; moneyLeft: string; gross: string };
+    /** A refund on an advance's payment, while the invoice's own payments still hold `money`
+     * outside the correction. */
+    "invoice_correction.own_money_left": { correctionId: string; money: string };
+    /** A refund on an advance's payment, while the advance `invoiceNumber`, taken off before it,
+     * still holds `money` outside the correction. */
+    "invoice_correction.advance_money_left": {
+      correctionId: string;
+      money: string;
+      invoiceNumber: string;
     };
     "invoice_correction.not_found": { correctionId: string };
     /** The correction belongs to another invoice, or has ended. */
@@ -892,8 +899,8 @@ declare module "@waitron/shared" {
     "advance.exceeds_bill": { mealTotal: string; advances: string };
     /** A refund or correction of the advance `saleId` after the invoice `finalSaleId` took it off:
      * money comes back through Correct invoice on the document `invoiceNumber` names
-     * (`finalSaleId`'s own number, or that of the full invoice it was since made), which can still
-     * give back `finalMoneyLeft`; once that invoice is settled, holds no money and has no
+     * (`finalSaleId`'s own number, or that of the full invoice it was since made), whose own payments
+     * still hold `finalMoneyLeft`; once that invoice is settled, holds no money and has no
      * correction or refund of its payments under way, by Correct invoice on the advance's own
      * ticket, and no refusal is raised.
      * `finalCorrectionOpen` marks a settled invoice with a correction, or a refund of its payments'

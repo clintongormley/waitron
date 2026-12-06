@@ -836,6 +836,36 @@ describe("having the box ask the card company again about what waits on a receip
     expect((await session.resume("sale-1")).state).toBe("completed");
   });
 
+  it("settles a deposit's refund saved under the bill it was given back from, so the bill's next refund is not locked", async () => {
+    const api = fakeApi();
+    api.refundTransaction.mockResolvedValueOnce(reply({ saleId: "deposit-sale" }));
+    api.retryTenderRefund.mockResolvedValueOnce(
+      reply({ saleId: "deposit-sale", state: "completed" }),
+    );
+    const session = new TenderRefundSession(scope, api);
+    await session.submit("sale-1", ask, undefined, "deposit-sale");
+    expect(session.read("sale-1")?.refundId).toBe("refund-1");
+
+    const answers = await session.askAgain([row({ saleId: "deposit-sale" })], CARDS);
+    expect(answers).toMatchObject([{ state: "completed", saleId: "deposit-sale" }]);
+    expect(session.read("sale-1")).toBeNull();
+    const next = { ...ask, tenderId: "tender-2", appliedAmount: "3.00" };
+    api.refundTransaction.mockResolvedValueOnce(
+      reply({ id: "refund-2", tenderId: "tender-2", appliedAmount: "3.00", state: "completed" }),
+    );
+    await expect(session.submit("sale-1", next)).resolves.toMatchObject({ id: "refund-2" });
+  });
+
+  it("leaves a deposit's saved refund alone when the answer under its id names another sale", async () => {
+    const api = fakeApi();
+    api.refundTransaction.mockResolvedValueOnce(reply({ saleId: "deposit-sale" }));
+    const session = new TenderRefundSession(scope, api);
+    await session.submit("sale-1", ask, undefined, "deposit-sale");
+
+    await session.askAgain([row({ saleId: "deposit-sale" })], CARDS);
+    expect(session.read("sale-1")).toMatchObject({ refundId: "refund-1", paidOn: "deposit-sale" });
+  });
+
   it("answers what the card company said though the saved request cannot be read", async () => {
     const session = new TenderRefundSession(scope, fakeApi());
     vi.spyOn(Storage.prototype, "getItem").mockImplementation(() => {

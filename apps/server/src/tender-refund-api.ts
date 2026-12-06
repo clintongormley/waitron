@@ -12,7 +12,7 @@ import { correctionSaleOf } from "./sale-payments.js";
 import type { Logger } from "./logger.js";
 import { requestCfg } from "./request-config.js";
 import { checkAccess, withTenderRefundAuthorization } from "./tender-refund-authorization.js";
-import { readRefundableTenders } from "./tender-refund-balance.js";
+import { readSaleRefundableTenders } from "./correction-refundable-tenders.js";
 import { authorizeStoredTenderRefund } from "./tender-refund-reservation.js";
 import { refundSettledTender, toTenderRefundView } from "./tender-refunds.js";
 import {
@@ -109,6 +109,8 @@ export function mountTenderRefundApi(
       "invoice_correction.not_found": 404,
       "invoice_correction.not_open": 409,
       "invoice_correction.leg_too_large": 409,
+      "invoice_correction.own_money_left": 409,
+      "invoice_correction.advance_money_left": 409,
       "invoice_correction.cash_route_only": 409,
     },
     "tender_refund.failed",
@@ -135,7 +137,7 @@ export function mountTenderRefundApi(
       const result = await withTransaction(deps.db, async (tx) => {
         const id = await correctionSaleOf(tx, opened);
         await checkAccess(tx, session, id);
-        return readRefundableTenders(tx, id);
+        return readSaleRefundableTenders(tx, id, c.req.query("invoiceCorrectionId"));
       });
       return c.json(result);
     }),

@@ -230,6 +230,29 @@ describe("the choice", () => {
     );
   });
 
+  it("says on a dish with nothing left that the payment on account paid for it, in English and Spanish", async () => {
+    const paid = { code: "give_back.paid_by_advance", params: { invoiceNumbers: ["S/90"] } };
+    const view = withView({
+      lines: VIEW.lines.map((line) =>
+        line.id === "croquetas" ? { ...line, left: "0.00", available: false, reason: paid } : line,
+      ),
+    });
+    for (const locale of ["en", "es"]) {
+      setLocale(locale);
+      const { el } = await mount(view);
+      await choose(el, "dishes");
+      expect(dish(el, "croquetas")!.disabled).toBe(true);
+      expect(text(root(el).querySelector("[data-line-reason=croquetas]"))).toBe(
+        codeMessage(paid.code, locale, paid.params),
+      );
+      cleanupWidgets();
+    }
+    expect(codeMessage(paid.code, "en", paid.params)).toBe(
+      "The payment on account S/90 paid for this.",
+    );
+    setLocale("en");
+  });
+
   it("carries a help-mode badge saying what the window does, linked to its guide section", async () => {
     const { el } = await mount();
     const badge = root(el).querySelector("wt-help-tooltip")!;
@@ -1010,6 +1033,29 @@ describe("a card refund the box knows is waiting", () => {
 });
 
 describe("How it goes back", () => {
+  it("shows a payment on account's card waiting for the bill's own payments, with what they hold", async () => {
+    const deposit = {
+      ...CARD,
+      manual: true,
+      moneyLeft: "22.00",
+      extraLeft: "0.00",
+      reason: { code: "invoice_correction.own_money_left", params: { money: "49.50" } },
+    };
+    const { el } = await mount(
+      withView({ ways: [{ ...CASH, moneyLeft: "49.50", extraLeft: "0.00" }, deposit] }),
+    );
+    await choose(el, "goodwill");
+    await reason(el, "complaint");
+    await type(el, "55");
+    await openRefundMethod(el);
+
+    expect(way(el, "card-1")!.disabled).toBe(true);
+    expect(text(root(el).querySelector('[data-way-reason="card-1"]'))).toBe(
+      `The bill's own payments still hold ${formatMoney("49.50", "en")}.`,
+    );
+    expect(way(el, "cash")!.disabled).toBe(false);
+  });
+
   it("keeps the receipt context in the header and then shows the amount at the method", async () => {
     const { el } = await mount();
     el.orderLabel = "Table 4";

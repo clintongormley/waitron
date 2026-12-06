@@ -125,13 +125,15 @@ export interface CorrectableLine {
 }
 
 /** The invoice's lines with what is left to correct of each, refused as
- * `previewCorrectionAmounts` refuses the invoice. */
+ * `previewCorrectionAmounts` refuses the invoice; with `backOut`, as a correction backing its
+ * advances out reads them (`CorrectionSelection.backOut`). */
 export async function readCorrectableLines(
   tx: Transaction,
   backend: FiscalBackend,
   saleId: SaleId,
   issuingNodeId: NodeId,
   kind: FullInvoiceCorrection = {},
+  backOut = false,
 ): Promise<CorrectableLine[]> {
   const { history, invoiceLines, earlierLines } = await admittedHistory(
     tx,
@@ -139,6 +141,7 @@ export async function readCorrectableLines(
     saleId,
     issuingNodeId,
     kind,
+    backOut,
   );
   const left = new Map(remainingLines(history).map((line) => [line.id, line.gross]));
   const byId = new Map(invoiceLines.map((line) => [line.id, line]));

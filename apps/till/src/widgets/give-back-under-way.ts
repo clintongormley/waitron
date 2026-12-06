@@ -27,7 +27,7 @@ import { codeMessage, giveBackFilingMessage } from "../i18n/codes.js";
 import type { StringKey } from "../i18n/strings.js";
 import type { TillApi } from "../api/client.js";
 import type { StaffMember } from "../api/device-session-api.js";
-import type { GiveBackRight } from "../api/give-back-types.js";
+import type { GiveBackRight, GiveBackWaitReason } from "../api/give-back-types.js";
 import type {
   CorrectionSplitLine,
   InvoiceCorrectionView,
@@ -81,6 +81,38 @@ const REREAD_AFTER = new Set([
 ]);
 const positive = (value: string) => compareDecimal(decimal(value), decimal("0")) > 0;
 const least = (a: string, b: string) => (compareDecimal(decimal(a), decimal(b)) < 0 ? a : b);
+
+/**
+ * The cash one press gives back now, as the box's cash route takes it: each sale's cash in the
+ * order `tenders` lists the sales (the bill's own first), up to and including the first sale whose
+ * other payments still hold money, since a later sale's cash waits for those. `held` is that later
+ * cash, with the reason the first of it waits.
+ */
+function cashNow(tenders: readonly RefundableTender[]): {
+  now: string;
+  held: { amount: string; reason: GiveBackWaitReason } | null;
+} {
+  const sales = [...new Set(tenders.map((row) => row.saleId ?? ""))];
+  const cashOf = (rows: readonly RefundableTender[]) =>
+    rows.filter((row) => row.method === "cash" && positive(row.appliedRemaining));
+  const at = sales.findIndex((sale) =>
+    tenders.some(
+      (row) =>
+        (row.saleId ?? "") === sale && row.method !== "cash" && positive(row.appliedRemaining),
+    ),
+  );
+  const cut = at === -1 ? sales.length : at + 1;
+  const inSales = (from: readonly string[]) =>
+    cashOf(tenders.filter((row) => from.includes(row.saleId ?? "")));
+  const sum = (rows: readonly RefundableTender[]): string =>
+    sumDecimals(rows.map((row) => decimal(row.appliedRemaining)));
+  const later = inSales(sales.slice(cut));
+  const reason = later.find((row) => row.waiting)?.waiting ?? null;
+  return {
+    now: sum(inSales(sales.slice(0, cut))),
+    held: reason === null ? null : { amount: sum(later), reason },
+  };
+}
 
 /** A give-back still under way (D12): what is back, what is left, and the steps that finish it.
  * Closing the window it sits in ends nothing. `give-back-busy` says when a step starts and ends,
@@ -170,15 +202,17 @@ export class TillGiveBackUnderWay extends LitElement {
   #money(value: string): string {
     return formatMoney(value, currentLocale());
   }
-  /** The sale whose payments this correction gives back to, which every card refund here is sent
-   * and saved under: the box answers a refund on that sale, which for a receipt's full invoice is
+  /** The sale whose payments this correction gives back to, which every card refund here is saved
+   * under and, unless its payment is a deposit's (`paidOn`), sent to: for a receipt's full invoice
    * the receipt, not the invoice staff opened. */
   get #paymentSaleId(): string {
     return this.correction.saleId;
   }
   async #readTenders(): Promise<boolean> {
     try {
-      this.tenders = await this.api.getRefundableTenders(this.saleId, {});
+      this.tenders = await this.api.getRefundableTenders(this.saleId, {
+        invoiceCorrectionId: this.correction.id,
+      });
       return true;
     } catch {
       return false;
@@ -408,6 +442,7 @@ export class TillGiveBackUnderWay extends LitElement {
           invoiceCorrectionId: this.current.id,
         },
         this.#override,
+        row.saleId,
       );
       this.#cardDone(result);
       await this.#refreshAfter();
@@ -509,6 +544,7 @@ export class TillGiveBackUnderWay extends LitElement {
                 (row) =>
                   row.method === "card" &&
                   row.pendingRefundId === null &&
+                  !row.waiting &&
                   positive(row.appliedRemaining),
               )
               .map(({ tenderId, appliedRemaining, last4 }) => ({
@@ -531,17 +567,12 @@ export class TillGiveBackUnderWay extends LitElement {
     );
   }
   #cashChoice(left: string) {
-    const cashLeft: string = sumDecimals(
-      this.tenders
-        .filter((row) => row.method === "cash" && positive(row.appliedRemaining))
-        .map((row) => decimal(row.appliedRemaining)),
-    );
+    const { now, held } = cashNow(this.tenders);
     const allowed = refundMethodAllowed({ method: "cash", manual: false }, this.capabilities);
     const saved = this.#savedCash();
     if (saved?.tenderId !== undefined) return nothing;
     const amount =
-      saved?.amount ??
-      (positive(left) && positive(cashLeft) && allowed ? least(left, cashLeft) : null);
+      saved?.amount ?? (positive(left) && positive(now) && allowed ? least(left, now) : null);
     if (amount !== null)
       return this.#choice(
         "cash",
@@ -551,7 +582,16 @@ export class TillGiveBackUnderWay extends LitElement {
         "secondary",
         saved === null && this.#barred(),
       );
-    return positive(left) && positive(cashLeft)
+    if (positive(left) && held !== null && allowed)
+      return this.#choice(
+        "cash",
+        t("give_back.uw_cash").replace("{amount}", () => this.#money(least(left, held.amount))),
+        codeMessage(held.reason.code, currentLocale(), held.reason.params),
+        () => {},
+        "secondary",
+        true,
+      );
+    return positive(left) && (positive(now) || held !== null)
       ? html`<p data-no-cash>${t("give_back.uw_no_cash")}</p>`
       : nothing;
   }
@@ -564,10 +604,12 @@ export class TillGiveBackUnderWay extends LitElement {
             .replace("{amount}", () => amount)
             .replace("{card}", () => refundCardDigits(row.last4))
         : t("give_back.uw_card_any").replace("{amount}", () => amount),
-      t(row.manual ? "give_back.uw_terminal_hint" : "give_back.uw_card_hint"),
+      row.waiting
+        ? codeMessage(row.waiting.code, currentLocale(), row.waiting.params)
+        : t(row.manual ? "give_back.uw_terminal_hint" : "give_back.uw_card_hint"),
       () => void this.#card(row),
       "secondary",
-      this.#barred(),
+      this.#barred() || Boolean(row.waiting),
     );
   }
   #endChoices(correction: InvoiceCorrectionView) {

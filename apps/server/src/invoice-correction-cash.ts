@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { eq } from "drizzle-orm";
+import { inArray } from "drizzle-orm";
 import { tenders, type Transaction } from "@waitron/db";
 import type { Authorization, AuthzInput } from "@waitron/identity";
 import {
@@ -28,7 +28,7 @@ import {
   type InvoiceCorrectionView,
 } from "./invoice-corrections.js";
 import { enqueueRefundDrawer } from "./receipt-print.js";
-import { readRefundableTenders } from "./tender-refund-balance.js";
+import { readCorrectionPayments } from "./correction-payments.js";
 import { carryNewTenderRefund } from "./tender-refund-completion.js";
 import { reserveTenderRefund } from "./tender-refund-reservation.js";
 import { toTenderRefundView } from "./tender-refunds.js";
@@ -59,23 +59,29 @@ export function parseCorrectionCash(request: {
   };
 }
 
+/** The payments a correction of `saleId` gives cash back from: with no `tenderId`, the cash
+ * payments of each sale it pays from (`readCorrectionPayments`, `paying`) in that order, its own
+ * first. */
 async function cashSources(tx: Transaction, saleId: string, tenderId: string | undefined) {
-  const payments = await readRefundableTenders(tx, saleId);
+  const { sales: paying, tenders: payments } = await readCorrectionPayments(tx, saleId);
   if (tenderId === undefined)
-    return payments.filter(
-      (row) => row.method === "cash" && compareDecimal(decimal(row.appliedRemaining), ZERO) > 0,
-    );
+    return {
+      paying,
+      payments: payments.filter(
+        (row) => row.method === "cash" && compareDecimal(decimal(row.appliedRemaining), ZERO) > 0,
+      ),
+    };
   const card = payments.find((row) => row.method === "card" && row.tenderId === tenderId);
   if (card === undefined) throw new AppError("tender.refund_unavailable", { tenderId });
   if (card.pendingRefundId !== null) throw new AppError("tender.refund_in_progress", { tenderId });
-  return [card];
+  return { paying, payments: [card] };
 }
 
 /**
- * Gives `request.amount` of the open correction `correctionId` back in cash, spread over the
- * invoice's cash payments oldest first with one drawer opening, and, once the money back reaches the
- * correction's gross, files its corrective in the same transaction: a refused filing undoes the cash and the
- * drawer job. A repeat of the same submission answers its first legs.
+ * Gives `request.amount` of the open correction `correctionId` back in cash with one drawer
+ * opening, and, once the money back reaches the correction's gross, files its corrective in the
+ * same transaction: a refused filing undoes the cash and the drawer job. A repeat of the same
+ * submission answers its first legs.
  */
 export async function giveCorrectionCash(
   tx: Transaction,
@@ -96,10 +102,16 @@ export async function giveCorrectionCash(
   const cashInstead = ask.tenderId !== undefined;
   if (earlier.length > 0) {
     const given = earlier.reduce((sum, refund) => sum + refund.appliedAmount, 0);
+    const paying = await readCorrectionPayments(tx, correction.originalSaleId);
     const originals = await tx
       .select({ id: tenders.id, method: tenders.method })
       .from(tenders)
-      .where(eq(tenders.saleId, correction.originalSaleId));
+      .where(
+        inArray(
+          tenders.saleId,
+          paying.sales.map((sale) => sale.saleId),
+        ),
+      );
     const samePayment = earlier.every(
       (refund) =>
         refund.method === "cash" &&
@@ -123,7 +135,7 @@ export async function giveCorrectionCash(
     throw new AppError("invoice_correction.not_open", { correctionId, state: correction.state });
 
   const amount = decimalToCents(ask.amount);
-  const payments = await cashSources(tx, correction.originalSaleId, ask.tenderId);
+  const { paying, payments } = await cashSources(tx, correction.originalSaleId, ask.tenderId);
   const cashLeft = decimalToCents(appliedRemainingOf(payments));
   if (cashLeft < amount)
     throw new AppError("invoice_correction.cash_short", {
@@ -138,25 +150,29 @@ export async function giveCorrectionCash(
       left: centsToDecimal(unclaimed),
     });
 
+  const planned: { payment: (typeof payments)[number]; cents: number }[] = [];
+  for (let rest = amount, i = 0; rest > 0; i++) {
+    const cents = Math.min(rest, decimalToCents(decimal(payments[i]!.appliedRemaining)));
+    planned.push({ payment: payments[i]!, cents });
+    rest -= cents;
+  }
   await checkLegFileable(
     tx,
     { backend: deps.backend, nodeId: cfg.nodeId },
     correction,
     correction.gross - unclaimed + amount,
+    planned.map(({ payment }) => payment.saleId),
+    paying,
   );
 
   const reading = deps.clock.now();
   const createdAt = reading.instant.toISOString();
   const refunds: TenderRefundView[] = [];
-  let left = amount;
-  for (const payment of payments) {
-    if (left === 0) break;
-    const leg = Math.min(left, decimalToCents(decimal(payment.appliedRemaining)));
-    left -= leg;
+  for (const { payment, cents: leg } of planned) {
     const { refund: reserved } = await reserveTenderRefund(
       tx,
       cfg,
-      correction.originalSaleId,
+      payment.saleId,
       {
         submissionId: randomUUID(),
         tenderId: payment.tenderId,

@@ -30,7 +30,7 @@ describe("the till's English wording", () => {
     const paths = sentences().map(([path]) => path);
     expect(paths).toContain("codes.CODE_MESSAGES.server.internal");
     expect(paths).toContain("codes.CORRECTION_NOT_ADMITTED.voided");
-    expect(paths).toContain("codes.MONEY_SHORT_ADVANCES.one");
+    expect(paths).toContain("codes.GIVE_BACK_CHAIN_UNSOUND.fullInvoice");
   });
 
   it("calls the Waitron machine the box, never the server", () => {

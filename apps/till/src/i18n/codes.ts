@@ -504,6 +504,14 @@ const CODE_MESSAGES: Record<string, { en: string; es: string }> = {
     en: "That is more than is left to refund.",
     es: "Es más de lo que queda por devolver.",
   },
+  "invoice_correction.own_money_left": {
+    en: "The bill's own payments still hold {money}.",
+    es: "Los pagos de la propia cuenta aún tienen {money}.",
+  },
+  "invoice_correction.advance_money_left": {
+    en: "The payment on account {invoiceNumber}, taken off first, still holds {money}.",
+    es: "El pago a cuenta {invoiceNumber}, descontado antes, aún tiene {money}.",
+  },
   "invoice_correction.nothing_back": {
     en: "Nothing has been refunded yet, so there is nothing to record.",
     es: "Aún no se ha devuelto dinero, así que no hay nada que registrar.",
@@ -555,6 +563,10 @@ const CODE_MESSAGES: Record<string, { en: string; es: string }> = {
   "give_back.refund_failed": {
     en: "The card company did not make the refund, so that money was not refunded.",
     es: "La compañía de la tarjeta no hizo la devolución, así que ese dinero no se ha devuelto.",
+  },
+  "give_back.paid_by_advance": {
+    en: "The payment on account {invoiceNumber} paid for this.",
+    es: "El pago a cuenta {invoiceNumber} pagó esto.",
   },
   "give_back.failed": {
     en: "Request unsuccessful, please try again.",
@@ -1338,31 +1350,6 @@ const TAKEN_OFF_CORRECTION_OPEN = {
   es: "Este pago a cuenta se descontó en la cuenta de la mesa{invoiceNumber}, cuya devolución aún está en curso, así que aún no se puede devolver desde este ticket o factura dinero de platos o por cortesía.",
 };
 
-/** `invoice_correction.money_short` when nothing paid on the receipt is left and it took payments
- * on account off. */
-const MONEY_SHORT_NOTHING_LEFT = {
-  one: {
-    en: "Nothing paid on this bill is left to refund. The separate payment on account is on ticket or invoice {numbers}.",
-    es: "No queda nada pagado en esta cuenta por devolver. El pago a cuenta por separado figura en el ticket o la factura {numbers}.",
-  },
-  many: {
-    en: "Nothing paid on this bill is left to refund. The separate payments on account are on tickets or invoices {numbers}.",
-    es: "No queda nada pagado en esta cuenta por devolver. Los pagos a cuenta por separado figuran en los tickets o las facturas {numbers}.",
-  },
-};
-
-/** What `invoice_correction.money_short` adds when the receipt took payments on account off. */
-const MONEY_SHORT_ADVANCES = {
-  one: {
-    en: "The separate payment on account is on ticket or invoice {numbers}.",
-    es: "El pago a cuenta por separado figura en el ticket o la factura {numbers}.",
-  },
-  many: {
-    en: "The separate payments on account are on tickets or invoices {numbers}.",
-    es: "Los pagos a cuenta por separado figuran en los tickets o las facturas {numbers}.",
-  },
-};
-
 /** `order.dining_fixed` by the way the order is sold. */
 const DINING_FIXED: Record<string, { en: string; es: string }> = {
   eat_in: {
@@ -1403,6 +1390,30 @@ export function codeHasWords(code: string): boolean {
   return code === "venue.time_zone_not_ready" || Object.hasOwn(CODE_MESSAGES, code);
 }
 
+const PAID_BY_ADVANCES = {
+  en: "The payments on account {invoiceNumbers} paid for this.",
+  es: "Los pagos a cuenta {invoiceNumbers} pagaron esto.",
+};
+
+function paidByAdvanceMessage(locale: string, params?: { invoiceNumbers?: unknown }): string {
+  const numbers = params?.invoiceNumbers;
+  if (
+    !Array.isArray(numbers) ||
+    numbers.length === 0 ||
+    !numbers.every((number): number is string => typeof number === "string")
+  )
+    return pickLocale(GENERIC, locale);
+  if (numbers.length === 1)
+    return pickLocale(CODE_MESSAGES["give_back.paid_by_advance"]!, locale).replace(
+      "{invoiceNumber}",
+      () => numbers[0]!,
+    );
+  const listed = new Intl.ListFormat(pickLocale({ en: "en-GB", es: "es-ES" }, locale)).format(
+    numbers,
+  );
+  return pickLocale(PAID_BY_ADVANCES, locale).replace("{invoiceNumbers}", () => listed);
+}
+
 /** Always a readable sentence, never the raw code. `locale` may be a full BCP-47 tag ("es-ES"). */
 export function codeMessage(
   code: string,
@@ -1418,18 +1429,29 @@ export function codeMessage(
     finalNotFullyPaid?: unknown;
     reopenBill?: unknown;
     finalCorrectionOpen?: unknown;
-    moneyLeft?: unknown;
-    advanceInvoiceNumbers?: unknown;
+    money?: unknown;
     advances?: unknown;
     excess?: unknown;
     cashTakes?: unknown;
     issuedOn?: unknown;
+    invoiceNumbers?: unknown;
   },
 ): string {
   if (code === "venue.time_zone_not_ready") return zoneAdmissionMessage(params?.reason, locale);
   if (code === "advance.taken_off_final_invoice") return takenOffMessage(locale, params);
-  if (code === "invoice_correction.money_short")
-    return moneyShortMessage(locale, params?.moneyLeft, params?.advanceInvoiceNumbers);
+  if (code === "invoice_correction.own_money_left")
+    return isMoney(params?.money)
+      ? pickLocale(CODE_MESSAGES[code]!, locale).replace("{money}", () =>
+          formatMoney(params.money as string, locale),
+        )
+      : pickLocale(GENERIC, locale);
+  if (code === "give_back.paid_by_advance") return paidByAdvanceMessage(locale, params);
+  if (code === "invoice_correction.advance_money_left")
+    return isMoney(params?.money) && typeof params?.invoiceNumber === "string"
+      ? pickLocale(CODE_MESSAGES[code]!, locale)
+          .replace("{invoiceNumber}", () => params.invoiceNumber as string)
+          .replace("{money}", () => formatMoney(params.money as string, locale))
+      : pickLocale(GENERIC, locale);
   if (
     code === "order.dining_fixed" &&
     typeof params?.dining === "string" &&
@@ -1587,26 +1609,6 @@ function isZeroMoney(value: unknown): boolean {
   }
 }
 
-function moneyShortMessage(
-  locale: string,
-  moneyLeft: unknown,
-  advanceInvoiceNumbers: unknown,
-): string {
-  const message = pickLocale(CODE_MESSAGES["invoice_correction.money_short"]!, locale);
-  const numbers = Array.isArray(advanceInvoiceNumbers)
-    ? advanceInvoiceNumbers.filter((number): number is string => typeof number === "string")
-    : [];
-  if (numbers.length === 0) return message;
-  const listed = new Intl.ListFormat(pickLocale({ en: "en-GB", es: "es-ES" }, locale)).format(
-    numbers,
-  );
-  const count = numbers.length === 1 ? "one" : "many";
-  if (isZeroMoney(moneyLeft))
-    return pickLocale(MONEY_SHORT_NOTHING_LEFT[count], locale).replace("{numbers}", () => listed);
-  const more = pickLocale(MONEY_SHORT_ADVANCES[count], locale);
-  return `${message} ${more.replace("{numbers}", () => listed)}`;
-}
-
 function zoneAdmissionMessage(reason: unknown, locale: string): string {
   const key =
     reason === "missing" || reason === "invalid"
@@ -1730,8 +1732,6 @@ export const CODE_TABLES: Readonly<Record<string, unknown>> = {
   TAKEN_OFF_NOTHING_LEFT,
   TAKEN_OFF_NOT_FULLY_PAID,
   TAKEN_OFF_CORRECTION_OPEN,
-  MONEY_SHORT_NOTHING_LEFT,
-  MONEY_SHORT_ADVANCES,
   DINING_FIXED,
   SEATED_BELOW_ADVANCES,
   SEATED_BELOW_ADVANCES_UNPRICED,
@@ -1742,4 +1742,5 @@ export const CODE_TABLES: Readonly<Record<string, unknown>> = {
   GIVE_BACK_NOT_RECORDED_BY_CODE,
   GIVE_BACK_RECORDS_NEED_CHECKING,
   GIVE_BACK_NOT_RECORDED_NOW,
+  PAID_BY_ADVANCES,
 };

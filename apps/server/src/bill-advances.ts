@@ -257,7 +257,8 @@ export interface AdvancePaymentMoney {
    * shows and Refund opens; the money stays on `saleId`. */
   fullInvoiceSaleId?: string;
   ticket: AdvanceTicket;
-  /** What is left of its advance: the advance's total plus its correctives. */
+  /** What is left of its advance: the advance's total plus its correctives; once they bring it to
+   * zero, what its payment took less the refunds filed corrections gave back from it. */
   left: Decimal;
   /** The tips, in cents, of the completed `refunds` against its tender on the advance. */
   tipGivenBack: number;
@@ -289,6 +290,7 @@ export async function readBillAdvances(
     .select({
       workingOrderId: billPayments.workingOrderId,
       billPaymentId: billAdvances.billPaymentId,
+      applied: billPayments.applied,
       saleId: sales.id,
       code: invoiceSeries.code,
       number: sales.invoiceNumber,
@@ -324,6 +326,10 @@ export async function readBillAdvances(
     .select({
       billPaymentId: tenders.billPaymentId,
       tips: sql<number>`sum(${refunds.tipAmount})`.mapWith(Number),
+      filed:
+        sql<number>`sum(case when ${invoiceCorrections.state} = 'filed' then ${refunds.appliedAmount} else 0 end)`.mapWith(
+          Number,
+        ),
       plain:
         sql<number>`sum(case when ${invoiceCorrectionRefunds.id} is null then ${refunds.appliedAmount} else 0 end)`.mapWith(
           Number,
@@ -332,6 +338,10 @@ export async function readBillAdvances(
     .from(refunds)
     .innerJoin(tenders, eq(tenders.id, refunds.tenderId))
     .leftJoin(invoiceCorrectionRefunds, eq(invoiceCorrectionRefunds.tenderRefundId, refunds.id))
+    .leftJoin(
+      invoiceCorrections,
+      eq(invoiceCorrections.id, invoiceCorrectionRefunds.invoiceCorrectionId),
+    )
     .where(
       and(
         inArray(
@@ -372,7 +382,12 @@ export async function readBillAdvances(
         total: centsToDecimal(paper.total),
         vatBreakdown: paper.vatBreakdown,
       },
-      left: gross,
+      // A backed-out advance stands at zero, yet what is left on its payment pays the invoice that
+      // took it off.
+      left:
+        compareDecimal(gross, ZERO) === 0
+          ? centsToDecimal(advance.applied - (givenBack?.filed ?? 0))
+          : gross,
       tipGivenBack: givenBack?.tips ?? 0,
       givenBack: givenBack?.plain ?? 0,
     });

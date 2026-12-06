@@ -34,6 +34,7 @@ import { correctionSelection, readCorrectionLegs } from "./invoice-correction-le
 import {
   openInvoiceCorrection,
   previewInvoiceCorrection,
+  splitOf,
   readFiledCorrective,
   readInvoiceCorrection,
   uuidOf,
@@ -380,7 +381,7 @@ export async function openCorrectionPart(
       ...(allocation === undefined ? {} : { allocation }),
       reasonId: ask.reasonId,
       note: ask.note,
-      expectedSplit: split.vatBreakdown.map(({ rate, base, tax }) => ({ rate, base, tax })),
+      expectedSplit: splitOf(split),
       ...(ask.request.correctiveDelivery === undefined
         ? {}
         : { delivery: ask.request.correctiveDelivery }),

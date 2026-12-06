@@ -25,6 +25,12 @@ import {
   type SaleId,
 } from "@waitron/shared";
 import { invalid } from "./bill-allocation.js";
+import {
+  correctionPaymentSales,
+  correctionSelectionFor,
+  earlierPaymentHolding,
+  type PaymentSale,
+} from "./correction-payments.js";
 import "./errors.js";
 
 export type InvoiceCorrectionRow = typeof invoiceCorrections.$inferSelect;
@@ -171,13 +177,16 @@ export async function readCorrectionMoney(
 }
 
 /**
- * Refuses unless the correction is this sale's and open (`invoice_correction.not_open`
- * { correctionId, state }), a cash leg comes through the correction's cash request
- * (`invoice_correction.cash_route_only` { correctionId }), the tip is zero (`invalid("tipAmount")`),
- * no cancellation ids are named (`invalid("cancellationIds")`), and the leg fits what is left
- * (`invoice_correction.leg_too_large` { correctionId, left }), then runs {@link checkLegFileable}
- * unless `read.fileableChecked` says the caller already has. Answers the correction. Reads the
- * correction and its money unless `read` hands them in.
+ * Refuses unless the correction is open and the leg's sale `saleId` one it pays from, its own or an
+ * advance it took off (`invoice_correction.not_open` { correctionId, state }), a leg on an advance's
+ * payment comes once the invoice's own payments hold nothing outside the correction
+ * (`invoice_correction.own_money_left` { correctionId, money }), nor does any advance's taken off
+ * before it (`invoice_correction.advance_money_left` { correctionId, money, invoiceNumber }), a
+ * cash leg comes through the correction's cash request (`invoice_correction.cash_route_only`
+ * { correctionId }), the tip is zero (`invalid("tipAmount")`), no cancellation ids are named
+ * (`invalid("cancellationIds")`), and the leg fits what is left (`invoice_correction.leg_too_large` { correctionId, left }), then runs
+ * {@link checkLegFileable} unless `read.fileableChecked` says the caller already has. Answers the
+ * correction. Reads the correction and its money unless `read` hands them in.
  */
 export async function checkCorrectionLeg(
   tx: Transaction,
@@ -193,11 +202,29 @@ export async function checkCorrectionLeg(
   read?: CorrectionRead,
 ): Promise<InvoiceCorrectionRow> {
   const correction = read?.correction ?? (await readCorrectionRow(tx, link.id));
-  if (correction.originalSaleId !== saleId || correction.state !== "open")
-    throw new AppError("invoice_correction.not_open", {
-      correctionId: correction.id,
-      state: correction.state,
-    });
+  const notOpen = new AppError("invoice_correction.not_open", {
+    correctionId: correction.id,
+    state: correction.state,
+  });
+  if (correction.state !== "open") throw notOpen;
+  let paying: PaymentSale[] | undefined;
+  if (correction.originalSaleId !== saleId) {
+    paying = await correctionPaymentSales(tx, correction.originalSaleId);
+    const at = paying.findIndex((sale) => sale.advance !== undefined && sale.saleId === saleId);
+    if (at < 0) throw notOpen;
+    const held = await earlierPaymentHolding(tx, paying, at);
+    if (held?.invoiceNumber !== undefined)
+      throw new AppError("invoice_correction.advance_money_left", {
+        correctionId: correction.id,
+        money: held.money,
+        invoiceNumber: held.invoiceNumber,
+      });
+    if (held !== null)
+      throw new AppError("invoice_correction.own_money_left", {
+        correctionId: correction.id,
+        money: held.money,
+      });
+  }
   if (leg.method === "cash" && link.cashRoute !== true)
     throw new AppError("invoice_correction.cash_route_only", { correctionId: correction.id });
   if (leg.tipCents !== 0) throw invalid("tipAmount");
@@ -210,13 +237,22 @@ export async function checkCorrectionLeg(
       left: centsToDecimal(left),
     });
   if (read?.fileableChecked !== true)
-    await checkLegFileable(tx, fiscal, correction, correction.gross - left + leg.appliedCents);
+    await checkLegFileable(
+      tx,
+      fiscal,
+      correction,
+      correction.gross - left + leg.appliedCents,
+      [saleId],
+      paying,
+    );
   return correction;
 }
 
 /**
- * Refuses as `previewCorrectionAmounts` refuses the correction's corrective for `moneyBack` cents
- * (its admission, a full invoice's customer and registered address), except a refusal Close ends the
+ * Refuses as `previewCorrectionAmounts` refuses the correction's corrective for `moneyBack` cents,
+ * given back by its refunds given back or pending and new ones on the sales `newLegSaleIds`
+ * (`correctionSelectionFor`, handed `paying` when the caller read it) (its admission, a full
+ * invoice's customer and registered address), except a refusal Close ends the
  * correction over (`closableRefusal`), whose money goes back unrecorded. A full invoice's
  * corrective that can still be filed is also refused `invoice_correction.chain_unsound` while the
  * box's invoice records need checking, so its money waits for them; a receipt's is not. The clock
@@ -227,7 +263,12 @@ export async function checkLegFileable(
   fiscal: { backend: FiscalBackend; nodeId: NodeId },
   correction: InvoiceCorrectionRow,
   moneyBack: number,
+  newLegSaleIds: readonly string[],
+  paying?: readonly PaymentSale[],
 ): Promise<void> {
+  const refundSaleIds = (await readCorrectionLegs(tx, correction.id)).refunds.flatMap((refund) =>
+    refund.state === "failed" || refund.saleId === null ? [] : [refund.saleId],
+  );
   let preview: CorrectionPreview;
   try {
     preview = await previewCorrectionAmounts(
@@ -235,7 +276,13 @@ export async function checkLegFileable(
       fiscal.backend,
       correction.originalSaleId as SaleId,
       fiscal.nodeId,
-      correctionSelection(correction, moneyBack),
+      await correctionSelectionFor(
+        tx,
+        correction,
+        moneyBack,
+        [...refundSaleIds, ...newLegSaleIds],
+        paying,
+      ),
       AS_ADMITTED,
     );
   } catch (error) {

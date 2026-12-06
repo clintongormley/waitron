@@ -1,5 +1,6 @@
 import type { TillSaleResult } from "./payments-api.js";
 import type { TenderMethod } from "./find-bill-types.js";
+import type { GiveBackWaitReason } from "./give-back-types.js";
 
 export interface TenderRefundRequest {
   submissionId: string;
@@ -21,6 +22,11 @@ export interface RefundableTender {
   tipRemaining: string;
   pendingRefundId: string | null;
   manual: boolean;
+  /** Set on a payment of a deposit the sale took off, listed for the sale's open correction: the
+   * deposit's sale, whose refund address a refund on it is sent to. */
+  saleId?: string;
+  /** Why a refund on that deposit's payment must wait. */
+  waiting?: GiveBackWaitReason | null;
 }
 
 export interface TenderRefundView {

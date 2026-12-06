@@ -27,6 +27,7 @@ export {
   earlierCorrectionsOf,
   latestVersionOf,
   replacementOrSelf,
+  standsAtCents,
 } from "./correction-target.js";
 export { standingCredit } from "./standing-credit.js";
 export { readReceiptStanding, setMenuPartsLeft } from "./receipt-standing.js";

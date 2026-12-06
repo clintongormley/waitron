@@ -130,9 +130,18 @@ export class FindBillApi extends DrawerApi {
   findBillOptions(options: ReadOptions = {}): Promise<FindBillOptions> {
     return this.#request("/api/find-bill/options", "GET", undefined, options.signal);
   }
-  getRefundableTenders(saleId: string, options: ReadOptions = {}): Promise<RefundableTender[]> {
+  /** `invoiceCorrectionId`, the sale's open correction, also lists the payments of each deposit it
+   * took off that the correction gives money back from. */
+  getRefundableTenders(
+    saleId: string,
+    options: ReadOptions & { invoiceCorrectionId?: string } = {},
+  ): Promise<RefundableTender[]> {
+    const correction =
+      options.invoiceCorrectionId === undefined
+        ? ""
+        : `?invoiceCorrectionId=${encodeURIComponent(options.invoiceCorrectionId)}`;
     return this.#request(
-      `/api/transactions/${encodeURIComponent(saleId)}/refundable-tenders`,
+      `/api/transactions/${encodeURIComponent(saleId)}/refundable-tenders${correction}`,
       "GET",
       undefined,
       options.signal,

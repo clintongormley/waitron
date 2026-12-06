@@ -1410,6 +1410,19 @@ describe("a correction that backs the advances out", () => {
     });
   });
 
+  it("reads each dish whole once the deposit is backed out, and less the deposit's share without", async () => {
+    const rest = await sellRest(MEAL, DEPOSIT, "49.50");
+    const leftOf = (backOut: boolean) =>
+      withTransaction(suite.db, async (tx) =>
+        (await readCorrectableLines(tx, backend, rest.saleId, nodeId, {}, backOut)).map(
+          (line) => line.left,
+        ),
+      );
+
+    expect(await leftOf(true)).toEqual(["16.50", "11.00", "44.00"]);
+    expect(sumDecimals((await leftOf(false)).map((left) => decimal(left)))).toBe("49.50");
+  });
+
   it("mixed rates, one press: €60.00 off the wine restates S/101 at €40.00 at the dishes' rates", async () => {
     const rest = await sellRest(
       [
