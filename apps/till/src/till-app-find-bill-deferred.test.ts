@@ -348,7 +348,7 @@ it("a documents read answering after a transaction or correction was opened leav
     const find = el.shadowRoot!.querySelector("till-find-bill-screen")!;
     if (opened === "transaction")
       emit(find, "find-transaction-open", { row: transactionRow({ workingOrderId: "wo-4" }) });
-    else emit(find, "find-correction-open", { correction: { id: "c-1", saleId: "s-200" } });
+    else emit(find, "find-refund-open", { saleId: "s-200" });
     await vi.waitFor(() =>
       expect(el.shadowRoot!.querySelector("till-ticket-view"), opened).not.toBeNull(),
     );

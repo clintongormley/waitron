@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { and, eq, isNull, sql } from "drizzle-orm";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { sales, refunds, tenders } from "@waitron/db";
+import { afterEach, beforeEach, describe, expect, it, onTestFinished } from "vitest";
+import { invoiceCorrectionRefunds, sales, refunds, tenders } from "@waitron/db";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { createPrinter } from "@waitron/printing";
 import { listAdjustmentReasons } from "@waitron/adjustments";
@@ -10,12 +10,15 @@ import { endDeviceSessions, endSession, loginWithPin, tillSessions } from "@wait
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { decimal, saleId as brandSaleId, type SaleId } from "@waitron/shared";
 import { recordAttendanceFact } from "./attendance-capture.js";
+import { readFindTransactions } from "./find-bill-transactions.js";
 import { takeBillPayment } from "./bill-payments.js";
 import { takeReaderBillPayment } from "./bill-reader-payment.js";
 import { giveCorrectionCash, parseCorrectionCash } from "./invoice-correction-cash.js";
 import {
   closeInvoiceCorrection,
   fileInvoiceCorrectionNow,
+  listOpenInvoiceCorrections,
+  listWaitingCardRefunds,
   openInvoiceCorrection,
   previewInvoiceCorrection,
   readInvoiceCorrection,
@@ -31,6 +34,9 @@ import { refundSettledTender } from "./tender-refunds.js";
 import { inTx } from "./testing/bill-venue.js";
 import { testTradingAdmission } from "./testing/trading-admission.js";
 import { zonePaymentVenue } from "./testing/zone-payment-venue.js";
+import { VENUE_SERVICE } from "./modules.js";
+import { readInvoiceNumber } from "./stored-order-lines.js";
+import type { OrderZoneCondition } from "./zone-access.js";
 
 let v: Awaited<ReturnType<typeof zonePaymentVenue>>;
 let reasonId: string;
@@ -447,5 +453,190 @@ describe("a correction's connected card legs", () => {
     ).resolves.toEqual(leg);
     expect(await v.db.select().from(refunds)).toEqual(refundsBefore);
     expect(salesCount()).toBe(salesBefore);
+  });
+});
+
+describe("the card refunds still waiting that Find a bill lists", () => {
+  const waiting = (inZones?: OrderZoneCondition) =>
+    inTx(v, (tx) => listWaitingCardRefunds(tx, inZones));
+  const waitingIds = async (inZones?: OrderZoneCondition) =>
+    (await waiting(inZones)).map((row) => row.id);
+
+  /** The €1.00 tip of `t`'s reader payment back through Refund a payment, naming no correction. */
+  const tipBack = (t: { saleId: SaleId; cardTenderId: string }) =>
+    refundSettledTender(
+      v.deps,
+      v.cfg,
+      t.saleId,
+      {
+        submissionId: randomUUID(),
+        tenderId: t.cardTenderId,
+        appliedAmount: "0.00",
+        tipAmount: "1.00",
+        reason: "Goodwill",
+      },
+      v.operator,
+    );
+
+  /** A pending refund written as `fields` say beside a completed tip refund of a fresh ticket: rows
+   * the refund paths never leave pending, marked failed once the test ends so no later recovery
+   * pass meets them. */
+  async function pendingAs(
+    fields: (t: { cardTenderId: string }) => Promise<Partial<typeof refunds.$inferInsert>>,
+  ) {
+    const t = await cashAndReader("1.00");
+    const template = await tipBack(t);
+    const [row] = await v.db.select().from(refunds).where(eq(refunds.id, template.id));
+    const id = randomUUID();
+    await v.db.insert(refunds).values({
+      ...row!,
+      id,
+      submissionId: randomUUID(),
+      state: "pending",
+      completedAt: null,
+      providerRefundRef: null,
+      providerStatus: null,
+      ...(await fields(t)),
+    });
+    onTestFinished(async () => {
+      await v.db
+        .update(refunds)
+        .set({ state: "failed", failedAt: "2026-10-14T23:59:00.000Z" })
+        .where(eq(refunds.id, id));
+    });
+    return id;
+  }
+
+  /** The place Find a bill's list of sales gives the sale `saleId`. */
+  const placeOf = (saleId: SaleId) =>
+    inTx(v, async (tx) => {
+      const q = await readInvoiceNumber(tx, saleId);
+      const page = await readFindTransactions(tx, { q, page: 0, dates: { preset: "any" } });
+      const row = page.rows.find((found) => found.saleId === saleId && found.refundId === null)!;
+      return {
+        tableName: row.tableName,
+        orderNumber: row.orderNumber,
+        zoneName: row.zoneName,
+        customerName: row.customerName,
+      };
+    });
+
+  it("names each waiting refund's and open correction's place as Find a bill's list of sales does", async () => {
+    const refunded = await cashAndReader("1.00");
+    loseNextAnswer();
+    const refund = await tipBack(refunded);
+    const corrected = await cashAndReader();
+    const { correction } = await open(corrected.saleId, "14.20");
+    const [refundPlace, correctionPlace] = [
+      await placeOf(refunded.saleId),
+      await placeOf(corrected.saleId),
+    ];
+    expect(refundPlace.tableName).toMatch(/^Worker /);
+    expect(correctionPlace.tableName).not.toBe(refundPlace.tableName);
+
+    const listedRefund = (await waiting()).find((row) => row.id === refund.id);
+    const corrections = await inTx(v, (tx) => listOpenInvoiceCorrections(tx));
+    const listedCorrection = corrections.find((row) => row.id === correction.id);
+
+    expect(listedRefund).toMatchObject(refundPlace);
+    expect(listedCorrection).toMatchObject(correctionPlace);
+  });
+
+  it("lists a card refund still waiting with no correction, oldest first, with its invoice number", async () => {
+    const first = await cashAndReader("1.00");
+    v.set("2026-10-14T23:40:00.000Z");
+    loseNextAnswer();
+    const later = await tipBack(first);
+    const second = await cashAndReader("1.00");
+    v.set("2026-10-14T23:35:00.000Z");
+    loseNextAnswer();
+    const earlier = await tipBack(second);
+    const numbers = await inTx(v, async (tx) => [
+      await readInvoiceNumber(tx, second.saleId),
+      await readInvoiceNumber(tx, first.saleId),
+    ]);
+
+    const places = [await placeOf(second.saleId), await placeOf(first.saleId)];
+    const listed = (await waiting()).filter((row) => [later.id, earlier.id].includes(row.id));
+
+    expect(listed).toEqual([
+      {
+        id: earlier.id,
+        saleId: second.saleId,
+        tenderId: second.cardTenderId,
+        state: "pending",
+        appliedAmount: "0.00",
+        tipAmount: "1.00",
+        createdAt: "2026-10-14T23:35:00.000Z",
+        completedAt: null,
+        invoiceNumber: numbers[0],
+        ...places[0],
+      },
+      {
+        id: later.id,
+        saleId: first.saleId,
+        tenderId: first.cardTenderId,
+        state: "pending",
+        appliedAmount: "0.00",
+        tipAmount: "1.00",
+        createdAt: "2026-10-14T23:40:00.000Z",
+        completedAt: null,
+        invoiceNumber: numbers[1],
+        ...places[1],
+      },
+    ]);
+  });
+
+  it("leaves out a settled refund, a cash one, another card machine's, an open bill's, and a correction's leg", async () => {
+    const completed = await tipBack(await cashAndReader("1.00"));
+    v.card.scriptNextRefund({ made: "failed", answer: "made" });
+    const failed = await tipBack(await cashAndReader("1.00"));
+    expect([completed.state, failed.state]).toEqual(["completed", "failed"]);
+    const unsent = { provider: null, providerPaymentRef: null };
+    const cashOne = await pendingAs(async () => ({ method: "cash", ...unsent }));
+    const otherMachine = await pendingAs(async () => ({ manual: true, ...unsent }));
+    const openBill = await pendingAs(async ({ cardTenderId }) => {
+      const [tender] = await v.db.select().from(tenders).where(eq(tenders.id, cardTenderId));
+      return { billPaymentId: tender!.billPaymentId, saleId: null, tenderId: null };
+    });
+    const t = await cashAndReader();
+    const { correction } = await open(t.saleId, "24.20");
+    loseNextAnswer();
+    const leg = await cardRefund(t, "10.00", correction.id);
+    expect(leg).toMatchObject({ state: "pending" });
+
+    const ids = await waitingIds();
+
+    for (const id of [completed.id, failed.id, cashOne, otherMachine, openBill, leg.id])
+      expect(ids).not.toContain(id);
+    const corrections = await inTx(v, (tx) => listOpenInvoiceCorrections(tx));
+    expect(corrections.find((row) => row.id === correction.id)?.legs).toMatchObject([
+      { id: leg.id, state: "pending" },
+    ]);
+  });
+
+  it("lists a waiting refund whose correction is no longer open", async () => {
+    const t = await cashAndReader();
+    const { correction } = await open(t.saleId, "14.20");
+    expect(await cash(correction.id, "14.20")).toMatchObject({ correction: { state: "filed" } });
+    const id = await pendingAs(async () => ({}));
+    await v.db
+      .insert(invoiceCorrectionRefunds)
+      .values({ invoiceCorrectionId: correction.id, tenderRefundId: id, requestId: randomUUID() });
+
+    expect(await waitingIds()).toContain(id);
+  });
+
+  it("leaves out a refund whose invoice the till's zones do not admit", async () => {
+    const t = await cashAndReader("1.00");
+    loseNextAnswer();
+    const { id } = await tipBack(t);
+    const inZones =
+      (zoneIds: string[]): OrderZoneCondition =>
+      (orderId) =>
+        VENUE_SERVICE.orderInZones(orderId, zoneIds);
+
+    expect(await waitingIds(inZones([v.zoneId]))).toContain(id);
+    expect(await waitingIds(inZones([randomUUID()]))).not.toContain(id);
   });
 });

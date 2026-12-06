@@ -5,6 +5,7 @@ import { resolveFindBillDates } from "./find-bill-dates.js";
 import { latestVersionIdSql } from "./latest-version-sql.js";
 import type {
   DateWindow,
+  SalePlace,
   TransactionRow,
   TransactionsPage,
   TransactionsQuery,
@@ -33,9 +34,13 @@ export function amountSearchCents(q: string): { cents: number; strong: boolean }
   return { cents, strong: euroBefore !== "" || euroAfter !== "" || /[.,]/.test(digits!) };
 }
 
-function scopeRelation(saleId?: string | SQL): SQL {
+/** `saleIds`, when given, is a SQL set of the sales whose scope is wanted. */
+function scopeRelation(saleIds?: SQL): SQL {
+  // SQLite keeps a cross join's table order, so the scoped sales are read first and each found by
+  // id; left to choose, readSalePlaces's read ranges over every sale holding an order.
+  const join = saleIds === undefined ? sql`join` : sql`cross join`;
   return sql`with recursive invoice_scope(sale_id, source_sale_id) as (
-    select s.id, s.id from sales s ${saleId === undefined ? sql`` : sql`where s.id = ${saleId}`}
+    select s.id, s.id from sales s ${saleIds === undefined ? sql`` : sql`where s.id in ${saleIds}`}
     union
     select g.sale_id, s.corrects_sale_id from invoice_scope g join sales s on s.id = g.source_sale_id
       where s.corrects_sale_id is not null
@@ -47,7 +52,7 @@ function scopeRelation(saleId?: string | SQL): SQL {
       join sale_reissues r on r.invoice_sale_id = g.source_sale_id
   ), scope_orders as (
     select g.sale_id, s.working_order_id as order_id from invoice_scope g
-      join sales s on s.id = g.source_sale_id where s.working_order_id is not null
+      ${join} sales s on s.id = g.source_sale_id where s.working_order_id is not null
     union
     select g.sale_id, bp.working_order_id from invoice_scope g
       join bill_advances ba on ba.advance_sale_id = g.source_sale_id
@@ -67,12 +72,12 @@ function scopeCondition(inZones?: OrderZoneCondition): SQL {
  * replaces or credits, or the receipt a full invoice was made from.
  */
 export function saleScopeInZones(saleId: SQL, inZones: OrderZoneCondition): SQL {
-  return sql`not exists(${scopeRelation(saleId)}
+  return sql`not exists(${scopeRelation(sql`(${saleId})`)}
     select 1 from scope_orders so where not (${inZones(sql`so.order_id`)}))`;
 }
 
-export function findTransactionsRelation(inZones?: OrderZoneCondition): SQL {
-  return sql`${scopeRelation()}, tender_methods as (
+export function findTransactionsRelation(inZones?: OrderZoneCondition, saleIds?: SQL): SQL {
+  return sql`${scopeRelation(saleIds)}, tender_methods as (
     select distinct t.sale_id, t.method, case when t.method = 'card' then p.card_last4 else null end as last4
     from tenders t left join payments p on t.method = 'card'
       and p.state in ('captured','refunded','partially_refunded')
@@ -125,6 +130,7 @@ export function findTransactionsRelation(inZones?: OrderZoneCondition): SQL {
     left join floor_zones own_zone on own_zone.id = ${VENUE_SERVICE.orderZoneIdSql(sql`own.id`)}
     where ${scopeCondition(inZones)}
       and not exists(select 1 from sale_voids v where v.sale_id = s.id)
+      ${saleIds === undefined ? sql`` : sql`and s.id in ${saleIds}`}
   ), refund_rows as (
     select r.*, coalesce(r.sale_id, (
       select i.id from invoices i where i.working_order_id = bp.working_order_id
@@ -244,11 +250,40 @@ export async function readFindTransactions(
   };
 }
 
+/** The place Find a bill's list of sales gives each of `saleIds`, in one read; a voided sale, or an
+ * id naming no sale, has no entry. */
+export async function readSalePlaces(
+  tx: Transaction,
+  saleIds: readonly string[],
+): Promise<Map<string, SalePlace>> {
+  if (saleIds.length === 0) return new Map();
+  const ids = sql`(select value from json_each(${JSON.stringify(saleIds)}))`;
+  const { rows } = await tx.execute<{
+    id: string;
+    table_name: string | null;
+    order_number: number | null;
+    zone_name: string | null;
+    customer_name: string | null;
+  }>(sql`${findTransactionsRelation(undefined, ids)}
+    select id, table_name, order_number, zone_name, customer_name from invoices`);
+  return new Map(
+    rows.map((row) => [
+      row.id,
+      {
+        tableName: row.table_name,
+        orderNumber: row.order_number,
+        zoneName: row.zone_name,
+        customerName: row.customer_name,
+      },
+    ]),
+  );
+}
+
 export async function resolveTransactionScope(
   tx: Transaction,
   saleId: string,
 ): Promise<{ workingOrderIds: string[] }> {
-  const { rows } = await tx.execute<{ order_ids: string }>(sql`${scopeRelation(saleId)}
+  const { rows } = await tx.execute<{ order_ids: string }>(sql`${scopeRelation(sql`(${saleId})`)}
     select (select json_group_array(o.order_id) from
       (select order_id from scope_orders where sale_id=s.id order by order_id) o) as order_ids
     from sales s

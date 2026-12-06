@@ -1435,7 +1435,7 @@ describe.each(["en", "es"] as const)(
         collectOrder,
         getFindBill,
         findBillOptions: vi.fn().mockResolvedValue(billOptions),
-        listInvoiceCorrections: vi.fn().mockResolvedValue([]),
+        listInvoiceCorrections: vi.fn().mockResolvedValue({ corrections: [], waitingRefunds: [] }),
         listBills: vi.fn().mockResolvedValue(listPage([found("F1")])),
       });
       const { el } = await mountWidget<TillApp>("till-app", { api });

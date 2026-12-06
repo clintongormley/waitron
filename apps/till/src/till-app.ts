@@ -95,7 +95,6 @@ import type { PayEquipmentPick } from "./widgets/pay-equipment.js";
 import { TillDeviceEquipment } from "./screens/till-device-equipment.js";
 import { LeaveController, type WtDialog, type DraftScope, type LeaveReason } from "@waitron/ui";
 import type { BillRow, TransactionRow } from "./api/find-bill-types.js";
-import type { OpenInvoiceCorrection } from "./api/invoice-correction-types.js";
 import "./screens/till-find-bill-screen.js";
 import { EMPTY_MENU_FILTERS, type MenuFilters } from "./menu-filter.js";
 import { isTillDestination, type TillDestination } from "./navigation.js";
@@ -5771,12 +5770,10 @@ export class TillApp extends LitElement {
     this.givingBack = null;
   }
 
-  async #onFindCorrectionOpen(
-    event: CustomEvent<{ correction: OpenInvoiceCorrection }>,
-  ): Promise<void> {
+  async #onFindRefundOpen(event: CustomEvent<{ saleId: string }>): Promise<void> {
     if (this.drill?.kind !== "find-bill") return;
     this.#foundDeferred.selected();
-    const { saleId } = event.detail.correction;
+    const { saleId } = event.detail;
     await this.#openHistoricalReceipt({ saleId, workingOrderId: null, refundId: null });
     if (this.historicalReceipt?.kind === "invoice" && this.historicalReceipt.saleId === saleId)
       this.#openGiveBack(true);
@@ -5876,12 +5873,11 @@ export class TillApp extends LitElement {
       .api=${this.api}
       .busy=${this.findBillBusy}
       .active=${this.drill?.kind === "find-bill"}
-      .backKey=${this.#homeScreen() === "counter" ? "find_page.back" : "action.back"}
       @find-bill-open=${(event: CustomEvent<{ row: BillRow }>) =>
         void this.#onFindBillOpen(event.detail.row.workingOrderId)}
       @find-bill-back=${() => this.#requestLeave(() => this.#onBackToCounter(true))}
       @find-transaction-open=${(event: CustomEvent<{ row: TransactionRow }>) => void this.#onFindTransactionOpen(event)}
-      @find-correction-open=${(event: CustomEvent<{ correction: OpenInvoiceCorrection }>) => void this.#onFindCorrectionOpen(event)}
+      @find-refund-open=${(event: CustomEvent<{ saleId: string }>) => void this.#onFindRefundOpen(event)}
     ></till-find-bill-screen>`;
   }
 

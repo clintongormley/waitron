@@ -537,6 +537,10 @@ describe("GET /api/invoice-corrections", () => {
       expect(listed.find((correction) => correction.id === id)).toEqual({
         ...alone,
         invoiceNumber: expect.any(String),
+        tableName: null,
+        orderNumber: expect.any(Number),
+        zoneName: expect.any(String),
+        customerName: null,
       });
     }
     expect(
@@ -580,6 +584,33 @@ describe("GET /api/invoice-corrections", () => {
 
     expect(after.rows).toBe(before.rows + 3);
     expect(after.statements).toBe(before.statements);
+  });
+
+  it("answers the card refunds still waiting beside the open corrections, in the till's zones only", async () => {
+    const corrected = await opened(await sold(["10.00"]));
+    const saleId = await sold([{ reader: "10.00" }], undefined, { tip: "1.00" });
+    await pendingTipRefund(saleId);
+    const invoiceNumber = await inTx(venue, (tx) => readInvoiceNumber(tx, saleId));
+
+    const answer = (await list()) as unknown as {
+      json: { corrections: { id: string }[]; waitingRefunds: { saleId: string }[] };
+    };
+
+    expect(answer.json.corrections.map((correction) => correction.id)).toContain(corrected);
+    expect(answer.json.waitingRefunds.filter((refund) => refund.saleId === saleId)).toEqual([
+      expect.objectContaining({
+        state: "pending",
+        appliedAmount: "0.00",
+        tipAmount: "1.00",
+        invoiceNumber,
+      }),
+    ]);
+    await serveOnly(otherZone);
+    const zoned = (await list(zonedTill.cookie)) as unknown as typeof answer;
+    expect(zoned.json.waitingRefunds.map((refund) => refund.saleId)).not.toContain(saleId);
+    await serveOnly(venue.zoneId);
+    const allowed = (await list(zonedTill.cookie)) as unknown as typeof answer;
+    expect(allowed.json.waitingRefunds.map((refund) => refund.saleId)).toContain(saleId);
   });
 
   it("names each correction's invoice by its number", async () => {

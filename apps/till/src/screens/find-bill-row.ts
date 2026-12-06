@@ -5,7 +5,7 @@ import {
   formatMoney,
   formatRecentDate,
 } from "@waitron/shared";
-import type { TransactionRow } from "../api/find-bill-types.js";
+import type { SalePlace, TransactionRow } from "../api/find-bill-types.js";
 import { clockTime, currentLocale, fill, t } from "../i18n/t.js";
 import type { StringKey } from "../i18n/strings.js";
 import "@waitron/ui/src/components/wt-icon.js";
@@ -25,13 +25,14 @@ function rowTime(issuedAt: string, timeZone: string): string {
   return formatRecentDate(day, locale, { now, timeZone });
 }
 
-function place(row: TransactionRow): string {
+/** Where a sale was, as the list of sales names it; null when it names nowhere. */
+export function placeName(row: SalePlace): string | null {
   if (row.tableName) return row.tableName;
   if (row.orderNumber !== null)
     return [row.zoneName, fill(label("order_number"), { number: String(row.orderNumber) })]
       .filter(Boolean)
       .join(" · ");
-  return row.customerName ?? "—";
+  return row.customerName;
 }
 
 function wayIcon(row: TransactionRow): string | null {
@@ -81,7 +82,7 @@ export function findBillRow(
   row: TransactionRow,
   options: { timeZone: string; disabled: boolean; open: () => void },
 ) {
-  const where = place(row);
+  const where = placeName(row) ?? "—";
   const iconName = wayIcon(row);
   const icon = iconName
     ? html`<wt-icon name=${iconName} size="lg" aria-hidden="true"></wt-icon>`

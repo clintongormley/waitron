@@ -17,7 +17,7 @@ import type {
 import type {
   InvoiceCorrectionCashRequest,
   InvoiceCorrectionCashGiven,
-  OpenInvoiceCorrection,
+  RefundsUnderWay,
   InvoiceCorrectionView,
   InvoiceCorrectionFileRequest,
 } from "./invoice-correction-types.js";
@@ -189,14 +189,8 @@ export class FindBillApi extends DrawerApi {
       request,
     );
   }
-  async listInvoiceCorrections(options: ReadOptions = {}): Promise<OpenInvoiceCorrection[]> {
-    const { corrections } = await this.#request<{ corrections: OpenInvoiceCorrection[] }>(
-      "/api/invoice-corrections",
-      "GET",
-      undefined,
-      options.signal,
-    );
-    return corrections;
+  listInvoiceCorrections(options: ReadOptions = {}): Promise<RefundsUnderWay> {
+    return this.#request("/api/invoice-corrections", "GET", undefined, options.signal);
   }
   getInvoiceCorrection(
     correctionId: string,

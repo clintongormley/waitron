@@ -1,4 +1,4 @@
-import { and, asc, eq, sql } from "drizzle-orm";
+import { and, asc, eq, notExists, sql } from "drizzle-orm";
 import { findAdjustmentReason } from "@waitron/adjustments";
 import {
   formatInvoiceNumber,
@@ -13,9 +13,11 @@ import {
 import {
   billAdvances,
   billPayments,
+  invoiceCorrectionRefunds,
   invoiceCorrections,
   invoiceSeries,
   readLiveSeriesIdTx,
+  refunds,
   sales,
   saleSettlements,
   type InvoiceCorrectionAllocation,
@@ -76,7 +78,8 @@ import { canonicaliseUuid } from "./till-session.js";
 import { readTransactionReceipt } from "./transaction-receipt.js";
 import type { DeviceRequestConfig } from "./trading-context.js";
 import type { OrderZoneCondition } from "./zone-access.js";
-import { saleScopeInZones } from "./find-bill-transactions.js";
+import { readSalePlaces, saleScopeInZones } from "./find-bill-transactions.js";
+import type { SalePlace } from "./find-bill-types.js";
 import { refundableAdvanceNumbersTakenOffBy, refuseTakenOffAdvance } from "./advance-taken-off.js";
 import { issueHeldBill } from "./bill-payment-settlement.js";
 import "./errors.js";
@@ -458,13 +461,13 @@ function summaryFrom(row: InvoiceCorrectionRow, { refunds, money }: CorrectionLe
 }
 
 /** The open corrections whose invoice `inZones` admits ({@link saleScopeInZones}), oldest first,
- * each without `fileNow` and with the number of the invoice it corrects: one read of the
- * corrections, then one read of their refunds per `SQL_VARIABLE_LIMIT` corrections, none when no
- * correction is open. */
+ * each without `fileNow`, with the number and place of the invoice it corrects: one read of the
+ * corrections, then one read of their refunds per `SQL_VARIABLE_LIMIT` corrections and one of
+ * their places, none when no correction is open. */
 export async function listOpenInvoiceCorrections(
   tx: Transaction,
   inZones?: OrderZoneCondition,
-): Promise<(Omit<InvoiceCorrectionView, "fileNow"> & { invoiceNumber: string })[]> {
+): Promise<(Omit<InvoiceCorrectionView, "fileNow"> & { invoiceNumber: string } & SalePlace)[]> {
   const rows = await tx
     .select({ row: invoiceCorrections, code: invoiceSeries.code, number: sales.invoiceNumber })
     .from(invoiceCorrections)
@@ -483,9 +486,64 @@ export async function listOpenInvoiceCorrections(
     tx,
     rows.map(({ row }) => row.id),
   );
+  const places = await readSalePlaces(
+    tx,
+    rows.map(({ row }) => row.originalSaleId),
+  );
   return rows.map(({ row, code, number }) => ({
     ...summaryFrom(row, legs.get(row.id)!).view,
     invoiceNumber: formatInvoiceNumber(code, number),
+    ...placeOrNone(places.get(row.originalSaleId)),
+  }));
+}
+
+const placeOrNone = (place: SalePlace | undefined): SalePlace =>
+  place ?? { tableName: null, orderNumber: null, zoneName: null, customerName: null };
+
+/** The connected card refunds of an invoice `inZones` admits still waiting on the card company,
+ * sent or not, that no open correction lists as its leg, with the invoice's number and place;
+ * oldest first. */
+export async function listWaitingCardRefunds(
+  tx: Transaction,
+  inZones?: OrderZoneCondition,
+): Promise<(TenderRefundView & { invoiceNumber: string } & SalePlace)[]> {
+  const rows = await tx
+    .select({ row: refunds, sale: sales.id, code: invoiceSeries.code, number: sales.invoiceNumber })
+    .from(refunds)
+    .innerJoin(sales, eq(sales.id, refunds.saleId))
+    .innerJoin(invoiceSeries, eq(invoiceSeries.id, sales.seriesId))
+    .where(
+      and(
+        eq(refunds.state, "pending"),
+        eq(refunds.method, "card"),
+        eq(refunds.manual, false),
+        notExists(
+          tx
+            .select({ one: sql`1` })
+            .from(invoiceCorrectionRefunds)
+            .innerJoin(
+              invoiceCorrections,
+              eq(invoiceCorrections.id, invoiceCorrectionRefunds.invoiceCorrectionId),
+            )
+            .where(
+              and(
+                eq(invoiceCorrectionRefunds.tenderRefundId, refunds.id),
+                eq(invoiceCorrections.state, "open"),
+              ),
+            ),
+        ),
+        inZones === undefined ? sql`1` : saleScopeInZones(sql`${refunds.saleId}`, inZones),
+      ),
+    )
+    .orderBy(asc(refunds.createdAt), asc(refunds.id));
+  const places = await readSalePlaces(
+    tx,
+    rows.map(({ sale }) => sale),
+  );
+  return rows.map(({ row, sale, code, number }) => ({
+    ...toTenderRefundView(row),
+    invoiceNumber: formatInvoiceNumber(code, number),
+    ...placeOrNone(places.get(sale)),
   }));
 }
 

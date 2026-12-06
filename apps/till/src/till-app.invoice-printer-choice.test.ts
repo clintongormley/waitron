@@ -202,7 +202,7 @@ async function findFullInvoice(
     getTill: vi.fn().mockResolvedValue({ ...till, deviceId: "dev-1" }),
     readLiveEvents: liveReadFixture().read,
     findBillOptions: vi.fn().mockResolvedValue(billOptions),
-    listInvoiceCorrections: vi.fn().mockResolvedValue([]),
+    listInvoiceCorrections: vi.fn().mockResolvedValue({ corrections: [], waitingRefunds: [] }),
     listBills: vi.fn().mockResolvedValue(listPage([bill])),
     listTransactions: vi.fn().mockResolvedValue(listPage([])),
     getFindBill: vi.fn().mockResolvedValue(bill),
@@ -864,7 +864,7 @@ it("Back to Find a bill leaves a pending device save without changing the return
   const { el, api } = await sold({
     setDeviceEquipment: vi.fn().mockReturnValue(saving.promise),
     findBillOptions: vi.fn().mockResolvedValue(billOptions),
-    listInvoiceCorrections: vi.fn().mockResolvedValue([]),
+    listInvoiceCorrections: vi.fn().mockResolvedValue({ corrections: [], waitingRefunds: [] }),
     listBills: vi.fn().mockResolvedValue(listPage([])),
     listTransactions: vi.fn().mockResolvedValue(listPage([])),
     getTransactionReceipt: vi.fn().mockResolvedValue({ ...invoiceOf("12.00"), invoiceType: "F1" }),

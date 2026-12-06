@@ -307,7 +307,8 @@ de hoy. Para una anterior, abre el botón debajo de la búsqueda. Elige **Cualqu
 al lado muestran las ventas de una persona o de un tipo, como
 las devoluciones. Encima de las ventas, una franja cuenta las cuentas de clientes que se fueron sin
 pagar y los pedidos de mostrador aún sin terminar: tócala y elige uno para abrirlo. Las devoluciones
-aún sin terminar están en una franja propia encima de ella: tócala y elige una para continuar.
+aún sin terminar, y las devoluciones a tarjeta que aún esperan a la compañía de la tarjeta, están en
+una franja propia encima de ella, de la más antigua a la más reciente, sean del día que sean: tócala y elige una para continuar.
 
 En un dispositivo de mano, toca un acceso directo junto a **Más** para abrir esa mesa. Usa
 la flecha de retroceso en el pedido de la mesa para volver a **Buscar cuenta**.
@@ -613,6 +614,9 @@ en **Buscar cuenta** y busca allí el ticket. Si no está, la devolución espera
 - **Parar aquí**, que aparece en su lugar mientras queda dinero, se queda con lo ya devuelto y
   no devuelve más.
 - **Anular esta devolución** termina una que no ha devuelto nada.
+
+Una devolución a tarjeta que aún espera a la compañía de la tarjeta abre en su lugar la ventana
+**Devolución** del ticket: elige allí **Comprobar de nuevo**.
 
 ## Devolver una tarjeta en un datáfono aparte {#separate-terminal}
 

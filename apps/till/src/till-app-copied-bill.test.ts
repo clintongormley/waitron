@@ -279,7 +279,7 @@ it("asks when Find bill's Pay is refused for an unanswered copied bill, reading 
     collectOrder,
     retrieveWorkingOrder,
     findBillOptions: vi.fn().mockResolvedValue(billOptions),
-    listInvoiceCorrections: vi.fn().mockResolvedValue([]),
+    listInvoiceCorrections: vi.fn().mockResolvedValue({ corrections: [], waitingRefunds: [] }),
     listBills: vi.fn().mockResolvedValue(listPage([selected])),
     getFindBill: vi.fn().mockResolvedValue(selected),
     getTill: vi.fn().mockResolvedValue({ ...till }),

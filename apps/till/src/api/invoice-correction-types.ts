@@ -1,3 +1,4 @@
+import type { SalePlace } from "./find-bill-types.js";
 import type { SentCorrective } from "./give-back-types.js";
 import type { TenderRefundView } from "./tender-refund-types.js";
 
@@ -39,10 +40,20 @@ export interface InvoiceCorrectionView {
     | null;
 }
 
-/** A correction under way, as Find bill lists it, with the number of the invoice it corrects. */
+/** A correction under way, as Find bill lists it, with the number and place of the invoice it
+ * corrects. */
 export type OpenInvoiceCorrection = Omit<InvoiceCorrectionView, "fileNow"> & {
   invoiceNumber: string;
-};
+} & SalePlace;
+
+/** A card refund still waiting on the card company that no open correction lists, as Find bill
+ * lists it. */
+export type WaitingCardRefund = TenderRefundView & { invoiceNumber: string } & SalePlace;
+
+export interface RefundsUnderWay {
+  corrections: OpenInvoiceCorrection[];
+  waitingRefunds: WaitingCardRefund[];
+}
 
 export interface InvoiceCorrectionCashGiven {
   correction: InvoiceCorrectionView;

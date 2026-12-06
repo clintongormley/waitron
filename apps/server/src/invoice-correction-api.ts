@@ -15,6 +15,7 @@ import {
   expectedSplitOf,
   fileInvoiceCorrectionNow,
   listOpenInvoiceCorrections,
+  listWaitingCardRefunds,
   readInvoiceCorrection,
   type InvoiceCorrectionEndDeps,
   type InvoiceCorrectionView,
@@ -178,13 +179,14 @@ export function mountInvoiceCorrectionApi(
   app.get("/api/invoice-corrections", (c) =>
     run(c, log, async () => {
       const session = await requireSession(deps, c, { passive: true });
-      const corrections = await withTransaction(deps.db, async (tx) =>
-        listOpenInvoiceCorrections(
-          tx,
-          await orderZoneCondition(tx, session.device.deviceProfileId),
-        ),
-      );
-      return c.json({ corrections });
+      const answer = await withTransaction(deps.db, async (tx) => {
+        const inZones = await orderZoneCondition(tx, session.device.deviceProfileId);
+        return {
+          corrections: await listOpenInvoiceCorrections(tx, inZones),
+          waitingRefunds: await listWaitingCardRefunds(tx, inZones),
+        };
+      });
+      return c.json(answer);
     }),
   );
   app.get("/api/invoice-corrections/:id", (c) =>

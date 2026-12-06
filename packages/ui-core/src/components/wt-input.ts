@@ -130,6 +130,10 @@ export class WtInput extends LitElement {
         font-size: max(var(--wt-search-min-text-size), var(--wt-text-control-font-size));
       }
 
+      .field[data-search] .field-control::placeholder {
+        font-size: var(--wt-search-hint-font-size);
+      }
+
       :host([variant="outlined"])
         .field[data-search]:not(:focus-within, [data-invalid], [data-disabled]) {
         border-color: var(--wt-color-field-line);

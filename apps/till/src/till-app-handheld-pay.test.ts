@@ -6353,7 +6353,7 @@ describe("the document choice on a handheld", () => {
     });
     const { el } = await threeShares(receipt, {
       findBillOptions: vi.fn().mockResolvedValue(billOptions),
-      listInvoiceCorrections: vi.fn().mockResolvedValue([]),
+      listInvoiceCorrections: vi.fn().mockResolvedValue({ corrections: [], waitingRefunds: [] }),
       listBills: vi.fn().mockResolvedValue(listPage([])),
       listTransactions: vi.fn().mockResolvedValue(listPage([row])),
       getTransactionReceipt: vi.fn().mockResolvedValue(receipt),
@@ -6870,7 +6870,7 @@ describe("the document choice on a handheld", () => {
         getPartyBills,
         getTablesState: vi.fn().mockResolvedValue([heldTable({ billCount: 2 })]),
         findBillOptions: vi.fn().mockResolvedValue(billOptions),
-        listInvoiceCorrections: vi.fn().mockResolvedValue([]),
+        listInvoiceCorrections: vi.fn().mockResolvedValue({ corrections: [], waitingRefunds: [] }),
         listBills: vi.fn().mockResolvedValue(listPage([counter])),
         getFindBill: vi.fn().mockResolvedValue(counter),
         retrieveWorkingOrder: vi.fn().mockResolvedValue({
@@ -9313,7 +9313,7 @@ describe("collecting a presented counter bill directly from Find a bill", () => 
     const { el } = await mountApp({
       ...device,
       findBillOptions: vi.fn().mockResolvedValue(billOptions),
-      listInvoiceCorrections: vi.fn().mockResolvedValue([]),
+      listInvoiceCorrections: vi.fn().mockResolvedValue({ corrections: [], waitingRefunds: [] }),
       listBills: vi.fn().mockResolvedValue(listPage([row])),
       getFindBill: vi.fn().mockResolvedValue(row),
       retrievePlacedOrder: vi.fn().mockRejectedValue({ code: "working_order.not_found" }),
@@ -9392,11 +9392,11 @@ describe("collecting a presented counter bill directly from Find a bill", () => 
     ...devices,
     ["a till with counter zones whose starting zone is a table zone", tableStartTill],
     ["a till with counter zones", {}],
-  ] as const)("on %s, Find a bill's back button names where it goes", async (name, device) => {
+  ] as const)("on %s, Find a bill's Back goes home", async (name, device) => {
     const { el } = await mountApp({
       ...device,
       findBillOptions: vi.fn().mockResolvedValue(billOptions),
-      listInvoiceCorrections: vi.fn().mockResolvedValue([]),
+      listInvoiceCorrections: vi.fn().mockResolvedValue({ corrections: [], waitingRefunds: [] }),
       listBills: vi.fn().mockResolvedValue(listPage([])),
     });
     await flush(el);
@@ -9416,7 +9416,7 @@ describe("collecting a presented counter bill directly from Find a bill", () => 
       .shadowRoot!.querySelector("wt-top-bar")!
       .shadowRoot!.querySelector<HTMLElement>("wt-button")!;
     const toCounter = name === "a till with counter zones";
-    expect(text(back)).toBe(toCounter ? "Back to counter" : "Back");
+    expect(text(back)).toBe("Back");
     back.click();
     await flush(el);
     expect(app.drill).toBeUndefined();
@@ -9624,7 +9624,7 @@ describe("a parked counter bill from Find a bill", () => {
     const { el } = await mountApp({
       ...device,
       findBillOptions: vi.fn().mockResolvedValue(billOptions),
-      listInvoiceCorrections: vi.fn().mockResolvedValue([]),
+      listInvoiceCorrections: vi.fn().mockResolvedValue({ corrections: [], waitingRefunds: [] }),
       listBills: vi.fn().mockResolvedValue(listPage([row])),
       getFindBill: vi.fn().mockResolvedValue(row),
       retrieveWorkingOrder: vi.fn().mockResolvedValue({

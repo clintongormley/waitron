@@ -5063,9 +5063,7 @@ describe("till-app: service cancellation consent", () => {
       emit(shell(el), "find-bill");
       const findBill = () => el.shadowRoot!.querySelector("till-find-bill-screen");
       await expect.poll(findBill).not.toBeNull();
-      emit(findBill()!, "find-correction-open", {
-        correction: { id: "correction-1", saleId: "own-sale" },
-      });
+      emit(findBill()!, "find-refund-open", { saleId: "own-sale" });
       await flush(el);
       const giving = () => el.shadowRoot!.querySelector("till-give-back-dialog");
       await expect.poll(() => giving()).not.toBeNull();
@@ -5098,9 +5096,7 @@ describe("till-app: service cancellation consent", () => {
         emit(shell(el), "find-bill");
         const findBill = () => el.shadowRoot!.querySelector("till-find-bill-screen");
         await expect.poll(findBill).not.toBeNull();
-        emit(findBill()!, "find-correction-open", {
-          correction: { id: "correction-1", saleId: "own-sale" },
-        });
+        emit(findBill()!, "find-refund-open", { saleId: "own-sale" });
         await flush(el);
         const giving = () => el.shadowRoot!.querySelector("till-give-back-dialog");
         await expect.poll(() => giving()).not.toBeNull();

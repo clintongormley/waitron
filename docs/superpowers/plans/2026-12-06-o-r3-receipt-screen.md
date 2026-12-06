@@ -158,6 +158,10 @@ opens its sale's refund screen. **Re-estimated:** about 100 production lines (re
 types 15, strip rows and strings 50) and 220 of tests. Full wave (a zone-scoped read), two Codex
 run-it reviews.
 
+Added 2026-12-06, after lane P's design review (watcher, 09:41 and 09:46): the strip's list is one
+list, oldest first; both reads also carry each sale's place (`readSalePlaces`), which the strip's
+second line names for the list's first row. See PR #5337.
+
 ## Questions
 
 1. Print again's printer: **for that print only** (recommended: a guest's copy on another printer

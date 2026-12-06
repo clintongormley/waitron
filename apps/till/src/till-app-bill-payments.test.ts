@@ -2032,7 +2032,7 @@ describe("till-app: a bill payment's refusals and retries", () => {
         getTablesState: vi.fn().mockResolvedValue([{ ...heldTable(), zonePolicy: {} }]),
         ...(status === "open" ? { recordSale: send } : { collectOrder: send }),
         findBillOptions: vi.fn().mockResolvedValue(billOptions),
-        listInvoiceCorrections: vi.fn().mockResolvedValue([]),
+        listInvoiceCorrections: vi.fn().mockResolvedValue({ corrections: [], waitingRefunds: [] }),
         listBills: vi.fn().mockResolvedValue(listPage([selected])),
         getFindBill: vi.fn().mockResolvedValue(selected),
       });
@@ -2101,7 +2101,7 @@ describe("till-app: a bill payment's refusals and retries", () => {
         getPartyBills: bills,
         collectOrder: send,
         findBillOptions: vi.fn().mockResolvedValue(billOptions),
-        listInvoiceCorrections: vi.fn().mockResolvedValue([]),
+        listInvoiceCorrections: vi.fn().mockResolvedValue({ corrections: [], waitingRefunds: [] }),
         listBills: vi.fn().mockResolvedValue(listPage([selected])),
         getFindBill: vi.fn().mockResolvedValue(selected),
         getTill: vi.fn().mockResolvedValue({ ...till }),
@@ -4629,7 +4629,7 @@ describe("till-app: Find bill collects the rest of a printed bill", () => {
       getTill: vi.fn().mockResolvedValue({ ...till }),
       getTablesState: vi.fn().mockResolvedValue([{ ...heldTable(), zonePolicy: {} }]),
       findBillOptions: vi.fn().mockResolvedValue(billOptions),
-      listInvoiceCorrections: vi.fn().mockResolvedValue([]),
+      listInvoiceCorrections: vi.fn().mockResolvedValue({ corrections: [], waitingRefunds: [] }),
       listBills: vi.fn().mockResolvedValue(listPage([selected])),
       getFindBill: vi.fn().mockResolvedValue(selected),
       ...overrides,
@@ -5369,7 +5369,7 @@ describe("till-app: a partly paid order at the counter", () => {
     const el = await retrieved({
       findBillOptions: vi.fn().mockResolvedValue(billOptions),
       listBills: vi.fn().mockResolvedValue(listPage([row])),
-      listInvoiceCorrections: vi.fn().mockResolvedValue([]),
+      listInvoiceCorrections: vi.fn().mockResolvedValue({ corrections: [], waitingRefunds: [] }),
       getFindBill: vi.fn().mockResolvedValue(row),
       ...overrides,
     });

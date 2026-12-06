@@ -7669,7 +7669,7 @@ it.each(retirementActionLooks)(
       const client = stubApi({
         getTill: vi.fn().mockResolvedValue({ ...till, locale }),
         findBillOptions: vi.fn().mockResolvedValue(billOptions),
-        listInvoiceCorrections: vi.fn().mockResolvedValue([]),
+        listInvoiceCorrections: vi.fn().mockResolvedValue({ corrections: [], waitingRefunds: [] }),
         listBills: vi.fn().mockResolvedValue(listPage()),
         listTransactions: vi
           .fn()
