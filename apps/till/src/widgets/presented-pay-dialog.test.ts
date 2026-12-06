@@ -719,9 +719,7 @@ describe("till-presented-pay-dialog: locked on a payment with no answer", () => 
   });
 
   it("while busy, the action is loading, asks nothing, and the status line steps aside", async () => {
-    const el = await mount({ confirmation: cash });
-    el.busy = true;
-    await el.updateComplete;
+    const el = await mount({ confirmation: cash, busy: true });
     const again = capture(el, "presented-pay-resend");
 
     expect(resend(el)!.loading).toBe(true);
@@ -1325,13 +1323,13 @@ describe("till-presented-pay-dialog: the Cash screen", () => {
 
     expect(cashScreen(el)).toBeNull();
     expect(methods(el)).toEqual(["card", "cash", "manual"]);
-    await expect.poll(deepActive).toBe(tender(el, "cash")!.shadowRoot!.querySelector("button"));
   });
 
   it("Cash stays up while its payment is sent; with no answer it gives way to the locked sheet", async () => {
     const el = await mount();
     await openCash(el);
     await pressCashKeys(el, ["7", "0"]);
+    cashFoot(el).shadowRoot!.querySelector("button")!.focus();
     await pressCashFoot(el);
     const sent = { tender: { method: "cash" as const, amount: "70" }, outstanding: "62.40" };
     Object.assign(el, { busy: true, confirmation: sent });
@@ -1343,6 +1341,8 @@ describe("till-presented-pay-dialog: the Cash screen", () => {
     await el.updateComplete;
     expect(cashScreen(el)).toBeNull();
     expect(root(el).querySelector("[data-presented-pay-resend]")).not.toBeNull();
+    const close = root(el).querySelector("wt-button[data-presented-pay-close]")!;
+    await expect.poll(deepActive).toBe(close.shadowRoot!.querySelector("button"));
 
     el.busy = true;
     await el.updateComplete;

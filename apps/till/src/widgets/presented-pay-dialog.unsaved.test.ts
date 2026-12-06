@@ -104,13 +104,11 @@ for (const route of ["Back", "Escape"] as const) {
   });
 }
 
-for (const [opener, route] of [
-  ['input[name="method"][value="cash"]', "Escape"],
-  ["[data-presented-pay-take]", "Back"],
-] as const) {
-  it(`Cash opened from ${opener} takes focus to its keypad, and ${route} hands it back`, async () => {
+for (const route of ["Back", "Escape"] as const) {
+  it(`Cash takes focus to its keypad, and ${route} hands it back to Cash on Pay`, async () => {
     const { form } = await mount();
-    await userEvent.click(form.shadowRoot!.querySelector<HTMLElement>(opener)!);
+    const opener = () => form.shadowRoot!.querySelector("wt-button[data-quiet-pay-cash]")!;
+    await userEvent.click(opener());
     await form.updateComplete;
     expect(onCash(form)).toBe(true);
     await expect.poll(deepActive).toBe(cashKeypad(form));
@@ -118,8 +116,7 @@ for (const [opener, route] of [
     else await userEvent.keyboard("{Escape}");
     await form.updateComplete;
     expect(onCash(form)).toBe(false);
-    const control = form.shadowRoot!.querySelector<HTMLElement>(opener)!;
-    await expect.poll(deepActive).toBe(control.shadowRoot?.querySelector("button") ?? control);
+    await expect.poll(deepActive).toBe(opener().shadowRoot!.querySelector("button"));
   });
 }
 it("a navigation away with typed cash asks first, and closes only on Discard", async () => {

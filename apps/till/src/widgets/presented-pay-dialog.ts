@@ -47,6 +47,7 @@ import type { PayNotice } from "./pay-equipment.js";
 import type { RetainedTender } from "./tender-pay.js";
 import { trackDialog } from "./track-dialog.js";
 import { UnansweredSend } from "./unanswered-send.js";
+import { focusIn } from "./focus-in.js";
 import { refusalText, type PayRefusal } from "./pay-refusal.js";
 import { currentLocale, t } from "../i18n/t.js";
 import type { DeviceEquipment, EquipmentRole } from "../api/device-session-api.js";
@@ -288,11 +289,18 @@ export class TillPresentedPayDialog extends LitElement {
       this.outside = {};
       this.#rowWanted = false;
     }
+    const tenderFormOpen = this.#cash.shown || this.manualOpen;
+    const wasUnanswered = this.#unanswered.shown;
+    const unanswered = this.#unanswered.update(
+      this.busy && tenderFormOpen,
+      this.confirmation !== undefined,
+    );
     if (this.#cash.shown && !this.busy && !this.takesCash) this.#cash.close();
     if (this.manualOpen && !this.busy && !this.takesManualCard) this.#leaveManual();
-    this.#unanswered.update(this.busy, this.confirmation !== undefined);
     this.#cash.afterSend(this.busy, this.confirmation !== undefined);
-    if (this.#unanswered.shown && this.manualOpen) this.#leaveManual();
+    if (unanswered && this.manualOpen) this.#leaveManual();
+    if (unanswered && !wasUnanswered && tenderFormOpen)
+      void focusIn(this, "[data-presented-pay-close]");
     if (changed.has("refusal")) this.shownRefusal = this.refusal;
     if (!this.busy && !this.#cash.shown && !this.manualOpen && this.confirmation === undefined) {
       const wanted = this.open && !this.autoPicking && payNeedsReader(this);
