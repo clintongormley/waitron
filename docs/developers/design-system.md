@@ -7587,6 +7587,9 @@ Back returns you to the bill or order.
 Cancel and Escape return to the same list. Back with an edited amount asks whether to keep editing.
 Back waits while the box records the refund. A completed refund updates the list. Back closes the
 list and returns to the bill or order while it is still open.
+When **Give back** opens Refund directly, it adds `/payment/refund` over the bill or Counter order.
+Back, Cancel and Escape return you to that order. Back asks whether to keep an edited amount and
+waits while the box records the refund.
 **View acknowledgment** adds `/payment/refund-acknowledgment` from that list, Pay, a guest's share, dish
 review, the second-card question, **Paid** after a guest's share, **Take the next**, or a Cash
 or Other card machine confirmation with its own address, once the box has sent the acknowledgment.

@@ -84,8 +84,21 @@ export async function focusAfterRefundView(
   host: LitElement,
   action: "refund" | "refund-ack",
   id: string,
+  direct?: "table" | "counter",
 ): Promise<void> {
   await host.updateComplete;
+  if (direct !== undefined) {
+    const order = host.renderRoot.querySelector(
+      direct === "table" ? "till-table-order-screen" : "till-counter-screen",
+    );
+    await order?.updateComplete;
+    const root = order?.shadowRoot;
+    const target =
+      root?.querySelector<HTMLElement>("[data-give-back]") ??
+      root?.querySelector<HTMLElement>("[data-view-payments]");
+    target?.focus();
+    return;
+  }
   const dialog = host.renderRoot.querySelector("till-bill-pay-dialog");
   await dialog?.updateComplete;
   const root = dialog?.shadowRoot;

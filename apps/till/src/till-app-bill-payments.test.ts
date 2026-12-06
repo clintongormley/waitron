@@ -4947,6 +4947,13 @@ describe("till-app: a change refused on a bill that holds money", () => {
     expectReadAgain({ bills: reads.bills, balance: reads.balance });
     expect(tableOrder(el).orderId).toBe("wo-4");
 
+    const orderPath = location.pathname;
+    const push = vi.spyOn(history, "pushState");
+    const replace = vi.spyOn(history, "replaceState");
+    onTestFinished(() => {
+      push.mockRestore();
+      replace.mockRestore();
+    });
     refund.click();
     await flush(el);
 
@@ -4962,6 +4969,11 @@ describe("till-app: a change refused on a bill that holds money", () => {
         'wt-price-input[name="amount"]',
       )!.value,
     ).toBe("20.00");
+    await userEvent.click(giving.shadowRoot!.querySelector("[data-refund-close]")!);
+    await expect.poll(() => el.shadowRoot!.querySelector("till-bill-refund-dialog")).toBeNull();
+    expect(location.pathname).toBe(orderPath);
+    expect(push).not.toHaveBeenCalled();
+    expect(replace).not.toHaveBeenCalled();
   });
 
   it("keeps the disk warning above a refund opened after reading another bill", async () => {
