@@ -13,7 +13,7 @@ import type { RefundableTender } from "../api/tender-refund-types.js";
 import type { BuiltInScreen } from "../built-in-screens.js";
 import type { GiveBackFill } from "../widgets/give-back-dialog.js";
 import type { AdjustKind, AdjustmentChoice, AdjustTarget } from "../widgets/adjustment-dialog.js";
-import type { CancelItemChoice } from "../widgets/cancel-item-dialog.js";
+import type { CancelItemChoice } from "./cancel-answers.js";
 import type { ApproverRefusal } from "../widgets/supervisor-override-dialog.js";
 import type { DepartingBill } from "../widgets/unpaid-departure-dialog.js";
 import type { DialogRefusal } from "./bill-payment.js";

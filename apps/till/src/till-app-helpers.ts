@@ -17,7 +17,8 @@ import type { BillEditConflict } from "./state/bill-edit-conflicts.js";
 import type { CancellingItem } from "./state/bill-windows.js";
 import { TABLE_REQUEST_LIMIT_MS, limited } from "./state/draft-sync.js";
 import type { WorkingOrderStore } from "./state/working-order.js";
-import { cancelRefundOf, type CancelItemChoice } from "./widgets/cancel-item-dialog.js";
+import { cancelRefundOf, type CancelItemChoice } from "./state/cancel-answers.js";
+import "./widgets/cancel-item-dialog.js";
 import { trimQuantity } from "./widgets/dish-format.js";
 import type { GiveBackFill } from "./widgets/give-back-dialog.js";
 

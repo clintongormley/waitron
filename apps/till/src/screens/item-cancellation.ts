@@ -21,7 +21,7 @@ import type { Reread, Screen, SettlementDocument } from "../state/till-app-types
 import type { WorkingOrderStore } from "../state/working-order.js";
 import { cancelRefundFill, REASON_REFUSALS } from "../till-app-helpers.js";
 import { refusalField } from "../widgets/adjustment-dialog.js";
-import type { CancelItemChoice } from "../widgets/cancel-item-dialog.js";
+import type { CancelItemChoice } from "../state/cancel-answers.js";
 import type { GiveBackFill } from "../widgets/give-back-draft.js";
 import { approverRefusal } from "../widgets/supervisor-override-dialog.js";
 

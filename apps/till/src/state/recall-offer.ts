@@ -19,15 +19,11 @@ export function recallOffer(
   setMenuDishes: ReadonlyMap<string, unknown>,
 ): RecallStep | undefined {
   const parts = [...row.dishes, ...row.extras];
-  const discounted = new Set(
-    (bill?.discounts ?? []).flatMap(({ target }) =>
-      target.kind === "bill" || target.lineId === null ? [] : [target.lineId],
-    ),
-  );
+  const discounted = discountedLineIds(bill?.discounts ?? []);
   const zero = decimal("0");
   if (
     bill?.holdsMoney === true ||
-    row.dishes.some(({ id }) => setMenuDishes.has(id)) ||
+    inSetMenu(row.dishes, setMenuDishes) ||
     parts.some(
       (part) =>
         part.custom === true ||
@@ -39,4 +35,22 @@ export function recallOffer(
     return undefined;
   if (parts.some(isStarted)) return "started";
   return row.held ? "recall" : "ask";
+}
+
+/** The lines a held discount names; a whole-bill one names none. */
+export function discountedLineIds(
+  discounts: readonly Pick<PendingDiscountView, "target">[],
+): Set<string> {
+  return new Set(
+    discounts.flatMap(({ target }) =>
+      target.kind === "bill" || target.lineId === null ? [] : [target.lineId],
+    ),
+  );
+}
+
+export function inSetMenu(
+  dishes: readonly { id: string }[],
+  setMenuDishes: ReadonlyMap<string, unknown>,
+): boolean {
+  return dishes.some(({ id }) => setMenuDishes.has(id));
 }

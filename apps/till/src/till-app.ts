@@ -284,7 +284,7 @@ import {
   type OverrideConfirmDetail,
 } from "./widgets/supervisor-override-dialog.js";
 import "./widgets/adjustment-dialog.js";
-import type { CancelItemChoice } from "./widgets/cancel-item-dialog.js";
+import type { CancelItemChoice } from "./state/cancel-answers.js";
 import "./widgets/finish-table-dialog.js";
 import { FinishTable } from "./screens/finish-table.js";
 import { CancelCredit, type CancelCreditHost } from "./screens/cancel-credit.js";
