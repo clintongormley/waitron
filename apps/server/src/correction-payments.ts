@@ -1,24 +1,25 @@
-import { and, asc, eq, inArray, isNotNull } from "drizzle-orm";
-import { alias } from "drizzle-orm/sqlite-core";
-import type { CorrectionSelection } from "@waitron/core";
+import { and, asc, eq, inArray, isNotNull, sql } from "drizzle-orm";
+import { correctionTargetFor, earlierCorrectionsOf, type CorrectionSelection } from "@waitron/core";
 import {
+  correctivesOf,
+  invoiceCorrections,
   saleLines,
   sales,
   saleSettlements,
   type InvoiceCorrectionAllocation,
   type Transaction,
 } from "@waitron/db";
-import { decimal, decimalToCents } from "@waitron/shared";
+import { decimal, decimalToCents, saleId as brandSaleId } from "@waitron/shared";
 import { advancesTakenOff } from "./advance-taken-off.js";
+import { correctionOpenedOn } from "./correction-opened-on.js";
 import { correctionSelection } from "./invoice-correction-legs.js";
 import { readRefundableTenders } from "./tender-refund-balance.js";
 import type { RefundableTender } from "./tender-refund-types.js";
 
-const reversals = alias(saleLines, "reversals");
-
 /** A sale whose payments a correction pays from. `standing`, on an advance the invoice took off,
- * says its deduction line there is reversed by no corrective, so the advance is not yet backed
- * out. */
+ * says the invoice a correction is filed against (`correctionTargetFor`) holds a deduction line
+ * for it that none of that invoice's correctives reverses, as core reads them
+ * (`earlierCorrectionsOf`), so it is not yet backed out. */
 export interface PaymentSale {
   saleId: string;
   advance?: { standing: boolean };
@@ -39,41 +40,41 @@ export async function correctionPaymentSales(
     .from(saleSettlements)
     .where(eq(saleSettlements.saleId, saleId));
   if (settled === undefined) return own;
-  const deductions = await tx
+  const deductions = await deductionLinesOf(tx, saleId);
+  if (deductions.length === 0) return own;
+  const target = await correctionTargetFor(tx, brandSaleId(saleId));
+  const reversed = new Set(
+    (await earlierCorrectionsOf(tx, target)).lines.map((line) => line.correctsLineId),
+  );
+  const standing = new Set(
+    (target === saleId ? deductions : await deductionLinesOf(tx, target))
+      .filter((line) => !reversed.has(line.id))
+      .map((line) => line.advanceId),
+  );
+  const takenOff = await advancesTakenOff(
+    tx,
+    deductions.map((line) => line.advanceId),
+  );
+  const advances: PaymentSale[] = [];
+  for (const { advanceId } of deductions) {
+    const by = takenOff.get(advanceId);
+    if (by?.saleId !== saleId && by?.reissuedAs !== saleId) continue;
+    if (advances.some((entry) => entry.saleId === advanceId)) continue;
+    advances.push({ saleId: advanceId, advance: { standing: standing.has(advanceId) } });
+  }
+  return [...own, ...advances];
+}
+
+async function deductionLinesOf(
+  tx: Transaction,
+  saleId: string,
+): Promise<{ id: string; advanceId: string }[]> {
+  const lines = await tx
     .select({ id: saleLines.id, advanceId: saleLines.deductsSaleId })
     .from(saleLines)
     .where(and(eq(saleLines.saleId, saleId), isNotNull(saleLines.deductsSaleId)))
     .orderBy(asc(saleLines.lineNo));
-  if (deductions.length === 0) return own;
-  const reversed = new Set(
-    (
-      await tx
-        .select({ id: reversals.correctsLineId })
-        .from(reversals)
-        .innerJoin(sales, eq(sales.id, reversals.saleId))
-        .where(
-          and(
-            inArray(
-              reversals.correctsLineId,
-              deductions.map((line) => line.id),
-            ),
-            isNotNull(sales.correctsSaleId),
-          ),
-        )
-    ).map((row) => row.id),
-  );
-  const takenOff = await advancesTakenOff(
-    tx,
-    deductions.map((line) => line.advanceId!),
-  );
-  const advances: PaymentSale[] = [];
-  for (const line of deductions) {
-    const by = takenOff.get(line.advanceId!);
-    if (by?.saleId !== saleId && by?.reissuedAs !== saleId) continue;
-    if (advances.some((entry) => entry.saleId === line.advanceId)) continue;
-    advances.push({ saleId: line.advanceId!, advance: { standing: !reversed.has(line.id) } });
-  }
-  return [...own, ...advances];
+  return lines.map((line) => ({ id: line.id, advanceId: line.advanceId! }));
 }
 
 /** The payments of each of {@link correctionPaymentSales}, in that order, each with its sale. */
@@ -90,7 +91,7 @@ export async function readCorrectionPayments(
 }
 
 /** The payment money still on the payments of `saleId` alone, tips aside, in cents. */
-export async function ownMoneyLeft(tx: Transaction, saleId: string): Promise<number> {
+export async function paymentMoneyLeft(tx: Transaction, saleId: string): Promise<number> {
   return (await readRefundableTenders(tx, saleId)).reduce(
     (sum, row) => sum + decimalToCents(decimal(row.appliedRemaining)),
     0,
@@ -101,23 +102,65 @@ export async function ownMoneyLeft(tx: Transaction, saleId: string): Promise<num
  * `selection` as core previews it for a correction of the invoice `saleId` whose refunds, given
  * back, pending or about to be made, are on the sales `refundSaleIds`: with `backOut` when those
  * include an advance not yet backed out, or, before any refund, when it asks more than the
- * invoice's own payments hold and an advance is not yet backed out.
+ * invoice's own payments hold and an advance is not yet backed out. `paying`, when given, is
+ * {@link correctionPaymentSales} as the caller read it in this transaction. A back-out throws
+ * while an advance it would back out has a corrective of its own or an open correction
+ * ({@link refuseCorrectedAdvances}).
  */
 export async function withBackOut(
   tx: Transaction,
   saleId: string,
   selection: CorrectionSelection,
   refundSaleIds: readonly string[],
+  paying?: readonly PaymentSale[],
 ): Promise<CorrectionSelection> {
-  const standing = (await correctionPaymentSales(tx, saleId))
+  const standing = (paying ?? (await correctionPaymentSales(tx, saleId)))
     .filter((sale) => sale.advance?.standing === true)
     .map((sale) => sale.saleId);
   if (standing.length === 0) return selection;
   const backOut =
     refundSaleIds.length > 0
       ? refundSaleIds.some((id) => standing.includes(id))
-      : decimalToCents(selection.gross) > (await ownMoneyLeft(tx, saleId));
-  return backOut ? { ...selection, backOut: true } : selection;
+      : decimalToCents(selection.gross) > (await paymentMoneyLeft(tx, saleId));
+  if (!backOut) return selection;
+  await refuseCorrectedAdvances(tx, standing);
+  return { ...selection, backOut: true };
+}
+
+/**
+ * Throws a plain error, answered as a failure with no known cause, when one of the advances
+ * `advanceIds` has a corrective of its own (`correctivesOf`) or an open correction: a back-out
+ * credits each to zero from its deduction line, so it would credit again what that corrective
+ * took.
+ */
+async function refuseCorrectedAdvances(
+  tx: Transaction,
+  advanceIds: readonly string[],
+): Promise<void> {
+  for (const advanceId of advanceIds) {
+    const [corrective] = await tx
+      .select({ id: sales.id })
+      .from(sales)
+      .where(correctivesOf(sql`${sales}`, sql`${advanceId}`))
+      .limit(1);
+    const [open] = await tx
+      .select({ id: invoiceCorrections.id })
+      .from(invoiceCorrections)
+      .where(
+        and(
+          eq(invoiceCorrections.state, "open"),
+          inArray(
+            invoiceCorrections.originalSaleId,
+            correctionOpenedOn(await correctionTargetFor(tx, brandSaleId(advanceId))),
+          ),
+        ),
+      )
+      .limit(1);
+    if (corrective !== undefined || open !== undefined)
+      throw new Error(
+        `advance ${advanceId} no longer stands at its deduction line, so it cannot be backed out`,
+      );
+  }
 }
 
 /** {@link withBackOut} of the selection of `correction` for `moneyBack` cents. */
@@ -130,11 +173,13 @@ export function correctionSelectionFor(
   },
   moneyBack: number,
   refundSaleIds: readonly string[],
+  paying?: readonly PaymentSale[],
 ): Promise<CorrectionSelection> {
   return withBackOut(
     tx,
     correction.originalSaleId,
     correctionSelection(correction, moneyBack),
     refundSaleIds,
+    paying,
   );
 }

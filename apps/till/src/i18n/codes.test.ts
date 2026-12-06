@@ -1298,6 +1298,20 @@ it.each([
   expect(codeMessage(code, "es")).not.toMatch(/responsable/i);
 });
 
+it("names the payment on account taken off first and what it still holds before a later one's money is refunded", () => {
+  const params = { money: "12.00", invoiceNumber: "A/12" };
+  expect(codeMessage("invoice_correction.advance_money_left", "en", params)).toBe(
+    "The payment on account A/12, taken off first, still holds €12.00.",
+  );
+  expect(codeMessage("invoice_correction.advance_money_left", "es", params)).toBe(
+    "El pago a cuenta A/12, descontado antes, aún tiene 12,00\u00a0€.",
+  );
+  for (const partial of [{ money: "12.00" }, { invoiceNumber: "A/12" }])
+    expect(codeMessage("invoice_correction.advance_money_left", "en", partial)).toBe(
+      codeMessage("server.internal", "en"),
+    );
+});
+
 it("says how much the bill's own payments still hold before a payment on account's money is refunded", () => {
   const params = { money: "49.50" };
   expect(codeMessage("invoice_correction.own_money_left", "en", params)).toBe(
@@ -1437,64 +1451,13 @@ it("says only what failed, never where to go or what to do next", () => {
 });
 
 it.each([
-  [
-    "en",
-    "Nothing paid on this bill is left to refund. The separate payment on account is on ticket or invoice A/12.",
-    "Nothing paid on this bill is left to refund. The separate payments on account are on tickets or invoices A/12 and A/13.",
-  ],
-  [
-    "es",
-    "No queda nada pagado en esta cuenta por devolver. El pago a cuenta por separado figura en el ticket o la factura A/12.",
-    "No queda nada pagado en esta cuenta por devolver. Los pagos a cuenta por separado figuran en los tickets o las facturas A/12 y A/13.",
-  ],
-])(
-  "says nothing is left to refund and names the separate advance tickets, in %s",
-  (locale, one, two) => {
-    expect(
-      codeMessage("invoice_correction.money_short", locale, {
-        moneyLeft: "0.00",
-        advanceInvoiceNumbers: ["A/12"],
-      }),
-    ).toBe(one);
-    expect(
-      codeMessage("invoice_correction.money_short", locale, {
-        moneyLeft: "0.00",
-        advanceInvoiceNumbers: ["A/12", "A/13"],
-      }),
-    ).toBe(two);
-  },
-);
-
-it("says the bill holds less than the requested refund and names the separate advance tickets", () => {
-  const one = { advanceInvoiceNumbers: ["A/12"] };
-  const two = { advanceInvoiceNumbers: ["A/12", "A/13"] };
-  expect(codeMessage("invoice_correction.money_short", "en", one)).toBe(
-    "That is more than is left to refund from this bill's payments. The separate payment on account is on ticket or invoice A/12.",
-  );
-  expect(codeMessage("invoice_correction.money_short", "es", one)).toBe(
-    "Es más de lo que queda por devolver de los pagos de esta cuenta. El pago a cuenta por separado figura en el ticket o la factura A/12.",
-  );
-  expect(codeMessage("invoice_correction.money_short", "en", two)).toBe(
-    "That is more than is left to refund from this bill's payments. The separate payments on account are on tickets or invoices A/12 and A/13.",
-  );
-  expect(codeMessage("invoice_correction.money_short", "es", two)).toBe(
-    "Es más de lo que queda por devolver de los pagos de esta cuenta. Los pagos a cuenta por separado figuran en los tickets o las facturas A/12 y A/13.",
-  );
-  for (const params of [undefined, { advanceInvoiceNumbers: [] }])
-    expect(codeMessage("invoice_correction.money_short", "en", params)).toBe(
-      "That is more than is left to refund from this bill's payments.",
-    );
+  ["en", "That is more than is left to refund from this bill's payments."],
+  ["es", "Es más de lo que queda por devolver de los pagos de esta cuenta."],
+])("says there is too little left to refund (%s)", (locale, plain) => {
+  expect(codeMessage("invoice_correction.money_short", locale)).toBe(plain);
 });
 
 it("reads a money parameter that is not an amount as money left, never as nothing left", () => {
-  const advances = { advanceInvoiceNumbers: ["A/12"] };
-  for (const moneyLeft of ["", "none", "0,00", 0])
-    expect(codeMessage("invoice_correction.money_short", "en", { ...advances, moneyLeft })).toBe(
-      codeMessage("invoice_correction.money_short", "en", advances),
-    );
-  expect(
-    codeMessage("invoice_correction.money_short", "en", { ...advances, moneyLeft: "0.0" }),
-  ).toBe(codeMessage("invoice_correction.money_short", "en", { ...advances, moneyLeft: "0.00" }));
   expect(
     codeMessage("advance.taken_off_final_invoice", "en", {
       invoiceNumber: "A/45",
@@ -1502,22 +1465,6 @@ it("reads a money parameter that is not an amount as money left, never as nothin
     }),
   ).toBe(codeMessage("advance.taken_off_final_invoice", "en", { invoiceNumber: "A/45" }));
 });
-
-it.each([
-  ["en", "That is more than is left to refund from this bill's payments."],
-  ["es", "Es más de lo que queda por devolver de los pagos de esta cuenta."],
-])(
-  "says there is too little left to refund when no advance tickets were given (%s)",
-  (locale, plain) => {
-    for (const params of [
-      undefined,
-      { advanceInvoiceNumbers: [] },
-      { moneyLeft: "0.00", advanceInvoiceNumbers: [] },
-      { moneyLeft: "12.00", advanceInvoiceNumbers: [] },
-    ])
-      expect(codeMessage("invoice_correction.money_short", locale, params)).toBe(plain);
-  },
-);
 
 it("says a receipt cannot be issued while a refund of the named advance is under way", () => {
   const advance = { invoiceNumber: "A/12" };

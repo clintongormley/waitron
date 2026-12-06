@@ -508,6 +508,10 @@ const CODE_MESSAGES: Record<string, { en: string; es: string }> = {
     en: "The bill's own payments still hold {money}.",
     es: "Los pagos de la propia cuenta aún tienen {money}.",
   },
+  "invoice_correction.advance_money_left": {
+    en: "The payment on account {invoiceNumber}, taken off first, still holds {money}.",
+    es: "El pago a cuenta {invoiceNumber}, descontado antes, aún tiene {money}.",
+  },
   "invoice_correction.nothing_back": {
     en: "Nothing has been refunded yet, so there is nothing to record.",
     es: "Aún no se ha devuelto dinero, así que no hay nada que registrar.",
@@ -1342,31 +1346,6 @@ const TAKEN_OFF_CORRECTION_OPEN = {
   es: "Este pago a cuenta se descontó en la cuenta de la mesa{invoiceNumber}, cuya devolución aún está en curso, así que aún no se puede devolver desde este ticket o factura dinero de platos o por cortesía.",
 };
 
-/** `invoice_correction.money_short` when nothing paid on the receipt is left and it took payments
- * on account off. */
-const MONEY_SHORT_NOTHING_LEFT = {
-  one: {
-    en: "Nothing paid on this bill is left to refund. The separate payment on account is on ticket or invoice {numbers}.",
-    es: "No queda nada pagado en esta cuenta por devolver. El pago a cuenta por separado figura en el ticket o la factura {numbers}.",
-  },
-  many: {
-    en: "Nothing paid on this bill is left to refund. The separate payments on account are on tickets or invoices {numbers}.",
-    es: "No queda nada pagado en esta cuenta por devolver. Los pagos a cuenta por separado figuran en los tickets o las facturas {numbers}.",
-  },
-};
-
-/** What `invoice_correction.money_short` adds when the receipt took payments on account off. */
-const MONEY_SHORT_ADVANCES = {
-  one: {
-    en: "The separate payment on account is on ticket or invoice {numbers}.",
-    es: "El pago a cuenta por separado figura en el ticket o la factura {numbers}.",
-  },
-  many: {
-    en: "The separate payments on account are on tickets or invoices {numbers}.",
-    es: "Los pagos a cuenta por separado figuran en los tickets o las facturas {numbers}.",
-  },
-};
-
 /** `order.dining_fixed` by the way the order is sold. */
 const DINING_FIXED: Record<string, { en: string; es: string }> = {
   eat_in: {
@@ -1422,9 +1401,7 @@ export function codeMessage(
     finalNotFullyPaid?: unknown;
     reopenBill?: unknown;
     finalCorrectionOpen?: unknown;
-    moneyLeft?: unknown;
     money?: unknown;
-    advanceInvoiceNumbers?: unknown;
     advances?: unknown;
     excess?: unknown;
     cashTakes?: unknown;
@@ -1439,8 +1416,12 @@ export function codeMessage(
           formatMoney(params.money as string, locale),
         )
       : pickLocale(GENERIC, locale);
-  if (code === "invoice_correction.money_short")
-    return moneyShortMessage(locale, params?.moneyLeft, params?.advanceInvoiceNumbers);
+  if (code === "invoice_correction.advance_money_left")
+    return isMoney(params?.money) && typeof params?.invoiceNumber === "string"
+      ? pickLocale(CODE_MESSAGES[code]!, locale)
+          .replace("{invoiceNumber}", () => params.invoiceNumber as string)
+          .replace("{money}", () => formatMoney(params.money as string, locale))
+      : pickLocale(GENERIC, locale);
   if (
     code === "order.dining_fixed" &&
     typeof params?.dining === "string" &&
@@ -1598,26 +1579,6 @@ function isZeroMoney(value: unknown): boolean {
   }
 }
 
-function moneyShortMessage(
-  locale: string,
-  moneyLeft: unknown,
-  advanceInvoiceNumbers: unknown,
-): string {
-  const message = pickLocale(CODE_MESSAGES["invoice_correction.money_short"]!, locale);
-  const numbers = Array.isArray(advanceInvoiceNumbers)
-    ? advanceInvoiceNumbers.filter((number): number is string => typeof number === "string")
-    : [];
-  if (numbers.length === 0) return message;
-  const listed = new Intl.ListFormat(pickLocale({ en: "en-GB", es: "es-ES" }, locale)).format(
-    numbers,
-  );
-  const count = numbers.length === 1 ? "one" : "many";
-  if (isZeroMoney(moneyLeft))
-    return pickLocale(MONEY_SHORT_NOTHING_LEFT[count], locale).replace("{numbers}", () => listed);
-  const more = pickLocale(MONEY_SHORT_ADVANCES[count], locale);
-  return `${message} ${more.replace("{numbers}", () => listed)}`;
-}
-
 function zoneAdmissionMessage(reason: unknown, locale: string): string {
   const key =
     reason === "missing" || reason === "invalid"
@@ -1741,8 +1702,6 @@ export const CODE_TABLES: Readonly<Record<string, unknown>> = {
   TAKEN_OFF_NOTHING_LEFT,
   TAKEN_OFF_NOT_FULLY_PAID,
   TAKEN_OFF_CORRECTION_OPEN,
-  MONEY_SHORT_NOTHING_LEFT,
-  MONEY_SHORT_ADVANCES,
   DINING_FIXED,
   SEATED_BELOW_ADVANCES,
   SEATED_BELOW_ADVANCES_UNPRICED,

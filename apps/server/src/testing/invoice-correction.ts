@@ -1,6 +1,6 @@
 import { and, eq } from "drizzle-orm";
 import { listAdjustmentReasons } from "@waitron/adjustments";
-import { previewCorrectionAmounts, recordCorrection } from "@waitron/core";
+import { previewCorrectionAmounts, recordCorrection, type RecordSaleLine } from "@waitron/core";
 import { seedReceiptCorrectionByDifferences } from "@waitron/core/test/seeded-corrections.js";
 import { invoiceSeries, withTransaction } from "@waitron/db";
 import {
@@ -12,7 +12,9 @@ import {
 } from "@waitron/identity";
 import {
   AppError,
+  centsToDecimal,
   decimal,
+  decimalToCents,
   deviceId as brandDeviceId,
   negateDecimal,
   saleId as brandSaleId,
@@ -269,6 +271,70 @@ export async function seedFullInvoiceCorrection(
         base: negateDecimal(base),
         tax: negateDecimal(tax),
       })),
+      clock: venue.clock,
+      authz: { sessionId },
+    });
+    return filed.saleId;
+  });
+}
+
+/** The split `lines` file: rate by rate, the sum of their bases and of their VAT. */
+export function splitOfLines(lines: readonly RecordSaleLine[]) {
+  const byRate = new Map<string, { base: number; gross: number }>();
+  for (const line of lines) {
+    const was = byRate.get(line.vatRate) ?? { base: 0, gross: 0 };
+    byRate.set(line.vatRate, {
+      base: was.base + decimalToCents(decimal(line.lineTotal)),
+      gross: was.gross + decimalToCents(decimal(line.lineGross!)),
+    });
+  }
+  return [...byRate].map(([rate, { base, gross }]) => ({
+    rate: decimal(rate),
+    base: centsToDecimal(base),
+    tax: centsToDecimal(gross - base),
+  }));
+}
+
+/**
+ * Files through core's `recordCorrection` alone, under the till session `sessionId`, the corrective
+ * of `gross` off the invoice `saleId` that backs its payments on account out, with the lines core's
+ * backing-out preview gives; no money moves and no `invoice_corrections` row is written. The
+ * corrective's id.
+ */
+export async function fileBackOut(
+  venue: CorrectionVenue,
+  saleId: SaleId,
+  gross: string,
+  sessionId: string,
+): Promise<SaleId> {
+  return withTransaction(venue.db, async (tx) => {
+    const preview = await previewCorrectionAmounts(
+      tx,
+      venue.backend,
+      saleId,
+      venue.cfg.nodeId,
+      { gross: decimal(gross), backOut: true },
+      AS_ADMITTED,
+    );
+    const [series] = await tx
+      .select({ id: invoiceSeries.id })
+      .from(invoiceSeries)
+      .where(
+        and(
+          eq(invoiceSeries.nodeId, venue.cfg.nodeId),
+          eq(invoiceSeries.purpose, preview.fullInvoice ? "full_corrective" : "corrective"),
+        ),
+      );
+    const filed = await recordCorrection(tx, venue.backend, {
+      operationDescription: "Restaurant service",
+      origin: venue.cfg.origin,
+      nodeId: venue.cfg.nodeId,
+      seriesId: brandSeriesId(series!.id),
+      correctsSaleId: saleId,
+      ...(preview.fullInvoice ? { fullInvoice: true as const } : {}),
+      total: preview.total,
+      lines: preview.lines,
+      partialVatBreakdown: splitOfLines(preview.lines),
       clock: venue.clock,
       authz: { sessionId },
     });

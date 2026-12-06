@@ -217,14 +217,15 @@ export async function recordsNeedChecking(
 /**
  * The payment money still on the payments a correction of invoice `saleId` pays from
  * (`readCorrectionPayments`; `refundable`, in cents) and how much of it Correct invoice could give
- * back now (`correctable`): what is left of its lines, read without the deductions of advances not
- * yet backed out, capped by that money, or
+ * back now (`correctable`): what is left of its lines, capped by that money, or
  * 0 where it refuses the lines, for good ({@link refusesForGood}) or with a wait, and on a receipt
  * whose records need checking. Where Correct invoice waits,
  * `waiting` is why. Unlike {@link checkCorrectionOpenable}, the lines are read before the pending-refund check, so a
  * ticket Correct invoice can never take does not wait on another payment's refund; and the chain
  * and clock checks run only when `stillRefused` says the caller would refuse without them. Answers
- * the payments and the lines it read: `lines` is null where it refused them.
+ * the payments and the lines it read: `lines` is null where it refused them. While an advance the
+ * invoice took off is not yet backed out, the lines are read as a correction backing it out reads
+ * them, without its deduction, since money beyond the invoice's own backs it out.
  */
 export async function readCorrectableNow(
   tx: Transaction,
@@ -264,7 +265,14 @@ export async function readCorrectableNow(
       .where(eq(saleSettlements.saleId, saleId));
     if (settled === undefined) throw new AppError("invoice_correction.not_settled", { saleId });
     await refuseTakenOffAdvance(tx, saleId);
-    lines = await readCorrectableLines(tx, backend, saleId, cfg.nodeId, kind);
+    lines = await readCorrectableLines(
+      tx,
+      backend,
+      saleId,
+      cfg.nodeId,
+      kind,
+      paying.some((sale) => sale.advance?.standing === true),
+    );
   } catch (error) {
     const none = { refundable, correctable: 0 };
     if (refusesForGood(error))
@@ -273,11 +281,7 @@ export async function readCorrectableNow(
       return { tenders, lines: null, amounts: none, waiting: error, fullInvoice };
     throw error;
   }
-  // Money that would back an advance out is given back off the dishes read without its deduction.
-  const leftLines = paying.some((sale) => sale.advance?.standing === true)
-    ? await readCorrectableLines(tx, backend, saleId, cfg.nodeId, kind, true)
-    : lines;
-  const left = leftLines.reduce((total, line) => total + decimalToCents(line.left), 0);
+  const left = lines.reduce((total, line) => total + decimalToCents(line.left), 0);
   const amounts = { refundable, correctable: Math.min(refundable, left) };
   const pending = pendingRefundRefusal(saleId, tenders);
   if (pending !== null)

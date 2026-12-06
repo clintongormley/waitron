@@ -60,24 +60,28 @@ export function parseCorrectionCash(request: {
 }
 
 /** The payments a correction of `saleId` gives cash back from: with no `tenderId`, the cash
- * payments of each sale it pays from (`readCorrectionPayments`) in that order, its own first. */
+ * payments of each sale it pays from (`readCorrectionPayments`, `paying`) in that order, its own
+ * first. */
 async function cashSources(tx: Transaction, saleId: string, tenderId: string | undefined) {
-  const { tenders: payments } = await readCorrectionPayments(tx, saleId);
+  const { sales: paying, tenders: payments } = await readCorrectionPayments(tx, saleId);
   if (tenderId === undefined)
-    return payments.filter(
-      (row) => row.method === "cash" && compareDecimal(decimal(row.appliedRemaining), ZERO) > 0,
-    );
+    return {
+      paying,
+      payments: payments.filter(
+        (row) => row.method === "cash" && compareDecimal(decimal(row.appliedRemaining), ZERO) > 0,
+      ),
+    };
   const card = payments.find((row) => row.method === "card" && row.tenderId === tenderId);
   if (card === undefined) throw new AppError("tender.refund_unavailable", { tenderId });
   if (card.pendingRefundId !== null) throw new AppError("tender.refund_in_progress", { tenderId });
-  return [card];
+  return { paying, payments: [card] };
 }
 
 /**
- * Gives `request.amount` of the open correction `correctionId` back in cash, spread over the
- * invoice's cash payments oldest first with one drawer opening, and, once the money back reaches the
- * correction's gross, files its corrective in the same transaction: a refused filing undoes the cash and the
- * drawer job. A repeat of the same submission answers its first legs.
+ * Gives `request.amount` of the open correction `correctionId` back in cash with one drawer
+ * opening, and, once the money back reaches the correction's gross, files its corrective in the
+ * same transaction: a refused filing undoes the cash and the drawer job. A repeat of the same
+ * submission answers its first legs.
  */
 export async function giveCorrectionCash(
   tx: Transaction,
@@ -131,7 +135,7 @@ export async function giveCorrectionCash(
     throw new AppError("invoice_correction.not_open", { correctionId, state: correction.state });
 
   const amount = decimalToCents(ask.amount);
-  const payments = await cashSources(tx, correction.originalSaleId, ask.tenderId);
+  const { paying, payments } = await cashSources(tx, correction.originalSaleId, ask.tenderId);
   const cashLeft = decimalToCents(appliedRemainingOf(payments));
   if (cashLeft < amount)
     throw new AppError("invoice_correction.cash_short", {
@@ -158,6 +162,7 @@ export async function giveCorrectionCash(
     correction,
     correction.gross - unclaimed + amount,
     planned.map(({ payment }) => payment.saleId),
+    paying,
   );
 
   const reading = deps.clock.now();

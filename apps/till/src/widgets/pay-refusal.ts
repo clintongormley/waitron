@@ -36,10 +36,6 @@ export interface PayRefusal {
   /** An `advance.taken_off_final_invoice`'s: the table's bill is paid and its refund is still
    * under way. */
   finalCorrectionOpen?: true;
-  /** An `invoice_correction.money_short`'s: what the receipt's payments can still give back. */
-  moneyLeft?: string;
-  /** An `invoice_correction.money_short`'s: the payments on account the receipt took off. */
-  advanceInvoiceNumbers?: string[];
   /** A `bill.below_advances`'s: what the bill's payments on account came to. */
   advances?: string;
   /** The dish a `set_menu.*` refusal names. */

@@ -763,6 +763,13 @@ declare module "@waitron/shared" {
     /** A refund on an advance's payment, while the invoice's own payments still hold `money`
      * outside the correction. */
     "invoice_correction.own_money_left": { correctionId: string; money: string };
+    /** A refund on an advance's payment, while the advance `invoiceNumber`, taken off before it,
+     * still holds `money` outside the correction. */
+    "invoice_correction.advance_money_left": {
+      correctionId: string;
+      money: string;
+      invoiceNumber: string;
+    };
     "invoice_correction.not_found": { correctionId: string };
     /** The correction belongs to another invoice, or has ended. */
     "invoice_correction.not_open": {

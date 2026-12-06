@@ -532,9 +532,6 @@ describe("refusalOf", () => {
       finalMoneyLeft: "0.00",
     });
     expect(
-      refusalOf({ code: "invoice_correction.money_short", advanceInvoiceNumbers: ["A/12", 7] }),
-    ).toEqual({ code: "invoice_correction.money_short", advanceInvoiceNumbers: ["A/12"] });
-    expect(
       refusalOf({
         code: "advance.taken_off_final_invoice",
         finalMoneyLeft: "50.00",
@@ -573,10 +570,6 @@ describe("refusalOf", () => {
     expect(
       refusalOf({ code: "advance.taken_off_final_invoice", finalCorrectionOpen: "yes" }),
     ).toEqual({ code: "advance.taken_off_final_invoice" });
-    expect(refusalOf({ code: "invoice_correction.money_short", moneyLeft: "0.00" })).toEqual({
-      code: "invoice_correction.money_short",
-      moneyLeft: "0.00",
-    });
     expect(
       refusalOf({
         code: "advance.taken_off_final_invoice",
@@ -584,13 +577,6 @@ describe("refusalOf", () => {
         moneyLeft: 0,
       }),
     ).toEqual({ code: "advance.taken_off_final_invoice" });
-    expect(
-      refusalOf({
-        code: "invoice_correction.money_short",
-        finalMoneyLeft: 0,
-        advanceInvoiceNumbers: "A/12",
-      }),
-    ).toEqual({ code: "invoice_correction.money_short" });
   });
 
   it("keeps the permission a refusal names as text", () => {
