@@ -1,6 +1,12 @@
 import { LitElement, type TemplateResult, css, html } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
-import { baseStyles, FormFeedback, bottomMessage, leaveCoordinatorFor } from "@waitron/ui";
+import {
+  baseStyles,
+  FormFeedback,
+  TickingClock,
+  bottomMessage,
+  leaveCoordinatorFor,
+} from "@waitron/ui";
 import { keyed } from "lit/directives/keyed.js";
 import type { DraftScope, LeaveCoordinator, LeaveReason } from "@waitron/ui";
 import "@waitron/ui/src/components/wt-button.js";
@@ -29,7 +35,6 @@ interface PairingAttempt {
   until: number;
   inFlight: boolean;
   closed: boolean;
-  timer?: ReturnType<typeof setInterval>;
 }
 
 @customElement("sumup-add-reader")
@@ -83,6 +88,13 @@ export class SumUpAddReader extends LitElement {
   @state() private pollTimedOut = false;
 
   #attempt?: PairingAttempt;
+  readonly #pollClock = new TickingClock(this, PAIRING_POLL_MS, undefined, {
+    startOnConnect: false,
+    onTick: () => {
+      const attempt = this.#attempt;
+      if (attempt) void this.#pollTick(attempt);
+    },
+  });
   #closed = false;
   #opening = {};
 
@@ -129,7 +141,7 @@ export class SumUpAddReader extends LitElement {
     this.#scope?.dispose();
     this.#scope = undefined;
     this.#leave = undefined;
-    this.#endPoll();
+    this.#pollClock.stop();
     void this.#removeOrphan(this.#attempt);
     this.#attempt = undefined;
     this.name = "";
@@ -217,7 +229,7 @@ export class SumUpAddReader extends LitElement {
       return;
     }
     attempt.until = Date.now() + PAIRING_LIFETIME_MS;
-    attempt.timer = setInterval(() => void this.#pollTick(attempt), PAIRING_POLL_MS);
+    this.#pollClock.start();
   }
 
   async #pollTick(attempt: PairingAttempt): Promise<void> {
@@ -250,7 +262,7 @@ export class SumUpAddReader extends LitElement {
 
   #finish(attempt: PairingAttempt, id: string): void {
     attempt.id = "";
-    this.#endPoll(attempt);
+    if (attempt === this.#attempt) this.#pollClock.stop();
     attempt.added(id);
     if (this.#current(attempt.opening)) {
       this.shadowRoot!.querySelector("wt-dialog")!.closeAfter("saved");
@@ -264,7 +276,7 @@ export class SumUpAddReader extends LitElement {
     this.#scope?.dispose();
     this.#scope = undefined;
     this.requestUpdate();
-    this.#endPoll();
+    this.#pollClock.stop();
     if (this.#attempt) this.#attempt.closed = true;
     void this.#removeOrphan(this.#attempt, true);
     this.onClose();
@@ -273,7 +285,7 @@ export class SumUpAddReader extends LitElement {
   /** End a pairing attempt that never reached `paired`: stop the poll, show the end state, and remove
    * the `processing` reader row this attempt created so it does not linger in the readers list. */
   #abandon(phase: "expired" | "failed"): void {
-    this.#endPoll();
+    this.#pollClock.stop();
     this.phase = phase;
     void this.#removeOrphan(this.#attempt);
   }
@@ -304,16 +316,11 @@ export class SumUpAddReader extends LitElement {
     }
   }
 
-  #endPoll(attempt = this.#attempt): void {
-    if (attempt?.timer !== undefined) clearInterval(attempt.timer);
-    if (attempt) attempt.timer = undefined;
-  }
-
   /** Reset to the form after an expired/failed attempt. The old code is dead, so it is cleared; the
    * name is kept so the operator does not retype it. */
   #tryAgain(opening: object): void {
     if (!this.#current(opening)) return;
-    this.#endPoll();
+    this.#pollClock.stop();
     this.code = "";
     this.#feedback.reset();
     this.phase = "form";

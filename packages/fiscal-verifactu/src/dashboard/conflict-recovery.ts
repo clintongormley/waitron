@@ -6,6 +6,7 @@ import {
   focusFirstInvalid,
   draftScopeFor,
   LeaveController,
+  TickingClock,
   type DraftScope,
   type MasterKeyChangeDetail,
   type MasterKeyInputCopy,
@@ -104,8 +105,18 @@ export class ConflictRecovery extends LitElement {
   @state() private toConfirm: HourClockDecision | null = null;
   readonly #leave = new LeaveController(this);
   #scope?: DraftScope<{ hasKey: boolean; offline: boolean; parallel: boolean }>;
-  #poll?: ReturnType<typeof setTimeout>;
-  #tick?: ReturnType<typeof setInterval>;
+  readonly #previewClock = new TickingClock(this, 5000, undefined, { startOnConnect: false });
+  readonly #countdownClock = new TickingClock(this, 1000, undefined, {
+    startOnConnect: false,
+    onTick: () => {
+      const waiting = this.waiting;
+      if (waiting !== null)
+        this.remainingSeconds = Math.max(
+          0,
+          Math.ceil((waiting.remainingMs - (performance.now() - waiting.measuredAt)) / 1000),
+        );
+    },
+  });
   #generation = 0;
   #abort = new AbortController();
   #eventId: string = crypto.randomUUID();
@@ -169,8 +180,8 @@ export class ConflictRecovery extends LitElement {
     }
   }
   private cancelWait(): void {
-    clearTimeout(this.#poll);
-    clearInterval(this.#tick);
+    this.#previewClock.stop();
+    this.#countdownClock.stop();
     this.waiting = null;
   }
 
@@ -367,15 +378,8 @@ export class ConflictRecovery extends LitElement {
     this.cancelWait();
     this.waiting = { remainingMs, measuredAt: performance.now() };
     this.remainingSeconds = Math.ceil(remainingMs / 1000);
-    this.#tick = setInterval(() => {
-      const waiting = this.waiting;
-      if (waiting !== null)
-        this.remainingSeconds = Math.max(
-          0,
-          Math.ceil((waiting.remainingMs - (performance.now() - waiting.measuredAt)) / 1000),
-        );
-    }, 1000);
-    this.#poll = setTimeout(() => {
+    this.#countdownClock.start();
+    this.#previewClock.schedule(() => {
       void this.within(async (send) => {
         const answer = await send({ kind: "prepare", proposal: { action: "preview" } });
         this.cancelWait();
@@ -384,7 +388,7 @@ export class ConflictRecovery extends LitElement {
         if (answer.value.status === "waiting") this.wait(answer.value.remainingMs);
         else if (answer.value.status !== "preview") throw { code: "connection.failed" };
       });
-    }, 5000);
+    });
   }
   private switchIdentity(): Promise<void> {
     const selection = this.selection;

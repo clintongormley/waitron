@@ -83,12 +83,11 @@ it("keeps passkey autofill renewals in the shared clock", () => {
   }
 });
 
-// Weaker than its name: counts literal setInterval calls in Dashboard app and module views.
-// It can match comments and misses aliases and recurring timeouts.
+// Weaker than its name: counts literal setInterval calls in Dashboard app and module views and
+// checks literal setTimeout calls in recovery and SumUp pairing. It can match comments and
+// strings and misses aliases, indirect calls and timeouts in other views.
 it("keeps new Dashboard timers in the shared helpers", () => {
   const allowed = new Map([
-    ["packages/fiscal-verifactu/src/dashboard/conflict-recovery.ts", 1],
-    ["packages/payments-sumup/src/dashboard/sumup-add-reader.ts", 1],
     ["packages/venue-service/src/dashboard/model-watch.ts", 1], // Fallback for callers without LiveData. Dashboard hosts pass the instance from apps/dashboard/src/api/client.ts.
   ]);
   const copies = [...sourceFilesIn(ROOT, "apps/dashboard/src"), ...sourceFilesIn(ROOT, "packages")]
@@ -99,7 +98,12 @@ it("keeps new Dashboard timers in the shared helpers", () => {
         .length;
       return count === 0 ? [] : [[file, count] as const];
     });
-  expect(new Map(copies), "Use TickingClock or LiveData for a new Dashboard timer.").toEqual(
-    allowed,
-  );
+  expect
+    .soft(new Map(copies), "Use TickingClock or LiveData for a new Dashboard timer.")
+    .toEqual(allowed);
+  const timeouts = [
+    "packages/fiscal-verifactu/src/dashboard/conflict-recovery.ts",
+    "packages/payments-sumup/src/dashboard/sumup-add-reader.ts",
+  ].filter((file) => /\bsetTimeout\s*\(/.test(readFileSync(join(ROOT, file), "utf8")));
+  expect(timeouts, "Use TickingClock for recovery and pairing timers.").toEqual([]);
 });

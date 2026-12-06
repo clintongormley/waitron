@@ -394,7 +394,7 @@ describe("sumup-add-reader", () => {
     }
   });
 
-  it("stops polling when detached (disconnectedCallback clears the timer)", async () => {
+  it("stops polling when detached", async () => {
     vi.useFakeTimers();
     try {
       const request = stubRequest({
@@ -408,7 +408,6 @@ describe("sumup-add-reader", () => {
 
       el.remove();
       await vi.advanceTimersByTimeAsync(PAIRING_LIFETIME_MS);
-      // Without the disconnectedCallback clear, the interval would keep firing and this would climb.
       expect(request.statusCalls()).toBe(1);
     } finally {
       vi.useRealTimers();

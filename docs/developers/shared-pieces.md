@@ -137,8 +137,9 @@ see [Primitives](design-system.md#primitives).
   its own manual clock and call `schedule(run, delayMs)` while the view is connected. `start()`
   and `schedule()` share the clock's timer. `schedule()` defaults to the clock's interval,
   replaces any pending timer and stops before running the callback. Setup Done, Setup handover
-  and the till's document-delivery reread use `schedule()`. Dashboard sign-in and Setup handover
-  use it to renew passkey autofill.
+  and the till's document-delivery reread use `schedule()`. Dashboard conflict recovery uses it
+  for its next preview after a waiting reply. Dashboard sign-in and Setup handover use it to renew
+  passkey autofill.
   For a fixed interval that also follows live events, use `liveGate`. Use `queuedLiveRefresh`
   when live events must queue behind an in-flight read.
   [TickingClock](../../packages/ui/src/ticking-clock.ts), [live refresh](../../apps/till/src/state/live-gate.ts)
