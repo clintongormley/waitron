@@ -157,25 +157,20 @@ describe("checkWords: every reason, target and kind of discount, in English", ()
 describe("checkWording: Pay's heading, and the others first say what was not done", () => {
   it.each([
     ["check", "Check the discount", "Check 2 discounts", "Back to the bill"],
-    [
-      "move",
-      "Not moved: check the discount",
-      "Not moved: check 2 discounts",
-      "Back to Move dishes",
-    ],
+    ["move", "Move blocked by a discount", "Move blocked by 2 discounts", "Back to Move dishes"],
     [
       "cancel",
-      "Not cancelled: check the discount",
-      "Not cancelled: check 3 discounts",
+      "Cancellation blocked by a discount",
+      "Cancellation blocked by 3 discounts",
       "Back to the bill",
     ],
-    ["give", "Not given: check the discount", "Not given: check 2 discounts", "Back to the bill"],
     [
-      "change",
-      "Not changed: check the discount",
-      "Not changed: check 2 discounts",
+      "give",
+      "Discount blocked by an existing discount",
+      "Discount blocked by 2 existing discounts",
       "Back to the bill",
     ],
+    ["change", "Change blocked by a discount", "Change blocked by 2 discounts", "Back to the bill"],
   ] as const)("%s", (request, one, many, back) => {
     const wording = checkWording(request);
     expect(wording.heading(1)).toBe(one);

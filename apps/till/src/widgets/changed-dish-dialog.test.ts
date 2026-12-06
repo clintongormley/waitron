@@ -35,7 +35,7 @@ const item = (changed: ChangedDish, over: Partial<ChangedDishItem> = {}): Change
   ...over,
 });
 const viewOf = (over: Partial<ChangedDishView> = {}): ChangedDishView => ({
-  heading: "Not saved: check the discount",
+  heading: "Save blocked by a discount",
   back: "Back to the bill",
   items: [item(burger)],
   confirm: false,
@@ -60,7 +60,7 @@ describe("till-changed-dish-dialog", () => {
       view: viewOf(),
     });
 
-    expect(text(one(el, "[data-check-heading]"))).toBe("Not saved: check the discount");
+    expect(text(one(el, "[data-check-heading]"))).toBe("Save blocked by a discount");
     expect(all(el, "[data-check-sentence]").map(text)).toEqual([
       "The Burger had €2.00 off. It is now the Burger (Large): keep the €2.00 off, change it or remove it?",
     ]);
@@ -204,7 +204,7 @@ describe("till-changed-dish-dialog", () => {
   it("several: each labelled, nothing teal until chosen, the chosen one marked", async () => {
     const { el } = await mountWidget<TillChangedDishDialog>("till-changed-dish-dialog", {
       view: viewOf({
-        heading: "Not saved: check 2 discounts",
+        heading: "Save blocked by 2 discounts",
         items: [item(burger, { choice: "remove" }), item(soup)],
         confirm: true,
       }),
@@ -273,7 +273,7 @@ describe("till-changed-dish-dialog", () => {
     onTestFinished(() => page.viewport(size.width, size.height));
     const { el } = await mountWidget<TillChangedDishDialog>("till-changed-dish-dialog", {
       view: viewOf({
-        heading: "Not saved: check 2 discounts",
+        heading: "Save blocked by 2 discounts",
         items: [
           item(burger, { choice: "edit", value: "" }),
           item(soup, { choice: "edit", value: "" }),
@@ -312,7 +312,7 @@ describe("till-changed-dish-dialog", () => {
       onTestFinished(() => page.viewport(size.width, size.height));
       const { el } = await mountWidget<TillChangedDishDialog>("till-changed-dish-dialog", {
         view: viewOf({
-          heading: "Not saved: check 2 discounts",
+          heading: "Save blocked by 2 discounts",
           items: [
             item(burger, { choice: "edit", value: "2.5", error: "Enter no more than €2.00" }),
             item(soup, { choice: "edit", value: "" }),
@@ -354,7 +354,7 @@ describe("till-changed-dish-dialog", () => {
       onTestFinished(() => page.viewport(size.width, size.height));
       const { el } = await mountWidget<TillChangedDishDialog>("till-changed-dish-dialog", {
         view: viewOf({
-          heading: "Not saved: check 2 discounts",
+          heading: "Save blocked by 2 discounts",
           items: [
             item(burger, { choice: "edit", value: "2.5", error: "Enter no more than €2.00" }),
             item(soup, { choice: "edit", value: "" }),
@@ -391,7 +391,7 @@ describe("till-changed-dish-dialog", () => {
       onTestFinished(() => page.viewport(size.width, size.height));
       const { el } = await mountWidget<TillChangedDishDialog>("till-changed-dish-dialog", {
         view: viewOf({
-          heading: "Not saved: check 2 discounts",
+          heading: "Save blocked by 2 discounts",
           items: [
             item(burger, { choice: "edit", value: "1.5" }),
             item(soup, { choice: "edit", value: "" }),

@@ -2478,7 +2478,7 @@ describe("till-app: Split a table's panel compares what the waiter saw", () => {
         const el = await splitRefused();
 
         expect(api.splitTable).toHaveBeenCalledOnce();
-        expect(sheetHeading(el)?.trim()).toBe("Not split: check the discount");
+        expect(sheetHeading(el)?.trim()).toBe("Split blocked by a discount");
         expect(inSheet(el, "[data-check-back]")[0]?.textContent?.trim()).toBe(
           "Back to Split the table",
         );

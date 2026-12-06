@@ -33,7 +33,7 @@ const item = (changed: ChangedDish, over: Partial<ChangedDishItem> = {}): Change
   ...over,
 });
 const base = {
-  heading: "Not saved: check the discount",
+  heading: "Save blocked by a discount",
   back: "Back to the bill",
   confirm: false,
   ready: false,
@@ -71,7 +71,7 @@ const states: [string, () => ChangedDishView][] = [
     "two discounts answered, Confirm ready",
     () => ({
       ...base,
-      heading: "Not saved: check 2 discounts",
+      heading: "Save blocked by 2 discounts",
       items: [item(burger, { choice: "keep" }), item(soup, { choice: "remove" })],
       confirm: true,
       ready: true,
@@ -81,7 +81,7 @@ const states: [string, () => ChangedDishView][] = [
     "two discounts, one chosen",
     () => ({
       ...base,
-      heading: "Not saved: check 2 discounts",
+      heading: "Save blocked by 2 discounts",
       items: [item(burger, { choice: "keep" }), item(soup)],
       confirm: true,
     }),

@@ -137,13 +137,15 @@ describe("checkWords: every reason, target and kind of discount, in Spanish", ()
 describe("checkWording in Spanish", () => {
   it("says what was not done and where Back goes", () => {
     setLocale("es-ES");
-    expect(checkWording("move").heading(1)).toBe("No se ha movido: revisa el descuento");
-    expect(checkWording("move").heading(2)).toBe("No se ha movido: revisa 2 descuentos");
+    expect(checkWording("move").heading(1)).toBe("No se ha podido mover por un descuento");
+    expect(checkWording("move").heading(2)).toBe("No se ha podido mover por 2 descuentos");
     expect(checkWording("move").back).toBe("Volver a Mover platos");
-    expect(checkWording("cancel").heading(1)).toBe("No se ha cancelado: revisa el descuento");
-    expect(checkWording("give").heading(2)).toBe("No se ha aplicado: revisa 2 descuentos");
+    expect(checkWording("cancel").heading(1)).toBe("No se ha podido cancelar por un descuento");
+    expect(checkWording("give").heading(2)).toBe(
+      "No se ha podido aplicar por 2 descuentos existentes",
+    );
     expect(checkWording("give").back).toBe("Volver a la cuenta");
-    expect(checkWording("change").heading(1)).toBe("No se ha cambiado: revisa el descuento");
-    expect(checkWording("change").heading(2)).toBe("No se ha cambiado: revisa 2 descuentos");
+    expect(checkWording("change").heading(1)).toBe("No se ha podido cambiar por un descuento");
+    expect(checkWording("change").heading(2)).toBe("No se ha podido cambiar por 2 descuentos");
   });
 });

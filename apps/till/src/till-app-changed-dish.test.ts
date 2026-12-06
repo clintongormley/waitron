@@ -174,7 +174,7 @@ describe("the counter's save, refused because it changes the price of a dish hol
     save(el);
     await flush(el, 6);
 
-    expect(shown(el)).toEqual({ heading: "Not saved: check the discount", sentences: [said] });
+    expect(shown(el)).toEqual({ heading: "Save blocked by a discount", sentences: [said] });
   });
 
   it.each([
@@ -429,7 +429,7 @@ describe("the counter's save, refused because it changes the price of a dish hol
       ]);
       setLocale("en");
       await flush(el);
-      expect(shown(el)).toEqual({ heading: "Not saved: check the discount", sentences: [said] });
+      expect(shown(el)).toEqual({ heading: "Save blocked by a discount", sentences: [said] });
       await choose(el, "keep");
 
       expect(answersSent(updateWorkingOrder)).toEqual([
@@ -487,7 +487,7 @@ describe("the counter's payment, refused because it changes the price of a dish 
     pay(el);
     await flush(el, 6);
 
-    expect(shown(el)).toEqual({ heading: "Not paid: check the discount", sentences: [said] });
+    expect(shown(el)).toEqual({ heading: "Payment blocked by a discount", sentences: [said] });
   });
 
   it.each([
@@ -672,7 +672,7 @@ describe("a sent dish's change, refused because it changes the price of a dish h
   it("asks, saying the dish was not changed", async () => {
     const el = await opened(vi.fn().mockRejectedValue(changed));
 
-    expect(shown(el)).toEqual({ heading: "Not changed: check the discount", sentences: [said] });
+    expect(shown(el)).toEqual({ heading: "Change blocked by a discount", sentences: [said] });
   });
 
   it.each([
