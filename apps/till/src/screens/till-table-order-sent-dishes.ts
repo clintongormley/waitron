@@ -281,8 +281,8 @@ export class TableOrderSentDishes {
 
   /** Keeps the open Sent window's fields on the dish as it is stored. Once the dish can no longer be
    * changed, or its stored facts change, what the fields staged is thrown away and they start again
-   * from the dish as it is then. Runs last in `willUpdate`, after everything the check reads is
-   * current. */
+   * from the dish as it is then. `follow()` runs last in the screen's `willUpdate`, when
+   * everything this check reads is current. */
   #followSentChange(): void {
     const seed = this.#sentChangeSeed;
     if (this.options.sentChange === null && seed === undefined) return;

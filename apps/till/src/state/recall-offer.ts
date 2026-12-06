@@ -8,8 +8,8 @@ export type RecallStep = "recall" | "ask" | "started";
 /**
  * Which step a sent row's Change… opens, or undefined where it is hidden: some of the parts the box
  * refuses to take back into New order (`refuseUnrecallable`, line-recall.ts), and a bill holding
- * money. Served dishes and a station's no-changes rule are hidden earlier by the Sent dish actions'
- * `#sentChangeLines`. A bill whose payments were all given back no longer holds money, and the box
+ * money. `#sentChangeLines` in `till-table-order-sent-dishes.ts` checks served dishes and station
+ * rules first. A bill whose payments were all given back no longer holds money, and the box
  * allows it.
  */
 export function recallOffer(
