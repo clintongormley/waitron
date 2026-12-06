@@ -27,7 +27,6 @@ import {
   decimal,
   formatMoney,
   PARTY_NAME_MAX,
-  subtractDecimal,
   type Decimal,
 } from "@waitron/shared";
 import { typedAmount } from "../state/bill-payment.js";
