@@ -47,6 +47,17 @@ export class SumUpAddReader extends LitElement {
       .steps {
         margin-bottom: var(--wt-space-4);
       }
+      .body {
+        width: min(
+          var(--wt-form-max-width),
+          calc(var(--wt-dialog-max-width) - 2 * var(--wt-space-5))
+        );
+        max-width: 100%;
+      }
+      .waiting wt-spinner {
+        --wt-spinner-track: var(--wt-color-border);
+        --wt-spinner-arc: var(--wt-color-primary);
+      }
       .waiting {
         display: flex;
         align-items: center;
@@ -333,7 +344,8 @@ export class SumUpAddReader extends LitElement {
           if (this.#current(opening)) this.#close();
         }}
       >
-        ${this.#renderBody(opening)} ${this.#renderFooter(opening)}
+        <div class="body">${this.#renderBody(opening)}</div>
+        ${this.#renderFooter(opening)}
       </wt-dialog>
     `;
   }

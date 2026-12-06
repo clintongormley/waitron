@@ -268,6 +268,13 @@ export class PaymentsScreen extends LitElement {
         margin-block: var(--wt-space-3);
         flex-wrap: wrap;
       }
+      .discovery-body {
+        width: min(
+          var(--wt-form-max-width),
+          calc(var(--wt-dialog-max-width) - 2 * var(--wt-space-5))
+        );
+        max-width: 100%;
+      }
       .discovery-label {
         font-weight: var(--wt-font-weight-bold);
       }
@@ -2338,77 +2345,79 @@ export class PaymentsScreen extends LitElement {
         if (version === this.#discoveryVersion) this.#closeDiscovery();
       }}
     >
-      <p class="discovery-label">${fill("payments.discovery_intro", provider)}</p>
-      ${
-        this.listingFailed
-          ? html`<p role="status">${fill("payments.discovery_failed", provider)}</p>`
-          : this.available === undefined
-            ? html`<p role="status">${fill("payments.discovery_loading", provider)}</p>`
-            : this.available.length === 0
-              ? html`<p>${fill("payments.discovery_empty", provider)}</p>`
-              : this.available.map(
-                  (reader) =>
-                    html`<div
-                      class="discovery-row ${reader.status === "added" ? "added" : reader.status === "available" ? "new" : ""}"
-                      data-test=${`discovery-row-${reader.providerRef}`}
-                    >
-                      <div class="discovery-reader">
+      <div class="discovery-body">
+        <p class="discovery-label">${fill("payments.discovery_intro", provider)}</p>
+        ${
+          this.listingFailed
+            ? html`<p role="status">${fill("payments.discovery_failed", provider)}</p>`
+            : this.available === undefined
+              ? html`<p role="status">${fill("payments.discovery_loading", provider)}</p>`
+              : this.available.length === 0
+                ? html`<p>${fill("payments.discovery_empty", provider)}</p>`
+                : this.available.map(
+                    (reader) =>
+                      html`<div
+                        class="discovery-row ${reader.status === "added" ? "added" : reader.status === "available" ? "new" : ""}"
+                        data-test=${`discovery-row-${reader.providerRef}`}
+                      >
+                        <div class="discovery-reader">
+                          ${
+                            reader.status !== "available"
+                              ? html`<p>
+                                    <strong>${reader.name}</strong
+                                    >${serial(reader).map((part) => ` · ${part}`)}
+                                  </p>
+                                  <p class="discovery-note">
+                                    ${t(reader.status === "added" ? "payments.already_added" : "payments.reader_retained")}
+                                  </p>`
+                              : html`<wt-input
+                                    name="reader-name"
+                                    required
+                                    label=${t("payments.reader_col_name")}
+                                    data-test=${`name-${reader.providerRef}`}
+                                    .value=${this.drafts[reader.providerRef] ?? reader.name}
+                                    .error=${this.#nameInvalid(reader.providerRef) ? t("payments.name_required") : ""}
+                                    ?disabled=${this.busy}
+                                    @keydown=${(event: KeyboardEvent) => submitOnEnter(event, (event.currentTarget as HTMLElement).closest(".discovery-row")!.querySelector("wt-button"))}
+                                    @wt-change=${(event: CustomEvent<{ value: string }>) => {
+                                      if (
+                                        !this.isConnected ||
+                                        !(event.currentTarget as HTMLElement).isConnected ||
+                                        version !== this.#discoveryVersion
+                                      )
+                                        return;
+                                      this.drafts = {
+                                        ...this.drafts,
+                                        [reader.providerRef]: event.detail.value,
+                                      };
+                                      this.#discoveryScopes.get(reader.providerRef)?.changed();
+                                    }}
+                                  ></wt-input>
+                                  <p class="discovery-note">
+                                    ${[
+                                      ...(reader.model ? [modelName(reader.model)] : []),
+                                      ...serial(reader),
+                                      t("payments.reader_not_in_waitron"),
+                                    ].join(" · ")}
+                                  </p>`
+                          }
+                        </div>
                         ${
-                          reader.status !== "available"
-                            ? html`<p>
-                                  <strong>${reader.name}</strong
-                                  >${serial(reader).map((part) => ` · ${part}`)}
-                                </p>
-                                <p class="discovery-note">
-                                  ${t(reader.status === "added" ? "payments.already_added" : "payments.reader_retained")}
-                                </p>`
-                            : html`<wt-input
-                                  name="reader-name"
-                                  required
-                                  label=${t("payments.reader_col_name")}
-                                  data-test=${`name-${reader.providerRef}`}
-                                  .value=${this.drafts[reader.providerRef] ?? reader.name}
-                                  .error=${this.#nameInvalid(reader.providerRef) ? t("payments.name_required") : ""}
-                                  ?disabled=${this.busy}
-                                  @keydown=${(event: KeyboardEvent) => submitOnEnter(event, (event.currentTarget as HTMLElement).closest(".discovery-row")!.querySelector("wt-button"))}
-                                  @wt-change=${(event: CustomEvent<{ value: string }>) => {
-                                    if (
-                                      !this.isConnected ||
-                                      !(event.currentTarget as HTMLElement).isConnected ||
-                                      version !== this.#discoveryVersion
-                                    )
-                                      return;
-                                    this.drafts = {
-                                      ...this.drafts,
-                                      [reader.providerRef]: event.detail.value,
-                                    };
-                                    this.#discoveryScopes.get(reader.providerRef)?.changed();
-                                  }}
-                                ></wt-input>
-                                <p class="discovery-note">
-                                  ${[
-                                    ...(reader.model ? [modelName(reader.model)] : []),
-                                    ...serial(reader),
-                                    t("payments.reader_not_in_waitron"),
-                                  ].join(" · ")}
-                                </p>`
+                          reader.status === "added"
+                            ? nothing
+                            : html`<wt-button
+                                data-test=${`adopt-${reader.providerRef}`}
+                                variant=${reader === firstAddable ? "primary" : "secondary"}
+                                ?disabled=${this.busy || this.#nameInvalid(reader.providerRef)}
+                                @click=${() => void this.#adopt(reader)}
+                                >${t("action.add")}</wt-button
+                              >`
                         }
-                      </div>
-                      ${
-                        reader.status === "added"
-                          ? nothing
-                          : html`<wt-button
-                              data-test=${`adopt-${reader.providerRef}`}
-                              variant=${reader === firstAddable ? "primary" : "secondary"}
-                              ?disabled=${this.busy || this.#nameInvalid(reader.providerRef)}
-                              @click=${() => void this.#adopt(reader)}
-                              >${t("action.add")}</wt-button
-                            >`
-                      }
-                    </div>`,
-                )
-      }
-      <p class="discovery-note">${t("payments.pair_hint")}</p>
+                      </div>`,
+                  )
+        }
+        <p class="discovery-note">${t("payments.pair_hint")}</p>
+      </div>
       <wt-form-actions slot="footer" .error=${bottom}>
         <wt-button
           slot="cancel"
