@@ -205,6 +205,7 @@
           "PrintJobPreview",
           "DemoPrinterJob",
           "PrintJobRow",
+          "PrintQueueMoveOffer",
           "StationPrinter",
           "PrintingApi"
         ],

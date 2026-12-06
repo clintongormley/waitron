@@ -93,7 +93,7 @@ export function printJobInTrouble(now: Date): SQL {
 
 // Unnamed, the planner took `print_jobs_printer_kind_idx` (node:26-slim, SQLite 3.54.0), reading
 // each troubled job's later documents until a printed one: quadratic while none has printed.
-const noLaterPrintedDocument = sql`not exists (select 1 from ${printJobs} as ${laterPrinted} indexed by print_jobs_pull_idx
+export const noLaterPrintedDocument = sql`not exists (select 1 from ${printJobs} as ${laterPrinted} indexed by print_jobs_pull_idx
   where ${laterPrinted.printerId} = ${printJobs.printerId}
   and ${laterPrinted.kind} = 'document'
   and ${laterPrinted.status} = 'done'

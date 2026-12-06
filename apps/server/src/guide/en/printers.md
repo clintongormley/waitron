@@ -106,6 +106,11 @@ Use the arrows at the bottom or the Left and Right keys to move through the prin
 page. On a small screen, scroll sideways across a wide printout. Choose **Reprint** from the preview
 or the queue when it is offered.
 
+When a job is stuck or failed, choose **Print on another printer** on its row to see which
+printers can handle it. If several jobs are stuck on one printer, **Print all N on…** above the
+queue offers printers that can take the whole group. The message counts any jobs that need
+their own printer. After sending, the queue shows how many moved and how many were skipped.
+
 If the queue shows an A4 invoice printed, **Reprint** sends a marked copy to any active receipt
 or A4 printer. If printing failed or the queue says **May have printed**, check the printer and use
 **Orders** to send the invoice again.

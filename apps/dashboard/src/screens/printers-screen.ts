@@ -85,10 +85,8 @@ import { a4Choices, jobStatusName, transportName } from "../i18n/domain.js";
 import {
   ENDED_BY_SERVER,
   JOB_STATUSES,
-  jobErrorMessage,
   jobReason,
   jobStatus,
-  jobWaitMessage,
 } from "../widgets/printer-job-status.js";
 import { formatRecentMinute } from "../date-utils.js";
 import {
@@ -104,7 +102,15 @@ import {
   printerUses,
   type PrinterTableRow,
 } from "./printer-list-presentation.js";
-import { printoutColumn, renderQueueJobStatus } from "./printer-queue-view.js";
+import {
+  movePrintoutColumn,
+  printoutColumn,
+  printerQueueStyles,
+  queueJobStatusSearch,
+  renderMoveResult,
+  renderQueueJobStatus,
+  renderQueueMoves,
+} from "./printer-queue-view.js";
 import { settingsCardStyles, settingsRows, type SettingsRow } from "../widgets/settings-card.js";
 import {
   printerEditForm,
@@ -130,6 +136,7 @@ import type {
   PagePrinterRow,
   PrintAgentRow,
   PrintJobRow,
+  PrintQueueMoveOffer,
   PrintPaperWidth,
   PrintResolution,
   PrintTransport,
@@ -385,6 +392,7 @@ export class PrintersScreen extends LitElement {
     settingsCardStyles,
     printerEditStyles,
     printerListStyles,
+    printerQueueStyles,
     css`
       :host {
         display: block;
@@ -401,17 +409,6 @@ export class PrintersScreen extends LitElement {
         font-size: var(--wt-font-size-sm);
         max-width: calc(2 * var(--wt-cell-name-max-width));
         white-space: normal;
-      }
-      /* The table is never narrower than its content (min-width: max-content, wt-data-table.ts),
-         so a long reason gets a width cap to make it wrap. */
-      wt-data-table::part(job-reason) {
-        max-width: calc(var(--wt-space-6) * 8);
-        overflow-wrap: anywhere;
-      }
-      wt-data-table::part(job-actions) {
-        display: flex;
-        gap: var(--wt-space-2);
-        align-items: center;
       }
       wt-data-table::part(printer-provenance) {
         border: 1px solid var(--wt-color-border);
@@ -475,17 +472,6 @@ export class PrintersScreen extends LitElement {
         align-items: center;
       }
 
-      wt-data-table::part(job-failed),
-      wt-data-table::part(job-held),
-      wt-data-table::part(job-unknown) {
-        font-weight: var(--wt-font-weight-bold);
-      }
-      wt-data-table::part(job-send-details) {
-        max-width: calc(var(--wt-space-6) * 10);
-        margin-block: var(--wt-space-1) 0;
-        color: var(--wt-color-text-muted);
-        font-size: var(--wt-font-size-sm);
-      }
       .printer-filter {
         display: grid;
         gap: var(--wt-space-1);
@@ -1069,13 +1055,17 @@ export class PrintersScreen extends LitElement {
   /** Whether the open agent, printer or printer-name form has been submitted since it opened. */
   @state() private formAttempted = false;
   readonly #preview = new PrintQueuePreview(() => this.requestUpdate());
-  @state() private jobs: PrintJobRow[] = [];
+  @state() private jobs: Awaited<ReturnType<DashboardApi["listRecentJobs"]>> = [];
+  @state() private moveOffer: PrintQueueMoveOffer | null = null;
+  @state() private moveResult: { moved: number; skipped: number } | null = null;
+  @state() private reprintElsewhere = false;
   @state() private completedJobsPage = 0;
   @state() private readingCompletedJobs = false;
   /** The job the Reprint dialog is open on: its row in `jobs`, or the last one it had there. */
   @state() private reprintJob: PrintJobRow | null = null;
   @state() private reprintsSending: ReadonlySet<string> = new Set();
-  readonly #reprintApi: Pick<DashboardApi, "resendPrintJob"> = {
+  readonly #reprintApi: Pick<DashboardApi, "resendPrintJob" | "moveStuckPrintJobs"> = {
+    moveStuckPrintJobs: (source, target, jobs) => this.api.moveStuckPrintJobs(source, target, jobs),
     resendPrintJob: async (id, printerId) => {
       const queuedAt = this.reprintJob?.createdAt;
       this.reprintsSending = new Set([...this.reprintsSending, id]);
@@ -4371,7 +4361,7 @@ export class PrintersScreen extends LitElement {
   #jobColumns(): DataTableColumn<PrintJobRow>[] {
     const jobPrinters = new Map(this.jobs.map((j) => [j.printerId, this.#jobPrinterName(j)]));
     const printerOptions = [...jobPrinters].map(([value, label]) => ({ value, label }));
-    const key = JSON.stringify([currentLocale(), printerOptions]);
+    const key = JSON.stringify([currentLocale(), printerOptions, this.canManage]);
     if (key !== this.#jobColumnKey) {
       this.#jobColumnKey = key;
       this.#jobColumnList = this.#buildJobColumns(printerOptions);
@@ -4425,10 +4415,7 @@ export class PrintersScreen extends LitElement {
           value: jobStatus,
           options: JOB_STATUSES.map((status) => ({ value: status, label: jobStatusName(status) })),
         },
-        searchValue: (j) =>
-          [jobStatusName(jobStatus(j)), jobErrorMessage(j) ?? "", jobWaitMessage(j) ?? ""].join(
-            " ",
-          ),
+        searchValue: queueJobStatusSearch,
         cell: renderQueueJobStatus,
       },
       {
@@ -4460,18 +4447,27 @@ export class PrintersScreen extends LitElement {
         sortValue: (j) => j.deliveredAt,
         cell: (j) => this.#timestamp(j.deliveredAt),
       },
+      ...(this.canManage ? [movePrintoutColumn((job) => this.#reprint(job, true))] : []),
       {
-        key: "preview",
+        key: "actions",
+        pinned: "end",
         label: t("printers.actions"),
         cell: (j) =>
           !canViewPrintout(j)
             ? nothing
-            : html`<div part="job-actions">
-                <wt-button data-test=${`view-job-${j.id}`} @click=${() => void this.#viewJob(j)}
+            : html`<dashboard-row-actions
+                data-test=${`print-job-actions-${j.id}`}
+                .label=${fill("printers.row_actions", { name: j.printerName })}
+              >
+                <wt-button
+                  icon="menu-open"
+                  data-test=${`view-job-${j.id}`}
+                  @click=${() => void this.#viewJob(j)}
                   >${t("printers.view_job")}</wt-button
                 >${
-                  j.canResend
+                  j.canResend && (!j.stuck || !this.canManage)
                     ? html`<wt-button
+                        icon="menu-print"
                         data-test=${`resend-job-${j.id}`}
                         ?loading=${this.reprintsSending.has(j.id)}
                         @click=${() => this.#reprint(j)}
@@ -4479,7 +4475,7 @@ export class PrintersScreen extends LitElement {
                       >`
                     : nothing
                 }
-              </div>`,
+              </dashboard-row-actions>`,
       },
     ];
   }
@@ -4492,6 +4488,15 @@ export class PrintersScreen extends LitElement {
         this.jobs.length === 0 && this.#queries.failing("listRecentJobs"),
         (errorMessage) =>
           html`<p class="hint">${t("printers.jobs_limit")}</p>
+            ${renderMoveResult(this.moveResult)}
+            ${
+              this.canManage
+                ? renderQueueMoves(this.jobs.moveOffers ?? [], this.jobs, (offer) => {
+                    this.moveResult = null;
+                    this.moveOffer = offer;
+                  })
+                : nothing
+            }
             ${
               hasOlder || this.completedJobsPage > 0
                 ? html`<wt-button
@@ -4547,35 +4552,44 @@ export class PrintersScreen extends LitElement {
   }
 
   #renderReprint(): TemplateResult | typeof nothing {
-    if (this.reprintJob === null) return nothing;
-    const id = this.reprintJob.id;
+    if (this.reprintJob === null && this.moveOffer === null) return nothing;
+    const id = this.reprintJob?.id;
     return html`<dashboard-print-job-reprint-dialog
       .api=${this.#reprintApi}
       .job=${this.reprintJob}
+      .moveOffer=${this.moveOffer}
+      .elsewhereOnly=${this.reprintElsewhere}
       .printers=${
-        this.reprintJob.kind === "a4"
+        this.reprintJob?.kind === "a4"
           ? [...this.printers, ...a4Choices(this.pagePrinters)]
           : this.printers
       }
       @reprint-close=${() => {
-        this.reprintJob = null;
+        this.reprintJob = this.moveOffer = null;
       }}
-      @reprinted=${(event: CustomEvent<{ printerName: string }>) => {
-        if (this.reprintJob?.id === id) {
+      @reprinted=${(
+        event: CustomEvent<{ printerName: string; moved?: { moved: number; skipped: number } }>,
+      ) => {
+        if (event.detail.moved) {
+          this.moveOffer = null;
+          this.moveResult = event.detail.moved;
+        } else if (id !== undefined && this.reprintJob?.id === id) {
           this.reprintJob = null;
           void this.updateComplete.then(() =>
             this.renderRoot.querySelector("dashboard-print-job-preview")?.focusAfterReprint(id),
           );
         }
-        this.reprintSentTo = event.detail.printerName;
+        if (!event.detail.moved) this.reprintSentTo = event.detail.printerName;
         if (this.isConnected) void this.#load();
       }}
     ></dashboard-print-job-reprint-dialog>`;
   }
 
-  #reprint(job: PrintJobRow): void {
+  #reprint(job: PrintJobRow, elsewhere = false): void {
     if (this.reprintsSending.has(job.id)) return;
     this.#preview.reprintError = null;
+    this.moveResult = null;
+    this.reprintElsewhere = elsewhere;
     this.reprintJob = job;
   }
 

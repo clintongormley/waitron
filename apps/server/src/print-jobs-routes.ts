@@ -21,10 +21,10 @@ import {
 } from "@waitron/server-kit";
 import { isPrintSendFailureCode } from "@waitron/print-agent";
 import { AppError } from "@waitron/shared";
-import { eq, sql, desc, and, or, ne, gte, lt, inArray } from "drizzle-orm";
+import { eq, sql, desc, and, exists, or, ne, lt, inArray } from "drizzle-orm";
 import type { Hono } from "hono";
 import { readSendingPagePrinters, pagePrinterHold } from "./invoice-delivery-status.js";
-import { assertPrintPayload } from "./invoice-print.js";
+import { assertPrintPayload, emailBlockingOriginalReceipt } from "./invoice-print.js";
 import type { PageTestPages } from "./page-test-pages.js";
 import type { PrintApiDeps, PrintPermissionGate } from "./print-api-deps.js";
 import { run } from "./print-api-errors.js";
@@ -41,9 +41,18 @@ import {
   isCompletedReceiptOriginal,
   reprintJobOn,
 } from "./print-job-reprint.js";
+import {
+  exhaustedWithoutReplacement,
+  moveStuckPrintJobs,
+  printJobMoveOffers,
+  readFailedConnections,
+  recentFailedPrintJobs,
+  RECENT_JOBS_LIMIT,
+  seenForMove,
+} from "./print-job-move.js";
 import { RECEIPT_OUT_OF_DATE } from "./receipt-print.js";
 
-export const RECENT_JOBS_LIMIT = 100;
+export { RECENT_JOBS_LIMIT };
 
 export function mountPrintJobsRoutes(
   app: Hono,
@@ -58,7 +67,8 @@ export function mountPrintJobsRoutes(
   app.get("/management-api/print-jobs", (c) =>
     run(c, log, async () => {
       const sessionId = requireManagementSession(c);
-      const rows = await gated(sessionId, async (tx) => {
+      const withMoveOffers = c.req.query("moveOffers") === "1";
+      const queue = await gated(sessionId, async (tx) => {
         const completedPage = c.req.query("completedPage") ?? "0";
         const offset = Number(completedPage) * RECENT_JOBS_LIMIT;
         if (!/^\d+$/.test(completedPage) || !Number.isSafeInteger(offset))
@@ -70,17 +80,6 @@ export function mountPrintJobsRoutes(
           .orderBy(sql`${printJobs.deliveredAt} desc nulls last`, desc(printJobs.id))
           .limit(RECENT_JOBS_LIMIT)
           .offset(offset);
-        const recentFailed = tx
-          .select({ id: printJobs.id })
-          .from(printJobs)
-          .where(
-            and(
-              eq(printJobs.status, "failed"),
-              or(ne(printJobs.kind, "document"), gte(printJobs.attempts, MAX_DELIVERY_ATTEMPTS)),
-            ),
-          )
-          .orderBy(desc(printJobs.createdAt), desc(printJobs.id))
-          .limit(RECENT_JOBS_LIMIT);
         const jobs = await tx
           .select({
             id: printJobs.id,
@@ -105,6 +104,12 @@ export function mountPrintJobsRoutes(
             lastError: printJobs.lastError,
             createdAt: printJobs.createdAt,
             deliveredAt: printJobs.deliveredAt,
+            moveExhausted: withMoveOffers
+              ? sql<number>`case when ${printers.transport} = 'network_tcp'
+                then ${exhaustedWithoutReplacement(deps.now?.() ?? new Date())} else 0 end`
+              : sql<number>`0`,
+            emailBlocksOriginal: sql<number>`case when ${printJobs.receiptCopy} = 0
+              then ${exists(emailBlockingOriginalReceipt(tx, printJobs.saleId))} else 0 end`,
             // `jobWidthDots` reads a printout's width from its first ten bytes alone.
             head: sql<Uint8Array | null>`substr(${printJobs.payload}, 1, 10)`,
             // Correlated to the outer `print_jobs`; the join below keeps both sides qualified.
@@ -134,7 +139,7 @@ export function mountPrintJobsRoutes(
                 lt(printJobs.attempts, MAX_DELIVERY_ATTEMPTS),
               ),
               inArray(printJobs.id, recentCompleted),
-              inArray(printJobs.id, recentFailed),
+              inArray(printJobs.id, recentFailedPrintJobs(tx)),
             ),
           )
           .orderBy(desc(printJobs.createdAt), desc(printJobs.id));
@@ -171,23 +176,37 @@ export function mountPrintJobsRoutes(
           await tx
             .select({
               id: printers.id,
+              transport: printers.transport,
+              localKey: printers.localKey,
               ...receiptRollColumns,
             })
             .from(printers)
             .where(and(isReceiptPrinter(), eq(printers.active, true)))
         ).map((printer) => ({
-          id: printer.id,
+          ...printer,
           dots: textGrid(printer.paperWidth, printer.resolution).widthDots,
         }));
+        const visible = visibleNow();
+        const seenNow: PrinterSeen = (printer) => seen(printer, visible);
+        const failedConnections = await readFailedConnections(tx, [
+          ...targets.filter(({ transport }) => transport === "network_tcp").map(({ id }) => id),
+          ...jobs
+            .filter(({ printerTransport }) => printerTransport === "network_tcp")
+            .map(({ printerId }) => printerId),
+        ]);
+        const reachable = seenForMove(seenNow, failedConnections);
         const a4Targets = jobs.some((job) => job.deliveryMedium === "a4" && job.status === "done")
           ? [...targets.map(({ id }) => id), ...(await activeA4QueuePrinters(tx))]
           : [];
-        const reprint = (job: {
-          printerId: string;
-          saleId: string | null;
-          head: Uint8Array | null;
-          linked: number;
-        }): { reprintRule: ReprintRule; reprintPrinterIds: string[] } => {
+        const reprint = (
+          job: {
+            printerId: string;
+            saleId: string | null;
+            head: Uint8Array | null;
+            linked: number;
+          },
+          move: boolean,
+        ): { reprintRule: ReprintRule; reprintPrinterIds: string[] } => {
           const { rule, fits } = reprintRule(
             job.saleId,
             job.linked && job.head !== null ? jobWidthDots(job.head) : null,
@@ -195,17 +214,21 @@ export function mountPrintJobsRoutes(
           return {
             reprintRule: rule,
             reprintPrinterIds: targets
-              .filter((printer) => printer.id !== job.printerId && fits(printer.dots))
+              .filter(
+                (printer) =>
+                  printer.id !== job.printerId &&
+                  fits(printer.dots) &&
+                  (!move || reachable(printer)),
+              )
               .map((printer) => printer.id),
           };
         };
-        const visible = visibleNow();
-        const seenNow: PrinterSeen = (printer) => seen(printer, visible);
+        const moveCandidates: Parameters<typeof printJobMoveOffers>[0] = [];
         const sendingHolds = jobs.some((job) => job.kind === "a4" && job.status === "queued")
           ? new Map((await readSendingPagePrinters(tx)).map((row) => [row.printerId, row.hold]))
           : new Map();
         const label = await readPrintJobLabels(tx, jobs);
-        return jobs.map(
+        const rows = jobs.map(
           ({
             kind,
             pageDocument,
@@ -223,6 +246,8 @@ export function mountPrintJobsRoutes(
             printoutKind,
             head,
             linked,
+            moveExhausted,
+            emailBlocksOriginal,
             ...job
           }) => {
             const printout = label({
@@ -259,15 +284,23 @@ export function mountPrintJobsRoutes(
                 canResend,
               };
             }
-            const where = reprint({ printerId: job.printerId, saleId, head, linked });
             const printer = {
+              id: job.printerId,
               active: printerActive,
               deletedAt: printerDeletedAt,
               transport: printerTransport,
               localKey: printerLocalKey,
             };
             const unseen = printer.active && !seenNow(printer);
-            const stuck = isStuckJob({ ...job, kind }, printer, seenNow);
+            const stuck = isStuckJob({ ...job, kind }, printer, reachable);
+            const connectionFailure = failedConnections.get(job.printerId);
+            const move = stuck || (moveExhausted === 1 && connectionFailure !== undefined);
+            const where = reprint({ printerId: job.printerId, saleId, head, linked }, move);
+            const reservedOriginal =
+              receiptCopy === false &&
+              (emailBlocksOriginal === 1 || reservedByAnother({ id: job.id, saleId }));
+            if (withMoveOffers && printerDeletedAt === null && !reservedOriginal && move)
+              moveCandidates.push({ ...job, ...where });
             return {
               ...job,
               printout,
@@ -280,19 +313,24 @@ export function mountPrintJobsRoutes(
               ...(kind === "drawer" ? { kind } : {}),
               ...(unseen && (isWaiting({ ...job, kind }) || job.status === "printing")
                 ? { waitReason: "printer.not_visible" as const }
-                : {}),
+                : stuck && printer.active && connectionFailure !== undefined
+                  ? { waitReason: connectionFailure }
+                  : {}),
               stuck,
               canResend:
                 printerDeletedAt === null &&
                 (isCompletedReceiptOriginal({ ...job, kind, receiptCopy, saleId }) ||
-                  (!(receiptCopy === false && reservedByAnother({ id: job.id, saleId })) &&
+                  (!reservedOriginal &&
                     (canResendPrintJob({ ...job, kind, receiptCopy }) ||
                       (stuck && where.reprintPrinterIds.length > 0)))),
             };
           },
         );
+        return withMoveOffers
+          ? { jobs: rows, moveOffers: printJobMoveOffers(moveCandidates) }
+          : rows;
       });
-      return c.json(rows);
+      return c.json(queue);
     }),
   );
 
@@ -305,8 +343,54 @@ export function mountPrintJobsRoutes(
         body.printerId === undefined ? undefined : requireBodyUuid(body.printerId, "printerId");
       const result = await gated(
         sessionId,
+        async (tx, personId) => {
+          const [source] =
+            printerId === undefined
+              ? []
+              : await tx
+                  .select({ id: printJobs.printerId })
+                  .from(printJobs)
+                  .where(eq(printJobs.id, id));
+          const reachable =
+            source === undefined
+              ? seen
+              : seenForMove(seen, await readFailedConnections(tx, [source.id]));
+          return reprintJobOn(tx, deps.layOutSaleReceipt, id, printerId, personId, deps.now?.(), {
+            seen: reachable,
+          });
+        },
+        "hardware.manage",
+      );
+      return c.json(result, 202);
+    }),
+  );
+
+  app.post("/management-api/print-jobs/move-stuck", (c) =>
+    run(c, log, async () => {
+      const sessionId = requireManagementSession(c);
+      const body = await readJsonBody<{
+        sourcePrinterId?: unknown;
+        targetPrinterId?: unknown;
+        jobIds?: unknown;
+      }>(c);
+      const source = requireBodyUuid(body.sourcePrinterId, "sourcePrinterId");
+      const target = requireBodyUuid(body.targetPrinterId, "targetPrinterId");
+      if (!Array.isArray(body.jobIds) || body.jobIds.length === 0)
+        throw new AppError("management.request_invalid", { field: "jobIds" });
+      const ids = [...new Set(body.jobIds.map((id: unknown) => requireBodyUuid(id, "jobIds")))];
+      const result = await gated(
+        sessionId,
         (tx, personId) =>
-          reprintJobOn(tx, deps.layOutSaleReceipt, id, printerId, personId, deps.now?.(), { seen }),
+          moveStuckPrintJobs(
+            tx,
+            deps.layOutSaleReceipt,
+            source,
+            target,
+            ids,
+            personId,
+            seen,
+            deps.now?.() ?? new Date(),
+          ),
         "hardware.manage",
       );
       return c.json(result, 202);

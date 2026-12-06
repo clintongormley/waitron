@@ -2591,10 +2591,21 @@ describe("DashboardApi — printing (agents + printers + jobs)", () => {
   });
 
   it("listRecentJobs GETs /management-api/print-jobs with credentials", async () => {
-    const fetchImpl = vi.fn().mockResolvedValue(jsonResponse(jobs));
+    const moveOffers = [
+      {
+        sourcePrinterId: "p1",
+        printerName: "Kitchen",
+        jobIds: ["j1"],
+        targetPrinterIds: ["p2"],
+        ownOnlyCount: 0,
+      },
+    ];
+    const fetchImpl = vi.fn().mockResolvedValue(jsonResponse({ jobs, moveOffers }));
     const api = new DashboardApi("", fetchImpl);
-    expect(await api.listRecentJobs()).toEqual(jobs);
-    expect(fetchImpl).toHaveBeenCalledWith("/management-api/print-jobs", {
+    const listed = await api.listRecentJobs();
+    expect([...listed]).toEqual(jobs);
+    expect(listed.moveOffers).toEqual(moveOffers);
+    expect(fetchImpl).toHaveBeenCalledWith("/management-api/print-jobs?moveOffers=1", {
       method: "GET",
       credentials: "include",
       signal: expect.any(AbortSignal),

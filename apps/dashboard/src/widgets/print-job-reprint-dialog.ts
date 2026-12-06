@@ -6,7 +6,7 @@ import "@waitron/ui/src/components/wt-button.js";
 import "@waitron/ui/src/components/wt-combobox.js";
 import "@waitron/ui/src/components/wt-form-actions.js";
 import type { DashboardApi } from "../api/client.js";
-import type { PrintJobRow, Printer } from "../api/printing-api.js";
+import type { PrintJobRow, Printer, PrintQueueMoveOffer } from "../api/printing-api.js";
 import { codeMessage, codeOf } from "../i18n/codes.js";
 import { bottomMessage, refusal } from "../i18n/form-message.js";
 import { fill, t } from "../i18n/t.js";
@@ -31,7 +31,9 @@ export class PrintJobReprintDialog extends LitElement {
       }
     `,
   ];
-  @property({ attribute: false }) api!: Pick<DashboardApi, "resendPrintJob">;
+  @property({ attribute: false }) api!: Pick<DashboardApi, "resendPrintJob" | "moveStuckPrintJobs">;
+  @property({ attribute: false }) moveOffer: PrintQueueMoveOffer | null = null;
+  @property({ type: Boolean }) elsewhereOnly = false;
   @property({ attribute: false }) job: PrintJobRow | null = null;
   @property({ attribute: false }) printers: ReprintPrinter[] = [];
   @state() private printerId = "";
@@ -44,7 +46,11 @@ export class PrintJobReprintDialog extends LitElement {
 
   /** A new row for the same job is a refresh of what it offers, not a new opening. */
   override willUpdate(changed: PropertyValues<this>): void {
-    if (changed.has("job") && changed.get("job")?.id !== this.job?.id) {
+    if (
+      (changed.has("job") && changed.get("job")?.id !== this.job?.id) ||
+      changed.has("moveOffer") ||
+      changed.has("elsewhereOnly")
+    ) {
       this.#opening += 1;
       this.sending = false;
       this.errorKey = null;
@@ -63,12 +69,12 @@ export class PrintJobReprintDialog extends LitElement {
   /** The job's own printer, offered while it is active and the job is not stuck on it. */
   #original(): ReprintPrinter | undefined {
     const job = this.job;
-    if (job === null || job.stuck) return undefined;
+    if (job === null || job.stuck || this.elsewhereOnly) return undefined;
     return this.printers.find((printer) => printer.id === job.printerId && printer.active);
   }
 
   #offers(): ReprintPrinter[] {
-    const ids = new Set(this.job?.reprintPrinterIds ?? []);
+    const ids = new Set(this.moveOffer?.targetPrinterIds ?? this.job?.reprintPrinterIds ?? []);
     const others = this.printers
       .filter(
         (printer) => printer.active && ids.has(printer.id) && printer.id !== this.job?.printerId,
@@ -79,7 +85,8 @@ export class PrintJobReprintDialog extends LitElement {
   }
 
   async #send(offers: ReprintPrinter[]): Promise<void> {
-    if (this.job === null || this.printerId === "" || this.sending) return;
+    const { job, moveOffer } = this;
+    if ((!job && !moveOffer) || this.printerId === "" || this.sending) return;
     const opening = this.#opening;
     const printerId = this.printerId;
     const printerName = offers.find((printer) => printer.id === printerId)?.name ?? "";
@@ -87,10 +94,23 @@ export class PrintJobReprintDialog extends LitElement {
     this.errorKey = null;
     this.printerErrorKey = null;
     try {
-      await this.api.resendPrintJob(this.job.id, printerId);
+      let moved: { moved: number; skipped: number } | undefined;
+      if (moveOffer) {
+        moved = await this.api.moveStuckPrintJobs(
+          moveOffer.sourcePrinterId,
+          printerId,
+          moveOffer.jobIds,
+        );
+      } else if (job) {
+        await this.api.resendPrintJob(job.id, printerId);
+      }
       if (opening !== this.#opening) return;
       this.dispatchEvent(
-        new CustomEvent("reprinted", { detail: { printerName }, bubbles: true, composed: true }),
+        new CustomEvent("reprinted", {
+          detail: { printerName, moved },
+          bubbles: true,
+          composed: true,
+        }),
       );
     } catch (error) {
       if (opening !== this.#opening) return;
@@ -102,11 +122,12 @@ export class PrintJobReprintDialog extends LitElement {
     }
   }
 
-  #renderChoice(job: PrintJobRow, offers: ReprintPrinter[]) {
+  #renderChoice(job: PrintJobRow | null, offers: ReprintPrinter[]) {
     if (offers.length === 0)
       return html`<p data-test="reprint-nowhere">
         ${
           // A job stuck on an active printer no agent sees is not offered it either.
+          job === null ||
           this.printers.some((printer) => printer.id === job.printerId && printer.active)
             ? t("printers.reprint_none_elsewhere")
             : fill(
@@ -118,13 +139,13 @@ export class PrintJobReprintDialog extends LitElement {
         }
       </p>`;
     const rule =
-      job.reprintRule === "wide_enough"
+      job?.reprintRule === "wide_enough"
         ? t("printers.reprint_wide_enough")
-        : job.reprintRule === "own"
+        : job?.reprintRule === "own"
           ? t("printers.reprint_own_only")
           : "";
     return html`${
-        job.stuck
+        job?.stuck && !this.elsewhereOnly
           ? html`<p data-test="reprint-stuck">
               ${fill("printers.reprint_stuck", { printer: job.printerName })}
             </p>`
@@ -139,7 +160,7 @@ export class PrintJobReprintDialog extends LitElement {
         .error=${
           this.printerErrorKey === null
             ? ""
-            : job.kind === "a4"
+            : job?.kind === "a4"
               ? t("printers.reprint_destination_unavailable")
               : codeMessage(this.printerErrorKey)
         }
@@ -157,16 +178,19 @@ export class PrintJobReprintDialog extends LitElement {
     const job = this.job;
     const offers = this.#offers();
     const chosen = this.printerId !== "";
+    const open = job !== null || this.moveOffer !== null;
+    const moving = this.moveOffer !== null || this.elsewhereOnly;
+    const heading = t(moving ? "printers.move_one" : "printers.resend_job");
     return html`<wt-dialog
-      .open=${job !== null}
-      heading=${t("printers.resend_job")}
+      .open=${open}
+      heading=${heading}
       @wt-close=${(event: Event) => {
         event.stopPropagation();
         if (event.target === event.currentTarget)
           this.dispatchEvent(new CustomEvent("reprint-close", { bubbles: true, composed: true }));
       }}
     >
-      ${job === null ? nothing : this.#renderChoice(job, offers)}
+      ${open ? this.#renderChoice(job, offers) : nothing}
       <wt-form-actions
         slot="footer"
         .error=${bottomMessage(
@@ -188,7 +212,7 @@ export class PrintJobReprintDialog extends LitElement {
           ?disabled=${!chosen}
           ?loading=${this.sending}
           @click=${() => void this.#send(offers)}
-          >${t("printers.resend_job")}</wt-button
+          >${t(moving ? "printers.move_print" : "printers.resend_job")}</wt-button
         >
       </wt-form-actions>
     </wt-dialog>`;
