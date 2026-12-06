@@ -186,9 +186,11 @@ it("gives each dish its stop and station while Lunch runs, read at 14:30", async
     now: instant("14:30"),
   });
   expect(answer.dishes).toHaveLength(2);
+  // The Counter's unsaved basket sends an id with no bill behind it.
+  expect(await read(v, newRowId())).toEqual(answer);
 });
 
-it("gives Lunch's menus at 15:20 to a bill that ordered during Lunch, not to a new bill", async () => {
+it("gives Lunch's menus at 15:20 to a bill whose party, joined or not, ordered during Lunch, and to no other", async () => {
   at("14:30");
   const v = await lunchVenue();
   const lunchBill = await seat(v, 0, true);
@@ -196,44 +198,23 @@ it("gives Lunch's menus at 15:20 to a bill that ordered during Lunch, not to a n
   const lateBill = await seat(v, 1, false);
   at("15:20");
   const answer = await read(v, lunchBill.tabId);
-  expect(answer).toMatchObject({
-    menus: [{ menuId: v.menu, periodName: "Lunch", ended: true, until: instant("16:00") }],
-    now: instant("15:20"),
-  });
+  const lunchMenus = [
+    { menuId: v.menu, periodName: "Lunch", ended: true, until: instant("16:00") },
+  ];
+  expect(answer).toMatchObject({ menus: lunchMenus, now: instant("15:20") });
   expect(answer.dishes).toEqual(expect.arrayContaining(dishes(v, "14:45", "16:00")));
   expect(await read(v, lateBill.tabId)).toEqual(nothing("15:20"));
   expect(await read(v)).toEqual(nothing("15:20"));
-});
-
-it("answers an id with no bill behind it, as the Counter's unsaved basket sends, as if no bill was given", async () => {
-  at("14:30");
-  const v = await lunchVenue();
-  const unsaved = newRowId();
-  expect(await read(v, unsaved)).toEqual(await read(v));
-  await seat(v, 0, true);
-  at("15:20");
-  expect(await read(v, unsaved)).toEqual(nothing("15:20"));
-});
-
-it("counts a joined party when either party ordered during Lunch", async () => {
-  at("14:30");
-  const v = await lunchVenue();
-  const lunchParty = await seat(v, 0, true);
-  at("15:10");
-  const lateParty = await seat(v, 1, false);
-  at("15:20");
-  expect(await read(v, lateParty.tabId)).toEqual(nothing("15:20"));
+  expect(await read(v, newRowId())).toEqual(nothing("15:20"));
   await withTransaction(suite.db, (tx) =>
     combineParties(tx, origin(v), {
-      from: lunchParty.partyId,
-      into: lateParty.partyId,
+      from: lunchBill.partyId,
+      into: lateBill.partyId,
       tables: "join",
       operatorId: OPERATOR,
     }),
   );
-  expect((await read(v, lateParty.tabId)).menus).toEqual([
-    { menuId: v.menu, periodName: "Lunch", ended: true, until: instant("16:00") },
-  ]);
+  expect((await read(v, lateBill.tabId)).menus).toEqual(lunchMenus);
 });
 
 it.each([
@@ -267,28 +248,32 @@ it("stops every dish at Lunch's end when no station has last orders", async () =
   expect(answer.stations).toEqual([{ id: v.kitchen, name: "Kitchen" }]);
 });
 
-it("answers no dishes while the zone is closed", async () => {
+it.each([
+  [
+    "the zone is closed",
+    async (v: Venue) =>
+      withTransaction(suite.db, async (tx) =>
+        replaceZoneClosedWeek(
+          tx,
+          v.zoneId,
+          [0, 1, 2, 3, 4, 5, 6].map((weekday) => ({
+            weekday,
+            ranges: [{ startsAt: "14:00", endsAt: "15:00" }],
+          })),
+          await readBusinessDayScheduleRevision(tx),
+        ),
+      ),
+  ],
+  [
+    "the venue's clock cannot be read",
+    async () =>
+      suite.db.run(
+        sql`update settings set doc = json_set(doc, '$.timeZone', ${"Nowhere/Never"}) where module = 'business_day'`,
+      ),
+  ],
+] as const)("answers no dishes while %s", async (_, stop) => {
   at("14:30");
   const v = await lunchVenue();
-  await withTransaction(suite.db, async (tx) =>
-    replaceZoneClosedWeek(
-      tx,
-      v.zoneId,
-      [0, 1, 2, 3, 4, 5, 6].map((weekday) => ({
-        weekday,
-        ranges: [{ startsAt: "14:00", endsAt: "15:00" }],
-      })),
-      await readBusinessDayScheduleRevision(tx),
-    ),
-  );
-  expect(await read(v)).toEqual(nothing("14:30"));
-});
-
-it("answers no dishes while the venue's clock cannot be read", async () => {
-  at("14:30");
-  const v = await lunchVenue();
-  await suite.db.run(
-    sql`update settings set doc = json_set(doc, '$.timeZone', ${"Nowhere/Never"}) where module = 'business_day'`,
-  );
+  await stop(v);
   expect(await read(v)).toEqual(nothing("14:30"));
 });

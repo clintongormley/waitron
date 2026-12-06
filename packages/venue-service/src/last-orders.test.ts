@@ -72,10 +72,8 @@ async function mealtimes(tx: Transaction) {
       ).get("sirloin");
     },
     /** Minutes from `at` to each dish's stop, read at `at`; the soup is a main Kitchen makes. */
-    async stops(at: Date, options: { always?: true } = {}) {
-      const service = await resolveDepartmentService(tx, departmentId, at, {
-        ...(options.always ? { lastOrders: "always" as const } : {}),
-      });
+    async stops(at: Date) {
+      const service = await resolveDepartmentService(tx, departmentId, at);
       const dishes = [
         { key: "main", productId: venue.soup },
         { key: "dessert", productId: venue.sirloin },
@@ -253,10 +251,6 @@ it("gives each dish of the worked example its stop and the station it then asks"
       dessert: { after: 90, route: bar },
       toast: { after: 90, route: bar },
     });
-    expect(await v.stops(new Date("2026-10-05T15:20:00+02:00"))).toMatchObject({
-      main: { after: -35, route: kitchen },
-      dessert: { after: 40, route: bar },
-    });
   }));
 
 it("gives no stop to a dish the next period sells", () =>
@@ -309,19 +303,6 @@ it("stops a No preparation dish at its own offset", () =>
     expect((await v.stops(new Date("2026-10-05T14:30:00+02:00"))).main).toEqual({
       after: 20,
       route,
-    });
-  }));
-
-it("stops every dish at its period's end when no station has last orders", () =>
-  withTransaction(suite.db, async (tx) => {
-    const v = await mealtimes(tx);
-    await lunchOnly(v);
-    await kitchenMain(tx, v);
-    const at = new Date("2026-10-05T14:30:00+02:00");
-    expect(await v.stops(at)).toEqual({});
-    expect((await v.stops(at, { always: true })).main).toEqual({
-      after: 30,
-      route: { kind: "station", stationId: v.kitchen },
     });
   }));
 

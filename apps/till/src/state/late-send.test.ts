@@ -309,74 +309,40 @@ describe("isLateSendManagerRefusal", () => {
 });
 
 describe("endedPeriodOf with the last orders read", () => {
-  const MINUTE = 60_000;
   const now = Date.parse("2026-12-06T14:50:00Z");
-  const at = (minutes: number) => new Date(now + minutes * MINUTE).toISOString();
+  /** Stopping `minutes` from now, asking Kitchen, or No preparation when `kitchen` is false. */
+  const dish = (menuItemId: string, minutes: number, kitchen = true) => ({
+    menuId: "lunch",
+    menuItemId,
+    stopsAt: new Date(now + minutes * 60_000).toISOString(),
+    stationId: kitchen ? "st-kitchen" : null,
+    noPreparation: !kitchen,
+  });
   const stops = LastOrders.read(
     {
       stations: [{ id: "st-kitchen", name: "Kitchen" }],
       menus: [{ menuId: "lunch", periodName: "Lunch", ended: false, until: null }],
-      dishes: [
-        {
-          menuId: "lunch",
-          menuItemId: "beer-lunch",
-          stopsAt: at(-5),
-          stationId: "st-kitchen",
-          noPreparation: false,
-        },
-        {
-          menuId: "lunch",
-          menuItemId: "soup-lunch",
-          stopsAt: at(5),
-          stationId: "st-kitchen",
-          noPreparation: false,
-        },
-        {
-          menuId: "lunch",
-          menuItemId: "bread-lunch",
-          stopsAt: at(-5),
-          stationId: null,
-          noPreparation: true,
-        },
-      ],
-      now: at(0),
+      dishes: [dish("beer-lunch", -5), dish("soup-lunch", 5), dish("bread-lunch", -5, false)],
+      now: new Date(now).toISOString(),
     },
     now,
   );
-  const offers = index([
-    beerLunch,
-    offer("soup-lunch", "lunch", "soup"),
-    offer("bread-lunch", "lunch", "bread"),
-    toast,
-  ]);
+  const offers = index([beerLunch, toast]);
+  const marked = (menuItemId: string, extra?: Partial<OrderLine>) =>
+    endedPeriodOf(line(menuItemId, extra), offers, stops, now);
 
-  it("marks a stopped dish of a running menu with the station it asks", () => {
-    expect(endedPeriodOf(line("beer-lunch"), offers, stops, now)).toEqual({
-      menuId: "lunch",
-      periodName: "Lunch",
-      station: "Kitchen",
-    });
+  it("marks a stopped dish with the station it asks, or none for No preparation", () => {
+    const lunch = { menuId: "lunch", periodName: "Lunch" };
+    expect(marked("beer-lunch")).toEqual({ ...lunch, station: "Kitchen" });
+    expect(marked("bread-lunch")).toEqual({ ...lunch, station: null });
   });
 
-  it("marks a stopped No preparation dish without a station", () => {
-    expect(endedPeriodOf(line("bread-lunch"), offers, stops, now)).toEqual({
-      menuId: "lunch",
-      periodName: "Lunch",
-      station: null,
-    });
-  });
-
-  it("does not mark a dish still counting down, or a stored line", () => {
-    expect(endedPeriodOf(line("soup-lunch"), offers, stops, now)).toBeUndefined();
-    expect(
-      endedPeriodOf(line("beer-lunch", { workingOrderLineId: "wol-1" }), offers, stops, now),
-    ).toBeUndefined();
+  it("marks neither a dish still counting down nor a stored line", () => {
+    expect(marked("soup-lunch")).toBeUndefined();
+    expect(marked("beer-lunch", { workingOrderLineId: "wol-1" })).toBeUndefined();
   });
 
   it("keeps the period's mark for a dish the read does not answer", () => {
-    expect(endedPeriodOf(line("toast-breakfast"), offers, stops, now)).toEqual({
-      menuId: "breakfast",
-      periodName: "Breakfast",
-    });
+    expect(marked("toast-breakfast")).toEqual({ menuId: "breakfast", periodName: "Breakfast" });
   });
 });

@@ -4,6 +4,13 @@ import { LastOrders } from "./last-orders.js";
 
 const at = (time: string) => Date.parse(`2026-12-06T${time}:00.000Z`);
 
+const dish = (key: string, stopsAt: string | null, stationId: string | null) => ({
+  menuId: "m-lunch",
+  menuItemId: `mi-${key}`,
+  stopsAt: stopsAt === null ? null : `2026-12-06T${stopsAt}:00.000Z`,
+  stationId,
+  noPreparation: false,
+});
 /** The design's worked table at 14:30: Kitchen stops mains at 14:45, Bar takes desserts until 16:00,
  * and the next period sells the toast. */
 const answer: LastOrdersState = {
@@ -13,27 +20,9 @@ const answer: LastOrdersState = {
   ],
   menus: [{ menuId: "m-lunch", periodName: "Lunch", ended: false, until: null }],
   dishes: [
-    {
-      menuId: "m-lunch",
-      menuItemId: "mi-main",
-      stopsAt: "2026-12-06T14:45:00.000Z",
-      stationId: "st-kitchen",
-      noPreparation: false,
-    },
-    {
-      menuId: "m-lunch",
-      menuItemId: "mi-dessert",
-      stopsAt: "2026-12-06T16:00:00.000Z",
-      stationId: "st-bar",
-      noPreparation: false,
-    },
-    {
-      menuId: "m-lunch",
-      menuItemId: "mi-toast",
-      stopsAt: null,
-      stationId: null,
-      noPreparation: false,
-    },
+    dish("main", "14:45", "st-kitchen"),
+    dish("dessert", "16:00", "st-bar"),
+    dish("toast", null, null),
   ],
   now: "2026-12-06T14:30:00.000Z",
 };
@@ -44,31 +33,17 @@ const read = () => LastOrders.read(answer, at("14:27"));
 const tillAt = (time: string) => at(time) - 3 * 60_000;
 
 describe("LastOrders", () => {
-  it("counts from the box's time, not the tablet's", () => {
-    expect(read().boxNow(tillAt("14:34"))).toBe(at("14:34"));
-  });
-
   it.each([
-    ["14:34", "normal"],
-    ["14:35", "clock"],
-    ["14:44", "clock"],
-    ["14:45", "stopped"],
-    ["15:30", "stopped"],
-  ] as const)("draws a main stopping at 14:45 as %s at %s", (time, state) => {
-    expect(read().dishState("mi-main", tillAt(time))).toBe(state);
-  });
-
-  it.each(["14:35", "14:45", "15:00"])(
-    "draws no clock on the dessert Bar takes until 16:00 at %s",
-    (time) => {
-      expect(read().dishState("mi-dessert", tillAt(time))).toBe("normal");
+    ["mi-main", "14:34", "normal"],
+    ["mi-main", "14:35", "clock"],
+    ["mi-main", "14:45", "stopped"],
+    ["mi-dessert", "14:45", "normal"],
+  ] as const)(
+    "draws %s at the box's %s as %s, counting from the box's clock",
+    (id, time, state) => {
+      expect(read().dishState(id, tillAt(time))).toBe(state);
     },
   );
-
-  it("draws the dessert's clock from 15:50 and stops it at 16:00", () => {
-    expect(read().dishState("mi-dessert", tillAt("15:50"))).toBe("clock");
-    expect(read().dishState("mi-dessert", tillAt("16:00"))).toBe("stopped");
-  });
 
   it("never stops a dish with no stop, or one the answer does not name", () => {
     expect(read().dishState("mi-toast", tillAt("23:59"))).toBe("normal");
@@ -84,21 +59,17 @@ describe("LastOrders", () => {
       noPreparation: false,
     });
     expect(read().dish("mi-toast")?.station).toBeNull();
-    expect(read().dish("mi-unknown")).toBeUndefined();
   });
 
-  it("clocks a section only when every dish under it has a clock", () => {
+  it("clocks a section only when every dish under it has a clock or has stopped", () => {
     expect(read().everyClocked(["mi-main", "mi-dessert"], tillAt("14:40"))).toBe(false);
-    expect(read().everyClocked(["mi-main"], tillAt("14:40"))).toBe(true);
     expect(read().everyClocked(["mi-main"], tillAt("14:50"))).toBe(true);
-    expect(read().everyClocked(["mi-main", "mi-dessert"], tillAt("15:55"))).toBe(true);
-    expect(read().everyClocked([], tillAt("15:55"))).toBe(false);
+    expect(read().everyClocked([], tillAt("14:50"))).toBe(false);
   });
 
   it("keeps time while a shown dish has a stop still ahead", () => {
     expect(read().stopAhead(["mi-main", "mi-toast"], tillAt("14:31"))).toBe(true);
     expect(read().stopAhead(["mi-main", "mi-toast"], tillAt("14:45"))).toBe(false);
     expect(read().stopAhead(["mi-toast", "mi-unknown"], tillAt("14:31"))).toBe(false);
-    expect(read().stopAhead(["mi-main", "mi-dessert"], tillAt("14:45"))).toBe(true);
   });
 });

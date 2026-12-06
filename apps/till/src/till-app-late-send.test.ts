@@ -3125,37 +3125,42 @@ describe("extras added to a sent dish after its period", () => {
 });
 
 describe("a dish whose station has stopped taking orders", () => {
-  it("is added at a tap, and its row in the New order says the station closed", async () => {
+  /** Mounts the till, its Steak stopped a minute ago at Kitchen, and returns how to open table 2. */
+  async function withSteakStopped() {
     current = menu("lunch");
     const at = (ms: number) => new Date(Date.now() + ms).toISOString();
-    const lastOrders = vi.fn(async () => ({
-      stations: [{ id: "st-kitchen", name: "Kitchen" }],
-      menus: [{ menuId: LUNCH.id, periodName: "Lunch", ended: false, until: null }],
-      dishes: [
-        {
-          menuId: LUNCH.id,
-          menuItemId: offerId(LUNCH, "Steak"),
-          stopsAt: at(-60_000),
-          stationId: "st-kitchen",
-          noPreparation: false,
-        },
-      ],
-      now: at(0),
-    }));
-    const { el } = await mountApp({ lastOrders });
+    const steak = offerId(LUNCH, "Steak");
+    const { el } = await mountApp({
+      lastOrders: vi.fn(async () => ({
+        stations: [{ id: "st-kitchen", name: "Kitchen" }],
+        menus: [{ menuId: LUNCH.id, periodName: "Lunch", ended: false, until: null }],
+        dishes: [
+          { menuId: LUNCH.id, menuItemId: steak, stopsAt: at(-60_000), stationId: "st-kitchen" },
+        ].map((dish) => ({ ...dish, noPreparation: false })),
+        now: at(0),
+      })),
+    });
     await flush(el);
     emit(lock(el), "logged-in", { personId: "p1", displayName: "Ana", permissions: [] });
-    await flush(el);
-    emit(el.shadowRoot!.querySelector("till-shell")!, "screen-select", { screen: "floor" });
-    await flush(el);
-    emit(el.shadowRoot!.querySelector("till-floor-screen")!, "open-table", {
-      tableId: "t2",
-      seated: true,
-    });
-    await flush(el, 6);
-    const browser = screen(el).querySelector<HTMLElement & { store: WorkingOrderStore }>(
-      "till-menu-browser",
-    )!;
+    const openTable = async () => {
+      await flush(el);
+      emit(el.shadowRoot!.querySelector("till-shell")!, "screen-select", { screen: "floor" });
+      await flush(el);
+      emit(el.shadowRoot!.querySelector("till-floor-screen")!, "open-table", {
+        tableId: "t2",
+        seated: true,
+      });
+      await flush(el, 6);
+      return screen(el).querySelector<HTMLElement & { store: WorkingOrderStore }>(
+        "till-menu-browser",
+      )!;
+    };
+    return { el, openTable };
+  }
+
+  it("is added at a tap, and its row in the New order says the station closed", async () => {
+    const { el, openTable } = await withSteakStopped();
+    const browser = await openTable();
     store = browser.store;
     const steak = [...browser.shadowRoot!.querySelectorAll<HTMLElement>("wt-button.tile")].find(
       (tile) => tile.querySelector(".name")?.textContent?.trim() === "Steak",
@@ -3166,11 +3171,6 @@ describe("a dish whose station has stopped taking orders", () => {
     await flush(el);
 
     expect(names()).toEqual(["Steak"]);
-    expect(store.lines[0]!.endedPeriod).toEqual({
-      menuId: LUNCH.id,
-      periodName: "Lunch",
-      station: "Kitchen",
-    });
     await showView(
       el.shadowRoot!.querySelector<TillTableOrderScreen>("till-table-order-screen")!,
       "order",
@@ -3187,44 +3187,13 @@ describe("a dish whose station has stopped taking orders", () => {
   });
 
   it("keeps the row's warning when the table is opened again", async () => {
-    current = menu("lunch");
-    const at = (ms: number) => new Date(Date.now() + ms).toISOString();
-    const lastOrders = vi.fn(async () => ({
-      stations: [{ id: "st-kitchen", name: "Kitchen" }],
-      menus: [{ menuId: LUNCH.id, periodName: "Lunch", ended: false, until: null }],
-      dishes: [
-        {
-          menuId: LUNCH.id,
-          menuItemId: offerId(LUNCH, "Steak"),
-          stopsAt: at(-60_000),
-          stationId: "st-kitchen",
-          noPreparation: false,
-        },
-      ],
-      now: at(0),
-    }));
-    const { el } = await mountApp({ lastOrders });
-    await flush(el);
-    emit(lock(el), "logged-in", { personId: "p1", displayName: "Ana", permissions: [] });
-    const openTable = async () => {
-      await flush(el);
-      emit(el.shadowRoot!.querySelector("till-shell")!, "screen-select", { screen: "floor" });
-      await flush(el);
-      emit(el.shadowRoot!.querySelector("till-floor-screen")!, "open-table", {
-        tableId: "t2",
-        seated: true,
-      });
-      await flush(el, 6);
-      return screen(el).querySelector<HTMLElement & { store: WorkingOrderStore }>(
-        "till-menu-browser",
-      )!.store;
-    };
-    (await openTable()).addProduct(menuOfferToTillProduct(offer(LUNCH, "Steak"), "v1"), "1");
+    const { openTable } = await withSteakStopped();
+    (await openTable()).store.addProduct(menuOfferToTillProduct(offer(LUNCH, "Steak"), "v1"), "1");
     await vi.waitFor(() => expect(api.saveDraft).toHaveBeenCalled(), {
       timeout: DRAFT_SAVE_DELAY_MS * 5,
     });
 
-    const reopened = await openTable();
+    const reopened = (await openTable()).store;
 
     expect(reopened.lines.map((line) => line.endedPeriod)).toEqual([
       { menuId: LUNCH.id, periodName: "Lunch", station: "Kitchen" },

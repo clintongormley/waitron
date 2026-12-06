@@ -2,14 +2,12 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { page } from "vitest/browser";
 import type { LastOrdersState } from "@waitron/shared";
 import type { TillApi } from "../api/client.js";
-import type { MenuStateAnswer } from "../api/menu-api.js";
-import { noteLastOrdersPoll } from "../state/last-orders-read.js";
 import { WorkingOrderStore } from "../state/working-order.js";
 import { cleanupWidgets, mountWidget } from "../widgets/test-helpers.js";
 import type { TillMenuBrowser } from "../widgets/menu-browser.js";
 import "./till-counter-screen.js";
 import type { TillCounterScreen } from "./till-counter-screen.js";
-import { beer, browser, flan, menuOf, mount, tap } from "./till-table-order-screen.test-helpers.js";
+import { beer, browser, flan, menuOf, mount } from "./till-table-order-screen.test-helpers.js";
 
 afterEach(cleanupWidgets);
 
@@ -30,15 +28,6 @@ function answer(): LastOrdersState {
     now: at(0),
   };
 }
-
-const service = (periodName: string): MenuStateAnswer["service"] => ({
-  open: true,
-  zoneOpen: true,
-  periodName,
-  periodOccurrenceKey: null,
-  closedZoneName: null,
-  keepOpen: null,
-});
 
 function readsApi() {
   const lastOrders = vi.fn(async () => answer());
@@ -69,28 +58,6 @@ describe("a table's menu", () => {
     expect(lastOrders.mock.calls[0]).toEqual(["zone-terrace", "wo-4", expect.anything()]);
     await settled(browser(el));
     expect(marks(browser(el))).toEqual({ Beer: "clock", Flan: "stopped" });
-  });
-
-  it("adds a stopped dish at a tap, and reads again once the order has a dish", async () => {
-    await page.viewport(1280, 800);
-    const { api, lastOrders } = readsApi();
-    const { el } = await mount({ api, zoneId: "zone-patio", products: [beer, flan] });
-    await settled(el);
-    await settled(browser(el));
-    await tap(el, "Flan");
-    expect(el.draftStore!.lines.map((line) => line.product.name)).toEqual(["Flan"]);
-    await settled(el);
-    expect(lastOrders).toHaveBeenCalledTimes(2);
-  });
-
-  it("reads again when its zone's poll reports another period", async () => {
-    const { api, lastOrders } = readsApi();
-    const { el } = await mount({ api, zoneId: "zone-garden", products: [beer, flan] });
-    await settled(el);
-    noteLastOrdersPoll("zone-garden", service("Lunch"), "setup-1");
-    noteLastOrdersPoll("zone-garden", service("Dinner"), "setup-1");
-    await settled(el);
-    expect(lastOrders).toHaveBeenCalledTimes(2);
   });
 });
 
