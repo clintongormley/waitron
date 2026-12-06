@@ -742,7 +742,8 @@ export class TillTableOrderScreen extends LitElement {
   @property({ type: Boolean }) billPaymentHeld = false;
   /** `false` hides the pay section. */
   @property({ type: Boolean }) canSettle = true;
-  /** The signed-in person may take payment, which Print the bill needs; `false` hides it. */
+  /** The signed-in person may take payment, which Print the bill and Reopen bill need; `false`
+   * hides them. */
   @property({ type: Boolean }) takesPayment = true;
   /** This device may print receipts; `false` hides what would need one. */
   @property({ type: Boolean }) canPrintReceipt = true;
@@ -6111,7 +6112,7 @@ export class TillTableOrderScreen extends LitElement {
           )
         : nothing,
       reopen:
-        reopens && bill.leftUnpaid !== true
+        reopens && bill.leftUnpaid !== true && this.takesPayment
           ? billActionRow("split.action", () => this.#dispatch("split-after-print-bill", target), {
               hook: "reopen",
             })
