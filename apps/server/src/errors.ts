@@ -894,7 +894,8 @@ declare module "@waitron/shared" {
      * money comes back through Correct invoice on the document `invoiceNumber` names
      * (`finalSaleId`'s own number, or that of the full invoice it was since made), which can still
      * give back `finalMoneyLeft`; once that invoice is settled, holds no money and has no
-     * correction or refund of its payments under way, by Correct invoice on the advance's own ticket, and no refusal is raised.
+     * correction or refund of its payments under way, by Correct invoice on the advance's own
+     * ticket, and no refusal is raised.
      * `finalCorrectionOpen` marks a settled invoice with a correction, or a refund of its payments'
      * money (a tip alone aside), still under way.
      * `finalNotFullyPaid` marks an invoice whose bill is still being paid: `finalMoneyLeft` is what
@@ -1021,7 +1022,8 @@ declare module "@waitron/shared" {
      * `invoiceNumber`) took, before an invoice took it off, and again once that invoice is
      * settled, holds no money and has no correction or refund of its payments under way. In
      * between, it is refused `advance.taken_off_final_invoice` while that invoice's payments still
-     * hold money, a correction or refund of them is under way or its bill can be reopened (`reopenBill`). */
+     * hold money, a correction or refund of them is under way or its bill can be reopened
+     * (`reopenBill`). */
     "tender.refund_of_advance": { tenderId: string; saleId: string; invoiceNumber: string };
     "tender.manual_refund_pin_required": { tenderId: string };
     "tender.refund_unavailable": { tenderId: string };

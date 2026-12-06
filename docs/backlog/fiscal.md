@@ -98,7 +98,7 @@ payment; a payment after that is not an advance (question 2). Once the table's i
 advance off, the till refuses to correct the advance's own ticket (owner, 2026-11-20 14:26: "ok. it would be very weird for the staff to do
 this, but ok"; `advance.taken_off_final_invoice`, `apps/server/src/advance-taken-off.ts`). (2026-11-25: the two buttons became one Give money back, PR 2 of [docs/superpowers/plans/2026-11-24-give-money-back.md](../superpowers/plans/2026-11-24-give-money-back.md).) That
 invoice can give back at most what was paid on it. Once it is paid, holds no money and has no
-correction open, Give money back and Correct invoice open on the advance's own ticket, and what
+correction or refund of its payments under way, Give money back and Correct invoice open on the advance's own ticket, and what
 goes back there is filed: the advance's ticket restated by substitution when part of it goes back,
 taken to zero by differences when all of it does, or an R1 by differences to the customer when the
 advance was made a full invoice (A1885 Route B, Task B1; `refuseTakenOffAdvance`, the same file;

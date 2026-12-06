@@ -6,13 +6,15 @@ Line numbers are main 310da16fc6. "Read" means I read the code at that line; "ra
 in §3.7 (Route B only). Nothing about Route A was run.
 
 _2026-12-06: Task B1 built on `feat/a1885-deposit-corrective-b1`; Route A not built; the route, D1
-and D2 are with the owner. §1's "exact VAT" holds for Route B only when what goes back on the
-advance's ticket was at the advance's own rate. Measured through Give money back in that branch's
+and D2 are with the owner. §1's "exact VAT" and §3.6 D2's "declared figures … are right" hold for
+Route B only when the dishes whose money goes back on the advance's ticket were at the advance's
+own rate. Measured through Give money back in that branch's
 review: a takeaway bill of €20.00 at 10% and €80.00 at 21%, a €50.00 advance at 10%, €50.00 given
 back on the table's ticket against the 21% line and then €10.00 on the advance's ticket, declares
 10% 9.09 + 0.91 and 21% 24.80 + 5.20 (€40.00, VAT €6.11); had all €60.00 come off the 21% dishes,
 those kept are €20.00 at each rate (VAT €5.29). Before B1 the same case declared €50.00 (VAT
-€7.02)._
+€7.02). §3.5's words also keep main's ", so dishes or goodwill cannot be refunded from this ticket or
+invoice yet" on every case but nothing-left._
 
 ## 1. The case, and the two routes
 

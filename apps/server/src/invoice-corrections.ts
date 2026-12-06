@@ -214,7 +214,8 @@ export async function recordsNeedChecking(
 /**
  * The payment money still on invoice `saleId` (`refundable`, in cents) and how much of it Correct
  * invoice could give back now (`correctable`): what is left of its lines, capped by that money, or
- * 0 where Correct invoice refuses it with one of `LASTING_REFUSALS`. Where Correct invoice waits,
+ * 0 where it refuses the lines, for good ({@link refusesForGood}) or with a wait, and on a receipt
+ * whose records need checking. Where Correct invoice waits,
  * `waiting` is why. Unlike {@link checkCorrectionOpenable}, the lines are read before the pending-refund check, so a
  * ticket Correct invoice can never take does not wait on another payment's refund; and the chain
  * and clock checks run only when `stillRefused` says the caller would refuse without them. Answers

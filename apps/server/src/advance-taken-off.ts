@@ -250,8 +250,8 @@ async function correctionOpenOn(tx: Transaction, final: TakenOffBy): Promise<boo
 /**
  * Refuses `advance.taken_off_final_invoice` once an invoice has taken the advance `saleId` off
  * ({@link advancesTakenOff}), until that invoice is settled, holds no money and has no correction
- * or refund of its payments under way. A whole credit of that invoice leaves the refusal in place, unless it was Reopen bill's,
- * whose reopened bill takes the advance off again only once printed.
+ * or refund of its payments under way. A whole credit of that invoice leaves the refusal in place,
+ * unless it was Reopen bill's, whose reopened bill takes the advance off again only once printed.
  */
 export async function refuseTakenOffAdvance(tx: Transaction, saleId: string): Promise<void> {
   const state = await takenOffState(tx, saleId);
@@ -263,8 +263,9 @@ export async function refuseTakenOffAdvance(tx: Transaction, saleId: string): Pr
  * Refuses a plain refund of the advance `saleId`'s money with `tender.refund_of_advance` until an
  * invoice took the advance off, and again once that invoice is settled, holds no money and has no
  * correction or refund of its payments under way; in between with {@link refuseTakenOffAdvance}'s
- * refusal while that invoice can still give money back, has one under way or its bill can be reopened (`reopenBill`). An
- * unsettled invoice with nothing paid whose bill cannot be reopened refuses nothing.
+ * refusal while that invoice can still give money back, has one under way or its bill can be
+ * reopened (`reopenBill`). An unsettled invoice with nothing paid whose bill cannot be reopened
+ * refuses nothing.
  */
 export async function refusePlainRefundOfAdvance(
   tx: Transaction,

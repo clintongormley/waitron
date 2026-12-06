@@ -1173,7 +1173,8 @@ describe("Giving back an advance on a bill printed, or reopened, after it was ta
         })
         .from(refunds)
         .innerJoin(tenders, eq(tenders.id, refunds.tenderId))
-        .where(eq(tenders.saleId, finalSaleId)),
+        .where(eq(tenders.saleId, finalSaleId))
+        .orderBy(sql`${refunds}.rowid`),
     );
   }
 

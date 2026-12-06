@@ -1319,7 +1319,8 @@ const TAKEN_OFF_NOT_FULLY_PAID = {
   es: "Este pago a cuenta se descontó en la cuenta de la mesa{invoiceNumber}, que aún no está pagada del todo, así que aún no se puede devolver desde este ticket o factura dinero de platos o por cortesía.",
 };
 
-/** `advance.taken_off_final_invoice` while a correction of the table's bill is open. */
+/** `advance.taken_off_final_invoice` while a correction of the table's bill, or a refund of its
+ * payments' money, is under way. */
 const TAKEN_OFF_CORRECTION_OPEN = {
   en: "This payment on account was taken off the table's bill{invoiceNumber}, whose refund is still under way, so dishes or goodwill cannot be refunded from this ticket or invoice yet.",
   es: "Este pago a cuenta se descontó en la cuenta de la mesa{invoiceNumber}, cuya devolución aún está en curso, así que aún no se puede devolver desde este ticket o factura dinero de platos o por cortesía.",
