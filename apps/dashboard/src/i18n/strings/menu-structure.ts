@@ -25,8 +25,7 @@ export const catalanMenuStructure = {
   "sections.internal_name": "Nom intern",
   "sections.customer_name": "Nom per als clients",
   "sections.internal_name_required": "Introdueix un nom intern.",
-  "sections.internal_name_help":
-    "El personal veu aquest nom. Els clients veuen el nom per als clients, si n’hi ha un.",
+  "sections.internal_name_help": "Nom que veu el personal.",
   "sections.customer_names": "Noms per als clients",
   "sections.add_products": "Afegeix productes",
   "sections.add_products_heading": "Afegeix productes a {name}",
@@ -73,8 +72,7 @@ export const catalanMenuStructure = {
   "menus.delete_dependant": "{name} deixarà d’incloure aquesta carta quan la tornis a publicar.",
   "menus.delete_set_menu_dependant":
     "{name} deixarà d’incloure aquest menú tancat quan la tornis a publicar.",
-  "menus.delete_permission":
-    "Cal iniciar sessió amb permís per gestionar les cartes i els períodes.",
+  "menus.delete_permission": "Cal permís per gestionar les cartes i els períodes.",
   "menus.actions": "Accions",
   "menus.menu_trail": "Ruta fins a aquesta carta",
   "menus.tab_structure": "Estructura",
@@ -217,8 +215,6 @@ export const valencianMenuStructure = {
   "members.remove_from": "Trau de {list}",
   "add_products.on_menu": "En esta carta",
   "add_products.all_in_section": "Tots els productes ja estan en esta secció.",
-  "sections.internal_name_help":
-    "El personal veu este nom. Els clients veuen el nom per als clients, si n’hi ha un.",
   "menus.name_taken": "Ja hi ha una altra carta amb este nom.",
   "menus.unavailable": "Esta carta no està disponible en esta llista.",
   "menus.delete_product_count": "Esta carta té {count} productes.",
@@ -228,8 +224,7 @@ export const valencianMenuStructure = {
   "menus.delete_dependant": "{name} deixarà d’incloure esta carta quan la tornes a publicar.",
   "menus.delete_set_menu_dependant":
     "{name} deixarà d’incloure este menú tancat quan la tornes a publicar.",
-  "menus.delete_permission":
-    "Cal iniciar sessió amb permís per a gestionar les cartes i els períodes.",
+  "menus.delete_permission": "Cal permís per a gestionar les cartes i els períodes.",
   "menus.menu_trail": "Ruta fins a esta carta",
   "menu_prices.source_own": "Esta carta fixa el seu propi preu",
   "menu_prices.source_uses_product": "usa el preu del producte",
