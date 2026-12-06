@@ -349,19 +349,19 @@ describe("createSetupApp — rendering", () => {
   it.each([
     [
       "dbus_unreachable",
-      "Bluetooth printers can't be found: the computer's system message bus (D-Bus) refused this agent. Check that the agent runs under its own AppArmor profile, waitron-print-agent: sudo bash waitron.sh install loads it and names it in .env as WAITRON_PRINT_AGENT_APPARMOR.",
+      "Bluetooth printers can't be found: the computer's system message bus (D-Bus) refused this agent.",
     ],
     [
       "bluez_not_answering",
-      "Bluetooth printers can't be found: the computer's Bluetooth service is not answering. Check that the Bluetooth service (bluetoothd) is running on this computer.",
+      "Bluetooth printers can't be found: the computer's Bluetooth service is not answering.",
     ],
     [
       "no_controller",
-      "Bluetooth printers can't be found: this agent can see no Bluetooth adapter. Check that this computer has one.",
+      "Bluetooth printers can't be found: this agent can see no Bluetooth adapter.",
     ],
     [
       "failed",
-      "Bluetooth printers can't be found: asking the computer's Bluetooth service failed. The agent's log has the details.",
+      "Bluetooth printers can't be found: asking the computer's Bluetooth service failed.",
     ],
   ] as const)("says why Bluetooth is unavailable (%s)", async (reason, sentence) => {
     const app = createSetupApp(
@@ -369,7 +369,7 @@ describe("createSetupApp — rendering", () => {
     );
     const html = await (await request(app, "/", undefined, "127.0.0.1")).text();
     expect(html).toContain("<h2>Bluetooth</h2>");
-    expect(html).toContain(sentence);
+    expect(html).toContain(`<p>${sentence}</p>`);
     expect(html).not.toContain("raw detail");
   });
 
@@ -396,7 +396,7 @@ describe("createSetupApp — rendering", () => {
     const html = await response.text();
     expect(html).toContain("Join a new network");
     expect(html).toContain(
-      "Bluetooth printers can't be found: this agent can see no Bluetooth adapter. Check that this computer has one.",
+      "<p>Bluetooth printers can't be found: this agent can see no Bluetooth adapter.</p>",
     );
   });
 });
@@ -498,9 +498,8 @@ describe("createSetupApp — mutations", () => {
     expect(html).toMatch(
       /<input id="serverUrl"[^>]* aria-invalid="true" aria-describedby="([^"]+)"[^>]*>\s*<p id="\1"[^>]*>Enter the box's address, starting with https:\/\/<\/p>/,
     );
-    const sentence =
-      "Bluetooth printers can't be found: this agent can see no Bluetooth adapter. Check that this computer has one.";
-    expect(html).toContain(sentence);
+    const sentence = "Bluetooth printers can't be found: this agent can see no Bluetooth adapter.";
+    expect(html).toContain(`<p>${sentence}</p>`);
     expect(html.indexOf("Enter the box's address, starting with https://")).toBeLessThan(
       html.indexOf(sentence),
     );

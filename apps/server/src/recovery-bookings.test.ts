@@ -25,6 +25,7 @@ import {
   type RecoveryState,
 } from "./recovery-state.js";
 import { BOOKINGS_RECOVERY_WORDS } from "./i18n/recovery-page.js";
+import { recoveryFailureExpectedTextEs } from "./i18n/recovery-failure-expected-words.js";
 import * as recoveryState from "./recovery-state.js";
 import { MODULES_SETTINGS } from "./modules.js";
 
@@ -240,9 +241,11 @@ it("explains an incomplete recovery when Off is saved but the failed-start count
   try {
     const response = await f.request("choice=move&password=administrator+password");
     expect(response.status).toBe(409);
-    expect(await response.text()).toContain(
-      "This action did not finish. Waitron has not restarted.",
+    const html = await response.text();
+    expect(html).toContain(
+      '<p role="alert">Bookings recovery did not finish. Waitron has not restarted.</p>',
     );
+    expect(html).toContain(`<p role="alert">${recoveryFailureExpectedTextEs.bookings}</p>`);
     const opened = await openVenueDatabase(f.venueDir);
     try {
       expect((await readSettings(opened.venue, MODULES_SETTINGS)).doc.modules.bookings).toBe(false);

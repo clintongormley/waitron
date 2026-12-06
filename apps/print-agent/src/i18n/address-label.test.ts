@@ -67,8 +67,9 @@ it("renders the Spanish setup page without English interface text", async () => 
   expect(html).toContain("Introduce la dirección del servidor del local");
   expect(html).toContain(">Nombre</label>");
   expect(html).toContain(">Guardar</button>");
-  expect(html).toContain("No se pueden encontrar impresoras Bluetooth");
-  expect(html).toContain("adaptador Bluetooth");
+  expect(html).toContain(
+    "<p>No se pueden encontrar impresoras Bluetooth: el agente no detecta ningún adaptador Bluetooth.</p>",
+  );
 });
 
 const connectionStates: {
@@ -135,9 +136,9 @@ it.each(connectionStates)("uses Spanish copy for $words", async ({ state, words,
 });
 
 it.each([
-  ["dbus_unreachable", "el bus de mensajes del sistema (D-Bus)"],
-  ["bluez_not_answering", "el servicio Bluetooth no responde"],
-  ["failed", "se produjo un error al consultar el servicio Bluetooth"],
+  ["dbus_unreachable", "el bus de mensajes del sistema (D-Bus) ha rechazado el agente."],
+  ["bluez_not_answering", "el servicio Bluetooth no responde."],
+  ["failed", "se produjo un error al consultar el servicio Bluetooth del ordenador."],
 ] as const)("explains Bluetooth reason %s in Spanish", async (reason, words) => {
   const spanishApp = createSetupApp({
     ...setup,
@@ -145,7 +146,7 @@ it.each([
   });
   const response = await spanishApp.request("/", { headers: spanish });
   const html = await response.text();
-  expect(html).toContain(words);
+  expect(html).toContain(`<p>No se pueden encontrar impresoras Bluetooth: ${words}</p>`);
   for (const text of englishCopy) expect(html).not.toContain(text);
 });
 
