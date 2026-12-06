@@ -361,7 +361,7 @@ export const draftRowStyles = css`
   :host .order-lines > .entry.draft-row[data-plain][data-draft-portion]:not([data-open]) {
     padding-inline-start: calc(var(--wt-space-3) + var(--wt-space-5));
   }
-  :host .draft-row[data-draft-portion]:not([data-selecting]) .row-qty {
+  :host .draft-row[data-draft-portion][data-single]:not([data-selecting]) .row-qty {
     color: var(--wt-color-text-muted);
     font-weight: var(--wt-font-weight-normal);
   }
@@ -714,6 +714,9 @@ export const draftRowSlotStyles = css`
   .draft-family-controls[data-draft-family-latest],
   .draft-family-controls[data-draft-family-latest] > .draft-family-row {
     background: var(--wt-color-surface-lifted);
+  }
+  .draft-family-controls[data-draft-family-latest] .diet-badge {
+    color: var(--wt-color-text);
   }
   .draft-family-controls[data-draft-dragging] {
     ${dragGapBorder}

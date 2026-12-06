@@ -679,9 +679,6 @@ export class TillCounterScreen extends LitElement {
       indexes,
       expanded,
       keepsOpen,
-      lastAddedIndex: expanded
-        ? undefined
-        : indexes.find((index) => store.lines[index] === store.lastAdded),
       canToggle: current,
       toggle: () => {
         if (alike) store.foldSplitFamily(line);

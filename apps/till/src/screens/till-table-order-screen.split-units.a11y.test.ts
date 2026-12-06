@@ -92,6 +92,7 @@ describe.each(["en", "es"] as const)("Split quantity %s", (locale) => {
       expect(assigned.assignedElements()[0]!.getBoundingClientRect().height).toBeGreaterThanOrEqual(
         56,
       );
+      expect(headerBox.height).toBeGreaterThanOrEqual(44);
       expect(headerBox.bottom).toBeLessThanOrEqual(firstRow.top);
       expect(headerBox.left).toBeGreaterThanOrEqual(0);
       expect(headerBox.right).toBeLessThanOrEqual(width);

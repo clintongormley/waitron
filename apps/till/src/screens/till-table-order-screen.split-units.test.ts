@@ -3,7 +3,15 @@ import { userEvent } from "vitest/browser";
 import { setLocale } from "../i18n/t.js";
 import { DraftStore } from "../state/draft-sync.js";
 import { cleanupWidgets, pressTick } from "../widgets/test-helpers.js";
-import { beer, flan, ham, mount, showView, store } from "./till-table-order-screen.test-helpers.js";
+import {
+  beer,
+  burger,
+  flan,
+  ham,
+  mount,
+  showView,
+  store,
+} from "./till-table-order-screen.test-helpers.js";
 import type { TillTableOrderScreen } from "./till-table-order-screen.js";
 
 beforeEach(() => setLocale("en"));
@@ -244,9 +252,51 @@ it("keeps quantity controls for a counted line added to an open group", async ()
   const basket = fold(el)!.closest("till-basket")!;
   await basket.updateComplete;
   await userEvent.click(basket.shadowRoot!.querySelector<HTMLElement>('[data-draft-row="3"]')!);
-  expect(basket.querySelector('[data-draft-open="3"] wt-stepper')).toBeVisible();
+  const stepper = basket.querySelector('[data-draft-open="3"] wt-stepper')!;
+  expect(stepper).toBeVisible();
+  await userEvent.click(stepper.shadowRoot!.querySelector<HTMLElement>('[data-step="-1"]')!);
+  expect(draft.lines[3]!.quantity).toBe("1");
+  expect(basket.querySelector('[data-draft-open="3"] wt-stepper')).toBe(stepper);
+  expect(stepper.shadowRoot!.querySelector("[data-remove]")).toBeVisible();
+  await userEvent.click(stepper.shadowRoot!.querySelector<HTMLElement>('[data-step="1"]')!);
   await userEvent.click(split(el, 3)!);
   expect(draft.lines.map((line) => line.quantity)).toEqual(["1", "1", "1", "1", "1"]);
+});
+
+it("uses the dish text color for diet labels on the highlighted folded group", async () => {
+  const product = {
+    ...burger,
+    offeredModifiers: burger.offeredModifiers?.map((list) =>
+      list.kind === "extras"
+        ? {
+            ...list,
+            items: list.items.map((item) => ({
+              ...item,
+              name: "Chips",
+              suitableFor: ["vegan" as const],
+            })),
+          }
+        : list,
+    ),
+  };
+  const extras = [
+    { listId: "list-extras", productId: "p-bacon", name: "Chips", price: "1.00", quantity: 1 },
+  ];
+  const { el } = await mount();
+  const draft = store(el);
+  draft.addProduct(product, "2", { extras });
+  await el.updateComplete;
+  await showView(el, "order", { ifShown: true });
+  await userEvent.click(split(el)!);
+  await userEvent.click(fold(el)!);
+  draft.addMerging(product, "1", { extras });
+  await el.updateComplete;
+  const group = fold(el)!;
+  const label = group.querySelector("[data-diet=vegan]")!;
+  expect(label).toBeVisible();
+  expect(getComputedStyle(label).color).toBe(
+    getComputedStyle(group.querySelector(".row-name")!).color,
+  );
 });
 
 it("starts selecting from the folded group's keyboard checkbox", async () => {

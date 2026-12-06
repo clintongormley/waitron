@@ -3875,8 +3875,9 @@ export class TillTableOrderScreen extends LitElement {
                     selecting: this.#selecting.active,
                     selected: this.#selected,
                     tickOff: this.#tickOff(store),
+                    busy: this.busy,
                     payFirst: this.tablePayFirst,
-                    canEdit: (line) => !this.busy && this.#canEditDraftLine(store, line),
+                    canEdit: (line) => this.#canEditDraftLine(store, line),
                     marked: (line) => this.#draftAllergyGuest(line) !== undefined,
                     mustShow: (line) =>
                       (line.makeAt === undefined && this.#routingRows.has(line)) ||
@@ -3943,7 +3944,7 @@ export class TillTableOrderScreen extends LitElement {
       scope === this.#draftArrangementScope() &&
       api === this.api;
     const isFlagged = flagged(line);
-    const singlePortion = portion && Number(line.quantity) === 1;
+    const singlePortion = portion && line.noMerge === true && Number(line.quantity) === 1;
     const tools = [
       ...(isFlagged ? [this.#flagChoice(store, line, index)] : []),
       this.#draftRoutingWarning(store, line, index, true),
