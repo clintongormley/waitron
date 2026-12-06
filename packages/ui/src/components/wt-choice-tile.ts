@@ -101,6 +101,10 @@ export class WtChoiceTile extends LitElement {
         font-weight: var(--wt-font-weight-medium);
       }
 
+      :host([size="row"]) button[data-hint-under] [part="hint"] {
+        text-align: start;
+      }
+
       :host([size="row"]) ::slotted(wt-icon) {
         flex: none;
         inline-size: var(--wt-menu-row-icon-size);
@@ -108,8 +112,15 @@ export class WtChoiceTile extends LitElement {
         color: var(--wt-color-primary-text);
       }
 
-      /* Centred on the words otherwise, so a hint under a one-line label centres the icon on both
-         lines; a wrapped label keeps it level with its first line. */
+      /* The icon is centred on the words, so a hint under a one-line label centres it on both
+         lines. A wrapped label instead puts the icon and the words at the top of one flex line,
+         itself centred in the row, so the icon stays level with the label's first line with or
+         without a hint. */
+      :host([size="row"]) button[data-label-wraps] {
+        flex-wrap: wrap;
+        align-content: center;
+      }
+
       :host([size="row"]) button[data-label-wraps] ::slotted(wt-icon) {
         align-self: flex-start;
         margin-block-start: calc((1lh - var(--wt-menu-row-icon-size)) / 2);
@@ -200,7 +211,12 @@ export class WtChoiceTile extends LitElement {
   /** Whether a row's label takes more than one line, which CSS cannot tell from a hint that
    * dropped under a one-line label. */
   @state() private labelWraps = false;
-  readonly #labelResized = new ResizeObserver(() => this.#measureLabel());
+  /** Whether a row's hint has dropped under the label, which CSS cannot tell either. */
+  @state() private hintUnder = false;
+  /** No frame delay: `data-label-wraps` moves the icon and the row's line, and `data-hint-under`
+   * the hint's lines within its box, never the label's size, so the observer cannot report its
+   * own change as a loop. */
+  readonly #labelResized = new ResizeObserver(() => this.#measureWords());
 
   override connectedCallback(): void {
     super.connectedCallback();
@@ -213,7 +229,11 @@ export class WtChoiceTile extends LitElement {
   }
 
   protected override updated(changed: PropertyValues<this>): void {
-    if (changed.has("size")) this.#watchLabel();
+    // Observing again delivers a fresh reading, which a change of weight or hint needs: the hidden
+    // bold copy keeps the label's box the same size in either weight, and a hint that arrives
+    // under a label leaves the label's box as it was.
+    const remeasure = changed.has("size") || changed.has("labelWeight") || changed.has("hint");
+    if (remeasure && this.isConnected) this.#watchLabel();
   }
 
   #label(): HTMLElement {
@@ -223,14 +243,22 @@ export class WtChoiceTile extends LitElement {
   #watchLabel(): void {
     this.#labelResized.disconnect();
     if (this.size === "row") this.#labelResized.observe(this.#label());
-    else this.labelWraps = false;
+    else this.labelWraps = this.hintUnder = false;
   }
 
-  #measureLabel(): void {
+  #measureWords(): void {
+    const label = this.#label();
     const range = document.createRange();
-    range.selectNodeContents(this.#label());
+    range.selectNodeContents(
+      this.labelWeight === "medium" ? label.querySelector(":scope > :not(.bold-room)")! : label,
+    );
     const tops = new Set(Array.from(range.getClientRects(), (line) => Math.round(line.top)));
     this.labelWraps = tops.size > 1;
+    const hint = this.renderRoot.querySelector('[part="hint"]');
+    this.hintUnder =
+      hint !== null &&
+      hint.getBoundingClientRect().top >=
+        this.renderRoot.querySelector(".text")!.getBoundingClientRect().bottom - 0.5;
   }
 
   override render() {
@@ -243,6 +271,7 @@ export class WtChoiceTile extends LitElement {
       type="button"
       ?disabled=${this.disabled}
       ?data-label-wraps=${this.labelWraps}
+      ?data-hint-under=${this.hintUnder}
       aria-pressed=${this.variant === "tile" && checkPosition === "none" ? nothing : String(this.selected)}
     >
       ${checkPosition === "start" ? check : nothing}

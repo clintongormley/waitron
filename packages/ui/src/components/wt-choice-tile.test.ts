@@ -423,3 +423,132 @@ test("a row-sized action moved elsewhere on the page still follows its label's w
   tile.setAttribute("size", "default");
   await vi.waitFor(() => expect(button.hasAttribute("data-label-wraps")).toBe(false));
 });
+
+test("a row-sized action whose label wraps and has no hint keeps its icon level with the label's first line", async () => {
+  const tile = await mount(
+    '<wt-choice-tile size="row" check-position="none" label="Close as deferred payment"><wt-icon slot="leading" name="card-clock"></wt-icon></wt-choice-tile>',
+  );
+  host.style.inlineSize = "200px";
+  await vi.waitFor(() => {
+    const label = tile.shadowRoot!.querySelector<HTMLElement>("[part=label]")!;
+    const lines = [...textLines(label)];
+    const icon = tile.querySelector("wt-icon")!.getBoundingClientRect();
+    expect(new Set(lines.map((line) => Math.round(line.top))).size).toBeGreaterThan(1);
+    expect(
+      Math.abs((icon.top + icon.bottom) / 2 - (lines[0]!.top + lines[0]!.bottom) / 2),
+    ).toBeLessThan(1);
+  });
+});
+
+/** Sets the row's width so its label's medium text fits on one line and its bold text does not. */
+async function betweenWeights(tile: Element) {
+  const label = tile.shadowRoot!.querySelector<HTMLElement>("[part=label]")!;
+  const [visible, bold] = [...label.children] as HTMLElement[];
+  const textWidth = (element: Element) => {
+    const range = document.createRange();
+    range.selectNodeContents(element);
+    return range.getBoundingClientRect().width;
+  };
+  host.style.inlineSize = "600px";
+  const chrome = 600 - label.getBoundingClientRect().width;
+  const [mediumWidth, boldWidth] = [textWidth(visible!), textWidth(bold!)];
+  expect(boldWidth - mediumWidth).toBeGreaterThan(4);
+  host.style.inlineSize = `${chrome + (mediumWidth + boldWidth) / 2}px`;
+  await new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)));
+  expect(textLines(visible!)).toHaveLength(1);
+  expect(new Set([...textLines(bold!)].map((line) => Math.round(line.top))).size).toBe(2);
+}
+
+function expectIconCentred(tile: Element) {
+  const button = tile.shadowRoot!.querySelector("button")!;
+  expect(button.hasAttribute("data-label-wraps")).toBe(false);
+  const icon = tile.querySelector("wt-icon")!.getBoundingClientRect();
+  const row = button.getBoundingClientRect();
+  expect(Math.abs((icon.top + icon.bottom) / 2 - (row.top + row.bottom) / 2)).toBeLessThan(1);
+}
+
+const mediumRow =
+  '<wt-choice-tile size="row" check-position="none" label-weight="medium" label="Close as deferred payment"><wt-icon slot="leading" name="card-clock"></wt-icon></wt-choice-tile>';
+
+test("a medium-weight row-sized action whose medium label fits on one line keeps its icon centred, though its bold copy would wrap", async () => {
+  const tile = await mount(mediumRow);
+  await betweenWeights(tile);
+  expectIconCentred(tile);
+});
+
+test("a row-sized action switched to the medium weight measures its medium label again", async () => {
+  const tile = await mount(mediumRow);
+  await betweenWeights(tile);
+  tile.setAttribute("label-weight", "bold");
+  const button = tile.shadowRoot!.querySelector("button")!;
+  await vi.waitFor(() => expect(button.hasAttribute("data-label-wraps")).toBe(true));
+  tile.setAttribute("label-weight", "medium");
+  await vi.waitFor(() => expectIconCentred(tile));
+});
+
+test("a row-sized action detached from the page watches its label only once it is back", async () => {
+  const observe = vi.spyOn(ResizeObserver.prototype, "observe");
+  const tile = await mount(deferredRow);
+  const label = tile.shadowRoot!.querySelector("[part=label]")!;
+  const watches = () => observe.mock.calls.filter(([target]) => target === label).length;
+  tile.setAttribute("size", "default");
+  await (tile as HTMLElement & { updateComplete: Promise<unknown> }).updateComplete;
+  const before = watches();
+  tile.remove();
+  tile.setAttribute("size", "row");
+  await (tile as HTMLElement & { updateComplete: Promise<unknown> }).updateComplete;
+  expect(watches()).toBe(before);
+  host.append(tile);
+  expect(watches()).toBe(before + 1);
+});
+
+const longHintRow =
+  '<wt-choice-tile size="row" check-position="none" label="Close as deferred payment" hint="for a company with a long trading name"><wt-icon slot="leading" name="card-clock"></wt-icon></wt-choice-tile>';
+
+function expectHintLinesFromLabelEdge(tile: Element) {
+  const { labelLines, hintLines } = rowParts(tile);
+  expect(hintLines.length).toBeGreaterThan(1);
+  expect(hintLines[0]!.top).toBeGreaterThanOrEqual(labelLines.at(-1)!.bottom - 0.5);
+  for (const line of hintLines) expect(Math.abs(line.left - labelLines[0]!.left)).toBeLessThan(0.5);
+}
+
+test("a row-sized action whose hint drops under the label and wraps starts each of its lines at the label's left edge", async () => {
+  const tile = await mount(longHintRow);
+  host.style.inlineSize = "240px";
+  await vi.waitFor(() => expectHintLinesFromLabelEdge(tile));
+});
+
+test("a row-sized action whose hint arrives after it is drawn and drops under the label starts each of its lines at the label's left edge", async () => {
+  const tile = await mount(longHintRow.replace(/ hint="[^"]*"/, ""));
+  host.style.inlineSize = "240px";
+  await new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)));
+  tile.setAttribute("hint", "for a company with a long trading name");
+  await vi.waitFor(() => expectHintLinesFromLabelEdge(tile));
+});
+
+test("a row-sized action whose hint wraps beside the label keeps its lines at the row's end", async () => {
+  const tile = await mount(
+    '<wt-choice-tile size="row" check-position="none" label="Refund" hint="only the items still on the receipt and not already refunded"><wt-icon slot="leading" name="card-clock"></wt-icon></wt-choice-tile>',
+  );
+  host.style.inlineSize = "240px";
+  await new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)));
+  const { labelLines, hintLines } = rowParts(tile);
+  const hintBox = tile.shadowRoot!.querySelector("[part=hint]")!.getBoundingClientRect();
+  expect(hintLines.length).toBeGreaterThan(1);
+  expect(hintBox.left).toBeGreaterThan(labelLines[0]!.right);
+  for (const line of hintLines) expect(Math.abs(line.right - hintBox.right)).toBeLessThan(0.5);
+});
+
+test("a row-sized action with a tall detail under its label keeps a wrapped hint beside them at the row's end", async () => {
+  const tile = await mount(
+    '<wt-choice-tile size="row" check-position="none" label="Refund" hint="only the items still on the receipt"><wt-icon slot="leading" name="card-clock"></wt-icon><span slot="detail">One<br>two<br>three<br>four<br>five</span></wt-choice-tile>',
+  );
+  host.style.inlineSize = "300px";
+  await new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)));
+  const { labelLines, hintLines } = rowParts(tile);
+  const hintBox = tile.shadowRoot!.querySelector("[part=hint]")!.getBoundingClientRect();
+  expect(hintLines.length).toBeGreaterThan(1);
+  expect(hintBox.top).toBeGreaterThan(labelLines[0]!.bottom);
+  expect(hintBox.left).toBeGreaterThan(labelLines[0]!.right);
+  for (const line of hintLines) expect(Math.abs(line.right - hintBox.right)).toBeLessThan(0.5);
+});
