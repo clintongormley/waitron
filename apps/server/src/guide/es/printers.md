@@ -165,6 +165,10 @@ Para añadir otro agente, sigue los pasos de **Añadir un agente** y comprueba s
 
 Si rechazas una solicitud, el agente puede volver a aparecer debajo de las demás solicitudes como **Rechazado anteriormente**. Si quieres darlo de alta, elige **Dar de alta** y comprueba su número actual.
 
+Si un agente no encuentra impresoras Bluetooth, abre su página de configuración y lee el aviso
+de **Bluetooth**. Indica si el agente detecta un adaptador, si el servicio Bluetooth responde o
+si la consulta ha fallado por otro motivo.
+
 ## Lectores de tarjetas {#card-readers}
 
 Los lectores de tarjetas tienen su propia página en esta guía:

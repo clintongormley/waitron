@@ -241,7 +241,7 @@ it("explains an incomplete recovery when Off is saved but the failed-start count
     const response = await f.request("choice=move&password=administrator+password");
     expect(response.status).toBe(409);
     expect(await response.text()).toContain(
-      "This action did not finish. Waitron has not restarted.",
+      '<p role="alert">This action did not finish. Waitron has not restarted.</p>',
     );
     const opened = await openVenueDatabase(f.venueDir);
     try {

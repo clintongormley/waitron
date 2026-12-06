@@ -151,6 +151,10 @@ To add a different agent, follow the setup steps in **Add an agent** and match i
 
 If you deny a request, the agent can appear again under the other requests as **Previously denied**. Choose **Let in** and match its current number if you want to approve it.
 
+If an agent cannot find Bluetooth printers, open its setup page and read the **Bluetooth**
+message. It shows whether the agent sees an adapter, whether the Bluetooth service answers,
+or whether the request failed for another reason.
+
 ## Card readers {#card-readers}
 
 Card readers have their own page in this guide: [Card readers](card-readers.md).

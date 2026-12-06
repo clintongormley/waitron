@@ -74,12 +74,10 @@ export const setupPageWords: Record<SetupPageWords["lang"], SetupPageWords> = {
     cancelReset: "Cancel reset",
     bluetoothUnavailable: "Bluetooth printers can't be found:",
     bluetoothReason: {
-      dbus_unreachable:
-        "the computer's system message bus (D-Bus) refused this agent. Check that the agent runs under its own AppArmor profile, waitron-print-agent: sudo bash waitron.sh install loads it and names it in .env as WAITRON_PRINT_AGENT_APPARMOR.",
-      bluez_not_answering:
-        "the computer's Bluetooth service is not answering. Check that the Bluetooth service (bluetoothd) is running on this computer.",
-      no_controller: "this agent can see no Bluetooth adapter. Check that this computer has one.",
-      failed: "asking the computer's Bluetooth service failed. The agent's log has the details.",
+      dbus_unreachable: "the computer's system message bus (D-Bus) refused this agent.",
+      bluez_not_answering: "the computer's Bluetooth service is not answering.",
+      no_controller: "this agent can see no Bluetooth adapter.",
+      failed: "asking the computer's Bluetooth service failed.",
     },
     networkRefused:
       "This setup page is not available on the network while the print agent is connected.",
@@ -125,14 +123,10 @@ export const setupPageWords: Record<SetupPageWords["lang"], SetupPageWords> = {
     cancelReset: "Cancelar el restablecimiento",
     bluetoothUnavailable: "No se pueden encontrar impresoras Bluetooth:",
     bluetoothReason: {
-      dbus_unreachable:
-        "el bus de mensajes del sistema (D-Bus) ha rechazado el agente. Comprueba que se ejecuta con el perfil de AppArmor waitron-print-agent. El comando sudo bash waitron.sh install carga el perfil y lo indica en la variable WAITRON_PRINT_AGENT_APPARMOR del archivo .env.",
-      bluez_not_answering:
-        "el servicio Bluetooth no responde. Comprueba que el servicio Bluetooth (bluetoothd) está en ejecución en este ordenador.",
-      no_controller:
-        "el agente no detecta ningún adaptador Bluetooth. Comprueba que este ordenador tiene uno.",
-      failed:
-        "se produjo un error al consultar el servicio Bluetooth del ordenador. Consulta el registro del agente para ver los detalles.",
+      dbus_unreachable: "el bus de mensajes del sistema (D-Bus) ha rechazado el agente.",
+      bluez_not_answering: "el servicio Bluetooth no responde.",
+      no_controller: "el agente no detecta ningún adaptador Bluetooth.",
+      failed: "se produjo un error al consultar el servicio Bluetooth del ordenador.",
     },
     networkRefused:
       "Esta página de configuración no está disponible en la red mientras el agente de impresión está conectado.",
