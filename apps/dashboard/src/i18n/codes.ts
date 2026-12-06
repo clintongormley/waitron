@@ -1939,8 +1939,8 @@ export const CODE_MESSAGES: Readonly<
     es: "Los importes han cambiado.",
   },
   "bill.tip_not_allowed": {
-    en: "Tips are off.",
-    es: "Las propinas están desactivadas.",
+    en: "The extra amount could not be kept as a tip because tips are off.",
+    es: "No se pudo conservar el importe sobrante como propina porque las propinas están desactivadas.",
   },
   "bill.nothing_outstanding": {
     en: "This bill has nothing left to pay.",

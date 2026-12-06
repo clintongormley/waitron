@@ -571,7 +571,7 @@ describe("confirming the new master key", () => {
       },
     );
     expect(el.shadowRoot!.querySelector("[data-test=not-known]")?.textContent?.trim()).toBe(
-      "The box could not prepare the disk for this master key.",
+      "The box could not prepare the disk for this master key because its disk service was unavailable. Either master key may still be needed.",
     );
     expect(button(el, "retry-pack")?.disabled).toBe(false);
   });

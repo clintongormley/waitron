@@ -53,9 +53,9 @@ export const catalanBackupRecovery = {
   "recovery_pack_dialog.not_kept":
     "El servidor no ha adoptat la clau mestra nova i ha conservat l’actual.",
   "recovery_pack_dialog.disk_host_unavailable":
-    "El servidor no ha pogut preparar el disc per a aquesta clau mestra.",
+    "El servidor no ha pogut preparar el disc per a aquesta clau mestra perquè el servei del disc no estava disponible. Pot ser que encara calgui qualsevol de les dues claus mestres.",
   "recovery_pack_dialog.disk_host_retry":
-    "El servidor no ha pogut preparar el disc per a aquesta clau mestra.",
+    "El servidor no ha pogut preparar el disc per a aquesta clau mestra. Pot ser que encara calgui qualsevol de les dues claus mestres.",
   "recovery_pack_dialog.not_known":
     "Pot ser que el servidor faci servir aquesta clau mestra nova. Aquest navegador no ho ha pogut confirmar.",
   "recovery_pack_dialog.lost":
@@ -178,9 +178,9 @@ export const valencianBackupRecovery = {
   "recovery_pack_dialog.lost_new_key":
     "La clau mestra nova no ha arribat a este navegador. El servidor ha conservat la clau actual.",
   "recovery_pack_dialog.disk_host_unavailable":
-    "El servidor no ha pogut preparar el disc per a esta clau mestra.",
+    "El servidor no ha pogut preparar el disc per a esta clau mestra perquè el servici del disc no estava disponible. Pot ser que encara calga qualsevol de les dos claus mestres.",
   "recovery_pack_dialog.disk_host_retry":
-    "El servidor no ha pogut preparar el disc per a esta clau mestra.",
+    "El servidor no ha pogut preparar el disc per a esta clau mestra. Pot ser que encara calga qualsevol de les dos claus mestres.",
   "recovery_pack_dialog.not_known":
     "Pot ser que el servidor faça servir esta clau mestra nova. Este navegador no ho ha pogut confirmar.",
   "recovery_pack_dialog.lost":

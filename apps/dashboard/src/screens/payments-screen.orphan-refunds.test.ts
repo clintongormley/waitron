@@ -57,7 +57,7 @@ it.each(["en", "es"] as const)(
       locale === "en" ? "Refund confirmed" : es["payments.abandoned.confirmed"],
     );
     expect(section.textContent).toContain(
-      locale === "en" ? "The refund outcome is unconfirmed." : es["payments.abandoned.unconfirmed"],
+      locale === "en" ? "Check SumUp before refunding" : es["payments.abandoned.unconfirmed"],
     );
     expect(section.querySelectorAll("button, wt-button")).toHaveLength(0);
     expect(section.querySelector("time")?.getAttribute("datetime")).toBe(

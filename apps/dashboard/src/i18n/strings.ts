@@ -1900,8 +1900,9 @@ export const en = {
   "recovery_pack_dialog.not_kept":
     "The box did not take the new master key, so it kept the current one.",
   "recovery_pack_dialog.disk_host_unavailable":
-    "The box could not prepare the disk for this master key.",
-  "recovery_pack_dialog.disk_host_retry": "The box could not prepare the disk for this master key.",
+    "The box could not prepare the disk for this master key because its disk service was unavailable. Either master key may still be needed.",
+  "recovery_pack_dialog.disk_host_retry":
+    "The box could not prepare the disk for this master key. Either master key may still be needed.",
   "recovery_pack_dialog.not_known":
     "The box may be using this new master key. This browser could not confirm it.",
   "recovery_pack_dialog.lost":
@@ -3696,7 +3697,7 @@ export const en = {
   "device_profiles.err_starting_screen": "The starting screen is unavailable in this profile.",
   "payments.abandoned.title": "Abandoned-order refunds",
   "payments.abandoned.confirmed": "Refund confirmed",
-  "payments.abandoned.unconfirmed": "The refund outcome is unconfirmed.",
+  "payments.abandoned.unconfirmed": "Unconfirmed. Check SumUp before refunding.",
   "payments.checks_title": "Check card payments",
   "payments.settings_heading": "Settings",
   "payments.settings_loading": "Loading payment settings…",
@@ -3884,6 +3885,7 @@ export const en = {
   "payments.partial.unconfirmed":
     "The provider could not confirm a full refund. The payment stays held.",
   "payments.stuck.provider_disconnected": "This card provider is no longer connected.",
+  "payments.partial.failed": "Waitron could not confirm this action.",
   "payments.tender.heading": "Refunds after invoicing",
   "payments.tender.completed": "Refund completed. The original invoice is unchanged.",
   "payments.tender.failed": "Refund not made. The original invoice is unchanged.",
@@ -3918,12 +3920,12 @@ export const en = {
   "payments.held.guide": "How to resolve a held card payment",
   "payments.held.note": "Note",
   "payments.held.confirm": "Record",
-  "payments.held.outcome_required": "The payment outcome is missing.",
+  "payments.held.outcome_required": "Choose what was done.",
   "payments.held.recorded": "Outcome recorded. That payment is no longer checked.",
   "payments.bill.provider_unknown": "Provider not recorded",
   "payments.bill.provider_state": "Payment record",
   "payments.bill.state_attempting": "Still processing at the reader",
-  "payments.bill.state_failed": "Marked failed",
+  "payments.bill.state_failed": "Marked failed; confirm with the provider",
   "payments.bill.state_charged": "Charge recorded",
   "payments.bill.state_started": "Started",
   "payments.bill.state_missing": "No provider record",
@@ -3963,9 +3965,9 @@ export const en = {
   "payments.bill.pin": "Manager PIN",
   "payments.bill.show_manager_pin": "Show manager PIN",
   "payments.bill.hide_manager_pin": "Hide manager PIN",
-  "payments.bill.outcome_required": "The outcome confirmed by the provider is missing.",
-  "payments.bill.note_required": "The provider's confirmation note is missing.",
-  "payments.bill.pin_required": "The manager PIN is missing.",
+  "payments.bill.outcome_required": "Choose the outcome the provider confirmed.",
+  "payments.bill.note_required": "Enter what the provider confirmed.",
+  "payments.bill.pin_required": "Enter your manager PIN.",
   "payments.bill.received": "Payment received. The bill has been updated.",
   "payments.bill.not_charged": "Payment not charged. The bill has been updated.",
   "payments.bill.completed": "Refund completed. The bill has been updated.",
@@ -7238,9 +7240,9 @@ export const es: Record<StringKey, string> = {
   "recovery_pack_dialog.not_kept":
     "El servidor no aceptó la clave maestra nueva, así que sigue con la actual.",
   "recovery_pack_dialog.disk_host_unavailable":
-    "El servidor no ha podido preparar el disco para esta clave maestra.",
+    "El servidor no ha podido preparar el disco para esta clave maestra porque su servicio de disco no estaba disponible. Puede que aún haga falta cualquiera de las dos claves maestras.",
   "recovery_pack_dialog.disk_host_retry":
-    "El servidor no ha podido preparar el disco para esta clave maestra.",
+    "El servidor no ha podido preparar el disco para esta clave maestra. Puede que aún haga falta cualquiera de las dos claves maestras.",
   "recovery_pack_dialog.not_known":
     "Puede que el servidor esté usando esta clave maestra nueva. Este navegador no ha podido confirmarlo.",
   "recovery_pack_dialog.lost":
@@ -9082,7 +9084,7 @@ export const es: Record<StringKey, string> = {
   "device_profiles.err_starting_screen": "La pantalla inicial no está disponible en este perfil.",
   "payments.abandoned.title": "Devoluciones de pedidos abandonados",
   "payments.abandoned.confirmed": "Devolución confirmada",
-  "payments.abandoned.unconfirmed": "El resultado de la devolución no está confirmado.",
+  "payments.abandoned.unconfirmed": "Sin confirmar. Comprueba SumUp antes de devolver.",
   "payments.checks_title": "Comprobar pagos con tarjeta",
   "payments.settings_heading": "Ajustes",
   "payments.settings_loading": "Cargando ajustes de pago…",
@@ -9274,6 +9276,7 @@ export const es: Record<StringKey, string> = {
   "payments.partial.unconfirmed":
     "El proveedor no ha podido confirmar una devolución completa. El pago sigue retenido.",
   "payments.stuck.provider_disconnected": "Este proveedor de pagos ya no está conectado.",
+  "payments.partial.failed": "Waitron no pudo confirmar esta acción.",
   "payments.tender.heading": "Devoluciones después de facturar",
   "payments.tender.completed": "Devolución realizada. La factura original no cambia.",
   "payments.tender.failed": "Devolución no realizada. La factura original no cambia.",
@@ -9308,12 +9311,12 @@ export const es: Record<StringKey, string> = {
   "payments.held.guide": "Cómo resolver un pago con tarjeta retenido",
   "payments.held.note": "Nota",
   "payments.held.confirm": "Registrar",
-  "payments.held.outcome_required": "Falta el resultado del pago.",
+  "payments.held.outcome_required": "Elige qué se hizo.",
   "payments.held.recorded": "Resultado registrado. Ese pago ya no se comprueba.",
   "payments.bill.provider_unknown": "Proveedor no registrado",
   "payments.bill.provider_state": "Registro del pago",
   "payments.bill.state_attempting": "El lector sigue procesando el pago",
-  "payments.bill.state_failed": "Marcado como fallido",
+  "payments.bill.state_failed": "Marcado como fallido; confírmalo con el proveedor",
   "payments.bill.state_charged": "Cobro registrado",
   "payments.bill.state_started": "Iniciado",
   "payments.bill.state_missing": "Sin registro del proveedor",
@@ -9353,9 +9356,9 @@ export const es: Record<StringKey, string> = {
   "payments.bill.pin": "PIN de encargado",
   "payments.bill.show_manager_pin": "Mostrar PIN de encargado",
   "payments.bill.hide_manager_pin": "Ocultar PIN de encargado",
-  "payments.bill.outcome_required": "Falta el resultado confirmado por el proveedor.",
-  "payments.bill.note_required": "Falta la nota con la confirmación del proveedor.",
-  "payments.bill.pin_required": "Falta el PIN de encargado.",
+  "payments.bill.outcome_required": "Elige el resultado que confirmó el proveedor.",
+  "payments.bill.note_required": "Indica qué confirmó el proveedor.",
+  "payments.bill.pin_required": "Introduce tu PIN de encargado.",
   "payments.bill.received": "Pago recibido. La cuenta se ha actualizado.",
   "payments.bill.not_charged": "Pago no cobrado. La cuenta se ha actualizado.",
   "payments.bill.completed": "Devolución completada. La cuenta se ha actualizado.",
