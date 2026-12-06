@@ -3,7 +3,7 @@ import { type PinThrottle, listActivePersonsWithPermission, authorize } from "@w
 import { readJsonBody } from "@waitron/server-kit";
 import { AppError } from "@waitron/shared";
 import type { Hono } from "hono";
-import { assertDeviceCapability } from "./device-session.js";
+import { assertDeviceCapability, assertMayReopenPrinted, mayStopDishes } from "./device-session.js";
 import { overrideToCheck, withPinCheckAhead, withCheck } from "./pin-check-ahead.js";
 import { resolveDrawerPrinter, enqueueManualDrawerOpen } from "./receipt-print.js";
 import { requestCfg } from "./request-config.js";
@@ -143,7 +143,9 @@ export function mountTillDrawerAndCancelRoutes(
 
   app.post("/api/working-orders/:id/split-after-print", (c) =>
     run(c, log, async () => {
-      const session = await requireSession(deps, c, { action: "take-orders" });
+      const session = await requireSession(deps, c);
+      await assertRequestDevice(deps, c, session);
+      assertMayReopenPrinted(session.device, { stopsDishes: false });
       const { personId, sessionId } = session;
       const cfg = requestCfg(deps.cfg, session);
       const id = requireUuidId(c.req.param("id"), "working_order.not_placed");
@@ -154,6 +156,7 @@ export function mountTillDrawerAndCancelRoutes(
       const { stopUnserved } = body as { stopUnserved?: unknown };
       if (stopUnserved !== undefined && typeof stopUnserved !== "boolean")
         throw new AppError("management.request_invalid", { field: "stopUnserved" });
+      if (stopUnserved === true) assertMayReopenPrinted(session.device, { stopsDishes: true });
       return c.json(
         await splitAfterPrint(
           {
@@ -168,7 +171,7 @@ export function mountTillDrawerAndCancelRoutes(
           cfg,
           id,
           { personId, sessionId },
-          stopUnserved === true,
+          { stopUnserved: stopUnserved === true, mayStop: mayStopDishes(session.device) },
         ),
       );
     }),
