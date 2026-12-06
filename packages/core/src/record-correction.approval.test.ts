@@ -200,12 +200,16 @@ it("refuses a correction row of another sale", async () => {
   await expectRefused(correctionId, approvalInvalid(correctionId, "other_sale"));
 });
 /**
- * The other sale takes the corrected sale off as an advance, by a deduction line of `gross` cents
- * (the advance's whole €65.00 unless given), and a correction is opened on it. The correction's
- * completed refunds take money from the ticket's own payment and, unless `fromAdvance` is false,
- * from the advance's. Answers the correction's id and the deduction line's.
+ * The other sale takes `deducts` (the corrected sale unless given) off as an advance, by a deduction
+ * line of `gross` cents (the advance's whole €65.00 unless given), and a correction is opened on it.
+ * The correction's completed refunds take money from the ticket's own payment and, unless
+ * `fromAdvance` is false, from `deducts`'s. Answers the correction's id and the deduction line's.
  */
-async function backOutOnOtherSale({ gross = 6500, fromAdvance = true } = {}) {
+async function backOutOnOtherSale({
+  gross = 6500,
+  fromAdvance = true,
+  deducts = input.correctsSaleId,
+}: { gross?: number; fromAdvance?: boolean; deducts?: SaleId } = {}) {
   const [line] = await suite.db
     .insert(saleLines)
     .values({
@@ -219,11 +223,11 @@ async function backOutOnOtherSale({ gross = 6500, fromAdvance = true } = {}) {
       lineTotal: -Math.round(gross / 1.21),
       lineGross: -gross,
       advanceRole: "deduction",
-      deductsSaleId: input.correctsSaleId,
+      deductsSaleId: deducts,
     })
     .returning({ id: saleLines.id });
   const correctionId = await openCorrection({ originalSaleId: otherSaleId, gross: 7000 });
-  const paidFrom = fromAdvance ? [otherSaleId, input.correctsSaleId] : [otherSaleId];
+  const paidFrom = fromAdvance ? [otherSaleId, deducts] : [otherSaleId];
   for (const saleId of paidFrom) {
     const [tender] = await suite.db
       .insert(tenders)
@@ -316,6 +320,17 @@ it("refuses crediting an advance whose deduction line a corrective of the correc
     correctsLineId: deductionLineId,
   });
   await expectRefusedToZero(correctionId, "backed_out");
+});
+it("refuses crediting to zero an advance the correction's invoice does not take off, though it takes off another whose payment the correction gave money back from", async () => {
+  const takenOff = await seedBareSale(suite.db, seed, { invoiceNumber: 3 });
+  const { correctionId } = await backOutOnOtherSale({ deducts: takenOff });
+  const before = await snapshot();
+
+  await expect(applyToZero(correctionId)).rejects.toMatchObject(
+    approvalInvalid(correctionId, "other_sale"),
+  );
+
+  expect(await snapshot()).toEqual(before);
 });
 it("refuses an amount over the correction's gross", async () => {
   const correctionId = await openCorrection({ gross: 604 });
