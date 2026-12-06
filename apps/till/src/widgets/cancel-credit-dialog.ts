@@ -238,8 +238,11 @@ export class TillCancelCreditDialog extends LitElement {
   #refusalText(refusal: DialogRefusal): string {
     const recovery = recoveryRefusalText(refusal);
     if (recovery !== null) return recovery;
-    if (this.mode === "split" && isTakePaymentRefusal(refusal))
-      return t("take_payment.not_permitted");
+    // Reopen bill asks no approver, so only Take payments has words of its own.
+    if (this.mode === "split" && refusal.code === "authorization.not_permitted")
+      return isTakePaymentRefusal(refusal)
+        ? t("take_payment.not_permitted")
+        : codeMessage("server.internal");
     const refusals: Record<string, StringKey> = TEXT[this.mode].refusals;
     if (!Object.hasOwn(refusals, refusal.code)) return codeMessage(refusal.code);
     const key = refusals[refusal.code]!;

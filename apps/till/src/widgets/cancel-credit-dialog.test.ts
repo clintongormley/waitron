@@ -436,13 +436,13 @@ describe("till-cancel-credit-dialog: Reopen bill", () => {
     expect(actions(el).error).toBe("No tienes permiso para cobrar");
   });
 
-  it("says a reopen refused for another permission in the shared message for its code", async () => {
+  it("says only that the request failed when a reopen is refused for another permission", async () => {
     const el = await mount({
       mode: "split",
       refusal: { code: "authorization.not_permitted", permission: "sale.rectify" },
     });
 
-    expect(actions(el).error).toBe(codeMessage("authorization.not_permitted"));
+    expect(actions(el).error).toBe("Request unsuccessful, please try again.");
   });
 
   it("continues at once, and closes with nothing to keep", async () => {
@@ -665,7 +665,7 @@ describe("till-cancel-credit-dialog: Reopen bill", () => {
       "bill.payments_received",
       "This bill holds a payment, so it cannot be cancelled and credited.",
     ],
-    ["authorization.not_permitted", codeMessage("authorization.not_permitted")],
+    ["authorization.not_permitted", "Request unsuccessful, please try again."],
   ])("words %s for a split, not for a cancel", async (code, sentence) => {
     const el = await mount({ mode: "split", refusal: { code } });
 
