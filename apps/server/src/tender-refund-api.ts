@@ -109,6 +109,7 @@ export function mountTenderRefundApi(
       "invoice_correction.not_found": 404,
       "invoice_correction.not_open": 409,
       "invoice_correction.leg_too_large": 409,
+      "invoice_correction.own_money_left": 409,
       "invoice_correction.cash_route_only": 409,
     },
     "tender_refund.failed",

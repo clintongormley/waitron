@@ -80,7 +80,8 @@ import type { DeviceRequestConfig } from "./trading-context.js";
 import type { OrderZoneCondition } from "./zone-access.js";
 import { readSalePlaces, saleScopeInZones } from "./find-bill-transactions.js";
 import type { SalePlace } from "./find-bill-types.js";
-import { refundableAdvanceNumbersTakenOffBy, refuseTakenOffAdvance } from "./advance-taken-off.js";
+import { refuseTakenOffAdvance } from "./advance-taken-off.js";
+import { readCorrectionPayments, withBackOut } from "./correction-payments.js";
 import { issueHeldBill } from "./bill-payment-settlement.js";
 import "./errors.js";
 
@@ -164,7 +165,7 @@ async function checkCorrectionOpenable(
   if (settled === undefined) throw new AppError("invoice_correction.not_settled", { saleId });
   await refuseTakenOffAdvance(tx, saleId);
   await refuseWhileCorrectionOpen(tx, saleId);
-  const refundable = await readRefundableTenders(tx, saleId);
+  const { tenders: refundable } = await readCorrectionPayments(tx, saleId);
   const pending = pendingRefundRefusal(saleId, refundable);
   if (pending !== null) throw pending;
   const moneyRefundable = appliedRemainingOf(refundable);
@@ -173,7 +174,7 @@ async function checkCorrectionOpenable(
     backend,
     saleId,
     cfg.nodeId,
-    selection,
+    await withBackOut(tx, saleId, selection, []),
     AS_ADMITTED,
   );
   if (compareDecimal(moneyRefundable, preview.gross) < 0)
@@ -181,7 +182,6 @@ async function checkCorrectionOpenable(
       saleId,
       moneyLeft: moneyRefundable,
       gross: preview.gross,
-      advanceInvoiceNumbers: await refundableAdvanceNumbersTakenOffBy(tx, saleId),
     });
   if ((await backend.checkIntegrity(tx, cfg.nodeId)).issues.length > 0)
     throw new AppError("invoice_correction.chain_unsound", { saleId });
@@ -215,8 +215,10 @@ export async function recordsNeedChecking(
 }
 
 /**
- * The payment money still on invoice `saleId` (`refundable`, in cents) and how much of it Correct
- * invoice could give back now (`correctable`): what is left of its lines, capped by that money, or
+ * The payment money still on the payments a correction of invoice `saleId` pays from
+ * (`readCorrectionPayments`; `refundable`, in cents) and how much of it Correct invoice could give
+ * back now (`correctable`): what is left of its lines, read without the deductions of advances not
+ * yet backed out, capped by that money, or
  * 0 where it refuses the lines, for good ({@link refusesForGood}) or with a wait, and on a receipt
  * whose records need checking. Where Correct invoice waits,
  * `waiting` is why. Unlike {@link checkCorrectionOpenable}, the lines are read before the pending-refund check, so a
@@ -244,7 +246,7 @@ export async function readCorrectableNow(
    * the invoice was refused before its admission was read. */
   fullInvoice: boolean;
 }> {
-  const tenders = await readRefundableTenders(tx, saleId);
+  const { sales: paying, tenders } = await readCorrectionPayments(tx, saleId);
   const refundable = decimalToCents(appliedRemainingOf(tenders));
   let fullInvoice = false;
   const kind = {
@@ -271,7 +273,11 @@ export async function readCorrectableNow(
       return { tenders, lines: null, amounts: none, waiting: error, fullInvoice };
     throw error;
   }
-  const left = lines.reduce((total, line) => total + decimalToCents(line.left), 0);
+  // Money that would back an advance out is given back off the dishes read without its deduction.
+  const leftLines = paying.some((sale) => sale.advance?.standing === true)
+    ? await readCorrectableLines(tx, backend, saleId, cfg.nodeId, kind, true)
+    : lines;
+  const left = leftLines.reduce((total, line) => total + decimalToCents(line.left), 0);
   const amounts = { refundable, correctable: Math.min(refundable, left) };
   const pending = pendingRefundRefusal(saleId, tenders);
   if (pending !== null)

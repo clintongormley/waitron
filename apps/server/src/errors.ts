@@ -757,15 +757,12 @@ declare module "@waitron/shared" {
     "customer_change.give_back_open": { saleId: string; correctionId: string };
     /** Change customer is refused on an invoice whose bill is not paid yet: it is reopened instead. */
     "customer_change.reopen_first": { saleId: string };
-    /** The invoice's payments hold less money still refundable than the correction would give back.
-     * `advanceInvoiceNumbers` are the advances the invoice took off whose payments still hold money,
-     * tips aside. */
-    "invoice_correction.money_short": {
-      saleId: string;
-      moneyLeft: string;
-      gross: string;
-      advanceInvoiceNumbers: string[];
-    };
+    /** The payments a correction of the invoice pays from, its own and those of the advances it
+     * took off, hold less money still refundable than the correction would give back. */
+    "invoice_correction.money_short": { saleId: string; moneyLeft: string; gross: string };
+    /** A refund on an advance's payment, while the invoice's own payments still hold `money`
+     * outside the correction. */
+    "invoice_correction.own_money_left": { correctionId: string; money: string };
     "invoice_correction.not_found": { correctionId: string };
     /** The correction belongs to another invoice, or has ended. */
     "invoice_correction.not_open": {

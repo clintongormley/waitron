@@ -1298,6 +1298,19 @@ it.each([
   expect(codeMessage(code, "es")).not.toMatch(/responsable/i);
 });
 
+it("says how much the bill's own payments still hold before a payment on account's money is refunded", () => {
+  const params = { money: "49.50" };
+  expect(codeMessage("invoice_correction.own_money_left", "en", params)).toBe(
+    `The bill's own payments still hold €49.50.`,
+  );
+  expect(codeMessage("invoice_correction.own_money_left", "es", params)).toBe(
+    `Los pagos de la propia cuenta aún tienen 49,50\u00a0€.`,
+  );
+  expect(codeMessage("invoice_correction.own_money_left", "en", {})).toBe(
+    codeMessage("server.internal", "en"),
+  );
+});
+
 it("says what can still go back from a payment on account's own ticket, naming it, and sends a bill refund to that ticket", () => {
   const ticket = { invoiceNumber: "A/12" };
   expect(codeMessage("tender.refund_of_advance", "en", ticket)).toBe(

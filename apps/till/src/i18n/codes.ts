@@ -504,6 +504,10 @@ const CODE_MESSAGES: Record<string, { en: string; es: string }> = {
     en: "That is more than is left to refund.",
     es: "Es más de lo que queda por devolver.",
   },
+  "invoice_correction.own_money_left": {
+    en: "The bill's own payments still hold {money}.",
+    es: "Los pagos de la propia cuenta aún tienen {money}.",
+  },
   "invoice_correction.nothing_back": {
     en: "Nothing has been refunded yet, so there is nothing to record.",
     es: "Aún no se ha devuelto dinero, así que no hay nada que registrar.",
@@ -1419,6 +1423,7 @@ export function codeMessage(
     reopenBill?: unknown;
     finalCorrectionOpen?: unknown;
     moneyLeft?: unknown;
+    money?: unknown;
     advanceInvoiceNumbers?: unknown;
     advances?: unknown;
     excess?: unknown;
@@ -1428,6 +1433,12 @@ export function codeMessage(
 ): string {
   if (code === "venue.time_zone_not_ready") return zoneAdmissionMessage(params?.reason, locale);
   if (code === "advance.taken_off_final_invoice") return takenOffMessage(locale, params);
+  if (code === "invoice_correction.own_money_left")
+    return isMoney(params?.money)
+      ? pickLocale(CODE_MESSAGES[code]!, locale).replace("{money}", () =>
+          formatMoney(params.money as string, locale),
+        )
+      : pickLocale(GENERIC, locale);
   if (code === "invoice_correction.money_short")
     return moneyShortMessage(locale, params?.moneyLeft, params?.advanceInvoiceNumbers);
   if (
