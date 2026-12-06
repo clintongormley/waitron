@@ -300,6 +300,14 @@ describe("a manager's direct edit of an unfinished shift", () => {
     ]);
   });
 
+  it("shows no worked total until the open shift's clock-out is filled", async () => {
+    const { el } = await mount({ managerDay: { name: "Javier", view: openShift(false) } });
+    expect(el.shadowRoot!.textContent).not.toContain("Worked would be");
+    await fill(el, "attendanceTime1", "17:00");
+    expect(el.shadowRoot!.textContent).toContain("Worked would be 8\u00a0h\u00a000\u00a0min.");
+    expect(el.shadowRoot!.querySelector(".spoken-total")!.textContent).toContain("Worked would be");
+  });
+
   it("leaves a blank clock-out out of the proposal without blocking Save", async () => {
     const { el } = await mount({ managerDay: { name: "Javier", view: openShift(true) } });
     expect(times(el)).toEqual(["09:00", "12:00", "14:00", ""]);

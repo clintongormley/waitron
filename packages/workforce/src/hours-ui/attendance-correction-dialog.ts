@@ -563,15 +563,20 @@ export class AttendanceCorrectionDialog extends LitElement {
     const lastNote =
       dayFields?.reduce((last, { notes }, index) => (notes ? index : last), -1) ?? -1;
     const timesInvalid = errors.rows.some(({ date, time, offset }) => date || time || offset);
+    const shiftStillOpen = this.draft.rows.some((row) => this.#skipped(row));
     const minutes =
-      manager && all && !timesInvalid ? previewDayMinutes(manager.view, all) : undefined;
-    const pendingTotal = all
-      ? this.#feedback.attempted
-        ? this.#t("hours.worked_total_invalid")
-        : ""
-      : errors.rows.some(({ offset }) => offset)
-        ? ""
-        : this.#t("hours.worked_total_pending");
+      manager && all && !timesInvalid && !shiftStillOpen
+        ? previewDayMinutes(manager.view, all)
+        : undefined;
+    const pendingTotal = shiftStillOpen
+      ? ""
+      : all
+        ? this.#feedback.attempted
+          ? this.#t("hours.worked_total_invalid")
+          : ""
+        : errors.rows.some(({ offset }) => offset)
+          ? ""
+          : this.#t("hours.worked_total_pending");
     const worked =
       manager && (minutes !== undefined || pendingTotal)
         ? html` <span aria-hidden="true"
