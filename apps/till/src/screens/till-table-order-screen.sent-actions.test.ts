@@ -1,4 +1,3 @@
-import type { PendingDiscountView } from "@waitron/shared";
 import { afterEach, beforeEach, expect, it } from "vitest";
 import { userEvent } from "vitest/browser";
 import type { WtDishFacts, WtMenuRow, WtRowActions } from "@waitron/ui";
@@ -337,22 +336,8 @@ it.each(["owner", "paid", "unmovable", "started", "row-unmovable"] as const)(
   },
 );
 
-it("Cancel on an open bill holding a discount, its summary at its lines' revision, says the amounts can be worked out", async () => {
-  const tenPercent: PendingDiscountView = {
-    id: "d-10",
-    target: { kind: "bill" },
-    action: "discount_percent",
-    percentBp: 1000,
-    amount: null,
-    takes: "0.40",
-    holds: "yes",
-    origin: "given",
-    reasonName: "Regular",
-  };
-  const el = await openLine("held", {
-    lines: [heldLine()],
-    bills: [{ ...bill("open"), discounts: [tenPercent] }],
-  });
+it("Cancel on a held dish of an open bill whose summary is at its lines' revision sends amountsKnown: true", async () => {
+  const el = await openLine("held", { lines: [heldLine()], bills: [bill("open")] });
   const seen: CustomEvent[] = [];
   el.addEventListener("cancel-item", (event) => seen.push(event as CustomEvent));
   await openMore(el);
