@@ -272,9 +272,7 @@ your device's time.
   says … Your device says … Use your device's time?** Press **Use this time**, and the box sets its
   clock to your device's time and payments restart. The dialog says **The box's clock is
   set.** The box can set its clock only while it is not kept in time over the internet.
-- Otherwise it says **The box could not show that its clock is within a minute of your device's.
-  Check that your device's time is right; if it is, the box's time service may still put its clock
-  right by itself once it reaches a time server over the internet.** and offers only **Close**.
+- Otherwise it says **The box could not show that its clock is within a minute of your device's.** and offers only **Close**.
   Because of the time the answer takes, two times a
   little under a minute apart can still get this message. While payments
   [wait for the box's time](box-status.md#clock-waiting) and the part of the box that reads its
@@ -290,14 +288,14 @@ POS devices stay signed in.
 If the box refuses to set its clock, the dialog says why above its buttons. For example, when the
 part of the box that sets its clock is not answering, it says **This box cannot set its own clock:
 the part of the box that does that is not answering. If the box can reach the internet, its time
-service may still put the clock right by itself. Close this and check again in a few minutes.**
+service may still put the clock right by itself.**
 When the box's clock changed while you were checking, or the
 box had not finished saving its last clock change, close the dialog and check again.
 
 The box takes your device's word for the time, so check that your phone or computer shows the
 right time first. For the same reason this never works from the box's own screen: there, the
 device's clock is the box's clock, and the box refuses with **This screen is the box itself, so its
-clock is the box's own. Use your phone or another computer.**
+clock is the box's own.**
 
 Each time the box sets its clock, whoever or whatever set it, the bell has an alert saying so, with
 the time before and after and how far the clock moved, for example **The box's clock was set from

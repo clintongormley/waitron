@@ -2588,7 +2588,7 @@ describe("menu-screen", () => {
     expect(editor(el).open).toBe(true);
     const actions = editor(el).shadowRoot!.querySelector("wt-form-actions")!;
     expect((await formMessageOf(actions))?.textContent?.trim()).toBe(
-      "Not saved: the box is waiting for its time to be confirmed. Confirm it on the Box status page, or with “Check the time” on a till.",
+      "Not saved: the box is waiting for its time to be confirmed.",
     );
     expect(el.shadowRoot!.querySelector("[role=alert]")).toBeNull();
   });
@@ -2608,7 +2608,7 @@ describe("menu-screen", () => {
     await flush(el);
     expect(editor(el).open).toBe(false);
     expect(el.shadowRoot!.querySelector("[role=alert]")?.textContent?.trim()).toBe(
-      "Not saved: the box is waiting for its time to be confirmed. Confirm it on the Box status page, or with “Check the time” on a till.",
+      "Not saved: the box is waiting for its time to be confirmed.",
     );
   });
 

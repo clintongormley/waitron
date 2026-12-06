@@ -295,9 +295,7 @@ La comprobación abre un diálogo con la hora del servidor y la de tu dispositiv
   diálogo dice **El servidor ya está en hora.** El servidor solo puede poner su reloj en hora mientras
   no se pone en hora por internet.
 - Si no, dice **El servidor no ha podido comprobar que su hora está a menos de un minuto de la de tu
-  dispositivo. Comprueba que tu dispositivo tiene la hora bien; si la tiene, puede que el servicio
-  de hora del servidor aún corrija su reloj por sí solo en cuanto contacte con un servidor de hora
-  por internet.** y solo ofrece **Cerrar**. Por el tiempo que tarda la
+  dispositivo.** y solo ofrece **Cerrar**. Por el tiempo que tarda la
   respuesta, dos horas separadas por algo menos de un minuto también pueden recibir este mensaje.
   Mientras los cobros [esperan la hora del servidor](box-status.md#clock-waiting) y no responde la
   parte del servidor que lee su hora de internet, dice en cambio que la hora del servidor no se puede
@@ -312,15 +310,14 @@ paso menor hacia atrás no termina ninguna sesión. La sesión en los dispositiv
 Si el servidor se niega a poner su reloj en hora, el diálogo dice por qué encima de sus botones. Por
 ejemplo, cuando la parte del servidor que pone su reloj en hora no responde, dice **Este servidor no
 puede poner su propio reloj en hora: la parte del servidor que lo hace no responde. Si el servidor
-tiene conexión a internet, puede que su servicio de hora aún corrija el reloj por sí solo. Cierra
-esto y vuelve a comprobarlo dentro de unos minutos.** Cuando
+tiene conexión a internet, puede que su servicio de hora aún corrija el reloj por sí solo.** Cuando
 el reloj del servidor ha cambiado mientras lo comprobabas, o el servidor no había terminado de
 guardar su último cambio de hora, cierra el diálogo y vuelve a comprobarlo.
 
 El servidor da por buena la hora de tu dispositivo, así que comprueba antes que tu móvil u ordenador
 tiene la hora bien. Por la misma razón, nunca funciona desde la pantalla del propio servidor: ahí la
-hora del dispositivo es la del servidor, y el servidor lo rechaza con **Esta pantalla es el propio
-servidor, así que su hora es la del servidor. Usa tu móvil u otro ordenador.**
+hora del dispositivo es la del servidor, y el servidor lo rechaza con **Esta pantalla es la del propio
+servidor, así que su reloj es el del servidor.**
 
 Cada vez que el servidor pone su reloj en hora, sea quien sea o lo que sea que lo puso, la campana
 tiene un aviso que lo dice, con la hora de antes y la de después y cuánto se movió el reloj, por

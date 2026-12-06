@@ -3208,8 +3208,7 @@ export const en = {
   "editor.per_unit": "per {unit}",
   "editor.summary_course": "Course",
   "editor.field_rejected": "The box rejected this value.",
-  "editor.clock_unconfirmed":
-    "Not saved: the box is waiting for its time to be confirmed. Confirm it on the Box status page, or with “Check the time” on a till.",
+  "editor.clock_unconfirmed": "Not saved: the box is waiting for its time to be confirmed.",
   "editor.price": "Price",
   "editor.price_unit": "Price per {unit}",
   "editor.available": "Available",
@@ -3646,14 +3645,13 @@ export const en = {
   "device_profiles.every_zone_venue": "Every zone",
   "device_profiles.show_other_stations": "Show other stations' dishes on the pass",
   "device_profiles.zone_disabled_mark": "Deleted",
-  "device_profiles.err_list_empty": "Switch at least one on, or switch on Every",
+  "device_profiles.err_list_empty": "No option is selected in this list.",
   "device_profiles.saved": "Saved.",
   "device_profiles.narrowed_device": "{device} no longer shows {lost}.",
   "device_profiles.move_up": "Move up",
   "device_profiles.move_down": "Move down",
   "device_profiles.inactivity_timeout_label": "Auto-logout after (minutes)",
-  "device_profiles.err_inactivity":
-    "Enter minutes with one decimal mark, or leave blank for never.",
+  "device_profiles.err_inactivity": "The minutes value has an invalid number format.",
   "device_profiles.where_heading": "Where it serves",
   "device_profiles.department": "Department",
   "device_profiles.department_hint": "Orders taken on this profile belong to this department",
@@ -3702,22 +3700,19 @@ export const en = {
   "device_profiles.department_help_label": "Help with the department",
   "device_profiles.starting_zone_help_label": "Help with the starting zone",
   "device_profiles.kitchen_screens_hint": "Every device with this profile uses this screen.",
-  "device_profiles.err_department_required": "Choose the department this profile orders for",
-  "device_profiles.err_department":
-    "Check the department: it may have been switched off. Choose another.",
-  "device_profiles.err_zones_required":
-    "Choose at least one zone, or switch on Every zone in this department",
-  "device_profiles.err_department_no_zones":
-    "This department has no zones. Add one in Departments and zones.",
-  "device_profiles.err_zones": "Check the zones: each must be switched on and in this department.",
-  "device_profiles.err_starting_zone_required": "Choose the zone a device starts in",
+  "device_profiles.err_department_required": "This profile has no department for taking orders.",
+  "device_profiles.err_department": "This profile's department is missing or unavailable.",
+  "device_profiles.err_zones_required": "This profile has no service zones selected.",
+  "device_profiles.err_department_no_zones": "This department has no zones.",
+  "device_profiles.err_zones":
+    "A service zone is missing, switched off or outside this department.",
+  "device_profiles.err_starting_zone_required": "This profile has no starting zone selected.",
   "device_profiles.err_starting_zone":
-    "Check the starting zone: it must be one of the zones this profile serves.",
-  "device_profiles.err_roles": "A selected job role is no longer available. Choose again",
+    "The starting zone must be one of the zones this profile serves.",
+  "device_profiles.err_roles": "A selected job role is no longer available.",
   "device_profiles.err_shared_display_action":
-    "A prep station display can only take, prepare and hand over orders. Switch the other actions off.",
-  "device_profiles.err_starting_screen":
-    "Choose a screen this profile shows, or the layout's first tab.",
+    "A prep station display can only take, prepare and hand over orders.",
+  "device_profiles.err_starting_screen": "The starting screen is unavailable in this profile.",
   "payments.abandoned.title": "Abandoned-order refunds",
   "payments.abandoned.confirmed": "Refund confirmed",
   "payments.abandoned.unconfirmed": "Unconfirmed. Check SumUp before refunding.",
@@ -4719,9 +4714,8 @@ export const en = {
   "device_profiles.a4_choice": "{name} · A4",
   "device_profiles.default_none": "No default",
   "device_profiles.no_drawer_attached": "no drawer attached",
-  "device_profiles.err_default_not_listed": "Choose a default from this list, or No default",
-  "device_profiles.err_no_cash_drawer":
-    "A printer added to this list has no cash drawer attached. Say it has one on the Printers screen first",
+  "device_profiles.err_default_not_listed": "The default is outside the list of allowed choices.",
+  "device_profiles.err_no_cash_drawer": "A printer added to this list has no cash drawer attached.",
   "device_profiles.card_readers": "Card readers",
   "device_profiles.reader_default": "Default card reader",
   "devices.from_profile": "from the profile",
@@ -5203,17 +5197,15 @@ export const en = {
     "Press this only if the date and time above match a clock you trust. If they do not, use “Check with this device's time”.",
   "box_status.clock.confirm_help_host_silent":
     "Press this only if the date and time above match a clock you trust, or use “Check with this device's time” to compare them. If they do not match, the box cannot correct its clock while the part that reads its internet time is not answering, so payments keep waiting.",
-  "box_status.clock.confirm_refused_stale":
-    "The box's clock changed while this was being sent. Check the date and time above again, then press the button again.",
-  "box_status.clock.confirm_refused_moved":
-    "The box's time has changed since this page showed it. Check the time on the Clock row, then press the button again.",
+  "box_status.clock.confirm_refused_stale": "The box's clock changed while this was being sent.",
+  "box_status.clock.confirm_refused_moved": "The box's time has changed since this page showed it.",
   "box_status.clock.admin.confirmed": "This device agrees, so the box's time is confirmed.",
   "box_status.clock.admin.open": "Check with this device's time",
   "box_status.clock.admin.sign_in_hint":
     "Confirming or correcting the box's date and time needs Manage boxes. Signing in again signs you out here first.",
   "box_status.clock.admin.times": "The box's clock says {box}. This device says {device}.",
   "box_status.clock.admin.differ":
-    "The box could not show that its clock is within a minute of your device's. Check that your device's time is right; if it is, the box's time service may still put its clock right by itself once it reaches a time server over the internet.",
+    "The box could not show that its clock is within a minute of your device's.",
   "box_status.clock.admin.differ_host_silent":
     "The box could not show that its clock is within a minute of your device's, and its time cannot be corrected until the part of the box that reads its internet time answers, so payments keep waiting.",
   "box_status.clock.admin.set.question":
@@ -5222,25 +5214,23 @@ export const en = {
   "box_status.clock.admin.set.done": "The box's clock is set.",
   "box_status.clock.admin.set.sign_in_again": "Sign in again to go on.",
   "box_status.clock.admin.set.refused.synchronised":
-    "The box keeps its clock in time over the internet and says it is right, so it does not take a time from a device. If your device's time is right, check the box's internet connection.",
+    "The box keeps its clock in time over the internet and says it is right, so it does not take a time from a device.",
   "box_status.clock.admin.set.refused.stale":
-    "The box's clock changed while this was being checked. Close this and check again.",
+    "The box's clock changed while this was being checked.",
   "box_status.clock.admin.set.refused.host_unavailable":
-    "This box cannot set its own clock: the part of the box that does that is not answering. If the box can reach the internet, its time service may still put the clock right by itself. Close this and check again in a few minutes.",
+    "This box cannot set its own clock: the part of the box that does that is not answering. If the box can reach the internet, its time service may still put the clock right by itself.",
   "box_status.clock.admin.set.refused.target_invalid":
-    "Your device's date is not one the box can take. Check your device's date and time.",
+    "Your device's date is not one the box can take.",
   "box_status.clock.admin.set.refused.pending_step":
-    "The box has not finished saving its last clock change. Try again in a minute.",
+    "The box has not finished saving its last clock change.",
   "box_status.clock.admin.set.refused.same_machine":
-    "This screen is the box itself, so its clock is the box's own. Use your phone or another computer.",
-  "box_status.clock.admin.set.refused.not_stopped":
-    "The box's clock no longer needs setting. See the Clock row.",
+    "This screen is the box itself, so its clock is the box's own.",
+  "box_status.clock.admin.set.refused.not_stopped": "The box's clock no longer needs setting.",
   "box_status.clock.admin.set.refused.stopped":
-    "The box's clock reads a date before 28 October 2024, so it cannot be kept as it is. See the Clock row.",
-  "box_status.clock.admin.set.failed.refused":
-    "The box could not set its clock. Close this and check again.",
+    "The box's clock reads a date before 28 October 2024, so it cannot be kept as it is.",
+  "box_status.clock.admin.set.failed.refused": "The box could not set its clock.",
   "box_status.clock.admin.set.failed.unverified":
-    "The box moved its clock but could not confirm it landed on your device's time. Close this and check again.",
+    "The box moved its clock but could not confirm it landed on your device's time.",
   "box_status.clock_check_help_label": "What this check does",
   "box_status.clock_check_help":
     "Compares the box's clock with this device's. While payments wait for the box's time, a match within a minute confirms it and payments start again; otherwise, if the box can set its own clock, you can set it from this device. Check that this device shows the right time first. It does not work on the box's own screen.",
@@ -8624,8 +8614,7 @@ export const es: Record<StringKey, string> = {
   "editor.per_unit": "por {unit}",
   "editor.summary_course": "Orden de plato",
   "editor.field_rejected": "El servidor rechazó este valor.",
-  "editor.clock_unconfirmed":
-    "No se ha guardado: el servidor espera a que se confirme su hora. Confírmala en Estado del servidor o con «Comprobar la hora» en una caja.",
+  "editor.clock_unconfirmed": "No se ha guardado: el servidor espera a que se confirme su hora.",
   "editor.price": "Precio",
   "editor.price_unit": "Precio por {unit}",
   "editor.available": "Disponible",
@@ -9061,14 +9050,13 @@ export const es: Record<StringKey, string> = {
   "device_profiles.every_zone_venue": "Todas las zonas",
   "device_profiles.show_other_stations": "Mostrar en el pase los platos de otras estaciones",
   "device_profiles.zone_disabled_mark": "Eliminada",
-  "device_profiles.err_list_empty": "Activa al menos una, o activa Todas",
+  "device_profiles.err_list_empty": "No hay ninguna opción seleccionada en esta lista.",
   "device_profiles.saved": "Guardado.",
   "device_profiles.narrowed_device": "{device} ya no muestra {lost}.",
   "device_profiles.move_up": "Subir",
   "device_profiles.move_down": "Bajar",
   "device_profiles.inactivity_timeout_label": "Cierre de sesión automático (minutos)",
-  "device_profiles.err_inactivity":
-    "Introduce minutos con un solo separador decimal, o deja el campo vacío para nunca.",
+  "device_profiles.err_inactivity": "El valor en minutos no tiene un formato numérico válido.",
   "device_profiles.where_heading": "Dónde sirve",
   "device_profiles.department": "Departamento",
   "device_profiles.department_hint": "Los pedidos tomados con este perfil son de este departamento",
@@ -9121,23 +9109,22 @@ export const es: Record<StringKey, string> = {
   "device_profiles.starting_zone_help_label": "Ayuda sobre la zona inicial",
   "device_profiles.kitchen_screens_hint":
     "Todos los dispositivos con este perfil usan esta pantalla.",
-  "device_profiles.err_department_required": "Elige el departamento para el que pide este perfil",
+  "device_profiles.err_department_required":
+    "Este perfil no tiene un departamento para tomar pedidos.",
   "device_profiles.err_department":
-    "Revisa el departamento: puede que se haya desactivado. Elige otro.",
-  "device_profiles.err_zones_required":
-    "Elige al menos una zona, o activa Todas las zonas de este departamento",
-  "device_profiles.err_department_no_zones":
-    "Este departamento no tiene zonas. Añade una en Departamentos y zonas.",
+    "A este perfil le falta el departamento o el departamento no está disponible.",
+  "device_profiles.err_zones_required": "Este perfil no tiene zonas de servicio seleccionadas.",
+  "device_profiles.err_department_no_zones": "Este departamento no tiene zonas.",
   "device_profiles.err_zones":
-    "Revisa las zonas: cada una debe estar activada y ser de este departamento.",
-  "device_profiles.err_starting_zone_required": "Elige la zona en la que empieza un dispositivo",
+    "Falta una zona de servicio, está desactivada o pertenece a otro departamento.",
+  "device_profiles.err_starting_zone_required":
+    "Este perfil no tiene una zona inicial seleccionada.",
   "device_profiles.err_starting_zone":
-    "Revisa la zona inicial: debe ser una de las zonas que sirve este perfil.",
-  "device_profiles.err_roles": "Un puesto seleccionado ya no está disponible. Vuelve a elegir",
+    "La zona inicial debe estar entre las que atiende este perfil.",
+  "device_profiles.err_roles": "Un puesto seleccionado ya no está disponible.",
   "device_profiles.err_shared_display_action":
-    "Una pantalla de estación solo puede tomar, preparar y entregar pedidos. Desactiva las demás acciones.",
-  "device_profiles.err_starting_screen":
-    "Elige una pantalla que muestre este perfil, o la primera pestaña del diseño.",
+    "Una pantalla de estación solo puede tomar, preparar y entregar pedidos.",
+  "device_profiles.err_starting_screen": "La pantalla inicial no está disponible en este perfil.",
   "payments.abandoned.title": "Devoluciones de pedidos abandonados",
   "payments.abandoned.confirmed": "Devolución confirmada",
   "payments.abandoned.unconfirmed": "Sin confirmar. Comprueba SumUp antes de devolver.",
@@ -10161,9 +10148,9 @@ export const es: Record<StringKey, string> = {
   "device_profiles.default_none": "Sin predeterminado",
   "device_profiles.no_drawer_attached": "sin cajón conectado",
   "device_profiles.err_default_not_listed":
-    "Elige un predeterminado de esta lista, o Sin predeterminado",
+    "El valor predeterminado no está entre las opciones permitidas.",
   "device_profiles.err_no_cash_drawer":
-    "Una impresora añadida a esta lista no tiene cajón conectado. Indica primero que lo tiene en la pantalla de Impresoras",
+    "Una impresora añadida a esta lista no tiene cajón conectado.",
   "device_profiles.card_readers": "Lectores de tarjetas",
   "device_profiles.reader_default": "Lector de tarjetas predeterminado",
   "devices.from_profile": "del perfil",
@@ -10658,9 +10645,9 @@ export const es: Record<StringKey, string> = {
   "box_status.clock.confirm_help_host_silent":
     "Pulsa esto solo si la fecha y la hora de arriba coinciden con un reloj de confianza, o usa «Comprobar con la hora de este dispositivo» para compararlas. Si no coinciden, el servidor no puede corregir su reloj mientras no responda la parte que lee su hora de internet, así que los cobros siguen esperando.",
   "box_status.clock.confirm_refused_stale":
-    "El reloj del servidor ha cambiado mientras se enviaba. Vuelve a comprobar la fecha y la hora de arriba y pulsa el botón otra vez.",
+    "El reloj del servidor ha cambiado mientras se enviaba.",
   "box_status.clock.confirm_refused_moved":
-    "La hora del servidor ha cambiado desde que esta página la mostró. Comprueba la hora en la fila Reloj y pulsa el botón otra vez.",
+    "La hora del servidor ha cambiado desde que esta página la mostró.",
   "box_status.clock.admin.confirmed":
     "Este dispositivo coincide, así que la hora del servidor queda confirmada.",
   "box_status.clock.admin.open": "Comprobar con la hora de este dispositivo",
@@ -10669,7 +10656,7 @@ export const es: Record<StringKey, string> = {
   "box_status.clock.admin.times":
     "El reloj del servidor marca {box}. Este dispositivo marca {device}.",
   "box_status.clock.admin.differ":
-    "El servidor no ha podido comprobar que su hora está a menos de un minuto de la de tu dispositivo. Comprueba que tu dispositivo tiene la hora bien; si la tiene, puede que el servicio de hora del servidor aún corrija su reloj por sí solo en cuanto contacte con un servidor de hora por internet.",
+    "El servidor no ha podido comprobar que su hora está a menos de un minuto de la de tu dispositivo.",
   "box_status.clock.admin.differ_host_silent":
     "El servidor no ha podido comprobar que su hora está a menos de un minuto de la de tu dispositivo, y su hora no se puede corregir hasta que responda la parte del servidor que lee su hora de internet, así que los cobros siguen esperando.",
   "box_status.clock.admin.set.question":
@@ -10678,25 +10665,24 @@ export const es: Record<StringKey, string> = {
   "box_status.clock.admin.set.done": "El servidor ya está en hora.",
   "box_status.clock.admin.set.sign_in_again": "Vuelve a iniciar sesión para seguir.",
   "box_status.clock.admin.set.refused.synchronised":
-    "El servidor se pone en hora por internet y dice que su hora es correcta, así que no toma la hora de un dispositivo. Si la hora de tu dispositivo es correcta, comprueba la conexión a internet del servidor.",
+    "El servidor se pone en hora por internet y dice que su hora es correcta, así que no toma la hora de un dispositivo.",
   "box_status.clock.admin.set.refused.stale":
-    "El reloj del servidor ha cambiado mientras se comprobaba. Cierra esto y vuelve a comprobarlo.",
+    "El reloj del servidor ha cambiado mientras se comprobaba.",
   "box_status.clock.admin.set.refused.host_unavailable":
-    "Este servidor no puede poner su propio reloj en hora: la parte del servidor que lo hace no responde. Si el servidor tiene conexión a internet, puede que su servicio de hora aún corrija el reloj por sí solo. Cierra esto y vuelve a comprobarlo dentro de unos minutos.",
+    "Este servidor no puede poner su propio reloj en hora: la parte del servidor que lo hace no responde. Si el servidor tiene conexión a internet, puede que su servicio de hora aún corrija el reloj por sí solo.",
   "box_status.clock.admin.set.refused.target_invalid":
-    "La fecha de tu dispositivo no es una que el servidor pueda tomar. Comprueba la fecha y la hora de tu dispositivo.",
+    "La fecha de tu dispositivo no es una que el servidor pueda tomar.",
   "box_status.clock.admin.set.refused.pending_step":
-    "El servidor aún no ha terminado de guardar su último cambio de hora. Vuelve a intentarlo dentro de un minuto.",
+    "El servidor aún no ha terminado de guardar su último cambio de hora.",
   "box_status.clock.admin.set.refused.same_machine":
-    "Esta pantalla es el propio servidor, así que su hora es la del servidor. Usa tu móvil u otro ordenador.",
+    "Esta pantalla es la del propio servidor, así que su reloj es el del servidor.",
   "box_status.clock.admin.set.refused.not_stopped":
-    "El reloj del servidor ya no necesita ponerse en hora. Mira la fila Reloj.",
+    "El reloj del servidor ya no necesita ponerse en hora.",
   "box_status.clock.admin.set.refused.stopped":
-    "El reloj del servidor marca una fecha anterior al 28 de octubre de 2024, así que no se puede mantener como está. Mira la fila Reloj.",
-  "box_status.clock.admin.set.failed.refused":
-    "El servidor no ha podido poner su reloj en hora. Cierra esto y vuelve a comprobarlo.",
+    "El reloj del servidor marca una fecha anterior al 28 de octubre de 2024, así que no se puede mantener como está.",
+  "box_status.clock.admin.set.failed.refused": "El servidor no ha podido poner su reloj en hora.",
   "box_status.clock.admin.set.failed.unverified":
-    "El servidor ha movido su reloj, pero no ha podido confirmar que haya quedado en la hora de tu dispositivo. Cierra esto y vuelve a comprobarlo.",
+    "El servidor ha movido su reloj, pero no ha podido confirmar que haya quedado en la hora de tu dispositivo.",
   "box_status.clock_check_help_label": "Qué hace esta comprobación",
   "box_status.clock_check_help":
     "Compara la hora del servidor con la de este dispositivo. Mientras los cobros esperan la hora del servidor, si coinciden con menos de un minuto de diferencia queda confirmada y se vuelve a cobrar; si no, y si el servidor puede poner su propio reloj en hora, puedes ponerlo en hora con este dispositivo. Comprueba antes que este dispositivo tiene la hora bien. No funciona en la pantalla del propio servidor.",
