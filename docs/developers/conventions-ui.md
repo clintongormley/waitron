@@ -449,8 +449,8 @@ the words for “Read more in the guide” as `guide-label`. The address is on t
 In development the dashboard's Vite server sends `/help` to the box
 (`apps/dashboard/vite.config.ts`).
 
-Guard `scripts/guide-links.test.ts` is weaker than its name. It renders the pages in all five
-keyed lists and checks their named sections. It also searches non-test TypeScript under
+Guard `scripts/guide-links.test.ts` is weaker than its name. It renders the pages named in every
+keyed list it imports and checks their named sections. It also searches non-test TypeScript under
 `apps/*/src` and `packages/*/src` for contiguous `/help/` text outside the helper and the Server.
 Paths built from parts and separate copies of the locale rule can pass. Screen tests check the
 addresses of the direct Setup and Media links.

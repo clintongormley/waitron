@@ -169,6 +169,17 @@ times. The job log, the screenshot and the local shard log are kept in
 1-second default and would fail with an assertion, so the stall is most likely in a plain `await`;
 finding which one is the next step.
 
+**The dashboard's Card readers phone case "sums up a reader with a battery and a profile's device,
+one used by nothing and one never seen" fails when its file runs slowly:
+`apps/dashboard/src/screens/payments-screen.test.ts`.** Its "counter" reader's last-seen time is
+taken as 20 seconds before a `now` computed when the `describe` block is collected, so a run that
+reaches the case more than about 40 seconds later reads `Seen 1 min ago · not used` where it expects
+`Seen now · not used` (`wt-relative-time` reads an age under a minute as "now"). Seen twice on 2026-12-06: lane D's whole-dashboard run on `main` at
+`9a1c8b76f7` (`~/waitron-campaign-d/receipts/a1851/number-step/landing-9a1c8b76f7/dashboard-tests.log`,
+line 5018), and once in lane A's A1854 Part 6 build. Making the fixture 60 seconds old fails the
+case the same way (A1854 Part 6's run-it review). Fix: take the time inside the case, or pin the
+clock.
+
 **The stream supervisor's "stops its own leftover configured with an absolute path" case has failed
 once on CI (2026-12-04): `packages/stream/src/supervisor.test.ts`.** On PR #4961, run
 [47401139147](https://github.com/clintongormley/waitron/actions/runs/47401139147) attempt 1,

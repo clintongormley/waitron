@@ -1,6 +1,7 @@
 # A1854 Part 6 — Card readers: a guide page, and two help bubbles (plan)
 
-Status: DRAFT, for the watcher's approval. A fresh read's six points are folded in (the pairing
+Status: CLEARED by the watcher 2026-12-06 17:28 (`~/waitron-campaign/questions.md`; Q1 (a), Q2 (a)).
+Built; the guide pages and strings in the tree supersede the text quoted below. A fresh read's six points are folded in (the pairing
 paragraph follows what the dialog does after a refused code and after the time runs out; the
 "taking too long" cause and remedy are cut; the Solo's menu path and standalone use are sourced to
 the 2026-09-11 device test, and the "new code" wording is cut; the browser-tab sentence is cut and the
