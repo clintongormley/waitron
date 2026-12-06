@@ -13,7 +13,7 @@ export const otherCardPayStyles = css`
   }
 
   .other-card-steps {
-    margin-block: 0 var(--wt-space-3);
+    margin-block: 0 var(--wt-space-4);
     padding: var(--wt-space-3) var(--wt-space-4) var(--wt-space-3) var(--wt-space-6);
     border-radius: var(--wt-radius-md);
     background: var(--wt-color-surface-lifted);
@@ -23,15 +23,17 @@ export const otherCardPayStyles = css`
 
   .other-card-fields {
     display: grid;
-    gap: var(--wt-space-2);
+    gap: var(--wt-space-3);
     padding-inline: var(--wt-space-1);
+    --other-card-machine-height: calc(var(--wt-tap-min) + var(--wt-space-1));
   }
 
   .other-card-fields wt-combobox {
-    --wt-field-height: calc(var(--wt-tap-min) + var(--wt-space-1));
+    --wt-field-height: var(--other-card-machine-height);
   }
 
   .other-card-fields wt-combobox::part(value) {
+    font-size: var(--wt-text-control-font-size);
     font-weight: var(--wt-font-weight-bold);
   }
 
@@ -39,14 +41,38 @@ export const otherCardPayStyles = css`
     background: var(--wt-color-surface-lifted);
   }
 
-  .other-card-reference {
+  .other-card-reference,
+  .other-card-machine {
     display: grid;
     gap: var(--wt-space-1);
     color: var(--wt-color-text-muted);
     font-size: var(--wt-font-size-sm);
   }
+
+  .other-card-machine-value {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--wt-space-3);
+    min-block-size: var(--other-card-machine-height);
+    padding-inline: var(--wt-space-3);
+    border: var(--wt-field-line-width) solid var(--wt-color-border);
+    border-radius: var(--wt-radius-md);
+    background: var(--wt-color-surface);
+  }
+
+  .other-card-machine-value strong {
+    color: var(--wt-color-text);
+    font-size: var(--wt-text-control-font-size);
+    overflow-wrap: anywhere;
+  }
+
   .other-card-reference wt-input {
     --wt-color-bg: var(--wt-color-surface);
+  }
+
+  .other-card-actions[layout="row"]::part(footer) {
+    grid-template-columns: minmax(0, 1fr);
   }
 `;
 
@@ -62,6 +88,7 @@ export function otherCardPay(view: {
   feedback: string;
   busy: boolean;
   ready: boolean;
+  row: boolean;
   back: () => void;
   decline: () => void;
   record: () => void;
@@ -98,8 +125,12 @@ export function otherCardPay(view: {
       <div class="other-card-fields">
         ${
           single
-            ? html`<div>
-                ${t("other_card.machine")}: <strong>${single.name}</strong> · ${destination(single)}
+            ? html`<div class="other-card-machine">
+                <span>${t("other_card.machine")}</span>
+                <div class="other-card-machine-value">
+                  <strong>${single.name}</strong>
+                  <span>${destination(single)}</span>
+                </div>
               </div>`
             : machines.length > 0
               ? html`<wt-combobox
@@ -144,7 +175,7 @@ export function otherCardPay(view: {
     actions: html`<wt-form-actions
         .error=${machines.length === 0 && fieldError ? fieldError : view.feedback}
       ></wt-form-actions>
-      <wt-foot-button-bar>
+      <wt-foot-button-bar class="other-card-actions" layout=${view.row ? "row" : nothing}>
         <wt-button
           data-pay-continue
           variant=${ready || busy ? "primary" : "secondary"}
@@ -155,8 +186,7 @@ export function otherCardPay(view: {
         >
         <wt-button
           data-other-card-declined
-          slot="link"
-          variant="ghost"
+          variant="secondary"
           .disabled=${busy}
           @click=${view.decline}
           >${t("other_card.declined")}</wt-button

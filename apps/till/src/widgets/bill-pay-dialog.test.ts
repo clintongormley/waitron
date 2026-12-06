@@ -401,6 +401,13 @@ it("shows the configured machines and goes back without recording a declined cha
   await pageAt(390, 844);
   onTestFinished(resetPage);
   await click(el, "[data-quiet-pay-manual]");
+  const record = root(el).querySelector<WtButton>("[data-pay-continue]")!;
+  const decline = root(el).querySelector<WtButton>("[data-other-card-declined]")!;
+  expect(decline.variant).toBe("secondary");
+  const recordBox = record.getBoundingClientRect();
+  const declineBox = decline.getBoundingClientRect();
+  expect([declineBox.width, declineBox.height]).toEqual([recordBox.width, 52]);
+  expect(declineBox.top).toBeGreaterThan(recordBox.bottom);
   const picker = root(el).querySelector<HTMLElementTagNameMap["wt-combobox"]>(
     'wt-combobox[name="otherCardMachineId"]',
   );
@@ -418,6 +425,26 @@ it("shows the configured machines and goes back without recording a declined cha
   expect(confirmed).toEqual([]);
   await click(el, "[data-quiet-pay-manual]");
   expect(field(el, "externalRef")?.value).toBe("");
+});
+
+it("shows the only card machine with its label above the name and destination", async () => {
+  const el = await mount({ quiet: true, way: "whole", handheld: true, takesManualCard: true });
+  el.otherCardMachines = [{ id: "bar", name: "Bar terminal", paysInto: "other" }];
+  await click(el, "[data-quiet-pay-manual]");
+  const fields = root(el).querySelector(".other-card-fields")!;
+  expect(fields.querySelector("wt-combobox")).toBeNull();
+  const label = fields.querySelector(".other-card-machine > span")!;
+  const name = fields.querySelector("strong")!;
+  const destination = fields.querySelector(".other-card-machine-value > span")!;
+  expect(text(label)).toBe(t("other_card.machine"));
+  expect(text(name)).toBe("Bar terminal");
+  expect(text(destination)).toBe("bank");
+  expect(label.getBoundingClientRect().bottom).toBeLessThanOrEqual(
+    name.getBoundingClientRect().top,
+  );
+  expect(name.getBoundingClientRect().right).toBeLessThanOrEqual(
+    destination.getBoundingClientRect().left,
+  );
 });
 
 it("uses the venue's last machine on entry and requires a new pick if it disappears", async () => {

@@ -2358,6 +2358,7 @@ export class TillBillPayDialog extends LitElement {
           (receiptIncomplete ? codeMessage("bill.allocation_changed") : ""),
       busy: this.busy,
       ready: preview !== null && this.#manualCard() !== undefined && !receiptIncomplete,
+      row: this.#landscape.matches,
       back: () => this.#backFromChild("other-card"),
       decline: () => {
         if (this.busy) return;
