@@ -28,10 +28,12 @@ const answer = (stopsAt: string | null, now = new Date()): LastOrdersState => ({
       menuItemId: "mi-main",
       stopsAt,
       stationId: stopsAt === null ? null : "st-kitchen",
+      ownStop: stopsAt !== null,
       noPreparation: false,
     },
   ],
   now: now.toISOString(),
+  timeZone: "Europe/Madrid",
 });
 
 const hosts: ReadHost[] = [];
@@ -80,11 +82,11 @@ function polls(host: ReadHost, ...orders: WorkingOrderStore[]) {
   } as unknown as ConstructorParameters<typeof TillMenuOffers>[0]);
   return async (
     zoneId: string,
-    { period = "Lunch", setup = "setup-1", lastOrders = "lo-1" } = {},
+    { period = "Lunch", setup = "setup-1", lastOrders = "lo-1", open = true } = {},
   ) => {
     offers.onMenuState(zoneId, {
       service: {
-        open: true,
+        open,
         zoneOpen: true,
         periodName: period,
         periodOccurrenceKey: null,
@@ -209,6 +211,26 @@ describe("LastOrdersRead", () => {
     host.remove();
     await poll("zone-1");
     expect(lastOrders).toHaveBeenCalledTimes(4);
+  });
+
+  it("reads again while no period is running only when a poll says last orders moved", async () => {
+    const store = new WorkingOrderStore();
+    const { host, lastOrders } = await mount({ zoneId: "zone-1", billId: "bill-1", store });
+    const poll = polls(host, store);
+    await poll("zone-1");
+    await retarget(host, { closed: true });
+    await poll("zone-1", { open: false });
+    expect(lastOrders).toHaveBeenCalledTimes(2);
+    await poll("zone-1", { open: false });
+    store.addProduct(beer, "1");
+    await retarget(host, {});
+    store.sending = true;
+    await retarget(host, {});
+    store.sending = false;
+    await retarget(host, {});
+    expect(lastOrders).toHaveBeenCalledTimes(2);
+    await poll("zone-1", { open: false, lastOrders: "lo-2" });
+    expect(lastOrders).toHaveBeenCalledTimes(3);
   });
 
   it("reads again at a poll once the tablet's clock and its steady clock disagree by over a minute", async () => {

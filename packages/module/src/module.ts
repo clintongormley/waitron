@@ -880,7 +880,7 @@ export interface VenueServiceContribution {
     tx: Transaction,
     departmentId: string,
     at: Date,
-    prepared?: { clock?: BusinessDayClock; lastOrders?: "always" },
+    prepared?: { clock?: BusinessDayClock },
   ): Promise<{
     departmentId: string;
     periodOccurrenceKey: string | null;

@@ -53,8 +53,7 @@ export const countedNameStyles: CSSResult = css`
     box-shadow: 0 0 0 var(--count-ring) var(--wt-color-bg);
   }
 
-  .in-order-words,
-  .last-orders-words {
+  .in-order-words {
     ${visuallyHiddenStyles}
   }
 `;

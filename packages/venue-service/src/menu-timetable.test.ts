@@ -2572,7 +2572,7 @@ describe("department service periods", () => {
   });
 
   it("gives the opening-hours editor the venue clock for special-date notes", async () => {
-    await serviceVenue();
+    const v = await serviceVenue();
     const model = await scoped((tx) => readOpeningHoursModel(tx, AT));
     expect(model).toMatchObject({ timeZone: "Europe/Madrid", clockReadable: true });
     await db.run(
@@ -2583,6 +2583,9 @@ describe("department service periods", () => {
       clockReadable: false,
       departments: expect.arrayContaining([expect.objectContaining({ runningPeriodId: null })]),
     });
+    const service = await scoped((tx) => resolveDepartmentService(tx, v.restaurant, AT));
+    expect(service).toMatchObject({ open: true });
+    expect(service.lastOrders).toBeUndefined();
   });
 
   it("names direct menu inclusions without treating nested inclusions as direct", async () => {
@@ -2681,6 +2684,7 @@ describe("department service periods", () => {
         running: true,
       },
       departmentId: v.restaurant,
+      lastOrders: expect.any(Object),
       open: true,
       periodId: v.lunch,
       periodName: "Lunch",
@@ -2698,6 +2702,7 @@ describe("department service periods", () => {
         running: true,
       },
       departmentId: v.restaurant,
+      lastOrders: expect.any(Object),
       open: true,
       periodId: v.afternoon,
       periodName: "Afternoon",
@@ -2719,6 +2724,7 @@ describe("department service periods", () => {
         running: true,
       },
       departmentId: v.restaurant,
+      lastOrders: expect.any(Object),
       open: true,
       periodId: v.night,
       periodName: "Night",
@@ -2736,6 +2742,7 @@ describe("department service periods", () => {
         running: false,
       },
       departmentId: v.restaurant,
+      lastOrders: expect.any(Object),
       open: false,
       periodId: null,
       periodName: null,
@@ -2748,6 +2755,7 @@ describe("department service periods", () => {
     expect(await read(v, SATURDAY, "06:10")).toEqual({
       keepOpen: null,
       departmentId: v.restaurant,
+      lastOrders: expect.any(Object),
       open: false,
       periodId: null,
       periodName: null,
@@ -2769,6 +2777,7 @@ describe("department service periods", () => {
         running: false,
       },
       departmentId: v.restaurant,
+      lastOrders: expect.any(Object),
       open: false,
       periodId: null,
       periodName: null,
@@ -2781,6 +2790,7 @@ describe("department service periods", () => {
     expect(await read(v, "2026-10-18", "06:10")).toEqual({
       keepOpen: null,
       departmentId: v.restaurant,
+      lastOrders: expect.any(Object),
       open: false,
       periodId: null,
       periodName: null,
@@ -2879,6 +2889,7 @@ describe("department service periods", () => {
       keepOpen: null,
       nextPeriod: null,
       departmentId: v.deli,
+      lastOrders: expect.any(Object),
       open: false,
       periodId: null,
       periodName: null,

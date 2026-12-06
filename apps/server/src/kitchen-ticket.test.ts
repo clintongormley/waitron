@@ -1726,8 +1726,8 @@ describe("a dish sent after its period", () => {
     firedAt: at,
     items,
   });
-  const banner = (period: string, language: "en" | "es") =>
-    `** ${KITCHEN_LATE_SEND_WORDS[language].mark.replace("{period}", period).toLocaleUpperCase(language)} **`;
+  const banner = (language: "en" | "es") =>
+    `** ${KITCHEN_LATE_SEND_WORDS[language].mark.toLocaleUpperCase(language)} **`;
 
   it.each([
     ["80mm", KITCHEN_80],
@@ -1746,13 +1746,15 @@ describe("a dish sent after its period", () => {
           TEST_TIME_ZONE,
         ),
       );
-      expect(banner("Lunch", "en")).toBe("** AFTER LUNCH — AGREED **");
+      expect(banner("en")).toBe("** AFTER LAST ORDERS — AGREED **");
       expect(lines).toEqual([
         "Kitchen",
         "Table 4",
         "Order A-17",
         "14:30",
-        "** AFTER LUNCH — AGREED **",
+        ...(layout.paperWidth === "58mm"
+          ? ["** AFTER LAST ORDERS —", "AGREED **"]
+          : ["** AFTER LAST ORDERS — AGREED **"]),
         "1 x Steak",
         "2 x Fish",
         "-".repeat(layout.paperWidth === "58mm" ? 30 : 42),
@@ -1761,6 +1763,32 @@ describe("a dish sent after its period", () => {
       ]);
     },
   );
+
+  it("prints one mark above consecutive dishes of two periods with the same mark", () => {
+    const lines = printedLines(
+      formatKitchenTicket(
+        ticket([
+          { qty: 1, name: "Steak", afterPeriod: "Lunch" },
+          { qty: 1, name: "Cava", afterPeriod: "Brunch" },
+          { qty: 1, name: "Flan", afterPeriod: "Brunch", afterPeriodUnasked: true },
+        ]),
+        KITCHEN_80,
+        TEST_TIME_ZONE,
+      ),
+    );
+    expect(lines).toEqual([
+      "Kitchen",
+      "Table 4",
+      "Order A-17",
+      "14:30",
+      "** AFTER LAST ORDERS — AGREED **",
+      "1 x Steak",
+      "1 x Cava",
+      "** AFTER LAST ORDERS **",
+      "1 x Flan",
+      "",
+    ]);
+  });
 
   it("prints the mark in the ticket's language", () => {
     const lines = printedLines(
@@ -1775,15 +1803,15 @@ describe("a dish sent after its period", () => {
       "Table 4",
       "Pedido A-17",
       "14:30",
-      banner("Lunch", "es"),
+      banner("es"),
       "1 x Steak",
       "",
     ]);
   });
 
   it.each([
-    ["en-GB", "** AFTER LUNCH **"],
-    ["es-ES", "** TRAS LUNCH **"],
+    ["en-GB", "** AFTER LAST ORDERS **"],
+    ["es-ES", "** TRAS LOS ÚLTIMOS PEDIDOS **"],
   ])(
     "prints a dish sent without asking anyone under its own mark, without agreed, in %s",
     (locale, unasked) => {
@@ -1806,7 +1834,7 @@ describe("a dish sent after its period", () => {
         "Table 4",
         `${kitchenTicketWords(locale).order} A-17`,
         "14:30",
-        banner("Lunch", locale === "es-ES" ? "es" : "en"),
+        banner(locale === "es-ES" ? "es" : "en"),
         "1 x Steak",
         unasked,
         "1 x Fish",
@@ -1827,19 +1855,18 @@ describe("a dish sent after its period", () => {
       ),
     );
     expect(lines.slice(4)).toEqual([
-      "** AFTER LUNCH — AGREED **",
+      "** AFTER LAST ORDERS — AGREED **",
       "2 x Steak",
-      "** AFTER LUNCH **",
+      "** AFTER LAST ORDERS **",
       "2 x Steak",
       "",
     ]);
   });
 
-  it("wraps a long period name to the paper", () => {
-    const period = "Late afternoon tapas and drinks";
+  it("wraps the agreed mark on 58 mm paper", () => {
     const lines = printedLines(
       formatKitchenTicket(
-        ticket([{ qty: 1, name: "Steak", afterPeriod: period }]),
+        ticket([{ qty: 1, name: "Steak", afterPeriod: "Lunch" }]),
         KITCHEN_58,
         TEST_TIME_ZONE,
       ),
@@ -1848,7 +1875,7 @@ describe("a dish sent after its period", () => {
     const markLines = lines.slice(4, -2);
     expect(markLines.length).toBeGreaterThan(1);
     for (const line of markLines) expect(line.length).toBeLessThanOrEqual(30);
-    expect(markLines.join(" ")).toBe(banner(period, "en"));
+    expect(markLines.join(" ")).toBe(banner("en"));
     expect(lines.at(-2)).toBe("1 x Steak");
   });
 
@@ -1867,6 +1894,32 @@ describe("a dish sent after its period", () => {
     ).toEqual([
       { ...omelette, qty: "2.000" },
       { ...omelette, afterPeriod: "Lunch", qty: "2.000" },
+    ]);
+  });
+
+  it("combines identical marked dishes of different periods under one mark", () => {
+    const steak: KitchenTicketItem = { qty: "1.000", name: "Steak", afterPeriod: "Lunch" };
+    const items = arrangeTicketItems(
+      [
+        steak,
+        { ...steak, afterPeriod: "Brunch" },
+        { ...steak, afterPeriodUnasked: true },
+        { ...steak, afterPeriod: "Brunch", afterPeriodUnasked: true },
+      ],
+      "combined",
+    );
+    expect(items).toEqual([
+      { ...steak, qty: "2.000" },
+      { ...steak, afterPeriodUnasked: true, qty: "2.000" },
+    ]);
+    expect(
+      printedLines(formatKitchenTicket(ticket(items), KITCHEN_80, TEST_TIME_ZONE)).slice(4),
+    ).toEqual([
+      "** AFTER LAST ORDERS — AGREED **",
+      "2 x Steak",
+      "** AFTER LAST ORDERS **",
+      "2 x Steak",
+      "",
     ]);
   });
 
@@ -1919,10 +1972,10 @@ describe("a dish sent after its period", () => {
       "Order A-17",
       "14:30",
       "GROUP 1",
-      "** AFTER LUNCH — AGREED **",
+      "** AFTER LAST ORDERS — AGREED **",
       "1 x Steak",
       "GROUP 2",
-      "** AFTER LUNCH — AGREED **",
+      "** AFTER LAST ORDERS — AGREED **",
       "1 x Fish",
       "",
     ]);

@@ -10,7 +10,7 @@ import {
 } from "@waitron/db";
 import type { LastOrderRun } from "@waitron/module";
 import type { LastOrdersState } from "@waitron/shared";
-import { dishStopTimes, serviceMomentAt } from "@waitron/venue-service";
+import { dishStopTimes, lastOrdersInstant, serviceMomentAt } from "@waitron/venue-service";
 import { and, eq, inArray } from "drizzle-orm";
 import { VENUE_SERVICE } from "./modules.js";
 
@@ -67,15 +67,17 @@ export async function readLastOrders(
   billId: string | null,
   at: Date,
 ): Promise<LastOrdersState> {
-  const none: LastOrdersState = { stations: [], menus: [], dishes: [], now: at.toISOString() };
   const { departmentId } = await VENUE_SERVICE.resolveZoneContext(tx, zoneId);
   const clock = await readVenueClock(tx);
-  const service = (
-    await VENUE_SERVICE.resolveDepartmentService(tx, departmentId, at, {
-      clock,
-      lastOrders: "always",
-    })
-  ).lastOrders;
+  const none: LastOrdersState = {
+    stations: [],
+    menus: [],
+    dishes: [],
+    now: at.toISOString(),
+    timeZone: clock.timeZone,
+  };
+  const service = (await VENUE_SERVICE.resolveDepartmentService(tx, departmentId, at, { clock }))
+    .lastOrders;
   if (service === undefined || (await VENUE_SERVICE.closedZoneIdsAt(tx, at, [zoneId])).size > 0)
     return none;
   const { minute } = service;
@@ -86,7 +88,6 @@ export async function readLastOrders(
     const moment = serviceMomentAt(added, clock);
     return moment !== null && moment.businessDay === today ? moment.minute : null;
   };
-  const minuteStart = Math.floor(at.getTime() / 60_000);
   const ordered =
     billId === null ? new Set() : await orderedDuring(tx, billId, service.runs, minuteOf);
   const periodOf = new Map<string, { periodName: string; ended: boolean }>();
@@ -100,19 +101,31 @@ export async function readLastOrders(
   if (periodOf.size === 0) return none;
 
   const offers = await VENUE_SERVICE.listZoneOffers(tx, zoneId, { at, withDefault: false });
-  const dishes = offers.offers
+  const menuOfVersion = new Map(offers.menus.map(({ id, versionId }) => [versionId, id]));
+  // A set menu's dish is judged as its full menu's, as the late checks judge it.
+  const dishes = [
+    ...offers.offers.map((offer) => ({ menuId: offer.menuId, offer, menuVersionId: undefined })),
+    ...offers.setMenus.flatMap(({ versionIds, offers: setMenuOffers }) =>
+      versionIds.flatMap((menuVersionId) => {
+        const menuId = menuOfVersion.get(menuVersionId);
+        return menuId === undefined
+          ? []
+          : setMenuOffers.map((offer) => ({ menuId, offer, menuVersionId }));
+      }),
+    ),
+  ]
     .filter(({ menuId }) => periodOf.has(menuId))
-    .map((offer) => ({ key: offer, menuId: offer.menuId, productId: offer.productId }));
+    .map((dish) => ({ key: dish, menuId: dish.menuId, productId: dish.offer.productId }));
   const stops = await dishStopTimes(service, zoneId, dishes, () => VENUE_SERVICE.routingAt(tx, at));
-  const instantOf = (stop: number) =>
-    new Date((minuteStart + stop - minute) * 60_000).toISOString();
-  const answered = dishes.map(({ key: offer }) => {
-    const { stopsAt, route } = stops.get(offer)!;
+  const answered = dishes.map(({ key: dish }) => {
+    const { stopsAt, route, ownStop } = stops.get(dish)!;
     return {
-      menuId: offer.menuId,
-      menuItemId: offer.id,
-      stopsAt: stopsAt === null ? null : instantOf(stopsAt),
+      menuId: dish.menuId,
+      menuItemId: dish.offer.id,
+      ...(dish.menuVersionId === undefined ? {} : { menuVersionId: dish.menuVersionId }),
+      stopsAt: stopsAt === null ? null : lastOrdersInstant(service, stopsAt),
       stationId: route?.kind === "station" ? route.stationId : null,
+      ownStop,
       noPreparation: route?.kind === "no_preparation",
     };
   });
@@ -136,5 +149,5 @@ export async function readLastOrders(
     const { periodName, ended } = period;
     return [{ menuId, periodName, ended, until: ended ? (latest.get(menuId) ?? null) : null }];
   });
-  return { stations, menus, dishes: answered, now: at.toISOString() };
+  return { stations, menus, dishes: answered, now: at.toISOString(), timeZone: clock.timeZone };
 }

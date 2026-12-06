@@ -957,6 +957,44 @@ it("shows a set-menu dish just added whole above the dock at 844 × 390, with no
   }
 });
 
+it('marks a set-menu dish whose station has stopped "Kitchen closed" in the New order', async () => {
+  const at = (minutes: number) => new Date(Date.now() + minutes * 60_000).toISOString();
+  const sirloin = daily.offers[1]!;
+  const { el, screen } = await tableWithSetMenus({
+    lastOrders: vi.fn(async () => ({
+      stations: [{ id: "st-kitchen", name: "Kitchen" }],
+      menus: [{ menuId: "menu-lunch", periodName: "Lunch", ended: false, until: null }],
+      dishes: [
+        {
+          menuId: "menu-lunch",
+          menuItemId: sirloin.id,
+          menuVersionId: "lunch",
+          stopsAt: at(-1),
+          stationId: "st-kitchen",
+          ownStop: true,
+          noPreparation: false,
+        },
+      ],
+      now: at(0),
+      timeZone: "Europe/Madrid",
+    })),
+  });
+
+  screen.draftStore!.addProduct(
+    setMenuProduct({ offer: sirloin, setMenuId: daily.menuId, versionId: "lunch" }),
+    "1",
+    { setMenu: { id: daily.menuId } },
+  );
+  await flush(el);
+
+  const marks = screen
+    .shadowRoot!.querySelector("[data-draft-section] till-basket")!
+    .shadowRoot!.querySelectorAll<HTMLElement>("[data-period-ended]");
+  expect([...marks].map((mark) => mark.textContent!.replace(/\s+/g, " ").trim())).toEqual([
+    "⚠ Kitchen closed",
+  ]);
+});
+
 /** The box's price for the owner's case: a sent €8 starter and a new €12 main make a €14 set menu. */
 function starterMenuQuote(screen: TillTableOrderScreen): DraftPreview {
   const [main] = screen.draftStore!.lines;

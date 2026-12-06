@@ -30,9 +30,10 @@ import {
 import type { TablesRead } from "../state/floor-table-opening.js";
 import {
   closedZoneQuestionOf,
+  joinedAgreement,
   lateSendApprovalAsked,
   lateSendAsked,
-  type EndedPeriod,
+  type LateSendAsked,
 } from "../state/late-send.js";
 import { isVersionRefusal } from "../state/menu-refresh.js";
 import {
@@ -52,10 +53,13 @@ import { dishesKey, submittedText } from "../till-app-helpers.js";
 import type { PayLine } from "../widgets/bill-pay-dialog.js";
 import type { LateSendPurpose } from "../widgets/late-send-dialog.js";
 import {
+  askedPrompt,
   closedZonePrompt,
   showMarkedLateSend,
+  withRest,
   type LateSendPrompt,
 } from "../widgets/late-send-prompts.js";
+import { restOfDraft } from "./table-draft-rest.js";
 import type { ApproverRefusal } from "../widgets/supervisor-override-dialog.js";
 import type { TableAllergy } from "./table-allergy.js";
 import type { PartyKitchenNote } from "./till-party-kitchen-note.js";
@@ -100,8 +104,7 @@ export interface TableDraftSendHost {
     current: () => boolean,
   ): Promise<void>;
   openLateSend(
-    listed: readonly OrderLine[],
-    periods: readonly [EndedPeriod, ...EndedPeriod[]],
+    asked: LateSendAsked,
     purpose: LateSendPurpose,
     retry: (lateSend: LateSend) => Promise<void>,
     remove: (listed: readonly OrderLine[]) => void,
@@ -217,6 +220,19 @@ export class TableDraftSend {
     }
   }
 
+  /** Shows `prompt`, offering on a New order's send to send `others` and leave the rest. */
+  #offerRest(
+    prompt: LateSendPrompt,
+    detail: Partial<SubmitDraftDetail> & Pick<SubmitDraftDetail, "groups" | "sent">,
+    others: readonly OrderLine[],
+  ): void {
+    this.host.presentLateSend(
+      detail.intent === undefined
+        ? withRest(prompt, others, () => this.#sendDraft(restOfDraft(detail, others)))
+        : prompt,
+    );
+  }
+
   onSubmitDraft(event: Event): Promise<void> {
     return this.#sendDraft((event as CustomEvent<Partial<SubmitDraftDetail>>).detail);
   }
@@ -260,7 +276,12 @@ export class TableDraftSend {
     if (
       this.host.tableService?.zoneOpen !== false &&
       showMarkedLateSend(
-        this.host.presentLateSend,
+        (prompt) =>
+          this.#offerRest(
+            prompt,
+            { ...detail, groups, sent },
+            sent.filter((line) => line.endedPeriod === undefined),
+          ),
         sent,
         lateSend,
         "send",
@@ -318,19 +339,23 @@ export class TableDraftSend {
       const confirmation = { zoneId: closedZone.zoneId, submissionId };
       this.host.presentLateSend(
         closedZonePrompt(closedZone, sent, "send", (confirmed) =>
-          this.#sendDraft(detail, confirmed ?? lateSend, carried, confirmation),
+          this.#sendDraft(detail, joinedAgreement(lateSend, confirmed), carried, confirmation),
         ),
       );
       return;
     }
     if (typeof followUp === "object" && "lateSend" in followUp) {
-      const carried = followUp.answered;
-      this.host.openLateSend(
-        followUp.lateSend.listed,
-        followUp.lateSend.periods,
-        "send",
-        (confirmed) => this.#sendDraft(detail, confirmed, carried, closed),
-        (listed) => this.host.removeDraftLines(store, listed),
+      const { answered: carried, lateSend: asked } = followUp;
+      this.#offerRest(
+        askedPrompt(
+          asked,
+          "send",
+          (confirmed) =>
+            this.#sendDraft(detail, joinedAgreement(lateSend, confirmed), carried, closed),
+          (listed) => this.host.removeDraftLines(store, listed),
+        ),
+        { ...detail, groups, sent },
+        sent.filter((line) => !asked.listed.includes(line)),
       );
       return;
     }

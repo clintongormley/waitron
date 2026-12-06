@@ -3,9 +3,10 @@ import { page, userEvent } from "vitest/browser";
 import { DEFAULT_HOME_ORDER, type DocumentMember } from "@waitron/shared";
 import { es } from "../i18n/strings.js";
 import { fill, setLocale } from "../i18n/t.js";
-import { LastOrders } from "../state/last-orders.js";
+import { LastOrders, setMenuDishKey } from "../state/last-orders.js";
 import { WorkingOrderStore } from "../state/working-order.js";
 import { beer } from "../screens/till-table-order-screen.test-helpers.js";
+import { bill, daily, special } from "../../test/set-menu-widgets.js";
 import { cleanupWidgets, expectNoA11yViolations, mountWidget, type Theme } from "./test-helpers.js";
 import "./menu-browser.js";
 import type { TillMenuBrowser } from "./menu-browser.js";
@@ -80,10 +81,12 @@ function lastOrders(stops: Stops): LastOrders {
         menuItemId: `mi-${key}`,
         stopsAt: minutes === null ? null : at(minutes),
         stationId: station === null ? null : `st-${station}`,
+        ownStop: minutes !== null,
         noPreparation: minutes !== null && station === null,
       };
     }),
     now: at(0),
+    timeZone: "Europe/Madrid",
   });
 }
 
@@ -170,6 +173,11 @@ describe("last orders on the menu's tiles", () => {
       expect(clockOf(tile(el, name)) !== null, name).toBe(state !== undefined);
       expect(hiddenWords(tile(el, name)), name).toBe(words);
     }
+    for (const name of ["Steak", "Stew"])
+      expect(
+        tile(el, name).querySelector(".last-orders-words")!.getBoundingClientRect().width,
+        name,
+      ).toBe(1);
   });
 
   it("clocks a section only when every dish under it has the clock", async () => {
@@ -220,6 +228,71 @@ describe("the last-orders line", () => {
     const { el } = await mount(lastOrders(stops));
     expect(lineText(el)).toBe(text);
   });
+
+  it.each([
+    // Special is neither listed nor held, so its stopped Sea bass names no Grill.
+    ["listed on the menu shown", undefined, "Kitchen closed · Bar last orders in 8 min"],
+    // The bill holds Special in the Set menus folder the menu shown draws.
+    ["held in its Set menus folder", bill, "Kitchen and Grill closed · Bar last orders in 8 min"],
+  ])(
+    "names a station whose only stopped dish is inside a set menu %s",
+    async (_where, setMenuBill, text) => {
+      const now = Date.now();
+      const at = (minutes: number) => new Date(now + minutes * MINUTE).toISOString();
+      const setMenuDish = (setMenuId: string, menuItemId: string, stationId: string) => ({
+        menuId: setMenuId,
+        menuItemId,
+        menuVersionId: "v1",
+        stopsAt: at(-1),
+        stationId,
+        ownStop: true,
+        noPreparation: false,
+      });
+      const { el } = await mountWidget<TillMenuBrowser>("till-menu-browser", {
+        menu: {
+          ...menu,
+          structure: {
+            members: [
+              ...menu.structure.members,
+              { kind: "set_menu", menuId: daily.menuId, name: daily.name },
+            ],
+          },
+        },
+        products,
+        unfilteredProducts: products,
+        setMenuBill,
+        setMenuCopies: [
+          { copy: daily, versionId: "v1" },
+          { copy: special, versionId: "v1" },
+        ],
+        store: new WorkingOrderStore(),
+        lastOrders: LastOrders.read({
+          stations: [
+            { id: "st-kitchen", name: "Kitchen" },
+            { id: "st-grill", name: "Grill" },
+            { id: "st-bar", name: "Bar" },
+          ],
+          menus: [{ menuId: "menu-lunch", periodName: "Lunch", ended: false, until: null }],
+          dishes: [
+            {
+              menuId: "menu-lunch",
+              menuItemId: "mi-hake",
+              stopsAt: at(8),
+              stationId: "st-bar",
+              ownStop: true,
+              noPreparation: false,
+            },
+            setMenuDish(daily.menuId, "sirloin", "st-kitchen"),
+            setMenuDish(special.menuId, "sea-bass", "st-grill"),
+          ],
+          now: at(0),
+          timeZone: "Europe/Madrid",
+        }),
+      });
+      expect(el.lastOrders!.dishState(setMenuDishKey("v1", "sirloin"))).toBe("stopped");
+      expect(lineText(el)).toBe(text);
+    },
+  );
 
   it("speaks Spanish without agreeing with the station's name", async () => {
     setLocale("es");

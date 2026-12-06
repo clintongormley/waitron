@@ -80,6 +80,9 @@ describe("parseLateSend", () => {
     ["empty menuIds", { menuIds: [] }],
     ["a menu id that is not a UUID", { menuIds: [MENU, "lunch"] }],
     ["a menu id that is not text", { menuIds: [7] }],
+    ["stationIds that are not a list", { menuIds: [MENU], stationIds: OTHER }],
+    ["empty stationIds", { menuIds: [MENU], stationIds: [] }],
+    ["a station id that is not a UUID", { menuIds: [MENU], stationIds: ["Kitchen"] }],
   ])("refuses %s as lateSend", async (_label, value) => {
     expect(await refusal(() => parseLateSend(value))).toEqual({
       code: "management.request_invalid",
@@ -116,12 +119,28 @@ describe("parseLateSend", () => {
     ).toEqual({ menuIds: [MENU, OTHER], override: { personId: OTHER, pin: "4321" } });
   });
 
+  it("lower-cases and de-duplicates the station ids", () => {
+    expect(
+      parseLateSend({ menuIds: [MENU], stationIds: [OTHER.toUpperCase(), OTHER, MENU] }),
+    ).toEqual({ menuIds: [MENU], stationIds: [OTHER, MENU] });
+  });
+
   it("carries no override when none is sent", () => {
     expect(parseLateSend({ menuIds: [MENU] })).toEqual({ menuIds: [MENU] });
   });
 });
 
 describe("withLateSendCheck", () => {
+  it("hands the confirmation the request's stations, and none when it names none", async () => {
+    const session = await sessionOf("staff");
+    const stationsOf = (parsed: ParsedLateSend) =>
+      withLateSendCheck(suite.db, session, createPinThrottle(), parsed, async (late) =>
+        late!.stationIds === undefined ? undefined : [...late!.stationIds],
+      );
+    expect(await stationsOf({ menuIds: [MENU], stationIds: [OTHER] })).toEqual([OTHER]);
+    expect(await stationsOf({ menuIds: [MENU] })).toBeUndefined();
+  });
+
   it("runs with no confirmation when the request carries none", async () => {
     const session = await sessionOf("staff");
     const seen = await withLateSendCheck(

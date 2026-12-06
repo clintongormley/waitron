@@ -19,6 +19,7 @@ function answer(): LastOrdersState {
     menuItemId,
     stopsAt,
     stationId: "st-kitchen",
+    ownStop: true,
     noPreparation: false,
   });
   return {
@@ -26,6 +27,7 @@ function answer(): LastOrdersState {
     menus: [{ menuId: "menu-table", periodName: "Lunch", ended: false, until: null }],
     dishes: [dish("offer-beer", at(5 * 60_000)), dish("offer-flan", at(-60_000))],
     now: at(0),
+    timeZone: "Europe/Madrid",
   };
 }
 

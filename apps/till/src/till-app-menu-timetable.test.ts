@@ -713,11 +713,11 @@ describe("period service at the counter", () => {
     const grid = screen;
     expect(grid.shadowRoot!.querySelector("till-menu-browser")).toBeNull();
     expect(screen.shadowRoot!.querySelector("[data-last-orders-ended]")?.textContent?.trim()).toBe(
-      "Last orders have ended",
+      "Nothing can be ordered now",
     );
     expect(screen.store.lines[0]?.blocked).toBe("period_ended");
     const basket = grid.shadowRoot!.querySelector("till-basket")!;
-    expect(basket.shadowRoot!.textContent).toContain("Last orders have ended");
+    expect(basket.shadowRoot!.textContent).toContain("No longer on sale");
     emit(screen, "confirm-payment", { method: "cash", amount: "20" });
     await flush(el);
     expect(api.recordSale).not.toHaveBeenCalled();
@@ -1777,7 +1777,7 @@ describe("an open table's order", () => {
     expect(tableScreen(el).shadowRoot!.querySelector("till-menu-browser")).toBeNull();
     expect(
       tableScreen(el).shadowRoot!.querySelector("[data-last-orders-ended]")?.textContent?.trim(),
-    ).toBe("Last orders have ended");
+    ).toBe("Nothing can be ordered now");
     browser.store.addProduct(menuOfferToTillProduct(offer(BREAKFAST), "v1"), "1");
     browser.store.setLineQuantity(0, "2");
     expect(browser.store.lines.map((line) => [line.product.productId, line.quantity])).toEqual([
@@ -1939,7 +1939,7 @@ describe("a dish whose period ended earlier today", () => {
     const el = await counterAt(BAR_OFFERS, null);
     expect(counter(el).store.lines[0]?.blocked).toBe("period_ended");
     expect(basketRoot(el).querySelector("[data-period-ended]")).toBeNull();
-    expect(basketRoot(el).textContent).toContain("Last orders have ended");
+    expect(basketRoot(el).textContent).toContain("No longer on sale");
     expect(payHeld(el)).toBe(true);
   });
 

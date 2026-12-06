@@ -17,7 +17,7 @@ import { orderLineMergeKey } from "./draft-lines.js";
 import { putBackLines, snapshotLines, type LinesSnapshot } from "./lines-snapshot.js";
 import { refreshProductDeclarations, type BlockReason } from "./menu-refresh.js";
 import { setMenuLineOf, type OwnSetMenuOffers } from "./set-menus.js";
-import type { EndedPeriod } from "./late-send.js";
+import { endedPeriodEquals, type EndedPeriod } from "./late-send.js";
 import type { LastOrders, LastOrdersEvent } from "./last-orders.js";
 import type { TillCourse } from "../api/device-session-api.js";
 import { menuOfferToTillProduct, type TillProduct, type ZoneDining } from "../api/menu-api.js";
@@ -846,12 +846,7 @@ export class WorkingOrderStore {
     let changed = false;
     this.#lines.forEach((line, index) => {
       const mark = marks[index];
-      if (
-        line.endedPeriod?.menuId === mark?.menuId &&
-        line.endedPeriod?.periodName === mark?.periodName &&
-        line.endedPeriod?.station === mark?.station
-      )
-        return;
+      if (endedPeriodEquals(line.endedPeriod, mark)) return;
       changed = true;
       if (mark === undefined) delete line.endedPeriod;
       else line.endedPeriod = mark;

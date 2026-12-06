@@ -1382,7 +1382,7 @@ describe("till-app table ordering: refused and failed table actions", () => {
       );
 
   for (const locale of ["en-GB", "es-ES"])
-    it(`a dish sent after its period ended says the period has ended (${locale})`, async () => {
+    it(`a dish sent after its period ended says a dish's station has stopped taking orders (${locale})`, async () => {
       const { el } = await mountApp({
         ...seatedFloor(),
         submitDraft: vi.fn().mockRejectedValue({ code: "menu_period.ended", status: 409 }),

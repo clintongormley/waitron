@@ -3,6 +3,7 @@ import type { TillMenuOffer, TillProduct } from "../api/menu-api.js";
 import {
   endedPeriodOf,
   isLateSendManagerRefusal,
+  joinedAgreement,
   lateSendAsked,
   lateSendRefusalOf,
   refusedLines,
@@ -93,10 +94,12 @@ describe("endedPeriodOf", () => {
   });
 });
 
+const timeZone = "Europe/Madrid";
+
 describe("lateSendRefusalOf", () => {
   const menus = [{ menuId: "breakfast", periodName: "Breakfast" }];
 
-  it("reads the ended menus and the late dishes from the server's refusal", () => {
+  it("reads the ended menus, the late dishes and the venue's time zone from the server's refusal", () => {
     const error = {
       code: "menu_period.ended",
       status: 409,
@@ -104,12 +107,62 @@ describe("lateSendRefusalOf", () => {
       menus,
       menuItemIds: ["toast-breakfast"],
       needsManager: false,
+      timeZone,
     };
-    expect(lateSendRefusalOf(error)).toEqual({ menus, menuItemIds: ["toast-breakfast"] });
+    expect(lateSendRefusalOf(error)).toEqual({
+      menus,
+      menuItemIds: ["toast-breakfast"],
+      timeZone,
+    });
   });
 
   it("is undefined for the refusal without its params", () => {
     expect(lateSendRefusalOf({ code: "menu_period.ended", status: 409 })).toBeUndefined();
+  });
+
+  const kitchen = {
+    stationId: "st-kitchen",
+    name: "Kitchen",
+    stoppedAt: "2026-12-06T14:45:00.000Z",
+    menuItemIds: ["toast-breakfast"],
+  };
+  const unmade = { stationId: null, name: "Breakfast", stoppedAt: null, menuItemIds: ["jam"] };
+  const withStations = (stations: unknown) => ({
+    code: "menu_period.ended",
+    status: 409,
+    menus,
+    menuItemIds: ["toast-breakfast", "jam"],
+    needsManager: false,
+    stations,
+    timeZone,
+  });
+
+  it("reads the stations the refusal asks, each with its stop and its dishes", () => {
+    expect(lateSendRefusalOf(withStations([kitchen, unmade]))).toEqual({
+      menus,
+      menuItemIds: ["toast-breakfast", "jam"],
+      stations: [kitchen, unmade],
+      timeZone,
+    });
+  });
+
+  it("reads the stored lines each station asks", () => {
+    const stored = { ...kitchen, workingOrderLineIds: ["wol-1"] };
+    expect(lateSendRefusalOf(withStations([stored]))?.stations).toEqual([stored]);
+  });
+
+  it.each([
+    ["not a list", "Kitchen"],
+    ["a station without a name", [{ ...kitchen, name: 7 }]],
+    ["a stop that is not text", [{ ...kitchen, stoppedAt: 1 }]],
+    ["stored lines that are not text", [{ ...kitchen, workingOrderLineIds: [1] }]],
+    ["dishes that are not text", [{ ...kitchen, menuItemIds: [1] }]],
+  ])("reads the refusal without its stations when they are %s", (_case, stations) => {
+    expect(lateSendRefusalOf(withStations(stations))).toEqual({
+      menus,
+      menuItemIds: ["toast-breakfast", "jam"],
+      timeZone,
+    });
   });
 
   it("reads the stored lines a Place's refusal names", () => {
@@ -118,11 +171,13 @@ describe("lateSendRefusalOf", () => {
       menus,
       menuItemIds: ["toast-breakfast"],
       workingOrderLineIds: ["wol-1"],
+      timeZone,
     };
     expect(lateSendRefusalOf(error)).toEqual({
       menus,
       menuItemIds: ["toast-breakfast"],
       workingOrderLineIds: ["wol-1"],
+      timeZone,
     });
   });
 
@@ -138,7 +193,22 @@ describe("lateSendRefusalOf", () => {
     ["stored line ids not a list", { menus, menuItemIds: ["x"], workingOrderLineIds: "wol-1" }],
   ])("is undefined for %s", (_label, params) => {
     expect(
-      lateSendRefusalOf({ code: "menu_period.ended", status: 409, ...params }),
+      lateSendRefusalOf({ code: "menu_period.ended", status: 409, timeZone, ...params }),
+    ).toBeUndefined();
+  });
+
+  it.each([
+    ["without", undefined],
+    ["with a number for", 1],
+  ])("is undefined for a refusal %s the venue's time zone", (_label, zone) => {
+    expect(
+      lateSendRefusalOf({
+        code: "menu_period.ended",
+        status: 409,
+        menus,
+        menuItemIds: ["x"],
+        ...(zone === undefined ? {} : { timeZone: zone }),
+      }),
     ).toBeUndefined();
   });
 
@@ -200,6 +270,7 @@ describe("lateSendAsked", () => {
     menus,
     menuItemIds,
     needsManager: false,
+    timeZone,
   });
 
   it("lists the request's new lines the refusal names, under every menu it names", () => {
@@ -207,8 +278,19 @@ describe("lateSendAsked", () => {
     const beerLine = line("beer-lunch");
     const asked = lateSendAsked(ended(["toast-breakfast"]), [beerLine, toastLine]);
     expect(asked?.periods).toEqual(menus);
+    expect(asked?.timeZone).toBe(timeZone);
     expect(asked?.listed).toHaveLength(1);
     expect(asked?.listed[0]).toBe(toastLine);
+  });
+
+  it("carries the refusal's stations beside its lines", () => {
+    const stations = [
+      { stationId: "st-bar", name: "Bar", stoppedAt: null, menuItemIds: ["toast-breakfast"] },
+    ];
+    const asked = lateSendAsked({ ...ended(["toast-breakfast"]), stations }, [
+      line("toast-breakfast"),
+    ]);
+    expect(asked?.stations).toEqual(stations);
   });
 
   it("lists a stored line the request adds extras to, and not a stored line it leaves alone", () => {
@@ -245,6 +327,20 @@ describe("storedLateSendAsked", () => {
     menuItemIds: ["toast-breakfast"],
     ...(workingOrderLineIds === undefined ? {} : { workingOrderLineIds }),
     needsManager: false,
+    timeZone,
+  });
+
+  it("carries the refusal's stations beside the stored lines", () => {
+    const stations = [
+      { stationId: "st-bar", name: "Bar", stoppedAt: null, menuItemIds: ["toast-breakfast"] },
+    ];
+    const stored = line("toast-breakfast", { workingOrderLineId: "wol-1" });
+    expect(storedLateSendAsked({ ...placeRefused(["wol-1"]), stations }, [stored])).toEqual({
+      listed: [stored],
+      periods: menus,
+      stations,
+      timeZone,
+    });
   });
 
   it("lists the stored lines the refusal names by id, in the basket's order", () => {
@@ -258,7 +354,7 @@ describe("storedLateSendAsked", () => {
       fresh,
       second,
     ]);
-    expect(asked).toEqual({ listed: [first, second], periods: menus });
+    expect(asked).toEqual({ listed: [first, second], periods: menus, timeZone });
   });
 
   it("lists the lines carrying a refused dish when the basket holds none of the named ids", () => {
@@ -267,6 +363,7 @@ describe("storedLateSendAsked", () => {
     expect(storedLateSendAsked(placeRefused(["wol-9"]), [coffee, savedHere])).toEqual({
       listed: [savedHere],
       periods: menus,
+      timeZone,
     });
   });
 
@@ -274,6 +371,7 @@ describe("storedLateSendAsked", () => {
     expect(storedLateSendAsked(placeRefused(["wol-9"]), [line("coffee-lunch")])).toEqual({
       listed: [],
       periods: menus,
+      timeZone,
     });
   });
 
@@ -283,6 +381,33 @@ describe("storedLateSendAsked", () => {
         line("toast-breakfast", { workingOrderLineId: "wol-1" }),
       ]),
     ).toBeUndefined();
+  });
+});
+
+describe("joinedAgreement", () => {
+  const kitchen = { menuIds: ["lunch"], stationIds: ["st-kitchen"] };
+  const override = { personId: "p-manager", pin: "1234" };
+
+  it("keeps the stations agreed earlier in the send beside those agreed now, with only the new PIN", () => {
+    expect(
+      joinedAgreement(
+        { ...kitchen, override },
+        { menuIds: ["lunch", "dinner"], stationIds: ["st-bar", "st-kitchen"] },
+      ),
+    ).toEqual({ menuIds: ["lunch", "dinner"], stationIds: ["st-kitchen", "st-bar"] });
+    const pin = { personId: "p-other", pin: "9999" };
+    expect(
+      joinedAgreement(kitchen, { menuIds: ["lunch"], stationIds: ["st-bar"], override: pin }),
+    ).toEqual({ menuIds: ["lunch"], stationIds: ["st-kitchen", "st-bar"], override: pin });
+  });
+
+  it("names no station when the agreement now names none, and takes either side alone", () => {
+    expect(joinedAgreement(kitchen, { menuIds: ["breakfast"] })).toEqual({
+      menuIds: ["lunch", "breakfast"],
+    });
+    expect(joinedAgreement(undefined, kitchen)).toBe(kitchen);
+    expect(joinedAgreement(kitchen, undefined)).toBe(kitchen);
+    expect(joinedAgreement(undefined, undefined)).toBeUndefined();
   });
 });
 
@@ -310,19 +435,27 @@ describe("isLateSendManagerRefusal", () => {
 
 describe("endedPeriodOf with the last orders read", () => {
   const now = Date.parse("2026-12-06T14:50:00Z");
-  /** Stopping `minutes` from now, asking Kitchen, or No preparation when `kitchen` is false. */
-  const dish = (menuItemId: string, minutes: number, kitchen = true) => ({
+  /** Stopping `minutes` from now, asking Kitchen, or No preparation when `kitchen` is false;
+   * `ownStop`: whether that is Kitchen's own last orders. */
+  const dish = (menuItemId: string, minutes: number, kitchen = true, ownStop = true) => ({
     menuId: "lunch",
     menuItemId,
     stopsAt: new Date(now + minutes * 60_000).toISOString(),
     stationId: kitchen ? "st-kitchen" : null,
+    ownStop,
     noPreparation: !kitchen,
   });
   const stops = LastOrders.read({
     stations: [{ id: "st-kitchen", name: "Kitchen" }],
     menus: [{ menuId: "lunch", periodName: "Lunch", ended: false, until: null }],
-    dishes: [dish("beer-lunch", -5), dish("soup-lunch", 5), dish("jam-breakfast", -5, false)],
+    dishes: [
+      dish("beer-lunch", -5),
+      dish("soup-lunch", 5),
+      dish("jam-breakfast", -5, false),
+      dish("flan-lunch", -5, true, false),
+    ],
     now: new Date(now).toISOString(),
+    timeZone: "Europe/Madrid",
   });
   const offers = index([beerLunch, toast, offer("jam-breakfast", "breakfast", "jam")]);
   const marked = (menuItemId: string, extra?: Partial<OrderLine>) =>
@@ -333,8 +466,19 @@ describe("endedPeriodOf with the last orders read", () => {
       menuId: "lunch",
       periodName: "Lunch",
       station: "Kitchen",
+      stationId: "st-kitchen",
+      stopped: { at: now - 5 * 60_000, timeZone: "Europe/Madrid" },
     });
     expect(marked("jam-breakfast")).toBeUndefined();
+  });
+
+  it("marks a dish that stopped for another reason than its station's own last orders without when", () => {
+    expect(marked("flan-lunch")).toEqual({
+      menuId: "lunch",
+      periodName: "Lunch",
+      station: "Kitchen",
+      stationId: "st-kitchen",
+    });
   });
 
   it("marks neither a dish still counting down nor a stored line", () => {

@@ -229,6 +229,10 @@ describe.each(["light", "dark"] as const)("last orders on a tile (%s)", (theme) 
           name,
           price: "€5.00",
           before: state === undefined ? nothing : menuTileClock(),
+          after:
+            state === undefined
+              ? undefined
+              : html`<span class="last-orders-words">, Kitchen closed</span>`,
         })}</wt-button
       >`;
     render(
@@ -281,6 +285,10 @@ describe.each(["light", "dark"] as const)("last orders on a tile (%s)", (theme) 
       expect(look.opacity, dish).toBe("1");
       expect(face(dish).disabled, dish).toBe(false);
       expect(getComputedStyle(clock(dish)!).color, dish).toBe(token("color", clockInk));
+      expect(
+        named(dish).querySelector(".last-orders-words")!.getBoundingClientRect().width,
+        dish,
+      ).toBe(1);
       if (text !== undefined)
         for (const part of [".name", ".price"])
           expect(getComputedStyle(named(dish).querySelector(part)!).color, dish + part).toBe(

@@ -1,12 +1,14 @@
 import { css, html, LitElement, nothing } from "lit";
 import { customElement, property } from "lit/decorators.js";
-import { baseStyles } from "@waitron/ui";
+import { baseStyles, lastOrdersStyles, menuTileClock } from "@waitron/ui";
 import "@waitron/ui/src/components/wt-button.js";
 import { formatMoney, type ServedSetMenuCopy, type ServedSetMenuOffer } from "@waitron/shared";
 import { currentLocale, t } from "../i18n/t.js";
 import { LocaleChangeController } from "../state/locale-controller.js";
 import { EMPTY_MENU_FILTERS } from "../menu-filter.js";
 import type { TillProduct } from "../api/menu-api.js";
+import { setMenuDishKey, type LastOrders } from "../state/last-orders.js";
+import { dishLastOrdersWords } from "./last-orders-line.js";
 import { setMenuChoice, setMenuChoiceState, setMenuCourseOffers } from "./set-menu-filter.js";
 import { setMenuCourseName, setMenuPrice } from "./set-menu-presentation.js";
 
@@ -42,6 +44,7 @@ export class TillSetMenuFolder extends LitElement {
         text-wrap: balance;
       }
     `,
+    lastOrdersStyles("wt-button"),
   ];
 
   @property({ attribute: false }) copy: ServedSetMenuCopy | null = null;
@@ -52,6 +55,8 @@ export class TillSetMenuFolder extends LitElement {
   @property({ attribute: false }) choiceOf: (
     pick: PickSetMenuDishDetail,
   ) => TillProduct | undefined = (pick) => setMenuChoice(pick, EMPTY_MENU_FILTERS);
+  /** Redrawn with the menu browser, whose `choiceOf` is new at each of its renders. */
+  @property({ attribute: false }) lastOrders?: LastOrders;
 
   constructor() {
     super();
@@ -83,12 +88,16 @@ export class TillSetMenuFolder extends LitElement {
     const hasVariants = Object.keys(offer.variantCountsAs).length > 0;
     const choice = this.choiceOf({ setMenuId, versionId: this.versionId, offer });
     const state = setMenuChoiceState(choice);
+    const key = setMenuDishKey(this.versionId, offer.id);
+    const mark = this.lastOrders?.dishState(key) ?? "normal";
+    const words = dishLastOrdersWords(this.lastOrders, key);
     const prices = hasVariants
       ? (choice?.variants ?? offer.variants).map((variant) => variant.unitPrice)
       : [offer.unitPrice];
     return html`<wt-button
       variant="secondary"
       ?disabled=${this.busy || state !== "pickable"}
+      data-last-orders=${mark === "normal" ? nothing : mark}
       @click=${() =>
         this.dispatchEvent(
           new CustomEvent<PickSetMenuDishDetail>("pick-set-menu-dish", {
@@ -97,11 +106,13 @@ export class TillSetMenuFolder extends LitElement {
             composed: true,
           }),
         )}
-      ><span
+      >${mark === "normal" ? nothing : menuTileClock()}<span
         >${offer.name}
         ${[...new Set(prices)].map((price) => setMenuPrice(price, "set_menu.included")).join(" / ")}
         ${state === "sold_out" ? ` · ${t("menu.sold_out")}` : nothing}
-        ${state === "filtered_out" ? ` · ${t("menu.filtered_out")}` : nothing}</span
+        ${state === "filtered_out" ? ` · ${t("menu.filtered_out")}` : nothing}${
+          words === undefined ? nothing : html`<span class="last-orders-words">, ${words}</span>`
+        }</span
       >
     </wt-button>`;
   }

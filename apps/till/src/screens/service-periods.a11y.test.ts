@@ -262,7 +262,9 @@ for (const locale of ["en-GB", "es-ES"] as const) {
                   expect(
                     el.shadowRoot!.querySelector("[data-last-orders-ended]")?.textContent?.trim(),
                   ).toBe(
-                    locale === "en-GB" ? "Last orders have ended" : "Ya no se admiten pedidos",
+                    locale === "en-GB"
+                      ? "Nothing can be ordered now"
+                      : "Ahora no se puede pedir nada",
                   );
                 expect(store.lines.map((line) => line.quantity)).toEqual(["2"]);
                 await expectNoA11yViolations(host);

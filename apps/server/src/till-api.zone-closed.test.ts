@@ -407,6 +407,59 @@ describe("closed zones take no new service", () => {
     },
   );
 
+  it("names the late dish's stations in the combined refusal as the late-dish refusal does", async () => {
+    const v = await venue();
+    const period = await endMenuDuringClosure(v);
+    const route = `/api/working-orders/${randomUUID()}/payments`;
+    const payment = {
+      submissionId: randomUUID(),
+      kind: "share",
+      shareOf: 1,
+      method: "cash",
+      tendered: "3.00",
+      dining: "eat_in",
+      basket: { zoneId: v.zoneId, lines: [line(v)] },
+    };
+    at("23:45");
+    const late = await request(v, "POST", route, {
+      ...payment,
+      basket: { ...payment.basket, closedZoneId: v.zoneId },
+    });
+    expect(late).toMatchObject({
+      status: 409,
+      json: { code: "menu_period.ended", params: { timeZone: "Europe/Madrid" } },
+    });
+    const { stations } = (late.json as { params: { stations: { stationId: string | null }[] } })
+      .params;
+    expect(stations).toEqual([
+      {
+        stationId: expect.any(String),
+        name: expect.any(String),
+        stoppedAt: expect.any(String),
+        menuItemIds: [line(v).menuItemId],
+      },
+    ]);
+    const combined = { json: { params: { lateSend: { stations, timeZone: "Europe/Madrid" } } } };
+    expect(await request(v, "POST", route, payment)).toMatchObject(combined);
+    const otherStation = {
+      ...payment,
+      basket: { ...payment.basket, lateSend: { menuIds: [period.menuId], stationIds: [v.zoneId] } },
+    };
+    expect(await request(v, "POST", route, otherStation)).toMatchObject(combined);
+    const agreed = {
+      ...payment,
+      basket: {
+        ...payment.basket,
+        closedZoneId: v.zoneId,
+        lateSend: { menuIds: [period.menuId], stationIds: [stations[0]!.stationId] },
+      },
+    };
+    expect(await request(v, "POST", route, agreed)).toMatchObject({
+      status: 200,
+      json: { outcome: "received" },
+    });
+  });
+
   it("waits for the zone answer before asking the reader to charge a Counter order", async () => {
     const v = await venue();
     const route = `/api/working-orders/${randomUUID()}/payments`;
@@ -906,6 +959,15 @@ describe("existing service in a closed zone", () => {
                       menus: [{ menuId: period.menuId, closedMenuPeriodName: "Always" }],
                       menuItemIds: [line(v).menuItemId],
                       needsManager: false,
+                      stations: [
+                        {
+                          stationId: expect.any(String),
+                          name: "Cocina",
+                          stoppedAt: "2026-10-05T21:30:00.000Z",
+                          menuItemIds: [line(v).menuItemId],
+                        },
+                      ],
+                      timeZone: "Europe/Madrid",
                     },
                   },
                 },

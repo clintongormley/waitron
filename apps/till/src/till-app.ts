@@ -42,10 +42,11 @@ import {
 import { STORED_WAY_CHANGED, BILL_LEFT_REFUSALS } from "./state/table-refusals.js";
 import {
   APPROVER_REFUSALS,
+  joinedAgreement,
   lateSendApprovalAsked,
   lateSendAsked,
   storedLateSendAsked,
-  type EndedPeriod,
+  withoutOverride,
   type LateSendAsked,
 } from "./state/late-send.js";
 import { asksCustomItemPin, isCustomItemRefusal } from "./state/custom-item-refusal.js";
@@ -430,7 +431,7 @@ import "./widgets/late-send-dialog.js";
 import type { LateSendPurpose } from "./widgets/late-send-dialog.js";
 import {
   askCounterClosedZone,
-  lateSendPrompt,
+  askedPrompt,
   showMarkedLateSend,
   renderLateSendPrompts,
   type LateSendPrompt,
@@ -4192,7 +4193,7 @@ export class TillApp extends LitElement {
         .find((node) => node instanceof HTMLElement && node.localName === "till-tender-pay") as
         HTMLElementTagNameMap["till-tender-pay"] | undefined);
     const retry = (confirmed: LateSend | undefined, zoneId = closedZoneId) =>
-      this.#onConfirmPayment(event, false, confirmed ?? lateSend, form, zoneId);
+      this.#onConfirmPayment(event, false, joinedAgreement(lateSend, confirmed), form, zoneId);
     if (customRates.askBasketRates(this.#store, this.#rates.ask, retry)) return;
     if (this.counterService?.zoneOpen !== false && this.#askLateSendAtCounter(lateSend, retry))
       return;
@@ -4357,7 +4358,7 @@ export class TillApp extends LitElement {
     retry: (lateSend: LateSend) => Promise<void>,
     purpose: "send" | "save" = "send",
   ): void {
-    this.#openLateSend(asked.listed, asked.periods, purpose, retry, (listed) =>
+    this.#openLateSend(asked, purpose, retry, (listed) =>
       this.#removeDraftLines(this.#store, listed),
     );
   }
@@ -4409,7 +4410,7 @@ export class TillApp extends LitElement {
       return;
     }
     const retry = (confirmed: LateSend | undefined, zoneId = closedZoneId) =>
-      this.#onCollectCard(event, confirmed ?? lateSend, zoneId);
+      this.#onCollectCard(event, joinedAgreement(lateSend, confirmed), zoneId);
     if (customRates.askBasketRates(this.#store, this.#rates.ask, retry)) return;
     if (this.counterService?.zoneOpen !== false && this.#askLateSendAtCounter(lateSend, retry))
       return;
@@ -5141,7 +5142,7 @@ export class TillApp extends LitElement {
     )
       return;
     const retry = (confirmed: LateSend | undefined, zoneId = closedZoneId) =>
-      this.#onPlaceOrder(false, false, false, confirmed, zoneId);
+      this.#onPlaceOrder(false, false, false, joinedAgreement(lateSend, confirmed), zoneId);
     if (customRates.askBasketRates(this.#store, this.#rates.ask, retry)) return;
     if (this.counterService?.zoneOpen !== false && this.#askLateSendAtCounter(lateSend, retry))
       return;
@@ -5319,8 +5320,7 @@ export class TillApp extends LitElement {
           ? lateSendApprovalAsked(error, lateSend)
           : undefined;
       // Declining leaves stored dishes on the parked order.
-      if (stored !== undefined)
-        this.#openLateSend(stored.listed, stored.periods, "stored", retry, () => undefined);
+      if (stored !== undefined) this.#openLateSend(stored, "stored", retry, () => undefined);
       else if (asked !== undefined) this.#openCounterLateSend(asked, retry);
       // Awaited before `finally` so `placing` stays set while the managers are read.
       else if (approval !== undefined)
@@ -6223,7 +6223,7 @@ export class TillApp extends LitElement {
   ): Promise<void> {
     if (this.parking || this.#refuseOverLimit(true)) return;
     const retry = (confirmed: LateSend | undefined, zoneId = closedZoneId) =>
-      this.#onParkOrder(event, false, confirmed, zoneId);
+      this.#onParkOrder(event, false, joinedAgreement(lateSend, confirmed), zoneId);
     if (customRates.askBasketRates(this.#store, this.#rates.ask, retry)) return;
     if (
       this.counterService?.zoneOpen !== false &&
@@ -9979,7 +9979,7 @@ export class TillApp extends LitElement {
       this.lateSendApproval = {
         authorizers,
         error: null,
-        lateSend: { menuIds: lateSend.menuIds },
+        lateSend: withoutOverride(lateSend),
         busy: false,
         dismissed: false,
         retry,
@@ -10005,13 +10005,12 @@ export class TillApp extends LitElement {
   }
 
   #openLateSend(
-    listed: readonly OrderLine[],
-    periods: readonly [EndedPeriod, ...EndedPeriod[]],
+    asked: LateSendAsked,
     purpose: LateSendPurpose,
     retry: (lateSend: LateSend) => Promise<void>,
     remove: (listed: readonly OrderLine[]) => void,
   ): void {
-    this.#presentLateSend(lateSendPrompt(listed, periods, purpose, retry, remove));
+    this.#presentLateSend(askedPrompt(asked, purpose, retry, remove));
   }
 
   /** As a line's own Remove does: a draft that can no longer be edited keeps them (`removeLine`). */
@@ -10923,8 +10922,8 @@ export class TillApp extends LitElement {
       presentLateSend: (prompt) => app.#presentLateSend(prompt),
       askLateSendApproval: (lateSend, pinError, retry, current) =>
         app.#askLateSendApproval(lateSend, pinError, retry, current),
-      openLateSend: (listed, periods, purpose, retry, remove) =>
-        app.#openLateSend(listed, periods, purpose, retry, remove),
+      openLateSend: (asked, purpose, retry, remove) =>
+        app.#openLateSend(asked, purpose, retry, remove),
       removeDraftLines: (store, listed) => app.#removeDraftLines(store, listed),
       hasLeftOrder: (orderId, visit) => app.#hasLeftOrder(orderId, visit),
       reloadTables: () => app.#reloadTables(),
@@ -12425,7 +12424,7 @@ export class TillApp extends LitElement {
       return;
     if (this.#refuseOverLimit()) return;
     const retry = (confirmed: LateSend | undefined, zoneId = closedZoneId) =>
-      this.#onCounterBillPay(event, false, confirmed ?? lateSend, zoneId);
+      this.#onCounterBillPay(event, false, joinedAgreement(lateSend, confirmed), zoneId);
     if (customRates.askBasketRates(this.#store, this.#rates.ask, retry)) return;
     if (this.counterService?.zoneOpen !== false && this.#askLateSendAtCounter(lateSend, retry))
       return;

@@ -103,15 +103,17 @@ export function lastOrdersNote(
   </p>`;
 }
 
-/** The line under the menu's box, search and filters, over the dishes of the menu shown. */
+/** The line under the menu's box, search and filters, over the dishes of the menu shown and,
+ * by their `setMenuDishKey` keys, the dishes inside its set menus. */
 export function lastOrdersLine(
   state: LastOrders | undefined,
   shown: readonly TillProduct[],
+  setMenuDishKeys: readonly string[],
 ): TemplateResult | typeof nothing {
-  const parts = lastOrdersLineParts(
-    state,
-    shown.map((product) => product.menuItemId),
-  );
+  const parts = lastOrdersLineParts(state, [
+    ...shown.map((product) => product.menuItemId),
+    ...setMenuDishKeys,
+  ]);
   return parts.length === 0 ? nothing : lastOrdersNote(parts, "line");
 }
 

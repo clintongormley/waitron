@@ -213,9 +213,11 @@ export interface DiscardedDraft {
   adjustmentIds: string[];
   party: BillParty;
 }
-/** The ended menus a send confirms the kitchen agreed to, with a manager's PIN where one is needed. */
+/** The ended menus a send confirms the kitchen agreed to, the stations that agreed when the window
+ * named any, with a manager's PIN where one is needed. */
 export interface LateSend {
   menuIds: string[];
+  stationIds?: string[];
   override?: { personId: string; pin: string };
 }
 /** A submission of lines of the draft at `draftRevision`, each group naming that revision's line

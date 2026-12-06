@@ -159,6 +159,7 @@ export type {
 } from "./floor-map-fills.js";
 export {
   MENU_WIDE_SCREEN,
+  lastOrdersStyles,
   menuNamePhoneSize,
   menuTilePaint,
   menuTileStyles,

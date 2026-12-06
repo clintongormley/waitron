@@ -429,6 +429,19 @@ describe("A803 portion grouping: a card's rows", () => {
     expect(ids(card)).toEqual(["a", "b"]);
   });
 
+  it("groups identical portions marked after two periods' last orders, apart from unmarked or unasked ones", () => {
+    const card = one(
+      bill("o-1", [
+        portion("a", { afterPeriod: "Lunch" }),
+        portion("b", { afterPeriod: "Brunch" }),
+        portion("c"),
+        portion("d", { afterPeriod: "Lunch", afterPeriodUnasked: true }),
+        portion("e", { afterPeriod: "Brunch", afterPeriodUnasked: true }),
+      ]),
+    );
+    expect(rows(card)).toEqual([[["a", "b"], ["c"], ["d", "e"]]]);
+  });
+
   it("groups kitchen portions with the same answer wording from different list ids", () => {
     const answer = answerFor("Doneness", "Rare");
     const card = one(

@@ -322,7 +322,7 @@ describe("live device zones", () => {
     expect(api.setServiceZone).toHaveBeenCalledExactlyOnceWith("bar");
     expect(api.setDeviceZones).not.toHaveBeenCalled();
     expect(el.shadowRoot!.querySelector('[role="alert"]')?.textContent ?? "").not.toContain(
-      "Last orders have ended",
+      "Nothing can be ordered now",
     );
     store.clear();
     await el.updateComplete;

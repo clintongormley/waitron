@@ -75,7 +75,7 @@ on the menu. Enter its **Name** and **Price**, choose the station that makes it 
 change the order to **Take away** afterwards, the till asks for it: straight away on a saved
 order, otherwise before it saves the order or takes payment.
 
-After last orders, look for **Custom item** below **Last orders have ended** while your zone is still open.
+After last orders, look for **Custom item** below **Nothing can be ordered now** while your zone is still open.
 
 You need **Add custom items**, which supervisors and managers have by default. Without it, someone
 who has it enters their PIN.
@@ -1250,8 +1250,8 @@ Open **More**, then **This device**, for **Equipment**, **Language** and **Theme
 
 Check when a zone closes on the floor screen. When the till asks about a closed zone,
 confirm to go ahead with that action or choose
-**Cancel** to leave it. If the question also names a period that has ended, check with the station
-before you confirm. To change a zone's hours for the day, use **Calendar** in the dashboard.
+**Cancel** to leave it. If the question also lists dishes, check with their station before you
+confirm. To change a zone's hours for the day, use **Calendar** in the dashboard.
 
 ## Join and split tables {#join-tables}
 

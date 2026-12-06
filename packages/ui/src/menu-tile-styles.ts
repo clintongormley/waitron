@@ -23,6 +23,36 @@ export const menuTileHeight = css`calc(var(--wt-tap-min) + var(--wt-space-6))`;
 export const menuWideTileHeight = css`calc(2 * var(--wt-tap-min) - var(--wt-space-1))`;
 
 /**
+ * The last-orders look of a dish's tile, or of a set menu's choice, on `owner`: a selector for the
+ * element that carries `data-last-orders` and draws its face in a `button` part. The clock is in
+ * full ink while counting and muted once stopped; a stopped dish can still be added, so it fades on
+ * the surface. Its spoken words beside the clock are hidden from sight.
+ */
+export function lastOrdersStyles(owner: string): CSSResult {
+  const at = unsafeCSS(owner);
+  return css`
+    ${at}[data-last-orders] wt-icon.last-orders {
+      width: var(--wt-font-size-md);
+      height: var(--wt-font-size-md);
+      color: var(--wt-color-text);
+    }
+
+    ${at}[data-last-orders="stopped"] wt-icon.last-orders {
+      color: var(--wt-color-text-muted);
+    }
+
+    ${at}[data-last-orders="stopped"]::part(button) {
+      background: var(--wt-color-surface);
+      color: var(--wt-color-text-muted);
+    }
+
+    ${at} .last-orders-words {
+      ${visuallyHiddenStyles}
+    }
+  `;
+}
+
+/**
  * The menu's tiles as the till draws them, shared with the dashboard's Device home preview. A tile is a `.tile` (a `wt-button`, or a `div` where it is not a
  * control) holding a `.label`; `[data-painted]` fills it from `--tile-fill` and `--tile-ink`. The
  * till's counted dish tiles add their own styles for the count and the room their name keeps for it.
@@ -180,25 +210,15 @@ export const menuTileStyles: CSSResult = css`
     position: absolute;
     inset-block-start: var(--wt-space-1);
     inset-inline-start: var(--wt-space-1);
-    width: var(--wt-font-size-md);
-    height: var(--wt-font-size-md);
     margin: 0;
-    color: var(--wt-color-text);
   }
 
-  .tile[data-last-orders="stopped"] wt-icon.last-orders {
-    color: var(--wt-color-text-muted);
-  }
+  /* After the painted fill, so a stopped dish fades from it; before the sold-out look, which wins
+     when both apply. */
+  ${lastOrdersStyles(".tile")}
 
   .tile[data-painted][data-last-orders] wt-icon.last-orders {
     color: inherit;
-  }
-
-  /* A stopped dish can still be added, so it fades rather than taking the sold-out look, which wins
-     when both apply. */
-  .tile[data-last-orders="stopped"]::part(button) {
-    background: var(--wt-color-surface);
-    color: var(--wt-color-text-muted);
   }
 
   .tile[data-last-orders="stopped"] .price {

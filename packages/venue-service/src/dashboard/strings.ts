@@ -617,7 +617,7 @@ const en = {
   "venue.needs_clearing": "Needs clearing",
   "venue.needs_clearing_hint":
     "A table stays “Needs clearing” after the party leaves, until marked cleared.",
-  "venue.late_send_needs_manager": "Manager's PIN to send after a period ends",
+  "venue.late_send_needs_manager": "Manager's PIN to send after last orders",
   "venue.late_send_needs_manager_hint": "Off: anyone who can send confirms with the station.",
   "venue.tab_needs_fixing": "needs fixing",
   "venue.zones_that_differ": "Zones that differ",
@@ -1743,7 +1743,7 @@ const es: Record<keyof typeof en, string> = {
   "venue.needs_clearing": "Por recoger",
   "venue.needs_clearing_hint":
     "Una mesa queda «Por recoger» cuando el grupo se va, hasta que se marca como recogida.",
-  "venue.late_send_needs_manager": "PIN de encargado para enviar tras acabar el periodo",
+  "venue.late_send_needs_manager": "PIN de encargado para enviar tras los últimos pedidos",
   "venue.late_send_needs_manager_hint":
     "Desactivado: quien puede enviar lo confirma con la estación.",
   "venue.tab_needs_fixing": "hay que corregirlo",
