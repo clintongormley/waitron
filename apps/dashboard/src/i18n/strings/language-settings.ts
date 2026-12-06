@@ -4,7 +4,7 @@ export const catalanLanguageSettings = {
   "nav.translations": "Traduccions",
   "venue_languages.undo": "Desfés",
   "venue_languages.receipt": "Els tiquets s’imprimeixen en",
-  "venue_languages.receipt_label": "Llengua dels tiquets",
+  "venue_languages.receipt_label": "Idioma dels tiquets",
   "venue_languages.receipts": "Els tiquets",
   "venue_languages.receipt_default": "s’imprimeixen en {language} per defecte.",
   "venue_languages.receipt_copies": "El personal pot imprimir una còpia en {languages} a la caixa.",
@@ -14,7 +14,7 @@ export const catalanLanguageSettings = {
   "venue_languages.no_version": "Cap",
   "venue_languages.added_offer": "Els clients poden triar {language} a la carta en línia.",
   "venue_languages.added_fallback":
-    "Els noms que encara no s’han traduït a {language} es mostren en {main}.",
+    "Els noms que encara no estan en {language} es mostren en {main}.",
   "venue_languages.removed":
     "ja no s’ofereix als clients. Si tornes a afegir aquest idioma, en recuperaràs els noms.",
   "venue_languages.title": "Idiomes",
@@ -52,7 +52,8 @@ export const catalanLanguageSettings = {
   "content_languages.default": "Idioma principal",
   "content_languages.enabled": "Idiomes activats",
   "content_languages.inherits": "Si un nom queda en blanc, es mostra en {language}",
-  "content_languages.remove_versions": "Treu primer {languages}.",
+  "content_languages.remove_versions":
+    "No es pot treure mentre tingui variants actives ({languages}).",
   "content_languages.add": "Afegeix un idioma",
   "content_languages.choose": "Tria un idioma",
   "content_languages.actions": "Accions",
@@ -63,9 +64,9 @@ export const catalanLanguageSettings = {
   "content_languages.settings_hint": "Per oferir un altre idioma o canviar el principal, ves a",
   "content_languages.settings_link": "Ajustos del local → Idiomes",
   "content_gaps.area_warning_one":
-    "A {area} és obligatori oferir {language}. Encara falta traduir 1 nom a {language}. Els clients que triïn {language} el veuran en {main}.",
+    "A {area} és obligatori oferir {language}. Encara falta 1 nom en {language}. Els clients que triïn {language} el veuran en {main}.",
   "content_gaps.area_warning":
-    "A {area} és obligatori oferir {language}. Encara falten {count} noms per traduir a {language}. Els clients que triïn {language} els veuran en {main}.",
+    "A {area} és obligatori oferir {language}. Encara falten {count} noms en {language}. Els clients que triïn {language} els veuran en {main}.",
   "content_languages.language": "Idioma",
   "content_languages.required": "Obligatori",
   "content_languages.official_group": "Idiomes oficials",
@@ -73,7 +74,7 @@ export const catalanLanguageSettings = {
   "content_gaps.title": "Traduccions pendents",
   "content_gaps.loading": "S’estan carregant les traduccions pendents…",
   "content_gaps.load_error": "No s’han pogut carregar les traduccions pendents.",
-  "content_gaps.count": "En falten {count}",
+  "content_gaps.count": "{count} per traduir",
   "content_gaps.none": "Tot traduït",
   "content_gaps.complete": "Tots els noms tenen una traducció en {language}.",
   "content_gaps.required_warning_one":
@@ -122,13 +123,11 @@ export const catalanLanguageSettings = {
     "Edita els idiomes que et calguin. Amb «Desa els canvis» es desen junts tots els camps editats. Les cartes es publiquen per separat.",
   "translations.missing_in": "Falta en",
   "translations.show": "Mostra",
-  "translations.missing_language": "Sense traduir a {language}",
+  "translations.missing_language": "Falta en {language}",
   "translations.missing_any": "Sense traduir en algun idioma",
   "translations.language_title": "Traduccions en {language}",
-  "translations.language_intro":
-    "Falten {count} noms per traduir a {language}. Els canvis es desen junts.",
-  "translations.language_intro_one":
-    "Falta 1 nom per traduir a {language}. Els canvis es desen junts.",
+  "translations.language_intro": "Falten {count} noms en {language}. Els canvis es desen junts.",
+  "translations.language_intro_one": "Falta 1 nom en {language}. Els canvis es desen junts.",
   "translations.save_together": "Els canvis es desen junts.",
   "translations.main_heading": "{language} (principal)",
   "translations.blank": "Si queda en blanc, es mostra en {language}",
@@ -214,13 +213,14 @@ export const valencianLanguageSettings = {
     "Per defecte, els tiquets s’imprimixen en {receipt}, que no és cap dels teus idiomes. Els noms dels productes s’hi imprimixen en {default}, l’idioma principal.",
   "content_languages.help":
     "Els noms que veuen els clients en cada idioma que oferixes. Si un nom queda en blanc, es mostra en {main}, l’idioma principal.",
-  "content_languages.remove_versions": "Trau primer {languages}.",
+  "content_languages.remove_versions":
+    "No es pot traure mentre tinga variants actives ({languages}).",
   "content_languages.add": "Afig un idioma",
   "content_languages.settings_hint": "Per a oferir un altre idioma o canviar el principal, ves a",
   "content_gaps.area_warning_one":
-    "A {area} és obligatori oferir {language}. Encara falta traduir 1 nom a {language}. Els clients que trien {language} el veuran en {main}.",
+    "A {area} és obligatori oferir {language}. Encara falta 1 nom en {language}. Els clients que trien {language} el veuran en {main}.",
   "content_gaps.area_warning":
-    "A {area} és obligatori oferir {language}. Encara falten {count} noms per traduir a {language}. Els clients que trien {language} els veuran en {main}.",
+    "A {area} és obligatori oferir {language}. Encara falten {count} noms en {language}. Els clients que trien {language} els veuran en {main}.",
   "content_gaps.required_warning_one":
     "{language} es manté activat als locals d’esta regió i encara hi falta traduir 1 nom.",
   "content_gaps.required_warning":
@@ -230,19 +230,18 @@ export const valencianLanguageSettings = {
   "content_gaps.open_named": "Obri {name}",
   "translations.save": "Guarda els canvis",
   "translations.changed": "Este nom ha canviat.",
+  "translations.replace": "Usa el nom actual",
   "translations.help":
     "Edita els idiomes que et facen falta. Amb «Guarda els canvis» es guarden junts tots els camps editats. Les cartes es publiquen per separat.",
-  "translations.language_intro":
-    "Falten {count} noms per traduir a {language}. Els canvis es guarden junts.",
-  "translations.language_intro_one":
-    "Falta 1 nom per traduir a {language}. Els canvis es guarden junts.",
+  "translations.language_intro": "Falten {count} noms en {language}. Els canvis es guarden junts.",
+  "translations.language_intro_one": "Falta 1 nom en {language}. Els canvis es guarden junts.",
   "translations.save_together": "Els canvis es guarden junts.",
   "translations.retry_batch": "Torna a guardar estos canvis",
   "translations.review_batch": "Revisa estos canvis",
   "translations.batch_review": "No s’ha pogut confirmar que s’hagen guardat els canvis.",
   "translations.uncertain": "No s’ha pogut confirmar que s’hagen guardat els canvis.",
   "translations.scope_shared":
-    "Canvia el nom que veuen els clients a tot arreu on es fa servir esta definició.",
+    "Canvia el nom que veuen els clients a tot arreu on s’usa esta definició.",
   "translations.scope_menu": "Canvia el nom d’esta carta o secció que veuen els clients.",
   "translations.scope_include": "Canvia només el nom d’esta carpeta inclosa en esta carta.",
   "translations.unavailable": "Este element ja no es pot traduir.",
