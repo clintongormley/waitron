@@ -1,0 +1,12 @@
+# Restore Till statement coverage (A1870)
+
+**Goal.** Check how Counter sends another round when the kitchen routing check cannot answer or staff removes dishes that cannot go to a station. The full Till coverage check must meet the existing thresholds.
+
+The 6 December scheduled run 47597476667 passed all nine Till shards but covered 49,753 of 50,770 statements. The previous completed Till coverage merge, run 47250663128, reported 98.01%. The failure report names uncovered statements in `apps/till/src/state/counter-round.ts` at 168, 175, 176 and 201. Measure the current main base, including #5308, for the current deficit before choosing how many cases to add.
+
+- [ ] Add cases in `apps/till/src/state/counter-round.test.ts`. Exercise `askCounterDeadEnds` with the real `WorkingOrderStore` and a controlled `TillApi.askSaleDeadEnds` response. A routing response can ask staff to remove two fresh dishes. Verify it names only fresh dishes, leaves a previously sent dish and the correct remaining fresh dish, and reports that Send can continue. If staff removes every fresh dish, verify the already-sent dish remains and there is nothing to send.
+- [ ] As needed to close the measured gap, check an unanswered routing preview at its existing three-second limit. An initial Send can still ask the server to send. After the server has already refused the send, a preview with no answer cannot authorise another attempt. Use the test clock and check that neither path opens the routing question.
+- [ ] If the report still calls for another case, check that the old preview cannot open a question or change the basket after the same saved order was reopened. Resolve the old reply after reopening so the assertion proves what happened to that reply.
+- [ ] Run the focused file with V8 coverage. In a disposable checkout, deliberately break the behavior each added assertion owns, run the focused case, then run the intact file. Compare the newly covered statement locations with baseline before PR CI. After landing, run `ci.yml` manually on main and read all nine Till jobs and their coverage merge. Pass means that merge succeeds at all four existing limits.
+
+Expected size is 0 product lines and 60–110 test lines. Reuse the current Counter routing and its store. This slice covers product behavior that the scheduled test missed. Leave the A1870 flake fixes and shard split for their own changes. If current main already meets the coverage limits or the cases above cannot restore them, take the measurements back to the watcher before adding scope.
