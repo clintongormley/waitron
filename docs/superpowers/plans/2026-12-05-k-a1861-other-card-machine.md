@@ -18,7 +18,8 @@ clears that attempt’s operation number. O1a #4445, O1b #4451 and direct Pay #4
    in the new widget and fit the picker detail within `wt-combobox.ts`’s 1,500-line cap. Keep
    `till-app.ts` and `bill-pay-dialog.ts` within 16,577 and 2,500 lines at this base.
 3. Reuse `table-pay-quote.ts` and the existing payment send for full bills, shares, contributions
-   and Items. Keep Back, receipt choices, stale-quote review, payment locks and the Paid result.
+   and Items. Keep Back, stale-quote review, payment locks and the Paid result. Ask for the payer’s
+   own receipt and invoice on the Pay screens before `bd`, as in §7.9’s An amount item 2.
    Keep `hand-keyed-card-payment` and the slip drawer’s `open-cash-drawer` check. Pass the manual-only
    `otherCardMachineId` and optional trimmed `externalRef` through the Till payment request builders
    and `bill-payments-api.ts`. Refuse an ID alongside free-text details. In the whole and Items
@@ -27,21 +28,23 @@ clears that attempt’s operation number. O1a #4445, O1b #4451 and direct Pay #4
    so refusal rolls back the payment and any item moves. Save the name and destination through
    `recordManualCardPayment` and print the saved name on the slip. Share the SumUp connection check.
    A disconnected SumUp machine shows **Bank** and records `other`.
-4. **Proposed for watcher clearance.** With no configured machine, omit the picker and keep
-   unnamed hand-keyed payments available under today’s default destination. If a selected machine
-   is removed before recording, hold the amount and reference, refresh the list on the field
-   refusal and never select a replacement automatically. Settle the recovery choice before build.
+4. With an empty list, omit the picker and record an unnamed payment in the venue’s SumUp
+   account when connected, or another bank otherwise (`widgets/outside-card.ts`). If a machine
+   is removed before recording, keep the amount and operation number, refresh the list on the
+   field refusal and let staff pick again. If the refreshed list is empty, the empty-list rule
+   applies. The watcher cleared this plan with these changes on 6 December at 00:53 CET.
 
 Test first. `till-api.setup-revision.test.ts` must fail for a missing list and lost rename refresh.
-`bill-payments-api.test.ts` must fail for a missing stored name/destination. Cover disconnected
-SumUp, mixed details, profile refusal, removal rollback and an exact replay after removal without
-another payment or drawer job. Till’s `bill-pay-dialog.test.ts` checks selection and decline. The
+Test disconnected SumUp and an unknown ID in the shared machine resolver. In
+`bill-payments-api.test.ts`, check the stored name, destination and operation number, rejection
+of mixed fields, rollback on removal (including Items moves) and exact replay after removal
+without another payment or drawer job. The existing profile refusal test covers the unchanged check. Till’s `bill-pay-dialog.test.ts` checks selection and decline. The
 handheld and Counter payment-window browser suites check the shown amount and single send, stale
 review and Back. Test the new picker detail in `wt-combobox.test.ts`.
 
 Allow +250–350 production and +150–225 test lines for this cut. Update the English and Spanish
 table-service guide to say where the old fields still appear. The next cut brings the shared screen
-to the printed-bill and ordinary Counter entries, which keep their existing paths in this cut.
-Find a bill recovery, R4, and receipt/invoice issuance and filing are outside this cut. Lane K
+to the printed bill, ordinary Counter and Find a bill (`find-bill-dialog.ts`), which still use
+the typed machine name here. R4 and receipt/invoice issuance and filing are outside this cut. Lane K
 lands after two Claude run-it reviews, current-head CI and pictured approval through Lane P. Compare
 390 px against frame `bd`, with light/dark, EN/ES and wide till, portrait and landscape captures.
