@@ -20,7 +20,8 @@ const mark = (plus: boolean, length: number) => {
 };
 
 /** A count with − and + buttons and nothing to type. Given `removeLabel`, − is a bin at `min` that
- * sends `wt-remove` instead of stepping. A `null` count is blank, drawn as "–". */
+ * sends `wt-remove` instead of stepping. A `null` count is blank, drawn as "–" with − disabled and
+ * no bin: it has nothing to remove or decrease. */
 @customElement("wt-stepper")
 export class WtStepper extends LitElement {
   static override shadowRootOptions = delegatesFocusShadowRootOptions;
@@ -179,6 +180,10 @@ export class WtStepper extends LitElement {
     return this.value === null || this.value <= this.min;
   }
 
+  get #bin(): boolean {
+    return this.removeLabel !== null && this.value !== null && this.value <= this.min;
+  }
+
   get #clears(): boolean {
     return this.clearable && this.value !== null;
   }
@@ -206,7 +211,7 @@ export class WtStepper extends LitElement {
   private pressBin(event: Event): void {
     event.stopPropagation();
     // As `step`: the bin's disabled state is drawn a render late.
-    if (this.disabled || !this.#atMin) return;
+    if (this.disabled || !this.#bin) return;
     this.dispatchEvent(
       new CustomEvent("wt-remove", {
         detail: { value: this.value },
@@ -258,7 +263,7 @@ export class WtStepper extends LitElement {
         aria-description=${this.description || nothing}
       >
         ${
-          removeLabel !== null && atMin
+          removeLabel !== null && this.#bin
             ? html`<button
                 type="button"
                 data-remove

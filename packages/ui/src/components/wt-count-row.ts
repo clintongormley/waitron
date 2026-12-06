@@ -8,7 +8,9 @@ import "./wt-stepper.js";
  * Each step sends `wt-count-change` with `{ value }`, `null` when cleared; the stepper's own
  * `wt-change` stops here. `--wt-count-row-inset` sets the space from its edges, the menu row's by
  * default. The page owns `value`: a step it does not take is undrawn. An `error` sets
- * `aria-invalid` on the host, where `focusFirstInvalid` looks. */
+ * `aria-invalid` on the host, where `focusFirstInvalid` looks. The stepper's group cannot carry
+ * `aria-required`, so `required` is announced as its description, `requiredLabel`, until an
+ * `error` takes that place. */
 @customElement("wt-count-row")
 export class WtCountRow extends LitElement {
   static override shadowRootOptions = { ...LitElement.shadowRootOptions, delegatesFocus: true };
@@ -53,6 +55,8 @@ export class WtCountRow extends LitElement {
   @property() error = "";
   @property({ type: Boolean }) clearable = false;
   @property({ type: Boolean }) required = false;
+  /** The word announced for `required`; English by default, as the button names are. */
+  @property() requiredLabel = "Required";
   @property({ type: Boolean }) disabled = false;
   /** Name the − and + buttons, given `label`; English by default, as `wt-stepper`'s are. */
   @property({ attribute: false }) decreaseLabel: (label: string) => string = (label) =>
@@ -94,7 +98,7 @@ export class WtCountRow extends LitElement {
           .min=${this.min}
           .max=${this.max}
           .label=${this.label}
-          .description=${this.error}
+          .description=${this.error || (this.required ? this.requiredLabel : "")}
           .clearable=${this.clearable}
           .disabled=${this.disabled}
           .decreaseLabel=${this.decreaseLabel}

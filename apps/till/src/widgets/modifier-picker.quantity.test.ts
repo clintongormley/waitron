@@ -388,3 +388,34 @@ it("starts the below-sent message at the same edge as the slotted action under i
   text.selectNodeContents(message);
   expect(text.getBoundingClientRect().left).toBe(action.getBoundingClientRect().left);
 });
+
+it.each([
+  ["en-GB", "Quantity", "Required"],
+  ["es-ES", "Cantidad", "Obligatorio"],
+] as const)(
+  "Change dish marks its Quantity count required, and says so, in %s",
+  async (locale, label, required) => {
+    const prior = currentLocale();
+    setLocale(locale);
+    try {
+      const { el } = await mountWidget<TillModifierPicker>("till-modifier-picker", {
+        product,
+        quantity: "2",
+        inline: true,
+        lineDetails: true,
+        initialSelections: {},
+      });
+      const row = el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-count-row"]>(
+        'wt-count-row[name="quantity"]',
+      )!;
+      await row.updateComplete;
+      expect(row.label).toBe(label);
+      expect(row.shadowRoot!.querySelector("[data-required]")?.textContent).toBe("*");
+      await expect
+        .element(page.getByRole("group", { name: label }))
+        .toHaveAttribute("aria-description", required);
+    } finally {
+      setLocale(prior);
+    }
+  },
+);

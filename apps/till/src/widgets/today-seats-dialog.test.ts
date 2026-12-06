@@ -27,7 +27,7 @@ const field = (el: TillTodaySeatsDialog) =>
 const action = (el: TillTodaySeatsDialog) =>
   el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-button"]>("[data-seats-action]")!;
 const bottom = (el: TillTodaySeatsDialog) => el.shadowRoot!.querySelector("wt-form-actions")!;
-async function type(el: TillTodaySeatsDialog, value: number): Promise<void> {
+async function setCount(el: TillTodaySeatsDialog, value: number): Promise<void> {
   await stepCountTo(field(el), value);
   await el.updateComplete;
 }
@@ -57,7 +57,7 @@ it("opens empty for a merge and sends the number stepped to", async () => {
   expect(field(el).label).toBe("Seats");
   expect(action(el).textContent!.trim()).toBe("Join");
 
-  await type(el, 8);
+  await setCount(el, 8);
   action(el).click();
 
   expect(seen.confirmed).toEqual([{ seats: 8 }]);
@@ -80,11 +80,20 @@ it("opened blank, − is off and Save sends nothing; + gives 1 and Save sends it
   expect(seen.confirmed).toEqual([{ seats: 1 }]);
 });
 
-it("puts focus on the seats row when it opens", async () => {
-  const el = await mount({ seats: null, action: "join" });
+it.each([
+  ["blank", { seats: null, action: "join" as const }],
+  ["prefilled", { seats: 6 }],
+])("puts focus on the seats row's + when it opens %s", async (_, props) => {
+  const el = await mount(props);
   await new Promise((resolve) => setTimeout(resolve, 0));
   expect(el.shadowRoot!.activeElement).toBe(field(el));
   expect(countStepper(field(el)).shadowRoot!.activeElement).toBe(countButton(field(el), 1));
+});
+
+it("puts focus on − when it opens at the most seats, where + is disabled", async () => {
+  const el = await mount({ seats: 999 });
+  await new Promise((resolve) => setTimeout(resolve, 0));
+  expect(countStepper(field(el)).shadowRoot!.activeElement).toBe(countButton(field(el), -1));
 });
 
 it("refuses a number outside 1 to 999 beside the field and below the form", async () => {
@@ -104,7 +113,7 @@ it("refuses a number outside 1 to 999 beside the field and below the form", asyn
     expect(action(el).disabled).toBe(true);
   }
 
-  await type(el, 999);
+  await setCount(el, 999);
   expect(field(el).error).toBe("");
   expect(bottom(el).error).toBe("");
   expect(action(el).disabled).toBe(false);
@@ -130,8 +139,8 @@ for (const offered of [2.5]) {
 
 it("a count stepped away and back to the opened number is not a change", async () => {
   const el = await mount({ seats: 6 });
-  await type(el, 7);
-  await type(el, 6);
+  await setCount(el, 7);
+  await setCount(el, 6);
   expect(action(el).disabled).toBe(true);
 });
 
@@ -145,12 +154,29 @@ it("explains nothing before the first press", async () => {
 it("confirms with Enter from the row's buttons, without stepping", async () => {
   const el = await mount({ seats: 6 });
   const seen = captured(el);
-  await type(el, 7);
+  await setCount(el, 7);
   countButton(field(el), 1).focus();
   await userEvent.keyboard("{Enter}");
   await el.updateComplete;
   expect(seen.confirmed).toEqual([{ seats: 7 }]);
   expect(countShown(field(el))).toBe("7");
+});
+
+it("leaves an Enter an input method owns (key code 229) to it", async () => {
+  const el = await mount({ seats: 6 });
+  const seen = captured(el);
+  await setCount(el, 7);
+  const enter = new KeyboardEvent("keydown", {
+    key: "Enter",
+    keyCode: 229,
+    bubbles: true,
+    composed: true,
+    cancelable: true,
+  });
+  countButton(field(el), 1).dispatchEvent(enter);
+  await el.updateComplete;
+  expect(enter.defaultPrevented).toBe(false);
+  expect(seen.confirmed).toEqual([]);
 });
 
 it("Cancel asks to close", async () => {
@@ -167,6 +193,9 @@ it("speaks Spanish", async () => {
   expect(field(el).label).toBe("Plazas");
   expect(field(el).decreaseLabel("Plazas")).toBe("Reducir Plazas");
   expect(field(el).increaseLabel("Plazas")).toBe("Aumentar Plazas");
+  await expect
+    .element(page.getByRole("group", { name: "Plazas" }))
+    .toHaveAttribute("aria-description", "Obligatorio");
   expect(action(el).textContent!.trim()).toBe("Unir");
   expect(el.shadowRoot!.querySelector("[data-seats-cancel]")!.textContent!.trim()).toBe("Cancelar");
   await offer(el, 0);

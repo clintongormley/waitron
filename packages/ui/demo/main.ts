@@ -252,6 +252,15 @@ const panel = (theme: "light" | "dark") => `
         <span slot="pills">Gluten</span><span slot="pills">Milk</span><span slot="pills">Egg</span>
       </wt-dish-facts>
       <wt-count-row label="How many" value="1" min="1" max="2"></wt-count-row>
+      <wt-count-row class="demo-blank-count" label="Guests" min="1" max="99" clearable></wt-count-row>
+      <wt-count-row
+        class="demo-blank-count"
+        label="Seats"
+        min="1"
+        max="999"
+        required
+        error="Enter 1 to 999"
+      ></wt-count-row>
       <wt-answer-row label="Started" description="Charge it" amount="€7.80"></wt-answer-row>
       <wt-answer-row label="Kitchen" description="Making it now" current></wt-answer-row>
       <wt-answer-row label="Manager special" description="Anything" mark="Manager"></wt-answer-row>
@@ -579,6 +588,14 @@ for (const el of app.querySelectorAll<HTMLElement>(".panel")) {
     { id: "delete", label: "Delete", destructive: true },
   ];
   const plan = el.querySelector("wt-floor-plan-canvas")!;
+  for (const row of el.querySelectorAll<HTMLElementTagNameMap["wt-count-row"]>(".demo-blank-count"))
+    row.value = null;
+  // A count row draws only the value its page keeps.
+  for (const row of el.querySelectorAll("wt-count-row"))
+    row.addEventListener("wt-count-change", ((e: CustomEvent<{ value: number | null }>) => {
+      row.value = e.detail.value;
+      row.error = "";
+    }) as EventListener);
   const stepSheet = el.querySelector("wt-step-sheet")!;
   el.querySelector(".open-step-sheet")!.addEventListener("click", () => (stepSheet.open = true));
   stepSheet.addEventListener("wt-step-sheet-dismiss", () => (stepSheet.open = false));

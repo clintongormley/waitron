@@ -165,6 +165,7 @@ export class TillTodaySeatsDialog extends LitElement {
           .min=${1}
           .max=${SEATS_MAX}
           .label=${t("floor.seats_label")}
+          .requiredLabel=${t("form.required")}
           .decreaseLabel=${decreaseLabel}
           .increaseLabel=${increaseLabel}
           .value=${live(countOf(this.value))}

@@ -638,3 +638,22 @@ test("with removeLabel and clearable both set, the bin keeps its place and sends
   expect(seen).toEqual([]);
   expect(el.value).toBe(1);
 });
+
+test("a blank count offers no bin: − stays disabled and a stale bin click sends nothing", async () => {
+  const el = (await mount('<wt-stepper label="Guests" value="1" min="1"></wt-stepper>')) as Stepper;
+  el.removeLabel = (label) => `Remove ${label}`;
+  el.clearable = true;
+  await el.updateComplete;
+  const staleBin = el.shadowRoot!.querySelector<HTMLButtonElement>("button[data-remove]")!;
+  const removed: (number | null)[] = [];
+  el.addEventListener("wt-remove", (e) =>
+    removed.push((e as CustomEvent<{ value: number | null }>).detail.value),
+  );
+  el.value = null;
+  staleBin.click();
+  await el.updateComplete;
+  expect(removed).toEqual([]);
+  expect(el.shadowRoot!.querySelector("button[data-remove]")).toBeNull();
+  expect(parts(el).minus.disabled).toBe(true);
+  expect(parts(el).count.textContent?.trim()).toBe("–");
+});

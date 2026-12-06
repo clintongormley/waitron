@@ -916,7 +916,9 @@ export class TillModifierPicker extends LitElement {
     if (this.#countsQuantity)
       return html`<wt-count-row
           name="quantity"
+          required
           label=${t("table.split_quantity")}
+          .requiredLabel=${t("form.required")}
           .min=${1}
           .max=${null}
           .value=${countOf(this.editedQuantity)}
@@ -952,7 +954,6 @@ export class TillModifierPicker extends LitElement {
     return !soldByTheUnit(this.product) && this.#quantityTyped;
   }
 
-  /** Change dish counts a whole number of a unit dish with − and +. */
   get #countsQuantity(): boolean {
     return this.inline && soldByTheUnit(this.product) && Number.isInteger(Number(this.quantity));
   }
