@@ -1619,10 +1619,10 @@ is in the [Part 2 plan](https://github.com/clintongormley/waitron/blob/ebd0cc11d
 
 ### A pending card payment does not stop a bill moving (table actions plan P19)
 
-The move moves the bill's revision on, open or presented, without `bumpRevision`'s refusal of
-money in flight (plan P19). One move is refused while a card payment or refund is pending: seating a
-Counter order, when that changes its set menus (A1572). Stated at its site in
-`apps/server/src/move-bill.ts`. From the table actions plan's Task 7 (#864, move a whole bill).
+A whole-bill move advances an open or presented bill's revision and carries its pending card
+payment or refund (table actions plan P19, Task 7, #864). Since A1515-6, seating carries the
+Counter order's saved set-menu prices, so the A1572 exception for seating no longer applies.
+`apps/server/src/seat-paid-counter-order.test.ts` checks both a free table and an occupied table.
 
 ### Owner answers of 2026-10-17 (A774)
 
