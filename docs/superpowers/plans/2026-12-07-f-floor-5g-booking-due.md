@@ -26,3 +26,44 @@ arrival window or later that day in the warning. A booking in the same minute st
 move. The 20:12 visual review keeps the due job to the existing two-line layout and places the
 warning in the existing Move sheet message area above the summary. Use the real till for the
 retakes, including a full table list and the refusal states.
+
+## 7 December, 21:58 — Name the guest in the warning
+
+The owner chose “Name it, as drawn (Recommended)” in the 21:58 picker, relayed in Lane F
+`questions.md`. This replaces the time-only job above. In **Other jobs**, staff see
+“Garcia (4) due 21:30” and “**Table 8** taken”. The watcher says to fetch the name and size only
+for this warning and keep booking names out of the floor plan’s own read.
+
+- **Current design.** Use the same `ag` 3 and `ai` job rows, approved 26 November and confirmed
+  for wide Floor 6 December, with the warning copy in redesign §9.7 as confirmed at 21:58.
+  The paired confirmation sheet still follows Move delivery and the §9.6 warning. The
+  1 December map and the `u` 2 seat card keep their existing purposes.
+- **Pieces used.** `screens/floor-job-list.ts` draws the same two-line job, bold table name
+  and outlined action. Keep the existing 24-hour time slot. Use the saved guest name with
+  the group's size in parentheses. A long name can shorten visually so the time remains
+  visible, with the full name in the row’s accessible text. Keep `floor-move-steps.ts`,
+  `wt-step-sheet` and the existing PIN approval for the move.
+- **Separate read.** In `apps/server/src/floor-booking-move-api.ts`, reuse the current
+  `GET /api/tables/:id/move-booking` with `view=warning` and the shown minute. Reuse its
+  authenticated `take-orders` and source zone checks and the Bookings due/occupied lookup.
+  This view returns only `{ name, partySize }` or `null`, with the existing `Cache-Control:
+no-store`. Leave `/api/tables/state`, the move picker response and the write alone.
+- **Show it only on the warning.** Add `getDueBookingWarning(tableId, time, options)` to
+  `apps/till/src/api/floor-api.ts`. On `screens/till-floor-screen.ts`, read only the due
+  occupied rows actually in the displayed jobs list, through a small helper in
+  `state/floor-booking-warning.ts`. Reuse the current list and operator session as the
+  scope. Refresh on a new successful floor snapshot. Match table, minute and current
+  session before displaying a response. Clear labels when the row, jobs view or session
+  goes away. On a missing or failed summary, show the current time and table fallback.
+  Keep profiles without `take-orders` on that fallback unless the watcher directs otherwise.
+- **Prove it first.** In Server’s `floor-today-seat-api.test.ts`, assert the scoped view
+  only returns name and size for a due held table, with a non-due or released table as
+  a control. Extend the existing source-zone refusal in `till-api.profile-zones.test.ts`
+  to the warning view. Keep the exact existing `/api/tables/state` check for private fields.
+  In Till’s `till-app-floor-job-list.test.ts`, show the name on the correct due row and
+  drop a delayed response for a row that has disappeared. Run the existing row layout and
+  move tests and take new real-till pictures in English and Spanish.
+- **Size and scope.** About 100–130 added product lines and 50–70 added test lines, on top
+  of 603 and 309 respectively. If the screen would cross its current cap, move any new
+  read state into the helper. No changes to bookings storage, move permission, the map or
+  Take off. The Take off link still waits for #5413.
