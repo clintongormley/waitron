@@ -621,6 +621,7 @@ describe("the guest's tip, charged once with the card", () => {
     expect(root.querySelector("[data-guest-leave-tip]")).toBeNull();
     expect(root.querySelector("[data-guest-done]")).not.toBeNull();
   });
+
   describe.each([
     ["the guest's 10%", (el: TillApp) => guestLeaves(el, 10)],
     [
@@ -646,7 +647,7 @@ describe("the guest's tip, charged once with the card", () => {
 
     it("on Split equally: the share's card payment carries no tip", async () => {
       const { el, api } = await mountApp({
-        previewBillPayment: shares(),
+          previewBillPayment: shares(),
         takeBillPayment: vi
           .fn()
           .mockResolvedValue(
@@ -700,7 +701,7 @@ describe("the guest's tip, charged once with the card", () => {
         },
       });
       const { el, api } = await mountApp({
-        previewBillPayment: shares(),
+          previewBillPayment: shares(),
         previewItemPayment,
         payForItems,
       });
@@ -721,5 +722,27 @@ describe("the guest's tip, charged once with the card", () => {
       expect(previewItemPayment.mock.calls.at(-1)![1]).not.toHaveProperty("addedTip");
       expect(api.takeBillPayment).not.toHaveBeenCalled();
     });
+  });
+
+  it("keeps a tip typed on a share when the guests are counted again", async () => {
+    const { el, api } = await mountApp({
+      previewBillPayment: vi.fn(async (_id: string, ask: BillPaymentAsk) => {
+        const tip = ask.method === "card" ? (ask.addedTip ?? "0.00") : "0.00";
+        const applied = (120 / (ask.shareOf ?? 1)).toFixed(2);
+        return { kind: "allocated", applied, tip, change: null, charged: moneyPlus(applied, tip) };
+      }),
+    });
+    await openPay(el);
+    await handBack(el, "skip");
+    await splitAmong(el, 2);
+    await expect.poll(() => inDialog(el, 'input[name="ownReceipt"]')).not.toBeNull();
+    await answerOwnReceipt(el, "no");
+    await type(el, "cardTip", "5");
+    await expect.poll(() => text(inDialog(el, "[data-quiet-pay-amount]"))).toBe(money("65.00"));
+
+    await splitAmong(el, 3);
+
+    await expect.poll(() => asked(api).at(-1)).toMatchObject({ shareOf: 3, addedTip: "5" });
+    await expect.poll(() => text(inDialog(el, "[data-quiet-pay-amount]"))).toBe(money("45.00"));
   });
 });

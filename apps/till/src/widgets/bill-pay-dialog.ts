@@ -474,6 +474,12 @@ export class TillBillPayDialog extends LitElement {
     this.#changedDraft();
   }
 
+  /** A tip belongs to the way to pay it was given on, so it goes only when the way changes. */
+  #chooseWay(way: PayWay): void {
+    if (way !== this.chosenWay) [this.cardTip, this.quietTip] = ["", false];
+    this.chosenWay = way;
+  }
+
   #changedDraft(): void {
     this.#retireSecondCard();
     this.#entry?.changed();
@@ -1381,13 +1387,11 @@ export class TillBillPayDialog extends LitElement {
                   else this.openPartPayment(way);
                   return;
                 }
-                const leaving = way !== this.chosenWay && way !== "whole";
-                this.chosenWay = way;
+                this.#chooseWay(way);
                 this.itemsReview = false;
                 if (way === "items" && this.#itemsOnScreen) void this.#focusButton("wt-top-bar");
                 this.ownReceipt = null;
-                if (leaving) this.#dropTip();
-                else this.#changedDraft();
+                this.#changedDraft();
               },
             )
       }
@@ -1454,12 +1458,11 @@ export class TillBillPayDialog extends LitElement {
   }
 
   #openAmount(): void {
-    this.chosenWay = "contribution";
+    this.#chooseWay("contribution");
     this.typedAmountValue = "";
     this.ownReceipt = false;
     this.amountStep = "amount";
     this.quietTip = false;
-    this.cardTip = "";
     this.payHistory?.enterPayChild("amount");
     this.#entry?.commit((this.#entryBaseline = this.#draft()));
     this.#changedDraft();
@@ -1532,12 +1535,12 @@ export class TillBillPayDialog extends LitElement {
   #startSplit(guests: number): void {
     this.#run.regroup(guests);
     this.people = String(guests - this.#run.paidCount);
-    this.chosenWay = "share";
+    this.#chooseWay("share");
     this.splitShown = null;
     this.shareWays = false;
     this.ownReceipt = null;
     if (this.#shownRefusal?.field === "shareOf") this.#feedback.dismiss("refusal");
-    this.#dropTip();
+    this.#changedDraft();
   }
 
   #splitScreen(): TemplateResult | null {
@@ -2086,8 +2089,7 @@ export class TillBillPayDialog extends LitElement {
               () => {
                 if (way !== this.chosenWay) this.#run.end();
                 if (way === "share" && this.#splitsOnScreen) return this.#openSplit();
-                if (way !== "whole") this.cardTip = "";
-                this.chosenWay = way;
+                this.#chooseWay(way);
               },
               (way === "whole" && this.balance === null) ||
                 (way === "items" && this.itemsBarred !== null),
