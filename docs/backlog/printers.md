@@ -346,8 +346,8 @@ around A4 printing).
 - **Document/printer routing scope (A790).** The owner dropped G4/A947, the recovery-origin
   file, browser journal, prepare/accept and duplicate-print protection on 9 November 2026 at
   20:34. Landed foundations grant no cleanup authority. #5419 deleted `DocumentPrinterForm`
-  (watcher, 2026-12-07 04:07). That left the browser journal (`DocumentDeliveryRecovery`) with no
-  caller, and #5419 deleted it too; the watcher's note did not name it. Keep the Printers tab’s A4-printers
+  (watcher, 2026-12-07 04:07). That left the browser journal (`DocumentDeliveryRecovery`) and three
+  shared types with no caller; #5419 deleted them too (watcher, 2026-12-07 08:20). Keep the Printers tab’s A4-printers
   wording; F2 replacement stays separate work; the print queue's Reprint keeps its own printer choice (A661,
   kept by the watcher 2026-11-24, not asked). See the
   [closeout and implementation receipts](https://github.com/clintongormley/waitron/blob/0baa2c3869d2a4b5e4f7e632c081ad0b8da7a2ec/docs/superpowers/plans/2026-11-13-a790-payment-invoice-printer.md).
