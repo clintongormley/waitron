@@ -226,6 +226,7 @@ it.each(["fresh", "parked"])(
         },
         setMenuCopies: [copy],
         lines: storedLines(),
+        discounts: [],
       })),
       getTabLines: vi.fn(async () => ({
         revision: beforeEdit ? 5 : 6,
