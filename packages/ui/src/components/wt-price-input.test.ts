@@ -546,6 +546,7 @@ test.each([
     const drawn = document.createRange();
     drawn.selectNodeContents(unit);
     const expectSignBesideValue = () => {
+      expect(input.getBoundingClientRect().width).toBeGreaterThanOrEqual(44);
       const gap = drawn.getBoundingClientRect().left - typedTextBox(input).right;
       expect(gap).toBeGreaterThanOrEqual(-0.5);
       expect(gap).toBeLessThanOrEqual(1);

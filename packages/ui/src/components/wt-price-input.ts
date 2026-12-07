@@ -200,25 +200,32 @@ export class WtPriceInput extends WtInput {
         }
       }
 
-      /* The digits set the grid width so the sign can follow the value as it changes. */
+      /* Only the digits size the box, so a wider tap target cannot push the sign away. */
       .amount-box:has(.percent-width) {
         display: grid;
+        min-block-size: var(--wt-field-height);
         max-inline-size: var(--wt-price-field-width);
       }
 
+      .field[data-compact] .amount-box:has(.percent-width) {
+        min-block-size: var(--wt-tap-min);
+      }
+
       .percent-width {
-        grid-area: 1 / 1;
         padding-inline-start: var(--wt-space-3);
       }
 
       .percent .amount-box:has(.percent-width) input.field-control {
-        grid-area: 1 / 1;
-        width: 0;
-        min-width: 100%;
+        position: absolute;
+        inset-block-start: 0;
+        inset-inline-start: 0;
+        inline-size: 100%;
+        block-size: 100%;
         padding-inline-end: 0;
       }
 
       .fixed.percent:has(.percent-width) span.unit {
+        position: relative;
         padding-inline-start: 0;
       }
 
