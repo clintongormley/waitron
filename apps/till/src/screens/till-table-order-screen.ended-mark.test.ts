@@ -1,6 +1,7 @@
 import { afterEach, expect, it, onTestFinished } from "vitest";
 import { page } from "vitest/browser";
-import { currentLocale, setLocale } from "../i18n/t.js";
+import { es } from "../i18n/strings.js";
+import { currentLocale, fill, setLocale } from "../i18n/t.js";
 import { cleanupWidgets } from "../widgets/test-helpers.js";
 import { beer, mount, resized, showView, store } from "./till-table-order-screen.test-helpers.js";
 
@@ -22,8 +23,8 @@ it("keeps the Spanish stopped-station mark on one line beside a short or long na
   const draft = store(el);
   for (const [name, unitPrice] of [
     ["Cod", "19.00"],
-    ["Croquetas de jamón ibérico", "7.80"],
-    ["Pulpo a la gallega con cachelos", "119.00"],
+    ["Iberian ham croquettes", "7.80"],
+    ["Galician octopus with boiled potatoes", "119.00"],
   ])
     draft.addProduct(
       {
@@ -45,7 +46,7 @@ it("keeps the Spanish stopped-station mark on one line beside a short or long na
   const basket = el.shadowRoot!.querySelector("till-basket")!;
   const marks = [...basket.shadowRoot!.querySelectorAll<HTMLElement>("[data-period-ended]")];
   expect(marks.map((mark) => mark.textContent!.replace(/\s+/g, " ").trim())).toEqual(
-    Array(3).fill("⚠ Kitchen: no admite pedidos"),
+    Array(3).fill(`⚠ ${fill(es["last_orders.closed"], { station: "Kitchen" })}`),
   );
   for (const mark of marks) {
     const row = mark.closest<HTMLElement>("[data-draft-row]")!;
