@@ -14,6 +14,7 @@ afterEach(() => render(null, container));
 it.each(["light", "dark"])("draws distinct radio rings in %s", async (theme) => {
   const host = document.createElement("div");
   host.dataset.theme = theme;
+  host.style.color = "var(--wt-color-text-muted)";
   applyTokens(host);
   const root = host.attachShadow({ mode: "open" });
   root.adoptedStyleSheets = [radioChoiceStyles.styleSheet!];
@@ -38,7 +39,8 @@ it.each(["light", "dark"])("draws distinct radio rings in %s", async (theme) => 
     expect(Number.parseFloat(selected.borderTopWidth)).toBeGreaterThan(
       Number.parseFloat(other.borderTopWidth),
     );
-    expect(other).toMatchObject({ borderTopStyle: "solid", backgroundColor: "rgba(0, 0, 0, 0)" });
+    expect(other.borderTopColor).toBe(getComputedStyle(host).color);
+    expect(other.backgroundColor).toBe("rgba(0, 0, 0, 0)");
     expect(Number.parseFloat(other.borderTopWidth)).toBeGreaterThan(0);
 
     await commands.emulateForcedColors("active");
