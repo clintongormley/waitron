@@ -4600,7 +4600,7 @@ export const es: Record<StringKey, string> = {
   "discount.kind_percent": "un porcentaje",
   "discount.kind_amount": "un importe",
   "discount.percent_up_to": "hasta {percent}",
-  "discount.bill_limit": "hasta {amount} por cuenta",
+  "discount.bill_limit": "hasta {amount}\u00a0por\u00a0cuenta",
   "discount.make_free": "Dejar {n} {dish} gratis",
   "discount.make_one_free": "Dejar {dish} gratis",
   "discount.take_off": "Descontar {off} de {n} {dish}",

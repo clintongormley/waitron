@@ -512,6 +512,10 @@ describe("reasonWords", () => {
       `Free · up to ${money("30.00")} a bill`,
     );
     expect(reasonWords({ ...free, maxAmount: "0.00" }, dish)).toBe("Free");
+    setLocale("es");
+    expect(reasonWords({ ...free, maxAmount: "100.00" }, dish)).toBe(
+      `Gratis · hasta ${money("100.00")}\u00a0por\u00a0cuenta`,
+    );
   });
 
   it("speaks Spanish", () => {
