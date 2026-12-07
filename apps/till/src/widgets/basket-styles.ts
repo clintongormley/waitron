@@ -82,8 +82,7 @@ export const basketStyles = [
     :host .order-lines > .entry[data-cancelling] {
       ${openRowBox}
     }
-    :host([counter-ticket]) .order-lines > .entry[data-cancelling],
-    :host .order-lines > .entry.draft-row[data-plain][data-cancelling] {
+    :host([counter-ticket]) .order-lines > .entry[data-cancelling] {
       padding-inline-start: calc(var(--wt-space-3) - ${OPEN_INSET});
     }
 

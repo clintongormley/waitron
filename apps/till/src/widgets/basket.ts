@@ -662,7 +662,6 @@ export class TillBasket extends LitElement {
               gripBox: this.gripBoxes,
               ticked: this.selectingLines?.includes(line) ?? false,
               plain: this.counterTicket,
-              cancelling: this.#cancelling(line),
               disabled: this.#rowBlocked(),
               below:
                 adjustable !== null && listed !== undefined
