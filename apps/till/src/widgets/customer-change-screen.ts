@@ -305,7 +305,6 @@ export class TillCustomerChangeScreen extends LitElement {
             @invoice-details-edit=${(event: Event) => {
               event.stopPropagation();
               this.refusal = this.refusalField = "";
-              this.moveRefused = false;
             }}
           ></till-invoice-details-fields>
           ${

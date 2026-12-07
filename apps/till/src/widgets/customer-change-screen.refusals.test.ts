@@ -88,6 +88,31 @@ describe("Change customer's refusals", () => {
     expect(way()).toContain("Corrective invoice: printed on A4");
   });
 
+  it("keeps the move unpromised, and the refusal standing, when the details are edited to another new customer", async () => {
+    const choice = {
+      default: { medium: "a4" as const, printerId: "office", printerName: "Office" },
+      printers: [{ id: "office", name: "Office", kind: "a4" as const }],
+      emailAvailable: false,
+      emailNeedsReceiptContact: false,
+    };
+    const { screen, api } = await mount(changeView({ delivery: choice }));
+    api.changeCustomer.mockRejectedValue(
+      refused("sale.reissue_not_admitted", { reason: "already_moved" }),
+    );
+    await fill(screen, "taxId", OTHER_TAX_ID);
+    await fill(screen, "legalName", "Other Catering SL");
+    const way = () =>
+      screen.shadowRoot!.querySelector("till-corrective-choice")?.shadowRoot?.textContent ?? "";
+    await press(screen, api);
+    expect(changeLine(screen)).toBe("");
+
+    await fill(screen, "legalName", "Third Catering SL");
+
+    expect(invoiceMessage(screen)).toBe(t("customer_change.already_moved"));
+    expect(changeLine(screen)).toBe("");
+    expect(way()).toBe("");
+  });
+
   it("shows a refused detail under its field, and the bottom asks to fix it", async () => {
     const { screen, api } = await mount();
     api.changeCustomer.mockRejectedValue(
