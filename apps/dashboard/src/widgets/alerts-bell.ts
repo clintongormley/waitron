@@ -64,7 +64,7 @@ export class AlertsBell extends LitElement {
         max-height: 70vh;
         overflow-y: auto;
       }
-      /* The shell's drawer breakpoint (DRAWER_BREAKPOINT in dashboard-app.ts): a media query cannot read a token. */
+      /* The shell's drawer breakpoint (DRAWER_BREAKPOINT in sidebar-fold.ts): a media query cannot read a token. */
       @media (max-width: 48rem) {
         wt-row-actions::part(popup) {
           width: calc(100vw - 2 * var(--wt-space-2));
