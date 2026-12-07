@@ -1210,7 +1210,7 @@ export const en = {
   "printers.add_agent": "Add an agent",
   "printers.agents_intro": "Print agents connect Waitron to your printers.",
   "printers.agents_help":
-    "A print agent sends jobs to printers. The main box and any spare box already have one. Add an agent only if a printer connects to another computer or tablet. USB and Bluetooth printers use the agent on the device they connect to. Any agent can send jobs to a network receipt printer. An office printer uses the agent you chose when you added it.",
+    "A print agent sends print jobs. The main box and any spare box already have one. Add one for a printer connected to another computer or tablet. USB and Bluetooth printers use their device’s agent. Any agent can reach a network receipt printer. An office printer uses the agent you chose.",
   "printers.agent_runs_on": "Runs on",
   "printers.agent_this_box": "This box",
   "printers.agent_spare_box": "The spare box",
@@ -6558,7 +6558,7 @@ export const es: Record<StringKey, string> = {
   "printers.add_agent": "Añadir un agente",
   "printers.agents_intro": "Los agentes de impresión conectan Waitron con tus impresoras.",
   "printers.agents_help":
-    "Un agente de impresión envía trabajos a las impresoras. El servidor principal y el de reserva ya tienen uno. Añade un agente solo si conectas una impresora a otro ordenador o tableta. Las impresoras USB y Bluetooth usan el agente del dispositivo al que están conectadas. Cualquier agente puede enviar trabajos a una impresora de tickets en red. Una impresora de oficina usa el agente que elegiste al añadirla.",
+    "Un agente de impresión envía trabajos de impresión. El servidor principal y el de reserva ya tienen uno. Añade uno si conectas una impresora a otro ordenador o tableta. Las impresoras USB y Bluetooth usan el agente de su dispositivo. Cualquier agente puede usar una impresora de tickets en red. Una impresora de oficina usa el agente que elegiste.",
   "printers.agent_runs_on": "Se ejecuta en",
   "printers.agent_this_box": "Este servidor",
   "printers.agent_spare_box": "El servidor de reserva",

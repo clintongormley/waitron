@@ -205,7 +205,8 @@ The printers, tickets and agents in the frames are invented to show every state.
     - **Bluetooth:** "On", or "Off" with the reported reason, such as "Bluetooth not enabled."
       or "No Bluetooth adapter found." On 6 December at 23:11 CET, the owner chose
       “Say why only (Recommended)” for the Off line. This updates the instruction in p5.
-    - **Last heard from** shows elapsed time and opens the exact date and time on a tap or click.
+    - **Last heard from** uses the shared check-in display: “Now”, minutes or hours today, then
+      “Yesterday” or a date. Tap or click for the exact date and time.
       The owner chose “Switch all, then land (Recommended)” on 7 December 2026 at 08:55 CET,
       as relayed by the watcher in the Lane E `questions.md`. The printer and queue timestamps
       that used the dashboard's recent-minute formatter use the same display.

@@ -180,7 +180,9 @@ export function printAgentColumns(
       label: t("printers.agent_last_heard_from"),
       sortValue: (a) => a.lastSeenAt,
       cell: (a) =>
-        html`<span data-test=${`agent-last-seen-${a.id}`}> ${printerTime(a.lastSeenAt)} </span>`,
+        html`<span data-test=${`agent-last-seen-${a.id}`}>
+          ${printerTime(a.lastSeenAt, { dayOnly: true })}
+        </span>`,
     },
     { key: "actions", label: t("printers.actions"), pinned: "end", cell: actions },
   ];

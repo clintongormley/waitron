@@ -2780,7 +2780,9 @@ export class PrintersScreen extends LitElement {
         }}
       ></wt-input>
       <p>${t("printers.agent_host")}: ${agent.host ?? t("printers.not_reported")}</p>
-      <p>${t("printers.agent_last_heard_from")}: ${printerTime(agent.lastSeenAt)}</p>
+      <p>
+        ${t("printers.agent_last_heard_from")}: ${printerTime(agent.lastSeenAt, { dayOnly: true })}
+      </p>
       <wt-form-actions slot="footer" .error=${bottomMessage(this.#bluetoothRefusal(this.errorKey))}>
         <wt-button
           slot="cancel"
@@ -3657,7 +3659,7 @@ export class PrintersScreen extends LitElement {
     if (seen)
       connection.push({
         label: t("printers.last_seen"),
-        value: printerTime(seen.lastSeenAt),
+        value: printerTime(seen.lastSeenAt, { dayOnly: true }),
         dataTest: "printer-detail-last-seen",
       });
     const paper: SettingsRow[] = [
@@ -3695,7 +3697,7 @@ export class PrintersScreen extends LitElement {
             },
             {
               label: t("printers.last_print"),
-              value: printerTime(p.lastPrintAt),
+              value: printerTime(p.lastPrintAt || null),
               dataTest: "printer-detail-last-print",
             },
           ],
@@ -3801,7 +3803,11 @@ export class PrintersScreen extends LitElement {
       ${t("printers.seen_at")
         .split(/(\{agent\}|\{time\})/)
         .map((part) =>
-          part === "{agent}" ? agentName : part === "{time}" ? printerTime(lastSeenAt) : part,
+          part === "{agent}"
+            ? agentName
+            : part === "{time}"
+              ? printerTime(lastSeenAt, { dayOnly: true })
+              : part,
         )}
     </div>`;
   }

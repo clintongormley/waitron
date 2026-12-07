@@ -1275,7 +1275,9 @@ describe("guided printer calibration", () => {
       const { el } = await mountWidget<PrintersScreen>("dashboard-printers-screen", { api });
       await flush(el);
       expect(text(el, "[data-test=agent-location-a1]")).toBe("Kitchen box");
-      expect(q(el, 'a[target="_blank"]')).toBeNull();
+      expect(
+        q(el, '[data-test="agents-table"]')!.shadowRoot!.querySelector('a[target="_blank"]'),
+      ).toBeNull();
     },
   );
 
@@ -1289,7 +1291,9 @@ describe("guided printer calibration", () => {
     });
     const { el } = await mountWidget<PrintersScreen>("dashboard-printers-screen", { api });
     await flush(el);
-    expect(q(el, 'a[target="_blank"]')).toBeNull();
+    expect(
+      q(el, '[data-test="agents-table"]')!.shadowRoot!.querySelector('a[target="_blank"]'),
+    ).toBeNull();
     expect(q(el, '[data-test="agents-table"]')!.shadowRoot!.textContent).toContain("Kitchen box");
   });
 
@@ -2077,18 +2081,29 @@ describe("printers-screen", () => {
     expect(q(el, "[data-test=job-row-j2]")).toBeTruthy();
   });
 
-  it("renders a relative agent check-in time and Never for a never-seen agent", async () => {
-    pinPrinterDay();
-    const api = stubApi({
-      listAgents: vi.fn().mockResolvedValue(agents.map((agent) => ({ ...agent, active: true }))),
-    });
-    const { el } = await mountWidget<PrintersScreen>("dashboard-printers-screen", { api });
-    await flush(el);
+  it.each([
+    ["2026-08-25T14:30:00.000Z", "25 ago"],
+    ["2026-12-05T12:00:05.000Z", "Ahora"],
+  ])(
+    "shows a check-in at %s as %s and keeps Never for a never-seen agent",
+    async (lastSeenAt, expected) => {
+      pinPrinterDay();
+      const api = stubApi({
+        listAgents: vi.fn().mockResolvedValue([
+          { ...agents[0]!, lastSeenAt },
+          { ...agents[1]!, active: true },
+        ]),
+      });
+      const { el } = await mountWidget<PrintersScreen>("dashboard-printers-screen", { api });
+      await flush(el);
 
-    expect(text(el, "[data-test=agent-name-a1]")).toBe("Kitchen agent");
-    expect(timeWords(q(el, "[data-test=agent-last-seen-a1]"))).toBe("hace 101 días");
-    expect(text(el, "[data-test=agent-last-seen-a2]")).toBe(t("printers.last_seen_never", "es-ES"));
-  });
+      expect(text(el, "[data-test=agent-name-a1]")).toBe("Kitchen agent");
+      expect(timeWords(q(el, "[data-test=agent-last-seen-a1]"))).toBe(expected);
+      expect(text(el, "[data-test=agent-last-seen-a2]")).toBe(
+        t("printers.last_seen_never", "es-ES"),
+      );
+    },
+  );
 
   it("keeps the Print agents introduction short and opens the explanation through Help", async () => {
     setLocale("en-GB");
@@ -2110,7 +2125,7 @@ describe("printers-screen", () => {
     await userEvent.click(help.shadowRoot!.querySelector("button")!);
     await expect.poll(() => help.shadowRoot!.querySelector(":popover-open")).not.toBeNull();
     expect(help.textContent).toContain("The main box and any spare box already have one.");
-    expect(help.textContent).toContain("Any agent can send jobs to a network receipt printer.");
+    expect(help.textContent).toContain("Any agent can reach a network receipt printer.");
     expect(help.shadowRoot!.querySelector("[part=guide]")?.getAttribute("href")).toBe(
       "/help/en/printers#print-agents",
     );
@@ -2169,10 +2184,10 @@ describe("printers-screen", () => {
           .map(timeWords)
           .filter((words) => words !== undefined),
       );
-    expect(times()).toEqual([["0 min ago"], ["0 min ago"], ["0 min ago", "0 min ago"]]);
+    expect(times()).toEqual([["Now"], ["0 min ago"], ["0 min ago", "0 min ago"]]);
     await vi.advanceTimersByTimeAsync(1000);
     await settleTree(el.shadowRoot!);
-    expect(times()).toEqual([["1 min ago"], ["1 min ago"], ["1 min ago", "1 min ago"]]);
+    expect(times()).toEqual([["Yesterday"], ["1 min ago"], ["1 min ago", "1 min ago"]]);
     const jobsRoot = q(el, "[data-test=jobs-table]")!.shadowRoot!;
     expect(jobsRoot.querySelector<HTMLInputElement>("input[data-column=attempts]")?.checked).toBe(
       false,

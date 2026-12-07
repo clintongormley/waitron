@@ -347,6 +347,9 @@ Decided with the owner on 2026-12-02, in words rather than pictures.
    contact 12 min ago"; Spanish "hace 12 min", "Listo hace 12 min", "Marchado hace 12 min". Past an
    hour, "1 h 15 min ago" ("hace 1 h 15 min"), never "75 min". Chosen over the short "Fired 12 min".
 
+**Printers, 2026-12-07.** The Printers page uses the shared time display with the exact date
+and time available on demand. See [the Printers page decisions](2026-12-01-printers-page-design.md#print-agents-p5).
+
 **Floor map exception, 2026-12-04.** The option put to the owner was “Land it, with the short
 ‘9′’ (and ‘75′’ past an hour) kept only in the map's tight spots (Recommended).” The owner answered
 **“Short form on map (Recommended)”** at 12:59. The full localized age stays in the table's accessible

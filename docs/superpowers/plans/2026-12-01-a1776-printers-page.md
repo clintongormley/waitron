@@ -484,9 +484,8 @@ guide.**
   confirmation and the modal's close and focus hooks. Preserve the office limits and the printer’s
   saved paper and connection details.
 - Add queue and agent help through `help-guide.ts` and the two tab views with `mode="help-mode"`.
-  Keep the shared elapsed-time display from PR 4 wherever the screen and preview show past
-  timestamps. The standalone printer alert copy in `i18n/alert-messages.ts` uses the dashboard's
-  `formatRecentMinute`. Give the stuck-jobs
+  Keep the shared time display from PR 4 wherever the screen and preview show past timestamps.
+  Give the stuck-jobs
   alert singular and plural forms and use Delete… on confirmation openers. In both
   `guide/{en,es}/printers.md` files, consolidate the instructions shipped with PRs 1a through 6,
   preserve all anchors and leave the card reader instructions intact. Retire the terminal firmware

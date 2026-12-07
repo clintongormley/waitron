@@ -328,8 +328,11 @@ export function printerListName(row: PrinterTableRow): string {
   return row.kind === "receipt" ? row.printer.name : row.row.name;
 }
 
-export function printerTime(at: string | null): string | TemplateResult {
-  return at === null ? t("printers.last_seen_never") : relativeTime("{time}", at);
+export function printerTime(
+  at: string | null,
+  options?: Parameters<typeof relativeTime>[2],
+): string | TemplateResult {
+  return at === null ? t("printers.last_seen_never") : relativeTime("{time}", at, options);
 }
 
 export function printerReach(
