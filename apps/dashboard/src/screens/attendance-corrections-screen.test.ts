@@ -10,6 +10,7 @@ import type {
 import type { LitElement } from "lit";
 import { cleanupWidgets, mountWidget, streamsOver } from "../widgets/test-helpers.js";
 import { currentLocale, setLocale } from "../i18n/t.js";
+import { codeMessage } from "../i18n/codes.js";
 import "./attendance-corrections-screen.js";
 import { hoursDate } from "../hours-format.js";
 
@@ -1296,4 +1297,44 @@ it("starts one stream with corrections despite failed lookups, hiding self-actio
     m.el.remove();
     liveUpdates.stop();
   }
+});
+
+it("shows why approving finished days was refused, and dates a clock-out after midnight", async () => {
+  const finished = {
+    personId: "former-worker",
+    date: "2026-10-15",
+    digest: "E".repeat(64),
+    times: [
+      { kind: "in", at: "2026-10-15T18:00:00.000Z", offsetMinutes: 120, automatic: false },
+      { kind: "out", at: "2026-10-15T23:30:00.000Z", offsetMinutes: 120, automatic: false },
+    ],
+  };
+  const submitted: unknown[] = [];
+  const request = createRequest({
+    fetchImpl: async (path, init) => {
+      if (path.endsWith("/approve-days")) {
+        submitted.push(JSON.parse(init.body as string));
+        return Response.json({ error: { code: "authorization.not_permitted" } }, { status: 403 });
+      }
+      if (path.endsWith("/lookups")) return Response.json(lookups);
+      if (path.endsWith("/queue")) return Response.json({ items: [], finishedDays: [finished] });
+      throw new Error(`Unexpected ${path}`);
+    },
+  });
+  const { el } = await mountWidget<Screen>("dashboard-attendance-corrections-screen", {
+    request,
+  });
+  const root = el.shadowRoot!;
+  await expect.poll(() => root.querySelector("[data-finished-days]")).not.toBeNull();
+  const section = root.querySelector("[data-finished-days]")!;
+  expect(section.querySelector(".finished-facts strong")?.textContent).toBe("former-worker");
+  const times = [...section.querySelectorAll(".finished-times time")].map((t) => t.textContent);
+  expect(times).toEqual(["20:00", "16 Oct 2026 01:30"]);
+  await click(section, "[data-approve-all]");
+  await expect
+    .poll(() => root.querySelector("[data-action-error]")?.textContent)
+    .toContain(codeMessage("authorization.not_permitted"));
+  expect(submitted).toEqual([
+    { days: [{ personId: "former-worker", date: "2026-10-15", digest: "E".repeat(64) }] },
+  ]);
 });
