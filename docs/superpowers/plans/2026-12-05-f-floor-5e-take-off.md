@@ -1,6 +1,6 @@
 # Lane F · 5e Take off
 
-Staff can take a free single table or joined group off the Floor from its menu or by dragging it to **Take off**. **Put back** under **Taken off** restores its places in that layout. Show one row and one count per group, with Put back as its undo. The 7 December 00:11 watcher clearance keeps the map fit and gives the full-screen list a seat count, with no take-off time. Turn, the undo notice (including Take off), the tinted layout banner and the refusal’s booking-move action follow separately. [Pass 1, 5e](2026-11-26-till-handheld-redesign-pass-1.md) · [Approved redesign, §§9.6 and 14.3](../specs/2026-11-26-till-handheld-redesign-design.md) · [Decision 12](../specs/2026-12-01-till-floor-plan-fit-swipe-design.md#12-a-joined-group-behaves-as-one-table-owner)
+Staff can take a free single table or joined group off the Floor from its menu or by dragging it to **Take off**. **Put back** under **Taken off** restores its places in that layout. The list shows one row per group with its seat count and take-off time. Turn, the undo notice (including Take off), the tinted layout banner and the refusal’s booking-move action follow separately. [Pass 1, 5e](2026-11-26-till-handheld-redesign-pass-1.md) · [Approved redesign, §§9.6 and 14.3](../specs/2026-11-26-till-handheld-redesign-design.md) · [Decision 12](../specs/2026-12-01-till-floor-plan-fit-swipe-design.md#12-a-joined-group-behaves-as-one-table-owner)
 
 ## Server
 
@@ -16,3 +16,24 @@ Staff can take a free single table or joined group off the Floor from its menu o
 - Show a booked take-off in the shared error banner without moving the map. The Taken off list names the room and uses the row height and surface from drawing ab. The watcher’s 7 December 00:32 decision assigns **Move the booking** to 5g in the pass-1 plan.
 
 Allow 170–250 added product lines and 210–310 added test lines, including the reset cases. Run focused files, keep the Floor screen and map within their caps, and update the EN/ES table-service guides and Till backlog. Use two Claude run-it reviews. Check EN/ES, themes and 390 px/wide before Lane P and the owner. Open within three hours of build, when the Floor PR slot is free.
+
+## 7 December owner changes on #5413
+
+The owner chose “Match the pink strip, then land (Recommended)” at 09:04, recorded in Lane F’s `questions.md`. The watcher’s relay specifies the take-off time first and the shared pink booking refusal from #5386 after it lands. Staff see when they took each table or group off and still have **Put back** in the same row. The booking refusal keeps its existing reason.
+
+### Current design
+
+- Taken off uses frame `ab` panel 2 and §§9.6 and 14.3 of the till redesign approved on 26 November. The 7 December 09:04 answer restores the drawn “4 seats · taken off at 19:40”, replacing the watcher’s earlier seat-count-only clearance. The surrounding Tables navigation follows the 1 December floor-menu design and the 7 December Tables/Mesas wording.
+- The booking refusal uses frame `cf` panel 4 of §7.17, approved on 27 November and applied to this refusal by the owner on 7 December. Use the same `wt-banner` panel as #5386.
+
+### Pieces used
+
+- Keep `wt-dialog`, `wt-full-screen-panel`, `wt-top-bar` and `wt-button` in `apps/till/src/widgets/floor-zone-menu.ts`. Extend its current Taken off row and muted detail text. Its labelled group swatch and separate Put back button already match `ab`. The shared `wt-menu-row` pattern opens a step, while this row contains a separate action. The component and pattern lookup was `rg -n 'List rows|wt-(menu-row|dialog|full-screen-panel|top-bar)' DESIGN.md docs/developers/shared-pieces.md`.
+- Keep `countText` from `apps/till/src/i18n/t.ts` for seats and use `formatClockTime` from `packages/shared/src/date-time.ts` for the venue’s two-digit 24-hour time. Reuse the pink refusal panel from `packages/ui/src/danger-panel.ts` when it is on main, via the existing floor refusal site in `till-floor-map-panel.ts`.
+
+### Build and checks
+
+- Start red in `apps/server/src/floor-today-api.test.ts`. With the fixed server clock and a named venue zone, check that the group read shows the same local minute for both members, Put back clears it, and the next take-off shows the new minute. Extend the existing deferred reset cases to check that the time follows the take-off when the table stays off and clears when the table comes back.
+- Add one nullable `takenOffTime` field to the existing `dining_tables` row and the table state read in `working-order-table-state.ts` and `apps/till/src/api/floor-api.ts`. In `floor-today-edits.ts`, use the write’s existing `now` and `venueTimeZoneIn` to store the shared formatter’s venue-local `HH:mm` once for the group. The field only serves the current layout’s display. Keep the existing take-off flags and pending-reset decision. Clear the minute on Put back, Back and hide. In `floor-today-store.ts`, preserve it from the live row only where the reset already preserves the take-off. Own the field through `packages/db/src/floor-today-columns.ts`, `schema/dining-tables.ts`, the same quiet change-feed group in `classification.ts` and the same export omission in `configuration-transfer.ts`. Rebuild the core baseline and declare the preproduction venue reset at the top of the PR.
+- Start red in `apps/till/src/widgets/floor-zone-menu.test.ts` for the visible joined row with a fixed minute in English and Spanish. Extend the same row for the case where the table has no seat count. Keep the current row details when the time is absent. Update `apps/till/src/i18n/strings.ts` and both table-service guides. After #5386 lands, use its panel and keep the existing booking-reason assertion in `till-floor-screen.sheet.test.ts`.
+- Allow roughly 55 product lines and 45 test lines, plus the generated baseline. Run the focused Server, Till and DB cases, core schema guards and untouched fiscal guards from `conventions-data.md`. Rebase onto #5386, capture the row and refusal in both themes and languages at 390 px and wide widths, then send Lane P the comparison. Record the design changes in the PR and wait for the owner’s updated pictures decision before landing.
