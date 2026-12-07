@@ -48,6 +48,7 @@ import {
 import { navMatches, destinationMatches, type NavSearchDestination } from "./nav-search.js";
 import { accountMenu, accountMenuStyles } from "./account-menu.js";
 import { sidebarHeadingStyles } from "./sidebar-heading-styles.js";
+import { DRAWER_BREAKPOINT, FOLDED_BY_DEFAULT, readStoredFold, storeFold } from "./sidebar-fold.js";
 import { collectSearchDestinations, validSearchDestinationPath } from "./nav-destinations.js";
 import { departmentReceiptSearchDestinations } from "./department-receipt-setting-search.js";
 import "@waitron/ui/src/components/wt-button.js";
@@ -228,35 +229,11 @@ const REPORT_SCREENS = new Set([
 /** The `& {}` keeps the `CoreScreen` literal autocomplete while admitting any module id. */
 type ScreenId = CoreScreen | (string & {});
 
-/** Repeated as a literal in this file's CSS and in widgets/alerts-bell.ts, since a media query
- * cannot read a custom property, and in FOLDED_BY_DEFAULT below. */
-const DRAWER_BREAKPOINT = "(max-width: 48rem)";
-
-/** A tablet-width window, whose sidebar opens folded while no choice is stored. */
-const FOLDED_BY_DEFAULT = "(48rem < width <= 64rem)";
-const SIDEBAR_FOLDED_KEY = "waitron-dashboard-sidebar-folded";
 /** When this tab last reloaded because its box no longer runs the venue. Such a box serves its own
  * page at every dashboard address, so a reload that comes back to the dashboard within the window
  * means something else serves these files, and reloading again would loop. */
 const BOX_REPLACED_RELOAD_KEY = "waitron-box-replaced-reload";
 const BOX_REPLACED_RELOAD_WINDOW_MS = 60_000;
-
-function readStoredFold(): boolean | undefined {
-  try {
-    const stored = window.localStorage.getItem(SIDEBAR_FOLDED_KEY);
-    return stored === "true" ? true : stored === "false" ? false : undefined;
-  } catch {
-    return undefined;
-  }
-}
-
-function storeFold(folded: boolean): void {
-  try {
-    window.localStorage.setItem(SIDEBAR_FOLDED_KEY, String(folded));
-  } catch {
-    // Remembering the choice is a convenience; the sidebar works without it.
-  }
-}
 
 type AccessRule = {
   requiresPermission?: string;

@@ -9,7 +9,7 @@ import {
 import { visuallyHiddenStyles } from "@waitron/ui";
 
 /** Measured against the screen's own width, not the window's: the same number as the dashboard's
- * narrow width, `DRAWER_BREAKPOINT` in `dashboard-app.ts`. */
+ * narrow width, `DRAWER_BREAKPOINT` in `sidebar-fold.ts`. */
 const PHONE_WIDTH_REM = 48;
 
 /** Whether its host, the screen itself, is 48 rem wide or less. While it is, the host carries
