@@ -405,7 +405,8 @@ export class TillEquipmentDialog extends LitElement {
 
   /** `item` names what a tap chose. */
   #change(change: EquipmentChange, item?: string): void {
-    if (typeof this.nfcMessage === "object") this.nfcMessage = null;
+    if (this.nfcMessage === "equipment.scan_not_available" || typeof this.nfcMessage === "object")
+      this.nfcMessage = null;
     this.#tapped = item === undefined ? null : { change, item };
     this.#emit<EquipmentChange>("equipment-change", change);
   }

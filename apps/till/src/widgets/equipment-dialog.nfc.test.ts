@@ -5,6 +5,7 @@ import type { WtCombobox } from "@waitron/ui";
 import { TillApi } from "../api/client.js";
 import type { EquipmentChange } from "../api/device-session-api.js";
 import { setLocale, t } from "../i18n/t.js";
+import { codeMessage } from "../i18n/codes.js";
 import { es } from "../i18n/strings.js";
 import { cleanupWidgets, mountWidget } from "./test-helpers.js";
 import {
@@ -95,6 +96,21 @@ describe("equipment dialog NFC", () => {
     expect(page.getByText(t("equipment.scan_not_available"), { exact: true }).all()).toHaveLength(
       1,
     );
+  });
+  it("shows a newer held-hardware refusal after an unavailable NFC label", async () => {
+    installNfc();
+    const el = await mount();
+    (await reader()).read(code("printer", "c45f83b1-3333-4333-8333-333333333333"));
+    const refusal = page.getByRole("alert");
+    await expect.element(refusal).toHaveTextContent(t("equipment.scan_not_available"));
+    await chooseOption(
+      el.shadowRoot!.querySelector<WtCombobox>('wt-combobox[name="receiptPrinterId"]')!,
+      PRINTER_ID,
+    );
+    el.error = { code: "device.equipment_held" };
+    await expect
+      .poll(() => refusal.element().textContent?.trim(), { timeout: 1_000 })
+      .toBe(codeMessage("device.equipment_held"));
   });
   it("a printer offered only for receipts cannot fill an armed payment-slip row", async () => {
     installNfc();
