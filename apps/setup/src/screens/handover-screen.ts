@@ -482,10 +482,8 @@ export class SetupHandoverScreen extends LitElement {
       else void this.#autofill();
     });
     let response: unknown;
-    let challenge: { options: unknown; origin?: string } | undefined;
     try {
-      challenge = await this.api.switchPasskeyChallenge();
-      const { options } = challenge;
+      const { options } = await this.api.switchPasskeyChallenge();
       if (!current()) return;
       this.#autofillWaiting = true;
       response = await requestPasskeyAssertion(options, "autofill");
