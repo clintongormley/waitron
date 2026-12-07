@@ -6402,7 +6402,7 @@ describe("Delete", () => {
   it("words the menu and the dialog in English and Spanish", async () => {
     const before = currentLocale();
     try {
-      for (const [locale, del, heading, ends, irreversible, cancel] of [
+      for (const [locale, del, heading, ends, kept, cancel] of [
         [
           "en",
           "Delete",
@@ -6430,7 +6430,7 @@ describe("Delete", () => {
           heading,
         );
         expect(root.querySelector('[data-group="ends"] h3')!.textContent!.trim()).toBe(ends);
-        expect(root.querySelector("[data-note]")!.textContent!.trim()).toBe(irreversible);
+        expect(root.querySelector("[data-note]")!.textContent!.trim()).toBe(kept);
         expect(root.querySelector("[data-test=delete-cancel]")!.textContent!.trim()).toBe(cancel);
         expect(confirmOf(el).textContent!.trim()).toBe(del);
         cleanupWidgets();

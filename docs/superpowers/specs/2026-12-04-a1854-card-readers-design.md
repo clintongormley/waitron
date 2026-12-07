@@ -195,6 +195,8 @@ record the design as it stood before that choice.
   kept-history line becomes normal weight for every caller (A1851 Part 4 asks the same for Devices).
   Footer: Cancel, solid red Delete. After a successful delete a toast "{name} deleted" shows for a
   few seconds.
+  _2026-12-07 (A1930): the dialog draws its irreversible sentence bold for every caller again; the
+  kept-history line is now the plain `note`, key `payments.delete_kept`._
 - **Delete refused during a payment (r7; F14).** Title "{name} is taking a payment". Body: "It's in
   the middle of a payment on {device}, so it can't be deleted yet." then "Finish or cancel that
   payment on {device}, then press Try again." Footer: Cancel left, teal **Try again** right, which

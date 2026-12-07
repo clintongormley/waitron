@@ -229,7 +229,7 @@ test("a delete summary can introduce linked refusals and end with the irreversib
       sentence: "First setting.",
       paragraphs: ["Second setting."],
       ends: [],
-      irreversible: "This cannot be undone.",
+      irreversible: "This can't be undone.",
     }),
   };
   await settle(el);
@@ -241,7 +241,7 @@ test("a delete summary can introduce linked refusals and end with the irreversib
     "Why it can't be deleted Choose another station in Settings.",
     "First setting.",
     "Second setting.",
-    "This cannot be undone.",
+    "This can't be undone.",
   ]);
 });
 
@@ -904,7 +904,6 @@ test.each([false, true])(
   },
 );
 
-/** Asserts a plain note paragraph sits before a bold irreversible paragraph. */
 function expectPlainNoteThenBoldIrreversible(el: WtDeleteDialog, note: string, last: string) {
   const root = el.shadowRoot!;
   const noteLine = root.querySelector<HTMLElement>("[data-note]")!;
@@ -934,11 +933,11 @@ test("a summary copy draws its plain note before its bold irreversible sentence"
       sentence: "First setting.",
       ends: [],
       note: "Removed when you save.",
-      irreversible: "This cannot be undone.",
+      irreversible: "This can't be undone.",
     }),
   };
   await settle(el);
-  expectPlainNoteThenBoldIrreversible(el, "Removed when you save.", "This cannot be undone.");
+  expectPlainNoteThenBoldIrreversible(el, "Removed when you save.", "This can't be undone.");
 });
 
 test.each([undefined, ""])("a note of %j draws no note paragraph", async (note) => {

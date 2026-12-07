@@ -133,6 +133,7 @@ here in words, so the build does not depend on the pictures.
 
 **c6, the refused delete** (Other, the only cancel reason that asks for a note).
 - **Title:** "Delete “Other”".
+  _2026-12-07 (A1930): the refused window keeps the ready question, "Delete Other?"; the key `adjustments.delete_blocked.title` is gone._
 - **The refusal:** in a bordered box, the bold line "This reason cannot be deleted yet", then "The
   venue keeps at least one cancel reason that asks for a note, and this is the only one. Turn on
   Note required for another cancel reason first, then delete this one."

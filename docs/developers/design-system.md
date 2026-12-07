@@ -2140,7 +2140,7 @@ The dialog draws `irreversible` in bold, so give it only the "can't be undone" s
 closing line, such as what is kept or what happens on Save, goes in `note`, drawn in normal weight
 just before it. The bold sentence reads exactly "This can't be undone." ("Esta acción no se puede
 deshacer.", "Aquesta acció no es pot desfer.", Valencian "Esta acció no es pot desfer.").
-A delete window titles itself with the question naming the record, "Delete <name>?" ("¿Eliminar
+A Delete window for a named record titles itself with the question naming it, "Delete <name>?" ("¿Eliminar
 <name>?", "Vols eliminar <name>?"); a `DeleteDialogCopy` that does so sets `nameInHeading`, which
 stops the dialog drawing the name again under the title (a summary copy never draws that line). The
 image library's photo question, "Delete this photo?" with its thumbnail and usage line, is the one
