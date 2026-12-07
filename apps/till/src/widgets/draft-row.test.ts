@@ -378,7 +378,7 @@ describe("a new dish's compact row", () => {
     ["the Counter's basket", false],
     ["a Counter round's basket", true],
   ])(
-    "boxes the row the Cancel sheet is open for at one place, a menu ended or not, its name inside the border where it was, in %s",
+    "boxes the row the Cancel sheet is open for 8 px in from both its edges, a menu ended or not, its name and controls inside the border, in %s",
     async (_case, round) => {
       const ended = { menuId: "lunch", periodName: "Lunch" };
       const { el } = await rows(
@@ -392,46 +392,132 @@ describe("a new dish's compact row", () => {
             workingOrderLineId: "ended",
           },
         ],
-        { counterTicket: true, counterRound: round },
+        {
+          counterTicket: true,
+          counterRound: round,
+          storedLines: {
+            orderId: "draft",
+            revision: 0,
+            lines: [
+              { ...burgerLine("plain", 1), name: "Hake", productId: "hake" },
+              { ...burgerLine("ended", 2), name: "Hake", productId: "hake" },
+            ],
+          },
+        },
       );
-      el.style.width = "400px";
-      await new Promise((resolve) => requestAnimationFrame(resolve));
       const entries = [...el.shadowRoot!.querySelectorAll<HTMLElement>(".order-lines > .entry")];
       expect(entries.map((entry) => entry.classList.contains("period-ended-entry"))).toEqual([
         false,
         true,
       ]);
-      const nameStart = (entry: HTMLElement) =>
-        entry.querySelector(".product-name")!.getBoundingClientRect().left -
-        el.getBoundingClientRect().left;
-      const unboxed = entries.map(nameStart);
-      const boxes: { start: number; borderEnd: number; name: number }[] = [];
-      for (const [i, id] of ["plain", "ended"].entries()) {
-        el.cancellingLineId = id;
+      const px = (token: string) => {
+        const probe = document.createElement("div");
+        probe.style.width = `var(${token})`;
+        el.shadowRoot!.append(probe);
+        const width = probe.getBoundingClientRect().width;
+        probe.remove();
+        return width;
+      };
+      const margin = px("--wt-space-2");
+      const inside = px("--wt-space-3");
+      const ring = px("--wt-space-1");
+      const controls = round
+        ? ".line-total, [data-line-detail], .remove, .remove-gap"
+        : ".line-total, [data-line-detail], .remove, .remove-gap, .line-cancel, .line-actions wt-button";
+      const place = (entry: HTMLElement) => {
+        const left = el.getBoundingClientRect().left;
+        const ends = [...entry.querySelectorAll(controls)].map(
+          (control) => control.getBoundingClientRect().right - left,
+        );
+        return {
+          name: entry.querySelector(".product-name")!.getBoundingClientRect().left - left,
+          ends,
+        };
+      };
+      const cancelOffered = (entry: HTMLElement) => entry.querySelector(".line-cancel") !== null;
+      expect(entries.map(cancelOffered), "Cancel offered").toEqual(
+        round ? [false, false] : [true, true],
+      );
+      for (const width of [340, 360, 400, 560]) {
+        el.cancellingLineId = undefined;
+        el.style.width = `${width}px`;
         await el.updateComplete;
-        const entry = entries[i]!;
-        expect(entry.hasAttribute("data-cancelling")).toBe(true);
-        const row = getComputedStyle(entry);
-        const box = getComputedStyle(entry, "::before");
-        const start =
-          entry.getBoundingClientRect().left -
-          el.getBoundingClientRect().left +
-          parseFloat(row.borderLeftWidth) +
-          parseFloat(box.left) +
-          parseFloat(box.marginLeft);
-        boxes.push({
-          start,
-          borderEnd: start + parseFloat(box.borderLeftWidth),
-          name: nameStart(entry),
-        });
+        await new Promise((resolve) => requestAnimationFrame(resolve));
+        const unboxed = entries.map(place);
+        const boxes: {
+          rowStart: number;
+          start: number;
+          inner: number;
+          innerEnd: number;
+          end: number;
+          rowEnd: number;
+          name: number;
+          ends: number[];
+        }[] = [];
+        for (const [i, id] of ["plain", "ended"].entries()) {
+          el.cancellingLineId = id;
+          await el.updateComplete;
+          await new Promise((resolve) => requestAnimationFrame(resolve));
+          const entry = entries[i]!;
+          expect(entry.hasAttribute("data-cancelling")).toBe(true);
+          const other = 1 - i;
+          expect(place(entries[other]!), `${width}px, row ${other} beside a boxed row`).toEqual(
+            unboxed[other],
+          );
+          const rect = entry.getBoundingClientRect();
+          const left = el.getBoundingClientRect().left;
+          const lines = el.shadowRoot!.querySelector<HTMLElement>(".order-lines")!;
+          const grid = lines.getBoundingClientRect();
+          const gridStyle = getComputedStyle(lines);
+          const row = getComputedStyle(entry);
+          const box = getComputedStyle(entry, "::before");
+          expect(box.boxShadow, `${width}px, row ${i}'s amber edge`).toBe(
+            i === 1
+              ? `${tokenColour(el.shadowRoot!, "--wt-color-warning")} ${ring}px 0px 0px 0px inset`
+              : "none",
+          );
+          const start =
+            rect.left -
+            left +
+            parseFloat(row.borderLeftWidth) +
+            parseFloat(box.left) +
+            parseFloat(box.marginLeft);
+          const end =
+            rect.right -
+            left -
+            parseFloat(row.borderRightWidth) -
+            parseFloat(box.right) -
+            parseFloat(box.marginRight);
+          boxes.push({
+            rowStart:
+              grid.left -
+              left +
+              parseFloat(gridStyle.borderLeftWidth) +
+              parseFloat(gridStyle.paddingLeft),
+            start,
+            inner: start + parseFloat(box.borderLeftWidth),
+            innerEnd: end - parseFloat(box.borderRightWidth),
+            end,
+            rowEnd:
+              grid.right -
+              left -
+              parseFloat(gridStyle.borderRightWidth) -
+              parseFloat(gridStyle.paddingRight),
+            ...place(entry),
+          });
+        }
+        const where = `${width}px ${JSON.stringify(boxes)}`;
+        expect(boxes[1]!.rowStart, where).toBe(boxes[0]!.rowStart);
+        expect(boxes[1]!.start, where).toBe(boxes[0]!.start);
+        for (const box of boxes) {
+          expect(box.start - box.rowStart, where).toBeCloseTo(margin, 1);
+          expect(box.rowEnd - box.end, where).toBeCloseTo(margin, 1);
+          expect(Math.abs(box.name - box.inner - inside), where).toBeLessThanOrEqual(0.5);
+          expect(box.ends.length, where).toBeGreaterThan(0);
+          for (const end of box.ends)
+            expect(box.innerEnd - end, where).toBeGreaterThanOrEqual(ring);
+        }
       }
-      const where = JSON.stringify(boxes);
-      expect(
-        boxes.map(({ name }) => name),
-        where,
-      ).toEqual(unboxed);
-      expect(boxes[1]!.start, where).toBe(boxes[0]!.start);
-      for (const { borderEnd, name } of boxes) expect(name, where).toBeGreaterThan(borderEnd);
     },
   );
 

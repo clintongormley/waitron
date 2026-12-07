@@ -8,8 +8,12 @@ import { draftRowStyles, notOfferedBadgeStyles } from "./draft-row.js";
 import { lineExtrasEditorStyles } from "./line-extras-editor.js";
 import { nutritionIconStyles } from "./nutrition-icons.js";
 import { priceWasStyles } from "./price-was.js";
-import { OPEN_BORDER, openRowBox } from "./row-text.js";
+import { OPEN_BORDER, OPEN_INSET, openRowBox } from "./row-text.js";
 import { setMenuTagStyles } from "./set-menu-presentation.js";
+
+/** How far a boxed row's content moves in from the row's end: past the box's margin and border,
+ * with room for a control's focus ring. */
+const BOXED_END = css`calc(${OPEN_INSET} + var(--wt-space-1))`;
 
 export const basketStyles = [
   baseStyles,
@@ -88,12 +92,22 @@ export const basketStyles = [
     }
 
     /* The row the Cancel sheet is open for, boxed as an opened row is so two identical dishes are
-       told apart. The box is drawn behind the row, not as its margin and border, which would widen
-       the basket's end column for every row. */
+       told apart. The box is drawn behind the row, not as its margin and border, and the row's
+       content is moved in from its end by position rather than padding: either would widen the
+       basket's end columns for every row. */
     :host .order-lines > .entry[data-cancelling] {
       position: relative;
       isolation: isolate;
       padding-block: calc(var(--wt-space-1) + ${OPEN_BORDER});
+    }
+    :host .order-lines > .entry[data-cancelling] > * {
+      position: relative;
+      inset-inline-end: ${BOXED_END};
+    }
+    /* Plus the shift above, which moves the name back toward the start too. */
+    :host([counter-ticket]) .order-lines > .entry[data-cancelling],
+    :host([counter-ticket]) .order-lines > .entry.period-ended-entry[data-cancelling] {
+      padding-inline-start: calc(${OPEN_INSET} + var(--wt-space-3) + ${BOXED_END});
     }
     :host .order-lines > .entry[data-cancelling]::before {
       content: "";
@@ -101,14 +115,13 @@ export const basketStyles = [
       inset: 0;
       z-index: -1;
       ${openRowBox}
-      /* In a basket 360 px or wider the row's controls end a column gap before its end, so the box
-         runs to the row's end to keep them, and their focus rings, inside its border. */
-      margin-inline-end: 0;
     }
-    /* Measured from the amber edge's outer side, so the box keeps every row's place clear of the
-       name and the edge stays outside it. */
+    /* A menu-ended row's amber edge is drawn inside the box, as an opened row's is. */
+    :host .order-lines > .entry.period-ended-entry[data-cancelling] {
+      border-inline-start-width: 0;
+    }
     :host .order-lines > .entry.period-ended-entry[data-cancelling]::before {
-      inset-inline-start: calc(-1 * var(--wt-space-1));
+      box-shadow: inset var(--wt-space-1) 0 0 var(--wt-color-warning);
     }
 
     .entry-end {
