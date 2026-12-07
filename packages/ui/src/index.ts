@@ -342,12 +342,6 @@ export {
   type RetainedDocumentOperation,
   type RecoveredDocumentOperation,
 } from "./document-delivery-recovery.js";
-export {
-  DocumentPrinterForm,
-  type DocumentDeliveryApi,
-  type InvoiceChoiceApi,
-  type DocumentPrinterState,
-} from "./document-printer-form.js";
 
 export { ChangeObserver } from "./change-observer.js";
 

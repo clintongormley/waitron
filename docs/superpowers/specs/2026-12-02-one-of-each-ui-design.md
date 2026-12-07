@@ -27,7 +27,8 @@ list, not a complete one.
    `save-file.ts`, `nameFields`/`optionalTextFields`, `product-media.ts`) is out of their reach, so
    they build their own.
 2. **Some shared pieces still need product users.** The workbench shows `wt-step-sheet` and
-   `wt-dish-facts`. `DocumentPrinterForm` awaits its first product caller. The till now uses
+   `wt-dish-facts`. `DocumentPrinterForm` awaits its first product caller (2026-12-07: deleted
+   in #5419, which had no use for it). The till now uses
    `wt-selecting-header`. Inside `wt-data-table`, the `tableMessage` helper renders empty and
    no-match rows.
 3. **Nobody finds the shared pieces.** Their description is the Primitives part of a 5,700-line
