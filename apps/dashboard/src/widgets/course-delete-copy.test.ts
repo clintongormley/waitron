@@ -6,7 +6,7 @@ afterEach(() => setLocale(before));
 it.each([
   [
     "en-GB",
-    "Delete course",
+    "Delete Mains?",
     "This can't be undone.",
     "3 products will go to the kitchen as soon as they're ordered.",
     "1 product will go to the kitchen as soon as it's ordered.",
@@ -15,7 +15,7 @@ it.each([
   ],
   [
     "es-ES",
-    "Eliminar orden de plato",
+    "¿Eliminar Mains?",
     "Esta acción no se puede deshacer.",
     "3 productos irán a cocina en cuanto se pidan.",
     "1 producto irá a cocina en cuanto se pida.",
@@ -26,7 +26,8 @@ it.each([
   "shows concise permanent deletion copy in %s",
   (locale, heading, irreversible, products, oneProduct, confirm, cancel) => {
     setLocale(locale!);
-    const copy = courseDeleteCopy();
+    const copy = courseDeleteCopy("Mains");
+    expect(copy.nameInHeading).toBe(true);
     expect([
       copy.heading,
       copy.irreversible,
@@ -43,6 +44,14 @@ it.each([
   ["es-ES", "1 línea de un menú pierde este orden de plato."],
 ])("explains removed set-menu course choices in %s", (locale, line) => {
   setLocale(locale);
-  const copy = courseDeleteCopy();
+  const copy = courseDeleteCopy("Mains");
   expect(copy.item({ key: "course_set_menu_lines", count: 1, targets: [] })).toBe(line);
+});
+
+it.each([
+  ["ca-ES", "Vols eliminar Mains?"],
+  ["ca-ES-valencia", "Vols eliminar Mains?"],
+])("asks the question naming the course in %s", (locale, heading) => {
+  setLocale(locale);
+  expect(courseDeleteCopy("Mains").heading).toBe(heading);
 });
