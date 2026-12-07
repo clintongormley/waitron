@@ -11818,7 +11818,7 @@ export class TillApp extends LitElement {
     });
   }
 
-  #endOperatorSession(): void {
+  #endOperatorSession(signingOut = false): void {
     this.#kitchenEntryCounts.close();
     this.floorAllZones = false;
     this.shadowRoot?.querySelector<TillProblemReport>("till-problem-report")?.close();
@@ -11841,7 +11841,7 @@ export class TillApp extends LitElement {
     this.#partylessScope = undefined;
     this.#basketScope = undefined;
     this.#syncBasketDraft();
-    this.#navigation.retireFoundDocument();
+    this.#navigation.retireFoundDocument(signingOut);
     navigationGuardFor(window)?.reset();
     this.#releaseEditDeadEnds();
     this.editDeadEnds = null;
@@ -14156,7 +14156,7 @@ export class TillApp extends LitElement {
     this.#preLoginChoice = undefined;
     this.permissions = [];
     this.#orderVisit++;
-    this.#endOperatorSession();
+    this.#endOperatorSession(true);
     // `screen = "lock"` resets neither the drill nor the tab.
     this.drill = undefined;
     this.#tableOpener.endTableOpening();

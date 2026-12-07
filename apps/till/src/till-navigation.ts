@@ -11,12 +11,13 @@ import { isTillDestination, tillPath, type TillDestination } from "./navigation.
 import {
   beforeDuplicateSteps,
   replacementRetiredParent,
-  documentParentAddress,
+  clearDocumentParentAfterBack,
   foundDocumentChanges,
   foundDocumentKey,
   foundDocumentRefund,
   historyStepAt,
   noFoundDocument,
+  retireDocumentStep,
   retiredStepTarget,
   type HistoryStep,
   type Position,
@@ -794,8 +795,7 @@ export class TillNavigation {
     const approvedPayTraversal = this.#approvedPayTraversal;
     this.#approvedPayTraversal = undefined;
     if (!this.screen.inShell()) return;
-    if (this.#skipRetiredStep(from, position)) return;
-    if (this.#restoreFoundDocument(from, position)) return;
+    if (this.#skipRetiredStep(from, position) || this.#restoreFoundDocument(from, position)) return;
     const phase = this.read("till-payment");
     const pay = this.#livePay;
     const dialog = this.host.renderRoot.querySelector("till-bill-pay-dialog");
@@ -941,15 +941,15 @@ export class TillNavigation {
     return this.#step()?.foundDocument === true && this.back();
   }
 
-  retireFoundDocument(): boolean {
+  retireFoundDocument(signingOut = false): boolean {
     if (this.read(foundDocumentKey) === null) return false;
-    const step = this.#step();
-    if (step) {
-      step.retiredParent = step.parent;
-      delete step.foundDocument;
-    }
-    if (this.host.isConnected) this.#writeStep(noFoundDocument, true, undefined, true);
-    else history.replaceState(history.state, "", documentParentAddress(location.href));
+    if (signingOut && this.backFromFoundDocument())
+      clearDocumentParentAfterBack(this.screen.activeTab, (changes) =>
+        this.writeUrl(changes, true),
+      );
+    retireDocumentStep(this.#step(), this.host.isConnected, () =>
+      this.#writeStep(noFoundDocument, true, undefined, true),
+    );
     return true;
   }
 

@@ -24866,6 +24866,18 @@ describe("A737 Find a bill page", () => {
         expect(pageOf(el)).toBe(view);
         history.back();
         await expect.poll(() => pageOf(el)).toBeNull();
+      } else {
+        await expect.poll(() => lock(el)).not.toBeNull();
+        emit(lock(el)!, "logged-in", { personId: "p2", displayName: "Bea", permissions: [] });
+        await expect.poll(() => shell(el)).not.toBeNull();
+        const popped = new Promise((resolve) =>
+          window.addEventListener("popstate", resolve, { once: true }),
+        );
+        history.back();
+        await popped;
+        await flush(el);
+        expect(location.pathname).toBe("/pos/tabs/counter");
+        expect(pageOf(el)).toBeNull();
       }
     },
   );

@@ -23,10 +23,33 @@ export function foundDocumentRefund(host: LitElement) {
   );
 }
 
-export function documentParentAddress(href: string): URL {
-  const url = new URL(href);
-  url.pathname = url.pathname.replace(/\/document\/[^/]+$/, "");
-  return url;
+export function retireDocumentStep(
+  step: HistoryStep | undefined,
+  connected: boolean,
+  clearAddress: () => void,
+): void {
+  if (step) {
+    step.retiredParent = step.parent;
+    delete step.foundDocument;
+  }
+  if (connected) clearAddress();
+  else {
+    const url = new URL(location.href);
+    url.pathname = url.pathname.replace(/\/document\/[^/]+$/, "");
+    history.replaceState(history.state, "", url);
+  }
+}
+
+export function clearDocumentParentAfterBack(
+  activeTab: () => string | undefined,
+  replace: (changes: Record<string, string | null>) => void,
+): void {
+  // Locking is synchronous. When Back reaches the list underneath, replace it with the signed-out address.
+  window.addEventListener(
+    "popstate",
+    () => replace({ "till-tab": activeTab() ?? null, "till-view": null, "till-zone": null }),
+    { once: true },
+  );
 }
 
 export function beforeDuplicateSteps(
