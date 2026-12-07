@@ -15,9 +15,7 @@ export function isSharedDisplay(formFactor: FormFactor): boolean {
   return formFactor === "kds";
 }
 
-/** The actions a shared display can be given: every other one needs a named person signed in.
- * Taking is for a kitchen display's pass-screen Fire and its station screen's Move to station;
- * handing over is for its pass screen. */
+/** Every other profile action needs a named person signed in. */
 const SHARED_DISPLAY_ACTIONS: readonly ProfileAction[] = [
   "prepare-orders",
   "take-orders",

@@ -7205,14 +7205,14 @@ it.each([
   },
 );
 
-it.each([false, true])("direct Kitchen mount requires act-as-kds (%s)", async (allowed) => {
+it("direct Kitchen mounts the configured station and omits the sign-in header", async () => {
   const board = { stations: [] };
   const getDeviceStationScreen = vi.fn().mockResolvedValue(board);
   const { el } = await mountApp({
     getTill: vi.fn().mockResolvedValue({
       ...till,
       formFactor: "kds",
-      capabilities: allowed ? ["act-as-kds"] : [],
+      capabilities: [],
     }),
     getDeviceIdentity: vi.fn().mockResolvedValue({
       deviceId: "fixed-kds",
@@ -7227,7 +7227,7 @@ it.each([false, true])("direct Kitchen mount requires act-as-kds (%s)", async (a
   const fixedShell = el.shadowRoot!.querySelector("till-shell")!;
   expect(fixedShell).not.toBeNull();
   expect(fixedShell.shadowRoot!.querySelector("header")).toBeNull();
-  expect(el.shadowRoot!.querySelector("till-station-screen") !== null).toBe(allowed);
+  expect(el.shadowRoot!.querySelector("till-station-screen")).not.toBeNull();
   expect(el.shadowRoot!.querySelector("till-kitchen-screen-notice")).toBeNull();
   expect(el.shadowRoot!.querySelectorAll("till-lock-screen")).toHaveLength(0);
   expect(getDeviceStationScreen).toHaveBeenCalledTimes(1);

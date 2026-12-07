@@ -452,14 +452,8 @@ describe("A773 pass screen: app", () => {
     expect(counts).toHaveBeenCalledTimes(5);
   });
 
-  it("a kitchen display without act-as-kds mounts no pass or station screen", async () => {
-    const { el } = await mountDisplay("pass", ["run-the-pass"]);
-    expect(passScreen(el)).toBeNull();
-    expect(el.shadowRoot!.querySelector("till-station-screen")).toBeNull();
-  });
-
-  it("a kitchen display with act-as-kds and a pass choice mounts the pass, whose Fire releases through the device route", async () => {
-    const { el, api } = await mountDisplay("pass", ["act-as-kds", "run-the-pass"]);
+  it("a kitchen display mounts its configured Pass without act-as-kds and Fire releases through the device route", async () => {
+    const { el, api } = await mountDisplay("pass", ["prepare-orders", "run-the-pass"]);
     const screen = passScreen(el);
     expect(screen).not.toBeNull();
     expect(screen!.monitor).toBe(false);
