@@ -312,27 +312,27 @@ describe("a table's sent dish cancels in a step sheet", () => {
     const el = await tableWithSentWine({
       listAdjustmentReasons: vi.fn().mockResolvedValue(reasons),
     });
-    const top = async () => {
-      await new Promise((resolve) => requestAnimationFrame(resolve));
-      await new Promise((resolve) => requestAnimationFrame(resolve));
-      return stepSheet(el).shadowRoot!.querySelector(".sheet")!.getBoundingClientRect().top;
-    };
+    const top = () =>
+      stepSheet(el).shadowRoot!.querySelector(".sheet")!.getBoundingClientRect().top;
+    const rowTop = () =>
+      panelOf(el).shadowRoot!.querySelector("li[data-open]")!.getBoundingClientRect().top;
     await openCancelSheet(el);
-    const first = await top();
+    await expect.poll(() => top() - rowTop()).toBeCloseTo(0, 0);
+    const first = top();
     await tapInSheet(el, '[data-answer="cancel.started_charge"]');
     await expect
       .poll(() => cancelSheet(el)!.shadowRoot!.querySelectorAll("[data-reason]").length)
       .toBe(5);
-    expect(await top()).toBeLessThan(first);
+    await expect.poll(top).toBeLessThan(first);
     await userEvent.click(stepSheet(el).shadowRoot!.querySelector<HTMLElement>("[part='back']")!);
-    await flush(el);
-    await top();
+    await expect
+      .poll(() => cancelSheet(el)!.shadowRoot!.querySelector("[data-answer]"))
+      .not.toBeNull();
     await userEvent.keyboard("{Escape}");
-    await flush(el);
-    expect(cancelSheet(el)).toBeNull();
+    await expect.poll(() => cancelSheet(el)).toBeNull();
 
     await openCancelSheet(el);
-    expect(await top()).toBeCloseTo(first, 0);
+    await expect.poll(top).toBeCloseTo(first, 0);
   });
 
   it("gives the dish's ⋮ sheet the order's Pay and Send to stay above", async () => {

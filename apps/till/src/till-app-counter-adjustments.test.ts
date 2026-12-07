@@ -2736,28 +2736,28 @@ describe("till-app: comping a stored counter order", () => {
         });
         const top = (panel: WtStepSheet) =>
           panel.shadowRoot!.querySelector(".sheet")!.getBoundingClientRect().top;
-        await frames();
+        const rowTop = () => croquetasRow(el).getBoundingClientRect().top;
+        await expect.poll(() => top(step) - rowTop()).toBeCloseTo(0, 0);
         const first = top(step);
-        expect(first).toBeCloseTo(croquetasRow(el).getBoundingClientRect().top, 0);
         await userEvent.click(
           sheet.shadowRoot!.querySelector<HTMLElement>('[data-answer="cancel.started_charge"]')!,
         );
         await expect.poll(() => sheet.shadowRoot!.querySelectorAll("[data-reason]").length).toBe(5);
-        await frames();
-        expect(top(step)).toBeLessThan(first);
-        await userEvent.click(step.shadowRoot!.querySelector<HTMLElement>("[part='back']")!);
-        await frames();
+        await expect.poll(() => top(step)).toBeLessThan(first);
+        const back = () => step.shadowRoot!.querySelector<HTMLElement>("[part='back']");
+        await expect.poll(back).not.toBeNull();
+        await userEvent.click(back()!);
+        await expect.poll(() => sheet.shadowRoot!.querySelector("[data-answer]")).not.toBeNull();
         await userEvent.keyboard("{Escape}");
-        await flush(el);
-        expect(cancelSheet(el)).toBeNull();
+        await expect.poll(() => cancelSheet(el)).toBeNull();
 
         await press(el, inBasket(el, '[data-cancel-line="0"]')!);
+        await expect.poll(() => cancelSheet(el)).not.toBeNull();
         const again = cancelSheet(el)!;
         await again.updateComplete;
         const reopened = again.shadowRoot!.querySelector<WtStepSheet>("wt-step-sheet")!;
         await reopened.updateComplete;
-        await frames();
-        expect(top(reopened)).toBeCloseTo(first, 0);
+        await expect.poll(() => top(reopened)).toBeCloseTo(first, 0);
       } finally {
         await page.viewport(1280, 900);
       }
