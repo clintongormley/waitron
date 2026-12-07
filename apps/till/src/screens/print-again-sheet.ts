@@ -174,7 +174,6 @@ export const printAgainSheetStyles = css`
     display: flex;
     flex-direction: column;
     color: var(--wt-color-text);
-    --wt-form-actions-surface: var(--wt-color-surface);
   }
 
   .print-again-content h2 {
@@ -226,7 +225,7 @@ export const printAgainSheetStyles = css`
   }
 
   /* Print sits var(--wt-space-3) under the fields: the row's own top padding and line make up the
-     rest. A refusal starts right under the row's line. */
+     rest. */
   .print-again-content wt-form-actions {
     margin-block-start: calc(var(--wt-space-3) - var(--wt-space-2) - 1px);
   }

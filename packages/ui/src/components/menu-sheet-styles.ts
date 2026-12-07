@@ -44,6 +44,7 @@ export const sheetSurfaceStyles = css`
   overflow: hidden;
   border: 0;
   background: var(--wt-color-surface);
+  --wt-form-actions-surface: var(--wt-color-surface);
   ${sheetTopStyles}
 `;
 
