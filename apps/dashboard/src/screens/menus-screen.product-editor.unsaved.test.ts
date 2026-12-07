@@ -117,7 +117,7 @@ it("links Edit and the photo to the product over this Structure tab", async () =
   expect(photo.draggable).toBe(false);
 });
 
-it("links a product staged for the first time to its Products editor", async () => {
+it.each(["edit", "photo"])("links staged variants to Products from %s", async (opener) => {
   const salad = { ...menuProduct, id: "p-salad", name: "Salad", variants: [menuProductVariant] };
   const menu = await openMenu({
     listLibraryProducts: async () => [menuProduct, salad],
@@ -146,14 +146,17 @@ it("links a product staged for the first time to its Products editor", async () 
   await expect.element(photo).toHaveAttribute("href", "/products/product/p-salad?field=image");
   expect(edit.element().getAttribute("draggable")).toBe("false");
   expect(photo.element().getAttribute("draggable")).toBe("false");
-  await userEvent.click(edit);
+  const fromPhoto = opener === "photo";
+  await userEvent.click(fromPhoto ? photo : edit);
   await expect.poll(() => menu.editor()?.open && menu.editor()?.value?.id).toBe(salad.id);
   const variants = menu.editor()!.shadowRoot!.querySelector("dashboard-variant-table")!;
   await variants.updateComplete;
   const actions = variants.shadowRoot!.querySelector("wt-row-actions")!;
   actions.show();
   expect(actions.querySelector('[data-test="edit-0"]')?.getAttribute("href")).toBe(
-    "/products/product/p-salad/edit-variant/half",
+    fromPhoto
+      ? "/products/product/p-salad/edit-variant/half?field=image"
+      : "/products/product/p-salad/edit-variant/half",
   );
   expect(actions.querySelector('[data-test="open-0"]')?.getAttribute("href")).toBe(
     "/products/product/half",

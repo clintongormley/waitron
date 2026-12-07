@@ -249,8 +249,9 @@ offers **Open**, **Edit** and **Delete** (**Remove** for a variant not yet saved
 in the table, including the Available switch, are saved when you save the product.
 
 **Open** takes you to the variant's own page, where it can have its own VAT when taken away, allergens and the other
-product details. Ctrl-click or Cmd-click **Open** to see that page in another tab. In the same tab,
-use the browser's Back button to return to the product editor you opened from the list.
+product details. Ctrl-click or Cmd-click **Open** to see that page in another tab. If you opened the
+product editor from the list or from **Structure** in the same tab, the browser's Back button
+returns you to that editor.
 Its main category and its unit are always its product's: the page shows both
 as plain text. The unit sits beside the price, such as "per kg", or "Each" when the product has none. If one form of a product
 needs a different unit, make it a product of its own. Apart from the names, each detail you leave

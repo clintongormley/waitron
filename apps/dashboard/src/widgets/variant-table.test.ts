@@ -630,20 +630,24 @@ it("offers the full variant link to the browser and handles plain Open in place"
   expect(link?.getAttribute("href")).toBe(href);
   expect(link?.draggable).toBe(false);
   expect(link?.querySelector("wt-icon")?.getAttribute("name")).toBe("menu-open");
+  const gesture = { bubbles: true, composed: true, cancelable: true };
   for (const event of [
-    new MouseEvent("click", { ctrlKey: true, cancelable: true }),
-    new MouseEvent("click", { metaKey: true, cancelable: true }),
-    new MouseEvent("auxclick", { button: 1, cancelable: true }),
+    new MouseEvent("click", { ...gesture, ctrlKey: true }),
+    new MouseEvent("click", { ...gesture, metaKey: true }),
+    new MouseEvent("auxclick", { ...gesture, button: 1 }),
   ]) {
-    link!.addEventListener(
-      event.type,
-      (click) => {
-        expect(click.defaultPrevented).toBe(false);
-        click.preventDefault();
-      },
-      { once: true },
-    );
-    link!.dispatchEvent(event);
+    const observed = vi.fn((click: Event) => {
+      const offeredToBrowser = !click.defaultPrevented;
+      click.preventDefault();
+      return offeredToBrowser;
+    });
+    document.addEventListener(event.type, observed, { once: true });
+    try {
+      link!.dispatchEvent(event);
+      expect(observed).toHaveReturnedWith(true);
+    } finally {
+      document.removeEventListener(event.type, observed);
+    }
   }
   expect(opened).not.toHaveBeenCalled();
   await click(el, "open-0");

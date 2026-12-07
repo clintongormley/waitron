@@ -271,8 +271,9 @@ producto.
 
 **Abrir** te lleva a la página propia de la variante, donde puede tener su propio IVA para llevar, sus alérgenos y
 los demás datos del producto. Pulsa Ctrl o Cmd al hacer clic en **Abrir** para ver esa página en otra
-pestaña. En la misma pestaña, usa el botón Atrás del navegador para volver al editor de producto
-que abriste desde la lista. Su categoría principal y su unidad son siempre las de su producto: la
+pestaña. Si abriste el editor de producto desde la lista o desde **Estructura** en la misma pestaña,
+el botón Atrás del navegador te devuelve a ese editor. Su categoría principal y su unidad son
+siempre las de su producto: la
 página muestra como texto la ruta de categoría del producto y su unidad, que aparece junto al precio, por ejemplo "por kg", o "Unidad" cuando el producto no tiene ninguna. Si
 una forma de un producto necesita otra unidad, conviértela en un producto propio. Salvo los nombres,
 cada dato que dejas en blanco ahí muestra en gris el valor del producto como pista o, si el producto no
