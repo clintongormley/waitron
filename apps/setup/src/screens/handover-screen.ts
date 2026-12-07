@@ -1024,12 +1024,7 @@ export class SetupHandoverScreen extends LitElement {
     if (code === "password.throttled") return "handover.emergency.throttled";
     if (code === "node.operation_page_required") return "handover.emergency.connection";
     if (code === "authorization.not_permitted") return "handover.emergency.permission";
-    if (code === "handover.source_still_answering")
-      return this.#switching
-        ? "handover.emergency.source_answered_try"
-        : this.#declared && !this.copyPreview
-          ? "handover.emergency.source_answered_sign_in"
-          : "handover.emergency.source_answered";
+    if (code === "handover.source_still_answering") return "handover.emergency.source_answered";
     if (code === "handover.controlled_unresolved") return "handover.emergency.controlled";
     if (code === "handover.copy_predates_destination") return "handover.emergency.backup_too_old";
     if (code === "restore.archive_resource_limit") return "shell.restore.archive_resource_limit";
