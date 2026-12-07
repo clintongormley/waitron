@@ -367,6 +367,8 @@ export function refusalStep(
       };
     case "sale.total_exceeds_simplified_limit":
       return { step: valueStep, message: t("adjust.over_simplified_limit") };
+    case "management.request_invalid":
+      return { step: null, message: codeMessage("server.internal") };
     default:
       return { step: null, message: codeMessage(code) };
   }

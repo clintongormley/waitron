@@ -721,6 +721,18 @@ describe("refusalStep", () => {
     });
     expect(at("made.up").message).toBe("Request unsuccessful, please try again.");
   });
+
+  it("words a refused request as a failure with no known cause, in English and Spanish", () => {
+    expect(at("management.request_invalid")).toEqual({
+      step: null,
+      message: "Request unsuccessful, please try again.",
+    });
+    setLocale("es");
+    expect(at("management.request_invalid").message).toBe(codeMessage("server.internal"));
+    expect(at("management.request_invalid").message).not.toBe(
+      codeMessage("management.request_invalid"),
+    );
+  });
 });
 
 describe("factLines", () => {

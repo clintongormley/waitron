@@ -609,6 +609,12 @@ it.each([
     codeMessage("adjustment.quantity_invalid"),
   ],
   ["something.unknown", "Complaint", "how-much", "Request unsuccessful, please try again."],
+  [
+    "management.request_invalid",
+    "Complaint",
+    "how-much",
+    "Request unsuccessful, please try again.",
+  ],
 ] as const)(
   "the refusal %s lands on its step as the sheet's alert",
   async (code, picked, step, words) => {
