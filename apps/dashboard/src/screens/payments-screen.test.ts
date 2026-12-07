@@ -3378,7 +3378,10 @@ describe("the card readers on a phone", () => {
     const table = el.shadowRoot!.querySelector("wt-data-table")!;
     const input = tableSearchInput(table.shadowRoot!);
     expect(
-      table.shadowRoot!.querySelector("wt-input.table-search")!.label.toLocaleLowerCase(),
+      table
+        .shadowRoot!.querySelector("wt-input.table-search")
+        ?.getAttribute("label")
+        ?.toLocaleLowerCase(),
     ).toContain(t("nav.payments").toLocaleLowerCase());
     const text = document.createElement("canvas").getContext("2d")!;
     const style = getComputedStyle(input);
