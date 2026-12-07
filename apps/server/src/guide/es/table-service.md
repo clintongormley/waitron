@@ -1616,10 +1616,10 @@ volver a la cuenta o a la lista de pagos que está debajo. Cierra la lista o vue
 para regresar a la cuenta o al pedido de mostrador.
 Elige otro pago si el cliente te lo pide. Si ya se ha emitido el ticket o la factura, puedes devolver
 hasta el importe pagado de más y necesitas autorización para la devolución. Antes de que se emita,
-si introduces un importe mayor, elige un motivo y confirma con autorización. Abre **Ver pagos** en la cuenta o en el
-pedido de mostrador para consultar los justificantes de devoluciones anteriores. Si abres la ventana
-de devolución de la cuenta desde **Ver pagos**, usa el botón o el gesto Atrás del navegador para
-volver a la lista.
+si introduces un importe mayor, elige un motivo y confirma con autorización. Abre **Ver pagos** en
+la cuenta o en el pedido de mostrador para consultar los justificantes de devoluciones anteriores.
+Si abres la ventana de devolución de la cuenta desde **Ver pagos**, usa el botón o el gesto Atrás
+del navegador para volver a la lista.
 Usa el botón o el gesto Atrás del navegador para volver de **Devolver** a **Cobrar**.
 Si un cambio rechazado en la cuenta abre **Devolver** sobre **Cobrar**, Atrás, **Cancelar** o Esc
 te devuelve a **Cobrar**. Vuelve atrás otra vez para regresar a la cuenta.

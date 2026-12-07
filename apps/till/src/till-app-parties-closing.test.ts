@@ -2982,7 +2982,7 @@ describe("till-app: Finish table confirms paid unserved dishes", () => {
       const balance = balanceOf({
         status: "placed",
         ...(dayClosed && { dayClosed: true }),
-        saleId: "day-close-sale",
+        saleId: "issued-sale",
         total: "14.00",
         received: "16.00",
         outstanding: "-2.00",

@@ -9100,7 +9100,9 @@ describe("till-app: giving back a bill payment", () => {
     const order = await openTable(el);
     emit(order, "refund-excess", { excess: "50.00" });
     await flush(el);
-    await chooseRefundReason(el, "Charged twice");
+    expect(text(inRefund(el, "[data-refund-reason]"))).toContain(t("bill_pay.overpaid"));
+    inRefund(el, "[data-refund-continue]")!.click();
+    await flush(el);
     expect(refundDialog(el)!.pinFreeUpTo).toBeNull();
     inRefund(el, "[data-refund-terminal-done]")!.click();
     await flush(el);
