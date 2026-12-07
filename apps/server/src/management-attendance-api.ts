@@ -232,7 +232,9 @@ export function mountManagementAttendanceApi(
         await withTransaction(deps.db, async (tx) => {
           await authorize(tx, token);
           noQuery(c);
-          return readAttendanceManagerQueue(tx);
+          return readAttendanceManagerQueue(tx, {
+            paidBreakPolicy: (await deps.exporter?.paidBreakPolicy?.(tx)) ?? null,
+          });
         }),
       );
     }),

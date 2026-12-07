@@ -456,6 +456,28 @@ it("a finished day that gained a request since the list was read is refused and 
   await expect.poll(() => m.view.textContent).toContain(item.reason);
 });
 
+it("a finished day the queue reads with totals shows its worked total and break", async () => {
+  const m = await mount({
+    items: [],
+    finishedDays: [
+      {
+        personId: "worker",
+        date: "2026-10-14",
+        digest: "A".repeat(64),
+        workedMinutes: 450,
+        breakMinutes: 30,
+        times: [
+          { kind: "in", at: "2026-10-14T08:00:00.000Z", offsetMinutes: 120, automatic: false },
+          { kind: "out", at: "2026-10-14T16:00:00.000Z", offsetMinutes: 120, automatic: false },
+        ],
+      },
+    ],
+  });
+  const row = () => m.view.querySelector("[data-finished-days] li");
+  await expect.poll(() => row()?.querySelector("[data-worked]")?.textContent).toContain("7 h 30");
+  expect(row()!.textContent).toContain("Break 30 min");
+});
+
 it("a finished day the queue still lists as finished opens its editor despite a proposal waiting for the worker", async () => {
   const finished: FinishedAttendanceDay = {
     personId: "worker",
