@@ -2683,6 +2683,7 @@ describe("till-app: comping a stored counter order", () => {
       Object.assign(listed.lines[0]!, {
         quantity: "250.000",
         countsWholePortions: false,
+        unitName: { en: "ml" },
         unitPriceGross: "0.02",
       });
       const order = heldOrder(4);
@@ -2699,7 +2700,7 @@ describe("till-app: comping a stored counter order", () => {
       });
       expect(sheet.shadowRoot!.querySelector("wt-count-row")).toBeNull();
       expect(sheet.shadowRoot!.querySelector("[data-whole-quantity]")?.textContent).toContain(
-        "250",
+        "250 ml",
       );
     });
 

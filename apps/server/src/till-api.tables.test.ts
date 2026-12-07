@@ -494,7 +494,7 @@ describe("table + tab routes", () => {
           staffName: "Millilitre",
           staffAbbreviation: "ml",
           name: {},
-          abbreviation: {},
+          abbreviation: { es: "ml" },
           precision: 0,
           measure: true,
         },
@@ -524,15 +524,36 @@ describe("table + tab routes", () => {
         ])
       ).status,
     ).toBe(200);
-    await withTransaction(suite.db, (tx) => updateUnit(tx, unitId, { measure: false }, "es-ES"));
+    await withTransaction(suite.db, (tx) =>
+      updateUnit(tx, unitId, { measure: false, abbreviation: { es: "mL" } }, "es-ES"),
+    );
 
     const response = await request(`/api/working-orders/${tabId}/lines`);
     expect(response.status).toBe(200);
     const { lines } = await response.json();
     expect(lines).toMatchObject([
-      { quantity: "250.000", unitPrecision: 0, countsWholePortions: false },
+      {
+        quantity: "250.000",
+        unitPrecision: 0,
+        countsWholePortions: false,
+        unitName: { es: "ml" },
+      },
       { quantity: "1.000", unitPrecision: 0, countsWholePortions: true },
     ]);
+
+    const orderResponse = await request(`/api/parties/${partyId}/current-orders`);
+    expect(orderResponse.status).toBe(200);
+    const { groups, ungrouped } = await orderResponse.json();
+    expect([
+      ...groups.flatMap((group: { rows: unknown[] }) => group.rows),
+      ...ungrouped,
+    ]).toContainEqual(
+      expect.objectContaining({
+        quantity: "250.000",
+        countsWholePortions: false,
+        unitName: { es: "ml" },
+      }),
+    );
   });
 
   it("the tab-lines read carries no venue switch", async () => {

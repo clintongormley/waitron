@@ -99,6 +99,8 @@ export interface CurrentOrderRow {
   /** Decimal places the line's unit takes. */
   unitPrecision: number | null;
   countsWholePortions?: boolean;
+  /** The recorded unit abbreviation for a measured dish. */
+  unitName?: Record<string, string>;
   servedQuantity: string;
   servedAt: string | null;
   released: boolean;
@@ -458,8 +460,10 @@ export interface TabLine {
   priceQuantity?: string;
   /** Decimal places the recorded unit takes. A measure can take zero. */
   unitPrecision?: number | null;
-  /** Whether the dish was sold in counted portions. */
+  /** Whether the dish was sold in counted portions. Extras carry false. */
   countsWholePortions?: boolean;
+  /** The recorded unit abbreviation for a measured dish. */
+  unitName?: Record<string, string>;
   unitPriceGross: string;
   /** The unit price the line had before a comp or a discount changed it; absent on a line no
    * adjustment has touched. */

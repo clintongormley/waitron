@@ -55,6 +55,7 @@ export interface CancellingItem {
   amounts?: CancelAmounts;
   name: string;
   wholeLine: boolean;
+  unitName?: Record<string, string>;
   session: number;
   visit: number;
   api: TillApi;

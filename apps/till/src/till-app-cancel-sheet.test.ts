@@ -163,7 +163,9 @@ describe("a table's sent dish cancels in a step sheet", () => {
       getCancellation,
       cancelItem,
       getTabLines: vi.fn().mockResolvedValue({
-        lines: [{ ...sentWine, quantity: "250.000", countsWholePortions: false }],
+        lines: [
+          { ...sentWine, quantity: "250.000", countsWholePortions: false, unitName: { en: "ml" } },
+        ],
         revision: 1,
       }),
       readCurrentOrders: vi.fn().mockResolvedValue({
@@ -174,7 +176,7 @@ describe("a table's sent dish cancels in a step sheet", () => {
     await openCancelSheet(el);
     const root = cancelSheet(el)!.shadowRoot!;
     expect(root.querySelector("wt-count-row")).toBeNull();
-    expect(root.querySelector("[data-whole-quantity]")?.textContent).toContain("200");
+    expect(root.querySelector("[data-whole-quantity]")?.textContent).toContain("200 ml");
     await tapInSheet(el, '[data-answer="cancel.started_charge"]');
     await tapInSheet(el, "[data-no-reason]");
     await expect

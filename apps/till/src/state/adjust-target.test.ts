@@ -114,6 +114,14 @@ describe("lineAdjustTarget", () => {
     expect(lineAdjustTarget(bottles, [bottles], "Bottles")).toMatchObject({ unitTotal: "9.00" });
   });
 
+  it("keeps a counted extra whole without a weight-or-measure hint", () => {
+    const pizza = line({});
+    const extra = { ...olives, quantity: "2.000", countsWholePortions: false };
+    const target = lineAdjustTarget(extra, [pizza, extra], "Olives");
+    expect(target).toMatchObject({ extra: true, unitTotal: null });
+    expect(target).not.toHaveProperty("weighed");
+  });
+
   // Fails if an extra of a dish the kitchen has is not marked, so the dialog cannot say the kitchen
   // is told.
   it("marks an extra of a fired dish as one the kitchen is told about", () => {

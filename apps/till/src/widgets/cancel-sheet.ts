@@ -77,6 +77,7 @@ export class TillCancelSheet extends LitElement {
    * line. */
   @property({ attribute: false }) lineIds: string[] | undefined = undefined;
   @property({ type: Boolean }) wholeLine = false;
+  @property({ attribute: false }) unitName?: Record<string, string>;
   @property({ attribute: false }) consent: CancellationRead | null = null;
   @property({ type: Boolean }) refundAvailable = false;
   @property({ type: Boolean }) refundAtTill = false;
@@ -257,7 +258,7 @@ export class TillCancelSheet extends LitElement {
   #quantityLine(remaining: string) {
     if (this.wholeLine)
       return html`<p data-sheet-message data-whole-quantity>
-        ${t("adjust.quantity")}: ${quantityText(remaining)}
+        ${t("adjust.quantity")}: ${quantityText(remaining, this.unitName)}
       </p>`;
     if (Number(remaining) <= 1) return nothing;
     return html`<wt-count-row

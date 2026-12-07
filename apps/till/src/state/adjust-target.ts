@@ -50,7 +50,6 @@ export function isStarted(line: TabLine): boolean {
   return line.state === "preparing" || line.state === "ready";
 }
 
-/** Such a line can be cancelled, or split, one unit at a time; a weighed line cannot. */
 export function hasWholePortions(
   line: Pick<TabLine, "unitPrecision" | "countsWholePortions">,
 ): boolean {

@@ -433,8 +433,10 @@ export interface TabLine {
   priceQuantity: string;
   /** Decimal places the recorded unit takes. A measure can take zero. */
   unitPrecision: number | null;
-  /** Whether the dish was sold in counted portions. */
+  /** Whether the dish was sold in counted portions. Extras carry false. */
   countsWholePortions: boolean;
+  /** The recorded unit abbreviation for a measured dish. */
+  unitName?: Record<string, string>;
   unitPriceGross: string;
   /** The unit price the line had before a comp or a discount changed it; absent on a line no
    * adjustment has touched. */
@@ -512,6 +514,7 @@ export async function readBillLines(
       priceQuantity: workingOrderLines.priceQuantity,
       unitPrecision: workingOrderLines.unitPrecision,
       countsWholePortions: workingOrderLines.countAsPortions,
+      unitName: workingOrderLines.unitName,
       unitPriceGross: workingOrderLines.unitPriceGross,
       listUnitPriceGross: workingOrderLines.listUnitPriceGross,
       servedAt: workingOrderLines.servedAt,
@@ -604,6 +607,9 @@ export async function readBillLines(
       priceQuantity: thousandthsToDecimal(row.priceQuantity),
       unitPrecision: row.unitPrecision,
       countsWholePortions: row.countsWholePortions,
+      ...(row.parentLineId === null && !row.countsWholePortions && row.unitName !== null
+        ? { unitName: row.unitName }
+        : {}),
       unitPriceGross: centsToDecimal(row.unitPriceGross),
       ...(row.listUnitPriceGross === null
         ? {}

@@ -452,10 +452,9 @@ export async function planAdjustment(
       nominal = sumDecimals(family.map((row) => listValue(row, row.quantity - left.get(row.id)!)));
       before = reduction;
     } else {
-      // A measured line's pieces can round to a different total than the original line.
-      const measured =
-        (target.unitPrecision ?? 0) > 0 ||
-        (target.parentLineId === null && !target.countAsPortions);
+      // Splitting a measured line can change its rounded total. Exact splits are refused too
+      // (docs/backlog/till.md, Decisions and deliberate limits).
+      const measured = (target.unitPrecision ?? 0) > 0 || !target.countAsPortions;
       if (partial && measured) {
         throw new AppError("adjustment.weighed_partial", {
           workingOrderId: orderId,
