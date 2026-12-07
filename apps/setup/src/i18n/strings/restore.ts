@@ -113,7 +113,7 @@ export const restoreEn = {
   "cloud_restore.selection.stale": "The copy choice is out of date.",
   "cloud_restore.selection.fixed": "The copy choice is fixed for this recovery request.",
   "cloud_restore.selection.approve_again":
-    "The Waitron Cloud sign-in that approved this request has ended.",
+    "The Waitron Cloud sign-in that approved this request no longer authorises it.",
   "cloud_restore.later_changes": "Later changes will not be in this restored venue.",
   "cloud_restore.acknowledge":
     "I confirm the old box and surviving peers are stopped, and I accept losing changes after this snapshot.",
@@ -306,7 +306,7 @@ export const restoreEs: Record<keyof typeof restoreEn, string> = {
   "cloud_restore.selection.fixed":
     "La elección de la copia está fijada para esta solicitud de recuperación.",
   "cloud_restore.selection.approve_again":
-    "Ha terminado la sesión de Waitron Cloud que aprobó esta solicitud.",
+    "La sesión de Waitron Cloud que aprobó esta solicitud ya no la autoriza.",
   "cloud_restore.later_changes": "Los cambios posteriores no estarán en este local restaurado.",
   "cloud_restore.acknowledge":
     "Confirmo que el servidor anterior y los demás servidores que queden están detenidos, y acepto perder los cambios posteriores a esta instantánea.",
@@ -501,7 +501,7 @@ export const restoreCa: Record<keyof typeof restoreEn, string> = {
   "cloud_restore.selection.fixed":
     "La tria de la còpia ha quedat fixada per a aquesta sol·licitud de recuperació.",
   "cloud_restore.selection.approve_again":
-    "Ha acabat la sessió de Waitron Cloud que va aprovar aquesta sol·licitud.",
+    "La sessió de Waitron Cloud que va aprovar aquesta sol·licitud ja no l’autoritza.",
   "cloud_restore.later_changes": "El local restaurat no inclourà els canvis posteriors.",
   "cloud_restore.acknowledge":
     "Confirmo que el servidor antic i la resta de servidors estan aturats i accepto perdre els canvis posteriors a la instantània.",
@@ -624,7 +624,7 @@ export const restoreValencia = {
   "cloud_restore.selection.fixed":
     "La tria de la còpia ha quedat fixada per a esta sol·licitud de recuperació.",
   "cloud_restore.selection.approve_again":
-    "Ha acabat la sessió de Waitron Cloud que va aprovar esta sol·licitud.",
+    "La sessió de Waitron Cloud que va aprovar esta sol·licitud ja no l’autoritza.",
   "cloud_restore.acknowledge":
     "Confirme que el servidor antic i la resta de servidors estan parats i accepte perdre els canvis posteriors a la instantània.",
   "cloud_restore.acknowledge_missing":

@@ -1356,7 +1356,7 @@ describe("setup-app", () => {
     await flush(el);
     expect(first?.checked).toBe(true);
     expect(await bottomOf(await screenHost(el, "cloud-restore"))).toBe(
-      "The Waitron Cloud sign-in that approved this request has ended.",
+      "The Waitron Cloud sign-in that approved this request no longer authorises it.",
     );
     expect(root.querySelector("setup-recovery-copy")).toBe(copy);
     second!.click();
