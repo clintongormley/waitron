@@ -597,10 +597,7 @@ export class WtStepSheet extends LitElement {
   /** Pads the end of `scroller`, which can then scroll at least `by` further; the room only grows
    * while the sheet is shown. */
   #makeRoom(scroller: HTMLElement, by: number): void {
-    const short = Math.ceil(
-      by - (scroller.scrollHeight - scroller.clientHeight - scroller.scrollTop),
-    );
-    if (short <= 0) return;
+    if (scroller.scrollHeight - scroller.clientHeight - scroller.scrollTop >= by) return;
     if (this.#room?.scroller !== scroller) {
       this.#giveRoomBack();
       this.#room = {
@@ -610,7 +607,9 @@ export class WtStepSheet extends LitElement {
         added: 0,
       };
     }
-    this.#room.added += short;
+    // Padding first fills any space below content that fits, so it grows from the content's end.
+    const short = scroller.clientHeight + scroller.scrollTop + by - contentEnd(scroller);
+    this.#room.added += Math.ceil(short);
     scroller.style.paddingBlockEnd = `${this.#room.base + this.#room.added}px`;
   }
 
@@ -837,6 +836,19 @@ function scrollerOf(element: Element): HTMLElement | null {
     short ??= at as HTMLElement;
   }
   return short;
+}
+
+/** How far `scroller`'s content and end padding reach, read while its own height is held at none,
+ * so space below content that fits it does not count. */
+function contentEnd(scroller: HTMLElement): number {
+  const { style } = scroller;
+  const held = ["min-height", "max-height"].map(
+    (name) => [name, style.getPropertyValue(name), style.getPropertyPriority(name)] as const,
+  );
+  for (const [name] of held) style.setProperty(name, "0px", "important");
+  const end = scroller.scrollHeight;
+  for (const [name, value, priority] of held) style.setProperty(name, value, priority);
+  return end;
 }
 
 function slottedElements(rows: HTMLElement): Element[] {

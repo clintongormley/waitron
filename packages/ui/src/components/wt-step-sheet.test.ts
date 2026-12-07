@@ -1239,17 +1239,18 @@ describe("on a phone, keeping clear of the row it acts on", () => {
 
   /** A 390 × 844 order 2000 px long that scrolls under a 60 px header, scrolled `scrolled` px, with
    * a 100 px row at `rowTop` in it, and a step of `count` reasons, then `after`, opened on that row.
-   * With `fits` the order is 844 px long; with `scrolls: false` it is that long and cannot scroll. */
+   * With `fits` the order is 844 px long; with `scrolls: false` it is that long and cannot scroll;
+   * `length` sets its length instead. */
   async function phoneStep(
     rowTop: number,
     count: number,
-    { clear = true, scrolls = true, fits = false, scrolled = 0, after = "" } = {},
+    { clear = true, scrolls = true, fits = false, length = 0, scrolled = 0, after = "" } = {},
   ) {
     await page.viewport(390, 844);
     const order = document.createElement("div");
     order.style.cssText = `position: fixed; inset: 0; overflow: ${scrolls ? "auto" : "hidden"}; scroll-padding-top: 60px`;
     const content = document.createElement("div");
-    content.style.cssText = `position: relative; height: ${scrolls && !fits ? 2000 : 844}px`;
+    content.style.cssText = `position: relative; height: ${length || (scrolls && !fits ? 2000 : 844)}px`;
     const row = document.createElement("div");
     row.style.cssText = `position: absolute; left: 0; right: 0; top: ${rowTop}px; height: 100px`;
     content.append(row);
@@ -1310,6 +1311,20 @@ describe("on a phone, keeping clear of the row it acts on", () => {
     expect(box(row).bottom).toBeCloseTo(box(sheet(step)).top - 8, 0);
     expect(order.scrollTop).toBeGreaterThan(0);
     expect(sheet(step).style.maxHeight).toBe("");
+  });
+
+  it("gives an order with empty space below its end just enough room to lift a low row in one placement", async () => {
+    const { step, row, order } = await phoneStep(575, 2, { length: 677, clear: false });
+    order.style.boxSizing = "border-box";
+    order.style.setProperty("min-height", "844px", "important");
+    step.clear = row;
+    await frames(3);
+    expect(order.scrollTop).toBeGreaterThan(0);
+    expect(box(row).bottom).toBeCloseTo(box(sheet(step)).top - 8, 0);
+    expect(order.scrollHeight).toBe(order.clientHeight + order.scrollTop);
+    expect(order.style.minHeight).toBe("844px");
+    expect(order.style.getPropertyPriority("min-height")).toBe("important");
+    expect(order.style.maxHeight).toBe("");
   });
 
   it("gives the room back when it closes, and when it is taken off the page", async () => {
