@@ -1566,6 +1566,13 @@ it("opens a set menu's Discount… as the Discount sheet with no Back, and Escap
   ];
   const { el, screen } = await tableWithSetMenus({
     getTabLines: vi.fn().mockResolvedValue({ lines, revision: 6 }),
+    getPartyBills: vi.fn(async () => [
+      {
+        ...partyBillOf("v1", "wo-4", 1, { outstanding: "28.00", revision: 6 }),
+        setMenus: { ...bill, setMenus: bill.setMenus.slice(0, 2), dishes: [] },
+        setMenuCopies: [daily],
+      },
+    ]),
     listAdjustmentReasons: vi.fn().mockResolvedValue([
       {
         id: "r-1",
@@ -1579,18 +1586,16 @@ it("opens a set menu's Discount… as the Discount sheet with no Back, and Escap
     ]),
   });
   await vi.waitFor(() => expect(screen.lines).toHaveLength(2));
-  // The set menu's Discount… button sends this event (till-table-order-screen.set-menus.test.ts);
-  // a button of the screen stands in for it as what holds the focus.
-  const opener = screen.shadowRoot!.querySelector<HTMLElement>("[data-pay-sheet]")!;
-  opener.focus();
-  const target = {
-    lineId: "daily-2",
-    name: "Daily menu",
-    quantity: "1",
-    total: "14.00",
-    unitTotal: "14.00",
-  };
-  emitApp(screen, "adjust", { kind: "comp", target });
+  await userEvent.click(
+    page.elementLocator(screen).getByRole("button", { name: "Bill", exact: true }),
+  );
+  await flush(el);
+  const rows = screen.shadowRoot!.querySelector("till-set-menu-bill-view")!;
+  await rows.updateComplete;
+  const opener = rows
+    .shadowRoot!.querySelectorAll("wt-disclosure[data-bill-menu]")[1]!
+    .querySelector<HTMLElement>("[data-comp-menu]")!;
+  await userEvent.click(opener);
   await flush(el);
   const sheet = () => el.shadowRoot!.querySelector("till-discount-sheet");
   await expect.poll(sheet).not.toBeNull();
@@ -1608,5 +1613,5 @@ it("opens a set menu's Discount… as the Discount sheet with no Back, and Escap
 
   await userEvent.keyboard("{Escape}");
   await expect.poll(sheet).toBeNull();
-  await expect.poll(() => screen.shadowRoot!.activeElement).toBe(opener);
+  await expect.poll(() => rows.shadowRoot!.activeElement).toBe(opener);
 });

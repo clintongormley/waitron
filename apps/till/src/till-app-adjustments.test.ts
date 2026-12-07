@@ -385,18 +385,33 @@ async function chooseReason(el: TillApp, name: string): Promise<void> {
   await press(el, radio);
 }
 
-/** Sets how many of the dish the Discount window takes. */
-async function compCount(el: TillApp, count: string): Promise<void> {
-  const stepper = inDialog(el, '[name="adjustQuantity"]') as HTMLElement & {
+/** Steps the Discount sheet's How many to `count` with its − and + buttons. */
+async function sheetCount(el: TillApp, count: number): Promise<void> {
+  const row = inSheet(el, "wt-count-row") as HTMLElement & { value: number };
+  const stepper = row.shadowRoot!.querySelector("wt-stepper")!;
+  await stepper.updateComplete;
+  while (row.value !== count) {
+    const step = row.value > count ? "-1" : "1";
+    await userEvent.click(stepper.shadowRoot!.querySelector<HTMLElement>(`[data-step="${step}"]`)!);
+    await flush(el);
+  }
+}
+
+/** Types `value` into the Discount sheet's percentage or amount field. */
+async function typeSheet(el: TillApp, name: "percent" | "amount", value: string): Promise<void> {
+  const field = inSheet(el, `wt-price-input[name="${name}"]`) as HTMLElement & {
     updateComplete: Promise<unknown>;
   };
-  await stepper.updateComplete;
+  await field.updateComplete;
   await userEvent.fill(
-    page.elementLocator(stepper.shadowRoot!.querySelector<HTMLInputElement>("input")!),
-    count,
+    page.elementLocator(field.shadowRoot!.querySelector<HTMLInputElement>("input")!),
+    value,
   );
   await flush(el);
 }
+
+/** What the Discount sheet's button says. */
+const confirmText = (el: TillApp) => confirmSheet(el).textContent!.trim();
 
 async function requestAdjustment(
   el: TillApp,
@@ -979,6 +994,7 @@ describe("till-app: a refused adjustment", () => {
     const { el } = await mountApp({
       previewAdjustment: vi
         .fn()
+        .mockResolvedValueOnce(preview())
         .mockRejectedValueOnce({
           code: "sale.total_exceeds_simplified_limit",
           status: 409,
@@ -990,33 +1006,28 @@ describe("till-app: a refused adjustment", () => {
     const order = await openTable4(el);
     await requestComp(el, order, 1);
     await chooseReason(el, "Complaint");
-    await press(el, inDialog(el, 'input[name="discountKind"][value="percent"]'));
-    const typePercent = async (value: string) => {
-      const input = inDialog(el, 'wt-price-input[name="percent"]').shadowRoot!.querySelector(
-        "input",
-      )!;
-      input.value = value;
-      input.dispatchEvent(new Event("input", { bubbles: true, composed: true }));
-      await flush(el);
-    };
-    await typePercent("10");
-    await press(el, inDialog(el, "[data-adjust-continue]"));
+    await tapSheet(el, '[data-kind="percent"]');
+    await tapSheet(el, "[data-quick-more]");
+    await typeSheet(el, "percent", "10");
+    await press(el, confirmSheet(el));
 
-    expect(sheetMessage(el)).toBe(
-      "This would raise the bill above the limit for a simplified invoice.",
-    );
-    expect(sheet(el)!.shadowRoot!.querySelector("[data-adjust-confirm]")).toBeNull();
-    expect(
-      (inDialog(el, "[data-adjust-continue]") as HTMLElement & { disabled: boolean }).disabled,
-    ).toBe(false);
-
-    await typePercent("50");
-    await press(el, inDialog(el, "[data-adjust-continue]"));
-    expect(api.previewAdjustment).toHaveBeenLastCalledWith(
+    const percent = (percentBp: number) => [
       "wo-4",
-      expect.objectContaining({ action: "discount_percent", percentBp: 5000 }),
-    );
-    expect(sheet(el)!.shadowRoot!.querySelector("[data-adjust-confirm]")).not.toBeNull();
+      { ...ask, action: "discount_percent", percentBp },
+    ];
+    expect(vi.mocked(api.previewAdjustment).mock.calls).toEqual([["wo-4", ask], percent(1000)]);
+    await expect
+      .poll(() => sheetMessage(el))
+      .toBe("This would raise the bill above the limit for a simplified invoice.");
+    expect(confirmText(el)).toBe("Take 10% off Wine");
+    expect((confirmSheet(el) as HTMLElement & { disabled: boolean }).disabled).toBe(false);
+
+    await typeSheet(el, "percent", "50");
+    await press(el, confirmSheet(el));
+    expect(api.previewAdjustment).toHaveBeenLastCalledWith(...percent(5000));
+    await expect
+      .poll(() => confirmText(el))
+      .toBe(`Take 50% off Wine ·\u00a0−\u2060${formatMoney("30.00", currentLocale())}`);
     expect(api.applyAdjustment).not.toHaveBeenCalled();
   });
 
@@ -1387,20 +1398,22 @@ describe("till-app: what is confirmed is what was previewed (review fix I1)", ()
     });
     const order = await openTable4(el);
     await requestComp(el, order, 1);
+    await sheetCount(el, 1);
     await chooseReason(el, "Complaint");
-    await compCount(el, "1");
-    await press(el, inDialog(el, "[data-adjust-continue]"));
+    expect(api.previewAdjustment).toHaveBeenCalledExactlyOnceWith("wo-4", {
+      ...ask,
+      quantity: "1",
+    });
 
-    // Changed while the preview is out: it must change nothing that is confirmed.
-    inDialog(el, '[name="adjustQuantity"]').dispatchEvent(
-      new CustomEvent("wt-change", { detail: { value: "2" }, bubbles: true, composed: true }),
-    );
-    await flush(el);
+    // Pressed while the preview is out: it must change nothing that is confirmed.
+    await press(el, inSheet(el, '[data-kind="percent"]')!);
     answer(preview({ reduction: "25.00" }));
     await flush(el);
+    await sheet(el)!.updateComplete;
 
-    expect(inDialog(el, "[data-quantity-shown]").textContent!.trim()).toBe(
-      t("comp.quantity_shown").replace("{count}", "1").replace("{n}", "2"),
+    expect(inSheet(el, '[data-kind="free"]')).toHaveProperty("selected", true);
+    expect(confirmText(el)).toBe(
+      `Make 1 Steak free ·\u00a0−\u2060${formatMoney("25.00", currentLocale())}`,
     );
     await press(el, confirmSheet(el));
     expect(applied()).toEqual([
@@ -1620,9 +1633,8 @@ describe("till-app: cancelling a dish", () => {
       const { el } = await mountApp({ getTabLines });
       const order = await openTable4(el);
       await requestComp(el, order, 1);
+      await sheetCount(el, 1);
       await chooseReason(el, "Complaint");
-      await compCount(el, "1");
-      await press(el, inDialog(el, "[data-adjust-continue]"));
       await press(el, confirmSheet(el));
 
       expect(applied()).toEqual([
@@ -5272,9 +5284,9 @@ describe("table adjustment editing recovery", () => {
     });
     const order = await openTable4(el);
     await requestComp(el, order, 1);
-    await chooseReason(el, "Complaint");
     drafts.listDrafts.mockClear();
-    await press(el, inDialog(el, "[data-adjust-continue]"));
+    await chooseReason(el, "Complaint");
+    expect(api.previewAdjustment).toHaveBeenCalledOnce();
     expect(sheetMessage(el)).toBe(codeMessage("draft.taken_over"));
     expect(drafts.listDrafts).toHaveBeenCalledWith("v1", expect.any(Object));
     expect(drafts.saveDraft).not.toHaveBeenCalled();
@@ -5563,24 +5575,24 @@ it("a Discount amount refusal returns to its amount field and permits correction
     target: { lineId: "line-1", name: "Wine", quantity: "1", total: "30.00", unitTotal: null },
   });
   await flush(el);
-  await press(el, inDialog(el, 'input[name="reason"]'));
-  const field = inDialog(el, 'wt-price-input[name="amount"]') as HTMLElement & {
-    updateComplete: Promise<unknown>;
-  };
-  await field.updateComplete;
-  const input = field.shadowRoot!.querySelector<HTMLInputElement>("input")!;
-  await userEvent.fill(page.elementLocator(input), "5");
-  await flush(el);
-  await press(el, inDialog(el, "[data-adjust-continue]"));
+  await chooseReason(el, "Complaint");
+  await typeSheet(el, "amount", "5");
   await press(el, confirmSheet(el));
-  const corrected = inDialog(el, 'wt-price-input[name="amount"]') as HTMLElement & {
-    error: string;
+  await expect.poll(() => sheet(el)!.busy).toBe(false);
+  await press(el, confirmSheet(el));
+  expect(api.applyAdjustment).toHaveBeenCalledExactlyOnceWith(
+    "wo-4",
+    expect.objectContaining({ lineId: "line-1", action: "discount_amount", amount: "5" }),
+    expect.any(Object),
+  );
+  await expect.poll(() => sheetMessage(el)).toBe(codeMessage("adjustment.exceeds_amount"));
+  const corrected = inSheet(el, 'wt-price-input[name="amount"]') as HTMLElement & {
+    value: string;
   };
   expect(corrected).not.toBeNull();
-  expect(corrected.error).toBe(codeMessage("adjustment.exceeds_amount"));
-  expect(
-    (inDialog(el, "[data-adjust-continue]") as HTMLElement & { disabled: boolean }).disabled,
-  ).toBe(false);
+  expect(corrected.value).toBe("5");
+  expect(inSheet(el, '[data-kind="amount"]')).toHaveProperty("selected", true);
+  expect((confirmSheet(el) as HTMLElement & { disabled: boolean }).disabled).toBe(false);
 });
 
 it("a Discount preview cannot become a write after its bill is paid", async () => {
@@ -5591,10 +5603,13 @@ it("a Discount preview cannot become a write after its bill is paid", async () =
     target: { lineId: "line-1", name: "Wine", quantity: "1", total: "30.00", unitTotal: null },
   });
   await flush(el);
-  await press(el, inDialog(el, 'input[name="reason"][value="r-complaint"]'));
-  await press(el, inDialog(el, "[data-adjust-continue]"));
+  await chooseReason(el, "Complaint");
+  expect(api.previewAdjustment).toHaveBeenCalledOnce();
+  await expect.poll(() => sheet(el)!.busy).toBe(false);
   const confirm = confirmSheet(el);
-  expect(confirm).not.toBeNull();
+  expect(confirmText(el)).toBe(
+    `Make Wine free ·\u00a0−\u2060${formatMoney("30.00", currentLocale())}`,
+  );
   const store = order.draftStore;
   expect(store).toBeInstanceOf(DraftStore);
   if (!(store instanceof DraftStore)) throw new Error("Expected bill draft");
@@ -5617,14 +5632,15 @@ it.each(["en-GB", "es-ES"])(
     try {
       await previewComp(el, order);
       await press(el, confirmSheet(el));
-      expect((inDialog(el, "wt-form-actions") as HTMLElement & { error: string }).error).toBe(
-        codeMessage("fiscal.fingerprint_mismatch"),
-      );
+      await expect.poll(() => sheetMessage(el)).toBe(codeMessage("fiscal.fingerprint_mismatch"));
       expect(sheet(el)!.busy).toBe(false);
       expect(applyAdjustment).toHaveBeenCalledOnce();
-      emit(sheet(el)!, "adjust-confirm");
-      await flush(el);
+      await press(el, confirmSheet(el));
       expect(applyAdjustment).toHaveBeenCalledTimes(2);
+      expect(applyAdjustment.mock.calls[1]![1]).toEqual({
+        ...applyAdjustment.mock.calls[0]![1],
+        submissionId: expect.any(String),
+      });
       expect(tableOrder(el).orderId).toBe(order.orderId);
       expect(tableOrder(el).lines).toEqual(order.lines);
     } finally {
@@ -5642,25 +5658,15 @@ describe("A803 portion grouping: Discount on a grouped row", () => {
     total: "90.00",
     unitTotal: "30.00",
   };
-  async function compRow(count?: string) {
+  async function compRow(count?: number) {
     const { el } = await mountApp();
     const order = await openTable4(el);
     emit(order, "adjust", { kind: "comp", target: row });
     await flush(el);
-    await press(el, inDialog(el, 'input[name="reason"][value="r-complaint"]'));
-    if (count !== undefined) {
-      const stepper = inDialog(el, '[name="adjustQuantity"]') as HTMLElement & {
-        updateComplete: Promise<unknown>;
-      };
-      await stepper.updateComplete;
-      await userEvent.fill(
-        page.elementLocator(stepper.shadowRoot!.querySelector<HTMLInputElement>("input")!),
-        count,
-      );
-      await flush(el);
-    }
-    await press(el, inDialog(el, "[data-adjust-continue]"));
-    await press(el, inDialog(el, "[data-adjust-confirm]"));
+    if (count !== undefined) await sheetCount(el, count);
+    await chooseReason(el, "Complaint");
+    await expect.poll(() => sheet(el)!.busy).toBe(false);
+    await press(el, confirmSheet(el));
     return vi.mocked(api.applyAdjustment).mock.calls.map(([, command]) => command);
   }
 
@@ -5671,7 +5677,7 @@ describe("A803 portion grouping: Discount on a grouped row", () => {
   });
 
   it("Discount of 2 of the row sends the three ids and quantity 2", async () => {
-    expect(await compRow("2")).toEqual([
+    expect(await compRow(2)).toEqual([
       expect.objectContaining({ lineId: "line-1", lineIds: row.lineIds, quantity: "2" }),
     ]);
   });
