@@ -192,3 +192,28 @@ test("at rest above what follows, scrolls nothing for a field focused just below
   expect(document.activeElement).toBe(field);
   expect(scroller.scrollTop).toBe(top);
 });
+
+test.each(["nearest", "end"] as const)(
+  "scrolled into view (block %s) while held over its scroller's padding, lands at the form's end with what is said just above it, draws neither there, and leaves no style on the row",
+  async (block) => {
+    const { scroller, row } = await mountRow(
+      `<div ${PADDED}><div style="height: 1000px">Fields</div><p data-said style="margin: 0; height: 30px">Refused</p>${ROW}</div>`,
+    );
+    expect(paintsBelow(row), "the padding painted below the held row").toBe(true);
+    const end = scroller.scrollHeight - scroller.clientHeight;
+
+    row.scrollIntoView({ block });
+    await frames();
+
+    expect(line(row), "no line at rest").toBe(UNPAINTED);
+    expect(paintsBelow(row), "nothing painted below the row at rest").toBe(false);
+    expect(scroller.scrollTop, "at the form's end, and no further").toBe(end);
+    expect(scroller.scrollHeight - scroller.clientHeight, "the scrollable area unchanged").toBe(
+      end,
+    );
+    const said = scroller.querySelector<HTMLElement>("[data-said]")!.getBoundingClientRect();
+    expect(said.top).toBeGreaterThanOrEqual(scroller.getBoundingClientRect().top);
+    expect(said.bottom).toBe(row.getBoundingClientRect().top);
+    expect(row.hasAttribute("style")).toBe(false);
+  },
+);

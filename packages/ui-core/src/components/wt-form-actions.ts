@@ -116,6 +116,10 @@ export class WtFormActions extends LitElement {
           animation: wt-form-actions-held-below step-end backwards;
           animation-timeline: view(block 100% 0px);
         }
+
+        :host([data-actions-placing]) .below {
+          position: static;
+        }
       }
 
       @keyframes wt-form-actions-held-line {
