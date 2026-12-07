@@ -105,9 +105,6 @@ export const productRowStyles = css`
     color: var(--wt-color-text-muted);
   }
   wt-data-table {
-    --products-unit-width: calc(var(--wt-tap-min) * 2);
-  }
-  wt-data-table[data-compact-products] {
     --products-unit-width: calc(var(--wt-tap-min) + var(--wt-space-2));
   }
   wt-data-table::part(column-available) {

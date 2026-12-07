@@ -2048,6 +2048,9 @@ describe("product-list", () => {
       if (width === 390) {
         expect(unit.top, "the unit shares one of the price lines").toBeLessThan(lastLine.bottom);
         expect(lines).toHaveLength(2);
+        expect(lines[0]!.right, "the two lines line up on the right").toBeCloseTo(unit.right, 0);
+      } else {
+        expect(lines, "a short range fits on one line at desktop width").toHaveLength(1);
       }
     },
   );
