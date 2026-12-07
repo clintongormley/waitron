@@ -2383,8 +2383,8 @@ describe("setup-app", () => {
   it.each([
     ["mirror.bundle_fetch_failed", 502, "copy from the main box that checks out"],
     ["setup.not_ready", 503, "isn't ready"],
-    ["server.internal", 500, "could not finish joining"],
-    ["some.unexpected_code", 400, "could not finish joining"],
+    ["server.internal", 500, "Request unsuccessful, please try again."],
+    ["some.unexpected_code", 400, "Request unsuccessful, please try again."],
   ])(
     "routes the Finish joining failure %s (HTTP %i) back to the join screen with its message",
     async (code, status, fragment) => {
@@ -2534,9 +2534,7 @@ describe("setup-app", () => {
       const { connect } = await refusedJoin("module.operation_invalid", "en-GB", {
         module: "fiscal-verifactu",
       });
-      expect(await bottomOf(connect)).toBe(
-        "This box could not finish joining just now. Check that it is switched on and connected, then try again.",
-      );
+      expect(await bottomOf(connect)).toBe("Request unsuccessful, please try again.");
     });
 
     it("rewords the refusal when the language changes after it", async () => {
@@ -2552,24 +2550,33 @@ describe("setup-app", () => {
     });
   });
   it.each([
-    ["a bare TypeError (network drop mid-adopt)", new TypeError("network")],
     [
-      "a SyntaxError (a success answer whose body is not JSON)",
-      new SyntaxError("Unexpected token < in JSON"),
+      "a dropped connection",
+      vi.fn().mockRejectedValue(new TypeError("network")),
+      "Setup could not get a reply from the box.",
+    ],
+    [
+      "a reply whose body is not JSON",
+      vi.fn().mockRejectedValue(new SyntaxError("Unexpected token < in JSON")),
+      "Request unsuccessful, please try again.",
+    ],
+    [
+      "an empty success reply",
+      vi.fn().mockResolvedValue(undefined),
+      "Request unsuccessful, please try again.",
     ],
   ])(
-    "routes a code-less adopt rejection (%s) back to connect without stranding",
-    async (_l, rejection) => {
+    "routes Finish joining back to the connect screen with its fallback message after %s",
+    async (_label, adopt, message) => {
       const rejections: PromiseRejectionEvent[] = [];
       const onReject = (e: PromiseRejectionEvent) => rejections.push(e);
       window.addEventListener("unhandledrejection", onReject);
       try {
-        const adopt = vi.fn().mockRejectedValue(rejection);
         const el = await mountSetupApp(stubApi({ finishJoin: adopt }));
         await finishJoining(el);
         await flush(el);
         expect(el.shadowRoot!.querySelector("[data-test=screen-connect]")).not.toBeNull();
-        expect(await bottomOf(await joinScreen(el))).toContain("could not finish joining");
+        expect(await bottomOf(await joinScreen(el))).toBe(message);
       } finally {
         window.removeEventListener("unhandledrejection", onReject);
       }
@@ -2683,7 +2690,9 @@ describe("setup-app", () => {
         expect(host.shadowRoot!.querySelector("[data-test=reset]")).toBeNull();
       } else {
         expect(el.shadowRoot!.querySelector("[data-test=screen-connect]")).not.toBeNull();
-        expect(await bottomOf(await joinScreen(el))).toContain("could not finish joining");
+        expect(await bottomOf(await joinScreen(el))).toBe(
+          "Request unsuccessful, please try again.",
+        );
       }
     }
 
@@ -2751,7 +2760,9 @@ describe("setup-app", () => {
       await flush(el);
       expect(getStatus).toHaveBeenCalledTimes(bootReads);
       expect(el.shadowRoot!.querySelector("[data-test=screen-connect]")).not.toBeNull();
-      expect(await bottomOf(await joinScreen(el))).toContain("could not finish joining");
+      expect(await bottomOf(await joinScreen(el))).toBe(
+        "Setup could not get a reply from the box.",
+      );
     });
 
     it.each([
@@ -3104,7 +3115,7 @@ describe("resetting a join that stopped partway", () => {
     await submitReset(el);
     expect(resetIncompleteAdopt).toHaveBeenCalledTimes(2);
     expect(await bottomOf(await screenHost(el, "reset"))).toBe(
-      "The box could not be reset. Check the connection and try again.",
+      "Request unsuccessful, please try again.",
     );
   });
 
@@ -3124,17 +3135,23 @@ describe("resetting a join that stopped partway", () => {
   );
 
   it.each([
-    ["server.internal", { code: "server.internal", params: {}, status: 500 }],
-    ["a dropped connection", new TypeError("Failed to fetch")],
-    ["a rejection carrying nothing", undefined],
-  ])("keeps the form with a general message for %s", async (_label, error) => {
+    [
+      "server.internal",
+      { code: "server.internal", params: {}, status: 500 },
+      "Request unsuccessful, please try again.",
+    ],
+    [
+      "a dropped connection",
+      new TypeError("Failed to fetch"),
+      "Setup could not get a reply from the box.",
+    ],
+    ["a rejection carrying nothing", undefined, "Request unsuccessful, please try again."],
+  ])("keeps the form with the fallback message for %s", async (_label, error, message) => {
     const resetIncompleteAdopt = vi.fn().mockRejectedValue(error);
     const el = await offerReset(stubApi({ finishJoin: incomplete(), resetIncompleteAdopt }));
     await openReset(el);
     await submitReset(el);
-    expect(await bottomOf(await screenHost(el, "reset"))).toBe(
-      "The box could not be reset. Check the connection and try again.",
-    );
+    expect(await bottomOf(await screenHost(el, "reset"))).toBe(message);
     const screen = await screenHost(el, "reset");
     expect(screen.shadowRoot!.querySelector("[data-test=reset]")!.hasAttribute("disabled")).toBe(
       false,
@@ -3154,7 +3171,7 @@ describe("resetting a join that stopped partway", () => {
     await submitReset(el);
     const screen = await screenHost(el, "reset");
     expect(await bottomOf(await screenHost(el, "reset"))).toBe(
-      "The box could not be reset. Check the connection and try again.",
+      "Request unsuccessful, please try again.",
     );
     screen.shadowRoot!.querySelector<HTMLElement>("[data-test=back]")!.click();
     await el.updateComplete;

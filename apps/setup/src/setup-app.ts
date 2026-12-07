@@ -438,7 +438,7 @@ function adoptErrorWords(code: string, params: Record<string, unknown> | undefin
           : "shell.adopt.setting_unusable",
         { variable },
       );
-  return say(ADOPT_ERROR_MESSAGES[code] ?? "shell.adopt.generic");
+  return say(ADOPT_ERROR_MESSAGES[code] ?? "shell.provision.failed");
 }
 
 /** A full disk's words say a restart frees space only where the server says it does. */
@@ -2430,8 +2430,10 @@ export class SetupApp extends LitElement {
     this.connectError = undefined;
     this.#clearProvisionOutcome();
     this.screen = "provisioning";
+    let awaitingReply = true;
     try {
       const outcome = await this.api.finishJoin(this.#joinValue(JOIN_HANDLE_KEY));
+      awaitingReply = false;
       const serversUrl = this.#joinServersUrl();
       this.#forgetJoin();
       if (!this.isConnected) return;
@@ -2441,7 +2443,7 @@ export class SetupApp extends LitElement {
       this.screen = "done";
     } catch (error) {
       if (!this.isConnected) return;
-      await this.#mapAdoptError(error as ApiError);
+      await this.#mapAdoptError(error as ApiError, awaitingReply);
     }
   }
 
@@ -2861,7 +2863,7 @@ export class SetupApp extends LitElement {
     return true;
   }
 
-  async #mapAdoptError(error: ApiError): Promise<void> {
+  async #mapAdoptError(error: ApiError, awaitingReply: boolean): Promise<void> {
     const code =
       typeof (error as { code?: unknown }).code === "string" ? error.code : "server.internal";
     if (this.#mapFirstSetupError(error)) return;
@@ -2890,7 +2892,10 @@ export class SetupApp extends LitElement {
       this.provisionReloadLabel = say("shell.reload");
     } else {
       this.joinRefusal = { code, params: error.params };
-      this.connectError = adoptErrorWords(code, error.params);
+      this.connectError =
+        awaitingReply && error.code === undefined && error instanceof TypeError
+          ? say("shell.provision.no_reply")
+          : adoptErrorWords(code, error.params);
       this.screen = "connect";
     }
   }
@@ -2965,7 +2970,9 @@ export class SetupApp extends LitElement {
         default:
           this.resetError = say(
             (typeof code === "string" ? RESET_ERROR_MESSAGES[code] : undefined) ??
-              "shell.reset.generic",
+              (code === undefined && error instanceof TypeError
+                ? "shell.provision.no_reply"
+                : "shell.provision.failed"),
           );
       }
     } finally {

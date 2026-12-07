@@ -100,12 +100,9 @@ export const shellEn = {
     "This copy of Waitron is not a released version, so it cannot run for real sales, and this primary box is for real sales. Nothing was changed.",
   "shell.adopt.environment_mismatch":
     "This box's WAITRON_ENV setting names a different mode from the primary box's: one is for real sales, the other for testing. Nothing was changed.",
-  "shell.adopt.generic":
-    "This box could not finish joining just now. Check that it is switched on and connected, then try again.",
   "shell.adopt.incomplete":
     "A previous attempt to join this box to a restaurant stopped partway and left it partly set up. It cannot be finished.",
 
-  "shell.reset.generic": "The box could not be reset. Check the connection and try again.",
   "shell.reset.resetting":
     "The box is resetting and will restart. Wait a minute, then reload this page to start setup again. If joining again says the previous join stopped partway, the reset did not run: press Reset this box again.",
   "shell.reset.unavailable": "There is no half-finished join to reset on this box.",
@@ -306,13 +303,9 @@ export const shellEs: Record<keyof typeof shellEn, string> = {
     "Esta copia de Waitron no es una versión publicada, así que no puede funcionar para ventas reales, y este servidor principal es para ventas reales. No se ha cambiado nada.",
   "shell.adopt.environment_mismatch":
     "El ajuste WAITRON_ENV de este servidor indica un modo distinto del del servidor principal: uno es para ventas reales y el otro para pruebas. No se ha cambiado nada.",
-  "shell.adopt.generic":
-    "Este servidor no ha podido terminar la unión ahora. Comprueba que está encendido y conectado, e inténtalo de nuevo.",
   "shell.adopt.incomplete":
     "Un intento anterior de unir este servidor a un restaurante se detuvo a medias y lo dejó configurado a medias. No se puede terminar.",
 
-  "shell.reset.generic":
-    "No se ha podido restablecer el servidor. Comprueba la conexión e inténtalo de nuevo.",
   "shell.reset.resetting":
     "El servidor se está restableciendo y se reiniciará. Espera un minuto y recarga esta página para volver a empezar la configuración. Si al unirlo de nuevo se indica que la unión anterior se detuvo a medias, el restablecimiento no se ha hecho: vuelve a pulsar Restablecer este servidor.",
   "shell.reset.unavailable": "No hay ninguna unión a medias que restablecer en este servidor.",
@@ -522,13 +515,9 @@ export const shellCa: Record<keyof typeof shellEn, string> = {
     "La versió instal·lada de Waitron encara no s’ha publicat i no pot gestionar vendes reals. El servidor principal sí que està destinat a vendes reals. No s’ha fet cap canvi.",
   "shell.adopt.environment_mismatch":
     "El paràmetre WAITRON_ENV té un valor diferent en cada servidor. Un mode és per a vendes reals i l’altre, per a proves. No s’ha fet cap canvi.",
-  "shell.adopt.generic":
-    "El servidor no s’ha pogut unir ara mateix. Comprova l’alimentació i la connexió del servidor i torna-ho a provar.",
   "shell.adopt.incomplete":
     "Un intent anterior d’unir aquest servidor a un restaurant es va aturar a mig fer i el va deixar mig configurat. No es pot completar.",
 
-  "shell.reset.generic":
-    "No s’ha pogut restablir el servidor. Comprova la connexió i torna-ho a provar.",
   "shell.reset.resetting":
     "El servidor s’està restablint i es reiniciarà. Espera un minut i torna a carregar la pàgina per començar la configuració. Si quan proves d’unir-lo et diu que l’intent anterior es va aturar a mig fer, el restabliment no s’ha fet. Torna a prémer Restableix aquest servidor.",
   "shell.reset.unavailable": "No hi ha cap unió a mig fer per restablir en el servidor.",
