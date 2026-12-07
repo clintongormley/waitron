@@ -211,7 +211,7 @@ export function chooseRefundPayment(
 export function renderBillRefunding(view: {
   open: BillRefunding;
   balance: BillBalance | null;
-  billLabel: string | null;
+  billLabel: string | undefined;
   panelInset: number;
   takesCash: boolean;
   approvers?: StaffMember[];
