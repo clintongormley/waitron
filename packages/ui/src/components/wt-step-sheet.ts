@@ -516,8 +516,11 @@ export class WtStepSheet extends LitElement {
     actions?.host.toggleAttribute("data-sheet-panel", panel);
     if (!panel) {
       this.#panelPlace = undefined;
+      // Measuring without the cap clamps the rows' scroll to what the uncapped sheet allows.
+      const { scrollTop } = this.rows;
       this.sheet.removeAttribute("style");
       if (!actions) this.#keepClearAbove();
+      this.rows.scrollTop = scrollTop;
       return;
     }
     const from = this.#panelPlace ?? this.#carried;

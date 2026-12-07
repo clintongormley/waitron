@@ -1323,6 +1323,21 @@ describe("on a phone, keeping clear of the row it acts on", () => {
     expect(box(row).bottom).toBeCloseTo(168, 0);
   });
 
+  it("keeps its rows' scrolled place when a row grows and it is placed again", async () => {
+    const { step } = await phoneStep(700, 8, { scrolls: false });
+    const cap = sheet(step).style.maxHeight;
+    rows(step).scrollTop = 180;
+    const scrolled = rows(step).scrollTop;
+    expect(scrolled).toBe(180);
+    const before = rows(step).scrollHeight;
+    const last = step.querySelector<HTMLElement>("wt-answer-row:last-of-type")!;
+    last.style.minHeight = `${box(last).height + 35}px`;
+    await expect.poll(() => rows(step).scrollHeight).toBeGreaterThan(before);
+    await frames(3);
+    expect(sheet(step).style.maxHeight).toBe(cap);
+    expect(rows(step).scrollTop).toBe(scrolled);
+  });
+
   const kept = (step: WtStepSheet) => step.querySelector("[data-sheet-keep]")!;
 
   it("keeps every row up to one marked data-sheet-keep whole, covering a row its order cannot scroll", async () => {
