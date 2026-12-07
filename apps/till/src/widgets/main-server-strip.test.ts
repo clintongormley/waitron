@@ -325,7 +325,13 @@ it("draws Can't reach the box as the danger panel, its lines and buttons under t
   expect(icon.getBoundingClientRect().right).toBeLessThan(title.left);
 
   const lastContact = strip.querySelector<HTMLElement>("[data-last-contact]")!;
-  expect(getComputedStyle(lastContact).fontWeight).toBe("400");
+  const carriesOn = strip.querySelector<HTMLElement>("[data-carries-on]")!;
+  for (const line of [heading, lastContact, carriesOn])
+    expect(getComputedStyle(line).margin).toBe("0px");
+  for (const line of [lastContact, carriesOn]) {
+    expect(getComputedStyle(line).fontWeight).toBe("400");
+    expect(getComputedStyle(line).fontSize).toBe("14px");
+  }
   const buttons = [...strip.querySelectorAll<HTMLElement & LitElement>("wt-button")];
   expect(buttons.map((host) => host.textContent!.trim())).toEqual([
     t("server.try_again"),
@@ -333,7 +339,7 @@ it("draws Can't reach the box as the danger panel, its lines and buttons under t
   ]);
   await Promise.all(buttons.map((host) => host.updateComplete));
   let above = title.bottom;
-  for (const line of [lastContact, ...buttons, strip.querySelector("[data-carries-on]")!]) {
+  for (const line of [lastContact, ...buttons, carriesOn]) {
     const box = line.getBoundingClientRect();
     expect(box.top).toBeGreaterThanOrEqual(above);
     expect(box.left).toBeCloseTo(title.left, 0);

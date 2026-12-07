@@ -121,7 +121,7 @@ export class TillMainServerStrip extends LitElement {
   @property({ type: Boolean }) showCloud = false;
   @property({ type: Boolean }) cloudBusy = false;
   @property({ type: Boolean }) cloudRefused = false;
-  /** While no box answers, offer Try now, which asks the boxes again through a `try-now` event. */
+  /** While no box answers, offer Try again, which asks the boxes again through a `try-now` event. */
   @property({ type: Boolean }) showTryNow = false;
   /** When the main box was first found silent; the last contact is drawn only while it is set. */
   @property({ attribute: false }) silentSince: number | null = null;

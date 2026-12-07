@@ -81,7 +81,7 @@ it("keeps the strip on a Floor that says the box cannot be reached", async () =>
   expect(stripEl).not.toBeNull();
 });
 
-it("leaves Try now to the Floor's own retry when the strip sits inline beside it", async () => {
+it("leaves Try again to the Floor's own retry when the strip sits inline beside it", async () => {
   const { router } = silentRouter();
   const inline = await draw(
     router,
@@ -120,7 +120,7 @@ it("draws no plain banner on a Floor that already says the box cannot be reached
 it.each([
   ["reads the lists again once a box answers", true, 1],
   ["leaves the lists while still no box answers", false, 0],
-] as const)("the strip's Try now asks the boxes again and %s", async (_case, answers, reads) => {
+] as const)("the strip's Try again asks the boxes again and %s", async (_case, answers, reads) => {
   const { router, checkNow } = silentRouter(answers);
   const retryLists = vi.fn(async () => undefined);
   const { stripEl } = await draw(

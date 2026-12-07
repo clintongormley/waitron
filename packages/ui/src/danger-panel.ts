@@ -24,9 +24,9 @@ export function dangerPanelIcon(name: DangerPanelIcon) {
 }
 
 /**
- * The danger panel's rules for the element matched by `panel`: its children are an optional
- * `dangerPanelIcon`, a `[data-danger-title]` line and an optional `wt-button`, which goes under
- * the title.
+ * The danger panel's rules for the element matched by `panel`: an optional `dangerPanelIcon` child
+ * takes the first column, and the `[data-danger-title]` line and every other child stack in the
+ * last.
  */
 export function dangerPanelStyles(panel: string): CSSResult {
   const at = unsafeCSS(panel);
