@@ -503,6 +503,19 @@ test("a stale impact beside a failed refresh still keeps Delete off", async () =
   expect(inner(el, "confirm").disabled).toBe(true);
 });
 
+test("an action error given as a template keeps its link, after the read error", async () => {
+  const el = await openDialog({
+    readError: "Could not load what this affects.",
+    actionError: html`Refused at <a href="https://box.example">https://box.example</a>.`,
+  });
+  const actions = el.shadowRoot!.querySelector<WtFormActions>("wt-form-actions")!;
+  const message = (await formMessageOf(actions))!;
+  expect(message.textContent!.replace(/\s+/g, " ").trim()).toBe(
+    "Could not load what this affects. Refused at https://box.example.",
+  );
+  expect(message.querySelector("a")?.getAttribute("href")).toBe("https://box.example");
+});
+
 test("an action error alone leaves Delete usable, and clearing the read error keeps it", async () => {
   const el = await openDialog({
     readError: "Could not load what this affects.",

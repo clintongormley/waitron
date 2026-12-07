@@ -2,6 +2,7 @@ import { LitElement, css, html, nothing, type PropertyValues, type TemplateResul
 import { customElement, property, query } from "lit/decorators.js";
 import type { DeleteImpact, DeleteImpactItem, DeleteImpactRefusal } from "@waitron/shared";
 import { baseStyles } from "../base-styles.js";
+import { bottomMessage } from "../form-feedback.js";
 import type { WtModal } from "./wt-modal.js";
 import type { WtButton } from "./wt-button.js";
 import "./wt-modal.js";
@@ -149,7 +150,7 @@ export class WtDeleteDialog extends LitElement {
   @property({ type: Boolean }) submitting = false;
   @property({ type: Boolean }) submittingSecondary = false;
   @property() readError = "";
-  @property() actionError = "";
+  @property() actionError: string | TemplateResult = "";
   /** Until it is set nothing is drawn, so no unnamed dialog can open. */
   @property({ attribute: false }) copy?: DeleteDialogCopy | DeleteDialogSummaryCopy;
   @property({ attribute: false }) opener: HTMLElement | null = null;
@@ -295,9 +296,7 @@ export class WtDeleteDialog extends LitElement {
     const beforeRefusals = compact && impact?.refusals.length ? copy.beforeRefusals?.(impact) : "";
     const refused = !closeOnly && impact?.refusals.length ? copy.refused?.(impact) : undefined;
     const alternative = !closeOnly && impact && !refused ? copy.alternative?.(impact) : undefined;
-    const message = closeOnly
-      ? ""
-      : [this.readError, this.actionError].filter((each) => each !== "").join(" ");
+    const message = closeOnly ? "" : bottomMessage(this.readError, this.actionError);
     const status = this.loading
       ? html`<wt-spinner size="sm" decorative></wt-spinner>${copy.loading}`
       : nothing;
