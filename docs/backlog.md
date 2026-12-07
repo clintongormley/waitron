@@ -480,7 +480,7 @@ _Formerly the kitchen entries in the opening part of the old Track A (before A1)
   [Spec](superpowers/specs/2026-11-26-till-handheld-redesign-design.md) · [Detail](backlog/till.md#till-and-handheld-redesign-passes-1-and-2-the-floor-the-order-the-menu-and-payment-till-redesign-1)
 
 - **Back from the Print again sheet.** The Print again sheet on a receipt opened from **Find a bill**
-  has no step of its own: Back with it open leaves the receipt (left open by A1766).
+  still needs its own step (left open by A1766).
   [Design](superpowers/specs/2026-12-01-till-browser-back-design.md)
 
 - **Overpaid open bills (OVERPAID-BILLS, lane F).** Cash back for a card uses Refund payments and asks for a PIN.
