@@ -217,6 +217,26 @@ export const printAgainSheetStyles = css`
     --wt-tap-min: calc(var(--wt-space-6) + var(--wt-space-5) - var(--wt-space-1));
     --wt-action-font-size: calc((var(--wt-font-size-md) + var(--wt-font-size-lg)) / 2);
   }
+
+  /* A sideways phone's panel, from the row's top to the window's foot, has no room for a refusal's
+     line: the spacing tightens so Print still shows whole. */
+  @media (orientation: landscape) and (max-height: 480px) {
+    .print-again:has(.refusal)::part(rows) {
+      padding-block-start: var(--wt-space-2);
+    }
+
+    .print-again-content:has(.refusal) h2 {
+      padding-block: 0 var(--wt-space-1);
+    }
+
+    .print-again-content .refusal {
+      margin-block-start: var(--wt-space-1);
+    }
+
+    .print-again-content:has(.refusal) .print wt-button {
+      --wt-tap-min: unset;
+    }
+  }
 `;
 
 /** Print again's row on the receipt screen and the sheet it opens, drawn in its host's shadow root

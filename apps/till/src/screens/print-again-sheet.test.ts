@@ -417,6 +417,7 @@ async function openedWide(
     el,
     tile: () => opener.getBoundingClientRect(),
     panel: () => step.shadowRoot!.querySelector(".sheet")!.getBoundingClientRect(),
+    rows: () => step.shadowRoot!.querySelector<HTMLElement>(".rows")!,
   };
 }
 
@@ -482,6 +483,27 @@ it.each([
     }
   },
 );
+
+it("fits a refusal's Print button and the space under it in its panel on a sideways phone, unscrolled", async () => {
+  const before = { width: window.innerWidth, height: window.innerHeight };
+  try {
+    const { el, tile, panel, rows } = await openedWide(
+      [844, 390],
+      { row: 360, left: 460, top: 90 },
+      refusing(),
+    );
+    await refused(el);
+    expect(panel().top).toBeCloseTo(tile().top, 0);
+    expect(panel().bottom).toBeLessThanOrEqual(innerHeight);
+    expect(rows().scrollTop).toBe(0);
+    const print = el.shadowRoot!.querySelector<HTMLElement>("[data-print-again]")!;
+    const foot = parseFloat(getComputedStyle(rows()).paddingBottom);
+    expect(foot).toBeGreaterThan(0);
+    expect(print.getBoundingClientRect().bottom + foot).toBeLessThanOrEqual(panel().bottom + 0.5);
+  } finally {
+    await page.viewport(before.width, before.height);
+  }
+});
 
 it.each([
   [1280, 800, 360, 460, 360],
