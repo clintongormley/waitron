@@ -46,8 +46,8 @@ export function requestedPeriodLabel(from: Period, date: string): string {
 
 const labelCandidates = new Map<string, readonly string[]>();
 
-/** Every label `periodLabel` and `requestedPeriodLabel` give a monthly, weekly or fortnightly pay
- *  period in the current language, so ‹ › and Today stay put while stepping. */
+/** One sample year's labels from `periodLabel` and `requestedPeriodLabel` for monthly, weekly and
+ *  fortnightly pay periods in the current language, so ‹ › and Today stay put while stepping. */
 export function periodLabelCandidates(): readonly string[] {
   const locale = currentLocale();
   let labels = labelCandidates.get(locale);

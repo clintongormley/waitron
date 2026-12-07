@@ -70,6 +70,10 @@ export interface CalendarDaysOpen {
 const A_MONDAY = "2024-01-01";
 const MONTH_LIST_WIDTH = 600;
 
+function monthTitle(year: number, month: number, language?: string): string {
+  return `${formatMonthName(month, language)} ${year}`;
+}
+
 interface Row {
   station?: boolean;
   key: string;
@@ -446,6 +450,19 @@ export class OpeningHoursMonthView extends LitElement {
     if (before?.month !== this.model?.month) this.#dayPicker.clear();
   }
 
+  #yearTitles?: { year: number; titles: readonly string[] };
+  /** Every month of `year` in every interface language; one array per year, so the stepper's
+   *  hidden sizing copies are not rebuilt on each render. */
+  #titles(year: number): readonly string[] {
+    if (this.#yearTitles?.year !== year)
+      this.#yearTitles = {
+        year,
+        titles: Object.keys(VENUE_SERVICE_STRINGS).flatMap((language) =>
+          Array.from({ length: 12 }, (_, index) => monthTitle(year, index + 1, language)),
+        ),
+      };
+    return this.#yearTitles.titles;
+  }
   #emit<T>(name: string, detail: T): void {
     this.dispatchEvent(new CustomEvent<T>(name, { detail, bubbles: true, composed: true }));
   }
@@ -628,17 +645,12 @@ export class OpeningHoursMonthView extends LitElement {
     const blocked = (by: number) => target(by) < FIRST_MONTH || target(by) > LAST_MONTH;
     const year = Number(current.slice(0, 4));
     const shown = Number(current.slice(5, 7));
-    const title = (month: number, language?: string) =>
-      `${formatMonthName(month, language)} ${year}`;
-    const titles = Object.keys(VENUE_SERVICE_STRINGS).flatMap((language) =>
-      Array.from({ length: 12 }, (_, index) => title(index + 1, language)),
-    );
     return html`<div class="head" data-calendar-toolbar>
         ${periodStepper({
           title: html`<h2 id="month-title" data-test="month" aria-live="polite">
-            ${title(shown)}
+            ${monthTitle(year, shown)}
           </h2>`,
-          candidates: titles,
+          candidates: this.#titles(year),
           previousLabel: t("month.previous"),
           nextLabel: t("month.next"),
           previousDisabled: blocked(-1),

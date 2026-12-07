@@ -193,6 +193,64 @@ it("steps the pay period with ‹ › named Previous and Next, and Today reads t
     .toBe("January 2026");
 });
 
+it("switches ‹ › off while Today's read is held, then steps from the period it returns", async () => {
+  const m = await mountManagerHours();
+  await record(m.root);
+  m.data.hours.period = { start: "2025-12-01", end: "2026-01-01" };
+  await click(m.root, '[data-step="previous"]');
+  await expect
+    .poll(() => m.root.querySelector("[data-hours-period]")?.textContent?.trim())
+    .toBe("December 2025");
+  m.data.hours.period = { start: "2026-01-01", end: "2026-02-01" };
+  const today = deferred<ReturnType<typeof managerHours>>();
+  m.hold("/hours?kind=pay-period", today.promise);
+  const readsBefore = m.reads.length;
+  await click(m.root, '[data-step="today"]');
+  await expect
+    .poll(() => m.reads.slice(readsBefore).map((r) => r.path))
+    .toContain("/management-api/attendance/hours?kind=pay-period");
+  await m.el.updateComplete;
+  const arrow = (name: string) =>
+    m.root.querySelector<HTMLElement & { disabled: boolean }>(`[data-step="${name}"]`)!;
+  for (const name of ["previous", "next"]) {
+    expect(arrow(name).disabled, name).toBe(true);
+    arrow(name).click();
+  }
+  await m.el.updateComplete;
+  await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
+  expect(m.reads.slice(readsBefore).filter((r) => r.path.includes("date="))).toEqual([]);
+  m.release();
+  today.resolve(managerHours());
+  await expect
+    .poll(() => m.root.querySelector("[data-hours-period]")?.textContent?.trim())
+    .toBe("January 2026");
+  expect(arrow("previous").disabled).toBe(false);
+  expect(arrow("next").disabled).toBe(false);
+  await click(m.root, '[data-step="next"]');
+  await expect.poll(() => m.reads.some((r) => r.path.endsWith("date=2026-02-01"))).toBe(true);
+});
+
+it("Today reads nothing while the current period is being read, retries one that failed and rereads one that shows", async () => {
+  const m = await mountManagerHours({ fail: true });
+  await expect.poll(() => m.root.querySelector("[data-read-error]")).toBeTruthy();
+  const currentReads = () =>
+    m.reads.filter((r) => r.path === "/management-api/attendance/hours?kind=pay-period").length;
+  const failedReads = currentReads();
+  m.fail(false);
+  const today = deferred<ReturnType<typeof managerHours>>();
+  m.hold("/hours?kind=pay-period", today.promise);
+  await click(m.root, '[data-step="today"]');
+  await expect.poll(currentReads).toBe(failedReads + 1);
+  await click(m.root, '[data-step="today"]');
+  m.release();
+  today.resolve(managerHours());
+  await record(m.root);
+  expect(currentReads()).toBe(failedReads + 1);
+  await click(m.root, '[data-step="today"]');
+  await expect.poll(currentReads).toBe(failedReads + 2);
+  await record(m.root);
+});
+
 it("keeps the requested month visible and can return from a failed read", async () => {
   const m = await mountManagerHours();
   await record(m.root);
@@ -423,9 +481,11 @@ it("reads the initial period alongside lookups but blocks choosing a period unti
   const lookups = deferred<unknown>();
   const m = await mountManagerHours({ hold: { match: "/lookups", promise: lookups.promise } });
   await expect.poll(() => m.reads.some((r) => r.path.endsWith("/lookups"))).toBe(true);
-  const dateDisabledBefore =
-    m.root.querySelector<HTMLInputElement>('[data-step="previous"]')!.disabled;
+  const [dateDisabledBefore, todayDisabledBefore] = ["previous", "today"].map(
+    (name) => m.root.querySelector<HTMLInputElement>(`[data-step="${name}"]`)!.disabled,
+  );
   m.root.querySelector<HTMLElement>('[data-step="previous"]')!.click();
+  m.root.querySelector<HTMLElement>('[data-step="today"]')!.click();
   await m.el.updateComplete;
   await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
   const hoursReadsBefore = m.reads.filter((r) => r.path.includes("/hours?")).map((r) => r.path);
@@ -438,7 +498,9 @@ it("reads the initial period alongside lookups but blocks choosing a period unti
   ]);
   expect(hoursReadsBefore).toEqual(["/management-api/attendance/hours?kind=pay-period"]);
   expect(dateDisabledBefore).toBe(true);
+  expect(todayDisabledBefore).toBe(true);
   expect(m.root.querySelector('[data-step="previous"]')).toHaveProperty("disabled", false);
+  expect(m.root.querySelector('[data-step="today"]')).toHaveProperty("disabled", false);
 });
 
 it("starts one stream with Hours before lookups, hiding day actions until the viewer arrives", async () => {
@@ -492,7 +554,6 @@ async function stepThrough(m: Awaited<ReturnType<typeof mountManagerHours>>) {
     today: DOMRect;
     previous: DOMRect;
     words: DOMRect;
-    box: DOMRect;
   }[] = [];
   for (const period of payPeriods) {
     const before = m.root.querySelector("[data-hours-period]")!.textContent!.trim();
@@ -511,7 +572,6 @@ async function stepThrough(m: Awaited<ReturnType<typeof mountManagerHours>>) {
       next: row.querySelector('[data-step="next"]')!.getBoundingClientRect(),
       today: row.querySelector('[data-step="today"]')!.getBoundingClientRect(),
       words: title.getBoundingClientRect(),
-      box: row.querySelector(".fixed-title")!.getBoundingClientRect(),
     });
   }
   return boxes;

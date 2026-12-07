@@ -98,10 +98,24 @@ it.each([
   expect(onStep.mock.calls).toEqual([[other === "previous" ? -1 : 1]]);
 });
 
-it("leaves both steps on by default", async () => {
-  const view = await draw(base());
+it("switches off only Today when asked, and ignores a press on it", async () => {
+  const onStep = vi.fn();
+  const onToday = vi.fn();
+  const view = await draw({ ...base(), onStep, todayLabel: "Today", onToday, todayDisabled: true });
+  expect(step(view, "today")!.disabled).toBe(true);
   expect(step(view, "previous")!.disabled).toBe(false);
   expect(step(view, "next")!.disabled).toBe(false);
+  step(view, "today")!.click();
+  expect(onToday).not.toHaveBeenCalled();
+  step(view, "next")!.click();
+  expect(onStep.mock.calls).toEqual([[1]]);
+});
+
+it("leaves every step on by default", async () => {
+  const view = await draw({ ...base(), todayLabel: "Today", onToday: () => {} });
+  expect(step(view, "previous")!.disabled).toBe(false);
+  expect(step(view, "next")!.disabled).toBe(false);
+  expect(step(view, "today")!.disabled).toBe(false);
 });
 
 it("keeps the title box as wide as its widest candidate, whichever title shows", async () => {
@@ -126,8 +140,25 @@ it("keeps the title box as wide as its widest candidate, whichever title shows",
   }
 });
 
+it("rebuilds the hidden titles only when it is given another candidates array", async () => {
+  const candidates = ["1 – 7 Jun 2026", "May 2026"];
+  const built = vi.spyOn(candidates, "map");
+  const view = await mount("<div></div>");
+  const drawWith = (list: readonly string[]) =>
+    render(periodStepper({ ...base(), candidates: list }), view);
+  drawWith(candidates);
+  drawWith(candidates);
+  expect(built).toHaveBeenCalledOnce();
+  drawWith(["June 2026"]);
+  drawWith(candidates);
+  expect(built).toHaveBeenCalledTimes(2);
+  expect(
+    [...view.querySelectorAll(".fixed-title-sizer")].map((sizer) => sizer.textContent),
+  ).toEqual(candidates);
+});
+
 it("centres the title large, bold and in figures of one width, capitalised", async () => {
-  const view = await draw({ ...base(), title: html`<h2>semana 49</h2>` });
+  const view = await draw({ ...base(), title: html`<h2>week 49</h2>` });
   const reference = document.createElement("span");
   reference.style.fontSize = "var(--wt-font-size-lg)";
   reference.style.fontWeight = "var(--wt-font-weight-bold)";
@@ -150,12 +181,12 @@ it("centres the title large, bold and in figures of one width, capitalised", asy
 });
 
 it("shrinks the title box in a row too narrow for it and wraps the title in balanced lines inside it", async () => {
-  const long = "Lun 28 sept – dom 4 oct";
+  const long = "Mon 28 Sept – Sun 4 Oct";
   const view = await draw({
     ...base(),
     title: html`<h2>${long}</h2>`,
-    candidates: [long, "Septiembre de 2026"],
-    todayLabel: "Hoy",
+    candidates: [long, "September 2026"],
+    todayLabel: "Today",
     onToday: () => {},
   });
   const box = () => view.querySelector(".fixed-title")!.getBoundingClientRect();

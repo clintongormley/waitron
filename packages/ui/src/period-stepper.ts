@@ -1,10 +1,12 @@
 import "./components/wt-button.js";
 import { css, html, nothing, type TemplateResult } from "lit";
+import { guard } from "lit/directives/guard.js";
 
 export interface PeriodStepperOptions {
   /** The page's own heading element for the shown period. */
   title: TemplateResult;
-  /** Every title the page can show, so the box keeps one width and ‹ › stay put. */
+  /** Every title the page can show, so the box keeps one width and ‹ › stay put. Pass the same
+   *  array on every render: the hidden copies are rebuilt only when the array changes. */
   candidates?: readonly (string | TemplateResult)[];
   previousLabel: string;
   nextLabel: string;
@@ -12,26 +14,31 @@ export interface PeriodStepperOptions {
   nextDisabled?: boolean;
   onStep: (step: -1 | 1) => void;
   todayLabel?: string;
+  todayDisabled?: boolean;
   onToday?: () => void;
 }
+
+const noCandidates: readonly string[] = [];
 
 /** Draws `title` centred in a box as wide as the widest of `candidates`, so what sits beside the
  *  box stays put whichever candidate shows. The candidates are laid out unseen and unread in the
  *  same grid cell; the font rules sit on the box so the title and the candidates share them. In a
  *  row too narrow for the box, the box shrinks and the title wraps inside it. */
-export function fixedTitle(
+function fixedTitle(
   title: TemplateResult,
   candidates: readonly (string | TemplateResult)[],
 ): TemplateResult {
   return html`<div class="fixed-title">
     ${title}
-    ${candidates.map(
-      (candidate) => html`<span class="fixed-title-sizer" aria-hidden="true">${candidate}</span>`,
+    ${guard([candidates], () =>
+      candidates.map(
+        (candidate) => html`<span class="fixed-title-sizer" aria-hidden="true">${candidate}</span>`,
+      ),
     )}
   </div>`;
 }
 
-export const fixedTitleStyles = css`
+export const periodStepperStyles = css`
   .fixed-title {
     display: inline-grid;
     grid-template-columns: minmax(0, 1fr);
@@ -59,8 +66,6 @@ export const fixedTitleStyles = css`
   }
 `;
 
-export const periodStepperStyles = fixedTitleStyles;
-
 /** ‹ title › Today, drawn with no wrapper so the four controls sit in the page's own row. */
 export function periodStepper(options: PeriodStepperOptions): TemplateResult {
   const step = (by: -1 | 1, name: string, label: string, disabled: boolean, glyph: string) =>
@@ -75,12 +80,19 @@ export function periodStepper(options: PeriodStepperOptions): TemplateResult {
       >${glyph}</wt-button
     >`;
   const { todayLabel, onToday } = options;
+  const todayDisabled = !!options.todayDisabled;
   return html`${step(-1, "previous", options.previousLabel, !!options.previousDisabled, "‹")}${fixedTitle(
     options.title,
-    options.candidates ?? [],
+    options.candidates ?? noCandidates,
   )}${step(1, "next", options.nextLabel, !!options.nextDisabled, "›")}${
     todayLabel && onToday
-      ? html`<wt-button variant="secondary" data-step="today" @click=${onToday}
+      ? html`<wt-button
+          variant="secondary"
+          data-step="today"
+          ?disabled=${todayDisabled}
+          @click=${() => {
+            if (!todayDisabled) onToday();
+          }}
           >${todayLabel}</wt-button
         >`
       : nothing

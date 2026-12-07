@@ -95,7 +95,7 @@ function titleCandidates(): string[] {
 
 /** The dates the phone's day title is sized against: the 22nd to the 28th of each month of 2026,
  *  seven days in a row and so every weekday. Every day of two digits stands for every day, its
- *  digits drawn tabular by `fixedTitleStyles`. */
+ *  digits drawn tabular by `periodStepperStyles`. */
 export function dayTitleCandidateDates(): LocalDate[] {
   const dates: LocalDate[] = [];
   for (let month = 1; month <= 12; month++)

@@ -469,6 +469,21 @@ describe("Opening hours month", () => {
     expect(lefts).toEqual(lefts.map(([shown]) => [shown, lefts[0]![1]]));
   });
 
+  it("sizes the title against every month of the year it shows, in every language", async () => {
+    const el = await mount();
+    const sizers = () =>
+      [...root(el).querySelectorAll(".fixed-title-sizer")].map((sizer) => text(sizer));
+    const languages = Object.keys(VENUE_SERVICE_STRINGS).length;
+    expect(sizers()).toHaveLength(12 * languages);
+    expect(sizers().every((title) => title.endsWith(" 2026"))).toBe(true);
+    expect(sizers()).toContain("December 2026");
+    el.month = "2027-01";
+    await el.updateComplete;
+    expect(sizers()).toHaveLength(12 * languages);
+    expect(sizers().every((title) => title.endsWith(" 2027"))).toBe(true);
+    expect(sizers()).toContain("January 2027");
+  });
+
   it("steps a month either way from the requested month", async () => {
     const el = await mount(monthModel(), { month: "2027-01" });
     const months = events<{ month: string }>(el, "month-change");

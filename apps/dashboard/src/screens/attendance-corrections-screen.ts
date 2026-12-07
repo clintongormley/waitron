@@ -1,5 +1,5 @@
 import { formatRecentMinute, subscribeLocalDay } from "@waitron/shared";
-import { LitElement, css, html, nothing, type PropertyValues } from "lit";
+import { LitElement, html, nothing, type PropertyValues } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import { QueryController, type DashboardRequest, type LiveData } from "@waitron/dashboard-kit";
 import type {
@@ -29,6 +29,7 @@ import {
   attendanceDisputeStyles,
   renderDisputeComparison,
 } from "./attendance-dispute-comparison.js";
+import { attendanceCorrectionsStyles } from "./attendance-corrections-screen.styles.js";
 import { currentLocale, fill, t } from "../i18n/t.js";
 import { codeMessage, codeOf } from "../i18n/codes.js";
 import { LocaleChangeController } from "../state/locale-controller.js";
@@ -73,71 +74,7 @@ export class AttendanceCorrectionsScreen extends LitElement {
     pageTitleStyles,
     periodStepperStyles,
     attendanceDisputeStyles,
-    css`
-      :host {
-        display: block;
-        color: var(--wt-color-text);
-      }
-      h2 {
-        font-size: var(--wt-font-size-lg);
-      }
-      h1,
-      h2,
-      p {
-        margin: 0;
-        overflow-wrap: anywhere;
-      }
-      .screen,
-      .selectors,
-      section,
-      article,
-      ul {
-        display: grid;
-        gap: var(--wt-space-3);
-        grid-template-columns: minmax(0, 1fr);
-      }
-      .selectors {
-        grid-template-columns: repeat(auto-fit, minmax(min(100%, var(--wt-form-max-width)), 1fr));
-      }
-      .screen[hidden] {
-        display: none;
-      }
-      .close-grace {
-        display: grid;
-        max-width: var(--wt-form-max-width);
-        gap: var(--wt-space-2);
-      }
-      .actions {
-        display: flex;
-        flex-wrap: wrap;
-        gap: var(--wt-space-2);
-      }
-      .period {
-        flex-wrap: nowrap;
-        align-items: center;
-      }
-      section,
-      article {
-        padding: var(--wt-space-3);
-        border: 1px solid var(--wt-color-border);
-        border-radius: var(--wt-radius-md);
-        background: var(--wt-color-surface);
-      }
-      ul {
-        padding-inline-start: var(--wt-space-4);
-        margin: 0;
-      }
-      li {
-        overflow-wrap: anywhere;
-      }
-      .error {
-        color: var(--wt-color-danger);
-        overflow-wrap: anywhere;
-      }
-      time {
-        font-variant-numeric: tabular-nums;
-      }
-    `,
+    attendanceCorrectionsStyles,
   ];
   @property({ attribute: false }) request!: DashboardRequest;
   @property({ attribute: false }) liveData?: LiveData;
@@ -306,16 +243,25 @@ export class AttendanceCorrectionsScreen extends LitElement {
       if (generation === this.#generation && date === this.periodDate) this.hoursReading = false;
     }
   }
-  #period(direction: -1 | 1): void {
-    if (!this.isConnected || this.#blocked || this.#editor.open || !this.lookups) return;
+  get #periodLocked(): boolean {
+    return !this.isConnected || this.#blocked || this.#editor.open || !this.lookups;
+  }
+  /** The date ‹ or › reads, or null while that step is off. While the current period is unread
+   *  (Today's read is pending or failed), `periodFrom` still holds the bounds shown before Today,
+   *  so neither arrow has a period to step from. */
+  #stepDate(direction: -1 | 1): string | null {
     const from = this.periodFrom;
-    if (!from) return;
+    if (this.#periodLocked || !from || (!this.hours && this.periodDate === "")) return null;
     const step = periodStep(from, direction);
-    if (!this.hours && this.periodDate === step) return;
-    this.#readPeriod(!this.hours && this.periodDate !== from.start ? from.start : step);
+    if (!this.hours && this.periodDate === step) return null;
+    return !this.hours && this.periodDate !== from.start ? from.start : step;
+  }
+  #period(direction: -1 | 1): void {
+    const date = this.#stepDate(direction);
+    if (date !== null) this.#readPeriod(date);
   }
   #currentPeriod(): void {
-    if (!this.isConnected || this.#blocked || this.editorOpen || !this.lookups) return;
+    if (this.#periodLocked || (this.periodDate === "" && this.hoursReading)) return;
     this.#readPeriod("");
   }
   #readPeriod(date: string): void {
@@ -445,7 +391,6 @@ export class AttendanceCorrectionsScreen extends LitElement {
   }
   #periodControls(disabled: boolean) {
     const from = this.periodFrom;
-    const unavailable = disabled || !this.lookups || !from;
     return html`<div class="actions period" role="group" aria-label=${t("hours.window")}>
         ${periodStepper({
           title: html`<span data-hours-period aria-live="polite"
@@ -454,12 +399,11 @@ export class AttendanceCorrectionsScreen extends LitElement {
           candidates: periodLabelCandidates(),
           previousLabel: t("hours.previous"),
           nextLabel: t("hours.next"),
-          previousDisabled:
-            unavailable || (!this.hours && !!from && this.periodDate === periodStep(from, -1)),
-          nextDisabled:
-            unavailable || (!this.hours && !!from && this.periodDate === periodStep(from, 1)),
+          previousDisabled: this.#stepDate(-1) === null,
+          nextDisabled: this.#stepDate(1) === null,
           onStep: (step) => this.#period(step),
           todayLabel: t("hours.today"),
+          todayDisabled: this.#periodLocked,
           onToday: () => this.#currentPeriod(),
         })}
       </div>

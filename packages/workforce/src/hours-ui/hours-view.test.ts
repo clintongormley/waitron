@@ -3,6 +3,7 @@ import { page, userEvent } from "vitest/browser";
 import { cleanup, host, mount as mountHost } from "@waitron/ui/src/test-helpers.js";
 import { attendanceItem, hoursView } from "../../test/hours-view-fixtures.js";
 import { HoursView } from "./hours-view.js";
+import { hoursText } from "./strings.js";
 import type { PersonHours } from "../attendance-contract.js";
 
 afterEach(cleanup);
@@ -155,19 +156,66 @@ it("draws ‹ period › Today, and Today drops the chosen date so the view read
   ]);
 });
 
-it("Today chooses nothing while the selection is blocked", async () => {
+it("Today is switched off and chooses nothing while the selection is blocked", async () => {
   const { el } = await mount({ selectionBlocked: true });
   const selected = vi.fn();
   el.addEventListener("hours-select", selected);
-  await userEvent.click(el.shadowRoot!.querySelector<HTMLElement>('[data-step="today"]')!);
+  const today = el.shadowRoot!.querySelector<HTMLElement & { disabled: boolean }>(
+    '[data-step="today"]',
+  )!;
+  expect(today.disabled).toBe(true);
+  today.click();
   expect(selected).not.toHaveBeenCalled();
+});
+
+it.each([
+  ["on the dashboard", true, true],
+  ["on the till", false, false],
+])("Today follows ‹ › while a read is under way %s", async (_, dashboard, disabled) => {
+  const { el } = await mount({ dashboard, reading: true });
+  const root = el.shadowRoot!;
+  for (const name of ["previous", "next", "today"])
+    expect(root.querySelector(`[data-step="${name}"]`), name).toHaveProperty("disabled", disabled);
+});
+
+function pressToday(el: HoursView) {
+  return userEvent.click(el.shadowRoot!.querySelector<HTMLElement>('[data-step="today"]')!);
+}
+
+it("Today chooses nothing while the current window is being read, and reads it again once it shows", async () => {
+  const { el } = await mount({ view: hoursView({ selection: { kind: "month" } }), reading: true });
+  const seen: unknown[] = [];
+  el.addEventListener("hours-select", (event) => seen.push((event as CustomEvent).detail));
+  await pressToday(el);
+  expect(seen).toEqual([]);
+  el.reading = false;
+  await el.updateComplete;
+  await pressToday(el);
+  expect(seen).toEqual([{ selection: { kind: "month" } }]);
+});
+
+it("Today reads the current window again after its read failed", async () => {
+  const { el } = await mount({
+    view: hoursView({ selection: { kind: "month", date: "2025-11-01" } }),
+  });
+  const seen: unknown[] = [];
+  el.addEventListener("hours-select", (event) => seen.push((event as CustomEvent).detail));
+  await pressToday(el);
+  Object.assign(el, { view: null, reading: true });
+  await el.updateComplete;
+  el.reading = false;
+  await el.updateComplete;
+  await pressToday(el);
+  expect(seen).toEqual([{ selection: { kind: "month" } }, { selection: { kind: "month" } }]);
 });
 
 it("names Today in Spanish", async () => {
   const { el } = await mount();
   el.locale = "es-ES";
   await el.updateComplete;
-  expect(el.shadowRoot!.querySelector('[data-step="today"]')!.textContent?.trim()).toBe("Hoy");
+  const label = el.shadowRoot!.querySelector('[data-step="today"]')!.textContent?.trim();
+  expect(label).toBe(hoursText("es-ES", "hours.today"));
+  expect(label).not.toBe(hoursText("en", "hours.today"));
 });
 
 it("does not step past the last date the calendar can write", async () => {

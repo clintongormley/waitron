@@ -51,7 +51,8 @@ function monthLabel(locale: string, start: string): string {
 
 const titleCandidates = new Map<string, readonly string[]>();
 
-/** Every week and month title in `locale`, so ‹ › and Today stay put while stepping. */
+/** The week and month titles of one sample year in `locale`, so ‹ › and Today stay put while
+ *  stepping. */
 function periodTitles(locale: string): readonly string[] {
   let titles = titleCandidates.get(locale);
   if (!titles) {
@@ -242,6 +243,9 @@ export class HoursView extends LitElement {
   }
   protected emit(event: Event, type: string, detail: unknown = null): void {
     event.stopPropagation();
+    this.send(type, detail);
+  }
+  protected send(type: string, detail: unknown = null): void {
     if (!this.isConnected || ((this.reading || this.blocked) && type === "hours-day")) return;
     this.dispatchEvent(new CustomEvent(type, { detail, bubbles: true, composed: true }));
   }
@@ -253,11 +257,11 @@ export class HoursView extends LitElement {
     this.emit(event, "hours-select", { selection: this.selection });
   }
   #today(): void {
-    if (this.selectionBlocked) return;
+    if (this.selectionBlocked || (!this.selection.date && this.reading)) return;
     this.selection = { kind: this.selection.kind };
-    this.emit(new Event("today"), "hours-select", { selection: this.selection });
+    this.send("hours-select", { selection: this.selection });
   }
-  #move(event: Event, direction: number): void {
+  #move(direction: number): void {
     const date = this.selection.date ?? this.view?.businessDay;
     if (!date || this.selectionBlocked) return;
     let next: string;
@@ -270,7 +274,7 @@ export class HoursView extends LitElement {
     }
     if (!/^\d{4}-\d{2}-\d{2}$/.test(next)) return;
     this.selection = { ...this.selection, date: next };
-    this.emit(event, "hours-select", { selection: this.selection });
+    this.send("hours-select", { selection: this.selection });
   }
 
   #day(day: PersonHours["days"][number], view: PersonHours) {
@@ -342,8 +346,8 @@ export class HoursView extends LitElement {
   override render() {
     const view = this.view;
     const period = view?.period;
-    const stepDisabled =
-      this.selectionBlocked || (this.dashboard && this.reading) || (!view && !this.selection.date);
+    const todayDisabled = this.selectionBlocked || (this.dashboard && this.reading);
+    const stepDisabled = todayDisabled || (!view && !this.selection.date);
     const days = [...(view?.days ?? [])];
     if (view) {
       for (const { start } of view.openShifts) {
@@ -395,8 +399,9 @@ export class HoursView extends LitElement {
               nextLabel: this.#t("hours.next"),
               previousDisabled: stepDisabled,
               nextDisabled: stepDisabled,
-              onStep: (step) => this.#move(new Event("step"), step),
+              onStep: (step) => this.#move(step),
               todayLabel: this.#t("hours.today"),
+              todayDisabled,
               onToday: () => this.#today(),
             })}
           </div>

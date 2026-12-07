@@ -80,10 +80,6 @@ export class OpeningHoursYearView extends LitElement {
       .today-line strong {
         font-size: calc((var(--wt-font-size-lg) + var(--wt-font-size-xl)) / 2);
       }
-      .head h2 {
-        margin: 0;
-        font-variant-numeric: tabular-nums;
-      }
       .note {
         margin: 0 0 var(--wt-space-2);
         color: var(--wt-color-text-muted);
