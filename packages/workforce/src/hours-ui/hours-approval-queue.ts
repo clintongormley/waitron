@@ -92,14 +92,14 @@ export class HoursApprovalQueue extends LitElement {
         gap: var(--wt-space-2);
         min-inline-size: 0;
       }
-      h3,
+      h2,
       p,
       dl,
       dd {
         margin: 0;
         overflow-wrap: anywhere;
       }
-      h3 {
+      h2 {
         padding-inline-start: var(--wt-space-1);
         color: var(--wt-color-text-muted);
         font-size: var(--wt-font-size-sm);
@@ -436,7 +436,7 @@ export class HoursApprovalQueue extends LitElement {
       ${
         asked.length
           ? html`<section aria-labelledby="asked">
-              <h3 id="asked">${this.#t("hours.asked")} · ${asked.length}</h3>
+              <h2 id="asked">${this.#t("hours.asked")} · ${asked.length}</h2>
               ${asked.map((item) => this.#item(item, blocked))}
             </section>`
           : nothing
@@ -444,7 +444,7 @@ export class HoursApprovalQueue extends LitElement {
       ${
         disputed.length
           ? html`<section aria-labelledby="disputed">
-              <h3 id="disputed">${this.#t("hours.disputed")} · ${disputed.length}</h3>
+              <h2 id="disputed">${this.#t("hours.disputed")} · ${disputed.length}</h2>
               ${disputed.map((item) => this.#item(item, blocked))}
             </section>`
           : nothing
@@ -453,7 +453,7 @@ export class HoursApprovalQueue extends LitElement {
         this.queue
           ? html`<section data-finished-days aria-labelledby="finished">
               <header>
-                <h3 id="finished">${this.#t("hours.finished")} · ${finishedDays.length}</h3>
+                <h2 id="finished">${this.#t("hours.finished")} · ${finishedDays.length}</h2>
                 ${eligible.length ? html`<wt-button data-approve-all variant="ghost" .disabled=${blocked} @click=${() => this.emit("hours-approval-approve-days", { days: eligible })}>${this.#t("hours.approve_all", { count: String(eligible.length) })}</wt-button>` : nothing}
               </header>
               ${asked.length + disputed.length + finishedDays.length === 0 ? html`<p>${this.#t("hours.no_approvals")}</p>` : nothing}

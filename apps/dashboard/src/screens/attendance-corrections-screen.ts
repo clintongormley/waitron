@@ -10,7 +10,6 @@ import type {
   AttendanceDayView,
   AttendanceLookups,
   CorrectionItem,
-  FinishedAttendanceDay,
   ManagerHours,
 } from "@waitron/dashboard-modules";
 import {
@@ -27,10 +26,6 @@ import "../widgets/attendance-export-dialog.js";
 import { HoursApi } from "../api/hours.js";
 import "../widgets/hours-record.js";
 import { AttendanceApi } from "../api/attendance.js";
-import {
-  attendanceFinishedDaysStyles,
-  renderAttendanceFinishedDays,
-} from "./attendance-finished-days.js";
 import {
   attendanceDisputeStyles,
   renderDisputeComparison,
@@ -66,7 +61,6 @@ export class AttendanceCorrectionsScreen extends LitElement {
   static override styles = [
     baseStyles,
     pageTitleStyles,
-    attendanceFinishedDaysStyles,
     attendanceDisputeStyles,
     css`
       :host {
@@ -133,7 +127,6 @@ export class AttendanceCorrectionsScreen extends LitElement {
       }
     `,
   ];
-  @property() mode: "corrections" | "hours" = "corrections";
   @property({ attribute: false }) request!: DashboardRequest;
   @property({ attribute: false }) liveData?: LiveData;
   @state() private lookups: AttendanceLookups | null = null;
@@ -153,7 +146,6 @@ export class AttendanceCorrectionsScreen extends LitElement {
   #exportRead = 0;
   #hoursApi?: HoursApi;
   @state() private queue: CorrectionItem[] = [];
-  @state() private finishedDays: FinishedAttendanceDay[] | null = null;
   @state() private view: AttendanceDayView | null = null;
   @state() private selectedItemId: string | null = null;
   @state() private reading = false;
@@ -202,10 +194,7 @@ export class AttendanceCorrectionsScreen extends LitElement {
   override willUpdate(changed: PropertyValues): void {
     if (
       this.isConnected &&
-      (!this.#initialized ||
-        changed.has("request") ||
-        changed.has("liveData") ||
-        changed.has("mode"))
+      (!this.#initialized || changed.has("request") || changed.has("liveData"))
     )
       void this.#start();
   }
@@ -228,15 +217,14 @@ export class AttendanceCorrectionsScreen extends LitElement {
     this.exportOpen = false;
     this.exportOptions = null;
     this.exportError = "";
-    if (this.mode !== "hours" || !request) return;
+    if (!request) return;
     try {
       const options = await new AttendanceExportApi(request).options();
       if (
         this.isConnected &&
         read === this.#exportRead &&
         generation === this.#generation &&
-        request === this.request &&
-        this.mode === "hours"
+        request === this.request
       )
         this.exportOptions = options;
     } catch (error) {
@@ -260,7 +248,6 @@ export class AttendanceCorrectionsScreen extends LitElement {
     this.lookups = null;
     this.view = null;
     this.queue = [];
-    this.finishedDays = null;
     this.personId = "";
     this.editorOpen = false;
     this.#pending = null;
@@ -287,27 +274,16 @@ export class AttendanceCorrectionsScreen extends LitElement {
             this.reading = false;
           }
         }),
-        this.#watchQueue(),
+        this.#watchHours(),
       ]);
     } catch {
       /* QueryController publishes the read's failure. */
     }
   }
-  async #watchQueue(): Promise<void> {
-    if (this.mode === "hours") {
-      await this.#watchHours();
-      return;
-    }
-    await this.#queries.watch("queue", this.#api!.queueQuery(), (value) => {
-      this.queue = value.items;
-      this.finishedDays = value.finishedDays;
-    });
-  }
   get #personHours() {
     return this.hours?.people.find((person) => person.personId === this.personId)?.hours;
   }
   async #watchHours(): Promise<void> {
-    this.#queries.release("queue");
     const generation = this.#generation;
     const date = this.periodDate;
     this.hoursReading = true;
@@ -504,7 +480,6 @@ export class AttendanceCorrectionsScreen extends LitElement {
                     this.hours &&
                     !disabled &&
                     this.isConnected &&
-                    this.mode === "hours" &&
                     this.exportOptions?.available &&
                     this.exportOptions.canExportAll
                   )
@@ -687,30 +662,8 @@ export class AttendanceCorrectionsScreen extends LitElement {
     });
   }
   async #refresh(): Promise<void> {
-    await Promise.allSettled([this.#watchQueue(), this.#day()]);
+    await Promise.allSettled([this.#watchHours(), this.#day()]);
   }
-  #approveDays = async (days: FinishedAttendanceDay[]): Promise<void> => {
-    if (!this.isConnected || this.#blocked || this.editorOpen || this.readError) return;
-    const generation = this.#generation;
-    this.busy = true;
-    this.actionError = "";
-    try {
-      await this.#api!.approveDays(
-        days.map(({ personId, date, digest }) => ({ personId, date, digest })),
-      );
-    } catch (error) {
-      if (generation !== this.#generation) return;
-      const code = codeOf(error);
-      this.actionError =
-        code === "attendance.state_changed"
-          ? t("attendance.finished_days_changed")
-          : codeMessage(code);
-    }
-    if (generation !== this.#generation) return;
-    if (this.view) await this.#refresh();
-    else await this.#watchQueue().catch(() => undefined);
-    if (generation === this.#generation) this.busy = false;
-  };
   async #saved(result: AttendanceCommandResult, command: AttendanceCommand): Promise<void> {
     if (result.commandId !== command.commandId)
       throw new TypeError("Attendance result belongs to another command");
@@ -799,7 +752,7 @@ export class AttendanceCorrectionsScreen extends LitElement {
       return;
     }
     const generation = this.#generation;
-    const ownsBusy = this.#pending !== null || this.mode === "corrections";
+    const ownsBusy = this.#pending !== null;
     if (ownsBusy) this.busy = true;
     try {
       if (this.#pending) await this.#recover(this.#pending);
@@ -840,8 +793,8 @@ export class AttendanceCorrectionsScreen extends LitElement {
     const disabled = this.#blocked || this.editorOpen || !this.lookups;
     const ownDay = this.view?.personId === this.lookups?.viewer.personId;
     const screen = html`<div class="screen" ?hidden=${this.editorOpen}>
-      <h1>${t(this.mode === "hours" ? "hours.tab" : "attendance.queue_heading")}</h1>
-      ${this.mode === "hours" ? this.#periodControls(disabled) : nothing}
+      <h1>${t("hours.tab")}</h1>
+      ${this.#periodControls(disabled)}
       <div class="selectors">
         <wt-combobox
           name="attendancePerson"
@@ -875,22 +828,12 @@ export class AttendanceCorrectionsScreen extends LitElement {
         >
       </div>
       ${(!this.lookups && !this.readError) || this.reading || this.hoursReading ? html`<p role="status">${t("attendance.loading")}</p>` : nothing}
-      ${this.mode === "hours" && this.lookups ? this.#hoursRecord(disabled) : nothing}
-      ${(this.mode === "hours"
-        ? (["waiting-manager", "waiting-worker", "disputed"] as const)
-        : (["waiting-manager", "disputed"] as const)
-      ).map((status) => {
+      ${this.lookups ? this.#hoursRecord(disabled) : nothing}
+      ${(["waiting-manager", "waiting-worker", "disputed"] as const).map((status) => {
         const items = this.lookups ? this.queue.filter((item) => item.status === status) : [];
-        const heading =
-          this.mode === "hours"
-            ? statusLabel(status)
-            : t(
-                status === "waiting-manager"
-                  ? "attendance.asked_to_change"
-                  : "attendance.disputed_days",
-              );
+        const heading = statusLabel(status);
         return html`<section aria-label=${heading}>
-          <h2>${heading}${this.mode === "corrections" ? ` · ${items.length}` : nothing}</h2>
+          <h2>${heading}</h2>
           ${items.map(
             (item) =>
               html`<article>
@@ -911,16 +854,6 @@ export class AttendanceCorrectionsScreen extends LitElement {
           )}
         </section>`;
       })}
-      ${
-        this.mode === "corrections" && this.lookups && this.finishedDays
-          ? renderAttendanceFinishedDays(
-              this.finishedDays,
-              this.lookups,
-              disabled || !!this.readError,
-              this.#approveDays,
-            )
-          : nothing
-      }
       ${
         this.view
           ? html`<section data-day>
@@ -973,7 +906,7 @@ export class AttendanceCorrectionsScreen extends LitElement {
         dashboard
         .locale=${currentLocale()}
         .managerDay=${this.editorDay ?? undefined}
-        .backLabel=${t(this.mode === "hours" ? "hours.tab" : "attendance.queue_heading")}
+        .backLabel=${t("hours.tab")}
         .open=${this.editorOpen}
         .timeZone=${this.editorDay?.view.timeZone ?? "UTC"}
         .busy=${this.busy}

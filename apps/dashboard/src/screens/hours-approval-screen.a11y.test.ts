@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import { createRequest } from "@waitron/dashboard-kit";
 import { cleanupWidgets, expectNoA11yViolations, mountWidget } from "../widgets/test-helpers.js";
 import { currentLocale, setLocale } from "../i18n/t.js";
-import { AttendanceCorrectionsScreen } from "./attendance-corrections-screen.js";
+import { HoursApprovalScreen } from "./hours-approval-screen.js";
 
 afterEach(cleanupWidgets);
 describe.each(["light", "dark"] as const)("attendance queue in %s", (theme) => {
@@ -38,16 +38,14 @@ describe.each(["light", "dark"] as const)("attendance queue in %s", (theme) => {
               });
             },
           });
-          const { el, host } = await mountWidget<AttendanceCorrectionsScreen>(
-            "dashboard-attendance-corrections-screen",
+          const { el, host } = await mountWidget<HoursApprovalScreen>(
+            "dashboard-hours-approval-screen",
             { request },
             theme,
           );
           try {
-            if (state === "refused")
-              await expect
-                .poll(() => el.shadowRoot!.querySelector("[data-read-error]"))
-                .not.toBeNull();
+            const queue = el.shadowRoot!.querySelector("workforce-hours-approval-queue")!;
+            if (state === "refused") await expect.poll(() => queue.readError).not.toBe("");
             else if (state !== "loading")
               await expect
                 .poll(
@@ -63,14 +61,10 @@ describe.each(["light", "dark"] as const)("attendance queue in %s", (theme) => {
               );
               await el.updateComplete;
               el.shadowRoot!.querySelector<HTMLElement>("[data-open-day]")!.click();
-              await expect
-                .poll(() => el.shadowRoot!.querySelector("[data-edit-day]"))
-                .not.toBeNull();
-              el.shadowRoot!.querySelector<HTMLElement>("[data-edit-day]")!.click();
-              await el.updateComplete;
               const editor = el.shadowRoot!.querySelector(
                 "workforce-attendance-correction-dialog",
               )!;
+              await expect.poll(() => editor.open).toBe(true);
               await editor.updateComplete;
               expect(editor.shadowRoot!.querySelector("wt-top-bar")?.heading).toBeTruthy();
               [...editor.shadowRoot!.querySelectorAll<HTMLElement>("wt-button.shift-action")]

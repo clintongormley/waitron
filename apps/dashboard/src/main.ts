@@ -23,6 +23,7 @@ import { createSessionEpoch, createSessionSignals } from "./session-signals.js";
 import { DASHBOARD_ICONS } from "./icons.js";
 import "./dashboard-app.js";
 import "./screens/attendance-corrections-screen.js";
+import "./screens/hours-approval-screen.js";
 
 applyTokens(document.documentElement);
 startThemeChoice(document.documentElement);

@@ -5,7 +5,7 @@ import { LeaveController } from "@waitron/ui";
 import { createRequest } from "@waitron/dashboard-kit";
 import { cleanupWidgets, mountWidget } from "../widgets/test-helpers.js";
 import { t } from "../i18n/t.js";
-import "./attendance-corrections-screen.js";
+import "./hours-approval-screen.js";
 
 class AttendanceManagerLeaveApp extends LitElement {
   readonly leave = new LeaveController(this);
@@ -28,9 +28,9 @@ class AttendanceManagerLeaveApp extends LitElement {
     },
   });
   override render() {
-    return html`<dashboard-attendance-corrections-screen
+    return html`<dashboard-hours-approval-screen
         .request=${this.request}
-      ></dashboard-attendance-corrections-screen
+      ></dashboard-hours-approval-screen
       >${this.leave.render({ heading: t("unsaved.heading"), message: t("unsaved.message"), keepLabel: t("unsaved.keep"), discardLabel: t("unsaved.discard") })}`;
   }
 }
@@ -41,7 +41,7 @@ it("navigation and Escape use the app's leave choice for the manager's edited pr
     "attendance-manager-leave-test-app",
     {},
   );
-  const screen = app.shadowRoot!.querySelector("dashboard-attendance-corrections-screen")!;
+  const screen = app.shadowRoot!.querySelector("dashboard-hours-approval-screen")!;
   await expect
     .poll(
       () =>
@@ -55,9 +55,8 @@ it("navigation and Escape use the app's leave choice for the manager's edited pr
     .dispatchEvent(new CustomEvent("wt-change", { detail: { value: "2026-10-14" } }));
   await screen.updateComplete;
   await userEvent.click(screen.shadowRoot!.querySelector<HTMLElement>("[data-open-day]")!);
-  await expect.poll(() => screen.shadowRoot!.querySelector("[data-edit-day]")).not.toBeNull();
-  await userEvent.click(screen.shadowRoot!.querySelector<HTMLElement>("[data-edit-day]")!);
   const form = screen.shadowRoot!.querySelector("workforce-attendance-correction-dialog")!;
+  await expect.poll(() => form.open).toBe(true);
   await form.updateComplete;
   const reason = form.shadowRoot!.querySelector("wt-textarea")!;
   await reason.updateComplete;
@@ -92,8 +91,8 @@ it("navigation and Escape use the app's leave choice for the manager's edited pr
   await userEvent.click(choice.shadowRoot!.querySelector<HTMLElement>("[data-choice=discard]")!);
   await closed;
   expect(form.open).toBe(false);
-  await userEvent.click(screen.shadowRoot!.querySelector<HTMLElement>("[data-edit-day]")!);
+  await userEvent.click(screen.shadowRoot!.querySelector<HTMLElement>("[data-open-day]")!);
+  await expect.poll(() => form.open).toBe(true);
   await form.updateComplete;
-  expect(form.open).toBe(true);
   expect(form.shadowRoot!.querySelector("wt-textarea")!.value).toBe("");
 });

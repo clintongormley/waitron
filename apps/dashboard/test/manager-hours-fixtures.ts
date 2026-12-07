@@ -161,7 +161,7 @@ export async function mountManagerHours(
   const liveData = options.live ? new LiveData() : undefined;
   const mounted = await mountWidget<AttendanceCorrectionsScreen>(
     "dashboard-attendance-corrections-screen",
-    { request, liveData, mode: "hours" },
+    { request, liveData },
     options.theme,
   );
   const root = mounted.el.shadowRoot!;

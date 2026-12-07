@@ -1,0 +1,693 @@
+import { afterEach, beforeEach, expect, it, onTestFinished, vi } from "vitest";
+import { page, userEvent } from "vitest/browser";
+import { createRequest, LiveData } from "@waitron/dashboard-kit";
+import type {
+  AttendanceCommand,
+  CorrectionItem,
+  FinishedAttendanceDay,
+} from "@waitron/dashboard-modules";
+import type { LitElement } from "lit";
+import { cleanupWidgets, mountWidget, streamsOver } from "../widgets/test-helpers.js";
+import { currentLocale, setLocale } from "../i18n/t.js";
+import type { HoursApprovalScreen } from "./hours-approval-screen.js";
+import "./hours-approval-screen.js";
+import { day, item, lookups } from "../../test/manager-day-fixtures.js";
+
+let locale: string;
+beforeEach(() => {
+  locale = currentLocale();
+  setLocale("en-GB");
+});
+afterEach(() => {
+  cleanupWidgets();
+  setLocale(locale);
+});
+function deferred<T>() {
+  let resolve!: (value: T) => void;
+  const promise = new Promise<T>((r) => {
+    resolve = r;
+  });
+  return { promise, resolve };
+}
+async function mount(
+  options: {
+    own?: boolean;
+    admin?: boolean;
+    empty?: boolean;
+    live?: boolean;
+    lookupFailure?: boolean;
+    finishedDays?: FinishedAttendanceDay[];
+    items?: CorrectionItem[];
+  } = {},
+) {
+  const data = {
+    lookups: structuredClone(lookups),
+    day: structuredClone(day),
+    items: options.empty ? [] : structuredClone(options.items ?? [item]),
+    finishedDays: options.finishedDays ?? [],
+  };
+  if (options.empty)
+    data.day = { ...data.day, items: [], record: { ...data.day.record, entries: [] } };
+  if (options.own) {
+    data.lookups.viewer.personId = "worker";
+    data.lookups.people.push({ personId: "other", displayName: "Olga Other" });
+  }
+  if (options.admin) data.lookups.viewer.canSelfApprove = true;
+  const commands: AttendanceCommand[] = [];
+  const approvals: unknown[] = [];
+  const reads: { path: string; passive: string | null }[] = [];
+  let lookupFailure = options.lookupFailure ?? false;
+  let failRead = false;
+  let failWrite: string | null = null;
+  let refusalField: string | undefined;
+  let receipt: unknown = null;
+  let receiptFails = false;
+  let held: { path: string; promise: Promise<unknown> } | null = null;
+  const request = createRequest({
+    fetchImpl: async (path, init) => {
+      if (path.endsWith("/approve-days")) {
+        approvals.push(JSON.parse(init.body as string));
+        if (failWrite) return Response.json({ error: { code: failWrite } }, { status: 409 });
+        data.finishedDays = data.finishedDays.filter(
+          (row) => row.personId === data.lookups.viewer.personId,
+        );
+        return new Response(null, { status: 204 });
+      }
+      if (init.method === "POST") {
+        const command = JSON.parse(init.body as string) as AttendanceCommand;
+        commands.push(command);
+        if (failWrite === "lost") throw new Error("response lost");
+        if (failWrite)
+          return Response.json(
+            {
+              error: {
+                code: failWrite,
+                params: refusalField ? { field: refusalField } : undefined,
+              },
+            },
+            { status: 409 },
+          );
+        data.items = data.items.map((row) =>
+          row.id === ("itemId" in command ? command.itemId : "")
+            ? {
+                ...row,
+                status:
+                  command.action === "decline" ? ("declined" as const) : ("approved" as const),
+              }
+            : row,
+        );
+        data.day = { ...data.day, revision: "revision-2", items: data.items };
+        return Response.json({ commandId: command.commandId, entryIds: ["one"], replayed: false });
+      }
+      reads.push({ path, passive: new Headers(init.headers).get("x-waitron-live") });
+      if (held && path.includes(held.path)) return Response.json(await held.promise);
+      if (path.includes("/commands/")) {
+        if (receiptFails) throw new Error("offline");
+        return Response.json(receipt);
+      }
+      if (failRead && !path.endsWith("lookups")) throw new Error("offline");
+      if (path.endsWith("lookups")) {
+        if (lookupFailure) throw new Error("lookup offline");
+        return Response.json(data.lookups);
+      }
+      if (path.endsWith("/queue"))
+        return Response.json({
+          finishedDays: data.finishedDays,
+          items: data.items.filter((row) =>
+            ["waiting-manager", "waiting-worker", "disputed"].includes(row.status),
+          ),
+        });
+      if (path.includes("/day?")) {
+        const args = new URL(path, location.origin).searchParams;
+        return Response.json({
+          ...data.day,
+          personId: args.get("personId"),
+          date: args.get("date"),
+        });
+      }
+      throw new Error(`Unexpected ${path}`);
+    },
+  });
+  const liveData = options.live ? new LiveData() : undefined;
+  const mounted = await mountWidget<HoursApprovalScreen>("dashboard-hours-approval-screen", {
+    request,
+    liveData,
+  });
+  const root = mounted.el.shadowRoot!;
+  const queue = root.querySelector("workforce-hours-approval-queue")!;
+  const view = queue.shadowRoot!;
+  if (!lookupFailure)
+    await expect.poll(() => view.querySelector("[data-finished-days]")).toBeTruthy();
+  return {
+    ...mounted,
+    root,
+    queue,
+    view,
+    data,
+    commands,
+    approvals,
+    reads,
+    liveData,
+    failReads: (value = true) => {
+      failRead = value;
+    },
+    allowLookups: () => {
+      lookupFailure = false;
+    },
+    refuse: (code: string | null, field?: string) => {
+      failWrite = code;
+      refusalField = field;
+    },
+    receipt: (value: unknown, fails = false) => {
+      receipt = value;
+      receiptFails = fails;
+    },
+    hold: (path: string, promise: Promise<unknown>) => {
+      held = { path, promise };
+    },
+  };
+}
+type Mounted = Awaited<ReturnType<typeof mount>>;
+function button(root: ParentNode, label: string) {
+  return [...root.querySelectorAll<HTMLElement & { disabled: boolean }>("wt-button")].find(
+    (candidate) => candidate.textContent!.trim() === label,
+  );
+}
+async function press(root: ParentNode, label: string) {
+  const target = button(root, label);
+  expect(target, label).toBeTruthy();
+  await userEvent.click(target!);
+}
+async function change(root: ParentNode, name: string, value: string) {
+  const field = root.querySelector<HTMLElement>(`[name=${name}]`)!;
+  field.dispatchEvent(new CustomEvent("wt-change", { detail: { value } }));
+  await (field.getRootNode() as ShadowRoot & { host: LitElement }).host.updateComplete;
+}
+function alerts(m: Mounted) {
+  return [...m.view.querySelectorAll("[role=alert]")].map((alert) => alert.textContent).join();
+}
+async function openEditor(m: Mounted, label = "Edit") {
+  await press(m.view, label);
+  const editor = m.root.querySelector("workforce-attendance-correction-dialog")!;
+  await expect.poll(() => editor.open).toBe(true);
+  await editor.updateComplete;
+  return editor;
+}
+async function openChosenDay(m: Mounted) {
+  await change(m.root, "attendancePerson", "worker");
+  await change(m.root, "attendanceDay", "2026-10-14");
+  await userEvent.click(m.root.querySelector<HTMLElement>("[data-open-day]")!);
+  const editor = m.root.querySelector("workforce-attendance-correction-dialog")!;
+  await expect.poll(() => editor.open).toBe(true);
+  await editor.updateComplete;
+  return editor;
+}
+
+it("shows the shared queue under To approve, passively read as soon as lookups arrive, with no export", async () => {
+  const m = await mount();
+  expect(m.root.querySelector("h1")!.textContent).toBe("To approve");
+  expect(m.queue.dashboard).toBe(true);
+  expect(m.view.textContent).toContain("Asked to change");
+  expect(m.view.textContent).toContain("Finished days");
+  expect(m.view.textContent).toContain("Closed the shop late");
+  expect(m.view.textContent).toContain("Ana Worker");
+  expect(m.reads.some((read) => read.path.endsWith("/queue"))).toBe(true);
+  expect(m.reads.every((read) => read.passive === "1")).toBe(true);
+  expect(m.root.querySelector("[data-export]")).toBeNull();
+  expect(m.root.querySelector("dashboard-attendance-export-dialog")).toBeNull();
+});
+
+it.each(["approve", "decline"] as const)(
+  "%s sends the exact command with the day's current revision and refreshes without a feed",
+  async (action) => {
+    const m = await mount();
+    await press(m.view, action === "approve" ? "Approve" : "Decline");
+    await expect.poll(() => m.commands.length).toBe(1);
+    expect(m.commands[0]).toEqual({
+      action,
+      itemId: "request-1",
+      expectedRevision: "revision-1",
+      commandId: expect.any(String),
+    });
+    expect(m.reads.some((read) => read.path.includes("/day?personId=worker&date=2026-10-14"))).toBe(
+      true,
+    );
+    await expect.poll(() => m.view.textContent).not.toContain("Closed the shop late");
+    expect(m.reads.filter((read) => read.path.endsWith("/queue")).length).toBeGreaterThan(1);
+  },
+);
+
+it("an admin can self-approve, a non-admin cannot, and nobody can self-decline or self-edit", async () => {
+  const m = await mount({ own: true });
+  expect(m.view.textContent).toContain("Closed the shop late");
+  expect(button(m.view, "Approve")).toBeUndefined();
+  expect(button(m.view, "Decline")).toBeUndefined();
+  expect(button(m.view, "Edit")).toBeUndefined();
+  m.host.remove();
+  const admin = await mount({ own: true, admin: true });
+  expect(button(admin.view, "Decline")).toBeUndefined();
+  expect(button(admin.view, "Edit")).toBeUndefined();
+  await press(admin.view, "Approve");
+  await expect.poll(() => admin.commands.length).toBe(1);
+});
+
+it.each([
+  ["no longer ready", { readyToApply: false }],
+  ["overtaken", { status: "overtaken" as const }],
+])("a request %s since the list was read is refused without sending", async (_name, patch) => {
+  const m = await mount();
+  m.data.day = { ...m.data.day, revision: "changed", items: [{ ...item, ...patch }] };
+  await press(m.view, "Approve");
+  await expect
+    .poll(() => alerts(m))
+    .toContain("The attendance record changed. Read its latest history before responding.");
+  expect(m.commands).toEqual([]);
+});
+
+it.each(["current", "changed"] as const)(
+  "approves only displayed eligible days when the list is %s",
+  async (state) => {
+    vi.setSystemTime(new Date("2026-10-16T01:30:00Z"));
+    onTestFinished(() => {
+      vi.useRealTimers();
+    });
+    const own = { personId: "manager", date: "2026-10-15", digest: "B".repeat(64) };
+    const other = { personId: "worker", date: "2026-10-16", digest: "C".repeat(64) };
+    const times = [
+      { kind: "in", at: "2026-10-16T09:00:00.000Z", offsetMinutes: 120, automatic: false },
+      { kind: "out", at: "2026-10-16T17:00:00.000Z", offsetMinutes: 120, automatic: true },
+    ] as FinishedAttendanceDay["times"];
+    const changed = { ...other, digest: "D".repeat(64) };
+    const m = await mount({
+      finishedDays: [
+        {
+          ...own,
+          times: times.map((time) => ({ ...time, at: time.at.replace("10-16T", "10-15T") })),
+        },
+        { ...other, times },
+      ],
+      items: [
+        item,
+        {
+          ...item,
+          id: "disputed",
+          direction: "manager_proposal",
+          status: "disputed",
+          requestedByPersonId: "manager",
+          reason: "I left earlier",
+        },
+        { ...item, id: "worker-reply", status: "waiting-worker", reason: "Waiting for a reply" },
+      ],
+    });
+    expect(m.view.textContent).toContain("Closed the shop late");
+    expect(m.view.textContent).toContain("Asked to change");
+    expect(m.view.textContent).toContain("Disputed");
+    expect(m.view.querySelector("article[data-disputed]")).not.toBeNull();
+    expect(m.view.textContent).not.toContain("Waiting for a reply");
+    const section = () => m.view.querySelector("[data-finished-days]")!;
+    expect(section().textContent).toContain("Finished days");
+    expect(section().textContent).toContain("Ana Worker");
+    expect(section().textContent).toContain("Morgan Manager");
+    expect(section().textContent).toContain("11:00");
+    expect(section().textContent).toContain("Approve all 1");
+    if (state === "changed") {
+      m.refuse("attendance.state_changed");
+      m.data.finishedDays[1] = {
+        ...changed,
+        times: [times[0]!, { ...times[1]!, at: "2026-10-16T18:00:00.000Z" }],
+      };
+    }
+    await userEvent.click(section().querySelector<HTMLElement>("[data-approve-all]")!);
+    expect(m.approvals).toEqual([{ days: [other] }]);
+    if (state === "changed") {
+      await expect
+        .poll(() => alerts(m))
+        .toContain("Review the latest list before approving again.");
+      m.refuse(null);
+      await expect.poll(() => section().textContent).toContain("20:00");
+      await expect
+        .poll(
+          () =>
+            section().querySelector<HTMLElement & { disabled: boolean }>("[data-approve-all]")
+              ?.disabled,
+        )
+        .toBe(false);
+      await userEvent.click(section().querySelector<HTMLElement>("[data-approve-all]")!);
+      expect(m.approvals).toEqual([{ days: [other] }, { days: [changed] }]);
+    }
+    await expect.poll(() => section().textContent).not.toContain("Ana Worker");
+    expect(section().textContent).toContain("Morgan Manager");
+    expect(m.queue.actionError).toBe("");
+  },
+);
+
+it("Open day on a chosen empty day sends one whole-day proposal, and closes the saved editor before a failed refresh", async () => {
+  const m = await mount({ empty: true });
+  const dialog = await openChosenDay(m);
+  await page.getByRole("button", { name: "Add a shift" }).click();
+  await page.getByRole("button", { name: "Add a break" }).click();
+  for (const [name, value] of [
+    ["attendanceTime0", "08:00"],
+    ["attendanceTime1", "12:00"],
+    ["attendanceTime2", "12:30"],
+    ["attendanceTime3", "16:00"],
+    ["attendanceReason", "Forgot the whole shift"],
+  ])
+    await change(dialog.shadowRoot!, name!, value!);
+  m.failReads();
+  await userEvent.click(dialog.shadowRoot!.querySelector<HTMLElement>("[data-save]")!);
+  await expect.poll(() => m.commands.length).toBe(1);
+  await expect.poll(() => dialog.open).toBe(false);
+  expect(m.commands[0]).toEqual({
+    action: "propose",
+    personId: "worker",
+    date: "2026-10-14",
+    expectedRevision: "revision-1",
+    commandId: expect.any(String),
+    changes: [
+      { target: { missingKind: "in" }, at: "2026-10-14T06:00:00.000Z", offsetMinutes: 120 },
+      {
+        target: { missingKind: "break_start" },
+        at: "2026-10-14T10:00:00.000Z",
+        offsetMinutes: 120,
+      },
+      { target: { missingKind: "break_end" }, at: "2026-10-14T10:30:00.000Z", offsetMinutes: 120 },
+      { target: { missingKind: "out" }, at: "2026-10-14T14:00:00.000Z", offsetMinutes: 120 },
+    ],
+    reason: "Forgot the whole shift",
+  });
+  await expect.poll(() => alerts(m)).toContain("connect");
+});
+
+it("choosing the manager's own day sends them to My hours and opens no editor", async () => {
+  const m = await mount();
+  await change(m.root, "attendancePerson", "manager");
+  await change(m.root, "attendanceDay", "2026-10-14");
+  expect(m.root.querySelector("[data-open-day]")).toBeNull();
+  const ownHours = m.root.querySelector("a[data-own-hours]");
+  expect(ownHours?.textContent).toBe("To change your own hours, open My hours.");
+  expect(ownHours?.getAttribute("href")).toBe("/my-hours");
+});
+
+it("a day for the wrong person is refused without opening its editor", async () => {
+  const m = await mount();
+  m.hold("/day?", Promise.resolve({ ...day, personId: "foreign" }));
+  await change(m.root, "attendanceDay", "2026-10-14");
+  await userEvent.click(m.root.querySelector<HTMLElement>("[data-open-day]")!);
+  await expect.poll(() => m.queue.readError).not.toBe("");
+  expect(m.root.querySelector("workforce-attendance-correction-dialog")!.open).toBe(false);
+});
+
+it("Edit on a request answers it from the day's current times and names To approve on its back control", async () => {
+  const m = await mount();
+  const out = m.data.day.record.entries[0]!;
+  m.data.day.record.entries.unshift({
+    ...out,
+    author: { kind: "worker", personId: "worker" },
+    entry: { ...out.entry, entryId: "in-1", entryKind: "in", eventAt: "2026-10-14T08:00:00.000Z" },
+  });
+  const editor = await openEditor(m);
+  const form = editor.shadowRoot!;
+  expect(form.querySelector("wt-top-bar")?.heading).toContain("Ana ·");
+  expect(form.querySelector("wt-top-bar")?.backLabel).toBe("To approve");
+  expect(form.querySelector("[name=attendanceTime1]")).toHaveProperty("value", "18:30");
+  expect(form.textContent).toContain("Waitron: 18:00 · Ana asked for 18:30.");
+  await change(form, "attendanceTime1", "19:00");
+  await change(form, "attendanceReason", "Confirmed with the shift lead");
+  expect(form.querySelector("[data-save]")?.textContent).toBe("Save and send to Ana");
+  await userEvent.click(form.querySelector<HTMLElement>("[data-save]")!);
+  await expect.poll(() => m.commands.length).toBe(1);
+  expect(m.commands[0]).toEqual({
+    action: "propose",
+    commandId: expect.any(String),
+    expectedRevision: "revision-1",
+    personId: "worker",
+    date: "2026-10-14",
+    replaces: "request-1",
+    reason: "Confirmed with the shift lead",
+    changes: [{ target: { entryId: "out-1" }, at: "2026-10-14T17:00:00.000Z", offsetMinutes: 120 }],
+  });
+});
+
+it("Edit on a request the day no longer holds is refused and opens no editor", async () => {
+  const m = await mount();
+  m.data.day = { ...m.data.day, items: [] };
+  await press(m.view, "Edit");
+  await expect.poll(() => alerts(m)).toContain("The attendance record changed.");
+  expect(m.root.querySelector("workforce-attendance-correction-dialog")!.open).toBe(false);
+});
+
+it("names To approve on the editor's back control in Spanish", async () => {
+  setLocale("es-ES");
+  const m = await mount();
+  const editor = await openEditor(m, "Editar");
+  expect(editor.shadowRoot!.querySelector("wt-top-bar")!.backLabel).toBe("Por aprobar");
+  expect(editor.backLabel).toBe(m.root.querySelector("h1")!.textContent);
+});
+
+it.each(["keyboard and Escape", "pointer and Back"] as const)(
+  "returns focus to the queue's Edit after the editor closes, opened by %s",
+  async (how) => {
+    const m = await mount();
+    const edit = button(m.view, "Edit")!;
+    const editor = m.root.querySelector("workforce-attendance-correction-dialog")!;
+    if (how === "keyboard and Escape") {
+      edit.focus();
+      await userEvent.keyboard("{Enter}");
+    } else await userEvent.click(edit);
+    await expect.poll(() => editor.open).toBe(true);
+    await editor.updateComplete;
+    const bar = editor.shadowRoot!.querySelector("wt-top-bar")!;
+    if (how === "keyboard and Escape") await userEvent.keyboard("{Escape}");
+    else await userEvent.click(bar.shadowRoot!.querySelector<HTMLElement>("wt-button")!);
+    await expect.poll(() => editor.open).toBe(false);
+    await expect.poll(() => m.view.activeElement).toBe(edit);
+  },
+);
+
+it("a changed live day preserves an edited proposal, blocks its stale submission, and says why", async () => {
+  const m = await mount({ live: true });
+  const dialog = await openEditor(m);
+  await change(dialog.shadowRoot!, "attendanceReason", "Count the actual finish");
+  m.data.day = {
+    ...m.data.day,
+    revision: "external-change",
+    items: [{ ...item, status: "disputed" }],
+  };
+  m.liveData!.invalidate([{ type: "time_entries" }]);
+  await expect
+    .poll(() => dialog.shadowRoot!.textContent)
+    .toContain("The attendance record changed.");
+  expect(
+    (dialog.shadowRoot!.querySelector("[name=attendanceReason]") as HTMLElement & { value: string })
+      .value,
+  ).toBe("Count the actual finish");
+  expect(
+    (dialog.shadowRoot!.querySelector("[data-save]") as HTMLElement & { disabled: boolean })
+      .disabled,
+  ).toBe(true);
+  expect(
+    [...m.root.querySelectorAll("[role=status]")].map((status) => status.textContent).join(),
+  ).toContain("The attendance record changed.");
+  dialog.dispatchEvent(
+    new CustomEvent("correction-save", {
+      detail: { changes: item.changes, reason: "Count the actual finish" },
+      bubbles: true,
+      composed: true,
+    }),
+  );
+  expect(m.commands).toEqual([]);
+});
+
+it("a refusal survives a later successful passive read", async () => {
+  const m = await mount({ live: true });
+  m.refuse("attendance.state_changed");
+  await press(m.view, "Approve");
+  await expect.poll(() => m.queue.actionError).toBeTruthy();
+  const message = m.queue.actionError;
+  const count = m.reads.filter((r) => r.path.endsWith("/queue")).length;
+  m.liveData!.invalidate([{ type: "time_entries" }]);
+  await expect
+    .poll(() => m.reads.filter((r) => r.path.endsWith("/queue")).length)
+    .toBeGreaterThan(count);
+  expect(m.queue.actionError).toBe(message);
+});
+
+it.each([
+  [
+    "attendance.state_changed",
+    "The attendance record changed. Read its latest history before responding.",
+  ],
+  [
+    "correction.not_pending",
+    "This request has changed. Read its latest history before responding.",
+  ],
+  ["correction.not_permitted", "You cannot authorise this change. Ask another eligible manager."],
+])("explains the refused %s action", async (code, message) => {
+  const m = await mount();
+  m.refuse(code);
+  await press(m.view, "Approve");
+  await expect.poll(() => alerts(m)).toBe(message);
+});
+
+it("a lost POST checks its command receipt before any retry and never sends automatically", async () => {
+  const m = await mount();
+  m.refuse("lost");
+  m.receipt(null, true);
+  await press(m.view, "Approve");
+  await expect.poll(() => m.root.querySelector("[data-retry-read]")).not.toBeNull();
+  expect(m.commands).toHaveLength(1);
+  expect(button(m.view, "Decline")!.disabled).toBe(true);
+  m.receipt({ commandId: m.commands[0]!.commandId, entryIds: ["approval"], replayed: true });
+  await userEvent.click(m.root.querySelector<HTMLElement>("[data-retry-read]")!);
+  await expect.poll(() => m.root.querySelector("[data-retry-read]")).toBeNull();
+  expect(m.commands).toHaveLength(1);
+  expect(m.reads.some((r) => r.path.endsWith(`/commands/${m.commands[0]!.commandId}`))).toBe(true);
+});
+
+it("a known absent receipt offers an explicit retry of only the original command", async () => {
+  const m = await mount();
+  m.refuse("lost");
+  m.receipt(null);
+  await press(m.view, "Approve");
+  await expect.poll(() => button(m.view, "Retry response")?.disabled).toBe(false);
+  expect(m.commands).toHaveLength(1);
+  expect(m.root.textContent).toContain("No response was recorded.");
+  const original = structuredClone(m.commands[0]);
+  expect(button(m.view, "Decline")!.disabled).toBe(true);
+  expect(
+    (m.root.querySelector("[name=attendancePerson]") as HTMLElement & { disabled: boolean })
+      .disabled,
+  ).toBe(true);
+  m.refuse(null);
+  await press(m.view, "Retry response");
+  await expect.poll(() => m.commands.length).toBe(2);
+  expect(m.commands[1]).toEqual(original);
+  await expect.poll(() => button(m.view, "Retry response")).toBeUndefined();
+});
+
+it("a receipt naming another command remains uncertain and never unlocks another write", async () => {
+  const m = await mount();
+  m.refuse("lost");
+  m.receipt({ commandId: "somebody-else", entryIds: ["wrong"], replayed: true });
+  await press(m.view, "Approve");
+  await expect.poll(() => m.root.querySelector("[data-retry-read]")).not.toBeNull();
+  expect(button(m.view, "Retry response")).toBeUndefined();
+  button(m.view, "Decline")!.click();
+  expect(m.commands).toHaveLength(1);
+});
+
+it("a refused proposal naming reason marks the field and retains the draft for a retry", async () => {
+  const m = await mount();
+  const dialog = await openEditor(m);
+  await change(dialog.shadowRoot!, "attendanceReason", "The real end");
+  await change(dialog.shadowRoot!, "attendanceTime0", "19:00");
+  m.refuse("management.request_invalid", "reason");
+  await userEvent.click(dialog.shadowRoot!.querySelector<HTMLElement>("[data-save]")!);
+  await expect
+    .poll(
+      () =>
+        (
+          dialog.shadowRoot!.querySelector("[name=attendanceReason]") as HTMLElement & {
+            error: string;
+          }
+        ).error,
+    )
+    .toBe("Check the reason for the change.");
+  m.refuse(null);
+  await userEvent.click(dialog.shadowRoot!.querySelector<HTMLElement>("[data-save]")!);
+  await expect.poll(() => dialog.open).toBe(false);
+  expect(m.commands).toHaveLength(2);
+});
+
+it("a decision whose day read answers after the screen was reopened sends nothing", async () => {
+  const m = await mount();
+  const late = deferred<unknown>();
+  m.hold("/day?", late.promise);
+  await press(m.view, "Approve");
+  m.el.remove();
+  await m.el.updateComplete;
+  m.host.append(m.el);
+  await m.el.updateComplete;
+  late.resolve(day);
+  await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
+  expect(m.commands).toEqual([]);
+});
+
+it("starts one stream despite failed lookups, hiding self-actions and the chooser until recovery", async () => {
+  const m = await mount({ live: true, own: true, lookupFailure: true });
+  const { streams, liveUpdates } = streamsOver(m.liveData!);
+  try {
+    liveUpdates.start();
+    await expect.poll(() => m.queue.readError).not.toBe("");
+    expect(streams).toHaveLength(1);
+    expect(decodeURIComponent(streams[0]!.url)).toContain('"type":"time_entries"');
+    expect(m.view.textContent).not.toContain("Closed the shop late");
+    expect(
+      m.root.querySelector("[data-open-day]")!.shadowRoot!.querySelector("button")!.disabled,
+    ).toBe(true);
+    expect(
+      m.root.querySelector('[name="attendanceDay"]')!.shadowRoot!.querySelector("input")!.disabled,
+    ).toBe(true);
+    m.allowLookups();
+    m.liveData!.invalidate([{ type: "persons" }]);
+    await expect.poll(() => m.view.textContent).toContain("Closed the shop late");
+    expect(button(m.view, "Approve")).toBeUndefined();
+    expect(button(m.view, "Decline")).toBeUndefined();
+    expect(m.reads.every((read) => read.passive === "1")).toBe(true);
+    expect(streams).toHaveLength(1);
+    expect(streams[0]!.close).not.toHaveBeenCalled();
+  } finally {
+    m.el.remove();
+    liveUpdates.stop();
+  }
+});
+
+it("a failed lookup can be retried from the queue's Retry", async () => {
+  const m = await mount({ lookupFailure: true });
+  await expect.poll(() => m.queue.readError).not.toBe("");
+  expect(m.view.textContent).not.toContain("Reading the hours to approve");
+  m.allowLookups();
+  await press(m.view, "Retry");
+  await expect.poll(() => m.view.textContent).toContain("Ana Worker");
+  expect(m.queue.readError).toBe("");
+});
+
+it("a disputed request's Take the worker's time sends approve on the current revision", async () => {
+  const m = await mount({ live: true });
+  const dispute: CorrectionItem = {
+    ...item,
+    direction: "manager_proposal",
+    status: "disputed",
+    requestedByPersonId: "manager",
+    workerVersion: { changes: item.changes },
+  };
+  m.data.items = [dispute];
+  m.data.day = { ...m.data.day, revision: "worker-response", items: [dispute] };
+  m.liveData!.invalidate([{ type: "time_entries" }]);
+  await expect.poll(() => button(m.view, "Take Ana’s time")).toBeTruthy();
+  await press(m.view, "Take Ana’s time");
+  await expect
+    .poll(() => m.commands[0])
+    .toEqual({
+      action: "approve",
+      itemId: item.id,
+      expectedRevision: "worker-response",
+      commandId: expect.any(String),
+    });
+});
+
+it("reads a day passively and leaves no day watched once its editor closes", async () => {
+  const m = await mount({ live: true });
+  const editor = await openEditor(m);
+  editor.dispatchEvent(new CustomEvent("correction-cancel", { bubbles: true, composed: true }));
+  await expect.poll(() => editor.open).toBe(false);
+  const dayReads = () => m.reads.filter((read) => read.path.includes("/day?")).length;
+  const count = dayReads();
+  m.liveData!.invalidate([{ type: "time_entries" }]);
+  await expect
+    .poll(() => m.reads.filter((r) => r.path.endsWith("/queue")).length)
+    .toBeGreaterThan(1);
+  expect(dayReads()).toBe(count);
+  expect(m.reads.every((read) => read.passive === "1")).toBe(true);
+});
