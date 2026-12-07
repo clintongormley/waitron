@@ -1,6 +1,5 @@
 // Layer: the pure rules behind the Discount sheet: which reasons and kinds it offers, the typed
-// value's checks, the choice it sends, and the words around the box's preview. Each money and
-// choice case is copied from the adjustment window's test named beside it.
+// value's checks, the choice it sends, and the words around the box's preview.
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { formatMoney } from "@waitron/shared";
 import { currentLocale, setLocale, t } from "../i18n/t.js";
@@ -48,7 +47,6 @@ const reason = (
   ...over,
 });
 
-// The reasons of adjustment-dialog.combined.test.ts.
 const free = reason("Free", ["comp"]);
 const percent = reason("Percent", ["discount_percent"], { maxPercentBp: 1000 });
 const amount = reason("Amount", ["discount_amount"]);
@@ -57,7 +55,6 @@ const mixed = reason("Mixed", ["comp", "discount_percent", "discount_amount"], {
 });
 const voiding = reason("Void", ["cancel"]);
 
-// The reasons of adjustment-dialog.test.ts.
 const complaint = reason("Complaint", ["comp", "discount_percent"]);
 const mistake = reason("Mistake", ["cancel"], { noteRequired: true });
 const regular = reason("Regular", ["discount_percent", "discount_amount"]);
@@ -115,7 +112,6 @@ const preview = (over: Partial<AdjustmentPreview> = {}): AdjustmentPreview => ({
 });
 
 describe("the reasons and kinds offered", () => {
-  // adjustment-dialog.combined.test.ts:88, "offers every non-cancel reason …"
   it("offers every non-cancel reason on a dish", () => {
     expect(offeredReasons([free, percent, amount, mixed, voiding], dish).map((r) => r.id)).toEqual([
       "Free",
@@ -125,8 +121,6 @@ describe("the reasons and kinds offered", () => {
     ]);
   });
 
-  // adjustment-dialog.test.ts:163, "lists the reasons for the kind of discount chosen": % offers
-  // Complaint and Regular, € offers Regular and Staff meal; the sheet offers either.
   it("offers on the bill every reason allowing a percentage or an amount", () => {
     expect(
       offeredReasons([complaint, mistake, regular, staffMeal], bill("50.00")).map((r) => r.id),
@@ -134,14 +128,12 @@ describe("the reasons and kinds offered", () => {
     expect(offeredReasons([free], bill("50.00"))).toEqual([]);
   });
 
-  // adjustment-dialog.test.ts:179, :195 and :1193
   it("offers on the bill only the kinds some reason allows, Free needing a percentage too", () => {
     expect(discountKinds([staffMeal])).toEqual(["amount"]);
     expect(discountKinds([mistake])).toEqual([]);
     expect(discountKinds([complaint, regular, staffMeal])).toEqual(["free", "percent", "amount"]);
   });
 
-  // adjustment-dialog.combined.test.ts:108, "auto-selects the only allowed action for %s"
   it("allows on a dish exactly the reason's kinds, Free before % before €", () => {
     expect(reasonKinds(free, dish)).toEqual(["free"]);
     expect(reasonKinds(percent, dish)).toEqual(["percent"]);
@@ -150,7 +142,6 @@ describe("the reasons and kinds offered", () => {
     expect(reasonKinds(voiding, dish)).toEqual([]);
   });
 
-  // adjustment-dialog.test.ts:1207, "… under the reasons that allow Free and a percentage"
   it("allows Free on the bill only under a reason with a percentage too", () => {
     expect(reasonKinds(staffMeal, bill("40.00"))).toEqual(["amount"]);
     expect(reasonKinds(complaint, bill("40.00"))).toEqual(["free", "percent"]);
@@ -159,7 +150,6 @@ describe("the reasons and kinds offered", () => {
 });
 
 describe("the choice sent", () => {
-  // adjustment-dialog.combined.test.ts:159
   it("covers two of three whole dishes", () => {
     expect(discountChoice(state({ reason: free, count: "2" }))).toEqual({
       action: "comp",
@@ -169,7 +159,6 @@ describe("the choice sent", () => {
     });
   });
 
-  // adjustment-dialog.combined.test.ts:181
   it("sends a priced extra by its line and no quantity, whatever count was typed", () => {
     const target = { ...dish, extras: [extra] };
     expect(discountChoice(state({ reason: free, target, extraId: "cheese" }))).toEqual({
@@ -180,14 +169,12 @@ describe("the choice sent", () => {
     });
   });
 
-  // adjustment-dialog.combined.test.ts:199
   it("sends a mixed reason's 10% with its trimmed note", () => {
     expect(
       discountChoice(state({ reason: mixed, kind: "percent", value: "10", note: "  delayed  " })),
     ).toEqual({ action: "discount_percent", reasonId: "Mixed", note: "delayed", percentBp: 1000 });
   });
 
-  // adjustment-dialog.combined.test.ts:108, "auto-selects …": "2,50" typed
   it.each([
     ["Percent", percent, { percentBp: 250 }],
     ["Amount", amount, { amount: "2.50" }],
@@ -196,7 +183,6 @@ describe("the choice sent", () => {
     expect(choice).toEqual({ action: choice.action, reasonId: chosen.id, note: null, ...sent });
   });
 
-  // adjustment-dialog.combined.test.ts:226
   it("sends 12.5 off two dishes as typed", () => {
     expect(discountChoice(state({ reason: amount, count: "2", value: "12.5" }))).toEqual({
       action: "discount_amount",
@@ -207,7 +193,6 @@ describe("the choice sent", () => {
     });
   });
 
-  // adjustment-dialog.combined.test.ts:371
   it("sends 10 under a mixed reason on a family whose shares do not add back", () => {
     const target = { ...dish, total: "10.00", unitTotal: "3.33" };
     expect(
@@ -215,7 +200,6 @@ describe("the choice sent", () => {
     ).toEqual({ action: "discount_amount", reasonId: "Mixed", note: "cold", amount: "10" });
   });
 
-  // adjustment-dialog.combined.test.ts:416
   it("sends 23.99 off two dishes", () => {
     expect(discountChoice(state({ reason: amount, count: "2", value: "23.99" }))).toEqual({
       action: "discount_amount",
@@ -226,14 +210,12 @@ describe("the choice sent", () => {
     });
   });
 
-  // adjustment-dialog.combined.test.ts:445
   it("sends everything off under a reason that offers Free", () => {
     expect(
       discountChoice(state({ reason: mixed, kind: "percent", value: "100", note: "cold" })),
     ).toEqual({ action: "discount_percent", reasonId: "Mixed", note: "cold", percentBp: 10000 });
   });
 
-  // adjustment-dialog.combined.test.ts:460, :469 and :485
   it("names a grouped row's lines, with a quantity only below the whole row", () => {
     expect(discountChoice(state({ reason: free, target: row }))).toEqual({
       action: "comp",
@@ -258,7 +240,6 @@ describe("the choice sent", () => {
     });
   });
 
-  // adjustment-dialog.combined.test.ts:530 and :539
   it("starts at the target's start count, and a count raised to the whole sends none", () => {
     const target = { ...dish, startCount: "1" };
     expect(discountChoice(state({ reason: free, target }))).toEqual({
@@ -274,14 +255,12 @@ describe("the choice sent", () => {
     });
   });
 
-  // adjustment-dialog.test.ts:1207
   it("sends the bill's Free as a 100% percentage", () => {
     expect(
       discountChoice(state({ reason: complaint, target: bill("40.00"), kind: "free" })),
     ).toEqual({ action: "discount_percent", reasonId: "Complaint", note: null, percentBp: 10000 });
   });
 
-  // adjustment-dialog.test.ts:387 and :1059
   it.each([
     ["2,5", "2.5"],
     ["05,50", "5.50"],
@@ -296,14 +275,12 @@ describe("the choice sent", () => {
 });
 
 describe("the typed value's own checks", () => {
-  // adjustment-dialog.combined.test.ts:216
   it("checks an amount against the two dishes covered, not the whole family", () => {
     const covered = state({ reason: amount, count: "2", value: "25" });
     expect(coveredAmount(covered)).toBe("24.00");
     expect(valueError(covered)).toBe(t("adjust.amount_too_large").replace("{total}", "€24.00"));
   });
 
-  // adjustment-dialog.combined.test.ts:371
   it("refuses everything off a family whose shares do not add back, without Free", () => {
     const target = { ...dish, total: "10.00", unitTotal: "3.33" };
     expect(valueError(state({ reason: amount, target, value: "10" }))).toBe(
@@ -312,7 +289,6 @@ describe("the typed value's own checks", () => {
     expect(valueError(state({ reason: mixed, target, kind: "amount", value: "10" }))).toBeNull();
   });
 
-  // adjustment-dialog.combined.test.ts:416
   it("refuses everything off under a reason without Free", () => {
     expect(valueError(state({ reason: percent, value: "100" }))).toBe(
       codeMessage("adjustment.free_not_allowed"),
@@ -324,7 +300,6 @@ describe("the typed value's own checks", () => {
     expect(valueError(state({ reason: amount, count: "2", value: "23.99" }))).toBeNull();
   });
 
-  // adjustment-dialog.test.ts:1234
   it("refuses everything off the €40.00 bill under a reason without Free", () => {
     const target = bill("40.00");
     expect(valueError(state({ reason: regular, target, value: "100" }))).toBe(
@@ -335,7 +310,6 @@ describe("the typed value's own checks", () => {
     );
   });
 
-  // adjustment-dialog.test.ts:370
   it("refuses 101% and an amount above the €50.00 bill", () => {
     const target = bill("50.00");
     expect(valueError(state({ reason: regular, target, value: "101" }))).toBe(
@@ -356,7 +330,6 @@ describe("the typed value's own checks", () => {
     ).toBeNull();
   });
 
-  // adjustment-dialog.combined.test.ts:168, "refuses invalid whole-dish quantity %s"
   it.each(["0", "4", "1.5", ""])("refuses the count %s, and leaves the amount alone", (count) => {
     const chosen = state({ reason: amount, count, value: "99" });
     expect(countError(chosen)).toBe(codeMessage("adjustment.quantity_invalid"));
@@ -371,7 +344,6 @@ describe("the typed value's own checks", () => {
 describe("the box's facts", () => {
   const comp = { action: "comp" as const, reasonId: "Complaint", note: null };
 
-  // adjustment-dialog.test.ts:546
   it("says what the bill loses", () => {
     expect(previewFacts(comp, preview())).toEqual({
       billChange: t("adjust.takes_off").replace("{amount}", money("12.00")),
@@ -380,7 +352,6 @@ describe("the box's facts", () => {
     });
   });
 
-  // adjustment-dialog.test.ts:562 and :583
   it.each([
     [
       "en",
@@ -419,7 +390,6 @@ describe("the box's facts", () => {
     expect(previewFacts(comp, preview({ replaces })).replaces).toBe(sentence);
   });
 
-  // adjustment-dialog.test.ts:809
   it("says when the prices allow a different amount than the one asked for", () => {
     const asked = { action: "discount_amount" as const, reasonId: "Staff meal", note: null };
     expect(previewFacts({ ...asked, amount: "3.27" }, preview({ reduction: "3.28" }))).toEqual({
@@ -434,7 +404,6 @@ describe("the box's facts", () => {
     );
   });
 
-  // adjustment-dialog.test.ts:831
   it("says what the bill goes to when its change is not what the discount takes off", () => {
     const shown = (billTotal: AdjustmentPreview["billTotal"]) =>
       previewFacts(comp, preview({ reduction: "1.60", billTotal })).billChange;
@@ -466,7 +435,6 @@ describe("the approval words", () => {
   } as const;
   const byRefund = { by: "refund", permission: "sale.refund" } as const;
 
-  // adjustment-dialog.test.ts:637 and :675
   it("names the reason past its limit", () => {
     expect(approvalText(byReason, complaint)).toBe("Complaint needs an approver's PIN.");
     setLocale("es");
@@ -475,7 +443,6 @@ describe("the approval words", () => {
     );
   });
 
-  // adjustment-dialog.test.ts:694 and :719
   it("names the bill's limit past it", () => {
     expect(approvalText(byBill, regular)).toBe(
       `This is past the bill's discount limit of ${money("50.00")}.`,
@@ -486,7 +453,6 @@ describe("the approval words", () => {
     );
   });
 
-  // adjustment-dialog.test.ts:738 and :753
   it("names refunds", () => {
     expect(approvalText(byRefund, voiding)).toBe(
       "This needs the PIN of someone who can give refunds.",
@@ -497,7 +463,6 @@ describe("the approval words", () => {
     );
   });
 
-  // adjustment-dialog.test.ts:768 and :788
   it("names no reason it no longer holds", () => {
     expect(approvalText(byReason, undefined)).toBe(
       "This needs the PIN of someone who can approve it.",

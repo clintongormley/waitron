@@ -332,7 +332,6 @@ const approval = (el: TillApp) =>
   el.shadowRoot!.querySelector<TillSupervisorOverrideDialog>("till-supervisor-override-dialog");
 const inDialog = (el: TillApp, selector: string) =>
   dialog(el)!.shadowRoot!.querySelector<HTMLElement>(selector)!;
-/** A sent dish's Discount sheet, which a table's sent dish opens in place of the window. */
 const sheet = (el: TillApp) =>
   el.shadowRoot!.querySelector<TillDiscountSheet>("till-discount-sheet");
 const inSheet = (el: TillApp, selector: string) =>

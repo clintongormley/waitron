@@ -16,8 +16,7 @@ To discount a dish already sent, open its row among the sent dishes, press **Mor
 says whether it allows Free, a percentage or an amount, and its limits. If the reason asks for a few
 words, type them. Then choose **Free**, **%** or **€**, and the button says what comes off. On a
 dish with no extras, a reason that allows only Free, and asks for no words, applies as soon as you
-tap it. In some cases, for example when the bill would go down to zero or be fully paid, it waits
-instead and shows the bill before and after; tap the button to apply it.
+tap it. If the sheet stops instead and shows what will change, tap the button to apply it.
 
 A discount on the whole bill shows as its own line under **Discounts** at the foot of the bill, a
 set menu's shows under the set menu in **Bill**, and a dish's Free, 10% or 2.00 off shows under the

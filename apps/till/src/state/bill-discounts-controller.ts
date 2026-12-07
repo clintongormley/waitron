@@ -457,8 +457,8 @@ export class BillDiscountsController implements ReactiveController {
     return { authorizers, error, prompt };
   }
 
-  /** What the comp window says of the held discounts `preview` says the discount takes past their
-   * limits; undefined when it names none. */
+  /** What the comp window or Discount sheet says of the held discounts `preview` says the discount
+   * takes past their limits; undefined when it names none. */
   givingWords(preview: AdjustmentPreview | null, counter: boolean): string | undefined {
     const past = pastLimitsOf(preview?.pastLimits);
     return past === null

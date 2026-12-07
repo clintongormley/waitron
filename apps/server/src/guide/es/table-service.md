@@ -18,9 +18,8 @@ Para aplicar un descuento a un plato ya enviado, abre su línea entre los platos
 motivo: la línea bajo cada uno dice si permite Gratis, un porcentaje o un importe, y sus límites. Si
 el motivo pide unas palabras, escríbelas. Después elige **Gratis**, **%** o **€**, y el botón dice
 cuánto se descuenta. En un plato sin extras, un motivo que solo permite Gratis, y que no pide
-palabras, se aplica en cuanto lo pulsas. En algunos casos, por ejemplo cuando la cuenta quedaría en
-cero o totalmente pagada, espera y muestra la cuenta antes y después; pulsa el botón para
-aplicarlo.
+palabras, se aplica en cuanto lo pulsas. Si la hoja se detiene y muestra lo que va a cambiar, pulsa
+el botón para aplicarlo.
 
 Un descuento en toda la cuenta aparece en su propia línea, en **Descuentos**, al pie de la cuenta,
 el de un menú aparece bajo el menú en **Cuenta**, y el Gratis, el 10 % o los 2,00 de descuento de

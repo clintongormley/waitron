@@ -94,8 +94,8 @@ export class TillAdjustments {
 
   constructor(private readonly host: TillAdjustmentsHost) {}
 
-  /** The adjustment dialog and, over it, its approver's PIN prompt, whose events stop here so the
-   * drawer's override handlers on the wrapper never see them. */
+  /** The adjustment dialog, or a sent dish's Discount sheet, and over either its approver's PIN
+   * prompt, whose events stop here so the drawer's override handlers on the wrapper never see them. */
   render(): TemplateResult | typeof nothing {
     const open = this.host.adjusting;
     if (open === null) return nothing;
