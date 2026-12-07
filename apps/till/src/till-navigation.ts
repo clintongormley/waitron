@@ -7,7 +7,7 @@ import {
 import type { LitElement } from "lit";
 import type { BuiltInScreen } from "./built-in-screens.js";
 import { diag } from "./diagnostics.js";
-import { printAgainHistory } from "./print-again-history.js";
+import { onFoundPrintAgain, printAgainHistory } from "./print-again-history.js";
 import { isTillDestination, tillPath, type TillDestination } from "./navigation.js";
 import {
   beforeDuplicateSteps,
@@ -938,15 +938,15 @@ export class TillNavigation {
     this.#writeStep(changes, false, document?.foundDocument && document.parent, true);
   }
   backFromFoundDocument(): boolean {
-    return (this.#step()?.foundDocument ?? this.#step()?.opening !== undefined) && this.back(true);
+    const step = this.#step();
+    if (step?.foundDocument) return this.back();
+    return onFoundPrintAgain(step, (key) => this.read(key)) && this.back(true);
   }
 
   retireFoundDocument(signingOut = false): boolean {
     if (this.read(foundDocumentKey) === null) return false;
     if (signingOut && this.backFromFoundDocument())
-      clearDocumentParentAfterBack(this.screen.activeTab, (changes) =>
-        this.writeUrl(changes, true),
-      );
+      clearDocumentParentAfterBack(this.screen.activeTab, this);
     retireDocumentStep(this.#step(), this.host.isConnected, () =>
       this.#writeStep(noFoundDocument, true, undefined, true),
     );

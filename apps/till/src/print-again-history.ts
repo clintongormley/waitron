@@ -6,6 +6,7 @@ import {
   printAgainChanges,
   printAgainKey,
   printAgainSegment,
+  type HistoryStep,
   type RoutePosition,
 } from "./till-history-steps.js";
 
@@ -22,6 +23,15 @@ function printAgainSheet(host: LitElement): WtRowActions | null {
       .querySelector("till-ticket-view")
       ?.shadowRoot?.querySelector<WtRowActions>("wt-row-actions.print-again") ?? null
   );
+}
+
+/** Whether `step` is Print again's step on a receipt found in Find a bill, which records as its
+ * opening the entry that receipt was opened from. */
+export function onFoundPrintAgain(
+  step: HistoryStep | undefined,
+  read: (key: string) => string | null,
+): boolean {
+  return step?.opening !== undefined && read(printAgainKey) !== null;
 }
 
 /** Opening Print again's sheet on a receipt found in Find a bill adds a history step; closing it
