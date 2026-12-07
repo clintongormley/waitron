@@ -605,7 +605,7 @@ export async function sendFiledInvoice(
   if (outcome !== null && outcome !== undefined)
     reportOptionalDocumentFailure({
       operation,
-      saleId: saleId,
+      saleId,
       code: outcome,
     });
 }
