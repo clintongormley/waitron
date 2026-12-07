@@ -398,3 +398,38 @@ it("speaks Spanish when the app's locale is Spanish", async () => {
     formatDuration(420 * 60_000, "es-ES"),
   );
 });
+
+it("names added times, unknown entries and unknown people plainly", async () => {
+  const { root } = await mount({
+    items: [
+      attendanceItem({
+        id: "missing",
+        personId: "stranger",
+        status: "waiting-manager",
+        changes: [
+          {
+            target: { missingKind: "break_start" },
+            at: "2026-10-13T10:00:00Z",
+            offsetMinutes: 120,
+          },
+          { target: { entryId: "unknown" }, at: "2026-10-13T11:00:00Z", offsetMinutes: 120 },
+        ],
+      }),
+      { ...disputed, workerVersion: undefined },
+      { ...disputed, id: "silent", responseEntryIds: [] },
+    ],
+    finishedDays: [
+      { ...other, times: [times[0], { ...times[1], automatic: false }], workedMinutes: 420 },
+    ],
+  });
+  const [request, dispute, silent] = root.querySelectorAll("article");
+  expect(request!.querySelector("header strong")?.textContent).toBe("stranger");
+  expect(request!.querySelector("time")?.getAttribute("datetime")).toBe("2026-10-13");
+  expect([...request!.querySelectorAll("p")].slice(0, 2).map((p) => p.innerText)).toEqual([
+    "Break start 12:00",
+    "Time 13:00",
+  ]);
+  expect(dispute!.querySelectorAll("dd")[1]!.textContent?.trim()).toBe("“I closed the bar.”");
+  expect(silent!.querySelectorAll("dd")[1]!.textContent?.trim()).toMatch(/^Wed,? 14 Oct 01:15$/);
+  expect(root.querySelector(".day-facts small")).toBeNull();
+});
