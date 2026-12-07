@@ -2300,7 +2300,7 @@ describe("deleting a reason", () => {
       const el = await mount(api);
       await press(el, "delete-e");
       const blocked = dialog(el)!;
-      expect(blocked.copy?.heading).toBe("Delete “Entry error”");
+      expect(blocked.copy?.heading).toBe("Delete Entry error?");
       expect(blocked.querySelector('[slot="blocked-detail"] p')?.textContent?.trim()).toBe(t(key));
       expect(
         blocked.shadowRoot!.querySelector('[data-test="delete-confirm"], [data-irreversible]'),

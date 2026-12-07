@@ -944,6 +944,11 @@ describe("the staff roles page", () => {
       "1 person holds this role. Deleting it removes it from them, from every device and from the staffing plan. Shifts that used it keep its name.",
     );
     expect(dialogLines()).toEqual([]);
+    expect(
+      [...deleteDialog()!.shadowRoot!.querySelectorAll("[data-note], [data-irreversible]")].map(
+        (line) => line.textContent!.trim().slice(0, 30),
+      ),
+    ).toEqual(["1 person holds this role. Dele", "This can't be undone."]);
     expect(confirmDelete().disabled).toBe(false);
     expect(request.mock.calls.some(([path]) => path.endsWith("delete-impact"))).toBe(false);
     await confirmAndClose();

@@ -38,6 +38,7 @@ it.each(
       "adjustments.delete_irreversible": enEs,
       "venue.delete_irreversible": enEs,
       "prep.delete_irreversible": enEs,
+      "staffing.role.delete_irreversible": enEs,
     },
     undone,
   ),

@@ -21,6 +21,7 @@ export function staffRoleDeleteCopy(
         ? " " +
           tf("staffing.role.empty_devices", { profiles: profiles.map((p) => p.name).join(", ") })
         : ""),
+    irreversible: t("staffing.role.delete_irreversible"),
     cancel: t("staffing.role.cancel"),
     confirm: t("staffing.role.delete"),
     retry: t("staffing.role.retry"),

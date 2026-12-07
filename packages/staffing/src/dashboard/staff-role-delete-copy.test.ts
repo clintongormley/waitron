@@ -23,3 +23,14 @@ it.each(["en", "es"] as const)("asks the question naming the staff role in %s", 
   if (locale === "en") expect(copy.heading).toBe("Delete Waiter?");
   expect(copy.nameInHeading).toBe(true);
 });
+
+it.each([
+  ["en", "This can't be undone."],
+  ["es", "Esta acción no se puede deshacer."],
+] as const)(
+  "closes with the bold sentence that a deleted role cannot come back in %s",
+  (locale, line) => {
+    setLocale(locale);
+    expect(staffRoleDeleteCopy("Waiter", 2).irreversible).toBe(line);
+  },
+);

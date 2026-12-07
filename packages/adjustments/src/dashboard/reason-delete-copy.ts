@@ -24,9 +24,7 @@ function refused(refusal: DeleteImpactRefusal): string {
 /** The words of the reason delete question. */
 export function reasonDeleteCopy(name: string, blocked = false): DeleteDialogCopy {
   return {
-    heading: tf(blocked ? "adjustments.delete_blocked.title" : "adjustments.delete_heading", {
-      name,
-    }),
+    heading: tf("adjustments.delete_heading", { name }),
     nameInHeading: true,
     refusals: t("adjustments.delete_refusals"),
     ends: t("adjustments.delete_ends"),

@@ -56,10 +56,10 @@ it("writes the English question in the agreed words", () => {
 });
 
 it.each([
-  ["en", "Delete “Other”", "Close", "Add cancel reason"],
+  ["en", "Delete Other?", "Close", "Add cancel reason"],
   [
     "es",
-    ADJUSTMENTS_STRINGS.es["adjustments.delete_blocked.title"].replace("{name}", "Other"),
+    "¿Eliminar Other?",
     ADJUSTMENTS_STRINGS.es["adjustments.delete_blocked.close"],
     ADJUSTMENTS_STRINGS.es["adjustments.add.void"],
   ],

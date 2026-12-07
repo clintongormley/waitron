@@ -114,7 +114,6 @@ const en = {
   "adjustments.approval.always_summary": "Always needs approval",
   "adjustments.discount_rule":
     "Past a reason's limits, staff who can't approve discounts need an approver's PIN.",
-  "adjustments.delete_blocked.title": "Delete “{name}”",
   "adjustments.delete_blocked.heading": "This reason cannot be deleted yet",
   "adjustments.delete_blocked.note":
     "The venue keeps at least one cancel reason that asks for a note, and this is the only one. Turn on Note required for another cancel reason first, then delete this one.",
@@ -312,7 +311,6 @@ const es: Record<keyof typeof en, string> = {
   "adjustments.approval.always_summary": "Siempre necesita aprobación",
   "adjustments.discount_rule":
     "Al superar los límites de un motivo, el personal que no puede aprobar descuentos necesita el PIN de una persona autorizada.",
-  "adjustments.delete_blocked.title": "Eliminar «{name}»",
   "adjustments.delete_blocked.heading": "Este motivo aún no se puede eliminar",
   "adjustments.delete_blocked.note":
     "El local necesita al menos un motivo de cancelación que pida una nota y este es el único. Activa Pide una nota en otro motivo de cancelación antes de eliminar este.",
