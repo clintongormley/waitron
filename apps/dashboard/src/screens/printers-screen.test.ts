@@ -1677,9 +1677,16 @@ describe("printer configuration tabs", () => {
       api: stubApi(),
     });
     await flush(el);
-    await openDiscovery(el);
-    expect(q(el, "[data-test=scan-printers]")).toBeTruthy();
-    expect(q(el, "[data-test=refresh-discovered]")).toBeNull();
+    vi.useFakeTimers({ toFake: ["Date", "setInterval", "clearInterval"] });
+    try {
+      await openDiscovery(el);
+      await vi.advanceTimersByTimeAsync(SCAN_LISTEN_MS);
+      await el.updateComplete;
+      expect(q(el, "[data-test=scan-printers]")).not.toBeNull();
+      expect(q(el, "[data-test=refresh-discovered]")).toBeNull();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it.each([
@@ -4234,13 +4241,14 @@ describe("printers-screen", () => {
     vi.useFakeTimers({ toFake: ["Date", "setInterval", "clearInterval"] });
     try {
       await openDiscovery(el);
-      const button = () => q(el, "[data-test=scan-printers]")!;
+      const searching = () => q(el, "[data-test=searching-printers] wt-spinner");
       await vi.advanceTimersByTimeAsync(29_000);
       await el.updateComplete;
-      expect(button().hasAttribute("loading")).toBe(true);
+      expect(searching()).not.toBeNull();
       await vi.advanceTimersByTimeAsync(1_000);
       await el.updateComplete;
-      expect(button().hasAttribute("loading")).toBe(false);
+      expect(searching()).toBeNull();
+      expect(q(el, "[data-test=scan-printers]")).not.toBeNull();
     } finally {
       el.remove();
       vi.useRealTimers();
@@ -7295,10 +7303,10 @@ it("shows nothing when a hold's release fails after dismissing the modal, since 
   expect((el as unknown as { errorKey: string | null }).errorKey).toBeNull();
 });
 
-// At 1280px wide no size is capped by the window: standard is 42rem (672px), wide 64rem (1024px).
+// At 1280px wide, neither standard modal is capped by the viewport.
 it.each([
   ["agent", 672],
-  ["printer", 1024],
+  ["printer", 672],
 ])("sizes the Add %s modal to its size's full width on desktop", async (kind, width) => {
   await page.viewport(1280, 900);
   const { el } = await mountWidget<PrintersScreen>("dashboard-printers-screen", {
@@ -9227,8 +9235,16 @@ describe("printers-screen pairing renewal and stale scan edges", () => {
     const api = stubApi();
     const { el } = await mountWidget<PrintersScreen>("dashboard-printers-screen", { api });
     await flush(el);
-    await openDiscovery(el);
-    const staleScan = q(el, "[data-test=scan-printers]")!;
+    vi.useFakeTimers({ toFake: ["Date", "setInterval", "clearInterval"] });
+    let staleScan: HTMLElement;
+    try {
+      await openDiscovery(el);
+      await vi.advanceTimersByTimeAsync(SCAN_LISTEN_MS);
+      await el.updateComplete;
+      staleScan = q(el, "[data-test=scan-printers]")!;
+    } finally {
+      vi.useRealTimers();
+    }
     await clickAndAwaitClose(el, "new-printer-modal", "cancel-new-printer");
     await vi.waitFor(() => expect(q(el, "[data-test=new-printer-modal]")).toBeNull());
     const reads = vi.mocked(api.listDiscoveredPrinters).mock.calls.length;
@@ -9424,26 +9440,23 @@ describe("printers-screen field errors and request refusals", () => {
     expect(detailsEditButton(el, "save")!.hasAttribute("disabled")).toBe(false);
   });
 
-  it("names a discovered printer: nothing before Add, then a focused message that each change re-checks", async () => {
-    const { el } = await mounted({
+  it("keeps Add disabled while the discovered printer name is empty", async () => {
+    const { el, api } = await mounted({
       listDiscoveredPrinters: vi.fn().mockResolvedValue(discovered),
     });
     await openDiscovery(el);
     q(el, '[data-test="register-a1:SN-1"]')!.click();
     await flush(el);
     const name = '[data-test="discovered-name-SN-1"]';
+    expect(errorOf(el, name)).toBe("");
+    expect(isDisabled(el, '[data-test="confirm-add-printer"]')).toBe(false);
     typeField(el, name, "");
     await flush(el);
-    expect(errorOf(el, name)).toBe("");
-    expect(await bottomOf(el, nameActions)).toBe("");
-    expect(isDisabled(el, '[data-test="confirm-add-printer"]')).toBe(false);
-
-    q(el, '[data-test="confirm-add-printer"]')?.click();
-    await flush(el);
-    await vi.waitFor(() => expect(inputFocused(el, name)).toBe(true));
+    expect(isDisabled(el, '[data-test="confirm-add-printer"]')).toBe(true);
     expect(errorOf(el, name)).toBe(t("form.name_required"));
     expect(await bottomOf(el, nameActions)).toBe("");
-    expect(isDisabled(el, '[data-test="confirm-add-printer"]')).toBe(true);
+    await userEvent.keyboard("{Enter}");
+    expect(api.createPrinter).not.toHaveBeenCalled();
 
     typeField(el, name, "Kitchen");
     await flush(el);

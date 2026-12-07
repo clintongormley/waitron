@@ -105,7 +105,7 @@ export const discoveryStyles = css`
     height: fit-content;
   }
   wt-data-table::part(discovered-details) {
-    max-inline-size: min(44vw, 25rem);
+    max-inline-size: min(35vw, 16rem);
     overflow-wrap: anywhere;
   }
   wt-data-table::part(found-printer-name) {
@@ -125,20 +125,20 @@ export const discoveryStyles = css`
   }
   wt-data-table::part(page-printer-error) {
     display: block;
-    max-width: 28vw;
+    max-inline-size: min(28vw, 17rem);
     color: var(--wt-color-danger);
     font-size: var(--wt-font-size-sm);
   }
   wt-data-table::part(page-printer-hint) {
     display: block;
-    max-width: 28vw;
+    max-inline-size: min(28vw, 17rem);
     font-size: var(--wt-font-size-sm);
   }
   /* Capped like the name beside it, so a button's label wraps instead of widening a phone's
      list past its screen in a wider font. */
   wt-data-table::part(page-printer-action) {
     display: block;
-    max-width: 40vw;
+    max-inline-size: min(40vw, 17rem);
   }
 
   /* wt-data-table is at least max-content wide, so without a cap these would never wrap, and a
@@ -148,7 +148,7 @@ export const discoveryStyles = css`
     flex-wrap: wrap;
     gap: var(--wt-space-2);
     align-items: center;
-    max-width: 40vw;
+    max-inline-size: min(40vw, 17rem);
     /* A button's label stays on one line: the cap gives way to the widest one instead. */
     min-width: min-content;
     white-space: nowrap;

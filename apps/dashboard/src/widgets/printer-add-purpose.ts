@@ -361,6 +361,7 @@ export class PrinterAddPurpose extends LitElement {
   override render() {
     const nameError = this.#nameError();
     const action = this.#action();
+    const valid = !!this.name.trim() && nameError === "" && validPurpose(this.purpose);
     return html`<wt-modal
       size="compact"
       data-test="page-printer-add-modal"
@@ -391,6 +392,7 @@ export class PrinterAddPurpose extends LitElement {
           @wt-change=${(event: CustomEvent<{ value: string }>) => {
             event.stopPropagation();
             this.name = event.detail.value;
+            this.#feedback.press();
             this.fieldErrors = { ...this.fieldErrors, name: undefined };
             this.#scope?.changed();
           }}
@@ -423,9 +425,9 @@ export class PrinterAddPurpose extends LitElement {
         >
         <wt-button
           data-test="confirm-add-page-printer"
-          variant=${action.variant}
+          variant=${valid ? action.variant : "secondary"}
           ?loading=${this.sending}
-          ?disabled=${action.unchanged || nameError !== "" || !validPurpose(this.purpose)}
+          ?disabled=${action.unchanged || !valid}
           @click=${() => void this.#add()}
           >${t("printers.add_printer")}</wt-button
         >

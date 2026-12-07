@@ -665,6 +665,7 @@ export class PrintersScreen extends LitElement {
   @state() private purposeProfiles?: PurposeOptions;
   @state() private purposeStations?: PurposeOptions;
   @state() private purposeRefused: Partial<Record<keyof PrinterPurpose | "name", string>> = {};
+  readonly #printerNameFeedback = new FormFeedback(this);
   #printerNameScope?: DraftScope<{ name: string; purpose: PrinterPurpose }>;
   #printerNameLeave?: LeaveCoordinator;
   #printerNameOpening = 0;
@@ -689,7 +690,7 @@ export class PrintersScreen extends LitElement {
     this.purposeRefused = {};
     this.purposeProfiles = undefined;
     this.purposeStations = undefined;
-    this.formAttempted = false;
+    this.#printerNameFeedback.reset();
     this.errorKey = null;
     const key = deviceKey(device);
     const name = device.retainedName ?? this.discoveredNames[key] ?? this.#discoveredLabel(device);
@@ -1707,7 +1708,7 @@ export class PrintersScreen extends LitElement {
       this.#disabledPrinter(device)?.name ??
       this.#discoveredLabel(device)
     ).trim();
-    this.formAttempted = true;
+    this.#printerNameFeedback.press();
     if (!name) {
       this.#focusFirstInvalid("[data-test=name-printer-modal]");
       return;
@@ -4511,8 +4512,9 @@ export class PrintersScreen extends LitElement {
     const name = d.retainedName ?? this.discoveredNames[key] ?? this.#discoveredLabel(d);
     const nameError =
       this.purposeRefused.name ??
-      (this.formAttempted && !name.trim() ? t("form.name_required") : "");
+      (this.#printerNameFeedback.attempted && !name.trim() ? t("form.name_required") : "");
     const action = saveActionState(this.#printerNameScope, { savableAtOpen: !!name.trim() });
+    const valid = !!name.trim() && nameError === "" && validPurpose(this.printerPurpose);
     return html`<wt-modal
       size="compact"
       data-test="name-printer-modal"
@@ -4541,6 +4543,7 @@ export class PrintersScreen extends LitElement {
             event.stopPropagation();
             if (opening !== this.#printerNameOpening || d.retainedName !== undefined) return;
             this.discoveredNames = { ...this.discoveredNames, [key]: event.detail.value };
+            this.#printerNameFeedback.press();
             this.purposeRefused = { ...this.purposeRefused, name: undefined };
             this.#printerNameScope?.changed();
           }}
@@ -4573,10 +4576,10 @@ export class PrintersScreen extends LitElement {
           >${t("action.back")}</wt-button
         >
         <wt-button
-          variant=${action.variant}
+          variant=${valid ? action.variant : "secondary"}
           data-test="confirm-add-printer"
           ?loading=${this.submitting}
-          ?disabled=${this.submitting || action.unchanged || nameError !== "" || !validPurpose(this.printerPurpose)}
+          ?disabled=${this.submitting || action.unchanged || !valid}
           @click=${() => void this.#registerDiscovered(d)}
           >${t("printers.purpose_add")}</wt-button
         >
