@@ -806,10 +806,7 @@ it.each([
   ["attendance.state_changed", "The attendance record changed."],
   ["correction.not_pending", "This request has changed."],
   ["correction.not_permitted", "You cannot authorise this change."],
-  [
-    "correction.invalid",
-    "These times cannot be applied to the current attendance record. Check the day and times.",
-  ],
+  ["correction.invalid", "These times cannot be applied to the current attendance record."],
 ])("explains the refused %s action without losing the selected history", async (code, message) => {
   const m = await mount();
   await details(m.root);
@@ -1062,7 +1059,7 @@ it.each(["invalid-json", "after-commit-error"])(
   },
 );
 
-it("in Spanish an incompatible manager request directs review before the available Decline action", async () => {
+it("in Spanish an incompatible manager request says its times cannot be applied, and Decline stays available", async () => {
   setLocale("es-ES");
   const m = await mount();
   m.data.day = { ...m.data.day, items: [{ ...item, readyToApply: false }] };
@@ -1070,7 +1067,7 @@ it("in Spanish an incompatible manager request directs review before the availab
   expect(m.root.querySelector("[data-approve]")).toBeNull();
   expect(m.root.querySelector("[data-decline]")!.textContent).toBe("Rechazar");
   expect(m.root.querySelector("[data-day]")!.textContent).toContain(
-    "Revisa el historial antes de rechazar la solicitud.",
+    "Estas horas no se pueden aplicar al registro actual.",
   );
 });
 

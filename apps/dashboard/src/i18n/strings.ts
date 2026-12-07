@@ -374,8 +374,7 @@ export const en = {
   "attendance.response": "Recorded response",
   "attendance.author_automatic": "Automatic",
   "attendance.recorded": "Recorded",
-  "attendance.sequence_blocked":
-    "These times cannot be applied to the current record. Review the history before declining this request.",
+  "attendance.sequence_blocked": "These times cannot be applied to the current record.",
 
   "attendance.automatic_counted":
     "This automatic finish already counts towards the worker’s hours.",
@@ -5657,8 +5656,7 @@ export const es: Record<StringKey, string> = {
   "attendance.response": "Respuesta registrada",
   "attendance.author_automatic": "Automático",
   "attendance.recorded": "Registrado",
-  "attendance.sequence_blocked":
-    "Estas horas no se pueden aplicar al registro actual. Revisa el historial antes de rechazar la solicitud.",
+  "attendance.sequence_blocked": "Estas horas no se pueden aplicar al registro actual.",
 
   "attendance.automatic_counted": "Esta salida automática ya cuenta para las horas del trabajador.",
   "attendance.confirmed_by_worker": "Confirmado por el trabajador",

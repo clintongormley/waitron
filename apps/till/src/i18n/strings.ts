@@ -353,11 +353,9 @@ export const en = {
   "hours.approvals_changed": "These hours changed.",
   "hours.refresh": "Refresh",
   "hours.breaks": "Breaks",
-  "attendance.retry_response_message": "No response was recorded.",
   "attendance.check_reason": "The reason for the change was not accepted.",
 
   "attendance.recorded": "Recorded",
-  "attendance.uncertain": "Could not confirm whether your response was recorded.",
   "attendance.stale": "Your hours changed.",
   "clock.working": "Working",
   "clock.working_since": "Working since\u00a0{time}",
@@ -3315,11 +3313,9 @@ export const es: Record<StringKey, string> = {
   "hours.approvals_changed": "Estas horas han cambiado.",
   "hours.refresh": "Actualizar",
   "hours.breaks": "Descansos",
-  "attendance.retry_response_message": "No se registró ninguna respuesta.",
   "attendance.check_reason": "No se ha aceptado el motivo del cambio.",
 
   "attendance.recorded": "Registrado",
-  "attendance.uncertain": "No se pudo confirmar si se registró tu respuesta.",
   "attendance.stale": "Tus horas han cambiado.",
   "clock.working": "Trabajando",
   "clock.working_since": "Trabajando desde la{plural}\u00a0{time}",

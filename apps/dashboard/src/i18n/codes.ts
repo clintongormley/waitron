@@ -170,16 +170,16 @@ export const CODE_MESSAGES: Readonly<
     es: "No puedes autorizar este cambio.",
   },
   "correction.invalid": {
-    en: "These times cannot be applied to the current attendance record. Check the day and times.",
-    es: "Estas horas no se pueden aplicar al registro actual. Revisa la jornada y las horas.",
+    en: "These times cannot be applied to the current attendance record.",
+    es: "Estas horas no se pueden aplicar al registro actual.",
   },
   "correction.target_not_found": {
-    en: "This time entry could not be found. Read the day again.",
-    es: "No se ha encontrado este fichaje. Vuelve a consultar la jornada.",
+    en: "This time entry could not be found.",
+    es: "No se ha encontrado este fichaje.",
   },
   "attendance.not_pending": {
-    en: "This question no longer needs an answer. Read the day again.",
-    es: "Esta pregunta ya no necesita respuesta. Vuelve a consultar la jornada.",
+    en: "This question no longer needs an answer.",
+    es: "Esta pregunta ya no necesita respuesta.",
   },
 
   "ticket.extra_not_movable": {
