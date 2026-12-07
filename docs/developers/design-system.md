@@ -3836,7 +3836,8 @@ The lock screen (drawn in the shell's place) has none.
 On a station screen and in kiosk mode, where the shell draws no bar, the switch goes first in the
 corner, before the theme and language choosers (station screens below); where the corner also shows
 **Choose another device**, that button comes before the switch, and at phone width it takes a row of
-its own at the corner's start, above the icons (`till-shell.corner-phone.test.ts`). On a till at phone width nothing else
+its own at the corner's start, above the icons; at phone width the corner adds no side padding of its
+own, so it lines up with the page's content (`till-shell.corner-phone.test.ts`). On a till at phone width nothing else
 leaves the bar for it, so the tab strip, which already scrolls sideways there, gets narrower: 8 px
 wide at 320 px with a long name, pinned as a known limit in `till-shell.help-phone.test.ts` and left
 to the owner in the backlog. Help goes off whenever the till shows its lock screen (`#setScreen` in

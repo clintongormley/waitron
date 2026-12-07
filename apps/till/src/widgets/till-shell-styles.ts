@@ -269,9 +269,14 @@ export const tillShellStyles = css`
     display: flex;
   }
 
-  /* At phone width Choose another device takes its own row at the start, so the icons never push it
-     off screen. */
+  /* At phone width the page's own padding is the side margin, as for the kitchen screens below the
+     corner (kitchen-screen-layout.ts), and Choose another device takes its own row at the start, so
+     the icons never push it off screen. */
   @media ${unsafeCSS(PHONE_WIDTH)} {
+    .language-corner {
+      padding-inline: 0;
+    }
+
     .language-corner:has(.switch-row) {
       flex-wrap: wrap;
       row-gap: var(--wt-space-2);
