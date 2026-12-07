@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it, test } from "vitest";
+import { afterEach, describe, expect, it, onTestFinished, test } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import {
   actionSheetPart,
@@ -198,6 +198,36 @@ it("asks to dismiss only for a downward swipe of sufficient length", async () =>
   expect(reasons).toEqual(["swipe"]);
 });
 
+it("does not ask to dismiss for a drag as far sideways as down", async () => {
+  const el = await openSheet();
+  const reasons: string[] = [];
+  el.addEventListener("wt-step-sheet-dismiss", (event) => {
+    reasons.push((event as CustomEvent<{ reason: string }>).detail.reason);
+  });
+  dragFromHeading(el, 80, 80);
+  dragFromHeading(el, -80, 80);
+  expect(reasons).toEqual([]);
+  dragFromHeading(el, 79, 80);
+  expect(reasons).toEqual(["swipe"]);
+});
+
+it("does not ask to dismiss a form drawn as a wide window when dragged down from its heading", async () => {
+  const original = [window.innerWidth, window.innerHeight] as const;
+  try {
+    await page.viewport(1280, 800);
+    const el = await openSheet('modal form-layout close-label="Close refund"');
+    expect(el.hasAttribute("data-form-wide")).toBe(true);
+    const reasons: string[] = [];
+    el.addEventListener("wt-step-sheet-dismiss", (event) => {
+      reasons.push((event as CustomEvent<{ reason: string }>).detail.reason);
+    });
+    dragFromHeading(el, 0, 200);
+    expect(reasons).toEqual([]);
+  } finally {
+    await page.viewport(...original);
+  }
+});
+
 describe("modal sheets", () => {
   it("centres a compact modal at wide widths and keeps the bottom sheet on a phone", async () => {
     const original = [window.innerWidth, window.innerHeight] as const;
@@ -300,6 +330,50 @@ describe("modal sheets", () => {
     await el.updateComplete;
     expect(native?.matches(":modal")).toBe(false);
     expect(deepActive()).toBe(opener);
+  });
+
+  it("asks to dismiss for a tap on the dimmed page, and tells the page nothing when it closes", async () => {
+    const el = await openSheet("modal");
+    const seen: string[] = [];
+    el.addEventListener("wt-step-sheet-dismiss", (event) => {
+      seen.push((event as CustomEvent<{ reason: string }>).detail.reason);
+    });
+    const listen = () => seen.push("wt-close");
+    document.addEventListener("wt-close", listen);
+    onTestFinished(() => document.removeEventListener("wt-close", listen));
+    const outside = await mount(
+      '<span style="position:fixed;top:4px;left:4px;width:8px;height:8px"></span>',
+    );
+    await userEvent.click(outside, { force: true });
+    expect(seen).toEqual(["backdrop"]);
+    expect(el.open).toBe(true);
+    const dialog = el.shadowRoot!.querySelector("wt-dialog")!;
+    const closed = new Promise((resolve) =>
+      dialog.addEventListener("wt-close", resolve, { once: true }),
+    );
+    el.open = false;
+    await closed;
+    expect(seen).toEqual(["backdrop"]);
+  });
+
+  it("draws no heading for a modal named only by its label, and stays a bottom sheet uncentred", async () => {
+    const original = [window.innerWidth, window.innerHeight] as const;
+    try {
+      await page.viewport(1280, 800);
+      const el = (await mount(
+        '<wt-step-sheet modal aria-label="Copy of bill"><button>Print</button></wt-step-sheet>',
+      )) as WtStepSheet;
+      el.open = true;
+      await el.updateComplete;
+      expect(sheet(el).querySelector("h2")).toBeNull();
+      await expect.element(page.getByRole("dialog", { name: "Copy of bill" })).toBeVisible();
+      const dialog = el.shadowRoot!.querySelector("wt-dialog")!;
+      const box = () => dialog.shadowRoot!.querySelector("dialog")!.getBoundingClientRect();
+      await expect.poll(() => box().bottom).toBeCloseTo(800, 0);
+      expect(el.hasAttribute("data-centered")).toBe(false);
+    } finally {
+      await page.viewport(...original);
+    }
   });
 });
 
@@ -1767,6 +1841,14 @@ describe("keeping focus in the sheet", () => {
     expect(deepActive()).toBe(rowButton(first!));
     await userEvent.keyboard("{Shift>}{Tab}{/Shift}");
     expect(deepActive()).toBe(increase(el));
+  });
+
+  it("lets Shift+Tab move back between rows", async () => {
+    const el = await openBetweenButtons("");
+    const [first, second] = el.querySelectorAll("wt-answer-row");
+    rowButton(second!).focus();
+    await userEvent.keyboard("{Shift>}{Tab}{/Shift}");
+    expect(deepActive()).toBe(rowButton(first!));
   });
 
   it("lets Tab from a stepper's group box, which is not a Tab stop, go on to the stepper's own button", async () => {
