@@ -411,30 +411,15 @@ Three points from the reviews of A1018 Slice 5's placing, left open by that slic
 Nothing real mints a chart naming the old box after a third box's promotion (read); the tests' way
 back is signed by M2's own key. `mintNextMembershipDocument`'s `minTerm` exists if a ruling wants it.
 
-## The module preparation file grows with every write, and a handover cannot promise room in it
+<a id="the-module-preparation-file-grows-with-every-write-and-a-handover-cannot-promise-room-in-it"></a>
+<a id="bundle-series-and-module-preparation-gaps-at-handover"></a>
 
-Prepared revisions share a 1 MiB cap across modules. Each individual module record, including
-retained history, also has a 1 MiB cap. A new revision stores its own entry, and an intent's
-references can still grow with the history. Existing cumulative revisions keep their size.
+## The preparation budget still limits later operations
 
-`modulePreparationMergeFits` estimates room for the dormant setup, wait and selection from the
-largest prepared revisions. A temporary A1724 probe built from `handover-minute-history.test.ts`
-(see the pull request) filled the shared file to the last byte comparison accepted for 110 attempts
-on one box and for 65 on each box with venue history. Both spares promoted. The measured limit after
-promotion was two more complete wait-and-selection attempts for each history. The third wait fit,
-then its selection refused `setup.attempt_invalid` at 1,045,717 and 1,042,543 prepared bytes
-respectively. Both fiscal records were below their own cap. Without padding, wait revisions were
-837 bytes and selections at attempts 1, 10, 50 and 110 were 913, 1,480, 4,000 and 7,780 bytes.
-
-The spare's own retained history still needs room. A1724 seeded 4,854 fiscal history records in
-the backup format. The size check accepted the spare's 1,047,468-byte record when no revisions
-arrived and refused with a fiscal revision as a control. Switch-on saved its dormant setup, leaving
-433 bytes in the fiscal record. The next selection refused `setup.attempt_invalid` before promotion.
-With ten retained records, selection succeeded and wrote 1,561 bytes. In a controlled handover,
-this refusal would leave the spare unable to take over after the old box has relinquished filing.
-The two-box refusal and the deployed path to this much retained history are unverified. The smallest
-proposed change checks the spare's full record for the promotion module even when no revisions
-arrive for it. Left open by A1018 Slice 5 (Rulings R29, R30).
+The shared 1 MiB preparation budget still limits later operations. In A1724, both test spares filled
+with prepared revisions had room for two more wait-and-select attempts after promotion. How a
+deployed spare reaches the retained-history size tested in A1899 remains unverified.
+[A1724 measurements](https://github.com/clintongormley/waitron/pull/4839).
 
 ## A1185: a venue not yet connected sees no prices
 
@@ -501,17 +486,6 @@ evicts its signer, the check still answers "superseded" and names that chart's s
 as its successor. Read, not run. Left open by A1018
 Slice 3.
 
-
-<a id="bundle-series-and-module-preparation-gaps-at-handover"></a>
-
-## Bundle: Module preparation room at handover
-
-1 entry, size M.
-
-- **Growing preparation history can leave the spare without room to finish.**
-  The retained-history fixture stopped before takeover. Both promoted fixtures fit two more attempts.
-  The path to the near-full retained state on a deployed spare remains unverified.
-  [Detail](replication-cloud.md#the-module-preparation-file-grows-with-every-write-and-a-handover-cannot-promise-room-in-it)
 
 ## Bundle: Remaining setup and failover gaps
 

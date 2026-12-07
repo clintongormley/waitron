@@ -357,7 +357,11 @@ async function settingsRefused(
   );
   if (difference !== null) return refuse(difference);
   const incoming: readonly RetainedRevision[] = rowOf(body, MODULE_PREPARED_ITEM)?.revisions ?? [];
-  return (await modulePreparationMergeFits({ stateDir: deps.stateDir }, incoming))
+  // The spare needs room to prepare standby activation even if the old box sends no revisions.
+  const promotionModules = deps.modules
+    .filter((module) => module.provisioning?.standby?.activate !== undefined)
+    .map((module) => module.name);
+  return (await modulePreparationMergeFits({ stateDir: deps.stateDir }, incoming, promotionModules))
     ? null
     : refuse("handover.preparation_state_too_large");
 }

@@ -634,6 +634,48 @@ describe("a merged file close to its limit", () => {
     120_000,
   );
 
+  it("a nearly full retained record accepted by comparison still has room to take over", async () => {
+    const s = spareService();
+    const minute = thisMinute();
+    await recordLaterNameInCopy(minute);
+    if (FISCAL_HOUR_BACKUP_STATE.kind !== "preparation-history") throw new Error("source kind");
+    const projected = FISCAL_HOUR_BACKUP_STATE.project({
+      preparations: m1Revisions.map(({ value }) => value),
+      retained: [],
+    }) as { records: Record<string, unknown>[] };
+    const [sample] = projected.records;
+    expect(sample).toBeDefined();
+    const records: Record<string, unknown>[] = [];
+    const retained = { "hour-history": { ...projected, records }, padding: "" };
+    // With no prepared revisions, the estimate reserves its 8 KiB minimum.
+    const lastAcceptedByte = LIMIT - 8 * 1024;
+    let bytes = Buffer.byteLength(JSON.stringify({ version: 1, prepared: [], retained }));
+    for (let index = 0; ; index++) {
+      const recordedAtMs = Date.UTC(2026, 9, 20) + index * 60_000;
+      const row = {
+        ...sample,
+        reference: `retained/${index}`,
+        identity: encodeMinuteIdentity(recordedAtMs),
+        recordedAtMs,
+      };
+      const growth = Buffer.byteLength(JSON.stringify(row)) + (index === 0 ? 0 : 1);
+      if (bytes + growth > lastAcceptedByte) break;
+      records.push(row);
+      bytes += growth;
+    }
+    const saveRetained = (size: number) =>
+      seedModuleRecord(stateDir(), binding.module, {
+        retained: { ...retained, padding: "x".repeat(size - bytes) },
+      });
+    const fits = () => modulePreparationMergeFits({ stateDir: stateDir() }, [], [binding.module]);
+    await saveRetained(lastAcceptedByte + 1);
+    expect(await fits()).toBe(false);
+    await saveRetained(lastAcceptedByte);
+    expect(await fits()).toBe(true);
+    await switchOnWritesSetup(s);
+    await waitsSelectsPromotes(s, minute);
+  });
+
   it("control: with 1000 bytes of the file left, the real select refuses", async () => {
     const s = spareService();
     await admit(s);

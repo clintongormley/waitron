@@ -1,3 +1,4 @@
+import { seedModuleRecord } from "../test/module-records.js";
 import { seedModuleSettings } from "../test/module-settings.js";
 import { seedPersons } from "@waitron/identity/test/person-rows.js";
 import { randomBytes } from "node:crypto";
@@ -41,6 +42,7 @@ import {
 } from "@waitron/fiscal-verifactu/src/testing/seed.js";
 import {
   envelopeDigest,
+  MODULE_PREPARED_ITEM,
   sha256Hex,
   signEnvelope,
   verifyEnvelope,
@@ -1275,6 +1277,28 @@ describe("compareFinalCopy", () => {
       )!.revisions = list;
     };
     const LIMIT = 1024 * 1024;
+
+    it.each([
+      {
+        module: FISCAL,
+        retainedBytes: LIMIT - 1024,
+        outcome: refused("handover.preparation_state_too_large"),
+      },
+      { module: FISCAL, retainedBytes: 1024, outcome: { ok: true } },
+      { module: "core", retainedBytes: LIMIT - 1024, outcome: { ok: true } },
+    ])(
+      "compares a local $module record with $retainedBytes retained bytes and no incoming revisions",
+      async ({ module, retainedBytes, outcome }) => {
+        const r = await rig();
+        expect(
+          r.indicator.body.nodeLocal.find((row) => row.item === MODULE_PREPARED_ITEM)?.revisions,
+        ).toEqual([]);
+        await seedModuleRecord(r.m2State, module, {
+          retained: { history: "x".repeat(retainedBytes) },
+        });
+        expect(await r.compareRow()).toEqual(outcome);
+      },
+    );
 
     it("an old box's selections alone over the file's limit are refused", async () => {
       const r = await rig();
