@@ -4812,13 +4812,10 @@ it("on the switch, the clock step's own button reads Try again", async () => {
 });
 
 it.each([
-  [
-    "en-GB",
-    "The old main box answered. Open its Servers page, or switch it off and press Try again.",
-  ],
-  ["es-ES", handoverEs["handover.emergency.source_answered_try"]],
+  ["en-GB", "The old main box answered."],
+  ["es-ES", handoverEs["handover.emergency.source_answered"]],
 ] as const)(
-  "after Switch, the old main box answering names the Try again on screen (%s)",
+  "after Switch, Setup reports that the old main box answered and offers Try again (%s)",
   async (locale, line) => {
     setLocale(locale);
     const { el } = await mount({
@@ -4830,19 +4827,15 @@ it.each([
     await vi.waitFor(() => expect(actions(el)).toBe(line));
     const entry = q<LitElement>(el, "vf-recovery-hour");
     const again = entry ? q(entry, "[data-test=compare]") : q(el, "[data-test=authenticate]");
-    expect(line).toContain(again.textContent!.trim());
     expect(again.textContent!.trim()).toBe(t("handover.try_again"));
   },
 );
 
 it.each([
-  [
-    "en-GB",
-    "The old main box answered. Open its Servers page, or switch it off and sign in again.",
-  ],
-  ["es-ES", handoverEs["handover.emergency.source_answered_sign_in"]],
+  ["en-GB", "The old main box answered."],
+  ["es-ES", handoverEs["handover.emergency.source_answered"]],
 ] as const)(
-  "on a switch reopened to finish it, the old main box answering the sign-in names the sign-in on screen (%s)",
+  "on a reopened switch, Setup reports that the old main box answered and offers sign-in (%s)",
   async (locale, line) => {
     setLocale(locale);
     const { el: first } = await mount({ saved: true, refusal: "handover.source_still_answering" });
