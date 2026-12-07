@@ -103,13 +103,12 @@ export const shellEn = {
   "shell.adopt.generic":
     "This box could not finish joining just now. Check that it is switched on and connected, then try again.",
   "shell.adopt.incomplete":
-    "A previous attempt to join this box to a restaurant stopped partway and left it partly set up. It cannot be finished. Choosing Reset this box clears what the stopped join left on this box and restarts setup from the first page. If the main box's Servers page lists this box, choose Remove from venue in its row there, then Clear from list.",
+    "A previous attempt to join this box to a restaurant stopped partway and left it partly set up. It cannot be finished.",
 
   "shell.reset.generic": "The box could not be reset. Check the connection and try again.",
   "shell.reset.resetting":
     "The box is resetting and will restart. Wait a minute, then reload this page to start setup again. If joining again says the previous join stopped partway, the reset did not run: press Reset this box again.",
-  "shell.reset.unavailable":
-    "There is no half-finished join to reset on this box. Reload to start setup again.",
+  "shell.reset.unavailable": "There is no half-finished join to reset on this box.",
 
   "shell.restore.connection_interrupted": "The connection to the box dropped before it finished.",
   "shell.restore.archive_resource_limit":
@@ -310,14 +309,13 @@ export const shellEs: Record<keyof typeof shellEn, string> = {
   "shell.adopt.generic":
     "Este servidor no ha podido terminar la unión ahora. Comprueba que está encendido y conectado, e inténtalo de nuevo.",
   "shell.adopt.incomplete":
-    "Un intento anterior de unir este servidor a un restaurante se detuvo a medias y lo dejó configurado a medias. No se puede terminar. Elegir Restablecer este servidor elimina lo que la unión detenida dejó en este servidor y vuelve a empezar la configuración desde la primera página. Si la página Servidores del servidor principal muestra este servidor, elige Retirar del local en su fila y después Quitar de la lista.",
+    "Un intento anterior de unir este servidor a un restaurante se detuvo a medias y lo dejó configurado a medias. No se puede terminar.",
 
   "shell.reset.generic":
     "No se ha podido restablecer el servidor. Comprueba la conexión e inténtalo de nuevo.",
   "shell.reset.resetting":
     "El servidor se está restableciendo y se reiniciará. Espera un minuto y recarga esta página para volver a empezar la configuración. Si al unirlo de nuevo se indica que la unión anterior se detuvo a medias, el restablecimiento no se ha hecho: vuelve a pulsar Restablecer este servidor.",
-  "shell.reset.unavailable":
-    "No hay ninguna unión a medias que restablecer en este servidor. Recarga para volver a empezar la configuración.",
+  "shell.reset.unavailable": "No hay ninguna unión a medias que restablecer en este servidor.",
 
   "shell.restore.connection_interrupted":
     "Se ha perdido la conexión con el servidor antes de terminar.",
@@ -527,14 +525,13 @@ export const shellCa: Record<keyof typeof shellEn, string> = {
   "shell.adopt.generic":
     "El servidor no s’ha pogut unir ara mateix. Comprova l’alimentació i la connexió del servidor i torna-ho a provar.",
   "shell.adopt.incomplete":
-    "Un intent anterior d’unir aquest servidor a un restaurant es va aturar a mig fer i el va deixar mig configurat. No es pot completar. L’opció Restableix aquest servidor esborra el que va deixar l’intent i torna a la primera pàgina de la configuració. Si el servidor apareix a la pàgina Servidors del principal, tria Treu del local a la fila corresponent i després Treu de la llista.",
+    "Un intent anterior d’unir aquest servidor a un restaurant es va aturar a mig fer i el va deixar mig configurat. No es pot completar.",
 
   "shell.reset.generic":
     "No s’ha pogut restablir el servidor. Comprova la connexió i torna-ho a provar.",
   "shell.reset.resetting":
     "El servidor s’està restablint i es reiniciarà. Espera un minut i torna a carregar la pàgina per començar la configuració. Si quan proves d’unir-lo et diu que l’intent anterior es va aturar a mig fer, el restabliment no s’ha fet. Torna a prémer Restableix aquest servidor.",
-  "shell.reset.unavailable":
-    "No hi ha cap unió a mig fer per restablir en el servidor. Torna a carregar la pàgina per començar la configuració.",
+  "shell.reset.unavailable": "No hi ha cap unió a mig fer per restablir en el servidor.",
 
   "shell.restore.connection_interrupted": "S’ha perdut la connexió amb el servidor abans d’acabar.",
   "shell.restore.archive_resource_limit":
@@ -664,11 +661,10 @@ export const shellValencia = {
   "shell.adopt.setting_missing":
     "Falta el paràmetre {variable} al servidor nou, que el necessita per a arrencar després d’unir-se al principal. No s’ha fet cap canvi.",
   "shell.adopt.incomplete":
-    "Un intent anterior d’unir este servidor a un restaurant es va parar a mitjan procés i el va deixar mig configurat. No es pot completar. L’opció Restablix este servidor esborra el que va deixar l’intent i torna a la primera pàgina de la configuració. Si el servidor apareix a la pàgina Servidors del principal, tria Trau del local en la fila corresponent i després Trau de la llista.",
+    "Un intent anterior d’unir este servidor a un restaurant es va parar a mitjan procés i el va deixar mig configurat. No es pot completar.",
   "shell.reset.resetting":
     "El servidor s’està restablint i es reiniciarà. Espera un minut i torna a carregar la pàgina per a començar la configuració. Si el nou intent d’unir el servidor indica que l’anterior es va parar a mitjan procés, el restabliment no s’ha fet. Torna a prémer Restablix este servidor.",
-  "shell.reset.unavailable":
-    "No hi ha cap unió a mig fer per a restablir en el servidor. Torna a carregar la pàgina per a començar la configuració.",
+  "shell.reset.unavailable": "No hi ha cap unió a mig fer per a restablir en el servidor.",
   "shell.bucket.state_missing":
     "La còpia de la ubicació de la còpia de seguretat no conté la configuració bloquejada del servidor antic. No es pot fer servir per a reconstruir el servidor.",
   "shell.cloud.environment_mismatch":
