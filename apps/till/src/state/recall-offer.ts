@@ -15,7 +15,8 @@ export type RecallStep = "recall" | "ask" | "started";
 export function recallOffer(
   row: { dishes: readonly TabLine[]; extras: readonly TabLine[]; held: boolean },
   bill:
-    { holdsMoney?: true; discounts: readonly Pick<PendingDiscountView, "target">[] } | undefined,
+    | { holdsMoney?: true; discounts: readonly Pick<PendingDiscountView, "lineIds" | "target">[] }
+    | undefined,
   setMenuDishes: ReadonlyMap<string, unknown>,
 ): RecallStep | undefined {
   const parts = [...row.dishes, ...row.extras];
@@ -37,13 +38,14 @@ export function recallOffer(
   return row.held ? "recall" : "ask";
 }
 
-/** The lines a held discount names; a whole-bill one names none. */
+/** The lines held discounts sit on: every line a given-together discount's rows sit on, and a
+ * set-menu discount's set-menu line; a whole-bill one names none. */
 export function discountedLineIds(
-  discounts: readonly Pick<PendingDiscountView, "target">[],
+  discounts: readonly Pick<PendingDiscountView, "lineIds" | "target">[],
 ): Set<string> {
   return new Set(
-    discounts.flatMap(({ target }) =>
-      target.kind === "bill" || target.lineId === null ? [] : [target.lineId],
+    discounts.flatMap(({ lineIds, target }) =>
+      target.kind === "bill" || target.lineId === null ? lineIds : [...lineIds, target.lineId],
     ),
   );
 }

@@ -32,10 +32,10 @@ function line(fields: Partial<TabLine>): TabLine {
 const extra = (fields: Partial<TabLine> = {}) =>
   line({ id: "extra", lineNo: 2, parentLineNo: 1, productId: "chips", listId: "sides", ...fields });
 
-type Discount = Pick<PendingDiscountView, "target">;
+type Discount = Pick<PendingDiscountView, "lineIds" | "target">;
 
 function discountOn(lineId: string): Discount {
-  return { target: { kind: "line", lineId } };
+  return { lineIds: [lineId], target: { kind: "line", lineId } };
 }
 
 const noBillFacts = { discounts: [] };
@@ -84,6 +84,17 @@ describe("the Change… offer on a sent dish", () => {
     ["an extra's price was cut", offer({ extras: [extra({ listUnitPriceGross: "4.00" })] })],
     ["a held discount names the dish", offer({}, { discounts: [discountOn("dish")] })],
     ["a held discount names an extra", offer({}, { discounts: [discountOn("extra")] })],
+    [
+      "a discount given on it and its twin together names the twin",
+      offer(
+        {},
+        { discounts: [{ lineIds: ["dish", "twin"], target: { kind: "line", lineId: "twin" } }] },
+      ),
+    ],
+    [
+      "a set-menu discount names the dish as its set menu's line",
+      offer({}, { discounts: [{ lineIds: [], target: { kind: "set_menu", lineId: "dish" } }] }),
+    ],
     ["the dish has its own price", offer({ dishes: [line({ custom: true })] })],
     ["part of the dish is cancelled", offer({ dishes: [line({ cancelledQuantity: "1" })] })],
     ["part of an extra is cancelled", offer({ extras: [extra({ cancelledQuantity: "0.5" })] })],
@@ -94,7 +105,7 @@ describe("the Change… offer on a sent dish", () => {
 
   it("is not hidden by a discount on another dish, a zero cancelled count or a bill discount", () => {
     const bill = {
-      discounts: [discountOn("other"), { target: { kind: "bill" as const } }],
+      discounts: [discountOn("other"), { lineIds: [], target: { kind: "bill" as const } }],
     };
     expect(offer({ dishes: [line({ cancelledQuantity: "0" })] }, bill)).toBe("ask");
   });

@@ -265,7 +265,7 @@ export interface CancelAnswerFacts extends CancelFacts {
   preparationStarted: boolean;
   price: CancelPrice | undefined;
   /** The bill's held discounts. */
-  discounts: readonly Pick<PendingDiscountView, "target">[];
+  discounts: readonly Pick<PendingDiscountView, "lineIds" | "target">[];
   setMenuDishes: ReadonlyMap<string, unknown>;
 }
 
