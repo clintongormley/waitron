@@ -27,7 +27,7 @@ export function relativeTime(
     timeZone?: string;
   } = {},
 ): TemplateResult {
-  const [before, ...after] = sentence.split("{time}");
+  const [before, after] = sentence.split("{time}");
   return html`${before}<wt-relative-time
       datetime=${at}
       locale=${locale}
@@ -38,5 +38,5 @@ export function relativeTime(
       ?mid-sentence=${midSentence}
       .now=${now}
     ></wt-relative-time
-    >${after.join("{time}")}`;
+    >${after}`;
 }

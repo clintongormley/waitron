@@ -17,6 +17,7 @@ import { settingsRows, type SettingsRow } from "../widgets/settings-card.js";
 import {
   printerAttentionStatuses,
   printerStatusLabel,
+  printerTime,
   type PrinterTableRow,
 } from "./printer-list-presentation.js";
 
@@ -143,17 +144,21 @@ function renderSummary(row: PrinterTableRow, details: PrinterDetails): TemplateR
         ? `${t("printers.list_no_agent_sees")}.`
         : "";
   const latest = lastPrintAt
-    ? relativeTime(
-        fill(
-          status !== "working" || !lastPrintAgent
-            ? "printers.summary_printed"
-            : lastPrintAgent.onThisBox
-              ? "printers.summary_printed_box"
-              : "printers.summary_printed_via",
-          { agent: lastPrintAgent?.name ?? "" },
-        ),
-        lastPrintAt,
+    ? t(
+        status !== "working" || !lastPrintAgent
+          ? "printers.summary_printed"
+          : lastPrintAgent.onThisBox
+            ? "printers.summary_printed_box"
+            : "printers.summary_printed_via",
       )
+        .split(/(\{agent\}|\{time\})/)
+        .map((part) =>
+          part === "{agent}"
+            ? lastPrintAgent?.name
+            : part === "{time}"
+              ? printerTime(lastPrintAt)
+              : part,
+        )
     : "";
   return html`<section
     class="printer-summary"

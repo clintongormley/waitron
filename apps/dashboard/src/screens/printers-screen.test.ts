@@ -2169,6 +2169,7 @@ describe("printers-screen", () => {
 
   it("distinguishes agent and printer check-in labels", async () => {
     setLocale("en-GB");
+    showOptionalPrinterColumns("agent");
     const { el } = await mountWidget<PrintersScreen>("dashboard-printers-screen", {
       api: stubApi({ listDiscoveredPrinters: vi.fn().mockResolvedValue(discovered) }),
     });
@@ -2185,11 +2186,11 @@ describe("printers-screen", () => {
     expect(editor.textContent).toContain("Last heard from:");
     expect(timeSentence(editor).at).toBe(agents[0]!.lastSeenAt);
     await clickAndAwaitClose(el, "edit-agent-modal", "cancel-edit-agent");
-    await openPrinterDetails(el, "p3");
-
-    const lastSeen = q(el, "[data-test=printer-detail-last-seen]");
-    expect(lastSeen?.previousElementSibling?.textContent).toBe("Last seen");
-    expect(timeSentence(lastSeen).at).toBe("2023-11-14T22:13:20.000Z");
+    await selectTab(el, "printers");
+    expect(timeSentence(q(el, "[data-test=printer-last-seen-p3]"))).toEqual({
+      text: "Seen on Kitchen agent · {time}",
+      at: "2023-11-14T22:13:20.000Z",
+    });
   });
 
   it("updates elapsed times in the three printer tables without losing saved columns or reading again", async () => {
@@ -5558,6 +5559,7 @@ it("keeps the missing-agent explanation separate from the last successful print"
   onTestFinished(() => {
     vi.useRealTimers();
   });
+  const lastPrintAt = new Date(2026, 11, 5, 20, 52).toISOString();
   history.replaceState(null, "", "/printers/view/printers/printer/p1");
   const { el } = await mountWidget<PrintersScreen>("dashboard-printers-screen", {
     api: stubApi({
@@ -5568,15 +5570,16 @@ it("keeps the missing-agent explanation separate from the last successful print"
           localKey: "usb-printer",
           host: null,
           port: null,
-          lastPrintAt: new Date(2026, 11, 5, 20, 52).toISOString(),
+          lastPrintAt,
         },
       ]),
     }),
   });
   await flush(el);
-  expect(timeSentence(q(el, "[data-test=printer-section-status] p")).text).toBe(
-    "Ningún agente de impresión la detecta. Imprimió por última vez {time}.",
-  );
+  expect(timeSentence(q(el, "[data-test=printer-section-status] p"))).toEqual({
+    text: "Ningún agente de impresión la detecta. Imprimió por última vez {time}.",
+    at: lastPrintAt,
+  });
 });
 
 it("keeps a refused queue jump from changing the next close", async () => {
@@ -5648,6 +5651,7 @@ it("names the box in a working printer's last print and shows the compact paper 
   onTestFinished(() => {
     vi.useRealTimers();
   });
+  const lastPrintAt = new Date(2026, 11, 5, 20, 52).toISOString();
   history.replaceState(null, "", "/printers/view/printers/printer/p1");
   const { el } = await mountWidget<PrintersScreen>("dashboard-printers-screen", {
     api: stubApi({
@@ -5655,16 +5659,17 @@ it("names the box in a working printer's last print and shows the compact paper 
       listPrinters: vi.fn().mockResolvedValue([
         {
           ...printers[0],
-          lastPrintAt: new Date(2026, 11, 5, 20, 52).toISOString(),
+          lastPrintAt,
           lastPrintAgentId: "a1",
         },
       ]),
     }),
   });
   await flush(el);
-  expect(timeSentence(q(el, "[data-test=printer-section-status] p")).text).toBe(
-    "Imprimió por última vez {time} a través del servidor.",
-  );
+  expect(timeSentence(q(el, "[data-test=printer-section-status] p"))).toEqual({
+    text: "Imprimió por última vez {time} a través del servidor.",
+    at: lastPrintAt,
+  });
   expect(q(el, "[data-test=printer-drawer]")?.previousElementSibling?.textContent?.trim()).toBe(
     "Cajón portamonedas",
   );
@@ -14972,9 +14977,11 @@ describe("one table for every printer", () => {
       expect.soft(agent.textContent).toContain("Servidor (Bluetooth)");
       expect.soft(new Set(textLines(agent).map((rect) => rect.y)).size).toBe(1);
       expect.soft(detail.textContent).toContain("3\u00a0en\u00a0espera");
-      const lines = textLines(detail);
-      expect.soft(lines).toHaveLength(1);
-      expect(divider - lines.at(-1)!.bottom).toBeGreaterThanOrEqual(10);
+      const fragments = textLines(detail);
+      expect.soft(new Set(fragments.map(({ top }) => top)).size).toBe(1);
+      expect(divider - Math.max(...fragments.map(({ bottom }) => bottom))).toBeGreaterThanOrEqual(
+        10,
+      );
     } finally {
       setLocale(before);
     }
