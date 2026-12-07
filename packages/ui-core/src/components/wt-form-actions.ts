@@ -29,7 +29,7 @@ export const formMessageStyles = css`
  */
 export const formMessageLinkStyles = css`
   .form-message a {
-    color: var(--wt-color-text);
+    color: var(--wt-color-primary-text);
   }
 `;
 

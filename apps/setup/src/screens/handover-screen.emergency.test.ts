@@ -1662,9 +1662,9 @@ it("an automatic start the box refuses for want of the passkey opens no prompt; 
   expect(activations(posts)).toBe(1);
   const again = q(el, "[data-test=retry-activation]");
   expect(again).not.toBeNull();
-  // The sentence names the button the page offers.
-  expect(actions(el)).toBe(t("handover.emergency.passkey_again_try"));
-  expect(actions(el)).toContain(again.textContent!.trim());
+  // The sentence says what failed and names no button.
+  expect(actions(el)).toBe("Your passkey sign-in needs checking again.");
+  expect(actions(el)).not.toContain(again.textContent!.trim());
   await vi.waitFor(() => expect(el.shadowRoot!.activeElement).toBe(again));
   expect(get).toHaveBeenCalledTimes(1);
   again.click();
@@ -1680,8 +1680,11 @@ it("an automatic start the box refuses for want of the passkey opens no prompt; 
   ).toEqual(["none", "none", ["passkey"]]);
 });
 
-it("the Spanish sentence asking for the passkey again names the Spanish Try again", () => {
-  expect(handoverEs["handover.emergency.passkey_again_try"]).toContain(
+it("the Spanish sentence asking for the passkey again says what failed and names no button", () => {
+  expect(handoverEs["handover.emergency.passkey_again_try"]).toBe(
+    "Hay que volver a comprobar tu passkey.",
+  );
+  expect(handoverEs["handover.emergency.passkey_again_try"]).not.toContain(
     handoverEs["handover.try_again"],
   );
 });
@@ -3353,14 +3356,15 @@ async function clockCheckNeedingPress() {
   const clockActions = q<HTMLElement & { error: string }>(entry, "wt-form-actions");
   await entry.updateComplete;
   expect(clockActions.error).toBe("");
-  // The choice of method is drawn, so "or use your password" can be done.
+  // The choice of method is drawn.
   const method = q<LitElement & { value: string }>(el, '[name="handover-sign-in-method"]');
   expect(method).not.toBeNull();
   expect(method.value).toBe("passkey");
   const again = q<HTMLElement & { disabled: boolean }>(entry, "[data-test=compare]");
   await vi.waitFor(() => expect(again.disabled).toBe(false));
-  // The sentence names the clock step's button.
-  expect(actions(el)).toContain(again.textContent!.trim());
+  // The sentence says what failed and names no button.
+  expect(actions(el)).toBe("Your passkey sign-in needs checking again.");
+  expect(actions(el)).not.toContain(again.textContent!.trim());
   return { el, entry, get, posts, again };
 }
 

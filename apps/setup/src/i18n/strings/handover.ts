@@ -36,20 +36,14 @@ export const handoverEn = {
   "handover.emergency.use_password": "Use your password",
   "handover.emergency.use_passkey": "Use your passkey",
   "handover.emergency.sign_in_password": "Sign in with password",
-  "handover.emergency.passkey_failed":
-    "Your passkey did not sign you in. Try again, or use your password.",
+  "handover.emergency.passkey_failed": "Your passkey did not sign you in.",
   "handover.emergency.passkey_wrong_address":
     "Passkeys for the box at {address} cannot be used at this address.",
-  "handover.emergency.passkey_again":
-    "Your passkey sign-in needs checking again. Choose Use your passkey, or sign in with your password.",
-  "handover.emergency.passkey_again_step":
-    "Your passkey sign-in needs checking again. Choose the step again, or use your password.",
-  "handover.emergency.passkey_again_try":
-    "Your passkey sign-in needs checking again. Choose Try again, or use your password.",
-  "handover.emergency.passkey_lapsed":
-    "Your passkey sign-in on the spare has expired. Choose Use your passkey to try again.",
-  "handover.emergency.held_passkey_refused":
-    "This spare's own copy did not accept your passkey. To use it, sign in with your password.",
+  "handover.emergency.passkey_again": "Your passkey sign-in needs checking again.",
+  "handover.emergency.passkey_again_step": "Your passkey sign-in needs checking again.",
+  "handover.emergency.passkey_again_try": "Your passkey sign-in needs checking again.",
+  "handover.emergency.passkey_lapsed": "Your passkey sign-in on the spare has expired.",
+  "handover.emergency.held_passkey_refused": "This spare's own copy did not accept your passkey.",
   "handover.emergency.copy": "Copy held on this spare",
   "handover.emergency.selected_backup": "Selected backup",
   "handover.emergency.followed": "Latest copy from the main box",
@@ -234,20 +228,16 @@ export const handoverEs: Record<keyof typeof handoverEn, string> = {
   "handover.emergency.use_password": "Usar tu contraseña",
   "handover.emergency.use_passkey": "Usar tu passkey",
   "handover.emergency.sign_in_password": "Identificarse con contraseña",
-  "handover.emergency.passkey_failed":
-    "Tu passkey no te ha identificado. Vuelve a intentarlo o usa tu contraseña.",
+  "handover.emergency.passkey_failed": "Tu passkey no te ha identificado.",
   "handover.emergency.passkey_wrong_address":
     "Las passkeys del servidor en {address} no se pueden usar en esta dirección.",
-  "handover.emergency.passkey_again":
-    "Hay que volver a comprobar tu passkey. Elige Usar tu passkey o identifícate con tu contraseña.",
-  "handover.emergency.passkey_again_step":
-    "Hay que volver a comprobar tu passkey. Vuelve a elegir el paso o usa tu contraseña.",
-  "handover.emergency.passkey_again_try":
-    "Hay que volver a comprobar tu passkey. Elige Volver a intentarlo o usa tu contraseña.",
+  "handover.emergency.passkey_again": "Hay que volver a comprobar tu passkey.",
+  "handover.emergency.passkey_again_step": "Hay que volver a comprobar tu passkey.",
+  "handover.emergency.passkey_again_try": "Hay que volver a comprobar tu passkey.",
   "handover.emergency.passkey_lapsed":
-    "Tu identificación con passkey en el servidor de reserva ha caducado. Elige Usar tu passkey para volver a intentarlo.",
+    "Tu identificación con passkey en el servidor de reserva ha caducado.",
   "handover.emergency.held_passkey_refused":
-    "La copia de este servidor de reserva no ha aceptado tu passkey. Para usarla, identifícate con tu contraseña.",
+    "La copia de este servidor de reserva no ha aceptado tu passkey.",
   "handover.emergency.copy": "Copia guardada en este servidor de reserva",
   "handover.emergency.copy_changed": "La copia cambió mientras la leías.",
   "handover.emergency.latest_activity": "Última venta o pedido en esta copia",
@@ -377,20 +367,16 @@ export const handoverCa: Record<keyof typeof handoverEn, string> = {
   "handover.emergency.use_password": "Fes servir la contrasenya",
   "handover.emergency.use_passkey": "Fes servir la clau d’accés",
   "handover.emergency.sign_in_password": "Inicia sessió amb contrasenya",
-  "handover.emergency.passkey_failed":
-    "No s’ha pogut iniciar sessió amb la clau d’accés. Torna-ho a provar o fes servir la contrasenya.",
+  "handover.emergency.passkey_failed": "No s’ha pogut iniciar sessió amb la clau d’accés.",
   "handover.emergency.passkey_wrong_address":
     "Les claus d’accés del servidor a {address} no es poden fer servir en aquesta adreça.",
-  "handover.emergency.passkey_again":
-    "Cal tornar a comprovar la sessió amb clau d’accés. Tria Fes servir la clau d’accés o inicia sessió amb la contrasenya.",
-  "handover.emergency.passkey_again_step":
-    "Cal tornar a comprovar la sessió amb clau d’accés. Torna a triar el pas o fes servir la contrasenya.",
-  "handover.emergency.passkey_again_try":
-    "Cal tornar a comprovar la sessió amb clau d’accés. Tria Torna-ho a provar o fes servir la contrasenya.",
+  "handover.emergency.passkey_again": "Cal tornar a comprovar la sessió amb clau d’accés.",
+  "handover.emergency.passkey_again_step": "Cal tornar a comprovar la sessió amb clau d’accés.",
+  "handover.emergency.passkey_again_try": "Cal tornar a comprovar la sessió amb clau d’accés.",
   "handover.emergency.passkey_lapsed":
-    "La sessió amb clau d’accés al servidor de reserva ha caducat. Tria Fes servir la clau d’accés per tornar-ho a provar.",
+    "La sessió amb clau d’accés al servidor de reserva ha caducat.",
   "handover.emergency.held_passkey_refused":
-    "La còpia del servidor de reserva no ha acceptat la clau d’accés. Per fer servir la còpia, inicia sessió amb la contrasenya.",
+    "La còpia del servidor de reserva no ha acceptat la clau d’accés.",
   "handover.emergency.copy": "Còpia del servidor de reserva",
   "handover.emergency.selected_backup": "Còpia de seguretat seleccionada",
   "handover.emergency.followed": "Còpia més recent del servidor principal",
@@ -536,11 +522,11 @@ export const handoverValencia = {
   "handover.emergency.sign_in_heading": "Inicia sessió per a fer el canvi",
   "handover.emergency.sign_in": "Cal que un administrador inicie sessió.",
   "handover.emergency.passkey_lapsed":
-    "La sessió amb clau d’accés en el servidor de reserva ha caducat. Tria Fes servir la clau d’accés per a tornar-ho a provar.",
+    "La sessió amb clau d’accés en el servidor de reserva ha caducat.",
   "handover.emergency.passkey_wrong_address":
     "Les claus d’accés del servidor en {address} no es poden usar en esta adreça.",
   "handover.emergency.held_passkey_refused":
-    "La còpia del servidor de reserva no ha acceptat la clau d’accés. Per a fer servir la còpia, inicia sessió amb la contrasenya.",
+    "La còpia del servidor de reserva no ha acceptat la clau d’accés.",
   "handover.emergency.still_catching_up":
     "Pot tardar un poc. Continua esperant, fes servir la còpia del servidor de reserva o tria una còpia de seguretat.",
   "handover.emergency.followed_restarting":

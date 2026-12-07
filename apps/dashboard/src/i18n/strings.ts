@@ -2000,8 +2000,7 @@ export const en = {
     "Your profile and sign-in details, plus any work records kept here and some actions you took or approved. A README.txt explains the files and your rights.",
   "profile.data_copy_help_guide": "More about your data",
   "account.offer_passkey": "Set up a passkey?",
-  "account.passkey_optional":
-    "A passkey lets you log in using your device or security key. You can also add one later in your profile.",
+  "account.passkey_optional": "A passkey lets you log in using your device or security key.",
   "account.skip_passkey": "Skip for now",
   "login.heading": "Please log in to continue",
   "login.google_heading": "Log in with Google",
@@ -7390,7 +7389,7 @@ export const es: Record<StringKey, string> = {
   "profile.data_copy_help_guide": "Más sobre tus datos",
   "account.offer_passkey": "¿Configurar una passkey?",
   "account.passkey_optional":
-    "Una passkey te permite iniciar sesión con tu dispositivo o llave de seguridad. También puedes añadirla más tarde en tu perfil.",
+    "Una passkey te permite iniciar sesión con tu dispositivo o llave de seguridad.",
   "account.skip_passkey": "Ahora no",
   "login.heading": "Inicia sesión para continuar",
   "login.google_heading": "Iniciar sesión con Google",

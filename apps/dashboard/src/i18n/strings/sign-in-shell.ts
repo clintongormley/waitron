@@ -4,7 +4,7 @@ export const catalanSignInAndShell = {
   "account.privacy_notice": "Avís de privadesa",
   "account.offer_passkey": "Vols configurar una clau d’accés?",
   "account.passkey_optional":
-    "Una clau d’accés et permet iniciar la sessió amb el dispositiu o una clau de seguretat. També en pots afegir una més endavant al perfil.",
+    "Una clau d’accés et permet iniciar la sessió amb el dispositiu o una clau de seguretat.",
   "account.skip_passkey": "Ara no",
   "account.setup_title": "Configura el teu compte",
   "account.reset_title": "Restableix la contrasenya",

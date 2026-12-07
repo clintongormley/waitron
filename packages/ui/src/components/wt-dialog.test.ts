@@ -843,7 +843,7 @@ function linesOf(element: Element): number {
   return new Set([...range.getClientRects()].map((rect) => Math.round(rect.top))).size;
 }
 
-test("draws a link in its footer message in the text colour", async () => {
+test("draws a link in its footer message in the link colour", async () => {
   const el = (await mount(`<wt-dialog heading="Add passkey">
     <wt-form-actions slot="footer"><button>Save</button></wt-form-actions>
   </wt-dialog>`)) as Openable;
@@ -853,7 +853,7 @@ test("draws a link in its footer message in the text colour", async () => {
   actions.error = html`Open <a href="https://box.example">https://box.example</a>.`;
   await actions.updateComplete;
   await el.updateComplete;
-  host.style.setProperty("--wt-color-text", "rgb(24, 25, 26)");
+  host.style.setProperty("--wt-color-primary-text", "rgb(24, 25, 26)");
 
   const link = el.shadowRoot!.querySelector<HTMLElement>(".footer [data-error] a")!;
   expect(getComputedStyle(link).color).toBe("rgb(24, 25, 26)");

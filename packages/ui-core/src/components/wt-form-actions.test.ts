@@ -124,11 +124,11 @@ function linesOf(element: Element): number {
   return new Set([...range.getClientRects()].map((rect) => Math.round(rect.top))).size;
 }
 
-test("draws a link in its message in the text colour", async () => {
+test("draws a link in its message in the link colour", async () => {
   const el = (await mount("<wt-form-actions></wt-form-actions>")) as WtFormActions;
   el.error = html`Open <a href="https://box.example">https://box.example</a>.`;
   await el.updateComplete;
-  host.style.setProperty("--wt-color-text", "rgb(24, 25, 26)");
+  host.style.setProperty("--wt-color-primary-text", "rgb(24, 25, 26)");
 
   const link = el.shadowRoot!.querySelector<HTMLElement>("[data-error] a")!;
   expect(getComputedStyle(link).color).toBe("rgb(24, 25, 26)");
