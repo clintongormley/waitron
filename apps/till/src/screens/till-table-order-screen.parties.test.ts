@@ -4,6 +4,7 @@ import {
 } from "./till-table-order-screen.bill-switcher.test-helpers.js";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { decimal, formatMoney } from "@waitron/shared";
+import { paymentOf } from "../../test/bill-pay-app.js";
 import { cleanupWidgets, mountWidget, panelBackButton } from "../widgets/test-helpers.js";
 import { currentLocale, setLocale, t } from "../i18n/t.js";
 import { codeMessage } from "../i18n/codes.js";
@@ -502,7 +503,7 @@ describe("till-table-order-screen: Finish table", () => {
           outstanding: "0.00",
           overpaid: "5.00",
           tips: "0.00",
-          payments: [],
+          payments: [paymentOf({ applied: "15.00", tendered: "15.00" })],
         },
       });
 
