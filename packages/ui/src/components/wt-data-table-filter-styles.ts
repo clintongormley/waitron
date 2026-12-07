@@ -7,6 +7,12 @@ export const tableFilterStyles = css`
     gap: var(--wt-space-2);
   }
 
+  .filter-section h3:has(wt-help-tooltip) {
+    display: flex;
+    align-items: center;
+    gap: var(--wt-space-2);
+  }
+
   .table-filter::part(value) {
     text-wrap: wrap;
   }

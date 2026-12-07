@@ -159,6 +159,11 @@ export class WtPriceInput extends WtInput {
         color: var(--wt-color-text-muted);
       }
 
+      /* Reserve room for the label when the amount shrinks to the entered digits. */
+      :host(:where([unit="%"][fixed-unit]:not([hide-label], [compact], [align-amount-end]))) {
+        min-inline-size: calc(var(--wt-price-field-width) + var(--wt-space-3));
+      }
+
       .percent[data-label="rest"] .field-control {
         width: var(--wt-tap-min);
       }

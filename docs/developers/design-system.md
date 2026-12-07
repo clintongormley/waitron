@@ -957,10 +957,9 @@ recovery in the query layer: do not release the old observation during the typin
 read's recovery can lose its failure history. The callback owns how the whole dataset is searched
 and sorted; the controller makes no assumption about the callback's sort.
 
-Put a date range or another screen-owned filter in `filters-start`, and its visible chips in
-`toolbar-bottom`. Add its active count through `externalFilterCount`. A slotted control offers
-Filters even when no column has a filter or no rows are visible. Clear all emits `wt-filters-clear`
-with an empty detail object, so you can clear those controls along with the column choices.
+Pass ordinary column filters to the table in either paging mode. Add `filter.help` with the help
+badge’s `label` and `text` when a choice needs explaining. Put a date range in its own
+`wt-date-range-filter` chip before the table controls.
 
 In tree mode the table keeps a match's ancestor rows and tells each cell, via its second argument's
 `ancestorOnly`, whether the row is present only to hold a descendant's place.

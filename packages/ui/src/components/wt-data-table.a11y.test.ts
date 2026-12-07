@@ -9,7 +9,6 @@ import type { WtCombobox } from "./wt-combobox.js";
 import type { DataTableColumn, WtDataTable } from "./wt-data-table.js";
 import "./wt-button.js";
 import "./wt-data-table.js";
-import "./wt-switch.js";
 import "./wt-input.js";
 
 // axe does not measure the placeholder against the search field's fill.
@@ -77,61 +76,72 @@ test.each(["light", "dark"] as const)(
 );
 
 describe.each(["light", "dark"] as const)("server-paged table a11y (%s)", (theme) => {
-  test.each(["page", "loading", "empty", "error", "read error", "dates"])("%s", async (state) => {
-    const el = (await mountThemed(
-      '<wt-data-table aria-label="Transactions"></wt-data-table>',
-      theme,
-    )) as WtDataTable<{ id: string; name: string }>;
-    el.columns = [
-      { key: "name", label: "Invoice", cell: (row) => row.name, searchValue: (row) => row.name },
-    ];
-    el.rows = state === "empty" ? [] : [{ id: "sale-1", name: "T1/51" }];
-    el.rowKey = (row) => row.id;
-    el.serverPaging = { page: 1, pageSize: 50, total: 101 };
-    el.searchable = true;
-    el.loading = state === "loading";
-    el.errorMessage = state === "error" ? "The read failed" : "";
-    if (state === "read error") el.readError = { message: "Read failed", retry: vi.fn() };
-    if (state === "dates") {
-      el.externalFilterTags = [
-        { key: "from", label: "From", choice: "1 March", remove: vi.fn() },
-        { key: "to", label: "To", choice: "31 March", remove: vi.fn() },
+  test.each(["page", "loading", "empty", "error", "read error", "filtered"])(
+    "%s",
+    async (state) => {
+      const el = (await mountThemed(
+        '<wt-data-table aria-label="Transactions"></wt-data-table>',
+        theme,
+      )) as WtDataTable<{ id: string; name: string }>;
+      el.columns = [
+        { key: "name", label: "Invoice", cell: (row) => row.name, searchValue: (row) => row.name },
       ];
-      el.style.width = "390px";
-      const dates = document.createElement("div");
-      dates.slot = "filters-start";
-      dates.innerHTML =
-        '<wt-input name="from" label="From" type="date"></wt-input><wt-input name="to" label="To" type="date"></wt-input>';
-      el.appendChild(dates);
-    }
-    await el.updateComplete;
-    expect(el.shadowRoot!.querySelector(".table-search")).not.toBeNull();
-    expect(el.shadowRoot!.querySelector("[data-next-page]")).not.toBeNull();
-    if (state === "read error") {
-      const alert = el.shadowRoot!.querySelector('[role="alert"]');
-      expect(alert?.textContent?.trim()).toBe("Read failed");
-      expect(alert?.querySelector("wt-button")).toBeNull();
-      expect(page.getByRole("button", { name: "Try again" }).elements()).toHaveLength(1);
-    }
-    if (state === "dates") {
-      expect(page.getByRole("button", { name: "Remove From: 1 March" }).elements()).toHaveLength(1);
-      expect(page.getByRole("button", { name: "Remove To: 31 March" }).elements()).toHaveLength(1);
-      expect(page.getByRole("button", { name: "Clear all", exact: true }).elements()).toHaveLength(
-        1,
-      );
+      el.rows = state === "empty" ? [] : [{ id: "sale-1", name: "T1/51" }];
+      el.rowKey = (row) => row.id;
+      el.serverPaging = { page: 1, pageSize: 50, total: 101 };
+      el.searchable = true;
+      el.loading = state === "loading";
+      el.errorMessage = state === "error" ? "The read failed" : "";
+      if (state === "read error") el.readError = { message: "Read failed", retry: vi.fn() };
+      if (state === "filtered") {
+        el.columns = [
+          ...el.columns,
+          ...["status", "type"].map((key) => ({
+            key,
+            label: key === "status" ? "Status" : "Type",
+            cell: () => key,
+            filter: {
+              label: key === "status" ? "Status" : "Type",
+              allLabel: "All",
+              initial: "current",
+              value: () => "current",
+              options: [{ value: "current", label: "Current" }],
+            },
+          })),
+        ];
+        el.style.width = "390px";
+      }
+      await el.updateComplete;
+      expect(el.shadowRoot!.querySelector(".table-search")).not.toBeNull();
+      expect(el.shadowRoot!.querySelector("[data-next-page]")).not.toBeNull();
+      if (state === "read error") {
+        const alert = el.shadowRoot!.querySelector('[role="alert"]');
+        expect(alert?.textContent?.trim()).toBe("Read failed");
+        expect(alert?.querySelector("wt-button")).toBeNull();
+        expect(page.getByRole("button", { name: "Try again" }).elements()).toHaveLength(1);
+      }
+      if (state === "filtered") {
+        expect(
+          page.getByRole("button", { name: "Remove Status: Current" }).elements(),
+        ).toHaveLength(1);
+        expect(page.getByRole("button", { name: "Remove Type: Current" }).elements()).toHaveLength(
+          1,
+        );
+        expect(
+          page.getByRole("button", { name: "Clear all", exact: true }).elements(),
+        ).toHaveLength(1);
+        await expectNoA11yViolations(host);
+        await userEvent.click(
+          page.elementLocator(el.shadowRoot!.querySelector<HTMLButtonElement>(".filters-trigger")!),
+        );
+        expect(
+          el.shadowRoot!.querySelector(".filters-trigger")!.getAttribute("aria-expanded"),
+        ).toBe("true");
+        expect(el.shadowRoot!.querySelector('[data-filter="status"]')).not.toBeNull();
+      }
       await expectNoA11yViolations(host);
-      await userEvent.click(
-        page.elementLocator(el.shadowRoot!.querySelector<HTMLButtonElement>(".filters-trigger")!),
-      );
-      expect(el.shadowRoot!.querySelector(".filters-trigger")!.getAttribute("aria-expanded")).toBe(
-        "true",
-      );
-      expect(
-        el.querySelector('wt-input[name="from"]')!.shadowRoot!.querySelector('input[type="date"]'),
-      ).not.toBeNull();
-    }
-    await expectNoA11yViolations(host);
-  });
+    },
+  );
 });
 
 test.each(["light", "dark"] as const)(
@@ -1026,47 +1036,6 @@ describe.each(["light", "dark"] as const)("wt-data-table a11y (%s theme)", (them
       expect(panel.hasAttribute("data-side")).toBe(true);
       expect(getComputedStyle(panel).display).not.toBe("none");
       expect(trigger.getAttribute("aria-expanded")).toBe("true");
-      await expectNoA11yViolations(host);
-    } finally {
-      await page.viewport(width, height);
-    }
-  });
-
-  test("an open Filters panel with a switch the screen put in the filters-start slot", async () => {
-    const width = innerWidth,
-      height = innerHeight;
-    await page.viewport(1280, 900);
-    try {
-      const el = (await mountThemed(
-        `<wt-data-table aria-label="Users" style="width: 900px"
-          ><wt-switch slot="filters-start" label="Show archived"></wt-switch
-        ></wt-data-table>`,
-        theme,
-      )) as WtDataTable<Row>;
-      el.columns = [
-        { key: "name", label: "Name", cell: (row) => row.name },
-        {
-          key: "status",
-          label: "Status",
-          cell: (row) => row.status,
-          filter: {
-            label: "Filter by status",
-            allLabel: "Any status",
-            value: (row) => row.status,
-            options: [{ value: "Active", label: "Active" }],
-          },
-        },
-      ] satisfies DataTableColumn<Row>[];
-      el.rows = [{ id: "1", name: "Ada", status: "Active" }];
-      el.rowKey = (row) => row.id;
-      await el.updateComplete;
-      const trigger = el.shadowRoot!.querySelector<HTMLButtonElement>(".filters-trigger")!;
-      await userEvent.click(trigger);
-      await el.updateComplete;
-      const panel = el.shadowRoot!.querySelector<HTMLElement>(".filters-panel")!;
-      expect(getComputedStyle(panel).display).not.toBe("none");
-      expect(trigger.getAttribute("aria-expanded")).toBe("true");
-      expect(el.querySelector("wt-switch")!.assignedSlot!.closest(".filters-panel")).toBe(panel);
       await expectNoA11yViolations(host);
     } finally {
       await page.viewport(width, height);

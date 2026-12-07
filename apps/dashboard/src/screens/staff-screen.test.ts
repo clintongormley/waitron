@@ -25,18 +25,27 @@ import type { PersonForm } from "../widgets/person-form.js";
 import type { PersonEdit } from "../widgets/person-edit.js";
 import { StaffScreen } from "./staff-screen.js";
 
-const mountWidget = <T extends StaffScreen>(tag: string, props: Partial<T>) =>
-  mountBaseWidget<T>(tag, {
+const mountWidget = <T extends StaffScreen>(
+  tag: string,
+  { showAllStatuses, ...props }: Partial<T> & { showAllStatuses?: boolean },
+) => {
+  if (showAllStatuses)
+    sessionStorage.setItem("waitron.staff.table", JSON.stringify({ filters: { status: "" } }));
+  return mountBaseWidget<T>(tag, {
     viewerRoleIds: ["admin"],
     ...props,
     ...(props.api ? { api: withStaffPages(props.api) } : {}),
   } as Partial<T>);
+};
 
 useLocale("es-ES");
 
-afterEach(cleanupWidgets);
+afterEach(() => {
+  cleanupWidgets();
+  sessionStorage.removeItem("waitron.staff.table");
+});
 
-const allStatuses = { statusFilter: "all" } as unknown as Partial<StaffScreen>;
+const allStatuses = { showAllStatuses: true };
 const people: PersonSummary[] = [
   {
     personId: "p1",
@@ -343,7 +352,9 @@ describe("staff-screen", () => {
     );
     await flush(el);
     expect(await drawn(el)).toEqual(["p999"]);
-    const role = el.shadowRoot!.querySelector<HTMLElement>("[data-test=role-filter]")!;
+    const role = list(el)
+      .shadowRoot!.querySelector("wt-data-table")!
+      .shadowRoot!.querySelector<HTMLElement>('[data-filter="role"]')!;
     vi.mocked(api.listStaffPage).mockResolvedValue(page([], 0));
     await chooseOptions(role, ["staff"]);
     await flush(el);
@@ -1667,7 +1678,9 @@ describe("staff-screen — row actions, filters and edit races", () => {
     expect(el.api.listStaffPage).toHaveBeenLastCalledWith(
       expect.objectContaining({ status: "current", page: 0 }),
     );
-    const status = el.shadowRoot!.querySelector<HTMLElement>("[data-test=status-filter]")!;
+    const status = list(el)
+      .shadowRoot!.querySelector("wt-data-table")!
+      .shadowRoot!.querySelector<HTMLElement>('[data-filter="status"]')!;
     for (const value of ["active", "pending", "suspended", "all", "current"]) {
       await chooseOption(status, value);
       await vi.waitFor(() =>
@@ -1832,7 +1845,10 @@ describe("staff-screen filter fields", () => {
     options: { value: string; label: string }[];
   };
   const field = (el: StaffScreen, selector: string) =>
-    el.shadowRoot!.querySelector(selector) as Field | null;
+    (el.shadowRoot!.querySelector(selector) ??
+      list(el)
+        .shadowRoot!.querySelector("wt-data-table")!
+        .shadowRoot!.querySelector(selector)) as Field | null;
 
   it.each([390, 1280])(
     "keeps search beside Customise and opens usable filters at %ipx",
@@ -1857,8 +1873,8 @@ describe("staff-screen filter fields", () => {
         const trigger = table.shadowRoot!.querySelector<HTMLButtonElement>(".filters-trigger")!;
         expect(trigger.getAttribute("aria-label")).toBe(`${t("table.filters")} 1`);
         await userEvent.click(trigger);
-        const role = field(el, "[data-test=role-filter]")!;
-        const status = field(el, "[data-test=status-filter]")!;
+        const role = field(el, '[data-filter="role"]')!;
+        const status = field(el, '[data-filter="status"]')!;
         expect(role.getBoundingClientRect().width).toBeGreaterThan(0);
         expect(status.getBoundingClientRect().width).toBeGreaterThan(0);
         await chooseOptions(role, ["manager"]);
@@ -1874,7 +1890,7 @@ describe("staff-screen filter fields", () => {
           ),
         );
         expect(role.values).toEqual([]);
-        expect(status.value).toBe("all");
+        expect(status.value).toBe("");
         expect(trigger.getAttribute("aria-label")).toBe(t("table.filters"));
       } finally {
         await page.viewport(previous.width, previous.height);
@@ -1896,10 +1912,10 @@ describe("staff-screen filter fields", () => {
       )
       .toBeVisible();
     await userEvent.click(root.querySelector<HTMLButtonElement>(".filters-trigger")!);
-    await chooseOptions(field(el, "[data-test=role-filter]")!, ["staff", "admin"]);
+    await chooseOptions(field(el, '[data-filter="role"]')!, ["staff", "admin"]);
     await userEvent.click(root.querySelector<HTMLButtonElement>(".filters-close")!);
     const roles = page.getByRole("button", {
-      name: `Remove ${t("staff.filter_role")}: ${roleName("admin")}, ${roleName("staff")}`,
+      name: `Remove ${t("staff.filter_role")}: ${roleName("staff")}, ${roleName("admin")}`,
     });
     await userEvent.click(roles);
     await vi.waitFor(() =>
@@ -1907,7 +1923,7 @@ describe("staff-screen filter fields", () => {
         expect.objectContaining({ roleIds: [], status: "current" }),
       ),
     );
-    expect(field(el, "[data-test=role-filter]")!.values).toEqual([]);
+    expect(field(el, '[data-filter="role"]')!.values).toEqual([]);
   });
 
   it("drops a deleted access role from the Users filter after a live refresh", async () => {
@@ -1923,7 +1939,7 @@ describe("staff-screen filter fields", () => {
     await flush(el);
     const root = list(el).shadowRoot!.querySelector("wt-data-table")!.shadowRoot!;
     await userEvent.click(root.querySelector<HTMLButtonElement>(".filters-trigger")!);
-    await chooseOptions(field(el, "[data-test=role-filter]")!, [role.id, "staff"]);
+    await chooseOptions(field(el, '[data-filter="role"]')!, [role.id, "staff"]);
     await vi.waitFor(() =>
       expect(client.listStaffPage).toHaveBeenLastCalledWith(
         expect.objectContaining({ roleIds: ["staff", role.id], status: "current" }),
@@ -1936,7 +1952,7 @@ describe("staff-screen filter fields", () => {
         expect.objectContaining({ roleIds: ["staff"], status: "current" }),
       ),
     );
-    expect(field(el, "[data-test=role-filter]")!.values).toEqual(["staff"]);
+    expect(field(el, '[data-filter="role"]')!.values).toEqual(["staff"]);
     expect(root.querySelector(".filter-tag")?.firstElementChild?.textContent).toBe(
       `${t("staff.filter_role")}: ${roleName("staff")}`,
     );
@@ -1948,7 +1964,7 @@ describe("staff-screen filter fields", () => {
     await flush(el);
     const root = list(el).shadowRoot!.querySelector("wt-data-table")!.shadowRoot!;
     await userEvent.click(root.querySelector<HTMLButtonElement>(".filters-trigger")!);
-    await chooseOptions(field(el, "[data-test=role-filter]")!, ["admin"]);
+    await chooseOptions(field(el, '[data-filter="role"]')!, ["admin"]);
     await userEvent.click(root.querySelector<HTMLButtonElement>(".filters-close")!);
     await vi.waitFor(() =>
       expect(client.listStaffPage).toHaveBeenLastCalledWith(
@@ -1966,7 +1982,7 @@ describe("staff-screen filter fields", () => {
     );
     await flush(el);
     expect(client.listStaffPage).toHaveBeenCalledOnce();
-    expect(field(el, "[data-test=status-filter]")!.value).toBe("all");
+    expect(field(el, '[data-filter="status"]')!.value).toBe("");
   });
 
   it("searches from a labelled search field", async () => {
@@ -2020,11 +2036,14 @@ describe("staff-screen filter fields", () => {
       api: stubApi(),
     });
     await flush(el);
-    const role = field(el, "wt-combobox[data-test=role-filter]")!;
+    const role = field(el, '[data-filter="role"]')!;
     expect(role.name).toBe("role-filter");
     expect(role.label).toBe(t("staff.filter_role"));
     expect(role.search).toBe("auto");
-    expect(role.options).toEqual(rolesByName().map((value) => ({ value, label: roleName(value) })));
+    expect(role.options).toEqual([
+      { value: "", label: t("staff.filter_all_roles") },
+      ...rolesByName().map((value) => ({ value, label: roleName(value) })),
+    ]);
     expect((role as unknown as { values: string[] }).values).toEqual([]);
     await chooseOptions(role, ["staff"]);
     await flush(el);
@@ -2044,21 +2063,19 @@ describe("staff-screen filter fields", () => {
       api: stubApi(),
     });
     await flush(el);
-    const status = field(el, "wt-combobox[data-test=status-filter]")!;
+    const status = field(el, '[data-filter="status"]')!;
     expect(status.name).toBe("status-filter");
     expect(status.label).toBe(t("staff.filter_status"));
     expect(status.search).toBe("auto");
     expect(status.options).toEqual([
+      { value: "", label: t("staff.filter_all_statuses") },
       { value: "current", label: t("staff.filter_current") },
       { value: "active", label: statusName("active") },
       { value: "pending", label: statusName("pending") },
       { value: "suspended", label: statusName("suspended") },
-      { value: "all", label: t("staff.filter_all_statuses") },
     ]);
     expect(status.value).toBe("current");
-    const help = el.shadowRoot!.querySelector("[data-test=status-filter-help]")!;
-    expect(help.parentElement).toBe(status);
-    expect(help.getAttribute("slot")).toBe("help");
+    const help = status.closest('[data-section="status"]')!.querySelector("h3 wt-help-tooltip")!;
     expect(help.getAttribute("aria-label")).toBe(t("staff.filter_current_help_label"));
     // es-ES is the suite's language.
     expect(help.textContent!.trim()).toBe(

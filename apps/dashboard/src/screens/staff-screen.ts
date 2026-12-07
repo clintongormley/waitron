@@ -2,22 +2,14 @@ import { DashboardQueries } from "../api/query-controller.js";
 import { LitElement, css, html, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import { ifDefined } from "lit/directives/if-defined.js";
-import {
-  saveFile,
-  baseStyles,
-  pageTitleStyles,
-  TableRequestController,
-  type TableFilterTag,
-} from "@waitron/ui";
+import { saveFile, baseStyles, pageTitleStyles, TableRequestController } from "@waitron/ui";
 import "@waitron/ui/src/components/wt-button.js";
-import "@waitron/ui/src/components/wt-combobox.js";
 import "@waitron/ui/src/components/wt-dialog.js";
 import "@waitron/ui/src/components/wt-form-actions.js";
-import "@waitron/ui/src/components/wt-help-tooltip.js";
 import "@waitron/ui/src/components/wt-input.js";
+import { readStateCopy } from "@waitron/ui/src/i18n/read-state-strings.js";
 import { tableNoMatches } from "@waitron/dashboard-kit";
 import { currentLocale, fill, t } from "../i18n/t.js";
-import { accessRoleName, statusName } from "../i18n/domain.js";
 import { codeMessage, codeOf } from "../i18n/codes.js";
 import "../widgets/staff-list.js";
 import type { EditPersonDetail } from "../widgets/staff-list.js";
@@ -89,7 +81,8 @@ export class StaffScreen extends LitElement {
   @state() private people: PersonSummary[] = [];
   @state() private paging = { page: 0, pageSize: 50, total: 0 };
   @state() private anyPeople = true;
-  #sort?: Pick<PersonPageQuery, "sortKey" | "sortDirection">;
+  #tableQuery?: Pick<PersonPageQuery, "sortKey" | "sortDirection" | "roleIds" | "status">;
+  @state() private rolesSettled = false;
   #shownQuery?: Omit<PersonPageQuery, "page">;
   readonly #pages = new TableRequestController<Omit<PersonPageQuery, "page">>(
     this,
@@ -123,8 +116,6 @@ export class StaffScreen extends LitElement {
   @state() private invitationStatus:
     "sent" | "captured" | "unconfigured" | "throttled" | "reset_throttled" | null = null;
   @state() private search = "";
-  @state() private roleFilter: string[] = [];
-  @state() private statusFilter: "current" | "pending" | "active" | "suspended" | "all" = "current";
 
   @state() private rowAction: {
     person: PersonSummary;
@@ -262,14 +253,8 @@ export class StaffScreen extends LitElement {
   #editing = false;
 
   #requestPage(): void {
-    if (this.#sort === undefined) return;
-    this.#pages.setQuery({
-      search: this.search,
-      roleIds: [...this.roleFilter].sort(),
-      status: this.statusFilter,
-      ...this.#sort,
-      locale: currentLocale(),
-    });
+    if (this.#tableQuery === undefined) return;
+    this.#pages.setQuery({ ...this.#tableQuery, search: this.search, locale: currentLocale() });
   }
 
   protected override updated(): void {
@@ -305,11 +290,12 @@ export class StaffScreen extends LitElement {
     try {
       await this.#queries.watch("listAccessRoles", [], (value) => {
         this.accessRoles = value;
-        this.roleFilter = this.roleFilter.filter((id) => value.some((role) => role.id === id));
+        this.rolesSettled = true;
       });
       if (refresh) await this.#pages.reload();
       return !this.#queries.failing("listStaffPage");
     } catch (error) {
+      this.rolesSettled = true;
       this.#showReadError(error);
       return false;
     }
@@ -498,37 +484,6 @@ export class StaffScreen extends LitElement {
     >`;
   }
 
-  #filterTags(): TableFilterTag[] {
-    const tags: TableFilterTag[] = [];
-    // These choices go into the paged Staff query, and Status has its own help.
-    const roles = this.accessRoles
-      .filter((role) => this.roleFilter.includes(role.id))
-      .map((role) => accessRoleName(role))
-      .sort((a, b) => a.localeCompare(b, currentLocale()));
-    if (roles.length > 0)
-      tags.push({
-        key: "roles",
-        label: t("staff.filter_role"),
-        choice: roles.join(", "),
-        remove: () => {
-          this.roleFilter = [];
-        },
-      });
-    if (this.statusFilter !== "all")
-      tags.push({
-        key: "status",
-        label: t("staff.filter_status"),
-        choice:
-          this.statusFilter === "current"
-            ? t("staff.filter_current")
-            : statusName(this.statusFilter),
-        remove: () => {
-          this.statusFilter = "all";
-        },
-      });
-    return tags;
-  }
-
   override render() {
     // Adding a missing email needs `person.email`, which the built-in Manager role lacks.
     const emailNeedsAdmin =
@@ -541,18 +496,23 @@ export class StaffScreen extends LitElement {
       <dashboard-staff-list
         .accessRoles=${this.accessRoles}
         .people=${this.people}
-        .serverPaging=${this.paging}
-        .externalFilterTags=${this.#filterTags()}
-        @wt-filters-clear=${(event: Event) => {
-          event.stopPropagation();
-          this.roleFilter = [];
-          this.statusFilter = "all";
-        }}
+        .serverPaging=${this.rolesSettled ? this.paging : undefined}
         @wt-query-change=${(
-          event: CustomEvent<Pick<PersonPageQuery, "sortKey" | "sortDirection">>,
+          event: CustomEvent<
+            Pick<PersonPageQuery, "sortKey" | "sortDirection"> & {
+              filters: { role?: string[]; status?: PersonPageQuery["status"] };
+            }
+          >,
         ) => {
           event.stopPropagation();
-          this.#sort = { sortKey: event.detail.sortKey, sortDirection: event.detail.sortDirection };
+          const { sortKey, sortDirection, filters } = event.detail;
+          const { role, status } = filters;
+          this.#tableQuery = {
+            sortKey,
+            sortDirection,
+            roleIds: [...(role ?? [])].sort(),
+            status: status ?? "all",
+          };
           this.#requestPage();
         }}
         @wt-page-change=${(event: CustomEvent<{ page: number }>) => {
@@ -584,52 +544,20 @@ export class StaffScreen extends LitElement {
           @wt-change=${(event: CustomEvent<{ value: string }>) =>
             (this.search = event.detail.value)}
         ></wt-input>
-        <wt-combobox
-          slot="filters-start"
-          data-test="role-filter"
-          name="role-filter"
-          label=${t("staff.filter_role")}
-          search="auto"
-          multiple
-          placeholder=${t("staff.filter_all_roles")}
-          .options=${[...this.accessRoles].sort((a, b) => accessRoleName(a).localeCompare(accessRoleName(b), currentLocale())).map((role) => ({ value: role.id, label: accessRoleName(role) }))}
-          .values=${this.roleFilter}
-          @wt-change=${(event: CustomEvent<{ values: string[] }>) => {
-            event.stopPropagation();
-            this.roleFilter = [...event.detail.values];
-          }}
-        ></wt-combobox>
-        <wt-combobox
-          ?preserve-order=${true /* Preserve current/active/pending/suspended/all lifecycle. */}
-          slot="filters-start"
-          data-test="status-filter"
-          name="status-filter"
-          label=${t("staff.filter_status")}
-          search="auto"
-          .options=${[
-            { value: "current", label: t("staff.filter_current") },
-            { value: "active", label: statusName("active") },
-            { value: "pending", label: statusName("pending") },
-            { value: "suspended", label: statusName("suspended") },
-            { value: "all", label: t("staff.filter_all_statuses") },
-          ]}
-          .value=${this.statusFilter}
-          @wt-change=${(event: CustomEvent<{ value: string }>) =>
-            (this.statusFilter = event.detail.value as typeof this.statusFilter)}
-        >
-          <wt-help-tooltip
-            slot="help"
-            mode="help-mode"
-            data-test="status-filter-help"
-            aria-label=${t("staff.filter_current_help_label")}
-            >${t("staff.filter_current_help")}</wt-help-tooltip
-          >
-        </wt-combobox>
         ${!this.anyPeople ? this.#renderAdd("empty-action") : nothing}</dashboard-staff-list
       >
       ${
         this.errorKey && !this.editOpen && !this.formOpen && this.rowAction === null
-          ? html`<p class="error" role="alert">${codeMessage(this.errorKey)}</p>`
+          ? html`<p class="error" role="alert">${codeMessage(this.errorKey)}</p>
+              ${
+                this.#readErrorShown && this.#queries.failing("listAccessRoles")
+                  ? html`<wt-button
+                      data-test="retry-access-roles"
+                      @click=${() => void this.#load(false)}
+                      >${readStateCopy(currentLocale()).retry}</wt-button
+                    >`
+                  : nothing
+              }`
           : nothing
       }
       ${this.#renderDownloadLines()}

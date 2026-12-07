@@ -109,7 +109,7 @@ import { HOME_ORDERS } from "@waitron/shared";
 import { dashboardPath, leftToBrowser, menuClashesAddress } from "../navigation.js";
 import { MenuListLayout, MenuListRead, menuListStyles } from "./menu-list-layout.js";
 import type { ListLayout } from "./menu-list-layout.js";
-import { menuStatusOptions, menuStatusTags, type MenuStatusFilter } from "./menu-list-filter.js";
+import { menuStatusChoices, menuStatusOptions } from "./menu-list-filter.js";
 import {
   clearStructureAddress,
   MenuStructureAddress,
@@ -149,13 +149,7 @@ type PeriodUse = "starts" | "staff";
 type PeriodUses = Record<PeriodUse, MenuPeriodUsage[]>;
 const PERIOD_LABELS = { starts: "menus.period_starts", staff: "menus.period_staff" } as const;
 
-function matchesMenuStatus(menu: MenuRow, filter: MenuStatusFilter): boolean {
-  if (filter === "all") return true;
-  if (typeof menu.status === "string") return false;
-  if (filter === "published") return menu.status.state !== "unpublished";
-  return menu.status.state !== "current" || menu.status.clashes > 0;
-}
-
+const NARROW_LIST_COLUMNS = ["status", "online"];
 const STATUS_ORDER = ["unpublished", "changed", "current", "loading", "failed"];
 
 /** The live version and when it went live; a menu never published says so instead. */
@@ -445,7 +439,7 @@ export class MenusScreen extends LitElement {
   @property({ attribute: false }) now = (): Date => new Date();
   @state() private menus: MenuSummary[] = [];
   // The screen filters its loaded rows while tracking the publication read.
-  @state() private statusFilter: MenuStatusFilter = "all";
+  @state() private statusFiltered = false;
   @state() private deletingMenu: MenuSummary | null = null;
   private get sections(): SectionDetails[] {
     const result: SectionDetails[] = [];
@@ -711,20 +705,28 @@ export class MenusScreen extends LitElement {
 
   /** A narrow list has no status column to sort by, so a status sort gives way, visibly, to the
    * name order. */
-  protected override updated(changed: PropertyValues): void {
+  protected override updated(): void {
     this.toggleAttribute(
       "menu-edit-open",
       this.menuId !== null && (this.view === "structure" || this.view === "home"),
     );
     this.#returnFocus();
     if (this.#filterClashes) void this.#applyClashFilter();
-    if (!changed.has("layout") || this.layout !== "narrow") return;
-    const table = this.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-data-table"]>(
+    if (this.menuId === null) void this.#syncStatusFilter();
+  }
+
+  async #syncStatusFilter(): Promise<void> {
+    const table = this.renderRoot.querySelector<HTMLElementTagNameMap["wt-data-table"]>(
       'wt-data-table[data-test="menus"]',
     );
-    if (table?.sortKey !== "status") return;
-    table.sortKey = "name";
-    table.sortDirection = "ascending";
+    if (!table) return;
+    await table.updateComplete;
+    if (!table.isConnected) return;
+    this.statusFiltered = table.filterValues("status").length > 0;
+    if (this.layout === "narrow" && table.sortKey === "status") {
+      table.sortKey = "name";
+      table.sortDirection = "ascending";
+    }
   }
 
   constructor() {
@@ -758,8 +760,7 @@ export class MenusScreen extends LitElement {
       changed.has("menus") ||
       changed.has("menuCloud") ||
       changed.has("statuses") ||
-      changed.has("statusesError") ||
-      changed.has("statusFilter")
+      changed.has("statusesError")
     )
       this.#rows = this.menus
         .filter(({ kind, active }) => kind !== "set_menu" && active)
@@ -770,8 +771,7 @@ export class MenusScreen extends LitElement {
               ? customerMenuPublicUrl(this.menuCloud, menu.onlineAddress)
               : undefined;
           return { ...menu, status, onlineUrl };
-        })
-        .filter((menu) => matchesMenuStatus(menu, this.statusFilter));
+        });
     if (changed.has("structure")) {
       this.#sectionNames = new Map(this.sections.map(({ id, internalName }) => [id, internalName]));
     }
@@ -1907,25 +1907,26 @@ export class MenusScreen extends LitElement {
                 </div>`
           : name,
       },
-      ...(narrow
-        ? []
-        : [
-            {
-              key: "status",
-              label: t("menus.status"),
-              sortValue: (menu: MenuRow) =>
-                STATUS_ORDER.indexOf(
-                  typeof menu.status === "string" ? menu.status : menu.status.state,
-                ),
-              cell: (menu: MenuRow) => this.#statusCell(menu),
-            },
-            {
-              key: "online",
-              label: t("customer_menu.online"),
-              choosable: "shown" as const,
-              cell: (menu: MenuRow) => customerMenuLink(menu.onlineUrl, true),
-            },
-          ]),
+      {
+        key: "status",
+        label: t("menus.status"),
+        sortValue: (menu) =>
+          STATUS_ORDER.indexOf(typeof menu.status === "string" ? menu.status : menu.status.state),
+        cell: (menu) => this.#statusCell(menu),
+        filter: {
+          label: t("menus.status"),
+          allLabel: t("menus.filter_all"),
+          preserveOrder: true,
+          value: (menu) => menuStatusChoices(menu.status),
+          options: menuStatusOptions(),
+        },
+      },
+      {
+        key: "online",
+        label: t("customer_menu.online"),
+        choosable: "shown",
+        cell: (menu) => customerMenuLink(menu.onlineUrl, true),
+      },
       ...(withUsage
         ? (["starts", "staff"] as const).map((role) => ({
             key: role,
@@ -2114,17 +2115,13 @@ export class MenusScreen extends LitElement {
 
   #renderList() {
     const loaded = !this.loading && !this.loadError;
-    const waitingForStatuses =
-      this.statuses === null &&
-      (this.statusFilter === "published" || this.statusFilter === "attention");
-    const emptyMessage = !this.menus.some(({ kind, active }) => kind !== "set_menu" && active)
-      ? t("menus.empty")
-      : waitingForStatuses
+    const noMatchesMessage =
+      this.statusFiltered && this.statuses === null
         ? t(this.statusesError ? "menus.status_error" : "menus.status_loading")
         : tableNoMatches();
     return html`<div class="header">
         <h1>${t("menus.title")}</h1>
-        ${loaded && (this.#rows.length || this.statusFilter !== "all") ? this.#renderAddMenu() : nothing}
+        ${loaded && (this.#rows.length || this.statusFiltered) ? this.#renderAddMenu() : nothing}
       </div>
       ${this.#renderLoadState()} ${this.#renderMemberError()}
       ${this.unavailableMenu ? html`<p class="error" role="alert">${t("menus.unavailable")}</p>` : nothing}
@@ -2133,7 +2130,9 @@ export class MenusScreen extends LitElement {
         loaded
           ? html`<div class="list">
               <wt-data-table
-                noMatchesMessage=${tableNoMatches()}
+                .noMatchesMessage=${noMatchesMessage}
+                keep-toolbar-when-empty
+                .layoutHiddenColumns=${this.layout === "narrow" ? NARROW_LIST_COLUMNS : undefined}
                 searchable
                 searchLabel=${t("menus.search")}
                 data-test="menus"
@@ -2164,30 +2163,12 @@ export class MenusScreen extends LitElement {
                 .rowLinkDraggable=${false}
                 .rowClick=${(menu: MenuRow) => this.#open(menu.id)}
                 .rowClickLabel=${(menu: MenuRow) => `${t("menus.open")}: ${menu.name}`}
-                .emptyMessage=${emptyMessage}
+                .emptyMessage=${t("menus.empty")}
                 filtersLabel=${t("table.filters")}
                 filtersClearAllLabel=${t("table.filters_clear_all")}
                 filtersCloseLabel=${t("table.filters_close")}
-                .externalFilterTags=${menuStatusTags(this.statusFilter, () => {
-                  this.statusFilter = "all";
-                })}
-                @wt-filters-clear=${() => {
-                  this.statusFilter = "all";
-                }}
-                ><wt-combobox
-                  slot="filters-start"
-                  name="menu-status"
-                  label=${t("menus.status")}
-                  search="never"
-                  preserve-order
-                  .value=${this.statusFilter}
-                  .options=${menuStatusOptions()}
-                  @wt-change=${(event: CustomEvent<{ value: MenuStatusFilter }>) => {
-                    event.stopPropagation();
-                    this.statusFilter = event.detail.value;
-                  }}
-                ></wt-combobox
-                >${this.#rows.length === 0 && this.statusFilter === "all" ? this.#renderAddMenu("empty-action") : nothing}</wt-data-table
+                @wt-filter-change=${() => void this.#syncStatusFilter()}
+                >${this.#rows.length === 0 && !this.statusFiltered ? this.#renderAddMenu("empty-action") : nothing}</wt-data-table
               >
             </div>`
           : nothing

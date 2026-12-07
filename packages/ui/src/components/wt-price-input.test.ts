@@ -1300,6 +1300,20 @@ test("with no label drawn, an empty field shows its currency sign", async () => 
   expect(visibility(el, '[part~="currency"]')).toBe("visible");
 });
 
+test.each(["", "21"])(
+  "a fixed percent field fits its label at an intrinsic width with value %j",
+  async (value) => {
+    const el = await mount(
+      `<div style="display: flex; width: 250px"><wt-price-input label="VAT rate" unit="%" fixed-unit value="${value}"></wt-price-input></div>`,
+    );
+    const amount = el.querySelector("wt-price-input")!;
+    await amount.updateComplete;
+    const text = amount.shadowRoot!.querySelector<HTMLElement>(".field-label-text")!;
+    expect(text.clientWidth).toBeGreaterThan(0);
+    expect(text.scrollWidth).toBeLessThanOrEqual(text.clientWidth);
+  },
+);
+
 test("a labelled field with a fixed unit floats its label across the box, past the amount and over the unit", async () => {
   const el = await mount(
     '<wt-price-input label="Maximum discount per bill" unit="%" fixed-unit value="10" style="width: 400px"></wt-price-input>',

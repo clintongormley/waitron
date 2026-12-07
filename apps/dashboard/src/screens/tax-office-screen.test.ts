@@ -103,6 +103,39 @@ const field = (el: TaxOfficeScreen, name: string) =>
     error: string;
     value: string;
   };
+it.each([
+  [390, "es-ES"],
+  [1440, "en-GB"],
+] as const)(
+  "fits the invoice VAT-rate label at %i px in %s, empty and filled",
+  async (width, language) => {
+    const previous = { width: innerWidth, height: innerHeight };
+    try {
+      await browserPage.viewport(width, 900);
+      setLocale(language);
+      const el = await mount({
+        listTaxOfficeInvoices: vi.fn().mockResolvedValue(page([invoice()])),
+      });
+      const rate =
+        el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-price-input"]>('[name="rate"]')!;
+      await rate.updateComplete;
+      const label = rate.shadowRoot!.querySelector<HTMLElement>(".field-label-text")!;
+      const fits = () => {
+        expect(label.clientWidth).toBeGreaterThan(0);
+        expect(label.scrollWidth).toBeLessThanOrEqual(label.clientWidth);
+      };
+      fits();
+      const amount = rate.shadowRoot!.querySelector("input")!;
+      await userEvent.fill(amount, "21");
+      await rate.updateComplete;
+      expect(rate.value).toBe("21");
+      fits();
+    } finally {
+      await browserPage.viewport(previous.width, previous.height);
+    }
+  },
+);
+
 async function chooseDate(el: TaxOfficeScreen, range: "issued" | "operation", key: string) {
   const chip = dateFilter(el, range);
   const menu = chip.shadowRoot!.querySelector("wt-row-actions")!;

@@ -1,20 +1,17 @@
-import type { TableFilterTag } from "@waitron/ui";
+import type { MenuStatus } from "../api/client.js";
 import { t } from "../i18n/t.js";
 
-const STATUS_FILTERS = {
-  all: "menus.filter_all",
-  published: "menus.filter_published",
-  attention: "menus.filter_attention",
-} as const;
-
-export type MenuStatusFilter = keyof typeof STATUS_FILTERS;
-
 export function menuStatusOptions() {
-  return Object.entries(STATUS_FILTERS).map(([value, label]) => ({ value, label: t(label) }));
+  return [
+    { value: "published", label: t("menus.filter_published") },
+    { value: "attention", label: t("menus.filter_attention") },
+  ];
 }
 
-export function menuStatusTags(status: MenuStatusFilter, remove: () => void): TableFilterTag[] {
-  return status === "all"
-    ? []
-    : [{ key: "status", label: t("menus.status"), choice: t(STATUS_FILTERS[status]), remove }];
+export function menuStatusChoices(status: MenuStatus | "loading" | "failed"): string[] {
+  if (typeof status === "string") return [];
+  return [
+    ...(status.state !== "unpublished" ? ["published"] : []),
+    ...(status.state !== "current" || status.clashes > 0 ? ["attention"] : []),
+  ];
 }

@@ -8483,9 +8483,10 @@ describe("patching the live menu", () => {
     const el = await mount(api({ getMenuStatuses: vi.fn().mockResolvedValue({}) }));
     const list = table(el);
     await vi.waitFor(() => expect(list.shadowRoot.querySelectorAll("tbody tr")).toHaveLength(2));
-    const filter = list.querySelector<HTMLElementTagNameMap["wt-combobox"]>(
-      "wt-combobox[name=menu-status]",
-    )!;
+    const filter =
+      list.shadowRoot.querySelector<HTMLElementTagNameMap["wt-combobox"]>(
+        '[data-filter="status"]',
+      )!;
     emit(filter, "wt-change", { value: "published" });
     await list.updateComplete;
     await vi.waitFor(() => expect(list.shadowRoot.querySelectorAll("tbody tr")).toHaveLength(0));
@@ -8495,7 +8496,7 @@ describe("patching the live menu", () => {
     await expect.element(remove, { timeout: 1000 }).toBeVisible();
     await userEvent.click(remove);
     await vi.waitFor(() => expect(list.shadowRoot.querySelectorAll("tbody tr")).toHaveLength(2));
-    expect(filter.value).toBe("all");
+    expect(filter.value).toBe("");
   });
 
   it("keeps the filtered row and returns focus to its menu after patching", async () => {
@@ -8503,9 +8504,10 @@ describe("patching the live menu", () => {
     const current = { ...initial, "menu-lunch": { ...initial["menu-lunch"]!, state: "current" } };
     const client = api({ getMenuStatuses: vi.fn().mockResolvedValue(current) });
     const el = await mount(client);
-    const filter = table(el).querySelector<HTMLElementTagNameMap["wt-combobox"]>(
-      'wt-combobox[name="menu-status"]',
-    )!;
+    const filter =
+      table(el).shadowRoot.querySelector<HTMLElementTagNameMap["wt-combobox"]>(
+        '[data-filter="status"]',
+      )!;
     emit(filter, "wt-change", { value: "published" });
     await openPatch(el);
     const read = deferred<Record<string, MenuStatus>>();
@@ -10854,10 +10856,28 @@ it.each(["available", "offline"])(
   },
 );
 
+it("restores the Published menu status choice when reopening the list", async () => {
+  const key = "waitron.menus.list.table";
+  sessionStorage.setItem(key, JSON.stringify({ filters: { status: "published" } }));
+  const el = await mount(
+    api({
+      getMenuStatuses: vi.fn().mockResolvedValue({
+        ...statuses(),
+        "menu-lunch": { state: "unpublished", clashes: 0 },
+      }),
+    }),
+  );
+  const rows = table(el).shadowRoot;
+  await vi.waitFor(() => {
+    expect(rows.querySelector('tr[data-row-key="menu-dinner"]')).not.toBeNull();
+    expect(rows.querySelector('tr[data-row-key="menu-lunch"]')).toBeNull();
+  });
+});
+
 it("shows status checking while the Published filter is waiting for statuses", async () => {
   const el = await mount(api({ getMenuStatuses: vi.fn(() => new Promise(() => {})) }));
   const list = table(el);
-  list.querySelector('wt-combobox[name="menu-status"]')!.dispatchEvent(
+  list.shadowRoot.querySelector('[data-filter="status"]')!.dispatchEvent(
     new CustomEvent("wt-change", {
       detail: { value: "published" },
       bubbles: true,
@@ -10892,12 +10912,13 @@ it("starts on All and offers only the current menu status filters", async () => 
   );
   table(el).shadowRoot.querySelector<HTMLButtonElement>(".filters-trigger")!.click();
   await el.updateComplete;
-  const filter = table(el).querySelector<HTMLElementTagNameMap["wt-combobox"]>(
-    'wt-combobox[name="menu-status"]',
-  );
+  const filter =
+    table(el).shadowRoot.querySelector<HTMLElementTagNameMap["wt-combobox"]>(
+      '[data-filter="status"]',
+    );
   expect(filter).not.toBeNull();
-  expect(filter!.value).toBe("all");
-  expect(filter!.options.map(({ value }) => value)).toEqual(["all", "published", "attention"]);
+  expect(filter!.value).toBe("");
+  expect(filter!.options.map(({ value }) => value)).toEqual(["", "published", "attention"]);
   const choose = (value: string) =>
     filter!.dispatchEvent(
       new CustomEvent("wt-change", { detail: { value }, bubbles: true, composed: true }),
@@ -10915,5 +10936,5 @@ it("starts on All and offers only the current menu status filters", async () => 
   await vi.waitFor(() =>
     expect(rows()).toEqual(["menu-clash", "menu-dinner", "menu-draft", "menu-lunch"]),
   );
-  expect(filter!.value).toBe("all");
+  expect(filter!.value).toBe("");
 });

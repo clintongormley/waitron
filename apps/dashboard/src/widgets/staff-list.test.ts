@@ -16,7 +16,10 @@ function forgetStaffView() {
   localStorage.removeItem("waitron.staff.table:columns");
   sessionStorage.removeItem("waitron.staff.table");
 }
-beforeEach(forgetStaffView);
+beforeEach(() => {
+  forgetStaffView();
+  sessionStorage.setItem("waitron.staff.table", JSON.stringify({ filters: { status: "" } }));
+});
 afterEach(forgetStaffView);
 const people: PersonSummary[] = [
   {

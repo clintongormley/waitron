@@ -47,7 +47,7 @@ import { FilterExpansion, visibleTree } from "./wt-data-table-filter-expansion.j
 import { revealFocusedTableControl } from "./wt-data-table-focus.js";
 import { tablePinningStyles } from "./wt-data-table-pinning.js";
 import { tableFilterStyles } from "./wt-data-table-filter-styles.js";
-import { TableFilterTags, type TableFilterTag } from "./wt-data-table-filter-tags.js";
+import { TableFilterTags } from "./wt-data-table-filter-tags.js";
 import { mergeColumnOrder } from "./wt-data-table-column-order.js";
 import {
   renderTableCell,
@@ -90,6 +90,7 @@ export interface DataTableColumn<Row> {
   searchValue?: (row: Row) => string;
   filter?: {
     label: string;
+    help?: { text: string; label: string };
     allLabel: string;
     /** A list keeps the row when it holds a chosen option. */
     value: (row: Row) => string | readonly string[];
@@ -863,21 +864,8 @@ export class WtDataTable<Row = unknown> extends LitElement {
   ): string => `${from.toLocaleString()}–${to.toLocaleString()} of ${total.toLocaleString()}`;
   @property() previousPageLabel = "Previous page";
   @property() nextPageLabel = "Next page";
-  @property({ attribute: false }) externalFilterTags: readonly TableFilterTag[] = [];
   readonly #filterTags = new TableFilterTags(this);
   #serverQuery = "";
-  #filterBackwards = false;
-  readonly #containFilterFocus = (event: Event): void => {
-    if (
-      !this.#usesSlottedFilterFocus() ||
-      !this.filtersOpen ||
-      this.sideFilters ||
-      event.composedPath().includes(this.filtersPanel)
-    )
-      return;
-    const stops = this.#filterStops(this.filtersPanel);
-    (this.#filterBackwards ? stops.at(-1) : stops[0])?.focus();
-  };
   @property({ type: Boolean }) searchable = false;
   @property() searchLabel = "Search";
   /** Placeholder text for the search box; empty means it repeats `searchLabel`. */
@@ -1129,29 +1117,13 @@ export class WtDataTable<Row = unknown> extends LitElement {
     this.#padScroll();
   }
 
-  #hasSlottedFilters(): boolean {
-    return this.querySelector(':scope > [slot="filters-start"]') !== null;
-  }
-
   #readErrorWithoutToolbar(): TableReadError | undefined {
-    if (this.rows.length === 0 && this.serverPaging === undefined && !this.#hasSlottedFilters())
-      return this.readError;
+    if (this.rows.length === 0 && this.serverPaging === undefined) return this.readError;
     return undefined;
   }
 
-  #usesSlottedFilterFocus(): boolean {
-    return (
-      this.serverPaging !== undefined ||
-      (this.#hasSlottedFilters() && !this.columns.some((column) => column.filter))
-    );
-  }
-
   #hasFilters(): boolean {
-    return (
-      this.columns.some((column) => column.filter) ||
-      this.#hasSlottedFilters() ||
-      (this.serverPaging !== undefined && this.externalFilterTags.length > 0)
-    );
+    return this.columns.some((column) => column.filter);
   }
 
   #hasToolbarSearch(): boolean {
@@ -1247,8 +1219,6 @@ export class WtDataTable<Row = unknown> extends LitElement {
 
   override connectedCallback(): void {
     super.connectedCallback();
-    document.addEventListener("focusin", this.#containFilterFocus);
-    this.renderRoot.addEventListener("focusin", this.#containFilterFocus);
     for (const name of ["focusin", "focusout", "keydown"])
       this.renderRoot.addEventListener(name, this.#paintRowFocus);
     this.#observeHost();
@@ -1265,8 +1235,6 @@ export class WtDataTable<Row = unknown> extends LitElement {
 
   override disconnectedCallback(): void {
     super.disconnectedCallback();
-    document.removeEventListener("focusin", this.#containFilterFocus);
-    this.renderRoot.removeEventListener("focusin", this.#containFilterFocus);
     for (const name of ["focusin", "focusout", "keydown"])
       this.renderRoot.removeEventListener(name, this.#paintRowFocus);
     this.#endColumnDrag();
@@ -1887,16 +1855,6 @@ export class WtDataTable<Row = unknown> extends LitElement {
     );
   }
 
-  #clearAllFilters(event: Event): void {
-    if (this.serverPaging !== undefined || this.#hasSlottedFilters()) {
-      event.stopPropagation();
-      this.dispatchEvent(
-        new CustomEvent("wt-filters-clear", { detail: {}, bubbles: true, composed: true }),
-      );
-    }
-    this.clearFilters();
-  }
-
   /** Saves the view without this column's filter or sort, even when restore skipped its sort. */
   resetColumnView(key: string, defaultSortKey: string): void {
     if (this.sortKey === key) {
@@ -1965,14 +1923,6 @@ export class WtDataTable<Row = unknown> extends LitElement {
   }
 
   #focusFirstFilter(): void {
-    if (this.#usesSlottedFilterFocus()) {
-      const slot = this.filtersPanel.querySelector<HTMLSlotElement>('slot[name="filters-start"]')!;
-      const first = this.#filterStops(slot)[0];
-      if (first) {
-        first.focus();
-        return;
-      }
-    }
     this.filtersPanel
       .querySelector<HTMLElement>(".filter-section .table-filter")
       ?.shadowRoot?.querySelector<HTMLElement>(".trigger")
@@ -2912,17 +2862,10 @@ export class WtDataTable<Row = unknown> extends LitElement {
   }
 
   #filtersKeydown(event: KeyboardEvent): void {
-    if (event.key === "Tab" && this.#usesSlottedFilterFocus()) {
-      this.#filterBackwards = event.shiftKey;
-      return;
-    }
     if (event.key === "Tab" && this.filtersPanel.hasAttribute("data-fullscreen")) {
-      const first = this.filtersPanel.querySelector<HTMLButtonElement>(".filters-clear-all");
-      const last = [
-        ...this.filtersPanel.querySelectorAll<HTMLElement>(".filter-section .table-filter"),
-      ]
-        .at(-1)
-        ?.shadowRoot?.querySelector<HTMLButtonElement>(".trigger");
+      const stops = this.#filterStops(this.filtersPanel);
+      const first = stops[0];
+      const last = stops.at(-1);
       const origin = event.composedPath()[0];
       if (event.shiftKey && origin === first && last) {
         event.preventDefault();
@@ -2971,7 +2914,7 @@ export class WtDataTable<Row = unknown> extends LitElement {
     >
       <h2>${this.filtersLabel}</h2>
       <div class="filters-panel-header">
-        <button type="button" class="filters-clear-all" @click=${this.#clearAllFilters}>
+        <button type="button" class="filters-clear-all" @click=${this.clearFilters}>
           ${this.filtersClearAllLabel}
         </button>
         <button type="button" class="filters-close" @click=${this.#closeFilters}>
@@ -2979,7 +2922,6 @@ export class WtDataTable<Row = unknown> extends LitElement {
         </button>
       </div>
       <div class="table-filters">
-        <slot name="filters-start"></slot>
         ${this.columns.map((column) => {
           const active = this.#activeValues(column);
           const multiple = column.filter?.multiple;
@@ -2990,7 +2932,18 @@ export class WtDataTable<Row = unknown> extends LitElement {
                 role="group"
                 aria-label=${column.filter.label}
               >
-                <h3>${column.filter.label}</h3>
+                <h3>
+                  ${column.filter.label}${
+                    column.filter.help
+                      ? html`<wt-help-tooltip
+                          mode="help-mode"
+                          placement="inline"
+                          aria-label=${column.filter.help.label}
+                          >${column.filter.help.text}</wt-help-tooltip
+                        >`
+                      : nothing
+                  }
+                </h3>
                 <wt-combobox
                   class="table-filter"
                   name=${`${column.key}-filter`}
@@ -3028,7 +2981,7 @@ export class WtDataTable<Row = unknown> extends LitElement {
         ? this.#readState.error(this.readError)
         : nothing;
     const tags = this.#filterTags.active();
-    return html`${this.#renderToolbar(tags.length)}${this.#filterTags.render(tags, (event) => this.#clearAllFilters(event))}<slot
+    return html`${this.#renderToolbar(tags.length)}${this.#filterTags.render(tags, () => this.clearFilters())}<slot
         name="toolbar-bottom"
       ></slot
       >${notice}${

@@ -1,6 +1,7 @@
 import { afterEach, expect, onTestFinished, test, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import { cleanup, mount, mountInShadowRoot, tableSearchInput } from "../test-helpers.js";
+import { setHelpMode } from "../help-mode.js";
 import { applyTokens } from "../tokens/index.js";
 import type { DataTableColumn, WtDataTable } from "./wt-data-table.js";
 import "./wt-data-table.js";
@@ -194,29 +195,6 @@ test.each([390, 1000])("a failed local read closes Filters once at %i px", async
   expect(button.getAttribute("aria-expanded")).toBe("true");
 });
 
-const todayTag = { key: "date", label: "Date", choice: "Today", remove: () => undefined };
-
-test("date-only filters have a trigger, count and a clear event with no column filter", async () => {
-  const { el } = await table({ columns: [columns[0]], externalFilterTags: [todayTag] });
-  const dates = document.createElement("button");
-  dates.slot = "filters-start";
-  dates.textContent = "Today";
-  el.appendChild(dates);
-  el.requestUpdate();
-  await el.updateComplete;
-  const clear = vi.fn();
-  el.addEventListener("wt-filters-clear", clear);
-  const trigger = el.shadowRoot!.querySelector<HTMLButtonElement>(".filters-trigger");
-  expect(trigger).not.toBeNull();
-  expect(el.shadowRoot!.querySelector(".filters-count")!.textContent).toBe("1");
-  await userEvent.click(page.elementLocator(trigger!));
-  await userEvent.click(
-    page.elementLocator(el.shadowRoot!.querySelector<HTMLButtonElement>(".filters-clear-all")!),
-  );
-  expect(clear).toHaveBeenCalledTimes(1);
-  expect((clear.mock.calls[0]![0] as CustomEvent).detail).toEqual({});
-});
-
 test("local tables keep their sorting and filtering defaults without emitting server queries", async () => {
   const { el, queries } = await table({ serverPaging: undefined });
   expect(shown(el)).toEqual(["a", "z"]);
@@ -279,31 +257,43 @@ function activeElement(): Element | null {
   return current;
 }
 
-test("phone Filters focuses slotted date fields and keeps their Tab sequence inside", async () => {
-  const { el } = await table({ columns: [columns[0]], externalFilterTags: [todayTag] });
-  el.style.width = "390px";
-  const dates = document.createElement("div");
-  dates.slot = "filters-start";
-  dates.innerHTML =
-    '<wt-input name="from" label="From" type="date"></wt-input><wt-input name="to" label="To" type="date"></wt-input>';
-  el.appendChild(dates);
-  el.requestUpdate();
-  await el.updateComplete;
-  const trigger = el.shadowRoot!.querySelector<HTMLButtonElement>(".filters-trigger")!;
-  await userEvent.click(page.elementLocator(trigger));
-  const fields = [...dates.querySelectorAll("wt-input")];
-  const first = fields[0]!.shadowRoot!.querySelector("input")!;
-  const last = fields[1]!.shadowRoot!.querySelector("input")!;
-  await vi.waitFor(() => expect(activeElement()).toBe(first));
-  last.focus();
-  for (let segment = 0; segment < 6 && activeElement() === last; segment++) await userEvent.tab();
-  const clear = el.shadowRoot!.querySelector<HTMLButtonElement>(".filters-clear-all")!;
-  expect(activeElement()).toBe(clear);
-  await userEvent.tab({ shift: true });
-  expect(activeElement()).toBe(last);
-  await userEvent.keyboard("{Escape}");
-  expect(activeElement()).toBe(trigger);
-});
+test.each([false, true])(
+  "phone Filters keeps column choices and visible help in its Tab sequence (%s)",
+  async (helpMode) => {
+    const state = columns[1]!;
+    const { el } = await table({
+      columns: [
+        {
+          ...state,
+          filter: {
+            ...state.filter!,
+            help: { label: "Help: State", text: "A bill’s current state." },
+          },
+        },
+      ],
+    });
+    onTestFinished(() => setHelpMode(false));
+    setHelpMode(helpMode);
+    el.style.width = "390px";
+    const root = el.shadowRoot!;
+    const trigger = root.querySelector<HTMLButtonElement>(".filters-trigger")!;
+    await userEvent.click(page.elementLocator(trigger));
+    const choice = root.querySelector("wt-combobox")!.shadowRoot!.querySelector(".trigger");
+    await vi.waitFor(() => expect(activeElement()).toBe(choice));
+    await userEvent.tab({ shift: true });
+    const previous = helpMode
+      ? root.querySelector(".filter-section wt-help-tooltip")?.shadowRoot?.querySelector("button")
+      : root.querySelector(".filters-close");
+    expect(previous).toBeTruthy();
+    expect(activeElement()).toBe(previous);
+    await userEvent.tab();
+    expect(activeElement()).toBe(choice);
+    await userEvent.tab();
+    expect(activeElement()).toBe(root.querySelector(".filters-clear-all"));
+    await userEvent.keyboard("{Escape}");
+    expect(activeElement()).toBe(trigger);
+  },
+);
 
 test.each([
   { page: 0, total: 0, label: "0–0 of 0", previous: true, next: true },
@@ -450,80 +440,4 @@ test("server sorting and Clear all retain the existing events and never persist 
     sortDirection: "ascending",
     filters: {},
   });
-});
-
-test.each([
-  { list: "a server-paged list", outcome: "asks", paged: true, slotted: false, clears: 1 },
-  {
-    list: "a local list with its own filters",
-    outcome: "asks",
-    paged: false,
-    slotted: true,
-    clears: 1,
-  },
-  {
-    list: "a local list with only column filters",
-    outcome: "does not ask",
-    paged: false,
-    slotted: false,
-    clears: 0,
-  },
-])(
-  "Clear all on $list $outcome the page, across shadow boundaries, to clear its own filters",
-  async (each) => {
-    const el = (await mountInShadowRoot(
-      '<wt-data-table aria-label="Bills"></wt-data-table>',
-    )) as WtDataTable<Row>;
-    Object.assign(el, { rows, columns, rowKey: (row: Row) => row.id });
-    if (each.paged) el.serverPaging = { page: 1, pageSize: 50, total: 2314 };
-    await el.updateComplete;
-    if (each.slotted) {
-      const dates = document.createElement("button");
-      dates.slot = "filters-start";
-      dates.textContent = "Today";
-      el.appendChild(dates);
-      el.requestUpdate();
-      await el.updateComplete;
-    }
-    const clear = vi.fn();
-    document.addEventListener("wt-filters-clear", clear);
-    onTestFinished(() => document.removeEventListener("wt-filters-clear", clear));
-    el.chooseFilter("state", ["held"]);
-    await el.updateComplete;
-    el.shadowRoot!.querySelector<HTMLButtonElement>(".filters-clear-all")!.click();
-    await el.updateComplete;
-    expect(clear).toHaveBeenCalledTimes(each.clears);
-    expect(el.shadowRoot!.querySelector("th[data-filtered]")).toBeNull();
-  },
-);
-
-test("Filters opens on the first slotted filter the page shows, skipping one it hides", async () => {
-  const { el } = await table({ columns: [columns[0]], serverPaging: undefined });
-  const own = document.createElement("div");
-  own.slot = "filters-start";
-  own.innerHTML = "<button hidden>Yesterday</button><button>Today</button>";
-  el.appendChild(own);
-  el.requestUpdate();
-  await el.updateComplete;
-  await userEvent.click(
-    page.elementLocator(el.shadowRoot!.querySelector<HTMLButtonElement>(".filters-trigger")!),
-  );
-  await vi.waitFor(() => expect(activeElement()?.textContent).toBe("Today"));
-});
-
-test("Filters opens on the first column filter when the list also has slotted filters", async () => {
-  const { el } = await table({ serverPaging: undefined });
-  const own = document.createElement("button");
-  own.slot = "filters-start";
-  own.textContent = "Today";
-  el.appendChild(own);
-  el.requestUpdate();
-  await el.updateComplete;
-  await userEvent.click(
-    page.elementLocator(el.shadowRoot!.querySelector<HTMLButtonElement>(".filters-trigger")!),
-  );
-  const trigger = el
-    .shadowRoot!.querySelector(".filter-section .table-filter")!
-    .shadowRoot!.querySelector(".trigger");
-  await vi.waitFor(() => expect(activeElement()).toBe(trigger));
 });

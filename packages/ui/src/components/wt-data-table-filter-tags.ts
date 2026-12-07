@@ -4,7 +4,7 @@ import { removeFilterLabel } from "../i18n/filter-tags.js";
 import type { WtDataTable } from "./wt-data-table.js";
 import "./wt-icon-button.js";
 
-export type TableFilterTag = {
+type TableFilterTag = {
   key: string;
   label: string;
   choice: string;
@@ -19,7 +19,7 @@ export class TableFilterTags<Row> implements ReactiveController {
   }
 
   active(): readonly TableFilterTag[] {
-    const columnTags = this.table.columns.flatMap(({ filter, key }) => {
+    return this.table.columns.flatMap(({ filter, key }) => {
       if (!filter) return [];
       const values = this.table.filterValues(key);
       if (values.length === 0) return [];
@@ -28,7 +28,6 @@ export class TableFilterTags<Row> implements ReactiveController {
         .join(", ");
       return [{ key, label: filter.label, choice, remove: () => this.table.chooseFilter(key, []) }];
     });
-    return [...this.table.externalFilterTags, ...columnTags];
   }
 
   hostDisconnected(): void {
@@ -51,7 +50,6 @@ export class TableFilterTags<Row> implements ReactiveController {
 
   #rememberFocus(event: Event, index?: number): void {
     const control = event.currentTarget as HTMLElement;
-    // Screen-owned choices may keep their button until a later table update.
     if (this.table.shadowRoot?.activeElement === control) this.#pendingFocus = { control, index };
   }
 

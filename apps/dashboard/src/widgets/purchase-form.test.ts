@@ -1023,14 +1023,32 @@ describe("purchase-form — a VAT line's layout", () => {
       .shadowRoot!.querySelector("[part=field]")!
       .getBoundingClientRect();
 
-  it("floors the rate field at the price field width token", async () => {
-    const { el } = await mountWidget<PurchaseForm>("dashboard-purchase-form", baseProps());
-    const rate = el.shadowRoot!.querySelector<HTMLElement>("[data-test=line-rate-0]")!;
-    const token = getComputedStyle(rate).getPropertyValue("--wt-price-field-width").trim();
-    expect(token).toBe("6.25rem");
-    expect(getComputedStyle(rate).minWidth).toBe("100px");
-    el.style.setProperty("--wt-price-field-width", "123px");
-    expect(getComputedStyle(rate).minWidth).toBe("123px");
+  it.each([
+    [390, "es-ES"],
+    [1440, "en-GB"],
+  ] as const)("fits the VAT-rate label at %i px in %s, empty and filled", async (width, locale) => {
+    const previous = { width: innerWidth, height: innerHeight };
+    try {
+      await page.viewport(width, 900);
+      setLocale(locale);
+      const { el } = await mountWidget<PurchaseForm>("dashboard-purchase-form", baseProps());
+      const rate = el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-price-input"]>(
+        '[data-test="line-rate-0"]',
+      )!;
+      await rate.updateComplete;
+      const label = rate.shadowRoot!.querySelector<HTMLElement>(".field-label-text")!;
+      const fits = () => {
+        expect(label.clientWidth).toBeGreaterThan(0);
+        expect(label.scrollWidth).toBeLessThanOrEqual(label.clientWidth);
+      };
+      fits();
+      await setInput(el, "line-rate-0", "21");
+      await rate.updateComplete;
+      expect(rate.value).toBe("21");
+      fits();
+    } finally {
+      await page.viewport(previous.width, previous.height);
+    }
   });
 
   it("keeps the VAT-kind dropdown level with its neighbours while they show errors", async () => {
