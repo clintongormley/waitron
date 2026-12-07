@@ -2334,7 +2334,7 @@ Vite has a separate browser-console forwarding path. A902's 14 November 2026 rec
 Vite 8.3.4 in `apps/till`:
 
 ```sh
-pnpm exec vitest run src/till-app.test.ts -t 'does not leave the dialog busy when a step after the switch throws'
+pnpm exec vitest run src/till-app-device-management.test.ts -t 'does not leave the dialog busy when a step after the switch throws'
 ```
 
 With `AI_AGENT` and `CLAUDECODE` set, the passing run printed a `[vite] (client) [Unhandled rejection]`
