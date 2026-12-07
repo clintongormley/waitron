@@ -40,11 +40,17 @@ export const tableFilterStyles = css`
     background: transparent;
   }
 
+  .filter-tag wt-icon-button::part(button) {
+    color: var(--wt-color-text-muted);
+  }
+
   .filter-tags-clear {
     min-height: var(--wt-tap-min);
+    padding-inline: 0;
     color: var(--wt-color-primary-text);
     cursor: pointer;
     font: inherit;
+    font-weight: var(--wt-font-weight-bold);
   }
 
   .filter-tags-clear:focus-visible {
