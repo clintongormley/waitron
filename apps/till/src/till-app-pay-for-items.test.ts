@@ -502,15 +502,11 @@ describe("till-app: Pay for items on a bill of their own", () => {
     const medium = payDishRow(payment, 1)!;
     const wellDone = payDishRow(payment, 7)!;
     const doubleCheese = payDishRow(payment, 9)!;
-    expect(text(medium.shadowRoot!.querySelector('[part="description"]'))).toBe("Medium · Cheese");
-    expect(text(wellDone.shadowRoot!.querySelector('[part="description"]'))).toBe(
-      "Well done · Cheese",
-    );
+    expect(text(medium.querySelector('[slot="details"]'))).toBe("Medium · Cheese");
+    expect(text(wellDone.querySelector('[slot="details"]'))).toBe("Well done · Cheese");
     expect(medium.amount).toBe(money("39.00"));
     expect(wellDone.amount).toBe(money("13.00"));
-    expect(text(doubleCheese.shadowRoot!.querySelector('[part="description"]'))).toBe(
-      "Medium · Cheese ×2",
-    );
+    expect(text(doubleCheese.querySelector('[slot="details"]'))).toBe("Medium · Cheese ×2");
     expect(doubleCheese.amount).toBe(money("14.00"));
 
     const stepper = payDishStepper(payment, 1);
