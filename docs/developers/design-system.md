@@ -8003,7 +8003,7 @@ dish's start instead). Opened, such a row's box starts `--wt-space-1` in from th
 clear of both (`--draft-open-margin-start`, set on the screen's `till-basket[data-wide-tap]`).
 On the Counter the row is `plain`: it draws neither the grip nor the selection box and keeps no room
 for them. The quantity starts `--wt-space-3` in, aligned with the receipt-printer status when it
-appears, and a vertical swipe over the row scrolls the order. The Counter also draws
+appears, and `--wt-space-4` in a round's basket; a vertical swipe over the row scrolls the order. The Counter also draws
 its sent rows, other than a custom item's or a set menu's, as this row once its order is placed and the basket is read-only (`stage` `collect`).
 The price is `draftLinePrice`
 (`apps/till/src/state/draft-layout.ts`), the same per-line rule the order total adds. The row added
@@ -8792,8 +8792,9 @@ Cases: `apps/dashboard/src/screens/box-status-screen.test.ts`, its `box-status-s
 
 ### Counter basket and payment space
 
-Every Counter basket row starts its first word `--wt-space-3` in from the basket's edge, as a
-compact row's quantity does. A saved Counter row's × removes an unsent dish locally. On a sent dish it opens the Cancel sheet,
+A full Counter basket row (a sent dish's, a set menu's or a custom item's) starts its name where a
+compact row starts its quantity: `--wt-space-3` in from the basket's edge, `--wt-space-4` in a
+round's basket. A menu-ended row's amber edge is part of that inset. A saved Counter row's × removes an unsent dish locally. On a sent dish it opens the Cancel sheet,
 as does the row's Cancel action; a cancel refreshes the saved basket,
 or, when the cancellation settles the order, opens its receipt and clears the basket.
 Discard opens a held order when its sent dishes still need cancellation. A kept charge stays payable.

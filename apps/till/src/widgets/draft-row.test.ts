@@ -315,6 +315,65 @@ describe("a new dish's compact row", () => {
     },
   );
 
+  it.each([
+    ["the Counter's basket", false],
+    ["a Counter round's basket", true],
+  ])(
+    "starts a set menu's and a custom item's name where a compact row's quantity starts, a menu ended or not, opened or not, in %s",
+    async (_case, round) => {
+      const ended = { menuId: "lunch", periodName: "Lunch" };
+      const { el, store } = await rows(
+        [
+          { product: steak, quantity: "2" },
+          { product: hake, quantity: "1", setMenuId: "daily" },
+          { product: hake, quantity: "1", setMenuId: "daily", endedPeriod: ended },
+          { product: steak, quantity: "2", endedPeriod: ended },
+          {
+            product: product("cake", "Cake"),
+            quantity: "1",
+            custom: { name: "Cake", unitPriceGross: "4.00", takeawayRateBp: null },
+          },
+        ],
+        { counterTicket: true, counterRound: round },
+      );
+      el.style.width = "400px";
+      await new Promise((resolve) => requestAnimationFrame(resolve));
+      const entries = [...el.shadowRoot!.querySelectorAll<HTMLElement>(".order-lines > .entry")];
+      expect(
+        entries.map((entry) =>
+          ["draft-row", "period-ended-entry"].map((name) => entry.classList.contains(name)),
+        ),
+      ).toEqual([
+        [true, false],
+        [false, false],
+        [false, true],
+        [true, true],
+        [false, false],
+      ]);
+      const starts = [
+        entries[0]!.querySelector(".row-qty")!,
+        entries[1]!.querySelector(".product-name")!,
+        entries[2]!.querySelector(".product-name")!,
+        entries[3]!.querySelector(".row-qty")!,
+        entries[4]!.querySelector(".product-name")!,
+      ].map((word) => word.getBoundingClientRect().left - el.getBoundingClientRect().left);
+      const inset = round ? "--wt-space-4" : "--wt-space-3";
+      const probe = document.createElement("div");
+      probe.style.width = `var(${inset})`;
+      el.shadowRoot!.append(probe);
+      const expected = probe.getBoundingClientRect().width;
+      probe.remove();
+      expect(starts).toEqual(starts.map(() => expected));
+      for (const opened of [0, 3]) {
+        el.openedLine = store.lines[opened]!;
+        await el.updateComplete;
+        expect(entries[opened]!.hasAttribute("data-open")).toBe(true);
+        const quantity = entries[opened]!.querySelector(".row-qty")!.getBoundingClientRect().left;
+        expect(quantity - el.getBoundingClientRect().left, `row ${opened} opened`).toBe(expected);
+      }
+    },
+  );
+
   it("draws a sent dish's pick's allergens on the pick's line on the read-only Counter", async () => {
     const store = new WorkingOrderStore();
     store.loadFrom(

@@ -72,9 +72,19 @@ export const basketStyles = [
       min-width: 0;
     }
 
-    /* A Counter row's name starts where a compact row's quantity does. */
+    /* How far in a Counter row's text starts: a full row's name where a compact row's quantity
+       does. A menu-ended row's amber edge is part of it. */
+    :host([counter-ticket]) {
+      --till-row-start: var(--wt-space-3);
+    }
+    :host([counter-round]) {
+      --till-row-start: var(--wt-space-4);
+    }
     :host([counter-ticket]) .order-lines > .entry {
-      padding-inline-start: var(--wt-space-3);
+      padding-inline-start: var(--till-row-start);
+    }
+    :host([counter-ticket]) .order-lines > .entry.period-ended-entry:not([data-open]) {
+      padding-inline-start: calc(var(--till-row-start) - var(--wt-space-1));
     }
 
     /* The row the Cancel sheet is open for, boxed as an opened row is so two identical dishes are
