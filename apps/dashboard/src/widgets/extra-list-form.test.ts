@@ -729,12 +729,13 @@ it("offers a removed row's product again", async () => {
   expect(text(el, "item-1-product")).toBe("Bacon");
 });
 
-it("says every product is already on the list once none is left to add, in English and Spanish", async () => {
+it("says every product is already on the list once none is left to add", async () => {
   const expected = {
     en: "Every product is already on the list.",
     es: "Todos los productos ya están en la lista.",
+    "ca-ES-valencia": "Tots els productes ja estan en la llista.",
   };
-  for (const locale of ["en", "es"] as const) {
+  for (const locale of ["en", "es", "ca-ES-valencia"] as const) {
     setLocale(locale);
     try {
       const { el } = await mount({ value: addons });
@@ -847,6 +848,19 @@ it("paints its own error text with the danger token and keeps the row controls t
   )!;
   const { width, height } = handle.getBoundingClientRect();
   expect({ width: width >= 44, height: height >= 44 }).toEqual({ width: true, height: true });
+});
+
+it("labels the phone price per portion in Catalan", async () => {
+  const locale = currentLocale();
+  const { innerWidth, innerHeight } = window;
+  onTestFinished(() => setLocale(locale));
+  onTestFinished(() => page.viewport(innerWidth, innerHeight));
+  await page.viewport(390, 844);
+  setLocale("ca-ES");
+  const { el } = await mount({ value: addons });
+  const label = field(el, "item-0-price").previousElementSibling!;
+  await expect.element(page.elementLocator(label)).toBeVisible();
+  expect(label.textContent).toBe("Preu per ració");
 });
 
 // A lone `wt-input` in a `<td>` has no width of its own, so an automatic table layout gives the

@@ -15,6 +15,28 @@ afterEach(cleanupWidgets);
 const initialLocale = currentLocale();
 afterEach(() => setLocale(initialLocale));
 
+it("shows the precision field label in Catalan", async () => {
+  setLocale("ca-ES");
+  await mountWidget<UnitForm>("dashboard-unit-form", { open: true });
+  await expect.element(page.getByText("Decimals", { exact: true })).toBeVisible();
+});
+
+it.each(["ca-ES", "ca-ES-valencia"])("keeps the measure example together in %s", async (locale) => {
+  setLocale(locale);
+  const { el } = await mountWidget<UnitForm>("dashboard-unit-form", { open: true });
+  const hint = el.shadowRoot!.querySelector('wt-switch[name="measure"]')!.parentElement!;
+  expect(hint.textContent).toContain("250\u00a0g");
+});
+
+it("uses Valencian wording for where the unit names appear", async () => {
+  setLocale("ca-ES-valencia");
+  await mountWidget<UnitForm>("dashboard-unit-form", { open: true });
+  await expect.element(page.getByText("En els tiquets i en la carta dels clients")).toBeVisible();
+  await expect
+    .element(page.getByText("Es mostra en el punt de venda i en el tauler."))
+    .toBeVisible();
+});
+
 function change(el: UnitForm, testId: string, value: string): void {
   const field = el.shadowRoot!.querySelector(`[data-test=${testId}]`)!;
   if (field.localName === "wt-combobox") {

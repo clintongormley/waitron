@@ -45,6 +45,20 @@ it("uses the same Valencian Courses name in navigation and headings", () => {
   expect(t("kitchen.courses_title", "ca-ES-valencia")).toBe(t("nav.courses", "ca-ES-valencia"));
 });
 
+it.each(["ca-ES", "ca-ES-valencia"])(
+  "matches Products actions to their create dialog headings in %s",
+  (locale) => {
+    const pairs = [
+      ["units.create", "editor.add_unit"],
+      ["extras.create", "editor.create_extra_list"],
+      ["options.create", "editor.create_option_list"],
+    ] as const;
+    for (const [heading, action] of pairs) {
+      expect(t(heading, locale), heading).toBe(t(action, locale).replace(/…$/, ""));
+    }
+  },
+);
+
 it("explains in Valencian why a started VAT change cannot be removed", () => {
   expect(
     codeMessage("product.takeaway_vat_change_gone", "ca-ES-valencia", { reason: "started" }),

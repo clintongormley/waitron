@@ -652,10 +652,12 @@ export const CODE_MESSAGES: Readonly<
   "unit.invalid": {
     en: "Enter the unit's staff name and abbreviation.",
     es: "Introduce el nombre y la abreviatura de la unidad para el personal.",
+    "ca-ES": "Hi falta el nom de la unitat o l’abreviatura per al personal.",
   },
   "unit.precision_invalid": {
     en: "Choose between 0 and 3 decimal places.",
     es: "Elige entre 0 y 3 decimales.",
+    "ca-ES": "La unitat admet de 0 a 3 decimals.",
   },
   "unit.not_found": {
     en: "That unit could not be found.",
@@ -670,6 +672,7 @@ export const CODE_MESSAGES: Readonly<
   "unit.name_taken": {
     en: "Another unit already uses that name.",
     es: "Ya hay otra unidad con ese nombre.",
+    "ca-ES": "Ja hi ha una altra unitat amb el mateix nom.",
   },
   "unit.in_use": {
     en: "That unit can't be deleted because products are still using it.",
@@ -678,6 +681,7 @@ export const CODE_MESSAGES: Readonly<
   "unit.translation_required": {
     en: "Enter the unit's name and abbreviation in the main language.",
     es: "Introduce el nombre y la abreviatura de la unidad en el idioma principal.",
+    "ca-ES": "Hi falta el nom de la unitat o l’abreviatura en l’idioma principal.",
   },
   "management_session.required": {
     en: "Please log in to continue",
@@ -1265,6 +1269,8 @@ export const CODE_MESSAGES: Readonly<
   "course.name_taken": {
     en: "A course with that name already exists",
     es: "Ya existe un orden de plato con ese nombre",
+    "ca-ES": "Ja hi ha un ordre de plat amb aquest nom",
+    "ca-ES-valencia": "Ja hi ha un ordre de plat amb este nom",
   },
   "course.not_found": {
     en: "That course no longer exists",
@@ -1561,30 +1567,40 @@ export const CODE_MESSAGES: Readonly<
   "options.invalid": {
     en: "This options list has invalid details.",
     es: "La lista de opciones tiene datos no válidos.",
+    "ca-ES": "La llista d’opcions conté dades no vàlides.",
   },
   "options.not_found": {
     en: "This options list no longer exists.",
     es: "Esta lista de opciones ya no existe.",
+    "ca-ES": "Aquesta llista d’opcions ja no existeix.",
+    "ca-ES-valencia": "Esta llista d’opcions ja no existix.",
   },
   "options.translation_required": {
     en: "Enter the customer-facing name in the main language.",
     es: "Introduce el nombre para el cliente en el idioma principal.",
+    "ca-ES": "Hi falta el nom per als clients en l’idioma principal.",
   },
   "extras.invalid": {
     en: "This extras list has invalid details.",
     es: "La lista de extras tiene datos no válidos.",
+    "ca-ES": "La llista d’extres conté dades no vàlides.",
   },
   "extras.not_found": {
     en: "This extras list no longer exists.",
     es: "Esta lista de extras ya no existe.",
+    "ca-ES": "Aquesta llista d’extres ja no existeix.",
+    "ca-ES-valencia": "Esta llista d’extres ja no existix.",
   },
   "extras.translation_required": {
     en: "Enter the customer-facing name in the main language.",
     es: "Introduce el nombre para el cliente en el idioma principal.",
+    "ca-ES": "Hi falta el nom per als clients en l’idioma principal.",
   },
   "extras.product_has_variants": {
     en: "This product has active variants, so it can't be offered as an extra.",
     es: "Este producto tiene variantes activas, así que no se puede ofrecer como extra.",
+    "ca-ES": "Aquest producte té variants actives i no es pot oferir com a extra.",
+    "ca-ES-valencia": "Este producte té variants actives i no es pot oferir com a extra.",
   },
   "product.deleted": {
     en: "This product was deleted and can no longer be changed.",
@@ -2792,6 +2808,14 @@ export const CODE_MESSAGES: Readonly<
   },
 };
 
+export const UNIT_NAME_TAKEN = {
+  "unit.name_taken": {
+    en: "Another unit is already called {name}.",
+    es: "Ya hay otra unidad llamada {name}.",
+    "ca-ES": "Ja hi ha una altra unitat amb el nom «{name}».",
+  },
+} satisfies Readonly<NameTable>;
+
 export const SET_MENU_FIELDS: Readonly<NameTable> = {
   setPrice: {
     en: "Enter a set-menu price from 0.00 to 10,000.00.",
@@ -2995,10 +3019,7 @@ export function codeMessage(
   }
   if (code === "unit.name_taken" && typeof params?.name === "string") {
     const { name } = params;
-    return pickLocale(
-      { en: `Another unit is already called ${name}.`, es: `Ya hay otra unidad llamada ${name}.` },
-      locale,
-    );
+    return pickLocale(UNIT_NAME_TAKEN["unit.name_taken"], locale).replace("{name}", () => name);
   }
   if (code === "venue.time_zone_not_ready") return zoneAdmissionMessage(params?.reason, locale);
   if (code === "receipt.language_orders_open" && typeof params?.count === "number")

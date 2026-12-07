@@ -190,6 +190,17 @@ async function mount(
   return mounted;
 }
 
+it.each([
+  ["ca-ES", "Afegeix un ordre de plat"],
+  ["ca-ES-valencia", "Afig un ordre de plat"],
+])("labels the add course button in %s", async (locale, label) => {
+  const previous = currentLocale();
+  onTestFinished(() => setLocale(previous));
+  setLocale(locale);
+  await mount(stubApi());
+  await expect.element(page.getByRole("button", { name: label })).toBeVisible();
+});
+
 async function settle(el: CourseList): Promise<void> {
   for (let i = 0; i < 3; i++) {
     await new Promise((resolve) => setTimeout(resolve, 0));
