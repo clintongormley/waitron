@@ -951,10 +951,10 @@ export const CODE_MESSAGES: Readonly<
       "Mantín com a mínim un administrador actiu que puga iniciar la sessió al tauler.",
   },
   "person.transition_invalid": {
-    en: "This action cannot change the account from its current status.",
-    es: "Esta acción no puede cambiar el estado actual de la cuenta.",
-    "ca-ES": "Aquesta acció no pot canviar l’estat actual del compte.",
-    "ca-ES-valencia": "Esta acció no pot canviar l’estat actual del compte.",
+    en: "This action is unavailable for the account's current status.",
+    es: "Esta acción no está disponible para el estado actual de la cuenta.",
+    "ca-ES": "Aquesta acció no està disponible amb l’estat actual del compte.",
+    "ca-ES-valencia": "Esta acció no està disponible amb l’estat actual del compte.",
   },
   "password.too_short": {
     en: "The password is too short",

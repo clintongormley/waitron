@@ -161,7 +161,7 @@ export const catalanUsersAndAccessRoles = {
   "staff.reactivate_name_taken":
     "Un altre compte ja fa servir aquest nom i no s’ha reactivat el compte. L’exportació del registre horari inclou les hores de tots dos comptes.",
   "staff.email_missing_needs_admin":
-    "Aquest usuari no té adreça electrònica. No s’ha enviat cap invitació ni s’ha canviat res. Per afegir-ne una et cal permís per canviar el correu d’altres persones.",
+    "Aquest usuari no té adreça electrònica. No s’ha enviat cap invitació ni s’ha canviat res. Per afegir-ne una et cal permís per canviar el correu d’altres persones. Iniciar la sessió com a administrador tanca la sessió actual.",
   "person.new": "Afegeix un usuari",
   "person.name": "Nom",
   "person.first_names": "Nom o noms",
@@ -287,7 +287,7 @@ export const valencianUsersAndAccessRoles = {
   "staff.reactivate_name_taken":
     "Un altre compte ja usa este nom i no s’ha reactivat el compte. L’exportació del registre horari inclou les hores dels dos comptes.",
   "staff.email_missing_needs_admin":
-    "Este usuari no té adreça electrònica. No s’ha enviat cap invitació ni s’ha canviat res. Per a afegir-ne una et cal permís per a canviar el correu d’altres persones.",
+    "Este usuari no té adreça electrònica. No s’ha enviat cap invitació ni s’ha canviat res. Per a afegir-ne una et cal permís per a canviar el correu d’altres persones. Iniciar la sessió com a administrador tanca la sessió actual.",
   "person.new": "Afig un usuari",
   "person.save_job_roles": "Guarda els rols de feina",
   "person.save_access_roles": "Guarda els rols d’accés",

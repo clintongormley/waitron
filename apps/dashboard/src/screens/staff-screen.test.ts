@@ -1536,7 +1536,7 @@ describe("staff-screen — row actions, filters and edit races", () => {
         "Otra cuenta ya usa este nombre, así que esta cuenta no se ha vuelto a habilitar. La exportación del registro de jornada lista las horas de ambas cuentas.",
     },
   ])(
-    "keeps the enable dialog open and names the duplicate account name ($locale)",
+    "keeps the enable dialog open and says another account uses this name ($locale)",
     async ({ locale, words }) => {
       const previous = currentLocale();
       setLocale(locale);
@@ -1574,13 +1574,13 @@ describe("staff-screen — row actions, filters and edit races", () => {
     {
       locale: "en-GB",
       words:
-        "This user has no email address, so no invitation can be sent and nothing was changed. Adding one needs permission to change other people's email addresses.",
+        "This user has no email address, so no invitation can be sent and nothing was changed. Adding one needs permission to change other people's email addresses. Signing in as an administrator ends your current session.",
       button: "Sign in as an administrator",
     },
     {
       locale: "es-ES",
       words:
-        "Este usuario no tiene correo electrónico, así que no se le puede enviar una invitación y no se ha cambiado nada. Para añadirlo hace falta permiso para cambiar el correo de otras personas.",
+        "Este usuario no tiene correo electrónico, así que no se le puede enviar una invitación y no se ha cambiado nada. Para añadirlo hace falta permiso para cambiar el correo de otras personas. Iniciar sesión como administrador cierra tu sesión actual.",
       button: "Iniciar sesión como administrador",
     },
   ])(

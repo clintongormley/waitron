@@ -1722,7 +1722,7 @@ export const en = {
   "email.retry.blocked":
     "Waitron Cloud kept this address blocked. This attempt did not use a 30-day lift.",
   "email.retry.unknown":
-    "Waitron Cloud could not confirm whether it queued this email. If Waitron Cloud still cannot confirm it, Waitron waits 24 hours from the previous attempt before it can send another copy.",
+    "Waitron Cloud could not confirm whether it queued this email. If Waitron Cloud cannot confirm it, Waitron waits 24 hours from the previous attempt before it can send another copy.",
   "email.retry.allowance_exhausted": "This venue has used its email allowance in Waitron Cloud.",
   "email.retry.cooldown_until":
     "Waitron Cloud can lift a block on an address once every 30 days. The next lift is available from {date}.",
@@ -2086,7 +2086,7 @@ export const en = {
   "staff.reactivate_name_taken":
     "Another account already uses this name, so this account was not re-enabled. The working-time export lists both accounts' hours.",
   "staff.email_missing_needs_admin":
-    "This user has no email address, so no invitation can be sent and nothing was changed. Adding one needs permission to change other people's email addresses.",
+    "This user has no email address, so no invitation can be sent and nothing was changed. Adding one needs permission to change other people's email addresses. Signing in as an administrator ends your current session.",
   "products.title": "Products",
   "products.search_short": "Search",
   "products.view": "Products view",
@@ -7056,7 +7056,7 @@ export const es: Record<StringKey, string> = {
   "email.retry.blocked":
     "Waitron Cloud mantiene bloqueada esta dirección. Este intento no ha consumido el desbloqueo de 30 días.",
   "email.retry.unknown":
-    "Waitron Cloud no ha podido confirmar si puso este correo en cola. Si Waitron Cloud sigue sin confirmarlo, Waitron espera 24 horas desde el intento anterior antes de poder enviar otra copia.",
+    "Waitron Cloud no ha podido confirmar si puso este correo en cola. Si Waitron Cloud no puede confirmarlo, Waitron espera 24 horas desde el intento anterior antes de poder enviar otra copia.",
   "email.retry.allowance_exhausted": "Este local ha agotado su cupo de correos de Waitron Cloud.",
   "email.retry.cooldown_until":
     "Waitron Cloud puede levantar el bloqueo de una dirección una vez cada 30 días. El siguiente desbloqueo estará disponible a partir del {date}.",
@@ -7432,7 +7432,7 @@ export const es: Record<StringKey, string> = {
   "staff.reactivate_name_taken":
     "Otra cuenta ya usa este nombre, así que esta cuenta no se ha vuelto a habilitar. La exportación del registro de jornada lista las horas de ambas cuentas.",
   "staff.email_missing_needs_admin":
-    "Este usuario no tiene correo electrónico, así que no se le puede enviar una invitación y no se ha cambiado nada. Para añadirlo hace falta permiso para cambiar el correo de otras personas.",
+    "Este usuario no tiene correo electrónico, así que no se le puede enviar una invitación y no se ha cambiado nada. Para añadirlo hace falta permiso para cambiar el correo de otras personas. Iniciar sesión como administrador cierra tu sesión actual.",
   "products.title": "Productos",
   "products.search_short": "Buscar",
   "products.view": "Vista de productos",
