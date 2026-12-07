@@ -839,6 +839,11 @@ export class TaxOfficeScreen extends LitElement {
   }
 
   override render() {
+    const refusal = this.refusal;
+    const listError =
+      refusal && (refusal.field === null || PANEL_FIELDS.some((field) => field === refusal.field))
+        ? refusal.message
+        : "";
     return html`<div class="heading">
         <h1>${t("tax_office.title")}</h1>
         ${this.#monthAction()}
@@ -886,7 +891,7 @@ export class TaxOfficeScreen extends LitElement {
         .loadingMessage=${t("tax_office.loading")}
         .emptyMessage=${tableNoMatches()}
         noMatchesMessage=${tableNoMatches()}
-        .errorMessage=${this.refusal?.field === null ? this.refusal.message : ""}
+        .errorMessage=${listError}
         >${this.#dateFilter("issued")} ${this.#searchField()} ${this.#panelFields()}</wt-data-table
       >
       ${

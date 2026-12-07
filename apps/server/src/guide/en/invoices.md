@@ -9,14 +9,13 @@ Open **Invoices** on your own sign-in. You need an access role that includes
 **See invoices for the tax office**. At the venue it works without the internet.
 
 The list opens on **Issued: This month**. Open that filter to choose **Last month** or
-**From / To** and enter both issue dates. Use **Operation** to filter by the date of the sale.
-Under **From / To**, you can enter either operation date by itself. Choose **Any date** to
-clear that filter. You can also narrow the list by the following details.
+**From / To** and enter both issue dates. Use **Search** to find an invoice by its number, the
+customer's name or their tax ID.
 
-- **Search**: the invoice number, the customer's name or their tax ID
-- **Amount**: an invoice's total, base or VAT
-- **VAT rate**
-- **Kind**
+Open **Filters** to narrow the list by **Amount**, **VAT rate**, **Kind** or **Operation**. An
+amount can match the total, base or VAT. Use **Operation** for the date of the sale. Under
+**From / To** you can enter either operation date by itself. Choose **Any date** to clear that
+filter. **Clear all** clears the panel's choices and keeps your issued dates and search.
 
 In **Issued**, you see when the venue issued the invoice in its own time zone, for example
 **Today 21:30**. A cancelled invoice stays in the list, marked with its cancellation date,
@@ -26,7 +25,7 @@ Choose an invoice's row to see it as a PDF, then print or save it from there. An
 from a receipt shows that receipt's number. If the list ends with
 **Show more invoices**, choose it to see the rest.
 
-To hand over a whole month, choose **Download**, which names the month of the first date in the
+To hand over a whole month, choose **Download** above the list. It names the month of the first date in the
 **Issued** range. The box prepares one file with a copy of every invoice issued that month and
 a spreadsheet of those invoices. You can leave the page while it prepares the file. A notice
 tells you when to choose **Save the file**. An unsaved file stays on the box for an hour.
@@ -43,7 +42,7 @@ An inspector can have their own sign-in when the box's email is set up
   invitation; see [Account access](staff.md#account-access).
 - They sign in at the venue or, with [remote access](servers.md#remote-access) on, through
   Waitron Cloud.
-- They can choose **Download** beside the dates to prepare a month's invoices, each as a copy,
+- They can choose **Download** above the list to prepare a month's invoices, each as a copy,
   with a spreadsheet of them, then **Save the file** when the notice says it is ready.
 - When the visit ends, disable their account in **Users**.
 

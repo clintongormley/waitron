@@ -703,14 +703,15 @@ export class MenusScreen extends LitElement {
 
   /** A narrow list has no status column to sort by, so a status sort gives way, visibly, to the
    * name order. */
-  protected override updated(): void {
+  protected override updated(changed: PropertyValues): void {
     this.toggleAttribute(
       "menu-edit-open",
       this.menuId !== null && (this.view === "structure" || this.view === "home"),
     );
     this.#returnFocus();
     if (this.#filterClashes) void this.#applyClashFilter();
-    if (this.menuId === null) void this.#syncStatusFilter();
+    if (this.menuId === null && (changed.has("menuId") || changed.has("layout")))
+      void this.#syncStatusFilter();
   }
 
   async #syncStatusFilter(): Promise<void> {

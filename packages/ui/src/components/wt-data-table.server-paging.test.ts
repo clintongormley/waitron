@@ -245,6 +245,22 @@ test("a cursor list offers its slotted filter and marks the heading of a supplie
   expect(clear).toHaveBeenCalledOnce();
 });
 
+test("outside tags offer Filters and Clear all without slotted fields or server paging", async () => {
+  const { el } = await table({
+    columns: [columns[0]],
+    externalFilterTags: [{ key: "amount", label: "Amount", choice: "€10", remove: vi.fn() }],
+    serverPaging: undefined,
+  });
+  const root = el.shadowRoot!;
+  const trigger = root.querySelector<HTMLButtonElement>(".filters-trigger");
+  expect(trigger?.getAttribute("aria-label")).toBe("Filters 1");
+  await userEvent.click(page.elementLocator(trigger!));
+  const clear = vi.fn();
+  el.addEventListener("wt-filters-clear", clear);
+  root.querySelector<HTMLButtonElement>(".filters-clear-all")!.click();
+  expect(clear).toHaveBeenCalledOnce();
+});
+
 test("a visible filtered heading draws its mark under the words", async () => {
   const { el } = await table();
   el.chooseFilter("state", ["held"]);
@@ -455,6 +471,8 @@ test("phone Filters focuses slotted date fields and keeps their Tab sequence ins
   expect(activeElement()).toBe(clear);
   await userEvent.tab({ shift: true });
   expect(activeElement()).toBe(last);
+  tableSearchInput(el.shadowRoot!).focus();
+  expect(el.shadowRoot!.querySelector(".filters-panel")?.matches(":focus-within")).toBe(true);
   await userEvent.keyboard("{Escape}");
   expect(activeElement()).toBe(trigger);
 });

@@ -1346,7 +1346,8 @@ it.each([
   });
 
   await vi.waitFor(() => expect(field(el, control).error).not.toBe(""));
-  expect(table(el).errorMessage).toBe("");
+  const outsidePanel = control === "q" || control === "from" || control === "to";
+  expect(table(el).errorMessage).toBe(outsidePanel ? "" : field(el, control).error);
 });
 
 it("clears an earlier field refusal once a read succeeds", async () => {
@@ -1357,6 +1358,10 @@ it("clears an earlier field refusal once a read succeeds", async () => {
     .mockResolvedValueOnce(page([invoice()]));
   const el = await mount({ listTaxOfficeInvoices });
   await vi.waitFor(() => expect(field(el, "rate").error).not.toBe(""));
+  const root = table(el).shadowRoot!;
+  expect(root.querySelector(".filters-trigger")?.getAttribute("aria-expanded")).toBe("false");
+  expect(root.querySelector('[role="alert"]')?.textContent).toBe(en["tax_office.refused.rate"]);
+  expect(root.querySelector(".empty")).toBeNull();
 
   field(el, "kind").dispatchEvent(
     new CustomEvent("wt-change", { detail: { value: "F2" }, bubbles: true, composed: true }),

@@ -1214,8 +1214,23 @@ export class WtDataTable<Row = unknown> extends LitElement {
     }
   };
 
+  #filterBackwards = false;
+  readonly #containFilterFocus = (event: Event): void => {
+    if (
+      !this.filtersOpen ||
+      this.sideFilters ||
+      event.composedPath().includes(this.filtersPanel) ||
+      !this.#hasSlottedFilters()
+    )
+      return;
+    const stops = this.#filterStops(this.filtersPanel);
+    (this.#filterBackwards ? stops.at(-1) : stops[0])?.focus();
+  };
+
   override connectedCallback(): void {
     super.connectedCallback();
+    document.addEventListener("focusin", this.#containFilterFocus);
+    this.renderRoot.addEventListener("focusin", this.#containFilterFocus);
     for (const name of ["focusin", "focusout", "keydown"])
       this.renderRoot.addEventListener(name, this.#paintRowFocus);
     this.#observeHost();
@@ -1232,6 +1247,8 @@ export class WtDataTable<Row = unknown> extends LitElement {
 
   override disconnectedCallback(): void {
     super.disconnectedCallback();
+    document.removeEventListener("focusin", this.#containFilterFocus);
+    this.renderRoot.removeEventListener("focusin", this.#containFilterFocus);
     for (const name of ["focusin", "focusout", "keydown"])
       this.renderRoot.removeEventListener(name, this.#paintRowFocus);
     this.#endColumnDrag();
@@ -2873,6 +2890,7 @@ export class WtDataTable<Row = unknown> extends LitElement {
 
   #filtersKeydown(event: KeyboardEvent): void {
     if (event.key === "Tab" && this.filtersPanel.hasAttribute("data-fullscreen")) {
+      this.#filterBackwards = event.shiftKey;
       const stops = this.#filterStops(this.filtersPanel);
       const first = stops[0];
       const last = stops.at(-1);
