@@ -44,7 +44,7 @@ export class TillCounterFloor extends LitElement {
       .new-order wt-button::part(button) {
         min-block-size: calc(var(--wt-tap-min) + var(--wt-space-4));
       }
-      .read-list-shapes {
+      .first-content-read {
         margin-inline: var(--wt-space-3);
       }
     `,
@@ -131,7 +131,7 @@ export class TillCounterFloor extends LitElement {
           : this.ordersAnswered
             ? emptyReadMessage(t("counter.floor_empty"))
             : this.ordersUnreachable
-              ? listReadShapes()
+              ? html`<div class="first-content-read">${listReadShapes()}</div>`
               : nothing
       }
       ${

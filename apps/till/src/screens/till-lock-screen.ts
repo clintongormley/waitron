@@ -759,7 +759,7 @@ export class TillLockScreen extends LitElement {
     }
     if (this.staff.length === 0) {
       if (this.errorKey === "login.load_failed" && this.#noBoxCausedFailure())
-        return listReadShapes();
+        return html`<div class="first-content-read">${listReadShapes()}</div>`;
       return this.errorKey
         ? html`<p class="status error" role="alert">
             ${this.errorKey === "storage.disk_full" ? codeMessage(this.errorKey) : t(this.errorKey)}

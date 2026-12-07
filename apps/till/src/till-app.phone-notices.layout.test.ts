@@ -259,6 +259,31 @@ it.each([
     );
     await flush(el);
 
-    expect(counterFloorShapes(el)).toHaveLength(count);
+    const shapes = [...counterFloorShapes(el)];
+    expect(shapes).toHaveLength(count);
+    for (const shape of shapes) expect(shape.getBoundingClientRect().height).toBeGreaterThan(0);
   },
 );
+
+it("draws grey list shapes, with height, under Choose your name on a phone sign-in while staff are unread because no box answers", async () => {
+  const offline = { code: "server.waiting_sales", status: 503 };
+  const router = new ServerRouter({
+    origin: "https://box.deli.test",
+    fetchImpl: (async () => {
+      throw new TypeError("Failed to fetch");
+    }) as unknown as typeof fetch,
+    storage: { getItem: () => null, setItem: () => {} },
+  });
+  const api = stubApi({
+    getTill: vi.fn().mockRejectedValue(offline),
+    listStaff: vi.fn().mockRejectedValue(offline),
+  });
+  const { el } = await mountWidget<TillApp>("till-app", { api, router, smallScreen: true });
+  await flush(el);
+  await router.probeNow();
+  await flush(el, 6);
+
+  const shapes = [...lock(el).shadowRoot!.querySelectorAll(".read-list-shapes wt-placeholder")];
+  expect(shapes).toHaveLength(4);
+  for (const shape of shapes) expect(shape.getBoundingClientRect().height).toBeGreaterThan(0);
+});

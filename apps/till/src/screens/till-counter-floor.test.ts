@@ -62,7 +62,9 @@ it("A1891 opening an order in one Counter list closes the order open in the othe
 });
 
 const shapes = (el: TillCounterFloor) =>
-  el.shadowRoot!.querySelectorAll(".new-order ~ .read-list-shapes wt-placeholder");
+  el.shadowRoot!.querySelectorAll(
+    ".new-order ~ .first-content-read .read-list-shapes wt-placeholder",
+  );
 
 it("draws grey list shapes under New order while the lists have not loaded because no box answers", async () => {
   const { el } = await mountWidget<TillCounterFloor>("till-counter-floor", {
