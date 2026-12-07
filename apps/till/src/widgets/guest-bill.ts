@@ -1,4 +1,4 @@
-import { LitElement, css, html, nothing, type PropertyValues } from "lit";
+import { LitElement, css, html, nothing, unsafeCSS, type PropertyValues } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import { repeat } from "lit/directives/repeat.js";
 import {
@@ -25,6 +25,8 @@ import "@waitron/ui/src/components/wt-placeholder.js";
 import { fill, t } from "../i18n/t.js";
 import { guestLanguage, type GuestBillDiscount, type GuestBillView } from "../state/guest-bill.js";
 import { chosenGuestTip, type GuestTipPercent } from "../state/guest-tip.js";
+import { MediaQueryController } from "../state/media-query-controller.js";
+import { LANDSCAPE_PHONE } from "./chooser-styles.js";
 import {
   guestTipChoices,
   guestTipFoot,
@@ -125,6 +127,16 @@ export class TillGuestBill extends LitElement {
       wt-foot-button-bar wt-button {
         display: block;
       }
+      @media ${unsafeCSS(LANDSCAPE_PHONE)} {
+        .total {
+          position: sticky;
+          inset-block-end: 0;
+          background: var(--wt-color-bg);
+        }
+        wt-foot-button-bar wt-button {
+          flex: 1 1 0;
+        }
+      }
     `,
   ];
 
@@ -138,6 +150,7 @@ export class TillGuestBill extends LitElement {
   @state() private tip: GuestTipPercent | null = null;
   #shownStep?: boolean;
   #refocus = false;
+  readonly #landscape = new MediaQueryController(this, LANDSCAPE_PHONE);
 
   get #onTipStep(): boolean {
     return this.tipStep && this.tipOffered;
@@ -259,12 +272,30 @@ export class TillGuestBill extends LitElement {
     </div>`;
   }
 
+  #heading(tipStep: boolean, language: string, labels: ReturnType<typeof guestBillLabelsFor>) {
+    const { view } = this;
+    const opened = `${formatAbsoluteDate(view.shownAt, language)}, ${formatClockTime(view.shownAt, undefined, language)}`;
+    return html`<div class="heading" lang=${language} data-guest-part>
+      ${
+        tipStep
+          ? guestTipHeading(labels, view.total, language)
+          : html`<p class="venue" data-guest-venue>${view.venueName}</p>
+              <h2 id="guest-bill-heading" tabindex="-1">${labels.heading}</h2>
+              <p class="when" data-guest-when>
+                ${fill(labels.table, { table: view.table })} · ${opened}
+              </p>`
+      }
+    </div>`;
+  }
+
   override render() {
     const { view } = this;
     const tipStep = this.#onTipStep;
     const language = guestLanguage(view, this.picked);
     const labels = guestBillLabelsFor(language);
-    const opened = `${formatAbsoluteDate(view.shownAt, language)}, ${formatClockTime(view.shownAt, undefined, language)}`;
+    const sideways = this.#landscape.matches;
+    // Sideways, the heading scrolls away with the bill so the Total and the tiles keep the height.
+    const heading = this.#heading(tipStep, language, labels);
     return html`<wt-full-screen-panel .bodyLabel=${tipStep ? labels.tipHeading : labels.heading}>
       <header slot="header">
         <div class="top">
@@ -277,24 +308,17 @@ export class TillGuestBill extends LitElement {
                 >`
           }
         </div>
-        <div class="heading" lang=${language} data-guest-part>
-          ${
-            tipStep
-              ? guestTipHeading(labels, view.total, language)
-              : html`<p class="venue" data-guest-venue>${view.venueName}</p>
-                  <h2 id="guest-bill-heading" tabindex="-1">${labels.heading}</h2>
-                  <p class="when" data-guest-when>
-                    ${fill(labels.table, { table: view.table })} · ${opened}
-                  </p>`
-          }
-        </div>
+        ${sideways ? nothing : heading}
       </header>
+      ${sideways ? heading : nothing}
       ${
         tipStep
           ? html`${this.#failed(language)}${guestTipChoices(view.total, this.tip, language, (percent) => (this.tip = percent))}`
           : this.#bill(language)
       }
-      <wt-foot-button-bar slot="footer" lang=${language}>${this.#foot(labels)}</wt-foot-button-bar>
+      <wt-foot-button-bar slot="footer" lang=${language} layout=${sideways ? "row" : nothing}
+        >${this.#foot(labels)}</wt-foot-button-bar
+      >
     </wt-full-screen-panel>`;
   }
 }

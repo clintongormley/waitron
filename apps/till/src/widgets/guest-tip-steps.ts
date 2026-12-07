@@ -1,9 +1,10 @@
-import { css, html, nothing, type TemplateResult } from "lit";
+import { css, html, nothing, unsafeCSS, type TemplateResult } from "lit";
 import type { GuestBillLabels } from "@waitron/country";
 import { formatMoney, formatPercent } from "@waitron/shared";
 import "@waitron/ui/src/components/wt-button.js";
 import "@waitron/ui/src/components/wt-choice-tile.js";
 import { fill } from "../i18n/t.js";
+import { LANDSCAPE_PHONE } from "./chooser-styles.js";
 import { guestTipOptions, type GuestTipOption, type GuestTipPercent } from "../state/guest-tip.js";
 
 export const guestTipStyles = css`
@@ -11,6 +12,11 @@ export const guestTipStyles = css`
     display: grid;
     gap: calc(var(--wt-space-2) + var(--wt-space-1) / 2);
     padding: var(--wt-space-2) var(--wt-space-4);
+  }
+  @media ${unsafeCSS(LANDSCAPE_PHONE)} {
+    .tips {
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
   }
 `;
 
@@ -56,7 +62,7 @@ export function guestTipFoot(
   back: () => void,
 ): TemplateResult {
   return html`<wt-button
-      variant="primary"
+      variant=${tip === null ? "secondary" : "primary"}
       data-guest-tip-done
       ?disabled=${tip === null}
       @click=${tip === null ? nothing : () => done(tip)}

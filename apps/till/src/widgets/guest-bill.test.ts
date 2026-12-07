@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import { adjustmentLabel, guestBillLabelsFor, receiptLabelsFor } from "@waitron/country-packs";
 import {
@@ -12,7 +12,7 @@ import { stagedLocaleLabels } from "@waitron/ui/src/i18n/language-chooser.js";
 import type { TabLine } from "../api/kitchen-api.js";
 import { currentLocale, setLocale, t } from "../i18n/t.js";
 import { guestBillView, type GuestBillSource, type GuestBillView } from "../state/guest-bill.js";
-import { cleanupWidgets, mountWidget } from "./test-helpers.js";
+import { cleanupWidgets, measured, mountWidget, pageAt, resetPage } from "./test-helpers.js";
 import "./guest-bill.js";
 import type { TillGuestBill } from "./guest-bill.js";
 
@@ -447,7 +447,7 @@ describe("till-guest-bill's tip", () => {
     expect(root(el).querySelector("[data-guest-skip]")).toBeNull();
     expect(chip(el)).not.toBeNull();
     expect(foot(el)).toEqual([
-      { text: "Done · hand back to your waiter", variant: "primary", disabled: true },
+      { text: "Done · hand back to your waiter", variant: "secondary", disabled: true },
       { text: "Back to the bill", variant: "secondary", disabled: false },
     ]);
   });
@@ -458,7 +458,7 @@ describe("till-guest-bill's tip", () => {
     await press(el, "[data-guest-leave-tip]");
     await press(el, '[data-guest-tip="10"]');
     expect(tiles(el).map(({ pressed }) => pressed)).toEqual(["false", "true", "false"]);
-    expect(foot(el)[0]!.disabled).toBe(false);
+    expect(foot(el)[0]).toMatchObject({ variant: "primary", disabled: false });
     await press(el, "[data-guest-tip-done]");
     expect(tips).toEqual([{ amount: "3.92" }]);
     expect(handBacks).toEqual([]);
@@ -630,5 +630,88 @@ describe("till-guest-bill's tip", () => {
     await el.updateComplete;
     expect(text(el, "h2")).toBe("Leave a tip");
     expect(steps).toHaveLength(2);
+  });
+});
+
+describe("till-guest-bill on a sideways phone", () => {
+  const fiveDishes = view({
+    lines: [1, 2, 3, 4, 5].map((n) => ({
+      ...burger,
+      id: `d${n}`,
+      lineNo: n,
+      productId: `dish-${n}`,
+      menuItemId: `offer-${n}`,
+      customerName: `Dish ${n}`,
+    })),
+  });
+  async function mountAt(width: number, height: number) {
+    await pageAt(width, height);
+    onTestFinished(resetPage);
+    const el = await mount(fiveDishes, true);
+    Object.assign(el.parentElement!.style, { position: "fixed", inset: "0" });
+    await measured();
+    return el;
+  }
+  const body = (el: TillGuestBill) =>
+    root(el)
+      .querySelector("wt-full-screen-panel")!
+      .shadowRoot!.querySelector<HTMLElement>('[part="body"]')!;
+  const footBar = (el: TillGuestBill) => root(el).querySelector("wt-foot-button-bar")!;
+  const footButtons = (el: TillGuestBill) =>
+    [...footBar(el).querySelectorAll("wt-button")].map((button) => button.getBoundingClientRect());
+  const inView = (el: TillGuestBill, shown: Element) => {
+    const visible = body(el).getBoundingClientRect();
+    const box = shown.getBoundingClientRect();
+    return [box.top >= visible.top, box.bottom <= visible.bottom];
+  };
+  async function toTipStep(el: TillGuestBill) {
+    root(el).querySelector("[data-guest-leave-tip]")!.shadowRoot!.querySelector("button")!.click();
+    await el.updateComplete;
+    await measured();
+  }
+
+  it("shows the Total without scrolling, the heading scrolling with the bill and the foot's buttons side by side", async () => {
+    const el = await mountAt(844, 390);
+    expect(root(el).querySelectorAll("[data-guest-row]")).toHaveLength(5);
+    expect(body(el).scrollHeight).toBeGreaterThan(body(el).clientHeight);
+    expect(body(el).scrollTop).toBe(0);
+    expect(inView(el, root(el).querySelector("[data-guest-total]")!)).toEqual([true, true]);
+    expect(root(el).querySelector("#guest-bill-heading")!.closest("header")).toBeNull();
+    expect(root(el).querySelector("[data-guest-skip]")!.closest("header")).not.toBeNull();
+    expect(footBar(el).getAttribute("layout")).toBe("row");
+    const [leaveTip, noTip] = footButtons(el);
+    expect([noTip!.top, noTip!.left >= leaveTip!.right]).toEqual([leaveTip!.top, true]);
+    expect(Math.abs(noTip!.width - leaveTip!.width)).toBeLessThan(1);
+  });
+
+  it("shows every tip tile whole, three across, without scrolling", async () => {
+    const el = await mountAt(844, 390);
+    await toTipStep(el);
+    expect(body(el).scrollTop).toBe(0);
+    const tiles = [...root(el).querySelectorAll("[data-guest-tip]")];
+    expect(tiles.map((tile) => inView(el, tile))).toEqual([
+      [true, true],
+      [true, true],
+      [true, true],
+    ]);
+    const [five, ten, fifteen] = tiles.map((tile) => tile.getBoundingClientRect());
+    expect([ten!.top, fifteen!.top]).toEqual([five!.top, five!.top]);
+    expect(root(el).querySelector("#guest-bill-heading")!.closest("header")).toBeNull();
+    expect(footBar(el).getAttribute("layout")).toBe("row");
+  });
+
+  it("keeps the heading in the header, the foot's buttons stacked and the tiles in a column on an upright phone", async () => {
+    const el = await mountAt(390, 844);
+    expect(root(el).querySelector("#guest-bill-heading")!.closest("header")).not.toBeNull();
+    expect(footBar(el).hasAttribute("layout")).toBe(false);
+    expect(getComputedStyle(root(el).querySelector("[data-guest-total]")!).position).toBe("static");
+    const [leaveTip, noTip] = footButtons(el);
+    expect(noTip!.top).toBeGreaterThanOrEqual(leaveTip!.bottom);
+    await toTipStep(el);
+    expect(root(el).querySelector("#guest-bill-heading")!.closest("header")).not.toBeNull();
+    const [five, ten] = [...root(el).querySelectorAll("[data-guest-tip]")].map((tile) =>
+      tile.getBoundingClientRect(),
+    );
+    expect(ten!.top).toBeGreaterThanOrEqual(five!.bottom);
   });
 });
