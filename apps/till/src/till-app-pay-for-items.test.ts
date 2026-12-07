@@ -2955,12 +2955,13 @@ describe("till-app: Pay for items by card reader, after no answer, and at the Co
       await expect.poll(() => location.pathname).toBe("/pos/tabs/floor");
     });
 
-    it("Back from Give back's Counter payments list keeps the order until the excess is refunded", async () => {
+    it("Back from the Counter refund keeps the order until the day-close excess is refunded", async () => {
       const held = { ...heldWo1, total: "90.00", outstanding: "-5.00", hasPayments: true };
       const balance = balanceOf({
         workingOrderId: held.id,
         status: "placed",
         dayClosed: true,
+        saleId: "day-close-sale",
         total: held.total,
         received: "95.00",
         outstanding: held.outstanding,
@@ -2970,7 +2971,7 @@ describe("till-app: Pay for items by card reader, after no answer, and at the Co
           paymentOf({
             id: "pay-2",
             applied: "50.00",
-            tendered: "50.00",
+            tendered: null,
             method: "card",
             entry: "reader",
           }),
@@ -2992,22 +2993,30 @@ describe("till-app: Pay for items by card reader, after no answer, and at the Co
       );
       const orderPath = location.pathname;
       const giveBack = counter(el).shadowRoot!.querySelector("[data-give-back]")!;
-      const action = '[data-payment-refund="pay-2"]';
+      const card = () =>
+        billRefundWindow(el)?.shadowRoot!.querySelector('[data-refund-payment-choice="pay-2"]') ??
+        null;
       await userEvent.click(giveBack);
-      await expect.poll(() => inDialog(el, action)).not.toBeNull();
-      expect(location.pathname).toBe(`${orderPath}/payment/payments`);
+      await expect.poll(card).not.toBeNull();
+      expect(location.pathname).toBe(`${orderPath}/payment/refund`);
       history.back();
-      await expect.poll(() => dialog(el)).toBeNull();
+      await expect.poll(() => billRefundWindow(el)).toBeNull();
       expect(location.pathname).toBe(orderPath);
       expect(counter(el).store.id).toBe("wo-1");
 
       await userEvent.click(giveBack);
-      await expect.poll(() => inDialog(el, action)).not.toBeNull();
-      await userEvent.click(inDialog(el, action)!);
-      await expect.poll(() => billRefundWindow(el)).not.toBeNull();
+      await expect.poll(card).not.toBeNull();
+      await userEvent.click(card()!);
+      await expect.poll(() => billRefundWindow(el)?.payment.id).toBe("pay-2");
       giveBackExcess(el);
       await expect.poll(() => counter(el).store.id).not.toBe("wo-1");
-      await expect.poll(() => dialog(el)).toBeNull();
+      await expect.poll(() => billRefundWindow(el)).toBeNull();
+      expect(api.refundBillPayment).toHaveBeenCalledWith(
+        "wo-1",
+        "pay-2",
+        expect.objectContaining({ appliedAmount: "5.00" }),
+        expect.anything(),
+      );
       history.back();
       await expect.poll(() => location.pathname).toBe("/pos/tabs/floor");
       expect(dialog(el)).toBeNull();
