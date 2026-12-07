@@ -334,7 +334,7 @@ export function createSetupApp(deps: SetupDeps): Hono {
       serverUrl: origin,
       name: rawName === "" ? deps.defaultName : rawName,
     });
-    if (!configured) return c.text(words.setupChanged, 409);
+    if (!configured) return c.text(words.alreadyJoined, 409);
     return c.redirect("/", 303);
   });
 
@@ -351,7 +351,7 @@ export function createSetupApp(deps: SetupDeps): Hono {
       return c.text(words.resetUnavailable, 409);
     }
     if (!(await deps.beginNetworkReset())) {
-      return c.text(words.setupChanged, 409);
+      return c.text(words.resetUnavailable, 409);
     }
     return c.redirect("/", 303);
   });
@@ -364,7 +364,7 @@ export function createSetupApp(deps: SetupDeps): Hono {
       return c.text(words.noReset, 409);
     }
     if (!(await deps.cancelNetworkReset())) {
-      return c.text(words.setupChanged, 409);
+      return c.text(words.noReset, 409);
     }
     return c.redirect("/", 303);
   });

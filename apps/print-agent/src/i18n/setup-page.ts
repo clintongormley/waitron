@@ -35,7 +35,6 @@ export interface SetupPageWords {
   networkRefused: string;
   alreadyJoined: string;
   addressReadOnly: string;
-  setupChanged: string;
   resetUnavailable: string;
   noReset: string;
 }
@@ -83,7 +82,6 @@ export const setupPageWords: Record<SetupPageWords["lang"], SetupPageWords> = {
       "This setup page is not available on the network while the print agent is connected.",
     alreadyJoined: "The print agent is already joined.",
     addressReadOnly: "The box address is fixed by this agent's container.",
-    setupChanged: "The print agent setup state changed.",
     resetUnavailable: "A network reset is not available now.",
     noReset: "There is no network reset to cancel.",
   },
@@ -132,7 +130,6 @@ export const setupPageWords: Record<SetupPageWords["lang"], SetupPageWords> = {
       "Esta página de configuración no está disponible en la red mientras el agente de impresión está conectado.",
     alreadyJoined: "El agente de impresión ya está vinculado.",
     addressReadOnly: "La dirección del servidor está fijada en el contenedor de este agente.",
-    setupChanged: "El estado de la configuración del agente ha cambiado.",
     resetUnavailable: "Ahora no se puede restablecer la conexión de red.",
     noReset: "No hay ningún restablecimiento de red pendiente que cancelar.",
   },

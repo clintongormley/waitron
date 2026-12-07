@@ -542,7 +542,7 @@ describe("createSetupApp — mutations", () => {
     const app = createSetupApp(deps({ configure }));
     const response = await request(app, "/setup", setupRequest, "192.168.20.5");
     expect(response.status).toBe(409);
-    expect(await response.text()).toBe("The print agent setup state changed.");
+    expect(await response.text()).toBe("The print agent is already joined.");
     expect(configure).toHaveBeenCalledOnce();
   });
 
@@ -617,7 +617,7 @@ describe("createSetupApp — mutations", () => {
     );
     const response = await request(stale, "/network/reset", { method: "POST" }, "192.168.20.5");
     expect(response.status).toBe(409);
-    expect(await response.text()).toBe("The print agent setup state changed.");
+    expect(await response.text()).toBe("A network reset is not available now.");
   });
 
   it("refuses reset on the venue's spare, which the page does not offer", async () => {
@@ -680,7 +680,7 @@ describe("createSetupApp — mutations", () => {
       "192.168.20.5",
     );
     expect(response.status).toBe(409);
-    expect(await response.text()).toBe("The print agent setup state changed.");
+    expect(await response.text()).toBe("There is no network reset to cancel.");
   });
 });
 

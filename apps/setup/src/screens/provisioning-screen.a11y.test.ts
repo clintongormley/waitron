@@ -18,7 +18,7 @@ describe.each(["light", "dark"] as const)("setup-provisioning-screen a11y (%s th
   it("has no violations in the retryable error state", async () => {
     const { host } = await mountWidget<SetupProvisioningScreen>(
       "setup-provisioning-screen",
-      { message: "Provisioning failed. You can try again.", canRetry: true },
+      { message: "Setup did not finish.", canRetry: true },
       theme,
     );
     await expectNoA11yViolations(host);
