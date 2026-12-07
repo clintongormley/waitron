@@ -1444,7 +1444,8 @@ describe("Undo after removing an unsent dish from the Counter's basket", () => {
     await pageAt(width, height);
     const store = new WorkingOrderStore();
     store.addProduct(coffee, "1");
-    const { el } = await mount({ store });
+    const { el, host } = await mount({ store });
+    host.style.height = "100%";
     expect(el.wide).toBe(width >= 800);
     const basket = el.shadowRoot!.querySelector("till-basket")!;
     await basket.updateComplete;
@@ -1467,6 +1468,13 @@ describe("Undo after removing an unsent dish from the Counter's basket", () => {
     const offer = cell.querySelector<HTMLElement>("[data-undo-bar]");
     expect(offer?.getAttribute("message")).toBe("Café removed");
     expect(offer).toBeVisible();
+    const bar = offer!.getBoundingClientRect();
+    const foot = cell.getBoundingClientRect().bottom;
+    expect(bar.bottom).toBeLessThanOrEqual(foot);
+    expect(bar.bottom).toBeGreaterThan(foot - 24);
+    expect(
+      el.shadowRoot!.querySelector(".payment-cell")!.getBoundingClientRect().top,
+    ).toBeGreaterThanOrEqual(foot);
     await vi.waitFor(() => expect(el.shadowRoot!.activeElement?.id).toBe("counter-title"));
     await userEvent.click(offer!.querySelector<HTMLButtonElement>("[data-undo]")!);
     await el.updateComplete;

@@ -129,11 +129,18 @@ export const counterScreenStyles = [
       grid-column: 2;
       grid-row: 3;
     }
+    .basket-cell:has(> .undo-bar) {
+      display: flex;
+      flex-direction: column;
+    }
+    .basket-cell:has(> .undo-bar) > * {
+      flex-shrink: 0;
+    }
     .basket-cell > .undo-bar {
       position: sticky;
       bottom: 0;
       z-index: 1;
-      margin: 0 var(--wt-space-3) calc(var(--wt-space-2) + var(--wt-space-1) / 2);
+      margin: auto var(--wt-space-3) calc(var(--wt-space-2) + var(--wt-space-1) / 2);
     }
     .basket-cell > .bill-order-totals {
       padding-inline: var(--wt-space-3);
