@@ -129,10 +129,6 @@ test("announces why Delete is disabled until the choice is complete", async () =
 test("can promote the blocked action while keeping initial focus on the safe choice", async () => {
   const el = await openDialog({ impact: refusedImpact() });
   el.closeOnly = true;
-  el.copy = { ...copy, cancel: "Keep it", blockedSecondary: "Open these devices" };
-  await settle(el);
-  expect(button(el, "secondary").variant).toBe("secondary");
-
   el.copy = { ...copy, cancel: "Keep it", blockedPrimary: "Open these devices" };
   await settle(el);
   expect(button(el, "secondary").variant).toBe("primary");
@@ -432,9 +428,9 @@ test("the optional secondary action emits once across the shadow boundary and le
   expect(el.open).toBe(true);
 });
 
-test("a blocked delete can offer a secondary action alongside Close", async () => {
+test("a blocked delete can offer an action alongside Close", async () => {
   const el = await openDialog({ impact: refusedImpact() });
-  el.copy = { ...copy, cancel: "Close", blockedSecondary: "Add a replacement" };
+  el.copy = { ...copy, cancel: "Close", blockedPrimary: "Add a replacement" };
   el.closeOnly = true;
   await settle(el);
 
@@ -1062,4 +1058,32 @@ test("focus on Delete moves to Cancel when the impact becomes refused", async ()
   await settle(el);
   expect(button(el, "confirm")).toBeNull();
   await vi.waitFor(() => expect(deepActiveElement()).toBe(inner(el, "cancel")));
+});
+
+test("focus on Delete moves to Cancel when a refusal arrives as the request ends", async () => {
+  const el = await openDialog({ impact: readyImpact() });
+  inner(el, "confirm").focus();
+  expect(deepActiveElement()).toBe(inner(el, "confirm"));
+  el.submitting = true;
+  await settle(el);
+
+  el.impact = refusedImpact();
+  el.submitting = false;
+  await settle(el);
+  expect(inner(el, "confirm").disabled).toBe(true);
+  await vi.waitFor(() => expect(deepActiveElement()).toBe(inner(el, "cancel")));
+});
+
+test("a failed request that leaves Delete ready does not move focus to Cancel", async () => {
+  const el = await openDialog({ impact: readyImpact() });
+  inner(el, "confirm").focus();
+  el.submitting = true;
+  await settle(el);
+
+  el.actionError = "The printer could not be deleted.";
+  el.submitting = false;
+  await settle(el);
+  await new Promise((resolve) => setTimeout(resolve, 50));
+  expect(inner(el, "confirm").disabled).toBe(false);
+  expect(deepActiveElement()).toBe(inner(el, "confirm"));
 });

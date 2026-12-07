@@ -2375,6 +2375,33 @@ describe("deleting a reason", () => {
     },
   );
 
+  it("hands keyboard focus to Cancel when the server refuses a Delete pressed with Enter", async () => {
+    let refuse!: (reason: unknown) => void;
+    const api = fakeApi({
+      deleteReason: vi.fn(() => new Promise<void>((_, reject) => (refuse = reject))),
+    });
+    const el = await mount(api);
+    await press(el, "delete-e");
+    await confirm(el).updateComplete;
+    const deleteButton = confirm(el).shadowRoot!.querySelector("button")!;
+    deleteButton.focus();
+    await userEvent.keyboard("{Enter}");
+    await vi.waitFor(() => expect(dialog(el)!.submitting).toBe(true));
+
+    refuse({ code: "adjustment_reason.void_required", params: { withNote: false } });
+    await settle(el);
+    expect(dialog(el)!.submitting).toBe(false);
+    expect(deleteButton.disabled).toBe(true);
+    const cancelButton = inDialog(el, '[data-test="delete-cancel"]').shadowRoot!.querySelector(
+      "button",
+    );
+    await vi.waitFor(() => {
+      let focused = document.activeElement;
+      while (focused?.shadowRoot?.activeElement) focused = focused.shadowRoot.activeElement;
+      expect(focused).toBe(cancelButton);
+    });
+  });
+
   it("keeps a question whose Delete is on its way when a fresh read finds the reason gone", async () => {
     const liveData = new LiveData();
     let finish!: () => void;

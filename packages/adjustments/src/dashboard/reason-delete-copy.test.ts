@@ -70,8 +70,7 @@ it.each([
     const copy = reasonDeleteCopy("Other", true);
     expect([copy.heading, copy.cancel, copy.secondary]).toEqual([heading, cancel, add]);
     expect(copy.nameInHeading).toBe(true);
-    expect([copy.blockedSecondary, copy.blockedPrimary, copy.note, copy.irreversible]).toEqual([
-      undefined,
+    expect([copy.blockedPrimary, copy.note, copy.irreversible]).toEqual([
       undefined,
       undefined,
       undefined,
