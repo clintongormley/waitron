@@ -61,6 +61,8 @@ export const dashboardPath: UrlPathConfig = {
       "price-filter": "filter",
       "edit-section": "edit-section",
       "edit-placement": "edit-placement",
+      "edit-product": "edit-product",
+      "product-field": "product-field",
     },
     "set-menus": { setMenu: "menu", view: "view" },
     extras: { list: "list" },

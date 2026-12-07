@@ -380,7 +380,10 @@ place that refuses it does not undo the save. The window names the places that f
 them ticked so you can try again. A menu's sections themselves are built under **Products and menus →
 Menus**.
 
-In **Structure**, open a product’s row menu and choose **Edit product**. Choose its photo where shown to go straight to the image control. **Save** updates the product and returns you to its row in the menu.
+In **Structure**, open a product’s row menu and choose **Edit product**. Choose its photo where
+shown to go straight to the image control. Once you save the product’s place in **Structure**,
+open either link in a new tab to see the editor over the same menu. In the current tab, Back
+closes the editor. **Save** updates the product and returns you to its row in the menu.
 
 In **Structure**, open the menu or section’s row actions to add dishes or sections. Drag a row
 by its handle to move it. To move or remove several at once, choose **Select** and tick their

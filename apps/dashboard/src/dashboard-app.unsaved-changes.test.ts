@@ -1675,74 +1675,78 @@ it("asks about an edited placement on Back while keeping the staged Structure ch
 });
 
 describe("a Structure tab product row's Edit product link under the app's link router", () => {
-  it.each(["allowed", "denied", "retry"] as const)(
-    "opens Edit product in the right place for %s",
-    async (mode) => {
-      const allowed = mode !== "denied";
-      const productApi = menuProductApi();
-      let settingsReady = mode !== "retry";
-      const { app } = await mount({
-        ...productApi,
-        getMenuSettings: async () => {
-          if (!settingsReady) throw { code: "connection.failed" };
-          return productApi.getMenuSettings!();
-        },
-        getMe: async () => ({
-          personId: "p1",
-          displayName: "Ada",
-          email: "ada@example.com",
-          roleIds: ["manager"],
-          locale: "en-GB",
-          venueLocale: "en-GB",
-          sessionDefault: "en-GB",
-          venueName: "Venue",
-          permissions: ["menu.manage", ...(allowed ? ["venue.view", "product.manage"] : [])],
-          modules: [],
-        }),
-      });
-      const address = "/menus/menu/menu-one/view/structure";
-      const guard = navigationGuardFor(window)!;
-      const menus = () => app.shadowRoot!.querySelector("dashboard-menus-screen")?.shadowRoot;
-      const editor = () => menus()?.querySelector<ProductEditor>("dashboard-product-editor");
-      await guard.write("/menus");
-      if (mode === "allowed") {
-        await userEvent.click(page.getByRole("button", { name: "Actions: Lunch" }));
-        await userEvent.click(page.getByRole("button", { name: "Rename…" }));
-        const rename = () => menus()?.querySelector("dashboard-section-details-form")?.open;
-        await expect.poll(rename).toBe(true);
-        await userEvent.keyboard("{Escape}");
-        await expect.poll(rename).toBe(false);
-      }
-      await guard.write(address);
+  it("closes on Back and asks about only the edited product while keeping staged Structure work", async () => {
+    const fixture = menuProductApi();
+    const m = await mount({
+      ...fixture,
+      listLibraryProducts: async () => [
+        menuProduct,
+        { ...menuProduct, id: "p-salad", name: "Salad" },
+      ],
+      getMe: async () => ({
+        personId: "p1",
+        displayName: "Ada",
+        email: "ada@example.com",
+        roleIds: ["manager"],
+        locale: "en-GB",
+        venueLocale: "en-GB",
+        sessionDefault: "en-GB",
+        venueName: "Venue",
+        permissions: ["menu.manage", "venue.view", "product.manage"],
+        modules: [],
+      }),
+      getMenuStructure: async (id) => {
+        const structure = await fixture.getMenuStructure!(id);
+        return {
+          ...structure,
+          nodes: [
+            ...structure.nodes,
+            {
+              memberId: "m-salad",
+              ref: { kind: "product", productId: "p-salad" },
+            },
+          ],
+        };
+      },
+    });
+    const address = "/menus/menu/menu-one/view/structure";
+    const productAddress = `${address}/edit-product/p-burger`;
+    await navigationGuardFor(window)!.write(address);
+    const root = m.app.shadowRoot!.querySelector("dashboard-menus-screen")!.shadowRoot!;
+    const editor = () => root.querySelector<ProductEditor>("dashboard-product-editor")!;
+    const salad = page.getByRole("button", { name: "Actions: Salad" });
+    await userEvent.click(salad);
+    await userEvent.click(page.getByRole("button", { name: "Remove", exact: true }));
+    const open = async () => {
       await userEvent.click(page.getByRole("button", { name: "Actions: Burger" }));
-      const link = page.getByRole("link", { name: "Edit product" });
-      expect(location.pathname).toBe(address);
-      if (mode === "retry") {
-        await userEvent.click(link);
-        expect(location.pathname).toBe(address);
-        expect(productApi.getProductEditor).not.toHaveBeenCalled();
-        settingsReady = true;
-        await userEvent.click(page.getByRole("button", { name: "Try again" }));
-        await expect.poll(() => menus()?.querySelector('[data-test="load-error"]')).toBeNull();
-        await userEvent.click(page.getByRole("button", { name: "Actions: Burger" }));
-      }
-      const push = vi.spyOn(history, "pushState");
-      const replace = vi.spyOn(history, "replaceState");
-      await userEvent.click(link);
-      if (allowed) {
-        expect(location.pathname).toBe(address);
-        expect(push).not.toHaveBeenCalled();
-        expect(replace).not.toHaveBeenCalled();
-        await expect.poll(() => editor()?.open).toBe(true);
-        history.back();
-        await expect.poll(() => location.pathname).toBe("/menus");
-        await expect.poll(editor).toBeNull();
-      } else {
-        expect(location.pathname).toBe("/menus");
-        expect(productApi.getProductEditor).not.toHaveBeenCalled();
-      }
-    },
-  );
+      await userEvent.click(page.getByRole("link", { name: "Edit product" }));
+      await expect.poll(() => location.pathname).toBe(productAddress);
+      await expect.poll(() => editor().open).toBe(true);
+    };
+    await open();
+    history.back();
+    await expect.poll(() => location.pathname).toBe(address);
+    await expect.poll(() => editor().open).toBe(false);
+    expect(m.question.open).toBe(false);
+    await open();
+    const field = editor().shadowRoot!.querySelector<WtInput>('wt-input[name="name"]')!;
+    await userEvent.fill(field.shadowRoot!.querySelector("input")!, "Edited Burger");
+    history.back();
+    await expect.poll(() => m.question.open).toBe(true);
+    await choose(m, "keep");
+    await expect.poll(() => location.pathname).toBe(productAddress);
+    expect(editor().currentValue.name).toBe("Edited Burger");
+    history.back();
+    await expect.poll(() => m.question.open).toBe(true);
+    await choose(m, "discard");
+    await expect.poll(() => location.pathname).toBe(address);
+    await expect.poll(() => editor().open).toBe(false);
+    expect(salad.elements()).toHaveLength(0);
+    expect(
+      root.querySelector<HTMLElementTagNameMap["wt-button"]>('[data-test="structure-save"]')!
+        .disabled,
+    ).toBe(false);
+  });
 
   it("is routed in the app to that product's editor", async () => {
     const m = await mount({

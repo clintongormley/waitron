@@ -78,12 +78,12 @@ function refKey({ ref }: MenuStructureNode): string {
   }
 }
 
-function placedProducts(nodes: readonly MenuStructureNode[]): Set<string> {
+function placedProducts(nodes: readonly MenuStructureNode[], ownedOnly = false): Set<string> {
   const ids = new Set<string>();
   function walk(rows: readonly MenuStructureNode[]): void {
     for (const node of rows) {
       if (node.ref.kind === "product") ids.add(node.ref.productId);
-      if (node.children) walk(node.children);
+      if (node.children && (!ownedOnly || !node.includedMenuId)) walk(node.children);
     }
   }
   walk(nodes);
@@ -139,6 +139,10 @@ export class MenuStructureDraft {
 
   hasSavedPlacement(id: string): boolean {
     return findIncludePlacement(this.#saved, id) !== undefined;
+  }
+
+  savedProductIds(ownedOnly = false): ReadonlySet<string> {
+    return placedProducts(this.#saved?.nodes ?? [], ownedOnly);
   }
 
   includePlacement(id: string): IncludePlacement | undefined {

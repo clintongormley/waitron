@@ -5277,8 +5277,10 @@ somebody actually changes most days get lost in it. Fold the optional detail awa
 frequently-edited fields always visible and put the rest inside a `wt-disclosure`.
 
 In Menu Structure, **Edit product** opens the same editor used in Products. The photo opens it at
-the image control. Save updates the product immediately. Closing the editor returns focus to the
-Structure row’s actions or photo.
+the image control. When the menu already holds the product, both links open the editor over
+that menu in a new tab. A product staged for the first time opens over Products in a new tab.
+Back closes the product editor and keeps staged Structure work. Save updates the product
+immediately. Closing the editor returns focus to the Structure row’s actions or photo.
 
 The product editor (`apps/dashboard/src/widgets/product-editor.ts`) is three cards (see "Lay out a
 long form in a dialog as cards" below):

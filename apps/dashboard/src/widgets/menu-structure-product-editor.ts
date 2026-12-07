@@ -1,10 +1,15 @@
-import { nothing, type LitElement } from "lit";
+import { nothing, type LitElement, type PropertyValues } from "lit";
 import type { CategorySummary } from "../api/catalog-api.js";
 import type { DashboardApi, Product, ProductEditorValue } from "../api/client.js";
-import type { MenuSettingsAnswer } from "../api/menu-api.js";
+import type { MenuSettingsAnswer, MenuStructureNode } from "../api/menu-api.js";
 import type { ContentLanguages } from "@waitron/shared";
 import { codeMessage, codeOf } from "../i18n/codes.js";
-import { ProductEditorDialog, type ProductEditorChoices } from "./product-editor-dialog.js";
+import type { MenuStructureAddress } from "../screens/menu-section-address.js";
+import {
+  knowsEditorProduct,
+  ProductEditorDialog,
+  type ProductEditorChoices,
+} from "./product-editor-dialog.js";
 
 export interface StructureProductEdit {
   productId: string;
@@ -12,10 +17,25 @@ export interface StructureProductEdit {
   field?: "image";
 }
 
+export function structureEditorInputsChanged(changed: PropertyValues): boolean {
+  return [
+    "structure",
+    "view",
+    "products",
+    "canEditProducts",
+    "menuSettings",
+    "contentLanguages",
+    "loading",
+    "loadError",
+    "structureError",
+  ].some((key) => changed.has(key));
+}
+
 type Lookups = Pick<ProductEditorChoices, "units" | "courses" | "extraLists" | "optionLists">;
 
 interface Effects {
   api(): DashboardApi;
+  address?(): MenuStructureAddress;
   canExport?(): boolean;
   canReadCourses?(): boolean;
   products(): Product[];
@@ -40,9 +60,10 @@ export class MenuStructureProductEditor {
   #newChoices?: { categories: CategorySummary[]; menuSettings: MenuSettingsAnswer };
   #target: StructureProductEdit | null = null;
   #returning = false;
+  #linked: MenuStructureAddress["product"] = null;
 
   constructor(
-    host: LitElement,
+    private readonly host: LitElement,
     private readonly effects: Effects,
   ) {
     this.#dialog = new ProductEditorDialog(host, {
@@ -52,14 +73,20 @@ export class MenuStructureProductEditor {
       choices: () => this.#choices(),
       clearError: () => effects.showError(null),
       readError: (error) => effects.showError(codeMessage(codeOf(error))),
+      unavailableFromAddress: (code) => effects.showError(codeMessage(code)),
       draftParent: effects.draftParent,
-      opened: () => {
-        if (this.#target)
-          effects.returnFocusTo?.(this.#target.path, this.#target.field === "image");
+      opened: (id, field) => {
+        this.#focusTarget();
+        const address = effects.address?.();
+        if (!address) return;
+        const initialField = field === "image" ? field : undefined;
+        this.#linked = { id, field: initialField };
+        void address.openProduct(id, initialField);
       },
       closed: (alreadyClosed) => {
         this.#target = null;
         this.#returning = true;
+        effects.address?.().closeProduct();
         if (alreadyClosed) this.#afterClose();
       },
       afterClose: () => this.#afterClose(),
@@ -126,15 +153,63 @@ export class MenuStructureProductEditor {
     this.#dialog.openNew(null);
   }
 
-  open(target: StructureProductEdit): void {
+  #focusTarget(): void {
+    if (this.#target)
+      this.effects.returnFocusTo?.(this.#target.path, this.#target.field === "image");
+  }
+
+  open(target: StructureProductEdit, fromAddress = false): void {
     this.#target = target;
     this.#returning = false;
-    void this.#dialog.openExisting(target.productId, target.field, {
-      prepare: async (current) => {
-        const lookups = await this.#readLookups();
-        if (current()) this.#lookup = lookups;
-      },
-    });
+    const linked = this.#linked;
+    void this.#dialog
+      .openExisting(target.productId, target.field, {
+        fromAddress,
+        prepare: async (current) => {
+          const lookups = await this.#readLookups();
+          if (current()) this.#lookup = lookups;
+        },
+      })
+      .then(() => {
+        if (!fromAddress || this.#linked !== linked || this.#target !== target) return;
+        if (this.#dialog.open) this.#focusTarget();
+        else this.effects.address?.().clearMissing();
+      });
+  }
+
+  restore(nodes: MenuStructureNode[] | null, allowed: boolean): void {
+    const address = this.effects.address?.();
+    const next = address?.product ?? null;
+    if (next?.id === this.#linked?.id && next?.field === this.#linked?.field) return;
+    if (next === null) {
+      this.#linked = null;
+      if (this.#dialog.open || this.#dialog.reading) {
+        this.#target = null;
+        this.#returning = true;
+        this.#dialog.close();
+        this.host.requestUpdate();
+      }
+      return;
+    }
+    if (nodes === null) return;
+    const products = this.effects.products();
+    const parent = products.find(
+      (product) => product.id === next.id || product.variants.some(({ id }) => id === next.id),
+    );
+    const path = parent && productPath(nodes, parent.id, next.field === "image");
+    const known = knowsEditorProduct(products, next.id);
+    if (!allowed || !known || !path) {
+      const code = !allowed
+        ? "authorization.not_permitted"
+        : known
+          ? "menu_item.not_found"
+          : "product.not_found";
+      this.effects.showError(codeMessage(code));
+      address?.clearMissing();
+      return;
+    }
+    this.#linked = next;
+    this.open({ productId: next.id, path, field: next.field }, true);
   }
 
   get saving(): boolean {
@@ -145,10 +220,14 @@ export class MenuStructureProductEditor {
     if (this.#dialog.reading) this.close();
   }
 
-  close(): void {
+  close(clearAddress = true): void {
     this.#target = null;
     this.#returning = false;
     if (this.#dialog.active) this.#dialog.close();
+    const address = this.effects.address?.();
+    if (clearAddress && this.#linked && address?.product?.id === this.#linked.id)
+      address.clearMissing();
+    this.#linked = null;
   }
 
   #afterClose(): void {
@@ -159,5 +238,18 @@ export class MenuStructureProductEditor {
 
   render(active: boolean) {
     return active ? this.#dialog.render(this.#choices()) : nothing;
+  }
+}
+
+function productPath(
+  nodes: readonly MenuStructureNode[],
+  product: string,
+  ownedOnly: boolean,
+): string[] | undefined {
+  for (const node of nodes) {
+    if (ownedOnly && node.includedMenuId) continue;
+    if (node.ref.kind === "product" && node.ref.productId === product) return [node.memberId];
+    const child = node.children && productPath(node.children, product, ownedOnly);
+    if (child) return [node.memberId, ...child];
   }
 }

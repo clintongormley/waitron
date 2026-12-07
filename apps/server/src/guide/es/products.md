@@ -409,7 +409,11 @@ entonces el producto ya está guardado, así que un sitio que lo rechaza no desh
 ventana nombra los sitios que fallaron y los deja marcados para que puedas volver a intentarlo. Las
 secciones de una carta se crean en **Productos y cartas → Cartas**.
 
-En **Estructura**, abre las acciones de un producto y elige **Editar producto**. Si ves su foto, púlsala para ir directamente al control de imagen. **Guardar** actualiza el producto y te devuelve a su fila en la carta.
+En **Estructura**, abre las acciones de un producto y elige **Editar producto**. Si ves su foto,
+púlsala para ir directamente al control de imagen. Una vez guardada la posición del producto en
+**Estructura**, abre cualquiera de los dos enlaces en otra pestaña para ver el editor sobre la
+misma carta. En la pestaña actual, Atrás cierra el editor. **Guardar** actualiza el producto y te
+devuelve a su fila en la carta.
 
 En **Estructura**, abre las acciones de la carta o de una sección para añadir platos o secciones.
 Arrastra una fila por su control para moverla. Para mover o quitar varias filas a la vez, elige
