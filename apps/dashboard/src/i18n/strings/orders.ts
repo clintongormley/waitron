@@ -189,7 +189,7 @@ export const catalanOrders = {
   "invoice_customer.col.total": "Total",
   "invoice_customer.preparing": "S’està preparant una còpia de les dades del client…",
   "invoice_customer.not_permitted":
-    "Aquest compte ja no té permís per cercar ni descarregar les dades del client.",
+    "Aquest compte ja no té permís per cercar ni descarregar les dades del client. L’inici de sessió com a administrador tanca la sessió actual.",
   "invoice_customer.vanished":
     "El servidor ha mostrat aquestes factures fa un moment i ara no en troba cap. És un error de Waitron.",
   "invoice_customer.read_only":
@@ -241,7 +241,7 @@ export const valencianOrders = {
   "invoice_customer.count_one": "1 factura completa porta este identificador.",
   "invoice_customer.col.name": "Nom en la factura",
   "invoice_customer.not_permitted":
-    "Este compte ja no té permís per a buscar ni descarregar les dades del client.",
+    "Este compte ja no té permís per a buscar ni descarregar les dades del client. L’inici de sessió com a administrador tanca la sessió actual.",
   "invoice_customer.vanished":
     "El servidor ha mostrat estes factures fa un moment i ara no en troba cap. És un error de Waitron.",
   "invoice_customer.read_only":
