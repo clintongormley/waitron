@@ -1986,7 +1986,7 @@ export class SetupApp extends LitElement {
         void this.#focusAfterUpdate("start-again-refused");
       } else {
         this.firstWipeError = stop
-          ? this.#describeStopReadError(error)
+          ? this.#describeStopError(error, "read")
           : this.#describeRepairError(error);
       }
     } finally {
@@ -2073,22 +2073,22 @@ export class SetupApp extends LitElement {
       } else if (refusal !== undefined) {
         this.firstStartAgainRefused = refusal;
         void this.#focusAfterUpdate("start-again-refused");
-      } else this.firstWipeError = this.#describeStopError(error);
+      } else this.firstWipeError = this.#describeStopError(error, "stop");
     } finally {
       if (current()) this.firstOwnerBusy = false;
     }
   }
-  #describeStopError(error: unknown): Message {
-    const strings = () => initialOwnerWords(currentLocale());
-    if (stopNotAccepted((error as { code?: unknown } | null)?.code))
-      return () => strings().stopNotAccepted;
+  #describeStopError(error: unknown, stage: "read" | "stop"): Message {
+    const reply = error as Partial<ApiError> | null | undefined;
+    if (stage === "stop" && stopNotAccepted(reply?.code))
+      return () => initialOwnerWords(currentLocale()).stopNotAccepted;
     const key = repairErrorKey(error);
-    return key ? say(key) : () => strings().stopUnanswered;
-  }
-  /** On the stop path the only request before the confirmation is the read, so no stop was sent. */
-  #describeStopReadError(error: unknown): Message {
-    const key = repairErrorKey(error);
-    return key ? say(key) : () => initialOwnerWords(currentLocale()).stopReadUnanswered;
+    if (typeof key === "string") return say(key);
+    if (reply?.unreadableReply || error instanceof TypeError || error instanceof SyntaxError) {
+      const message = stage === "read" ? "stopReadUnanswered" : "stopUnanswered";
+      return () => initialOwnerWords(currentLocale())[message];
+    }
+    return say("shell.provision.failed");
   }
   #cancelWipe(): void {
     if (this.firstOwnerBusy) return;

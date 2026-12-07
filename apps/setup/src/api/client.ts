@@ -341,6 +341,7 @@ export interface ApiError {
    * it to tell a box that answered from one it could not reach.
    */
   status?: number;
+  unreadableReply?: true;
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -363,6 +364,7 @@ async function apiError(res: Response): Promise<ApiError> {
     code: typeof code === "string" ? code : "server.internal",
     params: isRecord(params) ? params : undefined,
     status: res.status,
+    ...(parsed === undefined ? { unreadableReply: true } : {}),
   };
 }
 

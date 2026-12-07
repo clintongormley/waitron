@@ -1682,42 +1682,73 @@ it.each(["setup.owner_required", "setup.connection_insecure"])(
   },
 );
 
-it("a page left open while the box restarted, whose stop the box no longer serves, says the box may have restarted and names no activation", async () => {
-  const t = initialOwnerStrings.en;
-  const { app } = await mount({
-    resolution: false,
-    intercept(path) {
-      if (path.endsWith("/resolution/stop")) return new Response("Not Found", { status: 404 });
+const stopReplyFailures = [
+  [
+    "no reply",
+    () => {
+      throw new TypeError("Failed to fetch");
     },
-  });
-  await click(app, "start-again");
-  await expect.poll(() => q(app, "confirm-stop")).not.toBeNull();
-  await click(app, "confirm-stop");
-  await expect.poll(() => formErrors(app).filter(Boolean)).toEqual([t.stopUnanswered]);
-  expect(app.shadowRoot!.textContent).not.toContain("activation");
-});
+    true,
+  ],
+  ["an unreadable reply", () => new Response("Not Found", { status: 404 }), true],
+  ["an unknown failure", () => refusal("server.internal", 500), false],
+] as const;
 
-it("a failed read of the setup on pressing Start again, on the ordinary server, says nothing was stopped and sends no stop", async () => {
-  const t = initialOwnerStrings.en;
-  let reads = 0;
-  const { app, requests } = await mount({
-    resolution: false,
-    intercept(path) {
-      if (path.endsWith("/first-setup/resolution") && ++reads > 1)
-        return new Response("Not Found", { status: 404 });
-    },
-  });
-  await expect.poll(() => q<WtButton>(app, "start-again")?.disabled).toBe(false);
-  await click(app, "start-again");
-  await expect.poll(() => formErrors(app).filter(Boolean)).toEqual([t.stopReadUnanswered]);
-  expect(reads).toBe(2);
-  expect(q(app, "confirm-stop")).toBeNull();
-  expect(stopRequests(requests)).toEqual([]);
-  expect(app.shadowRoot!.textContent).not.toContain(t.stopUnanswered);
-  expect(q<WtButton>(app, "start-again").disabled).toBe(false);
-  expect(q<WtButton>(app, "recover-backup").disabled).toBe(false);
-  expect(q<WtButton>(app, "reconnect-first").disabled).toBe(false);
-});
+it.each(stopReplyFailures)(
+  "a stop request with %s still offers Reconnect",
+  async (_label, reply, unanswered) => {
+    const { app, requests } = await mount({
+      resolution: false,
+      intercept(path) {
+        if (path.endsWith("/resolution/stop")) return reply();
+      },
+    });
+    await click(app, "start-again");
+    await expect.poll(() => q(app, "confirm-stop")).not.toBeNull();
+    await click(app, "confirm-stop");
+    await expect
+      .poll(() => formErrors(app).filter(Boolean))
+      .toEqual([
+        unanswered
+          ? "The box gave no readable reply to the stop request. It is unclear whether setup stopped."
+          : "Request unsuccessful, please try again.",
+      ]);
+    expect(stopRequests(requests)).toHaveLength(1);
+    expect(q(app, "confirm-stop")).toBeNull();
+    expect(q<WtButton>(app, "reconnect-first").disabled).toBe(false);
+    expect(app.shadowRoot!.textContent).not.toContain(initialOwnerStrings.en.stopped);
+    expect(app.shadowRoot!.textContent).not.toContain("activation");
+  },
+);
+
+it.each(stopReplyFailures)(
+  "the read before stopping gets %s and sends no stop",
+  async (_label, reply, unanswered) => {
+    let reads = 0;
+    const { app, requests } = await mount({
+      resolution: false,
+      intercept(path) {
+        if (path.endsWith("/first-setup/resolution") && ++reads > 1) return reply();
+      },
+    });
+    await expect.poll(() => q<WtButton>(app, "start-again")?.disabled).toBe(false);
+    await click(app, "start-again");
+    await expect
+      .poll(() => formErrors(app).filter(Boolean))
+      .toEqual([
+        unanswered
+          ? "The box gave no readable reply when this page checked the setup. No stop was sent."
+          : "Request unsuccessful, please try again.",
+      ]);
+    expect(reads).toBe(2);
+    expect(q(app, "confirm-stop")).toBeNull();
+    expect(stopRequests(requests)).toEqual([]);
+    expect(app.shadowRoot!.textContent).not.toContain(initialOwnerStrings.en.stopUnanswered);
+    expect(q<WtButton>(app, "start-again").disabled).toBe(false);
+    expect(q<WtButton>(app, "recover-backup").disabled).toBe(false);
+    expect(q<WtButton>(app, "reconnect-first").disabled).toBe(false);
+  },
+);
 
 it("a tab holding its key past activation, on the ordinary server, takes the stop path with no owner key sent", async () => {
   saveHeldKey();
@@ -1766,17 +1797,11 @@ it("the stop confirmation says it cannot be undone and ends the setup for whoeve
   expect(es.stopNotAccepted).toBe(
     "El servidor no aceptó detener la configuración desde esta página, así que no cambió nada. Solo la detiene desde su propia página con una conexión segura, así que desde esta página Empezar de nuevo y Recuperar desde una copia se rechazan igual.",
   );
-  expect(en.stopReadUnanswered).toBe(
-    "This page got no answer it could read from the box, so nothing was stopped. Start again and Recover from backup ask the box again; Reconnect reads the setup again and shows where it stands.",
-  );
   expect(es.stopReadUnanswered).toBe(
-    "Esta página no recibió una respuesta que pudiera leer del servidor, así que no se ha detenido nada. Empezar de nuevo y Recuperar desde una copia vuelven a preguntar al servidor; Reconectar vuelve a leer la configuración y muestra en qué punto está.",
-  );
-  expect(en.stopUnanswered).toBe(
-    "This page got no answer it could read from the stop. The box may have restarted: Reconnect reads the setup again and shows where it stands.",
+    "El servidor no dio una respuesta legible al consultar la configuración. No se envió ninguna solicitud para detenerla.",
   );
   expect(es.stopUnanswered).toBe(
-    "Esta página no recibió una respuesta que pudiera leer al detener la configuración. Puede que el servidor se haya reiniciado: Reconectar vuelve a leer la configuración y muestra en qué punto está.",
+    "El servidor no dio una respuesta legible a la solicitud de detener la configuración. No se sabe si se detuvo.",
   );
 });
 

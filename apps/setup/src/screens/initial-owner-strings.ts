@@ -27,9 +27,9 @@ export const initialOwnerStrings = {
     stopNotAccepted:
       "The box did not accept a stop from this page, so nothing changed. It stops a setup only from its own page over a secure connection, so from this page Start again and Recover from backup are refused the same way.",
     stopUnanswered:
-      "This page got no answer it could read from the stop. The box may have restarted: Reconnect reads the setup again and shows where it stands.",
+      "The box gave no readable reply to the stop request. It is unclear whether setup stopped.",
     stopReadUnanswered:
-      "This page got no answer it could read from the box, so nothing was stopped. Start again and Recover from backup ask the box again; Reconnect reads the setup again and shows where it stands.",
+      "The box gave no readable reply when this page checked the setup. No stop was sent.",
     heldLost: "Start again deletes what was entered in the setup that stopped part way.",
     noInvoiceSent: "No invoice was sent to AEAT.",
     recoverDeletes:
@@ -97,9 +97,9 @@ export const initialOwnerStrings = {
     stopNotAccepted:
       "El servidor no aceptó detener la configuración desde esta página, así que no cambió nada. Solo la detiene desde su propia página con una conexión segura, así que desde esta página Empezar de nuevo y Recuperar desde una copia se rechazan igual.",
     stopUnanswered:
-      "Esta página no recibió una respuesta que pudiera leer al detener la configuración. Puede que el servidor se haya reiniciado: Reconectar vuelve a leer la configuración y muestra en qué punto está.",
+      "El servidor no dio una respuesta legible a la solicitud de detener la configuración. No se sabe si se detuvo.",
     stopReadUnanswered:
-      "Esta página no recibió una respuesta que pudiera leer del servidor, así que no se ha detenido nada. Empezar de nuevo y Recuperar desde una copia vuelven a preguntar al servidor; Reconectar vuelve a leer la configuración y muestra en qué punto está.",
+      "El servidor no dio una respuesta legible al consultar la configuración. No se envió ninguna solicitud para detenerla.",
     heldLost:
       "Empezar de nuevo borra lo que se introdujo en la configuración que se detuvo a medias.",
     noInvoiceSent: "No se envió ninguna factura a la AEAT.",
@@ -171,9 +171,9 @@ export const initialOwnerCa: Record<keyof typeof initialOwnerStrings.en, string>
   stopNotAccepted:
     "El servidor no ha permès aturar la configuració des d’aquesta pàgina. No s’ha fet cap canvi. Només es pot aturar des de la pàgina del servidor amb una connexió segura. Les opcions Torna a començar i Recupera una còpia de seguretat tampoc es poden fer servir des d’aquí.",
   stopUnanswered:
-    "La pàgina no ha pogut llegir la resposta a l’ordre d’aturar la configuració. Pot ser que el servidor s’hagi reiniciat. Tria Torna a connectar per consultar-ne l’estat.",
+    "El servidor no ha donat una resposta llegible a la sol·licitud d’aturar la configuració. No se sap si s’ha aturat.",
   stopReadUnanswered:
-    "La pàgina no ha pogut llegir la resposta del servidor i no s’ha aturat res. Torna a començar i Recupera una còpia de seguretat tornaran a consultar el servidor. Tria Torna a connectar per consultar l’estat de la configuració.",
+    "El servidor no ha donat una resposta llegible en consultar la configuració. No s’ha enviat cap sol·licitud per aturar-la.",
   heldLost:
     "L’opció Torna a començar esborra les dades que vas introduir abans que s’aturés la configuració.",
   noInvoiceSent: "No es va enviar cap factura a l’AEAT.",
@@ -232,9 +232,9 @@ export const initialOwnerValencia = {
   stopNotAccepted:
     "El servidor no ha permés parar la configuració des d’esta pàgina. No s’ha fet cap canvi. Només es pot parar des de la pàgina del servidor amb una connexió segura. Les opcions Torna a començar i Recupera una còpia de seguretat tampoc es poden fer servir des d’ací.",
   stopUnanswered:
-    "La pàgina no ha pogut llegir la resposta a l’ordre de parar la configuració. Pot ser que el servidor s’haja reiniciat. Tria Torna a connectar per a consultar-ne l’estat.",
+    "El servidor no ha donat una resposta llegible a la sol·licitud de parar la configuració. No se sap si s’ha parat.",
   stopReadUnanswered:
-    "La pàgina no ha pogut llegir la resposta del servidor i no s’ha parat res. Torna a començar i Recupera una còpia de seguretat tornaran a consultar el servidor. Tria Torna a connectar per a consultar l’estat de la configuració.",
+    "El servidor no ha donat una resposta llegible en consultar la configuració. No s’ha enviat cap sol·licitud per a parar-la.",
   heldLost:
     "L’opció Torna a començar esborra les dades que vas introduir abans que es parara la configuració.",
   recoverDeletes:
