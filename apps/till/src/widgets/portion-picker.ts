@@ -17,7 +17,16 @@ import {
   type Picks,
 } from "../state/portion-selection.js";
 import { trimQuantity } from "./dish-format.js";
+import { dotPartStyles, dotParts } from "./dot-parts.js";
 import { optionAnswers } from "./option-snapshot.js";
+
+/** A dish's name, followed by its mark when it has one. */
+function marked(name: string, mark: string, id: string): TemplateResult | string {
+  return mark === ""
+    ? name
+    : html`<span class="marked">${name}</span
+        ><span class="mark" data-pick-mark=${id}>${mark}</span>`;
+}
 
 /** The picker's ticks: the bill header beside a row of them draws the same box. */
 export const tickStyles = css`
@@ -62,6 +71,7 @@ export class TillPortionPicker extends LitElement {
   static override styles = [
     baseStyles,
     tickStyles,
+    dotPartStyles,
     css`
       :host {
         display: block;
@@ -125,9 +135,13 @@ export class TillPortionPicker extends LitElement {
         flex: 1;
         overflow-wrap: anywhere;
       }
+      /* The gap trails the name rather than leading the mark, so a mark that wraps starts under
+         the name. */
+      .marked {
+        margin-inline-end: var(--wt-space-2);
+      }
       .mark {
         display: inline-block;
-        margin-inline-start: var(--wt-space-2);
         padding-inline: var(--wt-space-2);
         border-radius: var(--wt-radius-full);
         background: var(--wt-color-surface-lifted);
@@ -176,6 +190,8 @@ export class TillPortionPicker extends LitElement {
   @property({ attribute: false }) nameOf: (line: TabLine) => string = (line) => line.name ?? "";
   /** Words to mark a dish with, such as what it is waiting for; empty for none. */
   @property({ attribute: false }) markOf: (line: TabLine) => string = () => "";
+  /** The set menu a dish belongs to, leading its details in quantity mode; empty for none. */
+  @property({ attribute: false }) menuOf: (line: TabLine) => string = () => "";
   @property({ attribute: false }) money: (amount: string) => string = (amount) => amount;
 
   /** The other stepper button, once this press has moved the picks: the pressed one is disabled at
@@ -253,7 +269,7 @@ export class TillPortionPicker extends LitElement {
           @change=${() => this.#emit(this.#toggled(row))}
         />
         <span class="name"
-          >${dish}${mark === "" ? nothing : html`<span class="mark" data-pick-mark=${id}>${mark}</span>`}${extras.map((extra) => html`<span class="extra">${extra}</span>`)}</span
+          >${marked(dish, mark, id)}${extras.map((extra) => html`<span class="extra">${extra}</span>`)}</span
         >
         ${
           row.counted && !stepped
@@ -319,6 +335,7 @@ export class TillPortionPicker extends LitElement {
     const mark = this.markOf(line);
     const reason = this.#reason(row);
     const details = [
+      this.menuOf(line),
       ...optionAnswers(line.optionSnapshots, { reads: "staff" }),
       ...row.extras.map((extra) => this.#what(extra)),
       line.sentAt === null ? "" : t("table.sent_title"),
@@ -329,8 +346,8 @@ export class TillPortionPicker extends LitElement {
       data-pick-row=${line.id}
     >
       <div class="name">
-        ${name}${mark === "" ? nothing : html`<span class="mark" data-pick-mark=${line.id}>${mark}</span>`}
-        <span class="extra">${details.join(" · ")}</span>
+        ${marked(name, mark, line.id)}
+        <span class="extra">${dotParts(details)}</span>
       </div>
       <wt-stepper
         data-pick=${line.id}

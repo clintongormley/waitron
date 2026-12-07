@@ -406,12 +406,12 @@ export function payLines(
         const label = name(extra);
         return label === "" ? [] : countedExtraText(label, extra.quantity);
       });
-      const description = savedDishChoices(line.optionSnapshots, extraNames).join(" · ");
+      const description = savedDishChoices(line.optionSnapshots, extraNames);
       return {
         lineNo: line.lineNo,
         lineId: line.id,
         name: name(line),
-        ...(description === "" ? {} : { description }),
+        ...(description.length === 0 ? {} : { description }),
         quantity: trimQuantity(line.quantity),
         total,
         ...(portionKey === null ? {} : { portionKey }),

@@ -167,7 +167,7 @@ it("a covered soup with bread is listed at the bread's amount", () => {
       lineNo: 3,
       lineId: "soup",
       name: "Soup",
-      description: "Bread",
+      description: ["Bread"],
       quantity: "1",
       total: "1.50",
       unitTotal: null,

@@ -847,8 +847,8 @@ cancelling, moving or paying for some of its dishes breaks the set menu up, the 
 the bill but takes nothing off, and **Pay** or **Print the bill** asks you to remove it or give a
 different discount. Moving or paying for the whole set menu takes its discount along.
 
-To move a set menu to another bill, open **Move dishes** and select the set menu. Its dishes move
-with it.
+To move a set menu to another bill, open **Move dishes** and select the set menu. Its dishes, each
+marked with the set menu’s name, move with it.
 
 At the **Counter**, set menus are available for **Eat here** and **Take away**. Add dishes from any
 folder. The basket shows each new dish’s à la carte price and any paid extras. Open **Pay** to check

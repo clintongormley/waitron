@@ -3166,8 +3166,8 @@ describe("Split a table's mark on a set menu", () => {
         mark.textContent!.trim(),
       ]),
     ).toEqual([
-      ["d1", "Moves with soup and hake"],
-      ["d2", "Moves with salad"],
+      ["d1", "With soup and hake"],
+      ["d2", "With salad"],
       ["salad", t("table.group_held")],
     ]);
   });

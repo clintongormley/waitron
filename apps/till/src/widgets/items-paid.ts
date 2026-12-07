@@ -136,7 +136,7 @@ function remainingDishes(
         .displayOnly=${true}
         ?highlighted=${group.some(({ lineId }) => addedLines?.has(lineId) === true)}
         .label=${name}
-        .description=${description ?? ""}
+        .description=${(description ?? []).join(" · ")}
         .quantity=${formatDecimalInput(grouped ? String(group.length) : quantity, currentLocale())}
         .amount=${money(grouped ? sumDecimals(group.map((line) => decimal(line.total))) : total)}
         >${dishes ? html`<span slot="details">${dishes}</span>` : nothing}</wt-dish-pick-row

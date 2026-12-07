@@ -2063,7 +2063,7 @@ export const en = {
   "table.move_dishes_another_table": "Another table…",
   "table.move_dishes_table_destination": "to a new bill at {table}",
   "table.pick_on_bill": "{n} on the bill",
-  "table.move_dishes_includes": "Moves with {dishes}",
+  "table.move_dishes_includes": "With {dishes}",
   // Errors
   "pin.invalid": "Wrong PIN, try again",
   "pin.throttled": "Too many wrong PINs. Wait a moment, then try again",
@@ -5037,7 +5037,7 @@ export const es: Record<StringKey, string> = {
   "table.move_dishes_another_table": "Otra mesa…",
   "table.move_dishes_table_destination": "a una cuenta nueva en {table}",
   "table.pick_on_bill": "{n} en la cuenta",
-  "table.move_dishes_includes": "Se mueve con {dishes}",
+  "table.move_dishes_includes": "Con {dishes}",
   "pin.invalid": "PIN incorrecto, inténtalo de nuevo",
   "pin.throttled": "Demasiados PIN incorrectos. Espera un momento y vuelve a intentarlo",
   "sale.error": "No se pudo completar la solicitud. Inténtalo de nuevo.",

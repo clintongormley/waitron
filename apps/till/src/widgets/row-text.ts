@@ -2,17 +2,14 @@ import { type TemplateResult, css, html, nothing } from "lit";
 import { visuallyHiddenStyles } from "@waitron/ui";
 import { scrollAncestors } from "@waitron/ui/src/reorder-table.js";
 import { t } from "../i18n/t.js";
+import { dotPartStyles, dotParts } from "./dot-parts.js";
 import { kitchenNoteIcon } from "./kitchen-note-icon.js";
 
 /** A row's second line: its parts joined by " · ", or nothing when it has none. */
 export function rowMore(
   parts: readonly (TemplateResult | string)[],
 ): TemplateResult | typeof nothing {
-  return parts.length === 0
-    ? nothing
-    : html`<span class="row-more"
-        >${parts.map((part, i) => (i === 0 ? part : html` · ${part}`))}</span
-      >`;
+  return parts.length === 0 ? nothing : html`<span class="row-more">${dotParts(parts)}</span>`;
 }
 
 export function rowNote(note: string | null | undefined): TemplateResult | typeof nothing {
@@ -28,6 +25,8 @@ export function rowNote(note: string | null | undefined): TemplateResult | typeo
 /** The text cells an order row draws — quantity, name, second line and price — shared by the new
  * dishes' rows and the sent ones. Each row's own sheet lays the cells out. */
 export const rowTextStyles = css`
+  ${dotPartStyles}
+
   .row-qty {
     font-size: var(--wt-font-size-lg);
     font-weight: var(--wt-font-weight-bold);

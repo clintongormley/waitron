@@ -7,11 +7,11 @@ import type { PayLine } from "./bill-pay-dialog.js";
 import { itemsField } from "./items-pay.js";
 import { quantityButton } from "./test-helpers.js";
 
-function picker(lines: PayLine[]) {
+function picker(lines: PayLine[], review = false, picked = new Map<number, number>()) {
   const host = document.createElement("div");
   document.body.append(host);
   onTestFinished(() => host.remove());
-  let picks = new Map<number, number>();
+  let picks = picked;
   const show = () =>
     render(
       itemsField({
@@ -19,6 +19,7 @@ function picker(lines: PayLine[]) {
         picks,
         busy: false,
         wholeFirst: true,
+        review,
         change: (next) => {
           picks = next;
           show();
@@ -95,4 +96,54 @@ it("offers the weighed dish whole and uses the till's decimal mark", async () =>
   } finally {
     setLocale("en");
   }
+});
+
+it("starts a set-menu dish's one grey line with its menu's name, joined like Move dishes", async () => {
+  const menu = { lineId: "menu-1", name: "Daily menu", total: "20.00", quantity: "1" };
+  const { row } = picker([
+    {
+      ...ham,
+      lineNo: 6,
+      lineId: "line-6",
+      name: "Wine",
+      description: ["Red", "Ice"],
+      setMenu: menu,
+    },
+    { ...ham, lineNo: 7, lineId: "line-7", name: "Cake", setMenu: menu },
+    { ...ham, description: ["Sliced"] },
+  ]);
+  const wine = row(6);
+  await wine.updateComplete;
+  expect(wine.description).toBe("");
+  const parts = [...wine.querySelectorAll('[slot="details"] > .dot-part')];
+  expect(parts.map((part) => part.textContent)).toEqual(["Daily menu ·", "Red ·", "Ice"]);
+  expect(wine.querySelector('[slot="details"]')!.textContent).toBe("Daily menu · Red · Ice");
+  expect(row(7).querySelector('[slot="details"]')!.textContent).toBe("Daily menu");
+  expect(row(7).description).toBe("");
+  expect(row(4).description).toBe("");
+  expect(row(4).querySelector('[slot="details"]')!.textContent).toBe("Sliced");
+});
+
+it("draws an ordinary dish's options as parts that each end in their dot, in the picker and its review", async () => {
+  const steak = {
+    ...ham,
+    lineNo: 8,
+    lineId: "line-8",
+    name: "Steak",
+    description: ["Green pepper sauce", "Baker's potatoes", "Fried green peppers"],
+  };
+  for (const review of [false, true]) {
+    const { row } = picker([steak, ham], review, new Map([[8, 1]]));
+    const dish = row(8);
+    await dish.updateComplete;
+    expect(dish.description).toBe("");
+    const parts = [...dish.querySelectorAll('[slot="details"] > .dot-part')];
+    expect(parts.map((part) => part.textContent)).toEqual([
+      "Green pepper sauce ·",
+      "Baker's potatoes ·",
+      "Fried green peppers",
+    ]);
+  }
+  const { row } = picker([steak, ham]);
+  expect(row(4).querySelector('[slot="details"]')).toBeNull();
 });

@@ -906,8 +906,8 @@ cancelar, mover o pagar aparte algunos de sus platos deshace el menú, el descue
 cuenta pero no descuenta nada, y **Cobrar** o **Imprimir la cuenta** te pide quitarlo o dar otro
 descuento. Si mueves o pagas el menú entero, su descuento se va con él.
 
-Para pasar un menú a otra cuenta, abre **Mover platos** y selecciona el menú. Sus platos se
-mueven con él.
+Para pasar un menú a otra cuenta, abre **Mover platos** y selecciona el menú. Sus platos, marcados
+cada uno con el nombre del menú, se mueven con él.
 
 En el **Mostrador** hay menús tanto **Para tomar aquí** como **Para llevar**. Añade platos desde
 cualquier carpeta. La cesta muestra el precio a la carta de cada plato nuevo y los extras de pago.

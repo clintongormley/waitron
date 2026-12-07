@@ -18,13 +18,15 @@ import { paysOnNewBill } from "../state/pay-for-items.js";
 import { tableSetMenuBill } from "../state/table-set-menu-bill.js";
 import { billDiscountsViews } from "./bill-discount-row.js";
 import { countedExtraText } from "./dish-format.js";
+import { dotPartStyles, dotParts } from "./dot-parts.js";
 import "./set-menu-bill-view.js";
 
 export interface PayLine {
   lineNo: number;
   lineId: string;
   name: string;
-  description?: string;
+  /** The dish's chosen options and extras, in order. */
+  description?: readonly string[];
   quantity: string;
   total: string;
   /** One unit's price when the dish can be paid for a unit at a time; null when only whole. */
@@ -36,6 +38,8 @@ export interface PayLine {
 const money = (value: string): string => formatMoney(value, currentLocale());
 
 export const itemsPayStyles = css`
+  ${dotPartStyles}
+
   .items-question {
     margin: 0;
     padding-block-end: var(--wt-space-2);
@@ -273,6 +277,10 @@ function lineRow(group: PayLine[], field: ItemsField): TemplateResult | typeof n
             ? sumDecimals(selected.map((member) => decimal(member.total)))
             : pickAmount(line, units),
         );
+  const details = [
+    ...(review || line.setMenu === undefined ? [] : [line.setMenu.name]),
+    ...(line.description ?? []),
+  ];
   const setCount = (count: number) => {
     const next = new Map(picks);
     if (grouped) {
@@ -291,7 +299,6 @@ function lineRow(group: PayLine[], field: ItemsField): TemplateResult | typeof n
     data-pay-line=${line.lineNo}
     .displayOnly=${review ?? false}
     .label=${line.name}
-    .description=${line.description ?? ""}
     .quantity=${quantity}
     .amount=${(review && field.unpriced) || covered ? "" : money(total)}
     .checked=${units > 0}
@@ -304,13 +311,13 @@ function lineRow(group: PayLine[], field: ItemsField): TemplateResult | typeof n
       setCount(units === 0 ? (field.wholeFirst ? remaining : 1) : 0);
     }}
   >
-    ${review || line.setMenu === undefined ? nothing : html`<span slot="details">${line.setMenu.name}</span>`}
+    ${details.length === 0 ? nothing : html`<span slot="details">${dotParts(details)}</span>`}
     ${
       stepping
         ? html`<wt-stepper
             slot="stepper"
             variant="portion"
-            .label=${line.description ? `${line.name} · ${line.description}` : line.name}
+            .label=${[line.name, ...(line.description ?? [])].join(" · ")}
             .value=${units}
             .min=${1}
             .max=${remaining}

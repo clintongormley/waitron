@@ -328,6 +328,24 @@ export function textRects(node: Node): DOMRect[] {
   return [...range.getClientRects()].filter((rect) => rect.width > 0);
 }
 
+/** The text of each line `el` is drawn on, top to bottom, its spaces dropped. */
+export function drawnLines(el: Element): string[] {
+  const lines = new Map<number, string>();
+  const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+  for (let node = walker.nextNode(); node !== null; node = walker.nextNode()) {
+    const text = node.textContent!;
+    for (let at = 0; at < text.length; at++) {
+      if (/\s/.test(text[at]!)) continue;
+      const range = document.createRange();
+      range.setStart(node, at);
+      range.setEnd(node, at + 1);
+      const top = Math.round(range.getBoundingClientRect().top);
+      lines.set(top, (lines.get(top) ?? "") + text[at]);
+    }
+  }
+  return [...lines.entries()].sort(([a], [b]) => a - b).map(([, text]) => text);
+}
+
 export function segmentedButtons(root: ParentNode, selector: string): HTMLButtonElement[] {
   return [
     ...(root.querySelector(selector)?.shadowRoot?.querySelectorAll<HTMLButtonElement>("button") ??

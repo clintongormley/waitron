@@ -2027,12 +2027,6 @@ during implementation. Each new seating starts at Bill 1
 [Spec](../superpowers/specs/2026-10-18-a803-bills-and-tables-design.md);
 [plan](../superpowers/plans/2026-10-19-a803-bills-and-tables.md).
 
-## The set-menu label in Move dishes (D23)
-
-Lane P's #5177 review found that the Daily menu shows a “Moves with Soup and Hake” chip even
-though “Hake moving alone actually ends up in a newly priced Daily.” Update the chip so it
-shows how the dishes can move.
-
 ## A1261. A full invoice for a bill already paid, from the table's ⋮
 
 **A1261. A full invoice for a bill already paid, from the table's ⋮ (left open by A803 slice 3,
