@@ -291,7 +291,7 @@ function renderPrinterListStatus(row: PrinterTableRow) {
     const reason = isHold(status)
       ? t(HOLD_STATUS[status][1])
       : attempt || (status === "unreachable" ? t("printers.list_no_agent_sees") : "");
-    detail = reason && waiting ? html`${reason} · ${waiting}` : reason || waiting;
+    detail = reason && waiting ? html`${reason}${"\u00a0· "}${waiting}` : reason || waiting;
   }
   if (canAddAgain) detail = t("printers.add_again_hint");
   if (status === "working" || status === "unused")
