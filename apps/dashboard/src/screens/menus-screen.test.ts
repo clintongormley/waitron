@@ -4555,6 +4555,11 @@ describe("the Structure tree", () => {
       await settleStructure(el);
       expect(structure(el).search).toBe("");
       expect(structure(el).selected).toEqual(["m-burger"]);
+      expect(structure(el).selecting).toBe(true);
+
+      await userEvent.keyboard("{Escape}");
+      await settleStructure(el);
+      expect(structure(el).selecting).toBe(false);
     });
 
     it("names the selection Cancel separately from the form Cancel", async () => {

@@ -19,13 +19,6 @@ export function selectionEscape(event: KeyboardEvent, cancel: () => void): void 
   if (event.key !== "Escape" || event.defaultPrevented || belongsToComposition(event)) return;
   event.preventDefault();
   event.stopPropagation();
-  const origin = event.composedPath()[0];
-  if (origin instanceof HTMLInputElement && origin.type === "search" && origin.value) {
-    // Keep the search-first behavior in browsers that do not clear search on Escape.
-    origin.value = "";
-    origin.dispatchEvent(new Event("input", { bubbles: true, composed: true }));
-    return;
-  }
   cancel();
 }
 
