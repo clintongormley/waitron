@@ -32,12 +32,10 @@ describe.each(["light", "dark"] as const)("setup-reset-screen a11y (%s theme)", 
   it("has no violations with a routed-back message shown", async () => {
     const { el, host } = await mountWidget<SetupResetScreen>(
       "setup-reset-screen",
-      { errorMessage: "The box could not be reset. Check the connection and try again." },
+      { errorMessage: "Request unsuccessful, please try again." },
       theme,
     );
-    expect(await bottomOf(el)).toBe(
-      "The box could not be reset. Check the connection and try again.",
-    );
+    expect(await bottomOf(el)).toBe("Request unsuccessful, please try again.");
     await expectNoA11yViolations(host);
   });
 
