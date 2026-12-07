@@ -348,43 +348,66 @@ it("a detached anchor is never visible", () => {
 });
 
 it("a scroll lock on the page's body or root does not hide an anchor on screen", async () => {
-  const root = await mount(
-    `<div style="height:300vh">${anchorAt(innerHeight - 40, 50).replace("absolute", "fixed")}</div>`,
-  );
-  const anchor = root.querySelector<HTMLElement>("#anchor")!;
+  // As on the till: a body one window tall, scrolled up by the room a drawn keyboard adds below it,
+  // so its box ends above an anchor fixed near the window's foot.
+  const anchor = await mount(anchorAt(innerHeight - 40, 50).replace("absolute", "fixed"));
   try {
+    document.body.style.height = "100dvh";
+    document.documentElement.style.paddingBottom = "300px";
+    scrollTo(0, 300);
+    expect(document.body.getBoundingClientRect().bottom).toBe(innerHeight - 300);
     document.body.style.overflow = "hidden";
     expect(popupAnchorVisible(anchor)).toBe(true);
     document.body.style.overflow = "";
     document.documentElement.style.overflow = "hidden";
-    scrollTo(0, innerHeight);
     expect(popupAnchorVisible(anchor)).toBe(true);
   } finally {
     document.body.style.overflow = "";
+    document.body.style.height = "";
     document.documentElement.style.overflow = "";
+    document.documentElement.style.paddingBottom = "";
     scrollTo(0, 0);
   }
 });
 
+// A box from 40 px down the window, `boxHeight` tall and scrolled 200 px, shows its 40 px field at
+// `fieldTop`, so the room above the field less the 8 px gap is `fieldTop` − 48 and below it is
+// `boxHeight` − `fieldTop` − 8. The pop-up beside it shows at most six 30 px rows, so three rows
+// need 90 px, or the whole list when it is shorter. Scrolling down puts the field at the box's top.
 it.each([
-  [3, 30, 98, 402, 100],
-  [3, 30, 93, 407, 193],
-  [2, 0, 63, 437, 163],
-  [0, 0, 63, 437, 100],
-])(
-  "%i rows scrolled %ipx, field at %i–%i: the box scrolls to %i",
-  async (rows, listScroll, fieldTop, fieldBottom, expected) => {
+  ["a list scrolled 30 px, with exactly three rows' room above the field", 200, 20, 30, 216, 138],
+  ["a list scrolled 30 px, with two rows' room above the field", 270, 20, 30, 160, 110],
+  ["a list 10 px short of three rows' room on both sides of the field", 288, 20, 0, 216, 128],
+  ["a two-row list without room for both rows on either side", 250, 2, 0, 140, 90],
+  ["a list with no rows and no room on either side", 200, 0, 0, 140, 90],
+] as const)(
+  "%s: the box scrolls from 200 to %i",
+  async (_, expected, rows, listScroll, boxHeight, fieldTop) => {
     const root = await mount(`<div>
-      <div id="list" style="height:60px; overflow:auto">${'<div role="option" style="height:30px"></div>'.repeat(rows)}</div>
-      <div id="box" style="height:100px; overflow:auto"><div style="height:300px"></div></div>
+      <div id="box" style="position:fixed; top:40px; left:0; width:200px; height:${boxHeight}px; overflow:auto">
+        <div style="height:${200 + fieldTop - 40}px"></div>
+        <button id="field" style="display:block; height:40px"></button>
+        <div style="height:400px"></div>
+      </div>
+      <div id="popup" style="position:fixed; top:300px; left:220px; width:100px">
+        <div id="list" style="max-height:180px; overflow:auto">${
+          rows
+            ? '<div role="option" style="height:30px"></div>'.repeat(rows)
+            : "<div>No match</div>"
+        }</div>
+      </div>
     </div>`);
-    const list = root.querySelector<HTMLElement>("#list")!;
     const box = root.querySelector<HTMLElement>("#box")!;
+    const list = root.querySelector<HTMLElement>("#list")!;
+    box.scrollTop = 200;
     list.scrollTop = listScroll;
-    box.scrollTop = 100;
-    const natural = new DOMRect(0, list.getBoundingClientRect().top, 100, 200);
-    const field = new DOMRect(0, fieldTop, 100, fieldBottom - fieldTop);
-    scrollForThreeRows(box, list, field, { top: 0, bottom: 500 }, natural);
+    const field = root.querySelector("#field")!.getBoundingClientRect();
+    expect(field.top).toBe(fieldTop);
+    // The combobox's own bounds: the box's inside, clipped to the window.
+    const top = box.getBoundingClientRect().top + box.clientTop;
+    const bounds = { top: Math.max(0, top), bottom: Math.min(innerHeight, top + box.clientHeight) };
+    const natural = root.querySelector("#popup")!.getBoundingClientRect();
+    scrollForThreeRows(box, list, field, bounds, natural);
     expect(box.scrollTop).toBe(expected);
   },
 );
@@ -393,7 +416,7 @@ it.each([
   [90, 0, 90],
   [67.5, 0, 67.5],
   [55, 30, 52.5],
-])("a list with %ipx of room, scrolled %ipx, is cut at %ipx", async (room, scroll, cut) => {
+])("a list with %spx of room, scrolled %spx, is cut at %spx", async (room, scroll, cut) => {
   const list = await mount(
     `<div style="height:60px; overflow:auto">${'<div role="option" style="height:30px"></div>'.repeat(3)}</div>`,
   );

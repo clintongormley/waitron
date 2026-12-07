@@ -190,6 +190,14 @@ describe("document selection", () => {
       replacesAttemptId: null,
     });
   });
+  it("the submitted intent cannot be changed through what the form hands out", async () => {
+    const { model } = await form();
+    model.open(offers(), a);
+    await model.recover(seat());
+    await model.submit(seat());
+    model.intent!.language = "en";
+    expect(model.intent!.language).toBe("es");
+  });
 });
 
 describe("explicit document operation", () => {
@@ -1081,7 +1089,7 @@ it("review L4: save fingerprints use normalized field order even when origin fie
 });
 
 describe("states a refresh must not overwrite", () => {
-  it("a refresh or failed read leaves a sending, accepted, unconfirmed or unknown print as it is", async () => {
+  it("a refresh or failed read leaves a print that is sending, accepted, accepted with its status unreadable, or unknown as it is", async () => {
     const { model } = await form();
     const accepted = deferred<OperationResult<DeliveryResult>>();
     let lost = false;
@@ -1137,18 +1145,10 @@ describe("what Print requires", () => {
     invoice.selectPrinter(a);
     expect(invoice.canPrint).toBe(true);
     const receipt = (await form()).model;
-    receipt.open(offers({ context, chosenPrinterId: a }), null);
+    receipt.open(offers({ context, chosenPrinterId: a, invoiceRevision: 0 }), null);
     await receipt.recover(seat());
     receipt.selectPrinter(b);
     expect(receipt.canPrint).toBe(true);
-  });
-  it("the submitted intent cannot be changed through what the form hands out", async () => {
-    const { model } = await form();
-    model.open(offers(), a);
-    await model.recover(seat());
-    await model.submit(seat());
-    model.intent!.language = "en";
-    expect(model.intent!.language).toBe("es");
   });
 });
 
@@ -1159,38 +1159,37 @@ describe("what a new load or a changed sale context resets", () => {
     model.applyOffers(offers());
     expect(model.selectionWithdrawn).toBe(false);
     const old = model.open(offers({ printers: [offers().printers[0]!] }), b);
-    model.applyOffers(offers({ printers: [offers().printers[1]!] }));
+    expect(model.printerId).toBe(a);
     expect(model.unavailablePreference).toBe(true);
+    model.beginLoad();
+    expect(model.printerId).toBeNull();
+    expect(model.unavailablePreference).toBe(false);
+    model.open(offers(), a);
+    model.applyOffers(offers({ printers: [offers().printers[1]!] }));
     expect(model.selectionWithdrawn).toBe(true);
     const loading = model.beginLoad();
     expect(model.state).toBe("loading");
     expect(model.saleId).toBeNull();
-    expect(model.unavailablePreference).toBe(false);
     expect(model.selectionWithdrawn).toBe(false);
     model.readFailed(old);
     expect(model.state).toBe("loading");
     model.readFailed(loading);
     expect(model.state).toBe("read-failed");
   });
-  it("a device Receipt whose chosen printer is switched off does not fall back to the profile default", async () => {
+  it("after the till moves to another profile, Print waits for a fresh recovery even for the same sale", async () => {
     const { model } = await form();
-    model.open(
+    const on = (profile: string) =>
       offers({
-        context: { surface: "till", deviceId, profileId },
-        chosenPrinterId: crypto.randomUUID(),
-        defaultPrinterId: b,
-      }),
-      null,
-    );
-    expect(model.printerId).toBeNull();
-  });
-  it("after the context changes, Print waits for a fresh recovery even for the same sale", async () => {
-    const { model } = await form();
+        context: { surface: "till", deviceId, profileId: profile },
+        chosenPrinterId: a,
+        invoiceRevision: 0,
+      });
     model.beginLoad();
-    model.open(offers(), a);
+    model.open(on(profileId), null);
     await model.recover(seat());
     expect(model.canPrint).toBe(true);
-    model.applyOffers(offers({ context: { surface: "dashboard", deviceId: null, profileId: b } }));
+    model.applyOffers(on(crypto.randomUUID()));
+    expect(model.printerId).toBeNull();
     model.selectPrinter(a);
     expect(model.canPrint).toBe(false);
     await model.recover(seat());
@@ -1206,9 +1205,9 @@ describe("what a new load or a changed sale context resets", () => {
     expect(invoice.canPrint).toBe(true);
     const context = { surface: "till", deviceId, profileId } as const;
     const receipt = (await form()).model;
-    receipt.open(offers({ context, chosenPrinterId: a }), null);
+    receipt.open(offers({ context, chosenPrinterId: a, invoiceRevision: 0 }), null);
     await receipt.recover(seat());
-    receipt.applyOffers(offers({ context, chosenPrinterId: a, saleId: b }));
+    receipt.applyOffers(offers({ context, chosenPrinterId: a, invoiceRevision: 0, saleId: b }));
     receipt.selectPrinter(a);
     await receipt.recover(seat());
     expect(receipt.canPrint).toBe(true);
@@ -1398,13 +1397,13 @@ describe("a device's saved Invoice choice", () => {
     await model.recoverInvoice(api);
     expect(model.state).toBe("unknown");
     expect(model.canPrint).toBe(false);
-    model.applyOffers(offers({ context, chosenPrinterId: a, invoiceRevision: 0, printers: [] }));
+    model.applyOffers(offers({ context, invoiceRevision: 0, printers: [] }));
     decided = true;
     await model.recoverInvoice(api);
     expect(model.state).toBe("empty");
     expect(model.printerId).toBeNull();
   });
-  it("is not saved from a Receipt form, before opening, without a revision, while unknown or while another save is undecided", async () => {
+  it("is not saved from a Receipt form, before opening, without a device, while unknown or while another save is undecided", async () => {
     let prepares = 0;
     const api: InvoiceChoiceApi = {
       ...seat(),
@@ -1421,7 +1420,7 @@ describe("a device's saved Invoice choice", () => {
     await expect(receipt.saveInvoice(b, api)).rejects.toThrow("Invoice save unavailable");
     const { model } = await form("invoice");
     await expect(model.saveInvoice(b, api)).rejects.toThrow("Invoice save unavailable");
-    model.open(offers({ context, chosenPrinterId: a }), null);
+    model.open(offers(), null);
     await model.recover(seat());
     await expect(model.saveInvoice(b, api)).rejects.toThrow("Invoice save unavailable");
     model.open(sale(saleId), null);
@@ -1509,7 +1508,11 @@ describe("print answers", () => {
   it("a dashboard print signed in on a device leaves the dashboard's remembered printer alone", async () => {
     const { model, recovery } = await form();
     model.open(
-      offers({ context: { surface: "dashboard", deviceId, profileId }, chosenPrinterId: a }),
+      offers({
+        context: { surface: "dashboard", deviceId, profileId },
+        chosenPrinterId: a,
+        invoiceRevision: 0,
+      }),
       null,
     );
     await model.recover(seat());
