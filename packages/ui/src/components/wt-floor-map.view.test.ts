@@ -272,6 +272,29 @@ it.each([
   },
 );
 
+it("told nothing about motion, slides a short swipe back by the browser's setting, the room name showing until it lands", async () => {
+  // The till's floor panel (till-floor-map-panel.ts) leaves reducedMotion unset.
+  expect(matchMedia("(prefers-reduced-motion: reduce)").matches).toBe(false);
+  const el = await map([t1]);
+  applyTokens((el.getRootNode() as ShadowRoot).host as HTMLElement);
+  el.style.setProperty("--wt-tap-min", "44px");
+  el.swipeZones = { next: undefined, previous: { name: "Patio", tables: [] } };
+  await el.updateComplete;
+  down(el, 50, 25);
+  move(el, 70, 25);
+  up(el, 70, 25);
+  await el.updateComplete;
+  const preview = () => el.shadowRoot!.querySelector("[data-swipe-preview]");
+  expect(preview()?.textContent?.trim()).toBe("Patio");
+  const [slide] = el.shadowRoot!.querySelector(".map-content")!.getAnimations();
+  expect((slide!.effect as KeyframeEffect).getKeyframes().map((frame) => frame.transform)).toEqual([
+    "translateX(20px)",
+    "none",
+  ]);
+  await slide!.finished;
+  await expect.poll(preview).toBeNull();
+});
+
 it("offers a swipe in reduced motion without moving the map or drawing a preview", async () => {
   const el = await map([t1]);
   const outside = (el.getRootNode() as ShadowRoot).host as HTMLElement;
