@@ -9586,7 +9586,7 @@ export const es: Record<StringKey, string> = {
   "menus.set_menu_cannot_add_measured_unnamed":
     "Un plato se vende al peso o por medida. Véndelo a la carta, o por ración en el producto.",
   "menus.set_menu_choose_course": "Elige un orden de plato",
-  "menus.set_menu_or_course": "O añade un orden de plato",
+  "menus.set_menu_or_course": "O un orden de plato",
   "menus.set_menu_remove_course": "Quitar {name}",
   "menus.set_menu_remove_line_named": "Quitar {line}",
   "menus.set_menu_remove_line": "Quitar línea",

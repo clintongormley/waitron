@@ -96,6 +96,25 @@ it.each([
   await expect.element(page.getByText("Cap resultat", { exact: true })).toBeVisible();
 });
 
+it("shows the full Spanish label for an additional course on a phone", async () => {
+  setLocale("es-ES");
+  const frame = { width: window.innerWidth, height: window.innerHeight };
+  onTestFinished(() => page.viewport(frame.width, frame.height));
+  await page.viewport(390, 844);
+  const { el } = await mountWidget("dashboard-set-menu-lines-form", {
+    lines: [{ id: "first", count: 1, courseIds: [starters.id] }],
+    courses: [{ ...starters, name: "Principales" }, sharing],
+  } as Partial<HTMLElement>);
+  await expect.element(page.getByRole("combobox")).toBeVisible();
+  const picker = el.shadowRoot!.querySelector("wt-combobox")!;
+  const label = picker.shadowRoot!.querySelector(".field-label-text")!;
+  await document.fonts.ready;
+  expect(label.scrollWidth, "the Spanish course label fits on a phone").toBeLessThanOrEqual(
+    label.clientWidth,
+  );
+  expect(label.textContent).toMatch(/^O .*orden de plato$/);
+});
+
 it("removes a course from a line and a whole line, and saves the rest on Enter", async () => {
   const { saveSetMenuLines } = await mount([
     { id: "first", count: 1, courseIds: ["starters", "sharing"] },
