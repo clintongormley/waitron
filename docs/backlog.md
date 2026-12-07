@@ -781,10 +781,10 @@ _Formerly entries spread across the old sections, C125 among them; part of A9._ 
 
 - **A1879. Refusals say what failed.** Apply the [6 December form decision](developers/design-system.md#forms)
   to the remaining forms, including Till payment and table order, other Till dialogs and box pages.
-  Check Setup's remaining first-owner, disk-space, join, recovery and Waitron Cloud messages, and
-  provisioning refusals beyond configuration import. Check the remaining Dashboard refusals in
-  daily work screens, modules and alerts (A1896). Keep the fiscal module wording and shared
-  recovery-pack master-key refusals together.
+  In Setup, check first-owner, disk-space, provisioning, join, recovery and Waitron Cloud refusals.
+  The remaining configuration-import message is the catch-all for known and unknown failures.
+  Check Dashboard daily work screens, modules and alerts (A1896). Keep the fiscal module wording
+  and shared recovery-pack master-key refusals together.
   [Plan](superpowers/plans/2026-12-05-a1879-refusal-copy.md)
 
 - **Native speaker review** (bundle of 3, size S, needs a third party). [Detail](backlog/languages.md#bundle-native-speaker-review)

@@ -4001,7 +4001,7 @@ describe("restore, configuration and fiscal-test outcomes", () => {
     configurationRequest(el, new File(["encrypted"], "prepared.waitron-config"), "passphrase");
     await flush(el);
     expect(await bottomOf(await screenHost(el, "live-source"))).toBe(
-      "Request unsuccessful, please try again.",
+      "The configuration export could not be opened. Check the file and passphrase.",
     );
     expect(readDraft(el).configurationImport).toBeUndefined();
   });
@@ -4134,7 +4134,7 @@ describe("restore, configuration and fiscal-test outcomes", () => {
     configurationRequest(el, new File(["encrypted"], "prepared.waitron-config"), "passphrase");
     await flush(el);
     expect(await bottomOf(await screenHost(el, "live-source"))).toBe(
-      "Request unsuccessful, please try again.",
+      "The configuration export could not be opened. Check the file and passphrase.",
     );
   });
 
@@ -4224,7 +4224,7 @@ describe("restore, configuration and fiscal-test outcomes", () => {
     ["image.invalid_metadata", 400],
     ["content.language_invalid", 400],
   ] as const)(
-    "shows the general refusal for an export setup refuses with %s (%i)",
+    "gives the could-not-open sentence for an export setup refuses with %s (%i)",
     async (code, status) => {
       const el = await mountSetupApp(
         stubApi({
@@ -4234,7 +4234,7 @@ describe("restore, configuration and fiscal-test outcomes", () => {
       configurationRequest(el, new File(["encrypted"], "prepared.waitron-config"), "passphrase");
       await flush(el);
       expect(await bottomOf(await screenHost(el, "live-source"))).toBe(
-        "Request unsuccessful, please try again.",
+        "The configuration export could not be opened. Check the file and passphrase.",
       );
       expect(readDraft(el).configurationImport).toBeUndefined();
     },
@@ -4259,7 +4259,7 @@ describe("restore, configuration and fiscal-test outcomes", () => {
     [{ zoneId: "z-1", zoneName: "Terraza", departmentName: "", row: "all" }],
     [{ zoneId: "z-1", zoneName: "Terraza", departmentName: "Comedor", row: "product", name: "" }],
   ])(
-    "falls back to the general refusal for a switched-off department refusal missing its details (%o)",
+    "falls back to the could-not-open sentence for a switched-off department refusal missing its details (%o)",
     async (params) => {
       const el = await mountSetupApp(
         stubApi({
@@ -4271,12 +4271,12 @@ describe("restore, configuration and fiscal-test outcomes", () => {
       configurationRequest(el, new File(["encrypted"], "prepared.waitron-config"), "passphrase");
       await flush(el);
       expect(await bottomOf(await screenHost(el, "live-source"))).toBe(
-        "Request unsuccessful, please try again.",
+        "The configuration export could not be opened. Check the file and passphrase.",
       );
     },
   );
 
-  it("falls back to the general refusal for a duplicate refusal carrying no name", async () => {
+  it("falls back to the could-not-open sentence for a duplicate refusal carrying no name", async () => {
     const el = await mountSetupApp(
       stubApi({
         stageConfiguration: vi
@@ -4287,7 +4287,7 @@ describe("restore, configuration and fiscal-test outcomes", () => {
     configurationRequest(el, new File(["encrypted"], "prepared.waitron-config"), "passphrase");
     await flush(el);
     expect(await bottomOf(await screenHost(el, "live-source"))).toBe(
-      "Request unsuccessful, please try again.",
+      "The configuration export could not be opened. Check the file and passphrase.",
     );
   });
 
@@ -6450,10 +6450,13 @@ describe("application unsaved changes renderer", () => {
 });
 
 it.each([
-  ["en-GB", "Request unsuccessful, please try again."],
-  ["es-ES", "No se pudo completar la solicitud. Inténtalo de nuevo."],
+  ["en-GB", "The configuration export could not be opened. Check the file and passphrase."],
+  [
+    "es-ES",
+    "No se ha podido abrir la exportación de configuración. Revisa el archivo y la contraseña de exportación.",
+  ],
 ] as const)(
-  "shows the general refusal for an export with a deleted department without staging it (%s)",
+  "explains a deleted-department export refusal without staging it (%s)",
   async (locale, sentence) => {
     try {
       const el = await mountSetupApp(

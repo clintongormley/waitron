@@ -171,7 +171,8 @@ export const shellEn = {
     "This export comes from a newer version of Waitron. Update the software on this box then load the export again.",
   "shell.configuration.passphrase_invalid": "This passphrase does not open the export.",
   "shell.configuration.counter_tables": "This export assigns tables to a counter.",
-  "shell.configuration.could_not_open": "Request unsuccessful, please try again.",
+  "shell.configuration.could_not_open":
+    "The configuration export could not be opened. Check the file and passphrase.",
   "shell.configuration.unreadable": "This file is not a configuration export Waitron can read.",
   "shell.configuration.category_name_taken":
     "The export has two categories named “{name}” in the same place.",
@@ -370,7 +371,8 @@ export const shellEs: Record<keyof typeof shellEn, string> = {
     "Esta exportación viene de una versión más reciente de Waitron. Actualiza el software de este servidor y vuelve a cargar la exportación.",
   "shell.configuration.passphrase_invalid": "Esta frase de contraseña no abre la exportación.",
   "shell.configuration.counter_tables": "Esta exportación asigna mesas a un mostrador.",
-  "shell.configuration.could_not_open": "No se pudo completar la solicitud. Inténtalo de nuevo.",
+  "shell.configuration.could_not_open":
+    "No se ha podido abrir la exportación de configuración. Revisa el archivo y la contraseña de exportación.",
   "shell.configuration.unreadable":
     "Este archivo no es una exportación de configuración que Waitron pueda leer.",
   "shell.configuration.category_name_taken":
@@ -570,7 +572,7 @@ export const shellCa: Record<keyof typeof shellEn, string> = {
   "shell.configuration.passphrase_invalid": "La frase de pas no obre el fitxer exportat.",
   "shell.configuration.counter_tables": "El fitxer exportat assigna taules a una barra.",
   "shell.configuration.could_not_open":
-    "No s’ha pogut completar la sol·licitud. Torna-ho a provar.",
+    "No s’ha pogut obrir el fitxer de configuració. Comprova el fitxer i la frase de pas.",
   "shell.configuration.unreadable": "Waitron no pot llegir el fitxer com a configuració exportada.",
   "shell.configuration.category_name_taken":
     "Hi ha dues categories amb el nom «{name}» al mateix lloc del fitxer exportat.",
