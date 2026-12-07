@@ -1521,7 +1521,6 @@ export class ProductList extends LitElement {
         viewKey="waitron.products.table"
         rememberExpanded
         flatTreeSearch
-        keep-toolbar-when-empty
         dense-rows
         wrap-to-fit
         ?data-availability-saving=${this.availabilityPending.size > 0}

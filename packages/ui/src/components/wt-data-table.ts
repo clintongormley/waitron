@@ -888,7 +888,6 @@ export class WtDataTable<Row = unknown> extends LitElement {
   /** What a column filter's open list says when its search matches no option. */
   @property() filterNoResultsLabel = "No results";
   @property() filtersLabel = "Filters";
-  @property({ type: Boolean, attribute: "keep-toolbar-when-empty" }) keepToolbarWhenEmpty = false;
   @property() filteredColumnLabel = "Filtered";
   @property() filtersClearAllLabel = "Clear all";
   @property() filtersCloseLabel = "Close filters";
@@ -1134,6 +1133,12 @@ export class WtDataTable<Row = unknown> extends LitElement {
     return this.querySelector(':scope > [slot="filters-start"]') !== null;
   }
 
+  #readErrorWithoutToolbar(): TableReadError | undefined {
+    if (this.rows.length === 0 && this.serverPaging === undefined && !this.#hasSlottedFilters())
+      return this.readError;
+    return undefined;
+  }
+
   #usesSlottedFilterFocus(): boolean {
     return (
       this.serverPaging !== undefined ||
@@ -1354,10 +1359,8 @@ export class WtDataTable<Row = unknown> extends LitElement {
       this.#releaseColumnWidths();
     if (
       !this.#hasFilters() ||
-      (this.serverPaging === undefined &&
-        ((this.rows.length === 0 && !this.keepToolbarWhenEmpty && !this.#hasSlottedFilters()) ||
-          this.loading ||
-          this.errorMessage !== ""))
+      this.#readErrorWithoutToolbar() !== undefined ||
+      (this.serverPaging === undefined && (this.loading || this.errorMessage !== ""))
     )
       this.filtersOpen = false;
     else if (
@@ -3209,14 +3212,11 @@ export class WtDataTable<Row = unknown> extends LitElement {
       this.rowControls === undefined &&
       (!isTree || (this.report && !this.rowRepeatsHeadings));
     if (this.rows.length === 0 && !showTotals) {
-      const empty = this.readError ? nothing : tableMessage(this.emptyMessage, "empty-action");
-      return this.keepToolbarWhenEmpty ||
-        this.serverPaging !== undefined ||
-        this.#hasSlottedFilters()
-        ? this.#withToolbar(empty)
-        : this.readError
-          ? this.#readState.error(this.readError)
-          : empty;
+      const error = this.#readErrorWithoutToolbar();
+      if (error) return this.#readState.error(error);
+      return this.#withToolbar(
+        this.readError ? nothing : tableMessage(this.emptyMessage, "empty-action"),
+      );
     }
 
     const label = this.ariaLabel || undefined;

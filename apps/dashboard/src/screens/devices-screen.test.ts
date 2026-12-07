@@ -1,7 +1,7 @@
 import { useLocale } from "../testing/locale-setup.js";
 import { decodeQrImage } from "../testing/decode-qr.js";
 import { LiveData } from "@waitron/dashboard-kit";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import { LitElement, html } from "lit";
 import type { DeleteImpact } from "@waitron/shared";
@@ -137,6 +137,12 @@ const devices: DeviceRow[] = [
     batteryReportedAt: null,
   },
 ];
+
+const extraDevices = Array.from({ length: 7 }, (_, index) => ({
+  ...devices[1]!,
+  id: `extra-${index}`,
+  label: `Service tablet ${index + 1}`,
+}));
 
 const deviceProfiles: DeviceProfile[] = [
   {
@@ -699,6 +705,86 @@ describe("the device table", () => {
     deviceProfileId: "dp1",
   };
 
+  it("keeps the saved columns and tools when a live update leaves a short list", async () => {
+    const viewport: [number, number] = [innerWidth, innerHeight];
+    await page.viewport(1280, 900);
+    const key = "waitron.devices.table:columns";
+    const orderKey = "waitron.devices.table:column-order";
+    localStorage.setItem(key, JSON.stringify({ battery: false }));
+    localStorage.setItem(orderKey, JSON.stringify(["lastSeen", "profile"]));
+    onTestFinished(async () => {
+      localStorage.removeItem(key);
+      localStorage.removeItem(orderKey);
+      sessionStorage.removeItem("waitron.devices.table");
+      await page.viewport(...viewport);
+    });
+    const liveData = new LiveData();
+    const api = Object.assign(
+      stubApi({ listDevices: vi.fn().mockResolvedValue([...devices, ...extraDevices]) }),
+      { liveData },
+    );
+    const { el } = await mountWidget<DevicesScreen>("dashboard-devices-screen", { api });
+    const table = () => devicesTable(el);
+    const secondHeading = () =>
+      table()?.shadowRoot?.querySelector("thead th:nth-child(2)")?.textContent?.trim();
+    await expect.poll(() => table()?.rows.length).toBe(9);
+    await expect.poll(secondHeading).toContain(t("devices.column_last_seen"));
+    await expect
+      .element(page.getByRole("columnheader", { name: t("devices.column_battery") }))
+      .not.toBeInTheDocument();
+    table().chooseFilter("profile", ["dp1"]);
+    await userEvent.fill(tableSearchInput(table().shadowRoot!), "Grill");
+    await expect.poll(() => table().shownKeys()).toEqual(["d1"]);
+
+    vi.mocked(api.listDevices).mockResolvedValue(devices);
+    liveData.invalidate([{ type: "devices", id: "changed-elsewhere" }]);
+    await expect.poll(() => table().rows).toHaveLength(2);
+    expect(table().shownKeys()).toEqual(["d1"]);
+    await expect.poll(secondHeading).toContain(t("devices.column_last_seen"));
+    await expect
+      .element(page.getByRole("columnheader", { name: t("devices.column_battery") }))
+      .not.toBeInTheDocument();
+    expect(tableSearchInput(table().shadowRoot!).value).toBe("Grill");
+    const tag = table().shadowRoot!.querySelector(".filter-tag wt-icon-button")!;
+    await userEvent.click(tag);
+    await userEvent.fill(tableSearchInput(table().shadowRoot!), "");
+    await expect.poll(() => table().shownKeys()).toHaveLength(2);
+    await expect
+      .element(page.getByRole("button", { name: t("table.filters"), exact: true }))
+      .toBeVisible();
+    await expect
+      .element(page.getByRole("button", { name: t("table.customise_columns") }))
+      .toBeVisible();
+    expect(tableSearchInput(table().shadowRoot!)).toBeVisible();
+  });
+
+  it("keeps the saved columns and chooser on a short phone list", async () => {
+    const viewport: [number, number] = [innerWidth, innerHeight];
+    const key = "waitron.devices.table:columns";
+    localStorage.setItem(key, JSON.stringify({ battery: false }));
+    onTestFinished(async () => {
+      localStorage.removeItem(key);
+      await page.viewport(...viewport);
+    });
+    await page.viewport(390, 844);
+    const { el } = await mountWidget<DevicesScreen>("dashboard-devices-screen", {
+      api: stubApi(),
+    });
+    await expect
+      .element(page.getByRole("button", { name: t("table.filters"), exact: true }))
+      .toBeVisible();
+    expect(tableSearchInput(devicesTable(el).shadowRoot!)).toBeVisible();
+    await expect
+      .element(page.getByRole("columnheader", { name: t("devices.name"), exact: true }))
+      .toBeVisible();
+    await expect
+      .element(page.getByRole("columnheader", { name: t("devices.column_battery") }))
+      .not.toBeInTheDocument();
+    await expect
+      .element(page.getByRole("button", { name: t("table.customise_columns") }))
+      .toBeVisible();
+  });
+
   it("is a remembered table of name, profile, what it shows, battery and last seen, with its menu pinned last", async () => {
     const { el } = await mountWidget<DevicesScreen>("dashboard-devices-screen", {
       api: stubApi({ listDevices: vi.fn().mockResolvedValue([...devices, till]) }),
@@ -781,9 +867,12 @@ describe("the device table", () => {
       expect(dq(el.shadowRoot!, "[data-test=device-battery-mark-n]")).toBeNull();
     });
 
-    it("says Not reported for a device that has never reported", async () => {
+    it("shows a dash and keeps Not reported accessible when a battery has never reported", async () => {
       const el = await mountBattery([reported("x", null, null, null)]);
-      expect(cell(el, "x").textContent!.trim()).toBe(t("devices.battery_not_reported", "es-ES"));
+      expect(cell(el, "x").querySelector('[aria-hidden="true"]')?.textContent).toBe("—");
+      expect(cell(el, "x").querySelector('[part="visually-hidden"]')?.textContent).toBe(
+        t("devices.battery_not_reported", "es-ES"),
+      );
     });
 
     it.each([
@@ -808,8 +897,8 @@ describe("the device table", () => {
             scroll.scrollLeft = scroll.scrollWidth;
             expect(scroll.scrollLeft).toBeGreaterThan(0);
           } else expect(scroll.scrollWidth).toBe(scroll.clientWidth);
-          const label = cell(el, till.id);
-          expect(label.textContent!.trim()).toBe(t("devices.battery_not_reported", locale));
+          const label = cell(el, till.id).querySelector('[aria-hidden="true"]')!;
+          expect(label.textContent!.trim()).toBe("—");
           const text = document.createRange();
           text.selectNodeContents(label);
           const bounds = text.getBoundingClientRect();
@@ -954,8 +1043,11 @@ describe("the device table", () => {
     });
 
     it("is a column a person may hide, sorted by the level", async () => {
+      const viewport: [number, number] = [innerWidth, innerHeight];
+      onTestFinished(() => page.viewport(...viewport));
+      await page.viewport(1280, 900);
       const row = reported("s", 82, false, 1);
-      const el = await mountBattery([row]);
+      const el = await mountBattery([row, devices[1]!]);
       const column = devicesTable(el).columns.find((c) => c.key === "battery")!;
       expect(column.choosable).toBe("shown");
       expect(column.sortValue!(row)).toBe(82);
@@ -1176,6 +1268,9 @@ describe("the device table", () => {
   });
 
   it("shows the equipment columns to someone whose remembered columns predate them, after Shows", async () => {
+    const viewport: [number, number] = [innerWidth, innerHeight];
+    onTestFinished(() => page.viewport(...viewport));
+    await page.viewport(1280, 900);
     // Saved by the table before these columns existed: Battery hidden, Status moved first.
     localStorage.setItem("waitron.devices.table:columns", JSON.stringify({ battery: false }));
     localStorage.setItem(

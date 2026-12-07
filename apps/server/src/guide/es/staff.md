@@ -217,6 +217,8 @@ selecciona el número de **En uso en** para abrir **Dispositivos** con los dispo
 activos que usan ese perfil. Si el perfil sigue en uso, el cuadro de eliminación ofrece
 **Conservar** y **Abrir estos dispositivos**.
 
+Si abres **Dispositivos** desde un perfil, pulsa × en su filtro para volver a ver todos los dispositivos.
+
 Pulsa **Añadir perfil**, elige para qué se usarán los dispositivos y pulsa **Siguiente**. La
 opción rellena los ajustes habituales, que puedes cambiar antes de guardar. Para pasar de una
 caja a una pantalla de cocina, añade un perfil nuevo.

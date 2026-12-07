@@ -100,7 +100,6 @@ const READERS: ReaderRow[] = [
   },
 ];
 
-// The table offers its tools only from nine rows.
 const NINE_READERS: ReaderRow[] = Array.from({ length: 9 }, (_, index) => ({
   ...READERS[0]!,
   id: `r-${index + 1}`,
@@ -2693,14 +2692,6 @@ describe("the card readers' title row and table tools", () => {
       columns: root.querySelector(".columns-trigger") !== null,
     };
   };
-  const defaultOrder = () => [
-    t("payments.reader_col_name"),
-    t("payments.reader_col_status"),
-    t("payments.reader_col_battery"),
-    t("payments.reader_col_used_by"),
-    t("payments.last_seen"),
-    t("payments.reader_col_actions"),
-  ];
   afterEach(() => localStorage.removeItem("waitron.payments.readers.table:column-order"));
 
   it("puts the title and Add a card reader in one row", async () => {
@@ -2717,27 +2708,27 @@ describe("the card readers' title row and table tools", () => {
     expect(button.textContent!.trim()).toBe("Añadir un lector de tarjetas");
   });
 
-  it("offers the search, filters and column chooser with 9 readers and none with 3", async () => {
+  it("offers the search, filters and column chooser with 9 or 3 readers", async () => {
     const many = await mount(stubApi({ listReaders: vi.fn().mockResolvedValue(numbered(9)) }));
     await table(many.el).updateComplete;
     expect(tools(many.el)).toEqual({ search: true, filters: true, columns: true });
     cleanupWidgets();
     const few = await mount(stubApi({ listReaders: vi.fn().mockResolvedValue(numbered(3)) }));
     await table(few.el).updateComplete;
-    expect(tools(few.el)).toEqual({ search: false, filters: false, columns: false });
+    expect(tools(few.el)).toEqual({ search: true, filters: true, columns: true });
   });
 
-  it("draws the default column order with 3 readers, whatever order was saved", async () => {
+  it("restores the saved column order with 3 readers", async () => {
     localStorage.setItem(
       "waitron.payments.readers.table:column-order",
       JSON.stringify(["battery", "provider", "status", "usedBy"]),
     );
     const { el } = await mount(stubApi({ listReaders: vi.fn().mockResolvedValue(numbered(3)) }));
     await table(el).updateComplete;
-    expect(headers(el)).toEqual(defaultOrder());
+    expect(headers(el)[1]).toBe(t("payments.reader_col_battery"));
   });
 
-  it("drops the tools and the saved order when a live update leaves 3 of 9 readers", async () => {
+  it("keeps the tools and saved column order when a live update leaves 3 of 9 readers", async () => {
     localStorage.setItem(
       "waitron.payments.readers.table:column-order",
       JSON.stringify(["battery", "provider", "status", "usedBy"]),
@@ -2750,13 +2741,12 @@ describe("the card readers' title row and table tools", () => {
     expect(tools(el).search).toBe(true);
     listReaders.mockResolvedValue(numbered(3));
     api.liveData.refresh();
-    await vi.waitFor(() =>
-      expect(tools(el)).toEqual({ search: false, filters: false, columns: false }),
-    );
-    expect(headers(el)).toEqual(defaultOrder());
+    await vi.waitFor(() => expect(table(el).rows).toHaveLength(3));
+    expect(tools(el)).toEqual({ search: true, filters: true, columns: true });
+    expect(headers(el)[1]).toBe(t("payments.reader_col_battery"));
   });
 
-  it("keeps the table and its focused row when a live update leaves 8 of 9 readers, and stops narrowing them", async () => {
+  it("keeps the active search, filter and focused row when a live update leaves 8 of 9 readers", async () => {
     const listReaders = vi.fn().mockResolvedValue(numbered(9));
     const api = liveApi({
       listReaders,
@@ -2784,9 +2774,12 @@ describe("the card readers' title row and table tools", () => {
 
     listReaders.mockResolvedValue(numbered(8));
     api.liveData.refresh();
-    await vi.waitFor(() => expect(tools(el).search).toBe(false));
+    await vi.waitFor(() => expect(before.rows).toHaveLength(8));
     expect(table(el)).toBe(before);
-    expect(shown()).toEqual(numbered(8).map((reader) => reader.id));
+    expect(tools(el)).toEqual({ search: true, filters: true, columns: true });
+    expect(tableSearchInput(before.shadowRoot!).value).toBe("Reader 2");
+    expect(before.shadowRoot!.querySelector(".filter-tag")?.textContent).toContain("Online");
+    expect(shown()).toEqual(["r-2"]);
     expect(before.shadowRoot!.activeElement).toBe(activator());
     expect(document.activeElement).toBe(el);
   });

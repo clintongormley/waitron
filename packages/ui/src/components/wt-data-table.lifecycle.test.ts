@@ -75,6 +75,17 @@ async function frames(): Promise<void> {
 const part = (el: WtDataTable<Item>, selector: string) =>
   el.shadowRoot!.querySelector<HTMLElement>(selector)!;
 
+test("fits Filters and Search side by side in a phone-width table without a chooser", async () => {
+  const el = await itemTable({ searchable: true, columns: [nameColumn, statusColumn] });
+  el.style.width = "390px";
+  await frames();
+  const filters = part(el, ".filters-trigger").getBoundingClientRect();
+  const search = part(el, ".table-search").getBoundingClientRect();
+  expect(filters.right).toBeLessThan(search.left);
+  expect(search.top).toBeLessThan(filters.bottom);
+  expect(search.width).toBeGreaterThan(filters.width);
+});
+
 /** Takes the table out of the page and puts it back where it was, as a framework moving it does. */
 async function reattach(el: WtDataTable<Item>, before?: () => void): Promise<void> {
   el.remove();

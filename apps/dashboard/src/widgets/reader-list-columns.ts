@@ -41,7 +41,6 @@ export const readerListStyles = [
 ];
 
 export interface ReaderListColumns {
-  tools: boolean;
   /** Adds the summary cell, from `PhoneRows`; `readerListHidden` then hides the other columns. */
   phone: boolean;
   readers: readonly ReaderRow[];
@@ -183,9 +182,8 @@ function summaryColumn(context: ReaderListColumns): DataTableColumn<ReaderRow> {
 }
 
 export function readerListColumns(context: ReaderListColumns): DataTableColumn<ReaderRow>[] {
-  const { tools } = context;
   // On a phone the chooser would change nothing in sight yet save choices for the wide table.
-  const choosable = tools && !context.phone && { choosable: "shown" as const };
+  const choosable = !context.phone && { choosable: "shown" as const };
   const statusText = (reader: ReaderRow) => readerStatusLabel(context.statusKey(reader));
   return [
     {
@@ -200,17 +198,15 @@ export function readerListColumns(context: ReaderListColumns): DataTableColumn<R
           {
             key: "provider",
             ...choosable,
-            ...(tools && {
-              filter: {
-                label: t("payments.reader_col_provider"),
-                allLabel: t("payments.filter_provider_all"),
-                multiple: true,
-                value: (reader: ReaderRow) => reader.provider,
-                options: [...new Set(context.readers.map((reader) => reader.provider))].map(
-                  (provider) => ({ value: provider, label: context.providerName(provider) }),
-                ),
-              },
-            }),
+            filter: {
+              label: t("payments.reader_col_provider"),
+              allLabel: t("payments.filter_provider_all"),
+              multiple: true,
+              value: (reader: ReaderRow) => reader.provider,
+              options: [...new Set(context.readers.map((reader) => reader.provider))].map(
+                (provider) => ({ value: provider, label: context.providerName(provider) }),
+              ),
+            },
             label: t("payments.reader_col_provider"),
             cell: (reader: ReaderRow) => context.providerName(reader.provider),
             searchValue: (reader: ReaderRow) => context.providerName(reader.provider),
@@ -221,7 +217,7 @@ export function readerListColumns(context: ReaderListColumns): DataTableColumn<R
     {
       key: "status",
       ...choosable,
-      ...(tools && { filter: statusFilter(context) }),
+      filter: statusFilter(context),
       label: t("payments.reader_col_status"),
       searchValue: statusText,
       cell: (reader) =>

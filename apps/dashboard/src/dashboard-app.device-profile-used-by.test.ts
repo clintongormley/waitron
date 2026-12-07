@@ -8,6 +8,7 @@ import {
   mountProfileApp,
   profileScreen,
 } from "./testing/device-settings-fixture.js";
+import { t } from "./i18n/t.js";
 import { profileAction, profileListRoot } from "./testing/profile-table.js";
 import { cleanupWidgets } from "./widgets/test-helpers.js";
 
@@ -69,6 +70,22 @@ it("restores a filtered address on startup", async () => {
   });
   await expect.element(page.getByText("Counter till", { exact: true })).toBeVisible();
   await expect.element(page.getByText("Bar terminal", { exact: true })).not.toBeInTheDocument();
+});
+
+it("lets staff remove a linked profile when none of its devices are active", async () => {
+  await mountProfileApp({
+    path: "/devices/profile/dp1",
+    devices: [{ ...device, active: false }],
+  });
+  const remove = page.getByRole("button", { name: /Remove .*Counter/ });
+  await expect.element(remove).toBeVisible();
+  await expect.element(page.getByRole("searchbox", { name: t("devices.search") })).toBeVisible();
+  await expect.element(page.getByRole("button", { name: t("table.filters") })).toBeVisible();
+  await expect.element(page.getByText("Counter till", { exact: true })).not.toBeInTheDocument();
+  await remove.click();
+  await expect.poll(() => location.pathname).toBe("/devices");
+  await expect.element(page.getByText("Counter till", { exact: true })).toBeVisible();
+  await expect.element(remove).not.toBeInTheDocument();
 });
 
 it("keeps phone rows steady when the Used by tap target appears", async () => {

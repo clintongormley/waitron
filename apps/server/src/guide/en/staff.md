@@ -204,6 +204,8 @@ Select a row to edit it, or Ctrl-click it (Cmd-click on a Mac) to open it in a n
 open **Devices** showing the active devices with that profile. If a profile is still in use, the
 delete dialog offers **Keep it** and **Open these devices**.
 
+When you open **Devices** from a profile, select × on its filter to see all devices again.
+
 Choose **Add profile**, pick what the devices will be used for, then choose **Next**. The choice
 fills in the usual settings, which you can adjust before saving. To change between a till and
 a kitchen screen, add a new profile.

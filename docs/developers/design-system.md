@@ -855,13 +855,12 @@ totals below the detail. Use a single heading row in a tree report with totals. 
 `label` for the first column and `cells` keyed by column. A total cell accepts text, numbers or Lit
 markup.
 
-`wt-data-table` shows its empty message and `empty-action` slot alone when `rows` is empty;
-`keep-toolbar-when-empty` keeps the toolbar above the empty message. When the table has source rows,
-it draws a toolbar if `searchable` is set, a column carries a `filter`, a column is `choosable` and
-the columns hold at least two movable ones (every column but the first and a `pinned: "end"` one), a
-tree has an `expandAllLabel`, or the screen supplies a `toolbar-start`, `toolbar-end` or
-`toolbar-search` control. A filter or search that hides every source row leaves the toolbar
-available so you can change the choice.
+Once a list loads, `wt-data-table` keeps its toolbar available at every size, so you can change a
+choice after it hides every row or the source list becomes empty. Configure it with `searchable`, a column
+`filter`, a `choosable` column with at least two movable columns (every column except the first and
+a `pinned: "end"` one), a tree's `expandAllLabel`, or a `toolbar-start`, `toolbar-end` or
+`toolbar-search` control. An empty list shows the empty message and any `empty-action` below the
+toolbar.
 
 The search box appears only when `searchable` is set. Set `searchLabel` to name what you can find and
 `searchPlaceholder` when a different hint helps. The Filters icon button is named by `filtersLabel`; while its count
@@ -877,7 +876,9 @@ A press outside does not close it: its Close button, Escape inside it, or the Fi
 the first two return focus to the button.
 Toolbar controls follow their markup order at every width: Filters, `toolbar-start`, Expand all,
 `toolbar-end`, search, then Customise. Put a screen-owned search field in `toolbar-search`. The
-table groups Search and Customise on the final line at 640 px or less (`STACKED_SEARCH_WIDTH`).
+table groups Search and Customise at 640 px or less (`STACKED_SEARCH_WIDTH`). When the narrow
+toolbar offers Filters, the built-in Search shares its line with Filters and Customise wherever
+they fit. A slotted Search and Customise take their own line by default at that width.
 
 Style a column's header cell by its `column-<key>` part, its sort button by `column-sort-<key>`,
 and its text label by `column-heading-<key>`.

@@ -90,7 +90,6 @@ import { HardwareDeleteDialog } from "../widgets/hardware-delete-dialog.js";
 import { readerDeleteCopy } from "../widgets/reader-delete-copy.js";
 import { readerDeletedNotice } from "../widgets/reader-deleted-notice.js";
 import { pageToastStyles, syncPageToast } from "../widgets/page-toast.js";
-import { showsTableTools } from "../widgets/table-tools.js";
 import { titleRowStyles } from "../widgets/title-row.js";
 import "../widgets/equipment-profile-picker.js";
 import type { EquipmentProfileAssignment } from "../widgets/equipment-profile-picker.js";
@@ -2325,9 +2324,8 @@ export class PaymentsScreen extends LitElement {
     return status.online ? "online" : "offline";
   }
 
-  #readerColumns(tools: boolean): DataTableColumn<ReaderRow>[] {
+  #readerColumns(): DataTableColumn<ReaderRow>[] {
     return readerListColumns({
-      tools,
       phone: this.#phone.narrow,
       readers: this.readers ?? [],
       showProvider:
@@ -2597,7 +2595,6 @@ export class PaymentsScreen extends LitElement {
       this.errorKey === "payments.linked_reader_missing"
         ? t("payments.linked_reader_missing")
         : this.errorKey && codeMessage(this.errorKey);
-    const tools = showsTableTools(this.readers?.length ?? 0);
     return html`
       ${
         this.simulatedCardPayments === true
@@ -2617,7 +2614,7 @@ export class PaymentsScreen extends LitElement {
           : nothing
       }
       ${errorText ? html`<p class="error" role="alert">${errorText}</p>` : nothing}
-      ${this.#needsCardProvider() ? cardProviderNeeded() : this.#renderReaderTable(tools)}
+      ${this.#needsCardProvider() ? cardProviderNeeded() : this.#renderReaderTable()}
       <dashboard-other-card-machines
         .api=${this.api}
         .sumUpConnected=${
@@ -2664,7 +2661,7 @@ export class PaymentsScreen extends LitElement {
     `;
   }
 
-  #renderReaderTable(tools: boolean): TemplateResult {
+  #renderReaderTable(): TemplateResult {
     return html`<section data-test="readers-section">
       <wt-data-table
         noMatchesMessage=${tableNoMatches()}
@@ -2675,9 +2672,9 @@ export class PaymentsScreen extends LitElement {
         filtersClearAllLabel=${t("table.filters_clear_all")}
         filtersCloseLabel=${t("table.filters_close")}
         aria-label=${t("nav.payments")}
-        ?searchable=${tools}
+        searchable
         searchLabel=${t("payments.readers_search")}
-        viewKey=${tools ? "waitron.payments.readers.table" : nothing}
+        viewKey="waitron.payments.readers.table"
         customiseColumnsLabel=${t("table.customise_columns")}
         customiseLabel=${t("table.customise")}
         restoreColumnsLabel=${t("table.restore_columns")}
@@ -2689,7 +2686,7 @@ export class PaymentsScreen extends LitElement {
         lastShownColumnLabel=${t("table.column_last_shown")}
         columnPositionLabel=${t("table.column_position")}
         .rows=${this.readers ?? []}
-        .columns=${this.#readerColumns(tools)}
+        .columns=${this.#readerColumns()}
         .layoutHiddenColumns=${readerListHidden(this.#phone.narrow)}
         .rowCellParts=${() => "phone-row-cell"}
         ?wrap-to-fit=${this.#phone.narrow}

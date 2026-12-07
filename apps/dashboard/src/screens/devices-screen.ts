@@ -1215,7 +1215,8 @@ export class DevicesScreen extends LitElement {
     const id = device.id;
     if (device.batteryLevel === null)
       return html`<span part="battery-reading" data-test=${`device-battery-${id}`}
-        >${t("devices.battery_not_reported")}</span
+        ><span aria-hidden="true">—</span
+        ><span part="visually-hidden">${t("devices.battery_not_reported")}</span></span
       >`;
     const at = device.batteryReportedAt;
     const stale = at !== null && this.now().getTime() > batteryStaleAfter(at);
