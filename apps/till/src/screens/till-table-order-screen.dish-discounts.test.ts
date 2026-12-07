@@ -73,14 +73,51 @@ const under = (node: Element) =>
   [...node.querySelectorAll(":scope > till-bill-discount-row")].map(label);
 
 it("draws a discount on either portion of a row of identical dishes under the dish, and one on either's extra under the extra's row", async () => {
+  // Given on both portions together, so both hold the same discounts and stay one row; each names
+  // the second portion as its target.
   const { el, fallback } = await fallbackWith([
-    onLine("d-burger", "burger-2"),
-    onLine("d-bacon", "bacon-2", { action: "comp", percentBp: null, takes: "1.50" }),
+    onLine("d-burger", "burger-2", { lineIds: ["burger-1", "burger-2"] }),
+    onLine("d-bacon", "bacon-2", {
+      action: "comp",
+      percentBp: null,
+      takes: "1.50",
+      lineIds: ["bacon-1", "bacon-2"],
+    }),
   ]);
 
   const dish = fallback.querySelector('[data-sent-fallback-line="burger-1"]')!;
   expect(fallback.querySelectorAll("[data-sent-fallback-line]")).toHaveLength(1);
   const extra = dish.querySelector('[data-sent-fallback-extra="bacon-1"]')!;
+  expect(under(dish)).toEqual(["10%"]);
+  expect(under(extra)).toEqual(["Free"]);
+
+  const heard: RemoveDiscountDetail[] = [];
+  el.addEventListener("remove-discount", (event) =>
+    heard.push((event as CustomEvent<RemoveDiscountDetail>).detail),
+  );
+  extra
+    .querySelector("till-bill-discount-row")!
+    .shadowRoot!.querySelector<HTMLElement>("[data-discount-remove]")!
+    .click();
+  expect(heard).toEqual([expect.objectContaining({ discountId: "d-bacon" })]);
+});
+
+it("draws two identical dishes as separate rows once only one holds discounts, each discount under its own portion and extra", async () => {
+  const { el, fallback } = await fallbackWith([
+    onLine("d-burger", "burger-2"),
+    onLine("d-bacon", "bacon-2", { action: "comp", percentBp: null, takes: "1.50" }),
+  ]);
+
+  expect(
+    [...fallback.querySelectorAll("[data-sent-fallback-line]")].map((row) =>
+      row.getAttribute("data-sent-fallback-line"),
+    ),
+  ).toEqual(["burger-1", "burger-2"]);
+  const plain = fallback.querySelector('[data-sent-fallback-line="burger-1"]')!;
+  expect(under(plain)).toEqual([]);
+  expect(under(plain.querySelector('[data-sent-fallback-extra="bacon-1"]')!)).toEqual([]);
+  const dish = fallback.querySelector('[data-sent-fallback-line="burger-2"]')!;
+  const extra = dish.querySelector('[data-sent-fallback-extra="bacon-2"]')!;
   expect(under(dish)).toEqual(["10%"]);
   expect(under(extra)).toEqual(["Free"]);
 
