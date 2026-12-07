@@ -16,6 +16,10 @@ export const tableFilterSectionStyles = css`
 export const tableFilterStyles = css`
   ${tableFilterSectionStyles}
 
+  .filters-trigger {
+    gap: var(--wt-space-2);
+  }
+
   .filter-heading {
     display: flex;
     align-items: center;
@@ -127,7 +131,10 @@ export const tableFilterStyles = css`
 
   :host([stacked-search])
     .table-toolbar:has(> .filters-trigger)
-    .table-search-end[data-search]:is(:not([data-chooser]), :has(> .table-search)) {
+    .table-search-end[data-search]:is(:not([data-chooser]), :has(> .table-search)),
+  :host([stacked-search][phone-rows])
+    .table-toolbar:has(> .filters-trigger)
+    .table-search-end[data-search] {
     flex-basis: var(--compact-search-basis);
   }
 `;

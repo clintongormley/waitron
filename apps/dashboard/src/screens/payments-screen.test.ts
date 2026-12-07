@@ -3371,6 +3371,20 @@ describe("the card readers on a phone", () => {
     },
   );
 
+  it("fits the Spanish search hint on a phone", async () => {
+    setLocale("es-ES");
+    const { el } = await mountAt("390px");
+    el.style.width = "374px";
+    const table = el.shadowRoot!.querySelector("wt-data-table")!;
+    const input = tableSearchInput(table.shadowRoot!);
+    const text = document.createElement("canvas").getContext("2d")!;
+    const style = getComputedStyle(input);
+    text.font = `${style.fontWeight} ${style.fontSize} ${style.fontFamily}`;
+    const available =
+      input.clientWidth - parseFloat(style.paddingInlineStart) - parseFloat(style.paddingInlineEnd);
+    expect(text.measureText(input.placeholder).width).toBeLessThanOrEqual(available);
+  });
+
   it("opens a reader's editor from a tap on its row", async () => {
     const { el } = await mountAt("390px");
     await vi.waitFor(() => expect(part(el, "bar", "title")).not.toBeNull());

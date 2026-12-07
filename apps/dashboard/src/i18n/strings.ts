@@ -9279,7 +9279,7 @@ export const es: Record<StringKey, string> = {
   "payments.paired.lost_settlement":
     "Cargo encontrado después de marcarlo como impagado en Waitron",
 
-  "payments.readers_search": "Buscar lectores de tarjetas",
+  "payments.readers_search": "Buscar lectores",
   "payments.filter_provider_all": "Cualquier proveedor",
   "payments.filter_status_all": "Cualquier estado",
   "payments.simulator_banner":

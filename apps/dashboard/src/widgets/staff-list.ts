@@ -17,6 +17,12 @@ import { staffPersonHref } from "../screens/staff-address.js";
 const personKey = (person: PersonSummary): string => person.personId;
 const personHref = (person: PersonSummary): string => staffPersonHref(person.personId);
 
+const personStatus = (person: PersonSummary) =>
+  html`<dashboard-status-dot
+      tone=${person.status === "active" ? "success" : person.status === "pending" ? "warning" : "muted"}
+    ></dashboard-status-dot
+    >${statusName(person.status)}`;
+
 export interface EditPersonDetail {
   personId: string;
   opener?: HTMLElement;
@@ -123,7 +129,7 @@ export class StaffList extends LitElement {
         key: "status",
         choosable: "shown",
         label: t("staff.field_status"),
-        cell: (person) => statusName(person.status),
+        cell: personStatus,
         sortValue: (person) => statusName(person.status),
         filter: {
           label: t("staff.filter_status"),
@@ -187,10 +193,7 @@ export class StaffList extends LitElement {
       columns,
       phoneRow: (person) => ({
         title: person.displayName,
-        end: html`<dashboard-status-dot
-            tone=${person.status === "active" ? "success" : person.status === "pending" ? "warning" : "muted"}
-          ></dashboard-status-dot
-          >${statusName(person.status)}`,
+        end: personStatus(person),
         detail: [roleNames(person), person.email].filter(Boolean).join(" · "),
       }),
     });

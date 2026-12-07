@@ -83,7 +83,7 @@ see [Primitives](design-system.md#primitives).
 - `wt-toast` announces a short, dismissible message. Its notice action moves below the message when the two would squeeze the text. See **2 new alerts**.
 - `wt-spinner` shows that work is in progress. See the spinners beside **Searching…**.
 - `wt-placeholder` reserves space for content while its first read is pending. See the grey shape beside the spinners.
-- `wt-count-badge` shows a count in a small badge with an optional status colour. The shared table positions its notice badge at the top corner of the Filters button. See **3**, **12**, **120** and **5** below the spinners.
+- `wt-count-badge` shows a count in a small badge with an optional status colour. The shared table puts its notice badge beside the funnel inside the Filters button. See **3**, **12**, **120** and **5** below the spinners.
 - `dashboard-status-dot` puts a small coloured dot, a hollow ring or a small spinner before a dashboard status word, which carries the meaning. It carries its own styles, so it works inside a `wt-data-table` cell. See a printed job's status in the print preview and in the Printers jobs table's Status column, and **Unpublished changes** in the Menus list's Status column. [Source](../../apps/dashboard/src/widgets/status-dot.ts)
 - `wt-lozenge` shows a short status in a soft-tinted badge, grey, blue, green, amber or red by what it says. See [Status badges](design-system.md#status-badges-wt-lozenge). [Source](../../packages/ui/src/components/wt-lozenge.ts)
 - `wt-relative-time` shows a time relative to now. See **Updated** and **Closes** above **Ticket**.

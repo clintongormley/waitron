@@ -2739,15 +2739,18 @@ including theme, node, box and backup, are outside it. The zone map remains a co
 
 ### A `wt-data-table` row-menu column is keyed `actions` and declared `pinned: "end"`
 
-For a dashboard list, use the shared table’s `phoneRow` callback to supply its title, status or
-value, and details. The table keeps the pinned row menu. Use `layoutHiddenColumns` for a layout that
-omits specific wide columns while their search, filters and sorting stay available.
-
 **A `wt-data-table` row-menu column is keyed `actions` and declared `pinned: "end"`**, so the
 menu stays on a phone's screen (owner decision, A155). Guard: `scripts/pinned-actions-column.test.ts`,
 weaker than its name — it knows a menu column only by the literal `key: "actions"`, so every
 object with that key is held to the rule and a data column must take another key. See
 [design-system.md](design-system.md).
+
+### Phone rows in dashboard lists
+
+Use the shared table’s `phoneRow` callback to supply the row title, trailing value and details.
+The table keeps the pinned row menu. Use `layoutHiddenColumns` to omit columns from the regular
+table while retaining their search, filters and sort. The phone summary uses the first heading
+and pinned end columns even when the regular table omits them.
 
 ### Every colour, spacing, radius and font reads a `--wt-*` token
 

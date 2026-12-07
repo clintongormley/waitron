@@ -5567,6 +5567,43 @@ test("switches at 48 rem of the table's width and keeps the last layout while hi
   });
 });
 
+test("uses the root text size to decide when the table fits its columns", async () => {
+  await inWindow(1280, 900, async () => {
+    const root = document.documentElement;
+    const before = root.style.fontSize;
+    onTestFinished(() => {
+      root.style.fontSize = before;
+    });
+    root.style.fontSize = "16px";
+    const el = await table(phoneList);
+    el.style.width = "800px";
+    expect(headers(el)).toEqual(["Name", "Count", "Actions"]);
+    root.style.fontSize = "20px";
+    await expect.poll(() => headers(el)).toEqual(["Name", "Actions"]);
+  });
+});
+
+test("keeps the first heading for the summary when a screen hides that wide column", async () => {
+  await inWindow(390, 844, async () => {
+    const el = await table({ ...phoneList, layoutHiddenColumns: ["name"] });
+    expect(headers(el)).toEqual(["Name", "Actions"]);
+    el.style.width = "49rem";
+    await expect.poll(() => headers(el)).toEqual(["Count", "Actions"]);
+  });
+});
+
+test("updating phone row content at the same width needs no synchronous width read", async () => {
+  await inWindow(390, 844, async () => {
+    const el = await table(phoneList);
+    const measure = vi.spyOn(el, "getBoundingClientRect");
+    el.rows = [{ id: "b", name: "Bea", count: 7 }];
+    el.phoneRow = (row) => ({ title: row.name, detail: `${row.count} boxes` });
+    await el.updateComplete;
+    expect(rowText(el)).toEqual(["Bea7boxesEdit"]);
+    expect(measure).not.toHaveBeenCalled();
+  });
+});
+
 test("keeps report columns on a narrow table with a phone summary configured", async () => {
   await inWindow(390, 844, async () => {
     const el = await table({ ...phoneList, report: true });
@@ -8231,8 +8268,14 @@ test("Filters is drawn first, as an icon button named by its label and its count
     search.getBoundingClientRect().left,
   );
   expect(trigger.getAttribute("aria-label")).toBe("Filters 1");
-  expect(trigger.querySelector('wt-icon[name="table-filter"]')).not.toBeNull();
-  expect(trigger.querySelector("wt-count-badge")!.shadowRoot!.textContent).toBe("1");
+  const icon = trigger.querySelector('wt-icon[name="table-filter"]')!.getBoundingClientRect();
+  const badge = trigger.querySelector("wt-count-badge")!;
+  expect(badge.shadowRoot!.textContent).toBe("1");
+  const count = badge.getBoundingClientRect();
+  const button = trigger.getBoundingClientRect();
+  expect(count.left).toBeGreaterThan(icon.right);
+  expect(count.right).toBeLessThan(button.right);
+  expect(count.top + count.height / 2).toBeCloseTo(icon.top + icon.height / 2, 0);
   expect(trigger.hasAttribute("aria-describedby")).toBe(false);
   expect(trigger.getAttribute("aria-expanded")).toBe("false");
   expect(root.getElementById(trigger.getAttribute("aria-controls")!)).toBe(
@@ -9877,6 +9920,42 @@ test("A462 Customise follows search through forwarded slot changes in a narrow c
   search.remove();
   await vi.waitFor(() => expect(el.hasAttribute("stacked-search")).toBe(false));
   expect(trigger(el).getBoundingClientRect().width).toBeGreaterThan(0);
+});
+
+test("keeps Filters, slotted Search and Customise on one line above phone rows", async () => {
+  await inWindow(390, 844, async () => {
+    const el = await table({
+      ...phoneList,
+      columns: [
+        choosable[0]!,
+        {
+          ...choosable[1]!,
+          filter: {
+            label: "Count",
+            allLabel: "Any count",
+            value: (row) => String(row.count),
+            options: [{ value: "2", label: "Two" }],
+            initial: "2",
+          },
+        },
+        choosable[2]!,
+      ],
+    });
+    const search = document.createElement("wt-input");
+    search.type = "search";
+    search.label = "Search";
+    search.slot = "toolbar-search";
+    el.append(search);
+    await expect.poll(() => el.hasAttribute("stacked-search")).toBe(true);
+    const filter = el.shadowRoot!.querySelector(".filters-trigger")!.getBoundingClientRect();
+    const input = search.getBoundingClientRect();
+    const chooser = trigger(el).getBoundingClientRect();
+    const midpoint = ({ top, bottom }: DOMRect) => (top + bottom) / 2;
+    expect(midpoint(input)).toBeCloseTo(midpoint(filter), 0);
+    expect(midpoint(chooser)).toBeCloseTo(midpoint(filter), 0);
+    expect(input.left).toBeGreaterThan(filter.right);
+    expect(chooser.left).toBeGreaterThan(input.right);
+  });
 });
 
 test("A462 Customise stays after both search channels with no matches or no source rows", async () => {

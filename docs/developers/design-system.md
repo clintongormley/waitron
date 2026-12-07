@@ -883,8 +883,9 @@ For a dashboard list, give the table a `phoneRow(row)` callback that returns `ti
 first column. At 48 rem wide or less, the table uses the summary in the first column and keeps its
 pinned end columns and row controls. Headings remain accessible and appear when focused. Search,
 filters, sort and saved column choices still use the table’s regular columns. The chooser saves
-choices for the wide view. Use `layoutHiddenColumns` to omit particular columns in a screen’s own
-layout while retaining its search, sort, filters and column choices.
+choices for the wide view. Use `layoutHiddenColumns` to omit particular columns from the regular
+table while retaining its search, sort, filters and column choices. The fixed phone summary keeps
+its heading and pinned end columns regardless of that list.
 
 Set `report` for one-line report rows at `--wt-tap-min` height. Mark numeric columns with
 `numeric: true`. Sort on the raw number, even when the displayed value contains a currency sign or
@@ -908,7 +909,7 @@ toolbar when there are no rows.
 
 The search box appears only when `searchable` is set. Set `searchLabel` to name what you can find and
 `searchPlaceholder` when a different hint helps. The Filters button uses `filtersLabel` and places
-a `wt-count-badge` with `tone="notice"` on its top trailing corner. The count follows the label in
+a `wt-count-badge` with `tone="notice"` beside its icon. The count follows the label in
 the button's name ("Filters 1"). A filtered heading draws the teal line under its visible text and
 includes the filtered state in its accessible name. Supply `filteredColumnLabel`,
 `filtersClearAllLabel` and `filtersCloseLabel` to translate those names and controls.
@@ -922,7 +923,8 @@ Toolbar controls follow their markup order at every width: Filters, `toolbar-sta
 `toolbar-end`, search, then Customise. Put a screen-owned search field in `toolbar-search` to fill
 the available width like the built-in Search. The table groups Search and Customise at 640 px or less (`STACKED_SEARCH_WIDTH`). When the narrow
 toolbar offers Filters, the built-in Search shares its line with Filters and Customise wherever
-they fit. A slotted Search and Customise take their own line by default at that width.
+they fit. With phone rows, a slotted Search can also share the line. In other narrow layouts, a
+slotted Search and Customise take their own line by default.
 
 Style a column's header cell by its `column-<key>` part, its sort button by `column-sort-<key>`,
 and its text label by `column-heading-<key>`.

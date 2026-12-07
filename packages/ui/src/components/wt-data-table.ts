@@ -419,13 +419,6 @@ export class WtDataTable<Row = unknown> extends LitElement {
         outline-offset: var(--wt-focus-offset);
       }
 
-      .filters-count {
-        position: absolute;
-        inset-block-start: calc(-1 * var(--wt-space-1));
-        inset-inline-end: calc(-1 * var(--wt-space-1));
-        pointer-events: none;
-      }
-
       .filters-panel {
         position: fixed;
         margin: 0;
@@ -1354,8 +1347,12 @@ export class WtDataTable<Row = unknown> extends LitElement {
       const keys = this.#rowsByKey();
       this.searchExpanded = new Set([...this.searchExpanded].filter((key) => keys.has(key)));
     }
+    const phoneRowEnabledChanged =
+      changed.has("phoneRow") && Boolean(changed.get("phoneRow")) !== Boolean(this.phoneRow);
+    const phoneLayoutChanged =
+      (changed.has("report") || phoneRowEnabledChanged) && this.#measurePhoneRows();
     if (
-      this.#measurePhoneRows() ||
+      phoneLayoutChanged ||
       changed.has("rows") ||
       changed.has("columns") ||
       changed.has("selectable") ||
@@ -1522,11 +1519,10 @@ export class WtDataTable<Row = unknown> extends LitElement {
   }
 
   #renderedColumns(preferred: DataTableColumn<Row>[]): DataTableColumn<Row>[] {
+    if (this.phoneRow && this.hasAttribute("phone-rows"))
+      return phoneRowColumns(preferred, this.phoneRow, this.phoneRowLabel);
     const hidden = this.layoutHiddenColumns;
-    const shown = hidden ? preferred.filter((column) => !hidden.includes(column.key)) : preferred;
-    return this.phoneRow && this.hasAttribute("phone-rows")
-      ? phoneRowColumns(shown, this.phoneRow, this.phoneRowLabel)
-      : shown;
+    return hidden ? preferred.filter((column) => !hidden.includes(column.key)) : preferred;
   }
 
   /** The person's visible columns, in their order; the first column stays selected. */
@@ -2906,7 +2902,6 @@ export class WtDataTable<Row = unknown> extends LitElement {
       ${
         activeCount
           ? html`<wt-count-badge
-              class="filters-count"
               tone="notice"
               .count=${activeCount}
               aria-hidden="true"
