@@ -1510,3 +1510,19 @@ for (const tree of [false, true]) {
     expect(headerWidths(el)).toEqual(before);
   });
 }
+
+test("in a tree row that opens something, a click on a column that opts out opens nothing", async () => {
+  await wide();
+  const opened = vi.fn();
+  const el = await table({
+    ...treeProps,
+    columns: [nameColumn, { key: "own", label: "Own", activatesRow: false, cell: () => "" }],
+    rowClick: opened,
+  });
+  const own = el.shadowRoot!.querySelector('tr[data-row-key="eggs"] td:last-child')!;
+  const at = box(own);
+  const hit = el.shadowRoot!.elementFromPoint(at.x + 2, at.y + 2) as HTMLElement;
+  expect(hit).toBe(own);
+  hit.click();
+  expect(opened).not.toHaveBeenCalled();
+});
