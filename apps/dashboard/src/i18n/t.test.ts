@@ -80,12 +80,13 @@ it.each([
 });
 
 it.each(["ca-ES", "ca-ES-valencia"])(
-  "words the saved timing warning and singular count in %s",
+  "words the saved timing warning and product counts in %s",
   (locale) => {
     expect(t("courses.warn_after", locale)).toBe(
       "En espera · aviseu si no s’envia {n} min després de servir els plats anteriors",
     );
     expect(t("courses.product_count_one", locale)).toBe("{count} producte");
+    expect(t("courses.product_count", locale)).toBe("{count} productes");
   },
 );
 
