@@ -130,7 +130,7 @@ it("draws an ordinary dish's options as parts that each end in their dot, in the
     lineNo: 8,
     lineId: "line-8",
     name: "Steak",
-    description: ["Green pepper sauce", "Baker's potatoes", "Padrón peppers"],
+    description: ["Green pepper sauce", "Baker's potatoes", "Fried green peppers"],
   };
   for (const review of [false, true]) {
     const { row } = picker([steak, ham], review, new Map([[8, 1]]));
@@ -141,7 +141,7 @@ it("draws an ordinary dish's options as parts that each end in their dot, in the
     expect(parts.map((part) => part.textContent)).toEqual([
       "Green pepper sauce ·",
       "Baker's potatoes ·",
-      "Padrón peppers",
+      "Fried green peppers",
     ]);
   }
   const { row } = picker([steak, ham]);
