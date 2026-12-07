@@ -1,46 +1,41 @@
-# A950 Step 7 · Overnight activation
+# A950 Step 7 · Signed overnight rehearsal
 
-A standalone box installs its signed offer while the venue is quiet and shows the result in Box
-status. Reuse the supervised offered install and its automatic rollback. The owner cleared the
-parent plan on 9 November at 22:04. The 6 December 09:09 relay in Lane F `questions.md` puts the
-signed rehearsal on the first two real releases. The M710q unsigned run projected that both paths
-fit 03:00–05:00 from cold public-image pulls, a checked commit install and manual Restore.
+Measure whether a standalone box can install a signed offer and, if its checks fail, reopen the
+old release before the overnight window ends. Use the first two real releases as directed in the
+6 December 09:09 Lane F owner relay. The M710q result projects that both unsigned paths fit
+03:00–05:00 from cold public-image pulls, a checked commit install and manual Restore.
 [Parent plan](2026-11-09-a950-shorter-upgrades.md) ·
-[Physical result](2026-12-06-f-a950-unsigned-spare-rehearsal.md#7-december-2026-checked-upgrade-and-restore-result)
+[Unsigned result](2026-12-06-f-a950-unsigned-spare-rehearsal.md#7-december-2026-checked-upgrade-and-restore-result)
 
-**Measure before activation.** Use the first signed release as a reporting-capable baseline and
-publish the second as an offer only the isolated spare can take. On that box, temporarily point the
-existing timer service at `install-offered-upgrade`. Time the actual tick, signed lookups and cold
-digest pulls, online trial and recheck, and healthy reopening after success and after an induced
-stopped readiness failure. Require automatic rollback and the existing status and email on the
-reopened baseline. Record the releases, data size, clock and observed cutoff. Before activation,
-record the applicable capacity, low-space and Linux power-cut results required by the parent plan.
-[Publishing](../../operations/release.md#offer-a-release-to-a-group) ·
-[Recovery rehearsal](../../../bench/box-installer/README.md#check-a-manual-upgrade-and-interrupted-recovery)
+**Set up the spare.** Use an isolated standalone preproduction box with synthetic data, an
+operator console and a local test inbox. Verify the first release can show offered upgrades and
+rollbacks in Box status. Take a baseline with a fiscal sale, closed orders and ten minutes of
+quiet. Publish the second stable release to this box alone through the existing signed offer
+workflow. Record the releases, image digests, state size, saved hours and venue time zone. Leave
+the published offer paused for other boxes.
+[Publishing](../../operations/release.md#offer-a-release-to-a-group)
 
-**Set the window from those runs.** Compare the existing 60-minute minimum with the wait to the
-first half-hour tick, including timer delay, plus a measured preparation budget and enough time
-for the slower of healthy upgrade or healthy rollback. Keep the existing 30-minute post-trial
-reserve unless the evidence calls for more. Check the available time at admission and after the
-trial. Keep saved hours and skip installation if a particular window is too short. The current
-90-second service limit is for checking offers. Before changing it, name the bounded operations,
-measure the remaining waits and use the Linux run to prove that a service interruption after a
-stopped copy reaches recovery. Leave activation dormant if any of these checks fails.
-[Current window](../../../scripts/box/upgrades/cli.mjs#L257) ·
-[Current service](../../../deploy/box/waitron-upgrade.service)
+**Time the installed path.** On the spare only, add a temporary systemd drop-in that selects
+`install-offered-upgrade` and lifts the check-only service's 90-second limit for the measured run.
+Reuse the real timer and its window condition. Record the scheduled tick, actual start, offer and
+release verification, cold digest pulls, online capture and trial, final recheck, and healthy
+reopening. Reset the isolated baseline and repeat with the existing port blocker to force a
+stopped readiness refusal. Let the installer finish its recovery. Record when Box status shows
+**Last offered upgrade** and when the test inbox gets the `upgrade.rolled_back` email.
+[Timer and service](../../../deploy/box/waitron-upgrade.service) ·
+[Offered install](../../../deploy/README.md#rehearsing-an-offered-install) ·
+[Port blocker](../../../bench/box-installer/README.md#check-a-manual-upgrade-and-interrupted-recovery)
 
-**Switch the existing timer after qualification.** In `deploy/box/waitron-upgrade.service` and
-`deploy/waitron.sh`, schedule the offered install for eligible ticks and retain the current offer
-check when installation is paused or hours are cleared. Keep saved settings and signed offer
-history. Propose switching manually enabled check-only timers at the same release as default
-activation on newly built and upgraded managed boxes. Keep the reporting baseline requirement at
-runtime because driver refresh can replace the unit before a candidate succeeds. Wire recipe
-enablement in `deploy/box/build.sh`. Use the existing host lock and standalone and quiet checks.
-[Driver refresh](../../../deploy/waitron.sh#L1197)
+**Pass rule.** The signed trial and final recheck finish by 04:30 for the default 03:00–05:00
+window. Both runs reach verified health before 05:00, with the expected release, result and original
+live fiscal record count. The rollback is automatic and provides the status and email above.
+Otherwise record the failing stage. Use these timings, including the delay to the first half-hour
+tick, to assess the existing 60-minute minimum and 30-minute post-trial reserve. Record the actual
+margins and data size tested. Remove the drop-in, restore the spare's prior timer state and pause
+the test offer. Keep the timings and outcome in this file and raw logs outside Git.
+[Current cutoff](../../../scripts/box/upgrades/cli.mjs#L257)
 
-**Proof and size.** In `scripts/waitron-sh.test.mjs` and `scripts/box/upgrades/cli.test.mjs`, first
-prove failures for the relevant timer wiring and the measured window boundaries in
-`scripts/box/upgrades/cli.mjs`. Keep checks for pause, clear, slow trial and a previously enabled
-timer. The signed spare run owns real dispatch and recovery. Update `deploy/README.md` and the
-A950 backlog entry. Estimate 100–180 product lines and 160–260 test lines. Use the existing
-settings, status and fiscal paths. Paired boxes remain out of scope.
+The rehearsal changes zero tracked product or test lines. Use its result and the parent plan's
+capacity and interruption evidence to plan activation separately. Settle what happens to timers
+already enabled for checks and how the running box recovers from an interrupted automatic attempt
+before changing the installed service.
