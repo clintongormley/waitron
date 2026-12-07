@@ -221,8 +221,7 @@ export interface PendingReread {
   /** The bill read when it is not the dialog's: Pay for items' new bill. */
   billId?: string;
   pending: Map<string, PayTaken>;
-  timer: ReturnType<typeof setInterval>;
-  stopLive(): void;
+  stop(): void;
   out: boolean;
   retry: boolean;
 }

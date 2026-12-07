@@ -15,6 +15,7 @@ import {
   type HistoricalReceiptOpening,
 } from "./screens/till-document-delivery.js";
 import { queuedLiveRefresh } from "./state/live-gate.js";
+import { watchPendingCard } from "./state/pending-card-watch.js";
 import { TillTableOpening } from "./state/till-table-opening.js";
 import { TillTableSplit } from "./state/till-table-split.js";
 import { KitchenEntryCountRead } from "./state/kitchen-entry-counts.js";
@@ -670,7 +671,6 @@ const NO_PARTY_DRAFTS: readonly PartyDraft[] = Object.freeze([]);
  * bill's refresh waits this long for a save that is out, so one with no answer holds up what follows
  * the refresh, such as the tables after Move guests, by no more than a floor poll's limit. */
 const FLOOR_POLL_LIMIT_MS = 25_000;
-const PENDING_REREAD_MS = 5_000;
 /** How long a sign-out waits for the request for the owed receipt before ending the server session,
  * which would refuse the request if it arrived first. */
 export const OWED_RECEIPT_WAIT_MS = 3_000;
@@ -12762,31 +12762,22 @@ export class TillApp extends LitElement {
       return;
     }
     this.#stopPendingReread();
-    const live = this.#live;
-    const refresh = queuedLiveRefresh(live, {
-      types: ["bill_payments"],
-      refreshOnEveryReady: true,
-      run: () => this.#refreshPendingPayment(reread),
-    });
     const reread: PendingReread = {
       dialogId,
       ...(billId === undefined ? {} : { billId }),
       pending: new Map([[paymentId, taken]]),
       out: false,
       retry: false,
-      stopLive: refresh.stop,
-      timer: setInterval(() => {
-        if (!live?.up || reread.retry) refresh.requestIfIdle();
-      }, PENDING_REREAD_MS),
+      stop: watchPendingCard(this.#live, {
+        retry: () => reread.retry,
+        run: () => this.#refreshPendingPayment(reread),
+      }),
     };
     this.#pendingReread = reread;
   }
 
   #stopPendingReread(): void {
-    if (this.#pendingReread !== null) {
-      clearInterval(this.#pendingReread.timer);
-      this.#pendingReread.stopLive();
-    }
+    this.#pendingReread?.stop();
     this.#pendingReread = null;
   }
 
