@@ -31,7 +31,12 @@ import { decimal, saleId as brandSaleId } from "@waitron/shared";
 import type { Hono } from "hono";
 import { readInvoiceTyping } from "./invoice-typing.js";
 import { correctCustomer } from "./testing/customer-fix.js";
-import { openedCorrection, previewedSplit } from "./testing/invoice-correction.js";
+import {
+  adminSessionOf,
+  openedCorrection,
+  previewedSplit,
+  seedFullInvoiceCorrection,
+} from "./testing/invoice-correction.js";
 import { readOrderDetail } from "./orders-detail.js";
 import { listOrders } from "./orders-list.js";
 import { readInvoiceNumber } from "./stored-order-lines.js";
@@ -531,6 +536,35 @@ describe("POST /api/transactions/:saleId/customer-change to another customer", (
       invoice: {
         number: await inTx(venue, (tx) => readInvoiceNumber(tx, brandSaleId(invoiceSaleId))),
         customer: LIGHTHOUSE.legalName,
+      },
+      credit: {
+        number: await inTx(venue, (tx) => readInvoiceNumber(tx, brandSaleId(creditSaleId))),
+        replacement: null,
+      },
+    });
+  });
+
+  it("shows on the old F1's order that it was invoiced again with the same customer's corrected details, not moved", async () => {
+    const { billId, saleId } = await fixture.fullInvoice(sold, { cash: "37.00" });
+    await seedFullInvoiceCorrection(venue, brandSaleId(saleId), "1.10", {
+      sessionId: await adminSessionOf(venue),
+    });
+    const answer = await change(saleId, {
+      submissionId: randomUUID(),
+      recipient: { ...HARBOUR, legalName: "Harbour Foods Ltd" },
+      correctiveDelivery: { medium: "print", printerId: officeId },
+    });
+    expect(answer.status, JSON.stringify(answer.json)).toBe(200);
+    expect(answer.json).toMatchObject({ kind: "reissued" });
+    const { creditSaleId, invoiceSaleId } = await linkOf(saleId);
+
+    const detail = await inTx(venue, (tx) => readOrderDetail(tx, billId, "all", false));
+
+    expect(detail.reissue).toEqual({
+      correctedDetails: true,
+      invoice: {
+        number: await inTx(venue, (tx) => readInvoiceNumber(tx, brandSaleId(invoiceSaleId))),
+        customer: "Harbour Foods Ltd",
       },
       credit: {
         number: await inTx(venue, (tx) => readInvoiceNumber(tx, brandSaleId(creditSaleId))),

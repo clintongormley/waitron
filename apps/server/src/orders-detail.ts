@@ -1,4 +1,9 @@
-import { formatInvoiceNumber } from "@waitron/core";
+import {
+  customerColumns,
+  formatInvoiceNumber,
+  sameCustomer,
+  storedCounterparty,
+} from "@waitron/core";
 import type { RecipientIdentifierType } from "@waitron/country";
 import {
   type Transaction,
@@ -77,11 +82,14 @@ export interface OrderInvoice {
   rungBy: string | null;
 }
 
-/** The swap that made a receipt a full invoice: the full invoice and the receipt's credit,
- * with the number of the credit's replacement when it has one. */
+/** A receipt made a full invoice, or a full invoice moved to another customer or invoiced again
+ * with the same customer's corrected details: the new full invoice and the original's credit, with
+ * the number of the credit's replacement when it has one. */
 export interface OrderReissue {
-  /** Set when the sale was a full invoice moved to another customer, not a receipt. */
+  /** Set when the sale was a full invoice moved to another customer. */
   moved?: true;
+  /** Set when the sale was a full invoice invoiced again to the same customer (`sameCustomer`). */
+  correctedDetails?: true;
   invoice: { number: string; customer: string };
   credit: { number: string; replacement: string | null };
 }
@@ -529,10 +537,9 @@ async function readReissue(tx: Transaction, saleId: string): Promise<OrderReissu
       id: sales.id,
       number: sales.invoiceNumber,
       code: invoiceSeries.code,
-      customer: sales.counterpartyLegalName,
       correctsSaleId: sales.correctsSaleId,
       replacesOriginal: sales.replacesOriginal,
-      customerTaxId: sales.counterpartyTaxId,
+      ...customerColumns,
     })
     .from(sales)
     .innerJoin(invoiceSeries, eq(invoiceSeries.id, sales.seriesId))
@@ -548,13 +555,13 @@ async function readReissue(tx: Transaction, saleId: string): Promise<OrderReissu
   const replacement = documents.find(
     (document) => document.correctsSaleId === link.creditId && document.replacesOriginal,
   );
+  const was = storedCounterparty(original);
+  // Both reissue writers file the new invoice through `writeSale` with a customer it checks
+  // (`checkedCounterparty`).
+  const now = storedCounterparty(invoice)!;
   return {
-    ...(original.customerTaxId === null ? {} : { moved: true as const }),
-    // recordReissue files the full invoice through checkedCounterparty, which refuses a blank name.
-    invoice: {
-      number: formatInvoiceNumber(invoice.code, invoice.number),
-      customer: invoice.customer!,
-    },
+    ...(was !== null && (sameCustomer(was, now) ? { correctedDetails: true } : { moved: true })),
+    invoice: { number: formatInvoiceNumber(invoice.code, invoice.number), customer: now.legalName },
     credit: {
       number: formatInvoiceNumber(credit.code, credit.number),
       replacement:

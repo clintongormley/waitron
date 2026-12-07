@@ -422,6 +422,10 @@ export const en = {
   "orders.detail.moved": "Invoiced to another customer: {invoice} {customer} · credit {credit}",
   "orders.detail.moved_credit_replaced":
     "Invoiced to another customer: {invoice} {customer} · credit {credit}, replaced by {replacement}",
+  "orders.detail.details_corrected":
+    "Invoiced again with corrected customer details: {invoice} {customer} · credit {credit}",
+  "orders.detail.details_corrected_credit_replaced":
+    "Invoiced again with corrected customer details: {invoice} {customer} · credit {credit}, replaced by {replacement}",
   "orders.detail.rung_by": "Rung by {name}",
   "orders.detail.payments": "Payments",
   "orders.detail.cash": "Cash",
@@ -5741,6 +5745,10 @@ export const es: Record<StringKey, string> = {
   "orders.detail.moved": "Facturada a otro cliente: {invoice} {customer} · abono {credit}",
   "orders.detail.moved_credit_replaced":
     "Facturada a otro cliente: {invoice} {customer} · abono {credit}, sustituido por {replacement}",
+  "orders.detail.details_corrected":
+    "Facturada de nuevo con los datos del cliente corregidos: {invoice} {customer} · abono {credit}",
+  "orders.detail.details_corrected_credit_replaced":
+    "Facturada de nuevo con los datos del cliente corregidos: {invoice} {customer} · abono {credit}, sustituido por {replacement}",
   "orders.detail.rung_by": "Cobrada por {name}",
   "orders.detail.payments": "Pagos",
   "orders.detail.cash": "Efectivo",

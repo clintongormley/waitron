@@ -118,10 +118,13 @@ export interface OrderDetailDto {
     total: string;
     rungBy: string | null;
   }[];
-  /** Null unless the bill's receipt was made a full invoice. */
+  /** Null unless the bill's receipt was made a full invoice, or its full invoice was moved to
+   * another customer or invoiced again with the same customer's corrected details. */
   reissue: {
     /** Set when the bill's full invoice was moved to another customer. */
     moved?: true;
+    /** Set when the bill's full invoice was invoiced again to the same customer. */
+    correctedDetails?: true;
     invoice: { number: string; customer: string };
     credit: { number: string; replacement: string | null };
   } | null;
