@@ -921,12 +921,14 @@ describe("the name dialog's Add, which opening it already asks for", () => {
     expect(vi.mocked(api.createPrinter).mock.calls[0]![0]).toMatchObject({ name: "EPSON TM-T20" });
   });
 
-  it("a name emptied by an edit keeps Add drawn ready but unpressable once tried", async () => {
+  it("a name emptied by an edit makes Add quiet immediately and sends nothing", async () => {
     const { el, api } = await openName(unregistered);
-    await typeInto(el, "[data-test=discovered-name-SN-1]", "");
-    expect(await state(el, "confirm-add-printer")).toEqual(ready);
+    const field = "[data-test=discovered-name-SN-1]";
+    await typeInto(el, field, "");
+    expect(await state(el, "confirm-add-printer")).toEqual(quiet);
+    expect(q<HTMLElementTagNameMap["wt-input"]>(el, field)!.error).toBe(t("form.name_required"));
     await press(el, "confirm-add-printer");
-    expect(await state(el, "confirm-add-printer")).toEqual(blocked);
+    await settle();
     expect(api.createPrinter).not.toHaveBeenCalled();
   });
 });

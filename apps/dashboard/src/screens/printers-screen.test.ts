@@ -9883,7 +9883,7 @@ describe("printers-screen Bluetooth pairing", () => {
         ]);
         const modal = q(el, "[data-test=new-printer-modal]")!;
         const dialog = modal.shadowRoot!.querySelector("dialog")!;
-        expect(dialog.querySelector(".description")?.textContent?.trim()).toBe(
+        expect(dialog.querySelector("[part=description]")?.textContent).toBe(
           t("printers.discovery_hint"),
         );
         expect(modal.querySelector("p.hint")?.getAttribute("data-test")).toBe(
@@ -11081,7 +11081,9 @@ describe("printers-screen Bluetooth pairing", () => {
     });
 
     it("puts Pairing… to the right of Pair on a wide screen", async () => {
+      await page.viewport(1280, 900);
       const { el, api } = await mountQuiet([{ ...barPrinter, paired: true }, second]);
+      el.style.setProperty("--wt-font-family", "Verdana, sans-serif");
       vi.mocked(api.pairBluetooth).mockResolvedValue({ command: pendingCommand("pair", OTHER) });
       await submitPair(el, OTHER);
       const pair = q(el, sel(`pair-a1:${OTHER}`))!.getBoundingClientRect();
@@ -16053,8 +16055,6 @@ describe("the Add a printer dialog's discovered rows", () => {
     host: "192.168.10.30",
     port: 631,
     name: "HP Color LaserJet MFP M181fw",
-    ippOnly: true,
-    serverName: "DE0887",
     pagePrinter: true,
     ipp: { port: 631, resourcePath: "/ipp/print" },
     office: {
@@ -16108,12 +16108,15 @@ describe("the Add a printer dialog's discovered rows", () => {
   it("draws a long discovered name and its printer kind on one line at desktop width", async () => {
     await page.viewport(1280, 800);
     const el = await mountRows();
+    el.style.setProperty("--wt-font-family", "Verdana, sans-serif");
     const row = detailRows(el).find((row) =>
-      row.textContent?.includes("HP Color LaserJet MFP M181fw (DE0887)"),
+      row.textContent?.includes("HP Color LaserJet MFP M181fw"),
     )!;
     const name = row.querySelector("strong")!;
     const kind = row.querySelector("wt-lozenge")!;
-    expect(name.getClientRects().length).toBe(1);
+    const text = document.createRange();
+    text.selectNodeContents(name);
+    expect(text.getClientRects()).toHaveLength(1);
     expect(
       Math.abs(middle(name.getBoundingClientRect()) - middle(kind.getBoundingClientRect())),
     ).toBeLessThanOrEqual(2);

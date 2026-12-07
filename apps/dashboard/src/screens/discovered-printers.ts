@@ -151,12 +151,13 @@ export const discoveryStyles = css`
   }
 
   wt-data-table::part(bluetooth-actions) {
-    display: flex;
+    display: inline-flex;
     flex-wrap: wrap;
     justify-content: flex-end;
     gap: var(--wt-space-2);
     align-items: center;
-    max-inline-size: min(40vw, 17rem);
+    inline-size: max-content;
+    max-inline-size: min(40vw, 20rem);
     /* A button's label stays on one line: the cap gives way to the widest one instead. */
     min-width: min-content;
     white-space: nowrap;

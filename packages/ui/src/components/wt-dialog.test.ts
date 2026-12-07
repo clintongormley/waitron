@@ -45,7 +45,7 @@ test.each([false, true])(
     await el.updateComplete;
     const body = el.shadowRoot!.querySelector<HTMLElement>(".body")!;
     const heading = el.shadowRoot!.querySelector("h2")!;
-    const description = el.shadowRoot!.querySelector(".description")!;
+    const description = el.shadowRoot!.querySelector("[part=description]")!;
     const before = heading.getBoundingClientRect().top;
     const descriptionBefore = description.getBoundingClientRect().top;
     body.scrollTop = 400;
@@ -228,7 +228,7 @@ test("leaves --wt-space-3 between the heading and its description, and the large
   await el.updateComplete;
   const space3 = parseFloat(getComputedStyle(el).getPropertyValue("--wt-space-3"));
   const heading = el.shadowRoot!.querySelector("h2")!.getBoundingClientRect();
-  const description = el.shadowRoot!.querySelector(".description")!.getBoundingClientRect();
+  const description = el.shadowRoot!.querySelector("[part=description]")!.getBoundingClientRect();
   const first = el.firstElementChild!;
   expect(description.top - heading.bottom).toBe(space3);
   expect(first.getBoundingClientRect().top - description.bottom).toBe(
