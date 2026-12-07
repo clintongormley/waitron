@@ -16,8 +16,7 @@ export const UNREACHABLE_RESULT_CODES: readonly number[] = [14];
 
 /**
  * Matched on the MESSAGE because a missing table or column and an ordinary query mistake share
- * errcode 1, and this code's operator action is "restore from a backup, or reinstall". A release
- * that rewords the message leaves this reading `unknown`, silently.
+ * errcode 1. A release that rewords the message leaves this reading `unknown`, silently.
  */
 const SCHEMA_MISSING = /^no such (table|column): /;
 

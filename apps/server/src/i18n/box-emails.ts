@@ -88,7 +88,7 @@ export const CLOCK_CORRECTED_EMAIL_WORDS = {
       "The box's clock was set from the time on {till}, confirmed by {person}, a staff member: {step}, from {before} to {after}.",
     unverifiedSubject: "{venue}: the box could not confirm it set its clock",
     unverified:
-      "The box tried to set its clock but could not confirm the change took. Its clock read {before} before and {after} after ({step}). Check the box's clock on the Box status page (in the dashboard, System → Box status).",
+      "The box tried to set its clock but could not confirm the change took. Its clock read {before} before and {after} after ({step}).",
     forward: "moved forward {duration}",
     back: "moved back {duration}",
     moved: "moved {duration}",
@@ -106,7 +106,7 @@ export const CLOCK_CORRECTED_EMAIL_WORDS = {
       "El reloj del servidor se puso con la hora de {till}, confirmada por {person}, miembro del personal: {step}, de {before} a {after}.",
     unverifiedSubject: "{venue}: el servidor no pudo confirmar que puso su reloj",
     unverified:
-      "El servidor intentó poner su reloj, pero no ha podido confirmar que el cambio se aplicara. Su reloj marcaba {before} antes y {after} después ({step}). Comprueba la hora del servidor en Estado del servidor (en el panel de gestión, Sistema → Estado del servidor).",
+      "El servidor intentó poner su reloj, pero no ha podido confirmar que el cambio se aplicara. Su reloj marcaba {before} antes y {after} después ({step}).",
     forward: "adelantado {duration}",
     back: "atrasado {duration}",
     moved: "cambiado {duration}",

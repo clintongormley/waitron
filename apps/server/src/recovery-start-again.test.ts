@@ -257,13 +257,15 @@ describe("renderStartAgainSection", () => {
     for (const [kind, message] of Object.entries({
       filesChanged: text.filesChanged,
       notOffered: text.notOffered,
-      diskFull: text.diskFull,
-      notFinished: text.notFinished,
       moveUnfinished: OPERATOR_WORDS["setup.start_again_move_unfinished"]?.["en-GB"].action,
     })) {
       expect(message, kind).toContain("Press “Retry a normal boot”");
       expect(message, kind).not.toMatch(/Press Retry\b/);
     }
+    expect(text.diskFull).not.toContain("Press “Retry a normal boot”");
+    expect(text.notFinished).toBe(
+      "Start again could not finish. The files it found are unchanged.",
+    );
   });
 
   it("the full-disk and forgotten-password words end with the restore-a-backup clause, in both languages", () => {
@@ -341,16 +343,16 @@ describe("renderStartAgainSection", () => {
       expect(none).not.toContain("aria-invalid");
     }
     expect(START_AGAIN_PAGE_WORDS["en-GB"].throttled(1)).toBe(
-      "Too many wrong passwords. Try again in 1 minute. Nothing was changed.",
+      "Too many wrong passwords. Start again is blocked for 1 minute. Nothing was changed.",
     );
     expect(START_AGAIN_PAGE_WORDS["en-GB"].throttled(4)).toBe(
-      "Too many wrong passwords. Try again in 4 minutes. Nothing was changed.",
+      "Too many wrong passwords. Start again is blocked for 4 minutes. Nothing was changed.",
     );
     expect(START_AGAIN_PAGE_WORDS["es-ES"].throttled(1)).toBe(
-      "Demasiadas contraseñas incorrectas. Vuelve a intentarlo dentro de 1 minuto. No se ha cambiado nada.",
+      "Demasiadas contraseñas incorrectas. Empezar de nuevo está bloqueado durante 1 minuto. No se ha cambiado nada.",
     );
     expect(START_AGAIN_PAGE_WORDS["es-ES"].throttled(4)).toBe(
-      "Demasiadas contraseñas incorrectas. Vuelve a intentarlo dentro de 4 minutos. No se ha cambiado nada.",
+      "Demasiadas contraseñas incorrectas. Empezar de nuevo está bloqueado durante 4 minutos. No se ha cambiado nada.",
     );
   });
 

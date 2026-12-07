@@ -22,12 +22,12 @@ describe("recovery page wording", () => {
     [
       "en-GB",
       "(no log yet)",
-      "The log, and why the last start failed, are hidden: a settings file on the box could not be read, or a secret value is too short to hide safely. Check that the box's settings files can be read and that every secret value is at least 8 characters long. Once that is fixed, they are shown when the box next starts: where this page offers “Retry a normal boot”, press it.",
+      "The log, and why the last start failed, are hidden: a settings file on the box could not be read, or a secret value has fewer than 8 characters and cannot be hidden safely.",
     ],
     [
       "es-ES",
       "(todavía no hay registro)",
-      "El registro y el motivo por el que falló el último arranque están ocultos: no se pudo leer un archivo de configuración del servidor, o un valor secreto es demasiado corto para ocultarlo con seguridad. Comprueba que los archivos de configuración del servidor se puedan leer y que cada valor secreto tenga al menos 8 caracteres. Una vez corregido, se muestran en el siguiente arranque del servidor: si esta página ofrece «Reintentar un arranque normal», púlsalo.",
+      "El registro y el motivo por el que falló el último arranque están ocultos: no se pudo leer un archivo de configuración del servidor, o un valor secreto tiene menos de 8 caracteres y no se puede ocultar con seguridad.",
     ],
   ] as const)("tells a missing log from a hidden one in %s", (locale, noLog, logHidden) => {
     expect(RECOVERY_PAGE_WORDS[locale].noLog).toBe(noLog);
@@ -38,13 +38,11 @@ describe("recovery page wording", () => {
     expect(GENERIC_WORDS).toEqual({
       "en-GB": {
         title: "Waitron could not start.",
-        action:
-          "Press “Retry a normal boot”. If it fails again, this is a fault in Waitron or this box.",
+        action: "Request unsuccessful, please try again.",
       },
       "es-ES": {
         title: "Waitron no ha podido arrancar.",
-        action:
-          "Pulsa «Reintentar un arranque normal». Si vuelve a fallar, es un fallo de Waitron o de este servidor.",
+        action: "No se pudo completar la solicitud. Inténtalo de nuevo.",
       },
     });
   });
@@ -55,13 +53,13 @@ describe("recovery page wording", () => {
         title:
           "This box's database was set up by a different version of Waitron than the one installed.",
         action:
-          "Restore it from a backup, or reinstall. If you reinstall Waitron, the box starts fresh, but everything on it is lost, sales included, unless a backup is restored afterwards.",
+          "If you reinstall Waitron, the box starts fresh, but everything on it is lost, sales included, unless a backup is restored afterwards.",
       },
       "es-ES": {
         title:
           "La base de datos de este servidor la configuró una versión de Waitron distinta de la instalada.",
         action:
-          "Restáurala desde una copia de seguridad, o reinstala. Si reinstalas Waitron, el servidor empieza de cero, pero se pierde todo lo que contiene, ventas incluidas, salvo que después se restaure una copia de seguridad.",
+          "Si reinstalas Waitron, el servidor empieza de cero, pero se pierde todo lo que contiene, ventas incluidas, salvo que después se restaure una copia de seguridad.",
       },
     });
   });

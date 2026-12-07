@@ -54,7 +54,7 @@ describe("recoveryApp", () => {
     expect(body).toMatch(/failed 3 times|3 consecutive/i);
   });
 
-  it("explains a refused manifest with a complete backup or supported version as the next step", async () => {
+  it("says the backup manifest is invalid or unreadable by this version", async () => {
     const app = recoveryApp({
       knownSecrets: NO_SECRETS,
       state: afterFailure(FRESH, "restore.manifest_invalid", new Date()),
@@ -63,8 +63,9 @@ describe("recoveryApp", () => {
     });
     const body = await (await app.request("/")).text();
     expect(body).toContain("Waitron could not read this backup&#39;s manifest.");
-    expect(body).toContain("Choose another complete backup");
-    expect(body).toContain("a Waitron version that can read this backup");
+    expect(body).toContain(
+      "<p>The backup’s manifest is invalid or uses a format this version cannot read.</p>",
+    );
   });
   it("serves exactly the same facts as JSON — no extra field leaks", async () => {
     const app = recoveryApp({
@@ -514,7 +515,7 @@ describe("a chain recorded under another producer", () => {
     );
     expect(english).toContain(
       escapeHtml(
-        "Install a Waitron version that names the same producer as this box's invoices. A version with a new producer opens its new fiscal installation by itself when it is installed as an upgrade.",
+        "A version with a new producer opens its new fiscal installation when it is installed as an upgrade.",
       ),
     );
     const spanish = await pageFor("sif.producer_changed", undefined, SPANISH);
@@ -525,7 +526,7 @@ describe("a chain recorded under another producer", () => {
     );
     expect(spanish).toContain(
       escapeHtml(
-        "Instala una versión de Waitron que indique el mismo productor que las facturas de este servidor. Una versión con un productor nuevo abre su nueva instalación fiscal por sí sola cuando se instala como actualización.",
+        "Una versión con un productor nuevo abre su nueva instalación fiscal cuando se instala como actualización.",
       ),
     );
   });
@@ -537,7 +538,7 @@ describe("a box that lost its own record", () => {
     expect(english).toContain(escapeHtml("This box has lost its record of which box it is"));
     expect(english).toContain(
       escapeHtml(
-        "It holds a copy of the venue's data but not its own role, so it does not sell or send anything to the tax agency, in case it is the venue's spare. The main box keeps selling. “Retry a normal boot” starts this box once more, and stops here again while the record is missing. While this box is stopped, the main box waits for it each time the main box starts, until an administrator chooses “Carry on as the main box” there. An administrator can remove this box from the Servers page on the main box, so the main box stops waiting for it. The venue's data stays on the main box.",
+        "It holds a copy of the venue's data but not its own role, so it does not sell or send anything to the tax agency, in case it is the venue's spare. The main box keeps selling.",
       ),
     );
     expect(english).toContain('<button type="submit">Retry a normal boot</button>');
@@ -547,7 +548,7 @@ describe("a box that lost its own record", () => {
     );
     expect(spanish).toContain(
       escapeHtml(
-        "Guarda una copia de los datos del local, pero no su propio papel, así que no vende ni envía nada a Hacienda, por si es el servidor de reserva del local. El servidor principal sigue vendiendo. «Reintentar un arranque normal» vuelve a arrancar este servidor y se detiene aquí de nuevo mientras falte el registro. Mientras este servidor esté parado, el servidor principal lo espera cada vez que arranca, hasta que un administrador elige allí «Seguir como servidor principal». Un administrador puede retirar este servidor en la página Servidores del servidor principal, para que el servidor principal deje de esperarlo. Los datos del local siguen en el servidor principal.",
+        "Guarda una copia de los datos del local, pero no su propio papel, así que no vende ni envía nada a Hacienda, por si es el servidor de reserva del local. El servidor principal sigue vendiendo.",
       ),
     );
     expect(spanish).toContain('<button type="submit">Reintentar un arranque normal</button>');
@@ -563,22 +564,22 @@ it.each([
     "en-GB",
     "This box has lost its list of boxes",
     "Retry a normal boot",
-    "If another box is already serving as the main box",
+    "This box stays out of sales and tax filing while the list is missing.",
     "points to a fault in Waitron or this box’s storage",
   ],
   [
     SPANISH,
     "Este servidor ha perdido su lista de servidores",
     "Reintentar un arranque normal",
-    "Si otro servidor ya funciona como servidor principal",
+    "Mientras falte, este servidor no tramita ventas ni envía registros a Hacienda.",
     "indica un fallo en Waitron o en el almacenamiento de este servidor",
   ],
 ] as const)(
   "explains missing membership and offers Retry in %s",
-  async (locale, title, retry, nextStep, fault) => {
+  async (locale, title, retry, effect, fault) => {
     const page = await pageFor("node.membership_missing", undefined, locale);
     expect(page).toContain(title);
-    expect(page).toContain(nextStep);
+    expect(page).toContain(effect);
     expect(page).toContain(fault);
     expect(page).toContain(`<button type="submit">${retry}</button>`);
     expect(page).not.toContain("/recovery-api/start-again");
@@ -639,12 +640,24 @@ describe("curated operator text", () => {
     }
   });
 
-  it("tells the operator of an ahead database to restore or reinstall — never to wipe", async () => {
+  it("names the version mismatch and keeps the reinstall warning", async () => {
     const body = await pageFor("provisioning.database_ahead");
-    expect(body).toMatch(/restore it from a backup, or reinstall/i);
+    expect(body).toContain(
+      escapeHtml(
+        "This box's database was set up by a different version of Waitron than the one installed.",
+      ),
+    );
+    expect(body).toContain("sales included, unless a backup is restored afterwards.");
+    expect(body).not.toMatch(/restore it from a backup, or reinstall/i);
     expect(body).not.toMatch(/\bwipe\b|\berase\b|\bdelete the database\b/i);
     const spanish = await pageFor("provisioning.database_ahead", undefined, SPANISH);
-    expect(spanish).toMatch(/restáurala desde una copia de seguridad, o reinstala/i);
+    expect(spanish).toContain(
+      "La base de datos de este servidor la configuró una versión de Waitron distinta de la instalada.",
+    );
+    expect(spanish).toContain(
+      "ventas incluidas, salvo que después se restaure una copia de seguridad.",
+    );
+    expect(spanish).not.toMatch(/restáurala desde una copia de seguridad, o reinstala/i);
     expect(spanish).not.toMatch(NEVER_WIPE_ES);
   });
 
@@ -658,32 +671,13 @@ describe("curated operator text", () => {
     }
   });
 
-  // The reader has no terminal and often no backup, so a restore action must say what reinstalling
-  // without one costs.
-  it("tells an operator with no backup what reinstalling loses", () => {
-    const restoreActions = Object.entries(OPERATOR_WORDS).filter(([, text]) =>
-      /restore it from a backup, or reinstall/i.test(text["en-GB"].action),
-    );
-    expect(restoreActions.length).toBeGreaterThan(0);
-    for (const [code, text] of restoreActions) {
-      expect(text["en-GB"].action, `${code} offers a restore with no fallback`).toContain(
+  it("keeps what reinstalling loses in both versions of the database mismatch refusal", () => {
+    for (const code of ["provisioning.database_ahead", "provisioning.schema_mismatch"] as const) {
+      const text = OPERATOR_WORDS[code]!;
+      expect(text["en-GB"].action, code).toBe(
         "If you reinstall Waitron, the box starts fresh, but everything on it is lost, sales included, unless a backup is restored afterwards.",
       );
-    }
-  });
-
-  it("tells an operator with no backup what reinstalling loses, in Spanish", () => {
-    const restoreActions = Object.entries(OPERATOR_WORDS).filter(([, text]) =>
-      /restáurala desde una copia de seguridad, o reinstala/i.test(text["es-ES"].action),
-    );
-    expect(restoreActions.map(([code]) => code).sort()).toEqual(
-      Object.entries(OPERATOR_WORDS)
-        .filter(([, text]) => /restore it from a backup, or reinstall/i.test(text["en-GB"].action))
-        .map(([code]) => code)
-        .sort(),
-    );
-    for (const [code, text] of restoreActions) {
-      expect(text["es-ES"].action, `${code} offers a restore with no fallback`).toContain(
+      expect(text["es-ES"].action, code).toBe(
         "Si reinstalas Waitron, el servidor empieza de cero, pero se pierde todo lo que contiene, ventas incluidas, salvo que después se restaure una copia de seguridad.",
       );
     }
@@ -696,9 +690,9 @@ describe("curated operator text", () => {
   // stopped itself reaches the page at once, and the generic line says only that Waitron could not
   // start; `sif.producer_unset`, `software_producer.invalid`, `sif.producer_invalid` and
   // `sif.producer_changed` because a retry of the same version and settings refuses again, and the
-  // generic line does not say what to change; `sif.allocation_invalid` because, though three of a
+  // generic line does not name the producer mismatch; `sif.allocation_invalid` because, though three of a
   // restore's clock refusals wait in `runEntry` (`CLOCK_WAIT_REASONS`), its other refusals reach the
-  // page, and the generic line does not say what to do;
+  // page, and the generic line does not name the failed series allocation;
   // `node.state_missing` and `node.membership_missing` because Retry refuses again while the record is missing;
   // `node.emergency_copy_unactivated` because Retry refuses again until the copy is activated and
   // started under its own id.
@@ -764,7 +758,7 @@ describe("curated operator text", () => {
     );
     expect(english).toContain(
       escapeHtml(
-        "The box has deleted the files it no longer needs, and the disk is still full. Your sales and the venue's database are not touched. Waitron cannot free more space by itself: the rest of the disk holds the venue's data, the backups kept on this box and files that are not Waitron's. Once more space is free, press “Retry a normal boot”. If you reinstall Waitron instead, the box starts fresh, but everything on it is lost, sales included, unless a backup is restored afterwards.",
+        "The box has deleted the files it no longer needs, and the disk is still full. Your sales and the venue's database are not touched. Waitron cannot free more space by itself: the rest of the disk holds the venue's data, the backups kept on this box and files that are not Waitron's. If you reinstall Waitron, the box starts fresh, but everything on it is lost, sales included, unless a backup is restored afterwards.",
       ),
     );
     const spanish = await pageFor("storage.disk_full", undefined, SPANISH);
@@ -773,7 +767,7 @@ describe("curated operator text", () => {
     );
     expect(spanish).toContain(
       escapeHtml(
-        "El servidor ha quitado los archivos que ya no necesita, y el disco sigue lleno. Tus ventas y la base de datos del local no se tocan. Waitron no puede liberar más espacio por sí solo: el resto del disco guarda los datos del local, las copias de seguridad que se guardan en este servidor y archivos que no son de Waitron. Cuando haya más espacio libre, pulsa «Reintentar un arranque normal». Si en cambio reinstalas Waitron, el servidor empieza de cero, pero se pierde todo lo que contiene, ventas incluidas, salvo que después se restaure una copia de seguridad.",
+        "El servidor ha quitado los archivos que ya no necesita, y el disco sigue lleno. Tus ventas y la base de datos del local no se tocan. Waitron no puede liberar más espacio por sí solo: el resto del disco guarda los datos del local, las copias de seguridad que se guardan en este servidor y archivos que no son de Waitron. Si reinstalas Waitron, el servidor empieza de cero, pero se pierde todo lo que contiene, ventas incluidas, salvo que después se restaure una copia de seguridad.",
       ),
     );
   });
@@ -782,28 +776,26 @@ describe("curated operator text", () => {
     const english = await pageFor("sif.allocation_invalid");
     expect(english).toContain(escapeHtml("The box could not make its new invoice series."));
     expect(english).toContain(
-      escapeHtml(
-        "Press “Retry a normal boot” to try again. Where this page offers “Throw this restore away”, that throws this restore away instead, so you can restore again or set up this box.",
-      ),
+      escapeHtml("This box cannot finish starting without a new invoice series."),
     );
     const spanish = await pageFor("sif.allocation_invalid", undefined, SPANISH);
     expect(spanish).toContain(
       escapeHtml("El servidor no pudo crear sus nuevas series de facturas."),
     );
     expect(spanish).toContain(
-      escapeHtml(
-        "Pulsa «Reintentar un arranque normal» para volver a intentarlo. Donde esta página ofrece «Descartar esta restauración», con ella se descarta esta restauración, para que puedas restaurar otra copia o configurar este servidor.",
-      ),
+      escapeHtml("Este servidor no puede terminar de arrancar sin una nueva serie de facturas."),
     );
   });
 
   it("names a test build refused in production, in both languages", async () => {
     const english = await pageFor("server.unreleased_build");
     expect(english).toContain(escapeHtml("This box is running a test build."));
-    expect(english).toContain(escapeHtml("Install a release."));
+    expect(english).toContain(escapeHtml("A test build cannot run in production."));
     const spanish = await pageFor("server.unreleased_build", undefined, SPANISH);
     expect(spanish).toContain(escapeHtml("Este servidor ejecuta una versión de prueba."));
-    expect(spanish).toContain(escapeHtml("Instala una versión publicada."));
+    expect(spanish).toContain(
+      escapeHtml("Una versión de prueba no puede funcionar en producción."),
+    );
   });
 
   it("says the box has already deleted what it could, in both languages", async () => {
@@ -844,18 +836,13 @@ describe("curated operator text", () => {
     );
   });
 
-  // A retry or restart can fix a volume that did not come up; nothing else at the box can.
-  it("offers a database_unreachable both a retry and a restart, then names the fault", () => {
-    const text = OPERATOR_WORDS["provisioning.database_unreachable"];
-    expect(text).toBeDefined();
-    expect(text!["en-GB"].action).toMatch(/retry/i);
-    expect(text!["en-GB"].action).toContain(
-      "If it still fails, this is a fault in Waitron or this box's disk: the box's database is a file on its disk, and the software cannot read it.",
+  it("says when Waitron cannot read the database file", () => {
+    const text = OPERATOR_WORDS["provisioning.database_unreachable"]!;
+    expect(text["en-GB"].action).toBe(
+      "Waitron could not read the database file on this box’s disk.",
     );
-    expect(text!["es-ES"].action).toContain("«Reintentar un arranque normal»");
-    expect(text!["es-ES"].action).toMatch(/reinicia el servidor/i);
-    expect(text!["es-ES"].action).toContain(
-      "Si sigue fallando, es un fallo de Waitron o del disco de este servidor: la base de datos del servidor es un archivo en su disco, y el software no puede leerlo.",
+    expect(text["es-ES"].action).toBe(
+      "Waitron no ha podido leer el archivo de la base de datos en el disco de este servidor.",
     );
   });
 
@@ -886,9 +873,11 @@ describe("curated operator text", () => {
   // A failure reading or counting the recovery state is logged with its code alone.
   it("does not promise the generic failure's reason was written down anywhere", () => {
     expect(GENERIC_WORDS["en-GB"].action).not.toMatch(/read the reason/i);
-    expect(GENERIC_WORDS["en-GB"].action).toMatch(/this is a fault in Waitron or this box/i);
+    expect(GENERIC_WORDS["en-GB"].action).toBe("Request unsuccessful, please try again.");
     expect(GENERIC_WORDS["es-ES"].action).not.toMatch(/registro|motivo/i);
-    expect(GENERIC_WORDS["es-ES"].action).toMatch(/es un fallo de Waitron o de este servidor/i);
+    expect(GENERIC_WORDS["es-ES"].action).toBe(
+      "No se pudo completar la solicitud. Inténtalo de nuevo.",
+    );
   });
 
   it("renders the generic line for a code it does not know, without throwing", async () => {
@@ -1052,13 +1041,15 @@ describe("what brings a refused placing back", () => {
   });
 
   it.each(["handover.placement_failed", "handover.placement_no_room"])(
-    "%s says the retry tries again, because a box on this page does not boot by itself",
+    "%s offers a Retry button without repeating it in the refusal",
     async (code) => {
       const english = await pageFor(code);
-      expect(english).toContain(escapeHtml("Press “Retry a normal boot” to try again."));
+      expect(english).toContain('<button type="submit">Retry a normal boot</button>');
+      expect(english).not.toContain(escapeHtml("Press “Retry a normal boot” to try again."));
       expect(english).not.toContain("each start");
       const spanish = await pageFor(code, undefined, SPANISH);
-      expect(spanish).toContain(
+      expect(spanish).toContain('<button type="submit">Reintentar un arranque normal</button>');
+      expect(spanish).not.toContain(
         escapeHtml("Pulsa «Reintentar un arranque normal» para volver a intentarlo."),
       );
       expect(spanish).not.toContain("cada arranque");

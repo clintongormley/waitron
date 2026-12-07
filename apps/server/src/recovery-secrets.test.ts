@@ -24,7 +24,7 @@ const state = afterFailure(FRESH, "unknown", new Date());
 const NO_LOG = "(no log yet)";
 // Fixed on purpose, and as escaped on the page: a table read here would pass the wrong row.
 const LOG_HIDDEN =
-  "The log, and why the last start failed, are hidden: a settings file on the box could not be read, or a secret value is too short to hide safely. Check that the box&#39;s settings files can be read and that every secret value is at least 8 characters long. Once that is fixed, they are shown when the box next starts: where this page offers “Retry a normal boot”, press it.";
+  "The log, and why the last start failed, are hidden: a settings file on the box could not be read, or a secret value has fewer than 8 characters and cannot be hidden safely.";
 // The Spanish page's lines are read from the table; `i18n/recovery-page.test.ts` pins their text.
 const SPANISH = RECOVERY_PAGE_WORDS["es-ES"];
 

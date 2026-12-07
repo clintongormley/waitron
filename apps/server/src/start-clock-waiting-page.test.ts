@@ -38,6 +38,7 @@ async function open(
     fromBox?: boolean;
     earliestMs?: number;
     setMovesClock?: boolean;
+    setRefusal?: string;
     /** The page's clock moves only when the test moves it. */
     paused?: boolean;
     /** Absent, the suite's state folder, which names no key. */
@@ -61,6 +62,8 @@ async function open(
     earliestMs: () => options.earliestMs,
     setBoxClock: (request) => {
       sets.push(request);
+      if (options.setRefusal !== undefined)
+        return Promise.resolve({ status: "refused", reason: options.setRefusal });
       // As the host's clock service does: a set step moves the box's clock by the offset.
       if (options.setMovesClock !== false) ahead += request.offsetMs;
       return Promise.resolve({ status: "set" });
@@ -400,20 +403,32 @@ it("This device keeps nothing when the clock it set still differs (control)", ()
     expect(box.confirmation()).toBeNull();
   }));
 
-it("says when this device's time is earlier than the restore's chosen time", () =>
-  withPage("en-GB", async (page) => {
-    const box = await open(page, DAY_MS, { earliestMs: NOON_MS + DAY_MS });
-    await enterKey(page, KEY);
-    await expect.poll(() => page.locator("#clock-step").isVisible()).toBe(true);
-    await page.getByRole("button", { name: words.thisDevice }).click();
-    await expect
-      .poll(() => page.getByRole("status").innerText())
-      .toBe(
-        "This device's time is earlier than the time this restore chose for the new invoice series.",
-      );
-    expect(box.sets).toEqual([]);
-    expect(box.confirmation()).toBeNull();
-  }));
+it("shows the reason the restore's time could not be set when known", async () => {
+  for (const [options, message, sets] of [
+    [
+      { earliestMs: NOON_MS + DAY_MS },
+      "This device's time is earlier than the time this restore chose for the new invoice series.",
+      0,
+    ],
+    [{ setRefusal: "synchronised" }, "The box is already keeping time over the internet.", 1],
+    [
+      { setRefusal: "unverified" },
+      "The box changed its clock but could not verify the new time.",
+      1,
+    ],
+    [{ setRefusal: "refused" }, "Request unsuccessful, please try again.", 1],
+  ] as const) {
+    await withPage("en-GB", async (page) => {
+      const box = await open(page, DAY_MS, options);
+      await enterKey(page, KEY);
+      await expect.poll(() => page.locator("#clock-step").isVisible()).toBe(true);
+      await page.getByRole("button", { name: words.thisDevice }).click();
+      await expect.poll(() => page.getByRole("status").innerText()).toBe(message);
+      expect(box.sets).toHaveLength(sets);
+      expect(box.confirmation()).toBeNull();
+    });
+  }
+});
 
 it("on the box's own screen says its time does not count", () =>
   withPage("es-ES", async (page) => {

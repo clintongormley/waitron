@@ -983,14 +983,13 @@ describe("the restricted page's download section", () => {
       insecure: "To download this box's data, open this page at its https:// address.",
       signInRefused:
         "That email and password do not match an account on this box. This box knows the accounts as they were when it last ran the venue. Nothing was changed.",
-      notPermitted:
-        "This account cannot download this box's data. Sign in here with an administrator's account, or one with Manage boxes. Nothing was changed.",
+      notPermitted: "This account cannot download this box's data. Nothing was changed.",
       busy: "This box is already making the file. Try again in a minute.",
       otherPage: "The download must be asked for on this page. Nothing was changed.",
       totpRequired: "Enter your password again and the code from your authenticator app.",
       passkeyAction: "Sign in with a passkey",
       passkeyRefused:
-        "That passkey could not sign you in. This box knows the passkeys as they were when it last ran the venue. Try again, or use your email and password. Nothing was changed.",
+        "That passkey could not sign you in. This box knows the passkeys as they were when it last ran the venue. Nothing was changed.",
       passkeyExpired: "The passkey request expired. Try again. Nothing was changed.",
       passkeyCancelled:
         "The passkey sign-in did not finish. Try again, or use your email and password.",
@@ -999,8 +998,7 @@ describe("the restricted page's download section", () => {
       passwordMissing: "Enter your password.",
       fixFields: "Correct the highlighted fields to continue.",
       wipeUnderWay: "This box is being wiped, so its data can no longer be downloaded.",
-      failed:
-        "Nothing was changed: this is a fault in Waitron or this box. Try again. If it fails again, switch this box off and on, then try once more.",
+      failed: "Request unsuccessful, please try again.",
     },
     "es-ES": {
       heading: "Descargar los datos de este servidor",
@@ -1019,14 +1017,14 @@ describe("the restricted page's download section", () => {
       signInRefused:
         "Ese correo electrónico y esa contraseña no coinciden con ninguna cuenta de este servidor. Este servidor conoce las cuentas tal como estaban la última vez que llevó el local. No se ha cambiado nada.",
       notPermitted:
-        "Esta cuenta no puede descargar los datos de este servidor. Inicia sesión aquí con la cuenta de un administrador o con una que tenga Gestionar servidores. No se ha cambiado nada.",
+        "Esta cuenta no puede descargar los datos de este servidor. No se ha cambiado nada.",
       busy: "Este servidor ya está creando el archivo. Vuelve a intentarlo en un minuto.",
       otherPage: "La descarga debe pedirse en esta página. No se ha cambiado nada.",
       totpRequired:
         "Vuelve a introducir tu contraseña y el código de tu aplicación de autenticación.",
       passkeyAction: "Entrar con passkey",
       passkeyRefused:
-        "Esa passkey no ha podido iniciar tu sesión. Este servidor conoce las passkeys tal como estaban la última vez que llevó el local. Vuelve a intentarlo o usa tu correo electrónico y tu contraseña. No se ha cambiado nada.",
+        "Esa passkey no ha podido iniciar tu sesión. Este servidor conoce las passkeys tal como estaban la última vez que llevó el local. No se ha cambiado nada.",
       passkeyExpired:
         "La solicitud de passkey ha caducado. Vuelve a intentarlo. No se ha cambiado nada.",
       passkeyCancelled:
@@ -1037,8 +1035,7 @@ describe("the restricted page's download section", () => {
       passwordMissing: "Introduce tu contraseña.",
       fixFields: "Corrige los campos marcados para continuar.",
       wipeUnderWay: "Este servidor se está borrando, así que ya no se pueden descargar sus datos.",
-      failed:
-        "No se ha cambiado nada: es un fallo de Waitron o de este servidor. Vuelve a intentarlo. Si vuelve a fallar, apaga y enciende este servidor y después inténtalo otra vez.",
+      failed: "No se pudo completar la solicitud. Inténtalo de nuevo.",
     },
   } as const;
 

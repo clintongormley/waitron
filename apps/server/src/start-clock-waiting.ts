@@ -200,6 +200,9 @@ function renderWaitingPage(
   const words = START_CLOCK_WAITING_WORDS[locale];
   const keyLines = { keyRefused: words.keyRefused, wrongKey: words.wrongKey };
   const say = (id: string, text: string) => `<p id="${id}" data-say hidden>${escapeHtml(text)}</p>`;
+  const setReasons = Object.entries(words.setReasons)
+    .map(([reason, text]) => say(`clock-set-${reason}`, text))
+    .join("");
   return renderBoxMessage(
     locale,
     {
@@ -218,7 +221,7 @@ function renderWaitingPage(
 ${escapeHtml(words.serverTime)} <strong id="clock-server"></strong></p>
 <p><button type="button" id="clock-confirm">${escapeHtml(words.confirm)}</button>
 <button type="button" id="clock-this-device">${escapeHtml(words.thisDevice)}</button></p>
-<div role="status">${say("clock-confirmed", words.confirmed)}${say("clock-same_machine", words.onBox)}${say("clock-set-refused", words.setRefused)}${say("clock-set-earlier", words.setEarlierThanRestore)}</div>
+<div role="status">${say("clock-confirmed", words.confirmed)}${say("clock-same_machine", words.onBox)}${say("clock-set-refused", words.setRefused)}${setReasons}</div>
 </div>
 <script>
 (() => {
@@ -295,8 +298,12 @@ ${escapeHtml(words.serverTime)} <strong id="clock-server"></strong></p>
   $("clock-this-device").addEventListener("click", quietly(async () => {
     const answer = await timed("set");
     if (answer?.status === "set") return confirm();
-    const refusal = answer?.reason === "later" ? "clock-set-earlier" : "clock-set-refused";
-    show(answer === null ? null : refusal);
+    if (answer === null) show(null);
+    else if (answer.reason === "same_machine") show("clock-same_machine");
+    else {
+      const refusal = $("clock-set-" + answer.reason);
+      show(refusal?.id ?? "clock-set-refused");
+    }
     await compare();
   }));
   // Any answer but the waiting one means the wait is over. A look that fails, or stalls past its

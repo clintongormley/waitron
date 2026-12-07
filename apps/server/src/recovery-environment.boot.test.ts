@@ -60,8 +60,20 @@ it.each([
   expect(f.startServer).not.toHaveBeenCalled();
   const html = await (await surface.request("/")).text();
   expect(html).toContain("deployment.environment_mismatch");
-  expect(html).toContain("Start again");
+  expect(html).toContain("<p>The box stopped before opening this venue’s database for sales.</p>");
   expect(html).toContain("secure connection");
+  expect(html).not.toContain('action="/recovery-api/environment/start-again"');
+  const socket = new TLSSocket(new Socket());
+  try {
+    const secure = await (
+      await surface.request("https://box.test/", {}, { incoming: { socket } })
+    ).text();
+    expect(secure).toContain('action="/recovery-api/environment/start-again"');
+    expect(secure).toContain(">Start again</button>");
+    expect(secure).toContain(">Stop</button>");
+  } finally {
+    socket.destroy();
+  }
   expect((await readRecoveryState(f.stateDir)).failures).toBe(3);
 });
 
