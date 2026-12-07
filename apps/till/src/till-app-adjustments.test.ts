@@ -736,7 +736,7 @@ describe("till-app: an adjustment someone must approve", () => {
     expect(api.openDrawer).not.toHaveBeenCalled();
   });
 
-  it("takes the approver's PIN and Enter from a keyboard, over the adjustment window", async () => {
+  it("takes the approver's PIN and Enter from a keyboard, over the Discount sheet", async () => {
     const { el } = await mountApp({
       previewAdjustment: vi.fn().mockResolvedValue(preview({ needsApproval: byReason })),
     });

@@ -5,6 +5,7 @@ import {
   modalOpened,
   onModalChange,
   surfaceOutside,
+  surfaceShown,
   underModal,
 } from "./modal-layer.js";
 
@@ -276,5 +277,47 @@ test("a modal dialog no tracked window draws is in front, even with tracked wind
   document.body.appendChild(dialog);
   dialog.showModal();
   onTestFinished(() => dialog.close());
+  expect(surfaceOutside(box(host))).toBe(true);
+});
+
+test("a popup shown, as a step sheet shows its own, before the tracked window holding the element is not in front of it", () => {
+  surfaceShown(openPopover());
+  const { host } = trackedWindow(1);
+  expect(surfaceOutside(box(host))).toBe(false);
+});
+
+test("a popup shown, as a step sheet shows its own, after the tracked window holding the element is in front of it", () => {
+  const { host } = trackedWindow(1);
+  surfaceShown(openPopover());
+  expect(surfaceOutside(box(host))).toBe(true);
+});
+
+test("a popup shown, as a step sheet shows its own, before a tracked window is in front of what no window holds", () => {
+  surfaceShown(openPopover());
+  trackedWindow(1);
+  expect(surfaceOutside(box())).toBe(true);
+});
+
+test("a popup shown again, as a step sheet shows its own, after the tracked window holding the element is in front of it", () => {
+  const popover = openPopover();
+  surfaceShown(popover);
+  const { host } = trackedWindow(1);
+  popover.hidePopover();
+  popover.showPopover();
+  surfaceShown(popover);
+  expect(surfaceOutside(box(host))).toBe(true);
+});
+
+test("a tracked window raised again over a step sheet's popup puts the popup behind it", () => {
+  const { host } = trackedWindow(1);
+  surfaceShown(openPopover());
+  open(host, 2);
+  expect(surfaceOutside(box(host))).toBe(false);
+});
+
+test("a tracked window told again of the same opening stays behind a step sheet's popup shown after it", () => {
+  const { host } = trackedWindow(1);
+  surfaceShown(openPopover());
+  open(host, 1);
   expect(surfaceOutside(box(host))).toBe(true);
 });

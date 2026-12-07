@@ -22,6 +22,9 @@ import { menuSheetBackIconStyles, menuSheetBackStyles } from "./menu-sheet-style
 import "./wt-step-sheet.js";
 import "./wt-answer-row.js";
 import "./wt-count-row.js";
+import "./wt-dialog.js";
+import type { WtDialog } from "./wt-dialog.js";
+import { surfaceOutside } from "../modal-layer.js";
 
 afterEach(cleanup);
 
@@ -297,6 +300,27 @@ describe("modal sheets", () => {
     await el.updateComplete;
     expect(native?.matches(":modal")).toBe(false);
     expect(deepActive()).toBe(opener);
+  });
+});
+
+describe("a window opened over the sheet", () => {
+  it("is in front of the sheet for what it holds, and the sheet shown again after it is in front of the window", async () => {
+    const el = await openSheet();
+    const window = document.createElement("wt-dialog") as WtDialog;
+    const field = document.createElement("input");
+    window.append(field);
+    host.append(window);
+    window.open = true;
+    await window.updateComplete;
+    expect(surfaceOutside(field)).toBe(false);
+
+    el.remove();
+    host.append(el);
+    await el.updateComplete;
+    expect(layer(el).matches(":popover-open")).toBe(true);
+    expect(surfaceOutside(field)).toBe(true);
+    window.open = false;
+    await window.updateComplete;
   });
 });
 

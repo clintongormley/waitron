@@ -5,8 +5,12 @@ import { renderedParent } from "./tabbable.js";
  * inside the latest one can be pressed. */
 const openModals = new Map<Element, number>();
 const listeners = new Set<() => void>();
+/** When each open window and each surface passed to {@link surfaceShown} last went on top. */
+const shownAt = new WeakMap<Element, number>();
+let showings = 0;
 
 export function modalOpened(modal: Element, order: number): void {
+  if (openModals.get(modal) !== order) shownAt.set(modal, ++showings);
   openModals.set(modal, order);
   for (const listener of [...listeners]) listener();
 }
@@ -55,13 +59,24 @@ function drawnByOpenModal(dialog: HTMLDialogElement): boolean {
   return false;
 }
 
+/** Records that `surface`, a manual popover, has just been shown, so a window opened later is
+ * known to cover it. */
+export function surfaceShown(surface: Element): void {
+  shownAt.set(surface, ++showings);
+}
+
 /** Whether an open popover or modal dialog that `node` is not drawn inside is in front of it,
- * manual popovers included whatever their order: in the till they are the language and theme
- * menus, and which of them a later window covers is not tracked. The dialogs of tracked windows are left
- * out, since `underModal` knows which of those is latest and an earlier one is not in front. */
+ * manual popovers included whatever their order unless passed to {@link surfaceShown}: in the till
+ * the others are the language and theme menus, and which of them a later window covers is not
+ * tracked. The dialogs of tracked windows are left out, since `underModal` knows which of those is
+ * latest and an earlier one is not in front, and so is a surface shown before the latest window
+ * when that window holds `node`. */
 export function surfaceOutside(node: Node): boolean {
+  const top = topModal();
+  const covering = top !== undefined && !underModal(node) ? shownAt.get(top)! : 0;
   outer: for (const surface of openSurfaces(document)) {
     if (surface instanceof HTMLDialogElement && drawnByOpenModal(surface)) continue;
+    if ((shownAt.get(surface) ?? Infinity) < covering) continue;
     for (let at: Node | null = node; at; at = renderedParent(at))
       if (at === surface) continue outer;
     return true;

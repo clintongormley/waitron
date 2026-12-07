@@ -7,6 +7,7 @@ import "./wt-icon.js";
 import "./wt-icon-button.js";
 import "./wt-dialog.js";
 import type { WtDialog } from "./wt-dialog.js";
+import { surfaceShown } from "../modal-layer.js";
 import {
   drawnBox,
   forgetMenuPanel,
@@ -444,6 +445,7 @@ export class WtStepSheet extends LitElement {
         this.anchor?.shadowRoot?.querySelector<HTMLElement>("[popover]:popover-open") ?? null;
       this.toggleAttribute("data-over-menu", this.#menu !== null);
       this.layer.showPopover();
+      surfaceShown(this.layer);
     }
     this.#panelPlace = undefined;
     const anchor = actions?.host ?? this.anchor;
