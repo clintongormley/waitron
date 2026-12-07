@@ -9891,13 +9891,13 @@ export class TillApp extends LitElement {
       return true;
     }
     const pending = this.#pendingReread;
-    // The pending reader read also supplies this balance. A second background read could overtake it.
+    // The pending watch reads the open bill. Discard competing background reads for that bill.
     if (
       background &&
       open &&
       pending?.out &&
       pending.dialogId === paying.id &&
-      (pending.billId ?? paying.billId) === billId
+      pending.billId === undefined
     )
       return true;
     const sentAt = ++this.#payTicks;

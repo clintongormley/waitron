@@ -2513,7 +2513,8 @@ both languages other than that one. It is weaker than its name:
 **Pay's automatic reads.** Opening Pay for an open bill reads the device's equipment again on a
 phone or a till. Opening a presented bill's sheet does so on a handheld. A handheld watches the
 cards its Pay window sent until it shows their outcomes or the window closes. It reads the bill
-when the live connection becomes ready or drops, and on `bill_payments` changes. Its five-second
+when the live connection becomes ready or drops, and on `bill_payments` changes. The connection
+counts as lost after thirty seconds without a signal from the box. Its five-second
 tick reads while the connection is down or after a failed or discarded balance or receipt read.
 The tick skips a read already in flight. A live change can queue one more behind it.
 `apps/till/src/till-app-handheld-pay.test.ts` checks the open-time equipment read, the live
