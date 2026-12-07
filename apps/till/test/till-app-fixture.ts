@@ -9,8 +9,12 @@ import {
   resolvedDates,
 } from "./find-bill-fixtures.js";
 import { vi, type Mock } from "vitest";
-import { SUPPORTED_LOCALES } from "@waitron/shared";
-import { coffeeName, coffeeCustomerName, spanishReceiptQr } from "./i18n/till-app-text.js";
+import {
+  coffeeName,
+  coffeeCustomerName,
+  spanishLocaleLabel,
+  spanishReceiptQr,
+} from "./i18n/till-app-text.js";
 import {
   adjustmentStubs,
   cancellationStubs,
@@ -235,7 +239,10 @@ export function stubApi(overrides: Record<string, unknown> = {}): TillApi {
     listStaff: vi.fn().mockResolvedValue([{ personId: "p1", displayName: "Ana" }]),
     login: vi.fn().mockResolvedValue({ personId: "p1", permissions: [], locale: "en-GB" }),
     getLocales: vi.fn().mockResolvedValue({
-      locales: SUPPORTED_LOCALES.map((locale) => ({ ...locale })),
+      locales: [
+        { code: "es-ES", label: spanishLocaleLabel },
+        { code: "en-GB", label: "English" },
+      ],
       venueDefault: "es-ES",
       loginDefault: "es-ES",
     }),
