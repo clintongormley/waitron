@@ -39,7 +39,7 @@ import { DRAFT_REFUSALS, limited, TABLE_REQUEST_LIMIT_MS } from "../state/draft-
 import { APPROVER_REFUSALS } from "../state/late-send.js";
 import { isPartyOutOfDate } from "../state/refusal-errors.js";
 import type { TenderRefundSession } from "../state/tender-refund.js";
-import type { Drill, RefreshList, SettlementDocument } from "../state/till-app-types.js";
+import type { Drill, RefreshList } from "../state/till-app-types.js";
 import { sameFinishContext, type ReadBills } from "../till-app-helpers.js";
 import { refusalField } from "../widgets/adjustment-dialog.js";
 import type { FinishTableChoice } from "../widgets/finish-table-dialog.js";
@@ -48,30 +48,26 @@ import { approverRefusal } from "../widgets/supervisor-override-dialog.js";
 import { trackDialog } from "../widgets/track-dialog.js";
 import type { ItemCancellation } from "./item-cancellation.js";
 import { finishOverpaidBlocks, finishOverpaidSheet } from "../widgets/finish-overpaid-sheet.js";
-import {
-  readRefundBalance,
-  refundFromRefusal,
-  type BillRefundRefusal,
-} from "./till-bill-refund.js";
+import { readRefundBalance } from "./till-bill-refund.js";
 import type { HistoricalReceipt } from "./till-document-delivery.js";
 
-interface FinishTableHost {
+export interface FinishTableHost {
   readonly api: TillApi;
   readonly operatorSession: number;
-  readonly orderVisit: number;
+  orderVisit(): number;
   readonly isConnected: boolean;
   readonly activeTabId: string | undefined;
-  readonly activeTabKey: BuiltInScreen | undefined;
+  activeTabKey(): BuiltInScreen | undefined;
   readonly orderParty: TableParty | null;
   readonly partyBills: readonly PartyBill[];
-  readonly settlementDocument: SettlementDocument | null;
+  settlementOnTable(): boolean;
   readonly tenderRefundSession: TenderRefundSession | undefined;
   readonly itemCancellation: Pick<
     ItemCancellation,
     "cancellationTenders" | "cancellationPaymentAvailable"
   >;
-  readonly drill: Drill | undefined;
-  readonly historicalReceipt: HistoricalReceipt | null;
+  drill(): Drill | undefined;
+  historicalReceipt(): HistoricalReceipt | null;
   readonly renderRoot: HTMLElement | DocumentFragment;
   finishingTable: FinishingTable | null;
   finishRefunds: FinishRefunds | null;
@@ -198,8 +194,6 @@ export class FinishTable {
     if (live()) await this.host.onTableClosed(party.id, asked.visit, asked.sent);
   }
 
-  readonly refundFromRefusal = (detail: BillRefundRefusal) => refundFromRefusal(this.host, detail);
-
   #overpaidCurrent(open: OverpaidFinish): boolean {
     const { api, partyId, session, visit } = open.context;
     return (
@@ -208,7 +202,7 @@ export class FinishTable {
       this.host.api === api &&
       this.host.orderParty?.id === partyId &&
       this.host.operatorSession === session &&
-      this.host.orderVisit === visit
+      this.host.orderVisit() === visit
     );
   }
 
@@ -225,7 +219,7 @@ export class FinishTable {
     const blocker = finishBlocker(read.bills ?? [], this.host.activeTabId);
     if (blocker === undefined || overpaidOf(blocker) === null) {
       this.host.finishRefused = true;
-      if (rereadFloor || this.host.settlementDocument?.surface === "table")
+      if (rereadFloor || this.host.settlementOnTable())
         await this.#readAfterFinishRefused(asked.visit, true);
       return;
     }
@@ -364,10 +358,7 @@ export class FinishTable {
   }
 
   async #readAfterFinishRefused(visit: number, rereadFloor = false): Promise<void> {
-    if (
-      (rereadFloor || this.host.settlementDocument?.surface === "table") &&
-      this.host.activeTabId !== undefined
-    )
+    if ((rereadFloor || this.host.settlementOnTable()) && this.host.activeTabId !== undefined)
       await this.host.rereadAmounts(this.host.activeTabId, visit);
     else await this.host.loadPartyBills();
   }
@@ -672,8 +663,8 @@ export class FinishTable {
         this.host.finishRefunds = {
           api: asked.api,
           session: asked.session,
-          visit: this.host.orderVisit,
-          tab: this.host.activeTabKey,
+          visit: this.host.orderVisit(),
+          tab: this.host.activeTabKey(),
           receipts,
           busy: false,
           refusal: "",
@@ -836,8 +827,8 @@ export class FinishTable {
       this.host.isConnected &&
       this.host.api === open.api &&
       this.host.operatorSession === open.session &&
-      this.host.orderVisit === open.visit &&
-      this.host.activeTabKey === open.tab &&
+      this.host.orderVisit() === open.visit &&
+      this.host.activeTabKey() === open.tab &&
       this.host.orderParty === null
     );
   }
@@ -846,20 +837,18 @@ export class FinishTable {
     const open = this.host.finishRefunds;
     if (open === null || open.busy || !this.#finishRefundsCurrent(open)) return;
     this.host.finishRefunds = { ...open, busy: true, refusal: "" };
-    const origin = this.host.drill;
+    const origin = this.host.drill();
     await this.host.openHistoricalReceipt(
       { saleId: receipt.saleId, workingOrderId: receipt.workingOrderId, refundId: null },
       () =>
         this.host.finishRefunds !== null &&
         this.#finishRefundsCurrent(open) &&
-        this.host.drill === origin,
+        this.host.drill() === origin,
       receipt.fill,
     );
     if (this.host.finishRefunds === null || !this.#finishRefundsCurrent(open)) return;
-    if (
-      this.host.historicalReceipt?.kind === "invoice" &&
-      this.host.historicalReceipt.saleId === receipt.saleId
-    ) {
+    const shown = this.host.historicalReceipt();
+    if (shown?.kind === "invoice" && shown.saleId === receipt.saleId) {
       const receipts = open.receipts.filter((row) => row.saleId !== receipt.saleId);
       this.host.finishRefunds =
         receipts.length === 0 ? null : { ...open, receipts, busy: false, refusal: "" };
@@ -920,7 +909,7 @@ export class FinishTable {
             }`
     }
     ${
-      handoff === null || this.host.drill?.kind === "ticket"
+      handoff === null || this.host.drill()?.kind === "ticket"
         ? nothing
         : html`<wt-dialog
             ${trackDialog()}

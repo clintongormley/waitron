@@ -2831,7 +2831,18 @@ describe("till-app: Finish table confirms paid unserved dishes", () => {
     await expect.poll(() => sheet()?.querySelector("wt-form-actions")?.error).toBe(refusal);
     expect(banner(el)?.textContent ?? "").not.toContain(refusal);
     await expect.poll(() => button(`${second} [data-keep-as-tip]`)?.disabled).toBe(false);
+    const tip = vi.mocked(api.keepOverpaidAsTip).getMockImplementation()!;
+    const submittingTip = held();
+    vi.mocked(api.keepOverpaidAsTip).mockImplementationOnce(async (...args) => {
+      await submittingTip.call();
+      return tip(...args);
+    });
     button(`${second} [data-keep-as-tip]`)!.click();
+    await expect.poll(() => button("[data-finish-back]")?.disabled).toBe(true);
+    sheet()!.dispatchEvent(new CustomEvent("wt-step-sheet-dismiss"));
+    await el.updateComplete;
+    expect(sheet()).not.toBeNull();
+    submittingTip.answer.settle(undefined);
     await expect.poll(() => sheet()?.querySelector("wt-menu-row")?.label).toBe("Bill 2 · €30.00");
     const row = sheet()!.querySelector("wt-menu-row")!.shadowRoot!.querySelector(".row")!;
     expect(getComputedStyle(row).paddingInline).toBe("0px");
@@ -2892,7 +2903,9 @@ describe("till-app: Finish table confirms paid unserved dishes", () => {
       const sheet = () => el.shadowRoot!.querySelector("[data-finish-overpaid]");
       await expect.poll(() => sheet()?.querySelector("[data-give-back]")).toBeTruthy();
       expect(sheet()!.querySelector("[data-keep-as-tip]")).toBeNull();
-      expect(sheet()!.querySelector("wt-form-actions")!.error).toBe(reason ?? "");
+      expect(sheet()!.querySelector("wt-form-actions")!.error).toBe(
+        reason ? `Bill 1 · ${reason}` : "",
+      );
     },
   );
 

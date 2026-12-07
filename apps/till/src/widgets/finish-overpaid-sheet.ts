@@ -102,7 +102,7 @@ export function finishOverpaidBlocks(
     pending ||= waiting !== "";
     if (excess === null) return [];
     const payments =
-      balance === undefined
+      balance === undefined || balance.dayClosed
         ? []
         : waiting === ""
           ? liveRefundPayments(balance)
@@ -112,20 +112,23 @@ export function finishOverpaidBlocks(
     const noSale = balance !== undefined && isZeroDecimal(decimal(balance.total));
     const tip =
       refund && options.tipsEnabled && !noSale && compareDecimal(available, decimal(excess)) >= 0;
-    if (waiting === "" && balance !== undefined) {
-      if (!refund)
-        refusal ||= t(
+    const label = billNumberLabel(bill);
+    if (refusal === "" && waiting === "" && balance !== undefined) {
+      if (!refund) {
+        const reason =
           bill.receiptAvailable || liveRefundPayments(balance, true).length > 0
             ? "table.finish_refund_unavailable"
-            : "table.finish_refund_no_payment",
-        );
-      else if (noSale && options.tipsEnabled) refusal ||= t("table.finish_tip_no_sale");
+            : "table.finish_refund_no_payment";
+        refusal = `${label} · ${t(reason)}`;
+      } else if (noSale && options.tipsEnabled) {
+        refusal = `${label} · ${t("table.finish_tip_no_sale")}`;
+      }
     }
     return [
       {
         billId: id,
         sentence: fill(t(tip ? "table.finish_overpaid_question" : "table.finish_refund_only"), {
-          bill: billNumberLabel(bill),
+          bill: label,
           amount: formatMoney(decimal(excess), currentLocale()),
         }),
         excess,

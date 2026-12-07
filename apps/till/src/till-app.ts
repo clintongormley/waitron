@@ -290,7 +290,7 @@ import {
 } from "./widgets/supervisor-override-dialog.js";
 import "./widgets/adjustment-dialog.js";
 import "./widgets/finish-table-dialog.js";
-import { FinishTable } from "./screens/finish-table.js";
+import { FinishTable, type FinishTableHost } from "./screens/finish-table.js";
 import { CancelCredit, type CancelCreditHost } from "./screens/cancel-credit.js";
 import { PrintBill, type PrintBillHost } from "./screens/print-bill.js";
 import { UnpaidDeparture, type UnpaidDepartureHost } from "./screens/unpaid-departure.js";
@@ -597,6 +597,8 @@ import {
   focusAfterRefundView,
   refundNoticeOf,
   refundBalance,
+  refundFromRefusal,
+  type BillRefundRefusal,
   refundReceiptOf,
   readRefundAuthorizers,
   readRefundBalance,
@@ -11010,16 +11012,18 @@ export class TillApp extends LitElement {
     });
   }
 
-  readonly #finishTable = this.#createFinishTable(this);
+  readonly #finishActions = this.#createFinishActions(this);
 
-  #createFinishTable(app: TillApp): FinishTable {
-    return new FinishTable({
+  get #finishTable(): FinishTable {
+    return this.#finishActions.finish;
+  }
+
+  #createFinishActions(app: TillApp) {
+    const host: FinishTableHost = {
       get operatorSession() {
         return app.#operatorSession;
       },
-      get orderVisit() {
-        return app.#orderVisit;
-      },
+      orderVisit: () => app.#orderVisit,
       get tenderRefundSession() {
         return app.#tenderRefundSession;
       },
@@ -11035,30 +11039,22 @@ export class TillApp extends LitElement {
       get activeTabId() {
         return app.activeTabId;
       },
-      get activeTabKey() {
-        return app.activeTabKey;
-      },
+      activeTabKey: () => app.activeTabKey,
       get orderParty() {
         return app.orderParty;
       },
       get partyBills() {
         return app.partyBills;
       },
-      get settlementDocument() {
-        return app.settlementDocument;
-      },
+      settlementOnTable: () => app.settlementDocument?.surface === "table",
       get finishingTable() {
         return app.finishingTable;
       },
       get finishRefunds() {
         return app.finishRefunds;
       },
-      get drill() {
-        return app.drill;
-      },
-      get historicalReceipt() {
-        return app.historicalReceipt;
-      },
+      drill: () => app.drill,
+      historicalReceipt: () => app.historicalReceipt,
       get renderRoot() {
         return app.renderRoot;
       },
@@ -11108,7 +11104,11 @@ export class TillApp extends LitElement {
       sayDone: (words) => app.#sayDone(words),
       refreshAfterWrite: (list, key) => app.#refreshAfterWrite(list, key),
       openHistoricalReceipt: (row, current, fill) => app.#openHistoricalReceipt(row, current, fill),
-    });
+    };
+    return {
+      finish: new FinishTable(host),
+      refund: (detail: BillRefundRefusal) => refundFromRefusal(host, detail),
+    };
   }
 
   readonly #tillAdjustments = this.#createTillAdjustments(this);
@@ -15322,7 +15322,7 @@ export class TillApp extends LitElement {
         @bill-pay=${(event: Event) => void this.#onBillPay(event)}
         @bill-balance-retry=${() => void this.#loadBillBalance()}
         @choose-bill-invoice=${(event: Event) => this.#onChooseBillInvoice(event)}
-        @refund-excess=${(event: CustomEvent<Parameters<FinishTable["refundFromRefusal"]>[0]>) => this.#finishTable.refundFromRefusal(event.detail)}
+        @refund-excess=${(event: CustomEvent<BillRefundRefusal>) => this.#finishActions.refund(event.detail)}
         @table-give-back=${(event: CustomEvent<{ excess: string | null }>) => (this.activeTabId === undefined ? undefined : void this.#openRefund(event.detail.excess, { surface: "table", billId: this.activeTabId, visit: this.#orderVisit }))}
         @keep-as-tip=${(event: CustomEvent<KeepAsTipAsk>) => void this.#onKeepAsTip(event.detail)}
         @dining-change=${(event: CustomEvent<{ dining: Dining }>) => void this.#onDiningChange(event)}
