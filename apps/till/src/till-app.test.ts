@@ -24685,6 +24685,7 @@ describe("A737 Find a bill page", () => {
     expect(ticket(el)).toBeNull();
     history.back();
     await expect.poll(() => pageOf(el)).toBeNull();
+    expect(location.pathname).toBe("/pos/tabs/counter");
   });
   it("on a phone keeps the top bar and search in place while only the list scrolls, and brings a sale opened after Show more back into that list", async () => {
     await pageAt(390, 844);
@@ -24858,6 +24859,9 @@ describe("A737 Find a bill page", () => {
       await expect.poll(() => refundView(el)).not.toBeNull();
       expect(location.pathname).toBe(findPath + "/document/open");
 
+      const nextPop = () =>
+        new Promise((resolve) => window.addEventListener("popstate", resolve, { once: true }));
+      const leavingDocument = exit === "sign-out" ? nextPop() : undefined;
       if (exit === "API replacement") el.api = { ...el.api } as TillApi;
       else if (exit === "detach") el.remove();
       else emit(shell(el)!, "logout");
@@ -24868,12 +24872,13 @@ describe("A737 Find a bill page", () => {
         history.back();
         await expect.poll(() => pageOf(el)).toBeNull();
       } else if (exit === "sign-out") {
+        await leavingDocument;
         await expect.poll(() => lock(el)).not.toBeNull();
+        await expect.poll(() => location.pathname).toBe("/pos/tabs/counter");
         emit(lock(el)!, "logged-in", { personId: "p2", displayName: "Bea", permissions: [] });
         await expect.poll(() => shell(el)).not.toBeNull();
-        const popped = new Promise((resolve) =>
-          window.addEventListener("popstate", resolve, { once: true }),
-        );
+        expect(pageOf(el)).toBeNull();
+        const popped = nextPop();
         history.back();
         await popped;
         await flush(el);
@@ -25061,6 +25066,7 @@ describe("A737 Find a bill page", () => {
     expect(counter.store.lines[0]!.quantity).toBe("2");
     history.back();
     await expect.poll(() => pageOf(el)).toBeNull();
+    expect(location.pathname).toBe("/pos/tabs/counter");
   });
   it("opens the refund's original fiscal receipt through its sale identity and leaves its filed totals unchanged", async () => {
     const getTransactionReceipt = vi.fn().mockResolvedValue(saleResult);
