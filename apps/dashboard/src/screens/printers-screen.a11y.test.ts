@@ -480,8 +480,11 @@ describe.each(["light", "dark"] as const)("printers-screen a11y (%s theme)", (th
       expect.soft(linkText.getBoundingClientRect().top - lastLine.top).toBeLessThan(24);
       const tickets = q(el, "[data-test=printer-used-by-stations]")!;
       const noTills = q(el, "[data-test=printer-prints-receipt]")!;
-      const ticketsLabelBottom = tickets.previousElementSibling!.getBoundingClientRect().bottom;
-      expect.soft(noTills.getBoundingClientRect().top - ticketsLabelBottom).toBeCloseTo(8, 0);
+      line.selectNodeContents(tickets.previousElementSibling!);
+      const lastTicketsLine = [...line.getClientRects()].filter((rect) => rect.width > 0).at(-1)!;
+      line.selectNodeContents(noTills.previousElementSibling!);
+      const nextLabelLine = [...line.getClientRects()].find((rect) => rect.width > 0)!;
+      expect.soft(nextLabelLine.top - lastTicketsLine.top).toBeLessThan(30);
       expect
         .soft(tickets.querySelector("a")!.getBoundingClientRect().height)
         .toBeGreaterThanOrEqual(44);

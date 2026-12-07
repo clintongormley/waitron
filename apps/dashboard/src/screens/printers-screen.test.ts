@@ -4487,7 +4487,7 @@ describe("printers-screen", () => {
     const { el } = await mountWidget<PrintersScreen>("dashboard-printers-screen", { api });
     await flush(el);
     await openPrinterDetails(el, "p3");
-    expect(text(el, "[data-test=printer-section-connection]")).not.toContain("SN-1");
+    expect(text(el, "[data-test=printer-transport-p3]")).toBe("USB · SN-1");
     expect(q(el, '[name="printer-detail-local-key"]')).toBeNull();
     expect(q(el, '[name="printer-detail-host"]')).toBeNull();
     expect(q(el, '[name="printer-detail-poll-id"]')).toBeNull();
@@ -4534,7 +4534,7 @@ describe("printers-screen", () => {
     printerRowLink(el, "p3").click();
     await flush(el);
 
-    expect(text(el, "[data-test=printer-section-connection]")).not.toContain("SN-1");
+    expect(text(el, "[data-test=printer-transport-p3]")).toBe("USB · SN-1");
     expect(q(el, '[name="printer-detail-local-key"]')).toBeNull();
     openDetailsEdit(el);
     await flush(el);
@@ -4556,7 +4556,7 @@ describe("printers-screen", () => {
     await flush(el);
 
     // p2 is cloud_poll + inactive: host/port/localKey are empty, pollId is "poll-1".
-    expect(text(el, "[data-test=printer-section-connection]")).not.toContain("poll-1");
+    expect(text(el, "[data-test=printer-transport-p2]")).toBe("Sondeo en la nube · poll-1");
     openDetailsEdit(el);
     await flush(el);
     typeField(el, '[name="printer-detail-name"]', "Updated cloud");
@@ -4573,7 +4573,7 @@ describe("printers-screen", () => {
     expect(patch).not.toHaveProperty("pollId");
   });
 
-  it("does not display or update the cloud poll ID", async () => {
+  it("shows the cloud poll ID as read-only and omits it from updates", async () => {
     const api = stubApi();
     const { el } = await mountWidget<PrintersScreen>("dashboard-printers-screen", { api });
     await flush(el);
@@ -4581,7 +4581,7 @@ describe("printers-screen", () => {
     printerRowLink(el, "p2").click();
     await flush(el);
 
-    expect(text(el, "[data-test=printer-section-connection]")).not.toContain("poll-1");
+    expect(text(el, "[data-test=printer-transport-p2]")).toBe("Sondeo en la nube · poll-1");
     expect(q(el, '[name="printer-detail-poll-id"]')).toBeNull();
     openDetailsEdit(el);
     await flush(el);
@@ -7750,7 +7750,7 @@ describe("printer setup refinements", () => {
     const { el } = await mountWidget<PrintersScreen>("dashboard-printers-screen", { api });
     await flush(el);
     await openPrinterDetails(el, "p3");
-    expect(text(el, "[data-test=printer-section-connection]")).not.toContain("SN-2");
+    expect(text(el, "[data-test=printer-transport-p3]")).toBe("USB · SN-2");
     expect(q(el, '[name="printer-detail-local-key"]')).toBeNull();
     openDetailsEdit(el);
     await flush(el);
