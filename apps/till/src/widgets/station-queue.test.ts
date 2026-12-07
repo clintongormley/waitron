@@ -2943,7 +2943,7 @@ describe("the board's cards", () => {
     expect(dishesOn(ready[0]!)).toEqual(["ti-3"]);
   });
 
-  it("names the first column Waiting, in Spanish Esperando", async () => {
+  it("names the first column Waiting, in Spanish En cola", async () => {
     const { el } = await mountWidget<TillStationQueue>("till-station-queue", {
       groups,
       stationId: "st-1",
@@ -2962,6 +2962,12 @@ describe("the board's cards", () => {
     } finally {
       setLocale(previousLocale);
     }
+  });
+
+  it("calls the Waiting column En cola in Spanish, a word the floor's Pendiente does not share", () => {
+    expect(t("station.state.queued", "es")).toBe("En cola");
+    expect(t("station.columns_waiting_held", "es")).toBe("En cola + En espera");
+    expect(t("station.state.queued", "es")).not.toBe(t("floor.waiting_for_you", "es"));
   });
 
   it("gives a party one card per sent group and the dishes with no group their own, oldest first", async () => {
@@ -5350,8 +5356,8 @@ describe("A773 held column", () => {
     expectNameOverCount(tab(byDefault.el, "waiting")!, t("station.state.queued"), "3");
   });
 
-  it("narrow tabs: in Spanish at 390 px every tab, Held's included, reads its whole name over its count, and the row scrolls instead", async () => {
-    await pageAt(390, 844);
+  it("narrow tabs: in Spanish at 320 px every tab, Held's included, reads its whole name over its count, and the row scrolls instead", async () => {
+    await pageAt(320, 844);
     const englishHeld = t("pass.column.held");
     const previousLocale = currentLocale();
     setLocale("es-ES");
@@ -5366,7 +5372,7 @@ describe("A773 held column", () => {
       const row = tab(el, "held")!.parentElement!;
       await vi.waitFor(() => expect(row.hasAttribute("data-scroll-labels")).toBe(true));
       expect(row.scrollWidth).toBeGreaterThan(row.clientWidth);
-      expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(390);
+      expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(320);
     } finally {
       setLocale(previousLocale);
     }
