@@ -548,7 +548,7 @@ export const floorJobListStyles = css`
   }
   .station-collection {
     box-sizing: border-box;
-    inline-size: min(100%, 50rem);
+    inline-size: min(100%, 800px);
     padding: var(--wt-space-3);
   }
   .station-collection h2 {

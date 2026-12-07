@@ -353,7 +353,6 @@ export class TillFloorScreen extends LitElement {
     }
     if (changed.has("api") || changed.has("operatorSession") || changed.has("selectedZoneId"))
       this.#layoutEdits.clearJoin();
-    if (changed.has("operatorSession")) this.collectionStation = null;
     if (changed.has("selectedZoneId")) {
       this.activeZone = this.selectedZoneId;
     }
