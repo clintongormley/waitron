@@ -41,3 +41,9 @@ export function structureEditLink(options: {
     }</a
   >`;
 }
+
+export function structureSourceLink(test: string, href: string, disabled: boolean, label: string) {
+  return html`<a data-test=${test} href=${href} aria-disabled=${disabled ? "true" : nothing}
+    ><wt-icon name="menu-open" size="lg"></wt-icon>${label}</a
+  >`;
+}

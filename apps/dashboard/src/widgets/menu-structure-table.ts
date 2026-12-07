@@ -61,7 +61,7 @@ import type { CategorySummary } from "../api/catalog-api.js";
 import type { MenuStructureNode, MenuSummary } from "../api/menu-api.js";
 import { currentLocale, fill, t } from "../i18n/t.js";
 import { setMenuAddress } from "../navigation.js";
-import { structureEditLink } from "./menu-structure-edit-link.js";
+import { structureEditLink, structureSourceLink } from "./menu-structure-edit-link.js";
 
 /** A section node's own customer-facing presentation, before any include's folder applies. */
 export function ownPresentation(node: MenuStructureNode): Presentation {
@@ -262,6 +262,7 @@ export class MenuStructureTable extends LitElement {
   @property({ attribute: false }) defaultColor: CalendarColour | null = null;
   @property({ attribute: false }) pricing?: StructurePricing;
   @property({ attribute: false }) sectionEditHref?: (id: string) => string | null;
+  @property({ attribute: false }) placementEditHref?: (id: string) => string | null;
   @property({ attribute: false }) rowErrors: ReadonlyMap<string, string> = new Map();
   @property({ attribute: false }) menuImage: string | null = null;
   @property({ attribute: false }) menuColor: string | null = null;
@@ -1464,6 +1465,14 @@ export class MenuStructureTable extends LitElement {
     );
   }
 
+  #edit(key: string, href: string | null | undefined, open: () => void) {
+    const test = `edit-${key}`;
+    const content = t("action.edit_dialog");
+    return href
+      ? structureEditLink({ test, href, disabled: this.busy, draggable: false, content, open })
+      : this.#button(test, content, "secondary", open, "menu-edit");
+  }
+
   #menuItems(row: Row) {
     const { node, key } = row;
     if (node.ref.kind === "set_menu")
@@ -1474,42 +1483,20 @@ export class MenuStructureTable extends LitElement {
         () => this.#send("wt-set-menu-move", { key }),
         "menu-move",
       )}${rowActionTail(true, [this.#remove(row)])}`;
-    if (node.includedMenuId)
-      return html`<a
-          data-test=${`source-${key}`}
-          aria-disabled=${this.busy ? "true" : nothing}
-          href=${`/menus/menu/${node.includedMenuId}/view/structure`}
-          ><wt-icon name="menu-open" size="lg"></wt-icon>${fill("menus.open_included", {
-            name: memberName(node.ref, this.#productNames, this.#sectionNames),
-          })}</a
-        >${this.#button(
-          `edit-${key}`,
-          t("action.edit_dialog"),
-          "secondary",
-          () =>
-            this.#send("wt-include-edit", {
-              path: row.path.slice(0, -1),
-              memberId: node.memberId,
-            }),
-          "menu-edit",
-        )}${rowActionTail(true, [this.#remove(row)])}`;
+    if (node.includedMenuId) {
+      const { memberId } = node;
+      const name = memberName(node.ref, this.#productNames, this.#sectionNames);
+      return html`${structureSourceLink(`source-${key}`, `/menus/menu/${node.includedMenuId}/view/structure`, this.busy, fill("menus.open_included", { name }))}
+      ${this.#edit(key, this.placementEditHref?.(memberId), () =>
+        this.#send("wt-include-edit", { path: row.path.slice(0, -1), memberId }),
+      )}${rowActionTail(true, [this.#remove(row)])}`;
+    }
     if (node.ref.kind === "section") {
       const detail = { sectionId: node.ref.sectionId, path: row.path };
-      const href = this.sectionEditHref?.(detail.sectionId);
-      const open = () => this.#send("wt-member-edit", detail);
       return html`${this.#adds(row.path, row.key)}
-      ${
-        href
-          ? structureEditLink({
-              test: `edit-${key}`,
-              href,
-              disabled: this.busy,
-              draggable: false,
-              content: t("action.edit_dialog"),
-              open,
-            })
-          : this.#button(`edit-${key}`, t("action.edit_dialog"), "secondary", open, "menu-edit")
-      }${rowActionTail(true, [
+      ${this.#edit(key, this.sectionEditHref?.(detail.sectionId), () =>
+        this.#send("wt-member-edit", detail),
+      )}${rowActionTail(true, [
         this.#button(
           `delete-${key}`,
           t("menus.remove_selected_confirm"),

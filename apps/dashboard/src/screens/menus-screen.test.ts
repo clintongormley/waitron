@@ -6412,6 +6412,81 @@ describe("an include's Edit dialog", () => {
     expect(includeField(el, "names-es").value).toBe("Carta de vinos");
   });
 
+  it("opens the copied address of the nested placement of a repeated menu", async () => {
+    const top = {
+      ...includedWineNode,
+      folder: { showAsFolder: true, overrides: { names: { en: "Top wines" } } },
+    };
+    const nested = {
+      ...top,
+      memberId: "nested-wine",
+      folder: { showAsFolder: true, overrides: { names: { en: "Nested wines" } } },
+    };
+    const section = { ...ownSectionNode(0), children: [nested] };
+    const answer = deferred<MenuStructure>();
+    const el = await mount(
+      api({ getMenuStructure: vi.fn(() => answer.promise) }),
+      `${LUNCH_PATH}/section/m-own-0/edit-placement/nested-wine`,
+    );
+    expect(q(el, '[data-test="structure-loading"]')).not.toBeNull();
+    answer.resolve(lunchWith([top, section]));
+    await expect.poll(() => includeModal(el).open).toBe(true);
+    expect(includeField(el, "names-en").value).toBe("Nested wines");
+    const closed = dialogClosed(includeModal(el));
+    await userEvent.click(
+      includeForm(el).shadowRoot!.querySelector<HTMLElement>('[data-test="cancel"]')!,
+    );
+    await closed;
+    await expect.poll(() => location.pathname).toBe(`${LUNCH_PATH}/section/m-own-0`);
+    await expect
+      .poll(() => structureRows(el).shadowRoot.activeElement?.getAttribute("data-test"))
+      .toBe("actions-m-own-0/nested-wine");
+    expect(inStructure(el, '[data-test="edit-included-wine"]')!.getAttribute("href")).toBe(
+      `${LUNCH_PATH}/section/m-own-0/edit-placement/included-wine`,
+    );
+  });
+
+  it("returns to Structure when the copied placement is missing", async () => {
+    const el = await mount(api(), `${LUNCH_PATH}/edit-placement/missing`);
+    await expect.poll(() => location.pathname).toBe(LUNCH_PATH);
+    expect(includeModal(el).open).toBe(false);
+    expect(text(q(el, '[data-test="member-error"]'))).toBe(t("menus.include_unavailable"));
+  });
+
+  it.each([false, true])(
+    "uses the current draft when a live read removes the open placement (staged: %s)",
+    async (staged) => {
+      const live = new LiveData();
+      const nodes = [...lunchNodes(), includedWineNode];
+      const client = api({
+        liveData: live,
+        getMenuStructure: vi.fn().mockResolvedValue(lunchWith(nodes)),
+      });
+      const el = await mountLunch(client);
+      if (staged) await rowAction(el, "m-burger", "remove");
+      await openWines(el);
+      expect(location.pathname).toBe(`${LUNCH_PATH}/edit-placement/included-wine`);
+      const back = vi.spyOn(history, "back").mockImplementation(() => undefined);
+      onTestFinished(() => back.mockRestore());
+      client.getMenuStructure.mockResolvedValue(lunchWith(lunchNodes()));
+      live.invalidate([{ type: "section_members" }]);
+      await expect.poll(() => client.getMenuStructure.mock.calls.length).toBeGreaterThan(1);
+      await settleStructure(el);
+      if (staged) {
+        await expect
+          .poll(() => inStructure(el, '[data-test="edit-included-wine"]')?.tagName)
+          .toBe("WT-BUTTON");
+        expect(topLevelKeys(el)).toContain("included-wine");
+        expect(includeModal(el).open).toBe(true);
+      } else {
+        await expect.poll(() => location.pathname).toBe(LUNCH_PATH);
+        expect(includeModal(el).open).toBe(false);
+        expect(text(q(el, '[data-test="member-error"]'))).toBe(t("menus.include_unavailable"));
+      }
+      expect(back).not.toHaveBeenCalled();
+    },
+  );
+
   it("names other folders using each colour while editing an included menu", async () => {
     const wine = {
       ...includedWineNode,
@@ -8968,6 +9043,11 @@ it("offers only menus that can be included, and includes one as a folder", async
       folder: { showAsFolder: true, overrides: {} },
     }),
   );
+  const id = topLevelKeys(el)[0]!;
+  expect(inStructure(el, `[data-test="edit-${id}"]`)?.tagName).toBe("WT-BUTTON");
+  await rowAction(el, id, "edit");
+  expect(includeModal(el).open).toBe(true);
+  expect(location.pathname).toBe(LUNCH_PATH);
   expect(client.addSectionMember).not.toHaveBeenCalled();
 });
 

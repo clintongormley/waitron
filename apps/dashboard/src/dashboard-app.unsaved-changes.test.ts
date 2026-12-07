@@ -1559,6 +1559,90 @@ it.each(["back", "cancel", "save"] as const)(
   },
 );
 
+it("asks about an edited placement on Back while keeping the staged Structure change", async () => {
+  const fixture = menuProductApi();
+  const m = await mount({
+    ...fixture,
+    getMe: async () => ({
+      personId: "p1",
+      displayName: "Ada",
+      email: "ada@example.com",
+      roleIds: ["manager"],
+      locale: "en-GB",
+      venueLocale: "en-GB",
+      sessionDefault: "en-GB",
+      venueName: "Venue",
+      permissions: ["menu.manage", "venue.view"],
+      modules: [],
+    }),
+    getMenuStructure: async (id) => {
+      const structure = await fixture.getMenuStructure!(id);
+      return {
+        ...structure,
+        nodes: [
+          ...structure.nodes,
+          {
+            memberId: "m-drinks",
+            ref: { kind: "section", sectionId: "s-drinks" },
+            internalName: "Drinks",
+            names: {},
+            image: null,
+            color: null,
+            includedMenuId: "drinks",
+            ownerMenuId: "drinks",
+            folder: { showAsFolder: true, overrides: {} },
+            children: [],
+          },
+        ],
+      };
+    },
+  });
+  const address = "/menus/menu/menu-one/view/structure";
+  const editor = `${address}/edit-placement/m-drinks`;
+  await navigationGuardFor(window)!.write(address);
+  await userEvent.click(page.getByRole("button", { name: "Actions: Burger" }));
+  await userEvent.click(page.getByRole("button", { name: "Remove", exact: true }));
+  const open = async () => {
+    await userEvent.click(page.getByRole("button", { name: "Actions: Menu: Drinks" }));
+    const edit = page.getByRole("link", { name: "Edit…", exact: true });
+    expect(edit.query()).not.toBeNull();
+    await userEvent.click(edit);
+    await expect.poll(() => location.pathname).toBe(editor);
+  };
+  await open();
+  history.back();
+  await expect.poll(() => location.pathname).toBe(address);
+  expect(m.question.open).toBe(false);
+
+  await open();
+  const screen = m.app.shadowRoot!.querySelector("dashboard-menus-screen")!;
+  const form = screen.shadowRoot!.querySelector("dashboard-include-folder-form")!;
+  const field = form.shadowRoot!.querySelector<WtInput>('wt-input[name="names-en"]')!;
+  await userEvent.fill(field.shadowRoot!.querySelector("input")!, "Cold drinks");
+  history.back();
+  await expect.poll(() => m.question.open).toBe(true);
+  await choose(m, "keep");
+  await expect.poll(() => location.pathname).toBe(editor);
+  expect(field.value).toBe("Cold drinks");
+  history.back();
+  await expect.poll(() => m.question.open).toBe(true);
+  await choose(m, "discard");
+  await expect.poll(() => location.pathname).toBe(address);
+  await expect.poll(() => form.open).toBe(false);
+  expect(page.getByRole("button", { name: "Actions: Burger" }).elements()).toHaveLength(0);
+  expect(
+    screen.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-button"]>(
+      '[data-test="structure-save"]',
+    )!.disabled,
+  ).toBe(false);
+  await userEvent.click(page.getByRole("button", { name: "Actions: Menu: Drinks" }));
+  await userEvent.click(page.getByRole("button", { name: "Remove", exact: true }));
+  history.forward();
+  await expect.element(page.getByText("This menu placement is no longer available.")).toBeVisible();
+  expect(location.pathname).toBe(address);
+  expect(form.open).toBe(false);
+});
+
 describe("a Structure tab product row's Edit product link under the app's link router", () => {
   it.each(["allowed", "denied", "retry"] as const)(
     "opens Edit product in the right place for %s",

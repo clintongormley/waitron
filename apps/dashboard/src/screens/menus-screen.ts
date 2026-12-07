@@ -62,11 +62,7 @@ import { foldName } from "@waitron/menu/src/name-uniqueness.js";
 import { menuSectionColourUsers } from "../widgets/menu-colour-choices.js";
 import { memberName } from "../widgets/member-names.js";
 import "../widgets/menu-structure-table.js";
-import {
-  ownPresentation,
-  sectionIdsWithin,
-  type StructureAddAction,
-} from "../widgets/menu-structure-table.js";
+import { sectionIdsWithin, type StructureAddAction } from "../widgets/menu-structure-table.js";
 import "../widgets/section-add-products.js";
 import "../widgets/device-home-preview.js";
 import "../widgets/home-shortcut-picker.js";
@@ -82,7 +78,7 @@ import {
 } from "../widgets/menu-publication-actions.js";
 import { publishFailure, statusWords, type PublishResult } from "../widgets/menu-preview.js";
 import "../widgets/section-details-form.js";
-import "../widgets/include-folder-form.js";
+import { renderIncludeEditor } from "../widgets/include-folder-form.js";
 import { MenuHomeSave } from "../widgets/menu-home-save.js";
 import { countOf } from "../widgets/count-text.js";
 import type {
@@ -113,7 +109,7 @@ import { dashboardPath, leftToBrowser, menuClashesAddress } from "../navigation.
 import { MenuListLayout, menuListStyles, type ListLayout } from "./menu-list-layout.js";
 import {
   clearStructureAddress,
-  MenuSectionAddress,
+  MenuStructureAddress,
   ownedSections,
 } from "./menu-section-address.js";
 import { currentLocale, fill, t } from "../i18n/t.js";
@@ -558,11 +554,7 @@ export class MenusScreen extends LitElement {
   @state() private includedRoot = "";
   @state() private menuFormStructure: MenuStructure | null = null;
   /** The include whose Edit dialog is open, as the structure held it when the dialog opened. */
-  @state() private editingInclude: {
-    listId: string;
-    memberId: string;
-    node: MenuStructureNode;
-  } | null = null;
+  @state() private editingInclude: MenuStructureNode | null = null;
 
   /** The list the product picker adds to, while it is open. */
   @state() private addingProducts: ListTarget | null = null;
@@ -642,7 +634,7 @@ export class MenusScreen extends LitElement {
   #statusFor: string | null | undefined = undefined;
   /** An unknown menu or tab is replaced rather than pushed, so Back still leaves the screen. */
   readonly #url = new UrlStateController(this, () => this.#restore(), dashboardPath);
-  readonly #sectionAddress = new MenuSectionAddress(this.#url);
+  readonly #structureAddress = new MenuStructureAddress(this.#url);
 
   /** Built once: `dashboard-app.ts` renders each screen under `keyed(currentLocale(), …)`, so a
    * language change builds a new screen. */
@@ -708,10 +700,7 @@ export class MenusScreen extends LitElement {
   }
 
   navigationScopes(destination: URL): readonly object[] | undefined {
-    return this.#sectionAddress.scopes(
-      destination,
-      this.renderRoot.querySelector('[data-test="section-form"]'),
-    );
+    return this.#structureAddress.scopes(destination, this.renderRoot);
   }
 
   override connectedCallback(): void {
@@ -787,7 +776,7 @@ export class MenusScreen extends LitElement {
     if (changed.has("structure")) {
       this.#sectionNames = new Map(this.sections.map(({ id, internalName }) => [id, internalName]));
     }
-    if (changed.has("structure") || changed.has("view")) this.#restoreSectionEditor();
+    if (changed.has("structure") || changed.has("view")) this.#restoreStructureEditor();
     if (changed.has("structure"))
       this.#keepSelectionOwned(changed.get("structure") as MenuStructure | null | undefined);
     this.#trackMoveDraft();
@@ -874,7 +863,7 @@ export class MenusScreen extends LitElement {
 
   #rewriteStructureAddress(section: string | null, filter: "clashes" | null): void {
     this.#setClashAddress(filter === "clashes");
-    this.#sectionAddress.rewrite(this.menuId!, section, filter);
+    this.#structureAddress.rewrite(this.menuId!, section, filter);
   }
 
   #setClashAddress(active: boolean): void {
@@ -1201,21 +1190,37 @@ export class MenusScreen extends LitElement {
     )
       this.path = section?.split("/") ?? [];
     this.#checkAddress();
-    this.#restoreSectionEditor();
+    this.#restoreStructureEditor();
   }
 
-  #restoreSectionEditor(): void {
-    const id = this.#sectionAddress.restore(this.#structureSave.draft, () => {
-      this.memberError = t("menus.section_unavailable");
+  #restoreStructureEditor(): void {
+    const draft = this.#structureSave.draft;
+    const editor = this.#structureAddress.restore(draft, (key) => {
+      this.memberError = t(
+        key === "edit-section" ? "menus.section_unavailable" : "menus.include_unavailable",
+      );
     });
-    if (id !== undefined)
-      this.editingSection = this.sections.find((section) => section.id === id) ?? null;
+    if (editor === undefined) return;
+    this.editingSection =
+      editor?.key === "edit-section"
+        ? (this.sections.find((section) => section.id === editor.id) ?? null)
+        : null;
+    const placement =
+      editor?.key === "edit-placement" ? draft.includePlacement(editor.id) : undefined;
+    if (placement) this.#returnFocusTo(placement.path);
+    this.editingInclude = placement?.node ?? null;
   }
 
   async #closeSectionEditor(): Promise<void> {
     this.editingSection = null;
-    await this.#sectionAddress.close();
-    this.#restoreSectionEditor();
+    await this.#structureAddress.close("edit-section");
+    this.#restoreStructureEditor();
+  }
+
+  async #closeIncludeEditor(): Promise<void> {
+    this.editingInclude = null;
+    await this.#structureAddress.close("edit-placement");
+    this.#restoreStructureEditor();
   }
 
   #select(menuId: string | null): void {
@@ -1270,7 +1275,7 @@ export class MenusScreen extends LitElement {
         addressView !== null ||
         priceFilter !== null ||
         section !== null ||
-        this.#sectionAddress.id !== null
+        this.#structureAddress.editor !== null
       )
         this.#url.write({ view: null, ...clearStructureAddress }, true);
       return;
@@ -1289,7 +1294,8 @@ export class MenusScreen extends LitElement {
     if (
       menu &&
       (view !== addressView ||
-        ((section !== null || this.#sectionAddress.id !== null) && view !== "structure") ||
+        this.#structureAddress.hasBothEditors ||
+        ((section !== null || this.#structureAddress.editor !== null) && view !== "structure") ||
         (priceFilter !== null && !clashes))
     )
       this.#url.write(
@@ -1297,7 +1303,7 @@ export class MenusScreen extends LitElement {
           view,
           section: view === "structure" ? section : null,
           "price-filter": clashes ? priceFilter : null,
-          "edit-section": view === "structure" ? this.#sectionAddress.id : null,
+          ...this.#structureAddress.fields(view === "structure"),
         },
         true,
       );
@@ -1613,13 +1619,14 @@ export class MenusScreen extends LitElement {
   }
 
   #saveInclude(input: IncludeFolderInput): void {
-    const editing = this.editingInclude;
-    if (this.busy || this.#structureSave.saving || !editing) return;
-    this.#structureSave.draft.editFolder(editing.listId, editing.memberId, input);
+    const draft = this.#structureSave.draft;
+    const placement = this.editingInclude && draft.includePlacement(this.editingInclude.memberId);
+    if (this.busy || this.#structureSave.saving || !placement) return;
+    draft.editFolder(placement.listId, placement.node.memberId, input);
     this.shadowRoot!.querySelector<HTMLElementTagNameMap["dashboard-include-folder-form"]>(
       '[data-test="include-folder-form"]',
     )!.closeSaved(input);
-    this.editingInclude = null;
+    void this.#closeIncludeEditor();
     this.#structureSave.changed();
   }
 
@@ -2274,7 +2281,8 @@ export class MenusScreen extends LitElement {
       }
       <dashboard-menu-structure-table
         .nodes=${structure.nodes}
-        .sectionEditHref=${(id: string) => (draft.hasSavedSection(id) ? this.#sectionAddress.href(id) : null)}
+        .sectionEditHref=${(id: string) => (draft.hasSavedSection(id) ? this.#structureAddress.href("edit-section", id) : null)}
+        .placementEditHref=${(id: string) => (draft.hasSavedPlacement(id) ? this.#structureAddress.href("edit-placement", id) : null)}
         .pricing=${
           this.view === "structure" && draft.structure
             ? {
@@ -2369,13 +2377,19 @@ export class MenusScreen extends LitElement {
           event.stopPropagation();
           this.#openMove([event.detail.key]);
         }}
-        @wt-include-edit=${(event: CustomEvent<{ path: string[]; memberId: string }>) => {
+        @wt-include-edit=${(event: CustomEvent<{ memberId: string }>) => {
           event.stopPropagation();
-          const { path, memberId } = event.detail;
-          const node = trailOf(this.structure, [...path, memberId]).at(-1);
-          if (node?.memberId !== memberId || !node.includedMenuId) return;
-          this.#returnFocusTo([...path, memberId]);
-          this.editingInclude = { listId: this.#targetAt(path).listId, memberId, node };
+          const id = event.detail.memberId;
+          const placement = draft.includePlacement(id);
+          if (!placement) return;
+          if (draft.hasSavedPlacement(id))
+            void this.#structureAddress
+              .open("edit-placement", id)
+              .then(() => this.#restoreStructureEditor());
+          else {
+            this.#returnFocusTo(placement.path);
+            this.editingInclude = placement.node;
+          }
         }}
         @wt-member-move=${(
           event: CustomEvent<{ path: string[]; memberId: string; to: number }>,
@@ -2410,7 +2424,9 @@ export class MenusScreen extends LitElement {
           this.#returnFocusTo(event.detail.path, false, event.detail.swatch === true);
           const id = event.detail.sectionId;
           if (draft.hasSavedSection(id))
-            void this.#sectionAddress.open(id).then(() => this.#restoreSectionEditor());
+            void this.#structureAddress
+              .open("edit-section", id)
+              .then(() => this.#restoreStructureEditor());
           else this.editingSection = this.sections.find((section) => section.id === id) ?? null;
         }}
         @wt-member-delete=${(event: CustomEvent<{ sectionId: string; path: string[] }>) => {
@@ -3032,34 +3048,6 @@ export class MenusScreen extends LitElement {
     </p>`;
   }
 
-  #renderIncludeEdit() {
-    const node = this.editingInclude?.node;
-    return html`<dashboard-include-folder-form
-      data-test="include-folder-form"
-      .open=${node !== undefined}
-      .busy=${this.busy}
-      .api=${this.api}
-      .languages=${currentContentLanguages()}
-      menuName=${node ? this.#nodeName(node) : ""}
-      .own=${node ? ownPresentation(node) : { names: {}, image: null, color: null }}
-      .value=${node?.folder ?? null}
-      .colourUsers=${node ? menuSectionColourUsers(this.structure, this.menuId, undefined, node.memberId) : []}
-      @wt-close=${{
-        // The form stops its dialog's close, so it is caught on its way in.
-        handleEvent: () => this.#windowClosed(),
-        capture: true,
-      }}
-      @wt-submit=${(event: CustomEvent<IncludeFolderInput>) => {
-        event.stopPropagation();
-        this.#saveInclude(event.detail);
-      }}
-      @wt-cancel=${(event: Event) => {
-        event.stopPropagation();
-        this.editingInclude = null;
-      }}
-    ></dashboard-include-folder-form>`;
-  }
-
   #newSectionColor(): CalendarColour | null {
     const structure = this.structure;
     if (!structure || this.creatingSection?.listId !== structure.rootSectionId) return null;
@@ -3455,8 +3443,19 @@ export class MenusScreen extends LitElement {
           }
         </div>
       </wt-tabs>
-      ${this.#renderNewSection()} ${this.#renderIncludeEdit()} ${this.#renderAddProducts()}
-      ${this.#renderShortcutPicker()}
+      ${this.#renderNewSection()}
+      ${renderIncludeEditor({
+        node: this.editingInclude ?? undefined,
+        structure: this.structure,
+        menuId: this.menuId,
+        menuName: this.editingInclude ? this.#nodeName(this.editingInclude) : "",
+        busy: this.busy,
+        api: this.api,
+        closed: () => this.#windowClosed(),
+        save: (input) => this.#saveInclude(input),
+        cancel: () => void this.#closeIncludeEditor(),
+      })}
+      ${this.#renderAddProducts()} ${this.#renderShortcutPicker()}
       ${this.#productEditor.render(this.#canOpenProduct && this.view === "structure")}`;
   }
 

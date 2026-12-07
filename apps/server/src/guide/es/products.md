@@ -382,6 +382,11 @@ En **Estructura**, puedes abrir del mismo modo el enlace **Editar…** o la mues
 sección guardada en otra pestaña. En la pestaña actual, Atrás cierra el editor de la sección y
 conserva tus cambios en Estructura.
 
+Si ya has guardado una carta incluida en **Estructura**, usa el enlace **Editar…** del menú de
+su fila para cambiar cómo se muestra aquí. También puedes abrirlo en otra pestaña. Guarda el
+editor y luego guarda **Estructura** en esa misma pestaña para aplicar el cambio. Si la carta
+incluida se llama Bebidas, elige **Abrir Bebidas** para abrir su propia **Estructura**.
+
 Para eliminar una carta o un menú definitivamente, búscalo en **Cartas** o **Menús**. Elige
 **Eliminar…** en el menú de su fila, revisa cuántos productos contiene y elige las sustituciones
 que te pida la ventana. En **Qué cambia**, revisa qué cartas dejarán de incluirlo la próxima

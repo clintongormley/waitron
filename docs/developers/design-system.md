@@ -2342,6 +2342,10 @@ the row's actions keep their own controls. Back returns to the same Structure vi
 For a saved section owned by the menu, **Edit…** and the swatch link to its section editor over
 Structure. Back closes the form and keeps the Structure draft. The section row still toggles
 its contents, and the grip still moves it.
+For a saved included menu, its row menu’s **Edit…** link opens the placement editor over the
+containing menu’s Structure. Its address uses the placement’s member ID. **Open [menu name]**
+links to the source menu’s Structure. Back closes the placement editor and keeps the containing
+menu’s draft. A placement added in that draft gets an Edit button until Structure is saved.
 
 Orders also turns off native link dragging. Its row address carries the list filters. Back closes
 the details and any printer picker opened from them. Card readers and Devices also turn off link

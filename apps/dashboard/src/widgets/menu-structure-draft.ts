@@ -16,6 +16,7 @@ import type { Product } from "../api/client.js";
 import type { MenuStructure, MenuStructureNode } from "../api/menu-api.js";
 
 type Member = { listId: string; memberId: string };
+export type IncludePlacement = { listId: string; path: string[]; node: MenuStructureNode };
 type IncludedMenu = { structure: MenuStructure; offers: Map<string, CombinedOffer> };
 
 export const structurePriceKey = (productId: string, variantId?: string): string =>
@@ -113,6 +114,32 @@ export class MenuStructureDraft {
 
   hasSavedSection(id: string): boolean {
     return this.#saved !== null && listAt(this.#saved, id) !== undefined;
+  }
+
+  hasSavedPlacement(id: string): boolean {
+    return ownedNodes(this.#saved?.nodes ?? []).some(
+      (node) => node.memberId === id && node.includedMenuId !== undefined,
+    );
+  }
+
+  includePlacement(id: string): IncludePlacement | undefined {
+    function find(
+      nodes: readonly MenuStructureNode[],
+      listId: string,
+      parent: string[],
+    ): IncludePlacement | undefined {
+      for (const node of nodes) {
+        const path = [...parent, node.memberId];
+        if (node.includedMenuId !== undefined) {
+          if (node.memberId === id) return { listId, path, node };
+        } else if (node.ref.kind === "section") {
+          const placement = find(node.children ?? [], node.ref.sectionId, path);
+          if (placement) return placement;
+        }
+      }
+    }
+    const structure = this.structure;
+    if (structure) return find(structure.nodes, structure.rootSectionId, []);
   }
 
   accept(structure: MenuStructure, rows: readonly MenuPriceRow[]): void {
