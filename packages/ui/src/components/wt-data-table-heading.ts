@@ -103,7 +103,7 @@ export function columnGroups(columns: readonly { group?: string }[], leadingCell
 export function headingLabel(column: { key: string; label: string; hideHeadingLabel?: boolean }) {
   return html`<span
     part=${`column-heading-${column.key}`}
-    class=${column.hideHeadingLabel ? "visually-hidden" : nothing}
+    class=${column.hideHeadingLabel ? "visually-hidden" : "heading-label"}
     >${column.label}</span
   >`;
 }

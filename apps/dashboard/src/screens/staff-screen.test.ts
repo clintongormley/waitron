@@ -1898,6 +1898,27 @@ describe("staff-screen filter fields", () => {
     },
   );
 
+  it("shows loading above the first Users page and keeps its search and Filters", async () => {
+    let reply!: (rows: PersonSummary[]) => void;
+    const read = new Promise<PersonSummary[]>((resolve) => {
+      reply = resolve;
+    });
+    const { el } = await mountWidget<StaffScreen>("dashboard-staff-screen", {
+      api: stubApi({ listStaff: vi.fn().mockReturnValue(read) }),
+    });
+    const subject = list(el).shadowRoot!.querySelector("wt-data-table")!;
+    await subject.updateComplete;
+    const filters = subject.shadowRoot!.querySelector(".filters-trigger");
+    const toolbar = subject.shadowRoot!.querySelector('[part="toolbar"]');
+    expect(filters).not.toBeNull();
+    expect(subject.loading).toBe(true);
+    expect(page.getByRole("searchbox", { name: t("staff.search") }).elements()).toHaveLength(1);
+    reply(people);
+    await vi.waitFor(() => expect(subject.rows).toHaveLength(people.length));
+    expect(subject.loading).toBe(false);
+    expect(subject.shadowRoot!.querySelector('[part="toolbar"]')).toBe(toolbar);
+  });
+
   it("names chosen filters and uses the empty role choice when its tag is removed", async () => {
     setLocale("en-GB");
     const { el } = await mountWidget<StaffScreen>("dashboard-staff-screen", { api: stubApi() });
@@ -1906,7 +1927,8 @@ describe("staff-screen filter fields", () => {
     await expect
       .element(
         page.getByRole("button", {
-          name: `Remove ${t("staff.filter_status")}: ${t("staff.filter_current")}`,
+          name: "Remove Status: Current",
+          exact: true,
         }),
         { timeout: 1000 },
       )

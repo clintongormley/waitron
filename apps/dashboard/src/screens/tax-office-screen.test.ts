@@ -103,6 +103,14 @@ const field = (el: TaxOfficeScreen, name: string) =>
     error: string;
     value: string;
   };
+async function setFiltersOpen(el: TaxOfficeScreen, open: boolean) {
+  const subject = table(el);
+  await subject.updateComplete;
+  const trigger = subject.shadowRoot!.querySelector<HTMLButtonElement>(".filters-trigger")!;
+  if (trigger.getAttribute("aria-expanded") !== String(open)) trigger.click();
+  await subject.updateComplete;
+}
+
 it.each([
   [390, "es-ES"],
   [1440, "en-GB"],
@@ -116,6 +124,7 @@ it.each([
       const el = await mount({
         listTaxOfficeInvoices: vi.fn().mockResolvedValue(page([invoice()])),
       });
+      await setFiltersOpen(el, true);
       const rate =
         el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-price-input"]>('[name="rate"]')!;
       await rate.updateComplete;
@@ -137,6 +146,7 @@ it.each([
 );
 
 async function chooseDate(el: TaxOfficeScreen, range: "issued" | "operation", key: string) {
+  await setFiltersOpen(el, range === "operation");
   const chip = dateFilter(el, range);
   const menu = chip.shadowRoot!.querySelector("wt-row-actions")!;
   await menu.updateComplete;
@@ -392,6 +402,7 @@ it.each([
   const el = await mount({ listTaxOfficeInvoices });
   await vi.waitFor(() => expect(listTaxOfficeInvoices).toHaveBeenCalledTimes(1));
 
+  await setFiltersOpen(el, name !== "q");
   const input = field(el, name).shadowRoot!.querySelector("input")!;
   await userEvent.type(input, value);
   await userEvent.keyboard("{Enter}");
@@ -411,6 +422,7 @@ it("shows a negative amount to two decimals after leaving without issuing anothe
   const listTaxOfficeInvoices = vi.fn().mockResolvedValue(page([]));
   const el = await mount({ listTaxOfficeInvoices });
   await vi.waitFor(() => expect(listTaxOfficeInvoices).toHaveBeenCalledTimes(1));
+  await setFiltersOpen(el, true);
   const amount = field(el, "amount");
   const input = amount.shadowRoot!.querySelector("input")!;
   await userEvent.type(input, "-4.5");
@@ -424,6 +436,7 @@ it("shows a negative amount to two decimals after leaving without issuing anothe
 
 it("keeps the amount filter explanation visible below the field", async () => {
   const el = await mount({ listTaxOfficeInvoices: vi.fn().mockResolvedValue(page([])) });
+  await setFiltersOpen(el, true);
   const root = field(el, "amount").shadowRoot!;
   const input = root.querySelector("input")!;
   expect(input.placeholder).toBe("");
@@ -437,6 +450,7 @@ it("marks a leading-zero amount when leaving the filter", async () => {
   history.replaceState(null, "", "/invoices/from/2026-11-01/to/2026-11-30");
   const listTaxOfficeInvoices = vi.fn().mockResolvedValue(page([]));
   const el = await mount({ listTaxOfficeInvoices });
+  await setFiltersOpen(el, true);
   const amount = field(el, "amount");
   const input = amount.shadowRoot!.querySelector("input")!;
   await userEvent.fill(input, "07");
@@ -494,6 +508,42 @@ it("reads the filters from the address", async () => {
     operationTo: "2026-09-30",
     kind: "F1",
   });
+});
+
+it("clears the panel filters in one read and restores them on Back with the panel open", async () => {
+  const base = "/invoices/from/2026-11-01/to/2026-11-30/q/Ruiz";
+  const filtered = `${base}/rate/21.00/amount/34.10/operation-to/2026-11-05/kind/F1`;
+  history.replaceState(null, "", filtered);
+  const listTaxOfficeInvoices = vi.fn().mockResolvedValue(page([twoRates]));
+  const el = await mount({ listTaxOfficeInvoices });
+  await vi.waitFor(() => expect(table(el).rows).toHaveLength(1));
+  const root = table(el).shadowRoot!;
+  const trigger = root.querySelector<HTMLButtonElement>(".filters-trigger");
+  expect(trigger).not.toBeNull();
+  await userEvent.click(trigger!);
+  await userEvent.click(root.querySelector<HTMLButtonElement>(".filters-clear-all")!);
+
+  await vi.waitFor(() => expect(listTaxOfficeInvoices).toHaveBeenCalledTimes(2));
+  expect(lastQuery(listTaxOfficeInvoices)).toEqual({
+    from: "2026-11-01",
+    to: "2026-11-30",
+    q: "Ruiz",
+  });
+  expect(location.pathname).toBe(base);
+  expect(trigger!.getAttribute("aria-expanded")).toBe("true");
+
+  const back = new Promise<void>((resolve) =>
+    window.addEventListener("popstate", () => resolve(), { once: true }),
+  );
+  history.back();
+  await back;
+  await vi.waitFor(() => expect(listTaxOfficeInvoices).toHaveBeenCalledTimes(3));
+  expect(location.pathname).toBe(filtered);
+  expect(trigger!.getAttribute("aria-expanded")).toBe("true");
+  expect(field(el, "rate").value).toBe("21.00");
+  expect(field(el, "amount").value).toBe("34.10");
+  expect(field(el, "kind").value).toBe("F1");
+  expect(dateFilter(el, "operation").to?.value).toBe("2026-11-05");
 });
 
 it("offers R1 in the kind filter and reads it from the address", async () => {

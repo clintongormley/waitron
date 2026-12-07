@@ -544,6 +544,31 @@ test.each(["5", "10"])(
   },
 );
 
+test.each([
+  { locale: "en-GB", initial: "100%", typed: "10.50", blurred: "10.5%" },
+  { locale: "es-ES", initial: "100\u00a0%", typed: "10,50", blurred: "10,5\u00a0%" },
+])(
+  "a percentage uses the shared display format in $locale and preserves the draft",
+  async (example) => {
+    const { el, input } = await mountPrice(
+      `<wt-price-input label="VAT rate" name="rate" value="100.00" unit="%" fixed-unit decimal-locale="${example.locale}"></wt-price-input>`,
+    );
+    const unit = el.shadowRoot!.querySelector("span.unit")!;
+    const display = () => input.value + unit.textContent;
+    expect(display()).toBe(example.initial);
+    expect(el.value).toBe("100.00");
+    input.focus();
+    await el.updateComplete;
+    expect(input.value).toBe(example.locale === "en-GB" ? "100.00" : "100,00");
+    await userEvent.fill(input, example.typed);
+    expect(input.value).toBe(example.typed);
+    input.blur();
+    await el.updateComplete;
+    expect(display()).toBe(example.blurred);
+    expect(el.value).toBe("10.50");
+  },
+);
+
 test("a long price with a fixed unit stays within the configured amount width", async () => {
   const { input } = await mountPrice(
     '<wt-price-input label="Price" value="123456789012.50" unit="kg" fixed-unit></wt-price-input>',

@@ -855,19 +855,20 @@ totals below the detail. Use a single heading row in a tree report with totals. 
 `label` for the first column and `cells` keyed by column. A total cell accepts text, numbers or Lit
 markup.
 
-Once a list loads, `wt-data-table` keeps its toolbar available at every size, so you can change a
-choice after it hides every row or the source list becomes empty. Configure it with `searchable`, a column
-`filter`, a `choosable` column with at least two movable columns (every column except the first and
-a `pinned: "end"` one), a tree's `expandAllLabel`, or a `toolbar-start`, `toolbar-end` or
-`toolbar-search` control. An empty list shows the empty message and any `empty-action` below the
-toolbar.
+`wt-data-table` draws a toolbar if `searchable` is set, it offers Filters, a column is `choosable` and
+the columns hold at least two movable ones (every column but the first and a `pinned: "end"` one), a
+tree has an `expandAllLabel`, or the screen supplies a `toolbar-start`, `toolbar-end` or
+`toolbar-search` control. The toolbar stays available while the table is empty, while a read is
+pending or refused, and when no rows match. Set `loading` for the table's waiting state and
+`readError` for a refusal with a retry. The empty message and `empty-action` appear below the
+toolbar when there are no rows.
 
 The search box appears only when `searchable` is set. Set `searchLabel` to name what you can find and
-`searchPlaceholder` when a different hint helps. The Filters icon button is named by `filtersLabel`; while its count
-badge shows, the count follows the label in the button's name ("Filters 1"), so the name holds the
-drawn text axe reads (see "Accessible names"). A filtered column's heading includes the filtered state in its accessible name. The
-panel's labels are supplied through `filtersLabel`, `filteredColumnLabel`, `filtersClearAllLabel`
-and `filtersCloseLabel`.
+`searchPlaceholder` when a different hint helps. The Filters button uses `filtersLabel` and places
+a `wt-count-badge` with `tone="notice"` on its top trailing corner. The count follows the label in
+the button's name ("Filters 1"). A filtered heading draws the teal line under its visible text and
+includes the filtered state in its accessible name. Supply `filteredColumnLabel`,
+`filtersClearAllLabel` and `filtersCloseLabel` to translate those names and controls.
 
 While the table is at least 768px wide (`SIDE_FILTERS_WIDTH`), the panel opens in the flow at the
 rows' leading side; narrower, it opens as a full-screen popover, with Tab kept inside. The
@@ -875,8 +876,8 @@ breakpoint is fixed: [Filters sizing decision and test](../backlog/menu.md#filte
 A press outside does not close it: its Close button, Escape inside it, or the Filters button do, and
 the first two return focus to the button.
 Toolbar controls follow their markup order at every width: Filters, `toolbar-start`, Expand all,
-`toolbar-end`, search, then Customise. Put a screen-owned search field in `toolbar-search`. The
-table groups Search and Customise at 640 px or less (`STACKED_SEARCH_WIDTH`). When the narrow
+`toolbar-end`, search, then Customise. Put a screen-owned search field in `toolbar-search` to fill
+the available width like the built-in Search. The table groups Search and Customise at 640 px or less (`STACKED_SEARCH_WIDTH`). When the narrow
 toolbar offers Filters, the built-in Search shares its line with Filters and Customise wherever
 they fit. A slotted Search and Customise take their own line by default at that width.
 
@@ -957,10 +958,13 @@ recovery in the query layer: do not release the old observation during the typin
 read's recovery can lose its failure history. The callback owns how the whole dataset is searched
 and sorted; the controller makes no assumption about the callback's sort.
 
-Put a date range or another screen-owned filter in `filters-start`, and its visible chips in
-`toolbar-bottom`. Add its active count through `externalFilterCount`. A slotted control offers
-Filters even when no column has a filter or no rows are visible. Clear all emits `wt-filters-clear`
-with an empty detail object, so you can clear those controls along with the column choices.
+Put a screen-owned field in `filters-start`. Pass its active tags in `externalFilterTags` as
+`TableFilterTag` entries with `key`, `label`, `choice` and `remove`. Give the tag a `columnKey` to
+mark the corresponding heading. The table combines these tags with its column choices for any
+paging mode. It offers Filters as soon as there is a slotted field, a column filter or a supplied tag.
+Handle `wt-filters-clear` to clear the screen-owned fields together. Its empty detail object is
+sent once on Clear all when the table has a slotted filter, supplied tags or server paging. Clear
+all appears inside the open panel, or beside two or more tags while the panel is closed.
 
 In tree mode the table keeps a match's ancestor rows and tells each cell, via its second argument's
 `ancestorOnly`, whether the row is present only to hold a descendant's place.
@@ -1305,6 +1309,9 @@ inside the number are refused beside the field rather than interpreted as groupi
 
 Use `wt-price-input` with `locale` for money. Add `align-amount-end` in table columns. For a percentage, use `wt-price-input` with `fixed-unit`,
 `unit="%"` and `decimal-locale=${currentLocale()}`. Keep the percent sign out of the label.
+When the field loses focus, it displays the value with `formatPercent` from `@waitron/shared`.
+You see the locale's usual spacing and up to two decimals. The field keeps the entered decimal
+string for submission and restores its full precision for editing.
 For another decimal without a currency sign, give
 `wt-input` or `wt-price-input` `decimal-locale=${currentLocale()}`. The controls forward a valid
 entry as an exact dot-decimal string in `wt-change.detail.value`; invalid text stays available to

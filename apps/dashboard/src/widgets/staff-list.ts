@@ -19,6 +19,7 @@ export interface EditPersonDetail {
 
 @customElement("dashboard-staff-list")
 export class StaffList extends LitElement {
+  @property({ type: Boolean }) loading = false;
   @property({ attribute: false }) accessRoles: AccessRole[] = [];
   @property({ attribute: false }) people: PersonSummary[] = [];
   @property({ attribute: false }) serverPaging?: { page: number; pageSize: number; total: number };
@@ -220,6 +221,8 @@ export class StaffList extends LitElement {
   override render() {
     return html`
       <wt-data-table
+        .loading=${this.loading}
+        loadingMessage=${t("staff.loading")}
         noMatchesMessage=${tableNoMatches()}
         aria-label=${t("staff.title")}
         viewKey="waitron.staff.table"
@@ -234,8 +237,8 @@ export class StaffList extends LitElement {
         lastShownColumnLabel=${t("table.column_last_shown")}
         columnPositionLabel=${t("table.column_position")}
         .serverPaging=${this.serverPaging}
-        keep-toolbar-when-empty
         filtersLabel=${t("table.filters")}
+        filteredColumnLabel=${t("table.filtered_column")}
         filtersClearAllLabel=${t("table.filters_clear_all")}
         filtersCloseLabel=${t("table.filters_close")}
         previousPageLabel=${t("table.previous_page")}

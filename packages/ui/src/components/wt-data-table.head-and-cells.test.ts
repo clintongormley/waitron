@@ -1451,15 +1451,15 @@ test("a totals list whose search matches nothing says so instead of drawing the 
   expect(root.textContent).toContain("Nothing matches");
 });
 
-test("a searchable list that is loading or failed shows its message without a search box", async () => {
+test("a searchable list that is loading or failed shows its message beside the toolbar", async () => {
   const loading = await table({ searchable: true, loading: true, loadingMessage: "Loading menu" });
   expect(loading.shadowRoot!.textContent).toContain("Loading menu");
-  expect(loading.shadowRoot!.querySelector(".table-search")).toBeNull();
+  expect(loading.shadowRoot!.querySelector(".table-search")).not.toBeNull();
   const failed = await table({ searchable: true, errorMessage: "Could not load the menu" });
   expect(failed.shadowRoot!.querySelector('[role="alert"]')?.textContent).toContain(
     "Could not load the menu",
   );
-  expect(failed.shadowRoot!.querySelector(".table-search")).toBeNull();
+  expect(failed.shadowRoot!.querySelector(".table-search")).not.toBeNull();
   const ready = await table({ searchable: true });
   expect(ready.shadowRoot!.querySelector(".table-search")).not.toBeNull();
 });

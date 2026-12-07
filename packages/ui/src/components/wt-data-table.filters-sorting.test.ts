@@ -209,6 +209,45 @@ test("Clear all under the toolbar overrides an initial filter and returns focus 
   expectFocused(page.getByRole("button", { name: "Filters", exact: true }).element());
 });
 
+test("focus returns to Filters when an external tag is removed by a later update", async () => {
+  const el = await table({
+    rows: widthRows,
+    columns: [nameColumn],
+    serverPaging: { page: 0, pageSize: 50, total: 2 },
+  });
+  const filter = document.createElement("button");
+  filter.slot = "filters-start";
+  filter.textContent = "Availability";
+  el.append(filter);
+  let finishRemoving!: () => void;
+  const redraw = new Promise<void>((resolve) => {
+    finishRemoving = resolve;
+  });
+  el.externalFilterTags = [
+    {
+      key: "availability",
+      label: "Availability",
+      choice: "Current",
+      remove: () => {
+        void redraw.then(() => {
+          el.externalFilterTags = [];
+        });
+      },
+    },
+  ];
+  await el.updateComplete;
+  const remove = page.getByRole("button", { name: "Remove Availability: Current" });
+  await expect.element(remove, { timeout: 1000 }).toBeVisible();
+  await userEvent.click(remove);
+  el.rows = [...widthRows];
+  await el.updateComplete;
+  expectFocused(remove.element());
+  finishRemoving();
+  await redraw;
+  await el.updateComplete;
+  expectFocused(page.getByRole("button", { name: "Filters", exact: true }).element());
+});
+
 test("choosing all again on a filter whose initial choice is already overridden reports nothing", async () => {
   const el = await table({ rows: widthRows, columns: initialActive });
   const seen: unknown[] = [];

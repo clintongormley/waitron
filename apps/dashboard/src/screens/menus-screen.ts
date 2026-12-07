@@ -107,7 +107,7 @@ import { MenuReadController } from "../api/menu-read-controller.js";
 import { DashboardQueries } from "../api/query-controller.js";
 import { HOME_ORDERS } from "@waitron/shared";
 import { dashboardPath, leftToBrowser, menuClashesAddress } from "../navigation.js";
-import { MenuListLayout, MenuListRead, menuListStyles } from "./menu-list-layout.js";
+import { MenuListLayout, menuListStyles } from "./menu-list-layout.js";
 import type { ListLayout } from "./menu-list-layout.js";
 import { menuStatusChoices, menuStatusOptions } from "./menu-list-filter.js";
 import {
@@ -468,7 +468,6 @@ export class MenusScreen extends LitElement {
   @state() private categories: CategorySummary[] = [];
 
   @state() private loading = true;
-  readonly #listRead = new MenuListRead(this, () => this.loading && this.menuId === null);
   @state() private loadError = false;
   @state() private unavailableMenu = false;
 
@@ -2123,56 +2122,55 @@ export class MenusScreen extends LitElement {
         <h1>${t("menus.title")}</h1>
         ${loaded && (this.#rows.length || this.statusFiltered) ? this.#renderAddMenu() : nothing}
       </div>
-      ${this.#renderLoadState()} ${this.#renderMemberError()}
+      ${this.#renderMemberError()}
       ${this.unavailableMenu ? html`<p class="error" role="alert">${t("menus.unavailable")}</p>` : nothing}
       ${loaded && this.statusesError ? this.#renderStatusesError() : nothing}
-      ${
-        loaded
-          ? html`<div class="list">
-              <wt-data-table
-                .noMatchesMessage=${noMatchesMessage}
-                keep-toolbar-when-empty
-                .layoutHiddenColumns=${this.layout === "narrow" ? NARROW_LIST_COLUMNS : undefined}
-                searchable
-                searchLabel=${t("menus.search")}
-                data-test="menus"
-                class=${this.layout}
-                wrap-to-fit
-                aria-label=${t("menus.title")}
-                top-aligned
-                viewKey="waitron.menus.list.table"
-                customiseColumnsLabel=${t("table.customise_columns")}
-                customiseLabel=${t("table.customise")}
-                restoreColumnsLabel=${t("table.restore_columns")}
-                doneLabel=${t("table.done")}
-                moveColumnLabel=${t("table.move_column")}
-                showColumnLabel=${t("table.show_column")}
-                hideColumnLabel=${t("table.hide_column")}
-                alwaysShownColumnLabel=${t("table.column_always_shown")}
-                lastShownColumnLabel=${t("table.column_last_shown")}
-                columnPositionLabel=${t("table.column_position")}
-                sortKey="name"
-                sortDirection="ascending"
-                .rows=${this.#rows}
-                .columns=${guard(
-                  [this.layout, this.menuPeriodUsage, this.menuCloud?.status === "ready"],
-                  () => this.#listColumns(),
-                )}
-                .rowKey=${(menu: MenuRow) => menu.id}
-                .rowHref=${(menu: MenuRow) => tabAddress(menu.id, "structure")}
-                .rowLinkDraggable=${false}
-                .rowClick=${(menu: MenuRow) => this.#open(menu.id)}
-                .rowClickLabel=${(menu: MenuRow) => `${t("menus.open")}: ${menu.name}`}
-                .emptyMessage=${t("menus.empty")}
-                filtersLabel=${t("table.filters")}
-                filtersClearAllLabel=${t("table.filters_clear_all")}
-                filtersCloseLabel=${t("table.filters_close")}
-                @wt-filter-change=${() => void this.#syncStatusFilter()}
-                >${this.#rows.length === 0 && !this.statusFiltered ? this.#renderAddMenu("empty-action") : nothing}</wt-data-table
-              >
-            </div>`
-          : nothing
-      }
+      <div class="list">
+        <wt-data-table
+          .noMatchesMessage=${noMatchesMessage}
+          .layoutHiddenColumns=${this.layout === "narrow" ? NARROW_LIST_COLUMNS : undefined}
+          searchable
+          searchLabel=${t("menus.search")}
+          data-test="menus"
+          class=${this.layout}
+          wrap-to-fit
+          aria-label=${t("menus.title")}
+          .loading=${this.loading}
+          .loadingMessage=${t("menus.loading")}
+          .readError=${this.loadError ? { message: t("menus.load_error"), retry: () => this.#retryLoad() } : undefined}
+          top-aligned
+          viewKey="waitron.menus.list.table"
+          customiseColumnsLabel=${t("table.customise_columns")}
+          customiseLabel=${t("table.customise")}
+          restoreColumnsLabel=${t("table.restore_columns")}
+          doneLabel=${t("table.done")}
+          moveColumnLabel=${t("table.move_column")}
+          showColumnLabel=${t("table.show_column")}
+          hideColumnLabel=${t("table.hide_column")}
+          alwaysShownColumnLabel=${t("table.column_always_shown")}
+          lastShownColumnLabel=${t("table.column_last_shown")}
+          columnPositionLabel=${t("table.column_position")}
+          sortKey="name"
+          sortDirection="ascending"
+          .rows=${this.#rows}
+          .columns=${guard(
+            [this.layout, this.menuPeriodUsage, this.menuCloud?.status === "ready"],
+            () => this.#listColumns(),
+          )}
+          .rowKey=${(menu: MenuRow) => menu.id}
+          .rowHref=${(menu: MenuRow) => tabAddress(menu.id, "structure")}
+          .rowLinkDraggable=${false}
+          .rowClick=${(menu: MenuRow) => this.#open(menu.id)}
+          .rowClickLabel=${(menu: MenuRow) => `${t("menus.open")}: ${menu.name}`}
+          .emptyMessage=${t("menus.empty")}
+          filtersLabel=${t("table.filters")}
+          filteredColumnLabel=${t("table.filtered_column")}
+          filtersClearAllLabel=${t("table.filters_clear_all")}
+          filtersCloseLabel=${t("table.filters_close")}
+          @wt-filter-change=${() => void this.#syncStatusFilter()}
+          >${loaded && this.#rows.length === 0 && !this.statusFiltered ? this.#renderAddMenu("empty-action") : nothing}</wt-data-table
+        >
+      </div>
       ${this.#renderMenuForm()} ${this.#renderPatchDialog()}
       <dashboard-menu-copy-dialog
         .open=${this.copyingMenu !== null}
@@ -2211,24 +2209,19 @@ export class MenusScreen extends LitElement {
       }`;
   }
 
-  #renderLoadState(editor = false) {
+  #retryLoad(): void {
+    this.#followStatus(true);
+    void this.#load();
+  }
+
+  #renderLoadState() {
     return html`${
-      this.loading
-        ? editor
-          ? html`<p role="status" data-test="loading">${t("menus.loading")}</p>`
-          : this.#listRead.render()
-        : nothing
+      this.loading ? html`<p role="status" data-test="loading">${t("menus.loading")}</p>` : nothing
     }
     ${
       this.loadError
         ? html`<p class="error" role="alert" data-test="load-error">${t("menus.load_error")}</p>
-            <wt-button
-              data-test="retry"
-              variant="secondary"
-              @click=${() => {
-                this.#followStatus(true);
-                void this.#load();
-              }}
+            <wt-button data-test="retry" variant="secondary" @click=${this.#retryLoad}
               >${t("menus.retry")}</wt-button
             >`
         : nothing
@@ -3366,7 +3359,7 @@ export class MenusScreen extends LitElement {
           ? this.#renderPublicationActions(menuId, name)
           : this.#renderReviewAction(),
     })}
-    ${this.#renderLoadState(true)} ${this.#renderMemberError()} ${this.#structureSave.dropNotice()}
+    ${this.#renderLoadState()} ${this.#renderMemberError()} ${this.#structureSave.dropNotice()}
     ${this.#renderFullMenuEditor(menuId, name)}
     ${
       this.view === "structure" && this.#structureSave.draft.structure !== null

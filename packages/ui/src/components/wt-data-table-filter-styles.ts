@@ -68,7 +68,8 @@ export const tableFilterStyles = css`
     outline-offset: var(--wt-focus-offset);
   }
 
-  .table-search {
+  .table-search,
+  slot[name="toolbar-search"]::slotted(*) {
     flex: 1 1 calc(var(--wt-tap-min) * 8);
     min-width: 0;
     max-width: none;

@@ -494,6 +494,7 @@ export class StaffScreen extends LitElement {
         <div class="actions">${this.#renderAdd()}</div>
       </div>
       <dashboard-staff-list
+        .loading=${this.#shownQuery === undefined && !this.#readErrorShown}
         .accessRoles=${this.accessRoles}
         .people=${this.people}
         .serverPaging=${this.rolesSettled ? this.paging : undefined}

@@ -4,8 +4,9 @@ import { removeFilterLabel } from "../i18n/filter-tags.js";
 import type { WtDataTable } from "./wt-data-table.js";
 import "./wt-icon-button.js";
 
-type TableFilterTag = {
+export type TableFilterTag = {
   key: string;
+  columnKey?: string;
   label: string;
   choice: string;
   remove: () => void;
@@ -19,7 +20,7 @@ export class TableFilterTags<Row> implements ReactiveController {
   }
 
   active(): readonly TableFilterTag[] {
-    return this.table.columns.flatMap(({ filter, key }) => {
+    const columnTags = this.table.columns.flatMap(({ filter, key }) => {
       if (!filter) return [];
       const values = this.table.filterValues(key);
       if (values.length === 0) return [];
@@ -28,6 +29,7 @@ export class TableFilterTags<Row> implements ReactiveController {
         .join(", ");
       return [{ key, label: filter.label, choice, remove: () => this.table.chooseFilter(key, []) }];
     });
+    return [...this.table.externalFilterTags, ...columnTags];
   }
 
   hostDisconnected(): void {
@@ -53,7 +55,7 @@ export class TableFilterTags<Row> implements ReactiveController {
     if (this.table.shadowRoot?.activeElement === control) this.#pendingFocus = { control, index };
   }
 
-  render(tags: readonly TableFilterTag[], clearAll: (event: Event) => void) {
+  render(tags: readonly TableFilterTag[], clearAll: (event: Event) => void, showClearAll: boolean) {
     if (tags.length === 0) return nothing;
     return html`<div class="filter-tags">
       ${repeat(
@@ -75,7 +77,7 @@ export class TableFilterTags<Row> implements ReactiveController {
         },
       )}
       ${
-        tags.length > 1
+        showClearAll && tags.length > 1
           ? html`<button
               type="button"
               class="filter-tags-clear"

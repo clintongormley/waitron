@@ -656,7 +656,11 @@ async function mount(client: Api = api(), path = "/menus", theme?: "light" | "da
   );
   await vi.waitFor(
     () => {
-      if (el.shadowRoot!.querySelector('[data-test="loading"]')) throw new Error("loading");
+      if (
+        el.shadowRoot!.querySelector('wt-data-table[data-test="menus"]')?.loading ||
+        el.shadowRoot!.querySelector('[data-test="loading"]')
+      )
+        throw new Error("loading");
     },
     { interval: 5 },
   );
@@ -756,7 +760,20 @@ function q<T extends Element = HTMLElement>(el: MenusScreen, selector: string): 
       '[data-test="selection-done"]': '[part="cancel"]',
       '[data-test="selected-count"]': '[part="count"]',
     }[selector] ?? selector;
-  return root.querySelector<T>(selector) ?? bar?.shadowRoot?.querySelector<T>(control) ?? null;
+  const listReadControl = {
+    '[data-test="load-error"]': '[role="alert"]',
+    '[data-test="retry"]': "[data-first-read-retry]",
+  }[selector];
+  return (
+    root.querySelector<T>(selector) ??
+    bar?.shadowRoot?.querySelector<T>(control) ??
+    (listReadControl
+      ? root
+          .querySelector('wt-data-table[data-test="menus"]')
+          ?.shadowRoot?.querySelector<T>(listReadControl)
+      : null) ??
+    null
+  );
 }
 
 type Table = HTMLElement & { updateComplete: Promise<unknown>; shadowRoot: ShadowRoot };
@@ -1966,9 +1983,10 @@ describe("the menus list's Status column and its changes link", () => {
       await new Promise((resolve) => setTimeout(resolve));
       await el.updateComplete;
       const retries = () =>
-        [...el.shadowRoot!.querySelectorAll("wt-button")].filter(
-          (button) => text(button) === "Try again",
-        );
+        [
+          ...el.shadowRoot!.querySelectorAll("wt-button"),
+          ...table(el).shadowRoot.querySelectorAll("wt-button"),
+        ].filter((button) => text(button) === "Try again");
       expect(retries()).toHaveLength(1);
       expect(q(el, '[data-test="statuses-error"]')).toBeNull();
       retries()[0]!.click();
@@ -2994,24 +3012,27 @@ it.each(["reply", "disconnect"] as const)("shows list shapes until %s", async (e
   const { el } = await mountWidget<MenusScreen>("dashboard-menus-screen", {
     api: api({ listMenus: vi.fn().mockReturnValue(pending.promise) }),
   });
+  const subject = el.shadowRoot!.querySelector('wt-data-table[data-test="menus"]')!;
+  await subject.updateComplete;
+  const root = subject.shadowRoot!;
   const shapes = '[aria-hidden="true"] > wt-placeholder';
   await vi.advanceTimersByTimeAsync(1_000);
-  expect(q(el, shapes)).not.toBeNull();
+  expect(root.querySelector(shapes)).not.toBeNull();
   if (end === "disconnect") {
     el.remove();
-    const update = vi.spyOn(el, "requestUpdate");
+    const update = vi.spyOn(subject, "requestUpdate");
     onTestFinished(() => {
       update.mockRestore();
     });
     await vi.advanceTimersByTimeAsync(10_000);
     expect(update).not.toHaveBeenCalledWith();
-    expect(q(el, '[data-stage="waiting"]')).toBeNull();
+    expect(root.querySelector('[data-stage="waiting"]')).toBeNull();
   }
   pending.resolve(menus);
   vi.useRealTimers();
   if (end === "reply") {
-    await vi.waitFor(() => expect(table(el)).not.toBeNull());
-    expect(q(el, shapes)).toBeNull();
+    await vi.waitFor(() => expect(subject.loading).toBe(false));
+    expect(root.querySelector(shapes)).toBeNull();
   }
 });
 
@@ -10880,6 +10901,31 @@ it("restores the Published menu status choice when reopening the list", async ()
   });
 });
 
+it("keeps the Menus search and Filters mounted during the first read and its refusal", async () => {
+  history.replaceState(null, "", "/menus");
+  const reading = deferred<MenuSummary[]>();
+  const { el } = await mountWidget<MenusScreen>("dashboard-menus-screen", {
+    api: api({ listMenus: vi.fn().mockReturnValue(reading.promise) }),
+    now: () => new Date(clock.now),
+  });
+  const firstTable = q<HTMLElementTagNameMap["wt-data-table"]>(
+    el,
+    'wt-data-table[data-test="menus"]',
+  );
+  expect(firstTable).not.toBeNull();
+  await firstTable!.updateComplete;
+  const toolbar = firstTable!.shadowRoot!.querySelector('[part="toolbar"]');
+  expect(toolbar?.querySelector(".table-search")).not.toBeNull();
+  expect(toolbar?.querySelector(".filters-trigger")).not.toBeNull();
+  reading.reject(new Error("offline"));
+  await vi.waitFor(() =>
+    expect(firstTable!.shadowRoot!.querySelector('[role="alert"]')?.textContent?.trim()).toBe(
+      t("menus.load_error"),
+    ),
+  );
+  expect(firstTable!.shadowRoot!.querySelector('[part="toolbar"]')).toBe(toolbar);
+});
+
 it("shows status checking while the Published filter is waiting for statuses", async () => {
   const el = await mount(api({ getMenuStatuses: vi.fn(() => new Promise(() => {})) }));
   const list = table(el);
@@ -10937,7 +10983,7 @@ it("starts on All and offers only the current menu status filters", async () => 
     await vi.waitFor(() => expect(rows()).toEqual(expected));
   }
   const root = table(el).shadowRoot;
-  expect(text(root.querySelector(".filters-trigger"))).toContain("1");
+  expect(root.querySelector("wt-count-badge")?.shadowRoot?.textContent).toBe("1");
   root.querySelector<HTMLButtonElement>(".filters-clear-all")!.click();
   await vi.waitFor(() =>
     expect(rows()).toEqual(["menu-clash", "menu-dinner", "menu-draft", "menu-lunch"]),
