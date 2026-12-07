@@ -1,4 +1,5 @@
 import { catalanProducts, valencianProducts } from "./strings/products.js";
+import { catalanMenuPublishing, valencianMenuPublishing } from "./strings/menu-publishing.js";
 import { catalanMenuStructure, valencianMenuStructure } from "./strings/menu-structure.js";
 import { catalanMenuEditor, valencianMenuEditor } from "./strings/menu-editor.js";
 import { catalanAppearance, valencianAppearance } from "./strings/appearance.js";
@@ -10811,6 +10812,7 @@ export const regionalDashboardCatalogues = {
     ...catalanLanguageSettings,
     ...catalanAppearance,
     ...catalanProducts,
+    ...catalanMenuPublishing,
     ...catalanMenuStructure,
     ...catalanMenuEditor,
   },
@@ -10826,6 +10828,7 @@ export const regionalDashboardCatalogues = {
     ...valencianLanguageSettings,
     ...valencianAppearance,
     ...valencianProducts,
+    ...valencianMenuPublishing,
     ...valencianMenuStructure,
     ...valencianMenuEditor,
   },

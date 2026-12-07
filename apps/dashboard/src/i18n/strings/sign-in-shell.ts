@@ -174,7 +174,6 @@ export const catalanSignInAndShell = {
   "help.guide_link": "Més informació a la guia",
   "help.account.settings": "Canvia les dades personals i la manera d’iniciar la sessió.",
   "hours.mine": "Les meves hores",
-  "menu_publications.heading": "Versions programades",
   "menus.schedule_not_saved": "No s’ha confirmat el canvi de programació de {name}.",
   "menus.tab_preview": "Previsualització",
   "mode.demo": "Demostració",

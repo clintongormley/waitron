@@ -239,6 +239,55 @@ describe("a menu's scheduled versions", () => {
     expect(cell(el, "state-v-lunch-1")).toBeNull();
   });
 
+  it.each(["ca-ES", "ca-ES-valencia"])(
+    "uses the menu screen language for dates and preserves venue time in %s",
+    async (locale) => {
+      setLocale(locale);
+      vi.setSystemTime(new Date("2026-10-07T22:30:00Z"));
+      const el = await mount();
+      expect.soft(cell(el, "time-v-lunch-2")).toBe("Avui 08:00");
+      const repeated = cell(el, "time-v-lunch-4");
+      expect.soft(repeated).toContain("25 d’oct.");
+      expect.soft(repeated).toMatch(/02:30 \(UTC\+01:00\)$/);
+      await openCancel(el, "v-lunch-4");
+      expect(inShadow(el, "cancel-question")?.textContent?.trim()).toContain(
+        "25 d’oct. 2026, 02:30 (UTC+01:00)?",
+      );
+    },
+  );
+
+  it.each([
+    ["ca-ES", "01", "1"],
+    ["ca-ES-valencia", "11", "11"],
+  ])(
+    "uses an article before the scheduled date in the %s cancel question",
+    async (locale, day, shownDay) => {
+      setLocale(locale);
+      const date = `2026-11-${day}`;
+      const listed = {
+        ...queue(),
+        editions: [
+          edition(2, "queued", `${date}T07:00:00.000Z`, { date, time: "08:00", offset: "+01:00" }),
+        ],
+      };
+      const el = await mount(stubApi({ getMenuPublications: vi.fn().mockResolvedValue(listed) }));
+      await openCancel(el);
+      expect(inShadow(el, "cancel-question")?.textContent?.trim()).toContain(
+        `el dia ${shownDay} de nov. 2026, 08:00?`,
+      );
+    },
+  );
+
+  it("formats dates in English when the publication text falls back to English", async () => {
+    setLocale("fr-FR");
+    const el = await mount();
+    expect(cell(el, "time-v-lunch-2")).toBe("8 Oct 08:00");
+    await openCancel(el);
+    expect(inShadow(el, "cancel-question")?.textContent?.trim()).toContain(
+      "scheduled for 8 Oct 2026, 08:00",
+    );
+  });
+
   it("keeps a row menu, pinned at the end, on the queued rows alone", async () => {
     const el = await mount();
     const columns = table(el).columns as DataTableColumn<unknown>[];
@@ -653,6 +702,23 @@ async function scheduleAt(
 }
 
 describe("scheduling a publication", () => {
+  it.each([
+    ["ca-ES", "triïs"],
+    ["ca-ES-valencia", "tries"],
+  ])("localises the scheduling dialog in %s", async (locale, choose) => {
+    setLocale(locale);
+    const el = await mount(stubApi(), { preview: draftPreview() });
+    await openSchedule(el);
+    const form = scheduleDialog(el);
+    expect(form.heading).toBe("Programa Lunch Menu");
+    expect(form.textContent).toContain(
+      `el dia i a l’hora que ${choose}, segons el rellotge del local (Europe/Madrid).`,
+    );
+    expect(field(el, "date").label).toBe("Data");
+    expect(field(el, "time").label).toBe("Hora");
+    expect(submitButton(el).textContent?.trim()).toBe("Programa");
+  });
+
   it("opens a form with a required date and a required time, both marked", async () => {
     const el = await mount(stubApi(), { preview: draftPreview() });
     expect(inShadow(el, "schedule-open")!.textContent!.trim()).toBe("Publish later");
@@ -1039,6 +1105,16 @@ describe("overtakeSentence", () => {
       "Version 4, scheduled for 25 Oct 2026, 02:30 (UTC+01:00), must go live after this one.",
     );
   });
+
+  it.each(["ca-ES", "ca-ES-valencia"])(
+    "names the repeated hour and version that must go live first in %s",
+    (locale) => {
+      setLocale(locale);
+      expect(overtakeSentence([V4_IN_THE_WAY], "now", queue())).toContain(
+        "el dia 25 d’oct. 2026, 02:30 (UTC+01:00), s’ha de publicar primer.",
+      );
+    },
+  );
 
   it("names several versions on each side, the lower ones first", () => {
     expect(overtakeSentence([V4_IN_THE_WAY, V3_IN_THE_WAY, V2_IN_THE_WAY], 1, queue())).toBe(

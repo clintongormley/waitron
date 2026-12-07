@@ -71,6 +71,31 @@ it.each(["en-GB", "es-ES"] as const)(
   },
 );
 
+it.each([
+  ["ca-ES", "2099-01-01", "1"],
+  ["ca-ES-valencia", "2099-01-11", "11"],
+])("names the scheduled publication date naturally in %s", async (language, date, day) => {
+  setLocale(language);
+  await mountWidget<LiveDeclarationsDialog>("dashboard-live-declarations-dialog", {
+    question: {
+      id: "p-saved",
+      menus: [
+        {
+          menuId: "m1",
+          name: "Lunch",
+          live: true,
+          queued: [
+            { ...early, activatesAt: date + "T11:00:00.000Z", local: { ...early.local, date } },
+          ],
+        },
+      ],
+    },
+  });
+  await expect
+    .element(page.getByRole("checkbox"), { timeout: 2000 })
+    .toHaveAccessibleName(`Lunch, a partir del dia ${day} de gen. 2099, 12:00`);
+});
+
 it("uses the saved product and chosen versions, keeping them for a retry when the reply is lost", async () => {
   const { correct, closed, choices, update } = await mount(true);
   let refuse!: (error: unknown) => void;
