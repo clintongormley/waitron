@@ -3,6 +3,7 @@ import {
   firstReadNotice as renderFirstReadNotice,
   firstReadNoticeStyles as noticeStyles,
 } from "@waitron/ui/src/first-read-notice.js";
+import { dangerPanelStyles } from "@waitron/ui/src/danger-panel.js";
 import { emptyReadMessage, emptyReadMessageStyles } from "@waitron/ui/src/empty-read-message.js";
 import { readStateCopy } from "@waitron/ui/src/i18n/read-state-strings.js";
 import { currentLocale, t } from "../i18n/t.js";
@@ -159,7 +160,12 @@ const tillReadStyles = css`
   }
 `;
 
-export const firstReadNoticeStyles = [noticeStyles, tillReadStyles, emptyReadMessageStyles];
+export const firstReadNoticeStyles = [
+  noticeStyles,
+  tillReadStyles,
+  dangerPanelStyles(".first-read-notice[data-first-read-failed]"),
+  emptyReadMessageStyles,
+];
 
 export function firstReadNotice(view: FirstReadView, retry?: () => void) {
   const stage =

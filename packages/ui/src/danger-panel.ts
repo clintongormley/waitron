@@ -69,6 +69,7 @@ export function dangerPanelStyles(panel: string): CSSResult {
 
     ${at} > wt-button {
       justify-self: start;
+      margin: 0;
       --wt-action-font-size: var(--wt-font-size-md);
     }
 

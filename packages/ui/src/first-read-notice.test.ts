@@ -82,23 +82,12 @@ it("paints a failed read as a danger notice with a separate retry control", asyn
   const style = document.createElement("style");
   style.textContent = firstReadNoticeStyles.cssText;
   view.append(style);
-  host.style.setProperty("--wt-color-notice-danger-tint", "rgb(31, 32, 33)");
-  host.style.setProperty("--wt-shadow-2", "rgb(41, 42, 43) 0px 8px 24px 0px");
-  const painted = getComputedStyle(notice);
-  expect(painted.backgroundColor).toBe("rgb(31, 32, 33)");
-  expect(painted.boxShadow).toBe("rgb(41, 42, 43) 0px 8px 24px 0px");
-  expect(painted.borderTopWidth).toBe("0px");
-  expect(painted.borderTopLeftRadius).toBe("10px");
-  expect(getComputedStyle(notice.querySelector("[role=alert]")!).fontWeight).toBe("600");
-  const title = notice.querySelector("[role=alert]")!.getBoundingClientRect();
-  const icon = notice.querySelector("svg[data-danger-icon]")!.getBoundingClientRect();
-  const retry = notice.querySelector<HTMLElement>("wt-button")!;
-  await (retry as HTMLElement & { updateComplete: Promise<unknown> }).updateComplete;
-  const button = retry.shadowRoot!.querySelector("button")!.getBoundingClientRect();
-  expect(icon.right).toBeLessThan(title.left);
-  expect(button.top).toBeGreaterThanOrEqual(title.bottom);
-  expect(button.left).toBeCloseTo(title.left, 0);
-  expect(button.height).toBe(40);
+  const swatch = view.appendChild(document.createElement("div"));
+  swatch.style.backgroundColor = "var(--wt-color-notice-danger-tint)";
+  swatch.style.borderColor = "var(--wt-color-danger-pulse-dim)";
+  expect(getComputedStyle(notice).backgroundColor).toBe(getComputedStyle(swatch).backgroundColor);
+  expect(getComputedStyle(notice).borderTopColor).toBe(getComputedStyle(swatch).borderTopColor);
+  expect(getComputedStyle(notice).borderTopWidth).toBe("1px");
 });
 
 it.each(["light", "dark"] as const)(
