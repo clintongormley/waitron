@@ -386,7 +386,7 @@ describe("Make it a full invoice and the ticket around it", () => {
     await press();
     expect(getInvoiceDeliveryOptions).toHaveBeenCalledOnce();
     emit(ticket(), "back-to-find-bill");
-    await flush(el);
+    await expect.poll(ticket).toBeNull();
     await findOpen("receipt-2", "wo-5");
     answer({ printers: [], emailAvailable: false, emailNeedsReceiptContact: false });
     await getInvoiceDeliveryOptions.mock.results[0]!.value;
@@ -406,7 +406,7 @@ describe("Make it a full invoice and the ticket around it", () => {
       expect(line(el)).toBe("Full invoice FF-0012 for Example Guest is printing."),
     );
     emit(ticket(), "back-to-find-bill");
-    await flush(el);
+    await expect.poll(ticket).toBeNull();
     await findOpen("invoice-9", "wo-4");
     await flush(el);
     expect(line(el) ?? "").toBe("");

@@ -7652,6 +7652,9 @@ skips the payment screens. Reloading a table payment address opens the bill.
 At the Counter, sending an order or opening one from Waiting adds a collect step. A separate Pay
 window adds the next step. Back returns to the order, then to the Counter you came from. The sent
 order stays in Waiting. Closing the collection window in Find a bill returns to the search; Full invoice instead opens the receipt, and Close as deferred payment opens the pay-later window.
+A receipt or refund acknowledgment opened from **Find a bill** adds a step. Browser Back and the
+document’s **Find a bill** button return to the same list and search. If **Give back** is open over a
+receipt, Back first uses that window’s close rules.
 The [till navigation design](../superpowers/specs/2026-12-01-till-browser-back-design.md) also
 covers dialogs. Draft edits leave the address alone. Menu choices belong to the
 device and zone within one service-period occurrence. For example, choosing Drinks during Lunch

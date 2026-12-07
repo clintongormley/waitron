@@ -3607,6 +3607,7 @@ describe("till-app: service cancellation consent", () => {
       expect(api.getTransactionReceipt).not.toHaveBeenCalled();
       await pinPad(el, "7777");
       await expect.poll(() => giving(el)).not.toBeNull();
+      expect(location.pathname).not.toContain("/document/");
       expect(methods.cancelItem).toHaveBeenCalledTimes(2);
       expect(methods.cancelItem.mock.calls[1]![2]).toMatchObject({
         refundHandoff: true,

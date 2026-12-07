@@ -24285,7 +24285,7 @@ describe("A737 Find a bill page", () => {
     actions: { email: null, print: null, receiptInstead: null, retryOriginal: { medium: "email" } },
     history: [refusedEmail],
   } satisfies InvoiceDeliveryStatus;
-  async function open(overrides: Record<string, unknown> = {}) {
+  async function open(overrides: Record<string, unknown> = {}, basket = true) {
     const { el } = await mountApp({
       findBillOptions: vi.fn().mockResolvedValue(billOptions),
       listInvoiceCorrections: vi.fn().mockResolvedValue({ corrections: [], waitingRefunds: [] }),
@@ -24295,7 +24295,7 @@ describe("A737 Find a bill page", () => {
         .mockResolvedValue({ ...listPage([transactionRow()]), dates: resolvedDates }),
       ...overrides,
     });
-    const counter = await toCounter(el);
+    const counter = await toCounter(el, basket);
     emit(shell(el)!, "find-bill");
     await flush(el);
     expect(pageOf(el), "Find a bill is a full page").not.toBeNull();
@@ -24560,17 +24560,21 @@ describe("A737 Find a bill page", () => {
     expect(el.shadowRoot!.querySelector("till-bill-pay-dialog")).toBeNull();
     expect(retrievePlacedOrder).not.toHaveBeenCalled();
   });
-  it("restores the Find a bill destination from its address", async () => {
-    history.replaceState(null, "", "/pos/tabs/counter/view/find-bill");
-    const { el } = await mountApp({
-      findBillOptions: vi.fn().mockResolvedValue(billOptions),
-      listInvoiceCorrections: vi.fn().mockResolvedValue({ corrections: [], waitingRefunds: [] }),
-      listBills: vi.fn().mockResolvedValue(listPage()),
-    });
-    await toCounter(el);
-    expect(pageOf(el)).not.toBeNull();
-    expect(el.shadowRoot!.querySelector("till-find-bill-dialog")).toBeNull();
-  });
+  it.each(["", "/document/open"])(
+    "restores the Find a bill list from its address (%s)",
+    async (suffix) => {
+      history.replaceState(null, "", "/pos/tabs/counter/view/find-bill" + suffix);
+      const { el } = await mountApp({
+        findBillOptions: vi.fn().mockResolvedValue(billOptions),
+        listInvoiceCorrections: vi.fn().mockResolvedValue({ corrections: [], waitingRefunds: [] }),
+        listBills: vi.fn().mockResolvedValue(listPage()),
+      });
+      await toCounter(el);
+      expect(pageOf(el)).not.toBeNull();
+      expect(location.pathname).toBe("/pos/tabs/counter/view/find-bill");
+      expect(el.shadowRoot!.querySelector("till-find-bill-dialog")).toBeNull();
+    },
+  );
   it("reads an orderless historical receipt by sale ID and returns to the same search and rows without altering the basket", async () => {
     const getTransactionReceipt = vi.fn().mockResolvedValue({
       ...saleResult,
@@ -24604,6 +24608,7 @@ describe("A737 Find a bill page", () => {
         actions: { print: null, retryOriginal: null, receiptInstead: null, email: null },
       }),
     });
+    const findPath = location.pathname;
     counter.store.addProduct(coffee, "2");
     await view.updateComplete;
     const field = view.shadowRoot!.querySelector<HTMLElement>('wt-input[name="search"]')!;
@@ -24650,7 +24655,7 @@ describe("A737 Find a bill page", () => {
     expect(receipt.shadowRoot!.querySelector("[data-test=reprint]")).not.toBeNull();
     expect(originalRead).not.toHaveBeenCalled();
     emit(receipt, "back-to-find-bill");
-    await flush(el);
+    await expect.poll(() => pageOf(el)?.hidden).toBe(false);
     expect(pageOf(el)).toBe(view);
     expect(view.shadowRoot!.querySelector('wt-input[name="search"]')).toBe(field);
     expect(counter.store.lines[0]!.quantity).toBe("2");
@@ -24661,11 +24666,26 @@ describe("A737 Find a bill page", () => {
         ),
       ).toEqual(["sale-0", "sale-1"]),
     );
-    expect(listTransactions.mock.calls.slice(calledBefore).map(([query]) => query)).toMatchObject([
-      { page: 0, q: "0091 " },
-      { page: 1, q: "0091 " },
-    ]);
+    await expect
+      .poll(() => listTransactions.mock.calls.slice(calledBefore).map(([query]) => query))
+      .toMatchObject([
+        { page: 0, q: "0091 " },
+        { page: 1, q: "0091 " },
+      ]);
     expect(search.value).toBe("0091 ");
+    expect(location.pathname).toBe(findPath);
+
+    const forwarded = new Promise((resolve) =>
+      window.addEventListener("popstate", resolve, { once: true }),
+    );
+    history.forward();
+    await forwarded;
+    await flush(el);
+    expect(location.pathname).toBe(findPath);
+    expect(ticket(el)).toBeNull();
+    history.back();
+    await expect.poll(() => pageOf(el)).toBeNull();
+    expect(location.pathname).toBe("/pos/tabs/counter");
   });
   it("on a phone keeps the top bar and search in place while only the list scrolls, and brings a sale opened after Show more back into that list", async () => {
     await pageAt(390, 844);
@@ -24722,7 +24742,7 @@ describe("A737 Find a bill page", () => {
       await vi.waitFor(() => expect(ticket(el)).not.toBeNull());
       expect(view.checkVisibility(), "Find a bill is hidden under the receipt").toBe(false);
       emit(ticket(el)!, "back-to-find-bill");
-      await flush(el);
+      await expect.poll(() => pageOf(el)?.hidden).toBe(false);
       expect(view.checkVisibility()).toBe(true);
       await vi.waitFor(() => {
         const row = view.shadowRoot!.querySelector('button[data-transaction="sale-51"]');
@@ -24828,6 +24848,71 @@ describe("A737 Find a bill page", () => {
     last4: "0091",
   };
   const refundView = (el: TillApp) => el.shadowRoot!.querySelector("till-refund-acknowledgment");
+  it.each(["API replacement", "detach", "sign-out"])(
+    "retires the historical document step on %s",
+    async (exit) => {
+      const { el, view } = await open({
+        getTenderRefundAcknowledgment: vi.fn().mockResolvedValue(acknowledgment),
+      });
+      const findPath = location.pathname;
+      emit(view, "find-transaction-open", { row: refundRow() });
+      await expect.poll(() => refundView(el)).not.toBeNull();
+      expect(location.pathname).toBe(findPath + "/document/open");
+
+      const nextPop = () =>
+        new Promise((resolve) => window.addEventListener("popstate", resolve, { once: true }));
+      const leavingDocument = exit === "sign-out" ? nextPop() : undefined;
+      if (exit === "API replacement") el.api = { ...el.api } as TillApi;
+      else if (exit === "detach") el.remove();
+      else emit(shell(el)!, "logout");
+      if (exit !== "detach") await expect.poll(() => refundView(el)).toBeNull();
+      expect(location.pathname).not.toContain("/document/");
+      if (exit === "API replacement") {
+        expect(pageOf(el)).toBe(view);
+        history.back();
+        await expect.poll(() => pageOf(el)).toBeNull();
+      } else if (exit === "sign-out") {
+        await leavingDocument;
+        await expect.poll(() => lock(el)).not.toBeNull();
+        await expect.poll(() => location.pathname).toBe("/pos/tabs/counter");
+        emit(lock(el)!, "logged-in", { personId: "p2", displayName: "Bea", permissions: [] });
+        await expect.poll(() => shell(el)).not.toBeNull();
+        expect(pageOf(el)).toBeNull();
+        const popped = nextPop();
+        history.back();
+        await popped;
+        await flush(el);
+        expect(location.pathname).toBe("/pos/tabs/counter");
+        expect(pageOf(el)).toBeNull();
+      }
+    },
+  );
+
+  it("Back on a handheld without a Counter zone returns from a receipt to Find a bill", async () => {
+    await pageAt(390, 844);
+    try {
+      const { el, view } = await open(
+        {
+          smallScreen: true,
+          getDeviceZones: vi.fn().mockResolvedValue(deviceZonesFixture([], ["z1"])),
+          getTransactionReceipt: vi.fn().mockResolvedValue(saleResult),
+        },
+        false,
+      );
+      const findPath = location.pathname;
+      expect(findPath).toBe("/pos/tabs/floor/view/find-bill");
+      emit(view, "find-transaction-open", { row: transactionRow() });
+      await expect.poll(() => ticket(el)).not.toBeNull();
+      history.back();
+      await expect.poll(() => ticket(el)).toBeNull();
+      expect(location.pathname).toBe(findPath);
+      expect(pageOf(el)).toBe(view);
+      expect(view.hidden).toBe(false);
+    } finally {
+      await resetPage();
+    }
+  });
+
   it("prints a bill refund from Transactions after the bill was invoiced", async () => {
     const reprintTenderRefund = vi.fn().mockResolvedValue(undefined);
     const { el, view } = await open({
@@ -24964,6 +25049,7 @@ describe("A737 Find a bill page", () => {
       getTransactionReceipt,
       getRefundableTenders,
     });
+    const findPath = location.pathname;
     counter.store.addProduct(coffee, "2");
     emit(view, "find-transaction-open", { row: refundRow() });
     await vi.waitFor(() => expect(refundView(el)).not.toBeNull());
@@ -24974,9 +25060,13 @@ describe("A737 Find a bill page", () => {
     expect(refundView(el)!.shadowRoot!.querySelector("[data-give-back]")).toBeNull();
     expect(el.shadowRoot!.querySelector("till-give-back-dialog")).toBeNull();
     emit(refundView(el)!, "back-to-find-bill");
-    await flush(el);
+    await expect.poll(() => pageOf(el)?.hidden).toBe(false);
     expect(pageOf(el)).toBe(view);
+    expect(location.pathname).toBe(findPath);
     expect(counter.store.lines[0]!.quantity).toBe("2");
+    history.back();
+    await expect.poll(() => pageOf(el)).toBeNull();
+    expect(location.pathname).toBe("/pos/tabs/counter");
   });
   it("opens the refund's original fiscal receipt through its sale identity and leaves its filed totals unchanged", async () => {
     const getTransactionReceipt = vi.fn().mockResolvedValue(saleResult);
@@ -24992,7 +25082,7 @@ describe("A737 Find a bill page", () => {
     expect(ticket(el)!.result).toEqual(saleResult);
     expect(refundView(el)).toBeNull();
     emit(ticket(el)!, "back-to-find-bill");
-    await flush(el);
+    await expect.poll(() => pageOf(el)?.hidden).toBe(false);
     expect(pageOf(el)).toBe(view);
   });
   it.each(["back", "api", "detach", "logout"])(
@@ -25106,7 +25196,7 @@ describe("A737 Find a bill page", () => {
     expect(reprintTenderRefund).toHaveBeenCalledExactlyOnceWith("refund-1", undefined);
     expect(old.busy).toBe(true);
     emit(old, "back-to-find-bill");
-    await flush(el);
+    await expect.poll(() => pageOf(el)?.hidden).toBe(false);
     emit(view, "find-transaction-open", { row: refundRow() });
     await vi.waitFor(() => expect(refundView(el)).not.toBeNull());
     refuse(new Error("late offline"));
@@ -25133,8 +25223,9 @@ describe("A737 Find a bill page", () => {
     const old = refundView(el)!;
     emit(old, "refund-original");
     await vi.waitFor(() => expect(getTransactionReceipt).toHaveBeenCalledOnce());
-    emit(old, "back-to-find-bill");
-    await flush(el);
+    const findPath = location.pathname.replace(/\/document\/open$/, "");
+    history.back();
+    await expect.poll(() => pageOf(el)?.hidden).toBe(false);
     expect(getTransactionReceipt.mock.calls[0]![1]!.signal!.aborted).toBe(true);
     answer(saleResult);
     await flush(el);
@@ -25143,6 +25234,7 @@ describe("A737 Find a bill page", () => {
     expect(ticket(el)).toBeNull();
     expect(refundView(el)).toBeNull();
     expect(pageOf(el)).toBe(view);
+    expect(location.pathname).toBe(findPath);
   });
 
   it("freshens a bill by ID before showing the selected unpaid-invoice collector", async () => {
@@ -25965,9 +26057,10 @@ describe("A737 post-invoice refund integration", () => {
     it("leaves the receipt with the window closed", async () => {
       const { el } = await open({ readGiveBack: vi.fn().mockResolvedValue(VIEW) });
       await openGiveBack(el);
+      history.back();
+      await expect.poll(() => giveBack(el)).toBeNull();
       emit(ticket(el)!, "back-to-find-bill");
-      await flush(el);
-      expect(ticket(el)).toBeNull();
+      await expect.poll(() => ticket(el)).toBeNull();
       expect(giveBack(el)).toBeNull();
     });
 
@@ -25982,7 +26075,7 @@ describe("A737 post-invoice refund integration", () => {
         await flush(el);
         expect(read).not.toHaveBeenCalled();
         emit(ticket(el)!, "back-to-find-bill");
-        await flush(el);
+        await expect.poll(() => ticket(el)).toBeNull();
         emit(view, "find-transaction-open", { row: transactionRow() });
         await vi.waitFor(() => expect(ticket(el)).not.toBeNull());
         await flush(el);
@@ -26056,7 +26149,7 @@ describe("A737 post-invoice refund integration", () => {
       await flush(el);
       vi.mocked(currentApi.getRefundableTenders).mockResolvedValue([]);
       emit(ticket(el)!, "back-to-find-bill");
-      await flush(el);
+      await expect.poll(() => ticket(el)).toBeNull();
       emit(el.shadowRoot!.querySelector("till-find-bill-screen")!, "find-transaction-open", {
         row: transactionRow(),
       });
@@ -26081,7 +26174,7 @@ describe("A737 post-invoice refund integration", () => {
       });
       expect(giveBackButton(el)).toBeNull();
       emit(ticket(el)!, "back-to-find-bill");
-      await flush(el);
+      await expect.poll(() => ticket(el)).toBeNull();
       vi.mocked(currentApi.getTransactionReceipt).mockClear();
 
       emit(view, "find-refund-open", { saleId: "sale-1" });
@@ -26170,6 +26263,40 @@ describe("A737 post-invoice refund integration", () => {
       await flush(el);
       return window;
     }
+
+    it("Back keeps the refund open while its answer is pending, then closes it before leaving the receipt", async () => {
+      const answer = deferred<unknown>();
+      const giveBackCall = vi.fn<(saleId: string, body: GiveBackWrite) => Promise<unknown>>(
+        () => answer.promise,
+      );
+      const { el, view } = await open(giving({ giveBack: giveBackCall }));
+      const window = await pressGoodwill(el);
+      const documentPath = location.pathname;
+      const back = () => {
+        const popped = new Promise((resolve) =>
+          globalThis.addEventListener("popstate", resolve, { once: true }),
+        );
+        history.back();
+        return popped;
+      };
+
+      expect(giveBackCall).toHaveBeenCalledOnce();
+      await back();
+      await expect.poll(() => location.pathname).toBe(documentPath);
+      expect(giveBack(el)).toBe(window);
+      expect(ticket(el)).not.toBeNull();
+
+      answer.resolve(completedFor(giveBackCall.mock.calls[0]![1]));
+      await expect.poll(() => inWindow(el, "[data-outcome]")).not.toBeNull();
+      await back();
+      await expect.poll(() => giveBack(el)).toBeNull();
+      expect(location.pathname).toBe(documentPath);
+      expect(ticket(el)).not.toBeNull();
+
+      await back();
+      await expect.poll(() => ticket(el)).toBeNull();
+      expect(view.hidden).toBe(false);
+    });
 
     it.each([
       ["[data-close]", true],
@@ -26726,10 +26853,10 @@ describe("A737 post-invoice refund integration", () => {
       const { el, view } = await open(giving({ giveBack: giveBackCall }));
       await pressGoodwill(el);
       expect(giveBackCall).toHaveBeenCalledOnce();
+      emit(giveBack(el)!, "give-back-close");
+      await expect.poll(() => giveBack(el)).toBeNull();
       emit(ticket(el)!, "back-to-find-bill");
-      await flush(el);
-      await discardMoveDraftIfAsked(el);
-      expect(ticket(el)).toBeNull();
+      await expect.poll(() => ticket(el)).toBeNull();
       emit(view, "find-transaction-open", { row: transactionRow() });
       await vi.waitFor(() => expect(ticket(el)).not.toBeNull());
       await flush(el);
@@ -26775,7 +26902,7 @@ describe("A737 post-invoice refund integration", () => {
       });
       const { el, view, basket } = await open({ ...giving(), listTransactions });
       emit(ticket(el)!, "back-to-find-bill");
-      await flush(el);
+      await expect.poll(() => ticket(el)).toBeNull();
       const field = view.shadowRoot!.querySelector<HTMLElement>('wt-input[name="search"]')!;
       const search = field.shadowRoot!.querySelector<HTMLInputElement>("input")!;
       await userEvent.fill(page.elementLocator(search), "0091 ");
@@ -26810,17 +26937,16 @@ describe("A737 post-invoice refund integration", () => {
       await flush(el);
       expect(giveBack(el)).toBeNull();
       emit(ticket(el)!, "back-to-find-bill");
-      await flush(el);
+      await expect.poll(() => ticket(el)).toBeNull();
       expect(view.shadowRoot!.querySelector('wt-input[name="search"]')).toBe(field);
       const rows = () =>
         [...view.shadowRoot!.querySelectorAll<HTMLElement>("button[data-transaction]")].map(
           (row) => row.dataset.transaction,
         );
       await vi.waitFor(() => expect(rows()).toEqual(["sale-0", "sale-1"]));
-      expect(listTransactions.mock.calls.slice(calledBefore).map(([query]) => query)).toEqual([
-        { ...before, page: 0 },
-        before,
-      ]);
+      await expect
+        .poll(() => listTransactions.mock.calls.slice(calledBefore).map(([query]) => query))
+        .toEqual([{ ...before, page: 0 }, before]);
       expect(search.value).toBe("0091 ");
       expect(basket.store.lines[0]!.quantity).toBe("2");
     });
@@ -26847,7 +26973,7 @@ describe("A737 post-invoice refund integration", () => {
       .mockResolvedValue([{ ...cash, method: "voucher" }]);
     const { el, view } = await open({ getRefundableTenders });
     emit(ticket(el)!, "back-to-find-bill");
-    await flush(el);
+    await expect.poll(() => ticket(el)).toBeNull();
     emit(view, "find-transaction-open", { row: transactionRow({ saleId: "sale-2" }) });
     await flush(el);
     resolve([cash]);

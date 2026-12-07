@@ -358,7 +358,7 @@ it("clears another sale's print status before opening an orderless correction", 
   let ticket = el.shadowRoot!.querySelector("till-ticket-view")!;
   expect(ticket.originalReceiptPrint).toMatchObject({ jobId: "earlier-original" });
   emit(ticket, "back-to-find-bill");
-  await flush(el);
+  await expect.poll(() => el.shadowRoot!.querySelector("till-ticket-view")).toBeNull();
   vi.mocked(api.getTransactionReceipt).mockResolvedValue({
     ...invoiceOf("120.00"),
     invoiceType: "F2",
