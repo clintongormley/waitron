@@ -1758,10 +1758,11 @@ describe("layoutA4Invoice, printed", () => {
         `${own.invoiceHeading} FF/1`,
         own.total,
         own.paymentMethodHeading,
-        "2 Main Street, 28013 Madrid, Madrid",
+        "2 Main Street, 28013 Madrid",
         getCountryPack("ES")!.countryNames![locale]!,
       ])
         expect(text).toContain(value);
+      expect(text).not.toContain("28013 Madrid, Madrid");
       const other = locale === "en-GB" ? "es-ES" : "en-GB";
       expect(text).not.toContain(getCountryPack("ES")!.countryNames![other]!);
     },

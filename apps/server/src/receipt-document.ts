@@ -1,5 +1,9 @@
 import type { CardDetails } from "@waitron/payments";
-import { recipientIdentifierLabel, receiptCountryNameFor } from "@waitron/country-packs";
+import {
+  recipientIdentifierLabel,
+  receiptCountryNameFor,
+  shownRecipientAddress,
+} from "@waitron/country-packs";
 import {
   addDecimal,
   compareDecimal,
@@ -223,7 +227,7 @@ export function buildReceiptDocument(input: ReceiptDocumentInput): ReceiptDocume
     text(label.customer);
     text(customer.legalName);
     text(`${recipientIdentifierLabel(customer.identifierType, locale)}: ${customer.taxId}`);
-    text(customer.address);
+    text(shownRecipientAddress(customer.address, customer.countryCode));
     text(receiptCountryNameFor(customer.countryCode, locale));
     rule();
   }

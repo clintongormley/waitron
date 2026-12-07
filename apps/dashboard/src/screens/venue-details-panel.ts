@@ -670,11 +670,10 @@ export class VenueDetailsPanel extends LitElement {
   }
   #address(details: VenueDetailValues): TemplateResult[] {
     const { addressLine1, addressLine2, postalCode, city, province } = details;
-    const place = addressPlaceParts({
-      postalCode: postalCode ?? "",
-      city: city ?? "",
-      province: province ?? "",
-    });
+    const place = addressPlaceParts(
+      { postalCode: postalCode ?? "", city: city ?? "", province: province ?? "" },
+      getCountryPack(this.model!.issuer.country),
+    );
     const lines: TemplateResult[] = [];
     if (addressLine1)
       lines.push(

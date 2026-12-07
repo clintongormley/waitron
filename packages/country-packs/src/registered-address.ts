@@ -4,7 +4,7 @@ import {
   type AdministrativeArea,
   type CountryPack,
 } from "@waitron/country";
-import { postalPlace, trailingProvince } from "./address-line.js";
+import { postalPlace, provinceNamesCity, trailingProvince } from "./address-line.js";
 
 export interface RegisteredAddressParts {
   street: string;
@@ -17,16 +17,16 @@ export interface RegisteredAddressParts {
 export type RegisteredAddressError = "required" | "invalid" | "mismatch";
 
 /** "postcode city" and the province, trimmed, leaving blank parts out and a province that names
- *  the city ("28013 Madrid", not "28013 Madrid, Madrid"). */
+ *  the city (`provinceNamesCity`): "28013 Madrid", not "28013 Madrid, Madrid". */
 export function addressPlaceParts(
   parts: Pick<RegisteredAddressParts, "postalCode" | "city" | "province">,
+  pack?: CountryPack,
 ): string[] {
   const city = parts.city.trim();
   const province = parts.province.trim();
-  const sameAsCity = province.toLocaleLowerCase() === city.toLocaleLowerCase();
   return [
     [parts.postalCode.trim(), city].filter(Boolean).join(" "),
-    sameAsCity ? "" : province,
+    provinceNamesCity(city, province, pack) ? "" : province,
   ].filter(Boolean);
 }
 
@@ -34,7 +34,7 @@ export function addressPlaceParts(
  *  in the pack's own spelling (`canonicalRegisteredParts`). */
 export function joinRegisteredAddress(parts: RegisteredAddressParts, pack?: CountryPack): string {
   const spelt = canonicalRegisteredParts(parts, pack);
-  return [spelt.street.trim(), spelt.line2.trim(), ...addressPlaceParts(spelt)]
+  return [spelt.street.trim(), spelt.line2.trim(), ...addressPlaceParts(spelt, pack)]
     .filter(Boolean)
     .join(", ");
 }

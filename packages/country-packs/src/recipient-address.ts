@@ -1,7 +1,12 @@
 import { getCountryPack } from "./registry.js";
 import { normalizeRecipientCountryCode } from "./recipient-countries.js";
-import { firstWordAndRest, trailingProvince } from "./address-line.js";
-import { joinRegisteredAddress } from "./registered-address.js";
+import {
+  firstWordAndRest,
+  postalPlace,
+  provinceNamesCity,
+  trailingProvince,
+} from "./address-line.js";
+import { addressPlaceParts, joinRegisteredAddress } from "./registered-address.js";
 
 export interface RecipientAddressDraft {
   countryCode: string;
@@ -69,4 +74,22 @@ export function recipientAddressFields(
     province,
   };
   return composeRecipientAddress({ ...fields, countryCode }) === address.trim() ? fields : whole;
+}
+
+/** A stored recipient address as screens and paper show it: without a trailing province that
+ *  names the city after the postcode (`provinceNamesCity`). What is stored keeps it. */
+export function shownRecipientAddress(address: string, countryCode: string): string {
+  const stored = address.trim();
+  const code = normalizeRecipientCountryCode(countryCode);
+  const pack = code === undefined ? undefined : getCountryPack(code);
+  if (pack === undefined) return stored;
+  const parts = stored.split(",").map((part) => part.trim());
+  for (let at = parts.length - 1; at >= 1; at--) {
+    const place = postalPlace(pack, parts[at - 1]!.replace(/\s+/u, " "));
+    if (place !== undefined && provinceNamesCity(place.city, parts.slice(at).join(", "), pack))
+      return [...parts.slice(0, at - 1), ...addressPlaceParts({ ...place, province: "" })].join(
+        ", ",
+      );
+  }
+  return stored;
 }

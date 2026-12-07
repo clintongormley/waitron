@@ -1485,6 +1485,28 @@ describe("the registered business address in parts", () => {
         venue: {
           ...EXPECTED_VENUE,
           addressLine1: "Rúa Real 1",
+          postalCode: "15701",
+          city: "Santiago de Compostela",
+          province: "A Coruña",
+          taxpayerDomicile: "",
+        },
+      },
+    });
+    const events = collect(host);
+    await type(el, "registeredSameAsVenue", "on");
+    q(el, "[data-test=next]")!.click();
+    expect(venueOf(events).taxpayerDomicile).toBe(
+      "Rúa Real 1, 15701 Santiago de Compostela, Coruña, A",
+    );
+  });
+
+  it("sends the venue's address without a province the city is one of the names of", async () => {
+    const { el, host } = await mountWidget<SetupVenueScreen>("setup-venue-screen", {
+      draft: {
+        mode: "prepare",
+        venue: {
+          ...EXPECTED_VENUE,
+          addressLine1: "Rúa Real 1",
           postalCode: "15001",
           city: "A Coruña",
           province: "A Coruña",
@@ -1495,7 +1517,44 @@ describe("the registered business address in parts", () => {
     const events = collect(host);
     await type(el, "registeredSameAsVenue", "on");
     q(el, "[data-test=next]")!.click();
-    expect(venueOf(events).taxpayerDomicile).toBe("Rúa Real 1, 15001 A Coruña, Coruña, A");
+    expect(venueOf(events).taxpayerDomicile).toBe("Rúa Real 1, 15001 A Coruña");
+  });
+
+  it("opens with the switch on when the saved line is the venue's address less a province naming the city", async () => {
+    const { el } = await mountWidget<SetupVenueScreen>("setup-venue-screen", {
+      draft: {
+        mode: "prepare",
+        venue: {
+          ...EXPECTED_VENUE,
+          addressLine1: "Calle Mayor 1",
+          postalCode: "03001",
+          city: "Alicante",
+          province: "Alicante/Alacant",
+          taxpayerDomicile: "Calle Mayor 1, 03001 Alicante",
+        },
+      },
+    });
+    expect(sameSwitch(el).checked).toBe(true);
+  });
+
+  it("keeps line 2 from the draft's parts when they make the saved line less a province naming the city", async () => {
+    const parts = {
+      sameAsVenue: false,
+      street: "Calle Fiscal 8",
+      line2: "Bajo",
+      postalCode: "03001",
+      city: "Alicante",
+      province: "Alicante/Alacant",
+    };
+    const { el } = await mountWidget<SetupVenueScreen>("setup-venue-screen", {
+      draft: {
+        mode: "prepare",
+        registeredAddress: parts,
+        venue: { ...EXPECTED_VENUE, taxpayerDomicile: "Calle Fiscal 8, Bajo, 03001 Alicante" },
+      },
+    });
+    expect(valueOf(el, "registeredStreet")).toBe("Calle Fiscal 8");
+    expect(valueOf(el, "registeredLine2")).toBe("Bajo");
   });
 
   it("shows neither the switch nor the parts in Demo, and sends no registered address", async () => {

@@ -938,6 +938,10 @@ it.each([
   [{}, ["Calle Mayor 1", "28001 Madrid"]],
   [{ addressLine2: "Piso 2" }, ["Calle Mayor 1", "Piso 2", "28001 Madrid"]],
   [{ postalCode: "28901", city: "Getafe" }, ["Calle Mayor 1", "28901 Getafe", "Madrid"]],
+  [
+    { postalCode: "03001", city: "Alicante", province: "Alicante/Alacant" },
+    ["Calle Mayor 1", "03001 Alicante"],
+  ],
 ])(
   "shows the saved address as one unlabelled block, its province on a line of its own unless it names the city (%o)",
   async (details, expected) => {

@@ -209,6 +209,20 @@ describe("replacement department receipt HTTP contract", () => {
       venueAddress: ["Calle Uno 1", "28013 Madrid"],
     });
   });
+  it("leaves out of the venue's address a province the taxpayer's country names the city by", async () => {
+    const f = await fixture();
+    await seedVenueSettings(suite.db, {
+      postalCode: "03001",
+      city: "Alicante",
+      province: "Alicante/Alacant",
+    });
+    const response = await f.app.request(f.path, { headers: f.headers });
+    expect(response.status).toBe(200);
+    expect(await response.json()).toMatchObject({
+      venueAddress: ["Calle Uno 1", "03001 Alicante"],
+    });
+  });
+
   it("saves receipt and policy together and retains unchanged hidden text", async () => {
     const f = await fixture();
     const input = body({

@@ -6,7 +6,7 @@ import { deliveryWords } from "../screens/ticket-delivery.js";
 import { TillTicketView } from "../screens/till-ticket-view.js";
 import { currentLocale, fill, t } from "../i18n/t.js";
 import { formatMoney } from "@waitron/shared";
-import { receiptLabelsFor } from "@waitron/country-packs";
+import { receiptLabelsFor, shownRecipientAddress } from "@waitron/country-packs";
 import { paymentSlipButton, type PaymentSlipAction } from "./pay-equipment.js";
 import { billLabel, stillOwed } from "../state/bill-state.js";
 import type { PaidPayment } from "../state/paid-payment.js";
@@ -588,7 +588,7 @@ export class TillSettlementDocumentDialog extends TillTicketView {
       ${
         this.choice === "invoice" && this.result.recipient
           ? html`<p>
-              ${this.result.recipient.legalName}<br />${this.result.recipient.taxId}<br />${this.result.recipient.address}
+              ${this.result.recipient.legalName}<br />${this.result.recipient.taxId}<br />${shownRecipientAddress(this.result.recipient.address, this.result.recipient.countryCode)}
             </p>`
           : nothing
       }

@@ -1,6 +1,7 @@
 import "./errors.js";
 import type { Context, Hono } from "hono";
 import { and, asc, eq, inArray } from "drizzle-orm";
+import { getCountryPack } from "@waitron/country-packs";
 import {
   receiptRollColumns,
   devices,
@@ -398,9 +399,11 @@ export function mountReceiptPreviewApi(
             printTradingName: checked.input.policy.printTradingName,
           },
           issuer: { venueName: taxpayer.legalName, nif: taxpayer.taxId },
-          address: await readReceiptAddress(tx, {
-            printAddress: checked.input.receipt.printAddress === true,
-          }),
+          address: await readReceiptAddress(
+            tx,
+            { printAddress: checked.input.receipt.printAddress === true },
+            getCountryPack(taxpayer.country),
+          ),
           savedLogo,
           venueLogo,
         };

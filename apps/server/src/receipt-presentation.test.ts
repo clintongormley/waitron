@@ -2,6 +2,7 @@ import { seedPhotoMetadata, seedVenueSettings } from "@waitron/db/testing/seed.j
 import { randomUUID } from "node:crypto";
 import { eq, sql } from "drizzle-orm";
 import { describe, expect, it, vi } from "vitest";
+import * as db from "@waitron/db";
 import { CORE_MIGRATIONS, invoiceSeries, sales, tenders, withTransaction } from "@waitron/db";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import {
@@ -21,6 +22,8 @@ import { uploadImage, saveImage, readPresentations } from "@waitron/media";
 import { samplePreparedImage } from "@waitron/media/testing/sample-image.js";
 import * as media from "@waitron/media";
 import { putThemeInUse, UNTRUSTED_CASES, type UntrustedCase } from "./testing/theme-logo.js";
+
+const ALICANTE = { postalCode: "03001", city: "Alicante", province: "Alicante/Alacant" };
 
 const suite = useVenueDb({
   migrations: [CORE_MIGRATIONS],
@@ -187,6 +190,39 @@ describe("department-only on-screen receipt", () => {
     const presentation = await f.read();
     expect(presentation.venueAddress).toEqual(["Current street", "28013 Madrid"]);
     expect(presentation.venueAddressLine).toBe("Current street, 28013 Madrid, Madrid");
+  });
+
+  it("leaves out a province the taxpayer's country names the city by, reading the taxpayer once", async () => {
+    const f = await fixture();
+    await seedVenueSettings(suite.db, ALICANTE);
+    const taxpayerReads = vi.spyOn(db, "readTaxpayer");
+    try {
+      expect((await f.read()).venueAddress).toEqual(["Current street", "03001 Alicante"]);
+      expect(taxpayerReads).toHaveBeenCalledTimes(1);
+    } finally {
+      taxpayerReads.mockRestore();
+    }
+  });
+
+  it("takes the country from the taxpayer its caller read, and reads none", async () => {
+    const f = await fixture();
+    await seedVenueSettings(suite.db, ALICANTE);
+    const taxpayer = (await withTransaction(suite.db, (tx) => db.readTaxpayer(tx)))!;
+    const taxpayerReads = vi.spyOn(db, "readTaxpayer");
+    const read = (country: string) =>
+      withTransaction(suite.db, (tx) =>
+        readReceiptPresentation(tx, f.sale.id, "es-ES", false, { ...taxpayer, country }),
+      );
+    try {
+      expect((await read("ES")).venueAddress).toEqual(["Current street", "03001 Alicante"]);
+      expect((await read("GB")).venueAddress).toEqual([
+        "Current street",
+        "03001 Alicante, Alicante/Alacant",
+      ]);
+      expect(taxpayerReads).not.toHaveBeenCalled();
+    } finally {
+      taxpayerReads.mockRestore();
+    }
   });
 
   it("gives an empty line and no lines when the venue cannot be read, and reports that read", async () => {

@@ -541,6 +541,18 @@ it("shows the fixed demo identity's note and full venue details for review", asy
   expect(text(el, "[data-test=summary-dayCutover]")).toBe("04:00");
 });
 
+it("shows the venue's address without a province the city is one of the names of", async () => {
+  const draft = fullDraft();
+  Object.assign(draft.venue!, {
+    addressLine1: "Calle Mayor 1",
+    postalCode: "03001",
+    city: "Alicante",
+    province: "Alicante/Alacant",
+  });
+  const { el } = await mountWidget<SetupReviewScreen>("setup-review-screen", { draft });
+  expect(text(el, "[data-test=summary-address]")).toBe("Calle Mayor 1, 03001 Alicante");
+});
+
 describe("setup-review-screen in Spanish", () => {
   afterEach(() => setLocale("en-GB"));
 

@@ -238,6 +238,30 @@ describe("POST /management-api/receipt-preview", () => {
     });
   });
 
+  it("leaves out of the venue's address a province the taxpayer's country names the city by", async () => {
+    await seedVenueSettings(suite.db, {
+      postalCode: "03001",
+      city: "Alicante",
+      province: "Alicante/Alacant",
+    });
+    try {
+      const lines = printedLines(await rendered({}));
+      const name = lines.indexOf(LEGAL);
+      expect(lines.slice(name + 1, name + 5)).toEqual([
+        nif(),
+        "Calle Mayor 1",
+        "03001 Alicante",
+        RULE,
+      ]);
+    } finally {
+      await seedVenueSettings(suite.db, {
+        postalCode: "28013",
+        city: "Madrid",
+        province: "Madrid",
+      });
+    }
+  });
+
   it("draws the sample sale with the venue's legal name and tax ID, and the unsaved trim where a receipt prints it", async () => {
     const result = await rendered({
       headerSubtitle: "Calle Mayor 1, Madrid",

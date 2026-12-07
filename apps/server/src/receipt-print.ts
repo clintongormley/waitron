@@ -1,5 +1,6 @@
 import { and, desc, eq, inArray, isNull, sql, type SQL } from "drizzle-orm";
 import type { SQLiteSelect } from "drizzle-orm/sqlite-core";
+import { getCountryPack } from "@waitron/country-packs";
 import {
   billAdvances,
   billPayments,
@@ -290,7 +291,10 @@ export async function readPrintedVenue(
   const { venue, logo } = await resolvePrintedLogo(tx, department, printer.paperWidth, diagnostic);
   const authored = department?.receipt ?? null;
   const receipt = resolveReceiptTrim(authored, venue, invoiceLocale, current);
-  const { venueAddress, venueAddressLine } = await readVenueAddressAndLine(tx);
+  const { venueAddress, venueAddressLine } = await readVenueAddressAndLine(
+    tx,
+    getCountryPack(taxpayer.country),
+  );
   return {
     issuer: { venueName: taxpayer.legalName, nif: taxpayer.taxId },
     receipt,

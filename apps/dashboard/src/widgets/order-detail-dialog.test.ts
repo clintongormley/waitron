@@ -478,7 +478,7 @@ it.each([
           taxId: "12345678Z",
           legalName: "Mary Sample",
           countryCode: "ES",
-          address: "Calle Mayor 2, 28013 Madrid, Madrid, España",
+          address: "Calle Mayor 2, 08860 Castelldefels, Barcelona, España",
         },
       },
     ],
@@ -498,7 +498,7 @@ it.each([
     customer,
     "Mary Sample",
     "12345678Z",
-    "Calle Mayor 2, 28013 Madrid, Madrid, España",
+    "Calle Mayor 2, 08860 Castelldefels, Barcelona, España",
   ])
     expect(words).toContain(value);
 });
@@ -940,7 +940,8 @@ it.each(["en-GB", "es-ES"])(
     });
     await vi.waitFor(() => expect(el.shadowRoot!.textContent).toContain("Customer Ltd"));
     expect(el.shadowRoot!.textContent).toContain(getCountryPack("ES")!.countryNames![locale]!);
-    expect(el.shadowRoot!.textContent).toContain("2 Main Street, 28013 Madrid, Madrid");
+    expect(el.shadowRoot!.textContent).toContain("2 Main Street, 28013 Madrid");
+    expect(el.shadowRoot!.textContent).not.toContain("28013 Madrid, Madrid");
   },
 );
 
