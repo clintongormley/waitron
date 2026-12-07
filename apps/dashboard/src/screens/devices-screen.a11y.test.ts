@@ -1,6 +1,5 @@
 import { expect, afterEach, beforeEach, describe, it, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
-import { chooseOption } from "@waitron/ui/src/test-helpers.js";
 import { cleanupWidgets, expectNoA11yViolations, mountWidget } from "../widgets/test-helpers.js";
 import { t, currentLocale, setLocale } from "../i18n/t.js";
 import type { DeleteImpact } from "@waitron/shared";
@@ -717,7 +716,9 @@ describe.each(["light", "dark"] as const)("devices-screen a11y (%s theme)", (the
       await vi.waitFor(() =>
         expect(el.shadowRoot!.querySelector("[data-test=pair-profile]")).not.toBeNull(),
       );
-      await chooseOption(el.shadowRoot!.querySelector("[data-test=pair-profile]")!, "dp3");
+      el.shadowRoot!.querySelector<HTMLInputElement>(
+        'input[name="profileId"][value="dp3"]',
+      )!.click();
       await flush(el);
       expect(el.shadowRoot!.querySelector("[data-test=pair-screen]")).toBeNull();
       const pairDialog = el
@@ -813,7 +814,7 @@ describe.each(["light", "dark"] as const)("devices-screen a11y (%s theme)", (the
     await vi.waitFor(() =>
       expect(el.shadowRoot!.querySelector("[data-test=pair-name]")).not.toBeNull(),
     );
-    await chooseOption(el.shadowRoot!.querySelector("[data-test=pair-profile]")!, "dp1");
+    el.shadowRoot!.querySelector<HTMLInputElement>('input[name="profileId"][value="dp1"]')!.click();
     el.shadowRoot!.querySelector<HTMLElement>("[data-test=pair-submit]")!.click();
     await vi.waitFor(() =>
       expect(el.shadowRoot!.querySelector("[data-test=pair-modal]")).toBeNull(),
@@ -921,7 +922,9 @@ describe.each(["light", "dark"] as const)("devices-screen a11y (%s theme)", (the
       await vi.waitFor(() =>
         expect(el.shadowRoot!.querySelector("[data-test=pair-profile]")).not.toBeNull(),
       );
-      await chooseOption(el.shadowRoot!.querySelector("[data-test=pair-profile]")!, "dp3");
+      el.shadowRoot!.querySelector<HTMLInputElement>(
+        'input[name="profileId"][value="dp3"]',
+      )!.click();
       await el.updateComplete;
       el.shadowRoot!.querySelector<HTMLElement>("[data-test=pair-submit]")!.click();
       await vi.waitFor(() =>
@@ -1025,9 +1028,15 @@ describe("devices-screen a11y — the numeric match", () => {
       createdAt: "2026-09-08T10:02:00.000Z",
     });
 
-    await chooseOption(el.shadowRoot!.querySelector("[data-test=pair-profile]")!, "dp1");
-    await el.updateComplete;
-    el.shadowRoot!.querySelector<HTMLElement>("[data-test=pair-name]")!.focus();
+    const name = el.shadowRoot!.querySelector<HTMLElement>("[data-test=pair-name]")!;
+    await expect.poll(() => el.shadowRoot!.activeElement).toBe(name);
+    await userEvent.keyboard("{Tab} ");
+    const checked = el.shadowRoot!.querySelector<HTMLInputElement>(
+      'input[name="profileId"]:checked',
+    );
+    expect(checked?.value).toBe("dp1");
+    await userEvent.keyboard("{Shift>}{Tab}{/Shift}");
+    expect(el.shadowRoot!.activeElement).toBe(name);
     await userEvent.keyboard("{Enter}");
     await vi.waitFor(() =>
       expect(api.acceptDeviceJoinRequest).toHaveBeenCalledWith("r1", {

@@ -40,6 +40,11 @@ import { PairingHold, type PairingHoldStatus } from "../api/pairing-hold.js";
 import { bottomMessage, refusal } from "../i18n/form-message.js";
 import { titleRowStyles } from "../widgets/title-row.js";
 import { holdNotice, holdNoticeStyles } from "../widgets/hold-notice.js";
+import {
+  devicePairingStyles,
+  renderPairMatch,
+  renderPairProfileChoices,
+} from "../widgets/device-pairing-fields.js";
 import { HardwareDeleteDialog } from "../widgets/hardware-delete-dialog.js";
 import { deviceDeleteCopy } from "../widgets/device-delete-copy.js";
 import { relativeTime } from "../widgets/relative-time.js";
@@ -239,6 +244,12 @@ interface EditForm {
   /** Whether each pass kind shows other stations' dishes; null is the profile's setting. */
 }
 
+function returningHint(returning: NonNullable<JoinRequestRow["returning"]>): string {
+  return t(
+    returning.profileRetired ? "devices.returning_hint_profile_deleted" : "devices.returning_hint",
+  );
+}
+
 function waitingName(request: JoinRequestRow): string {
   return request.returning?.name ?? request.label;
 }
@@ -312,47 +323,10 @@ export class DevicesScreen extends LitElement {
     pageTitleStyles,
     titleRowStyles,
     holdNoticeStyles,
+    devicePairingStyles,
     css`
       :host {
         display: block;
-      }
-      .pairing-dialog::part(dialog) {
-        height: fit-content;
-      }
-      .pairing-underlay::part(dialog) {
-        opacity: 0;
-        --wt-dialog-scrim: transparent;
-      }
-      .pair-instructions {
-        display: flex;
-        flex-wrap: wrap;
-        align-items: center;
-        gap: var(--wt-space-3);
-      }
-      .pair-directions {
-        flex: 1 1 calc(var(--wt-space-6) * 7);
-      }
-      .pair-directions p:last-child {
-        margin-bottom: 0;
-      }
-      .number-deny {
-        --wt-action-text: var(--wt-color-danger);
-        --wt-action-border-color: var(--wt-color-danger);
-        --wt-action-hover: var(--wt-color-notice-danger-tint);
-      }
-      .waiting-title {
-        margin: var(--wt-space-3) 0 var(--wt-space-2);
-        font-size: var(--wt-font-size-md);
-      }
-      .qr {
-        display: block;
-        width: calc(var(--wt-space-6) * 6);
-        max-width: 100%;
-        height: auto;
-      }
-      .pair-directions strong {
-        overflow-wrap: anywhere;
-        color: var(--wt-color-text);
       }
       .waiting {
         display: flex;
@@ -528,7 +502,7 @@ export class DevicesScreen extends LitElement {
   @state() private holdStatus: PairingHoldStatus = "idle";
   @state() private armedDeny: JoinRequestRow | null = null;
   @state() private denying: JoinRequestRow | null = null;
-  readonly #matchedAsks = new Map<string, string>();
+  readonly #matchedAsks = new Map<string, { createdAt: string; number: string }>();
   /** Apart from `addError`, so nothing else the dialog does clears why the hold ended. */
   @state() private holdErrorKey: string | null = null;
   readonly #hold = new PairingHold(
@@ -968,7 +942,8 @@ export class DevicesScreen extends LitElement {
   }
 
   #removeAsk(ask: JoinRequestRow): void {
-    if (this.#matchedAsks.get(ask.id) === ask.createdAt) this.#matchedAsks.delete(ask.id);
+    if (this.#matchedAsks.get(ask.id)?.createdAt === ask.createdAt)
+      this.#matchedAsks.delete(ask.id);
     this.#joinVersion++;
     this.pendingJoins = this.pendingJoins.filter((row) => !sameAsk(row, ask));
   }
@@ -1011,7 +986,7 @@ export class DevicesScreen extends LitElement {
   #applyJoins(rows: JoinRequestRow[]): void {
     this.#joinVersion++;
     this.pendingJoins = rows;
-    for (const [id, createdAt] of this.#matchedAsks)
+    for (const [id, { createdAt }] of this.#matchedAsks)
       if (!rows.some((row) => row.id === id && row.createdAt === createdAt))
         this.#matchedAsks.delete(id);
     const armed = this.armedDeny;
@@ -1057,7 +1032,10 @@ export class DevicesScreen extends LitElement {
     this.askedAgain = null;
     this.pairError = null;
     this.choices = null;
-    if (request.pairingBy?.mine || this.#matchedAsks.get(request.id) === request.createdAt) {
+    if (
+      request.pairingBy?.mine ||
+      this.#matchedAsks.get(request.id)?.createdAt === request.createdAt
+    ) {
       this.#toSettings(request);
       return;
     }
@@ -1110,8 +1088,12 @@ export class DevicesScreen extends LitElement {
       });
       if (epoch !== this.#pairEpoch) return;
       this.checking = false;
-      if (this.#hold.holdId === holdId) this.#matchedAsks.set(request.id, request.createdAt);
+      if (this.#hold.holdId === holdId)
+        this.#matchedAsks.set(request.id, { createdAt: request.createdAt, number: choice });
       this.#toSettings(request);
+      await this.updateComplete;
+      if (this.isConnected && epoch === this.#pairEpoch)
+        this.renderRoot.querySelector<HTMLElement>("[data-test=pair-name]")?.focus();
     } catch (error) {
       if (epoch !== this.#pairEpoch) return;
       this.checking = false;
@@ -1128,10 +1110,14 @@ export class DevicesScreen extends LitElement {
   }
 
   /** The checks Pair and Edit share, which hold the action disabled once a submission was tried. */
-  #identityErrors(attempted: boolean, values: { name: string; profileId: string }): IdentityErrors {
+  #identityErrors(
+    attempted: boolean,
+    values: { name: string; profileId: string },
+    missingProfile = t("devices.join_pick_profile"),
+  ): IdentityErrors {
     return {
       name: attempted && values.name.trim() === "" ? t("form.name_required") : "",
-      profile: attempted && values.profileId === "" ? t("devices.join_pick_profile") : "",
+      profile: attempted && values.profileId === "" ? missingProfile : "",
     };
   }
 
@@ -1144,10 +1130,16 @@ export class DevicesScreen extends LitElement {
   }
 
   #ownErrors(): IdentityErrors {
-    return this.#identityErrors(this.#pairFeedback.attempted, {
-      name: this.pairName,
-      profileId: this.chosenProfileId,
-    });
+    return this.#identityErrors(
+      this.#pairFeedback.attempted,
+      {
+        name: this.pairName,
+        profileId: this.deviceProfiles.some(({ id }) => id === this.chosenProfileId)
+          ? this.chosenProfileId
+          : "",
+      },
+      t("devices.join_profile_required"),
+    );
   }
 
   #pairErrors(): IdentityErrors {
@@ -1938,11 +1930,7 @@ export class DevicesScreen extends LitElement {
             >${
               request.returning
                 ? html`<span part="returning-hint" data-test=${`returning-hint-${request.id}`}
-                    >${t(
-                      request.returning.profileRetired
-                        ? "devices.returning_hint_profile_deleted"
-                        : "devices.returning_hint",
-                    )}</span
+                    >${returningHint(request.returning)}</span
                   >`
                 : nothing
             }`,
@@ -2024,11 +2012,7 @@ export class DevicesScreen extends LitElement {
     const epoch = this.#addEpoch;
     const [before, after] = t("devices.add_hint").split("{address}");
     return html`<wt-modal
-      class=${
-        this.pairRequest !== null && this.pairStep === "number"
-          ? "pairing-dialog pairing-underlay"
-          : "pairing-dialog"
-      }
+      class=${this.pairRequest !== null ? "pairing-dialog pairing-underlay" : "pairing-dialog"}
       size="standard"
       data-test="add-device-modal"
       heading=${t("devices.add_title")}
@@ -2097,7 +2081,7 @@ export class DevicesScreen extends LitElement {
       </div>`;
   }
 
-  /** The name, profile and kitchen screen fields that Pair's settings step and the Edit dialog share. */
+  /** Pair and Edit share Name. Pair shows profile choices; Edit uses a combobox. */
   #renderIdentityFields(
     prefix: "pair" | "edit",
     values: { name: string; profileId: string },
@@ -2129,22 +2113,32 @@ export class DevicesScreen extends LitElement {
           on.name(e.detail.value);
         }}
       ></wt-input>
-      <wt-combobox
-        data-test=${`${prefix}-profile`}
-        name="profileId"
-        required
-        label=${t("devices.device_profile")}
-        search="auto"
-        placeholder=${t("devices.join_pick_profile")}
-        searchPlaceholder=${t("categories.combobox_search")}
-        noResultsLabel=${t("categories.combobox_no_results")}
-        .options=${this.deviceProfiles.map((p) => ({ value: p.id, label: p.name }))}
-        .value=${values.profileId}
-        ?disabled=${disabled}
-        .error=${errors.profile}
-        .invalid=${errors.profile !== ""}
-        @wt-change=${(e: CustomEvent<{ value: string }>) => on.profile(e.detail.value)}
-      ></wt-combobox>`;
+      ${
+        prefix === "pair"
+          ? renderPairProfileChoices(
+              this.deviceProfiles,
+              values.profileId,
+              errors.profile,
+              disabled,
+              on.profile,
+            )
+          : html`<wt-combobox
+              data-test="edit-profile"
+              name="profileId"
+              required
+              label=${t("devices.device_profile")}
+              search="auto"
+              placeholder=${t("devices.join_pick_profile")}
+              searchPlaceholder=${t("categories.combobox_search")}
+              noResultsLabel=${t("categories.combobox_no_results")}
+              .options=${this.deviceProfiles.map((p) => ({ value: p.id, label: p.name }))}
+              .value=${values.profileId}
+              ?disabled=${disabled}
+              .error=${errors.profile}
+              .invalid=${errors.profile !== ""}
+              @wt-change=${(e: CustomEvent<{ value: string }>) => on.profile(e.detail.value)}
+            ></wt-combobox>`
+      }`;
   }
 
   // ── Kitchen screens ──────────────────────────────────────────────────────────────────────────────
@@ -2155,9 +2149,12 @@ export class DevicesScreen extends LitElement {
     );
   }
 
-  #renderSettingsStep(errors: IdentityErrors): TemplateResult {
+  #renderSettingsStep(request: JoinRequestRow, errors: IdentityErrors): TemplateResult {
     const epoch = this.#pairEpoch;
+    const match = this.#matchedAsks.get(request.id);
     return html`<div class="pair-fields">
+      ${renderPairMatch(match?.createdAt === request.createdAt ? match.number : undefined)}
+      ${request.returning ? html`<p class="hint" data-test="pair-returning-hint">${returningHint(request.returning)}</p>` : nothing}
       ${this.#renderIdentityFields(
         "pair",
         { name: this.pairName, profileId: this.chosenProfileId },
@@ -2190,9 +2187,8 @@ export class DevicesScreen extends LitElement {
     const own = this.#ownErrors();
     const blocked = Object.values(own).some((error) => error !== "");
     return html`<wt-modal
-      class=${settings ? nothing : "pairing-dialog"}
+      class="pairing-dialog"
       size="standard"
-      height=${settings ? "medium" : nothing}
       data-test="pair-modal"
       heading=${fill("devices.pair_title", { name: waitingName(request) })}
       .open=${true}
@@ -2203,7 +2199,7 @@ export class DevicesScreen extends LitElement {
         if (epoch === this.#pairEpoch) this.#closePair();
       }}
     >
-      ${settings ? this.#renderSettingsStep(errors) : this.#renderNumberStep(request)}
+      ${settings ? this.#renderSettingsStep(request, errors) : this.#renderNumberStep(request)}
       <wt-form-actions
         slot="footer"
         data-test="pair-actions"

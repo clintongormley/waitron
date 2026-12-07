@@ -97,6 +97,10 @@ function modal(screen: DevicesScreen, kind = "pair") {
   ) as WtModal | null;
 }
 function change(screen: DevicesScreen, field: string, value: string) {
+  if (field === "profile") {
+    q(screen, `input[name="profileId"][value="${value}"]`)!.click();
+    return;
+  }
   q(screen, `[data-test=pair-${field}]`)!.dispatchEvent(
     new CustomEvent("wt-change", { detail: { value } }),
   );
@@ -213,6 +217,7 @@ for (const field of ["name", "profile"] as const) {
     expect(unload()).toBe(false);
     change(screen, field, field === "name" ? "Renamed" : "p2");
     expect(unload()).toBe(true);
+    await screen.updateComplete;
     change(screen, field, field === "name" ? "  Counter  " : "p1");
     expect(unload()).toBe(false);
     q(screen, "[data-test=pair-cancel]")!.click();
@@ -491,7 +496,7 @@ it("#1422 reconnect: a Pair dialog opened after the screen is put back asks befo
   await expect.poll(() => app.shadowRoot!.querySelector("wt-unsaved-changes")!.open).toBe(true);
   expect(modal(screen)!.shadowRoot!.querySelector("dialog")!.open).toBe(true);
   await choose(app, "keep");
-  expect((q(screen, "[data-test=pair-profile]") as HTMLInputElement).value).toBe("p2");
+  expect((q(screen, 'input[name="profileId"]:checked') as HTMLInputElement)?.value).toBe("p2");
   await userEvent.keyboard("{Escape}");
   await choose(app, "discard");
   await expect.poll(() => modal(screen)).toBeNull();

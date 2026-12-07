@@ -552,6 +552,7 @@ describe("the Pair dialog's Pair", () => {
     q(el, '[data-choice="47"]')!.click();
     await vi.waitFor(() => expect(q(el, "[data-test=pair-submit]")).not.toBeNull());
     expect(value(el, "pair-name")).toBe("Counter 1");
+    expect(q(el, 'input[name="profileId"]:checked')).toBeNull();
     expect(await state(el, "pair-submit")).toEqual(ready);
   });
 });

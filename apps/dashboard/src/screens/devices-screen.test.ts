@@ -23,7 +23,7 @@ import {
   mountWidget,
 } from "../widgets/test-helpers.js";
 import { codeMessage } from "../i18n/codes.js";
-import { currentLocale, setLocale, t } from "../i18n/t.js";
+import { currentLocale, fill, setLocale, t } from "../i18n/t.js";
 import type { DashboardApi } from "../api/client.js";
 import type { ReaderRow } from "../api/payments-api.js";
 import type { PagePrinterRow, Printer } from "../api/printing-api.js";
@@ -345,6 +345,11 @@ async function clickAndAwaitClose(el: DevicesScreen, modal: string, button: stri
   const closed = dialogClosed(q(el, `[data-test=${modal}]`)!);
   q(el, `[data-test=${button}]`)!.click();
   await closed;
+}
+
+async function choosePairProfile(el: DevicesScreen, id: string): Promise<void> {
+  q(el, `input[name="profileId"][value="${id}"]`)!.click();
+  await el.updateComplete;
 }
 
 const text = (el: DevicesScreen, sel: string) => q(el, sel)?.textContent?.trim();
@@ -3904,11 +3909,14 @@ describe("add a device", () => {
     const el = await openAdd(stubApi({ joinRequests: vi.fn().mockResolvedValue([pending[0]]) }));
     const bounds = (id: string) =>
       q(el, `[data-test=${id}]`)!.shadowRoot!.querySelector("dialog")!.getBoundingClientRect();
+    expect(q(el, "[data-test=add-device-modal]")!.hasAttribute("height")).toBe(false);
     expect(bounds("add-device-modal").width).toBeCloseTo(672, 0);
     expect(bounds("add-device-modal").height).toBeLessThan(550);
     const at = (sel: string) => d(el, sel)!.getBoundingClientRect().top;
     expect(at("[data-test=join-deny-r1]")).toBe(at("[data-test=pair-r1]"));
     await openPair(el);
+    expect(q(el, "[data-test=pair-modal]")!.getAttribute("size")).toBe("standard");
+    expect(q(el, "[data-test=pair-modal]")!.hasAttribute("height")).toBe(false);
     expect(bounds("pair-modal").width).toBeCloseTo(672, 0);
     expect(bounds("pair-modal").height).toBeLessThan(450);
     const add = q(el, "[data-test=add-device-modal]")!.shadowRoot!.querySelector("dialog")!;
@@ -3918,19 +3926,6 @@ describe("add a device", () => {
     expect(number.getBoundingClientRect().width).toBeCloseTo(120, 0);
     expect(number.getBoundingClientRect().height).toBeCloseTo(96, 0);
     expect(getComputedStyle(number).fontSize).toBe("44px");
-  });
-
-  it("keeps the existing medium height when the number matches and settings open", async () => {
-    const el = await openAdd(stubApi());
-    expect(q(el, "[data-test=add-device-modal]")!.hasAttribute("height")).toBe(false);
-    await openPair(el);
-    expect(q(el, "[data-test=pair-modal]")!.getAttribute("size")).toBe("standard");
-    expect(q(el, "[data-test=pair-modal]")!.hasAttribute("height")).toBe(false);
-    await vi.waitFor(() => expect(q(el, `[data-choice="${REAL_NUMBER}"]`)).not.toBeNull());
-    q(el, `[data-choice="${REAL_NUMBER}"]`)!.click();
-    await vi.waitFor(() => expect(q(el, "[data-test=pair-name]")).not.toBeNull());
-    await flush(el);
-    expect(q(el, "[data-test=pair-modal]")!.getAttribute("height")).toBe("medium");
   });
 
   it("offers Add a device only in the heading beside an empty table", async () => {
@@ -3986,7 +3981,7 @@ describe("add a device", () => {
     await vi.waitFor(() => expect(api.takePairingHold).toHaveBeenCalled());
     await flush(el);
     await toSettings(el);
-    await chooseOption(q(el, "[data-test=pair-profile]")!, "dp1");
+    await choosePairProfile(el, "dp1");
     await el.updateComplete;
     q(el, "[data-test=pair-submit]")!.click();
     await vi.waitFor(() => expect(q(el, "[data-test=pair-modal]")).toBeNull());
@@ -4212,7 +4207,7 @@ describe("add a device", () => {
     q(el, `[data-choice="${REAL_NUMBER}"]`)!.click();
     await vi.waitFor(() => expect(q(el, "[data-test=pair-name]")).not.toBeNull());
     await flush(el);
-    await chooseOption(q(el, "[data-test=pair-profile]")!, "dp1");
+    await choosePairProfile(el, "dp1");
     q(el, "[data-test=pair-submit]")!.click();
     await vi.waitFor(() => expect(q(el, "[data-test=joined-modal]")).not.toBeNull());
     expect(q(el, "[data-test=joined-modal]")!.getAttribute("heading")).toBe(
@@ -4232,6 +4227,7 @@ describe("add a device", () => {
 
     expect(api.joinChallenge).not.toHaveBeenCalled();
     expect((q(el, "[data-test=pair-name]") as Field).value).toBe("Bar 1");
+    expect(q(el, "[data-test=pair-match]")).toBeNull();
   });
 
   it("asks for the number on the device, offering the three as large named buttons", async () => {
@@ -4270,6 +4266,90 @@ describe("add a device", () => {
     });
     expect((q(el, "[data-test=pair-name]") as Field).value).toBe("Bar 1");
     expect(q(el, "[data-choice]")).toBeNull();
+    expect(text(el, "[data-test=pair-match]")).toBe(
+      fill("devices.join_match_confirmed", { number: "47" }),
+    );
+    const group = q(el, "[data-test=pair-profile]")!;
+    expect(group.querySelector("legend")?.textContent?.trim()).toBe(
+      t("devices.join_profile_question"),
+    );
+    expect(
+      Array.from(group.querySelectorAll("label"), (row) =>
+        row.textContent!.trim().replace(/\s+/g, " "),
+      ),
+    ).toEqual([
+      `Counter till ${t("device_profiles.kind.pos")}`,
+      `Waiter handheld ${t("device_profiles.kind.pos")}`,
+      `Pass screen ${t("device_profiles.kind.kds")}`,
+    ]);
+    expect(el.shadowRoot!.activeElement).toBe(q(el, "[data-test=pair-name]"));
+    const underlay = q(el, "[data-test=add-device-modal]")!.shadowRoot!.querySelector("dialog")!;
+    expect(getComputedStyle(underlay).opacity).toBe("0");
+  });
+
+  it("aligns the Name field with the profile boxes and balances their padding", async () => {
+    const { innerWidth, innerHeight } = window;
+    await page.viewport(1280, 900);
+    try {
+      const el = await openAdd(stubApi());
+      await toSettings(el);
+
+      const name = q(el, "[data-test=pair-name]")!.getBoundingClientRect();
+      const choice = q(el, "[data-test=pair-profile] label")!;
+      const row = choice.getBoundingClientRect();
+      const kind = choice.querySelector(".hint")!;
+      const caption = kind.parentElement!.getBoundingClientRect();
+      expect
+        .soft(name.right, "the Name field and box end at the same edge")
+        .toBeCloseTo(row.right, 0);
+      expect
+        .soft(caption.top - row.top, "the text has equal space above and below")
+        .toBeCloseTo(row.bottom - kind.getBoundingClientRect().bottom, 0);
+    } finally {
+      await page.viewport(innerWidth, innerHeight);
+    }
+  });
+
+  it("shows all the profiles when they fit and keeps Pair visible while scrolling on a short phone", async () => {
+    const { innerWidth, innerHeight } = window;
+    await page.viewport(1280, 860);
+    try {
+      const api = stubApi({
+        listDeviceProfiles: vi
+          .fn()
+          .mockResolvedValue([
+            ...deviceProfiles,
+            { ...deviceProfiles[0], id: "dp4", name: "Patio till" },
+            { ...deviceProfiles[0], id: "dp5", name: "Bar till" },
+          ]),
+      });
+      const el = await openAdd(api);
+      await toSettings(el);
+      const modal = q(el, "[data-test=pair-modal]")!;
+      const body = modal.shadowRoot!.querySelector(".body")!;
+      const dialog = modal.shadowRoot!.querySelector("dialog")!;
+      const last = q(el, "[data-test=pair-profile] label:last-of-type")!;
+      expect(dialog.getBoundingClientRect().bottom).toBeLessThanOrEqual(860);
+      expect(body.scrollHeight).toBeLessThanOrEqual(body.clientHeight);
+      expect(last.getBoundingClientRect().bottom).toBeLessThanOrEqual(
+        body.getBoundingClientRect().bottom,
+      );
+
+      await page.viewport(390, 480);
+      const pair = q(el, "[data-test=pair-submit]")!;
+      const footer = pair.getBoundingClientRect();
+      expect(footer.bottom).toBeLessThanOrEqual(480);
+      expect(last.getBoundingClientRect().bottom).toBeGreaterThan(
+        body.getBoundingClientRect().bottom,
+      );
+      last.scrollIntoView({ block: "nearest" });
+      await expect
+        .poll(() => last.getBoundingClientRect().bottom)
+        .toBeLessThanOrEqual(body.getBoundingClientRect().bottom);
+      expect(pair.getBoundingClientRect().top).toBeCloseTo(footer.top, 0);
+    } finally {
+      await page.viewport(innerWidth, innerHeight);
+    }
   });
 
   it("checks one number at a time: every number is disabled while a check is unanswered", async () => {
@@ -4379,7 +4459,7 @@ describe("add a device", () => {
         q(el, "[data-test=open-add-device]")!.click();
         await vi.waitFor(() => expect(d(el, "[data-test=pair-r1]")).not.toBeNull());
         await toSettings(el);
-        await chooseOption(q(el, "[data-test=pair-profile]")!, "dp1");
+        await choosePairProfile(el, "dp1");
         const releases = vi.mocked(api.releasePairingHold).mock.calls.length;
         q(el, "[data-test=pair-submit]")!.click();
         await vi.waitFor(() => expect(q(el, "[data-test=joined-modal]")).not.toBeNull());
@@ -4413,7 +4493,7 @@ describe("add a device", () => {
       });
       const el = await openAdd(api);
       await toSettings(el);
-      await chooseOption(q(el, "[data-test=pair-profile]")!, "dp1");
+      await choosePairProfile(el, "dp1");
       q(el, "[data-test=pair-submit]")!.click();
       await vi.waitFor(() => expect(q(el, "[data-test=joined-modal]")).not.toBeNull());
       if (dismissal === "close") await clickAndAwaitClose(el, "joined-modal", "joined-close");
@@ -4457,7 +4537,7 @@ describe("add a device", () => {
     q(el, "[data-test=open-add-device]")!.click();
     await vi.waitFor(() => expect(qrFor).toHaveBeenCalledOnce());
     await toSettings(el);
-    await chooseOption(q(el, "[data-test=pair-profile]")!, "dp1");
+    await choosePairProfile(el, "dp1");
     q(el, "[data-test=pair-submit]")!.click();
     await vi.waitFor(() => expect(q(el, "[data-test=joined-modal]")).not.toBeNull());
     q(el, "[data-test=add-another-device]")!.click();
@@ -4479,7 +4559,7 @@ describe("add a device", () => {
     const el = await openAdd(stubApi());
     const waiting = q(el, "[data-test=add-device-modal]")!;
     await toSettings(el);
-    await chooseOption(q(el, "[data-test=pair-profile]")!, "dp1");
+    await choosePairProfile(el, "dp1");
     q(el, "[data-test=pair-submit]")!.click();
     await vi.waitFor(() => expect(q(el, "[data-test=joined-modal]")).not.toBeNull());
     const confirmation = q(el, "[data-test=joined-modal]")!;
@@ -4500,7 +4580,7 @@ describe("add a device", () => {
     const api = Object.assign(stubApi(), { liveData: new LiveData() });
     const el = await openAdd(api);
     await toSettings(el);
-    await chooseOption(q(el, "[data-test=pair-profile]")!, "dp1");
+    await choosePairProfile(el, "dp1");
     q(el, "[data-test=pair-submit]")!.click();
     await vi.waitFor(() => expect(q(el, "[data-test=joined-modal]")).not.toBeNull());
     let resolve!: (rows: JoinRequestRow[]) => void;
@@ -4530,7 +4610,7 @@ describe("add a device", () => {
     const api = stubApi();
     const el = await openAdd(api);
     await toSettings(el);
-    await chooseOption(q(el, "[data-test=pair-profile]")!, "dp1");
+    await choosePairProfile(el, "dp1");
     q(el, "[data-test=pair-submit]")!.click();
     await vi.waitFor(() => expect(q(el, "[data-test=joined-modal]")).not.toBeNull());
     let resolve!: (rows: JoinRequestRow[]) => void;
@@ -4556,7 +4636,7 @@ describe("add a device", () => {
     const api = stubApi();
     const el = await openAdd(api);
     await toSettings(el);
-    await chooseOption(q(el, "[data-test=pair-profile]")!, "dp1");
+    await choosePairProfile(el, "dp1");
     vi.mocked(api.releasePairingHold).mockImplementation(async () => {
       vi.mocked(api.joinRequests).mockResolvedValue([]);
     });
@@ -4576,7 +4656,7 @@ describe("add a device", () => {
     const api = stubApi();
     const el = await openAdd(api);
     await toSettings(el);
-    await chooseOption(q(el, "[data-test=pair-profile]")!, "dp1");
+    await choosePairProfile(el, "dp1");
     vi.mocked(api.joinRequests).mockResolvedValue([pending[1]!]);
     q(el, "[data-test=pair-submit]")!.click();
     await vi.waitFor(() => expect(q(el, "[data-test=joined-modal]")).not.toBeNull());
@@ -4597,7 +4677,7 @@ describe("add a device", () => {
     const api = Object.assign(stubApi(), { liveData });
     const el = await openAdd(api);
     await toSettings(el);
-    await chooseOption(q(el, "[data-test=pair-profile]")!, "dp3");
+    await choosePairProfile(el, "dp3");
     await el.updateComplete;
     typeField(el, "[data-test=pair-name]", "Bar 2");
     await el.updateComplete;
@@ -4620,7 +4700,7 @@ describe("add a device", () => {
     const el = await openAdd(api);
     await toSettings(el);
 
-    await chooseOption(q(el, "[data-test=pair-profile]")!, "dp3");
+    await choosePairProfile(el, "dp3");
     await el.updateComplete;
     typeField(el, "[data-test=pair-name]", "Bar 2");
     await el.updateComplete;
@@ -4646,25 +4726,14 @@ describe("add a device", () => {
     await toSettings(el);
 
     const name = q(el, "[data-test=pair-name]") as Field & { name: string; required: boolean };
-    const profile = q(el, "[data-test=pair-profile]") as Field & {
-      name: string;
-      required: boolean;
-      label: string;
-      placeholder: string;
-      options: unknown[];
-    };
-    expect(profile.placeholder).toBe(t("devices.join_pick_profile"));
     expect([name.name, name.required]).toEqual(["name", true]);
     expect(name.getAttribute("label")).toBe(t("devices.name"));
-    expect([profile.name, profile.required, profile.label]).toEqual([
-      "profileId",
-      true,
-      t("devices.device_profile"),
-    ]);
-    expect(profile.options).toEqual([
-      { value: "dp1", label: "Counter till" },
-      { value: "dp2", label: "Waiter handheld" },
-      { value: "dp3", label: "Pass screen" },
+    const group = q(el, "[data-test=pair-profile]")!;
+    const radios = [...group.querySelectorAll("input")];
+    expect(radios.map(({ name, required, value }) => [name, required, value])).toEqual([
+      ["profileId", true, "dp1"],
+      ["profileId", true, "dp2"],
+      ["profileId", true, "dp3"],
     ]);
   });
 
@@ -4674,7 +4743,7 @@ describe("add a device", () => {
     });
     const el = await openAdd(api);
     await toSettings(el);
-    await chooseOption(q(el, "[data-test=pair-profile]")!, "dp1");
+    await choosePairProfile(el, "dp1");
     await el.updateComplete;
 
     q(el, "[data-test=pair-submit]")!.click();
@@ -4697,7 +4766,7 @@ describe("add a device", () => {
     const api = stubApi();
     const el = await openAdd(api);
     await toSettings(el);
-    await chooseOption(q(el, "[data-test=pair-profile]")!, "dp1");
+    await choosePairProfile(el, "dp1");
     typeField(el, "[data-test=pair-name]", "   ");
     await el.updateComplete;
 
@@ -4717,18 +4786,39 @@ describe("add a device", () => {
     expect((q(el, "[data-test=pair-submit]") as Button).disabled).toBe(false);
   });
 
-  it("asks for a profile, and for what a kitchen screen shows, before pairing", async () => {
+  it("shows a missing profile beside the choices and focuses the first without pairing", async () => {
     const api = stubApi();
     const el = await openAdd(api);
     await toSettings(el);
 
     q(el, "[data-test=pair-submit]")!.click();
     await flush(el);
-    expect((q(el, "[data-test=pair-profile]") as Field).error).toBe(t("devices.join_pick_profile"));
-    await chooseOption(q(el, "[data-test=pair-profile]")!, "dp3");
-    await el.updateComplete;
-    expect((q(el, "[data-test=pair-profile]") as Field).error).toBe("");
-    expect(q(el, "[data-test=pair-screen]")).toBeNull();
+    const error = q(el, "[data-test=pair-profile-error]")!;
+    expect(error.textContent?.trim()).toBe(t("devices.join_profile_required"));
+    const first = q(el, 'input[name="profileId"][value="dp1"]')!;
+    await expect.poll(() => el.shadowRoot!.activeElement).toBe(first);
+    expect(error.getBoundingClientRect().bottom).toBeLessThan(first.getBoundingClientRect().top);
+    expect(api.acceptDeviceJoinRequest).not.toHaveBeenCalled();
+
+    await choosePairProfile(el, "dp3");
+    expect(q(el, "[data-test=pair-profile-error]")).toBeNull();
+  });
+
+  it("does not send a profile removed from the live list after it was chosen", async () => {
+    const liveData = new LiveData();
+    const api = Object.assign(stubApi(), { liveData });
+    const el = await openAdd(api);
+    await toSettings(el);
+    await choosePairProfile(el, "dp1");
+
+    vi.mocked(api.listDeviceProfiles).mockResolvedValue(deviceProfiles.slice(1));
+    liveData.invalidate([{ type: "device_profiles", id: "dp1" }]);
+    await vi.waitFor(() => expect(q(el, 'input[name="profileId"][value="dp1"]')).toBeNull());
+
+    q(el, "[data-test=pair-submit]")!.click();
+    await flush(el);
+    expect(api.acceptDeviceJoinRequest).not.toHaveBeenCalled();
+    expect(text(el, "[data-test=pair-profile-error]")).toBe(t("devices.join_profile_required"));
   });
 
   it("puts a request-invalid refusal under the field its params name", async () => {
@@ -4739,13 +4829,13 @@ describe("add a device", () => {
     });
     const el = await openAdd(api);
     await toSettings(el);
-    await chooseOption(q(el, "[data-test=pair-profile]")!, "dp1");
+    await choosePairProfile(el, "dp1");
     await el.updateComplete;
 
     q(el, "[data-test=pair-submit]")!.click();
 
     await vi.waitFor(() =>
-      expect((q(el, "[data-test=pair-profile]") as Field).error).toBe(
+      expect(text(el, "[data-test=pair-profile-error]")).toBe(
         codeMessage("management.request_invalid"),
       ),
     );
@@ -4761,7 +4851,7 @@ describe("add a device", () => {
     });
     const el = await openAdd(api);
     await toSettings(el);
-    await chooseOption(q(el, "[data-test=pair-profile]")!, "dp1");
+    await choosePairProfile(el, "dp1");
     await el.updateComplete;
 
     q(el, "[data-test=pair-submit]")!.click();
@@ -4779,7 +4869,7 @@ describe("add a device", () => {
     });
     const el = await openAdd(api);
     await toSettings(el);
-    await chooseOption(q(el, "[data-test=pair-profile]")!, "dp1");
+    await choosePairProfile(el, "dp1");
     await el.updateComplete;
 
     q(el, "[data-test=pair-submit]")!.click();
@@ -4802,7 +4892,7 @@ describe("add a device", () => {
     });
     const el = await openAdd(api);
     await toSettings(el);
-    await chooseOption(q(el, "[data-test=pair-profile]")!, "dp1");
+    await choosePairProfile(el, "dp1");
     await el.updateComplete;
     q(el, "[data-test=pair-submit]")!.click();
     await flush(el);
@@ -4829,7 +4919,7 @@ describe("add a device", () => {
     });
     const el = await openAdd(api);
     await toSettings(el);
-    await chooseOption(q(el, "[data-test=pair-profile]")!, "dp1");
+    await choosePairProfile(el, "dp1");
     await el.updateComplete;
 
     q(el, "[data-test=pair-submit]")!.click();
@@ -4854,7 +4944,7 @@ describe("add a device", () => {
     });
     const el = await openAdd(api);
     await toSettings(el);
-    await chooseOption(q(el, "[data-test=pair-profile]")!, "dp1");
+    await choosePairProfile(el, "dp1");
     await el.updateComplete;
     q(el, "[data-test=pair-submit]")!.click();
     await flush(el);
@@ -4883,7 +4973,7 @@ describe("add a device", () => {
   async function saveUnanswered(api: DashboardApi): Promise<DevicesScreen> {
     const el = await openAdd(api);
     await toSettings(el);
-    await chooseOption(q(el, "[data-test=pair-profile]")!, "dp1");
+    await choosePairProfile(el, "dp1");
     await el.updateComplete;
     q(el, "[data-test=pair-submit]")!.click();
     await flush(el);
@@ -4958,13 +5048,15 @@ describe("add a device", () => {
       )!.disabled;
     return {
       name: native("pair-name"),
-      profile: native("pair-profile"),
+      profile: [...q(el, "[data-test=pair-profile]")!.querySelectorAll("input")].every(
+        (radio) => radio.disabled,
+      ),
     };
   }
 
   async function toFilledSettings(el: DevicesScreen): Promise<void> {
     await toSettings(el);
-    await chooseOption(q(el, "[data-test=pair-profile]")!, "dp3");
+    await choosePairProfile(el, "dp3");
     await el.updateComplete;
     await flush(el);
   }
@@ -5069,9 +5161,16 @@ describe("add a device", () => {
 
     await clickAndAwaitClose(el, "pair-modal", "pair-cancel");
     await vi.waitFor(() => expect(q(el, "[data-test=pair-modal]")).toBeNull());
+    expect(q(el, "[data-test=add-device-modal]")!.classList.contains("pairing-underlay")).toBe(
+      false,
+    );
     await openPair(el);
 
     expect(q(el, "[data-test=pair-name]")).not.toBeNull();
+    expect(text(el, "[data-test=pair-match]")).toBe(
+      fill("devices.join_match_confirmed", { number: "47" }),
+    );
+    expect(api.checkDeviceJoinNumber).toHaveBeenCalledTimes(1);
     expect(api.joinChallenge).toHaveBeenCalledTimes(1);
     expect(api.denyJoinRequest).not.toHaveBeenCalled();
     expect(api.releasePairingHold).not.toHaveBeenCalled();
@@ -5434,7 +5533,8 @@ describe("add a device", () => {
         createdAt: "2026-09-08T10:04:00.000Z",
       });
       expect((q(el, "[data-test=pair-name]") as Field).value).toBe("Revoked pass");
-      expect((q(el, "[data-test=pair-profile]") as Field).value).toBe("dp3");
+      expect(text(el, "[data-test=pair-returning-hint]")).toBe(t("devices.returning_hint"));
+      expect((q(el, 'input[name="profileId"]:checked') as HTMLInputElement)?.value).toBe("dp3");
       expect(q(el, "[data-test=pair-screen]")).toBeNull();
       vi.mocked(api.acceptDeviceJoinRequest).mockResolvedValue({
         deviceId: "d2",
@@ -5468,16 +5568,14 @@ describe("add a device", () => {
       await toReturnSettings(el);
 
       expect((q(el, "[data-test=pair-name]") as Field).value).toBe("Old cash till");
-      expect((q(el, "[data-test=pair-profile]") as Field).value).toBe("");
+      expect(q(el, 'input[name="profileId"]:checked')).toBeNull();
       q(el, "[data-test=pair-submit]")!.click();
       await flush(el);
-      expect((q(el, "[data-test=pair-profile]") as Field).error).toBe(
-        t("devices.join_pick_profile"),
-      );
+      expect(text(el, "[data-test=pair-profile-error]")).toBe(t("devices.join_profile_required"));
       expect((q(el, "[data-test=pair-submit]") as Button).disabled).toBe(true);
       expect(api.acceptDeviceJoinRequest).not.toHaveBeenCalled();
 
-      await chooseOption(q(el, "[data-test=pair-profile]")!, "dp1");
+      await choosePairProfile(el, "dp1");
       await el.updateComplete;
       expect((q(el, "[data-test=pair-submit]") as Button).disabled).toBe(false);
       q(el, "[data-test=pair-submit]")!.click();
@@ -5496,11 +5594,8 @@ describe("add a device", () => {
       const el = await openAdd(api);
       await toReturnSettings(el);
 
-      const profile = q(el, "[data-test=pair-profile]") as Field & {
-        options: { value: string }[];
-      };
-      expect(profile.options.map((o) => o.value)).toContain("dp3");
-      expect(profile.value).toBe("");
+      expect(q(el, 'input[name="profileId"][value="dp3"]')).not.toBeNull();
+      expect(q(el, 'input[name="profileId"]:checked')).toBeNull();
     });
 
     describe("while its Add dialog is open", () => {
@@ -5649,7 +5744,7 @@ describe("add a device", () => {
 
       expect(api.joinChallenge).not.toHaveBeenCalled();
       expect((q(el, "[data-test=pair-name]") as Field).value).toBe("Revoked pass");
-      expect((q(el, "[data-test=pair-profile]") as Field).value).toBe("dp3");
+      expect((q(el, 'input[name="profileId"]:checked') as HTMLInputElement)?.value).toBe("dp3");
     });
   });
 });
