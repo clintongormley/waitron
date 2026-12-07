@@ -538,7 +538,7 @@ describe("a box that lost its own record", () => {
     expect(english).toContain(escapeHtml("This box has lost its record of which box it is"));
     expect(english).toContain(
       escapeHtml(
-        "It holds a copy of the venue's data but not its own role, so it does not sell or send anything to the tax agency, in case it is the venue's spare. The main box keeps selling.",
+        "It holds a copy of the venue's data but not its own role, so it does not sell or send anything to the tax agency, in case it is the venue's spare. The main box keeps selling. If it restarts while this box is stopped, it may wait to hear from this box. The venue’s data stays on the main box.",
       ),
     );
     expect(english).toContain('<button type="submit">Retry a normal boot</button>');
@@ -548,7 +548,7 @@ describe("a box that lost its own record", () => {
     );
     expect(spanish).toContain(
       escapeHtml(
-        "Guarda una copia de los datos del local, pero no su propio papel, así que no vende ni envía nada a Hacienda, por si es el servidor de reserva del local. El servidor principal sigue vendiendo.",
+        "Guarda una copia de los datos del local, pero no su propio papel, así que no vende ni envía nada a Hacienda, por si es el servidor de reserva del local. El servidor principal sigue vendiendo. Si se reinicia mientras este servidor está detenido, puede quedarse esperando una respuesta. Los datos del local siguen en el servidor principal.",
       ),
     );
     expect(spanish).toContain('<button type="submit">Reintentar un arranque normal</button>');
@@ -836,13 +836,13 @@ describe("curated operator text", () => {
     );
   });
 
-  it("says when Waitron cannot read the database file", () => {
+  it("says when Waitron cannot open the database file", () => {
     const text = OPERATOR_WORDS["provisioning.database_unreachable"]!;
     expect(text["en-GB"].action).toBe(
-      "Waitron could not read the database file on this box’s disk.",
+      "Waitron could not open the database file on this box’s disk.",
     );
     expect(text["es-ES"].action).toBe(
-      "Waitron no ha podido leer el archivo de la base de datos en el disco de este servidor.",
+      "Waitron no ha podido abrir el archivo de la base de datos en el disco de este servidor.",
     );
   });
 

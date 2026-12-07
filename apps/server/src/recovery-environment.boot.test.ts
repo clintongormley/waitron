@@ -60,7 +60,7 @@ it.each([
   expect(f.startServer).not.toHaveBeenCalled();
   const html = await (await surface.request("/")).text();
   expect(html).toContain("deployment.environment_mismatch");
-  expect(html).toContain("<p>The box stopped before opening this venue’s database for sales.</p>");
+  expect(html).toContain("<p>This box did not start selling.</p>");
   expect(html).toContain("secure connection");
   expect(html).not.toContain('action="/recovery-api/environment/start-again"');
   const socket = new TLSSocket(new Socket());

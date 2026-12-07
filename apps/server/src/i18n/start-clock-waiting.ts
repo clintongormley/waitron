@@ -27,6 +27,7 @@ export const START_CLOCK_WAITING_WORDS: Readonly<
       setReasons: Readonly<
         Record<
           | "later"
+          | "refused"
           | "challenge"
           | "stale"
           | "target_invalid"
@@ -60,6 +61,7 @@ export const START_CLOCK_WAITING_WORDS: Readonly<
     setReasons: {
       later:
         "This device's time is earlier than the time this restore chose for the new invoice series.",
+      refused: "The box could not set its clock from this device.",
       challenge: "The box could not compare its time with this device's time.",
       stale: "The box's clock reading is no longer current.",
       target_invalid: "This device's date is outside the range the box accepts.",
@@ -89,6 +91,7 @@ export const START_CLOCK_WAITING_WORDS: Readonly<
     setReasons: {
       later:
         "La hora de este dispositivo es anterior a la hora que eligió esta restauración para la nueva serie de facturas.",
+      refused: "El servidor no ha podido ponerse en hora con este dispositivo.",
       challenge: "El servidor no ha podido comparar su hora con la de este dispositivo.",
       stale: "La lectura del reloj del servidor ya no está actualizada.",
       target_invalid:

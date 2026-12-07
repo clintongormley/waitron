@@ -385,7 +385,7 @@ it("This device sends this device's time to the setter, then confirms the time i
       "/restore-clock/confirm",
     ]);
     expect(box.confirmation()?.boot.bootId).toBe("boot-1");
-    expect(await page.locator("#clock-set-refused").isVisible()).toBe(false);
+    expect(await page.getByRole("status").innerText()).toBe(words.confirmed);
   }));
 
 it("This device keeps nothing when the clock it set still differs (control)", () =>
@@ -399,7 +399,7 @@ it("This device keeps nothing when the clock it set still differs (control)", ()
     await expect.poll(() => requests.filter((path) => path.endsWith("/compare")).length).toBe(1);
     expect(requests).toContain("/restore-clock/confirm");
     expect(await page.locator("#clock-confirmed").isVisible()).toBe(false);
-    expect(await page.locator("#clock-set-refused").isVisible()).toBe(false);
+    expect(await page.getByRole("status").innerText()).toBe("");
     expect(box.confirmation()).toBeNull();
   }));
 
@@ -416,7 +416,8 @@ it("shows the reason the restore's time could not be set when known", async () =
       "The box changed its clock but could not verify the new time.",
       1,
     ],
-    [{ setRefusal: "refused" }, "Request unsuccessful, please try again.", 1],
+    [{ setRefusal: "refused" }, "The box could not set its clock from this device.", 1],
+    [{ setRefusal: "other" }, "Request unsuccessful, please try again.", 1],
   ] as const) {
     await withPage("en-GB", async (page) => {
       const box = await open(page, DAY_MS, options);
@@ -436,8 +437,8 @@ it("on the box's own screen says its time does not count", () =>
     const es = START_CLOCK_WAITING_WORDS["es-ES"];
     await page.getByLabel(es.keyLabel).fill(KEY);
     await page.getByRole("button", { name: es.keyContinue }).click();
-    await expect.poll(() => page.locator("#clock-same_machine").isVisible()).toBe(true);
-    const refusal = await page.locator("#clock-same_machine").innerText();
+    await expect.poll(() => page.locator("#clock-set-same_machine").isVisible()).toBe(true);
+    const refusal = await page.locator("#clock-set-same_machine").innerText();
     expect(refusal).toBe(es.onBox);
     expect(refusal).toMatch(/^[^.]+\.$/u);
     expect(await page.locator("#clock-device").innerText()).toBe("");

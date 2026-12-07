@@ -214,12 +214,12 @@ export const OPERATOR_WORDS: Readonly<Partial<Record<RecoveryCode, OperatorWords
     // The engine could not open the file (`boot-failure.ts`, SQLITE_CANTOPEN).
     "en-GB": {
       title: "Waitron could not open the box's database.",
-      action: "Waitron could not read the database file on this box’s disk.",
+      action: "Waitron could not open the database file on this box’s disk.",
     },
     "es-ES": {
       title: "Waitron no ha podido abrir la base de datos del servidor.",
       action:
-        "Waitron no ha podido leer el archivo de la base de datos en el disco de este servidor.",
+        "Waitron no ha podido abrir el archivo de la base de datos en el disco de este servidor.",
     },
   },
   "restore.manifest_invalid": {
@@ -284,12 +284,12 @@ export const OPERATOR_WORDS: Readonly<Partial<Record<RecoveryCode, OperatorWords
     "en-GB": {
       title:
         "This box and its database do not belong to the same system: one is set up for real sales, the other for testing.",
-      action: "The box stopped before opening this venue’s database for sales.",
+      action: "This box did not start selling.",
     },
     "es-ES": {
       title:
         "Este servidor y su base de datos no pertenecen al mismo sistema: uno está configurado para ventas reales y el otro para pruebas.",
-      action: "El servidor se detuvo antes de abrir la base de datos de este local para vender.",
+      action: "Este servidor no ha empezado a vender.",
     },
   },
   "sif.producer_unset": {
@@ -342,12 +342,12 @@ export const OPERATOR_WORDS: Readonly<Partial<Record<RecoveryCode, OperatorWords
     "en-GB": {
       title: "This box has lost its record of which box it is",
       action:
-        "It holds a copy of the venue's data but not its own role, so it does not sell or send anything to the tax agency, in case it is the venue's spare. The main box keeps selling.",
+        "It holds a copy of the venue's data but not its own role, so it does not sell or send anything to the tax agency, in case it is the venue's spare. The main box keeps selling. If it restarts while this box is stopped, it may wait to hear from this box. The venue’s data stays on the main box.",
     },
     "es-ES": {
       title: "Este servidor ha perdido el registro de qué servidor es",
       action:
-        "Guarda una copia de los datos del local, pero no su propio papel, así que no vende ni envía nada a Hacienda, por si es el servidor de reserva del local. El servidor principal sigue vendiendo.",
+        "Guarda una copia de los datos del local, pero no su propio papel, así que no vende ni envía nada a Hacienda, por si es el servidor de reserva del local. El servidor principal sigue vendiendo. Si se reinicia mientras este servidor está detenido, puede quedarse esperando una respuesta. Los datos del local siguen en el servidor principal.",
     },
   },
   "node.emergency_copy_unactivated": {

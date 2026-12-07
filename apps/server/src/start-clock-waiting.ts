@@ -221,7 +221,7 @@ function renderWaitingPage(
 ${escapeHtml(words.serverTime)} <strong id="clock-server"></strong></p>
 <p><button type="button" id="clock-confirm">${escapeHtml(words.confirm)}</button>
 <button type="button" id="clock-this-device">${escapeHtml(words.thisDevice)}</button></p>
-<div role="status">${say("clock-confirmed", words.confirmed)}${say("clock-same_machine", words.onBox)}${say("clock-set-refused", words.setRefused)}${setReasons}</div>
+<div role="status">${say("clock-confirmed", words.confirmed)}${say("clock-set-same_machine", words.onBox)}${say("clock-set-unknown", words.setRefused)}${setReasons}</div>
 </div>
 <script>
 (() => {
@@ -277,7 +277,7 @@ ${escapeHtml(words.serverTime)} <strong id="clock-server"></strong></p>
     const answer = await timed("compare");
     if (answer === null) return;
     $("clock-step").hidden = false;
-    if (answer.result === "same_machine") show("clock-same_machine");
+    if (answer.result === "same_machine") show("clock-set-same_machine");
     if (answer.deviceMs === undefined) return;
     $("clock-device").textContent = when(answer.deviceMs);
     $("clock-server").textContent = when(answer.serverMs);
@@ -299,10 +299,9 @@ ${escapeHtml(words.serverTime)} <strong id="clock-server"></strong></p>
     const answer = await timed("set");
     if (answer?.status === "set") return confirm();
     if (answer === null) show(null);
-    else if (answer.reason === "same_machine") show("clock-same_machine");
     else {
       const refusal = $("clock-set-" + answer.reason);
-      show(refusal?.id ?? "clock-set-refused");
+      show(refusal?.id ?? "clock-set-unknown");
     }
     await compare();
   }));
