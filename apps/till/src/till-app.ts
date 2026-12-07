@@ -4,7 +4,7 @@ import {
   noticesWithTablePrint,
 } from "./state/table-print-status.js";
 import type { TableWarningSnooze } from "./widgets/step-chip.js";
-import type { PayNotice, PaymentSlipAction } from "./widgets/pay-equipment.js";
+import type { PayEquipmentPick, PayNotice, PaymentSlipAction } from "./widgets/pay-equipment.js";
 import type { UnreadDiningChoice } from "./widgets/dining-choice.js";
 import { TillLiveConnection, TILL_LIVE_TYPES } from "./api/live-connection.js";
 import { standsAsFullInvoice } from "./screens/ticket-delivery.js";
@@ -94,7 +94,6 @@ import {
   wireDraftPlacement,
 } from "./state/table-draft-placement.js";
 import { activeReaderOf, readyPayReader, type FixedReader } from "./state/pay-equipment.js";
-import type { PayEquipmentPick } from "./widgets/pay-equipment.js";
 import { TillDeviceEquipment } from "./screens/till-device-equipment.js";
 import { LeaveController, type WtDialog, type DraftScope, type LeaveReason } from "@waitron/ui";
 import type { BillRow, TransactionOpen } from "./api/find-bill-types.js";
@@ -374,8 +373,7 @@ import {
   isPaymentInFlight,
   isTakePaymentRefusal,
   moneyPlus,
-  itemsPayLines,
-  payLines,
+  payWindowRows,
   paymentAsk,
   paymentNotRecorded,
   refundSubmissionFor,
@@ -12593,17 +12591,15 @@ export class TillApp extends LitElement {
 
   #payLinesOnScreen(refunding = false): PayLine[] {
     const bill = this.partyBills.find(({ workingOrderId }) => workingOrderId === this.activeTabId);
-    const linesFor = refunding ? payLines : itemsPayLines;
-    return linesFor(this.tabLines, (line) => line.name ?? "", bill?.setMenus);
+    return payWindowRows(refunding, this.tabLines, bill?.setMenus);
   }
 
   #counterPayLines(refunding = false): PayLine[] {
     const lines = this.counterLines;
     const bill = this.#counterSetMenuBill;
-    const linesFor = refunding ? payLines : itemsPayLines;
-    return linesFor(
+    return payWindowRows(
+      refunding,
       lines?.lines ?? [],
-      (line) => line.name ?? "",
       bill !== undefined && bill.id === lines?.orderId ? bill.setMenus : undefined,
     );
   }

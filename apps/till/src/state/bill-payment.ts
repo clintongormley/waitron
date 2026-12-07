@@ -448,6 +448,14 @@ export function itemsPayLines(
     });
 }
 
+export function payWindowRows(
+  refunding: boolean,
+  lines: readonly TabLine[],
+  setMenus: BillSetMenuState | undefined,
+): PayLine[] {
+  return (refunding ? payLines : itemsPayLines)(lines, (line) => line.name ?? "", setMenus);
+}
+
 /** Refusals about the money already on a bill: after one, the party's bills and the shown bill's
  * payments are read again, so the screen shows what the bill now holds. */
 const BILL_MONEY_REFUSALS = new Set([

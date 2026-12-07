@@ -1,7 +1,7 @@
 import { expect, it } from "vitest";
 import type { BillSetMenuState } from "@waitron/shared";
 import type { TabLine } from "../api/kitchen-api.js";
-import { itemsPayLines, payLines } from "./bill-payment.js";
+import { itemsPayLines, payLines, payWindowRows } from "./bill-payment.js";
 import { payPortionGroups } from "./items-paid.js";
 
 const row = (over: Partial<TabLine> & Pick<TabLine, "lineNo">): TabLine => ({
@@ -206,5 +206,26 @@ it("a comped dish that is not in a set menu is still listed", () => {
       unitTotal: null,
     },
     { lineNo: 4, lineId: "wine", name: "Wine", quantity: "1", total: "0.00", unitTotal: null },
+  ]);
+});
+
+it("the pay window lists set menus when refunding and their covered dishes when paying for items", () => {
+  const lines = [
+    ...menus,
+    row({ lineNo: 3, id: "soup", name: "Soup" }),
+    row({ lineNo: 4, id: "water", unitPriceGross: "2.00" }),
+  ];
+  const setMenus = state(placed("soup", "daily-1", 0));
+  const shown = (refunding: boolean) =>
+    payWindowRows(refunding, lines, setMenus).map(({ lineId, name }) => [lineId, name]);
+
+  expect(shown(true)).toEqual([
+    ["daily-1", "Daily menu"],
+    ["special-1", "Special menu"],
+    ["water", ""],
+  ]);
+  expect(shown(false)).toEqual([
+    ["soup", "Soup"],
+    ["water", ""],
   ]);
 });
