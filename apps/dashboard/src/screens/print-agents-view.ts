@@ -24,12 +24,16 @@ export const printAgentsStyles = css`
     margin-block-end: var(--wt-space-3);
   }
   .print-agents-intro p {
+    display: flex;
+    align-items: flex-end;
+    gap: var(--wt-space-2);
     margin: 0;
     line-height: var(--wt-space-5);
   }
-  .print-agents-intro-label {
-    position: relative;
-    display: inline-block;
+  .print-agents-intro wt-help-tooltip[data-help-on] {
+    position: static;
+    margin: 0;
+    flex: none;
   }
   #agents-table::part(agent-bluetooth-reason) {
     display: block;
@@ -56,14 +60,13 @@ export const printAgentsStyles = css`
 export function printAgentsIntro(): TemplateResult {
   return html`<div class="print-agents-intro">
     <p>
-      <span class="print-agents-intro-label"
-        >${t("printers.agents_intro")}<wt-help-tooltip
-          mode="help-mode"
-          aria-label=${fill("help.badge_label", { part: t("printers.agents_title") })}
-          guide-href=${guideHref("printers.print-agents")}
-          guide-label=${t("help.guide_link")}
-          >${t("printers.agents_help")}</wt-help-tooltip
-        ></span
+      <span class="print-agents-intro-label">${t("printers.agents_intro")}</span>
+      <wt-help-tooltip
+        mode="help-mode"
+        aria-label=${fill("help.badge_label", { part: t("printers.agents_title") })}
+        guide-href=${guideHref("printers.print-agents")}
+        guide-label=${t("help.guide_link")}
+        >${t("printers.agents_help")}</wt-help-tooltip
       >
     </p>
   </div>`;

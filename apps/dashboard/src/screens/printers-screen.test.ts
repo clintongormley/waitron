@@ -2124,12 +2124,44 @@ describe("printers-screen", () => {
     await help.updateComplete;
     await userEvent.click(help.shadowRoot!.querySelector("button")!);
     await expect.poll(() => help.shadowRoot!.querySelector(":popover-open")).not.toBeNull();
-    expect(help.textContent).toContain("The main box and any spare box already have one.");
+    expect(help.textContent).toContain(
+      "The main box and any spare box already have one, so most venues never add one.",
+    );
     expect(help.textContent).toContain("Any agent can reach a network receipt printer.");
     expect(help.shadowRoot!.querySelector("[part=guide]")?.getAttribute("href")).toBe(
       "/help/en/printers#print-agents",
     );
   });
+
+  it.each([
+    { width: 390, locale: "es-ES" },
+    { width: 1280, locale: "en-GB" },
+  ])(
+    "keeps the Print agents introduction visible with Help at $width px",
+    async ({ width, locale }) => {
+      const { innerWidth, innerHeight } = window;
+      await page.viewport(width, 844);
+      onTestFinished(() => page.viewport(innerWidth, innerHeight));
+      setLocale(locale);
+      setHelpMode(true);
+      onTestFinished(() => setHelpMode(false));
+      const { el } = await mountWidget<PrintersScreen>("dashboard-printers-screen", {
+        api: stubApi(),
+      });
+      el.style.marginInline = "var(--wt-space-4)";
+      await flush(el);
+      await selectTab(el, "agents");
+      const intro = q(el, ".print-agents-intro")!;
+      const label = intro.querySelector(".print-agents-intro-label")!.getBoundingClientRect();
+      const help = intro.querySelector("wt-help-tooltip")!;
+      await help.updateComplete;
+      const trigger = help.shadowRoot!.querySelector("button")!;
+      expect.soft(trigger.getBoundingClientRect().left).toBeGreaterThan(label.right);
+      await userEvent.click(trigger);
+      const popup = help.shadowRoot!.querySelector(":popover-open")!;
+      expect(popup.getBoundingClientRect().top).toBeGreaterThan(label.bottom);
+    },
+  );
 
   it("distinguishes agent and printer check-in labels", async () => {
     setLocale("en-GB");

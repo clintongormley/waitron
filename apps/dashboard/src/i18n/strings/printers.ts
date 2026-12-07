@@ -4,7 +4,7 @@ export const catalanPrinters = {
   "printers.add_agent": "Afegeix un agent",
   "printers.agents_intro": "Els agents d’impressió connecten Waitron amb les teves impressores.",
   "printers.agents_help":
-    "Un agent d’impressió envia treballs d’impressió. El servidor principal i el de reserva ja en tenen un. Afegeix-ne un si connectes una impressora a un altre ordinador o tauleta. Les impressores USB i Bluetooth fan servir l’agent del seu dispositiu. Qualsevol agent pot fer servir una impressora de tiquets en xarxa. Una impressora d’oficina fa servir l’agent que vas triar.",
+    "Un agent d’impressió envia treballs d’impressió de Waitron a les teves impressores. El servidor principal i el de reserva ja en tenen un, així que la majoria de locals no n’afegeixen mai cap. Afegeix-ne un només si connectes una impressora a un altre ordinador o tauleta. Una impressora USB o Bluetooth fa servir l’agent de l’ordinador o la tauleta a què està connectada. Qualsevol agent pot fer servir una impressora de tiquets en xarxa. Una impressora d’oficina fa servir l’agent que vas triar en afegir-la.",
   "printers.agent_runs_on": "S’executa a",
   "printers.agent_this_box": "Aquest servidor",
   "printers.agent_spare_box": "El servidor de reserva",
@@ -519,7 +519,7 @@ export const valencianPrinters = {
   "printers.add_agent": "Afig un agent",
   "printers.agents_intro": "Els agents d’impressió connecten Waitron amb les teues impressores.",
   "printers.agents_help":
-    "Un agent d’impressió envia treballs d’impressió. El servidor principal i el de reserva ja en tenen un. Afig-ne un si connectes una impressora a un altre ordinador o tauleta. Les impressores USB i Bluetooth utilitzen l’agent del seu dispositiu. Qualsevol agent pot utilitzar una impressora de tiquets en xarxa. Una impressora d’oficina utilitza l’agent que vas triar.",
+    "Un agent d’impressió envia treballs d’impressió de Waitron a les teues impressores. El servidor principal i el de reserva ja en tenen un, així que la majoria de locals no n’afigen mai cap. Afig-ne un només si connectes una impressora a un altre ordinador o tauleta. Una impressora USB o Bluetooth utilitza l’agent de l’ordinador o la tauleta a què està connectada. Qualsevol agent pot utilitzar una impressora de tiquets en xarxa. Una impressora d’oficina utilitza l’agent que vas triar en afegir-la.",
   "printers.agent_this_box": "Este servidor",
   "printers.bluetooth_unavailable.dbus_unreachable":
     "L’agent no ha pogut accedir al servici del sistema que usa el Bluetooth.",

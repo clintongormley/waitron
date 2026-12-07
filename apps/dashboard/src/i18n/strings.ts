@@ -1210,7 +1210,7 @@ export const en = {
   "printers.add_agent": "Add an agent",
   "printers.agents_intro": "Print agents connect Waitron to your printers.",
   "printers.agents_help":
-    "A print agent sends print jobs. The main box and any spare box already have one. Add one for a printer connected to another computer or tablet. USB and Bluetooth printers use their device’s agent. Any agent can reach a network receipt printer. An office printer uses the agent you chose.",
+    "A print agent sends print jobs from Waitron to your printers. The main box and any spare box already have one, so most venues never add one. Add one only if a printer is connected to another computer or tablet. A USB or Bluetooth printer uses the agent on the computer or tablet it connects to. Any agent can reach a network receipt printer. An office printer uses the agent you picked when you added it.",
   "printers.agent_runs_on": "Runs on",
   "printers.agent_this_box": "This box",
   "printers.agent_spare_box": "The spare box",
@@ -6558,7 +6558,7 @@ export const es: Record<StringKey, string> = {
   "printers.add_agent": "Añadir un agente",
   "printers.agents_intro": "Los agentes de impresión conectan Waitron con tus impresoras.",
   "printers.agents_help":
-    "Un agente de impresión envía trabajos de impresión. El servidor principal y el de reserva ya tienen uno. Añade uno si conectas una impresora a otro ordenador o tableta. Las impresoras USB y Bluetooth usan el agente de su dispositivo. Cualquier agente puede usar una impresora de tickets en red. Una impresora de oficina usa el agente que elegiste.",
+    "Un agente de impresión lleva los trabajos de impresión de Waitron a tus impresoras. El servidor principal y el de reserva ya tienen uno, así que la mayoría de los locales nunca añaden ninguno. Añade uno solo si conectas una impresora a otro ordenador o tableta. Una impresora USB o Bluetooth usa el agente del ordenador o la tableta a la que está conectada. Cualquier agente puede usar una impresora de tickets en red. Una impresora de oficina usa el agente que elegiste al añadirla.",
   "printers.agent_runs_on": "Se ejecuta en",
   "printers.agent_this_box": "Este servidor",
   "printers.agent_spare_box": "El servidor de reserva",
