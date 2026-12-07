@@ -463,7 +463,7 @@ export class OpeningHoursMonthView extends LitElement {
           Array.from({ length: 12 }, (_, index) =>
             formatMonthTitle(
               `${String(year).padStart(4, "0")}-${String(index + 1).padStart(2, "0")}`,
-              formatLocale(language),
+              language,
             ),
           ),
         ),
