@@ -548,7 +548,7 @@ describe("names holding replacement patterns", () => {
     el.failures = [{ sectionId: "root-dinner", reason: "Try again." }];
     await el.updateComplete;
     const alert = button(el, "placement-error")!.textContent!;
-    expect(alert).toContain("Croquette $& is saved, but it could not be added to these places.");
+    expect(alert).toContain("Croquette $& is saved, but it could not be added to these places:");
     expect(alert).toContain("Top level of Dinner $& Menu: Try again.");
   });
 
