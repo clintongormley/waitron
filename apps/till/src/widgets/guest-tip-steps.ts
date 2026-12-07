@@ -4,17 +4,7 @@ import { formatMoney, formatPercent } from "@waitron/shared";
 import "@waitron/ui/src/components/wt-button.js";
 import "@waitron/ui/src/components/wt-choice-tile.js";
 import { fill } from "../i18n/t.js";
-import {
-  guestTipDone,
-  guestTipOptions,
-  type GuestTipOption,
-  type GuestTipPercent,
-} from "../state/guest-tip.js";
-
-export interface GuestTipChosen {
-  percent: GuestTipPercent;
-  amount: string;
-}
+import { guestTipOptions, type GuestTipOption, type GuestTipPercent } from "../state/guest-tip.js";
 
 export const guestTipStyles = css`
   .tips {
@@ -58,18 +48,18 @@ export function guestTipChoices(
   return html`<div class="tips" lang=${language}>${guestTipOptions(total).map(tile)}</div>`;
 }
 
+/** `tip` is the tip Done hands over, null while there is none, which keeps Done off. */
 export function guestTipFoot(
   labels: GuestBillLabels,
-  total: string | null,
-  chosen: GuestTipPercent | null,
-  done: () => void,
+  tip: string | null,
+  done: (tip: string) => void,
   back: () => void,
 ): TemplateResult {
   return html`<wt-button
       variant="primary"
       data-guest-tip-done
-      ?disabled=${!guestTipDone(total, chosen)}
-      @click=${done}
+      ?disabled=${tip === null}
+      @click=${tip === null ? nothing : () => done(tip)}
       >${labels.tipDone}</wt-button
     >
     <wt-button variant="secondary" data-guest-tip-back @click=${back}

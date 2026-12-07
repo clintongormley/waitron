@@ -24,13 +24,12 @@ import "@waitron/ui/src/components/wt-full-screen-panel.js";
 import "@waitron/ui/src/components/wt-placeholder.js";
 import { fill, t } from "../i18n/t.js";
 import { guestLanguage, type GuestBillDiscount, type GuestBillView } from "../state/guest-bill.js";
-import { guestTipAmount, type GuestTipPercent } from "../state/guest-tip.js";
+import { chosenGuestTip, type GuestTipPercent } from "../state/guest-tip.js";
 import {
   guestTipChoices,
   guestTipFoot,
   guestTipHeading,
   guestTipStyles,
-  type GuestTipChosen,
 } from "./guest-tip-steps.js";
 
 @customElement("till-guest-bill")
@@ -161,14 +160,9 @@ export class TillGuestBill extends LitElement {
     this.dispatchEvent(new CustomEvent("guest-bill-done", { bubbles: true, composed: true }));
   }
 
-  #tipDone(): void {
-    // Done is disabled until a percentage of a known total is chosen.
-    const detail: GuestTipChosen = {
-      percent: this.tip!,
-      amount: guestTipAmount(this.view.total, this.tip)!,
-    };
+  #tipDone(amount: string): void {
     this.dispatchEvent(
-      new CustomEvent("guest-tip-done", { detail, bubbles: true, composed: true }),
+      new CustomEvent("guest-bill-tip-done", { detail: { amount }, bubbles: true, composed: true }),
     );
   }
 
@@ -176,9 +170,8 @@ export class TillGuestBill extends LitElement {
     if (this.tipStep)
       return guestTipFoot(
         labels,
-        this.view.total,
-        this.tip,
-        () => this.#tipDone(),
+        chosenGuestTip(this.view.total, this.tip),
+        (amount) => this.#tipDone(amount),
         () => this.#step(false),
       );
     if (!this.tipOffered)

@@ -24,8 +24,11 @@ export function guestTipOptions(total: string | null): GuestTipOption[] {
   return GUEST_TIP_PERCENTS.map((percent) => ({ percent, amount: guestTipAmount(total, percent) }));
 }
 
-/** Done hands the tip over only once there is one to hand over: a tip of €0.00 is none. */
-export function guestTipDone(total: string | null, percent: GuestTipPercent | null): boolean {
+/** The tip Done hands over, null until there is one to hand over: a tip of €0.00 is none. */
+export function chosenGuestTip(
+  total: string | null,
+  percent: GuestTipPercent | null,
+): string | null {
   const amount = guestTipAmount(total, percent);
-  return amount !== null && !isZeroDecimal(decimal(amount));
+  return amount === null || isZeroDecimal(decimal(amount)) ? null : amount;
 }

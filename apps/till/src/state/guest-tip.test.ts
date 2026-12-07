@@ -1,5 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { GUEST_TIP_PERCENTS, guestTipAmount, guestTipDone, guestTipOptions } from "./guest-tip.js";
+import {
+  GUEST_TIP_PERCENTS,
+  chosenGuestTip,
+  guestTipAmount,
+  guestTipOptions,
+} from "./guest-tip.js";
 
 describe("the guest's tip choices", () => {
   it("offers 5, 10 and 15% of a €73.20 bill as €3.66, €7.32 and €10.98", () => {
@@ -22,8 +27,8 @@ describe("the guest's tip choices", () => {
 
   it("keeps Done off when the chosen percentage comes to €0.00", () => {
     expect(guestTipAmount("0.09", 5)).toBe("0.00");
-    expect(guestTipDone("0.09", 5)).toBe(false);
-    expect(guestTipDone("0.09", 10)).toBe(true);
+    expect(chosenGuestTip("0.09", 5)).toBeNull();
+    expect(chosenGuestTip("0.09", 10)).toBe("0.01");
   });
 
   it("shows no amounts and keeps Done off while the total is unknown", () => {
@@ -33,12 +38,12 @@ describe("the guest's tip choices", () => {
       { percent: 15, amount: null },
     ]);
     expect(guestTipAmount(null, 10)).toBeNull();
-    expect(guestTipDone(null, 10)).toBe(false);
+    expect(chosenGuestTip(null, 10)).toBeNull();
   });
 
   it("allows Done only once a percentage is chosen and the total is known", () => {
-    expect(guestTipDone("73.20", null)).toBe(false);
-    expect(guestTipDone("73.20", 10)).toBe(true);
+    expect(chosenGuestTip("73.20", null)).toBeNull();
+    expect(chosenGuestTip("73.20", 10)).toBe("7.32");
     expect(guestTipAmount("73.20", null)).toBeNull();
   });
 

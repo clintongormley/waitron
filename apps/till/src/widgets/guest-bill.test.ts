@@ -406,7 +406,7 @@ describe("till-guest-bill's tip", () => {
   function heard(el: TillGuestBill) {
     const tips: unknown[] = [];
     const handBacks: unknown[] = [];
-    el.addEventListener("guest-tip-done", (event) =>
+    el.addEventListener("guest-bill-tip-done", (event) =>
       tips.push((event as CustomEvent<unknown>).detail),
     );
     el.addEventListener("guest-bill-done", (event) =>
@@ -448,7 +448,7 @@ describe("till-guest-bill's tip", () => {
     ]);
   });
 
-  it("turns Done on at 10%, and Done hands back the percentage and its amount once", async () => {
+  it("turns Done on at 10%, and Done hands back its amount once", async () => {
     const el = await mount(view(), true);
     const { tips, handBacks } = heard(el);
     await press(el, "[data-guest-leave-tip]");
@@ -456,7 +456,7 @@ describe("till-guest-bill's tip", () => {
     expect(tiles(el).map(({ pressed }) => pressed)).toEqual(["false", "true", "false"]);
     expect(foot(el)[0]!.disabled).toBe(false);
     await press(el, "[data-guest-tip-done]");
-    expect(tips).toEqual([{ percent: 10, amount: "3.92" }]);
+    expect(tips).toEqual([{ amount: "3.92" }]);
     expect(handBacks).toEqual([]);
   });
 

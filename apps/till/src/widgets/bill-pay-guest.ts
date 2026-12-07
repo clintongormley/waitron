@@ -1,7 +1,6 @@
 import { html, type TemplateResult } from "lit";
 import { guestBillLabelsFor } from "@waitron/country-packs";
 import { guestLanguage, type GuestBillView } from "../state/guest-bill.js";
-import type { GuestTipChosen } from "./guest-tip-steps.js";
 import "./guest-bill.js";
 
 /** What Pay keeps of the guest's bill while it shows: the language picked and whether the tip's
@@ -39,7 +38,7 @@ export function guestBillPanel(
       event.stopPropagation();
       done(null);
     }}
-    @guest-tip-done=${(event: CustomEvent<GuestTipChosen>) => {
+    @guest-bill-tip-done=${(event: CustomEvent<{ amount: string }>) => {
       event.stopPropagation();
       done(event.detail.amount);
     }}
