@@ -4202,16 +4202,18 @@ describe("main push package gates", () => {
 });
 
 describe("the WebKit start-up job", () => {
-  it("runs on GitHub for either selected app and skips when neither is selected", () => {
+  it("runs on GitHub when the dashboard, till or ui-core is selected and skips when none is", () => {
     const { body } = job("test-webkit-startup");
-    for (const [code, dashboard, till, enabled] of [
-      ["true", "true", "false", true],
-      ["true", "false", "true", true],
-      ["true", "false", "false", false],
-      ["false", "true", "true", false],
+    for (const [code, dashboard, till, uiCore, enabled] of [
+      ["true", "true", "false", "false", true],
+      ["true", "false", "true", "false", true],
+      ["true", "false", "false", "true", true],
+      ["true", "false", "false", "false", false],
+      ["false", "true", "true", "false", false],
+      ["false", "false", "false", "true", false],
     ]) {
       const context = routingContext();
-      Object.assign(context.needs.changes.outputs, { code, dashboard, till });
+      Object.assign(context.needs.changes.outputs, { code, dashboard, till, ui_core: uiCore });
       expect(runsAtGitHub(body, context)).toBe(enabled);
     }
     expect(body).toContain("    runs-on: ubuntu-latest");
@@ -4364,24 +4366,6 @@ describe("the WebKit start-up job", () => {
     expect(suite?.command.trim()).toBe(
       "node scripts/run-with-deadline.mjs 120 --diagnostics -- pnpm --fail-if-no-match --filter @waitron/dashboard exec vitest run src/widgets/color-field.test.ts --project webkit --reporter=verbose",
     );
-  });
-
-  it("runs on GitHub when only ui-core is selected", () => {
-    const { body } = job("test-webkit-startup");
-    for (const [code, uiCore, enabled] of [
-      ["true", "true", true],
-      ["true", "false", false],
-      ["false", "true", false],
-    ]) {
-      const context = routingContext();
-      Object.assign(context.needs.changes.outputs, {
-        code,
-        dashboard: "false",
-        till: "false",
-        ui_core: uiCore,
-      });
-      expect(runsAtGitHub(body, context)).toBe(enabled);
-    }
   });
 
   it("blocks CI if the held form actions row's WebKit run fails", () => {
