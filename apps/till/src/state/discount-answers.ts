@@ -288,29 +288,6 @@ export function buttonWords(state: DiscountState, preview: AdjustmentPreview | n
 }
 
 /**
- * Whether a one-tap choice applies on the preview's return: only when the preview adds no fact
- * and the bill would still owe something. `received` is what the bill has already taken; unknown,
- * it never applies at once.
- */
-export function appliesAtOnce(
-  choice: AdjustmentChoice,
-  preview: AdjustmentPreview,
-  received: string | null | undefined,
-): boolean {
-  if (received === null || received === undefined || preview.replaces !== undefined) return false;
-  const reduction = decimal(preview.reduction);
-  if (choice.amount !== undefined && compareDecimal(decimal(choice.amount), reduction) !== 0)
-    return false;
-  const { before, after } = preview.billTotal;
-  if (compareDecimal(subtractDecimal(decimal(before), decimal(after)), reduction) !== 0)
-    return false;
-  return (
-    compareDecimal(decimal(after), decimal("0")) > 0 &&
-    compareDecimal(decimal(after), decimal(received)) > 0
-  );
-}
-
-/**
  * The muted lines above the button: the box's facts, and the bill's before and after when the
  * bill would reach zero or be fully paid. A plain "takes off" adds nothing to the button's amount.
  * `received` is what the bill has already taken; unknown, only a zero total counts as paid.
@@ -338,6 +315,21 @@ export function factLines(
           .replace("{after}", () => money(after))
       : null;
   return [facts.replaces, facts.nearest, bill].filter((line): line is string => line !== null);
+}
+
+/**
+ * Whether a one-tap choice applies on the preview's return: only when the preview adds no fact,
+ * so the bill would still owe more than it has taken. `received` is what the bill has already
+ * taken; unknown, it never applies at once.
+ */
+export function appliesAtOnce(
+  choice: AdjustmentChoice,
+  preview: AdjustmentPreview,
+  received: string | null | undefined,
+): boolean {
+  return (
+    received !== null && received !== undefined && factLines(choice, preview, received).length === 0
+  );
 }
 
 /** The step a refusal is shown on, and its words. */
