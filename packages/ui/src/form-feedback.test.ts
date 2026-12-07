@@ -1,4 +1,4 @@
-import { LitElement, html, nothing, type PropertyValues } from "lit";
+import { LitElement, html, nothing, render, type PropertyValues } from "lit";
 import { property } from "lit/decorators.js";
 import { afterEach, expect, it } from "vitest";
 import * as ui from "./index.js";
@@ -98,6 +98,14 @@ it("joins nonempty message parts in the caller's order", () => {
   expect(ui.bottomMessage(null, "", "Request refused.", "Correct the fields.", "")).toBe(
     "Request refused. Correct the fields.",
   );
+});
+
+it("joins the non-empty messages a space apart, keeping a template's link", () => {
+  expect(ui.bottomMessage("One.", "", null, undefined, "Two.")).toBe("One. Two.");
+  const drawn = document.createElement("div");
+  render(ui.bottomMessage("One.", html`<a href="https://box.example">Two</a>.`), drawn);
+  expect(drawn.textContent).toBe("One. Two.");
+  expect(drawn.querySelector("a")?.getAttribute("href")).toBe("https://box.example");
 });
 
 it("keeps unshown refusals in order and adds one correction for marked fields", async () => {

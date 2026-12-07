@@ -28,7 +28,7 @@ import {
   pageTitleStyles,
   focusFirstInvalid,
   formMessage,
-  joinMessages,
+  bottomMessage,
   submitOnEnter,
   formMessageStyles,
   TickingClock,
@@ -1246,7 +1246,7 @@ export class SetupHandoverScreen extends LitElement {
       // A refusal of the passkey path's sign-in leaves the take's explanation in place.
       if (this.usePasskey && PROOF_REFUSALS.has(String((cause as { code: unknown }).code))) {
         if (this.heldCopy === undefined) {
-          this.actionError = joinMessages(
+          this.actionError = bottomMessage(
             this.actionError,
             t("handover.emergency.held_passkey_refused"),
           );
@@ -1740,7 +1740,7 @@ export class SetupHandoverScreen extends LitElement {
       ${this.#controlledLink()} ${preview && this.signInOpen ? this.#signInFields(true) : nothing}
       ${this.backupOpen ? this.#backupFields() : nothing}
       ${formMessage(
-        joinMessages(
+        bottomMessage(
           this.actionError,
           this.backupOpen
             ? invalidFieldsMessage(
@@ -1943,7 +1943,7 @@ export class SetupHandoverScreen extends LitElement {
           }}
         ></wt-textarea>
       </section>
-      ${formMessage(joinMessages(this.actionError, invalidFieldsMessage(Number(this.reason.length > 500))))}
+      ${formMessage(bottomMessage(this.actionError, invalidFieldsMessage(Number(this.reason.length > 500))))}
       <div class="choices">
         <wt-button
           data-test="emergency-declare"

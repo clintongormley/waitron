@@ -1,9 +1,10 @@
 import { afterEach, expect, onTestFinished, test, vi } from "vitest";
 import { userEvent } from "vitest/browser";
-import { html, render } from "lit";
+import { html } from "lit";
 import { cleanup, host, mount, nextFrame } from "../test-helpers.js";
 import "./wt-button.js";
-import { joinMessages, type WtFormActions } from "./wt-form-actions.js";
+import type { WtFormActions } from "./wt-form-actions.js";
+import "./wt-form-actions.js";
 
 afterEach(cleanup);
 
@@ -99,14 +100,6 @@ test("shows no message until the form gives one", async () => {
   );
   expect(el.shadowRoot!.querySelector("[data-error]")).toBeNull();
   expect(el.shadowRoot!.querySelector("[role=alert]")).toBeNull();
-});
-
-test("joins the non-empty messages a space apart, keeping a template's link", () => {
-  expect(joinMessages("One.", "", null, undefined, "Two.")).toBe("One. Two.");
-  const drawn = document.createElement("div");
-  render(joinMessages("One.", html`<a href="https://box.example">Two</a>.`), drawn);
-  expect(drawn.textContent).toBe("One. Two.");
-  expect(drawn.querySelector("a")?.getAttribute("href")).toBe("https://box.example");
 });
 
 test("shows a message given as a template with its link, and sends it with wt-form-error", async () => {

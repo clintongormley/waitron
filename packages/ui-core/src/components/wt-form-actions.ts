@@ -23,15 +23,6 @@ export function formMessage(message: string | TemplateResult) {
     : html`<p class="form-message" role="alert" data-error>${message}</p>`;
 }
 
-/** The non-empty messages, a space apart; a template among them keeps its markup, such as a link. */
-export function joinMessages(
-  ...parts: (string | TemplateResult | null | undefined)[]
-): string | TemplateResult {
-  const kept = parts.filter((part): part is string | TemplateResult => !!part);
-  if (kept.every((part) => typeof part === "string")) return kept.join(" ");
-  return html`${kept.map((part, i) => (i === 0 ? part : html` ${part}`))}`;
-}
-
 export type FormErrorEvent = CustomEvent<{ message: string | TemplateResult }>;
 
 /** `node`'s parent in the tree the browser lays out: a slotted element's slot, a shadow root's host. */
