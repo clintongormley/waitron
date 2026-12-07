@@ -3,13 +3,14 @@ import type { DeviceZoneSelection, DeviceZoneSelectionInput } from "@waitron/ven
 import { html, nothing, type LitElement, type TemplateResult } from "lit";
 import type { TillApi } from "../api/client.js";
 import type { ProfileChoice } from "../api/device-session-api.js";
+import { codeMessage } from "../i18n/codes.js";
 import { t } from "../i18n/t.js";
 import { DRAFT_REFUSALS, type DraftSync } from "../state/draft-sync.js";
 import { lostNothing } from "../state/refusal-errors.js";
 import type { DeviceZonesRefusal } from "../widgets/device-zones-dialog.js";
 import type { ProfileNotice } from "../widgets/profile-dialog.js";
 
-export function zoneRetryButton(retry: () => void, loading = false): TemplateResult {
+function zoneRetryButton(retry: () => void, loading = false): TemplateResult {
   return html`<wt-button
     data-retry-device-zones
     variant="secondary"
@@ -24,6 +25,29 @@ export function zoneReadNotice(message: string, retry: (() => void) | undefined,
     <p role="status">${message}</p>
     ${retry === undefined ? nothing : zoneRetryButton(retry, loading)}
   </div>`;
+}
+
+export function emptyZones(
+  readFailed: boolean,
+  retry: () => void,
+  openSettings?: () => void,
+): TemplateResult {
+  const message = readFailed
+    ? t("device_zones.read_failed")
+    : codeMessage("device_profile.no_service_zone");
+  return html`<section data-device-zones-empty role="status">
+    <p>${message}</p>
+    <div class="zone-recovery-actions">
+      ${
+        openSettings === undefined
+          ? nothing
+          : html`<wt-button data-open-device-settings variant="secondary" @click=${openSettings}
+              >${t("device_zones.settings")}</wt-button
+            >`
+      }
+      ${zoneRetryButton(retry)}
+    </div>
+  </section>`;
 }
 
 interface DeviceSettingsCallbacks {

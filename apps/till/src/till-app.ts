@@ -207,7 +207,7 @@ import { TillOwnTime } from "./screens/till-own-time.js";
 import { StationChoices } from "./screens/station-choices.js";
 import { TableAllergy } from "./screens/table-allergy.js";
 import { HeldOrderMove } from "./screens/held-order-move.js";
-import { DeviceSettings, zoneReadNotice, zoneRetryButton } from "./screens/till-device-settings.js";
+import { DeviceSettings, emptyZones, zoneReadNotice } from "./screens/till-device-settings.js";
 import { ManualDrawer } from "./screens/till-manual-drawer.js";
 import { CounterKitchenNote } from "./screens/counter-kitchen-note.js";
 import { PartyKitchenNote } from "./screens/till-party-kitchen-note.js";
@@ -14683,26 +14683,11 @@ export class TillApp extends LitElement {
         this.#deviceNavigation()?.home === null ||
         this.#unreadFloorWithoutTables());
     if (tab !== undefined && !noZones) return this.#tabBody(tab);
-    const said =
-      this.deviceZoneSelection === null && this.deviceZonesUnread
-        ? t("device_zones.read_failed")
-        : codeMessage("device_profile.no_service_zone");
-    return html`<section data-device-zones-empty role="status">
-      <p>${said}</p>
-      <div class="zone-recovery-actions">
-        ${
-          handheld
-            ? nothing
-            : html`<wt-button
-                data-open-device-settings
-                variant="secondary"
-                @click=${() => (this.deviceSettingsOpen = true)}
-                >${t("device_zones.settings")}</wt-button
-              >`
-        }
-        ${zoneRetryButton(() => this.#retryDeviceZones())}
-      </div>
-    </section>`;
+    return emptyZones(
+      this.deviceZoneSelection === null && this.deviceZonesUnread,
+      () => this.#retryDeviceZones(),
+      handheld ? undefined : () => (this.deviceSettingsOpen = true),
+    );
   }
 
   #deviceZonesRetry = 0;
