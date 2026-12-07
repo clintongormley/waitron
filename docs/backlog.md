@@ -756,7 +756,8 @@ See [device equipment defaults](backlog/till.md#device-equipment-defaults-w100-1
   Structure, and the Products window in Units have row links. Card readers links directly to Card
   providers. Edit and the swatch link to the editor for a saved section in Menu Structure.
   Edit links to the placement editor for a saved included menu. Structure's Edit product and photo
-  links open the editor over the same menu. Links for variant and option forms inside that editor,
+  links open the editor over the same menu. Saved variant rows and Edit link to the small form from
+  Products and Menu Structure. Links for the full variant Open action, extra and option forms,
   other tables and item mentions are still open. Lane H.
   [spec](superpowers/specs/2026-12-04-items-open-as-links-design.md).
 

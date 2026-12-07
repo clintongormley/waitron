@@ -48,6 +48,21 @@ export const menuProductEditorValue: ProductEditorValue = {
   variants: [],
 };
 
+export const menuProductVariant: Product["variants"][number] = {
+  id: "half",
+  name: "Half portion",
+  customerName: { en: "Half burger" },
+  kitchenName: "HALF BURGER",
+  image: null,
+  unitPrice: null,
+  available: true,
+  active: true,
+  allergensInherited: true,
+  ownTakeawayVatRate: false,
+  effective: menuProduct,
+  courseId: null,
+};
+
 type MenuProductApi = Partial<DashboardApi> & {
   getProductEditor: Mock<DashboardApi["getProductEditor"]>;
 };
@@ -86,8 +101,10 @@ export function menuProductApi(product: Product = menuProduct): MenuProductApi {
     getMenuRead(id, parts) {
       return menuReadFixture(this as DashboardApi, id, parts);
     },
-    getProductEditor: vi
-      .fn<DashboardApi["getProductEditor"]>()
-      .mockResolvedValue({ ...menuProductEditorValue, image: product.image }),
+    getProductEditor: vi.fn<DashboardApi["getProductEditor"]>().mockResolvedValue({
+      ...menuProductEditorValue,
+      image: product.image,
+      variants: product.variants,
+    }),
   } satisfies Partial<DashboardApi>;
 }

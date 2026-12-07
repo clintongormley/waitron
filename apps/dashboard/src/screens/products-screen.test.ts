@@ -3760,6 +3760,25 @@ describe("menu-screen", () => {
         ],
       },
     ];
+    it("focuses the variant form from a copied address with the parent's photo field", async () => {
+      history.replaceState(
+        null,
+        "",
+        "/products/product/p1/category/c1/edit-variant/v1?field=image",
+      );
+      const { el } = await mountWidget<ProductsScreen>("dashboard-products-screen", {
+        api: stubApi({
+          listProducts: async () => withVariant,
+          getProductEditor: async () => ({ ...value, variants: withVariant[0]!.variants }),
+        }),
+      });
+      const child = () => editor(el).shadowRoot!.querySelector("dashboard-variant-form");
+      await expect.poll(() => child()?.open).toBe(true);
+      expect(child()!.value?.name).toBe("Half portion");
+      await expect.poll(() => editor(el).shadowRoot!.activeElement).toBe(child());
+      expect(location.search).toBe("?field=image");
+    });
+
     it("keeps both saved product flags and the variant flag when the bulk refresh fails", async () => {
       const viewport = [innerWidth, innerHeight] as const;
       onTestFinished(() => page.viewport(...viewport));

@@ -18,6 +18,7 @@ import "@waitron/ui/src/components/wt-menu-row.js";
 import type { ProductEditorVariant } from "../api/client.js";
 import { fill, t } from "../i18n/t.js";
 import { priceText } from "./form-fields.js";
+import { structureEditLink } from "./menu-structure-edit-link.js";
 
 interface VariantRow {
   key: string;
@@ -173,6 +174,7 @@ export class VariantTable extends LitElement {
   ];
 
   @property({ attribute: false }) variants: ProductEditorVariant[] = [];
+  @property({ attribute: false }) editHref?: (id: string) => string | null;
   /** The product's own price, which a variant with no price of its own sells at. */
   @property() basePrice = "";
   /** True while the product has changes not yet saved: opening a variant's page would leave them
@@ -326,6 +328,8 @@ export class VariantTable extends LitElement {
     const { variant } = row;
     const label = this.#label(variant);
     const error = this.errors[index] ?? "";
+    const href = variant.id !== undefined && variant.active ? this.editHref?.(variant.id) : null;
+    const edit = (via: "row" | "menu") => this.#emit("wt-edit", { index, via });
     const price =
       variant.unitPrice !== null
         ? html`<span class="amount">${priceText(variant.unitPrice)}</span>`
@@ -339,7 +343,8 @@ export class VariantTable extends LitElement {
       <td>
         ${rowActivate({
           label: `${t("action.edit")}: ${label}`,
-          onClick: () => this.#emit("wt-edit", { index, via: "row" }),
+          ...(href ? { href, draggable: false } : {}),
+          onClick: () => edit("row"),
           disabled: this.busy,
           test: `edit-row-${index}`,
         })}
@@ -394,7 +399,18 @@ export class VariantTable extends LitElement {
                   "secondary",
                   this.openBlocked,
                 )
-          }${this.#action("edit", index, t("action.edit"), "menu-edit", "secondary")}${
+          }${
+            href
+              ? structureEditLink({
+                  test: `edit-${index}`,
+                  href,
+                  disabled: this.busy,
+                  draggable: false,
+                  content: t("action.edit"),
+                  open: () => edit("menu"),
+                })
+              : this.#action("edit", index, t("action.edit"), "menu-edit", "secondary")
+          }${
             variant.active
               ? rowActionTail(true, [
                   this.#action(

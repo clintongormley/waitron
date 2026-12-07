@@ -1,3 +1,4 @@
+import type { ProductVariantAddress } from "../screens/product-variant-address.js";
 import { html, nothing, type LitElement, type ReactiveController } from "lit";
 import type { ContentLanguages } from "@waitron/shared";
 import type { WtModal } from "@waitron/ui";
@@ -53,6 +54,7 @@ export interface ProductEditorChoices {
 
 interface Effects {
   api(): DashboardApi;
+  variantAddress?(): ProductVariantAddress | undefined;
   choices(): ProductEditorChoices;
   draftParent?(): object | undefined;
   canReadCourses?(): boolean;
@@ -480,6 +482,7 @@ export class ProductEditorDialog implements ReactiveController {
 
   render(choices: ProductEditorChoices, busy = this.busy) {
     const locales = choices.contentLanguages?.languages ?? [];
+    const variantAddress = this.effects.variantAddress?.();
     const refusals = this.#childRefusalErrors();
     const saved = this.#savedCategories;
     for (const { id } of saved.size ? choices.categories : []) saved.delete(id);
@@ -495,6 +498,8 @@ export class ProductEditorDialog implements ReactiveController {
         .locales=${locales}
         .value=${this.value}
         .initialField=${this.#initialField}
+        .variantAddress=${variantAddress}
+        .variantId=${variantAddress?.read(this.value?.id ?? null) ?? null}
         .takeawayVat=${choices.menuSettings?.takeawayVat ?? false}
         .vatRates=${choices.menuSettings?.vatRates ?? []}
         .defaultTakeawayVatRate=${choices.menuSettings?.defaultTakeawayVatRate ?? ""}

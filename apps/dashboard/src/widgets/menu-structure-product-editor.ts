@@ -68,6 +68,7 @@ export class MenuStructureProductEditor {
   ) {
     this.#dialog = new ProductEditorDialog(host, {
       api: effects.api,
+      variantAddress: () => effects.address?.().variants,
       canExport: effects.canExport,
       canReadCourses: effects.canReadCourses,
       choices: () => this.#choices(),
@@ -180,7 +181,13 @@ export class MenuStructureProductEditor {
   restore(nodes: MenuStructureNode[] | null, allowed: boolean): void {
     const address = this.effects.address?.();
     const next = address?.product ?? null;
-    if (next?.id === this.#linked?.id && next?.field === this.#linked?.field) return;
+    if (next?.id === this.#linked?.id && next?.field === this.#linked?.field) {
+      if (next?.variant !== this.#linked?.variant) {
+        this.#linked = next;
+        this.host.requestUpdate();
+      }
+      return;
+    }
     if (next === null) {
       this.#linked = null;
       if (this.#dialog.open || this.#dialog.reading) {

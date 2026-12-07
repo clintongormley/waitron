@@ -1,5 +1,6 @@
 import { encodePathSegment, navigationGuardFor, type UrlStateController } from "@waitron/ui";
 import { dashboardPath, productAddress } from "../navigation.js";
+import { variantEditor } from "./product-variant-address.js";
 
 export interface ProductsEditorAddress {
   productId: string | null;
@@ -87,7 +88,7 @@ export class ProductsEditorHistory {
     if (!replace && address !== null && this.#owns(editorKey(address))) {
       history.back();
     } else {
-      void this.url.write({ product: null, editor: null }, true, ["field"]);
+      void this.url.write({ product: null, editor: null, [variantEditor]: null }, true, ["field"]);
       this.#current = editorKey(this.#read());
     }
   }

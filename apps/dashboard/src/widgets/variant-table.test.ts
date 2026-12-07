@@ -2,7 +2,7 @@ import { useLocale } from "../testing/locale-setup.js";
 import { reorder, setHelpMode, type WtHelpTooltip, type WtRowActions } from "@waitron/ui";
 import { afterEach, expect, it, vi } from "vitest";
 import { focusByKeyboard, middleWithin, textLines } from "@waitron/ui/src/test-helpers.js";
-import { page, userEvent } from "vitest/browser";
+import { cdp, page, userEvent } from "vitest/browser";
 import { cleanupWidgets, mountWidget } from "./test-helpers.js";
 import type { VariantTable } from "./variant-table.js";
 import "./variant-table.js";
@@ -926,6 +926,70 @@ it("opens a variant's edit window from Enter on its row, named for a screen read
   row.focus();
   await userEvent.keyboard("{Enter}");
   expect(edit.mock.calls.map(([event]) => event.detail)).toEqual([{ index: 1, via: "row" }]);
+});
+
+it("links both saved variant Edit controls and leaves draft Edit as a button", async () => {
+  const href = "/products/product/p1/edit-variant/1f1f1f1f-1f1f-4f1f-8f1f-1f1f1f1f1f1f";
+  const el = await mountTable({
+    editHref: (id: string) => `/products/product/p1/edit-variant/${id}`,
+  });
+  const edits = listen(el, "wt-edit");
+  for (const [test, via] of [
+    ["edit-row-0", "row"],
+    ["edit-0", "menu"],
+  ] as const) {
+    const link = el.shadowRoot!.querySelector<HTMLAnchorElement>(`a[data-test="${test}"]`);
+    expect(link?.getAttribute("href")).toBe(href);
+    expect(link?.draggable).toBe(false);
+    for (const event of [
+      new MouseEvent("click", { metaKey: true, cancelable: true }),
+      new MouseEvent("auxclick", { button: 1, cancelable: true }),
+    ]) {
+      let offeredToBrowser = false;
+      link!.addEventListener(
+        event.type,
+        (event) => {
+          offeredToBrowser = !event.defaultPrevented;
+          event.preventDefault();
+        },
+        { once: true },
+      );
+      link!.dispatchEvent(event);
+      expect(offeredToBrowser).toBe(true);
+    }
+    link!.click();
+    expect(edits.mock.lastCall?.[0].detail).toEqual({ index: 0, via });
+  }
+  expect(edits).toHaveBeenCalledTimes(2);
+  expect(activator(el, 2)).toBeInstanceOf(HTMLButtonElement);
+  expect(el.shadowRoot!.querySelector('wt-button[data-test="edit-2"]')).not.toBeNull();
+});
+
+it("opens a saved variant after the pointer moves slightly on its row link", async () => {
+  const el = await mountTable({ editHref: () => "/products/product/p1/edit-variant/half" });
+  const edits = listen(el, "wt-edit");
+  const name = rows(el)[0]!.children[1]!.getBoundingClientRect();
+  const frame = window.frameElement!.getBoundingClientRect();
+  const scale = frame.width / innerWidth;
+  const x = frame.left + (name.left + name.width / 2) * scale;
+  const y = frame.top + (name.top + name.height / 2) * scale;
+  const mouse = cdp();
+  await mouse.send("Input.dispatchMouseEvent", {
+    type: "mousePressed",
+    x,
+    y,
+    button: "left",
+    clickCount: 1,
+  });
+  await mouse.send("Input.dispatchMouseEvent", { type: "mouseMoved", x: x + 7, y, buttons: 1 });
+  await mouse.send("Input.dispatchMouseEvent", {
+    type: "mouseReleased",
+    x: x + 7,
+    y,
+    button: "left",
+    clickCount: 1,
+  });
+  expect(edits.mock.calls.map(([event]) => event.detail)).toEqual([{ index: 0, via: "row" }]);
 });
 
 it("leaves the drag handle, the Available switch and the row menu under the pointer", async () => {

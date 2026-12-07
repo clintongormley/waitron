@@ -11,6 +11,7 @@ import {
   menuProductApi,
   menuProductEditorValue,
   menuProductUnit,
+  menuProductVariant,
 } from "../testing/menu-product-fixture.js";
 import type { ProductEditor } from "../widgets/product-editor.js";
 import {
@@ -309,22 +310,33 @@ it("clears a pending live menu question when browser history leaves Structure", 
   expect(menu.root.querySelector("dashboard-live-declarations-dialog")).toBeNull();
 });
 
+it("opens the small variant editor at its Structure address and clears only a missing variant", async () => {
+  const target = `${photoAddress}/edit-variant/half`;
+  const menu = await openMenu(
+    menuProductApi({ ...menuProduct, variants: [menuProductVariant] }),
+    "light",
+    target,
+  );
+  const form = () => menu.editor()?.shadowRoot!.querySelector("dashboard-variant-form");
+  await expect.poll(() => form()?.open).toBe(true);
+  expect(form()?.value?.name).toBe("Half portion");
+  expect(location.pathname).toBe(target);
+  history.replaceState(null, "", `${photoAddress}/edit-variant/missing`);
+  window.dispatchEvent(new PopStateEvent("popstate"));
+  await expect.poll(() => location.pathname).toBe(photoAddress);
+  expect(menu.editor()?.open).toBe(true);
+  expect(form()?.open).toBe(false);
+  expect(
+    menu
+      .editor()
+      ?.shadowRoot?.querySelector('[data-test="variant-unavailable"]')
+      ?.textContent?.trim(),
+  ).toBe(t("editor.variant_unavailable"));
+});
+
 it("opens a variant at its own address, goes Back to the photo editor, and returns focus to the photo", async () => {
   await page.viewport(1440, 900);
-  const variant = {
-    id: "half",
-    name: "Half portion",
-    customerName: { en: "Half burger" },
-    kitchenName: "HALF BURGER",
-    image: null,
-    unitPrice: null,
-    available: true,
-    active: true,
-    allergensInherited: true,
-    ownTakeawayVatRate: false,
-    effective: menuProduct,
-    courseId: null,
-  };
+  const variant = menuProductVariant;
   const parent: Product = { ...menuProduct, variants: [variant] };
   const value: ProductEditorValue = { ...menuProductEditorValue, variants: parent.variants };
   const menu = await openMenu({

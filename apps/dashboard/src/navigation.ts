@@ -42,7 +42,12 @@ export const dashboardPath: UrlPathConfig = {
   primary: "dashboard",
   children: {
     "*": { view: "view" },
-    products: { product: "product", editor: "editor", category: "category" },
+    products: {
+      product: "product",
+      editor: "editor",
+      category: "category",
+      "edit-variant": "edit-variant",
+    },
     "opening-hours": {
       view: "view",
       season: "season",
@@ -63,6 +68,7 @@ export const dashboardPath: UrlPathConfig = {
       "edit-placement": "edit-placement",
       "edit-product": "edit-product",
       "product-field": "product-field",
+      "edit-variant": "edit-variant",
     },
     "set-menus": { setMenu: "menu", view: "view" },
     extras: { list: "list" },

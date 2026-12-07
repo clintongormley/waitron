@@ -13,7 +13,8 @@ in the product until you save the product. [Owner’s design §§1–5](../specs
   check direct entry through the Structure rewrite and clearing only a missing child. In
   `dashboard-app.unsaved-changes.test.ts`, opening and Forward work with a dirty parent.
   Back from the dirty child asks about that form alone. Keep leaves it open and Discard closes
-  it while retaining staged product and Structure changes. Cancel asks once.
+  it while retaining staged product and Structure changes. Explicit Cancel discards only the variant
+  draft without a question, as #2690 requires.
 - [ ] Register `/edit-variant/<variant-id>` under both parent addresses in `navigation.ts`.
   Resolve the stable ID against that product’s saved, active variants after its authorized read.
   Keep category, menu, section, filter and the parent’s image field. The `screens/product-variant-address.ts`

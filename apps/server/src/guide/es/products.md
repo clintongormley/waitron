@@ -249,6 +249,11 @@ ticket y en una comanda de estación, una variante aparece tras el nombre de su 
 paréntesis, por ejemplo Café (Grande), y el informe de ventas muestra cada variante bajo su producto.
 Así que nombra una variante por lo que la distingue: Grande, no Café grande.
 
+Para editar una variante guardada en otra pestaña, pulsa Ctrl o Cmd al hacer clic en su fila o en
+**Editar** en el editor de producto. Se abre el formulario de la variante sobre el mismo editor en
+**Productos** o en **Estructura** de la carta. Guarda el formulario y luego el producto para guardar
+los cambios.
+
 El producto conserva su propio campo de precio. En cuanto el producto tiene una
 variante activa, la etiqueta del campo empieza por **Precio base**, porque una variante que dejas sin
 precio propio se vende a ese precio. Si dejas el precio en blanco, verás el precio base con una
