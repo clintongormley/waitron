@@ -467,7 +467,7 @@ describe("devices-screen", () => {
     it(`searches device names and filters profiles in ${locale}`, async () => {
       const before = currentLocale();
       setLocale(locale);
-      sessionStorage.removeItem("devices");
+      sessionStorage.removeItem("waitron.devices.table");
       try {
         const { el } = await mountWidget<DevicesScreen>("dashboard-devices-screen", {
           api: stubApi({
@@ -522,7 +522,7 @@ describe("devices-screen", () => {
         expect(deepText(el, "[data-test=device-label-d3]")).toBe("Handheld");
         expect(dq(table.shadowRoot!, "[data-test=device-row-d2]")).toBeNull();
       } finally {
-        sessionStorage.removeItem("devices");
+        sessionStorage.removeItem("waitron.devices.table");
         setLocale(before);
       }
     });
