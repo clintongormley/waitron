@@ -333,6 +333,18 @@ describe("sale_reissues — the pair check on a full invoice moved to another cu
     expect(triggerRaised(error, PAIR_REFUSAL)).toBe(true);
   });
 
+  it("refuses a replacement of the original as the credit even when its total is negative", async () => {
+    const triple = await movedTriple();
+    const replacement = await insertSale({
+      ...CUSTOMER,
+      total: -600,
+      correctsSaleId: triple.receipt,
+      replacesOriginal: true,
+    });
+    const error = await captureError(() => insertReissue({ ...triple, credit: replacement }));
+    expect(triggerRaised(error, PAIR_REFUSAL)).toBe(true);
+  });
+
   it("refuses an R4 that adds to the original as the credit", async () => {
     const triple = await movedTriple();
     const positive = await insertSale({
