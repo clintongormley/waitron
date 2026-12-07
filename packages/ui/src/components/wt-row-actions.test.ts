@@ -517,6 +517,13 @@ test.each([
   else if (expected === "over")
     await expect.poll(() => panel.getBoundingClientRect().top).toBeCloseTo(button.top, 0);
   else await expect.poll(() => panel.getBoundingClientRect().bottom).toBeCloseTo(button.top - 8, 0);
+  // Over its trigger, its top corners are the trigger's, so the trigger's own corners do not show.
+  const corners = getComputedStyle(panel);
+  const row = getComputedStyle(trigger).borderTopLeftRadius;
+  expect(row).not.toBe(corners.borderBottomLeftRadius);
+  expect([corners.borderTopLeftRadius, corners.borderTopRightRadius]).toEqual(
+    Array(2).fill(expected === "over" ? row : corners.borderBottomLeftRadius),
+  );
 });
 
 test("a panel uses the room below a high trigger and keeps that edge as rows arrive", async () => {
