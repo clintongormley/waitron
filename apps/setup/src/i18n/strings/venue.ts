@@ -50,7 +50,7 @@ export const venueEn = {
   "email.test_login_required":
     "This mail server does not offer a username-and-password login on this port. Check the port (usually 587 or 465).",
   "email.test_timeout": "The mail server did not answer in time.",
-  "email.test_refused": "The mail server refused the test message.",
+  "email.test_refused": "Waitron could not confirm that the mail server accepted the test message.",
   "email.failed": "Request unsuccessful, please try again.",
   "email.back": "Back",
   "email.next": "Continue",
@@ -336,7 +336,8 @@ export const venueEs: Record<keyof typeof venueEn, string> = {
   "email.test_login_required":
     "Este servidor de correo no ofrece inicio de sesión con usuario y contraseña en este puerto. Revisa el puerto (normalmente 587 o 465).",
   "email.test_timeout": "El servidor de correo no ha respondido a tiempo.",
-  "email.test_refused": "El servidor de correo ha rechazado la prueba.",
+  "email.test_refused":
+    "Waitron no ha podido confirmar que el servidor de correo haya aceptado el mensaje de prueba.",
   "email.failed": "No se pudo completar la solicitud. Inténtalo de nuevo.",
   "email.back": "Atrás",
   "email.next": "Continuar",
@@ -631,7 +632,8 @@ export const venueCa: Record<keyof typeof venueEn, string> = {
   "email.test_login_required":
     "El servidor de correu no permet iniciar sessió amb nom d’usuari i contrasenya al port indicat. Comprova el port (normalment el 587 o el 465).",
   "email.test_timeout": "El servidor de correu no ha respost a temps.",
-  "email.test_refused": "El servidor de correu ha rebutjat el missatge de prova.",
+  "email.test_refused":
+    "Waitron no ha pogut confirmar que el servidor de correu hagi acceptat el missatge de prova.",
   "email.failed": "No s’ha pogut completar la sol·licitud. Torna-ho a provar.",
   "email.back": "Enrere",
   "email.next": "Continua",
@@ -871,6 +873,8 @@ export const venueValencia = {
     "Abans d’acabar la configuració, envia un missatge de prova que el servidor de correu accepte.",
   "email.test_certificate_untrusted":
     "El certificat d’este servidor de correu no és de confiança i Waitron no li enviarà la teua contrasenya.",
+  "email.test_refused":
+    "Waitron no ha pogut confirmar que el servidor de correu haja acceptat el missatge de prova.",
   "venue.heading": "La teua botiga",
   "venue.staff_language.en": "Anglés",
   "venue.hint.postal_code": "Servix per a suggerir la província",

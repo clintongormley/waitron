@@ -214,7 +214,7 @@ export class SetupEmailScreen extends LitElement {
         this.#accepted = { revision, recipient };
         this.outcome = "accepted";
       } else {
-        const code = SMTP_TEST_CODES.includes(result.code) ? result.code : "email.test_refused";
+        const code = SMTP_TEST_CODES.includes(result.code) ? result.code : "failed";
         this.outcome = code;
         this.refusedField =
           code === "email.test_host_not_found" || code === "email.test_certificate_untrusted"

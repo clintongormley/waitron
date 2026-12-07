@@ -421,8 +421,12 @@ const diagnostics = [
     "This mail server does not offer a username-and-password login on this port. Check the port (usually 587 or 465).",
   ],
   ["email.test_timeout", null, "The mail server did not answer in time."],
-  ["email.test_refused", null, "The mail server refused the test message."],
-  ["email.test_future_provider_detail", null, "The mail server refused the test message."],
+  [
+    "email.test_refused",
+    null,
+    "Waitron could not confirm that the mail server accepted the test message.",
+  ],
+  ["email.test_future_provider_detail", null, "Request unsuccessful, please try again."],
 ] as const;
 it.each(diagnostics)(
   "shows %s at its field or footer and permits retry",
