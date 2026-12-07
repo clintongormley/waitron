@@ -1355,14 +1355,16 @@ describe("setup-app", () => {
     finishSelection({ ...base, selectionNotice: "approve_again" });
     await flush(el);
     expect(first?.checked).toBe(true);
-    expect(await bottomOf(await screenHost(el, "cloud-restore"))).toContain(
-      "Approve this same request again",
+    expect(await bottomOf(await screenHost(el, "cloud-restore"))).toBe(
+      "The Waitron Cloud sign-in that approved this request no longer authorises it.",
     );
     expect(root.querySelector("setup-recovery-copy")).toBe(copy);
     second!.click();
     await flush(el);
     expect(root.querySelector("setup-recovery-copy")).toBeNull();
-    expect(await bottomOf(await screenHost(el, "cloud-restore"))).toContain("updated list");
+    expect(await bottomOf(await screenHost(el, "cloud-restore"))).toBe(
+      "The copy choice is out of date.",
+    );
     const [refreshed] = root.querySelectorAll<HTMLInputElement>('input[type="radio"]');
     expect(refreshed?.checked).toBe(false);
     expect(refreshed?.value).toBe(older.id);
@@ -1384,8 +1386,8 @@ describe("setup-app", () => {
     expect(root.activeElement).toBe(root.querySelector("[data-test=open-cloud]"));
     expect(root.querySelector("fieldset")?.disabled).toBe(true);
     expect(pickEarlier?.checked).toBe(true);
-    expect(await bottomOf(await screenHost(el, "cloud-restore"))).toContain(
-      "Close recovery access",
+    expect(await bottomOf(await screenHost(el, "cloud-restore"))).toBe(
+      "The copy choice is fixed for this recovery request.",
     );
   });
 
