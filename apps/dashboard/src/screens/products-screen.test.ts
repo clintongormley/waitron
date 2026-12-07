@@ -3163,6 +3163,7 @@ describe("menu-screen", () => {
       const api = courseApi({}, true);
       const create = vi.mocked(api.createCourse);
       const el = await openCourses(api, "k1");
+      expect(courseList(el)!.shadowRoot!.querySelector("a[href]")).toBeNull();
       await typeNewCourse(el, "Desserts");
       await userEvent.click(el.shadowRoot!.querySelector<HTMLElement>("[data-test=courses-done]")!);
       await vi.waitFor(() => expect(coursesWindow(el).open).toBe(false));

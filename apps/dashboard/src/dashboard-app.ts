@@ -121,6 +121,7 @@ import "./screens/menus-screen.js";
 import "./screens/set-menus-screen.js";
 import { UnitsAddress } from "./screens/units-address.js";
 import "./screens/units-screen.js";
+import { CoursesAddress } from "./screens/courses-address.js";
 import "./screens/courses-screen.js";
 import "./screens/department-receipt-editor.js";
 import "./screens/appearance-screen.js";
@@ -2986,6 +2987,7 @@ export class DashboardApp extends LitElement {
   });
 
   readonly #unitsAddress = new UnitsAddress(this.#url);
+  readonly #coursesAddress = new CoursesAddress(this.#url);
 
   #departingViewQuery(destination: ScreenId): readonly string[] {
     return destination === this.screen
@@ -3816,6 +3818,7 @@ export class DashboardApp extends LitElement {
       case "courses":
         return html`<dashboard-courses-screen
           .api=${this.api}
+          .address=${this.#coursesAddress}
           .readOnly=${!this.#sessionPermissions.includes("venue.configure")}
         ></dashboard-courses-screen>`;
       case "appearance":

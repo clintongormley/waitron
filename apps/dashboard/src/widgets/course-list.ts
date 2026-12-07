@@ -33,6 +33,12 @@ import { countOf } from "./count-text.js";
 import "@waitron/ui/src/components/wt-help-tooltip.js";
 import { ListWriteQueue } from "./section-writes.js";
 import "./course-names-dialog.js";
+import {
+  courseAddress,
+  courseMenuLink,
+  type CourseAddressError,
+  type CoursesAddress,
+} from "../screens/courses-address.js";
 
 const NEW = "new";
 const SCOPE = "courses";
@@ -175,6 +181,8 @@ export class CourseList extends LitElement {
 
   @property({ attribute: false }) api!: DashboardApi;
   @property({ attribute: false }) readOnly = false;
+  @property({ attribute: false }) address?: CoursesAddress;
+  #coursesRead = false;
   @property({ type: Boolean, reflect: true, attribute: "show-course-settings" })
   showCourseSettings = false;
   @state() private timingPending = new Map<string, string>();
@@ -243,6 +251,47 @@ export class CourseList extends LitElement {
       this.#setDeleting(null);
       this.editingNames = null;
     }
+    if (this.address) this.#restoreAddress();
+  }
+
+  #restoreAddress(): void {
+    const target = this.address?.target;
+    const course = this.courses.find(({ id }) => id === target?.id);
+    const allowed = this.readOnly ? undefined : course;
+    if (
+      this.edit &&
+      this.edit.id !== NEW &&
+      (target?.window !== "course" || allowed?.id !== this.edit.id)
+    ) {
+      this.edit.done = true;
+      this.edit = null;
+    }
+    if (this.editingNames && (target?.window !== "names" || allowed?.id !== this.editingNames.id)) {
+      const id = this.editingNames.id;
+      this.editingNames = null;
+      if (!target && !this.readOnly) void this.#focusNamesMenu(id);
+    }
+    if (!target) return;
+    if (allowed) {
+      if (target.window === "course" && this.edit?.id !== allowed.id)
+        void this.#open(allowed.id, allowed.name);
+      if (target.window === "names" && !this.editingNames) this.editingNames = allowed;
+    } else if (this.readOnly || this.#coursesRead) {
+      const code: CourseAddressError = this.readOnly
+        ? "courses.address_forbidden"
+        : "courses.address_missing";
+      this.dispatchEvent(
+        new CustomEvent("course-address-unavailable", { detail: { target, code } }),
+      );
+    }
+  }
+
+  async #focusNamesMenu(id: string): Promise<void> {
+    await this.updateComplete;
+    if (this.address?.target || this.edit || this.editingNames) return;
+    this.shadowRoot!.querySelector(`tr[data-course="${CSS.escape(id)}"] wt-row-actions`)
+      ?.shadowRoot?.querySelector("button")
+      ?.focus();
   }
 
   /** Settles once no change is left unanswered and no Delete confirmation waits for an answer,
@@ -281,9 +330,15 @@ export class CourseList extends LitElement {
   #show(rows: Course[]): void {
     this.#readDropped = this.#movesOut > 0 || this.#reorder.dragging;
     if (this.#readDropped) return;
+    this.#coursesRead = true;
     this.courses = rows.filter((course) => course.active);
     const edit = this.edit;
-    if (edit !== null && edit.id !== NEW && !this.courses.some((course) => course.id === edit.id))
+    if (
+      !this.address &&
+      edit !== null &&
+      edit.id !== NEW &&
+      !this.courses.some((course) => course.id === edit.id)
+    )
       this.#close(edit, false);
   }
 
@@ -351,7 +406,9 @@ export class CourseList extends LitElement {
   }
 
   /** Reads `edit` when clicked: leaving a blank new row to press this has already dropped it. */
-  #add(): Promise<void> {
+  async #add(): Promise<void> {
+    const target = this.address?.target;
+    if (target?.window === "course") await this.address?.clear(target);
     if (this.edit?.id === NEW) return this.#focus('wt-input[name="course-name"]');
     return this.#open(NEW, "");
   }
@@ -369,6 +426,7 @@ export class CourseList extends LitElement {
     edit.done = true;
     if (this.edit !== edit) return;
     this.edit = null;
+    if (edit.id !== NEW) void this.address?.clear({ window: "course", id: edit.id });
     if (refocus) void this.#focusRow(edit.id);
   }
 
@@ -594,22 +652,28 @@ export class CourseList extends LitElement {
   #actions(course: Course): TemplateResult {
     return html`<td class="actions-cell">
       <wt-row-actions align="end" label=${`${t("kitchen.course_actions")}: ${course.name}`}>
-        <wt-button
-          icon="menu-rename"
-          data-action="rename"
-          @click=${() => void this.#open(course.id, course.name)}
-          >${t("kitchen.rename_course")}</wt-button
-        >
+        ${
+          this.address
+            ? courseMenuLink("course", course.id, () => void this.address?.rename(course.id))
+            : html`<wt-button
+                icon="menu-rename"
+                data-action="rename"
+                @click=${() => void this.#open(course.id, course.name)}
+                >${t("kitchen.rename_course")}</wt-button
+              >`
+        }
         ${
           this.languages
-            ? html`<wt-button
-                icon="menu-translations"
-                data-action="customer-names"
-                @click=${() => {
-                  this.editingNames = course;
-                }}
-                >${t("sections.customer_names")}</wt-button
-              >`
+            ? this.address
+              ? courseMenuLink("names", course.id, () => void this.address?.openNames(course.id))
+              : html`<wt-button
+                  icon="menu-translations"
+                  data-action="customer-names"
+                  @click=${() => {
+                    this.editingNames = course;
+                  }}
+                  >${t("sections.customer_names")}</wt-button
+                >`
             : nothing
         }
         ${rowActionTail(true, [
@@ -644,11 +708,11 @@ export class CourseList extends LitElement {
         ${
           edit
             ? this.#nameField(edit, t("kitchen.course_name"))
-            : html`${rowActivate({
-                  label: `${t("kitchen.rename_course")}: ${course.name}`,
-                  onClick: () => void this.#open(course.id, course.name),
-                  test: `open-${course.id}`,
-                })}<span class="open-name" data-test=${`name-${course.id}`}>${course.name}</span>`
+            : html`${this.#rowOpener(course)}<span
+                  class="open-name"
+                  data-test=${`name-${course.id}`}
+                  >${course.name}</span
+                >`
         }
       </td>
       ${
@@ -669,6 +733,20 @@ export class CourseList extends LitElement {
       }
       ${this.#actions(course)}
     </tr>`;
+  }
+
+  #rowOpener(course: Course): TemplateResult {
+    const label = `${t("kitchen.rename_course")}: ${course.name}`;
+    const test = `open-${course.id}`;
+    return this.address
+      ? rowActivate({
+          label,
+          test,
+          href: courseAddress("course", course.id),
+          draggable: false,
+          onClick: () => void this.address?.rename(course.id),
+        })
+      : rowActivate({ label, test, onClick: () => void this.#open(course.id, course.name) });
   }
 
   #deleteDialog(): TemplateResult | typeof nothing {
@@ -832,6 +910,7 @@ export class CourseList extends LitElement {
 
   override render(): TemplateResult {
     const adding = this.edit?.id === NEW ? this.edit : null;
+    const names = this.editingNames;
     return html`${this.readOnly ? nothing : this.#reorder.liveRegion()}
     ${
       this.courses.length === 0 && adding === null
@@ -854,18 +933,24 @@ export class CourseList extends LitElement {
     }
     ${this.#deleteDialog()}
     ${
-      this.editingNames && this.languages
-        ? html`<dashboard-course-names-dialog
-            .api=${this.api}
-            .course=${this.editingNames}
-            .languages=${this.languages}
-            @course-names-closed=${(event: CustomEvent<{ saved: boolean }>) => {
-              const id = this.editingNames!.id;
-              this.editingNames = null;
-              void this.#focusRow(id);
-              if (event.detail.saved) void this.#load();
-            }}
-          ></dashboard-course-names-dialog>`
+      names && this.languages
+        ? keyed(
+            names.id,
+            html`<dashboard-course-names-dialog
+              .api=${this.api}
+              .course=${names}
+              .languages=${this.languages}
+              @course-names-closed=${(event: CustomEvent<{ saved: boolean }>) => {
+                if (this.editingNames !== names) return;
+                if (this.address) void this.address.closeNames(names.id);
+                else {
+                  this.editingNames = null;
+                  void this.#focusRow(names.id);
+                }
+                if (event.detail.saved) void this.#load();
+              }}
+            ></dashboard-course-names-dialog>`,
+          )
         : nothing
     }`;
   }

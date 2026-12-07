@@ -217,7 +217,8 @@ en todo el local.
 Antes de enviar, usa **Mover** si quieres que esos platos salgan juntos a cocina.
 Pulsa **Añadir orden de plato** y escribe el nombre. Empieza con **Marchar ya, en cualquier
 momento**. Pulsa Intro en el nombre o sal de la fila para guardar. Selecciona la fila de un orden de plato para cambiarle el nombre, o abre su menú ⋮ para cambiarle el nombre o eliminarlo.
-Elige **Nombres para el cliente** en el mismo menú para poner un nombre en cada idioma.
+Elige **Nombres para el cliente** en el mismo menú para poner un nombre en cada idioma. Puedes
+abrir ambos editores en otra pestaña desde sus enlaces. **Atrás** cierra **Nombres para el cliente**.
 Para publicar cambios en esos nombres, revisa y publica la carta que ofrece el menú.
 
 **Editar orden de platos…**, al final de la lista **Orden de plato**, abre una ventana que guarda

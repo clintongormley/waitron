@@ -173,3 +173,9 @@ export class CourseNamesDialog extends LitElement {
     </wt-modal>`;
   }
 }
+
+declare global {
+  interface HTMLElementTagNameMap {
+    "dashboard-course-names-dialog": CourseNamesDialog;
+  }
+}
