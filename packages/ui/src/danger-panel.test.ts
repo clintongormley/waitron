@@ -1,0 +1,87 @@
+import { html, nothing, render } from "lit";
+import { afterEach, expect, it } from "vitest";
+import { baseStyles } from "./base-styles.js";
+import "./components/wt-button.js";
+import type { WtButton } from "./components/wt-button.js";
+import { dangerPanelIcon, dangerPanelStyles } from "./danger-panel.js";
+import { applyTokens } from "./tokens/index.js";
+
+let host: HTMLElement | undefined;
+afterEach(() => {
+  host?.remove();
+  host = undefined;
+});
+
+async function mountPanel(withIcon: boolean) {
+  host = document.createElement("div");
+  host.style.width = "360px";
+  document.body.append(host);
+  applyTokens(host);
+  host.style.setProperty("--wt-color-notice-danger-tint", "rgb(31, 32, 33)");
+  host.style.setProperty("--wt-shadow-2", "rgb(41, 42, 43) 0px 8px 24px 0px");
+  host.style.setProperty("--wt-color-danger", "rgb(21, 22, 23)");
+  const root = host.attachShadow({ mode: "open" });
+  root.adoptedStyleSheets = [baseStyles, dangerPanelStyles(".panel")].map(
+    (style) => style.styleSheet!,
+  );
+  render(
+    html`<div class="panel">
+      ${withIcon ? dangerPanelIcon("no-wifi") : nothing}
+      <p data-danger-title>Can't reach the box.</p>
+      <wt-button variant="secondary">Try again</wt-button>
+    </div>`,
+    root,
+  );
+  const button = root.querySelector<WtButton>("wt-button")!;
+  await button.updateComplete;
+  return {
+    panel: root.querySelector<HTMLElement>(".panel")!,
+    icon: root.querySelector<SVGElement>("[data-danger-icon]"),
+    title: root.querySelector<HTMLElement>("[data-danger-title]")!,
+    button,
+  };
+}
+
+it("fills the panel with the danger tint, lifts it with the shadow and rounds it by 10", async () => {
+  const { panel } = await mountPanel(true);
+  const look = getComputedStyle(panel);
+  expect(look.backgroundColor).toBe("rgb(31, 32, 33)");
+  expect(look.boxShadow).toBe("rgb(41, 42, 43) 0px 8px 24px 0px");
+  expect(look.borderTopLeftRadius).toBe("10px");
+  expect(look.borderBottomRightRadius).toBe("10px");
+  expect(look.borderTopWidth).toBe("0px");
+  expect([look.paddingTop, look.paddingInlineStart]).toEqual(["10px", "14px"]);
+});
+
+it("sets the title in bold 15, after the icon drawn 22 wide in the danger colour", async () => {
+  const { panel, icon, title } = await mountPanel(true);
+  expect(getComputedStyle(title).fontWeight).toBe("600");
+  expect(getComputedStyle(title).fontSize).toBe("15px");
+  expect(getComputedStyle(title).marginTop).toBe("0px");
+  const drawn = icon!.getBoundingClientRect();
+  const edge = panel.getBoundingClientRect();
+  expect(getComputedStyle(icon!).color).toBe("rgb(21, 22, 23)");
+  expect(drawn.width).toBe(22);
+  expect(drawn.left - edge.left).toBe(14);
+  expect(drawn.top - edge.top).toBe(10);
+  expect(drawn.right).toBeLessThan(title.getBoundingClientRect().left);
+});
+
+it("puts the button under the title, lined up with it", async () => {
+  const { title, button } = await mountPanel(true);
+  const words = title.getBoundingClientRect();
+  const control = button.getBoundingClientRect();
+  expect(control.top).toBeGreaterThanOrEqual(words.bottom);
+  expect(control.left).toBeCloseTo(words.left, 0);
+  expect(control.width).toBeLessThan(words.width);
+});
+
+it("without an icon, gives the title the panel's only column", async () => {
+  const { panel, icon, title, button } = await mountPanel(false);
+  expect(icon).toBeNull();
+  const edge = panel.getBoundingClientRect();
+  const words = title.getBoundingClientRect();
+  expect(words.left - edge.left).toBe(14);
+  expect(edge.right - words.right).toBe(14);
+  expect(button.getBoundingClientRect().left).toBeCloseTo(words.left, 0);
+});
