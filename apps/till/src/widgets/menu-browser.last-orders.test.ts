@@ -700,6 +700,62 @@ describe("search after a period ends", () => {
     expect(named("Flan").hasAttribute("data-last-orders")).toBe(false);
   });
 
+  it("lists a dish the shown menu also sells once, under the shown menu, and keeps the period's other dishes", async () => {
+    const both = { ...afternoon, structure: { members: [member("toast"), member("flan")] } };
+    const own = [product("toast", "menu-afternoon"), product("flan", "menu-afternoon")];
+    const { el } = await mountWidget<TillMenuBrowser>("till-menu-browser", {
+      menu: both,
+      menus: [both, lunch],
+      products: own,
+      unfilteredProducts: own,
+      servedProducts: [product("flan", "menu-lunch")],
+      store: new WorkingOrderStore(),
+      lastOrders: lastOrders({ hake: [-20, "kitchen"], flan: [40, "bar"] }),
+    });
+    const input = el.shadowRoot!.querySelector("wt-input")!.shadowRoot!.querySelector("input")!;
+    input.value = "a";
+    input.dispatchEvent(new Event("input", { bubbles: true, composed: true }));
+    await el.updateComplete;
+
+    expect(
+      [...el.shadowRoot!.querySelectorAll('[data-region="results"] section > h3')].map(
+        (heading) => [
+          heading.textContent!.trim(),
+          [...heading.parentElement!.querySelectorAll("wt-button.tile .name")].map((name) =>
+            name.textContent!.trim(),
+          ),
+        ],
+      ),
+    ).toEqual([
+      ["Afternoon (this menu)", ["Flan", "Toast"]],
+      ["Lunch", ["Hake"]],
+    ]);
+  });
+
+  it("leaves out the period's group when the shown menu sells every dish it matches", async () => {
+    const both = { ...afternoon, structure: { members: [member("toast"), member("flan")] } };
+    const own = [product("toast", "menu-afternoon"), product("flan", "menu-afternoon")];
+    const { el } = await mountWidget<TillMenuBrowser>("till-menu-browser", {
+      menu: both,
+      menus: [both, lunch],
+      products: own,
+      unfilteredProducts: own,
+      servedProducts: [product("flan", "menu-lunch")],
+      store: new WorkingOrderStore(),
+      lastOrders: lastOrders({ hake: [-20, "kitchen"], flan: [40, "bar"] }),
+    });
+    const input = el.shadowRoot!.querySelector("wt-input")!.shadowRoot!.querySelector("input")!;
+    input.value = "fl";
+    input.dispatchEvent(new Event("input", { bubbles: true, composed: true }));
+    await el.updateComplete;
+
+    expect(
+      [...el.shadowRoot!.querySelectorAll('[data-region="results"] section > h3')].map((heading) =>
+        heading.textContent!.trim(),
+      ),
+    ).toEqual(["Afternoon (this menu)"]);
+  });
+
   it("opens a stopped dish's product window on a long press", async () => {
     const { el, named } = await searched("hake");
     named("Hake").dispatchEvent(
