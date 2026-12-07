@@ -325,7 +325,7 @@ can use and, for a full invoice, the printers that print it whole (an A4 one end
 more than one language is offered for a copy, **Language** starts on the receipt's language, marked
 "· the guest's". Press **Print on {printer}**. Your choices apply to that print only: this device's
 printer stays the same. If the original has not printed, it prints; otherwise a copy prints. On a
-bill, the original prints only on this device's receipt printer. Both versions of a full invoice keep the recorded customer details.
+bill, the original receipt prints only on this device's receipt printer. Both versions of a full invoice keep the recorded customer details.
 
 If a full invoice linked to a bill may have printed, open it in **Find a bill**
 and check the named office printer first. If it did not print, choose **Print it again**. The
@@ -334,23 +334,17 @@ window shows what happens next. Choose **Invoice printer** to send it to another
 On a till with permission to print receipts, check **Last email address** before you resend a full
 invoice.
 
-Choose a printer from your device’s list. Choose **Inherit** to follow the profile. Any other choice
-is saved in **This device's hardware** on the till. If another device carries the receipt printer,
-Waitron asks before you take it over.
-
-Wait for **Print on {printer}** or **Print a copy on {printer}** to name your destination, then press
-it. Choosing a document or printer, refreshing the list and going back print nothing. A copy still
-asks for its language when more than one is available; cancelling prints nothing. After a failed
-save, choose **Retry**; choose **Try again** if the list could not load.
+In the **Invoice printer** list, choose **Inherit** to follow the profile. Any other choice is saved
+in **This device's hardware** on the till. After a failed save, choose **Retry**; choose **Try
+again** if the list could not load.
 
 For an older full invoice with no bill, or a corrective invoice, open it in **Find a bill** and choose
-**Invoice**. A corrective invoice, or a full invoice made from a receipt, can also go by email from
-there: choose **Send by email**, or **Send the email again** after a failed one.
-Use **Receipt** for a compact copy once an original has completed. A corrective invoice that has not
+**Print again**, then an A4 printer for the invoice layout or a receipt printer for a compact copy.
+A corrective invoice, or a full invoice made from a receipt, can also go by email from there: choose
+**Send by email**, or **Send the email again** after a failed one. A corrective invoice that has not
 reached its customer can also go to the receipt printer. While it is still queued for the office
-printer or email, press **Print on {printer} instead**, which names the receipt printer. If its
-office print or email failed, choose **Receipt**, then **Print on {printer}**. If printing fails,
-check the destination named by **Retry original** or choose the named receipt printer instead.
+printer or email, press **Print on {printer} instead**, which names the receipt printer. If printing
+fails, check the destination named by **Retry original** or choose the named receipt printer instead.
 
 If the till says the office printer is out of paper, add paper and wait for the invoice. The notice
 can stay on the sign-in screen if the till locks. If the invoice may have printed, check the printer

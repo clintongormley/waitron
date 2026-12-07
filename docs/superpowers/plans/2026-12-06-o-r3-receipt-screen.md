@@ -127,7 +127,7 @@ Refund hint is display only and the server still limits a refund): one Codex run
 
 As built (2026-12-07): the sheet is `wt-row-actions` in `bottom-sheet` mode, as
 `widgets/device-sheet.ts` uses; `packages/ui`'s `wt-sheet` is a fold-out bar with no scrim or
-handle. A bill's original prints only on the device's own receipt printer, since that route takes no
+handle. A bill's original receipt prints only on the device's own receipt printer, since that route takes no
 printer.
 
 `wt-sheet` (§7.11: scrim, 16 px top corners, handle), "Print again" bold 18 px; Printer
