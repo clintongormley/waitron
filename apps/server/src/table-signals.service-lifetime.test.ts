@@ -221,9 +221,10 @@ describe("the Floor’s station collection rows", () => {
       { name: "Pizza", quantity: "2.000" },
       { name: "Pizza", quantity: "1.000" },
     ]);
-    expect(row?.collection?.stationItems).toEqual(
-      expect.arrayContaining(lines.map(({ id }) => ({ lineId: id, quantity: "1.000" }))),
-    );
+    const readyLines = lines.map(({ id }) => ({ lineId: id, quantity: "1.000" }));
+    expect(row?.collection?.stationItems).toHaveLength(readyLines.length);
+    expect(row?.collection?.stationItems).toEqual(expect.arrayContaining(readyLines));
+    expect(row?.collection?.items).toEqual(row?.collection?.stationItems);
   });
 
   it("collects and undoes every ready dish of the table from either station", async () => {
