@@ -71,6 +71,28 @@ it("restores a filtered address on startup", async () => {
   await expect.element(page.getByText("Bar terminal", { exact: true })).not.toBeInTheDocument();
 });
 
+it("keeps unrelated devices off screen while the linked profile label loads", async () => {
+  let sendProfiles!: (value: Response) => void;
+  const pending = new Promise<Response>((resolve) => (sendProfiles = resolve));
+  const { app } = await mountProfileApp({
+    path: "/devices/profile/dp1",
+    respond(path) {
+      if (path === "/management-api/device-profiles") return pending;
+    },
+    devices,
+  });
+  try {
+    const table = () => deviceScreen(app).shadowRoot!.querySelector("wt-data-table");
+    await expect.poll(() => Boolean(table()?.loading || table()?.rows.length)).toBe(true);
+    await expect
+      .element(page.getByText("Bar terminal", { exact: true }), { timeout: 1000 })
+      .not.toBeInTheDocument();
+  } finally {
+    sendProfiles(Response.json({ deviceProfiles: [deviceProfile, otherProfile] }));
+  }
+  await expect.element(page.getByText("Counter till", { exact: true })).toBeVisible();
+});
+
 it("keeps a filter selected in Devices after leaving a linked view", async () => {
   const { app } = await mountProfileApp({
     path: "/devices/profile/dp1",

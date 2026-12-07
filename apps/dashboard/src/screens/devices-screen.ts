@@ -895,6 +895,7 @@ export class DevicesScreen extends LitElement {
     this.#appliedProfileFilter = id;
     if (id === null) table.restoreFilter("profile");
     else table.chooseFilter("profile", [id], { remember: false });
+    this.requestUpdate();
   }
 
   async #openAddDevice(more = false): Promise<void> {
@@ -1880,6 +1881,8 @@ export class DevicesScreen extends LitElement {
       filtersClearAllLabel=${t("table.filters_clear_all")}
       filtersCloseLabel=${t("table.filters_close")}
       aria-label=${t("devices.title")}
+      .loading=${this.profileFilterId !== null && this.#appliedProfileFilter !== this.profileFilterId}
+      .loadingMessage=${t("device_profiles.scope_loading")}
       .rows=${this.profileFilterId === null ? this.devices : this.devices.filter((device) => device.active)}
       .columns=${columns}
       .rowKey=${(d: DeviceRow) => d.id}
