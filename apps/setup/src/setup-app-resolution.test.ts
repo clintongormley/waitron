@@ -1136,15 +1136,15 @@ it("a refused Start again from the held confirmation closes it and says the setu
 
 const DISK_FULL = {
   "en-GB":
-    "The box's disk is full, so Waitron cannot save anything. Restart the box: as it starts, it removes old logs and crash reports to make room. Then try again. If the disk is still full, Waitron cannot free more space by itself. If you reinstall Waitron, the box starts fresh, but everything on it is lost, sales included, unless a backup is restored afterwards.",
+    "The box's disk is full, so Waitron cannot save anything. The box can clear old logs and crash reports when it restarts. If the disk is still full afterwards, Waitron cannot free more space on its own. Reinstalling Waitron erases the box's data, including sales. Only data in a backup can be restored afterwards.",
   "es-ES":
-    "El disco del servidor está lleno, así que Waitron no puede guardar nada. Reinicia el servidor: al arrancar, quita registros y avisos de fallo antiguos para hacer sitio. Después, vuelve a intentarlo. Si el disco sigue lleno, Waitron no puede liberar más espacio por sí solo. Si reinstalas Waitron, el servidor empieza de cero, pero se pierde todo lo que contiene, ventas incluidas, salvo que después se restaure una copia de seguridad.",
+    "El disco del servidor está lleno, así que Waitron no puede guardar nada. Al arrancar, el servidor puede eliminar registros e informes de fallos antiguos. Si después el disco sigue lleno, Waitron no puede liberar más espacio por sí solo. Reinstalar Waitron borra los datos del servidor, incluidas las ventas. Después, solo se pueden restaurar los datos guardados en una copia de seguridad.",
 } as const;
 const DISK_FULL_RESTART_UNKNOWN = {
   "en-GB":
-    "The box's disk is full, so Waitron cannot save anything. If you reinstall Waitron, the box starts fresh, but everything on it is lost, sales included, unless a backup is restored afterwards.",
+    "The box's disk is full, so Waitron cannot save anything. Reinstalling Waitron erases the box's data, including sales. Only data in a backup can be restored afterwards.",
   "es-ES":
-    "El disco del servidor está lleno, así que Waitron no puede guardar nada. Si reinstalas Waitron, el servidor empieza de cero, pero se pierde todo lo que contiene, ventas incluidas, salvo que después se restaure una copia de seguridad.",
+    "El disco del servidor está lleno, así que Waitron no puede guardar nada. Reinstalar Waitron borra los datos del servidor, incluidas las ventas. Después, solo se pueden restaurar los datos guardados en una copia de seguridad.",
 } as const;
 const diskFull = (params: Record<string, unknown> = { restartDeletesLogs: true }) =>
   Response.json({ error: { code: "storage.disk_full", params } }, { status: 507 });

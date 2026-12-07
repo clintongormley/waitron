@@ -32,9 +32,9 @@ export const shellEn = {
     "Waitron cannot read or save part of what it keeps about this setup, so this step cannot go on.",
   "shell.first_setup.start_again_incomplete": "Deletion interrupted. Reload the page to continue.",
   "shell.first_setup.disk_full":
-    "The box's disk is full, so Waitron cannot save anything. Restart the box: as it starts, it removes old logs and crash reports to make room. Then try again. If the disk is still full, Waitron cannot free more space by itself. If you reinstall Waitron, the box starts fresh, but everything on it is lost, sales included, unless a backup is restored afterwards.",
+    "The box's disk is full, so Waitron cannot save anything. The box can clear old logs and crash reports when it restarts. If the disk is still full afterwards, Waitron cannot free more space on its own. Reinstalling Waitron erases the box's data, including sales. Only data in a backup can be restored afterwards.",
   "shell.first_setup.disk_full_restart_unknown":
-    "The box's disk is full, so Waitron cannot save anything. If you reinstall Waitron, the box starts fresh, but everything on it is lost, sales included, unless a backup is restored afterwards.",
+    "The box's disk is full, so Waitron cannot save anything. Reinstalling Waitron erases the box's data, including sales. Only data in a backup can be restored afterwards.",
   "shell.first_setup.series_minute_taken":
     "The invoice series cannot be created: the minute this setup chose is already in this box's records. This is a fault in Waitron.",
   "shell.first_setup.configuration_unreadable":
@@ -235,9 +235,9 @@ export const shellEs: Record<keyof typeof shellEn, string> = {
   "shell.first_setup.start_again_incomplete":
     "Borrado interrumpido. Recarga la página para continuar.",
   "shell.first_setup.disk_full":
-    "El disco del servidor está lleno, así que Waitron no puede guardar nada. Reinicia el servidor: al arrancar, quita registros y avisos de fallo antiguos para hacer sitio. Después, vuelve a intentarlo. Si el disco sigue lleno, Waitron no puede liberar más espacio por sí solo. Si reinstalas Waitron, el servidor empieza de cero, pero se pierde todo lo que contiene, ventas incluidas, salvo que después se restaure una copia de seguridad.",
+    "El disco del servidor está lleno, así que Waitron no puede guardar nada. Al arrancar, el servidor puede eliminar registros e informes de fallos antiguos. Si después el disco sigue lleno, Waitron no puede liberar más espacio por sí solo. Reinstalar Waitron borra los datos del servidor, incluidas las ventas. Después, solo se pueden restaurar los datos guardados en una copia de seguridad.",
   "shell.first_setup.disk_full_restart_unknown":
-    "El disco del servidor está lleno, así que Waitron no puede guardar nada. Si reinstalas Waitron, el servidor empieza de cero, pero se pierde todo lo que contiene, ventas incluidas, salvo que después se restaure una copia de seguridad.",
+    "El disco del servidor está lleno, así que Waitron no puede guardar nada. Reinstalar Waitron borra los datos del servidor, incluidas las ventas. Después, solo se pueden restaurar los datos guardados en una copia de seguridad.",
   "shell.first_setup.series_minute_taken":
     "No se pueden crear las series de facturas: el minuto que eligió esta configuración ya está en los registros de este servidor. Es un fallo de Waitron.",
   "shell.first_setup.configuration_unreadable":
@@ -450,9 +450,9 @@ export const shellCa: Record<keyof typeof shellEn, string> = {
   "shell.first_setup.start_again_incomplete":
     "S’ha interromput la supressió. Torna a carregar la pàgina per continuar.",
   "shell.first_setup.disk_full":
-    "El disc del servidor és ple i Waitron no pot guardar res. Reinicia el servidor. En arrencar, elimina registres antics i informes d’errors per fer lloc. Després, torna-ho a provar. Si el disc continua ple, Waitron no pot alliberar més espai tot sol. Si reinstal·les Waitron, el servidor comença de zero i perds tot el que hi havia, incloses les vendes. Només ho podràs recuperar restaurant una còpia de seguretat.",
+    "El disc del servidor és ple i Waitron no pot guardar res. En arrencar, el servidor pot eliminar registres antics i informes d’errors. Si després el disc continua ple, Waitron no pot alliberar més espai tot sol. Reinstal·lar Waitron esborra les dades del servidor, incloses les vendes. Després, només es poden restaurar les dades guardades en una còpia de seguretat.",
   "shell.first_setup.disk_full_restart_unknown":
-    "El disc del servidor és ple i Waitron no pot guardar res. Si reinstal·les Waitron, el servidor comença de zero i perds tot el que hi havia, incloses les vendes. Només ho podràs recuperar restaurant una còpia de seguretat.",
+    "El disc del servidor és ple i Waitron no pot guardar res. Reinstal·lar Waitron esborra les dades del servidor, incloses les vendes. Després, només es poden restaurar les dades guardades en una còpia de seguretat.",
   "shell.first_setup.series_minute_taken":
     "No s’ha pogut crear la sèrie de facturació perquè el minut triat per a la configuració ja consta als registres del servidor. És un error de Waitron.",
   "shell.first_setup.configuration_unreadable":
@@ -643,7 +643,7 @@ export const shellValencia = {
   "shell.first_setup.start_again_incomplete":
     "S’ha interromput la supressió. Torna a carregar la pàgina per a continuar.",
   "shell.first_setup.disk_full":
-    "El disc del servidor és ple i Waitron no pot guardar res. Reinicia el servidor. En arrencar, elimina registres antics i informes d’errors per a fer lloc. Després, torna-ho a provar. Si el disc continua ple, Waitron no pot alliberar més espai tot sol. Si reinstal·les Waitron, el servidor comença de zero i perds tot el que hi havia, incloses les vendes. Només ho podràs recuperar restaurant una còpia de seguretat.",
+    "El disc del servidor és ple i Waitron no pot guardar res. En arrencar, el servidor pot eliminar registres antics i informes d’errors. Si després el disc continua ple, Waitron no pot alliberar més espai tot sol. Reinstal·lar Waitron esborra les dades del servidor, incloses les vendes. Després, només es poden restaurar les dades guardades en una còpia de seguretat.",
   "shell.reload_open_till": "Torna a carregar per a obrir Punt de venda",
   "shell.connection.setup_unavailable": "La configuració no està disponible en esta adreça.",
   "shell.connection.server_problem": "No s’ha pogut completar la sol·licitud. Torna-ho a provar.",
