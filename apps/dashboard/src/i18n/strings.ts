@@ -100,7 +100,7 @@ export const en = {
   "access_roles.copy_name": "New role name",
   "access_roles.delete": "Delete role",
   "access_roles.delete_message": "{count} people hold {role}. Deleting it takes it away from them.",
-  "access_roles.load_error": "Request unsuccessful, please try again.",
+  "access_roles.load_error": "Access roles could not be loaded.",
   "access_roles.empty": "No access roles.",
   "access_roles.name_required": "Enter a role name.",
   "access_roles.limited":
@@ -1696,7 +1696,7 @@ export const en = {
     "Cloud alerts the venue owner and Waitron. Only Waitron can lift this repeat pause after reviewing it.",
   "email.pause.resume": "Resume sending",
   "email.pause.resumed": "Waitron Cloud resumed sending.",
-  "email.pause.failed": "Request unsuccessful, please try again.",
+  "email.pause.failed": "Waitron Cloud could not resume sending.",
   "email.retry.paused": "Waitron Cloud has paused paid email. The email was not sent.",
   "email.failures.title": "Couldn't deliver",
   "email.failures.no_address": "Address unavailable",
@@ -1745,7 +1745,7 @@ export const en = {
   "email.cloud.blocked": "The browser did not open the Waitron Cloud tab.",
   "email.cloud.unsupported":
     "Cloud does not offer staff email approval for this box. You can set up a mail server here.",
-  "email.cloud.failed": "Request unsuccessful, please try again.",
+  "email.cloud.failed": "Could not reach Cloud or confirm staff email.",
   "email.daily_report.heading": "Daily Sales & takings email",
   "email.daily_report.hint":
     "Set up a mail server to email the last trading day’s report after automatic close. In Sales & takings, select the day to print category sales or download the accountant export.",
@@ -5401,7 +5401,7 @@ export const es: Record<StringKey, string> = {
   "access_roles.copy_name": "Nombre del nuevo rol",
   "access_roles.delete": "Eliminar rol",
   "access_roles.delete_message": "{count} personas tienen {role}. Al eliminarlo se les quita.",
-  "access_roles.load_error": "No se pudo completar la solicitud. Inténtalo de nuevo.",
+  "access_roles.load_error": "No se han podido cargar los roles de acceso.",
   "access_roles.empty": "No hay roles de acceso.",
   "access_roles.name_required": "Introduce un nombre para el rol.",
   "access_roles.limited": "Solo puedes cambiar o copiar un rol si tienes todos sus permisos.",
@@ -7030,7 +7030,7 @@ export const es: Record<StringKey, string> = {
     "Cloud avisa al titular del local y a Waitron. Al ser una pausa repetida, solo Waitron puede levantarla tras revisarla.",
   "email.pause.resume": "Reanudar envíos",
   "email.pause.resumed": "Waitron Cloud ha reanudado los envíos.",
-  "email.pause.failed": "No se pudo completar la solicitud. Inténtalo de nuevo.",
+  "email.pause.failed": "Waitron Cloud no ha podido reanudar los envíos.",
   "email.retry.paused": "Waitron Cloud ha pausado el correo de pago. El correo no se ha enviado.",
   "email.failures.title": "No se pudo entregar",
   "email.failures.no_address": "Dirección no disponible",
@@ -7081,7 +7081,7 @@ export const es: Record<StringKey, string> = {
   "email.cloud.blocked": "El navegador no ha abierto la pestaña de Waitron Cloud.",
   "email.cloud.unsupported":
     "Cloud no ofrece la aprobación del correo del personal para este servidor. Puedes configurar un servidor de correo aquí.",
-  "email.cloud.failed": "No se pudo completar la solicitud. Inténtalo de nuevo.",
+  "email.cloud.failed": "No se ha podido contactar con Cloud o confirmar el correo del personal.",
   "email.daily_report.heading": "Correo diario de Ventas y cobros",
   "email.daily_report.hint":
     "Configura un servidor de correo para enviar el informe del último día de actividad después del cierre automático. En Ventas y cobros, selecciona el día para imprimir las ventas por categoría o descargar el archivo para tu gestor.",

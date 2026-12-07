@@ -244,7 +244,7 @@ it.each(["resumed", "changed", "operator", "failed"] as const)(
     if (scenario === "failed") {
       await vi.waitFor(() =>
         expect(q(el, ".pause wt-notice")?.textContent).toBe(
-          "Request unsuccessful, please try again.",
+          "Waitron Cloud could not resume sending.",
         ),
       );
       await expect.element(resume).toBeEnabled();
