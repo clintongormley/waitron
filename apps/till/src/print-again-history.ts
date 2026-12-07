@@ -26,7 +26,9 @@ function printAgainSheet(host: LitElement): WtRowActions | null {
 }
 
 /** Whether `step` is Print again's step on a receipt found in Find a bill, which records as its
- * opening the entry that receipt was opened from. */
+ * opening the entry that receipt was opened from. Signing out goes straight back to that entry; the
+ * receipt's own Back is reachable only as the sheet closes, which takes its own step back, so one
+ * step more reaches the same entry. */
 export function onFoundPrintAgain(
   step: HistoryStep | undefined,
   read: (key: string) => string | null,

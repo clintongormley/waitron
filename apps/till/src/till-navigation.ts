@@ -937,15 +937,15 @@ export class TillNavigation {
     const document = this.#step();
     this.#writeStep(changes, false, document?.foundDocument && document.parent, true);
   }
-  backFromFoundDocument(): boolean {
+  backFromFoundDocument(signingOut = false): boolean {
     const step = this.#step();
     if (step?.foundDocument) return this.back();
-    return onFoundPrintAgain(step, (key) => this.read(key)) && this.back(true);
+    return onFoundPrintAgain(step, (key) => this.read(key)) && this.back(signingOut);
   }
 
   retireFoundDocument(signingOut = false): boolean {
     if (this.read(foundDocumentKey) === null) return false;
-    if (signingOut && this.backFromFoundDocument())
+    if (signingOut && this.backFromFoundDocument(true))
       clearDocumentParentAfterBack(this.screen.activeTab, this);
     retireDocumentStep(this.#step(), this.host.isConnected, () =>
       this.#writeStep(noFoundDocument, true, undefined, true),

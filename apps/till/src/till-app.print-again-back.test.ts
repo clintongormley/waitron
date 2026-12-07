@@ -2,6 +2,7 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { userEvent } from "vitest/browser";
 import type { InvoiceDeliveryStatus } from "./api/invoice-delivery-api.js";
 import type { DeviceEquipment } from "./api/device-session-api.js";
+import type { WtRowActions } from "@waitron/ui";
 import { TillApp } from "./till-app.js";
 import { TillTicketView } from "./screens/till-ticket-view.js";
 import { cleanupWidgets, mountWidget } from "./widgets/test-helpers.js";
@@ -213,5 +214,30 @@ it.each([
     expect(location.pathname).toBe("/pos/tabs/counter");
     expect(el.shadowRoot!.querySelector("till-find-bill-screen")).toBeNull();
     expect(ticket(el)).toBeNull();
+  },
+);
+
+it.each([
+  [
+    "a print sent",
+    (el: TillApp) =>
+      userEvent.click(ticket(el)!.shadowRoot!.querySelector<HTMLElement>("[data-print-again]")!),
+  ],
+  [
+    "the sheet hidden",
+    async (el: TillApp) =>
+      ticket(el)!.shadowRoot!.querySelector<WtRowActions>("wt-row-actions.print-again")!.hide(),
+  ],
+] as const)(
+  "the receipt's Back right after %s closes Print again's sheet returns to Find a bill",
+  async (_, close) => {
+    const { el, findPath } = await foundReceipt();
+    await openSheet(el);
+    const receipt = ticket(el)!;
+    await close(el);
+    emit(receipt, "back-to-find-bill");
+    await expect.poll(() => ticket(el)).toBeNull();
+    await expect.poll(() => location.pathname).toBe(findPath);
+    expect(el.shadowRoot!.querySelector("till-find-bill-screen")).not.toBeNull();
   },
 );
