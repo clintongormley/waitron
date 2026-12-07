@@ -1,6 +1,6 @@
 import { LitElement, css, html, nothing, type PropertyValues } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
-import { baseStyles } from "@waitron/ui";
+import { baseStyles, periodStepper, periodStepperStyles } from "@waitron/ui";
 import { calendarDateFormatter } from "@waitron/shared";
 import type { HoursSelection, PersonHours } from "../attendance-contract.js";
 import { attendanceStatusKey, hoursText, type hoursViewEnglish } from "./strings.js";
@@ -60,6 +60,7 @@ export const hoursAmountStyles = css`
 export class HoursView extends LitElement {
   static override styles = [
     baseStyles,
+    periodStepperStyles,
     hoursAmountStyles,
     css`
       :host {
@@ -108,15 +109,16 @@ export class HoursView extends LitElement {
       .payroll {
         display: flex;
         align-items: center;
-        justify-content: space-between;
         gap: var(--wt-space-2);
+      }
+      .payroll {
+        justify-content: space-between;
       }
       wt-segmented-control::part(button) {
         font-size: calc(var(--wt-font-size-md) + var(--wt-space-1) / 4);
       }
       .period {
-        font-size: var(--wt-menu-row-label-size);
-        text-align: center;
+        flex-wrap: wrap;
         min-block-size: var(--wt-menu-row-height);
       }
       .row {
@@ -181,9 +183,6 @@ export class HoursView extends LitElement {
           grid-template-columns: minmax(calc(var(--wt-tap-min) * 3.5), 32%) minmax(0, 1fr);
           align-items: center;
         }
-        .period {
-          max-inline-size: calc(var(--wt-tap-min) * 8);
-        }
         :host([dashboard]) .row {
           grid-template-columns:
             calc(var(--wt-tap-min) + var(--wt-space-5)) minmax(0, 1fr)
@@ -231,6 +230,11 @@ export class HoursView extends LitElement {
     if (this.selectionBlocked || (kind !== "week" && kind !== "month")) return;
     this.selection = { ...this.selection, kind };
     this.emit(event, "hours-select", { selection: this.selection });
+  }
+  #today(): void {
+    if (this.selectionBlocked) return;
+    this.selection = { kind: this.selection.kind };
+    this.emit(new Event("today"), "hours-select", { selection: this.selection });
   }
   #move(event: Event, direction: number): void {
     const date = this.selection.date ?? this.view?.businessDay;
@@ -317,6 +321,8 @@ export class HoursView extends LitElement {
   override render() {
     const view = this.view;
     const period = view?.period;
+    const stepDisabled =
+      this.selectionBlocked || (this.dashboard && this.reading) || (!view && !this.selection.date);
     const days = [...(view?.days ?? [])];
     if (view) {
       for (const { start } of view.openShifts) {
@@ -353,31 +359,24 @@ export class HoursView extends LitElement {
             @wt-change=${this.#choose}
           ></wt-segmented-control>
           <div class="period">
-            <wt-button
-              data-previous
-              variant="ghost"
-              icon="chevron-left"
-              aria-label=${this.#t("hours.previous")}
-              .disabled=${this.selectionBlocked || (this.dashboard && this.reading) || (!view && !this.selection.date)}
-              @click=${(event: Event) => this.#move(event, -1)}
-            ></wt-button>
-            <strong
-              >${
-                period
-                  ? this.selection.kind === "month"
-                    ? dateWords(this.locale, period.start, { month: "long", year: "numeric" })
-                    : weekLabel(this.locale, period)
-                  : nothing
-              }</strong
-            >
-            <wt-button
-              data-next
-              variant="ghost"
-              icon="chevron-right"
-              aria-label=${this.#t("hours.next")}
-              .disabled=${this.selectionBlocked || (this.dashboard && this.reading) || (!view && !this.selection.date)}
-              @click=${(event: Event) => this.#move(event, 1)}
-            ></wt-button>
+            ${periodStepper({
+              title: html`<strong
+                >${
+                  period
+                    ? this.selection.kind === "month"
+                      ? dateWords(this.locale, period.start, { month: "long", year: "numeric" })
+                      : weekLabel(this.locale, period)
+                    : nothing
+                }</strong
+              >`,
+              previousLabel: this.#t("hours.previous"),
+              nextLabel: this.#t("hours.next"),
+              previousDisabled: stepDisabled,
+              nextDisabled: stepDisabled,
+              onStep: (step) => this.#move(new Event("step"), step),
+              todayLabel: this.#t("hours.today"),
+              onToday: () => this.#today(),
+            })}
           </div>
         </div>
         ${

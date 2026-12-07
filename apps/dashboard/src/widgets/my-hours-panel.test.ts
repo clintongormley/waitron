@@ -664,7 +664,7 @@ it("waits for the inbox before reading a chosen period, then reads the summary o
   await vi.waitFor(() => expect(paths.some((p) => p.endsWith("/inbox"))).toBe(true));
   const control = () => hoursRoot(el).querySelector("wt-segmented-control")!;
   const next = () =>
-    hoursRoot(el).querySelector<HTMLElementTagNameMap["wt-button"]>("[data-next]")!;
+    hoursRoot(el).querySelector<HTMLElementTagNameMap["wt-button"]>('[data-step="next"]')!;
   const disabledBefore = [control().disabled, next().disabled];
   control().dispatchEvent(
     new CustomEvent("wt-change", { detail: { value: "month" }, bubbles: true, composed: true }),
@@ -933,7 +933,7 @@ it("moves by calendar weeks and months from the server's business date", async (
     },
   });
   await ready(el);
-  await userEvent.click(hoursRoot(el).querySelector<HTMLElement>("[data-next]")!);
+  await userEvent.click(hoursRoot(el).querySelector<HTMLElement>('[data-step="next"]')!);
   await vi.waitFor(() =>
     expect(paths.some((p) => p.endsWith("kind=week&date=2026-01-13"))).toBe(true),
   );
@@ -944,9 +944,20 @@ it("moves by calendar weeks and months from the server's business date", async (
     );
   await el.updateComplete;
   await ready(el);
-  await userEvent.click(hoursRoot(el).querySelector<HTMLElement>("[data-previous]")!);
+  await userEvent.click(hoursRoot(el).querySelector<HTMLElement>('[data-step="previous"]')!);
   await vi.waitFor(() =>
     expect(paths.some((p) => p.endsWith("kind=month&date=2025-12-01"))).toBe(true),
+  );
+  await ready(el);
+  const readsBeforeToday = paths.length;
+  await userEvent.click(hoursRoot(el).querySelector<HTMLElement>('[data-step="today"]')!);
+  await vi.waitFor(() =>
+    expect(paths.slice(readsBeforeToday).some((p) => p.endsWith("/hours?kind=month"))).toBe(true),
+  );
+  await vi.waitFor(() =>
+    expect(hoursRoot(el).querySelector(".fixed-title > strong")?.textContent?.trim()).toBe(
+      "January 2026",
+    ),
   );
 });
 it("does not attach a refreshed inbox revision to a prompt removed while its day was loading", async () => {
@@ -1028,7 +1039,7 @@ it("a successful summary read does not clear an inbox read failure", async () =>
   failInbox = true;
   liveData!.invalidate([{ type: "attendance_questions" }]);
   await vi.waitFor(() => expect(el.shadowRoot!.querySelector("[data-read-error]")).not.toBeNull());
-  await userEvent.click(hoursRoot(el).querySelector<HTMLElement>("[data-next]")!);
+  await userEvent.click(hoursRoot(el).querySelector<HTMLElement>('[data-step="next"]')!);
   await vi.waitFor(() =>
     expect(el.shadowRoot!.querySelector("workforce-hours-view")!.view?.selection.date).toBe(
       "2026-01-13",

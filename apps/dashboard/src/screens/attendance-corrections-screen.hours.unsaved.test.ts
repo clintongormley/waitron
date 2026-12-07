@@ -53,12 +53,17 @@ async function choose(app: ManagerHoursLeaveApp, decision: "keep" | "discard") {
 it("protects a manager Hours proposal on native Escape, page leave and selector changes", async () => {
   const m = await mount();
   await change(m.root, "attendancePerson", "retained");
-  const previous = m.root.querySelector<HTMLElement>("[data-hours-previous]")!;
+  const previous = m.root.querySelector<HTMLElement>('[data-step="previous"]')!;
   expect(previous).toHaveProperty("disabled", true);
   previous.click();
   expect(m.editor.managerDay?.view.personId).toBe("worker");
   expect(m.native.value).toBe("Finished the stock count");
   expect(m.reads.some((r) => r.path.includes("date=2025-12-31"))).toBe(false);
+  const readsBeforeToday = m.reads.length;
+  m.root.querySelector<HTMLElement>('[data-step="today"]')!.click();
+  await m.el.updateComplete;
+  expect(m.reads.slice(readsBeforeToday).some((r) => r.path.includes("/hours?"))).toBe(false);
+  expect(m.editor.managerDay?.view.personId).toBe("worker");
   await userEvent.keyboard("{Escape}");
   await choose(m.app, "keep");
   expect(m.editor.open).toBe(true);

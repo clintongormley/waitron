@@ -83,7 +83,7 @@ it("selectors use calendar arithmetic for the next window", async () => {
   const { el } = await mount();
   const select = vi.fn();
   el.addEventListener("hours-select", select);
-  await userEvent.click(el.shadowRoot!.querySelector<HTMLElement>("[data-next]")!);
+  await userEvent.click(el.shadowRoot!.querySelector<HTMLElement>('[data-step="next"]')!);
   expect((select.mock.calls[0]![0] as CustomEvent).detail).toEqual({
     selection: { kind: "week", date: "2026-01-12" },
   });
@@ -117,9 +117,9 @@ it("month navigation starts at day one before stepping across the year boundary"
   const control = root.querySelector("wt-segmented-control")!;
   await control.updateComplete;
   await userEvent.click(page.elementLocator(control).getByRole("radio", { name: "Month" }));
-  await userEvent.click(root.querySelector<HTMLElement>("[data-previous]")!);
-  await userEvent.click(root.querySelector<HTMLElement>("[data-next]")!);
-  await userEvent.click(root.querySelector<HTMLElement>("[data-next]")!);
+  await userEvent.click(root.querySelector<HTMLElement>('[data-step="previous"]')!);
+  await userEvent.click(root.querySelector<HTMLElement>('[data-step="next"]')!);
+  await userEvent.click(root.querySelector<HTMLElement>('[data-step="next"]')!);
   expect(seen).toEqual([
     { selection: { kind: "month", date: "2026-01-31" } },
     { selection: { kind: "month", date: "2025-12-01" } },
@@ -128,13 +128,54 @@ it("month navigation starts at day one before stepping across the year boundary"
   ]);
 });
 
+it("draws ‹ period › Today, and Today drops the chosen date so the view reads the current window", async () => {
+  const { el } = await mount({
+    view: hoursView({ selection: { kind: "month", date: "2025-11-01" } }),
+  });
+  const root = el.shadowRoot!;
+  expect(
+    [...root.querySelectorAll(".period wt-button")].map((button) => [
+      (button as HTMLElement).dataset.step,
+      button.getAttribute("aria-label") ?? button.textContent?.trim(),
+    ]),
+  ).toEqual([
+    ["previous", "Previous"],
+    ["next", "Next"],
+    ["today", "Today"],
+  ]);
+  expect(root.querySelector("[data-previous], [data-next], wt-button[variant=ghost]")).toBeNull();
+  const seen: unknown[] = [];
+  el.addEventListener("hours-select", (event) => seen.push((event as CustomEvent).detail));
+  await userEvent.click(root.querySelector<HTMLElement>('[data-step="today"]')!);
+  await userEvent.click(root.querySelector<HTMLElement>('[data-step="next"]')!);
+  expect(seen).toEqual([
+    { selection: { kind: "month" } },
+    { selection: { kind: "month", date: "2026-02-01" } },
+  ]);
+});
+
+it("Today chooses nothing while the selection is blocked", async () => {
+  const { el } = await mount({ selectionBlocked: true });
+  const selected = vi.fn();
+  el.addEventListener("hours-select", selected);
+  await userEvent.click(el.shadowRoot!.querySelector<HTMLElement>('[data-step="today"]')!);
+  expect(selected).not.toHaveBeenCalled();
+});
+
+it("names Today in Spanish", async () => {
+  const { el } = await mount();
+  el.locale = "es-ES";
+  await el.updateComplete;
+  expect(el.shadowRoot!.querySelector('[data-step="today"]')!.textContent?.trim()).toBe("Hoy");
+});
+
 it("does not step past the last date the calendar can write", async () => {
   const { el } = await mount({
     view: hoursView({ selection: { kind: "week", date: "9999-12-28" } }),
   });
   const selected = vi.fn();
   el.addEventListener("hours-select", selected);
-  await userEvent.click(el.shadowRoot!.querySelector<HTMLElement>("[data-next]")!);
+  await userEvent.click(el.shadowRoot!.querySelector<HTMLElement>('[data-step="next"]')!);
   expect(selected).not.toHaveBeenCalled();
 });
 
@@ -210,7 +251,10 @@ it("keeps a past week's label and day rows scoped to the selected week", async (
 function textLineCount(element: Element): number {
   const text = document.createRange();
   text.selectNodeContents(element);
-  return [...text.getClientRects()].filter((rect) => rect.width > 0).length;
+  const tops = [...text.getClientRects()]
+    .filter((rect) => rect.width > 0)
+    .map((rect) => Math.round(rect.top));
+  return new Set(tops).size;
 }
 
 it.each(["en-GB", "es-ES"])(

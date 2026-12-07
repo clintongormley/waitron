@@ -14,6 +14,8 @@ import {
   ChangeObserver,
   draftScopeFor,
   pageTitleStyles,
+  periodStepper,
+  periodStepperStyles,
   saveActionState,
   submitOnEnter,
   type DraftScope,
@@ -63,6 +65,7 @@ export class AttendanceCorrectionsScreen extends LitElement {
   static override styles = [
     baseStyles,
     pageTitleStyles,
+    periodStepperStyles,
     attendanceDisputeStyles,
     css`
       :host {
@@ -302,7 +305,13 @@ export class AttendanceCorrectionsScreen extends LitElement {
     if (!from) return;
     const step = periodStep(from, direction);
     if (!this.hours && this.periodDate === step) return;
-    const date = !this.hours && this.periodDate !== from.start ? from.start : step;
+    this.#readPeriod(!this.hours && this.periodDate !== from.start ? from.start : step);
+  }
+  #currentPeriod(): void {
+    if (!this.isConnected || this.#blocked || this.editorOpen || !this.lookups) return;
+    this.#readPeriod("");
+  }
+  #readPeriod(date: string): void {
     this.periodDate = date;
     this.hours = null;
     this.queue = [];
@@ -431,23 +440,20 @@ export class AttendanceCorrectionsScreen extends LitElement {
     const from = this.periodFrom;
     const unavailable = disabled || !this.lookups || !from;
     return html`<div class="actions period" role="group" aria-label=${t("hours.window")}>
-        <wt-button
-          data-hours-previous
-          variant="secondary"
-          .disabled=${unavailable || (!this.hours && !!from && this.periodDate === periodStep(from, -1))}
-          @click=${() => this.#period(-1)}
-          >${t("hours.previous")}</wt-button
-        >
-        <span data-hours-period aria-live="polite"
-          >${this.hours ? periodLabel(this.hours.period) : from ? requestedPeriodLabel(from, this.periodDate) : nothing}</span
-        >
-        <wt-button
-          data-hours-next
-          variant="secondary"
-          .disabled=${unavailable || (!this.hours && !!from && this.periodDate === periodStep(from, 1))}
-          @click=${() => this.#period(1)}
-          >${t("hours.next")}</wt-button
-        >
+        ${periodStepper({
+          title: html`<span data-hours-period aria-live="polite"
+            >${this.hours ? periodLabel(this.hours.period) : from && this.periodDate ? requestedPeriodLabel(from, this.periodDate) : nothing}</span
+          >`,
+          previousLabel: t("hours.previous"),
+          nextLabel: t("hours.next"),
+          previousDisabled:
+            unavailable || (!this.hours && !!from && this.periodDate === periodStep(from, -1)),
+          nextDisabled:
+            unavailable || (!this.hours && !!from && this.periodDate === periodStep(from, 1)),
+          onStep: (step) => this.#period(step),
+          todayLabel: t("hours.today"),
+          onToday: () => this.#currentPeriod(),
+        })}
       </div>
       ${this.#monthlyClose(disabled)}
       <div class="actions">

@@ -326,6 +326,7 @@ export const en = {
     "The holiday calendar is incomplete. The close date uses the holidays on file.",
   "hours.previous": "Previous",
   "hours.next": "Next",
+  "hours.today": "Today",
   "hours.total": "Worked time",
   "hours.paidBreakNote": "Paid totals may include breaks; recorded pauses stay visible.",
   "hours.open_shift": "Open shift",
@@ -5674,6 +5675,7 @@ export const es: Record<StringKey, string> = {
     "El calendario de festivos está incompleto. La fecha de cierre usa los festivos registrados.",
   "hours.previous": "Anterior",
   "hours.next": "Siguiente",
+  "hours.today": "Hoy",
   "hours.total": "Tiempo trabajado",
   "hours.paidBreakNote":
     "Los totales pagados pueden incluir descansos; las pausas registradas siguen visibles.",
