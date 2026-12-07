@@ -73,6 +73,8 @@ export class TillCustomerChangeScreen extends LitElement {
   /** A press's refusal, shown under `refusalField` when that field is drawn, else at the bottom. */
   @state() private refusal = "";
   @state() private refusalField = "";
+  /** The box refused to move this invoice; while that refusal stands nothing promises a move. */
+  @state() private moveRefused = false;
   /** A refusal of the way chosen for the document a press sends, shown under its line. */
   @state() private wayRefusal: { code: string; field: string } | null = null;
   /** Who may approve, while the PIN step is open. */
@@ -176,6 +178,7 @@ export class TillCustomerChangeScreen extends LitElement {
     this.sending = true;
     this.refusal = "";
     this.refusalField = "";
+    this.moveRefused = false;
     this.wayRefusal = null;
     let outcome: CustomerChangeOutcome;
     const limit = limited(TABLE_REQUEST_LIMIT_MS);
@@ -236,6 +239,7 @@ export class TillCustomerChangeScreen extends LitElement {
       return;
     }
     ({ message: this.refusal, field: this.refusalField } = customerChangeRefusal(error));
+    this.moveRefused = code === "sale.reissue_not_admitted";
   }
 
   #approved(event: CustomEvent<OverrideConfirmDetail>): void {
@@ -301,17 +305,22 @@ export class TillCustomerChangeScreen extends LitElement {
             @invoice-details-edit=${(event: Event) => {
               event.stopPropagation();
               this.refusal = this.refusalField = "";
+              this.moveRefused = false;
             }}
           ></till-invoice-details-fields>
-          <p data-customer-change-line>${this.#line(moves)}</p>
-          ${correctiveLine(
-            choice,
-            this.change.chosen,
-            this.change.memory,
-            correctiveError(choice, this.change.chosen, this.wayRefusal),
-            (delivery) => this.#choose(delivery),
-            moves ? "invoice" : "corrective",
-          )}
+          ${
+            moves && this.moveRefused
+              ? nothing
+              : html`<p data-customer-change-line>${this.#line(moves)}</p>
+                  ${correctiveLine(
+                    choice,
+                    this.change.chosen,
+                    this.change.memory,
+                    correctiveError(choice, this.change.chosen, this.wayRefusal),
+                    (delivery) => this.#choose(delivery),
+                    moves ? "invoice" : "corrective",
+                  )}`
+          }
         </div>
         <section slot="footer">
           <wt-foot-button-bar>

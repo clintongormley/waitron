@@ -4,6 +4,9 @@ import { setLocale, t } from "../i18n/t.js";
 import { TABLE_REQUEST_LIMIT_MS } from "../state/draft-sync.js";
 import { invoiceMessage } from "../../test/invoice-screen.js";
 import {
+  ACME,
+  OTHER_TAX_ID,
+  changeLine,
   changeView,
   confirmButton,
   field,
@@ -57,6 +60,32 @@ describe("Change customer's refusals", () => {
     await press(screen, api);
     expect(invoiceMessage(screen)).toBe("These details match the invoice, so nothing was issued.");
     expect(screen.shadowRoot!.querySelector("wt-dialog")!.open).toBe(true);
+  });
+
+  it("stops promising the move while the box's refusal to move stands", async () => {
+    const choice = {
+      default: { medium: "a4" as const, printerId: "office", printerName: "Office" },
+      printers: [{ id: "office", name: "Office", kind: "a4" as const }],
+      emailAvailable: false,
+      emailNeedsReceiptContact: false,
+    };
+    const { screen, api } = await mount(changeView({ delivery: choice }));
+    api.changeCustomer.mockRejectedValue(
+      refused("sale.reissue_not_admitted", { reason: "already_moved" }),
+    );
+    await fill(screen, "taxId", OTHER_TAX_ID);
+    await fill(screen, "legalName", "Other Catering SL");
+    const way = () =>
+      screen.shadowRoot!.querySelector("till-corrective-choice")?.shadowRoot?.textContent ?? "";
+    expect(changeLine(screen)).toContain("a new invoice is issued");
+    expect(way()).toContain("New invoice: printed on A4");
+    await press(screen, api);
+    expect(invoiceMessage(screen)).toBe(t("customer_change.already_moved"));
+    expect(changeLine(screen)).toBe("");
+    expect(way()).toBe("");
+    await fill(screen, "taxId", ACME.taxId);
+    expect(changeLine(screen)).toBe(t("customer_change.same"));
+    expect(way()).toContain("Corrective invoice: printed on A4");
   });
 
   it("shows a refused detail under its field, and the bottom asks to fix it", async () => {
