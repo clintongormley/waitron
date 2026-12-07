@@ -80,7 +80,9 @@ export async function correctionPaymentSales(
 /**
  * Whether the advance `line` takes off no longer stands at it: what the advance stands at
  * (`standsAtCents`, read from the invoice a correction of it is filed against) is not the line's
- * gross, or it has an open correction of its own.
+ * gross, or it has an open correction of its own. Change customer on its full invoice and the
+ * future-date replacement still correct a deposit already taken off, without moving what it stands
+ * at, so neither trips this (advance-taken-off.test.ts).
  */
 async function movedSinceTakenOff(
   tx: Transaction,

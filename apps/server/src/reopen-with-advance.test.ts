@@ -1045,6 +1045,7 @@ describe("Giving back an advance on a bill printed, or reopened, after it was ta
 
     expect(given.status, JSON.stringify(given.json)).toBe(200);
     expect(await refundsOf(advanceId)).toEqual([{ state: "completed", appliedAmount: 2000 }]);
+    expect(await correctivesOf(advanceId)).toEqual([]);
     // The bill still counts the advance given back: Find bills' paid figure does not move.
     expect(before).toMatchObject({ paid: "20.00" });
     expect(await found()).toMatchObject({ paid: before.paid, stillOwed: before.stillOwed });

@@ -1,9 +1,22 @@
 import { randomUUID } from "node:crypto";
 import { describe, expect, it } from "vitest";
+import { Hono } from "hono";
+import { FISCAL_PERMISSIONS } from "@waitron/fiscal-verifactu/src/permissions.js";
+import { mountRecordRemedies } from "@waitron/fiscal-verifactu/src/record-remedy-routes.js";
+import { remedyRequestBody } from "@waitron/fiscal-verifactu/test/remedy-request.js";
+import { refusedWithCaseOpen } from "@waitron/fiscal-verifactu/test/write-path-fixtures.js";
+import { registerModulePermissions, startManagementSession } from "@waitron/identity";
+import { MANAGEMENT_COOKIE } from "@waitron/server-kit";
+import { setFreshManagementSignIn } from "./testing/fresh-management-sign-in.js";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { advanceBills, provisionAdvanceVenue, type AdvanceVenue } from "./testing/advance-bills.js";
 import { inTx, send } from "./testing/bill-venue.js";
+import {
+  adminTillCookie,
+  CUSTOMER_TAX_ID,
+  makeFullInvoice,
+} from "./testing/full-invoice-give-back.js";
 import { issueOrderInvoice } from "./testing/issue-order.js";
 import { placeOrder } from "./testing/order-writer-fixture.js";
 import { testTradingAdmission } from "./testing/trading-admission.js";
@@ -14,6 +27,7 @@ import {
   refusePlainRefundOfAdvance,
   refuseTakenOffAdvance,
 } from "./advance-taken-off.js";
+import { correctionPaymentSales } from "./correction-payments.js";
 import "./errors.js";
 
 let advanceVenue: AdvanceVenue;
@@ -23,12 +37,15 @@ useVenueDb({
   migrations: migrationOptionsFor(manifestSets(), null),
   timeoutMs: 60_000,
   setup: async (db) => {
+    registerModulePermissions(FISCAL_PERMISSIONS);
     advanceVenue = await provisionAdvanceVenue(db);
   },
 });
 
 const venue = () => advanceVenue.venue;
 const {
+  seated,
+  payRest,
   advance,
   restId,
   correctivesAgainst,
@@ -36,6 +53,11 @@ const {
   giveBack,
   previewGiveBack,
   press,
+  pressBody,
+  filedAs,
+  backOutFiled,
+  integrityIssues,
+  numberOf,
   refundsOf,
 } = advanceBills(() => advanceVenue);
 
@@ -151,5 +173,159 @@ describe("a deposit the table's ticket took off, once that ticket is settled and
     expect(pressed).toMatchObject({ status: 409, json: takenOff(advanceId, saleId) });
     expect(await refundsOf(advanceId)).toEqual([]);
     expect(await correctivesAgainst(advanceId)).toEqual([]);
+  });
+});
+
+describe("a deposit made a full invoice after the table's ticket took it off", () => {
+  it("is refused advance_taken_off by Full invoice, its preview and its write, writing nothing", async () => {
+    const adminCookie = await inTx(venue(), (tx) => adminTillCookie(tx, venue()));
+    const { advanceId } = await exampleTable("cash");
+    const refusal = {
+      code: "sale.reissue_not_admitted",
+      params: { saleId: advanceId, reason: "advance_taken_off" },
+    };
+    const recipient = {
+      taxId: CUSTOMER_TAX_ID,
+      legalName: "Acme SL",
+      address: "Calle Mayor 2, 28013 Madrid, Madrid",
+      countryCode: "ES",
+    };
+
+    for (const path of ["full-invoice/preview", "full-invoice"]) {
+      const answer = await send(
+        venue().app,
+        adminCookie,
+        "POST",
+        `/api/transactions/${advanceId}/${path}`,
+        { recipient },
+      );
+      expect(answer.status, JSON.stringify(answer.json)).toBe(409);
+      expect(answer.json).toEqual(refusal);
+    }
+    expect(await correctivesAgainst(advanceId)).toEqual([]);
+  });
+});
+
+/** S/101's €55.00 give-back pressed in cash, then what it filed: S/101 restated at €16.50 and the
+ * deposit's invoice `standingId` credited to zero by its last corrective, `credit`. */
+async function expectBackedOut(
+  saleId: string,
+  standingId: string,
+  credit: { kind: string; names: string[] },
+) {
+  expect(
+    (await inTx(venue(), (tx) => correctionPaymentSales(tx, saleId))).map((sale) => sale.advance),
+  ).toEqual([undefined, { standing: true }]);
+  const given = await press(saleId, await pressBody(saleId, "55.00"));
+  expect(given.status, JSON.stringify(given.json)).toBe(200);
+  const filed = await backOutFiled(saleId, [standingId]);
+  expect(filed.table).toEqual([{ kind: "R5 S", total: "16.50", names: [await numberOf(saleId)] }]);
+  expect(filed.advances[0]!.at(-1)).toEqual({
+    kind: credit.kind,
+    total: "-22.00",
+    names: credit.names,
+  });
+  expect(await integrityIssues()).toEqual([]);
+}
+
+describe("correctives a deposit still gets after the table's ticket took it off, none moving what it stands at", () => {
+  it("Change customer on its full invoice files an R4 restating €22.00, and the table's ticket still backs it out", async () => {
+    const adminCookie = await inTx(venue(), (tx) => adminTillCookie(tx, venue()));
+    const billId = await seated("Burger", "Salad", "Bottle of wine", "Bottle of wine");
+    const advanceId = await advance(billId, "22.00");
+    const { invoiceSaleId } = await makeFullInvoice(venue().app, adminCookie, advanceId);
+    await payRest(billId, "49.50");
+    const saleId = await restId(billId);
+    expect(
+      (await inTx(venue(), (tx) => advancesTakenOff(tx, [advanceId]))).get(advanceId),
+    ).toMatchObject({ saleId });
+
+    const changed = await send(
+      venue().app,
+      adminCookie,
+      "POST",
+      `/api/transactions/${invoiceSaleId}/customer-change`,
+      {
+        submissionId: randomUUID(),
+        recipient: {
+          taxId: CUSTOMER_TAX_ID,
+          legalName: "Acme Foods SL",
+          address: "Calle Mayor 2, 28013 Madrid, Madrid",
+          countryCode: "ES",
+        },
+      },
+    );
+
+    expect(changed.status, JSON.stringify(changed.json)).toBe(200);
+    const [r4, ...more] = await correctivesAgainst(invoiceSaleId);
+    expect(more).toEqual([]);
+    expect(await filedAs(r4!.id)).toEqual({
+      kind: "R4 S",
+      total: "22.00",
+      names: [await numberOf(invoiceSaleId)],
+    });
+    await expectBackedOut(saleId, invoiceSaleId, {
+      kind: "R4 I",
+      names: [await numberOf(r4!.id)],
+    });
+  });
+
+  it("the Fiscal filing page's replacement for AEAT's future-date refusal files an R5 at €22.00, and the table's ticket still backs it out", async () => {
+    const { saleId, advanceId } = await exampleTable("cash");
+    const managementCookie = await inTx(venue(), async (tx) => {
+      const { token } = await startManagementSession(tx, {
+        method: "password",
+        personId: venue().adminId,
+      });
+      await setFreshManagementSignIn(tx, token);
+      return `${MANAGEMENT_COOKIE}=${token}`;
+    });
+    const record = await inTx(venue(), (tx) => refusedWithCaseOpen(tx, advanceId, new Date()));
+    // The default policy, as production mounts it.
+    const app = new Hono();
+    mountRecordRemedies(
+      app,
+      {
+        db: venue().db,
+        recordGeneration: {
+          nodeId: venue().cfg.nodeId,
+          environment: "preproduction",
+          clock: venue().clock,
+          requireClockConfirmed: () => {},
+          requireWritable: () => {},
+        },
+      },
+      () => {},
+    );
+
+    const answer = await send(
+      app,
+      managementCookie,
+      "POST",
+      "/management-api/fiscal-records/remedy",
+      {
+        ...remedyRequestBody({
+          kind: "replacement-invoice",
+          caseRecordId: record.recordId,
+          recordId: record.recordId,
+          actionKey: randomUUID(),
+          reason: "AEAT refused the invoice for a future date",
+        }),
+        operationDate: record.issuedOn,
+      },
+    );
+
+    expect(answer.status, JSON.stringify(answer.json)).toBe(200);
+    const [replacement, ...more] = await correctivesAgainst(advanceId);
+    expect(more).toEqual([]);
+    expect(await filedAs(replacement!.id)).toEqual({
+      kind: "R5 S",
+      total: "22.00",
+      names: [await numberOf(advanceId)],
+    });
+    await expectBackedOut(saleId, replacement!.id, {
+      kind: "R5 I",
+      names: [await numberOf(replacement!.id)],
+    });
   });
 });
