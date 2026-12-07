@@ -602,9 +602,8 @@ string pieces. Where a kind says UNDECIDED, the owner has not yet picked between
 
 ### File sizes
 
-- **Rule:** `346 MB`, `1.2 GB` / `1,2 GB`, everywhere. Produced by `formatBytes` in
-  `packages/shared/src/bytes-format.ts`. The file picker, the image upload error and Box status
-  still write their own until lane E's A1913.
+- **Rule:** `346 MB`, `1.2 GB` / `1,2 GB`, everywhere; a size under half a megabyte in whole
+  kilobytes, `4 kB`. Produced by `formatBytes` in `packages/shared/src/bytes-format.ts`.
 - **Owner decision:** 7 Dec 2026, "One form everywhere (Recommended)" (`~/waitron-campaign-shared/desk/done/20261207-1148-p-a1906-file-sizes.md`).
 
 ### Time zones
