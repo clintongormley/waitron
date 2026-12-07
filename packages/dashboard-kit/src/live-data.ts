@@ -156,9 +156,11 @@ export class LiveData {
     }
   }
 
-  /** Resolves once none of these keys has a read due or in flight, after its observers have seen the
-   * last one's answer or failure, or once the key is no longer observed. A paused read keeps it
-   * waiting. */
+  /** Waits for each key separately: not at all if it is not observed or has no read due or in
+   * flight; otherwise until one of its reads ends, after its observers have been told the answer or
+   * failure, with no further read due then, or until it is no longer observed. A paused read keeps
+   * it waiting. A key already done is not watched again, so another read of it can be in flight
+   * when this resolves. */
   settled(keys: readonly string[]): Promise<void> {
     return Promise.all(
       keys.map((key) => {

@@ -1,5 +1,5 @@
 import type { ReactiveController, ReactiveControllerHost } from "lit";
-import type { LiveData, RequestOptions } from "@waitron/dashboard-kit";
+import { READ_TIME_LIMIT_MS, type LiveData, type RequestOptions } from "@waitron/dashboard-kit";
 import type { AttendanceCommand, AttendanceCommandResult } from "@waitron/dashboard-modules";
 import { codeMessage, codeOf } from "../i18n/codes.js";
 import { t } from "../i18n/t.js";
@@ -30,8 +30,6 @@ export interface AttendanceCommandHost<C> {
 }
 
 const COMMAND_TIME_LIMIT_MS = 25_000;
-/** The dashboard request's own limit on a read. */
-const LIVE_READ_LIMIT_MS = 30_000;
 
 /**
  * Sends an attendance command against the day's revision. After an unknown outcome it reads the
@@ -150,7 +148,7 @@ export class AttendanceCommands<
         signal.removeEventListener("abort", done);
         resolve();
       };
-      const timer = setTimeout(done, LIVE_READ_LIMIT_MS);
+      const timer = setTimeout(done, READ_TIME_LIMIT_MS);
       signal.addEventListener("abort", done);
       void (this.screen.liveReads?.() ?? Promise.resolve()).then(done, done);
     });

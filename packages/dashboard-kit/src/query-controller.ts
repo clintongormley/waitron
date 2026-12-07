@@ -105,8 +105,8 @@ export class QueryController implements ReactiveController {
     this.host.requestUpdate();
   }
 
-  /** With live data, resolves once these watched slots have no read due or in flight, each answer
-   * handed to its apply; a slot not watched is not waited for. Without live data, at once. */
+  /** With live data, waits as `LiveData.settled` does for the keys of the slots watched now; a slot
+   * not watched is not waited for. Without live data, resolves at once. */
   settled(...slots: string[]): Promise<void> {
     const keys = slots.flatMap((slot) => this.#keys.get(slot) ?? []);
     return this.data()?.settled(keys) ?? Promise.resolve();

@@ -539,7 +539,13 @@ describe("query controller settled", () => {
     controller.release("other");
     data.invalidate([{ type: "time_entries" }]);
     const settled = controller.settled("queue", "other", "never-watched");
+    let done = false;
+    void settled.then(() => {
+      done = true;
+    });
     await vi.waitFor(() => expect(answers).toHaveLength(2));
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(done).toBe(false);
     answers[1]!(2);
     await settled;
     expect(applied).toEqual([1, 2]);

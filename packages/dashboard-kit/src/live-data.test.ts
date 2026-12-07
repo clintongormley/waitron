@@ -392,6 +392,27 @@ describe("settled", () => {
     observed.unsubscribe();
   });
 
+  it("waits for the invalidated read that has already started until it answers", async () => {
+    const data = new LiveData();
+    const { read, answers } = controlled();
+    const observed = data.observe(
+      { key: "queue", dependencies: [{ type: "time_entries" }], read },
+      () => {},
+    );
+    await vi.waitFor(() => expect(read).toHaveBeenCalledTimes(1));
+    answers[0]!.resolve(1);
+    await vi.waitFor(() => expect(observed.snapshot.status).toBe("ready"));
+    data.invalidate([{ type: "time_entries" }]);
+    await vi.waitFor(() => expect(read).toHaveBeenCalledTimes(2));
+    const state = track(data.settled(["queue"]));
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(state.done).toBe(false);
+    answers[1]!.resolve(2);
+    await vi.waitFor(() => expect(state.done).toBe(true));
+    expect(observed.snapshot.value).toBe(2);
+    observed.unsubscribe();
+  });
+
   it("settles when the read fails, and at once when nothing is due or the key is unknown", async () => {
     const data = new LiveData();
     const { read, answers } = controlled();
