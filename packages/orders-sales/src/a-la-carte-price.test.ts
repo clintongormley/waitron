@@ -1,39 +1,9 @@
 import { products, withTransaction } from "@waitron/db";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
-import { aLaCarteUnitCents } from "@waitron/menu";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
-import type { FrozenOffer, MenuDocument } from "@waitron/shared";
+import type { MenuDocument } from "@waitron/shared";
 import { describe, expect, it } from "vitest";
 import { setMenuALaCartePrices } from "./a-la-carte-price.js";
-
-describe("aLaCarteUnitCents", () => {
-  const offer = {
-    productId: "dish",
-    unitPrice: "8.00",
-    variants: [{ id: "large", unitPrice: "11.50" }],
-  } as unknown as FrozenOffer;
-  const own = { dishCents: 500, variantCents: 700 };
-
-  it("answers the holding menu's price for a product it sells", () => {
-    expect(aLaCarteUnitCents(offer, null, own)).toBe(800);
-  });
-
-  it("answers the menu's price of a listed variant", () => {
-    expect(aLaCarteUnitCents(offer, "large", own)).toBe(1150);
-  });
-
-  it("answers the variant's own price when the menu does not list the product", () => {
-    expect(aLaCarteUnitCents(undefined, "small", own)).toBe(700);
-  });
-
-  it("answers the variant's own price when the menu lists the dish but not the variant", () => {
-    expect(aLaCarteUnitCents(offer, "small", own)).toBe(700);
-  });
-
-  it("answers the dish's own price when the variant has none", () => {
-    expect(aLaCarteUnitCents(undefined, "small", { dishCents: 500, variantCents: null })).toBe(500);
-  });
-});
 
 describe("setMenuALaCartePrices", () => {
   const suite = useVenueDb({ migrations: migrationOptionsFor(manifestSets(), null) });

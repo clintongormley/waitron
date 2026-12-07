@@ -30,11 +30,18 @@ describe("a set-menu dish's price outside the set menu", () => {
     expect(aLaCarteUnitCents(listed, "large", { dishCents: 900, variantCents: 1000 })).toBe(1000);
   });
 
-  it("falls back to the dish's own price when no menu lists it", () => {
-    expect(aLaCarteUnitCents(undefined, null, own)).toBe(900);
+  it("falls back to the variant's own price when no menu lists the dish", () => {
     expect(aLaCarteUnitCents(undefined, "large", { dishCents: 900, variantCents: 1100 })).toBe(
       1100,
     );
+  });
+
+  it("falls back to the dish's own price when no menu lists it and no variant is chosen", () => {
+    expect(aLaCarteUnitCents(undefined, null, own)).toBe(900);
+  });
+
+  it("falls back to the dish's own price when the chosen variant has no price of its own", () => {
+    expect(aLaCarteUnitCents(undefined, "small", own)).toBe(900);
   });
 });
 

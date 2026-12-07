@@ -106,10 +106,10 @@ describe("preparing a future unit snapshot", () => {
 describe("staffUnitPresentation", () => {
   const each = {
     id: EACH_UNIT_ID,
-    staffName: "each",
-    staffAbbreviation: "ea",
-    name: { en: "each", fr: "French each" },
-    abbreviation: { en: "ea", fr: "fr-ea" },
+    staffName: "Staff each",
+    staffAbbreviation: "staff-ea",
+    name: { en: "English each", fr: "French each" },
+    abbreviation: { en: "en-ea", fr: "fr-ea" },
   };
 
   it("shows the built-in unit in the staff member's language even when the menu does not offer it", () => {
@@ -120,7 +120,10 @@ describe("staffUnitPresentation", () => {
   });
 
   it("falls back to the menu presentation where the built-in unit has no text in that language", () => {
-    expect(staffUnitPresentation(each, "de", config)).toEqual({ name: "each", abbreviation: "ea" });
+    expect(staffUnitPresentation(each, "de", config)).toEqual({
+      name: "English each",
+      abbreviation: "en-ea",
+    });
   });
 
   it("keeps a venue's own unit to the menu's languages", () => {
