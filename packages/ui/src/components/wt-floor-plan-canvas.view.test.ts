@@ -365,6 +365,18 @@ it("two successive empty-grid touch taps each clear the selection", async () => 
   expect(selections).toEqual([{ key: null }, { key: null }]);
 });
 
+it("a touch tap on a refused table's reason leaves the selection alone", async () => {
+  const el = await canvas("T1");
+  el.tables = [{ ...el.tables[0]!, refused: "Booked at 21:00" }, el.tables[1]!];
+  await settled(el);
+  const selections = events(el, "wt-table-select");
+  const reason = part(el, "refused-reason");
+  const at = centre(reason);
+  pointer(reason, "pointerdown", 1, at.x, at.y);
+  pointer(window, "pointerup", 1, at.x, at.y);
+  expect(selections).toEqual([]);
+});
+
 it("a pen pans an unselected table and taps it to select, then drags it", async () => {
   const el = await canvas();
   const moves = events(el, "wt-table-move");
@@ -426,10 +438,27 @@ it("an empty zoomed-out grid still fills the viewport without scrollbars", async
   el.tables = [];
   await el.updateComplete;
   part(el, "viewport").dispatchEvent(
-    new WheelEvent("wheel", { bubbles: true, ctrlKey: true, deltaY: 100 }),
+    new WheelEvent("wheel", { bubbles: true, composed: true, ctrlKey: true, deltaY: 100 }),
   );
   await settled(el);
   const viewport = part(el, "viewport");
+  expect(parseFloat(getComputedStyle(part(el, "grid")).zoom)).toBeCloseTo(0.5, 5);
+  expect(part(el, "grid").getBoundingClientRect().width).toBe(600);
+  expect(part(el, "grid").getBoundingClientRect().height).toBe(360);
+  expect(viewport.scrollWidth).toBe(viewport.clientWidth);
+  expect(viewport.scrollHeight).toBe(viewport.clientHeight);
+});
+
+it("an empty zoomed-in grid still fills the viewport without scrollbars", async () => {
+  const el = await canvas();
+  el.tables = [];
+  await el.updateComplete;
+  part(el, "viewport").dispatchEvent(
+    new WheelEvent("wheel", { bubbles: true, composed: true, ctrlKey: true, deltaY: -60 }),
+  );
+  await settled(el);
+  const viewport = part(el, "viewport");
+  expect(parseFloat(getComputedStyle(part(el, "grid")).zoom)).toBeCloseTo(2 ** 0.6, 5);
   expect(part(el, "grid").getBoundingClientRect().width).toBe(600);
   expect(part(el, "grid").getBoundingClientRect().height).toBe(360);
   expect(viewport.scrollWidth).toBe(viewport.clientWidth);
@@ -840,6 +869,27 @@ it("a table that pokes out only on the left, set by the parent during a drag, gr
   expect({ left: viewport.scrollLeft, top: viewport.scrollTop }).toEqual({
     left: scroll.left + 24,
     top: scroll.top,
+  });
+  expect(centre(button(el))).toEqual(under);
+});
+
+it("a table that pokes out only at the top, set by the parent during a drag, grows the room at the top alone, scrolled away under the pointer", async () => {
+  const { el } = await draggingIn("width: 600px; height: 360px", 1);
+  const viewport = part(el, "viewport");
+  const room = offsetOf(el, button(el));
+  const scroll = { left: viewport.scrollLeft, top: viewport.scrollTop };
+  const under = centre(button(el));
+  const topOnly: PlanCanvasTable = {
+    ...table("Corner", 40, 0),
+    placement: { ...table("Corner", 40, 0).placement, rotation: 45 },
+  };
+  el.tables = [table("T1", 20, 10), topOnly];
+  await settled(el);
+  await settled(el);
+  expect(offsetOf(el, button(el))).toEqual({ left: room.left, top: room.top + 24 });
+  expect({ left: viewport.scrollLeft, top: viewport.scrollTop }).toEqual({
+    left: scroll.left,
+    top: scroll.top + 24,
   });
   expect(centre(button(el))).toEqual(under);
 });

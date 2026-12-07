@@ -1002,6 +1002,11 @@ async function emptyAdd(el: MenusScreen, action: string): Promise<void> {
   await settleStructure(el);
 }
 
+/** The keys of every row drawn in the structure, in order. */
+function shownKeys(el: MenusScreen): string[] {
+  return allInStructure(el, "tbody tr[data-row-key]").map((row) => row.dataset.rowKey!);
+}
+
 /** The keys of the rows drawn at the menu's own top level, under the menu's own row, in order. */
 function topLevelKeys(el: MenusScreen): string[] {
   return allInStructure(el, 'tbody tr[aria-level="2"]').map((row) => row.dataset.rowKey!);
@@ -4394,8 +4399,6 @@ describe("the Structure tree", () => {
 
     type Input = HTMLElementTagNameMap["wt-input"];
     const searchBox = (el: MenusScreen) => q<Input>(el, 'wt-input[name="structure-search"]')!;
-    const shownKeys = (el: MenusScreen) =>
-      allInStructure(el, "tbody tr[data-row-key]").map((tr) => tr.dataset.rowKey!);
 
     async function typeSearch(el: MenusScreen, value: string): Promise<void> {
       emit(searchBox(el), "wt-change", { value });
@@ -4582,10 +4585,13 @@ describe("the Structure tree", () => {
       const el = await mountLunch();
       await pressSelect(el);
       await tick(el, "m-burger");
+      const unfiltered = shownKeys(el);
+      expect(unfiltered).toEqual(["root", "m-burger", "m-drinks", "m-fav"]);
       const search = page.getByRole("searchbox", { name: "Search this menu" });
       await search.fill("Drinks");
       await settleStructure(el);
       expect(structure(el).search).toBe("Drinks");
+      expect(shownKeys(el)).toEqual(["m-drinks", "m-fav/m-fav-drinks"]);
       const field = search.element() as HTMLInputElement;
 
       await userEvent.keyboard("{Escape}");
@@ -4593,7 +4599,13 @@ describe("the Structure tree", () => {
       expect(field.value).toBe("");
       await settleStructure(el);
       expect(structure(el).search).toBe("");
+      expect(shownKeys(el)).toEqual(unfiltered);
       expect(structure(el).selected).toEqual(["m-burger"]);
+      expect(structure(el).selecting).toBe(true);
+
+      await userEvent.keyboard("{Escape}");
+      await settleStructure(el);
+      expect(structure(el).selecting).toBe(false);
     });
 
     it("names the selection Cancel separately from the form Cancel", async () => {
@@ -10485,8 +10497,6 @@ it.each(["en", "es"])("A462 Structure has one Select mode in %s", async (locale)
 });
 
 it("A462 Structure root updates editor without reopening the root", async () => {
-  const shownKeys = (el: MenusScreen) =>
-    allInStructure(el, "tbody tr[data-row-key]").map((row) => row.dataset.rowKey);
   const live = new LiveData();
   const client = api({ liveData: live });
   const el = await mountLunch(client);

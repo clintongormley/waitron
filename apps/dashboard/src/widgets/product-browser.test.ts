@@ -467,6 +467,7 @@ it("Escape clears the Products search before it clears the selection", async () 
   await selectKeys(el, ["bread"]);
   const search = el.shadowRoot!.querySelector('wt-input[name="menu-search"]')!;
   const field = search.shadowRoot!.querySelector("input")!;
+  const unfiltered = await rowKeys(el);
   await userEvent.click(field);
   await userEvent.keyboard("ola");
   expect(await rowKeys(el)).toEqual(["cola"]);
@@ -474,6 +475,7 @@ it("Escape clears the Products search before it clears the selection", async () 
   await userEvent.keyboard("{Escape}");
 
   expect(field.value).toBe("");
+  expect(await rowKeys(el)).toEqual(unfiltered);
   const bread = (await tableOf(el)).shadowRoot!.querySelector<HTMLInputElement>(
     '[data-test="select-bread"]',
   );

@@ -2373,6 +2373,26 @@ it("reveal leaves a table already in view where it is", async () => {
   expect(viewportOf(el).scrollLeft).toBe(0);
 });
 
+it("reveal measures from the canvas, not the window, in a canvas below and right of the window's corner", async () => {
+  const el = await canvas([
+    table("above", "T1", { x: 2, y: 2 }),
+    table("inside", "T2", { x: 2, y: 50 }),
+    table("tall", "T3", { x: 2, y: 80, height: 40 }),
+  ]);
+  el.style.margin = "100px 0 0 80px";
+  await settled(el);
+  const viewport = viewportOf(el);
+  const top = () => viewport.getBoundingClientRect().top;
+  viewport.scrollTop = 40 * 12;
+  el.reveal("above");
+  expect(button(el, "above").getBoundingClientRect().top).toBeCloseTo(top(), 0);
+  viewport.scrollTop = 40 * 12;
+  el.reveal("inside");
+  expect(viewport.scrollTop).toBe(40 * 12);
+  el.reveal("tall");
+  expect(button(el, "tall").getBoundingClientRect().top).toBeCloseTo(top(), 0);
+});
+
 it("reveal brings a refused table's reason below it into view", async () => {
   const el = await canvas([refusedTable("t1", "T1", "Booked 12 Oct, 21:00", { x: 2, y: 40 })]);
   await settled(el);

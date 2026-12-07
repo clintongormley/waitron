@@ -194,6 +194,39 @@ test.each([false, true])(
   },
 );
 
+/** A primary press and its click at one point of the native dialog, as on its edge or backdrop. */
+function tapDialogAt(dialog: HTMLDialogElement, clientX: number, clientY: number): void {
+  const at = { bubbles: true, composed: true, button: 0, clientX, clientY };
+  dialog.dispatchEvent(new PointerEvent("pointerdown", { ...at, isPrimary: true }));
+  dialog.dispatchEvent(new MouseEvent("click", at));
+}
+
+test.each(["left", "right", "top", "bottom"] as const)(
+  "an opted-in dialog asks to close for a tap just past its %s edge, not for one on the edge",
+  async (side) => {
+    const el = (await mount(
+      '<wt-dialog dismiss-on-backdrop heading="Settings">Body</wt-dialog>',
+    )) as WtDialog;
+    const decide = vi.fn(async () => false);
+    el.beforeClose = decide;
+    el.open = true;
+    await el.updateComplete;
+    const dialog = el.shadowRoot!.querySelector("dialog")!;
+    const box = dialog.getBoundingClientRect();
+    const [x, y] = [Math.round((box.left + box.right) / 2), Math.round((box.top + box.bottom) / 2)];
+    const [edgeX, edgeY, pastX, pastY] = {
+      left: [box.left, y, -1, 0],
+      right: [box.right, y, 1, 0],
+      top: [x, box.top, 0, -1],
+      bottom: [x, box.bottom, 0, 1],
+    }[side];
+    tapDialogAt(dialog, edgeX, edgeY);
+    expect(decide).not.toHaveBeenCalled();
+    tapDialogAt(dialog, edgeX + pastX, edgeY + pastY);
+    expect(decide).toHaveBeenCalledExactlyOnceWith("backdrop");
+  },
+);
+
 test("renders the heading", async () => {
   const el = await mount('<wt-dialog heading="Void sale">body</wt-dialog>');
   expect(el.shadowRoot!.querySelector("h2")?.textContent?.trim()).toBe("Void sale");
@@ -277,6 +310,18 @@ test("draws a slotted heading icon before the heading, and the heading alone nam
   expect(iconBox.right).toBeLessThanOrEqual(heading.getBoundingClientRect().left);
   const dialog = el.shadowRoot!.querySelector("dialog")!;
   await expect.element(page.elementLocator(dialog)).toHaveAccessibleName("Terrace Solo is paired");
+});
+
+test("runs the heading row half a help badge past its text only while a help badge is slotted", async () => {
+  const el = (await mount(
+    '<wt-dialog heading="Card readers" style="--wt-help-badge-target: 32px"><wt-help-tooltip slot="help" mode="help-mode" aria-label="Help: Card readers">Pairing.</wt-help-tooltip>body</wt-dialog>',
+  )) as WtDialog;
+  el.open = true;
+  await el.updateComplete;
+  const row = el.shadowRoot!.querySelector(".heading-row")!;
+  await vi.waitFor(() => expect(getComputedStyle(row).paddingInlineEnd).toBe("16px"));
+  el.querySelector("wt-help-tooltip")!.remove();
+  await vi.waitFor(() => expect(getComputedStyle(row).paddingInlineEnd).toBe("0px"));
 });
 
 test("declares an explicit dialog role, not just the native element's implicit one", async () => {
@@ -2102,6 +2147,21 @@ test("asks only the top guarded dialog on Escape once focus has fallen to the pa
   expect(belowDecide).not.toHaveBeenCalled();
 });
 
+test("asks the top guarded dialog on a page-body Escape after the one below it is put back, and claims the key", async () => {
+  const below = (await mount('<wt-modal heading="Below">draft</wt-modal>')) as WtDialog;
+  const belowDecide = vi.fn(async () => false);
+  below.beforeClose = belowDecide;
+  below.open = true;
+  await below.updateComplete;
+  const { decide } = await openThenDisableFocusedField("wt-modal", true);
+  takeOut(below)();
+  await below.updateComplete;
+  await focusPageBody();
+  expect(document.body.dispatchEvent(escapeKey("plain"))).toBe(false);
+  expect(decide).toHaveBeenCalledExactlyOnceWith("escape");
+  expect(belowDecide).not.toHaveBeenCalled();
+});
+
 test("an Escape inside a plain native dialog opened over a guarded one is not its to answer", async () => {
   const { decide } = await openThenDisableFocusedField("wt-modal", true);
   const above = document.createElement("dialog");
@@ -2175,6 +2235,28 @@ test("leaves a page-body Escape to a plain native modal dialog opened over a gua
   await userEvent.keyboard("{Escape}");
   await vi.waitFor(() => expect(above.open).toBe(false));
   expect(decide).not.toHaveBeenCalled();
+});
+
+test("leaves a page-body Escape to a native modal dialog in another component's shadow root opened over a guarded one", async () => {
+  const { el, decide } = await openThenDisableFocusedField("wt-modal", true);
+  const requests = vi.fn();
+  el.shadowRoot!.querySelector("dialog")!.addEventListener("cancel", requests);
+  el.addEventListener("wt-close", requests);
+  const strip = document.createElement("div");
+  host.append(strip);
+  const above = document.createElement("dialog");
+  above.textContent = "Main box silent";
+  above.setAttribute("closedby", "none");
+  above.addEventListener("cancel", (event) => event.preventDefault());
+  strip.attachShadow({ mode: "open" }).append(above);
+  above.showModal();
+  await focusPageBody();
+  await userEvent.keyboard("{Escape}");
+  await el.updateComplete;
+  expect(above.open).toBe(true);
+  expect(decide).not.toHaveBeenCalled();
+  expect(requests).not.toHaveBeenCalled();
+  expect(el.open).toBe(true);
 });
 
 test("still asks a guarded dialog on a page-body Escape when it sits inside a native modal dialog", async () => {

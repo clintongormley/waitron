@@ -144,3 +144,12 @@ test("a full-screen dialog fills the visible band with no outer scroller or tab 
   expect(body.scrollTop).toBe(0);
   expect(body.hasAttribute("tabindex")).toBe(false);
 });
+
+test("hands on no top edge once closed", async () => {
+  await page.viewport(390, 640);
+  const { modal } = await openTall("wt-modal", 'size="standard" block-start="180"', {});
+  expect(modal.openBlockStart).toBeCloseTo(180, 0);
+  modal.open = false;
+  await modal.updateComplete;
+  expect(modal.openBlockStart).toBeUndefined();
+});
