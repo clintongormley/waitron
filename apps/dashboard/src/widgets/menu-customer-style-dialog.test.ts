@@ -1,6 +1,6 @@
 import { published } from "@waitron/customer-menu/testing";
 import { registerIcons } from "@waitron/ui";
-import { chooseFiles } from "@waitron/ui/src/test-helpers.js";
+import { chooseFiles, chooseOption } from "@waitron/ui/src/test-helpers.js";
 import {
   DEFAULT_CUSTOMER_MENU_PRINT,
   type CustomerMenuAppearance,
@@ -755,4 +755,71 @@ it("fills the colour code from the colour picker and saves the picked colour", a
     },
     undefined,
   );
+});
+
+it("shows a font refusal beside the font while editing the style", async () => {
+  const { el } = await mount({
+    saveCustomerStyle: async () => {
+      throw { code: "management.request_invalid", params: { field: "headingFontFile" } };
+    },
+  });
+  await openEditor();
+  await colourField("Page colour").fill("#ffffff");
+  await saveButton().click();
+  await expect
+    .element(page.getByText(t("customer_menu.style.font_invalid"), { exact: true }))
+    .toBeVisible();
+  expect(await dialogMessageOf(modalOf(el))).toBe("");
+  expect(formErrorOf(el)).not.toBe(t("customer_menu.style.font_invalid"));
+});
+
+it("shows a font refusal as the form's message while naming a style copy", async () => {
+  const { el } = await mount({
+    saveCustomerStyle: async () => {
+      throw { code: "management.request_invalid", params: { field: "textFontFile" } };
+    },
+  });
+  await openEditor();
+  await page.getByRole("button", { name: "Save as new style…", exact: true }).click();
+  await page.getByRole("textbox", { name: "Style name", exact: true }).fill("Garden");
+  await page.getByRole("button", { name: "Save as new style", exact: true }).click();
+  await expect.poll(() => formErrorOf(el)).toBe(t("customer_menu.style.font_invalid"));
+});
+
+it("saves an uploaded heading font as its file name and bytes, leaving the text font alone", async () => {
+  const url = new URL("../assets/google-sans-medium-latin.woff2", import.meta.url);
+  const bytes = new Uint8Array(await (await fetch(url)).arrayBuffer());
+  const file = new File([bytes], "Menu face.woff2", { type: "font/woff2" });
+  const { el, saveCustomerStyle } = await mount({ getCustomerStyle: async () => stored({}, []) });
+  await openEditor();
+  chooseFiles(
+    el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-file-input"]>(
+      "wt-file-input[name=headingFontFile]",
+    )!,
+    file,
+  );
+  await expect.element(saveButton()).toBeEnabled();
+  await saveButton().click();
+  await expect.poll(() => saveCustomerStyle.mock.calls.length).toBe(1);
+  const sent = saveCustomerStyle.mock.calls[0]![2] as CustomerMenuAppearance;
+  expect(sent.headingFontFile).toEqual({
+    name: "Menu face.woff2",
+    base64: btoa(bytes.reduce((text, byte) => text + String.fromCharCode(byte), "")),
+  });
+  expect("textFontFile" in sent).toBe(false);
+});
+
+it("removes a saved uploaded font when a built-in font is chosen instead", async () => {
+  const { el, saveCustomerStyle } = await mount({
+    getCustomerStyle: async () =>
+      stored({ headingFontFile: { hash: "ab".repeat(32), name: "Old face.woff2" } }, []),
+  });
+  await openEditor();
+  await chooseOption(el.shadowRoot!.querySelector("wt-combobox[name=headingFont]")!, "serif");
+  await expect.element(saveButton()).toBeEnabled();
+  await saveButton().click();
+  await expect.poll(() => saveCustomerStyle.mock.calls.length).toBe(1);
+  const sent = saveCustomerStyle.mock.calls[0]![2] as CustomerMenuAppearance;
+  expect(sent.headingFontFile).toBeNull();
+  expect(sent.headingFont).toBe("serif");
 });

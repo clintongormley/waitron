@@ -346,3 +346,23 @@ it("shows a new style's name refusal beside its name field and keeps the typed n
   );
   expect(changed).not.toHaveBeenCalled();
 });
+
+it("saves a named copy as a new style and hands the menu over to it", async () => {
+  const garden: CustomerMenuStyle = { ...terrace, id: "garden", name: "Garden" };
+  const { saveCustomerStyle, changed } = await mount({ save: async () => garden });
+  await button("Save as new style…").click();
+  await nameField().fill("  Garden ");
+  await button("Save as new style").click();
+  await expect.poll(() => changed.mock.calls.length).toBe(1);
+  expect(saveCustomerStyle).toHaveBeenCalledExactlyOnceWith(
+    "menu",
+    "terrace",
+    terrace.appearance,
+    "Garden",
+  );
+  expect((changed.mock.calls[0]![0] as CustomEvent).detail).toEqual({
+    action: "copy",
+    styleId: "garden",
+    style: garden,
+  });
+});
