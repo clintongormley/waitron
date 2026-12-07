@@ -401,7 +401,11 @@ it("Receipt opens without waiting for a changed Invoice printer's offer", async 
   expect(getInvoiceDeliveries).toHaveBeenCalledTimes(2);
 });
 
-async function orderless(overrides: Record<string, unknown> = {}) {
+/** A receipt found from Find a bill: orderless unless `workingOrderId` names its bill. */
+async function orderless(
+  overrides: Record<string, unknown> = {},
+  workingOrderId: string | null = null,
+) {
   const api = stubApi({
     getTill: vi.fn().mockResolvedValue({
       ...till,
@@ -429,11 +433,57 @@ async function orderless(overrides: Record<string, unknown> = {}) {
   emit(shell(el), "find-bill");
   await flush(el);
   emit(el.shadowRoot!.querySelector("till-find-bill-screen")!, "find-transaction-open", {
-    row: transactionRow({ saleId: "sale-history", workingOrderId: null }),
+    row: transactionRow({ saleId: "sale-history", workingOrderId }),
   });
   await flush(el);
   return { el, api };
 }
+
+const patio = equipmentItem("patio", "Patio", { kind: "receipt" });
+const noneAssigned = { roles: [roleOf("receipt", null, [bar, patio])] };
+
+it("a bill's found receipt offers its original no other receipt printer when the device has none assigned", async () => {
+  const { el, api } = await orderless(
+    {
+      getTransactionReceipt: vi
+        .fn()
+        .mockResolvedValue({ ...invoiceOf("12.00"), invoiceType: "F2", locale: "en-GB" }),
+      getReceiptPrintStatus: vi.fn().mockResolvedValue({ status: "not_queued" }),
+      getReceiptEmailDeliveries: vi.fn().mockResolvedValue(null),
+      previewFullInvoice: vi.fn().mockReturnValue(new Promise(() => {})),
+      getDeviceEquipment: vi.fn().mockResolvedValue(noneAssigned),
+    },
+    "wo-history",
+  );
+  await press(el, "reprint");
+  const sheet = ticket(el).shadowRoot!;
+  expect(sheet.querySelector("wt-combobox[name=printerId]")).toBeNull();
+  expect(sheet.querySelector("[data-print-again]")!.hasAttribute("disabled")).toBe(true);
+  expect(
+    sheet.querySelector(".print-again-content [data-test=receipt-no-printer]")!.textContent!.trim(),
+  ).toBe("No receipt printer is assigned to this device.");
+  expect(api.printReceipt).not.toHaveBeenCalled();
+});
+
+it("an orderless R1's original, with no receipt printer assigned, prints on the printer chosen by the reprint route", async () => {
+  const { el, api } = await orderless({
+    getTransactionReceipt: vi.fn().mockResolvedValue({ ...invoiceOf("12.00"), invoiceType: "R1" }),
+    getDeviceEquipment: vi.fn().mockResolvedValue(noneAssigned),
+    reprintTransaction: vi.fn().mockResolvedValue(undefined),
+  });
+  await press(el, "reprint");
+  const sheet = ticket(el).shadowRoot!;
+  expect(sheet.querySelector(".print-again-content [data-test]")).toBeNull();
+  await chooseOption(sheet.querySelector<WtCombobox>("wt-combobox[name=printerId]")!, "patio");
+  await userEvent.click(sheet.querySelector<HTMLElement>("[data-print-again]")!);
+  await flush(el);
+  expect(api.reprintTransaction).toHaveBeenCalledExactlyOnceWith(
+    "sale-history",
+    undefined,
+    "patio",
+  );
+  expect(api.printReceipt).not.toHaveBeenCalled();
+});
 
 it.each(["receipt", "a4"] as const)(
   "orderless Print again prints the full invoice on its own %s printer; no receipt before its original",

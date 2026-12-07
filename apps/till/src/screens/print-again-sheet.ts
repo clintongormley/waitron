@@ -96,12 +96,13 @@ export function foundPrintAgainView(
 ): PrintAgainView {
   const choosesPrinter = ticket.invoicePrintersEnabled && ticket.canPrintReceipt;
   const role = ticket.receiptEquipment ?? ticket.deviceReceiptRole;
-  // A bill's original receipt goes by a route that takes no printer: it prints on the device's own.
-  const ownOnly = designation === "original" && !ticket.receiptCopiesOnly && role?.resolved;
-  const receipt = ownOnly ? { ...role, choices: [] } : role;
+  // A bill's original receipt goes by a route that takes no printer: only the device's own prints it.
+  const billOriginal = designation === "original" && !ticket.receiptCopiesOnly;
+  const receipt = billOriginal && role ? { ...role, choices: [] } : role;
   const full = choosesPrinter && deliversAsFullInvoice(ticket.result);
   const whole = (full && ticket.deliveries?.actions.print?.printers) || [];
   const printers = printAgainPrinters(receipt, designation !== null, whole);
+  const receiptOffered = printers.some((printer) => !printer.whole);
   return {
     hint: role?.resolved?.name ?? "",
     printers,
@@ -113,7 +114,7 @@ export function foundPrintAgainView(
       ticket.originalReceiptBusy ||
       (choosesPrinter && printers.length === 0),
     note:
-      choosesPrinter && designation !== null
+      choosesPrinter && designation !== null && (ticket.invoicePrinterReadFailed || !receiptOffered)
         ? receiptPrinterNote(
             {
               result: ticket.result,
@@ -141,7 +142,7 @@ export interface PrintAgainView {
   languages: string[];
   defaultLanguage: string;
   guestLanguage?: string;
-  /** Why the device's own receipt printer cannot print, or that its printers could not be read. */
+  /** Why the sheet offers no receipt printer, or that the receipt printers could not be read. */
   note: TemplateResult | typeof nothing;
   busy: boolean;
   print: PrintAgain;

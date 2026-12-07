@@ -175,27 +175,71 @@ it("leaves out the device's own printer while it is switched off", () => {
   ]);
 });
 
-function foundView(role: RoleEquipment | undefined, read: Partial<{ failed: boolean }> = {}) {
+/** A receipt found from Find a bill, on its bill unless `ticket` says otherwise. */
+function foundView(
+  role: RoleEquipment | undefined,
+  read: Partial<{ failed: boolean }> = {},
+  designation: "original" | "duplicate" = "duplicate",
+  ticket: Partial<{ receiptCopiesOnly: boolean; result: { invoiceType: "F2" | "R1" } }> = {},
+) {
   const opened = vi.fn();
   const view = foundPrintAgainView(
     {
       invoicePrintersEnabled: true,
       canPrintReceipt: true,
       receiptCopiesOnly: false,
+      result: { invoiceType: "F2" },
+      ...ticket,
       receiptEquipment: role,
       copyLanguages: [],
-      result: { invoiceType: "F2" },
       invoiceLocale: "en-GB",
       deliveryBusy: false,
       originalReceiptBusy: false,
       invoicePrinterLoading: false,
       invoicePrinterReadFailed: read.failed ?? false,
     },
-    "duplicate",
+    designation,
     opened,
   );
   return { view, opened };
 }
+
+it("offers a copy the other receipt printers without a note when the device has none assigned, and says so when none is usable", async () => {
+  const listed = await opened(foundView(roleOf("receipt", null, [bar])).view);
+  expect(listed.box("printerId")!.options.map((option) => option.label)).toEqual(["Bar"]);
+  expect(listed.button().hasAttribute("disabled")).toBe(false);
+  expect(listed.root.querySelector(".print-again-content [data-test]")).toBeNull();
+  cleanupWidgets();
+  const none = await opened(foundView(roleOf("receipt", null, [held, off])).view);
+  expect(none.box("printerId")).toBeNull();
+  expect(none.button().hasAttribute("disabled")).toBe(true);
+  expect(none.root.querySelector("[data-test=receipt-no-printer]")!.textContent!.trim()).toBe(
+    "This device has no receipt printer assigned to print the copy.",
+  );
+});
+
+it("offers a bill's original no other receipt printer when the device has none assigned, and says so", async () => {
+  const { root, box, button } = await opened(
+    foundView(roleOf("receipt", null, [bar]), {}, "original").view,
+  );
+  expect(box("printerId")).toBeNull();
+  expect(button().hasAttribute("disabled")).toBe(true);
+  expect(root.querySelector("[data-test=receipt-no-printer]")!.textContent!.trim()).toBe(
+    "No receipt printer is assigned to this device.",
+  );
+});
+
+it("offers an orderless corrective invoice's original, which goes by the route that takes a printer, every usable receipt printer", async () => {
+  const { root, box, button } = await opened(
+    foundView(roleOf("receipt", null, [bar]), {}, "original", {
+      receiptCopiesOnly: true,
+      result: { invoiceType: "R1" },
+    }).view,
+  );
+  expect(box("printerId")!.options.map((option) => option.label)).toEqual(["Bar"]);
+  expect(button().hasAttribute("disabled")).toBe(false);
+  expect(root.querySelector(".print-again-content [data-test]")).toBeNull();
+});
 
 it.each([
   [
