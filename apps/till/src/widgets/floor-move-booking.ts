@@ -5,6 +5,8 @@ import type { FloorBookingMoveRead, TableState } from "../api/floor-api.js";
 import { codeMessage } from "../i18n/codes.js";
 import { countText, fill, t } from "../i18n/t.js";
 import { asRefusal } from "../state/draft-sync.js";
+import { FloorBookingWarnings, type FloorBookingHost } from "../state/floor-booking-warning.js";
+import type { FloorOtherJob } from "../state/floor-jobs.js";
 import { needsMovingToday, shownName } from "../state/floor-today.js";
 import { floorMoveConfirm, floorMoveTargets } from "./floor-move-steps.js";
 import {
@@ -28,21 +30,25 @@ interface Move {
   pinError?: ApproverRefusal;
 }
 
-interface FloorBookingMoveHost {
-  api?: TillApi;
+interface FloorBookingMoveHost extends FloorBookingHost {
   tables: readonly TableState[];
-  canChangeToday: boolean;
-  operatorSession: number;
-  requestUpdate(): void;
 }
 
 export class FloorBookingMove {
   #move?: Move;
+  readonly warnings: FloorBookingWarnings;
 
   constructor(
     private host: FloorBookingMoveHost,
     private refresh: () => void,
-  ) {}
+  ) {
+    this.warnings = new FloorBookingWarnings(host);
+  }
+
+  forJobs(rows: readonly FloorOtherJob[]): this {
+    this.warnings.observe(rows);
+    return this;
+  }
 
   readonly open = (source: TableState): void => {
     const { api, canChangeToday, operatorSession } = this.host;
@@ -93,6 +99,7 @@ export class FloorBookingMove {
       await api.moveBooking(move.source.id, details.booking.id, move.time, target.id, override);
       if (!this.#current(sending)) return;
       this.#set();
+      this.warnings.clear();
       this.refresh();
     } catch (error) {
       if (!this.#current(sending)) return;

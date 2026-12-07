@@ -632,6 +632,13 @@ it("opens a due booking on an occupied table and moves only that booking after a
     destinationBooking: { time: "18:30", name: "Miller", partySize: 4 },
     authorizers: expect.arrayContaining([expect.objectContaining({ personId: approver!.id })]),
   });
+  const warning = await app.request(`${path}?time=13:45&view=warning`, { headers: { cookie } });
+  expect(warning.headers.get("Cache-Control")).toBe("no-store");
+  expect(await warning.json()).toEqual({ name: "Garcia", partySize: 4 });
+  const free = await app.request(`/api/tables/${b}/move-booking?time=18:30&view=warning`, {
+    headers: { cookie },
+  });
+  expect(await free.json()).toBeNull();
   const floor = await app.request("/api/tables/state", { headers: { cookie } });
   const tables = await floor.json();
   expect(tables).toContainEqual(

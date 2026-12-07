@@ -26,6 +26,7 @@ import { LANDSCAPE_PHONE, POS_WIDE } from "../widgets/chooser-styles.js";
 import { dishQuantityText } from "../widgets/dish-format.js";
 import { orderLabel } from "../widgets/order-label.js";
 import { unsentText } from "../widgets/table-details-sheet.js";
+import type { FloorBookingMove } from "../widgets/floor-move-booking.js";
 
 interface ListActions {
   open: (table: TableState, job?: FloorOrderOpen) => void;
@@ -42,7 +43,7 @@ interface ListActions {
   clear: (table: TableState) => void;
   move?: (table: TableState) => void;
   moveDelivery?: (table: TableState) => void;
-  moveBooking?: (table: TableState) => void;
+  moveBooking?: FloorBookingMove;
   moving: (table: TableState) => boolean;
   snooze?: (table: TableState, warning: TableWarning) => void;
 }
@@ -63,7 +64,7 @@ function action(text: string, name: string, run: () => void, disabled = false): 
 function row(
   table: TableState,
   kind: string,
-  title: string,
+  title: string | TemplateResult,
   detail: string | TemplateResult,
   time: string | undefined,
   actions: RowActions,
@@ -252,16 +253,23 @@ function otherRows(other: Jobs["other"], actions: ListActions) {
             const label = tableJobName(table, name);
             if (kind === "reserved" && table.nextReservation?.due) {
               const [before, after = ""] = t("floor.booking_table_taken").split("{table}");
+              const guest = actions.moveBooking?.warnings.guest(table);
+              const [prefix, suffix = ""] = t("floor.booking_guest_due").split("{name}");
               return row(
                 table,
                 kind,
-                text,
+                guest === undefined
+                  ? text
+                  : html`<span class="floor-booking-name">${prefix}${guest.name}</span
+                      ><span
+                        >&nbsp;${fill(suffix.trimStart(), { n: String(guest.partySize) })}</span
+                      >`,
                 html`${before}<strong>${label}</strong>${after}`,
                 time,
                 actions,
                 actions.moveBooking === undefined
                   ? nothing
-                  : action(t("floor.move_booking"), label, () => actions.moveBooking!(table)),
+                  : action(t("floor.move_booking"), label, () => actions.moveBooking!.open(table)),
               );
             }
             const warning = kind === "table-warning" ? tableWarning(table.signals) : undefined;
@@ -567,6 +575,16 @@ export const floorJobListStyles = css`
     display: block;
     font-size: var(--wt-menu-row-label-size);
     font-weight: var(--wt-font-weight-bold);
+  }
+  .floor-job-title:has(.floor-booking-name) {
+    display: flex;
+    align-items: baseline;
+    white-space: nowrap;
+  }
+  .floor-booking-name {
+    min-inline-size: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
   }
   .floor-job-room {
     color: var(--wt-color-text-muted);

@@ -49,7 +49,7 @@ for this warning and keep booking names out of the floor plan’s own read.
   Return only `{ name, partySize }` or `null` before reading the approver list or the destination.
   Keep the existing no-store response. Refuse an unknown view or a target on the warning view.
   Leave `/api/tables/state`, the move picker response and the write alone.
-- **Show it only on the warning.** Add `getDueBookingWarning(tableId, time, options)` to
+- **Show it only on the warning.** Add `getDueBookingWarning(tableId, time)` to
   `apps/till/src/api/floor-api.ts`. On `screens/till-floor-screen.ts`, read only the due
   occupied rows actually in the displayed jobs list, through a small helper in
   `state/floor-booking-warning.ts`. Have the controller start reads after rendering, once for

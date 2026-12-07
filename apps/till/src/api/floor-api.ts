@@ -385,6 +385,7 @@ export interface FloorBookingMoveRead {
   destinationBooking: Omit<FloorMoveBooking, "id"> | null;
   authorizers: StaffMember[];
 }
+export type FloorBookingWarning = Pick<FloorMoveBooking, "name" | "partySize">;
 
 export class FloorApi extends InvoiceDeliveryApi {
   readonly #request: TillRequest;
@@ -412,6 +413,10 @@ export class FloorApi extends InvoiceDeliveryApi {
   ): Promise<FloorBookingMoveRead | null> {
     const query = new URLSearchParams({ time });
     if (targetId !== undefined) query.set("targetId", targetId);
+    return this.#request(`/api/tables/${tableId}/move-booking?${query}`, "GET");
+  }
+  getDueBookingWarning(tableId: string, time: string): Promise<FloorBookingWarning | null> {
+    const query = new URLSearchParams({ time, view: "warning" });
     return this.#request(`/api/tables/${tableId}/move-booking?${query}`, "GET");
   }
   moveBooking(

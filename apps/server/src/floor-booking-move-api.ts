@@ -53,7 +53,10 @@ export function mountFloorBookingMoveApi(
       const session = await requireSession(deps, c, { action: "take-orders" });
       const sourceId = requireTargetTable(c.req.param("id"), "sourceId");
       const time = bookingTime(c.req.query("time"));
+      const view = c.req.query("view");
+      if (view !== undefined && view !== "warning") throw invalid("view");
       const target = c.req.query("targetId");
+      if (view === "warning" && target !== undefined) throw invalid("targetId");
       const targetId = target === undefined ? undefined : requireTargetTable(target, "targetId");
       const details = await withTransaction(deps.db, async (tx) => {
         const current = await recheckFireSession(tx, session);
@@ -66,6 +69,7 @@ export function mountFloorBookingMoveApi(
         const now = deps.clock.now().instant;
         const booking = await relocation.read(tx, now, sourceId, time);
         if (booking === null) return null;
+        if (view === "warning") return { name: booking.name, partySize: booking.partySize };
         if (targetId !== undefined) await checkDestination(tx, sourceId, targetId);
         return {
           booking,

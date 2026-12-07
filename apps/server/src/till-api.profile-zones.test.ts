@@ -1792,6 +1792,15 @@ describe("a Restaurant profile on another department's zone", () => {
               });
         expect(answer).toEqual(notAllowed(f.deliTables));
       }
+      if (method === "GET") {
+        expect(
+          await send(
+            restaurant,
+            method,
+            `/api/tables/${f.deliTable}/move-booking?time=13:45&view=warning`,
+          ),
+        ).toEqual(notAllowed(f.deliTables));
+      }
     },
   );
 

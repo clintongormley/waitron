@@ -676,13 +676,13 @@ it("moves a due booking from Other jobs without opening the order", async () => 
     });
   const el = await phone({
     getTablesState: vi.fn(async () => tables),
+    getDueBookingWarning: vi.fn(async () => ({ name: "Garcia", partySize: 4 })),
     getMoveBooking,
     moveBooking,
   });
-  const row = page.getByRole("button", { name: /Booking due at 13:45.*Table 4 taken/ });
+  const row = page.getByRole("button", { name: /Garcia \(4\) due 13:45.*Table 4 taken/ });
   await expect.element(row, { timeout: 2000 }).toBeVisible();
   expect(getMoveBooking).not.toHaveBeenCalled();
-  expect(page.getByText("Garcia", { exact: false }).query()).toBeNull();
   await page.getByRole("button", { name: "Move the booking · Table 4", exact: true }).click();
   const picker = page.getByRole("dialog", { name: "Choose a table" });
   await expect.element(picker, { timeout: 2000 }).toBeVisible();
@@ -706,4 +706,21 @@ it("moves a due booking from Other jobs without opening the order", async () => 
   await expect.element(row, { timeout: 2000 }).not.toBeInTheDocument();
   expect(moveBooking).toHaveBeenLastCalledWith("t4", "booking-4", "13:45", "t9", undefined);
   expect(tableOrder(el)).toBeNull();
+});
+
+it("discards a due booking name when the Floor loses permission to take orders", async () => {
+  const pending = held();
+  const el = await phone({
+    getTablesState: vi.fn(async () => [seated({ nextReservation: { time: "13:45", due: true } })]),
+    getDueBookingWarning: pending.call,
+  });
+  const screen = floor(el)!;
+  await expect.poll(() => pending.call.mock.calls.length).toBe(1);
+  screen.canChangeToday = false;
+  await screen.updateComplete;
+  pending.answer.settle({ name: "Garcia", partySize: 4 });
+  await pending.call.mock.results[0]!.value;
+  await flush(el);
+  await expect.element(page.getByRole("button", { name: /Booking due at 13:45/ })).toBeVisible();
+  expect(page.getByRole("button", { name: /Garcia/ }).query()).toBeNull();
 });
