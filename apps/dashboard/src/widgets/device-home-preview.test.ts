@@ -503,7 +503,7 @@ describe("dashboard-device-home-preview", () => {
     const frame = root(el).querySelector(".frame")!.getBoundingClientRect();
     const above = sentence.top - field.bottom;
     const below = frame.bottom - sentence.bottom;
-    expect(Math.abs(above - below)).toBeLessThan(3);
+    expect(Math.abs(above - below)).toBeLessThan(2);
   });
 
   it("searches this menu's products only", async () => {

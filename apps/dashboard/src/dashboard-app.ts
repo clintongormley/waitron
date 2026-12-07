@@ -1094,7 +1094,7 @@ export class DashboardApp extends LitElement {
     () => this.api,
     (error) => {
       const code = codeOf(error);
-      this.alertReadError = code;
+      this.alertReadError = this.alerts.length === 0 ? code : null;
       diag.record("warn", "alerts.load_failed", { code });
     },
   );

@@ -7874,6 +7874,7 @@ describe("alerts in the shell", () => {
       await flush(el);
       expect(countOf(el)).toBe(1);
       expect(toast(el).open).toBe(false);
+      expect(bell(el)!.shadowRoot!.querySelector('[role="alert"]')).toBeNull();
     } finally {
       record.mockRestore();
     }
