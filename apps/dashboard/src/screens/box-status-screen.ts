@@ -1226,7 +1226,7 @@ export class BoxStatusScreen extends LitElement {
         ${
           file
             ? html`<p>
-                  ${fill("box_status.shutdown.check_file", { name: file.name, bytes: file.bytes.toLocaleString(currentLocale()) })}
+                  ${fill("box_status.shutdown.check_file", { name: file.name, size: formatBytes(file.bytes, currentLocale()) })}
                 </p>
                 <p>${t("box_status.shutdown.keys")}</p>`
             : anyway

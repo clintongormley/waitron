@@ -5293,7 +5293,7 @@ export const en = {
   "box_status.shutdown.download_backup": "Download checked backup",
   "box_status.shutdown.backup_saved": "I saved the backup",
   "box_status.shutdown.saved_question": "Have you saved the backup and the master key?",
-  "box_status.shutdown.check_file": "Check that you saved {name} ({bytes} bytes) in Downloads.",
+  "box_status.shutdown.check_file": "Check that you saved {name} ({size}) in Downloads.",
   "box_status.shutdown.keys": "To restore this backup, you need the master key.",
   "box_status.shutdown.question": "Shut down this box?",
   "box_status.shutdown.clock_out_first":
@@ -10771,7 +10771,7 @@ export const es: Record<StringKey, string> = {
   "box_status.shutdown.backup_saved": "He guardado la copia",
   "box_status.shutdown.saved_question": "¿Has guardado la copia de seguridad y la clave maestra?",
   "box_status.shutdown.check_file":
-    "Comprueba que has guardado {name} ({bytes} bytes) en Descargas.",
+    "Comprueba que has guardado {name} ({size}) en Descargas.",
   "box_status.shutdown.keys": "Para restaurar esta copia necesitas la clave maestra.",
   "box_status.shutdown.question": "¿Apagar este servidor?",
   "box_status.shutdown.clock_out_first":

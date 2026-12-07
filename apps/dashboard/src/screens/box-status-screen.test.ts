@@ -349,7 +349,7 @@ it("asks in Spanish whether the backup and the master key were saved", async () 
   const download = {
     phase: "download",
     name,
-    bytes: 1234,
+    bytes: 1_234_000_000,
     delivered: true,
     available: true,
   } as const;
@@ -361,12 +361,15 @@ it("asks in Spanish whether the backup and the master key were saved", async () 
   expect(confirmation.getAttribute("heading")).toBe(
     "¿Has guardado la copia de seguridad y la clave maestra?",
   );
+  expect(text(confirmation)).toContain(
+    "Comprueba que has guardado waitron-final.backup.enc (1,2 GB) en Descargas.",
+  );
   expect(text(confirmation)).toContain("Para restaurar esta copia necesitas la clave maestra.");
 });
 
 it("shows the checked download and asks the administrator to confirm the named file and the master key", async () => {
   const name = "waitron-final.backup.enc";
-  const bytes = 1234;
+  const bytes = 346_000_000;
   const download = { phase: "download", name, bytes, delivered: false, available: true } as const;
   const getBoxHealth = vi.fn().mockResolvedValue(health({ shutdown: download }));
   const confirmBoxShutdownDownload = vi.fn(async () => {
@@ -403,8 +406,7 @@ it("shows the checked download and asks the administrator to confirm the named f
   expect(confirmation.getAttribute("heading")).toBe(
     "Have you saved the backup and the master key?",
   );
-  expect(dialog).toContain(name);
-  expect(dialog).toContain(bytes.toLocaleString("en"));
+  expect(dialog).toContain(`Check that you saved ${name} (346 MB) in Downloads.`);
   expect(dialog).toContain("To restore this backup, you need the master key.");
   await userEvent.click(confirm);
   await vi.waitFor(() => expect(confirmBoxShutdownDownload).toHaveBeenCalledWith(name));
