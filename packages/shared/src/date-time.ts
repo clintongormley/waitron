@@ -62,6 +62,10 @@ function shortMonthPart({ type, value }: Intl.DateTimeFormatPart, locale: string
   return value;
 }
 
+function capitalise(value: string, locale: string): string {
+  return value.charAt(0).toLocaleUpperCase(locale) + value.slice(1);
+}
+
 function shortCalendarDate(day: string, locale: string, withYear: boolean): string {
   const language = displayLocale(locale);
   return dateFormat(language, {
@@ -71,7 +75,13 @@ function shortCalendarDate(day: string, locale: string, withYear: boolean): stri
     year: withYear ? "numeric" : undefined,
   })
     .formatToParts(calendarDay(day))
-    .map((part) => shortMonthPart(part, language))
+    .map((part) =>
+      part.type === "literal" &&
+      part.value === " del " &&
+      new Intl.Locale(language).language === "ca"
+        ? " "
+        : shortMonthPart(part, language),
+    )
     .join("");
 }
 
@@ -113,7 +123,7 @@ type DateDisplay = { now?: Date; timeZone?: string };
 export function formatRelativeDay(daysAgo: 0 | 1, locale: string): string {
   const language = displayLocale(locale);
   const word = new Intl.RelativeTimeFormat(language, { numeric: "auto" }).format(-daysAgo, "day");
-  return word.charAt(0).toLocaleUpperCase(language) + word.slice(1);
+  return capitalise(word, language);
 }
 
 function recentDay(day: string, today: string, locale: string, time?: string): string {
@@ -124,9 +134,7 @@ function recentDay(day: string, today: string, locale: string, time?: string): s
     return time === undefined ? word : `${word} ${time}`;
   }
   const date = shortCalendarDate(day, locale, day.slice(0, 4) !== today.slice(0, 4));
-  if (time === undefined) return date;
-  const separator = new Intl.Locale(locale).language === "ca" ? ", " : " ";
-  return `${date}${separator}${time}`;
+  return time === undefined ? date : `${date} ${time}`;
 }
 
 export function formatRecentMinute(
@@ -175,14 +183,7 @@ export function formatAbsoluteDate(
   locale: string,
   timeZone?: string,
 ): string {
-  const language = displayLocale(locale);
-  const { day, month, year } = dateParts(calendarDay(displayDay(value, timeZone)), language, {
-    timeZone: "UTC",
-    day: "numeric",
-    month: "short",
-    year: "numeric",
-  });
-  return `${day} ${shortMonthPart({ type: "month", value: month! }, language)} ${year}`;
+  return shortCalendarDate(displayDay(value, timeZone), locale, true);
 }
 
 export function formatAbsoluteTime(
@@ -299,6 +300,5 @@ export function formatMonthInSentence(month: string, locale: string): string {
 }
 
 export function formatMonthTitle(month: string, locale: string): string {
-  const title = formatMonthInSentence(month, locale);
-  return title.charAt(0).toLocaleUpperCase(displayLocale(locale)) + title.slice(1);
+  return capitalise(formatMonthInSentence(month, locale), displayLocale(locale));
 }

@@ -29,7 +29,7 @@ import {
 } from "@waitron/ui/src/test-helpers.js";
 import "./payments-screen.js";
 import { PaymentsScreen } from "./payments-screen.js";
-import { formatEquipmentCode, formatRecentDate } from "@waitron/shared";
+import { formatEquipmentCode } from "@waitron/shared";
 import type { WtDialog } from "@waitron/ui";
 import { decodeQrImage } from "../testing/decode-qr.js";
 import type { EquipmentQrLabel } from "../widgets/equipment-qr-label.js";
@@ -3397,9 +3397,6 @@ describe("the card readers on a phone", () => {
   it("writes the whole summary in English, with British dates, where the screen has no words for the language", async () => {
     setLocale("ca-ES");
     const fiveDaysAgo = new Date(now.getFullYear(), now.getMonth(), now.getDate() - 5, 12);
-    // The control: US English would write the month first.
-    const day = formatRecentDate(fiveDaysAgo, "en-GB");
-    expect(day).not.toBe(formatRecentDate(fiveDaysAgo, "en"));
     const readers = [
       ...PHONE_READERS,
       { ...READERS[0]!, id: "week", name: "Week Solo", usedBy: [] },
@@ -3424,7 +3421,7 @@ describe("the card readers on a phone", () => {
       expect(row(el, "week").querySelector("wt-relative-time")).not.toBeNull(),
     );
     await vi.waitFor(() => expect(row(el, "bar").querySelector("wt-relative-time")).not.toBeNull());
-    expect(words(part(el, "week", "detail"))).toBe(`Seen ${day} · not used`);
+    expect(words(part(el, "week", "detail"))).toBe("Seen 5 Jun · not used");
     expect(words(part(el, "week", "end"))).toBe("Offline");
     expect(words(part(el, "bar", "detail"))).toBe("Seen yesterday · Waiter 2, Deli till");
   });

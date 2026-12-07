@@ -31,8 +31,8 @@ it.each([
   ["es-ES", "2025-11-03T12:09:00Z", "3 nov 2025 13:09"],
   ["ca-ES", "2026-11-06T12:09:00Z", "Avui 13:09"],
   ["ca-ES-valencia", "2026-11-05T22:59:00Z", "Ahir 23:59"],
-  ["ca-ES", "2026-11-03T12:09:00Z", "3 de nov., 13:09"],
-  ["ca-ES-valencia", "2025-11-03T12:09:00Z", "3 de nov. del 2025, 13:09"],
+  ["ca-ES", "2026-11-03T12:09:00Z", "3 de nov. 13:09"],
+  ["ca-ES-valencia", "2025-11-03T12:09:00Z", "3 de nov. 2025 13:09"],
 ])("formats %s at %s as %s", (locale, at, expected) => {
   expect(
     formatRecentMinute(at, locale, {
@@ -120,6 +120,10 @@ it("keeps locale punctuation in standalone clocks and names a chosen zone", () =
   expect(formatZoneName(at, "en-GB", "UTC")).toBe("UTC");
   expect(formatZoneName(at, "en", "America/New_York")).toBe("EDT");
   expect(formatZoneName(at, "en-GB", "Asia/Tokyo", "longGeneric")).toBe("Japan Standard Time");
+});
+
+it("keeps the locale's own day punctuation for German civil dates", () => {
+  expect(formatAbsoluteDate("2026-12-07", "de-DE")).toBe("7. Dez. 2026");
 });
 
 it("keeps a calendar format in UTC even with a viewer zone in the options", () => {
@@ -228,4 +232,6 @@ it.each([
 
 it.each(["ca-ES", "ca-ES-valencia"])("keeps Catalan month wording for %s", (locale) => {
   expect(formatMonthTitle("2026-12", locale)).toBe("Desembre del 2026");
+  expect(formatAbsoluteDate("2026-12-07", locale)).toBe("7 de des. 2026");
+  expect(formatDateRange("2026-12-07", "2026-12-13", locale)).toBe(kept("7–13_de_des._2026"));
 });
