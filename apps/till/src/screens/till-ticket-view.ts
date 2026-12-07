@@ -89,7 +89,6 @@ export class TillTicketView extends LitElement {
   @property({ attribute: false }) customerChangeApi?: TicketActions["customerChangeApi"];
   /** How a full invoice just made from a receipt went, shown above it. */
   @property() fullInvoiceLine = "";
-  /** The document numbers `fullInvoiceLine` names, each kept on one line. */
   @property({ attribute: false }) fullInvoiceNumbers: readonly string[] = [];
   /** A full invoice made from this receipt during this sign-in when the till did not open it. */
   @property() fullInvoiceMade = "";
@@ -98,7 +97,6 @@ export class TillTicketView extends LitElement {
   @property({ attribute: false }) originalReceiptPrint?: OriginalReceiptPrint;
   @property({ type: Boolean }) originalReceiptBusy = false;
   @property({ type: Boolean }) originalReceiptReadFailed = false;
-  /** Whether this caller may request receipt print jobs. */
   @property({ type: Boolean }) canPrintReceipt = true;
   /** Whether this device may expose the manual no-sale cash-drawer action. */
   @property({ type: Boolean }) canOpenDrawer = true;
