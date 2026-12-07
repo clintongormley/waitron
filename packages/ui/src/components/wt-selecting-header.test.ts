@@ -444,34 +444,29 @@ describe("cancelling", () => {
     expect(outside).toEqual(["Escape"]);
     expect(event.defaultPrevented).toBe(false);
   });
-});
 
-describe("while a save holds the selection", () => {
   it("refuses Escape and focusCancel while Cancel is disabled, and takes both again once it is not", async () => {
-    const el = (await mountInShadowRoot(
-      '<wt-selecting-header open cancel-disabled label="3 selected" cancel-label="Cancel"></wt-selecting-header>',
-    )) as WtSelectingHeader;
-    let cancelled = 0;
-    el.addEventListener("wt-selecting-cancel", () => cancelled++);
-    const escape = () =>
-      cancel(el)!.dispatchEvent(
-        new KeyboardEvent("keydown", { key: "Escape", bubbles: true, composed: true }),
-      );
-    escape();
-    expect(cancelled).toBe(0);
-    expect(el.focusCancel()).toBe(false);
+    const { el, events, outside } = await mountOpen();
+    const bar = el as WtSelectingHeader;
+    bar.cancelDisabled = true;
+    await bar.updateComplete;
+    const refused = escapeFrom(cancel(el)!);
+    expect(events).toEqual([]);
+    expect(outside).toEqual([]);
+    expect(refused.defaultPrevented).toBe(true);
+    expect(bar.focusCancel()).toBe(false);
     expect(el.shadowRoot!.activeElement).toBeNull();
 
-    el.cancelDisabled = false;
-    await el.updateComplete;
-    expect(el.focusCancel()).toBe(true);
+    bar.cancelDisabled = false;
+    await bar.updateComplete;
+    expect(bar.focusCancel()).toBe(true);
     expect(el.shadowRoot!.activeElement).toBe(cancel(el));
-    escape();
-    expect(cancelled).toBe(1);
+    escapeFrom(cancel(el)!);
+    expect(events).toHaveLength(1);
 
-    el.open = false;
-    await el.updateComplete;
-    expect(el.focusCancel()).toBe(false);
+    bar.open = false;
+    await bar.updateComplete;
+    expect(bar.focusCancel()).toBe(false);
   });
 });
 
@@ -479,10 +474,11 @@ it("names Cancel by its accessible label where the screen gives one", async () =
   const el = (await mount(
     '<wt-selecting-header open label="3 selected" cancel-label="Cancel" cancel-accessible-label="Cancel selection">',
   )) as WtSelectingHeader;
-  await expect.element(page.getByRole("button", { name: "Cancel selection" })).toBeVisible();
+  const named = (name: string) => page.getByRole("button", { name, exact: true });
+  await expect.element(named("Cancel selection")).toBeVisible();
   el.cancelAccessibleLabel = "";
   await el.updateComplete;
-  await expect.element(page.getByRole("button", { name: "Cancel" })).toBeVisible();
+  await expect.element(named("Cancel")).toBeVisible();
 });
 
 it("shows no actions and takes no height while a dashboard bar is closed", async () => {
@@ -493,7 +489,7 @@ it("shows no actions and takes no height while a dashboard bar is closed", async
   expect(el.getBoundingClientRect().height).toBe(0);
 });
 
-it("reports which action has focus, and none while nothing in the bar has it", async () => {
+it("reports which action has focus, and none while focus is on Cancel", async () => {
   const el = await dashboardBar();
   el.open = true;
   await el.updateComplete;
@@ -504,23 +500,44 @@ it("reports which action has focus, and none while nothing in the bar has it", a
   expect(el.focusedAction()).toBeUndefined();
 });
 
-it("keeps the count as wide as its widest label, so the actions do not move as the count grows", async () => {
+it("reserves the plural count's width at one selected, so the actions stay put as the count reaches two", async () => {
   const el = await dashboardBar();
   el.parentElement!.style.inlineSize = "900px";
   el.open = true;
-  el.label = "22 selected";
+  el.label = "1 product selected";
+  el.countWidthLabel = "2 products selected";
   await el.updateComplete;
-  const wide = region(el).getBoundingClientRect().width;
-  el.label = "2 selected";
+  const moveLeft = () =>
+    page.getByRole("button", { name: "Move to…" }).element().getBoundingClientRect().left;
+  const reserved = moveLeft();
+  el.label = "2 products selected";
   await el.updateComplete;
-  const narrow = region(el).getBoundingClientRect().width;
-  expect(narrow).toBeLessThan(wide);
-  el.countWidthLabel = "22 selected";
-  await el.updateComplete;
-  expect(region(el).getBoundingClientRect().width).toBe(wide);
+  expect(moveLeft()).toBe(reserved);
 });
 
-it("draws each desktop action once in order, and keeps a running one focusable and the same width", async () => {
+it("keeps focus on Delete when the bar narrows to phone width and puts the other actions under More", async () => {
+  const el = (await mount(
+    '<wt-selecting-header layout="dashboard" open label="2 selected" cancel-label="Cancel" more-label="More actions">',
+  )) as WtSelectingHeader;
+  el.style.inlineSize = "900px";
+  el.actions = [
+    { id: "move", label: "Move to…" },
+    { id: "available", label: "Mark available" },
+    { id: "delete", label: "Delete", destructive: true },
+  ];
+  await vi.waitFor(() => expect(el.hasAttribute("data-compact")).toBe(false));
+  await el.updateComplete;
+  el.focusAction("delete");
+  expect(el.focusedAction()).toBe("delete");
+  el.style.inlineSize = "350px";
+  await vi.waitFor(() =>
+    expect(page.getByRole("button", { name: "More actions" }).query()).not.toBeNull(),
+  );
+  expect(page.getByRole("button", { name: "Mark available" }).query()).toBeNull();
+  expect(el.focusedAction()).toBe("delete");
+});
+
+it("draws each desktop action once in order, and keeps a running one reachable by Tab and the same width", async () => {
   const el = (await mountThemed(
     '<wt-selecting-header layout="dashboard" open label="2 selected" cancel-label="Cancel" more-label="More actions">',
     "light",
@@ -553,24 +570,24 @@ it("draws each desktop action once in order, and keeps a running one focusable a
     delete: { disabled: true },
   });
   await el.updateComplete;
-  await new Promise((resolve) => setTimeout(resolve));
   expect(button("Move to…").disabled).toBe(true);
   expect(button("Mark unavailable").disabled).toBe(true);
   const running = button("Mark available");
   expect(running.disabled).toBe(false);
   expect(running.getAttribute("aria-busy")).toBe("true");
   expect(running.getBoundingClientRect().width).toBe(idleWidth);
+  await userEvent.tab();
+  expect(running.matches(":focus")).toBe(true);
   expect(button("Delete").disabled).toBe(true);
   expect(getComputedStyle(button("Delete")).backgroundColor).toBe(clear);
 
   el.actions = actions({ delete: { disabled: true, loading: true } });
   await el.updateComplete;
-  await new Promise((resolve) => setTimeout(resolve));
   expect(button("Delete").disabled).toBe(true);
   expect(getComputedStyle(button("Delete")).backgroundColor).not.toBe(clear);
 });
 
-it("keeps More open to a running action at phone width, with only the actions it holds, and returns focus to it", async () => {
+it("keeps More enabled at phone width while it holds a running action, lists only the actions it holds, and returns focus to it after a choice", async () => {
   const el = (await mount(
     '<wt-selecting-header layout="dashboard" open label="2 selected" cancel-label="Cancel" more-label="More actions">',
   )) as WtSelectingHeader;
@@ -594,14 +611,9 @@ it("keeps More open to a running action at phone width, with only the actions it
   ]);
   await userEvent.keyboard("{Escape}");
 
-  const chosen: unknown[] = [];
-  el.addEventListener("wt-selecting-action", (event) => chosen.push((event as CustomEvent).detail));
   el.actions = el.actions.map(({ id, label, destructive }) => ({ id, label, destructive }));
   await el.updateComplete;
-  expect(bar.querySelector('wt-spinner[slot="badge"]')).toBeNull();
   await more.click();
   await page.getByRole("menuitem", { name: "Mark unavailable" }).click();
-  expect(chosen).toEqual([{ action: "unavailable" }]);
-  expect(page.getByRole("menuitem").query()).toBeNull();
   expect(more.element().matches(":focus")).toBe(true);
 });

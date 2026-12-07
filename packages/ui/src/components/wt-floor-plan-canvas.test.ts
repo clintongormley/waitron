@@ -2421,16 +2421,11 @@ it("reveal scrolls back up to the turn arrow of a selected table whose top sits 
   );
   await settled(el);
   const viewport = viewportOf(el);
-  viewport.scrollTop +=
-    button(el, "t1").getBoundingClientRect().top - viewport.getBoundingClientRect().top;
-  expect(part(el, "rotate-handle").getBoundingClientRect().top).toBeLessThan(
-    viewport.getBoundingClientRect().top,
-  );
+  const top = (box: Element) => box.getBoundingClientRect().top;
+  viewport.scrollTop += top(button(el, "t1")) - top(viewport);
+  expect(top(part(el, "rotate-handle"))).toBeLessThan(top(viewport));
   el.reveal("t1");
-  expect(part(el, "rotate-handle").getBoundingClientRect().top).toBeCloseTo(
-    viewport.getBoundingClientRect().top,
-    0,
-  );
+  expect(top(part(el, "rotate-handle"))).toBeCloseTo(top(viewport), 0);
 });
 
 it("reveal scrolls right to the end of a reason wider than its table near the view's right edge", async () => {
