@@ -419,9 +419,9 @@ it("on the box's own screen says its time does not count", () =>
     await page.getByLabel(es.keyLabel).fill(KEY);
     await page.getByRole("button", { name: es.keyContinue }).click();
     await expect.poll(() => page.locator("#clock-same_machine").isVisible()).toBe(true);
-    expect(await page.locator("#clock-same_machine").innerText()).toBe(
-      "Esta pantalla está en el propio servidor, así que su hora no cuenta.",
-    );
+    const refusal = await page.locator("#clock-same_machine").innerText();
+    expect(refusal).toBe(es.onBox);
+    expect(refusal).toMatch(/^[^.]+\.$/u);
     expect(await page.locator("#clock-device").innerText()).toBe("");
   }));
 
