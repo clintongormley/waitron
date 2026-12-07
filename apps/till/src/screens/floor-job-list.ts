@@ -155,15 +155,13 @@ function collectionRows(
         const dishes = station.collection?.dishes.map(({ name, quantity }) =>
           dishQuantityText(name, quantity),
         );
-        const detail = !dishes?.length
-          ? readyText(station.count)
-          : html`<strong>${dishes[0]}</strong>${dishes.slice(1).map((dish) => ` · ${dish}`)}`;
+        const detail = dishes?.length ? dishes.join(" · ") : readyText(station.count);
         const minutes = Number.isFinite(since) ? collectedMinutes(since, now) : undefined;
         return row(
           table,
           "ready",
           label,
-          html`${detail}`,
+          detail,
           minutes === undefined ? undefined : elapsedAgo(since, now),
           actions,
           collect && items?.length

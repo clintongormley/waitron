@@ -17,6 +17,7 @@ import { readBillSignals } from "./table-signals.js";
 import { advanceTicketItem } from "./working-order-kitchen-service.js";
 import { markServed, unmarkServed } from "./working-order-serving.js";
 import { listTablesWithState } from "./working-order-table-state.js";
+import { placeGroups } from "./testing/group-submit-fixture.js";
 import {
   billWith,
   inTx,
@@ -182,6 +183,49 @@ describe("the Floor’s station collection rows", () => {
     });
   });
 
+  it("joins ready quantities across rounds only when the dish and its options match", async () => {
+    const order = await billWith(venue, [{ name: "Pizza" }]);
+    const pizza = { menuItemId: venue.item("Pizza"), quantity: "1" };
+    await inTx(venue, (tx) =>
+      placeGroups(tx, venue.cfg, order.partyId, {
+        groups: [{ lines: [pizza, pizza], release: "fire" }],
+        operatorId: venue.staffId,
+        billId: order.billId,
+      }),
+    );
+    const { lines, items: tickets } = await snapshot(order.billId);
+    expect(tickets).toHaveLength(3);
+    await inTx(venue, async (tx) => {
+      await tx
+        .update(workingOrderLines)
+        .set({
+          optionSnapshots: [
+            {
+              listName: { en: "Crust" },
+              listCustomerName: null,
+              listKitchenName: null,
+              labelName: { en: "Crispy" },
+              labelCustomerName: null,
+              labelKitchenName: null,
+            },
+          ],
+        })
+        .where(eq(workingOrderLines.id, lines[1]!.id));
+      for (const ticket of tickets) {
+        await advanceTicketItem(tx, ticket.id, "preparing");
+        await advanceTicketItem(tx, ticket.id, "ready");
+      }
+    });
+    const [row] = await rowsFor(order);
+    expect(row?.collection?.dishes).toEqual([
+      { name: "Pizza", quantity: "2.000" },
+      { name: "Pizza", quantity: "1.000" },
+    ]);
+    expect(row?.collection?.stationItems).toEqual(
+      expect.arrayContaining(lines.map(({ id }) => ({ lineId: id, quantity: "1.000" }))),
+    );
+  });
+
   it("collects and undoes every ready dish of the table from either station", async () => {
     const order = await fixture({
       extras: "with-plain-dish",
@@ -203,9 +247,8 @@ describe("the Floor’s station collection rows", () => {
     });
     const items = extraRow.collection!.items!;
     expect(items).toHaveLength(2);
-    const pizza = { name: "Pizza", quantity: "1.000" };
     expect(rows.find((row) => row.stationId === venue.stationId)?.collection).toEqual({
-      dishes: [pizza, pizza],
+      dishes: [{ name: "Pizza", quantity: "2.000" }],
       items,
       stationItems: expect.arrayContaining(expectedItems),
     });

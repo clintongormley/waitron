@@ -385,7 +385,11 @@ it("shows the chosen collection station across the device’s zones until staff 
   const barRow = {
     ...bar,
     oldestReadyAt: new Date(Date.now() - 9 * 60_000).toISOString(),
-    collection: { ...bar.collection!, items: tableItems, stationItems: items },
+    collection: {
+      dishes: [...bar.collection!.dishes, { name: "Soda", quantity: "2.000" }],
+      items: tableItems,
+      stationItems: items,
+    },
   };
   const kitchen: TableSignal = {
     kind: "ready",
@@ -438,6 +442,9 @@ it("shows the chosen collection station across the device’s zones until staff 
   await expect.element(page.getByText("To collect · 2 tables", { exact: true })).toBeVisible();
   await expect.element(table4).toBeVisible();
   await expect.element(table7Row).toBeVisible();
+  const dishes = table7Row.element().querySelector(".floor-job-detail")!;
+  expect(dishes.textContent).toBe("1.5 × Lager · 2 × Soda");
+  expect(dishes.querySelector("strong")).toBeNull();
   expect(page.getByRole("button", { name: "Collected · Table 8", exact: true }).query()).toBeNull();
   expect(page.getByRole("button", { name: "Map", exact: true }).query()).toBeNull();
 

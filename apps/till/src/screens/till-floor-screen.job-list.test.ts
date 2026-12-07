@@ -556,7 +556,7 @@ it("keeps the Spanish guest count and bill amount on one line beside Snooze at p
   }
 });
 
-it("names every dish a station has ready on its collection row", async () => {
+it("names every ready dish with the same emphasis in the Floor jobs list", async () => {
   const station = (ready as Extract<TableSignal, { kind: "ready" }>).byStation[0]!;
   const dishes = [
     { name: "Lager", quantity: "2.000" },
@@ -581,9 +581,7 @@ it("names every dish a station has ready on its collection row", async () => {
   const detail = () =>
     el.shadowRoot!.querySelector('[data-job="ready"] .floor-job-detail')?.textContent;
   await expect.poll(detail).toBe("2 × Lager · 1 × Bravas · 3 × Olives");
-  expect(
-    el.shadowRoot!.querySelector('[data-job="ready"] .floor-job-detail strong')?.textContent,
-  ).toBe("2 × Lager");
+  expect(el.shadowRoot!.querySelector('[data-job="ready"] .floor-job-detail strong')).toBeNull();
 });
 
 it("asks for a clearing table to be marked cleared from its row", async () => {
