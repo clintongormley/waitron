@@ -2090,6 +2090,8 @@ describe("the spare's duty runs the real comparison", () => {
 
     it("with the accepted file missing nothing is posted, and it waits until the file is back", async () => {
       const r = await dutyRig();
+      // Keep the first post unanswered so the first duty cannot retry before it stops.
+      r.seam.answer = () => new Promise<Response>(() => {});
       const first = (await r.startAccepting())!;
       await vi.waitFor(() => expect(r.posted.length).toBeGreaterThan(0), { timeout: 15_000 });
       await first.stop();
