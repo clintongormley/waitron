@@ -1,4 +1,12 @@
-import { LitElement, css, html, nothing, unsafeCSS, type PropertyValues } from "lit";
+import {
+  LitElement,
+  css,
+  html,
+  nothing,
+  unsafeCSS,
+  type PropertyValues,
+  type TemplateResult,
+} from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import { MIN_PIN_LENGTH } from "@waitron/shared";
 import {
@@ -571,6 +579,13 @@ export class TillLockScreen extends LitElement {
     const salesWait = this.#visibleSalesWait();
     if (salesWait !== undefined) return this.#renderSalesWait(salesWait);
     const pinScreen = this.selected !== undefined && !this.#kitchen();
+    const noBox = this.#noBoxCausedFailure()
+      ? serverConnectionNotice(true, undefined, {
+          label: "server.try_again",
+          run: this.#checkAgain,
+        })
+      : nothing;
+    const list = !this.#kitchen() && this.selected === undefined;
     return html`
       <div class="language-corner">
         <till-about-button></till-about-button>
@@ -581,15 +596,7 @@ export class TillLockScreen extends LitElement {
         ></wt-language-chooser>
       </div>
       <div class=${pinScreen ? "screen pin-screen" : "screen chooser-screen"}>
-        ${this.#renderLogo()}
-        ${
-          this.#noBoxCausedFailure()
-            ? serverConnectionNotice(true, undefined, {
-                label: "server.try_again",
-                run: this.#checkAgain,
-              })
-            : nothing
-        }
+        ${this.#renderLogo()} ${list ? nothing : noBox}
         ${
           this.kitchenUnavailable
             ? html`<p class="status" role="status">${t("login.kitchen_unavailable")}</p>
@@ -603,7 +610,7 @@ export class TillLockScreen extends LitElement {
               ? html`<div class="first-content-read">${firstReadNotice(this.kitchenRead)}</div>`
               : this.selected
                 ? this.#renderPin(this.selected)
-                : this.#renderList()
+                : this.#renderList(noBox)
         }
         ${pinScreen ? nothing : this.#renderNotices()}
         ${
@@ -752,8 +759,9 @@ export class TillLockScreen extends LitElement {
     return html`<h1 class="heading">${this.deviceName ?? t(fallback)}</h1>`;
   }
 
-  #renderList() {
-    return html` ${this.#renderHeading("login.pick_operator")} ${this.#renderRoster()} `;
+  /** `notice` floats under the heading, over the top of the list. */
+  #renderList(notice: TemplateResult | typeof nothing) {
+    return html` ${this.#renderHeading("login.pick_operator")} ${notice} ${this.#renderRoster()} `;
   }
 
   #renderRoster() {

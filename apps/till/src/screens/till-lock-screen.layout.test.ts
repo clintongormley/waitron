@@ -55,7 +55,7 @@ it("keeps the sign-in's notice, heading and language button 16 px from both edge
   );
 });
 
-it("floats the no-box panel over Choose your name on a 390 px phone sign-in, under the language row, leaving the heading where it sits with no panel", async () => {
+it("floats the no-box panel under Choose your name on a 390 px phone sign-in, over the top of the grey staff shapes, leaving the heading where it sits with no panel", async () => {
   await pageAt(PHONE, 844);
   const checkAgain = vi.fn();
   const { el } = await mountWidget<TillLockScreen>("till-lock-screen", {
@@ -73,16 +73,21 @@ it("floats the no-box panel over Choose your name on a 390 px phone sign-in, und
   await banner.updateComplete;
   const panel = banner.shadowRoot!.querySelector(".panel")!.getBoundingClientRect();
   const heading = el.shadowRoot!.querySelector("h1.heading")!.getBoundingClientRect();
-  const corner = el.shadowRoot!.querySelector(".language-corner")!.getBoundingClientRect();
+  const shapes = el.shadowRoot!.querySelector(".first-content-read")!.getBoundingClientRect();
   banner.style.display = "none";
   const unshown = el.shadowRoot!.querySelector("h1.heading")!.getBoundingClientRect();
+  const unshownShapes = el
+    .shadowRoot!.querySelector(".first-content-read")!
+    .getBoundingClientRect();
   banner.style.display = "";
 
   expect(heading.top).toBeCloseTo(unshown.top, 0);
-  expect(panel.top).toBeGreaterThanOrEqual(corner.bottom - 0.5);
-  expect(panel.bottom).toBeGreaterThan(heading.top + 1);
-  const y = (Math.max(panel.top, heading.top) + Math.min(panel.bottom, heading.bottom)) / 2;
-  expect(el.shadowRoot!.elementFromPoint(heading.left + heading.width / 2, y)).toBe(banner);
+  expect(shapes.top).toBeCloseTo(unshownShapes.top, 0);
+  expect(panel.top).toBeGreaterThanOrEqual(heading.bottom);
+  expect(panel.top).toBeLessThanOrEqual(shapes.top + 0.5);
+  expect(el.shadowRoot!.elementFromPoint(heading.left + 4, heading.top + heading.height / 2)).toBe(
+    el.shadowRoot!.querySelector("h1.heading"),
+  );
   await userEvent.click(banner.shadowRoot!.querySelector("wt-button[part=action]")!);
   expect(checkAgain).toHaveBeenCalledOnce();
 });
