@@ -2,7 +2,6 @@ import { isValidEmail } from "./email.js";
 import { isUuid } from "./ids.js";
 
 export type RoutingOrigin = { applianceId: string; nodeId: string; recoveryEpoch: string };
-export type OperationIdentity = { origin: RoutingOrigin; key: string };
 export type DocumentChoice = "receipt" | "invoice";
 export type Designation = "original" | "duplicate";
 export type DeliveryContext =
@@ -40,10 +39,6 @@ export type DeliveryResult = {
   work: { kind: "receipt-job" | "page-job" | "invoice-attempt"; id: string };
   auditId: string | null;
 };
-export type OperationResult<T> =
-  | { state: "prepared" }
-  | { state: "accepted"; result: T }
-  | { state: "refused" | "fenced"; code: string };
 export type InvoiceSave = {
   origin: RoutingOrigin;
   applianceId: string;
@@ -60,7 +55,6 @@ export type InvoiceSaveResult = {
   chosenId: string | null;
   resolvedId: string | null;
 };
-export type RecoveryResolution = "read" | "fence";
 export type DocumentOffers = {
   origin: RoutingOrigin;
   saleId: string;

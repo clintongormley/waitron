@@ -619,7 +619,6 @@ export {
 } from "./document-delivery.js";
 export type {
   RoutingOrigin,
-  OperationIdentity,
   DocumentChoice,
   Designation,
   DeliveryContext,
@@ -627,10 +626,8 @@ export type {
   EmailIntent,
   DeliveryIntent,
   DeliveryResult,
-  OperationResult,
   InvoiceSave,
   InvoiceSaveResult,
-  RecoveryResolution,
   DocumentOffers,
 } from "./document-delivery.js";
 
