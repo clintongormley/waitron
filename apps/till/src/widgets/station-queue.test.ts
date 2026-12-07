@@ -5378,6 +5378,25 @@ describe("A773 held column", () => {
     }
   });
 
+  it("narrow tabs: in Spanish at 390 px, inside the page's phone margin, the five tabs with Held apart fit without scrolling", async () => {
+    await pageAt(390, 844);
+    const previousLocale = currentLocale();
+    setLocale("es-ES");
+    try {
+      const { el, host } = await mountBoard(scene(), APART);
+      // As the till's index.html pads its page at phone width.
+      host.style.padding = "var(--wt-space-2)";
+      await el.updateComplete;
+      expect(tabKeys(el)).toEqual(["overview", "held", "waitingOnly", "preparing", "ready"]);
+      const row = tab(el, "held")!.parentElement!;
+      expect(el.getBoundingClientRect().width).toBe(374);
+      await vi.waitFor(() => expect(row.hasAttribute("data-scroll-labels")).toBe(false));
+      expect(row.scrollWidth).toBeLessThanOrEqual(row.clientWidth);
+    } finally {
+      setLocale(previousLocale);
+    }
+  });
+
   it("narrow tabs: in Spanish at 320 px every tab, Held's included, reads its whole name over its count, and the row scrolls instead", async () => {
     await pageAt(320, 844);
     const englishHeld = t("pass.column.held");
