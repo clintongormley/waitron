@@ -83,7 +83,8 @@ export const shellEn = {
   "shell.provision.throwaway_refused":
     "This box is stamped for production, so it does not offer Demo or Prepare your restaurant. Reload to choose another option.",
 
-  "shell.disk_master_key.unavailable": "The box could not prepare the disk for the master key.",
+  "shell.disk_master_key.unavailable":
+    "This box's software cannot prepare the disk for the master key.",
   "shell.disk_master_key.retry": "The box could not prepare the disk for the master key.",
   "shell.provision.failed": "Request unsuccessful, please try again.",
   "shell.provision.no_reply": "Setup could not get a reply from the box.",
@@ -281,7 +282,7 @@ export const shellEs: Record<keyof typeof shellEn, string> = {
     "Este servidor está marcado para producción, así que no ofrece Demostración ni Prepara tu restaurante. Recarga para elegir otra opción.",
 
   "shell.disk_master_key.unavailable":
-    "El servidor no ha podido preparar el disco para la clave maestra.",
+    "El software de este servidor no puede preparar el disco para la clave maestra.",
   "shell.disk_master_key.retry":
     "El servidor no ha podido preparar el disco para la clave maestra.",
   "shell.provision.failed": "No se pudo completar la solicitud. Inténtalo de nuevo.",
@@ -488,7 +489,7 @@ export const shellCa: Record<keyof typeof shellEn, string> = {
     "El servidor està marcat per a producció. No ofereix Demostració ni Prepara el teu restaurant. Torna a carregar la pàgina per triar una altra opció.",
 
   "shell.disk_master_key.unavailable":
-    "El servidor no ha pogut preparar el disc per a la clau mestra.",
+    "El programari d’aquest servidor no pot preparar el disc per a la clau mestra.",
   "shell.disk_master_key.retry": "El servidor no ha pogut preparar el disc per a la clau mestra.",
   "shell.provision.failed": "No s’ha pogut completar la sol·licitud. Torna-ho a provar.",
   "shell.provision.no_reply": "No s’ha rebut resposta del servidor durant la configuració.",

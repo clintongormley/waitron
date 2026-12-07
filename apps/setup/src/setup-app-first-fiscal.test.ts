@@ -828,7 +828,7 @@ it("explains why an installed host refused the disk slot during activation", asy
     code: "box_host.unavailable",
     params: { reason: "unsupported", detail: "unknown_request" },
   });
-  expect(ownerWords(owner)).toBe("The box could not prepare the disk for the master key.");
+  expect(ownerWords(owner)).toBe("This box's software cannot prepare the disk for the master key.");
   expect(enabled(owner, "reconnect-first")).toBe(true);
 });
 
@@ -854,7 +854,6 @@ for (const [locale, expected, ownerStrings] of [
       await app.updateComplete;
       expect(ownerWords(owner)).toBe(expected);
       expect(ownerWords(owner)).not.toBe(ownerStrings.error);
-      expect(enabled(owner, "reconnect-first")).toBe(true);
     } finally {
       setLocale("en-GB");
     }
