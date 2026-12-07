@@ -4,6 +4,11 @@ Status: approved by the owner, 2 December 2026 ("Y", after reading it and the li
 calls). It replaces parts of [the 24 November design](2026-11-24-overpaid-open-bills-design.md), as
 listed at the end of section 11. Where the two disagree, this one wins.
 
+**7 December 2026, Find a bill.** The owner chose one results list with an Overpaid filter.
+This replaces the separate till group described in §§6, 9 and 11 and drawn in §12, frame 6a.
+Use the edge-to-edge results in `till/be` from [the current drawings](../../../DESIGN.md#current-drawings)
+and keep the settlement sheet in 6b. See the [plan amendment](../plans/2026-12-03-f-overpaid-bills-simpler.md#find-a-bill-amendment-7-december-2026).
+
 ## 0. What the owner decided, 2 December 2026
 
 The owner read a critique of the feature as built (its screens on `main` and on PR 4c, #4998). They

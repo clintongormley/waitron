@@ -7,7 +7,9 @@ Build on main from the [design and drawings](../specs/2026-12-02-overpaid-bills-
 1. **See and settle an overpayment during service** (400 + 220). Share the table and Counter totals and actions, label the picker and hide Pay while overpaid. Open the refund dialog directly with the Overpaid reason and an eligible cash payment or the newest eligible card. Reuse the current refund, tip and receipt paths. Drawings 1–2. See the [PR 1 plan](2026-12-03-f-overpaid-bills-service-totals.md) for reader-card digits and the shared refund flow. Staff can see the amount paid and refund eligible payments or keep an eligible overpayment as a tip from the bill.
 2. **Cancel, move and finish during service** (420 + 250). When a cancel would leave an overpayment, offer Cancel and refund or Cancel, keep it on the bill. Refund uses the balance after the edit. Offer to move the whole bill before moving its last dish. If emptied, the source keeps its money and offers Refund with a reason why tip is unavailable. Reuse the question for every overpaid bill at Finish, the selected bill at Print and the Counter order at Handed over. Hide Left without paying for an overpaid bill. Delete `bill.received_exceeds_total_excess`, `bill.received_exceeds_total_line_excess`, `bill.received_exceeds_total_send_excess`, `bill.received_exceeds_total_merge_excess`, `table.finish_overpaid`, `table.finish_overpaid_give_back` and `table.finish_bill_holds_money`. Give the unpaid-departure dialog its own wording for the still-valid `bill.payments_received` refusal. Keep the money-in-flight, paid-merge and service-mode guards. Reuse `cancel-item-dialog.ts`, `finish-table-dialog.ts` and Server’s `bill-actions.ts`, `party-close.ts` and `meal-end.ts`. Check the empty source and a partial refund during Finish in Till’s `till-app-{meal-end,move-dishes}.test.ts` and Server’s `{line-cancel-api,move-dishes,counter-handover}.test.ts`. Empty bills remain open at cutover through PR 5. Drawings 3–5b. Staff can choose what to do with the overpayment when they cancel, print, finish or hand over, and move the last dish while leaving its payment on the source bill.
 3. **Settle payments that have their own receipts** (430 + 280). Reuse `bill-advances.ts`, `bill-overpaid.ts`, `bill-refunds.ts` and corrective filing and delivery. A live refund or tip authorised under §8 corrects only the amount used on that advance. Keep general invoice correction permissions. On card recovery use the saved refund amount and outcome. For tip and later for day close, use ordinary payments newest first, then advances newest first. Adjust the tender guard and rebuild core’s baseline. Remove `refuseBelowAdvances` and its `bill.below_advances` refusal (§9 calls it `bill.edit_below_advances`) after tracing callers, once both live answers work and `issueBillAtClose` returns `left_open` without issuing below the advances. Change the named close expectation in `advance-final.test.ts` accordingly. Check the €4 correction on a €15 advance for an €11 meal, the lost reply and the no-filing edit in `{advance-corrections,bill-overpaid,bill-refunds.card}.test.ts`. Coordinate ADVISER-ADVANCES 1b with the watcher. Carry the accountant’s open question from §7. Staff can refund or keep as a tip the overpayment from a payment with its own receipt, with Waitron making the correction.
-4. **Prepare the settlement screen and payment storage** (700 + 390). Prepare the single Find a bill list below and build the 6b settlement sheet. Share totals, buttons and `bill-payments-list.ts`. Store held principal, the amount kept as tip and its timestamp on `bill_payments`. Add an immutable held refund amount on `refunds`. Keep the payment’s gross amount fixed when reallocating it. Pending refunds reserve their share. Reuse the existing refund submission and recovery path with the saved split and leave the sale tender intact. Require a remaining held balance for the new settlement actions. Trace gross collection, provider caps and money guards before rebuilding core’s baseline. Seed held money in tests. `find-bill-api.test.ts` checks the route and its own permission answer. `bill-refunds.card.test.ts` owns duplicate requests and card-refund recovery. `till-find-bill-screen.test.ts` owns the screen actions. Keep the old alert and close until PR 5. Staff see the filter and settlement sheet in PR 5, when the new day close starts creating held balances.
+4. **Prepare the settlement** in two PRs. Staff settle the held amount after PR 5 creates it at day close.
+   - **4a, payment storage and settlement** (500–600 product + 250–300 test lines). Store held principal, the amount kept as tip and its timestamp on `bill_payments`. Add an immutable held refund amount on `refunds`. Keep gross payment and sale tender fixed. Pending refunds reserve their share. Reuse refund submission and recovery with the saved split. Require a remaining held balance for settlement. Trace gross collection, provider caps and money guards before rebuilding core’s baseline. `bill-refunds.card.test.ts` owns duplicate requests, pending reservations and recovery. Seed held money in the tests. Keep the existing day close and alert until PR 5.
+   - **4b, Find a bill and settlement sheet** (240–320 product + 140–200 test lines). Build the one list and the 6b sheet below after 4a. Share bill totals, actions and `bill-payments-list.ts`. The filter can ship with the screen in 4b. The new list first gains actual held balances when PR 5 runs day close. No extra switch is needed.
 5. **Turn on the new day close and reconcile Sales** (500 + 280). Switch table and overpaid Counter bills together in `close-of-day.ts`. Keep the unsent-dish exception. Before issuing, correct advances through the existing writer in the same transaction and clock reading. Test a reissued full-invoice advance left for later delivery. Close empty bills without receipts, and check whether existing accounting can report their tips before offering that action. Allocate the excess from applied to held before recording tender coverage and stamp the meal settled on its business day. `cash-up.ts` counts all received money on its receipt day and held refunds and tips on their own days. `closed-bills.ts` dates the meal at close. Replace the old per-bill alerts and held-money report with one outstanding count and the selected days’ table. Add the approved cash-for-card note and retire the old issued-bill path `excessOnDayCloseSale` and the `bill.refund_due_open` and `bill.refund_due_issued` alerts that §9 describes. Test in `close-of-day.test.ts`, `report-api.overpaid.test.ts` and `cash-up-tender-refunds.test.ts` with €60 collected, a €50 meal and €10 refunded or tipped next day. Drawing 7. Clear the backlog entry. Managers can settle the held amount in Find a bill and see bills still waiting in Sales & takings after the meal closes.
 
 During service, Take payments permits refunds up to the overpayment and tips. Larger refunds and either later action need Refund payments or its holder’s PIN. Cash for card always needs that PIN and a cash-enabled till. Preserve device and zone checks. Offer tip only where the venue takes tips. Use Refund/Devolver. Remove retired words and refusals as their replacements land, and update the English and Spanish guides with each screen.
@@ -33,25 +35,35 @@ the owed and refund-in-progress strips. [DESIGN.md → Current drawings](../../.
 drawn by `packages/ui/src/components/choice-chip.ts`. **Any kind** still shows the mixed list.
 Use the existing rows and money formatting in `apps/till/src/screens/find-bill-row.ts`. Show
 the remaining amount at the end with the shared badge in `packages/ui/src/components/wt-lozenge.ts`.
-The row opens 6b for a bill awaiting settlement. Keep the existing receipt opening available for
-issued bills.
 
-Design rule change: Find a bill uses one edge-to-edge results list from `be`, with an Overpaid filter in the search band. Set aside the separate group in 6a and keep the 6b settlement sheet.
+**Proposed for watcher clearance.** On selecting **Overpaid** (**Pagado de más**), set Days to
+**Any** and show that choice on its existing control. The manager can then narrow the date range.
+Day close can leave a balance from any trading day, and the normal default is Today. An overpaid
+row opens 6b. In that sheet, make the receipt reference open the existing receipt view when the bill
+has a receipt. A bill without a receipt shows the day alone. Use `be` as the list comparison, with
+the balance badge at the trailing edge beside the amount. Use `6b` for the sheet, including the
+receipt-reference change in Lane P’s pictures.
 
-The list already searches by number, table, name, card digits or amount through `/api/transactions`.
-The server applies search, Days, Staff, Kind and device zones before counting and taking 50 rows
-at a time. Show more gets the next page. Apply Overpaid there too, using the remaining held
-balance. Extend `apps/server/src/find-bill-transactions.ts`, the shared parser
-`packages/orders-sales/src/find-bill-query.ts` and query type, the server and till row types in
-`find-bill-types.ts`, and the till client `apps/till/src/api/find-bill-api.ts`. Mark the meal’s sale
-row once per bill. Include a closed empty bill with held money in the same results by bill id and
-close date, with its available bill and payment details and no receipt number.
+Design rule change: Find a bill uses one edge-to-edge results list from `be`, with Overpaid in Kind. The separate group in 6a is retired and the settlement sheet comes from 6b.
 
-In `apps/server/src/find-bill-transactions.test.ts`, check that Overpaid combines with search,
-Days and Staff before counting and paging. Put a match beyond the first unfiltered page and
-include a held bill without a receipt, a settled bill and a bill outside the device’s zones.
-In `apps/till/src/screens/till-find-bill-screen.test.ts`, check one mixed list by default, page-zero
-requests on selecting and clearing Overpaid with the other choices intact, Show more with the
-filter still applied, and the overpaid row opening 6b. PR 4 adds about 150 product lines and 100
-test lines for the shared read, the row without a receipt and the filter after dropping the group.
-Update the English and Spanish `apps/server/src/guide/{en,es}/table-service.md` when PR 5 turns it on.
+**Read and check.** Extend the existing `/api/transactions` read in
+`apps/server/src/find-bill-transactions.ts`, the parser in
+`packages/orders-sales/src/find-bill-query.ts`, the server and till `find-bill-types.ts` files and
+`apps/till/src/api/find-bill-api.ts`. Filter by remaining held balance alongside search, date,
+staff and the device’s zones before the count and 50-row page. Mark only the bill’s current meal
+invoice row, following existing replacement and restatement links from the meal’s sale. Advance,
+credit and refund rows keep their own meaning. When there is no meal receipt, project one result
+keyed by bill id with the close date, name and remaining amount. It appears under Any kind and
+Overpaid and can be found by its bill details or remaining amount. Scope it by the working order’s
+zone. Exclude it from a named Staff selection if it has no attributed operator.
+
+Use `find-bill-transactions.test.ts` for an earlier day, a match beyond the first unfiltered page,
+an advance and replaced meal receipt, a bill with no receipt and a partly settled or out-of-zone
+bill. Count matches after the filters. An issued bill’s completed settlement refund must include
+held money in its displayed and searchable refund amount. The current refund read joins an invoice,
+so a refund with no receipt needs its own row in the same results if the watcher clears that
+follow-up. Keep the empty bill’s settlement row in Overpaid only while money is still due back.
+Use `till-find-bill-screen.test.ts` for one mixed list, selecting and clearing Overpaid, Show more,
+opening 6b for either kind of bill and refreshing the results after settlement. Use
+`find-bill-api.test.ts` for the route permission and accepted query. In PR 5, update
+`apps/server/src/guide/{en,es}/table-service.md` when day close starts creating held balances.
