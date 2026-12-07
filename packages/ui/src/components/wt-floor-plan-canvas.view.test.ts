@@ -844,6 +844,29 @@ it("a table that pokes out only on the left, set by the parent during a drag, gr
   expect(centre(button(el))).toEqual(under);
 });
 
+it("a table that pokes out only at the top, set by the parent during a drag, grows the room at the top alone, scrolled away under the pointer", async () => {
+  const { el } = await draggingIn("width: 600px; height: 360px", 1);
+  const viewport = part(el, "viewport");
+  const room = offsetOf(el, button(el));
+  const scroll = { left: viewport.scrollLeft, top: viewport.scrollTop };
+  const under = centre(button(el));
+  const topOnly: PlanCanvasTable = {
+    ...table("Corner", 40, 0),
+    placement: { ...table("Corner", 40, 0).placement, rotation: 45 },
+  };
+  el.tables = [table("T1", 20, 10), topOnly];
+  await settled(el);
+  await settled(el);
+  const grown = offsetOf(el, button(el)).top - room.top;
+  expect(grown).toBeGreaterThan(0);
+  expect(offsetOf(el, button(el)).left).toBe(room.left);
+  expect({ left: viewport.scrollLeft, top: viewport.scrollTop }).toEqual({
+    left: scroll.left,
+    top: scroll.top + grown,
+  });
+  expect(centre(button(el))).toEqual(under);
+});
+
 it.each([
   ["an undo of a drop", true],
   ["a refused drop", false],
