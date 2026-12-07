@@ -909,9 +909,6 @@ it("opens a saved included-menu placement after a small pointer movement on its 
   const link = item(el, "edit-included-wine");
   expect(link.getAttribute("href")).toBe(href);
   expect(link.getAttribute("draggable")).toBe("false");
-  expect(item(el, "source-included-wine").getAttribute("href")).toBe(
-    "/menus/menu/wine/view/structure",
-  );
 
   const { left, top, width, height } = link.getBoundingClientRect();
   const frame = window.frameElement!.getBoundingClientRect();

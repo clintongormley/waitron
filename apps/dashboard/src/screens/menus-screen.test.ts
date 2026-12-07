@@ -3755,6 +3755,7 @@ it.each(["", "/edit-placement/included-wine"])("opens a moved section (%s)", asy
   )!;
   await expect.poll(() => form.value?.internalName).toBe("Beer");
   expect(form.open).toBe(true);
+  expect(includeModal(el).open).toBe(false);
   await userEvent.click(form.shadowRoot!.querySelector<HTMLElement>('[data-test="cancel"]')!);
   await expect.poll(() => location.pathname).toBe(LUNCH_PATH);
   expect(form.open).toBe(false);
@@ -6452,6 +6453,7 @@ describe("an include's Edit dialog", () => {
     await expect
       .poll(() => structure(el).nodes[1]?.children?.[0]?.folder?.overrides.names?.en)
       .toBe("Wines by the glass");
+    expect(structure(el).nodes[0]?.folder?.overrides.names?.en).toBe("Top wines");
   });
 
   it("returns focus to the clicked placement row when its parent section appears twice", async () => {

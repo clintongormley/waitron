@@ -1665,6 +1665,7 @@ it("asks about an edited placement on Back while keeping the staged Structure ch
   history.back();
   await expect.poll(() => location.pathname).toBe(address);
 
+  expect(page.getByRole("button", { name: "Actions: Menu: Wine" }).query()).not.toBeNull();
   await userEvent.click(page.getByRole("button", { name: "Actions: Menu: Drinks" }));
   await userEvent.click(page.getByRole("button", { name: "Remove", exact: true }));
   history.forward();
