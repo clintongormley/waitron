@@ -2,7 +2,6 @@ import { and, asc, between, eq, or, sql } from "drizzle-orm";
 import { alias } from "drizzle-orm/sqlite-core";
 import {
   correctivesOf,
-  ownCorrectivesOf,
   invoiceSeries,
   saleReissues,
   sales,
@@ -72,7 +71,6 @@ export async function listDeferredPaymentInvoices(
     );
 
   // No date limit on the corrections: one issued weeks after the close is still named.
-  const closed = alias(sales, "closed");
   const correction = alias(sales, "correction");
   const correctionSeries = alias(invoiceSeries, "correction_series");
   const correctives = await tx
@@ -84,15 +82,10 @@ export async function listDeferredPaymentInvoices(
       replacesOriginal: correction.replacesOriginal,
     })
     .from(deferredClosures)
-    .innerJoin(closed, eq(closed.id, deferredClosures.saleId))
     .innerJoin(
       correction,
       or(
-        // A full invoice reissued by Change customer reads as an R4 and an unrelated new invoice
-        // would: its own correctives, the move's credit among them.
-        sql`(case when ${closed.counterpartyTaxId} is not null
-          then ${ownCorrectivesOf(sql`${correction}`, sql`${deferredClosures.saleId}`)}
-          else ${correctivesOf(sql`${correction}`, sql`${deferredClosures.saleId}`)} end)`,
+        correctivesOf(sql`${correction}`, sql`${deferredClosures.saleId}`),
         and(
           eq(correction.correctsSaleId, deferredClosures.saleId),
           eq(correction.replacesOriginal, true),

@@ -328,7 +328,7 @@ describe("listDeferredPaymentInvoices", () => {
     });
   });
 
-  it("lists a full invoice moved to another customer with its credit, naming the new invoice as Invoiced again as", async () => {
+  it("keeps a full invoice moved to another customer standing, its credit left out, naming the new invoice as Invoiced again as", async () => {
     const moved = await movedDeferredInvoice(t);
     const day = closedDay(moved.billId);
     const number = numberOf(moved.originalSaleId);
@@ -336,16 +336,41 @@ describe("listDeferredPaymentInvoices", () => {
     expect((await list(day, day)).find((row) => row.invoiceNumber === number)).toMatchObject({
       recipientName: RECIPIENT.legalName,
       total: "12.00",
-      correctedBy: [numberOf(moved.creditSaleId)],
-      correctionsTotal: "-12.00",
+      correctedBy: [],
+      correctionsTotal: "0.00",
+      reissuedAs: numberOf(moved.invoiceSaleId),
+    });
+    const numbers = (await list(day, day)).map((row) => row.invoiceNumber);
+    expect(numbers).not.toContain(numberOf(moved.creditSaleId));
+    expect(numbers).not.toContain(numberOf(moved.invoiceSaleId));
+    const sheet = await deferredSheet(await accountantDownload(day));
+    expect(
+      worksheetRows(sheet)
+        .find(([cell]) => cell === number)
+        ?.slice(8),
+    ).toEqual(["12.00", "", "0.00", "", numberOf(moved.invoiceSaleId)]);
+  });
+
+  it("counts a refund of a moved invoice's new invoice on the moved invoice's row", async () => {
+    const moved = await movedDeferredInvoice(t);
+    const refund = await inTx(t.venue, (tx) =>
+      insertCorrective(tx, moved.invoiceSaleId, { total: "-1.21" }),
+    );
+    const day = closedDay(moved.billId);
+    const number = numberOf(moved.originalSaleId);
+
+    expect((await list(day, day)).find((row) => row.invoiceNumber === number)).toMatchObject({
+      total: "12.00",
+      correctedBy: [numberOf(refund)],
+      correctionsTotal: "-1.21",
       reissuedAs: numberOf(moved.invoiceSaleId),
     });
     const sheet = await deferredSheet(await accountantDownload(day));
     expect(
       worksheetRows(sheet)
         .find(([cell]) => cell === number)
-        ?.slice(9),
-    ).toEqual([numberOf(moved.creditSaleId), "-12.00", "", numberOf(moved.invoiceSaleId)]);
+        ?.slice(8),
+    ).toEqual(["12.00", numberOf(refund), "-1.21", "", numberOf(moved.invoiceSaleId)]);
   });
 });
 
