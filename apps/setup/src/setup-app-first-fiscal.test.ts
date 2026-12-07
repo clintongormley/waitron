@@ -828,7 +828,9 @@ it("explains why an installed host refused the disk slot during activation", asy
     code: "box_host.unavailable",
     params: { reason: "unsupported", detail: "unknown_request" },
   });
-  expect(ownerWords(owner)).toBe("This box's software cannot prepare the disk for the master key.");
+  expect(ownerWords(owner)).toBe(
+    "The box could not prepare the disk for the master key because its disk service was unavailable.",
+  );
   expect(enabled(owner, "reconnect-first")).toBe(true);
 });
 
