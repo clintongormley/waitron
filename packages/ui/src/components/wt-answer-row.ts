@@ -1,5 +1,5 @@
-import { LitElement, css, html, nothing } from "lit";
-import { customElement, property } from "lit/decorators.js";
+import { LitElement, css, html, nothing, type PropertyValues } from "lit";
+import { customElement, property, state } from "lit/decorators.js";
 import { baseStyles, disabledStyles } from "../base-styles.js";
 import { sheetPillForcedEdgeStyles, sheetPillStyles } from "./menu-sheet-styles.js";
 import "./wt-icon.js";
@@ -91,6 +91,9 @@ export class WtAnswerRow extends LitElement {
       [part~="spinner"] {
         color: var(--wt-color-text-muted);
       }
+      [part~="spinner"].wide {
+        margin-inline: calc((var(--wt-font-size-lg) - var(--wt-font-size-md)) / 2);
+      }
       button.payment {
         grid-template-columns: auto minmax(0, 1fr) auto;
         background: var(--wt-color-surface);
@@ -113,6 +116,9 @@ export class WtAnswerRow extends LitElement {
       [part~="icon"],
       [part~="chevron"] {
         color: var(--wt-color-text-muted);
+      }
+      [part~="chevron-room"] {
+        visibility: hidden;
       }
       :host([current]) button.payment {
         border: var(--wt-field-line-width-active) solid var(--wt-color-primary);
@@ -143,10 +149,24 @@ export class WtAnswerRow extends LitElement {
   @property() amount = "";
   @property() mark = "";
   @property({ type: Boolean, reflect: true }) current = false;
+  /** A chevron at the end, for an answer that opens a further step. */
+  @property({ type: Boolean }) chevron = false;
   @property({ type: Boolean, reflect: true }) busy = false;
   @property({ type: Boolean, reflect: true }) disabled = false;
   @property({ reflect: true }) tone: "danger" | "" = "";
   @property({ attribute: "payment-icon" }) paymentIcon: "card" | "cash" | "" = "";
+  @property({ type: Boolean, reflect: true }) override hidden = false;
+  @state() private chevronRoom = false;
+  #list: ParentNode | null = null;
+
+  /** Once any shown answer among `list`'s direct children has a chevron, every one there without a
+   * payment icon keeps a chevron's room at its end, so their amounts line up. */
+  private static lineUpChevrons(list: ParentNode | null): void {
+    if (list === null) return;
+    const rows = [...list.children].filter((each) => each instanceof WtAnswerRow);
+    const any = rows.some((each) => each.chevron && !each.hidden);
+    for (const each of rows) each.chevronRoom = any;
+  }
 
   constructor() {
     super();
@@ -163,8 +183,32 @@ export class WtAnswerRow extends LitElement {
     );
   }
 
+  override connectedCallback(): void {
+    super.connectedCallback();
+    this.#list = this.parentNode;
+    WtAnswerRow.lineUpChevrons(this.#list);
+  }
+
+  override disconnectedCallback(): void {
+    super.disconnectedCallback();
+    WtAnswerRow.lineUpChevrons(this.#list);
+    this.#list = null;
+  }
+
+  protected override willUpdate(changed: PropertyValues<this>): void {
+    if (changed.has("chevron") || changed.has("hidden")) WtAnswerRow.lineUpChevrons(this.#list);
+  }
+
   override render() {
-    const hasEnd = this.amount || this.mark || this.current || this.busy || this.paymentIcon;
+    const room = this.chevronRoom && !this.paymentIcon;
+    const hasEnd =
+      this.amount ||
+      this.mark ||
+      this.current ||
+      this.busy ||
+      this.paymentIcon ||
+      this.chevron ||
+      room;
     return html`<button
       type="button"
       part="button"
@@ -187,7 +231,11 @@ export class WtAnswerRow extends LitElement {
               ${this.amount ? html`<span part="amount">${this.amount}</span>` : nothing}
               ${
                 this.busy
-                  ? html`<wt-spinner part="spinner" decorative></wt-spinner>`
+                  ? html`<wt-spinner
+                      part="spinner"
+                      class=${this.chevron || room ? "wide" : nothing}
+                      decorative
+                    ></wt-spinner>`
                   : this.current
                     ? html`<wt-icon
                         part="check"
@@ -201,7 +249,14 @@ export class WtAnswerRow extends LitElement {
                           name="chevron-right"
                           aria-hidden="true"
                         ></wt-icon>`
-                      : nothing
+                      : this.chevron || room
+                        ? html`<wt-icon
+                            part=${this.chevron ? "chevron" : "chevron-room"}
+                            name="chevron-right"
+                            size="lg"
+                            aria-hidden="true"
+                          ></wt-icon>`
+                        : nothing
               }
             </span>`
           : nothing

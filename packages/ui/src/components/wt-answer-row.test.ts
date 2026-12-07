@@ -141,6 +141,141 @@ describe("current", () => {
   });
 });
 
+describe("chevron", () => {
+  it("draws a chevron at the end, centred across both lines, hidden from the row's name", async () => {
+    const { el, clicks } = await row(
+      'label="Complaint" description="Free or a percentage" chevron',
+    );
+    const chevron = part(el, "chevron")!;
+    expect([
+      chevron.localName,
+      chevron.getAttribute("name"),
+      chevron.getAttribute("size"),
+      chevron.getAttribute("aria-hidden"),
+    ]).toEqual(["wt-icon", "chevron-right", "lg", "true"]);
+    await expect
+      .element(page.getByRole("button", { name: "Complaint Free or a percentage", exact: true }))
+      .toBeVisible();
+    const end = part(el, "end")!.getBoundingClientRect();
+    const words = part(el, "label")!.getBoundingClientRect();
+    const description = part(el, "description")!.getBoundingClientRect();
+    expect(end.left).toBeGreaterThan(Math.max(words.right, description.right));
+    expect(Math.abs(end.right - (el.getBoundingClientRect().right - 20))).toBeLessThan(1);
+    expect(
+      Math.abs((end.top + end.bottom) / 2 - (words.top + description.bottom) / 2),
+    ).toBeLessThan(1);
+    await userEvent.click(el);
+    expect(clicks).toHaveLength(1);
+  });
+
+  it("draws none unless asked, and gives way to the spinner while busy", async () => {
+    const { el } = await row('label="Burnt dish" description="Free"');
+    expect(part(el, "chevron")).toBeNull();
+    expect(part(el, "end")).toBeNull();
+    el.chevron = true;
+    el.busy = true;
+    await el.updateComplete;
+    expect(part(el, "chevron")).toBeNull();
+    expect(part(el, "spinner")).not.toBeNull();
+  });
+
+  describe("in a list where some answers have one", () => {
+    const amountRight = (el: Element) => part(el, "amount")!.getBoundingClientRect().right;
+
+    async function list() {
+      const box = (await mount(
+        `<div style="width: 360px">
+          <wt-answer-row label="Not started yet" description="Cancel it" amount="−€3.20"></wt-answer-row>
+          <wt-answer-row label="Started, still charge" amount="€0.00" chevron></wt-answer-row>
+          <wt-answer-row label="Started, don't charge" amount="−€3.20" chevron></wt-answer-row>
+        </div>`,
+      )) as HTMLElement;
+      const rows = [...box.querySelectorAll("wt-answer-row")];
+      await Promise.all(rows.map((each) => each.updateComplete));
+      return { box, rows: rows as [WtAnswerRow, WtAnswerRow, WtAnswerRow] };
+    }
+
+    it("keeps a chevron's room at the end of an answer with none, so every amount lines up", async () => {
+      const { rows } = await list();
+      const [plain, charged, free] = rows;
+      expect(part(plain, "chevron")).toBeNull();
+      expect(amountRight(plain)).toBeCloseTo(amountRight(charged), 0);
+      expect(amountRight(plain)).toBeCloseTo(amountRight(free), 0);
+      expect(amountRight(plain)).toBeLessThan(plain.getBoundingClientRect().right - 20 - 16);
+      await expect
+        .element(
+          page.getByRole("button", { name: "Not started yet Cancel it −€3.20", exact: true }),
+        )
+        .toBeVisible();
+    });
+
+    it("gives the room back once no answer in the list has a chevron, and takes it again when one does", async () => {
+      const { rows } = await list();
+      const [plain, charged, free] = rows;
+      charged.chevron = false;
+      free.chevron = false;
+      await Promise.all(rows.map((each) => each.updateComplete));
+      const edge = plain.getBoundingClientRect().right - 20;
+      for (const each of rows) expect(amountRight(each)).toBeCloseTo(edge, 0);
+      free.chevron = true;
+      await Promise.all(rows.map((each) => each.updateComplete));
+      expect(amountRight(plain)).toBeCloseTo(amountRight(free), 0);
+      expect(amountRight(charged)).toBeCloseTo(amountRight(free), 0);
+      expect(amountRight(plain)).toBeLessThan(edge - 16);
+    });
+
+    it("gives the room back once the answer with the chevron leaves the list, and takes it for one that joins", async () => {
+      const { box, rows } = await list();
+      const [plain, charged, free] = rows;
+      charged.remove();
+      free.remove();
+      charged.chevron = false;
+      await Promise.all([plain.updateComplete, charged.updateComplete]);
+      const edge = plain.getBoundingClientRect().right - 20;
+      expect(amountRight(plain)).toBeCloseTo(edge, 0);
+      box.append(free);
+      await Promise.all([plain.updateComplete, free.updateComplete]);
+      expect(amountRight(plain)).toBeCloseTo(amountRight(free), 0);
+      expect(amountRight(plain)).toBeLessThan(edge - 16);
+    });
+
+    it("keeps no room for a hidden answer's chevron, and keeps it again once that answer shows", async () => {
+      const { rows } = await list();
+      const [plain, charged, free] = rows;
+      charged.toggleAttribute("hidden", true);
+      free.hidden = true;
+      await Promise.all(rows.map((each) => each.updateComplete));
+      const edge = plain.getBoundingClientRect().right - 20;
+      expect(amountRight(plain)).toBeCloseTo(edge, 0);
+      charged.toggleAttribute("hidden", false);
+      await Promise.all(rows.map((each) => each.updateComplete));
+      expect(amountRight(plain)).toBeCloseTo(amountRight(charged), 0);
+      expect(amountRight(plain)).toBeLessThan(edge - 16);
+      charged.hidden = true;
+      await Promise.all(rows.map((each) => each.updateComplete));
+      expect(amountRight(plain)).toBeCloseTo(edge, 0);
+    });
+
+    it("keeps each amount where it was while its answer is busy", async () => {
+      const { rows } = await list();
+      const idle = rows.map(amountRight);
+      for (const each of rows) each.busy = true;
+      await Promise.all(rows.map((each) => each.updateComplete));
+      for (const each of rows) expect(part(each, "spinner")).not.toBeNull();
+      expect(rows.map(amountRight)).toEqual(idle);
+      const { el } = await row('label="Elsewhere" amount="€1.00" busy');
+      const spinnerRight = part(el, "spinner")!.getBoundingClientRect().right;
+      expect(spinnerRight).toBeCloseTo(el.getBoundingClientRect().right - 20, 0);
+    });
+
+    it("leaves an answer in another list as it is", async () => {
+      await list();
+      const { el } = await row('label="Elsewhere" amount="€1.00"');
+      expect(amountRight(el)).toBeCloseTo(el.getBoundingClientRect().right - 20, 0);
+    });
+  });
+});
+
 describe("busy and disabled", () => {
   it("while busy shows a spinner, marks the button aria-busy and lets no tap or key through", async () => {
     const { el, clicks } = await row('label="Kitchen" amount="€7.80" busy');
@@ -240,6 +375,15 @@ describe.each(["light", "dark"] as const)("painted from tokens (%s theme)", (the
     ]);
     host.style.setProperty("--wt-color-primary", "rgb(10, 11, 12)");
     expect(getComputedStyle(part(el, "check")!).color).toBe("rgb(10, 11, 12)");
+  });
+
+  it("draws its chevron in the muted text colour", async () => {
+    const el = (await mountThemed(
+      '<wt-answer-row label="Complaint" chevron></wt-answer-row>',
+      theme,
+    )) as WtAnswerRow;
+    host.style.setProperty("--wt-color-text-muted", "rgb(13, 14, 15)");
+    expect(getComputedStyle(part(el, "chevron")!).color).toBe("rgb(13, 14, 15)");
   });
 
   it("fills its mark in a colour that stands out from the sheet it sits in", async () => {

@@ -120,6 +120,8 @@ export interface Adjusting {
   refusal: string | null;
   busy: boolean;
   replacesDiscountId?: string;
+  /** The sent row whose ⋮ opened it: drawn as the Discount sheet, whose Back reopens that ⋮. */
+  sentLineId?: string;
 }
 
 /** A selected bill and its opening observations, retained through PIN approval. */

@@ -47,6 +47,8 @@ import type { TillLockScreen } from "./screens/till-lock-screen.js";
 import type { TillTableOrderScreen } from "./screens/till-table-order-screen.js";
 import type { TillFloorScreen } from "./screens/till-floor-screen.js";
 import type { TillAdjustmentDialog } from "./widgets/adjustment-dialog.js";
+import type { TillDiscountSheet } from "./widgets/discount-sheet.js";
+import type { WtStepSheet } from "@waitron/ui";
 import type { TillSupervisorOverrideDialog } from "./widgets/supervisor-override-dialog.js";
 import type { CapabilityFlag } from "./layout.js";
 import type { TillApi } from "./api/client.js";
@@ -330,6 +332,10 @@ const approval = (el: TillApp) =>
   el.shadowRoot!.querySelector<TillSupervisorOverrideDialog>("till-supervisor-override-dialog");
 const inDialog = (el: TillApp, selector: string) =>
   dialog(el)!.shadowRoot!.querySelector<HTMLElement>(selector)!;
+const sheet = (el: TillApp) =>
+  el.shadowRoot!.querySelector<TillDiscountSheet>("till-discount-sheet");
+const inSheet = (el: TillApp, selector: string) =>
+  sheet(el)?.shadowRoot!.querySelector<HTMLElement>(selector) ?? null;
 const bottomMessage = (el: TillApp) =>
   dialog(el)!.shadowRoot!.querySelector<HTMLElement & { error: string }>("wt-form-actions")!.error;
 
@@ -699,7 +705,7 @@ describe("till-app: an adjustment someone must approve", () => {
     const order = await openTable4(el);
     await previewComp(el, order);
     expect(inDialog(el, "[data-needs-approval]").textContent!.trim()).toBe(
-      "To use Complaint, ask the approver to enter their PIN.",
+      "Complaint needs an approver's PIN.",
     );
 
     await press(el, inDialog(el, "[data-adjust-confirm]"));
@@ -1749,7 +1755,7 @@ describe("till-app: cancelling a dish", () => {
     await requestCancel(el, order, 1);
     await previewCancel(el);
     expect(inDialog(el, "[data-needs-approval]").textContent!.trim()).toBe(
-      "Someone who can give refunds must enter their PIN.",
+      "This needs the PIN of someone who can give refunds.",
     );
 
     await press(el, inDialog(el, "[data-adjust-confirm]"));
@@ -5458,6 +5464,8 @@ it.each([
     };
     const { el, host } = await mountApp({
       listStations: vi.fn().mockResolvedValue([]),
+      // A new answer for each ask, as the box gives: the sheet tells answers apart by identity.
+      previewAdjustment: vi.fn().mockImplementation(async () => preview()),
       getPartyBills: vi.fn().mockResolvedValue([{ ...bill, total: "36.00", outstanding: "36.00" }]),
       getTablesState: vi
         .fn()
@@ -5531,14 +5539,19 @@ it.each([
     await order.updateComplete;
     await userEvent.click(sentAction(order, "comp")!);
     await flush(el);
-    expect(dialog(el)?.kind).toBe("comp");
-    await press(el, inDialog(el, 'input[name="reason"][value="r-complaint"]'));
-    await press(el, inDialog(el, 'input[name="adjustTarget"][value="extra"]'));
-    expect(dialog(el)!.target!.total).toBe("36.00");
-    expect(dialog(el)!.target!.extras).toEqual([
+    expect(dialog(el)).toBeNull();
+    await expect.poll(() => sheet(el)).not.toBeNull();
+    await sheet(el)!.updateComplete;
+    await userEvent.click(inSheet(el, '[data-reason="r-complaint"]')!);
+    await flush(el);
+    await userEvent.click(inSheet(el, '[data-discount-target="extra"]')!);
+    await flush(el);
+    expect(sheet(el)!.target!.total).toBe("36.00");
+    expect(sheet(el)!.target!.extras).toEqual([
       {
         lineId: "extra",
         name: locale === "es" ? "Cheese (con Wine)" : "Cheese (with Wine)",
+        ownName: "Cheese",
         quantity: "3",
         total: "6.00",
         unitTotal: null,
@@ -5547,16 +5560,15 @@ it.each([
         kitchenTold: true,
       },
     ]);
-    expect(inDialog(el, 'input[name="adjustTarget"][value="extra"]')).toHaveProperty(
-      "checked",
-      true,
+    expect(inSheet(el, '[data-discount-target="extra"]')).toHaveProperty("selected", true);
+    expect(inSheet(el, "[data-discount-words]")!.textContent).toBe(
+      locale === "es" ? "Dejar Cheese gratis" : "Make Cheese free",
     );
     await expectNoA11yViolations(host);
     await page.screenshot({
       path: `__screenshots__/a773-comp-native-${locale}-${theme}-${width}.png`,
     });
-    await press(el, inDialog(el, "[data-adjust-continue]"));
-    expect(api.previewAdjustment).toHaveBeenCalledWith(
+    expect(api.previewAdjustment).toHaveBeenLastCalledWith(
       "wo-4",
       expect.objectContaining({
         lineId: "extra",
@@ -5565,8 +5577,10 @@ it.each([
         expectedRevision: 6,
       }),
     );
-    expect(vi.mocked(api.previewAdjustment).mock.calls[0]![1]).not.toHaveProperty("quantity");
-    await press(el, inDialog(el, "[data-adjust-confirm]"));
+    expect(vi.mocked(api.previewAdjustment).mock.calls.at(-1)![1]).not.toHaveProperty("quantity");
+    await expect.poll(() => sheet(el)!.busy).toBe(false);
+    await userEvent.click(inSheet(el, "[data-discount-confirm]")!);
+    await flush(el);
     expect(api.applyAdjustment).toHaveBeenCalledWith(
       "wo-4",
       expect.objectContaining({
@@ -5577,7 +5591,7 @@ it.each([
       }),
       expect.any(Object),
     );
-    expect(dialog(el)).toBeNull();
+    expect(sheet(el)).toBeNull();
   },
 );
 
@@ -5704,6 +5718,399 @@ describe("A803 portion grouping: Discount on a grouped row", () => {
   it("Discount of 2 of the row sends the three ids and quantity 2", async () => {
     expect(await compRow("2")).toEqual([
       expect.objectContaining({ lineId: "line-1", lineIds: row.lineIds, quantity: "2" }),
+    ]);
+  });
+});
+
+describe("a sent dish's Discount… opens the Discount sheet", () => {
+  const onTheHouse: AdjustmentReason = {
+    ...complaint,
+    id: "r-house",
+    name: "On the house",
+    actions: ["comp"],
+  };
+  const sentPanel = (el: TillApp) =>
+    tableOrder(el).shadowRoot!.querySelector<TillSentOrders>("till-sent-orders")!;
+  const dishSheetOpen = (el: TillApp) =>
+    sentPanel(el)
+      .shadowRoot!.querySelector("li[data-open] [data-sent-more]")
+      ?.shadowRoot!.querySelector("[popover]")
+      ?.matches(":popover-open") === true;
+  const sentOrders = () =>
+    vi.fn().mockResolvedValue(
+      current({
+        groups: [],
+        reminder: null,
+        ungrouped: [row("line-1", "Wine", "1.000", { netAmount: "30.00" })],
+      }),
+    );
+
+  async function openSentDiscount(overrides: Record<string, unknown> = {}) {
+    const { el } = await mountApp({
+      listStations: vi.fn().mockResolvedValue([]),
+      readCurrentOrders: sentOrders(),
+      listAdjustmentReasons: vi.fn().mockResolvedValue([onTheHouse, complaint]),
+      ...overrides,
+    });
+    const order = await openTable4(el);
+    await showView(order, "order", { ifShown: true });
+    await sentPanel(el).updateComplete;
+    await openSentDetails(sentPanel(el), "line-1");
+    await order.updateComplete;
+    await userEvent.click(sentAction(order, "comp")!);
+    await flush(el);
+    await expect.poll(() => sheet(el)).not.toBeNull();
+    await sheet(el)!.updateComplete;
+    return el;
+  }
+  async function tap(el: TillApp, selector: string) {
+    await sheet(el)!.updateComplete;
+    const control = inSheet(el, selector);
+    expect(control, selector).not.toBeNull();
+    await userEvent.click(control!);
+    await flush(el);
+  }
+  const houseAsk = { ...ask, reasonId: "r-house" };
+
+  // line-1 sits high in the order, line-9 low; twelve reasons make the sheet taller than the room.
+  it.each(["line-1", "line-9"])(
+    "keeps %s whole above the reasons and How much on a 390 × 844 phone, the reasons scrolling inside",
+    async (opened) => {
+      await page.viewport(390, 844);
+      const ids = [1, 2, 3, 4, 5, 6, 7, 8, 9].map((n) => `line-${n}`);
+      const many = Array.from({ length: 12 }, (_, i) => ({
+        ...complaint,
+        id: `r-${i}`,
+        name: `Reason ${i + 1}`,
+      }));
+      const { el } = await mountApp({
+        listStations: vi.fn().mockResolvedValue([]),
+        getTabLines: vi.fn().mockResolvedValue({
+          lines: ids.map((id, i) => ({ ...wine, id, lineNo: i + 1 })),
+          revision: 6,
+        }),
+        readCurrentOrders: vi.fn().mockResolvedValue(
+          current({
+            groups: [],
+            reminder: null,
+            ungrouped: ids.map((id, i) =>
+              row(id, "Wine", "1.000", { lineNo: i + 1, netAmount: "30.00" }),
+            ),
+          }),
+        ),
+        listAdjustmentReasons: vi.fn().mockResolvedValue(many),
+      });
+      const order = await openTable4(el);
+      await showView(order, "order", { ifShown: true });
+      await sentPanel(el).updateComplete;
+      await openSentDetails(sentPanel(el), opened);
+      await order.updateComplete;
+      await userEvent.click(sentAction(order, "comp")!);
+      await flush(el);
+      await expect.poll(() => sheet(el)).not.toBeNull();
+      const panel = sheet(el)!
+        .shadowRoot!.querySelector("wt-step-sheet")!
+        .shadowRoot!.querySelector(".sheet")!;
+      const seen = async () => {
+        await Promise.all(panel.getAnimations().map((animation) => animation.finished));
+        const dish = sentPanel(el)
+          .shadowRoot!.querySelector("li[data-open]")!
+          .getBoundingClientRect();
+        return { box: panel.getBoundingClientRect(), dish };
+      };
+      const expectRowAbove = async (step: string) => {
+        await expect
+          .poll(async () => {
+            const { box, dish } = await seen();
+            return dish.bottom <= box.top;
+          })
+          .toBe(true)
+          .catch(async (error) => {
+            throw new Error(`${step}: ${JSON.stringify(await seen())}`, { cause: error });
+          });
+        const { box, dish } = await seen();
+        expect(dish.top, step).toBeGreaterThanOrEqual(0);
+        expect(Math.round(box.bottom), step).toBe(844);
+      };
+      await expect
+        .poll(() => sheet(el)!.shadowRoot!.querySelectorAll("[data-reason]").length)
+        .toBe(12);
+      await expectRowAbove("reasons");
+      const rows = sheet(el)!
+        .shadowRoot!.querySelector("wt-step-sheet")!
+        .shadowRoot!.querySelector<HTMLElement>(".rows")!;
+      expect(rows.scrollHeight).toBeGreaterThan(rows.clientHeight);
+      await tap(el, '[data-reason="r-0"]');
+      await expect.poll(() => inSheet(el, "[data-discount-confirm]")).not.toBeNull();
+      await expectRowAbove("how much");
+    },
+  );
+
+  // The panel lists rows by id. Nine end the order with line-09, so the order needs the sheet's
+  // room at its end to lift it above the keypad's sheet; twenty-four do not.
+  it.each([
+    { opened: "line-09", count: 9 },
+    { opened: "line-09", count: 24 },
+    { opened: "line-01", count: 9 },
+  ])(
+    "on a 390 × 844 phone, How much's keypad and button stay whole on the screen below the dish, the sheet scrolling nothing, with $opened of $count",
+    async ({ opened, count }) => {
+      await page.viewport(390, 844);
+      const ids = Array.from({ length: count }, (_, i) => `line-${String(i + 1).padStart(2, "0")}`);
+      const amounts = { ...complaint, actions: ["comp", "discount_percent", "discount_amount"] };
+      const { el } = await mountApp({
+        listStations: vi.fn().mockResolvedValue([]),
+        getTabLines: vi.fn().mockResolvedValue({
+          lines: ids.map((id, i) => ({ ...wine, id, lineNo: i + 1 })),
+          revision: 6,
+        }),
+        readCurrentOrders: vi.fn().mockResolvedValue(
+          current({
+            groups: [],
+            reminder: null,
+            ungrouped: ids.map((id, i) =>
+              row(id, "Wine", "1.000", { lineNo: i + 1, netAmount: "30.00" }),
+            ),
+          }),
+        ),
+        listAdjustmentReasons: vi.fn().mockResolvedValue([amounts]),
+      });
+      const order = await openTable4(el);
+      await showView(order, "order", { ifShown: true });
+      await sentPanel(el).updateComplete;
+      await openSentDetails(sentPanel(el), opened);
+      await order.updateComplete;
+      await userEvent.click(sentAction(order, "comp")!);
+      await flush(el);
+      await expect.poll(() => sheet(el)).not.toBeNull();
+      await tap(el, '[data-reason="r-complaint"]');
+      await tap(el, '[data-kind="amount"]');
+      await expect.poll(() => inSheet(el, "till-numeric-pad")).not.toBeNull();
+      const step = sheet(el)!.shadowRoot!.querySelector("wt-step-sheet")!.shadowRoot!;
+      const panel = step.querySelector(".sheet")!;
+      const rows = step.querySelector<HTMLElement>(".rows")!;
+      const box = (element: Element) => element.getBoundingClientRect();
+      const read = () => ({
+        sheetTop: box(panel).top,
+        rowsBottom: box(rows).bottom,
+        rowsScroll: rows.scrollHeight - rows.clientHeight,
+        pad: box(inSheet(el, "till-numeric-pad")!).bottom,
+        button: box(inSheet(el, "[data-discount-confirm]")!).bottom,
+        dish: box(sentPanel(el).shadowRoot!.querySelector("li[data-open]")!),
+      });
+      // The sheet is placed a frame after it changes size, so a reading counts once it holds.
+      const expectWhole = async (stage: string) => {
+        let last = "";
+        await expect
+          .poll(async () => {
+            await Promise.all(panel.getAnimations().map((animation) => animation.finished));
+            await new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)));
+            const now = JSON.stringify(read());
+            const held = now === last;
+            last = now;
+            return held;
+          })
+          .toBe(true);
+        const at = read();
+        const seen = `${stage}: ${JSON.stringify(at)}`;
+        expect(at.button, seen).toBeLessThanOrEqual(844);
+        expect(at.button, seen).toBeLessThanOrEqual(at.rowsBottom);
+        expect(at.pad, seen).toBeLessThanOrEqual(at.rowsBottom);
+        expect(at.rowsScroll, seen).toBeLessThanOrEqual(0);
+        expect(at.dish.top, seen).toBeGreaterThanOrEqual(0);
+        expect(at.dish.bottom, seen).toBeLessThanOrEqual(at.sheetTop);
+      };
+      await expectWhole("keypad");
+      inSheet(el, 'wt-price-input[name="amount"]')!.dispatchEvent(
+        new CustomEvent("wt-change", { detail: { value: "99" }, bubbles: true, composed: true }),
+      );
+      await tap(el, "[data-discount-confirm]");
+      await expect
+        .poll(() => inSheet(el, 'wt-price-input[name="amount"]') as unknown as { error: string })
+        .toHaveProperty("error", t("adjust.amount_too_large").replace("{total}", "€30.00"));
+      await expectWhole("refused");
+    },
+  );
+
+  it("is named for the dish, and Back reopens the dish's ⋮ sheet", async () => {
+    const el = await openSentDiscount();
+    expect(dialog(el)).toBeNull();
+    expect(sheet(el)!.backLabel).toBe("Wine");
+    expect(sheet(el)!.anchor).toBe(
+      sentPanel(el).shadowRoot!.querySelector("li[data-open] [data-sent-more]"),
+    );
+    const step = sheet(el)!.shadowRoot!.querySelector<WtStepSheet>("wt-step-sheet")!;
+    await userEvent.click(step.shadowRoot!.querySelector<HTMLElement>("[part='back']")!);
+    await flush(el);
+    expect(sheet(el)).toBeNull();
+    await expect.poll(() => dishSheetOpen(el)).toBe(true);
+  });
+
+  it("applies a one-tap Free on the preview's return when the preview adds no fact, sending no oneTap", async () => {
+    const el = await openSentDiscount({
+      previewAdjustment: vi
+        .fn()
+        .mockResolvedValue(preview({ billTotal: { before: "40.00", after: "10.00" } })),
+    });
+    await tap(el, '[data-reason="r-house"]');
+    await expect.poll(() => vi.mocked(api.applyAdjustment).mock.calls.length).toBe(1);
+    expect(vi.mocked(api.previewAdjustment).mock.calls).toEqual([["wo-4", houseAsk]]);
+    expect(applied()).toEqual([
+      { orderId: "wo-4", command: { ...houseAsk, submissionId: expect.any(String) } },
+    ]);
+    expect(vi.mocked(api.previewAdjustment).mock.calls[0]![1]).not.toHaveProperty("oneTap");
+    expect(applied()[0]!.command).not.toHaveProperty("oneTap");
+    await expect.poll(() => sheet(el)).toBeNull();
+  });
+
+  it("stops a one-tap Free that takes the bill to zero on How much, and its button applies", async () => {
+    const el = await openSentDiscount();
+    await tap(el, '[data-reason="r-house"]');
+    await expect.poll(() => inSheet(el, "[data-discount-confirm]")).not.toBeNull();
+    expect(api.previewAdjustment).toHaveBeenCalledTimes(1);
+    expect(api.applyAdjustment).not.toHaveBeenCalled();
+    expect(inSheet(el, "[data-discount-fact]")!.textContent).toContain(
+      t("adjust.bill_goes")
+        .replace("{before}", formatMoney("30.00", "en"))
+        .replace("{after}", formatMoney("0.00", "en")),
+    );
+    await tap(el, "[data-discount-confirm]");
+    expect(applied()).toEqual([
+      { orderId: "wo-4", command: { ...houseAsk, submissionId: expect.any(String) } },
+    ]);
+  });
+
+  describe("weighed against what the table's bill has already taken", () => {
+    const toPaid = () =>
+      vi
+        .fn()
+        .mockResolvedValue(
+          preview({ reduction: "7.80", billTotal: { before: "30.00", after: "22.20" } }),
+        );
+
+    it("stops a one-tap Free that takes the bill to what it has taken on How much, and its button applies", async () => {
+      const el = await openSentDiscount({
+        getPartyBills: vi
+          .fn()
+          .mockResolvedValue([{ ...bill, outstanding: "7.80", hasPayments: true }]),
+        previewAdjustment: toPaid(),
+      });
+      await tap(el, '[data-reason="r-house"]');
+      await expect.poll(() => inSheet(el, "[data-discount-confirm]")).not.toBeNull();
+      expect(api.previewAdjustment).toHaveBeenCalledTimes(1);
+      expect(api.applyAdjustment).not.toHaveBeenCalled();
+      expect(inSheet(el, "[data-discount-fact]")!.textContent).toContain(
+        t("adjust.bill_goes")
+          .replace("{before}", formatMoney("30.00", "en"))
+          .replace("{after}", formatMoney("22.20", "en")),
+      );
+      await tap(el, "[data-discount-confirm]");
+      expect(applied()).toEqual([
+        { orderId: "wo-4", command: { ...houseAsk, submissionId: expect.any(String) } },
+      ]);
+    });
+
+    it("applies the same one-tap Free at once on a bill that has taken nothing", async () => {
+      const el = await openSentDiscount({ previewAdjustment: toPaid() });
+      await tap(el, '[data-reason="r-house"]');
+      await expect.poll(() => vi.mocked(api.applyAdjustment).mock.calls.length).toBe(1);
+      expect(applied()).toEqual([
+        { orderId: "wo-4", command: { ...houseAsk, submissionId: expect.any(String) } },
+      ]);
+      await expect.poll(() => sheet(el)).toBeNull();
+    });
+  });
+
+  it("issues the invoice when a discount closes the table's bill, and reads the bill again", async () => {
+    const receipt: TillSaleResult = {
+      receiptTrim: {},
+      venueAddress: [],
+      receiptSettings: { printAddress: false },
+      issuer: { venueName: "Bar Pepe", nif: "B12345678" },
+      orderLabel: "Table 4",
+      orderNumber: 4,
+      invoiceType: "F2",
+      invoiceNumber: "F/4",
+      issuedAt: "2026-10-17T11:00:00.000Z",
+      total: "0.00",
+      vatBreakdown: [],
+      lines: [{ descriptions: { en: "Wine" }, quantity: "1", gross: "0.00" }],
+      tender: { method: "unpaid" },
+      qr: "",
+    };
+    const el = await openSentDiscount({
+      applyAdjustment: vi.fn().mockResolvedValue({
+        adjustmentIds: ["a-1"],
+        revision: 7,
+        party: { id: "v1", revision: 4 },
+        invoice: receipt,
+      }),
+      getReceiptPrintStatus: vi
+        .fn()
+        .mockResolvedValue({ status: "done", jobId: "job-1", canRetry: false }),
+    });
+    await tap(el, '[data-reason="r-house"]');
+    await expect.poll(() => inSheet(el, "[data-discount-confirm]")).not.toBeNull();
+    const reads = vi.mocked(api.getTabLines).mock.calls.length;
+    await tap(el, "[data-discount-confirm]");
+    await expect
+      .poll(() => el.shadowRoot!.querySelectorAll("till-settlement-document-dialog").length)
+      .toBe(1);
+    expect(
+      el.shadowRoot!.querySelector<HTMLElement & { result: TillSaleResult }>(
+        "till-settlement-document-dialog",
+      )!.result,
+    ).toEqual(receipt);
+    expect(sheet(el)).toBeNull();
+    await expect.poll(() => vi.mocked(api.getTabLines).mock.calls.length).toBeGreaterThan(reads);
+  });
+
+  it("opens the PIN window on the tap when the preview needs approval and adds no fact", async () => {
+    const el = await openSentDiscount({
+      previewAdjustment: vi.fn().mockResolvedValue(
+        preview({
+          billTotal: { before: "40.00", after: "10.00" },
+          needsApproval: byReason,
+        }),
+      ),
+    });
+    await tap(el, '[data-reason="r-house"]');
+    await expect.poll(() => approval(el)).not.toBeNull();
+    expect(api.listApprovers).toHaveBeenCalledWith("adjustment.approve", expect.any(Object));
+    expect(api.applyAdjustment).not.toHaveBeenCalled();
+    expect(approval(el)!.reason).toBe(
+      t("adjust.approval_reason").replace("{reason}", "On the house"),
+    );
+    expect(t("adjust.approval_reason")).toBe("{reason} needs an approver's PIN.");
+  });
+
+  it("takes the approver's PIN and Enter from a keyboard, over the dish's Discount sheet", async () => {
+    const el = await openSentDiscount({
+      previewAdjustment: vi.fn().mockResolvedValue(
+        preview({
+          billTotal: { before: "40.00", after: "10.00" },
+          needsApproval: byReason,
+        }),
+      ),
+    });
+    await tap(el, '[data-reason="r-house"]');
+    await expect.poll(() => approval(el)).not.toBeNull();
+    const override = approval(el)!;
+    override.shadowRoot!.querySelector<HTMLElement>('[data-person="m-1"]')!.click();
+    await override.updateComplete;
+
+    await userEvent.keyboard("7777{Enter}");
+    await flush(el);
+
+    expect(applied()).toEqual([
+      {
+        orderId: "wo-4",
+        command: {
+          ...houseAsk,
+          submissionId: expect.any(String),
+          approver: { personId: "m-1", pin: "7777" },
+        },
+      },
     ]);
   });
 });

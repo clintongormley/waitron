@@ -1,0 +1,68 @@
+import { html, nothing, type TemplateResult } from "lit";
+import { styleMap } from "lit/directives/style-map.js";
+import type { StaffMember } from "../api/device-session-api.js";
+import type { Adjusting } from "../state/bill-windows.js";
+import "./discount-sheet.js";
+import { sentDishStep } from "./sent-dish-step.js";
+import { type ApproverRefusal } from "./supervisor-override-dialog.js";
+import "./supervisor-override-dialog.js";
+
+export interface DiscountSheetView {
+  /** Where the table screen is drawn. */
+  root: ParentNode;
+  open: Adjusting & { sentLineId: string };
+  /** What the bill has already taken; unknown when the till does not hold the bill. */
+  received: string | undefined;
+  approvers: StaffMember[] | undefined;
+  approverError: ApproverRefusal | null;
+  /** What the PIN window says the PIN is for. */
+  approvalWords: string;
+  /** Whether `open` is still the adjustment being shown. */
+  showing: () => boolean;
+  close: () => void;
+  preview: (event: Event) => void;
+  confirm: () => void;
+  approverConfirm: (event: Event) => void;
+  approverCancel: (event: Event) => void;
+}
+
+/** Discount… for a table's sent dish, as a step sheet where the dish's ⋮ sheet was, whose Back
+ * reopens that sheet, with the PIN window over it. */
+export function discountSheetView(view: DiscountSheetView): TemplateResult {
+  const { open } = view;
+  const busy = open.busy || view.approvers !== undefined;
+  const step = sentDishStep(view.root, open.sentLineId, {
+    showing: view.showing,
+    close: view.close,
+    busy,
+  });
+  return html`<till-discount-sheet
+      style=${styleMap(step.style)}
+      .anchor=${step.anchor}
+      .floor=${step.floor}
+      .clear=${step.clear}
+      back-label=${open.target.name}
+      .target=${open.target}
+      .reasons=${open.reasons}
+      .preview=${open.preview}
+      .received=${view.received}
+      .refusal=${open.refusal}
+      .busy=${busy}
+      @adjust-preview=${view.preview}
+      @adjust-confirm=${view.confirm}
+      @adjust-back=${step.back}
+      @adjust-close=${step.dismiss}
+    ></till-discount-sheet
+    >${
+      view.approvers === undefined
+        ? nothing
+        : html`<till-supervisor-override-dialog
+            data-adjust-approval
+            .reason=${view.approvalWords}
+            .authorizers=${view.approvers}
+            .error=${view.approverError}
+            @override-confirm=${view.approverConfirm}
+            @override-cancel=${view.approverCancel}
+          ></till-supervisor-override-dialog>`
+    }`;
+}

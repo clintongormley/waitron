@@ -192,6 +192,7 @@ describe("till-table-order-screen: comping a dish", () => {
       {
         lineId: "line-3",
         name: olivesWithPizza(),
+        ownName: "Olives",
         quantity: "2",
         total: "3.00",
         unitTotal: null,
@@ -235,6 +236,7 @@ describe("till-table-order-screen: comping a dish", () => {
           started: false,
           extras: [],
         },
+        sentLineId: "line-1",
       },
     ]);
   });
@@ -256,6 +258,7 @@ describe("till-table-order-screen: comping a dish", () => {
       {
         lineId: "line-3",
         name: olivesWithPizza(),
+        ownName: "Olives",
         quantity: "1",
         total: "1.50",
         unitTotal: null,
@@ -313,7 +316,11 @@ describe("till-table-order-screen: cancelling a dish", () => {
     ]);
     await comp(el, 2);
     expect(asked).toEqual([
-      { kind: "comp", target: expect.objectContaining({ unitTotal: "9.75" }) },
+      {
+        kind: "comp",
+        target: expect.objectContaining({ unitTotal: "9.75" }),
+        sentLineId: "line-2",
+      },
     ]);
   });
 
@@ -336,6 +343,7 @@ describe("till-table-order-screen: cancelling a dish", () => {
       {
         lineId: "line-3",
         name: olivesWithPizza(),
+        ownName: "Olives",
         quantity: "2",
         total: "3.00",
         unitTotal: null,
@@ -359,6 +367,7 @@ describe("till-table-order-screen: cancelling a dish", () => {
       {
         lineId: "line-3",
         name: olivesWithPizza(),
+        ownName: "Olives",
         quantity: "1",
         total: "1.50",
         unitTotal: null,

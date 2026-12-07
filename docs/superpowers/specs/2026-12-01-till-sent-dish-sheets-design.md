@@ -192,6 +192,30 @@ not yet sent there is no How many step when its count is 1; for the whole bill t
 "Take 20% off the bill · −€4.20" and "Dish and extras" does not apply. This narrows the first
 non-goal: new dishes stay out of scope except for their discount.
 
+**2026-12-07 (A1762 PR 6a-1):** a table's sent dish's Discount… is this sheet; every other way in
+still opens `till-adjustment-dialog` for now. The button's amount is the box's preview of the
+choice, never the till's own sum. A reason that allows only Free finishes on the tap unless the
+bill would reach zero or be fully paid: then the sheet stops with the bill's before and after and
+the button, for a second tap (owner, 2026-12-07 09:08, question 7: "Second tap when it would close
+(Recommended)"). It also stops when the box's preview adds a fact (a set menu's discount
+replaced, a nearest amount, a bill change other than the discount), showing it, or when the till
+does not know what the bill has already taken: the plan's choices, cleared by the watcher on
+2026-12-07 at 02:52, not the owner's. How many starts at one portion, as Cancel's does and as phone 3
+draws it (the design review of 2026-12-07). Differences from phones 3 and 4: phone 3's "Anything" is a list of the kinds the reason allows; the word is
+Discount, not Comp; there is no "Manager" mark; "Dish and extras" is a row of tiles; a typed value
+has the till's keypad; the preview's facts show as a muted line above the button; and there is no
+optional note, only Add a few words where the reason needs one. After the design read of 2026-12-07: a
+reason that opens a further step ends with a ›, as Cancel's answers and reasons that step on do; the
+button does not repeat a typed € amount the box takes off exactly, and puts its amount on its own
+line, without the dot, when words and amount do not fit one line; a typed value the sheet refuses
+greys the button and shows the field's own sentence beside the field as it is typed. After the
+second read: where some of the answer rows directly inside one list end with a ›, every other
+shown answer row there keeps the ›'s room, so the amounts line up; with an extra chosen, the button
+names the extra alone ("Make Peppers free"), as Back already names the dish; and a refusal the box
+gives as `management.request_invalid` says only "Request unsuccessful, please try again.", the
+owner's words for a failure with no known cause. Unlike Cancel, on that refusal it does not read the
+bill again to see whether the dish changed.
+
 ### 4. Change… takes the dish back to New order (owner)
 
 Phone 1 dropped "Change dish" for sent dishes. Reading the code afterwards: today's Change dish edits
@@ -248,7 +272,8 @@ choosing it over holding the change back for an Undo bar). While the box answers
 tapped row busy and takes no other tap. When the box accepts, the sheet closes and the row shows the
 result (the dish gone, its charge changed, its new station). When the box refuses, the sheet stays
 open on the step the waiter was at, with today's refusal words for that code above the rows (as
-today's windows show them, `till-app.ts:15926–16070`), and the rows offered afresh from what the box
+today's windows show them, `till-app.ts:15926–16070`; on Discount, `management.request_invalid` is
+the exception §3 notes), and the rows offered afresh from what the box
 now says (for example, "Not started yet" no longer offered once the kitchen has started the dish).
 There is no Undo for sent-dish actions; the path to any of them is already three deliberate taps
 (⋮, the action, the answer).
@@ -284,6 +309,13 @@ no room beside, it opens above the row where it fits, else below it above Pay an
 on any of those, it is placed as without the row. The owner chose the left side for middle dishes;
 the watcher cleared it for every row, to be shown to the owner before #5322 lands (A1762 PR 5b1,
 option (a)).
+
+Note, 7 December 2026 (A1762 PR 6a-1): on a phone, a step that keeps clear of its dish's row
+(Discount, Cancel and Move to station at a table, and the Counter's Cancel) scrolls the order so the
+row sits just above it, never under the screen's header, giving the order room at its end while the
+step is open where the order ends too soon (the second read of 2026-12-07); where the header stops
+the row, the step ends just below it and its rows scroll inside, keeping at least its heading and
+first two rows, and on Discount's How much its button, even when it then covers the row.
 
 ## Order of building
 

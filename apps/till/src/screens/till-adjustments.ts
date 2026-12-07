@@ -1,7 +1,8 @@
 import { html, nothing, type TemplateResult } from "lit";
+import { MONEY_SCALE, toScale } from "@waitron/shared";
 import { isNetworkFailure, type TillApi } from "../api/client.js";
 import type { StaffMember } from "../api/device-session-api.js";
-import type { TableParty } from "../api/floor-api.js";
+import type { PartyBill, TableParty } from "../api/floor-api.js";
 import type { TabLine } from "../api/kitchen-api.js";
 import type { BillEditExpected } from "../api/order-types.js";
 import type {
@@ -31,6 +32,10 @@ import {
   type AdjustTarget,
 } from "../widgets/adjustment-dialog.js";
 import type { StoredLines } from "../widgets/basket.js";
+import { receivedOf } from "../state/bill-state.js";
+import { approvalText, appliesAtOnce } from "../state/discount-answers.js";
+import { discountSheetView } from "../widgets/discount-sheet-view.js";
+import type { DiscountPreviewDetail } from "../widgets/discount-sheet.js";
 import { approverRefusal, type ApproverRefusal } from "../widgets/supervisor-override-dialog.js";
 import type { AdjustDetail, TillTableOrderScreen } from "./till-table-order-screen.js";
 
@@ -49,6 +54,9 @@ interface TillAdjustmentsHost {
   readonly cancellingItem: boolean;
   readonly readingCancellation: boolean;
   readonly billDiscounts: BillDiscountsController;
+  /** Where the table screen is drawn. */
+  readonly root: ParentNode;
+  readonly partyBills: readonly Pick<PartyBill, "workingOrderId" | "total" | "outstanding">[];
   adjusting: Adjusting | null;
   adjustApprovers: StaffMember[] | undefined;
   adjustApproverError: ApproverRefusal | null;
@@ -87,11 +95,13 @@ export class TillAdjustments {
 
   constructor(private readonly host: TillAdjustmentsHost) {}
 
-  /** The adjustment dialog and, over it, its approver's PIN prompt, whose events stop here so the
-   * drawer's override handlers on the wrapper never see them. */
+  /** The adjustment dialog, or a sent dish's Discount sheet, and over either its approver's PIN
+   * prompt, whose events stop here so the drawer's override handlers on the wrapper never see them. */
   render(): TemplateResult | typeof nothing {
     const open = this.host.adjusting;
     if (open === null) return nothing;
+    if (open.sentLineId !== undefined)
+      return this.#discountSheet({ ...open, sentLineId: open.sentLineId });
     const panel = this.wholeBillComp();
     const order = panel ? this.host.orderScreen() : null;
     const past = this.host.billDiscounts.givingWords(open.preview, open.surface === "counter");
@@ -128,14 +138,45 @@ export class TillAdjustments {
       }`;
   }
 
+  #discountSheet(open: Adjusting & { sentLineId: string }): TemplateResult {
+    const preview = open.preview;
+    const giving = this.host.billDiscounts.givingWords(preview, false);
+    const reason = open.reasons.find((row) => row.id === open.choice?.reasonId);
+    return discountSheetView({
+      root: this.host.root,
+      open,
+      received: this.#received(open),
+      approvers: this.host.adjustApprovers,
+      approverError: this.host.adjustApproverError,
+      approvalWords:
+        giving ?? (preview?.needsApproval ? approvalText(preview.needsApproval, reason) : ""),
+      showing: () => this.host.adjusting?.id === open.id,
+      close: () => this.closeAdjust(),
+      preview: (event) => void this.#onAdjustPreview(event),
+      confirm: () => void this.#onAdjustConfirm(),
+      approverConfirm: (event) => void this.#onAdjustApproverConfirm(event),
+      approverCancel: (event) => {
+        event.stopPropagation();
+        this.#closeApprovers();
+      },
+    });
+  }
+
+  /** What the table's bill has already taken, as the sheet weighs a one-tap Free against it. */
+  #received(open: Adjusting): string | undefined {
+    const bill = this.host.partyBills.find((row) => row.workingOrderId === open.orderId);
+    return bill && toScale(receivedOf(bill), MONEY_SCALE);
+  }
+
   wholeBillComp(): boolean {
     const open = this.host.adjusting;
     return open?.surface === "table" && open.kind === "discount" && open.target.lineId === null;
   }
 
   async onAdjust(event: Event): Promise<void> {
-    const { kind, target, counter, replacesDiscountId } = (event as CustomEvent<AdjustDetail>)
-      .detail;
+    const { kind, target, counter, replacesDiscountId, sentLineId } = (
+      event as CustomEvent<AdjustDetail>
+    ).detail;
     const surface = counter === true ? "counter" : "table";
     const orderId = surface === "counter" ? this.host.counterOrderId : this.host.activeTabId;
     if (
@@ -202,6 +243,7 @@ export class TillAdjustments {
       refusal: null,
       busy: false,
       ...(replacesDiscountId === undefined ? {} : { replacesDiscountId }),
+      ...(sentLineId === undefined || surface !== "table" ? {} : { sentLineId }),
     };
   }
 
@@ -263,7 +305,7 @@ export class TillAdjustments {
   }
 
   async #onAdjustPreview(event: Event): Promise<void> {
-    const choice = (event as CustomEvent<AdjustmentChoice>).detail;
+    const { oneTap, ...choice } = (event as CustomEvent<DiscountPreviewDetail>).detail;
     const open = this.host.adjusting;
     if (open === null || open.busy || !this.#adjustmentReady(open)) return;
     this.host.adjusting = { ...open, choice, refusal: null, busy: true };
@@ -273,7 +315,10 @@ export class TillAdjustments {
         this.#adjustAsk(open, choice),
       );
       const now = this.#adjustingNow(open.id);
-      if (now !== null) this.host.adjusting = { ...now, preview, busy: false };
+      if (now === null) return;
+      this.host.adjusting = { ...now, preview, busy: false };
+      if (oneTap === true && appliesAtOnce(choice, preview, this.#received(now)))
+        await this.#onAdjustConfirm();
     } catch (error) {
       if (this.#adjustingNow(open.id) !== null) await this.#onAdjustRefused(error, "preview");
     }

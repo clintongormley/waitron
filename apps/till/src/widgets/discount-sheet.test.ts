@@ -1,0 +1,717 @@
+// Layer: the Discount sheet's steps, taps and events. Every money and choice case lives in
+// state/discount-answers.test.ts; these check only which step shows what and what each tap sends.
+import { formatMoney } from "@waitron/shared";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { page, userEvent } from "vitest/browser";
+import type { AdjustmentPreview, AdjustmentReason } from "../api/payments-api.js";
+import { codeMessage } from "../i18n/codes.js";
+import { currentLocale, setLocale, t } from "../i18n/t.js";
+import type { AdjustTarget, AdjustmentChoice } from "./adjustment-dialog.js";
+import { cleanupWidgets, mountWidget } from "./test-helpers.js";
+import type { DiscountPreviewDetail, TillDiscountSheet } from "./discount-sheet.js";
+import "./discount-sheet.js";
+
+beforeEach(() => setLocale("en"));
+afterEach(() => {
+  cleanupWidgets();
+  setLocale("en");
+});
+
+const reason = (
+  id: string,
+  actions: AdjustmentReason["actions"],
+  over: Partial<AdjustmentReason> = {},
+): AdjustmentReason => ({
+  id,
+  name: id,
+  kind: actions.includes("cancel") ? "void" : "comp",
+  actions,
+  noteRequired: false,
+  maxPercentBp: null,
+  maxAmount: null,
+  ...over,
+});
+const complaint = reason("Complaint", ["comp", "discount_percent"], { maxPercentBp: 2000 });
+const staffMeal = reason("Staff meal", ["comp"]);
+const regular = reason("Regular", ["discount_percent", "discount_amount"]);
+const noted = reason("Noted", ["comp", "discount_percent"], { noteRequired: true });
+const notedFree = reason("Noted free", ["comp"], { noteRequired: true });
+const voiding = reason("Void", ["cancel"]);
+const reasons = [complaint, staffMeal, regular, noted, notedFree, voiding];
+
+const row: AdjustTarget = {
+  lineId: "dish",
+  lineIds: ["dish", "dish-2"],
+  name: "Croquettes",
+  quantity: "2",
+  total: "15.60",
+  unitTotal: "7.80",
+};
+const single: AdjustTarget = {
+  lineId: "burger",
+  name: "Burger",
+  quantity: "1",
+  total: "14.00",
+  unitTotal: null,
+};
+const cheese: AdjustTarget = {
+  lineId: "cheese",
+  name: "Cheese",
+  quantity: "1",
+  total: "2.00",
+  unitTotal: null,
+  extra: true,
+};
+const withExtras: AdjustTarget = { ...single, extras: [cheese] };
+const bill: AdjustTarget = {
+  lineId: null,
+  name: "The whole bill",
+  quantity: null,
+  total: "40.00",
+  unitTotal: null,
+};
+
+const preview = (over: Partial<AdjustmentPreview> = {}): AdjustmentPreview => ({
+  reduction: "7.80",
+  nominalValue: "7.80",
+  needsApproval: null,
+  billTotal: { before: "30.00", after: "22.20" },
+  lines: [],
+  ...over,
+});
+
+async function mount(props: Partial<TillDiscountSheet> = {}) {
+  const { el } = await mountWidget<TillDiscountSheet>("till-discount-sheet", {
+    target: row,
+    reasons,
+    ...props,
+  });
+  const previews: DiscountPreviewDetail[] = [];
+  const confirms: AdjustmentChoice[] = [];
+  const events: string[] = [];
+  el.addEventListener("adjust-preview", (event) =>
+    previews.push((event as CustomEvent<DiscountPreviewDetail>).detail),
+  );
+  el.addEventListener("adjust-confirm", (event) =>
+    confirms.push((event as CustomEvent<AdjustmentChoice>).detail),
+  );
+  for (const name of ["adjust-back", "adjust-close"])
+    el.addEventListener(name, () => events.push(name));
+  await settle(el);
+  return { el, previews, confirms, events };
+}
+const root = (el: TillDiscountSheet) => el.shadowRoot!;
+const sheet = (el: TillDiscountSheet) => root(el).querySelector("wt-step-sheet")!;
+const find = <T extends Element = HTMLElement>(el: TillDiscountSheet, selector: string) =>
+  root(el).querySelector<T & HTMLElement>(selector);
+async function settle(el: TillDiscountSheet) {
+  for (let pass = 0; pass < 2; pass++) {
+    await el.updateComplete;
+    await Promise.all(
+      [...root(el).querySelectorAll("*")]
+        .filter((node) => node.localName.includes("-"))
+        .map(
+          (node) => (node as HTMLElement & { updateComplete?: Promise<unknown> }).updateComplete,
+        ),
+    );
+  }
+}
+async function tap(el: TillDiscountSheet, selector: string) {
+  await settle(el);
+  const control = find(el, selector);
+  expect(control, selector).not.toBeNull();
+  await userEvent.click(page.elementLocator(control!));
+  await settle(el);
+}
+/** The host's answer to the last `adjust-preview`: busy while it is read, then the preview. */
+async function answer(el: TillDiscountSheet, read: AdjustmentPreview | null, refusal?: string) {
+  el.busy = true;
+  await settle(el);
+  el.busy = false;
+  el.preview = read;
+  el.refusal = refusal ?? null;
+  await settle(el);
+}
+const button = (el: TillDiscountSheet) => find<HTMLElement>(el, "[data-discount-confirm]")!;
+const buttonText = (el: TillDiscountSheet) => button(el).textContent!.trim();
+const tile = (el: TillDiscountSheet, selector: string) =>
+  find<HTMLElement & { disabled: boolean; selected: boolean }>(el, selector)!;
+async function stepCount(el: TillDiscountSheet) {
+  const stepper = find(el, "wt-count-row")!.shadowRoot!.querySelector("wt-stepper")!;
+  await stepper.updateComplete;
+  await userEvent.click(
+    page.elementLocator(stepper.shadowRoot!.querySelector('button[data-step="1"]')!),
+  );
+  await settle(el);
+}
+
+it("asks How many on a row of 2 from one portion, and not on a dish of 1, the bill or an extra", async () => {
+  const { el, previews } = await mount();
+  const count = find<HTMLElement & { value: number; max: number }>(el, "wt-count-row")!;
+  expect([count.value, count.max]).toEqual([1, 2]);
+  expect((count as unknown as { label: string }).label).toBe(t("adjust.quantity"));
+  await tap(el, '[data-reason="Staff meal"]');
+  expect(previews[0]!.quantity).toBe("1");
+  await answer(el, null, "adjustment.no_reduction");
+  await stepCount(el);
+  await tap(el, '[data-reason="Staff meal"]');
+  expect(previews[1]!.quantity).toBeUndefined();
+
+  for (const target of [single, bill, cheese]) {
+    const other = await mount({ target });
+    expect(find(other.el, "wt-count-row"), target.name).toBeNull();
+  }
+});
+
+it("draws a chevron on each reason that opens a further step, and none on one that finishes on the tap", async () => {
+  const chevrons = (el: TillDiscountSheet) =>
+    [...root(el).querySelectorAll<HTMLElementTagNameMap["wt-answer-row"]>("[data-reason]")].map(
+      (row) => [row.getAttribute("label"), row.chevron],
+    );
+  const { el } = await mount();
+  expect(chevrons(el)).toEqual([
+    ["Complaint", true],
+    ["Staff meal", false],
+    ["Regular", true],
+    ["Noted", true],
+    ["Noted free", true],
+  ]);
+  const extras = await mount({ target: withExtras });
+  expect(chevrons(extras.el)).toContainEqual(["Staff meal", true]);
+});
+
+it("offers only the reasons that discount, each described by what it allows", async () => {
+  const { el } = await mount();
+  expect(find(el, '[data-reason="Void"]')).toBeNull();
+  expect(find(el, '[data-reason="Complaint"]')!.getAttribute("description")).toBe(
+    "Free or a percentage · up to 20%",
+  );
+});
+
+it("a Free-only reason sends adjust-preview with oneTap on the tap, then stops on How much", async () => {
+  const { el, previews } = await mount();
+  await tap(el, '[data-reason="Staff meal"]');
+  expect(previews).toEqual([
+    {
+      action: "comp",
+      reasonId: "Staff meal",
+      note: null,
+      quantity: "1",
+      lineIds: ["dish", "dish-2"],
+      oneTap: true,
+    },
+  ]);
+  el.busy = true;
+  await settle(el);
+  expect(find(el, '[data-reason="Staff meal"]')!.hasAttribute("busy")).toBe(true);
+  el.busy = false;
+  el.preview = preview({ billTotal: { before: "7.80", after: "0.00" } });
+  await settle(el);
+  expect(tile(el, '[data-kind="free"]').selected).toBe(true);
+  expect(find(el, "[data-discount-fact]")!.textContent!.trim()).toBe(
+    "The bill goes from €7.80 to €0.00",
+  );
+  expect(buttonText(el)).toBe("Make 1 Croquettes free ·\u00a0−\u2060€7.80");
+  expect(sheet(el).backLabel).toBe("Staff meal · 1 Croquettes");
+});
+
+it("a one-tap Free that stopped on How much, after Back and the same reason, shows How much again and waits for its button", async () => {
+  const { el, previews, confirms } = await mount();
+  await tap(el, '[data-reason="Staff meal"]');
+  await answer(el, preview({ billTotal: { before: "7.80", after: "0.00" } }));
+  expect(find(el, "[data-how-much]")).not.toBeNull();
+  sheet(el).shadowRoot!.querySelector<HTMLElement>(".back")!.click();
+  await settle(el);
+  expect(find(el, "[data-how-much]")).toBeNull();
+  await tap(el, '[data-reason="Staff meal"]');
+  expect(find(el, "[data-how-much]")).not.toBeNull();
+  expect(buttonText(el)).toBe("Make 1 Croquettes free · −⁠€7.80");
+  expect(previews).toHaveLength(1);
+  expect(confirms).toEqual([]);
+  await tap(el, "[data-discount-confirm]");
+  expect(confirms).toHaveLength(1);
+});
+
+it("a reason needing a note steps to few words, with a primary button, then to How much", async () => {
+  const { el, previews } = await mount({ target: single });
+  await tap(el, '[data-reason="Noted"]');
+  expect(sheet(el).heading).toBe(t("cancel.few_words"));
+  expect(sheet(el).backLabel).toBe("Noted · Burger");
+  const confirm = find(el, "[data-few-words-confirm]")!;
+  expect(confirm.getAttribute("variant")).toBe("primary");
+  expect(confirm.textContent!.trim()).toBe(t("adjust.continue"));
+  find(el, "wt-input")!.dispatchEvent(
+    new CustomEvent("wt-change", { detail: { value: " cold " }, bubbles: true, composed: true }),
+  );
+  await tap(el, "[data-few-words-confirm]");
+  expect(find(el, "[data-how-much]")).not.toBeNull();
+  expect(previews).toEqual([{ action: "comp", reasonId: "Noted", note: "cold" }]);
+  sheet(el).shadowRoot!.querySelector<HTMLElement>(".back")!.click();
+  await settle(el);
+  expect(sheet(el).heading).toBe(t("cancel.few_words"));
+});
+
+it("a Free-only reason needing a note sends from its few words, its button saying what it does", async () => {
+  const { el, previews } = await mount({ target: single });
+  await tap(el, '[data-reason="Noted free"]');
+  const confirm = find(el, "[data-few-words-confirm]")!;
+  expect(confirm.textContent!.trim()).toBe("Make Burger free");
+  find(el, "wt-input")!.dispatchEvent(
+    new CustomEvent("wt-change", { detail: { value: "cold" }, bubbles: true, composed: true }),
+  );
+  await tap(el, "[data-few-words-confirm]");
+  expect(previews).toEqual([
+    { action: "comp", reasonId: "Noted free", note: "cold", oneTap: true },
+  ]);
+});
+
+it("draws the kinds a reason lacks disabled, and opens on its first kind", async () => {
+  const { el, previews } = await mount();
+  await tap(el, '[data-reason="Regular"]');
+  const group = find(el, '[role="group"][data-how-much]')!;
+  expect(group.getAttribute("aria-label")).toBe(t("comp.how_much"));
+  expect(tile(el, '[data-kind="free"]').disabled).toBe(true);
+  expect(tile(el, '[data-kind="percent"]').selected).toBe(true);
+  expect(tile(el, '[data-kind="amount"]').disabled).toBe(false);
+  expect(find(el, '[data-kind="free"]')!.getAttribute("check-position")).toBe("hidden");
+  expect(previews).toEqual([]);
+  expect(
+    button(el).hasAttribute("disabled") || (button(el) as { disabled?: boolean }).disabled,
+  ).toBe(true);
+});
+
+it("offers only the quick percentages at or under the reason's limit, then … for a typed one", async () => {
+  const { el } = await mount();
+  await tap(el, '[data-reason="Complaint"]');
+  await answer(el, preview());
+  await tap(el, '[data-kind="percent"]');
+  const quick = [...root(el).querySelectorAll("[data-quick]")].map((node) =>
+    node.getAttribute("data-quick"),
+  );
+  expect(quick).toEqual(["10", "20"]);
+  expect(find(el, "[data-quick-more]")).not.toBeNull();
+  expect(find(el, "wt-price-input")).toBeNull();
+  await tap(el, "[data-quick-more]");
+  const field = find(el, 'wt-price-input[name="percent"]')!;
+  expect((field as unknown as { label: string }).label).toBe(t("adjust.percent"));
+  expect(root(el).activeElement).toBe(field);
+  expect(find(el, "till-numeric-pad")).not.toBeNull();
+});
+
+it("€ shows its typed field at once, and Enter asks its preview", async () => {
+  const { el, previews } = await mount({ target: single });
+  await tap(el, '[data-reason="Regular"]');
+  await tap(el, '[data-kind="amount"]');
+  const field = find(el, 'wt-price-input[name="amount"]')!;
+  expect((field as unknown as { label: string }).label).toBe(t("adjust.amount"));
+  expect(find(el, "[data-quick]")).toBeNull();
+  field.dispatchEvent(
+    new CustomEvent("wt-change", { detail: { value: "3" }, bubbles: true, composed: true }),
+  );
+  await settle(el);
+  expect(previews).toEqual([]);
+  field.dispatchEvent(
+    new KeyboardEvent("keydown", { key: "Enter", bubbles: true, composed: true, cancelable: true }),
+  );
+  await settle(el);
+  expect(previews).toEqual([
+    { action: "discount_amount", reasonId: "Regular", note: null, amount: "3" },
+  ]);
+});
+
+it("a typed value fails its own check under the field, and asks nothing", async () => {
+  const { el, previews } = await mount({ target: single });
+  await tap(el, '[data-reason="Regular"]');
+  await tap(el, "[data-quick-more]");
+  const field = find<HTMLElement & { error: string }>(el, 'wt-price-input[name="percent"]')!;
+  field.dispatchEvent(
+    new CustomEvent("wt-change", { detail: { value: "101" }, bubbles: true, composed: true }),
+  );
+  await settle(el);
+  field.dispatchEvent(
+    new KeyboardEvent("keydown", { key: "Enter", bubbles: true, composed: true, cancelable: true }),
+  );
+  await settle(el);
+  expect(previews).toEqual([]);
+  expect(field.error).toBe(t("adjust.percent_invalid"));
+});
+
+const disabled = (el: TillDiscountSheet) =>
+  (button(el) as unknown as { disabled: boolean }).disabled;
+async function type(el: TillDiscountSheet, name: string, value: string) {
+  const field = find<HTMLElement & { error: string }>(el, `wt-price-input[name="${name}"]`)!;
+  field.dispatchEvent(
+    new CustomEvent("wt-change", { detail: { value }, bubbles: true, composed: true }),
+  );
+  await settle(el);
+  return field;
+}
+
+it.each([
+  {
+    kind: "€",
+    open: '[data-kind="amount"]',
+    name: "amount",
+    value: "99",
+    error: () =>
+      t("adjust.amount_too_large").replace("{total}", () => formatMoney("14.00", currentLocale())),
+  },
+  {
+    kind: "€",
+    open: '[data-kind="amount"]',
+    name: "amount",
+    value: "abc",
+    error: () => t("adjust.amount_invalid"),
+  },
+  {
+    kind: "%",
+    open: "[data-quick-more]",
+    name: "percent",
+    value: "101",
+    error: () => t("adjust.percent_invalid"),
+  },
+  {
+    kind: "%",
+    open: "[data-quick-more]",
+    name: "percent",
+    value: "0",
+    error: () => t("adjust.percent_invalid"),
+  },
+])(
+  "a typed $kind $value that fails its own check greys the button and says so under the field as soon as it is typed",
+  async ({ open, name, value, error }) => {
+    const { el, previews, confirms } = await mount({ target: single });
+    await tap(el, '[data-reason="Regular"]');
+    await tap(el, open);
+    const field = await type(el, name, value);
+    expect(field.error).toBe(error());
+    expect(disabled(el)).toBe(true);
+    expect(previews).toEqual([]);
+    expect(confirms).toEqual([]);
+  },
+);
+
+it("a typed value put right enables the button and clears the field's message; emptied, it greys the button with no message", async () => {
+  const { el } = await mount({ target: single });
+  await tap(el, '[data-reason="Regular"]');
+  await tap(el, '[data-kind="amount"]');
+  let field = await type(el, "amount", "99");
+  expect([field.error !== "", disabled(el)]).toEqual([true, true]);
+  field = await type(el, "amount", "3");
+  expect([field.error, disabled(el)]).toEqual(["", false]);
+  field = await type(el, "amount", "");
+  expect([field.error, disabled(el)]).toEqual(["", true]);
+});
+
+it("the button stays disabled while the typed value is empty, and Enter says nothing under the field", async () => {
+  const { el, previews } = await mount({ target: single });
+  await tap(el, '[data-reason="Regular"]');
+  await tap(el, '[data-kind="amount"]');
+  expect(disabled(el)).toBe(true);
+  const field = find<HTMLElement & { error: string }>(el, 'wt-price-input[name="amount"]')!;
+  field.dispatchEvent(
+    new KeyboardEvent("keydown", { key: "Enter", bubbles: true, composed: true, cancelable: true }),
+  );
+  await settle(el);
+  expect(field.error).toBe("");
+  expect(previews).toEqual([]);
+});
+
+describe("the button's amount on a 390 px phone", () => {
+  const dot = (el: TillDiscountSheet) => find(el, "[data-discount-dot]");
+  const off = (el: TillDiscountSheet) => find(el, "[data-discount-off]");
+  const words = (el: TillDiscountSheet) => find(el, "[data-discount-words]")!;
+  const lines = (element: Element) =>
+    new Set([...element.getClientRects()].map((rect) => Math.round(rect.top))).size;
+  beforeEach(() => page.viewport(390, 844));
+  afterEach(() => page.viewport(1280, 900));
+
+  it("keeps words and amount on one line with the dot where they fit", async () => {
+    const { el } = await mount({ target: { ...row, name: "Tea" } });
+    await tap(el, '[data-reason="Complaint"]');
+    await answer(el, preview());
+    expect(buttonText(el)).toBe("Make 1 Tea free ·\u00a0−\u2060€7.80");
+    expect(lines(button(el).querySelector("[data-discount-label]")!)).toBe(1);
+    expect(getComputedStyle(dot(el)!).display).not.toBe("none");
+  });
+
+  it.each([
+    ["en", "Hand-cut Iberian ham croquettes with garlic mayonnaise"],
+    ["es", "Homemade Iberian ham croquettes with the house garlic mayonnaise"],
+    ["es", "Croquettes"],
+  ])(
+    "in %s, puts the amount on its own line, with no dot, where they do not fit: %s",
+    async (locale, name) => {
+      setLocale(locale);
+      const { el } = await mount({ target: { ...row, name } });
+      await tap(el, '[data-reason="Regular"]');
+      await tap(el, "[data-quick='20']");
+      await answer(el, preview({ reduction: "3.12" }));
+      expect(getComputedStyle(dot(el)!).display).toBe("none");
+      expect(off(el)!.textContent).toBe(`−\u2060${formatMoney("3.12", currentLocale())}`);
+      expect(lines(off(el)!)).toBe(1);
+      expect(off(el)!.getBoundingClientRect().top).toBeGreaterThanOrEqual(
+        words(el).getBoundingClientRect().bottom - 1,
+      );
+      expect(button(el).getBoundingClientRect().right).toBeLessThanOrEqual(390);
+    },
+  );
+
+  it("says a typed € amount once when the box takes off exactly that", async () => {
+    const { el } = await mount();
+    await tap(el, '[data-reason="Regular"]');
+    await tap(el, '[data-kind="amount"]');
+    const field = find(el, 'wt-price-input[name="amount"]')!;
+    field.dispatchEvent(
+      new CustomEvent("wt-change", { detail: { value: "5" }, bubbles: true, composed: true }),
+    );
+    await settle(el);
+    field.dispatchEvent(
+      new KeyboardEvent("keydown", {
+        key: "Enter",
+        bubbles: true,
+        composed: true,
+        cancelable: true,
+      }),
+    );
+    await answer(el, preview({ reduction: "5.00" }));
+    expect(buttonText(el)).toBe("Take €5.00 off 1 Croquettes");
+    expect(off(el)).toBeNull();
+    expect(dot(el)).toBeNull();
+  });
+});
+
+it("How much opening on Free asks its preview at once; the button is busy until it comes, then confirms", async () => {
+  const { el, previews, confirms } = await mount();
+  await tap(el, '[data-reason="Complaint"]');
+  expect(previews).toEqual([
+    {
+      action: "comp",
+      reasonId: "Complaint",
+      note: null,
+      quantity: "1",
+      lineIds: ["dish", "dish-2"],
+    },
+  ]);
+  el.busy = true;
+  await settle(el);
+  expect((button(el) as unknown as { loading: boolean }).loading).toBe(true);
+  expect(buttonText(el)).toBe("Make 1 Croquettes free");
+  expect(sheet(el).shadowRoot!.querySelector(".sheet")!.getAttribute("aria-busy")).toBe("true");
+  el.busy = false;
+  el.preview = preview();
+  await settle(el);
+  expect(sheet(el).shadowRoot!.querySelector(".sheet")!.hasAttribute("aria-busy")).toBe(false);
+  expect(buttonText(el)).toBe("Make 1 Croquettes free ·\u00a0−\u2060€7.80");
+  expect(find(el, "[data-discount-fact]")).toBeNull();
+  await tap(el, "[data-discount-confirm]");
+  expect(confirms).toEqual([previews[0]]);
+});
+
+it("a changed choice after a preview asks again instead of confirming", async () => {
+  const { el, previews, confirms } = await mount();
+  await tap(el, '[data-reason="Complaint"]');
+  await answer(el, preview());
+  await tap(el, '[data-kind="percent"]');
+  expect(previews).toHaveLength(1);
+  expect(buttonText(el)).not.toContain("−");
+  await tap(el, '[data-quick="10"]');
+  expect(previews[1]).toMatchObject({ action: "discount_percent", percentBp: 1000 });
+  expect(tile(el, '[data-quick="10"]').selected).toBe(true);
+  await answer(el, preview({ reduction: "0.78" }));
+  await tap(el, "[data-quick-more]");
+  const field = find(el, 'wt-price-input[name="percent"]')!;
+  field.dispatchEvent(
+    new CustomEvent("wt-change", { detail: { value: "15" }, bubbles: true, composed: true }),
+  );
+  await settle(el);
+  await tap(el, "[data-discount-confirm]");
+  expect(confirms).toEqual([]);
+  expect(previews[2]).toMatchObject({ action: "discount_percent", percentBp: 1500 });
+});
+
+it("a typed percentage that fails its check does not confirm the preview of the percentage it rounds to", async () => {
+  const { el, previews, confirms } = await mount();
+  await tap(el, '[data-reason="Complaint"]');
+  await answer(el, preview());
+  await tap(el, '[data-kind="percent"]');
+  await tap(el, '[data-quick="20"]');
+  await answer(el, preview({ reduction: "1.56" }));
+  await tap(el, "[data-quick-more]");
+  const field = find<HTMLElement & { error: string }>(el, 'wt-price-input[name="percent"]')!;
+  field.dispatchEvent(
+    new CustomEvent("wt-change", { detail: { value: "20.001" }, bubbles: true, composed: true }),
+  );
+  await settle(el);
+  await tap(el, "[data-discount-confirm]");
+  expect(confirms).toEqual([]);
+  expect(previews).toHaveLength(2);
+  expect(field.error).toBe(t("adjust.percent_invalid"));
+});
+
+it("sends nothing for a tile tapped while a preview is out, and draws the tiles disabled", async () => {
+  const { el, previews } = await mount();
+  await tap(el, '[data-reason="Complaint"]');
+  el.busy = true;
+  await settle(el);
+  for (const selector of ['[data-kind="free"]', '[data-kind="percent"]'])
+    expect(tile(el, selector).disabled, selector).toBe(true);
+  find(el, '[data-kind="percent"]')!.click();
+  await settle(el);
+  expect(previews).toHaveLength(1);
+  expect(tile(el, '[data-kind="free"]').selected).toBe(true);
+});
+
+it("Dish and extras swaps the target for the chosen extra", async () => {
+  const { el, previews } = await mount({ target: withExtras });
+  expect(find(el, '[data-reason="Staff meal"]')).not.toBeNull();
+  await tap(el, '[data-reason="Staff meal"]');
+  expect(previews).toEqual([{ action: "comp", reasonId: "Staff meal", note: null }]);
+  expect(tile(el, '[data-discount-target="burger"]').selected).toBe(true);
+  expect((tile(el, '[data-discount-target="burger"]') as unknown as { label: string }).label).toBe(
+    t("comp.whole_dish"),
+  );
+  await answer(el, preview());
+  await tap(el, '[data-discount-target="cheese"]');
+  expect(previews[1]).toEqual({
+    action: "comp",
+    reasonId: "Staff meal",
+    note: null,
+    lineId: "cheese",
+  });
+  expect(buttonText(el)).toBe("Make Cheese free");
+});
+
+it("shows no Dish and extras tile on a dish without priced extras", async () => {
+  const { el } = await mount({ target: single });
+  await tap(el, '[data-reason="Complaint"]');
+  expect(find(el, "[data-discount-target]")).toBeNull();
+});
+
+it.each([
+  [
+    "adjustment.action_not_allowed",
+    "Complaint",
+    "reasons",
+    codeMessage("adjustment.action_not_allowed"),
+  ],
+  ["adjustment.no_reduction", "Complaint", "how-much", codeMessage("adjustment.no_reduction")],
+  [
+    "sale.total_exceeds_simplified_limit",
+    "Complaint",
+    "how-much",
+    t("adjust.over_simplified_limit"),
+  ],
+  [
+    "adjustment.quantity_invalid",
+    "Complaint",
+    "reasons",
+    codeMessage("adjustment.quantity_invalid"),
+  ],
+  ["something.unknown", "Complaint", "how-much", "Request unsuccessful, please try again."],
+  [
+    "management.request_invalid",
+    "Complaint",
+    "how-much",
+    "Request unsuccessful, please try again.",
+  ],
+] as const)(
+  "the refusal %s lands on its step as the sheet's alert",
+  async (code, picked, step, words) => {
+    const { el } = await mount();
+    await tap(el, `[data-reason="${picked}"]`);
+    await answer(el, null, code);
+    expect(sheet(el).message).toBe(words);
+    expect(sheet(el).messageTone).toBe("danger");
+    const shown = {
+      reasons: find(el, "[data-reason]") !== null && find(el, "[data-how-much]") === null,
+      "few-words": find(el, "[data-few-words-confirm]") !== null,
+      "how-much": find(el, "[data-how-much]") !== null,
+    };
+    expect(shown[step]).toBe(true);
+  },
+);
+
+it("the refusal of a missing note lands on few words beside the note, not as the sheet's alert", async () => {
+  const { el } = await mount();
+  await tap(el, '[data-reason="Noted"]');
+  find(el, "wt-input")!.dispatchEvent(
+    new CustomEvent("wt-change", { detail: { value: "x" }, bubbles: true, composed: true }),
+  );
+  await tap(el, "[data-few-words-confirm]");
+  await answer(el, null, "adjustment.note_required");
+  expect(find(el, "[data-few-words-confirm]")).not.toBeNull();
+  expect(sheet(el).message).toBe("");
+  const note = find<HTMLElement & { error: string }>(el, "wt-input")!;
+  expect(note.error).toBe(codeMessage("adjustment.note_required"));
+  note.dispatchEvent(
+    new CustomEvent("wt-change", { detail: { value: "cold" }, bubbles: true, composed: true }),
+  );
+  await settle(el);
+  expect(find<HTMLElement & { error: string }>(el, "wt-input")!.error).toBe("");
+});
+
+it("a refusal after a one-tap Free stays on the reasons", async () => {
+  const { el } = await mount();
+  await tap(el, '[data-reason="Staff meal"]');
+  await answer(el, null, "adjustment.no_reduction");
+  expect(sheet(el).message).toBe(codeMessage("adjustment.no_reduction"));
+  expect(find(el, "[data-how-much]")).toBeNull();
+  expect(find(el, '[data-reason="Staff meal"]')).not.toBeNull();
+});
+
+it.each([
+  ["en", "Discount"],
+  ["es", "Descuento"],
+] as const)(
+  "on a sent dish, in %s, the reasons are headed %s with Back named for the dish",
+  async (locale, heading) => {
+    setLocale(locale);
+    const { el, events } = await mount({ backLabel: "Croquettes" });
+    expect(sheet(el).heading).toBe(heading);
+    expect(sheet(el).backLabel).toBe("Croquettes");
+    sheet(el).shadowRoot!.querySelector<HTMLElement>(".back")!.click();
+    expect(events).toEqual(["adjust-back"]);
+  },
+);
+
+it.each([
+  ["en", "Discount Burger"],
+  ["es", "Descuento en Burger"],
+] as const)(
+  "every other way in, in %s, is headed for the dish, with no Back",
+  async (locale, heading) => {
+    setLocale(locale);
+    const { el } = await mount({ target: single });
+    expect(sheet(el).heading).toBe(heading);
+    expect(sheet(el).shadowRoot!.querySelector(".back")).toBeNull();
+    const forBill = await mount({ target: bill });
+    expect(sheet(forBill.el).heading).toBe(t("table.discount_bill_dialog"));
+  },
+);
+
+it("Back from How much returns to the reasons, named for the reason and the dish", async () => {
+  const { el, events } = await mount({ target: single });
+  await tap(el, '[data-reason="Regular"]');
+  expect(sheet(el).backLabel).toBe("Regular · Burger");
+  sheet(el).shadowRoot!.querySelector<HTMLElement>(".back")!.click();
+  await settle(el);
+  expect(find(el, "[data-how-much]")).toBeNull();
+  expect(find(el, '[data-reason="Regular"]')).not.toBeNull();
+  expect(events).toEqual([]);
+});
+
+it("Escape sends adjust-close, and nothing while a preview is out", async () => {
+  const { el, events } = await mount();
+  await tap(el, '[data-reason="Complaint"]');
+  el.busy = true;
+  await settle(el);
+  sheet(el).dispatchEvent(
+    new CustomEvent("wt-step-sheet-dismiss", { detail: {}, bubbles: true, composed: true }),
+  );
+  expect(events).toEqual([]);
+  el.busy = false;
+  await settle(el);
+  await userEvent.keyboard("{Escape}");
+  expect(events).toEqual(["adjust-close"]);
+});

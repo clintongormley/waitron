@@ -2,10 +2,10 @@ import {
   capitaliseFirst,
   compareDecimal,
   decimal,
-  subtractDecimal,
   type PendingDiscountView,
 } from "@waitron/shared";
 import { currentLocale, fill, t } from "../i18n/t.js";
+import { receivedOf } from "./bill-state.js";
 import { discountNames, discountsOf, money, type ListedDiscount } from "./discount-check-words.js";
 
 export type { ListedDiscount };
@@ -37,7 +37,7 @@ export function listedDiscountsOf(error: unknown): ListedDiscount[] | null {
 /** What the bill has been paid, from its total and what it still owes; null when nothing shows. */
 export function paidOn(bill: { total: string; outstanding: string } | undefined): string | null {
   if (bill === undefined) return null;
-  const paid = subtractDecimal(decimal(bill.total), decimal(bill.outstanding));
+  const paid = receivedOf(bill);
   return compareDecimal(paid, decimal("0")) > 0 ? paid : null;
 }
 

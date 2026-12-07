@@ -143,6 +143,41 @@ it("focuses the first answer on opening, not How many, on the started question t
   expect(root(asked.el).activeElement).toBe(root(asked.el).querySelector('[data-started="no"]'));
 });
 
+it("draws a chevron on each answer that steps to Why?, and on none that finishes on the tap", async () => {
+  const chevrons = (el: TillCancelSheet) =>
+    [...root(el).querySelectorAll<HTMLElementTagNameMap["wt-answer-row"]>("wt-answer-row")].map(
+      (row) => [row.getAttribute("label"), row.chevron],
+    );
+  const { el } = await mount({ consent: consent() });
+  expect(chevrons(el)).toEqual([
+    [t("table.sent_not_started"), false],
+    [t("cancel.started_charge"), true],
+    [t("cancel.started_no_charge"), true],
+  ]);
+  await tap(el, answer("cancel.started_no_charge"));
+  expect(chevrons(el)).toEqual([
+    ["House", false],
+    ["Other", true],
+  ]);
+});
+
+it("lines up every answer's amount, a chevron's room kept on the answer without one", async () => {
+  const { el } = await mount({
+    consent: consent(),
+    amounts: {
+      price: { totals: { dish: "3.20" }, quantity: "1" },
+      discounts: [],
+      setMenuDishes: new Map(),
+    },
+  });
+  await settle(el);
+  const rights = [...root(el).querySelectorAll("wt-answer-row")].map(
+    (row) => row.shadowRoot!.querySelector('[part~="amount"]')!.getBoundingClientRect().right,
+  );
+  expect(rights).toHaveLength(3);
+  for (const right of rights) expect(right).toBeCloseTo(rights[1]!, 0);
+});
+
 it("each answer shows what it does to the bill", async () => {
   const { el } = await mount();
   const row = root(el).querySelector(answer("cancel.started_charge"))!;

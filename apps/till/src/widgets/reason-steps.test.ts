@@ -74,6 +74,34 @@ it("the required step lists the reasons, with no No reason row", async () => {
   expect(picked).toEqual([house]);
 });
 
+it("draws a chevron on a reason that steps to a few words, and on none that finishes on the tap", async () => {
+  const chevrons = (host: HTMLElement) =>
+    [...host.querySelectorAll<HTMLElementTagNameMap["wt-answer-row"]>("wt-answer-row")].map(
+      (row) => [row.getAttribute("label"), row.chevron],
+    );
+  const host = await draw(reasonStep(reasons().view));
+  expect(chevrons(host)).toEqual([
+    ["House", false],
+    ["Other", true],
+    [t("cancel.no_reason"), false],
+  ]);
+  const own = await draw(
+    reasonStep(reasons({ reasons: null, opensStep: (chosen) => chosen.id === "house" }).view),
+  );
+  expect(chevrons(own)).toEqual([
+    [t("find_page.retry"), false],
+    [t("cancel.no_reason"), false],
+  ]);
+  const asked = await draw(
+    reasonStep(reasons({ opensStep: (chosen) => chosen.id === "house" }).view),
+  );
+  expect(chevrons(asked)).toEqual([
+    ["House", true],
+    ["Other", false],
+    [t("cancel.no_reason"), false],
+  ]);
+});
+
 it("a reason that needs a note says it asks for a few words", async () => {
   const host = await draw(reasonStep(reasons().view));
   expect(host.querySelector('[data-reason="other"]')!.getAttribute("description")).toBe(
@@ -187,4 +215,21 @@ it("the few-words step shows a refusal of the note under the note", async () => 
   expect(host.querySelector("wt-input")!.error).toBe("This reason needs a note");
   const clear = await draw(fewWordsStep(fewWords().view));
   expect(clear.querySelector("wt-input")!.error).toBe("");
+});
+
+it("a describe option replaces each reason's line, the few-words line among them", async () => {
+  const host = await draw(
+    reasonStep(reasons({ need: "required", describe: (chosen) => `${chosen.name} words` }).view),
+  );
+  expect(host.querySelector('[data-reason="house"]')!.getAttribute("description")).toBe(
+    "House words",
+  );
+  expect(host.querySelector('[data-reason="other"]')!.getAttribute("description")).toBe(
+    "Other words",
+  );
+});
+
+it("the few-words step's button can be primary", async () => {
+  const host = await draw(fewWordsStep(fewWords({ note: "cold", variant: "primary" }).view));
+  expect(host.querySelector("wt-button")!.getAttribute("variant")).toBe("primary");
 });

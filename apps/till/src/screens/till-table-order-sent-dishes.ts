@@ -627,10 +627,8 @@ export class TableOrderSentDishes {
   }
 
   /** What Discount… takes off the open sent dish and its priced extras; undefined when it may not be
-   * discounted or nothing on it still costs anything. A count of the cancelled portions comps
-   * exactly those: the server's split moves cancelled portions first (`splitLineServiceState`).
-   * A grouped cancelled row comps whole only, as the server takes part of a row from its portions
-   * not cancelled (`takenPortions`). */
+   * discounted or nothing on it still costs anything. A grouped cancelled row comps whole only, as
+   * the server takes part of a row from its portions not cancelled (`takenPortions`). */
   #sentCompTarget(members: readonly SentSlice[]): AdjustTarget | undefined {
     const lines = members.map((member) => this.#sentOrderLine(member));
     const line = lines[0];
@@ -647,22 +645,18 @@ export class TableOrderSentDishes {
           )
         : lineAdjustTarget(line, this.#host.lines, this.options.adjustName(line));
     if (!priced(target)) return;
-    target.extras =
+    const extras =
       members.length > 1
         ? target.extras!.filter(priced)
         : this.#host.lines
             .filter((row) => row.parentLineNo === line.lineNo)
             .map((row) => lineAdjustTarget(row, this.#host.lines, this.options.adjustName(row)))
             .filter(priced);
-    const slice = members[0]!;
-    if (slice.kind === "cancelled_charged") {
-      if (members.length > 1) target.unitTotal = null;
-      else if (
-        target.unitTotal !== null &&
-        compareDecimal(decimal(slice.quantity), decimal(target.quantity!)) < 0
-      )
-        target.startCount = slice.quantity;
-    }
+    target.extras = extras.map((extra) => ({
+      ...extra,
+      ownName: this.options.nameForLine(this.#host.lines.find((row) => row.id === extra.lineId)!),
+    }));
+    if (members[0]!.kind === "cancelled_charged" && members.length > 1) target.unitTotal = null;
     return target;
   }
 
@@ -708,7 +702,11 @@ export class TableOrderSentDishes {
     if (action === "fire")
       this.options.dispatch("fire-held-line", { lineId: slice.row.lineId, ...lineIds });
     else if (action === "comp")
-      this.options.dispatch("adjust", { kind: "comp", target: this.#sentCompTarget(members)! });
+      this.options.dispatch("adjust", {
+        kind: "comp",
+        target: this.#sentCompTarget(members)!,
+        sentLineId: pending.info.lineId,
+      });
     else if (action === "void") {
       this.options.dispatch("cancel-item", {
         lineId: slice.row.lineId,

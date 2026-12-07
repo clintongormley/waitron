@@ -19,6 +19,11 @@ export interface ReasonStepView {
   /** A reason, or null for No reason. */
   pick: (reason: AdjustmentReason | null) => void;
   retry: () => void;
+  /** The line under each reason; absent, a reason needing a note says it asks for a few words. */
+  describe?: (reason: AdjustmentReason) => string;
+  /** Whether a tap on the reason opens a further step, drawn with a chevron; absent, a reason
+   * needing a note does. */
+  opensStep?: (reason: AdjustmentReason) => boolean;
 }
 
 /** The heading's words for the reason step. */
@@ -39,7 +44,8 @@ export function reasonStep(view: ReasonStepView): TemplateResult {
       html`<wt-answer-row
         data-reason=${reason.id}
         label=${reason.name}
-        description=${reason.noteRequired ? t("cancel.few_words") : ""}
+        description=${view.describe?.(reason) ?? (reason.noteRequired ? t("cancel.few_words") : "")}
+        ?chevron=${view.opensStep?.(reason) ?? reason.noteRequired}
         ?busy=${sending(reason.id)}
         @click=${() => view.pick(reason)}
       ></wt-answer-row>`,
@@ -74,9 +80,11 @@ export interface FewWordsStepView {
   input: (note: string) => void;
   /** Gets the note trimmed. */
   send: (note: string) => void;
+  /** The button's colour: danger for a cancel, primary for a discount. */
+  variant?: "danger" | "primary";
 }
 
-/** The few-words step, drawn inside a `wt-step-sheet`: the note and one danger button. */
+/** The few-words step, drawn inside a `wt-step-sheet`: the note and one button. */
 export function fewWordsStep(view: FewWordsStepView): TemplateResult {
   const note = view.note.trim();
   return html`<div class="few-words">
@@ -96,7 +104,7 @@ export function fewWordsStep(view: FewWordsStepView): TemplateResult {
     ></wt-input>
     <wt-button
       data-few-words-confirm
-      variant="danger"
+      variant=${view.variant ?? "danger"}
       .disabled=${note === ""}
       .loading=${view.busy}
       @click=${() => {
