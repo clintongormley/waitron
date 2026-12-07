@@ -1,8 +1,9 @@
 import { css, html, type TemplateResult } from "lit";
 
-/** `parts` joined by " · ", each an inline block ending in its own dot, so no line starts with a
- * dot unless a part's last word and its dot together are wider than the column. */
-export function dotParts(parts: readonly string[]): TemplateResult[] {
+/** `parts`, words or words with an icon, joined by " · ", each an inline block ending in its own
+ * dot, so no line starts with a dot unless a part's last word and its dot together are wider than
+ * the column. */
+export function dotParts(parts: readonly (TemplateResult | string)[]): TemplateResult[] {
   return parts.map((part, index) =>
     index === parts.length - 1
       ? html`<span class="dot-part">${part}</span>`

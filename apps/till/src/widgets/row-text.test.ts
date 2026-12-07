@@ -1,5 +1,6 @@
 import { afterEach, expect, it } from "vitest";
-import { revealAddedRow } from "./row-text.js";
+import { html, render } from "lit";
+import { revealAddedRow, rowMore, rowTextStyles } from "./row-text.js";
 
 afterEach(() => document.body.replaceChildren());
 
@@ -115,4 +116,27 @@ it("leaves a scroll other code makes after the reveal while nothing above the ro
   await end;
   await frames(10);
   expect(area.scrollTop).toBe(0);
+});
+
+it("joins a row's second line into parts that each end in their dot, an icon part included", () => {
+  const host = document.createElement("div");
+  document.body.append(host);
+  const root = host.attachShadow({ mode: "open" });
+  root.adoptedStyleSheets = [rowTextStyles.styleSheet!];
+  render(
+    rowMore(["Medium", html`<wt-icon name="check" aria-hidden="true"></wt-icon>Served`, "Main"]),
+    root,
+  );
+  const more = root.querySelector(".row-more")!;
+  expect(more.textContent).toBe("Medium · Served · Main");
+  const parts = [...more.children];
+  expect(parts.map((part) => [part.className, part.textContent])).toEqual([
+    ["dot-part", "Medium ·"],
+    ["dot-part", "Served ·"],
+    ["dot-part", "Main"],
+  ]);
+  expect(parts.map((part) => getComputedStyle(part).display)).toEqual(
+    Array(3).fill("inline-block"),
+  );
+  expect(parts[1]!.querySelector('wt-icon[name="check"]')).not.toBeNull();
 });
