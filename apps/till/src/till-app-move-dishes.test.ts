@@ -350,6 +350,28 @@ describe("set menus in Move dishes", () => {
     await flush(el, 6);
   };
 
+  it("starts a set-menu dish's details with its menu's name, and no other row's", async () => {
+    const move = await openSetMenuMove({
+      getTabLines: vi.fn().mockResolvedValue({
+        lines: [MENU_LINE, SIRLOIN_LINE, { ...DISH, id: "loose", lineNo: 3 }],
+        revision: 0,
+      }),
+    });
+    const picker = move.root.querySelector<TillPortionPicker>("till-portion-picker")!;
+    await picker.updateComplete;
+    const row = (id: string) => picker.shadowRoot!.querySelector(`[data-pick-row="${id}"]`)!;
+    const details = (id: string) => row(id).querySelector(".extra")!.textContent;
+    expect(details("sent-sirloin")).toBe("Daily menu · 1 on the bill");
+    expect(details("daily-1")).toBe("1 on the bill");
+    expect(details("loose")).toBe("1 on the bill");
+    expect(row("daily-1").querySelector("[data-pick-mark]")!.textContent).toBe("With Sirloin");
+    expect(
+      picker.shadowRoot!.querySelector<HTMLElement & { label: string }>(
+        '[data-pick="sent-sirloin"]',
+      )!.label,
+    ).toBe("Sirloin, Daily menu, 1 on the bill");
+  });
+
   it("asks about the invoice customer before moving all the lines with one menu pick", async () => {
     const { el, order } = await openSetMenuMove({
       getPartyBills: invoiceBills(),
@@ -490,7 +512,7 @@ describe("set menus in Move dishes", () => {
     expect(picker.shadowRoot!.querySelectorAll('[data-pick-row$="sirloin"]')).toHaveLength(2);
     expect(
       [...picker.shadowRoot!.querySelectorAll("[data-pick-mark]")].map((mark) => mark.textContent),
-    ).toEqual(["Moves with Sirloin", "Moves with Sirloin"]);
+    ).toEqual(["With Sirloin", "With Sirloin"]);
 
     move.order.currentOrders = null;
     await move.order.updateComplete;

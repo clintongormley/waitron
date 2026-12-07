@@ -176,6 +176,8 @@ export class TillPortionPicker extends LitElement {
   @property({ attribute: false }) nameOf: (line: TabLine) => string = (line) => line.name ?? "";
   /** Words to mark a dish with, such as what it is waiting for; empty for none. */
   @property({ attribute: false }) markOf: (line: TabLine) => string = () => "";
+  /** The set menu a dish belongs to, leading its details in quantity mode; empty for none. */
+  @property({ attribute: false }) menuOf: (line: TabLine) => string = () => "";
   @property({ attribute: false }) money: (amount: string) => string = (amount) => amount;
 
   /** The other stepper button, once this press has moved the picks: the pressed one is disabled at
@@ -319,6 +321,7 @@ export class TillPortionPicker extends LitElement {
     const mark = this.markOf(line);
     const reason = this.#reason(row);
     const details = [
+      this.menuOf(line),
       ...optionAnswers(line.optionSnapshots, { reads: "staff" }),
       ...row.extras.map((extra) => this.#what(extra)),
       line.sentAt === null ? "" : t("table.sent_title"),

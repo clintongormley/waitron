@@ -75,6 +75,7 @@ import {
   billTargetPicker,
   tableTargetPicker,
   moveDishesStep,
+  setMenuNameOf,
 } from "./till-table-order-move-panel.js";
 import { tableActionPanel } from "./table-action-panel.js";
 import { orderSheetInsets, placeOrderPanels } from "./table-action-panel-placement.js";
@@ -5401,6 +5402,9 @@ export class TillTableOrderScreen extends LitElement {
       busy: this.busy,
       nameOf: (line) => this.#nameForLine(line),
       markOf: (line) => this.#pickMark(line, sources.setMenus?.dishes ?? [], sources.lines),
+      menuOf: setMenuNameOf(sources.setMenus?.dishes ?? [], sources.lines, (line) =>
+        this.#nameForLine(line),
+      ),
       money: (amount) => this.#money(amount),
       hasTableTargets: () => this.#tableTargets().length > 0,
       tableName: table === undefined ? undefined : this.#targetTableName(table),
