@@ -3173,17 +3173,10 @@ First received sorting; its saved view is `waitron.returned-invoices.table`. Bil
 switch or restore loads every row at once, with no paging or sorting; its saved view is
 `waitron.copied-bills.table`.
 
-Each chosen filter gets a tag under the toolbar, including a filter on a hidden column. The tag
-shows the filter's label and its chosen option names. Its close button chooses “Any …” for that
-filter. When two or more tags show, **Clear all** resets every filter. Focus follows a removed tag
-to the next available close button or back to Filters. Clearing all returns focus to Filters.
-
-Put a date range or another screen-owned filter in `filters-start`. Supply its active tag through
-`externalFilterTags`, with a `key` distinct from the table's column keys, a `label`, a `choice` to
-show and a `remove` callback. The count on Filters follows the visible tags. A slotted control
-offers Filters even when no column has a filter or no rows are visible. Clear all emits
-`wt-filters-clear` with an empty detail object, so you can clear those controls along with the
-column choices. In server mode, the toolbar and filter
+Put a date range or another screen-owned filter in `filters-start`, and its visible chips in
+`toolbar-bottom`. Add its active count through `externalFilterCount`. A slotted control offers Filters even when
+no column has a filter or no rows are visible. Clear all emits `wt-filters-clear` with an empty detail
+object, so you can clear those controls along with the column choices. In server mode, the toolbar and filter
 panel also remain available during loading and errors. At phone width, opening Filters
 focuses its first slotted field when present, and Tab stays within the panel, including native date
 fields' own segments.
@@ -3228,7 +3221,7 @@ Put a full-width lower toolbar in the
 `toolbar-bottom` slot; Products forwards that slot for its selection bar. A control that is not
 a column's filter but belongs with the filters goes in the `filters-start` slot, at the top of the
 Filters panel. Menus puts its Status dropdown there.
-For a filter that supports a badge and Clear all, supply its tag and handle the reset in the screen,
+For a filter that supports a badge and Clear all, supply the count and handle the reset in the screen,
 as Menus does. The table remembers column choices under `viewKey`.
 
 In Select mode, put selection checkboxes and drag grips together in the leading column, before
