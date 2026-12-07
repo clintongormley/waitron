@@ -900,11 +900,7 @@ declare module "@waitron/shared" {
     /** A refund or correction of the advance `saleId` after the invoice `finalSaleId` took it off:
      * money comes back through Correct invoice on the document `invoiceNumber` names
      * (`finalSaleId`'s own number, or that of the full invoice it was since made), whose own payments
-     * still hold `finalMoneyLeft`; once that invoice is settled, holds no money and has no
-     * correction or refund of its payments under way, by Correct invoice on the advance's own
-     * ticket, and no refusal is raised.
-     * `finalCorrectionOpen` marks a settled invoice with a correction, or a refund of its payments'
-     * money (a tip alone aside), still under way.
+     * still hold `finalMoneyLeft`.
      * `finalNotFullyPaid` marks an invoice whose bill is still being paid: `finalMoneyLeft` is what
      * has been paid on it so far, and Correct invoice can give it back only once it is fully paid.
      * `reopenBill` marks one whose table's bill is still being paid instead: `finalMoneyLeft` is
@@ -916,7 +912,6 @@ declare module "@waitron/shared" {
       finalMoneyLeft: string;
       finalNotFullyPaid?: true;
       reopenBill?: true;
-      finalCorrectionOpen?: true;
     };
     /** The bill `workingOrderId`'s invoice was asked for while a correction of its advance
      * `saleId`, numbered `invoiceNumber`, is still open: that correction is filed or closed first. */
@@ -1027,11 +1022,9 @@ declare module "@waitron/shared" {
      * for still owe and what Correct invoice could not give back now. */
     "tender.refund_needs_correction": { tenderId: string };
     /** A refund, outside Correct invoice, of the money a payment on account (`saleId`, numbered
-     * `invoiceNumber`) took, before an invoice took it off, and again once that invoice is
-     * settled, holds no money and has no correction or refund of its payments under way. In
-     * between, it is refused `advance.taken_off_final_invoice` while that invoice's payments still
-     * hold money, a correction or refund of them is under way or its bill can be reopened
-     * (`reopenBill`). */
+     * `invoiceNumber`) took, before an invoice took it off. Once one has, it is refused
+     * `advance.taken_off_final_invoice` while that invoice is settled, its payments hold money or
+     * its bill can be reopened (`reopenBill`). */
     "tender.refund_of_advance": { tenderId: string; saleId: string; invoiceNumber: string };
     "tender.manual_refund_pin_required": { tenderId: string };
     "tender.refund_unavailable": { tenderId: string };
@@ -1042,8 +1035,7 @@ declare module "@waitron/shared" {
     "tender.attestation_contradicted": { refundId: string; evidence: "never_sent" };
     /** A bill refund of a payment that paid for its own ticket, an advance (`saleId`, numbered
      * `invoiceNumber`): a payment on account is not refunded this way. Once an invoice took
-     * it off, `advance.taken_off_final_invoice` instead, until that invoice is settled, holds no
-     * money and has no correction or refund of its payments under way. */
+     * it off, `advance.taken_off_final_invoice` instead. */
     "bill.refund_of_advance": { paymentId: string; saleId: string; invoiceNumber: string };
     /**
      * A standalone-terminal refund lacks explicit confirmation, or the connected provider offers

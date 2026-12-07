@@ -58,7 +58,7 @@ import {
 import { billRefundFields } from "./testing/bill-payment-fixture.js";
 import { inTx, paymentRows, send, statusOf } from "./testing/bill-venue.js";
 import { enrolDeviceForTest } from "./testing/enrol.js";
-import { adminTillCookie, makeFullInvoice, payPart } from "./testing/full-invoice-give-back.js";
+import { adminTillCookie, makeFullInvoice } from "./testing/full-invoice-give-back.js";
 import { openCorrection } from "./testing/invoice-correction.js";
 import { storedAndFiledFigures } from "./testing/stored-and-filed-figures.js";
 import { BASIC_ACTIONS } from "./testing/session-device.js";
@@ -1036,11 +1036,16 @@ describe("Giving back an advance on a bill printed, or reopened, after it was ta
     await leftUnpaid(x);
     const found = () => inTx(venue(), (tx) => readFindBill(tx, x));
     const before = await found();
+    expect(await takenOffAnswer(advanceId)).toMatchObject({
+      code: "advance.taken_off_final_invoice",
+      params: { saleId: advanceId, finalMoneyLeft: "0.00" },
+    });
 
     const given = await plainRefund(advanceId, "20.00");
 
     expect(given.status, JSON.stringify(given.json)).toBe(200);
     expect(await refundsOf(advanceId)).toEqual([{ state: "completed", appliedAmount: 2000 }]);
+    expect(await correctivesOf(advanceId)).toEqual([]);
     // The bill still counts the advance given back: Find bills' paid figure does not move.
     expect(before).toMatchObject({ paid: "20.00" });
     expect(await found()).toMatchObject({ paid: before.paid, stillOwed: before.stillOwed });
@@ -1094,250 +1099,6 @@ describe("Giving back an advance on a bill printed, or reopened, after it was ta
       return { code: error.code, params: error.params };
     }
   }
-
-  /** Gives the whole €52.00 the reader took on the receipt `finalSaleId` back through Give money
-   * back, the card company's answer still awaited: its correction stays open. */
-  async function givenBackAwaitingCard(finalSaleId: string): Promise<void> {
-    venue().card.scriptNextRefund({
-      made: false,
-      answer: { kind: "uncertain", reason: "network" },
-    });
-    const given = await giveBack(
-      finalSaleId,
-      "52.00",
-      venue().cookie,
-      await tenderIdOf(finalSaleId),
-    );
-    expect(given.status, JSON.stringify(given.json)).toBe(200);
-    expect(given.json).toMatchObject({
-      parts: [{ kind: "correction", amount: "52.00", state: "pending" }],
-      underWay: { state: "open", left: "0.00" },
-    });
-  }
-
-  it("the table's receipt that took the advance off opens Correct invoice on the advance only once it is settled, holds no money and has no correction open", async () => {
-    const unpaid = await seated("Grill for two");
-    const unpaidAdvance = await advance(unpaid, "20.00");
-    const unpaidReceipt = await print(unpaid);
-    await leftUnpaid(unpaid);
-    const held = await seated("Grill for two");
-    const heldAdvance = await advance(held, "20.00");
-    const heldReceipt = await payRestOf(held, "52.00");
-    const awaiting = await seated("Grill for two");
-    const awaitingAdvance = await advance(awaiting, "20.00");
-    await payPart(venue(), awaiting, { reader: "52.00" });
-    const awaitingReceipt = (await fixture.invoiceOf(venue(), awaiting)).id;
-    await givenBackAwaitingCard(awaitingReceipt);
-    const emptied = await seated("Grill for two");
-    const emptiedAdvance = await advance(emptied, "20.00");
-    await givenBack(await payRestOf(emptied, "52.00"), "52.00");
-    const refusal = async (saleId: string, finalSaleId: string, finalMoneyLeft: string) => ({
-      code: "advance.taken_off_final_invoice",
-      params: {
-        saleId,
-        finalSaleId,
-        invoiceNumber: (await advanceFacts(finalSaleId)).invoiceNumber,
-        finalMoneyLeft,
-      },
-    });
-
-    expect(await takenOffAnswer(unpaidAdvance)).toEqual(
-      await refusal(unpaidAdvance, unpaidReceipt, "0.00"),
-    );
-    expect(await takenOffAnswer(heldAdvance)).toEqual(
-      await refusal(heldAdvance, heldReceipt, "52.00"),
-    );
-    const open = await refusal(awaitingAdvance, awaitingReceipt, "0.00");
-    expect(await takenOffAnswer(awaitingAdvance)).toEqual({
-      ...open,
-      params: { ...open.params, finalCorrectionOpen: true },
-    });
-    expect(await takenOffAnswer(emptiedAdvance)).toBe("admitted");
-  });
-
-  /** A seated bill with a €20.00 advance whose €52.00 rest the reader took, tipped `tip` on top. */
-  async function readerPaidWithAdvance(tip = "0.00") {
-    const billId = await seated("Grill for two");
-    const advanceId = await advance(billId, "20.00");
-    await payPart(
-      venue(),
-      billId,
-      { reader: "52.00" },
-      { amount: addDecimal(decimal("52.00"), decimal(tip)), tip },
-    );
-    const finalId = (await fixture.invoiceOf(venue(), billId)).id;
-    return { advanceId, finalId, tenderId: await tenderIdOf(finalId) };
-  }
-
-  /** The card refunds on the receipt `finalSaleId`'s payments, and their state. */
-  function cardRefundsOf(finalSaleId: string) {
-    return inTx(venue(), (tx) =>
-      tx
-        .select({
-          id: refunds.id,
-          state: refunds.state,
-          appliedAmount: refunds.appliedAmount,
-          tipAmount: refunds.tipAmount,
-        })
-        .from(refunds)
-        .innerJoin(tenders, eq(tenders.id, refunds.tenderId))
-        .where(eq(tenders.saleId, finalSaleId))
-        .orderBy(sql`${refunds}.rowid`),
-    );
-  }
-
-  /** The card company confirms the pending refund `refundId` on the till's Check again. */
-  async function cardRefundConfirmed(refundId: string): Promise<void> {
-    venue().card.scriptLookups({
-      kind: "match",
-      providerRefundRef: `confirmed-${refundId}`,
-      outcome: "completed",
-      providerStatus: "succeeded",
-    });
-    try {
-      const retried = await send(
-        venue().app,
-        await inTx(venue(), (tx) => adminTillCookie(tx, venue())),
-        "POST",
-        `/api/tender-refunds/${refundId}/retry`,
-        {},
-      );
-      expect(retried.json, JSON.stringify(retried.json)).toMatchObject({ state: "completed" });
-    } finally {
-      venue().card.scriptLookups(null);
-    }
-  }
-
-  const DEPOSIT_BACK_IN_CASH = [{ kind: "correction", amount: "5.00", way: "cash", lineIds: [] }];
-
-  /** Give money back's write of €5.00 of `saleId` in cash, sent as its preview answers once it is
-   * admitted (`DEPOSIT_BACK_IN_CASH`, checked against the preview at the end of each case). */
-  async function depositBackWrite(saleId: string) {
-    const [reason] = await inTx(venue(), (tx) => listAdjustmentReasons(tx));
-    return send(venue().app, venue().cookie, "POST", `/api/transactions/${saleId}/give-back`, {
-      purpose: "goodwill",
-      amount: "5.00",
-      extra: "0.00",
-      way: "cash",
-      reasonId: reason!.id,
-      note: "Money given back",
-      expected: DEPOSIT_BACK_IN_CASH,
-      submissionIds: {
-        refund: randomUUID(),
-        extra: randomUUID(),
-        correction: randomUUID(),
-        leg: randomUUID(),
-      },
-      override: supervisor(),
-    });
-  }
-
-  it("a card refund of the table's receipt's payment still under way outside any correction keeps the advance refused `advance.taken_off_final_invoice` with `finalCorrectionOpen`, filing nothing, until the card company confirms it", async () => {
-    const { advanceId, finalId, tenderId } = await readerPaidWithAdvance();
-    // With the invoice records needing a check, Give money back refunds the card without opening
-    // a correction.
-    const unsound = vi.spyOn(venue().backend, "checkIntegrity").mockResolvedValue({
-      ok: false,
-      checked: 1,
-      issues: [{ code: "predecessor-hash-mismatch", params: {} }],
-    } as Awaited<ReturnType<ReturnType<typeof venue>["backend"]["checkIntegrity"]>>);
-    venue().card.scriptNextRefund({
-      made: false,
-      answer: { kind: "uncertain", reason: "network" },
-    });
-    const tableRefund = await giveBack(finalId, "52.00", venue().cookie, tenderId).finally(() =>
-      unsound.mockRestore(),
-    );
-    expect(tableRefund.status, JSON.stringify(tableRefund.json)).toBe(200);
-    expect(tableRefund.json).toMatchObject({
-      parts: [{ kind: "refund", amount: "52.00", state: "pending" }],
-      underWay: null,
-    });
-    const [pending] = await cardRefundsOf(finalId);
-    expect(pending).toMatchObject({ state: "pending", appliedAmount: 5200, tipAmount: 0 });
-    const refused = {
-      code: "advance.taken_off_final_invoice",
-      params: {
-        saleId: advanceId,
-        finalSaleId: finalId,
-        invoiceNumber: (await advanceFacts(finalId)).invoiceNumber,
-        finalMoneyLeft: "0.00",
-        finalCorrectionOpen: true,
-      },
-    };
-
-    const given = await depositBackWrite(advanceId);
-    const plain = await plainRefund(advanceId, "5.00");
-
-    expect(given.status, JSON.stringify(given.json)).toBe(409);
-    expect(given.json).toEqual(refused);
-    expect(plain.status, JSON.stringify(plain.json)).toBe(409);
-    expect(plain.json).toEqual(refused);
-    expect(await correctivesOf(advanceId)).toEqual([]);
-    expect(await refundsOf(advanceId)).toEqual([]);
-    expect(await cardRefundsOf(finalId)).toEqual([pending]);
-
-    await cardRefundConfirmed(pending!.id);
-    const plainOnceConfirmed = await plainRefund(advanceId, "5.00");
-    expect(plainOnceConfirmed.status, JSON.stringify(plainOnceConfirmed.json)).toBe(409);
-    expect(plainOnceConfirmed.json).toMatchObject({
-      code: "tender.refund_of_advance",
-      params: { saleId: advanceId },
-    });
-    expect(
-      await giveBackPreview(advanceId, {
-        purpose: "goodwill",
-        amount: "5.00",
-        extra: "0.00",
-        way: "cash",
-      }),
-    ).toMatchObject({ status: 200, json: { parts: DEPOSIT_BACK_IN_CASH } });
-    const givenOnceConfirmed = await depositBackWrite(advanceId);
-    expect(givenOnceConfirmed.status, JSON.stringify(givenOnceConfirmed.json)).toBe(200);
-    expect(await correctivesOf(advanceId)).toHaveLength(1);
-  });
-
-  it("a card refund of the table's receipt's tip alone still under way leaves the advance's money to go back with a corrective of its own ticket", async () => {
-    const { advanceId, finalId, tenderId } = await readerPaidWithAdvance("5.00");
-    const tableBack = await giveBack(finalId, "52.00", venue().cookie, tenderId);
-    expect(tableBack.status, JSON.stringify(tableBack.json)).toBe(200);
-    venue().card.scriptNextRefund({
-      made: false,
-      answer: { kind: "uncertain", reason: "network" },
-    });
-    const tip = await send(
-      venue().app,
-      venue().cookie,
-      "POST",
-      `/api/transactions/${finalId}/refunds`,
-      {
-        submissionId: randomUUID(),
-        tenderId,
-        appliedAmount: "0.00",
-        tipAmount: "5.00",
-        reason: "Tip keyed twice",
-        override: supervisor(),
-      },
-    );
-    expect(tip.status, JSON.stringify(tip.json)).toBe(200);
-    expect(await cardRefundsOf(finalId)).toEqual([
-      expect.objectContaining({ state: "completed", appliedAmount: 5200, tipAmount: 0 }),
-      expect.objectContaining({ state: "pending", appliedAmount: 0, tipAmount: 500 }),
-    ]);
-    expect(
-      await giveBackPreview(advanceId, {
-        purpose: "goodwill",
-        amount: "5.00",
-        extra: "0.00",
-        way: "cash",
-      }),
-    ).toMatchObject({ status: 200, json: { parts: DEPOSIT_BACK_IN_CASH } });
-
-    const given = await depositBackWrite(advanceId);
-
-    expect(given.status, JSON.stringify(given.json)).toBe(200);
-    expect(await correctivesOf(advanceId)).toHaveLength(1);
-  });
 
   it("RA-D4 on a printed full invoice: Refund a payment on the advance is refused `advance.taken_off_final_invoice` with `reopenBill`, the reopen files an R4 naming the customer, and the advance is given back on the reopened bill", async () => {
     const x = await seated("Grill for two");

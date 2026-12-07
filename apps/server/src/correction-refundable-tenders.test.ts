@@ -222,7 +222,7 @@ describe("finishing a correction of the table's ticket on the deposit it took of
       status: 409,
       json: {
         code: "advance.taken_off_final_invoice",
-        params: { saleId: advanceId, finalSaleId: saleId, finalCorrectionOpen: true },
+        params: { saleId: advanceId, finalSaleId: saleId },
       },
     });
     expect(await cardRefund(advanceId, card, "5.50", otherCorrectionId)).toEqual({

@@ -426,6 +426,8 @@ stops and reports to you rather than editing the test.
    **Changed 2026-12-06 (A1885 Task B1):** once that invoice is paid, holds no money and has no
    correction or refund of its payments under way, the rest is given back on the advance's own ticket and filed instead
    ([2026-12-05-a1885-deposit-corrective.md](2026-12-05-a1885-deposit-corrective.md) §3).
+   _2026-12-07: A1885 Route A closes Task B1's path; the rest goes back through Give money back on
+   the table's invoice ([2026-12-06-a1885-route-a.md](2026-12-06-a1885-route-a.md) §3, DA6)._
    A correction of an advance still open holds the table's invoice back
    (`advance.correction_open`, `refuseWhileAdvanceCorrectionOpen` in `bill-advances.ts`), so it
    cannot file a credit note after that invoice took the advance off. A reader payment started

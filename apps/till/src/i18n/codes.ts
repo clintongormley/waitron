@@ -1,10 +1,4 @@
-import {
-  calendarDateFormatter,
-  decimal,
-  formatMoney,
-  isZeroDecimal,
-  PORTIONS_AT_ONCE,
-} from "@waitron/shared";
+import { calendarDateFormatter, decimal, formatMoney, PORTIONS_AT_ONCE } from "@waitron/shared";
 import { en, es } from "./strings.js";
 import { currentLocale, named, pickLocale } from "./t.js";
 
@@ -762,8 +756,8 @@ const CODE_MESSAGES: Record<string, { en: string; es: string }> = {
     es: "Este pago se cobró a cuenta y tiene su propio ticket o factura{invoiceNumber}, así que no se devuelve desde la cuenta.",
   },
   "advance.taken_off_final_invoice": {
-    en: "This payment on account was taken off the table's bill{invoiceNumber}, so dishes or goodwill cannot be refunded from this ticket or invoice yet.",
-    es: "Este pago a cuenta se descontó en la cuenta de la mesa{invoiceNumber}, así que aún no se puede devolver desde este ticket o factura dinero de platos o por cortesía.",
+    en: "This payment on account was taken off the table's bill{invoiceNumber}, so dishes or goodwill cannot be refunded from this ticket or invoice.",
+    es: "Este pago a cuenta se descontó en la cuenta de la mesa{invoiceNumber}, así que no se puede devolver desde este ticket o factura dinero de platos o por cortesía.",
   },
   "advance.correction_open": {
     en: "The receipt cannot be issued while a refund on the payment on account{invoiceNumber} is under way.",
@@ -1321,29 +1315,10 @@ export function freeItemAtFinishMessage(reason: unknown, locale: string = curren
     : codeMessage("tab.free_item_with_dish", locale);
 }
 
-/** `advance.taken_off_final_invoice` while the table's bill still holds `{money}` paid on it. */
-const TAKEN_OFF_MONEY_LEFT = {
-  en: "This payment on account was taken off the table's bill{invoiceNumber}, which still holds {money} paid on it, so dishes or goodwill cannot be refunded from this ticket or invoice yet.",
-  es: "Este pago a cuenta se descontó en la cuenta de la mesa{invoiceNumber}, en la que aún quedan {money} pagados, así que aún no se puede devolver desde este ticket o factura dinero de platos o por cortesía.",
-};
-
-/** `advance.taken_off_final_invoice` once nothing paid on the table's bill is left. */
-const TAKEN_OFF_NOTHING_LEFT = {
-  en: "This payment on account was taken off the table's bill{invoiceNumber}, and nothing paid on it is left.",
-  es: "Este pago a cuenta se descontó en la cuenta de la mesa{invoiceNumber}, y no queda nada pagado en ella.",
-};
-
 /** `advance.taken_off_final_invoice` while the table's bill is still being paid. */
 const TAKEN_OFF_NOT_FULLY_PAID = {
-  en: "This payment on account was taken off the table's bill{invoiceNumber}, which is not fully paid yet, so dishes or goodwill cannot be refunded from this ticket or invoice yet.",
-  es: "Este pago a cuenta se descontó en la cuenta de la mesa{invoiceNumber}, que aún no está pagada del todo, así que aún no se puede devolver desde este ticket o factura dinero de platos o por cortesía.",
-};
-
-/** `advance.taken_off_final_invoice` while a correction of the table's bill, or a refund of its
- * payments' money, is under way. */
-const TAKEN_OFF_CORRECTION_OPEN = {
-  en: "This payment on account was taken off the table's bill{invoiceNumber}, whose refund is still under way, so dishes or goodwill cannot be refunded from this ticket or invoice yet.",
-  es: "Este pago a cuenta se descontó en la cuenta de la mesa{invoiceNumber}, cuya devolución aún está en curso, así que aún no se puede devolver desde este ticket o factura dinero de platos o por cortesía.",
+  en: "This payment on account was taken off the table's bill{invoiceNumber}, which is not fully paid yet, so dishes or goodwill cannot be refunded from this ticket or invoice.",
+  es: "Este pago a cuenta se descontó en la cuenta de la mesa{invoiceNumber}, que aún no está pagada del todo, así que no se puede devolver desde este ticket o factura dinero de platos o por cortesía.",
 };
 
 /** `order.dining_fixed` by the way the order is sold. */
@@ -1421,10 +1396,8 @@ export function codeMessage(
     dishName?: unknown;
     invoiceNumber?: unknown;
     printer?: unknown;
-    finalMoneyLeft?: unknown;
     finalNotFullyPaid?: unknown;
     reopenBill?: unknown;
-    finalCorrectionOpen?: unknown;
     money?: unknown;
     advances?: unknown;
     excess?: unknown;
@@ -1552,35 +1525,17 @@ function soldInvoice(invoiceNumber: unknown, issuedOn: unknown, locale: string):
 function takenOffMessage(
   locale: string,
   params:
-    | {
-        invoiceNumber?: unknown;
-        finalMoneyLeft?: unknown;
-        finalNotFullyPaid?: unknown;
-        reopenBill?: unknown;
-        finalCorrectionOpen?: unknown;
-      }
-    | undefined,
+    { invoiceNumber?: unknown; finalNotFullyPaid?: unknown; reopenBill?: unknown } | undefined,
 ): string {
-  const number = typeof params?.invoiceNumber === "string" ? params.invoiceNumber : undefined;
-  const left = params?.finalMoneyLeft;
   const message = pickLocale(
     params?.reopenBill === true || params?.finalNotFullyPaid === true
       ? TAKEN_OFF_NOT_FULLY_PAID
-      : params?.finalCorrectionOpen === true
-        ? TAKEN_OFF_CORRECTION_OPEN
-        : isZeroMoney(left)
-          ? TAKEN_OFF_NOTHING_LEFT
-          : isMoney(left)
-            ? TAKEN_OFF_MONEY_LEFT
-            : CODE_MESSAGES["advance.taken_off_final_invoice"]!,
+      : CODE_MESSAGES["advance.taken_off_final_invoice"]!,
     locale,
   );
-  return message.replace(/\{(invoiceNumber|money)\}/g, (_, field: string) =>
-    field === "money"
-      ? formatMoney(left as string, locale)
-      : number === undefined
-        ? ""
-        : ` ${number}`,
+  return message.replace(
+    "{invoiceNumber}",
+    typeof params?.invoiceNumber === "string" ? ` ${params.invoiceNumber}` : "",
   );
 }
 
@@ -1590,16 +1545,6 @@ function isMoney(value: unknown): value is string {
   try {
     decimal(value);
     return true;
-  } catch {
-    return false;
-  }
-}
-
-/** Whether `value` is a money amount of nothing; false for anything that is not an amount. */
-function isZeroMoney(value: unknown): boolean {
-  if (typeof value !== "string") return false;
-  try {
-    return isZeroDecimal(decimal(value));
   } catch {
     return false;
   }
@@ -1724,10 +1669,7 @@ export const CODE_TABLES: Readonly<Record<string, unknown>> = {
   REISSUE_NOT_ADMITTED,
   FREE_ITEM_WITH_DISH,
   FREE_ITEM_AT_FINISH,
-  TAKEN_OFF_MONEY_LEFT,
-  TAKEN_OFF_NOTHING_LEFT,
   TAKEN_OFF_NOT_FULLY_PAID,
-  TAKEN_OFF_CORRECTION_OPEN,
   DINING_FIXED,
   SEATED_BELOW_ADVANCES,
   SEATED_BELOW_ADVANCES_UNPRICED,

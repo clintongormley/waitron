@@ -556,9 +556,11 @@ On a past receipt, choose **Refund**. **What is the refund for?** offers three c
 - **An amount**. Type the amount in **Refund** on the keypad, up to the balance shown.
 - **The tip**. Refund some or all of the money the guest paid on top of the bill.
 
-On a payment's own receipt or invoice that the bill took off, once that bill is paid, nothing paid
-on it is left and no refund of it is under way, what you give back, apart from the tip, is filed as a corrective of the
-payment's own receipt or invoice.
+On a table's receipt that took off payments with their own receipt or invoice, **Refund** can also
+give back what those payments hold, after the receipt's own payments. Their receipts or invoices are
+then filed at zero, and the table's receipt is restated without them. Once the bill has taken such a
+payment off, **Refund** on the payment's own receipt or invoice gives back only its tip, unless the
+bill was printed, nothing else was paid on it and it can no longer be reopened.
 
 Choose a reason under **Why**. A reason such as **Other** also asks for a note. Choose **Next**.
 

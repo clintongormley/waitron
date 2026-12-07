@@ -290,10 +290,8 @@ export function refusalOf(error: unknown, changes = true): PayRefusal {
     reason?: unknown;
     recoveryUrl?: unknown;
     invoiceNumber?: unknown;
-    finalMoneyLeft?: unknown;
     finalNotFullyPaid?: unknown;
     reopenBill?: unknown;
-    finalCorrectionOpen?: unknown;
     money?: unknown;
     advances?: unknown;
     dishName?: unknown;
@@ -315,12 +313,8 @@ export function refusalOf(error: unknown, changes = true): PayRefusal {
     ...(typeof refused.reason === "string" ? { reason: refused.reason } : {}),
     ...(typeof refused.recoveryUrl === "string" ? { recoveryUrl: refused.recoveryUrl } : {}),
     ...(typeof refused.invoiceNumber === "string" ? { invoiceNumber: refused.invoiceNumber } : {}),
-    ...(typeof refused.finalMoneyLeft === "string"
-      ? { finalMoneyLeft: refused.finalMoneyLeft }
-      : {}),
     ...(refused.finalNotFullyPaid === true ? { finalNotFullyPaid: true as const } : {}),
     ...(refused.reopenBill === true ? { reopenBill: true as const } : {}),
-    ...(refused.finalCorrectionOpen === true ? { finalCorrectionOpen: true as const } : {}),
     ...(typeof refused.money === "string" ? { money: refused.money } : {}),
     ...(typeof refused.advances === "string" ? { advances: refused.advances } : {}),
     ...(typeof refused.dishName === "string" ? { dishName: refused.dishName } : {}),

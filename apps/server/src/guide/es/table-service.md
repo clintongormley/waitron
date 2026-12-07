@@ -590,9 +590,11 @@ En un ticket anterior, elige **Devolución**. **¿Qué se devuelve?** ofrece tre
   saldo que aparece.
 - **La propina**. Devuelve una parte o todo lo que el cliente pagó de más sobre la cuenta.
 
-En el ticket o factura propios de un pago que la cuenta ya descontó, cuando esa cuenta está pagada,
-no queda nada pagado en ella y no hay ninguna devolución suya en curso, lo que devuelvas, salvo la propina, se registra
-como rectificativa del ticket o factura propios del pago.
+En el ticket de una mesa que descontó pagos con su propio ticket o factura, **Devolución** también
+puede devolver lo que tienen esos pagos, después de los pagos propios del ticket. Sus tickets o
+facturas se registran entonces a cero y el ticket de la mesa se rectifica sin ellos. Una vez que la
+cuenta ha descontado un pago así, **Devolución** en el ticket o factura propios del pago solo devuelve
+su propina, salvo que la cuenta se imprimiera, no se pagara nada más en ella y ya no se pueda reabrir.
 
 Elige un motivo en **Por qué**. Si eliges uno como **Otro motivo**, escribe también una nota. Pulsa
 **Siguiente**.

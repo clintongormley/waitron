@@ -200,7 +200,7 @@ async function checkCorrectionOpenable(
 
 /** Correct invoice's refusals that {@link readCorrectableNow} answers as nothing to give back rather
  * than as a wait, though some pass in time: `advance.taken_off_final_invoice` once the table's
- * invoice is emptied. */
+ * bill is reopened. */
 const LASTING_REFUSALS: ReadonlySet<string> = new Set([
   "invoice_correction.not_settled",
   "advance.taken_off_final_invoice",

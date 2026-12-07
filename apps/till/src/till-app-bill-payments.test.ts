@@ -9417,7 +9417,7 @@ describe("till-app: giving back a bill payment", () => {
 
     expect(refundBillPayment).toHaveBeenCalledOnce();
     expect(inRefund(el, "wt-form-actions")!.error).toBe(
-      "This payment on account was taken off the table's bill A/45, which still holds €20.00 paid on it, so dishes or goodwill cannot be refunded from this ticket or invoice yet.",
+      "This payment on account was taken off the table's bill A/45, so dishes or goodwill cannot be refunded from this ticket or invoice.",
     );
     expect(el.shadowRoot!.querySelector("till-give-back-dialog")).toBeNull();
     expect(api.getTransactionReceipt).not.toHaveBeenCalledWith("advance-sale", expect.anything());

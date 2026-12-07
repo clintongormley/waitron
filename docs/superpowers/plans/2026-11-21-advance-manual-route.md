@@ -14,6 +14,12 @@ holds no money and has no correction or refund of its payments under way, the re
 advance's own ticket and is filed; a plain refund of it is refused `tender.refund_of_advance`. See
 [2026-12-05-a1885-deposit-corrective.md](2026-12-05-a1885-deposit-corrective.md) §3._
 
+_2026-12-07: A1885 Route A closes Task B1's path. Once a table's ticket has taken the part payment
+off, its own ticket refuses Give money back and a refund of its money (but for its tip, and while the table's
+ticket is printed with nothing paid and cannot be reopened), and the rest goes back through
+Give money back on the table's ticket, which credits the part payment to zero. See
+[2026-12-06-a1885-route-a.md](2026-12-06-a1885-route-a.md) §3 (DA6)._
+
 **Spec:** the owner's decision of 2026-11-21 13:25, item 3, in `~/waitron-campaign-l/questions.md`
 under "WATCHER 2026-11-21 13:25". It replaces the closed #3941.
 
