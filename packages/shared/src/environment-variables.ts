@@ -249,6 +249,9 @@ export const ENVIRONMENT_VARIABLES = {
   WAITRON_DASHBOARD_WEBKIT: variable("test", "choice", tests, {
     rule: "1 adds a WebKit run of the dashboard colour field's tests",
   }),
+  WAITRON_UI_CORE_WEBKIT: variable("test", "choice", tests, {
+    rule: "1 adds a WebKit run of the held form actions row's tests",
+  }),
   WAITRON_WRITE_GOLDEN: variable("test", "choice", tests),
   WAITRON_CERT_CHECK_PFX_BASE64: variable("test", "key", tests),
   WAITRON_CERT_CHECK_PASSPHRASE: variable("test", "text", tests, secret),

@@ -97,6 +97,43 @@ export class WtFormActions extends LitElement {
         }
       }
 
+      /* Where scroll-state queries are missing (WebKit 27.2), the same held look from
+         scroll-driven animations. A view timeline follows the element's place as if the row were
+         not held, and each inset puts the view's start edge where that place ends once the row
+         rests at the view's foot: for the bar, the host's and the scroller's bottom padding above
+         the view's end; for the strip, the view's end. */
+      @supports (animation-timeline: view()) and (not (container-type: scroll-state)) {
+        .bar {
+          animation: wt-form-actions-held-line step-end backwards;
+          animation-timeline: view(block calc(100% - var(--below, 0px) - var(--wt-space-2)) 0px);
+        }
+
+        /* With display: none the view timeline has nothing to follow, so here the strip stays laid
+           out, hidden until held. */
+        .below {
+          display: block;
+          visibility: hidden;
+          animation: wt-form-actions-held-below step-end backwards;
+          animation-timeline: view(block 100% 0px);
+        }
+
+        :host([data-actions-placing]) .below {
+          position: static;
+        }
+      }
+
+      @keyframes wt-form-actions-held-line {
+        from {
+          border-top-color: var(--wt-color-border);
+        }
+      }
+
+      @keyframes wt-form-actions-held-below {
+        from {
+          visibility: visible;
+        }
+      }
+
       /* Set by a container that keeps the row in view itself (wt-dialog's footer), or that places
          it on a line with other content rather than below a form. */
       @container style(--wt-form-actions-in-place: true) {
@@ -110,6 +147,10 @@ export class WtFormActions extends LitElement {
           padding-top: 0;
           border-top: 0;
         }
+
+        .below {
+          display: none;
+        }
       }
 
       /* The same for a row directly in a dialog's footer, also in browsers without style queries. */
@@ -122,6 +163,10 @@ export class WtFormActions extends LitElement {
       :host([slot="footer"]) .bar {
         padding-top: 0;
         border-top: 0;
+      }
+
+      :host([slot="footer"]) .below {
+        display: none;
       }
 
       .actions {
@@ -174,6 +219,11 @@ export class WtFormActions extends LitElement {
   private watched!: Node;
   #focusFrame = 0;
   readonly #resize = new ResizeObserver(() => this.#fitBelow());
+  /** The scroller `#fitBelow` measured, observed as well: its padding can change while the row's
+   * size does not. Only its content box is observed, so this follows a scroller sized border-box,
+   * as `baseStyles` sizes everything in a shadow root. */
+  #measured: Element | null = null;
+  #measureFrame = 0;
 
   override connectedCallback(): void {
     super.connectedCallback();
@@ -186,6 +236,8 @@ export class WtFormActions extends LitElement {
     super.disconnectedCallback();
     this.watched.removeEventListener("focusin", this.onFocusIn);
     this.#resize.unobserve(this);
+    cancelAnimationFrame(this.#measureFrame);
+    this.#measure(null);
     cancelAnimationFrame(this.#focusFrame);
     this.#focusFrame = 0;
   }
@@ -208,10 +260,10 @@ export class WtFormActions extends LitElement {
       this.#focusFrame = 0;
       if (getComputedStyle(this).position !== "sticky") return;
       const row = this.getBoundingClientRect();
-      const covered = Math.max(
-        row.bottom,
-        this.renderRoot.querySelector(".below")!.getBoundingClientRect().bottom,
-      );
+      const below = this.renderRoot.querySelector(".below")!;
+      const covered = below.checkVisibility({ visibilityProperty: true })
+        ? below.getBoundingClientRect().bottom
+        : row.bottom;
       const box = field.getBoundingClientRect();
       if (box.bottom <= row.top || box.top >= covered) return;
       if (box.right <= row.left || box.left >= row.right) return;
@@ -243,14 +295,28 @@ export class WtFormActions extends LitElement {
   /** Sizes the strip below the row to the bottom padding of the scroller that holds it. The page
    * holds it with none. */
   #fitBelow(): void {
-    let padding = "0px";
+    let scroller: Element | null = null;
     for (let at = flatParent(this); at && at !== document.body; at = flatParent(at)) {
       if (at instanceof Element && scrollsOverflow(at)) {
-        padding = getComputedStyle(at).paddingBottom;
+        scroller = at;
         break;
       }
     }
+    const padding = scroller ? getComputedStyle(scroller).paddingBottom : "0px";
     this.renderRoot.querySelector<HTMLElement>(".below")!.style.height = padding;
+    this.renderRoot.querySelector<HTMLElement>(".bar")!.style.setProperty("--below", padding);
+    cancelAnimationFrame(this.#measureFrame);
+    // A frame later: observing the scroller, which sits above the row, from this observer's own
+    // callback leaves its first report undelivered, and the browser reports that as an error.
+    if (scroller !== this.#measured)
+      this.#measureFrame = requestAnimationFrame(() => this.#measure(scroller));
+  }
+
+  #measure(scroller: Element | null): void {
+    if (scroller === this.#measured) return;
+    if (this.#measured) this.#resize.unobserve(this.#measured);
+    if (scroller) this.#resize.observe(scroller);
+    this.#measured = scroller;
   }
 
   /** With no slotted element and no message shown, the row takes no room and covers nothing. */
