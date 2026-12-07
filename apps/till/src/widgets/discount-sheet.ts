@@ -584,7 +584,7 @@ export class TillDiscountSheet extends LitElement {
       ><span data-discount-words>${words}</span>${
         off === null
           ? nothing
-          : html`<span data-discount-dot> · </span><span data-discount-off>${off}</span>`
+          : html`<span data-discount-dot> ·&nbsp;</span><span data-discount-off>${off}</span>`
       }</span
     >`;
   }
