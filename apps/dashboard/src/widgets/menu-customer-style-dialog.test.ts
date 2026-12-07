@@ -1,6 +1,11 @@
 import { published } from "@waitron/customer-menu/testing";
 import { registerIcons } from "@waitron/ui";
-import { chooseFiles, chooseOption } from "@waitron/ui/src/test-helpers.js";
+import {
+  chooseFiles,
+  chooseOption,
+  loadPhoneFont,
+  PHONE_FONT,
+} from "@waitron/ui/src/test-helpers.js";
 import {
   DEFAULT_CUSTOMER_MENU_PRINT,
   type CustomerMenuAppearance,
@@ -8,7 +13,7 @@ import {
   type CustomerMenuStyleAppearance,
   type CustomerMenuStyleInput,
 } from "@waitron/shared";
-import { afterEach, expect, it, vi } from "vitest";
+import { afterEach, expect, it, onTestFinished, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import type { MenuApi } from "../api/menu-api.js";
 import { DASHBOARD_ICONS } from "../icons.js";
@@ -181,6 +186,62 @@ it("uses the same Spanish term for fonts in the selectors, uploads and licence n
   expect(page.getByText(/Comprueba que la licencia/).query()?.textContent).toContain(
     "licencia de la fuente",
   );
+});
+
+it("uses the same Valencian save verb for a style and the menu", async () => {
+  setLocale("ca-ES-valencia");
+  await mount();
+  await page.getByRole("button", { name: t("customer_menu.style.change"), exact: true }).click();
+  const save = page.getByRole("button", { name: t("customer_menu.style.save"), exact: true });
+  await expect.element(save).toBeVisible();
+  const button = (save.element().getRootNode() as ShadowRoot).host;
+  expect(button.textContent?.trim().split(" ")[0]).toBe(t("action.save"));
+});
+
+it("leaves room around the Catalan Style action row when it wraps", async () => {
+  setLocale("ca-ES");
+  const viewport = [innerWidth, innerHeight] as const;
+  onTestFinished(async () => {
+    await page.viewport(...viewport);
+  });
+  await page.viewport(1280, 844);
+  const { el } = await mount();
+  await page.getByRole("button", { name: t("customer_menu.style.change"), exact: true }).click();
+  await expect
+    .element(page.getByRole("dialog", { name: t("customer_menu.style.heading") }))
+    .toBeVisible();
+  const root = el.shadowRoot!;
+  const picker = root
+    .querySelector('wt-combobox[name="customer-menu-style"]')!
+    .getBoundingClientRect();
+  const actions = root.querySelector(".style-controls")!.getBoundingClientRect();
+  const colours = root.querySelector(".fields .swatches")!.getBoundingClientRect();
+  const gap = parseFloat(getComputedStyle(el).getPropertyValue("--wt-space-2"));
+  expect.soft(actions.top - picker.bottom).toBeGreaterThanOrEqual(gap);
+  expect(colours.top - actions.bottom).toBeGreaterThanOrEqual(gap);
+});
+
+it("shows complete Catalan font labels in the two-column Style dialog", async () => {
+  setLocale("ca-ES");
+  const viewport = [innerWidth, innerHeight] as const;
+  const font = await loadPhoneFont();
+  onTestFinished(async () => {
+    document.fonts.delete(font);
+    await page.viewport(...viewport);
+  });
+  await page.viewport(1280, 844);
+  const { el } = await mount();
+  el.parentElement!.style.setProperty("--wt-font-family", PHONE_FONT);
+  await page.getByRole("button", { name: t("customer_menu.style.change"), exact: true }).click();
+  await expect
+    .element(page.getByRole("dialog", { name: t("customer_menu.style.heading") }))
+    .toBeVisible();
+  const fields = el.shadowRoot!.querySelectorAll('wt-combobox[name$="Font"], wt-file-input');
+  expect(fields).toHaveLength(4);
+  for (const field of fields) {
+    const label = field.shadowRoot!.querySelector<HTMLElement>(".field-label-text")!;
+    expect.soft(label.scrollWidth, label.textContent).toBeLessThanOrEqual(label.clientWidth);
+  }
 });
 
 it.each([1280, 1440])(

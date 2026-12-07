@@ -27,6 +27,10 @@ it.each([
   ["es-ES", "2026-11-05T22:59:00Z", "Ayer 23:59"],
   ["es-ES", "2026-11-03T12:09:00Z", "3 nov 13:09"],
   ["es-ES", "2025-11-03T12:09:00Z", "3 nov 2025 13:09"],
+  ["ca-ES", "2026-11-06T12:09:00Z", "Avui 13:09"],
+  ["ca-ES-valencia", "2026-11-05T22:59:00Z", "Ahir 23:59"],
+  ["ca-ES", "2026-11-03T12:09:00Z", "3 de nov., 13:09"],
+  ["ca-ES-valencia", "2025-11-03T12:09:00Z", "3 de nov. del 2025, 13:09"],
 ])("formats %s at %s as %s", (locale, at, expected) => {
   expect(
     formatRecentMinute(at, locale, {

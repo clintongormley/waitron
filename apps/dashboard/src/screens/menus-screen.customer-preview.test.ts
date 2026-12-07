@@ -18,6 +18,7 @@ import {
   mountWidget,
   type Theme,
 } from "../widgets/test-helpers.js";
+import { setLocale, t } from "../i18n/t.js";
 import { MenusScreen } from "./menus-screen.js";
 
 useLocale("en");
@@ -123,6 +124,19 @@ function customerPage(el: MenusScreen) {
 }
 
 describe("the customer menu Online preview", () => {
+  it.each(["ca-ES", "ca-ES-valencia"])(
+    "links an unpublished menu to Preview in %s",
+    async (locale) => {
+      setLocale(locale);
+      await open(() => Response.json({ state: "unpublished" }));
+      const name = t("customer_menu.go_to_preview");
+      expect(name).not.toBe(t("customer_menu.go_to_preview", "en"));
+      const link = page.getByRole("link", { name });
+      await expect.element(link).toBeVisible();
+      await expect.element(link).toHaveAttribute("href", "/menus/menu/lunch/view/preview");
+    },
+  );
+
   it("opens on its own address and links an unpublished menu to Preview", async () => {
     await open(() => Response.json({ state: "unpublished" }));
     await expect

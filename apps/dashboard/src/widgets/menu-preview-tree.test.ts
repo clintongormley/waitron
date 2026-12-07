@@ -4,7 +4,7 @@ import { currentContentLanguages, registerIcons, setContentLanguages } from "@wa
 import type { MenuChange, MenuPreview } from "../api/client.js";
 import type { MenuTarget } from "@waitron/shared";
 import { DASHBOARD_ICONS } from "../icons.js";
-import { currentLocale, setLocale } from "../i18n/t.js";
+import { currentLocale, setLocale, t } from "../i18n/t.js";
 import { MenuPreviewPanel } from "./menu-preview.js";
 import type { MenuDocumentTree } from "./menu-document-tree.js";
 import {
@@ -146,6 +146,14 @@ it("connects Preview to the frozen Structure tree and switches its content names
   expect(rows(node).textContent).not.toContain("Mutated caller");
   expect(rows(node).querySelector("wt-row-actions, [part~='drag-grip'], input")).toBeNull();
   expect(el.shadowRoot!.querySelector("dashboard-customer-menu")).toBeNull();
+});
+
+it.each(["ca-ES", "ca-ES-valencia"])("names the Preview details group in %s", async (locale) => {
+  setLocale(locale);
+  const el = await mount();
+  const heading = el.shadowRoot!.querySelector('[data-group="details"] h3')?.textContent;
+  expect(heading).toBe(t("menu_preview.group_details"));
+  expect(heading).not.toBe(t("menu_preview.group_details", "en"));
 });
 
 it("uses a grouped name link to reveal a nested product without taking focus", async () => {

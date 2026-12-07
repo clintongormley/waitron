@@ -279,6 +279,18 @@ const topics: { name: string; english: Strings; base: Strings; overrides?: Strin
     overrides: dashboardMenuStructure(regionalDashboardCatalogues["ca-ES-valencia"]),
   },
   {
+    name: "Catalan and Valencian dashboard menu editor tabs",
+    english: dashboardMenuEditor(dashboardEnglish),
+    base: dashboardMenuEditor(regionalDashboardCatalogues["ca-ES"]),
+    overrides: dashboardMenuEditor(regionalDashboardCatalogues["ca-ES-valencia"]),
+  },
+  {
+    name: "Catalan and Valencian dashboard customer menu refusals",
+    english: customerMenuCodeText("en"),
+    base: customerMenuCodeText("ca-ES"),
+    overrides: customerMenuCodeText("ca-ES-valencia"),
+  },
+  {
     name: "Catalan and Valencian dashboard menu and section refusals",
     english: menuCodeText("en"),
     base: menuCodeText("ca-ES"),
@@ -352,6 +364,24 @@ function dashboardMenuStructure(strings: Strings): Strings {
   return Object.fromEntries(
     Object.entries(strings).filter(([key]) => sections.test(key) || sharedKeys.has(key)),
   );
+}
+
+function dashboardMenuEditor(strings: Strings): Strings {
+  return Object.fromEntries(
+    Object.entries(strings).filter(
+      ([key]) =>
+        /^(home|menu_preview|customer_menu)\./.test(key) ||
+        key === "menu_publications.schedule" ||
+        key === "action.download",
+    ),
+  );
+}
+
+function customerMenuCodeText(locale: "en" | "ca-ES" | "ca-ES-valencia"): Strings {
+  const messages = Object.fromEntries(
+    Object.entries(dashboardCodes).filter(([code]) => code.startsWith("customer_menu.")),
+  );
+  return localizedCodeText(messages, locale);
 }
 
 function menuCodeText(locale: "en" | "ca-ES" | "ca-ES-valencia"): Strings {
@@ -634,6 +664,7 @@ function dashboardSignInAndShell(strings: Strings): Strings {
     "menus.tab_preview",
     "options.title",
     "person.email",
+    "profile.data_copy_download",
     "profile.language",
     "profile.title",
     "staff.add_passkey",

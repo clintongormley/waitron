@@ -759,6 +759,17 @@ it("focuses the invalid address after Save and lets the manager correct it", asy
   await expect.element(saveButton()).toBeEnabled();
 });
 
+it.each(["ca-ES", "ca-ES-valencia"])("labels the QR download in %s", async (locale) => {
+  setLocale(locale);
+  const cloud = vi.fn(async () => ({ status: "ready", origin: "https://cafe.example.test" }));
+  await open(undefined, { ...initial, enabled: true }, cloud);
+  const accessibleName = t("customer_menu.download_qr");
+  const download = page.getByRole("button", { name: accessibleName });
+  await expect.element(download).toBeEnabled();
+  const button = (download.element().getRootNode() as ShadowRoot).host;
+  expect(button.textContent?.trim()).toBe(accessibleName.split(" ")[0]);
+});
+
 it("keeps the draft while switching between Settings and Preview on a phone", async () => {
   await page.viewport(390, 800);
   try {
@@ -778,6 +789,16 @@ it("keeps the draft while switching between Settings and Preview on a phone", as
   } finally {
     await page.viewport(1280, 720);
   }
+});
+
+it("uses the Valencian Print and Save verbs on the PDF action", async () => {
+  setLocale("ca-ES-valencia");
+  await open();
+  await page.getByRole("radio", { name: t("customer_menu.print"), exact: true }).click();
+  const name = t("customer_menu.print_action");
+  await expect.element(page.getByRole("button", { name, exact: true })).toBeVisible();
+  expect(name).toContain(t("equipment.print"));
+  expect(name).toContain(t("action.save").toLowerCase());
 });
 
 it("keeps Print settings while showing only the chosen panel on a phone", async () => {
