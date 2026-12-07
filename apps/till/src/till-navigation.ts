@@ -22,7 +22,7 @@ import {
   type HistoryStep,
   type Position,
   type RoutePosition,
-} from "./till-found-document-history.js";
+} from "./till-history-steps.js";
 import type { Drill, SettlementDocument, SettlementNext } from "./state/till-app-types.js";
 
 const noPayment = { "till-payment": null };

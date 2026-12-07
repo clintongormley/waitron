@@ -24847,7 +24847,7 @@ describe("A737 Find a bill page", () => {
     last4: "0091",
   };
   const refundView = (el: TillApp) => el.shadowRoot!.querySelector("till-refund-acknowledgment");
-  it.each(["API replacement", "sign-out"])(
+  it.each(["API replacement", "detach", "sign-out"])(
     "retires the historical document step on %s",
     async (exit) => {
       const { el, view } = await open({
@@ -24859,14 +24859,15 @@ describe("A737 Find a bill page", () => {
       expect(location.pathname).toBe(findPath + "/document/open");
 
       if (exit === "API replacement") el.api = { ...el.api } as TillApi;
+      else if (exit === "detach") el.remove();
       else emit(shell(el)!, "logout");
-      await expect.poll(() => refundView(el)).toBeNull();
+      if (exit !== "detach") await expect.poll(() => refundView(el)).toBeNull();
       expect(location.pathname).not.toContain("/document/");
       if (exit === "API replacement") {
         expect(pageOf(el)).toBe(view);
         history.back();
         await expect.poll(() => pageOf(el)).toBeNull();
-      } else {
+      } else if (exit === "sign-out") {
         await expect.poll(() => lock(el)).not.toBeNull();
         emit(lock(el)!, "logged-in", { personId: "p2", displayName: "Bea", permissions: [] });
         await expect.poll(() => shell(el)).not.toBeNull();

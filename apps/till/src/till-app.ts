@@ -5588,11 +5588,7 @@ export class TillApp extends LitElement {
     const api = this.api;
     const visit = this.#invoiceRecoveryVisit;
     const origin = this.historicalReceipt;
-    const fromFindBill =
-      originCurrent === undefined &&
-      this.drill?.kind === "find-bill" &&
-      row.paymentOrder === undefined &&
-      row.returnTo !== "origin";
+    const fromFindBill = originCurrent === undefined && this.drill?.kind === "find-bill";
     const current = () =>
       this.isConnected &&
       (originCurrent !== undefined

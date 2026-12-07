@@ -1,5 +1,5 @@
 import type { UrlPathConfig } from "@waitron/ui";
-import { foundDocumentKey } from "./till-found-document-history.js";
+import { foundDocumentKey } from "./till-history-steps.js";
 
 export const tillPath: UrlPathConfig = {
   basePath: "/pos/tabs",
