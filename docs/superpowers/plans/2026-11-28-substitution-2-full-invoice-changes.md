@@ -889,7 +889,7 @@ name was never built: the till's words for core's reasons are in
 | # | Decision | Default (lane L) | Who |
 | --- | --- | --- | --- |
 | P14 | A pay-later full invoice moved to another customer | Admitted, as PR 5b already does. The old invoice keeps its `deferred` tender, its settlement and its `deferred_closures` row. The new invoice prints the transfer instruction under its own number; a reprint of the old one prints «Pago aplazado.» with no instruction and no IBAN (P21). The accountant's sheet reads the old invoice's row as it reads a receipt made a full invoice: its own figures, the move's credit left out, and the new invoice named in the column now headed "Made full invoice", renamed EN "Invoiced again as" / ES «Emitida de nuevo como» since it names both. **If the adviser disagrees:** refuse it as `unpaid` when the invoice holds a `deferred` tender, as plan 3's swap did before its PR 9. | adviser; owner for the words |
-| P15 | A full invoice issued and not yet paid (a printed bill, a bill from the day's close, guests who left without paying) | Where Reopen bill can reopen the bill: refused `customer_change.reopen_first`, as P11 and the 2026-12-05 note have it. Where Reopen bill also refuses, nothing can change the customer until Task 21 lands. Reopen bill refuses a bill left unpaid (`bill.left_unpaid`) and a Counter bill (`bill.not_at_table`) (`apps/server/src/bill-reopen-state.ts:18-23`). **The owner: "Build it"** (picker, 2026-12-07 09:10): Task 21 below builds it, following plan 3's Task 9.2. The debt stays on the old invoice, and a later payment settles it: `correctivesOf` counts the new invoice's correctives and leaves out the link's credit. Plan 3's guards on Nothing was served, Reopen bill and the owed original already follow any `sale_reissues` row (`cancel-credit.ts:118`, `:132-134`; `owed-receipts.ts:95-96`). The rest is a Change customer tile in Find a bill's collection window and on Pay. That adds about 180 production and 550 test lines, plus pictures. | owner, decided |
+| P15 | A full invoice issued and not yet paid (a printed bill, a bill from the day's close, guests who left without paying) | Where Reopen bill can reopen the bill: refused `customer_change.reopen_first`, as P11 and the 2026-12-05 note have it. Where Reopen bill also refuses, nothing can change the customer until Task 21 lands. Reopen bill refuses a bill left unpaid (`bill.left_unpaid`) and a Counter bill (`bill.not_at_table`) (`apps/server/src/bill-reopen-state.ts:18-23`). **The owner: "Build it"** (picker, 2026-12-07 09:10): Task 21 below builds it, following plan 3's Task 9.2. The debt stays on the old invoice, and a later payment settles it: `correctivesOf` counts the new invoice's correctives and leaves out the link's credit. Plan 3's guards on Nothing was served, Reopen bill and the owed original already follow any `sale_reissues` row (`cancel-credit.ts:118`, `:132-134`; `owed-receipts.ts:95-96`). The rest is a Change customer row in Find a bill's collection window and, on Pay, the full invoice line with Change (Task 21's P25, **for the owner to confirm** against the words "a tile … on Pay"). Task 21 is built after A1914 (the watcher, 2026-12-07 12:13), which makes Reopen bill reopen a bill left unpaid, so it admits Counter bills and leaves bills left unpaid to Reopen bill (P27). Task 21 estimates about 85 production and 420 test lines, plus pictures. | owner, decided |
 | P16 | A full invoice that took off a payment on account made as a receipt | Admitted. The move reads the invoice as plan 3's swap reads a receipt (its P8-1): the credit negates every line, the deduction line included, and the new invoice repeats that line as filed, naming the advance. The advance's money stays on the advance and the meal's money on the old invoice. Wherever staff see which document took the advance off, they see the new invoice. **If the adviser disagrees:** refused again, as today. | adviser |
 | P17 | One that took off an advance whose own document names a customer (a full invoice, or a receipt since made one) | Stays refused `advance_taken_off`. The new invoice to customer B would take off an advance invoiced to customer A. Whether B's invoice may take off VAT invoiced to A is a best guess for the adviser, not a known rule. **If the adviser says yes:** one condition goes, and it follows P16. | adviser |
 | P18 | An advance's own full invoice, taken off or not | Stays refused, all as `is_advance`. The table's final invoice takes the advance off, and that invoice is usually the meal's customer's. Once taken off, the final invoice's stored and printed deduction line names the old document (its AEAT record carries only per-rate totals, "AEAT's shapes" below), so moving the advance would leave that paper naming a cancelled invoice. Before it is taken off, moving it would set up P17's case. | adviser |
@@ -1023,7 +1023,8 @@ What is new is that shape on an invoice that already holds corrections.
 | `customer_change.reopen_first` | This bill is not paid yet, so its customer cannot be changed. | Esta cuenta aún no está pagada, así que no se puede cambiar su cliente. |
 
 `reopen_first` loses "here" («aquí»): for a bill left unpaid or a Counter bill there is no other
-place to change it (P15).
+place to change it (P15). Task 21 rewords it once more, for the owner, since it then meets
+only bills Reopen bill can reopen.
 
 **Worked example.** On 19/11/2026 a table pays €30.00 on account and gets receipt FS/12. Its final
 bill, FF/20 to Harbour Foods SL, lists €120.00 of dishes, takes off «Pago a cuenta n.º FS/12,
@@ -1068,12 +1069,16 @@ words that say only what failed. P15's gap is closed by Task 21 (PR 8b), below.
 
 ### Task 21: Change customer on an unpaid full invoice (PR 8b; P15; the owner said "Build it", 2026-12-07 09:10)
 
-Status: written in full 2026-12-07 for lane L; not yet read in fresh context or cleared by the
-watcher. Its own pull request, PR 8b, built after PR 8 lands. Risk triggers: fiscal (an R4 "I" and a
-new F1 filed for an invoice nobody has paid yet), money (where the debt stays and what a later
-payment is due), and a cross-package contract (core's `ReissueRefusal` loses `unpaid`, which the
-till words). Full path, two Codex reviews; the owner lands it. **No schema change, no migration, no
-new error code.**
+Status: written in full 2026-12-07 for lane L; revised the same day after one fresh-context read (0
+Critical, 5 Important, 8 Minor, all applied); not yet cleared by the watcher. Its own pull request,
+PR 8b. **Depends on: PR 8 and A1914** (queued in lane L by the watcher, 2026-12-07 12:13; the owner,
+landing #5456: "queue a fix for reopening bills marked as left unpaid"). Once A1914 lands,
+`billReopenRefusal` no longer answers `bill.left_unpaid`, so Reopen bill reopens a bill left unpaid
+and the customer is chosen there. Task 21 is built after it, so its rule (P22) admits Counter bills
+and any other refusal Reopen bill still makes. Risk triggers: fiscal (an R4 "I" and a new F1 filed
+for an invoice nobody has paid yet), money (where the debt stays and what a later payment is due),
+and a cross-package contract (core's `ReissueRefusal` loses `unpaid`, which the till words). Full
+path, two Codex reviews; the owner lands it. **No schema change, no migration, no new error code.**
 
 Every `file:line` here is branch `feat/a1643-pr7-give-back-customer` at `03a627fdd8`, read, unless
 a run is named. **The probe** (run): a throwaway worktree at `03a627fdd8` in a `mktemp -d` folder,
@@ -1083,22 +1088,24 @@ since deleted, with only two lines removed: core's `unpaid` refusal
 setup and printed what it found; its cases are named A, B and C below. Command, in `apps/server`:
 `pnpm exec vitest run src/zz-probe-t21.test.ts --reporter=default`, "Tests 1 failed | 2 passed (3)":
 case B failed in the scratch test's own seeding call. After fixing that call,
-`… -t "B:" --reporter=default` gave "Tests 1 passed | 2 skipped (3)".
+`… -t "B:" --reporter=default` gave "Tests 1 passed | 2 skipped (3)". Case B ran on a bill left
+unpaid; after A1914 such a bill is Reopen bill's, but the money path it ran (the payment route
+settling the bill's own sale, due its total plus `correctivesOf`) is the same for a Counter bill.
 
 **Words.** An *unsettled* invoice was issued and has no `sale_settlements` row: nobody has paid it
 yet. The *collection window* is the window Find a bill opens on a bill still owed, with the ways to
 pay (`apps/till/src/widgets/find-bill-dialog.ts`). *Reopen bill* credits a printed bill and copies
-its dishes to a new bill (`reopenToSplitIn`, `apps/server/src/split-after-print.ts:117-155`). A
+its dishes to a new bill (`reopenToSplitIn`, `apps/server/src/split-after-print.ts:118-156`). A
 *move* is PR 5b's change to another customer: an R4 "I" to zero naming the old customer, plus a new
 F1 to the new one with the original's date of operation, linked by one `sale_reissues` row.
 
 **Should this exist?** Once it lands, staff can send a company an invoice in its own name for a
-meal not yet paid, when the bill can no longer be reopened: guests who left without paying, or a
-printed bill moved to the Counter. The company then pays the bill as usual. Today Change customer
-refuses every unpaid bill (`customer_change.reopen_first`, `customer-change.ts:207-208`), and Reopen
-bill refuses these two kinds too, so nothing in Waitron can do it. **Simplest alternative:** keep
-refusing until the bill is paid, then use PR 5b's move. That works only for a company willing to pay
-against an invoice made out to someone else.
+meal not yet paid when Reopen bill cannot reopen the bill: a printed bill moved to the Counter. The
+company then pays the bill as usual. Today Change customer refuses every unpaid bill
+(`customer_change.reopen_first`, `customer-change.ts:207-208`), and Reopen bill refuses a Counter
+bill too, so nothing in Waitron can do it. **Simplest alternative:** keep refusing until the bill
+is paid, then use PR 5b's move. That works only for a company willing to pay against an invoice
+made out to someone else.
 
 **Which unpaid bills, and why** (read, and case A run). A full invoice is issued unpaid by Print the
 bill, the day's close and an unpaid departure (`issueUnpaidInvoice`'s callers: `meal-end.ts:157`,
@@ -1109,51 +1116,81 @@ by deferred close, which settles it in the same transaction (`deferred-close.ts:
 | The bill | Reopen bill (`billReopenRefusal`, `apps/server/src/bill-reopen-state.ts:12-26`) | Task 21 |
 | --- | --- | --- |
 | A table's printed bill, or the day's close bill, its table still open | reopens it | still refused `customer_change.reopen_first` (P15) |
-| Guests left without paying | `bill.left_unpaid` | admitted |
+| Guests left without paying | today `bill.left_unpaid`; after A1914, reopens it | after A1914, refused `customer_change.reopen_first` (P27) |
 | A printed table bill moved to the Counter. Case A: a served, printed full invoice moved with `POST /api/bills/:id/move` to `{ counter: { zoneId: null } }` answered 200; the bill was then `party_id` null and `placed`, and `split-after-print` answered 409 `bill.not_at_table` | `bill.not_at_table` | admitted |
 
-`billReopenRefusal`'s third answer, `bill.not_issued`, cannot meet an issued invoice. The refusals
-staff can clear and then reopen (a payment under way, a refund pending, dishes not served) are not
-read there (`bill-reopen-state.ts:6-11`), so those bills stay `reopen_first`. A bill copied at a
-restore whose "Has this table paid?" is not answered is refused `copied_bill.unanswered` before
-anything is written (`refuseUnansweredCopiedBill`, `apps/server/src/copied-bill-mark.ts:17`), as
-plan 3's swap refuses it (`full-invoice-reissue-api.ts:79`): the old box may already have credited
-it.
+A bill left unpaid cannot become a Counter bill: moving one answers `party.not_open`
+(`apps/server/src/unpaid-departure.test.ts:239-265`, read). `billReopenRefusal`'s third answer,
+`bill.not_issued`, cannot meet an issued invoice as long as the invoice's id is passed to it (P22's
+check passes it). The refusals staff can clear and then reopen (a payment under way, a refund
+pending, dishes not served) are not read there (`bill-reopen-state.ts:6-11`), so those bills stay
+`reopen_first`. A bill copied at a restore whose "Has this table paid?" is not answered is refused
+`copied_bill.unanswered` before anything is written (`refuseUnansweredCopiedBill`,
+`apps/server/src/copied-bill-mark.ts:17`), as plan 3's swap refuses it
+(`full-invoice-reissue-api.ts:79`): the old box may already have credited it.
 
-**Worked example** (case B's figures: Steak and House salad, lines €22.73 and €10.91 base at 10 %).
-On Friday 04/12/2026 table 7 has a steak and a house salad, €37.00 at 10 % (€33.64 base, €3.36 VAT).
-The bill is printed as FF/50 to Harbour Foods SL. The guests leave without paying; staff record the
-departure, and with no other bill open the table is finished. On Monday 07/12 Harbour's office says
-Lighthouse Supplies SA should have been invoiced. Staff open **Find a bill**, tap table 7's bill in
-the list of bills left unpaid, and its collection window shows **Change customer** beside the ways
-to pay. They type Lighthouse's details and press **Issue new invoice**. Waitron files FR/10, an R4
-"I" of −€37.00 (−€33.64, −€3.36) correcting FF/50 and naming Harbour, and FF/51 to Lighthouse,
-€37.00 (€33.64, €3.36), issued 07/12 with 04/12 as its date of operation; each goes out as PR 5b
-sends it. The till opens FF/50 as Find a bill opens a past invoice, with the end line "Invoice FF/51
-for Lighthouse Supplies SA is printing. Corrective invoice FR/10 cancels FF/50."
+**Worked example** (case A's bill and case B's figures: Steak and House salad, lines €22.73 and
+€10.91 base at 10 %). On Friday 04/12/2026 table 7 has a steak and a house salad, €37.00 at 10 %
+(€33.64 base, €3.36 VAT). The bill is printed as FF/50 to Harbour Foods SL. The guests say
+Harbour's driver will pay at the bar, so staff move the bill to the Counter and the table is
+finished. On Monday 07/12, before anyone has paid, Harbour's office says Lighthouse Supplies SA
+should have been invoiced. On a phone, staff open **Find a bill** and tap the Counter bill; its
+collection window shows **Change customer** beside the ways to pay. On the till, the same tap opens
+the Counter's **Pay**, whose line "Full invoice · Harbour Foods SL" has **Change**
+(`till-app.ts:5424-5434` picks the window: a phone, which cannot load the Counter bill, gets the
+collection window). They type Lighthouse's details and press **Issue new invoice**. Waitron files
+FR/10, an R4 "I" of −€37.00 (−€33.64, −€3.36) correcting FF/50 and naming Harbour, and FF/51 to
+Lighthouse, €37.00 (€33.64, €3.36), issued 07/12 with 04/12 as its date of operation; each goes out
+as PR 5b sends it. The till shows FF/50 with the end line "Invoice FF/51 for Lighthouse Supplies SA
+is printing. Corrective invoice FR/10 cancels FF/50."
 
-- **Money.** Nothing moves. The bill still owes €37.00: in case B its balance after the move answered
-  `total` 37.00, `outstanding` 37.00, `reissued: true` and `saleId` the old invoice. FR/10 and FF/51
-  hold no tender and no settlement (`record-customer-reissue.ts:136`). On Wednesday 09/12
-  Lighthouse's person pays €37.00 in cash in the collection window, which settles FF/50 (read: the
-  payment route's `settleIssuedOrder` settles the bill's own sale).
+- **Money.** Nothing moves. The bill still owes €37.00: in case B the balance after the move
+  answered `total` 37.00, `outstanding` 37.00, `reissued: true` and `saleId` the old invoice. FR/10
+  and FF/51 hold no tender and no settlement (`record-customer-reissue.ts:136`). On Wednesday 09/12
+  the driver pays €37.00 in cash, which settles FF/50 (read: the payment route's
+  `settleIssuedOrder` settles the bill's own sale). **No check for a payment under way is needed:**
+  whatever a card payment in progress takes is received on the bill and settles the old invoice,
+  which keeps the debt. The fresh read's probe showed it: €10.00 paid, then the move, then the rest
+  paid onto the old invoice.
 - **A correction before payment.** A corrective reaches an unpaid invoice only from the Fiscal
   filing page's corrective remedy (`packages/fiscal-verifactu/src/record-remedy-corrective.ts:49-69`);
   Give money back needs a settled sale. Case B filed a corrective of −€5.50 (−€5.00, −€0.50) on the
-  new invoice through `recordCorrection`, as that remedy does. The balance then answered `total`
-  31.50 and `outstanding` 31.50. A €37.00 cash payment was refused 409 `bill.allocation_changed`,
-  its preview applying €31.50 with €5.50 change. €31.50 answered 200 `received`. That left one
-  settlement and one €31.50 tender, both on the old invoice, and none on the credit or the new
-  invoice. The brief's −€5.00 was not run: the probe's −€5.00 line on a €4.55 base was refused
-  `sale.correction_breakdown_invalid` by its own seeding, so it used a figure whose 10 % split is
-  exact.
-- **Finding it.** Find a bill's bill search already reads the number and customer of any link's new
-  invoice (`apps/server/src/find-bill-bills.ts:264-280`), so "FF/51" or "Lighthouse" finds the bill
-  (read).
+  new invoice through `recordCorrection`, the core call that remedy makes. The balance then answered
+  `total` 31.50 and `outstanding` 31.50. A €37.00 cash payment was refused 409
+  `bill.allocation_changed`, its preview applying €31.50 with €5.50 change. €31.50 answered 200
+  `received`. That left one settlement and one €31.50 tender, both on the old invoice, and none on
+  the credit or the new invoice. The brief's −€5.00 was not run: the probe's −€5.00 line on a €4.55
+  base was refused `sale.correction_breakdown_invalid` by its own seeding, so it used a figure whose
+  10 % split is exact.
+- **Finding it, and the number shown.** Find a bill's bill search already reads the number and
+  customer of any link's new invoice (`apps/server/src/find-bill-bills.ts:264-280`), so "FF/51" or
+  "Lighthouse" finds the bill (read). The bill row (`find-bill-bills.ts:239`) and the collection
+  window's summary (`find-bill-dialog.ts:403`) still show FF/50. **Accepted**, as plan 3's unpaid
+  swap accepted the receipt's number on the bill and on Pay ("Named by the receipt's number only …
+  the receipt is where the money and the debt live", plan 3 PR 9 as expanded): the bill's debt and
+  its payment are FF/50's, and the search finds it by FF/51.
 - **The owed original.** After payment the till asks for "the receipt original if one is still
   owed"; `stillOwed` leaves out a sale that a `sale_reissues` row names as original
   (`apps/server/src/owed-receipts.ts:92-97`), for receipts and full invoices alike, so FF/50's
   original is not printed again (read).
+
+**Move, then close as a pay-later bill** (read, not run). Find a bill's pay-later offer is for a
+bill whose guests left without paying only (`foundDeferredOffer`,
+`apps/till/src/state/deferred-close.ts:157-158`), which a Counter bill never is (above). The Counter's
+Pay offers it switched off, `deferred_close.counter_full_invoice`, when the till holds the bill's
+invoice choice as a full invoice (`state/deferred-close.ts:75-78`; `#counterFullInvoice`,
+`till-app.ts:7467-7473`, from the bill's read at `:5060` and `:6466`). A phone's Pay on a found
+Counter bill does not load it (`#canLoadFoundCounterBill`, `:13658-13660`), so there the offer is
+open; and the box accepts a pay-later close of an issued Counter bill, checking the full-invoice
+choice only before issuing (`refuseUnavailableFullInvoice`, `deferred-close.ts:166`). So a moved
+Counter bill can reach it, on a phone. What happens then: the close settles FF/50 with its
+`deferred` tender, and the till opens the closed bill's newest invoice rather than FF/50
+(`#showDeferredTicket` follows `reissuedAs`, `till-app.ts:8021-8026`, which `readSettledTicket`
+reads for any link, `apps/server/src/till-sale.ts:277-293`). FF/51's paper, printed or emailed from
+there, asks for the transfer under FF/51 (Task 19: the bank-details reader follows a link's new
+invoice back to the original's tender). What is wrong is the pay-later sheet before the press: it
+names the bill's own choice, Harbour (`deferredView`, `state/deferred-close.ts:286-297`). P28 makes
+it name Lighthouse.
 
 **Nothing was served after the move** (run, case C). It files an R1 on the new invoice. A full
 invoice printed with Print anyway, nothing served, was moved to the Counter and then to Lighthouse;
@@ -1165,26 +1202,27 @@ row, as P15 said: `cancelPermission` answers `sale.rectify` through
 `correctionTargetNamesACustomer` (`apps/server/src/cancel-credit.ts:63`), `creditToZero` credits
 `correctionTargetFor` (`:118`), which follows any link (`packages/core/src/correction-target.ts:19-37`),
 taking `standingCredit` when the target is not the bill's own sale (`:132-134`), and
-`creditWholeInvoice` settles the old invoice (`:91`). Reopen bill takes the same path (`reopenToSplitIn`
-calls `creditWholeInvoice`, `split-after-print.ts:130`) on a Counter bill later moved into a table
-(read, not run).
-In the till, Nothing was served is offered from a table's dialog only: `#open` returns for a bill
-with no party (`apps/till/src/screens/cancel-credit.ts:74-77`), and `:149` is the till's one
-`cancelOrder` call (`rg -n "cancelOrder\(" apps/till/src`). So a Counter bill never reaches it from
-a till. A bill left unpaid on a table kept open by another bill, with nothing served, does reach it.
-The dialog then names `bill.recipient?.legalName ?? bill.reissuedTo` (`:86`), the old customer,
-while the box files the R1 to the new one. Task 21 puts `reissuedTo` first: `readPartyBills`
-answers it for any link, a moved full invoice included (`apps/server/src/parties.ts:668-680`).
+`creditWholeInvoice` settles the old invoice (`:91`). Reopen bill takes the same path
+(`reopenToSplitIn` calls `creditWholeInvoice`, `split-after-print.ts:130`) on a Counter bill later
+moved into a table (read, not run). In the till, Nothing was served is offered from a table's
+dialog only: `#open` returns for a bill with no party (`apps/till/src/screens/cancel-credit.ts:74-77`),
+and `:149` is the till's one `cancelOrder` call (`rg -n "cancelOrder\(" apps/till/src`). So a
+moved Counter bill never reaches it from a till. A moved bill brought back to a table does, and the
+dialog then names `bill.recipient?.legalName ?? bill.reissuedTo` (`:86`), the old customer, while
+the box files the R1 to the new one. Task 21 puts `reissuedTo` first: `readPartyBills` answers it
+for any link, a moved full invoice included (`apps/server/src/parties.ts:668-680`).
 
 **Decisions** (lane L's defaults; the build goes ahead on each):
 
 | # | Decision | Default | Who |
 | --- | --- | --- | --- |
-| P22 | Which unpaid bills | Admitted when `billReopenRefusal` for the invoice's bill answers `bill.not_at_table` or `bill.left_unpaid`; otherwise `customer_change.reopen_first`, as P15 keeps it. **Alternative:** admit every unsettled full invoice and drop `reopen_first`, one condition fewer, but against P15. | owner, decided (P15) |
+| P22 | Which unpaid bills | Admitted when `billReopenRefusal` for the invoice's bill refuses for the bill's own state, built after A1914: `bill.not_at_table`, and any other such refusal Reopen bill keeps (not `bill.left_unpaid`, P27). Otherwise `customer_change.reopen_first`, as P15 keeps it. **Alternative:** admit every unsettled full invoice and drop `reopen_first`, one condition fewer, but against P15. | owner, decided (P15) |
 | P23 | A fix of the same customer's details (an R4 "S") on those bills | Admitted too. The screen offers both, and the tax number typed decides which is filed; refusing the lighter change where the heavier one is allowed would make no sense. An R4 "S" files a total of 0 (Task 11), so what the bill owes does not change. **Alternative:** a details fix stays `reopen_first`; the route then needs the tax number before its unpaid check. | owner |
-| P24 | Where the "not paid" rule lives | In the route, which reads the bill; core does not read bills. Core drops `unpaid` from `admitCustomerReissue` and from `ReissueRefusal`. `customer_change.not_fully_paid` and its row in `MOVE_REFUSALS` are deleted: with Task 21, nothing produces `unpaid` (run: `rg -n '"unpaid"' packages/core/src -g '!*.test.ts'` lists only `record-reissue.ts:39` and the refusal deleted here). So its words are settled by deleting them. **Alternative:** keep `unpaid` behind a flag the route passes; the till's key then stays unreachable anyway. | watcher |
-| P25 | How Pay offers it | Frame `q` 2's full invoice line, "Full invoice · Harbour Foods SL" with **Change**, whose Change opens Change customer, with no **Receipt instead**; shown only when the read offers it. The collection window gets the tile (`bf`'s action row). The ask named a tile on Pay too; the approved Pay frame shows a chosen full invoice as a line with Change, not a tile. **Alternative:** the same tile on Pay, which no Pay frame shows. | owner (screens) |
-| P26 | What a press opens | Both close their window, open the invoice as Find a bill opens a past document (`#openHistoricalReceipt`), and start Change customer over it. Back then returns to the invoice, and the end line shows on it, as from Find a bill's list (`apps/till/src/customer-change-flow.ts:53-67`); Back from the invoice returns to Find a bill. **Alternative:** Change customer over the collection window or Pay, Back returning there: the flow needs a second way back, about +25 till lines. | owner (screens) |
+| P24 | Where the "not paid" rule lives | In the route, which reads the bill; core does not read bills. Core drops `unpaid` from `admitCustomerReissue` and from `ReissueRefusal`. `customer_change.not_fully_paid` and its row in `MOVE_REFUSALS` are deleted: with Task 21, nothing produces `unpaid` (run: `rg -n '"unpaid"' packages/core/src -g '!*.test.ts'` lists only `record-reissue.ts:39` and the refusal deleted here). So its words are settled by deleting them. Core's tests can then no longer guard P22; the route's tests are its controls (below). **Alternative:** keep `unpaid` behind a flag the route passes; the till's key then stays unreachable anyway. | watcher |
+| P25 | How Pay offers it — **for the owner to confirm** | Frame `q` 2's full invoice line, "Full invoice · Harbour Foods SL" with **Change**, whose Change opens Change customer, with no **Receipt instead**; shown only when the read offers it. The collection window gets the tile (`bf`'s action row). **This differs from the owner's recorded words** ("a Change customer tile … on Pay", the P15 picker of 2026-12-07 09:10): the approved Pay frame shows a chosen full invoice as a line with Change, not a tile. **Alternative:** the same tile on Pay, as the words say, which no Pay frame shows. | owner, to confirm |
+| P26 | What a press opens, and where Back goes | The collection window closes and the till opens the invoice as Find a bill opens a past document (`#openHistoricalReceipt`); Pay leaves through `#openReceiptFromPay(open, saleId, false)` (`till-app.ts:13778-13787`), which opens the invoice with `returnTo: "origin"`. `#openHistoricalReceipt` alone gives up silently outside Find a bill or a ticket (`:5562-5570`, `:5600`), so Pay must not call it directly. Then Change customer starts over the invoice. Back from the screen returns to the invoice, where the end line shows (`customer-change-flow.ts:53-67`); Back from the invoice returns where the person came from: Find a bill, or the screen Pay was opened from. **Alternative:** Change customer over the collection window or Pay, Back returning there: the flow needs a second way back, about +25 till lines. | owner (screens) |
+| P27 | Bills left unpaid, once A1914 lands | Not admitted: Reopen bill reopens them, and the customer is chosen there, so they answer `reopen_first` like any bill Reopen bill can reopen. Built after A1914, so the case is a control, not an admission. **Alternative:** admit a bill left unpaid whatever Reopen bill says (one more condition on `unpaid_departures`), so staff can change its customer without reopening it. | watcher |
+| P28 | A moved Counter bill closed as pay-later (reachable on a phone, above) | The pay-later sheet names the newest invoice's customer: the bill balance's `reissued` (`apps/server/src/bill-balance.ts:105-106`, `:298`) becomes `reissuedTo: { legalName; taxId }`, read from the link's new invoice, and `deferredView` prefers it to the bill's own choice. After the close the till already opens FF/51, whose paper asks for the transfer under its own number (above), and FF/50 is not quoted. **Alternative:** the box refuses a pay-later close of an issued Counter full invoice (`refuseUnavailableFullInvoice` at `deferred-close.ts:166` also for an issued sale naming a customer), matching the till's switched-off offer; then nothing about the sheet changes. | watcher |
 
 **Current design** (lane rule 5; DESIGN.md "## Current drawings" on `main`, read). **No approved
 frame shows Change customer in Find a bill's collection window or on Pay, and the Current drawings
@@ -1211,48 +1249,61 @@ line rules, read). No new piece and no new format.
 | --- | --- |
 | Change customer row in the collection window | `till-receipt-customer-change` (`apps/till/src/widgets/ticket-actions.ts:21-80`): it reads `GET /api/transactions/:saleId/customer-change` and draws `wt-choice-tile` (`packages/ui/src/components/wt-choice-tile.ts`, `size="row"`, `check-position="none"`, icon `page`) only when the read offers. It sits in the window's existing actions block, beside Full invoice instead and Close as deferred payment (`find-bill-dialog.ts:408-439`) |
 | Pay's full invoice line with Change | `till-pay-invoice-line` (`apps/till/src/widgets/pay-invoice-line.ts:183-230`), given an invoice with no delivery and `receiptAllowed` false |
-| The invoice opened behind the screen | the past-document ticket `#openHistoricalReceipt` opens (`screens/till-ticket-view.ts`), as Find a bill's list opens it |
+| The invoice opened behind the screen | the past-document ticket `#openHistoricalReceipt` opens (`screens/till-ticket-view.ts`), from Pay through `#openReceiptFromPay` |
 | The Change customer screen | `till-customer-change-screen` (`apps/till/src/widgets/customer-change-screen.ts`): `wt-dialog` full screen, `wt-full-screen-panel`, `wt-top-bar`, `till-invoice-details-fields`, `wt-foot-button-bar` |
 | The corrective invoice's line and its Change | `correctiveLine` (`widgets/corrective-choice.ts:132`) on PR 7's `ChangeLine` (`widgets/change-line.ts`) |
 | The PIN step | `supervisor-override-dialog` with `readApprovers` (`widgets/give-back-steps.js`), as the screen already draws it |
 | Refusal line, field errors | `formMessage` and the screen's `wt-form-actions` error, worded by `customerChangeRefusal` (`apps/till/src/state/customer-change-words.ts:19-39`) |
 | End line on the invoice | `customerChangeDone` (`customer-change-words.ts:60-74`) through `CustomerChangeFlow.lineFor` (`customer-change-flow.ts:48-51`) |
 | What the bill owes | the collection window's summary (`find_bill.owes`) and Pay's total, unchanged |
+| The pay-later sheet's customer (P28) | `deferredView`'s existing customer line (`state/deferred-close.ts:286-297`), with a different source |
 
 Pay's line is `pay-invoice-line.ts`'s own text and Change, not PR 7's `ChangeLine`; whether Pay
 moves onto that piece is outside this task (run: `rg -n "change-line" apps/till/src/widgets/pay-invoice-line.ts`
-finds nothing). **The PR writes a `Design rule change:` line:** "Find a bill's collection window
-holds Change customer as an action row, beside Full invoice instead and Close as deferred payment"
-and "Pay on a printed full invoice shows `q` 2's full invoice line, whose Change opens Change
-customer, with no Receipt instead".
+finds nothing). The new row has no hint, where its neighbours have one (`full_invoice.make_hint`,
+`deferred_close.title_hint`, "pay later"); it is the found invoice's own Change customer row, which
+has none either (`ticket-actions.ts:69-80`), and giving it one would change that row too. **The PR
+writes a `Design rule change:` line:** "Find a bill's collection window holds Change customer as an
+action row, beside Full invoice instead and Close as deferred payment, with no hint, as on the found
+invoice"; "Pay on a printed full invoice shows `q` 2's full invoice line, whose Change opens Change
+customer, with no Receipt instead; the line, and with it the customer's name, shows only where the
+change is offered"; and, under P28, "the pay-later sheet names the newest invoice's customer".
 
 **Files:**
 
 - `apps/server/src/customer-change.ts`: a new `unpaidAdmitted(tx, ids)` reads the `working_order_id`
-  of `ids.contactId`, that bill's `party_id`, and asks `billReopenRefusal`; true for
-  `bill.not_at_table` and `bill.left_unpaid`, false for an answer of none and for a sale with no
-  bill. `offersChange` (`:130`) goes on, for an unpaid sale it admits, as for a paid one.
-  `changeCustomer` (`:207-208`) refuses `reopen_first` only when the bill is unpaid and not admitted;
-  when admitted it calls `refuseUnansweredCopiedBill(tx, [workingOrderId])` and goes on. The doc
-  comments at `:60-64`, `:111-115` and `:189-198` say so. About +20 lines.
+  of `ids.contactId`, that bill's `party_id`, and calls `billReopenRefusal(tx, workingOrderId,
+  partyId, ids.contactId)`, passing the invoice's id, without which it answers `bill.not_issued` for
+  a table bill. True for `bill.not_at_table` and any other refusal of the bill's own state Reopen
+  bill keeps after A1914, never for `bill.left_unpaid` (P27; if `billReopenRefusal` still answers it,
+  A1914 has not landed and Task 21 waits); false for an answer of none and for a sale with no bill. `offersChange` (`:130`) goes on, for an
+  unpaid sale it admits, as for a paid one. `changeCustomer` (`:207-208`) refuses `reopen_first`
+  only when the bill is unpaid and not admitted; when admitted it calls
+  `refuseUnansweredCopiedBill(tx, [workingOrderId])` and goes on. The doc comments at `:60-64`,
+  `:111-115` and `:189-198` say so. About +20 lines.
 - `packages/core/src/record-customer-reissue.ts`: delete the settlement read and refusal
   (`:208-212`) and the `saleSettlements` import; "a paid full invoice" (`:66`) and "one not paid
   yet" (`:165`) go from the doc comments. `packages/core/src/record-reissue.ts:39`: `"unpaid"` leaves
   `ReissueRefusal`. About −8.
+- `apps/server/src/bill-balance.ts` (P28): `reissued` (`:105-106`, `:298`) becomes `reissuedTo`,
+  the link's new invoice's legal name and tax number (its readers in the till take
+  `reissuedTo !== undefined` where they read `reissued`). About +4.
 - Till: `apps/till/src/api/find-bill-api.ts:87-89`: the collection bill gains `invoiceSaleId`, set
   at `till-app.ts:5446-5447` from `row.saleId` when `row.invoiceType === "F1"`.
   `widgets/find-bill-dialog.ts`: the actions block (`:408-439`) also holds
   `till-receipt-customer-change` for `invoiceSaleId`; the dialog catches its `customer-change-open`
   and closes with `#back({ customerChange: detail })`; `FindBillCloseDetail` (`:36`) gains
-  `{ customerChange: CustomerChangeOpen }`. `customer-change-flow.ts`: `startOver(open)` awaits
-  `deps.openInvoice(open.saleId)`, then `start(open)`. `till-app.ts`: the `find-bill-close` handler
-  (`:15157-15163`) passes a `customerChange` detail to `startOver`. For Pay, `#onPayChooseInvoice`
-  (`:7569-7577`) gains the branch for a printed full invoice the read offers (leave Pay, then
-  `startOver`), and Pay's line takes `{ name: view.customer.legalName, delivery: null,
-  receiptAllowed: false }`. The read and its cache go in `customer-change-flow.ts`: `till-app.ts`
-  is 15,791 of its 15,835 cap (`scripts/product-file-size-limits.json:34`), and these add about
-  +12. `state/pay-invoice-choice.ts:126-131`: a printed bill whose held invoice is a full invoice
-  answers its `balance.saleId` as `invoiceSaleId`. `screens/cancel-credit.ts:86`:
+  `{ customerChange: CustomerChangeOpen }`. `customer-change-flow.ts`: `startOver(open, opened)`
+  awaits the given opening, then `start(open)`, and holds the read and its cache for Pay.
+  `till-app.ts`: the `find-bill-close` handler (`:15157-15163`) passes a `customerChange` detail to
+  `startOver` with `#openHistoricalReceipt`; `#onPayChooseInvoice` (`:7569-7577`) gains the branch
+  for a printed full invoice the read offers, `#requestLeave(() => startOver(open,
+  #openReceiptFromPay(open, saleId, false)))`; Pay's line takes `{ name: view.customer.legalName,
+  delivery: null, receiptAllowed: false }`. `till-app.ts` is 15,791 of its 15,835 cap
+  (`scripts/product-file-size-limits.json:34`); these add about +12. `state/pay-invoice-choice.ts:126-131`:
+  a printed bill whose held invoice is a full invoice answers its `balance.saleId` as
+  `invoiceSaleId`. `state/deferred-close.ts` (P28): `deferredView` (`:286-297`) and
+  `counterDeferredOffered` (`:95-117`) carry the balance's `reissuedTo`. `screens/cancel-credit.ts:86`:
   `bill.reissuedTo ?? bill.recipient?.legalName ?? null`. `state/customer-change-words.ts:10` and
   `i18n/strings.ts:339-340`, `:3337-3338`: `not_fully_paid` deleted. `widgets/bill-pay-dialog.ts`
   (2,499 of 2,500) is not touched.
@@ -1265,16 +1316,21 @@ customer, with no Receipt instead".
 | Key | English | Spanish | Change |
 | --- | --- | --- | --- |
 | `customer_change.not_fully_paid` | (deleted) | (deleted) | nothing produces `unpaid` (P24) |
-| `customer_change.reopen_first` | This bill is not paid yet, so its customer cannot be changed. | Esta cuenta aún no está pagada, así que no se puede cambiar su cliente. | Task 20b's words, unchanged; now only for a bill Reopen bill can reopen |
+| `customer_change.reopen_first` — **for the owner** | This bill is not paid yet and can still be reopened, so its customer cannot be changed. | Esta cuenta aún no está pagada y todavía se puede reabrir, así que no se puede cambiar su cliente. | replaces Task 20b's "This bill is not paid yet, so its customer cannot be changed.", which is untrue beside the unpaid Counter bills Task 21 changes. It names what stops the change (the bill can still be reopened) and stays true after A1914, when a bill left unpaid gets it |
 | `copied_bill.unanswered` | This bill came from the copy this box started from, and “Has this table paid?” has not been answered yet. | Esta cuenta viene de la copia con la que arrancó este servidor y todavía no tiene respuesta a «¿Ha pagado esta mesa?». | unchanged (`apps/till/src/i18n/codes.ts:177-180`); newly reached from Change customer, through `codeMessage` |
-| guide | An unpaid invoice whose guests left without paying, or whose bill was moved to the Counter, can go to another customer too: choose **Change customer** in the window **Find a bill** opens for that bill, or on **Pay**. The bill is then paid as usual. | Una factura aún sin cobrar cuyos clientes se fueron sin pagar, o cuya cuenta pasó al mostrador, también puede pasar a otro cliente: elige **Cambiar cliente** en la ventana que **Buscar cuenta** abre para esa cuenta, o en **Cobrar**. La cuenta se cobra después como siempre. | new sentence |
+| guide | An unpaid invoice whose bill was moved to the Counter can go to another customer too: choose **Change customer** in the window **Find a bill** opens for that bill, or **Change** beside the full invoice on **Pay**. The bill is then paid as usual. | Una factura aún sin cobrar cuya cuenta pasó al mostrador también puede pasar a otro cliente: elige **Cambiar cliente** en la ventana que **Buscar cuenta** abre para esa cuenta, o **Cambiar** junto a la factura completa en **Cobrar**. La cuenta se cobra después como siempre. | new sentence |
 
 **Tests that change** (named in the PR's "Changed test checks"):
 `packages/core/src/record-customer-reissue.test.ts:410-416`, "refuses an F1 not paid yet with
-nothing written", becomes the admission below; `apps/till/src/state/customer-change-words.test.ts:105`
-loses its `unpaid` row. **Unchanged, and the controls for P22:** `apps/server/src/customer-change.test.ts:273-274`
-(a table's printed unpaid invoice is not offered) and `:790-808` (it is refused `reopen_first`,
-nothing written). They fail if the new check admits a bill Reopen bill can reopen.
+nothing written", becomes the admission below; `apps/till/src/state/customer-change-words.test.ts:43-46`
+(the English `reason: "unpaid"` case) and `:105` (its key row) go; no `codes.test.ts` row pins
+`customer_change.reopen_first`'s words (run: `rg -n "reopen_first" apps/till/src/i18n/codes.test.ts`
+finds nothing). **Unchanged,
+and the controls for P22:** core's tests can no longer guard P22 once `unpaid` leaves core (P24), so
+the route's tests are its controls: `apps/server/src/customer-change.test.ts:273-274` (a table's
+printed unpaid invoice is not offered), `:790-808` (it is refused `reopen_first`, nothing written)
+and `apps/server/src/customer-change-reissue.test.ts:622-635` (the same refusal for a move, nothing
+written). They fail if the new check admits a bill Reopen bill can reopen.
 
 - [ ] **Step 1: failing tests** (each property has one owner; the assertion that fails if the
   behaviour is deleted is named):
@@ -1284,17 +1340,20 @@ nothing written). They fail if the new check admits a bill Reopen bill can reope
   - New `apps/server/src/customer-change-unpaid.test.ts`, on `customer-change.test.ts`'s setup
     (`seatedWith`, `fixture.chooseFullInvoice`, `printed`, `printBill`, `observedMoveBillBody`, the
     unpaid departure route):
-    - (1) The worked example, left unpaid: the read offers it; the move answers `reissued`; the
-      bill's balance owes €37.00 with `reissued: true`; €37.00 in cash settles the old invoice with
-      one tender, and the credit and the new invoice hold none. Fails if either gate comes back, or
-      if the money lands anywhere but the old invoice.
-    - (2) The correction before payment: after a −€5.50 corrective on the new invoice, seeded through
-      `recordCorrection` as `testing/order-venue.ts`'s `credit` does (standing for the Fiscal filing
-      page's remedy), the balance owes €31.50, €37.00 is refused `bill.allocation_changed`, and
-      €31.50 settles the old invoice. Task 14's `correctives-of.test.ts` owns the sum; this case owns
-      the payment route using it for a moved, unpaid bill.
-    - (3) Case A: a printed table bill moved to the Counter is offered and moved (`reissued`). Its
-      control is the pair of unchanged checks above.
+    - (1) The worked example on a Counter bill (case A's move): the read offers it; the move answers
+      `reissued`; the bill's balance owes €37.00 and names Lighthouse in `reissuedTo`; €37.00 in
+      cash settles the old invoice with one tender, and the credit and the new invoice hold none.
+      Fails if either gate comes back, or if the money lands anywhere but the old invoice.
+    - (2) The correction before payment, on the same kind of bill: the money effect is seeded
+      through `recordCorrection` directly, as `testing/order-venue.ts`'s `credit` does, not through
+      the Fiscal filing page's remedy route. After a −€5.50 corrective on the new invoice the
+      balance owes €31.50, €37.00 is refused `bill.allocation_changed`, and €31.50 settles the old
+      invoice. Task 14's `correctives-of.test.ts` owns the sum; this case owns the payment route
+      using it for a moved, unpaid bill.
+    - (3) Control for P27: a printed full invoice whose guests left without paying is refused
+      `customer_change.reopen_first`, with no sale written, and the read does not offer it. Fails
+      if Task 21 admits bills left unpaid once A1914 is in; it would fail before A1914, which is why
+      Task 21 waits for it.
   - `apps/server/src/copied-bill-mark.refusals.test.ts`: a printed full invoice moved to the
     Counter, marked with the file's `mark` (`:64`), is refused `copied_bill.unanswered` by Change
     customer, with no sale written. Fails if the check is deleted.
@@ -1302,37 +1361,46 @@ nothing written). They fail if the new check admits a bill Reopen bill can reope
     offers draws the Change customer row, and pressing it closes with `{ customerChange }`. Control:
     a read that does not offer draws no row. `state/pay-invoice-choice.test.ts`: a printed bill
     holding a full invoice answers its sale id; a printed receipt still answers `receiptSaleId`
-    (existing control). `customer-change-flow.test.ts`: `startOver` opens the invoice, then the
-    screen, and Back focuses the invoice. `till-app-customer-change.test.ts`, at the `till-app`
-    level so deleting the wiring fails them: the collection window's row opens the invoice and the
-    screen, and so does Pay's Change. Beside plan 3's `reissuedTo` case
-    (`apps/till/src/till-app-parties-closing.test.ts`): the Nothing was served dialog of a bill whose
-    party read carries `recipient` Harbour and `reissuedTo` Lighthouse names Lighthouse. Fails if
-    the order at `cancel-credit.ts:86` goes back.
+    (existing control). `customer-change-flow.test.ts`: `startOver` awaits the opening, then shows
+    the screen. `till-app-customer-change.test.ts`, at the `till-app` level so deleting the wiring
+    fails them: the collection window's row opens the invoice (the ticket shows FF/50) and then the
+    screen, and Back from the invoice returns to Find a bill; Pay's Change on a Counter bill opens
+    the invoice through `#openReceiptFromPay` (the ticket shows FF/50, which fails if Pay calls
+    `#openHistoricalReceipt` alone) and then the screen, and Back from the invoice returns to the
+    Counter. `state/deferred-close.test.ts` (P28): a Counter balance carrying `reissuedTo` gives the
+    pay-later sheet Lighthouse, and one without gives the bill's own customer (control). Beside
+    plan 3's `reissuedTo` case (`apps/till/src/till-app-parties-closing.test.ts`): the Nothing was
+    served dialog of a bill whose party read carries `recipient` Harbour and `reissuedTo` Lighthouse
+    names Lighthouse. Fails if the order at `cancel-credit.ts:86` goes back.
 - [ ] **Step 2:** run them: `pnpm --filter @waitron/core exec vitest run src/record-customer-reissue.test.ts`,
   in `apps/server` `pnpm exec vitest run src/customer-change-unpaid.test.ts src/copied-bill-mark.refusals.test.ts --reporter=default`,
   and the till files; FAIL, each for the reason named.
 - [ ] **Step 3:** implement as **Files** says.
 - [ ] **Step 4:** PASS, plus `customer-change.test.ts`, `customer-change-reissue.test.ts`,
   `split-after-print.test.ts`, `cancel-unserved.test.ts`, `owed-receipts.test.ts`,
-  `guide-content.test.ts`, `scripts/guide-links.test.ts`, `scripts/corrective-sums.test.ts` (root
-  project), and, unedited, `packages/fiscal-verifactu/src/inmutabilidad.test.ts` and the golden
-  huella files (`sale-amount.huella.test.ts`, `correction-amount.huella.test.ts`,
+  `deferred-close.test.ts`, `guide-content.test.ts`, `scripts/guide-links.test.ts`,
+  `scripts/corrective-sums.test.ts` (root project), and, unedited,
+  `packages/fiscal-verifactu/src/inmutabilidad.test.ts` and the golden huella files
+  (`sale-amount.huella.test.ts`, `correction-amount.huella.test.ts`,
   `money-conversion.huella.test.ts`). Nothing touches `computeHuella`, chaining, numbering or the
   append-only triggers.
 - [ ] **Step 5:** pictures at 390 × 844, light and dark, English and Spanish, and 1280 × 800: the
-  collection window with the row (left unpaid), Pay with the full invoice line on a Counter bill,
-  the screen over the invoice, the end line on the invoice. In the PR, never committed. Commit.
+  collection window with the row (a Counter bill on a phone), the Counter's Pay with the full
+  invoice line, the screen over the invoice, the end line on the invoice, the pay-later sheet naming
+  the new customer. In the PR, never committed. Commit.
 
-**Size:** about +75 and −15 production lines (server +20; core −8; till about +50 and −6; guides
-+4) and about +380 test lines (server about +200; core ±15; till about +170). That is below P15's
-180 and 550: the server already settles the old invoice and counts the new invoice's correctives
-(case B), and the till reuses the tile element and Pay's line. One pull request, one implementer,
-about 50 to 70 tool calls; no split.
+**Size, re-checked after the revision:** about +85 and −15 production lines (server +24 with P28's
+balance field; core −8; till about +55 and −6, P28's sheet included; guides +4) and about +420 test
+lines (server about +220 with the left-unpaid control; core ±15; till about +185 with P28's case).
+A1914 changes none of it: it moves the left-unpaid case to Reopen bill, and Task 21's case (1)
+moves to a Counter bill of the same size. Below P15's 180 and 550: the server already settles the
+old invoice and counts the new invoice's correctives (case B), and the till reuses the tile element
+and Pay's line. One pull request, one implementer, about 55 to 75 tool calls; no split.
 
 **Leaves (PR 8b):** a full invoice not yet paid goes to another customer wherever Reopen bill cannot
-reopen its bill; elsewhere Reopen bill is the way, and Change customer still refuses with words
-that say only what failed. Nothing goes to `docs/backlog/fiscal.md`.
+reopen its bill (after A1914, a bill on the Counter); elsewhere Reopen bill is the way, and Change
+customer still refuses with words that say only what failed. Nothing goes to
+`docs/backlog/fiscal.md`.
 
 ---
 
@@ -1349,14 +1417,14 @@ that say only what failed. Nothing goes to `docs/backlog/fiscal.md`.
 | PR 6 | 15–17 | 160 / 210 | 480 / 780 | none |
 | PR 7 | 18 | 60 / 140 | 180 / 340 | none |
 | PR 8 (and Task 0b, library) | 19, 20a, 20b | 70 / 320, before the watcher's cuts to Tasks 19, 20a and 20b (Task 0b: 30 / 40) | 210 / 800, less about half of Task 20b's tests (Task 0b: 90 / 120) | none |
-| PR 8b | 21 | 75 / 380 (Task 21's estimate) | 225 / 950 | none |
+| PR 8b | 21 | 85 / 420 (Task 21's estimate) | 255 / 1,050 | none |
 
 About **3,100 production and 5,950 test lines**, plus the library's and Task 21's. Tasks of 50 to 80 tool calls; an
 implementer passing 150 stops at a passing point, commits and hands over.
 
 **Order.** Part A: PR 0 (part A's cases), PRs 1a and 1b, PR 2, PR 3 (after O5a and O5b). Part B:
 PR 4 (after plan 1's PRs 1, 2, 4 and PR 0's part B cases), 5a, 5b (after plan 3's PRs 2, 3, 4a, 4b),
-6 (after O5a-0), 7 (after CORRECT-FULL-INVOICE PR 4b/5), 8 (after PR 7; Task 0b before Task 20a, then 20a, then 20b), 8b (Task 21, after PR 8). Each leaves
+6 (after O5a-0), 7 (after CORRECT-FULL-INVOICE PR 4b/5), 8 (after PR 7; Task 0b before Task 20a, then 20a, then 20b), 8b (Task 21, after PR 8 and A1914). Each leaves
 `main` green and working, as its "Leaves" says. Full path with two Codex run-it reviews: PRs 1a, 1b, 2, 3,
 4, 5a, 5b, 7, 8, 8b; light path: PR 0 (and Task 0b), 6. Every PR keeps the fresh plan-vs-spec read and the Codex seat. The
 owner lands each.
