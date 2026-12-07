@@ -25,7 +25,7 @@ async function openTall(
   tag: string,
   attributes: string,
   keyboard: { inset?: string; top?: string },
-): Promise<{ dialog: HTMLDialogElement; button: HTMLButtonElement }> {
+): Promise<{ dialog: HTMLDialogElement; button: HTMLButtonElement; modal: WtDialog }> {
   const el = (await mount(`<${tag} heading="Bill name" ${attributes}>
     <div style="height: 3000px">Long body</div>
     <button slot="footer">Save</button>
@@ -37,6 +37,7 @@ async function openTall(
   return {
     dialog: el.shadowRoot!.querySelector("dialog")!,
     button: el.querySelector("button")!,
+    modal: el,
   };
 }
 
@@ -99,13 +100,19 @@ test("with no keyboard, a plain wt-dialog's height is the page less 24px margins
 
 test("keeps a modal at its supplied top edge whenever the keyboard leaves room", async () => {
   await page.viewport(390, 640);
-  const { dialog, button } = await openTall("wt-modal", 'size="standard" block-start="180"', {});
+  const { dialog, button, modal } = await openTall(
+    "wt-modal",
+    'size="standard" block-start="180"',
+    {},
+  );
   const top = () => dialog.getBoundingClientRect().top;
   expect(top()).toBeCloseTo(180, 0);
+  expect(modal.openBlockStart).toBeCloseTo(180, 0);
 
   host.style.setProperty("--wt-keyboard-top", "87px");
   host.style.setProperty("--wt-keyboard-inset", "361px");
   expect(top()).toBeCloseTo(95, 0);
+  expect(modal.openBlockStart).toBeUndefined();
   expect(button.getBoundingClientRect().bottom).toBeLessThanOrEqual(279);
 
   host.style.removeProperty("--wt-keyboard-top");

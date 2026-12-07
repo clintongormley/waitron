@@ -1336,7 +1336,9 @@ describe("guided printer calibration", () => {
     await chooseOptions(profiles, ["till"]);
     q(el, 'input[name="print-kitchen-tickets"]')!.click();
     await flush(el);
-    await chooseOptions(q(el, 'wt-combobox[name="stationIds"]')!, ["pass"]);
+    const stations = q(el, 'wt-combobox[name="stationIds"]') as WtCombobox;
+    expect(stations.label).not.toMatch(/^printers\./);
+    await chooseOptions(stations, ["pass"]);
     await flush(el);
     q(el, "[data-test=confirm-add-printer]")!.click();
     await vi.waitFor(() =>
@@ -16085,8 +16087,9 @@ describe("the Add a printer dialog's discovered rows", () => {
     lastSeenAt: "2023-11-14T22:13:20.000Z",
   };
 
-  async function mountRows(): Promise<PrintersScreen> {
+  async function mountRows(liveData?: LiveData): Promise<PrintersScreen> {
     const api = stubApi({
+      liveData,
       listDiscoveredPrinters: vi.fn().mockResolvedValue([officePrinter, pairedBluetooth]),
     });
     const { el } = await mountWidget<PrintersScreen>("dashboard-printers-screen", { api });
@@ -16157,7 +16160,8 @@ describe("the Add a printer dialog's discovered rows", () => {
     "holds the Add window's top at %ipx × %ipx through %s setup and Back",
     async (width, height, _, add, setup, back) => {
       await page.viewport(width, height);
-      const el = await mountRows();
+      const liveData = new LiveData();
+      const el = await mountRows(liveData);
       const top = (name: string) => {
         const dialog = q(el, `[data-test=${name}]`)!.shadowRoot!.querySelector("dialog")!;
         expect(dialog.open).toBe(true);
@@ -16170,6 +16174,13 @@ describe("the Add a printer dialog's discovered rows", () => {
       openSetup.click();
       await flush(el);
       const during = top(setup);
+      vi.mocked(el.api.listDiscoveredPrinters).mockResolvedValue([
+        officePrinter,
+        pairedBluetooth,
+        discovered[0]!,
+      ]);
+      liveData.invalidate([{ type: "printer_discovery" }]);
+      await expect.poll(() => detailRows(el).length).toBe(3);
       await clickAndAwaitClose(el, setup, back);
       await flush(el);
       const after = top(found);

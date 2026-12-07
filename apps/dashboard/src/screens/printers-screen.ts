@@ -107,7 +107,7 @@ import { guideHref } from "../help-guide.js";
 import type { StringKey } from "../i18n/strings.js";
 import { dashboardPath } from "../navigation.js";
 import { codeMessage, codeOf } from "../i18n/codes.js";
-import { a4Choices, jobStatusName, transportName } from "../i18n/domain.js";
+import { a4Choices, jobStatusName } from "../i18n/domain.js";
 import {
   ENDED_BY_SERVER,
   JOB_STATUSES,

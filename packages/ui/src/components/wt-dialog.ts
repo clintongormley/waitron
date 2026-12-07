@@ -390,7 +390,15 @@ export class WtDialog extends LitElement {
   @property({ type: Number, attribute: "block-start" }) blockStart?: number;
 
   get openBlockStart(): number | undefined {
-    return this.dialog?.open ? this.dialog.getBoundingClientRect().top : undefined;
+    if (!this.dialog?.open) return undefined;
+    const style = getComputedStyle(this.dialog);
+    // A keyboard temporarily moves the window into the visible area.
+    if (
+      parseFloat(style.getPropertyValue("--wt-keyboard-top")) > 0 ||
+      parseFloat(style.getPropertyValue("--wt-keyboard-inset")) > 0
+    )
+      return undefined;
+    return this.dialog.getBoundingClientRect().top;
   }
 
   private readonly headingId = uniqueId("wt-dialog-heading");

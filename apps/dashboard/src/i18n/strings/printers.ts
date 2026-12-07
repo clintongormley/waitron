@@ -164,6 +164,7 @@ export const catalanPrinters = {
   "printers.purpose_receipts": "Tiquets i comprovants de pagament",
   "printers.purpose_kitchen": "Comandes de cuina",
   "printers.purpose_profiles_hint": "A les caixes que triïs.",
+  "printers.used_by_stations": "Estacions de preparació",
   "printers.purpose_kitchen_hint": "Per a les estacions de preparació que triïs.",
   "printers.purpose_calibration": "Després, calibra la impressora amb una pàgina de prova.",
   "printers.probe_title": "Afegeix-ne una per l’adreça de xarxa",
