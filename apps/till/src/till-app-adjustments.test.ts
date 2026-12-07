@@ -6212,7 +6212,7 @@ describe("A1762 two sent Croquettes, one made free", () => {
     await expect.poll(() => sheet(el)).toBeNull();
   });
 
-  it("Cancel… on the other row reads and cancels that one portion", async () => {
+  it("Cancel… on the other row asks the box what cancelling that one portion takes", async () => {
     const getCancellation = vi.fn(() => new Promise(() => {}));
     const { el, order } = await openPair({ getCancellation });
     await openSentDetails(sentPanel(el), "line-2");
@@ -6222,6 +6222,21 @@ describe("A1762 two sent Croquettes, one made free", () => {
     expect(getCancellation).toHaveBeenCalledExactlyOnceWith("v1", "line-2", {
       signal: expect.any(AbortSignal),
     });
+  });
+
+  it("closes a grouped row's open sheet once a bills read brings the Free, since it no longer speaks for one row", async () => {
+    const { el, order } = await openPair({
+      getPartyBills: vi.fn().mockResolvedValueOnce([bill]).mockResolvedValue([halfFree]),
+    });
+    expect(drawnRows(el)).toEqual(["line-1"]);
+    await openSentDetails(sentPanel(el), "line-1");
+    await order.updateComplete;
+    expect(sentAction(order, "comp")).not.toBeNull();
+    window.dispatchEvent(new Event("focus"));
+    await flush(el);
+    await expect.poll(() => drawnRows(el)).toEqual(["line-1", "line-2"]);
+    await order.updateComplete;
+    expect(sentAction(order, "comp")).toBeNull();
   });
 
   it("draws one row until a bills read brings the Free, a Discount… on it refused as an unknown failure, then two", async () => {

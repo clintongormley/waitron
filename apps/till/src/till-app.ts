@@ -5077,7 +5077,7 @@ export class TillApp extends LitElement {
     );
     if (banner !== undefined) this.errorKey = banner;
     this.#store.adoptSaved(
-      foldRetrievedPortions(lines, listed, this.#holdsMoney(id)),
+      foldRetrievedPortions(lines, listed, this.#holdsMoney(id), order.discounts),
       order.revision,
     );
     this.#store.holdBoxTotal(order.total);
@@ -6480,7 +6480,7 @@ export class TillApp extends LitElement {
     if (banner !== undefined) this.errorKey = banner;
     this.#store.loadFrom(
       order.id,
-      foldRetrievedPortions(lines, listed, this.#holdsMoney(order.id)),
+      foldRetrievedPortions(lines, listed, this.#holdsMoney(order.id), order.discounts),
       order.label ?? undefined,
       order.revision,
       {
@@ -12591,17 +12591,15 @@ export class TillApp extends LitElement {
 
   #payLinesOnScreen(refunding = false): PayLine[] {
     const bill = this.partyBills.find(({ workingOrderId }) => workingOrderId === this.activeTabId);
-    return payWindowRows(refunding, this.tabLines, bill?.setMenus);
+    return payWindowRows(refunding, this.tabLines, bill?.setMenus, bill?.discounts ?? NO_DISCOUNTS);
   }
 
   #counterPayLines(refunding = false): PayLine[] {
     const lines = this.counterLines;
     const bill = this.#counterSetMenuBill;
-    return payWindowRows(
-      refunding,
-      lines?.lines ?? [],
-      bill !== undefined && bill.id === lines?.orderId ? bill.setMenus : undefined,
-    );
+    const setMenus = bill !== undefined && bill.id === lines?.orderId ? bill.setMenus : undefined;
+    const held = this.#discountsOn(lines?.orderId, true);
+    return payWindowRows(refunding, lines?.lines ?? [], setMenus, held);
   }
 
   #refreshOpenPayLines(billId: string): void {

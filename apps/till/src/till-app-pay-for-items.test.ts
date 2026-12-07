@@ -2381,6 +2381,7 @@ describe("till-app: Pay for items by card reader, after no answer, and at the Co
           orderNumber: 5,
           label: "Ana",
           revision: 3,
+          discounts: [],
           expectedEdit: null,
           lines: [
             {

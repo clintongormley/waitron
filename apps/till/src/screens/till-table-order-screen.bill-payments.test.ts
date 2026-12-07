@@ -15,6 +15,7 @@ import type { CurrentOrders, OrderGroup, TabLine } from "../api/kitchen-api.js";
 import { currentGroup, row } from "./till-table-order-screen.current-orders.test-helpers.js";
 import { beer as draftBeer, resized, showView } from "./till-table-order-screen.test-helpers.js";
 import { DraftStore } from "../state/draft-sync.js";
+import { payPortionGroups } from "../state/items-paid.js";
 
 const money = (amount: string) => formatMoney(decimal(amount), currentLocale());
 const text = (node: Element | null) => (node?.textContent ?? "").replace(/\s+/g, " ").trim();
@@ -181,6 +182,48 @@ describe("till-table-order-screen: the ways to pay part of a bill", () => {
     expect(
       el.shadowRoot!.querySelector('[data-bill-payments] [data-open-bill-pay="items"]'),
     ).toBeNull();
+  });
+
+  it("A1762: offers two Croquettes, one made free, as two rows to pay from", async () => {
+    const croquette = (lineNo: number) =>
+      line({
+        lineNo,
+        name: "Croquettes",
+        productId: "croquettes",
+        unitPriceGross: "3.33",
+        priceQuantity: "1.000",
+        sentAt: "2026-12-07T12:00:00.000Z",
+        portion: true,
+      });
+    const el = await mountScreen({
+      lines: [croquette(1), croquette(2)],
+      bills: [
+        {
+          ...untouched,
+          discounts: [
+            {
+              id: "d1",
+              lineIds: ["line-1"],
+              target: { kind: "line", lineId: "line-1" },
+              action: "comp",
+              percentBp: null,
+              amount: null,
+              takes: "3.33",
+              holds: "yes",
+              origin: "given",
+              reasonName: "Free",
+            },
+          ],
+        },
+      ],
+    });
+    const asked = capture<BillPayDetail>(el, "bill-pay");
+
+    await press(el, "[data-pay-sheet]");
+
+    expect(
+      payPortionGroups(asked[0]!.lines).map((group) => group.map(({ lineId }) => lineId)),
+    ).toEqual([["line-1"], ["line-2"]]);
   });
 
   it("says what a partly paid bill has received so far", async () => {

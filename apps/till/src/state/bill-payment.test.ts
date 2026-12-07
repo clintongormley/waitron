@@ -1,3 +1,4 @@
+import type { PendingDiscountView } from "@waitron/shared";
 import { describe, expect, it } from "vitest";
 import type { BillPaymentView } from "../api/payments-api.js";
 import type { TabLine } from "../api/kitchen-api.js";
@@ -6,9 +7,11 @@ import { pickedDishNames, shownPickQuantity } from "../widgets/items-pay.js";
 import {
   confirmationOf,
   isLatestSend,
+  itemsPayLines,
   payLines,
   paymentAsk,
   paymentNotRecorded,
+  payWindowRows,
   refundOffered,
   refundSubmissionFor,
   refundableOf,
@@ -19,6 +22,7 @@ import {
   type PayMethod,
   type Submission,
 } from "./bill-payment.js";
+import { payPortionGroups } from "./items-paid.js";
 
 describe("isLatestSend", () => {
   it("is true for the bill's current turn", () => {
@@ -740,6 +744,71 @@ describe("payLines", () => {
         unitTotal: null,
       },
     ]);
+  });
+});
+
+describe("A1762 Pay for items: two Croquettes, one made free", () => {
+  const croquette = (lineNo: number): TabLine => ({
+    customerName: "Croquettes",
+    changesAfterSending: null,
+    stationId: "kitchen",
+    movable: true,
+    id: `line-${lineNo}`,
+    lineNo,
+    productId: "croquettes",
+    name: "Croquettes",
+    quantity: "1.000",
+    priceQuantity: "1.000",
+    unitPrecision: 0,
+    unitPriceGross: "3.33",
+    servedAt: null,
+    courseId: null,
+    sentAt: "2026-12-07T12:00:00.000Z",
+    firedAt: null,
+    state: null,
+    groupId: null,
+    note: null,
+    listId: null,
+    menuItemId: "offer-croquettes",
+    parentProductId: null,
+    portion: true,
+  });
+  const free = (lineIds: string[]): PendingDiscountView => ({
+    id: "d1",
+    lineIds,
+    target: { kind: "line", lineId: lineIds[0]! },
+    action: "comp",
+    percentBp: null,
+    amount: null,
+    takes: "3.33",
+    holds: "yes",
+    origin: "given",
+    reasonName: "Free",
+  });
+  const lines = [croquette(1), croquette(2)];
+  const noSetMenus = { copies: [], recorded: {}, setMenus: [], dishes: [], exact: true };
+  const rows = (discounts: PendingDiscountView[], setMenus?: typeof noSetMenus) =>
+    payPortionGroups(itemsPayLines(lines, (line) => line.name!, setMenus, discounts)).map((group) =>
+      group.map(({ lineId }) => lineId),
+    );
+
+  it("offers the free portion and the charged one as two rows, with or without set menus", () => {
+    expect(rows([free(["line-1"])])).toEqual([["line-1"], ["line-2"]]);
+    expect(rows([free(["line-1"])], noSetMenus)).toEqual([["line-1"], ["line-2"]]);
+  });
+
+  it("offers two portions both made free as one row", () => {
+    expect(rows([free(["line-1", "line-2"])])).toEqual([["line-1", "line-2"]]);
+    expect(rows([free(["line-1", "line-2"])], noSetMenus)).toEqual([["line-1", "line-2"]]);
+  });
+
+  it("the Pay window offers them as two rows to pay for, and as one row to refund", () => {
+    const shown = (refunding: boolean) =>
+      payPortionGroups(payWindowRows(refunding, lines, undefined, [free(["line-1"])])).map(
+        (group) => group.map(({ lineId }) => lineId),
+      );
+    expect(shown(false)).toEqual([["line-1"], ["line-2"]]);
+    expect(shown(true)).toEqual([["line-1", "line-2"]]);
   });
 });
 

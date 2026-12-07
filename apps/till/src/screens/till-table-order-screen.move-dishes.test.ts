@@ -320,6 +320,34 @@ describe("A803 move dishes panel", () => {
     expect(labels[2]).toContain("Iberian ham ×0.32");
   });
 
+  it("A1762: lists two Cañas, one made free, as two rows, so either can be moved", async () => {
+    const free = (lineIds: string[]): PartyBill["discounts"][number] => ({
+      id: "d1",
+      lineIds,
+      target: { kind: "line", lineId: lineIds[0]! },
+      action: "comp",
+      percentBp: null,
+      amount: null,
+      takes: "5.00",
+      holds: "yes",
+      origin: "given",
+      reasonName: "Free",
+    });
+    const rows = async (discounts: PartyBill["discounts"]) => {
+      const el = await mountScreen({
+        lines: [BEERS[0]!, BEERS[1]!],
+        bills: [partyBill("wo-2", 2, "10.00", { discounts }), partyBill("wo-1", 1, "0.00")],
+      });
+      await openMoveDishes(el);
+      await picker(el).updateComplete;
+      const members = picker(el).rows.map((row) => row.members.map((member) => member.id));
+      cleanupWidgets();
+      return members;
+    };
+    expect(await rows([free(["c1"])])).toEqual([["c1"], ["c2"]]);
+    expect(await rows([free(["c1", "c2"])])).toEqual([["c1", "c2"]]);
+  });
+
   it("offers the party's other open bills, one holding a payment included, in number order, then New bill", async () => {
     const el = await mountScreen();
     await openMoveDishes(el);

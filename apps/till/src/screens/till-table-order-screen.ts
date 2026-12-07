@@ -9,6 +9,7 @@ import {
   discountFoot,
   discountsUnder,
   dishAndExtraLineIds,
+  NO_DISCOUNTS,
 } from "../widgets/bill-discount-row.js";
 import { renderFlagChoice } from "../widgets/flag-choice.js";
 import { watchFirstRead, type FirstReadView } from "../state/first-read.js";
@@ -3604,7 +3605,12 @@ export class TillTableOrderScreen extends LitElement {
   #payPart(way: PayWay, amount?: string): void {
     const detail: BillPayDetail = {
       way,
-      lines: itemsPayLines(this.lines, (line) => this.#nameForLine(line), this.#setMenus),
+      lines: itemsPayLines(
+        this.lines,
+        (line) => this.#nameForLine(line),
+        this.#setMenus,
+        this.#shownBill?.discounts ?? NO_DISCOUNTS,
+      ),
       ...(amount === undefined ? {} : { amount }),
     };
     this.#dispatch("bill-pay", detail);
@@ -5296,6 +5302,7 @@ export class TillTableOrderScreen extends LitElement {
       balance: this.#balanceShown(),
       allergy: this.#allergy()?.snapshot ?? null,
       setMenus: this.#setMenus,
+      discounts: this.#shownBill?.discounts ?? NO_DISCOUNTS,
     };
   }
 

@@ -10,6 +10,7 @@ import {
   sumDecimals,
   toScale,
   type BillSetMenuState,
+  type PendingDiscountView,
   type Decimal,
 } from "@waitron/shared";
 import { isNetworkFailure } from "../api/client.js";
@@ -33,7 +34,7 @@ import { countedExtraText, trimQuantity } from "../widgets/dish-format.js";
 import { savedDishChoices } from "../widgets/option-snapshot.js";
 import type { PayLine, PayRefusal } from "../widgets/bill-pay-dialog.js";
 import type { ItemsPart } from "./pay-for-items.js";
-import { apartInSetMenus, tabLinePortionKey } from "./portion-groups.js";
+import { apartInSetMenus, heldDiscountIds, tabLinePortionKey } from "./portion-groups.js";
 import { discountsOf } from "./discount-check-words.js";
 
 /** What the operator chose to pay. A pick with no `units` is the whole line. An equal share names
@@ -424,15 +425,44 @@ export function payLines(
     });
 }
 
+/** The Pay window's rows: the dishes to refund, or the dishes to pay for told apart by the
+ * discounts each holds. */
+export function payWindowRows(
+  refunding: boolean,
+  lines: readonly TabLine[],
+  setMenus: BillSetMenuState | undefined,
+  discounts: readonly PendingDiscountView[],
+): PayLine[] {
+  const name = (line: TabLine) => line.name ?? "";
+  return refunding
+    ? payLines(lines, name, setMenus)
+    : itemsPayLines(lines, name, setMenus, discounts);
+}
+
 export function itemsPayLines(
   lines: readonly TabLine[],
   name: (line: TabLine) => string,
   setMenus: BillSetMenuState | undefined,
+  discounts: readonly PendingDiscountView[],
 ): PayLine[] {
-  if (setMenus === undefined) return payLines(lines, name, undefined);
+  const heldKey = (line: TabLine) =>
+    tabLinePortionKey(
+      line,
+      lines,
+      heldDiscountIds(
+        {
+          lineId: line.id,
+          extras: lines
+            .filter((extra) => extra.parentLineNo === line.lineNo)
+            .map((extra) => ({ lineId: extra.id })),
+        },
+        discounts,
+      ),
+    );
+  if (setMenus === undefined) return payLines(lines, name, undefined, heldKey);
   const menus = new Set(setMenus.setMenus.map(({ lineId }) => lineId));
   const menuByDish = new Map<string, NonNullable<PayLine["setMenu"]>>();
-  const keyOf = apartInSetMenus(setMenus, (line) => tabLinePortionKey(line, lines));
+  const keyOf = apartInSetMenus(setMenus, heldKey);
   const rows = payLines(lines, name, undefined, keyOf);
   for (const { lineId, name, total, quantity } of rows) {
     if (!menus.has(lineId)) continue;
@@ -447,14 +477,6 @@ export function itemsPayLines(
       const setMenu = menuByDish.get(row.lineId);
       return setMenu === undefined ? row : { ...row, setMenu };
     });
-}
-
-export function payWindowRows(
-  refunding: boolean,
-  lines: readonly TabLine[],
-  setMenus: BillSetMenuState | undefined,
-): PayLine[] {
-  return (refunding ? payLines : itemsPayLines)(lines, (line) => line.name ?? "", setMenus);
 }
 
 /** Refusals about the money already on a bill: after one, the party's bills and the shown bill's
