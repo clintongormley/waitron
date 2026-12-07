@@ -104,7 +104,7 @@ it("without an icon, puts a wrapped button at the panel's inner edge, under the 
   expect(button.getBoundingClientRect().left).toBeCloseTo(words.left, 0);
 });
 
-const longTitle = "Las listas de pedidos no se pudieron actualizar.";
+const longTitle = "The order lists and the waiting orders could not refresh.";
 
 it.each([
   ["the title alone", false],
@@ -127,11 +127,11 @@ it.each([
           secondLine
             ? html`<div data-danger-words>
                 <p data-danger-title>${longTitle}</p>
-                <p>Se reintentará en 5 segundos.</p>
+                <p>Trying again in 5 seconds.</p>
               </div>`
             : html`<p data-danger-title>${longTitle}</p>`
         }
-        <wt-button variant="secondary">Reintentar</wt-button>
+        <wt-button variant="secondary">Try again</wt-button>
       </div>`,
       root,
     );
