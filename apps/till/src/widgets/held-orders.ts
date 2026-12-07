@@ -126,11 +126,6 @@ export class TillHeldOrders extends LitElement {
         grid-column: 3;
         grid-row: 1;
       }
-
-      .picker-empty {
-        margin: 0;
-        color: var(--wt-color-text-muted);
-      }
     `,
   ];
 
@@ -390,7 +385,7 @@ export class TillHeldOrders extends LitElement {
     >
       ${
         tables.length === 0
-          ? html`<p class="picker-empty">${t("held.no_tables")}</p>`
+          ? emptyReadMessage(t("held.no_tables"))
           : html`<div class="action-options">
               ${tables
                 .sort((a, b) => inNumberOrder(shownName(a), shownName(b)))

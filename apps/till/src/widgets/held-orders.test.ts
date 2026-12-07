@@ -789,7 +789,9 @@ describe("till-held-orders: moving a counter order to a table", () => {
 
     await openPicker(el);
 
-    expect(picker(el)!.textContent).toContain(t("held.no_tables"));
+    expect(picker(el)!.querySelector('[role="status"]')?.textContent?.trim()).toBe(
+      t("held.no_tables"),
+    );
   });
 
   it("sends a seated table's move only once ready, and ignores readiness after cancelling the picker", async () => {

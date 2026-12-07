@@ -5,7 +5,8 @@ import { sourceFilesIn } from "./no-till-as-issuer.mjs";
 
 // A count caps each file's known copies. This reads literal p/div/span text and translated
 // .loading keys, and p.empty markup or the adopted keys in a paragraph. It misses other tags,
-// computed keys, split markup and other empty states using a different class. Replacing a copy in the same file can pass the cap.
+// computed keys, split markup and other empty states using a different class. Replacing a
+// copy in the same file can pass the cap.
 const existing: Readonly<Record<string, number>> = {
   "apps/dashboard/src/dashboard-app.ts": 1,
   "apps/dashboard/src/screens/attendance-corrections-screen.ts": 1,
@@ -60,7 +61,7 @@ it("uses shared pieces for new loading and empty lines", () => {
       const source = readFileSync(join(root, path), "utf8");
       const copies = [
         ...source.matchAll(
-          /<(p|div|span)\b[^<>]*>\s*(?:Loading(?:…|\.\.\.)?|\$\{t\("[\w.-]+\.loading"\)\})\s*<\/\1>|<p\b(?:[^<>]*\bclass="empty"[^<>]*>|[^<>]*>\s*\$\{t\("(?:alerts\.none|home\.no_results|held\.empty|station\.(?:empty|no_stations)|table\.(?:no_other_bills|no_other_tables|move_dishes_none)|floor\.(?:no_spares|none_taken_off)|reader_picker\.empty)"\)\}\s*<\/p>)/gi,
+          /<(p|div|span)\b[^<>]*>\s*(?:Loading(?:…|\.\.\.)?|\$\{t\("[\w.-]+\.loading"\)\})\s*<\/\1>|<p\b(?:[^<>]*\bclass="empty"[^<>]*>|[^<>]*>\s*\$\{t\("(?:alerts\.none|home\.no_results|held\.(?:empty|no_tables)|station\.(?:empty|no_stations)|table\.(?:no_other_bills|no_other_tables|move_dishes_none)|floor\.(?:no_spares|none_taken_off)|reader_picker\.empty)"\)\}\s*<\/p>)/gi,
         ),
       ];
       const limit = existing[path] ?? 0;
