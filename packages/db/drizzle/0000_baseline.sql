@@ -3285,7 +3285,9 @@ BEFORE INSERT ON sale_reissues
 FOR EACH ROW
 BEGIN
   SELECT raise(abort, 'a reissue names a receipt, its credit and a full invoice')
-  WHERE NOT exists (
+  WHERE new.invoice_sale_id = new.original_sale_id
+    OR exists (SELECT 1 FROM sale_reissues WHERE original_sale_id = new.invoice_sale_id)
+    OR NOT exists (
       SELECT 1 FROM sales WHERE id = new.invoice_sale_id AND counterparty_tax_id IS NOT NULL
         AND corrects_sale_id IS NULL AND credits_sale_id IS NULL)
     OR NOT (
@@ -3301,6 +3303,7 @@ BEGIN
           AND NOT exists (SELECT 1 FROM sale_reissues WHERE invoice_sale_id = o.id)
           AND c.correction_reason = 'other' AND c.replaces_original = 0
           AND c.restates_sale_id IS NULL AND c.total < 0
+          AND (SELECT total FROM sales WHERE id = new.invoice_sale_id) = -c.total
           AND (c.corrects_sale_id = o.id
             OR c.corrects_sale_id IN (SELECT r.id FROM sales r
               WHERE r.corrects_sale_id = o.id AND r.replaces_original = 1))

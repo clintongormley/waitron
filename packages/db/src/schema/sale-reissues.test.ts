@@ -419,6 +419,38 @@ describe("sale_reissues — the pair check on a full invoice moved to another cu
     expect(triggerRaised(error, PAIR_REFUSAL)).toBe(true);
   });
 
+  it("refuses a new invoice for a different amount than the credit", async () => {
+    const triple = await movedTriple();
+    const larger = await insertSale({ ...OTHER_CUSTOMER, total: 900 });
+    const error = await captureError(() => insertReissue({ ...triple, invoice: larger }));
+    expect(triggerRaised(error, PAIR_REFUSAL)).toBe(true);
+  });
+
+  it("refuses a moved invoice as another move's new invoice", async () => {
+    const first = await movedTriple();
+    insertReissue(first);
+    const second = await movedTriple();
+    const error = await captureError(() => insertReissue({ ...second, invoice: first.receipt }));
+    expect(triggerRaised(error, PAIR_REFUSAL)).toBe(true);
+  });
+
+  it("refuses a moved invoice as a receipt's full invoice", async () => {
+    const first = await movedTriple();
+    insertReissue(first);
+    const receipt = await insertSale();
+    const credit = await insertSale({ total: -600, creditsSaleId: receipt });
+    const error = await captureError(() =>
+      insertReissue({ receipt, credit, invoice: first.receipt }),
+    );
+    expect(triggerRaised(error, PAIR_REFUSAL)).toBe(true);
+  });
+
+  it("refuses a link whose new invoice is its own original", async () => {
+    const triple = await movedTriple();
+    const error = await captureError(() => insertReissue({ ...triple, invoice: triple.receipt }));
+    expect(triggerRaised(error, PAIR_REFUSAL)).toBe(true);
+  });
+
   it("refuses a new invoice naming nobody", async () => {
     const triple = await movedTriple();
     const nobody = await insertSale();
