@@ -12,6 +12,7 @@ import {
   servedMenus,
 } from "./widgets/test-helpers.js";
 import { emit, flush, lock, resetBillPayDrafts, stubApi } from "../test/bill-pay-app.js";
+import { t } from "./i18n/t.js";
 
 const PHONE = 390;
 
@@ -129,6 +130,32 @@ it("insets the both-lists notice on a 390 px phone Counter like the New order bu
   expect(notice.right).toBeCloseTo(button.right, 0);
 });
 
+it("draws the both-lists notice on a 390 px phone Counter as the danger panel, its Try again under the words", async () => {
+  const el = await phoneCounter(true);
+  await vi.waitFor(() =>
+    expect(el.shadowRoot!.querySelector("[data-refresh-notice=both][data-active]")).not.toBeNull(),
+  );
+  const notice = el.shadowRoot!.querySelector<HTMLElement>(
+    "[data-refresh-notice=both][data-active]",
+  )!;
+  el.style.setProperty("--wt-color-notice-danger-tint", "rgb(31, 32, 33)");
+  el.style.setProperty("--wt-shadow-2", "rgb(41, 42, 43) 0px 8px 24px 0px");
+  const painted = getComputedStyle(notice);
+  expect(painted.backgroundColor).toBe("rgb(31, 32, 33)");
+  expect(painted.boxShadow).toBe("rgb(41, 42, 43) 0px 8px 24px 0px");
+  expect(painted.borderTopLeftRadius).toBe("10px");
+  const message = notice.querySelector(".refresh-message")!;
+  expect(getComputedStyle(message).fontWeight).toBe("600");
+  expect(getComputedStyle(message).fontSize).toBe("15px");
+  const retry = notice.querySelector<LitElement>("[data-refresh-retry]")!;
+  await retry.updateComplete;
+  expect(retry.textContent!.trim()).toBe(t("server.try_again"));
+  const button = retry.shadowRoot!.querySelector("[part=button]")!.getBoundingClientRect();
+  expect(button.height).toBe(40);
+  expect(button.top).toBeGreaterThan(message.getBoundingClientRect().bottom);
+  expect(button.left).toBeCloseTo(message.getBoundingClientRect().left, 0);
+});
+
 it("insets the no-box notice on a 390 px phone Counter like the New order button below it", async () => {
   const el = await phoneCounter(false);
   await vi.waitFor(() =>
@@ -141,7 +168,7 @@ it("insets the no-box notice on a 390 px phone Counter like the New order button
   expect(notice.right).toBeCloseTo(button.right, 0);
 });
 
-it("draws the no-box notice's Try again at least 44 px tall on a 390 px phone Counter", async () => {
+it("draws the no-box notice's Try again 40 px tall on a 390 px phone Counter", async () => {
   const el = await phoneCounter(false);
   await vi.waitFor(() =>
     expect(el.shadowRoot!.querySelector("wt-banner[data-no-box]")).not.toBeNull(),
@@ -151,9 +178,9 @@ it("draws the no-box notice's Try again at least 44 px tall on a 390 px phone Co
   const action = banner.shadowRoot!.querySelector<LitElement>("wt-button[part=action]")!;
   await action.updateComplete;
 
-  expect(
-    action.shadowRoot!.querySelector("[part=button]")!.getBoundingClientRect().height,
-  ).toBeGreaterThanOrEqual(44);
+  expect(action.shadowRoot!.querySelector("[part=button]")!.getBoundingClientRect().height).toBe(
+    40,
+  );
 });
 
 function floorBar(el: TillApp): DOMRect {

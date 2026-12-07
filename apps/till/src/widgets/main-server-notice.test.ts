@@ -170,3 +170,21 @@ it.each([
     await vi.waitFor(() => expect(checkNow).toHaveBeenCalledTimes(1));
   },
 );
+
+it.each([
+  ["no box answers", true, "panel", "no-wifi"],
+  ["no box takes sales", false, "strip", ""],
+] as const)(
+  "draws the notice while %s as the variant that case calls for",
+  async (_case, noBoxAnswering, variant, icon) => {
+    const router = { waiting: true, noBoxAnswering } as unknown as ServerRouter;
+    const { host } = await draw(router, undefined, {
+      fullScreen: true,
+      floorSaysUnreachable: false,
+    });
+    const banner = host.querySelector<WtBanner>("wt-banner[data-server-notice]")!;
+    expect(banner.variant).toBe(variant);
+    expect(banner.icon).toBe(icon);
+    expect(banner.actionVariant).toBe("secondary");
+  },
+);

@@ -63,11 +63,17 @@ const tillReadStyles = css`
     inset-inline: var(--wt-space-2);
   }
 
+  /* 10 from the top and 12 from each side of the grey card, which sits --wt-space-2 inside. */
   .first-read-banner {
     position: absolute;
-    inset-block-start: var(--wt-space-2);
-    inset-inline: var(--wt-space-2);
+    inset-block-start: calc(var(--wt-space-2) * 2 + var(--wt-space-1) / 2);
+    inset-inline: calc(var(--wt-space-2) + var(--wt-space-3));
     z-index: 1;
+  }
+
+  .first-floor-read.map .first-read-banner {
+    inset-block-start: calc(var(--wt-space-2) + var(--wt-space-1) / 2);
+    inset-inline: var(--wt-space-3);
   }
 
   .first-menu-read {

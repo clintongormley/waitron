@@ -52,6 +52,8 @@ it("names the unreachable box on the shared no-box notice for a wide device", as
   );
   expect(el.shadowRoot!.querySelector("[data-first-read-status]")).toBeNull();
   const banner = el.shadowRoot!.querySelector<HTMLElement>("wt-banner[data-no-box]")!;
-  const area = el.shadowRoot!.querySelector(".first-floor-read")!.getBoundingClientRect();
-  expect(banner.getBoundingClientRect().width).toBeGreaterThan(area.width - 32);
+  const card = el
+    .shadowRoot!.querySelector(".first-floor-read > wt-placeholder")!
+    .getBoundingClientRect();
+  expect(banner.getBoundingClientRect().width).toBeCloseTo(card.width - 24, 0);
 });
