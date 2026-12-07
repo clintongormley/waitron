@@ -1,7 +1,7 @@
 import { columnsFromOverrides } from "./include-folder.js";
 import { storedMenuParts } from "../test/menu-parts.js";
 import { beforeEach, describe, expect, it } from "vitest";
-import { eq } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
 import {
   CORE_MIGRATIONS,
   extraLists,
@@ -17,12 +17,16 @@ import {
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { seedTaxpayer, seedVenueSettings } from "@waitron/db/testing/seed.js";
 import type { ContentLanguages } from "@waitron/shared";
+import type { ContentTranslationContribution } from "@waitron/module";
 import {
   listContentTranslationGaps,
   readContentLanguages,
   writeContentLanguages,
 } from "./content-languages.js";
-import { listTranslationGapReport } from "./content-translation-report.js";
+import {
+  listTranslationGapCounts,
+  listTranslationGapReport,
+} from "./content-translation-report.js";
 import { createMenu, createProduct, deactivateMenu, deactivateProduct } from "./operations.js";
 import { setIncludeFolder } from "./include-folder.js";
 import { addMember, createSectionIn } from "./sections.js";
@@ -589,5 +593,64 @@ describe("the missing-translations report", () => {
         expect(await readContentLanguages(tx, "es")).toEqual(CATALAN_DEFAULT);
       });
     });
+  });
+});
+
+describe("another module's contributed names", () => {
+  function images(seen: string[]): ContentTranslationContribution {
+    return {
+      kind: "image",
+      permission: "menu.manage",
+      href: "/images",
+      candidates(mainLanguage) {
+        seen.push(mainLanguage);
+        return sql`select 'image-terrace' as id, 'Terrace photo' as name,
+            '{"es":"CLIENT-ES Terraza","ca":"CLIENT-CA Terrassa"}' as names
+          union all select 'image-bar', 'Bar photo', null`;
+      },
+      writeNames: async () => {},
+    };
+  }
+
+  it("lists a contributed image missing a language, named by its main-language name", async () => {
+    await seedTaxpayer(suite.db);
+    const seen: string[] = [];
+    await withTransaction(suite.db, async (tx) => {
+      await venue(tx);
+      const gaps = await listTranslationGapReport(tx, SPANISH_DEFAULT, [images(seen)]);
+      const imageGaps = (language: string) =>
+        gaps.find((entry) => entry.language === language)!.gaps.filter((g) => g.kind === "image");
+      expect(imageGaps("es")).toEqual([
+        { kind: "image", id: "image-bar", name: "Bar photo", reason: "absent" },
+      ]);
+      expect(imageGaps("en")).toEqual([
+        { kind: "image", id: "image-bar", name: "Bar photo", reason: "absent" },
+        { kind: "image", id: "image-terrace", name: "Terrace photo", reason: "partial" },
+      ]);
+    });
+    expect(seen).toEqual(["es"]);
+  });
+
+  it("leaves a contribution out of a count that does not ask for its kind", async () => {
+    await seedTaxpayer(suite.db);
+    const seen: string[] = [];
+    await withTransaction(suite.db, async (tx) => {
+      await venue(tx);
+      expect(
+        await listTranslationGapCounts(tx, SPANISH_DEFAULT, ["product"], [images(seen)]),
+      ).toEqual([
+        { language: "es", count: 0 },
+        { language: "ca", count: 0 },
+        { language: "en", count: 0 },
+      ]);
+      expect(
+        await listTranslationGapCounts(tx, SPANISH_DEFAULT, ["product", "image"], [images(seen)]),
+      ).toEqual([
+        { language: "es", count: 1 },
+        { language: "ca", count: 1 },
+        { language: "en", count: 2 },
+      ]);
+    });
+    expect(seen).toEqual(["es"]);
   });
 });

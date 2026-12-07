@@ -168,3 +168,57 @@ it("allows enabling a due edition without publishing another edition", async () 
   });
   expect(live?.versionId).toBe(edition.versionId);
 });
+
+const dailyMenu = { name: "Daily menu", kind: "set_menu", setPrice: "14.00" } as const;
+
+it("saves a set menu's print layout and refuses to read it as an online menu", async () => {
+  const print = { ...DEFAULT_CUSTOMER_MENU_PRINT, layout: "card" as const };
+  const { menuId, saved } = await withTransaction(fx.db, async (tx) => {
+    const menu = await createMenu(tx, dailyMenu);
+    const saved = await saveCustomerMenuSettings(tx, menu.id, {
+      online: { enabled: false, address: null, photos: "large" },
+      styleId: null,
+      print,
+    });
+    return { menuId: menu.id, saved };
+  });
+
+  expect(saved).toEqual({
+    online: { enabled: false, address: null, photos: "large" },
+    styleId: null,
+    print,
+  });
+  await expect(
+    withTransaction(fx.db, (tx) => readCustomerMenuOnlineSettings(tx, menuId)),
+  ).rejects.toMatchObject({ code: "set_menu.wrong_place", params: { menuId } });
+});
+
+it.each([
+  ["going online", { enabled: true, address: null, photos: "large" }, DEFAULT_CUSTOMER_MENU_PRINT],
+  [
+    "an address",
+    { enabled: false, address: "daily", photos: "large" },
+    DEFAULT_CUSTOMER_MENU_PRINT,
+  ],
+  ["no print choices", { enabled: false, address: null, photos: "large" }, undefined],
+] as const)("refuses a set menu %s", async (_, online, print) => {
+  await expect(
+    withTransaction(fx.db, async (tx) => {
+      const menu = await createMenu(tx, dailyMenu);
+      await saveCustomerMenuSettings(tx, menu.id, { online, styleId: null, print: print! });
+    }),
+  ).rejects.toMatchObject({ code: "set_menu.wrong_place" });
+});
+
+it("refuses a print layout only ordinary menus offer on a set menu", async () => {
+  await expect(
+    withTransaction(fx.db, async (tx) => {
+      const menu = await createMenu(tx, dailyMenu);
+      await saveCustomerMenuSettings(tx, menu.id, {
+        online: { enabled: false, address: null, photos: "large" },
+        styleId: null,
+        print: { ...DEFAULT_CUSTOMER_MENU_PRINT, layout: "price-list" as const },
+      });
+    }),
+  ).rejects.toMatchObject({ code: "management.request_invalid", params: { field: "print" } });
+});

@@ -1,5 +1,5 @@
 import { customerMenuStyles, menus, withTransaction } from "@waitron/db";
-import { seedVenue } from "@waitron/db/testing/seed.js";
+import { seedPhotoMetadata, seedVenue } from "@waitron/db/testing/seed.js";
 import { eq, inArray } from "drizzle-orm";
 import { expect, it } from "vitest";
 import { useMenuDb } from "../test/fixtures.js";
@@ -104,4 +104,53 @@ it("keeps styles in use and clears archived references when deleting an unused s
   expect(remaining.map(({ id }) => id)).toEqual([base]);
   const [archived] = await fx.db.select().from(menus).where(eq(menus.id, dinner.id));
   expect(archived?.customerMenuStyleId).toBeNull();
+});
+
+it("renames a style, refusing a blank name or one another style holds in any case", async () => {
+  const { lunch, base, terrace } = await fixture();
+  const rename = (name: string) =>
+    withTransaction(fx.db, (tx) =>
+      styles.manageCustomerMenuStyle(tx, lunch.id, terrace, { action: "rename", name }),
+    );
+  await expect(rename("   ")).rejects.toMatchObject({
+    code: "management.request_invalid",
+    params: { field: "name" },
+  });
+  await expect(rename(" DEFAULT ")).rejects.toMatchObject({
+    code: "customer_menu.style_name_taken",
+    params: { field: "name" },
+  });
+  const renamed = await rename("  Garden  ");
+  expect(renamed.map(({ id, name }) => ({ id, name }))).toEqual([
+    { id: base, name: "Default" },
+    { id: terrace, name: "Garden" },
+  ]);
+  const [stored] = await fx.db
+    .select({ nameKey: customerMenuStyles.nameKey })
+    .from(customerMenuStyles)
+    .where(eq(customerMenuStyles.id, terrace));
+  expect(stored?.nameKey).toBe("garden");
+});
+
+it("takes a logo from the image library and refuses one that is not there", async () => {
+  const { lunch, terrace } = await fixture();
+  const libraryLogo = `${"f".repeat(64)}.png`;
+  await seedPhotoMetadata(fx.db, { filename: libraryLogo, names: {} });
+  const saved = await withTransaction(fx.db, (tx) =>
+    styles.writeCustomerMenuStyle(tx, lunch.id, terrace, { logoImage: libraryLogo }),
+  );
+  expect(saved.appearance).toEqual({ logoImage: libraryLogo });
+  await expect(
+    withTransaction(fx.db, (tx) =>
+      styles.writeCustomerMenuStyle(tx, lunch.id, terrace, {
+        pageColor: "#000000",
+        logoImage: `${"e".repeat(64)}.png`,
+      }),
+    ),
+  ).rejects.toMatchObject({ code: "management.request_invalid", params: { field: "logoImage" } });
+  const [stored] = await fx.db
+    .select({ appearance: customerMenuStyles.appearance, logoImage: customerMenuStyles.logoImage })
+    .from(customerMenuStyles)
+    .where(eq(customerMenuStyles.id, terrace));
+  expect(stored).toEqual({ appearance: {}, logoImage: libraryLogo });
 });
