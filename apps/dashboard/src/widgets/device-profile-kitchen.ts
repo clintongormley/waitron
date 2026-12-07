@@ -184,9 +184,7 @@ export function renderDeviceProfileKitchenScreens({
   lists,
   onKind,
 }: KitchenScreensProps): TemplateResult {
-  return html`<p class="hint" data-test="kitchen-screens-hint">
-      ${t("device_profiles.kitchen_screens_hint")}
-    </p>
+  return html`<p class="hint" data-test="kitchen-lead">${t("device_profiles.kitchen_lead")}</p>
     <wt-combobox
       class="field"
       data-test="profile-kitchen-screens"

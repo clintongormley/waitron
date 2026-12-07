@@ -2771,21 +2771,18 @@ describe("device-profiles-screen where a profile serves and who signs in (W97)",
     expect(extras(api)).toEqual({ startingScreen: null });
   });
 
-  it("says every device inherits its profile's chosen screen", async () => {
-    const grill: Station = {
-      id: "s1",
-      name: "Grill",
-      isDefault: false,
-      active: true,
-      showsRestOfOrder: false,
-      warmAfterMinutes: 5,
-      overdueAfterMinutes: 10,
-      forgottenAfterMinutes: 15,
-    };
-    const { el } = await openEdit(profiles[1]!, {
-      listStations: vi.fn().mockResolvedValue([grill]),
-    });
-    expect(text(el, "kitchen-screens-hint")).toBe(t("device_profiles.kitchen_screens_hint"));
+  it("explains that anyone at a kitchen screen can use it without signing in", async () => {
+    const previous = currentLocale();
+    onTestFinished(() => setLocale(previous));
+    setLocale("en-GB");
+    const { el } = await openEdit(profiles[1]!);
+    await selectProfileTab(el, "kitchen");
+    expect(text(el, "kitchen-lead")).toBe(
+      "Nobody signs in on a kitchen screen. Anyone in front of it can use what it shows.",
+    );
+    expect(
+      el.shadowRoot!.querySelector("wt-tabs")?.items.find(({ key }) => key === "kitchen")?.label,
+    ).toBe("Kitchen screen");
   });
 
   it.each([
