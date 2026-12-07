@@ -67,7 +67,8 @@ para abrir sus detalles. Para abrir otra impresora en una pestaña aparte, haz C
 El estado indica cuándo imprimió por última vez y el fallo comunicado. Si hay trabajos
 en espera, elige **Ver los trabajos** para abrir la **Cola de impresión** de esa impresora.
 En **Imprime**, busca el tipo de documento. Abre el enlace de un perfil, departamento o
-estación para consultar su asignación.
+estación para consultar su asignación. En **Conexión**, consulta **Conectada por** para ver la
+dirección o el identificador guardado de la impresora de recibos.
 
 Si no hay conexión con una impresora de red, comprueba que esté encendida y que el cable de red
 esté conectado. Si es USB o Bluetooth, comprueba la conexión con su agente de impresión.

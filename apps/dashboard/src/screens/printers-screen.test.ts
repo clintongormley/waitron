@@ -37,7 +37,8 @@ import { codeMessage } from "../i18n/codes.js";
 import { en, es, type StringKey } from "../i18n/strings.js";
 import { currentLocale, fill, setLocale, t } from "../i18n/t.js";
 import { guideHref } from "../help-guide.js";
-import { jobStatusName, transportName } from "../i18n/domain.js";
+import { jobStatusName } from "../i18n/domain.js";
+import { formatRecentMinute } from "../date-utils.js";
 import type { DashboardApi } from "../api/client.js";
 import type {
   BluetoothFailureReason,
@@ -2305,12 +2306,12 @@ describe("printers-screen", () => {
     expect(text(el, "[data-test=printer-agent-p2]")).toBe("—");
     printerRowLink(el, "p1").click();
     await flush(el);
-    expect(text(el, "[data-test=printer-transport-p1]")).toBe("Red");
+    expect(text(el, "[data-test=printer-transport-p1]")).toBe("Red · 10.0.0.9");
     expect(text(el, "[data-test=printer-detail-connected-through]")).toBe("—");
     await closeDetails(el);
     printerRowLink(el, "p2").click();
     await flush(el);
-    expect(text(el, "[data-test=printer-transport-p2]")).toBe(transportName("cloud_poll", "es-ES"));
+    expect(text(el, "[data-test=printer-transport-p2]")).toBe("Sondeo en la nube · poll-1");
     expect(text(el, "[data-test=printer-detail-connected-through]")).toBe("Directa (sin agente)");
     await closeDetails(el);
     printerRowLink(el, "p3").click();
@@ -5541,7 +5542,7 @@ it("shows each detail once, with the status summary above Prints, Connection and
     "Conectada por",
     t("printers.list_reached_through"),
   ]);
-  expect(connection.textContent).not.toContain("10.0.0.9");
+  expect(connection.textContent).toContain("Red · 10.0.0.9");
   expect(modal.textContent).not.toContain(t("printers.status_active"));
   const value = connection.querySelector("dd")!;
   const label = value.previousElementSibling as HTMLElement;
@@ -5749,7 +5750,26 @@ it.each(["en", "es-ES"] as const)(
   },
 );
 
-it("names the last successful agent for network printing and keeps the address in Edit", async () => {
+it.each([
+  ["usb", "SN-2", "USB · SN-2"],
+  ["bluetooth", "11:22:33:44:55:66", "Bluetooth · 11:22:33:44:55:66"],
+  ["bluetooth", null, "Bluetooth"],
+] as const)(
+  "shows the saved %s identifier %s without a discovery report",
+  async (transport, localKey, label) => {
+    history.replaceState(null, "", "/printers/view/printers/printer/p3");
+    const { el } = await mountWidget<PrintersScreen>("dashboard-printers-screen", {
+      api: stubApi({
+        listPrinters: vi.fn().mockResolvedValue([{ ...printers[2], transport, localKey }]),
+        listDiscoveredPrinters: vi.fn().mockResolvedValue([]),
+      }),
+    });
+    await flush(el);
+    expect(text(el, "[data-test=printer-transport-p3]")).toBe(label);
+  },
+);
+
+it("shows the network address with the last successful agent and keeps the port in Edit", async () => {
   history.replaceState(null, "", "/printers/view/printers/printer/p1");
   const { el } = await mountWidget<PrintersScreen>("dashboard-printers-screen", {
     api: stubApi({
@@ -5761,9 +5781,9 @@ it("names the last successful agent for network printing and keeps the address i
     }),
   });
   await flush(el);
-  expect(text(el, "[data-test=printer-transport-p1]")).toBe("Red");
+  expect(text(el, "[data-test=printer-transport-p1]")).toBe("Red · 10.0.0.9");
   expect(text(el, "[data-test=printer-detail-connected-through]")).toBe("Kitchen agent");
-  expect(text(el, "[data-test=printer-section-connection]")).not.toContain("10.0.0.9");
+  expect(text(el, "[data-test=printer-section-connection]")).not.toContain(":9100");
   openDetailsEdit(el);
   await flush(el);
   expect(q(el, '[name="printer-detail-host"]')).toHaveProperty("value", "10.0.0.9");
@@ -6574,7 +6594,7 @@ it("reopens printer status from its URL and reflects a saved drawer choice", asy
   });
   const { el } = await mountWidget<PrintersScreen>("dashboard-printers-screen", { api });
   await flush(el);
-  expect(text(el, "[data-test=printer-drawer]")).toBe(t("printers.no"));
+  expect(text(el, "[data-test=printer-drawer]")).toBe("Ninguno");
   q(el, "[data-test=calibrate-printer-details]")!.click();
   await flush(el);
   q(el, "[data-test=calibration-next]")!.click();
@@ -8475,7 +8495,7 @@ describe("printers-screen tabs, tables and refresh edges", () => {
 
     printerRowLink(el, "p1").click();
     await flush(el);
-    expect(text(el, "[data-test=printer-section-connection]")).not.toContain("10.0.0.9");
+    expect(text(el, "[data-test=printer-transport-p1]")).toBe("Red · 10.0.0.9");
     openDetailsEdit(el);
     await flush(el);
     expect(q(el, '[name="printer-detail-host"]')).toHaveProperty("value", "10.0.0.9");

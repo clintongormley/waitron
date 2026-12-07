@@ -336,8 +336,7 @@ describe("dashboard-alerts-bell", () => {
     });
     const item = qa(el, "li")[0]!.textContent!;
     // Real wording from its params, not the generic fallback or the raw code.
-    expect(item).toContain("print job(s) are stuck at");
-    expect(item).toContain("Counter");
+    expect(item).toContain("2 print jobs are stuck at “Counter”.");
     expect(item).not.toContain("Something needs attention");
     expect(item).not.toContain("printer.jobs_waiting");
     // Without the screen's permission there is no way to reach it.

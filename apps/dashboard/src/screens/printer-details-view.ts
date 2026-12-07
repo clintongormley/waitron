@@ -282,13 +282,13 @@ function renderReceiptDetails(
   details: PrinterDetails,
 ): TemplateResult {
   const yesNo = (value: boolean) => t(value ? "printers.yes" : "printers.no");
+  const network = p.transport === "network_tcp";
+  const transport = network ? t("printers.connection_network_short") : transportName(p.transport);
+  const identifier = network ? p.host : p.transport === "cloud_poll" ? p.pollId : p.localKey;
   const connection: SettingsRow[] = [
     {
       label: t("printers.connected_by"),
-      value:
-        p.transport === "network_tcp"
-          ? t("printers.connection_network_short")
-          : transportName(p.transport),
+      value: identifier ? `${transport} · ${identifier}` : transport,
       dataTest: `printer-transport-${p.id}`,
     },
     {
