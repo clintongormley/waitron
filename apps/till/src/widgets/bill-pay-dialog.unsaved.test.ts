@@ -587,8 +587,12 @@ it("browser Back from Cash under an open confirmation goes back to the confirmat
   expect([left, app.edits]).toEqual([0, 1]);
 });
 
-it("counts the tip the guest leaves on their bill as unsaved", async () => {
-  const { form } = await mount({ handheld: true, quiet: true });
+it.each([
+  ["on a phone", true],
+  ["on a till that takes cash", false],
+])("counts the tip the guest leaves on their bill as unsaved %s", async (_name, handheld) => {
+  const { form } = await mount({ handheld, quiet: true });
+  form.takesManualCard = true;
   const guestBill: GuestBillView = {
     venueName: "Casa Delgado",
     table: "4",

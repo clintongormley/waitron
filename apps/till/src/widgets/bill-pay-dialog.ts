@@ -414,6 +414,7 @@ export class TillBillPayDialog extends LitElement {
       this.#keyed(value.method),
       this.sumUpConnected,
       this.cardReader === "simulator",
+      this.quiet && this.#tipsOnCard,
     );
   }
 

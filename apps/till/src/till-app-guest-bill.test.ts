@@ -8,6 +8,7 @@ import {
   bill120,
   billOf,
   closeBillPay,
+  discardUnsavedLeave,
   deviceSheetOpen,
   dialog,
   emit,
@@ -830,15 +831,28 @@ describe("the guest's tip, charged once with the card", () => {
       expect(location.pathname).toBe(tablePath);
     });
 
-    it("leaves no step behind after Done", async () => {
+    it("on a till, leaves no step behind after Done, and asks before Back drops the guest's tip", async () => {
       const { el, tablePath, payPath } = await phonePay(false);
       await tap(el, "[data-guest-leave-tip]");
       await tap(el, '[data-guest-tip="10"]');
       await tap(el, "[data-guest-tip-done]");
       await vi.waitFor(() => expect(quietPay(el)).not.toBeNull());
+      await expect.poll(() => text(inDialog(el, "[data-quiet-pay-amount]"))).toBe(money("132.00"));
       expect(location.pathname).toBe(payPath);
+      const question = () => el.shadowRoot!.querySelector("wt-unsaved-changes");
 
       history.back();
+      await expect.poll(() => question()?.open).toBe(true);
+      await question()!.updateComplete;
+      question()!.shadowRoot!.querySelector<HTMLElement>("[data-choice=keep]")!.click();
+      await flush(el);
+      await expect.poll(() => question()?.open).toBe(false);
+      await expect.poll(() => location.pathname).toBe(payPath);
+      expect(dialog(el)).not.toBeNull();
+      expect(text(inDialog(el, "[data-quiet-pay-amount]"))).toBe(money("132.00"));
+
+      history.back();
+      await discardUnsavedLeave(el);
       await expect.poll(() => dialog(el)).toBeNull();
       expect(location.pathname).toBe(tablePath);
     });
