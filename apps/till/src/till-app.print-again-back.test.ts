@@ -209,3 +209,29 @@ it("Forward after Back reopens Print again's sheet opened again after Escape clo
   await expect.poll(() => sheetOpen(el)).toBe(true);
   expect(location.pathname).toBe(sheetPath);
 });
+
+it.each([
+  ["closed", false],
+  ["open", true],
+])(
+  "signing out on a found receipt with Print again's sheet %s leaves the next person's Back off Find a bill",
+  async (_, withSheet) => {
+    const { el } = await foundReceipt();
+    if (withSheet) await openSheet(el);
+    const left = new Promise((resolve) =>
+      window.addEventListener("popstate", resolve, { once: true }),
+    );
+    emit(shell(el)!, "logout");
+    await left;
+    await expect.poll(() => lock(el)).not.toBeNull();
+    await expect.poll(() => location.pathname).toBe("/pos/tabs/counter");
+    emit(lock(el)!, "logged-in", { personId: "p2", displayName: "Bea", permissions: [] });
+    await expect.poll(() => shell(el)).not.toBeNull();
+    expect(ticket(el)).toBeNull();
+
+    await back(el);
+    expect(location.pathname).toBe("/pos/tabs/counter");
+    expect(el.shadowRoot!.querySelector("till-find-bill-screen")).toBeNull();
+    expect(ticket(el)).toBeNull();
+  },
+);

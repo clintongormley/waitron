@@ -934,10 +934,11 @@ export class TillNavigation {
   }
 
   openFoundDocument(changes: Record<string, string> = foundDocumentChanges): void {
-    this.#writeStep(changes, false, undefined, true);
+    const document = this.#step();
+    this.#writeStep(changes, false, document?.foundDocument && document.parent, true);
   }
   backFromFoundDocument(): boolean {
-    return this.#step()?.foundDocument === true && this.back();
+    return (this.#step()?.foundDocument ?? this.#step()?.opening !== undefined) && this.back(true);
   }
 
   retireFoundDocument(signingOut = false): boolean {
