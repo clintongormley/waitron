@@ -527,18 +527,27 @@ test.each(["en-GB", "es-ES"])(
   },
 );
 
-test.each(["5", "10"])(
-  "a fixed percent sign sits next to %s and clicking it focuses the amount",
-  async (value) => {
+test.each([
+  { field: "a labelled field", value: "5", locale: "en-GB", attributes: "" },
+  { field: "an externally labelled field", value: "21", locale: "es-ES", attributes: "hide-label" },
+  {
+    field: "a field with help below",
+    value: "10",
+    locale: "en-GB",
+    attributes: 'help-text="Optional"',
+  },
+])(
+  "a fixed percent sign sits beside the amount in $field and clicking it focuses the amount",
+  async ({ value, locale, attributes }) => {
     const { el, input } = await mountPrice(
-      `<wt-price-input label="Maximum discount" value="${value}" unit="%" fixed-unit></wt-price-input>`,
+      `<wt-price-input label="Percentage" value="${value}" decimal-locale="${locale}" unit="%" fixed-unit ${attributes}></wt-price-input>`,
     );
     const unit = el.shadowRoot!.querySelector("span.unit")!;
     const drawn = document.createRange();
     drawn.selectNodeContents(unit);
     const gap = drawn.getBoundingClientRect().left - typedTextBox(input).right;
-    expect(gap).toBeGreaterThanOrEqual(0);
-    expect(gap).toBeLessThanOrEqual(8);
+    expect(gap).toBeGreaterThanOrEqual(-0.5);
+    expect(gap).toBeLessThanOrEqual(1);
     await userEvent.click(page.elementLocator(unit));
     expect(el.shadowRoot!.activeElement).toBe(input);
   },

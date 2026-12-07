@@ -169,20 +169,24 @@ export class WtPriceInput extends WtInput {
         width: var(--wt-tap-min);
       }
 
-      /* Compact cells keep the same amount width across rows, including when the unit wraps. */
+      /* Compact cells keep a fixed amount width for other units, which may wrap. */
       @supports (field-sizing: content) {
-        .fixed[data-label="float"]:not([data-compact]) .amount-box {
+        :is(.fixed[data-label="float"]:not([data-compact]), .percent:not([data-empty]))
+          .amount-box {
           --amount-end-inset: 0px;
         }
 
-        .fixed[data-label="float"]:not([data-compact]) .field-control {
+        :is(.fixed[data-label="float"]:not([data-compact]), .percent:not([data-empty]))
+          .field-control {
           field-sizing: content;
           width: auto;
           min-width: 0;
           max-width: var(--amount-width);
         }
 
-        .row:has(~ .help-text) .fixed[data-label="float"]:not([data-compact]) .field-control {
+        .row:has(~ .help-text)
+          .fixed[data-label="float"]:not([data-compact], .percent:not([data-empty]))
+          .field-control {
           min-width: var(--wt-tap-min);
         }
 
@@ -197,8 +201,40 @@ export class WtPriceInput extends WtInput {
           padding-inline-start: var(--wt-space-2);
         }
 
-        .percent[data-label="float"]:not([data-compact]):has(.field-control:not(:placeholder-shown))
-          span.unit {
+        .fixed.percent:not([data-empty]) span.unit {
+          padding-inline-start: 0;
+        }
+      }
+
+      .percent-width {
+        display: none;
+      }
+
+      /* Without field-sizing, the value sets the grid width and the editable input fills it. */
+      @supports not (field-sizing: content) {
+        .amount-box:has(.percent-width) {
+          display: grid;
+          max-inline-size: var(--wt-price-field-width);
+        }
+
+        .percent-width {
+          display: block;
+          grid-area: 1 / 1;
+          visibility: hidden;
+          overflow: hidden;
+          text-wrap: nowrap;
+          padding-inline-start: var(--wt-space-3);
+          font-size: var(--wt-text-control-font-size);
+        }
+
+        .amount-box:has(.percent-width) .field-control {
+          grid-area: 1 / 1;
+          width: 0;
+          min-width: 100%;
+          padding-inline-end: 0;
+        }
+
+        .percent:has(.percent-width) span.unit {
           padding-inline-start: 0;
         }
       }
@@ -266,7 +302,7 @@ export class WtPriceInput extends WtInput {
         font-size: var(--wt-text-control-font-size);
       }
 
-      :host([overriding]) .currency-position-text {
+      :host([overriding]) :is(.currency-position-text, .percent-width) {
         font-weight: var(--wt-font-weight-bold);
       }
 
@@ -546,9 +582,16 @@ export class WtPriceInput extends WtInput {
       ? html`<span id=${this.currencyId} class="currency" part="currency">${currency.symbol}</span>`
       : nothing;
     const moveSign = currency && (currency.side === "before") === this.alignAmountEnd;
+    const percentWidth = this.showsPercent && !currency && !this.alignAmountEnd && this.value;
     return html`
       ${fixed ? label : nothing}<span class="amount-box ${currency?.side ?? ""}"
         >${fixed ? nothing : label}${input}${
+          percentWidth
+            ? html`<span class="percent-width" aria-hidden="true"
+                >${this.formatInputValue(this.value)}</span
+              >`
+            : nothing
+        }${
           moveSign
             ? html`<span class="currency-position"
                 ><span class="currency-position-text" aria-hidden="true"

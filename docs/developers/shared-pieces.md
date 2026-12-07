@@ -31,7 +31,7 @@ see [Primitives](design-system.md#primitives).
 - `wt-input` takes a single line of text. See **Weight (kg)** and **Password** in **Ticket**.
 - `wt-date-range-filter` lets you pick a named date range or show its From and To fields. Set `preset-field` to show the presets as a field in a Filters panel. See **Dates** below **Kitchen**.
 - `wt-textarea` takes several lines of text. See **Description** and **Kitchen note** below **Kitchen**.
-- `wt-price-input` takes money or a decimal with a fixed unit. Set `fixed-unit`, `unit="%"` and the decimal locale for a percentage. Once you leave the field it uses the shared percentage format and keeps the entered value for submission. See **Price (comma decimal)**, **Price by weight** and **VAT rate**.
+- `wt-price-input` takes money or a decimal with a fixed unit. Set `fixed-unit`, `unit="%"` and the decimal locale for a percentage. The sign follows the entered number. Once you leave the field it uses the shared percentage format and keeps the entered value for submission. See **Price (comma decimal)**, **Price by weight** and **VAT rate**.
 - `amountEntry` pairs the till’s amount field with its keypad and keeps the device keyboard shut; a screen using it adds `typedAmountEntryStyles` to its styles. Guard: "leaves no screen drawing a typed amount without its styles" in `till-amount-entry.test.ts`, weaker than its name: it reads each file's text for the name, not its styles list. [Source](../../apps/till/src/widgets/till-amount-entry.ts)
 - `wt-number-stepper` takes a whole number with step buttons, optional bounds and a trailing unit. See **Minimum**, **Maximum**, **Quantity** and **Late after**.
 - `wt-stepper` adjusts a quantity in place. See **Burger** and **Guests** below the number fields.
