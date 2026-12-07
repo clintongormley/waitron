@@ -99,6 +99,7 @@ it.each(["light", "dark"] as const)(
     style.textContent = firstReadNoticeStyles.cssText;
     host.append(style);
     const shape = view.querySelector("wt-placeholder")!;
+    expect(getComputedStyle(shape.parentElement!)).toMatchObject({ gap: "12px", padding: "16px" });
     host.style.setProperty("--wt-color-surface-sunken", "var(--wt-color-bg)");
     const reference = host.appendChild(document.createElement("div"));
     reference.style.backgroundColor = "var(--wt-color-border)";
@@ -109,3 +110,15 @@ it.each(["light", "dark"] as const)(
     expect(shape.getAttribute("aria-hidden")).toBe("true");
   },
 );
+
+it("covers the first framed loading shape with the waiting notice", async () => {
+  const view = await mountThemed('<div class="first-content-read"></div>', "light");
+  render([listReadShapes(), firstReadNotice("waiting", copy)], view);
+  const style = document.createElement("style");
+  style.textContent = firstReadNoticeStyles.cssText;
+  host.append(style);
+  const shape = view.querySelector("wt-placeholder")!.getBoundingClientRect();
+  const notice = view.querySelector('[data-stage="waiting"]')!.getBoundingClientRect();
+  expect(notice.top).toBeLessThanOrEqual(shape.top);
+  expect(notice.bottom).toBeGreaterThanOrEqual(shape.bottom);
+});

@@ -2,18 +2,6 @@ import { css, html, nothing } from "lit";
 import { t } from "../i18n/t.js";
 
 export const productsAddActionStyles = css`
-  .header {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    justify-content: space-between;
-    gap: var(--wt-space-3);
-    margin-bottom: var(--wt-space-4);
-  }
-  .header h1 {
-    margin: 0;
-    color: var(--wt-color-text);
-  }
   .add-action {
     display: inline-grid;
     justify-items: center;

@@ -19,8 +19,8 @@ export const firstReadNoticeStyles = css`
 
   .read-list-shapes {
     display: grid;
-    gap: var(--wt-space-2);
-    padding: var(--wt-space-3);
+    gap: var(--wt-space-3);
+    padding: var(--wt-space-4);
     border: 1px solid var(--wt-color-border);
     border-radius: var(--wt-radius-lg);
     background: var(--wt-color-surface);
@@ -41,6 +41,11 @@ export const firstReadNoticeStyles = css`
     inset-block-start: var(--wt-space-3);
     inset-inline: 0;
     z-index: 1;
+  }
+
+  .read-list-shapes + .first-read-notice[data-stage="waiting"]:not(.inline) {
+    inset-block-start: calc(var(--wt-space-4) + 1px);
+    min-block-size: var(--wt-tap-min);
   }
 
   .first-read-notice.inline {

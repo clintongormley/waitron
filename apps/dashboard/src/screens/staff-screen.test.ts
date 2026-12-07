@@ -183,7 +183,7 @@ function typeInto(dialog: HTMLElement, testId: string, value: string): void {
 /** Opens the add form if needed, fills it and presses its Save button (data-test=confirm), so create-person carries what the form holds. */
 async function createThroughForm(el: StaffScreen, email = "cy@x.com"): Promise<void> {
   if (!form(el).open) {
-    el.shadowRoot!.querySelector<HTMLElement>(".header [data-test=add]")!.click();
+    el.shadowRoot!.querySelector<HTMLElement>(".heading [data-test=add]")!.click();
     await el.updateComplete;
   }
   const add = form(el);
@@ -567,7 +567,7 @@ describe("staff-screen", () => {
     await vi.waitFor(() => expect(button.isConnected).toBe(false));
     await afterDialogCloses(el);
     expect(el.shadowRoot!.activeElement).toBe(
-      el.shadowRoot!.querySelector(".header [data-test=add]"),
+      el.shadowRoot!.querySelector(".heading [data-test=add]"),
     );
   });
 

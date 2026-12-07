@@ -39,12 +39,15 @@ import {
   restartSharedLanguagesRead,
 } from "./products-list-load-feedback.js";
 
+import { titleRowStyles } from "../widgets/title-row.js";
+
 @customElement("dashboard-products-screen")
 export class ProductsScreen extends LitElement {
   static override styles = [
     baseStyles,
     deleteExtraListWarningStyles,
     pageTitleStyles,
+    titleRowStyles,
     productsAddActionStyles,
     css`
       :host {
@@ -527,7 +530,7 @@ export class ProductsScreen extends LitElement {
 
   readonly #addFromHeading = (): void => {
     this.#restoreAddFocus = () =>
-      this.renderRoot.querySelector<HTMLElement>('.header [data-test="add-product"]')?.focus();
+      this.renderRoot.querySelector<HTMLElement>('.heading [data-test="add-product"]')?.focus();
     this.#addProduct(null);
   };
 
@@ -557,7 +560,7 @@ export class ProductsScreen extends LitElement {
     const error = this.productsLoaded || !this.#readErrorShown ? this.errorKey : null;
     const errorText = error ? productSaveRefusalText(error, this.refusalParams) : "";
     return html`
-      <div class="header">
+      <div class="heading">
         <h1 tabindex="-1">${t("nav.products")}</h1>
         ${productsAddAction(readyToAdd, hasLanguages, hasUnits, this.#addFromHeading)}
       </div>

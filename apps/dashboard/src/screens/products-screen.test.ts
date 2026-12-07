@@ -1096,7 +1096,7 @@ describe("menu-screen", () => {
     await userEvent.click(deleteConfirm(el));
     await vi.waitFor(() => expect(api.updateProductEditor).toHaveBeenCalledOnce());
     await vi.waitFor(() => expect(row()).toBeNull());
-    const add = el.shadowRoot!.querySelector('.header [data-test="add-product"]')!;
+    const add = el.shadowRoot!.querySelector('.heading [data-test="add-product"]')!;
     await vi.waitFor(() => expect(add.matches(":focus-within")).toBe(true));
   });
 
@@ -1423,7 +1423,7 @@ describe("menu-screen", () => {
       const { el } = await mountWidget<ProductsScreen>("dashboard-products-screen", { api });
       await flush(el);
       const heading = el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-button"]>(
-        '.header [data-test="add-product"]',
+        '.heading [data-test="add-product"]',
       )!;
       const opener =
         from === "heading"
@@ -1476,7 +1476,7 @@ describe("menu-screen", () => {
       const { el } = await mountWidget<ProductsScreen>("dashboard-products-screen", { api });
       await flush(el);
       const button = el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-button"]>(
-        '.header [data-test="add-product"]',
+        '.heading [data-test="add-product"]',
       )!;
       expect(button?.disabled).toBe(true);
       expect(button.parentElement?.textContent).toMatch(reason);
@@ -3706,7 +3706,7 @@ describe("menu-screen", () => {
     });
     await flush(el);
     if (category === null) {
-      el.shadowRoot!.querySelector<HTMLElement>(".header [data-test=add-product]")!.click();
+      el.shadowRoot!.querySelector<HTMLElement>(".heading [data-test=add-product]")!.click();
     } else {
       emit(list(el), "add-product", { categoryId: category });
     }

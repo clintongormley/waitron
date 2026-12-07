@@ -2978,6 +2978,37 @@ it("reopens menu details with customer names, image and colour and retains them 
   );
 });
 
+it.each(["reply", "disconnect"] as const)("shows list shapes until %s", async (end) => {
+  const pending = deferred<MenuSummary[]>();
+  history.replaceState(null, "", "/menus");
+  vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+  onTestFinished(() => {
+    vi.useRealTimers();
+  });
+  const { el } = await mountWidget<MenusScreen>("dashboard-menus-screen", {
+    api: api({ listMenus: vi.fn().mockReturnValue(pending.promise) }),
+  });
+  const shapes = '[aria-hidden="true"] > wt-placeholder';
+  await vi.advanceTimersByTimeAsync(1_000);
+  expect(q(el, shapes)).not.toBeNull();
+  if (end === "disconnect") {
+    el.remove();
+    const update = vi.spyOn(el, "requestUpdate");
+    onTestFinished(() => {
+      update.mockRestore();
+    });
+    await vi.advanceTimersByTimeAsync(10_000);
+    expect(update).not.toHaveBeenCalledWith();
+    expect(q(el, '[data-stage="waiting"]')).toBeNull();
+  }
+  pending.resolve(menus);
+  vi.useRealTimers();
+  if (end === "reply") {
+    await vi.waitFor(() => expect(table(el)).not.toBeNull());
+    expect(q(el, shapes)).toBeNull();
+  }
+});
+
 it("says the menus could not be loaded, and tries again", async () => {
   const client = api({
     listMenus: vi.fn().mockRejectedValueOnce(new Error("down")).mockResolvedValue(menus),
