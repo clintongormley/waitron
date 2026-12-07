@@ -190,6 +190,7 @@ export const GUEST_BILL_LABEL_KEYS = [
   "tipOnBill",
   "tipDone",
   "tipBack",
+  "failed",
 ] as const;
 
 export type GuestBillLabels = Readonly<Record<(typeof GUEST_BILL_LABEL_KEYS)[number], string>>;

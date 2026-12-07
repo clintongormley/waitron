@@ -471,6 +471,14 @@ describe("receipt labels", () => {
     });
   });
 
+  it("words a failed read of the guest's bill as the till, the dashboard and Setup word it", () => {
+    const failed = (locale: string) => SPAIN.guestBillLabels?.[locale]?.failed;
+    expect(failed("en-GB")).toBe("Request unsuccessful, please try again.");
+    expect(failed("es-ES")).toBe("No se pudo completar la solicitud. Inténtalo de nuevo.");
+    expect(failed("ca-ES")).toBe("No s’ha pogut completar la sol·licitud. Torna-ho a provar.");
+    expect(failed("ca-ES-valencia")).toBe(failed("ca-ES"));
+  });
+
   it.each([...SPAIN.invoiceLocales, "en-GB"])(
     "gives %s every guest's bill word as non-empty text, the table line naming its table",
     (locale) => {

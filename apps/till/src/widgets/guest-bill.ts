@@ -214,7 +214,8 @@ export class TillGuestBill extends LitElement {
             </div>
             ${row.discounts.map((discount) => this.#discount(discount, language))}`,
       )}
-      ${view.billDiscounts.map((discount) => this.#discount(discount, language))} ${this.#failed()}
+      ${view.billDiscounts.map((discount) => this.#discount(discount, language))}
+      ${this.#failed(language)}
       <div class="total" data-guest-total ?hidden=${view.failed}>
         <span>${labels.total}</span>
         ${
@@ -226,9 +227,11 @@ export class TillGuestBill extends LitElement {
     </div>`;
   }
 
-  #failed() {
+  #failed(language: string) {
     return this.view.failed
-      ? html`<p class="failed" role="alert" data-guest-failed>${t("table.error")}</p>`
+      ? html`<p class="failed" role="alert" lang=${language} data-guest-failed>
+          ${guestBillLabelsFor(language).failed}
+        </p>`
       : nothing;
   }
 
@@ -288,7 +291,7 @@ export class TillGuestBill extends LitElement {
       </header>
       ${
         tipStep
-          ? html`${this.#failed()}${guestTipChoices(view.total, this.tip, language, (percent) => (this.tip = percent))}`
+          ? html`${this.#failed(language)}${guestTipChoices(view.total, this.tip, language, (percent) => (this.tip = percent))}`
           : this.#bill(language)
       }
       <wt-foot-button-bar slot="footer" lang=${language}>${this.#foot(labels)}</wt-foot-button-bar>

@@ -12,6 +12,7 @@ const CATALAN = {
   tipOnBill: "Sobre un compte de {amount}.",
   tipDone: "Fet · tornar-ho al cambrer",
   tipBack: "Tornar al compte",
+  failed: "No s’ha pogut completar la sol·licitud. Torna-ho a provar.",
 } as const satisfies GuestBillLabels;
 
 export const SPAIN_GUEST_BILL_LABELS = {
@@ -27,6 +28,7 @@ export const SPAIN_GUEST_BILL_LABELS = {
     tipOnBill: "On a bill of {amount}.",
     tipDone: "Done · hand back to your waiter",
     tipBack: "Back to the bill",
+    failed: "Request unsuccessful, please try again.",
   },
   "es-ES": {
     heading: "Aquí tiene su cuenta",
@@ -40,6 +42,7 @@ export const SPAIN_GUEST_BILL_LABELS = {
     tipOnBill: "Sobre una cuenta de {amount}.",
     tipDone: "Listo · devolver a su camarero",
     tipBack: "Volver a la cuenta",
+    failed: "No se pudo completar la solicitud. Inténtalo de nuevo.",
   },
   "ca-ES": CATALAN,
   "ca-ES-valencia": { ...CATALAN, heading: "Ací té el seu compte" },
@@ -55,6 +58,7 @@ export const SPAIN_GUEST_BILL_LABELS = {
     tipOnBill: "Sobre unha conta de {amount}.",
     tipDone: "Feito · devolver ao seu camareiro",
     tipBack: "Volver á conta",
+    failed: "Non se puido completar a solicitude. Téntao de novo.",
   },
   "eu-ES": {
     heading: "Hona hemen zure kontua",
@@ -68,5 +72,6 @@ export const SPAIN_GUEST_BILL_LABELS = {
     tipOnBill: "Kontua: {amount}.",
     tipDone: "Eginda · itzuli zure zerbitzariari",
     tipBack: "Itzuli kontura",
+    failed: "Ezin izan da osatu. Saiatu berriro.",
   },
 } as const satisfies Readonly<Record<string, GuestBillLabels>>;

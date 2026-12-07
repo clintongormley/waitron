@@ -565,6 +565,19 @@ describe("till-guest-bill's tip", () => {
     expect(text(el, "[data-guest-failed]")).toBe(t("table.error"));
   });
 
+  it("says the bill could not be read in the guest's language, not the staff's, on both steps", async () => {
+    const el = await mount(view({ failed: true }), true);
+    await pick(el, "es-ES");
+    const failed = () => root(el).querySelector("[data-guest-failed]")!;
+    const spanish = guestBillLabelsFor("es-ES").failed;
+    expect(spanish).not.toBe(t("table.error"));
+    expect(text(el, "[data-guest-failed]")).toBe(spanish);
+    expect(failed().closest("[lang]")!.getAttribute("lang")).toBe("es-ES");
+    await press(el, "[data-guest-leave-tip]");
+    expect(text(el, "[data-guest-failed]")).toBe(spanish);
+    expect(failed().closest("[lang]")!.getAttribute("lang")).toBe("es-ES");
+  });
+
   it("moves focus to the new step's heading after Leave a tip? and after Back to the bill", async () => {
     const el = await mount(view(), true);
     const focused = () => root(el).activeElement;

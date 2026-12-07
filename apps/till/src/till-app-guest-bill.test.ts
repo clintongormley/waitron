@@ -52,7 +52,7 @@ import {
   pageAt,
   resetPage,
 } from "./widgets/test-helpers.js";
-import { currentLocale, setLocale, t } from "./i18n/t.js";
+import { currentLocale, setLocale } from "./i18n/t.js";
 import type { TillApp } from "./till-app.js";
 import "./till-app.js";
 
@@ -162,7 +162,11 @@ describe("the guest's bill in the till", () => {
     const shown = guestBill(el)!;
     await shown.updateComplete;
     const part = (selector: string) => shown.shadowRoot!.querySelector<HTMLElement>(selector);
-    expect(part("[data-guest-failed]")?.textContent?.trim()).toBe(t("table.error"));
+    // The guest reads Spanish here while the staff's screen is in English.
+    expect(part("[data-guest-failed]")?.textContent?.trim()).toBe(
+      guestBillLabelsFor("es-ES").failed,
+    );
+    expect(part("[data-guest-failed]")?.closest("[lang]")?.getAttribute("lang")).toBe("es-ES");
     expect(shown.shadowRoot!.querySelectorAll("[data-guest-row]")).toHaveLength(0);
     expect(part("[data-guest-total]")!.hidden).toBe(true);
     expect(part("[data-guest-skip]")).not.toBeNull();
