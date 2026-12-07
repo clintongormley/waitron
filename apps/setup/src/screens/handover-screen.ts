@@ -1,5 +1,5 @@
 import { guidePageHref } from "@waitron/ui/src/guide-page-href.js";
-import { LitElement, css, html, nothing } from "lit";
+import { LitElement, css, html, nothing, type TemplateResult } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import type {
   ModulePromotionEntry,
@@ -16,8 +16,10 @@ import "@waitron/ui/src/components/wt-segmented-control.js";
 import "@waitron/ui/src/components/wt-spinner.js";
 import {
   cancelPasskeyAuthentication,
+  linkAddress,
   requestPasskeyAssertion,
   supportsPasskeyAutofill,
+  wrongAddressOr,
 } from "@waitron/ui/src/passkey-sign-in.js";
 import {
   autofillUsername,
@@ -26,7 +28,6 @@ import {
   pageTitleStyles,
   focusFirstInvalid,
   formMessage,
-  bottomMessage,
   submitOnEnter,
   formMessageStyles,
   TickingClock,
@@ -99,6 +100,12 @@ const SIGN_IN_REFUSAL_KEYS = new Set<StringKey>([
   "handover.emergency.throttled",
   "handover.emergency.permission",
 ]);
+/** The non-empty messages, space-separated; a linked one keeps its link. */
+function joinedMessage(...parts: (string | TemplateResult | null)[]): string | TemplateResult {
+  const kept = parts.filter((part) => part !== null && part !== "");
+  if (kept.every((part) => typeof part === "string")) return kept.join(" ");
+  return html`${kept.map((part, i) => (i === 0 ? part : html` ${part}`))}`;
+}
 /** Focus is on nothing, or on the page itself, as when the focused control was removed. */
 function focusFallen(): boolean {
   let active = document.activeElement;
@@ -111,7 +118,11 @@ type Refusal = {
 } | null;
 /** Refusals a fresh passkey answer can lift: no proof cookie, a lapsed one, or a used challenge. */
 const PROOF_REFUSALS = new Set(["password.invalid", "passkey.challenge_expired"]);
-class PasskeyNotUsed extends Error {}
+class PasskeyNotUsed extends Error {
+  constructor(readonly address?: string) {
+    super();
+  }
+}
 /**
  * The box wants a fresh passkey answer, but nobody pressed anything that may open the prompt. The
  * page says so itself, so the clock step adds no words of its own.
@@ -400,7 +411,7 @@ export class SetupHandoverScreen extends LitElement {
   /** The latest click through this element; its `eventPhase` is `NONE` once its dispatch ends. */
   #click?: Event;
   /** What a refusal that wanted a press put on screen; the clock step's next answer clears it. */
-  #passkeyAgain?: string;
+  #passkeyAgain?: string | TemplateResult;
   /** An emergency start refused for a stale clock reading was retried; a second refusal is shown. */
   #staleRetried = false;
   /** Sent until a step uses it up (see `#step`); never stored or put in the address. */
@@ -409,7 +420,7 @@ export class SetupHandoverScreen extends LitElement {
   @state() private password = "";
   @state() private code = "";
   @state() private attempted = false;
-  @state() private actionError = "";
+  @state() private actionError: string | TemplateResult = "";
   @state() private busy = false;
   /**
    * Activation waits for Try again, keeping the chosen minute: the box refused the sign-in, or the
@@ -476,8 +487,10 @@ export class SetupHandoverScreen extends LitElement {
       else void this.#autofill();
     });
     let response: unknown;
+    let challenge: { options: unknown; origin?: string } | undefined;
     try {
-      const { options } = await this.api.switchPasskeyChallenge();
+      challenge = await this.api.switchPasskeyChallenge();
+      const { options } = challenge;
       if (!current()) return;
       this.#autofillWaiting = true;
       response = await requestPasskeyAssertion(options, "autofill");
@@ -729,8 +742,10 @@ export class SetupHandoverScreen extends LitElement {
         throw cause;
       if (unlock === "ask") throw new PasskeyNeedsPress();
     }
+    let challenge: { options: unknown; origin?: string } | undefined;
     try {
-      const { options } = await this.api.switchPasskeyChallenge();
+      challenge = await this.api.switchPasskeyChallenge();
+      const { options } = challenge;
       if (this.#left || signal?.aborted) throw new PasskeyNotUsed();
       if (document.visibilityState === "hidden") throw new PasskeyNeedsPress();
       // Every call aborts the ceremony before it, so the field's offer must not renew over this one.
@@ -738,7 +753,10 @@ export class SetupHandoverScreen extends LitElement {
       this.#modalOpen = true;
       this.#assertion = await requestPasskeyAssertion(options);
     } catch (cause) {
-      throw cause instanceof PasskeyNeedsPress ? cause : new PasskeyNotUsed();
+      if (cause instanceof PasskeyNeedsPress) throw cause;
+      const rpId = (challenge?.options as { rpId?: unknown } | undefined)?.rpId;
+      const wrong = wrongAddressOr(cause, rpId, challenge?.origin);
+      throw new PasskeyNotUsed((wrong as { params?: { address?: string } }).params?.address);
     } finally {
       if (this.#modalOpen) this.requestUpdate();
       this.#modalOpen = false;
@@ -914,10 +932,14 @@ export class SetupHandoverScreen extends LitElement {
     if (action) action.focus();
     else if (!(await focusFirstInvalid(root))) root.querySelector<HTMLElement>("h1")?.focus();
   }
-  #emergencyError(cause: unknown): string {
+  #emergencyError(cause: unknown): string | TemplateResult {
     const error = cause as Refusal;
     this.#noteRefusal(error);
-    return this.#refusalWords(this.#refusalKey(error?.code, error, cause));
+    const words = this.#refusalWords(this.#refusalKey(error?.code, error, cause));
+    const address = cause instanceof PasskeyNotUsed ? cause.address : undefined;
+    if (address === undefined) return words;
+    const params = { address };
+    return linkAddress(format("handover.emergency.passkey_wrong_address", params), params);
   }
   /** The link and the refused-copy mark a refusal leaves on the page. */
   #noteRefusal(error: Refusal): void {
@@ -1231,7 +1253,10 @@ export class SetupHandoverScreen extends LitElement {
       // A refusal of the passkey path's sign-in leaves the take's explanation in place.
       if (this.usePasskey && PROOF_REFUSALS.has(String((cause as { code: unknown }).code))) {
         if (this.heldCopy === undefined) {
-          this.actionError = `${this.actionError} ${t("handover.emergency.held_passkey_refused")}`;
+          this.actionError = joinedMessage(
+            this.actionError,
+            t("handover.emergency.held_passkey_refused"),
+          );
           this.#reopenSignIn();
           this.preparing = false;
         }
@@ -1722,7 +1747,7 @@ export class SetupHandoverScreen extends LitElement {
       ${this.#controlledLink()} ${preview && this.signInOpen ? this.#signInFields(true) : nothing}
       ${this.backupOpen ? this.#backupFields() : nothing}
       ${formMessage(
-        bottomMessage(
+        joinedMessage(
           this.actionError,
           this.backupOpen
             ? invalidFieldsMessage(
@@ -1925,7 +1950,7 @@ export class SetupHandoverScreen extends LitElement {
           }}
         ></wt-textarea>
       </section>
-      ${formMessage(bottomMessage(this.actionError, invalidFieldsMessage(Number(this.reason.length > 500))))}
+      ${formMessage(joinedMessage(this.actionError, invalidFieldsMessage(Number(this.reason.length > 500))))}
       <div class="choices">
         <wt-button
           data-test="emergency-declare"
