@@ -265,3 +265,51 @@ it("shows refund identity, evidence labels and checked times separately from bac
   ])
     expect(el.shadowRoot!.textContent).toContain(text);
 });
+
+it("leaves out what a backup match or refund never recorded and drops the incomplete note once the refunds are complete", async () => {
+  const sparse = {
+    ...result,
+    backupMatches: [{ ...result.backupMatches[0]!, externalMachine: null, externalRef: null }],
+    backupUnmatched: [],
+    refundAudit: {
+      ...result.refundAudit,
+      complete: true,
+      matches: [],
+      exceptions: [
+        {
+          reason: "confirmed",
+          processorRef: "charge-x",
+          providerRefundRef: null,
+          paymentRef: "payment-x",
+          workingOrderId: "order-x",
+          externalMachine: null,
+          externalRef: null,
+          providerAmount: null,
+          localAmount: "3.10",
+          providerAt: null,
+          localAt: null,
+          charge: { amount: "12.00", settledAt: "2026-07-01T11:00:00.000Z" },
+        },
+      ],
+    },
+  };
+  const api = new DashboardApi("", async () => new Response(JSON.stringify(sparse)));
+  const { el } = await mountWidget<LitElement>("dashboard-backup-audit", { api } as never);
+  await expect.poll(() => el.shadowRoot?.textContent).toContain("manual-7");
+  const words = el.shadowRoot!.textContent!.replace(/\s+/g, " ");
+  expect(words).not.toContain(`${t("payments.backup.machine")}:`);
+  expect(words).not.toContain(`${t("payments.backup.operation")}:`);
+  expect(words).not.toContain(t("payments.refunds.incomplete"));
+  const exception = [...el.shadowRoot!.querySelectorAll("li")].find((li) =>
+    li.textContent!.includes("payment-x"),
+  )!;
+  const lines = [...exception.querySelectorAll("p")].map((p) =>
+    p.textContent!.replace(/\s+/g, " ").trim(),
+  );
+  expect(lines).toContain(t("payments.refunds.unknown_date"));
+  expect(lines.some((line) => line.startsWith(`${t("payments.refunds.charge")} ·`))).toBe(true);
+  expect(lines.some((line) => line.startsWith(`${t("payments.refunds.provider")}:`))).toBe(false);
+  expect(lines.find((line) => line.startsWith(`${t("payments.refunds.local")}:`))).toMatch(
+    /3[.,]10$/,
+  );
+});
