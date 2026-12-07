@@ -8,10 +8,22 @@ import { sourceFilesIn } from "./no-till-as-issuer.mjs";
 
 const root = join(import.meta.dirname, "..");
 type Table = { label: string; key: boolean; chooser: boolean; searchBinding?: string };
-function tablesIn(source: string): Table[] {
+function scanTables(source: string) {
   const file = ts.createSourceFile("table.ts", source, ts.ScriptTarget.Latest, true);
   const tables: Table[] = [];
+  let usesThreshold = false;
   const visit = (node: ts.Node) => {
+    if (ts.isVariableDeclaration(node) && node.name.getText(file) === "tools" && node.initializer) {
+      const expression = node.initializer;
+      const threshold =
+        ts.isBinaryExpression(expression) &&
+        expression.operatorToken.kind === ts.SyntaxKind.BarBarToken &&
+        expression.right.getText(file) === "scoped"
+          ? expression.left
+          : expression;
+      usesThreshold ||=
+        ts.isCallExpression(threshold) && threshold.expression.getText(file) === "showsTableTools";
+    }
     if (ts.isTemplateExpression(node) || ts.isStringLiteralLike(node)) {
       const original = node.getText(file);
       let text = original;
@@ -42,7 +54,11 @@ function tablesIn(source: string): Table[] {
     ts.forEachChild(node, visit);
   };
   visit(file);
-  return tables;
+  return { tables, usesThreshold };
+}
+
+function tablesIn(source: string): Table[] {
+  return scanTables(source).tables;
 }
 
 const compliant =
@@ -177,10 +193,9 @@ const pendingTools = new Set([
 test("dashboard main tables use the shared row threshold for search", () => {
   expect(
     sources.flatMap((path: string) => {
-      const source = readFileSync(join(root, path), "utf8");
-      // These literals cannot establish that the binding and declaration share a scope.
-      const usesThreshold = /\bconst tools\s*=\s*showsTableTools\(/.test(source);
-      return tablesIn(source)
+      // The scan cannot follow scopes or tell which row count reaches the function.
+      const { tables, usesThreshold } = scanTables(readFileSync(join(root, path), "utf8"));
+      return tables
         .filter((table) => !(usesThreshold && table.searchBinding === "${tools}"))
         .map((table) => `${path} | ${table.label}`)
         .filter((id) => !allowed.has(id) && !pendingTools.has(id));

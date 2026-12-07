@@ -420,8 +420,6 @@ To sell several courses for one price, open **Set menus** under **Products and m
 choose **Add set menu**. Give it a name and price, add customer names in the languages you use,
 then save.
 
-With nine or more set menus, use **Search set menus** to find one by name.
-
 In **Dishes**, add the dishes you want to offer. [Set each dish’s course on its product](products.md#course).
 Keep dishes sold by weight on the full menu, where staff can sell them separately. Use
 **Variants** to choose which versions are included.

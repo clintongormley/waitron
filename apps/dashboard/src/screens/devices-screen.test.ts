@@ -710,9 +710,12 @@ describe("the device table", () => {
     const viewport: [number, number] = [innerWidth, innerHeight];
     await page.viewport(1280, 900);
     const key = "waitron.devices.table:columns";
+    const orderKey = "waitron.devices.table:column-order";
     localStorage.setItem(key, JSON.stringify({ battery: false }));
+    localStorage.setItem(orderKey, JSON.stringify(["lastSeen", "profile"]));
     onTestFinished(async () => {
       localStorage.removeItem(key);
+      localStorage.removeItem(orderKey);
       sessionStorage.removeItem("waitron.devices.table");
       await page.viewport(...viewport);
     });
@@ -723,7 +726,10 @@ describe("the device table", () => {
     );
     const { el } = await mountWidget<DevicesScreen>("dashboard-devices-screen", { api });
     const table = () => devicesTable(el);
+    const secondHeading = () =>
+      table()?.shadowRoot?.querySelector("thead th:nth-child(2)")?.textContent?.trim();
     await expect.poll(() => table()?.rows.length).toBe(9);
+    await expect.poll(secondHeading).toContain(t("devices.column_last_seen"));
     await expect
       .element(page.getByRole("columnheader", { name: t("devices.column_battery") }))
       .not.toBeInTheDocument();
@@ -734,6 +740,7 @@ describe("the device table", () => {
     vi.mocked(api.listDevices).mockResolvedValue(devices);
     liveData.invalidate([{ type: "devices", id: "changed-elsewhere" }]);
     await expect.poll(() => table().shownKeys()).toHaveLength(2);
+    await expect.poll(secondHeading).toContain(t("devices.device_profile"));
     await expect
       .element(page.getByRole("columnheader", { name: t("devices.column_battery") }))
       .toBeVisible();

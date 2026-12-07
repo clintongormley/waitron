@@ -453,8 +453,6 @@ Para ofrecer varios platos por un precio único, abre **Menús** en **Productos 
 y elige **Añadir menú**. Ponle un nombre y un precio, añade los nombres para clientes en los
 idiomas que uses y guarda.
 
-Si hay nueve menús o más, usa **Buscar menús** para encontrar uno por su nombre.
-
 En **Platos**, añade los platos que quieras ofrecer. [Abre la ficha de cada producto para
 asignarle un orden de plato](products.md#course). Deja los platos que se venden al peso en la
 carta completa, donde puedes venderlos por separado. En **Variantes**, elige qué versiones

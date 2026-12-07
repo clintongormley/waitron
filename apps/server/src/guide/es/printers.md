@@ -166,8 +166,6 @@ comandas de estación, recibos de devolución, comprobantes de pago ni informes 
 
 En **Impresoras**, abre **Agentes** para ver dónde se ejecuta cada agente y a qué impresoras llega. En **Se ejecuta en** verás si está en este servidor, en el servidor de reserva o en otro dispositivo. Comprueba el estado de **Bluetooth** antes de vincular una impresora con ese agente.
 
-Si hay nueve agentes o más en la lista, usa **Buscar agentes de impresión** para encontrar uno por su nombre, ubicación o impresora.
-
 El servidor principal y el de reserva ya tienen un agente. Si conectas una impresora USB o Bluetooth a otro dispositivo, elige **Añadir un agente** para vincular el agente de ese dispositivo con Waitron. Sigue los pasos de configuración y comprueba su número. Si cerraste el diálogo antes de darlo de alta, vuelve a abrirlo y espera a que el agente solicite otro número. Tras vincularlo, busca y añade de nuevo sus impresoras A4.
 
 Para quitar un agente, elige **Eliminar** en su menú. Las impresoras accesibles solo a través de ese agente siguen en la lista y no pueden imprimir hasta que lo añadas de nuevo.
