@@ -13,6 +13,8 @@ import {
   counterInvoiceAction,
   mountWidget,
   servedMenus,
+  tokenColour,
+  tokenLength,
 } from "./widgets/test-helpers.js";
 import type { TillApp } from "./till-app.js";
 import "./till-app.js";
@@ -2776,17 +2778,11 @@ describe("till-app: comping a stored counter order", () => {
       }
     });
 
-    /** A boxed row's box margin plus border, its name's place inside that border, and how far its
-     * end content moves in: the box's margin and border and a focus ring's room. */
+    /** Where a boxed row's content should sit, worked out from the space tokens and its box's border:
+     * the box's margin plus border, the name's place inside that border, and how far the end content
+     * moves in (the box's margin and border and a focus ring's room). */
     const boxedInsets = (row: HTMLElement) => {
-      const space = (token: string) => {
-        const probe = document.createElement("div");
-        probe.style.width = `var(${token})`;
-        row.getRootNode().appendChild(probe);
-        const width = probe.getBoundingClientRect().width;
-        probe.remove();
-        return width;
-      };
+      const space = (token: string) => tokenLength(row.getRootNode() as ShadowRoot, token);
       const box = getComputedStyle(row, "::before");
       expect(parseFloat(box.marginLeft)).toBe(space("--wt-space-2"));
       expect(parseFloat(box.marginRight)).toBe(space("--wt-space-2"));
@@ -2795,7 +2791,7 @@ describe("till-app: comping a stored counter order", () => {
     };
 
     it.each([390, 1280])(
-      "starts a sent row's name where an unsent row's quantity starts, its price and × at the rows' end, and moves them inside the box while the row is boxed, at %i px",
+      "starts a sent row's name where an unsent row's quantity starts, and moves its name, price and × inside the box while the row is boxed, at %i px",
       async (width) => {
         await page.viewport(width, 800);
         try {
@@ -2827,6 +2823,8 @@ describe("till-app: comping a stored counter order", () => {
           const [boxedPrice, boxedRemove] = ends();
           expect(Math.abs(boxedPrice! - (price! - shift))).toBeLessThanOrEqual(0.5);
           expect(Math.abs(boxedRemove! - (remove! - shift))).toBeLessThanOrEqual(0.5);
+          for (const end of [boxedPrice!, boxedRemove!])
+            expect(end).toBeLessThanOrEqual(row.getBoundingClientRect().right - shift + 0.5);
         } finally {
           await page.viewport(1280, 900);
         }
@@ -2851,13 +2849,8 @@ describe("till-app: comping a stored counter order", () => {
             [...basket(el).shadowRoot!.querySelectorAll<HTMLElement>(".entry")].filter(
               (row) => row.querySelector("[data-cancel-dish]") !== null,
             );
-          const probe = document.createElement("span");
-          probe.style.color = "var(--wt-color-primary)";
-          probe.style.padding = "var(--wt-space-1)";
-          basket(el).shadowRoot!.append(probe);
-          const primary = getComputedStyle(probe).color;
-          const gap = parseFloat(getComputedStyle(probe).paddingLeft);
-          probe.remove();
+          const primary = tokenColour(basket(el).shadowRoot!, "--wt-color-primary");
+          const gap = tokenLength(basket(el).shadowRoot!, "--wt-space-1");
           const boxed = () =>
             rows().map((row) => {
               const style = getComputedStyle(row, "::before");

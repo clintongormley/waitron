@@ -12,7 +12,7 @@ import {
   draftSelectLabel,
   draftSplitChevron,
 } from "./draft-row.js";
-import { cleanupWidgets, mountWidget, tokenColour } from "./test-helpers.js";
+import { cleanupWidgets, mountWidget, tokenColour, tokenLength } from "./test-helpers.js";
 import { burgerLine } from "../../test/sent-row-fixtures.js";
 import { render } from "lit";
 
@@ -357,12 +357,7 @@ describe("a new dish's compact row", () => {
         entries[3]!.querySelector(".row-qty")!,
         entries[4]!.querySelector(".product-name")!,
       ].map((word) => word.getBoundingClientRect().left - el.getBoundingClientRect().left);
-      const inset = round ? "--wt-space-4" : "--wt-space-3";
-      const probe = document.createElement("div");
-      probe.style.width = `var(${inset})`;
-      el.shadowRoot!.append(probe);
-      const expected = probe.getBoundingClientRect().width;
-      probe.remove();
+      const expected = tokenLength(el.shadowRoot!, round ? "--wt-space-4" : "--wt-space-3");
       expect(starts).toEqual(starts.map(() => expected));
       for (const opened of [0, 3]) {
         el.openedLine = store.lines[opened]!;
@@ -410,14 +405,7 @@ describe("a new dish's compact row", () => {
         false,
         true,
       ]);
-      const px = (token: string) => {
-        const probe = document.createElement("div");
-        probe.style.width = `var(${token})`;
-        el.shadowRoot!.append(probe);
-        const width = probe.getBoundingClientRect().width;
-        probe.remove();
-        return width;
-      };
+      const px = (token: string) => tokenLength(el.shadowRoot!, token);
       const margin = px("--wt-space-2");
       const inside = px("--wt-space-3");
       const ring = px("--wt-space-1");

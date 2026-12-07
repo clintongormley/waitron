@@ -1192,6 +1192,16 @@ export function tokenColour(host: HTMLElement | ShadowRoot, token: string): stri
   return colour;
 }
 
+/** The width in px a `--wt-*` length token resolves to inside `host`, read through a probe. */
+export function tokenLength(host: HTMLElement | ShadowRoot, token: string): number {
+  const probe = document.createElement("div");
+  probe.style.width = `var(${token})`;
+  host.append(probe);
+  const width = probe.getBoundingClientRect().width;
+  probe.remove();
+  return width;
+}
+
 /** The WCAG contrast of two opaque, whole-number computed `rgb()` colours. */
 export function rgbContrast(a: string, b: string): number {
   const luminance = (colour: string) => {

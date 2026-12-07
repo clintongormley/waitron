@@ -12,6 +12,7 @@ import {
   mountWidget,
   panelBackButton,
   shownOptions,
+  tokenLength,
 } from "../widgets/test-helpers.js";
 import { TillTicketView } from "./till-ticket-view.js";
 import type {
@@ -1577,11 +1578,7 @@ describe("till-ticket-view: a full invoice's delivery (A231q B5)", () => {
         deliveries: statusOf(attempt({}), { receiptInstead: { deliveryId: "d1" } }),
       });
       const section = button(el, "original-delivery")!;
-      const probe = document.createElement("div");
-      probe.style.width = "var(--wt-space-2)";
-      section.append(probe);
-      const space = probe.getBoundingClientRect().width;
-      probe.remove();
+      const space = tokenLength(section, "--wt-space-2");
       const first = button(el, "receipt-instead")!.getBoundingClientRect();
       const second = button(el, "refresh-receipt")!.getBoundingClientRect();
       expect(space).toBeGreaterThan(0);
