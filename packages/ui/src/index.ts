@@ -2,7 +2,6 @@ export { applyTokens } from "./tokens/index.js";
 export { personInitials } from "./person-initials.js";
 export { saveFile, saveFileUrl } from "./save-file.js";
 export { TickingClock } from "./ticking-clock.js";
-export { popupIndex } from "./popup-helpers.js";
 export {
   baseStyles,
   popoverVisibilityStyles,

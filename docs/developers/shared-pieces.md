@@ -130,7 +130,7 @@ see [Primitives](design-system.md#primitives).
   [Source](../../packages/ui/src/gestures.ts)
 - `rowActivate` and `rowActivateStyles` make a row of a plain table open from a click anywhere on it, keeping the row's own controls. An `href` gives the row a native link; `clickRowFromCell` does the same for the blank space of a cell layered above the row's button. [Source](../../packages/ui/src/row-activate.ts)
 - `popupPlacement` calculates where to put an anchored pop-up and how much height it can use. Open **Team actions**.
-- `popupIndex` moves to the next or previous item on an arrow key and wraps at the ends. Home and End choose the first and last item. Pass `"horizontal"` for a tab strip. [Source](../../packages/ui/src/popup-helpers.ts)
+- Within `@waitron/ui`, `popupIndex` moves to the next or previous item on an arrow key and wraps at the ends. Home and End choose the first and last item. Pass `"horizontal"` for a tab strip. [Source](../../packages/ui/src/popup-helpers.ts)
 - `calendarArrowOffset` gives calendars a one-day step for Left and Right and a one-week step for Up and Down. Each grid handles its own focus and bounds. `scripts/shared-tab-keys.test.ts` is weaker than its name. The calendar case reads only objects with the four literal offsets in product TypeScript and misses computed keys, other control flow and tests. [Source](../../packages/venue-service/src/dashboard/calendar-grid.ts)
 - `TickingClock` starts a timer when a view connects and stops it when the view disconnects. It
   redraws the view by default. With `onTick`, each tick runs your callback in place of the redraw.

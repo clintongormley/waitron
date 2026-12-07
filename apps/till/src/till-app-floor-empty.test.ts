@@ -501,8 +501,9 @@ it("keeps a fixed till's frame neutral until its starting zone answers", async (
   expect(floorOf(el)).toBeNull();
   await vi.waitFor(() => {
     const body = shell()!.shadowRoot!.querySelector("main")!.getBoundingClientRect();
-    const grey = shell()!.querySelector("wt-placeholder")?.getBoundingClientRect();
-    expect(grey?.height ?? 0).toBeGreaterThan(body.height / 2);
+    const card = shell()!.querySelector(".first-floor-read-tables");
+    expect(card?.querySelectorAll("wt-placeholder")).toHaveLength(8);
+    expect(card?.getBoundingClientRect().height ?? 0).toBeGreaterThan(body.height / 2);
     const footer = shell()!.shadowRoot!.querySelector("footer")?.getBoundingClientRect();
     expect(footer?.top).toBeGreaterThanOrEqual(body.bottom);
   });
