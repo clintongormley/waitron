@@ -1,6 +1,6 @@
 import { afterEach, expect, onTestFinished, test, vi } from "vitest";
 import { userEvent } from "vitest/browser";
-import { cleanup, host, mount } from "../test-helpers.js";
+import { cleanup, host, mount, nextFrame } from "../test-helpers.js";
 import "./wt-button.js";
 import type { WtFormActions } from "./wt-form-actions.js";
 import "./wt-form-actions.js";
@@ -286,11 +286,6 @@ async function mountTallForm() {
   return { scroller, el };
 }
 
-const separatorColor = (el: WtFormActions) =>
-  getComputedStyle(el.shadowRoot!.querySelector<HTMLElement>("[data-bar]")!).borderTopColor;
-
-const UNPAINTED = "rgba(0, 0, 0, 0)";
-
 test("stays at the bottom of whatever scrolls, message above its buttons, until the form's end", async () => {
   const { scroller, el } = await mountTallForm();
   const box = scroller.getBoundingClientRect();
@@ -347,31 +342,6 @@ test("scrolled into view while a screen holds it with an important inline positi
   expect(said.bottom).toBe(row.getBoundingClientRect().top);
   expect(row.style.position).toBe("sticky");
   expect(row.style.getPropertyPriority("position")).toBe("important");
-});
-
-test("draws a line along its top edge only while it is held at the bottom", async () => {
-  const { scroller, el } = await mountTallForm();
-  const height = el.getBoundingClientRect().height;
-  await vi.waitFor(() => expect(separatorColor(el)).not.toBe(UNPAINTED));
-  expect(el.getBoundingClientRect().height, "being held keeps the row's height").toBe(height);
-  const bar = el.shadowRoot!.querySelector<HTMLElement>("[data-bar]")!;
-  expect(bar.getBoundingClientRect().top).toBe(el.getBoundingClientRect().top);
-  scroller.scrollTop = scroller.scrollHeight;
-  await vi.waitFor(() => expect(separatorColor(el)).toBe(UNPAINTED));
-
-  const short = (await mount(
-    '<wt-form-actions><wt-button variant="primary">Save</wt-button></wt-form-actions>',
-  )) as WtFormActions;
-  await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
-  expect(separatorColor(short)).toBe(UNPAINTED);
-});
-
-test("paints the line from the border token", async () => {
-  const { el } = await mountTallForm();
-  host.style.setProperty("--wt-color-border", "rgb(4, 5, 6)");
-  await vi.waitFor(() => expect(separatorColor(el)).not.toBe(UNPAINTED));
-  const bar = el.shadowRoot!.querySelector<HTMLElement>("[data-bar]")!;
-  expect(getComputedStyle(bar).borderTopColor).toBe("rgb(4, 5, 6)");
 });
 
 test("paints the surface its container names, or the surface token", async () => {
@@ -435,9 +405,6 @@ async function expectClearOfRow(scroller: HTMLElement, row: HTMLElement, field: 
     expect(box.bottom).toBeLessThanOrEqual(row.getBoundingClientRect().top);
   });
 }
-
-const nextFrame = () =>
-  new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
 
 test("scrolls a field Tab reaches under the held row until it is clear of the row", async () => {
   const { scroller, row, first, second } = await mountFieldsAboveRow();
@@ -828,27 +795,6 @@ const PADDED_SCROLLER = `<div style="height: 200px; overflow-y: auto; padding-bo
   <div style="height: 800px">Lines</div>
   <wt-form-actions><wt-button variant="primary">Save</wt-button></wt-form-actions>
 </div>`;
-
-test("while held, paints its scroller's bottom padding below it, so nothing shows through there", async () => {
-  const scroller = await mount(PADDED_SCROLLER);
-  const row = scroller.querySelector<WtFormActions>("wt-form-actions")!;
-  await row.updateComplete;
-  await nextFrame();
-  const view = scroller.getBoundingClientRect();
-  const box = row.getBoundingClientRect();
-  expect(box.bottom).toBeCloseTo(view.bottom - 24, 0);
-  const x = box.left + box.width / 2;
-  for (const y of [box.bottom + 1, view.bottom - 1])
-    expect(document.elementFromPoint(x, y), `at ${y}`).toBe(row);
-
-  scroller.scrollTop = scroller.scrollHeight;
-  await nextFrame();
-  const rested = row.getBoundingClientRect();
-  expect(
-    document.elementFromPoint(x, rested.bottom + 12),
-    "nothing drawn below a row at rest",
-  ).toBe(scroller);
-});
 
 test("scrolls a field that focus reaches under the painted padding below the held row", async () => {
   const scroller = await mount(PADDED_SCROLLER);

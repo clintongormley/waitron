@@ -22,6 +22,11 @@ export async function mount(html: string): Promise<HTMLElement> {
   return el;
 }
 
+/** Resolves after two animation frames: one for the browser to lay out and paint what changed, and
+ * one for anything that reacted to that. */
+export const nextFrame = () =>
+  new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+
 /** Removes every host mounted since the last cleanup. Use as `afterEach(cleanup)`. */
 export function cleanup(): void {
   for (const el of mounted.splice(0)) el.remove();
