@@ -3510,10 +3510,17 @@ describe("a dish whose station has stopped taking orders", () => {
 });
 
 describe("an ended menu still offered to a table that ordered during its period", () => {
-  /** Last orders read now in which `of` ended and offers its dishes until `until` from now; each of
-   * `stops` stops at Kitchen that far from now. `running` is also answered, as still on. */
-  function endedRead(of: Menu, until: number, stops: Record<string, number>, running?: Menu) {
-    const at = (ms: number) => new Date(Date.now() + ms).toISOString();
+  /** Last orders read in which `of` ended and offers its dishes until `until` from `from`; each of
+   * `stops` stops at Kitchen that far from `from`. `running` is also answered, as still on. Without
+   * `from`, times count from when the read is answered. */
+  function endedRead(
+    of: Menu,
+    until: number,
+    stops: Record<string, number>,
+    running?: Menu,
+    from?: number,
+  ) {
+    const at = (ms: number) => new Date((from ?? Date.now()) + ms).toISOString();
     return vi.fn(async () => ({
       stations: [{ id: "st-kitchen", name: "Kitchen" }],
       menus: [
@@ -3545,16 +3552,18 @@ describe("an ended menu still offered to a table that ordered during its period"
     );
 
   it("lists it after the running menu, and adds its dish still on sale to the New order", async () => {
+    const from = Date.now();
     const lastOrders = endedRead(
       BREAKFAST_MENU,
       40 * 60_000,
       { Omelette: 40 * 60_000, Coffee: -5 * 60_000 },
       LUNCH,
+      from,
     );
     const { el, openTable } = await signedIn("lunch", { lastOrders });
     const browser = await openTable();
     store = browser.store;
-    const until = clockTime(Date.now() + 40 * 60_000);
+    const until = clockTime(from + 40 * 60_000);
     const switcher = switcherOf(screen(el));
     await openMenuBox(switcher);
     expect(rowNames(switcher)).toEqual(["Lunch", `Breakfast menu, until ${until}`]);
@@ -3631,10 +3640,17 @@ describe("an ended menu still offered to a table that ordered during its period"
   });
 
   it("is browsed with no period running: the only menu listed, its stopped dish gone", async () => {
-    const lastOrders = endedRead(LUNCH, 30 * 60_000, { Steak: 30 * 60_000, Coffee: -60_000 });
+    const from = Date.now();
+    const lastOrders = endedRead(
+      LUNCH,
+      30 * 60_000,
+      { Steak: 30 * 60_000, Coffee: -60_000 },
+      undefined,
+      from,
+    );
     const { el, openTable } = await signedIn("after", { lastOrders });
     const browser = await openTable();
-    const until = clockTime(Date.now() + 30 * 60_000);
+    const until = clockTime(from + 30 * 60_000);
 
     expect(lastOrders).toHaveBeenCalledWith("zone-dining-room", "wo-7", expect.anything());
     expect(tileNames(browser)).toEqual(["Steak"]);
@@ -3784,11 +3800,12 @@ describe("an ended menu still offered to a table that ordered during its period"
       [...browser.shadowRoot!.querySelectorAll<HTMLElement>("wt-button.tile")].find(
         (each) => each.querySelector(".name")!.textContent!.trim() === name,
       )!;
-    const ordered = endedRead(LUNCH, 40 * 60_000, { Steak: -60_000, Coffee: 40 * 60_000 });
+    const ordered = (from?: number) =>
+      endedRead(LUNCH, 40 * 60_000, { Steak: -60_000, Coffee: 40 * 60_000 }, undefined, from);
 
     it("keeps a table's layout with its New order, says Lunch ended and marks the stopped dish", async () => {
       const { el, openTable } = await signedIn("lunch", {
-        lastOrders: aroundTheEnd(LUNCH, ordered),
+        lastOrders: aroundTheEnd(LUNCH, ordered()),
       });
       const browser = await openTable();
       store = browser.store;
@@ -3838,7 +3855,7 @@ describe("an ended menu still offered to a table that ordered during its period"
       });
       let readNewMenus: (() => void) | undefined;
       const { el, openTable } = await signedIn("lunch", {
-        lastOrders: aroundTheEnd(LUNCH, ordered),
+        lastOrders: aroundTheEnd(LUNCH, ordered()),
         listZoneOffers: vi.fn(async (zoneId: string) => {
           if (zoneId !== "zone-dining-room") return BAR;
           const read = current;
@@ -3883,7 +3900,7 @@ describe("an ended menu still offered to a table that ordered during its period"
 
     it("keeps the layout of a table that ordered during Lunch, its New order empty", async () => {
       const { el, openTable } = await signedIn("lunch", {
-        lastOrders: aroundTheEnd(LUNCH, ordered),
+        lastOrders: aroundTheEnd(LUNCH, ordered()),
       });
       await openTable();
 
@@ -3948,8 +3965,9 @@ describe("an ended menu still offered to a table that ordered during its period"
     });
 
     it("shows the new menus when the table is opened again", async () => {
+      const from = Date.now();
       const { el, openTable } = await signedIn("lunch", {
-        lastOrders: aroundTheEnd(LUNCH, ordered),
+        lastOrders: aroundTheEnd(LUNCH, ordered(from)),
       });
       await openTable();
       await poll(el);
@@ -3962,12 +3980,12 @@ describe("an ended menu still offered to a table that ordered during its period"
       expect(tileNames(reopened)).toEqual(["Coffee"]);
       const switcher = switcherOf(screen(el));
       await openMenuBox(switcher);
-      expect(rowNames(switcher)).toEqual([`Lunch, until ${clockTime(Date.now() + 40 * 60_000)}`]);
+      expect(rowNames(switcher)).toEqual([`Lunch, until ${clockTime(from + 40 * 60_000)}`]);
     });
 
     it("shows the new menus when a menu is picked in the box", async () => {
       const { el, openTable } = await signedIn("lunch", {
-        lastOrders: aroundTheEnd(LUNCH, ordered),
+        lastOrders: aroundTheEnd(LUNCH, ordered()),
       });
       await openTable();
       await poll(el);
