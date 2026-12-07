@@ -203,7 +203,8 @@ export function undoBar(undo: DraftUndo, onUndo: () => void): TemplateResult | t
 }
 
 export const undoBarStyles = css`
-  .order-dock .undo-bar {
+  .order-dock .undo-bar,
+  .menu-sheet-footer .undo-bar {
     margin: 0 var(--wt-space-3) calc(var(--wt-space-2) + var(--wt-space-1) / 2);
   }
 `;

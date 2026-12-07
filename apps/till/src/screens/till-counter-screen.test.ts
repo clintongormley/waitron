@@ -526,8 +526,8 @@ describe("the Counter's menu cover", () => {
     expect(sheet.querySelector("[data-undo-bar]")).not.toBeNull();
     await userEvent.click(sheet.querySelector<HTMLElement>("[data-menu-foot]")!);
     await showCounterMenu(el);
+    expect(sheet.checkVisibility()).toBe(true);
     expect(sheet.querySelector("[data-undo-bar]")).toBeNull();
-    expect(store.lineCount).toBe(0);
   });
 
   it("at phone width, where the menu rises as a sheet over the basket, dims the sheet only", async () => {

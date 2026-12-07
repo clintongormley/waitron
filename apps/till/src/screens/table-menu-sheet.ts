@@ -9,6 +9,7 @@ import "@waitron/ui/src/components/wt-foot-button-bar.js";
 import "@waitron/ui/src/components/wt-full-screen-panel.js";
 import { countText, t } from "../i18n/t.js";
 import { menuClearLayer, menuCover, menuCoverStyles } from "../widgets/menu-cover.js";
+import { undoBarStyles } from "./draft-undo.js";
 
 registerIcons(DROPDOWN_ICONS);
 
@@ -17,6 +18,7 @@ registerIcons(DROPDOWN_ICONS);
  * at the page's padding. Nothing between the narrow screen and that box may be positioned. */
 export const tableMenuSheetStyles = [
   menuCoverStyles,
+  undoBarStyles,
   css`
     .menu-sheet,
     .menu-sheet-scrim {
@@ -132,10 +134,6 @@ export const tableMenuSheetStyles = [
       flex-direction: column;
       gap: var(--wt-space-2);
       margin-block-end: var(--wt-space-2);
-    }
-
-    .menu-sheet-footer .undo-bar {
-      margin: 0 var(--wt-space-3) calc(var(--wt-space-2) + var(--wt-space-1) / 2);
     }
 
     .menu-sheet-footer wt-foot-button-bar {

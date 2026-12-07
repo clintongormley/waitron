@@ -16,7 +16,6 @@ import { draftNewCourseStyles } from "./draft-lift.js";
 import { tableTargetStyles } from "../widgets/table-targets.js";
 import { priceWasStyles } from "../widgets/price-was.js";
 import { orderLayoutStyles } from "./table-order-layout.js";
-import { undoBarStyles } from "./draft-undo.js";
 import { draftCourseHeadingStyles } from "./draft-course-heading.js";
 import { billControlStyles } from "./table-bill-controls.js";
 import { orderFootStyles } from "../widgets/order-foot.js";
@@ -480,7 +479,6 @@ export const tableOrderScreenStyles = css`
 
 export const tableOrderStyleSheets = [
   orderLayoutStyles,
-  undoBarStyles,
   orderFootStyles,
   priceWasStyles,
   billControlStyles,
