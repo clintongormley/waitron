@@ -74,12 +74,13 @@ export class HoursApprovalScreen extends LitElement {
         gap: var(--wt-space-3);
       }
       .chooser > p {
-        align-self: stretch;
-        display: flex;
-        align-items: center;
         margin: 0;
-        /* The float-label field's padding, so the link centres on the fields' value text. */
-        padding-block: calc(var(--wt-space-3) + var(--wt-font-size-sm)) var(--wt-space-2);
+        /* Puts the link's text where the float-label fields centre their value: between their
+           top padding and their bottom padding. */
+        --value-top: calc(var(--wt-space-3) + var(--wt-font-size-sm));
+        padding-block-end: calc(
+          (var(--wt-field-height) - var(--value-top) + var(--wt-space-2) - 1lh) / 2
+        );
       }
       .selectors {
         display: contents;

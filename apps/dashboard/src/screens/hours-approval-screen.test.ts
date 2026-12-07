@@ -469,6 +469,21 @@ it("at 1440 px, the My hours link's text sits on the line of the chosen worker's
   }
 });
 
+it("at 390 px, the wrapped My hours link sits one row gap below the Date field", async () => {
+  const size = { width: window.innerWidth, height: window.innerHeight };
+  await page.viewport(390, 900);
+  try {
+    const m = await mount();
+    await change(m.root, "attendancePerson", "manager");
+    const dateBottom = m.root.querySelector("[name=attendanceDay]")!.getBoundingClientRect().bottom;
+    const linkTop = m.root.querySelector("a[data-own-hours]")!.getBoundingClientRect().top;
+    expect(linkTop).toBeGreaterThanOrEqual(dateBottom);
+    expect(linkTop - dateBottom).toBeLessThanOrEqual(12 + 1);
+  } finally {
+    await page.viewport(size.width, size.height);
+  }
+});
+
 it("at 1440 px, Open day's bottom lines up with the fields' bottoms", async () => {
   const size = { width: window.innerWidth, height: window.innerHeight };
   await page.viewport(1440, 900);
