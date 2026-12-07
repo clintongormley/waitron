@@ -2,7 +2,11 @@ import { LitElement, css, html, nothing, type TemplateResult } from "lit";
 import { customElement, property } from "lit/decorators.js";
 import { baseStyles } from "../base-styles.js";
 
-/** The look of a form's one message about a failed submission, for any shadow root that shows it. */
+/**
+ * The look of a form's one message about a failed submission, for any shadow root that shows it.
+ * A link in it that fits on a line moves to the next line whole rather than breaking, at a hyphen
+ * or anywhere else; one longer than the line wraps within it.
+ */
 export const formMessageStyles = css`
   .form-message {
     display: block;
@@ -12,6 +16,20 @@ export const formMessageStyles = css`
     color: var(--wt-color-danger);
     font-size: var(--wt-font-size-sm);
     text-align: start;
+  }
+  .form-message a {
+    display: inline-block;
+    overflow-wrap: anywhere;
+  }
+`;
+
+/**
+ * A link in that message, for a shadow root with no link colour of its own: kept apart from
+ * `formMessageStyles` so a screen that colours its own links keeps its colour.
+ */
+export const formMessageLinkStyles = css`
+  .form-message a {
+    color: var(--wt-color-primary-text);
   }
 `;
 
@@ -23,7 +41,7 @@ export function formMessage(message: string | TemplateResult) {
     : html`<p class="form-message" role="alert" data-error>${message}</p>`;
 }
 
-export type FormErrorEvent = CustomEvent<{ message: string }>;
+export type FormErrorEvent = CustomEvent<{ message: string | TemplateResult }>;
 
 /** `node`'s parent in the tree the browser lays out: a slotted element's slot, a shadow root's host. */
 function flatParent(node: Node): Node | null {
@@ -42,6 +60,7 @@ export class WtFormActions extends LitElement {
   static override styles = [
     baseStyles,
     formMessageStyles,
+    formMessageLinkStyles,
     css`
       :host {
         display: block;
@@ -207,7 +226,7 @@ export class WtFormActions extends LitElement {
   ];
 
   /** The form's one message about a failed submission, shown on its own line above the actions. */
-  @property() error = "";
+  @property() error: string | TemplateResult = "";
 
   /** One action a row, each the row's full width, in the order they sit side by side: for a narrow
    * screen where a pair would wrap their words. */

@@ -20,6 +20,7 @@ import "@waitron/ui/src/components/wt-form-actions.js";
 import "@waitron/ui/src/components/wt-input.js";
 import {
   cancelPasskeyAuthentication,
+  linkAddress,
   requestPasskeyAssertion,
   supportsPasskeyAutofill,
 } from "@waitron/ui/src/passkey-sign-in.js";
@@ -30,7 +31,6 @@ import { enrolmentCode, enrolPasskey } from "../passkey-enrolment.js";
 import {
   authenticateWithPasskey,
   classifyPasskeySignInError,
-  linkAddress,
   passkeyParams,
 } from "../passkey-errors.js";
 import type { DashboardApi } from "../api/client.js";
@@ -1425,7 +1425,7 @@ export class LoginScreen extends LitElement {
                       ></wt-input>`
                     : nothing
                 }
-                <wt-form-actions .error=${form.bottom}>
+                <wt-form-actions .error=${linkAddress(form.bottom, this.refusal?.params)}>
                   <wt-button
                     slot="cancel"
                     variant="secondary"

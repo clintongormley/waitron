@@ -1,7 +1,8 @@
-import { LitElement, css, html, nothing } from "lit";
+import { LitElement, css, html, nothing, type TemplateResult } from "lit";
 import { customElement, property, query, state } from "lit/decorators.js";
 import { styleMap } from "lit/directives/style-map.js";
 import { baseStyles } from "../base-styles.js";
+import { bottomMessage } from "../form-feedback.js";
 import { uniqueId } from "../interactive.js";
 import { modalClosed, modalOpened, openSurfaces } from "../modal-layer.js";
 import { syncScrollTabStop } from "../scroll-tab-stop.js";
@@ -19,6 +20,7 @@ import type { LeaveReason } from "@waitron/ui-core/unsaved-changes";
 import {
   type FormErrorEvent,
   formMessage,
+  formMessageLinkStyles,
   formMessageStyles,
   WtFormActions,
 } from "./wt-form-actions.js";
@@ -28,6 +30,7 @@ export class WtDialog extends LitElement {
   static override styles = [
     baseStyles,
     formMessageStyles,
+    formMessageLinkStyles,
     css`
       :host {
         --wt-table-max: none;
@@ -406,7 +409,7 @@ export class WtDialog extends LitElement {
 
   /** The messages of the `wt-form-actions` rows in the footer, shown once on its own line above
    * the footer's content rather than inside each row. */
-  @state() private footerMessage = "";
+  @state() private footerMessage: string | TemplateResult = "";
   private footerActions: WtFormActions[] = [];
 
   /** True from an `input` event inside the dialog until a zero-delay timer the dialog then sets
@@ -745,10 +748,7 @@ export class WtDialog extends LitElement {
 
   /** Every footer row's message, so one row's change cannot hide or clear another's. */
   private readFooterMessage(): void {
-    this.footerMessage = this.footerActions
-      .map((each) => each.error)
-      .filter((message) => message !== "")
-      .join(" ");
+    this.footerMessage = bottomMessage(...this.footerActions.map((each) => each.error));
   }
 
   /** A body row's own message is out of view once the body is scrolled past the row.

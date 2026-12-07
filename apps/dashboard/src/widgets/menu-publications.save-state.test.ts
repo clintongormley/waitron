@@ -135,7 +135,7 @@ async function bottom(el: MenuPublicationsPanel): Promise<string> {
   const actions =
     form(el).querySelector<HTMLElementTagNameMap["wt-form-actions"]>("wt-form-actions")!;
   await actions.updateComplete;
-  return actions.error;
+  return actions.error as string;
 }
 
 async function openSchedule(el: MenuPublicationsPanel): Promise<void> {

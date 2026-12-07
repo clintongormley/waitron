@@ -1,8 +1,11 @@
-import { afterEach, expect, test, vi } from "vitest";
+import { render } from "lit";
+import { afterEach, describe, expect, it, test, vi } from "vitest";
 import {
   cancelPasskeyAuthentication,
+  linkAddress,
   requestPasskeyAssertion,
   supportsPasskeyAutofill,
+  wrongAddressOr,
 } from "./passkey-sign-in.js";
 
 const options = { challenge: "AQID", rpId: "box.example.test" };
@@ -81,4 +84,49 @@ test("reports no autofill support when the browser check rejects", async () => {
     new DOMException("Unavailable", "NotAllowedError"),
   );
   await expect(supportsPasskeyAutofill()).resolves.toBe(false);
+});
+
+describe("wrongAddressOr", () => {
+  const refusal = new DOMException("x", "SecurityError");
+
+  it("names the server's address when the passkey's site name is not this page's host", () => {
+    expect(wrongAddressOr(refusal, "waitron.local", "https://box-a1.waitron.local/x")).toEqual({
+      code: "passkey.wrong_address",
+      params: { address: "https://box-a1.waitron.local" },
+    });
+  });
+
+  it("passes the error on when the site name is this page's host or the error is another", () => {
+    expect(wrongAddressOr(refusal, location.hostname, "https://waitron.local")).toBe(refusal);
+    const other = new DOMException("x", "NotAllowedError");
+    expect(wrongAddressOr(other, "waitron.local", "https://waitron.local")).toBe(other);
+  });
+});
+
+describe("linkAddress", () => {
+  const drawn = (message: string, address: string) => {
+    const host = document.createElement("div");
+    render(linkAddress(message, { address }), host);
+    return host;
+  };
+
+  it("draws a plain-http address as a link to it", () => {
+    const host = drawn(
+      "Passkeys for the box at http://waitron.local cannot be used at this address.",
+      "http://waitron.local",
+    );
+    expect(host.textContent).toBe(
+      "Passkeys for the box at http://waitron.local cannot be used at this address.",
+    );
+    expect(host.querySelector("a")?.getAttribute("href")).toBe("http://waitron.local");
+  });
+
+  it("leaves the words unlinked when the address is not a web address or is not in them", () => {
+    expect(linkAddress("Open javascript:alert(1) now.", { address: "javascript:alert(1)" })).toBe(
+      "Open javascript:alert(1) now.",
+    );
+    expect(linkAddress("Open the box to use one.", { address: "https://waitron.local" })).toBe(
+      "Open the box to use one.",
+    );
+  });
 });

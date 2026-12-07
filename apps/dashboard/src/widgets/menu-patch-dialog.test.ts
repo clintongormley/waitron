@@ -1171,7 +1171,7 @@ const footerButton = (el: MenuPatchDialog, name: string) =>
   );
 
 const bottomMessage = (el: MenuPatchDialog) =>
-  el.shadowRoot!.querySelector("wt-form-actions")!.error;
+  el.shadowRoot!.querySelector("wt-form-actions")!.error as string;
 
 /** The bottom message without the sentences saying what newer versions and removed languages
  * took, which follow everything else in it. */

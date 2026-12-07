@@ -203,6 +203,38 @@ it("names the box's own address when the browser refuses a passkey for this page
   expect(api.passkeyRegisterVerify).not.toHaveBeenCalled();
 });
 
+it("in the code window, names the box's own address as a link when the browser refuses a passkey for this page's address", async () => {
+  const api = stubApi(
+    {
+      passkeyRegisterOptions: vi.fn().mockResolvedValue({
+        ...CHALLENGE,
+        options: { ...CHALLENGE.options, rp: { name: "Waitron", id: "waitron.local" } },
+        origin: "https://waitron.local",
+      }),
+    },
+    { ...PROFILE, hasTotp: true },
+  );
+  const { el } = await mount(api);
+  vi.mocked(navigator.credentials.create).mockImplementation(realCreate);
+  await press(el);
+  $(el, "wt-input[name=totp]")!.dispatchEvent(
+    new CustomEvent("wt-change", { detail: { value: "123456" } }),
+  );
+  await settle(el);
+  $(el, "[data-test=save]")!.click();
+  await vi.waitFor(() => expect(api.passkeyRegisterOptions).toHaveBeenCalledOnce());
+  await vi.waitFor(async () =>
+    expect((await formMessageOf($(el, "wt-form-actions")!))?.textContent?.trim()).toBe(
+      "Passkeys for the box at https://waitron.local cannot be used at this address.",
+    ),
+  );
+  const link = (await formMessageOf($(el, "wt-form-actions")!))!.querySelector("a");
+  expect(link?.getAttribute("href")).toBe("https://waitron.local");
+  expect(link?.textContent).toBe("https://waitron.local");
+  expect(modalOpen(el)).toBe(true);
+  expect(api.passkeyRegisterVerify).not.toHaveBeenCalled();
+});
+
 it("says under Passkeys that the server refused, and drops the sentence once another change opens", async () => {
   const { el } = await mount(
     stubApi({

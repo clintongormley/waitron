@@ -13,6 +13,7 @@ const HELPERS = {
   guidePageHref: "guide-page-href",
   HorizontalSwipe: "gestures",
   invoiceIdentifierFields: "invoice-identifier-fields",
+  linkAddress: "passkey-sign-in",
   personInitials: "person-initials",
   popupPlacement: "popup-helpers",
   ProblemReportController: "problem-report",
@@ -24,6 +25,7 @@ const HELPERS = {
   startHoldTimer: "gestures",
   supportsPasskeyAutofill: "passkey-sign-in",
   TickingClock: "ticking-clock",
+  wrongAddressOr: "passkey-sign-in",
 } as const;
 
 // Remove a name when the piece gains a product user or is deleted.

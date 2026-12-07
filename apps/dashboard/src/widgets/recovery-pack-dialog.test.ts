@@ -135,7 +135,7 @@ function words(node: Element | null | undefined): string {
 
 function bottom(el: RecoveryPackDialog): string {
   return el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-form-actions"]>("wt-form-actions")!
-    .error;
+    .error as string;
 }
 
 it("closes the typed-key form after an unreadable backup and opens the new-key flow", async () => {

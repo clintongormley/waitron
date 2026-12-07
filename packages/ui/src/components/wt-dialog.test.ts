@@ -817,6 +817,89 @@ test("shows its footer actions' message in the footer, on its own line above the
   expect(actions.shadowRoot!.querySelector("[data-error]")).toBeNull();
 });
 
+test("keeps a link its footer actions' message carries, beside another row's words", async () => {
+  const el = (await mount(`<wt-dialog heading="Add passkey">
+    <wt-form-actions slot="footer"><button>Save</button></wt-form-actions>
+    <wt-form-actions slot="footer"><button>Close</button></wt-form-actions>
+  </wt-dialog>`)) as Openable;
+  el.open = true;
+  await el.updateComplete;
+  const [first, second] = el.querySelectorAll("wt-form-actions");
+  first!.error = html`Open <a href="https://box.example">https://box.example</a>.`;
+  second!.error = "Then save.";
+  await first!.updateComplete;
+  await second!.updateComplete;
+  await el.updateComplete;
+
+  const message = el.shadowRoot!.querySelector(".footer [data-error]")!;
+  expect(message.textContent!.replace(/\s+/g, " ")).toBe("Open https://box.example. Then save.");
+  expect(message.querySelector("a")?.getAttribute("href")).toBe("https://box.example");
+});
+
+/** The distinct lines `element`'s text sits on. */
+function linesOf(element: Element): number {
+  const range = document.createRange();
+  range.selectNodeContents(element);
+  return new Set([...range.getClientRects()].map((rect) => Math.round(rect.top))).size;
+}
+
+test("draws a link in its footer message in the link colour", async () => {
+  const el = (await mount(`<wt-dialog heading="Add passkey">
+    <wt-form-actions slot="footer"><button>Save</button></wt-form-actions>
+  </wt-dialog>`)) as Openable;
+  el.open = true;
+  await el.updateComplete;
+  const actions = el.querySelector("wt-form-actions")!;
+  actions.error = html`Open <a href="https://box.example">https://box.example</a>.`;
+  await actions.updateComplete;
+  await el.updateComplete;
+  host.style.setProperty("--wt-color-primary-text", "rgb(24, 25, 26)");
+
+  const link = el.shadowRoot!.querySelector<HTMLElement>(".footer [data-error] a")!;
+  expect(getComputedStyle(link).color).toBe("rgb(24, 25, 26)");
+});
+
+test("moves a link in its footer message that fits a line but not the rest of this one to the next line whole", async () => {
+  const el = (await mount(`<wt-dialog heading="Add passkey">
+    <div style="width: 400px">Name this passkey</div>
+    <wt-form-actions slot="footer"><button>Save</button></wt-form-actions>
+  </wt-dialog>`)) as Openable;
+  el.open = true;
+  await el.updateComplete;
+  const actions = el.querySelector("wt-form-actions")!;
+  actions.error = html`Open
+    <a href="https://box-abcd.waitron.local">https://box-abcd.waitron.local</a>.`;
+  await actions.updateComplete;
+  await el.updateComplete;
+  const message = el.shadowRoot!.querySelector<HTMLElement>(".footer [data-error]")!;
+  const link = message.querySelector("a")!;
+  const width = Math.ceil(link.getBoundingClientRect().width) + 10;
+  el.style.setProperty("--wt-field-max-width", `${width}px`);
+
+  expect(message.getBoundingClientRect().width).toBe(width);
+  expect(linesOf(message)).toBeGreaterThan(1);
+  expect(linesOf(link)).toBe(1);
+});
+
+test("wraps a link in its footer message longer than the window's width within the message", async () => {
+  const el = (await mount(`<wt-dialog heading="Add passkey">
+    <div style="width: 300px">Name this passkey</div>
+    <wt-form-actions slot="footer"><button>Save</button></wt-form-actions>
+  </wt-dialog>`)) as Openable;
+  el.open = true;
+  await el.updateComplete;
+  const dialog = el.shadowRoot!.querySelector("dialog")!;
+  const before = dialog.getBoundingClientRect().width;
+  const actions = el.querySelector("wt-form-actions")!;
+  const address = "https://boxabcdefghijklmnopqrstuvwx.restaurantname.waitron.local";
+  actions.error = html`Passkeys for the box at <a href=${address}>${address}</a> cannot be used.`;
+  const message = (await formMessageOf(actions))!;
+
+  expect(dialog.getBoundingClientRect().width).toBe(before);
+  expect(message.scrollWidth).toBeLessThanOrEqual(message.clientWidth);
+  expect(linesOf(message.querySelector("a")!)).toBeGreaterThan(1);
+});
+
 test("wraps a long footer message within the width its body sets, never widening the window", async () => {
   const el = (await mount(`<wt-dialog heading="Pay">
     <div style="width: 300px">Choose how this is paid</div>

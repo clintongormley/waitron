@@ -1,10 +1,11 @@
 import { DashboardQueries } from "../api/query-controller.js";
-import { LitElement, html, nothing } from "lit";
+import { LitElement, html, nothing, type TemplateResult } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import {
   ChangeObserver,
   saveFile,
   baseStyles,
+  bottomMessage,
   draftScopeFor,
   FormFeedback,
   saveActionState,
@@ -36,7 +37,7 @@ import { guideHref } from "../help-guide.js";
 import type { StringKey } from "../i18n/strings.js";
 import { codeMessage, codeOf } from "../i18n/codes.js";
 import { enrolmentCode, enrolPasskey } from "../passkey-enrolment.js";
-import { linkedCodeMessage, passkeyParams } from "../passkey-errors.js";
+import { linkedCodeMessage } from "../passkey-errors.js";
 import { sendAcceptedPasskeys } from "../passkey-signals.js";
 import { beginAuthenticator } from "../authenticator-enrolment.js";
 import "@waitron/ui/src/components/wt-delete-dialog.js";
@@ -117,7 +118,7 @@ export class ProfileScreen extends LitElement {
   /** A request refusal naming a shown field, until the operator changes that field. */
   @state() private requestRefused: Partial<Record<Field, string>> = {};
   /** The message above the action that names no field this form shows. */
-  @state() private error = "";
+  @state() private error: string | TemplateResult = "";
   /** Whether `error` is a read's failure, the only message the reads' recovery may clear. */
   #readErrorShown = false;
   #fieldErrors: Partial<Record<Field, string>> = {};
@@ -263,7 +264,7 @@ export class ProfileScreen extends LitElement {
     }
     return applied;
   }
-  #showError(message: string, fromRead = false): void {
+  #showError(message: string | TemplateResult, fromRead = false): void {
     this.error = message;
     this.#readErrorShown = fromRead;
   }
@@ -455,12 +456,16 @@ export class ProfileScreen extends LitElement {
 
   /** Each shown field's message, the one message above the action, and whether the action waits
    * for a field to be corrected. Only the form's own checks make it wait. */
-  #formState(): { fields: Partial<Record<Field, string>>; bottom: string; blocked: boolean } {
+  #formState(): {
+    fields: Partial<Record<Field, string>>;
+    bottom: string | TemplateResult;
+    blocked: boolean;
+  } {
     const own = this.#feedback.attempted ? this.#validate() : {};
     const errors = { ...own, ...this.#feedback.remaining(this.requestRefused) };
     const shown = this.#shownFields();
     const fields: Partial<Record<Field, string>> = {};
-    const messages = this.error === "" ? [] : [this.error];
+    const messages: (string | TemplateResult)[] = this.error === "" ? [] : [this.error];
     for (const [key, message] of Object.entries(errors) as Array<[Field, string]>) {
       if (!message) continue;
       if (shown.has(key)) fields[key] = message;
@@ -468,7 +473,7 @@ export class ProfileScreen extends LitElement {
     }
     return {
       fields,
-      bottom: [...new Set(messages)].join(" "),
+      bottom: bottomMessage(...new Set(messages)),
       blocked: (Object.keys(own) as Field[]).some((key) => shown.has(key)),
     };
   }
@@ -573,10 +578,8 @@ export class ProfileScreen extends LitElement {
       if (!active()) return;
       const code = this.mode === "passkey" ? enrolmentCode(error) : codeOf(error);
       if (code === null) return;
-      const message =
-        code === "account_action.invalid" && this.mode === "email"
-          ? t("profile.email_code_refused")
-          : codeMessage(code, undefined, passkeyParams(code, error));
+      const emailCodeRefused = code === "account_action.invalid" && this.mode === "email";
+      const message = emailCodeRefused ? t("profile.email_code_refused") : codeMessage(code);
       const paramsField = (error as { params?: { field?: unknown } } | null)?.params?.field;
       const field =
         code === "profile.invalid" && typeof paramsField === "string"
@@ -604,7 +607,7 @@ export class ProfileScreen extends LitElement {
         this.#feedback.newRefusal(field);
         this.requestRefused = { [field]: message };
         this.#focusFirstInvalid();
-      } else this.#showError(message);
+      } else this.#showError(emailCodeRefused ? message : linkedCodeMessage(code, error));
     } finally {
       if (this.#operation === operation) this.busy = false;
     }
@@ -1094,7 +1097,11 @@ export class ProfileScreen extends LitElement {
     `;
   }
 
-  #renderPasskeyDelete(p: OwnProfile, actionError: string, confirmDisabled: boolean) {
+  #renderPasskeyDelete(
+    p: OwnProfile,
+    actionError: string | TemplateResult,
+    confirmDisabled: boolean,
+  ) {
     const removing = this.mode === "remove";
     const index = p.passkeys.findIndex((key) => key.id === this.removingId);
     const key = p.passkeys[index];

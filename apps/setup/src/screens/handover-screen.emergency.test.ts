@@ -177,6 +177,10 @@ async function mount(
     secondClockMissing?: number;
     /** Each passkey challenge waits for what this returns before answering. */
     challengeGate?: () => Promise<void>;
+    /** The passkey site name and box address the challenge names, else this page's host. */
+    challengeSite?: { rpId: string; origin: string };
+    /** The challenge request is refused with this error body. */
+    challengeRefusal?: unknown;
     /** The proof lapses as the first select arrives. */
     proofLapsesAtSelect?: boolean;
     /** The proof lapses once a take has answered taken. */
@@ -240,9 +244,14 @@ async function mount(
     const proof = options.proof;
     if (proof && path.endsWith("/emergency/passkey-challenge")) {
       await options.challengeGate?.();
+      if (options.challengeRefusal !== undefined)
+        return new Response(JSON.stringify(options.challengeRefusal), { status: 500 });
       const challenge = `chal${String(proof.issued.size).padStart(4, "0")}`;
       proof.issued.set(challenge, Date.now());
-      return new Response(JSON.stringify({ options: { challenge, rpId: location.hostname } }));
+      const site = options.challengeSite ?? { rpId: location.hostname, origin: location.origin };
+      return new Response(
+        JSON.stringify({ options: { challenge, rpId: site.rpId }, origin: site.origin }),
+      );
     }
     if (
       init?.method === "GET" &&
@@ -1646,16 +1655,16 @@ it("an automatic start the box refuses for want of the passkey opens no prompt; 
   q(el, "[data-test=emergency-declare]").click();
   await vi.waitFor(() =>
     expect(
-      get.mock.calls.length > 1 || actions(el).includes(t("handover.emergency.passkey_again_try")),
+      get.mock.calls.length > 1 || actions(el).includes(t("handover.emergency.passkey_again")),
     ).toBe(true),
   );
   expect(get).toHaveBeenCalledTimes(1);
   expect(activations(posts)).toBe(1);
   const again = q(el, "[data-test=retry-activation]");
   expect(again).not.toBeNull();
-  // The sentence names the button the page offers.
-  expect(actions(el)).toBe(t("handover.emergency.passkey_again_try"));
-  expect(actions(el)).toContain(again.textContent!.trim());
+  // The sentence says what failed and names no button.
+  expect(actions(el)).toBe("Your passkey sign-in needs checking again.");
+  expect(actions(el)).not.toContain(again.textContent!.trim());
   await vi.waitFor(() => expect(el.shadowRoot!.activeElement).toBe(again));
   expect(get).toHaveBeenCalledTimes(1);
   again.click();
@@ -1671,8 +1680,11 @@ it("an automatic start the box refuses for want of the passkey opens no prompt; 
   ).toEqual(["none", "none", ["passkey"]]);
 });
 
-it("the Spanish sentence asking for the passkey again names the Spanish Try again", () => {
-  expect(handoverEs["handover.emergency.passkey_again_try"]).toContain(
+it("the Spanish sentence asking for the passkey again says what failed and names no button", () => {
+  expect(handoverEs["handover.emergency.passkey_again"]).toBe(
+    "Hay que volver a comprobar tu passkey.",
+  );
+  expect(handoverEs["handover.emergency.passkey_again"]).not.toContain(
     handoverEs["handover.try_again"],
   );
 });
@@ -3337,21 +3349,22 @@ async function clockCheckNeedingPress() {
   expect(get).toHaveBeenCalledTimes(1);
   proof.cookie = false;
   await vi.advanceTimersByTimeAsync(15_000);
-  await vi.waitFor(() => expect(actions(el)).toContain(t("handover.emergency.passkey_again_try")));
+  await vi.waitFor(() => expect(actions(el)).toContain(t("handover.emergency.passkey_again")));
   expect(get).toHaveBeenCalledTimes(1);
   vi.useRealTimers();
   // The page's message is the only one: the clock step adds none of its own.
   const clockActions = q<HTMLElement & { error: string }>(entry, "wt-form-actions");
   await entry.updateComplete;
   expect(clockActions.error).toBe("");
-  // The choice of method is drawn, so "or use your password" can be done.
+  // The choice of method is drawn.
   const method = q<LitElement & { value: string }>(el, '[name="handover-sign-in-method"]');
   expect(method).not.toBeNull();
   expect(method.value).toBe("passkey");
   const again = q<HTMLElement & { disabled: boolean }>(entry, "[data-test=compare]");
   await vi.waitFor(() => expect(again.disabled).toBe(false));
-  // The sentence names the clock step's button.
-  expect(actions(el)).toContain(again.textContent!.trim());
+  // The sentence says what failed and names no button.
+  expect(actions(el)).toBe("Your passkey sign-in needs checking again.");
+  expect(actions(el)).not.toContain(again.textContent!.trim());
   return { el, entry, get, posts, again };
 }
 
@@ -3360,7 +3373,7 @@ it("an automatic check of the clocks that the box refuses for want of the passke
   again.click();
   await vi.waitFor(() => expect(posts.some(({ path }) => path.endsWith("/activate"))).toBe(true));
   expect(get).toHaveBeenCalledTimes(2);
-  expect(actions(el)).not.toContain(t("handover.emergency.passkey_again_try"));
+  expect(actions(el)).not.toContain(t("handover.emergency.passkey_again"));
 });
 
 it("after an automatic check of the clocks needs the passkey, choosing the password and Try again sends the password", async () => {
@@ -3405,7 +3418,7 @@ it("a click in the clock step that sends nothing lets no prompt open for an auto
   open();
   await vi.waitFor(() =>
     expect(
-      get.mock.calls.length > 1 || actions(el).includes(t("handover.emergency.passkey_again_try")),
+      get.mock.calls.length > 1 || actions(el).includes(t("handover.emergency.passkey_again")),
     ).toBe(true),
   );
   expect(get).toHaveBeenCalledTimes(1);
@@ -3697,6 +3710,96 @@ it("a refused sign-in goes back to how to sign in, keeping the email, and does n
   expect(q(el, "[data-test=sign-in-email]").textContent).toContain(signIn.email);
   expect(actions(el)).toBe(t("handover.emergency.sign_in_failed"));
   expect(actions(el)).not.toContain(signIn.email);
+});
+
+it("a passkey the browser refuses at this address names the box's address as a link", async () => {
+  const realGet = navigator.credentials.get.bind(navigator.credentials);
+  vi.spyOn(navigator.credentials, "get").mockImplementation(async (request) =>
+    request?.mediation === "conditional" ? cancelledOnly(request) : realGet(request),
+  );
+  const origin = "https://box-a1.waitron.local";
+  const { el } = await mount({
+    proof: newProof(),
+    challengeSite: { rpId: "waitron.local", origin },
+  });
+  await choosePasskey(el);
+  const words = format("handover.emergency.passkey_wrong_address", { address: origin });
+  await vi.waitFor(() => expect(actions(el)).toBe(words));
+  const message =
+    el.shadowRoot!.querySelector(".form-message") ??
+    q(el, "wt-form-actions").shadowRoot!.querySelector("[data-error]")!;
+  expect(message.querySelector("a")?.getAttribute("href")).toBe(origin);
+});
+
+it("a passkey the browser refuses at this address while the drives are read names the box's address", async () => {
+  const realGet = navigator.credentials.get.bind(navigator.credentials);
+  const get = stubPasskey();
+  const proof = newProof();
+  const options: NonNullable<Parameters<typeof mount>[0]> = { proof, later: failedAutomaticCopy };
+  const { el } = await mount(options);
+  await choosePasskey(el);
+  await vi.waitFor(() => expect(actions(el)).toContain(t("handover.emergency.copy_unchecked")));
+  await useDifferentCopy(el);
+  await driveRadios(el);
+  get.mockImplementationOnce((request) => realGet(request));
+  const origin = "https://box-a1.waitron.local";
+  options.challengeSite = { rpId: "waitron.local", origin };
+  proof.cookie = false;
+  driveList(el).shadowRoot!.querySelector<HTMLElement>("[data-test=look-again]")!.click();
+  const words = format("handover.emergency.passkey_wrong_address", { address: origin });
+  await vi.waitFor(() => expect(actions(el)).toBe(words));
+  const message =
+    el.shadowRoot!.querySelector(".form-message") ??
+    q(el, "wt-form-actions").shadowRoot!.querySelector("[data-error]")!;
+  expect(message.querySelector("a")?.getAttribute("href")).toBe(origin);
+});
+
+it("a refused passkey challenge carrying an address keeps the failed sign-in's words", async () => {
+  const get = stubPasskey();
+  const { el } = await mount({
+    proof: newProof(),
+    challengeRefusal: {
+      error: { code: "server.internal", params: { address: "https://box-a1.waitron.local" } },
+    },
+  });
+  await choosePasskey(el);
+  await vi.waitFor(() => expect(actions(el)).toBe(t("handover.emergency.passkey_failed")));
+  expect(get.mock.calls.filter(([request]) => request?.mediation !== "conditional")).toEqual([]);
+});
+
+it("a passkey refused as insecure at this page's own host keeps the failed sign-in's words", async () => {
+  vi.spyOn(navigator.credentials, "get").mockImplementation(async (request) => {
+    if (request?.mediation === "conditional") return cancelledOnly(request);
+    throw new DOMException("refused", "SecurityError");
+  });
+  const { el } = await mount({ proof: newProof() });
+  await choosePasskey(el);
+  await vi.waitFor(() => expect(actions(el)).toBe(t("handover.emergency.passkey_failed")));
+});
+
+it("on Ready to switch, a passkey the browser refuses at this address names the box's address and opens the sign-in", async () => {
+  const realGet = navigator.credentials.get.bind(navigator.credentials);
+  vi.spyOn(navigator.credentials, "get").mockImplementation(async (request) => {
+    if (request?.mediation === "conditional") return cancelledOnly(request);
+    return request?.publicKey?.rpId === location.hostname
+      ? credentialFor(request)
+      : realGet(request);
+  });
+  const proof = newProof();
+  const options: NonNullable<Parameters<typeof mount>[0]> = { proof };
+  const { el } = await mount(options);
+  await choosePasskey(el);
+  await vi.waitFor(() => expect(q(el, "[data-test=emergency-copy]")).not.toBeNull());
+  await declarationFields(el);
+  expect(q(el, '[name="handover-sign-in-method"]')).toBeNull();
+  const origin = "https://box-a1.waitron.local";
+  options.challengeSite = { rpId: "waitron.local", origin };
+  proof.cookie = false;
+  q(el, "[data-test=emergency-declare]").click();
+  const words = format("handover.emergency.passkey_wrong_address", { address: origin });
+  await vi.waitFor(() => expect(actions(el)).toBe(words));
+  expect(heading(el)).toBe(t("handover.emergency.ready_heading"));
+  expect(q(el, '[name="handover-sign-in-method"]')).not.toBeNull();
 });
 
 it("on Ready to switch, a sign-in a refusal opened only chooses the method, and Switch to this box sends it with one more prompt", async () => {
@@ -4450,6 +4553,26 @@ it("focuses the Preparing heading without painting an outline", async () => {
   const title = q(el, "h1");
   expect(el.shadowRoot!.activeElement).toBe(title);
   expect(getComputedStyle(title).outlineStyle).toBe("none");
+});
+
+it("focuses the sign-in heading after a refused passkey without painting an outline, and a keyboard-focused button keeps its ring", async () => {
+  vi.spyOn(navigator.credentials, "get").mockImplementation(async (request) => {
+    if (request?.mediation === "conditional") return cancelledOnly(request);
+    throw new DOMException("refused", "SecurityError");
+  });
+  const { el } = await mount({ proof: newProof() });
+  await userEvent.keyboard("{Tab}");
+  await choosePasskey(el);
+  await vi.waitFor(() => expect(actions(el)).toBe(t("handover.emergency.passkey_failed")));
+  const title = q(el, "h1");
+  expect(heading(el)).toBe(t("handover.emergency.sign_in_heading"));
+  expect(el.shadowRoot!.activeElement).toBe(title);
+  expect(title.matches(":focus-visible")).toBe(true);
+  expect(getComputedStyle(title).outlineStyle).toBe("none");
+  const button = q(el, "[data-test=sign-in-password]").shadowRoot!.querySelector("button")!;
+  button.focus();
+  expect(button.matches(":focus-visible")).toBe(true);
+  expect(getComputedStyle(button).outlineStyle).toBe("solid");
 });
 
 it("focuses the Ready to switch heading without painting an outline", async () => {

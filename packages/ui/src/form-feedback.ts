@@ -1,9 +1,21 @@
-import type { ReactiveControllerHost } from "lit";
+import { html, type ReactiveControllerHost, type TemplateResult } from "lit";
 import { focusFirstInvalid } from "./interactive.js";
 
-/** Joins message text; unlike formMessage, this does not render the message. */
-export const bottomMessage = (...parts: (string | null)[]): string =>
-  parts.filter((part): part is string => part !== null && part !== "").join(" ");
+/**
+ * Joins the non-empty messages a space apart; unlike formMessage, this does not render the message.
+ * A template among them keeps its markup, such as a link.
+ */
+export function bottomMessage(...parts: (string | null)[]): string;
+export function bottomMessage(
+  ...parts: (string | TemplateResult | null | undefined)[]
+): string | TemplateResult;
+export function bottomMessage(
+  ...parts: (string | TemplateResult | null | undefined)[]
+): string | TemplateResult {
+  const kept = parts.filter((part): part is string | TemplateResult => !!part);
+  if (kept.every((part) => typeof part === "string")) return kept.join(" ");
+  return html`${kept.map((part, i) => (i === 0 ? part : html` ${part}`))}`;
+}
 
 export class FormFeedback {
   attempted = false;

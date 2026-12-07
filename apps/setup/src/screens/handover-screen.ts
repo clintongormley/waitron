@@ -1,5 +1,5 @@
 import { guidePageHref } from "@waitron/ui/src/guide-page-href.js";
-import { LitElement, css, html, nothing } from "lit";
+import { LitElement, css, html, nothing, type TemplateResult } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import type {
   ModulePromotionEntry,
@@ -16,8 +16,10 @@ import "@waitron/ui/src/components/wt-segmented-control.js";
 import "@waitron/ui/src/components/wt-spinner.js";
 import {
   cancelPasskeyAuthentication,
+  linkAddress,
   requestPasskeyAssertion,
   supportsPasskeyAutofill,
+  wrongAddressOr,
 } from "@waitron/ui/src/passkey-sign-in.js";
 import {
   autofillUsername,
@@ -91,9 +93,8 @@ const HELD_SIGN_IN_REFUSALS = new Set([
 /** Refusals the person answers by signing in again, so the folded sign-in opens. */
 const SIGN_IN_REFUSAL_KEYS = new Set<StringKey>([
   "handover.emergency.passkey_failed",
+  "handover.emergency.passkey_wrong_address",
   "handover.emergency.passkey_again",
-  "handover.emergency.passkey_again_step",
-  "handover.emergency.passkey_again_try",
   "handover.emergency.code_expired",
   "handover.emergency.sign_in_failed",
   "handover.emergency.throttled",
@@ -111,7 +112,11 @@ type Refusal = {
 } | null;
 /** Refusals a fresh passkey answer can lift: no proof cookie, a lapsed one, or a used challenge. */
 const PROOF_REFUSALS = new Set(["password.invalid", "passkey.challenge_expired"]);
-class PasskeyNotUsed extends Error {}
+class PasskeyNotUsed extends Error {
+  constructor(readonly address?: string) {
+    super();
+  }
+}
 /**
  * The box wants a fresh passkey answer, but nobody pressed anything that may open the prompt. The
  * page says so itself, so the clock step adds no words of its own.
@@ -195,7 +200,7 @@ export class SetupHandoverScreen extends LitElement {
       h1 {
         margin-top: 0;
       }
-      h1[data-switch-heading]:focus {
+      h1[tabindex="-1"]:focus {
         outline: none;
       }
       .statements label {
@@ -400,7 +405,7 @@ export class SetupHandoverScreen extends LitElement {
   /** The latest click through this element; its `eventPhase` is `NONE` once its dispatch ends. */
   #click?: Event;
   /** What a refusal that wanted a press put on screen; the clock step's next answer clears it. */
-  #passkeyAgain?: string;
+  #passkeyAgain?: string | TemplateResult;
   /** An emergency start refused for a stale clock reading was retried; a second refusal is shown. */
   #staleRetried = false;
   /** Sent until a step uses it up (see `#step`); never stored or put in the address. */
@@ -409,7 +414,7 @@ export class SetupHandoverScreen extends LitElement {
   @state() private password = "";
   @state() private code = "";
   @state() private attempted = false;
-  @state() private actionError = "";
+  @state() private actionError: string | TemplateResult = "";
   @state() private busy = false;
   /**
    * Activation waits for Try again, keeping the chosen minute: the box refused the sign-in, or the
@@ -729,8 +734,10 @@ export class SetupHandoverScreen extends LitElement {
         throw cause;
       if (unlock === "ask") throw new PasskeyNeedsPress();
     }
+    let challenge: { options: unknown; origin: string } | undefined;
     try {
-      const { options } = await this.api.switchPasskeyChallenge();
+      challenge = await this.api.switchPasskeyChallenge();
+      const { options } = challenge;
       if (this.#left || signal?.aborted) throw new PasskeyNotUsed();
       if (document.visibilityState === "hidden") throw new PasskeyNeedsPress();
       // Every call aborts the ceremony before it, so the field's offer must not renew over this one.
@@ -738,7 +745,12 @@ export class SetupHandoverScreen extends LitElement {
       this.#modalOpen = true;
       this.#assertion = await requestPasskeyAssertion(options);
     } catch (cause) {
-      throw cause instanceof PasskeyNeedsPress ? cause : new PasskeyNotUsed();
+      if (cause instanceof PasskeyNeedsPress) throw cause;
+      const rpId = (challenge?.options as { rpId?: unknown } | undefined)?.rpId;
+      const wrong = wrongAddressOr(cause, rpId, challenge?.origin);
+      throw new PasskeyNotUsed(
+        wrong === cause ? undefined : (wrong as { params: { address: string } }).params.address,
+      );
     } finally {
       if (this.#modalOpen) this.requestUpdate();
       this.#modalOpen = false;
@@ -914,10 +926,10 @@ export class SetupHandoverScreen extends LitElement {
     if (action) action.focus();
     else if (!(await focusFirstInvalid(root))) root.querySelector<HTMLElement>("h1")?.focus();
   }
-  #emergencyError(cause: unknown): string {
+  #emergencyError(cause: unknown): string | TemplateResult {
     const error = cause as Refusal;
     this.#noteRefusal(error);
-    return this.#refusalWords(this.#refusalKey(error?.code, error, cause));
+    return this.#refusalWords(this.#refusalKey(error?.code, error, cause), cause);
   }
   /** The link and the refused-copy mark a refusal leaves on the page. */
   #noteRefusal(error: Refusal): void {
@@ -942,12 +954,16 @@ export class SetupHandoverScreen extends LitElement {
       "handover.copy_mismatch",
     ].includes(code ?? "");
   }
-  #refusalWords(key: StringKey): string {
+  /** `key`'s words, with the address a passkey refused at this address names drawn as a link. */
+  #refusalWords(key: StringKey, cause: unknown): string | TemplateResult {
     if (SIGN_IN_REFUSAL_KEYS.has(key)) {
       this.#reopenSignIn();
       if (!this.copyPreview) this.preparing = false;
     }
-    return t(key);
+    const address = cause instanceof PasskeyNotUsed ? cause.address : undefined;
+    if (address === undefined) return t(key);
+    const params = { address };
+    return linkAddress(format(key, params), params);
   }
   /** A refused sign-in is answered from the choice of method, the email kept. */
   #reopenSignIn(): void {
@@ -1002,13 +1018,9 @@ export class SetupHandoverScreen extends LitElement {
     error: { params?: { reason?: string } } | null,
     cause: unknown,
   ): StringKey {
-    // With the clock step drawn, the step's Try again or the page's is the button on screen.
-    if (cause instanceof PasskeyNeedsPress)
-      return this.entry
-        ? "handover.emergency.passkey_again_try"
-        : this.#choosesOnly
-          ? "handover.emergency.passkey_again_step"
-          : "handover.emergency.passkey_again";
+    if (cause instanceof PasskeyNeedsPress) return "handover.emergency.passkey_again";
+    if (cause instanceof PasskeyNotUsed && cause.address !== undefined)
+      return "handover.emergency.passkey_wrong_address";
     if (
       cause instanceof PasskeyNotUsed ||
       (this.usePasskey &&
@@ -1231,7 +1243,10 @@ export class SetupHandoverScreen extends LitElement {
       // A refusal of the passkey path's sign-in leaves the take's explanation in place.
       if (this.usePasskey && PROOF_REFUSALS.has(String((cause as { code: unknown }).code))) {
         if (this.heldCopy === undefined) {
-          this.actionError = `${this.actionError} ${t("handover.emergency.held_passkey_refused")}`;
+          this.actionError = bottomMessage(
+            this.actionError,
+            t("handover.emergency.held_passkey_refused"),
+          );
           this.#reopenSignIn();
           this.preparing = false;
         }
@@ -1842,7 +1857,7 @@ export class SetupHandoverScreen extends LitElement {
         const key = this.#refusalKey(error?.code, error, cause);
         if (SIGN_IN_REFUSAL_KEYS.has(key)) {
           this.#noteRefusal(error);
-          this.actionError = this.#refusalWords(key);
+          this.actionError = this.#refusalWords(key, cause);
         }
       }
       throw cause;
@@ -2086,12 +2101,7 @@ export class SetupHandoverScreen extends LitElement {
         if (!this.activationHeld && this.entry?.readOperation()) void this.#activate();
       }}
     >
-      <h1
-        tabindex="-1"
-        ?data-switch-heading=${heading === "handover.emergency.preparing_heading" || heading === "handover.emergency.ready_heading"}
-      >
-        ${t(heading)}
-      </h1>
+      <h1 tabindex="-1">${t(heading)}</h1>
       ${this.#content()}
       ${status?.waitingReason ? html`<p role="status">${t(status.waitingReason === "storage.disk_full" || status.waitingReason === "handover.no_room_to_place" ? "handover.space" : status.waitingReason === "handover.source_unreachable" ? "handover.source" : status.waitingReason === "handover.copy_check_failed" ? "handover.check_failed" : "handover.wait")}</p>` : nothing}
       ${status?.waitingReason === "handover.copy_check_failed" ? html`<p><a href=${guidePageHref({ page: "servers", section: "emergency" }, currentLocale())}>${t("handover.check_help")}</a></p>` : nothing}

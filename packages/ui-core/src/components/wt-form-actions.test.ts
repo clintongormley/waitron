@@ -1,8 +1,10 @@
 import { afterEach, expect, onTestFinished, test, vi } from "vitest";
 import { userEvent } from "vitest/browser";
+import { css, html, render } from "lit";
 import { cleanup, host, mount, nextFrame } from "../test-helpers.js";
 import "./wt-button.js";
 import type { WtFormActions } from "./wt-form-actions.js";
+import { formMessage, formMessageStyles } from "./wt-form-actions.js";
 import "./wt-form-actions.js";
 
 afterEach(cleanup);
@@ -99,6 +101,90 @@ test("shows no message until the form gives one", async () => {
   );
   expect(el.shadowRoot!.querySelector("[data-error]")).toBeNull();
   expect(el.shadowRoot!.querySelector("[role=alert]")).toBeNull();
+});
+
+test("shows a message given as a template with its link, and sends it with wt-form-error", async () => {
+  const el = (await mount("<wt-form-actions></wt-form-actions>")) as WtFormActions;
+  const sent: unknown[] = [];
+  el.addEventListener("wt-form-error", (event) => sent.push(event.detail.message));
+  const error = html`Open <a href="https://box.example">https://box.example</a> now.`;
+  el.error = error;
+  await el.updateComplete;
+
+  const message = el.shadowRoot!.querySelector<HTMLElement>("[data-error]")!;
+  expect(message.textContent).toBe("Open https://box.example now.");
+  expect(message.querySelector("a")?.getAttribute("href")).toBe("https://box.example");
+  expect(sent).toEqual([error]);
+});
+
+/** The distinct lines `element`'s text sits on. */
+function linesOf(element: Element): number {
+  const range = document.createRange();
+  range.selectNodeContents(element);
+  return new Set([...range.getClientRects()].map((rect) => Math.round(rect.top))).size;
+}
+
+test("draws a link in its message in the link colour", async () => {
+  const el = (await mount("<wt-form-actions></wt-form-actions>")) as WtFormActions;
+  el.error = html`Open <a href="https://box.example">https://box.example</a>.`;
+  await el.updateComplete;
+  host.style.setProperty("--wt-color-primary-text", "rgb(24, 25, 26)");
+
+  const link = el.shadowRoot!.querySelector<HTMLElement>("[data-error] a")!;
+  expect(getComputedStyle(link).color).toBe("rgb(24, 25, 26)");
+});
+
+test("moves a link that fits a line but not the rest of this one to the next line whole, never breaking it at a hyphen", async () => {
+  const el = (await mount("<wt-form-actions></wt-form-actions>")) as WtFormActions;
+  host.style.width = "800px";
+  el.error = html`Open
+    <a href="https://box-abcd.waitron.local">https://box-abcd.waitron.local</a>.`;
+  await el.updateComplete;
+  const link = el.shadowRoot!.querySelector<HTMLElement>("[data-error] a")!;
+  const width = link.getBoundingClientRect().width;
+  host.style.setProperty("--wt-field-max-width", `${Math.ceil(width) + 10}px`);
+
+  const message = el.shadowRoot!.querySelector<HTMLElement>("[data-error]")!;
+  expect(message.getBoundingClientRect().width).toBe(Math.ceil(width) + 10);
+  expect(linesOf(message)).toBeGreaterThan(1);
+  expect(linesOf(link)).toBe(1);
+});
+
+test("keeps a link whole in a message a screen draws itself with only the message's styles", async () => {
+  const root = (await mount("<div></div>")).attachShadow({ mode: "open" });
+  root.adoptedStyleSheets = [
+    formMessageStyles.styleSheet!,
+    css`
+      a {
+        color: rgb(1, 2, 3);
+      }
+    `.styleSheet!,
+  ];
+  host.style.width = "800px";
+  const address = "https://box-abcd.waitron.local";
+  render(formMessage(html`Open <a href=${address}>${address}</a>.`), root);
+  const link = root.querySelector<HTMLElement>(".form-message a")!;
+  const width = link.getBoundingClientRect().width;
+  host.style.width = `${Math.ceil(width) + 10}px`;
+
+  expect(linesOf(link)).toBe(1);
+  expect(getComputedStyle(link).color).toBe("rgb(1, 2, 3)");
+});
+
+test("wraps a link longer than its message's line within the message", async () => {
+  const el = (await mount("<wt-form-actions></wt-form-actions>")) as WtFormActions;
+  host.style.width = "200px";
+  const address = "https://boxabcdefghijklmnopqrstuvwx.restaurantname.waitron.local";
+  el.error = html`Passkeys for the box at <a href=${address}>${address}</a> cannot be used.`;
+  await el.updateComplete;
+
+  const message = el.shadowRoot!.querySelector<HTMLElement>("[data-error]")!;
+  const link = message.querySelector("a")!;
+  expect(message.scrollWidth).toBeLessThanOrEqual(message.clientWidth);
+  expect(link.getBoundingClientRect().right).toBeLessThanOrEqual(
+    message.getBoundingClientRect().right,
+  );
+  expect(linesOf(link)).toBeGreaterThan(1);
 });
 
 test("announces the form's message on its own line above the actions, from the left edge", async () => {
@@ -237,7 +323,7 @@ test("reports nothing when only whether it shows its message changes", async () 
     '<wt-form-actions error="Check the name."><wt-button variant="primary">Save</wt-button></wt-form-actions>',
   )) as WtFormActions;
   await el.updateComplete;
-  const seen: string[] = [];
+  const seen: unknown[] = [];
   host.addEventListener("wt-form-error", (event) => seen.push(event.detail.message));
   el.showError = false;
   await el.updateComplete;
@@ -882,7 +968,7 @@ test("on a browser without custom states, still takes no room when empty, shows 
   // Named for this row, so a screen's own [data-empty] search does not find an empty Save row.
   expect(row.hasAttribute("data-actions-empty")).toBe(true);
   expect(row.hasAttribute("data-empty")).toBe(false);
-  const seen: string[] = [];
+  const seen: unknown[] = [];
   host.addEventListener("wt-form-error", (event) => seen.push(event.detail.message));
 
   row.error = "The routing could not be saved.";
