@@ -83,17 +83,19 @@ export function offeredReasons(
 }
 
 /** What the discount acts on: the chosen extra, or the target. */
-function covers(state: DiscountState): AdjustTarget {
+function covers(state: Pick<DiscountState, "target" | "extraId">): AdjustTarget {
   const { target, extraId } = state;
   if (extraId === null || isBill(target)) return target;
   return target.extras?.find((extra) => extra.lineId === extraId) ?? target;
 }
 
-function partial(state: DiscountState): boolean {
+/** What the discount acts on is several whole units, so How many is asked. */
+export function partial(state: Pick<DiscountState, "target" | "extraId">): boolean {
   return covers(state).unitTotal != null;
 }
 
-function count(state: DiscountState): string {
+/** How many of the dish: the one chosen, else its start count, else all of it. */
+export function count(state: Pick<DiscountState, "target" | "count">): string {
   return state.count ?? state.target.startCount ?? state.target.quantity ?? "1";
 }
 

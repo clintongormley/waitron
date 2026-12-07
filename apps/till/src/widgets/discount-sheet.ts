@@ -10,11 +10,13 @@ import type { AdjustmentPreview, AdjustmentReason } from "../api/payments-api.js
 import { currentLocale, fill, t } from "../i18n/t.js";
 import {
   buttonWords,
+  count,
   countError,
   discountChoice,
   factLines,
   finishesOnTap,
   offeredReasons,
+  partial,
   quickPercents,
   reasonKinds,
   reasonWords,
@@ -25,6 +27,7 @@ import {
   type DiscountState,
 } from "../state/discount-answers.js";
 import type { AdjustTarget, AdjustmentChoice } from "./adjustment-dialog.js";
+import { decreaseLabel, increaseLabel } from "./count-row.js";
 import { quantityText } from "./dish-format.js";
 import "./numeric-pad.js";
 import { fewWordsStep, fewWordsStyles, reasonStep } from "./reason-steps.js";
@@ -156,13 +159,12 @@ export class TillDiscountSheet extends LitElement {
   #isBill(): boolean {
     return this.target?.lineId === null;
   }
-  /** The target is several whole units, so How many is asked. */
+  /** The target itself is several whole units, so How many is asked, whichever extra is chosen. */
   #counted(): boolean {
-    return !this.#isBill() && this.target?.unitTotal != null;
+    return !this.#isBill() && partial({ target: this.target!, extraId: null });
   }
   #countValue(): string {
-    const target = this.target!;
-    return this.count ?? target.startCount ?? target.quantity ?? "1";
+    return count({ target: this.target!, count: this.count });
   }
 
   override willUpdate(changed: PropertyValues<this>): void {
@@ -382,10 +384,8 @@ export class TillDiscountSheet extends LitElement {
             .min=${1}
             .max=${quantity}
             .disabled=${this.busy}
-            .decreaseLabel=${(label: string) =>
-              t("action.decrease").replace("{label}", () => label)}
-            .increaseLabel=${(label: string) =>
-              t("action.increase").replace("{label}", () => label)}
+            .decreaseLabel=${decreaseLabel}
+            .increaseLabel=${increaseLabel}
             @wt-count-change=${(event: CustomEvent<{ value: number }>) => {
               if (this.busy) return;
               this.count = String(event.detail.value);
