@@ -252,6 +252,25 @@ it("keeps its two dropdowns 6px apart, and 24px under Print on a phone", async (
   }
 });
 
+it.each(["light", "dark"] as const)(
+  "paints the row under Print in the sheet's own surface, whatever surface the screen gives form rows, in the %s theme",
+  async (theme) => {
+    const { el, root } = await opened(
+      { printers: printAgainPrinters(roleOf("receipt", terrace, [terrace]), true, []) },
+      theme,
+    );
+    // The receipt screen's card gives its form rows the page background.
+    el.style.setProperty("--wt-form-actions-surface", "var(--wt-color-bg)");
+    const sheet = root
+      .querySelector("wt-row-actions")!
+      .shadowRoot!.querySelector("wt-step-sheet")!
+      .shadowRoot!.querySelector(".sheet")!;
+    expect(getComputedStyle(root.querySelector("wt-form-actions")!).backgroundColor).toBe(
+      getComputedStyle(sheet).backgroundColor,
+    );
+  },
+);
+
 it("leaves out the device's own printer while it is switched off", () => {
   const terraceOff = { ...terrace, available: false };
   expect(printAgainPrinters(roleOf("receipt", terraceOff, [terraceOff, bar]), true, [])).toEqual([

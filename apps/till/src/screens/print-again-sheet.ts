@@ -174,6 +174,7 @@ export const printAgainSheetStyles = css`
     display: flex;
     flex-direction: column;
     color: var(--wt-color-text);
+    --wt-form-actions-surface: var(--wt-color-surface);
   }
 
   .print-again-content h2 {
