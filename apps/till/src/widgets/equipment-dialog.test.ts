@@ -732,36 +732,40 @@ describe("till-equipment-dialog", () => {
     expect(seen).toEqual([]);
   });
 
-  it("shows a foreign QR label as one footer refusal above Back and Close", async () => {
-    const camera = cameraFilming("foreign hardware label");
-    vi.spyOn(navigator.mediaDevices, "getUserMedia").mockResolvedValue(camera.stream);
-    try {
-      const el = await mountDialog();
-      const seen = changes(el);
-      row(el, "receipt")!.querySelector<HTMLElement>("[data-equipment-scan]")!.click();
+  it.each(["Back", "a lost camera"] as const)(
+    "shows a foreign QR label in the footer and clears it with %s",
+    async (ending) => {
+      const camera = cameraFilming("foreign hardware label");
+      vi.spyOn(navigator.mediaDevices, "getUserMedia").mockResolvedValue(camera.stream);
+      try {
+        const el = await mountDialog();
+        const seen = changes(el);
+        row(el, "receipt")!.querySelector<HTMLElement>("[data-equipment-scan]")!.click();
 
-      const dialog = el.shadowRoot!.querySelector("wt-dialog")!;
-      const footerAlert = () => dialog.shadowRoot!.querySelector('.footer [role="alert"]');
-      await expect
-        .poll(() => footerAlert()?.textContent?.trim(), { timeout: 3_000 })
-        .toBe(t("equipment.scan_not_ours"));
-      const refusal = page.getByRole("alert");
-      expect(refusal.all()).toHaveLength(1);
-      const back = page.getByRole("button", { name: t("equipment.scan_back") });
-      const close = page.getByRole("button", { name: t("equipment.close") });
-      for (const button of [back, close]) {
-        await expect.element(button).toBeVisible();
-        expect(button.element().getBoundingClientRect().top).toBeGreaterThan(
-          footerAlert()!.getBoundingClientRect().bottom,
-        );
+        const dialog = el.shadowRoot!.querySelector("wt-dialog")!;
+        const footerAlert = () => dialog.shadowRoot!.querySelector('.footer [role="alert"]');
+        await expect
+          .poll(() => footerAlert()?.textContent?.trim(), { timeout: 3_000 })
+          .toBe(t("equipment.scan_not_ours"));
+        const refusal = page.getByRole("alert");
+        expect(refusal.all()).toHaveLength(1);
+        const back = page.getByRole("button", { name: t("equipment.scan_back") });
+        const close = page.getByRole("button", { name: t("equipment.close") });
+        for (const button of [back, close]) {
+          await expect.element(button).toBeVisible();
+          expect(button.element().getBoundingClientRect().top).toBeGreaterThan(
+            footerAlert()!.getBoundingClientRect().bottom,
+          );
+        }
+        if (ending === "Back") await back.click();
+        else camera.stream.getVideoTracks()[0]!.dispatchEvent(new Event("ended"));
+        await expect.element(refusal).not.toBeInTheDocument();
+        expect(seen).toEqual([]);
+      } finally {
+        camera.stop();
       }
-      await back.click();
-      await expect.element(refusal).not.toBeInTheDocument();
-      expect(seen).toEqual([]);
-    } finally {
-      camera.stop();
-    }
-  });
+    },
+  );
 
   it("opens on the list again after it was closed while scanning", async () => {
     vi.spyOn(navigator.mediaDevices, "getUserMedia").mockRejectedValue(
