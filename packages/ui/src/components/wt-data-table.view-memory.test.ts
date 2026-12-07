@@ -141,6 +141,17 @@ test("changing the view key ends a temporary filter on the retained table", asyn
   expect(shownKeys(el)).toEqual(["1", "2", "3"]);
 });
 
+test("keeps a remembered filter while only some choices have loaded", async () => {
+  const viewKey = "people.partial";
+  sessionStorage.setItem(viewKey, JSON.stringify({ filters: { status: "off" } }));
+  const pending = { options: [statusFilter.options[0]!], optionsPending: true };
+  const el = await peopleTable({ viewKey, columns: [name, statusColumn(pending)] });
+  expect(shownKeys(el)).toEqual(["2"]);
+  el.columns = [name, statusColumn({})];
+  await el.updateComplete;
+  expect(shownKeys(el)).toEqual(["2"]);
+});
+
 test("a stored multi-select choice holding a value that is not text is ignored whole", async () => {
   sessionStorage.setItem("people.mixed", JSON.stringify({ filters: { status: [1, "off"] } }));
   const el = await peopleTable({

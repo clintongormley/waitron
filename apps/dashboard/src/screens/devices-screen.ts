@@ -891,7 +891,6 @@ export class DevicesScreen extends LitElement {
     await table.updateComplete;
     const id = this.profileFilterId;
     if (!this.isConnected || id === this.#appliedProfileFilter) return;
-    if (id !== null && !this.profilesRead && !this.#queries.failing("listDeviceProfiles")) return;
     this.#appliedProfileFilter = id;
     if (id === null) table.restoreFilter("profile");
     else table.chooseFilter("profile", [id], { remember: false });
@@ -1778,27 +1777,16 @@ export class DevicesScreen extends LitElement {
           label: t("devices.device_profile"),
           allLabel: t("devices.filter_profile_all"),
           value: (d) => (d.profileRetired ? "retired" : (d.deviceProfileId ?? "none")),
-          options:
-            !this.profilesRead && !this.#queries.failing("listDeviceProfiles")
-              ? []
-              : [
-                  ...this.deviceProfiles.map((profile) => ({
-                    value: profile.id,
-                    label: profile.name,
-                  })),
-                  ...(this.profileFilterId !== null &&
-                  !this.deviceProfiles.some(({ id }) => id === this.profileFilterId)
-                    ? [
-                        {
-                          value: this.profileFilterId,
-                          label: t("devices.linked_profile"),
-                          fixed: true,
-                        },
-                      ]
-                    : []),
-                  { value: "none", fixed: true, label: t("equipment.none") },
-                  { value: "retired", fixed: true, label: t("devices.profile_deleted") },
-                ],
+          optionsPending: !this.profilesRead,
+          options: [
+            ...this.deviceProfiles.map((profile) => ({ value: profile.id, label: profile.name })),
+            ...(this.profileFilterId !== null &&
+            !this.deviceProfiles.some(({ id }) => id === this.profileFilterId)
+              ? [{ value: this.profileFilterId, label: t("devices.linked_profile"), fixed: true }]
+              : []),
+            { value: "none", fixed: true, label: t("equipment.none") },
+            { value: "retired", fixed: true, label: t("devices.profile_deleted") },
+          ],
         },
         choosable: "shown",
         label: t("devices.device_profile"),

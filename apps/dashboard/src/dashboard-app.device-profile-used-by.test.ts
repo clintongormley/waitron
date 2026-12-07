@@ -93,6 +93,31 @@ it("keeps unrelated devices off screen while the linked profile label loads", as
   await expect.element(page.getByText("Counter till", { exact: true })).toBeVisible();
 });
 
+it("keeps a saved No profile filter while the profile list loads", async () => {
+  sessionStorage.setItem(viewKey, JSON.stringify({ filters: { profile: "none" } }));
+  let sendProfiles!: () => void;
+  const pending = new Promise<void>((resolve) => (sendProfiles = resolve));
+  const { app } = await mountProfileApp({
+    path: "/devices",
+    respond(path) {
+      if (path === "/management-api/device-profiles")
+        return pending.then(() => Response.json({ deviceProfiles: [deviceProfile] }));
+    },
+    devices: [device, { ...device, id: "spare", label: "Unassigned till", deviceProfileId: null }],
+  });
+  try {
+    const table = () => deviceScreen(app).shadowRoot!.querySelector("wt-data-table");
+    await expect.poll(() => Boolean(table()?.loading || table()?.rows.length)).toBe(true);
+    await expect
+      .element(page.getByText("Counter till", { exact: true }), { timeout: 1000 })
+      .not.toBeInTheDocument();
+  } finally {
+    sendProfiles();
+  }
+  await expect.element(page.getByText("Unassigned till", { exact: true })).toBeVisible();
+  await expect.element(page.getByText("Counter till", { exact: true })).not.toBeInTheDocument();
+});
+
 it("keeps a filter selected in Devices after leaving a linked view", async () => {
   const { app } = await mountProfileApp({
     path: "/devices/profile/dp1",
