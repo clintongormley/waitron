@@ -128,6 +128,17 @@ export class TillLockScreen extends LitElement {
 
       ${floatingServerNotice("wt-banner[data-server-notice]")}
 
+      /* Under Choose your name the panel overlaps only the card's top edge, whatever its words wrap
+         to, and the card's grey shapes start below it. */
+      .heading + wt-banner[data-server-notice] {
+        block-size: auto;
+        margin-block-end: calc(-1 * var(--wt-space-5));
+      }
+
+      .heading + wt-banner[data-server-notice] + .first-content-read .read-list-shapes {
+        padding-block-start: calc(var(--wt-space-4) + var(--wt-space-5));
+      }
+
       .switch-place {
         margin-block-start: auto;
         padding-block-start: var(--wt-space-6);

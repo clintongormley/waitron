@@ -2,7 +2,14 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { userEvent } from "vitest/browser";
 import { applyTokens } from "@waitron/ui";
 import type { LitElement } from "lit";
-import { cleanupWidgets, mountWidget, pageAt, resetPage } from "../widgets/test-helpers.js";
+import {
+  cleanupWidgets,
+  mountWidget,
+  pageAt,
+  resetPage,
+  shadowStrength,
+} from "../widgets/test-helpers.js";
+import { setLocale, t } from "../i18n/t.js";
 import type { TillApi } from "../api/client.js";
 import type { TillLockScreen } from "./till-lock-screen.js";
 import "./till-lock-screen.js";
@@ -14,6 +21,7 @@ beforeEach(() => {
   applyTokens(document.documentElement);
 });
 afterEach(async () => {
+  setLocale("en-GB");
   cleanupWidgets();
   if (rootStyle === null) document.documentElement.removeAttribute("style");
   else document.documentElement.setAttribute("style", rootStyle);
@@ -55,9 +63,50 @@ it("keeps the sign-in's notice, heading and language button 16 px from both edge
   );
 });
 
-it("floats the no-box panel under Choose your name on a 390 px phone sign-in, over the top of the grey staff shapes, leaving the heading where it sits with no panel", async () => {
+it.each(["en-GB", "es-ES"])(
+  "floats the no-box panel under Choose your name on a 390 px phone sign-in in %s, over the top of the staff card with its grey shapes below the panel, leaving the heading where it sits with no panel",
+  async (locale) => {
+    setLocale(locale);
+    await pageAt(PHONE, 844);
+    const checkAgain = vi.fn();
+    const { el } = await mountWidget<TillLockScreen>("till-lock-screen", {
+      api: {
+        listStaff: vi.fn().mockRejectedValue(new TypeError("Failed to fetch")),
+        getLocales: vi.fn().mockResolvedValue({ locales: [], venueDefault: "en-GB" }),
+      } as unknown as TillApi,
+      noBoxAnswering: true,
+      bootFailed: true,
+    });
+    el.addEventListener("check-again", checkAgain);
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    await el.updateComplete;
+    const banner = el.shadowRoot!.querySelector<LitElement>("wt-banner[data-no-box]")!;
+    await banner.updateComplete;
+    const panel = banner.shadowRoot!.querySelector(".panel")!.getBoundingClientRect();
+    const heading = el.shadowRoot!.querySelector("h1.heading")!.getBoundingClientRect();
+    const shapes = el.shadowRoot!.querySelector(".first-content-read")!.getBoundingClientRect();
+    const firstShape = el
+      .shadowRoot!.querySelector(".first-content-read wt-placeholder")!
+      .getBoundingClientRect();
+    banner.style.display = "none";
+    const unshown = el.shadowRoot!.querySelector("h1.heading")!.getBoundingClientRect();
+    banner.style.display = "";
+
+    expect(banner.getAttribute("message")).toBe(t("server.none_answering", locale));
+    expect(heading.top).toBeCloseTo(unshown.top, 0);
+    expect(firstShape.top).toBeGreaterThanOrEqual(panel.bottom);
+    expect(panel.top).toBeGreaterThanOrEqual(heading.bottom);
+    expect(panel.top).toBeLessThanOrEqual(shapes.top + 0.5);
+    expect(
+      el.shadowRoot!.elementFromPoint(heading.left + 4, heading.top + heading.height / 2),
+    ).toBe(el.shadowRoot!.querySelector("h1.heading"));
+    await userEvent.click(banner.shadowRoot!.querySelector("wt-button[part=action]")!);
+    expect(checkAgain).toHaveBeenCalledOnce();
+  },
+);
+
+it("darkens the sign-in's floating no-box panel shadow in dark theme, and keeps the shared shadow alone in light", async () => {
   await pageAt(PHONE, 844);
-  const checkAgain = vi.fn();
   const { el } = await mountWidget<TillLockScreen>("till-lock-screen", {
     api: {
       listStaff: vi.fn().mockRejectedValue(new TypeError("Failed to fetch")),
@@ -66,28 +115,17 @@ it("floats the no-box panel under Choose your name on a 390 px phone sign-in, ov
     noBoxAnswering: true,
     bootFailed: true,
   });
-  el.addEventListener("check-again", checkAgain);
   await new Promise((resolve) => setTimeout(resolve, 0));
   await el.updateComplete;
   const banner = el.shadowRoot!.querySelector<LitElement>("wt-banner[data-no-box]")!;
   await banner.updateComplete;
-  const panel = banner.shadowRoot!.querySelector(".panel")!.getBoundingClientRect();
-  const heading = el.shadowRoot!.querySelector("h1.heading")!.getBoundingClientRect();
-  const shapes = el.shadowRoot!.querySelector(".first-content-read")!.getBoundingClientRect();
-  banner.style.display = "none";
-  const unshown = el.shadowRoot!.querySelector("h1.heading")!.getBoundingClientRect();
-  const unshownShapes = el
-    .shadowRoot!.querySelector(".first-content-read")!
-    .getBoundingClientRect();
-  banner.style.display = "";
+  const shadow = () =>
+    shadowStrength(getComputedStyle(banner.shadowRoot!.querySelector(".panel")!).boxShadow);
+  el.parentElement!.setAttribute("data-theme", "light");
+  const light = shadow();
+  el.parentElement!.setAttribute("data-theme", "dark");
+  const dark = shadow();
 
-  expect(heading.top).toBeCloseTo(unshown.top, 0);
-  expect(shapes.top).toBeCloseTo(unshownShapes.top, 0);
-  expect(panel.top).toBeGreaterThanOrEqual(heading.bottom);
-  expect(panel.top).toBeLessThanOrEqual(shapes.top + 0.5);
-  expect(el.shadowRoot!.elementFromPoint(heading.left + 4, heading.top + heading.height / 2)).toBe(
-    el.shadowRoot!.querySelector("h1.heading"),
-  );
-  await userEvent.click(banner.shadowRoot!.querySelector("wt-button[part=action]")!);
-  expect(checkAgain).toHaveBeenCalledOnce();
+  expect(light.painted).toEqual(["rgba(0, 0, 0, 0.16) 0px 8px 24px 0px"]);
+  expect(dark.alpha).toBeGreaterThanOrEqual(0.45);
 });

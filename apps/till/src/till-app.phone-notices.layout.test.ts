@@ -11,6 +11,7 @@ import {
   pageAt,
   resetPage,
   servedMenus,
+  shadowStrength,
 } from "./widgets/test-helpers.js";
 import { emit, flush, lock, resetBillPayDrafts, stubApi } from "../test/bill-pay-app.js";
 import { setLocale, t } from "./i18n/t.js";
@@ -477,6 +478,27 @@ describe("the no-box panel on a 390 × 844 phone Counter, whatever its words wra
     );
     expect(getComputedStyle(banner).zIndex).toBe("1");
   });
+
+  it.each([
+    ["no box answering", false, "wt-banner[data-no-box]", undefined],
+    ["no box taking sales", "waiting" as const, "wt-banner[data-server-notice][variant=panel]", []],
+  ])(
+    "darkens the %s panel's shadow in dark theme so it floats, and keeps the shared shadow alone in light",
+    async (_name, boxAnswers, selector, orders) => {
+      const el = await phoneCounter(boxAnswers, true, orders);
+      await floatingPanel(el, selector);
+      const banner = el.shadowRoot!.querySelector<LitElement>(selector)!;
+      const shadow = () =>
+        shadowStrength(getComputedStyle(banner.shadowRoot!.querySelector(".panel")!).boxShadow);
+      el.parentElement!.setAttribute("data-theme", "light");
+      const light = shadow();
+      el.parentElement!.setAttribute("data-theme", "dark");
+      const dark = shadow();
+
+      expect(light.painted).toEqual(["rgba(0, 0, 0, 0.16) 0px 8px 24px 0px"]);
+      expect(dark.alpha).toBeGreaterThanOrEqual(0.45);
+    },
+  );
 });
 
 it.each([

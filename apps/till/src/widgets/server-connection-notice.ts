@@ -11,6 +11,20 @@ export const serverConnectionNoticeStyles = css`
   }
 `;
 
+/** The shared shadow barely shows on the dark page, so the floating panel matched by `at` adds a
+ * second layer that paints only in dark theme. */
+export function floatingPanelShadow(at: string): CSSResult {
+  return css`
+    ${unsafeCSS(at)}::part(bar) {
+      box-shadow:
+        var(--wt-shadow-2),
+        0 var(--wt-space-1) var(--wt-space-3) light-dark(transparent, var(--wt-color-scrim)),
+        0 var(--wt-space-2) var(--wt-space-5) var(--wt-space-1)
+          light-dark(transparent, var(--wt-color-scrim));
+    }
+  `;
+}
+
 /** The panel matched by `at` floats over what follows it, its top where it would sit in the page,
  * and takes no room. */
 export function floatingServerNotice(at: string): CSSResult {
@@ -21,6 +35,8 @@ export function floatingServerNotice(at: string): CSSResult {
       block-size: 0;
       margin-block-end: 0;
     }
+
+    ${floatingPanelShadow(at)}
   `;
 }
 

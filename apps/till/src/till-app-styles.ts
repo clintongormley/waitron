@@ -1,6 +1,7 @@
 import { css, unsafeCSS } from "lit";
 import { dangerPanelStyles } from "@waitron/ui/src/danger-panel.js";
 import { PHONE_WIDTH } from "./widgets/chooser-styles.js";
+import { floatingPanelShadow } from "./widgets/server-connection-notice.js";
 import { tillAppLayoutStyles } from "./till-app-layout-styles.js";
 import { finishOverpaidStyles } from "./widgets/finish-overpaid-sheet.js";
 import { COUNTER_LIST_WIDTH } from "./screens/till-counter-floor.js";
@@ -102,6 +103,8 @@ export const tillAppStyles = css`
     position: relative;
     z-index: 1;
   }
+
+  ${floatingPanelShadow(COUNTER_PANEL)}
 
   @media not ${unsafeCSS(PHONE_WIDTH)} {
     ${unsafeCSS(COUNTER_PANEL)} {
