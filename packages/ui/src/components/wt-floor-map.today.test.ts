@@ -285,6 +285,20 @@ it("marks the table under a dragged table as the drop target, and clears it on r
   expect(drops).toEqual([{ tableId: "t1", x: 6, y: 5, targetId: "t2" }]);
 });
 
+it("keeps the dragged table's name while it moves over empty floor, and hides it only over a target", async () => {
+  const el = await zoomedDragMap([t1, t2]);
+  const name = () => button(el, "t1").querySelector('[part="name"]')?.textContent;
+  hold(el, 300, 150);
+  move(el, 390, 150);
+  await el.updateComplete;
+  expect(targets(el)).toEqual([]);
+  expect(name()).toBe("T1");
+  move(el, 150, 150);
+  await el.updateComplete;
+  expect(targets(el)).toEqual(["t2"]);
+  expect(name()).toBeUndefined();
+});
+
 it("keeps the moving outline above the highlighted target and the target clear", async () => {
   const el = await zoomedDragMap([t1, t2]);
   hold(el, 300, 150);

@@ -1,5 +1,5 @@
 import { afterEach, expect, test } from "vitest";
-import { userEvent } from "vitest/browser";
+import { page, userEvent } from "vitest/browser";
 import { cleanup, host, mount } from "../test-helpers.js";
 import "./wt-combobox.js";
 import "./wt-full-screen-panel.js";
@@ -31,17 +31,19 @@ async function inPanel({
   after = 40,
   rows = 5,
   attributes = "open-below",
+  search = "never",
 }: {
   height: number;
   before: number;
   after?: number;
   rows?: number;
   attributes?: string;
+  search?: string;
 }) {
   const panel = await mount(`<wt-full-screen-panel>
       <div slot="header" style="height: ${HEADER}px"></div>
       <div style="height: ${before}px"></div>
-      <wt-combobox label="Printer" search="never" ${attributes}></wt-combobox>
+      <wt-combobox label="Printer" search="${search}" ${attributes}></wt-combobox>
       <div style="height: ${after}px"></div>
       <div slot="footer" style="height: ${FOOTER}px"></div>
     </wt-full-screen-panel>`);
@@ -431,9 +433,12 @@ test("a field beside the open one, cut by the panel's top edge down past the ope
 // `stay-in-box` places the list inside the same box, adding no room to it. The body here runs
 // from 40 px to `height` − 80 px.
 test("with stay-in-box the list opens below a field that has room for it in the box, scrolling nothing", async () => {
+  // The till's invoice Printer list (device-sheet.ts) can name more printers than the stylesheet's
+  // cap of six rows' height shows at once.
   const { el, body, trigger, popup } = await inPanel({
     height: 600,
     before: 0,
+    rows: 8,
     attributes: "stay-in-box",
   });
   await open(trigger);
@@ -442,6 +447,10 @@ test("with stay-in-box the list opens below a field that has room for it in the 
   expect(el.style.marginBlockEnd).toBe("");
   expect(list.top).toBeCloseTo(trigger.getBoundingClientRect().bottom, 0);
   expect(list.bottom).toBeLessThanOrEqual(body.getBoundingClientRect().bottom - 8);
+  const row = el.shadowRoot!.querySelector('[role="option"]')!.getBoundingClientRect();
+  expect(
+    el.shadowRoot!.querySelector('[role="listbox"]')!.getBoundingClientRect().height,
+  ).toBeCloseTo(row.height * 6, 0);
 });
 
 test("with stay-in-box the list opens above a field whose room below in the box is short, scrolling nothing and adding no room", async () => {
@@ -599,4 +608,67 @@ test("with stay-in-box the part of a box above the window is no room for the lis
   expect(trigger.getBoundingClientRect().top).toBeCloseTo(150, 0);
   expect(list.top).toBeCloseTo(trigger.getBoundingClientRect().bottom, 0);
   expect(list.bottom).toBeCloseTo(400 - 8, 0);
+});
+
+test("with reserve-popup-space the open list's height is kept below the field as the host's margin, and the host's own margin comes back on close", async () => {
+  // The till's other-card payment form (other-card-pay.ts) reserves the room.
+  const { el, trigger, popup } = await inPanel({
+    height: 600,
+    before: 40,
+    after: 600,
+    attributes: 'open-below reserve-popup-space variant="boxed" label-above required',
+    search: "auto",
+  });
+  el.options = [
+    { value: "bar", label: "Bar terminal", trailing: "bank" },
+    { value: "terrace", label: "Terrace terminal", trailing: "SumUp" },
+  ];
+  el.style.marginBlockEnd = "12px";
+  await open(trigger);
+  expect(el.style.marginBlockEnd).toBe(`${popup.getBoundingClientRect().height}px`);
+  await userEvent.keyboard("{Escape}");
+  expect(el.style.marginBlockEnd).toBe("12px");
+});
+
+test("with open-below, a field that already has room below opens its list without scrolling or adding room", async () => {
+  const { el, body, trigger, popup } = await inPanel({
+    height: 600,
+    before: 300,
+    after: 600,
+    rows: 3,
+  });
+  body.scrollTop = 100;
+  await open(trigger);
+  expect(body.scrollTop).toBe(100);
+  expect(el.style.marginBlockEnd).toBe("");
+  expect(popup.getBoundingClientRect().top).toBeCloseTo(trigger.getBoundingClientRect().bottom, 0);
+});
+
+test("without open-below a list too tall for the window fills the room below the field to 8 px above the window's foot", async () => {
+  const [width, height] = [innerWidth, innerHeight];
+  // The room cuts a row past three quarters of its height, where a stay-in-box list would stop sooner.
+  await page.viewport(360, 314);
+  try {
+    const { el, trigger, popup } = await inPanel({
+      height: 314,
+      before: 20,
+      rows: 80,
+      attributes: "",
+    });
+    await open(trigger);
+    expect(popup.getBoundingClientRect().top).toBeCloseTo(
+      trigger.getBoundingClientRect().bottom,
+      0,
+    );
+    expect(popup.getBoundingClientRect().bottom).toBeCloseTo(innerHeight - 8, 0);
+    const listEnd = el
+      .shadowRoot!.querySelector('[role="listbox"]')!
+      .getBoundingClientRect().bottom;
+    const cut = [...el.shadowRoot!.querySelectorAll('[role="option"]')]
+      .map((row) => row.getBoundingClientRect())
+      .find((row) => row.bottom > listEnd)!;
+    expect(listEnd - cut.top).toBeGreaterThan((cut.height * 3) / 4);
+  } finally {
+    await page.viewport(width, height);
+  }
 });

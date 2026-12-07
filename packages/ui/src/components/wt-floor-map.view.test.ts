@@ -1,5 +1,5 @@
-import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import { userEvent } from "vitest/browser";
+import { afterEach, beforeEach, expect, it, onTestFinished, vi } from "vitest";
+import { commands, userEvent } from "vitest/browser";
 import { cleanup, mountInShadowRoot } from "../test-helpers.js";
 import { applyTokens } from "../tokens/index.js";
 import type { PlanPlacement } from "../floor-plan-geometry.js";
@@ -242,17 +242,40 @@ it("pages from the background only at fit, with enough travel towards an offered
 });
 
 it.each([
-  { outcome: "short", travel: 20, offersPage: false },
-  { outcome: "declined", travel: 90, offersPage: true },
+  {
+    outcome: "short",
+    travel: 20,
+    offersPage: false,
+    reducedMotion: false,
+    motion: "told to animate",
+  },
+  {
+    outcome: "declined",
+    travel: 90,
+    offersPage: true,
+    reducedMotion: false,
+    motion: "told to animate",
+  },
+  // The till never sets the floor screen's reducedMotion, so its floor panel
+  // (till-floor-map-panel.ts) hands the map undefined.
+  {
+    outcome: "short",
+    travel: 20,
+    offersPage: false,
+    reducedMotion: undefined,
+    motion: "told nothing, the browser allowing motion",
+  },
 ])(
-  "shows the neighbouring room name and returns the map after a $outcome swipe",
-  async ({ travel, offersPage }) => {
+  "shows the neighbouring room name and returns the map after a $outcome swipe, $motion",
+  async ({ travel, offersPage, reducedMotion }) => {
+    await commands.emulateReducedMotion("no-preference");
+    onTestFinished(() => commands.emulateReducedMotion(null));
     const el = await map([t1]);
     applyTokens((el.getRootNode() as ShadowRoot).host as HTMLElement);
     const pages = vi.fn();
     el.addEventListener("wt-floor-map-page", pages);
     el.style.setProperty("--wt-tap-min", "44px");
-    el.reducedMotion = false;
+    el.reducedMotion = reducedMotion;
     el.swipeZones = { next: undefined, previous: { name: "Patio", tables: [] } };
     await el.updateComplete;
     down(el, 50, 25);
@@ -263,6 +286,8 @@ it.each([
     expect(preview()?.hasAttribute("data-preview-previous")).toBe(true);
     up(el, 50 + travel, 25);
     expect(pages).toHaveBeenCalledTimes(offersPage ? 1 : 0);
+    await el.updateComplete;
+    expect(preview()?.textContent?.trim()).toBe("Patio");
     const slide = el.shadowRoot!.querySelector(".map-content")!.getAnimations()[0]!;
     expect((slide.effect as KeyframeEffect).getKeyframes().map((frame) => frame.transform)).toEqual(
       [`translateX(${travel}px)`, "none"],
