@@ -60,6 +60,7 @@ export const dashboardPath: UrlPathConfig = {
       section: "section",
       "price-filter": "filter",
       "edit-section": "edit-section",
+      "edit-placement": "edit-placement",
     },
     "set-menus": { setMenu: "menu", view: "view" },
     extras: { list: "list" },

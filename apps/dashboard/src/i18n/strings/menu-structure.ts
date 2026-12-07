@@ -153,6 +153,7 @@ export const catalanMenuStructure = {
   "menus.publish_waits_clashes": "{count} conflictes impedeixen publicar",
   "menus.edit_section": "Edita la secció",
   "menus.section_unavailable": "Aquesta secció no està disponible en aquesta carta.",
+  "menus.include_unavailable": "Aquesta inclusió de carta ja no està disponible.",
   "menus.delete_section": "Elimina la secció",
   "menus.delete_section_note":
     "Vols eliminar {name} i les {count} seccions que conté? Els productes es mantenen.",
@@ -229,6 +230,7 @@ export const valencianMenuStructure = {
   "menus.name_taken": "Ja hi ha una altra carta amb este nom.",
   "menus.unavailable": "Esta carta no està disponible en esta llista.",
   "menus.section_unavailable": "Esta secció no està disponible en esta carta.",
+  "menus.include_unavailable": "Esta inclusió de carta ja no està disponible.",
   "menus.open": "Obri",
   "menus.filter_attention": "Requerixen atenció",
   "menus.delete_product_count": "Esta carta té {count} productes.",

@@ -354,6 +354,11 @@ copy its address from the browser’s menu.
 In **Structure**, you can open a saved section's **Edit…** link or its swatch in another tab the
 same way. In the current tab, Back closes the section editor and keeps your Structure changes.
 
+For an included menu you’ve already saved in **Structure**, use its row menu’s **Edit…** link to
+change how it appears here. You can open that link in another tab too. Save the editor, then save
+**Structure** in that same tab to apply the change. For an included Drinks menu, choose
+**Open Drinks** to open its own **Structure**.
+
 To remove a menu permanently, find it under **Menus** or **Set menus**. Choose **Delete…** from
 its row menu, check the product count and choose any replacements the window asks for. Under
 **What changes**, check which menus will stop including it when you next publish them.

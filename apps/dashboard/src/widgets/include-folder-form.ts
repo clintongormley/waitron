@@ -5,6 +5,7 @@ import { customElement, property, state } from "lit/decorators.js";
 import {
   baseStyles,
   CALENDAR_COLOUR_TOKENS,
+  currentContentLanguages,
   type ColourUser,
   draftScopeFor,
   focusFirstInvalid,
@@ -34,10 +35,16 @@ import "@waitron/ui/src/components/wt-switch.js";
 import "./image-upload.js";
 import { sameValue } from "./product-editor-model.js";
 import "@waitron/ui/src/components/wt-colour-chooser.js";
-import { menuColourChoices, menuColourUsedByLabel } from "./menu-colour-choices.js";
+import {
+  menuColourChoices,
+  menuColourUsedByLabel,
+  menuSectionColourUsers,
+} from "./menu-colour-choices.js";
 import { optionalTextFields } from "./form-fields.js";
 import type { ImageUploader } from "./image-upload.js";
 import { fill, t } from "../i18n/t.js";
+import type { MenuStructure, MenuStructureNode } from "../api/menu-api.js";
+import { ownPresentation } from "./menu-structure-table.js";
 
 const FOLLOW_MENU_COLOUR = "follow";
 
@@ -98,6 +105,7 @@ export class IncludeFolderForm extends LitElement {
     `,
   ];
   @property({ type: Boolean }) open = false;
+  @property({ attribute: false }) placementId?: string;
   @property({ type: Boolean }) busy = false;
   @property({ attribute: false }) api?: ImageUploader;
   @property({ attribute: false }) languages: ContentLanguages = {
@@ -158,7 +166,7 @@ export class IncludeFolderForm extends LitElement {
   }
 
   protected override willUpdate(changes: PropertyValues<this>): void {
-    if (changes.has("open") && this.open) {
+    if (this.open && (changes.has("open") || changes.has("placementId"))) {
       this.#scope?.dispose();
       this.#scope = undefined;
       this.#baseline = undefined;
@@ -446,4 +454,39 @@ declare global {
   interface HTMLElementTagNameMap {
     "dashboard-include-folder-form": IncludeFolderForm;
   }
+}
+
+export function renderIncludeEditor(options: {
+  node?: MenuStructureNode;
+  structure: MenuStructure | null;
+  menuId: string | null;
+  menuName: string;
+  busy: boolean;
+  api: ImageUploader;
+  closed(): void;
+  save(input: IncludeFolderInput): void;
+  cancel(): void;
+}) {
+  const { node, structure, menuId, menuName, busy, api, closed, save, cancel } = options;
+  return html`<dashboard-include-folder-form
+    data-test="include-folder-form"
+    .open=${node !== undefined}
+    .placementId=${node?.memberId}
+    .busy=${busy}
+    .api=${api}
+    .languages=${currentContentLanguages()}
+    menuName=${menuName}
+    .own=${node ? ownPresentation(node) : { names: {}, image: null, color: null }}
+    .value=${node?.folder ?? null}
+    .colourUsers=${node ? menuSectionColourUsers(structure, menuId, undefined, node.memberId) : []}
+    @wt-close=${{ handleEvent: closed, capture: true }}
+    @wt-submit=${(event: CustomEvent<IncludeFolderInput>) => {
+      event.stopPropagation();
+      save(event.detail);
+    }}
+    @wt-cancel=${(event: Event) => {
+      event.stopPropagation();
+      cancel();
+    }}
+  ></dashboard-include-folder-form>`;
 }

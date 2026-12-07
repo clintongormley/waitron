@@ -7,7 +7,13 @@ import {
 import type { MenuStructureNode } from "../api/menu-api.js";
 import type { MenuStructureDraft } from "../widgets/menu-structure-draft.js";
 
-export const clearStructureAddress = { section: null, "price-filter": null, "edit-section": null };
+const sectionEditor = "edit-section";
+const placementEditor = "edit-placement";
+type EditorKey = typeof sectionEditor | typeof placementEditor;
+type Editor = { key: EditorKey; id: string };
+const editorKeys = [sectionEditor, placementEditor] as const;
+const clearEditors = { [sectionEditor]: null, [placementEditor]: null };
+export const clearStructureAddress = { section: null, "price-filter": null, ...clearEditors };
 
 export function ownedSections(
   nodes: readonly MenuStructureNode[],
@@ -30,75 +36,93 @@ function structurePath(
   menu: string,
   section: string | null,
   filter: "clashes" | null,
-  editor: string | null,
+  editor: Editor | null,
 ): string {
   return (
     `/menus/menu/${encodePathSegment(menu)}/view/structure` +
     (section === null ? "" : `/section/${encodePathSegment(section)}`) +
     (filter === null ? "" : `/filter/${filter}`) +
-    (editor === null ? "" : `/edit-section/${encodePathSegment(editor)}`)
+    (editor === null ? "" : `/${editor.key}/${encodePathSegment(editor.id)}`)
   );
 }
 
 function withoutEditor(pathname: string): string {
   const parts = pathname.split("/");
-  for (let index = 2; index + 1 < parts.length; index += 2)
-    if (parts[index] === "edit-section") {
+  for (let index = parts.length - 2; index >= 2; index--) {
+    if (index % 2 === 0 && (parts[index] === sectionEditor || parts[index] === placementEditor))
       parts.splice(index, 2);
-      break;
-    }
+  }
   return parts.join("/");
 }
 
-export class MenuSectionAddress {
-  readonly #history: DialogEntryHistory;
-  #linked: string | null = null;
+export class MenuStructureAddress {
+  readonly #history: Record<EditorKey, DialogEntryHistory>;
+  #linked: Editor | null = null;
 
   constructor(private readonly url: UrlStateController) {
-    this.#history = new DialogEntryHistory(url, "edit-section");
+    this.#history = {
+      [sectionEditor]: new DialogEntryHistory(url, sectionEditor),
+      [placementEditor]: new DialogEntryHistory(url, placementEditor),
+    };
   }
 
-  get id(): string | null {
-    return this.url.read("edit-section");
+  get editor(): Editor | null {
+    for (const key of editorKeys) {
+      const id = this.url.read(key);
+      if (id !== null) return { key, id };
+    }
+    return null;
   }
 
-  href(id: string): string | null {
+  get hasBothEditors(): boolean {
+    return editorKeys.every((key) => this.url.read(key) !== null);
+  }
+
+  fields(keep: boolean) {
+    const editor = keep ? this.editor : null;
+    return editor ? { ...clearEditors, [editor.key]: editor.id } : clearEditors;
+  }
+
+  href(key: EditorKey, id: string): string | null {
     const menu = this.url.read("menu");
     if (menu === null || this.url.read("view") !== "structure") return null;
     return structurePath(
       menu,
       this.url.read("section"),
       this.url.read("price-filter") === "clashes" ? "clashes" : null,
-      id,
+      { key, id },
     );
   }
 
   rewrite(menu: string, section: string | null, filter: "clashes" | null): void {
     const guard = navigationGuardFor(window);
     if (!guard) {
-      void this.url.write({ section, "price-filter": filter }, true);
+      void this.url.write({ section, "price-filter": filter, ...this.fields(true) }, true);
       return;
     }
     const next = new URL(guard.href);
-    const pathname = structurePath(menu, section, filter, this.id);
+    const pathname = structurePath(menu, section, filter, this.editor);
     if (next.pathname === pathname) return;
     next.pathname = pathname;
     guard.rewrite(next);
   }
 
-  open(id: string): Promise<void> {
-    return this.#history.push(id);
+  open(key: EditorKey, id: string): Promise<void> {
+    return this.#history[key].push(
+      id,
+      editorKeys.filter((other) => other !== key),
+    );
   }
 
-  async close(): Promise<void> {
-    const id = this.id;
-    if (id !== null) await this.#history.close(id);
+  async close(key: EditorKey): Promise<void> {
+    const editor = this.editor;
+    if (editor?.key === key) await this.#history[key].close(editor.id);
   }
 
   #clearMissing(): void {
     const guard = navigationGuardFor(window);
     if (!guard) {
-      void this.url.write({ "edit-section": null }, true);
+      void this.url.write(clearEditors, true);
       return;
     }
     const next = new URL(guard.href);
@@ -107,28 +131,32 @@ export class MenuSectionAddress {
   }
 
   /** undefined leaves the current form alone, null closes a form opened by its address. */
-  restore(draft: MenuStructureDraft, missing: () => void): string | null | undefined {
-    const id = this.url.read("view") === "structure" ? this.id : null;
-    if (id === null) {
+  restore(draft: MenuStructureDraft, missing: (key: EditorKey) => void): Editor | null | undefined {
+    const editor = this.url.read("view") === "structure" ? this.editor : null;
+    if (editor === null) {
       if (this.#linked === null) return undefined;
       this.#linked = null;
       return null;
     }
     if (draft.structure === null) return undefined;
-    if (
-      !draft.hasSavedSection(id) ||
-      !ownedSections(draft.structure.nodes).some(({ sectionId }) => sectionId === id)
-    ) {
-      missing();
+    const { key, id } = editor;
+    const alreadyOpen = this.#linked?.key === key && this.#linked.id === id;
+    const available =
+      key === sectionEditor
+        ? draft.hasSavedSection(id) &&
+          ownedSections(draft.structure.nodes).some(({ sectionId }) => sectionId === id)
+        : (alreadyOpen || draft.hasSavedPlacement(id)) && draft.includePlacement(id) !== undefined;
+    if (!available) {
+      missing(key);
       this.#linked = null;
       this.#clearMissing();
       return null;
     }
-    if (id === this.#linked) return undefined;
-    return (this.#linked = id);
+    if (alreadyOpen) return undefined;
+    return (this.#linked = editor);
   }
 
-  scopes(destination: URL, form: object | null | undefined): readonly object[] | undefined {
+  scopes(destination: URL, root: ParentNode): readonly object[] | undefined {
     if (this.url.read("dashboard") !== "menus" || this.url.read("view") !== "structure")
       return undefined;
     const current = new URL(navigationGuardFor(window)?.href ?? location.href);
@@ -140,6 +168,10 @@ export class MenuSectionAddress {
       withoutEditor(destination.pathname) !== withoutEditor(current.pathname)
     )
       return undefined;
-    return form ? [form] : [];
+    return Array.from(
+      root.querySelectorAll<HTMLElement & { open: boolean }>(
+        '[data-test="section-form"], [data-test="include-folder-form"]',
+      ),
+    ).filter((form) => form.open);
   }
 }

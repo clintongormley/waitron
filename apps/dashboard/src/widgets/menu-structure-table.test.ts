@@ -895,6 +895,48 @@ it("draws an included menu's Open link as the same entry as its Edit and Remove"
   }
 });
 
+it("opens a saved included-menu placement after a small pointer movement on its Edit link", async () => {
+  const href = "/menus/menu/menu-lunch/view/structure/edit-placement/included-wine";
+  const el = await mount({
+    nodes: [...lunchNodes(), wines()],
+    placementEditHref: (id) => (id === "included-wine" ? href : null),
+  });
+  const edits = listen(el, "wt-include-edit");
+  inTable<HTMLElementTagNameMap["wt-row-actions"]>(
+    el,
+    '[data-test="actions-included-wine"]',
+  )!.show();
+  const link = item(el, "edit-included-wine");
+  expect(link.getAttribute("href")).toBe(href);
+  expect(link.getAttribute("draggable")).toBe("false");
+
+  const { left, top, width, height } = link.getBoundingClientRect();
+  const frame = window.frameElement!.getBoundingClientRect();
+  const scale = frame.width / innerWidth;
+  const x = frame.left + (left + width / 2) * scale;
+  const y = frame.top + (top + height / 2) * scale;
+  const mouse = cdp();
+  await mouse.send("Input.dispatchMouseEvent", {
+    type: "mousePressed",
+    x,
+    y,
+    button: "left",
+    clickCount: 1,
+  });
+  await mouse.send("Input.dispatchMouseEvent", { type: "mouseMoved", x: x + 7, y, buttons: 1 });
+  await mouse.send("Input.dispatchMouseEvent", {
+    type: "mouseReleased",
+    x: x + 7,
+    y,
+    button: "left",
+    clickCount: 1,
+  });
+  expect(edits).toEqual([{ memberId: "included-wine", path: [] }]);
+  expect(row(el, "included-wine")!.getAttribute("aria-expanded")).toBe("false");
+  await toggle(el, "included-wine");
+  expect(row(el, "included-wine")!.getAttribute("aria-expanded")).toBe("true");
+});
+
 it("Edit sends wt-include-edit with the list's path and the member", async () => {
   const nested = lunchNodes().map((node) =>
     node.memberId === "m-drinks" ? { ...node, children: [...node.children!, wines()] } : node,
