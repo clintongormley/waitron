@@ -1430,6 +1430,30 @@ it("empty-scope Settings reaches zones without a selling screen", async () => {
   );
   expect(api.getDeviceZones).toHaveBeenCalledTimes(2);
 });
+it("keeps the Spanish device Settings buttons apart at phone width", async () => {
+  try {
+    await pageAt(1280, 800);
+    const { el } = await mount({ ...selection([], null), zones: [] });
+    await userEvent.click(
+      el.shadowRoot!.querySelector<HTMLElement>("[data-open-device-settings]")!,
+    );
+    setLocale("es-ES");
+    await el.updateComplete;
+    await page.viewport(390, 844);
+    expect(window.innerWidth).toBe(390);
+
+    const hardware = el.shadowRoot!.querySelector("[data-settings-equipment]")!;
+    const zones = el.shadowRoot!.querySelector("[data-settings-zones]")!;
+    expect(zones.textContent?.trim()).toBe(t("device_zones.title", "es-ES"));
+    const first = hardware.shadowRoot!.querySelector("button")!.getBoundingClientRect();
+    const second = zones.shadowRoot!.querySelector("button")!.getBoundingClientRect();
+    expect(Math.max(second.top - first.bottom, second.left - first.right)).toBeGreaterThanOrEqual(
+      8,
+    );
+  } finally {
+    await resetPage();
+  }
+});
 it("retrying a failed settings read preserves edits and an action refusal", async () => {
   const { el, api } = await mount(selection(["bar", "room"], "bar"), {
     setDeviceZones: refusedSave(409, "device_zones.changed", {}),

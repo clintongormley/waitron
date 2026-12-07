@@ -11,6 +11,7 @@ import {
   shownOptions,
 } from "./test-helpers.js";
 import { setLocale, t } from "../i18n/t.js";
+import { es } from "../i18n/strings.js";
 import "./device-sheet.js";
 import type { DeviceSheetPick, TillDeviceSheet } from "./device-sheet.js";
 import type { DeviceEquipment, EquipmentItem } from "../api/device-session-api.js";
@@ -96,10 +97,26 @@ async function open(el: TillDeviceSheet): Promise<void> {
 }
 
 describe("till-device-sheet", () => {
+  it.each([
+    ["en", "Hardware: a printer needs attention"],
+    ["es", es["device_sheet.label_problem"]],
+  ] as const)("names the Pay sheet and its printer warning in %s", async (locale, warning) => {
+    setLocale(locale);
+    const { el } = await mountSheet();
+    const trigger = sheet(el).shadowRoot!.querySelector("button[part=trigger]")!;
+    expect(trigger.getAttribute("aria-label")).toBe("Hardware");
+    el.badge = true;
+    await el.updateComplete;
+    await sheet(el).updateComplete;
+    expect(trigger.getAttribute("aria-label")).toBe(warning);
+    expect(trigger.getAttribute("aria-label")).toMatch(/^Hardware:/);
+    expect(sheet(el).sheetLabel).toBe("Hardware");
+  });
+
   it("keeps its focus ring for a keyboard opener and leaves it off after a pointer click", async () => {
     const { el } = await mountSheet();
     const opener = document.createElement("button");
-    opener.textContent = "Equipment";
+    opener.textContent = "Hardware";
     opener.addEventListener("click", () => el.show());
     el.parentElement!.append(opener);
     const panel = actionSheetPart(popup(el), "sheet");
@@ -198,7 +215,7 @@ describe("till-device-sheet", () => {
     [390, 0],
     [1180, 760],
     [1920, 1200],
-  ] as const)("fits Equipment with a gap under its contents at %i px", async (width, inset) => {
+  ] as const)("fits Hardware with a gap under its contents at %i px", async (width, inset) => {
     const viewport = { width: innerWidth, height: innerHeight };
     try {
       await page.viewport(width, 820);
@@ -295,7 +312,10 @@ describe("till-device-sheet", () => {
       expect(face.status).toBe("loaded");
       expect(document.fonts.has(face)).toBe(true);
       await page.viewport(390, 844);
-      for (const locale of ["en", "es"] as const) {
+      for (const [locale, words] of [
+        ["en", "Scan the QR sticker on the hardware · repeat as needed"],
+        ["es", es["device_sheet.caption"]],
+      ] as const) {
         setLocale(locale);
         const { el } = await mountSheet();
         const host = el.parentElement!;
@@ -310,6 +330,8 @@ describe("till-device-sheet", () => {
         const lines = new Set([...range.getClientRects()].map((each) => Math.round(each.top)));
         expect(lines.size, locale).toBe(1);
         expect(caption.textContent, locale).not.toContain("'");
+        expect(caption.textContent?.trim(), locale).toBe(words);
+        expect(caption.textContent, locale).toContain("hardware");
         cleanupWidgets();
       }
     } finally {
@@ -478,7 +500,6 @@ describe("till-device-sheet", () => {
     expect(box(el, "cardReaderId").error).toBe("Take it first");
     expect(box(el, "receiptPrinterId").error).toBe("");
     expect(sheet(el).querySelector('[slot="badge"]')).not.toBeNull();
-    expect(sheet(el).label).toBe(t("device_sheet.label_problem"));
   });
 
   it("keeps a reader refusal on screen when the reader list comes back empty", async () => {

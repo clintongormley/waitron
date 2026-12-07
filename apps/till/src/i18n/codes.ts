@@ -1034,8 +1034,8 @@ const CODE_MESSAGES: Record<string, { en: string; es: string }> = {
     es: "La impresora se eliminó, así que este trabajo no se volverá a intentar.",
   },
   "device.equipment_held": {
-    en: "Another device has that equipment now.",
-    es: "Otro dispositivo tiene ahora ese equipo.",
+    en: "Another device has that hardware now.",
+    es: "Otro dispositivo tiene ahora ese hardware.",
   },
   "reader.not_held": {
     en: "This device no longer has that card reader. No card was charged.",

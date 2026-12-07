@@ -312,7 +312,7 @@ On a till with permission to print receipts, check **Last email address** before
 invoice.
 
 Choose a printer from your device’s list. Choose **Inherit** to follow the profile. Any other choice
-is saved in **Equipment** for this device. If another device carries the receipt printer,
+is saved in **This device's hardware** on the till. If another device carries the receipt printer,
 Waitron asks before you take it over.
 
 Wait for **Print on {printer}** or **Print a copy on {printer}** to name your destination, then press
@@ -374,8 +374,8 @@ If your print request fails, you can press **Print payment slip** again. To repl
 already printed, use **Reprint** in
 [Print queue](printers.md#print-queue).
 
-If a card reader prints its own payment slip, open **Card readers** under **Hardware**, edit that
-reader and turn on **Prints its own slip**, then choose **Save**. Waitron then leaves
+If a card reader prints its own payment slip, open **Card readers** under **Hardware** in the
+dashboard. Edit that reader, turn on **Prints its own slip**, then choose **Save**. Waitron leaves
 that reader's payment slips to the reader. This setting describes the reader; it does not change
 its printer's settings. It starts off for a new reader.
 
@@ -1262,7 +1262,7 @@ zone to switch, or use Up and Down and press Enter. Tap **More** (☰) for your 
 Open **Bills and cash** to find a bill or see transfers. Choose **Start break** below your name.
 Use **End break** above the bottom bar when you're ready to return. Choose **Clock out**, review
 your day and confirm to clock out and log out.
-Open **More**, then **This device**, for **Equipment**, **Language** and **Theme**.
+Open **More**, then **This device**, for **Hardware**, **Language** and **Theme**.
 
 ## Serve a closed zone {#closed-zone}
 
@@ -1337,19 +1337,18 @@ Keep tables with food on the way where they are until you hand over the order. B
 join separate tables, finish any open delivery order at those tables.
 When a table shows **Needs moving**, move it and choose **Mark moved**.
 
-## Choose this device's equipment {#equipment}
+## Choose this device's hardware {#equipment}
 
-Open **More**, then **This device** and **Equipment**. In each available list, choose the equipment
-you want this device to use,
-or **Inherit** to follow its profile's choice.
+Open **More**, then **This device** and **Hardware**. In each available list, choose the hardware
+you want this device to use, or **Inherit** to follow its profile's choice.
 
 If the profile's card reader says **Free to choose**, select **Inherit** on the device
-that will take payments with it. If another device holds it, Equipment shows which one.
+that will take payments with it. If another device holds it, **Hardware** shows which one.
 
 Where **Scan** is offered for a receipt printer, payment slip printer or card reader, use its
 Waitron label instead of the list. Check the label before scanning because your device starts
-using the equipment without asking. When the till says it is using a card reader, check its name.
-If you use the list to choose equipment another device carries, confirm **Take it**.
+using the hardware without asking. When the till says it is using a card reader, check its name.
+If you use the list to choose hardware another device carries, confirm **Take it**.
 
 ## Switch this device's profile {#device-profile}
 
@@ -1541,12 +1540,12 @@ takes nothing. At the **Counter**, collecting an order whose receipt was already
 opens the same screen for what the order still owes. **Back** or Escape returns to the order at once
 and takes nothing.
 
-**Card and reader.** The contactless icon at the top of Pay opens **Equipment**. Scan the Waitron
-labels of the reader and printers you are using with the camera, one after another, or choose them
+**Card and reader.** The contactless icon at the top of Pay opens the camera and the hardware
+lists. Scan the Waitron labels of the reader and printers you are using, one after another, or choose them
 from the lists, then press **Done**. While a full invoice is to be printed, **Invoice printer**
 stands where **Receipt printer** was: choosing a printer there, or scanning its label, sends this
 invoice to it, and a printer chosen from the list also becomes this device's invoice printer. If Pay
-says the equipment you scanned is not available to this device, choose **Show the list** and pick
+says the hardware you scanned is not available to this device, choose **Show the list** and pick
 from it. On a handheld, on a bill already presented or on the
 confirmation, open **Reader and printer** and use **Change** or **QR**. Check the amount on
 **Charge** before pressing it.

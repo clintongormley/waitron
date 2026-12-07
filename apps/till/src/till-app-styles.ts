@@ -15,7 +15,8 @@ export const tillAppStyles = css`
     padding-inline: max(0px, calc(var(--wt-space-4) - var(--wt-page-padding, 0px)));
   }
 
-  .zone-recovery-actions {
+  .zone-recovery-actions,
+  .device-settings-options {
     display: flex;
     align-items: center;
     flex-wrap: wrap;

@@ -334,7 +334,7 @@ En una caja con permiso para imprimir tickets, comprueba **Última dirección de
 reenviar una factura completa.
 
 Elige una impresora de la lista de tu dispositivo. Elige **Heredar** para seguir el perfil. Cualquier
-otra elección se guarda en **Equipo de este dispositivo**. Si otro
+otra elección se guarda en **Hardware de este dispositivo** en el punto de venta. Si otro
 dispositivo lleva la impresora de tickets, Waitron pregunta antes de que te la quedes.
 
 Espera a que **Imprimir en {printer}** o **Imprimir una copia en {printer}** nombre tu destino y
@@ -401,8 +401,9 @@ Si falla tu solicitud de impresión, puedes pulsar **Imprimir justificante de pa
 Para sustituir un justificante que ya se imprimió, usa
 **Reimprimir** en la [Cola de impresión](printers.md#print-queue).
 
-Si un lector de tarjetas imprime su propio justificante de pago, abre **Lectores de tarjetas** en **Hardware**, edita ese lector y activa **Imprime su propio justificante**. Después elige
-**Guardar**. Waitron deja los justificantes de ese lector en manos del propio lector. Este ajuste
+Si un lector de tarjetas imprime su propio justificante de pago, en el panel abre **Lectores de
+tarjetas** dentro de **Hardware**. Edita ese lector, activa **Imprime su propio justificante** y
+elige **Guardar**. Waitron deja los justificantes de ese lector en manos del propio lector. Este ajuste
 describe el lector; no cambia la configuración de su impresora. Empieza desactivado en un lector nuevo.
 
 Si añades de nuevo un lector reconocido, conserva tu elección. Consulta [Lectores de tarjetas](card-readers.md#remove)
@@ -1347,7 +1348,7 @@ otra zona para cambiar, o usa las flechas arriba y abajo y pulsa Enter. Abre **M
 Abre **Cuentas y efectivo** para buscar una cuenta o revisar los traspasos. Elige
 **Iniciar descanso** debajo de tu nombre. Pulsa **Terminar descanso** encima de la barra inferior cuando
 vuelvas. Elige **Fichar salida**, revisa tu jornada y confirma para fichar la salida y cerrar sesión.
-Abre **Más** y luego **Este dispositivo** para encontrar **Equipo**, **Idioma** y **Tema**.
+Abre **Más** y luego **Este dispositivo** para encontrar **Hardware**, **Idioma** y **Tema**.
 
 ## Atiende una zona cerrada {#closed-zone}
 
@@ -1428,20 +1429,20 @@ Deja las mesas con comida en camino donde están hasta que entregues el pedido. 
 restablecimiento pueda unir mesas separadas, termina los pedidos abiertos para esas mesas.
 Cuando una mesa indique **Por mover**, muévela y elige **Marcar movida**.
 
-## Elegir el equipo de este dispositivo {#equipment}
+## Elegir el hardware de este dispositivo {#equipment}
 
-Abre **Más**, **Este dispositivo** y **Equipo**. En cada lista disponible,
-elige el equipo que quieres usar en este dispositivo, o **Heredar** para seguir la elección de su perfil.
+Abre **Más**, **Este dispositivo** y **Hardware**. En cada lista disponible,
+elige el hardware que quieres usar en este dispositivo, o **Heredar** para seguir la elección de su perfil.
 
 Si el lector del perfil indica **Disponible para elegir**, selecciona **Heredar**
-en el dispositivo con el que vas a cobrar. Si otro dispositivo tiene el lector, en **Equipo**
+en el dispositivo con el que vas a cobrar. Si otro dispositivo tiene el lector, en **Hardware**
 verás cuál es.
 
 Cuando aparezca **Escanear** para una impresora de tickets, una impresora de justificantes de pago
-o un lector de tarjetas, usa su etiqueta de Waitron en lugar de la lista. Comprueba qué equipo
+o un lector de tarjetas, usa su etiqueta de Waitron en lugar de la lista. Comprueba qué hardware
 estás escaneando porque tu dispositivo empieza a usarlo sin pedirte confirmación. Si escaneas un
 lector de tarjetas, comprueba su nombre en el mensaje de confirmación. Si eliges de la lista un
-equipo que lleva otro dispositivo, confirma **Quitárselo**.
+elemento de hardware que lleva otro dispositivo, confirma **Quitárselo**.
 
 ## Cambiar el perfil de este dispositivo {#device-profile}
 
@@ -1642,8 +1643,8 @@ momento y no cobra nada. En el **Mostrador**, al cobrar un pedido cuyo ticket ya
 **Efectivo** abre la misma pantalla con lo que queda por pagar del pedido. **Atrás** o Esc vuelve al
 pedido al momento y no cobra nada.
 
-**Tarjeta y lector.** El icono sin contacto de la parte superior de Cobrar abre **Equipo**. Escanea
-con la cámara las etiquetas de Waitron del lector y las impresoras que vas a usar, una tras otra, o
+**Tarjeta y lector.** El icono sin contacto de la parte superior de Cobrar abre la cámara y las listas
+de hardware. Escanea las etiquetas de Waitron del lector y las impresoras que vas a usar, una tras otra, o
 elígelos en las listas, y pulsa **Listo**. Si se va a imprimir una factura completa, **Impresora de
 facturas** ocupa el lugar de **Impresora de tickets**: elegir ahí una impresora, o escanear su
 etiqueta, envía esta factura a ella, y una impresora elegida en la lista pasa a ser también la

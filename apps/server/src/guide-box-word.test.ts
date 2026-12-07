@@ -17,24 +17,13 @@ const OTHER_SERVERS = [
   /\{#[^}]*\}/g,
 ];
 
-// "Equipo" meaning a staff team or a piece of equipment, each allowed once in its file.
+// "Equipo" meaning a staff team, each allowed once in its file.
 const OTHER_EQUIPOS: Record<string, string[]> = {
   "staff.md": [
     "roles de acceso del equipo",
     "**Equipo** →",
     "**Equipo**",
     "abre **Equipo** y elige **Por aprobar**",
-  ],
-  "table-service.md": [
-    "**Equipo de este dispositivo**",
-    "**Equipo**, **Idioma**",
-    "## Elegir el equipo de este dispositivo",
-    "y **Equipo**. En cada lista",
-    "elige el equipo que quieres usar",
-    "en **Equipo**",
-    "equipo que lleva otro dispositivo",
-    "qué equipo estás escaneando",
-    "Cobrar abre **Equipo**",
   ],
 };
 
