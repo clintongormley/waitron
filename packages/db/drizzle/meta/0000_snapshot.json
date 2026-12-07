@@ -1,7 +1,7 @@
 {
   "version": "6",
   "dialect": "sqlite",
-  "id": "c41ba2fa-9d23-456c-94ce-80abcacd98b1",
+  "id": "b9f527a8-f18b-4787-90ef-42bd6b40364c",
   "prevId": "00000000-0000-0000-0000-000000000000",
   "tables": {
     "activity_log": {
@@ -6802,6 +6802,13 @@
         },
         "delivery": {
           "name": "delivery",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "customer": {
+          "name": "customer",
           "type": "text",
           "primaryKey": false,
           "notNull": false,
