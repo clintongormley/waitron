@@ -83,3 +83,9 @@ export function customerChangeDone(outcome: CustomerChangeOutcome, old = ""): st
     }) + hold
   );
 }
+
+/** The document numbers `customerChangeDone` names, for the ticket to keep each on one line. */
+export function customerChangeNumbers(outcome: CustomerChangeOutcome, old = ""): string[] {
+  if (outcome.kind === "details") return [outcome.corrective.number];
+  return [outcome.invoice.number, outcome.corrective.number, old];
+}

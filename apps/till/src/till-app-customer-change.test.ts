@@ -133,6 +133,13 @@ describe("Change customer from Find a bill", () => {
         "Invoice FF-0008 for Other SL has been issued. Corrective invoice R/2 cancels R/1.",
       ),
     );
+    const line = el
+      .shadowRoot!.querySelector("till-ticket-view")!
+      .shadowRoot!.querySelector("[data-full-invoice-line]")!;
+    const unbroken = [...line.querySelectorAll("*")]
+      .filter((part) => getComputedStyle(part).whiteSpace === "nowrap")
+      .map((part) => part.textContent);
+    expect(unbroken).toEqual(["FF-0008", "R/2", "R/1"]);
   });
 
   it("puts the end line over the old ticket when the new invoice cannot be read, and reads its offer again", async () => {

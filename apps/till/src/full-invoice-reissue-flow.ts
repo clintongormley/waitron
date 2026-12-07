@@ -75,7 +75,7 @@ export class FullInvoiceReissueFlow {
   #open: Open | null = null;
   #asking: Ticket | null = null;
   #writing = false;
-  #made: { receipt: object; line: string } | null = null;
+  #made: { receipt: object; line: string; numbers: string[] } | null = null;
   #reissued: { saleId: string; invoiceSaleId: string } | null = null;
 
   constructor(deps: FullInvoiceFlowDeps) {
@@ -121,6 +121,11 @@ export class FullInvoiceReissueFlow {
     return this.#made !== null && this.#made.receipt === receipt ? this.#made.line : "";
   }
 
+  /** The document numbers `lineFor` names for the same receipt. */
+  numbersFor(receipt: object | null): string[] {
+    return this.#made !== null && this.#made.receipt === receipt ? this.#made.numbers : [];
+  }
+
   /** A sign-out cleared the pair, so an answer to a write sent before it must not bring it back. */
   #madeAfterBack(asked: Ticket, saleId: string, invoiceSaleId: string): void {
     const now = this.#deps.ticket();
@@ -136,6 +141,7 @@ export class FullInvoiceReissueFlow {
     const delivery: InvoiceDeliveryChoice = detail.delivery ?? { medium: "receipt" };
     let opened: string;
     let line: string | undefined;
+    let number = "";
     const limit = limited(TABLE_REQUEST_LIMIT_MS);
     try {
       const made = await this.#deps
@@ -147,6 +153,7 @@ export class FullInvoiceReissueFlow {
         );
       if (this.#open !== open) return this.#madeAfterBack(asked, open.saleId, made.invoiceSaleId);
       opened = made.invoiceSaleId;
+      number = made.invoiceNumber;
       line = madeLine(made, detail.recipient.legalName, delivery, open.options);
     } catch (error) {
       const earlier = madeEarlier(error);
@@ -179,7 +186,7 @@ export class FullInvoiceReissueFlow {
     }
     if (shown?.saleId !== opened) return;
     if (line !== undefined) {
-      this.#made = { receipt: shown, line };
+      this.#made = { receipt: shown, line, numbers: [number] };
       this.#deps.host.requestUpdate();
     }
     this.#deps.focusTicket();

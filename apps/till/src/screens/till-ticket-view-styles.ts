@@ -156,6 +156,10 @@ export const tillTicketViewStyles = css`
     scroll-margin-block-start: var(--wt-space-3);
   }
 
+  .full-invoice-line .unbroken {
+    white-space: nowrap;
+  }
+
   .full-invoice-line:focus-visible {
     outline: var(--wt-focus-ring);
     outline-offset: var(--wt-focus-offset);

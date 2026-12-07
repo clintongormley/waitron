@@ -14802,6 +14802,7 @@ export class TillApp extends LitElement {
           @customer-change-open=${(event: CustomEvent<CustomerChangeOpen>) => this.#customerChange.start(event.detail)}
           .saleId=${this.historicalReceipt?.saleId ?? ""}
           .fullInvoiceLine=${this.#fullInvoice.lineFor(this.historicalReceipt) || this.#customerChange.lineFor(this.historicalReceipt)}
+          .fullInvoiceNumbers=${this.#fullInvoice.lineFor(this.historicalReceipt) ? this.#fullInvoice.numbersFor(this.historicalReceipt) : this.#customerChange.numbersFor(this.historicalReceipt)}
           .fullInvoiceMade=${this.#fullInvoice.madeFrom(this.historicalReceipt?.saleId)}
           @full-invoice-open=${(event: CustomEvent<{ saleId: string }>) => void this.#fullInvoice.start(event.detail.saleId, this.result?.invoiceNumber ?? "", this.historicalReceipt?.kind === "invoice" ? this.historicalReceipt.workingOrderId : null)}
           @full-invoice-show=${(event: CustomEvent<{ saleId: string }>) => void this.#openHistoricalReceipt({ saleId: event.detail.saleId, workingOrderId: null, refundId: null })}

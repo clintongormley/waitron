@@ -4,7 +4,7 @@ import "./widgets/customer-change-screen.js";
 import type { TillApi } from "./api/client.js";
 import type { CustomerChangeOpen } from "./screens/till-receipt-customer-change.js";
 import type { CustomerChangeOutcome } from "./api/customer-change-api.js";
-import { customerChangeDone } from "./state/customer-change-words.js";
+import { customerChangeDone, customerChangeNumbers } from "./state/customer-change-words.js";
 
 export interface CustomerChangeFlowDeps {
   host: ReactiveControllerHost;
@@ -27,11 +27,11 @@ export interface CustomerChangeFlowDeps {
 export class CustomerChangeFlow {
   readonly #deps: CustomerChangeFlowDeps;
   #open: CustomerChange | null = null;
-  #done: { receipt: object; line: string } | null = null;
+  #done: { receipt: object; line: string; numbers: string[] } | null = null;
   /** The receipt the ticket showed when the screen opened. */
   #from: object | null = null;
   /** The end line waiting for the invoice to open again; dropped by a sign-out or a new opening. */
-  #pending: { line: string } | null = null;
+  #pending: { line: string; numbers: string[] } | null = null;
 
   constructor(deps: CustomerChangeFlowDeps) {
     this.#deps = deps;
@@ -57,19 +57,28 @@ export class CustomerChangeFlow {
     return this.#done !== null && this.#done.receipt === receipt ? this.#done.line : "";
   }
 
+  /** The document numbers `lineFor` names for the same receipt. */
+  numbersFor(receipt: object | null): string[] {
+    return this.#done !== null && this.#done.receipt === receipt ? this.#done.numbers : [];
+  }
+
   #left(open: CustomerChange, outcome?: CustomerChangeOutcome): void {
     if (this.#open !== open) return;
     const from = this.#from;
     this.close();
     if (outcome === undefined) return this.#deps.focusTicket();
-    const pending = (this.#pending = { line: customerChangeDone(outcome, open.view.latestNumber) });
+    const old = open.view.latestNumber;
+    const pending = (this.#pending = {
+      line: customerChangeDone(outcome, old),
+      numbers: customerChangeNumbers(outcome, old),
+    });
     const shown = outcome.kind === "reissued" ? outcome.invoice.saleId : open.saleId;
     void this.#deps.openInvoice(shown).then((opened) => {
       const receipt = this.#deps.receipt();
       // Still the ticket the change was made from, showing what the box held before it.
       const stayed = !opened && receipt !== null && receipt === from;
       if ((opened || stayed) && this.#pending === pending && receipt !== null) {
-        this.#done = { receipt, line: pending.line };
+        this.#done = { receipt, ...pending };
         this.#deps.host.requestUpdate();
       }
       if (stayed) this.#deps.readOffer();

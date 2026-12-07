@@ -89,6 +89,8 @@ export class TillTicketView extends LitElement {
   @property({ attribute: false }) customerChangeApi?: TicketActions["customerChangeApi"];
   /** How a full invoice just made from a receipt went, shown above it. */
   @property() fullInvoiceLine = "";
+  /** The document numbers `fullInvoiceLine` names, each kept on one line. */
+  @property({ attribute: false }) fullInvoiceNumbers: readonly string[] = [];
   /** A full invoice made from this receipt during this sign-in when the till did not open it. */
   @property() fullInvoiceMade = "";
   /** True only while the issuance-time original action remains available on this completion screen. */
@@ -941,7 +943,7 @@ export class TillTicketView extends LitElement {
       backLabel: t(this.backKey),
       back: () =>
         this.dispatchEvent(new CustomEvent("back-to-find-bill", { bubbles: true, composed: true })),
-      body: html`${fullInvoiceLineNote(this.fullInvoiceLine)}
+      body: html`${fullInvoiceLineNote(this.fullInvoiceLine, this.fullInvoiceNumbers)}
       ${renderReceipt(r, r.locale ?? this.invoiceLocale)} ${this.#receiptNotes(choosesPrinter)}
       ${takenOffByNote(r)}`,
       choices: this.#renderDocumentPrinter(),
@@ -968,7 +970,7 @@ export class TillTicketView extends LitElement {
     const r = this.result;
     const documentPrinter = this.#renderDocumentPrinter();
     return html`
-      ${fullInvoiceLineNote(this.fullInvoiceLine)}
+      ${fullInvoiceLineNote(this.fullInvoiceLine, this.fullInvoiceNumbers)}
       ${renderReceipt(r, r.locale ?? this.invoiceLocale)}
       ${this.#receiptNotes(documentPrinter !== nothing)} ${documentPrinter} ${takenOffByNote(r)}
       <div class="receipt-actions" ?data-beside-print=${documentPrinter !== nothing}>

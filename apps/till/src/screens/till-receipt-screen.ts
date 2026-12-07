@@ -158,11 +158,28 @@ export function takenOffByNote(r: TransactionReceipt) {
       </p>`;
 }
 
-export function fullInvoiceLineNote(line: string) {
+/** `line` with each of `numbers` in it drawn unbroken, so a number never wraps at its hyphen. */
+function unbrokenNumbers(line: string, numbers: readonly string[]): unknown[] {
+  const parts: unknown[] = [];
+  let rest = line;
+  for (;;) {
+    let at = -1;
+    let found = "";
+    for (const number of numbers) {
+      const index = number === "" ? -1 : rest.indexOf(number);
+      if (index !== -1 && (at === -1 || index < at)) [at, found] = [index, number];
+    }
+    if (at === -1) return [...parts, rest];
+    parts.push(rest.slice(0, at), html`<span class="unbroken">${found}</span>`);
+    rest = rest.slice(at + found.length);
+  }
+}
+
+export function fullInvoiceLineNote(line: string, numbers: readonly string[] = []) {
   return line === ""
     ? nothing
     : html`<p class="full-invoice-line" role="status" tabindex="-1" data-full-invoice-line>
-        ${line}
+        ${unbrokenNumbers(line, numbers)}
       </p>`;
 }
 
