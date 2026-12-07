@@ -36,6 +36,24 @@ async function draw(options: PeriodStepperOptions): Promise<HTMLElement> {
   return view;
 }
 
+/** Each line the title's text is drawn on: its top and the width its words fill. */
+function titleLines(title: Element) {
+  const range = document.createRange();
+  range.selectNodeContents(title);
+  const rows = new Map<number, { top: number; left: number; right: number }>();
+  for (const rect of range.getClientRects()) {
+    if (!rect.width) continue;
+    const row = rows.get(Math.round(rect.top));
+    if (row)
+      Object.assign(row, {
+        left: Math.min(row.left, rect.left),
+        right: Math.max(row.right, rect.right),
+      });
+    else rows.set(Math.round(rect.top), { top: rect.top, left: rect.left, right: rect.right });
+  }
+  return [...rows.values()].map(({ top, left, right }) => ({ top, width: right - left }));
+}
+
 const step = (view: HTMLElement, name: string) =>
   view.querySelector<Button>(`wt-button[data-step="${name}"]`);
 
@@ -196,22 +214,7 @@ it("shrinks the title box in a row too narrow for it and wraps the title in bala
   });
   const box = () => view.querySelector(".fixed-title")!.getBoundingClientRect();
   const title = view.querySelector(".fixed-title > h2")!;
-  const lines = () => {
-    const range = document.createRange();
-    range.selectNodeContents(title);
-    const rows = new Map<number, { top: number; left: number; right: number }>();
-    for (const rect of range.getClientRects()) {
-      if (!rect.width) continue;
-      const row = rows.get(Math.round(rect.top));
-      if (row)
-        Object.assign(row, {
-          left: Math.min(row.left, rect.left),
-          right: Math.max(row.right, rect.right),
-        });
-      else rows.set(Math.round(rect.top), { top: rect.top, left: rect.left, right: rect.right });
-    }
-    return [...rows.values()].map(({ top, left, right }) => ({ top, width: right - left }));
-  };
+  const lines = () => titleLines(title);
   view.style.inlineSize = "800px";
   const wide = box().width;
   expect(lines()).toHaveLength(1);
@@ -233,4 +236,20 @@ it("shrinks the title box in a row too narrow for it and wraps the title in bala
   for (const button of buttons) expect(button.top).toBeCloseTo(buttons[0]!.top, 0);
   expect(narrow.top).toBeLessThan(buttons[0]!.bottom);
   expect(buttons[2]!.right).toBeLessThanOrEqual(view.getBoundingClientRect().right);
+});
+
+it("balances a title that could break in several places, rather than filling its first line", async () => {
+  const month = "Septiembre de 2026";
+  const view = await draw({ ...base(), title: html`<h2>${month}</h2>`, candidates: [month] });
+  const title = view.querySelector(".fixed-title > h2")!;
+  view.style.inlineSize = "800px";
+  const wide = view.querySelector(".fixed-title")!.getBoundingClientRect().width;
+  const controls = [...view.children].filter((child) => child.localName === "wt-button");
+  const buttonsWidth = controls.reduce((sum, b) => sum + b.getBoundingClientRect().width, 0);
+  view.style.inlineSize = `${Math.round(buttonsWidth + wide * 0.85)}px`;
+  const [first, second, ...rest] = titleLines(title);
+  expect(rest).toHaveLength(0);
+  expect(second, "the title wraps").toBeDefined();
+  const [shorter, longer] = [first!.width, second!.width].sort((a, b) => a - b);
+  expect(shorter! / longer!).toBeGreaterThan(0.5);
 });
