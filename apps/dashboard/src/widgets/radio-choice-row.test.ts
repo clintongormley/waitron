@@ -20,16 +20,11 @@ it.each(["light", "dark"])("draws distinct radio rings in %s", async (theme) => 
   root.adoptedStyleSheets = [radioChoiceStyles.styleSheet!];
   document.body.append(host);
   try {
-    render(
-      renderRadioChoices({
-        name: "profileId",
-        selected: "till",
-        choices,
-        boxed: true,
-        onChoice: () => {},
-      }),
-      root,
-    );
+    const options = { name: "profileId", selected: "till", choices, onChoice: () => {} };
+    render(renderRadioChoices(options), root);
+    expect(root.querySelector("label")!.getBoundingClientRect().height).toBeGreaterThanOrEqual(44);
+
+    render(renderRadioChoices({ ...options, boxed: true }), root);
     const [checked, unchecked] = root.querySelectorAll("input");
     const selected = getComputedStyle(checked!);
     const other = getComputedStyle(unchecked!);
@@ -38,7 +33,6 @@ it.each(["light", "dark"])("draws distinct radio rings in %s", async (theme) => 
     expect(checked!.getBoundingClientRect().width).toBe(20);
     expect(unchecked!.getBoundingClientRect().height).toBe(20);
     expect(selected.borderTopWidth).toBe("6px");
-    expect(unchecked!.parentElement!.getBoundingClientRect().height).toBeGreaterThanOrEqual(44);
     expect(other.borderTopColor).toBe(getComputedStyle(host).color);
     expect(other.backgroundColor).toBe("rgba(0, 0, 0, 0)");
     expect(Number.parseFloat(other.borderTopWidth)).toBeGreaterThan(0);
