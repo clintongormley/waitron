@@ -3835,6 +3835,18 @@ it("clears the editor address in place when a live menu read removes its section
   expect(text(q(el, '[data-test="member-error"]'))).toBe(t("menus.section_unavailable"));
 });
 
+it("opens a saved section from the last loaded Structure after a live read fails", async () => {
+  const live = new LiveData();
+  const client = api({ liveData: live });
+  const el = await mountLunch(client);
+  client.getMenuStructure.mockRejectedValue({ code: "connection.failed" });
+  live.refresh();
+  await expect.poll(() => q(el, '[data-test="structure-error"]')).not.toBeNull();
+  await rowAction(el, "m-drinks", "edit");
+  expect(modal(el, "new-section").open).toBe(true);
+  expect(location.pathname).toBe(`${LUNCH_PATH}/edit-section/s-drinks`);
+});
+
 it("puts an unaddressed Structure refusal in the Save bar and keeps the draft ready to retry", async () => {
   const client = api({
     saveMenuStructure: vi
