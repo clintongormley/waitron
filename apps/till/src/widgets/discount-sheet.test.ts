@@ -427,10 +427,10 @@ describe("the button's amount on a 390 px phone", () => {
   afterEach(() => page.viewport(1280, 900));
 
   it("keeps words and amount on one line with the dot where they fit", async () => {
-    const { el } = await mount();
+    const { el } = await mount({ target: { ...row, name: "Tea" } });
     await tap(el, '[data-reason="Complaint"]');
     await answer(el, preview());
-    expect(buttonText(el)).toBe("Make 1 Croquettes free ·\u00a0−\u2060€7.80");
+    expect(buttonText(el)).toBe("Make 1 Tea free ·\u00a0−\u2060€7.80");
     expect(lines(button(el).querySelector("[data-discount-label]")!)).toBe(1);
     expect(getComputedStyle(dot(el)!).display).not.toBe("none");
   });
