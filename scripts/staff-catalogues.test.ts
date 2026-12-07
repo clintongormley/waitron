@@ -392,8 +392,10 @@ function customerMenuCodeText(locale: "en" | "ca-ES" | "ca-ES-valencia"): String
 
 function dashboardMenuPublishing(strings: Strings): Strings {
   return Object.fromEntries(
-    Object.entries(strings).filter(([key]) =>
-      /^(menu_publications|menu_patch|live_declarations)\./.test(key),
+    Object.entries(strings).filter(
+      ([key]) =>
+        /^(menu_publications|menu_patch|live_declarations)\./.test(key) ||
+        /^menu_preview\.(allergens_unreviewed|see_blockers|publish|publishing)$/.test(key),
     ),
   );
 }

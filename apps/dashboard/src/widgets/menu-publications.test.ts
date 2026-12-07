@@ -256,6 +256,16 @@ describe("a menu's scheduled versions", () => {
     },
   );
 
+  it("formats dates in English when the publication text falls back to English", async () => {
+    setLocale("fr-FR");
+    const el = await mount();
+    expect(cell(el, "time-v-lunch-2")).toBe("8 Oct 08:00");
+    await openCancel(el);
+    expect(inShadow(el, "cancel-question")?.textContent?.trim()).toContain(
+      "scheduled for 8 Oct 2026, 08:00",
+    );
+  });
+
   it("keeps a row menu, pinned at the end, on the queued rows alone", async () => {
     const el = await mount();
     const columns = table(el).columns as DataTableColumn<unknown>[];

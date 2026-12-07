@@ -1,7 +1,7 @@
 import { formatCalendarDay, formatRecentMinute, subscribeLocalDay } from "@waitron/shared";
 import { LitElement, css, html, nothing, type PropertyValues, type TemplateResult } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
-import { tableNoMatches } from "@waitron/dashboard-kit";
+import { tableNoMatches, wordsLocale } from "@waitron/dashboard-kit";
 import {
   baseStyles,
   bottomMessage,
@@ -34,7 +34,7 @@ import type { ActivationTime } from "../api/menu-api.js";
 import { codeMessage, codeOf } from "../i18n/codes.js";
 import { conjunctionList } from "../i18n/list.js";
 import type { StringKey } from "../i18n/strings.js";
-import { currentLocale, fill, t } from "../i18n/t.js";
+import { fill, t } from "../i18n/t.js";
 import { LocaleChangeController } from "../state/locale-controller.js";
 import {
   publicationBlockerCount,
@@ -45,7 +45,7 @@ import { publishWarningStyles, renderPublishWarningConfirmation } from "./menu-p
 type Edition = MenuPublicationsAnswer["editions"][number];
 
 function screenLocale(): string {
-  const locale = currentLocale();
+  const locale = wordsLocale("menu_publications.time");
   if (locale === "en") return "en-GB";
   if (locale === "es") return "es-ES";
   return locale;

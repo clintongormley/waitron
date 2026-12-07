@@ -1,6 +1,11 @@
 import type { StringKey } from "../strings.js";
 
 export const catalanMenuPublishing = {
+  "menu_preview.see_blockers": "Les correccions pendents es mostren a Previsualització.",
+  "menu_preview.allergens_unreviewed": "Al·lèrgens pendents de revisar",
+  "menu_preview.publish": "Publica ara",
+  "menu_preview.publishing": "S’està publicant {menu}…",
+
   "menu_publications.heading": "Versions programades",
   "menu_publications.version_column": "Versió",
   "menu_publications.time_column": "Es publica",
@@ -12,12 +17,12 @@ export const catalanMenuPublishing = {
   "menu_publications.state_activated": "Publicada",
   "menu_publications.time": "{date}, {time}",
   "menu_publications.repeated_time": "{time} (UTC{offset})",
-  "menu_publications.cancel": "Cancel·la aquesta versió",
+  "menu_publications.cancel": "Cancel·la la versió",
   "menu_publications.cancel_dialog": "Cancel·la aquesta versió…",
   "menu_publications.cancel_heading": "Cancel·la una versió programada",
   "menu_publications.cancel_question":
-    "Vols cancel·lar la versió {number}, programada per a {time}? El número no es tornarà a fer servir.",
-  "menu_publications.keep": "Mantén-la",
+    "Vols cancel·lar la versió {number} ({time})? El número no es tornarà a fer servir.",
+  "menu_publications.keep": "Conserva-la",
   "menu_publications.schedule": "Publica més tard",
   "menu_publications.schedule_heading": "Programa la publicació de {menu}",
   "menu_publications.schedule_intro":
@@ -38,15 +43,13 @@ export const catalanMenuPublishing = {
   "menu_publications.occurrence_earlier": "Primer cop: {time} (UTC{offset})",
   "menu_publications.occurrence_later": "Segon cop: {time} (UTC{offset})",
   "menu_publications.in_the_way_item": "{number} ({time})",
-  "menu_publications.in_the_way_earlier":
-    "La versió {number}, programada per a {time}, s’ha de publicar primer.",
+  "menu_publications.in_the_way_earlier": "La versió {number} ({time}) s’ha de publicar primer.",
   "menu_publications.in_the_way_earlier_many": "Les versions {list} s’han de publicar primer.",
   "menu_publications.in_the_way_later":
-    "La versió {number}, programada per a {time}, s’ha de publicar després d’aquesta.",
+    "La versió {number} ({time}) s’ha de publicar després d’aquesta.",
   "menu_publications.in_the_way_later_many":
     "Les versions {list} s’han de publicar després d’aquesta.",
-  "menu_publications.in_the_way_now":
-    "La versió {number}, programada per a {time}, s’ha de publicar primer.",
+  "menu_publications.in_the_way_now": "La versió {number} ({time}) s’ha de publicar primer.",
   "menu_publications.in_the_way_now_many": "Les versions {list} s’han de publicar primer.",
   "menu_publications.move": "Canvia l’hora",
   "menu_publications.move_dialog": "Canvia l’hora…",
@@ -131,10 +134,11 @@ export const catalanMenuPublishing = {
 } satisfies Partial<Record<StringKey, string>>;
 
 export const valencianMenuPublishing = {
-  "menu_publications.cancel": "Cancel·la esta versió",
+  "menu_preview.see_blockers": "Les correccions pendents es mostren en Previsualització.",
+
   "menu_publications.cancel_dialog": "Cancel·la esta versió…",
   "menu_publications.cancel_question":
-    "Vols cancel·lar la versió {number}, programada per a {time}? El número no es tornarà a usar.",
+    "Vols cancel·lar la versió {number} ({time})? El número no es tornarà a usar.",
   "menu_publications.schedule_intro":
     "La carta de la previsualització es publicarà el dia i a l’hora que tries, segons el rellotge del local ({zone}).",
   "menu_publications.time_repeated":
@@ -142,7 +146,7 @@ export const valencianMenuPublishing = {
   "menu_publications.occurrence_earlier": "Primera volta: {time} (UTC{offset})",
   "menu_publications.occurrence_later": "Segona volta: {time} (UTC{offset})",
   "menu_publications.in_the_way_later":
-    "La versió {number}, programada per a {time}, s’ha de publicar després d’esta.",
+    "La versió {number} ({time}) s’ha de publicar després d’esta.",
   "menu_publications.in_the_way_later_many":
     "Les versions {list} s’han de publicar després d’esta.",
   "menu_publications.move_intro":
