@@ -67,6 +67,15 @@ describe("till-shell's corner with Choose another device at phone width", () => 
       const sw = corner.querySelector<HTMLElement>("[data-switch-device]")!;
       expect(Math.abs(sw.getBoundingClientRect().left - edges.left)).toBeLessThanOrEqual(1);
       expect(lineCount(sw)).toBeLessThanOrEqual(2);
+      const buttonRow = children.find((child) => child.contains(sw))!;
+      const rowBottom = buttonRow.getBoundingClientRect().bottom;
+      const icons = children.filter((child) => child !== buttonRow);
+      expect(icons.length).toBeGreaterThan(0);
+      for (const icon of icons) {
+        expect(icon.getBoundingClientRect().top, icon.localName).toBeGreaterThanOrEqual(
+          rowBottom - 1,
+        );
+      }
       const last = children.at(-1)!.getBoundingClientRect();
       expect(Math.abs(last.right - edges.right)).toBeLessThanOrEqual(1);
       for (const child of children) {
