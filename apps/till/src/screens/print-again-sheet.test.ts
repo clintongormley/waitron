@@ -6,6 +6,7 @@ import type { WtCombobox, WtRowActions } from "@waitron/ui";
 import { chooseOption } from "@waitron/ui/src/test-helpers.js";
 import { cleanupWidgets, mountWidget } from "../widgets/test-helpers.js";
 import { setLocale } from "../i18n/t.js";
+import { codeMessage } from "../i18n/codes.js";
 import { equipmentItem, roleOf } from "../../test/pay-equipment-fixtures.js";
 import { firstReadNoticeStyles } from "../widgets/first-read-notice.js";
 import type { RoleEquipment } from "../api/device-session-api.js";
@@ -504,6 +505,55 @@ it("fits a refusal's Print button and the space under it in its panel on a sidew
     await page.viewport(before.width, before.height);
   }
 });
+
+it.each([
+  ["a wrapped Spanish refusal", 844, 390, 460, "es-ES", codeMessage("receipt.no_printer", "es")],
+  [
+    "a short refusal on a shorter phone",
+    740,
+    360,
+    370,
+    "en-GB",
+    "That receipt printer is unavailable.",
+  ],
+] as const)(
+  "shows %s, its Print button and the space under it in its panel on a sideways phone",
+  async (_, width, height, left, locale, refusal) => {
+    const before = { width: window.innerWidth, height: window.innerHeight };
+    setLocale(locale);
+    try {
+      const { el, tile, panel, rows } = await openedWide(
+        [width, height],
+        { row: 360, left, top: 90 },
+        { print: vi.fn<PrintAgain>().mockResolvedValue(refusal) },
+      );
+      await refused(el);
+      expect(rows().scrollHeight, "the fields above overflow").toBeGreaterThan(rows().clientHeight);
+      expect(panel().top).toBeCloseTo(tile().top, 0);
+      expect(panel().bottom).toBeLessThanOrEqual(innerHeight);
+      const seen = rows().getBoundingClientRect();
+      const shown = el.shadowRoot!.querySelector("[data-print-again-refusal]")!;
+      expect(shown.textContent).toBe(refusal);
+      expect(shown.getBoundingClientRect().top).toBeGreaterThanOrEqual(seen.top);
+      const print = el.shadowRoot!.querySelector<HTMLElement>("[data-print-again]")!;
+      expect(print.getBoundingClientRect().top).toBeGreaterThanOrEqual(
+        shown.getBoundingClientRect().bottom,
+      );
+      const foot = parseFloat(getComputedStyle(rows()).paddingBottom);
+      expect(foot).toBeGreaterThan(0);
+      expect(print.getBoundingClientRect().bottom + foot).toBeLessThanOrEqual(panel().bottom + 0.5);
+      for (const y of [panel().bottom - 1, panel().bottom - foot + 1]) {
+        expect(
+          el.shadowRoot!.elementFromPoint(seen.left + seen.width / 2, y),
+          "the space under Print is painted over what scrolls",
+        ).toBe(print.closest(".pinned"));
+      }
+    } finally {
+      setLocale("en-GB");
+      await page.viewport(before.width, before.height);
+    }
+  },
+);
 
 it.each([
   [1280, 800, 360, 460, 360],

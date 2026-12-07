@@ -1,5 +1,12 @@
 import { installedContentLanguagePresentation } from "@waitron/country-packs";
-import { css, html, nothing, type ReactiveControllerHost, type TemplateResult } from "lit";
+import {
+  css,
+  html,
+  nothing,
+  unsafeCSS,
+  type ReactiveControllerHost,
+  type TemplateResult,
+} from "lit";
 import { live } from "lit/directives/live.js";
 import { languageDisplayName } from "@waitron/shared";
 import type { WtRowActions } from "@waitron/ui";
@@ -9,6 +16,7 @@ import "@waitron/ui/src/components/wt-combobox.js";
 import "@waitron/ui/src/components/wt-icon.js";
 import "@waitron/ui/src/components/wt-row-actions.js";
 import { currentLocale, fill, t } from "../i18n/t.js";
+import { LANDSCAPE_PHONE } from "../widgets/chooser-styles.js";
 import type { RoleEquipment } from "../api/device-session-api.js";
 import type { TillSaleResult } from "../api/payments-api.js";
 import type { InvoiceDeliveryStatus, InvoiceOfferedPrinter } from "../api/invoice-delivery-api.js";
@@ -218,9 +226,33 @@ export const printAgainSheetStyles = css`
     --wt-action-font-size: calc((var(--wt-font-size-md) + var(--wt-font-size-lg)) / 2);
   }
 
-  /* A sideways phone's panel, from the row's top to the window's foot, has no room for a refusal's
-     line: the spacing tightens so Print still shows whole. */
-  @media (orientation: landscape) and (max-height: 480px) {
+  /* A sideways phone's panel may end at the window's foot: the refusal and Print stay at its foot
+     while the fields above scroll behind them. A sticky box stops short of its scroller's padding,
+     so its ::after paints the rows' bottom padding. */
+  @media ${unsafeCSS(LANDSCAPE_PHONE)} {
+    .print-again {
+      --print-again-end: calc(var(--wt-space-5) + env(safe-area-inset-bottom));
+    }
+
+    .print-again::part(rows) {
+      padding-block-end: var(--print-again-end);
+    }
+
+    .print-again-content .pinned {
+      position: sticky;
+      inset-block-end: 0;
+      background: var(--wt-color-surface);
+    }
+
+    .print-again-content .pinned::after {
+      content: "";
+      position: absolute;
+      inset-inline: 0;
+      inset-block-start: 100%;
+      block-size: var(--print-again-end);
+      background: inherit;
+    }
+
     .print-again:has(.refusal)::part(rows) {
       padding-block-start: var(--wt-space-2);
     }
@@ -386,25 +418,27 @@ export class PrintAgainSheet {
               ></wt-combobox>`
         }
         ${view.note === nothing ? nothing : html`<div class="note">${view.note}</div>`}
-        ${
-          this.#refusal === ""
-            ? nothing
-            : html`<p class="refusal" role="alert" data-print-again-refusal>${this.#refusal}</p>`
-        }
-        <div class="print">
-          <wt-button
-            variant="primary"
-            icon="printer"
-            data-print-again
-            ?loading=${this.#sending}
-            ?disabled=${view.busy || this.#sending}
-            @click=${() => void this.#print()}
-            >${
-              printer === undefined
-                ? t("receipt_screen.print_again")
-                : fill(t("invoice.print_on"), { printer: printer.name })
-            }</wt-button
-          >
+        <div class="pinned">
+          ${
+            this.#refusal === ""
+              ? nothing
+              : html`<p class="refusal" role="alert" data-print-again-refusal>${this.#refusal}</p>`
+          }
+          <div class="print">
+            <wt-button
+              variant="primary"
+              icon="printer"
+              data-print-again
+              ?loading=${this.#sending}
+              ?disabled=${view.busy || this.#sending}
+              @click=${() => void this.#print()}
+              >${
+                printer === undefined
+                  ? t("receipt_screen.print_again")
+                  : fill(t("invoice.print_on"), { printer: printer.name })
+              }</wt-button
+            >
+          </div>
         </div>
       </div>
     </wt-row-actions>`;
