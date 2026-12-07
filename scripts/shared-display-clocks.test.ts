@@ -27,7 +27,6 @@ it("keeps new Till timers in the shared helpers", () => {
   const allowed = new Set([
     "apps/till/src/api/battery-report.ts",
     "apps/till/src/state/live-gate.ts",
-    "apps/till/src/till-app.ts",
   ]);
   const copies = sourceFilesIn(ROOT, "apps/till/src")
     .filter((file) => file.endsWith(".ts") && !nonProduct.test(file))

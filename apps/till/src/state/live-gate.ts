@@ -6,9 +6,11 @@ export function liveRefresh(
     types: readonly string[];
     run(): void;
     immediate?: boolean;
+    refreshOnEveryReady?: boolean;
   },
 ): { stop(): void } {
   const owner = crypto.randomUUID();
+  const readyEvent = options.refreshOnEveryReady ? "ready" : "up";
   let stopped = false;
   let scheduled = false;
   const refresh = () => {
@@ -24,14 +26,14 @@ export function liveRefresh(
     if (types.some((type) => options.types.includes(type))) refresh();
   };
   connection?.addInterests(owner, options.types);
-  connection?.addEventListener("up", refresh);
+  connection?.addEventListener(readyEvent, refresh);
   connection?.addEventListener("down", refresh);
   connection?.addEventListener("change", change);
   if (options.immediate || connection?.up) refresh();
   return {
     stop() {
       stopped = true;
-      connection?.removeEventListener("up", refresh);
+      connection?.removeEventListener(readyEvent, refresh);
       connection?.removeEventListener("down", refresh);
       connection?.removeEventListener("change", change);
       connection?.removeInterests(owner);
@@ -67,33 +69,40 @@ export function queuedLiveRefresh(
     run(): Promise<unknown>;
     beforeRun?(): Promise<void> | undefined;
     immediate?: boolean;
+    refreshOnEveryReady?: boolean;
   },
-): { stop(): void } {
-  let stopped = false,
-    running = false,
-    queued = false;
+): { stop(): void; requestIfIdle(): void } {
+  let stopped = false;
+  let running = false;
+  let queued = false;
+  const request = () => {
+    if (stopped) return;
+    queued = true;
+    if (running) return;
+    running = true;
+    void (async () => {
+      try {
+        while (queued && !stopped) {
+          await options.beforeRun?.();
+          if (stopped) break;
+          queued = false;
+          await options.run();
+        }
+      } finally {
+        running = false;
+      }
+    })();
+  };
   const refresh = liveRefresh(connection, {
     types: options.types,
     immediate: options.immediate,
-    run: () => {
-      queued = true;
-      if (running) return;
-      running = true;
-      void (async () => {
-        try {
-          while (queued && !stopped) {
-            await options.beforeRun?.();
-            if (stopped) break;
-            queued = false;
-            await options.run();
-          }
-        } finally {
-          running = false;
-        }
-      })();
-    },
+    refreshOnEveryReady: options.refreshOnEveryReady,
+    run: request,
   });
   return {
+    requestIfIdle() {
+      if (!running) request();
+    },
     stop() {
       stopped = true;
       refresh.stop();

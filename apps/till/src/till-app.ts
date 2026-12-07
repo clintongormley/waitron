@@ -15,6 +15,7 @@ import {
   type HistoricalReceiptOpening,
 } from "./screens/till-document-delivery.js";
 import { queuedLiveRefresh } from "./state/live-gate.js";
+import { watchPendingCard } from "./state/pending-card-watch.js";
 import { TillTableOpening } from "./state/till-table-opening.js";
 import { TillTableSplit } from "./state/till-table-split.js";
 import { KitchenEntryCountRead } from "./state/kitchen-entry-counts.js";
@@ -670,7 +671,6 @@ const NO_PARTY_DRAFTS: readonly PartyDraft[] = Object.freeze([]);
  * bill's refresh waits this long for a save that is out, so one with no answer holds up what follows
  * the refresh, such as the tables after Move guests, by no more than a floor poll's limit. */
 const FLOOR_POLL_LIMIT_MS = 25_000;
-const PENDING_REREAD_MS = 5_000;
 /** How long a sign-out waits for the request for the owed receipt before ending the server session,
  * which would refuse the request if it arrived first. */
 export const OWED_RECEIPT_WAIT_MS = 3_000;
@@ -9745,7 +9745,7 @@ export class TillApp extends LitElement {
           this.#menuOffers.refreshDraftDeclarations();
           this.#menuOffers.markDraft("bill");
         }
-        answer.balance = this.#loadBillBalance(balance);
+        answer.balance = this.#loadBillBalance(balance, background);
         if (follow) await this.#followBillsRead(answer, before, false, splitRead);
       }
       return answer;
@@ -9875,7 +9875,7 @@ export class TillApp extends LitElement {
     return true;
   }
 
-  async #loadBillBalance(known?: BillBalance): Promise<boolean> {
+  async #loadBillBalance(known?: BillBalance, background = false): Promise<boolean> {
     const read = ++this.#billBalanceRead;
     const billId = this.activeTabId;
     this.failedBillBalanceFor = null;
@@ -9890,6 +9890,16 @@ export class TillApp extends LitElement {
       this.billBalance = known;
       return true;
     }
+    const pending = this.#pendingReread;
+    // Drop a competing background answer while the pending watch reads this balance.
+    if (
+      background &&
+      open &&
+      pending?.out &&
+      pending.dialogId === paying.id &&
+      pending.billId === undefined
+    )
+      return true;
     const sentAt = ++this.#payTicks;
     try {
       const balance = await this.api.getBillBalance(billId);
@@ -12744,8 +12754,6 @@ export class TillApp extends LitElement {
     if (freed && order !== undefined) await this.#rereadPayingOrder(order, balance);
   }
 
-  /** On a handheld, the bill is read again every few seconds while any card payment dialog
-   * `dialogId` sent is pending; `paymentId` is the one it now shows as `taken`. */
   #startPendingReread(dialogId: number, paymentId: string, taken: PayTaken, billId?: string): void {
     if (!this.handheldMode) return;
     const running = this.#pendingReread;
@@ -12759,25 +12767,22 @@ export class TillApp extends LitElement {
       ...(billId === undefined ? {} : { billId }),
       pending: new Map([[paymentId, taken]]),
       out: false,
-      timer: setInterval(() => void this.#pendingTick(reread), PENDING_REREAD_MS),
+      retry: false,
+      stop: watchPendingCard(this.#live, {
+        retry: () => reread.retry,
+        run: () => this.#refreshPendingPayment(reread),
+      }),
     };
     this.#pendingReread = reread;
   }
 
   #stopPendingReread(): void {
-    if (this.#pendingReread !== null) clearInterval(this.#pendingReread.timer);
+    this.#pendingReread?.stop();
     this.#pendingReread = null;
   }
 
-  /**
-   * One timed read. It never counts as activity for the till's logout. A failed read, or one unanswered at the
-   * request limit, changes nothing and a later tick tries again; an answer older than the balance the dialog shows, or sent before the
-   * bill's last send ended, is dropped. A tick is out until every outcome it found is shown. Each
-   * watched payment no longer pending stops being watched once its outcome is shown; the reads
-   * stop when none is left.
-   */
-  async #pendingTick(reread: PendingReread): Promise<void> {
-    if (this.#pendingReread !== reread || reread.out) return;
+  async #refreshPendingPayment(reread: PendingReread): Promise<void> {
+    if (this.#pendingReread !== reread) return;
     const open = this.#billPayingNow(reread.dialogId);
     if (open === null) {
       this.#stopPendingReread();
@@ -12793,6 +12798,8 @@ export class TillApp extends LitElement {
   }
 
   async #pendingRead(reread: PendingReread, billId: string): Promise<void> {
+    // A reply that cannot be used leaves the timer armed even while the feed is ready.
+    reread.retry = true;
     const sentAt = ++this.#payTicks;
     const limit = limited(TABLE_REQUEST_LIMIT_MS);
     let balance: BillBalance;
@@ -12809,6 +12816,7 @@ export class TillApp extends LitElement {
       sentAt <= (this.#sendEndedAt.get(billId) ?? 0)
     )
       return;
+    reread.retry = false;
     if (reread.billId === undefined)
       await this.#showBillPayingBalance(reread.dialogId, billId, balance, sentAt);
     let ended = false;
@@ -12820,7 +12828,7 @@ export class TillApp extends LitElement {
         reread.pending.delete(id);
         ended = true;
         notCharged ||= payment?.state === "failed";
-      }
+      } else reread.retry = true;
     }
     const open = this.#billPayingNow(reread.dialogId);
     if (!ended || reread.billId === undefined || open === null) return;
