@@ -3243,8 +3243,28 @@ describe("the readers list while it loads and when it cannot load", () => {
 });
 
 describe("the card readers on a phone", () => {
-  const now = new Date();
-  const yesterdayNoon = new Date(now.getFullYear(), now.getMonth(), now.getDate() - 1, 12);
+  let now: Date;
+  let yesterdayNoon: Date;
+  let STATUSES: Record<string, ReaderStatusView>;
+  // Read when each case runs: a "now" taken at collection goes stale before a late case reads it.
+  beforeEach(() => {
+    now = new Date();
+    yesterdayNoon = new Date(now.getFullYear(), now.getMonth(), now.getDate() - 1, 12);
+    STATUSES = {
+      bar: {
+        printsOwnSlipAutomatically: false,
+        online: true,
+        batteryPercent: 82,
+        lastSeenAt: yesterdayNoon.toISOString(),
+      },
+      counter: {
+        printsOwnSlipAutomatically: false,
+        online: false,
+        unreachable: true,
+        lastSeenAt: new Date(now.getTime() - 20_000).toISOString(),
+      },
+    };
+  });
   const PHONE_READERS: ReaderRow[] = [
     {
       ...READERS[0]!,
@@ -3258,20 +3278,6 @@ describe("the card readers on a phone", () => {
     { ...READERS[0]!, id: "counter", name: "Counter reader", usedBy: [] },
     { ...READERS[0]!, id: "old", name: "Old Solo", active: false, canEnable: false, usedBy: [] },
   ];
-  const STATUSES: Record<string, ReaderStatusView> = {
-    bar: {
-      printsOwnSlipAutomatically: false,
-      online: true,
-      batteryPercent: 82,
-      lastSeenAt: yesterdayNoon.toISOString(),
-    },
-    counter: {
-      printsOwnSlipAutomatically: false,
-      online: false,
-      unreachable: true,
-      lastSeenAt: new Date(now.getTime() - 20_000).toISOString(),
-    },
-  };
 
   async function mountAt(width: string) {
     const mounted = await mount(

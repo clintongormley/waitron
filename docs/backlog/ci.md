@@ -169,20 +169,6 @@ times. The job log, the screenshot and the local shard log are kept in
 1-second default and would fail with an assertion, so the stall is most likely in a plain `await`;
 finding which one is the next step.
 
-**The dashboard's Card readers phone case "sums up a reader with a battery and a profile's device,
-one used by nothing and one never seen" fails when its file runs slowly:
-`apps/dashboard/src/screens/payments-screen.test.ts`.** Its "counter" reader's last-seen time is
-taken as 20 seconds before a `now` computed when the `describe` block is collected, so a run that
-reaches the case more than about 40 seconds later reads `Seen 1 min ago · not used` where it expects
-`Seen now · not used` (`wt-relative-time` reads an age under a minute as "now"). Seen on 2026-12-06
-in lane D's whole-dashboard run on `main` at `9a1c8b76f7`
-(`~/waitron-campaign-d/receipts/a1851/number-step/landing-9a1c8b76f7/dashboard-tests.log`, line 5018),
-in lane A's A1854 Part 6 build, and in lane K's
-[#5395](https://github.com/clintongormley/waitron/pull/5395) merge check on `485dae3e24`
-(`~/waitron-campaign-k/receipts/c125-4a-dashboard-menu/land-merge-checks.log`). Making the fixture
-60 seconds old fails the case the same way (A1854 Part 6's run-it review). Take the time inside the
-case, or pin the clock.
-
 **The stream supervisor's "stops its own leftover configured with an absolute path" case has failed
 once on CI (2026-12-04): `packages/stream/src/supervisor.test.ts`.** On PR #4961, run
 [47401139147](https://github.com/clintongormley/waitron/actions/runs/47401139147) attempt 1,
@@ -291,7 +277,6 @@ before retrying and reproduce the pending operation before assigning a cause.
 
 | What was seen | Last recorded sighting (run/job) | Retain next time | Retained logs |
 | --- | --- | --- | --- |
-| In `till-app-till-device-sheet.test.ts`, the late-equipment-reply case found Pay still open after three flush rounds (line 591). On main `cf47814253`, delaying the real `history.go` by 160 ms reproduced that assertion. Waiting for the dialog to close passed under the same delay. The CI job did not measure the delay. | [47387317523](https://github.com/clintongormley/waitron/actions/runs/47387317523/job/145231666664), `test-till (1)`, 2026-12-04. | Wait for Pay to close before reopening it. Keep the check that the late equipment reply leaves the new reader shown. | Lane H `receipts/a1809-menu-colour-names/1bii-till-device-main-delayed*.log`. |
 | The pnpm archive download paused on disposable runners and exhausted both Node setup deadlines. The cause of the pauses remains unknown. | [44370591985](https://github.com/clintongormley/waitron/actions/runs/44370591985/job/135036381086), 2026-11-18. | Save the Node setup and frozen install logs, runner IDs and overlapping jobs. | [CI guide](../developers/ci-and-gates.md#every-node-setup-is-bounded). |
 | A1022: GitHub created no workflows for A987’s main merge; cause unverified. Recovery and a successful-CI baseline do not explain the trigger. | No CI run created for `e7ce92a7c`; runs API returned none. | Keep the after-merge run check. | No CI log recorded; [recovery procedure](../developers/ci-and-gates.md#recover-a-main-commit-whose-ci-run-was-never-created). |
 | A891: missing product-information window. A busy-renderer probe reproduces the symptom; the gesture now recognises a held release before its overdue timer. The exact CI cause remains unverified. | [39180066136](https://github.com/clintongormley/waitron/actions/runs/39180066136); job ID not recorded; that run retained no such trace. | Pointer timestamps, hold-callback timing, selection count and screenshot before retrying. | [Reproduction](../developers/testing-guide.md#a-held-press-can-reach-pointer-up-before-its-hold-timer-runs); CI trace not retained. |
