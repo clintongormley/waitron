@@ -1163,8 +1163,14 @@ describe("a manager's PIN", () => {
 
   it("sends nothing more on Cancel", async () => {
     const el = await managerAsked();
+    const closed = new Promise<void>((resolve) =>
+      approval(el)!
+        .shadowRoot!.querySelector("wt-dialog")!
+        .addEventListener("wt-close", () => resolve(), { once: true }),
+    );
 
     approval(el)!.shadowRoot!.querySelector<HTMLElement>(".cancel")!.click();
+    await closed;
     await flush(el, 6);
 
     expect(approval(el)).toBeNull();
