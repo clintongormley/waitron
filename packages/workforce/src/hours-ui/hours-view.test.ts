@@ -1,6 +1,12 @@
-import { afterEach, expect, it, vi } from "vitest";
+import { afterEach, expect, it, onTestFinished, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
-import { cleanup, host, mount as mountHost } from "@waitron/ui/src/test-helpers.js";
+import {
+  cleanup,
+  host,
+  loadPhoneFont,
+  mount as mountHost,
+  PHONE_FONT,
+} from "@waitron/ui/src/test-helpers.js";
 import { attendanceItem, hoursView } from "../../test/hours-view-fixtures.js";
 import { HoursView } from "./hours-view.js";
 import { hoursText } from "./strings.js";
@@ -13,6 +19,18 @@ async function mount(props: Partial<HoursView> = {}) {
   Object.assign(el, { view: hoursView(), ...props });
   await el.updateComplete;
   return { el, host };
+}
+async function mountOnPhone(props: Partial<HoursView> = {}) {
+  const font = await loadPhoneFont();
+  onTestFinished(() => {
+    document.fonts.delete(font);
+  });
+  const mounted = await mount(props);
+  mounted.el.style.setProperty("--wt-font-family", PHONE_FONT);
+  return mounted;
+}
+function expectPhoneFont(element: Element): void {
+  expect(getComputedStyle(element).fontFamily).toBe(PHONE_FONT);
 }
 it("marks only the day of a pending retime while the recorded total still counts", async () => {
   const view = hoursView();
@@ -313,13 +331,16 @@ it.each(["en-GB", "es-ES"])(
       period: { start: "2026-09-21", end: "2026-09-28" },
       days: [{ date: "2026-09-25", sessions: [], workedMinutes: 0 }],
     });
-    const { el, host } = await mount({ dashboard: true, locale, view });
+    const { el, host } = await mountOnPhone({ dashboard: true, locale, view });
     host.style.inlineSize = "344px";
     const root = el.shadowRoot!;
+    expectPhoneFont(root.querySelector(".period strong")!);
     const control = root.querySelector("wt-segmented-control")!;
     const choices = control.getBoundingClientRect();
-    for (const button of control.shadowRoot!.querySelectorAll("button"))
+    for (const button of control.shadowRoot!.querySelectorAll("button")) {
+      expectPhoneFont(button);
       expect(textLineCount(button)).toBe(1);
+    }
     const stepper = root.querySelector(".period")!;
     expect(stepper.getBoundingClientRect().top).toBeGreaterThan(choices.bottom);
     expect(textLineCount(stepper.querySelector("strong")!)).toBe(1);
@@ -527,10 +548,11 @@ it.each([
 ])(
   "puts a week across two months on one line and breaks one across two years only after its dash in %s (dashboard %s, %ipx wide)",
   async (locale, dashboard, width) => {
-    const { el, host } = await mount({ dashboard, locale });
+    const { el, host } = await mountOnPhone({ dashboard, locale });
     host.style.inlineSize = `${width}px`;
     await showPeriod(el, ["week", { start: "2026-11-30", end: "2026-12-07" }]);
     const strong = () => el.shadowRoot!.querySelector(".period strong")!;
+    expectPhoneFont(strong());
     expect(textLineCount(strong()), strong().textContent!).toBe(1);
     await showPeriod(el, ["week", { start: "2026-12-28", end: "2027-01-04" }]);
     const text = [...strong().childNodes].find((node) => node.textContent!.includes("–"))!;
@@ -564,10 +586,11 @@ it.each([
 ])(
   "keeps ‹, the period, › and Today on one row in %s (dashboard %s, %ipx wide)",
   async (locale, dashboard, width) => {
-    const { el, host } = await mount({ dashboard, locale });
+    const { el, host } = await mountOnPhone({ dashboard, locale });
     host.style.inlineSize = `${width}px`;
     for (const shown of weeksAndMonths) {
       await showPeriod(el, shown);
+      expectPhoneFont(el.shadowRoot!.querySelector(".period strong")!);
       const { previous, title, next, today } = stepperBoxes(el);
       const label = `${shown[1].start} ${el.shadowRoot!.querySelector(".period strong")!.textContent}`;
       for (const button of [next, today]) expect(button.top, label).toBeCloseTo(previous.top, 0);
