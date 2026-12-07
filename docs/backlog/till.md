@@ -1347,7 +1347,7 @@ selects it, and an unplaced name does nothing. A new joined table goes straight 
 Mockups: nothing selected and
 a table selected. The latter's corner
 handles belong to A672. (2026-10-16: A672 built those corner handles.) The current contract is in
-[design-system.md](../developers/design-system.md#departments-and-zones).
+[2026-11-29-departments-and-zones-design.md](../superpowers/specs/2026-11-29-departments-and-zones-design.md).
 
 
 - **A guest count set in the Guests or Split a table window, or a party name typed in the Name
@@ -1677,7 +1677,7 @@ The manager can set an idle timeout on the profile.
 
 ## A737–A740: the counter till redesigned (owner, 2026-10-15)
 
-2026-10-20: the Counter cleanup has a current [UI contract](../developers/design-system.md#counter-basket-and-payment-space).
+2026-10-20: the Counter cleanup has a current [UI contract](../superpowers/specs/2026-11-26-till-handheld-redesign-design.md).
 Custom items are built (A1564); A739 remains
 separate. The dated source record below
 describes the earlier starting point.
@@ -1686,7 +1686,7 @@ describes the earlier starting point.
 redesign is A738–A739. The dated design and campaign-order notes below retain their original scope.
 
 2026-10-16: A182 part 2 replaces the authored screens described in this design's source snapshot
-with [fixed device screens](../developers/design-system.md#fixed-device-screens). Start A738–A740
+with [fixed device screens](../superpowers/specs/2026-12-01-a1761-pos-device-design.md). Start A738–A740
 from those mounts; the earlier canvas paths below remain part of the original design record.
 
 Owner, 2026-10-15, decided over screenshots of the Santet till and four rounds of mock-ups. The
@@ -1720,7 +1720,7 @@ the button **Options** followed by the dish name (`apps/till/src/widgets/basket.
 ### A738. The counter screen: fewer distractions
 
 2026-10-20: the executable cleanup is described in the current
-[Counter contract](../developers/design-system.md#counter-basket-and-payment-space) and
+[Counter contract](../superpowers/specs/2026-11-26-till-handheld-redesign-design.md) and
 [implementation plan](https://github.com/clintongormley/waitron/blob/ebd0cc11d3bb50e77f2ace2b2ed8cb764b65375f/docs/superpowers/plans/2026-10-19-a738-counter-cleanup.md). The original boards
 and dated requirements below remain as a design record. Later owner amendments preserve the
 optional name and order number on Park, replacing the generated timestamp name described below.

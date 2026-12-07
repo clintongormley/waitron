@@ -5037,3 +5037,42 @@ does not see.
 
 > Guard: `scripts/coverage-thresholds.test.ts`, weaker than its name: looks for one exact string;
 > include paths are not package-anchored.
+
+## Shared component tests: browser helpers, axe and forced colours
+
+Component tests run in real Chromium (Vitest browser mode), not jsdom: computed styles,
+`adoptedStyleSheets` and shadow-DOM event composition do not exist in a DOM simulator.
+`packages/ui/src/test-helpers.ts`:
+
+- `mount(html)` makes a fresh host `<div>`, calls `applyTokens` on it (its own theme root), sets
+  `innerHTML`, awaits the element's `updateComplete` and returns it. `host` is the latest host:
+  set token overrides on it to prove a component reads a token. Call `cleanup()` from `afterEach`.
+- `chooseOption(el, value)` picks on a single-choice `wt-combobox` (sets `value`, never `values`);
+  `chooseOptions(el, values)` on a `multiple` one (sets `values`, sends one event for the whole
+  list). Each sends the `wt-change` a row click sends and awaits the render; neither closes the
+  list nor moves focus. An app's test imports them as `@waitron/ui/src/test-helpers.js`.
+
+Accessibility tests (`*.a11y.test.ts`) run `axe-core` itself against the mounted shadow-rooted
+markup, through `packages/ui/src/a11y-helpers.ts`:
+
+- `mountThemed(html, theme?)` is `mount()` plus the host's background painted from
+  `--wt-color-bg` and `data-theme` set, so contrast is checked against the theme's ground rather
+  than the browser's white page.
+- `expectNoA11yViolations(context)` runs the full default ruleset. **The ruleset is never
+  narrowed** to make a test pass. It fails on any violation and on a `color-contrast` check axe
+  left undecided for `equalRatio`, `fgAlpha` or `colorParse`; every other undecided result passes,
+  so contrast is not checked over an overlapping element (`bgOverlap`), an empty field
+  (`emptyValue`), a background image or gradient, or content too short or not text. axe scores no
+  contrast for `aria-disabled` content, so `wt-combobox.a11y.test.ts` measures a disabled row at
+  4.5:1 itself (`expectReadableDisabledRow`).
+- axe traverses open shadow roots (`a11y-helpers.test.ts` proves it with an unnamed icon-only
+  `wt-button`), but a rule not firing is not proof: `aria-dialog-name` stayed silent on an unnamed
+  `wt-dialog` until the inner `<dialog>` had an explicit `role="dialog"`. Break the component and
+  watch the test go red before trusting it.
+
+The sibling `*.forced-colors.test.ts` files turn a Windows contrast theme on with
+`emulateForcedColours` from the package's `src/test-helpers.ts`, which calls the `emulateForcedColors`
+browser command in the package's `vitest.config.ts`, checks the theme took, and reads pixels from a
+real screenshot with `elementPixels`. Examples: `packages/ui-core/src/components/wt-input.forced-colors.test.ts`,
+`packages/ui/src/components/wt-switch.forced-colors.test.ts` and
+`packages/ui/src/components/wt-tabs.forced-colors.test.ts`.

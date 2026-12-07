@@ -101,7 +101,7 @@ with that action quiet (`secondary`) and disabled until its draft changes (owner
 2026-10-07, A331: "open a form with the Save button transparent (and disabled?). but as soon as you
 make a change, make the Save button active/blue"; how, and the exceptions:
 [design-system.md](design-system.md) → Forms); the forms that follow it so far are listed in
-design-system.md → Forms (backlog A331), and nothing guards it across screens. An error from a request
+backlog A331, and nothing guards it across screens. An error from a request
 never disables the action by itself (owner, 2026-09-29: "Fields with errors should explain the problem";
 "if there is a form validation error leave it disabled; if the error comes from a request leave it
 enabled"); when handling a refusal empties or reveals a required field, that field's own check holds
@@ -2664,7 +2664,7 @@ stays disabled until the fields are fixed — no summary at the top. A refusal f
 disables the action by itself, and one that names a shown field says so under that field (owner,
 2026-09-29). A form that saves opens with its action quiet and disabled until its draft changes,
 through `draftScopeFor` and `saveActionState` plus an early return in its save handler (owner,
-2026-10-07, A331); the forms that follow it are listed in design-system.md, and nothing guards it
+2026-10-07, A331); the forms that follow it are listed in backlog A331, and nothing guards it
 across screens. A button that is not a save is drawn quiet while it waits for a choice, a
 selection or a load, or while its row's own state rules it out, and in its own colour once it can
 act or while its own request is sent (owner, 2026-10-08, A416 and A427); its exceptions are in design-system.md → Forms, and nothing guards it

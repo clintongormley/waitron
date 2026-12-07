@@ -1894,7 +1894,7 @@ export class MenusScreen extends LitElement {
   }
 
   /** On a narrow list the status moves under the name and its column goes, as the variants table
-   * does with its prices (docs/developers/design-system.md). */
+   * does with its prices. */
   #buildColumns(layout: ListLayout, withUsage = false): DataTableColumn<MenuRow>[] {
     const narrow = layout === "narrow";
     const name = (menu: MenuRow) => html`<span part="name">${menu.name}</span>`;
