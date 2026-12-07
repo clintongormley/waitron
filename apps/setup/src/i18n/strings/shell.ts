@@ -89,17 +89,17 @@ export const shellEn = {
   "shell.provision.no_reply": "Setup could not get a reply from the box.",
 
   "shell.adopt.vault_not_empty":
-    "This box already holds saved keys for other services, and joining would make them unreadable for good. Nothing was changed. Starting again on this box would set those keys aside or delete them, with the rest of its restaurant files; to keep them, leave this box as it is.",
+    "This box already holds saved keys for other services, and joining would make them unreadable for good. Nothing was changed.",
   "shell.adopt.vault_key_differs":
-    "This box's own settings give a WAITRON_CREDENTIALS_KEY setting a value that is not the primary box's, so after joining it could not open its saved keys. Nothing was changed. Remove the WAITRON_CREDENTIALS_KEY settings from this box, or set them to the primary box's, then restart it and join again.",
+    "This box's own settings give a WAITRON_CREDENTIALS_KEY setting a value that is not the primary box's, so after joining it could not open its saved keys. Nothing was changed.",
   "shell.adopt.setting_missing":
-    "This box's own settings leave out {variable}, which it needs to start after joining this primary box. Nothing was changed. Set {variable} on this box, then restart it and join again.",
+    "This box's own settings leave out {variable}, which it needs to start after joining this primary box. Nothing was changed.",
   "shell.adopt.setting_unusable":
-    "This box's own {variable} setting has a value it could not start with after joining this primary box. Nothing was changed. Correct {variable} on this box, then restart it and join again.",
+    "This box's own {variable} setting has a value it could not start with after joining this primary box. Nothing was changed.",
   "shell.adopt.unreleased_build":
-    "This copy of Waitron is not a released version, so it cannot run for real sales, and this primary box is for real sales. Nothing was changed. Install a released version on this box, then join again.",
+    "This copy of Waitron is not a released version, so it cannot run for real sales, and this primary box is for real sales. Nothing was changed.",
   "shell.adopt.environment_mismatch":
-    "This box's WAITRON_ENV setting names a different mode from the primary box's: one is for real sales, the other for testing. Nothing was changed. Remove WAITRON_ENV from this box, or set it to the primary box's mode, then restart it and join again.",
+    "This box's WAITRON_ENV setting names a different mode from the primary box's: one is for real sales, the other for testing. Nothing was changed.",
   "shell.adopt.generic":
     "This box could not finish joining just now. Check that it is switched on and connected, then try again.",
   "shell.adopt.incomplete":
@@ -296,17 +296,17 @@ export const shellEs: Record<keyof typeof shellEn, string> = {
   "shell.provision.no_reply": "No se recibió respuesta del servidor durante la configuración.",
 
   "shell.adopt.vault_not_empty":
-    "Este servidor ya guarda claves de otros servicios y, al unirlo, dejarían de poder leerse para siempre. No se ha cambiado nada. Empezar de nuevo en este servidor apartaría o borraría esas claves junto con el resto de sus archivos del restaurante; para conservarlas, deja este servidor como está.",
+    "Este servidor ya guarda claves de otros servicios y, al unirlo, dejarían de poder leerse para siempre. No se ha cambiado nada.",
   "shell.adopt.vault_key_differs":
-    "La configuración propia de este servidor da a un ajuste WAITRON_CREDENTIALS_KEY un valor que no es el del servidor principal, así que, tras unirse, no podría abrir sus claves guardadas. No se ha cambiado nada. Quita los ajustes WAITRON_CREDENTIALS_KEY de este servidor o pon los del servidor principal; después reinícialo y vuelve a unirlo.",
+    "La configuración propia de este servidor da a un ajuste WAITRON_CREDENTIALS_KEY un valor que no es el del servidor principal, así que, tras unirse, no podría abrir sus claves guardadas. No se ha cambiado nada.",
   "shell.adopt.setting_missing":
-    "La configuración propia de este servidor no incluye {variable}, que necesita para arrancar después de unirse a este servidor principal. No se ha cambiado nada. Pon {variable} en este servidor; después reinícialo y vuelve a unirlo.",
+    "La configuración propia de este servidor no incluye {variable}, que necesita para arrancar después de unirse a este servidor principal. No se ha cambiado nada.",
   "shell.adopt.setting_unusable":
-    "El ajuste {variable} de este servidor tiene un valor con el que no podría arrancar después de unirse a este servidor principal. No se ha cambiado nada. Corrige {variable} en este servidor; después reinícialo y vuelve a unirlo.",
+    "El ajuste {variable} de este servidor tiene un valor con el que no podría arrancar después de unirse a este servidor principal. No se ha cambiado nada.",
   "shell.adopt.unreleased_build":
-    "Esta copia de Waitron no es una versión publicada, así que no puede funcionar para ventas reales, y este servidor principal es para ventas reales. No se ha cambiado nada. Instala una versión publicada en este servidor y vuelve a unirlo.",
+    "Esta copia de Waitron no es una versión publicada, así que no puede funcionar para ventas reales, y este servidor principal es para ventas reales. No se ha cambiado nada.",
   "shell.adopt.environment_mismatch":
-    "El ajuste WAITRON_ENV de este servidor indica un modo distinto del del servidor principal: uno es para ventas reales y el otro para pruebas. No se ha cambiado nada. Quita WAITRON_ENV de este servidor o ponle el modo del servidor principal; después reinícialo y vuelve a unirlo.",
+    "El ajuste WAITRON_ENV de este servidor indica un modo distinto del del servidor principal: uno es para ventas reales y el otro para pruebas. No se ha cambiado nada.",
   "shell.adopt.generic":
     "Este servidor no ha podido terminar la unión ahora. Comprueba que está encendido y conectado, e inténtalo de nuevo.",
   "shell.adopt.incomplete":
@@ -513,17 +513,17 @@ export const shellCa: Record<keyof typeof shellEn, string> = {
   "shell.provision.no_reply": "No s’ha rebut resposta del servidor durant la configuració.",
 
   "shell.adopt.vault_not_empty":
-    "El servidor nou ja conserva claus per a altres serveis. Si l’uneixes, les claus deixaran de ser llegibles de manera definitiva. No s’ha fet cap canvi. Si tornes a començar en el servidor nou, es guardaran a part o se suprimiran les claus juntament amb la resta de fitxers del restaurant. Si vols conservar les claus, deixa el servidor tal com està.",
+    "El servidor nou ja conserva claus per a altres serveis. Si l’uneixes, les claus deixaran de ser llegibles de manera definitiva. No s’ha fet cap canvi.",
   "shell.adopt.vault_key_differs":
-    "Els dos servidors tenen un valor diferent per al paràmetre WAITRON_CREDENTIALS_KEY. Després de la unió, el servidor nou no podria obrir les claus que conserva. No s’ha fet cap canvi. Treu el paràmetre WAITRON_CREDENTIALS_KEY del servidor nou o fes-lo coincidir amb el del principal. Després, reinicia el servidor nou i torna a provar d’unir-lo.",
+    "Els dos servidors tenen un valor diferent per al paràmetre WAITRON_CREDENTIALS_KEY. Després de la unió, el servidor nou no podria obrir les claus que conserva. No s’ha fet cap canvi.",
   "shell.adopt.setting_missing":
-    "Falta el paràmetre {variable} al servidor nou, que el necessita per arrencar després d’unir-se al principal. No s’ha fet cap canvi. Configura {variable} al servidor, reinicia’l i torna a provar d’unir-lo.",
+    "Falta el paràmetre {variable} al servidor nou, que el necessita per arrencar després d’unir-se al principal. No s’ha fet cap canvi.",
   "shell.adopt.setting_unusable":
-    "Amb el valor de {variable}, el servidor nou no podria arrencar després d’unir-se al principal. No s’ha fet cap canvi. Canvia {variable} al servidor, reinicia’l i torna a provar d’unir-lo.",
+    "Amb el valor de {variable}, el servidor nou no podria arrencar després d’unir-se al principal. No s’ha fet cap canvi.",
   "shell.adopt.unreleased_build":
-    "La versió instal·lada de Waitron encara no s’ha publicat i no pot gestionar vendes reals. El servidor principal sí que està destinat a vendes reals. No s’ha fet cap canvi. Instal·la una versió publicada al servidor nou i torna a provar d’unir-lo.",
+    "La versió instal·lada de Waitron encara no s’ha publicat i no pot gestionar vendes reals. El servidor principal sí que està destinat a vendes reals. No s’ha fet cap canvi.",
   "shell.adopt.environment_mismatch":
-    "El paràmetre WAITRON_ENV té un valor diferent en cada servidor. Un mode és per a vendes reals i l’altre, per a proves. No s’ha fet cap canvi. Treu WAITRON_ENV del servidor nou o fes-lo coincidir amb el mode del principal. Després, reinicia el servidor nou i torna a provar d’unir-lo.",
+    "El paràmetre WAITRON_ENV té un valor diferent en cada servidor. Un mode és per a vendes reals i l’altre, per a proves. No s’ha fet cap canvi.",
   "shell.adopt.generic":
     "El servidor no s’ha pogut unir ara mateix. Comprova l’alimentació i la connexió del servidor i torna-ho a provar.",
   "shell.adopt.incomplete":
@@ -660,9 +660,9 @@ export const shellValencia = {
   "shell.provision.throwaway_refused":
     "El servidor està marcat per a producció. No oferix Demostració ni Prepara el teu restaurant.",
   "shell.adopt.vault_not_empty":
-    "El servidor nou ja conserva claus per a altres serveis. Si l’unixes, les claus deixaran de ser llegibles de manera definitiva. No s’ha fet cap canvi. Si tornes a començar en el servidor nou, es guardaran a part o se suprimiran les claus juntament amb la resta de fitxers del restaurant. Si vols conservar les claus, deixa el servidor tal com està.",
+    "El servidor nou ja conserva claus per a altres serveis. Si l’unixes, les claus deixaran de ser llegibles de manera definitiva. No s’ha fet cap canvi.",
   "shell.adopt.setting_missing":
-    "Falta el paràmetre {variable} al servidor nou, que el necessita per a arrencar després d’unir-se al principal. No s’ha fet cap canvi. Configura {variable} al servidor, reinicia’l i torna a provar d’unir-lo.",
+    "Falta el paràmetre {variable} al servidor nou, que el necessita per a arrencar després d’unir-se al principal. No s’ha fet cap canvi.",
   "shell.adopt.incomplete":
     "Un intent anterior d’unir este servidor a un restaurant es va parar a mitjan procés i el va deixar mig configurat. No es pot completar. L’opció Restablix este servidor esborra el que va deixar l’intent i torna a la primera pàgina de la configuració. Si el servidor apareix a la pàgina Servidors del principal, tria Trau del local en la fila corresponent i després Trau de la llista.",
   "shell.reset.resetting":

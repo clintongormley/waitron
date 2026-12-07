@@ -2400,14 +2400,14 @@ describe("setup-app", () => {
   it.each([
     [
       "en-GB",
-      "This box already holds saved keys for other services, and joining would make them unreadable for good. Nothing was changed. Starting again on this box would set those keys aside or delete them, with the rest of its restaurant files; to keep them, leave this box as it is.",
+      "This box already holds saved keys for other services, and joining would make them unreadable for good. Nothing was changed.",
     ],
     [
       "es-ES",
-      "Este servidor ya guarda claves de otros servicios y, al unirlo, dejarían de poder leerse para siempre. No se ha cambiado nada. Empezar de nuevo en este servidor apartaría o borraría esas claves junto con el resto de sus archivos del restaurante; para conservarlas, deja este servidor como está.",
+      "Este servidor ya guarda claves de otros servicios y, al unirlo, dejarían de poder leerse para siempre. No se ha cambiado nada.",
     ],
   ] as const)(
-    "says a server holding saved keys cannot join, and what starting again would do (%s)",
+    "explains why this box cannot join while it holds keys for other services (%s)",
     async (locale, sentence) => {
       try {
         const adopt = vi
@@ -2427,14 +2427,14 @@ describe("setup-app", () => {
   it.each([
     [
       "en-GB",
-      "This box's own settings give a WAITRON_CREDENTIALS_KEY setting a value that is not the primary box's, so after joining it could not open its saved keys. Nothing was changed. Remove the WAITRON_CREDENTIALS_KEY settings from this box, or set them to the primary box's, then restart it and join again.",
+      "This box's own settings give a WAITRON_CREDENTIALS_KEY setting a value that is not the primary box's, so after joining it could not open its saved keys. Nothing was changed.",
     ],
     [
       "es-ES",
-      "La configuración propia de este servidor da a un ajuste WAITRON_CREDENTIALS_KEY un valor que no es el del servidor principal, así que, tras unirse, no podría abrir sus claves guardadas. No se ha cambiado nada. Quita los ajustes WAITRON_CREDENTIALS_KEY de este servidor o pon los del servidor principal; después reinícialo y vuelve a unirlo.",
+      "La configuración propia de este servidor da a un ajuste WAITRON_CREDENTIALS_KEY un valor que no es el del servidor principal, así que, tras unirse, no podría abrir sus claves guardadas. No se ha cambiado nada.",
     ],
   ] as const)(
-    "says a server whose own settings set another vault key cannot join, and how to join (%s)",
+    "explains why this box cannot join with a different key setting (%s)",
     async (locale, sentence) => {
       try {
         const adopt = vi
@@ -2456,49 +2456,49 @@ describe("setup-app", () => {
       "server.config_missing",
       { variable: "WAITRON_MANAGEMENT_RP_ID" },
       "en-GB",
-      "This box's own settings leave out WAITRON_MANAGEMENT_RP_ID, which it needs to start after joining this primary box. Nothing was changed. Set WAITRON_MANAGEMENT_RP_ID on this box, then restart it and join again.",
+      "This box's own settings leave out WAITRON_MANAGEMENT_RP_ID, which it needs to start after joining this primary box. Nothing was changed.",
     ],
     [
       "server.config_missing",
       { variable: "WAITRON_MANAGEMENT_RP_ID" },
       "es-ES",
-      "La configuración propia de este servidor no incluye WAITRON_MANAGEMENT_RP_ID, que necesita para arrancar después de unirse a este servidor principal. No se ha cambiado nada. Pon WAITRON_MANAGEMENT_RP_ID en este servidor; después reinícialo y vuelve a unirlo.",
+      "La configuración propia de este servidor no incluye WAITRON_MANAGEMENT_RP_ID, que necesita para arrancar después de unirse a este servidor principal. No se ha cambiado nada.",
     ],
     [
       "server.config_invalid",
       { variable: "WAITRON_MANAGEMENT_ORIGIN", reason: "not_an_origin" },
       "en-GB",
-      "This box's own WAITRON_MANAGEMENT_ORIGIN setting has a value it could not start with after joining this primary box. Nothing was changed. Correct WAITRON_MANAGEMENT_ORIGIN on this box, then restart it and join again.",
+      "This box's own WAITRON_MANAGEMENT_ORIGIN setting has a value it could not start with after joining this primary box. Nothing was changed.",
     ],
     [
       "server.config_invalid",
       { variable: "WAITRON_MANAGEMENT_ORIGIN", reason: "not_an_origin" },
       "es-ES",
-      "El ajuste WAITRON_MANAGEMENT_ORIGIN de este servidor tiene un valor con el que no podría arrancar después de unirse a este servidor principal. No se ha cambiado nada. Corrige WAITRON_MANAGEMENT_ORIGIN en este servidor; después reinícialo y vuelve a unirlo.",
+      "El ajuste WAITRON_MANAGEMENT_ORIGIN de este servidor tiene un valor con el que no podría arrancar después de unirse a este servidor principal. No se ha cambiado nada.",
     ],
     [
       "server.unreleased_build",
       {},
       "en-GB",
-      "This copy of Waitron is not a released version, so it cannot run for real sales, and this primary box is for real sales. Nothing was changed. Install a released version on this box, then join again.",
+      "This copy of Waitron is not a released version, so it cannot run for real sales, and this primary box is for real sales. Nothing was changed.",
     ],
     [
       "server.unreleased_build",
       {},
       "es-ES",
-      "Esta copia de Waitron no es una versión publicada, así que no puede funcionar para ventas reales, y este servidor principal es para ventas reales. No se ha cambiado nada. Instala una versión publicada en este servidor y vuelve a unirlo.",
+      "Esta copia de Waitron no es una versión publicada, así que no puede funcionar para ventas reales, y este servidor principal es para ventas reales. No se ha cambiado nada.",
     ],
     [
       "mirror.environment_mismatch",
       { expected: "preproduction", actual: "production" },
       "en-GB",
-      "This box's WAITRON_ENV setting names a different mode from the primary box's: one is for real sales, the other for testing. Nothing was changed. Remove WAITRON_ENV from this box, or set it to the primary box's mode, then restart it and join again.",
+      "This box's WAITRON_ENV setting names a different mode from the primary box's: one is for real sales, the other for testing. Nothing was changed.",
     ],
     [
       "mirror.environment_mismatch",
       { expected: "preproduction", actual: "production" },
       "es-ES",
-      "El ajuste WAITRON_ENV de este servidor indica un modo distinto del del servidor principal: uno es para ventas reales y el otro para pruebas. No se ha cambiado nada. Quita WAITRON_ENV de este servidor o ponle el modo del servidor principal; después reinícialo y vuelve a unirlo.",
+      "El ajuste WAITRON_ENV de este servidor indica un modo distinto del del servidor principal: uno es para ventas reales y el otro para pruebas. No se ha cambiado nada.",
     ],
   ] as const)(
     "says a server whose own settings it could not start with after joining cannot join (%s, %j, %s)",
