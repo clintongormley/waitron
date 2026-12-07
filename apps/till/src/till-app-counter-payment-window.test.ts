@@ -1609,7 +1609,7 @@ it("Items shows no receipt warning on a sent Counter order with no receipt", asy
   });
   await choosePayWay(el, "items");
   const lunch = inDialog(el, 'wt-dish-pick-row[data-pay-line="1"]')!;
-  expect(text(lunch.shadowRoot!.querySelector('[part="description"]'))).toBe("Salad");
+  expect(text(lunch.querySelector('[slot="details"]'))).toBe("Salad");
   await pressPayDish(el, 1);
   await enterCash(el, "50");
   await press(el, "[data-pay-continue]");

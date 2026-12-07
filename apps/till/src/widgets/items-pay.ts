@@ -277,6 +277,10 @@ function lineRow(group: PayLine[], field: ItemsField): TemplateResult | typeof n
             ? sumDecimals(selected.map((member) => decimal(member.total)))
             : pickAmount(line, units),
         );
+  const details = [
+    ...(review || line.setMenu === undefined ? [] : [line.setMenu.name]),
+    ...(line.description ?? []),
+  ];
   const setCount = (count: number) => {
     const next = new Map(picks);
     if (grouped) {
@@ -295,7 +299,6 @@ function lineRow(group: PayLine[], field: ItemsField): TemplateResult | typeof n
     data-pay-line=${line.lineNo}
     .displayOnly=${review ?? false}
     .label=${line.name}
-    .description=${review || line.setMenu === undefined ? (line.description ?? []).join(" · ") : ""}
     .quantity=${quantity}
     .amount=${(review && field.unpriced) || covered ? "" : money(total)}
     .checked=${units > 0}
@@ -308,13 +311,7 @@ function lineRow(group: PayLine[], field: ItemsField): TemplateResult | typeof n
       setCount(units === 0 ? (field.wholeFirst ? remaining : 1) : 0);
     }}
   >
-    ${
-      review || line.setMenu === undefined
-        ? nothing
-        : html`<span slot="details"
-            >${dotParts([line.setMenu.name, ...(line.description ?? [])])}</span
-          >`
-    }
+    ${details.length === 0 ? nothing : html`<span slot="details">${dotParts(details)}</span>`}
     ${
       stepping
         ? html`<wt-stepper
