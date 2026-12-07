@@ -656,6 +656,20 @@ it("starts closing in the effective month of a retimed first clock-in", async ()
   expect(await run(api.readNextMonthlyPayPeriod)).toEqual(period);
 });
 
+it("offers the month after the latest closed one, and nothing to close for a weekly cadence", async () => {
+  await run((tx) => backend.clockIn(tx, event("2026-10-05T08:00:00Z")));
+  await run((tx) => backend.clockOut(tx, event("2026-10-05T16:00:00Z")));
+  expect(await run(api.readNextMonthlyPayPeriod)).toEqual(period);
+  await run((tx) => api.setPayPeriodSettings(tx, { frequency: "weekly", anchorDate: null }));
+  expect(await run(api.readNextMonthlyPayPeriod)).toBeNull();
+  await run((tx) => api.setPayPeriodSettings(tx, { frequency: "monthly", anchorDate: null }));
+  await close();
+  expect(await run(api.readNextMonthlyPayPeriod)).toEqual({
+    start: "2026-11-01",
+    end: "2026-12-01",
+  });
+});
+
 it("freezes completed hours when no work-time rules are configured", async () => {
   await automatic();
   const { snapshot } = await close({ ruleset: null });

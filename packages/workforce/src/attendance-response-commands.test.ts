@@ -1027,6 +1027,70 @@ it("lists a dispute without a completed shift in worker order with completed day
   ]);
 });
 
+it("lists a worker's disputed missing day before a later completed day", async () => {
+  await clock("2026-01-06T09:00:00Z");
+  await clockEnd("2026-01-06T17:00:00Z");
+  const proposal = await command({
+    action: "propose",
+    personId,
+    date: "2026-01-05",
+    reason: "Worked the Monday too",
+    changes: [
+      { target: { missingKind: "in" }, at: "2026-01-05T09:00:00Z", offsetMinutes: 0 },
+      { target: { missingKind: "out" }, at: "2026-01-05T17:00:00Z", offsetMinutes: 0 },
+    ],
+  });
+  await send(proposal, manager);
+  await send(await command({ action: "disagree", itemId: proposal.commandId, reason: "Day off" }));
+  const { dayStatuses } = await run((tx) =>
+    api.readTimeRecordWithDayStatuses(
+      tx,
+      { personId, period: { start: "2026-01-05", end: "2026-01-07" } },
+      null,
+    ),
+  );
+  expect(dayStatuses).toEqual([
+    { personId, date: "2026-01-05", status: "disputed" },
+    { personId, date: "2026-01-06", status: "pending" },
+  ]);
+});
+
+it("marks a day disputed when the worker disagrees with a retimed finish outside the Hours answers", async () => {
+  await clock("2026-01-05T09:00:00Z");
+  await clockEnd("2026-01-05T17:00:00Z");
+  const out = (await readRecordedEntries(suite.db, { personId })).find(
+    (entry) => entry.entryKind === "out",
+  )!;
+  const correctionId = await run((tx) =>
+    backend.proposeCorrection(tx, {
+      nodeId,
+      correctsEntryId: out.entryId,
+      at: "2026-01-05T16:00:00Z",
+      offsetMinutes: 0,
+      reason: "Left an hour early",
+      actorPersonId: manager,
+      origin,
+    }),
+  );
+  await run((tx) =>
+    backend.disagreeCorrection(tx, {
+      nodeId,
+      correctionId,
+      actorPersonId: personId,
+      origin,
+      reason: "I stayed until five",
+    }),
+  );
+  const { dayStatuses } = await run((tx) =>
+    api.readTimeRecordWithDayStatuses(
+      tx,
+      { personId, period: { start: "2026-01-05", end: "2026-01-06" } },
+      null,
+    ),
+  );
+  expect(dayStatuses).toEqual([{ personId, date: "2026-01-05", status: "disputed" }]);
+});
+
 it("does not label the morning of an overnight dispute as a second disputed day", async () => {
   await clock("2026-01-05T06:00:00Z");
   await clockEnd("2026-01-06T02:00:00Z");

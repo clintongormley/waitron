@@ -15,6 +15,8 @@ import { jobOrigin } from "@waitron/shared";
 import { eq } from "drizzle-orm";
 import { describe, expect, it } from "vitest";
 import { WorkforceBackend } from "./clocking.js";
+import { approveAttendanceDay } from "./day-approvals.js";
+import { readAttendanceDay } from "./attendance-reads.js";
 import { WORKFORCE_MIGRATIONS } from "./migrations.js";
 import { WORKFORCE_PERSONAL_DATA } from "./personal-data.js";
 import { planningEveryStatement } from "../test/query-plans.js";
@@ -991,6 +993,80 @@ describe("WORKFORCE_PERSONAL_DATA", () => {
     await seedAttendance(suite.db, people);
     const nobody = await seedPerson(suite.db, "No Attendance");
     expect(await download(nobody)).toEqual([]);
+  });
+
+  it("writes the planned shift around her till activity in the venue's local time", async () => {
+    await seedAll(suite.db);
+    const person = await seedPerson(suite.db, "Activity Only");
+    await suite.db.insert(staffActivity).values({
+      personId: person,
+      businessDay: "2026-04-25",
+      shiftKey: "shift:activity-0425",
+      shiftStartAt: "2026-04-25T16:00:00.000Z",
+      shiftEndAt: "2026-04-25T23:30:00.000Z",
+      firstAt: "2026-04-25T16:05:00.000Z",
+      lastAt: "2026-04-25T23:10:00.000Z",
+    });
+    expect(attendanceOf(await download(person))).toBe(
+      asFile({
+        questions: [],
+        responses: [],
+        activity: [
+          {
+            businessDay: "2026-04-25",
+            shiftStartAt: "2026-04-25T18:00:00+02:00",
+            shiftEndAt: "2026-04-26T01:30:00+02:00",
+            firstAt: "2026-04-25T18:05:00+02:00",
+            lastAt: "2026-04-26T01:10:00+02:00",
+          },
+        ],
+      }),
+    );
+  });
+
+  it("writes a day approval's digest on the approval alone among her clock entries", async () => {
+    const people = await seedAll(suite.db);
+    const { nodeId } = await seedAttendance(suite.db, people);
+    const person = await seedPerson(suite.db, "Approved Day");
+    const [approver] = await seedPersons(suite.db, [
+      { displayName: "Day Approver", pinHash: "scrypt$00$00", role: "manager" },
+    ]);
+    const backend = new WorkforceBackend();
+    const clock = (at: string) => ({
+      nodeId,
+      personId: person,
+      at,
+      offsetMinutes: 0,
+      origin: jobOrigin("dashboard"),
+    });
+    await withTransaction(suite.db, (tx) => backend.clockIn(tx, clock("2026-06-02T08:00:00Z")));
+    await withTransaction(suite.db, (tx) => backend.clockOut(tx, clock("2026-06-02T16:00:00Z")));
+    const date = "2026-06-02";
+    const digest = await withTransaction(
+      suite.db,
+      async (tx) => (await readAttendanceDay(tx, { personId: person, date })).approval!.digest,
+    );
+    await withTransaction(suite.db, (tx) =>
+      approveAttendanceDay(tx, {
+        personId: person,
+        date,
+        digest,
+        actorPersonId: approver!.id,
+        nodeId,
+        origin: jobOrigin("dashboard"),
+        now: new Date("2026-06-03T08:00:00Z"),
+      }),
+    );
+    const file = (await download(person)).find((f) => f.name === "clock-entries.json")!;
+    const { entries } = JSON.parse(file.text) as {
+      entries: { entryKind: string; approvalDigest?: string }[];
+    };
+    expect(entries.map((entry) => [entry.entryKind, entry.approvalDigest])).toEqual([
+      ["in", undefined],
+      ["day_approval", digest],
+      ["out", undefined],
+    ]);
+    expect(entries.filter((entry) => "approvalDigest" in entry)).toHaveLength(1);
   });
 
   it("writes a null reason and no changes for an answer that has neither", async () => {
