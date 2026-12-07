@@ -1,3 +1,4 @@
+import { catalanOrders, valencianOrders } from "./strings/orders.js";
 import { catalanCataloguePages, valencianCataloguePages } from "./strings/catalogue-pages.js";
 import { catalanProductDialogs, valencianProductDialogs } from "./strings/product-dialogs.js";
 import { catalanProducts, valencianProducts } from "./strings/products.js";
@@ -499,6 +500,7 @@ export const en = {
   "orders.print_document.invoice": "Invoice",
   "orders.reprint.title": "Reprint the receipt",
   "orders.reprint.bill": "Bill {bill}, invoice {invoice}",
+  "orders.reprint.numbered_bill": "Bill No. {number}, invoice {invoice}",
   "orders.reprint.printer": "Printer",
   "orders.reprint.no_printers": "No printer is available for this document",
   "orders.reprint.loading": "Loading printers…",
@@ -5844,6 +5846,7 @@ export const es: Record<StringKey, string> = {
   "orders.print_document.invoice": "Factura",
   "orders.reprint.title": "Reimprimir el ticket",
   "orders.reprint.bill": "Cuenta {bill}, factura {invoice}",
+  "orders.reprint.numbered_bill": "Cuenta N.º {number}, factura {invoice}",
   "orders.reprint.printer": "Impresora",
   "orders.reprint.no_printers": "No hay ninguna impresora disponible para este documento",
   "orders.reprint.loading": "Cargando impresoras…",
@@ -10859,6 +10862,7 @@ export const regionalDashboardCatalogues = {
     ...catalanMenuStructure,
     ...catalanMenuEditor,
     ...catalanSetMenus,
+    ...catalanOrders,
   },
   "ca-ES-valencia": {
     ...valencianSignInAndShell,
@@ -10878,6 +10882,7 @@ export const regionalDashboardCatalogues = {
     ...valencianMenuStructure,
     ...valencianMenuEditor,
     ...valencianSetMenus,
+    ...valencianOrders,
   },
 };
 

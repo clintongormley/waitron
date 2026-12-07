@@ -937,6 +937,13 @@ it("has English and Spanish copy for every refusal of Print invoice and Download
   }
 });
 
+it.each([
+  ["ca-ES", "Aquesta factura ja està pendent de lliurament."],
+  ["ca-ES-valencia", "Esta factura ja està pendent de lliurament."],
+])("explains an already queued invoice delivery in %s", (locale, words) => {
+  expect(codeMessage("invoice_delivery.active", locale)).toBe(words);
+});
+
 it("says the box has no backup key", () => {
   expect(codeMessage("backup.recovery_key_missing", "en")).toBe("This box holds no backup key.");
   expect(codeMessage("backup.recovery_key_missing", "es")).toBe(

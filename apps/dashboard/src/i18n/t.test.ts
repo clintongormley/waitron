@@ -45,6 +45,32 @@ it("uses the same Valencian Courses name in navigation and headings", () => {
   expect(t("kitchen.courses_title", "ca-ES-valencia")).toBe(t("nav.courses", "ca-ES-valencia"));
 });
 
+it.each(["ca-ES", "ca-ES-valencia"])("uses Comandes for the Orders heading in %s", (locale) => {
+  expect(t("orders.title", locale)).toBe("Comandes");
+  expect(t("orders.title", locale)).toBe(t("nav.orders", locale));
+});
+
+it.each(["ca-ES", "ca-ES-valencia"])(
+  "describes the administrator sign-in consequence consistently in %s",
+  (locale) => {
+    expect(t("invoice_customer.not_permitted", locale)).toMatch(
+      /Iniciar la sessió com a administrador tanca la sessió actual\.$/,
+    );
+  },
+);
+
+it.each([
+  ["ca-ES", "aquest"],
+  ["ca-ES-valencia", "este"],
+])("says how many invoices include the identifier in %s", (locale, identifier) => {
+  expect(t("invoice_customer.count_one", locale)).toBe(
+    `1 factura completa inclou ${identifier} identificador.`,
+  );
+  expect(t("invoice_customer.count", locale)).toBe(
+    `{count} factures completes inclouen ${identifier} identificador.`,
+  );
+});
+
 it.each(["ca-ES", "ca-ES-valencia"])(
   "matches Products actions to their create dialog headings in %s",
   (locale) => {

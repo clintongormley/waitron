@@ -50,6 +50,19 @@ afterEach(() => {
   setLocale("es-ES");
 });
 
+it.each(["ca-ES", "ca-ES-valencia"])("shows the bill number mid-sentence in %s", async (locale) => {
+  setLocale(locale);
+  const api = {
+    getOrderPrinters: vi.fn().mockResolvedValue([]),
+    liveData: new LiveData(),
+  } as unknown as DashboardApi;
+  const { el } = await mountWidget<OrderReprintDialog>("dashboard-order-reprint-dialog", {
+    api,
+    row,
+  });
+  expect(el.shadowRoot!.textContent).toContain("Compte núm. 12, factura A/12");
+});
+
 it("prints a duplicate on the selected printer and says where it went", async () => {
   setLocale("en-GB");
   const api = {

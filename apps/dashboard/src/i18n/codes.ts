@@ -152,6 +152,8 @@ export const CODE_MESSAGES: Readonly<
   "invoice_customer.not_found": {
     en: "No full invoice names that tax number.",
     es: "Ninguna factura completa lleva ese NIF.",
+    "ca-ES": "Cap factura completa no porta aquest NIF.",
+    "ca-ES-valencia": "Cap factura completa porta este NIF.",
   },
   "vat_rate.area_unsupported": {
     en: `Waitron has no VAT rates for this venue's country and fiscal territory, which were fixed when the box was set up, so trying again will not help. This is a fault in Waitron; choose ${en["problem_report.title"]} at the top of the page to report it.`,
@@ -1435,6 +1437,8 @@ export const CODE_MESSAGES: Readonly<
   "working_order.not_found": {
     en: "That bill was not found",
     es: "No se encontró esa cuenta",
+    "ca-ES": "No s’ha trobat aquest compte.",
+    "ca-ES-valencia": "No s’ha trobat este compte.",
   },
   "device.forbidden_action": {
     en: "This device's profile does not allow that.",
@@ -1445,22 +1449,31 @@ export const CODE_MESSAGES: Readonly<
   "invoice_delivery.active": {
     en: "This invoice is already waiting for delivery.",
     es: "Esta factura ya está pendiente de entrega.",
+    "ca-ES": "Aquesta factura ja està pendent de lliurament.",
+    "ca-ES-valencia": "Esta factura ja està pendent de lliurament.",
   },
   "invoice_delivery.printer_invalid": {
     en: "That printer is unavailable.",
     es: "Esa impresora no está disponible.",
+    "ca-ES": "Aquesta impressora no està disponible.",
+    "ca-ES-valencia": "Esta impressora no està disponible.",
   },
   "invoice_delivery.email_unavailable": {
     en: "Invoice email is unavailable.",
     es: "No se puede enviar la factura por correo.",
+    "ca-ES": "No es pot enviar la factura per correu electrònic.",
   },
   "invoice_delivery.full_invoice_required": {
     en: "Only a full invoice can be sent this way.",
     es: "Solo una factura completa se puede enviar así.",
+    "ca-ES": "Només es pot enviar una factura completa d’aquesta manera.",
+    "ca-ES-valencia": "Només es pot enviar una factura completa d’esta manera.",
   },
   "invoice_delivery.not_found": {
     en: "That invoice was not found.",
     es: "No se encontró esa factura.",
+    "ca-ES": "No s’ha trobat aquesta factura.",
+    "ca-ES-valencia": "No s’ha trobat esta factura.",
   },
   "deferred_close.ineligible": {
     en: "This bill can't be closed as a deferred payment: it has already been paid, changed or cancelled, or its total is zero",
@@ -1473,6 +1486,8 @@ export const CODE_MESSAGES: Readonly<
   "submission.id_reused": {
     en: "This request could not be matched to what was sent before.",
     es: "Esta petición no coincide con la que se envió antes.",
+    "ca-ES": "Aquesta sol·licitud no coincideix amb la que es va enviar abans.",
+    "ca-ES-valencia": "Esta sol·licitud no coincidix amb la que es va enviar abans.",
   },
   "printer.already_registered": {
     en: "That device is already registered as a printer",
