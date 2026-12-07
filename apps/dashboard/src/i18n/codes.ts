@@ -411,50 +411,71 @@ export const CODE_MESSAGES: Readonly<
   "menu_patch.base_changed": {
     en: "Another version went live while you were patching. Changes that still fit can be kept.",
     es: "Otra versión se ha publicado mientras corregías la carta. Las correcciones que todavía encajan se pueden conservar.",
+    "ca-ES": "S’ha publicat una altra versió mentre corregies la carta.",
   },
   "menu_patch.declarations_changed": {
     en: "Allergens, diets or scheduled versions changed while you were reviewing. Nothing was put live.",
     es: "Los alérgenos, las dietas o las versiones programadas han cambiado mientras revisabas. No se ha publicado nada.",
+    "ca-ES":
+      "Els al·lèrgens, les dietes o les versions programades han canviat durant la revisió. No s’ha publicat cap canvi.",
   },
   "menu_patch.unchanged": {
     en: "These values are already live. Nothing was saved.",
     es: "Estos valores ya están publicados. No se ha guardado nada.",
+    "ca-ES": "Aquests valors ja són a la carta publicada. No s’ha desat res.",
+    "ca-ES-valencia": "Estos valors ja estan en la carta publicada. No s’ha guardat res.",
   },
   "menu_patch.not_published": {
     en: "This menu has never been published, so there is nothing live to patch.",
     es: "Esta carta no se ha publicado nunca, así que no hay nada publicado que corregir.",
+    "ca-ES": "Aquesta carta encara no s’ha publicat.",
+    "ca-ES-valencia": "Esta carta encara no s’ha publicat.",
   },
   "menu_patch.invalid": {
     en: "Check this value.",
     es: "Revisa este valor.",
+    "ca-ES": "Aquest valor no és vàlid.",
+    "ca-ES-valencia": "Este valor no és vàlid.",
   },
   "menu_publication.overtakes_queued": {
     en: "A version that is already scheduled would go live in the wrong order.",
     es: "Una versión ya programada se publicaría en el orden equivocado.",
+    "ca-ES": "Una versió programada es publicaria fora d’ordre.",
   },
   "menu_publication.not_found": {
     en: "That scheduled version no longer exists.",
     es: "Esa versión programada ya no existe.",
+    "ca-ES": "Aquesta versió programada ja no existeix.",
+    "ca-ES-valencia": "Esta versió programada ja no existix.",
   },
   "menu_publication.not_queued": {
     en: "That version is no longer scheduled: it has already gone live or been cancelled.",
     es: "Esa versión ya no está programada: ya se ha publicado o se ha cancelado.",
+    "ca-ES": "Aquesta versió ja s’ha publicat o s’ha cancel·lat.",
+    "ca-ES-valencia": "Esta versió ja s’ha publicat o s’ha cancel·lat.",
   },
   "menu_publication.time_past": {
     en: "Choose a time later than now.",
     es: "Elige una hora posterior a la actual.",
+    "ca-ES": "L’hora indicada ja ha passat.",
   },
   "menu_publication.unchanged": {
     en: "Nothing to schedule: this menu is the same as the version it would follow.",
     es: "No hay nada que programar: esta carta es igual que la versión a la que seguiría.",
+    "ca-ES": "No s’ha programat cap publicació. La carta és igual que la versió que la precediria.",
   },
   "menu_publication.time_skipped": {
     en: "The venue's clock never shows that time, because the clocks go forward past it.",
     es: "El reloj del local nunca marca esa hora, porque se adelanta al cambiar la hora.",
+    "ca-ES": "El rellotge del local no marca aquesta hora perquè s’avança amb el canvi d’hora.",
+    "ca-ES-valencia":
+      "El rellotge del local no marca esta hora perquè s’avança amb el canvi d’hora.",
   },
   "menu_publication.time_repeated": {
     en: "The venue's clock shows that time twice, because the clocks go back.",
     es: "El reloj del local marca esa hora dos veces, porque se atrasa al cambiar la hora.",
+    "ca-ES": "El rellotge del local marca aquesta hora dues vegades perquè s’endarrereix.",
+    "ca-ES-valencia": "El rellotge del local marca esta hora dos vegades perquè es retarda.",
   },
   "time_zone.unreadable": {
     en: "The venue's time zone or day cutover cannot be read.",

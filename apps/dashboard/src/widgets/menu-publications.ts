@@ -45,7 +45,10 @@ import { publishWarningStyles, renderPublishWarningConfirmation } from "./menu-p
 type Edition = MenuPublicationsAnswer["editions"][number];
 
 function screenLocale(): string {
-  return currentLocale().startsWith("es") ? "es-ES" : "en-GB";
+  const locale = currentLocale();
+  if (locale === "en") return "en-GB";
+  if (locale === "es") return "es-ES";
+  return locale;
 }
 
 /** A venue-local `YYYY-MM-DD` in the screen language ("8 Oct 2026"). */

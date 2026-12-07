@@ -1322,6 +1322,19 @@ it("says nothing about errors again until Review is pressed once the dialog reop
   expect(footerButton(el, "review")!.disabled).toBe(false);
 });
 
+it.each([
+  ["ca-ES", "Corregeix"],
+  ["ca-ES-valencia", "Corregix"],
+])("localises the live correction review in %s", async (locale, correct) => {
+  setLocale(locale);
+  const el = await mount();
+  expect(modal(el).heading).toBe(`${correct} la versió 3 de Lunch Menu`);
+  await pick(el, "Soup");
+  await type(el, "wt-input", "name", "Tomato Soup");
+  await press(el, "review");
+  expect(footerButton(el, "put-live")?.textContent?.trim()).toBe("Publica ara");
+});
+
 it("reviews each change as old → new with the notes that always apply, then goes back", async () => {
   const el = await mount();
   await pick(el, "Soup");
