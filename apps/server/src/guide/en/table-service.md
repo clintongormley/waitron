@@ -319,9 +319,13 @@ table order to return to **Find a bill**.
 ## Choose a document and printer {#invoice-printer}
 
 Open a sale in **Find a bill** to check its receipt in the 80 mm paper layout. The receipt uses
-the language it was issued in. For a paper copy, choose **Print again**. For a full invoice, choose **Receipt** for the compact
-version or **Invoice** for the invoice layout. A simplified invoice goes straight to its receipt
-printers. Both versions of a full invoice keep the recorded customer details.
+the language it was issued in. For a paper copy, choose **Print again**. In the sheet that opens, choose a
+**Printer**: this device's receipt printer comes first while it is switched on, then the other receipt printers this device
+can use and, for a full invoice, the printers that print it whole (an A4 one ends in "· A4"). When
+more than one language is offered for a copy, **Language** starts on the receipt's language, marked
+"· the guest's". Press **Print on {printer}**. Your choices apply to that print only: this device's
+printer stays the same. If the original has not printed, it prints; otherwise a copy prints. On a
+bill, the original prints only on this device's receipt printer. Both versions of a full invoice keep the recorded customer details.
 
 If a full invoice linked to a bill may have printed, open it in **Find a bill**
 and check the named office printer first. If it did not print, choose **Print it again**. The

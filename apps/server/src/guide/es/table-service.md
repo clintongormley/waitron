@@ -342,9 +342,14 @@ la flecha de retroceso en el pedido de la mesa para volver a **Buscar cuenta**.
 ## Elegir un documento y una impresora {#invoice-printer}
 
 Abre una venta en **Buscar cuenta** para revisar su ticket con el formato de papel de 80 mm.
-El ticket se muestra en el idioma en que se emitió. Para una copia en papel, elige **Imprimir otra vez**. Para una factura completa, elige
-**Ticket** para la versión compacta o **Factura** para el formato de factura. Una factura
-simplificada muestra directamente sus impresoras de tickets. Ambas versiones de una factura
+El ticket se muestra en el idioma en que se emitió. Para una copia en papel, elige **Imprimir otra vez**. En la hoja que se abre, elige una
+**Impresora**: primero la impresora de tickets de este dispositivo, si está encendida, después las demás impresoras de
+tickets que puede usar y, para una factura completa, las impresoras que la imprimen entera (una A4
+termina en "· A4"). Cuando se ofrece más de un idioma para una copia, **Idioma** empieza en el idioma
+del ticket, marcado "· el del cliente". Pulsa **Imprimir en {printer}**. Lo que eliges vale solo
+para esa impresión: la impresora de este dispositivo no cambia. Si el original no se ha impreso, se
+imprime; si no, se imprime una copia. En una cuenta, el original solo se imprime en la impresora de
+tickets de este dispositivo. Ambas versiones de una factura
 completa conservan los datos del cliente registrados.
 
 Si una factura completa ligada a una cuenta puede haberse impreso, ábrela en **Buscar cuenta** y

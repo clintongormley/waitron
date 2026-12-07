@@ -132,8 +132,9 @@ also provide the language choices for future online content; they do not create 
 site.
 
 Requesting the original receipt again keeps its existing print job. To print another sheet after
-it has completed, open **Print/Reprint** (**Print again** on a receipt opened in **Find a bill**),
-choose a printer for **Receipt**, then press **Print a copy on {printer}**. The copy carries the same invoice number and a duplicate mark.
+it has completed, open **Print/Reprint**, choose a printer for **Receipt**, then press **Print a copy
+on {printer}**. On a receipt opened in **Find a bill**, choose **Print again**, then a printer, and
+press **Print on {printer}**. The copy carries the same invoice number and a duplicate mark.
 
 Your main language also sets the headings and warnings on new station tickets and reprints, and
 the heading on collection-number slips. Check the language under **When you save** before you
