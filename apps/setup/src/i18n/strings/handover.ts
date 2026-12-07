@@ -153,8 +153,6 @@ export const handoverEn = {
   "handover.emergency.step_clock_internet": "Box clock synced with internet time",
   "handover.emergency.step_clock_confirmed": "Box time confirmed",
   "handover.emergency.keep_open_restart": "Keep this page open while this box restarts.",
-  "handover.emergency.source_answered_try": "The old main box answered.",
-  "handover.emergency.source_answered_sign_in": "The old main box answered.",
   "handover.emergency.done_heading": "This box now runs the venue",
   "handover.emergency.done_warning": "Do not reset the old main box!",
   "handover.emergency.done_old_box":
@@ -325,8 +323,6 @@ export const handoverEs: Record<keyof typeof handoverEn, string> = {
   "handover.emergency.step_clock_confirmed": "Hora del servidor confirmada",
   "handover.emergency.keep_open_restart":
     "Mantén esta página abierta mientras se reinicia el servidor.",
-  "handover.emergency.source_answered_try": "El servidor principal anterior ha respondido.",
-  "handover.emergency.source_answered_sign_in": "El servidor principal anterior ha respondido.",
   "handover.emergency.done_heading": "Este servidor lleva ahora el local",
   "handover.emergency.done_warning": "¡No restablezcas el servidor principal antiguo!",
   "handover.emergency.done_old_box":
@@ -499,8 +495,6 @@ export const handoverCa: Record<keyof typeof handoverEn, string> = {
     "Rellotge del servidor sincronitzat amb l’hora d’internet",
   "handover.emergency.step_clock_confirmed": "Hora del servidor confirmada",
   "handover.emergency.keep_open_restart": "Mantén la pàgina oberta mentre es reinicia el servidor.",
-  "handover.emergency.source_answered_try": "El servidor principal antic ha respost.",
-  "handover.emergency.source_answered_sign_in": "El servidor principal antic ha respost.",
   "handover.emergency.done_heading": "Aquest servidor ja gestiona el local",
   "handover.emergency.done_warning": "No restableixis el servidor principal antic!",
   "handover.emergency.done_old_box":
@@ -602,8 +596,6 @@ export const handoverValencia = {
   "handover.emergency.step_switch": "Canvi registrat: este servidor pren el relleu del local",
   "handover.emergency.keep_open_restart":
     "Mantín la pàgina oberta mentres es reinicia el servidor.",
-  "handover.emergency.source_answered_try": "El servidor principal antic ha respost.",
-  "handover.emergency.source_answered_sign_in": "El servidor principal antic ha respost.",
   "handover.emergency.done_heading": "Este servidor ja gestiona el local",
   "handover.emergency.done_warning": "No restablisques el servidor principal antic!",
   "handover.emergency.done_old_box":
