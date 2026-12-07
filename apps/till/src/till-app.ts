@@ -11291,6 +11291,7 @@ export class TillApp extends LitElement {
       rereadAmounts: (billId, visit) => app.#rereadAmounts(billId, visit),
       releaseCounterOrder: (billId) => app.#releaseCounterOrder(billId),
       refreshHeldAfterSale: () => app.#refreshAfterWrite("held", "refresh.held_after_sale"),
+      printOwedReceipt: (billId) => app.#printOwedReceipt(billId),
       requestLeave: (proceed) => app.#requestLeave(proceed),
       openHistoricalReceipt: (row, cancellation, fill) =>
         app.#openHistoricalReceipt(row, cancellation, fill),

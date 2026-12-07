@@ -100,6 +100,7 @@ interface ItemCancellationHost {
   rereadAmounts(billId: string, visit: number): Promise<void>;
   releaseCounterOrder(billId: string): void;
   refreshHeldAfterSale(): Promise<void>;
+  printOwedReceipt(billId: string): Promise<void> | undefined;
   requestLeave(proceed: () => void | Promise<void>): void;
   openHistoricalReceipt(
     row: { saleId: string; workingOrderId: string; refundId: null },
@@ -113,18 +114,29 @@ export class ItemCancellation {
   constructor(private readonly host: ItemCancellationHost) {}
 
   cancellationCurrent(open: CancellationScope): boolean {
+    return open.counter !== undefined
+      ? this.host.counterShown && this.#counterOrderHeld(open)
+      : this.#sameSession(open) &&
+          open.bill !== null &&
+          this.host.billCompositionCurrent(open.bill) &&
+          this.host.orderParty?.id === open.partyId &&
+          !this.host.hasLeftOrder(open.billId, open.visit);
+  }
+
+  #sameSession(open: CancellationScope): boolean {
     return (
       this.host.isConnected &&
       open.api === this.host.api &&
-      open.session === this.host.operatorSession &&
-      (open.counter !== undefined
-        ? this.host.counterShown &&
-          this.host.store.id === open.billId &&
-          this.host.store.loadGeneration === open.counter.load
-        : open.bill !== null &&
-          this.host.billCompositionCurrent(open.bill) &&
-          this.host.orderParty?.id === open.partyId &&
-          !this.host.hasLeftOrder(open.billId, open.visit))
+      open.session === this.host.operatorSession
+    );
+  }
+
+  #counterOrderHeld(open: CancellationScope): boolean {
+    return (
+      open.counter !== undefined &&
+      this.#sameSession(open) &&
+      this.host.store.id === open.billId &&
+      this.host.store.loadGeneration === open.counter.load
     );
   }
 
@@ -431,9 +443,18 @@ export class ItemCancellation {
             signal,
           }),
         limit.signal,
-        () => this.cancellationCurrent(open),
+        () =>
+          open.counter !== undefined
+            ? this.#counterOrderHeld(open)
+            : this.cancellationCurrent(open),
       );
-      if (!this.itemCancellationShown(open)) return;
+      if (!this.itemCancellationShown(open)) {
+        if (open.counter !== undefined && answer.invoice !== undefined && this.#sameSession(open))
+          void this.host.printOwedReceipt(open.billId);
+        if (this.#counterOrderHeld(open))
+          await this.#refreshCounterOrder(open.billId, open.session, answer.invoice !== undefined);
+        return;
+      }
       if (open.partyId !== null) this.host.notePartyRevision(open.partyId, answer.revision);
       this.closeCancelItem();
       if (answer.invoice !== undefined) {
@@ -444,12 +465,7 @@ export class ItemCancellation {
         });
       }
       if (open.counter === undefined) await this.host.rereadAmounts(open.billId, open.visit);
-      else if (answer.invoice === undefined)
-        await this.host.reloadCounterOrder(open.billId, open.session);
-      else {
-        this.host.releaseCounterOrder(open.billId);
-        await this.host.refreshHeldAfterSale();
-      }
+      else await this.#refreshCounterOrder(open.billId, open.session, answer.invoice !== undefined);
       if (open.counter !== undefined) void this.host.returnCounterFocus(open);
       if (choice.outcome === "refund" && this.cancellationCurrent(open)) {
         await this.host.updateComplete;
@@ -480,6 +496,16 @@ export class ItemCancellation {
     } finally {
       limit.done();
     }
+  }
+
+  /** `closed`: the cancellation issued the order's invoice, so the basket lets it go. */
+  async #refreshCounterOrder(billId: string, session: number, closed: boolean): Promise<void> {
+    if (!closed) {
+      await this.host.reloadCounterOrder(billId, session);
+      return;
+    }
+    this.host.releaseCounterOrder(billId);
+    await this.host.refreshHeldAfterSale();
   }
 
   /** The portions of `open`'s row its bill lists once read again, in line order, and whether
