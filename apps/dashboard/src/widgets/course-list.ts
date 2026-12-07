@@ -29,6 +29,7 @@ import type { DashboardApi } from "../api/client.js";
 import type { Course, CourseTimingPatch } from "../api/kitchen-api.js";
 import { codeMessage, codeOf } from "../i18n/codes.js";
 import { t } from "../i18n/t.js";
+import { countOf } from "./count-text.js";
 import "@waitron/ui/src/components/wt-help-tooltip.js";
 import { ListWriteQueue } from "./section-writes.js";
 import "./course-names-dialog.js";
@@ -741,7 +742,7 @@ export class CourseList extends LitElement {
                         ({ value }) => value === timingValue(course),
                       )?.label
                     }
-                    · ${course.productCount} ${t("courses.products")}`
+                    · ${countOf("courses.product_count", course.productCount)}`
                   : nothing
               }
             </li>`,

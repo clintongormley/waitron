@@ -649,6 +649,22 @@ it("has English and Spanish copy for each unit code", () => {
   }
 });
 
+it.each([
+  [
+    "ca-ES",
+    "La unitat que heu triat ja no existeix.",
+    "No es pot eliminar aquesta unitat perquè encara hi ha productes que la fan servir.",
+  ],
+  [
+    "ca-ES-valencia",
+    "La unitat que heu triat ja no existix.",
+    "No es pot eliminar esta unitat perquè encara hi ha productes que la fan servir.",
+  ],
+])("explains unit move and deletion refusals in %s", (locale, target, inUse) => {
+  expect(codeMessage("unit.target_not_found", locale)).toBe(target);
+  expect(codeMessage("unit.in_use", locale)).toBe(inUse);
+});
+
 it("names the duplicate unit in English and Spanish and explains a refusal without its name", () => {
   const code = "unit.name_taken";
   const params = { name: "Crate $&" };

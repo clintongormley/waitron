@@ -951,11 +951,16 @@ describe("units-screen", () => {
     expect((productTable.rows as ProductUsingUnit[]).map((product) => product.id)).toEqual(["p2"]);
   });
 
-  it("keeps the chosen destination and ticks on a refused move", async () => {
+  it.each([
+    ["en-GB", "unit.not_found"],
+    ["ca-ES", "unit.target_not_found"],
+    ["ca-ES-valencia", "unit.target_not_found"],
+  ])("keeps the destination and ticks when a move fails in %s with %s", async (locale, code) => {
+    setLocale(locale);
     const el = await mount(
       stubApi({
         listUnitProducts: vi.fn().mockResolvedValue(inUseProducts),
-        reassignProductsUnit: vi.fn().mockRejectedValue({ code: "unit.not_found" }),
+        reassignProductsUnit: vi.fn().mockRejectedValue({ code }),
       }),
     );
     const dialog = await openInUseModal(el);
@@ -971,8 +976,9 @@ describe("units-screen", () => {
     await el.updateComplete;
     picker.querySelector<HTMLElement>("[data-test=change-unit]")!.click();
     await flush(el);
+    expect(picker.querySelector("wt-form-actions")!.error).toBe(codeMessage(code, locale));
     const alert = picker.shadowRoot!.querySelector("[role=alert]")!;
-    expect(alert.textContent).toContain(codeMessage("unit.not_found"));
+    expect(alert.textContent).toContain(codeMessage(code, locale));
     expect(alert.textContent).not.toContain(t("units.load_error"));
     expect(picker.open).toBe(true);
     expect(target.value).toBe("u2");

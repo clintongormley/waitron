@@ -128,7 +128,9 @@ The impact comes from a new read, `GET /management-api/units/:id/delete-impact`,
   "{count} products are sold in this unit. Move them to another unit, or to Each, first." (one
   product: "1 product is sold…"). Delete is quiet and disabled, as the component already draws a
   refused impact. A secondary footer button **Show products** closes this window and opens §4.4 for
-  the same unit.
+  the same unit. On 7 December 2026 the wording dropped the sentence telling staff to move the
+  products first. The refusal now gives the count, and **Show products** still opens the list.
+  [Refusal wording rule](../../developers/conventions-ui.md#refusals-say-what-failed-the-screen-shows-the-choices-left).
 - **When none do:** "No products are sold in this unit. Deleting it can't be undone." Delete is
   danger and enabled.
 - **After a successful delete** the dialog closes and the row is gone. No toast.

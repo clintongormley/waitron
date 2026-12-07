@@ -184,8 +184,8 @@ export const catalanProducts = {
   "editor.create_option_list": "Afegeix una llista d’opcions…",
   "editor.edit_courses": "Edita l’ordre dels plats…",
   "editor.choose": "Tria…",
-  "editor.unit_each": "Per unitat",
-  "editor.unit_chooser_each": "Per unitat",
+  "editor.unit_each": "Sense unitat",
+  "editor.unit_chooser_each": "Sense unitat",
   "editor.unit_usage_warning":
     "Canviar aquesta unitat afecta les racions en aquestes llistes d’extres i cartes:",
   "editor.unit_usage_unavailable":

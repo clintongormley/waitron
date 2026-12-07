@@ -552,11 +552,11 @@ const kg = {
 };
 it.each([
   { locale: "en-GB", unitId: null, variants: [], label: "Price", button: "Each" },
-  { locale: "es-ES", unitId: null, variants: [], label: "Precio", button: "Unidad" },
+  { locale: "es-ES", unitId: null, variants: [], label: "Precio", button: "Sin unidad" },
   { locale: "en-GB", unitId: kg.id, variants: [], label: "Price per kg", button: "per kg" },
   { locale: "es-ES", unitId: kg.id, variants: [], label: "Precio por kg", button: "por kg" },
   { locale: "en-GB", unitId: null, variants: [small], label: "Base price", button: "Each" },
-  { locale: "es-ES", unitId: null, variants: [small], label: "Precio base", button: "Unidad" },
+  { locale: "es-ES", unitId: null, variants: [small], label: "Precio base", button: "Sin unidad" },
   {
     locale: "en-GB",
     unitId: kg.id,
@@ -4795,7 +4795,7 @@ it("offers each inherited choice first as the parent's value, with an empty valu
 
 it.each([
   { locale: "en-GB", label: "Price", unit: "Each" },
-  { locale: "es-ES", label: "Precio", unit: "Unidad" },
+  { locale: "es-ES", label: "Precio", unit: "Sin unidad" },
 ])(
   "labels a variant's price $label with the fixed unit $unit when the parent has no unit ($locale)",
   async ({ locale, label, unit }) => {
@@ -4939,7 +4939,7 @@ it.each([
   },
   {
     locale: "es-ES",
-    unit: "Unidad",
+    unit: "Sin unidad",
     category: "Sin categoría",
     course: "Heredar: Ninguno",
     allergens: "Alérgenos: Ninguno",

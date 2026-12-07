@@ -5,6 +5,7 @@ import { textLines } from "@waitron/ui/src/test-helpers.js";
 import { cleanupWidgets, mountWidget } from "../widgets/test-helpers.js";
 import { currentLocale, setLocale, t } from "../i18n/t.js";
 import { en, es } from "../i18n/strings.js";
+import { catalanCataloguePages } from "../i18n/strings/catalogue-pages.js";
 import type { DashboardApi } from "../api/client.js";
 import type { Course } from "../api/kitchen-api.js";
 import type { CourseList } from "../widgets/course-list.js";
@@ -197,15 +198,48 @@ describe("dashboard-courses-screen", () => {
         row.textContent!.trim().replace(/\s+/g, " "),
       ),
     ).toEqual([
-      "Starters · Fire now · 0 Products",
-      "Mains · Hold · warn if not sent 10 min after earlier courses are served · 3 Products",
+      "Starters · Fire now · 0 products",
+      "Mains · Hold · warn if not sent 10 min after earlier courses are served · 3 products",
     ]);
     expect(courseList.shadowRoot!.querySelectorAll("wt-combobox")).toHaveLength(0);
     expect(courseList.shadowRoot!.querySelector("[data-test=add-course]")).toBeNull();
     expect(courseList.shadowRoot!.querySelector("[data-test=name-c1]")).toBeNull();
   });
 
-  it.each(["en", "es"] as const)(
+  it.each(["ca-ES", "ca-ES-valencia"])("shows the saved warning in %s", async (locale) => {
+    setLocale(locale);
+    const { el } = await mount();
+    const choice = list(el).shadowRoot!.querySelector<HTMLElementTagNameMap["wt-combobox"]>(
+      'tr[data-course="c2"] wt-combobox',
+    )!;
+    await choice.updateComplete;
+    expect(choice.shadowRoot!.querySelector('[part="value"]')!.textContent!.trim()).toBe(
+      catalanCataloguePages["courses.warn_after"].replace("{n}", "10"),
+    );
+  });
+
+  it.each([
+    ["en-GB", en],
+    ["es-ES", es],
+    ["ca-ES", catalanCataloguePages],
+    ["ca-ES-valencia", catalanCataloguePages],
+  ] as const)(
+    "uses the singular for a read-only course with one product in %s",
+    async (locale, words) => {
+      setLocale(locale);
+      const { el } = await mount(true, stubApi([{ ...COURSES[0]!, productCount: 1 }]));
+      expect(
+        list(el)
+          .shadowRoot!.querySelector('li[data-course="c1"]')!
+          .textContent!.trim()
+          .replace(/\s+/g, " "),
+      ).toBe(
+        `Starters · ${words["courses.fire_now"]} · ${words["courses.product_count_one"].replace("{count}", "1")}`,
+      );
+    },
+  );
+
+  it.each(["en", "es", "ca-ES", "ca-ES-valencia"] as const)(
     "keeps the long desktop choice on one line and aligns the new course fields in %s",
     async (language) => {
       const previous = [window.innerWidth, window.innerHeight] as const;
@@ -259,27 +293,30 @@ describe("dashboard-courses-screen", () => {
     }
   });
 
-  it("keeps the full English picker heading on one line at 390 px", async () => {
-    const previous = [window.innerWidth, window.innerHeight] as const;
-    try {
-      await page.viewport(390, 900);
-      setLocale("en");
-      const { el } = await mount();
-      el.style.setProperty("--wt-font-family", "Verdana, 'DejaVu Sans', sans-serif");
-      const choice = list(el).shadowRoot!.querySelector<HTMLElementTagNameMap["wt-combobox"]>(
-        'tr[data-course="c2"] wt-combobox',
-      )!;
-      await choice.updateComplete;
-      await userEvent.click(choice.shadowRoot!.querySelector('button[role="combobox"]')!);
-      const heading = choice.shadowRoot!.querySelector('[part="group-label"]')!;
-      expect(heading.textContent!.trim()).toBe(t("courses.hold_group"));
-      const lines = textLines(heading);
-      expect(lines).toHaveLength(1);
-      expect(lines[0]!.right).toBeLessThanOrEqual(heading.getBoundingClientRect().right);
-    } finally {
-      await page.viewport(...previous);
-    }
-  });
+  it.each(["en", "ca-ES", "ca-ES-valencia"])(
+    "keeps the full picker heading on one line at 390 px in %s",
+    async (locale) => {
+      const previous = [window.innerWidth, window.innerHeight] as const;
+      try {
+        await page.viewport(390, 900);
+        setLocale(locale);
+        const { el } = await mount();
+        el.style.setProperty("--wt-font-family", "Verdana, 'DejaVu Sans', sans-serif");
+        const choice = list(el).shadowRoot!.querySelector<HTMLElementTagNameMap["wt-combobox"]>(
+          'tr[data-course="c2"] wt-combobox',
+        )!;
+        await choice.updateComplete;
+        await userEvent.click(choice.shadowRoot!.querySelector('button[role="combobox"]')!);
+        const heading = choice.shadowRoot!.querySelector('[part="group-label"]')!;
+        expect(heading.textContent!.trim()).toBe(t("courses.hold_group"));
+        const lines = textLines(heading);
+        expect(lines).toHaveLength(1);
+        expect(lines[0]!.right).toBeLessThanOrEqual(heading.getBoundingClientRect().right);
+      } finally {
+        await page.viewport(...previous);
+      }
+    },
+  );
 
   it("returns focus to the header's Add course after Enter creates a course", async () => {
     const { el, api } = await mount();

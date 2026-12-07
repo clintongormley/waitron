@@ -668,6 +668,8 @@ export const CODE_MESSAGES: Readonly<
   "unit.target_not_found": {
     en: "The unit you chose no longer exists.",
     es: "La unidad que elegiste ya no existe.",
+    "ca-ES": "La unitat que heu triat ja no existeix.",
+    "ca-ES-valencia": "La unitat que heu triat ja no existix.",
   },
   "unit.name_taken": {
     en: "Another unit already uses that name.",
@@ -677,6 +679,9 @@ export const CODE_MESSAGES: Readonly<
   "unit.in_use": {
     en: "That unit can't be deleted because products are still using it.",
     es: "Esa unidad no se puede eliminar porque todavía la usan algunos productos.",
+    "ca-ES": "No es pot eliminar aquesta unitat perquè encara hi ha productes que la fan servir.",
+    "ca-ES-valencia":
+      "No es pot eliminar esta unitat perquè encara hi ha productes que la fan servir.",
   },
   "unit.translation_required": {
     en: "Enter the unit's name and abbreviation in the main language.",

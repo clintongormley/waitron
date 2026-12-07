@@ -1,3 +1,4 @@
+import { catalanCataloguePages, valencianCataloguePages } from "./strings/catalogue-pages.js";
 import { catalanProductDialogs, valencianProductDialogs } from "./strings/product-dialogs.js";
 import { catalanProducts, valencianProducts } from "./strings/products.js";
 import { catalanMenuPublishing, valencianMenuPublishing } from "./strings/menu-publishing.js";
@@ -857,7 +858,6 @@ export const en = {
   "editor.color_used_by": "{colour}, used by {names}",
 
   "modifiers.name": "Name",
-  "modifiers.type": "Type",
   "modifiers.actions": "Actions",
   "modifiers.allergens": "Allergens",
   "modifiers.none_specified": "None specified",
@@ -2159,10 +2159,8 @@ export const en = {
   "units.status": "Status",
   "units.delete_unit": "Delete unit",
   "units.delete_refused": "Can't be deleted yet",
-  "units.delete_in_use_one":
-    "1 product is sold in this unit. Move it to another unit, or to Each, first.",
-  "units.delete_in_use":
-    "{count} products are sold in this unit. Move them to another unit, or to Each, first.",
+  "units.delete_in_use_one": "1 product is sold in this unit.",
+  "units.delete_in_use": "{count} products are sold in this unit.",
   "units.delete_irreversible": "No products are sold in this unit. Deleting it can't be undone.",
   "units.delete_loading": "Checking which products use the unit…",
   "units.delete_retry": "Try again",
@@ -2258,6 +2256,8 @@ export const en = {
     "The order dishes are served in, and which courses wait at a table until a waiter sends them.",
   "courses.when_at_table": "When ordered at a table",
   "courses.products": "Products",
+  "courses.product_count": "{count} products",
+  "courses.product_count_one": "{count} product",
   "courses.fire_any_time": "Fire now, any time",
   "courses.fire_now": "Fire now",
   "courses.hold_group": "Hold until a waiter sends it, and warn if it isn't sent",
@@ -6216,7 +6216,6 @@ export const es: Record<StringKey, string> = {
   "editor.color_used_by": "{colour}, en uso por {names}",
 
   "modifiers.name": "Nombre",
-  "modifiers.type": "Tipo",
   "modifiers.actions": "Acciones",
   "modifiers.allergens": "Alérgenos",
   "modifiers.none_specified": "Sin especificar",
@@ -7547,10 +7546,8 @@ export const es: Record<StringKey, string> = {
   "units.status": "Estado",
   "units.delete_unit": "Eliminar unidad",
   "units.delete_refused": "Aún no se puede eliminar",
-  "units.delete_in_use_one":
-    "Se vende 1 producto en esta unidad. Muévelo primero a otra unidad o a Sin unidad.",
-  "units.delete_in_use":
-    "Se venden {count} productos en esta unidad. Muévelos primero a otra unidad o a Sin unidad.",
+  "units.delete_in_use_one": "Se vende 1 producto en esta unidad.",
+  "units.delete_in_use": "Se venden {count} productos en esta unidad.",
   "units.delete_irreversible":
     "No se vende ningún producto en esta unidad. No se puede deshacer la eliminación.",
   "units.delete_loading": "Comprobando qué productos usan la unidad…",
@@ -7647,6 +7644,8 @@ export const es: Record<StringKey, string> = {
     "El orden en que se sirven los platos y qué órdenes esperan en la mesa hasta que un camarero los marcha.",
   "courses.when_at_table": "Al pedirlo en mesa",
   "courses.products": "Productos",
+  "courses.product_count": "{count} productos",
+  "courses.product_count_one": "{count} producto",
   "courses.fire_any_time": "Marchar ya, en cualquier momento",
   "courses.fire_now": "Marchar ya",
   "courses.hold_group": "Dejar para después y avisar si no se marcha",
@@ -8664,7 +8663,7 @@ export const es: Record<StringKey, string> = {
   "editor.create_option_list": "Añadir lista de opciones…",
   "editor.edit_courses": "Editar orden de platos…",
   "editor.choose": "Elegir…",
-  "editor.unit_each": "Unidad",
+  "editor.unit_each": "Sin unidad",
   "editor.unit_chooser_each": "Sin unidad",
   "editor.unit_usage_warning":
     "Cambiar esta unidad afecta a las porciones de estas listas de extras y cartas:",
@@ -10855,6 +10854,7 @@ export const regionalDashboardCatalogues = {
     ...catalanAppearance,
     ...catalanProducts,
     ...catalanProductDialogs,
+    ...catalanCataloguePages,
     ...catalanMenuPublishing,
     ...catalanMenuStructure,
     ...catalanMenuEditor,
@@ -10873,6 +10873,7 @@ export const regionalDashboardCatalogues = {
     ...valencianAppearance,
     ...valencianProducts,
     ...valencianProductDialogs,
+    ...valencianCataloguePages,
     ...valencianMenuPublishing,
     ...valencianMenuStructure,
     ...valencianMenuEditor,
