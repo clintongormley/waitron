@@ -1024,6 +1024,7 @@ describe("purchase-form — a VAT line's layout", () => {
       .getBoundingClientRect();
 
   it.each([
+    [390, "en-GB"],
     [390, "es-ES"],
     [1440, "en-GB"],
     [1440, "es-ES"],

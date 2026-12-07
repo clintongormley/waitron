@@ -85,6 +85,11 @@ it("retries a failed first access-role read and applies the remembered role", as
   await vi.waitFor(() => expect(el.shadowRoot!.querySelector('[role="alert"]')).not.toBeNull());
   const retry = el.shadowRoot!.querySelector<HTMLElement>('[data-test="retry-access-roles"]');
   expect(retry).not.toBeNull();
+  await vi.waitFor(() =>
+    expect(listStaffPage).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({ page: 0, roleIds: [], status: "current" }),
+    ),
+  );
   retry!.click();
   await vi.waitFor(() =>
     expect(listStaffPage).toHaveBeenLastCalledWith(

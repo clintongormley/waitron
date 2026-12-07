@@ -112,8 +112,10 @@ async function setFiltersOpen(el: TaxOfficeScreen, open: boolean) {
 }
 
 it.each([
+  [390, "en-GB"],
   [390, "es-ES"],
   [1440, "en-GB"],
+  [1440, "es-ES"],
 ] as const)(
   "fits the invoice VAT-rate label at %i px in %s, empty and filled",
   async (width, language) => {

@@ -438,7 +438,6 @@ export class MenusScreen extends LitElement {
   /** Replaced by a test, so how long ago a menu was published reads the same on any day. */
   @property({ attribute: false }) now = (): Date => new Date();
   @state() private menus: MenuSummary[] = [];
-  // The screen filters its loaded rows while tracking the publication read.
   @state() private statusFiltered = false;
   @state() private deletingMenu: MenuSummary | null = null;
   private get sections(): SectionDetails[] {
