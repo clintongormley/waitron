@@ -29,7 +29,7 @@ const reason = (
 });
 const reasons = [
   reason("Queja", ["comp", "discount_percent"], { maxPercentBp: 2000, maxAmount: "30.00" }),
-  reason("Cliente habitual", ["discount_percent", "discount_amount"]),
+  reason("Regular customer", ["discount_percent", "discount_amount"]),
   reason("Otro", ["comp", "discount_percent"], { noteRequired: true }),
 ];
 const target: AdjustTarget = {
@@ -116,7 +116,7 @@ describe.each(["light", "dark"] as const)("Discount sheet accessibility (%s)", (
 
   it("has no violations on the amount's typed field with its own check", async () => {
     const { el } = await mount();
-    await tap(el, '[data-reason="Cliente habitual"]');
+    await tap(el, '[data-reason="Regular customer"]');
     await tap(el, '[data-kind="amount"]');
     const field = root(el).querySelector<HTMLElement & { error: string }>(
       'wt-price-input[name="amount"]',

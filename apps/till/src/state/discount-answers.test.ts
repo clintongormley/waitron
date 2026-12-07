@@ -400,17 +400,19 @@ describe("the box's facts", () => {
     [
       "es",
       { action: "discount_percent", percentBp: 1000, amount: "1.40" },
-      "Sustituye el 10\u00a0% del menú (−1,40\u00a0€).",
+      es["adjust.replaces_percent"]
+        .replace("{value}", "10\u00a0%")
+        .replace("{amount}", "1,40\u00a0€"),
     ],
     [
       "es",
       { action: "discount_amount", percentBp: null, amount: "2.00" },
-      "Sustituye el descuento de 2,00\u00a0€ del menú.",
+      es["adjust.replaces_amount"].replace("{amount}", "2,00\u00a0€"),
     ],
     [
       "es",
       { action: "comp", percentBp: null, amount: "14.00" },
-      "Sustituye el menú gratis (−14,00\u00a0€).",
+      es["adjust.replaces_free"].replace("{amount}", "14,00\u00a0€"),
     ],
   ] as const)("says what it replaces in %s: %j", (locale, replaces, sentence) => {
     setLocale(locale);
@@ -541,7 +543,11 @@ describe("reasonWords", () => {
   it("speaks Spanish", () => {
     setLocale("es");
     expect(reasonWords({ ...regular, maxPercentBp: 2000, maxAmount: "30.00" }, dish)).toBe(
-      `Un porcentaje o un importe · hasta 20\u00a0% · hasta ${money("30.00")} por cuenta`,
+      [
+        `U${es["discount.kind_percent"].slice(1)} o ${es["discount.kind_amount"]}`,
+        es["discount.percent_up_to"].replace("{percent}", "20\u00a0%"),
+        es["discount.bill_limit"].replace("{amount}", money("30.00")),
+      ].join(" · "),
     );
     expect(reasonWords(complaint, dish)).toBe("Gratis o un porcentaje");
   });
