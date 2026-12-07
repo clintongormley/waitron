@@ -912,6 +912,14 @@ original, with `FechaOperacion` the day before.
 
 ### Task 19: a pay-later full invoice (P14)
 
+_2026-12-07, after the plan read: the sheet and reprint parts of this task were built on PR 5b
+(#5426, commits 9d937ce76d, 234e53bdb6, 5c318930ca) on the watcher's 07:57 decision to fix the
+sheet before #5426 lands: the sheet reads `correctivesOf` for every row and names the new invoice
+under "Invoiced again as", and a reprint of a moved pay-later invoice prints «Pago aplazado.» with no
+instruction (P21 built as its default, still the owner's to overrule). What stays here: the guides'
+sentence and the Give money back case in Step 1. The rest below is kept as the record of the
+design._
+
 **Files:** `apps/server/src/deferred-payment-export.ts`: the reissues query drops
 `originalIsReceipt` (`:119-128`), so a moved invoice's row names its new invoice, and the corrections
 query (`:92-96`) reads `correctivesOf` for every row, as it does for a receipt's. That leaves the
