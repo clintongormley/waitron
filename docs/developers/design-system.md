@@ -878,6 +878,14 @@ it cannot see dynamically built tags or determine whether the runtime columns of
 file-and-label exceptions cover dialogs, pickers, the owner's Servers and Departments/zones choices,
 and tables with fewer than two movable columns. Browser tests check each added chooser.
 
+For a dashboard list, give the table a `phoneRow(row)` callback that returns `title` and optional
+`end` and `detail` content. Set `phoneRowLabel` if the summary needs a different heading from the
+first column. At 48 rem wide or less, the table uses the summary in the first column and keeps its
+pinned end columns and row controls. Headings remain accessible and appear when focused. Search,
+filters, sort and saved column choices still use the table’s regular columns. The chooser saves
+choices for the wide view. Use `layoutHiddenColumns` to omit particular columns in a screen’s own
+layout while retaining its search, sort, filters and column choices.
+
 Set `report` for one-line report rows at `--wt-tap-min` height. Mark numeric columns with
 `numeric: true`. Sort on the raw number, even when the displayed value contains a currency sign or
 thousands separator. Use `rowHeader: true` for the column that names each row in a report without a

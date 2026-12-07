@@ -5,6 +5,7 @@ import {
   chooseOption,
   chooseOptions,
   cleanup,
+  expectRowMenusOnScreen,
   host,
   mount,
   mountInShadowRoot,
@@ -5478,6 +5479,100 @@ test("temporarily hidden columns keep the person's sort active", async () => {
   await el.updateComplete;
   expect(el.isColumnShown("count")).toBe(true);
   expect(rowText(el)).toEqual(["Ada10Edit", "Bea2Edit"]);
+});
+
+const phoneList = {
+  columns: [
+    columns[0]!,
+    columns[1]!,
+    {
+      key: "actions",
+      label: "Actions",
+      pinned: "end" as const,
+      cell: (row: Row) =>
+        html`<wt-row-actions label=${`Actions for ${row.name}`}
+          ><button>Edit</button></wt-row-actions
+        >`,
+    },
+  ],
+  phoneRow: (row: Row) => ({ title: row.name, end: `${row.count} in stock`, detail: "Kitchen" }),
+};
+
+test("draws compact rows on the first frame and keeps their actions and sort heading in reach", async () => {
+  await inWindow(390, 844, async () => {
+    const el = await table(phoneList);
+    const root = el.shadowRoot!;
+    const head = root.querySelector("thead")!;
+    const row = root.querySelector('tbody tr[data-row-key="b"]')!;
+    expect(rowText(el)).toEqual(["Bea2instockKitchenEdit", "Ada10instockKitchenEdit"]);
+    expect(headers(el)).toEqual(["Name", "Actions"]);
+    expect(head.getBoundingClientRect().height).toBeLessThanOrEqual(1);
+    expect(getComputedStyle(head).display).not.toBe("none");
+    const scroll = root.querySelector<HTMLElement>(".scroll")!;
+    const sort = head.querySelector("button")!;
+    scroll.focus();
+    await userEvent.tab();
+    expect(head.getBoundingClientRect().height).toBeGreaterThan(1);
+    expect(root.activeElement).toBe(sort);
+    const menu = row.querySelector("wt-row-actions")!.shadowRoot!.querySelector("button")!;
+    expect(menu.getBoundingClientRect().right).toBeLessThanOrEqual(390);
+    expect(menu.getBoundingClientRect().height).toBeGreaterThanOrEqual(44);
+    expect(row.getBoundingClientRect().height).toBeLessThanOrEqual(64);
+    expect(scroll.scrollWidth).toBe(scroll.clientWidth);
+    const title = row.querySelector<HTMLElement>('[part="phone-row-title"]')!;
+    const end = row.querySelector<HTMLElement>('[part="phone-row-end"]')!;
+    const detail = row.querySelector<HTMLElement>('[part="phone-row-detail"]')!;
+    expect(getComputedStyle(title).fontWeight).toBe("600");
+    expect(end.getBoundingClientRect().left).toBeGreaterThan(title.getBoundingClientRect().right);
+    expect(detail.getBoundingClientRect().top).toBeGreaterThanOrEqual(
+      title.getBoundingClientRect().bottom,
+    );
+    expect(parseFloat(getComputedStyle(detail).fontSize)).toBeLessThan(
+      parseFloat(getComputedStyle(title).fontSize),
+    );
+  });
+});
+
+test("wraps unbroken summary text without covering the row menus", async () => {
+  await inWindow(390, 844, async () => {
+    const longName = "LemonMintHibiscus".repeat(10);
+    const phoneRow = (row: Row) => ({ title: row.name, end: "Ready", detail: row.name });
+    const el = await table({
+      ...phoneList,
+      phoneRow,
+      rows: [{ id: "long", name: longName, count: 15 }],
+    });
+    const scroll = el.shadowRoot!.querySelector(".scroll")!;
+    expect(scroll.scrollWidth).toBe(scroll.clientWidth);
+    expectRowMenusOnScreen(el, 1, "wt-row-actions", false);
+  });
+});
+
+test("switches at 48 rem of the table's width and keeps the last layout while hidden", async () => {
+  await inWindow(1280, 900, async () => {
+    const el = await table(phoneList);
+    expect(headers(el)).toEqual(["Name", "Count", "Actions"]);
+    el.style.display = "none";
+    el.style.width = "48rem";
+    for (let frame = 0; frame < 4; frame += 1)
+      await new Promise((resolve) => requestAnimationFrame(resolve));
+    expect(headers(el)).toEqual(["Name", "Count", "Actions"]);
+    el.style.display = "";
+    await expect.poll(() => headers(el)).toEqual(["Name", "Actions"]);
+    el.remove();
+    el.style.width = "49rem";
+    host.append(el);
+    await el.updateComplete;
+    expect(headers(el)).toEqual(["Name", "Count", "Actions"]);
+  });
+});
+
+test("keeps report columns on a narrow table with a phone summary configured", async () => {
+  await inWindow(390, 844, async () => {
+    const el = await table({ ...phoneList, report: true });
+    expect(headers(el)).toEqual(["Name", "Count", "Actions"]);
+    expect(rowText(el)).toEqual(["Bea2Edit", "Ada10Edit"]);
+  });
 });
 
 test("the fixed first column cannot be hidden while other choices remain available", async () => {

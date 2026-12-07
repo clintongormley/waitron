@@ -3,12 +3,14 @@ import { customElement, property } from "lit/decorators.js";
 import { tableNoMatches } from "@waitron/dashboard-kit";
 import { itemEditLink, rowActionTail, type DataTableColumn } from "@waitron/ui";
 import type { TableReadError } from "@waitron/ui/src/components/wt-data-table-message.js";
+import type { TablePhoneRow } from "@waitron/ui/src/components/wt-data-table-phone-row.js";
 import "@waitron/ui/src/components/wt-button.js";
 import "@waitron/ui/src/components/wt-data-table.js";
 import "@waitron/ui/src/components/wt-row-actions.js";
 import { currentLocale, fill, t } from "../i18n/t.js";
 import { accessRoleName, statusName } from "../i18n/domain.js";
 import type { AccessRole, PersonSummary } from "../api/staff-api.js";
+import "./status-dot.js";
 
 import { staffPersonHref } from "../screens/staff-address.js";
 
@@ -41,9 +43,13 @@ export class StaffList extends LitElement {
     );
   }
 
-  #columnsMemo?: { inputs: readonly unknown[]; columns: DataTableColumn<PersonSummary>[] };
+  #tableViewMemo?: {
+    inputs: readonly unknown[];
+    columns: DataTableColumn<PersonSummary>[];
+    phoneRow: (person: PersonSummary) => TablePhoneRow;
+  };
 
-  #columns(): DataTableColumn<PersonSummary>[] {
+  #tableView() {
     const inputs = [
       currentLocale(),
       this.accessRoles,
@@ -52,14 +58,16 @@ export class StaffList extends LitElement {
       this.canExportPersonalData,
       this.downloadingPersonId,
     ];
-    if (this.#columnsMemo?.inputs.every((input, index) => input === inputs[index]))
-      return this.#columnsMemo.columns;
-    const roleNames = new Map(this.accessRoles.map((role) => [role.id, accessRoleName(role)]));
-    const heldRoleNames = (person: PersonSummary) =>
+    if (this.#tableViewMemo?.inputs.every((input, index) => input === inputs[index]))
+      return this.#tableViewMemo;
+    const rolesById = new Map(this.accessRoles.map((role) => [role.id, accessRoleName(role)]));
+    const roleNames = (person: PersonSummary) =>
       person.roleIds
-        .map((id) => roleNames.get(id))
-        .filter((name) => name !== undefined)
-        .join(", ") || t("person.no_access_role");
+        .map((id) => rolesById.get(id))
+        .filter(Boolean)
+        .join(", ");
+    const heldRoleNames = (person: PersonSummary) =>
+      roleNames(person) || t("person.no_access_role");
     const columns: DataTableColumn<PersonSummary>[] = [
       {
         key: "displayName",
@@ -90,7 +98,7 @@ export class StaffList extends LitElement {
           allLabel: t("staff.filter_all_roles"),
           multiple: true,
           value: (person) => person.roleIds,
-          options: [...roleNames]
+          options: [...rolesById]
             .sort(([, a], [, b]) => a.localeCompare(b, currentLocale()))
             .map(([value, label]) => ({ value, label })),
         },
@@ -174,8 +182,18 @@ export class StaffList extends LitElement {
         `,
       },
     ];
-    this.#columnsMemo = { inputs, columns };
-    return columns;
+    return (this.#tableViewMemo = {
+      inputs,
+      columns,
+      phoneRow: (person) => ({
+        title: person.displayName,
+        end: html`<dashboard-status-dot
+            tone=${person.status === "active" ? "success" : person.status === "pending" ? "warning" : "muted"}
+          ></dashboard-status-dot
+          >${statusName(person.status)}`,
+        detail: [roleNames(person), person.email].filter(Boolean).join(" · "),
+      }),
+    });
   }
 
   #action(person: PersonSummary, action: string, icon: string, label: string) {
@@ -223,6 +241,7 @@ export class StaffList extends LitElement {
   }
 
   override render() {
+    const { columns, phoneRow } = this.#tableView();
     return html`
       <wt-data-table
         .loading=${this.loading}
@@ -251,7 +270,8 @@ export class StaffList extends LitElement {
         .pageRangeLabel=${(from: number, to: number, total: number) => fill("table.page_range", { from: from.toLocaleString(currentLocale()), to: to.toLocaleString(currentLocale()), total: total.toLocaleString(currentLocale()) })}
         .rows=${this.people}
         .searchTerm=${this.searchTerm}
-        .columns=${this.#columns()}
+        .columns=${columns}
+        .phoneRow=${phoneRow}
         .rowKey=${personKey}
         .rowHref=${personHref}
         .rowClick=${(person: PersonSummary, opener: HTMLElement) =>
