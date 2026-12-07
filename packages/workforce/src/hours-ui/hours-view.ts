@@ -41,7 +41,8 @@ function weekLabel(locale: string, { start, end }: PersonHours["period"]): strin
   const day = (date: string) =>
     `${dateWords(locale, date, { weekday: "short" })} ${dateWords(locale, date, { day: "numeric" })}`;
   const month = (date: string) => dateWords(locale, date, { month: "short" });
-  return `${day(start)}${start.slice(0, 7) === last.slice(0, 7) ? "" : ` ${month(start)}`} – ${day(last)} ${month(last)}`;
+  // A no-break space keeps the dash at the end of the first line when the title wraps.
+  return `${day(start)}${start.slice(0, 7) === last.slice(0, 7) ? "" : ` ${month(start)}`}\u00a0– ${day(last)} ${month(last)}`;
 }
 
 function monthLabel(locale: string, start: string): string {

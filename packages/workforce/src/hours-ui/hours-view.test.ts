@@ -445,6 +445,8 @@ it.each([
 it.each([
   ["en-GB", false, 390],
   ["es-ES", false, 390],
+  ["en-GB", false, 374],
+  ["es-ES", false, 374],
   ["en-GB", true, 344],
   ["es-ES", true, 344],
   ["es-ES", true, 366],
@@ -463,6 +465,19 @@ it.each([
       expect(today.right, label).toBeLessThanOrEqual(host.getBoundingClientRect().right);
       const strong = el.shadowRoot!.querySelector(".period strong")!;
       expect(textLineCount(strong), label).toBeLessThanOrEqual(2);
+      const text = [...strong.childNodes].find((node) => node.textContent!.includes("–"));
+      if (text) {
+        const charTop = (index: number) => {
+          const range = document.createRange();
+          range.setStart(text, index);
+          range.setEnd(text, index + 1);
+          return range.getBoundingClientRect().top;
+        };
+        expect(charTop(text.textContent!.indexOf("–")), label).toBeCloseTo(
+          charTop(text.textContent!.search(/\S/)),
+          0,
+        );
+      }
       const words = strong.getBoundingClientRect();
       expect(words.left, label).toBeGreaterThanOrEqual(previous.right);
       expect(words.right, label).toBeLessThanOrEqual(next.left);
