@@ -1,49 +1,55 @@
 # A1844 links for saved options
 
-Staff can open a saved option from its row or **Edit** action in a new tab. The Options page opens
-its list and the option editor. An ordinary click opens the same child in place. In the Options
-library, Back closes the child and Forward reopens it without losing changes to the list.
+Staff can open a saved option from its row or **Edit** action in a new tab. Options opens the list
+and the saved option together. Ordinary clicks open the editor in place. In the Options library,
+Back closes the option and Forward reopens it while keeping other list edits.
 
 **Current design**
 
 - `DESIGN.md`, Current drawings → Extras and Options. The `modifiers-look-options-desktop.png`
   and `modifiers-look-options-phone.png` frames and the Options page frames in the 28 November
   Extras and Options set were approved that day with `2026-11-28-extras-and-options-pages.md`
-  §§3.1 and 3.4. The spec calls the child's confirmation **Done**. Its critique pictures are set aside.
-- `2026-12-04-items-open-as-links-design.md` §§2, 4.2, 4.3, 5 and 6, approved 4 December in
-  words. This cut follows the existing attached-list destination from the watcher's 7 December
-  09:11 decision when a saved option is opened from a product into another tab. The product form
-  keeps today's in-place click and Back behaviour, subject to clearance for this cut.
+  §§3.1 and 3.4. The option's **Done** stages its changes. The earlier critique frames are set aside.
+- `2026-12-04-items-open-as-links-design.md` §§2, 4.2, 4.3, 5 and 6, approved 4 December in words.
+  The 7 December 09:11 watcher decision sends attached-list new tabs to the library. This cut
+  proposes the same destination for attached options, with today's in-place click and Back in the
+  product editor. Record this choice in §2 only after clearance.
 
 **Pieces used**
 
-- `option-list-form.ts` and `option-label-form.ts` keep their `wt-modal`, `wt-form-actions`,
-  existing fields, Default radio, status lozenge and `ReorderController` grip. `rowActivate` and
-  `rowActivateStyles` draw the row target. `structureEditLink` and `wt-row-actions` draw **Edit**.
-  The Options library keeps its `wt-data-table`, loading and empty states. `wt-notice` draws the
-  one-line unavailable option message. No new layout, format or shared piece is needed.
+- `option-list-form.ts` and `option-label-form.ts` keep `wt-modal`, `wt-form-actions`, the current
+  fields, Default radio, status lozenge and `ReorderController` grip. Use `rowActivate` and
+  `rowActivateStyles` for the row and `structureEditLink` inside `wt-row-actions` for **Edit**. The
+  library keeps `wt-data-table` and its loading and empty states. Use `wt-notice` for an unavailable
+  option beside the table inside the open form and for the equivalent variant notice.
 
-- [ ] In `option-list-form.test.ts`, check the row and **Edit** share the exact address of a saved
-  option, with the browser handling Ctrl, Cmd and middle clicks. Check a plain click with slight
-  movement. Keep the tests for the grip, Default, Remove, focus return and an unsaved row's button.
-  In `modifiers-screen.test.ts`, check copied child entry, close to the parent, and a missing child
-  that leaves the list open with its notice. In `dashboard-app.unsaved-changes.test.ts`, exercise
-  Options: open or go Forward with an edited list without prompting, then Keep and Discard on Back
-  with an edited child. Confirm the parent edit is still there after Discard. See these tests fail
-  at the expected link, route or draft assertion before editing production code.
-- [ ] In `navigation.ts`, add `optionLabelPath(listId, labelId)` and the Options-only `edit-option`
-  pair under `list`. In `option-list-form.ts`, link only ids in the saved `value.labels` using that
-  address. Both links turn off native dragging. The shared form keeps its local open path when the
-  parent is a product. In `modifiers-screen.ts`, add `DialogEntryHistory` for `edit-option` and pass
-  the accepted child id and the open/close callbacks to the form. Resolve the id after the list
-  loads against saved and current draft rows. A missing child clears only its address segment and
-  shows the localized notice beside the existing table (`i18n/strings.ts`). Clear the segment when
-  changing lists. Closing a copied child replaces its address with the parent's. The small Options
-  dispatch in `dashboard-app.ts` uses the child draft scope for moves within the same list that
-  only change the child. Keep the existing guard for all other navigation.
-- [ ] Rerun the affected Chromium suites and the lane's fiscal and menu guards. Capture and check
-  copied address and plain click in English and Spanish, light and dark, phone and desktop. Update
-  the English and Spanish `modifiers.md` guides and the next open work in `docs/backlog.md`. Put any
-  design rule change in the PR description for Lane P. Expect 100–175 production and 100–165 test
-  lines, plus up to 15 guide, spec and backlog lines. Other tables, item mentions and the invoice
+- [ ] In `option-list-form.test.ts`, check both hrefs, native Ctrl/Cmd/middle click, an ordinary
+  click with slight movement, Enter, returning focus, and button fallback on a new option. Keep
+  the grip, Default and Remove checks. `modifiers-screen.test.ts` checks direct entry to an
+  unavailable-to-order option, closing a copied child to its parent, and a missing child with a
+  visible notice inside the list. `dashboard-app.unsaved-changes.test.ts` exercises Options with
+  a dirty list: open and Forward without a prompt, Keep and Discard only the child on Back, and
+  ask once on Escape. `products-screen.test.ts` checks that a product's attached option link opens
+  in place without changing the product address. Observe the expected failures before production edits.
+- [ ] `navigation.ts` gives `/options/list/<listId>/edit-option/<labelId>` its own address builder
+  and adds the option pair only under Options. Extract the existing address and navigation-scope
+  logic from `product-variant-address.ts` into `screens/child-editor-address.ts`, parameterised by
+  parent and child key and the open draft form. Keep each form's own selection rules. The two
+  existing variant callers use the extracted logic and retain their addresses. Put `wt-notice`
+  inside each open form. If the Options id has no list, clear it. Clear `edit-option` on a list
+  switch in both the list history push and the replacement path, including a standalone screen.
+- [ ] `modifiers-screen.ts` handles accepted child changes even when the list id stays the same.
+  `option-list-form.ts` resolves the id after seeding the list and against current draft rows.
+  A saved option removed from the draft, or an unknown id, clears the child and shows the notice.
+  An unavailable-to-order option can still be edited. Link only saved ids, turn off native link
+  drag, and keep the busy controls disabled. Remember whether the row or **Edit** opened the child
+  for focus return. Use the row when closing a copied child. Commit **Done** to the list draft
+  before stepping back. The small Options branch in `dashboard-app.ts` uses the child-only draft
+  scope on moves within the same list. Keep the 4,000-line shell limit and 1,000-line form and screen limits.
+- [ ] Rerun those suites, Options accessibility and unsaved-form tests, the variant callers' tests,
+  and the lane's fiscal and menu guards. Inspect English and Spanish screenshots in both themes at
+  phone and desktop widths and try native new-tab gestures. Update both `modifiers.md` guides to say
+  the new tab opens the saved option and update the remaining rollout in `docs/backlog.md`. Put any
+  design rule change in the PR description for Lane P. Estimate 120–200 production and 120–190 test
+  lines, plus up to 15 guide, spec and backlog lines. Later tables, item mentions and the invoice
   address stay in their own cuts. Finish and land this cut once cleared, reviewed and green.
