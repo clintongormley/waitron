@@ -175,6 +175,7 @@ export class VariantTable extends LitElement {
 
   @property({ attribute: false }) variants: ProductEditorVariant[] = [];
   @property({ attribute: false }) editHref?: (id: string) => string | null;
+  @property({ attribute: false }) openHref?: (id: string) => string | null;
   /** The product's own price, which a variant with no price of its own sells at. */
   @property() basePrice = "";
   /** True while the product has changes not yet saved: opening a variant's page would leave them
@@ -329,6 +330,10 @@ export class VariantTable extends LitElement {
     const label = this.#label(variant);
     const error = this.errors[index] ?? "";
     const href = variant.id !== undefined && variant.active ? this.editHref?.(variant.id) : null;
+    const openHref =
+      variant.id !== undefined && variant.active && !this.busy && !this.openBlocked
+        ? this.openHref?.(variant.id)
+        : null;
     const edit = (via: "row" | "menu") => this.#emit("wt-edit", { index, via });
     const price =
       variant.unitPrice !== null
@@ -391,14 +396,24 @@ export class VariantTable extends LitElement {
           >${
             variant.id === undefined
               ? nothing
-              : this.#action(
-                  "open",
-                  index,
-                  t("editor.open_variant"),
-                  "menu-open",
-                  "secondary",
-                  this.openBlocked,
-                )
+              : openHref
+                ? structureEditLink({
+                    test: `open-${index}`,
+                    href: openHref,
+                    disabled: false,
+                    draggable: false,
+                    content: t("editor.open_variant"),
+                    icon: "menu-open",
+                    open: () => this.#emit("wt-open", { index }),
+                  })
+                : this.#action(
+                    "open",
+                    index,
+                    t("editor.open_variant"),
+                    "menu-open",
+                    "secondary",
+                    this.openBlocked,
+                  )
           }${
             href
               ? structureEditLink({

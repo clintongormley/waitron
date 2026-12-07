@@ -9,9 +9,20 @@ export function structureEditLink(options: {
   swatchLabel?: string;
   draggable?: false;
   content: TemplateResult | string;
+  icon?: string;
   open(): void;
 }) {
-  const { test, href, ownClick = true, disabled, swatchLabel, draggable, content, open } = options;
+  const {
+    test,
+    href,
+    ownClick = true,
+    disabled,
+    swatchLabel,
+    draggable,
+    content,
+    icon = "menu-edit",
+    open,
+  } = options;
   return html`<a
     data-test=${test}
     href=${href}
@@ -36,7 +47,7 @@ export function structureEditLink(options: {
     }}
     >${
       typeof content === "string"
-        ? html`<wt-icon name="menu-edit" size="lg"></wt-icon>${content}`
+        ? html`<wt-icon name=${icon} size="lg"></wt-icon>${content}`
         : content
     }</a
   >`;

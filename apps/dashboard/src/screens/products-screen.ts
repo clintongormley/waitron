@@ -11,7 +11,7 @@ import type { Course } from "../api/kitchen-api.js";
 import type { CategorySummary, Unit } from "../api/catalog-api.js";
 import { codeMessage, codeOf } from "../i18n/codes.js";
 import { fill, t } from "../i18n/t.js";
-import { dashboardPath } from "../navigation.js";
+import { dashboardPath, productAddress } from "../navigation.js";
 import {
   knowsEditorProduct,
   ProductEditorDialog,
@@ -171,6 +171,8 @@ export class ProductsScreen extends LitElement {
   readonly #editor = new ProductEditorDialog(this, {
     api: () => this.api,
     variantAddress: () => this.#variants,
+    variantLink: (_parent, id, action) =>
+      action === "open" ? productAddress(id, this.categoryId) : null,
     canExport: () => this.canExport,
     choices: () => this.#editorChoices(),
     clearError: () => this.#showError(null),

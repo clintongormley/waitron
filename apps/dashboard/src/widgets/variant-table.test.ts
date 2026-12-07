@@ -622,6 +622,35 @@ it("opens a saved variant's own page, and offers nothing to open for one never s
   expect(el.shadowRoot!.querySelector('[data-test="open-2"]')).toBeNull();
 });
 
+it("offers the full variant link to the browser and handles plain Open in place", async () => {
+  const href = "/products/product/half";
+  const el = await mountTable({ openHref: () => href });
+  const opened = listen(el, "wt-open");
+  const link = el.shadowRoot!.querySelector<HTMLAnchorElement>('a[data-test="open-0"]');
+  expect(link?.getAttribute("href")).toBe(href);
+  expect(link?.draggable).toBe(false);
+  expect(link?.querySelector("wt-icon")?.getAttribute("name")).toBe("menu-open");
+  for (const event of [
+    new MouseEvent("click", { ctrlKey: true, cancelable: true }),
+    new MouseEvent("click", { metaKey: true, cancelable: true }),
+    new MouseEvent("auxclick", { button: 1, cancelable: true }),
+  ]) {
+    link!.addEventListener(
+      event.type,
+      (click) => {
+        expect(click.defaultPrevented).toBe(false);
+        click.preventDefault();
+      },
+      { once: true },
+    );
+    link!.dispatchEvent(event);
+  }
+  expect(opened).not.toHaveBeenCalled();
+  await click(el, "open-0");
+  expect(opened).toHaveBeenCalledOnce();
+  expect(opened.mock.lastCall?.[0].detail).toEqual({ index: 0 });
+});
+
 it("moves a row among the rows on screen and reports the move in the whole list", async () => {
   const el = await mountTable({
     variants: withRemoved(),
@@ -694,7 +723,12 @@ it("shows a problem beside a variant archived in this draft", async () => {
 });
 
 it("changes nothing from Open or Restore while the product is being saved", async () => {
-  const el = await mountTable({ variants: withRemoved(), busy: true });
+  const el = await mountTable({
+    variants: withRemoved(),
+    busy: true,
+    openHref: () => "/products/product/half",
+  });
+  expect(el.shadowRoot!.querySelector('a[data-test="open-0"]')).toBeNull();
   const seen = ["wt-open", "wt-restore"].map((name) => listen(el, name));
   await click(el, "open-0");
   await click(el, "restore-1");
@@ -733,7 +767,7 @@ it("shows no price hint at all while the product has no base price yet", async (
 });
 
 it("disables Open and says why while the product has changes not yet saved", async () => {
-  const el = await mountTable({ openBlocked: true });
+  const el = await mountTable({ openBlocked: true, openHref: () => "/products/product/half" });
   const open = listen(el, "wt-open");
   const button = el.shadowRoot!.querySelector<HTMLElement & { disabled: boolean }>(
     '[data-test="open-0"]',

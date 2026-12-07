@@ -40,6 +40,7 @@ async function mount(
     "dashboard-variant-table",
     {
       variants: rows,
+      openHref: (id: string) => `/products/product/${id}`,
       basePrice: "9.00",
       unitLabel: "kg",
       busy,
@@ -91,6 +92,7 @@ describe.each(["light", "dark"] as const)("variant table (%s)", (theme) => {
     const { el, host } = await mount(false, theme);
     el.shadowRoot!.querySelector("wt-row-actions")!.show();
     await el.updateComplete;
+    expect(el.shadowRoot!.querySelector('a[data-test="open-0"]')).toBeVisible();
     await expectNoA11yViolations(host);
   });
 });
