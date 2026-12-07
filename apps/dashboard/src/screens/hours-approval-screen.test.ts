@@ -449,6 +449,42 @@ it.each([
   },
 );
 
+it("at 1440 px, the My hours link's text sits on the line of the chosen worker's name", async () => {
+  const size = { width: window.innerWidth, height: window.innerHeight };
+  await page.viewport(1440, 900);
+  try {
+    const m = await mount();
+    await change(m.root, "attendancePerson", "manager");
+    const middle = (element: Element) => {
+      const box = element.getBoundingClientRect();
+      return (box.top + box.bottom) / 2;
+    };
+    const workerName = m.root
+      .querySelector("[name=attendancePerson]")!
+      .shadowRoot!.querySelector("[part=value]")!;
+    const ownHours = m.root.querySelector("a[data-own-hours]")!;
+    expect(Math.abs(middle(ownHours) - middle(workerName))).toBeLessThanOrEqual(3);
+  } finally {
+    await page.viewport(size.width, size.height);
+  }
+});
+
+it("at 1440 px, Open day's bottom lines up with the fields' bottoms", async () => {
+  const size = { width: window.innerWidth, height: window.innerHeight };
+  await page.viewport(1440, 900);
+  try {
+    const m = await mount();
+    await change(m.root, "attendancePerson", "worker");
+    const bottom = (selector: string) =>
+      m.root.querySelector(selector)!.getBoundingClientRect().bottom;
+    const fieldBottom = bottom("[name=attendancePerson]");
+    expect(Math.abs(bottom("[name=attendanceDay]") - fieldBottom)).toBeLessThanOrEqual(1);
+    expect(Math.abs(bottom("[data-open-day]") - fieldBottom)).toBeLessThanOrEqual(1);
+  } finally {
+    await page.viewport(size.width, size.height);
+  }
+});
+
 it("names the empty worker choice in Spanish", async () => {
   setLocale("es-ES");
   const m = await mount();
