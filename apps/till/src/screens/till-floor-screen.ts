@@ -511,7 +511,9 @@ export class TillFloorScreen extends LitElement {
         return;
       }
       const seating =
-        seat === null ? { table, ...seatHeading(table, this.#mergeOf(table)) } : { table, ...seat };
+        seat === null
+          ? { table, ...seatHeading(table, this.#mergeOf(table)) }
+          : { table, ...seat, booking: null };
       this.seating = seating;
       if (seat === null) void this.#readSeatBooking(seating);
       return;
@@ -523,7 +525,6 @@ export class TillFloorScreen extends LitElement {
     const { api, operatorSession } = this;
     const booking = await readSeatBooking(api, seating.table.id);
     if (
-      booking != null &&
       this.isConnected &&
       this.seating === seating &&
       this.api === api &&

@@ -350,7 +350,7 @@ describe("till-app: seating a party", () => {
             answer = resolve;
           }),
       )
-      .mockResolvedValue(null);
+      .mockRejectedValue(new TypeError("Failed to fetch"));
     const { el } = await mountApp({
       getTill: vi
         .fn()
@@ -364,6 +364,11 @@ describe("till-app: seating a party", () => {
     expect(getSeatBooking).toHaveBeenCalledTimes(1);
     const dialog = screen.shadowRoot!.querySelector("till-seat-dialog")!;
     await dialog.updateComplete;
+    const tile = dialog.renderRoot.querySelector<HTMLElement>('[data-count="6"]');
+    expect(tile?.checkVisibility() ?? false).toBe(false);
+    expect(dialog.renderRoot.querySelector('[role="status"]')?.textContent?.trim()).toBe(
+      "Loading…",
+    );
     await userEvent.click(panelBackButton(dialog.renderRoot.querySelector("wt-top-bar")!));
     await expect.poll(() => screen.shadowRoot!.querySelector("till-seat-dialog")).toBeNull();
     open();
@@ -373,7 +378,12 @@ describe("till-app: seating a party", () => {
     expect(getSeatBooking).toHaveBeenCalledTimes(2);
     const reopened = screen.shadowRoot!.querySelector("till-seat-dialog")!;
     expect(reopened.renderRoot.querySelector("wt-card")).toBeNull();
-    expect(reopened.renderRoot.querySelector('[data-count="3"]')).not.toBeNull();
+    const walkIn = reopened.renderRoot.querySelector<HTMLElement>('[data-count="3"]')!;
+    expect(walkIn.checkVisibility()).toBe(true);
+    await userEvent.click(walkIn);
+    expect(reopened.renderRoot.querySelector("[data-seat-confirm]")?.hasAttribute("disabled")).toBe(
+      false,
+    );
   });
 
   it("leaves a closed-zone table free on Escape and seats it only after confirmation", async () => {

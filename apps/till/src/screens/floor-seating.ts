@@ -12,7 +12,8 @@ export interface FloorSeating {
   heading: string;
   named: boolean;
   withTableIds?: string[];
-  booking?: FloorSeatBooking;
+  /** The seating choices wait until the private read returns a booking or null. */
+  booking?: FloorSeatBooking | null;
 }
 
 export function seatHeading(table: TableState, members: readonly TableState[] | null) {
@@ -23,7 +24,7 @@ export function seatHeading(table: TableState, members: readonly TableState[] | 
 
 export async function readSeatBooking(api: TillApi | undefined, tableId: string) {
   try {
-    return await api?.getSeatBooking(tableId);
+    return (await api?.getSeatBooking(tableId)) ?? null;
   } catch {
     // A failed optional read still leaves the walk-in form available.
     return null;
@@ -41,7 +42,7 @@ export function floorSeatDialog(
   return html`<till-seat-dialog
     .tableLabel=${seating.heading}
     .named=${seating.named}
-    .booking=${seating.booking ?? null}
+    .booking=${seating.booking}
     .room=${zones.find((zone) => zone.id === seating.table.zoneId)?.name ?? ""}
     .seats=${seatingCapacity(tables, seating.table.id, seating.withTableIds)}
     @seat-confirm=${(event: CustomEvent<SeatConfirmDetail>) => {

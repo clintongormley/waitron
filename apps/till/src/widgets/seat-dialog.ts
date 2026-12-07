@@ -10,6 +10,7 @@ import "@waitron/ui/src/components/wt-choice-tile.js";
 import "@waitron/ui/src/components/wt-foot-button-bar.js";
 import "@waitron/ui/src/components/wt-full-screen-panel.js";
 import "@waitron/ui/src/components/wt-input.js";
+import "@waitron/ui/src/components/wt-spinner.js";
 import "@waitron/ui/src/components/wt-top-bar.js";
 import "./numeric-pad.js";
 import { trackDialog } from "./track-dialog.js";
@@ -31,6 +32,16 @@ export class TillSeatDialog extends LitElement {
         gap: calc(var(--wt-space-4) + var(--wt-space-1));
         inline-size: min(var(--wt-form-max-width), calc(100% - 2 * var(--wt-space-4)));
         margin: var(--wt-space-5) auto;
+      }
+
+      [hidden] {
+        display: none;
+      }
+
+      .loading {
+        display: flex;
+        align-items: center;
+        gap: var(--wt-space-2);
       }
 
       .fields:has(.booking) {
@@ -171,7 +182,7 @@ export class TillSeatDialog extends LitElement {
     `,
   ];
 
-  @property({ attribute: false }) booking: FloorSeatBooking | null = null;
+  @property({ attribute: false }) booking: FloorSeatBooking | null | undefined = null;
   @property() tableLabel = "";
   @property({ type: Boolean }) named = false;
   @property() room = "";
@@ -275,7 +286,7 @@ export class TillSeatDialog extends LitElement {
   }
 
   #emitConfirm(detail: SeatConfirmDetail): void {
-    if (!this.isConnected || !this.active) return;
+    if (!this.isConnected || !this.active || this.booking === undefined) return;
     this.#baseline = this.draft;
     this.#scope?.commit(this.#baseline);
     this.dispatchEvent(
@@ -341,7 +352,8 @@ export class TillSeatDialog extends LitElement {
     const subtitle = [this.room, capacity].filter(Boolean).join(" · ");
     const count = this.#count();
     const inPad = this.draft.pad !== null;
-    const showBooking = !inPad && this.booking !== null;
+    const loading = this.booking === undefined;
+    const showBooking = !inPad && this.booking != null;
     const error =
       this.attempted && this.draft.name.trim().length > PARTY_NAME_MAX
         ? t("table.name_too_long")
@@ -363,8 +375,17 @@ export class TillSeatDialog extends LitElement {
           .backLabel=${t(inPad ? "action.back" : "floor.title")}
           @wt-back=${this.#back}
         ></wt-top-bar>
-        <div class="fields">
-          ${!inPad && this.booking !== null ? this.#bookingCard(this.booking) : nothing}
+        ${
+          loading
+            ? html`
+                <p class="fields loading" role="status">
+                  <wt-spinner decorative></wt-spinner>${t("table.loading")}
+                </p>
+              `
+            : nothing
+        }
+        <div class="fields" ?hidden=${loading}>
+          ${!inPad && this.booking != null ? this.#bookingCard(this.booking) : nothing}
           ${
             inPad
               ? html`
@@ -430,7 +451,7 @@ export class TillSeatDialog extends LitElement {
             ></wt-input>
           </div>
         </div>
-        <div slot="footer">
+        <div slot="footer" ?hidden=${loading}>
           <wt-foot-button-bar>
             <wt-button
               data-seat-confirm
