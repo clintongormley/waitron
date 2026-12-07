@@ -381,9 +381,9 @@ them ticked so you can try again. A menu's sections themselves are built under *
 Menus**.
 
 In **Structure**, open a product’s row menu and choose **Edit product**. Choose its photo where
-shown to go straight to the image control. Open either link in a new tab to see the editor over
-the same menu. In the current tab, Back closes the editor and keeps any changes you staged in
-**Structure**. **Save** updates the product and returns you to its row in the menu.
+shown to go straight to the image control. Once you save the product’s place in **Structure**,
+open either link in a new tab to see the editor over the same menu. In the current tab, Back
+closes the editor. **Save** updates the product and returns you to its row in the menu.
 
 In **Structure**, open the menu or section’s row actions to add dishes or sections. Drag a row
 by its handle to move it. To move or remove several at once, choose **Select** and tick their

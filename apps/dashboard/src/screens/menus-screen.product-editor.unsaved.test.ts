@@ -115,6 +115,47 @@ it("links Edit and the photo to the product over this Structure tab", async () =
   expect(photo.draggable).toBe(false);
 });
 
+it("links a product staged for the first time to its Products editor", async () => {
+  const salad = { ...menuProduct, id: "p-salad", name: "Salad" };
+  const menu = await openMenu({ listLibraryProducts: async () => [menuProduct, salad] });
+  menu.root.querySelector("dashboard-menu-structure-table")!.dispatchEvent(
+    new CustomEvent("wt-structure-add", {
+      detail: { action: "add-products", path: [] },
+      bubbles: true,
+      composed: true,
+    }),
+  );
+  const picker = () => menu.root.querySelector("dashboard-section-add-products");
+  await expect.poll(picker).not.toBeNull();
+  picker()!.dispatchEvent(
+    new CustomEvent("wt-add-products", {
+      detail: { productIds: [salad.id] },
+      bubbles: true,
+      composed: true,
+    }),
+  );
+  await userEvent.click(page.getByRole("button", { name: "Actions: Salad" }));
+  await expect
+    .element(page.getByRole("link", { name: "Edit product" }))
+    .toHaveAttribute("href", "/products/product/p-salad");
+  await expect
+    .element(page.getByRole("link", { name: "Edit Salad" }))
+    .toHaveAttribute("href", "/products/product/p-salad?field=image");
+});
+
+it("says when the product still exists but was taken off this menu", async () => {
+  const salad = { ...menuProduct, id: "p-salad", name: "Salad" };
+  const fixture = menuProductApi();
+  await openMenu(
+    { ...fixture, listLibraryProducts: async () => [menuProduct, salad] },
+    "light",
+    `${address}/edit-product/p-salad`,
+  );
+  await expect.element(page.getByText("This item is no longer on the menu.")).toBeVisible();
+  expect(location.pathname).toBe(address);
+  expect(fixture.getProductEditor).not.toHaveBeenCalled();
+});
+
 it("opens a copied photo address at the image field", async () => {
   const menu = await openMenu({}, "light", photoAddress);
   await expect.poll(() => menu.editor()?.open && menu.editor()?.value?.id).toBe("p-burger");

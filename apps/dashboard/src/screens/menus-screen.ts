@@ -2262,6 +2262,8 @@ export class MenusScreen extends LitElement {
 
   #renderStructure() {
     const draft = this.#structureSave.draft;
+    const savedProducts = draft.savedProductIds();
+    const savedPhotoProducts = draft.savedProductIds(true);
     const structure = this.view === "structure" ? draft.structure : this.structure;
     const busy = this.busy || this.#structureSave.saving;
     const error = this.structureError
@@ -2296,7 +2298,7 @@ export class MenusScreen extends LitElement {
         .nodes=${structure.nodes}
         .sectionEditHref=${(id: string) => (draft.hasSavedSection(id) ? this.#structureAddress.href("edit-section", id) : null)}
         .placementEditHref=${(id: string) => (draft.hasSavedPlacement(id) ? this.#structureAddress.href("edit-placement", id) : null)}
-        .productEditHref=${(id: string, field?: "image") => this.#structureAddress.href("edit-product", id, field)}
+        .productEditHref=${(id: string, field?: "image") => ((field ? savedPhotoProducts : savedProducts).has(id) ? this.#structureAddress.href("edit-product", id, field) : null)}
         .pricing=${
           this.view === "structure" && draft.structure
             ? {

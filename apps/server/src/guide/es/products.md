@@ -410,9 +410,9 @@ ventana nombra los sitios que fallaron y los deja marcados para que puedas volve
 secciones de una carta se crean en **Productos y cartas → Cartas**.
 
 En **Estructura**, abre las acciones de un producto y elige **Editar producto**. Si ves su foto,
-púlsala para ir directamente al control de imagen. Abre cualquiera de los dos enlaces en otra
-pestaña para ver el editor sobre la misma carta. En la pestaña actual, Atrás cierra el editor
-y conserva los cambios pendientes en **Estructura**. **Guardar** actualiza el producto y te
+púlsala para ir directamente al control de imagen. Una vez guardada la posición del producto en
+**Estructura**, abre cualquiera de los dos enlaces en otra pestaña para ver el editor sobre la
+misma carta. En la pestaña actual, Atrás cierra el editor. **Guardar** actualiza el producto y te
 devuelve a su fila en la carta.
 
 En **Estructura**, abre las acciones de la carta o de una sección para añadir platos o secciones.

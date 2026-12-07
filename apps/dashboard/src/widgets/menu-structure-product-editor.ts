@@ -21,7 +21,6 @@ export function structureEditorInputsChanged(changed: PropertyValues): boolean {
   return [
     "structure",
     "view",
-    "products",
     "canEditProducts",
     "menuSettings",
     "contentLanguages",
@@ -197,10 +196,14 @@ export class MenuStructureProductEditor {
       (product) => product.id === next.id || product.variants.some(({ id }) => id === next.id),
     );
     const path = parent && productPath(nodes, parent.id, next.field === "image");
-    if (!allowed || !path || !knowsEditorProduct(products, next.id)) {
-      this.effects.showError(
-        codeMessage(allowed ? "product.not_found" : "authorization.not_permitted"),
-      );
+    const known = knowsEditorProduct(products, next.id);
+    if (!allowed || !known || !path) {
+      const code = !allowed
+        ? "authorization.not_permitted"
+        : known
+          ? "menu_item.not_found"
+          : "product.not_found";
+      this.effects.showError(codeMessage(code));
       address?.clearMissing();
       return;
     }
