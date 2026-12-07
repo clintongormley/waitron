@@ -22,6 +22,7 @@ const PAUSE_MS = 2 * QR_FRAME_MS;
 export class TillEquipmentScanner extends WtQrScanner {
   @property() kind: EquipmentKind | "any" = "printer";
   @property({ type: Boolean, attribute: "keep-going" }) keepGoing = false;
+  @property({ attribute: false }) onRefusal?: (message: string) => void;
   @state() private code: Message | null = null;
   /**
    * Each accepted label still taken as in view, with when frames without it began, or `null`
@@ -35,7 +36,13 @@ export class TillEquipmentScanner extends WtQrScanner {
     this.label = t("equipment.camera_label");
     this.hint = t("equipment.scan_hint");
     this.unavailable = t("equipment.camera_unavailable");
-    this.message = this.code === null ? "" : t(`equipment.${this.code}`);
+    this.message = this.code === null || this.onRefusal ? "" : t(`equipment.${this.code}`);
+  }
+
+  #refuse(code: Message): void {
+    if (this.code === code) return;
+    this.code = code;
+    this.onRefusal?.(t(`equipment.${code}`));
   }
 
   protected override onFrame(text: string | null): void {
@@ -44,9 +51,9 @@ export class TillEquipmentScanner extends WtQrScanner {
     if (text === null) return;
     const code = parseEquipmentCode(text);
     if (code === null) {
-      this.code = "scan_not_ours";
+      this.#refuse("scan_not_ours");
     } else if (this.kind !== "any" && code.kind !== this.kind) {
-      this.code = this.kind === "printer" ? "scan_not_printer" : "scan_not_reader";
+      this.#refuse(this.kind === "printer" ? "scan_not_printer" : "scan_not_reader");
     } else {
       this.code = null;
       if (held) return;

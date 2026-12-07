@@ -124,6 +124,11 @@ export class TillEquipmentDialog extends LitElement {
   static override styles = [
     baseStyles,
     css`
+      .equipment-window::part(dialog) {
+        box-sizing: border-box;
+        min-inline-size: min(var(--wt-till-form-column-width), var(--wt-dialog-max-width));
+      }
+
       .fields {
         display: flex;
         flex-direction: column;
@@ -179,6 +184,7 @@ export class TillEquipmentDialog extends LitElement {
   @state() private asking: { role: EquipmentRole; item: EquipmentItem } | null = null;
   @state() private scanning: (typeof ROWS)[number] | null = null;
   @state() private qrScanning = false;
+  @state() private qrRefusal = "";
   @state() private nfcPermission: PermissionState | null = null;
   @state() private nfcMessage:
     | "equipment.nfc_not_ours"
@@ -364,6 +370,7 @@ export class TillEquipmentDialog extends LitElement {
   #backToList(): void {
     this.scanning = null;
     this.qrScanning = false;
+    this.qrRefusal = "";
     this.nfcMessage = null;
     if (this.nfcPermission === "granted") void this.#startNfc();
   }
@@ -375,7 +382,13 @@ export class TillEquipmentDialog extends LitElement {
     const message = this.nfcMessage;
     return html`<div class="scanning" data-equipment-nfc>
       <p data-equipment-nfc-message role="status">
-        ${message === null ? t("equipment.nfc_hint") : typeof message === "string" ? t(message) : message.pickedUp}
+        ${
+          message === "equipment.nfc_unavailable"
+            ? t(message)
+            : message !== null && typeof message === "object"
+              ? message.pickedUp
+              : t("equipment.nfc_hint")
+        }
       </p>
       ${this.nfcPermission === "prompt" ? html`<wt-button data-equipment-nfc-allow variant="primary" @click=${() => void this.#startNfc()}>${t("equipment.nfc_allow")}</wt-button>` : nothing}
     </div>`;
@@ -386,6 +399,7 @@ export class TillEquipmentDialog extends LitElement {
       this.asking = null;
       this.scanning = null;
       this.qrScanning = false;
+      this.qrRefusal = "";
       this.#stopNfcPermission();
     } else if (changed.has("open") && this.open) {
       void this.#discoverNfc();
@@ -398,7 +412,7 @@ export class TillEquipmentDialog extends LitElement {
 
   /** `item` names what a tap chose. */
   #change(change: EquipmentChange, item?: string): void {
-    if (typeof this.nfcMessage === "object") this.nfcMessage = null;
+    if (this.nfcMessage !== "equipment.nfc_unavailable") this.nfcMessage = null;
     this.#tapped = item === undefined ? null : { change, item };
     this.#emit<EquipmentChange>("equipment-change", change);
   }
@@ -418,6 +432,9 @@ export class TillEquipmentDialog extends LitElement {
   }
 
   #bottomMessage(): string {
+    if (this.qrRefusal !== "") return this.qrRefusal;
+    if (typeof this.nfcMessage === "string" && this.nfcMessage !== "equipment.nfc_unavailable")
+      return t(this.nfcMessage);
     if (this.error === null) return "";
     return this.#refusedField() === null ? codeMessage(this.error.code) : t("form.fix_fields");
   }
@@ -537,6 +554,12 @@ export class TillEquipmentDialog extends LitElement {
         this.qrScanning
           ? html`<till-equipment-scanner
               .kind=${row.scan!}
+              .onRefusal=${(message: string) => {
+                this.qrRefusal = message;
+              }}
+              @wt-qr-unavailable=${() => {
+                this.qrRefusal = "";
+              }}
               @equipment-scanned=${(event: CustomEvent<{ id: string }>) => {
                 event.stopPropagation();
                 this.#backToList();
@@ -564,11 +587,6 @@ export class TillEquipmentDialog extends LitElement {
               }
             `
       }
-      <div>
-        <wt-button data-equipment-scan-back variant="secondary" @click=${() => this.#backToList()}
-          >${t("equipment.scan_back")}</wt-button
-        >
-      </div>
     </div>`;
   }
 
@@ -596,6 +614,7 @@ export class TillEquipmentDialog extends LitElement {
     if (!this.open) return nothing;
     return html`<wt-dialog
         ${trackDialog()}
+        class="equipment-window"
         .open=${true}
         .heading=${t("equipment.title")}
         @wt-close=${() => this.#close()}
@@ -607,6 +626,17 @@ export class TillEquipmentDialog extends LitElement {
         }
         ${this.#renderNfc()}
         <wt-form-actions slot="footer" .error=${this.#bottomMessage()}>
+          ${
+            this.scanning === null
+              ? nothing
+              : html`<wt-button
+                  slot="cancel"
+                  data-equipment-scan-back
+                  variant="secondary"
+                  @click=${() => this.#backToList()}
+                  >${t("equipment.scan_back")}</wt-button
+                >`
+          }
           <wt-button data-equipment-close variant="secondary" @click=${() => this.#close()}>
             ${t("equipment.close")}
           </wt-button>
