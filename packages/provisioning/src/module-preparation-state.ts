@@ -137,22 +137,24 @@ function largestRevisionBytes(revisions: readonly Revision[]): number {
   );
 }
 /**
- * Whether this box's file could take `incoming` and keep room, estimated from the file itself, for
- * three more writes: the dormant setup, the wait and the selection. It catches the likely shapes and
- * promises nothing: any further write can still fill the file (the backlog's entry on this file's
- * growth), and a file over its limit makes every later module operation refuse
- * `setup.attempt_invalid`.
+ * Estimates room for three more writes: the dormant setup, the wait and the selection.
+ * Later writes can fill the shared preparation file. See the open entry in
+ * docs/backlog/replication-cloud.md#the-shared-preparation-file-keeps-growing-after-promotion.
  */
 export async function modulePreparationMergeFits(
   options: { stateDir: string },
   incoming: readonly { binding: OperationBinding; value: unknown }[],
+  promotionModules: readonly string[] = [],
 ): Promise<boolean> {
   const own = await readStateFile(options.stateDir);
   const room =
     3 * (largestRevisionBytes(incoming) + largestRevisionBytes(own.revisions)) + MERGE_ROOM_FLOOR;
   const merged = mergedFile(own, incoming).revisions;
   if (preparedBytes(merged) > LIMIT - room) return false;
-  for (const module of new Set(incoming.map((row) => row.binding.module))) {
+  for (const module of new Set([
+    ...promotionModules,
+    ...incoming.map((row) => row.binding.module),
+  ])) {
     const current = await readModuleRecord(options.stateDir, module);
     const prepared = merged.filter((row) => row.binding.module === module);
     if (Buffer.byteLength(JSON.stringify({ ...current, prepared })) > LIMIT - room) return false;
