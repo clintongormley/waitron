@@ -9,10 +9,11 @@ beforeEach(() => setLocale("en"));
 
 let shownReceipt: object | null = null;
 
-function flow() {
+function flow(api: Record<string, unknown> = {}) {
+  const shared = { changeCustomer: vi.fn(), ...api };
   const deps = {
     host: { requestUpdate: vi.fn() },
-    api: () => ({ changeCustomer: vi.fn() }),
+    api: () => shared,
     lookupAddress: vi.fn(),
     invoiceNumber: () => "F/7",
     openInvoice: vi.fn().mockResolvedValue(true),
@@ -222,12 +223,27 @@ describe("CustomerChangeFlow", () => {
     expect(controlsOn(opener, opened)).toEqual([]);
   });
 
-  it("offers to send and print a new invoice that could not be sent when it does not open", async () => {
-    const { deps, opener, screen } = flow();
-    deps.openInvoice.mockResolvedValue(false);
+  /** The new invoice's delivery status as Find a bill reads it: the box offers `printers`. */
+  const deliveries = (printers: { id: string; name: string; kind: string }[]) => ({
+    current: failedEmail,
+    originalCompleted: false,
+    originalPrinterId: null,
+    actions: {
+      retryOriginal: null,
+      print: printers.length === 0 ? null : { printers, designation: "original" },
+      receiptInstead: null,
+      email: null,
+    },
+    history: [failedEmail],
+  });
+
+  /** A move whose new invoice F/8 could not be sent and did not open; the ticket left showing. */
+  async function movedUnsent(api: Record<string, unknown>) {
+    const made = flow(api);
+    made.deps.openInvoice.mockResolvedValue(false);
     const stayed = (shownReceipt = { saleId: "sale-1" });
-    opener.start({ saleId: "sale-1", view: changeView() });
-    screen()!.dispatchEvent(
+    made.opener.start({ saleId: "sale-1", view: changeView() });
+    made.screen()!.dispatchEvent(
       new CustomEvent("customer-change-done", {
         detail: {
           kind: "reissued",
@@ -236,7 +252,65 @@ describe("CustomerChangeFlow", () => {
         },
       }),
     );
-    await vi.waitFor(() => expect(opener.partsFor(stayed).failed).toBe(true));
-    expect(controlsOn(opener, stayed)).toEqual(["data-end-line-send-again", "data-end-line-print"]);
+    await vi.waitFor(() => expect(made.opener.partsFor(stayed).failed).toBe(true));
+    return { ...made, stayed };
+  }
+
+  it("offers to send and print a new invoice that could not be sent when it does not open, printing it as Find a bill does", async () => {
+    const getTransactionDeliveries = vi
+      .fn()
+      .mockResolvedValue(deliveries([{ id: "bar", name: "Bar", kind: "receipt" }]));
+    const printTransactionInvoice = vi.fn().mockResolvedValue({
+      ...failedEmail,
+      id: "delivery-2",
+      medium: "receipt",
+      status: "queued",
+      printerHold: null,
+    });
+    const reprintTransaction = vi.fn();
+    const { opener, stayed } = await movedUnsent({
+      getTransactionDeliveries,
+      printTransactionInvoice,
+      reprintTransaction,
+    });
+    await vi.waitFor(() =>
+      expect(controlsOn(opener, stayed)).toEqual([
+        "data-end-line-send-again",
+        "data-end-line-print",
+      ]),
+    );
+    expect(getTransactionDeliveries).toHaveBeenCalledExactlyOnceWith("sale-8");
+
+    const container = document.createElement("div");
+    render(opener.partsFor(stayed).controls, container);
+    container.querySelector<HTMLElement>("[data-end-line-print]")!.click();
+
+    await vi.waitFor(() =>
+      expect(opener.lineFor(stayed)).toBe(
+        "Invoice F/8 for Other SL is printing. Corrective invoice R/1 cancels F/7.",
+      ),
+    );
+    expect(printTransactionInvoice).toHaveBeenCalledExactlyOnceWith(
+      "sale-8",
+      "bar",
+      expect.stringMatching(/^[0-9a-f-]{36}$/),
+    );
+    expect(reprintTransaction).not.toHaveBeenCalled();
+  });
+
+  it("offers only to send again a new invoice the box offers no printer for", async () => {
+    const getTransactionDeliveries = vi.fn().mockResolvedValue(deliveries([]));
+    const { opener, stayed } = await movedUnsent({ getTransactionDeliveries });
+    await vi.waitFor(() => expect(getTransactionDeliveries).toHaveBeenCalledOnce());
+    await Promise.resolve();
+    expect(controlsOn(opener, stayed)).toEqual(["data-end-line-send-again"]);
+  });
+
+  it("offers only to send again a new invoice whose delivery cannot be read", async () => {
+    const getTransactionDeliveries = vi.fn().mockRejectedValue(new TypeError("Failed to fetch"));
+    const { opener, stayed } = await movedUnsent({ getTransactionDeliveries });
+    await vi.waitFor(() => expect(getTransactionDeliveries).toHaveBeenCalledOnce());
+    await Promise.resolve();
+    expect(controlsOn(opener, stayed)).toEqual(["data-end-line-send-again"]);
   });
 });

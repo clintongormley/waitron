@@ -137,11 +137,11 @@ export class TillTicketView extends LitElement {
     this.shadowRoot?.querySelector("till-receipt-full-invoice")?.read();
   }
 
-  /** Where focus goes when Make it a full invoice's details close over this ticket: the line
-   * saying how it went, else the offer, else the top bar's Back. */
-  async focusFullInvoice(): Promise<void> {
+  /** Where focus goes when Make it a full invoice's details close over this ticket: the end line's
+   * `control` when named and drawn, else the line saying how it went, else the offer, else Back. */
+  async focusFullInvoice(control?: string): Promise<void> {
     await this.updateComplete;
-    await focusEndLine(this.shadowRoot!);
+    await focusEndLine(this.shadowRoot!, control);
   }
 
   #documentChoice(document: "receipt" | "invoice"): void {

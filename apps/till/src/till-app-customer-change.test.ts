@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { page, userEvent } from "vitest/browser";
 import type { TillApp } from "./till-app.js";
 import "./till-app.js";
 import { cleanupWidgets, mountWidget } from "./widgets/test-helpers.js";
@@ -316,6 +317,114 @@ describe("Change customer from Find a bill", () => {
     );
     expect(retryTransactionEmail).toHaveBeenCalledOnce();
     expect(control("send-again")!.hasAttribute("disabled")).toBe(false);
+  });
+
+  it("prints a moved invoice that could not be sent and did not open through Find a bill's print to the printer the box offers", async () => {
+    const failedEmail = { ...failedDetails.corrective.sent, id: "delivery-8" };
+    const getTransactionReceipt = vi.fn((saleId: string) =>
+      saleId === "invoice-8"
+        ? Promise.reject(new TypeError("Failed to fetch"))
+        : Promise.resolve({ ...invoiceOf("120.00"), invoiceNumber: "FF-0007", invoiceType: "F1" }),
+    );
+    const getTransactionDeliveries = vi.fn((saleId: string) =>
+      Promise.resolve(
+        saleId === "invoice-8"
+          ? {
+              current: failedEmail,
+              originalCompleted: false,
+              originalPrinterId: null,
+              actions: {
+                retryOriginal: null,
+                print: {
+                  printers: [{ id: "bar", name: "Bar", kind: "receipt" }],
+                  designation: "original",
+                },
+                receiptInstead: null,
+                email: null,
+              },
+              history: [failedEmail],
+            }
+          : printedDeliveries,
+      ),
+    );
+    const printTransactionInvoice = vi.fn().mockResolvedValue({
+      ...failedEmail,
+      id: "delivery-9",
+      medium: "receipt",
+      status: "queued",
+      printerHold: null,
+    });
+    const reprintTransaction = vi.fn();
+    const { el, tile, ticket } = await openInvoice(
+      [...till.capabilities, "take-orders"],
+      getTransactionReceipt,
+    );
+    Object.assign(el.api, {
+      getTransactionDeliveries,
+      printTransactionInvoice,
+      reprintTransaction,
+    });
+    await vi.waitFor(() => expect(tile()).not.toBeNull());
+    tile()!.click();
+    await flush(el);
+    el.shadowRoot!.querySelector("till-customer-change-screen")!.dispatchEvent(
+      new CustomEvent("customer-change-done", {
+        detail: { ...moved, invoice: { ...moved.invoice, sent: failedEmail } },
+      }),
+    );
+    const print = () => ticket().shadowRoot!.querySelector<HTMLElement>("[data-end-line-print]");
+    await vi.waitFor(() => expect(print()?.textContent?.trim()).toBe("Print FF-0008"));
+
+    print()!.click();
+
+    await vi.waitFor(() =>
+      expect(endLine(el)).toBe(
+        "Invoice FF-0008 for Other SL is printing. Corrective invoice R/2 cancels R/1.",
+      ),
+    );
+    expect(printTransactionInvoice).toHaveBeenCalledExactlyOnceWith(
+      "invoice-8",
+      "bar",
+      expect.stringMatching(/^[0-9a-f-]{36}$/),
+    );
+    expect(reprintTransaction).not.toHaveBeenCalled();
+  });
+
+  it("says a refused print of the corrective cannot print the invoice, not a copy, and hands focus back to Print", async () => {
+    let refuse!: (error: unknown) => void;
+    const reprintTransaction = vi.fn(() => new Promise((_resolve, reject) => (refuse = reject)));
+    const { ticket, control } = await filed(failedDetails, { reprintTransaction });
+    await vi.waitFor(() =>
+      expect(ticket().shadowRoot!.activeElement?.hasAttribute("data-full-invoice-line")).toBe(true),
+    );
+
+    await userEvent.click(page.elementLocator(control("print")!));
+    await vi.waitFor(() => expect(control("print")!.hasAttribute("disabled")).toBe(true));
+    refuse({ code: "receipt.no_printer" });
+
+    const refusal = () =>
+      ticket().shadowRoot!.querySelector("[data-end-line-refusal]")?.textContent?.trim();
+    await vi.waitFor(() =>
+      expect(refusal()).toBe(
+        "No receipt printer is assigned and switched on for this device to print the invoice on.",
+      ),
+    );
+    await vi.waitFor(() => expect(ticket().shadowRoot!.activeElement).toBe(control("print")));
+  });
+
+  it("hands focus back to Send again once the box refuses to send it again", async () => {
+    let refuse!: (error: unknown) => void;
+    const retryTransactionEmail = vi.fn(() => new Promise((_resolve, reject) => (refuse = reject)));
+    const { ticket, control } = await filed(failedDetails, { retryTransactionEmail });
+
+    await userEvent.click(page.elementLocator(control("send-again")!));
+    await vi.waitFor(() => expect(control("send-again")!.hasAttribute("disabled")).toBe(true));
+    refuse({ code: "invoice_delivery.email_unavailable" });
+
+    await vi.waitFor(() =>
+      expect(ticket().shadowRoot!.querySelector("[data-end-line-refusal]")).not.toBeNull(),
+    );
+    await vi.waitFor(() => expect(ticket().shadowRoot!.activeElement).toBe(control("send-again")));
   });
 
   it("opens the new invoice after a move, with the end line on it", async () => {

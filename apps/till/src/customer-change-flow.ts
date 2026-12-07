@@ -7,6 +7,7 @@ import type { CustomerChangeDocument, CustomerChangeOutcome } from "./api/custom
 import type { InvoiceDeliveryAttempt } from "./api/invoice-delivery-api.js";
 import { customerChangeDone, customerChangeParts } from "./state/customer-change-words.js";
 import { NO_END_PARTS, type EndLineParts } from "./screens/till-receipt-screen.js";
+import { invoicePrintDestination } from "./screens/ticket-delivery.js";
 import {
   endLineResendControls,
   resendRefusal,
@@ -17,7 +18,12 @@ export interface CustomerChangeFlowDeps {
   host: ReactiveControllerHost;
   api(): Pick<
     TillApi,
-    "changeCustomer" | "listApprovers" | "retryTransactionEmail" | "reprintTransaction"
+    | "changeCustomer"
+    | "listApprovers"
+    | "retryTransactionEmail"
+    | "reprintTransaction"
+    | "getTransactionDeliveries"
+    | "printTransactionInvoice"
   >;
   lookupAddress: TillApi["addressLookup"];
   /** The number heading the ticket the screen goes back to. */
@@ -25,8 +31,9 @@ export interface CustomerChangeFlowDeps {
   /** Opens a sale's ticket as Find a bill opens a row; whether the ticket now shows that sale,
    * read afresh. */
   openInvoice(saleId: string): Promise<boolean>;
-  /** Hands focus back to the ticket once the screen closes. */
-  focusTicket(): void;
+  /** Hands focus back to the ticket once the screen closes, or to the end line's `control` (the
+   * name after its `data-end-line-`) once a press of it is refused. */
+  focusTicket(control?: string): void;
   /** Has the ticket's Change customer offer read again. */
   readOffer(): void;
   /** The receipt the ticket shows now: a new object at each opening. */
@@ -117,12 +124,32 @@ export class CustomerChangeFlow {
           customerChangeParts(outcome).failed &&
           this.#deps.printsReceipts() &&
           !(opened && document.saleId === shown);
-        const resend = offered ? { document, busy: false, refusal: "" } : null;
+        const print = outcome.kind === "details" ? ("reprint" as const) : null;
+        const resend = offered ? { document, print, busy: false, refusal: "" } : null;
         this.#draw({ receipt, outcome, old, resend, line: "", parts: NO_END_PARTS });
+        if (offered && print === null) void this.#offerPrint(receipt, document);
       }
       if (stayed) this.#deps.readOffer();
       this.#deps.focusTicket();
     });
+  }
+
+  /** Adds Print for a move's new invoice once the box offers a printer for it, as Find a bill's
+   * delivery read does; none is offered while the read fails. */
+  async #offerPrint(receipt: object, document: CustomerChangeDocument): Promise<void> {
+    let printer;
+    try {
+      printer = invoicePrintDestination(
+        await this.#deps.api().getTransactionDeliveries(document.saleId),
+        false,
+      );
+    } catch {
+      return;
+    }
+    const now = this.#done;
+    if (printer === undefined || now?.receipt !== receipt || now.resend?.document !== document)
+      return;
+    this.#draw({ ...now, resend: { ...now.resend, print: { printerId: printer.id } } });
   }
 
   #draw(done: Done): void {
@@ -134,8 +161,8 @@ export class CustomerChangeFlow {
         ...customerChangeParts(outcome, old),
         ...(resend !== null && {
           controls: endLineResendControls(resend, {
-            sendAgain: (deliveryId) => void this.#resend(done.receipt, resend.document, deliveryId),
-            print: () => void this.#resend(done.receipt, resend.document, null),
+            sendAgain: (deliveryId) => void this.#resend(done.receipt, deliveryId),
+            print: () => void this.#resend(done.receipt, null),
           }),
         }),
       },
@@ -143,21 +170,23 @@ export class CustomerChangeFlow {
     this.#deps.host.requestUpdate();
   }
 
-  /** Sends `document` again by its failed email `deliveryId`, else prints it, through Find a bill's
-   * routes; the end line then says where it went, or keeps its controls under the box's refusal. */
-  async #resend(
-    receipt: object,
-    document: CustomerChangeDocument,
-    deliveryId: string | null,
-  ): Promise<void> {
+  /** Sends the offered document again by its failed email `deliveryId`, else prints it, through
+   * Find a bill's routes; the end line then says where it went, or keeps its controls under the
+   * box's refusal. */
+  async #resend(receipt: object, deliveryId: string | null): Promise<void> {
     const current = () => (this.#done?.receipt === receipt ? this.#done : null);
     const before = current();
     if (before?.resend == null || before.resend.busy) return;
-    this.#draw({ ...before, resend: { document, busy: true, refusal: "" } });
+    const { document, print } = before.resend;
+    this.#draw({ ...before, resend: { ...before.resend, busy: true, refusal: "" } });
     const failed = document.sent!;
     let sent: InvoiceDeliveryAttempt;
     try {
-      if (deliveryId === null) {
+      if (deliveryId === null && print !== null && print !== "reprint") {
+        sent = await this.#deps
+          .api()
+          .printTransactionInvoice(document.saleId, print.printerId, crypto.randomUUID());
+      } else if (deliveryId === null) {
         await this.#deps.api().reprintTransaction(document.saleId);
         const printing = {
           id: null,
@@ -176,8 +205,12 @@ export class CustomerChangeFlow {
       }
     } catch (error) {
       const now = current();
-      if (now !== null)
-        this.#draw({ ...now, resend: { document, busy: false, refusal: resendRefusal(error) } });
+      if (now?.resend == null) return;
+      this.#draw({
+        ...now,
+        resend: { ...now.resend, busy: false, refusal: resendRefusal(error, deliveryId === null) },
+      });
+      this.#deps.focusTicket(deliveryId === null ? "print" : "send-again");
       return;
     }
     const now = current();

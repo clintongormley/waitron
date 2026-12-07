@@ -735,9 +735,9 @@ export class TillApp extends LitElement {
       return now !== before && now?.kind === "invoice" && now.saleId === saleId;
     },
     // After this app's own update, which draws the end line on the ticket.
-    focusTicket: () =>
+    focusTicket: (control) =>
       void this.updateComplete.then(() =>
-        this.renderRoot.querySelector("till-ticket-view")?.focusFullInvoice(),
+        this.renderRoot.querySelector("till-ticket-view")?.focusFullInvoice(control),
       ),
     readOffer: () =>
       this.renderRoot

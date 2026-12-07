@@ -186,8 +186,12 @@ export interface EndLineParts {
 
 export const NO_END_PARTS: EndLineParts = { numbers: [] };
 
-/** Focuses `root`'s end line, else Make it a full invoice's offer, else the top bar's Back. */
-export async function focusEndLine(root: ShadowRoot): Promise<void> {
+/** Focuses the end line's `control` when it is drawn, else `root`'s end line, else Make it a full
+ * invoice's offer, else the top bar's Back. */
+export async function focusEndLine(root: ShadowRoot, control?: string): Promise<void> {
+  const pressed =
+    control === undefined ? null : root.querySelector<HTMLElement>(`[data-end-line-${control}]`);
+  if (pressed !== null) return pressed.focus();
   const line = root.querySelector<HTMLElement>("[data-full-invoice-line]");
   if (line !== null) return line.focus({ focusVisible: false } as FocusOptions);
   const offer = root.querySelector("till-receipt-full-invoice");
