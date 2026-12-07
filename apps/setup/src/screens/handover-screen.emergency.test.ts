@@ -1744,7 +1744,7 @@ it.each([
   ["handover.source_no_longer_main", "handover.emergency.changed", null, ["preview"]],
   ["handover.source_not_established", "handover.emergency.trust", null, ["preview"]],
   ["handover.peer_unknown", "handover.emergency.trust", null, ["preview"]],
-] as const)("explains %s and keeps its controls", async (refusal, key, link, requests) => {
+] as const)("offers the next step for %s", async (refusal, key, link, requests) => {
   const { el, posts } = await mount({ refusal, takes: [refusal] });
   await passwordSignIn(el, signIn.email, signIn.password);
   await vi.waitFor(() => expect(actions(el)).toContain(t(key)));
@@ -1793,7 +1793,11 @@ it("stops activation when the post-restart comparison finds a changed copy", asy
   await authenticate(el);
   q(el, "[data-test=authenticate]").click();
   await startVenue(el);
-  await vi.waitFor(() => expect(actions(el)).toContain(t("handover.emergency.copy_failed")));
+  await vi.waitFor(() =>
+    expect(actions(el)).toBe(
+      "This copy could not be verified against the saved switch. Either box may hold data the other box does not have.",
+    ),
+  );
   expect(q(el, "[data-test=retry-activation]")).toBeNull();
   expect(q(el, "[data-test=authenticate]").shadowRoot!.querySelector("button")!.disabled).toBe(
     true,
@@ -1832,11 +1836,7 @@ it("moves keyboard focus to the page heading when a changed copy leaves no actio
   await authenticate(el);
   q(el, "[data-test=authenticate]").click();
   await startVenue(el);
-  await vi.waitFor(() =>
-    expect(actions(el)).toBe(
-      "This copy could not be verified against the saved switch. Either box may hold data the other box does not have.",
-    ),
-  );
+  await vi.waitFor(() => expect(actions(el)).toContain(t("handover.emergency.copy_failed")));
   await vi.waitFor(() => expect(el.shadowRoot!.activeElement).toBe(q(el, "h1")));
 });
 
@@ -4169,7 +4169,7 @@ it("a passkey take the held copy refused, then sent to the held copy, keeps the 
 it.each([
   ["en-GB", "This operation needs an encrypted connection from this box's own page."],
   ["es-ES", handoverEs["handover.emergency.connection"]],
-] as const)("reports the secure connection refusal in %s", async (locale, words) => {
+] as const)("only previews on a connection refusal in %s", async (locale, words) => {
   setLocale(locale);
   const { el, posts } = await mount({ refusal: "node.operation_page_required" });
   if (locale === "es-ES") expect(words).not.toContain("This operation");
