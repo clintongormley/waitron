@@ -304,8 +304,8 @@ email (`docs/developers/shared-pieces.md:52-53`, RUN `rg -n -i 'invoice|recipien
   | --- | --- |
   | Booking payments heading | the payments list's `h3` (`bill-payments-list.ts:122`) |
   | A waiting payment: «F/3 · Acme SL», «Booking for 14 Dec 2026 · 40 guests», «1000,00 €» | `wt-answer-row` (`packages/ui/src/components/wt-answer-row.ts`), the whole row opening the confirmation; `formatAbsoluteDate`, `formatMoney`, the guest count with `Intl.NumberFormat` |
-  | Take off confirmation and its buttons (**Stop**, **Take off**) | a Pay step (`SheetView`, `pay-equipment.ts:113-116`) whose foot is `wt-form-actions`, as `billPayConfirmation` draws its own (`bill-pay-confirmation.ts:72-98`) |
-  | A refusal (`advance.exceeds_bill`, `advance.not_waiting`) | `wt-form-actions`' `error`, as that step's `bottom` (`bill-pay-confirmation.ts:72`) |
+  | Take off confirmation and its buttons (**Stop**, **Take off**) | a Pay step (`SheetView`, `pay-equipment.ts:113-116`) whose foot is `wt-foot-button-bar` (`packages/ui/src/components/wt-foot-button-bar.ts`), stacked full width with the main button teal on top and **Stop** under it, as DESIGN.md's Button rows rule draws Pay (watcher 2026-12-07 17:26, after lane P's second read of the drawing) |
+  | A refusal (`advance.exceeds_bill`, `advance.not_waiting`) | `formMessage` (`packages/ui/src/components/wt-form-actions.ts`, exported from `@waitron/ui`) above that foot, as `copied-bill-dialog.ts` draws its refusal |
   | The booking payment in the payments list | `paymentRow` (`bill-payments-list.ts:144`) with the method «Booking payment» / «Pago de la reserva»; its ticket line, `advanceTicket` (`:94-108`), draws its date with its own `calendarDateFormatter` options (dd/mm/yyyy), which DESIGN.md's Single day rule replaces: it moves to `formatAbsoluteDate`, so Pay shows one date style |
   | The table-screen notice «Booking payment waiting: 1000,00 €» | a `bill-money-notice` line, as `beingPaidNotice` (`apps/till/src/screens/bill-money-notice.ts:19-25`) |
 
@@ -313,8 +313,8 @@ email (`docs/developers/shared-pieces.md:52-53`, RUN `rg -n -i 'invoice|recipien
 
 - **Current design:** the same Payment frames; none draws it, so it needs a drawing the owner
   approves.
-- **Pieces used:** **Keep the difference** is a `wt-button` in the refused step's `wt-form-actions`
-  beside **Stop**; its confirmation is a Pay step as above; the in-place `sale.rectify` sign-in is
+- **Pieces used:** **Keep the difference** is the main (teal) button of the refused step's
+  `wt-foot-button-bar`, stacked above **Stop**; its confirmation is a Pay step as above; the in-place `sale.rectify` sign-in is
   `till-supervisor-override-dialog` (`apps/till/src/widgets/supervisor-override-dialog.ts:56`), as
   Give money back asks (`give-back-dialog.ts`, RUN `rg -l`); amounts by `formatMoney`.
 
