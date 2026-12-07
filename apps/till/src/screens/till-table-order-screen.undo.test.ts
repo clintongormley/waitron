@@ -18,6 +18,7 @@ import {
   beer,
   burger,
   flan,
+  lastAddedStep,
   mount,
   resized,
   showView,
@@ -291,6 +292,27 @@ it("a flush, as Send or a bill switch runs, ends the bar and saves the removal",
   await settled(el);
   expect(bar(el)).toBeNull();
   expect(savedIds(server)).toEqual(["offer-beer"]);
+});
+
+it("on a phone, the Menu bin offers Undo in the menu and restores the dish there", async () => {
+  await page.viewport(390, 844);
+  const draft = new DraftStore();
+  draft.loadFrom("draft", [{ product: beer, quantity: "2" }]);
+  const el = await open(draft, {}, 390);
+  await showView(el, "menu");
+  draft.addProduct(burger, "1");
+  await settled(el);
+  const sheet = el.shadowRoot!.querySelector("[data-menu-sheet]")!;
+  await userEvent.click(await lastAddedStep(sheet, -1));
+  expect(draft.lines.map(({ product }) => product.id)).toEqual(["beer"]);
+  const offer = sheet.querySelector("[data-undo-bar]");
+  expect(offer?.getAttribute("message")).toBe("Burger removed");
+  await userEvent.click(offer!.querySelector<HTMLButtonElement>("[data-undo]")!);
+  expect(draft.lines.map(({ product, quantity }) => [product.id, quantity])).toEqual([
+    ["beer", "2"],
+    ["burger", "1"],
+  ]);
+  expect(sheet.querySelector("[data-undo-bar]")).toBeNull();
 });
 
 it("on a phone, Menu hides the dock, so it ends the bar and the removal saves", async () => {

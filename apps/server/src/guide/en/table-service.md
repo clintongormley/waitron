@@ -814,8 +814,9 @@ says "Lunch ended". To see the new menus, tap the menu's name and pick one, or o
 At the **Counter**, a basket with dishes keeps its menu until you clear it or start the next sale.
 
 **Last added**, at the bottom, shows the dish you added last when the window is narrower than
-800 pixels. For most dishes you can change the number there, or remove it; tap its name to change
-its details. On a wider screen the order beside the menu shows it instead.
+800 pixels. For most dishes you can change the quantity there or remove the dish. Tap **Undo**
+at the bottom of the menu to put a removed dish back, or tap the dish's name to change its details.
+On a wider screen the order beside the menu shows the dish.
 
 ## Set menus {#set-menus}
 
@@ -907,7 +908,8 @@ To give the kitchen one instruction for the table, tap the table name and choose
 **Note for the kitchen**. Write the note and tap **Save**. It appears on station tickets and kitchen
 screens and applies to every bill once you seat the table. Tap the saved note above the dishes
 to edit it. To remove it, tap **Clear**, then **Save**. To record or change the table's allergies,
-tap the table name and choose **Allergies**. Recorded allergies appear above the dishes.
+tap the table name and choose **Allergies**. Recorded allergies appear above the dishes. To remove
+a guest from the allergy record, tap **Delete** by their name, confirm, then tap **Save**.
 
 Tap **⋮** beside the bill switcher to open the action sheet for the bill you are viewing. Check
 the bill name and balance at the top. On a phone, swipe down from the handle or heading to close the sheet.

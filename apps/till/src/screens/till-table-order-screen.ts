@@ -2287,7 +2287,10 @@ export class TillTableOrderScreen extends LitElement {
               <div class="menu-sheet-service">${zoneClosed(this.service, this.zoneName)}</div>`
           : this.#servicePeriod(),
         body: this.#gridBody(draft),
-        footer: separate ? html`${this.#lastAdded(draft)} ${this.#menuFoot(draft)}` : nothing,
+        footer: separate
+          ? html`${onOrder || !this.#undoInMenu ? nothing : undoBar(this.#undo, () => void this.#undoRemoval())}
+            ${this.#lastAdded(draft)} ${this.#menuFoot(draft)}`
+          : nothing,
         footerHidden: this.weigher !== null,
       })}
       <section
@@ -2341,7 +2344,7 @@ export class TillTableOrderScreen extends LitElement {
       ?hidden=${!this.wide && draft !== null && this.view !== "order"}
       ?inert=${!this.wide && draft !== null && this.view !== "order"}
     >
-      ${undoBar(this.#undo, () => void this.#undoRemoval())}
+      ${!this.wide && this.#undoInMenu ? nothing : undoBar(this.#undo, () => void this.#undoRemoval())}
       ${
         this.#drag.dragging
           ? html`<till-drag-bin data-draft-bin></till-drag-bin>`
@@ -2794,6 +2797,7 @@ export class TillTableOrderScreen extends LitElement {
       ? nothing
       : html`<till-last-added
           .store=${store}
+          @remove-last-added=${(event: CustomEvent<{ line: OrderLine }>) => void this.#removeDraftLines(store, [event.detail.line])}
           @open-line-details=${(event: CustomEvent<{ line: OrderLine }>) => void this.#openLastAdded(store, event.detail.line)}
         ></till-last-added>`;
   }
@@ -3344,28 +3348,37 @@ export class TillTableOrderScreen extends LitElement {
   ): Promise<void> {
     const lines = chosen.filter((line) => this.#canEditDraftLine(store, line));
     if (lines.length === 0) return;
+    this.#undoInMenu = !this.wide && this.view === "menu";
     this.#undo.remove(store, lines);
     for (const line of lines) this.#selected.delete(line);
     this.requestUpdate();
-    // The pressed Remove turns disabled, or the pressed bin leaves with its row, so focus goes to the order's heading.
-    if (refocus) await this.#focusDraftTitle();
+    if (refocus) await this.#focusAfterRemoval();
   }
 
   readonly #undo = new DraftUndo(this);
+  #undoInMenu = false;
 
-  /** A phone's Menu view hides the dock, and with it the bar. */
   #undoAllowed(): boolean {
     return (
       this.#undo.store === this.#draftStore &&
       (this.draftActionsAllowed ?? this.orderingAllowed) &&
-      (this.wide || this.view === "order")
+      (this.wide || this.#undoInMenu === (this.view === "menu"))
     );
   }
 
   async #undoRemoval(): Promise<void> {
     if (!this.#undoAllowed()) return;
     this.#undo.undo();
-    await this.#focusDraftTitle();
+    await this.#focusAfterRemoval();
+  }
+
+  async #focusAfterRemoval(): Promise<void> {
+    await this.updateComplete;
+    this.renderRoot
+      .querySelector<HTMLElement>(
+        !this.wide && this.view === "menu" ? "[data-menu-sheet]" : "#draft-title",
+      )
+      ?.focus();
   }
 
   async #focusDraftTitle(): Promise<void> {

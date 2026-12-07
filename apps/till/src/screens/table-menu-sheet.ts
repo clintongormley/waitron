@@ -134,6 +134,10 @@ export const tableMenuSheetStyles = [
       margin-block-end: var(--wt-space-2);
     }
 
+    .menu-sheet-footer .undo-bar {
+      margin-inline: var(--wt-space-3);
+    }
+
     .menu-sheet-footer wt-foot-button-bar {
       --wt-foot-padding-inline: var(--wt-space-3);
       --wt-foot-padding-bottom: calc(var(--wt-space-5) - var(--wt-space-1) / 2);

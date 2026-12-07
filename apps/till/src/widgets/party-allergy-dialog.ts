@@ -20,6 +20,7 @@ import type {
 import { ALLERGEN_CODES, allergenKinds, type Kind } from "@waitron/shared";
 import "@waitron/ui/src/components/wt-button.js";
 import "@waitron/ui/src/components/wt-dialog.js";
+import "@waitron/ui/src/components/wt-delete-dialog.js";
 import "@waitron/ui/src/components/wt-input.js";
 import "@waitron/ui/src/components/wt-textarea.js";
 import { formMessage, formMessageStyles } from "@waitron/ui/src/components/wt-form-actions.js";
@@ -185,7 +186,8 @@ export class TillPartyAllergyDialog extends LitElement {
   @state() private active = true;
   @state() private attempted = false;
   @state() private editingGuest: number | null = null;
-  @state() private confirmation: { kind: "delete"; index: number } | { kind: "none" } | null = null;
+  @state() private confirmation:
+    { kind: "delete"; index: number; opener: HTMLElement } | { kind: "none" } | null = null;
   #opening?: { key: string; partyId: string | null; revision: number | null };
   #baseline!: Draft;
   #submitted?: Draft;
@@ -494,11 +496,9 @@ export class TillPartyAllergyDialog extends LitElement {
     });
     if (this.mode === "send") void this.#submit();
   }
-  #delete(index: number): void {
+  #delete(index: number, opener: HTMLElement): void {
     if (this.busy || this.retryOnly || this.confirmation) return;
-    if (Object.values(this.draft.ticks).includes(index))
-      this.confirmation = { kind: "delete", index };
-    else this.#remove(index);
+    this.confirmation = { kind: "delete", index, opener };
   }
   #remove(index: number): void {
     this.#change((d) => {
@@ -515,6 +515,37 @@ export class TillPartyAllergyDialog extends LitElement {
     this.confirmation = null;
     if (action?.kind === "delete") this.#remove(action.index);
     else if (action) this.#setNone();
+  }
+  #deleteQuestion(index: number, opener: HTMLElement) {
+    const staged = t(this.mode === "edit" ? "allergy.delete_on_save" : "allergy.delete_on_send");
+    const assigned = Object.values(this.draft.ticks).includes(index);
+    return html`<wt-delete-dialog
+      ${trackDialog()}
+      .open=${true}
+      .opener=${opener}
+      .confirmDisabled=${this.busy}
+      .impact=${{ target: { id: String(index), name: this.draft.guests[index]?.who ?? "" }, ends: [], removes: [], refusals: [] }}
+      .copy=${{
+        heading: t("allergy.delete_title"),
+        summary: () => ({
+          sentence: assigned ? t("allergy.delete_message") : staged,
+          ends: [],
+          irreversible: assigned ? staged : undefined,
+        }),
+        ends: "",
+        refusals: "",
+        cancel: t("action.cancel"),
+        confirm: t("allergy.delete"),
+        retry: "",
+        loading: "",
+        refusal: () => "",
+      }}
+      @wt-close=${(event: Event) => {
+        event.stopPropagation();
+        if (event.target === event.currentTarget) this.confirmation = null;
+      }}
+      @wt-delete-confirm=${() => this.#confirm()}
+    ></wt-delete-dialog>`;
   }
   #dishes(): AllergyDish[] {
     return this.view.dishes.filter((d) => this.mode === "edit" || !d.offeredBefore);
@@ -707,7 +738,7 @@ export class TillPartyAllergyDialog extends LitElement {
           data-delete=${index}
           variant="danger"
           ?disabled=${this.busy || this.retryOnly || this.confirmation !== null}
-          @click=${() => this.#delete(index)}
+          @click=${(event: Event) => this.#delete(index, event.currentTarget as HTMLElement)}
           >${t("allergy.delete")}</wt-button
         >
       </div>
@@ -868,18 +899,21 @@ export class TillPartyAllergyDialog extends LitElement {
         }
       </wt-dialog>
       ${
-        this.confirmation
+        this.confirmation?.kind === "delete"
+          ? this.#deleteQuestion(this.confirmation.index, this.confirmation.opener)
+          : nothing
+      }
+      ${
+        this.confirmation?.kind === "none"
           ? html`<wt-dialog
               ${trackDialog()}
               .open=${true}
-              .heading=${this.confirmation.kind === "none" ? t("allergy.none_title") : t("allergy.delete_title")}
+              .heading=${t("allergy.none_title")}
               @wt-close=${(e: Event) => {
                 e.stopPropagation();
                 if (e.target === e.currentTarget) this.confirmation = null;
               }}
-              ><p>
-                ${this.confirmation.kind === "none" ? t("allergy.none_message") : t("allergy.delete_message")}
-              </p>
+              ><p>${t("allergy.none_message")}</p>
               <wt-form-actions
                 ><wt-button
                   slot="cancel"
@@ -894,7 +928,7 @@ export class TillPartyAllergyDialog extends LitElement {
                   variant="danger"
                   ?disabled=${this.busy}
                   @click=${() => this.#confirm()}
-                  >${this.confirmation.kind === "none" ? t("allergy.none") : t("allergy.delete")}</wt-button
+                  >${t("allergy.none")}</wt-button
                 ></wt-form-actions
               ></wt-dialog
             >`

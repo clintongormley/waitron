@@ -11,6 +11,7 @@ import {
   servedMenus,
   showCounterMenu,
 } from "../widgets/test-helpers.js";
+import { lastAddedStep } from "./till-table-order-screen.test-helpers.js";
 import { TillCounterScreen } from "./till-counter-screen.js";
 import {
   expectCoverUnderBox,
@@ -493,6 +494,25 @@ describe("the Counter's menu cover", () => {
     const cell = el.shadowRoot!.querySelector(".menu-cell")!;
     expect(cell.getBoundingClientRect().bottom).toBeGreaterThan(window.innerHeight);
     expectCoverUnderBox(el, column, document.documentElement.clientHeight);
+  });
+
+  it("on a phone, removing the last added counter item offers Undo in the menu", async () => {
+    await pageAt(390, 844);
+    const store = new WorkingOrderStore();
+    store.addProduct(coffee, "1");
+    const { el } = await mount({ store, service });
+    await showCounterMenu(el);
+    await el.updateComplete;
+    const sheet = el.shadowRoot!.querySelector("[data-menu-sheet]")!;
+    await userEvent.click(await lastAddedStep(sheet, -1));
+    expect(store.lineCount).toBe(0);
+    const offer = sheet.querySelector("[data-undo-bar]");
+    expect(offer?.getAttribute("message")).toBe("Café removed");
+    await userEvent.click(offer!.querySelector<HTMLButtonElement>("[data-undo]")!);
+    expect(store.lines.map(({ product, quantity }) => [product.id, quantity])).toEqual([
+      ["p1", "1"],
+    ]);
+    expect(sheet.querySelector("[data-undo-bar]")).toBeNull();
   });
 
   it("at phone width, where the menu rises as a sheet over the basket, dims the sheet only", async () => {

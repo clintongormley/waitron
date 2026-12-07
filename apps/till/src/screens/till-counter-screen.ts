@@ -6,7 +6,7 @@ import type { DepartmentTransfer } from "../api/department-transfers-api.js";
 import type { BillBalance } from "../api/payments-api.js";
 import { billOrderTotals, draftBillDue, retryBillBalance } from "./bill-money-notice.js";
 import { amountToPay, overpaidOf } from "../state/bill-state.js";
-import { savedOrderTotal } from "../state/bill-total.js";
+import { counterSetMenuPrices } from "./counter-set-menu-prices.js";
 import { LitElement, type TemplateResult, type PropertyValues, html, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import { menuGrid } from "@waitron/ui";
@@ -15,6 +15,7 @@ import type { StringKey } from "../i18n/strings.js";
 import { StoreChangeController } from "../state/store-controller.js";
 import { LocaleChangeController } from "../state/locale-controller.js";
 import { storedListing } from "../state/adjust-target.js";
+import { DraftUndo, undoBar } from "./draft-undo.js";
 import { menuSheetFoot, tableMenuSheet } from "./table-menu-sheet.js";
 import {
   type MenuFilters,
@@ -23,7 +24,6 @@ import {
   shownMenu,
 } from "../menu-filter.js";
 import {
-  centsToDecimal,
   compareDecimal,
   decimal,
   formatMoney,
@@ -32,14 +32,11 @@ import {
 } from "@waitron/shared";
 import {
   NO_ORDERING_COPIES,
-  menusWithCopies,
-  sentMenuDishes,
   type OrderingCopy,
   type OwnSetMenuOffers,
 } from "../state/set-menus.js";
-import { lineGross } from "../state/order-line.js";
 import { memoNewOrderByProduct, newOrderItems } from "../state/new-order-count.js";
-import { draftLinePrice, draftSetMenuUnitPrice } from "../state/draft-layout.js";
+import { draftLinePrice } from "../state/draft-layout.js";
 import { notCheapestText } from "../widgets/set-menu-presentation.js";
 import "../widgets/menu-browser.js";
 import { customItemTile } from "../widgets/menu-tiles.js";
@@ -357,6 +354,7 @@ export class TillCounterScreen extends LitElement {
       this.floorBasket = false;
     if (changed.has("counterFloor") || changed.has("selectedServiceZoneId") || changed.has("stage"))
       this.menuOpen = false;
+    if (this.#undo.store !== undefined && !this.#undoAllowed()) this.#undo.end();
     if (!this.#takesCustomItems()) {
       if (this.customItemOpen) this.#closeCustomItem();
       if (this.customItemApprovers !== undefined) this.#closeCustomItemPin();
@@ -564,40 +562,6 @@ export class TillCounterScreen extends LitElement {
     ></till-custom-item-dialog>`;
   }
 
-  #setMenuPrices() {
-    const bill = this.setMenuBill;
-    const lines = this.store.lines;
-    const hasSetMenus =
-      (bill?.setMenus.length ?? 0) > 0 || lines.some((line) => line.setMenuId !== undefined);
-    if (!hasSetMenus) return { hasSetMenus };
-
-    const saved = sentMenuDishes(bill);
-    const placedPrice = (line: (typeof lines)[number]) =>
-      line.workingOrderLineId === undefined ? undefined : saved.get(line.workingOrderLineId)?.price;
-    const ungroupedPrice = (line: (typeof lines)[number]) =>
-      line.workingOrderLineId === undefined
-        ? draftSetMenuUnitPrice(line.product)
-        : line.product.unitPrice;
-    const menuPrices = (bill === undefined ? [] : menusWithCopies(bill)).map(({ copy }) =>
-      centsToDecimal(copy.priceCents),
-    );
-    const linePrices = lines.map((line) => {
-      if (line.setMenuId === undefined) return lineGross(line);
-      const unitPrice = placedPrice(line) ?? ungroupedPrice(line);
-      return lineGross({ ...line, product: { ...line.product, unitPrice } });
-    });
-    return {
-      hasSetMenus,
-      placedPrice,
-      ungroupedPrice,
-      total: savedOrderTotal(
-        sumDecimals([...menuPrices, ...linePrices]),
-        this.store.boxTotal,
-        this.store,
-      ),
-    };
-  }
-
   #emit(name: string, detail: object): void {
     this.dispatchEvent(new CustomEvent(name, { detail, bubbles: true, composed: true }));
   }
@@ -617,6 +581,30 @@ export class TillCounterScreen extends LitElement {
     else this.#menuButton()?.focus();
   }
 
+  readonly #undo = new DraftUndo(this);
+
+  #undoAllowed(): boolean {
+    return (
+      this.#undo.store === this.store &&
+      !this.wide &&
+      this.menuOpen &&
+      this.#editsDraft &&
+      !this.busy &&
+      !this.orderInFlight
+    );
+  }
+
+  async #removeLastAdded(line: OrderLine): Promise<void> {
+    this.#undo.remove(this.store, [line]);
+    await this.#showMenu(true);
+  }
+
+  async #undoRemoval(): Promise<void> {
+    if (!this.#undoAllowed()) return;
+    this.#undo.undo();
+    await this.#showMenu(true);
+  }
+
   #lastAdded() {
     return this.store.lastAdded === undefined
       ? nothing
@@ -624,7 +612,8 @@ export class TillCounterScreen extends LitElement {
           .store=${this.store}
           .disabled=${this.busy || this.orderInFlight}
           .readOnly=${!this.#editsDraft || (this.roundNumber !== undefined && this.store.lastAdded.workingOrderLineId !== undefined)}
-          @open-line-details=${(event: CustomEvent<{ line: import("../state/working-order.js").OrderLine }>) => this.shadowRoot!.querySelector("till-basket")?.openLineDetails(event.detail.line)}
+          @remove-last-added=${(event: CustomEvent<{ line: OrderLine }>) => void this.#removeLastAdded(event.detail.line)}
+          @open-line-details=${(event: CustomEvent<{ line: OrderLine }>) => this.shadowRoot!.querySelector("till-basket")?.openLineDetails(event.detail.line)}
         ></till-last-added>`;
   }
 
@@ -699,7 +688,10 @@ export class TillCounterScreen extends LitElement {
   }
 
   #gridBody(): TemplateResult {
-    const { hasSetMenus, placedPrice, ungroupedPrice, total } = this.#setMenuPrices();
+    const { hasSetMenus, placedPrice, ungroupedPrice, total } = counterSetMenuPrices(
+      this.setMenuBill,
+      this.store,
+    );
     const notCheapest =
       this.setMenuBill === undefined ? undefined : notCheapestText(this.setMenuBill);
     const balance = this.overpaidBalance;
@@ -803,7 +795,8 @@ export class TillCounterScreen extends LitElement {
         }
         ${this.#menu()}`,
         footer: narrow
-          ? html`${this.#lastAdded()}
+          ? html`${menuUp ? undoBar(this.#undo, () => void this.#undoRemoval()) : nothing}
+            ${this.#lastAdded()}
             ${menuSheetFoot(draftItems, menuAmount, () => void this.#showMenu(false))}`
           : nothing,
         footerHidden: this.weigher !== null,

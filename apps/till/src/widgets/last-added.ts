@@ -167,7 +167,9 @@ export class TillLastAdded extends LitElement {
   #remove(event: Event, line: OrderLine): void {
     event.stopPropagation();
     if (this.#changes(line) && Number(line.quantity) <= 1)
-      this.store.removeLine(this.store.lines.indexOf(line));
+      this.dispatchEvent(
+        new CustomEvent("remove-last-added", { detail: { line }, bubbles: true, composed: true }),
+      );
   }
   override render() {
     const line = this.store.lastAdded;

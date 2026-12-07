@@ -872,9 +872,9 @@ una, o vuelve a abrir la mesa. En el **Mostrador**, una cesta con platos conserv
 la vacías o empiezas la venta siguiente.
 
 **Lo último añadido**, abajo, muestra el último plato que has añadido en una ventana de menos
-de 800 píxeles de ancho. En la mayoría de platos puedes cambiar ahí la cantidad o
-quitarlo; toca su nombre para cambiar sus detalles. En una pantalla más ancha lo muestra el pedido
-junto a la carta.
+de 800 píxeles de ancho. En la mayoría de platos puedes cambiar ahí la cantidad o quitar el plato.
+Pulsa **Deshacer** al pie de la carta para recuperar un plato que has quitado. Toca su nombre para
+cambiar sus detalles. En una pantalla más ancha, el plato aparece en el pedido junto a la carta.
 
 ## Menús {#set-menus}
 
@@ -972,7 +972,8 @@ Para dar a la cocina una indicación para toda la mesa, toca el nombre de la mes
 pantallas de cocina. Cuando sientas al grupo, la nota se aplica a todas las cuentas de la mesa.
 Toca la nota guardada encima de los platos para editarla. Para quitarla, pulsa **Borrar** y después
 **Guardar**. Para registrar o cambiar las alergias de la mesa, toca su nombre y elige **Alergias**.
-Las alergias registradas aparecen encima de los platos.
+Las alergias registradas aparecen encima de los platos. Para quitar a una persona del registro de
+alergias, toca **Eliminar** junto a su nombre, confirma y pulsa **Guardar**.
 
 Pulsa **⋮** junto al selector para abrir el panel de acciones de la cuenta que tienes en pantalla.
 Comprueba el nombre y el saldo de la cuenta en la parte superior. En el móvil, desliza hacia abajo
