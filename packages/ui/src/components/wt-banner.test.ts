@@ -158,3 +158,80 @@ test("tone defaults to info and reflects to its attribute", async () => {
   await el.updateComplete;
   expect(el.getAttribute("tone")).toBe("error");
 });
+
+const panelMarkup =
+  '<wt-banner variant="panel" tone="error" icon="no-wifi" message="Can\'t reach the box." action-label="Try again" action-variant="secondary"></wt-banner>';
+const bar = (el: WtBanner) => el.shadowRoot!.querySelector<HTMLElement>(".bar")!;
+const icon = (el: WtBanner) => el.shadowRoot!.querySelector<SVGElement>("svg[data-danger-icon]");
+
+test("the panel variant draws a lifted danger-tinted panel with 10 px corners and no strip edges", async () => {
+  const el = (await mount(panelMarkup)) as WtBanner;
+  host.style.setProperty("--wt-color-notice-danger-tint", "rgb(31, 32, 33)");
+  host.style.setProperty("--wt-color-surface-raised", "rgb(1, 2, 3)");
+  host.style.setProperty("--wt-shadow-2", "rgb(41, 42, 43) 0px 8px 24px 0px");
+  await shown(el);
+  const panel = getComputedStyle(bar(el));
+  expect(panel.backgroundColor).toBe("rgb(31, 32, 33)");
+  expect(panel.boxShadow).toBe("rgb(41, 42, 43) 0px 8px 24px 0px");
+  expect(panel.borderTopLeftRadius).toBe("10px");
+  expect(panel.borderBottomRightRadius).toBe("10px");
+  expect([panel.paddingTop, panel.paddingInlineStart]).toEqual(["10px", "14px"]);
+  const strip = getComputedStyle(el);
+  expect(strip.backgroundColor).toBe("rgba(0, 0, 0, 0)");
+  expect([strip.borderLeftWidth, strip.borderBottomWidth]).toEqual(["0px", "0px"]);
+  expect(el.getAttribute("variant")).toBe("panel");
+});
+
+test("the panel's title is bold 15 px beside the no-WiFi icon in the danger colour", async () => {
+  const el = (await mount(panelMarkup)) as WtBanner;
+  host.style.setProperty("--wt-color-danger", "rgb(21, 22, 23)");
+  await shown(el);
+  const title = el.shadowRoot!.querySelector<HTMLElement>(".message")!;
+  expect(getComputedStyle(title).fontWeight).toBe("600");
+  expect(getComputedStyle(title).fontSize).toBe("15px");
+  const drawn = icon(el)!;
+  expect(drawn.getAttribute("aria-hidden")).toBe("true");
+  expect(drawn.querySelector("path")!.getAttribute("d")).toContain("M3 3l18 18");
+  expect(getComputedStyle(drawn).color).toBe("rgb(21, 22, 23)");
+  expect(drawn.getBoundingClientRect().width).toBe(22);
+  expect(drawn.getBoundingClientRect().right).toBeLessThan(title.getBoundingClientRect().left);
+});
+
+test("the panel's outlined action sits under the title, 40 px tall, and still sends wt-banner-action", async () => {
+  const el = (await mount(panelMarkup)) as WtBanner;
+  await shown(el);
+  await action(el)!.updateComplete;
+  const title = el.shadowRoot!.querySelector(".message")!.getBoundingClientRect();
+  const control = button(el)!;
+  const drawn = control.getBoundingClientRect();
+  expect(action(el)!.getAttribute("variant")).toBe("secondary");
+  expect(getComputedStyle(control).borderTopWidth).toBe("1px");
+  expect(getComputedStyle(control).borderTopColor).not.toBe("rgba(0, 0, 0, 0)");
+  expect(drawn.height).toBe(40);
+  expect(drawn.top).toBeGreaterThanOrEqual(title.bottom);
+  expect(drawn.left).toBeCloseTo(title.left, 0);
+  const pressed = vi.fn();
+  el.addEventListener("wt-banner-action", pressed);
+  await userEvent.click(control);
+  expect(pressed).toHaveBeenCalledOnce();
+});
+
+test("a panel with no icon starts its title at the panel's inner edge", async () => {
+  const el = (await mount(
+    '<wt-banner variant="panel" tone="error" message="Could not load the floor."></wt-banner>',
+  )) as WtBanner;
+  await shown(el);
+  expect(icon(el)).toBeNull();
+  const title = el.shadowRoot!.querySelector(".message")!.getBoundingClientRect();
+  expect(title.left - bar(el).getBoundingClientRect().left).toBe(14);
+});
+
+test("the warning icon draws the triangle, and the strip variant draws no icon", async () => {
+  const el = (await mount(
+    '<wt-banner variant="panel" tone="error" icon="warning" message="x"></wt-banner>',
+  )) as WtBanner;
+  expect(icon(el)!.querySelector("path")!.getAttribute("d")).toContain("M12 3 2 21h20L12 3Z");
+  el.variant = "strip";
+  await el.updateComplete;
+  expect(icon(el)).toBeNull();
+});
