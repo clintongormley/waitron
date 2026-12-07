@@ -22,6 +22,7 @@ async function counterBar(
     allowedZoneCount?: number;
     floorKitchenRows?: readonly FloorKitchenRow[];
     counterFloorContext?: CounterFloorContext;
+    starting?: boolean;
   } = {},
 ) {
   const { counterZones = [deli], floorKitchenRows = [] } = options;
@@ -30,7 +31,8 @@ async function counterBar(
   await page.viewport(390, 844);
   const { el } = await mountWidget<TillShell>("till-shell", {
     formFactor: "phone-portrait",
-    activeScreen: "counter",
+    activeScreen: options.starting ? undefined : "counter",
+    starting: options.starting ?? false,
     operatorName: "Ana",
     counterZones,
     selectedCounterZoneId: counterZones[0]!.id,
@@ -63,6 +65,21 @@ it("names the device's only zone as plain bar text where the zone button was", a
   const menu = bar.querySelector<HTMLElement>("[data-test=more-menu]")!;
   expect(menu).not.toBeNull();
   expect(menu.getBoundingClientRect().left - name.getBoundingClientRect().right).toBe(8);
+});
+
+it("names the only zone while signing in starts, without the Floor view button", async () => {
+  const bar = await counterBar({ starting: true });
+  expect(bar.querySelector("[data-floor-zone-name]")?.textContent?.trim()).toBe(deli.name);
+  expect(bar.querySelector("[data-floor-zone-chooser]")).toBeNull();
+  expect(bar.querySelector("[data-view-toggle]")).toBeNull();
+  expect(bar.querySelector("[data-test=more-menu]")).not.toBeNull();
+  cleanupWidgets();
+  const twoZones = await counterBar({
+    starting: true,
+    counterZones: [deli, { id: "bar", name: "Bar" }],
+    allowedZoneCount: 2,
+  });
+  expect(twoZones.querySelector("[data-view-toggle]")).not.toBeNull();
 });
 
 it("cuts a long only zone's name on one line and keeps the bar's height", async () => {

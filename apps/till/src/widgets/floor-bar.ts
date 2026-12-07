@@ -286,7 +286,7 @@ export function floorControls(
               )
             : floor.footerControls(actions)
       }
-      ${shell.starting && shell.formFactor === "phone-portrait" && shell.isNarrowFloor && floor === undefined ? html`<wt-button variant="secondary" disabled data-view-toggle>${t("floor.view_list")}</wt-button>` : nothing}
+      ${shell.starting && shell.formFactor === "phone-portrait" && shell.isNarrowFloor && floor === undefined && onlyZone === undefined ? html`<wt-button variant="secondary" disabled data-view-toggle>${t("floor.view_list")}</wt-button>` : nothing}
       ${menu}
     </footer>
   </div>`;
