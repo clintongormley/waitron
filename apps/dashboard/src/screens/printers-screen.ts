@@ -376,18 +376,11 @@ export class PrintersScreen extends LitElement {
       .printer-tab-help {
         position: relative;
       }
-      .printer-tab-help:not(.agent-actions):has(> wt-help-tooltip[data-help-on]) {
+      .printer-tab-help:has(> wt-help-tooltip[data-help-on]) {
         padding-inline-end: var(--wt-help-badge-target);
       }
       .printer-tab-help > wt-help-tooltip {
         inset-inline-end: calc(var(--wt-help-badge-target) / 2);
-      }
-      .agent-actions.printer-tab-help:has(> wt-help-tooltip[data-help-on]) {
-        min-block-size: var(--wt-help-badge-target);
-      }
-      .agent-actions.printer-tab-help > wt-help-tooltip {
-        inset-inline: 0 auto;
-        margin: 0;
       }
       .status-fields {
         display: grid;
