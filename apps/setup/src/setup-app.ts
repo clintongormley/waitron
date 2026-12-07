@@ -711,10 +711,9 @@ const CONFIGURATION_REFUSAL_MESSAGES: Record<string, StringKey> = {
   "content.languages_invalid": "shell.configuration.language_invalid",
   "image.invalid_metadata": "shell.configuration.image_invalid",
   "restore.archive_resource_limit": "shell.configuration.import_limit",
-  "service_zone.not_found": "shell.configuration.zone_unavailable",
+  "service_zone.not_found": "shell.configuration.department_deleted",
   "setup.already_provisioning": "shell.already_provisioning",
   "setup.not_ready": "shell.not_ready",
-  "setup.request_invalid": "shell.configuration.request_invalid",
   "storage.disk_full": "shell.configuration.disk_full",
   "venue.detail_invalid": "shell.configuration.venue_invalid",
 };
@@ -724,10 +723,20 @@ function describeConfigurationRefusal(error: unknown): Message {
   if (code === "recovery.passphrase_invalid") return say("shell.configuration.passphrase_invalid");
   if (code === "setup.configuration_outdated") return say("shell.configuration.outdated");
   if (code === "setup.configuration_unreadable") return say("shell.configuration.unreadable");
-  if (code === "setup.request_invalid" && params?.field === "floor_plan_tables.counter_zone")
-    return say("shell.configuration.counter_tables");
-  if (code === "setup.request_invalid" && params?.field === "departments.active")
-    return say("shell.configuration.department_deleted");
+  if (code === "setup.request_invalid") {
+    switch (params?.field) {
+      case "artifact":
+        return say("shell.configuration.file_rejected");
+      case "departments.active":
+        return say("shell.configuration.department_deleted");
+      case "floor_plan_tables.counter_zone":
+        return say("shell.configuration.counter_tables");
+      case "floor_zones.active":
+        return say("shell.configuration.zone_deleted");
+      default:
+        return say("shell.configuration.request_invalid");
+    }
+  }
   if (code === "setup.configuration_newer" || code === "setup.configuration_parts_differ") {
     return say("shell.configuration.newer");
   }

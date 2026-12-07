@@ -4118,25 +4118,23 @@ describe("restore, configuration and fiscal-test outcomes", () => {
   });
 
   it.each([
-    ["setup.request_invalid", "artifact"],
-    ["setup.request_invalid", "modules"],
-    ["setup.request_invalid", 12],
-    ["setup.request_invalid", undefined],
-  ])(
-    "reports a rejected import request for another or unnamed field (%s, %s)",
-    async (code, field) => {
-      const el = await mountSetupApp(
-        stubApi({
-          stageConfiguration: vi.fn().mockRejectedValue({ code, params: { field }, status: 400 }),
-        }),
-      );
-      configurationRequest(el, new File(["encrypted"], "prepared.waitron-config"), "passphrase");
-      await flush(el);
-      expect(await bottomOf(await screenHost(el, "live-source"))).toBe(
-        "The box rejected the configuration import request.",
-      );
-    },
-  );
+    ["artifact", "The box could not accept this configuration file."],
+    ["floor_zones.active", "This export contains a deleted service zone."],
+    ["modules", "The box rejected the configuration import request."],
+    [12, "The box rejected the configuration import request."],
+    [undefined, "The box rejected the configuration import request."],
+  ])("explains a refused configuration import request (%s)", async (field, message) => {
+    const el = await mountSetupApp(
+      stubApi({
+        stageConfiguration: vi
+          .fn()
+          .mockRejectedValue({ code: "setup.request_invalid", params: { field }, status: 400 }),
+      }),
+    );
+    configurationRequest(el, new File(["encrypted"], "prepared.waitron-config"), "passphrase");
+    await flush(el);
+    expect(await bottomOf(await screenHost(el, "live-source"))).toBe(message);
+  });
 
   it.each([
     ["en-GB", "privacyNoticeUrl", "web_address", "shell.configuration.privacy_notice_url_invalid"],
@@ -4270,20 +4268,23 @@ describe("restore, configuration and fiscal-test outcomes", () => {
     [{ zoneId: "z-1", zoneName: "", departmentName: "Comedor", row: "all" }],
     [{ zoneId: "z-1", zoneName: "Terraza", departmentName: "", row: "all" }],
     [{ zoneId: "z-1", zoneName: "Terraza", departmentName: "Comedor", row: "product", name: "" }],
-  ])("explains a refused service zone even without its details (%o)", async (params) => {
-    const el = await mountSetupApp(
-      stubApi({
-        stageConfiguration: vi
-          .fn()
-          .mockRejectedValue({ code: "service_zone.not_found", params, status: 400 }),
-      }),
-    );
-    configurationRequest(el, new File(["encrypted"], "prepared.waitron-config"), "passphrase");
-    await flush(el);
-    expect(await bottomOf(await screenHost(el, "live-source"))).toBe(
-      "This export refers to an unavailable service zone.",
-    );
-  });
+  ])(
+    "explains a refused routing choice even without the deleted department’s name (%o)",
+    async (params) => {
+      const el = await mountSetupApp(
+        stubApi({
+          stageConfiguration: vi
+            .fn()
+            .mockRejectedValue({ code: "service_zone.not_found", params, status: 400 }),
+        }),
+      );
+      configurationRequest(el, new File(["encrypted"], "prepared.waitron-config"), "passphrase");
+      await flush(el);
+      expect(await bottomOf(await screenHost(el, "live-source"))).toBe(
+        "This export refers to a deleted department.",
+      );
+    },
+  );
 
   it("reports duplicate names even when the box did not provide the name", async () => {
     const el = await mountSetupApp(

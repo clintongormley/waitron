@@ -174,7 +174,8 @@ export const shellEn = {
   "shell.configuration.failed": "Request unsuccessful, please try again.",
   "shell.configuration.request_invalid": "The box rejected the configuration import request.",
   "shell.configuration.department_deleted": "This export refers to a deleted department.",
-  "shell.configuration.zone_unavailable": "This export refers to an unavailable service zone.",
+  "shell.configuration.zone_deleted": "This export contains a deleted service zone.",
+  "shell.configuration.file_rejected": "The box could not accept this configuration file.",
   "shell.configuration.language_invalid":
     "This export contains a language setting Waitron does not accept.",
   "shell.configuration.image_invalid":
@@ -387,8 +388,8 @@ export const shellEs: Record<keyof typeof shellEn, string> = {
     "El servidor ha rechazado la solicitud para importar la configuración.",
   "shell.configuration.department_deleted":
     "Esta exportación hace referencia a un departamento eliminado.",
-  "shell.configuration.zone_unavailable":
-    "Esta exportación hace referencia a una zona de servicio no disponible.",
+  "shell.configuration.zone_deleted": "Esta exportación contiene una zona de servicio eliminada.",
+  "shell.configuration.file_rejected": "El servidor no pudo aceptar este archivo de configuración.",
   "shell.configuration.language_invalid":
     "Esta exportación contiene un ajuste de idioma que Waitron no acepta.",
   "shell.configuration.image_invalid":
@@ -602,8 +603,9 @@ export const shellCa: Record<keyof typeof shellEn, string> = {
     "El servidor ha rebutjat la sol·licitud per importar la configuració.",
   "shell.configuration.department_deleted":
     "El fitxer exportat fa referència a un departament eliminat.",
-  "shell.configuration.zone_unavailable":
-    "El fitxer exportat fa referència a una zona de servei que no està disponible.",
+  "shell.configuration.zone_deleted": "El fitxer exportat conté una zona de servei eliminada.",
+  "shell.configuration.file_rejected":
+    "El servidor no ha pogut acceptar aquest fitxer de configuració.",
   "shell.configuration.language_invalid":
     "El fitxer exportat conté un ajust de llengua que Waitron no accepta.",
   "shell.configuration.image_invalid":
