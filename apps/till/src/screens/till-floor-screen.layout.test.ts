@@ -211,7 +211,7 @@ describe("till-floor-screen: the layout banner", () => {
   });
 });
 
-it("lays the no-box panel 10 px from the top and 12 px from each side of the Floor's grey card on a 390 px phone", async () => {
+it("lays the no-box panel edge to edge across the Floor's white card, 10 px below its top, on a 390 px phone", async () => {
   await pageAt(390, 844);
   try {
     const { el } = await mountWidget<TillFloorScreen>("till-floor-screen", {
@@ -220,11 +220,11 @@ it("lays the no-box panel 10 px from the top and 12 px from each side of the Flo
     });
     const root = el.shadowRoot!;
     const banner = root.querySelector("wt-banner[data-no-box]")!.getBoundingClientRect();
-    const card = root.querySelector(".first-floor-read > wt-placeholder")!.getBoundingClientRect();
+    const card = root.querySelector(".first-floor-read")!.getBoundingClientRect();
 
     expect(banner.top - card.top).toBeCloseTo(10, 0);
-    expect(banner.left - card.left).toBeCloseTo(12, 0);
-    expect(card.right - banner.right).toBeCloseTo(12, 0);
+    expect(banner.left).toBeCloseTo(card.left, 0);
+    expect(banner.right).toBeCloseTo(card.right, 0);
   } finally {
     await resetPage();
   }

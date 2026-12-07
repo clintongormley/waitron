@@ -161,7 +161,7 @@ describe("till-floor-screen: the map's look", () => {
     },
   );
 
-  it("lays the no-box panel 10 px from the top and 12 px from each side of the remembered map on a 390 px phone", async () => {
+  it("lays the no-box panel edge to edge across the remembered map's card, 10 px below its top, on a 390 px phone", async () => {
     await pageAt(390, 844);
     try {
       const tables = [free("t1", 2), free("t2", 11)];
@@ -179,8 +179,10 @@ describe("till-floor-screen: the map's look", () => {
       const map = root.querySelector(".first-floor-read.map")!.getBoundingClientRect();
 
       expect(banner.top - map.top).toBeCloseTo(10, 0);
-      expect(banner.left - map.left).toBeCloseTo(12, 0);
-      expect(map.right - banner.right).toBeCloseTo(12, 0);
+      expect(banner.left).toBeCloseTo(map.left, 0);
+      expect(banner.right).toBeCloseTo(map.right, 0);
+      expect(banner.left).toBeCloseTo(12, 0);
+      expect(banner.right).toBeCloseTo(390 - 12, 0);
     } finally {
       await resetPage();
     }
