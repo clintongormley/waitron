@@ -435,22 +435,27 @@ string pieces. Where a kind says UNDECIDED, the owner has not yet picked between
 
 ### Month title
 
-- **UNDECIDED: A1907.** The owner asked for one title format everywhere (7 Dec 2026) without picking
-  which. Today: `December 2026` / `diciembre de 2026` (Hours, My hours, Invoices download);
-  `December 2026` / `Diciembre 2026` (Rota, Calendar month).
+- **Rule:** the month in full and the year. English: `December 2026`; Spanish: `Diciembre de 2026`,
+  capitalised as a title. No one shared function yet: Hours writes `diciembre de 2026`
+  (`periodLabel`, `apps/dashboard/src/hours-format.ts`) and the Rota and Calendar `Diciembre 2026`
+  until lane H's A1907 moves them onto one.
+- **Owner decision:** 7 Dec 2026, "Use these (Recommended)" (`~/waitron-campaign-shared/desk/done/20261207-1110-h-a1907-dates.md`).
 
 ### Week and date range
 
-- **UNDECIDED: A1907.** Today: `7 – 13 Dec 2026` / `7–13 dic 2026` (Rota, Calendar week, Hours
-  custom period); `Mon 7 – Sun 13 Dec` / `lun 7 – dom 13 dic` (My hours, dashboard and till);
-  `7 Dec – 13 Dec` / `7 dic – 13 dic` (the date filter chip).
+- **Rule:** the days, one short month and the year, both years when the range crosses New Year.
+  English: `7 – 13 Dec 2026`, `28 Dec 2026 – 3 Jan 2027`; Spanish: `7–13 dic 2026`. The Rota week
+  title (`formatWeekTitleParts`, `packages/venue-service/src/dashboard/hours-view.ts`). My hours
+  (`Mon 7 – Sun 13 Dec`) and the date filter chip (`7 Dec – 13 Dec`) still differ until lane H's
+  A1907 moves them.
+- **Owner decision:** 7 Dec 2026, "Use these (Recommended)" (`~/waitron-campaign-shared/desk/done/20261207-1110-h-a1907-dates.md`).
 
 ### Single day (date with no time)
 
-- **UNDECIDED: A1907.** On 2 Dec the owner left unchanged the designer's call "3 Nov", "3 Nov 2025"
-  in another year. Today at least: `7 Dec 2026`; `7 December 2026` / `7 de diciembre de 2026`;
-  `Mon, 7 Dec 2026` / `lun, 7 dic 2026`; `Monday 7 December` / `lunes, 7 de diciembre`;
-  `Mon 7` / `lun 7`; `07/12/2026`; `2026-12-07`.
+- **Rule:** the day, short month and year. English: `7 Dec 2026`; Spanish: `7 dic 2026`. Produced by
+  `formatAbsoluteDate` in `packages/shared/src/date-time.ts`. Where the year is already on screen,
+  the day and month alone (`7 Dec`, `formatDayAndMonth`). Printed paper keeps its own forms.
+- **Owner decision:** 7 Dec 2026, "Use these (Recommended)" (`~/waitron-campaign-shared/desk/done/20261207-1110-h-a1907-dates.md`).
 
 ### Day and time
 
@@ -469,18 +474,22 @@ string pieces. Where a kind says UNDECIDED, the owner has not yet picked between
   by `formatClockTime` (with a locale) in `packages/shared/src/date-time.ts`.
 - **Owner decision:** 1 Dec 2026, "24-hour everywhere" on the till
   (`~/waitron-campaign-shared/desk/done/20261201-0053-F-till-24h-time.md`); 2 Dec 2026, "always the 24-hour clock" left
-  unchanged by the owner (round 3, same spec).
+  unchanged by the owner (round 3, same spec); confirmed 7 Dec 2026 (A1907, desk file as under Month
+  title).
 
 ### Relative day
 
 - **Rule:** `Today`, `Yesterday` / `Hoy`, `Ayer`, capitalised when they stand alone; anything older
   reads as a date. Produced by `formatRelativeDay` in `packages/shared/src/date-time.ts`.
-- **Owner decision:** 2 Dec 2026, round 3, decision 1.
+- **Owner decision:** 2 Dec 2026, round 3, decision 1; confirmed 7 Dec 2026 (A1907, same desk file
+  as Month title).
 
 ### Business day (the venue's trading day)
 
-- **UNDECIDED: A1907.** Today: `Mon 7 Dec` / `lun 7 dic` (`formatBusinessDate`; with its changeover
-  time `Mon 7 Dec, 06:00`); `Mon 7 Dec` / `lun, 7 dic` (Calendar day headings, Hours approval queue).
+- **Rule:** short weekday, day and short month, no comma. English: `Mon 7 Dec`; Spanish: `lun 7 dic`;
+  with its changeover time `Mon 7 Dec, 06:00`. Produced by `formatBusinessDate` in
+  `packages/shared/src/date-time.ts`.
+- **Owner decision:** 7 Dec 2026, "Use these (Recommended)" (`~/waitron-campaign-shared/desk/done/20261207-1110-h-a1907-dates.md`).
 
 ### How long ago
 
@@ -493,10 +502,13 @@ string pieces. Where a kind says UNDECIDED, the owner has not yet picked between
 
 ### Durations
 
-- **UNDECIDED.** Today: `1 h 5 min` (`formatDayLength`: business-day editor, Planned vs actual);
-  `1 h 05 min`, `−1 h 05 min` (Hours and My hours); `1 hour and 5 minutes` /
-  `1 hora y 5 minutos` (`formatDuration`: alerts, handover, spoken totals). A live countdown reads
-  `1:05` (round 3 call the owner left unchanged).
+- **Rule:** on a screen, hours and minutes in short units: `1 h 5 min`, `45 min`, `2 h`. Produced
+  by `formatDayLength` in `packages/shared/src/duration-format.ts`. Inside a sentence, full words:
+  `1 hour and 5 minutes` / `1 hora y 5 minutos`, produced by `formatDuration` in the same file. No
+  screen keeps its own copy (Hours and My hours still write `1 h 05 min` until lane E's A1913). A
+  live countdown reads `1:05` (a round 3 call the owner left unchanged).
+- **Owner decision:** 7 Dec 2026, "Yes, the shared ones everywhere (Recommended)"
+  (`~/waitron-campaign-shared/desk/done/20261207-1148-p-a1906-durations.md`).
 
 ### Money
 
@@ -512,8 +524,10 @@ string pieces. Where a kind says UNDECIDED, the owner has not yet picked between
 
 ### Negative amounts
 
-- **UNDECIDED.** Today: `-€71.50` / `-71,50 €` with a hyphen (`formatMoney`, dashboard);
-  `−€4.50` with a true minus sign (till discounts, cancels, part-paid, Find a bill).
+- **Rule:** the true minus sign, never a hyphen: `−€4.50` / `−4,50 €`, produced by `formatMoney`.
+  `formatMoney` still writes a hyphen (`-€71.50`) until lane E's A1913 changes it. Printed paper
+  keeps its plain hyphen (see Money).
+- **Owner decision:** 7 Dec 2026, "True minus everywhere (Recommended)" (`~/waitron-campaign-shared/desk/done/20261207-1148-p-a1906-negative-sign.md`).
 
 ### Percentages and VAT rates
 
@@ -529,7 +543,11 @@ string pieces. Where a kind says UNDECIDED, the owner has not yet picked between
   through `quantityText` (till and receipts).
 - **Owner decision:** 2 Dec 2026, "a portion reads 0.5 or 1, never 0.500 or 1.000", a round 8 call
   the owner left unchanged.
-- **UNDECIDED: where "×" goes.** Today: `2× Croqueta`, `2 × Beer`, `Beer ×2`, `×2`.
+- **Rule, a quantity with its name:** the number, a space, the `×` sign, a space, then the name:
+  `2 × Croqueta`. One shared piece draws it everywhere; it does not exist yet (lane E's A1913 builds
+  it), and today's `2× Croqueta`, `Beer ×2` and `×2` go.
+- **Owner decision:** 7 Dec 2026, owner's words: "\"2 x Croqueta\" and this should be a shared
+  component used everywhere" (`~/waitron-campaign-shared/desk/done/20261207-1148-p-a1906-quantity-times.md`); the watcher reads the plain x as the `×` sign.
 
 ### Counts
 
@@ -565,14 +583,19 @@ string pieces. Where a kind says UNDECIDED, the owner has not yet picked between
 
 ### Addresses
 
-- **UNDECIDED: the province.** On screens, one line: `Calle Mayor 1, 28013 Madrid, Madrid`
-  (`joinRegisteredAddress`). On paper, two lines, the province left out when it names the city:
-  `Calle Mayor 1` / `28013 Madrid` (`addressLines`).
+- **Rule:** the province is left out when it names the city, on screens and paper alike. On
+  screens, one line: `Calle Mayor 1, 28013 Madrid` (`joinRegisteredAddress`, which still repeats
+  the province until lane E's A1913); on paper, two lines: `Calle Mayor 1` / `28013 Madrid`
+  (`addressLines`).
+- **Owner decision:** 7 Dec 2026, "Leave it out when it names the city (Recommended)"
+  (`~/waitron-campaign-shared/desk/done/20261207-1148-p-a1906-province.md`).
 
 ### File sizes
 
-- **UNDECIDED.** Today: `346 MB`, `1.2 GB` / `1,2 GB` (`formatBytes`); B, kB or MB in the file
-  picker; a 1,024-based MB in the image upload error; a raw byte count (`1,234,567`) on Box status.
+- **Rule:** `346 MB`, `1.2 GB` / `1,2 GB`, everywhere. Produced by `formatBytes` in
+  `packages/shared/src/bytes-format.ts`. The file picker, the image upload error and Box status
+  still write their own until lane E's A1913.
+- **Owner decision:** 7 Dec 2026, "One form everywhere (Recommended)" (`~/waitron-campaign-shared/desk/done/20261207-1148-p-a1906-file-sizes.md`).
 
 ### Time zones
 
@@ -600,9 +623,8 @@ spec" is `docs/superpowers/specs/2026-11-26-till-handheld-redesign-design.md`.
 
 ### "Can't reach the box"
 
-- **Use:** on the till, one panel: pale danger tint, red no-WiFi icon, "Can't reach the box." in bold, one outlined Try again under it, over the greyed screen. Open PR #5386 builds it as `wt-banner variant="panel"` (`packages/ui/src/danger-panel.ts`); `main` has five drawings.
+- **Use:** the one failed-load panel (see Couldn't load) with the no-WiFi icon and "Can't reach the box." in bold. Open PR #5386 builds it as `wt-banner variant="panel"` (`packages/ui/src/danger-panel.ts`); `main` has five drawings.
 - **Owner decision:** 27 Nov 2026, the till spec §7.17 and §9.11 (frame `cf` 4); 7 Dec 2026, "That can't reach the box message design looks wrong" (`~/waitron-campaign-shared/desk/open/20261207-0042-a-5386-phone-test.md`). The frame's WiFi sentence goes, by the 5 Dec refusal rule.
-- **UNDECIDED:** Whether a till failure other than "Can't reach the box" takes the lifted danger panel (till spec §7.17, frame `cf` 4) or Round 2's pale red box, and whether the dashboard matches.
 
 ### Refusal line
 
@@ -616,9 +638,8 @@ spec" is `docs/superpowers/specs/2026-11-26-till-handheld-redesign-design.md`.
 
 ### Couldn't load
 
-- **Use:** `firstReadNotice` with a retry (`packages/ui/src/first-read-notice.ts`), and `wt-data-table`'s `readError`. A pale red box where the content would be: warning sign, "[thing] could not be loaded.", and Try again inside it at its end. The page keeps its heading.
-- **Owner decision:** 2 Dec 2026, one-of-each spec, Round 2 decision 2.
-- **UNDECIDED:** Whether a till failure other than "Can't reach the box" takes the lifted danger panel (till spec §7.17, frame `cf` 4) or Round 2's pale red box, and whether the dashboard matches.
+- **Use:** one shared failed-load panel in every app, for every failure to load: pale red, an icon, the words, and Try again. The no-WiFi icon when the box cannot be reached, the warning icon for any other failure ("[thing] could not be loaded."). Try again sits at the end of the line, and under the words when it does not fit. Over a screen already showing content the panel floats; otherwise it sits in the page where the content would be, and the page keeps its heading. Open PR #5386 makes its panel this shared piece; until the copies move onto it (lane K's A1915), `firstReadNotice` with a retry (`packages/ui/src/first-read-notice.ts`) and `wt-data-table`'s `readError` draw the in-page case.
+- **Owner decision:** 2 Dec 2026, one-of-each spec, Round 2 decision 2 (`mockups/2026-12-02-load-empty-error/option-F.png`, version A); 7 Dec 2026, "One shared panel (Recommended)", the owner's words: "for me the no-wifi panel is the same as the the panel in version A of option-F.png" (`~/waitron-campaign-shared/desk/done/20261207-1148-p-a1906-failed-load.md`).
 
 ### Nothing here
 
@@ -630,10 +651,12 @@ spec" is `docs/superpowers/specs/2026-11-26-till-handheld-redesign-design.md`.
 - **Use:** dashboard: `wt-data-table` rows, opening from a click anywhere; on a phone, `phoneRow` (`apps/dashboard/src/widgets/phone-row.ts`): bold name, status at the end, muted details under, ⋮ kept. Till: `wt-menu-row` (label, muted value, › when it opens a step, no leading icon); `wt-answer-row` (answer with detail and amount); `wt-choice-tile size="row"` (found receipt's actions, leading icon).
 - **Owner decision:** click anywhere, 3 Dec 2026 (`.claude/rules/ui.md`); phone rows, 4 Dec 2026, Devices and Card readers only (`docs/superpowers/specs/2026-12-04-a1851-devices-and-pairing-design.md` Q9, `…-a1854-card-readers-design.md` Q5); till rows, the till spec §14.2 and §7.13.
 - **UNDECIDED:** One row per item on a phone for every dashboard list, or only Devices and Card readers (approved 4 Dec); other lists scroll sideways today.
+- **Opened from a product:** an attached Extra or Option list, and an option opened from a product, have no address under the product. A new tab (Ctrl or Cmd click, or a middle click) opens the list or option on its own page in Extras or Options; a plain click still opens it in place over the product. This is the one exception to "a row that opens an item is a link to that item's address".
+- **Decision:** the watcher's rulings of 7 Dec 2026 09:11 and 12:01 (`~/waitron-campaign-h/questions.md`, A1844), inside the owner's ask of 4 Dec 2026 ("all edit-items should be actual links", `docs/superpowers/specs/2026-12-04-items-open-as-links-design.md` §1).
 
 ### Button row and pinned footer
 
-- **Use:** `wt-form-actions` for a form or dashboard dialog: Cancel at the left, then any Delete, the main action alone at the right; it stays at the bottom of whatever scrolls. Till: `wt-foot-button-bar`: 52 px buttons, the main one teal, side by side on the order screen, stacked on Pay, a lesser way as a link under the stack. `wt-full-screen-panel` keeps header and footer in view.
+- **Use:** `wt-form-actions` for a form or dashboard dialog: Cancel at the left, then any Delete, the main action alone at the right; it stays at the bottom of whatever scrolls and, while held there, draws a line along its top, in Chromium and in WebKit (the till's iPhone and iPad) alike (#5465). Till: `wt-foot-button-bar`: 52 px buttons, the main one teal, side by side on the order screen, stacked on Pay, a lesser way as a link under the stack. `wt-full-screen-panel` keeps header and footer in view.
 - **Owner decision:** 16 Oct 2026 and 14 Nov 2026 (`docs/developers/design-system.md` Forms, the `[Cancel] [Delete] … [Save]` and sticky-row paragraphs); till foot, 26 Nov 2026, the till spec §14.2.
 
 ### Pop-ups, sheets and dialogs
@@ -643,9 +666,8 @@ spec" is `docs/superpowers/specs/2026-11-26-till-handheld-redesign-design.md`.
 
 ### Tables and their filters
 
-- **Use:** `wt-data-table` for every list and report: white rounded card, small grey headings, lines between rows, numbers right-aligned in even-width digits, a bold Total row under a dark line. Filters live in its Filters panel; each chosen one shows as a tag with ✕ and Clear all (open PR #5443). A date range: `wt-date-range-filter`, a chip naming the range that lists ready-made ranges and From / To. Till one-choice filters: `choiceChip`.
-- **Owner decision:** 2 Dec 2026, one-of-each spec, Round 12 (report table, filter tags) and Round 11 (date chip); 7 Dec 2026, "Land tags, then shared filters" (`~/waitron-campaign-shared/desk/done/20261207-0706-d-filter-tags.md`).
-- **UNDECIDED:** Whether other filters sit beside a date chip as chips (Round 11's "How it looks") or only in the Filters panel with tags (Round 12); Orders has both. Also whether a table shows its search, filters and column chooser from 9 rows (`showsTableTools`, approved for Devices and Card readers, used only by Card readers) or always, as every other table shows them.
+- **Use:** `wt-data-table` for every list and report: white rounded card, small grey headings, lines between rows, a bold Total row under a dark line. A column of numbers or money takes the table's `numeric: true` column option: heading and figures on the right, even-width digits (Products, Set menus and Menu Structure's Price; Orders' Total and Still owed; the Adjustment report, Invoices). Units' product count, Fiscal filing's Held count and the backup audit's amount do not yet. Filters live in its Filters panel; each chosen one shows as a tag with ✕ and Clear all (open PR #5443). A date filter is the one exception: `wt-date-range-filter`, its own chip at the front of the toolbar, naming the range and listing ready-made ranges and From / To; every other filter goes in the Filters panel, never beside it as a chip (`mockups/2026-12-02-report-tables/option-filters-A.png`). Search, filters and the column chooser show only once the table has 9 rows or more (`showsTableTools`), on every table. Till one-choice filters: `choiceChip`.
+- **Owner decision:** 2 Dec 2026, one-of-each spec, Round 12 (report table, filter tags) and Round 11 (date chip); 7 Dec 2026, "Land tags, then shared filters" (`~/waitron-campaign-shared/desk/done/20261207-0706-d-filter-tags.md`); Price columns, #5440's `Design rule change:` line (landed 7 Dec 2026, the owner's Round 12 choice); 7 Dec 2026, "A, date as its own chip (Recommended)", which replaces Round 11's chips beside the date (`~/waitron-campaign-shared/desk/done/20261207-1148-p-a1906-filters-beside-date.md`); 7 Dec 2026, "Yes, every table from 9 rows (Recommended)" (`~/waitron-campaign-shared/desk/done/20261207-1148-p-a1906-table-tools.md`).
 
 ### Tabs, pick-one bar and on/off pills
 
@@ -685,8 +707,8 @@ spec" is `docs/superpowers/specs/2026-11-26-till-handheld-redesign-design.md`.
 ### The till's ☰ menu and bottom bar
 
 - **Use:** the floor's bottom bar (`apps/till/src/widgets/floor-bar.ts`): zone dropdown, one button naming the other view, ☰. ☰ rises from the bar as a sheet joined to it, in the order You, the zone, Bills and cash, Your time, This phone, with `wt-menu-row` rows and no leading icons.
-- **Owner decision:** 26 Nov 2026, the till spec §9.1, §9.9, §9.10 and §14.
-- **UNDECIDED:** Whether the till's other ☰ menus (`menu`, `tillMenu`) take the floor ☰'s rows, order and no-icon look.
+- **Every other till ☰ menu** (`menu`, `tillMenu`) takes the floor ☰'s rows where they apply, its order and its no-icon look, from one shared builder; the builder does not exist yet (lane E's A1913).
+- **Owner decision:** 26 Nov 2026, the till spec §9.1, §9.9, §9.10 and §14; every ☰ alike, 7 Dec 2026, "Yes, like the floor's (Recommended)" (`~/waitron-campaign-shared/desk/done/20261207-1148-p-a1906-till-menus.md`).
 
 ### Top bar and title row
 
@@ -716,7 +738,7 @@ frames live outside the repository. Below, `mockups/` is `~/waitron-campaign-sha
 `till/` is `mockups/2026-11-26-till-handheld-redesign/`, `shots/` is the main checkout's
 `~/workspace/repos/waitron/.impeccable/shots/`, specs are in `docs/superpowers/specs/`, and desk
 files are the owner's answers in `~/waitron-campaign-shared/desk/`. "Set aside" names an older
-drawing that no longer counts. A screen with no entry has no current drawing.
+drawing that no longer counts. A screen with no entry: see the last part, "Screens with no approved drawing".
 
 ### Till
 
@@ -765,16 +787,27 @@ drawing that no longer counts. A screen with no entry has no current drawing.
 - **Counter after part of an order is paid:** `mockups/2026-12-04-counter-part-payment/png/` `B-*`,
   `s4a-*`. No spec. Approved 4 Dec (its `NOTES.md`).
 - **After payment (Find a bill, receipt, refund, change how paid):** `till/` `be`, `bf`, `bg`,
-  `bh`. `mockups/2026-12-02-overpaid-bills-simpler/` `6a-find-bill-*` adds only the Overpaid bills
-  group above `be`'s list ("The usual Newest first list follows"), and `6b-settle-*` its settle
-  view. Spec: till redesign §7.12–7.13; `2026-12-02-overpaid-bills-simpler-design.md` §12 item 6.
-  Approved 26 Nov; overpaid parts 2 Dec.
+  `bh`; overpaid bills' settle view `mockups/2026-12-02-overpaid-bills-simpler/6b-settle-*`. Find
+  a bill is one results list, `be`'s rows; there is no separate Overpaid section, and overpaid bills
+  are found with a filter. Spec: till redesign §7.12–7.13; `2026-12-02-overpaid-bills-simpler-design.md`
+  §12 item 6. Approved 26 Nov; settle view 2 Dec; one list, 7 Dec 2026, the owner's words: "it
+  should be one results table, that allows you to filter on overpaid bills should you so choose"
+  (`~/waitron-campaign-shared/desk/done/20261207-1148-p-a1906-find-bill-rows.md`). Set aside: `6a-find-bill-*`'s Overpaid group.
 - **Overpaid bills:** `mockups/2026-12-02-overpaid-bills-simpler/` `1-bill` to `5b-handed-over`.
   Spec: `2026-12-02-overpaid-bills-simpler-design.md` §12. Approved 2 Dec. Not `7-sales`, which the
   owner asked to change.
 - **Check your times, clocking in and out, My hours, approving hours, drawer, float:** `till/`
   `ca`, `cb`, `cc`, `cd`, `ce` (`cc` 2's single break is out of date). Spec: till redesign
   §7.14–7.15. Approved 27 Nov. Set aside: `shots/mock-check-times.png` (25 Nov).
+- **Floor jobs list (no frame for this rule):** with one zone chosen, the jobs for that zone: what
+  to collect from each station, then the other jobs (taking an order, clearing a table); with All
+  zones, the most urgent items by station across every zone, then the other jobs; with one station
+  chosen, what to collect from that station as one list ordered by lateness, not grouped by zone.
+  Owner, 6 Dec 16:19 (desk `done/20261206-1609-h-floor-all-zones-grouping.md`).
+- **Bills left from before an emergency switch:**
+  `mockups/2026-11-30-a1660-bills-after-switch/a1660-light.png`. Spec:
+  `2026-11-30-a1660-bills-after-emergency-switch-design.md` (its "not approved yet" is about the
+  build plan's size, not the drawing). Approved 30 Nov, C1–C6 by picker.
 - **Station (kitchen) screens and the pass:** reached through `till/aj`; notes on station screens
   and tickets `mockups/2026-11-29-station-notes/html/` frames 1–5. Spec: till redesign §9.9; plan
   `docs/superpowers/plans/2026-11-29-a1661-kitchen-notes-and-print-warning.md`. Approved 26 Nov;
@@ -890,14 +923,9 @@ failed and empty `mockups/2026-12-02-load-empty-error/` `option-L.png`, `option-
 `approved-list.png`, `approved-tiles-copy.png` (`2026-12-02-one-drag-look-design.md`). The till
 keeps its redesign's top bars, sheet heads, choice tiles, course pill and Find a bill chips.
 
-### UNDECIDED
+### Screens with no approved drawing
 
-- **Find a bill's rows:** `6a`'s Overpaid group draws its rows in a bordered, rounded card with no
-  time column, while `be`'s list below it runs edge to edge with the time first: one screen, two
-  row looks.
-- **Wide floor's grouping:** the owner's 6 Dec answer is still open.
-- **Bills left from before an emergency switch:**
-  `mockups/2026-11-30-a1660-bills-after-switch/a1660-light.png`; its spec
-  (`2026-11-30-a1660-bills-after-emergency-switch-design.md`) says its revision is not approved yet.
-- **No approved drawing found:** setup's master-key pages, Box status, the rota page, the staff
-  list, the kitchen and pass boards, the till's PIN screen.
+Setup's master-key pages, Box status, the rota page, the staff list, the kitchen and pass boards,
+the till's PIN screen, and any other screen with no entry above: the screen as built on `main` is
+its current design. A change to how it looks gets a drawing approved by the owner first. Owner,
+7 Dec 2026, "Yes, until a look change (Recommended)" (`~/waitron-campaign-shared/desk/done/20261207-1148-p-a1906-undrawn-screens.md`).
