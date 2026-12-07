@@ -5846,15 +5846,15 @@ describe("a sent dish's Discount… opens the Discount sheet", () => {
     },
   );
 
-  // The panel lists rows by id. Nine end the order before line-09 can rise above the keypad's
-  // sheet; twenty-four let it.
+  // The panel lists rows by id. Nine end the order with line-09, so the order needs the sheet's
+  // room at its end to lift it above the keypad's sheet; twenty-four do not.
   it.each([
-    { opened: "line-09", count: 9, scrollsFarEnough: false },
-    { opened: "line-09", count: 24, scrollsFarEnough: true },
-    { opened: "line-01", count: 9, scrollsFarEnough: true },
+    { opened: "line-09", count: 9 },
+    { opened: "line-09", count: 24 },
+    { opened: "line-01", count: 9 },
   ])(
-    "on a 390 × 844 phone, How much's keypad and button stay whole on the screen, the sheet scrolling nothing, with $opened of $count",
-    async ({ opened, count, scrollsFarEnough }) => {
+    "on a 390 × 844 phone, How much's keypad and button stay whole on the screen below the dish, the sheet scrolling nothing, with $opened of $count",
+    async ({ opened, count }) => {
       await page.viewport(390, 844);
       const ids = Array.from({ length: count }, (_, i) => `line-${String(i + 1).padStart(2, "0")}`);
       const amounts = { ...complaint, actions: ["comp", "discount_percent", "discount_amount"] };
@@ -5918,8 +5918,7 @@ describe("a sent dish's Discount… opens the Discount sheet", () => {
         expect(at.pad, seen).toBeLessThanOrEqual(at.rowsBottom);
         expect(at.rowsScroll, seen).toBeLessThanOrEqual(0);
         expect(at.dish.top, seen).toBeGreaterThanOrEqual(0);
-        if (scrollsFarEnough) expect(at.dish.bottom, seen).toBeLessThanOrEqual(at.sheetTop);
-        else expect(at.dish.bottom, seen).toBeGreaterThan(at.sheetTop);
+        expect(at.dish.bottom, seen).toBeLessThanOrEqual(at.sheetTop);
       };
       await expectWhole("keypad");
       inSheet(el, 'wt-price-input[name="amount"]')!.dispatchEvent(

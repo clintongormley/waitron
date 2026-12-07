@@ -1237,18 +1237,19 @@ describe("on a phone, keeping clear of the row it acts on", () => {
 
   const go = `<wt-answer-row data-sheet-keep label="Go"></wt-answer-row>`;
 
-  /** A 390 × 844 order that scrolls under a 60 px header, with a 100 px row at `rowTop` in it, and
-   * a step of `count` reasons, then `after`, opened on that row. */
+  /** A 390 × 844 order 2000 px long that scrolls under a 60 px header, scrolled `scrolled` px, with
+   * a 100 px row at `rowTop` in it, and a step of `count` reasons, then `after`, opened on that row.
+   * With `fits` the order is 844 px long; with `scrolls: false` it is that long and cannot scroll. */
   async function phoneStep(
     rowTop: number,
     count: number,
-    { clear = true, scrolls = true, after = "" } = {},
+    { clear = true, scrolls = true, fits = false, scrolled = 0, after = "" } = {},
   ) {
     await page.viewport(390, 844);
     const order = document.createElement("div");
-    order.style.cssText = `position: fixed; inset: 0; overflow: auto; scroll-padding-top: 60px`;
+    order.style.cssText = `position: fixed; inset: 0; overflow: ${scrolls ? "auto" : "hidden"}; scroll-padding-top: 60px`;
     const content = document.createElement("div");
-    content.style.cssText = `position: relative; height: ${scrolls ? 2000 : 844}px`;
+    content.style.cssText = `position: relative; height: ${scrolls && !fits ? 2000 : 844}px`;
     const row = document.createElement("div");
     row.style.cssText = `position: absolute; left: 0; right: 0; top: ${rowTop}px; height: 100px`;
     content.append(row);
@@ -1257,6 +1258,7 @@ describe("on a phone, keeping clear of the row it acts on", () => {
       `<wt-step-sheet heading="Why?" back-label="Hake">${reasons(count)}${after}</wt-step-sheet>`,
     )) as WtStepSheet;
     host.append(order);
+    order.scrollTop = scrolled;
     if (clear) step.clear = row;
     step.open = true;
     await step.updateComplete;
@@ -1270,6 +1272,7 @@ describe("on a phone, keeping clear of the row it acts on", () => {
   }
   const box = (element: Element) => element.getBoundingClientRect();
   const rows = (step: WtStepSheet) => step.shadowRoot!.querySelector<HTMLElement>(".rows")!;
+  const kept = (step: WtStepSheet) => step.querySelector("[data-sheet-keep]")!;
 
   afterEach(() => page.viewport(1280, 900));
 
@@ -1278,6 +1281,7 @@ describe("on a phone, keeping clear of the row it acts on", () => {
     const height = box(sheet(step)).height;
     expect(box(row).bottom).toBeCloseTo(box(sheet(step)).top - 8, 0);
     expect(order.scrollTop).toBeGreaterThan(0);
+    expect(order.style.paddingBlockEnd).toBe("");
     expect(Math.round(box(sheet(step)).bottom)).toBe(844);
     expect(sheet(step).style.maxHeight).toBe("");
     expect(height).toBeLessThan(844 - 60 - 100 - 8);
@@ -1289,6 +1293,65 @@ describe("on a phone, keeping clear of the row it acts on", () => {
     expect(box(sheet(step)).top).toBeCloseTo(176, 0);
     expect(Math.round(box(sheet(step)).bottom)).toBe(844);
     expect(rows(step).scrollHeight).toBeGreaterThan(rows(step).clientHeight);
+  });
+
+  // 1156 is as far as the 2000 px order scrolls in 844, which puts the row at 1900 at 744.
+  it("gives an order scrolled to its end room to scroll a low row 8 px above the sheet, every marked row whole", async () => {
+    const { step, row, order } = await phoneStep(1900, 5, { scrolled: 1156, after: go });
+    expect(box(row).bottom).toBeCloseTo(box(sheet(step)).top - 8, 0);
+    expect(order.scrollTop).toBeGreaterThan(1156);
+    expect(sheet(step).style.maxHeight).toBe("");
+    expect(rows(step).scrollHeight).toBeLessThanOrEqual(rows(step).clientHeight);
+    expect(Math.round(box(sheet(step)).bottom)).toBe(844);
+  });
+
+  it("gives an order shorter than the screen room to scroll a low row 8 px above the sheet", async () => {
+    const { step, row, order } = await phoneStep(700, 3, { fits: true });
+    expect(box(row).bottom).toBeCloseTo(box(sheet(step)).top - 8, 0);
+    expect(order.scrollTop).toBeGreaterThan(0);
+    expect(sheet(step).style.maxHeight).toBe("");
+  });
+
+  it("gives the room back when it closes, and when it is taken off the page", async () => {
+    const closed = await phoneStep(1900, 3, { scrolled: 1156 });
+    expect(closed.order.scrollHeight).toBeGreaterThan(2000);
+    closed.step.open = false;
+    await closed.step.updateComplete;
+    expect(closed.order.style.paddingBlockEnd).toBe("");
+    expect(closed.order.scrollHeight).toBe(2000);
+    expect(closed.order.scrollTop).toBe(1156);
+    cleanup();
+    const removed = await phoneStep(1900, 3, { scrolled: 1156 });
+    expect(removed.order.scrollHeight).toBeGreaterThan(2000);
+    removed.step.remove();
+    expect(removed.order.style.paddingBlockEnd).toBe("");
+    expect(removed.order.scrollHeight).toBe(2000);
+  });
+
+  it("gives the room back when it no longer keeps clear of a row", async () => {
+    const { step, order } = await phoneStep(1900, 3, { scrolled: 1156 });
+    expect(order.scrollHeight).toBeGreaterThan(2000);
+    step.clear = null;
+    await step.updateComplete;
+    expect(order.scrollHeight).toBe(2000);
+  });
+
+  it("gives the room back when it becomes a menu's panel on a wider window", async () => {
+    const { step, row, order } = await phoneStep(1900, 3, { scrolled: 1156 });
+    expect(order.scrollHeight).toBeGreaterThan(2000);
+    step.anchor = row;
+    await page.viewport(1280, 900);
+    await expect.poll(() => step.hasAttribute("data-sheet-panel")).toBe(true);
+    expect(order.scrollHeight).toBe(2000);
+  });
+
+  it("gives an order at its end more room as rows arrive, keeping a low row 8 px above the sheet", async () => {
+    const { step, row } = await phoneStep(1900, 1, { scrolled: 1156 });
+    expect(box(row).bottom).toBeCloseTo(box(sheet(step)).top - 8, 0);
+    step.insertAdjacentHTML("beforeend", reasons(4) + go);
+    await expect.poll(() => box(kept(step)).bottom <= box(rows(step)).bottom).toBe(true);
+    await expect.poll(() => box(row).bottom).toBeCloseTo(box(sheet(step)).top - 8, 0);
+    expect(sheet(step).style.maxHeight).toBe("");
   });
 
   it("leaves a row already clear of the sheet where it is", async () => {
@@ -1337,8 +1400,6 @@ describe("on a phone, keeping clear of the row it acts on", () => {
     expect(sheet(step).style.maxHeight).toBe(cap);
     expect(rows(step).scrollTop).toBe(scrolled);
   });
-
-  const kept = (step: WtStepSheet) => step.querySelector("[data-sheet-keep]")!;
 
   it("keeps every row up to one marked data-sheet-keep whole, covering a row its order cannot scroll", async () => {
     const { step, row } = await phoneStep(700, 5, { scrolls: false, after: go });

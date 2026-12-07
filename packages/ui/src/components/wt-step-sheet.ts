@@ -293,10 +293,11 @@ export class WtStepSheet extends LitElement {
   @property({ attribute: false }) floor: Element | null = null;
   /** An element such as the row the step acts on, which the wide panel keeps clear of while it is
    * drawn, as {@link placeMenuPanel} describes. A bottom sheet it shows itself (not one drawn for
-   * `wt-row-actions`, nor a `modal` one) keeps clear of it as far as its scroller allows; past
-   * that it covers the element rather than scroll away its head and first two rows, or any row up
-   * to the last one marked `data-sheet-keep`. The panel is placed again when it changes size or
-   * is replaced, not when it only moves. */
+   * `wt-row-actions`, nor a `modal` one) keeps clear of it as far as its scroller allows, giving
+   * the scroller room at its end while it is shown; past that it covers the element rather than
+   * scroll away its head and first two rows, or any row up to the last one marked
+   * `data-sheet-keep`. The panel is placed again when it changes size or is replaced, not when it
+   * only moves. */
   @property({ attribute: false }) clear: Element | null = null;
 
   @query("[popover]") private layer!: HTMLElement;
@@ -328,6 +329,8 @@ export class WtStepSheet extends LitElement {
     }),
   );
   #watchedRows = new Set<Element>();
+  // The room given at the end of the scroller `clear` is in, and its own padding to put back.
+  #room?: { scroller: HTMLElement; padding: string; base: number; added: number };
   // A step replaces its rows while `open` stays true; the removed row took focus with it.
   readonly #rowsWatch = new MutationObserver(() => {
     if (this.#isShown() && !this.#holdsFocus()) this.#focusStart(true);
@@ -349,6 +352,7 @@ export class WtStepSheet extends LitElement {
     this.#stopWatching();
     window.removeEventListener("resize", this.#place);
     this.#forgetPlace();
+    this.#giveRoomBack();
   }
 
   /** A later step on the same control does not continue from where this one ended. */
@@ -523,6 +527,7 @@ export class WtStepSheet extends LitElement {
       this.rows.scrollTop = scrollTop;
       return;
     }
+    this.#giveRoomBack();
     const from = this.#panelPlace ?? this.#carried;
     this.#panelPlace = placeMenuPanel(
       this.#openLayer,
@@ -543,12 +548,16 @@ export class WtStepSheet extends LitElement {
     this.#rememberedOn = anchor;
   };
 
-  /** A bottom sheet with a drawn `clear` element scrolls it to sit a gap above the sheet, as far as
-   * its scroller allows and never past the scroller's top, then ends the sheet's top a gap below it
-   * where the sheet would still cover it, its rows scrolling inside. */
+  /** A bottom sheet with a drawn `clear` element scrolls it to sit a gap above the sheet, padding
+   * the end of its scroller where that cannot scroll so far, and never past the scroller's top,
+   * then ends the sheet's top a gap below it where the sheet would still cover it, its rows
+   * scrolling inside. */
   #keepClearAbove(): void {
     const clear = this.clear && drawnBox(this.clear);
-    if (!clear) return;
+    if (!clear) {
+      this.#giveRoomBack();
+      return;
+    }
     const layer = getComputedStyle(this.layer);
     const gap = parseFloat(layer.getPropertyValue("--wt-space-2"));
     // Read from layout, not the sheet's box, which its entry animation still moves.
@@ -562,7 +571,10 @@ export class WtStepSheet extends LitElement {
       (scroller ? Math.max(0, scroller.getBoundingClientRect().top) : 0) +
       (parseFloat(getComputedStyle(scroller ?? document.documentElement).scrollPaddingTop) || 0);
     const by = Math.min(over, clear.top - viewTop - gap);
-    if (by > 0) (scroller ?? document.scrollingElement)?.scrollBy({ top: by, behavior: "instant" });
+    if (by > 0) {
+      if (scroller) this.#makeRoom(scroller, by);
+      (scroller ?? document.scrollingElement)?.scrollBy({ top: by, behavior: "instant" });
+    }
     const bottom = this.clear!.getBoundingClientRect().bottom + gap;
     // It keeps at least its head and first two rows, or every row up to the last one marked
     // `data-sheet-keep`, though it then covers part of the row.
@@ -580,6 +592,32 @@ export class WtStepSheet extends LitElement {
       this.sheet.offsetHeight - this.rows.clientHeight + shown,
     );
     if (room < this.sheet.offsetHeight) this.sheet.style.maxHeight = `${room}px`;
+  }
+
+  /** Pads the end of `scroller`, which can then scroll at least `by` further; the room only grows
+   * while the sheet is shown. */
+  #makeRoom(scroller: HTMLElement, by: number): void {
+    const short = Math.ceil(
+      by - (scroller.scrollHeight - scroller.clientHeight - scroller.scrollTop),
+    );
+    if (short <= 0) return;
+    if (this.#room?.scroller !== scroller) {
+      this.#giveRoomBack();
+      this.#room = {
+        scroller,
+        padding: scroller.style.paddingBlockEnd,
+        base: parseFloat(getComputedStyle(scroller).paddingBlockEnd),
+        added: 0,
+      };
+    }
+    this.#room.added += short;
+    scroller.style.paddingBlockEnd = `${this.#room.base + this.#room.added}px`;
+  }
+
+  #giveRoomBack(): void {
+    if (!this.#room) return;
+    this.#room.scroller.style.paddingBlockEnd = this.#room.padding;
+    this.#room = undefined;
   }
 
   #floorTop(): number | undefined {
@@ -630,6 +668,7 @@ export class WtStepSheet extends LitElement {
     window.removeEventListener("resize", this.#place);
     this.#stopWatching();
     this.#forgetPlace();
+    this.#giveRoomBack();
     const focusInside = this.#holdsFocus();
     if (this.layer?.matches(":popover-open")) this.layer.hidePopover();
     if (focusInside && this.#opener?.isConnected) this.#opener.focus();
@@ -785,16 +824,19 @@ export class WtStepSheet extends LitElement {
   }
 }
 
-/** The nearest element `element` scrolls inside, across shadow roots; null for the page itself. */
+/** The nearest element `element` scrolls inside, across shadow roots, else the nearest set to
+ * scroll whose content fits it; null for the page itself. */
 function scrollerOf(element: Element): HTMLElement | null {
   const up = (at: Element): Element | null =>
     at.assignedSlot ?? at.parentElement ?? (at.parentNode as ShadowRoot | null)?.host ?? null;
+  let short: HTMLElement | null = null;
   for (let at = up(element); at !== null; at = up(at)) {
-    if (at === document.documentElement || at === document.body) return null;
-    if (/(auto|scroll)/.test(getComputedStyle(at).overflowY) && at.scrollHeight > at.clientHeight)
-      return at as HTMLElement;
+    if (at === document.documentElement || at === document.body) break;
+    if (!/(auto|scroll)/.test(getComputedStyle(at).overflowY)) continue;
+    if (at.scrollHeight > at.clientHeight) return at as HTMLElement;
+    short ??= at as HTMLElement;
   }
-  return null;
+  return short;
 }
 
 function slottedElements(rows: HTMLElement): Element[] {
