@@ -1,0 +1,55 @@
+import { randomUUID } from "node:crypto";
+import { eq, sql } from "drizzle-orm";
+import { saleReissues, sales } from "@waitron/db";
+import { readOrderRevision } from "../working-order-context.js";
+import { inTx, seatedWith, send } from "./bill-venue.js";
+import { RECIPIENT, type DeferredCloseKit } from "./deferred-close-fixture.js";
+import { correctCustomer } from "./customer-fix.js";
+import { adminTillCookie } from "./full-invoice-give-back.js";
+import { setOrderInvoiceChoice } from "./order-writer-fixture.js";
+
+export const LIGHTHOUSE = {
+  taxId: "A58818501",
+  legalName: "Lighthouse Supplies SA",
+  address: "9 Quay Street, 08001 Barcelona, Barcelona",
+  countryCode: "ES",
+};
+
+/** A €12.00 full invoice to `RECIPIENT`, closed as a deferred payment, then moved by Change
+ * customer to `LIGHTHOUSE`: a credit naming `RECIPIENT` and a new invoice naming `LIGHTHOUSE`.
+ * With `correctedFirst`, the customer's details are corrected before the move; `correctionId` is
+ * that correction's sale. */
+export async function movedDeferredInvoice(t: DeferredCloseKit, correctedFirst = false) {
+  const party = await seatedWith(t.venue, "House salad");
+  await setOrderInvoiceChoice(t.venue.db, t.venue.backend, t.venue.cfg, party.tabId, {
+    revision: await inTx(t.venue, (tx) => readOrderRevision(tx, party.tabId)),
+    invoiceType: "F1",
+    recipient: RECIPIENT,
+  });
+  await t.close(await t.requestFor(party.tabId, "12.00", party.partyId));
+  const [sale] = await inTx(t.venue, (tx) =>
+    tx.select({ id: sales.id }).from(sales).where(eq(sales.workingOrderId, party.tabId)),
+  );
+  const correctionId = correctedFirst
+    ? await correctCustomer(
+        t.venue,
+        sale!.id,
+        { taxId: RECIPIENT.taxId, legalName: "Harbour Foods SL", countryCode: "ES" },
+        RECIPIENT.address,
+      )
+    : null;
+  const cookie = await inTx(t.venue, (tx) => adminTillCookie(tx, t.venue));
+  const moved = await send(
+    t.venue.app,
+    cookie,
+    "POST",
+    `/api/transactions/${sale!.id}/customer-change`,
+    { submissionId: randomUUID(), recipient: LIGHTHOUSE },
+  );
+  if (moved.status !== 200) throw new Error(`move refused: ${JSON.stringify(moved.json)}`);
+  const [link] = t.venue.db.all<{ creditSaleId: string; invoiceSaleId: string }>(
+    sql`select credit_sale_id as creditSaleId, invoice_sale_id as invoiceSaleId
+      from ${saleReissues} where original_sale_id = ${sale!.id}`,
+  );
+  return { billId: party.tabId, originalSaleId: sale!.id, correctionId, ...link! };
+}

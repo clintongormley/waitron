@@ -10,6 +10,7 @@ import { cashPayment, inTx } from "./testing/bill-venue.js";
 import { deferredCloseVenue, type DeferredCloseKit } from "./testing/deferred-close-fixture.js";
 import { insertCorrective } from "./testing/replacement-fixture.js";
 import { reissue } from "./testing/reissued-receipt.js";
+import { movedDeferredInvoice } from "./testing/moved-deferred-invoice.js";
 import { FULL_INVOICE_FIXTURE } from "./testing/full-invoice-fixture.js";
 import { printedLines } from "./testing/decode-ticket.js";
 import { deferredTenderQuery, readDeferredPayment } from "./receipt-deferred-payment.js";
@@ -165,6 +166,20 @@ describe("readDeferredPayment", () => {
     }
   });
 
+  it("still answers a receipt made a full invoice, whose own paper keeps quoting its own number", async () => {
+    const receipt = brandSaleId((await deferredSale()).id);
+    await reissue(t.venue, receipt);
+    expect(await inTx(t.venue, (tx) => readDeferredPayment(tx, receipt))).toBeDefined();
+  });
+
+  it("answers neither a moved full invoice, nor its earlier correction of details, nor its credit, and answers its new invoice", async () => {
+    const moved = await movedDeferredInvoice(t, true);
+    for (const id of [moved.originalSaleId, moved.correctionId!, moved.creditSaleId]) {
+      expect(await inTx(t.venue, (tx) => readDeferredPayment(tx, id))).toBeUndefined();
+    }
+    expect(await inTx(t.venue, (tx) => readDeferredPayment(tx, moved.invoiceSaleId))).toBeDefined();
+  });
+
   it("finds tenders through their sale's index, never by reading the whole table", async () => {
     // A box gathers no planner statistics, so the plan is what this engine picks without them.
     const plan = await inTx(t.venue, async (tx) =>
@@ -177,6 +192,10 @@ describe("readDeferredPayment", () => {
       expect.stringMatching(/^SEARCH x USING (COVERING )?INDEX sale_reissues_invoice_key/u),
     );
     expect(steps.filter((step) => /^SCAN x\b/u.test(step))).toEqual([]);
+    expect(steps).toContainEqual(
+      expect.stringMatching(/^SEARCH m USING (COVERING )?INDEX sale_reissues_original_key/u),
+    );
+    expect(steps.filter((step) => /^SCAN m\b/u.test(step))).toEqual([]);
   });
 
   it("answers no account once the setting is cleared", async () => {
@@ -289,6 +308,39 @@ describe("deferred-payment instructions on the documents", () => {
     expect(credit).not.toContain(labels.iban);
     expect(credit).not.toContain(labels.paid);
     expect(credit).not.toContain(labels.owed);
+  });
+
+  it("asks for the transfer only on a moved full invoice's new invoice, never on the cancelled original or its credit", async () => {
+    await setAccount(IBAN, BANK);
+    const moved = await movedDeferredInvoice(t);
+    const invoice = flat(await receiptLines(moved.invoiceSaleId, "80mm"));
+    expect(invoice).toContain(instruction(await numberOf(moved.invoiceSaleId)));
+    expect(invoice).toContain(`${labels.iban}: ${grouped}`);
+
+    const transfer = labels.transferInstruction.split("{number}")[0]!.trim();
+    const original = await receiptLines(moved.originalSaleId, "80mm");
+    const credit = await receiptLines(moved.creditSaleId, "80mm");
+    for (const lines of [original, credit]) {
+      expect(flat(lines)).not.toContain(labels.paymentMethodHeading);
+      expect(flat(lines)).not.toContain(transfer);
+      expect(flat(lines)).not.toContain(labels.iban);
+    }
+    const page = await inTx(t.venue, (tx) =>
+      readReceiptEmailDocument(t.venue.backend, tx, t.venue.cfg, moved.originalSaleId),
+    );
+    expect(page.deferredPayment).toBeUndefined();
+    const preview = await inTx(t.venue, async (tx) =>
+      tillReceiptPreview(
+        tx,
+        moved.originalSaleId,
+        await readTransactionReceipt(t.venue.backend, tx, t.venue.cfg, moved.originalSaleId),
+        false,
+      ),
+    );
+    const texts = (preview.receiptPreview ?? []).flatMap((element) =>
+      element.kind === "text" ? [element.text] : [],
+    );
+    expect(flat(texts)).not.toContain(transfer);
   });
 
   it("shows the same lines in the till's on-screen receipt", async () => {
