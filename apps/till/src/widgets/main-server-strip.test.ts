@@ -295,3 +295,65 @@ it("as a panel gives each of its buttons a hover cue that keeps the label's colo
     expect([hovered.backgroundColor, hovered.color]).toEqual(before.slice(1));
   }
 });
+
+it("draws Can't reach the box as the danger panel, its lines and buttons under the title", async () => {
+  const { el } = await mountWidget<TillMainServerStrip>("till-main-server-strip", {
+    noBoxAnswering: true,
+    showTryNow: true,
+    showCloud: true,
+    silentSince: Date.now() - 22_000,
+  });
+  const strip = el.shadowRoot!.querySelector<HTMLElement>("[data-main-server-strip]")!;
+  const look = getComputedStyle(strip);
+  expect(look.backgroundColor).toBe(tokenColour(el.shadowRoot!, "--wt-color-notice-danger-tint"));
+  expect(look.color).toBe(tokenColour(el.shadowRoot!, "--wt-color-text"));
+  expect(look.boxShadow).not.toBe("none");
+  expect(look.borderTopLeftRadius).toBe("10px");
+  expect(strip.getAttribute("role")).toBe("alert");
+
+  const icon = strip.querySelector<SVGElement>(":scope > svg[data-danger-icon]")!;
+  expect(icon.querySelector("path")!.getAttribute("d")).toContain("M3 3l18 18");
+  expect(getComputedStyle(icon).color).toBe(tokenColour(el.shadowRoot!, "--wt-color-danger"));
+  expect(icon.getBoundingClientRect().width).toBe(22);
+
+  const heading = strip.querySelector<HTMLElement>("#outage-heading")!;
+  expect(heading.textContent!.trim()).toBe("Can't reach the box.");
+  expect(heading.parentElement).toBe(strip);
+  expect(getComputedStyle(heading).fontSize).toBe("15px");
+  expect(getComputedStyle(heading).fontWeight).toBe("600");
+  const title = heading.getBoundingClientRect();
+  expect(icon.getBoundingClientRect().right).toBeLessThan(title.left);
+
+  const lastContact = strip.querySelector<HTMLElement>("[data-last-contact]")!;
+  expect(getComputedStyle(lastContact).fontWeight).toBe("400");
+  const buttons = [...strip.querySelectorAll<HTMLElement & LitElement>("wt-button")];
+  expect(buttons.map((host) => host.textContent!.trim())).toEqual([
+    t("server.try_again"),
+    t("cloud_emergency.start"),
+  ]);
+  await Promise.all(buttons.map((host) => host.updateComplete));
+  let above = title.bottom;
+  for (const line of [lastContact, ...buttons, strip.querySelector("[data-carries-on]")!]) {
+    const box = line.getBoundingClientRect();
+    expect(box.top).toBeGreaterThanOrEqual(above);
+    expect(box.left).toBeCloseTo(title.left, 0);
+    above = box.bottom;
+  }
+});
+
+it.each([
+  ["the main box is silent and the spare answers", { spareAnswering: true, showSwitch: true }],
+  [
+    "the main box still answered a switch",
+    { spareAnswering: true, showSwitch: true, refused: true },
+  ],
+  ["the main box answered the Cloud check", { showCloud: true, cloudRefused: true }],
+  ["no box answers on the full-screen form", { noBoxAnswering: true, panel: true }],
+] as const)("keeps the red strip with no icon while %s", async (_case, props) => {
+  const { el } = await mountWidget<TillMainServerStrip>("till-main-server-strip", props);
+  const strip = el.shadowRoot!.querySelector<HTMLElement>("[data-main-server-strip]")!;
+  expect(getComputedStyle(strip).backgroundColor).toBe(
+    tokenColour(el.shadowRoot!, "--wt-color-danger"),
+  );
+  expect(strip.querySelector("[data-danger-icon]")).toBeNull();
+});
