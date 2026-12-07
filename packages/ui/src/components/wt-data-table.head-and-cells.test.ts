@@ -1010,6 +1010,8 @@ test("in a tree row that opens something, a click on a cell opens it unless the 
   const cells = el.shadowRoot!.querySelectorAll('tr[data-row-key="eggs"] td');
   const hit = (cell: Element) => el.shadowRoot!.elementFromPoint(box(cell).x + 2, box(cell).y + 2);
   expect(hit(cells[2]!)).toBe(cells[2]);
+  (cells[2] as HTMLElement).click();
+  expect(opened).not.toHaveBeenCalled();
   const activator = hit(cells[1]!) as HTMLButtonElement;
   expect(activator.matches(".row-activate")).toBe(true);
   activator.click();
@@ -1413,4 +1415,51 @@ test("tree child links open after slight movement in the row and its pinned spac
   expect(root.activeElement).toBe(anchor);
   await userEvent.click(branch);
   expect(root.querySelector('tr[data-row-key="eggs"]')).toBeNull();
+});
+
+test("totals show under a flat list and a tree report, never under a plain tree or one repeating its headings", async () => {
+  const totalsRows = [{ label: "Total", cells: { status: "3" } }];
+  const columns = [nameColumn, statusColumn];
+  const tree = { rowParent: (row: Row) => row.parent };
+  const flat = await table({ columns, totalsRows });
+  expect(flat.shadowRoot!.querySelector("tfoot th")?.textContent?.trim()).toBe("Total");
+  const report = await table({ columns, totalsRows, report: true, ...tree });
+  expect(report.shadowRoot!.querySelector("tfoot th")?.textContent?.trim()).toBe("Total");
+  const plainTree = await table({ columns, totalsRows, ...tree });
+  expect(plainTree.shadowRoot!.querySelectorAll("tbody tr")).toHaveLength(3);
+  expect(plainTree.shadowRoot!.querySelector("tfoot")).toBeNull();
+  const repeating = await table({
+    columns,
+    totalsRows,
+    report: true,
+    rowRepeatsHeadings: () => true,
+    ...tree,
+  });
+  expect(repeating.shadowRoot!.querySelector("tbody tr")).not.toBeNull();
+  expect(repeating.shadowRoot!.querySelector("tfoot")).toBeNull();
+});
+
+test("a totals list whose search matches nothing says so instead of drawing the totals alone", async () => {
+  const el = await table({
+    columns: [nameColumn, statusColumn],
+    totalsRows: [{ label: "Total", cells: { status: "3" } }],
+    noMatchesMessage: "Nothing matches",
+    searchTerm: "zzz",
+  });
+  const root = el.shadowRoot!;
+  expect(root.querySelector("table")).toBeNull();
+  expect(root.textContent).toContain("Nothing matches");
+});
+
+test("a searchable list that is loading or failed shows its message without a search box", async () => {
+  const loading = await table({ searchable: true, loading: true, loadingMessage: "Loading menu" });
+  expect(loading.shadowRoot!.textContent).toContain("Loading menu");
+  expect(loading.shadowRoot!.querySelector(".table-search")).toBeNull();
+  const failed = await table({ searchable: true, errorMessage: "Could not load the menu" });
+  expect(failed.shadowRoot!.querySelector('[role="alert"]')?.textContent).toContain(
+    "Could not load the menu",
+  );
+  expect(failed.shadowRoot!.querySelector(".table-search")).toBeNull();
+  const ready = await table({ searchable: true });
+  expect(ready.shadowRoot!.querySelector(".table-search")).not.toBeNull();
 });

@@ -394,3 +394,69 @@ test("Clear all reports the cleared filters across shadow boundaries", async () 
   el.shadowRoot!.querySelector<HTMLButtonElement>(".filters-clear-all")!.click();
   expect(seen).toEqual([{ filters: { status: "" } }]);
 });
+
+const candidateRows: TreeRow[] = [
+  { id: "root", parent: null, name: "Coffee" },
+  { id: "served", parent: "root", name: "Espresso" },
+  { id: "retired", parent: null, name: "Coffee retired" },
+];
+
+test("a search alone in an opted-in tree gives its cells no filter matches, and asks for candidates saying no filter is chosen", async () => {
+  const asked = vi.fn((rows: readonly TreeRow[]) => rows.filter((row) => row.id !== "retired"));
+  const el = await treeTable({
+    rows: candidateRows,
+    columns: [
+      {
+        ...treeColumns[0]!,
+        cell: (row, { filterMatches }) => `${row.name} ${filterMatches?.length ?? "all"}`,
+      },
+    ],
+    filterCandidates: asked,
+  });
+  expect(el.shownKeys()).toEqual(["root", "served", "retired"]);
+  expect(asked).not.toHaveBeenCalled();
+  el.searchTerm = "coffee";
+  await el.updateComplete;
+  expect(el.shownKeys()).toEqual(["root"]);
+  expect(asked).toHaveBeenLastCalledWith(candidateRows, false);
+  expect(el.shadowRoot!.querySelector('tr[data-row-key="root"] td')!.textContent).toContain(
+    "Coffee all",
+  );
+});
+
+test("a filter alone in an opted-in tree shows only the rows its candidates keep, such as folders that hold a matching row", async () => {
+  const productStatus: Record<string, string> = { espresso: "active", iced: "off" };
+  const isFolder = (row: TreeRow) => !(row.id in productStatus);
+  const el = await treeTable({
+    rows: [
+      { id: "hot", parent: null, name: "Hot drinks" },
+      { id: "espresso", parent: "hot", name: "Espresso" },
+      { id: "cold", parent: null, name: "Cold drinks" },
+      { id: "iced", parent: "cold", name: "Iced tea" },
+      { id: "empty", parent: null, name: "Empty folder" },
+    ],
+    columns: [
+      {
+        ...treeColumns[0]!,
+        filter: {
+          label: "Status",
+          allLabel: "Any status",
+          value: (row) => (isFolder(row) ? ["active", "off"] : productStatus[row.id]!),
+          options: [
+            { value: "active", label: "Active" },
+            { value: "off", label: "Inactive" },
+          ],
+        },
+      },
+    ],
+    filterCandidates: (rows, hasFilters) => {
+      if (!hasFilters) return rows;
+      const holding = new Set(rows.filter((row) => !isFolder(row)).map((row) => row.parent));
+      return rows.filter((row) => !isFolder(row) || holding.has(row.id));
+    },
+  });
+  expect(el.shownKeys()).toEqual(["hot", "espresso", "cold", "iced", "empty"]);
+  el.chooseFilter("name", ["active"]);
+  await el.updateComplete;
+  expect(el.shownKeys()).toEqual(["hot", "espresso"]);
+});

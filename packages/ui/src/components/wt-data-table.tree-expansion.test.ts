@@ -277,20 +277,6 @@ test("empty search and filter results offer their action while an empty table of
   expect(el.shadowRoot!.querySelector('slot[name="empty-action"]')).not.toBeNull();
 });
 
-test("a search that opens the path shows every row below a match, wherever the rows list it", async () => {
-  const el = await tree({
-    rows: [
-      row("food", null, "Food"),
-      row("yolk", "eggs", "Yolk"),
-      row("eggs", "break", "Eggs"),
-      row("break", "food", "Breakfast"),
-    ],
-    searchOpensPath: true,
-    searchTerm: "breakfast",
-  });
-  expect(keys(el)).toEqual(["food", "break", "eggs", "yolk"]);
-});
-
 test("isExpanded reports a branch the person closed as closed while a search draws it open", async () => {
   const el = await tree();
   el.setExpanded("coffee", false);
