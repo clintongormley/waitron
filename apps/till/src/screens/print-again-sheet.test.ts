@@ -2,6 +2,8 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import { LitElement, nothing } from "lit";
 import { baseStyles } from "@waitron/ui";
+import { installedContentLanguagePresentation } from "@waitron/country-packs";
+import { languageDisplayName } from "@waitron/shared";
 import type { WtCombobox, WtRowActions } from "@waitron/ui";
 import { chooseOption } from "@waitron/ui/src/test-helpers.js";
 import { cleanupWidgets, mountWidget } from "../widgets/test-helpers.js";
@@ -91,23 +93,51 @@ it("lists no receipt printer when no receipt can print, and a full invoice's own
   ]);
 });
 
-it("opens on the device's printer and today's language, marking the guest's", async () => {
+it("opens on the device's printer and the receipt's language, naming each language alone", async () => {
   const { root, box, button } = await opened({
     printers: printAgainPrinters(roleOf("receipt", terrace, [terrace, bar]), true, []),
     languages: ["es-ES", "en-GB"],
     defaultLanguage: "en-GB",
-    guestLanguage: "en-GB",
   });
   expect(root.querySelector("[data-print-again-title]")!.textContent!.trim()).toBe("Print again");
   expect(box("printerId")!.value).toBe("terrace");
   expect(box("printerId")!.options.map((option) => option.label)).toEqual(["Terrace", "Bar"]);
   expect(box("language")!.value).toBe("en-GB");
-  expect(box("language")!.options.map((option) => option.label)).toEqual([
-    "Spanish",
-    "English · the guest's",
-  ]);
+  expect(box("language")!.options.map((option) => option.label)).toEqual(["Spanish", "English"]);
   expect(button().textContent!.trim()).toBe("Print on Terrace");
 });
+
+it.each(["en-GB", "es-ES"])(
+  "opens a found receipt's copy in the guest's language, naming every language alone (till in %s)",
+  async (tillLocale) => {
+    setLocale(tillLocale);
+    const view = foundPrintAgainView(
+      {
+        invoicePrintersEnabled: true,
+        canPrintReceipt: true,
+        receiptCopiesOnly: false,
+        result: { invoiceType: "F2", locale: "en-GB" },
+        receiptEquipment: roleOf("receipt", terrace, [terrace]),
+        copyLanguages: ["es-ES", "en-GB"],
+        invoiceLocale: "es-ES",
+        deliveryBusy: false,
+        originalReceiptBusy: false,
+        invoicePrinterLoading: false,
+        invoicePrinterReadFailed: false,
+      },
+      "duplicate",
+      () => {},
+    );
+    const { box } = await opened(view);
+    expect(box("language")!.value).toBe("en-GB");
+    const name = (code: string) =>
+      languageDisplayName(code, tillLocale, true, installedContentLanguagePresentation());
+    expect(box("language")!.options.map((option) => option.label)).toEqual([
+      name("es-ES"),
+      name("en-GB"),
+    ]);
+  },
+);
 
 it("shows no Language when only one language is offered", async () => {
   const { box } = await opened({

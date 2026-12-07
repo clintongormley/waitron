@@ -117,7 +117,6 @@ export function foundPrintAgainView(
     printers,
     languages: designation === "duplicate" ? ticket.copyLanguages : [],
     defaultLanguage: ticket.result.locale ?? ticket.invoiceLocale,
-    guestLanguage: ticket.result.locale,
     busy:
       ticket.deliveryBusy ||
       ticket.originalReceiptBusy ||
@@ -150,7 +149,6 @@ export interface PrintAgainView {
   /** The languages a copy may print in; Language shows only with more than one. */
   languages: string[];
   defaultLanguage: string;
-  guestLanguage?: string;
   /** Why the sheet offers no receipt printer, or that the receipt printers could not be read. */
   note: TemplateResult | typeof nothing;
   busy: boolean;
@@ -325,14 +323,13 @@ export class PrintAgainSheet {
     }
   }
 
-  #languageLabel(language: string, guest: string | undefined): string {
-    const name = languageDisplayName(
+  #languageLabel(language: string): string {
+    return languageDisplayName(
       language,
       currentLocale(),
       true,
       installedContentLanguagePresentation(),
     );
-    return language === guest ? fill(t("receipt_screen.guest_language"), { language: name }) : name;
   }
 
   render(view: PrintAgainView) {
@@ -401,7 +398,7 @@ export class PrintAgainSheet {
                 .value=${live(this.#language)}
                 .options=${view.languages.map((language) => ({
                   value: language,
-                  label: this.#languageLabel(language, view.guestLanguage),
+                  label: this.#languageLabel(language),
                 }))}
                 @wt-change=${(event: CustomEvent<{ value: string }>) => {
                   event.stopPropagation();
