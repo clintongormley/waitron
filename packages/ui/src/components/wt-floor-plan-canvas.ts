@@ -688,8 +688,6 @@ export class WtFloorPlanCanvas extends LitElement {
       paddingTop: px(this.#origin.y),
       zoom: String(this.zoom),
       "--wt-plan-control-scale": String(Math.max(1, 1 / this.zoom)),
-      minWidth: `${100 / this.zoom}%`,
-      minHeight: `${100 / this.zoom}%`,
     });
     return html`
       <div

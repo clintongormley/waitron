@@ -438,7 +438,22 @@ it("an empty zoomed-out grid still fills the viewport without scrollbars", async
   el.tables = [];
   await el.updateComplete;
   part(el, "viewport").dispatchEvent(
-    new WheelEvent("wheel", { bubbles: true, ctrlKey: true, deltaY: 100 }),
+    new WheelEvent("wheel", { bubbles: true, composed: true, ctrlKey: true, deltaY: 100 }),
+  );
+  await settled(el);
+  const viewport = part(el, "viewport");
+  expect(part(el, "grid").getBoundingClientRect().width).toBe(600);
+  expect(part(el, "grid").getBoundingClientRect().height).toBe(360);
+  expect(viewport.scrollWidth).toBe(viewport.clientWidth);
+  expect(viewport.scrollHeight).toBe(viewport.clientHeight);
+});
+
+it("an empty zoomed-in grid still fills the viewport without scrollbars", async () => {
+  const el = await canvas();
+  el.tables = [];
+  await el.updateComplete;
+  part(el, "viewport").dispatchEvent(
+    new WheelEvent("wheel", { bubbles: true, composed: true, ctrlKey: true, deltaY: -60 }),
   );
   await settled(el);
   const viewport = part(el, "viewport");
