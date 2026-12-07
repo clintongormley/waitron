@@ -694,6 +694,8 @@ export class ItemCancellation {
           : this.host.reloadCounterOrder(open.billId, open.session),
     });
     if (checking) return void (await checking);
+    if (open.counter !== undefined && code === "tab.line_not_found")
+      return void (await this.#reopenCounter(open, { code: "tab.cancel_context_changed" }));
     if (
       code === "tab.cancel_context_changed" ||
       (code === "tab.free_item_with_dish" && reason === "not_listed")

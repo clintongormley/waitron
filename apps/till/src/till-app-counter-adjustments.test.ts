@@ -2879,6 +2879,22 @@ describe("till-app: comping a stored counter order", () => {
       ).not.toBeNull();
     });
 
+    it("reads the order again and closes, saying the dish changed, when the box no longer finds the dish", async () => {
+      const gone = heldOrder(5);
+      gone.lines = gone.lines.filter((line) => line.workingOrderLineId !== "l-1");
+      const lines = listing(5);
+      lines.lines = lines.lines.filter((line) => line.id !== "l-1");
+      const { el } = await refusedThen(
+        { code: "tab.line_not_found", status: 404 },
+        { consent: { ...counterCancellationRead(5), billRevision: 5 }, order: gone, lines },
+      );
+      await expect.poll(() => cancelSheet(el)).toBeNull();
+      await flush(el);
+      expect(api.retrieveWorkingOrder).toHaveBeenCalledTimes(2);
+      expect(counter(el).store.lines.map((line) => line.workingOrderLineId)).toEqual(["l-2"]);
+      expect(banner(el)?.textContent?.trim()).toBe(codeMessage("tab.cancel_context_changed"));
+    });
+
     it("closes, leaving the order's own sentence, when someone else changed the order and it cannot be read again", async () => {
       const getCancellation = vi.fn().mockResolvedValue(counterCancellationRead());
       const { el, sheet } = await opened({
