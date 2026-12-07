@@ -267,6 +267,50 @@ it("Ctrl+wheel zooms around the pointer and plain wheel pans", async () => {
   expect(button(el).getBoundingClientRect().top).toBe(top - 36);
 });
 
+it("zooms about the pointer and the fingers' midpoint on a plan set in from the page's corner, pans sideways by a wheel's pixels, and never scrolls the page", async () => {
+  const el = (await mount(
+    '<wt-floor-plan-canvas style="width: 600px; height: 360px; margin: 40px 0 0 100px"></wt-floor-plan-canvas>',
+  )) as WtFloorPlanCanvas;
+  el.tables = [table("T1", 10, 10), table("T2", 100, 100)];
+  await settled(el);
+  const at = centre(button(el));
+  const zoomIn = new WheelEvent("wheel", {
+    bubbles: true,
+    composed: true,
+    cancelable: true,
+    clientX: at.x,
+    clientY: at.y,
+    ctrlKey: true,
+    deltaY: -100,
+  });
+  part(el, "viewport").dispatchEvent(zoomIn);
+  expect(zoomIn.defaultPrevented).toBe(true);
+  await el.updateComplete;
+  expect(button(el).getBoundingClientRect().width).toBe(192);
+  expect(centre(button(el))).toEqual(at);
+  part(el, "viewport").dispatchEvent(
+    new WheelEvent("wheel", { bubbles: true, composed: true, cancelable: true, deltaX: 36 }),
+  );
+  await el.updateComplete;
+  expect(centre(button(el))).toEqual({ x: at.x - 36, y: at.y });
+  part(el, "viewport").dispatchEvent(
+    new WheelEvent("wheel", { bubbles: true, composed: true, cancelable: true, deltaX: -36 }),
+  );
+  await el.updateComplete;
+
+  pointer(part(el, "grid"), "pointerdown", 1, at.x - 48, at.y);
+  pointer(part(el, "grid"), "pointerdown", 2, at.x + 48, at.y);
+  pointer(window, "pointermove", 1, at.x - 96, at.y);
+  pointer(window, "pointermove", 2, at.x + 96, at.y);
+  await el.updateComplete;
+  const box = button(el).getBoundingClientRect();
+  expect(box.width).toBeCloseTo(384);
+  expect(box.left + box.width / 2).toBeCloseTo(at.x);
+  expect(box.top + box.height / 2).toBeCloseTo(at.y);
+  pointer(window, "pointerup", 1, at.x - 96, at.y);
+  pointer(window, "pointerup", 2, at.x + 96, at.y);
+});
+
 it("a native click following a touch pan cannot select or clear a table", async () => {
   const el = await canvas();
   const selections = events(el, "wt-table-select");
@@ -279,6 +323,22 @@ it("a native click following a touch pan cannot select or clear a table", async 
   );
   part(el, "grid").dispatchEvent(
     new PointerEvent("click", { bubbles: true, composed: true, pointerType: "touch", detail: 1 }),
+  );
+  expect(selections).toEqual([]);
+});
+
+it("a native click following a pen pan cannot select a table or clear the selection", async () => {
+  const el = await canvas("T2");
+  const selections = events(el, "wt-table-select");
+  const at = centre(button(el));
+  pointer(button(el), "pointerdown", 1, at.x, at.y, "pen");
+  pointer(window, "pointermove", 1, at.x - 24, at.y, "pen");
+  pointer(window, "pointerup", 1, at.x - 24, at.y, "pen");
+  button(el).dispatchEvent(
+    new PointerEvent("click", { bubbles: true, composed: true, pointerType: "pen", detail: 1 }),
+  );
+  part(el, "grid").dispatchEvent(
+    new PointerEvent("click", { bubbles: true, composed: true, pointerType: "pen", detail: 1 }),
   );
   expect(selections).toEqual([]);
 });
@@ -1440,4 +1500,82 @@ it("showTables counts a table under the bottom inset as not shown", async () => 
   const box = el.shadowRoot!.querySelector('[data-key="A"]')!.getBoundingClientRect();
   expect(part(el, "viewport").scrollTop).toBeGreaterThan(0);
   expect(box.bottom).toBeLessThanOrEqual(view.bottom - 100);
+});
+
+/** Where `key` is drawn against the viewport's visible box, and the squares the plan keeps above and
+ *  left of a table at `placedAt` (its x or y in the plan) for the turn arrow. */
+function inView(el: WtFloorPlanCanvas, key: string, placedAt: { x: number; y: number }) {
+  const viewport = part(el, "viewport");
+  const view = viewport.getBoundingClientRect();
+  const grid = part(el, "grid").getBoundingClientRect();
+  const box = el.shadowRoot!.querySelector(`[data-key="${key}"]`)!.getBoundingClientRect();
+  return {
+    left: box.left - view.left,
+    top: box.top - view.top,
+    right: view.left + viewport.clientWidth - box.right,
+    bottom: view.top + viewport.clientHeight - box.bottom,
+    margin: {
+      x: (box.left - grid.left) / 12 - placedAt.x,
+      y: (box.top - grid.top) / 12 - placedAt.y,
+    },
+  };
+}
+
+it("showTables puts a plan wider and taller than the view a margin inside its top left corner", async () => {
+  const el = (await mount(
+    '<wt-floor-plan-canvas style="width: 600px; height: 360px"></wt-floor-plan-canvas>',
+  )) as WtFloorPlanCanvas;
+  el.tables = [table("B", 200, 120), table("A", 60, 40)];
+  await settled(el);
+  el.showTables();
+  const a = inView(el, "A", { x: 60, y: 40 });
+  expect(a.left).toBeCloseTo(a.margin.x * 12);
+  expect(a.top).toBeCloseTo(a.margin.y * 12);
+});
+
+it("showTables scrolls only as far down as shows the table nearest the plan's top left whole, a margin above the view's bottom", async () => {
+  const el = (await mount(
+    '<wt-floor-plan-canvas style="width: 600px; height: 360px"></wt-floor-plan-canvas>',
+  )) as WtFloorPlanCanvas;
+  el.tables = [table("B", 200, 40), table("A", 60, 120)];
+  await settled(el);
+  el.showTables();
+  const a = inView(el, "A", { x: 60, y: 120 });
+  expect(a.left).toBeCloseTo(a.margin.x * 12);
+  expect(a.bottom).toBeCloseTo(a.margin.y * 12);
+});
+
+it("showTables counts a table whose edges lie exactly on the view's edges as shown", async () => {
+  const el = (await mount(
+    '<wt-floor-plan-canvas style="width: 600px; height: 360px"></wt-floor-plan-canvas>',
+  )) as WtFloorPlanCanvas;
+  el.tables = [table("B", 200, 120), table("A", 60, 40)];
+  await settled(el);
+  const viewport = part(el, "viewport");
+  const { margin } = inView(el, "A", { x: 60, y: 40 });
+  const edges = [
+    [(margin.x + 60) * 12, (margin.y + 40) * 12],
+    [(margin.x + 68) * 12 - viewport.clientWidth, (margin.y + 48) * 12 - viewport.clientHeight],
+  ];
+  for (const [left, top] of edges) {
+    viewport.scrollTo(left!, top!);
+    const a = inView(el, "A", { x: 60, y: 40 });
+    expect(Math.min(a.left, a.right)).toBeCloseTo(0);
+    expect(Math.min(a.top, a.bottom)).toBeCloseTo(0);
+    el.showTables();
+    expect([viewport.scrollLeft, viewport.scrollTop]).toEqual([left, top]);
+  }
+});
+
+it("showTables keeps the plan's left edge in view when the table nearest its top left lies further right", async () => {
+  const el = (await mount(
+    '<wt-floor-plan-canvas style="width: 600px; height: 360px"></wt-floor-plan-canvas>',
+  )) as WtFloorPlanCanvas;
+  el.tables = [table("C", 200, 40), table("A", 60, 100), table("B", 80, 40)];
+  await settled(el);
+  el.showTables();
+  const a = inView(el, "A", { x: 60, y: 100 });
+  const b = inView(el, "B", { x: 80, y: 40 });
+  expect(a.left).toBeCloseTo(a.margin.x * 12);
+  expect(b.top).toBeCloseTo(b.margin.y * 12);
 });
