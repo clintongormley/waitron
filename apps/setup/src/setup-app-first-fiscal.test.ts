@@ -5,7 +5,7 @@ import { VENUE_SETUP_COUNTRY_PACKS } from "@waitron/country-packs";
 import { SetupApp } from "./setup-app.js";
 import { currentLocale, setLocale } from "./i18n/t.js";
 import { FIRST_SETUP_SESSION_KEY } from "./first-setup-session.js";
-import { shellEn, shellEs } from "./i18n/strings/shell.js";
+import { shellEn } from "./i18n/strings/shell.js";
 import { initialOwnerStrings } from "./screens/initial-owner-strings.js";
 import { venue, initial, wizardApi } from "../test/first-setup-browser.js";
 const mounted: HTMLElement[] = [];
@@ -828,17 +828,23 @@ it("explains why an installed host refused the disk slot during activation", asy
     code: "box_host.unavailable",
     params: { reason: "unsupported", detail: "unknown_request" },
   });
-  expect(ownerWords(owner)).toBe(
-    "The box could not prepare the disk for the master key. Check that the box is running the current Waitron version, then try again.",
-  );
+  expect(ownerWords(owner)).toBe("The box could not prepare the disk for the master key.");
   expect(enabled(owner, "reconnect-first")).toBe(true);
 });
 
-for (const [locale, shell, ownerStrings] of [
-  ["en-GB", shellEn, initialOwnerStrings.en],
-  ["es-ES", shellEs, initialOwnerStrings.es],
+for (const [locale, expected, ownerStrings] of [
+  [
+    "en-GB",
+    "The box's time was set from this device, but the box could not save a note of that change, so setup cannot finish yet.",
+    initialOwnerStrings.en,
+  ],
+  [
+    "es-ES",
+    "La hora del servidor se puso desde este dispositivo, pero el servidor no pudo guardar una nota de ese cambio, así que la configuración todavía no puede terminar.",
+    initialOwnerStrings.es,
+  ],
 ] as const)
-  it(`${locale}: an activation refused while a clock step's note is unsaved says to reconnect and provision again, not to leave activation alone`, async () => {
+  it(`${locale}: activation says why setup cannot finish when the clock note cannot be saved`, async () => {
     try {
       const { app, owner } = await activationRefused({
         code: "setup.clock_step_unsaved",
@@ -846,8 +852,9 @@ for (const [locale, shell, ownerStrings] of [
       });
       setLocale(locale);
       await app.updateComplete;
-      expect(ownerWords(owner)).toBe(shell["shell.first_setup.clock_step_unsaved"]);
+      expect(ownerWords(owner)).toBe(expected);
       expect(ownerWords(owner)).not.toBe(ownerStrings.error);
+      expect(enabled(owner, "reconnect-first")).toBe(true);
     } finally {
       setLocale("en-GB");
     }
