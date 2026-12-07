@@ -1,31 +1,24 @@
 # A1911 Dashboard empty lists
 
-Finish the four dashboard candidates named in the [first cut](2026-12-07-e-a1911-shared-read-states-and-title-rows.md) (#5491). People see the shared empty sentence in the same place and can still use the same controls. The guard catches a return to the old markup.
+Use the shared empty sentence in the alerts bell and Device home preview. People can read the same feedback and still use See all or change their search. These are two of the four candidates in the [first cut](2026-12-07-e-a1911-shared-read-states-and-title-rows.md) (#5491).
 
 ## Current design
 
 - [Nothing here](../../../DESIGN.md#nothing-here) follows [one-of-each Round 2 decision 3](../specs/2026-12-02-one-of-each-ui-design.md#round-2--loading-couldnt-load-nothing-here-a1799). The owner approved `option-E.png` A on 2 Dec 2026. Use one muted body-size sentence centred in the existing frame.
-- [Current drawings](../../../DESIGN.md#current-drawings) gives `p5` and the [Print agents spec](../specs/2026-12-01-printers-page-design.md#print-agents-p5), approved 1 Dec. The Add agent window's pending section, Email and the alerts bell use current main under the owner's 7 Dec rule for undrawn screens. Device home uses `menu-editor-mock-10.png` and `-11.png` and the [tab and tiles decisions](../specs/2026-11-24-device-home-page-design.md#decisions), approved 24 Nov.
+- Device home uses `menu-editor-mock-10.png` and `-11.png` and the [tab and tiles decisions](../specs/2026-11-24-device-home-page-design.md#decisions), approved 24 Nov. The alerts bell uses current main under the owner's 7 Dec rule for [undrawn screens](../../../DESIGN.md#screens-with-no-approved-drawing).
+- The Printers [Print agents spec](../specs/2026-12-01-printers-page-design.md#print-agents-p5) and `p5` were approved 1 Dec. The Add agent waiting section puts a line between a heading and Scan, outside the list. Email's capture card exists only with messages, and its failure sentence sits directly in the failure section. Keep those three copies on their existing allowances and record the missing list frames in the PR.
 
 ## Pieces used
 
 - Import `emptyReadMessage` and `emptyReadMessageStyles` from `@waitron/ui/src/empty-read-message.js`. Use its status role and each list's localized text.
-- Keep the frames and controls already in use. In `packages/ui/src/components/`, these are `wt-modal.ts` and `wt-form-actions.ts` for Add agent, `wt-button.ts` for the actions, `wt-notice.ts` for Email feedback, `wt-row-actions.ts` and `wt-count-badge.ts` for the alert panel, and `wt-input.ts` for preview search. The preview results use `menuGrid` from `packages/ui/src/menu-tiles.ts`. Email's existing date format stays with `apps/dashboard/src/date-utils.ts`.
+- The bell keeps the existing `wt-row-actions.ts` popup, `wt-count-badge.ts` and `wt-button.ts`. The preview keeps `wt-input.ts` for search and `menuGrid` from `packages/ui/src/menu-tiles.ts` for results. The components are in `packages/ui/src/components/`.
 
 ## Steps
 
-1. Start red. Remove the four file allowances from `scripts/read-state-pieces.test.ts`. Run `pnpm exec vitest run scripts/read-state-pieces.test.ts` and expect the four paths with counts of one each, except Email with two. In the corresponding browser suites below, assert the localized empty text in a `status` scoped to its existing container. Run the new assertions against the old markup and watch them fail. Keep the existing behavioural assertions.
-2. Replace the five paragraphs and remove their local empty styles. Use these source and test pairs under `apps/dashboard/src/`.
+1. Start red. In `scripts/read-state-pieces.test.ts`, remove the two adopted paths' allowances and count standalone paragraphs using `alerts.none` or `home.no_results` regardless of class. Keep the existing rules for other source. Count each paragraph once. Run `pnpm exec vitest run scripts/read-state-pieces.test.ts` and expect one copy each in the two paths. This catches new `.empty` paragraphs and alternate markup for these adopted messages. Other empty-word keys also name allergy summaries, units in use and other states beyond these lists.
+2. In `apps/dashboard/src/widgets/alerts-bell.test.ts`, replace the empty selector with the popup's status and assert the translated no-alerts copy. In `apps/dashboard/src/widgets/device-home-preview.test.ts`, use the labelled results section's status to check the no-match copy. Keep the existing actions, alert errors, matching tiles and clearing-search assertions. Run both cases red with `pnpm --filter @waitron/dashboard exec vitest run` on those files. In `alerts-bell.ts` and `device-home-preview.ts` replace the empty paragraphs in place and drop their local `.empty` rules.
+3. Run both browser files and the guard green, then `pnpm --filter @waitron/dashboard typecheck`. In a disposable checkout under `mktemp -d`, restore the old bell paragraph, changing its class to `muted`. The guard must name `alerts-bell.ts` with limit zero and one copy. Run the clean guard again.
 
-   - `screens/printers-screen.ts` and `screens/printers-screen.test.ts`. The headed `[data-test=join-panel]` in Add agent already holds the pending list. Move the empty sentence there and keep Scan, pairing, refusal and request actions.
-   - `screens/email-screen.ts` and `screens/email-screen.test.ts`. Use the page's local capture area below Refresh and the headed failure section for a successful empty feed. Scope `.message` rules to `article.message` to keep its card styling off the helper. Keep the no-access, feed-off, failed-read and populated cases, including Refresh, retry and resume.
-   - `widgets/alerts-bell.ts` and `widgets/alerts-bell.test.ts`. The existing `wt-row-actions` panel holds the sentence. Check the empty status and the independently rendered alert together, with See all still available.
-   - `widgets/device-home-preview.ts` and `widgets/device-home-preview.test.ts`. The labelled results section already sits inside the preview frame. Check no match there and preserve the matching tiles and clear-search assertions.
+Show before and after pictures of the bell popup and preview's no-match state at 390 px and desktop, in English and Spanish, light and dark. Compare preview spacing with the approved frame and the till's empty search. Keep the shared pattern and send the pictures to Lane P, then to the owner for the landing decision. Use `Design rule change: none` and update A1799 adoption in `docs/backlog.md`. Later cuts cover the till lists, package title rows and failed-load feedback.
 
-3. Rerun the guard and the four browser files with `pnpm --filter @waitron/dashboard exec vitest run` for the browser files. Run `pnpm --filter @waitron/dashboard typecheck`. In an owned disposable worktree with the candidate guard and sources, replace one Email helper call with its old paragraph. Confirm the guard names `apps/dashboard/src/screens/email-screen.ts` with limit zero and one copy, then verify the untouched candidate guard passes.
-
-## Finish line
-
-The cut has three hours from start to open PR, excluding time waiting for clearance. Open the PR with `Design rule change: none`. Show Lane P and the owner before and after pictures of the Printers modal and Email with both empty states at 390 px and desktop, in light and dark, English and Spanish, before landing. If a frame needs a change beyond the shared sentence, keep its allowance and record why in the PR. Update only A1799 adoption in `docs/backlog.md`. Loading, failed-load feedback, the landed title work and the rest of the scan are outside this cut. Lane P owns the design rulebook and catalogue.
-
-Estimate 30–45 product lines and 30–50 test lines changed. Build after Claude reviews the plan and the watcher clears it.
+Estimate 15–25 product lines and 20–35 test lines changed. Allow three hours from cut start to open PR, excluding time waiting for clearance.
