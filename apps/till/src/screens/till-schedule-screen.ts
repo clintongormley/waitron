@@ -1,6 +1,5 @@
-import { LitElement, css, html, nothing, unsafeCSS } from "lit";
+import { LitElement, css, html, nothing } from "lit";
 import type { PropertyValues } from "lit";
-import { PHONE_WIDTH } from "../widgets/chooser-styles.js";
 import { customElement, property, state } from "lit/decorators.js";
 import {
   type ComboboxOption,
@@ -15,7 +14,6 @@ import {
 import "@waitron/ui/src/components/wt-combobox.js";
 import "@waitron/ui/src/components/wt-form-actions.js";
 import "@waitron/ui/src/components/wt-top-bar.js";
-import { screenCardStyles } from "../widgets/screen-card-styles.js";
 import { t } from "../i18n/t.js";
 import { codeMessage } from "../i18n/codes.js";
 import type { TillApi } from "../api/client.js";
@@ -86,35 +84,22 @@ function wallClock(iso: string, offsetMinutes: number): { date: string; time: st
 export class TillScheduleScreen extends LitElement {
   static override styles = [
     baseStyles,
-    screenCardStyles,
     css`
       :host {
         display: block;
       }
 
-      /* The card keeps its side inset inside the page's padding (--wt-screen-edge, where the
-         shell gives the drill the window's edges) while its top bar reaches past the card's
-         border to the drill's edges. --schedule-card-border mirrors cardFrameStyles' border
-         (packages/ui-core/src/components/wt-card.ts), and screenCardStyles' none on a phone. */
+      /* The top bar reaches the drill's edges; the content keeps its side inset inside the page's
+         padding (--wt-screen-edge, where the shell gives the drill the window's edges). */
       .screen {
-        --schedule-card-border: 1px;
-        padding-block-start: 0;
-        padding-inline: var(--wt-space-4);
-        margin-inline: var(--wt-screen-edge, 0px);
-      }
-
-      @media ${unsafeCSS(PHONE_WIDTH)} {
-        .screen {
-          --schedule-card-border: 0px;
-        }
+        --schedule-edge: calc(var(--wt-space-4) + var(--wt-screen-edge, 0px));
+        padding: 0 var(--schedule-edge) var(--wt-space-4);
+        --wt-form-actions-surface: var(--wt-color-bg);
       }
 
       wt-top-bar {
-        margin-block: calc(-1 * var(--schedule-card-border)) var(--wt-space-4);
-        margin-inline: calc(
-          -1 * (var(--wt-space-4) + var(--wt-screen-edge, 0px) + var(--schedule-card-border))
-        );
-        overflow: clip;
+        margin-block-end: var(--wt-space-4);
+        margin-inline: calc(-1 * var(--schedule-edge));
       }
 
       .notice {

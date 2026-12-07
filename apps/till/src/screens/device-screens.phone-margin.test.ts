@@ -67,8 +67,6 @@ function asDrill(host: HTMLElement): void {
 }
 
 const TILL_SPACING = { left: 40, width: 1200 };
-/** A screen drawn as one card: the page's 24px, then the card's 1px border and 16px padding. */
-const CARD_SPACING = { left: 41, width: 1198 };
 
 /** The table order and the Counter side by side: the menu column keeps the till's spacing, less the
  * 420px order column beside it. */
@@ -156,21 +154,21 @@ describe("device screens at phone width", () => {
   }
 
   it.each([
-    [411, { left: 24, width: 363 }, "0px"],
-    [1280, CARD_SPACING, "1px"],
+    [411, { left: 24, width: 363 }],
+    [1280, TILL_SPACING],
   ] as const)(
-    "insets schedule content under a bar spanning the card's outer edge at %i px",
-    async (width, spacing, border) => {
+    "insets schedule content, with no card around it, under a bar spanning the screen at %i px",
+    async (width, spacing) => {
       await onPage(width);
       const { el } = await mountWidget<TillScheduleScreen>("till-schedule-screen", {
         api: pendingApi,
       });
-      const cardEl = el.shadowRoot!.querySelector<HTMLElement>(".screen")!;
-      const card = cardEl.getBoundingClientRect();
+      const screenEl = el.shadowRoot!.querySelector<HTMLElement>(".screen")!;
+      const screen = screenEl.getBoundingClientRect();
       const bar = el.shadowRoot!.querySelector("wt-top-bar")!.getBoundingClientRect();
       expect.soft(contentBox(el, "[role=status]")).toEqual(spacing);
-      expect(getComputedStyle(cardEl).borderTopWidth).toBe(border);
-      expect([bar.left, bar.top, bar.right]).toEqual([card.left, card.top, card.right]);
+      expect(getComputedStyle(screenEl).borderTopWidth).toBe("0px");
+      expect([bar.left, bar.top, bar.right]).toEqual([screen.left, screen.top, screen.right]);
     },
   );
 

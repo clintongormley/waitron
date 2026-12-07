@@ -22,7 +22,7 @@ const screens = [
 async function opened(width: number, height: number, event: string, tag: string) {
   await page.viewport(width, height);
   const { el, host } = await mountApp({
-    smallScreen: width < 640,
+    smallScreen: Math.min(width, height) < 600,
     getTill: vi.fn().mockResolvedValue({ ...till, onboardingIntent: undefined }),
     ...(tag === "till-station-screen" && {
       getDeviceIdentity: vi.fn().mockResolvedValue({
@@ -62,8 +62,23 @@ describe("the kitchen screens and the rota opened over the till reach the window
     async (event, tag) => {
       const box = await opened(1280, 800, event, tag);
       await expectAtEdges(box.querySelector("wt-top-bar")!, `${tag}'s bar`);
-      if (tag === "till-schedule-screen") expect(box.getBoundingClientRect().left).toBe(24);
-      else expect(contentStart(box)).toBe(24 + 16);
+      expect(contentStart(box)).toBe(24 + 16);
+    },
+  );
+
+  it.each([
+    [844, 390],
+    [1280, 800],
+    [800, 1280],
+  ])(
+    "at %i × %i, My schedule draws no card under its bar: no side lines, no white of its own",
+    async (width, height) => {
+      const box = await opened(width, height, "show-schedule", "till-schedule-screen");
+      await expectAtEdges(box.querySelector("wt-top-bar")!, "the schedule's bar");
+      const style = getComputedStyle(box);
+      expect([style.borderLeftWidth, style.borderRightWidth]).toEqual(["0px", "0px"]);
+      expect(style.backgroundColor).toBe("rgba(0, 0, 0, 0)");
+      expect(contentStart(box)).toBe(24 + 16);
     },
   );
 

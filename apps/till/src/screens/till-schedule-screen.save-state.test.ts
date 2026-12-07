@@ -398,19 +398,16 @@ describe("the forms contract", () => {
     retry.resolve({ swapId: "sw9" });
   });
 
-  for (const [width, painted] of [
-    [1280, "rgb(1, 2, 3)"],
-    [390, "rgb(4, 5, 6)"],
-  ] as const)
-    it(`each form's button row paints what is behind it at ${width}px: the card, or at phone width the page`, async () => {
+  for (const width of [1280, 390])
+    it(`each form's button row paints the page behind it at ${width}px`, async () => {
       await page.viewport(width, 900);
       try {
         const { el } = await mountLoaded();
         el.style.setProperty("--wt-color-surface", "rgb(1, 2, 3)");
         el.style.setProperty("--wt-color-bg", "rgb(4, 5, 6)");
-        el.style.setProperty("--wt-form-actions-surface", "var(--wt-color-bg)");
+        el.style.setProperty("--wt-form-actions-surface", "var(--wt-color-surface)");
         for (const form of ["cover", "request-absence"] as const)
-          expect(getComputedStyle(actions(el, form)).backgroundColor).toBe(painted);
+          expect(getComputedStyle(actions(el, form)).backgroundColor).toBe("rgb(4, 5, 6)");
       } finally {
         await page.viewport(1280, 900);
       }
