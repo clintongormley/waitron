@@ -1,5 +1,6 @@
 import { css, html, nothing, type TemplateResult } from "lit";
 import { compareDecimal, decimal, formatMoney, isZeroDecimal, sumDecimals } from "@waitron/shared";
+import "@waitron/ui/src/components/wt-card.js";
 import "@waitron/ui/src/components/wt-menu-row.js";
 import "@waitron/ui/src/components/wt-step-sheet.js";
 import type { PartyBill } from "../api/floor-api.js";
@@ -21,17 +22,22 @@ export const finishOverpaidStyles = css`
     gap: var(--wt-space-3);
   }
 
+  .finish-overpaid-bills wt-menu-row {
+    --wt-menu-row-padding-start: 0;
+    --wt-menu-row-padding-end: 0;
+  }
+
   .finish-overpaid-block {
     display: grid;
-    gap: var(--wt-space-2);
-    border: 1px solid var(--wt-color-border);
-    border-radius: var(--wt-radius-md);
-    background: var(--wt-color-surface);
-    padding: var(--wt-space-3);
+    gap: calc(var(--wt-space-4) + var(--wt-space-1));
   }
 
   .finish-overpaid-block p {
     margin: 0;
+  }
+
+  .finish-overpaid-block [role="status"] {
+    color: var(--wt-color-text-muted);
   }
 
   .finish-overpaid-block .bill-money-actions {
@@ -78,8 +84,9 @@ export function finishOverpaidBlocks(
     disabled: boolean;
     ask: (id: string, excess: string, refund: boolean) => () => void;
   },
-): { blocks: OverpaidBlock[]; pending: boolean } {
+): { blocks: OverpaidBlock[]; pending: boolean; refusal: string } {
   let pending = false;
+  let refusal = "";
   const blocks = bills.flatMap((bill) => {
     const id = bill.workingOrderId;
     const balance = balances.get(id);
@@ -105,15 +112,14 @@ export function finishOverpaidBlocks(
     const noSale = balance !== undefined && isZeroDecimal(decimal(balance.total));
     const tip =
       refund && options.tipsEnabled && !noSale && compareDecimal(available, decimal(excess)) >= 0;
-    let status = waiting;
-    if (status === "" && balance !== undefined) {
+    if (waiting === "" && balance !== undefined) {
       if (!refund)
-        status = t(
+        refusal ||= t(
           bill.receiptAvailable || liveRefundPayments(balance, true).length > 0
             ? "table.finish_refund_unavailable"
             : "table.finish_refund_no_payment",
         );
-      else if (noSale && options.tipsEnabled) status = t("table.finish_tip_no_sale");
+      else if (noSale && options.tipsEnabled) refusal ||= t("table.finish_tip_no_sale");
     }
     return [
       {
@@ -123,14 +129,14 @@ export function finishOverpaidBlocks(
           amount: formatMoney(decimal(excess), currentLocale()),
         }),
         excess,
-        status,
+        status: waiting,
         busy: options.disabled || waiting !== "",
         refund: refund ? options.ask(id, excess, true) : undefined,
         tip: tip ? options.ask(id, excess, false) : undefined,
       },
     ];
   });
-  return { blocks, pending };
+  return { blocks, pending, refusal };
 }
 
 interface FinishOverpaidSheet {
@@ -138,6 +144,7 @@ interface FinishOverpaidSheet {
   paid: { label: string; total: string }[];
   blocks: OverpaidBlock[];
   busy: boolean;
+  reading: boolean;
   canFinish: boolean;
   retry?: () => void;
   error: string;
@@ -169,13 +176,13 @@ export function finishOverpaidSheet(view: FinishOverpaidSheet): TemplateResult {
             check
           ></wt-menu-row>`,
       )}
-      ${view.blocks.map(overpaidSettlementBlock)}
+      ${view.blocks.map((block) => html`<wt-card>${overpaidSettlementBlock(block)}</wt-card>`)}
       ${
         view.retry
           ? html`<wt-button
               variant="secondary"
               data-finish-retry
-              .disabled=${view.busy}
+              .disabled=${view.busy || view.reading}
               @click=${view.retry}
               >${t("bill_pay.retry")}</wt-button
             >`

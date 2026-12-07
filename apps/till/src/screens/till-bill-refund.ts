@@ -1,11 +1,12 @@
 import { html, type LitElement } from "lit";
 import { compareDecimal, decimal, isZeroDecimal } from "@waitron/shared";
+import type { PartyBill } from "../api/floor-api.js";
 import type { StaffMember } from "../api/device-session-api.js";
 import type { TillApi } from "../api/client.js";
 import type { BillBalance, BillPaymentView, BillRefundResult } from "../api/payments-api.js";
 import { fill, t } from "../i18n/t.js";
 import { moneyPlus, refundableOf, refundOffered } from "../state/bill-payment.js";
-import { overpaidOf } from "../state/bill-state.js";
+import { billNumberLabel, overpaidOf } from "../state/bill-state.js";
 import type { CounterError } from "../state/counter-error.js";
 import { limited, TABLE_REQUEST_LIMIT_MS } from "../state/draft-sync.js";
 import type { BillPaying, PayingOrder } from "../state/table-pay-quote.js";
@@ -13,6 +14,41 @@ import type { BillRefunding } from "../state/till-app-types.js";
 import { refundedText, type RefundNotice } from "../widgets/payment-taken.js";
 import type { ApproverRefusal } from "../widgets/supervisor-override-dialog.js";
 import "../widgets/bill-refund-dialog.js";
+
+export interface BillRefundRefusal {
+  excess: string;
+  billId?: string;
+  bill?: string;
+  split?: true;
+}
+
+interface BillRefundRefusalHost {
+  readonly activeTabId: string | undefined;
+  readonly partyBills: readonly PartyBill[];
+  set errorKey(value: CounterError | undefined);
+  requestLeave(proceed: () => void | Promise<void>): void;
+  switchBill(billId: string): Promise<void>;
+  refund(excess: string): Promise<true | void>;
+}
+
+export function refundFromRefusal(
+  host: BillRefundRefusalHost,
+  { excess, billId, bill, split }: BillRefundRefusal,
+): void {
+  if (billId === undefined || billId === host.activeTabId) {
+    void host.refund(excess);
+    return;
+  }
+  if (!host.partyBills.some((listed) => listed.workingOrderId === billId)) {
+    const label = bill ?? billNumberLabel({ billNumber: null });
+    host.errorKey = split === true ? { splitGone: label } : { refundGone: label };
+    return;
+  }
+  host.requestLeave(async () => {
+    await host.switchBill(billId);
+    if (host.activeTabId === billId) await host.refund(excess);
+  });
+}
 
 export function liveRefundPayments(balance: BillBalance, onReceipt = false): BillPaymentView[] {
   if (balance.dayClosed || !isZeroDecimal(decimal(balance.reserved))) return [];
