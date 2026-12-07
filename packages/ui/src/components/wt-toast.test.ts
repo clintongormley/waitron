@@ -484,6 +484,9 @@ test("a bar paints its fill, text, shape and shadow from tokens", async () => {
   const el = await mount(bar());
   host.style.setProperty("--wt-color-text", "rgb(1, 2, 3)");
   host.style.setProperty("--wt-color-surface", "rgb(4, 5, 6)");
+  host.style.setProperty("--wt-color-toast-bar", "rgb(7, 8, 9)");
+  host.style.setProperty("--wt-color-on-toast-bar", "rgb(10, 11, 12)");
+  host.style.setProperty("--wt-color-toast-bar-action", "rgb(13, 14, 15)");
   host.style.setProperty("--wt-radius-md", "7px");
   host.style.setProperty("--wt-shadow-2", "rgb(7, 8, 9) 0px 2px 3px 0px");
   host.style.setProperty("--wt-toast-bar-height", "61px");
@@ -491,14 +494,14 @@ test("a bar paints its fill, text, shape and shadow from tokens", async () => {
   host.style.setProperty("--wt-tap-min", "47px");
   host.style.setProperty("--wt-font-weight-bold", "800");
   const toast = getComputedStyle(part(el, ".toast")!);
-  expect(toast.backgroundColor).toBe("rgb(1, 2, 3)");
-  expect(toast.color).toBe("rgb(4, 5, 6)");
+  expect(toast.backgroundColor).toBe("rgb(7, 8, 9)");
+  expect(toast.color).toBe("rgb(10, 11, 12)");
   expect(toast.borderTopLeftRadius).toBe("7px");
   expect(toast.boxShadow).toBe("rgb(7, 8, 9) 0px 2px 3px 0px");
   expect(toast.minHeight).toBe("61px");
   expect(toast.fontSize).toBe("13px");
   const action = getComputedStyle(el.querySelector("button")!);
-  expect(action.color).toBe("rgb(4, 5, 6)");
+  expect(action.color).toBe("rgb(13, 14, 15)");
   expect(action.fontWeight).toBe("800");
   expect(action.minHeight).toBe("47px");
 });
