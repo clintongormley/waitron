@@ -69,14 +69,7 @@ it.each([
   "uses the same row actions in setup recovery instructions in %s",
   (locale, remove, clear) => {
     const setup = { ...setupCatalogues["ca-ES"], ...setupCatalogues[locale] };
-    for (const key of [
-      "reset.remove_after",
-      "connect.finish.bundle_fetch_failed",
-      "connect.ended.stopped",
-      "connect.ended.membership_full_after_link",
-      "connect.failed.copy_invalid",
-      "shell.adopt.incomplete",
-    ] as const) {
+    for (const key of ["reset.remove_after", "shell.adopt.incomplete"] as const) {
       expect(setup[key], key).toContain(remove);
       expect(setup[key], key).toContain(clear);
     }

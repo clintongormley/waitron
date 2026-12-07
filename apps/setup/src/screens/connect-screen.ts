@@ -44,7 +44,6 @@ function originOf(typed: string): string {
   }
 }
 
-// A state's words name Start again, the one way on that its view draws; a refusal of Join names Join.
 const ENDED_WORDS: Record<string, StringKey> = {
   dismissed: "connect.ended.dismissed",
   replaced: "connect.replaced",
@@ -80,7 +79,6 @@ const REFUSAL_WORDS: Record<string, StringKey> = {
   "setup.adopt_incomplete": "connect.refusal.adopt_incomplete",
 };
 
-/** Refusals of Finish joining whose Join words would name a button the approved view does not draw. */
 const FINISH_WORDS: Record<string, StringKey> = {
   "mirror.bundle_fetch_failed": "connect.finish.bundle_fetch_failed",
 };
@@ -552,7 +550,7 @@ export class SetupConnectScreen extends LitElement {
       case "ended":
         if (view.reason === "membership_full") {
           return html`${t("connect.ended.membership_full")}
-          ${this.#serversLink(view.primaryUrl ?? "")}${t("connect.ended.membership_full_after_link")}`;
+          ${this.#serversLink(view.primaryUrl ?? "", false)}`;
         }
         return t(ENDED_WORDS[view.reason] ?? "connect.ended.unknown");
       case "failed":
@@ -562,14 +560,20 @@ export class SetupConnectScreen extends LitElement {
     }
   }
 
-  #serversLink(primaryUrl: string): TemplateResult | string {
+  #serversLink(
+    primaryUrl: string,
+    showUnlinkedText = true,
+  ): TemplateResult | string | typeof nothing {
     const servers = serversPageOf(primaryUrl);
     const open = t("connect.waiting.open_link");
-    return servers === undefined
-      ? open
-      : html`<a data-test="servers-page" href=${servers} target="_blank" rel="noopener noreferrer"
-          >${open}</a
-        >`;
+    if (servers === undefined) return showUnlinkedText ? open : nothing;
+    return html`<a
+      data-test="servers-page"
+      href=${servers}
+      target="_blank"
+      rel="noopener noreferrer"
+      >${open}</a
+    >`;
   }
 
   #waiting(): TemplateResult | typeof nothing {

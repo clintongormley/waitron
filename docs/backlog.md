@@ -785,7 +785,7 @@ _Formerly entries spread across the old sections, C125 among them; part of A9._ 
 - **A1879. Refusals say what failed.** Apply the [6 December form decision](developers/design-system.md#forms)
   to the remaining forms, including Till payment and table order, other Till dialogs and box pages.
   Check key refusals on the Server clock waiting page and other recovery and start-up refusals. Check Setup
-  provisioning (including the first-owner fallback, disk space and Waitron Cloud), joining,
+  provisioning (including the first-owner fallback, disk space and Waitron Cloud), other join refusals,
   handover and recovery, and the recovery pack. Check the remaining Dashboard refusals in box
   and venue settings, daily work screens and their alerts (A1896). Keep the fiscal module wording
   in its own change.
