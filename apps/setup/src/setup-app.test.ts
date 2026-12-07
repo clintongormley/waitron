@@ -4268,23 +4268,20 @@ describe("restore, configuration and fiscal-test outcomes", () => {
     [{ zoneId: "z-1", zoneName: "", departmentName: "Comedor", row: "all" }],
     [{ zoneId: "z-1", zoneName: "Terraza", departmentName: "", row: "all" }],
     [{ zoneId: "z-1", zoneName: "Terraza", departmentName: "Comedor", row: "product", name: "" }],
-  ])(
-    "explains a refused routing choice even without the deleted department’s name (%o)",
-    async (params) => {
-      const el = await mountSetupApp(
-        stubApi({
-          stageConfiguration: vi
-            .fn()
-            .mockRejectedValue({ code: "service_zone.not_found", params, status: 400 }),
-        }),
-      );
-      configurationRequest(el, new File(["encrypted"], "prepared.waitron-config"), "passphrase");
-      await flush(el);
-      expect(await bottomOf(await screenHost(el, "live-source"))).toBe(
-        "This export refers to a deleted department.",
-      );
-    },
-  );
+  ])("reports the deleted department behind a refused routing choice (%o)", async (params) => {
+    const el = await mountSetupApp(
+      stubApi({
+        stageConfiguration: vi
+          .fn()
+          .mockRejectedValue({ code: "service_zone.not_found", params, status: 400 }),
+      }),
+    );
+    configurationRequest(el, new File(["encrypted"], "prepared.waitron-config"), "passphrase");
+    await flush(el);
+    expect(await bottomOf(await screenHost(el, "live-source"))).toBe(
+      "This export refers to a deleted department.",
+    );
+  });
 
   it("reports duplicate names even when the box did not provide the name", async () => {
     const el = await mountSetupApp(
