@@ -72,6 +72,7 @@ export async function listDeferredPaymentInvoices(
     );
 
   // No date limit on the corrections: one issued weeks after the close is still named.
+  const closed = alias(sales, "closed");
   const correction = alias(sales, "correction");
   const correctionSeries = alias(invoiceSeries, "correction_series");
   const correctives = await tx
@@ -83,13 +84,13 @@ export async function listDeferredPaymentInvoices(
       replacesOriginal: correction.replacesOriginal,
     })
     .from(deferredClosures)
+    .innerJoin(closed, eq(closed.id, deferredClosures.saleId))
     .innerJoin(
       correction,
       or(
         // A full invoice moved to another customer reads as an R4 and an unrelated new invoice
         // would: its own correctives, the move's credit among them.
-        sql`(case when exists (select 1 from ${sales} closed where closed.id = ${deferredClosures.saleId}
-            and closed.counterparty_tax_id is not null)
+        sql`(case when ${closed.counterpartyTaxId} is not null
           then ${ownCorrectivesOf(sql`${correction}`, sql`${deferredClosures.saleId}`)}
           else ${correctivesOf(sql`${correction}`, sql`${deferredClosures.saleId}`)} end)`,
         and(
