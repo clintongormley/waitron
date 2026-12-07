@@ -39,7 +39,7 @@ async function mount(api: Partial<DashboardApi>) {
   });
   const screen = app.shadowRoot!.querySelector("dashboard-staff-screen")!;
   await screen.updateComplete;
-  screen.shadowRoot!.querySelector<HTMLElement>(".header [data-test=add]")!.click();
+  screen.shadowRoot!.querySelector<HTMLElement>(".heading [data-test=add]")!.click();
   await screen.updateComplete;
   const form = screen.shadowRoot!.querySelector("dashboard-person-form")!;
   await form.updateComplete;
@@ -78,7 +78,7 @@ it("staff creation commits before a refused list refresh and clears the saved in
   expect(screen.shadowRoot!.querySelector(".error")!.textContent).toContain(
     codeMessage("connection.failed"),
   );
-  screen.shadowRoot!.querySelector<HTMLElement>(".header [data-test=add]")!.click();
+  screen.shadowRoot!.querySelector<HTMLElement>(".heading [data-test=add]")!.click();
   await screen.updateComplete;
   await form.updateComplete;
   expect(
