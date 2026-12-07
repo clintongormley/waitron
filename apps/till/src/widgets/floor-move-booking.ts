@@ -1,5 +1,8 @@
 import { html, nothing } from "lit";
 import "@waitron/ui/src/components/wt-step-sheet.js";
+import { emptyReadMessage } from "@waitron/ui/src/empty-read-message.js";
+import { watchFirstRead, type FirstReadView } from "@waitron/ui/src/first-read.js";
+import { listReadShapes } from "@waitron/ui/src/first-read-notice.js";
 import type { TillApi } from "../api/client.js";
 import type { FloorBookingMoveRead, TableState } from "../api/floor-api.js";
 import { codeMessage } from "../i18n/codes.js";
@@ -8,6 +11,7 @@ import { asRefusal } from "../state/draft-sync.js";
 import { FloorBookingWarnings, type FloorBookingHost } from "../state/floor-booking-warning.js";
 import type { FloorOtherJob } from "../state/floor-jobs.js";
 import { needsMovingToday, shownName } from "../state/floor-today.js";
+import { firstReadNotice } from "./first-read-notice.js";
 import { floorMoveConfirm, floorMoveTargets } from "./floor-move-steps.js";
 import {
   approverRefusal,
@@ -23,7 +27,7 @@ interface Move {
   session: number;
   details?: FloorBookingMoveRead;
   target?: TableState;
-  checking?: boolean;
+  checking?: FirstReadView;
   busy?: boolean;
   refusal?: string;
   approval?: boolean;
@@ -32,6 +36,7 @@ interface Move {
 
 export class FloorBookingMove {
   #move?: Move;
+  #stopRead?: () => void;
   readonly warnings: FloorBookingWarnings;
 
   constructor(
@@ -53,6 +58,8 @@ export class FloorBookingMove {
   };
 
   #set(move?: Move): void {
+    this.#stopRead?.();
+    this.#stopRead = undefined;
     this.#move = move;
     this.host.requestUpdate();
   }
@@ -67,8 +74,14 @@ export class FloorBookingMove {
   }
 
   async #read(move: Move, target?: TableState): Promise<void> {
-    const reading = { ...move, checking: true, refusal: undefined };
+    const reading: Move = { ...move, checking: "quiet", refusal: undefined };
     this.#set(reading);
+    const stop = watchFirstRead((stage) => {
+      if (!this.#current(reading)) return;
+      reading.checking = stage;
+      this.host.requestUpdate();
+    });
+    this.#stopRead = stop;
     try {
       const details = await reading.api.getMoveBooking(reading.source.id, reading.time, target?.id);
       if (!this.#current(reading)) return;
@@ -83,6 +96,8 @@ export class FloorBookingMove {
     } catch (error) {
       if (this.#current(reading))
         this.#set({ ...move, refusal: asRefusal(error)?.refused ?? "server.internal" });
+    } finally {
+      stop();
     }
   }
 
@@ -168,10 +183,10 @@ export class FloorBookingMove {
   }
 
   #steps(move: Move, label: string) {
-    if (move.checking)
-      return html`<p class="floor-move-summary" data-sheet-question role="status">
-        ${t("table.loading")}
-      </p>`;
+    if (move.checking !== undefined)
+      return html`<div class="first-content-read">
+        ${move.checking === "quiet" ? nothing : listReadShapes()} ${firstReadNotice(move.checking)}
+      </div>`;
     const { details, source, target } = move;
     if (details === undefined) return nothing;
     const { booking } = details;
@@ -188,7 +203,7 @@ export class FloorBookingMove {
       return floorMoveTargets(
         summary,
         tables,
-        t("floor.booking_no_tables"),
+        emptyReadMessage(t("floor.booking_no_tables")),
         (table) => void this.#read(move, table),
       );
     }

@@ -129,7 +129,9 @@ export class FloorDeliveryMove {
             ? floorMoveTargets(
                 orderName(order),
                 targets,
-                t("floor.delivery_no_tables"),
+                html`<p class="floor-move-summary" data-sheet-message>
+                  ${t("floor.delivery_no_tables")}
+                </p>`,
                 (selected) => this.#set({ ...move, target: selected }),
                 false,
               )

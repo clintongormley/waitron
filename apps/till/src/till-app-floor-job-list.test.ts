@@ -790,6 +790,48 @@ it("retries a failed warning read only after the Floor gets a fresh snapshot", a
   expect(getDueBookingWarnings).toHaveBeenCalledTimes(2);
 });
 
+it.each([true, false])("stages the Move booking read (free table: %s)", async (hasFreeTable) => {
+  const source = seated({ nextReservation: { time: "13:45", due: true } });
+  const read = held();
+  const el = await phone({
+    getTablesState: vi.fn(async () => (hasFreeTable ? [source, table9] : [source])),
+    getDueBookingWarnings: vi.fn(async () => []),
+    getMoveBooking: read.call,
+  });
+  const move = page.getByRole("button", { name: "Move the booking · Table 4", exact: true });
+  await expect.element(move).toBeVisible();
+  const screen = floor(el)!;
+  const sheet = () => screen.shadowRoot!.querySelector("[data-booking-move]")!;
+
+  vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+  try {
+    (move.element() as HTMLElement).click();
+    await vi.advanceTimersByTimeAsync(299);
+    expect(sheet().textContent?.trim()).toBe("");
+    expect(sheet().querySelector("wt-placeholder")).toBeNull();
+    await vi.advanceTimersByTimeAsync(1);
+    expect(sheet().querySelector("wt-placeholder")).not.toBeNull();
+    expect(sheet().textContent?.trim()).toBe("");
+    await vi.advanceTimersByTimeAsync(4_700);
+    expect(sheet().textContent?.trim()).toBe("Still waiting for the box…");
+  } finally {
+    vi.useRealTimers();
+    read.answer.settle({
+      booking: { id: "booking-4", time: "13:45", name: "Garcia", partySize: 4 },
+      authorizers: [],
+      destinationBooking: null,
+    });
+  }
+  if (hasFreeTable)
+    await expect.element(page.getByRole("button", { name: "9 Free" })).toBeVisible();
+  else
+    await expect
+      .element(page.getByRole("status").filter({ hasText: "There are no free tables." }))
+      .toBeVisible();
+  expect(sheet().querySelector("wt-placeholder")).toBeNull();
+  expect(sheet().textContent).not.toContain("Still waiting for the box…");
+});
+
 it("names the move when a due booking has already gone", async () => {
   await phone({
     getTablesState: vi.fn(async () => [seated({ nextReservation: { time: "13:45", due: true } })]),
