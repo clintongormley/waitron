@@ -31,6 +31,10 @@ export const printerQueueStyles = css`
     color: var(--wt-color-text-muted);
     font-size: var(--wt-font-size-sm);
   }
+  wt-data-table::part(job-attempts-sentence) {
+    display: inline-block;
+    max-inline-size: 100%;
+  }
   .queue-move-attention::part(action) {
     --wt-action-padding: var(--wt-space-2) var(--wt-space-3);
     margin-block-end: 0;
@@ -85,10 +89,12 @@ export function renderQueueMoves(
       printouts: t(`printers.move_${kind}_${amount}`),
     });
     const other = String(offer.ownOnlyCount);
+    const action =
+      amount === "one" ? t("printers.move_stuck_it") : fill("printers.move_stuck_all", { count });
     return html`<wt-banner
       class="printer-attention queue-move-attention"
       data-test=${`move-stuck-${offer.sourcePrinterId}`}
-      action-label=${offer.targetPrinterIds.length ? fill("printers.move_stuck_all", { count }) : ""}
+      action-label=${offer.targetPrinterIds.length ? action : ""}
       action-variant="secondary"
       @wt-banner-action=${() => open(offer)}
     >
@@ -166,7 +172,7 @@ export function renderQueueJobStatus(job: PrintJobRow) {
     >${
       failedSend && job.attempts > 0
         ? html`<p part="job-reason job-send-details" data-test=${`job-send-attempts-${job.id}`}>
-            ${details} ${tries}
+            ${details} <span part="job-attempts-sentence">${tries}</span>
           </p>`
         : nothing
     }${

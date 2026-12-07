@@ -1,13 +1,13 @@
-import { formatRelativeDay } from "@waitron/shared";
+import { formatClockTime, formatRecentDate, formatRelativeDay } from "@waitron/shared";
 import { cardFrameStyles } from "@waitron/ui";
 import { css, html, nothing, type TemplateResult } from "lit";
 import type {
   PagePrinterRow,
+  PrintAgentRow,
   Printer,
   PrinterProfileOffer,
   PrinterStationName,
 } from "../api/printing-api.js";
-import { formatRecentMinute } from "../date-utils.js";
 import { transportName } from "../i18n/domain.js";
 import { holderText } from "../i18n/equipment.js";
 import type { StringKey } from "../i18n/strings.js";
@@ -101,7 +101,7 @@ interface PrinterDetails {
   canChangeProfiles: boolean;
   canOpen: (screen: "venue-operations" | "prep-stations") => boolean;
   reach: string;
-  lastPrintAgent?: string;
+  lastPrintAgent?: Pick<PrintAgentRow, "name" | "onThisBox">;
   lastPrintAt: string | null;
   lastFailure: Printer["lastDeliveryFailure"];
   afterConnection: TemplateResult | typeof nothing;
@@ -118,12 +118,11 @@ export function renderPrinterDetails(
 }
 
 function printMinute(at: string): string {
-  const stamp = formatRecentMinute(at);
-  const day = stamp.slice(0, -6);
   const locale = currentLocale();
+  const day = formatRecentDate(at, locale);
   const recent = day === formatRelativeDay(0, locale) || day === formatRelativeDay(1, locale);
   return fill(recent ? "printers.summary_recent_minute" : "printers.summary_dated_minute", {
-    minute: stamp.slice(-5),
+    minute: formatClockTime(at),
     day: recent ? day.toLocaleLowerCase(locale) : day,
   });
 }
@@ -149,14 +148,16 @@ function renderSummary(row: PrinterTableRow, details: PrinterDetails): TemplateR
           time: printMinute(failureAt),
         })
       : status === "unreachable"
-        ? t("printers.list_no_agent_sees")
+        ? `${t("printers.list_no_agent_sees")}.`
         : "";
   const latest = lastPrintAt
     ? fill(
-        status === "working" && lastPrintAgent
-          ? "printers.summary_printed_via"
-          : "printers.summary_printed",
-        { time: printMinute(lastPrintAt), agent: lastPrintAgent ?? "" },
+        status !== "working" || !lastPrintAgent
+          ? "printers.summary_printed"
+          : lastPrintAgent.onThisBox
+            ? "printers.summary_printed_box"
+            : "printers.summary_printed_via",
+        { time: printMinute(lastPrintAt), agent: lastPrintAgent?.name ?? "" },
       )
     : "";
   return html`<section
@@ -303,11 +304,15 @@ function renderReceiptDetails(
       dataTest: "printer-detail-paper",
     },
     {
-      label: t("printers.drawer_attached"),
-      value: yesNo(p.hasCashDrawer),
+      label: t("printers.use_cash_drawer"),
+      value: t(p.hasCashDrawer ? "printers.yes" : "printers.details_drawer_none"),
       dataTest: "printer-drawer",
     },
-    { label: t("printers.portable"), value: yesNo(p.portable), dataTest: "printer-portable" },
+    {
+      label: t("printers.details_portable"),
+      value: yesNo(p.portable),
+      dataTest: "printer-portable",
+    },
     ...(p.portable
       ? [{ label: t("printers.holder"), value: holderText(p.holder), dataTest: "printer-holder" }]
       : []),

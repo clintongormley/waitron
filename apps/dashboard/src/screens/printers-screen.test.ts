@@ -5553,12 +5553,29 @@ it("shows each detail once, with the status summary above Prints, Connection and
   );
 });
 
-it("names the printer in a sentence when the queue has only a general send failure", async () => {
-  const { el } = await mountWidget<PrintersScreen>("dashboard-printers-screen", { api: stubApi() });
+it("keeps the missing-agent explanation separate from the last successful print", async () => {
+  vi.setSystemTime(new Date(2026, 11, 5, 22));
+  onTestFinished(() => {
+    vi.useRealTimers();
+  });
+  history.replaceState(null, "", "/printers/view/printers/printer/p1");
+  const { el } = await mountWidget<PrintersScreen>("dashboard-printers-screen", {
+    api: stubApi({
+      listPrinters: vi.fn().mockResolvedValue([
+        {
+          ...printers[0],
+          transport: "usb",
+          localKey: "usb-printer",
+          host: null,
+          port: null,
+          lastPrintAt: new Date(2026, 11, 5, 20, 52).toISOString(),
+        },
+      ]),
+    }),
+  });
   await flush(el);
-  await selectTab(el, "queue");
-  expect(text(el, "[data-test=job-send-attempts-j1]")).toBe(
-    "La impresión falló en Kitchen. Se ha intentado 2 veces.",
+  expect(text(el, "[data-test=printer-section-status] p")).toContain(
+    "Ningún agente de impresión la detecta. Imprimió por última vez a las 20:52 de hoy.",
   );
 });
 
@@ -5618,7 +5635,39 @@ it("describes the named delivery failure and last success in sentences", async (
   expect(summary?.querySelector("h3")?.textContent?.trim()).toBe(t("printers.list_unreachable"));
   expect(summary?.textContent).toContain("La impresora rechazó la conexión a las 21:04 de hoy.");
   expect(summary?.textContent).toContain("Imprimió por última vez a las 20:52 de hoy.");
+  expect(summary?.textContent).toContain("Hay 3 tickets en espera.");
   expect(summary?.querySelector("[data-test=see-waiting-print-jobs]")).not.toBeNull();
+});
+
+it("names the box in a working printer's last print and shows the compact paper rows", async () => {
+  vi.setSystemTime(new Date(2026, 11, 5, 22));
+  onTestFinished(() => {
+    vi.useRealTimers();
+  });
+  history.replaceState(null, "", "/printers/view/printers/printer/p1");
+  const { el } = await mountWidget<PrintersScreen>("dashboard-printers-screen", {
+    api: stubApi({
+      listAgents: vi.fn().mockResolvedValue([{ ...agents[0], name: "Servidor", onThisBox: true }]),
+      listPrinters: vi.fn().mockResolvedValue([
+        {
+          ...printers[0],
+          lastPrintAt: new Date(2026, 11, 5, 20, 52).toISOString(),
+          lastPrintAgentId: "a1",
+        },
+      ]),
+    }),
+  });
+  await flush(el);
+  expect(text(el, "[data-test=printer-section-status] p")).toBe(
+    "Imprimió por última vez a las 20:52 de hoy a través del servidor.",
+  );
+  expect(q(el, "[data-test=printer-drawer]")?.previousElementSibling?.textContent?.trim()).toBe(
+    "Cajón portamonedas",
+  );
+  expect(text(el, "[data-test=printer-drawer]")).toBe("Ninguno");
+  expect(q(el, "[data-test=printer-portable]")?.previousElementSibling?.textContent?.trim()).toBe(
+    "Portátil",
+  );
 });
 
 it("opens the selected printer’s jobs from its details and restores the saved queue filters on Back", async () => {
@@ -6658,23 +6707,38 @@ it("keeps View printout and Reprint distinct in the pinned menu", async () => {
 });
 
 it.each([
-  ["en-GB", "Kitchen", ["kitchen_ticket"], "1 kitchen ticket is stuck on Kitchen."],
+  ["en-GB", "Kitchen", ["kitchen_ticket"], "1 kitchen ticket is stuck on Kitchen.", "Print it on…"],
   [
     "en-GB",
     "Kitchen",
     ["kitchen_ticket", "kitchen_ticket", "kitchen_ticket"],
     "3 kitchen tickets are stuck on Kitchen.",
+    "Print all 3 on…",
+  ],
+  [
+    "es-ES",
+    "Cocina",
+    ["kitchen_ticket"],
+    "Hay 1 comanda de cocina atascada en Cocina.",
+    "Imprimirla en…",
   ],
   [
     "es-ES",
     "Cocina",
     ["kitchen_ticket", "kitchen_ticket"],
     "Hay 2 comandas de cocina atascadas en Cocina.",
+    "Imprimir los 2 en…",
   ],
-  ["es-ES", "Cocina", ["kitchen_ticket", "receipt"], "Hay 2 impresiones atascadas en Cocina."],
+  [
+    "es-ES",
+    "Cocina",
+    ["kitchen_ticket", "receipt"],
+    "Hay 2 impresiones atascadas en Cocina.",
+    "Imprimir los 2 en…",
+  ],
 ] as const)(
   "names the offered printouts in the queue banner (%s, %j)",
-  async (locale, printer, kinds, title) => {
+  async (locale, printer, kinds, title, action) => {
     const before = currentLocale();
     setLocale(locale);
     onTestFinished(() => setLocale(before));
@@ -6707,6 +6771,7 @@ it.each([
     await selectTab(el, "queue");
     expect(text(el, "[data-test=move-stuck-summary] strong")).toBe(title);
     expect(text(el, "[data-test=move-stuck-summary]")).toBe(title);
+    expect(q(el, "[data-test=move-stuck-p1]")?.getAttribute("action-label")).toBe(action);
   },
 );
 
@@ -11931,11 +11996,11 @@ describe("portable printers, their QR label and their NFC sticker", () => {
     expect(q(el, "[data-test=test-printer-drawer]")?.checkVisibility()).toBe(true);
   });
 
-  it("shows Portable printer on the printer's details", async () => {
+  it("shows Portable on the printer's details", async () => {
     const api = stubApi({ listPrinters: vi.fn().mockResolvedValue([portable, printers[1]]) });
     const el = await openDetails(api, PORTABLE_ID);
     const label = q(el, "[data-test=printer-portable]")!.previousElementSibling!;
-    expect(label.textContent!.trim()).toBe(t("printers.portable"));
+    expect(label.textContent!.trim()).toBe(t("printers.details_portable"));
   });
 
   it("the detail says a printer is carried by one device at a time, and which device has it", async () => {

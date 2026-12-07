@@ -3337,7 +3337,7 @@ export class PrintersScreen extends LitElement {
                             : printerReach(row, this.agents, this.discovered),
                         lastPrintAgent: this.agents.find(
                           (agent) => agent.id === p?.lastPrintAgentId,
-                        )?.name,
+                        ),
                         lastPrintAt: facts?.lastPrintAt ?? null,
                         lastFailure: facts?.lastDeliveryFailure ?? null,
                         afterConnection: p
