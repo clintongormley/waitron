@@ -46,6 +46,10 @@ Para cambiar sus nombres o su disponibilidad, selecciona su fila o elige **Edita
 Selecciona **Listo** para aplicar el cambio al borrador y después **Guardar** en la lista para
 conservarlo. Usa el asa para mover una opción o selecciona **Eliminar** en su menú para quitarla.
 
+Mantén pulsada la tecla Ctrl (Cmd en Mac) al hacer clic en la fila de una opción guardada
+o en **Editar** para abrirla en otra pestaña, sobre su lista en **Opciones**. La nueva pestaña
+muestra los nombres y la disponibilidad guardados.
+
 ## Ponle nombre a una lista y decide si está activa {#names}
 
 Da a la lista un nombre del personal en texto sin formato, el nombre con el que tú y tu personal la

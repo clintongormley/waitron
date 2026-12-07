@@ -2972,7 +2972,11 @@ export class DashboardApp extends LitElement {
               ? menus?.navigationScopes(next)
               : this.screen === "products"
                 ? this.renderRoot.querySelector("dashboard-products-screen")?.navigationScopes(next)
-                : this.#activeScreens.get(this.screen)?.handle.navigationScopes?.(next)
+                : this.screen === "options"
+                  ? this.renderRoot
+                      .querySelector("dashboard-modifiers-screen")
+                      ?.navigationScopes(next)
+                  : this.#activeScreens.get(this.screen)?.handle.navigationScopes?.(next)
             : undefined;
         const scopes =
           moduleScopes ??

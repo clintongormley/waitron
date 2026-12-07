@@ -42,6 +42,10 @@ names or availability, select its row or choose **Edit** from its menu. Select *
 the change to your draft, then **Save** on the list to store it. Use the handle to move an option,
 or select **Delete** in its menu to remove it.
 
+Hold Ctrl (Cmd on a Mac) as you click a saved option’s row or **Edit** to open the saved
+option in another tab, over its list in **Options**. The new tab shows the saved names and
+availability.
+
 ## Name a list and decide whether it is active {#names}
 
 Give the list a staff name in plain text — what you and your staff call it. A **Prep station name**,

@@ -323,6 +323,80 @@ describe("a path naming one list", () => {
     expect(extraForm(el).open).toBe(false);
   });
 
+  it("opens an unavailable saved option from its address and Cancel returns to the list row", async () => {
+    history.replaceState(null, "", "/options/list/o1/edit-option/l2");
+    const unavailable = { ...optionList.labels[1]!, available: false };
+    const el = await mount(
+      api({
+        listOptionLists: async () => [
+          { ...optionList, labels: [optionList.labels[0]!, unavailable] },
+        ],
+      }),
+    );
+    const root = optionForm(el).shadowRoot!;
+    const child = root.querySelector("dashboard-option-label-form")!;
+    await expect.poll(() => child.open).toBe(true);
+    expect(child.value?.id).toBe("l2");
+    expect(child.value?.available).toBe(false);
+    child.shadowRoot!.querySelector<HTMLElement>('[data-test="cancel"]')!.click();
+    await expect.poll(() => child.open).toBe(false);
+    expect(location.pathname).toBe("/options/list/o1");
+    await expect
+      .poll(() => root.activeElement)
+      .toBe(root.querySelector('[data-test="open-label-1"]'));
+  });
+
+  it("clears a missing option and keeps its notice inside the list", async () => {
+    history.replaceState(null, "", "/options/list/o1/edit-option/gone");
+    const el = await mount();
+    const form = optionForm(el);
+    await expect.poll(() => location.pathname).toBe("/options/list/o1");
+    expect(form.open).toBe(true);
+    expect(form.shadowRoot!.querySelector("dashboard-option-label-form")?.open).toBe(false);
+    expect(form.shadowRoot!.querySelector('wt-notice[duration="0"]')?.checkVisibility()).toBe(true);
+  });
+
+  it("returns quietly to the list when Forward names an option removed from the draft", async () => {
+    history.replaceState(null, "", "/options/list/o1");
+    const el = await mount();
+    const form = optionForm(el);
+    await expect.poll(() => form.value?.id).toBe("o1");
+    const root = form.shadowRoot!;
+    const child = root.querySelector("dashboard-option-label-form")!;
+    root.querySelector<HTMLElement>('[data-test="open-label-1"]')!.click();
+    await expect.poll(() => location.pathname).toBe("/options/list/o1/edit-option/l2");
+    expect(child.open).toBe(true);
+    history.back();
+    await expect.poll(() => child.open).toBe(false);
+    root.querySelector<HTMLElement>('[data-test="remove-label-1"]')!.click();
+    await expect.poll(() => root.querySelector('[data-label="l2"]')).toBeNull();
+    const accepted: string[] = [];
+    const record = () => accepted.push(location.pathname);
+    window.addEventListener("popstate", record);
+    onTestFinished(() => window.removeEventListener("popstate", record));
+    history.forward();
+    await expect.poll(() => accepted).toHaveLength(2);
+    expect(location.pathname).toBe("/options/list/o1");
+    expect(child.open).toBe(false);
+    expect(root.querySelector("wt-notice")).toBeNull();
+    expect(root.querySelector('[data-label="l2"]')).toBeNull();
+  });
+
+  it("drops the former option address when switching standalone lists", async () => {
+    history.replaceState(null, "", "/options/list/o1/edit-option/l2");
+    const second = { ...optionList, id: "o2", name: "Temperature" };
+    const el = await mount(api({ listOptionLists: async () => [optionList, second] }));
+    const form = optionForm(el);
+    const child = form.shadowRoot!.querySelector("dashboard-option-label-form")!;
+    await expect.poll(() => child.open).toBe(true);
+    expect(child.value?.id).toBe("l2");
+    const rows = table(el, "option-lists");
+    rows.shadowRoot.querySelector<HTMLElement>('tr[data-row-key="o2"] .row-activate')!.click();
+    await expect.poll(() => form.value?.id).toBe("o2");
+    expect(location.pathname).toBe("/options/list/o2");
+    expect(form.shadowRoot!.querySelector("dashboard-option-label-form")?.open).toBe(false);
+  });
+
   it("opens the extras list the path names in its editor", async () => {
     history.replaceState(null, "", "/extras/list/e1");
     const el = await mount();

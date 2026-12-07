@@ -28,6 +28,10 @@ import "@waitron/ui/src/components/wt-row-actions.js";
 import "@waitron/ui/src/components/wt-switch.js";
 import "@waitron/ui/src/components/wt-button.js";
 import "@waitron/ui/src/components/wt-form-actions.js";
+import "@waitron/ui/src/components/wt-notice.js";
+import { structureEditLink } from "./menu-structure-edit-link.js";
+import { optionEditorPath } from "../navigation.js";
+import type { ChildEditorAddress } from "../screens/child-editor-address.js";
 import { optionalTextFields, textField, translations, type FieldContext } from "./form-fields.js";
 import "./option-label-form.js";
 import type { DraftLabel } from "./option-label-form.js";
@@ -164,6 +168,8 @@ export class OptionListForm extends LitElement {
     languages: ["en"],
   };
   @property({ attribute: false }) value: OptionList | null = null;
+  @property({ attribute: false }) optionAddress?: ChildEditorAddress;
+  @property({ attribute: false }) optionId: string | null = null;
   /** The server's refusal, keyed by the field path `parseOptionListInput` reports. */
   @property({ attribute: false }) fieldErrors: Record<string, string> = {};
   @state() private name = "";
@@ -173,6 +179,7 @@ export class OptionListForm extends LitElement {
   @state() private labels: DraftLabel[] = [];
   @state() private defaultLabelId: string | null = null;
   @state() private editingLabel: DraftLabel | null = null;
+  @state() private unavailableOption = false;
   @state() private newOption = "";
   readonly #feedback = new FormFeedback(this);
   /** `fieldErrors` with each path turned into one of this form's own keys. A label's message is
@@ -235,16 +242,19 @@ export class OptionListForm extends LitElement {
   );
 
   protected override willUpdate(changes: PropertyValues<this>): void {
-    if (
+    const reseed =
       (changes.has("open") && this.open) ||
       (changes.has("value") &&
-        this.value?.id !== (changes.get("value") as OptionList | null | undefined)?.id)
-    ) {
+        this.value?.id !== (changes.get("value") as OptionList | null | undefined)?.id);
+    if (reseed) {
       this.#scope?.dispose();
       this.#scope = undefined;
       this.#reseed();
+      this.unavailableOption = false;
     }
     if (changes.has("open") && !this.open) this.editingLabel = null;
+    if (this.open && (reseed || changes.has("optionId")))
+      this.#restoreOption(changes.get("optionId") != null);
     // After the reseed, so a label path resolves against the labels now on screen.
     if (changes.has("fieldErrors")) {
       this.serverErrors = this.#mapFieldErrors();
@@ -423,18 +433,48 @@ export class OptionListForm extends LitElement {
   }
 
   #openedFrom: "menu" | "row" = "menu";
+  #openingFrom: "menu" | "row" | undefined;
 
-  #openEditor(label: DraftLabel, from: "menu" | "row" = "menu"): void {
-    this.editingLabel = label;
-    this.#openedFrom = from;
+  #optionHref(id: string): string | undefined {
+    const list = this.value;
+    if (list?.labels.some((label) => label.id === id)) return optionEditorPath(list.id, id);
   }
 
-  /** Closes the option editor and puts focus back on the control that opened it. The focus waits
-   * for the editor's dialog to close, because closing it moves focus too and would undo it. */
+  #openEditor(label: DraftLabel, from: "menu" | "row" = "menu"): void {
+    this.unavailableOption = false;
+    if (this.optionAddress && this.#optionHref(label.id)) {
+      this.#openingFrom = from;
+      this.optionAddress.open(label.id);
+    } else {
+      this.editingLabel = label;
+      this.#openedFrom = from;
+    }
+  }
+
+  #restoreOption(wasLinked: boolean): void {
+    const id = this.optionId;
+    if (id === null) {
+      if (wasLinked && this.editingLabel) this.#closeEditor();
+      return;
+    }
+    if (this.editingLabel?.id === id) return;
+    this.unavailableOption = !this.#optionHref(id);
+    const label = this.labels.find((row) => row.id === id);
+    if (!label || this.unavailableOption) {
+      this.editingLabel = null;
+      this.optionAddress?.reject(id);
+      return;
+    }
+    this.editingLabel = label;
+    this.#openedFrom = this.#openingFrom ?? "row";
+    this.#openingFrom = undefined;
+  }
+
   #closeEditor(): void {
-    const editing = this.editingLabel;
+    const id = this.editingLabel?.id ?? null;
     this.editingLabel = null;
-    void this.#returnFocus(editing?.id ?? null, this.#openedFrom);
+    if (id !== null) this.optionAddress?.close(id);
+    void this.#returnFocus(id, this.#openedFrom);
   }
 
   async #returnFocus(id: string | null, to: "menu" | "row" = "menu"): Promise<void> {
@@ -587,12 +627,37 @@ export class OptionListForm extends LitElement {
     </fieldset>`;
   }
 
+  #labelEditAction(label: DraftLabel, index: number, href: string | undefined) {
+    const test = `edit-label-${index}`;
+    return href === undefined || this.busy
+      ? html`<wt-button
+          icon="menu-edit"
+          data-test=${test}
+          .disabled=${this.busy}
+          @click=${(event: Event) => {
+            event.stopPropagation();
+            this.#openEditor(label);
+          }}
+          >${t("action.edit")}</wt-button
+        >`
+      : structureEditLink({
+          test,
+          href,
+          disabled: false,
+          draggable: false,
+          content: t("action.edit"),
+          open: () => this.#openEditor(label),
+        });
+  }
+
   #labelRow(label: DraftLabel, index: number, rowErrors: Record<string, string>) {
+    const href = this.#optionHref(label.id);
     return html`<tr data-label=${label.id}>
       <td class="handle-cell">${this.#reorder.handle(label.id)}</td>
       <td>
         ${rowActivate({
           label: `${t("options.edit_option")}: ${label.name}`,
+          ...(href === undefined ? {} : { href, draggable: false }),
           onClick: () => this.#openEditor(label, "row"),
           disabled: this.busy,
           test: `open-label-${index}`,
@@ -624,16 +689,7 @@ export class OptionListForm extends LitElement {
       </td>
       <td>
         <wt-row-actions align="end" label=${`${t("options.option_actions")}: ${label.name}`}
-          ><wt-button
-            icon="menu-edit"
-            data-test=${`edit-label-${index}`}
-            .disabled=${this.busy}
-            @click=${(event: Event) => {
-              event.stopPropagation();
-              this.#openEditor(label);
-            }}
-            >${t("action.edit")}</wt-button
-          >${rowActionTail(true, [
+          >${this.#labelEditAction(label, index, href)}${rowActionTail(true, [
             html`<wt-button
               icon="menu-delete"
               variant="danger"
@@ -790,6 +846,11 @@ export class OptionListForm extends LitElement {
               }}
             ></wt-switch>
           </div>
+          ${
+            this.unavailableOption
+              ? html`<wt-notice duration="0">${t("options.edit_unavailable")}</wt-notice>`
+              : nothing
+          }
           ${this.#labelsSection(errors, byLabel)}
         </div>
         <wt-form-actions slot="footer" .error=${bottom}

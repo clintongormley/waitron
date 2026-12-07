@@ -40,7 +40,8 @@ import type {
 } from "../api/client.js";
 import { DashboardQueries } from "../api/query-controller.js";
 import { guideHref } from "../help-guide.js";
-import { dashboardPath, modifierListPath } from "../navigation.js";
+import { dashboardPath, modifierListPath, optionEditor } from "../navigation.js";
+import { ChildEditorAddress, childNavigationScopes } from "./child-editor-address.js";
 import { currentLocale, fill, t } from "../i18n/t.js";
 import { codeMessage, codeOf } from "../i18n/codes.js";
 import { extraProductChoices, type ExtraProductChoice } from "../widgets/extra-product-choices.js";
@@ -126,6 +127,18 @@ export class ModifiersScreen extends LitElement {
   @property({ type: Boolean }) canReadCourses = true;
   readonly #url = new UrlStateController(this, () => this.#restore(), dashboardPath);
   readonly #editorHistory = new DialogEntryHistory(this.#url, "list");
+  readonly #optionAddress = new ChildEditorAddress(this.#url, "list", optionEditor, () =>
+    this.#restore(),
+  );
+  @state() private optionId: string | null = null;
+
+  navigationScopes(destination: URL): readonly object[] | undefined {
+    return childNavigationScopes(destination, optionEditor, () =>
+      this.shadowRoot
+        ?.querySelector("dashboard-option-list-form")
+        ?.shadowRoot?.querySelector("dashboard-option-label-form"),
+    );
+  }
   @state() private unavailableList = false;
   @state() private extraLists: ExtraListRow[] = [];
   @state() private optionLists: OptionListRow[] = [];
@@ -269,10 +282,14 @@ export class ModifiersScreen extends LitElement {
     if (this.#url.read("dashboard") !== this.kind) return;
     const id = this.#url.read("list");
     if (id === null) {
+      this.optionId = null;
       if (this.editing?.value) this.#dismissEditor();
+      this.#optionAddress.clear();
       return;
     }
-    if (this.loading || this.loadError || this.editing?.value?.id === id) return;
+    if (this.loading || this.loadError) return;
+    this.optionId = this.#optionAddress.read(id);
+    if (this.editing?.value?.id === id) return;
     const list = this.#lists(this.kind).find((each) => each.id === id);
     if (list) this.#edit(this.kind, list);
     else {
@@ -283,7 +300,7 @@ export class ModifiersScreen extends LitElement {
   }
   #openList(id: string): void {
     if (this.#url.read("dashboard") !== this.kind) return;
-    void this.#editorHistory.push(id);
+    void this.#editorHistory.push(id, [optionEditor]);
     if (!navigationGuardFor(window)) this.#restore();
   }
   #closeEditor(): void {
@@ -306,11 +323,12 @@ export class ModifiersScreen extends LitElement {
       const address = new URL(guard.href);
       address.pathname = modifierListPath(this.kind);
       guard.rewrite(address);
-    } else this.#url.write({ list: null }, true);
+    } else this.#url.write({ list: null, [optionEditor]: null }, true);
   }
   #dismissEditor(): void {
     this.#resetProductEditor();
     this.editing = null;
+    this.optionId = null;
   }
   #lists(kind: Kind): ModifierList[] {
     return kind === "extras" ? this.extraLists : this.optionLists;
@@ -821,6 +839,8 @@ export class ModifiersScreen extends LitElement {
       ${this.#productEditor.render(editing?.kind === "extras")}
       <dashboard-option-list-form
         .open=${editing?.kind === "options"}
+        .optionAddress=${this.#optionAddress}
+        .optionId=${this.optionId}
         .value=${editing?.kind === "options" ? (editing.value as OptionList | null) : null}
         .busy=${this.busy}
         .languages=${this.locales ?? { defaultLanguage: "en", languages: ["en"] }}
