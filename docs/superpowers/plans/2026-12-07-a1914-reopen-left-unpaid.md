@@ -1,85 +1,108 @@
 # A1914: reopen a bill marked Left unpaid
 
-Status: plan, lane L, 2026-12-07. Fiscal: the owner lands it. Queued by the watcher 12:13 from the
-owner's words while landing #5456: "this seems to indicate a wider problem that prevents us from
-opening unpaid bills later on, which we will need to do. so land this, but queue a fix for reopening
-bills marked as left unpaid" (`~/waitron-campaign-l/questions.md`, "WATCHER 2026-12-07 12:13").
-Line numbers are main `1256ec8494` (#5456). "Read" means I read the code there; "ran" means the
-probe in §9, reverted, `git status` clean after.
+Status: plan, lane L, 2026-12-07; revised the same day after a fresh-context read (1 critical, 7
+important, 8 minor findings, all folded in). Fiscal: the owner lands it. Queued by the watcher 12:13
+from the owner's words while landing #5456: "this seems to indicate a wider problem that prevents us
+from opening unpaid bills later on, which we will need to do. so land this, but queue a fix for
+reopening bills marked as left unpaid" (`~/waitron-campaign-l/questions.md`, "WATCHER 2026-12-07
+12:13"). Line numbers are main `1256ec8494` (#5456). "Read" means I read the code there; "ran" means
+a probe in §9, reverted, `git status` clean after; "the reviewer ran" means the plan read's own runs.
 
 **No migration and no schema change.** The departure row stays where it is; the lane may start this
-whenever it is cleared.
+whenever it is cleared. **Gate:** Task 3 (the till) waits for the owner to approve a drawing (§6).
 
 ## 1. Should this exist?
 
 Yes. Today a printed bill marked **Left unpaid** can be paid in full or closed as a deferred payment
 from Find a bill, but never reopened: not when the guests come back to split it, not when it was
 marked by mistake, and not to give a deposit back properly. The owner's outcome is one new exit: the
-same **Reopen bill** staff already use, offered on such a bill. Nothing else changes.
+same **Reopen bill** staff already use, offered on such a bill.
 
 ## 2. What Left unpaid does today (read)
 
 - **Till:** bill menu (⋮) → **Record unpaid departure**, a reason, a supervisor's PIN when needed
-  (guide `table-service.md:969-972`).
+  (`apps/server/src/guide/en/table-service.md:969-972`).
 - **Route:** `recordUnpaidDeparture`, `apps/server/src/unpaid-departure.ts:66-178`. Permission
   `sale.void` with an override (`:80-84`). If the bill is not yet printed it **issues the invoice**
-  now (an F2 receipt, or the F1 full invoice already chosen) through `issueUnpaidInvoice`
-  (`:109-127`). A printed bill files **nothing**. It writes one `unpaid_departures` row: bill, invoice,
-  amount still owed, reason, who (`:279-293`). That table is append-only (`packages/db/src/classification.ts:101-105`)
-  and holds one row per bill (`unpaid_departures_working_order_key`,
-  `packages/db/src/schema/unpaid-departures.ts:57`). It stops the bill's fired, unserved kitchen
-  dishes, keeping their charge (`:185-260`), stamps `collected_at`, and closes the party (frees the
-  table) once no other bill holds it (`:164-178`, `party-close.ts:120-158`). The bill stays `placed`.
-- **Find a bill:** the bill is `left_without_paying` (`find-bill-bills.ts:124-128`); the strip counts it;
-  the "owed" filter finds it (`:152`). Opening it shows the **collection window**
+  now (an F2 receipt, or the F1 full invoice already chosen, `:109-127`). A printed bill files
+  **nothing**. It writes one `unpaid_departures` row: bill, invoice, amount still owed, reason, who
+  (`:279-293`). That table is append-only (`packages/db/src/classification.ts:101-105`) and holds one
+  row per bill (`packages/db/src/schema/unpaid-departures.ts:57`). It stops the bill's fired, unserved
+  kitchen dishes, keeping their charge and sending cancellation slips (`:153-169`, `:185-260`), stamps
+  `collected_at`, and closes the party (frees the table) once no other bill holds it (`:164-178`,
+  `party-close.ts:120-158`). The bill stays `placed`.
+- **Readers of the departure row**, every one keyed on the bill's id: `find-bill-bills.ts:132`, the
+  join in `orders-list.ts` (status at `:112`), `owed-receipts.ts`, `served-dishes.ts`,
+  `order-group-reads.ts:500`, `meal-end.ts`, `party-close.ts`, `parties.ts` and the dashboard's
+  `live-queries.ts` (`rg unpaidDepartures apps packages`). No report or accountant workbook reads it:
+  the invoice counts as issued and unpaid, like any.
+- **Find a bill:** the bill is `left_without_paying` (`find-bill-bills.ts:124-128`); the strip counts
+  it; the "owed" filter finds it (`:152`). Opening it shows the **collection window**
   (`apps/till/src/till-app.ts:5456-5488`, `widgets/find-bill-dialog.ts:393-467`): what is owed, tiles
   **Full invoice instead** and **Close as deferred payment**, then cash or card for the whole amount.
-- **Dashboard orders:** status "Left without paying" (`orders-list.ts:112`); the order's detail shows the
-  departure (`orders-detail.ts:686-697`).
+  The dashboard's order detail shows the departure (`orders-detail.ts:686-697`).
 - **Later payment:** the collection window takes the rest; or **Close as deferred payment**
-  (`deferred-close.ts:84-89`; till `state/deferred-close.ts:156-177`) settles it with a deferred tender
-  for good. No reader in a report or the accountant's workbook reads `unpaid_departures` (every reader,
-  `rg unpaidDepartures apps packages`): the invoice counts as issued and unpaid, like any.
-- **Reopen today:** refused `bill.left_unpaid` (`bill-reopen-state.ts:18-23`), pinned by
-  `split-after-print.test.ts:621` and `reopen-with-advance.test.ts:1032`.
+  (`deferred-close.ts:84-89`) settles it for good.
+- **Close of the business day:** issues only open or placed table bills with no invoice
+  (`close-of-day.ts:236-269`, the reviewer read; I read its `open`/`placed` filter), so it never
+  picks up a departed bill, which already has one.
+- **Reopen today:** refused `bill.left_unpaid` (`bill-reopen-state.ts:18-23`).
 
 ## 3. What Reopen bill does on a normal printed bill (read)
 
 `POST /api/working-orders/:id/split-after-print` (`till-drawer-and-cancel-routes.ts:144-178`):
-permission `payment.take` ("Take payments", guide `:1033`), no PIN, and the device profile's
-reopen right (`assertMayReopenPrinted`). `reopenToSplitIn` (`split-after-print.ts:119-155`) checks the
-bill's state (`billReopenRefusal`), its money (`refuseSplitMoney`: nothing pending or under way), its
-unserved dishes; opens a **new** open bill in the same party naming the old in `reopened_from`, copying
-its dishes and discounts (`:94-134`, `:410-482`); files a **whole credit** of the receipt (an R5; on a
-full invoice an R4 to the customer, `cancel-credit.ts:81-93`); abandons the old bill; carries its
-received payments to the new one (`split-after-print-money.ts:38`). A deposit the receipt took off is
-no longer taken off; it goes back on the reopened bill (A1885 RA-D4, `reopen-with-advance.test.ts:954`).
+permission `payment.take` ("Take payments"), no PIN, the device's reopen right
+(`assertMayReopenPrinted`) and the bill's own zone (`:146-152`). `reopenToSplitIn`
+(`split-after-print.ts:119-155`) checks the bill's state (`billReopenRefusal`), its money
+(`refuseSplitMoney`), its unserved dishes; opens a **new** open bill in the same party naming the old
+in `reopened_from`, copying its dishes, discounts and service cancellations (`:94-134`, `:410-482`);
+files a **whole credit** of the receipt (an R5; on a full invoice an R4 to the customer,
+`cancel-credit.ts:81-93`); abandons the old bill; carries its received payments to the new one; and
+moves the party's revision on (`:141`). A deposit the receipt took off goes back on the reopened bill
+(A1885 RA-D4, `reopen-with-advance.test.ts:954`). Pay by items or by an amount on a printed bill
+reopens through the same function (`pay-for-items.ts:437`), after checking the party is open (`:434`).
 
 ## 4. What changes
 
-**The left-unpaid mark.** It stays, unchanged, on the old bill as history: the departure happened. The
-reopened bill is a new bill with no departure row, so every reader treats it as an ordinary open bill;
-the old one is abandoned and credited, so Find a bill drops it (`find-bill-bills.ts:57`, live bills
-only) and the dashboard lists it as cancelled, like any reopened bill (`orders-list.ts:111`). If the
-guests leave again, the new bill takes its own departure row; the one-row-per-bill key allows it.
+**The left-unpaid mark** stays, unchanged, on the old bill as history. The reopened bill is a new bill
+with no departure row, so every reader in §2 treats it as an ordinary open bill; the old one is
+abandoned and credited, so Find a bill drops it (`find-bill-bills.ts:57`, live bills only) and the
+dashboard lists it as cancelled (`orders-list.ts:111`). The reviewer ran cash on the old bill after
+reopening: `409 working_order.not_open`. If the guests leave again, the new bill takes its own row.
 
-**The table.** Lifting the refusal alone is not enough. Ran (P1): with `bill.left_unpaid` lifted, Reopen
-bill on a departed single-bill table succeeds, and the new open bill sits in the **closed** party with
-no table. No till screen can reach it. So:
+**The table.** Lifting the refusal alone is not enough. Ran (P1): with `bill.left_unpaid` lifted,
+Reopen on a departed single-bill table succeeds, and the new open bill sits in the **closed** party
+with no table, where no till screen reaches it. So:
 
-- **Party still open** (marked by mistake while the table is seated, or another bill keeps it): Reopen
-  works exactly as today, from the bill menu on the table.
-- **Party closed** (the usual case once the guests have gone): Reopen asks where the bill goes, and the
-  server reopens it and moves the new bill there in the same transaction with the existing
-  `moveBill` (`move-bill.ts:141-146`: "a free table (a new party), [another party] or the counter").
-  The old table may be free, reused by new guests, or removed; the person picks (DA1).
+- **Party still open** (marked by mistake while the table is seated, or another bill keeps it):
+  Reopen works exactly as today, from the bill menu on the table.
+- **Party closed** (the usual case once the guests have gone): the request names a table, and the
+  server reopens the bill and moves the new bill there in the same transaction with `moveBill`
+  (`move-bill.ts:141-146`): a free table seats a new party, a seated one takes it in (DA1).
+
+**`moveBill` refuses a closed source party today** (the reviewer ran): `moveBillOnce` →
+`guardPathParty` → `guardParty` → `checkAndBumpParty(…, "open")` (`parties.ts:478-489`, `:533-535`)
+answers `party.not_open`. **Chosen (i):** a narrow option on `moveBill`, set only by the reopen inside
+its own transaction, that accepts the closed source party, passing its revision as `reopenToSplitIn`
+leaves it (`split-after-print.ts:141`). This changes a guard every Move bill command passes: a risk
+trigger. The route never sets the option, and a test pins that an ordinary Move bill from a closed
+party is still refused `party.not_open`. **Alternative (ii):** open the new bill directly in the
+destination party; it loses the allergies Move bill carries to the new party (`move-bill.ts:285`,
+`:311`), so not chosen.
 
 **The refusal.** `billReopenRefusal` keeps `bill.left_unpaid` only for a departed bill whose party is
-closed when the request names no place to go. It stays reachable (a stale till, Pay for items from an
-old read), its words stay true ("This bill was recorded as left unpaid, so its guests have gone."),
-and nothing guards its reachability by code (`scripts/errors-reachable.test.ts` checks module
-imports, not codes; `alert-codes.test.ts` is alerts only). `advance-taken-off.ts:139` asks the same
-function as "could a place be chosen", so a departed table bill counts as reopenable.
+closed when the request names no table. It stays reachable (a stale till), its words stay true ("This
+bill was recorded as left unpaid, so its guests have gone."), and no guard checks codes for
+reachability (`scripts/errors-reachable.test.ts` checks imports; `alert-codes.test.ts` is alerts).
+`advance-taken-off.ts:139` asks the same function as "could a table be named", so a departed table
+bill counts as reopenable; the reviewer ran it: `reopenBill: true` after the departure, so the plain
+refund is refused.
+
+**Dishes the departure stopped.** Reopen copies the departure's cancellations to the new bill
+(`split-after-print.ts:461-473`), and with no departure row they count as charged
+(`served-dishes.ts:35-60`). So a bill marked by mistake comes back with those dishes stopped and still
+charged, and the kitchen is not told again. Staff take a charge off with **Discount…** as after any
+reopen. The guide says so (Task 4).
 
 **Cases (real events only):**
 
@@ -88,116 +111,138 @@ function as "could a place be chosen", so a departed table bill counts as reopen
 | Printed, nothing paid, left unpaid | Reopen: R5 credit (R4 on a full invoice), new bill owes the whole total |
 | Part paid, then left unpaid | Reopen carries the payment, as for any reopen (`carryReceivedPayments`) |
 | Deposit taken off (A1885 lock) | Reopen frees it; it goes back on the reopened bill; the plain refund is refused (`reopenBill`) |
-| Closed as deferred payment | Unchanged: settled, so `working_order.not_placed` (`working-order-counter.ts:376`); closed for good, as the guide says |
-| Counter order | Unchanged: `bill.not_at_table`. A Counter order cannot be left unpaid (the departure needs a party) |
-| Unserved dishes still listed | Unchanged: Reopen's own panel (`refuseUnservedDishes`) |
+| Closed as deferred payment | Unchanged: settled, so `working_order.not_placed` (`working-order-counter.ts:376`) |
+| Counter order | Unchanged: `bill.not_at_table`; a Counter order cannot be left unpaid (the departure needs a party) |
+| Pay by items, departed bill, party open | Reopens it in its party and collects, like Reopen (Task 1 test); party closed: `party.not_open` (`pay-for-items.ts:434`) |
+| Still open when the day ends | The reopened bill opened at the reopen (`working-order-open.ts:254-267`) and gets a receipt like any open bill |
 
-**What it files.** Left unpaid: unchanged. Reopen: the same whole credit as today. No new record
-shape; `computeHuella`, chaining, numbering and the append-only triggers are untouched.
+**What it files.** Left unpaid: unchanged. Reopen: the same whole credit as today, no new record
+shape. `computeHuella`, chaining, numbering and the append-only triggers are untouched.
 
-**#5456's second exception** goes for table bills. A deposit on a left-unpaid table bill now goes back
-only through the reopened bill, filed. It stays for a Counter order issued unpaid that took a deposit
-off (`reopen-with-advance.test.ts:1077`; `advance-taken-off.test.ts:84-98` builds one), because a
-Counter order cannot be reopened (DA2). The tip exception stays.
+**#5456's second exception** goes for table bills: a deposit on a left-unpaid table bill goes back only
+through the reopened bill, filed. It stays for a Counter order issued unpaid that took a deposit off
+(`reopen-with-advance.test.ts:1077`; `advance-taken-off.test.ts:84-98` builds one), because a Counter
+order cannot be reopened (DA2). The tip exception stays.
 
-## 5. Worked example (figures ran in P1 unless marked)
+## 5. Worked example
 
 Table 2, Grill for two €72.00 at 10% (65.45 + 6.55). Deposit A/1 €20.00 (18.18 + 1.82). Print: the
 table's receipt files €52.00 (47.27 + 4.73), taking A/1 off. The party leaves; Left unpaid records
 €52.00 owed and frees Table 2. Next day they come back. Staff open the bill in Find a bill, choose
-**Reopen bill**, pick Table 2 (free): Waitron files the receipt's credit, −€52.00 (−47.27, −4.73), and
-seats a new party at Table 2 with the reopened bill: total €72.00, €20.00 received (A/1's payment),
-€52.00 owing. A guest wants the deposit back: Give money back on A/1, €20.00, files −€20.00 (−18.18,
-−1.82); printing again files €72.00 (65.45 + 6.55), and they pay €72.00. (The last two figures are
-RA-D4's assertions, `reopen-with-advance.test.ts:987-995`, on a bill not left unpaid: read, not run
-here.) Today the same guest's deposit goes back by a plain refund that files nothing (ran, P1:
-`plain-before 200`).
+**Reopen bill** and Table 2 (free): Waitron files the receipt's credit, −€52.00 (−47.27, −4.73), and
+seats a new party at Table 2 with the reopened bill: total €72.00, A/1's €20.00 counted, €52.00
+owing (ran, P1). A guest wants the deposit back: Give money back on A/1 files −€20.00 (−18.18,
+−1.82); the reopened bill then owes €72.00 with €0.00 received; printing again files €72.00
+(65.45 + 6.55) (the reviewer ran these three, with the party put back on its table by hand in place
+of the move). Today the same deposit goes back by a plain refund that files nothing (ran, P1:
+`plain-before 200`). Invoice numbers other than A/1 are not shown.
 
 ## 6. Who may reopen; what the till shows
 
-**Permission (DA3):** the same as Reopen bill: `payment.take` and the device's reopen right, no PIN.
-Reopening writes no money off; the debt carries on in full on the reopened bill. The move inside it
-takes `moveBill`'s table checks, not a second permission.
+**Permission (DA3):** Reopen bill's: `payment.take` and the device's reopen right, no PIN; reopening
+writes no money off. Naming a table adds the Move bill route's own checks (Task 1).
 
 **Where:** (1) the bill menu on the table, while the party is open: drop `bill.leftUnpaid !== true`
-(`till-table-order-screen.ts:5174`); (2) Find a bill's collection window, for a table bill: a third
-row tile **Reopen bill**, then the place picker when the party has closed; the till opens the chosen
-table with the reopened bill on screen.
+(`till-table-order-screen.ts:5174`); (2) Find a bill's collection window, for a table bill whose
+party has closed: a third row tile **Reopen bill**, then a table picker read from the floor, as the
+Move bill panel reads it; the till opens the chosen table with the reopened bill on screen.
 
-**Current design** (lane rule 5): bill menu, `till/` `i` 2–3 and `j` B, till redesign §6, approved
-26 Nov: it already draws Reopen bill. Find a bill, `till/` `be`–`bh`, approved 26 Nov: `be` draws the
-list, not the collection window, and I found **no approved frame of the collection window** or of a
-place picker reached from it. The PR shows the owner the window and picker in both themes and at
-phone width, and writes a `Design rule change:` line only if the look changes a rule.
+**Current design** (lane rule 5): the bill menu has no current frame drawing Reopen bill (`till/` `i`
+2–3 and `j` B, approved 26 Nov, do not show it); its row is on main, so offering it on one more bill is
+not a look change. Find a bill, `till/` `be`–`bh`, approved 26 Nov: `be` draws the list, not the
+collection window. **No approved frame draws the collection window, its new tile, or the table picker
+reached from it.** **Gate:** before Task 3 is built, a drawing of the window with the tile and of the
+picker, both themes and phone width, goes to the owner (lane P draws it, or the lane with lane P's
+pieces) and is approved; the PR then writes a `Design rule change:` line only if the look changes a
+rule.
 
-**Pieces used:** action row tile, `wt-choice-tile size="row" check-position="none"`
-(`packages/ui/src/components/wt-choice-tile.ts`, shared-pieces.md, "Find a bill's Full invoice
-instead and Close as deferred payment"); place picker, the Move bill panel's table list
-`tableTarget` (`apps/till/src/widgets/table-targets.ts`) with its **To the counter** row and empty
-state (`screens/till-table-order-move-panel.ts:86-103`); refusal line, `wt-form-actions`' error
-(`find-bill-dialog.ts:442-445`). No new piece.
+**Pieces used:** action row tile, `wt-choice-tile size="row" check-position="none"` with a leading
+`wt-icon` and a hint like its siblings (`packages/ui/src/components/wt-choice-tile.ts`;
+`find-bill-dialog.ts:413-434`; shared-pieces.md's action-row entry); table picker, the Move bill
+panel's table list `tableTarget` (`apps/till/src/widgets/table-targets.ts`) and its seated/free reads
+(`seatedRead`, `otherPartyRead`), without its **To the counter** row (DA1); refusal line,
+`wt-form-actions`' error (`find-bill-dialog.ts:442-445`). No new piece.
 
-**Words** (facts only, English and Spanish): the tile reuses `split.action` "Reopen bill" / «Reabrir
-cuenta» with no hint; the picker heading "Reopen at" / «Reabrir en». No new refusal: a stale read
-gets `bill.left_unpaid`'s existing sentence; a taken table gets `moveBill`'s existing refusals.
+**Words** (facts only, English and Spanish): tile `split.action` "Reopen bill" / «Reabrir cuenta»,
+icon `undo`, hint "back to a table" / «de nuevo en una mesa»; picker heading "Reopen at" / «Reabrir
+en»; empty state "No tables" / «No hay mesas» (`table.no_other_tables`, "No other tables", is wrong for
+a bill with no table; `floor.no_tables` names one zone). No new refusal: a stale read gets
+`bill.left_unpaid`'s sentence; a clash gets the move's existing `party.out_of_date` words.
 
 ## 7. Decisions
 
 | # | Question | Default | Who |
 | --- | --- | --- | --- |
-| DA1 | Where a reopened bill goes once its party closed | (a) the person picks a free or seated table, or the counter, as Move bill does; (b) always to the counter as a parked order; (c) back to its own table, refused when taken | owner, via the watcher |
+| DA1 | Where a reopened bill goes once its party closed | (a) the person picks a free or seated table; (b) back to its own table, refused when taken. Not the counter: it needs a venue counter, turns a table bill into a Counter order, and a Counter order cannot be marked Left unpaid again | owner, via the watcher |
 | DA2 | A Counter order issued unpaid with a deposit taken off | (a) keep its plain refund (outside the owner's words); (b) queue Reopen for Counter orders | watcher |
 | DA3 | Permission to reopen a left-unpaid bill | (a) Reopen bill's (`payment.take`); (b) Left unpaid's (`sale.void` with a PIN) | owner, via the watcher |
+| DA4 | How `moveBill` takes a bill from a closed party | (i) a narrow option only the reopen sets; (ii) open the bill in the destination party, losing its allergies | watcher (risk trigger) |
 
 ## 8. Tasks (one PR; TDD, each failing test seen first)
 
-**Task 1, server (`bill-reopen-state.ts`, `split-after-print.ts`, the route, `advance-taken-off.ts`).**
-The route takes an optional `to` (`{ tableId, otherParty }` or `{ counter: true }`), required when the
-departed bill's party is closed. Failing tests first, in `split-after-print.test.ts`:
-"reopens a bill its party left unpaid while the party is still open, at its own table";
-"reopens a departed bill whose party closed onto the free table picked, as a new party, crediting its
-receipt"; "…onto a table seated since, joining that party"; "refuses a departed bill whose party
-closed when no place is named, `bill.left_unpaid`, writing nothing" (control: the refusal is reached
-and nothing is credited); "a reopened departed bill left unpaid again takes its own departure".
-Control by deletion: drop the move and the second test fails on the closed party (P1's state).
+**Task 1, server** (`bill-reopen-state.ts`, `split-after-print.ts`, `move-bill.ts`, the reopen route,
+`advance-taken-off.ts`). The reopen body takes an optional `to: { tableId }` with `otherPartyId`,
+`expectedOtherPartyRevision` and the destination's `expectedEdits` (`move-bill.ts:65-86`,
+`:198-202`), and `zoneConfirmation`; it is required when the departed bill's party is closed. With
+`to`, the route adds the Move bill route's checks (`till-bill-move-routes.ts:216-254`): the device
+action `take-orders`, `checkZones` on the target table, `refuseTakenOff(tx, [tableId])`, and
+`zoneConfirmation` for a closed zone. **All destination checks run before `creditWholeInvoice`**, so a
+refusal writes nothing; then the reopen, then `moveBill` with the closed-party option. Failing tests
+in `split-after-print.test.ts`: reopens a departed bill while its party is open, at its own table;
+reopens a departed bill whose party closed onto a free table, as a new party, crediting its receipt,
+**with no kitchen job and no "moved" slip printed**; onto a seated table, joining that party; refuses
+with no table named, `bill.left_unpaid`; one refusal per check (`take-orders` missing, zone not
+served, table taken off, closed zone unconfirmed); **the clash**: the till reads the table free,
+another till seats it, Reopen is refused `party.out_of_date` (`inspectTargetTable`,
+`move-bill.ts:457-459`, through `refuseMovedParty`, `parties.ts:546-552`, read) with nothing credited, the chain
+unchanged and the bill still departed; a reopened departed bill left unpaid again takes its own row.
+In `move-bill` tests: an ordinary Move bill from a closed party is still `party.not_open`. In
+`pay-for-items` tests: Pay by items on a departed bill whose party is open reopens it in its party.
+Control by deletion: drop the move and the free-table test fails on P1's closed party.
 
-**Task 2, deposits.** Rewrite `reopen-with-advance.test.ts:1032` and `:1054` (changed test checks
-below). Move `give-back-advances.test.ts:620`'s setup to a Counter order (`placedWithDeposit`'s
-shape), since a table bill can no longer reach that plain refund; its assertions stay.
+**Task 2, deposits.** Rewrite `reopen-with-advance.test.ts:1032` and `:1054`; move
+`give-back-advances.test.ts:620`'s setup to a Counter order (`placedWithDeposit`'s shape), since a
+table bill no longer reaches that plain refund; its assertions stay.
 
-**Task 3, till.** Drop the `leftUnpaid` condition at `till-table-order-screen.ts:5174`; add the tile
-and picker to the collection window; open the chosen table after. Failing tests: the table-screen case
-`till-app-table-service.test.ts:5007` offers Reopen; "the collection window of a departed table bill
-offers Reopen bill, asks where, and opens that table"; "a Counter bill's window offers no Reopen
-bill". Look at it in both themes and at phone width.
+**Task 3, till** (after the §6 gate). Drop the `leftUnpaid` condition at
+`till-table-order-screen.ts:5174`; add the tile and the picker to the collection window, sending what
+the floor read; on a refusal the window shows it and the picker reads the floor again; on success open
+the chosen table. Failing tests: the collection window of a departed table bill offers Reopen bill,
+asks for a table and opens it; a clash refusal shows in the window and the picker reloads; a Counter
+bill's window offers no Reopen bill. Look at it in both themes and at phone width.
 
-**Task 4, docs.** Guide `table-service.md:560-563` and `es/table-service.md:597` (exception narrowed to
-a Counter order's ticket), `:976-977` and its twin (Reopen bill from Find a bill), the Reopen paragraph
-(`:1028-1033`); `docs/backlog/fiscal.md:116-120`; the adviser sheet note at
-`docs/compliance/2026-11-19-adviser-meeting.md:303` (a dated line, not a rewrite); a dated pointer in
-`2026-12-06-a1885-route-a.md:28-29`; the till backlog's Task 17 list
-(`docs/backlog/till.md:218`) if it names the refusal. Grep "can no longer be reopened", "ya no se
-pueda reabrir", "left unpaid" again before pushing.
+**Task 4, docs.** `apps/server/src/guide/en/table-service.md:560-563` and
+`apps/server/src/guide/es/table-service.md:597` (exception narrowed to a Counter order's ticket);
+`en:976-977` and its Spanish twin (Reopen bill from Find a bill, onto a table; dishes the departure
+stopped stay stopped and charged); the Reopen paragraph (`en:1028-1033`); `docs/backlog/fiscal.md:116-120`;
+a dated line under the adviser sheet's note (`docs/compliance/2026-11-19-adviser-meeting.md:303`); a
+dated pointer in `2026-12-06-a1885-route-a.md:28-29`. Grep "can no longer be reopened", "ya no se pueda
+reabrir" and "left unpaid" again before pushing.
 
 **Changed test checks.**
 - `reopen-with-advance.test.ts:1032`, before: plain refund 200, one completed refund, no corrective.
   After: refused 409 `advance.taken_off_final_invoice` with `reopenBill: true`, nothing refunded; then
-  reopened at Table 2, given back −20.00, printed 72.00. Control: restoring line 23 of
+  reopened onto Table 2, given back −20.00, printed 72.00. Control: restoring line 23 of
   `bill-reopen-state.ts` turns the 409 back into 200.
-- `:1054`, before: `finalNotFullyPaid` with 10.00. After: `reopenBill: true`, `finalMoneyLeft: "10.00"`,
-  as RA-D4's part-paid case (`:998`).
+- `:1054`, before: `finalNotFullyPaid`, 10.00. After: `reopenBill: true`, `finalMoneyLeft: "10.00"`, as
+  RA-D4's part-paid case (`:998`).
 - `split-after-print.test.ts:621`, before: refused. After: refused only with the party closed and no
-  place named.
+  table named.
+- `apps/till/src/screens/till-table-order-screen.table-menu.test.ts:869`, before: "a presented bill
+  its guests left unpaid offers Nothing was served but no Reopen bill" (`[data-split-after-print]`
+  null). After: it offers both.
 - Golden huella test and `inmutabilidad` pass unedited.
 
-## 9. Probe (ran at `1256ec8494`, reverted)
+## 9. Probes
 
-P1: `bill-reopen-state.ts:23` gated on an env flag; a scratch case in `reopen-with-advance.test.ts`
-(Grill for two, €20.00 deposit, print, Left unpaid, reopen) with `--reporter=default`. Printed: party
-`closed`, 0 tables, old bill `placed` and departed before; after reopen, old `abandoned`, new `open`,
-`reopened_from` set, no departure, **same closed party, 0 tables**; corrective −52.00
-(−47.27/−4.73); new bill 72.00, 20.00 received. A plain refund before reopening answered 200. The
-failing case for the party claim would have printed an open party or a table count of 1.
+P1 (ran at `1256ec8494`, reverted): `bill-reopen-state.ts:23` gated on an env flag; a scratch case in
+`reopen-with-advance.test.ts` (Grill for two, €20.00 deposit, print, Left unpaid, reopen),
+`--reporter=default`. Before: party `closed`, 0 tables, old bill `placed`, departed. After reopen: old
+`abandoned`, new `open` with `reopened_from`, no departure, **same closed party, 0 tables**;
+corrective −52.00 (−47.27/−4.73); new bill 72.00 with 20.00 received. A plain refund before reopening
+answered 200. The failing case for the party claim would have printed an open party or 1 table.
+The reviewer's runs: `moveBill` from the closed party `party.not_open`; cash on the old bill
+`409 working_order.not_open`; `reopenBill: true` after the departure; §5's give-back figures.
 
 ## 10. Beside other work
 
@@ -207,7 +252,8 @@ reopenable, so it answers `customer_change.reopen_first`, and Task 21 serves Cou
 
 ## 11. Size and risk
 
-About 150 production lines (server 70, till 80) and 400 test lines, plus guide and backlog prose.
-Risk triggers: fiscal (a corrective filed on a new path), concurrency (reopen and move in one
-transaction against a table another till may seat), a by-id read (the bill and the picked table).
-Full review weight.
+About 190 production lines (server 100, till 90) and 550 test lines, plus guide and backlog prose.
+Risk triggers: fiscal (a corrective filed on a new path); a cross-command guard (`moveBill`'s
+open-party check, which every Move bill passes); concurrency (reopen and move in one transaction
+against a table another till may seat); a by-id read (the bill and the named table). Full review
+weight.
