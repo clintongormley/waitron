@@ -297,68 +297,81 @@ it("as a panel gives each of its buttons a hover cue that keeps the label's colo
   }
 });
 
-it("draws Can't reach the box as the danger panel on a 390 px phone, Try again ending its words' line and the Cloud button wrapping under them", async () => {
-  await pageAt(390, 844);
-  const { el } = await mountWidget<TillMainServerStrip>("till-main-server-strip", {
-    noBoxAnswering: true,
-    showTryNow: true,
-    showCloud: true,
-    silentSince: Date.now() - 22_000,
-  });
-  const strip = el.shadowRoot!.querySelector<HTMLElement>("[data-main-server-strip]")!;
-  const look = getComputedStyle(strip);
-  expect(look.backgroundColor).toBe(tokenColour(el.shadowRoot!, "--wt-color-notice-danger-tint"));
-  expect(look.color).toBe(tokenColour(el.shadowRoot!, "--wt-color-text"));
-  expect(look.boxShadow).not.toBe("none");
-  expect(look.borderTopLeftRadius).toBe("10px");
-  expect(strip.getAttribute("role")).toBe("alert");
+it.each([
+  [1180, "end the words' line"],
+  [300, "wrap under the words"],
+] as const)(
+  "draws Can't reach the box as the danger panel %i px wide, where its buttons %s",
+  async (width, place) => {
+    await pageAt(width, 844);
+    const { el } = await mountWidget<TillMainServerStrip>("till-main-server-strip", {
+      noBoxAnswering: true,
+      showTryNow: true,
+      showCloud: true,
+      silentSince: Date.now() - 22_000,
+    });
+    const strip = el.shadowRoot!.querySelector<HTMLElement>("[data-main-server-strip]")!;
+    const look = getComputedStyle(strip);
+    expect(look.backgroundColor).toBe(tokenColour(el.shadowRoot!, "--wt-color-notice-danger-tint"));
+    expect(look.color).toBe(tokenColour(el.shadowRoot!, "--wt-color-text"));
+    expect(look.boxShadow).not.toBe("none");
+    expect(look.borderTopLeftRadius).toBe("10px");
+    expect(strip.getAttribute("role")).toBe("alert");
 
-  const icon = strip.querySelector<SVGElement>(":scope > svg[data-danger-icon]")!;
-  expect(icon.querySelector("path")!.getAttribute("d")).toContain("M3 3l18 18");
-  expect(getComputedStyle(icon).color).toBe(tokenColour(el.shadowRoot!, "--wt-color-danger"));
-  expect(icon.getBoundingClientRect().width).toBe(22);
+    const icon = strip.querySelector<SVGElement>(":scope > svg[data-danger-icon]")!;
+    expect(icon.querySelector("path")!.getAttribute("d")).toContain("M3 3l18 18");
+    expect(getComputedStyle(icon).color).toBe(tokenColour(el.shadowRoot!, "--wt-color-danger"));
+    expect(icon.getBoundingClientRect().width).toBe(22);
 
-  const heading = strip.querySelector<HTMLElement>("#outage-heading")!;
-  expect(heading.textContent!.trim()).toBe("Can't reach the box.");
-  expect(heading.parentElement!.parentElement).toBe(strip);
-  expect(heading.parentElement!.hasAttribute("data-danger-words")).toBe(true);
-  expect(getComputedStyle(heading).fontSize).toBe("15px");
-  expect(getComputedStyle(heading).fontWeight).toBe("600");
-  const title = heading.getBoundingClientRect();
-  expect(icon.getBoundingClientRect().right).toBeLessThan(title.left);
+    const heading = strip.querySelector<HTMLElement>("#outage-heading")!;
+    expect(heading.textContent!.trim()).toBe("Can't reach the box.");
+    expect(heading.parentElement!.parentElement).toBe(strip);
+    expect(heading.parentElement!.hasAttribute("data-danger-words")).toBe(true);
+    expect(getComputedStyle(heading).fontSize).toBe("15px");
+    expect(getComputedStyle(heading).fontWeight).toBe("600");
+    const title = heading.getBoundingClientRect();
+    expect(icon.getBoundingClientRect().right).toBeLessThan(title.left);
 
-  const lastContact = strip.querySelector<HTMLElement>("[data-last-contact]")!;
-  const carriesOn = strip.querySelector<HTMLElement>("[data-carries-on]")!;
-  for (const line of [heading, lastContact]) expect(getComputedStyle(line).margin).toBe("0px");
-  expect([getComputedStyle(carriesOn).marginTop, getComputedStyle(carriesOn).marginBottom]).toEqual(
-    ["0px", "0px"],
-  );
-  for (const line of [lastContact, carriesOn]) {
-    expect(getComputedStyle(line).fontWeight).toBe("400");
-    expect(getComputedStyle(line).fontSize).toBe("14px");
-  }
-  const buttons = [...strip.querySelectorAll<HTMLElement & LitElement>("wt-button")];
-  expect(buttons.map((host) => host.textContent!.trim())).toEqual([
-    t("server.try_again"),
-    t("cloud_emergency.start"),
-  ]);
-  await Promise.all(buttons.map((host) => host.updateComplete));
-  const contact = lastContact.getBoundingClientRect();
-  expect(contact.top).toBeGreaterThanOrEqual(title.bottom);
-  expect(contact.left).toBeCloseTo(title.left, 0);
-  const [tryAgain, cloud] = buttons.map((host) => host.getBoundingClientRect());
-  const panel = strip.getBoundingClientRect();
-  expect(tryAgain!.left).toBeGreaterThan(Math.max(title.right, contact.right));
-  expect(panel.right - tryAgain!.right).toBeCloseTo(14, 0);
-  expect(tryAgain!.top + tryAgain!.height / 2).toBeCloseTo((title.top + contact.bottom) / 2, 0);
-  expect(cloud!.top).toBeGreaterThanOrEqual(Math.max(contact.bottom, tryAgain!.bottom));
-  expect(cloud!.left).toBeCloseTo(title.left, 0);
-  for (const host of buttons)
-    expect(host.shadowRoot!.querySelector("button")!.getBoundingClientRect().height).toBe(44);
-  const note = carriesOn.getBoundingClientRect();
-  expect(note.top).toBeGreaterThanOrEqual(Math.max(tryAgain!.bottom, cloud!.bottom));
-  expect(note.left).toBeCloseTo(title.left, 0);
-});
+    const lastContact = strip.querySelector<HTMLElement>("[data-last-contact]")!;
+    const carriesOn = strip.querySelector<HTMLElement>("[data-carries-on]")!;
+    for (const line of [heading, lastContact]) expect(getComputedStyle(line).margin).toBe("0px");
+    expect([
+      getComputedStyle(carriesOn).marginTop,
+      getComputedStyle(carriesOn).marginBottom,
+    ]).toEqual(["0px", "0px"]);
+    for (const line of [lastContact, carriesOn]) {
+      expect(getComputedStyle(line).fontWeight).toBe("400");
+      expect(getComputedStyle(line).fontSize).toBe("14px");
+    }
+    const buttons = [...strip.querySelectorAll<HTMLElement & LitElement>("wt-button")];
+    expect(buttons.map((host) => host.textContent!.trim())).toEqual([
+      t("server.try_again"),
+      t("cloud_emergency.start"),
+    ]);
+    await Promise.all(buttons.map((host) => host.updateComplete));
+    const contact = lastContact.getBoundingClientRect();
+    expect(contact.top).toBeGreaterThanOrEqual(title.bottom);
+    expect(contact.left).toBeCloseTo(title.left, 0);
+    const [tryAgain, cloud] = buttons.map((host) => host.getBoundingClientRect());
+    const panel = strip.getBoundingClientRect();
+    if (place === "end the words' line") {
+      expect(tryAgain!.left).toBeGreaterThan(Math.max(title.right, contact.right));
+      expect(cloud!.left).toBeGreaterThan(tryAgain!.right);
+      expect(panel.right - cloud!.right).toBeCloseTo(14, 0);
+      for (const box of [tryAgain!, cloud!])
+        expect(box.top + box.height / 2).toBeCloseTo((title.top + contact.bottom) / 2, 0);
+    } else {
+      expect(tryAgain!.top).toBeGreaterThanOrEqual(contact.bottom);
+      expect(tryAgain!.left).toBeCloseTo(title.left, 0);
+      expect(cloud!.top).toBeGreaterThanOrEqual(contact.bottom);
+    }
+    for (const host of buttons)
+      expect(host.shadowRoot!.querySelector("button")!.getBoundingClientRect().height).toBe(44);
+    const note = carriesOn.getBoundingClientRect();
+    expect(note.top).toBeGreaterThanOrEqual(Math.max(tryAgain!.bottom, cloud!.bottom));
+    expect(note.left).toBeCloseTo(title.left, 0);
+  },
+);
 
 it.each([
   ["the main box is silent and the spare answers", { spareAnswering: true, showSwitch: true }],

@@ -12,7 +12,7 @@ afterEach(() => {
   host = undefined;
 });
 
-async function mountPanel(withIcon: boolean, width = 360) {
+async function mountPanel(withIcon: boolean, width = 560) {
   host = document.createElement("div");
   host.style.width = `${width}px`;
   document.body.append(host);
