@@ -819,6 +819,25 @@ describe("the guest's tip, charged once with the card", () => {
       expect(location.pathname).toBe(tablePath);
     });
 
+    it("on a till, Escape on the tip step goes back to the guest's bill, keeping the choice", async () => {
+      const { el, tablePath, payPath, bill } = await phonePay(false);
+      await tap(el, "[data-guest-leave-tip]");
+      await tap(el, '[data-guest-tip="10"]');
+
+      await userEvent.keyboard("{Escape}");
+      await expect.poll(() => heading(el)).toBe(bill);
+      await expect.poll(() => location.pathname).toBe(payPath);
+      expect(dialog(el)).not.toBeNull();
+      await tap(el, "[data-guest-leave-tip]");
+      expect(pressed(el)).toEqual(["false", "true", "false"]);
+
+      await userEvent.keyboard("{Escape}");
+      await expect.poll(() => heading(el)).toBe(bill);
+      history.back();
+      await expect.poll(() => dialog(el)).toBeNull();
+      expect(location.pathname).toBe(tablePath);
+    });
+
     it("leaves no step behind after Back to the bill", async () => {
       const { el, tablePath, payPath, bill } = await phonePay(false);
       await tap(el, "[data-guest-leave-tip]");

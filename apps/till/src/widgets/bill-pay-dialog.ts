@@ -345,8 +345,9 @@ export class TillBillPayDialog extends LitElement {
   #sent: SentCard | null = null;
   readonly #beforeClose = async (reason: LeaveReason): Promise<boolean> => {
     if (!this.isConnected || !this.#active || this.busy) return false;
-    if (reason === "escape" && this.scanning === "qr") {
-      this.#backFromChild("qr");
+    const step = this.scanning === "qr" ? "qr" : this.guest.tip ? "guest-tip" : null;
+    if (reason === "escape" && step) {
+      this.#backFromChild(step);
       return false;
     }
     if (
