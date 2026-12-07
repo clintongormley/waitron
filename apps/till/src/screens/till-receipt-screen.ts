@@ -176,11 +176,11 @@ function unbrokenNumbers(line: string, numbers: readonly string[]): unknown[] {
   }
 }
 
-/** The document numbers an end line names, whether it says a document could not be sent, and the
- * controls drawn under a line that says so. */
+/** The document numbers an end line names, what failed, drawn as its one red line, and the
+ * controls drawn under that line. */
 export interface EndLineParts {
   numbers: readonly string[];
-  failed?: boolean;
+  failure?: string;
   controls?: unknown;
 }
 
@@ -202,18 +202,28 @@ export async function focusEndLine(root: ShadowRoot, control?: string): Promise<
   )?.focus();
 }
 
-/** The end line over a ticket; one saying a send failed is the form's red refusal line. */
+/** The end line over a ticket in normal text, then what failed as the form's one red refusal line
+ * with the controls under it. */
 export function fullInvoiceLineNote(line: string, parts: EndLineParts = NO_END_PARTS) {
-  if (line === "") return nothing;
-  const words = unbrokenNumbers(line, parts.numbers);
-  return parts.failed === true
-    ? html`<div class="full-invoice-failed" tabindex="-1" data-full-invoice-line>
-          ${formMessage(html`${words}`)}
-        </div>
-        ${parts.controls ?? nothing}`
-    : html`<p class="full-invoice-line" role="status" tabindex="-1" data-full-invoice-line>
-        ${words}
-      </p>`;
+  const failure = parts.failure ?? "";
+  const facts =
+    line === ""
+      ? nothing
+      : html`<p
+          class="full-invoice-line"
+          role="status"
+          tabindex="-1"
+          ?data-full-invoice-line=${failure === ""}
+          data-full-invoice-facts
+        >
+          ${unbrokenNumbers(line, parts.numbers)}
+        </p>`;
+  if (failure === "") return facts;
+  return html`${facts}
+    <div class="full-invoice-failed" tabindex="-1" data-full-invoice-line>
+      ${formMessage(html`${unbrokenNumbers(failure, parts.numbers)}`)}
+    </div>
+    ${parts.controls ?? nothing}`;
 }
 
 export const receiptScreenStyles = css`

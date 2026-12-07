@@ -173,12 +173,7 @@ export const tillTicketViewStyles = css`
     margin: 0 auto var(--wt-space-3);
   }
 
-  [data-end-line-refusal] {
-    flex-basis: 100%;
-  }
-
-  .full-invoice-failed .form-message,
-  [data-end-line-refusal] .form-message {
+  .full-invoice-failed .form-message {
     max-width: none;
     margin: 0;
     overflow-wrap: anywhere;

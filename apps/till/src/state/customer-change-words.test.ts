@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from "vitest";
-import { customerChangeDone, customerChangeRefusal } from "./customer-change-words.js";
+import { customerChangeEnd, customerChangeRefusal } from "./customer-change-words.js";
 import { fill, setLocale } from "../i18n/t.js";
 import { codeMessage } from "../i18n/codes.js";
 import { es } from "../i18n/strings.js";
@@ -119,7 +119,7 @@ describe("customerChangeRefusal", () => {
   });
 });
 
-describe("customerChangeDone", () => {
+describe("customerChangeEnd", () => {
   const corrective = (sent: InvoiceDeliveryAttempt | null) => ({
     saleId: "sale-r1",
     number: "R/1",
@@ -128,8 +128,11 @@ describe("customerChangeDone", () => {
   });
 
   it("says where a corrected customer's corrective invoice went", () => {
-    const details = (sent: InvoiceDeliveryAttempt | null) =>
-      customerChangeDone({ kind: "details", corrective: corrective(sent) });
+    const details = (sent: InvoiceDeliveryAttempt | null) => {
+      const end = customerChangeEnd({ kind: "details", corrective: corrective(sent) });
+      expect(end.failure).toBe("");
+      return end.line;
+    };
     expect(details(attempt({}))).toBe("Corrective invoice R/1 for Acme Catering SL is printing.");
     expect(details(attempt({ status: "sent" }))).toBe(
       "Corrective invoice R/1 for Acme Catering SL has been printed.",
@@ -147,9 +150,6 @@ describe("customerChangeDone", () => {
       details(attempt({ medium: "email", status: "sent", invoiceRecipientEmail: "a@acme.test" })),
     ).toBe("Corrective invoice R/1 for Acme Catering SL has been emailed to a@acme.test.");
     expect(details(null)).toBe("Corrective invoice R/1 for Acme Catering SL has been issued.");
-    expect(details(attempt({ status: "failed" }))).toBe(
-      "Corrective invoice R/1 for Acme Catering SL has been issued but could not be sent.",
-    );
     expect(details(attempt({ status: "unknown" }))).toBe(
       "Corrective invoice R/1 for Acme Catering SL has been issued.",
     );
@@ -158,9 +158,21 @@ describe("customerChangeDone", () => {
     );
   });
 
+  it("says a send that failed as the red line, and the box's refusal of sending it again in its place", () => {
+    const failed = corrective(attempt({ medium: "email", status: "failed" }));
+    expect(customerChangeEnd({ kind: "details", corrective: failed })).toEqual({
+      line: "",
+      failure: "Corrective invoice R/1 for Acme Catering SL has been issued but could not be sent.",
+    });
+    expect(customerChangeEnd({ kind: "details", corrective: failed }, "F/7", "No.")).toEqual({
+      line: "Corrective invoice R/1 for Acme Catering SL has been issued.",
+      failure: "No.",
+    });
+  });
+
   it("says the new invoice and the corrective invoice cancelling the old one", () => {
     expect(
-      customerChangeDone(
+      customerChangeEnd(
         {
           kind: "reissued",
           corrective: { saleId: "sale-r1", number: "R/1", customer: "Acme SL", sent: null },
@@ -168,30 +180,36 @@ describe("customerChangeDone", () => {
         },
         "F/7",
       ),
-    ).toBe("Invoice F/8 for Other SL is printing. Corrective invoice R/1 cancels F/7.");
-    expect(
-      customerChangeDone(
-        {
-          kind: "reissued",
-          corrective: { saleId: "sale-r1", number: "R/1", customer: "Acme SL", sent: null },
-          invoice: {
-            saleId: "sale-8",
-            number: "F/8",
-            customer: "Other SL",
-            sent: attempt({ medium: "email", status: "failed" }),
-          },
-        },
-        "F/7",
-      ),
-    ).toBe(
-      "Invoice F/8 for Other SL has been issued but could not be sent. Corrective invoice R/1 cancels F/7.",
-    );
+    ).toEqual({
+      line: "Invoice F/8 for Other SL is printing. Corrective invoice R/1 cancels F/7.",
+      failure: "",
+    });
+    const moved = {
+      kind: "reissued" as const,
+      corrective: { saleId: "sale-r1", number: "R/1", customer: "Acme SL", sent: null },
+      invoice: {
+        saleId: "sale-8",
+        number: "F/8",
+        customer: "Other SL",
+        sent: attempt({ medium: "email", status: "failed" }),
+      },
+    };
+    expect(customerChangeEnd(moved, "F/7")).toEqual({
+      line: "Corrective invoice R/1 cancels F/7.",
+      failure: "Invoice F/8 for Other SL has been issued but could not be sent.",
+    });
+    expect(customerChangeEnd(moved, "F/7", "No.")).toEqual({
+      line: "Invoice F/8 for Other SL has been issued. Corrective invoice R/1 cancels F/7.",
+      failure: "No.",
+    });
   });
 
   it("says a failed send and a held print in Spanish", () => {
     setLocale("es");
-    const details = (sent: InvoiceDeliveryAttempt) =>
-      customerChangeDone({ kind: "details", corrective: corrective(sent) });
+    const details = (sent: InvoiceDeliveryAttempt) => {
+      const end = customerChangeEnd({ kind: "details", corrective: corrective(sent) });
+      return end.line + end.failure;
+    };
     expect(details(attempt({ status: "failed" }))).toBe(
       fill(es["customer_change.done_same"], {
         number: "R/1",
@@ -210,30 +228,38 @@ describe("customerChangeDone", () => {
 
   it("says them in Spanish", () => {
     setLocale("es");
-    expect(customerChangeDone({ kind: "details", corrective: corrective(attempt({})) })).toBe(
+    expect(customerChangeEnd({ kind: "details", corrective: corrective(attempt({})) }).line).toBe(
       fill(es["customer_change.done_same"], {
         number: "R/1",
         customer: "Acme Catering SL",
         sent: es["customer_change.sent_printing"],
       }),
     );
-    expect(
-      customerChangeDone(
-        {
-          kind: "reissued",
-          corrective: { saleId: "sale-r1", number: "R/1", customer: "Acme SL", sent: null },
-          invoice: { saleId: "sale-8", number: "F/8", customer: "Other SL", sent: null },
-        },
-        "F/7",
-      ),
-    ).toBe(
-      fill(es["customer_change.done_other"], {
+    const moved = {
+      kind: "reissued" as const,
+      corrective: { saleId: "sale-r1", number: "R/1", customer: "Acme SL", sent: null },
+      invoice: { saleId: "sale-8", number: "F/8", customer: "Other SL", sent: null },
+    };
+    const cancels = fill(es["customer_change.done_cancels"], { corrective: "R/1", old: "F/7" });
+    expect(customerChangeEnd(moved, "F/7").line).toBe(
+      `${fill(es["customer_change.done_moved"], {
         number: "F/8",
         customer: "Other SL",
         sent: es["customer_change.sent_issued"],
-        corrective: "R/1",
-        old: "F/7",
-      }),
+      })} ${cancels}`,
     );
+    expect(
+      customerChangeEnd(
+        { ...moved, invoice: { ...moved.invoice, sent: attempt({ status: "failed" }) } },
+        "F/7",
+      ),
+    ).toEqual({
+      line: cancels,
+      failure: fill(es["customer_change.done_moved"], {
+        number: "F/8",
+        customer: "Other SL",
+        sent: es["customer_change.sent_failed"],
+      }),
+    });
   });
 });

@@ -324,8 +324,8 @@ export const en = {
   "customer_change.confirm_same": "Issue corrective invoice",
   "customer_change.confirm_other": "Issue new invoice",
   "customer_change.done_same": "Corrective invoice {number} for {customer} {sent}.",
-  "customer_change.done_other":
-    "Invoice {number} for {customer} {sent}. Corrective invoice {corrective} cancels {old}.",
+  "customer_change.done_moved": "Invoice {number} for {customer} {sent}.",
+  "customer_change.done_cancels": "Corrective invoice {corrective} cancels {old}.",
   "customer_change.sent_printing": "is printing",
   "customer_change.sent_printed": "has been printed",
   "customer_change.sent_held": "is waiting at the office printer",
@@ -3328,8 +3328,8 @@ export const es: Record<StringKey, string> = {
   "customer_change.confirm_same": "Emitir factura rectificativa",
   "customer_change.confirm_other": "Emitir factura nueva",
   "customer_change.done_same": "Factura rectificativa {number} para {customer}: {sent}.",
-  "customer_change.done_other":
-    "Factura {number} para {customer}: {sent}. La factura rectificativa {corrective} anula {old}.",
+  "customer_change.done_moved": "Factura {number} para {customer}: {sent}.",
+  "customer_change.done_cancels": "La factura rectificativa {corrective} anula {old}.",
   "customer_change.sent_printing": "se está imprimiendo",
   "customer_change.sent_printed": "se ha impreso",
   "customer_change.sent_held": "está esperando en la impresora de oficina",

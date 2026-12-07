@@ -59,32 +59,35 @@ function sentWords(sent: InvoiceDeliveryAttempt | null): { sent: string; hold: s
   };
 }
 
-/** The line the invoice shows once Change customer has filed `outcome`; `old` is the number of the
- * version a move cancels. */
-export function customerChangeDone(outcome: CustomerChangeOutcome, old = ""): string {
-  if (outcome.kind === "details") {
-    const { sent, hold } = sentWords(outcome.corrective.sent);
-    return (
-      fill(t("customer_change.done_same"), {
-        number: outcome.corrective.number,
-        customer: outcome.corrective.customer ?? "",
-        sent,
-      }) + hold
-    );
-  }
-  const { sent, hold } = sentWords(outcome.invoice.sent);
-  return (
-    fill(t("customer_change.done_other"), {
-      number: outcome.invoice.number,
-      customer: outcome.invoice.customer ?? "",
-      sent,
-      corrective: outcome.corrective.number,
-      old,
-    }) + hold
-  );
+/** The end line once Change customer has filed `outcome`, `old` being the number of the version a
+ * move cancels: `line` in the ticket's normal text and `failure`, a send that failed, as its one red
+ * line ("" when none did). `refusal`, the box's refusal of sending that document again, takes the
+ * failure's place, the document then said as issued. */
+export function customerChangeEnd(
+  outcome: CustomerChangeOutcome,
+  old = "",
+  refusal = "",
+): { line: string; failure: string } {
+  const document = outcome.kind === "details" ? outcome.corrective : outcome.invoice;
+  const failed = documentWent(document.sent)?.way === "failed";
+  const { sent, hold } =
+    failed && refusal !== ""
+      ? { sent: t("customer_change.sent_issued"), hold: "" }
+      : sentWords(document.sent);
+  const named =
+    fill(
+      t(outcome.kind === "details" ? "customer_change.done_same" : "customer_change.done_moved"),
+      { number: document.number, customer: document.customer ?? "", sent },
+    ) + hold;
+  const cancels =
+    outcome.kind === "details"
+      ? ""
+      : fill(t("customer_change.done_cancels"), { corrective: outcome.corrective.number, old });
+  if (failed && refusal === "") return { line: cancels, failure: named };
+  return { line: cancels === "" ? named : `${named} ${cancels}`, failure: refusal };
 }
 
-/** The document numbers `customerChangeDone` names, for the ticket to keep each on one line, and
+/** The document numbers `customerChangeEnd` names, for the ticket to keep each on one line, and
  * whether its document could not be sent. */
 export function customerChangeParts(
   outcome: CustomerChangeOutcome,

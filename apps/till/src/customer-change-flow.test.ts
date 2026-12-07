@@ -185,7 +185,7 @@ describe("CustomerChangeFlow", () => {
         },
       }),
     );
-    await vi.waitFor(() => expect(opener.partsFor(shown).failed).toBe(true));
+    await vi.waitFor(() => expect(opener.partsFor(shown).failure).toMatch(/could not be sent/));
     expect(controlsOn(opener, shown)).toEqual(["data-end-line-send-again", "data-end-line-print"]);
   });
 
@@ -202,7 +202,7 @@ describe("CustomerChangeFlow", () => {
         },
       }),
     );
-    await vi.waitFor(() => expect(opener.partsFor(shown).failed).toBe(true));
+    await vi.waitFor(() => expect(opener.partsFor(shown).failure).toMatch(/could not be sent/));
     expect(controlsOn(opener, shown)).toEqual([]);
   });
 
@@ -219,7 +219,7 @@ describe("CustomerChangeFlow", () => {
         },
       }),
     );
-    await vi.waitFor(() => expect(opener.partsFor(opened).failed).toBe(true));
+    await vi.waitFor(() => expect(opener.partsFor(opened).failure).toMatch(/could not be sent/));
     expect(controlsOn(opener, opened)).toEqual([]);
   });
 
@@ -252,7 +252,9 @@ describe("CustomerChangeFlow", () => {
         },
       }),
     );
-    await vi.waitFor(() => expect(made.opener.partsFor(stayed).failed).toBe(true));
+    await vi.waitFor(() =>
+      expect(made.opener.partsFor(stayed).failure).toMatch(/could not be sent/),
+    );
     return { ...made, stayed };
   }
 

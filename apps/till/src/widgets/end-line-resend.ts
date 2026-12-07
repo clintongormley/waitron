@@ -1,5 +1,4 @@
 import { html, nothing } from "lit";
-import { formMessage } from "@waitron/ui";
 import "@waitron/ui/src/components/wt-button.js";
 import { codeMessage } from "../i18n/codes.js";
 import { fill, t } from "../i18n/t.js";
@@ -12,7 +11,7 @@ export interface EndLineResend {
    * printer the box offers it; null while no way is offered. */
   print: "reprint" | { printerId: string } | null;
   busy: boolean;
-  /** What the box's refusal of the last press said; "" for none. */
+  /** What the box's refusal of the last press said, drawn in the end line's red line; "" for none. */
   refusal: string;
 }
 
@@ -57,6 +56,5 @@ export function endLineResendControls(
             >${fill(t("customer_change.print_document"), { number: document.number })}</wt-button
           >`
     }
-    ${resend.refusal === "" ? nothing : html`<div data-end-line-refusal>${formMessage(resend.refusal)}</div>`}
   </div>`;
 }

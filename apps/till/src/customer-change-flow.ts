@@ -5,7 +5,7 @@ import type { TillApi } from "./api/client.js";
 import type { CustomerChangeOpen } from "./screens/till-receipt-customer-change.js";
 import type { CustomerChangeDocument, CustomerChangeOutcome } from "./api/customer-change-api.js";
 import type { InvoiceDeliveryAttempt } from "./api/invoice-delivery-api.js";
-import { customerChangeDone, customerChangeParts } from "./state/customer-change-words.js";
+import { customerChangeEnd, customerChangeParts } from "./state/customer-change-words.js";
 import { NO_END_PARTS, type EndLineParts } from "./screens/till-receipt-screen.js";
 import { invoicePrintDestination } from "./screens/ticket-delivery.js";
 import {
@@ -154,11 +154,13 @@ export class CustomerChangeFlow {
 
   #draw(done: Done): void {
     const { outcome, old, resend } = done;
+    const { line, failure } = customerChangeEnd(outcome, old, resend?.refusal);
     this.#done = {
       ...done,
-      line: customerChangeDone(outcome, old),
+      line,
       parts: {
-        ...customerChangeParts(outcome, old),
+        numbers: customerChangeParts(outcome, old).numbers,
+        failure,
         ...(resend !== null && {
           controls: endLineResendControls(resend, {
             sendAgain: (deliveryId) => void this.#resend(done.receipt, deliveryId),

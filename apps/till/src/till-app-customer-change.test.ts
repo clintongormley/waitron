@@ -14,7 +14,7 @@ import {
   till,
 } from "../test/bill-pay-app.js";
 import { transactionRow } from "../test/find-bill-fixtures.js";
-import { changeView } from "../test/customer-change-screen.js";
+import { ACME, changeView } from "../test/customer-change-screen.js";
 import { setLocale } from "./i18n/t.js";
 
 beforeEach(() => {
@@ -97,6 +97,21 @@ const endLine = (el: TillApp) =>
     ?.shadowRoot!.querySelector("[data-full-invoice-line]")
     ?.textContent?.trim();
 
+/** The ticket's red refusal lines, by their words. */
+const redLines = (el: TillApp) =>
+  [
+    ...el
+      .shadowRoot!.querySelector("till-ticket-view")!
+      .shadowRoot!.querySelectorAll(".form-message"),
+  ].map((line) => line.textContent?.trim());
+
+/** The end line's words in the ticket's normal text. */
+const factsLine = (el: TillApp) =>
+  el
+    .shadowRoot!.querySelector("till-ticket-view")
+    ?.shadowRoot!.querySelector("[data-full-invoice-facts]")
+    ?.textContent?.trim();
+
 describe("Change customer from Find a bill", () => {
   it("offers it on a past full invoice and opens the screen, Back naming the ticket", async () => {
     const { el, tile, readCustomerChange } = await openInvoice([
@@ -111,6 +126,49 @@ describe("Change customer from Find a bill", () => {
     expect(screen).not.toBeNull();
     expect(screen.change.saleId).toBe("invoice-7");
     expect(screen.backLabel).toBe("FF-0007");
+  });
+
+  /** Opens FF-0007, its Change customer row read by sale from `customers`, and files `detail`. */
+  async function changedTo(customers: Record<string, string>, detail: unknown) {
+    const receipt = vi.fn((saleId: string) =>
+      Promise.resolve({
+        ...invoiceOf("120.00"),
+        invoiceNumber: saleId === "invoice-8" ? "FF-0008" : "FF-0007",
+        invoiceType: "F1",
+      }),
+    );
+    const opened = await openInvoice([...till.capabilities, "take-orders"], receipt);
+    const named = { "invoice-7": "Acme SL" } as Record<string, string>;
+    opened.readCustomerChange.mockImplementation((saleId: string) =>
+      Promise.resolve(changeView({ customer: { ...ACME, legalName: named[saleId]! } })),
+    );
+    const hint = () => (opened.tile() as { hint?: string } | null)?.hint;
+    await vi.waitFor(() => expect(hint()).toBe("Acme SL"));
+    Object.assign(named, customers);
+    opened.tile()!.click();
+    await flush(opened.el);
+    opened.el
+      .shadowRoot!.querySelector("till-customer-change-screen")!
+      .dispatchEvent(new CustomEvent("customer-change-done", { detail }));
+    return { ...opened, hint };
+  }
+
+  it("names on Change customer the corrected customer of the invoice it opens again", async () => {
+    const { hint, ticket } = await changedTo(
+      { "invoice-7": "Acme Catering SL" },
+      {
+        kind: "details",
+        corrective: { number: "R/2", customer: "Acme Catering SL", sent: null },
+      },
+    );
+    await vi.waitFor(() => expect(hint()).toBe("Acme Catering SL"));
+    expect(ticket().saleId).toBe("invoice-7");
+  });
+
+  it("names on Change customer the new invoice's own customer after a move", async () => {
+    const { hint, ticket } = await changedTo({ "invoice-8": "Other Catering SL" }, moved);
+    await vi.waitFor(() => expect(ticket().saleId).toBe("invoice-8"));
+    await vi.waitFor(() => expect(hint()).toBe("Other Catering SL"));
   });
 
   it("offers nothing on a till that does not take orders", async () => {
@@ -309,11 +367,13 @@ describe("Change customer from Find a bill", () => {
     control("send-again")!.click();
     refuse({ code: "invoice_delivery.email_unavailable" });
 
-    const refusal = () =>
-      ticket().shadowRoot!.querySelector("[data-end-line-refusal]")?.textContent?.trim();
-    await vi.waitFor(() => expect(refusal()).toBe("This invoice can't be emailed from this box."));
-    expect(endLine(el)).toBe(
-      "Corrective invoice R/2 for Acme Catering SL has been issued but could not be sent.",
+    await vi.waitFor(() =>
+      expect(redLines(el)).toEqual(["This invoice can't be emailed from this box."]),
+    );
+    expect(factsLine(el)).toBe("Corrective invoice R/2 for Acme Catering SL has been issued.");
+    const red = ticket().shadowRoot!.querySelector(".form-message")!;
+    expect(red.compareDocumentPosition(control("send-again")!)).toBe(
+      Node.DOCUMENT_POSITION_FOLLOWING,
     );
     expect(retryTransactionEmail).toHaveBeenCalledOnce();
     expect(control("send-again")!.hasAttribute("disabled")).toBe(false);
@@ -393,7 +453,7 @@ describe("Change customer from Find a bill", () => {
   it("says a refused print of the corrective cannot print the invoice, not a copy, and hands focus back to Print", async () => {
     let refuse!: (error: unknown) => void;
     const reprintTransaction = vi.fn(() => new Promise((_resolve, reject) => (refuse = reject)));
-    const { ticket, control } = await filed(failedDetails, { reprintTransaction });
+    const { el, ticket, control } = await filed(failedDetails, { reprintTransaction });
     await vi.waitFor(() =>
       expect(ticket().shadowRoot!.activeElement?.hasAttribute("data-full-invoice-line")).toBe(true),
     );
@@ -402,12 +462,10 @@ describe("Change customer from Find a bill", () => {
     await vi.waitFor(() => expect(control("print")!.hasAttribute("disabled")).toBe(true));
     refuse({ code: "receipt.no_printer" });
 
-    const refusal = () =>
-      ticket().shadowRoot!.querySelector("[data-end-line-refusal]")?.textContent?.trim();
     await vi.waitFor(() =>
-      expect(refusal()).toBe(
+      expect(redLines(el)).toEqual([
         "No receipt printer is assigned and switched on for this device to print the invoice on.",
-      ),
+      ]),
     );
     await vi.waitFor(() => expect(ticket().shadowRoot!.activeElement).toBe(control("print")));
   });
@@ -415,14 +473,14 @@ describe("Change customer from Find a bill", () => {
   it("hands focus back to Send again once the box refuses to send it again", async () => {
     let refuse!: (error: unknown) => void;
     const retryTransactionEmail = vi.fn(() => new Promise((_resolve, reject) => (refuse = reject)));
-    const { ticket, control } = await filed(failedDetails, { retryTransactionEmail });
+    const { el, ticket, control } = await filed(failedDetails, { retryTransactionEmail });
 
     await userEvent.click(page.elementLocator(control("send-again")!));
     await vi.waitFor(() => expect(control("send-again")!.hasAttribute("disabled")).toBe(true));
     refuse({ code: "invoice_delivery.email_unavailable" });
 
     await vi.waitFor(() =>
-      expect(ticket().shadowRoot!.querySelector("[data-end-line-refusal]")).not.toBeNull(),
+      expect(redLines(el)).toEqual(["This invoice can't be emailed from this box."]),
     );
     await vi.waitFor(() => expect(ticket().shadowRoot!.activeElement).toBe(control("send-again")));
   });
@@ -455,6 +513,36 @@ describe("Change customer from Find a bill", () => {
       .filter((part) => getComputedStyle(part).whiteSpace === "nowrap")
       .map((part) => part.textContent);
     expect(unbroken).toEqual(["FF-0008", "R/2", "R/1"]);
+  });
+
+  it("keeps the corrective cancelling the old invoice out of the red line when the new invoice could not be sent", async () => {
+    const receipt = vi.fn((saleId: string) =>
+      Promise.resolve({
+        ...invoiceOf("120.00"),
+        invoiceNumber: saleId === "invoice-8" ? "FF-0008" : "FF-0007",
+        invoiceType: "F1",
+      }),
+    );
+    const { el, tile, ticket } = await openInvoice([...till.capabilities, "take-orders"], receipt);
+    await vi.waitFor(() => expect(tile()).not.toBeNull());
+    tile()!.click();
+    await flush(el);
+    el.shadowRoot!.querySelector("till-customer-change-screen")!.dispatchEvent(
+      new CustomEvent("customer-change-done", {
+        detail: { ...moved, invoice: { ...moved.invoice, sent: failedDetails.corrective.sent } },
+      }),
+    );
+    await vi.waitFor(() => expect(ticket()?.saleId).toBe("invoice-8"));
+    await vi.waitFor(() =>
+      expect(redLines(el)).toEqual([
+        "Invoice FF-0008 for Other SL has been issued but could not be sent.",
+      ]),
+    );
+    expect(factsLine(el)).toBe("Corrective invoice R/2 cancels R/1.");
+    const facts = ticket().shadowRoot!.querySelector("[data-full-invoice-facts]")!;
+    expect(
+      facts.compareDocumentPosition(ticket().shadowRoot!.querySelector(".form-message")!),
+    ).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
   });
 
   it("puts the end line over the old ticket when the new invoice cannot be read, and reads its offer again", async () => {
