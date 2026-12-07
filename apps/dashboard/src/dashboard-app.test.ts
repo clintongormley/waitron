@@ -7856,10 +7856,16 @@ describe("alerts in the shell", () => {
     retryRead.reject({ code: "server.internal" });
     await expect.element(retry).not.toHaveAttribute("aria-disabled", "true");
     expect(refusal()).toBeVisible();
-    await retry.click();
+    const retryButton = popup.shadowRoot!.querySelector<HTMLElement>("[data-first-read-retry]")!;
+    retryButton.focus();
+    expect(popup.shadowRoot!.activeElement).toBe(retryButton);
+    await userEvent.keyboard("{Enter}");
     await expect.poll(() => empty()?.textContent?.trim()).toBe("Nothing needs attention.");
     expect(empty()).toBeVisible();
     expect(refusal()).toBeNull();
+    expect(popup.shadowRoot!.activeElement).toBe(
+      popup.shadowRoot!.querySelector('[data-test="alerts-see-all"]'),
+    );
     expect(listAlerts).toHaveBeenCalledTimes(4);
   });
 

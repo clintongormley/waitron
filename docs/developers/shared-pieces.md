@@ -146,7 +146,7 @@ see [Primitives](design-system.md#primitives).
   when live events must queue behind an in-flight read.
   [TickingClock](../../packages/ui/src/ticking-clock.ts), [live refresh](../../apps/till/src/state/live-gate.ts)
 - `subscribeLocalDay` updates relative date labels at local midnight and catches up when a tab becomes visible. [Source](../../packages/shared/src/date-time.ts)
-- `watchFirstRead` stages loading feedback and `firstReadNotice` displays it. `readStateCopy` supplies the waiting and retry wording. Pass a retry handler for a failure or `{ whileWaiting: retry }` to offer Try again while the read is still pending. [Timer](../../packages/ui/src/first-read.ts), [notice](../../packages/ui/src/first-read-notice.ts), [wording](../../packages/ui/src/i18n/read-state-strings.ts)
+- `watchFirstRead` stages loading feedback and `firstReadNotice` displays it. `readStateCopy` supplies the waiting, retry and connection-failure wording. Pass a retry handler for a failure or `{ whileWaiting: retry }` to offer Try again while the read is still pending. [Timer](../../packages/ui/src/first-read.ts), [notice](../../packages/ui/src/first-read-notice.ts), [wording](../../packages/ui/src/i18n/read-state-strings.ts)
 
 - Use `emptyReadMessage` and `emptyReadMessageStyles` for the muted empty sentence in an existing list frame. A `wt-data-table` takes the sentence through `emptyMessage`. [Source](../../packages/ui/src/empty-read-message.ts)
 

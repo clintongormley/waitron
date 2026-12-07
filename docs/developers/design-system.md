@@ -452,7 +452,8 @@ Use `firstReadNotice` for a failed read. Only the message is inside `role="alert
 stays outside the announcement and calls the screen's own read. Where the notice stays on screen
 while that read is out, pass `retrying` so the button stays where it is, keeps focus and ignores
 presses. Use `readStateCopy` from `@waitron/ui/src/i18n/read-state-strings.js` for the shared
-English and Spanish copy. Keep the last content available through a failed refresh.
+English and Spanish wording for waiting, retry and connection failure. Keep the last content
+available through a failed refresh.
 `scripts/read-error-retry.test.ts` checks for new copies in TypeScript markup. Its opening comment
 lists the forms it misses.
 

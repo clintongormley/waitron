@@ -1186,8 +1186,8 @@ The spec assigns the [monthly shared UI sweep](superpowers/specs/2026-12-02-one-
 - **A1799. One of each, round 2: loading, couldn't load, nothing here** (owner, 2026-12-02). Grey
   shapes while loading on every app (the till's first read, timer and notice), a pale red notice box
   with Try again for a failed load, a grey sentence centred in the list's frame for nothing here.
-  Shared tables and the Menus and Set menus lists show the loading shapes. Servers offers Try
-  again after a failed list read.
+  Shared tables and the Menus and Set menus lists show the loading shapes. Servers and the alerts
+  popup offer Try again after a failed list read.
   Convert the other screen failures and empty lists in the remaining adoption slices.
   Till Floor, Close drawer and Floor plans use the shared states. The shared table, till Basket,
   Counter and menu search use the common empty state. The alerts bell, Device home search, held

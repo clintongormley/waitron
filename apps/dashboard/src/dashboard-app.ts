@@ -155,7 +155,6 @@ import { alertMessage } from "./i18n/alerts.js";
 import { AlertArrivals } from "./state/alert-arrivals.js";
 import { goToLabel, markAlertHandled, wholeTimesText } from "./widgets/alert-format.js";
 import type { DashboardApi } from "./api/client.js";
-import { dashboardQuery } from "./api/live-queries.js";
 import type { TradingAdmissionView } from "./api/venue-api.js";
 import type { AlertView, AlertsResponse, DiskStopResponse } from "./api/servers-api.js";
 import type { MonthDownloadDto } from "./api/reporting-api.js";
@@ -1585,7 +1584,7 @@ export class DashboardApp extends LitElement {
     this.#applyRequestedScreen(this.#url.read("dashboard"));
     this.#writeCurrentUrl(true);
     this.#loadContentLanguages();
-    void this.#watchAlerts();
+    this.#watchAlerts();
     this.#watchDiskStop();
     this.#watchTaxOfficeDownload();
     this.#watchVenueTheme();
@@ -1749,21 +1748,19 @@ export class DashboardApp extends LitElement {
       .catch(() => undefined);
   }
 
-  async #watchAlerts(): Promise<void> {
+  #watchAlerts(): void {
     if (this.#ownPagesOnly() || this.#confinedToInvoices()) {
       this.#clearAlerts();
       return;
     }
-    await this.#alertQueries
+    void this.#alertQueries
       .watch("listAlerts", [], (response) => this.#applyAlerts(response))
       .catch(() => undefined);
   }
 
   #retryAlertRead = (): Promise<void> => {
-    const liveData = this.api.liveData;
-    if (liveData === undefined) return this.#watchAlerts();
-    liveData.invalidate([{ type: "incidents" }]);
-    return liveData.settled([dashboardQuery(this.api, "listAlerts", []).key]);
+    this.api.liveData.invalidate([{ type: "incidents" }]);
+    return this.#alertQueries.settled("listAlerts");
   };
 
   #applyAlerts(response: AlertsResponse): void {

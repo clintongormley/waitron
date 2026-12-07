@@ -227,17 +227,21 @@ describe("dashboard-alerts-bell", () => {
     expect(q(el, '[role="status"]')?.textContent?.trim()).toBe("Nothing needs attention.");
   });
 
-  it("uses the connection failure notice when the box cannot be reached", async () => {
-    setLocale("en-GB");
-    const { el } = await mountWidget<AlertsBell>("dashboard-alerts-bell", {
-      readError: "connection.failed",
-    });
-    el.open();
-    expect(q(el, '[data-stage="unreachable"] [role="alert"]')?.textContent?.trim()).toBe(
-      "Can't reach the box.",
-    );
-    expect(q(el, "[data-first-read-retry]")?.textContent?.trim()).toBe("Try again");
-  });
+  it.each([
+    ["en-GB", "Can't reach the box.", "Try again"],
+    ["es-ES", "No se puede conectar con el servidor.", "Reintentar"],
+  ] as const)(
+    "uses the connection failure notice in %s when the box cannot be reached",
+    async (locale, title, retry) => {
+      setLocale(locale);
+      const { el } = await mountWidget<AlertsBell>("dashboard-alerts-bell", {
+        readError: "connection.failed",
+      });
+      el.open();
+      expect(q(el, '[data-stage="unreachable"] [role="alert"]')?.textContent?.trim()).toBe(title);
+      expect(q(el, "[data-first-read-retry]")?.textContent?.trim()).toBe(retry);
+    },
+  );
 
   it("centres the empty sentence between the heading and See all", async () => {
     setLocale("en-GB");

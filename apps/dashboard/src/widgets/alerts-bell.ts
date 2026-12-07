@@ -1,7 +1,7 @@
 import { emptyReadMessage, emptyReadMessageStyles } from "@waitron/ui/src/empty-read-message.js";
 import { firstReadNotice, firstReadNoticeStyles } from "@waitron/ui/src/first-read-notice.js";
 import { readStateCopy } from "@waitron/ui/src/i18n/read-state-strings.js";
-import { LitElement, css, html, nothing, type TemplateResult } from "lit";
+import { LitElement, css, html, nothing, type PropertyValues, type TemplateResult } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import { subscribeLocalDay } from "@waitron/shared";
 import { baseStyles, ChangeObserver, type WtCountBadgeTone, type WtRowActions } from "@waitron/ui";
@@ -140,6 +140,15 @@ export class AlertsBell extends LitElement {
     this.#menu()?.querySelector<HTMLElement>("wt-button:not([disabled])")?.focus();
   }
 
+  protected override willUpdate(changed: PropertyValues<this>): void {
+    if (
+      changed.has("readError") &&
+      this.readError === null &&
+      this.shadowRoot?.activeElement?.hasAttribute("data-first-read-retry")
+    )
+      this.renderRoot.querySelector<HTMLElement>("[data-test=alerts-see-all]")?.focus();
+  }
+
   #emit(name: string, detail: object): void {
     this.dispatchEvent(new CustomEvent(name, { bubbles: true, composed: true, detail }));
   }
@@ -174,7 +183,7 @@ export class AlertsBell extends LitElement {
     return html`<div data-keep-open>
       ${firstReadNotice(
         code === "connection.failed" ? "unreachable" : { failed: t("alerts.load_error") },
-        { ...readStateCopy(currentLocale()), unreachable: t("alerts.box_unreachable") },
+        readStateCopy(currentLocale()),
         this.#retry,
         true,
         this.retrying,

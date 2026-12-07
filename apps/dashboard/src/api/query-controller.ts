@@ -29,6 +29,10 @@ export class DashboardQueries {
     return this.#queries.failing(name);
   }
 
+  settled(name: DashboardQueryName): Promise<void> {
+    return this.#queries.settled(name);
+  }
+
   release(name: DashboardQueryName): void {
     this.#queries.release(name);
   }
