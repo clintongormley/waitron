@@ -1586,12 +1586,13 @@ Para otra ronda en el mismo sitio, elige **+ Cuenta nueva**. Usa **Cerrar mesa**
 Para cobrar una cuenta, abre **Cobrar** en Mostrador o en la cuenta de la mesa. En el servicio de mesa
 habitual, envía o quita primero los artículos sin enviar. **A pagar** muestra el importe en la parte superior de Cobrar.
 En un local que acepta propinas, **Cobrar** en la cuenta de una mesa muestra primero al cliente su
-cuenta. Gira la pantalla hacia el cliente; **Omitir** o su botón **Devolver a su camarero** pasa a Cobrar.
+cuenta. Gira la pantalla hacia el cliente; **Omitir** o su botón **Devolver a su camarero**
+(**Sin propina · devolver a su camarero** si se ofrece propina) pasa a Cobrar.
 En un dispositivo que puede cobrar con tarjeta, la cuenta del cliente también ofrece **¿Dejar
 propina?**, con el 5, el 10 o el 15 % de la cuenta. **Listo · devolver a su camarero** pasa a
-Cobrar, que muestra la cuenta y la propina. La propina se cobra una sola vez, con el pago con
-tarjeta que sigue. Un pago en efectivo cobra solo la cuenta, y **Dividir a partes iguales** o
-**Artículos** quita la propina, igual que la que hayas escrito tú.
+Cobrar, que muestra la cuenta y la propina. La propina se cobra con el pago con tarjeta que
+sigue. Un pago en efectivo cobra solo la cuenta, y **Dividir a partes iguales**, **Artículos** o
+**Una cantidad** quita la propina, igual que la que hayas escrito tú.
 En una pantalla ancha, cobra en la columna del pedido, a la derecha.
 Para salir de **Cobrar**, usa el botón o el gesto Atrás del navegador hasta volver al pedido del
 mostrador o a la cuenta de la mesa. Desde la parte de un comensal, vuelves primero a
