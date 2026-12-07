@@ -18,8 +18,10 @@ const used: FloorPlanSetDeleteImpact = {
   periods: [{ id: "dinner-period", name: "Dinner" }],
   zonesShowing: [{ id: "inside", name: "Inside" }],
 };
+const dialogRoot = (el: FloorPlanSetDeleteDialog) =>
+  el.shadowRoot!.querySelector("wt-delete-dialog")!.shadowRoot!;
 const confirm = (el: FloorPlanSetDeleteDialog) =>
-  el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-button"]>("[data-test=confirm-delete]")!;
+  dialogRoot(el).querySelector<HTMLElementTagNameMap["wt-button"]>("[data-test=delete-confirm]")!;
 
 async function mount(theme: "light" | "dark") {
   const el = (await mountThemed(
@@ -44,9 +46,9 @@ describe.each(["light", "dark"] as const)("Floor plan set delete dialog (%s)", (
     await el.updateComplete;
     const picker = el.shadowRoot!.querySelector("[name=replaceWith]");
     if (state === "loading")
-      expect(el.shadowRoot!.querySelector("[role=status] wt-spinner")).not.toBeNull();
+      expect(dialogRoot(el).querySelector("[role=status] wt-spinner")).not.toBeNull();
     if (state === "read-failed")
-      expect(el.shadowRoot!.querySelector("[data-test=retry-delete]")).not.toBeNull();
+      expect(dialogRoot(el).querySelector("[data-test=delete-retry]")).not.toBeNull();
     if (state === "used" || state === "refused") expect(picker).not.toBeNull();
     if (state === "unused") expect(picker).toBeNull();
     await expectNoA11yViolations(host);

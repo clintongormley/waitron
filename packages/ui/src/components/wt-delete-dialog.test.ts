@@ -870,7 +870,7 @@ test("draws the kept-history line in the body's weight, not bold", async () => {
   expect(kept).not.toBe(getComputedStyle(root.querySelector('[data-group="ends"] h3')!).fontWeight);
 });
 
-test("a copy that names the target in its heading draws no separate name line", async () => {
+test("a named delete question draws the warning bold and omits the separate name", async () => {
   const el = await openDialog();
   el.copy = { ...copy, heading: "Delete Printer P?", nameInHeading: true };
   await settle(el);
@@ -880,7 +880,9 @@ test("a copy that names the target in its heading draws no separate name line", 
   expect(
     [...root.querySelectorAll("[data-group]")].map((g) => g.getAttribute("data-group")),
   ).toEqual(["ends", "removes"]);
-  expect(root.querySelector("[data-irreversible]")!.textContent!.trim()).toBe(copy.irreversible);
+  expect(root.querySelector("[data-irreversible] strong")?.textContent?.trim()).toBe(
+    copy.irreversible,
+  );
 });
 
 const refusedCopy: DeleteDialogCopy = {

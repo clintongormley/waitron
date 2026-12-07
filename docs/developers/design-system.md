@@ -2061,13 +2061,15 @@ alone leaves Delete usable. When a known refusal prevents deletion, put the reas
 or set `confirmDisabled` and use the body for the reason and links. The optional
 `copy.refused(impact)` is asked while the impact has refusals; when it returns `{ heading, lines }`,
 the dialog shows them instead of the refusal list, with Cancel and a `primary` `copy.retry` button
-that sends `wt-delete-retry`. Set `copy.secondary` to offer a secondary choice, handled with
+that sends `wt-delete-retry`. Set `copy.nameInHeading` for a question that includes the item’s
+name. The dialog omits the separate name line and draws `copy.irreversible` in bold. Set `copy.secondary` to offer a secondary choice, handled with
 `wt-delete-secondary`; if the choice depends on the impact, wait for that read before setting it.
 
 The guard in `scripts/shared-delete-dialog.test.ts` reads written modal markup in product
 TypeScript files under `apps/` and `packages/`. It counts button labels of exactly `Delete` or
-`Remove`, or a single template expression without nested braces containing a key ending in
-`.delete`, `.remove` or `.confirm_delete`, and `confirm-delete` test markers. Other labels and
+`Remove`, or a single template expression with at most one level of nested braces containing a key
+ending in `.delete`, `.remove`, `.confirm_delete` or `.delete_named`. It also counts `confirm-delete`
+test markers. Other labels and
 confirmations without a modal, such as a two-press button, fall outside the check. Its counted
 exceptions include removal buttons for attachments and drafts.
 

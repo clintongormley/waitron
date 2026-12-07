@@ -85,7 +85,7 @@ In **Calendar**, choose a season and select **Set hours** to edit its standard w
 
 Use **Add period** above the grid if you need a new period. Check the weeks and departments or zones listed above **Save**.
 
-Choose **+ Add season** to start a season with a copy of the hours already in use on its start date. To remove a season, choose **Delete** from its menu and check which hours will be lost before you confirm.
+Choose **+ Add season** to start a season with a copy of the hours already in use on its start date. To remove a season, choose **Delete** from its menu. Check which hours will be lost, then confirm **Delete**.
 
 ## Plan staffing and open the rota {#staffing}
 

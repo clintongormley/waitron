@@ -1423,6 +1423,9 @@ Si hay periodos que siguen el conjunto predeterminado, **Hacer predeterminado…
 pasarán al nuevo conjunto y cuáles conservarán el que tienen elegido. Confirma cuando quieras
 aplicar el cambio.
 
+Para eliminar un conjunto, elige **Eliminar…** en su menú. Si algún periodo lo usa, puedes elegir
+otro conjunto o dejar que use el predeterminado. Las mesas se conservan. Confirma con **Eliminar**.
+
 Si ves **No se pudieron cargar los planos de sala**, pulsa **Reintentar** para volver a cargarlos.
 
 ## Restablecer una zona al plano de hoy {#zone-reset}

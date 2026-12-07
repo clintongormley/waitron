@@ -401,9 +401,11 @@ describe("links into the painter", () => {
       await userEvent.click(menu.querySelector<HTMLElement>("[data-test=season-delete]")!);
       const panel = el.shadowRoot!.querySelector("season-delete-dialog");
       expect(panel, "Calendar deletion confirmation").not.toBeNull();
-      const confirm = panel!.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-button"]>(
-        "[data-test=confirm-delete]",
-      )!;
+      const confirm = panel!
+        .shadowRoot!.querySelector("wt-delete-dialog")!
+        .shadowRoot!.querySelector<HTMLElementTagNameMap["wt-button"]>(
+          "[data-test=delete-confirm]",
+        )!;
       expect(confirm.disabled).toBe(true);
       confirm.click();
       expect(writes).toEqual([]);
@@ -452,9 +454,9 @@ describe("links into the painter", () => {
     await userEvent.click(menu.querySelector<HTMLElement>("[data-test=season-delete]")!);
 
     const panel = el.shadowRoot!.querySelector("season-delete-dialog")!;
-    const confirm = panel.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-button"]>(
-      "[data-test=confirm-delete]",
-    )!;
+    const confirm = panel
+      .shadowRoot!.querySelector("wt-delete-dialog")!
+      .shadowRoot!.querySelector<HTMLElementTagNameMap["wt-button"]>("[data-test=delete-confirm]")!;
     await expect.poll(() => confirm.disabled).toBe(false);
     await userEvent.click(confirm);
 

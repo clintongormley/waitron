@@ -181,7 +181,6 @@ const en = {
   "season.delete_heading": "Delete {name}?",
   "season.delete_days":
     "{name}’s days, {from} – {to}, become part of {previous} and open {previous}’s hours.",
-  "season.delete_named": "Delete {name}",
   "season.delete_for": "for {name}",
   "season.delete_and_for": "and for {name}",
   "season.delete_special": "Special days in {name} keep their own hours.",
@@ -1111,7 +1110,6 @@ const en = {
   "floor_plans.default_assigned": "The periods {periods} keep the sets chosen for them.",
   "floor_plans.delete": "Delete…",
   "floor_plans.delete_heading": "Delete {set}?",
-  "floor_plans.delete_named": "Delete {set}",
   "floor_plans.delete_used_by": "Periods that use it: {periods}.",
   "floor_plans.delete_unused": "No period uses it.",
   "floor_plans.delete_tables_stay": "The tables stay: every set shares them.",
@@ -1298,7 +1296,6 @@ const es: Record<keyof typeof en, string> = {
   "season.delete_heading": "¿Eliminar {name}?",
   "season.delete_days":
     "Los días de {name}, del {from} al {to}, pasan a {previous} y siguen su horario.",
-  "season.delete_named": "Eliminar {name}",
   "season.delete_for": "para {name}",
   "season.delete_and_for": "y para {name}",
   "season.delete_special": "Los días especiales de {name} conservan su horario.",
@@ -2257,7 +2254,6 @@ const es: Record<keyof typeof en, string> = {
     "Los periodos {periods} mantienen los conjuntos elegidos para ellos.",
   "floor_plans.delete": "Eliminar…",
   "floor_plans.delete_heading": "¿Eliminar {set}?",
-  "floor_plans.delete_named": "Eliminar {set}",
   "floor_plans.delete_used_by": "Periodos que lo usan: {periods}.",
   "floor_plans.delete_unused": "Ningún periodo lo usa.",
   "floor_plans.delete_tables_stay": "Las mesas se quedan: son comunes a todos los conjuntos.",

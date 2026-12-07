@@ -344,7 +344,9 @@ export class WtDeleteDialog extends LitElement {
                 <slot></slot>
                 ${
                   irreversible
-                    ? html`<p class="irreversible" data-irreversible>${irreversible}</p>`
+                    ? html`<p class="irreversible" data-irreversible>
+                        ${!compact && copy.nameInHeading ? html`<strong>${irreversible}</strong>` : irreversible}
+                      </p>`
                     : nothing
                 }
                 ${

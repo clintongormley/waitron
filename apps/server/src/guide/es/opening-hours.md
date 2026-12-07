@@ -85,7 +85,7 @@ En **Calendario**, pulsa una temporada y elige **Poner horario** para editar su 
 
 Usa **Añadir periodo** encima de la cuadrícula si necesitas un periodo nuevo. Revisa las semanas y los departamentos o zonas que aparecen encima de **Guardar**.
 
-Elige **+ Añadir temporada** para empezar una temporada con una copia del horario que ya se aplica en su fecha de inicio. Para quitar una temporada, elige **Eliminar** en su menú y comprueba qué horarios se perderán antes de confirmar.
+Elige **+ Añadir temporada** para empezar una temporada con una copia del horario que ya se aplica en su fecha de inicio. Para quitar una temporada, elige **Eliminar** en su menú. Comprueba qué horarios se perderán y confirma con **Eliminar**.
 
 ## Planifica la dotación y abre el cuadrante {#staffing}
 
