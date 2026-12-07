@@ -639,7 +639,8 @@ export class TillStationQueue extends LitElement {
       const lateLabel = late > 0 ? `, ${fill(t("station.late"), { n: String(late) })}` : "";
       return {
         value: key,
-        label: `${title} · ${count}`,
+        label: title,
+        detail: String(count),
         accessibleLabel: `${title} ${count}${lateLabel}`,
         attention: late > 0,
       };
@@ -650,6 +651,7 @@ export class TillStationQueue extends LitElement {
         name="column"
         hide-label
         scroll-overflow
+        fill
         .label=${t("station.columns")}
         .value=${chosen}
         .options=${options}

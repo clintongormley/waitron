@@ -206,7 +206,7 @@ cada pedido de mostrador. Una tarjeta nombra su mesa por su nombre corto; un ped
 mesa dice **Mostrador #12**. Busca el nombre que se escribió junto al número de pedido o la mesa
 de entrega. La cabecera de la tarjeta de un pedido para llevar, y su comanda
 impresa, dicen **Para llevar**, para que lo empaquetes. Una tarjeta está en la columna de su plato
-menos avanzado, **Esperando**, **Preparando** o **Listo**, y primero va la que lleva más tiempo
+menos avanzado, **En cola**, **Preparando** o **Listo**, y primero va la que lleva más tiempo
 esperando. Sus minutos cuentan desde que su primer plato se envió a esta estación para prepararlo, o se pasó a
 ella. Toca la cabecera de una columna, que muestra cuántas tarjetas tiene, para plegarla en una
 franja estrecha que conserva su nombre y su número (**Listo · 3**); tócala otra vez para abrirla.
@@ -223,7 +223,7 @@ Una tarjeta cuyos platos están todos en espera tiene el borde discontinuo y no 
 **En espera, sin marchar** hasta que el camarero [pida la
 preparación](kitchen-service.md#request-cooking), y **Esperando al pase** cuando el camarero ya ha
 pedido todos sus platos y el pase aún no la ha marchado. Al principio está al final de
-**Esperando**, bajo una cabecera **En espera** que solo aparece mientras haya algo en espera; si la
+**En cola**, bajo una cabecera **En espera** que solo aparece mientras haya algo en espera; si la
 pantalla muestra la columna **En espera**, también está allí.
 
 La primera columna, **Resumen**, muestra cada plato que espera o se está haciendo con cuántos hay,
@@ -233,8 +233,8 @@ cuántos son. Resumen es una columna como las demás: toca su cabecera para pleg
 ocúltala en **Columnas**.
 
 Donde la pantalla es demasiado estrecha para las columnas activadas, muestra una columna cada vez y
-las columnas pasan a ser pestañas en el mismo orden (**Esperando · 2**). Por defecto, una tarjeta en espera
-no ocupa una columna propia: su cabecera **En espera** va dentro de **Esperando**. La primera pestaña
+las columnas pasan a ser pestañas en el mismo orden, cada una con el nombre de su columna y, debajo, su número. Por defecto, una tarjeta en espera
+no ocupa una columna propia: su cabecera **En espera** va dentro de **En cola**. La primera pestaña
 está elegida hasta que tocas otra. Una columna oculta no tiene pestaña, y la pestaña de una columna
 plegada sigue mostrando sus tarjetas. Abrir una columna plegada puede dejar sin sitio a las demás:
 la pantalla pasa entonces a pestañas y muestra la columna que abriste. Para volver a ver las
@@ -246,16 +246,16 @@ Una fila encima de las columnas muestra cuántos platos quedan por hacer y cuán
 retraso, y **Columnas** al final; encima de las columnas de una sola estación muestra también si la
 estación está abierta hoy y, en una pantalla de estación en la que nadie inicia sesión, el nombre de
 la estación (salvo si la estación ya no está disponible: entonces la nombra la línea encima de sus
-columnas). Toca **Columnas** para ordenar las columnas. Lista **Resumen**, **Esperando + En
-espera**, **Esperando**, **En espera**, **Preparando** y **Listo**: las flechas suben o bajan una
+columnas). Toca **Columnas** para ordenar las columnas. Lista **Resumen**, **En cola + En
+espera**, **En cola**, **En espera**, **Preparando** y **Listo**: las flechas suben o bajan una
 columna en la lista, que es el orden en que la pantalla las muestra, y **Mostrar** la muestra o la
-oculta. Al principio la pantalla muestra Resumen, Esperando + En espera (con la cabecera
-**Esperando** en la pantalla), Preparando y Listo. Si también muestras la columna **Esperando**
-por separado, busca **Esperando + En espera** en la columna combinada. Una pantalla lo bastante
-ancha puede mostrar **Esperando** y **En espera** como dos columnas: activa las dos y desactiva
-**Esperando + En espera**. Mientras la pantalla tenga alguna tarjeta, una columna activada se
+oculta. Al principio la pantalla muestra Resumen, En cola + En espera (con la cabecera
+**En cola** en la pantalla), Preparando y Listo. Si también muestras la columna **En cola**
+por separado, busca **En cola + En espera** en la columna combinada. Una pantalla lo bastante
+ancha puede mostrar **En cola** y **En espera** como dos columnas: activa las dos y desactiva
+**En cola + En espera**. Mientras la pantalla tenga alguna tarjeta, una columna activada se
 muestra aunque esté vacía. Dos columnas activadas que contienen las mismas tarjetas las muestran las dos: con
-**Esperando + En espera** y **En espera** activadas, una tarjeta en espera aparece en ambas. Cada
+**En cola + En espera** y **En espera** activadas, una tarjeta en espera aparece en ambas. Cada
 cambio se ve al momento; **Hecho** cierra la ventana. Este dispositivo guarda el orden, las columnas
 que se muestran y las plegadas, para cada tablero, incluso después de reiniciarse la pantalla. Las
 tarjetas de una columna oculta siguen contando en la fila. Con todas las columnas ocultas, la fila y

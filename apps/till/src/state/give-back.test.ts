@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type {
   GiveBackAsk,
   GiveBackOutcome,
@@ -76,6 +76,10 @@ function fakeApi() {
     retryTenderRefund: vi.fn<GiveBackRetry>(async () => ({ state: "pending" })),
   };
 }
+
+beforeEach(() => {
+  localStorage.clear();
+});
 
 afterEach(() => {
   localStorage.clear();

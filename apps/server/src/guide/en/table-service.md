@@ -1625,7 +1625,7 @@ for accountant (XLSX)**. The deferred payments sheet lists the bills closed on t
 In an unpaired browser, open the till and select **Use this device** beside the device you want.
 A paired browser starts as its device. To change it, select **Choose another device** on the
 sign-in screen.
-A kitchen display offers the same choice beside its language control.
+A kitchen display offers the same choice at the top of its screen.
 
 Choose different devices in different tabs to sign in and sign out independently. Tabs that
 choose the same device share its sign-in. To add one, choose **Pair another device**. In the

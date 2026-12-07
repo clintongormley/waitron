@@ -206,7 +206,7 @@ of them there are. Overview is a column like the others: tap its heading to coll
 hide it in **Columns**.
 
 Where the screen is too narrow for the columns switched on, it shows one column at a time, and the
-columns become tabs in the same order (**Waiting · 2**). By default a held card takes no column of its own: its
+columns become tabs in the same order, each with its column's name over its count. By default a held card takes no column of its own: its
 **Held** heading sits inside **Waiting**. The first tab is chosen until you tap another. A hidden
 column has no tab, and a collapsed column's tab still shows its cards. Opening a collapsed column
 can leave the others too little room: the screen then turns to tabs and shows the column you opened.

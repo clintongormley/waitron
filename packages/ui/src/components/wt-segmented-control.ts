@@ -8,6 +8,7 @@ import "./wt-icon.js";
 export interface SegmentedOption {
   value: string;
   label: string;
+  detail?: string;
   inherited?: true;
   accessibleLabel?: string;
   attention?: boolean;
@@ -46,6 +47,9 @@ export class WtSegmentedControl extends LitElement {
       [role="radiogroup"] {
         display: inline-flex;
         max-width: 100%;
+      }
+      :host([fill]) [role="radiogroup"] {
+        display: flex;
       }
       :host([scroll-overflow]) [role="radiogroup"] {
         overflow-x: auto;
@@ -150,6 +154,14 @@ export class WtSegmentedControl extends LitElement {
       [aria-checked="true"] .inherit-icon {
         color: inherit;
       }
+      .detail {
+        display: block;
+        color: var(--wt-color-text-muted);
+      }
+      /* The muted ink fails contrast on the selected fill in both themes. */
+      [aria-checked="true"] .detail {
+        color: inherit;
+      }
       button:focus-visible {
         position: relative;
         outline: var(--wt-focus-ring);
@@ -178,6 +190,7 @@ export class WtSegmentedControl extends LitElement {
   @property({ type: Boolean, attribute: "manual-activation" }) manualActivation = false;
   @property({ type: Boolean, attribute: "equal-width", reflect: true }) equalWidth = false;
   @property({ type: Boolean, attribute: "scroll-overflow", reflect: true }) scrollOverflow = false;
+  @property({ type: Boolean, reflect: true }) fill = false;
   @property({ attribute: false }) options: readonly SegmentedOption[] = [];
   @property({ attribute: false }) inheritedValue?: string;
   @property({ attribute: "inherited-suffix" }) inheritedSuffix = "";
@@ -396,6 +409,10 @@ export class WtSegmentedControl extends LitElement {
                       >${option.label}</span
                     >`
                   : option.label
+              }${
+                option.detail === undefined
+                  ? nothing
+                  : html`<span class="detail" part="detail">${option.detail}</span>`
               }
             </button>`,
         )}

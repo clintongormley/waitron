@@ -968,7 +968,7 @@ export class TillShell extends LitElement {
             this.drillNodes?.some((node) => node.localName === "till-hours-approval-screen"))
             ? this.#drawsCorner()
               ? html`<div class="language-corner">
-                  ${this.canChooseDevice ? html`<wt-button data-switch-device variant="secondary" @click=${() => this.#emit("switch-device")}>${t("device.switch")}</wt-button>` : nothing}
+                  ${this.canChooseDevice ? html`<div class="switch-row"><wt-button data-switch-device variant="secondary" @click=${() => this.#emit("switch-device")}>${t("device.switch")}</wt-button></div>` : nothing}
                   ${helpSwitch()}${this.#aboutCorner()}${themeChooser()}${chooser(this)}
                 </div>`
               : nothing

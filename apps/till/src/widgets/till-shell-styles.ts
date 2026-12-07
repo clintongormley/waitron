@@ -1,6 +1,7 @@
-import { css } from "lit";
+import { css, unsafeCSS } from "lit";
 import { choiceGroupStyles, visuallyHiddenStyles } from "@waitron/ui";
 import { actionDividerStyles } from "@waitron/ui/src/components/wt-row-actions.js";
+import { PHONE_WIDTH } from "./chooser-styles.js";
 
 export const tillShellStyles = css`
   :host {
@@ -262,5 +263,27 @@ export const tillShellStyles = css`
   /* Stands in for the bar, so the chooser sits where the bar's trailing end would put it. */
   .language-corner {
     padding: var(--wt-space-3) var(--wt-space-4);
+  }
+
+  .switch-row {
+    display: flex;
+  }
+
+  /* At phone width the page's own padding is the side margin, as for the kitchen screens below the
+     corner (kitchen-screen-layout.ts), and Choose another device takes its own row at the start, so
+     the icons never push it off screen. */
+  @media ${unsafeCSS(PHONE_WIDTH)} {
+    .language-corner {
+      padding-inline: 0;
+    }
+
+    .language-corner:has(.switch-row) {
+      flex-wrap: wrap;
+      row-gap: var(--wt-space-2);
+    }
+
+    .switch-row {
+      flex-basis: 100%;
+    }
   }
 `;

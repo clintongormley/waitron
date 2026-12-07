@@ -30,6 +30,13 @@ export const stationQueueStyles = css`
     gap: var(--wt-space-3);
   }
 
+  /* The control measures fit with wrapping allowed, so a row that fits only by wrapping a name
+     would wrap it rather than scroll. */
+  .column-tabs::part(button) {
+    padding-inline: var(--wt-space-2);
+    text-wrap: nowrap;
+  }
+
   .column-tabs::part(attention) {
     box-shadow: 0 var(--wt-space-1) 0 var(--wt-color-danger);
   }

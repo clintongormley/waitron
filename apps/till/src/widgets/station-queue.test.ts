@@ -5,9 +5,11 @@ import type { StationThresholds } from "@waitron/shared";
 import { currentLocale, setLocale, t } from "../i18n/t.js";
 import {
   cleanupWidgets,
+  loadPhoneFont,
   mountWidget,
   namedIcons,
   pageAt,
+  PHONE_FONT,
   resetPage,
   rgbContrast,
   textRects,
@@ -2943,7 +2945,7 @@ describe("the board's cards", () => {
     expect(dishesOn(ready[0]!)).toEqual(["ti-3"]);
   });
 
-  it("names the first column Waiting, in Spanish Esperando", async () => {
+  it("names the first column Waiting, in Spanish En cola", async () => {
     const { el } = await mountWidget<TillStationQueue>("till-station-queue", {
       groups,
       stationId: "st-1",
@@ -2962,6 +2964,12 @@ describe("the board's cards", () => {
     } finally {
       setLocale(previousLocale);
     }
+  });
+
+  it("calls the Waiting column En cola in Spanish, a word the floor's Pendiente does not share", () => {
+    expect(t("station.state.queued", "es")).toBe("En cola");
+    expect(t("station.columns_waiting_held", "es")).toBe("En cola + En espera");
+    expect(t("station.state.queued", "es")).not.toBe(t("floor.waiting_for_you", "es"));
   });
 
   it("gives a party one card per sent group and the dishes with no group their own, oldest first", async () => {
@@ -4443,6 +4451,33 @@ describe("the Overview column", () => {
   });
 });
 
+/** A narrow station tab's name sits on one line, unwrapped, and its count on the control's detail line under it, with no empty line around them. */
+const expectNameOverCount = (button: HTMLElement, name: string, count: string) => {
+  const detail = button.querySelector<HTMLElement>('[part~="detail"]')!;
+  expect(detail.textContent).toBe(count);
+  const label = [...button.childNodes].filter(
+    (child): child is Text => child instanceof Text && child.data.trim() !== "",
+  );
+  expect(label.map((child) => child.data.trim())).toEqual([name]);
+  const nameRange = document.createRange();
+  nameRange.selectNodeContents(label[0]!);
+  const nameBox = nameRange.getBoundingClientRect();
+  const nameLines = [...nameRange.getClientRects()].filter((part) => part.width > 0);
+  expect(nameLines.length).toBeGreaterThan(0);
+  for (const part of nameLines) expect(Math.abs(part.top - nameLines[0]!.top)).toBeLessThan(1);
+  const countBox = detail.getBoundingClientRect();
+  const line = countBox.height;
+  expect(countBox.top).toBeGreaterThanOrEqual(nameBox.bottom - 1);
+  expect(countBox.top - nameBox.bottom).toBeLessThan(line / 2);
+  const style = getComputedStyle(button);
+  const box = button.getBoundingClientRect();
+  const contentTop = box.top + parseFloat(style.borderTopWidth) + parseFloat(style.paddingTop);
+  const contentBottom =
+    box.bottom - parseFloat(style.borderBottomWidth) - parseFloat(style.paddingBottom);
+  expect(Math.abs(nameBox.top - contentTop)).toBeLessThan(line / 2);
+  expect(Math.abs(contentBottom - countBox.bottom)).toBeLessThan(line / 2);
+};
+
 describe("the board's narrow tabs", () => {
   const layout = (collapsed: ColumnKey[] = []) => ({
     order: ["overview", "waiting", "preparing", "ready"] as ColumnKey[],
@@ -4502,9 +4537,17 @@ describe("the board's narrow tabs", () => {
     await pageAt(390, 844);
     const { el } = await mountBoard();
     await expect.element(page.elementLocator(tab(el, "waiting"))).toHaveAccessibleName("Waiting 2");
-    expect(tab(el, "waiting").textContent!.replace(/\s+/g, " ").trim()).toBe(
-      `${t("station.state.queued")} · 2`,
-    );
+    expectNameOverCount(tab(el, "waiting"), t("station.state.queued"), "2");
+    expectNameOverCount(tabs(el)[0]!, t("station.overview"), "3");
+  });
+
+  it("the board's narrow tabs: a tab keeps its count under its name while the row scrolls", async () => {
+    await pageAt(260, 844);
+    const { el } = await mountBoard();
+    const row = tabs(el)[0]!.parentElement!;
+    await vi.waitFor(() => expect(row.hasAttribute("data-scroll-labels")).toBe(true));
+    expectNameOverCount(tab(el, "waiting"), t("station.state.queued"), "2");
+    expectNameOverCount(tab(el, "preparing"), t("station.state.preparing"), "1");
   });
 
   it("the board's narrow tabs: tapping a tab shows that column's cards", async () => {
@@ -4643,9 +4686,7 @@ describe("the board's narrow tabs", () => {
     el.groups = [...board(), ageBill(5, [ageDish("w3", 18, { name: "Burger" })])];
     await el.updateComplete;
     expect(chosen(el)).toEqual(["preparing"]);
-    expect(tab(el, "waiting").textContent!.replace(/\s+/g, " ").trim()).toBe(
-      `${t("station.state.queued")} · 3`,
-    );
+    expectNameOverCount(tab(el, "waiting"), t("station.state.queued"), "3");
   });
 
   it("the board's narrow tabs: the chosen tab survives a wide spell", async () => {
@@ -4755,11 +4796,10 @@ describe("the board's narrow tabs", () => {
     setLocale("es-ES");
     try {
       const { el } = await mountBoard(layout(), scene);
-      const text = (button: HTMLElement) => button.textContent!.replace(/\s+/g, " ").trim();
       expect(t("station.overview")).not.toBe(english.overview);
       expect(t("station.state.queued")).not.toBe(english.waiting);
-      expect(text(tabs(el)[0]!)).toBe(`${t("station.overview")} · 4`);
-      expect(text(tab(el, "waiting"))).toBe(`${t("station.state.queued")} · 4`);
+      expectNameOverCount(tabs(el)[0]!, t("station.overview"), "4");
+      expectNameOverCount(tab(el, "waiting"), t("station.state.queued"), "4");
     } finally {
       setLocale(previousLocale);
     }
@@ -5301,8 +5341,8 @@ describe("A773 held column", () => {
     await pageAt(390, 844);
     const { el } = await mountBoard(scene(), APART);
     expect(tabKeys(el)).toEqual(["overview", "held", "waitingOnly", "preparing", "ready"]);
-    expect(flat(tab(el, "held")!)).toBe(`${t("pass.column.held")} · 2`);
-    expect(flat(tab(el, "waitingOnly")!)).toBe(`${t("station.state.queued")} · 1`);
+    expectNameOverCount(tab(el, "held")!, t("pass.column.held"), "2");
+    expectNameOverCount(tab(el, "waitingOnly")!, t("station.state.queued"), "1");
     await userEvent.click(tab(el, "held")!);
     await el.updateComplete;
     const panel = shadow(el).querySelector<HTMLElement>("[data-tab-panel]")!;
@@ -5315,7 +5355,79 @@ describe("A773 held column", () => {
 
     const byDefault = await mountBoard(scene());
     expect(tabKeys(byDefault.el)).toEqual(["overview", "waiting", "preparing", "ready"]);
-    expect(flat(tab(byDefault.el, "waiting")!)).toBe(`${t("station.state.queued")} · 3`);
+    expectNameOverCount(tab(byDefault.el, "waiting")!, t("station.state.queued"), "3");
+  });
+
+  it("narrow tabs: at 390 px the tabs span the row's whole width, by default and with Held apart", async () => {
+    await pageAt(390, 844);
+    const font = await loadPhoneFont();
+    try {
+      for (const columns of [undefined, APART]) {
+        const { el, host } = await mountBoard(scene(), columns);
+        host.style.setProperty("--wt-font-family", PHONE_FONT);
+        const control = shadow(el).querySelector<HTMLElement>("[data-column-tabs]")!;
+        const space = control.getBoundingClientRect();
+        expect(space.width).toBeGreaterThan(350);
+        const buttons = segmentedButtons(shadow(el), "[data-column-tabs]");
+        await vi.waitFor(() =>
+          expect(
+            Math.abs(buttons.at(-1)!.getBoundingClientRect().right - space.right),
+          ).toBeLessThanOrEqual(2),
+        );
+        expect(Math.abs(buttons[0]!.getBoundingClientRect().left - space.left)).toBeLessThanOrEqual(
+          2,
+        );
+        const row = buttons[0]!.parentElement!;
+        expect(row.scrollWidth).toBe(row.clientWidth);
+        cleanupWidgets();
+      }
+    } finally {
+      document.fonts.delete(font);
+    }
+  });
+
+  it("narrow tabs: in Spanish at 390 px, inside the page's phone margin, the five tabs with Held apart fit without scrolling", async () => {
+    await pageAt(390, 844);
+    const previousLocale = currentLocale();
+    setLocale("es-ES");
+    const font = await loadPhoneFont();
+    try {
+      const { el, host } = await mountBoard(scene(), APART);
+      host.style.setProperty("--wt-font-family", PHONE_FONT);
+      // As the till's index.html pads its page at phone width.
+      host.style.padding = "var(--wt-space-2)";
+      await el.updateComplete;
+      expect(tabKeys(el)).toEqual(["overview", "held", "waitingOnly", "preparing", "ready"]);
+      const row = tab(el, "held")!.parentElement!;
+      expect(el.getBoundingClientRect().width).toBe(374);
+      await vi.waitFor(() => expect(row.hasAttribute("data-scroll-labels")).toBe(false));
+      expect(row.scrollWidth).toBeLessThanOrEqual(row.clientWidth);
+    } finally {
+      document.fonts.delete(font);
+      setLocale(previousLocale);
+    }
+  });
+
+  it("narrow tabs: in Spanish at 320 px every tab, Held's included, reads its whole name over its count, and the row scrolls instead", async () => {
+    await pageAt(320, 844);
+    const englishHeld = t("pass.column.held");
+    const previousLocale = currentLocale();
+    setLocale("es-ES");
+    try {
+      const { el } = await mountBoard(scene(), APART);
+      expect(t("pass.column.held")).not.toBe(englishHeld);
+      expectNameOverCount(tab(el, "held")!, t("pass.column.held"), "2");
+      expectNameOverCount(tab(el, "overview")!, t("station.overview"), "1");
+      expectNameOverCount(tab(el, "waitingOnly")!, t("station.state.queued"), "1");
+      expectNameOverCount(tab(el, "preparing")!, t("station.state.preparing"), "0");
+      expectNameOverCount(tab(el, "ready")!, t("station.state.ready"), "0");
+      const row = tab(el, "held")!.parentElement!;
+      await vi.waitFor(() => expect(row.hasAttribute("data-scroll-labels")).toBe(true));
+      expect(row.scrollWidth).toBeGreaterThan(row.clientWidth);
+      expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(320);
+    } finally {
+      setLocale(previousLocale);
+    }
   });
 
   it("a hidden Held draws neither the held cards nor a Held tab, and the Columns window still lists it", async () => {
@@ -5576,7 +5688,7 @@ describe("A773 held column", () => {
   it("narrow tabs: Waiting's panel holds its cards with a released dish, the Held part and the held cards", async () => {
     await pageAt(390, 844);
     const { el } = await mountBoard(scene());
-    expect(flat(tab(el, "waiting")!)).toBe(`${t("station.state.queued")} · 3`);
+    expectNameOverCount(tab(el, "waiting")!, t("station.state.queued"), "3");
     await userEvent.click(tab(el, "waiting")!);
     await el.updateComplete;
     const panel = shadow(el).querySelector<HTMLElement>("[data-tab-panel]")!;

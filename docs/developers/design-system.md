@@ -1234,14 +1234,22 @@ choice and returns focus to the menu's trigger. Add `reselect` where committing 
 should close the menu as any other pick does. Use `focusedOption` and
 `focusOption(value)` to return focus to a choice after replacing its layout. Use `accessibleLabel`
 when a choice needs a spoken label with more detail, and `attention` to expose a part for a visual
-cue.
+cue. Give a choice a `detail` to draw a second line under its label, the `detail` part, in
+`--wt-color-text-muted` (the chosen choice's own ink when chosen, since the muted colour fails
+contrast on the chosen fill in both themes); without an `accessibleLabel`, its spoken name is the
+label then the detail, with a space between. A choice with no `detail` draws its label alone.
 By default, a choice too wide for its share of the row wraps between words, never inside one, while the
 choices' longest words fit side by side. When they do not, the choices shrink to the control's
 space and break inside words; each stays at least the tap target wide, so only choices too many for
 their tap targets run past the control's edge.
 Use `scroll-overflow` in place of squeezing or `equal-width` when a crowded row should scroll
-sideways. In a scrolling row each label stays on one line, and the trailing edge fades while more
-choices are out of view. A changed choice scrolls into view without taking focus.
+sideways. A row that fits once its labels wrap between words keeps them wrapped and does not
+scroll; only a row too wide even then scrolls, with each label on one line. A screen that never
+wants a label wrapped sets `text-wrap: nowrap` on `::part(button)`, as the station's column tabs
+do; a `detail` still draws on its own line. The trailing edge fades while more choices are out of view. A changed choice scrolls into view without taking focus.
+Set `fill` to stretch a row whose choices fit across the control's whole width, each choice growing
+from its own width; with `scroll-overflow`, a row that does not fit still scrolls with whole labels,
+as the station's column tabs do.
 
 A `wt-row-actions` containing exactly one directly slotted button marked `data-action="delete"`
 uses its trigger as a trash button. Give that action a localized `aria-label` naming the row,
@@ -3855,7 +3863,10 @@ name is on the bar, and before More, so Help and More stay together at the end w
 name is in More. When More is in the Floor bottom bar, its first layer holds the Help switch.
 The lock screen (drawn in the shell's place) has none.
 On a station screen and in kiosk mode, where the shell draws no bar, the switch goes first in the
-corner, before the theme and language choosers (station screens below). On a till at phone width nothing else
+corner, before the theme and language choosers (station screens below); where the corner also shows
+**Choose another device**, that button comes before the switch, and at phone width it takes a row of
+its own at the corner's start, above the icons; at phone width the corner adds no side padding of its
+own, so it lines up with the page's content (`till-shell.corner-phone.test.ts`). On a till at phone width nothing else
 leaves the bar for it, so the tab strip, which already scrolls sideways there, gets narrower: 8 px
 wide at 320 px with a long name, pinned as a known limit in `till-shell.help-phone.test.ts` and left
 to the owner in the backlog. Help goes off whenever the till shows its lock screen (`#setScreen` in
@@ -8530,9 +8541,15 @@ drawing is already tabs or columns. A `ResizeObserver` asks for a drawing when t
 watches a zero-height `.width-probe` line at the top of the widget, not the host, because the
 switch to tabs changes the host's height, which a watch on the host would report again in the same
 frame. The tabs (`station-queue.ts`) are a `wt-segmented-control` named "Columns", one choice per
-shown column in the layout's order, each "Waiting · 2", Overview's count being its rows to make. The first tab is chosen until a tap; the choice is kept while the widget is
-mounted, and when the tabs are drawn with its column hidden the first shown tab becomes the choice,
-so showing the column again does not bring its tab back. A heading tap that opens a collapsed
+shown column in the layout's order, each its column's name with its count on the line below (the
+name as the choice's label and the count as its `detail`; `station-queue-styles.ts` keeps each name
+on one line, so a crowded row scrolls rather than wrapping a name, and pads each tab's sides by
+`--wt-space-2`, so the five Spanish tabs with Held apart fit a 390 px phone; while the tabs fit,
+`fill` stretches them across the board's width; the accessible name is
+"Waiting 2"), Overview's
+count being its rows to make. The first tab is chosen until a tap; the choice is kept while the
+widget is mounted, and when the tabs are drawn with its column hidden the first shown tab becomes
+the choice, so showing the column again does not bring its tab back. A heading tap that opens a collapsed
 column, and so stops the columns fitting, chooses that column's tab, and moves the focus to it when
 the heading held the focus. A collapsed column
 keeps its tab and shows its cards when chosen, and the stored layout does not change. Under the
