@@ -1,5 +1,19 @@
-import { expect, it } from "vitest";
-import { popupIndex, popupPlacement } from "./popup-helpers.js";
+import { afterEach, expect, it, vi } from "vitest";
+import {
+  cutThroughRow,
+  dismissPickerPopup,
+  popupAnchorVisible,
+  popupIndex,
+  popupPlacement,
+  positionAnchoredPopup,
+  positionTooltip,
+  scrollForThreeRows,
+  showAnchoredPopup,
+  watchPopupAnchor,
+} from "./popup-helpers.js";
+import { cleanup, mount } from "./test-helpers.js";
+
+afterEach(cleanup);
 
 it.each([
   ["ArrowDown", -1, 3, 0],
@@ -116,4 +130,273 @@ it.each([
       inline: { anchor, width, viewportWidth: 390 },
     }),
   ).toEqual(expected);
+});
+
+it("opens from a point part-way down its trigger rather than from the trigger's edge", () => {
+  const point = { x: 0, y: 20 };
+  expect(popupPlacement({ top: 100, bottom: 140 }, 50, 600, "below", { point })).toEqual({
+    top: 120,
+    maxHeight: 472,
+  });
+  expect(popupPlacement({ top: 300, bottom: 340 }, 400, 600, "above", { point })).toEqual({
+    top: 8,
+    maxHeight: 312,
+  });
+});
+
+it.each([
+  { height: 334, expected: { top: 58, maxHeight: 334, left: 100 } },
+  { height: 100, expected: { top: 58, maxHeight: 334, left: 100 } },
+  { height: 335, expected: { top: 30, maxHeight: 384, left: 144 } },
+])("tries the side only when $height px fits neither above nor below", ({ height, expected }) => {
+  const anchor = { top: 30, bottom: 54, left: 100, right: 140 };
+  expect(
+    popupPlacement(anchor, height, 400, "above", {
+      gap: 4,
+      trySide: true,
+      inline: { anchor, width: 120, viewportWidth: 390 },
+    }),
+  ).toEqual(expected);
+});
+
+it.each([
+  { left: 218, right: 258, rtl: false, want: 262 },
+  { left: 132, right: 172, rtl: true, want: 8 },
+])(
+  "a side panel that exactly fits at $want stays on its preferred side",
+  ({ left, right, rtl, want }) => {
+    const anchor = { top: 30, bottom: 54, left, right };
+    expect(
+      popupPlacement(anchor, 100, 400, "side", {
+        gap: 4,
+        inline: { anchor, width: 120, viewportWidth: 390, rtl },
+      }),
+    ).toEqual({ left: want, top: 30, maxHeight: 384 });
+  },
+);
+
+it("opens below when the room above is no larger than the room below", () => {
+  expect(popupPlacement({ top: 180, bottom: 220 }, 200, 400, "above")).toEqual({
+    top: 220,
+    maxHeight: 172,
+  });
+});
+
+it("keeps a tooltip exactly as tall as the room above at the top margin", async () => {
+  const root = await mount(`<div>
+    <span id="field" style="position:fixed; top:${innerHeight - 100}px; left:100px; width:40px; height:20px"></span>
+    <span id="tip" style="position:fixed; width:80px; height:${innerHeight - 108}px"></span>
+  </div>`);
+  const tip = root.querySelector<HTMLElement>("#tip")!;
+  positionTooltip(root.querySelector<HTMLElement>("#field")!, tip, 0);
+  expect(tip.style.top).toBe("8px");
+});
+
+it("places an open pop-up by its whole content, the page gap and its trigger's direction", async () => {
+  const root = await mount(`<div>
+    <button id="trigger" dir="rtl" style="position:fixed; top:${innerHeight - 150}px; left:120px; width:40px; height:20px"></button>
+    <div popover style="--wt-space-1: 6px; inset:auto; margin:0; padding:0; border:0; width:100px; max-height:60px; overflow:auto"><div style="height:200px"></div></div>
+  </div>`);
+  const popup = root.querySelector<HTMLElement>("[popover]")!;
+  const trigger = root.querySelector<HTMLElement>("#trigger")!;
+  positionAnchoredPopup(popup, trigger, "side");
+  expect(popup.style.top).toBe("auto");
+  popup.showPopover();
+  positionAnchoredPopup(popup, trigger, "side");
+  expect([popup.style.top, popup.style.left, popup.style.maxHeight]).toEqual([
+    `${innerHeight - 208}px`,
+    "14px",
+    `${innerHeight - 16}px`,
+  ]);
+});
+
+const triggerInScroller = `<div style="position:fixed; top:0; left:0; width:300px; height:200px; overflow:auto">
+  <button id="trigger" style="position:absolute; top:50px; left:20px; width:40px; height:20px"></button>
+  <div style="height:1000px"></div>
+  <div popover style="--wt-space-1: 4px; inset:auto; margin:0; width:100px; height:50px"></div>
+</div>`;
+
+it("shows an anchored pop-up, follows its trigger on resize and closes when the trigger scrolls away", async () => {
+  const scroller = await mount(triggerInScroller);
+  const popup = scroller.querySelector<HTMLElement>("[popover]")!;
+  const trigger = scroller.querySelector<HTMLElement>("#trigger")!;
+  const stop = showAnchoredPopup(popup, trigger, "above");
+  expect(popup.matches(":popover-open")).toBe(true);
+  expect([popup.style.top, popup.style.left]).toEqual(["74px", "20px"]);
+  trigger.style.top = "100px";
+  dispatchEvent(new Event("resize"));
+  await vi.waitFor(() => expect(popup.style.top).toBe("124px"));
+  scroller.scrollTop = 400;
+  await vi.waitFor(() => expect(popup.matches(":popover-open")).toBe(false));
+  stop();
+});
+
+it("repositions an anchored pop-up once per frame however many resizes arrive", async () => {
+  const scroller = await mount(triggerInScroller);
+  const options = vi.fn(() => ({}));
+  const stop = showAnchoredPopup(
+    scroller.querySelector<HTMLElement>("[popover]")!,
+    scroller.querySelector<HTMLElement>("#trigger")!,
+    "above",
+    options,
+  );
+  expect(options).toHaveBeenCalledTimes(1);
+  for (let i = 0; i < 3; i++) dispatchEvent(new Event("resize"));
+  await new Promise(requestAnimationFrame);
+  expect(options).toHaveBeenCalledTimes(2);
+  stop();
+});
+
+it("repositions once per page scroll, on resize only when asked, and not at all once stopped", async () => {
+  const anchor = await mount(`<button style="width:40px; height:20px"></button>`);
+  const reposition = vi.fn();
+  const dismiss = vi.fn();
+  const pageScroll = () => document.dispatchEvent(new Event("scroll", { bubbles: true }));
+  const stopScrollOnly = watchPopupAnchor(anchor, reposition, dismiss);
+  pageScroll();
+  expect(reposition).toHaveBeenCalledTimes(1);
+  dispatchEvent(new Event("resize"));
+  expect(reposition).toHaveBeenCalledTimes(1);
+  stopScrollOnly();
+  const stop = watchPopupAnchor(anchor, reposition, dismiss, { resize: true });
+  dispatchEvent(new Event("resize"));
+  expect(reposition).toHaveBeenCalledTimes(2);
+  stop();
+  dispatchEvent(new Event("resize"));
+  pageScroll();
+  expect(reposition).toHaveBeenCalledTimes(2);
+  expect(dismiss).not.toHaveBeenCalled();
+});
+
+it("drops a batched reposition when stopped before the next frame", async () => {
+  const anchor = await mount(`<button style="width:40px; height:20px"></button>`);
+  const reposition = vi.fn();
+  const stop = watchPopupAnchor(anchor, reposition, () => {}, { batch: true });
+  document.dispatchEvent(new Event("scroll", { bubbles: true }));
+  stop();
+  await new Promise(requestAnimationFrame);
+  expect(reposition).not.toHaveBeenCalled();
+});
+
+it("leaves focus where it is when it was outside the closing picker", async () => {
+  const root = await mount(`<div><button id="trigger"></button><input><div popover></div></div>`);
+  const popup = root.querySelector<HTMLElement>("[popover]")!;
+  const input = root.querySelector("input")!;
+  popup.showPopover();
+  input.focus();
+  dismissPickerPopup(popup, root.querySelector<HTMLElement>("#trigger")!);
+  expect(popup.matches(":popover-open")).toBe(false);
+  expect(document.activeElement).toBe(input);
+});
+
+const anchorAt = (top: number, left: number, size = "width:20px; height:20px") =>
+  `<button id="anchor" style="position:absolute; top:${top}px; left:${left}px; ${size}; padding:0; border:0"></button>`;
+
+it.each([
+  ["hidden", 40, 40, true],
+  ["hidden", 100, 40, false],
+  ["hidden", -20, 40, false],
+  ["hidden", 40, 100, false],
+  ["hidden", 40, -20, false],
+  ["clip visible", 150, 40, true],
+  ["clip visible", 40, 100, false],
+  ["visible clip", 40, 150, true],
+  ["visible clip", 100, 40, false],
+] as const)("overflow %s shows an anchor at %i,%i: %s", async (overflow, top, left, visible) => {
+  const root =
+    await mount(`<div style="position:fixed; top:100px; left:100px; width:100px; height:100px; border:10px solid; overflow:${overflow}">
+    <div style="position:relative">${anchorAt(top, left)}</div>
+  </div>`);
+  expect(popupAnchorVisible(root.querySelector<HTMLElement>("#anchor")!)).toBe(visible);
+});
+
+const outer = `position:fixed; top:100px; left:100px; width:100px; height:100px; overflow:hidden`;
+it.each([
+  [
+    "a display: contents wrapper",
+    `<div style="display:contents; overflow:hidden">${anchorAt(0, 0)}</div>`,
+    true,
+  ],
+  [
+    "an inline wrapper",
+    `<span style="overflow:hidden"><button id="anchor">Go</button></span>`,
+    true,
+  ],
+  [
+    "a clipped box around its open pop-up",
+    `<div style="${outer}"><div popover style="inset:auto; top:250px; left:250px; margin:0">${anchorAt(0, 0)}</div></div>`,
+    true,
+  ],
+  [
+    "an inner clip just below the outer one",
+    `<div style="${outer}"><div style="position:absolute; top:100px; left:0; width:100px; height:100px; overflow:hidden">${anchorAt(-60, 10, "width:20px; height:80px")}</div></div>`,
+    false,
+  ],
+  [
+    "an inner clip just beside the outer one",
+    `<div style="${outer}"><div style="position:absolute; top:0; left:100px; width:100px; height:100px; overflow:hidden">${anchorAt(10, -60, "width:80px; height:20px")}</div></div>`,
+    false,
+  ],
+] as const)("an anchor inside %s is visible: %s", async (_, html, visible) => {
+  const root = await mount(`<div style="position:relative">${html}</div>`);
+  root.querySelector<HTMLElement>("[popover]")?.showPopover();
+  expect(popupAnchorVisible(root.querySelector<HTMLElement>("#anchor")!)).toBe(visible);
+});
+
+it("a detached anchor is never visible", () => {
+  expect(popupAnchorVisible(document.createElement("button"))).toBe(false);
+});
+
+it("a scroll lock on the page's body or root does not hide an anchor on screen", async () => {
+  const root = await mount(
+    `<div style="height:300vh">${anchorAt(innerHeight - 40, 50).replace("absolute", "fixed")}</div>`,
+  );
+  const anchor = root.querySelector<HTMLElement>("#anchor")!;
+  try {
+    document.body.style.overflow = "hidden";
+    expect(popupAnchorVisible(anchor)).toBe(true);
+    document.body.style.overflow = "";
+    document.documentElement.style.overflow = "hidden";
+    scrollTo(0, innerHeight);
+    expect(popupAnchorVisible(anchor)).toBe(true);
+  } finally {
+    document.body.style.overflow = "";
+    document.documentElement.style.overflow = "";
+    scrollTo(0, 0);
+  }
+});
+
+it.each([
+  [3, 30, 98, 402, 100],
+  [3, 30, 93, 407, 193],
+  [2, 0, 63, 437, 163],
+  [0, 0, 63, 437, 100],
+])(
+  "%i rows scrolled %ipx, field at %i–%i: the box scrolls to %i",
+  async (rows, listScroll, fieldTop, fieldBottom, expected) => {
+    const root = await mount(`<div>
+      <div id="list" style="height:60px; overflow:auto">${'<div role="option" style="height:30px"></div>'.repeat(rows)}</div>
+      <div id="box" style="height:100px; overflow:auto"><div style="height:300px"></div></div>
+    </div>`);
+    const list = root.querySelector<HTMLElement>("#list")!;
+    const box = root.querySelector<HTMLElement>("#box")!;
+    list.scrollTop = listScroll;
+    box.scrollTop = 100;
+    const natural = new DOMRect(0, list.getBoundingClientRect().top, 100, 200);
+    const field = new DOMRect(0, fieldTop, 100, fieldBottom - fieldTop);
+    scrollForThreeRows(box, list, field, { top: 0, bottom: 500 }, natural);
+    expect(box.scrollTop).toBe(expected);
+  },
+);
+
+it.each([
+  [90, 0, 90],
+  [67.5, 0, 67.5],
+  [55, 30, 52.5],
+])("a list with %ipx of room, scrolled %ipx, is cut at %ipx", async (room, scroll, cut) => {
+  const list = await mount(
+    `<div style="height:60px; overflow:auto">${'<div role="option" style="height:30px"></div>'.repeat(3)}</div>`,
+  );
+  list.scrollTop = scroll;
+  expect(cutThroughRow(list, room)).toBe(cut);
 });

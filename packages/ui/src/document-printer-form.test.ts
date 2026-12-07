@@ -1079,3 +1079,75 @@ it("review L4: save fingerprints use normalized field order even when origin fie
   const retained = await recovery.recoverOutstanding({ kind: "device", id: deviceId }, api);
   expect(retained[0]?.fingerprint).toBe(expected);
 });
+
+describe("states a refresh must not overwrite", () => {
+  it("a refresh or failed read leaves a sending, accepted, unconfirmed or unknown print as it is", async () => {
+    const { model } = await form();
+    const accepted = deferred<OperationResult<DeliveryResult>>();
+    let lost = false;
+    let key = "";
+    const api = seat({
+      accept: async (operation) => {
+        key = operation.key;
+        return lost ? Promise.reject(new Error("lost response")) : accepted.promise;
+      },
+    });
+    const refreshKeeps = (state: string) => {
+      model.applyOffers(offers());
+      model.readFailed(model.generation);
+      expect(model.state).toBe(state);
+    };
+    model.open(offers(), a);
+    await model.recover(api);
+    const sending = model.submit(api);
+    refreshKeeps("saving");
+    await vi.waitFor(() => expect(key).not.toBe(""));
+    accepted.resolve({ state: "accepted", result: result(key) });
+    await sending;
+    refreshKeeps("accepted");
+    model.statusUnavailable();
+    refreshKeeps("status-unavailable");
+    lost = true;
+    model.open(offers(), a);
+    await model.recover(api);
+    await model.submit(api);
+    refreshKeeps("unknown");
+  });
+});
+
+describe("what Print requires", () => {
+  it("a dashboard Invoice prints once recovered and when offered, whichever printer is chosen", async () => {
+    const { model } = await form("invoice");
+    model.open(offers(), a);
+    expect(model.canPrint).toBe(false);
+    await model.recover(seat());
+    expect(model.canPrint).toBe(true);
+    model.selectPrinter(b);
+    expect(model.selectionWithdrawn).toBe(false);
+    expect(model.canPrint).toBe(true);
+    model.open(offers({ actions: { ...offers().actions, print: false } }), a);
+    await model.recover(seat());
+    expect(model.canPrint).toBe(false);
+  });
+  it("re-choosing a device Invoice's saved printer, or another printer for a device Receipt, keeps Print", async () => {
+    const context = { surface: "till", deviceId, profileId } as const;
+    const invoice = (await form("invoice")).model;
+    invoice.open(offers({ context, chosenPrinterId: a, invoiceRevision: 0 }), null);
+    await invoice.recover(seat());
+    invoice.selectPrinter(a);
+    expect(invoice.canPrint).toBe(true);
+    const receipt = (await form()).model;
+    receipt.open(offers({ context, chosenPrinterId: a }), null);
+    await receipt.recover(seat());
+    receipt.selectPrinter(b);
+    expect(receipt.canPrint).toBe(true);
+  });
+  it("the submitted intent cannot be changed through what the form hands out", async () => {
+    const { model } = await form();
+    model.open(offers(), a);
+    await model.recover(seat());
+    await model.submit(seat());
+    model.intent!.language = "en";
+    expect(model.intent!.language).toBe("es");
+  });
+});
