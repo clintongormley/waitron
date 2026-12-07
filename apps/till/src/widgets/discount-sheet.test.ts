@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import type { AdjustmentPreview, AdjustmentReason } from "../api/payments-api.js";
 import { codeMessage } from "../i18n/codes.js";
+import { es } from "../i18n/strings.js";
 import { currentLocale, setLocale, t } from "../i18n/t.js";
 import type { AdjustTarget, AdjustmentChoice } from "./adjustment-dialog.js";
 import { cleanupWidgets, mountWidget } from "./test-helpers.js";
@@ -339,23 +340,28 @@ it("a typed value fails its own check under the field, and asks nothing", async 
   expect(field.error).toBe(t("adjust.percent_invalid"));
 });
 
-it("a typed amount over the dish's is refused under the field when the button is tapped, and sends nothing", async () => {
-  const { el, previews, confirms } = await mount({ target: single });
-  await tap(el, '[data-reason="Regular"]');
-  await tap(el, '[data-kind="amount"]');
-  const field = find<HTMLElement & { error: string }>(el, 'wt-price-input[name="amount"]')!;
-  field.dispatchEvent(
-    new CustomEvent("wt-change", { detail: { value: "99" }, bubbles: true, composed: true }),
-  );
-  await settle(el);
-  expect(field.error).toBe("");
-  await tap(el, "[data-discount-confirm]");
-  expect(field.error).toBe(
-    t("adjust.amount_too_large").replace("{total}", () => formatMoney("14.00", currentLocale())),
-  );
-  expect(previews).toEqual([]);
-  expect(confirms).toEqual([]);
-});
+it.each([
+  { locale: "en", refusal: "That is more than €14.00." },
+  { locale: "es", refusal: es["adjust.amount_too_large"].replace("{total}", "14,00\u00a0€") },
+] as const)(
+  "a typed amount over the dish's is refused under the field in $locale when the button is tapped, saying only what failed, and sends nothing",
+  async ({ locale, refusal }) => {
+    setLocale(locale);
+    const { el, previews, confirms } = await mount({ target: single });
+    await tap(el, '[data-reason="Regular"]');
+    await tap(el, '[data-kind="amount"]');
+    const field = find<HTMLElement & { error: string }>(el, 'wt-price-input[name="amount"]')!;
+    field.dispatchEvent(
+      new CustomEvent("wt-change", { detail: { value: "99" }, bubbles: true, composed: true }),
+    );
+    await settle(el);
+    expect(field.error).toBe("");
+    await tap(el, "[data-discount-confirm]");
+    expect(field.error).toBe(refusal);
+    expect(previews).toEqual([]);
+    expect(confirms).toEqual([]);
+  },
+);
 
 it("the button stays disabled while the typed value is empty", async () => {
   const { el, previews } = await mount({ target: single });

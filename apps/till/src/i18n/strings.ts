@@ -1778,7 +1778,7 @@ export const en = {
   "adjust.note_required": "This reason needs a note",
   "adjust.percent_invalid": "Enter a percentage from 0.01 to 100",
   "adjust.amount_invalid": "Enter an amount, such as 2.50",
-  "adjust.amount_too_large": "Enter no more than {total}",
+  "adjust.amount_too_large": "That is more than {total}.",
   "adjust.over_simplified_limit":
     "This would raise the bill above the limit for a simplified invoice.",
   "adjust.no_reasons": "No reason allows this yet.",
@@ -4743,7 +4743,7 @@ export const es: Record<StringKey, string> = {
   "adjust.note_required": "Este motivo necesita una nota",
   "adjust.percent_invalid": "Introduce un porcentaje entre 0,01 y 100",
   "adjust.amount_invalid": "Introduce un importe, por ejemplo 2,50",
-  "adjust.amount_too_large": "Introduce como máximo {total}",
+  "adjust.amount_too_large": "Es más de {total}.",
   "adjust.over_simplified_limit":
     "Esto subiría la cuenta por encima del límite de una factura simplificada.",
   "adjust.no_reasons": "Todavía no hay ningún motivo que lo permita.",
