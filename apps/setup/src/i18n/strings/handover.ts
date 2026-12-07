@@ -4,11 +4,12 @@ export const handoverEn = {
   "handover.copy":
     "Getting the latest copy from the main box. Keep both boxes connected. Sales stay stopped until the new box is ready.",
   "handover.read_failed": "Could not read handover progress.",
-  "handover.wait": "The last attempt could not continue.",
+  "handover.wait": "The last attempt could not continue. This page checks again automatically.",
   "handover.check_failed":
     "The copy check failed. This box has not taken over. It will retry automatically.",
   "handover.check_help": "If checks keep failing, read how to switch to a spare",
-  "handover.space": "The last attempt found too little room on this box.",
+  "handover.space":
+    "The last attempt found too little room on this box. This page checks again automatically.",
   "handover.source": "The last attempt could not complete this handover step.",
   "handover.done": "This box has taken over the venue.",
   "handover.restarting": "The venue has started here; this box is restarting.",
@@ -96,7 +97,7 @@ export const handoverEn = {
   "handover.emergency.code_expired": "Your authenticator code may have expired.",
   "handover.emergency.sign_in_failed": "Sign-in could not be confirmed.",
   "handover.emergency.connection":
-    "This operation needs an HTTPS connection from this box's own page.",
+    "This operation needs an encrypted connection from this box's own page.",
   "handover.emergency.permission": "This sign-in cannot start the venue.",
   "handover.emergency.throttled": "Too many sign-in attempts.",
   "handover.emergency.source_answered": "The old main box answered.",
@@ -201,11 +202,13 @@ export const handoverEs: Record<keyof typeof handoverEn, string> = {
   "handover.copy":
     "Obteniendo la copia más reciente del servidor principal. Mantén los dos servidores conectados. Las ventas siguen detenidas hasta que el nuevo servidor esté listo.",
   "handover.read_failed": "No se pudo consultar el progreso del traspaso.",
-  "handover.wait": "El último intento no pudo continuar.",
+  "handover.wait":
+    "El último intento no pudo continuar. Esta página vuelve a comprobarlo automáticamente.",
   "handover.check_failed":
     "La comprobación de la copia ha fallado. Este servidor no ha tomado el relevo. Volverá a intentarlo automáticamente.",
   "handover.check_help": "Si sigue fallando, consulta cómo cambiar al servidor de reserva",
-  "handover.space": "El último intento detectó poco espacio en este servidor.",
+  "handover.space":
+    "El último intento detectó poco espacio en este servidor. Esta página vuelve a comprobarlo automáticamente.",
   "handover.source": "El último intento no pudo completar este paso del traspaso.",
   "handover.done": "Este servidor ha pasado a llevar el local.",
   "handover.restarting": "El local se ha iniciado aquí; este servidor se está reiniciando.",
@@ -264,7 +267,7 @@ export const handoverEs: Record<keyof typeof handoverEn, string> = {
   "handover.emergency.code_expired": "Puede que tu código de autenticador haya caducado.",
   "handover.emergency.sign_in_failed": "No se pudo confirmar tu identidad.",
   "handover.emergency.connection":
-    "Esta operación necesita una conexión HTTPS desde la página del propio servidor.",
+    "Esta operación necesita una conexión cifrada desde la página del propio servidor.",
   "handover.emergency.permission": "Esta cuenta no puede iniciar el local.",
   "handover.emergency.throttled": "Demasiados intentos de acceso.",
   "handover.emergency.source_answered": "El servidor principal anterior ha respondido.",
@@ -342,12 +345,14 @@ export const handoverCa: Record<keyof typeof handoverEn, string> = {
   "handover.copy":
     "S’està obtenint la còpia més recent del servidor principal. Mantén els dos servidors connectats. Les vendes continuen aturades fins que el servidor nou estigui a punt.",
   "handover.read_failed": "No s’ha pogut consultar el progrés del traspàs.",
-  "handover.wait": "L’últim intent no ha pogut continuar.",
+  "handover.wait":
+    "L’últim intent no ha pogut continuar. Aquesta pàgina ho tornarà a comprovar automàticament.",
   "handover.check_failed":
     "La còpia no ha superat la comprovació. Aquest servidor no ha pres el relleu. Ho tornarà a provar automàticament.",
   "handover.check_help":
     "Si les comprovacions continuen fallant, consulta com passar a un servidor de reserva",
-  "handover.space": "A l’últim intent no hi havia prou espai al servidor.",
+  "handover.space":
+    "A l’últim intent no hi havia prou espai al servidor. Aquesta pàgina ho tornarà a comprovar automàticament.",
   "handover.source": "L’últim intent no ha pogut acabar aquest pas del traspàs.",
   "handover.done": "Aquest servidor ha pres el relleu del local.",
   "handover.restarting": "El local s’ha obert en aquest servidor, que s’està reiniciant.",
@@ -438,7 +443,7 @@ export const handoverCa: Record<keyof typeof handoverEn, string> = {
     "És possible que el codi de l’aplicació d’autenticació hagi caducat.",
   "handover.emergency.sign_in_failed": "No s’ha pogut confirmar l’inici de sessió.",
   "handover.emergency.connection":
-    "Aquesta operació necessita una connexió HTTPS des de la pàgina del mateix servidor.",
+    "Aquesta operació necessita una connexió xifrada des de la pàgina del mateix servidor.",
   "handover.emergency.permission": "Amb aquesta sessió no pots obrir el local.",
   "handover.emergency.throttled": "Hi ha hagut massa intents d’inici de sessió.",
   "handover.emergency.source_answered": "El servidor principal antic ha respost.",
@@ -514,10 +519,12 @@ export const handoverValencia = {
   "handover.copy":
     "S’està obtenint la còpia més recent del servidor principal. Mantín els dos servidors connectats. Les vendes continuen parades fins que el servidor nou estiga a punt.",
   "handover.read_failed": "No s’ha pogut consultar el progrés del traspàs.",
-  "handover.wait": "L’últim intent no ha pogut continuar.",
+  "handover.wait":
+    "L’últim intent no ha pogut continuar. Esta pàgina ho tornarà a comprovar automàticament.",
   "handover.check_failed":
     "La còpia no ha superat la comprovació. Este servidor no ha pres el relleu. Ho tornarà a provar automàticament.",
-  "handover.space": "En l’últim intent no hi havia prou espai en el servidor.",
+  "handover.space":
+    "En l’últim intent no hi havia prou espai en el servidor. Esta pàgina ho tornarà a comprovar automàticament.",
   "handover.source": "L’últim intent no ha pogut acabar este pas del traspàs.",
   "handover.done": "Este servidor ha pres el relleu del local.",
   "handover.restarting": "El local s’ha obert en este servidor, que s’està reiniciant.",
@@ -564,7 +571,7 @@ export const handoverValencia = {
     "És possible que el codi de l’aplicació d’autenticació haja caducat.",
   "handover.emergency.sign_in_failed": "No s’ha pogut confirmar l’inici de sessió.",
   "handover.emergency.connection":
-    "Esta operació necessita una connexió HTTPS des de la pàgina del mateix servidor.",
+    "Esta operació necessita una connexió xifrada des de la pàgina del mateix servidor.",
   "handover.emergency.permission": "Amb esta sessió no pots obrir el local.",
   "handover.emergency.source_answered": "El servidor principal antic ha respost.",
   "handover.emergency.controlled": "Hi ha un traspàs programat que ha quedat pendent.",

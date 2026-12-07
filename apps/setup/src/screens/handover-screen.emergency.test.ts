@@ -1744,31 +1744,26 @@ it.each([
   ["handover.source_no_longer_main", "handover.emergency.changed", null, ["preview"]],
   ["handover.source_not_established", "handover.emergency.trust", null, ["preview"]],
   ["handover.peer_unknown", "handover.emergency.trust", null, ["preview"]],
-] as const)(
-  "explains the refusal and leaves the available controls for %s",
-  async (refusal, key, link, requests) => {
-    const { el, posts } = await mount({ refusal, takes: [refusal] });
-    await passwordSignIn(el, signIn.email, signIn.password);
-    await vi.waitFor(() => expect(actions(el)).toContain(t(key)));
-    expect(posts.map(({ path }) => path.split("/").at(-1))).toEqual(requests);
-    if (link)
-      expect(
-        el.shadowRoot!.querySelector<HTMLAnchorElement>(`a[href="${link}"]`)!.textContent,
-      ).toBe(
-        t(
-          link.startsWith("/handover/")
-            ? "handover.emergency.progress"
-            : "handover.emergency.servers",
-        ),
-      );
-    expect(el.shadowRoot!.querySelector<HTMLAnchorElement>('a[href="/"]')!.textContent).toBe(
-      t("handover.emergency.leave"),
+] as const)("explains %s and keeps its controls", async (refusal, key, link, requests) => {
+  const { el, posts } = await mount({ refusal, takes: [refusal] });
+  await passwordSignIn(el, signIn.email, signIn.password);
+  await vi.waitFor(() => expect(actions(el)).toContain(t(key)));
+  expect(posts.map(({ path }) => path.split("/").at(-1))).toEqual(requests);
+  if (link)
+    expect(el.shadowRoot!.querySelector<HTMLAnchorElement>(`a[href="${link}"]`)!.textContent).toBe(
+      t(
+        link.startsWith("/handover/")
+          ? "handover.emergency.progress"
+          : "handover.emergency.servers",
+      ),
     );
-    // A refusal answered by signing in again goes back to the choice of method; others offer Try again.
-    const again = SIGN_IN_AGAIN.has(refusal) ? "sign-in-password" : "emergency-preview";
-    expect(q(el, `[data-test=${again}]`).shadowRoot!.querySelector("button")!.disabled).toBe(false);
-  },
-);
+  expect(el.shadowRoot!.querySelector<HTMLAnchorElement>('a[href="/"]')!.textContent).toBe(
+    t("handover.emergency.leave"),
+  );
+  // A refusal answered by signing in again goes back to the choice of method; others offer Try again.
+  const again = SIGN_IN_AGAIN.has(refusal) ? "sign-in-password" : "emergency-preview";
+  expect(q(el, `[data-test=${again}]`).shadowRoot!.querySelector("button")!.disabled).toBe(false);
+});
 
 it("clears saved reason and secret inputs on an account change, and clears secrets when the page closes", async () => {
   const { el } = await mount({ saved: true, preparationRefusal: "password.invalid" });
@@ -4168,20 +4163,16 @@ it("a passkey take the held copy refused, then sent to the held copy, keeps the 
 });
 
 it.each([
-  ["en-GB", "This operation needs an HTTPS connection from this box's own page."],
+  ["en-GB", "This operation needs an encrypted connection from this box's own page."],
   ["es-ES", handoverEs["handover.emergency.connection"]],
-] as const)(
-  "explains the HTTPS requirement without taking a newer copy in %s",
-  async (locale, words) => {
-    setLocale(locale);
-    const { el, posts } = await mount({ refusal: "node.operation_page_required" });
-    expect(words).toContain("HTTPS");
-    if (locale === "es-ES") expect(words).not.toContain("This operation");
-    await passwordSignIn(el, signIn.email, signIn.password);
-    await vi.waitFor(() => expect(actions(el)).toBe(words));
-    expect(posts.map(({ path }) => path.split("/").at(-1))).toEqual(["preview"]);
-  },
-);
+] as const)("reports the secure connection refusal in %s", async (locale, words) => {
+  setLocale(locale);
+  const { el, posts } = await mount({ refusal: "node.operation_page_required" });
+  if (locale === "es-ES") expect(words).not.toContain("This operation");
+  await passwordSignIn(el, signIn.email, signIn.password);
+  await vi.waitFor(() => expect(actions(el)).toBe(words));
+  expect(posts.map(({ path }) => path.split("/").at(-1))).toEqual(["preview"]);
+});
 
 const signInDrawn = (el: SetupHandoverScreen) =>
   [

@@ -205,10 +205,19 @@ it("cancels a pending read on disconnect and ignores its late answer on reopenin
 });
 
 it.each([
-  ["storage.disk_full", "The last attempt found too little room on this box."],
-  ["handover.no_room_to_place", "The last attempt found too little room on this box."],
+  [
+    "storage.disk_full",
+    "The last attempt found too little room on this box. This page checks again automatically.",
+  ],
+  [
+    "handover.no_room_to_place",
+    "The last attempt found too little room on this box. This page checks again automatically.",
+  ],
   ["handover.source_unreachable", "The last attempt could not complete this handover step."],
-  ["handover.copy_pending", "The last attempt could not continue."],
+  [
+    "handover.copy_pending",
+    "The last attempt could not continue. This page checks again automatically.",
+  ],
 ] as const)("explains why the handover is waiting: %s", async (waitingReason, words) => {
   const { mountWidget, cleanupWidgets } = await import("../widgets/test-helpers.js");
   const api = new SetupApi(
