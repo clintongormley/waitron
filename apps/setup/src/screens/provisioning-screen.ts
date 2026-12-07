@@ -74,7 +74,6 @@ export class SetupProvisioningScreen extends LitElement {
         <h1>${t("provisioning.failed_heading")}</h1>
         <p class="error" role="alert" data-test="error">${this.message}</p>
         <p>
-          ${t("provisioning.trust_help_before")}
           <a href="/setup/trust" target="_blank" rel="noopener" data-test="trust-help"
             >${t("provisioning.trust_help_link")}</a
           >

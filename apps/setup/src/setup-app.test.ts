@@ -2124,35 +2124,36 @@ describe("setup-app", () => {
   });
 
   it.each([
-    ["a bare TypeError (network drop mid-provision)", new TypeError("network")],
     [
-      "a SyntaxError (a success answer whose body is not JSON)",
-      new SyntaxError("Unexpected token < in JSON"),
+      "a dropped connection",
+      async () => {
+        throw new TypeError("network");
+      },
+      "Setup could not get a reply from the box.",
     ],
-  ])(
-    "routes a code-less rejection (%s) to the generic retryable failure without stranding",
-    async (_label, rejection) => {
-      const rejections: PromiseRejectionEvent[] = [];
-      const onReject = (e: PromiseRejectionEvent) => rejections.push(e);
-      window.addEventListener("unhandledrejection", onReject);
-      try {
-        const provision = vi.fn().mockRejectedValue(rejection);
-        const el = await mountSetupApp(stubApi({ provision }));
-        provisionRequest(el);
-        await flush(el);
-        // On the provisioning screen with the generic retryable message + a retry control — NOT stranded
-        // on the in-flight state, which is what a thrown `undefined.startsWith` would have left behind.
-        expect(await screenText(el, "provisioning", "[data-test=error]")).toBe(
-          "Request unsuccessful, please try again.",
-        );
-        const host = await screenHost(el, "provisioning");
-        expect(host.shadowRoot!.querySelector("[data-test=retry]")).not.toBeNull();
-      } finally {
-        window.removeEventListener("unhandledrejection", onReject);
-      }
-      expect(rejections).toEqual([]);
-    },
-  );
+    [
+      "an unreadable reply",
+      async () => new Response("<html>", { status: 200 }),
+      "Request unsuccessful, please try again.",
+    ],
+  ])("shows a retryable refusal after %s", async (_label, reply, message) => {
+    const rejections: PromiseRejectionEvent[] = [];
+    const onReject = (e: PromiseRejectionEvent) => rejections.push(e);
+    window.addEventListener("unhandledrejection", onReject);
+    try {
+      const fetchReply = vi.fn(reply);
+      const api = new SetupApi("", fetchReply);
+      const el = await mountSetupApp(stubApi({ provision: api.provision.bind(api) }));
+      provisionRequest(el);
+      await expect.poll(() => screenText(el, "provisioning", "[data-test=error]")).toBe(message);
+      const host = await screenHost(el, "provisioning");
+      expect(host.shadowRoot!.querySelector("[data-test=retry]")).not.toBeNull();
+      expect(fetchReply).toHaveBeenCalledOnce();
+    } finally {
+      window.removeEventListener("unhandledrejection", onReject);
+    }
+    expect(rejections).toEqual([]);
+  });
 
   it("clears a routed venue error on a manual re-navigation so it doesn't reappear stale", async () => {
     const provision = vi

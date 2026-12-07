@@ -48,6 +48,11 @@ describe("setup-provisioning-screen", () => {
     const error = q(el, "[data-test=error]")!;
     expect(error.getAttribute("role")).toBe("alert");
     expect(error.textContent).toBe("Setup did not finish.");
+    const help = q(el, "[data-test=trust-help]")!;
+    expect(help.textContent?.trim()).toBe("Certificate and connection help");
+    expect(help.parentElement?.textContent?.replace(/\s+/g, " ").trim()).toBe(
+      "Certificate and connection help opens in a new tab. Your entries stay in this tab until you close or reload it.",
+    );
     expect(q(el, "[data-test=retry]")).not.toBeNull();
     expect(q(el, "[data-test=status]")).toBeNull();
     expect(q(el, "[data-test=provision]")).toBeNull();
@@ -161,7 +166,7 @@ describe("setup-provisioning-screen", () => {
     });
     expect(q(el, "h1")!.textContent!.trim()).toBe("Configuración");
     expect(q(el, "[data-test=trust-help]")!.textContent!.trim()).toBe(
-      "abre la ayuda sobre el certificado y la conexión",
+      "La ayuda sobre el certificado y la conexión",
     );
     expect(q(el, "[data-test=retry]")!.textContent!.trim()).toBe("Volver a intentar");
   });

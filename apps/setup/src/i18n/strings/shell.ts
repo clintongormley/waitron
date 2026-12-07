@@ -88,6 +88,7 @@ export const shellEn = {
   "shell.disk_master_key.retry":
     "The box could not prepare the disk for the master key. Wait a moment, then try again.",
   "shell.provision.failed": "Request unsuccessful, please try again.",
+  "shell.provision.no_reply": "Setup could not get a reply from the box.",
 
   "shell.adopt.vault_not_empty":
     "This box already holds saved keys for other services, and joining would make them unreadable for good. Nothing was changed. Starting again on this box would set those keys aside or delete them, with the rest of its restaurant files; to keep them, leave this box as it is.",
@@ -286,6 +287,7 @@ export const shellEs: Record<keyof typeof shellEn, string> = {
   "shell.disk_master_key.retry":
     "El servidor no ha podido preparar el disco para la clave maestra. Espera un momento y vuelve a intentarlo.",
   "shell.provision.failed": "No se pudo completar la solicitud. Inténtalo de nuevo.",
+  "shell.provision.no_reply": "La configuración no recibió respuesta del servidor.",
 
   "shell.adopt.vault_not_empty":
     "Este servidor ya guarda claves de otros servicios y, al unirlo, dejarían de poder leerse para siempre. No se ha cambiado nada. Empezar de nuevo en este servidor apartaría o borraría esas claves junto con el resto de sus archivos del restaurante; para conservarlas, deja este servidor como está.",
@@ -492,6 +494,7 @@ export const shellCa: Record<keyof typeof shellEn, string> = {
   "shell.disk_master_key.retry":
     "El servidor no ha pogut preparar el disc per a la clau mestra. Espera un moment i torna-ho a provar.",
   "shell.provision.failed": "No s’ha pogut completar la sol·licitud. Torna-ho a provar.",
+  "shell.provision.no_reply": "La configuració no ha rebut resposta del servidor.",
 
   "shell.adopt.vault_not_empty":
     "El servidor nou ja conserva claus per a altres serveis. Si l’uneixes, les claus deixaran de ser llegibles de manera definitiva. No s’ha fet cap canvi. Si tornes a començar en el servidor nou, es guardaran a part o se suprimiran les claus juntament amb la resta de fitxers del restaurant. Si vols conservar les claus, deixa el servidor tal com està.",

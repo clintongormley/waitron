@@ -2253,9 +2253,7 @@ export class SetupApp extends LitElement {
    * so it routes back to the venue form rather than offering a retry.
    */
   #mapProvisionError(error: ApiError): void {
-    // A network drop rejects with a bare `TypeError`, which carries no `code`.
-    const code =
-      typeof (error as { code?: unknown }).code === "string" ? error.code : "server.internal";
+    const code = typeof error.code === "string" ? error.code : undefined;
     if (this.#mapFirstSetupError(error)) return;
     const refusal = venueRefusal(error);
     if (refusal !== undefined) {
@@ -2342,7 +2340,11 @@ export class SetupApp extends LitElement {
         this.provisionCanRetry = true;
         return;
       default:
-        this.provisionMessage = say("shell.provision.failed");
+        this.provisionMessage = say(
+          code === undefined && error instanceof TypeError
+            ? "shell.provision.no_reply"
+            : "shell.provision.failed",
+        );
         this.provisionCanRetry = true;
         return;
     }

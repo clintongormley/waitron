@@ -10,11 +10,9 @@ export const finishEn = {
   "provisioning.keep_open": "Keep this page open.",
   "provisioning.busy": "Provisioning…",
   "provisioning.failed_heading": "Provisioning",
-  "provisioning.trust_help_before":
-    "If the browser shows a certificate warning, or this page will not connect,",
-  "provisioning.trust_help_link": "open certificate and connection help",
+  "provisioning.trust_help_link": "Certificate and connection help",
   "provisioning.trust_help_after":
-    "in a new tab. Your entries stay in this tab until you close or reload it.",
+    "opens in a new tab. Your entries stay in this tab until you close or reload it.",
   "provisioning.reset": "Reset this box",
   "provisioning.retry": "Try again",
 
@@ -134,11 +132,9 @@ export const finishEs: Record<keyof typeof finishEn, string> = {
   "provisioning.keep_open": "Mantén esta página abierta.",
   "provisioning.busy": "Configurando…",
   "provisioning.failed_heading": "Configuración",
-  "provisioning.trust_help_before":
-    "Si el navegador muestra un aviso de certificado, o esta página no conecta,",
-  "provisioning.trust_help_link": "abre la ayuda sobre el certificado y la conexión",
+  "provisioning.trust_help_link": "La ayuda sobre el certificado y la conexión",
   "provisioning.trust_help_after":
-    "en una pestaña nueva. Lo que has introducido se queda en esta pestaña hasta que la cierres o la recargues.",
+    "se abre en una pestaña nueva. Lo que has introducido se queda en esta pestaña hasta que la cierres o la recargues.",
   "provisioning.reset": "Restablecer este servidor",
   "provisioning.retry": "Volver a intentar",
 
@@ -264,11 +260,9 @@ export const finishCa: Record<keyof typeof finishEn, string> = {
   "provisioning.keep_open": "Mantén aquesta pàgina oberta.",
   "provisioning.busy": "S’està configurant…",
   "provisioning.failed_heading": "Configuració",
-  "provisioning.trust_help_before":
-    "Si el navegador mostra un avís de certificat o aquesta pàgina no es connecta,",
-  "provisioning.trust_help_link": "obre l’ajuda sobre el certificat i la connexió",
+  "provisioning.trust_help_link": "L’ajuda sobre el certificat i la connexió",
   "provisioning.trust_help_after":
-    "en una pestanya nova. Les dades que has introduït es mantenen en aquesta pestanya fins que la tanquis o la tornis a carregar.",
+    "s’obre en una pestanya nova. Les dades que has introduït es mantenen en aquesta pestanya fins que la tanquis o la tornis a carregar.",
   "provisioning.reset": "Restableix aquest servidor",
   "provisioning.retry": "Torna-ho a provar",
 
@@ -389,11 +383,8 @@ export const finishCa: Record<keyof typeof finishEn, string> = {
 export const finishValencia = {
   "provisioning.heading": "S’està configurant este servidor",
   "provisioning.keep_open": "Mantín esta pàgina oberta.",
-  "provisioning.trust_help_before":
-    "Si el navegador mostra un avís de certificat o esta pàgina no es connecta,",
-  "provisioning.trust_help_link": "obri l’ajuda sobre el certificat i la connexió",
   "provisioning.trust_help_after":
-    "en una pestanya nova. Les dades que has introduït es mantenen en esta pestanya fins que la tanques o la tornes a carregar.",
+    "s’obri en una pestanya nova. Les dades que has introduït es mantenen en esta pestanya fins que la tanques o la tornes a carregar.",
   "provisioning.reset": "Restablix este servidor",
   "reset.heading": "Restablix este servidor",
   "reset.heading_resetting": "S’està restablint este servidor",
