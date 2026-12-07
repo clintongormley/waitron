@@ -71,7 +71,7 @@ interface FiledDocument {
   sent: InvoiceDeliveryAttempt | null;
 }
 
-/** What a change filed, as its answer shows it: a details fix, or a move to another customer. */
+/** What a change filed, as its answer shows it: a details fix, or a credit and a new invoice. */
 export type CustomerChangeOutcome =
   | { kind: "details"; corrective: FiledDocument }
   | { kind: "reissued"; corrective: FiledDocument; invoice: FiledDocument };

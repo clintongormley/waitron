@@ -165,7 +165,8 @@ export interface OrderDetail {
   /** An open bill's pending discounts, which its lines' totals do not yet take off. */
   discounts: PendingDiscountView[];
   invoices: OrderInvoice[];
-  /** Null unless the bill's receipt was made a full invoice. */
+  /** Null unless the bill's receipt was made a full invoice, or its full invoice was moved to
+   * another customer or invoiced again with the same customer's corrected details. */
   reissue: OrderReissue | null;
   tenders: OrderTender[];
   payments: OrderBillPayment[];
@@ -556,8 +557,8 @@ async function readReissue(tx: Transaction, saleId: string): Promise<OrderReissu
     (document) => document.correctsSaleId === link.creditId && document.replacesOriginal,
   );
   const was = storedCounterparty(original);
-  // Both reissue writers file the new invoice through `writeSale` with a customer it checks
-  // (`checkedCounterparty`).
+  // `sale_reissues_check_pair` (`packages/db/triggers/core.sql`) refuses a link whose invoice
+  // names no customer.
   const now = storedCounterparty(invoice)!;
   return {
     ...(was !== null && (sameCustomer(was, now) ? { correctedDetails: true } : { moved: true })),

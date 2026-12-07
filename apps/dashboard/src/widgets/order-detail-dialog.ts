@@ -129,8 +129,6 @@ function attemptLine(attempt: OrderDeliveryAttempt, mayExport: boolean): string 
   return parts.join(" · ");
 }
 
-/** Newest first, as the server lists attempts. At one time an attempt comes before a download, and
- * each list keeps the order the server sent it in. */
 /** The words for each kind of reissue: with the credit as filed, and with its replacement. */
 const REISSUE_WORDS = {
   receipt: ["orders.detail.reissued", "orders.detail.reissued_credit_replaced"],
@@ -155,6 +153,8 @@ function reissueLine(reissue: NonNullable<OrderDetailDto["reissue"]>): string {
   });
 }
 
+/** Newest first, as the server lists attempts. At one time an attempt comes before a download, and
+ * each list keeps the order the server sent it in. */
 function historyLines(
   history: OrderDeliveryAttempt[],
   downloads: OrderDetailDto["invoicePdfDownloads"],

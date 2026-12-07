@@ -1148,7 +1148,7 @@ guard, the trigger `working_orders_abandoned_clears_bill_discounts` (`packages/d
 deletes an abandoned bill's rows, and its foreign keys delete a deleted line's rows and empty
 `set_menu_line_id` and `shared_from`. `sale_reissues` is written only in
 `packages/core/src/record-reissue.ts` (`recordReissue`, the swap),
-`packages/core/src/record-customer-reissue.ts` (`recordCustomerReissue`, a move to another customer)
+`packages/core/src/record-customer-reissue.ts` (`recordCustomerReissue`, Change customer's reissue of a full invoice)
 and `packages/fiscal-verifactu/src/handover-return.ts` (`receiveReturnedOriginals`, which copies a
 returned row). `copied_bill_answers` is written only in `apps/server/src/copied-bill-answer.ts`.
 `returned_sale_bills` is written only in `packages/fiscal-verifactu/src/handover-return.ts`
@@ -1328,8 +1328,8 @@ a sale owes is its total plus its own correctives except the replacement, plus t
 correctives. A receipt made a full invoice (a `sale_reissues` row,
 [plan](https://github.com/clintongormley/waitron/blob/8fafb5fb8a08dbcdf6d6d1b972c1199f8d69e539/docs/superpowers/plans/2026-11-28-full-invoice-for-a-receipt.md) §4) also takes in the full
 invoice's correctives except its replacement, and that replacement's; the credit and the full
-invoice themselves are left out, so the receipt still carries the sale. A full invoice moved to
-another customer is a link too: its credit is left out of every branch, so the original still
+invoice themselves are left out, so the receipt still carries the sale. A full invoice reissued by
+Change customer is a link too: its credit is left out of every branch, so the original still
 carries the sale. `correctivesOf(corrective,
 saleId)` in `packages/db/src/correctives-of.ts` is that set, as a condition on the caller's own
 `sales` row named `corrective`. Money readers and "has it been corrected" tests use it. The lines the guard below

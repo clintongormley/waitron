@@ -9,10 +9,10 @@ import type { SQL, SQLWrapper } from "drizzle-orm";
  * refund corrects the replacement and still changes what the original owes. A receipt made a full
  * invoice (`sale_reissues`) adds the same two for its full invoice: the full invoice's correctives
  * except its replacement, and that replacement's. The credit and the full invoice themselves are
- * left out, so the receipt still carries the sale. A full invoice moved to another customer is a
- * link too, its credit a corrective of the original or of its replacement; that credit is left out
- * of every branch, so the original still carries the sale. Guard, with the lines it allows to read
- * correctives directly: `scripts/corrective-sums.test.ts`.
+ * left out, so the receipt still carries the sale. A full invoice reissued by Change customer
+ * (`recordCustomerReissue`) is a link too, its credit a corrective of the original or of its
+ * replacement; that credit is left out of every branch, so the original still carries the sale.
+ * Guard, with the lines it allows to read correctives directly: `scripts/corrective-sums.test.ts`.
  *
  * A condition on the caller's row rather than a list of ids: SQLite plans an id list with an extra
  * look-up by id for every corrective. The condition can be NULL, not false, for a row that

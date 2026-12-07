@@ -210,11 +210,11 @@ export interface CashUp {
 
 export interface CloseCounts {
   /** Ordinary altas issued in the business day (corrects_sale_id NULL), excl. a receipt's credit
-   * (`credits_sale_id` set) and its full invoice (named by `sale_reissues`), and sales voided in
+   * (`credits_sale_id` set), the new full invoice a `sale_reissues` row names, and sales voided in
    * the same business day. */
   sales: number;
   /** Rectificativas issued in the business day (corrects_sale_id set), excl. replacements, the credit
-   * of a full invoice moved to another customer and those voided in the same business day. */
+   * a `sale_reissues` row names and those voided in the same business day. */
   corrections: number;
   /** Void events (`sale_voids`) whose voided_at falls in the business day. */
   voids: number;

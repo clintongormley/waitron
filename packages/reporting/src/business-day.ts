@@ -213,7 +213,7 @@ function notReplacementClause(): SQL {
 }
 
 /**
- * A receipt made a full invoice, or a full invoice moved to another customer, keeps carrying the
+ * A receipt made a full invoice, or a full invoice reissued by Change customer, keeps carrying the
  * sale, so the new full invoice is never counted, nor the credit (a receipt's is left out by
  * {@link saleInTradingWindow}'s `leaveOutCredits` too). A later refund of the new full invoice is
  * an ordinary corrective and is counted.

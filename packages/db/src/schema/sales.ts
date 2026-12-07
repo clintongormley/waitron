@@ -449,9 +449,9 @@ export const saleSettlements = table(
 );
 
 /**
- * A receipt made a full invoice, or a full invoice moved to another customer: the original, the
- * credit that cancels it and the new full invoice, one row each. `sale_reissues_check_pair`
- * (`triggers/core.sql`) refuses any other three.
+ * A receipt made a full invoice, or a full invoice reissued by Change customer
+ * (`recordCustomerReissue`): the original, the credit that cancels it and the new full invoice, one
+ * row each. `sale_reissues_check_pair` (`triggers/core.sql`) refuses any other three.
  */
 export const saleReissues = table(
   "sale_reissues",

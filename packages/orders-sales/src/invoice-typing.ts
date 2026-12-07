@@ -215,7 +215,7 @@ async function takesToZero(
 }
 
 /** Only a full invoice can be a reissue's (`sale_reissues_check_pair`), so a ticket reads nothing;
- * a full invoice moved from another full invoice replaces no receipt. */
+ * a full invoice reissued from another full invoice replaces no receipt. */
 async function reissueLinks(
   tx: Transaction,
   sale: TypedSale,

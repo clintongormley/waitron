@@ -89,7 +89,7 @@ export async function listDeferredPaymentInvoices(
     .innerJoin(
       correction,
       or(
-        // A full invoice moved to another customer reads as an R4 and an unrelated new invoice
+        // A full invoice reissued by Change customer reads as an R4 and an unrelated new invoice
         // would: its own correctives, the move's credit among them.
         sql`(case when ${closed.counterpartyTaxId} is not null
           then ${ownCorrectivesOf(sql`${correction}`, sql`${deferredClosures.saleId}`)}

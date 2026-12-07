@@ -63,8 +63,8 @@ interface AdmittedMove extends StandingCreditRead {
 }
 
 /**
- * Moves a paid full invoice to another customer: an R4 credit to zero of what the invoice still
- * stands at, naming its customer; a full invoice to `counterparty` for the same lines and amount,
+ * Invoices a paid full invoice again: an R4 credit to zero of what the invoice still stands at,
+ * naming its customer; a full invoice to `counterparty` for the same lines and amount,
  * carrying the original's day of operation; and the `sale_reissues` row linking the three. Neither
  * document moves money: the original keeps its payments. Refused, with nothing written, as
  * {@link previewCustomerReissue} refuses, with a session that does not hold `sale.rectify`
