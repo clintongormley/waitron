@@ -381,6 +381,25 @@ describe("recordCustomerCorrection", () => {
     });
   });
 
+  it("files the same restatement when handed the caller's requireCustomerCorrectable answer", async () => {
+    const invoiceId = await sellFull();
+    const correctable = await withTransaction(suite.db, (tx) =>
+      requireCustomerCorrectable(tx, invoiceId, ANA),
+    );
+
+    const { saleId } = await fix(invoiceId, { counterparty: ANA, correctable });
+
+    expect(await stored(saleId)).toMatchObject({
+      restatesSaleId: invoiceId,
+      restatedTotal: 3630,
+      counterpartyAddress: "4 Main Street, 28013 Madrid, Spain",
+    });
+    expect(backend.requests[0]!.correction).toMatchObject({
+      rectifiesSaleId: invoiceId,
+      restatement: { replaced: THIRTY_SIX_THIRTY, restated: THIRTY_SIX_THIRTY },
+    });
+  });
+
   it.each([
     ["the replaced F1", "invoice"],
     ["the replacement", "replacement"],
@@ -903,6 +922,44 @@ describe("recordCustomerCorrection — each refusal takes no number", () => {
       { code: "authorization.not_permitted" },
       { authz: { sessionId: staffSessionId } },
       2,
+    );
+  });
+
+  it("refuses another customer when handed an answer read without one", async () => {
+    const invoiceId = await sellFull();
+    const correctable = await withTransaction(suite.db, (tx) =>
+      requireCustomerCorrectable(tx, invoiceId),
+    );
+    await expectRefused(
+      invoiceId,
+      { code: "sale.customer_different", params: { saleId: invoiceId } },
+      { counterparty: { ...ANA, taxId: "87654321X" }, correctable },
+    );
+  });
+
+  it("reads an invoice's history again when handed another invoice's answer", async () => {
+    const otherId = await sellFull();
+    const correctable = await withTransaction(suite.db, (tx) =>
+      requireCustomerCorrectable(tx, otherId),
+    );
+    const invoiceId = await sellFull({
+      total: "0.00",
+      lines: [
+        {
+          lineNo: 1,
+          name: "Tasting",
+          descriptions: { "es-ES": "Tasting menu" },
+          quantity: "1",
+          unitPrice: "0.00",
+          vatRate: "21.00",
+          lineTotal: "0.00",
+        },
+      ],
+    });
+    await expectRefused(
+      invoiceId,
+      { code: "sale.correction_unsupported", params: { saleId: invoiceId } },
+      { correctable },
     );
   });
 

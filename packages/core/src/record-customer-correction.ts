@@ -47,6 +47,9 @@ export interface RecordCustomerCorrectionInput {
   /** Checked against permission `sale.rectify`; the authorizer is recorded on the sale. */
   authz: AuthzInput | { managementSessionId: string };
   clock: TrustedClock;
+  /** {@link requireCustomerCorrectable}'s answer, read earlier in this transaction; read again when
+   * absent or for another invoice. The customer is compared again either way. */
+  correctable?: CustomerCorrectable;
 }
 
 /**
@@ -122,11 +125,10 @@ export async function recordCustomerCorrection(
   requireFullInvoiceCorrection(target.counterpartyTaxId, targetId);
   refuseCorrectiveTarget(target);
 
-  const { latestId, figures, latest } = await requireCustomerCorrectable(
-    tx,
-    targetId,
-    input.counterparty,
-  );
+  const handed = input.correctable?.targetId === targetId ? input.correctable : undefined;
+  if (handed !== undefined) requireSameCustomer(handed.latest, input.counterparty, targetId);
+  const { latestId, figures, latest } =
+    handed ?? (await requireCustomerCorrectable(tx, targetId, input.counterparty));
 
   const counterparty = checkedCounterparty(backend, input.counterparty);
   requireRecipientAddress(input.recipientAddress);
@@ -229,6 +231,8 @@ export async function recordCustomerCorrection(
 
 /** What a customer correction restates: the latest version, its figures and the customer it names. */
 export interface CustomerCorrectable {
+  /** The full invoice read, `correctionTargetFor`'s answer. */
+  targetId: SaleId;
   latestId: SaleId;
   figures: Figures;
   latest: StoredCustomer;
@@ -263,12 +267,7 @@ export async function requireCustomerCorrectable(
     throw new AppError("sale.correction_unsupported", { saleId: targetId });
   }
   const latest = await customerOfVersion(tx, latestId);
-  if (counterparty !== undefined) {
-    const latestCustomer = storedCounterparty(latest);
-    if (latestCustomer === null || !sameCustomer(latestCustomer, counterparty)) {
-      throw new AppError("sale.customer_different", { saleId: targetId });
-    }
-  }
+  if (counterparty !== undefined) requireSameCustomer(latest, counterparty, targetId);
   const [byDifferences] = await tx
     .select({ id: sales.id })
     .from(sales)
@@ -287,5 +286,16 @@ export async function requireCustomerCorrectable(
   if (byDifferences !== undefined) {
     throw new AppError("sale.customer_fix_after_difference", { saleId: targetId });
   }
-  return { latestId, figures, latest };
+  return { targetId, latestId, figures, latest };
+}
+
+function requireSameCustomer(
+  latest: StoredCustomer,
+  counterparty: Counterparty,
+  targetId: SaleId,
+): void {
+  const latestCustomer = storedCounterparty(latest);
+  if (latestCustomer === null || !sameCustomer(latestCustomer, counterparty)) {
+    throw new AppError("sale.customer_different", { saleId: targetId });
+  }
 }
