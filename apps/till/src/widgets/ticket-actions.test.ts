@@ -69,6 +69,7 @@ describe("Change customer on a past full invoice", () => {
     await vi.waitFor(() => expect(button(el)).not.toBeNull());
     expect(readCustomerChange).toHaveBeenCalledWith("sale-1");
     expect((button(el) as HTMLElement & { label: string }).label).toBe("Change customer");
+    expect((button(el) as HTMLElement & { hint: string }).hint).toBe(answer.customer!.legalName);
     const opened: CustomEvent[] = [];
     el.addEventListener("customer-change-open", (event) => opened.push(event as CustomEvent));
     await userEvent.click(page.elementLocator(button(el)!));

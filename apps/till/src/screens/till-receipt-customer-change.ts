@@ -69,6 +69,7 @@ export class TillReceiptCustomerChange extends LitElement {
       check-position="none"
       data-customer-change
       .label=${t("customer_change.title")}
+      .hint=${view.customer?.legalName ?? ""}
       @click=${() => this.#open(view)}
       ><wt-icon slot="leading" name="page"></wt-icon
     ></wt-choice-tile>`;
