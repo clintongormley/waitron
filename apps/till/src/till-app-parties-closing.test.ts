@@ -2656,6 +2656,7 @@ describe("till-app: Finish table confirms paid unserved dishes", () => {
         workingOrderId: "wo-check",
         total: "30.00",
         received: "40.00",
+        reserved: "1.00",
         outstanding: "0.00",
         overpaid: "10.00",
         payments: [
@@ -2726,6 +2727,12 @@ describe("till-app: Finish table confirms paid unserved dishes", () => {
       sheet()?.querySelector<HTMLElementTagNameMap["wt-button"]>(selector);
     const second = '[data-overpaid-bill="wo-check"]';
     const refund = () => el.shadowRoot!.querySelector("till-bill-refund-dialog");
+    await expect.poll(() => button("[data-finish-retry]")?.disabled).toBe(false);
+    expect(button(`${second} [data-give-back]`)?.disabled).toBe(true);
+    expect(button(`${second} [data-keep-as-tip]`)?.disabled).toBe(true);
+    expect(sheet()!.textContent).toContain(codeMessage("order.payment_in_flight"));
+    balances["wo-check"] = { ...balances["wo-check"]!, reserved: "0.00" };
+    button("[data-finish-retry]")!.click();
     await expect.poll(() => button(`${second} [data-give-back]`)?.disabled).toBe(false);
     expect(button("[data-finish-settled]")?.disabled).toBe(true);
     button(`${second} [data-give-back]`)!.click();
@@ -2748,7 +2755,7 @@ describe("till-app: Finish table confirms paid unserved dishes", () => {
       expect.anything(),
     );
     expect(button("[data-finish-settled]")?.disabled).toBe(true);
-    expect(button(`${second} [data-keep-as-tip]`)?.disabled ?? true).toBe(true);
+    expect(button(`${second} [data-keep-as-tip]`)?.disabled).toBe(true);
     expect(sheet()!.textContent).toContain(codeMessage("bill.refund_in_progress"));
 
     balances["wo-check"] = {

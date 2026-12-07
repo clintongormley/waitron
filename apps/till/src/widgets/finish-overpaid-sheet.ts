@@ -84,7 +84,6 @@ export function finishOverpaidBlocks(
     const id = bill.workingOrderId;
     const balance = balances.get(id);
     const excess = overpaidOf(balance ?? bill);
-    const payments = balance === undefined ? [] : liveRefundPayments(balance);
     const waiting =
       balance === undefined
         ? ""
@@ -95,16 +94,17 @@ export function finishOverpaidBlocks(
             : "";
     pending ||= waiting !== "";
     if (excess === null) return [];
-    const refund = !bill.receiptAvailable && payments.length > 0;
+    const payments =
+      balance === undefined
+        ? []
+        : waiting === ""
+          ? liveRefundPayments(balance)
+          : balance.payments.filter((row) => row.hasTicket !== true && row.state === "received");
+    const available = sumDecimals(payments.map((row) => decimal(refundableOf(row).applied)));
+    const refund = !bill.receiptAvailable && compareDecimal(available, decimal("0")) > 0;
     const noSale = balance !== undefined && isZeroDecimal(decimal(balance.total));
     const tip =
-      refund &&
-      options.tipsEnabled &&
-      !noSale &&
-      compareDecimal(
-        sumDecimals(payments.map((row) => decimal(refundableOf(row).applied))),
-        decimal(excess),
-      ) >= 0;
+      refund && options.tipsEnabled && !noSale && compareDecimal(available, decimal(excess)) >= 0;
     let status = waiting;
     if (status === "" && balance !== undefined) {
       if (!refund)
