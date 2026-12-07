@@ -28,7 +28,7 @@ import "@waitron/ui/src/components/wt-foot-button-bar.js";
 import "@waitron/ui/src/components/wt-full-screen-panel.js";
 import "@waitron/ui/src/components/wt-top-bar.js";
 import { allergenLabel, allergenName } from "../i18n/allergen-names.js";
-import { clockTime, currentLocale, t } from "../i18n/t.js";
+import { clockTime, currentLocale, fill, t } from "../i18n/t.js";
 import { allergyClashes, allergensWithExtras } from "../state/party-allergy.js";
 import { nutritionIcons, nutritionIconStyles } from "./nutrition-icons.js";
 import { quantityText } from "./dish-format.js";
@@ -517,6 +517,7 @@ export class TillPartyAllergyDialog extends LitElement {
     else if (action) this.#setNone();
   }
   #deleteQuestion(index: number, opener: HTMLElement) {
+    const name = this.draft.guests[index]?.who?.trim() ?? "";
     const staged = t(this.mode === "edit" ? "allergy.delete_on_save" : "allergy.delete_on_send");
     const assigned = Object.values(this.draft.ticks).includes(index);
     return html`<wt-delete-dialog
@@ -524,13 +525,14 @@ export class TillPartyAllergyDialog extends LitElement {
       .open=${true}
       .opener=${opener}
       .confirmDisabled=${this.busy}
-      .impact=${{ target: { id: String(index), name: this.draft.guests[index]?.who ?? "" }, ends: [], removes: [], refusals: [] }}
+      .impact=${{ target: { id: String(index), name }, ends: [], removes: [], refusals: [] }}
       .copy=${{
-        heading: t("allergy.delete_title"),
+        heading:
+          name === "" ? t("allergy.delete_title") : fill(t("allergy.delete_named"), { name }),
         summary: () => ({
-          sentence: assigned ? t("allergy.delete_message") : staged,
+          sentence: t(assigned ? "allergy.delete_message" : "allergy.delete_no_assignments"),
           ends: [],
-          irreversible: assigned ? staged : undefined,
+          irreversible: staged,
         }),
         ends: "",
         refusals: "",

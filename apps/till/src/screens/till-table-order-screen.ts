@@ -2793,10 +2793,12 @@ export class TillTableOrderScreen extends LitElement {
   }
 
   #lastAdded(store: WorkingOrderStore): TemplateResult | typeof nothing {
-    return store.lastAdded === undefined
+    const line = store.lastAdded;
+    return line === undefined
       ? nothing
       : html`<till-last-added
           .store=${store}
+          .readOnly=${!this.#canEditDraftLine(store, line)}
           @remove-last-added=${(event: CustomEvent<{ line: OrderLine }>) => void this.#removeDraftLines(store, [event.detail.line])}
           @open-line-details=${(event: CustomEvent<{ line: OrderLine }>) => void this.#openLastAdded(store, event.detail.line)}
         ></till-last-added>`;

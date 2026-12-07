@@ -515,6 +515,21 @@ describe("the Counter's menu cover", () => {
     expect(sheet.querySelector("[data-undo-bar]")).toBeNull();
   });
 
+  it("closing the counter menu ends its Undo offer before the menu is reopened", async () => {
+    await pageAt(390, 844);
+    const store = new WorkingOrderStore();
+    store.addProduct(coffee, "1");
+    const { el } = await mount({ store, service });
+    await showCounterMenu(el);
+    const sheet = el.shadowRoot!.querySelector("[data-menu-sheet]")!;
+    await userEvent.click(await lastAddedStep(sheet, -1));
+    expect(sheet.querySelector("[data-undo-bar]")).not.toBeNull();
+    await userEvent.click(sheet.querySelector<HTMLElement>("[data-menu-foot]")!);
+    await showCounterMenu(el);
+    expect(sheet.querySelector("[data-undo-bar]")).toBeNull();
+    expect(store.lineCount).toBe(0);
+  });
+
   it("at phone width, where the menu rises as a sheet over the basket, dims the sheet only", async () => {
     await pageAt(390, 844);
     const store = new WorkingOrderStore();

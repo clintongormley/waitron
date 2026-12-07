@@ -135,7 +135,7 @@ export const tableMenuSheetStyles = [
     }
 
     .menu-sheet-footer .undo-bar {
-      margin-inline: var(--wt-space-3);
+      margin: 0 var(--wt-space-3) calc(var(--wt-space-2) + var(--wt-space-1) / 2);
     }
 
     .menu-sheet-footer wt-foot-button-bar {

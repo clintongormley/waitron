@@ -377,11 +377,14 @@ describe("A669 allergy dialog", () => {
     const result = confirmations(el);
     await click(el, '[data-delete="1"]');
     expect(el.shadowRoot!.textContent).toContain("Blue shirt");
-    const question = page.getByRole("dialog", { name: "Delete this guest?" });
+    const confirm = el.shadowRoot!.querySelector("wt-delete-dialog")!;
+    await confirm.updateComplete;
+    expect(confirm.shadowRoot!.querySelector("wt-modal")!.heading).toBe("Delete Blue shirt?");
+    const question = page.getByRole("dialog", { name: "Delete Blue shirt?" });
     await expect.element(question).toBeVisible();
-    await expect
-      .element(page.getByText("This guest will be deleted when you press Save."))
-      .toBeVisible();
+    const timing = page.getByText("This guest will be deleted when you press Save.");
+    await expect.element(timing).toBeVisible();
+    await expect.element(page.getByText("This guest has no dishes assigned.")).toBeVisible();
     await clickGuestDeletion(el, "cancel");
     await expect.element(question).not.toBeInTheDocument();
     expect(el.shadowRoot!.textContent).toContain("Blue shirt");
@@ -393,10 +396,31 @@ describe("A669 allergy dialog", () => {
     expect(result[0]!.patch.party!.guests.map(({ id }) => id)).toEqual(["guest-a"]);
     expect(result[0]!.patch.ticks).toEqual([]);
   });
+  it("explains when a guest with assigned dishes will be removed while sending an order", async () => {
+    const el = await mount("allergies");
+    const result = confirmations(el);
+    await click(el, "[data-back]");
+    await click(el, '[data-delete="0"]');
+    await expect.element(page.getByText("This clears the guest’s dish assignments.")).toBeVisible();
+    await expect
+      .element(page.getByText("This guest will be deleted when you send the order."))
+      .toBeVisible();
+    await clickGuestDeletion(el, "confirm");
+    expect(result).toHaveLength(0);
+    await click(el, "[data-primary]");
+    await click(el, "[data-primary]");
+    expect(result[0]!.patch.party!.guests.map(({ id }) => id)).toEqual(["guest-b"]);
+    expect(result[0]!.patch.ticks).toEqual([
+      { line: { kind: "draft", id: "new" }, guestIndex: null },
+    ]);
+  });
   it("confirms deletion with ticks, preserves Cancel and leaves Allergies after the last deletion", async () => {
     const el = await mount("allergies", "edit");
     const results = confirmations(el);
     await click(el, '[data-delete="0"]');
+    await expect
+      .element(page.getByText("This guest will be deleted when you press Save."))
+      .toBeVisible();
     await clickGuestDeletion(el, "cancel");
     expect(el.shadowRoot!.textContent).toContain("Seat 3");
     await click(el, '[data-delete="0"]');

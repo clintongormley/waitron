@@ -307,12 +307,43 @@ it("on a phone, the Menu bin offers Undo in the menu and restores the dish there
   expect(draft.lines.map(({ product }) => product.id)).toEqual(["beer"]);
   const offer = sheet.querySelector("[data-undo-bar]");
   expect(offer?.getAttribute("message")).toBe("Burger removed");
+  const foot = sheet.querySelector("wt-foot-button-bar")!;
+  expect(foot.getBoundingClientRect().top - offer!.getBoundingClientRect().bottom).toBe(10);
   await userEvent.click(offer!.querySelector<HTMLButtonElement>("[data-undo]")!);
   expect(draft.lines.map(({ product, quantity }) => [product.id, quantity])).toEqual([
     ["beer", "2"],
     ["burger", "1"],
   ]);
   expect(sheet.querySelector("[data-undo-bar]")).toBeNull();
+});
+
+it("disables the phone Menu's quantity and Remove controls when draft edits are blocked", async () => {
+  await page.viewport(390, 844);
+  const draft = new DraftStore();
+  draft.loadFrom("draft", []);
+  const el = await open(draft, {}, 390);
+  await showView(el, "menu");
+  draft.addProduct(burger, "1");
+  await settled(el);
+  el.draftActionsAllowed = false;
+  await settled(el);
+  const sheet = el.shadowRoot!.querySelector("[data-menu-sheet]")!;
+  expect((await lastAddedStep(sheet, -1)).disabled).toBe(true);
+  expect((await lastAddedStep(sheet, 1)).disabled).toBe(true);
+});
+
+it("switching from phone Menu to Order ends its Undo offer and saves the removal", async () => {
+  await page.viewport(390, 844);
+  const { server, sync, el } = await synced(390);
+  await showView(el, "menu");
+  const sheet = el.shadowRoot!.querySelector("[data-menu-sheet]")!;
+  expect(sync.store.lastAdded?.product.id).toBe("flan");
+  await userEvent.click(await lastAddedStep(sheet, -1));
+  expect(sheet.querySelector("[data-undo-bar]")).not.toBeNull();
+  await showView(el, "order");
+  await vi.waitFor(() => expect(server.saveDraft).toHaveBeenCalledOnce());
+  expect(savedIds(server)).toEqual(["offer-beer"]);
+  expect(bar(el)).toBeNull();
 });
 
 it("on a phone, Menu hides the dock, so it ends the bar and the removal saves", async () => {
