@@ -204,7 +204,11 @@ does not know what the bill has already taken: the plan's choices, cleared by th
 draws it (the design review of 2026-12-07). Differences from phones 3 and 4: phone 3's "Anything" is a list of the kinds the reason allows; the word is
 Discount, not Comp; there is no "Manager" mark; "Dish and extras" is a row of tiles; a typed value
 has the till's keypad; the preview's facts show as a muted line above the button; and there is no
-optional note, only Add a few words where the reason needs one.
+optional note, only Add a few words where the reason needs one. After the design read of 2026-12-07: a
+reason that opens a further step ends with a ›, as Cancel's answers and reasons that step on do; the
+button does not repeat a typed € amount the box takes off exactly, and puts its amount on its own
+line, without the dot, when words and amount do not fit one line; a typed value the sheet refuses
+greys the button and shows the field's own sentence beside the field as it is typed.
 
 ### 4. Change… takes the dish back to New order (owner)
 
@@ -298,6 +302,12 @@ no room beside, it opens above the row where it fits, else below it above Pay an
 on any of those, it is placed as without the row. The owner chose the left side for middle dishes;
 the watcher cleared it for every row, to be shown to the owner before #5322 lands (A1762 PR 5b1,
 option (a)).
+
+Note, 7 December 2026 (A1762 PR 6a-1): on a phone, a step that keeps clear of its dish's row
+(Discount, Cancel and Move to station at a table, and the Counter's Cancel) scrolls the order so the
+row sits just above it, never under the screen's header; where the order cannot scroll that far, the
+step ends just below the row and its rows scroll inside, keeping at least its heading and first two
+rows, and on Discount's How much its button, even when it then covers the row.
 
 ## Order of building
 
