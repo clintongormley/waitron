@@ -92,7 +92,7 @@ export const KEEPS_NON_ENGLISH: Readonly<Record<string, Keep>> = {
   },
   "apps/server/src/guide-box-word.test.ts": {
     reason:
-      "recognises Spanish phrases about staff teams and the storage provider's bucket name field",
+      "gives a Spanish example of what the box-word check misses and matches the Spanish bucket name field",
     findings: 2,
   },
   "apps/server/src/invoice-corrections.test.ts": {
