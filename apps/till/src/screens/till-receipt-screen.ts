@@ -180,10 +180,6 @@ export const receiptScreenStyles = css`
     padding-inline: var(--receipt-edge);
   }
 
-  .receipt-screen > wt-foot-button-bar {
-    margin-inline: var(--receipt-edge);
-  }
-
   /* The bar caps Back at a third of its width; here the short number gives way instead. */
   .receipt-screen wt-top-bar::part(back) {
     max-inline-size: none;
@@ -239,9 +235,11 @@ export const receiptScreenStyles = css`
     border-block-start-style: dashed;
   }
 
+  /* The foot's white and top line run to the drill's sides; its rows keep --receipt-edge more
+     inside it. */
   wt-foot-button-bar {
     --wt-foot-action-height: var(--wt-tap-min);
-    --wt-foot-padding-inline: var(--wt-space-3);
+    --wt-foot-padding-inline: calc(var(--wt-space-3) + var(--receipt-edge));
     --wt-foot-padding-bottom: calc(var(--wt-space-5) + env(safe-area-inset-bottom));
   }
 
@@ -269,8 +267,10 @@ export const receiptScreenStyles = css`
       grid-area: 2 / 1;
     }
 
+    /* Beside the receipt the column's start line stays where the body's padding ends. */
     .receipt-screen > wt-foot-button-bar {
       grid-area: 2 / 2;
+      margin-inline-start: var(--receipt-edge);
       overflow-y: auto;
       overscroll-behavior: contain;
       border-inline-start: var(--wt-field-line-width) solid var(--wt-color-border);
@@ -279,6 +279,7 @@ export const receiptScreenStyles = css`
 
     wt-foot-button-bar::part(footer) {
       border-block-start: 0;
+      padding-inline-start: var(--wt-space-3);
     }
   }
 `;

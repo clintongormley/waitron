@@ -11,14 +11,24 @@ import {
   stubApi,
   till,
 } from "../test/bill-pay-app.js";
-import { transactionRow } from "../test/find-bill-fixtures.js";
+import {
+  billOptions,
+  listPage,
+  resolvedDates,
+  transactionRow,
+} from "../test/find-bill-fixtures.js";
 import { asPage, expectAtEdges } from "../test/page-layout.js";
 import { cleanupWidgets, mountWidget } from "./widgets/test-helpers.js";
 import type { TillApp } from "./till-app.js";
 import "./till-app.js";
 
-/** A phone on the Floor, signed in, its page laid out at `width` × `height`. */
-async function phoneOnFloor(width: number, height: number): Promise<TillApp> {
+/** A phone on the Floor, signed in, its page laid out at `width` × `height`; drawn as a till when
+ * its shorter side is 600 px or more. */
+async function phoneOnFloor(
+  width: number,
+  height: number,
+  overrides: Record<string, unknown> = {},
+): Promise<TillApp> {
   await page.viewport(width, height);
   const api = stubApi({
     getTill: vi.fn().mockResolvedValue({ ...till, formFactor: "pos" }),
@@ -30,8 +40,12 @@ async function phoneOnFloor(width: number, height: number): Promise<TillApp> {
     }),
     getReceiptPrintStatus: vi.fn().mockResolvedValue({ status: "not_queued" }),
     getRefundableTenders: vi.fn().mockResolvedValue([]),
+    ...overrides,
   });
-  const { el, host } = await mountWidget<TillApp>("till-app", { api, smallScreen: true });
+  const { el, host } = await mountWidget<TillApp>("till-app", {
+    api,
+    smallScreen: Math.min(width, height) < 600,
+  });
   asPage(host, el);
   await flush(el);
   emit(lock(el), "logged-in", { personId: "p1", displayName: "Ana", permissions: [] });
@@ -119,5 +133,97 @@ describe("a drill screen with its own top bar reaches the window's top and sides
     await expectAtEdges(topBar(findBill(el)), "Find a bill's bar");
     const view = await openFoundReceipt(el);
     await expectAtEdges(topBar(view), "the receipt's bar");
+  });
+});
+
+/** Two found sales, for Find a bill's rows. */
+const withRows = {
+  findBillOptions: vi.fn().mockResolvedValue(billOptions),
+  listInvoiceCorrections: vi.fn().mockResolvedValue({ corrections: [], waitingRefunds: [] }),
+  listBills: vi.fn().mockResolvedValue(listPage([])),
+  listTransactions: vi.fn().mockResolvedValue({
+    ...listPage(
+      [transactionRow({ transactionId: "a" }), transactionRow({ transactionId: "b" })],
+      2,
+    ),
+    dates: resolvedDates,
+  }),
+};
+
+/** `box`'s start and end, from the window's sides. */
+const sides = (box: Element) => {
+  const rect = box.getBoundingClientRect();
+  return { start: rect.left, end: innerWidth - rect.right };
+};
+
+describe("wider than a phone, the white under a drill's top bar reaches the window's sides as the bar does", () => {
+  const oldWidth = innerWidth,
+    oldHeight = innerHeight;
+  beforeEach(resetBillPayDrafts);
+  afterEach(async () => {
+    cleanupWidgets();
+    await page.viewport(oldWidth, oldHeight);
+  });
+
+  it.each([
+    [844, 390],
+    [1280, 800],
+    [800, 1280],
+  ])(
+    "at %i × %i, Find a bill's rows and their lines reach both sides; the words keep their place",
+    async (width, height) => {
+      const el = await phoneOnFloor(width, height, withRows);
+      await openFindBill(el);
+      const root = findBill(el).shadowRoot!;
+      await vi.waitFor(() => expect(root.querySelectorAll(".sale")).toHaveLength(2));
+      const order = root.querySelector(".order")!;
+      expect(sides(order).start + parseFloat(getComputedStyle(order).paddingInlineStart)).toBe(
+        24 + 16,
+      );
+      for (const row of root.querySelectorAll(".sale")) {
+        expect(sides(row.querySelector(".time")!).start).toBe(24 + 14);
+        expect(sides(row.querySelector(".amount")!).end).toBe(24 + 14);
+      }
+      for (const row of root.querySelectorAll(".sale"))
+        expect(sides(row)).toEqual({ start: 0, end: 0 });
+    },
+  );
+
+  it.each([
+    [1280, 800],
+    [800, 1280],
+  ])(
+    "at %i × %i, the receipt's action panel and its top line reach both sides; its buttons keep their place",
+    async (width, height) => {
+      const el = await phoneOnFloor(width, height);
+      await openFindBill(el);
+      const view = await openFoundReceipt(el);
+      const foot = view.shadowRoot!.querySelector("wt-foot-button-bar")!;
+      await vi.waitFor(() => expect(foot.querySelector("wt-choice-tile")).not.toBeNull());
+      const line = foot.shadowRoot!.querySelector("footer")!;
+      for (const tile of foot.querySelectorAll("wt-choice-tile"))
+        expect(sides(tile)).toEqual(
+          width === 1280 ? { start: 460, end: 460 } : { start: 220, end: 220 },
+        );
+      expect(parseFloat(getComputedStyle(line).borderTopWidth)).toBeGreaterThan(0);
+      expect(sides(foot)).toEqual({ start: 0, end: 0 });
+      expect(sides(line)).toEqual({ start: 0, end: 0 });
+    },
+  );
+
+  it("at 844 × 390, the receipt's action column runs to the window's end; its buttons keep their place", async () => {
+    const el = await phoneOnFloor(844, 390);
+    await openFindBill(el);
+    const view = await openFoundReceipt(el);
+    const foot = view.shadowRoot!.querySelector("wt-foot-button-bar")!;
+    await vi.waitFor(() => expect(foot.querySelector("wt-choice-tile")).not.toBeNull());
+    const column = sides(foot);
+    const tiles = [...foot.querySelectorAll("wt-choice-tile")].map(sides);
+    expect(tiles.length).toBeGreaterThan(0);
+    for (const tile of tiles) {
+      expect(tile.end).toBe(24 + 12);
+      expect(tile.start - column.start).toBe(1 + 12);
+    }
+    expect(column.end).toBe(0);
   });
 });

@@ -74,14 +74,15 @@ export class TillFindBillScreen extends LitElement {
         color: var(--wt-color-text);
         --find-bill-edge: var(--wt-screen-edge, 0px);
       }
-      /* Frame be runs a phone's search band and rows out to the window's sides. */
+      /* The search band's and the rows' white runs to the drill's sides; their words keep
+         --find-bill-edge more inside it. Frame be puts a phone's words nearer the window. */
       @media ${unsafeCSS(PHONE_WIDTH)} {
         :host {
           --find-bill-edge: 0px;
         }
       }
-      wt-full-screen-panel::part(body) {
-        padding-inline: var(--find-bill-edge);
+      .sale {
+        padding-inline: calc(var(--wt-space-3) + var(--wt-space-1) / 2 + var(--find-bill-edge));
       }
       .band {
         display: grid;
@@ -99,7 +100,8 @@ export class TillFindBillScreen extends LitElement {
       .sections {
         display: grid;
         gap: var(--wt-space-2);
-        padding: calc(var(--wt-space-2) + var(--wt-space-1) / 2) var(--wt-space-3) 0;
+        padding: calc(var(--wt-space-2) + var(--wt-space-1) / 2)
+          calc(var(--wt-space-3) + var(--find-bill-edge)) 0;
       }
       .strip-group {
         display: grid;
@@ -122,7 +124,8 @@ export class TillFindBillScreen extends LitElement {
       }
       .order {
         margin: 0;
-        padding: var(--wt-space-3) var(--wt-space-4) calc(var(--wt-space-1) + var(--wt-space-1) / 2);
+        padding: var(--wt-space-3) calc(var(--wt-space-4) + var(--find-bill-edge))
+          calc(var(--wt-space-1) + var(--wt-space-1) / 2);
         color: var(--wt-color-text-muted);
         font-size: var(--wt-font-size-sm);
         font-weight: var(--wt-font-weight-bold);
@@ -131,7 +134,7 @@ export class TillFindBillScreen extends LitElement {
         display: grid;
         justify-items: start;
         gap: var(--wt-space-2);
-        padding: var(--wt-space-3) var(--wt-space-4);
+        padding: var(--wt-space-3) calc(var(--wt-space-4) + var(--find-bill-edge));
       }
       .state p {
         margin: 0;
