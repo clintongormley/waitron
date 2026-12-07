@@ -182,6 +182,7 @@ export const catalanSignInAndShell = {
   "mode.live": "En servei",
   "options.title": "Opcions",
   "permission_sign_in.heading": "Inicia la sessió per fer aquesta acció",
+  "permission_sign_in.account_change": "En iniciar la sessió, canviaràs el compte del tauler.",
   "permission_sign_in.explanation":
     "En iniciar la sessió, canviaràs el compte del tauler. Després, torna a triar la font. L’acció no s’executarà automàticament.",
   "permission_sign_in.stop_explanation":

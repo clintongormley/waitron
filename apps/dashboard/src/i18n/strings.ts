@@ -252,6 +252,7 @@ export const en = {
   "zone_repair.sign_in_explanation":
     "To confirm the time zone, sign in with an account that can configure the venue. This signs you out and opens sign-in.",
   "permission_sign_in.heading": "Sign in for this action",
+  "permission_sign_in.account_change": "Signing in changes the dashboard account.",
   "permission_sign_in.explanation":
     "Signing in changes the dashboard account. Choose the source again after signing in; the action will not run automatically.",
   "permission_sign_in.stop_explanation":
@@ -2266,6 +2267,7 @@ export const en = {
   "devices.last_seen_never": "Never",
   "devices.edit_title": "Edit {name}",
   "devices.linked_device_missing": "That device was not found",
+  "devices.linked_profile": "Linked profile",
   "devices.column_last_seen": "Last seen",
   "devices.column_battery": "Battery",
   "devices.battery_not_reported": "Not reported",
@@ -3556,6 +3558,15 @@ export const en = {
   "device_profiles.duplicate": "Duplicate",
   "device_profiles.copy_suffix": " (copy)",
   "device_profiles.delete_title": "Delete {name}?",
+  "device_profiles.used_by": "Used by",
+  "device_profiles.one_device": "1 device",
+  "device_profiles.device_count": "{count} devices",
+  "device_profiles.not_used": "Not used",
+  "device_profiles.in_use_title": "{name} is still in use",
+  "device_profiles.one_holder": "{names} uses this profile.",
+  "device_profiles.holders": "{names} use this profile.",
+  "device_profiles.keep": "Keep it",
+  "device_profiles.open_devices": "Open these devices",
   "device_profiles.name": "Name",
   "device_profiles.where_serves": "Where it serves",
   "device_profiles.setting_unavailable":
@@ -5538,6 +5549,7 @@ export const es: Record<StringKey, string> = {
   "zone_repair.sign_in_explanation":
     "Para confirmar la zona horaria, inicia sesión con una cuenta que pueda configurar el local. Esto cierra tu sesión y abre el inicio de sesión.",
   "permission_sign_in.heading": "Identifícate para esta acción",
+  "permission_sign_in.account_change": "Identificarte cambia la cuenta del panel.",
   "permission_sign_in.explanation":
     "Identificarte cambia la cuenta del panel. Vuelve a elegir el origen después de identificarte; la acción no se ejecutará automáticamente.",
   "permission_sign_in.stop_explanation":
@@ -7597,6 +7609,7 @@ export const es: Record<StringKey, string> = {
   "devices.last_seen_never": "Nunca",
   "devices.edit_title": "Editar {name}",
   "devices.linked_device_missing": "No se encontró ese dispositivo",
+  "devices.linked_profile": "Perfil enlazado",
   "devices.column_last_seen": "Visto por última vez",
   "devices.column_battery": "Batería",
   "devices.battery_not_reported": "Sin datos",
@@ -8923,6 +8936,15 @@ export const es: Record<StringKey, string> = {
   "device_profiles.duplicate": "Duplicar",
   "device_profiles.copy_suffix": " (copia)",
   "device_profiles.delete_title": "¿Eliminar {name}?",
+  "device_profiles.used_by": "En uso en",
+  "device_profiles.one_device": "1 dispositivo",
+  "device_profiles.device_count": "{count} dispositivos",
+  "device_profiles.not_used": "Sin uso",
+  "device_profiles.in_use_title": "{name} sigue en uso",
+  "device_profiles.one_holder": "{names} usa este perfil.",
+  "device_profiles.holders": "{names} usan este perfil.",
+  "device_profiles.keep": "Conservar",
+  "device_profiles.open_devices": "Abrir estos dispositivos",
   "device_profiles.name": "Nombre",
   "device_profiles.where_serves": "Dónde atiende",
   "device_profiles.setting_unavailable":

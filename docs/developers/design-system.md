@@ -3055,6 +3055,10 @@ stored "all" does not wait: it is kept only while its column is rendered with a 
 an `initial`, and otherwise cleared and the stored view rewritten without it, so a layout that
 leaves the column out forgets that "all" was chosen.
 
+When a column offers some choices while the rest load, set its filter's `optionsPending` so
+the table keeps applying the remembered choice. Once the choices have loaded, omit
+`optionsPending` so the table drops any saved value the column no longer offers.
+
 `filterValues(key)` answers the values a column's filter narrows rows by now — a choice, a
 restored choice or its `initial` option — and none while it narrows by "all" or its choice waits.
 `chooseFilter(key, values)` chooses as a person would: only the values the filter offers now, the

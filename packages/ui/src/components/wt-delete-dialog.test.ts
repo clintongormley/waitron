@@ -111,6 +111,23 @@ test("exports and registers the shared delete confirmation", () => {
   expect(ui.WtDeleteDialog).toBe(customElements.get("wt-delete-dialog"));
 });
 
+test("can promote the blocked action while keeping initial focus on the safe choice", async () => {
+  const el = await openDialog({ impact: refusedImpact() });
+  el.closeOnly = true;
+  el.copy = { ...copy, cancel: "Keep it", blockedSecondary: "Open these devices" };
+  await settle(el);
+  expect(button(el, "secondary").variant).toBe("secondary");
+
+  el.copy = { ...copy, cancel: "Keep it", blockedPrimary: "Open these devices" };
+  await settle(el);
+  expect(button(el, "secondary").variant).toBe("primary");
+  await expect.poll(deepActiveElement).toBe(inner(el, "cancel"));
+  const actions = record(el, "wt-delete-secondary");
+  await userEvent.click(inner(el, "secondary"));
+  expect(actions).toHaveLength(1);
+  expect(button(el, "confirm")).toBeNull();
+});
+
 test("opens no dialog until its copy is set, so it never shows an unnamed one", async () => {
   const el = (await mount("<wt-delete-dialog></wt-delete-dialog>")) as WtDeleteDialog;
   el.impact = readyImpact();

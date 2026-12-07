@@ -11,6 +11,11 @@ export function setMenuAddress(id: string): string {
   return `/set-menus/menu/${encodePathSegment(id)}`;
 }
 
+export function devicesAddress(profileId: string | null, deviceId?: string): string {
+  const list = profileId === null ? "/devices" : `/devices/profile/${encodePathSegment(profileId)}`;
+  return deviceId === undefined ? list : `${list}/device/${encodePathSegment(deviceId)}`;
+}
+
 export function productAddress(productId: string, categoryId: string | null = null): string {
   const product = `/products/product/${encodePathSegment(productId)}`;
   return categoryId === null ? product : `${product}/category/${encodePathSegment(categoryId)}`;
@@ -96,7 +101,7 @@ export const dashboardPath: UrlPathConfig = {
     },
     modules: { view: "view", state: "state", returnTo: "return-to" },
     printers: { view: "view", printer: "printer", editor: "editor", step: "step" },
-    devices: { device: "device" },
+    devices: { "devices-profile": "profile", device: "device" },
     payments: { view: "view", reader: "reader" },
     "device-profiles": { profile: "profile", editor: "editor", view: "view" },
     "floor-plan": { set: "set", zone: "zone" },

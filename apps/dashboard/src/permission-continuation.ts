@@ -35,6 +35,7 @@ export function consumePermissionReturn(googleCallback: boolean): string | undef
 type Snapshot = ReturnType<DashboardPermissionContinuation["snapshot"]>;
 type Outcome = "signed-in" | "stopped";
 interface Pending {
+  permission: string;
   signal: AbortSignal;
   abort: () => void;
   resolve: (outcome: Outcome) => void;
@@ -65,6 +66,11 @@ export class PermissionContinuation implements DashboardPermissionContinuation {
   get open(): boolean {
     return this.#pending?.started === true;
   }
+  get explanationKey() {
+    return this.#pending?.permission === "hardware.manage"
+      ? "permission_sign_in.account_change"
+      : "permission_sign_in.explanation";
+  }
   get unresolved(): boolean {
     return this.#needsReconciliation || this.#reconciling;
   }
@@ -90,11 +96,17 @@ export class PermissionContinuation implements DashboardPermissionContinuation {
     this.notify();
   }
 
-  signIn({ signal }: { permission: string; signal: AbortSignal }): Promise<Outcome> {
+  signIn({ permission, signal }: { permission: string; signal: AbortSignal }): Promise<Outcome> {
     if (signal.aborted || this.#pending !== undefined || this.unresolved)
       return Promise.resolve("stopped");
     return new Promise<Outcome>((resolve) => {
-      const pending: Pending = { signal, abort: () => this.stop(), resolve, started: false };
+      const pending: Pending = {
+        permission,
+        signal,
+        abort: () => this.stop(),
+        resolve,
+        started: false,
+      };
       this.#pending = pending;
       signal.addEventListener("abort", pending.abort, { once: true });
       void this.host.prepare().then(

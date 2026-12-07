@@ -93,6 +93,8 @@ export interface DataTableColumn<Row> {
     /** A list keeps the row when it holds a chosen option. */
     value: (row: Row) => string | readonly string[];
     options: { value: string; label: string; fixed?: boolean }[];
+    /** Keep remembered values that may be among the choices still loading. */
+    optionsPending?: boolean;
     /** Retain a configured, chronological or lifecycle sequence in the filter dropdown. */
     preserveOrder?: boolean;
     /** The option the filter starts on, while no choice is made or restored and the column's
@@ -1807,7 +1809,7 @@ export class WtDataTable<Row = unknown> extends LitElement {
       ([key, value]): [string, FilterChoice][] => {
         const filter = this.columns.find((column) => column.key === key)?.filter;
         if (filter && Array.isArray(value) !== Boolean(filter.multiple)) return [];
-        const options = this.#offered(key);
+        const options = filter?.optionsPending ? undefined : this.#offered(key);
         const offered = (choice: string) =>
           !options || options.some((option) => option.value === choice);
         // The all option is kept only where it overrides an initial choice; anywhere else it is

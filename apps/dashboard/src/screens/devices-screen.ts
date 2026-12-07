@@ -1,6 +1,6 @@
 import { subscribeLocalDay } from "@waitron/shared";
 import { DashboardQueries } from "../api/query-controller.js";
-import { dashboardPath } from "../navigation.js";
+import { dashboardPath, devicesAddress } from "../navigation.js";
 import { LitElement, type PropertyValues, type TemplateResult, css, html, nothing } from "lit";
 import { live } from "lit/directives/live.js";
 import { customElement, property, state } from "lit/decorators.js";
@@ -11,7 +11,6 @@ import {
   rowActionTail,
   baseStyles,
   UrlStateController,
-  encodePathSegment,
   pageTitleStyles,
   draftScopeFor,
   leaveCoordinatorFor,
@@ -500,6 +499,7 @@ export class DevicesScreen extends LitElement {
   @state() private devices: DeviceRow[] = [];
   @state() private stations: Station[] | undefined;
   @state() private deviceProfiles: DeviceProfile[] = [];
+  @state() private profilesRead = false;
   @state() private printers: Printer[] = [];
   @state() private pagePrinters: PagePrinterRow[] = [];
   /** The printer choices are drawn once both printer lists have answered. */
@@ -588,6 +588,8 @@ export class DevicesScreen extends LitElement {
   #readErrorShown = false;
 
   @state() private editing: DeviceRow | null = null;
+  @state() private profileFilterId: string | null = null;
+  #appliedProfileFilter: string | null = null;
 
   #initialRead = false;
   #linkedDevice: string | null = null;
@@ -599,6 +601,7 @@ export class DevicesScreen extends LitElement {
 
   #restoreDeviceAddress(): void {
     if (this.#url.read("dashboard") !== "devices") return;
+    this.profileFilterId = this.#url.read("devices-profile");
     const id = this.#url.read("device");
     if (id === this.#addressDevice) return;
     const previous = this.#addressDevice;
@@ -798,6 +801,7 @@ export class DevicesScreen extends LitElement {
       }),
       this.#queries.watch("listDeviceProfiles", [], (value) => {
         this.deviceProfiles = value;
+        this.profilesRead = true;
       }),
       this.#queries.watch("listPrinters", [], (value) => {
         this.printers = value;
@@ -850,6 +854,7 @@ export class DevicesScreen extends LitElement {
     clearTimeout(this.#staleTimer);
     this.#staleTimer = undefined;
     if (!this.isConnected) return;
+    if (this.#appliedProfileFilter !== this.profileFilterId) void this.#applyProfileFilter();
     const now = this.now().getTime();
     const next = Math.min(
       ...this.devices
@@ -874,7 +879,22 @@ export class DevicesScreen extends LitElement {
     this.#endEdit(false);
     this.#linkedDevice = this.#addressDevice = null;
     this.#requestedEdit = undefined;
+    this.renderRoot.querySelector("wt-data-table")?.restoreFilter("profile");
+    this.#appliedProfileFilter = this.profileFilterId = null;
+    this.profilesRead = false;
     super.disconnectedCallback();
+  }
+
+  async #applyProfileFilter(): Promise<void> {
+    const table = this.renderRoot.querySelector("wt-data-table");
+    if (!table) return;
+    await table.updateComplete;
+    const id = this.profileFilterId;
+    if (!this.isConnected || id === this.#appliedProfileFilter) return;
+    this.#appliedProfileFilter = id;
+    if (id === null) table.restoreFilter("profile");
+    else table.chooseFilter("profile", [id], { remember: false });
+    this.requestUpdate();
   }
 
   async #openAddDevice(more = false): Promise<void> {
@@ -1757,8 +1777,13 @@ export class DevicesScreen extends LitElement {
           label: t("devices.device_profile"),
           allLabel: t("devices.filter_profile_all"),
           value: (d) => (d.profileRetired ? "retired" : (d.deviceProfileId ?? "none")),
+          optionsPending: !this.profilesRead,
           options: [
             ...this.deviceProfiles.map((profile) => ({ value: profile.id, label: profile.name })),
+            ...(this.profileFilterId !== null &&
+            !this.deviceProfiles.some(({ id }) => id === this.profileFilterId)
+              ? [{ value: this.profileFilterId, label: t("devices.linked_profile"), fixed: true }]
+              : []),
             { value: "none", fixed: true, label: t("equipment.none") },
             { value: "retired", fixed: true, label: t("devices.profile_deleted") },
           ],
@@ -1844,14 +1869,20 @@ export class DevicesScreen extends LitElement {
       filtersClearAllLabel=${t("table.filters_clear_all")}
       filtersCloseLabel=${t("table.filters_close")}
       aria-label=${t("devices.title")}
-      .rows=${this.devices}
+      .loading=${this.profileFilterId !== null && this.#appliedProfileFilter !== this.profileFilterId}
+      .loadingMessage=${t("device_profiles.scope_loading")}
+      .rows=${this.profileFilterId === null ? this.devices : this.devices.filter((device) => device.active)}
       .columns=${columns}
       .rowKey=${(d: DeviceRow) => d.id}
-      .rowHref=${(d: DeviceRow) => `/devices/device/${encodePathSegment(d.id)}`}
+      .rowHref=${(d: DeviceRow) => devicesAddress(this.profileFilterId, d.id)}
       .rowLinkDraggable=${false}
       .rowClick=${(d: DeviceRow, opener: HTMLElement) => void this.#editFromList(d, opener)}
       .rowClickLabel=${(d: DeviceRow) => fill("devices.edit_title", { name: d.label })}
       .emptyMessage=${t("devices.no_devices")}
+      @wt-filter-change=${(event: CustomEvent<{ filters: Record<string, unknown> }>) => {
+        if (this.profileFilterId !== null && event.detail.filters.profile !== this.profileFilterId)
+          void this.#url.write({ "devices-profile": null }, true);
+      }}
     ></wt-data-table>`;
   }
 
