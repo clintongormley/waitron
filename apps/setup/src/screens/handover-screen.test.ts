@@ -205,13 +205,12 @@ it("cancels a pending read on disconnect and ignores its late answer on reopenin
 });
 
 it.each([
-  ["storage.disk_full", "handover.space"],
-  ["handover.no_room_to_place", "handover.space"],
-  ["handover.source_unreachable", "handover.source"],
-  ["handover.copy_pending", "handover.wait"],
-] as const)("says what a handover waiting on %s is waiting for", async (waitingReason, key) => {
+  ["storage.disk_full", "The last attempt found too little room on this box."],
+  ["handover.no_room_to_place", "The last attempt found too little room on this box."],
+  ["handover.source_unreachable", "The last attempt could not complete this handover step."],
+  ["handover.copy_pending", "The last attempt could not continue."],
+] as const)("explains why the handover is waiting: %s", async (waitingReason, words) => {
   const { mountWidget, cleanupWidgets } = await import("../widgets/test-helpers.js");
-  const { t } = await import("../i18n/t.js");
   const api = new SetupApi(
     "",
     vi.fn<typeof fetch>(
@@ -223,9 +222,13 @@ it.each([
     operationId: "move one",
   });
   try {
-    await vi.waitFor(() => expect(el.shadowRoot!.textContent).toContain(t(key)));
-    for (const other of ["handover.space", "handover.source", "handover.wait"] as const)
-      if (other !== key) expect(el.shadowRoot!.textContent).not.toContain(t(other));
+    await vi.waitFor(() =>
+      expect(
+        [...el.shadowRoot!.querySelectorAll('[role="status"]')].map((line) =>
+          line.textContent?.trim(),
+        ),
+      ).toEqual([words]),
+    );
   } finally {
     cleanupWidgets();
   }
@@ -450,10 +453,7 @@ it.each(["en", "es"])(
 );
 
 it.each([
-  [
-    "en-GB",
-    "The last attempt could not complete this handover step. Check both boxes’ power, connections and free disk space, and the old box’s entry in the list of boxes.",
-  ],
+  ["en-GB", "The last attempt could not complete this handover step."],
   ["es-ES", handoverEs["handover.source"]],
 ])("describes a failed source attempt before and after acceptance in %s", async (locale, words) => {
   const { mountWidget, cleanupWidgets } = await import("../widgets/test-helpers.js");
@@ -478,7 +478,13 @@ it.each([
         ),
         operationId: "move one",
       });
-      await vi.waitFor(() => expect(el.shadowRoot!.textContent).toContain(words));
+      await vi.waitFor(() =>
+        expect(
+          [...el.shadowRoot!.querySelectorAll('[role="status"]')].map((line) =>
+            line.textContent?.trim(),
+          ),
+        ).toContain(words),
+      );
       cleanupWidgets();
     }
   } finally {
