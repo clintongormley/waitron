@@ -4,12 +4,19 @@ function sizeLocale(l: string): string {
   return language === "es" ? "es-ES" : "en-GB";
 }
 
-/** Gigabytes or megabytes, in Spain's number style when `l` is Spanish and British English's
+/** Gigabytes, megabytes, or whole kilobytes (at least one) for a size that would round to 0 MB, in Spain's number style when `l` is Spanish and British English's
  * otherwise; anything that is not a finite byte count is a dash. */
 export function formatBytes(value: unknown, l: string): string {
   if (typeof value !== "number" || !Number.isFinite(value) || value < 0) return "—";
   const v = Math.max(0, value);
   const locale = sizeLocale(l);
+  if (v > 0 && v < 500_000) {
+    return new Intl.NumberFormat(locale, {
+      style: "unit",
+      unit: "kilobyte",
+      maximumFractionDigits: 0,
+    }).format(Math.max(1, Math.round(v / 1e3)));
+  }
   return Math.round(v / 1e6) >= 1000
     ? new Intl.NumberFormat(locale, {
         style: "unit",

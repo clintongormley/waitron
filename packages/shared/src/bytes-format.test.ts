@@ -14,6 +14,15 @@ describe("formatBytes", () => {
     expect(formatBytes(0, "en")).toBe("0 MB");
   });
 
+  it("writes a size under half a megabyte in whole kilobytes, at least one", () => {
+    expect(formatBytes(4_321, "en")).toBe("4 kB");
+    expect(formatBytes(400, "en")).toBe("1 kB");
+    expect(formatBytes(1, "es")).toBe("1 kB");
+    expect(formatBytes(499_999, "en")).toBe("500 kB");
+    expect(formatBytes(500_000, "en")).toBe("1 MB");
+    expect(formatBytes(12_345, "es")).toBe("12 kB");
+  });
+
   it("switches to gigabytes once the megabytes round to 1000", () => {
     expect(formatBytes(999_499_999, "en")).toBe("999 MB");
     expect(formatBytes(999_500_000, "en")).toBe("1 GB");
