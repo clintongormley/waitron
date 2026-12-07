@@ -74,6 +74,34 @@ it("the required step lists the reasons, with no No reason row", async () => {
   expect(picked).toEqual([house]);
 });
 
+it("draws a chevron on a reason that steps to a few words, and on none that finishes on the tap", async () => {
+  const chevrons = (host: HTMLElement) =>
+    [...host.querySelectorAll<HTMLElementTagNameMap["wt-answer-row"]>("wt-answer-row")].map(
+      (row) => [row.getAttribute("label"), row.chevron],
+    );
+  const host = await draw(reasonStep(reasons().view));
+  expect(chevrons(host)).toEqual([
+    ["House", false],
+    ["Other", true],
+    [t("cancel.no_reason"), false],
+  ]);
+  const own = await draw(
+    reasonStep(reasons({ reasons: null, opensStep: (chosen) => chosen.id === "house" }).view),
+  );
+  expect(chevrons(own)).toEqual([
+    [t("find_page.retry"), false],
+    [t("cancel.no_reason"), false],
+  ]);
+  const asked = await draw(
+    reasonStep(reasons({ opensStep: (chosen) => chosen.id === "house" }).view),
+  );
+  expect(chevrons(asked)).toEqual([
+    ["House", true],
+    ["Other", false],
+    [t("cancel.no_reason"), false],
+  ]);
+});
+
 it("a reason that needs a note says it asks for a few words", async () => {
   const host = await draw(reasonStep(reasons().view));
   expect(host.querySelector('[data-reason="other"]')!.getAttribute("description")).toBe(

@@ -403,6 +403,7 @@ export class TillDiscountSheet extends LitElement {
       pick: (reason) => this.#pick(reason),
       retry: () => {},
       describe: (reason) => reasonWords(reason, target),
+      opensStep: (reason) => !finishesOnTap(reason, target),
     })}`;
   }
 

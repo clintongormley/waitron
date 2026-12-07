@@ -318,6 +318,7 @@ export class TillCancelSheet extends LitElement {
                       : t(answer.does as StringKey)
                 }
                 amount=${this.#answerAmount(answer)}
+                ?chevron=${answer.reason !== "none"}
                 ?busy=${tapped?.kind === "answer" && tapped.index === index}
                 @click=${() => this.#pickAnswer(answer, index)}
               ></wt-answer-row>`;

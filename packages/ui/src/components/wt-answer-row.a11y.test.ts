@@ -13,6 +13,7 @@ const STATES = {
   busy: 'label="Kitchen" amount="€7.80" busy',
   disabled: 'label="Kitchen" description="Making it now" disabled',
   danger: 'label="Cancel" description="Nothing was made" tone="danger"',
+  chevron: 'label="Complaint" description="Free or a percentage" chevron',
 };
 
 describe.each(["light", "dark"] as const)("wt-answer-row a11y (%s theme)", (theme) => {

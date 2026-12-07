@@ -141,6 +141,45 @@ describe("current", () => {
   });
 });
 
+describe("chevron", () => {
+  it("draws a chevron at the end, centred across both lines, hidden from the row's name", async () => {
+    const { el, clicks } = await row(
+      'label="Complaint" description="Free or a percentage" chevron',
+    );
+    const chevron = part(el, "chevron")!;
+    expect([
+      chevron.localName,
+      chevron.getAttribute("name"),
+      chevron.getAttribute("size"),
+      chevron.getAttribute("aria-hidden"),
+    ]).toEqual(["wt-icon", "chevron-right", "lg", "true"]);
+    await expect
+      .element(page.getByRole("button", { name: "Complaint Free or a percentage", exact: true }))
+      .toBeVisible();
+    const end = part(el, "end")!.getBoundingClientRect();
+    const words = part(el, "label")!.getBoundingClientRect();
+    const description = part(el, "description")!.getBoundingClientRect();
+    expect(end.left).toBeGreaterThan(Math.max(words.right, description.right));
+    expect(Math.abs(end.right - (el.getBoundingClientRect().right - 20))).toBeLessThan(1);
+    expect(
+      Math.abs((end.top + end.bottom) / 2 - (words.top + description.bottom) / 2),
+    ).toBeLessThan(1);
+    await userEvent.click(el);
+    expect(clicks).toHaveLength(1);
+  });
+
+  it("draws none unless asked, and gives way to the spinner while busy", async () => {
+    const { el } = await row('label="Burnt dish" description="Free"');
+    expect(part(el, "chevron")).toBeNull();
+    expect(part(el, "end")).toBeNull();
+    el.chevron = true;
+    el.busy = true;
+    await el.updateComplete;
+    expect(part(el, "chevron")).toBeNull();
+    expect(part(el, "spinner")).not.toBeNull();
+  });
+});
+
 describe("busy and disabled", () => {
   it("while busy shows a spinner, marks the button aria-busy and lets no tap or key through", async () => {
     const { el, clicks } = await row('label="Kitchen" amount="€7.80" busy');
@@ -240,6 +279,15 @@ describe.each(["light", "dark"] as const)("painted from tokens (%s theme)", (the
     ]);
     host.style.setProperty("--wt-color-primary", "rgb(10, 11, 12)");
     expect(getComputedStyle(part(el, "check")!).color).toBe("rgb(10, 11, 12)");
+  });
+
+  it("draws its chevron in the muted text colour", async () => {
+    const el = (await mountThemed(
+      '<wt-answer-row label="Complaint" chevron></wt-answer-row>',
+      theme,
+    )) as WtAnswerRow;
+    host.style.setProperty("--wt-color-text-muted", "rgb(13, 14, 15)");
+    expect(getComputedStyle(part(el, "chevron")!).color).toBe("rgb(13, 14, 15)");
   });
 
   it("fills its mark in a colour that stands out from the sheet it sits in", async () => {

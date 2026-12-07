@@ -166,6 +166,23 @@ it("asks How many on a row of 2 from one portion, and not on a dish of 1, the bi
   }
 });
 
+it("draws a chevron on each reason that opens a further step, and none on one that finishes on the tap", async () => {
+  const chevrons = (el: TillDiscountSheet) =>
+    [...root(el).querySelectorAll<HTMLElementTagNameMap["wt-answer-row"]>("[data-reason]")].map(
+      (row) => [row.getAttribute("label"), row.chevron],
+    );
+  const { el } = await mount();
+  expect(chevrons(el)).toEqual([
+    ["Complaint", true],
+    ["Staff meal", false],
+    ["Regular", true],
+    ["Noted", true],
+    ["Noted free", true],
+  ]);
+  const extras = await mount({ target: withExtras });
+  expect(chevrons(extras.el)).toContainEqual(["Staff meal", true]);
+});
+
 it("offers only the reasons that discount, each described by what it allows", async () => {
   const { el } = await mount();
   expect(find(el, '[data-reason="Void"]')).toBeNull();

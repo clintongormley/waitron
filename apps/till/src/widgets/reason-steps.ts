@@ -21,6 +21,9 @@ export interface ReasonStepView {
   retry: () => void;
   /** The line under each reason; absent, a reason needing a note says it asks for a few words. */
   describe?: (reason: AdjustmentReason) => string;
+  /** Whether a tap on the reason opens a further step, drawn with a chevron; absent, a reason
+   * needing a note does. */
+  opensStep?: (reason: AdjustmentReason) => boolean;
 }
 
 /** The heading's words for the reason step. */
@@ -42,6 +45,7 @@ export function reasonStep(view: ReasonStepView): TemplateResult {
         data-reason=${reason.id}
         label=${reason.name}
         description=${view.describe?.(reason) ?? (reason.noteRequired ? t("cancel.few_words") : "")}
+        ?chevron=${view.opensStep?.(reason) ?? reason.noteRequired}
         ?busy=${sending(reason.id)}
         @click=${() => view.pick(reason)}
       ></wt-answer-row>`,

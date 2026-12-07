@@ -143,6 +143,8 @@ export class WtAnswerRow extends LitElement {
   @property() amount = "";
   @property() mark = "";
   @property({ type: Boolean, reflect: true }) current = false;
+  /** A chevron at the end, for an answer that opens a further step. */
+  @property({ type: Boolean }) chevron = false;
   @property({ type: Boolean, reflect: true }) busy = false;
   @property({ type: Boolean, reflect: true }) disabled = false;
   @property({ reflect: true }) tone: "danger" | "" = "";
@@ -164,7 +166,8 @@ export class WtAnswerRow extends LitElement {
   }
 
   override render() {
-    const hasEnd = this.amount || this.mark || this.current || this.busy || this.paymentIcon;
+    const hasEnd =
+      this.amount || this.mark || this.current || this.busy || this.paymentIcon || this.chevron;
     return html`<button
       type="button"
       part="button"
@@ -201,7 +204,14 @@ export class WtAnswerRow extends LitElement {
                           name="chevron-right"
                           aria-hidden="true"
                         ></wt-icon>`
-                      : nothing
+                      : this.chevron
+                        ? html`<wt-icon
+                            part="chevron"
+                            name="chevron-right"
+                            size="lg"
+                            aria-hidden="true"
+                          ></wt-icon>`
+                        : nothing
               }
             </span>`
           : nothing
