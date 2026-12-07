@@ -102,6 +102,7 @@ import { EMPTY_MENU_FILTERS, type MenuFilters } from "./menu-filter.js";
 import { drillReachesEdges } from "./drill-edge.js";
 import { isTillDestination, type TillDestination } from "./navigation.js";
 import { TillNavigation, type TablePane } from "./till-navigation.js";
+import { printAgainToggled } from "./print-again-history.js";
 import { LitElement, type PropertyValues, type TemplateResult, html, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import { keyed } from "lit/directives/keyed.js";
@@ -14841,6 +14842,7 @@ export class TillApp extends LitElement {
           .deviceReceiptRole=${this.deviceEquipment?.roles.find((role) => role.role === "receipt")}
           .copyLanguages=${this.#documentDelivery.copyLanguages(this.result?.locale)}
           .printAgain=${this.#documentDelivery.printAgain}
+          @wt-row-actions-toggle=${(event: CustomEvent<{ open: boolean }>) => printAgainToggled(this.#navigation, event)}
           .invoicePrinterValue=${delivery.invoicePrinterValue}
           .invoicePrinterLoading=${delivery.invoicePrinterLoading}
           .invoicePrinterReadFailed=${delivery.invoicePrinterReadFailed}

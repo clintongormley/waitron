@@ -7,6 +7,7 @@ import {
 import type { LitElement } from "lit";
 import type { BuiltInScreen } from "./built-in-screens.js";
 import { diag } from "./diagnostics.js";
+import { printAgainHistory } from "./print-again-history.js";
 import { isTillDestination, tillPath, type TillDestination } from "./navigation.js";
 import {
   beforeDuplicateSteps,
@@ -787,7 +788,12 @@ export class TillNavigation {
     const approvedPayTraversal = this.#approvedPayTraversal;
     this.#approvedPayTraversal = undefined;
     if (!this.screen.inShell()) return;
-    if (this.#skipRetiredStep(from, position) || this.#restoreFoundDocument(from, position)) return;
+    if (
+      printAgainHistory(this.host, from, (key) => this.read(key)) ||
+      this.#skipRetiredStep(from, position) ||
+      this.#restoreFoundDocument(from, position)
+    )
+      return;
     const phase = this.read("till-payment");
     const pay = this.#livePay;
     const dialog = this.host.renderRoot.querySelector("till-bill-pay-dialog");
@@ -927,8 +933,8 @@ export class TillNavigation {
     if (key !== undefined) this.screen.restoreTab(key, key === "counter");
   }
 
-  openFoundDocument(): void {
-    this.#writeStep(foundDocumentChanges, false, undefined, true);
+  openFoundDocument(changes: Record<string, string> = foundDocumentChanges): void {
+    this.#writeStep(changes, false, undefined, true);
   }
   backFromFoundDocument(): boolean {
     return this.#step()?.foundDocument === true && this.back();
