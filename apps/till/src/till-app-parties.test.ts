@@ -10785,6 +10785,9 @@ describe("till-app: Current orders", () => {
           expect(getComputedStyle(bar).backgroundColor).toBe("rgb(35, 31, 32)");
           expect(getComputedStyle(native).color).toBe("rgb(127, 211, 234)");
           expect(close.getAttribute("aria-label")).toBe(locale === "es" ? "Cerrar" : "Close");
+          expect(getComputedStyle(close.querySelector("wt-icon")!).color).toBe(
+            getComputedStyle(bar).color,
+          );
           await expect.element(native).toHaveAccessibleName(locale === "es" ? "Deshacer" : "Undo");
           expect(toast.message).toBe(locale === "es" ? "Vino · Servido" : "Vino · Served");
           const rect = toast.getBoundingClientRect();

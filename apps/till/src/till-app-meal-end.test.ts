@@ -2361,6 +2361,7 @@ describe("till-app: Print the bill with dishes not served", () => {
     await expect.poll(() => text(warning(el)?.querySelector("ul"))).not.toContain("Paella");
     expect(text(warning(el))).toContain("Ribeye");
     expect(announcement!.textContent?.trim()).toBe("Paella served");
+    expect(toast.shadowRoot!.querySelector(".close")).toBeNull();
     const undo = toast.querySelector<HTMLButtonElement>("button[data-undo-served]")!;
     expect(
       getComputedStyle(toast.shadowRoot!.querySelector('[part="toast"]')!).backgroundColor,

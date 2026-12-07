@@ -506,6 +506,15 @@ test("a bar paints its fill, text, shape and shadow from tokens", async () => {
   expect(action.minHeight).toBe("47px");
 });
 
+test("a bar gives a disabled action the shared disabled treatment", async () => {
+  const el = await mount(bar());
+  host.style.setProperty("--wt-opacity-disabled", "0.3");
+  const action = el.querySelector<HTMLButtonElement>("button")!;
+  action.disabled = true;
+  expect(getComputedStyle(action).opacity).toBe("0.3");
+  expect(getComputedStyle(action).cursor).toBe("not-allowed");
+});
+
 test("a bar keeps its action one and a half small spaces from its end, and its message a large space from its start", async () => {
   const el = await mount(bar());
   host.style.setProperty("--wt-space-1", "10px");

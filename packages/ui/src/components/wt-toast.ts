@@ -1,6 +1,6 @@
 import { LitElement, css, html, nothing, type PropertyValues } from "lit";
 import { customElement, property } from "lit/decorators.js";
-import { baseStyles } from "../base-styles.js";
+import { baseStyles, disabledStyles } from "../base-styles.js";
 import { onModalChange, underModal } from "../modal-layer.js";
 import "./wt-icon.js";
 
@@ -12,7 +12,8 @@ export type WtToastVariant = "notice" | "bar";
  * message when it appears. Positioning belongs to the consumer. While the most recently opened
  * modal window is one it is not inside, an open toast waits unseen, and its countdown with it: that
  * window makes everything outside it impossible to press. A `bar` has a plain-text message,
- * a slotted action and a close button when given a label. Its owner controls its lifetime.
+ * a slotted action and a close button when given a label. Set `duration=0` when the caller owns
+ * the expiry.
  */
 @customElement("wt-toast")
 export class WtToast extends LitElement {
@@ -81,9 +82,11 @@ export class WtToast extends LitElement {
         font-weight: var(--wt-font-weight-bold);
         cursor: pointer;
       }
+      :host([variant="bar"]) .close {
+        --wt-action-native-icon-color: var(--wt-color-on-toast-bar);
+      }
       :host([variant="bar"]) ::slotted(button[slot="action"]:disabled) {
-        opacity: var(--wt-opacity-disabled);
-        cursor: default;
+        ${disabledStyles}
       }
     `,
   ];
