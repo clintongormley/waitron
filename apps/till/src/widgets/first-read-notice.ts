@@ -60,20 +60,43 @@ const tillReadStyles = css`
     max-block-size: calc(var(--wt-tap-min) * 2.5);
   }
 
+  .screen[data-floor-footer] .first-floor-read:has(> .first-floor-read-tables) {
+    flex: 0 1 auto;
+    block-size: calc(var(--wt-tap-min) * 12 + var(--wt-space-6) * 2 + var(--wt-space-2));
+    min-block-size: 0;
+  }
+
+  .screen[data-floor-footer] .first-floor-read-tables {
+    flex: 0 1 auto;
+    min-block-size: 0;
+    grid-template-columns: repeat(2, calc(var(--wt-tap-min) * 2 + var(--wt-space-5)));
+    grid-template-rows:
+      minmax(0, calc(var(--wt-tap-min) * 2 + var(--wt-space-4)))
+      repeat(2, minmax(0, calc(var(--wt-tap-min) * 2 + var(--wt-space-1))))
+      minmax(0, calc(var(--wt-tap-min) * 2.5));
+    row-gap: var(--wt-space-5);
+    inline-size: 100%;
+    padding: var(--wt-space-5) calc(var(--wt-space-4) + var(--wt-space-1));
+  }
+
+  .screen[data-floor-footer] .first-floor-read-tables > wt-placeholder {
+    max-block-size: none;
+  }
+
   .first-floor-read .first-read-notice {
     inset-inline: var(--wt-space-2);
   }
 
-  /* Over the white card edge to edge, its 1px border included, and 10 below the card's top. */
+  /* Over the white card's top edge, edge to edge, its 1px border included. */
   .first-read-banner {
     position: absolute;
-    inset-block-start: calc(var(--wt-space-2) + var(--wt-space-1) / 2 - 1px);
+    inset-block-start: -1px;
     inset-inline: -1px;
     z-index: 1;
   }
 
   .first-floor-read.map .first-read-banner {
-    inset-block-start: calc(var(--wt-space-2) + var(--wt-space-1) / 2);
+    inset-block-start: 0;
     inset-inline: 0;
   }
 

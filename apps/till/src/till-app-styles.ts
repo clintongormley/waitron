@@ -81,6 +81,15 @@ export const tillAppStyles = css`
     wt-banner[data-server-notice]:has(~ till-shell) {
       margin-inline: calc(var(--wt-space-3) - var(--wt-page-padding, 0px));
     }
+
+    /* Only the panel first on the page moves down, to 10 from its top. */
+    :is(.refresh-notice[data-active], wt-banner[data-server-notice]:has(~ till-shell)):not(
+      :is(.mode-indicator, .error, .refresh-notice[data-active], wt-banner[data-server-notice]) ~ *
+    ) {
+      margin-block-start: calc(
+        var(--wt-space-2) + var(--wt-space-1) / 2 - var(--wt-page-padding, 0px)
+      );
+    }
   }
 
   .refresh-countdown {

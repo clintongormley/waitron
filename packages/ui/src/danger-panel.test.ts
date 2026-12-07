@@ -153,3 +153,52 @@ it.each([
     expect(control.left).toBeCloseTo(words.left, 0);
   },
 );
+
+function firstLineMiddle(title: Element): number {
+  const range = document.createRange();
+  range.selectNodeContents(title);
+  const line = range.getClientRects()[0]!;
+  return line.top + line.height / 2;
+}
+
+it.each([
+  ["a title wrapping to two lines", 260, longTitle, false],
+  ["a wrapping title and a second line", 260, longTitle, true],
+  ["a one-line title and a second line beside the button", 560, "Lists could not refresh.", true],
+] as const)(
+  "puts the icon's middle level with the title's first line for %s",
+  async (_case, width, words, secondLine) => {
+    host = document.createElement("div");
+    host.style.width = `${width}px`;
+    document.body.append(host);
+    applyTokens(host);
+    const root = host.attachShadow({ mode: "open" });
+    root.adoptedStyleSheets = [baseStyles, dangerPanelStyles(".panel")].map(
+      (style) => style.styleSheet!,
+    );
+    render(
+      html`<div class="panel">
+        ${dangerPanelIcon("warning")}
+        ${
+          secondLine
+            ? html`<div data-danger-words>
+                <p data-danger-title>${words}</p>
+                <p>Trying again in 5 seconds.</p>
+              </div>`
+            : html`<p data-danger-title>${words}</p>`
+        }
+        <wt-button variant="secondary">Try again</wt-button>
+      </div>`,
+      root,
+    );
+    await root.querySelector<WtButton>("wt-button")!.updateComplete;
+    const title = root.querySelector("[data-danger-title]")!;
+    const icon = root.querySelector("[data-danger-icon]")!.getBoundingClientRect();
+    const allWords = (
+      secondLine ? root.querySelector("[data-danger-words]")! : title
+    ).getBoundingClientRect();
+    expect(allWords.height).toBeGreaterThan(icon.height * 1.5);
+    expect(Math.abs(icon.top + icon.height / 2 - firstLineMiddle(title))).toBeLessThanOrEqual(1);
+    expect(icon.right).toBeLessThan(allWords.left);
+  },
+);

@@ -25,6 +25,7 @@ export function dangerPanelIcon(name: DangerPanelIcon) {
 
 const iconSize = css`calc(var(--wt-space-5) - var(--wt-space-1) / 2)`;
 const columnGap = css`calc(var(--wt-space-2) + var(--wt-space-1) / 2)`;
+const titleSize = css`calc((3 * var(--wt-font-size-md) + var(--wt-font-size-lg)) / 4)`;
 
 /**
  * The danger panel's rules for the element matched by `panel`. Its children, in order: an optional
@@ -66,7 +67,7 @@ export function dangerPanelStyles(panel: string): CSSResult {
 
     ${at} [data-danger-title] {
       margin: 0;
-      font-size: calc((3 * var(--wt-font-size-md) + var(--wt-font-size-lg)) / 4);
+      font-size: ${titleSize};
       font-weight: var(--wt-font-weight-bold);
     }
 
@@ -99,6 +100,37 @@ export function dangerPanelStyles(panel: string): CSSResult {
     ${at}:has(> [data-danger-icon])
       > :not([data-danger-icon], [data-danger-title], [data-danger-words], wt-button) {
       flex-basis: calc(100% - ${iconSize} - ${columnGap});
+    }
+
+    /* The icon sits level with the title's first line, however many lines the words take and whether
+       a button shares their line. Without anchor-scope support it stays in the row, centred on the
+       words. */
+    @supports (anchor-scope: --a) {
+      :where(${at}:has(> [data-danger-icon])) {
+        position: relative;
+      }
+
+      ${at}:has(> [data-danger-icon]) {
+        anchor-scope: --wt-danger-title;
+      }
+
+      /* A line shorter than the icon is padded to its height, so a one-line panel keeps its size. */
+      ${at}:has(> [data-danger-icon]) [data-danger-title] {
+        anchor-name: --wt-danger-title;
+        padding-block: max(0px, (${iconSize} - 1lh) / 2);
+      }
+
+      ${at} > [data-danger-icon] {
+        position: absolute;
+        position-anchor: --wt-danger-title;
+        inset-block-start: calc(anchor(top) + max(0px, (1lh - ${iconSize}) / 2));
+        inset-inline-start: calc(anchor(start) - ${columnGap} - ${iconSize});
+        font-size: ${titleSize};
+      }
+
+      ${at}:has(> [data-danger-icon]) > :is([data-danger-title], [data-danger-words]) {
+        margin-inline-start: calc(${iconSize} + ${columnGap});
+      }
     }
 
     @media (forced-colors: active) {

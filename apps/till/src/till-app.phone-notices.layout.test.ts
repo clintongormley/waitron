@@ -210,6 +210,20 @@ it("draws the no-box notice's Try again 44 px tall on a 390 px phone Counter", a
   );
 });
 
+it.each([
+  ["no box answering", false, "wt-banner[data-no-box]"],
+  ["both lists failing", true, "[data-refresh-notice=both][data-active]"],
+])(
+  "puts the %s panel 10 px below the top of a 390 × 844 phone Counter",
+  async (_name, boxAnswers, selector) => {
+    const el = await phoneCounter(boxAnswers);
+    await vi.waitFor(() => expect(el.shadowRoot!.querySelector(selector)).not.toBeNull());
+    await flush(el);
+
+    expect(el.shadowRoot!.querySelector(selector)!.getBoundingClientRect().top).toBeCloseTo(10, 0);
+  },
+);
+
 function floorBar(el: TillApp): DOMRect {
   const shell = el.shadowRoot!.querySelector("till-shell")!;
   return shell.shadowRoot!.querySelector("[data-floor-bar]")!.getBoundingClientRect();

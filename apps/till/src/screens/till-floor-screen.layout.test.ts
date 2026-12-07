@@ -211,7 +211,7 @@ describe("till-floor-screen: the layout banner", () => {
   });
 });
 
-it("lays the no-box panel edge to edge across the Floor's white card, 10 px below its top, on a 390 px phone", async () => {
+it("lays the no-box panel edge to edge across the Floor's white card, on its top edge, on a 390 px phone", async () => {
   await pageAt(390, 844);
   try {
     const { el } = await mountWidget<TillFloorScreen>("till-floor-screen", {
@@ -222,9 +222,40 @@ it("lays the no-box panel edge to edge across the Floor's white card, 10 px belo
     const banner = root.querySelector("wt-banner[data-no-box]")!.getBoundingClientRect();
     const card = root.querySelector(".first-floor-read")!.getBoundingClientRect();
 
-    expect(banner.top - card.top).toBeCloseTo(10, 0);
+    expect(banner.top).toBeCloseTo(card.top, 0);
     expect(banner.left).toBeCloseTo(card.left, 0);
     expect(banner.right).toBeCloseTo(card.right, 0);
+  } finally {
+    await resetPage();
+  }
+});
+
+it("draws the no-box Floor's grey tables at the frame's sizes, on a card that stops above the bar, on a 390 × 844 phone", async () => {
+  await pageAt(390, 844);
+  try {
+    const { el } = await mountWidget<TillFloorScreen>("till-floor-screen", {
+      firstRead: "box-unreachable",
+      handheld: true,
+      useFloorFooter: true,
+    });
+    const root = el.shadowRoot!;
+    const card = root.querySelector(".first-floor-read")!.getBoundingClientRect();
+    const shapes = [...root.querySelectorAll(".first-floor-read-tables > wt-placeholder")].map(
+      (shape) => shape.getBoundingClientRect(),
+    );
+    const near = (actual: number, expected: number) =>
+      expect(Math.abs(actual - expected)).toBeLessThanOrEqual(1);
+
+    expect(shapes).toHaveLength(8);
+    near(card.height, 600);
+    for (const shape of shapes) near(shape.width, 112);
+    expect(shapes.map(({ height }) => Math.round(height))).toEqual([
+      104, 104, 92, 92, 92, 92, 110, 110,
+    ]);
+    near(shapes[0]!.top - card.top, 25);
+    for (let row = 1; row < 4; row++) near(shapes[row * 2]!.top - shapes[row * 2 - 2]!.bottom, 24);
+    near(shapes[0]!.left - card.left, 21);
+    near(card.right - shapes[1]!.right, 21);
   } finally {
     await resetPage();
   }

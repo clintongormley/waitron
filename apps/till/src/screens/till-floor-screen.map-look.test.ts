@@ -161,7 +161,7 @@ describe("till-floor-screen: the map's look", () => {
     },
   );
 
-  it("lays the no-box panel edge to edge across the remembered map's card, 10 px below its top, on a 390 px phone", async () => {
+  it("lays the no-box panel edge to edge across the remembered map's card, on its top edge, on a 390 px phone", async () => {
     await pageAt(390, 844);
     try {
       const tables = [free("t1", 2), free("t2", 11)];
@@ -178,7 +178,7 @@ describe("till-floor-screen: the map's look", () => {
       const banner = root.querySelector("wt-banner[data-no-box]")!.getBoundingClientRect();
       const map = root.querySelector(".first-floor-read.map")!.getBoundingClientRect();
 
-      expect(banner.top - map.top).toBeCloseTo(10, 0);
+      expect(banner.top).toBeCloseTo(map.top, 0);
       expect(banner.left).toBeCloseTo(map.left, 0);
       expect(banner.right).toBeCloseTo(map.right, 0);
       expect(banner.left).toBeCloseTo(12, 0);
