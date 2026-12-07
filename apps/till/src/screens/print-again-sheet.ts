@@ -150,30 +150,47 @@ export interface PrintAgainView {
 }
 
 export const printAgainSheetStyles = css`
+  /* Above the panel breakpoint the sheet is a panel lined up with this row; it takes the row's width. */
   .print-again {
     display: block;
+    container-type: inline-size;
+    --wt-menu-sheet-panel-width: 100cqi;
   }
 
   .print-again > wt-choice-tile {
     display: block;
   }
 
+  .print-again::part(handle) {
+    margin-block: var(--wt-space-2) calc(var(--wt-space-1) + var(--wt-space-1) / 2);
+    background: var(--wt-color-surface-sunken);
+  }
+
   .print-again-content {
     display: flex;
     flex-direction: column;
-    padding-bottom: var(--wt-space-5);
     color: var(--wt-color-text);
   }
 
   .print-again-content h2 {
+    --wt-print-again-title-weight: 700;
     margin: 0;
     padding: var(--wt-space-1) var(--wt-space-4) var(--wt-space-2);
     font-size: var(--wt-font-size-lg);
-    font-weight: var(--wt-font-weight-bold);
+    font-weight: var(--wt-print-again-title-weight);
   }
 
   .print-again-content wt-combobox {
     margin: calc(var(--wt-space-1) + var(--wt-space-1) / 2) var(--wt-space-4);
+  }
+
+  .print-again-content wt-combobox + wt-combobox {
+    margin-block-start: 0;
+  }
+
+  .print-again-content wt-combobox::part(value) {
+    font-size: calc((var(--wt-font-size-md) + var(--wt-font-size-lg)) / 2);
+    font-weight: var(--wt-font-weight-bold);
   }
 
   .print-again-content .note {

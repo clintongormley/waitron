@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import { userEvent } from "vitest/browser";
+import { page, userEvent } from "vitest/browser";
 import { LitElement, nothing } from "lit";
 import { baseStyles } from "@waitron/ui";
 import type { WtCombobox, WtRowActions } from "@waitron/ui";
@@ -288,6 +288,47 @@ it("draws Print as the filled primary button with its printer icon, in both them
     expect(control.querySelector("wt-icon[name=printer]"), theme).not.toBeNull();
     filled.remove();
     cleanupWidgets();
+  }
+});
+
+it("draws its wide panel as wide as the Print again row and lined up with it", async () => {
+  const before = { width: window.innerWidth, height: window.innerHeight };
+  try {
+    for (const [width, height, row, left] of [
+      [800, 1280, 360, 220],
+      [600, 800, 576, 12],
+    ] as const) {
+      await page.viewport(width, height);
+      const { el } = await mountWidget<SheetHost>("print-again-test-host", {
+        view: {
+          hint: "Terrace",
+          printers: printAgainPrinters(roleOf("receipt", terrace, [terrace, bar]), true, []),
+          languages: ["es-ES", "en-GB"],
+          defaultLanguage: "en-GB",
+          note: nothing,
+          busy: false,
+          print: vi.fn<PrintAgain>(),
+          opened: () => {},
+        },
+      });
+      Object.assign(el.style, { display: "block", width: `${row}px`, marginLeft: `${left}px` });
+      const opener = el.shadowRoot!.querySelector<HTMLElement>("[data-test=reprint]")!;
+      await userEvent.click(opener);
+      const step = el
+        .shadowRoot!.querySelector("wt-row-actions")!
+        .shadowRoot!.querySelector("wt-step-sheet")!;
+      await vi.waitFor(() => {
+        expect(step.hasAttribute("data-sheet-panel")).toBe(true);
+        expect(step.hasAttribute("data-placing")).toBe(false);
+      });
+      const panel = step.shadowRoot!.querySelector(".sheet")!.getBoundingClientRect();
+      const tile = opener.getBoundingClientRect();
+      expect(panel.width, `${width}x${height}`).toBeCloseTo(tile.width, 0);
+      expect(panel.left, `${width}x${height}`).toBeCloseTo(tile.left, 0);
+      cleanupWidgets();
+    }
+  } finally {
+    await page.viewport(before.width, before.height);
   }
 });
 
