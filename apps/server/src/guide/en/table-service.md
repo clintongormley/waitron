@@ -974,9 +974,10 @@ are unsent.
 If you choose **Finish table** while a bill is still unpaid, the till says **A bill for this table
 is still unpaid.** above the foot. **Take payment** puts an
 unpaid bill on screen so you can take its payment. **Print the bill**, when offered, puts that bill on
-screen and prints it, or lists dishes not yet served. A bill paid more than it comes to also stops
-**Finish table**: the till names that bill and how much extra it holds, and **Go to** that bill puts
-it on screen to refund the extra or keep it as a tip.
+screen and prints it, or lists dishes not yet served.
+
+If a bill is overpaid, settle it in the **Finish table** window. Choose **Refund** or **Keep as tip**
+when offered. When each bill is settled, choose **Finish table** again.
 
 If a guest leaves without paying, select their bill, open **⋮**, then choose **Record unpaid
 departure** under that bill. Check its amount and give a reason. Tap **Back** to return to the bill

@@ -5,7 +5,7 @@ import {
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { decimal, formatMoney } from "@waitron/shared";
 import { cleanupWidgets, mountWidget, panelBackButton } from "../widgets/test-helpers.js";
-import { currentLocale, fill, setLocale, t } from "../i18n/t.js";
+import { currentLocale, setLocale, t } from "../i18n/t.js";
 import { codeMessage } from "../i18n/codes.js";
 import "./till-table-order-screen.js";
 import type { TillTableOrderScreen } from "./till-table-order-screen.js";
@@ -487,39 +487,7 @@ describe("till-table-order-screen: Finish table", () => {
       hasPayments: true,
     };
 
-    it("says it holds more than it comes to and goes to it, offering no Take payment", async () => {
-      const el = await mountScreen({
-        finishRefused: true,
-        bills: [paidTab, overpaidCheck],
-        tipsEnabled: true,
-        takesPayment: true,
-      });
-      const asked = capture(el, "take-payment");
-
-      const refusal = shadow(el).querySelector<HTMLElement>("[data-finish-refusal]")!;
-      expect(refusal.textContent).toContain(
-        fill(t("table.finish_overpaid"), { bill: "Bill 2", amount: money("5.00") }),
-      );
-      expect(refusal.textContent).not.toContain(codeMessage("party.bill_outstanding"));
-      expect(refusal.textContent).not.toContain(t("departure.finish_hint"));
-      expect(refusal.querySelector("[data-take-payment]")).toBeNull();
-      expect(refusal.querySelector("[data-print-bill]")).toBeNull();
-      const go = refusal.querySelector<HTMLElement>("[data-show-overpaid-bill]")!;
-      expect(go.textContent!.trim()).toBe(fill(t("table.go_to_bill"), { bill: "Bill 2" }));
-      go.click();
-
-      expect(asked).toEqual([{ workingOrderId: "wo-check" }]);
-    });
-
-    it("names the overpayment when this bill cannot keep tips", async () => {
-      const el = await mountScreen({ finishRefused: true, bills: [paidTab, overpaidCheck] });
-
-      expect(shadow(el).querySelector("[data-finish-refusal]")!.textContent).toContain(
-        `The table cannot be finished because Bill 2 was paid ${money("5.00")} more than it comes to.`,
-      );
-    });
-
-    it("on the bill on screen it points at the bill's own notice, with no button", async () => {
+    it("keeps the bill’s own Refund action when Finish is handled by the till", async () => {
       const el = await mountScreen({
         finishRefused: true,
         orderId: "wo-check",
@@ -538,33 +506,8 @@ describe("till-table-order-screen: Finish table", () => {
         },
       });
 
-      const refusal = shadow(el).querySelector<HTMLElement>("[data-finish-refusal]")!;
-      expect(refusal.querySelector("wt-button")).toBeNull();
+      expect(shadow(el).querySelector("[data-finish-refusal]")).toBeNull();
       expect(shadow(el).querySelector("[data-overpaid] [data-give-back]")).not.toBeNull();
-    });
-
-    it("names the overpaid bill, not an empty bill beside it that Finish does not wait for", async () => {
-      const empty: PartyBill = {
-        ...paidTab,
-        workingOrderId: "wo-empty",
-        billNumber: 3,
-        status: "open",
-        total: "0.00",
-        receiptAvailable: false,
-      };
-      const el = await mountScreen({
-        finishRefused: true,
-        bills: [paidTab, overpaidCheck, empty],
-      });
-      const asked = capture(el, "take-payment");
-
-      const refusal = shadow(el).querySelector<HTMLElement>("[data-finish-refusal]")!;
-      expect(refusal.textContent).toContain(
-        fill(t("table.finish_overpaid"), { bill: "Bill 2", amount: money("5.00") }),
-      );
-      refusal.querySelector<HTMLElement>("[data-show-overpaid-bill]")!.click();
-
-      expect(asked).toEqual([{ workingOrderId: "wo-check" }]);
     });
 
     it("an unpaid bill is asked for first, with Take payment", async () => {

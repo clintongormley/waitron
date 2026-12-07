@@ -1,5 +1,6 @@
 import { css } from "lit";
 import { tillAppLayoutStyles } from "./till-app-layout-styles.js";
+import { finishOverpaidStyles } from "./widgets/finish-overpaid-sheet.js";
 
 /** The till app's own styles, after the shared notice and base styles it lists first. */
 export const tillAppStyles = css`
@@ -9,6 +10,7 @@ export const tillAppStyles = css`
     gap: var(--wt-space-3);
   }
 
+  ${finishOverpaidStyles}
   ${tillAppLayoutStyles}
 
   [data-device-zones-empty] {

@@ -9,7 +9,6 @@ import {
   subtractDecimal,
   sumDecimals,
 } from "@waitron/shared";
-import type { PartyBill } from "../api/floor-api.js";
 import type { BillBalance } from "../api/payments-api.js";
 import { currentLocale, fill, t } from "../i18n/t.js";
 import { refundableOf } from "../state/bill-payment.js";
@@ -123,7 +122,12 @@ export function billOrderTotals(notice: BillOrderTotals): TemplateResult | typeo
     ${outcome}
     ${
       excess !== null && draftTotal === undefined
-        ? html`${overpaidActions(notice, excess, tip)}
+        ? html`${overpaidActions(excess, {
+            busy: notice.busy,
+            onGiveBack: notice.onGiveBack,
+            onKeepAsTip: notice.onKeepAsTip,
+            tip: tip ?? undefined,
+          })}
           ${closes ? html`<p data-closes-bill>${fill(t("bill_refund.closes"), { bill: notice.closeLabel!, total: formatMoney(balance.total, currentLocale()) })}</p>` : nothing}`
         : nothing
     }
@@ -168,51 +172,40 @@ function tipCardsHold(balance: BillBalance, excess: string): Decimal {
   return compareDecimal(held, decimal(excess)) < 0 ? held : decimal(excess);
 }
 
-function overpaidActions(
-  notice: BillOrderTotals,
+export function overpaidActions(
   excess: string,
-  tip: Decimal | null,
+  actions: {
+    busy: boolean;
+    onGiveBack?: (excess: string) => void;
+    onKeepAsTip?: (excess: string, tip: string) => void;
+    tip?: string;
+  },
 ): TemplateResult {
   const amount = formatMoney(decimal(excess), currentLocale());
   return html`<div class="bill-money-actions">
-    <wt-button
-      variant="secondary"
-      size="md"
-      data-give-back
-      ?disabled=${notice.busy}
-      @click=${() => notice.onGiveBack(excess)}
-      >${fill(t("table.give_back"), { amount })}</wt-button
-    >
     ${
-      tip !== null
+      actions.onGiveBack === undefined
+        ? nothing
+        : html`<wt-button
+            variant="secondary"
+            size="md"
+            data-give-back
+            ?disabled=${actions.busy}
+            @click=${() => actions.onGiveBack?.(excess)}
+            >${fill(t("table.give_back"), { amount })}</wt-button
+          >`
+    }
+    ${
+      actions.onKeepAsTip !== undefined && actions.tip !== undefined
         ? html`<wt-button
             variant="secondary"
             size="md"
             data-keep-as-tip
-            ?disabled=${notice.busy}
-            @click=${() => notice.onKeepAsTip(excess, tip)}
-            >${fill(t("table.keep_as_tip"), { amount: formatMoney(tip, currentLocale()) })}</wt-button
+            ?disabled=${actions.busy}
+            @click=${() => actions.onKeepAsTip?.(excess, actions.tip!)}
+            >${fill(t("table.keep_as_tip"), { amount: formatMoney(decimal(actions.tip), currentLocale()) })}</wt-button
           >`
         : nothing
-    }
-  </div>`;
-}
-
-/** Omit Go to bill when the overpaid bill is already on screen. */
-export function finishOverpaidRefusal(bill: PartyBill, go?: () => void): TemplateResult {
-  const name = billNumberLabel(bill);
-  const words = t("table.finish_overpaid");
-  const amount = formatMoney(decimal(overpaidOf(bill) ?? "0"), currentLocale());
-  return html`<div class="finish-refusal" role="alert" data-finish-refusal>
-    <span>${fill(words, { bill: name, amount })}</span>
-    ${
-      go === undefined
-        ? nothing
-        : html`<div class="finish-refusal-actions">
-            <wt-button size="sm" variant="primary" data-show-overpaid-bill @click=${go}
-              >${fill(t("table.go_to_bill"), { bill: name })}</wt-button
-            >
-          </div>`
     }
   </div>`;
 }

@@ -2284,9 +2284,13 @@ export const en = {
   "table.being_paid_on": "Being paid on {bill}",
   "table.give_back": "Refund {amount}",
   "table.keep_as_tip": "Keep {amount} as tip",
-  "table.finish_overpaid":
-    "The table cannot be finished because {bill} was paid {amount} more than it comes to.",
-  "table.go_to_bill": "Go to {bill}",
+  "table.finish_title": "Finish {table}",
+  "table.finish_overpaid_question":
+    "{bill} is overpaid by {amount}. Refund it or keep it as a tip to finish the table.",
+  "table.finish_refund_only": "{bill} is overpaid by {amount}.",
+  "table.finish_refund_unavailable": "This refund is unavailable here.",
+  "table.finish_refund_no_payment": "There is no payment to refund.",
+  "table.finish_tip_no_sale": "There is no sale to add a tip to.",
   "table.bill_overpaid": "{amount} overpaid",
   "table.finish": "Finish table",
   "table.finish_bill_holds_money": "A bill on this table owes nothing but still holds money.",
@@ -5252,9 +5256,13 @@ export const es: Record<StringKey, string> = {
   "table.being_paid_on": "Se está cobrando en la {bill}",
   "table.give_back": "Devolver {amount}",
   "table.keep_as_tip": "Dejar {amount} de propina",
-  "table.finish_overpaid":
-    "No se puede cerrar la mesa porque se pagaron {amount} de más en la {bill}.",
-  "table.go_to_bill": "Ir a la {bill}",
+  "table.finish_title": "Cerrar la {table}",
+  "table.finish_overpaid_question":
+    "En la {bill} se han pagado {amount} de más. Devuélvelos o déjalos de propina para cerrar la mesa.",
+  "table.finish_refund_only": "En la {bill} se han pagado {amount} de más.",
+  "table.finish_refund_unavailable": "Esta devolución no está disponible aquí.",
+  "table.finish_refund_no_payment": "No hay ningún pago que devolver.",
+  "table.finish_tip_no_sale": "No hay ninguna venta a la que añadir una propina.",
   "table.bill_overpaid": "{amount} de más",
   "table.finish": "Cerrar mesa",
   "table.finish_bill_holds_money":
