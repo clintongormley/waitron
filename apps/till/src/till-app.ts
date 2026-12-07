@@ -9891,7 +9891,7 @@ export class TillApp extends LitElement {
       return true;
     }
     const pending = this.#pendingReread;
-    // The pending watch reads the open bill. Discard competing background reads for that bill.
+    // Drop a competing background answer while the pending watch reads this balance.
     if (
       background &&
       open &&
