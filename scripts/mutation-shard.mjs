@@ -41,8 +41,11 @@ export const HEAVY_FILES = {
     "src/components/wt-combobox.ts": 6,
     "src/components/wt-data-table.ts": 15,
     "src/components/wt-dialog.ts": 6,
+    "src/components/wt-floor-map.ts": 2,
     "src/components/wt-floor-plan-canvas.ts": 2,
     "src/components/wt-icon.ts": 5,
+    "src/components/wt-row-actions.ts": 2,
+    "src/popup-helpers.ts": 2,
   },
   "ui-core": {},
   shared: { "src/set-menu-grouping.ts": 3 },
@@ -55,10 +58,13 @@ const UI_RANGE_START_MARKERS = {
     [3, "  private triggerLabelledBy("],
   ],
   "src/components/wt-data-table.ts": [[5, "  protected override willUpdate("]],
+  "src/components/wt-floor-map.ts": [[0, "  protected override willUpdate("]],
   "src/components/wt-icon.ts": [
     [1, '  "menu-pair":'],
     [2, "registerIcons({"],
   ],
+  "src/components/wt-row-actions.ts": [[0, "  override updated("]],
+  "src/popup-helpers.ts": [[0, "export function setPopupPosition("]],
 };
 
 /**
