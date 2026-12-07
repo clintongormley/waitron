@@ -171,8 +171,19 @@ export const shellEn = {
     "This export comes from a newer version of Waitron. Update the software on this box then load the export again.",
   "shell.configuration.passphrase_invalid": "This passphrase does not open the export.",
   "shell.configuration.counter_tables": "This export assigns tables to a counter.",
-  "shell.configuration.could_not_open":
-    "The configuration export could not be opened. Check the file and passphrase.",
+  "shell.configuration.failed": "Request unsuccessful, please try again.",
+  "shell.configuration.request_invalid": "The box rejected the configuration import request.",
+  "shell.configuration.department_deleted": "This export refers to a deleted department.",
+  "shell.configuration.zone_unavailable": "This export refers to an unavailable service zone.",
+  "shell.configuration.language_invalid":
+    "This export contains a language setting Waitron does not accept.",
+  "shell.configuration.image_invalid":
+    "This export contains image details Waitron does not accept.",
+  "shell.configuration.venue_invalid":
+    "This export contains venue details Waitron does not accept.",
+  "shell.configuration.duplicate_names": "This export contains duplicate names.",
+  "shell.configuration.disk_full": "The box's disk is full.",
+  "shell.configuration.import_limit": "This export exceeds the box's import limits.",
   "shell.configuration.unreadable": "This file is not a configuration export Waitron can read.",
   "shell.configuration.category_name_taken":
     "The export has two categories named “{name}” in the same place.",
@@ -371,8 +382,23 @@ export const shellEs: Record<keyof typeof shellEn, string> = {
     "Esta exportación viene de una versión más reciente de Waitron. Actualiza el software de este servidor y vuelve a cargar la exportación.",
   "shell.configuration.passphrase_invalid": "Esta frase de contraseña no abre la exportación.",
   "shell.configuration.counter_tables": "Esta exportación asigna mesas a un mostrador.",
-  "shell.configuration.could_not_open":
-    "No se ha podido abrir la exportación de configuración. Revisa el archivo y la contraseña de exportación.",
+  "shell.configuration.failed": "No se pudo completar la solicitud. Inténtalo de nuevo.",
+  "shell.configuration.request_invalid":
+    "El servidor ha rechazado la solicitud para importar la configuración.",
+  "shell.configuration.department_deleted":
+    "Esta exportación hace referencia a un departamento eliminado.",
+  "shell.configuration.zone_unavailable":
+    "Esta exportación hace referencia a una zona de servicio no disponible.",
+  "shell.configuration.language_invalid":
+    "Esta exportación contiene un ajuste de idioma que Waitron no acepta.",
+  "shell.configuration.image_invalid":
+    "Esta exportación contiene datos de imagen que Waitron no acepta.",
+  "shell.configuration.venue_invalid":
+    "Esta exportación contiene datos del local que Waitron no acepta.",
+  "shell.configuration.duplicate_names": "Esta exportación contiene nombres duplicados.",
+  "shell.configuration.disk_full": "El disco del servidor está lleno.",
+  "shell.configuration.import_limit":
+    "Esta exportación supera los límites de importación del servidor.",
   "shell.configuration.unreadable":
     "Este archivo no es una exportación de configuración que Waitron pueda leer.",
   "shell.configuration.category_name_taken":
@@ -571,8 +597,23 @@ export const shellCa: Record<keyof typeof shellEn, string> = {
     "El fitxer prové d’una versió més nova de Waitron. Actualitza el programari del servidor i torna a carregar el fitxer.",
   "shell.configuration.passphrase_invalid": "La frase de pas no obre el fitxer exportat.",
   "shell.configuration.counter_tables": "El fitxer exportat assigna taules a una barra.",
-  "shell.configuration.could_not_open":
-    "No s’ha pogut obrir el fitxer de configuració. Comprova el fitxer i la frase de pas.",
+  "shell.configuration.failed": "No s’ha pogut completar la sol·licitud. Torna-ho a provar.",
+  "shell.configuration.request_invalid":
+    "El servidor ha rebutjat la sol·licitud per importar la configuració.",
+  "shell.configuration.department_deleted":
+    "El fitxer exportat fa referència a un departament eliminat.",
+  "shell.configuration.zone_unavailable":
+    "El fitxer exportat fa referència a una zona de servei que no està disponible.",
+  "shell.configuration.language_invalid":
+    "El fitxer exportat conté un ajust de llengua que Waitron no accepta.",
+  "shell.configuration.image_invalid":
+    "El fitxer exportat conté dades d’imatge que Waitron no accepta.",
+  "shell.configuration.venue_invalid":
+    "El fitxer exportat conté dades del local que Waitron no accepta.",
+  "shell.configuration.duplicate_names": "El fitxer exportat conté noms duplicats.",
+  "shell.configuration.disk_full": "El disc del servidor és ple.",
+  "shell.configuration.import_limit":
+    "El fitxer exportat supera els límits d’importació del servidor.",
   "shell.configuration.unreadable": "Waitron no pot llegir el fitxer com a configuració exportada.",
   "shell.configuration.category_name_taken":
     "Hi ha dues categories amb el nom «{name}» al mateix lloc del fitxer exportat.",

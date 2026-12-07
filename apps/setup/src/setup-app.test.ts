@@ -3990,18 +3990,17 @@ describe("restore, configuration and fiscal-test outcomes", () => {
     }
   });
 
-  it("returns a configuration export that cannot be opened to the live-source form", async () => {
+  it.each([
+    ["the box gives no cause", { code: "server.internal", status: 500 }],
+    ["the request drops", new TypeError("Failed to fetch")],
+  ])("uses the standard import refusal when %s", async (_case, failure) => {
     const el = await mountSetupApp(
-      stubApi({
-        stageConfiguration: vi
-          .fn()
-          .mockRejectedValue({ code: "setup.configuration_import_failed", params: {} }),
-      }),
+      stubApi({ stageConfiguration: vi.fn().mockRejectedValue(failure) }),
     );
     configurationRequest(el, new File(["encrypted"], "prepared.waitron-config"), "passphrase");
     await flush(el);
     expect(await bottomOf(await screenHost(el, "live-source"))).toBe(
-      "The configuration export could not be opened. Check the file and passphrase.",
+      "Request unsuccessful, please try again.",
     );
     expect(readDraft(el).configurationImport).toBeUndefined();
   });
@@ -4123,20 +4122,21 @@ describe("restore, configuration and fiscal-test outcomes", () => {
     ["setup.request_invalid", "modules"],
     ["setup.request_invalid", 12],
     ["setup.request_invalid", undefined],
-    ["backup.artifact_invalid", "module:core"],
-    ["venue.detail_invalid", "legalName"],
-  ])("keeps other configuration refusals generic (%s, %s)", async (code, field) => {
-    const el = await mountSetupApp(
-      stubApi({
-        stageConfiguration: vi.fn().mockRejectedValue({ code, params: { field }, status: 400 }),
-      }),
-    );
-    configurationRequest(el, new File(["encrypted"], "prepared.waitron-config"), "passphrase");
-    await flush(el);
-    expect(await bottomOf(await screenHost(el, "live-source"))).toBe(
-      "The configuration export could not be opened. Check the file and passphrase.",
-    );
-  });
+  ])(
+    "reports a rejected import request for another or unnamed field (%s, %s)",
+    async (code, field) => {
+      const el = await mountSetupApp(
+        stubApi({
+          stageConfiguration: vi.fn().mockRejectedValue({ code, params: { field }, status: 400 }),
+        }),
+      );
+      configurationRequest(el, new File(["encrypted"], "prepared.waitron-config"), "passphrase");
+      await flush(el);
+      expect(await bottomOf(await screenHost(el, "live-source"))).toBe(
+        "The box rejected the configuration import request.",
+      );
+    },
+  );
 
   it.each([
     ["en-GB", "privacyNoticeUrl", "web_address", "shell.configuration.privacy_notice_url_invalid"],
@@ -4219,13 +4219,27 @@ describe("restore, configuration and fiscal-test outcomes", () => {
   );
 
   it.each([
-    ["backup.artifact_invalid", 422],
-    ["backup.archive_invalid", 422],
-    ["image.invalid_metadata", 400],
-    ["content.language_invalid", 400],
+    ["backup.artifact_invalid", 422, "This file is not a configuration export Waitron can read."],
+    ["backup.archive_invalid", 422, "This file is not a configuration export Waitron can read."],
+    ["image.invalid_metadata", 400, "This export contains image details Waitron does not accept."],
+    [
+      "content.language_invalid",
+      400,
+      "This export contains a language setting Waitron does not accept.",
+    ],
+    [
+      "content.languages_invalid",
+      400,
+      "This export contains a language setting Waitron does not accept.",
+    ],
+    ["venue.detail_invalid", 400, "This export contains venue details Waitron does not accept."],
+    ["setup.not_ready", 503, "The box isn't ready yet."],
+    ["setup.already_provisioning", 409, "Setup is already in progress on this box."],
+    ["storage.disk_full", 507, "The box's disk is full."],
+    ["restore.archive_resource_limit", 507, "This export exceeds the box's import limits."],
   ] as const)(
-    "gives the could-not-open sentence for an export setup refuses with %s (%i)",
-    async (code, status) => {
+    "explains why Setup refused the configuration import (%s, %i)",
+    async (code, status, message) => {
       const el = await mountSetupApp(
         stubApi({
           stageConfiguration: vi.fn().mockRejectedValue({ code, params: {}, status }),
@@ -4233,9 +4247,7 @@ describe("restore, configuration and fiscal-test outcomes", () => {
       );
       configurationRequest(el, new File(["encrypted"], "prepared.waitron-config"), "passphrase");
       await flush(el);
-      expect(await bottomOf(await screenHost(el, "live-source"))).toBe(
-        "The configuration export could not be opened. Check the file and passphrase.",
-      );
+      expect(await bottomOf(await screenHost(el, "live-source"))).toBe(message);
       expect(readDraft(el).configurationImport).toBeUndefined();
     },
   );
@@ -4258,25 +4270,22 @@ describe("restore, configuration and fiscal-test outcomes", () => {
     [{ zoneId: "z-1", zoneName: "", departmentName: "Comedor", row: "all" }],
     [{ zoneId: "z-1", zoneName: "Terraza", departmentName: "", row: "all" }],
     [{ zoneId: "z-1", zoneName: "Terraza", departmentName: "Comedor", row: "product", name: "" }],
-  ])(
-    "falls back to the could-not-open sentence for a switched-off department refusal missing its details (%o)",
-    async (params) => {
-      const el = await mountSetupApp(
-        stubApi({
-          stageConfiguration: vi
-            .fn()
-            .mockRejectedValue({ code: "service_zone.not_found", params, status: 400 }),
-        }),
-      );
-      configurationRequest(el, new File(["encrypted"], "prepared.waitron-config"), "passphrase");
-      await flush(el);
-      expect(await bottomOf(await screenHost(el, "live-source"))).toBe(
-        "The configuration export could not be opened. Check the file and passphrase.",
-      );
-    },
-  );
+  ])("explains a refused service zone even without its details (%o)", async (params) => {
+    const el = await mountSetupApp(
+      stubApi({
+        stageConfiguration: vi
+          .fn()
+          .mockRejectedValue({ code: "service_zone.not_found", params, status: 400 }),
+      }),
+    );
+    configurationRequest(el, new File(["encrypted"], "prepared.waitron-config"), "passphrase");
+    await flush(el);
+    expect(await bottomOf(await screenHost(el, "live-source"))).toBe(
+      "This export refers to an unavailable service zone.",
+    );
+  });
 
-  it("falls back to the could-not-open sentence for a duplicate refusal carrying no name", async () => {
+  it("reports duplicate names even when the box did not provide the name", async () => {
     const el = await mountSetupApp(
       stubApi({
         stageConfiguration: vi
@@ -4287,7 +4296,7 @@ describe("restore, configuration and fiscal-test outcomes", () => {
     configurationRequest(el, new File(["encrypted"], "prepared.waitron-config"), "passphrase");
     await flush(el);
     expect(await bottomOf(await screenHost(el, "live-source"))).toBe(
-      "The configuration export could not be opened. Check the file and passphrase.",
+      "This export contains duplicate names.",
     );
   });
 
@@ -6450,11 +6459,8 @@ describe("application unsaved changes renderer", () => {
 });
 
 it.each([
-  ["en-GB", "The configuration export could not be opened. Check the file and passphrase."],
-  [
-    "es-ES",
-    "No se ha podido abrir la exportación de configuración. Revisa el archivo y la contraseña de exportación.",
-  ],
+  ["en-GB", "This export refers to a deleted department."],
+  ["es-ES", "Esta exportación hace referencia a un departamento eliminado."],
 ] as const)(
   "explains a deleted-department export refusal without staging it (%s)",
   async (locale, sentence) => {
