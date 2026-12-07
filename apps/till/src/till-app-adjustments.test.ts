@@ -892,7 +892,9 @@ describe("till-app: a bill changed on another device", () => {
     expect(banner(el)!.textContent).toBe(t("adjust.changed_line").replace("{line}", "Wine"));
 
     // Acting again starts from the bill as it is now.
-    await previewComp(el, order);
+    await requestComp(el, order, 1);
+    await sheetCount(el, 2);
+    await chooseReason(el, "Complaint");
     expect(api.previewAdjustment).toHaveBeenLastCalledWith("wo-4", { ...ask, expectedRevision: 8 });
     expect(api.applyAdjustment).toHaveBeenCalledOnce();
   });
@@ -5671,7 +5673,7 @@ describe("A803 portion grouping: Discount on a grouped row", () => {
   }
 
   it("Discount on a grouped row of three sends the three line ids and no quantity", async () => {
-    const sent = await compRow();
+    const sent = await compRow(3);
     expect(sent).toEqual([expect.objectContaining({ lineId: "line-1", lineIds: row.lineIds })]);
     expect(sent[0]).not.toHaveProperty("quantity");
   });
