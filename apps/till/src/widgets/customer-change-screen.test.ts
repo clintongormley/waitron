@@ -35,6 +35,8 @@ async function mount(view = changeView()) {
   return { screen: el, ...props };
 }
 
+const LIMITED = { signal: expect.any(AbortSignal) };
+
 describe("Change customer screen", () => {
   it("opens filled with the latest customer, under Change customer with Back to the invoice", async () => {
     const { screen } = await mount();
@@ -91,15 +93,19 @@ describe("Change customer screen", () => {
     await fill(screen, "legalName", "Acme Catering SL");
     confirmButton(screen).click();
     await vi.waitFor(() => expect(done).toHaveLength(1));
-    expect(api.changeCustomer).toHaveBeenCalledExactlyOnceWith("sale-1", {
-      submissionId: change.submissionId,
-      recipient: {
-        taxId: "B12345674",
-        legalName: "Acme Catering SL",
-        address: "Calle Mayor 1, 28013 Madrid, Madrid",
-        countryCode: "ES",
+    expect(api.changeCustomer).toHaveBeenCalledExactlyOnceWith(
+      "sale-1",
+      {
+        submissionId: change.submissionId,
+        recipient: {
+          taxId: "B12345674",
+          legalName: "Acme Catering SL",
+          address: "Calle Mayor 1, 28013 Madrid, Madrid",
+          countryCode: "ES",
+        },
       },
-    });
+      LIMITED,
+    );
     expect(done[0]!.detail).toEqual(outcome);
     await vi.waitFor(() => expect(screen.shadowRoot!.querySelector("wt-dialog")!.open).toBe(false));
   });
@@ -123,11 +129,15 @@ describe("Change customer screen", () => {
     await fill(screen, "legalName", "Acme Catering SL");
     confirmButton(screen).click();
     await vi.waitFor(() => expect(api.changeCustomer).toHaveBeenCalledOnce());
-    expect(api.changeCustomer).toHaveBeenCalledWith("sale-1", {
-      submissionId: change.submissionId,
-      recipient: { ...ACME, legalName: "Acme Catering SL" },
-      correctiveDelivery: { medium: "print", printerId: "pp-1", byDefault: true },
-    });
+    expect(api.changeCustomer).toHaveBeenCalledWith(
+      "sale-1",
+      {
+        submissionId: change.submissionId,
+        recipient: { ...ACME, legalName: "Acme Catering SL" },
+        correctiveDelivery: { medium: "print", printerId: "pp-1", byDefault: true },
+      },
+      LIMITED,
+    );
   });
 
   it("names the new invoice's way on a move, never the old customer's address, and sends a kept one as none", async () => {
@@ -159,10 +169,14 @@ describe("Change customer screen", () => {
     });
     confirmButton(screen).click();
     await vi.waitFor(() => expect(api.changeCustomer).toHaveBeenCalledOnce());
-    expect(api.changeCustomer).toHaveBeenCalledWith("sale-1", {
-      submissionId: change.submissionId,
-      recipient: { ...ACME, taxId: OTHER_TAX_ID, legalName: "Other SL" },
-    });
+    expect(api.changeCustomer).toHaveBeenCalledWith(
+      "sale-1",
+      {
+        submissionId: change.submissionId,
+        recipient: { ...ACME, taxId: OTHER_TAX_ID, legalName: "Other SL" },
+      },
+      LIMITED,
+    );
   });
 
   it("shows a move when the box says a press keeping the customer moves the invoice", async () => {

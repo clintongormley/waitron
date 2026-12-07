@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { cleanupWidgets, mountWidget } from "./test-helpers.js";
 import { setLocale, t } from "../i18n/t.js";
+import { TABLE_REQUEST_LIMIT_MS } from "../state/draft-sync.js";
 import { invoiceMessage } from "../../test/invoice-screen.js";
 import {
   changeView,
@@ -195,5 +196,74 @@ describe("Change customer's PIN step", () => {
       expect(invoiceMessage(screen)).toBe("A refund on this invoice is still under way."),
     );
     expect(pinDialog(screen)).toBeNull();
+  });
+});
+
+describe("Change customer with no answer", () => {
+  const filed = {
+    kind: "details" as const,
+    corrective: { number: "R/1", customer: "Acme Catering SL", sent: null },
+  };
+
+  it("says the box did not answer once a press goes unanswered past the limit, and keeps the screen", async () => {
+    const { screen, api } = await mount();
+    api.changeCustomer.mockImplementationOnce(
+      (_saleId, _body, options = {}) =>
+        new Promise((_resolve, reject) =>
+          options.signal?.addEventListener("abort", () => reject(options.signal!.reason)),
+        ),
+    );
+    await fill(screen, "legalName", "Acme Catering SL");
+    const timers = vi.spyOn(window, "setTimeout");
+    confirmButton(screen).click();
+    await vi.waitFor(() => expect(api.changeCustomer).toHaveBeenCalledOnce());
+    const limits = timers.mock.calls.filter(([, delay]) => delay === TABLE_REQUEST_LIMIT_MS);
+    timers.mockRestore();
+    expect(limits).toHaveLength(1);
+    expect(invoiceMessage(screen)).toBe("");
+    (limits[0]![0] as () => void)();
+    await vi.waitFor(() => expect(invoiceMessage(screen)).toBe(t("bill_pay.invoice_unanswered")));
+    expect(screen.shadowRoot!.querySelector("wt-dialog")!.open).toBe(true);
+  });
+
+  for (const lost of [
+    new TypeError("Failed to fetch"),
+    Object.assign(new Error("server.internal"), { code: "server.internal", status: 500 }),
+  ])
+    it(`says the box did not answer, not a refusal's words (${lost.message})`, async () => {
+      const { screen, api } = await mount();
+      api.changeCustomer.mockRejectedValue(lost);
+      await fill(screen, "legalName", "Acme Catering SL");
+      await press(screen, api);
+      expect(invoiceMessage(screen)).toBe(
+        "The box did not answer, so the invoice change could not be confirmed.",
+      );
+    });
+
+  it("finishes with the unanswered press the box filed when an edited press follows it", async () => {
+    const { screen, api, change } = await mount();
+    api.changeCustomer.mockImplementation((_saleId, body) => {
+      if (api.changeCustomer.mock.calls.length === 1)
+        return Promise.reject(new TypeError("Failed to fetch"));
+      return body.recipient.legalName === "Acme Catering SL"
+        ? Promise.resolve(filed)
+        : Promise.reject(refused("submission.id_reused"));
+    });
+    const done: CustomEvent[] = [];
+    screen.addEventListener("customer-change-done", (event) => done.push(event as CustomEvent));
+    await fill(screen, "legalName", "Acme Catering SL");
+    await press(screen, api);
+    await fill(screen, "legalName", "Acme Events SL");
+    confirmButton(screen).click();
+    await vi.waitFor(() => expect(done).toHaveLength(1));
+    expect(done[0]!.detail).toBe(filed);
+    expect(api.changeCustomer.mock.calls.map(([, body]) => body.recipient.legalName)).toEqual([
+      "Acme Catering SL",
+      "Acme Events SL",
+      "Acme Catering SL",
+    ]);
+    expect(new Set(api.changeCustomer.mock.calls.map(([, body]) => body.submissionId))).toEqual(
+      new Set([change.submissionId]),
+    );
   });
 });

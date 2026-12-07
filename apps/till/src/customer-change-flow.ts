@@ -51,16 +51,15 @@ export class CustomerChangeFlow {
     return this.#done !== null && this.#done.receipt === receipt ? this.#done.line : "";
   }
 
-  #left(open: CustomerChange, changed: boolean, outcome?: CustomerChangeOutcome | null): void {
+  #left(open: CustomerChange, outcome?: CustomerChangeOutcome): void {
     if (this.#open !== open) return;
     this.close();
-    if (!changed) return this.#deps.focusTicket();
-    const pending = (this.#pending =
-      outcome == null ? null : { line: customerChangeDone(outcome, open.view.latestNumber) });
-    const shown = outcome?.kind === "reissued" ? outcome.invoice.saleId : open.saleId;
+    if (outcome === undefined) return this.#deps.focusTicket();
+    const pending = (this.#pending = { line: customerChangeDone(outcome, open.view.latestNumber) });
+    const shown = outcome.kind === "reissued" ? outcome.invoice.saleId : open.saleId;
     void this.#deps.openInvoice(shown).then((opened) => {
       const receipt = this.#deps.receipt();
-      if (opened && pending !== null && this.#pending === pending && receipt !== null) {
+      if (opened && this.#pending === pending && receipt !== null) {
         this.#done = { receipt, line: pending.line };
         this.#deps.host.requestUpdate();
       }
@@ -77,8 +76,8 @@ export class CustomerChangeFlow {
       .lookupAddress=${this.#deps.lookupAddress}
       .backLabel=${this.#deps.invoiceNumber()}
       @customer-change-done=${(event: CustomEvent<CustomerChangeOutcome>) =>
-        this.#left(open, true, event.detail)}
-      @customer-change-cancel=${() => this.#left(open, false)}
+        this.#left(open, event.detail)}
+      @customer-change-cancel=${() => this.#left(open)}
     ></till-customer-change-screen>`;
   }
 }

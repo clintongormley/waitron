@@ -6,6 +6,7 @@ import "@waitron/ui/src/components/wt-icon.js";
 import { refundRow } from "../screens/till-receipt-screen.js";
 import "../screens/till-receipt-full-invoice.js";
 import { t } from "../i18n/t.js";
+import { standsAsFullInvoice } from "../screens/ticket-delivery.js";
 import type { TransactionReceipt } from "../api/payments-api.js";
 import type { RefundableTender } from "../api/tender-refund-types.js";
 import type { TillReceiptFullInvoice } from "../screens/till-receipt-full-invoice.js";
@@ -112,7 +113,7 @@ export function ticketActions(a: TicketActions) {
       : nothing
   }
   ${
-    r.invoiceType !== "F2"
+    standsAsFullInvoice(r)
       ? html`<till-receipt-customer-change
           .api=${a.customerChangeApi}
           .saleId=${a.saleId}

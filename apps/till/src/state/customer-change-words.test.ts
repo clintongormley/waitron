@@ -134,6 +134,9 @@ describe("customerChangeDone", () => {
       "Corrective invoice R/1 for Acme Catering SL has been printed.",
     );
     expect(details(attempt({ printerHold: "paused", printerName: "Office" }))).toBe(
+      "Corrective invoice R/1 for Acme Catering SL is waiting at the office printer. Waiting at Office (paused). It will print when ready.",
+    );
+    expect(details(attempt({ printerHold: "paused" }))).toBe(
       "Corrective invoice R/1 for Acme Catering SL is waiting at the office printer.",
     );
     expect(details(attempt({ medium: "email", invoiceRecipientEmail: "a@acme.test" }))).toBe(
@@ -144,6 +147,9 @@ describe("customerChangeDone", () => {
     ).toBe("Corrective invoice R/1 for Acme Catering SL has been emailed to a@acme.test.");
     expect(details(null)).toBe("Corrective invoice R/1 for Acme Catering SL has been issued.");
     expect(details(attempt({ status: "failed" }))).toBe(
+      "Corrective invoice R/1 for Acme Catering SL has been issued but could not be sent.",
+    );
+    expect(details(attempt({ status: "unknown" }))).toBe(
       "Corrective invoice R/1 for Acme Catering SL has been issued.",
     );
     expect(details(attempt({ medium: "email" }))).toBe(
@@ -162,6 +168,43 @@ describe("customerChangeDone", () => {
         "F/7",
       ),
     ).toBe("Invoice F/8 for Other SL is printing. Corrective invoice R/1 cancels F/7.");
+    expect(
+      customerChangeDone(
+        {
+          kind: "reissued",
+          corrective: { number: "R/1", customer: "Acme SL", sent: null },
+          invoice: {
+            saleId: "sale-8",
+            number: "F/8",
+            customer: "Other SL",
+            sent: attempt({ medium: "email", status: "failed" }),
+          },
+        },
+        "F/7",
+      ),
+    ).toBe(
+      "Invoice F/8 for Other SL has been issued but could not be sent. Corrective invoice R/1 cancels F/7.",
+    );
+  });
+
+  it("says a failed send and a held print in Spanish", () => {
+    setLocale("es");
+    const details = (sent: InvoiceDeliveryAttempt) =>
+      customerChangeDone({ kind: "details", corrective: corrective(sent) });
+    expect(details(attempt({ status: "failed" }))).toBe(
+      fill(es["customer_change.done_same"], {
+        number: "R/1",
+        customer: "Acme Catering SL",
+        sent: es["customer_change.sent_failed"],
+      }),
+    );
+    expect(details(attempt({ printerHold: "paper_out", printerName: "Office" }))).toBe(
+      `${fill(es["customer_change.done_same"], {
+        number: "R/1",
+        customer: "Acme Catering SL",
+        sent: es["customer_change.sent_held"],
+      })} ${fill(es["invoice.office_paper_out"], { printer: "Office" })}`,
+    );
   });
 
   it("says them in Spanish", () => {

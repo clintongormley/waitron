@@ -1,7 +1,13 @@
 import { LitElement, css, html, nothing, type PropertyValues } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
-import { baseStyles, formMessage, formMessageStyles, saveActionState } from "@waitron/ui";
-import type { WtDialog } from "@waitron/ui";
+import {
+  baseStyles,
+  draftScopeFor,
+  formMessage,
+  formMessageStyles,
+  saveActionState,
+} from "@waitron/ui";
+import type { DraftScope, LeaveReason, WtDialog } from "@waitron/ui";
 import "@waitron/ui/src/components/wt-dialog.js";
 import "@waitron/ui/src/components/wt-button.js";
 import "@waitron/ui/src/components/wt-full-screen-panel.js";
@@ -18,11 +24,13 @@ import {
   invoiceDetailsFieldsStyles,
   type TillInvoiceDetailsFields,
 } from "./invoice-details-fields.js";
-import { correctiveError, correctiveLine } from "./corrective-choice.js";
+import { chosenDelivery, correctiveError, correctiveLine } from "./corrective-choice.js";
 import { readApprovers } from "./give-back-steps.js";
 import { trackDialog } from "./track-dialog.js";
 import { sameCustomer, type CustomerChange } from "../state/customer-change.js";
 import { customerChangeRefusal } from "../state/customer-change-words.js";
+import { TABLE_REQUEST_LIMIT_MS, limited } from "../state/draft-sync.js";
+import { definitelyRefused } from "../state/write-answer.js";
 import { fill, t } from "../i18n/t.js";
 import type { CustomerChangeApi, CustomerChangeOutcome } from "../api/customer-change-api.js";
 import type { StaffMember } from "../api/device-session-api.js";
@@ -81,8 +89,17 @@ export class TillCustomerChangeScreen extends LitElement {
   /** Who may approve, while the PIN step is open. */
   @state() private approvers: StaffMember[] | null = null;
   @state() private pinError: ApproverRefusal | null = null;
+  /** The way staff chose, counted as unsaved with the fields it stands under. */
+  #wayScope?: DraftScope<CorrectiveDelivery | null>;
   readonly #confirmButton = () =>
     this.shadowRoot!.querySelector<HTMLElement>("[data-customer-change-confirm]");
+
+  /** Back waits out a press: its answer may have filed the change. */
+  readonly #beforeClose = async (reason: LeaveReason): Promise<boolean> => {
+    if (this.sending) return false;
+    const leave = this.#fields()?.beforeLeave;
+    return leave === undefined || (await leave(reason));
+  };
 
   #dialog(): WtDialog {
     return this.shadowRoot!.querySelector<WtDialog>("wt-dialog")!;
@@ -107,9 +124,42 @@ export class TillCustomerChangeScreen extends LitElement {
 
   override async firstUpdated(): Promise<void> {
     await this.#dialog().updateComplete;
-    await this.#fields()!.updateComplete;
-    this.#fields()!.focusTaxId();
+    const fields = this.#fields()!;
+    await fields.updateComplete;
+    if (this.isConnected && this.active) this.#countWay(fields);
+    fields.focusTaxId();
     this.requestUpdate();
+  }
+
+  override disconnectedCallback(): void {
+    this.#releaseWay();
+    super.disconnectedCallback();
+  }
+
+  /** The way as a press would send it: choosing the default again is no change. */
+  #way(chosen: CorrectiveDelivery | null): string {
+    return JSON.stringify(chosenDelivery(this.change.choice(this.#typed()), chosen) ?? null);
+  }
+
+  #countWay(fields: TillInvoiceDetailsFields): void {
+    const { scope } = draftScopeFor<CorrectiveDelivery | null>(this, {
+      id: this,
+      parent: fields,
+      current: () => this.change.chosen,
+      snapshot: (value) => value,
+      equal: (a, b) => this.#way(a) === this.#way(b),
+      restore: (value) => {
+        this.change.chosen = value;
+        this.requestUpdate();
+      },
+    });
+    scope.commit(this.change.chosen);
+    this.#wayScope = scope;
+  }
+
+  #releaseWay(): void {
+    this.#wayScope?.dispose();
+    this.#wayScope = undefined;
   }
 
   #typed() {
@@ -138,15 +188,14 @@ export class TillCustomerChangeScreen extends LitElement {
     this.refusalField = "";
     this.wayRefusal = null;
     let outcome: CustomerChangeOutcome;
+    const limit = limited(TABLE_REQUEST_LIMIT_MS);
     try {
-      outcome = await this.api.changeCustomer(
-        this.change.saleId,
-        this.change.body(details.recipient),
-      );
+      outcome = await this.change.send(this.api, details.recipient, { signal: limit.signal });
     } catch (error) {
       await this.#refused(error);
       return;
     } finally {
+      limit.done();
       this.sending = false;
     }
     this.change.override = null;
@@ -154,6 +203,7 @@ export class TillCustomerChangeScreen extends LitElement {
     if (!this.isConnected || !this.active) return;
     this.active = false;
     fields.close();
+    this.#releaseWay();
     this.#dialog().closeAfter("saved");
     this.dispatchEvent(
       new CustomEvent<CustomerChangeOutcome>("customer-change-done", {
@@ -173,6 +223,11 @@ export class TillCustomerChangeScreen extends LitElement {
     }
     this.change.override = null;
     this.approvers = null;
+    if (!definitelyRefused(error)) {
+      this.refusal = t("bill_pay.invoice_unanswered");
+      this.refusalField = "";
+      return;
+    }
     if (approver === undefined && code === "authorization.not_permitted") {
       try {
         this.approvers = await readApprovers(this.api, "sale.rectify");
@@ -206,6 +261,7 @@ export class TillCustomerChangeScreen extends LitElement {
     if (event.target !== event.currentTarget || !this.isConnected || !this.active) return;
     this.active = false;
     this.#fields()?.close();
+    this.#releaseWay();
     this.dispatchEvent(
       new CustomEvent("customer-change-cancel", { bubbles: true, composed: true }),
     );
@@ -214,6 +270,7 @@ export class TillCustomerChangeScreen extends LitElement {
   #choose(delivery: CorrectiveDelivery): void {
     this.change.chosen = delivery;
     this.wayRefusal = null;
+    this.#wayScope?.changed();
     this.requestUpdate();
   }
 
@@ -239,7 +296,7 @@ export class TillCustomerChangeScreen extends LitElement {
       full-screen
       .open=${this.active}
       .ariaLabel=${heading}
-      .beforeClose=${fields?.beforeLeave}
+      .beforeClose=${this.#beforeClose}
       @wt-back=${() => void this.#dialog().requestClose("navigation")}
       @wt-close=${(event: Event) => this.#closed(event)}
     >

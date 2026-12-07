@@ -107,6 +107,35 @@ describe("Change customer on a past full invoice", () => {
     expect(button(el)).toBeNull();
   });
 
+  it("asks nothing for a corrective invoice that does not replace the invoice", async () => {
+    const corrects = { invoiceNumber: "F/7", issuedAt: "2026-08-05T12:34:56.000Z" };
+    for (const over of [
+      { invoiceType: "R1", corrects },
+      { invoiceType: "R4", corrects: { ...corrects, inFull: true } },
+      { invoiceType: "R5", corrects },
+    ] as const) {
+      const { mounted, readCustomerChange } = mountPast(view(), over);
+      const { el } = await mounted;
+      expect(button(el)).toBeNull();
+      expect(readCustomerChange).not.toHaveBeenCalled();
+    }
+  });
+
+  it("offers Change customer on a corrective invoice that replaces the invoice", async () => {
+    const { mounted, readCustomerChange } = mountPast(view(), {
+      invoiceType: "R4",
+      corrects: {
+        invoiceNumber: "F/7",
+        issuedAt: "2026-08-05T12:34:56.000Z",
+        inFull: true,
+        replacement: true,
+      },
+    });
+    const { el } = await mounted;
+    await vi.waitFor(() => expect(button(el)).not.toBeNull());
+    expect(readCustomerChange).toHaveBeenCalledOnce();
+  });
+
   it("asks nothing for a simplified invoice", async () => {
     const { mounted, readCustomerChange } = mountPast(view(), { invoiceType: "F2" });
     const { el } = await mounted;

@@ -3,6 +3,7 @@ import { fill, t } from "../i18n/t.js";
 import { RECIPIENT_REFUSAL_FIELDS } from "../widgets/invoice-details-fields.js";
 import type { InvoiceDeliveryAttempt } from "../api/invoice-delivery-api.js";
 import type { CustomerChangeOutcome } from "../api/customer-change-api.js";
+import { documentWent } from "./document-went.js";
 
 /** A move's refusals, by `sale.reissue_not_admitted`'s `reason`. The till's own wording of that code
  * speaks of a receipt becoming a full invoice, so any other reason reads the generic sentence. */
@@ -39,37 +40,46 @@ export function customerChangeRefusal(error: unknown): { message: string; field:
   };
 }
 
-function sentWords(sent: InvoiceDeliveryAttempt | null): string {
-  if (sent === null || sent.status === "failed" || sent.status === "unknown")
-    return t("customer_change.sent_issued");
-  const done = sent.status === "sent";
-  if (sent.medium === "email") {
-    const email = sent.invoiceRecipientEmail;
-    if (email === undefined) return t("customer_change.sent_issued");
-    return fill(t(done ? "customer_change.sent_emailed" : "customer_change.sent_emailing"), {
-      email,
-    });
-  }
-  if (done) return t("customer_change.sent_printed");
-  return t(
-    sent.printerHold === null ? "customer_change.sent_printing" : "customer_change.sent_held",
-  );
+const SENT_WORDS = {
+  printed: "customer_change.sent_printed",
+  printing: "customer_change.sent_printing",
+  held: "customer_change.sent_held",
+  emailed: "customer_change.sent_emailed",
+  emailing: "customer_change.sent_emailing",
+  failed: "customer_change.sent_failed",
+} as const;
+
+/** How a document was sent, as the end line's `{sent}`, and a held print's hold. */
+function sentWords(sent: InvoiceDeliveryAttempt | null): { sent: string; hold: string } {
+  const went = documentWent(sent);
+  if (went === null) return { sent: t("customer_change.sent_issued"), hold: "" };
+  return {
+    sent: fill(t(SENT_WORDS[went.way]), { email: "email" in went ? went.email : "" }),
+    hold: went.way === "held" && went.hold !== null ? ` ${went.hold}` : "",
+  };
 }
 
 /** The line the invoice shows once Change customer has filed `outcome`; `old` is the number of the
  * version a move cancels. */
 export function customerChangeDone(outcome: CustomerChangeOutcome, old = ""): string {
-  if (outcome.kind === "details")
-    return fill(t("customer_change.done_same"), {
-      number: outcome.corrective.number,
-      customer: outcome.corrective.customer ?? "",
-      sent: sentWords(outcome.corrective.sent),
-    });
-  return fill(t("customer_change.done_other"), {
-    number: outcome.invoice.number,
-    customer: outcome.invoice.customer ?? "",
-    sent: sentWords(outcome.invoice.sent),
-    corrective: outcome.corrective.number,
-    old,
-  });
+  if (outcome.kind === "details") {
+    const { sent, hold } = sentWords(outcome.corrective.sent);
+    return (
+      fill(t("customer_change.done_same"), {
+        number: outcome.corrective.number,
+        customer: outcome.corrective.customer ?? "",
+        sent,
+      }) + hold
+    );
+  }
+  const { sent, hold } = sentWords(outcome.invoice.sent);
+  return (
+    fill(t("customer_change.done_other"), {
+      number: outcome.invoice.number,
+      customer: outcome.invoice.customer ?? "",
+      sent,
+      corrective: outcome.corrective.number,
+      old,
+    }) + hold
+  );
 }

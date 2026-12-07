@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { CustomerChange, sameCustomer } from "./customer-change.js";
 import type { CustomerChangeView } from "../api/customer-change-api.js";
 
@@ -136,5 +136,76 @@ describe("CustomerChange", () => {
   it("names the customer the invoice is to now", () => {
     expect(new CustomerChange("sale-1", view()).oldName).toBe("Acme SL");
     expect(new CustomerChange("sale-1", view({ customer: null })).oldName).toBe("");
+  });
+});
+
+describe("CustomerChange.send", () => {
+  const lost = () => new TypeError("Failed to fetch");
+  const refusedAs = (code: string) => Object.assign(new Error(code), { code, status: 409 });
+  const filed = {
+    kind: "details" as const,
+    corrective: { number: "R/1", customer: "Acme Catering SL", sent: null },
+  };
+  const options = { signal: new AbortController().signal };
+  const renamed = (legalName: string) => ({ ...acme, legalName });
+
+  it("answers with an earlier unanswered press's outcome when the box says the id holds that press", async () => {
+    const change = new CustomerChange("sale-1", view());
+    const changeCustomer = vi
+      .fn()
+      .mockRejectedValueOnce(lost())
+      .mockRejectedValueOnce(refusedAs("submission.id_reused"))
+      .mockResolvedValueOnce(filed);
+    await expect(
+      change.send({ changeCustomer }, renamed("Acme Catering SL"), options),
+    ).rejects.toThrow("Failed to fetch");
+    change.override = { personId: "boss", pin: "1234" };
+    await expect(change.send({ changeCustomer }, renamed("Acme Events SL"), options)).resolves.toBe(
+      filed,
+    );
+    const sent = changeCustomer.mock.calls.map(([saleId, body, given]) => {
+      expect(saleId).toBe("sale-1");
+      expect(given).toBe(options);
+      return body as { submissionId: string; recipient: { legalName: string }; override?: unknown };
+    });
+    expect(sent.map((body) => body.submissionId)).toEqual(Array(3).fill(change.submissionId));
+    expect(sent.map((body) => body.recipient.legalName)).toEqual([
+      "Acme Catering SL",
+      "Acme Events SL",
+      "Acme Catering SL",
+    ]);
+    expect(sent[2]!.override).toEqual({ personId: "boss", pin: "1234" });
+  });
+
+  it("asks for nothing earlier when the box files the edited press", async () => {
+    const change = new CustomerChange("sale-1", view());
+    const changeCustomer = vi.fn().mockRejectedValueOnce(lost()).mockResolvedValueOnce(filed);
+    await expect(change.send({ changeCustomer }, renamed("A SL"), options)).rejects.toThrow();
+    await expect(change.send({ changeCustomer }, renamed("B SL"), options)).resolves.toBe(filed);
+    expect(changeCustomer).toHaveBeenCalledTimes(2);
+  });
+
+  it("keeps a press the box refused out of the presses it asks about", async () => {
+    const change = new CustomerChange("sale-1", view());
+    const reused = refusedAs("submission.id_reused");
+    const changeCustomer = vi
+      .fn()
+      .mockRejectedValueOnce(refusedAs("sale.customer_unchanged"))
+      .mockRejectedValueOnce(reused);
+    await expect(change.send({ changeCustomer }, renamed("A SL"), options)).rejects.toThrow();
+    await expect(change.send({ changeCustomer }, renamed("B SL"), options)).rejects.toBe(reused);
+    expect(changeCustomer).toHaveBeenCalledTimes(2);
+  });
+
+  it("gives the box's own refusal of the earlier press's resend", async () => {
+    const change = new CustomerChange("sale-1", view());
+    const pin = refusedAs("pin.invalid");
+    const changeCustomer = vi
+      .fn()
+      .mockRejectedValueOnce(lost())
+      .mockRejectedValueOnce(refusedAs("submission.id_reused"))
+      .mockRejectedValueOnce(pin);
+    await expect(change.send({ changeCustomer }, renamed("A SL"), options)).rejects.toThrow();
+    await expect(change.send({ changeCustomer }, renamed("B SL"), options)).rejects.toBe(pin);
   });
 });

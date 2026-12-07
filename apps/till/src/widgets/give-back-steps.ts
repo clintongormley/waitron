@@ -5,7 +5,7 @@ import "@waitron/ui/src/components/wt-amount-block.js";
 import "@waitron/ui/src/components/wt-icon.js";
 import type { StringKey } from "../i18n/strings.js";
 import { codeMessage, giveBackReasonMessage } from "../i18n/codes.js";
-import { officePrinterHoldText } from "../i18n/staff-notices.js";
+import { documentWent } from "../state/document-went.js";
 import type { OverrideConfirmDetail } from "./supervisor-override-dialog.js";
 import type {
   GiveBackAsk,
@@ -208,36 +208,27 @@ const cardBack = (amount: string, card: string) =>
         .replace("{amount}", () => amount)
         .replace("{card}", () => card);
 
+const CORRECTIVE_WENT = {
+  printed: "give_back.corrective_done_printed",
+  printing: "give_back.corrective_done_printing",
+  held: "give_back.corrective_done_held",
+  emailed: "give_back.corrective_done_emailed",
+  emailing: "give_back.corrective_done_emailing",
+} as const satisfies Record<string, StringKey>;
+
 /** Where the box's answer says a filed corrective full invoice went, followed for a held office
  * print by Find a bill's words for that hold when the answer names the printer; empty when it names
  * no way to tell: nothing sent, a send that failed or ended unknown, or an address this device is
  * not shown. */
 function correctiveWent(corrective: SentCorrective | undefined): string[] {
-  const delivery = corrective?.delivery ?? null;
+  const went = documentWent(corrective?.delivery ?? null);
   const customer = corrective?.customerName ?? null;
-  if (delivery === null || customer === null) return [];
-  if (delivery.status === "failed" || delivery.status === "unknown") return [];
-  const email = delivery.invoiceRecipientEmail;
-  if (delivery.medium === "email" && email === undefined) return [];
-  const done = delivery.status === "sent";
-  const held = !done && delivery.medium !== "email" ? delivery.printerHold : null;
-  const key: StringKey =
-    delivery.medium !== "email"
-      ? done
-        ? "give_back.corrective_done_printed"
-        : held !== null
-          ? "give_back.corrective_done_held"
-          : "give_back.corrective_done_printing"
-      : done
-        ? "give_back.corrective_done_emailed"
-        : "give_back.corrective_done_emailing";
-  const line = t(key)
+  if (went === null || went.way === "failed" || customer === null) return [];
+  const line = t(CORRECTIVE_WENT[went.way])
     .replace("{customer}", () => customer)
     .replace("{amount}", () => money(corrective!.amount))
-    .replace("{email}", () => email ?? "");
-  return held === null || delivery.printerName === undefined
-    ? [line]
-    : [line, officePrinterHoldText(delivery.printerName, held)];
+    .replace("{email}", () => ("email" in went ? went.email : ""));
+  return went.way === "held" && went.hold !== null ? [line, went.hold] : [line];
 }
 
 const goingOut = (delivery: SentCorrective["delivery"] | undefined) =>

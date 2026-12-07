@@ -47,7 +47,14 @@ describe("CustomerChangeFlow", () => {
   it("opens the invoice again once the change is filed", async () => {
     const { deps, opener, screen } = flow();
     opener.start({ saleId: "sale-1", view: changeView() });
-    screen()!.dispatchEvent(new CustomEvent("customer-change-done"));
+    screen()!.dispatchEvent(
+      new CustomEvent("customer-change-done", {
+        detail: {
+          kind: "details",
+          corrective: { number: "R/1", customer: "Acme Catering SL", sent: null },
+        },
+      }),
+    );
     expect(screen()).toBeNull();
     expect(deps.openInvoice).toHaveBeenCalledExactlyOnceWith("sale-1");
     await vi.waitFor(() => expect(deps.focusTicket).toHaveBeenCalledOnce());
