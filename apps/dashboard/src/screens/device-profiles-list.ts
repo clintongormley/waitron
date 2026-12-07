@@ -47,6 +47,14 @@ export const deviceProfilesListStyles = [
       color: var(--wt-color-primary-text);
     }
 
+    :host([phone-rows]) wt-data-table::part(profile-device-link) {
+      /* Extend the target below its text so the title above it still opens the profile. */
+      box-sizing: border-box;
+      align-items: flex-start;
+      padding-block-start: var(--wt-space-1);
+      margin-block: calc(-1 * var(--wt-space-1)) calc(1lh + var(--wt-space-1) - var(--wt-tap-min));
+    }
+
     wt-data-table::part(profile-device-link):focus-visible {
       outline: var(--wt-focus-ring);
       outline-offset: var(--wt-focus-offset);

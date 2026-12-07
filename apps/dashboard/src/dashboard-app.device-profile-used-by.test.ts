@@ -71,20 +71,42 @@ it("restores a filtered address on startup", async () => {
   await expect.element(page.getByText("Bar terminal", { exact: true })).not.toBeInTheDocument();
 });
 
-it("gives the Used by link a full tap target on a phone", async () => {
+it("keeps phone rows steady when the Used by tap target appears", async () => {
   const viewport: [number, number] = [innerWidth, innerHeight];
   onTestFinished(() => page.viewport(...viewport));
   await page.viewport(390, 844);
+  let sendDevices!: () => void;
+  const pending = new Promise<void>((resolve) => (sendDevices = resolve));
+  const counterDevices = [device, { ...device, id: "counter-tablet", label: "Counter tablet" }];
   const { app } = await mountProfileApp({
-    devices: [device, { ...device, id: "counter-tablet", label: "Counter tablet" }],
+    profiles: [{ ...deviceProfile, name: "Counter and service tablets" }],
+    respond(path) {
+      if (path === "/management-api/devices")
+        return pending.then(() => Response.json(counterDevices));
+    },
   });
-  const count = () =>
-    profileListRoot(profileScreen(app)).querySelector<HTMLAnchorElement>(
-      'a[href="/devices/profile/dp1"]',
-    );
-  await expect.poll(() => count()?.getBoundingClientRect().height ?? 0).toBeGreaterThanOrEqual(44);
-  expect(count()!.getBoundingClientRect().width).toBeGreaterThanOrEqual(44);
-  expect(count()!.textContent?.trim()).toBe("2 devices");
+  const root = () => profileListRoot(profileScreen(app));
+  const row = () => root().querySelector('tr[data-row-key="dp1"]')!;
+  const count = () => row().querySelector<HTMLAnchorElement>('a[href="/devices/profile/dp1"]');
+  let loadingHeight: number;
+  try {
+    await expect.element(page.getByText("Loading…", { exact: true })).toBeVisible();
+    loadingHeight = row().getBoundingClientRect().height;
+  } finally {
+    sendDevices();
+  }
+  await expect.poll(() => count()?.textContent?.trim()).toBe("2 devices");
+  expect(row().getBoundingClientRect().height).toBeCloseTo(loadingHeight);
+  const target = count()!.getBoundingClientRect();
+  expect(target.height).toBeGreaterThanOrEqual(44);
+  expect(target.width).toBeGreaterThanOrEqual(44);
+  const title = row().querySelector('[data-test="profile-name-dp1"]')!.getBoundingClientRect();
+  const midX = target.left + target.width / 2;
+  expect(midX).toBeLessThan(title.right);
+  expect(target.top).toBeGreaterThanOrEqual(title.bottom);
+  expect(target.bottom).toBeLessThanOrEqual(row().getBoundingClientRect().bottom);
+  expect(count()!.contains(root().elementFromPoint(midX, target.top + 1))).toBe(true);
+  expect(count()!.contains(root().elementFromPoint(midX, target.bottom - 1))).toBe(true);
   expect(count()!.parentElement?.textContent).toContain("Till, phone or tablet");
   await userEvent.click(count()!);
   await expect.poll(() => location.pathname).toBe("/devices/profile/dp1");
