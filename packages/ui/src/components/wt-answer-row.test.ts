@@ -256,6 +256,18 @@ describe("chevron", () => {
       expect(amountRight(plain)).toBeCloseTo(edge, 0);
     });
 
+    it("keeps each amount where it was while its answer is busy", async () => {
+      const { rows } = await list();
+      const idle = rows.map(amountRight);
+      for (const each of rows) each.busy = true;
+      await Promise.all(rows.map((each) => each.updateComplete));
+      for (const each of rows) expect(part(each, "spinner")).not.toBeNull();
+      expect(rows.map(amountRight)).toEqual(idle);
+      const { el } = await row('label="Elsewhere" amount="€1.00" busy');
+      const spinnerRight = part(el, "spinner")!.getBoundingClientRect().right;
+      expect(spinnerRight).toBeCloseTo(el.getBoundingClientRect().right - 20, 0);
+    });
+
     it("leaves an answer in another list as it is", async () => {
       await list();
       const { el } = await row('label="Elsewhere" amount="€1.00"');

@@ -91,6 +91,9 @@ export class WtAnswerRow extends LitElement {
       [part~="spinner"] {
         color: var(--wt-color-text-muted);
       }
+      [part~="spinner"].wide {
+        margin-inline: calc((var(--wt-font-size-lg) - var(--wt-font-size-md)) / 2);
+      }
       button.payment {
         grid-template-columns: auto minmax(0, 1fr) auto;
         background: var(--wt-color-surface);
@@ -228,7 +231,11 @@ export class WtAnswerRow extends LitElement {
               ${this.amount ? html`<span part="amount">${this.amount}</span>` : nothing}
               ${
                 this.busy
-                  ? html`<wt-spinner part="spinner" decorative></wt-spinner>`
+                  ? html`<wt-spinner
+                      part="spinner"
+                      class=${this.chevron || room ? "wide" : nothing}
+                      decorative
+                    ></wt-spinner>`
                   : this.current
                     ? html`<wt-icon
                         part="check"
