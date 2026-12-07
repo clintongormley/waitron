@@ -10,7 +10,6 @@ import type { AdjustmentPreview, AdjustmentReason } from "../api/payments-api.js
 import { currentLocale, fill, t } from "../i18n/t.js";
 import {
   buttonParts,
-  buttonWords,
   count,
   countError,
   discountChoice,
@@ -439,7 +438,7 @@ export class TillDiscountSheet extends LitElement {
     const freeOnly = finishesOnTap({ ...reason, noteRequired: false }, this.target!);
     return fewWordsStep({
       note: this.note,
-      confirm: freeOnly ? buttonWords(this.#state()!, null) : t("adjust.continue"),
+      confirm: freeOnly ? buttonParts(this.#state()!, null).words : t("adjust.continue"),
       busy: this.busy,
       error: this.#noteRefused() ? this.shownRefusal : "",
       variant: "primary",

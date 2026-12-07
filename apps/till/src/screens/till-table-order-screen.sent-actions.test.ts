@@ -767,29 +767,22 @@ it.each(["settled", "owner", "loading", "sending"] as const)(
   },
 );
 
-it.each([
-  ["1.000", "1"],
-  ["4.000", undefined],
-] as const)(
-  "Discount from %s cancelled croquetas of 4 starts its count at the cancelled portions",
-  async (cancelled, start) => {
+it.each(["1.000", "4.000"] as const)(
+  "Discount from %s cancelled croquetas of 4 targets the whole dish",
+  async (cancelled) => {
     const el = await openCancelledCharged(undefined, "open", { cancelled });
     const events = capture(el, "adjust");
     expect(s(el, "[data-sent-facts]").textContent).toContain("Cancelled, charged");
     await openMore(el);
     await userEvent.click(s(el, "[data-sent-line-comp]"));
     await el.updateComplete;
-    expect(
-      events.map((e) => [
-        e.detail.target.quantity,
-        e.detail.target.total,
-        e.detail.target.startCount,
-      ]),
-    ).toEqual([["4", "9.00", start]]);
+    expect(events.map((e) => [e.detail.target.quantity, e.detail.target.total])).toEqual([
+      ["4", "9.00"],
+    ]);
   },
 );
 
-it("Discount from the live portions of a part-cancelled dish starts at the whole dish", async () => {
+it("Discount from the live portions of a part-cancelled dish targets the whole dish", async () => {
   const el = await openCancelledCharged(undefined, "open", { cancelled: "1.000" });
   await closeSheet(el);
   const panel = el.shadowRoot!.querySelector<TillSentOrders>("till-sent-orders")!;
@@ -805,9 +798,7 @@ it("Discount from the live portions of a part-cancelled dish starts at the whole
   await openMore(el);
   await userEvent.click(s(el, "[data-sent-line-comp]"));
   await el.updateComplete;
-  expect(events.map((e) => [e.detail.target.quantity, e.detail.target.startCount])).toEqual([
-    ["4", undefined],
-  ]);
+  expect(events.map((e) => e.detail.target.quantity)).toEqual(["4"]);
 });
 
 it("a cancelled dish with nothing left to take off offers no Discount", async () => {

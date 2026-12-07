@@ -299,12 +299,6 @@ export function buttonParts(
   };
 }
 
-/** The button's words, then what the box's preview says comes off, after a dot. */
-export function buttonWords(state: DiscountState, preview: AdjustmentPreview | null): string {
-  const { words, off } = buttonParts(state, preview);
-  return off === null ? words : `${words} ·\u00a0${off}`;
-}
-
 /**
  * The muted lines above the button: the box's facts, and the bill's before and after when the
  * bill would reach zero or be fully paid. A plain "takes off" adds nothing to the button's amount.

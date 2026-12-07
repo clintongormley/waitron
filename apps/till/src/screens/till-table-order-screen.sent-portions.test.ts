@@ -644,7 +644,6 @@ it("A803 portion grouping: Discount… on a grouped row cancelled with its charg
       sentLineId: "s-1",
     },
   ]);
-  expect((events[0] as { target: object }).target).not.toHaveProperty("startCount");
 });
 
 /** In the sent rows, where the open row's More sheet is drawn. */
