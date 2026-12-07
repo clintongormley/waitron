@@ -4967,6 +4967,7 @@ export class PrintersScreen extends LitElement {
           html`<wt-data-table
             noMatchesMessage=${tableNoMatches()}
             data-test="discovered-table"
+            wrap-to-fit
             aria-label=${t("printers.discovered_title")}
             .columns=${columns}
             .rows=${displayed}

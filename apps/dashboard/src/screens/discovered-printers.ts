@@ -99,6 +99,9 @@ export const discoveryStyles = css`
   wt-modal[data-test="name-printer-modal"]::part(dialog) {
     height: fit-content;
   }
+  wt-modal[data-test="new-printer-modal"]::part(description) {
+    color: var(--wt-color-text-muted);
+  }
   wt-data-table[data-test="discovered-table"]::part(table-head) {
     display: none;
   }
@@ -107,14 +110,13 @@ export const discoveryStyles = css`
   }
   wt-data-table[data-test="discovered-table"]::part(printer-meta) {
     margin-block-start: var(--wt-space-1);
-    font-size: var(--wt-font-size-sm);
+    font-size: 0.8125rem;
   }
   .scan-actions [role="status"] {
     font-size: var(--wt-font-size-sm);
     --wt-spinner-arc: var(--wt-color-primary);
   }
   wt-data-table::part(discovered-details) {
-    max-inline-size: min(35vw, 16rem);
     overflow-wrap: anywhere;
   }
   wt-data-table::part(found-printer-name) {
@@ -143,15 +145,11 @@ export const discoveryStyles = css`
     max-inline-size: min(28vw, 17rem);
     font-size: var(--wt-font-size-sm);
   }
-  /* Capped like the name beside it, so a button's label wraps instead of widening a phone's
-     list past its screen in a wider font. */
   wt-data-table::part(page-printer-action) {
     display: block;
     max-inline-size: min(40vw, 17rem);
   }
 
-  /* wt-data-table is at least max-content wide, so without a cap these would never wrap, and a
-     failure's worded reason would widen the whole list. */
   wt-data-table::part(bluetooth-actions) {
     display: flex;
     flex-wrap: wrap;

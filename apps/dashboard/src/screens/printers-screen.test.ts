@@ -1299,6 +1299,7 @@ describe("guided printer calibration", () => {
   });
 
   it("opens calibration after adding, and saves the tested draft", async () => {
+    await page.viewport(1280, 900);
     const api = stubApi({
       listDiscoveredPrinters: vi.fn().mockResolvedValue(discovered),
       createPrinter: vi.fn().mockResolvedValue({ id: "p9", outcome: "created" }),
@@ -1321,6 +1322,11 @@ describe("guided printer calibration", () => {
     const setup = q(el, "[data-test=name-printer-modal]")!.shadowRoot!.querySelector("dialog")!;
     expect(found.open).toBe(false);
     expect(setup.getBoundingClientRect().width).toBeCloseTo(width);
+    const nameField = q(el, "[data-test=name-printer-modal] wt-input[name=new-printer-name]")!;
+    const choices = q(el, "[data-test=name-printer-modal] fieldset")!;
+    expect(nameField.getBoundingClientRect().right).toBeCloseTo(
+      choices.getBoundingClientRect().right,
+    );
     expect(api.createPrinter).not.toHaveBeenCalled();
     q(el, 'input[name="print-receipts"]')!.click();
     await flush(el);
@@ -16099,14 +16105,18 @@ describe("the Add a printer dialog's discovered rows", () => {
     await page.viewport(1280, 900);
   });
 
-  it("draws a long discovered name on one line in its column", async () => {
+  it("draws a long discovered name and its printer kind on one line at desktop width", async () => {
     await page.viewport(1280, 800);
     const el = await mountRows();
-    const strong = detailRows(el)
-      .map((row) => row.querySelector("strong")!)
-      .find((name) => name.textContent === "HP Color LaserJet MFP M181fw (DE0887)")!;
-    expect(strong).toBeDefined();
-    expect(strong.getClientRects().length).toBe(1);
+    const row = detailRows(el).find((row) =>
+      row.textContent?.includes("HP Color LaserJet MFP M181fw (DE0887)"),
+    )!;
+    const name = row.querySelector("strong")!;
+    const kind = row.querySelector("wt-lozenge")!;
+    expect(name.getClientRects().length).toBe(1);
+    expect(
+      Math.abs(middle(name.getBoundingClientRect()) - middle(kind.getBoundingClientRect())),
+    ).toBeLessThanOrEqual(2);
   });
 
   it("lines each discovered row's details up with its buttons", async () => {
@@ -16133,6 +16143,23 @@ describe("the Add a printer dialog's discovered rows", () => {
     expect(table.getBoundingClientRect().right).toBeLessThanOrEqual(
       body.getBoundingClientRect().right,
     );
+  });
+
+  it("keeps the Spanish office printer kind on one line beside a phone-width action", async () => {
+    const before = currentLocale();
+    setLocale("es-ES");
+    try {
+      await page.viewport(390, 844);
+      const el = await mountRows();
+      const office = detailRows(el)[0]!;
+      const kind = office.querySelector("wt-lozenge")!;
+      expect(kind.textContent).toContain("Impresora de oficina (A4)");
+      const text = document.createRange();
+      text.selectNodeContents(kind);
+      expect([...text.getClientRects()].filter(({ width }) => width > 0)).toHaveLength(1);
+    } finally {
+      setLocale(before);
+    }
   });
 });
 

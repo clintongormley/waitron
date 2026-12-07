@@ -80,6 +80,15 @@ export function purposeRefusal(error: unknown): PurposeField | "name" | undefine
 }
 
 export const printerPurposeStyles = css`
+  wt-modal[data-test="name-printer-modal"]::part(description),
+  wt-modal[data-test="page-printer-add-modal"]::part(description) {
+    color: var(--wt-color-text-muted);
+    margin-block-start: calc(-1 * var(--wt-space-1));
+  }
+  wt-modal[data-test="name-printer-modal"] wt-input[name="new-printer-name"],
+  wt-modal[data-test="page-printer-add-modal"] wt-input[name="name"] {
+    --wt-field-max-width: none;
+  }
   .printer-purpose {
     --printer-purpose-checkbox-size: calc(var(--wt-space-4) + var(--wt-space-1));
     margin: 0;
