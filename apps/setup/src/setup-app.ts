@@ -2168,6 +2168,7 @@ export class SetupApp extends LitElement {
     const submitted = structuredClone(this.draft);
     const generation = this.#rootGeneration;
     this.screen = "provisioning";
+    let awaitingReply = false;
     try {
       const request = assembleBody(submitted);
       if (this.cloudStaffEmailCheck !== "available") delete request.cloudStaffEmail;
@@ -2177,6 +2178,7 @@ export class SetupApp extends LitElement {
           ? (this.#cloudAdminTab ?? this.#cloudSignInTab)
           : this.#cloudSignInTab;
       const cloudSignInArgs: [string?] = cloudSignInTab ? [cloudSignInTab] : [];
+      awaitingReply = true;
       const result = await (this.#firstSession
         ? this.#firstSession.provision(
             {
@@ -2194,6 +2196,7 @@ export class SetupApp extends LitElement {
             locale,
             ...cloudSignInArgs,
           ));
+      awaitingReply = false;
       if (!this.isConnected || generation !== this.#rootGeneration) return;
       this.#rootBaseline = submitted;
       this.#rootScope?.commit(submitted);
@@ -2220,7 +2223,7 @@ export class SetupApp extends LitElement {
         this.firstReady = false;
         this.firstOwnerError = this.#describeFirstError(error);
         this.screen = "first-owner";
-      } else this.#mapProvisionError(error as ApiError);
+      } else this.#mapProvisionError(error as ApiError, awaitingReply);
     }
   }
 
@@ -2252,7 +2255,7 @@ export class SetupApp extends LitElement {
    * A venue-data refusal (see {@link venueRefusal}) would fail again on a re-POST of the same data,
    * so it routes back to the venue form rather than offering a retry.
    */
-  #mapProvisionError(error: ApiError): void {
+  #mapProvisionError(error: ApiError, awaitingReply: boolean): void {
     const code = typeof error.code === "string" ? error.code : undefined;
     if (this.#mapFirstSetupError(error)) return;
     const refusal = venueRefusal(error);
@@ -2341,7 +2344,7 @@ export class SetupApp extends LitElement {
         return;
       default:
         this.provisionMessage = say(
-          code === undefined && error instanceof TypeError
+          awaitingReply && code === undefined && error instanceof TypeError
             ? "shell.provision.no_reply"
             : "shell.provision.failed",
         );

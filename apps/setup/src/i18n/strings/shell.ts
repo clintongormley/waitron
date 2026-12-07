@@ -287,7 +287,7 @@ export const shellEs: Record<keyof typeof shellEn, string> = {
   "shell.disk_master_key.retry":
     "El servidor no ha podido preparar el disco para la clave maestra. Espera un momento y vuelve a intentarlo.",
   "shell.provision.failed": "No se pudo completar la solicitud. Inténtalo de nuevo.",
-  "shell.provision.no_reply": "La configuración no recibió respuesta del servidor.",
+  "shell.provision.no_reply": "No se recibió respuesta del servidor durante la configuración.",
 
   "shell.adopt.vault_not_empty":
     "Este servidor ya guarda claves de otros servicios y, al unirlo, dejarían de poder leerse para siempre. No se ha cambiado nada. Empezar de nuevo en este servidor apartaría o borraría esas claves junto con el resto de sus archivos del restaurante; para conservarlas, deja este servidor como está.",
@@ -494,7 +494,7 @@ export const shellCa: Record<keyof typeof shellEn, string> = {
   "shell.disk_master_key.retry":
     "El servidor no ha pogut preparar el disc per a la clau mestra. Espera un moment i torna-ho a provar.",
   "shell.provision.failed": "No s’ha pogut completar la sol·licitud. Torna-ho a provar.",
-  "shell.provision.no_reply": "La configuració no ha rebut resposta del servidor.",
+  "shell.provision.no_reply": "No s’ha rebut resposta del servidor durant la configuració.",
 
   "shell.adopt.vault_not_empty":
     "El servidor nou ja conserva claus per a altres serveis. Si l’uneixes, les claus deixaran de ser llegibles de manera definitiva. No s’ha fet cap canvi. Si tornes a començar en el servidor nou, es guardaran a part o se suprimiran les claus juntament amb la resta de fitxers del restaurant. Si vols conservar les claus, deixa el servidor tal com està.",
