@@ -605,3 +605,33 @@ it.each([
   await expect.poll(() => el.shadowRoot!.activeElement).toBe(chooser);
   expect(trigger.textContent).toContain("Catalan");
 });
+
+it("names a regional version's base and asks for its versions to be removed before the base", async () => {
+  const model = {
+    ...saved,
+    content: { defaultLanguage: "es", languages: ["es", "en", "en-GB"] },
+  };
+  const { el } = await mount(false, true, undefined, model);
+  find(el, "[data-test=edit]").click();
+  await el.updateComplete;
+  const row = (code: string) =>
+    find(el, `[data-test=remove-${code}]`).closest<HTMLElement>(".language-row")!;
+  expect(row("en-GB").textContent).toContain("English (United Kingdom)");
+  expect(row("en-GB").querySelector(".hint")?.textContent).toContain("English");
+  expect(row("en").querySelector("p.hint")?.textContent).toContain(
+    "Remove English (United Kingdom) first.",
+  );
+});
+
+it("shows no foreign-language notice when its wording has no text", async () => {
+  const model = {
+    ...saved,
+    content: { defaultLanguage: "es", languages: ["es"] },
+    contentRules: {
+      ...saved.contentRules,
+      foreignLanguageNotice: { minimumForeign: 2, text: {} },
+    },
+  };
+  const { el } = await mount(false, true, undefined, model);
+  expect(el.shadowRoot!.querySelector("[data-test=foreign-language-notice]")).toBeNull();
+});
