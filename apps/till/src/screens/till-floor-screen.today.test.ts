@@ -1163,9 +1163,15 @@ describe("till-floor-screen: today's names", () => {
         "till-join-with-dialog",
       )!;
     await dialog.updateComplete;
-    return [...dialog.shadowRoot!.querySelectorAll<HTMLElement>("[data-target]")].map((target) => [
-      target.dataset.target,
-      target.querySelector(".target-label")!.textContent!.trim(),
+    const tiles = [
+      ...dialog.shadowRoot!.querySelectorAll<HTMLElementTagNameMap["wt-choice-tile"]>(
+        "wt-choice-tile[data-target]",
+      ),
+    ];
+    await Promise.all(tiles.map((tile) => tile.updateComplete));
+    return tiles.map((tile) => [
+      tile.dataset.target,
+      tile.shadowRoot!.querySelector("[part=label]")!.textContent!.trim(),
     ]);
   };
 

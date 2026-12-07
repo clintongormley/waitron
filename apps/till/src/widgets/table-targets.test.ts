@@ -1,5 +1,6 @@
 import { render } from "lit";
 import { afterEach, describe, expect, it } from "vitest";
+import { cdp } from "vitest/browser";
 import { codeMessage } from "../i18n/codes.js";
 import { t } from "../i18n/t.js";
 import { partyScope, tableTarget } from "./table-targets.js";
@@ -78,39 +79,63 @@ describe("tableTarget", () => {
   const hosts: HTMLElement[] = [];
   afterEach(() => hosts.splice(0).forEach((host) => host.remove()));
 
-  async function drawn(table: TableState, useTile: boolean) {
+  async function drawn(table: TableState) {
     const host = document.createElement("div");
     document.body.append(host);
     hosts.push(host);
     const picked: string[] = [];
     render(
-      tableTarget(table, undefined, (each) => picked.push(each.id), useTile),
+      tableTarget(table, undefined, (each) => picked.push(each.id)),
       host,
     );
-    const row = host.querySelector<
-      HTMLElement & { disabled: boolean; updateComplete: Promise<boolean> }
-    >(`[data-target="${table.id}"]`)!;
+    const row = host.querySelector<HTMLElementTagNameMap["wt-choice-tile"]>(
+      `wt-choice-tile[data-target="${table.id}"]`,
+    )!;
     await row.updateComplete;
     return { host, row, picked };
   }
 
-  it.each(
-    blocked.flatMap(([code, table]) => [false, true].map((tile) => [code, tile, table] as const)),
-  )(
-    "draws a %s table (tile: %s) disabled, with its state word and no line saying why",
-    async (code, useTile, table) => {
-      const { host, row, picked } = await drawn(table, useTile);
+  async function buttonNames(): Promise<(string | undefined)[]> {
+    const session = cdp();
+    const frames = (await session.send("Page.getFrameTree" as never)) as {
+      frameTree: { childFrames: { frame: { id: string } }[] };
+    };
+    const tree = (await session.send(
+      "Accessibility.getFullAXTree" as never,
+      { frameId: frames.frameTree.childFrames[0]!.frame.id } as never,
+    )) as { nodes: { role?: { value: string }; name?: { value: string } }[] };
+    return tree.nodes
+      .filter((node) => node.role?.value === "button")
+      .map((node) => node.name?.value);
+  }
+
+  it.each(blocked)(
+    "draws a %s table as a disabled tile, with its state word and no line saying why",
+    async (code, table) => {
+      const { host, row, picked } = await drawn(table);
 
       expect(row.disabled).toBe(true);
-      const shown = useTile
-        ? row.shadowRoot!.querySelector("[part=hint]")!.textContent!
-        : row.textContent!;
-      expect(shown).toContain(t(`floor.${code}`));
+      expect(row.shadowRoot!.querySelector("[part=hint]")!.textContent).toBe(t(`floor.${code}`));
       expect(host.querySelector("[data-target-reason]")).toBeNull();
-      expect(host.querySelectorAll(".table-target > *")).toHaveLength(1);
+      expect([...host.querySelectorAll("*")]).toEqual([row]);
       expect(host.textContent).not.toContain(codeMessage(`table.${code}`));
       row.click();
       expect(picked).toEqual([]);
     },
   );
+
+  it("draws a free table as a tile that picks it", async () => {
+    const { row, picked } = await drawn(tableRow("t9", "Table 9"));
+
+    expect(row.disabled).toBe(false);
+    expect(row.shadowRoot!.querySelector("[part=hint]")!.textContent).toBe(t("floor.free"));
+    row.click();
+    expect(picked).toEqual(["t9"]);
+  });
+
+  it("names a blocked tile to a screen reader by its table, then its state, kept apart", async () => {
+    await drawn(tableRow("t6", "Table 6", { condition: "needs_clearing" }));
+
+    expect(await buttonNames()).toEqual([`Table 6 ${t("floor.needs_clearing")}`]);
+  });
 });

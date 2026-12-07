@@ -10,7 +10,7 @@ import { baseStyles, inNumberOrder, renderFloorChips } from "@waitron/ui";
 import { formatMoney } from "@waitron/shared";
 import { countText, currentLocale, t } from "../i18n/t.js";
 import { trackDialog } from "./track-dialog.js";
-import { seatedRead, tableTarget, tableTargetStyles, type SeatedRead } from "./table-targets.js";
+import { seatedRead, tableTarget, type SeatedRead } from "./table-targets.js";
 import { amountToPay, billName, paidInPart } from "../state/bill-state.js";
 import { seatsGuests, shownName } from "../state/floor-today.js";
 import { signalChipStyles, signalChips } from "./signal-chips.js";
@@ -46,7 +46,6 @@ export class TillHeldOrders extends LitElement {
     baseStyles,
     emptyReadMessageStyles,
     orderPreviewStyles,
-    tableTargetStyles,
     signalChipStyles,
     orderNumberStyles,
     orderCountStyles,
@@ -394,7 +393,6 @@ export class TillHeldOrders extends LitElement {
                     table,
                     undefined,
                     (picked) => this.#pick(picked),
-                    false,
                     this.zones.some((zone) => zone.id === table.zoneId && zone.closed),
                   ),
                 )}

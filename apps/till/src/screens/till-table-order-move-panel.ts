@@ -107,7 +107,6 @@ export function tableTargetPicker({
               table,
               partyId,
               onPick,
-              true,
               closed(table.zoneId),
               moveBill || moveDishes ? tableName(table) : undefined,
               moveDishes ? occupiedHint : undefined,
