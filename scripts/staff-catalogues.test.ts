@@ -329,6 +329,18 @@ const topics: { name: string; english: Strings; base: Strings; overrides?: Strin
     overrides: dashboardProductDialogs(regionalDashboardCatalogues["ca-ES-valencia"]),
   },
   {
+    name: "Catalan and Valencian standalone Dashboard catalogue pages",
+    english: dashboardCataloguePages(dashboardEnglish),
+    base: dashboardCataloguePages(regionalDashboardCatalogues["ca-ES"]),
+    overrides: dashboardCataloguePages(regionalDashboardCatalogues["ca-ES-valencia"]),
+  },
+  {
+    name: "Catalan and Valencian standalone Dashboard unit refusals",
+    english: cataloguePageCodeText("en"),
+    base: cataloguePageCodeText("ca-ES"),
+    overrides: cataloguePageCodeText("ca-ES-valencia"),
+  },
+  {
     name: "Catalan and Valencian Dashboard Products dialog refusals",
     english: productDialogCodeText("en"),
     base: productDialogCodeText("ca-ES"),
@@ -586,6 +598,57 @@ function dashboardProductDialogs(strings: Strings): Strings {
     "units.staff_name_required",
   ]);
   return Object.fromEntries(Object.entries(strings).filter(([key]) => keys.has(key)));
+}
+
+function dashboardCataloguePages(strings: Strings): Strings {
+  const sections = /^(units|extras|options|modifiers|courses)\./;
+  const sharedKeys = new Set([
+    "action.cancel",
+    "action.close",
+    "action.delete",
+    "action.delete_dialog",
+    "action.edit",
+    "action.edit_dialog",
+    "action.reordered",
+    "categories.combobox_no_results",
+    "categories.combobox_search",
+    "content_languages.retry",
+    "editor.unit_chooser_each",
+    "editor.unit_each",
+    "help.guide_link",
+    "kitchen.add_course",
+    "kitchen.course_actions",
+    "kitchen.course_name",
+    "kitchen.course_name_required",
+    "kitchen.courses_title",
+    "kitchen.delete_course",
+    "kitchen.delete_course_ends",
+    "kitchen.delete_course_products",
+    "kitchen.delete_course_products_one",
+    "kitchen.delete_course_refusals",
+    "kitchen.delete_course_removes",
+    "kitchen.delete_course_set_menu_lines",
+    "kitchen.delete_course_set_menu_lines_one",
+    "kitchen.new_course",
+    "kitchen.no_courses",
+    "kitchen.rename_course",
+    "kitchen.reorder_course",
+    "nav.courses",
+    "nav.units",
+  ]);
+  return Object.fromEntries(
+    Object.entries(strings).filter(([key]) => sections.test(key) || sharedKeys.has(key)),
+  );
+}
+
+function cataloguePageCodeText(locale: "en" | "ca-ES" | "ca-ES-valencia"): Strings {
+  return localizedCodeText(
+    {
+      "unit.in_use": dashboardCodes["unit.in_use"],
+      "unit.target_not_found": dashboardCodes["unit.target_not_found"],
+    },
+    locale,
+  );
 }
 
 function productDialogCodeText(locale: "en" | "ca-ES" | "ca-ES-valencia"): Strings {

@@ -59,6 +59,42 @@ it.each(["ca-ES", "ca-ES-valencia"])(
   },
 );
 
+it.each([
+  ["ca-ES", "Sense unitat"],
+  ["ca-ES-valencia", "Sense unitat"],
+  ["es-ES", "Sin unidad"],
+])("names the absence of a unit consistently in Products and Units in %s", (locale, words) => {
+  expect(t("editor.unit_each", locale)).toBe(words);
+  expect(t("editor.unit_chooser_each", locale)).toBe(words);
+  expect(t("units.change_unit_each", locale)).toBe(words);
+});
+
+it.each([
+  ["en-GB", "1 product is sold in this unit.", "2 products are sold in this unit."],
+  ["es-ES", "Se vende 1 producto en esta unidad.", "Se venden 2 productos en esta unidad."],
+  ["ca-ES", "Es ven 1 producte en aquesta unitat.", "Es venen 2 productes en aquesta unitat."],
+  ["ca-ES-valencia", "Es ven 1 producte en esta unitat.", "Es venen 2 productes en esta unitat."],
+])("says why a unit cannot be deleted in %s", (locale, singular, plural) => {
+  expect(t("units.delete_in_use_one", locale)).toBe(singular);
+  expect(t("units.delete_in_use", locale).replace("{count}", "2")).toBe(plural);
+});
+
+it.each(["ca-ES", "ca-ES-valencia"])(
+  "words the saved timing warning and singular count in %s",
+  (locale) => {
+    expect(t("courses.warn_after", locale)).toBe(
+      "En espera · aviseu si no s’envia {n} min després de servir els plats anteriors",
+    );
+    expect(t("courses.products_one", locale)).toBe("producte");
+  },
+);
+
+it.each(["ca-ES", "ca-ES-valencia"])("uses the on-screen action labels in help in %s", (locale) => {
+  expect(t("units.help", locale)).toContain(`«${t("units.products", locale)}»`);
+  expect(t("courses.timing_help", locale)).toContain(`«${t("courses.fire_now", locale)}»`);
+  expect(t("courses.timing_help", locale)).toContain(`«${t("courses.fire_any_time", locale)}»`);
+});
+
 it("explains in Valencian why a started VAT change cannot be removed", () => {
   expect(
     codeMessage("product.takeaway_vat_change_gone", "ca-ES-valencia", { reason: "started" }),

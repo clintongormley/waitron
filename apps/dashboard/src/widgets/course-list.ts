@@ -741,7 +741,8 @@ export class CourseList extends LitElement {
                         ({ value }) => value === timingValue(course),
                       )?.label
                     }
-                    · ${course.productCount} ${t("courses.products")}`
+                    · ${course.productCount}
+                    ${t(course.productCount === 1 ? "courses.products_one" : "courses.products")}`
                   : nothing
               }
             </li>`,
