@@ -631,8 +631,9 @@ export class SetupVenueScreen extends LitElement {
     }
   }
 
-  /** The draft's own parts while they still make the saved line (so Back keeps line 2); otherwise
-   * the saved line split, with the switch on when that is empty or is the venue's address. */
+  /** The draft's own parts while they still make the saved line, joined with the pack or, apart
+   * from the venue's, as typed (so Back keeps line 2); otherwise the saved line split, with the
+   * switch on when that is empty or is the venue's address. */
   #seedRegisteredAddress(line: string): void {
     const pack = this.#pack();
     const saved = line.trim();
@@ -641,9 +642,12 @@ export class SetupVenueScreen extends LitElement {
       const values = registeredValues(stored);
       const sameAsVenue = stored.sameAsVenue === true;
       const sent = sameAsVenue
-        ? joinRegisteredAddress(venueAddressParts(this.values), pack)
-        : joinRegisteredAddress(registeredParts(values));
-      if (sent === saved) {
+        ? [joinRegisteredAddress(venueAddressParts(this.values), pack)]
+        : [
+            joinRegisteredAddress(registeredParts(values), pack),
+            joinRegisteredAddress(registeredParts(values)),
+          ];
+      if (sent.includes(saved)) {
         this.values = { ...this.values, ...values };
         this.sameAsVenue = sameAsVenue;
         return;
@@ -656,7 +660,8 @@ export class SetupVenueScreen extends LitElement {
     this.values = { ...this.values, ...registeredValues(parts) };
     this.sameAsVenue =
       saved === "" ||
-      joinRegisteredAddress(parts) === joinRegisteredAddress(venueAddressParts(this.values), pack);
+      joinRegisteredAddress(parts, pack) ===
+        joinRegisteredAddress(venueAddressParts(this.values), pack);
   }
 
   #followDemoName(pack: CountryPack | undefined, area: AdministrativeArea | undefined): void {

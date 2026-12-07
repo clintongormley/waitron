@@ -40,6 +40,33 @@ describe("addressPlaceParts", () => {
     ]);
     expect(addressPlaceParts({ postalCode: "", city: "", province: "" })).toEqual([]);
   });
+
+  it.each([
+    ["03", "Alicante"],
+    ["46", area("46").aliases![1]!],
+    ["15", coruna.aliases![0]!],
+  ])("with a pack, leaves out province %s when the city is one of its names: %s", (code, city) => {
+    const parts = { postalCode: `${code}001`, city, province: area(code).name };
+    expect(addressPlaceParts(parts, spain)).toEqual([`${code}001 ${city}`]);
+    expect(addressPlaceParts(parts)).toEqual([`${code}001 ${city}`, area(code).name]);
+  });
+
+  it("keeps a province whose names do not include the city's name, with or without a pack", () => {
+    const parts = {
+      postalCode: "01001",
+      city: "Vitoria-Gasteiz",
+      province: area("01").aliases![0]!,
+    };
+    expect(addressPlaceParts(parts, spain)).toEqual(["01001 Vitoria-Gasteiz", parts.province]);
+    expect(addressPlaceParts(parts)).toEqual(["01001 Vitoria-Gasteiz", parts.province]);
+  });
+
+  it("leaves out a province written as the city, with or without a pack", () => {
+    expect(addressPlaceParts(madrid, spain)).toEqual(["28013 Madrid"]);
+    expect(addressPlaceParts(madrid)).toEqual(["28013 Madrid"]);
+    const unknown = { postalCode: "07001", city: "Palma", province: "palma" };
+    expect(addressPlaceParts(unknown, spain)).toEqual(["07001 Palma"]);
+  });
 });
 
 describe("joinRegisteredAddress", () => {
@@ -296,6 +323,27 @@ describe("joinRegisteredAddress with a pack", () => {
     },
   );
 
+  it.each([
+    ["03", "Alicante"],
+    ["46", area("46").aliases![1]!],
+    ["15", coruna.aliases![0]!],
+  ])(
+    "leaves out province %s naming the city %s, in a line that reads back with it",
+    (code, city) => {
+      const parts = {
+        street: "Calle Real 1",
+        line2: "",
+        postalCode: `${code}001`,
+        city,
+        province: area(code).name,
+      };
+      const line = joinRegisteredAddress(parts, spain);
+      expect(line).toBe(`Calle Real 1, ${code}001 ${city}`);
+      expect(registeredAddressParts(line, spain)).toEqual(parts);
+      expect(registeredLineErrors(line, spain)).toEqual({});
+    },
+  );
+
   it("joins as without a pack when the pack is left out", () => {
     expect(joinRegisteredAddress({ ...madrid, province: "barcelona" })).toBe(
       "Calle Mayor 1, 28013 Madrid, barcelona",
@@ -354,5 +402,6 @@ describe("the package's exports", () => {
   it("keeps the line-reading helpers inside the package", () => {
     expect(Object.keys(countryPacks)).not.toContain("firstWordAndRest");
     expect(Object.keys(countryPacks)).not.toContain("trailingProvince");
+    expect(Object.keys(countryPacks)).not.toContain("provinceNamesCity");
   });
 });

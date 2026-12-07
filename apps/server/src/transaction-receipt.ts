@@ -186,7 +186,7 @@ export async function readTransactionReceipt(
   );
   const filed = await backend.filedReceiptFor(tx, brandSaleId(saleId));
   const issuer = await readReceiptIssuer(backend, tx, brandSaleId(saleId), sale);
-  const taxpayer = issuer.issuer === undefined ? await readTaxpayer(tx) : null;
+  const taxpayer = issuer.issuer === undefined ? await readTaxpayer(tx) : undefined;
   const groupId =
     sale.workingOrderId ??
     (scope.workingOrderIds.length === 1 ? scope.workingOrderIds[0] : undefined);
@@ -195,9 +195,9 @@ export async function readTransactionReceipt(
       (groupId === undefined
         ? { orderLabel: null, orderNumber: 0 }
         : await readReceiptOrder(tx, groupId))),
-    ...(await readReceiptPresentation(tx, sale, sale.locale, cfg.practiceMode === true)),
+    ...(await readReceiptPresentation(tx, sale, sale.locale, cfg.practiceMode === true, taxpayer)),
     ...issuer,
-    ...(issuer.issuer === undefined && taxpayer !== null
+    ...(issuer.issuer === undefined && taxpayer != null
       ? {
           issuer: {
             venueName: taxpayer.legalName,

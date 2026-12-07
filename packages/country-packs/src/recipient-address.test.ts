@@ -1,6 +1,10 @@
 import { describe, expect, it } from "vitest";
 import * as addresses from "./index.js";
 
+// Names spelt with Spanish letters are read from the pack: general code is English only.
+const area = (code: string) =>
+  addresses.getCountryPack("ES")!.administrativeAreas.find((each) => each.code === code)!;
+const alava = area("01");
 const foreign = {
   countryCode: "FR",
   streetAddress: "2 Main Street",
@@ -350,5 +354,69 @@ describe("recipientAddressFields reading a Spanish province name", () => {
       locality: "New York",
       province: "NY",
     });
+  });
+});
+
+describe("shownRecipientAddress", () => {
+  it("leaves out a stored province that names the city", () => {
+    expect(addresses.shownRecipientAddress("Calle Mayor 1, 28013 Madrid, Madrid", "ES")).toBe(
+      "Calle Mayor 1, 28013 Madrid",
+    );
+    expect(addresses.shownRecipientAddress(" Calle Mayor 1, 28013 madrid, Madrid ", "ES")).toBe(
+      "Calle Mayor 1, 28013 madrid",
+    );
+  });
+  it("leaves out a stored province written as the city that the pack does not know", () => {
+    expect(addresses.shownRecipientAddress("Calle Sol 1, 07001 Palma, PALMA", "ES")).toBe(
+      "Calle Sol 1, 07001 Palma",
+    );
+  });
+  it("keeps a province that differs from the city", () => {
+    const stored = "Avenida del Mar 5, 08860 Castelldefels, Barcelona";
+    expect(addresses.shownRecipientAddress(stored, "ES")).toBe(stored);
+  });
+  it("shows an address it cannot read back as typed, trimmed", () => {
+    expect(addresses.shownRecipientAddress("  Somewhere without commas  ", "ES")).toBe(
+      "Somewhere without commas",
+    );
+  });
+  it.each([
+    ["03", "Alacant", area("03").name],
+    ["46", area("46").aliases![1]!, area("46").name],
+    ["15", area("15").aliases![0]!, area("15").name],
+    ["15", area("15").aliases![0]!, area("15").aliases![1]!],
+    ["15", area("15").aliases![1]!, area("15").aliases![0]!],
+  ])(
+    "leaves out province %s written as another of the city's area names: %s, %s",
+    (code, city, province) => {
+      const shown = `Calle Real 1, ${code}001 ${city}`;
+      expect(addresses.shownRecipientAddress(`${shown}, ${province}`, "ES")).toBe(shown);
+    },
+  );
+  it.each([
+    ...[alava.name, ...alava.aliases!].map(
+      (name) => `Calle Dato 1, 01001 Vitoria-Gasteiz, ${name}`,
+    ),
+    "Calle Mayor 1, 28013 Madrid, Barcelona",
+    "Calle Mayor 1, 28013 Madrid, Somewhere, Madrid",
+  ])("keeps a province that names a place other than the city's area: %s", (stored) => {
+    expect(addresses.shownRecipientAddress(stored, "ES")).toBe(stored);
+  });
+  it.each([
+    "Calle Mayor 1,28013 Madrid,Madrid",
+    "Calle Mayor 1,   28013 Madrid,   Madrid",
+    "Calle Mayor 1, 28013\tMadrid, Madrid",
+  ])("reads the comma and space spacing Spain's check accepts: %j", (stored) => {
+    expect(addresses.getCountryPack("ES")!.postalAddress!.isComplete(stored)).toBe(true);
+    expect(addresses.shownRecipientAddress(stored, "ES")).toBe("Calle Mayor 1, 28013 Madrid");
+  });
+  it.each([
+    ["2 Main Street, 75001 Paris", "FR"],
+    ["2 Main Street, 75001 Paris, Paris", "FR"],
+    ["2 Rue Haute, 1er Arrondissement, Arrondissement", "FR"],
+    ["1 High St, Dublin 2, Dublin", "IE"],
+    ["1 Broadway, 10001 New York, New York", "XX"],
+  ])("shows an address of a country without a pack's areas as stored: %s", (stored, country) => {
+    expect(addresses.shownRecipientAddress(` ${stored} `, country)).toBe(stored);
   });
 });

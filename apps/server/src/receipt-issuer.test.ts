@@ -3,7 +3,8 @@ import { validateCapabilities } from "@waitron/layouts";
 import jsQR from "jsqr";
 import { randomUUID } from "node:crypto";
 import { and, eq } from "drizzle-orm";
-import { beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import * as database from "@waitron/db";
 import {
   receiptRollColumns,
   isReceiptPrinter,
@@ -227,6 +228,37 @@ describe("receipt issue facts independent of recipient and current venue zone", 
       await withTransaction(v.db, (tx) => readReceiptIssuer(backend, tx, sale.saleId)),
     ).toEqual({ issuedOffsetMinutes: 120 });
   });
+});
+
+describe("a reprint's taxpayer", () => {
+  it.each([true, false])(
+    "is read once, for the address and any issuer the record does not hold, filed issuer=%s",
+    async (filed) => {
+      const sale = await issue(false);
+      const backend = filed
+        ? v.backend
+        : (new Proxy(v.backend, {
+            get(target, key, receiver) {
+              if (key === "filedReceiptFor") return async () => undefined;
+              return Reflect.get(target, key, receiver);
+            },
+          }) as FiscalBackend);
+      const row = (await withTransaction(v.db, (tx) => database.readTaxpayer(tx)))!;
+      const reads = vi.spyOn(database, "readTaxpayer");
+      try {
+        const ticket = await withTransaction(v.db, (tx) =>
+          readTransactionReceipt(backend, tx, v.cfg, sale.saleId),
+        );
+        expect(reads).toHaveBeenCalledTimes(1);
+        expect(ticket.issuer).toMatchObject({
+          venueName: row.legalName,
+          nif: row.taxId,
+        });
+      } finally {
+        reads.mockRestore();
+      }
+    },
+  );
 });
 
 describe("the invoice a corrective names", () => {

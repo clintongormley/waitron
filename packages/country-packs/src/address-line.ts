@@ -1,4 +1,4 @@
-import type { CountryPack } from "@waitron/country";
+import { findAdministrativeArea, type CountryPack } from "@waitron/country";
 
 // Not re-exported from index.ts: only this package's address readers use these.
 
@@ -36,4 +36,13 @@ export function trailingProvince(
     if (postalPlace(pack, rest.split(", ").pop()!) !== undefined) found = { rest, province: name };
   }
   return found;
+}
+
+/** True when the trimmed texts are equal ignoring case or, with a pack, when the city's name is
+ *  one of the names of the area the province names. */
+export function provinceNamesCity(city: string, province: string, pack?: CountryPack): boolean {
+  if (city.trim().toLocaleLowerCase() === province.trim().toLocaleLowerCase()) return true;
+  if (pack === undefined) return false;
+  const area = findAdministrativeArea(pack, province);
+  return area !== undefined && findAdministrativeArea(pack, city) === area;
 }

@@ -1341,11 +1341,14 @@ describe("recipient country presentation", () => {
             ? locale
             : "es-ES"
         ]!;
-      for (const address of [
-        "2 Main Street, 28013 Madrid, Madrid",
-        "Saved customer address",
-        `2 Main Street, 28013 Madrid, Madrid, ${names["es-ES"]}`,
-      ]) {
+      for (const [address, shown] of [
+        ["2 Main Street, 28013 Madrid, Madrid", "2 Main Street, 28013 Madrid"],
+        ["Saved customer address", "Saved customer address"],
+        [
+          `2 Main Street, 08860 Castelldefels, Barcelona, ${names["es-ES"]}`,
+          `2 Main Street, 08860 Castelldefels, Barcelona, ${names["es-ES"]}`,
+        ],
+      ] as const) {
         const input = structuredClone(FULL_INVOICE_DOCUMENT_FIXTURE);
         input.invoiceLocale = locale;
         input.result.recipient!.address = address;
@@ -1353,7 +1356,8 @@ describe("recipient country presentation", () => {
         const words = buildReceiptDocument(input).elements.flatMap((e) =>
           e.kind === "text" ? [e.text] : [],
         );
-        expect(words[words.indexOf(address) + 1]).toBe(country);
+        expect(words).toContain(shown);
+        expect(words[words.indexOf(shown) + 1]).toBe(country);
         expect(words.filter((word) => word === country)).toHaveLength(1);
         expect(input).toEqual(before);
       }

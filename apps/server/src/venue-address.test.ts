@@ -1,6 +1,8 @@
+import { getCountryPack } from "@waitron/country-packs";
 import { seedVenueSettings } from "@waitron/db/testing/seed.js";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
+import * as db from "@waitron/db";
 import { withTransaction } from "@waitron/db";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
@@ -32,6 +34,18 @@ describe("addressLines", () => {
         province: "Alicante/Alacant",
       }),
     ).toEqual(["Calle Mayor 1, Local 2", "03001 Alicante, Alicante/Alacant"]);
+  });
+
+  it("leaves out a province whose names in the pack include the city's", () => {
+    const alicante = {
+      ...none,
+      postalCode: "03001",
+      city: "Alicante",
+      province: "Alicante/Alacant",
+    };
+    expect(addressLines(alicante, getCountryPack("ES"))).toEqual(["03001 Alicante"]);
+    const vitoria = { ...none, postalCode: "01001", city: "Vitoria-Gasteiz", province: "Araba" };
+    expect(addressLines(vitoria, getCountryPack("ES"))).toEqual(["01001 Vitoria-Gasteiz, Araba"]);
   });
 
   it("keeps a single street line and a province without a city on their own", () => {
@@ -94,10 +108,9 @@ describe("readReceiptAddress", () => {
 
   it("reads the venue's address lines", async () => {
     await setupVenue(suite.db);
-    expect(await withTransaction(suite.db, (tx) => venueAddress.readVenueAddress(tx))).toEqual([
-      "Calle Mayor 1",
-      "28013 Madrid",
-    ]);
+    expect(
+      await withTransaction(suite.db, (tx) => venueAddress.readVenueAddress(tx, undefined)),
+    ).toEqual(["Calle Mayor 1", "28013 Madrid"]);
   });
 
   it.each(["venue", "receipt on", "receipt off"])(
@@ -106,8 +119,8 @@ describe("readReceiptAddress", () => {
       await expect(
         withTransaction(suite.db, (tx) =>
           reader === "venue"
-            ? venueAddress.readVenueAddress(tx)
-            : readReceiptAddress(tx, { printAddress: reader === "receipt on" }),
+            ? venueAddress.readVenueAddress(tx, undefined)
+            : readReceiptAddress(tx, { printAddress: reader === "receipt on" }, undefined),
         ),
       ).rejects.toMatchObject({ code: "venue.not_found" });
     },
@@ -116,7 +129,7 @@ describe("readReceiptAddress", () => {
   it("reads the venue's address, and none when the receipt switches it off", async () => {
     await setupVenue(suite.db);
     const read = (receipt: { printAddress?: boolean }) =>
-      withTransaction(suite.db, (tx) => readReceiptAddress(tx, receipt));
+      withTransaction(suite.db, (tx) => readReceiptAddress(tx, receipt, undefined));
     expect(await read({})).toEqual(["Calle Mayor 1", "28013 Madrid"]);
     expect(await read({ printAddress: true })).toEqual(["Calle Mayor 1", "28013 Madrid"]);
     expect(await read({ printAddress: false })).toEqual([]);
@@ -129,6 +142,37 @@ describe("readReceiptAddress", () => {
     expect(await read({})).toEqual([]);
   });
 
+  it("reads the venue's address with the rule of the pack it is given, and no taxpayer", async () => {
+    await setupVenue(suite.db);
+    await seedVenueSettings(suite.db, {
+      addressLine1: "Calle Mayor 1",
+      postalCode: "03001",
+      city: "Alicante",
+      province: "Alicante/Alacant",
+    });
+    const read = (
+      reader: (tx: Parameters<typeof readVenueAddressAndLine>[0]) => Promise<unknown>,
+    ) => withTransaction(suite.db, reader);
+    const spain = getCountryPack("ES");
+    const lines = ["Calle Mayor 1", "03001 Alicante"];
+    const taxpayerReads = vi.spyOn(db, "readTaxpayer");
+    try {
+      expect(await read((tx) => venueAddress.readVenueAddress(tx, spain))).toEqual(lines);
+      expect(await read((tx) => readReceiptAddress(tx, {}, spain))).toEqual(lines);
+      expect(await read((tx) => readVenueAddressAndLine(tx, spain))).toEqual({
+        venueAddress: lines,
+        venueAddressLine: "Calle Mayor 1, 03001 Alicante, Alicante/Alacant",
+      });
+      expect(taxpayerReads).not.toHaveBeenCalled();
+      expect(await read((tx) => venueAddress.readVenueAddress(tx, undefined))).toEqual([
+        "Calle Mayor 1",
+        "03001 Alicante, Alicante/Alacant",
+      ]);
+    } finally {
+      taxpayerReads.mockRestore();
+    }
+  });
+
   it("reads the venue's address lines and its whole line in one go", async () => {
     await setupVenue(suite.db);
     await seedVenueSettings(suite.db, {
@@ -137,7 +181,9 @@ describe("readReceiptAddress", () => {
       city: "Barcelona",
       province: "Barcelona",
     });
-    expect(await withTransaction(suite.db, (tx) => readVenueAddressAndLine(tx))).toEqual({
+    expect(
+      await withTransaction(suite.db, (tx) => readVenueAddressAndLine(tx, getCountryPack("ES"))),
+    ).toEqual({
       venueAddress: ["Carrer de Mallorca 123", "08010 Barcelona"],
       venueAddressLine: "Carrer de Mallorca 123, 08010 Barcelona, Barcelona",
     });

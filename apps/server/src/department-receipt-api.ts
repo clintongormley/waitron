@@ -1,6 +1,7 @@
 import "./errors.js";
 import type { Hono } from "hono";
-import { withTransaction, type Database, type Transaction } from "@waitron/db";
+import { getCountryPack } from "@waitron/country-packs";
+import { readTaxpayer, withTransaction, type Database, type Transaction } from "@waitron/db";
 import { authorizeManager } from "@waitron/identity";
 import type { ReceiptLogoRasters } from "@waitron/layouts";
 import { readCurrentImage, readPresentations, renderRendition } from "@waitron/media";
@@ -82,7 +83,10 @@ export function mountDepartmentReceiptSettingsApi(
             ? { ...stored, operationDescription: cfg.operationDescriptionDefault }
             : stored;
         const policy = await VENUE_SERVICE.readDepartmentReceiptPolicy(tx, id);
-        const venueAddress = await readVenueAddress(tx);
+        const venueAddress = await readVenueAddress(
+          tx,
+          getCountryPack((await readTaxpayer(tx))?.country ?? ""),
+        );
         return {
           receipt,
           policy,

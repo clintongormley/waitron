@@ -119,6 +119,37 @@ it("keeps the recorded F1 recipient and offers Email as a separate explicit acti
   expect(el.shadowRoot!.querySelector("wt-invoice-email-dialog")).not.toBeNull();
 });
 
+it("shows the recipient's address without a province that names the city", async () => {
+  const { el } = await mountWidget<TillSettlementDocumentDialog>(
+    "till-settlement-document-dialog",
+    {
+      result: {
+        ...invoiceOf("30.00"),
+        invoiceType: "F1",
+        recipient: {
+          legalName: "Harbour Ltd",
+          taxId: "B12345678",
+          address: "Calle Mayor 1, 28013 Madrid, Madrid",
+          countryCode: "ES",
+        },
+      },
+      invoicePrintersEnabled: true,
+      originalReceiptPrint: { status: "not_queued" },
+      deliveries: {
+        current: null,
+        originalCompleted: false,
+        originalPrinterId: null,
+        history: [],
+        actions: { print: null, retryOriginal: null, receiptInstead: null, email: null },
+      },
+    },
+  );
+  el.shadowRoot!.querySelector<HTMLElement>("[data-settlement-choice=invoice]")!.click();
+  await el.updateComplete;
+  expect(el.shadowRoot!.textContent).toContain("Calle Mayor 1, 28013 Madrid");
+  expect(el.shadowRoot!.textContent).not.toContain("28013 Madrid, Madrid");
+});
+
 it.each([
   ["failed", "retry-receipt"],
   ["done", "confirm-handover"],

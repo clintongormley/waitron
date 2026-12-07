@@ -284,6 +284,36 @@ it("turning the switch on hides the parts and sends the venue's address, joined 
   });
 });
 
+it("sends an Alicante address without a province that names the city, from the venue's address or typed", async () => {
+  const api = stubApi(OLD, {
+    details: { postalCode: "03001", city: "Alicante", province: "Alicante/Alacant" },
+  });
+  const panel = await mount(api);
+  await open(panel);
+  await turn(panel, true);
+  await press(panel);
+  expect(api.changeTaxpayerDomicile).toHaveBeenCalledWith({
+    taxpayerDomicile: "Calle Mayor 1, 03001 Alicante",
+    expected: OLD,
+  });
+  cleanupWidgets();
+
+  const typed = stubApi();
+  const other = await mount(typed);
+  await open(other);
+  await type(other, {
+    registeredStreet: "Calle Mayor 2",
+    registeredPostalCode: "03001",
+    registeredCity: "Alicante",
+  });
+  expect(part(other, "registeredProvince").value).toBe("Alicante/Alacant");
+  await press(other);
+  expect(typed.changeTaxpayerDomicile).toHaveBeenCalledWith({
+    taxpayerDomicile: "Calle Mayor 2, 03001 Alicante",
+    expected: OLD,
+  });
+});
+
 it("says, at the bottom, that the venue's address could not be used when it would not read back, and sends nothing", async () => {
   for (const locale of ["en-GB", "es-ES"]) {
     setLocale(locale);

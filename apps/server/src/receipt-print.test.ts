@@ -29,6 +29,7 @@ import { and, eq, inArray, sql } from "drizzle-orm";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import type { MockInstance } from "vitest";
 import type { Transaction } from "@waitron/db";
+import * as database from "@waitron/db";
 import * as receiptTicket from "./receipt-ticket.js";
 import { VENUE_SERVICE } from "./modules.js";
 import {
@@ -2681,6 +2682,36 @@ describe("the receipt's top block: logo, address, phone and email", () => {
       "Tel. +34 910 000 000",
       "hola@deli.test",
     ]);
+  });
+
+  it("leaves out a province the taxpayer's country names the city by, reading the taxpayer once for the ticket and once for the paper", async () => {
+    const { cfg, each, zoneId } = await setupVenue();
+    await configureReceipt(cfg, { printerId: await makePrinter() });
+    await storeReceipt({ printAddress: true });
+    await seedVenueSettings(suite.db, {
+      postalCode: "03001",
+      city: "Alicante",
+      province: "Alicante/Alacant",
+    });
+    const workingOrderId = randomUUID();
+    await payCounterBasket(
+      { ...deps(), admission: testTradingAdmission() },
+      cfg,
+      await counterOperator(cfg),
+      workingOrderId,
+      { zoneId, lines: [{ menuItemId: each.menuItemId, quantity: "1" }] },
+      { method: "card", entry: "manual" },
+      workingOrderId,
+    );
+    const taxpayerReads = vi.spyOn(database, "readTaxpayer");
+    try {
+      await printSaleReceipt(deps(), cfg, workingOrderId, "original");
+      expect(taxpayerReads).toHaveBeenCalledTimes(2);
+    } finally {
+      taxpayerReads.mockRestore();
+    }
+    const [payload] = await receiptPayloads();
+    expect(topBlock(payload!).slice(2)).toEqual(["Calle Mayor 1", "03001 Alicante"]);
   });
 
   it("a photo replacement refreshes both papers and retained department logos while queued receipt bytes stay fixed", async () => {

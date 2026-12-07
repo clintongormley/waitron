@@ -1,4 +1,8 @@
-import { recipientIdentifierLabel, receiptCountryNameFor } from "@waitron/country-packs";
+import {
+  recipientIdentifierLabel,
+  receiptCountryNameFor,
+  shownRecipientAddress,
+} from "@waitron/country-packs";
 import type { CardDetails } from "@waitron/payments";
 import { QR_QUIET_ZONE } from "@waitron/printing";
 import {
@@ -319,7 +323,10 @@ export function layoutInvoiceHeader(
     }
     const identifier = `${recipientIdentifierLabel(customer.identifierType, locale)}: ${customer.taxId}`;
     bodyLines(wrapInvoiceText(identifier, inner, BODY_SIZE), left);
-    const place = [customer.address, receiptCountryNameFor(customer.countryCode, locale)]
+    const place = [
+      shownRecipientAddress(customer.address, customer.countryCode),
+      receiptCountryNameFor(customer.countryCode, locale),
+    ]
       .filter(Boolean)
       .join(CONTACT_SEPARATOR);
     bodyLines(wrapInvoiceParts(place, inner, BODY_SIZE, "regular"), left);

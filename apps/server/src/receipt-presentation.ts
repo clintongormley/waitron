@@ -1,4 +1,5 @@
-import { tenders, tableExists, type Transaction } from "@waitron/db";
+import { getCountryPack } from "@waitron/country-packs";
+import { readTaxpayer, tenders, tableExists, type Taxpayer, type Transaction } from "@waitron/db";
 import { sql } from "drizzle-orm";
 import { payments } from "@waitron/payments";
 import { readReceiptLanguage } from "@waitron/menu";
@@ -30,12 +31,14 @@ export async function readSimulatedCardPayment(
   return charge.rows.length === 1 && charge.rows[0]!.provider === "simulator";
 }
 
-/** `sale` is the sale's id, or its row when the caller has read it already. */
+/** `sale` is the sale's id, or its row when the caller has read it already; `taxpayer` is read here
+ *  unless the caller passes the row it has read (`null`: none saved). */
 export async function readReceiptPresentation(
   tx: Transaction,
   sale: string | (SaleLetterheadRow & { id: string }),
   printedLanguage: string,
   practiceMode: boolean,
+  taxpayer?: Pick<Taxpayer, "country"> | null,
 ): Promise<
   ReceiptPresentation & {
     simulatedCardPayment: boolean;
@@ -62,7 +65,8 @@ export async function readReceiptPresentation(
         );
   let address = { venueAddress: [] as string[], venueAddressLine: "" };
   try {
-    address = await readVenueAddressAndLine(tx);
+    const country = (taxpayer === undefined ? await readTaxpayer(tx) : taxpayer)?.country;
+    address = await readVenueAddressAndLine(tx, getCountryPack(country ?? ""));
   } catch {
     diagnostic({ operation: "readVenueAddress", code: "receipt.read_failed" });
   }

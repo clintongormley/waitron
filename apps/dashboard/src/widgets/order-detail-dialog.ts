@@ -1,4 +1,8 @@
-import { countryNameFor, recipientIdentifierLabel } from "@waitron/country-packs";
+import {
+  countryNameFor,
+  recipientIdentifierLabel,
+  shownRecipientAddress,
+} from "@waitron/country-packs";
 import {
   subscribeLocalDay,
   staffPresentationName,
@@ -499,7 +503,9 @@ export class OrderDetailDialog extends LitElement {
                                     ${t("orders.detail.customer")}: ${invoice.recipient.legalName} ·
                                     ${invoice.recipient.identifierType && invoice.recipient.identifierType !== "tax-number" ? `${recipientIdentifierLabel(invoice.recipient.identifierType, currentLocale())}: ` : nothing}${invoice.recipient.taxId}
                                   </div>
-                                  <div>${invoice.recipient.address}</div>
+                                  <div>
+                                    ${shownRecipientAddress(invoice.recipient.address, invoice.recipient.countryCode)}
+                                  </div>
                                   <div>
                                     ${countryNameFor(invoice.recipient.countryCode, currentLocale())}
                                   </div>`
