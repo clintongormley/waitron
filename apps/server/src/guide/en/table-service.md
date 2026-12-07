@@ -1348,6 +1348,7 @@ that will take payments with it. If another device holds it, **Hardware** shows 
 Where **Scan** is offered for a receipt printer, payment slip printer or card reader, use its
 Waitron label instead of the list. Check the label before scanning because your device starts
 using the hardware without asking. When the till says it is using a card reader, check its name.
+To leave the scanner, choose **Back to the list** at the bottom of the window.
 If you use the list to choose hardware another device carries, confirm **Take it**.
 
 ## Switch this device's profile {#device-profile}

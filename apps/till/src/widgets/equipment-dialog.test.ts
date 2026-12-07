@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { page } from "vitest/browser";
 import { chooseOption } from "@waitron/ui/src/test-helpers.js";
+import { cameraFilming } from "@waitron/ui/test/qr-camera.js";
 import type { WtCombobox } from "@waitron/ui";
 import { cleanupWidgets, mountWidget, shownOptions } from "./test-helpers.js";
 import { setLocale, t } from "../i18n/t.js";
@@ -729,6 +730,37 @@ describe("till-equipment-dialog", () => {
     expect(el.shadowRoot!.querySelector("till-equipment-scanner")).toBeNull();
     expect(combobox(el, "paymentSlipPrinterId")).not.toBeNull();
     expect(seen).toEqual([]);
+  });
+
+  it("shows a foreign QR label as one footer refusal above Back and Close", async () => {
+    const camera = cameraFilming("foreign hardware label");
+    vi.spyOn(navigator.mediaDevices, "getUserMedia").mockResolvedValue(camera.stream);
+    try {
+      const el = await mountDialog();
+      const seen = changes(el);
+      row(el, "receipt")!.querySelector<HTMLElement>("[data-equipment-scan]")!.click();
+
+      const dialog = el.shadowRoot!.querySelector("wt-dialog")!;
+      const footerAlert = () => dialog.shadowRoot!.querySelector('.footer [role="alert"]');
+      await expect
+        .poll(() => footerAlert()?.textContent?.trim(), { timeout: 3_000 })
+        .toBe(t("equipment.scan_not_ours"));
+      const refusal = page.getByRole("alert");
+      expect(refusal.all()).toHaveLength(1);
+      const back = page.getByRole("button", { name: t("equipment.scan_back") });
+      const close = page.getByRole("button", { name: t("equipment.close") });
+      for (const button of [back, close]) {
+        await expect.element(button).toBeVisible();
+        expect(button.element().getBoundingClientRect().top).toBeGreaterThan(
+          footerAlert()!.getBoundingClientRect().bottom,
+        );
+      }
+      await back.click();
+      await expect.element(refusal).not.toBeInTheDocument();
+      expect(seen).toEqual([]);
+    } finally {
+      camera.stop();
+    }
   });
 
   it("opens on the list again after it was closed while scanning", async () => {

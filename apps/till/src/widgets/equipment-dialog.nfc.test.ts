@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { page } from "vitest/browser";
 import { chooseOption } from "@waitron/ui/src/test-helpers.js";
 import type { WtCombobox } from "@waitron/ui";
 import { TillApi } from "../api/client.js";
@@ -87,8 +88,12 @@ describe("equipment dialog NFC", () => {
     (await reader()).read(code("printer", "c45f83b1-3333-4333-8333-333333333333"));
     await el.updateComplete;
     expect(seen).toEqual([]);
-    expect(el.shadowRoot!.querySelector("[data-equipment-nfc-message]")!.textContent).toContain(
-      "not available to this device",
+    const dialog = el.shadowRoot!.querySelector("wt-dialog")!;
+    await expect
+      .poll(() => dialog.shadowRoot!.querySelector('.footer [role="alert"]')?.textContent?.trim())
+      .toBe(t("equipment.scan_not_available"));
+    expect(page.getByText(t("equipment.scan_not_available"), { exact: true }).all()).toHaveLength(
+      1,
     );
   });
   it("a printer offered only for receipts cannot fill an armed payment-slip row", async () => {
@@ -134,9 +139,9 @@ describe("equipment dialog NFC", () => {
     (await reader()).read(code("printer", INVOICE_ONLY));
     await el.updateComplete;
     expect(seen).toEqual([]);
-    expect(el.shadowRoot!.querySelector("[data-equipment-nfc-message]")!.textContent).toContain(
-      "not available to this device",
-    );
+    await expect
+      .element(page.getByRole("alert"))
+      .toHaveTextContent(t("equipment.scan_not_available"));
   });
   it("invalid UTF-8 bytes in a text label make no selection", async () => {
     installNfc();
@@ -533,9 +538,13 @@ describe("equipment dialog NFC", () => {
     await el.updateComplete;
     expect(seen).toEqual([]);
     expect(el.equipment).toBe(NFC_EQUIPMENT);
-    expect(el.shadowRoot!.querySelector("[data-equipment-nfc-message]")!.textContent?.trim()).toBe(
-      t(key),
-    );
+    if (key === "equipment.scan_not_available") {
+      await expect.element(page.getByRole("alert")).toHaveTextContent(t(key));
+    } else {
+      expect(
+        el.shadowRoot!.querySelector("[data-equipment-nfc-message]")!.textContent?.trim(),
+      ).toBe(t(key));
+    }
   });
   it.each(["en", "es"] as const)("says it did not recognise a sticker (%s)", async (locale) => {
     installNfc();
