@@ -1406,7 +1406,7 @@ it("uses the newly saved Venue address in Business while the live stream is down
   dialog.querySelector<HTMLElement>("[data-test=save-taxpayer-domicile]")!.click();
   await expect
     .poll(() => changeTaxpayerDomicile.mock.calls[0]?.[0].taxpayerDomicile)
-    .toBe("Different street, 28001 Madrid, Madrid");
+    .toBe("Different street, 28001 Madrid");
 });
 
 it("shows an accepted Venue address while its follow-up read is still waiting", async () => {

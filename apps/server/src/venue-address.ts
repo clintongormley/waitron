@@ -1,4 +1,4 @@
-import { joinRegisteredAddress } from "@waitron/country-packs";
+import { addressPlaceParts, joinRegisteredAddress } from "@waitron/country-packs";
 import { readVenue, type Transaction } from "@waitron/db";
 import type { ReceiptConfig } from "@waitron/layouts";
 
@@ -16,28 +16,29 @@ export interface VenueAddress {
  */
 export function addressLines(address: VenueAddress): string[] {
   const part = (value: string | null) => value?.trim() ?? "";
-  const city = part(address.city);
-  const province = part(address.province);
   return [
     [part(address.addressLine1), part(address.addressLine2)],
-    [
-      [part(address.postalCode), city].filter(Boolean).join(" "),
-      province.toLocaleLowerCase() === city.toLocaleLowerCase() ? "" : province,
-    ],
+    addressPlaceParts({
+      postalCode: part(address.postalCode),
+      city: part(address.city),
+      province: part(address.province),
+    }),
   ]
     .map((parts) => parts.filter(Boolean).join(", "))
     .filter(Boolean);
 }
 
-/** The address on one line, joined as a registered address is, so the two can be compared. */
+/** The address on one line, always with its province, so a registered address that repeats the
+ *  city as its province still prints once. */
 export function venueAddressLine(address: VenueAddress): string {
-  return joinRegisteredAddress({
+  const street = joinRegisteredAddress({
     street: address.addressLine1 ?? "",
     line2: address.addressLine2 ?? "",
     postalCode: address.postalCode ?? "",
     city: address.city ?? "",
-    province: address.province ?? "",
+    province: "",
   });
+  return [street, address.province?.trim() ?? ""].filter(Boolean).join(", ");
 }
 
 /** The address lines a receipt prints: none when its `printAddress` is `false` or there is no address. */

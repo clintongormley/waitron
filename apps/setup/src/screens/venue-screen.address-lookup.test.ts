@@ -454,7 +454,7 @@ describe("the venue screen's address search", () => {
     await choose(el, BARCELONA);
     q(el, "[data-test=next]")!.click();
     await el.updateComplete;
-    expect(patches[0]!.venue!.taxpayerDomicile).toBe("Calle Mayor 1, 3º B, 28013 Madrid, Madrid");
+    expect(patches[0]!.venue!.taxpayerDomicile).toBe("Calle Mayor 1, 3º B, 28013 Madrid");
     const demo = await mount({ addressProvider: providerFor(MADRID) }, { mode: "demo" });
     expect(lookup(demo, "registeredStreet")).toBeNull();
   });

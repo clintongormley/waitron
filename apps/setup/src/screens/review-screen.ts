@@ -1,7 +1,7 @@
 import { LitElement, type TemplateResult, css, html, nothing } from "lit";
 import { customElement, property } from "lit/decorators.js";
 import { baseStyles, pageTitleStyles } from "@waitron/ui";
-import { resolveInstalledStarterLanguages } from "@waitron/country-packs";
+import { joinRegisteredAddress, resolveInstalledStarterLanguages } from "@waitron/country-packs";
 import "@waitron/ui/src/components/wt-button.js";
 import "@waitron/ui/src/components/wt-form-actions.js";
 import "@waitron/ui/src/components/wt-text-preview.js";
@@ -196,7 +196,7 @@ export class SetupReviewScreen extends LitElement {
           html`
             ${this.#row("review.venue_name", venue?.name, "summary-name")}
             ${this.#row("review.staff_language", t(`venue.staff_language.${staffLanguage}`), "summary-staffLanguage")}
-            ${this.#row("review.address", [venue?.addressLine1, venue?.addressLine2, venue?.postalCode, venue?.city, venue?.province].filter(Boolean).join(", ") || "—", "summary-address")}
+            ${this.#row("review.address", joinRegisteredAddress({ street: venue?.addressLine1 ?? "", line2: venue?.addressLine2 ?? "", postalCode: venue?.postalCode ?? "", city: venue?.city ?? "", province: venue?.province ?? "" }) || "—", "summary-address")}
             ${this.#row("review.invoice_locales", venue?.invoiceLocales?.map((locale) => (Object.hasOwn(RECEIPT_LANGUAGES, locale) ? t(RECEIPT_LANGUAGES[locale]!.selectionLabel) : locale)).join(", "), "summary-invoiceLocales")}
             ${this.#row("review.day_cutover", venue?.dayCutover, "summary-dayCutover")}
           `,

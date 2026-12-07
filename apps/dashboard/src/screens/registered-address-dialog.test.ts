@@ -23,7 +23,7 @@ type Panel = HTMLElementTagNameMap["dashboard-venue-details-panel"];
 
 const OLD = "Calle Fiscal 8, 28013 Madrid";
 /** The line the parts of NEW_PARTS join into; the postcode fills the province. */
-const NEW = "Carrer de Mallorca 1, 08010 Barcelona, Barcelona";
+const NEW = "Carrer de Mallorca 1, 08010 Barcelona";
 const NEW_PARTS = {
   registeredStreet: "Carrer de Mallorca 1",
   registeredPostalCode: "08010",
@@ -45,7 +45,7 @@ const PARTS: readonly Part[] = [
 ];
 
 /** The fixture venue's own address, joined as the registered address is. */
-const VENUE = "Calle Mayor 1, 28001 Madrid, Madrid";
+const VENUE = "Calle Mayor 1, 28001 Madrid";
 
 interface Venue {
   details?: Partial<VenueDetailValues>;
@@ -253,7 +253,7 @@ it("with the switch on, a venue address that changes while the window is open ma
   await host.updateComplete;
   await press(panel);
   expect(api.changeTaxpayerDomicile).toHaveBeenCalledWith({
-    taxpayerDomicile: "Calle Mayor 2, 28001 Madrid, Madrid",
+    taxpayerDomicile: "Calle Mayor 2, 28001 Madrid",
     expected: VENUE,
   });
 });
@@ -269,7 +269,9 @@ it("opens with the switch off when the saved line is another address, or none", 
 });
 
 it("turning the switch on hides the parts and sends the venue's address, joined with the province's own name", async () => {
-  const api = stubApi(OLD, { details: { addressLine2: "Piso 2", province: "madrid" } });
+  const api = stubApi(OLD, {
+    details: { addressLine2: "Piso 2", postalCode: "28901", city: "Getafe", province: "madrid" },
+  });
   const panel = await mount(api);
   await open(panel);
   await turn(panel, true);
@@ -277,7 +279,7 @@ it("turning the switch on hides the parts and sends the venue's address, joined 
   expect(save(panel).variant).toBe("primary");
   await press(panel);
   expect(api.changeTaxpayerDomicile).toHaveBeenCalledWith({
-    taxpayerDomicile: "Calle Mayor 1, Piso 2, 28001 Madrid, Madrid",
+    taxpayerDomicile: "Calle Mayor 1, Piso 2, 28901 Getafe, Madrid",
     expected: OLD,
   });
 });
@@ -949,7 +951,7 @@ it("offers a suggestion from the registered street and saves a hand-edited stree
   await userEvent.fill(input, "Calle Mayor 8");
   await userEvent.keyboard("{Enter}");
   expect(api.changeTaxpayerDomicile).toHaveBeenCalledExactlyOnceWith({
-    taxpayerDomicile: "Calle Mayor 8, 3º B, 28013 Madrid, Madrid",
+    taxpayerDomicile: "Calle Mayor 8, 3º B, 28013 Madrid",
     expected: OLD,
   });
 });
@@ -967,7 +969,7 @@ it("saves a manually entered street on the first click while suggestions are vis
   await userEvent.click(save(panel));
 
   expect(api.changeTaxpayerDomicile).toHaveBeenCalledExactlyOnceWith({
-    taxpayerDomicile: "Calle Mayor 8, 3º B, 28013 Madrid, Madrid",
+    taxpayerDomicile: "Calle Mayor 8, 3º B, 28013 Madrid",
     expected: OLD,
   });
 });
@@ -983,7 +985,7 @@ it("fills the parts from a chosen address, its second line into Line 2, and Save
   expect(save(panel).variant).toBe("primary");
   await press(panel);
   expect(api.changeTaxpayerDomicile).toHaveBeenCalledWith({
-    taxpayerDomicile: "Calle Mayor 1, 3º B, 28013 Madrid, Madrid",
+    taxpayerDomicile: "Calle Mayor 1, 3º B, 28013 Madrid",
     expected: OLD,
   });
 });

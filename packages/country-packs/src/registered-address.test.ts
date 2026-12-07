@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import * as countryPacks from "./index.js";
 import {
+  addressPlaceParts,
   canonicalRegisteredParts,
   getCountryPack,
   joinRegisteredAddress,
@@ -22,11 +23,40 @@ const madrid = {
   province: "Madrid",
 };
 
+describe("addressPlaceParts", () => {
+  it("gives postcode and city, then a province that does not name the city", () => {
+    expect(
+      addressPlaceParts({ postalCode: "08860", city: "Castelldefels", province: "Barcelona" }),
+    ).toEqual(["08860 Castelldefels", "Barcelona"]);
+  });
+
+  it("leaves out a province naming the city in any case, and blank parts, trimming the rest", () => {
+    expect(addressPlaceParts(madrid)).toEqual(["28013 Madrid"]);
+    expect(addressPlaceParts({ postalCode: " ", city: " Madrid ", province: " MADRID " })).toEqual([
+      "Madrid",
+    ]);
+    expect(addressPlaceParts({ postalCode: "", city: "", province: " Madrid " })).toEqual([
+      "Madrid",
+    ]);
+    expect(addressPlaceParts({ postalCode: "", city: "", province: "" })).toEqual([]);
+  });
+});
+
 describe("joinRegisteredAddress", () => {
   it("writes street, line 2, postcode city, province", () => {
-    expect(joinRegisteredAddress({ ...madrid, line2: "3º B" })).toBe(
-      "Calle Mayor 1, 3º B, 28013 Madrid, Madrid",
-    );
+    expect(
+      joinRegisteredAddress({
+        ...madrid,
+        line2: "3º B",
+        postalCode: "08860",
+        city: "Castelldefels",
+        province: "Barcelona",
+      }),
+    ).toBe("Calle Mayor 1, 3º B, 08860 Castelldefels, Barcelona");
+  });
+
+  it("leaves out a province that names the city", () => {
+    expect(joinRegisteredAddress(madrid)).toBe("Calle Mayor 1, 28013 Madrid");
   });
 
   it("leaves out blank parts and trims the rest", () => {
@@ -70,7 +100,7 @@ describe("registeredAddressParts", () => {
       city: "Barcelona",
       province: "Barcelona",
     });
-    expect(joinRegisteredAddress(parts)).toBe(line);
+    expect(joinRegisteredAddress(parts)).toBe("Carrer de Mallorca, 123, 08010 Barcelona");
   });
 
   it("reads a province that names the city", () => {
@@ -86,7 +116,8 @@ describe("registeredAddressParts", () => {
   it("trims leading and trailing spaces, joining back trimmed", () => {
     const parts = registeredAddressParts("  Calle Mayor 1, 28013 Madrid, Madrid  ", spain);
     expect(parts).toEqual(madrid);
-    expect(joinRegisteredAddress(parts)).toBe("Calle Mayor 1, 28013 Madrid, Madrid");
+    expect(joinRegisteredAddress(parts)).toBe("Calle Mayor 1, 28013 Madrid");
+    expect(registeredAddressParts("Calle Mayor 1, 28013 Madrid", spain)).toEqual(madrid);
   });
 
   it("takes no province from a line that ends at the city, and fills it from the postcode", () => {
@@ -266,8 +297,8 @@ describe("joinRegisteredAddress with a pack", () => {
   );
 
   it("joins as without a pack when the pack is left out", () => {
-    expect(joinRegisteredAddress({ ...madrid, province: "madrid" })).toBe(
-      "Calle Mayor 1, 28013 Madrid, madrid",
+    expect(joinRegisteredAddress({ ...madrid, province: "barcelona" })).toBe(
+      "Calle Mayor 1, 28013 Madrid, barcelona",
     );
   });
 });

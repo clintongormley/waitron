@@ -22,6 +22,7 @@ import "@waitron/ui/src/components/wt-address-lookup.js";
 import "@waitron/ui/src/components/wt-help-tooltip.js";
 import "./business-day-start-editor.js";
 import {
+  addressPlaceParts,
   areaOfChosenAddress,
   cloudAddressProvider,
   findAdministrativeArea,
@@ -669,15 +670,18 @@ export class VenueDetailsPanel extends LitElement {
   }
   #address(details: VenueDetailValues): TemplateResult[] {
     const { addressLine1, addressLine2, postalCode, city, province } = details;
-    const place = [postalCode, city].filter(Boolean).join(" ");
+    const place = addressPlaceParts({
+      postalCode: postalCode ?? "",
+      city: city ?? "",
+      province: province ?? "",
+    });
     const lines: TemplateResult[] = [];
     if (addressLine1)
       lines.push(
         html`<div class="address-line" data-test="saved-addressLine1">${addressLine1}</div>`,
       );
     if (addressLine2) lines.push(html`<div class="address-line">${addressLine2}</div>`);
-    if (place) lines.push(html`<div class="address-line">${place}</div>`);
-    if (province) lines.push(html`<div class="address-line">${province}</div>`);
+    for (const line of place) lines.push(html`<div class="address-line">${line}</div>`);
     return lines.length ? lines : [html`<div>${t("venue_details.unset")}</div>`];
   }
   #timeZoneChoice(value: string) {
