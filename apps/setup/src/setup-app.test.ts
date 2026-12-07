@@ -3738,8 +3738,8 @@ describe("restore, configuration and fiscal-test outcomes", () => {
   });
 
   it.each([
-    ["en-GB", "This passphrase does not open the export. Check it and try again."],
-    ["es-ES", "Esta frase de contraseña no abre la exportación. Revísala e inténtalo de nuevo."],
+    ["en-GB", "This passphrase does not open the export."],
+    ["es-ES", "Esta frase de contraseña no abre la exportación."],
   ])("forwards a configuration passphrase refusal to its field (%s)", async (locale, message) => {
     const before = currentLocale();
     try {
@@ -4021,16 +4021,10 @@ describe("restore, configuration and fiscal-test outcomes", () => {
   };
 
   it.each([
-    [
-      "en-GB",
-      "This export assigns tables to a counter. On the original box, set each zone with tables to Table service, then export the configuration again.",
-    ],
-    [
-      "es-ES",
-      "Esta exportación asigna mesas a un mostrador. En el servidor de origen, elige Servicio de mesa para cada zona con mesas y vuelve a exportar la configuración.",
-    ],
+    ["en-GB", "This export assigns tables to a counter."],
+    ["es-ES", "Esta exportación asigna mesas a un mostrador."],
   ] as const)(
-    "shows how to fix tables assigned to a counter in an export (%s)",
+    "explains why an export assigning tables to a counter was refused (%s)",
     async (locale, sentence) => {
       try {
         expect(
@@ -4102,14 +4096,8 @@ describe("restore, configuration and fiscal-test outcomes", () => {
   });
 
   it.each([
-    [
-      "en-GB",
-      "This configuration export is from an older format. Export it again from a current box.",
-    ],
-    [
-      "es-ES",
-      "Esta exportación de configuración usa un formato anterior. Vuelve a exportarla desde un servidor actualizado.",
-    ],
+    ["en-GB", "This configuration export is from an older format."],
+    ["es-ES", "Esta exportación de configuración usa un formato anterior."],
   ] as const)("explains the retired configuration format (%s)", async (locale, sentence) => {
     try {
       const el = await mountSetupApp(
@@ -4191,22 +4179,22 @@ describe("restore, configuration and fiscal-test outcomes", () => {
     [
       "en-GB",
       "category.name_taken",
-      "The export has two categories named “Bebidas” in the same place. Rename one in the restaurant you exported from, export again, then load the new export.",
+      "The export has two categories named “Bebidas” in the same place.",
     ],
     [
       "en-GB",
       "product.name_taken",
-      "The export has two active products or variants named “Bebidas”. Rename one in the restaurant you exported from, export again, then load the new export.",
+      "The export has two active products or variants named “Bebidas”.",
     ],
     [
       "es-ES",
       "category.name_taken",
-      "La exportación tiene dos categorías llamadas «Bebidas» en el mismo lugar. Cambia el nombre de una en el restaurante de origen, vuelve a exportar y carga la nueva exportación.",
+      "La exportación tiene dos categorías llamadas «Bebidas» en el mismo lugar.",
     ],
     [
       "es-ES",
       "product.name_taken",
-      "La exportación tiene dos productos o variantes activos llamados «Bebidas». Cambia el nombre de uno en el restaurante de origen, vuelve a exportar y carga la nueva exportación.",
+      "La exportación tiene dos productos o variantes activos llamados «Bebidas».",
     ],
   ] as const)(
     "names the duplicate when setup refuses a configuration export for it (%s, %s)",
