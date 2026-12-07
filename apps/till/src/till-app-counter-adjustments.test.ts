@@ -2725,6 +2725,44 @@ describe("till-app: comping a stored counter order", () => {
       }
     });
 
+    it("opens level with the dish's basket row again after an earlier sheet on it moved up for Why?", async () => {
+      await page.viewport(1280, 600);
+      try {
+        const reasons = ["Entry error", "Sold out", "Guest changed", "Not served", "Other"].map(
+          (name, i) => ({ ...mistake, id: `reason-${i}`, name }),
+        );
+        const { el, sheet, step } = await opened({
+          listAdjustmentReasons: vi.fn().mockResolvedValue(reasons),
+        });
+        const top = (panel: WtStepSheet) =>
+          panel.shadowRoot!.querySelector(".sheet")!.getBoundingClientRect().top;
+        await frames();
+        const first = top(step);
+        expect(first).toBeCloseTo(croquetasRow(el).getBoundingClientRect().top, 0);
+        await userEvent.click(
+          sheet.shadowRoot!.querySelector<HTMLElement>('[data-answer="cancel.started_charge"]')!,
+        );
+        await expect.poll(() => sheet.shadowRoot!.querySelectorAll("[data-reason]").length).toBe(5);
+        await frames();
+        expect(top(step)).toBeLessThan(first);
+        await userEvent.click(step.shadowRoot!.querySelector<HTMLElement>("[part='back']")!);
+        await frames();
+        await userEvent.keyboard("{Escape}");
+        await flush(el);
+        expect(cancelSheet(el)).toBeNull();
+
+        await press(el, inBasket(el, '[data-cancel-line="0"]')!);
+        const again = cancelSheet(el)!;
+        await again.updateComplete;
+        const reopened = again.shadowRoot!.querySelector<WtStepSheet>("wt-step-sheet")!;
+        await reopened.updateComplete;
+        await frames();
+        expect(top(reopened)).toBeCloseTo(first, 0);
+      } finally {
+        await page.viewport(1280, 900);
+      }
+    });
+
     it("rises from the bottom across a phone", async () => {
       await page.viewport(390, 800);
       try {

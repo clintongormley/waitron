@@ -245,6 +245,11 @@ export function rememberMenuPanel(
   lastPlaced.set(control, { owner, place, open });
 }
 
+/** Drops where `owner` last placed its panel against `control`, once that panel has closed. */
+export function forgetMenuPanel(control: Element, owner: Element): void {
+  if (lastPlaced.get(control)?.owner === owner) lastPlaced.delete(control);
+}
+
 /** Where another panel than `owner`'s was last placed against `control`; with `open`, only while
  * that panel is still open. */
 export function menuPanelBeside(

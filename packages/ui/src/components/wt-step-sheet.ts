@@ -8,6 +8,7 @@ import "./wt-dialog.js";
 import type { WtDialog } from "./wt-dialog.js";
 import {
   drawnBox,
+  forgetMenuPanel,
   type MenuPanelPlace,
   menuPanelBeside,
   menuPanelWide,
@@ -248,6 +249,8 @@ export class WtStepSheet extends LitElement {
   #carried?: MenuPanelPlace;
   // The anchor's menu, open as this step opened, which shows until the step is seen.
   #menu: HTMLElement | null = null;
+  // The control this step last remembered its own place against; a menu's is its host's.
+  #rememberedOn: Element | null = null;
   // Rows added after opening can outgrow the panel's side. Placing it from this callback would
   // resize the observed sheet inside it, which the browser reports as a loop. The rows, and the
   // box that holds them, are watched as well as the sheet: a sheet already as tall as its room
@@ -280,6 +283,13 @@ export class WtStepSheet extends LitElement {
     this.#rowsWatch.disconnect();
     this.#stopWatching();
     window.removeEventListener("resize", this.#place);
+    this.#forgetPlace();
+  }
+
+  /** A later step on the same control is placed afresh, not where this closed one ended. */
+  #forgetPlace(): void {
+    if (this.#rememberedOn) forgetMenuPanel(this.#rememberedOn, this);
+    this.#rememberedOn = null;
   }
 
   protected override async getUpdateComplete(): Promise<boolean> {
@@ -443,8 +453,10 @@ export class WtStepSheet extends LitElement {
       this.#floorTop(),
       this.clear ? drawnBox(this.clear) : undefined,
     );
-    if (this.#panelPlace)
-      rememberMenuPanel(anchor!, actions?.host ?? this, this.#panelPlace, () => this.#isShown());
+    if (!this.#panelPlace) return;
+    if (this.#rememberedOn !== anchor) this.#forgetPlace();
+    rememberMenuPanel(anchor!, actions?.host ?? this, this.#panelPlace, () => this.#isShown());
+    this.#rememberedOn = anchor;
   };
 
   #floorTop(): number | undefined {
@@ -493,6 +505,7 @@ export class WtStepSheet extends LitElement {
     this.#menu = null;
     window.removeEventListener("resize", this.#place);
     this.#stopWatching();
+    this.#forgetPlace();
     const focusInside = this.#holdsFocus();
     if (this.layer?.matches(":popover-open")) this.layer.hidePopover();
     if (focusInside && this.#opener?.isConnected) this.#opener.focus();

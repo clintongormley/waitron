@@ -304,6 +304,37 @@ describe("a table's sent dish cancels in a step sheet", () => {
     },
   );
 
+  it("opens Cancel where it first opened again after an earlier sheet on the dish moved up for Why?", async () => {
+    await page.viewport(1280, 600);
+    const reasons = ["Entry error", "Sold out", "Guest changed", "Not served", "Other"].map(
+      (name, i) => ({ ...cancelReason, id: `reason-${i}`, name }),
+    );
+    const el = await tableWithSentWine({
+      listAdjustmentReasons: vi.fn().mockResolvedValue(reasons),
+    });
+    const top = async () => {
+      await new Promise((resolve) => requestAnimationFrame(resolve));
+      await new Promise((resolve) => requestAnimationFrame(resolve));
+      return stepSheet(el).shadowRoot!.querySelector(".sheet")!.getBoundingClientRect().top;
+    };
+    await openCancelSheet(el);
+    const first = await top();
+    await tapInSheet(el, '[data-answer="cancel.started_charge"]');
+    await expect
+      .poll(() => cancelSheet(el)!.shadowRoot!.querySelectorAll("[data-reason]").length)
+      .toBe(5);
+    expect(await top()).toBeLessThan(first);
+    await userEvent.click(stepSheet(el).shadowRoot!.querySelector<HTMLElement>("[part='back']")!);
+    await flush(el);
+    await top();
+    await userEvent.keyboard("{Escape}");
+    await flush(el);
+    expect(cancelSheet(el)).toBeNull();
+
+    await openCancelSheet(el);
+    expect(await top()).toBeCloseTo(first, 0);
+  });
+
   it("gives the dish's ⋮ sheet the order's Pay and Send to stay above", async () => {
     await page.viewport(1280, 800);
     const el = await tableWithSentWine();
