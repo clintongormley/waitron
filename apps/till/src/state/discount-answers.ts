@@ -1,0 +1,340 @@
+import {
+  capitaliseFirst,
+  compareDecimal,
+  decimal,
+  formatMoney,
+  formatPercent,
+  multiplyDecimal,
+  subtractDecimal,
+} from "@waitron/shared";
+import { parseDecimalInput } from "@waitron/ui";
+import { currentLocale, fill, t } from "../i18n/t.js";
+import { codeMessage } from "../i18n/codes.js";
+import { replacesSentence } from "./discount-check-words.js";
+import type { StringKey } from "../i18n/strings.js";
+import type { AdjustmentChoice, AdjustTarget } from "../widgets/adjustment-dialog.js";
+import type {
+  AdjustmentAction,
+  AdjustmentApproval,
+  AdjustmentPreview,
+  AdjustmentReason,
+} from "../api/payments-api.js";
+
+export type DiscountKind = "free" | "percent" | "amount";
+
+/** What staff have chosen on the Discount sheet. */
+export interface DiscountState {
+  /** What the sheet was opened on: a dish, a row, an extra, a set menu, or the bill. */
+  target: AdjustTarget;
+  reason: AdjustmentReason;
+  kind: DiscountKind;
+  /** A priced extra of the dish chosen in its place; null for the dish and its extras. */
+  extraId: string | null;
+  /** How many of the dish; null leaves it at its start count, else all of it. */
+  count: string | null;
+  value: string;
+  note: string;
+}
+
+/** Where a refusal is shown: the reasons, few words, How much, or the reasons step's How many;
+ * null keeps the step staff were at. */
+export type RefusalStep = "reasons" | "few_words" | "how_much" | "how_many" | null;
+
+const TYPED_AMOUNT = /^\d{1,9}(\.\d{1,2})?$/;
+const QUICK_PERCENTS = [10, 20, 50];
+
+const money = (amount: string) => formatMoney(amount, currentLocale());
+const isBill = (target: AdjustTarget) => target.lineId === null;
+
+/** The kinds `reason` allows on `target`, Free before % before €. On the bill Free is sent as a
+ * 100% percentage, so it needs a reason allowing both. */
+export function reasonKinds(reason: AdjustmentReason, target: AdjustTarget): DiscountKind[] {
+  const allows = (...actions: AdjustmentAction[]) =>
+    actions.every((action) => reason.actions.includes(action));
+  return [
+    ...((isBill(target) ? allows("comp", "discount_percent") : allows("comp"))
+      ? (["free"] as const)
+      : []),
+    ...(allows("discount_percent") ? (["percent"] as const) : []),
+    ...(allows("discount_amount") ? (["amount"] as const) : []),
+  ];
+}
+
+/** The bill's kinds that some reason allows. */
+export function discountKinds(reasons: readonly AdjustmentReason[]): DiscountKind[] {
+  const allows = (...actions: AdjustmentAction[]) =>
+    reasons.some((reason) => actions.every((action) => reason.actions.includes(action)));
+  return [
+    ...(allows("comp", "discount_percent") ? (["free"] as const) : []),
+    ...(allows("discount_percent") ? (["percent"] as const) : []),
+    ...(allows("discount_amount") ? (["amount"] as const) : []),
+  ];
+}
+
+/** The reasons offered on `target`: on a dish any reason that is not only a cancel, on the bill
+ * any reason allowing one of its kinds. */
+export function offeredReasons(
+  reasons: readonly AdjustmentReason[],
+  target: AdjustTarget,
+): AdjustmentReason[] {
+  return reasons.filter((reason) =>
+    isBill(target)
+      ? reasonKinds(reason, target).length > 0
+      : reason.actions.some((action) => action !== "cancel"),
+  );
+}
+
+/** What the discount acts on: the chosen extra, or the target. */
+function covers(state: DiscountState): AdjustTarget {
+  const { target, extraId } = state;
+  if (extraId === null || isBill(target)) return target;
+  return target.extras?.find((extra) => extra.lineId === extraId) ?? target;
+}
+
+function partial(state: DiscountState): boolean {
+  return covers(state).unitTotal != null;
+}
+
+function count(state: DiscountState): string {
+  return state.count ?? state.target.startCount ?? state.target.quantity ?? "1";
+}
+
+function action(state: DiscountState): Exclude<AdjustmentAction, "cancel"> {
+  if (state.kind === "amount") return "discount_amount";
+  if (state.kind === "percent" || isBill(state.target)) return "discount_percent";
+  return "comp";
+}
+
+/** The most a discount can take: the chosen count of the dish, or all it covers. */
+export function coveredAmount(state: DiscountState): string {
+  const target = covers(state);
+  if (!isBill(state.target) && partial(state))
+    return compareDecimal(decimal(count(state)), decimal(target.quantity!)) === 0
+      ? target.total
+      : multiplyDecimal(decimal(target.unitTotal!), decimal(count(state)));
+  return target.total;
+}
+
+function typedNumber(value: string): string {
+  const number = parseDecimalInput(value) ?? value.trim();
+  return TYPED_AMOUNT.test(number) ? number.replace(/^0+(?=\d)/, "") : number;
+}
+
+/** The count's own check; null when it can be sent or none is asked. */
+export function countError(state: DiscountState): string | null {
+  if (isBill(state.target) || !partial(state)) return null;
+  const chosen = count(state);
+  return !/^[1-9]\d*$/.test(chosen) ||
+    compareDecimal(decimal(chosen), decimal(state.target.quantity!)) > 0
+    ? codeMessage("adjustment.quantity_invalid")
+    : null;
+}
+
+/** The typed value's own check; null when it can be sent or Free asks none. */
+export function valueError(state: DiscountState): string | null {
+  if (state.kind === "free") return null;
+  const number = typedNumber(state.value);
+  // Everything off is Free by another name, which only a reason offering Free allows. A
+  // percentage that rounds to everything is left to the server's refusal of the same code.
+  const withoutFree = !state.reason.actions.includes("comp");
+  if (state.kind === "percent") {
+    const percent = Number(number);
+    if (!TYPED_AMOUNT.test(number) || percent <= 0 || percent > 100)
+      return t("adjust.percent_invalid");
+    return percent === 100 && withoutFree ? codeMessage("adjustment.free_not_allowed") : null;
+  }
+  if (!TYPED_AMOUNT.test(number) || Number(number) <= 0) return t("adjust.amount_invalid");
+  if (countError(state) !== null) return null;
+  const versus = compareDecimal(decimal(number), decimal(coveredAmount(state)));
+  if (versus > 0)
+    return t("adjust.amount_too_large").replace("{total}", () => money(coveredAmount(state)));
+  return versus === 0 && withoutFree ? codeMessage("adjustment.free_not_allowed") : null;
+}
+
+/** The choice the sheet asks the box about and then applies. */
+export function discountChoice(state: DiscountState): AdjustmentChoice {
+  const note = state.note.trim();
+  const choice: AdjustmentChoice = {
+    action: action(state),
+    reasonId: state.reason.id,
+    note: note === "" ? null : note,
+  };
+  if (!isBill(state.target)) {
+    if (state.extraId !== null) choice.lineId = state.extraId;
+    if (
+      partial(state) &&
+      compareDecimal(decimal(count(state)), decimal(state.target.quantity!)) < 0
+    )
+      choice.quantity = count(state);
+  }
+  const lineIds = covers(state).lineIds;
+  if (lineIds !== undefined) choice.lineIds = [...lineIds];
+  const typed = typedNumber(state.value);
+  if (choice.action === "discount_percent")
+    choice.percentBp = state.kind === "free" ? 10000 : Math.round(Number(typed) * 100);
+  if (choice.action === "discount_amount") choice.amount = typed;
+  return choice;
+}
+
+/** What the bill loses, or, when its set menus make its change differ, what it goes to. */
+function billChange({ reduction, billTotal: { before, after } }: AdjustmentPreview): string {
+  const change = subtractDecimal(decimal(before), decimal(after));
+  if (compareDecimal(change, decimal(reduction)) === 0)
+    return t("adjust.takes_off").replace("{amount}", () => money(reduction));
+  if (compareDecimal(change, decimal("0")) === 0)
+    return t("adjust.bill_stays").replace("{total}", () => money(before));
+  return t("adjust.bill_goes")
+    .replace("{before}", () => money(before))
+    .replace("{after}", () => money(after));
+}
+
+/** The box's facts about a previewed choice: what the bill loses or goes to, the set menu's
+ * discount it replaces, and the nearest amount the prices allow when it is not the one asked. */
+export function previewFacts(
+  choice: AdjustmentChoice,
+  preview: AdjustmentPreview,
+): { billChange: string; replaces: string | null; nearest: string | null } {
+  return {
+    billChange: billChange(preview),
+    replaces: preview.replaces === undefined ? null : replacesSentence(preview.replaces),
+    nearest:
+      choice.amount !== undefined &&
+      compareDecimal(decimal(choice.amount), decimal(preview.reduction)) !== 0
+        ? t("adjust.nearest")
+            .replace("{amount}", () => money(preview.reduction))
+            .replace("{asked}", () => money(choice.amount!))
+        : null,
+  };
+}
+
+/** Whose PIN the adjustment needs; a reason no longer listed gets the general sentence. */
+export function approvalText(
+  approval: AdjustmentApproval,
+  reason: AdjustmentReason | undefined,
+): string {
+  switch (approval.by) {
+    case "limit":
+      return approval.limit.kind === "bill" && approval.limit.amount !== null
+        ? t("adjust.approval_bill_limit").replace("{limit}", () => money(approval.limit.amount!))
+        : reason === undefined
+          ? t("adjust.approval_any")
+          : t("adjust.approval_reason").replace("{reason}", () => reason.name);
+    case "refund":
+      return t("adjust.approval_refund");
+  }
+}
+
+const KIND_WORDS: Record<DiscountKind, StringKey> = {
+  free: "discount.kind_free",
+  percent: "discount.kind_percent",
+  amount: "discount.kind_amount",
+};
+
+/** The line under a reason: the kinds it offers here, and its limits. The limits are where a PIN
+ * starts to be needed, not caps; a bill limit of 0 (Always) adds nothing. */
+export function reasonWords(reason: AdjustmentReason, target: AdjustTarget): string {
+  const locale = currentLocale();
+  const kinds = reasonKinds(reason, target);
+  const listed = new Intl.ListFormat(locale, { type: "disjunction" }).format(
+    kinds.map((kind) => t(KIND_WORDS[kind])),
+  );
+  const parts = [capitaliseFirst(listed, locale)];
+  if (kinds.includes("percent") && reason.maxPercentBp !== null && reason.maxPercentBp < 10000)
+    parts.push(
+      fill(t("discount.percent_up_to"), {
+        percent: formatPercent(reason.maxPercentBp / 100, locale),
+      }),
+    );
+  if (reason.maxAmount !== null && Number(reason.maxAmount) > 0)
+    parts.push(fill(t("discount.bill_limit"), { amount: money(reason.maxAmount) }));
+  return parts.join(" · ");
+}
+
+/** A reason that finishes on the tap: it allows only Free, needs no note, and the dish has no
+ * priced extras to choose between. Never the bill. */
+export function finishesOnTap(reason: AdjustmentReason, target: AdjustTarget): boolean {
+  if (isBill(target) || reason.noteRequired || (target.extras ?? []).length > 0) return false;
+  const kinds = reasonKinds(reason, target);
+  return kinds.length === 1 && kinds[0] === "free";
+}
+
+/** The quick percentages at or under the reason's limit; a typed value may still pass it. */
+export function quickPercents(reason: AdjustmentReason): number[] {
+  const limit = reason.maxPercentBp;
+  return QUICK_PERCENTS.filter((percent) => limit === null || percent * 100 <= limit);
+}
+
+/** The button's words, then what the box's preview says comes off once it is read. */
+export function buttonWords(state: DiscountState, preview: AdjustmentPreview | null): string {
+  const typed = typedNumber(state.value);
+  const off =
+    state.kind === "percent"
+      ? formatPercent(Number(typed) || 0, currentLocale(), 3)
+      : money(TYPED_AMOUNT.test(typed) ? typed : "0");
+  const dish = covers(state).name;
+  const n = count(state);
+  const words = isBill(state.target)
+    ? state.kind === "free"
+      ? t("discount.make_bill_free")
+      : fill(t("discount.take_off_bill"), { off })
+    : state.kind === "free"
+      ? partial(state)
+        ? fill(t("discount.make_free"), { n, dish })
+        : fill(t("discount.make_one_free"), { dish })
+      : partial(state)
+        ? fill(t("discount.take_off"), { off, n, dish })
+        : fill(t("discount.take_off_one"), { off, dish });
+  return preview === null ? words : `${words} · −${money(preview.reduction)}`;
+}
+
+/**
+ * Whether a one-tap choice applies on the preview's return: only when the preview adds no fact
+ * and the bill would still owe something. `received` is what the bill has already taken; unknown,
+ * it never applies at once.
+ */
+export function appliesAtOnce(
+  choice: AdjustmentChoice,
+  preview: AdjustmentPreview,
+  received: string | null | undefined,
+): boolean {
+  if (received === null || received === undefined || preview.replaces !== undefined) return false;
+  const reduction = decimal(preview.reduction);
+  if (choice.amount !== undefined && compareDecimal(decimal(choice.amount), reduction) !== 0)
+    return false;
+  const { before, after } = preview.billTotal;
+  if (compareDecimal(subtractDecimal(decimal(before), decimal(after)), reduction) !== 0)
+    return false;
+  return (
+    compareDecimal(decimal(after), decimal("0")) > 0 &&
+    compareDecimal(decimal(after), decimal(received)) > 0
+  );
+}
+
+/** The step a refusal is shown on, and its words. */
+export function refusalStep(
+  code: string,
+  context: { target: AdjustTarget; reason: AdjustmentReason | undefined; oneTap: boolean },
+): { step: RefusalStep; message: string } {
+  const valueStep = context.oneTap ? "reasons" : "how_much";
+  switch (code) {
+    case "adjustment.note_required":
+      return { step: "few_words", message: codeMessage(code) };
+    case "adjustment.action_not_allowed":
+    case "adjustment_reason.not_found":
+      return { step: "reasons", message: codeMessage(code) };
+    case "adjustment.exceeds_amount":
+    case "adjustment.no_reduction":
+    case "adjustment.free_not_allowed":
+      return { step: valueStep, message: codeMessage(code) };
+    case "adjustment.quantity_invalid":
+    case "adjustment.weighed_partial":
+      return {
+        step: context.target.unitTotal != null ? "how_many" : null,
+        message: codeMessage(code),
+      };
+    case "sale.total_exceeds_simplified_limit":
+      return { step: valueStep, message: t("adjust.over_simplified_limit") };
+    default:
+      return { step: null, message: codeMessage(code) };
+  }
+}
