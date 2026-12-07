@@ -10,7 +10,7 @@ import {
   openCustomDates,
 } from "../widgets/test-helpers.js";
 import { es } from "../i18n/strings.js";
-import { setLocale } from "../i18n/t.js";
+import { setLocale, t } from "../i18n/t.js";
 import type { DashboardApi } from "../api/client.js";
 import type {
   OrderDeliveryAttempt,
@@ -1512,4 +1512,41 @@ describe("dashboard Orders", () => {
       expect(dialog(el).open).toBe(false);
     });
   });
+});
+
+it("names an uninvoiced row's actions by its label, or by its id and time when it has no label", async () => {
+  setLocale("en-GB");
+  const labelled: OrderRowDto = {
+    ...ROW,
+    id: "11111111-1111-4111-8111-111111111111",
+    orderNumber: null,
+    label: "Lunch takeaway",
+    invoiceNumber: null,
+    invoiceType: null,
+  };
+  const bare: OrderRowDto = {
+    ...labelled,
+    id: "22222222-2222-4222-8222-222222222222",
+    label: null,
+  };
+  const { el } = await mountWidget<OrdersScreen>("dashboard-orders-screen", {
+    api: stubApi({
+      listOrdersPage: vi.fn().mockResolvedValue({ ...PAGE, rows: [labelled, bare] }),
+    }),
+  });
+  await vi.waitFor(() =>
+    expect(el.shadowRoot!.querySelector("wt-data-table")?.rows).toHaveLength(2),
+  );
+  const table = el.shadowRoot!.querySelector("wt-data-table")!;
+  await table.updateComplete;
+  const actions = [...table.shadowRoot!.querySelectorAll("wt-row-actions")].map((menu) =>
+    menu.getAttribute("label"),
+  );
+  expect(actions).toEqual([
+    `${t("orders.col.actions")}: Lunch takeaway`,
+    `${t("orders.col.actions")}: ${bare.id}`,
+  ]);
+  const open = (table as unknown as { rowClickLabel: (row: OrderRowDto) => string }).rowClickLabel;
+  expect(open(labelled)).toBe(`${t("orders.view")}: Lunch takeaway`);
+  expect(open(bare)).toMatch(new RegExp(`^${t("orders.view")}: .*\\d{2}:\\d{2}`));
 });
