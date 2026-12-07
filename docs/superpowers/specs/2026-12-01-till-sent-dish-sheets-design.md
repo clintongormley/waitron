@@ -196,8 +196,8 @@ non-goal: new dishes stay out of scope except for their discount.
 still opens `till-adjustment-dialog` for now. The button's amount is the box's preview of the
 choice, never the till's own sum. A reason that allows only Free finishes on the tap unless the
 preview adds a fact or the bill would reach zero or be fully paid: then the sheet stops with the
-bill's before and after and the button (the owner's question 7, built as the watcher's default while
-the owner decides). Differences from phones 3 and 4: How many starts at the row's count, or the
+bill's before and after and the button, for a second tap (owner, 2026-12-07 09:08, question 7:
+"Second tap when it would close (Recommended)"). Differences from phones 3 and 4: How many starts at the row's count, or the
 chosen part's, not at 1; phone 3's "Anything" is a list of the kinds the reason allows; the word is
 Discount, not Comp; there is no "Manager" mark; "Dish and extras" is a row of tiles; a typed value
 has the till's keypad; the preview's facts show as a muted line above the button; and there is no
