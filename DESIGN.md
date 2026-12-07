@@ -292,6 +292,16 @@ its card, and 12 by 16 padding inside a card's rows.
   Stations, Pass and My schedule, and can make one of those three open first. At 40rem and below
   the till's choosers switch to a phone layout. The till keeps its page and dialogs clear of a
   device's on-screen keyboard.
+- **Till screens with their own top bar run edge to edge at every width:** the table order, Find
+  a bill, a reopened receipt, My hours, My schedule, Hours to approve, and a station or the pass
+  opened from the menu. None sits in a framed card; the top bar, rows, search band and action
+  panel reach the window's top and sides, and the words inside them keep the page's padding
+  (`--wt-screen-edge`, set by `apps/till/src/widgets/shell-edge.ts`; which screens:
+  `apps/till/src/drill-edge.ts`). On a phone the screen's own frame sets that distance instead. A
+  notice or mode strip stays above the bar, and the till-wide "Could not load menus" notice stays
+  24 px in. A screen with no top bar of its own (a kitchen device's own station or pass, the
+  Counter's after-sale receipt) keeps the page's padding all round. Owner decision: 7 Dec 2026,
+  "OK, land when green (Recommended)" for #5432 (desk `done/20261207-1049-o-5432-band.md`).
 - **Dialogs** come in three widths: compact (28rem) for a confirmation, standard (42rem) for an
   ordinary editor, and wide (64rem). Fields inside stop at 36rem. On a phone the side margins
   shrink smoothly rather than at a breakpoint.
