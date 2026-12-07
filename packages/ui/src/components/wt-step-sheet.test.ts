@@ -530,7 +530,6 @@ describe("continuing a menu sheet from its anchor", () => {
         other.style.cssText = "position: fixed; width: 44px; height: 44px; left: 100px; top: 300px";
         host.append(other);
         first.anchor = other;
-        first.reposition();
       });
       expect(bottom).toBeCloseTo(442, 0);
     });

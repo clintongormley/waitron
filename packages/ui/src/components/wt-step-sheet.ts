@@ -300,6 +300,7 @@ export class WtStepSheet extends LitElement {
   }
 
   override updated(changed: PropertyValues<this>): void {
+    if (changed.has("anchor")) this.#forgetPlace();
     for (const key of ["floor", "clear"] as const) {
       if (!changed.has(key) || !this.#isShown()) continue;
       const old = changed.get(key);
