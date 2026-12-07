@@ -1,16 +1,23 @@
 import {
+  correctionRestates,
   correctionTargetFor,
   customerOfVersion,
   latestVersionOf,
+  previewCorrectionAmounts,
   requireCustomerCorrectable,
   sameStoredCustomer,
   storedCounterparty,
+  type CorrectionSelection,
+  type RecordCorrectionInput,
   type StoredCustomer,
 } from "@waitron/core";
 import type { InvoiceCorrectionCustomer, Transaction } from "@waitron/db";
-import type { Counterparty } from "@waitron/fiscal";
-import { AppError, decimalToCents } from "@waitron/shared";
-import type { SaleId } from "@waitron/shared";
+import type { Counterparty, FiscalBackend } from "@waitron/fiscal";
+import { AppError } from "@waitron/shared";
+import type { NodeId, SaleId } from "@waitron/shared";
+import { correctionChangeOf } from "./correction-change.js";
+import { withBackOut } from "./correction-payments.js";
+import { AS_ADMITTED } from "./invoice-correction-legs.js";
 import { storedInvoiceRecipient, type InvoiceRecipient } from "./invoice-selection.js";
 import "./errors.js";
 
@@ -31,38 +38,65 @@ const counterpartyOf = (customer: InvoiceCorrectionCustomer): Counterparty =>
 const latestCustomerOf = async (tx: Transaction, saleId: string) =>
   customerOfVersion(tx, await latestVersionOf(tx, await correctionTargetFor(tx, saleId as SaleId)));
 
+/** What a correction hands core's `recordCorrection` as its change. */
+export type CorrectionChange = Pick<
+  RecordCorrectionInput,
+  "total" | "lines" | "partialVatBreakdown"
+>;
+
+/** The change a correction of `selection` off `saleId`, opened now, files once all its money is
+ * back: what Open previews. */
+export async function plannedCorrectionChange(
+  tx: Transaction,
+  backend: FiscalBackend,
+  nodeId: NodeId,
+  saleId: SaleId,
+  selection: CorrectionSelection,
+): Promise<CorrectionChange> {
+  return correctionChangeOf(
+    await previewCorrectionAmounts(
+      tx,
+      backend,
+      saleId,
+      nodeId,
+      await withBackOut(tx, saleId, selection, []),
+      AS_ADMITTED,
+    ),
+  );
+}
+
 /**
- * The refusals of a corrected `customer` riding on a give-back that files a correction of `cents`
- * off the full invoice `saleId`, checked before any money moves: those of core's
+ * The refusals of a corrected `customer` riding on a give-back whose correction files `change` off
+ * the full invoice `saleId`, checked before any money moves: those of core's
  * `requireCustomerCorrectable` (another customer is `sale.customer_different`), and
- * `give_back.customer_leaves_nothing` when the correction leaves the invoice at zero, so it would
- * file by differences, naming the customer as they were.
+ * `give_back.customer_not_correctable` when core would file `change` by differences
+ * (`correctionRestates`), which names the customer as they were.
  */
 export async function checkGiveBackCustomer(
   tx: Transaction,
   saleId: SaleId,
-  cents: number,
+  change: CorrectionChange,
   customer?: InvoiceRecipient,
 ): Promise<StoredCustomer> {
-  const { figures, latest } = await requireCustomerCorrectable(
+  const { latest } = await requireCustomerCorrectable(
     tx,
     await correctionTargetFor(tx, saleId),
     customer === undefined ? undefined : counterpartyOf(customer),
   );
-  if (decimalToCents(figures.total) <= cents)
-    throw new AppError("give_back.customer_leaves_nothing", { saleId });
+  if (!(await correctionRestates(tx, { correctsSaleId: saleId, ...change })))
+    throw new AppError("give_back.customer_not_correctable", { saleId });
   return latest;
 }
 
-/** The latest version's customer when a give-back's correction of `cents` off `saleId` may carry
- * a corrected one, else null. */
+/** The latest version's customer when a give-back whose correction files `change` off `saleId`
+ * may carry a corrected one, else null. */
 export async function customerFixOffer(
   tx: Transaction,
   saleId: SaleId,
-  cents: number,
+  change: () => Promise<CorrectionChange>,
 ): Promise<InvoiceRecipient | null> {
   try {
-    return storedInvoiceRecipient(await checkGiveBackCustomer(tx, saleId, cents));
+    return storedInvoiceRecipient(await checkGiveBackCustomer(tx, saleId, await change()));
   } catch (error) {
     if (error instanceof AppError) return null;
     throw error;
@@ -103,13 +137,19 @@ export async function sameGiveBackCustomer(
   return sameStoredCustomer(storedOf(given), named);
 }
 
-/** The stored corrected customer as core's `recordCorrection` takes it. */
-export function correctedCustomerInput(customer: InvoiceCorrectionCustomer): {
-  counterparty: Counterparty;
-  recipientAddress: string;
-} {
-  return {
-    counterparty: counterpartyOf(customer),
-    recipientAddress: customer.address,
-  };
+/**
+ * The stored corrected `customer` as core's `recordCorrection` takes it for `change` off
+ * `saleId`: none when core would file `change` by differences (`correctionRestates`), as when the
+ * money back is not what was planned, so the corrective files the money naming the latest
+ * version's customer rather than being refused for good.
+ */
+export async function filedCustomerInput(
+  tx: Transaction,
+  saleId: SaleId,
+  change: CorrectionChange,
+  customer: InvoiceCorrectionCustomer | null,
+): Promise<{ counterparty?: Counterparty; recipientAddress?: string }> {
+  if (customer === null || !(await correctionRestates(tx, { correctsSaleId: saleId, ...change })))
+    return {};
+  return { counterparty: counterpartyOf(customer), recipientAddress: customer.address };
 }

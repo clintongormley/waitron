@@ -27,6 +27,7 @@ import {
   type SaleId,
 } from "@waitron/shared";
 import { recordAttendanceFact } from "../attendance-capture.js";
+import { splitOf } from "../correction-change.js";
 import { AS_ADMITTED } from "../invoice-correction-legs.js";
 import { withCorrectionAuthorization } from "../invoice-correction-authorization.js";
 import { giveCorrectionCash, parseCorrectionCash } from "../invoice-correction-cash.js";
@@ -35,7 +36,6 @@ import {
   moneyOf,
   openInvoiceCorrection,
   previewInvoiceCorrection,
-  splitOf,
   type InvoiceCorrectionAsk,
   type InvoiceCorrectionView,
   type SplitLine,

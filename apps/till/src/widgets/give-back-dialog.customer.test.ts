@@ -206,7 +206,7 @@ describe("the Customer row of a give-back on a full invoice", () => {
     await fill(el, "taxId", OTHER_TAX_ID);
     done(el).click();
     await vi.waitFor(() =>
-      expect(field(el, "taxId").error).toBe("The tax number differs from the invoice's."),
+      expect(field(el, "taxId").error).toBe("This is a different customer from the invoice's."),
     );
     expect(sheet(el)).not.toBeNull();
     expect(text(row(el))).toBe("Customer: Acme SL");
@@ -217,14 +217,11 @@ describe("the Customer row of a give-back on a full invoice", () => {
   });
 
   it.each([
-    ["sale.customer_different", "The tax number differs from the invoice's."],
-    [
-      "give_back.customer_leaves_nothing",
-      "This refund takes everything left on the invoice, so its customer's details are not corrected with it.",
-    ],
+    ["sale.customer_different", "This is a different customer from the invoice's."],
+    ["give_back.customer_not_correctable", "This refund cannot correct the customer's details."],
     [
       "sale.customer_fix_after_difference",
-      "An earlier refund on this invoice keeps its customer's details, so they cannot be corrected now.",
+      "An earlier refund keeps this invoice's customer details.",
     ],
   ])("shows the box's refusal %s of a press with a corrected customer", async (code, words) => {
     const api = answering();

@@ -17,7 +17,12 @@ import {
 } from "@waitron/shared";
 import { refusePlainRefundOfAdvance } from "./advance-taken-off.js";
 import { invalid } from "./bill-allocation.js";
-import { checkGiveBackCustomer, customerFixOffer } from "./give-back-customer.js";
+import {
+  checkGiveBackCustomer,
+  customerFixOffer,
+  plannedCorrectionChange,
+} from "./give-back-customer.js";
+import { correctionSelection } from "./invoice-correction-legs.js";
 import { checkedInvoiceRecipient, type InvoiceRecipient } from "./invoice-selection.js";
 import {
   checkCorrectiveDelivery,
@@ -260,7 +265,15 @@ export async function planGiveBack(
   const correction = plan.parts.find((part) => part.kind === "correction");
   const fix =
     filesFullCorrective && correction !== undefined
-      ? await customerFixOffer(tx, saleId, cents(correction.amount))
+      ? await customerFixOffer(tx, saleId, () =>
+          plannedCorrectionChange(
+            tx,
+            deps.backend,
+            cfg.nodeId,
+            saleId,
+            correctionPartSelection(correction).selection,
+          ),
+        )
       : null;
   return {
     ...plan,
@@ -490,7 +503,18 @@ export async function planWithRights(
   }
   if (request.customer !== undefined) {
     if (!filesFullCorrective) throw invalid("customer");
-    await checkGiveBackCustomer(tx, saleId, rest, request.customer);
+    await checkGiveBackCustomer(
+      tx,
+      saleId,
+      await plannedCorrectionChange(
+        tx,
+        deps.backend,
+        cfg.nodeId,
+        saleId,
+        correctionPartSelection(correction!).selection,
+      ),
+      request.customer,
+    );
   }
   const rights = rightsFor({
     refund: refund > 0,
@@ -507,6 +531,20 @@ export async function planWithRights(
     rights,
     filesFullCorrective,
     paidOn: tenders[0]!.saleId,
+  };
+}
+
+/** The lines, allocation and selection a correction opened for the give-back's `part` takes. */
+export function correctionPartSelection(part: GiveBackPart) {
+  const lineIds = part.kind === "correction" && part.lineIds.length > 0 ? part.lineIds : null;
+  const allocation = part.kind === "correction" ? part.allocation : undefined;
+  return {
+    lineIds,
+    allocation,
+    selection: correctionSelection(
+      { lineIds, allocation: allocation ?? null },
+      decimalToCents(decimal(part.amount)),
+    ),
   };
 }
 

@@ -7,7 +7,7 @@ export { refuseOverSimplifiedLimit } from "./simplified-limit.js";
 export { settleSale } from "./settle-sale.js";
 export type { SettleSaleInput, SettleSaleTender } from "./settle-sale.js";
 export { recordVoid } from "./record-void.js";
-export { recordCorrection } from "./record-correction.js";
+export { correctionRestates, recordCorrection } from "./record-correction.js";
 export type { RecordCorrectionInput } from "./record-correction.js";
 export { recordReplacement } from "./record-replacement.js";
 export {

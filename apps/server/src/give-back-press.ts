@@ -11,31 +11,25 @@ import {
 import type { FiscalBackend, TrustedReading } from "@waitron/fiscal";
 import type { Authorization } from "@waitron/identity";
 import type { RefundRefusalReason } from "@waitron/payments";
-import {
-  AppError,
-  centsToDecimal,
-  decimal,
-  decimalToCents,
-  isUuid,
-  type SaleId,
-} from "@waitron/shared";
+import { AppError, centsToDecimal, decimal, isUuid, type SaleId } from "@waitron/shared";
 import type { SentCorrective } from "./corrective-delivery.js";
 import { invalid } from "./bill-allocation.js";
 import {
+  correctionPartSelection,
   parseDishAllocation,
   parseGiveBackRequest,
   pickedValue,
   type GiveBackPart,
   type GiveBackRequest,
 } from "./give-back-plan.js";
+import { splitOf } from "./correction-change.js";
 import { storedGiveBackCustomer } from "./give-back-customer.js";
 import { readFacts, reasonOf, type GiveBackDeps, type WaitReason } from "./give-back-read.js";
 import { perDatabase } from "./live-in-process.js";
-import { correctionSelection, readCorrectionLegs } from "./invoice-correction-legs.js";
+import { readCorrectionLegs } from "./invoice-correction-legs.js";
 import {
   openInvoiceCorrection,
   previewInvoiceCorrection,
-  splitOf,
   readFiledCorrective,
   readInvoiceCorrection,
   uuidOf,
@@ -357,8 +351,7 @@ export async function openCorrectionPart(
   part: GiveBackPart,
   actor: { personId: string; authorization: Authorization },
 ) {
-  const lineIds = part.kind === "correction" && part.lineIds.length > 0 ? part.lineIds : null;
-  const allocation = part.kind === "correction" ? part.allocation : undefined;
+  const { lineIds, allocation, selection } = correctionPartSelection(part);
   if (allocation !== undefined) {
     const { view } = await readFacts(tx, deps, cfg, reading, saleId, null, {
       includeDishDetails: true,
@@ -371,10 +364,6 @@ export async function openCorrectionPart(
       if (value === undefined || cents > value) throw new AppError("give_back.changed", { saleId });
     }
   }
-  const selection = correctionSelection(
-    { lineIds, allocation: allocation ?? null },
-    decimalToCents(decimal(part.amount)),
-  );
   const split = await previewInvoiceCorrection(tx, deps.backend, cfg, reading, saleId, selection);
   const customer = await storedGiveBackCustomer(tx, saleId, ask.request.customer);
   return openInvoiceCorrection(

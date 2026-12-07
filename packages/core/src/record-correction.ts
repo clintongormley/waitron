@@ -420,40 +420,11 @@ export async function recordCorrection(
     });
   }
 
-  // A correction of the invoice a replacement replaced is not a version of the replacement, which
-  // files the invoice's first figures: a correction of the replacement then files by differences.
-  const restating =
-    earlier.corrections.every(
-      (row) => row.restatesSaleId !== null && row.correctsSaleId === correctsSaleId,
-    ) &&
-    standsAt + totalCents > 0 &&
-    restatesWithinLines(
-      {
-        rows: await tx
-          .select()
-          .from(saleLines)
-          .where(eq(saleLines.saleId, correctsSaleId))
-          .orderBy(saleLines.lineNo),
-        vatBreakdown: original.vatBreakdown,
-      },
-      earlier.corrections.map((row) => ({
-        rows: earlier.lines.filter((line) => line.saleId === row.id),
-        vatBreakdown: row.vatBreakdown,
-      })),
-      // In line order, as stored rows are read back, since order decides which rows take rounding.
-      {
-        rows: saleLineRows("", input.lines, { corrective: true }).sort(
-          (a, b) => a.lineNo - b.lineNo,
-        ),
-        vatBreakdown,
-      },
-    );
-  const restatement = restating
-    ? ((await restatementFigures(tx, rectifiesSaleId, original, earlier.corrections, {
-        total: correction,
-        vatBreakdown,
-      })) ?? undefined)
-    : undefined;
+  const restatement = await restatementOf(
+    tx,
+    { target: correctsSaleId, invoice: original, earlier, standsAt, latest: rectifiesSaleId },
+    { totalCents, lines: input.lines, vatBreakdown },
+  );
 
   // Filed by differences, the corrective could not carry the corrected customer.
   if (corrected !== null && restatement === undefined) {
@@ -569,6 +540,100 @@ export async function recordCorrection(
   );
 
   return { saleId, fiscal };
+}
+
+/** What a correction is checked against to decide whether it restates the invoice `target`. */
+interface RestatementBasis {
+  target: SaleId;
+  invoice: { total: number; vatBreakdown: StoredSplit };
+  earlier: EarlierCorrections;
+  /** What the invoice stands at after `earlier`, in cents. */
+  standsAt: number;
+  /** The invoice's latest version. */
+  latest: SaleId;
+}
+
+/**
+ * The figures a correction of `change` restates the invoice to, or undefined when it files by
+ * differences: the one decision {@link recordCorrection} files by and {@link correctionRestates}
+ * answers.
+ */
+async function restatementOf(
+  tx: Transaction,
+  { target, invoice, earlier, standsAt, latest }: RestatementBasis,
+  change: {
+    totalCents: number;
+    lines: readonly RecordSaleLine[];
+    vatBreakdown: VatBreakdownLine[];
+  },
+): Promise<{ replaced: Figures; restated: Figures } | undefined> {
+  // A correction of the invoice a replacement replaced is not a version of the replacement, which
+  // files the invoice's first figures: a correction of the replacement then files by differences.
+  const restating =
+    earlier.corrections.every(
+      (row) => row.restatesSaleId !== null && row.correctsSaleId === target,
+    ) &&
+    standsAt + change.totalCents > 0 &&
+    restatesWithinLines(
+      {
+        rows: await tx
+          .select()
+          .from(saleLines)
+          .where(eq(saleLines.saleId, target))
+          .orderBy(saleLines.lineNo),
+        vatBreakdown: invoice.vatBreakdown,
+      },
+      earlier.corrections.map((row) => ({
+        rows: earlier.lines.filter((line) => line.saleId === row.id),
+        vatBreakdown: row.vatBreakdown,
+      })),
+      // In line order, as stored rows are read back, since order decides which rows take rounding.
+      {
+        rows: saleLineRows("", change.lines, { corrective: true }).sort(
+          (a, b) => a.lineNo - b.lineNo,
+        ),
+        vatBreakdown: change.vatBreakdown,
+      },
+    );
+  if (!restating) return undefined;
+  return (
+    (await restatementFigures(tx, latest, invoice, earlier.corrections, {
+      total: centsToDecimal(change.totalCents),
+      vatBreakdown: change.vatBreakdown,
+    })) ?? undefined
+  );
+}
+
+/**
+ * Whether {@link recordCorrection}, given `change` without `wholeInvoice`, would file a
+ * restatement of the invoice rather than a correction by differences, as the invoice and its
+ * corrections stand now. Refused as `recordCorrection` refuses a split that disagrees with the
+ * change, an unknown sale, or a history it cannot read.
+ */
+export async function correctionRestates(
+  tx: Transaction,
+  change: Pick<RecordCorrectionInput, "correctsSaleId" | "total" | "lines" | "partialVatBreakdown">,
+): Promise<boolean> {
+  const vatBreakdown =
+    change.partialVatBreakdown === undefined
+      ? deriveVatBreakdown(change.total, change.lines)
+      : checkPartialCorrectionBreakdown(
+          change.total,
+          change.lines,
+          change.partialVatBreakdown,
+          false,
+        );
+  const target = await correctionTargetFor(tx, change.correctsSaleId);
+  const [invoice] = await tx.select(versionFigureColumns).from(sales).where(eq(sales.id, target));
+  if (invoice === undefined) throw new AppError("sale.not_found", { saleId: target });
+  const earlier = await earlierCorrectionsOf(tx, target);
+  const standsAt = earlier.corrections.reduce((sum, row) => sum + row.total, invoice.total);
+  const restatement = await restatementOf(
+    tx,
+    { target, invoice, earlier, standsAt, latest: await latestVersionOf(tx, target) },
+    { totalCents: stringToCents(change.total), lines: change.lines, vatBreakdown },
+  );
+  return restatement !== undefined;
 }
 
 /** `given` at `address`, checked as a correction of `latest`'s details, as the corrective stores it. */

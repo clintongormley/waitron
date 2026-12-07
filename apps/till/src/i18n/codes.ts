@@ -539,16 +539,16 @@ const CODE_MESSAGES: Record<string, { en: string; es: string }> = {
     es: "Aún se está devolviendo dinero de esta factura.",
   },
   "sale.customer_different": {
-    en: "The tax number differs from the invoice's.",
-    es: "El NIF no coincide con el de la factura.",
+    en: "This is a different customer from the invoice's.",
+    es: "Es un cliente distinto del de la factura.",
   },
   "sale.customer_fix_after_difference": {
-    en: "An earlier refund on this invoice keeps its customer's details, so they cannot be corrected now.",
-    es: "Una devolución anterior de esta factura conserva los datos de su cliente, así que ahora no se pueden corregir.",
+    en: "An earlier refund keeps this invoice's customer details.",
+    es: "Una devolución anterior conserva los datos del cliente de esta factura.",
   },
-  "give_back.customer_leaves_nothing": {
-    en: "This refund takes everything left on the invoice, so its customer's details are not corrected with it.",
-    es: "Esta devolución se lleva todo lo que queda de la factura, así que con ella no se corrigen los datos de su cliente.",
+  "give_back.customer_not_correctable": {
+    en: "This refund cannot correct the customer's details.",
+    es: "Esta devolución no puede corregir los datos del cliente.",
   },
   "sale.customer_unchanged": {
     en: "These details match the invoice, so nothing was issued.",

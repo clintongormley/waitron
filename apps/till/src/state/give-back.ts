@@ -70,7 +70,7 @@ export const PROVES_NOTHING = new Set([
   "sale.correction_not_admitted",
   "sale.customer_different",
   "sale.customer_fix_after_difference",
-  "give_back.customer_leaves_nothing",
+  "give_back.customer_not_correctable",
   "fiscal.taxpayer_domicile_missing",
   "invoice_correction.already_open",
   "invoice_correction.refund_pending",

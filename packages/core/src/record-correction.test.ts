@@ -32,7 +32,7 @@ import {
 import type { Transaction } from "@waitron/db";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { hashPin, loginWithPin } from "@waitron/identity";
-import { recordCorrection } from "./record-correction.js";
+import { correctionRestates, recordCorrection } from "./record-correction.js";
 import { recordCustomerCorrection } from "./record-customer-correction.js";
 import type { RecordCorrectionInput } from "./record-correction.js";
 import { recordSale } from "./record-sale.js";
@@ -2133,6 +2133,63 @@ describe("recordCorrection — a full invoice's corrective, asked for with fullI
       expect(await countCorrectives(originalId)).toBe(1);
       expect(await seriesNext(fullRectSeriesId)).toBe(next);
       expect((await backend.recordsFor(nodeId)).length).toBe(filed);
+    });
+  });
+
+  describe("correctionRestates", () => {
+    const restates = (originalId: SaleId, overrides: Partial<RecordCorrectionInput>) =>
+      withTransaction(suite.db, (tx) =>
+        correctionRestates(tx, correctionInput(originalId, full(overrides))),
+      );
+    const restatedBy = async (saleId: SaleId) =>
+      (
+        await suite.db
+          .select({ restates: sales.restatesSaleId })
+          .from(sales)
+          .where(eq(sales.id, saleId))
+      )[0]!.restates !== null;
+
+    it("answers what recordCorrection then files: a restatement while the invoice stays above zero", async () => {
+      const backend = new FakeFiscalBackend(suite.db);
+      const { saleId: originalId } = await sellFull(backend);
+
+      expect(await restates(originalId, credit("2.48", "-3.00"))).toBe(true);
+      expect(await restates(originalId, {})).toBe(false);
+      const { saleId } = await correct(backend, originalId, full(credit("2.48", "-3.00")));
+      expect(await restatedBy(saleId)).toBe(true);
+    });
+
+    it("answers by differences after a correction by differences, as recordCorrection files it", async () => {
+      const backend = new FakeFiscalBackend(suite.db);
+      const { saleId: originalId } = await sellFull(backend);
+      await withTransaction(suite.db, (tx) =>
+        seedReceiptCorrectionByDifferences(
+          tx,
+          backend,
+          correctionInput(originalId, full(credit("0.83", "-1.00"))),
+        ),
+      );
+
+      expect(await restates(originalId, credit("2.48", "-3.00"))).toBe(false);
+      const { saleId } = await correct(backend, originalId, full(credit("2.48", "-3.00")));
+      expect(await restatedBy(saleId)).toBe(false);
+    });
+
+    it("refuses a split that disagrees with the change, and an unknown sale", async () => {
+      const backend = new FakeFiscalBackend(suite.db);
+      const { saleId: originalId } = await sellFull(backend);
+
+      await expect(
+        restates(originalId, {
+          ...credit("2.48", "-3.00"),
+          partialVatBreakdown: [
+            { rate: decimal("21.00"), base: decimal("-2.00"), tax: decimal("-0.52") },
+          ],
+        }),
+      ).rejects.toMatchObject({ code: "sale.correction_breakdown_invalid" });
+      await expect(
+        restates("00000000-0000-7000-8000-000000000000" as SaleId, credit("2.48", "-3.00")),
+      ).rejects.toMatchObject({ code: "sale.not_found" });
     });
   });
 

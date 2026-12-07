@@ -39,7 +39,6 @@ import {
   decimalToCents,
   hasCode,
   isUuid,
-  negateDecimal,
   seriesId as brandSeriesId,
   sumDecimals,
   type Decimal,
@@ -67,7 +66,8 @@ import {
   type CorrectiveDelivery,
   type SentCorrective,
 } from "./corrective-delivery.js";
-import { correctedCustomerInput } from "./give-back-customer.js";
+import { correctionChangeOf, splitOf } from "./correction-change.js";
+import { filedCustomerInput } from "./give-back-customer.js";
 import { optionalDocument } from "./optional-document.js";
 import { fingerprint } from "./parties.js";
 import { deviceMayPrintReceipts, enqueueOriginalReceipt } from "./receipt-print.js";
@@ -657,23 +657,18 @@ export async function fileCorrectionIn(
   const seriesId = brandSeriesId(
     await readLiveSeriesIdTx(tx, cfg.nodeId, fullInvoice ? "full_corrective" : "corrective"),
   );
+  const change = correctionChangeOf(preview);
   const { saleId: correctiveSaleId } = await recordCorrection(tx, deps.backend, {
     operationDescription: await filedOrCurrentOperationDescription(tx, deps.backend, cfg, saleId),
     origin: cfg.origin,
     nodeId: cfg.nodeId,
     seriesId,
     correctsSaleId: saleId,
-    total: preview.total,
-    lines: preview.lines,
-    partialVatBreakdown: splitOf(preview).map(({ rate, base, tax }) => ({
-      rate,
-      base: negateDecimal(base),
-      tax: negateDecimal(tax),
-    })),
+    ...change,
     authz,
     clock,
     ...(fullInvoice && { fullInvoice: true as const }),
-    ...(correction.customer !== null && correctedCustomerInput(correction.customer)),
+    ...(await filedCustomerInput(tx, saleId, change, correction.customer)),
   });
 
   const filed = await tx
@@ -879,34 +874,6 @@ async function fileNowFor(
 /** The money a sale's payments still hold, tips aside. */
 export function appliedRemainingOf(rows: readonly { appliedRemaining: string }[]): Decimal {
   return sumDecimals([ZERO, ...rows.map((row) => decimal(row.appliedRemaining))]);
-}
-
-/**
- * The change filing `preview` files, rate by rate, as money off: the dishes' split less each
- * deduction line it reverses whole (`CorrectionSelection.backOut`): the dishes' rates in their order,
- * then any rate only a reversed deduction holds.
- */
-export function splitOf(
-  preview: Pick<CorrectionPreview, "vatBreakdown" | "lines">,
-): { rate: Decimal; base: Decimal; tax: Decimal }[] {
-  const byRate = new Map<number, { rate: Decimal; base: number; tax: number }>();
-  const add = (rate: Decimal, base: number, tax: number) => {
-    const key = decimalToCents(rate);
-    const was = byRate.get(key) ?? { rate, base: 0, tax: 0 };
-    byRate.set(key, { rate: was.rate, base: was.base + base, tax: was.tax + tax });
-  };
-  for (const { rate, base, tax } of preview.vatBreakdown)
-    add(rate, decimalToCents(base), decimalToCents(tax));
-  for (const line of preview.lines) {
-    if (line.advanceRole !== "deduction") continue;
-    const base = decimalToCents(decimal(line.lineTotal));
-    add(decimal(line.vatRate), -base, base - decimalToCents(decimal(line.lineGross!)));
-  }
-  return [...byRate.values()].map(({ rate, base, tax }) => ({
-    rate,
-    base: centsToDecimal(base),
-    tax: centsToDecimal(tax),
-  }));
 }
 
 /**

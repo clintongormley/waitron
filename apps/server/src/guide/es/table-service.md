@@ -662,9 +662,10 @@ nunca devuelven el mismo dinero dos veces. Una factura rectificativa sale sola c
 ventana dice adónde va: para enviarla a otra impresora o a otra
 dirección de correo, elige **Cambiar** antes de devolver el dinero. En una factura completa, la
 línea **Cliente** de debajo muestra el nombre del cliente: elige **Cambiar** ahí para corregir su
-nombre o su dirección en la misma factura rectificativa. Una devolución de todo lo que queda en la
-factura no muestra la línea **Cliente**; para pasar la factura a otro cliente, ábrela en **Buscar
-cuenta** y elige **Cambiar cliente**. Si la compañía de la tarjeta responde más tarde (al
+nombre o su dirección en la misma factura rectificativa. Si no se devuelve todo ese dinero, la
+factura rectificativa puede conservar sus datos anteriores. Algunas devoluciones no muestran la línea
+**Cliente**, como una devolución de todo lo que queda en la factura; para pasar la factura a otro
+cliente, ábrela en **Buscar cuenta** y elige **Cambiar cliente**. Si la compañía de la tarjeta responde más tarde (al
 elegir **Comprobar de nuevo**, o por sí sola), o terminas la devolución desde **Buscar cuenta**, sale igualmente como quedó fijado al devolver el dinero. Si para entonces esa impresora o el correo ya no están disponibles, no se envía nada y el panel muestra la factura como no entregada: ábrela en **Buscar cuenta** para imprimirla o enviarla por correo. Entrega al cliente lo que se
 imprima. Un ticket rectificativo o una factura
 rectificativa que no se imprime solo se puede imprimir desde **Buscar cuenta**.

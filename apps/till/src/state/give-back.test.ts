@@ -228,7 +228,7 @@ it.each([
 it.each([
   "sale.customer_different",
   "sale.customer_fix_after_difference",
-  "give_back.customer_leaves_nothing",
+  "give_back.customer_not_correctable",
 ])("forgets a press whose corrected customer the server refused with %s", async (code) => {
   const api = fakeApi();
   api.giveBack.mockRejectedValueOnce({ code, status: 409 });

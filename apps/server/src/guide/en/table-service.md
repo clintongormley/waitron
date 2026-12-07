@@ -621,9 +621,10 @@ choose **Send again**. **Check again** and **Send again** never refund the same 
 corrective invoice goes out by itself when it is filed. The window says where it goes: to send it
 to another printer or email address, choose **Change** before you give the money back. On a full
 invoice, the **Customer** line under it shows the customer's name: choose **Change** there to
-correct their name or address in the same corrective invoice. A refund of everything left on the
-invoice has no **Customer** line; to move the invoice to another customer, open it in **Find a
-bill** and choose **Change customer**. If the card company answers only later (when you
+correct their name or address in the same corrective invoice. If not all of that money goes back,
+the corrective invoice may keep their old details. Some refunds have no **Customer**
+line, such as a refund of everything left on the invoice; to move the invoice to another customer,
+open it in **Find a bill** and choose **Change customer**. If the card company answers only later (when you
 choose **Check again**, or by itself), or you finish the refund from **Find a bill**, it still goes the way set when you gave the money back. If that printer or email is no longer available by then, nothing is sent and the dashboard shows the invoice as not delivered: open it in **Find a bill** to print it or send it by email. Give the customer what prints. A corrective receipt or invoice that does not print by itself can be printed
 from **Find a bill**.
 
