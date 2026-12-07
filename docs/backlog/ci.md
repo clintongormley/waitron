@@ -170,6 +170,16 @@ case passed 3 of 3 runs, and the rerun of the failed job passed. The job log is 
 `~/waitron-campaign-c/receipts/a1858-stream-supervisor-flake-20261204/`. A second CI sighting
 makes it a root-cause item.
 
+**The box's stop-mark cases have timed out in a `waitFor` twice on CI (2026-12-07), in two
+different cases of `apps/server/src/boot.stop-mark.test.ts`, both in `test-server (17)`, on branches
+that do not touch the box's start or stop code.** On PR #5423, run 47784442101 (head `a41f0883e4`):
+"holds the next start only after a complete shutdown download…" (`waitFor`'s default 1 second, line
+631). On PR #5517, run 47921389038 attempt 1, job `146987049504` (head `d829c9e1a0`): "records and
+emails a failed final backup while sales stay paused", `Timed out in waitFor!` at line 446; it passed
+25 of 25 locally and on the job's re-run. That job's log is kept in
+`~/waitron-campaign-n/receipts/stop-mark-flake-20261207/`. The cause is unknown; finding what those
+waits depend on that a busy CI runner delays is the next step.
+
 **Two row-opening cases from #5094 still need investigation.** The first failed on PR #5034, the
 second on PR #5204; neither PR changed the screens' product files.
 
