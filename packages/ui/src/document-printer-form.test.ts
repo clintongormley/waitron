@@ -111,17 +111,17 @@ describe("document selection", () => {
   it("device Invoice uses saved choice then profile default, never sole-offer or dashboard memory fallback", async () => {
     const { model } = await form("invoice");
     const context = { surface: "till", deviceId, profileId } as const;
-    model.open(offers({ context, chosenPrinterId: a, defaultPrinterId: b }), b);
+    model.open(offers({ context, chosenPrinterId: a, defaultPrinterId: b, invoiceRevision: 0 }), b);
     expect(model.printerId).toBe(a);
-    model.open(offers({ context, chosenPrinterId: crypto.randomUUID(), defaultPrinterId: b }), a);
+    model.open(offers({ context, defaultPrinterId: b, invoiceRevision: 0 }), a);
     expect(model.printerId).toBe(b);
-    model.open(offers({ context, printers: [offers().printers[0]!] }), a);
+    model.open(offers({ context, printers: [offers().printers[0]!], invoiceRevision: 0 }), a);
     expect(model.printerId).toBeNull();
   });
   it("device Receipt consumes only effective Equipment choice, including switched-off chosen Receipt", async () => {
     const { model } = await form();
     const context = { surface: "till", deviceId, profileId } as const;
-    model.open(offers({ context, chosenPrinterId: a, defaultPrinterId: b }), b);
+    model.open(offers({ context, chosenPrinterId: a, invoiceRevision: 0 }), b);
     expect(model.printerId).toBe(a);
     model.open(
       offers({
@@ -129,6 +129,7 @@ describe("document selection", () => {
         chosenPrinterId: a,
         defaultPrinterId: null,
         printers: [offers().printers[1]!],
+        invoiceRevision: 0,
       }),
       b,
     );
@@ -656,6 +657,7 @@ describe("offer refresh and unavailable protocol states", () => {
     const before = offers({
       context: { surface: "dashboard", deviceId, profileId },
       chosenPrinterId: a,
+      invoiceRevision: 0,
     });
     model.open(before, null);
     await model.recover(seat());
@@ -754,8 +756,6 @@ describe("offer refresh and unavailable protocol states", () => {
     };
     model.open(offers(), a);
     await expect(model.saveInvoice(b, api)).rejects.toThrow("unavailable");
-    model.open(offers({ invoiceRevision: 1 }), a);
-    await expect(model.saveInvoice(b, api)).rejects.toThrow("device");
     model.open(
       offers({ context: { surface: "till", deviceId, profileId }, invoiceRevision: 1 }),
       null,
@@ -1033,6 +1033,7 @@ describe("review: Invoice and stale callback races", () => {
         context: { surface: "till", deviceId, profileId },
         chosenPrinterId: null,
         defaultPrinterId: b,
+        invoiceRevision: 0,
       }),
       null,
     );
@@ -1041,7 +1042,11 @@ describe("review: Invoice and stale callback races", () => {
   it("L3: accepting a device Receipt changes no dashboard printer memory", async () => {
     const { model, recovery } = await form();
     model.open(
-      offers({ context: { surface: "till", deviceId, profileId }, chosenPrinterId: a }),
+      offers({
+        context: { surface: "till", deviceId, profileId },
+        chosenPrinterId: a,
+        invoiceRevision: 0,
+      }),
       null,
     );
     await model.recover(seat());

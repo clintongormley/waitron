@@ -371,23 +371,35 @@ it("a scroll lock on the page's body or root does not hide an anchor on screen",
 });
 
 // A box from 40 px down the window, `boxHeight` tall and scrolled 200 px, shows its 40 px field at
-// `fieldTop`, so the room above the field less the 8 px gap is `fieldTop` − 48 and below it is
-// `boxHeight` − `fieldTop` − 8. The pop-up beside it shows at most six 30 px rows, so three rows
-// need 90 px, or the whole list when it is shorter. Scrolling down puts the field at the box's top.
+// `fieldTop`, with `after` px of content below the field, so the room above the field less the 8 px
+// gap is `fieldTop` − 48 and below it is `boxHeight` − `fieldTop` − 8. The pop-up beside it shows at
+// most six 30 px rows, so three rows need 90 px, or the whole list when it is shorter. The box
+// scrolls the way that leaves the larger side: down, by up to `fieldTop` − 40 px but no further than
+// its content goes, or up, by up to the room below the field less its gap.
 it.each([
-  ["a list scrolled 30 px, with exactly three rows' room above the field", 200, 20, 30, 216, 138],
-  ["a list scrolled 30 px, with two rows' room above the field", 270, 20, 30, 160, 110],
-  ["a list 10 px short of three rows' room on both sides of the field", 288, 20, 0, 216, 128],
-  ["a two-row list without room for both rows on either side", 250, 2, 0, 140, 90],
-  ["a list with no rows and no room on either side", 200, 0, 0, 140, 90],
+  [
+    "a list scrolled 30 px, with exactly three rows' room above the field",
+    200,
+    20,
+    30,
+    216,
+    138,
+    400,
+  ],
+  ["a list scrolled 30 px, with two rows' room above the field", 270, 20, 30, 160, 110, 400],
+  // Only 30 px of content left to scroll down, against 50 px up to the field's foot.
+  ["the same, 80 px from the end of the box's content", 150, 20, 30, 160, 110, 80],
+  ["a list 10 px short of three rows' room on both sides of the field", 288, 20, 0, 216, 128, 400],
+  ["a two-row list without room for both rows on either side", 250, 2, 0, 140, 90, 400],
+  ["a list with no rows and no room on either side", 200, 0, 0, 140, 90, 400],
 ] as const)(
   "%s: the box scrolls from 200 to %i",
-  async (_, expected, rows, listScroll, boxHeight, fieldTop) => {
+  async (_, expected, rows, listScroll, boxHeight, fieldTop, after) => {
     const root = await mount(`<div>
       <div id="box" style="position:fixed; top:40px; left:0; width:200px; height:${boxHeight}px; overflow:auto">
         <div style="height:${200 + fieldTop - 40}px"></div>
         <button id="field" style="display:block; height:40px"></button>
-        <div style="height:400px"></div>
+        <div style="height:${after}px"></div>
       </div>
       <div id="popup" style="position:fixed; top:300px; left:220px; width:100px">
         <div id="list" style="max-height:180px; overflow:auto">${
