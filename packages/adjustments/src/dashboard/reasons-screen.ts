@@ -655,6 +655,7 @@ export class AdjustmentReasonsScreen extends LitElement {
   }
 
   #open(editor: Editor, opener?: HTMLElement): void {
+    if (this.deleting) this.#closeDelete();
     this.#reasonScope?.dispose();
     this.#reasonScope = undefined;
     this.#leave = undefined;

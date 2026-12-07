@@ -1,0 +1,47 @@
+import { render } from "lit";
+import { expect, it, vi } from "vitest";
+import { itemEditLink } from "./item-edit-link.js";
+
+it("runs Edit for a plain click and leaves new-tab gestures to the browser", () => {
+  const host = document.createElement("div");
+  const open = vi.fn();
+  render(
+    itemEditLink({ test: "edit", href: "/items/starter", disabled: false, content: "Edit", open }),
+    host,
+  );
+  const link = host.querySelector<HTMLAnchorElement>("a[href]")!;
+  expect(link.getAttribute("href")).toBe("/items/starter");
+  expect(link.dispatchEvent(new MouseEvent("click", { cancelable: true }))).toBe(false);
+  expect(open).toHaveBeenCalledExactlyOnceWith(link);
+  for (const [type, options] of [
+    ["click", { ctrlKey: true }],
+    ["click", { metaKey: true }],
+    ["auxclick", { button: 1 }],
+  ] as const) {
+    expect(link.dispatchEvent(new MouseEvent(type, { ...options, cancelable: true }))).toBe(true);
+  }
+  expect(open).toHaveBeenCalledTimes(1);
+});
+
+it("blocks Edit while busy, including middle-click on a busy swatch", () => {
+  const host = document.createElement("div");
+  const open = vi.fn();
+  render(
+    itemEditLink({
+      test: "edit",
+      href: "/items/starter",
+      disabled: true,
+      content: "Edit",
+      swatchLabel: "Edit colour",
+      open,
+    }),
+    host,
+  );
+  const link = host.querySelector<HTMLAnchorElement>("a[href]")!;
+  expect(link.getAttribute("aria-disabled")).toBe("true");
+  expect(link.dispatchEvent(new MouseEvent("click", { cancelable: true }))).toBe(false);
+  expect(link.dispatchEvent(new MouseEvent("auxclick", { button: 1, cancelable: true }))).toBe(
+    false,
+  );
+  expect(open).not.toHaveBeenCalled();
+});

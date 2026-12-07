@@ -42,7 +42,7 @@ or **Remove**. With **Change amount**, type the new amount off on the keypad. If
 choose **Ask for approval** and ask someone with **Approve discounts** to enter their PIN.
 
 In **Cancellations and discounts**, open a saved reason in a new tab to keep your place in the
-list. Right-click its row or **Edit** link and choose **Open link in new tab**.
+list. Right-click its name or **Edit** link and choose **Open link in new tab**.
 
 In **Cancellations and discounts** under **Venue setup**, choose **Always** under **When it needs approval**
 so anyone who cannot approve discounts needs an approver’s PIN each time they use that reason.

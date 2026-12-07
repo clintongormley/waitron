@@ -2787,8 +2787,8 @@ describe("dashboard-app", () => {
       await expect.poll(() => name()?.value).toBe("Complaint");
       find("cancel-editor")!.click();
       await expect.poll(() => root()?.querySelector("wt-modal")).toBeNull();
+      await expect.poll(() => guard.position.index).toBe(listEntry);
       expect(location.pathname).toBe("/adjustment-reasons");
-      expect(guard.position.index).toBe(listEntry);
     });
   });
 

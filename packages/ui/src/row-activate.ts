@@ -136,15 +136,30 @@ export function rowActivate(options: RowActivateOptions | RowLinkOptions): Templ
 
 /** A sticky cell covers the row's link and any controls scrolled under it. A pointer can use the
  * same address there while focus stays with the row's named link. */
-export function pinnedRowLink(href: string, open: (event: MouseEvent) => void): TemplateResult {
+export function pinnedRowLink(
+  href: string,
+  open: (opener: HTMLElement) => void,
+  { draggable, disabled = false }: { draggable?: boolean; disabled?: boolean } = {},
+): TemplateResult {
   return html`<a
     class="pinned-row-link"
     href=${href}
     tabindex="-1"
     aria-hidden="true"
+    aria-disabled=${disabled ? "true" : nothing}
+    draggable=${draggable ?? nothing}
     data-own-click
     @mousedown=${(event: MouseEvent) => event.preventDefault()}
-    @click=${(event: MouseEvent) => followRowLink(event, () => open(event))}
+    @auxclick=${disabled ? (event: MouseEvent) => event.preventDefault() : nothing}
+    @click=${(event: MouseEvent) => {
+      if (disabled) event.preventDefault();
+      else
+        followRowLink(event, () => {
+          const opener = rowOpener(event);
+          opener.focus({ preventScroll: true });
+          open(opener);
+        });
+    }}
   ></a>`;
 }
 
@@ -174,11 +189,7 @@ export function tableRowActivator(
       : rowActivate({ href, draggable, label: label(), onClick: open });
   }
   if (href == null || !pinned) return nothing;
-  return pinnedRowLink(href, (event) => {
-    const opener = rowOpener(event);
-    opener.focus({ preventScroll: true });
-    open(opener);
-  });
+  return pinnedRowLink(href, open);
 }
 
 /**

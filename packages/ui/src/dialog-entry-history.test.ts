@@ -103,7 +103,7 @@ it("closes its own entry with Back and keeps the entry for Forward", async () =>
   await expect.poll(() => location.pathname).toBe("/orders/order/first");
 });
 
-it("closes its own entry through the replacement screen's controller", async () => {
+it("writes and closes entries through the replacement screen's controller", async () => {
   history.replaceState(null, "", "/orders");
   const mount = () => {
     const host = document.createElement("dialog-history-test-host") as ReactiveElement;
@@ -119,8 +119,14 @@ it("closes its own entry through the replacement screen's controller", async () 
   screen = mount();
   entries.close("first");
   await expect.poll(() => location.pathname).toBe("/orders");
+  await entries.push("second");
+  expect(location.pathname).toBe("/orders/order/second");
+  history.back();
+  await expect.poll(() => location.pathname).toBe("/orders");
   history.forward();
-  await expect.poll(() => location.pathname).toBe("/orders/order/first");
+  await expect.poll(() => location.pathname).toBe("/orders/order/second");
+  entries.close("second");
+  await expect.poll(() => location.pathname).toBe("/orders");
 });
 
 it("drops a direct address in place and preserves the rest of the address", async () => {

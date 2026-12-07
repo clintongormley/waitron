@@ -573,6 +573,50 @@ describe("the reasons list", () => {
     expect(field(el, "name").value).toBe("Complaint");
   });
 
+  it("closes the delete question when Forward opens a saved reason", async () => {
+    history.replaceState(null, "", "/adjustment-reasons");
+    const el = await mount(fakeApi());
+    await press(el, "edit-c");
+    await expect.poll(() => location.pathname).toBe("/adjustment-reasons/reason/c");
+    history.back();
+    await expect.poll(() => modal(el)).toBeNull();
+    await press(el, "delete-d");
+    expect(find(el, '[data-test="delete-reason"]')).not.toBeNull();
+    history.forward();
+    await expect.poll(() => modal(el)?.getAttribute("heading")).toBe("Edit discount reason");
+    expect(find(el, '[data-test="delete-reason"]')).toBeNull();
+    expect(field(el, "name").value).toBe("Complaint");
+  });
+
+  it("returns to the list after saving a linked reason, even if its refresh beats Back", async () => {
+    history.replaceState(null, "", "/adjustment-reasons");
+    const updated = { ...complaint, name: "Written complaint" };
+    const listReasons = vi
+      .fn()
+      .mockResolvedValueOnce(reasons)
+      .mockResolvedValue([entryError, updated, employee, retired]);
+    const el = await mount(
+      fakeApi({ listReasons, updateReason: vi.fn().mockResolvedValue(updated) }),
+    );
+    await press(el, "edit-c");
+    await expect.poll(() => location.pathname).toBe("/adjustment-reasons/reason/c");
+    await type(el, "name", updated.name);
+    const back = vi.spyOn(history, "back").mockImplementation(() => {});
+    try {
+      await press(el, "save-editor");
+      await expect
+        .poll(() => find(el, '[data-test="open-c"]')?.getAttribute("aria-label"))
+        .toBe(`${t("adjustments.edit")}: Written complaint`);
+      expect(back).toHaveBeenCalledOnce();
+      expect(modal(el)).toBeNull();
+    } finally {
+      back.mockRestore();
+    }
+    history.back();
+    await expect.poll(() => location.pathname).toBe("/adjustment-reasons");
+    expect(modal(el)).toBeNull();
+  });
+
   async function clickRowBlank(el: AdjustmentReasonsScreen, id: string): Promise<HTMLElement> {
     const row = el.shadowRoot!.querySelector<HTMLElement>(`tr[data-reason="${id}"]`)!;
     const opener = row.querySelector<HTMLElement>(`[data-test="open-${id}"]`);
@@ -602,8 +646,11 @@ describe("the reasons list", () => {
     const cell = row.querySelector<HTMLElement>("td.actions-cell")!;
     const rect = cell.getBoundingClientRect();
     const position = { x: rect.width / 2, y: rect.height - 2 };
+    const link = cell.querySelector("a[href]");
+    expect(link?.getAttribute("href")).toBe("/adjustment-reasons/reason/c");
+    expect(link?.tabIndex).toBe(-1);
     expect(el.shadowRoot!.elementFromPoint(rect.left + position.x, rect.top + position.y)).toBe(
-      cell,
+      link,
     );
     await userEvent.click(cell, { position });
     await settle(el);

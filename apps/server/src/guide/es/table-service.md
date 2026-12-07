@@ -40,7 +40,7 @@ descuentos por encima de esos límites. Por defecto, el personal puede aplicar d
 los límites, y supervisores, encargados y administradores pueden aprobarlos.
 
 En **Cancelaciones y descuentos**, abre un motivo guardado en otra pestaña para conservar tu
-sitio en la lista. Haz clic con el botón derecho en su fila o en **Editar** y elige
+sitio en la lista. Haz clic con el botón derecho en su nombre o en **Editar** y elige
 **Abrir enlace en una pestaña nueva**.
 
 En **Cancelaciones y descuentos**, dentro de **Configuración del local**, elige **Siempre** en

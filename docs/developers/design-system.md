@@ -437,6 +437,9 @@ A disabled link keeps its accessible name and withholds its address so the brows
 destination. Links passed to `wt-row-actions` keep their address because the caller owns the anchor.
 Use `itemEditLink` from `@waitron/ui` for Edit links in the menu. Pass `href` for the item’s address
 and `open` for the in-place action. The handler receives the anchor on a plain click.
+For the blank space in a sticky cell, use `pinnedRowLink` with the row address. A plain click
+passes the primary row link to the handler. Pass `draggable: false` when a separate grip reorders
+the row, and `disabled` when the action is busy.
 The dashboard routes a plain click on its own links through the navigation guard. It stops the
 click before it reaches the `wt-button` host.
 

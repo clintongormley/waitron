@@ -3,7 +3,7 @@ import { repeat } from "lit/directives/repeat.js";
 import { currentLocale } from "@waitron/dashboard-kit";
 import { formatMoney } from "@waitron/shared";
 import {
-  clickRowFromCell,
+  pinnedRowLink,
   itemEditLink,
   rowActionTail,
   rowActivate,
@@ -223,7 +223,8 @@ export function reasonTable({
         }
       </td>
       ${discount ? html`<td class="approval-column">${limits.map((limit) => html`<div>${limit}</div>`)}</td>` : nothing}
-      <td class="actions-cell" @click=${clickRowFromCell}>
+      <td class="actions-cell">
+        ${pinnedRowLink(href, (opener) => open(reason, opener), { draggable: false, disabled: busy })}
         ${reasonMenu(
           reason,
           href,
