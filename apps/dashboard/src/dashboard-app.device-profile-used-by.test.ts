@@ -125,6 +125,31 @@ it("opens the profile list from the sidebar without opening an editor", async ()
   await expect.element(page.getByRole("heading", { name: "Device profiles" })).toBeVisible();
 });
 
+it("fits the full Spanish in-use action on one line on a phone", async () => {
+  const viewport: [number, number] = [innerWidth, innerHeight];
+  onTestFinished(() => page.viewport(...viewport));
+  await page.viewport(390, 844);
+  const { app } = await mountProfileApp({ locale: "es-ES" });
+  await expect.element(page.getByText("1 dispositivo", { exact: true })).toBeVisible();
+  const profile = profileScreen(app);
+  await profileAction(profile, "delete-dp1");
+  await expect
+    .element(page.getByRole("button", { name: "Abrir estos dispositivos", exact: true }))
+    .toBeVisible();
+  await document.fonts.ready;
+
+  const dialog = profile.shadowRoot!.querySelector("wt-delete-dialog")!.shadowRoot!;
+  const openButton = dialog.querySelector('[data-test="delete-secondary"]')!;
+  const line = document.createRange();
+  line.selectNodeContents(openButton);
+  expect(line.getClientRects()).toHaveLength(1);
+  const keepBox = dialog.querySelector('[data-test="delete-cancel"]')!.getBoundingClientRect();
+  const openBox = openButton.getBoundingClientRect();
+  expect(openBox.height).toBeGreaterThanOrEqual(44);
+  expect(openBox.left).toBeGreaterThanOrEqual(keepBox.right);
+  expect(openBox.right).toBeLessThanOrEqual(innerWidth);
+});
+
 it("keeps unrelated devices off screen while the linked profile label loads", async () => {
   let sendProfiles!: (value: Response) => void;
   const pending = new Promise<Response>((resolve) => (sendProfiles = resolve));

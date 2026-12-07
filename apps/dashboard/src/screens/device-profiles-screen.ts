@@ -755,6 +755,9 @@ export class DeviceProfilesScreen extends LitElement {
         margin: 0;
         overflow-wrap: anywhere;
       }
+      :host([phone-rows]) wt-delete-dialog[data-profile-in-use]:lang(es) {
+        --wt-button-padding-inline: var(--wt-space-2);
+      }
     `,
   ];
 
@@ -2220,6 +2223,7 @@ export class DeviceProfilesScreen extends LitElement {
     const named = blocked && names.length > 0;
     const heading = blocked ? "device_profiles.in_use_title" : "device_profiles.delete_title";
     return html`<wt-delete-dialog
+      ?data-profile-in-use=${blocked}
       .open=${target !== null}
       .closeOnly=${blocked}
       .opener=${this.#deleteOpener}
