@@ -593,10 +593,12 @@ import {
   billRefunding,
   chooseRefundPayment,
   directBillRefund,
+  focusAfterRefundApproval,
   focusAfterRefundView,
   refundNoticeOf,
   refundBalance,
   refundReceiptOf,
+  readRefundAuthorizers,
   readRefundBalance,
   renderBillRefunding,
   shownRefundOutcome,
@@ -2946,6 +2948,7 @@ export class TillApp extends LitElement {
         }
       },
       closeRefundFromHistory: () => this.#closeBillRefunding(true),
+      closeRefundApprovalFromHistory: () => this.#closeRefundApprovers(true),
       closePayReceipt: (next) => this.#settlement.close(next),
       counterPaidOpen: () => this.#counterPaid.view() !== undefined,
       closeFoundDocument: () => this.#clearFoundDocument(),
@@ -8322,7 +8325,9 @@ export class TillApp extends LitElement {
         if (!this.#navigation.backFromPayChild("refund")) this.#closeBillRefunding();
       },
       approve: (event) => void this.#onRefundApproverConfirm(event),
-      cancelApproval: () => this.#closeRefundApprovers(),
+      cancelApproval: () => {
+        if (!this.#navigation.backFromPayChild("refund-approval")) this.#closeRefundApprovers();
+      },
     });
   }
 
@@ -13860,9 +13865,10 @@ export class TillApp extends LitElement {
       void focusAfterRefundView(this, "refund", open.payment.id, open.live && open.surface);
   }
 
-  #closeRefundApprovers(): void {
+  #closeRefundApprovers(back = false): void {
     this.refundApprovers = undefined;
     this.refundApproverError = null;
+    if (back) void focusAfterRefundApproval(this);
   }
 
   /** A separate-terminal refund needs confirmation that staff already made it there. */
@@ -13884,21 +13890,18 @@ export class TillApp extends LitElement {
   }
 
   async #askRefundApprover(id: number): Promise<void> {
-    const limit = limited(TABLE_REQUEST_LIMIT_MS);
-    try {
-      const approvers = await this.api.listRefundAuthorizers({ signal: limit.signal });
-      const now = this.#billRefundingNow(id);
-      if (now === null) return;
-      this.billRefunding = { ...now, busy: false };
-      this.refundApproverError = null;
-      this.refundApprovers = approvers;
-    } catch {
-      const now = this.#billRefundingNow(id);
-      if (now !== null)
-        this.billRefunding = { ...now, refusal: { code: "approvers" }, busy: false };
-    } finally {
-      limit.done();
-    }
+    const approvers = await readRefundAuthorizers(this.api);
+    const now = this.#billRefundingNow(id);
+    if (now === null) return;
+    this.billRefunding = {
+      ...now,
+      busy: false,
+      refusal: approvers ? now.refusal : { code: "approvers" },
+    };
+    if (!approvers) return;
+    this.#navigation.enterPayChild("refund-approval");
+    this.refundApproverError = null;
+    this.refundApprovers = approvers;
   }
 
   /** The approver's PIN leaves in the request and is never kept. */
@@ -14016,6 +14019,7 @@ export class TillApp extends LitElement {
       this.billRefunding = { ...now, busy: false };
     } else {
       this.#closeRefundApprovers();
+      this.#navigation.retirePayChild("refund-approval");
       this.billRefunding = { ...now, refusal, busy: false };
     }
     const balance =

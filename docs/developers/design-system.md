@@ -7625,6 +7625,9 @@ list and returns to the bill or order while it is still open.
 **Refund** adds `/payment/refund` in the same Pay views where **View acknowledgment** adds a step.
 Back, Cancel and Escape return to the same Pay form with its choices intact. Back asks about
 edits in Refund and waits while the box records it. On **Check again**, Refund closes in place.
+The approval PIN adds `/payment/refund-approval` over an addressed Refund. Back, Cancel and Escape
+return to the same Refund form. Back asks whether to discard an entered PIN and waits while the
+box records the refund.
 After a refused change to a table bill, **Refund** adds `/payment/refund` over `/payment/pay`.
 Back, Cancel and Escape return to Pay. Back from Pay returns to the bill named by the refusal.
 When **Give back** opens Refund directly, it adds `/payment/refund` over the bill or Counter order.

@@ -16,6 +16,52 @@ export interface HistoryStep {
   retiredParent?: number;
 }
 
+export type PayChild =
+  | "items"
+  | "items-review"
+  | "amount"
+  | "amount-review"
+  | "cash"
+  | "other-card"
+  | "confirm"
+  | "second-card"
+  | "qr"
+  | "paid"
+  | "refund-acknowledgment";
+export type PayChildStep = PayChild | "refund" | "refund-approval";
+export type PayParent = [index: number, phase: PayPhase];
+export type PayRoot = "pay" | "payments" | "refund" | "receipt";
+export type PayPhase = PayRoot | "share" | PayChildStep | "split";
+
+export function isRefundPhase(
+  phase: string | null | undefined,
+): phase is "refund" | "refund-approval" {
+  return phase === "refund" || phase === "refund-approval";
+}
+
+export function isPayChild(phase: string | null | undefined): phase is PayChildStep {
+  return (
+    phase === "items" ||
+    phase === "items-review" ||
+    phase === "amount" ||
+    phase === "amount-review" ||
+    phase === "cash" ||
+    phase === "other-card" ||
+    phase === "confirm" ||
+    phase === "second-card" ||
+    phase === "qr" ||
+    phase === "paid" ||
+    isRefundPhase(phase) ||
+    phase === "refund-acknowledgment"
+  );
+}
+export type PayStep = RoutePosition & {
+  parent: number;
+  phase: PayPhase;
+  counterBill?: string;
+};
+export type Step = HistoryStep & { payment?: PayPhase };
+
 export function foundDocumentRefund(host: LitElement) {
   return (
     host.renderRoot.querySelector("till-give-back-dialog")?.renderRoot.querySelector("wt-dialog") ??

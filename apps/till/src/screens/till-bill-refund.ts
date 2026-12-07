@@ -51,6 +51,17 @@ export async function readRefundBalance(
   return balance?.workingOrderId === billId ? balance : undefined;
 }
 
+export async function readRefundAuthorizers(api: TillApi): Promise<StaffMember[] | undefined> {
+  const limit = limited(TABLE_REQUEST_LIMIT_MS);
+  try {
+    return await api.listRefundAuthorizers({ signal: limit.signal });
+  } catch {
+    return undefined;
+  } finally {
+    limit.done();
+  }
+}
+
 export function billRefunding(
   id: number,
   order: PayingOrder & { id?: number },
@@ -78,6 +89,15 @@ export function billRefunding(
 
 export function refundBalance(open: BillRefunding, paying: BillPaying | null): BillBalance | null {
   return open.live?.balance ?? (paying?.id === open.payId ? paying?.balance : null) ?? null;
+}
+
+export async function focusAfterRefundApproval(host: LitElement): Promise<void> {
+  await host.updateComplete;
+  const refund = host.renderRoot.querySelector("till-bill-refund-dialog");
+  await refund?.updateComplete;
+  refund?.shadowRoot
+    ?.querySelector<HTMLElement>("[data-refund-continue], [data-refund-terminal-done]")
+    ?.focus();
 }
 
 export async function focusAfterRefundView(
