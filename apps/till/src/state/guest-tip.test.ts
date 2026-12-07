@@ -11,9 +11,19 @@ describe("the guest's tip choices", () => {
     ]);
   });
 
-  it("rounds a half cent away from zero: 5% of €0.10 is €0.01", () => {
-    expect(guestTipOptions("0.10")[0]).toEqual({ percent: 5, amount: "0.01" });
-    expect(guestTipAmount("0.10", 5)).toBe("0.01");
+  it("rounds a half cent away from zero: 5, 10 and 15% of €0.10, and 15% of €4.10", () => {
+    expect(guestTipOptions("0.10")).toEqual([
+      { percent: 5, amount: "0.01" },
+      { percent: 10, amount: "0.01" },
+      { percent: 15, amount: "0.02" },
+    ]);
+    expect(guestTipAmount("4.10", 15)).toBe("0.62");
+  });
+
+  it("keeps Done off when the chosen percentage comes to €0.00", () => {
+    expect(guestTipAmount("0.09", 5)).toBe("0.00");
+    expect(guestTipDone("0.09", 5)).toBe(false);
+    expect(guestTipDone("0.09", 10)).toBe(true);
   });
 
   it("shows no amounts and keeps Done off while the total is unknown", () => {
@@ -32,7 +42,7 @@ describe("the guest's tip choices", () => {
     expect(guestTipAmount("73.20", null)).toBeNull();
   });
 
-  it("works the chosen percentage out again on a bill that changes", () => {
+  it("gives each percentage's amount for two different totals", () => {
     expect(guestTipAmount("73.20", 10)).toBe("7.32");
     expect(guestTipAmount("80.00", 10)).toBe("8.00");
     expect(guestTipOptions("80.00").map((option) => option.amount)).toEqual([

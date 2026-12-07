@@ -1,4 +1,4 @@
-import { decimal, percentOf } from "@waitron/shared";
+import { decimal, isZeroDecimal, percentOf } from "@waitron/shared";
 
 /** The tip percentages the guest is offered, the same at every venue. */
 export const GUEST_TIP_PERCENTS = [5, 10, 15] as const;
@@ -11,10 +11,7 @@ export interface GuestTipOption {
   amount: string | null;
 }
 
-/**
- * The tip a percentage of `total` comes to, rounded half away from zero to the cent. The chosen
- * percentage is held rather than this amount, so a bill that changes is worked out again.
- */
+/** The tip a percentage of `total` comes to, rounded half away from zero to the cent. */
 export function guestTipAmount(
   total: string | null,
   percent: GuestTipPercent | null,
@@ -27,7 +24,8 @@ export function guestTipOptions(total: string | null): GuestTipOption[] {
   return GUEST_TIP_PERCENTS.map((percent) => ({ percent, amount: guestTipAmount(total, percent) }));
 }
 
-/** Done hands the tip over only once there is one to hand over. */
+/** Done hands the tip over only once there is one to hand over: a tip of €0.00 is none. */
 export function guestTipDone(total: string | null, percent: GuestTipPercent | null): boolean {
-  return guestTipAmount(total, percent) !== null;
+  const amount = guestTipAmount(total, percent);
+  return amount !== null && !isZeroDecimal(decimal(amount));
 }
