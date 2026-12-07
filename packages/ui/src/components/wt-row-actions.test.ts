@@ -130,7 +130,7 @@ it("keeps focus on a slotted opener when Escape closes its menu", async () => {
   expect(document.activeElement).toBe(opener);
 });
 
-it("opens a slotted opener's menu at least as wide as the opener", async () => {
+it("opens a slotted opener's menu as wide as the opener when its choices are narrower", async () => {
   const menu = (await mount(`<wt-row-actions align="end">
     <wt-button slot="opener" variant="secondary" style="inline-size: 320px">Language</wt-button>
     <div role="menu">

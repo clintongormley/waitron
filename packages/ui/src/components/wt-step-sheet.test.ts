@@ -356,17 +356,25 @@ describe("modal sheets", () => {
     expect(seen).toEqual(["backdrop"]);
   });
 
-  it("draws no heading for a modal named only by its label, and stays a bottom sheet uncentred", async () => {
+  it("draws only the slotted heading for a modal named by its label, and stays a bottom sheet uncentred", async () => {
     const original = [window.innerWidth, window.innerHeight] as const;
     try {
       await page.viewport(1280, 800);
       const el = (await mount(
-        '<wt-step-sheet modal aria-label="Copy of bill"><button>Print</button></wt-step-sheet>',
+        '<wt-step-sheet modal aria-label="Has this table paid? — Table 4"><h2 slot="heading" data-copied-heading>Has this table paid?</h2><section><button>Print</button></section></wt-step-sheet>',
       )) as WtStepSheet;
       el.open = true;
       await el.updateComplete;
+      const slotted = el.querySelector("[data-copied-heading]")!;
       expect(sheet(el).querySelector("h2")).toBeNull();
-      await expect.element(page.getByRole("dialog", { name: "Copy of bill" })).toBeVisible();
+      expect(slotted.assignedSlot?.name).toBe("heading");
+      await expect
+        .element(page.getByRole("heading", { name: "Has this table paid?" }))
+        .toBeVisible();
+      expect(page.getByRole("heading").elements()).toEqual([slotted]);
+      await expect
+        .element(page.getByRole("dialog", { name: "Has this table paid? — Table 4" }))
+        .toBeVisible();
       const dialog = el.shadowRoot!.querySelector("wt-dialog")!;
       const box = () => dialog.shadowRoot!.querySelector("dialog")!.getBoundingClientRect();
       await expect.poll(() => box().bottom).toBeCloseTo(800, 0);

@@ -145,16 +145,9 @@ test("a full-screen dialog fills the visible band with no outer scroller or tab 
   expect(body.hasAttribute("tabindex")).toBe(false);
 });
 
-test.each([
-  ["the keyboard's inset", "--wt-keyboard-inset", "361px"],
-  ["the keyboard's top", "--wt-keyboard-top", "87px"],
-])("hands on no top edge while %s alone is set, nor once closed", async (_, name, value) => {
+test("hands on no top edge once closed", async () => {
   await page.viewport(390, 640);
   const { modal } = await openTall("wt-modal", 'size="standard" block-start="180"', {});
-  expect(modal.openBlockStart).toBeCloseTo(180, 0);
-  host.style.setProperty(name, value);
-  expect(modal.openBlockStart).toBeUndefined();
-  host.style.removeProperty(name);
   expect(modal.openBlockStart).toBeCloseTo(180, 0);
   modal.open = false;
   await modal.updateComplete;

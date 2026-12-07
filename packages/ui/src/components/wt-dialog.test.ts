@@ -314,7 +314,7 @@ test("draws a slotted heading icon before the heading, and the heading alone nam
 
 test("runs the heading row half a help badge past its text only while a help badge is slotted", async () => {
   const el = (await mount(
-    '<wt-dialog heading="Card readers" style="--wt-help-badge-target: 32px"><wt-help-tooltip slot="help" aria-label="Help: Card readers">Pairing.</wt-help-tooltip>body</wt-dialog>',
+    '<wt-dialog heading="Card readers" style="--wt-help-badge-target: 32px"><wt-help-tooltip slot="help" mode="help-mode" aria-label="Help: Card readers">Pairing.</wt-help-tooltip>body</wt-dialog>',
   )) as WtDialog;
   el.open = true;
   await el.updateComplete;
@@ -2238,17 +2238,25 @@ test("leaves a page-body Escape to a plain native modal dialog opened over a gua
 });
 
 test("leaves a page-body Escape to a native modal dialog in another component's shadow root opened over a guarded one", async () => {
-  const { decide } = await openThenDisableFocusedField("wt-modal", true);
+  const { el, decide } = await openThenDisableFocusedField("wt-modal", true);
+  const requests = vi.fn();
+  el.shadowRoot!.querySelector("dialog")!.addEventListener("cancel", requests);
+  el.addEventListener("wt-close", requests);
   const strip = document.createElement("div");
   host.append(strip);
   const above = document.createElement("dialog");
   above.textContent = "Main box silent";
+  above.setAttribute("closedby", "none");
+  above.addEventListener("cancel", (event) => event.preventDefault());
   strip.attachShadow({ mode: "open" }).append(above);
   above.showModal();
   await focusPageBody();
   await userEvent.keyboard("{Escape}");
-  await vi.waitFor(() => expect(above.open).toBe(false));
+  await el.updateComplete;
+  expect(above.open).toBe(true);
   expect(decide).not.toHaveBeenCalled();
+  expect(requests).not.toHaveBeenCalled();
+  expect(el.open).toBe(true);
 });
 
 test("still asks a guarded dialog on a page-body Escape when it sits inside a native modal dialog", async () => {

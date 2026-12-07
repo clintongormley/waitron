@@ -442,6 +442,7 @@ it("an empty zoomed-out grid still fills the viewport without scrollbars", async
   );
   await settled(el);
   const viewport = part(el, "viewport");
+  expect(parseFloat(getComputedStyle(part(el, "grid")).zoom)).toBeCloseTo(0.5, 5);
   expect(part(el, "grid").getBoundingClientRect().width).toBe(600);
   expect(part(el, "grid").getBoundingClientRect().height).toBe(360);
   expect(viewport.scrollWidth).toBe(viewport.clientWidth);
@@ -457,6 +458,7 @@ it("an empty zoomed-in grid still fills the viewport without scrollbars", async 
   );
   await settled(el);
   const viewport = part(el, "viewport");
+  expect(parseFloat(getComputedStyle(part(el, "grid")).zoom)).toBeCloseTo(2 ** 0.6, 5);
   expect(part(el, "grid").getBoundingClientRect().width).toBe(600);
   expect(part(el, "grid").getBoundingClientRect().height).toBe(360);
   expect(viewport.scrollWidth).toBe(viewport.clientWidth);
@@ -884,12 +886,10 @@ it("a table that pokes out only at the top, set by the parent during a drag, gro
   el.tables = [table("T1", 20, 10), topOnly];
   await settled(el);
   await settled(el);
-  const grown = offsetOf(el, button(el)).top - room.top;
-  expect(grown).toBeGreaterThan(0);
-  expect(offsetOf(el, button(el)).left).toBe(room.left);
+  expect(offsetOf(el, button(el))).toEqual({ left: room.left, top: room.top + 24 });
   expect({ left: viewport.scrollLeft, top: viewport.scrollTop }).toEqual({
     left: scroll.left,
-    top: scroll.top + grown,
+    top: scroll.top + 24,
   });
   expect(centre(button(el))).toEqual(under);
 });
