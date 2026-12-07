@@ -297,6 +297,17 @@ export class TillInvoiceDetailsFields extends LitElement {
     return this.#scope?.isDirty() === true;
   }
 
+  /** The identifier as typed, unchecked. */
+  get identifier(): RecipientIdentifier {
+    return this.identifierType === "tax-number"
+      ? { taxId: this.taxId }
+      : {
+          taxId: this.taxId,
+          identifierType: this.identifierType,
+          identifierCountryCode: this.identifierCountryCode,
+        };
+  }
+
   /** A check found an invalid field that is still invalid. */
   get failed(): boolean {
     return this.#feedback.attempted && Object.values(this.#errors()).some(Boolean);

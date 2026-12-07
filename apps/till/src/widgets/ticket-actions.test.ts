@@ -16,16 +16,16 @@ const result: TillSaleResult = {
   issuedAt: "2026-08-05T12:34:56.000Z",
   total: "9.40",
   vatBreakdown: [{ rate: "10.00", base: "8.55", tax: "0.85" }],
-  lines: [{ descriptions: { "es-ES": "Café", en: "Coffee" }, quantity: "2", gross: "9.40" }],
+  lines: [{ descriptions: { en: "Coffee" }, quantity: "2", gross: "9.40" }],
   tender: { method: "cash", change: "0.00" },
-  qr: "https://prewww2.aeat.es/wlpl/TIKE-CONT/ValidarQR?nif=B12345678&numserie=F%2F7&fecha=05-08-2026&importe=9.40",
-  qrText: { caption: "QR tributario:", legend: "VERI*FACTU" },
+  qr: "https://example.test/qr",
+  qrText: { caption: "Tax QR:", legend: "VERI*FACTU" },
   invoiceType: "F1",
 };
 
 const view = (over: Partial<CustomerChangeView> = {}): CustomerChangeView => ({
   customer: {
-    taxId: "B12345678",
+    taxId: "B12345674",
     legalName: "Acme SL",
     address: "Calle Mayor 1, 28001 Madrid",
     countryCode: "ES",
@@ -73,6 +73,19 @@ describe("Change customer on a past full invoice", () => {
   it("offers nothing where the read does not", async () => {
     const { mounted, readCustomerChange } = mountPast(view({ offered: false }));
     const { el } = await mounted;
+    await vi.waitFor(() => expect(readCustomerChange).toHaveBeenCalledOnce());
+    await el.updateComplete;
+    expect(button(el)).toBeNull();
+  });
+
+  it("offers nothing when the read fails", async () => {
+    const readCustomerChange = vi.fn().mockRejectedValue(new Error("offline"));
+    const { el } = await mountWidget<TillTicketView>("till-ticket-view", {
+      result,
+      historical: true,
+      customerChangeApi: { readCustomerChange },
+      saleId: "sale-1",
+    });
     await vi.waitFor(() => expect(readCustomerChange).toHaveBeenCalledOnce());
     await el.updateComplete;
     expect(button(el)).toBeNull();

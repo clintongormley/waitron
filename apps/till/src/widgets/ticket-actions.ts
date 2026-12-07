@@ -44,14 +44,17 @@ export class TillReceiptCustomerChange extends LitElement {
     this.view = null;
     const { api, saleId } = this;
     if (api === undefined || saleId === "") return;
-    api.readCustomerChange(saleId).then(
-      (view) => {
-        if (reading === this.#reading) this.view = view;
-      },
-      () => {
-        if (reading === this.#reading) this.view = null;
-      },
-    );
+    // A read that fails in any way, even before it is sent, offers nothing.
+    Promise.resolve()
+      .then(() => api.readCustomerChange(saleId))
+      .then(
+        (view) => {
+          if (reading === this.#reading) this.view = view;
+        },
+        () => {
+          if (reading === this.#reading) this.view = null;
+        },
+      );
   }
 
   #open(view: CustomerChangeView): void {

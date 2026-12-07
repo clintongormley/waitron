@@ -1,0 +1,218 @@
+import { LitElement, css, html } from "lit";
+import { customElement, property, state } from "lit/decorators.js";
+import { baseStyles, formMessage, formMessageStyles, saveActionState } from "@waitron/ui";
+import type { WtDialog } from "@waitron/ui";
+import "@waitron/ui/src/components/wt-dialog.js";
+import "@waitron/ui/src/components/wt-button.js";
+import "@waitron/ui/src/components/wt-full-screen-panel.js";
+import "@waitron/ui/src/components/wt-foot-button-bar.js";
+import "@waitron/ui/src/components/wt-top-bar.js";
+import "./invoice-details-fields.js";
+import {
+  invoiceDetailsFieldsStyles,
+  type TillInvoiceDetailsFields,
+} from "./invoice-details-fields.js";
+import { correctiveLine } from "./corrective-choice.js";
+import { trackDialog } from "./track-dialog.js";
+import { sameCustomer, type CustomerChange } from "../state/customer-change.js";
+import { codeMessage } from "../i18n/codes.js";
+import { fill, t } from "../i18n/t.js";
+import type { CustomerChangeApi, CustomerChangeOutcome } from "../api/customer-change-api.js";
+import type { CorrectiveDelivery } from "../api/give-back-types.js";
+
+/**
+ * Change customer over a past full invoice: the latest customer in the invoice details block, the
+ * line saying what a press issues, and the press. Sends `customer-change-done` with the box's answer
+ * and `customer-change-cancel` when left.
+ */
+@customElement("till-customer-change-screen")
+export class TillCustomerChangeScreen extends LitElement {
+  static override styles = [
+    baseStyles,
+    formMessageStyles,
+    invoiceDetailsFieldsStyles,
+    css`
+      .change-body {
+        display: grid;
+        gap: var(--wt-space-3);
+        margin: var(--wt-space-3);
+        width: var(--wt-form-max-width);
+        max-width: calc(100% - 2 * var(--wt-space-3));
+      }
+      [data-customer-change-line] {
+        margin: 0;
+      }
+      wt-foot-button-bar {
+        --wt-foot-padding-inline: var(--wt-space-3);
+      }
+      wt-foot-button-bar::part(footer) {
+        padding-inline-end: max(
+          var(--wt-space-3),
+          100% - var(--wt-form-max-width) - var(--wt-space-3)
+        );
+      }
+    `,
+  ];
+
+  @property({ attribute: false }) change!: CustomerChange;
+  @property({ attribute: false }) api!: Pick<CustomerChangeApi, "changeCustomer">;
+  @property({ attribute: false }) lookupAddress?: TillInvoiceDetailsFields["lookupAddress"];
+  /** Back's words: the invoice the screen returns to. */
+  @property({ attribute: false }) backLabel = "";
+  @state() private active = true;
+  @state() private sending = false;
+  /** The bottom message a press's failure left. */
+  @state() private refusal = "";
+  readonly #confirmButton = () =>
+    this.shadowRoot!.querySelector<HTMLElement>("[data-customer-change-confirm]");
+
+  #dialog(): WtDialog {
+    return this.shadowRoot!.querySelector<WtDialog>("wt-dialog")!;
+  }
+
+  #fields(): TillInvoiceDetailsFields | null {
+    return this.renderRoot.querySelector("till-invoice-details-fields");
+  }
+
+  protected override async getUpdateComplete(): Promise<boolean> {
+    const result = await super.getUpdateComplete();
+    await this.#fields()?.updateComplete;
+    return result;
+  }
+
+  override async firstUpdated(): Promise<void> {
+    await this.#dialog().updateComplete;
+    await this.#fields()!.updateComplete;
+    this.#fields()!.focusTaxId();
+    this.requestUpdate();
+  }
+
+  #same(): boolean {
+    const fields = this.#fields();
+    const typed = fields?.identifier ?? this.change.view.customer;
+    return typed !== null && sameCustomer(this.change.view.customer, typed);
+  }
+
+  async #press(): Promise<void> {
+    if (!this.isConnected || !this.active || this.sending) return;
+    const fields = this.#fields()!;
+    if (!fields.changed) return;
+    const details = fields.check();
+    this.requestUpdate();
+    if (details === undefined) return;
+    this.sending = true;
+    this.refusal = "";
+    let outcome: CustomerChangeOutcome;
+    try {
+      outcome = await this.api.changeCustomer(
+        this.change.saleId,
+        this.change.body(details.recipient),
+      );
+    } catch (error) {
+      const code = (error as { code?: unknown } | null)?.code;
+      this.refusal = typeof code === "string" ? codeMessage(code) : t("sale.error");
+      return;
+    } finally {
+      this.sending = false;
+    }
+    if (!this.isConnected || !this.active) return;
+    this.active = false;
+    fields.close();
+    this.#dialog().closeAfter("saved");
+    this.dispatchEvent(
+      new CustomEvent<CustomerChangeOutcome>("customer-change-done", {
+        detail: outcome,
+        bubbles: true,
+        composed: true,
+      }),
+    );
+  }
+
+  #closed(event: Event): void {
+    event.stopPropagation();
+    if (event.target !== event.currentTarget || !this.isConnected || !this.active) return;
+    this.active = false;
+    this.#fields()?.close();
+    this.dispatchEvent(
+      new CustomEvent("customer-change-cancel", { bubbles: true, composed: true }),
+    );
+  }
+
+  #choose(delivery: CorrectiveDelivery): void {
+    this.change.chosen = delivery;
+    this.requestUpdate();
+  }
+
+  #bottomMessage(failed: boolean): string {
+    return [failed ? t("form.fix_fields") : "", this.refusal].filter(Boolean).join(" ");
+  }
+
+  override render() {
+    const fields = this.#fields();
+    const failed = fields?.failed === true;
+    const action = saveActionState(fields === null ? undefined : { isDirty: () => fields.changed });
+    const same = this.#same();
+    const heading = t("customer_change.title");
+    return html`<wt-dialog
+      ${trackDialog()}
+      full-screen
+      .open=${this.active}
+      .ariaLabel=${heading}
+      .beforeClose=${fields?.beforeLeave}
+      @wt-back=${() => void this.#dialog().requestClose("navigation")}
+      @wt-close=${(event: Event) => this.#closed(event)}
+    >
+      <wt-full-screen-panel .bodyLabel=${heading}>
+        <wt-top-bar
+          slot="header"
+          .heading=${heading}
+          .backLabel=${this.backLabel || t("action.back")}
+        ></wt-top-bar>
+        <div class="change-body">
+          <till-invoice-details-fields
+            .recipient=${this.change.view.customer}
+            .lookupAddress=${this.lookupAddress}
+            .submitButton=${this.#confirmButton}
+            @invoice-details-change=${(event: Event) => {
+              event.stopPropagation();
+              this.requestUpdate();
+            }}
+          ></till-invoice-details-fields>
+          <p data-customer-change-line>
+            ${
+              same
+                ? t("customer_change.same")
+                : fill(t("customer_change.other"), { old: this.change.oldName })
+            }
+          </p>
+          ${correctiveLine(
+            this.change.view.delivery,
+            this.change.chosen,
+            this.change.memory,
+            "",
+            (delivery) => this.#choose(delivery),
+          )}
+        </div>
+        <section slot="footer">
+          <wt-foot-button-bar>
+            ${formMessage(this.#bottomMessage(failed))}
+            <wt-button
+              data-customer-change-confirm
+              variant=${action.variant}
+              ?disabled=${action.unchanged || failed}
+              ?loading=${this.sending}
+              @click=${() => void this.#press()}
+              >${t(same ? "customer_change.confirm_same" : "customer_change.confirm_other")}</wt-button
+            >
+          </wt-foot-button-bar>
+        </section>
+      </wt-full-screen-panel>
+    </wt-dialog>`;
+  }
+}
+
+declare global {
+  interface HTMLElementTagNameMap {
+    "till-customer-change-screen": TillCustomerChangeScreen;
+  }
+}

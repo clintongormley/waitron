@@ -333,6 +333,8 @@ import {
   renderInvoiceDetails,
 } from "./screens/invoice-details-view.js";
 import { FullInvoiceReissueFlow } from "./full-invoice-reissue-flow.js";
+import { CustomerChangeFlow } from "./customer-change-flow.js";
+import type { CustomerChangeOpen } from "./widgets/ticket-actions.js";
 import { payInvoiceFlows } from "./screens/pay-invoice.js";
 import "./widgets/make-now.js";
 import "./widgets/dead-ends-dialog.js";
@@ -720,6 +722,14 @@ export class TillApp extends LitElement {
       session: this.#operatorSession,
       api: this.api,
     }),
+  });
+  readonly #customerChange = new CustomerChangeFlow({
+    host: this,
+    api: () => this.api,
+    lookupAddress: this.#lookupInvoiceAddress,
+    openInvoice: (saleId) =>
+      this.#openHistoricalReceipt({ saleId, workingOrderId: null, refundId: null }),
+    focusTicket: () => void this.renderRoot.querySelector("till-ticket-view")?.focusFullInvoice(),
   });
 
   readonly #payInvoices = payInvoiceFlows({
@@ -11821,6 +11831,7 @@ export class TillApp extends LitElement {
     this.#cancelFindBillRead();
     this.historicalReceipt = null;
     this.#fullInvoice.close();
+    this.#customerChange.close();
     this.#payItems.close();
     this.#payOwn.close();
     this.findingBill = false;
@@ -14777,6 +14788,7 @@ export class TillApp extends LitElement {
           @give-back-open=${() => this.#openGiveBack()}
           .fullInvoiceApi=${this.capabilities.includes("take-orders") ? this.api : undefined}
           .customerChangeApi=${this.capabilities.includes("take-orders") ? this.api : undefined}
+          @customer-change-open=${(event: CustomEvent<CustomerChangeOpen>) => this.#customerChange.start(event.detail)}
           .saleId=${this.historicalReceipt?.saleId ?? ""}
           .fullInvoiceLine=${this.#fullInvoice.lineFor(this.historicalReceipt)}
           .fullInvoiceMade=${this.#fullInvoice.madeFrom(this.historicalReceipt?.saleId)}
@@ -15505,8 +15517,8 @@ export class TillApp extends LitElement {
         ${this.#stationChoices.renderMoveStation()} ${this.#stationChoices.renderMakeAt()}
         ${this.#renderEditDeadEnds()} ${this.#renderDifferentPeopleConfirmation()}
         ${this.#rates.render()} ${this.#renderMergeInvoiceQuestion()}
-        ${this.#renderInvoiceDetails()} ${this.#fullInvoice.render()} ${this.#payItems.render()}
-        ${this.#payOwn.render()}
+        ${this.#renderInvoiceDetails()} ${this.#fullInvoice.render()}
+        ${this.#customerChange.render()} ${this.#payItems.render()} ${this.#payOwn.render()}
         ${
           this.deadEndsQuestion === null
             ? nothing
