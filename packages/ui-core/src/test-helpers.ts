@@ -22,8 +22,7 @@ export async function mount(html: string): Promise<HTMLElement> {
   return el;
 }
 
-/** Resolves after two animation frames: one for the browser to lay out and paint what changed, and
- * one for anything that reacted to that. */
+/** Resolves after two animation frames. */
 export const nextFrame = () =>
   new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
 

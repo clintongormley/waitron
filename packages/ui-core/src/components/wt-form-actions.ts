@@ -220,7 +220,8 @@ export class WtFormActions extends LitElement {
   #focusFrame = 0;
   readonly #resize = new ResizeObserver(() => this.#fitBelow());
   /** The scroller `#fitBelow` measured, observed as well: its padding can change while the row's
-   * size does not. */
+   * size does not. Only its content box is observed, so this follows a scroller sized border-box,
+   * as `baseStyles` sizes everything in a shadow root. */
   #measured: Element | null = null;
   #measureFrame = 0;
 
