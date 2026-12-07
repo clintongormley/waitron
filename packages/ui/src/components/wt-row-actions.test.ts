@@ -864,7 +864,8 @@ test("the menu sheet leaves --wt-space-5 under its last row", async () => {
 });
 
 test("a section heading in a menu sheet reads as a heading, with --wt-space-4 above it", async () => {
-  const { el } = await menuSheet(`<style>[data-section-heading] { ${menuSheetSectionHeadingStyles.cssText} }</style>
+  const { el } =
+    await menuSheet(`<style>[data-section-heading] { ${menuSheetSectionHeadingStyles.cssText} }</style>
     <button>Bar 1</button><h3 data-section-heading>Terrace</h3><button>Terrace 4</button>`);
   host.style.setProperty("--wt-space-4", "23px");
   const heading = getComputedStyle(el.querySelector("[data-section-heading]")!);
