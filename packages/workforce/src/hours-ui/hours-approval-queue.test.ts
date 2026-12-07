@@ -860,7 +860,17 @@ it.each([
       expect(new Set(rights).size).toBe(1);
       const pieces = leafTexts(dated!);
       expect(pieces.map((piece) => piece.textContent)).toEqual(["20:00 –", "Wed 14 Oct", "01:30"]);
-      expect(pieces.map(lineCount)).toEqual([1, large ? 2 : 1, 1]);
+      const piecesFit = pieces.map((piece) => {
+        const whole = piece.cloneNode(true) as HTMLElement;
+        whole.style.cssText = "position: absolute; display: inline-block; text-wrap: nowrap";
+        dated!.append(whole);
+        const fits =
+          whole.getBoundingClientRect().width <=
+          parseFloat(getComputedStyle(dated!.parentElement!).width);
+        whole.remove();
+        return fits;
+      });
+      expect(pieces.map((piece) => lineCount(piece) === 1)).toEqual(piecesFit);
       const [, date, time] = pieces.map((piece) => piece.getBoundingClientRect());
       const end = pieces[1]!.parentElement!.cloneNode(true) as HTMLElement;
       end.style.cssText = "position: absolute; display: inline-block; text-wrap: nowrap";
