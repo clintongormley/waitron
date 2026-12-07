@@ -970,7 +970,7 @@ export class ProductList extends LitElement {
         key: "price",
         choosable: "shown",
         label: t("product.price"),
-        align: "end",
+        numeric: true,
         // The list has no VAT column; a variant whose takeaway rate differs from its product's notes
         // it under its price, since nothing else on the row would show it.
         cell: (row) => {
@@ -1222,6 +1222,7 @@ export class ProductList extends LitElement {
       hideHeadingLabel: column.hideHeadingLabel,
       help: column.help,
       align: column.align,
+      numeric: column.numeric,
       choosable: column.choosable,
       pinned: column.pinned,
       activatesRow: column.activatesRow,
