@@ -225,3 +225,36 @@ it.each(["en-GB", "es-ES"] as const)(
     expect(total.textContent).toContain("8 h 00 min");
   },
 );
+
+it("names a frozen period that is not a whole month and shows a lowered total with a minus sign", async () => {
+  const view = hoursView();
+  view.closures = [
+    {
+      closureId: "frozen-fortnight",
+      period: { start: "2026-01-01", end: "2026-01-16" },
+      clock: view.clock,
+      scheduledCloseAt: "2026-01-16T04:00Z",
+      closedAt: "2026-01-16T04:00Z",
+      closureHash: "stored",
+      frozenWorkedMinutes: 480,
+    },
+  ];
+  view.record.closedPeriodImpacts = [
+    {
+      closureId: "frozen-fortnight",
+      personId: "p1",
+      beforeWorkedMinutes: 480,
+      afterWorkedMinutes: 390,
+      deltaWorkedMinutes: -90,
+    },
+  ];
+  const { el } = await mount(view);
+  const root = el.shadowRoot!;
+  const closed = root.querySelector("[data-closure]")!;
+  expect(closed.querySelector("h2")!.textContent!.trim()).toBe(t("hours.frozen"));
+  expect(closed.querySelector("p")!.textContent!.trim()).not.toBe("");
+  const impact = [...root.querySelector("[data-impact]")!.querySelectorAll("dd")].map((dd) =>
+    dd.textContent!.trim(),
+  );
+  expect(impact).toEqual(["8 h 00 min", "6 h 30 min", "−1 h 30 min"]);
+});
