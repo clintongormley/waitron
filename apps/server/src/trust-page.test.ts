@@ -120,6 +120,9 @@ describe("the Spanish guide", () => {
   it("explains when there is no certificate to download", () => {
     const html = renderTrustPage({ ...base, locale: "es", caAvailable: false });
     expect(html).toContain(TRUST_PAGE_WORDS.es.unavailable);
+    expect(html).toContain(
+      "Un aviso del certificado significa que no se ha podido verificar la conexión.",
+    );
     expect(html).not.toContain('href="/ca.crt"');
   });
 

@@ -538,7 +538,7 @@ describe("a box that lost its own record", () => {
     expect(english).toContain(escapeHtml("This box has lost its record of which box it is"));
     expect(english).toContain(
       escapeHtml(
-        "It holds a copy of the venue's data but not its own role, so it does not sell or send anything to the tax agency, in case it is the venue's spare. The main box keeps selling. If it restarts while this box is stopped, it may wait to hear from this box. The venue’s data stays on the main box.",
+        "It holds a copy of the venue's data but not its own role, so it does not sell or send anything to the tax agency, in case it is the venue's spare. The main box keeps selling. If the main box restarts while this box is stopped, it may wait for a reply from this box. The venue's data stays on the main box.",
       ),
     );
     expect(english).toContain('<button type="submit">Retry a normal boot</button>');
@@ -548,7 +548,7 @@ describe("a box that lost its own record", () => {
     );
     expect(spanish).toContain(
       escapeHtml(
-        "Guarda una copia de los datos del local, pero no su propio papel, así que no vende ni envía nada a Hacienda, por si es el servidor de reserva del local. El servidor principal sigue vendiendo. Si se reinicia mientras este servidor está detenido, puede quedarse esperando una respuesta. Los datos del local siguen en el servidor principal.",
+        "Guarda una copia de los datos del local, pero no su propio papel, así que no vende ni envía nada a Hacienda, por si es el servidor de reserva del local. El servidor principal sigue vendiendo. Si se reinicia mientras este servidor está detenido, puede quedarse esperando a que este servidor responda. Los datos del local siguen en el servidor principal.",
       ),
     );
     expect(spanish).toContain('<button type="submit">Reintentar un arranque normal</button>');

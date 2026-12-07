@@ -343,16 +343,16 @@ describe("renderStartAgainSection", () => {
       expect(none).not.toContain("aria-invalid");
     }
     expect(START_AGAIN_PAGE_WORDS["en-GB"].throttled(1)).toBe(
-      "Too many wrong passwords. This choice is blocked for 1 minute. Nothing was changed.",
+      "Too many wrong passwords. Recovery actions that need the administrator password are blocked for 1 minute. Nothing was changed.",
     );
     expect(START_AGAIN_PAGE_WORDS["en-GB"].throttled(4)).toBe(
-      "Too many wrong passwords. This choice is blocked for 4 minutes. Nothing was changed.",
+      "Too many wrong passwords. Recovery actions that need the administrator password are blocked for 4 minutes. Nothing was changed.",
     );
     expect(START_AGAIN_PAGE_WORDS["es-ES"].throttled(1)).toBe(
-      "Demasiadas contraseñas incorrectas. Esta opción está bloqueada durante 1 minuto. No se ha cambiado nada.",
+      "Demasiadas contraseñas incorrectas. Las opciones de recuperación que requieren la contraseña de administrador están bloqueadas durante 1 minuto. No se ha cambiado nada.",
     );
     expect(START_AGAIN_PAGE_WORDS["es-ES"].throttled(4)).toBe(
-      "Demasiadas contraseñas incorrectas. Esta opción está bloqueada durante 4 minutos. No se ha cambiado nada.",
+      "Demasiadas contraseñas incorrectas. Las opciones de recuperación que requieren la contraseña de administrador están bloqueadas durante 4 minutos. No se ha cambiado nada.",
     );
   });
 

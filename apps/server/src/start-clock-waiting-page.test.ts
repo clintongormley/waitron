@@ -433,7 +433,7 @@ it("shows the reason the restore's time could not be set when known", async () =
 
 it("on the box's own screen says its time does not count", () =>
   withPage("es-ES", async (page) => {
-    await open(page, 0, { fromBox: true });
+    const box = await open(page, 0, { fromBox: true });
     const es = START_CLOCK_WAITING_WORDS["es-ES"];
     await page.getByLabel(es.keyLabel).fill(KEY);
     await page.getByRole("button", { name: es.keyContinue }).click();
@@ -442,6 +442,14 @@ it("on the box's own screen says its time does not count", () =>
     expect(refusal).toBe(es.onBox);
     expect(refusal).toMatch(/^[^.]+\.$/u);
     expect(await page.locator("#clock-device").innerText()).toBe("");
+    await page.route("**/restore-clock/compare", (route) => route.abort());
+    await Promise.all([
+      page.waitForRequest("**/restore-clock/compare"),
+      page.getByRole("button", { name: es.thisDevice }).click(),
+    ]);
+    expect(await page.getByRole("status").innerText()).toBe(es.onBox);
+    expect(box.sets).toEqual([]);
+    expect(box.confirmation()).toBeNull();
   }));
 
 /** The page has left for the server's `/`, its key field emptied first. */
