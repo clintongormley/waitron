@@ -509,7 +509,7 @@ describe("reasonWords", () => {
 
   it("adds the bill limit, and nothing for Always", () => {
     expect(reasonWords({ ...free, maxAmount: "30.00" }, dish)).toBe(
-      `Free · up to ${money("30.00")} a bill`,
+      `Free · up to ${money("30.00")}\u00a0a\u00a0bill`,
     );
     expect(reasonWords({ ...free, maxAmount: "0.00" }, dish)).toBe("Free");
     setLocale("es");

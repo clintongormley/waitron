@@ -1638,7 +1638,7 @@ export const en = {
   "discount.kind_percent": "a percentage",
   "discount.kind_amount": "an amount",
   "discount.percent_up_to": "up to {percent}",
-  "discount.bill_limit": "up to {amount} a bill",
+  "discount.bill_limit": "up to {amount}\u00a0a\u00a0bill",
   "discount.make_free": "Make {n} {dish} free",
   "discount.make_one_free": "Make {dish} free",
   "discount.take_off": "Take {off} off {n} {dish}",
