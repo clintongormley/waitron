@@ -2525,6 +2525,7 @@ jobs:
           echo "release=$VERSION_ID" >> "$GITHUB_OUTPUT"
           version=$(pnpm --fail-if-no-match --filter @waitron/till exec playwright --version)
           echo "version=${version#Version }" >> "$GITHUB_OUTPUT"
+          echo "month=$(date -u +%Y-%m)" >> "$GITHUB_OUTPUT"
 
       - name: Restore cached Chromium for the Vitest driver
         uses: actions/cache/restore@v6
@@ -2558,6 +2559,23 @@ jobs:
         timeout-minutes: 1
         run: rm -rf -- "$HOME"/.cache/ms-playwright/webkit-*
 
+      - name: Restore cached WebKit library packages
+        uses: actions/cache/restore@v6
+        id: webkit-apt-cache
+        timeout-minutes: 2
+        continue-on-error: true
+        with:
+          path: ~/.cache/webkit-apt/*.deb
+          key: webkit-apt-${{ runner.os }}-${{ runner.arch }}-${{ steps.playwright-version.outputs.release }}-${{ steps.playwright-version.outputs.version }}-${{ steps.playwright-version.outputs.month }}
+          restore-keys: |
+            webkit-apt-${{ runner.os }}-${{ runner.arch }}-${{ steps.playwright-version.outputs.release }}-${{ steps.playwright-version.outputs.version }}-
+            webkit-apt-${{ runner.os }}-${{ runner.arch }}-${{ steps.playwright-version.outputs.release }}-
+
+      - name: Clear incomplete WebKit library packages
+        if: steps.webkit-apt-cache.outputs.cache-matched-key == ''
+        timeout-minutes: 1
+        run: rm -rf -- "$HOME/.cache/webkit-apt"
+
       - name: Install WebKit system libraries
         timeout-minutes: 5
         run: |
@@ -2570,6 +2588,9 @@ jobs:
           # Keep dpkg in the process group that the root-owned timeout can stop.
           printf 'Dpkg::Use-Pty "false";\n' > "$apt_config"
           printf 'DPkg::Lock::Timeout "60";\n' >> "$apt_config"
+          mkdir -p "$HOME/.cache/webkit-apt/partial"
+          printf 'Dir::Cache::Archives "%s/";\n' "$HOME/.cache/webkit-apt" >> "$apt_config"
+          printf 'APT::Keep-Downloaded-Packages "true";\n' >> "$apt_config"
           # The CLI can exit on TERM before timeout would send a second signal to its children.
           for attempt in 1 2; do
             if sudo -n APT_CONFIG="$apt_config" "$gnu_timeout" -s KILL 90 "$node" "$playwright_cli" install-deps webkit; then
@@ -2618,6 +2639,16 @@ jobs:
             fi
           done
           exit 1
+
+      # Only main saves: a pull request's entry would serve only that pull request's own later runs.
+      - name: Save the WebKit library packages
+        if: github.ref == 'refs/heads/main' && steps.webkit-apt-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v6
+        timeout-minutes: 2
+        continue-on-error: true
+        with:
+          path: ~/.cache/webkit-apt/*.deb
+          key: ${{ steps.webkit-apt-cache.outputs.cache-primary-key }}
 
       - name: Install Playwright WebKit
         timeout-minutes: 3

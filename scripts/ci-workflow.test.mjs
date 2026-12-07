@@ -4297,14 +4297,16 @@ describe("the WebKit start-up job", () => {
           ...process.env,
           STUB_DIR: dir,
           RUNNER_TEMP: dir,
+          HOME: dir,
           DPKG_REFUSALS: String(refusals),
           SLEEP_OVERRUN: String(sleepOverrun),
         },
       });
       expect(result.error, `${result.stdout}${result.stderr}`).toBeUndefined();
       expect(readFileSync(join(dir, "webkit-apt.conf"), "utf8")).toBe(
-        'Dpkg::Use-Pty "false";\nDPkg::Lock::Timeout "60";\n',
+        `Dpkg::Use-Pty "false";\nDPkg::Lock::Timeout "60";\nDir::Cache::Archives "${dir}/.cache/webkit-apt/";\nAPT::Keep-Downloaded-Packages "true";\n`,
       );
+      expect(existsSync(join(dir, ".cache/webkit-apt/partial"))).toBe(true);
       const calls = existsSync(join(dir, "calls"))
         ? readFileSync(join(dir, "calls"), "utf8").trim().split("\n")
         : [];
@@ -4381,7 +4383,64 @@ describe("the WebKit start-up job", () => {
     );
   });
 
-  it("restores Chromium and saves only WebKit under a separate cache key", () => {
+  it("installs the WebKit libraries from cached packages that only main saves", () => {
+    const steps = workflowSteps(job("test-webkit-startup").body.join("\n"));
+    const installAt = steps.findIndex((step) => step.command.includes("install-deps webkit"));
+    const install = steps[installAt];
+    expect(install.command).toContain('mkdir -p "$HOME/.cache/webkit-apt/partial"');
+    expect(install.command).toContain(
+      `printf 'Dir::Cache::Archives "%s/";\\n' "$HOME/.cache/webkit-apt" >> "$apt_config"`,
+    );
+    expect(install.command).toContain(
+      `printf 'APT::Keep-Downloaded-Packages "true";\\n' >> "$apt_config"`,
+    );
+
+    const path = "~/.cache/webkit-apt/*.deb";
+    const restoreAt = steps.findIndex(
+      (step) => step.uses?.startsWith("actions/cache/restore@") && step.with.path === path,
+    );
+    expect(restoreAt, "the package restore").toBeGreaterThan(-1);
+    expect(restoreAt, "restore before install").toBeLessThan(installAt);
+    const restore = steps[restoreAt];
+    const prefix =
+      "webkit-apt-${{ runner.os }}-${{ runner.arch }}-${{ steps.playwright-version.outputs.release }}-";
+    const withVersion = `${prefix}\${{ steps.playwright-version.outputs.version }}-`;
+    expect(restore.with.key).toBe(`${withVersion}\${{ steps.playwright-version.outputs.month }}`);
+    expect(restore.with["restore-keys"]).toBe("|");
+    const body = job("test-webkit-startup").body;
+    const keysAt = body.indexOf(
+      "          restore-keys: |",
+      body.indexOf(`          key: ${restore.with.key}`),
+    );
+    expect(body.slice(keysAt + 1, keysAt + 3)).toEqual([
+      `            ${withVersion}`,
+      `            ${prefix}`,
+    ]);
+    expect(body[keysAt + 3].trim()).toBe("");
+    expect(restore.if).toBeUndefined();
+    const clear = steps[restoreAt + 1];
+    expect(clear.if).toBe(`steps.${restore.id}.outputs.cache-matched-key == ''`);
+    expect(clear.timeoutMinutes).toBe("1");
+    expect(clear.command.trim()).toBe('rm -rf -- "$HOME/.cache/webkit-apt"');
+    const version = steps.find((step) => step.id === "playwright-version");
+    expect(version.command).toContain('echo "month=$(date -u +%Y-%m)" >> "$GITHUB_OUTPUT"');
+
+    const saves = steps.filter((step) => step.uses?.startsWith("actions/cache/save@"));
+    expect(saves).toHaveLength(1);
+    const [save] = saves;
+    expect(steps.indexOf(save)).toBeGreaterThan(installAt);
+    expect(save.if).toBe(
+      `github.ref == 'refs/heads/main' && steps.${restore.id}.outputs.cache-hit != 'true'`,
+    );
+    expect(save.with.path).toBe(path);
+    expect(save.with.key).toBe(`\${{ steps.${restore.id}.outputs.cache-primary-key }}`);
+    for (const cacheStep of [restore, save]) {
+      expect(cacheStep.continueOnError, cacheStep.step).toBe("true");
+      expect(cacheStep.timeoutMinutes, cacheStep.step).toBe("2");
+    }
+  });
+
+  it("restores Chromium and caches the WebKit browser under its own key", () => {
     const steps = workflowSteps(job("test-webkit-startup").body.join("\n"));
     const [chromium, webkit] = steps.filter((step) => step.uses?.startsWith("actions/cache"));
     expect(chromium.uses).toMatch(/^actions\/cache\/restore@/);
