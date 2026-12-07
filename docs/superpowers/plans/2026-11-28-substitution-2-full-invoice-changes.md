@@ -813,7 +813,9 @@ nothing was issued."; unpaid_unsupported became one sentence per reason the box 
 `sale.reissue_not_admitted` (not fully paid; took an advance off, or was taken off another bill as
 one; is an advance), worded by `customer_change.not_fully_paid`, `customer_change.advance_taken_off`
 and `customer_change.is_advance`; sale.customer_different and sale.customer_fix_after_difference
-are not worded, as the route moves the invoice instead (apps/server/src/customer-change.ts, MOVES)._
+are not worded, as the route moves the invoice instead (apps/server/src/customer-change.ts, MOVES);
+`already_moved` reads "This invoice has already gone to another customer."
+(`customer_change.already_moved`)._
 
 `{sent}` reuses CORRECT-FULL-INVOICE PR 5's "is printing" / "is being emailed to …" / "has been
 emailed to …".
