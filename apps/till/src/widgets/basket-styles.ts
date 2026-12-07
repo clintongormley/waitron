@@ -8,7 +8,7 @@ import { draftRowStyles, notOfferedBadgeStyles } from "./draft-row.js";
 import { lineExtrasEditorStyles } from "./line-extras-editor.js";
 import { nutritionIconStyles } from "./nutrition-icons.js";
 import { priceWasStyles } from "./price-was.js";
-import { OPEN_INSET, openRowBox } from "./row-text.js";
+import { OPEN_BORDER, openRowBox } from "./row-text.js";
 import { setMenuTagStyles } from "./set-menu-presentation.js";
 
 export const basketStyles = [
@@ -77,13 +77,20 @@ export const basketStyles = [
       padding-inline-start: var(--wt-space-3);
     }
 
-    /* The row the Cancel sheet is open for, so two identical dishes are told apart; its name keeps
-       its place inside the box's margin and border. */
+    /* The row the Cancel sheet is open for, boxed as an opened row is so two identical dishes are
+       told apart. The box is drawn behind the row, not as its margin and border, which would widen
+       the basket's end column for every row. */
     :host .order-lines > .entry[data-cancelling] {
-      ${openRowBox}
+      position: relative;
+      isolation: isolate;
+      padding-block: calc(var(--wt-space-1) + ${OPEN_BORDER});
     }
-    :host([counter-ticket]) .order-lines > .entry[data-cancelling] {
-      padding-inline-start: calc(var(--wt-space-3) - ${OPEN_INSET});
+    :host .order-lines > .entry[data-cancelling]::before {
+      content: "";
+      position: absolute;
+      inset: 0;
+      z-index: -1;
+      ${openRowBox}
     }
 
     .entry-end {

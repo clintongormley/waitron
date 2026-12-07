@@ -2739,7 +2739,7 @@ describe("till-app: comping a stored counter order", () => {
     });
 
     it.each([390, 1280])(
-      "starts a sent row's name where an unsent row's quantity starts, boxed or not, at %i px",
+      "starts a sent row's name where an unsent row's quantity starts, and keeps its price and × at the rows' end, boxed or not, at %i px",
       async (width) => {
         await page.viewport(width, 800);
         try {
@@ -2750,12 +2750,19 @@ describe("till-app: comping a stored counter order", () => {
             [".entry:not(.draft-row) .product-name", ".entry.draft-row .row-qty"].map(
               (selector) => inBasket(el, selector)!.getBoundingClientRect().left,
             );
+          const ends = () =>
+            [".line-total", ".line > wt-button:last-child"].map(
+              (selector) =>
+                inBasket(el, `.entry:not(.draft-row) ${selector}`)!.getBoundingClientRect().right,
+            );
           const [name, quantity] = lefts();
           expect(name).toBe(quantity);
+          const [price, remove] = ends();
           await press(el, inBasket(el, '[data-cancel-line="0"]')!);
           await basket(el).updateComplete;
           expect(inBasket(el, ".entry[data-cancelling]")).not.toBeNull();
           expect(lefts()).toEqual([name, quantity]);
+          expect(ends()).toEqual([price, remove]);
         } finally {
           await page.viewport(1280, 900);
         }
@@ -2783,17 +2790,26 @@ describe("till-app: comping a stored counter order", () => {
       probe.remove();
       const boxed = () =>
         rows().map((row) => {
-          const style = getComputedStyle(row);
+          const style = getComputedStyle(row, "::before");
           return style.borderTopStyle === "solid"
             ? [style.borderTopWidth, style.borderTopColor]
             : null;
         });
       expect(boxed()).toEqual([null, null]);
+      const ends = () =>
+        rows().map((row) =>
+          [".line-total", ".line > wt-button:last-child"].map(
+            (selector) => row.querySelector(selector)!.getBoundingClientRect().right,
+          ),
+        );
+      const closed = ends();
+      expect(closed[1]).toEqual(closed[0]);
 
       await press(el, rows()[1]!.querySelector<HTMLElement>("[data-cancel-dish]")!);
       expect(cancelSheet(el)).not.toBeNull();
       await basket(el).updateComplete;
       expect(boxed()).toEqual([null, ["2px", primary]]);
+      expect(ends()).toEqual(closed);
 
       await userEvent.keyboard("{Escape}");
       await flush(el);
