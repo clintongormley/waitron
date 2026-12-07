@@ -1225,7 +1225,10 @@ The spec assigns the [monthly shared UI sweep](superpowers/specs/2026-12-02-one-
   Top sellers, Sales by category and Planned vs actual use the shared card. So do By action, By stage
   and By reason in `adjustment-report-screen.ts`. The spec’s `reason-tables.ts` reference points to
   the reorderable lists in Adjustments settings. Orders uses numeric columns for Total and Still
-  owed, and the Adjustment report uses them for its figures. Adopt numeric columns in the other tables.
+  owed. The Adjustment report, Invoices and Find an invoice customer use them for their figures.
+  Adopt numeric columns in the other tables, including prices in Products, Set menus and Menu
+  Structure, the product count in Units, the Held count in Fiscal filing and the amount in the
+  backup audit.
   On a list with Filters, show each chosen filter as a tag with ✕ and Clear all. Lane item;
   [spec](superpowers/specs/2026-12-02-one-of-each-ui-design.md#round-12--report-tables-a1815).
 - **A1817. One of each, round 13: features built twice** (owner, 2026-12-02). My hours, its day view,

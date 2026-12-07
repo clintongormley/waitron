@@ -601,21 +601,21 @@ export class TaxOfficeScreen extends LitElement {
         key: "total",
         label: t("tax_office.col.total"),
         choosable: "shown",
-        align: "end",
+        numeric: true,
         cell: (invoice) => money(invoice.total),
       },
       {
         key: "base",
         label: t("tax_office.col.base"),
         choosable: "shown",
-        align: "end",
+        numeric: true,
         cell: (invoice) => lines(invoice, "base", (line) => money(line.base)),
       },
       {
         key: "rate",
         label: t("tax_office.col.rate"),
         choosable: "shown",
-        align: "end",
+        numeric: true,
         cell: (invoice) =>
           lines(invoice, "rate", (line) => formatPercent(Number(line.rate), locale)),
       },
@@ -623,7 +623,7 @@ export class TaxOfficeScreen extends LitElement {
         key: "tax",
         label: t("tax_office.col.tax"),
         choosable: "shown",
-        align: "end",
+        numeric: true,
         cell: (invoice) => lines(invoice, "tax", (line) => money(line.tax)),
       },
     ];
