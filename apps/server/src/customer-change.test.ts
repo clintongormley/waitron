@@ -421,6 +421,69 @@ describe("POST /api/transactions/:saleId/customer-change", () => {
     ]);
   });
 
+  /** A change whose corrective's email failed for good; the corrective as the answer names it. */
+  async function correctiveEmailFailed() {
+    const { saleId } = await fixture.fullInvoice(venue, { cash: "37.00" });
+    const answer = await change(
+      saleId,
+      {
+        ...renamed("Harbour Foods Ltd"),
+        correctiveDelivery: { medium: "email", recipient: "accounts@harbour.test" },
+      },
+      { app: mailApp },
+    );
+    expect(answer.status, JSON.stringify(answer.json)).toBe(200);
+    const { corrective } = answer.json as { corrective: { saleId: string; sent: { id: string } } };
+    await inTx(venue, async (tx) => {
+      const started = await startInvoiceEmail(tx, corrective.sent.id);
+      const failed = { status: "failed", failureCode: "transport_failed" } as const;
+      await settleInvoiceEmail(tx, started!, 5, failed, new Date());
+    });
+    return corrective;
+  }
+
+  it("names the corrective's sale and attempt by which Find a bill's retry sends it again", async () => {
+    const corrective = await correctiveEmailFailed();
+
+    const resent = await send(
+      mailApp,
+      adminCookie,
+      "POST",
+      `/api/transactions/${corrective.saleId}/deliveries/${corrective.sent.id}/retry`,
+      { requestKey: randomUUID() },
+    );
+
+    expect(resent.status, JSON.stringify(resent.json)).toBe(200);
+    expect(resent.json).toMatchObject({ medium: "email", status: "queued" });
+    expect(await deliveriesOf(corrective.saleId)).toEqual([
+      { medium: "email", recipient: "accounts@harbour.test", printerId: null },
+      { medium: "email", recipient: "accounts@harbour.test", printerId: null },
+    ]);
+  });
+
+  it("names the corrective's sale by which Find a bill's reprint prints it", async () => {
+    const corrective = await correctiveEmailFailed();
+
+    const printed = await send(
+      venue.app,
+      adminCookie,
+      "POST",
+      `/api/transactions/${corrective.saleId}/reprint`,
+      {},
+    );
+
+    expect(printed.status, JSON.stringify(printed.json)).toBe(200);
+    expect(await deliveriesOf(corrective.saleId)).toEqual([
+      { medium: "email", recipient: "accounts@harbour.test", printerId: null },
+      { medium: "receipt", recipient: null, printerId: null },
+    ]);
+    expect(
+      venue.db.all(
+        sql`select printer_id as printer from print_jobs where sale_id = ${corrective.saleId}`,
+      ),
+    ).toEqual([{ printer: receiptPrinterId() }]);
+  });
+
   it("sends the corrective the way the invoice went when the till names none", async () => {
     const { saleId } = await fixture.fullInvoice(venue, { cash: "37.00" });
     await fixture.markDelivered(venue, saleId, { medium: "a4", pagePrinterId: officeId });
