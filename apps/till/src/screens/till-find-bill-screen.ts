@@ -81,9 +81,6 @@ export class TillFindBillScreen extends LitElement {
           --find-bill-edge: 0px;
         }
       }
-      .sale {
-        padding-inline: calc(var(--wt-space-3) + var(--wt-space-1) / 2 + var(--find-bill-edge));
-      }
       .band {
         display: grid;
         gap: var(--wt-space-2);

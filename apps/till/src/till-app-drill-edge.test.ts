@@ -18,16 +18,17 @@ import {
   transactionRow,
 } from "../test/find-bill-fixtures.js";
 import { asPage, expectAtEdges } from "../test/page-layout.js";
-import { cleanupWidgets, mountWidget } from "./widgets/test-helpers.js";
+import { cleanupWidgets, mountWidget, tokenColour, type Theme } from "./widgets/test-helpers.js";
 import type { TillApp } from "./till-app.js";
 import "./till-app.js";
 
-/** A phone on the Floor, signed in, its page laid out at `width` × `height`; drawn as a till when
+/** A device on the Floor, signed in, its page laid out at `width` × `height`; drawn as a till when
  * its shorter side is 600 px or more. */
-async function phoneOnFloor(
+async function onFloor(
   width: number,
   height: number,
   overrides: Record<string, unknown> = {},
+  theme?: Theme,
 ): Promise<TillApp> {
   await page.viewport(width, height);
   const api = stubApi({
@@ -42,10 +43,11 @@ async function phoneOnFloor(
     getRefundableTenders: vi.fn().mockResolvedValue([]),
     ...overrides,
   });
-  const { el, host } = await mountWidget<TillApp>("till-app", {
-    api,
-    smallScreen: Math.min(width, height) < 600,
-  });
+  const { el, host } = await mountWidget<TillApp>(
+    "till-app",
+    { api, smallScreen: Math.min(width, height) < 600 },
+    theme,
+  );
   asPage(host, el);
   await flush(el);
   emit(lock(el), "logged-in", { personId: "p1", displayName: "Ana", permissions: [] });
@@ -91,7 +93,7 @@ describe("a drill screen with its own top bar reaches the window's top and sides
   ])(
     "at %i × %i, Find a bill, the receipt it opens and Back again, with no jump",
     async (width, height) => {
-      const el = await phoneOnFloor(width, height);
+      const el = await onFloor(width, height);
       await openFindBill(el);
       await expectAtEdges(topBar(findBill(el)), "Find a bill's bar");
       const view = await openFoundReceipt(el);
@@ -106,7 +108,7 @@ describe("a drill screen with its own top bar reaches the window's top and sides
   );
 
   it("at 390 × 844, Find a bill's search and the receipt's paper sit where frames be and bf put them", async () => {
-    const el = await phoneOnFloor(390, 844);
+    const el = await onFloor(390, 844);
     await openFindBill(el);
     const search = findBill(el).shadowRoot!.querySelector(".search")!.getBoundingClientRect();
     expect(search.left).toBe(12);
@@ -119,7 +121,7 @@ describe("a drill screen with its own top bar reaches the window's top and sides
   });
 
   it("at 844 × 390, Find a bill's search stays 12px inside the page's padding", async () => {
-    const el = await phoneOnFloor(844, 390);
+    const el = await onFloor(844, 390);
     await openFindBill(el);
     const search = findBill(el).shadowRoot!.querySelector(".search")!.getBoundingClientRect();
     expect(search.left).toBe(24 + 12);
@@ -127,7 +129,7 @@ describe("a drill screen with its own top bar reaches the window's top and sides
   });
 
   it("at 780 × 390, over the floor's job list, the drill stays inside the window", async () => {
-    const el = await phoneOnFloor(780, 390);
+    const el = await onFloor(780, 390);
     await vi.waitFor(() => expect(floor(el)!.hasAttribute("data-floor-job-list")).toBe(true));
     await openFindBill(el);
     await expectAtEdges(topBar(findBill(el)), "Find a bill's bar");
@@ -156,7 +158,7 @@ const sides = (box: Element) => {
   return { start: rect.left, end: innerWidth - rect.right };
 };
 
-describe("wider than a phone, the white under a drill's top bar reaches the window's sides as the bar does", () => {
+describe("wider than a phone, Find a bill's rows and the receipt's action panel reach the window's sides as the bar does", () => {
   const oldWidth = innerWidth,
     oldHeight = innerHeight;
   beforeEach(resetBillPayDrafts);
@@ -165,14 +167,16 @@ describe("wider than a phone, the white under a drill's top bar reaches the wind
     await page.viewport(oldWidth, oldHeight);
   });
 
+  const rowFills = new Map<string, string>();
   it.each([
-    [844, 390],
-    [1280, 800],
-    [800, 1280],
-  ])(
-    "at %i × %i, Find a bill's rows and their lines reach both sides; the words keep their place",
-    async (width, height) => {
-      const el = await phoneOnFloor(width, height, withRows);
+    [844, 390, "light"],
+    [1280, 800, "light"],
+    [800, 1280, "light"],
+    [1280, 800, "dark"],
+  ] as const)(
+    "at %i × %i (%s), Find a bill's rows and their lines reach both sides; the words keep their place",
+    async (width, height, theme) => {
+      const el = await onFloor(width, height, withRows, theme);
       await openFindBill(el);
       const root = findBill(el).shadowRoot!;
       await vi.waitFor(() => expect(root.querySelectorAll(".sale")).toHaveLength(2));
@@ -184,8 +188,19 @@ describe("wider than a phone, the white under a drill's top bar reaches the wind
         expect(sides(row.querySelector(".time")!).start).toBe(24 + 14);
         expect(sides(row.querySelector(".amount")!).end).toBe(24 + 14);
       }
-      for (const row of root.querySelectorAll(".sale"))
+      const surface = tokenColour(root, "--wt-color-surface");
+      for (const row of root.querySelectorAll(".sale")) {
         expect(sides(row)).toEqual({ start: 0, end: 0 });
+        const paint = getComputedStyle(row);
+        expect(paint.backgroundColor).toBe(surface);
+        expect(parseFloat(paint.borderBlockEndWidth)).toBeGreaterThan(0);
+        expect(paint.borderBlockEndColor).toBe(tokenColour(root, "--wt-color-border"));
+      }
+      rowFills.set(`${theme}-${width}`, surface);
+      if (theme === "dark") {
+        expect(rowFills.get(`light-${width}`), "run with the light row").toBeDefined();
+        expect(surface).not.toBe(rowFills.get(`light-${width}`));
+      }
     },
   );
 
@@ -195,7 +210,7 @@ describe("wider than a phone, the white under a drill's top bar reaches the wind
   ])(
     "at %i × %i, the receipt's action panel and its top line reach both sides; its buttons keep their place",
     async (width, height) => {
-      const el = await phoneOnFloor(width, height);
+      const el = await onFloor(width, height);
       await openFindBill(el);
       const view = await openFoundReceipt(el);
       const foot = view.shadowRoot!.querySelector("wt-foot-button-bar")!;
@@ -212,7 +227,7 @@ describe("wider than a phone, the white under a drill's top bar reaches the wind
   );
 
   it("at 844 × 390, the receipt's action column runs to the window's end; its buttons keep their place", async () => {
-    const el = await phoneOnFloor(844, 390);
+    const el = await onFloor(844, 390);
     await openFindBill(el);
     const view = await openFoundReceipt(el);
     const foot = view.shadowRoot!.querySelector("wt-foot-button-bar")!;

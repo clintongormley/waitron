@@ -137,7 +137,7 @@ export const findBillRowStyles = css`
     inline-size: 100%;
     min-block-size: var(--wt-tap-min);
     padding: calc(var(--wt-space-2) + var(--wt-space-1) / 2)
-      calc(var(--wt-space-3) + var(--wt-space-1) / 2);
+      calc(var(--wt-space-3) + var(--wt-space-1) / 2 + var(--find-bill-edge, 0px));
     border: 0;
     border-block-end: var(--wt-field-line-width) solid var(--wt-color-border);
     background: var(--wt-color-surface);
