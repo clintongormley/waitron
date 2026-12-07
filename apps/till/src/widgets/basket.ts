@@ -768,7 +768,18 @@ export class TillBasket extends LitElement {
                     this.#lineName(line),
                   ),
                 );
-              else if (!this.#lineReadOnly(line)) this.store.removeLine(index);
+              else if (
+                !this.#lineReadOnly(line) &&
+                this.dispatchEvent(
+                  new CustomEvent("remove-draft-line", {
+                    detail: { line },
+                    bubbles: true,
+                    composed: true,
+                    cancelable: true,
+                  }),
+                )
+              )
+                this.store.removeLine(index);
             },
             onOpenDetails: () => this.openLineDetails(line),
             onToggleEditor: () => this.#toggleEditor(line),

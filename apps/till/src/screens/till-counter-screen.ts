@@ -67,7 +67,7 @@ import { owedReader } from "../state/counter-owed.js";
 import { diningControl, diningShown } from "../widgets/dining-choice.js";
 import type { TillApi } from "../api/client.js";
 import type { TillLiveConnection } from "../api/live-connection.js";
-import "./till-counter-floor.js";
+import { counterFloorView } from "./counter-floor-view.js";
 import type { CounterWaitingOrder, HeldOrderSummary, OrderFlow } from "../api/orders-api.js";
 import type { FloorZone, TableState } from "../api/floor-api.js";
 import type { Station } from "../api/kitchen-api.js";
@@ -586,12 +586,12 @@ export class TillCounterScreen extends LitElement {
   }
 
   readonly #undo = new DraftUndo(this);
+  #undoInMenu = false;
 
   #undoAllowed(): boolean {
     return (
       this.#undo.store === this.store &&
-      !this.wide &&
-      this.menuOpen &&
+      (this.wide ? !this.#undoInMenu : this.#undoInMenu === this.menuOpen) &&
       this.#editsDraft &&
       !this.busy &&
       !this.orderInFlight
@@ -599,14 +599,28 @@ export class TillCounterScreen extends LitElement {
   }
 
   async #removeLastAdded(line: OrderLine): Promise<void> {
+    this.#undoInMenu = !this.wide;
     this.#undo.remove(this.store, [line]);
     await this.#showMenu(true);
+  }
+
+  async #removeFromBasket(line: OrderLine): Promise<void> {
+    this.#undoInMenu = false;
+    this.#undo.remove(this.store, [line]);
+    await this.#focusAfterRemoval();
   }
 
   async #undoRemoval(): Promise<void> {
     if (!this.#undoAllowed()) return;
     this.#undo.undo();
-    await this.#showMenu(true);
+    if (this.#undoInMenu) await this.#showMenu(true);
+    else await this.#focusAfterRemoval();
+  }
+
+  async #focusAfterRemoval(): Promise<void> {
+    await this.updateComplete;
+    await this.renderRoot.querySelector("till-basket")?.updateComplete;
+    this.renderRoot.querySelector<HTMLElement>("#counter-title")?.focus({ preventScroll: true });
   }
 
   #lastAdded() {
@@ -799,7 +813,7 @@ export class TillCounterScreen extends LitElement {
         }
         ${this.#menu()}`,
         footer: narrow
-          ? html`${menuUp ? undoBar(this.#undo, () => void this.#undoRemoval()) : nothing}
+          ? html`${menuUp && this.#undoInMenu ? undoBar(this.#undo, () => void this.#undoRemoval()) : nothing}
             ${this.#lastAdded()}
             ${menuSheetFoot(draftItems, menuAmount, () => void this.#showMenu(false))}`
           : nothing,
@@ -852,8 +866,12 @@ export class TillCounterScreen extends LitElement {
             .orderInFlight=${this.orderInFlight}
             .discounts=${this.discounts}
             .cancellingLineId=${this.cancellingLineId}
+            @remove-draft-line=${(event: CustomEvent<{ line: OrderLine }>) => {
+              event.preventDefault();
+              void this.#removeFromBasket(event.detail.line);
+            }}
           >
-            <div slot="counter-title" class="counter-heading">
+            <div slot="counter-title" class="counter-heading" id="counter-title" tabindex="-1">
               ${
                 roundLabel === undefined
                   ? html`${t("tab.counter")}${this.zoneName === "" ? nothing : html` · <span data-service-zone>${this.zoneName}</span>`}
@@ -882,12 +900,13 @@ export class TillCounterScreen extends LitElement {
                   {
                     allowed: true,
                     binWithoutStepper: true,
-                    run: () => this.store.removeLine(this.store.lines.indexOf(line)),
+                    run: () => void this.#removeFromBasket(line),
                   },
                   portions.get(index) === "portion",
                 )}`,
             )}
           </till-basket>
+          ${this.wide || !this.#undoInMenu ? undoBar(this.#undo, () => void this.#undoRemoval()) : nothing}
           ${totals}
           ${
             heldOverpaid && balance === null
@@ -959,23 +978,9 @@ export class TillCounterScreen extends LitElement {
       !this.store.persisted &&
       this.store.lineCount === 0
     ) {
-      return html`<till-counter-floor
-        .zoneId=${this.selectedServiceZoneId}
-        .live=${this.live}
-        .refresh=${this.refreshFloorOrders}
-        .parked=${this.heldOrders.filter((order) => order.id !== this.store.id)}
-        .tables=${this.tables}
-        .zones=${this.zones}
-        .waiting=${this.counterWaiting}
-        .incomingTransfers=${this.incomingTransfers}
-        .ordersAnswered=${this.ordersAnswered}
-        .ordersUnreachable=${this.ordersUnreachable}
-        .canEditKitchenNote=${this.canEditKitchenNote}
-        .canMoveStation=${this.canMoveStation}
-        @counter-new-order=${() => {
-          this.floorBasket = true;
-        }}
-      ></till-counter-floor>`;
+      return counterFloorView(this, () => {
+        this.floorBasket = true;
+      });
     }
     return html`<div
       class="screen"
