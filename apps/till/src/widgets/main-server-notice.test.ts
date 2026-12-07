@@ -172,12 +172,13 @@ it.each([
 );
 
 it.each([
-  ["no box answers", true, "panel", "no-wifi"],
-  ["no box takes sales", false, "strip", ""],
+  ["no box answers", true, undefined, "panel", "no-wifi"],
+  ["no box takes sales", false, undefined, "panel", "warning"],
+  ["the box checks its backup", false, "bucket", "strip", ""],
 ] as const)(
   "draws the notice while %s as the variant that case calls for",
-  async (_case, noBoxAnswering, variant, icon) => {
-    const router = { waiting: true, noBoxAnswering } as unknown as ServerRouter;
+  async (_case, noBoxAnswering, waitingFor, variant, icon) => {
+    const router = { waiting: true, noBoxAnswering, waitingFor } as unknown as ServerRouter;
     const { host } = await draw(router, undefined, {
       fullScreen: true,
       floorSaysUnreachable: false,
