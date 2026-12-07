@@ -86,7 +86,7 @@ export function markOrderEdge(
   else shell.setAttribute("data-order-edge", edge);
 }
 
-/** Whether the shell's edge mark takes its header away: the table order and every drill screen
- * with its own top bar draw their own head; the Counter does not. */
+/** True when the shell's edge mark is set for anything but the Counter; the shell then draws no
+ * fallback bottom bar. */
 export const edgeHidesHeader = (shell: HTMLElement): boolean =>
   shell.hasAttribute("data-order-edge") && shell.getAttribute("data-order-edge") !== "counter";
