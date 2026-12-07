@@ -657,7 +657,9 @@ async function mount(client: Api = api(), path = "/menus", theme?: "light" | "da
   await vi.waitFor(
     () => {
       if (
-        el.shadowRoot!.querySelector('wt-data-table[data-test="menus"]')?.loading ||
+        el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-data-table"]>(
+          'wt-data-table[data-test="menus"]',
+        )?.loading ||
         el.shadowRoot!.querySelector('[data-test="loading"]')
       )
         throw new Error("loading");
@@ -3012,7 +3014,9 @@ it.each(["reply", "disconnect"] as const)("shows list shapes until %s", async (e
   const { el } = await mountWidget<MenusScreen>("dashboard-menus-screen", {
     api: api({ listMenus: vi.fn().mockReturnValue(pending.promise) }),
   });
-  const subject = el.shadowRoot!.querySelector('wt-data-table[data-test="menus"]')!;
+  const subject = el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-data-table"]>(
+    'wt-data-table[data-test="menus"]',
+  )!;
   await subject.updateComplete;
   const root = subject.shadowRoot!;
   const shapes = '[aria-hidden="true"] > wt-placeholder';

@@ -1307,7 +1307,10 @@ it("refreshes displayed people when their data changes elsewhere", async () => {
 describe("staff-screen after the server comes back", () => {
   const down = { code: "connection.failed" };
   const alert = (el: StaffScreen) =>
-    el.shadowRoot!.querySelector("[role=alert]")?.textContent?.trim() ?? null;
+    (
+      el.shadowRoot!.querySelector("[role=alert]") ??
+      list(el).shadowRoot!.querySelector("wt-data-table")!.shadowRoot!.querySelector("[role=alert]")
+    )?.textContent?.trim() ?? null;
   const shownPeople = (el: StaffScreen) =>
     (el as unknown as { people: PersonSummary[] }).people.map(({ personId }) => personId);
   const rowError = (el: StaffScreen) =>
