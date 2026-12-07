@@ -19,8 +19,8 @@ export const firstReadNoticeStyles = css`
 
   .read-list-shapes {
     display: grid;
-    gap: var(--wt-space-2);
-    padding: var(--wt-space-3);
+    gap: var(--wt-space-3);
+    padding: var(--wt-space-4);
     border: 1px solid var(--wt-color-border);
     border-radius: var(--wt-radius-lg);
     background: var(--wt-color-surface);

@@ -3,6 +3,7 @@ import { afterEach, expect, it, vi } from "vitest";
 import { userEvent } from "vitest/browser";
 import { mountThemed } from "./a11y-helpers.js";
 import { firstReadNotice, firstReadNoticeStyles, listReadShapes } from "./first-read-notice.js";
+import { readStateCopy } from "./i18n/read-state-strings.js";
 import { cleanup, host, mount } from "./test-helpers.js";
 
 afterEach(() => {
@@ -19,10 +20,12 @@ const copy = {
 it("keeps the failure retry out of the waiting notice", async () => {
   const view = await mount("<div></div>");
   render(
-    firstReadNotice("waiting", copy, () => {}),
+    firstReadNotice("waiting", readStateCopy("es-ES"), () => {}),
     view,
   );
-  expect(view.querySelector("[role=status]")!.textContent).toContain(copy.waiting);
+  expect(view.querySelector("[role=status]")!.textContent).toContain(
+    "Todavía esperando al servidor…",
+  );
   expect(view.querySelector("[data-first-read-retry]")).toBeNull();
 });
 
@@ -99,6 +102,7 @@ it.each(["light", "dark"] as const)(
     style.textContent = firstReadNoticeStyles.cssText;
     host.append(style);
     const shape = view.querySelector("wt-placeholder")!;
+    expect(getComputedStyle(shape.parentElement!)).toMatchObject({ gap: "12px", padding: "16px" });
     host.style.setProperty("--wt-color-surface-sunken", "var(--wt-color-bg)");
     const reference = host.appendChild(document.createElement("div"));
     reference.style.backgroundColor = "var(--wt-color-border)";
