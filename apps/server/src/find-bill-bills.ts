@@ -268,8 +268,9 @@ export async function readFindBills(
   const tableText = sql`(select group_concat(value, ' ') from json_each(coalesce(r.departed_tables, r.place -> '$.names')))`;
   const searchTables = sql`(select group_concat(value, ' ') from json_each(coalesce(r.departed_tables, r.place -> '$.searchNames')))`;
   const partyName = sql`r.place ->> '$.sittingWith'`;
-  // The full invoice the bill's receipt was made into, and its replacement, so its holder can find
-  // the bill to pay it; the customer as first named and as named on any later document for it.
+  // The full invoice the bill's receipt was made into or its invoice moved to, and its replacement,
+  // so its holder can find the bill to pay it; the customer as first named and as named on any
+  // later document for it.
   const reissuedNumber = sql`(select fsr.code || '/' || fs.invoice_number from sale_reissues x
     join sales fs on fs.id = x.invoice_sale_id join invoice_series fsr on fsr.id = fs.series_id
     where x.original_sale_id = r.sale_id)`;

@@ -24,9 +24,10 @@ function reaches(money: SQL, returned: SQL): SQL {
  * customer-facing text is never read.
  *
  * Same predicates as the VAT roll-up (`issuedSalesClause`, `reversedSalesClause`); corrections
- * other than a replacement are NOT excluded — their negative lines net the total down. A correction
- * line naming no line nets its own quantity down too. One naming an original line (one that
- * corrects nothing) takes back that line's quantity only if it is the correction, in issue order
+ * other than a replacement or the credit of a full invoice moved to another customer are NOT
+ * excluded — their negative lines net the total down. A correction line naming no line nets its
+ * own quantity down too. One naming an original line (one that corrects nothing) takes back that
+ * line's quantity only if it is the correction, in issue order
  * (time, then invoice number), at which the line's corrections first add up to its money (gross
  * where the line stored one, else net); any other counts no dishes. The sum leaves out a
  * correction voided at or before the moment the one being counted was issued, so a day's count

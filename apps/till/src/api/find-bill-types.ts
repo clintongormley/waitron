@@ -62,7 +62,7 @@ export interface BillRow {
   earlierDay: boolean;
   /** The sale the bill issued; absent while it has none. */
   saleId?: string;
-  /** That sale was made a full invoice. */
+  /** That sale was made a full invoice, or moved to another customer. */
   reissued?: true;
   invoiceNumber: string | null;
   departedAt: string | null;

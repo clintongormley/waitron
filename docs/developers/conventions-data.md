@@ -1147,8 +1147,9 @@ and so is outside the guard (plan D16 of `docs/superpowers/plans/2026-11-22-vat-
 guard, the trigger `working_orders_abandoned_clears_bill_discounts` (`packages/db/triggers/core.sql`)
 deletes an abandoned bill's rows, and its foreign keys delete a deleted line's rows and empty
 `set_menu_line_id` and `shared_from`. `sale_reissues` is written only in
-`packages/core/src/record-reissue.ts` (`recordReissue`, the swap) and
-`packages/fiscal-verifactu/src/handover-return.ts` (`receiveReturnedOriginals`, which copies a
+`packages/core/src/record-reissue.ts` (`recordReissue`, the swap),
+`packages/core/src/record-customer-reissue.ts` (`recordCustomerReissue`, a move to another customer)
+and `packages/fiscal-verifactu/src/handover-return.ts` (`receiveReturnedOriginals`, which copies a
 returned row). `copied_bill_answers` is written only in `apps/server/src/copied-bill-answer.ts`.
 `returned_sale_bills` is written only in `packages/fiscal-verifactu/src/handover-return.ts`
 (`receiveReturnedOriginals`).
@@ -1327,13 +1328,14 @@ a sale owes is its total plus its own correctives except the replacement, plus t
 correctives. A receipt made a full invoice (a `sale_reissues` row,
 [plan](https://github.com/clintongormley/waitron/blob/8fafb5fb8a08dbcdf6d6d1b972c1199f8d69e539/docs/superpowers/plans/2026-11-28-full-invoice-for-a-receipt.md) §4) also takes in the full
 invoice's correctives except its replacement, and that replacement's; the credit and the full
-invoice themselves are left out, so the receipt still carries the sale. `correctivesOf(corrective,
+invoice themselves are left out, so the receipt still carries the sale. A full invoice moved to
+another customer is a link too: its credit is left out of every branch, so the original still
+carries the sale. `correctivesOf(corrective,
 saleId)` in `packages/db/src/correctives-of.ts` is that set, as a condition on the caller's own
 `sales` row named `corrective`. Money readers and "has it been corrected" tests use it. The lines the guard below
 allows instead are listed there, each with its reason. `ownCorrectivesOf` is the first half alone,
-without the full invoice's correctives; the guard allows a call to it only in `correctives-of.ts`
-itself and where a full invoice lists the receipt's refunds filed before it and the deposits the
-receipt backed out before the invoice was made.
+without the full invoice's correctives; the guard's allowlist names each call outside
+`correctives-of.ts` with its reason.
 
 A restatement (a corrective by substitution that is not a Q37 replacement) stores the change in
 `total` and `vat_breakdown`, as a correction by differences does, and is summed like one; the

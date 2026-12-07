@@ -323,7 +323,8 @@ description, the installed fiscal module's default (`venueFields.defaults.operat
 Veri\*Factu's “Venta en establecimiento”); with neither, the sale is refused with
 `department.operation_description_required`. A corrective filed from a correction
 (`fileCorrectionIn`), a whole-bill credit (`creditWholeInvoice`), and the credit and full invoice
-that make a receipt a full invoice (`apps/server/src/full-invoice-reissue-api.ts`) instead repeat
+that make a receipt a full invoice (`apps/server/src/full-invoice-reissue-api.ts`), and the credit
+and new full invoice of a full invoice moved to another customer (`apps/server/src/customer-reissue.ts`), instead repeat
 the description filed for the invoice they stand against: a receipt's full invoice once it has
 one, and an invoice's replacement once it has one, as the fiscal module keeps it
 (`filedOrCurrentOperationDescription`); the department is read only where the module keeps none.
