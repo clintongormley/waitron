@@ -4555,6 +4555,26 @@ it("focuses the Preparing heading without painting an outline", async () => {
   expect(getComputedStyle(title).outlineStyle).toBe("none");
 });
 
+it("focuses the sign-in heading after a refused passkey without painting an outline, and a keyboard-focused button keeps its ring", async () => {
+  vi.spyOn(navigator.credentials, "get").mockImplementation(async (request) => {
+    if (request?.mediation === "conditional") return cancelledOnly(request);
+    throw new DOMException("refused", "SecurityError");
+  });
+  const { el } = await mount({ proof: newProof() });
+  await userEvent.keyboard("{Tab}");
+  await choosePasskey(el);
+  await vi.waitFor(() => expect(actions(el)).toBe(t("handover.emergency.passkey_failed")));
+  const title = q(el, "h1");
+  expect(heading(el)).toBe(t("handover.emergency.sign_in_heading"));
+  expect(el.shadowRoot!.activeElement).toBe(title);
+  expect(title.matches(":focus-visible")).toBe(true);
+  expect(getComputedStyle(title).outlineStyle).toBe("none");
+  const button = q(el, "[data-test=sign-in-password]").shadowRoot!.querySelector("button")!;
+  button.focus();
+  expect(button.matches(":focus-visible")).toBe(true);
+  expect(getComputedStyle(button).outlineStyle).toBe("solid");
+});
+
 it("focuses the Ready to switch heading without painting an outline", async () => {
   const { el } = await mount();
   await authenticate(el);
