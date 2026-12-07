@@ -422,7 +422,8 @@ Choose **Refund** with the amount shown. If you cannot approve refunds yourself,
 manager enters their PIN. For a cash refund, hand the money to the guest when the result tells you
 to do so.
 
-Use browser Back to leave the approval prompt and return to the same refund amount and reason.
+Use your browser’s Back button or back gesture to leave the approval prompt and return to the
+same refund amount and reason.
 
 If an open bill shows more money than it comes to, choose **Refund** with the extra amount on that
 bill. The refund window chooses a payment. If another payment can be refunded, you can choose it there.

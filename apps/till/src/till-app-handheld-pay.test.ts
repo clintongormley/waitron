@@ -10077,7 +10077,12 @@ describe("a parked counter bill from Find a bill", () => {
   });
 
   it("a refund acknowledgment over a locked Counter confirmation closes in place", async () => {
-    const el = await openPartPaidWithRefund();
+    const el = await openPartPaidWithRefund({
+      refundBillPayment: vi
+        .fn()
+        .mockRejectedValue({ code: "authorization.not_permitted", status: 403 }),
+      listRefundAuthorizers: vi.fn().mockResolvedValue([{ personId: "m-1", displayName: "Marta" }]),
+    });
     const payPath = location.pathname;
     await type(el, "amount", "4.90");
     await choosePayMethod(el, "cash");
@@ -10110,6 +10115,17 @@ describe("a parked counter bill from Find a bill", () => {
     const refund = () => el.shadowRoot!.querySelector("till-bill-refund-dialog");
     await expect.poll(refund).not.toBeNull();
     expect(push).not.toHaveBeenCalled();
+    emit(refund()!, "bill-refund-continue", {
+      appliedAmount: "5.00",
+      tipAmount: "0.00",
+      reason: "Charged twice",
+    });
+    const approval = () => el.shadowRoot!.querySelector("[data-refund-approval]");
+    await expect.poll(approval).not.toBeNull();
+    expect(push).not.toHaveBeenCalled();
+    await userEvent.keyboard("{Escape}");
+    await expect.poll(approval).toBeNull();
+    expect(refund()).not.toBeNull();
     await userEvent.keyboard("{Escape}");
     await expect.poll(refund).toBeNull();
     expect(location.pathname).toBe(payPath);
