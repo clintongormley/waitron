@@ -3821,7 +3821,8 @@ in 3 of 514 runs since 4 December (runs 47840044719, 47841013949 and 47857701479
 APT's downloaded `.deb` files in `~/.cache/webkit-apt` and restores them from the Actions cache
 before the install, under a key for the OS, architecture, Ubuntu release, Playwright version and
 UTC month, falling back to the newest set without the month, then without the Playwright version.
-Only a push to `main` that missed the exact key saves the set: the repository's cache budget is
+Only a run on `main` that is not a pull request (the nightly or a manual full run; an ordinary push
+to `main` skips this job) and missed the exact key saves the set: the repository's cache budget is
 shared and already full, so a pull request never saves one. A miss, or a package the restored set
 lacks, still downloads under the same deadlines and mirror retry. In an `ubuntu:26.04` container,
 installing `libwoff1 libhyphen0 libopus0` with those two settings left the four `.deb` files in the
