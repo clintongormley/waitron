@@ -518,7 +518,7 @@ describe("refusalOf", () => {
     });
   });
 
-  it("keeps what the table's receipt can still give back and the payments on account it took off", () => {
+  it("keeps the table's receipt number and whether its bill is still being paid or will be reopened", () => {
     expect(
       refusalOf({
         code: "advance.taken_off_final_invoice",
@@ -529,7 +529,6 @@ describe("refusalOf", () => {
     ).toEqual({
       code: "advance.taken_off_final_invoice",
       invoiceNumber: "A/45",
-      finalMoneyLeft: "0.00",
     });
     expect(
       refusalOf({
@@ -539,7 +538,6 @@ describe("refusalOf", () => {
       }),
     ).toEqual({
       code: "advance.taken_off_final_invoice",
-      finalMoneyLeft: "50.00",
       finalNotFullyPaid: true,
     });
     expect(
@@ -550,7 +548,6 @@ describe("refusalOf", () => {
       }),
     ).toEqual({
       code: "advance.taken_off_final_invoice",
-      finalMoneyLeft: "0.00",
       reopenBill: true,
     });
     expect(refusalOf({ code: "advance.taken_off_final_invoice", reopenBill: "yes" })).toEqual({

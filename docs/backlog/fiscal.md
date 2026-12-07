@@ -102,14 +102,15 @@ goes back through Give money back on the table's invoice that took it off: that 
 what the advances' payments hold too, once the invoice's own payments' money is in the correction,
 and when any of it comes from an advance, every advance the invoice took off is credited to zero and
 filed with the invoice's corrective, which restates the invoice without them at its own dishes'
-rates. From then on the advance's own ticket refuses Give money back, Correct invoice and a plain
-refund of its money with `advance.taken_off_final_invoice`, however much the table's invoice still
-holds (decision DA6 under _Decisions and deliberate limits_; `refuseTakenOffAdvance` and
-`refusePlainRefundOfAdvance`, the same file; `apps/server/src/advance-taken-off.test.ts`), and a
+rates. From the moment the table's ticket takes the deposit off, the advance's own ticket refuses
+Give money back, Correct invoice and a plain refund of its money with
+`advance.taken_off_final_invoice`, however much the table's invoice still holds (decision DA6
+under _Decisions and deliberate limits_; `refuseTakenOffAdvance` and `refusePlainRefundOfAdvance`,
+the same file; `apps/server/src/advance-taken-off.test.ts`), and a
 bill refund of its payment is refused the same way (`refuseAdvanceRefund`). The till says only what
 failed: the table's invoice took the advance off, or is not fully paid yet (decision D3). A placed
-Counter order whose ticket took an advance off cannot be cancelled while the advance's money is on
-it (`bill.payments_received`, the same test file). Category sales count an advance's own corrective
+Counter order whose ticket took a deposit off cannot be cancelled (`bill.payments_received`, the
+same test file). Category sales count an advance's own corrective
 under payments on account, not under the dishes (D2 (a),
 [the 5 Dec plan §3.6](../superpowers/plans/2026-12-05-a1885-deposit-corrective.md)). A printed
 table's bill that cannot be reopened and has nothing paid on it (its party left unpaid, or a bill
@@ -1760,10 +1761,11 @@ activation writes the spare's dormant setup first.
   read from the ticket's own filed correctives; DA5 (a), a 0.00 second press filed; DA7 (a), a
   deposit's payment used only once the ticket's own payments hold nothing outside the correction,
   in the order the ticket took them off; DA8 (a), PR 0 (AEAT's test service) beside PR 1. The
-  owner dropped the two-step path (12:15). No "released" reading was built (owner, 12:15: only if
-  a cancel could reach it): besides Reopen bill's credit, which frees the deposit for the reopened
-  bill, the one whole credit of a ticket that took a deposit off, cancelling a placed Counter order,
-  is refused while the deposit's money is on the order.
+  owner dropped the two-step path (12:15). No "released" reading was built (the watcher's change 5,
+  11:15, applied 12:15: only if a cancel could reach it): besides Reopen bill's credit, which frees
+  the deposit for the reopened bill, the one whole credit of a ticket that took a deposit off,
+  cancelling a placed Counter order, is refused: a placed order whose ticket took a deposit off
+  cannot be cancelled.
   [Plan §3, §5, §11](../superpowers/plans/2026-12-06-a1885-route-a.md)
 - **`packages/fiscal-verifactu` restates rules the validator owns** — Exporting the patterns from the library instead was DEFERRED on purpose (owner, 2026-09-12).
   Revisit when something else needs those patterns.

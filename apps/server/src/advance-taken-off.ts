@@ -178,9 +178,8 @@ async function takenOffState(
 
 /**
  * Refuses `advance.taken_off_final_invoice` once an invoice has taken the advance `saleId` off
- * ({@link advancesTakenOff}): its money then goes back through that invoice. A whole credit of
- * that invoice leaves the refusal in place, unless it was Reopen bill's, whose reopened bill takes
- * the advance off again only once printed.
+ * ({@link advancesTakenOff}). A whole credit of that invoice leaves the refusal in place, unless it
+ * was Reopen bill's, whose reopened bill takes the advance off again only once printed.
  */
 export async function refuseTakenOffAdvance(tx: Transaction, saleId: string): Promise<void> {
   const state = await takenOffState(tx, saleId);

@@ -1317,8 +1317,8 @@ export function freeItemAtFinishMessage(reason: unknown, locale: string = curren
 
 /** `advance.taken_off_final_invoice` while the table's bill is still being paid. */
 const TAKEN_OFF_NOT_FULLY_PAID = {
-  en: "This payment on account was taken off the table's bill{invoiceNumber}, which is not fully paid yet, so dishes or goodwill cannot be refunded from this ticket or invoice yet.",
-  es: "Este pago a cuenta se descontó en la cuenta de la mesa{invoiceNumber}, que aún no está pagada del todo, así que aún no se puede devolver desde este ticket o factura dinero de platos o por cortesía.",
+  en: "This payment on account was taken off the table's bill{invoiceNumber}, which is not fully paid yet, so dishes or goodwill cannot be refunded from this ticket or invoice.",
+  es: "Este pago a cuenta se descontó en la cuenta de la mesa{invoiceNumber}, que aún no está pagada del todo, así que no se puede devolver desde este ticket o factura dinero de platos o por cortesía.",
 };
 
 /** `order.dining_fixed` by the way the order is sold. */
@@ -1396,7 +1396,6 @@ export function codeMessage(
     dishName?: unknown;
     invoiceNumber?: unknown;
     printer?: unknown;
-    finalMoneyLeft?: unknown;
     finalNotFullyPaid?: unknown;
     reopenBill?: unknown;
     money?: unknown;

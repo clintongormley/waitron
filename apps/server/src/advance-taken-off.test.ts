@@ -76,7 +76,7 @@ async function placedWithDeposit() {
 }
 
 describe("a placed order whose ticket took a deposit off", () => {
-  it("cannot be cancelled while the deposit's money is on it: no credit is filed and the ticket still takes the deposit off", async () => {
+  it("cannot be cancelled: no credit is filed and the ticket still takes the deposit off", async () => {
     const { id, saleId, advanceId } = await placedWithDeposit();
 
     const cancelled = await send(
