@@ -219,7 +219,7 @@ it("a refusal naming no field shows beside Save only, keeps the draft, and a ret
   ]);
   await paintRestaurantAndTerrace(painter);
   await save(painter, writes);
-  expect(frame(painter).refusal).toBe("This could not be saved. Try again.");
+  expect(frame(painter).refusal).toBe("Request unsuccessful, please try again.");
   expect(grid(painter).columnErrors.size).toBe(0);
   expect(painter.edited()).toEqual({ departments: ["d1"], zones: ["z2"] });
   expect(frame(painter).dirty).toBe(true);
@@ -426,19 +426,19 @@ it.each([
   [
     "management.request_invalid",
     { field: "departments.0.departmentId" },
-    "Restaurant: This could not be saved. Try again.",
+    "Restaurant: Request unsuccessful, please try again.",
     [],
   ],
   [
     "menu_timetable.invalid",
     { field: "departments.3.days" },
-    "This could not be saved. Try again.",
+    "Request unsuccessful, please try again.",
     [],
   ],
   [
     "menu_timetable.invalid",
     { field: "departments.01x" },
-    "This could not be saved. Try again.",
+    "Request unsuccessful, please try again.",
     [],
   ],
 ])("a %s refusal on %o reads %s", async (code, params, message, columns) => {
@@ -600,11 +600,11 @@ it("a save that fails to reach the server says so beside Save, and a model refre
   const { painter, writes } = await mount(withBar(), [new Error("offline")]);
   await drag(painter, "3", 7 * 60, 9 * 60);
   await save(painter, writes);
-  expect(frame(painter).refusal).toBe("This could not be saved. Try again.");
+  expect(frame(painter).refusal).toBe("Request unsuccessful, please try again.");
   expect(grid(painter).columnErrors.size).toBe(0);
   painter.model = withBar();
   await settle(painter);
-  expect(frame(painter).refusal).toBe("This could not be saved. Try again.");
+  expect(frame(painter).refusal).toBe("Request unsuccessful, please try again.");
   expect(painter.edited()).toEqual({ departments: ["d1"], zones: [] });
 });
 

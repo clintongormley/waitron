@@ -281,8 +281,8 @@ export const ALERT_MESSAGES: Readonly<
     variants: {
       unverified: {
         mode: "replace",
-        en: "The box tried to set its clock but could not confirm the change took. Before: {before:minute}. After: {after:minute} ({direction:clock_step_direction} {stepMs:duration}). Check the box's clock on the Box status page.",
-        es: "El servidor intentó poner su reloj, pero no ha podido confirmar que el cambio se aplicara. Antes: {before:minute}. Después: {after:minute} ({direction:clock_step_direction} {stepMs:duration}). Comprueba la hora del servidor en Estado del servidor.",
+        en: "The box tried to set its clock but could not confirm the change took. Before: {before:minute}. After: {after:minute} ({direction:clock_step_direction} {stepMs:duration}).",
+        es: "El servidor intentó poner su reloj, pero no ha podido confirmar que el cambio se aplicara. Antes: {before:minute}. Después: {after:minute} ({direction:clock_step_direction} {stepMs:duration}).",
       },
       byStaff: {
         mode: "replace",
@@ -392,8 +392,8 @@ export const ALERT_MESSAGES: Readonly<
     es: "Este registro de facturación ya tiene una subsanación. Revísala antes de enviar otra.",
   },
   "fiscal.remedy_invalid": {
-    en: "The correction was refused because its invoice reference or correction flag is invalid. Check the selected invoice and correction details.",
-    es: "La subsanación se ha rechazado porque la referencia de la factura o la marca de subsanación no es válida. Comprueba la factura seleccionada y los datos de la subsanación.",
+    en: "The correction was refused because its invoice reference or correction flag is invalid.",
+    es: "La subsanación se ha rechazado porque la referencia de la factura o la marca de subsanación no es válida.",
   },
   "fiscal.record_flagged": {
     en: "An invoice record has something the tax agency (AEAT) accepts, though it may point it out. It is sent to AEAT like any other record; the invoice and the fields involved are on Fiscal filing.",
@@ -444,8 +444,8 @@ export const ALERT_MESSAGES: Readonly<
     es: "El certificado de la AEAT caducó el {date:date}. Las ventas continúan, pero los registros fiscales esperan hasta que instales uno nuevo en Ajustes del local.",
   },
   "payment.capture_mismatch": {
-    en: "The card amount differs. Check the charge in the card provider's dashboard.",
-    es: "El importe de la tarjeta no coincide. Comprueba el cobro en el panel del proveedor de pagos.",
+    en: "The card amount differs.",
+    es: "El importe de la tarjeta no coincide.",
     items: {
       param: "payments",
       en: "Order {orderNumber}, {provider:card_provider} {externalRef} (Waitron {paymentRef}): Waitron requested {requestedAmount:money}; the card provider reported {reportedAmount:money}.",
@@ -453,8 +453,8 @@ export const ALERT_MESSAGES: Readonly<
     },
   },
   "payment.affiliate_rejected": {
-    en: "SumUp rejected Waitron's partner key for payment {paymentRef}. Waitron retried without it. Check the payment in SumUp's dashboard before charging again.",
-    es: "SumUp rechazó la clave de socio de Waitron para el pago {paymentRef}. Waitron volvió a intentarlo sin ella. Comprueba el pago en el panel de SumUp antes de volver a cobrar.",
+    en: "SumUp rejected Waitron's partner key for payment {paymentRef}. Waitron retried without it.",
+    es: "SumUp rechazó la clave de socio de Waitron para el pago {paymentRef}. Waitron volvió a intentarlo sin ella.",
   },
   "payment.pending_outcome_unactionable": {
     en: `Check card payment {paymentRef} and any refunds in the provider's own dashboard before charging again. If it is listed on Check card payments in Sales and tax, review it there.${MORE_EN}`,
@@ -477,8 +477,8 @@ export const ALERT_MESSAGES: Readonly<
     es: `El proveedor de pagos muestra como hecha una devolución de {amount:money} que Waitron ya había registrado como no hecha. Waitron no ha cambiado nada: el dinero se devolvió al cliente, así que revisa los pagos de la cuenta en el panel del proveedor.${MORE_ES}`,
   },
   "payment.refund_unresolved": {
-    en: `A card refund of {amount:money} has been waiting for over an hour for the card provider to show what happened. Until then its bill cannot take payments or be invoiced, and what it charges cannot be changed. Check the refund in the provider's own dashboard, and record the outcome it confirms.${MORE_EN}`,
-    es: `Una devolución con tarjeta de {amount:money} lleva más de una hora esperando a que el proveedor de pagos muestre qué pasó. Hasta entonces, su cuenta no admite cobros ni se puede facturar, y no se puede cambiar su importe. Comprueba la devolución en el panel del proveedor y registra el resultado que confirme.${MORE_ES}`,
+    en: `A card refund of {amount:money} has been waiting for over an hour for the card provider to show what happened. Until then its bill cannot take payments or be invoiced, and what it charges cannot be changed.${MORE_EN}`,
+    es: `Una devolución con tarjeta de {amount:money} lleva más de una hora esperando a que el proveedor de pagos muestre qué pasó. Hasta entonces, su cuenta no admite cobros ni se puede facturar, y no se puede cambiar su importe.${MORE_ES}`,
   },
   "payment.reconcile_unsettled": {
     en: `A check found {count} card payments not confirmed in the card provider's records.${MORE_EN}${NOT_FIXED_EN}`,
@@ -536,13 +536,13 @@ export const ALERT_MESSAGES: Readonly<
     },
   },
   "route.dish_not_sent": {
-    en: "Paid order {orderNumber} has dishes no prep station could take: {dishes}. They were not sent to the station. Tell the staff preparing these dishes directly, and check the Prep stations page: a closed station with no replacement, or no active default station, leaves a dish nowhere to go.",
-    es: "El pedido pagado {orderNumber} tiene platos que ninguna estación de preparación podía recibir: {dishes}. No se han enviado a la estación. Avisa directamente al personal que prepara estos platos y revisa la página de Estaciones de preparación: una estación cerrada sin sustituta, o ninguna estación predeterminada activa, deja un plato sin destino.",
+    en: "Paid order {orderNumber} has dishes no prep station could take: {dishes}. They were not sent to the station.",
+    es: "El pedido pagado {orderNumber} tiene platos que ninguna estación de preparación podía recibir: {dishes}. No se han enviado a la estación.",
     variants: {
       allergyUnanswered: {
         mode: "replace",
-        en: "The dishes on paid order {orderNumber} were held because the table's allergy question was unanswered: {dishes}. Check with the guests about allergies, then tell the prep staff about the dishes and any allergies in person.",
-        es: "Los platos del pedido pagado {orderNumber} quedaron pendientes porque faltaba responder a la pregunta sobre alergias de la mesa: {dishes}. Consulta con los clientes si tienen alergias y avisa en persona al personal de preparación sobre los platos y las alergias.",
+        en: "The dishes on paid order {orderNumber} were held because the table's allergy question was unanswered: {dishes}.",
+        es: "Los platos del pedido pagado {orderNumber} quedaron pendientes porque faltaba responder a la pregunta sobre alergias de la mesa: {dishes}.",
       },
     },
   },
@@ -588,13 +588,13 @@ export const ALERT_MESSAGES: Readonly<
     },
   },
   "invoice_delivery.failed": {
-    en: "Full invoice {invoice} has not reached its customer: the last attempt to send or print it failed. Send it again from the order, on the till or on the Orders page.",
-    es: "La factura completa {invoice} no ha llegado a su cliente: el último intento de enviarla o imprimirla ha fallado. Vuelve a enviarla desde el pedido, en el TPV o en la página de Pedidos.",
+    en: "Full invoice {invoice} has not reached its customer: the last attempt to send or print it failed.",
+    es: "La factura completa {invoice} no ha llegado a su cliente: el último intento de enviarla o imprimirla ha fallado.",
     variants: {
       corrective: {
         mode: "replace",
-        en: "Corrective invoice {invoice} has not reached its customer: the last attempt to send or print it failed. On a till, open it in Find a bill to print it or send it by email.",
-        es: "La factura rectificativa {invoice} no ha llegado a su cliente: el último intento de enviarla o imprimirla ha fallado. En un TPV, ábrela en Buscar cuenta para imprimirla o enviarla por correo electrónico.",
+        en: "Corrective invoice {invoice} has not reached its customer: the last attempt to send or print it failed.",
+        es: "La factura rectificativa {invoice} no ha llegado a su cliente: el último intento de enviarla o imprimirla ha fallado.",
       },
     },
   },
@@ -632,13 +632,13 @@ export const ALERT_MESSAGES: Readonly<
     },
   },
   "invoice_delivery.uncertain_held": {
-    en: "Full invoice {invoice} may still print on office printer “{printer}”: the printer was holding it when Waitron lost track of it. Check the printer first. If it did not print, check that the customer does not already have it before sending it again from the order, on the till or on the Orders page.",
-    es: "Puede que la factura completa {invoice} aún se imprima en la impresora de oficina «{printer}»: la impresora la tenía retenida cuando Waitron perdió su rastro. Comprueba primero la impresora. Si no se ha imprimido, comprueba que el cliente no la tenga ya antes de volver a enviarla desde el pedido, en el TPV o en la página de Pedidos.",
+    en: "Full invoice {invoice} may still print on office printer “{printer}”: the printer was holding it when Waitron lost track of it.",
+    es: "Puede que la factura completa {invoice} aún se imprima en la impresora de oficina «{printer}»: la impresora la tenía retenida cuando Waitron perdió su rastro.",
     variants: {
       corrective: {
         mode: "replace",
-        en: "Corrective invoice {invoice} may still print on office printer “{printer}”: the printer was holding it when Waitron lost track of it. Check the printer first. If it did not print, check that the customer does not already have it before sending it again from Find a bill on a till.",
-        es: "Puede que la factura rectificativa {invoice} aún se imprima en la impresora de oficina «{printer}»: la impresora la tenía retenida cuando Waitron perdió su rastro. Comprueba primero la impresora. Si no se ha imprimido, comprueba que el cliente no la tenga ya antes de volver a enviarla desde Buscar cuenta en un TPV.",
+        en: "Corrective invoice {invoice} may still print on office printer “{printer}”: the printer was holding it when Waitron lost track of it.",
+        es: "Puede que la factura rectificativa {invoice} aún se imprima en la impresora de oficina «{printer}»: la impresora la tenía retenida cuando Waitron perdió su rastro.",
       },
     },
   },
@@ -663,8 +663,8 @@ export const ALERT_MESSAGES: Readonly<
     es: "La batería del lector de tarjetas «{reader}» está baja ({percent} %). Cárgalo para evitar interrupciones en la caja.",
   },
   "reader.status_unavailable": {
-    en: "Waitron could not check card reader “{reader}”. Check it on the Payments page.",
-    es: "Waitron no ha podido comprobar el lector de tarjetas «{reader}». Revísalo en la página de Pagos.",
+    en: "Waitron could not check card reader “{reader}”.",
+    es: "Waitron no ha podido comprobar el lector de tarjetas «{reader}».",
   },
   "reader.offline": { en: "“{reader}” is offline.", es: "«{reader}» está sin conexión." },
   "content.suggestions_ready": {
@@ -939,45 +939,45 @@ export const ALERT_WORDS: Readonly<
   clock_sync_off: {
     words: {
       off: {
-        en: "The box's time service is switched off, so nothing keeps its clock right. Check its date and time on the Box status page.",
-        es: "El servicio de hora del servidor está desactivado, así que nada mantiene su reloj en hora. Comprueba su fecha y hora en Estado del servidor.",
+        en: "The box's time service is switched off, so nothing keeps its clock right.",
+        es: "El servicio de hora del servidor está desactivado, así que nada mantiene su reloj en hora.",
       },
       stopped: {
-        en: "The box's time service is on but not running, so nothing keeps its clock right. Check its date and time on the Box status page.",
-        es: "El servicio de hora del servidor está activado pero no funciona, así que nada mantiene su reloj en hora. Comprueba su fecha y hora en Estado del servidor.",
+        en: "The box's time service is on but not running, so nothing keeps its clock right.",
+        es: "El servicio de hora del servidor está activado pero no funciona, así que nada mantiene su reloj en hora.",
       },
       unsynchronised: {
-        en: "The box's time service has not reached a time server, so its clock may drift. Check that the box can reach the internet and look at its date and time on the Box status page.",
-        es: "El servicio de hora del servidor no ha contactado con ningún servidor de hora, así que su reloj puede desviarse. Comprueba que el servidor tiene conexión a internet y revisa su fecha y hora en Estado del servidor.",
+        en: "The box's time service has not reached a time server, so its clock may drift.",
+        es: "El servicio de hora del servidor no ha contactado con ningún servidor de hora, así que su reloj puede desviarse.",
       },
       unreachable: {
-        en: "This box cannot see or control its time service: the part of the box that does that is not answering. If the box can reach the internet, its time service may still keep the clock right by itself. Check its date and time on the Box status page.",
-        es: "Este servidor no puede ver ni controlar su servicio de hora: la parte del servidor que lo hace no responde. Si el servidor tiene conexión a internet, puede que su servicio de hora aún mantenga el reloj en hora por sí solo. Comprueba su fecha y hora en Estado del servidor.",
+        en: "This box cannot see or control its time service: the part of the box that does that is not answering. If the box can reach the internet, its time service may still keep the clock right by itself.",
+        es: "Este servidor no puede ver ni controlar su servicio de hora: la parte del servidor que lo hace no responde. Si el servidor tiene conexión a internet, puede que su servicio de hora aún mantenga el reloj en hora por sí solo.",
       },
     },
     otherwise: {
-      en: "The box's clock is not being kept right. Check its date and time on the Box status page.",
-      es: "El reloj del servidor no se mantiene en hora. Comprueba su fecha y hora en Estado del servidor.",
+      en: "The box's clock is not being kept right.",
+      es: "El reloj del servidor no se mantiene en hora.",
     },
   },
   clock_unconfirmed: {
     words: {
       clock_jumped: {
-        en: "The box's clock jumped and it cannot check the time over the internet, so it is not taking payments. It is waiting for tills or handhelds to connect and agree with its time ({agreed} of 2 so far), and confirms by itself once two do or once its time service reaches a time server over the internet. You can confirm or correct the date and time now on the Box status page; staff can use “Check the time” on a till.",
-        es: "El reloj del servidor ha saltado y no puede comprobar la hora por internet, así que no acepta cobros. Está esperando a que se conecten cajas o terminales y coincidan con su hora ({agreed} de 2 por ahora), y la confirma por sí solo en cuanto lo hacen dos o en cuanto su servicio de hora contacta con un servidor de hora por internet. Puedes confirmar o corregir la fecha y la hora ahora en Estado del servidor; el personal puede usar «Comprobar la hora» en una caja.",
+        en: "The box's clock jumped and it cannot check the time over the internet, so it is not taking payments. It is waiting for tills or handhelds to connect and agree with its time ({agreed} of 2 so far), and confirms by itself once two do or once its time service reaches a time server over the internet.",
+        es: "El reloj del servidor ha saltado y no puede comprobar la hora por internet, así que no acepta cobros. Está esperando a que se conecten cajas o terminales y coincidan con su hora ({agreed} de 2 por ahora), y la confirma por sí solo en cuanto lo hacen dos o en cuanto su servicio de hora contacta con un servidor de hora por internet.",
       },
       future_date_refused: {
-        en: "The tax agency refused a sale dated {refusedOn:date} because that date was in the future when it was sent, so the box has stopped taking payments until its time is checked. Confirm or correct the date and time on the Box status page; staff can use “Check the time” on a till.",
-        es: "Hacienda rechazó una venta con fecha {refusedOn:date} porque esa fecha era futura cuando se envió, así que el servidor ha dejado de aceptar cobros hasta que se compruebe su hora. Confirma o corrige la fecha y la hora en Estado del servidor; el personal puede usar «Comprobar la hora» en una caja.",
+        en: "The tax agency refused a sale dated {refusedOn:date} because that date was in the future when it was sent, so the box has stopped taking payments until its time is checked.",
+        es: "Hacienda rechazó una venta con fecha {refusedOn:date} porque esa fecha era futura cuando se envió, así que el servidor ha dejado de aceptar cobros hasta que se compruebe su hora.",
       },
       identity_change: {
-        en: "This version of Waitron has a new software producer, so the box opens a new fiscal installation, with new invoice numbers, as soon as its time is confirmed. Until then it is not taking payments. It confirms by itself once its time service reaches a time server over the internet; tills and handhelds agreeing with its time are not enough for this. You can confirm or correct the date and time now on the Box status page; staff can use “Check the time” on a till.",
-        es: "Esta versión de Waitron tiene un productor del software nuevo, así que el servidor abre una nueva instalación fiscal, con una numeración de facturas nueva, en cuanto se confirme su hora. Hasta entonces no acepta cobros. La confirma por sí solo en cuanto su servicio de hora contacta con un servidor de hora por internet; para esto no basta con que las cajas o terminales coincidan con su hora. Puedes confirmar o corregir la fecha y la hora ahora en Estado del servidor; el personal puede usar «Comprobar la hora» en una caja.",
+        en: "This version of Waitron has a new software producer, so the box opens a new fiscal installation, with new invoice numbers, as soon as its time is confirmed. Until then it is not taking payments. It confirms by itself once its time service reaches a time server over the internet; tills and handhelds agreeing with its time are not enough for this.",
+        es: "Esta versión de Waitron tiene un productor del software nuevo, así que el servidor abre una nueva instalación fiscal, con una numeración de facturas nueva, en cuanto se confirme su hora. Hasta entonces no acepta cobros. La confirma por sí solo en cuanto su servicio de hora contacta con un servidor de hora por internet; para esto no basta con que las cajas o terminales coincidan con su hora.",
       },
     },
     otherwise: {
-      en: "The box has not confirmed its time since it started, so it is not taking payments. It is waiting for tills or handhelds to connect and agree with its time ({agreed} of 2 so far), and confirms by itself once two do or once its time service reaches a time server over the internet. You can confirm or correct the date and time now on the Box status page; staff can use “Check the time” on a till.",
-      es: "El servidor no ha confirmado su hora desde que arrancó, así que no acepta cobros. Está esperando a que se conecten cajas o terminales y coincidan con su hora ({agreed} de 2 por ahora), y la confirma por sí solo en cuanto lo hacen dos o en cuanto su servicio de hora contacta con un servidor de hora por internet. Puedes confirmar o corregir la fecha y la hora ahora en Estado del servidor; el personal puede usar «Comprobar la hora» en una caja.",
+      en: "The box has not confirmed its time since it started, so it is not taking payments. It is waiting for tills or handhelds to connect and agree with its time ({agreed} of 2 so far), and confirms by itself once two do or once its time service reaches a time server over the internet.",
+      es: "El servidor no ha confirmado su hora desde que arrancó, así que no acepta cobros. Está esperando a que se conecten cajas o terminales y coincidan con su hora ({agreed} de 2 por ahora), y la confirma por sí solo en cuanto lo hacen dos o en cuanto su servicio de hora contacta con un servidor de hora por internet.",
     },
   },
   clock_unconfirmed_host_silent: {

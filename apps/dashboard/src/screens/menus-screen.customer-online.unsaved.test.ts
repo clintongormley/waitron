@@ -1073,7 +1073,7 @@ it("copies the saved address in the inline embed code", async () => {
     await address().fill("draft-address");
     copy.mockRejectedValueOnce(new Error("Clipboard denied"));
     await copyCode.click();
-    const failure = page.getByText("Could not copy. Select and copy the text.", { exact: true });
+    const failure = page.getByText("Could not copy.", { exact: true });
     await expect.element(failure).toBeVisible();
     expect(failure.element().closest("wt-disclosure")).not.toBeNull();
     await copyCode.click();

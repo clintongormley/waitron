@@ -496,13 +496,10 @@ describe("bookings-screen", () => {
   });
 
   it.each([
-    [
-      "en",
-      "This booking's status changed while this page was open, so that change can't be made. Check its status in the list",
-    ],
+    ["en", "This booking's status changed while this page was open, so that change can't be made."],
     [
       "es",
-      "El estado de esta reserva ha cambiado mientras esta página estaba abierta, así que no se puede hacer ese cambio. Revisa su estado en la lista",
+      "El estado de esta reserva ha cambiado mientras esta página estaba abierta, así que no se puede hacer ese cambio.",
     ],
   ])(
     "words an edit refused for the booking's state as a refused change (%s)",
@@ -519,9 +516,10 @@ describe("bookings-screen", () => {
         emitFromChild(form(el), "update-booking", { id: "bk-early", patch: { partySize: 6 } });
         await flush(el);
         expect(
-          (await formMessageOf(form(el).shadowRoot!.querySelector("wt-form-actions")!))
-            ?.textContent,
-        ).toContain(sentence);
+          (
+            await formMessageOf(form(el).shadowRoot!.querySelector("wt-form-actions")!)
+          )?.textContent?.trim(),
+        ).toBe(sentence);
       } finally {
         setLocale(before);
       }
@@ -655,8 +653,8 @@ describe("bookings-screen", () => {
     await flush(el);
     await click(el, "no-show-bk-late");
     await flush(el);
-    expect(el.shadowRoot!.querySelector("[role=alert]")!.textContent).toContain(
-      "El estado de esta reserva ha cambiado mientras esta página estaba abierta, así que no se puede hacer ese cambio. Revisa su estado en la lista",
+    expect(el.shadowRoot!.querySelector("[role=alert]")!.textContent?.trim()).toBe(
+      "El estado de esta reserva ha cambiado mientras esta página estaba abierta, así que no se puede hacer ese cambio.",
     );
   });
 

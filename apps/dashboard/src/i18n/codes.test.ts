@@ -656,31 +656,19 @@ it("names the duplicate unit in English and Spanish and explains a refusal witho
   expect(codeMessage(code, "es")).toBe("Ya hay otra unidad con ese nombre.");
 });
 
-it("says a booking's table needs clearing on the till first, in both languages", () => {
-  expect(codeMessage("table.needs_clearing", "en")).toBe(
-    "That table needs clearing first. Mark it cleared on the till, then try again",
-  );
-  expect(codeMessage("table.needs_clearing", "es")).toBe(
-    "Esa mesa está por recoger. Márcala como recogida en la caja e inténtalo de nuevo",
-  );
+it("says a booking's table needs clearing in both languages", () => {
+  expect(codeMessage("table.needs_clearing", "en")).toBe("That table still needs clearing.");
+  expect(codeMessage("table.needs_clearing", "es")).toBe("Esa mesa está por recoger.");
 });
 
-it("says a booking's table needs moving on the till first, in both languages", () => {
-  expect(codeMessage("table.needs_moving", "en")).toBe(
-    "That table needs moving first. Mark it moved on the till, then try again",
-  );
-  expect(codeMessage("table.needs_moving", "es")).toBe(
-    "Esa mesa está por mover. Márcala como movida en la caja e inténtalo de nuevo",
-  );
+it("says a booking's table needs moving in both languages", () => {
+  expect(codeMessage("table.needs_moving", "en")).toBe("That table still needs moving.");
+  expect(codeMessage("table.needs_moving", "es")).toBe("Esa mesa está por mover.");
 });
 
-it("says a booking's table taken off today is put back from the till, in both languages", () => {
-  expect(codeMessage("table.taken_off", "en")).toBe(
-    "That table is off today's plan. Put it back from the till, then try again",
-  );
-  expect(codeMessage("table.taken_off", "es")).toBe(
-    "Esa mesa está quitada hoy. Vuelve a ponerla desde la caja e inténtalo de nuevo",
-  );
+it("says a booking's table is off today's plan in both languages", () => {
+  expect(codeMessage("table.taken_off", "en")).toBe("That table is off today's plan.");
+  expect(codeMessage("table.taken_off", "es")).toBe("Esa mesa está quitada hoy.");
 });
 
 it("says a booking's table is in an area with no table service, in both languages", () => {
@@ -1429,26 +1417,26 @@ it("a source preflight refusal says sales continue in both languages", () => {
 it("says how far a month file had got when the box ran short of space, in the language's style", () => {
   const params = { writtenBytes: 1_200_000_000 };
   expect(codeMessage("tax_office.space_ran_out", "en", params)).toBe(
-    "The box ran short of disk space while preparing this file, so it stopped and deleted it. The file had already reached 1.2 GB; free more space than that on the box, for example by keeping fewer backups under Backups, then try again.",
+    "The box ran short of disk space while preparing this file, so it stopped and deleted it. The file had already reached 1.2 GB.",
   );
   expect(codeMessage("tax_office.space_ran_out", "es", params)).toBe(
-    "El servidor se quedó sin espacio en disco mientras preparaba este archivo, así que lo detuvo y lo borró. El archivo ya ocupaba 1,2 GB; libera más espacio que eso en el servidor, por ejemplo guardando menos copias de seguridad en Copias de seguridad, y vuelve a intentarlo.",
+    "El servidor se quedó sin espacio en disco mientras preparaba este archivo, así que lo detuvo y lo borró. El archivo ya ocupaba 1,2 GB.",
   );
 });
 
 it("words the tax office's month-file refusals, with the disk's sizes in the language's style", () => {
   const params = { freeBytes: 2_200_000_000, neededBytes: 2_415_919_104 };
   expect(codeMessage("tax_office.space_low", "en", params)).toBe(
-    "The box's disk is nearly full: it has 2.2 GB free, and preparing this file needs 2.4 GB. Keeping fewer backups on the box, under Backups, frees space; then try again.",
+    "The box's disk is nearly full: it has 2.2 GB free, and preparing this file needs 2.4 GB.",
   );
   expect(codeMessage("tax_office.space_low", "es", params)).toBe(
-    "El disco del servidor está casi lleno: tiene 2,2 GB libres y preparar este archivo necesita 2,4 GB. Guardar menos copias de seguridad en el servidor, en Copias de seguridad, libera espacio; después vuelve a intentarlo.",
+    "El disco del servidor está casi lleno: tiene 2,2 GB libres y preparar este archivo necesita 2,4 GB.",
   );
   expect(codeMessage("tax_office.download_missing", "en")).toBe(
-    "This file is no longer on the box. Choose Download again to prepare it.",
+    "This file is no longer on the box.",
   );
   expect(codeMessage("tax_office.download_missing", "es")).toBe(
-    "Este archivo ya no está en el servidor. Elige Descargar para prepararlo de nuevo.",
+    "Este archivo ya no está en el servidor.",
   );
 });
 

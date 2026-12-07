@@ -780,7 +780,7 @@ it("ignores a departed delete confirmation after the same period's dialog reopen
 
 it.each([
   [{ code: "menu_period.not_found" }, "This period no longer exists."],
-  [new Error("offline"), "This could not be saved. Try again."],
+  [new Error("offline"), "Request unsuccessful, please try again."],
 ])("keeps a refused deletion's dialog open for retry (%j)", async (error, message) => {
   let writes = 0;
   const el = await mount(

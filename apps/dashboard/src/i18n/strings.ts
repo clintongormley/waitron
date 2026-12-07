@@ -459,10 +459,9 @@ export const en = {
   "orders.detail.delivery_failed": "Not delivered.",
   "orders.detail.delivery_late_success": "Delivered after all.",
   "orders.detail.delivery_late_success_earlier": "A delivery attempt succeeded after all.",
-  "orders.detail.delivery_late_check":
-    "Check before trying again: it may already have been delivered.",
+  "orders.detail.delivery_late_check": "The invoice may already have reached the customer.",
   "orders.detail.delivery_unknown": "May not have been delivered.",
-  "orders.detail.delivery_unknown_held": "May still print: check the printer first.",
+  "orders.detail.delivery_unknown_held": "May still print.",
   "orders.detail.medium_a4": "A4",
   "orders.detail.medium_receipt": "Receipt printer",
   "orders.detail.medium_email": "Email",
@@ -614,10 +613,8 @@ export const en = {
   "tax_office.month_building":
     "Preparing the invoices for {month}. You can leave this page: a notice appears when they are ready.",
   "tax_office.notice_ready": "The invoices for {month} are ready to save until {time}.",
-  "tax_office.notice_failed":
-    "The invoices for {month} could not be prepared. Choose Download {month} on Invoices to try again.",
-  "tax_office.notice_restarted":
-    "The box restarted before the invoices for {month} were ready. Choose Download {month} on Invoices to prepare them again.",
+  "tax_office.notice_failed": "The invoices for {month} could not be prepared.",
+  "tax_office.notice_restarted": "The box restarted before the invoices for {month} were ready.",
   "folders.select": "Select",
   "folders.selected": "{count} selected",
   "folders.selected_one": "1 selected",
@@ -673,8 +670,7 @@ export const en = {
   "folders.summary_loading": "Checking what this affects…",
   "folders.summary_error":
     "What these categories hold could not be read, so they cannot be deleted yet.",
-  "folders.summary_changed":
-    "These categories changed while this window was open. Review the selection and choose Delete again.",
+  "folders.summary_changed": "These categories changed while this window was open.",
   "folders.changed_unshown":
     "What these categories hold changed just as they were being deleted, so nothing was deleted. The counts shown here are up to date.",
   "folders.all_products": "All products",
@@ -953,7 +949,7 @@ export const en = {
   "extras.choose_product": "Add a product",
   "extras.new_product": "New product…",
   "extras.new_product_load": "The product editor couldn't be loaded.",
-  "extras.new_product_reload": "The product was saved. Try again to load it.",
+  "extras.new_product_reload": "The product was saved, but it could not be loaded.",
   "extras.new_product_variant": "Choose a variant of the new product.",
   "extras.search_product": "Search products",
   "extras.no_products_found": "No products match your search.",
@@ -3620,8 +3616,7 @@ export const en = {
   "device_profiles.open_devices": "Open these devices",
   "device_profiles.name": "Name",
   "device_profiles.where_serves": "Where it serves",
-  "device_profiles.setting_unavailable":
-    "This profile does not offer that tab. Cancel returns to the profile list.",
+  "device_profiles.setting_unavailable": "This profile does not offer that tab.",
   "device_profiles.tab.general": "General",
   "device_profiles.tab.kitchen": "Station screens",
   "device_profiles.tab.capabilities": "What it can do",
@@ -4435,7 +4430,7 @@ export const en = {
   "customer_menu.offline": "Customers cannot open this menu while it is offline.",
   "customer_menu.share_on_save": "The link and QR code change when you save.",
   "customer_menu.copied": "Copied.",
-  "customer_menu.copy_failed": "Could not copy. Select and copy the text.",
+  "customer_menu.copy_failed": "Could not copy.",
   "customer_menu.change_live_link": "Change the live menu link?",
   "customer_menu.take_offline": "Take this menu offline?",
   "customer_menu.link_new_tab": "{address} (opens in a new tab)",
@@ -4718,9 +4713,8 @@ export const en = {
     "Adding a product here also puts it on every menu that includes this menu.",
   "add_to_menus.loading": "Loading your menus…",
   "add_to_menus.load_error":
-    "{name} is saved, but your menus could not be loaded, so it has not been added to any. You can add it from Menus.",
-  "add_to_menus.failed":
-    "{name} is saved, but it could not be added to these places. They are still chosen below, so you can try again:",
+    "{name} is saved, but your menus could not be loaded, so it has not been added to any.",
+  "add_to_menus.failed": "{name} is saved, but it could not be added to these places:",
   "add_to_menus.none_chosen": "Choose at least one place, or skip this step.",
   "add_to_menus.confirm": "Add to menus",
   "add_to_menus.skip": "Skip",
@@ -4829,7 +4823,7 @@ export const en = {
   "appearance.logo_remove_name": "Remove the logo",
   "appearance.logo_dark_replace_name": "Replace the logo for dark screens",
   "appearance.logo_dark_remove_name": "Remove the logo for dark screens",
-  "appearance.logo_not_found": "That image is no longer in the image library. Pick another.",
+  "appearance.logo_not_found": "That image is no longer in the image library.",
   "appearance.logo_dark_without_light": "Add the main logo before a version for dark screens.",
   "appearance.logo_dark_own": "Dark screens: own version",
   "appearance.logo_dark_plate": "Dark screens: on a light plate",
@@ -5808,11 +5802,9 @@ export const es: Record<StringKey, string> = {
   "orders.detail.delivery_failed": "No entregada.",
   "orders.detail.delivery_late_success": "Entregada al final.",
   "orders.detail.delivery_late_success_earlier": "Un intento de entrega se completó al final.",
-  "orders.detail.delivery_late_check":
-    "Compruébalo antes de intentarlo de nuevo: puede que ya se haya entregado.",
+  "orders.detail.delivery_late_check": "Puede que la factura ya haya llegado al cliente.",
   "orders.detail.delivery_unknown": "Puede que no se haya entregado.",
-  "orders.detail.delivery_unknown_held":
-    "Puede que aún se imprima: comprueba primero la impresora.",
+  "orders.detail.delivery_unknown_held": "Puede que aún se imprima.",
   "orders.detail.medium_a4": "A4",
   "orders.detail.medium_receipt": "Impresora de tickets",
   "orders.detail.medium_email": "Correo electrónico",
@@ -5967,10 +5959,9 @@ export const es: Record<StringKey, string> = {
   "tax_office.month_building":
     "Preparando las facturas de {month}. Puedes salir de esta página: aparecerá un aviso cuando estén listas.",
   "tax_office.notice_ready": "Las facturas de {month} se pueden guardar hasta las {time}.",
-  "tax_office.notice_failed":
-    "No se pudieron preparar las facturas de {month}. Elige Descargar {month} en Facturas para volver a intentarlo.",
+  "tax_office.notice_failed": "No se pudieron preparar las facturas de {month}.",
   "tax_office.notice_restarted":
-    "El servidor se reinició antes de que las facturas de {month} estuvieran listas. Elige Descargar {month} en Facturas para prepararlas de nuevo.",
+    "El servidor se reinició antes de que las facturas de {month} estuvieran listas.",
   "folders.select": "Seleccionar",
   "folders.selected": "{count} seleccionados",
   "folders.selected_one": "1 seleccionado",
@@ -6028,8 +6019,7 @@ export const es: Record<StringKey, string> = {
   "folders.summary_loading": "Comprobando a qué afecta…",
   "folders.summary_error":
     "No se pudo leer lo que contienen estas categorías, así que aún no se pueden eliminar.",
-  "folders.summary_changed":
-    "Estas categorías cambiaron mientras la ventana estaba abierta. Revisa la selección y vuelve a elegir Eliminar.",
+  "folders.summary_changed": "Estas categorías cambiaron mientras la ventana estaba abierta.",
   "folders.changed_unshown":
     "Lo que contienen estas categorías ha cambiado justo mientras se eliminaban, así que no se ha eliminado nada. Las cifras que se muestran aquí están actualizadas.",
   "folders.all_products": "Todos los productos",
@@ -6314,7 +6304,7 @@ export const es: Record<StringKey, string> = {
   "extras.choose_product": "Añadir un producto",
   "extras.new_product": "Nuevo producto…",
   "extras.new_product_load": "No se pudo cargar el editor.",
-  "extras.new_product_reload": "El producto se ha guardado. Vuelve a intentarlo para cargarlo.",
+  "extras.new_product_reload": "El producto se ha guardado, pero no se ha podido cargar.",
   "extras.new_product_variant": "Elige una variante del nuevo producto.",
   "extras.search_product": "Buscar productos",
   "extras.no_products_found": "Ningún producto coincide con tu búsqueda.",
@@ -9049,8 +9039,7 @@ export const es: Record<StringKey, string> = {
   "device_profiles.open_devices": "Abrir estos dispositivos",
   "device_profiles.name": "Nombre",
   "device_profiles.where_serves": "Dónde atiende",
-  "device_profiles.setting_unavailable":
-    "Este perfil no ofrece esa pestaña. Cancelar vuelve a la lista de perfiles.",
+  "device_profiles.setting_unavailable": "Este perfil no ofrece esa pestaña.",
   "device_profiles.tab.general": "General",
   "device_profiles.tab.kitchen": "Pantallas de estación",
   "device_profiles.tab.capabilities": "Qué puede hacer",
@@ -9881,7 +9870,7 @@ export const es: Record<StringKey, string> = {
   "customer_menu.offline": "Los clientes no pueden abrir esta carta mientras esté fuera de línea.",
   "customer_menu.share_on_save": "El enlace y el código QR cambian al guardar.",
   "customer_menu.copied": "Copiado.",
-  "customer_menu.copy_failed": "No se ha podido copiar. Selecciona y copia el texto.",
+  "customer_menu.copy_failed": "No se ha podido copiar.",
   "customer_menu.change_live_link": "¿Cambiar el enlace de la carta en línea?",
   "customer_menu.take_offline": "¿Quitar la carta de internet?",
   "customer_menu.link_new_tab": "{address} (se abre en una pestaña nueva)",
@@ -10176,9 +10165,8 @@ export const es: Record<StringKey, string> = {
     "Añadir un producto aquí también lo añade a cada carta que incluye esta carta.",
   "add_to_menus.loading": "Cargando tus cartas…",
   "add_to_menus.load_error":
-    "{name} está guardado, pero no se pudieron cargar tus cartas, así que no se ha añadido a ninguna. Puedes añadirlo desde Cartas.",
-  "add_to_menus.failed":
-    "{name} está guardado, pero no se pudo añadir a estos lugares. Siguen elegidos abajo, así que puedes volver a intentarlo:",
+    "{name} está guardado, pero no se pudieron cargar tus cartas, así que no se ha añadido a ninguna.",
+  "add_to_menus.failed": "{name} está guardado, pero no se pudo añadir a estos lugares:",
   "add_to_menus.none_chosen": "Elige al menos un lugar, u omite este paso.",
   "add_to_menus.confirm": "Añadir a las cartas",
   "add_to_menus.skip": "Omitir",
@@ -10291,7 +10279,7 @@ export const es: Record<StringKey, string> = {
   "appearance.logo_remove_name": "Quitar el logotipo",
   "appearance.logo_dark_replace_name": "Sustituir el logotipo para pantallas oscuras",
   "appearance.logo_dark_remove_name": "Quitar el logotipo para pantallas oscuras",
-  "appearance.logo_not_found": "Esa imagen ya no está en la biblioteca de imágenes. Elige otra.",
+  "appearance.logo_not_found": "Esa imagen ya no está en la biblioteca de imágenes.",
   "appearance.logo_dark_without_light":
     "Añade el logotipo principal antes de una versión para pantallas oscuras.",
   "appearance.logo_dark_own": "Pantallas oscuras: versión propia",

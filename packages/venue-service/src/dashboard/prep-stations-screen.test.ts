@@ -3023,7 +3023,9 @@ it("the station editor retains a refused printer set beside its field and allows
   await openPrinters(el);
   await pickPrinters(el, ["next"]);
   editorSave(el).click();
-  await vi.waitFor(() => expect(printersOf(el)!.error).toBe("Choose active printers."));
+  await vi.waitFor(() =>
+    expect(printersOf(el)!.error).toBe("One or more selected printers cannot be assigned."),
+  );
   expect(printersOf(el)!.values).toEqual(["next"]);
   expect(editorSave(el).disabled).toBe(false);
   editorSave(el).click();
@@ -5157,7 +5159,7 @@ describe("The station editor", () => {
     await editorOf(el)!.updateComplete;
     expect(a.updateStation).toHaveBeenCalledExactlyOnceWith("bar", { printerIds: ["next"] });
     expect((q(el, "wt-combobox[name=printerIds]") as WtCombobox).error).toBe(
-      "Choose active printers.",
+      "One or more selected printers cannot be assigned.",
     );
     expect((q(el, 'wt-input[name="stationName"]') as WtInput).error).toBe("");
     expect(q(el, '[data-test="save-station-edit"]')!.hasAttribute("disabled")).toBe(false);
@@ -5350,7 +5352,7 @@ describe("The station editor", () => {
     q(el, '[data-test="save-station-edit"]')!.click();
     await settle(el);
     expect((q(el, "wt-combobox[name=printerIds]") as WtCombobox).error).toBe(
-      "Choose active printers.",
+      "One or more selected printers cannot be assigned.",
     );
     expect((q(el, 'wt-input[name="stationName"]') as WtInput).error).toBe("");
     expect(addActions(el).error).toBe("");

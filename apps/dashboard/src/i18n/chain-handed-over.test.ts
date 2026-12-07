@@ -5,13 +5,10 @@ import { setLocale } from "./t.js";
 afterEach(() => setLocale("en-GB"));
 
 it.each([
-  [
-    "en-GB",
-    "This box is no longer the main box, so it cannot add new records for the tax agency. Open this page on the main box.",
-  ],
+  ["en-GB", "This box is no longer the main box, so it cannot add new records for the tax agency."],
   [
     "es-ES",
-    "Este servidor ya no es el servidor principal, así que no puede añadir registros nuevos para Hacienda. Abre esta página en el servidor principal.",
+    "Este servidor ya no es el servidor principal, así que no puede añadir registros nuevos para Hacienda.",
   ],
 ])("says in %s why a box that is not the main server adds no record", (locale, sentence) => {
   expect(codeMessage("fiscal.chain_handed_over", locale)).toBe(sentence);

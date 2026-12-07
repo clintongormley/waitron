@@ -177,7 +177,7 @@ it("Discard clears a removal notice and a refused save's message", async () => {
   vi.spyOn(painter.api, "saveSeasonWeeks").mockRejectedValueOnce({ code: "season.not_found" });
   await paintWednesday(painter);
   save(painter).click();
-  await expect.poll(() => frame(painter).refusal).toBe("This could not be saved. Try again.");
+  await expect.poll(() => frame(painter).refusal).toBe("Request unsuccessful, please try again.");
   await expect.poll(() => frame(painter).busy).toBe(false);
   await discard();
   expect(frame(painter).refusal).toBe("");

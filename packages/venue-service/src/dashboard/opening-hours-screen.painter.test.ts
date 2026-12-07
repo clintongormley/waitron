@@ -765,7 +765,7 @@ describe("Save closes the season painter", () => {
     const back = vi.spyOn(history, "back");
     await drag(painter, "3", 7 * 60, 9 * 60);
     saveButton(painter).click();
-    await expect.poll(() => frame(painter).refusal).toBe("This could not be saved. Try again.");
+    await expect.poll(() => frame(painter).refusal).toBe("Request unsuccessful, please try again.");
     await expect.poll(() => frame(painter).busy).toBe(false);
     await settle(painter);
     expect(painterOf(el)).toBe(painter);

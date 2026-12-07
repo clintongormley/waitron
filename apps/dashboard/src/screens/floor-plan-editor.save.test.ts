@@ -603,7 +603,7 @@ it("an older copy offers Reload, keeping Save available", async () => {
   expect(button(el, "load-newer")).toBeNull();
   await move(el, "m1", 5);
   await press(el, "save");
-  expect(message(el)).toBe("Someone else changed this floor plan. Reload it and try again");
+  expect(message(el)).toBe("Someone else changed this floor plan.");
   expect(button(el, "load-newer")!.textContent!.trim()).toBe("Reload");
   expectSave(el, "awake");
 });

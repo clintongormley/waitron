@@ -86,7 +86,7 @@ describe.each(["light", "dark"] as const)("Station editor (%s)", (theme) => {
         el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-combobox"]>(
           "wt-combobox[name=printerIds]",
         )!.error,
-      ).toBe("Choose active printers.");
+      ).toBe("One or more selected printers cannot be assigned.");
     }
     const timing = (name: string) =>
       el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-number-stepper"]>(

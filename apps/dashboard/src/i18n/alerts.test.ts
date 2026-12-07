@@ -18,7 +18,7 @@ it.each([
 it("registers the dashboard's alert wording on import", () => {
   expect(hasAlertMessage("payment.refund_unresolved")).toBe(true);
   expect(alertMessage("payment.refund_unresolved", { amount: "12.50" }, "en")).toBe(
-    "A card refund of €12.50 has been waiting for over an hour for the card provider to show what happened. Until then its bill cannot take payments or be invoiced, and what it charges cannot be changed. Check the refund in the provider's own dashboard, and record the outcome it confirms. Later checks do not add to this alert while it is open, so there may be more.",
+    "A card refund of €12.50 has been waiting for over an hour for the card provider to show what happened. Until then its bill cannot take payments or be invoiced, and what it charges cannot be changed. Later checks do not add to this alert while it is open, so there may be more.",
   );
 });
 
@@ -128,20 +128,20 @@ it("names the dishes a paid order could not send to the station", () => {
     orderLabel: null,
   };
   expect(alertMessage("route.dish_not_sent", params, "en")).toBe(
-    "Paid order 42 has dishes no prep station could take: Croquetas, Pulpo. They were not sent to the station. Tell the staff preparing these dishes directly, and check the Prep stations page: a closed station with no replacement, or no active default station, leaves a dish nowhere to go.",
+    "Paid order 42 has dishes no prep station could take: Croquetas, Pulpo. They were not sent to the station.",
   );
   expect(alertMessage("route.dish_not_sent", params, "es")).toBe(
-    "El pedido pagado 42 tiene platos que ninguna estación de preparación podía recibir: Croquetas, Pulpo. No se han enviado a la estación. Avisa directamente al personal que prepara estos platos y revisa la página de Estaciones de preparación: una estación cerrada sin sustituta, o ninguna estación predeterminada activa, deja un plato sin destino.",
+    "El pedido pagado 42 tiene platos que ninguna estación de preparación podía recibir: Croquetas, Pulpo. No se han enviado a la estación.",
   );
 });
 
-it("tells staff to check allergies when a paid order could not be sent", () => {
+it("names unanswered allergy information when a paid order could not be sent", () => {
   const params = { dishes: "Steak", orderNumber: 42, allergyUnanswered: true };
   expect(alertMessage("route.dish_not_sent", params, "en")).toContain(
-    "Check with the guests about allergies",
+    "the table's allergy question was unanswered",
   );
   expect(alertMessage("route.dish_not_sent", params, "es")).toContain(
-    "Consulta con los clientes si tienen alergias",
+    "faltaba responder a la pregunta sobre alergias de la mesa",
   );
 });
 
@@ -275,13 +275,13 @@ it("names the undelivered full invoice, and says how to hand an unclaimed one to
   expect(es).toContain("Un responsable puede abrir Añadir impresora");
 });
 
-it("sends staff to Find a bill on a till for a corrective invoice, which has no order", () => {
+it("names a corrective invoice and distinguishes a possible print from the next waiting print", () => {
   const params = { invoice: "R1A/3", corrective: true };
   expect(alertMessage("invoice_delivery.failed", params, "en")).toBe(
-    "Corrective invoice R1A/3 has not reached its customer: the last attempt to send or print it failed. On a till, open it in Find a bill to print it or send it by email.",
+    "Corrective invoice R1A/3 has not reached its customer: the last attempt to send or print it failed.",
   );
   expect(alertMessage("invoice_delivery.failed", params, "es")).toBe(
-    "La factura rectificativa R1A/3 no ha llegado a su cliente: el último intento de enviarla o imprimirla ha fallado. En un TPV, ábrela en Buscar cuenta para imprimirla o enviarla por correo electrónico.",
+    "La factura rectificativa R1A/3 no ha llegado a su cliente: el último intento de enviarla o imprimirla ha fallado.",
   );
   const held = { ...params, printer: "Back office", hold: "paper_out" };
   for (const code of ["invoice_delivery.uncertain_held", "invoice_delivery.queued_behind_hold"]) {
@@ -289,8 +289,8 @@ it("sends staff to Find a bill on a till for a corrective invoice, which has no 
     const es = alertMessage(code, held, "es");
     expect(en, code).toContain("Corrective invoice R1A/3");
     if (code === "invoice_delivery.uncertain_held") {
-      expect(en, code).toContain("before sending it again from Find a bill on a till.");
-      expect(es, code).toContain("antes de volver a enviarla desde Buscar cuenta en un TPV.");
+      expect(en, code).toContain("may still print on office printer “Back office”");
+      expect(es, code).toContain("aún se imprima en la impresora de oficina «Back office»");
     } else {
       expect(en, code).toContain(
         " To give the customer the invoice on the receipt printer instead, open it in Find a bill on a till.",
@@ -419,13 +419,13 @@ describe("an invoice the office printer is holding", () => {
     }
   });
 
-  it("says an invoice that ended while held may still print, and to check the printer first", () => {
+  it("says an invoice that ended while held may still print", () => {
     const params = { invoice: "F1A/7", printer: "Back office" };
     expect(alertMessage("invoice_delivery.uncertain_held", params, "en")).toBe(
-      "Full invoice F1A/7 may still print on office printer “Back office”: the printer was holding it when Waitron lost track of it. Check the printer first. If it did not print, check that the customer does not already have it before sending it again from the order, on the till or on the Orders page.",
+      "Full invoice F1A/7 may still print on office printer “Back office”: the printer was holding it when Waitron lost track of it.",
     );
     expect(alertMessage("invoice_delivery.uncertain_held", params, "es")).toBe(
-      "Puede que la factura completa F1A/7 aún se imprima en la impresora de oficina «Back office»: la impresora la tenía retenida cuando Waitron perdió su rastro. Comprueba primero la impresora. Si no se ha imprimido, comprueba que el cliente no la tenga ya antes de volver a enviarla desde el pedido, en el TPV o en la página de Pedidos.",
+      "Puede que la factura completa F1A/7 aún se imprima en la impresora de oficina «Back office»: la impresora la tenía retenida cuando Waitron perdió su rastro.",
     );
   });
 });
@@ -990,10 +990,10 @@ describe("the box's clock was stepped", () => {
       const params = { ...base, ...who, confirmationId: null, verified: false, unverified: true };
       const { english, spanish } = both(params);
       expect(english).toBe(
-        `The box tried to set its clock but could not confirm the change took. Before: ${from}. After: ${to} (moved forward 2 days and 3 hours). Check the box's clock on the Box status page.`,
+        `The box tried to set its clock but could not confirm the change took. Before: ${from}. After: ${to} (moved forward 2 days and 3 hours).`,
       );
       expect(spanish).toBe(
-        `El servidor intentó poner su reloj, pero no ha podido confirmar que el cambio se aplicara. Antes: ${desde}. Después: ${hasta} (adelantado 2 días y 3 horas). Comprueba la hora del servidor en Estado del servidor.`,
+        `El servidor intentó poner su reloj, pero no ha podido confirmar que el cambio se aplicara. Antes: ${desde}. Después: ${hasta} (adelantado 2 días y 3 horas).`,
       );
     }
   });
@@ -1011,16 +1011,16 @@ describe("the box's time service not keeping its clock right", () => {
 
   it("says what is wrong for each reason, in English", () => {
     expect(alertMessage("clock.sync_off", { reason: "off" }, "en")).toBe(
-      "The box's time service is switched off, so nothing keeps its clock right. Check its date and time on the Box status page.",
+      "The box's time service is switched off, so nothing keeps its clock right.",
     );
     expect(alertMessage("clock.sync_off", { reason: "stopped" }, "en")).toBe(
-      "The box's time service is on but not running, so nothing keeps its clock right. Check its date and time on the Box status page.",
+      "The box's time service is on but not running, so nothing keeps its clock right.",
     );
     expect(alertMessage("clock.sync_off", { reason: "unsynchronised" }, "en")).toBe(
-      "The box's time service has not reached a time server, so its clock may drift. Check that the box can reach the internet and look at its date and time on the Box status page.",
+      "The box's time service has not reached a time server, so its clock may drift.",
     );
     expect(alertMessage("clock.sync_off", { reason: "unreachable" }, "en")).toBe(
-      "This box cannot see or control its time service: the part of the box that does that is not answering. If the box can reach the internet, its time service may still keep the clock right by itself. Check its date and time on the Box status page.",
+      "This box cannot see or control its time service: the part of the box that does that is not answering. If the box can reach the internet, its time service may still keep the clock right by itself.",
     );
   });
 
@@ -1031,7 +1031,11 @@ describe("the box's time service not keeping its clock right", () => {
       expect(text).not.toContain("{");
       expect(text).not.toBe(alertMessage("clock.sync_off", { reason: "other" }, "es"));
     }
-    for (const text of spanish.slice(0, 3)) expect(text).toContain(t("nav.box_status", "es-ES"));
+    expect(spanish.slice(0, 3)).toEqual([
+      "El servicio de hora del servidor está desactivado, así que nada mantiene su reloj en hora.",
+      "El servicio de hora del servidor está activado pero no funciona, así que nada mantiene su reloj en hora.",
+      "El servicio de hora del servidor no ha contactado con ningún servidor de hora, así que su reloj puede desviarse.",
+    ]);
   });
 
   it("never tells anyone to install anything when the clock service does not answer", () => {
@@ -1044,15 +1048,13 @@ describe("the box's time service not keeping its clock right", () => {
   it("never shows a reason it has no words for as the raw code", () => {
     const text = alertMessage("clock.sync_off", { reason: "not_a_reason" }, "en");
     expect(text).not.toContain("not_a_reason");
-    expect(text).toBe(
-      "The box's clock is not being kept right. Check its date and time on the Box status page.",
-    );
+    expect(text).toBe("The box's clock is not being kept right.");
   });
 });
 
 describe("the box waiting for its start's time", () => {
   const WAITING_EN =
-    "The box has not confirmed its time since it started, so it is not taking payments. It is waiting for tills or handhelds to connect and agree with its time (1 of 2 so far), and confirms by itself once two do or once its time service reaches a time server over the internet. You can confirm or correct the date and time now on the Box status page; staff can use “Check the time” on a till.";
+    "The box has not confirmed its time since it started, so it is not taking payments. It is waiting for tills or handhelds to connect and agree with its time (1 of 2 so far), and confirms by itself once two do or once its time service reaches a time server over the internet.";
   const SILENT_EN =
     "It cannot see its internet time, because the part of the box that reads it is not answering, so it waits like this at every start, and its clock cannot be corrected from Waitron until that part answers.";
 
@@ -1067,7 +1069,7 @@ describe("the box waiting for its start's time", () => {
 
   it("says the same in Spanish", () => {
     expect(alertMessage("clock.unconfirmed", { agreed: 0, hostSilent: true }, "es")).toBe(
-      "El servidor no ha confirmado su hora desde que arrancó, así que no acepta cobros. Está esperando a que se conecten cajas o terminales y coincidan con su hora (0 de 2 por ahora), y la confirma por sí solo en cuanto lo hacen dos o en cuanto su servicio de hora contacta con un servidor de hora por internet. Puedes confirmar o corregir la fecha y la hora ahora en Estado del servidor; el personal puede usar «Comprobar la hora» en una caja. No puede ver su hora de internet porque la parte del servidor que la lee no responde, así que espera así en cada arranque, y su reloj no se puede corregir desde Waitron hasta que esa parte responda.",
+      "El servidor no ha confirmado su hora desde que arrancó, así que no acepta cobros. Está esperando a que se conecten cajas o terminales y coincidan con su hora (0 de 2 por ahora), y la confirma por sí solo en cuanto lo hacen dos o en cuanto su servicio de hora contacta con un servidor de hora por internet. No puede ver su hora de internet porque la parte del servidor que la lee no responde, así que espera así en cada arranque, y su reloj no se puede corregir desde Waitron hasta que esa parte responda.",
     );
   });
 
@@ -1080,7 +1082,7 @@ describe("the box waiting for its start's time", () => {
 
   it("says the clock jumped when that is why it waits, never that it waits at every start", () => {
     const JUMPED_EN =
-      "The box's clock jumped and it cannot check the time over the internet, so it is not taking payments. It is waiting for tills or handhelds to connect and agree with its time (1 of 2 so far), and confirms by itself once two do or once its time service reaches a time server over the internet. You can confirm or correct the date and time now on the Box status page; staff can use “Check the time” on a till.";
+      "The box's clock jumped and it cannot check the time over the internet, so it is not taking payments. It is waiting for tills or handhelds to connect and agree with its time (1 of 2 so far), and confirms by itself once two do or once its time service reaches a time server over the internet.";
     const params = { agreed: 1, cause: "clock_jumped" };
     expect(alertMessage("clock.unconfirmed", { ...params, hostSilent: false }, "en")).toBe(
       JUMPED_EN,
@@ -1092,7 +1094,7 @@ describe("the box waiting for its start's time", () => {
 
   it("says the clock jumped in Spanish", () => {
     const JUMPED_ES =
-      "El reloj del servidor ha saltado y no puede comprobar la hora por internet, así que no acepta cobros. Está esperando a que se conecten cajas o terminales y coincidan con su hora (0 de 2 por ahora), y la confirma por sí solo en cuanto lo hacen dos o en cuanto su servicio de hora contacta con un servidor de hora por internet. Puedes confirmar o corregir la fecha y la hora ahora en Estado del servidor; el personal puede usar «Comprobar la hora» en una caja.";
+      "El reloj del servidor ha saltado y no puede comprobar la hora por internet, así que no acepta cobros. Está esperando a que se conecten cajas o terminales y coincidan con su hora (0 de 2 por ahora), y la confirma por sí solo en cuanto lo hacen dos o en cuanto su servicio de hora contacta con un servidor de hora por internet.";
     const params = { agreed: 0, cause: "clock_jumped" };
     expect(alertMessage("clock.unconfirmed", { ...params, hostSilent: false }, "es")).toBe(
       JUMPED_ES,
@@ -1104,7 +1106,7 @@ describe("the box waiting for its start's time", () => {
 
   it("says the tax agency refused a sale dated in the future, with its date, and never offers devices", () => {
     const REFUSED_EN =
-      "The tax agency refused a sale dated 2 Nov 2026 because that date was in the future when it was sent, so the box has stopped taking payments until its time is checked. Confirm or correct the date and time on the Box status page; staff can use “Check the time” on a till.";
+      "The tax agency refused a sale dated 2 Nov 2026 because that date was in the future when it was sent, so the box has stopped taking payments until its time is checked.";
     const params = { agreed: 2, cause: "future_date_refused", refusedOn: "2026-11-02" };
     expect(alertMessage("clock.unconfirmed", { ...params, hostSilent: false }, "en")).toBe(
       REFUSED_EN,
@@ -1117,12 +1119,12 @@ describe("the box waiting for its start's time", () => {
   it.each([
     [
       "en",
-      "This version of Waitron has a new software producer, so the box opens a new fiscal installation, with new invoice numbers, as soon as its time is confirmed. Until then it is not taking payments. It confirms by itself once its time service reaches a time server over the internet; tills and handhelds agreeing with its time are not enough for this. You can confirm or correct the date and time now on the Box status page; staff can use “Check the time” on a till.",
+      "This version of Waitron has a new software producer, so the box opens a new fiscal installation, with new invoice numbers, as soon as its time is confirmed. Until then it is not taking payments. It confirms by itself once its time service reaches a time server over the internet; tills and handhelds agreeing with its time are not enough for this.",
       "It cannot see its internet time, because the part of the box that reads it is not answering, and its clock cannot be corrected from Waitron until that part answers.",
     ],
     [
       "es",
-      "Esta versión de Waitron tiene un productor del software nuevo, así que el servidor abre una nueva instalación fiscal, con una numeración de facturas nueva, en cuanto se confirme su hora. Hasta entonces no acepta cobros. La confirma por sí solo en cuanto su servicio de hora contacta con un servidor de hora por internet; para esto no basta con que las cajas o terminales coincidan con su hora. Puedes confirmar o corregir la fecha y la hora ahora en Estado del servidor; el personal puede usar «Comprobar la hora» en una caja.",
+      "Esta versión de Waitron tiene un productor del software nuevo, así que el servidor abre una nueva instalación fiscal, con una numeración de facturas nueva, en cuanto se confirme su hora. Hasta entonces no acepta cobros. La confirma por sí solo en cuanto su servicio de hora contacta con un servidor de hora por internet; para esto no basta con que las cajas o terminales coincidan con su hora.",
       "No puede ver su hora de internet porque la parte del servidor que la lee no responde, y su reloj no se puede corregir desde Waitron hasta que esa parte responda.",
     ],
   ])(
@@ -1140,7 +1142,7 @@ describe("the box waiting for its start's time", () => {
 
   it("says the tax agency refused a sale dated in the future in Spanish", () => {
     const REFUSED_ES =
-      "Hacienda rechazó una venta con fecha 2 nov 2026 porque esa fecha era futura cuando se envió, así que el servidor ha dejado de aceptar cobros hasta que se compruebe su hora. Confirma o corrige la fecha y la hora en Estado del servidor; el personal puede usar «Comprobar la hora» en una caja.";
+      "Hacienda rechazó una venta con fecha 2 nov 2026 porque esa fecha era futura cuando se envió, así que el servidor ha dejado de aceptar cobros hasta que se compruebe su hora.";
     const params = { agreed: 2, cause: "future_date_refused", refusedOn: "2026-11-02" };
     expect(alertMessage("clock.unconfirmed", { ...params, hostSilent: false }, "es")).toBe(
       REFUSED_ES,

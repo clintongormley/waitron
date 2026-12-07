@@ -1172,7 +1172,7 @@ describe("Save", () => {
         "Tue, 15 Dec 2026 meets another of these dates.",
       ],
       [{ code: "special_day.invalid", params: { field: "name" } }, ""],
-      [{ code: "server.internal" }, "This could not be saved. Try again."],
+      [{ code: "server.internal" }, "Request unsuccessful, please try again."],
     ];
     for (const [refusal, message] of cases) {
       const { painter, writes } = await mount({ answer: () => refusal });
@@ -1460,7 +1460,7 @@ describe("edges", () => {
       ],
       [
         { code: "special_day.invalid", params: { field: "paint.0" } },
-        "This could not be saved. Try again.",
+        "Request unsuccessful, please try again.",
         [],
       ],
     ];

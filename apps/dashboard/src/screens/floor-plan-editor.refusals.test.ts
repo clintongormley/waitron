@@ -297,7 +297,7 @@ it("an invalid short name the server names is marked under the field", async () 
   expect(el.fieldError).toEqual({
     key: "m1",
     field: "shortName",
-    message: "Check the floor plan's tables and try again",
+    message: "The floor plan has invalid table details.",
   });
 });
 
@@ -313,7 +313,7 @@ it("an invalid field selects the table that was sent at its index", async () => 
   expect(canvas(el).selected).toBe("m2");
   expect(el.fieldError?.key).toBe("m2");
   expect(el.fieldError?.field).toBe("seats");
-  expect(el.fieldError?.message).toBe("Check the floor plan's tables and try again");
+  expect(el.fieldError?.message).toBe("The floor plan has invalid table details.");
   expect(message(el)).toBe("1 field is not valid.");
 });
 
@@ -330,7 +330,7 @@ it("a refusal naming a size the panel no longer shows selects the table and show
   await press(el, "save");
   expect(canvas(el).selected).toBe("m1");
   expect(el.fieldError).toBeNull();
-  expect(message(el)).toBe("Check the floor plan's tables and try again");
+  expect(message(el)).toBe("The floor plan has invalid table details.");
 });
 
 it("a refusal naming a field of an unplaced table stays until that field changes", async () => {
@@ -354,7 +354,7 @@ it("a refusal naming an index the save did not send, or no label, selects nothin
   await change(el, changePlacement(opened(), "m1", { x: 5, y: 4 }));
   await press(el, "save");
   expect(canvas(el).selected).toBeNull();
-  expect(message(el)).toBe("Check the floor plan's tables and try again");
+  expect(message(el)).toBe("The floor plan has invalid table details.");
   await press(el, "save");
   expect(canvas(el).selected).toBeNull();
   expect(el.fieldError).toBeNull();
@@ -371,7 +371,7 @@ it("an invalid field of a table deleted since sending selects nothing", async ()
   await flush(el);
   expect(canvas(el).selected).toBeNull();
   expect(el.fieldError).toBeNull();
-  expect(message(el)).toBe("Check the floor plan's tables and try again");
+  expect(message(el)).toBe("The floor plan has invalid table details.");
 });
 
 it("an invalid field the panel does not show selects the table and shows the refusal's own sentence", async () => {
@@ -380,7 +380,7 @@ it("an invalid field the panel does not show selects the table and shows the ref
   await press(el, "save");
   expect(canvas(el).selected).toBe("m1");
   expect(el.fieldError).toBeNull();
-  expect(message(el)).toBe("Check the floor plan's tables and try again");
+  expect(message(el)).toBe("The floor plan has invalid table details.");
 });
 
 it("an invalid field outside the tables keeps the selection and shows the refusal's own sentence", async () => {
@@ -392,7 +392,7 @@ it("an invalid field outside the tables keeps the selection and shows the refusa
   await press(el, "save");
   expect(canvas(el).selected).toBe("m1");
   expect(el.fieldError).toBeNull();
-  expect(message(el)).toBe("Check the floor plan's tables and try again");
+  expect(message(el)).toBe("The floor plan has invalid table details.");
 });
 
 const booked = (params: Record<string, unknown>) => ({ code: "table.booked", params });
@@ -775,7 +775,7 @@ it("a refusal of a joined table's parts selects it and marks its Made of", async
   expect(el.fieldError).toEqual({
     key: "long",
     field: "parts",
-    message: "Check the floor plan's tables and try again",
+    message: "The floor plan has invalid table details.",
   });
   expect(message(el)).toBe("1 field is not valid.");
   expect(button(el, "save").disabled).toBe(false);
@@ -1050,7 +1050,7 @@ it("a refusal shows only on the table it names, and comes back with it", async (
   const el = await open(refusing(invalid("tables.1.seats")));
   await change(el, patchTable(opened(), "m2", { seats: 5 }));
   await press(el, "save");
-  expect(panelField(el, "seats").error).toBe("Check the floor plan's tables and try again");
+  expect(panelField(el, "seats").error).toBe("The floor plan has invalid table details.");
   canvas(el).dispatchEvent(
     new CustomEvent("wt-table-select", { detail: { key: "m1" }, bubbles: true, composed: true }),
   );
@@ -1062,7 +1062,7 @@ it("a refusal shows only on the table it names, and comes back with it", async (
     new CustomEvent("wt-table-select", { detail: { key: "m2" }, bubbles: true, composed: true }),
   );
   await el.updateComplete;
-  expect(panelField(el, "seats").error).toBe("Check the floor plan's tables and try again");
+  expect(panelField(el, "seats").error).toBe("The floor plan has invalid table details.");
 });
 
 /** Types as a person does: one input event per character, after clearing the field. */
@@ -1358,7 +1358,7 @@ it("a server refusal of Long table's seats marks its Seats", async () => {
   await press(el, "save");
   expect(canvas(el).selected).toBe("long");
   expect(tablePanel(el).tableKey).toBe("long");
-  expect(panelField(el, "seats").error).toBe("Check the floor plan's tables and try again");
+  expect(panelField(el, "seats").error).toBe("The floor plan has invalid table details.");
   expect(panelField(el, "made-of").error).toBe("");
 });
 
@@ -1372,7 +1372,7 @@ it("a server refusal of Long table's parts shows under its Made of", async () =>
   await change(el, setParts(draftFromPlan(joinedPlan()), "long", ["c3", "c4"]));
   await press(el, "save");
   expect(tablePanel(el).tableKey).toBe("long");
-  expect(panelField(el, "made-of").error).toBe("Check the floor plan's tables and try again");
+  expect(panelField(el, "made-of").error).toBe("The floor plan has invalid table details.");
   expect(panelField(el, "seats").error).toBe("");
 });
 

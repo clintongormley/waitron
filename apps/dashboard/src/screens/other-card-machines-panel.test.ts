@@ -177,7 +177,7 @@ it("puts any other refusal at the bottom and keeps the draft", async () => {
   await mount(r);
   await nameField(row("Terrace")).fill("Terrace 2");
   await save().click();
-  await expect.element(page.getByText("Check the form and try again")).toBeVisible();
+  await expect.element(page.getByText("The request contains invalid information.")).toBeVisible();
   await expect.element(nameField(row("Terrace 2"))).toHaveValue("Terrace 2");
   await expect.element(save()).toBeEnabled();
 });
