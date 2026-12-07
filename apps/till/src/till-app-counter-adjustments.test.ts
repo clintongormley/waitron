@@ -2778,6 +2778,62 @@ describe("till-app: comping a stored counter order", () => {
       }
     });
 
+    // Twelve reasons make Why? taller than the room below the row.
+    it("keeps the dish's basket row whole above every step on a 390 × 844 phone", async () => {
+      await page.viewport(390, 844);
+      try {
+        const reasons = [
+          "Entry error",
+          "Sold out",
+          "Guest changed",
+          "Not served",
+          "Too slow",
+          "Wrong table",
+          "Spilt",
+          "Cold",
+          "Duplicate",
+          "Allergy",
+          "Late",
+          "Other",
+        ].map((name, i) => ({ ...mistake, id: `reason-${i}`, name }));
+        const { el, sheet, step } = await opened({
+          listAdjustmentReasons: vi.fn().mockResolvedValue(reasons),
+        });
+        const panel = step.shadowRoot!.querySelector(".sheet")!;
+        const seen = async () => {
+          await Promise.all(panel.getAnimations().map((animation) => animation.finished));
+          return {
+            box: panel.getBoundingClientRect(),
+            row: croquetasRow(el).getBoundingClientRect(),
+          };
+        };
+        const rowAbove = async (name: string) => {
+          await expect
+            .poll(async () => {
+              const { box, row } = await seen();
+              return row.bottom <= box.top;
+            })
+            .toBe(true)
+            .catch(async (error) => {
+              throw new Error(`${name}: ${JSON.stringify(await seen())}`, { cause: error });
+            });
+          const { box, row } = await seen();
+          expect(row.top, name).toBeGreaterThanOrEqual(0);
+          expect(Math.round(box.bottom), name).toBe(844);
+        };
+        await rowAbove("answers");
+        await userEvent.click(
+          sheet.shadowRoot!.querySelector<HTMLElement>('[data-answer="cancel.started_charge"]')!,
+        );
+        await expect
+          .poll(() => sheet.shadowRoot!.querySelectorAll("[data-reason]").length)
+          .toBe(12);
+        await rowAbove("why");
+      } finally {
+        await page.viewport(1280, 900);
+      }
+    });
+
     /** Where a boxed row's content should sit, worked out from the space tokens and its box's border:
      * the box's margin plus border, the name's place inside that border, and how far the end content
      * moves in (the box's margin and border and a focus ring's room). */
