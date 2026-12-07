@@ -540,7 +540,9 @@ describe("createSetupApp — mutations", () => {
   it("returns 409 when approval wins the race after the setup snapshot", async () => {
     const configure = vi.fn(async () => false);
     const app = createSetupApp(deps({ configure }));
-    expect((await request(app, "/setup", setupRequest, "192.168.20.5")).status).toBe(409);
+    const response = await request(app, "/setup", setupRequest, "192.168.20.5");
+    expect(response.status).toBe(409);
+    expect(await response.text()).toBe("The print agent setup state changed.");
     expect(configure).toHaveBeenCalledOnce();
   });
 
@@ -613,9 +615,9 @@ describe("createSetupApp — mutations", () => {
           snapshot({ status: RUNNING, config: CONFIG, joined: true, outOfTouch: true }),
       }),
     );
-    expect(
-      (await request(stale, "/network/reset", { method: "POST" }, "192.168.20.5")).status,
-    ).toBe(409);
+    const response = await request(stale, "/network/reset", { method: "POST" }, "192.168.20.5");
+    expect(response.status).toBe(409);
+    expect(await response.text()).toBe("The print agent setup state changed.");
   });
 
   it("refuses reset on the venue's spare, which the page does not offer", async () => {
@@ -671,9 +673,14 @@ describe("createSetupApp — mutations", () => {
     ).toBe(303);
 
     cancelNetworkReset.mockResolvedValueOnce(false);
-    expect(
-      (await request(active, "/network/reset/cancel", { method: "POST" }, "192.168.20.5")).status,
-    ).toBe(409);
+    const response = await request(
+      active,
+      "/network/reset/cancel",
+      { method: "POST" },
+      "192.168.20.5",
+    );
+    expect(response.status).toBe(409);
+    expect(await response.text()).toBe("The print agent setup state changed.");
   });
 });
 

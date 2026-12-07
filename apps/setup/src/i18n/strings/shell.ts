@@ -68,15 +68,11 @@ export const shellEn = {
   "shell.venue_error.territory_country_mismatch": "The country must match the fiscal territory.",
   "shell.venue_error.invalid_locales": "Choose the receipt language.",
   "shell.venue_error.regime_not_implemented": "That fiscal territory isn't supported yet.",
-  "shell.venue_error.other":
-    "The venue details were rejected — please review and correct them. ({code})",
+  "shell.venue_error.other": "The venue details were rejected. ({code})",
 
-  "shell.review.request_invalid":
-    "The box rejected the details. Check your entries, then provision again.",
-  "shell.review.request_invalid_field":
-    "The box rejected the details (field: {field}). Check your entries, then provision again.",
-  "shell.review.email_invalid":
-    "The admin email address is invalid. Check it, then provision again.",
+  "shell.review.request_invalid": "The box rejected the details.",
+  "shell.review.request_invalid_field": "The box rejected the details (field: {field}).",
+  "shell.review.email_invalid": "The admin email address is invalid.",
 
   "shell.fiscal_test.required": "Run an accepted fiscal test before activating production.",
   "shell.fiscal_test.could_not_run":
@@ -91,8 +87,7 @@ export const shellEn = {
     "The box could not prepare the disk for the master key. Check that the box is running the current Waitron version, then try again.",
   "shell.disk_master_key.retry":
     "The box could not prepare the disk for the master key. Wait a moment, then try again.",
-  "shell.provision.failed":
-    "Provisioning failed. Check that the box is on and your device is connected to its network, then try again. If you see a certificate warning, use the certificate help below.",
+  "shell.provision.failed": "Request unsuccessful, please try again.",
 
   "shell.adopt.vault_not_empty":
     "This box already holds saved keys for other services, and joining would make them unreadable for good. Nothing was changed. Starting again on this box would set those keys aside or delete them, with the rest of its restaurant files; to keep them, leave this box as it is.",
@@ -271,15 +266,11 @@ export const shellEs: Record<keyof typeof shellEn, string> = {
     "El país debe coincidir con el territorio fiscal.",
   "shell.venue_error.invalid_locales": "Elige el idioma del recibo.",
   "shell.venue_error.regime_not_implemented": "Ese territorio fiscal aún no está disponible.",
-  "shell.venue_error.other":
-    "Se han rechazado los datos del local: revísalos y corrígelos. ({code})",
+  "shell.venue_error.other": "Se han rechazado los datos del local. ({code})",
 
-  "shell.review.request_invalid":
-    "El servidor ha rechazado los datos. Revisa lo que has introducido y vuelve a configurar.",
-  "shell.review.request_invalid_field":
-    "El servidor ha rechazado los datos (campo: {field}). Revisa lo que has introducido y vuelve a configurar.",
-  "shell.review.email_invalid":
-    "El correo del administrador no es válido. Revísalo y vuelve a configurar.",
+  "shell.review.request_invalid": "El servidor ha rechazado los datos.",
+  "shell.review.request_invalid_field": "El servidor ha rechazado los datos (campo: {field}).",
+  "shell.review.email_invalid": "El correo del administrador no es válido.",
 
   "shell.fiscal_test.required": "Haz una prueba fiscal aceptada antes de activar la producción.",
   "shell.fiscal_test.could_not_run":
@@ -294,8 +285,7 @@ export const shellEs: Record<keyof typeof shellEn, string> = {
     "El servidor no ha podido preparar el disco para la clave maestra. Comprueba que el servidor usa la versión actual de Waitron y vuelve a intentarlo.",
   "shell.disk_master_key.retry":
     "El servidor no ha podido preparar el disco para la clave maestra. Espera un momento y vuelve a intentarlo.",
-  "shell.provision.failed":
-    "La configuración ha fallado. Comprueba que el servidor está encendido y que tu dispositivo está conectado a su red, e inténtalo de nuevo. Si ves un aviso de certificado, usa la ayuda sobre el certificado de abajo.",
+  "shell.provision.failed": "No se pudo completar la solicitud. Inténtalo de nuevo.",
 
   "shell.adopt.vault_not_empty":
     "Este servidor ya guarda claves de otros servicios y, al unirlo, dejarían de poder leerse para siempre. No se ha cambiado nada. Empezar de nuevo en este servidor apartaría o borraría esas claves junto con el resto de sus archivos del restaurante; para conservarlas, deja este servidor como está.",
@@ -481,15 +471,11 @@ export const shellCa: Record<keyof typeof shellEn, string> = {
   "shell.venue_error.invalid_locales": "Tria la llengua dels tiquets.",
   "shell.venue_error.regime_not_implemented":
     "El territori fiscal indicat encara no és compatible.",
-  "shell.venue_error.other":
-    "S’han rebutjat les dades del local. Revisa-les i fes les correccions necessàries. ({code})",
+  "shell.venue_error.other": "S’han rebutjat les dades del local. ({code})",
 
-  "shell.review.request_invalid":
-    "El servidor ha rebutjat les dades. Revisa-les i torna a activar el servidor.",
-  "shell.review.request_invalid_field":
-    "El servidor ha rebutjat les dades (camp: {field}). Revisa-les i torna a activar el servidor.",
-  "shell.review.email_invalid":
-    "L’adreça electrònica d’administració no és vàlida. Revisa-la i torna a activar el servidor.",
+  "shell.review.request_invalid": "El servidor ha rebutjat les dades.",
+  "shell.review.request_invalid_field": "El servidor ha rebutjat les dades (camp: {field}).",
+  "shell.review.email_invalid": "L’adreça electrònica d’administració no és vàlida.",
 
   "shell.fiscal_test.required":
     "Fes una prova fiscal que s’accepti abans d’activar l’entorn de producció.",
@@ -505,8 +491,7 @@ export const shellCa: Record<keyof typeof shellEn, string> = {
     "El servidor no ha pogut preparar el disc per a la clau mestra. Comprova que el servidor fa servir la versió actual de Waitron i torna-ho a provar.",
   "shell.disk_master_key.retry":
     "El servidor no ha pogut preparar el disc per a la clau mestra. Espera un moment i torna-ho a provar.",
-  "shell.provision.failed":
-    "No s’ha pogut activar el servidor. Comprova l’alimentació del servidor i la connexió del dispositiu a la xarxa del servidor. Després, torna-ho a provar. Si veus un avís de certificat, consulta l’ajuda de més avall.",
+  "shell.provision.failed": "No s’ha pogut completar la sol·licitud. Torna-ho a provar.",
 
   "shell.adopt.vault_not_empty":
     "El servidor nou ja conserva claus per a altres serveis. Si l’uneixes, les claus deixaran de ser llegibles de manera definitiva. No s’ha fet cap canvi. Si tornes a començar en el servidor nou, es guardaran a part o se suprimiran les claus juntament amb la resta de fitxers del restaurant. Si vols conservar les claus, deixa el servidor tal com està.",
