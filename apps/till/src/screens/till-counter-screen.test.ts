@@ -1440,11 +1440,15 @@ it("Counter gives names at 1280 at least the room they get at 1024", async () =>
 describe("Undo after removing an unsent dish from the Counter's basket", () => {
   afterEach(resetPage);
 
-  async function removedFromBasket(width: number, height: number) {
+  async function removedFromBasket(
+    width: number,
+    height: number,
+    over: Partial<TillCounterScreen> = {},
+  ) {
     await pageAt(width, height);
     const store = new WorkingOrderStore();
     store.addProduct(coffee, "1");
-    const { el, host } = await mount({ store });
+    const { el, host } = await mount({ store, ...over });
     host.style.height = "100%";
     expect(el.wide).toBe(width >= 800);
     const basket = el.shadowRoot!.querySelector("till-basket")!;
@@ -1513,5 +1517,23 @@ describe("Undo after removing an unsent dish from the Counter's basket", () => {
     await el.updateComplete;
     expect(cell.querySelector("[data-undo-bar]")).toBeNull();
     expect(store.lines.map(({ product }) => product.id)).toEqual(["p2"]);
+  });
+
+  it.each([
+    ["the Counter moves to another zone", { selectedServiceZoneId: "deli" }],
+    ["the Counter shows its floor", { counterFloor: true }],
+  ] as const)("ends the offer when %s, leaving the removal in place", async (_, change) => {
+    const { el, store } = await removedFromBasket(1024, 768, {
+      serviceZones: deliSecond,
+      selectedServiceZoneId: "downstairs",
+    });
+    expect(el.shadowRoot!.querySelector("[data-undo-bar]")).not.toBeNull();
+    Object.assign(el, change);
+    await el.updateComplete;
+    Object.assign(el, { counterFloor: false });
+    await el.updateComplete;
+    expect(el.shadowRoot!.querySelector(".basket-cell")).not.toBeNull();
+    expect(el.shadowRoot!.querySelector("[data-undo-bar]")).toBeNull();
+    expect(store.lineCount).toBe(0);
   });
 });

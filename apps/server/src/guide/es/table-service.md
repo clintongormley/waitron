@@ -777,8 +777,8 @@ alérgenos y sus etiquetas dietéticas: − y + cambian cuántos,
 plato. Vuelve a tocarlo para cerrarlo. Un plato al peso, o de un menú, no tiene − ni +: usa
 **Opciones**. Para quitar platos, mantén pulsado uno para elegirlo, toca los demás y luego la papelera del pie, o arrastra un plato a la
 zona roja **Quitar** del pie. Toca **Deshacer** antes de 5 segundos para recuperarlos.
-En el **Mostrador**, pulsa **Deshacer** al pie del pedido para recuperar un plato que has quitado
-antes de enviarlo.
+En el **Mostrador**, toca **Deshacer** al pie de la cesta antes de 5 segundos para recuperar un plato
+que has quitado antes de enviarlo.
 
 Toca la flecha junto a un plato de varias porciones para verlas debajo del total. Puedes cambiar
 las **Opciones** o la **Nota** de cada porción. Toca la fila del total para volver a plegar las

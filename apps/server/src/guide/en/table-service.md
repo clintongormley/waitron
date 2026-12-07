@@ -727,8 +727,8 @@ opens the dish's own screen with its choices made, and **Note** opens it at its 
 Tap it again to close it. A weighed dish, or one in a set menu, has no − and +: use **Options**. To
 take dishes off, hold one to choose it, tap any others, then tap the bin at the foot, or drag a dish onto the red **Remove** area
 at the foot. Tap **Undo** within 5 seconds to put the dishes back.
-At the **Counter**, tap **Undo** at the foot of the order to put back a dish you removed before
-sending it.
+At the **Counter**, tap **Undo** at the foot of the basket within 5 seconds to put back a dish you
+removed before sending it.
 
 Tap the arrow beside a dish of several portions to see each one below the dish's total. You can
 give a portion its own **Options** or **Note**. Tap the group's row to fold it again. A folded
