@@ -16,6 +16,7 @@ import { cleanupWidgets, tokenColour } from "./test-helpers.js";
 
 const tenPercent: PendingDiscountView = {
   id: "d-10",
+  lineIds: [],
   target: { kind: "bill" },
   action: "discount_percent",
   percentBp: 1000,
@@ -37,6 +38,7 @@ const burgerShare: PendingDiscountView = {
   ...tenEuros,
   id: "d-share",
   target: { kind: "line", lineId: "burger" },
+  lineIds: ["burger"],
   amount: "1.20",
   takes: "1.20",
   origin: "bill_share",
@@ -295,7 +297,13 @@ describe("under a dish", () => {
         view(
           [
             { ...burgerShare, ...free, id: "d-burger", takes: "12.00" },
-            { ...burgerShare, ...free, id: "d-olives", target: { kind: "line", lineId: "olives" } },
+            {
+              ...burgerShare,
+              ...free,
+              id: "d-olives",
+              target: { kind: "line", lineId: "olives" },
+              lineIds: ["olives"],
+            },
           ],
           { nameOf: (lineId) => ({ burger: "Burger", olives: "Olives" })[lineId] },
         ),

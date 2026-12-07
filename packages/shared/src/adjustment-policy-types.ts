@@ -28,9 +28,12 @@ export interface AdjustmentPolicySnapshot {
  * given, null for a comp or a percentage; `takes` is what it takes off the bill's total now; both
  * sum its rows. `holds`, as `workOutHeldBill` decides: `cut_down` when a fixed amount cannot all
  * come off what it was given on, `set_menu_gone` when its set-menu row is gone, so it takes
- * nothing; `yes` only when every row holds, otherwise the first row's that does not. */
+ * nothing; `yes` only when every row holds, otherwise the first row's that does not. `lineIds` is
+ * every line, dish or extra, one of its rows sits on, sorted: the column the box compares when it
+ * takes several portions as one row, empty for a whole-bill or set-menu discount. */
 export interface PendingDiscountView {
   id: string;
+  lineIds: string[];
   target:
     | { kind: "bill" }
     | { kind: "line"; lineId: string }

@@ -11,6 +11,7 @@ export function discountViewsOf(bill: HeldBill, worked: WorkedBill): PendingDisc
     const sum = (cents: number[]) => centsToDecimal(cents.reduce((all, one) => all + one, 0));
     return {
       id: first.id,
+      lineIds: [...new Set(rows.flatMap(({ lineId }) => (lineId === null ? [] : [lineId])))].sort(),
       target: targetOf(first),
       action: first.action,
       percentBp: first.percentBp,

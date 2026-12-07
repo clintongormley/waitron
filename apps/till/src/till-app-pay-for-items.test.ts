@@ -1222,6 +1222,7 @@ describe("till-app: Pay for items on a bill of their own", () => {
             ? [
                 {
                   id: "off-1",
+                  lineIds: [],
                   target: { kind: "bill" },
                   action: "discount_amount",
                   amount: "1.00",

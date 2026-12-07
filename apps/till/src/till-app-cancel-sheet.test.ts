@@ -557,6 +557,7 @@ describe("a table's sent dish cancels in a step sheet", () => {
   it("works the amounts out with the bill's held discounts, showing none under a whole-bill percentage", async () => {
     const tenPercent: PendingDiscountView = {
       id: "d-10",
+      lineIds: [],
       target: { kind: "bill" },
       action: "discount_percent",
       percentBp: 1000,

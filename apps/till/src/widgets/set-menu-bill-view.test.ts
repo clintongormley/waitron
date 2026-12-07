@@ -211,6 +211,7 @@ it("shows the inexact estimate and free places in Spanish", async () => {
 
 const onBill: PendingDiscountView = {
   id: "d-bill",
+  lineIds: [],
   target: { kind: "bill" },
   action: "discount_percent",
   percentBp: 1000,
@@ -329,6 +330,7 @@ const onDish = (id: string, lineId: string, takes: string) =>
     ...onBill,
     id,
     target: { kind: "line", lineId },
+    lineIds: [lineId],
     action: "discount_amount",
     percentBp: null,
     amount: takes,

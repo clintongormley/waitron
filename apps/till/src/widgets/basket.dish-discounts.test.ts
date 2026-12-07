@@ -45,6 +45,7 @@ const stored: StoredLines = { orderId: "wo-9", revision: 4, lines: listed };
 const onLine = (id: string, lineId: string, over: Partial<PendingDiscountView> = {}) =>
   ({
     id,
+    lineIds: [lineId],
     target: { kind: "line", lineId },
     action: "discount_amount",
     percentBp: null,

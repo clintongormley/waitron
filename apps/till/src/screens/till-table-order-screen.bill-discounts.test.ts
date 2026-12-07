@@ -55,6 +55,7 @@ const sent = current({
 
 const tenPercent: PendingDiscountView = {
   id: "d-10",
+  lineIds: [],
   target: { kind: "bill" },
   action: "discount_percent",
   percentBp: 1000,
@@ -76,6 +77,7 @@ const burgerShare: PendingDiscountView = {
   ...tenEuros,
   id: "d-share",
   target: { kind: "line", lineId: "l-burger" },
+  lineIds: ["l-burger"],
   amount: "1.20",
   takes: "1.20",
   origin: "bill_share",

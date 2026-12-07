@@ -31,6 +31,7 @@ useVenueDb({
 // House salad is 12.00, so 10% on the whole bill takes 1.20 off it.
 const tenPercent = (id: string) => ({
   id,
+  lineIds: [],
   target: { kind: "bill" },
   action: "discount_percent",
   percentBp: 1000,
@@ -61,11 +62,13 @@ describe("an open bill's reads list its pending discounts", () => {
       { reasonId: { complaint }, staffId: t.venue.operatorId },
       party.tabId,
     );
+    const lineId = await lineIdOf(t.venue, party.tabId, 1);
 
     expect((await partyBill(party.partyId, party.tabId)).discounts).toEqual([
       {
         ...tenPercent(id),
-        target: { kind: "line", lineId: await lineIdOf(t.venue, party.tabId, 1) },
+        lineIds: [lineId],
+        target: { kind: "line", lineId },
         action: "discount_amount",
         percentBp: null,
         amount: "50.00",
@@ -148,6 +151,7 @@ describe("a discount given as one till row lists once", () => {
     });
     const amount = (id: string, at: number) => ({
       ...tenPercent(id),
+      lineIds: together ? [...lines].sort() : [lines[at]!],
       target: { kind: "line", lineId: lines[at]! },
       action: "discount_amount",
       percentBp: null,
@@ -181,5 +185,56 @@ describe("a discount given as one till row lists once", () => {
       { ...amount(ids[0]!, 0), amount: "2.00", takes: "2.00", holds: "yes" },
       { ...amount(ids[1]!, 1), amount: "1.00", takes: "1.00", holds: "yes" },
     ]);
+  });
+});
+
+describe("a listed discount names every line its rows sit on", () => {
+  // A Free on two House salads; each listed discount carries the lines its rows sit on, the
+  // column the box's row check compares.
+  async function freeOn(onLines: number[]) {
+    const party = await seatedWith(t.venue, "House salad", "House salad");
+    const lines = [
+      await lineIdOf(t.venue, party.tabId, 1),
+      await lineIdOf(t.venue, party.tabId, 2),
+    ];
+    const together = randomUUID();
+    await inTx(t.venue, async (tx) => {
+      for (const at of onLines) {
+        await holdDiscount(
+          tx,
+          { reasonId: { complaint }, staffId: t.venue.operatorId },
+          {
+            lineId: lines[at]!,
+            action: "comp",
+            percentBp: null,
+            amount: null,
+            position: at + 1,
+            givenTogether: together,
+          },
+        );
+      }
+    });
+    const listed = (await partyBill(party.partyId, party.tabId)).discounts;
+    return { lines, listed };
+  }
+
+  it("a Free given to one of two equal portions lists that portion's line alone", async () => {
+    const { lines, listed } = await freeOn([1]);
+
+    expect(listed.map(({ lineIds }) => lineIds)).toEqual([[lines[1]]]);
+  });
+
+  it("a Free given to the whole row of two lists both lines, sorted", async () => {
+    const { lines, listed } = await freeOn([1, 0]);
+
+    expect(listed.map(({ lineIds }) => lineIds)).toEqual([[...lines].sort()]);
+  });
+
+  it("a whole-bill discount lists no line", async () => {
+    const party = await seatedWith(t.venue, "House salad");
+    await holdTenPercent(t.venue, complaint, party.tabId);
+
+    const listed = (await partyBill(party.partyId, party.tabId)).discounts;
+    expect(listed.map(({ lineIds }) => lineIds)).toEqual([[]]);
   });
 });

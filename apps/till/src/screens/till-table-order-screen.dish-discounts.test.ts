@@ -33,6 +33,7 @@ const lines: TabLine[] = [
 const onLine = (id: string, lineId: string, over: Partial<PendingDiscountView> = {}) =>
   ({
     id,
+    lineIds: [lineId],
     target: { kind: "line", lineId },
     action: "discount_percent",
     percentBp: 1000,

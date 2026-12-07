@@ -13,6 +13,7 @@ import {
 
 const tenPercent: PendingDiscountView = {
   id: "d-10",
+  lineIds: [],
   target: { kind: "bill" },
   action: "discount_percent",
   percentBp: 1000,
@@ -531,6 +532,7 @@ describe("BillDiscountsController: the Check the discount sheet", () => {
       ...tenPercent,
       id: "d-burger",
       target: { kind: "line", lineId: "l-burger" },
+      lineIds: ["l-burger"],
     };
     const onMenu: PendingDiscountView = {
       ...tenPercent,

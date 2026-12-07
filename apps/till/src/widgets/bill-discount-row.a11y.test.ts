@@ -9,6 +9,7 @@ afterEach(cleanupWidgets);
 
 const tenPercent: PendingDiscountView = {
   id: "d-10",
+  lineIds: [],
   target: { kind: "bill" },
   action: "discount_percent",
   percentBp: 1000,
@@ -22,6 +23,7 @@ const onBurger: PendingDiscountView = {
   ...tenPercent,
   id: "d-share",
   target: { kind: "line", lineId: "burger" },
+  lineIds: ["burger"],
   action: "discount_amount",
   percentBp: null,
   amount: "1.20",

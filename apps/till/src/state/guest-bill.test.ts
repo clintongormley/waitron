@@ -169,6 +169,7 @@ const discount = (
   over: Partial<PendingDiscountView> = {},
 ): PendingDiscountView => ({
   id,
+  lineIds: target.kind === "line" ? [target.lineId] : [],
   target,
   action: "discount_percent",
   percentBp: 1000,
