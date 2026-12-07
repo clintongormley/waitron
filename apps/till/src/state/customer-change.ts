@@ -34,6 +34,8 @@ export function sameCustomer(latest: RecipientIdentifier | null, typed: Recipien
 export class CustomerChange {
   readonly submissionId = crypto.randomUUID();
   chosen: CorrectiveDelivery | null = null;
+  /** Whose PIN approves the next press; never kept past this opening. */
+  override: { personId: string; pin: string } | null = null;
   readonly memory = correctiveMemory();
   constructor(
     readonly saleId: string,
@@ -46,7 +48,11 @@ export class CustomerChange {
 
   body(recipient: InvoiceRecipient): CustomerChangeRequest {
     return withCorrective(
-      { submissionId: this.submissionId, recipient },
+      {
+        submissionId: this.submissionId,
+        recipient,
+        ...(this.override !== null && { override: this.override }),
+      },
       this.view.delivery,
       this.chosen,
     );

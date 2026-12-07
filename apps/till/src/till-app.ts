@@ -731,6 +731,7 @@ export class TillApp extends LitElement {
     openInvoice: (saleId) =>
       this.#openHistoricalReceipt({ saleId, workingOrderId: null, refundId: null }),
     focusTicket: () => void this.renderRoot.querySelector("till-ticket-view")?.focusFullInvoice(),
+    receipt: () => this.historicalReceipt,
   });
 
   readonly #payInvoices = payInvoiceFlows({
@@ -14791,7 +14792,7 @@ export class TillApp extends LitElement {
           .customerChangeApi=${this.capabilities.includes("take-orders") ? this.api : undefined}
           @customer-change-open=${(event: CustomEvent<CustomerChangeOpen>) => this.#customerChange.start(event.detail)}
           .saleId=${this.historicalReceipt?.saleId ?? ""}
-          .fullInvoiceLine=${this.#fullInvoice.lineFor(this.historicalReceipt)}
+          .fullInvoiceLine=${this.#fullInvoice.lineFor(this.historicalReceipt) || this.#customerChange.lineFor(this.historicalReceipt)}
           .fullInvoiceMade=${this.#fullInvoice.madeFrom(this.historicalReceipt?.saleId)}
           @full-invoice-open=${(event: CustomEvent<{ saleId: string }>) => void this.#fullInvoice.start(event.detail.saleId, this.result?.invoiceNumber ?? "", this.historicalReceipt?.kind === "invoice" ? this.historicalReceipt.workingOrderId : null)}
           @full-invoice-show=${(event: CustomEvent<{ saleId: string }>) => void this.#openHistoricalReceipt({ saleId: event.detail.saleId, workingOrderId: null, refundId: null })}

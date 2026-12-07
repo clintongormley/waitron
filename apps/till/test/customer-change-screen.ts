@@ -2,6 +2,7 @@ import { vi, type Mock } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import { CustomerChange } from "../src/state/customer-change.js";
 import type { CustomerChangeApi, CustomerChangeView } from "../src/api/customer-change-api.js";
+import type { TillApi } from "../src/api/client.js";
 import type { TillCustomerChangeScreen } from "../src/widgets/customer-change-screen.js";
 
 export const ACME = {
@@ -26,11 +27,14 @@ export const screenProps = (
   view = changeView(),
 ): {
   change: CustomerChange;
-  api: { changeCustomer: Mock<CustomerChangeApi["changeCustomer"]> };
+  api: {
+    changeCustomer: Mock<CustomerChangeApi["changeCustomer"]>;
+    listApprovers: Mock<TillApi["listApprovers"]>;
+  };
   backLabel: string;
 } => ({
   change: new CustomerChange("sale-1", view),
-  api: { changeCustomer: vi.fn() },
+  api: { changeCustomer: vi.fn(), listApprovers: vi.fn() },
   backLabel: "F/7",
 });
 

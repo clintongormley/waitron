@@ -211,6 +211,16 @@ to send it under **Send the invoice**, and choose **Make it a full invoice** aga
 a credit for the receipt, then the full invoice in its place, and opens the full invoice. A refund
 made afterwards goes on the full invoice.
 
+To change the customer on a paid full invoice, open it in **Find a bill** and choose **Change
+customer**. The screen opens with the customer's details. Correct them and choose **Issue corrective
+invoice**: Waitron issues a corrective invoice with these details, and the amounts stay the same.
+With another tax number, document type or issuing country, the button reads **Issue new invoice**:
+Waitron cancels the invoice with a corrective invoice and issues a new invoice to this customer.
+The line under the details says where the corrective invoice goes; choose **Change** to send it
+elsewhere. You need **Issue corrective receipts and invoices**; if you do not have it, choose
+someone who does and ask them to enter their PIN. While a refund on the invoice is still under
+way, the screen says so and nothing is issued.
+
 A printed bill not yet paid, or one whose guests left without paying, can be made a full invoice
 too: choose **Full invoice instead** on **Pay**, or in the window **Find a bill** opens for that
 bill, then **Make it a full invoice**. The bill is then paid as usual.

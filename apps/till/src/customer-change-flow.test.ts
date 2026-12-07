@@ -1,8 +1,13 @@
-import { describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { render } from "lit";
 import { CustomerChangeFlow, type CustomerChangeFlowDeps } from "./customer-change-flow.js";
 import { changeView } from "../test/customer-change-screen.js";
 import type { TillCustomerChangeScreen } from "./widgets/customer-change-screen.js";
+import { setLocale } from "./i18n/t.js";
+
+beforeEach(() => setLocale("en"));
+
+let shownReceipt: object | null = null;
 
 function flow() {
   const deps = {
@@ -12,6 +17,7 @@ function flow() {
     invoiceNumber: () => "F/7",
     openInvoice: vi.fn().mockResolvedValue(undefined),
     focusTicket: vi.fn(),
+    receipt: vi.fn(() => shownReceipt),
   } as unknown as CustomerChangeFlowDeps & {
     openInvoice: ReturnType<typeof vi.fn>;
     focusTicket: ReturnType<typeof vi.fn>;
@@ -57,5 +63,42 @@ describe("CustomerChangeFlow", () => {
     opener.start({ saleId: "sale-1", view: changeView() });
     opener.close();
     expect(screen()).toBeNull();
+  });
+
+  it("puts the end line on the ticket the change opens, and on no other", async () => {
+    const { opener, screen } = flow();
+    opener.start({ saleId: "sale-1", view: changeView() });
+    const opened = (shownReceipt = { saleId: "sale-1" });
+    screen()!.dispatchEvent(
+      new CustomEvent("customer-change-done", {
+        detail: {
+          kind: "reissued",
+          corrective: { number: "R/1", customer: "Acme SL", sent: null },
+          invoice: { number: "F/8", customer: "Other SL", sent: null },
+        },
+      }),
+    );
+    const line = "Invoice F/8 for Other SL has been issued. Corrective invoice R/1 cancels F/7.";
+    await vi.waitFor(() => expect(opener.lineFor(opened)).toBe(line));
+    expect(opener.lineFor({ saleId: "sale-1" })).toBe("");
+    opener.close();
+    expect(opener.lineFor(opened)).toBe("");
+  });
+
+  it("drops the end line when another change opens", async () => {
+    const { opener, screen } = flow();
+    opener.start({ saleId: "sale-1", view: changeView() });
+    const opened = (shownReceipt = { saleId: "sale-1" });
+    screen()!.dispatchEvent(
+      new CustomEvent("customer-change-done", {
+        detail: {
+          kind: "details",
+          corrective: { number: "R/1", customer: "Acme Catering SL", sent: null },
+        },
+      }),
+    );
+    await vi.waitFor(() => expect(opener.lineFor(opened)).not.toBe(""));
+    opener.start({ saleId: "sale-1", view: changeView() });
+    expect(opener.lineFor(opened)).toBe("");
   });
 });

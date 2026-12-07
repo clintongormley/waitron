@@ -392,3 +392,14 @@ it("the table service guide offers Nothing was served and Reopen bill on a full 
   );
   expect(text("full-invoice")).toContain("unless it is reopened with <strong>Reopen bill</strong>");
 });
+
+it("the table service guide offers Change customer on a paid full invoice", () => {
+  const guide = english("table-service");
+  const start = guide.html.indexOf('<section id="full-invoice"');
+  expect(start).toBeGreaterThanOrEqual(0);
+  const text = guide.html
+    .slice(start, guide.html.indexOf("</section>", start))
+    .replace(/\s+/g, " ");
+  for (const words of ["Change customer", "Issue corrective invoice", "Issue new invoice"])
+    expect(text).toContain(`<strong>${words}</strong>`);
+});

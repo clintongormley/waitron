@@ -1,0 +1,183 @@
+import { afterEach, describe, expect, it } from "vitest";
+import { customerChangeDone, customerChangeRefusal } from "./customer-change-words.js";
+import { fill, setLocale } from "../i18n/t.js";
+import { codeMessage } from "../i18n/codes.js";
+import { es } from "../i18n/strings.js";
+import type { InvoiceDeliveryAttempt } from "../api/invoice-delivery-api.js";
+
+afterEach(() => setLocale("en"));
+
+const refused = (code: string, more: Record<string, unknown> = {}) =>
+  Object.assign(new Error(code), { code, status: 409, ...more });
+
+const generic = "Request unsuccessful, please try again.";
+
+function attempt(over: Partial<InvoiceDeliveryAttempt>): InvoiceDeliveryAttempt {
+  return {
+    id: "d-1",
+    medium: "a4",
+    designation: "original",
+    status: "queued",
+    failureCode: null,
+    requestedAt: "2026-12-07T10:00:00.000Z",
+    at: null,
+    personId: null,
+    printerHold: null,
+    lateSuccess: false,
+    ...over,
+  };
+}
+
+describe("customerChangeRefusal", () => {
+  it("words each refusal the box can give a press, at the bottom", () => {
+    const cases: [Error, string][] = [
+      [
+        refused("customer_change.reopen_first"),
+        "This bill is not paid yet, so its customer is not changed here.",
+      ],
+      [refused("customer_change.give_back_open"), "A refund on this invoice is still under way."],
+      [
+        refused("sale.customer_unchanged"),
+        "These details are the same as on the invoice, so nothing was issued.",
+      ],
+      [
+        refused("sale.reissue_not_admitted", { reason: "unpaid" }),
+        "This invoice is not fully paid or took an advance off, so it cannot go to another customer yet.",
+      ],
+      [
+        refused("sale.reissue_not_admitted", { reason: "advance_taken_off" }),
+        "This invoice is not fully paid or took an advance off, so it cannot go to another customer yet.",
+      ],
+      [
+        refused("sale.reissue_not_admitted", { reason: "is_advance" }),
+        "This invoice is not fully paid or took an advance off, so it cannot go to another customer yet.",
+      ],
+      [
+        refused("sale.reissue_not_admitted", { reason: "correction_open" }),
+        "A refund on this invoice is still under way.",
+      ],
+      [
+        refused("invoice_correction.refund_pending"),
+        "A card refund of this bill is still waiting for the card company's answer.",
+      ],
+      [
+        refused("sale.reissue_not_admitted", { reason: "refund_pending" }),
+        "A card refund of this bill is still waiting for the card company's answer.",
+      ],
+    ];
+    for (const [error, message] of cases)
+      expect(customerChangeRefusal(error), (error as unknown as { code: string }).code).toEqual({
+        message,
+        field: "",
+      });
+  });
+
+  it("reads the generic sentence for a code with no known cause, or none", () => {
+    expect(customerChangeRefusal(refused("customer_change.failed")).message).toBe(generic);
+    expect(customerChangeRefusal(new TypeError("Failed to fetch")).message).toBe(generic);
+    expect(customerChangeRefusal(null).message).toBe(generic);
+  });
+
+  it("never words a move's refusal as a receipt's", () => {
+    for (const reason of ["voided", "already_moved", "nothing_left", "is_corrective"])
+      expect(customerChangeRefusal(refused("sale.reissue_not_admitted", { reason })).message).toBe(
+        generic,
+      );
+  });
+
+  it("puts a refused detail under its field", () => {
+    expect(
+      customerChangeRefusal(refused("invoice.recipient_invalid", { field: "legalName" })),
+    ).toEqual({ message: expect.any(String), field: "legalName" });
+  });
+
+  it("words them in Spanish", () => {
+    setLocale("es");
+    for (const code of [
+      "sale.customer_unchanged",
+      "customer_change.reopen_first",
+      "customer_change.give_back_open",
+    ]) {
+      expect(customerChangeRefusal(refused(code)).message).toBe(codeMessage(code, "es"));
+      expect(codeMessage(code, "es")).not.toBe(codeMessage(code, "en"));
+    }
+    expect(
+      customerChangeRefusal(refused("sale.reissue_not_admitted", { reason: "unpaid" })).message,
+    ).toBe(es["customer_change.unpaid_unsupported"]);
+  });
+});
+
+describe("customerChangeDone", () => {
+  const corrective = (sent: InvoiceDeliveryAttempt | null) => ({
+    number: "R/1",
+    customer: "Acme Catering SL",
+    sent,
+  });
+
+  it("says where a corrected customer's corrective invoice went", () => {
+    const details = (sent: InvoiceDeliveryAttempt | null) =>
+      customerChangeDone({ kind: "details", corrective: corrective(sent) });
+    expect(details(attempt({}))).toBe("Corrective invoice R/1 for Acme Catering SL is printing.");
+    expect(details(attempt({ status: "sent" }))).toBe(
+      "Corrective invoice R/1 for Acme Catering SL has been printed.",
+    );
+    expect(details(attempt({ printerHold: "paused", printerName: "Office" }))).toBe(
+      "Corrective invoice R/1 for Acme Catering SL is waiting at the office printer.",
+    );
+    expect(details(attempt({ medium: "email", invoiceRecipientEmail: "a@acme.test" }))).toBe(
+      "Corrective invoice R/1 for Acme Catering SL is being emailed to a@acme.test.",
+    );
+    expect(
+      details(attempt({ medium: "email", status: "sent", invoiceRecipientEmail: "a@acme.test" })),
+    ).toBe("Corrective invoice R/1 for Acme Catering SL has been emailed to a@acme.test.");
+    expect(details(null)).toBe("Corrective invoice R/1 for Acme Catering SL has been issued.");
+    expect(details(attempt({ status: "failed" }))).toBe(
+      "Corrective invoice R/1 for Acme Catering SL has been issued.",
+    );
+    expect(details(attempt({ medium: "email" }))).toBe(
+      "Corrective invoice R/1 for Acme Catering SL has been issued.",
+    );
+  });
+
+  it("says the new invoice and the corrective invoice cancelling the old one", () => {
+    expect(
+      customerChangeDone(
+        {
+          kind: "reissued",
+          corrective: { number: "R/1", customer: "Acme SL", sent: null },
+          invoice: { number: "F/8", customer: "Other SL", sent: attempt({}) },
+        },
+        "F/7",
+      ),
+    ).toBe("Invoice F/8 for Other SL is printing. Corrective invoice R/1 cancels F/7.");
+  });
+
+  it("says them in Spanish", () => {
+    setLocale("es");
+    expect(customerChangeDone({ kind: "details", corrective: corrective(attempt({})) })).toBe(
+      fill(es["customer_change.done_same"], {
+        number: "R/1",
+        customer: "Acme Catering SL",
+        sent: es["customer_change.sent_printing"],
+      }),
+    );
+    expect(
+      customerChangeDone(
+        {
+          kind: "reissued",
+          corrective: { number: "R/1", customer: "Acme SL", sent: null },
+          invoice: { number: "F/8", customer: "Other SL", sent: null },
+        },
+        "F/7",
+      ),
+    ).toBe(
+      fill(es["customer_change.done_other"], {
+        number: "F/8",
+        customer: "Other SL",
+        sent: es["customer_change.sent_issued"],
+        corrective: "R/1",
+        old: "F/7",
+      }),
+    );
+  });
+});

@@ -526,6 +526,18 @@ const CODE_MESSAGES: Record<string, { en: string; es: string }> = {
     en: "The VAT split has changed since it was shown.",
     es: "El desglose del IVA ha cambiado desde que se mostró.",
   },
+  "customer_change.reopen_first": {
+    en: "This bill is not paid yet, so its customer is not changed here.",
+    es: "Esta cuenta aún no está pagada, así que aquí no se cambia su cliente.",
+  },
+  "customer_change.give_back_open": {
+    en: "A refund on this invoice is still under way.",
+    es: "Aún se está devolviendo dinero de esta factura.",
+  },
+  "sale.customer_unchanged": {
+    en: "These details are the same as on the invoice, so nothing was issued.",
+    es: "Estos datos son los mismos que los de la factura, así que no se ha emitido nada.",
+  },
   "invoice_correction.refund_pending": {
     en: "A card refund of this bill is still waiting for the card company's answer.",
     es: "Una devolución a tarjeta de esta cuenta aún espera la respuesta de la compañía de la tarjeta.",

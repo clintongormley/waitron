@@ -3,10 +3,12 @@ import { CustomerChange } from "./state/customer-change.js";
 import "./widgets/customer-change-screen.js";
 import type { TillApi } from "./api/client.js";
 import type { CustomerChangeOpen } from "./widgets/ticket-actions.js";
+import type { CustomerChangeOutcome } from "./api/customer-change-api.js";
+import { customerChangeDone } from "./state/customer-change-words.js";
 
 export interface CustomerChangeFlowDeps {
   host: ReactiveControllerHost;
-  api(): Pick<TillApi, "changeCustomer">;
+  api(): Pick<TillApi, "changeCustomer" | "listApprovers">;
   lookupAddress: TillApi["addressLookup"];
   /** The number heading the ticket the screen goes back to. */
   invoiceNumber(): string;
@@ -14,12 +16,17 @@ export interface CustomerChangeFlowDeps {
   openInvoice(saleId: string): Promise<void>;
   /** Hands focus back to the ticket once the screen closes. */
   focusTicket(): void;
+  /** The receipt the ticket shows now: a new object at each opening. */
+  receipt(): object | null;
 }
 
 /** Change customer over the past invoice Find a bill shows, opened by its `customer-change-open`. */
 export class CustomerChangeFlow {
   readonly #deps: CustomerChangeFlowDeps;
   #open: CustomerChange | null = null;
+  #done: { receipt: object; line: string } | null = null;
+  /** The end line waiting for the invoice to open again; dropped by a sign-out or a new opening. */
+  #pending: { line: string } | null = null;
 
   constructor(deps: CustomerChangeFlowDeps) {
     this.#deps = deps;
@@ -27,20 +34,36 @@ export class CustomerChangeFlow {
 
   start({ saleId, view }: CustomerChangeOpen): void {
     this.#open = new CustomerChange(saleId, view);
+    this.#done = this.#pending = null;
     this.#deps.host.requestUpdate();
   }
 
   /** Drops the screen, as a sign-out must. */
   close(): void {
     this.#open = null;
+    this.#done = this.#pending = null;
     this.#deps.host.requestUpdate();
   }
 
-  #left(open: CustomerChange, changed: boolean): void {
+  /** The end line for the ticket's receipt: only on the opening the change made, "" on any other. */
+  lineFor(receipt: object | null): string {
+    return this.#done !== null && this.#done.receipt === receipt ? this.#done.line : "";
+  }
+
+  #left(open: CustomerChange, changed: boolean, outcome?: CustomerChangeOutcome | null): void {
     if (this.#open !== open) return;
     this.close();
-    if (changed) void this.#deps.openInvoice(open.saleId).then(() => this.#deps.focusTicket());
-    else this.#deps.focusTicket();
+    if (!changed) return this.#deps.focusTicket();
+    const pending = (this.#pending =
+      outcome == null ? null : { line: customerChangeDone(outcome, open.view.latestNumber) });
+    void this.#deps.openInvoice(open.saleId).then(() => {
+      const receipt = this.#deps.receipt();
+      if (pending !== null && this.#pending === pending && receipt !== null) {
+        this.#done = { receipt, line: pending.line };
+        this.#deps.host.requestUpdate();
+      }
+      this.#deps.focusTicket();
+    });
   }
 
   render() {
@@ -51,7 +74,8 @@ export class CustomerChangeFlow {
       .api=${this.#deps.api()}
       .lookupAddress=${this.#deps.lookupAddress}
       .backLabel=${this.#deps.invoiceNumber()}
-      @customer-change-done=${() => this.#left(open, true)}
+      @customer-change-done=${(event: CustomEvent<CustomerChangeOutcome>) =>
+        this.#left(open, true, event.detail)}
       @customer-change-cancel=${() => this.#left(open, false)}
     ></till-customer-change-screen>`;
   }

@@ -1,4 +1,4 @@
-import { LitElement, css, html } from "lit";
+import { LitElement, css, html, nothing, type PropertyValues } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import { baseStyles, formMessage, formMessageStyles, saveActionState } from "@waitron/ui";
 import type { WtDialog } from "@waitron/ui";
@@ -8,17 +8,28 @@ import "@waitron/ui/src/components/wt-full-screen-panel.js";
 import "@waitron/ui/src/components/wt-foot-button-bar.js";
 import "@waitron/ui/src/components/wt-top-bar.js";
 import "./invoice-details-fields.js";
+import "./supervisor-override-dialog.js";
+import {
+  approverRefusal,
+  type ApproverRefusal,
+  type OverrideConfirmDetail,
+} from "./supervisor-override-dialog.js";
 import {
   invoiceDetailsFieldsStyles,
   type TillInvoiceDetailsFields,
 } from "./invoice-details-fields.js";
-import { correctiveLine } from "./corrective-choice.js";
+import { correctiveError, correctiveLine } from "./corrective-choice.js";
+import { readApprovers } from "./give-back-steps.js";
 import { trackDialog } from "./track-dialog.js";
 import { sameCustomer, type CustomerChange } from "../state/customer-change.js";
-import { codeMessage } from "../i18n/codes.js";
+import { customerChangeRefusal } from "../state/customer-change-words.js";
 import { fill, t } from "../i18n/t.js";
 import type { CustomerChangeApi, CustomerChangeOutcome } from "../api/customer-change-api.js";
+import type { StaffMember } from "../api/device-session-api.js";
+import type { TillApi } from "../api/client.js";
 import type { CorrectiveDelivery } from "../api/give-back-types.js";
+
+const PIN_REFUSALS = new Set(["pin.invalid", "pin.throttled", "authorization.not_permitted"]);
 
 /**
  * Change customer over a past full invoice: the latest customer in the invoice details block, the
@@ -55,14 +66,21 @@ export class TillCustomerChangeScreen extends LitElement {
   ];
 
   @property({ attribute: false }) change!: CustomerChange;
-  @property({ attribute: false }) api!: Pick<CustomerChangeApi, "changeCustomer">;
+  @property({ attribute: false }) api!: Pick<CustomerChangeApi, "changeCustomer"> &
+    Pick<TillApi, "listApprovers">;
   @property({ attribute: false }) lookupAddress?: TillInvoiceDetailsFields["lookupAddress"];
   /** Back's words: the invoice the screen returns to. */
   @property({ attribute: false }) backLabel = "";
   @state() private active = true;
   @state() private sending = false;
-  /** The bottom message a press's failure left. */
+  /** A press's refusal, shown under `refusalField` when that field is drawn, else at the bottom. */
   @state() private refusal = "";
+  @state() private refusalField = "";
+  /** A refusal of the corrective invoice's way, shown under its line. */
+  @state() private wayRefusal: { code: string; field: string } | null = null;
+  /** Who may approve, while the PIN step is open. */
+  @state() private approvers: StaffMember[] | null = null;
+  @state() private pinError: ApproverRefusal | null = null;
   readonly #confirmButton = () =>
     this.shadowRoot!.querySelector<HTMLElement>("[data-customer-change-confirm]");
 
@@ -78,6 +96,13 @@ export class TillCustomerChangeScreen extends LitElement {
     const result = await super.getUpdateComplete();
     await this.#fields()?.updateComplete;
     return result;
+  }
+
+  override willUpdate(changed: PropertyValues<this>): void {
+    if (!changed.has("change")) return;
+    const read = this.change.view.refusal;
+    this.refusal = read === undefined ? "" : customerChangeRefusal(read).message;
+    this.refusalField = "";
   }
 
   override async firstUpdated(): Promise<void> {
@@ -102,6 +127,8 @@ export class TillCustomerChangeScreen extends LitElement {
     if (details === undefined) return;
     this.sending = true;
     this.refusal = "";
+    this.refusalField = "";
+    this.wayRefusal = null;
     let outcome: CustomerChangeOutcome;
     try {
       outcome = await this.api.changeCustomer(
@@ -109,12 +136,13 @@ export class TillCustomerChangeScreen extends LitElement {
         this.change.body(details.recipient),
       );
     } catch (error) {
-      const code = (error as { code?: unknown } | null)?.code;
-      this.refusal = typeof code === "string" ? codeMessage(code) : t("sale.error");
+      await this.#refused(error);
       return;
     } finally {
       this.sending = false;
     }
+    this.change.override = null;
+    this.approvers = null;
     if (!this.isConnected || !this.active) return;
     this.active = false;
     fields.close();
@@ -126,6 +154,43 @@ export class TillCustomerChangeScreen extends LitElement {
         composed: true,
       }),
     );
+  }
+
+  async #refused(error: unknown): Promise<void> {
+    const { code, field } = (error ?? {}) as { code?: unknown; field?: unknown };
+    const approver = this.change.override?.personId;
+    if (approver !== undefined && PIN_REFUSALS.has(code as string)) {
+      this.pinError = approverRefusal(error, approver);
+      return;
+    }
+    this.change.override = null;
+    this.approvers = null;
+    if (approver === undefined && code === "authorization.not_permitted") {
+      try {
+        this.approvers = await readApprovers(this.api, "sale.rectify");
+        this.pinError = null;
+        return;
+      } catch (readError) {
+        error = readError;
+      }
+    }
+    if (
+      typeof code === "string" &&
+      typeof field === "string" &&
+      field.startsWith("correctiveDelivery")
+    ) {
+      this.wayRefusal = { code, field };
+      return;
+    }
+    ({ message: this.refusal, field: this.refusalField } = customerChangeRefusal(error));
+  }
+
+  #approved(event: CustomEvent<OverrideConfirmDetail>): void {
+    event.stopPropagation();
+    if (this.approvers === null || this.sending) return;
+    this.change.override = { personId: event.detail.personId, pin: event.detail.pin };
+    this.pinError = null;
+    void this.#press();
   }
 
   #closed(event: Event): void {
@@ -143,8 +208,13 @@ export class TillCustomerChangeScreen extends LitElement {
     this.requestUpdate();
   }
 
+  /** The one message above the button; a refusal stands here when its field is not drawn. */
   #bottomMessage(failed: boolean): string {
-    return [failed ? t("form.fix_fields") : "", this.refusal].filter(Boolean).join(" ");
+    const fieldRefused = this.#fields()?.showsRefusal(this.refusal, this.refusalField) === true;
+    const messages: string[] = [];
+    if (failed || fieldRefused) messages.push(t("form.fix_fields"));
+    if (this.refusal !== "" && !fieldRefused) messages.push(this.refusal);
+    return messages.join(" ");
   }
 
   override render() {
@@ -171,11 +241,17 @@ export class TillCustomerChangeScreen extends LitElement {
         <div class="change-body">
           <till-invoice-details-fields
             .recipient=${this.change.view.customer}
+            .refusal=${this.refusal}
+            .refusalField=${this.refusalField}
             .lookupAddress=${this.lookupAddress}
             .submitButton=${this.#confirmButton}
             @invoice-details-change=${(event: Event) => {
               event.stopPropagation();
               this.requestUpdate();
+            }}
+            @invoice-details-edit=${(event: Event) => {
+              event.stopPropagation();
+              this.refusal = this.refusalField = "";
             }}
           ></till-invoice-details-fields>
           <p data-customer-change-line>
@@ -189,7 +265,7 @@ export class TillCustomerChangeScreen extends LitElement {
             this.change.view.delivery,
             this.change.chosen,
             this.change.memory,
-            "",
+            correctiveError(this.change.view.delivery, this.change.chosen, this.wayRefusal),
             (delivery) => this.#choose(delivery),
           )}
         </div>
@@ -207,6 +283,22 @@ export class TillCustomerChangeScreen extends LitElement {
           </wt-foot-button-bar>
         </section>
       </wt-full-screen-panel>
+      ${
+        this.approvers === null
+          ? nothing
+          : html`<till-supervisor-override-dialog
+              .authorizers=${this.approvers}
+              .error=${this.pinError}
+              @override-cancel=${(event: Event) => {
+                event.stopPropagation();
+                if (this.sending) return;
+                this.approvers = null;
+                this.change.override = null;
+              }}
+              @override-confirm=${(event: CustomEvent<OverrideConfirmDetail>) =>
+                this.#approved(event)}
+            ></till-supervisor-override-dialog>`
+      }
     </wt-dialog>`;
   }
 }

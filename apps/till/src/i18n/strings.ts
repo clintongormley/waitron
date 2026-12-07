@@ -323,6 +323,17 @@ export const en = {
     "Another customer: the invoice to {old} is cancelled with a corrective invoice, and a new invoice is issued to this customer.",
   "customer_change.confirm_same": "Issue corrective invoice",
   "customer_change.confirm_other": "Issue new invoice",
+  "customer_change.done_same": "Corrective invoice {number} for {customer} {sent}.",
+  "customer_change.done_other":
+    "Invoice {number} for {customer} {sent}. Corrective invoice {corrective} cancels {old}.",
+  "customer_change.sent_printing": "is printing",
+  "customer_change.sent_printed": "has been printed",
+  "customer_change.sent_held": "is waiting at the office printer",
+  "customer_change.sent_emailing": "is being emailed to {email}",
+  "customer_change.sent_emailed": "has been emailed to {email}",
+  "customer_change.sent_issued": "has been issued",
+  "customer_change.unpaid_unsupported":
+    "This invoice is not fully paid or took an advance off, so it cannot go to another customer yet.",
   "full_invoice.made":
     "Full invoice {number} for {name} has been made. Print or email it from here.",
   "full_invoice.no_answer":
@@ -3298,6 +3309,17 @@ export const es: Record<StringKey, string> = {
     "Otro cliente: la factura a {old} se anula con una factura rectificativa y se emite una factura nueva a este cliente.",
   "customer_change.confirm_same": "Emitir factura rectificativa",
   "customer_change.confirm_other": "Emitir factura nueva",
+  "customer_change.done_same": "Factura rectificativa {number} para {customer}: {sent}.",
+  "customer_change.done_other":
+    "Factura {number} para {customer}: {sent}. La factura rectificativa {corrective} anula {old}.",
+  "customer_change.sent_printing": "se está imprimiendo",
+  "customer_change.sent_printed": "se ha impreso",
+  "customer_change.sent_held": "está esperando en la impresora de oficina",
+  "customer_change.sent_emailing": "se está enviando por correo a {email}",
+  "customer_change.sent_emailed": "se ha enviado por correo a {email}",
+  "customer_change.sent_issued": "se ha emitido",
+  "customer_change.unpaid_unsupported":
+    "Esta factura no está pagada del todo o descontó un anticipo, así que aún no puede pasar a otro cliente.",
   "full_invoice.show": "Abrir la factura completa",
   "full_invoice.made_printing": "La factura completa {number} para {name} se está imprimiendo.",
   "full_invoice.made_held": "La factura completa {number} para {name} está esperando en {printer}.",

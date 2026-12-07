@@ -73,4 +73,27 @@ describe("Change customer from Find a bill", () => {
     expect(tile()).toBeNull();
     expect(readCustomerChange).not.toHaveBeenCalled();
   });
+
+  it("shows the end line on the invoice it opens again once the change is filed", async () => {
+    const { el, tile } = await openInvoice([...till.capabilities, "take-orders"]);
+    await vi.waitFor(() => expect(tile()).not.toBeNull());
+    tile()!.click();
+    await flush(el);
+    el.shadowRoot!.querySelector("till-customer-change-screen")!.dispatchEvent(
+      new CustomEvent("customer-change-done", {
+        detail: {
+          kind: "details",
+          corrective: { number: "R/2", customer: "Acme Catering SL", sent: null },
+        },
+      }),
+    );
+    const line = () =>
+      el
+        .shadowRoot!.querySelector("till-ticket-view")
+        ?.shadowRoot!.querySelector("[data-full-invoice-line]")
+        ?.textContent?.trim();
+    await vi.waitFor(() =>
+      expect(line()).toBe("Corrective invoice R/2 for Acme Catering SL has been issued."),
+    );
+  });
 });

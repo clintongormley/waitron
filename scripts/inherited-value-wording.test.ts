@@ -59,6 +59,16 @@ const allowed = new Map<string, readonly Exception[]>([
       ["drawer_close.same_as_last", "en", "Same as the last close."],
     ],
   ],
+  [
+    "apps/till/src/i18n/codes.ts",
+    [
+      [
+        "sale.customer_unchanged",
+        "en",
+        "These details are the same as on the invoice, so nothing was issued.",
+      ],
+    ],
+  ],
 ]);
 
 function locationOf(literal: ts.StringLiteralLike): { key: string; language: string } {
