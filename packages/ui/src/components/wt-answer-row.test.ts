@@ -239,6 +239,23 @@ describe("chevron", () => {
       expect(amountRight(plain)).toBeLessThan(edge - 16);
     });
 
+    it("keeps no room for a hidden answer's chevron, and keeps it again once that answer shows", async () => {
+      const { rows } = await list();
+      const [plain, charged, free] = rows;
+      charged.toggleAttribute("hidden", true);
+      free.hidden = true;
+      await Promise.all(rows.map((each) => each.updateComplete));
+      const edge = plain.getBoundingClientRect().right - 20;
+      expect(amountRight(plain)).toBeCloseTo(edge, 0);
+      charged.toggleAttribute("hidden", false);
+      await Promise.all(rows.map((each) => each.updateComplete));
+      expect(amountRight(plain)).toBeCloseTo(amountRight(charged), 0);
+      expect(amountRight(plain)).toBeLessThan(edge - 16);
+      charged.hidden = true;
+      await Promise.all(rows.map((each) => each.updateComplete));
+      expect(amountRight(plain)).toBeCloseTo(edge, 0);
+    });
+
     it("leaves an answer in another list as it is", async () => {
       await list();
       const { el } = await row('label="Elsewhere" amount="€1.00"');
