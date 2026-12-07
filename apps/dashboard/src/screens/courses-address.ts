@@ -3,7 +3,7 @@ import { t } from "../i18n/t.js";
 import { structureEditLink } from "../widgets/menu-structure-edit-link.js";
 
 export type CourseTarget = { window: "course" | "names"; id: string };
-export type CourseAddressError = "courses.address_missing" | "courses.address_forbidden";
+export type CourseAddressError = "course.not_found" | "courses.address_forbidden";
 
 export function courseAddress(window: CourseTarget["window"], id: string): string {
   return `/courses/${window}/${encodePathSegment(id)}`;

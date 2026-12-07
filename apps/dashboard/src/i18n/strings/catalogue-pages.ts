@@ -1,6 +1,7 @@
 import type { StringKey } from "../strings.js";
 
 export const catalanCataloguePages = {
+  "courses.address_forbidden": "No tens permís per editar els ordres de plat.",
   "courses.description":
     "L’ordre en què se serveixen els plats i quins esperen a taula fins que el personal de sala els envia a la cuina.",
   "courses.fire_any_time": "Prepareu ara, en qualsevol moment",
@@ -111,6 +112,7 @@ export const catalanCataloguePages = {
 } satisfies Partial<Record<StringKey, string>>;
 
 export const valencianCataloguePages = {
+  "courses.address_forbidden": "No tens permís per a editar els ordres de plat.",
   "courses.description":
     "L’ordre en què se servixen els plats i quins esperen a taula fins que el personal de sala els envia a la cuina.",
   "courses.hold_group": "En espera fins que s’envie, amb avís",

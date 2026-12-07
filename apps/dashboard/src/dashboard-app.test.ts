@@ -4026,7 +4026,7 @@ describe("dashboard-app", () => {
     );
   });
 
-  it("guards Back from a Courses names edit and ignores its save after opening another course", async () => {
+  it("guards Back from a Courses names edit and ignores its save after jumping Back to another course", async () => {
     history.replaceState(null, "", "/courses");
     const save = deferred<void>();
     const rows = ["Starters", "Mains"].map((name, index) => ({
@@ -4073,6 +4073,12 @@ describe("dashboard-app", () => {
       question.shadowRoot!.querySelector<HTMLElement>(`[data-choice=${choice}]`)!.click();
       await expect.poll(() => question.open).toBe(false);
     };
+    const guard = navigationGuardFor(window)!;
+    open("c2");
+    await expect.poll(() => names()?.course.name).toBe("Mains");
+    const listEntry = guard.position.index - 1;
+    await guard.write("/courses");
+    await expect.poll(names).toBeNull();
     open("c1");
     await expect.poll(() => names()?.course.name).toBe("Starters");
     expect(location.pathname).toBe("/courses/names/c1");
@@ -4086,17 +4092,16 @@ describe("dashboard-app", () => {
     expect(field.value).toBe("First course");
     form.querySelector<HTMLElement>('[data-test="save"]')!.click();
     await expect.poll(() => api.updateCourse).toHaveBeenCalledOnce();
-    history.back();
+    history.go(-2);
     await decide("discard");
-    await expect.poll(names).toBeNull();
-    open("c2");
     await expect.poll(() => names()?.course.name).toBe("Mains");
+    const saveButton =
+      names()!.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-button"]>('[data-test="save"]')!;
+    await expect.poll(() => saveButton.loading).toBe(false);
     save.resolve(undefined);
     await flush(el);
     expect(names()?.course.name).toBe("Mains");
     expect(location.pathname).toBe("/courses/names/c2");
-    const guard = navigationGuardFor(window)!;
-    const listEntry = guard.position.index - 1;
     await guard.write("/overview");
     await expect.poll(() => el.shadowRoot!.querySelector("dashboard-courses-screen")).toBeNull();
     history.back();

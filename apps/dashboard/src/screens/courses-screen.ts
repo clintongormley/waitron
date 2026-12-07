@@ -11,6 +11,7 @@ import "@waitron/ui/src/components/wt-button.js";
 import "@waitron/ui/src/components/wt-notice.js";
 import type { DashboardApi } from "../api/client.js";
 import { t } from "../i18n/t.js";
+import { codeMessage } from "../i18n/codes.js";
 import "../widgets/course-list.js";
 import type { CourseList } from "../widgets/course-list.js";
 import { dashboardPath } from "../navigation.js";
@@ -84,10 +85,9 @@ export class CoursesScreen extends LitElement {
     this.requestUpdate();
     this.list?.requestUpdate();
   };
-  @property({ attribute: false }) address = new CoursesAddress(
-    new UrlStateController(this, this.#addressChanged, dashboardPath),
-    this.#addressChanged,
-  );
+  // Observe route changes on this screen while the dashboard keeps ownership of its history entries.
+  readonly #url = new UrlStateController(this, this.#addressChanged, dashboardPath);
+  @property({ attribute: false }) address = new CoursesAddress(this.#url, this.#addressChanged);
 
   async #unavailable({ detail }: CustomEvent<{ target: CourseTarget; code: CourseAddressError }>) {
     this.addressError = detail.code;
@@ -118,7 +118,17 @@ export class CoursesScreen extends LitElement {
         }
         <p class="description">${t("courses.description")}</p>
       </div>
-      ${this.addressError ? html`<wt-notice duration="0">${t(this.addressError)}</wt-notice>` : nothing}
+      ${
+        this.addressError
+          ? html`<wt-notice duration="0"
+              >${
+                this.addressError === "course.not_found"
+                  ? codeMessage(this.addressError)
+                  : t(this.addressError)
+              }</wt-notice
+            >`
+          : nothing
+      }
       <div class="card">
         <dashboard-course-list
           .api=${this.api}

@@ -279,7 +279,7 @@ export class CourseList extends LitElement {
     } else if (this.readOnly || this.#coursesRead) {
       const code: CourseAddressError = this.readOnly
         ? "courses.address_forbidden"
-        : "courses.address_missing";
+        : "course.not_found";
       this.dispatchEvent(
         new CustomEvent("course-address-unavailable", { detail: { target, code } }),
       );
@@ -941,7 +941,6 @@ export class CourseList extends LitElement {
               .course=${names}
               .languages=${this.languages}
               @course-names-closed=${(event: CustomEvent<{ saved: boolean }>) => {
-                if (this.editingNames !== names) return;
                 if (this.address) void this.address.closeNames(names.id);
                 else {
                   this.editingNames = null;
