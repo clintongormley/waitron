@@ -14613,6 +14613,10 @@ export class TillApp extends LitElement {
         ></till-station-screen>`;
   }
 
+  #noBoxSpeaks(): boolean {
+    return (this.router?.noBoxAnswering ?? false) && this.formFactor !== "kds";
+  }
+
   #unreadFloorWithoutTables(): boolean {
     return (
       this.#handheld() &&
@@ -14653,8 +14657,10 @@ export class TillApp extends LitElement {
         this.#deviceNavigation()?.home === null ||
         this.#unreadFloorWithoutTables());
     if (tab !== undefined && !noZones) return this.#tabBody(tab);
+    const readFailed = this.deviceZoneSelection === null && this.deviceZonesUnread;
+    if (readFailed && this.#noBoxSpeaks()) return nothing;
     return emptyZones(
-      this.deviceZoneSelection === null && this.deviceZonesUnread,
+      readFailed,
       () => this.#retryDeviceZones(),
       handheld ? undefined : () => (this.deviceSettingsOpen = true),
     );
@@ -15341,9 +15347,9 @@ export class TillApp extends LitElement {
             : nothing
         }
         ${mealEndError === undefined ? nothing : errorLine(mealEndError)}
-        ${this.errorKey && !(this.errorKey === "boot.error" && noBoxAnswering && this.formFactor !== "kds") ? errorLine(this.errorKey) : nothing}
+        ${this.errorKey && !(this.errorKey === "boot.error" && this.#noBoxSpeaks()) ? errorLine(this.errorKey) : nothing}
         ${
-          this.deviceZonesNotice && !this.#unreadFloorWithoutTables()
+          this.deviceZonesNotice && !this.#unreadFloorWithoutTables() && !this.#noBoxSpeaks()
             ? zoneReadNotice(
                 this.deviceZonesNotice,
                 this.deviceZonesUnread && this.drill === undefined && this.#activeTab() === "floor"
@@ -15507,7 +15513,12 @@ export class TillApp extends LitElement {
                 cloudRefused: this.cloudEmergencyRefused,
                 switchToSpare: () => void this.#onSwitchToSpare(),
                 startInCloud: () => void this.#onStartInCloud(),
-                retryLists: () => this.#counterListRefresh.retryPending(),
+                retryLists: async () => {
+                  await Promise.all([
+                    this.#counterListRefresh.retryPending(),
+                    this.deviceZonesUnread ? this.#menuPoll.refreshContext() : undefined,
+                  ]);
+                },
               })
         }
         ${

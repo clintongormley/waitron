@@ -4,7 +4,16 @@ import "./till-app.js";
 import { MAIN_SILENT_MS, ServerRouter } from "./api/server-router.js";
 import { cleanupWidgets, mountWidget, startCounterBasket } from "./widgets/test-helpers.js";
 import { currentLocale, setLocale, t } from "./i18n/t.js";
-import { emit, flush, lock, resetBillPayDrafts, stubApi, till } from "../test/bill-pay-app.js";
+import { deviceZonesFixture } from "../test/device-zones.js";
+import {
+  emit,
+  flush,
+  lock,
+  resetBillPayDrafts,
+  stubApi,
+  till,
+  zone,
+} from "../test/bill-pay-app.js";
 
 const BOX = "https://box.deli.test";
 const UNREACHABLE = "Can't reach the box.";
@@ -434,4 +443,93 @@ describe("a signed-in till while the main box stays silent", () => {
     const { el } = await prolongedOutage(true);
     expect(tryAgainButtons(el)).toHaveLength(0);
   });
+});
+
+describe("a handheld whose zones could not be read because no box answers", () => {
+  const offline = { code: "server.waiting_sales", status: 503 };
+
+  async function handheldApp(floor: Record<string, unknown>) {
+    const answering = { box: false };
+    const router = new ServerRouter({
+      origin: BOX,
+      fetchImpl: boxFetch(answering),
+      storage: memoryStorage(),
+    });
+    const api = stubApi({ getDeviceZones: failed(), ...floor });
+    const { el } = await mountWidget<TillApp>("till-app", { api, router, smallScreen: true });
+    await flush(el);
+    emit(lock(el), "logged-in", { personId: "p1", displayName: "Ana", permissions: [] });
+    await flush(el);
+    await router.probeNow();
+    await flush(el, 10);
+    return { el, router, answering };
+  }
+
+  const zoneRetries = (el: TillApp) =>
+    deepButtons(el.shadowRoot!).filter(
+      (button) => button.textContent!.trim() === t("find_page.retry"),
+    );
+
+  it.each([
+    ["nor its tables", { getTablesState: vi.fn().mockRejectedValue(offline) }, false],
+    ["while its tables show", {}, false],
+    [
+      "in place of a Floor with no table zone",
+      { listZones: vi.fn().mockResolvedValue([{ ...zone, serviceMode: "prepay" }]) },
+      true,
+    ],
+  ])(
+    "says only Can't reach the box, %s, and the zones notice returns once a box answers",
+    async (_, floor, replacesFloor) => {
+      const { el, router, answering } = await handheldApp(floor);
+
+      await vi.waitFor(() => expect(deepText(el.shadowRoot!)).toContain(UNREACHABLE));
+      const words = deepText(el.shadowRoot!);
+      expect(occurrences(words, "reach the box")).toBe(1);
+      expect(words).not.toContain(t("device_zones.read_failed"));
+      expect(zoneRetries(el)).toHaveLength(0);
+
+      answering.box = true;
+      await router.probeNow();
+      await flush(el, 10);
+
+      await vi.waitFor(() =>
+        expect(deepText(el.shadowRoot!)).toContain(t("device_zones.read_failed")),
+      );
+      expect(zoneRetries(el)).toHaveLength(1);
+      expect(el.shadowRoot!.querySelector("[data-device-zones-empty]") !== null).toBe(
+        replacesFloor,
+      );
+    },
+  );
+});
+
+it("a handheld's Try again reads its zones again once a box answers", async () => {
+  const answering = { box: false };
+  const router = new ServerRouter({
+    origin: BOX,
+    fetchImpl: boxFetch(answering),
+    storage: memoryStorage(),
+  });
+  const getDeviceZones = failed();
+  const { el } = await mountWidget<TillApp>("till-app", {
+    api: stubApi({ getDeviceZones }),
+    router,
+    smallScreen: true,
+  });
+  await flush(el);
+  emit(lock(el), "logged-in", { personId: "p1", displayName: "Ana", permissions: [] });
+  await flush(el);
+  await router.probeNow();
+  await flush(el, 10);
+  await vi.waitFor(() => expect(noBoxAction(el.shadowRoot!)).not.toBeNull());
+  const reads = getDeviceZones.mock.calls.length;
+  answering.box = true;
+  getDeviceZones.mockResolvedValue(deviceZonesFixture(undefined, ["z1"]));
+
+  noBoxAction(el.shadowRoot!)!.click();
+
+  await vi.waitFor(() => expect(getDeviceZones.mock.calls.length).toBeGreaterThan(reads));
+  await flush(el, 10);
+  expect(deepText(el.shadowRoot!)).not.toContain(t("device_zones.read_failed"));
 });
