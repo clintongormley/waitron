@@ -170,9 +170,12 @@ Both apps draw **To approve** with
 [`workforce-hours-approval-queue`](../../packages/workforce/src/hours-ui/hours-approval-queue.ts):
 the **Asked to change** and **Disputed** cards with their **Approve**, **Decline**, **Edit** and
 take-the-worker's-time buttons, and **Finished days** with each day's worked total and
-**Approve all**. It reads nothing and sends events. Its read-failure and unanswered-command lines
-send the correction dialog's `retry-attendance` and `retry-attendance-command`, so one
-`onApprovalEvents` call answers both. The till's `till-hours-approval-screen` and the
-dashboard's `dashboard-hours-approval-screen` own the reads, the commands and the day editor. Both
+**Approve all**. It reads nothing and sends events. Its read-failure, unanswered-command and
+uncertain-answer lines send the correction dialog's `retry-attendance` and
+`retry-attendance-command`, so one `onApprovalEvents` call answers both. The till's
+`till-hours-approval-screen` and the dashboard's `dashboard-hours-approval-screen` own the reads.
+The till's screen also owns its commands and day editor; the dashboard's uses
+`ManagerDayEditor` and `AttendanceCommands` (`apps/dashboard/src/state/`), which the Hours page
+uses too. Both
 send an answer only when `currentItem` finds the request in a fresh read of its day still showing
 what its card showed, and open a finished day only when `finishedDayCurrent` finds it still finished.
