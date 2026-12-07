@@ -210,6 +210,9 @@ export const tillKitchenChoiceStyles = [
       padding: 0;
       border: 0;
     }
+    .till-kitchen-choices .nested:has(+ .radio-choice) {
+      margin-block-end: var(--wt-space-5);
+    }
   `,
 ];
 

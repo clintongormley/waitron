@@ -470,8 +470,15 @@ describe("A773 pass screen: app", () => {
     });
   });
 
+  it("a kitchen Pass shows the board but hides Fire when it cannot mark orders ready", async () => {
+    const { el } = await mountDisplay("pass", ["run-the-pass"]);
+    expect(passScreen(el)?.monitor).toBe(false);
+    expect(boardOf(el)).not.toBeNull();
+    expect(fireButton(el)).toBeNull();
+  });
+
   it("a kitchen display with a monitor choice mounts the pass in monitor mode, with no Fire", async () => {
-    const { el, api } = await mountDisplay("pass_monitor", ["act-as-kds", "run-the-pass"]);
+    const { el, api } = await mountDisplay("pass_monitor", ["prepare-orders", "run-the-pass"]);
     const screen = passScreen(el);
     expect(screen).not.toBeNull();
     expect(screen!.monitor).toBe(true);

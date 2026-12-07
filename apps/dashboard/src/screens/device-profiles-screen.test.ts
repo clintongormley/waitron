@@ -1981,12 +1981,20 @@ describe("device-profiles-screen kitchen screens", () => {
     },
   );
 
-  it("turning on Pass actions adds the Ready permission and leaves the view-only board without actions", async () => {
+  it("re-enabling Pass actions after switching off Station ready restores the Ready permission", async () => {
     const { api, el } = await edit(
-      { ...kitchen, capabilities: ["run-the-pass", "take-orders"] },
+      {
+        ...kitchen,
+        capabilities: ["run-the-pass", "take-orders", "prepare-orders", "hand-over-orders"],
+      },
       monitorStored,
     );
     expect(shown(el, "profile-actions")).toEqual([]);
+    kitchenChoice(el, "station")!.click();
+    await flush(el);
+    expect(sw(el, "cap-prepare-orders")?.checked).toBe(true);
+    toggle(el, "cap-prepare-orders", false);
+    await flush(el);
     kitchenChoice(el, "pass")!.click();
     await flush(el);
     expect(sw(el, "cap-run-the-pass")?.checked).toBe(false);
@@ -1996,6 +2004,7 @@ describe("device-profiles-screen kitchen screens", () => {
     expect(vi.mocked(api.updateDeviceProfile).mock.calls[0]![2]).toEqual([
       "take-orders",
       "prepare-orders",
+      "hand-over-orders",
       "run-the-pass",
     ]);
   });

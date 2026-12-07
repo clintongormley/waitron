@@ -14587,7 +14587,7 @@ export class TillApp extends LitElement {
           embedded
           .live=${this.#live}
           .api=${this.api}
-          .runsPass=${this.capabilities.includes("run-the-pass")}
+          .runsPass=${this.capabilities.includes("run-the-pass") && this.capabilities.includes("prepare-orders")}
           .deviceMode=${this.deviceMode}
           .deviceName=${this.deviceName}
           .deviceId=${this.deviceId}
