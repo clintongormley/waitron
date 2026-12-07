@@ -23,13 +23,16 @@ beforeEach(() => {
 afterEach(cleanupWidgets);
 
 /** Opens the full invoice FF-0007 from Find a bill, its latest version being the corrective R/1. */
-async function openInvoice(capabilities: string[]) {
+async function openInvoice(
+  capabilities: string[],
+  getTransactionReceipt = vi
+    .fn()
+    .mockResolvedValue({ ...invoiceOf("120.00"), invoiceNumber: "FF-0007", invoiceType: "F1" }),
+) {
   const readCustomerChange = vi.fn().mockResolvedValue(changeView({ latestNumber: "R/1" }));
   const api = stubApi({
     getTill: vi.fn().mockResolvedValue({ ...till, capabilities }),
-    getTransactionReceipt: vi
-      .fn()
-      .mockResolvedValue({ ...invoiceOf("120.00"), invoiceNumber: "FF-0007", invoiceType: "F1" }),
+    getTransactionReceipt,
     getReceiptPrintStatus: vi.fn().mockResolvedValue({ status: "not_queued" }),
     getRefundableTenders: vi.fn().mockResolvedValue([]),
     readCustomerChange,
@@ -48,8 +51,20 @@ async function openInvoice(capabilities: string[]) {
     ticket()
       .shadowRoot!.querySelector("till-receipt-customer-change")
       ?.shadowRoot?.querySelector<HTMLElement>("[data-customer-change]") ?? null;
-  return { el, tile, readCustomerChange };
+  return { el, tile, ticket, readCustomerChange };
 }
+
+const moved = {
+  kind: "reissued",
+  corrective: { number: "R/2", customer: "Acme SL", sent: null },
+  invoice: { saleId: "invoice-8", number: "FF-0008", customer: "Other SL", sent: null },
+};
+
+const endLine = (el: TillApp) =>
+  el
+    .shadowRoot!.querySelector("till-ticket-view")
+    ?.shadowRoot!.querySelector("[data-full-invoice-line]")
+    ?.textContent?.trim();
 
 describe("Change customer from Find a bill", () => {
   it("offers it on a past full invoice and opens the screen, Back naming the ticket", async () => {
@@ -95,5 +110,48 @@ describe("Change customer from Find a bill", () => {
     await vi.waitFor(() =>
       expect(line()).toBe("Corrective invoice R/2 for Acme Catering SL has been issued."),
     );
+  });
+
+  it("opens the new invoice after a move, with the end line on it", async () => {
+    const receipt = vi.fn((saleId: string) =>
+      Promise.resolve({
+        ...invoiceOf("120.00"),
+        invoiceNumber: saleId === "invoice-8" ? "FF-0008" : "FF-0007",
+        invoiceType: "F1",
+      }),
+    );
+    const { el, tile, ticket } = await openInvoice([...till.capabilities, "take-orders"], receipt);
+    await vi.waitFor(() => expect(tile()).not.toBeNull());
+    tile()!.click();
+    await flush(el);
+    el.shadowRoot!.querySelector("till-customer-change-screen")!.dispatchEvent(
+      new CustomEvent("customer-change-done", { detail: moved }),
+    );
+    await vi.waitFor(() => expect(ticket()?.saleId).toBe("invoice-8"));
+    await vi.waitFor(() =>
+      expect(endLine(el)).toBe(
+        "Invoice FF-0008 for Other SL has been issued. Corrective invoice R/2 cancels R/1.",
+      ),
+    );
+  });
+
+  it("shows no end line over the old ticket when the new invoice cannot be read", async () => {
+    const receipt = vi.fn((saleId: string) =>
+      saleId === "invoice-8"
+        ? Promise.reject(new TypeError("Failed to fetch"))
+        : Promise.resolve({ ...invoiceOf("120.00"), invoiceNumber: "FF-0007", invoiceType: "F1" }),
+    );
+    const { el, tile, ticket } = await openInvoice([...till.capabilities, "take-orders"], receipt);
+    await vi.waitFor(() => expect(tile()).not.toBeNull());
+    tile()!.click();
+    await flush(el);
+    el.shadowRoot!.querySelector("till-customer-change-screen")!.dispatchEvent(
+      new CustomEvent("customer-change-done", { detail: moved }),
+    );
+    await vi.waitFor(() => expect(receipt).toHaveBeenCalledWith("invoice-8", expect.anything()));
+    await flush(el);
+    await flush(el);
+    expect(ticket()?.saleId).toBe("invoice-7");
+    expect(endLine(el) ?? "").toBe("");
   });
 });

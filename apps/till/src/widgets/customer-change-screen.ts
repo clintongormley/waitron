@@ -76,7 +76,7 @@ export class TillCustomerChangeScreen extends LitElement {
   /** A press's refusal, shown under `refusalField` when that field is drawn, else at the bottom. */
   @state() private refusal = "";
   @state() private refusalField = "";
-  /** A refusal of the corrective invoice's way, shown under its line. */
+  /** A refusal of the way chosen for the document a press sends, shown under its line. */
   @state() private wayRefusal: { code: string; field: string } | null = null;
   /** Who may approve, while the PIN step is open. */
   @state() private approvers: StaffMember[] | null = null;
@@ -112,10 +112,18 @@ export class TillCustomerChangeScreen extends LitElement {
     this.requestUpdate();
   }
 
-  #same(): boolean {
-    const fields = this.#fields();
-    const typed = fields?.identifier ?? this.change.view.customer;
-    return typed !== null && sameCustomer(this.change.view.customer, typed);
+  #typed() {
+    return this.#fields()?.identifier ?? this.change.view.customer;
+  }
+
+  /** The line saying what a press issues. */
+  #line(moves: boolean): string {
+    if (!moves) return t("customer_change.same");
+    const typed = this.#typed();
+    const same = typed !== null && sameCustomer(this.change.view.customer, typed);
+    return fill(t(same ? "customer_change.reissue" : "customer_change.other"), {
+      old: this.change.oldName,
+    });
   }
 
   async #press(): Promise<void> {
@@ -222,7 +230,9 @@ export class TillCustomerChangeScreen extends LitElement {
     const fields = this.#fields();
     const failed = fields?.failed === true;
     const action = saveActionState(fields === null ? undefined : { isDirty: () => fields.changed });
-    const same = this.#same();
+    const typed = this.#typed();
+    const moves = this.change.moves(typed);
+    const choice = this.change.choice(typed);
     const heading = t("customer_change.title");
     return html`<wt-dialog
       ${trackDialog()}
@@ -255,19 +265,14 @@ export class TillCustomerChangeScreen extends LitElement {
               this.refusal = this.refusalField = "";
             }}
           ></till-invoice-details-fields>
-          <p data-customer-change-line>
-            ${
-              same
-                ? t("customer_change.same")
-                : fill(t("customer_change.other"), { old: this.change.oldName })
-            }
-          </p>
+          <p data-customer-change-line>${this.#line(moves)}</p>
           ${correctiveLine(
-            this.change.view.delivery,
+            choice,
             this.change.chosen,
             this.change.memory,
-            correctiveError(this.change.view.delivery, this.change.chosen, this.wayRefusal),
+            correctiveError(choice, this.change.chosen, this.wayRefusal),
             (delivery) => this.#choose(delivery),
+            moves ? "invoice" : "corrective",
           )}
         </div>
         <section slot="footer">
@@ -279,7 +284,7 @@ export class TillCustomerChangeScreen extends LitElement {
               ?disabled=${action.unchanged || failed}
               ?loading=${this.sending}
               @click=${() => void this.#press()}
-              >${t(same ? "customer_change.confirm_same" : "customer_change.confirm_other")}</wt-button
+              >${t(moves ? "customer_change.confirm_other" : "customer_change.confirm_same")}</wt-button
             >
           </wt-foot-button-bar>
         </section>

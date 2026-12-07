@@ -1,6 +1,6 @@
 import { recipientIdentifierResult, type RecipientIdentifier } from "@waitron/country-packs";
-import { correctiveMemory, withCorrective } from "../widgets/corrective-choice.js";
-import type { CorrectiveDelivery } from "../api/give-back-types.js";
+import { chosenDelivery, correctiveMemory, withCorrective } from "../widgets/corrective-choice.js";
+import type { CorrectiveChoice, CorrectiveDelivery } from "../api/give-back-types.js";
 import type { CustomerChangeRequest, CustomerChangeView } from "../api/customer-change-api.js";
 import type { InvoiceRecipient } from "../widgets/invoice-details-fields.js";
 
@@ -29,8 +29,9 @@ export function sameCustomer(latest: RecipientIdentifier | null, typed: Recipien
   );
 }
 
-/** One opening of Change customer: what the read answered, the way staff chose for the corrective
- * invoice, and the submission id every press of this opening reuses. */
+/** One opening of Change customer: what the read answered, the way staff chose for the document
+ * the press sends (the corrective invoice, or a move's new invoice), and the submission id every
+ * press of this opening reuses. */
 export class CustomerChange {
   readonly submissionId = crypto.randomUUID();
   chosen: CorrectiveDelivery | null = null;
@@ -46,15 +47,26 @@ export class CustomerChange {
     return this.view.customer?.legalName ?? "";
   }
 
+  /** Whether a press naming `typed` moves the invoice to a new one, as the box decides. */
+  moves(typed: RecipientIdentifier | null): boolean {
+    return this.view.alwaysMoves || typed === null || !sameCustomer(this.view.customer, typed);
+  }
+
+  /** What the form offers for the document a press naming `typed` sends. */
+  choice(typed: RecipientIdentifier | null): CorrectiveChoice {
+    return this.moves(typed) ? this.view.moveDelivery : this.view.delivery;
+  }
+
+  /** The press's body. A move's kept default is sent as no way at all, so the box works out the
+   * new invoice's way itself and never takes the old customer's address for it. */
   body(recipient: InvoiceRecipient): CustomerChangeRequest {
-    return withCorrective(
-      {
-        submissionId: this.submissionId,
-        recipient,
-        ...(this.override !== null && { override: this.override }),
-      },
-      this.view.delivery,
-      this.chosen,
-    );
+    const request = {
+      submissionId: this.submissionId,
+      recipient,
+      ...(this.override !== null && { override: this.override }),
+    };
+    if (!this.moves(recipient)) return withCorrective(request, this.view.delivery, this.chosen);
+    const chosen = chosenDelivery(this.view.moveDelivery, this.chosen);
+    return chosen === undefined ? request : { ...request, correctiveDelivery: chosen };
   }
 }

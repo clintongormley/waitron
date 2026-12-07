@@ -313,6 +313,24 @@ describe("GET /api/transactions/:saleId/customer-change", () => {
     expect(await saleCount()).toBe(before + 2);
   });
 
+  it("says a press keeping the customer moves the invoice exactly when the write would", async () => {
+    const plain = await fixture.fullInvoice(venue, { cash: "37.00" });
+    const differences = await fixture.fullInvoice(venue, { cash: "37.00" });
+    await seedFullInvoiceCorrection(venue, brandSaleId(differences.saleId), "1.10", {
+      sessionId: await adminSessionOf(venue),
+    });
+
+    expect((await read(plain.saleId)).json).toMatchObject({ offered: true, alwaysMoves: false });
+    expect((await read(differences.saleId)).json).toMatchObject({
+      offered: true,
+      alwaysMoves: true,
+    });
+    const kept = await change(plain.saleId, renamed("Harbour Foods Ltd"));
+    const moved = await change(differences.saleId, renamed("Harbour Foods Ltd"));
+    expect(kept.json).toMatchObject({ kind: "details" });
+    expect(moved.json).toMatchObject({ kind: "reissued" });
+  });
+
   it("does not offer a change, by details or by a move, with no registered business address", async () => {
     const plain = await fixture.fullInvoice(venue, { cash: "37.00" });
     const differences = await fixture.fullInvoice(venue, { cash: "37.00" });

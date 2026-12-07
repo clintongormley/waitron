@@ -728,8 +728,12 @@ export class TillApp extends LitElement {
     api: () => this.api,
     lookupAddress: this.#lookupInvoiceAddress,
     invoiceNumber: () => this.result?.invoiceNumber ?? "",
-    openInvoice: (saleId) =>
-      this.#openHistoricalReceipt({ saleId, workingOrderId: null, refundId: null }),
+    openInvoice: async (saleId) => {
+      const before = this.historicalReceipt;
+      await this.#openHistoricalReceipt({ saleId, workingOrderId: null, refundId: null });
+      const now = this.historicalReceipt;
+      return now !== before && now?.kind === "invoice" && now.saleId === saleId;
+    },
     focusTicket: () => void this.renderRoot.querySelector("till-ticket-view")?.focusFullInvoice(),
     receipt: () => this.historicalReceipt,
   });

@@ -12,8 +12,9 @@ export interface CustomerChangeFlowDeps {
   lookupAddress: TillApi["addressLookup"];
   /** The number heading the ticket the screen goes back to. */
   invoiceNumber(): string;
-  /** Opens a sale's ticket as Find a bill opens a row. */
-  openInvoice(saleId: string): Promise<void>;
+  /** Opens a sale's ticket as Find a bill opens a row; whether the ticket now shows that sale,
+   * read afresh. */
+  openInvoice(saleId: string): Promise<boolean>;
   /** Hands focus back to the ticket once the screen closes. */
   focusTicket(): void;
   /** The receipt the ticket shows now: a new object at each opening. */
@@ -56,9 +57,10 @@ export class CustomerChangeFlow {
     if (!changed) return this.#deps.focusTicket();
     const pending = (this.#pending =
       outcome == null ? null : { line: customerChangeDone(outcome, open.view.latestNumber) });
-    void this.#deps.openInvoice(open.saleId).then(() => {
+    const shown = outcome?.kind === "reissued" ? outcome.invoice.saleId : open.saleId;
+    void this.#deps.openInvoice(shown).then((opened) => {
       const receipt = this.#deps.receipt();
-      if (pending !== null && this.#pending === pending && receipt !== null) {
+      if (opened && pending !== null && this.#pending === pending && receipt !== null) {
         this.#done = { receipt, line: pending.line };
         this.#deps.host.requestUpdate();
       }

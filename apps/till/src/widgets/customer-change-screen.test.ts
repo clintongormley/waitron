@@ -23,6 +23,12 @@ const sameLine =
 const otherLine =
   "Another customer: the invoice to Acme SL is cancelled with a corrective invoice, and a new invoice is issued to this customer.";
 
+const wayLine = (screen: TillCustomerChangeScreen) =>
+  screen
+    .shadowRoot!.querySelector("till-corrective-choice")
+    ?.shadowRoot!.querySelector("[data-corrective-way]")
+    ?.textContent?.trim();
+
 async function mount(view = changeView()) {
   const props = screenProps(view);
   const { el } = await mountWidget<TillCustomerChangeScreen>("till-customer-change-screen", props);
@@ -110,20 +116,63 @@ describe("Change customer screen", () => {
       }),
     );
     api.changeCustomer.mockResolvedValue({
-      kind: "reissued",
-      corrective: { number: "R/1", customer: "Acme SL", sent: null },
-      invoice: { number: "F/8", customer: "Other SL", sent: null },
+      kind: "details",
+      corrective: { number: "R/1", customer: "Acme Catering SL", sent: null },
     });
     expect(screen.shadowRoot!.querySelector("till-corrective-choice")).not.toBeNull();
+    await fill(screen, "legalName", "Acme Catering SL");
+    confirmButton(screen).click();
+    await vi.waitFor(() => expect(api.changeCustomer).toHaveBeenCalledOnce());
+    expect(api.changeCustomer).toHaveBeenCalledWith("sale-1", {
+      submissionId: change.submissionId,
+      recipient: { ...ACME, legalName: "Acme Catering SL" },
+      correctiveDelivery: { medium: "print", printerId: "pp-1", byDefault: true },
+    });
+  });
+
+  it("names the new invoice's way on a move, never the old customer's address, and sends a kept one as none", async () => {
+    const printers = [{ id: "rp-1", name: "Bar", kind: "receipt" as const }];
+    const { screen, api, change } = await mount(
+      changeView({
+        delivery: {
+          default: { medium: "email", recipient: "accounts@acme.test" },
+          printers,
+          emailAvailable: true,
+          emailNeedsReceiptContact: false,
+        },
+        moveDelivery: {
+          default: { medium: "receipt", printerId: "rp-1", printerName: "Bar" },
+          printers,
+          emailAvailable: true,
+          emailNeedsReceiptContact: false,
+        },
+      }),
+    );
+    expect(wayLine(screen)).toBe("Corrective invoice: emailed to accounts@acme.test");
     await fill(screen, "taxId", OTHER_TAX_ID);
+    expect(wayLine(screen)).toBe("New invoice: printed on the receipt printer · Bar");
     await fill(screen, "legalName", "Other SL");
+    api.changeCustomer.mockResolvedValue({
+      kind: "reissued",
+      corrective: { number: "R/1", customer: "Acme SL", sent: null },
+      invoice: { saleId: "sale-8", number: "F/8", customer: "Other SL", sent: null },
+    });
     confirmButton(screen).click();
     await vi.waitFor(() => expect(api.changeCustomer).toHaveBeenCalledOnce());
     expect(api.changeCustomer).toHaveBeenCalledWith("sale-1", {
       submissionId: change.submissionId,
       recipient: { ...ACME, taxId: OTHER_TAX_ID, legalName: "Other SL" },
-      correctiveDelivery: { medium: "print", printerId: "pp-1", byDefault: true },
     });
+  });
+
+  it("shows a move when the box says a press keeping the customer moves the invoice", async () => {
+    const { screen } = await mount(changeView({ alwaysMoves: true }));
+    await fill(screen, "legalName", "Acme Catering SL");
+    expect(changeLine(screen)).toBe(
+      "The invoice to Acme SL is cancelled with a corrective invoice, and a new invoice is issued with these details.",
+    );
+    expect(confirmButton(screen).textContent!.trim()).toBe("Issue new invoice");
+    expect(wayLine(screen)).toBe("New invoice: not sent; find it in Find a bill");
   });
 
   it("is not disabled by a refused press", async () => {

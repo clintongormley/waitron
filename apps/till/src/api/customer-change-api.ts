@@ -12,7 +12,11 @@ export interface CustomerChangeView {
   offered: boolean;
   /** With `offered`, money moving on the invoice now; without, the invoice's history. */
   refusal?: { code: string };
+  /** Whether a press keeping the customer's identifier moves the invoice too. */
+  alwaysMoves: boolean;
   delivery: CorrectiveChoice;
+  /** What the form offers for the new invoice of a move. */
+  moveDelivery: CorrectiveChoice;
 }
 
 /** `POST /api/transactions/:saleId/customer-change`; a resend reuses `submissionId`. */
@@ -32,7 +36,11 @@ export interface CustomerChangeDocument {
 /** `CustomerChangeOutcome`, `apps/server/src/customer-change.ts`. */
 export type CustomerChangeOutcome =
   | { kind: "details"; corrective: CustomerChangeDocument }
-  | { kind: "reissued"; corrective: CustomerChangeDocument; invoice: CustomerChangeDocument };
+  | {
+      kind: "reissued";
+      corrective: CustomerChangeDocument;
+      invoice: CustomerChangeDocument & { saleId: string };
+    };
 
 export class CustomerChangeApi extends FullInvoiceReissueApi {
   readonly #request: TillRequest;

@@ -336,8 +336,18 @@ export const en = {
     "This invoice is not fully paid, so it cannot go to another customer.",
   "customer_change.advance_taken_off":
     "This invoice took an advance off, or was taken off another bill as one, so it cannot go to another customer.",
-  "customer_change.is_advance":
-    "This invoice is an advance, so it cannot go to another customer.",
+  "customer_change.is_advance": "This invoice is an advance, so it cannot go to another customer.",
+  "customer_change.already_moved": "This invoice has already gone to another customer.",
+  "customer_change.reissue":
+    "The invoice to {old} is cancelled with a corrective invoice, and a new invoice is issued with these details.",
+  "customer_change.invoice_heading": "New invoice",
+  "customer_change.invoice_printed_a4": "New invoice: printed on A4 · {printer}",
+  "customer_change.invoice_printed_receipt": "New invoice: printed on the receipt printer",
+  "customer_change.invoice_printed_receipt_on":
+    "New invoice: printed on the receipt printer · {printer}",
+  "customer_change.invoice_emailed": "New invoice: emailed to {address}",
+  "customer_change.invoice_emailed_customer": "New invoice: emailed to the customer",
+  "customer_change.invoice_not_sent": "New invoice: not sent; find it in Find a bill",
   "full_invoice.made":
     "Full invoice {number} for {name} has been made. Print or email it from here.",
   "full_invoice.no_answer":
@@ -3328,6 +3338,17 @@ export const es: Record<StringKey, string> = {
     "Esta factura descontó un anticipo, o se descontó en otra cuenta como anticipo, así que no puede pasar a otro cliente.",
   "customer_change.is_advance":
     "Esta factura es un anticipo, así que no puede pasar a otro cliente.",
+  "customer_change.already_moved": "Esta factura ya ha pasado a otro cliente.",
+  "customer_change.reissue":
+    "La factura a {old} se anula con una factura rectificativa y se emite una factura nueva con estos datos.",
+  "customer_change.invoice_heading": "Factura nueva",
+  "customer_change.invoice_printed_a4": "Factura nueva: se imprime en A4 · {printer}",
+  "customer_change.invoice_printed_receipt": "Factura nueva: se imprime en la impresora de tickets",
+  "customer_change.invoice_printed_receipt_on":
+    "Factura nueva: se imprime en la impresora de tickets · {printer}",
+  "customer_change.invoice_emailed": "Factura nueva: se envía por correo a {address}",
+  "customer_change.invoice_emailed_customer": "Factura nueva: se envía por correo al cliente",
+  "customer_change.invoice_not_sent": "Factura nueva: no se envía; está en Buscar cuenta",
   "full_invoice.show": "Abrir la factura completa",
   "full_invoice.made_printing": "La factura completa {number} para {name} se está imprimiendo.",
   "full_invoice.made_held": "La factura completa {number} para {name} está esperando en {printer}.",

@@ -15,11 +15,21 @@ export const ACME = {
 /** A valid tax number other than {@link ACME}'s. */
 export const OTHER_TAX_ID = "B87654323";
 
+const NO_WAY = {
+  default: null,
+  printers: [],
+  emailAvailable: false,
+  emailNeedsReceiptContact: false,
+};
+
+/** The read's answer; a move's way is the corrective's unless `over` names its own. */
 export const changeView = (over: Partial<CustomerChangeView> = {}): CustomerChangeView => ({
   customer: ACME,
   latestNumber: "F/7",
   offered: true,
-  delivery: { default: null, printers: [], emailAvailable: false, emailNeedsReceiptContact: false },
+  alwaysMoves: false,
+  delivery: NO_WAY,
+  moveDelivery: over.delivery ?? NO_WAY,
   ...over,
 });
 

@@ -32,7 +32,14 @@ const view = (over: Partial<CustomerChangeView> = {}): CustomerChangeView => ({
   },
   latestNumber: "F/7",
   offered: true,
+  alwaysMoves: false,
   delivery: { default: null, printers: [], emailAvailable: false, emailNeedsReceiptContact: false },
+  moveDelivery: {
+    default: null,
+    printers: [],
+    emailAvailable: false,
+    emailNeedsReceiptContact: false,
+  },
   ...over,
 });
 

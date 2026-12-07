@@ -53,6 +53,10 @@ describe("customerChangeRefusal", () => {
         "This invoice is an advance, so it cannot go to another customer.",
       ],
       [
+        refused("sale.reissue_not_admitted", { reason: "already_moved" }),
+        "This invoice has already gone to another customer.",
+      ],
+      [
         refused("sale.reissue_not_admitted", { reason: "correction_open" }),
         "A refund on this invoice is still under way.",
       ],
@@ -79,7 +83,7 @@ describe("customerChangeRefusal", () => {
   });
 
   it("never words a move's refusal as a receipt's", () => {
-    for (const reason of ["voided", "already_moved", "nothing_left", "is_corrective"])
+    for (const reason of ["voided", "nothing_left", "is_corrective"])
       expect(customerChangeRefusal(refused("sale.reissue_not_admitted", { reason })).message).toBe(
         generic,
       );
@@ -105,12 +109,13 @@ describe("customerChangeRefusal", () => {
       ["unpaid", "customer_change.not_fully_paid"],
       ["advance_taken_off", "customer_change.advance_taken_off"],
       ["is_advance", "customer_change.is_advance"],
+      ["already_moved", "customer_change.already_moved"],
     ] as const;
     for (const [reason, key] of reasons)
       expect(customerChangeRefusal(refused("sale.reissue_not_admitted", { reason })).message).toBe(
         es[key],
       );
-    expect(new Set(reasons.map(([, key]) => es[key])).size).toBe(3);
+    expect(new Set(reasons.map(([, key]) => es[key])).size).toBe(4);
   });
 });
 
@@ -152,7 +157,7 @@ describe("customerChangeDone", () => {
         {
           kind: "reissued",
           corrective: { number: "R/1", customer: "Acme SL", sent: null },
-          invoice: { number: "F/8", customer: "Other SL", sent: attempt({}) },
+          invoice: { saleId: "sale-8", number: "F/8", customer: "Other SL", sent: attempt({}) },
         },
         "F/7",
       ),
@@ -173,7 +178,7 @@ describe("customerChangeDone", () => {
         {
           kind: "reissued",
           corrective: { number: "R/1", customer: "Acme SL", sent: null },
-          invoice: { number: "F/8", customer: "Other SL", sent: null },
+          invoice: { saleId: "sale-8", number: "F/8", customer: "Other SL", sent: null },
         },
         "F/7",
       ),

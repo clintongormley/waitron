@@ -219,6 +219,7 @@ describe("POST /api/transactions/:saleId/customer-change to another customer", (
         sent: expect.objectContaining({ medium: "a4" }),
       },
       invoice: {
+        saleId: invoiceSaleId,
         number: await inTx(venue, (tx) => readInvoiceNumber(tx, brandSaleId(invoiceSaleId))),
         customer: LIGHTHOUSE.legalName,
         sent: expect.objectContaining({ medium: "receipt" }),
@@ -393,6 +394,70 @@ describe("POST /api/transactions/:saleId/customer-change to another customer", (
     ]);
     expect(printersOf(invoiceSaleId)).toEqual([tillReceiptId]);
     expect(answer.json).toMatchObject({ invoice: { sent: { medium: "receipt" } } });
+  });
+
+  it("never sends the new F1 to the old customer's address kept as the form's default way", async () => {
+    const { saleId } = await fixture.fullInvoice(sold, { cash: "37.00" });
+    await fixture.markDelivered(venue, saleId, {
+      medium: "email",
+      recipient: "accounts@harbour.test",
+    });
+    const mail = venue.appWith({
+      clock: clockAtIso(MOVED_AT),
+      invoiceEmailAvailable: () => Promise.resolve(true),
+    });
+
+    const answer = await change(
+      saleId,
+      {
+        submissionId: randomUUID(),
+        recipient: LIGHTHOUSE,
+        correctiveDelivery: {
+          medium: "email",
+          recipient: "accounts@harbour.test",
+          byDefault: true,
+        },
+      },
+      mail,
+    );
+
+    expect(answer.status, JSON.stringify(answer.json)).toBe(200);
+    const { creditSaleId, invoiceSaleId } = await linkOf(saleId);
+    expect(await sentTo(creditSaleId)).toEqual([
+      { medium: "email", recipient: "accounts@harbour.test", status: "queued" },
+    ]);
+    expect(await sentTo(invoiceSaleId)).toEqual([
+      { medium: "receipt", recipient: null, status: "queued" },
+    ]);
+    expect(printersOf(invoiceSaleId)).toEqual([tillReceiptId]);
+  });
+
+  it("reads the new F1's default way with no email to the old customer's address, and the credit's as the original went", async () => {
+    const { saleId } = await fixture.fullInvoice(sold, { cash: "37.00" });
+    await fixture.markDelivered(venue, saleId, {
+      medium: "email",
+      recipient: "accounts@harbour.test",
+    });
+    const mail = venue.appWith({
+      clock: clockAtIso(MOVED_AT),
+      invoiceEmailAvailable: () => Promise.resolve(true),
+    });
+
+    const shown = await send(
+      mail,
+      adminCookie,
+      "GET",
+      `/api/transactions/${saleId}/customer-change`,
+    );
+
+    expect(shown.status, JSON.stringify(shown.json)).toBe(200);
+    expect(shown.json).toMatchObject({
+      delivery: { default: { medium: "email", recipient: "accounts@harbour.test" } },
+      moveDelivery: {
+        default: { medium: "receipt", printerId: tillReceiptId },
+        emailAvailable: true,
+      },
+    });
   });
 
   it("emails the new F1 to the address chosen for the new customer", async () => {

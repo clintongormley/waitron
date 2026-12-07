@@ -378,7 +378,14 @@ export function stubApi(overrides: Record<string, unknown> = {}): TillApi {
       customer: null,
       latestNumber: "",
       offered: false,
+      alwaysMoves: false,
       delivery: {
+        default: null,
+        printers: [],
+        emailAvailable: false,
+        emailNeedsReceiptContact: false,
+      },
+      moveDelivery: {
         default: null,
         printers: [],
         emailAvailable: false,

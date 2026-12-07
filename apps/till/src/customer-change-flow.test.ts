@@ -15,7 +15,7 @@ function flow() {
     api: () => ({ changeCustomer: vi.fn() }),
     lookupAddress: vi.fn(),
     invoiceNumber: () => "F/7",
-    openInvoice: vi.fn().mockResolvedValue(undefined),
+    openInvoice: vi.fn().mockResolvedValue(true),
     focusTicket: vi.fn(),
     receipt: vi.fn(() => shownReceipt),
   } as unknown as CustomerChangeFlowDeps & {
@@ -65,24 +65,43 @@ describe("CustomerChangeFlow", () => {
     expect(screen()).toBeNull();
   });
 
-  it("puts the end line on the ticket the change opens, and on no other", async () => {
-    const { opener, screen } = flow();
+  it("opens the new invoice after a move and puts the end line on it, and on no other", async () => {
+    const { deps, opener, screen } = flow();
     opener.start({ saleId: "sale-1", view: changeView() });
-    const opened = (shownReceipt = { saleId: "sale-1" });
+    const opened = (shownReceipt = { saleId: "sale-8" });
     screen()!.dispatchEvent(
       new CustomEvent("customer-change-done", {
         detail: {
           kind: "reissued",
           corrective: { number: "R/1", customer: "Acme SL", sent: null },
-          invoice: { number: "F/8", customer: "Other SL", sent: null },
+          invoice: { saleId: "sale-8", number: "F/8", customer: "Other SL", sent: null },
         },
       }),
     );
+    expect(deps.openInvoice).toHaveBeenCalledExactlyOnceWith("sale-8");
     const line = "Invoice F/8 for Other SL has been issued. Corrective invoice R/1 cancels F/7.";
     await vi.waitFor(() => expect(opener.lineFor(opened)).toBe(line));
-    expect(opener.lineFor({ saleId: "sale-1" })).toBe("");
+    expect(opener.lineFor({ saleId: "sale-8" })).toBe("");
     opener.close();
     expect(opener.lineFor(opened)).toBe("");
+  });
+
+  it("shows no end line when the invoice does not open again, leaving the ticket as it was", async () => {
+    const { deps, opener, screen } = flow();
+    deps.openInvoice.mockResolvedValue(false);
+    opener.start({ saleId: "sale-1", view: changeView() });
+    const stale = (shownReceipt = { saleId: "sale-1" });
+    screen()!.dispatchEvent(
+      new CustomEvent("customer-change-done", {
+        detail: {
+          kind: "reissued",
+          corrective: { number: "R/1", customer: "Acme SL", sent: null },
+          invoice: { saleId: "sale-8", number: "F/8", customer: "Other SL", sent: null },
+        },
+      }),
+    );
+    await vi.waitFor(() => expect(deps.focusTicket).toHaveBeenCalledOnce());
+    expect(opener.lineFor(stale)).toBe("");
   });
 
   it("drops the end line when another change opens", async () => {

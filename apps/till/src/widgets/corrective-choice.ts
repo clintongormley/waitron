@@ -16,6 +16,7 @@ import "@waitron/ui/src/components/wt-input.js";
 import "@waitron/ui/src/components/wt-form-actions.js";
 import { trackDialog } from "./track-dialog.js";
 import { t } from "../i18n/t.js";
+import type { StringKey } from "../i18n/strings.js";
 import { byDefaultThenName } from "../state/printer-order.js";
 import type {
   CorrectiveChoice,
@@ -100,30 +101,57 @@ export function correctiveError(
   );
 }
 
-function printedOn(printer: { name: string; kind: "a4" | "receipt" }): string {
-  if (printer.kind === "receipt" && printer.name === "")
-    return t("give_back.corrective_printed_receipt");
-  return t(
-    printer.kind === "receipt"
-      ? "give_back.corrective_printed_receipt_on"
-      : "give_back.corrective_printed_a4",
-  ).replace("{printer}", () => printer.name);
+/** The document the line's way is for: a corrective invoice, or the new invoice of a move. */
+export type WayDocument = "corrective" | "invoice";
+
+const WAY_WORDS = {
+  corrective: {
+    heading: "give_back.corrective_heading",
+    a4: "give_back.corrective_printed_a4",
+    receipt: "give_back.corrective_printed_receipt",
+    receiptOn: "give_back.corrective_printed_receipt_on",
+    emailed: "give_back.corrective_emailed",
+    emailedCustomer: "give_back.corrective_emailed_customer",
+    notSent: "give_back.corrective_not_sent",
+  },
+  invoice: {
+    heading: "customer_change.invoice_heading",
+    a4: "customer_change.invoice_printed_a4",
+    receipt: "customer_change.invoice_printed_receipt",
+    receiptOn: "customer_change.invoice_printed_receipt_on",
+    emailed: "customer_change.invoice_emailed",
+    emailedCustomer: "customer_change.invoice_emailed_customer",
+    notSent: "customer_change.invoice_not_sent",
+  },
+} as const satisfies Record<WayDocument, Record<string, StringKey>>;
+
+function printedOn(
+  printer: { name: string; kind: "a4" | "receipt" },
+  words: (typeof WAY_WORDS)[WayDocument],
+): string {
+  if (printer.kind === "receipt" && printer.name === "") return t(words.receipt);
+  return t(printer.kind === "receipt" ? words.receiptOn : words.a4).replace(
+    "{printer}",
+    () => printer.name,
+  );
 }
 
 function wayText(
   choice: CorrectiveChoice,
   chosen: CorrectiveDelivery | null,
   memory: CorrectiveMemory,
+  document: WayDocument,
 ): string {
+  const words = WAY_WORDS[document];
   if (chosen?.medium === "email")
-    return t("give_back.corrective_emailed").replace("{address}", () => chosen.recipient);
-  if (chosen?.medium === "print") return printedOn(memory.printers.get(chosen.printerId)!);
+    return t(words.emailed).replace("{address}", () => chosen.recipient);
+  if (chosen?.medium === "print") return printedOn(memory.printers.get(chosen.printerId)!, words);
   const way = choice.default;
-  if (way === null) return t("give_back.corrective_not_sent");
-  if (way.medium !== "email") return printedOn({ name: way.printerName, kind: way.medium });
+  if (way === null) return t(words.notSent);
+  if (way.medium !== "email") return printedOn({ name: way.printerName, kind: way.medium }, words);
   return way.recipient === null
-    ? t("give_back.corrective_emailed_customer")
-    : t("give_back.corrective_emailed").replace("{address}", () => way.recipient!);
+    ? t(words.emailedCustomer)
+    : t(words.emailed).replace("{address}", () => way.recipient!);
 }
 
 /** The give-back form's corrective line, when the give-back files a corrective full invoice. */
@@ -133,11 +161,13 @@ export function correctiveLine(
   memory: CorrectiveMemory,
   error: string,
   onChoose: (delivery: CorrectiveDelivery) => void,
+  document: WayDocument = "corrective",
 ) {
   if (choice === undefined) return nothing;
   for (const printer of choice.printers) memory.printers.set(printer.id, printer);
   return html`<till-corrective-choice
     .choice=${choice}
+    .document=${document}
     .chosen=${chosenDelivery(choice, chosen) ?? null}
     .memory=${memory}
     .error=${error}
@@ -179,6 +209,7 @@ export class TillCorrectiveChoice extends LitElement {
   @property({ attribute: false }) choice!: CorrectiveChoice;
   @property({ attribute: false }) chosen: CorrectiveDelivery | null = null;
   @property({ attribute: false }) memory: CorrectiveMemory = correctiveMemory();
+  @property({ attribute: false }) document: WayDocument = "corrective";
   /** The box's refusal of the chosen way, or that the latest preview no longer offers it. */
   @property() error = "";
   @state() private open = false;
@@ -200,7 +231,8 @@ export class TillCorrectiveChoice extends LitElement {
   }
   override render() {
     const choosable = this.choice.printers.length > 0 || this.choice.emailAvailable;
-    return html`<p data-corrective-way>${wayText(this.choice, this.chosen, this.memory)}</p>
+    const way = wayText(this.choice, this.chosen, this.memory, this.document);
+    return html`<p data-corrective-way>${way}</p>
       ${
         choosable
           ? html`<wt-button
@@ -220,6 +252,7 @@ export class TillCorrectiveChoice extends LitElement {
         this.open
           ? html`<till-corrective-sheet
               .choice=${this.choice}
+              .document=${this.document}
               .chosen=${this.chosen}
               .email=${this.memory.email}
               @corrective-sheet-done=${(event: CustomEvent<{ delivery: CorrectiveDelivery }>) =>
@@ -265,6 +298,7 @@ export class TillCorrectiveSheet extends LitElement {
   @property({ attribute: false }) chosen: CorrectiveDelivery | null = null;
   /** The last address staff chose on this form, if any. */
   @property({ attribute: false }) email: string | null = null;
+  @property({ attribute: false }) document: WayDocument = "corrective";
   @state() private draft: SheetDraft = { way: "", email: "" };
   @state() private attempted = false;
   @state() private active = true;
@@ -388,7 +422,7 @@ export class TillCorrectiveSheet extends LitElement {
       ${trackDialog()}
       .open=${this.active}
       .beforeClose=${this.#leave ? this.#beforeClose : undefined}
-      .heading=${t("give_back.corrective_heading")}
+      .heading=${t(WAY_WORDS[this.document].heading)}
       @wt-close=${(event: Event) => this.#closed(event)}
     >
       <div class="fields">

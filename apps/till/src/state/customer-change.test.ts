@@ -9,13 +9,41 @@ const acme = {
   countryCode: "ES",
 };
 
+const none = {
+  default: null,
+  printers: [],
+  emailAvailable: false,
+  emailNeedsReceiptContact: false,
+};
+
 const view = (over: Partial<CustomerChangeView> = {}): CustomerChangeView => ({
   customer: acme,
   latestNumber: "F/7",
   offered: true,
-  delivery: { default: null, printers: [], emailAvailable: false, emailNeedsReceiptContact: false },
+  alwaysMoves: false,
+  delivery: none,
+  moveDelivery: none,
   ...over,
 });
+
+/** An original emailed to the old customer: the corrective's default is that address, the new
+ * invoice's the till's receipt printer. */
+const emailed = {
+  delivery: {
+    default: { medium: "email" as const, recipient: "accounts@acme.test" },
+    printers: [{ id: "rp-1", name: "Bar", kind: "receipt" as const }],
+    emailAvailable: true,
+    emailNeedsReceiptContact: false,
+  },
+  moveDelivery: {
+    default: { medium: "receipt" as const, printerId: "rp-1", printerName: "Bar" },
+    printers: [{ id: "rp-1", name: "Bar", kind: "receipt" as const }],
+    emailAvailable: true,
+    emailNeedsReceiptContact: false,
+  },
+};
+
+const other = { ...acme, taxId: "B87654323", legalName: "Other SL" };
 
 describe("sameCustomer", () => {
   it.each([
@@ -79,6 +107,30 @@ describe("CustomerChange", () => {
     });
     change.chosen = { medium: "print", printerId: "rp-1" };
     expect(change.body(acme).correctiveDelivery).toEqual({ medium: "print", printerId: "rp-1" });
+  });
+
+  it("never sends the old customer's address kept as the default as the way for a move's new invoice", () => {
+    const change = new CustomerChange("sale-1", view(emailed));
+    expect(change.moves(other)).toBe(true);
+    expect(change.body(other).correctiveDelivery).toBeUndefined();
+    expect(change.moves(acme)).toBe(false);
+    expect(change.body(acme).correctiveDelivery).toEqual({
+      medium: "email",
+      recipient: "accounts@acme.test",
+      byDefault: true,
+    });
+    change.chosen = { medium: "email", recipient: "accounts@other.test" };
+    expect(change.body(other).correctiveDelivery).toEqual({
+      medium: "email",
+      recipient: "accounts@other.test",
+    });
+  });
+
+  it("moves the invoice on a press keeping the customer when the box says that press moves it", () => {
+    const change = new CustomerChange("sale-1", view({ ...emailed, alwaysMoves: true }));
+    expect(change.moves(acme)).toBe(true);
+    expect(change.choice(acme)).toBe(change.view.moveDelivery);
+    expect(change.body(acme).correctiveDelivery).toBeUndefined();
   });
 
   it("names the customer the invoice is to now", () => {

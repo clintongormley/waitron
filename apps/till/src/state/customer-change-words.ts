@@ -10,6 +10,7 @@ const MOVE_REFUSALS: Record<string, () => string> = {
   unpaid: () => t("customer_change.not_fully_paid"),
   advance_taken_off: () => t("customer_change.advance_taken_off"),
   is_advance: () => t("customer_change.is_advance"),
+  already_moved: () => t("customer_change.already_moved"),
   correction_open: () => codeMessage("customer_change.give_back_open"),
   refund_pending: () => codeMessage("invoice_correction.refund_pending"),
 };

@@ -62,7 +62,13 @@ export interface CustomerChangeView {
   /** A reason the write would refuse a paid invoice: with `offered`, money moving on the invoice
    * now; without, the invoice's history. */
   refusal?: { code: string };
+  /** Whether a press keeping the customer's identifier moves the invoice too, as one holding a
+   * correction by differences does. */
+  alwaysMoves: boolean;
   delivery: CorrectiveChoice;
+  /** What the form offers for the new invoice of a move: as `delivery`, but by default never to
+   * the address the original went to, which is the old customer's ({@link moveToCustomer}). */
+  moveDelivery: CorrectiveChoice;
 }
 
 interface FiledDocument {
@@ -74,7 +80,7 @@ interface FiledDocument {
 /** What a change filed, as its answer shows it: a details fix, or a credit and a new invoice. */
 export type CustomerChangeOutcome =
   | { kind: "details"; corrective: FiledDocument }
-  | { kind: "reissued"; corrective: FiledDocument; invoice: FiledDocument };
+  | { kind: "reissued"; corrective: FiledDocument; invoice: FiledDocument & { saleId: string } };
 
 /** What a change records, so its answer can be read again; a move names its new invoice. */
 export interface CustomerChangeFiled {
@@ -123,9 +129,11 @@ async function offersChange(
 ): Promise<{
   correctable: CustomerCorrectable | null;
   offered: boolean;
+  /** Offered only as a move, whatever the customer's identifier. */
+  moves: boolean;
   refusal: AppError | null;
 }> {
-  const none = { correctable: null, offered: false, refusal: null };
+  const none = { correctable: null, offered: false, moves: false, refusal: null };
   if (sale.correctsSaleId !== null && !sale.replacesOriginal) return none;
   if (!(await isPaid(tx, ids))) return none;
   const refused = (error: unknown) => {
@@ -135,12 +143,12 @@ async function offersChange(
   try {
     const correctable = await requireCustomerCorrectable(tx, target);
     await requireTaxpayerDomicile(tx);
-    return { correctable, offered: true, refusal: null };
+    return { correctable, offered: true, moves: false, refusal: null };
   } catch (error) {
     if (!moves(error)) return refused(error);
   }
   return previewCustomerReissue(tx, deps.backend, ids.saleId, cfg.nodeId).then(
-    () => ({ ...none, offered: true }),
+    () => ({ ...none, offered: true, moves: true }),
     refused,
   );
 }
@@ -163,12 +171,22 @@ export async function readCustomerChange(
     .from(sales)
     .where(eq(sales.id, ids.saleId));
   const delivery = await readCorrectiveChoice(tx, deps, cfg, device, ids.contactId);
+  const noEmail = await readCorrectiveChoice(
+    tx,
+    { invoiceEmailAvailable: () => Promise.resolve(false) },
+    cfg,
+    device,
+    ids.contactId,
+  );
+  const moveDelivery = { ...delivery, default: noEmail.default, printers: noEmail.printers };
   if (sale!.counterpartyTaxId === null) {
     return {
       customer: null,
       latestNumber: await readInvoiceNumber(tx, ids.saleId),
       offered: false,
+      alwaysMoves: false,
       delivery,
+      moveDelivery,
     };
   }
   const target = await correctionTargetFor(tx, ids.saleId);
@@ -182,7 +200,9 @@ export async function readCustomerChange(
     latestNumber: await readInvoiceNumber(tx, latest),
     offered,
     ...(refusal !== null && { refusal: { code: refusal.code } }),
+    alwaysMoves: checked.moves,
     delivery,
+    moveDelivery,
   };
 }
 
@@ -279,6 +299,7 @@ export async function readCustomerChangeOutcome(
     kind: "reissued",
     corrective,
     invoice: {
+      saleId: filed.invoiceSaleId,
       number: invoice!.invoiceNumber,
       customer: invoice!.customerName,
       sent: invoice!.delivery,
