@@ -6,6 +6,7 @@ import { chooseOption } from "@waitron/ui/src/test-helpers.js";
 import type { DashboardApi } from "../api/client.js";
 import { cleanupWidgets, dialogClosed, mountWidget } from "../widgets/test-helpers.js";
 import { setLocale } from "../i18n/t.js";
+import { codeMessage } from "../i18n/codes.js";
 import { BoxWifiDialog } from "./box-wifi-dialog.js";
 
 const networks = [
@@ -189,4 +190,43 @@ it("Cancel clears a staged password without sending Join", async () => {
   expect(dialog.open).toBe(false);
   expect(password.value).toBe("");
   expect(joinBoxNetwork).not.toHaveBeenCalled();
+});
+
+it("shows a password refusal other than a wrong password beside the password field", async () => {
+  const { dialog, choice, password, join, joinBoxNetwork } = await mount();
+  await chooseOption(choice, "426172:wpa-psk");
+  await type(password, "secret password");
+  joinBoxNetwork.mockRejectedValue({ code: "box_network.not_saved", params: { field: "psk" } });
+  await userEvent.click(join);
+  await expect.poll(() => password.error).toBe(codeMessage("box_network.not_saved"));
+  expect(dialog.querySelector("wt-form-actions")?.error).toBe("");
+});
+
+it.each([
+  ["an unrecognised refusal", { code: "box_network.mystery" }, "unknown"],
+  ["a busy box", { code: "box_host.busy" }, codeMessage("box_host.busy")],
+  ["a rejection that is not an object", "lost", "unknown"],
+])("rereads the box's state after %s on Join", async (_case, error, wording) => {
+  const { el, dialog, choice, password, join, joinBoxNetwork } = await mount();
+  const refresh = vi.spyOn(el.api.liveData, "refresh");
+  await chooseOption(choice, "426172:wpa-psk");
+  await type(password, "secret password");
+  joinBoxNetwork.mockRejectedValue(error);
+  await userEvent.click(join);
+  await expect.poll(() => dialog.querySelector("wt-form-actions")?.error).toContain(wording);
+  expect(refresh).toHaveBeenCalledOnce();
+  expect(password.error).toBe("");
+});
+
+it("keeps a wrong-network refusal without rereading the box's state", async () => {
+  const { el, dialog, choice, password, join, joinBoxNetwork } = await mount();
+  const refresh = vi.spyOn(el.api.liveData, "refresh");
+  await chooseOption(choice, "426172:wpa-psk");
+  await type(password, "secret password");
+  joinBoxNetwork.mockRejectedValue({ code: "box_network.no_wifi" });
+  await userEvent.click(join);
+  await expect
+    .poll(() => dialog.querySelector("wt-form-actions")?.error)
+    .toBe(codeMessage("box_network.no_wifi"));
+  expect(refresh).not.toHaveBeenCalled();
 });
