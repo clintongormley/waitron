@@ -519,13 +519,20 @@ it("a refusal after a one-tap Free stays on the reasons", async () => {
   expect(find(el, '[data-reason="Staff meal"]')).not.toBeNull();
 });
 
-it("on a sent dish the reasons are headed Discount… with Back named for the dish", async () => {
-  const { el, events } = await mount({ backLabel: "Croquettes" });
-  expect(sheet(el).heading).toBe(t("comp.title"));
-  expect(sheet(el).backLabel).toBe("Croquettes");
-  sheet(el).shadowRoot!.querySelector<HTMLElement>(".back")!.click();
-  expect(events).toEqual(["adjust-back"]);
-});
+it.each([
+  ["en", "Discount"],
+  ["es", "Descuento"],
+] as const)(
+  "on a sent dish, in %s, the reasons are headed %s with Back named for the dish",
+  async (locale, heading) => {
+    setLocale(locale);
+    const { el, events } = await mount({ backLabel: "Croquettes" });
+    expect(sheet(el).heading).toBe(heading);
+    expect(sheet(el).backLabel).toBe("Croquettes");
+    sheet(el).shadowRoot!.querySelector<HTMLElement>(".back")!.click();
+    expect(events).toEqual(["adjust-back"]);
+  },
+);
 
 it.each([
   ["en", "Discount Burger"],

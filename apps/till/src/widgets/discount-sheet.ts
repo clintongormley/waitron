@@ -348,7 +348,7 @@ export class TillDiscountSheet extends LitElement {
   #heading(): string {
     if (this.step === "few-words") return t("cancel.few_words");
     if (this.step === "how-much") return "";
-    if (this.backLabel !== "") return t("comp.title");
+    if (this.backLabel !== "") return t("table.discount_line");
     if (this.#isBill()) return t("table.discount_bill_dialog");
     return fill(t("discount.heading"), { dish: this.target!.name });
   }
