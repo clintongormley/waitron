@@ -359,9 +359,7 @@ it("keeps the typed correction when a live update replaces the selected day's re
   liveData!.invalidate([{ type: "time_entries" }]);
   await expect.poll(() => dayDialog.view?.revision).toBe("changed-by-a-manager");
   await expect.element(send, { timeout: 2000 }).toBeDisabled();
-  await expect
-    .element(editor.getByText("choose Fix my hours again", { exact: false }))
-    .toBeVisible();
+  await expect.element(editor.getByText("Your hours changed.", { exact: false })).toBeVisible();
   expect(time.value).toBe("19:00");
   await expect.element(reason).toHaveValue("Finished stock count");
   expect(
@@ -378,7 +376,7 @@ it("keeps the typed correction when a live update replaces the selected day's re
     )
     .toContain("Clocked out · 20:00");
   await expect
-    .element(editor.getByText("choose Fix my hours again", { exact: false }))
+    .element(editor.getByText("Your hours changed.", { exact: false }))
     .not.toBeInTheDocument();
   await page.elementLocator(timeInput()).fill("20:20");
   await reason.fill("Checked the actual time");
@@ -537,7 +535,7 @@ it("blocks an open correction when the day's record changes", async () => {
   expect(dialog.blocked).toBe(false);
   revision = "day-replaced";
   liveData!.invalidate([{ type: "time_entries" }]);
-  await expect.poll(() => dialog.error).toContain("choose Fix my hours again");
+  await expect.poll(() => dialog.error).toContain("Your hours changed.");
   expect(dialog.blocked).toBe(true);
   save(el);
   expect(sent).toEqual([]);

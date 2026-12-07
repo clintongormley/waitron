@@ -260,7 +260,7 @@ it.each([
   await press(m.view, "Approve");
   await expect
     .poll(() => alerts(m))
-    .toContain("The attendance record changed. Read its latest history before responding.");
+    .toContain("The attendance record changed.");
   expect(m.commands).toEqual([]);
 });
 
@@ -322,7 +322,7 @@ it.each(["current", "changed"] as const)(
     if (state === "changed") {
       await expect
         .poll(() => alerts(m))
-        .toContain("Review the latest list before approving again.");
+        .toContain("The hours changed before approval.");
       m.refuse(null);
       await expect.poll(() => section().textContent).toContain("20:00");
       await expect
@@ -516,13 +516,13 @@ it("a refusal survives a later successful passive read", async () => {
 it.each([
   [
     "attendance.state_changed",
-    "The attendance record changed. Read its latest history before responding.",
+    "The attendance record changed.",
   ],
   [
     "correction.not_pending",
-    "This request has changed. Read its latest history before responding.",
+    "This request has changed.",
   ],
-  ["correction.not_permitted", "You cannot authorise this change. Ask another eligible manager."],
+  ["correction.not_permitted", "You cannot authorise this change."],
 ])("explains the refused %s action", async (code, message) => {
   const m = await mount();
   m.refuse(code);

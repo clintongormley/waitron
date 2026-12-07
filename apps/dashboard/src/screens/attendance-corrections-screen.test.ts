@@ -802,13 +802,13 @@ it("a failed lookup can be retried and does not keep announcing a load while sho
 it.each([
   [
     "attendance.state_changed",
-    "The attendance record changed. Read its latest history before responding.",
+    "The attendance record changed.",
   ],
   [
     "correction.not_pending",
-    "This request has changed. Read its latest history before responding.",
+    "This request has changed.",
   ],
-  ["correction.not_permitted", "You cannot authorise this change. Ask another eligible manager."],
+  ["correction.not_permitted", "You cannot authorise this change."],
   [
     "correction.invalid",
     "These times cannot be applied to the current attendance record. Check the day and times.",

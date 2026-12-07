@@ -84,7 +84,7 @@ it("shows each finished day's worked total and offers only the eligible days to 
   expect(worked.querySelector<HTMLElement>('[aria-hidden="true"]')?.innerText).toBe("7 h 00");
   expect(worked.textContent).toContain("7 hours");
   await expect.element(page.getByRole("button", { name: /Edit.*Javier.*7 hours/ })).toBeVisible();
-  expect(root.textContent).toContain("Another manager must approve your hours.");
+  expect(root.textContent).toContain("You don’t have permission to approve your own hours.");
   expect(root.querySelector("[data-approve-all]")?.textContent?.trim()).toBe("Approve all 1");
   expect(approvalCount("p1", lookups(), queue)).toBe(1);
 

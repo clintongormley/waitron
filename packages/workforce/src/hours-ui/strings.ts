@@ -75,7 +75,7 @@ export const hoursViewEnglish = {
   "attendance.declined": "Declined",
   "attendance.disputed": "Disputed — both versions stay on record",
   "attendance.no_times": "No recorded times on this date.",
-  "attendance.overtaken": "A newer change replaced this request. Check its history.",
+  "attendance.overtaken": "A newer change replaced this request.",
   "attendance.retry_read": "Retry read",
   "attendance.retry_response": "Retry response",
   "attendance.settled": "Dispute settled",
@@ -158,7 +158,7 @@ export const hoursViewEnglish = {
   "hours.edit": "Edit",
   "hours.no_approvals": "No hours are waiting for your approval.",
   "hours.approvals_reading": "Reading the hours to approve…",
-  "hours.cannot_approve_own": "Another manager must approve your hours.",
+  "hours.cannot_approve_own": "You don’t have permission to approve your own hours.",
   "hours.retry": "Retry",
 };
 
@@ -239,7 +239,7 @@ export const hoursViewSpanish: Record<keyof typeof hoursViewEnglish, string> = {
   "attendance.disputed": "En desacuerdo — ambas versiones quedan registradas",
   "attendance.no_times": "No hay horas registradas en esta fecha.",
   "attendance.overtaken":
-    "Un cambio posterior ha sustituido esta solicitud. Consulta su historial.",
+    "Un cambio posterior ha sustituido esta solicitud.",
   "attendance.retry_read": "Reintentar",
   "attendance.retry_response": "Reintentar respuesta",
   "attendance.settled": "Desacuerdo resuelto",
@@ -323,7 +323,7 @@ export const hoursViewSpanish: Record<keyof typeof hoursViewEnglish, string> = {
   "hours.edit": "Editar",
   "hours.no_approvals": "No hay horas pendientes de tu aprobación.",
   "hours.approvals_reading": "Cargando las horas por aprobar…",
-  "hours.cannot_approve_own": "Otro responsable debe aprobar tus horas.",
+  "hours.cannot_approve_own": "No tienes permiso para aprobar tus propias horas.",
   "hours.retry": "Reintentar",
 };
 

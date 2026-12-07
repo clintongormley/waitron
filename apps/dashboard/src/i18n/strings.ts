@@ -343,8 +343,7 @@ export const en = {
   "attendance.author_worker": "Worker",
   "attendance.author_manager": "Manager",
   "attendance.queue_heading": "To approve",
-  "attendance.finished_days_changed":
-    "The hours changed before approval. Review the latest list before approving again.",
+  "attendance.finished_days_changed": "The hours changed before approval.",
   "attendance.worker": "Worker",
   "attendance.open_day": "Open day to propose a change",
   "attendance.loading": "Reading attendance…",
@@ -385,12 +384,10 @@ export const en = {
   "attendance.self_approved": "Self-approved by an admin",
   "attendance.disputed": "Disputed — both versions stay on record",
   "attendance.settled": "Dispute settled",
-  "attendance.overtaken": "A newer change replaced this request. Check its history.",
+  "attendance.overtaken": "A newer change replaced this request.",
   "attendance.uncertain": "Could not confirm whether your response was recorded.",
-  "attendance.stale":
-    "The attendance record changed. Close this editor and open the current day before responding.",
-  "attendance.request_stale":
-    "Your hours changed. Close this editor and choose Fix my hours again.",
+  "attendance.stale": "The attendance record changed.",
+  "attendance.request_stale": "Your hours changed.",
   "attendance.retry_read": "Retry read",
 
   "unsaved.heading": "Discard unsaved changes?",
@@ -5628,8 +5625,7 @@ export const es: Record<StringKey, string> = {
   "attendance.author_worker": "Trabajador",
   "attendance.author_manager": "Responsable",
   "attendance.queue_heading": "Por aprobar",
-  "attendance.finished_days_changed":
-    "Las horas cambiaron antes de la aprobación. Revisa la lista actualizada antes de volver a aprobar.",
+  "attendance.finished_days_changed": "Las horas cambiaron antes de la aprobación.",
   "attendance.worker": "Trabajador",
   "attendance.open_day": "Abrir jornada para proponer un cambio",
   "attendance.loading": "Consultando las horas…",
@@ -5669,14 +5665,11 @@ export const es: Record<StringKey, string> = {
   "attendance.self_approved": "Aprobado por el propio administrador",
   "attendance.disputed": "En desacuerdo — ambas versiones quedan registradas",
   "attendance.settled": "Desacuerdo resuelto",
-  "attendance.overtaken":
-    "Un cambio posterior ha sustituido esta solicitud. Consulta su historial.",
+  "attendance.overtaken": "Un cambio posterior ha sustituido esta solicitud.",
   "attendance.uncertain": "No se pudo confirmar si se registró tu respuesta.",
-  "attendance.stale":
-    "El registro ha cambiado. Cierra el editor y abre la jornada actual antes de responder.",
+  "attendance.stale": "El registro ha cambiado.",
   "attendance.retry_read": "Volver a consultar",
-  "attendance.request_stale":
-    "Tus horas han cambiado. Cierra el editor y vuelve a pulsar Corregir mis horas.",
+  "attendance.request_stale": "Tus horas han cambiado.",
 
   "unsaved.heading": "¿Descartar los cambios sin guardar?",
   "unsaved.message": "Tus cambios no se han guardado.",

@@ -158,16 +158,16 @@ export const CODE_MESSAGES: Readonly<
     es: es["zone_repair.not_needed"],
   },
   "attendance.state_changed": {
-    en: "The attendance record changed. Read its latest history before responding.",
-    es: "El registro de horas ha cambiado. Consulta el historial actual antes de responder.",
+    en: "The attendance record changed.",
+    es: "El registro de horas ha cambiado.",
   },
   "correction.not_pending": {
-    en: "This request has changed. Read its latest history before responding.",
-    es: "Esta solicitud ha cambiado. Consulta el historial actual antes de responder.",
+    en: "This request has changed.",
+    es: "Esta solicitud ha cambiado.",
   },
   "correction.not_permitted": {
-    en: "You cannot authorise this change. Ask another eligible manager.",
-    es: "No puedes autorizar este cambio. Pide ayuda a otro responsable autorizado.",
+    en: "You cannot authorise this change.",
+    es: "No puedes autorizar este cambio.",
   },
   "correction.invalid": {
     en: "These times cannot be applied to the current attendance record. Check the day and times.",
