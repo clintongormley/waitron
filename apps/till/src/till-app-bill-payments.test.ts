@@ -5131,24 +5131,57 @@ describe("till-app: a change refused on a bill that holds money", () => {
     expect(banner(el)!.querySelector("[data-refund-excess]")).not.toBeNull();
   });
 
-  it("opens only the bill payment dialog, saying so, when the payments cannot be read to give the excess back", async () => {
-    const getBillBalance = vi.fn().mockResolvedValue(heldMoney);
-    const { el, order } = await openHolding({
-      getBillBalance,
-      moveDishes: vi
-        .fn()
-        .mockRejectedValue({ code: "bill.received_exceeds_total", status: 409, excess: "20.00" }),
-    });
-    emit(order, "move-dishes", { lineIds: ["line-1", "line-2"], toBillId: null });
-    await flush(el);
-    getBillBalance.mockRejectedValue(new TypeError("Failed to fetch"));
+  it.each(["Browser Back", "Pay's Back"] as const)(
+    "%s from Pay after a failed refund balance read returns to the refused bill",
+    async (close) => {
+      const getBillBalance = vi.fn().mockResolvedValue(heldMoney);
+      const { el, order } = await openHolding({
+        getBillBalance,
+        moveDishes: vi
+          .fn()
+          .mockRejectedValue({ code: "bill.received_exceeds_total", status: 409, excess: "20.00" }),
+      });
+      emit(order, "move-dishes", { lineIds: ["line-1", "line-2"], toBillId: null });
+      await flush(el);
+      getBillBalance.mockRejectedValue(new TypeError("Failed to fetch"));
 
-    banner(el)!.querySelector<HTMLElement>("[data-refund-excess]")!.click();
-    await flush(el);
+      const orderPath = "/pos/tabs/floor/table/t4/bill/wo-4";
+      const payPath = `${orderPath}/payment/pay`;
+      const refusal = t("bill.received_exceeds_total_excess").replaceAll(
+        "{amount}",
+        money("20.00"),
+      );
+      expect(location.pathname).toBe(orderPath);
+      expect(text(banner(el))).toContain(refusal);
+      const push = vi.spyOn(history, "pushState");
+      const replace = vi.spyOn(history, "replaceState");
+      onTestFinished(() => {
+        push.mockRestore();
+        replace.mockRestore();
+      });
+      await userEvent.click(banner(el)!.querySelector<HTMLElement>("[data-refund-excess]")!);
+      await flush(el);
 
-    expect(el.shadowRoot!.querySelector("till-bill-refund-dialog")).toBeNull();
-    expect(inDialog(el, "wt-form-actions")!.error).toBe(t("bill_pay.read_failed"));
-  });
+      expect(el.shadowRoot!.querySelector("till-bill-refund-dialog")).toBeNull();
+      expect(inDialog(el, "wt-form-actions")!.error).toBe(t("bill_pay.read_failed"));
+      expect(location.pathname).toBe(payPath);
+      expect(
+        push.mock.calls.map(([, , url]) => new URL(String(url), location.href).pathname),
+      ).toEqual([payPath]);
+      expect(replace).not.toHaveBeenCalled();
+
+      if (close === "Browser Back") history.back();
+      else
+        await userEvent.click(
+          inDialog(el, "[data-quiet-pay] wt-top-bar")!.shadowRoot!.querySelector("wt-button")!,
+        );
+      await expect.poll(() => dialog(el)).toBeNull();
+      expect(location.pathname).toBe(orderPath);
+      expect(tableOrder(el).orderId).toBe("wo-4");
+      expect(text(banner(el))).toContain(refusal);
+      expect(push).toHaveBeenCalledTimes(1);
+    },
+  );
 
   it("lets staff choose who gets the excess and fills only that amount", async () => {
     const two = balanceOf({

@@ -12389,7 +12389,10 @@ export class TillApp extends LitElement {
       now = { ...now, openingRefund: false, paymentsOnly: true, refundExcess: true };
       this.billPaying = now;
     }
-    if (balance === null || now.refusal !== null || this.billRefunding !== null) return;
+    if (balance === null || now.refusal !== null || this.billRefunding !== null) {
+      if (this.billRefunding === null) this.#navigation.openPay(now.billId, now.surface);
+      return;
+    }
     if (order) this.#navigation.openPay(now.billId, now.surface, "payments");
     const offered = balance.payments.filter((payment) => refundOffered(payment, balance.status));
     if (offered.length === 1) this.#refundPayment(now, offered[0]!, excess, order === undefined);
