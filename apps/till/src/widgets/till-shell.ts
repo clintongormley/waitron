@@ -2,18 +2,9 @@ import { LitElement, type PropertyValues, type TemplateResult, html, nothing } f
 import { actionChoiceStyles } from "@waitron/ui/src/components/wt-row-actions.js";
 import "@waitron/ui/src/components/wt-switch.js";
 import { customElement, property, queryAssignedElements, state } from "lit/decorators.js";
-import {
-  TickingClock,
-  ThemeChoiceController,
-  VENUE_LOGO_RETRY_MS,
-  VenueLogoController,
-  baseStyles,
-  popupIndex,
-  type VenueLogoState,
-  type WtRowActions,
-} from "@waitron/ui";
+import { TickingClock, ThemeChoiceController, VenueLogoController, baseStyles } from "@waitron/ui";
 // `baseStyles` pulls `@waitron/ui`'s module graph, which registers `wt-button` as a side effect.
-import { currentLocale, t } from "../i18n/t.js";
+import { t } from "../i18n/t.js";
 import type { TillFloorScreen } from "../screens/till-floor-screen.js";
 import {
   drillControls,
@@ -21,7 +12,6 @@ import {
   floorControls,
   floorMoreRow,
   measureFloorControls,
-  startingFloorControls,
   type CounterFloorContext,
   type FloorKitchenRow,
 } from "./floor-bar.js";
@@ -32,11 +22,7 @@ import { MediaQueryController } from "../state/media-query-controller.js";
 import { PressBuzzController } from "../press-buzz-choice.js";
 import { HelpIdleController } from "../state/help-idle.js";
 import type { FormFactor } from "../layout.js";
-import {
-  builtInScreensFor,
-  resolveBuiltInScreen,
-  type BuiltInScreen,
-} from "../built-in-screens.js";
+import type { BuiltInScreen } from "../built-in-screens.js";
 import type { TillClockState } from "../api/attendance-api.js";
 import type { BarTable } from "../state/bar-tables.js";
 import "@waitron/ui/src/components/wt-language-chooser.js";
@@ -47,17 +33,13 @@ import "@waitron/ui/src/components/wt-menu-row.js";
 import "@waitron/ui/src/components/wt-venue-logo.js";
 import "@waitron/ui/src/components/wt-powered-by.js";
 import { PHONE_WIDTH, POS_WIDE, chooserStyles } from "./chooser-styles.js";
-import { counterHeaderStyles, counterStripItems } from "./counter-header-styles.js";
 import {
   brandMark,
   chooser,
   counterLogo,
   floorMenu,
   helpSwitch,
-  menu,
-  operatorMenu,
   operatorName,
-  tillMenu,
   transferStatus,
   type ShellMenus,
 } from "./till-shell-menus.js";
@@ -70,42 +52,10 @@ import { type WaiterFloatMenuOptions } from "./till-waiter-float-menu.js";
 import { aboutHeading, readLegalAbout } from "../legal-about.js";
 import type { LegalAbout } from "@waitron/shared";
 
-/** The screens a tab names: a handheld draws no Order tab. */
-type TabScreen = Exclude<BuiltInScreen, "order">;
-
 /** The table buttons' fade spans this many `--wt-space-6`, as `wt-tabs`'s does. */
 const FADE_SPACES = 2;
 
 export type ShellAffordance = "station" | "expo" | "schedule" | "find-bill";
-
-/** Properties whose change owes a step-back, so may let the brand mark or the name come back to
- * the bar. A change of `transferCount` alone does not owe one. */
-const CONTENT_PROPERTIES: readonly PropertyKey[] = [
-  "formFactor",
-  "counterZones",
-  "selectedCounterZoneId",
-  "showCounter",
-  "showFloor",
-  "affordances",
-  "operatorName",
-  "transferAvailable",
-  "canSwitchProfile",
-  "loadLocales",
-  "phone",
-  "kiosk",
-  "clockState",
-  "clockAvailable",
-  "clockBusy",
-  "clockError",
-  "legalName",
-  "barTables",
-];
-
-function logoKey(state: VenueLogoState): string {
-  return state.kind === "logo"
-    ? JSON.stringify([state.logo.light, state.logo.dark, state.failed])
-    : state.kind;
-}
 
 /**
  * Presentational: `till-app` owns data, active screen state and the drill-in stack; the shell only emits
@@ -127,11 +77,8 @@ export class TillShell extends LitElement {
       held: () => this.guideHref !== "",
       onIdle: () => void this.#hideGuide(),
     });
-    // A handheld refits with no step back, since its bar draws the logo only while no step is
-    // taken; a counter measures its room again. An error is heard here because a box failing a
-    // logo already reported failed changes no state that would refit.
-    this.addEventListener("wt-logo-load", () => void this.#refit());
-    this.addEventListener("wt-logo-error", () => void this.#refit());
+    this.addEventListener("wt-logo-load", () => void this.#measureCounterLogo());
+    this.addEventListener("wt-logo-error", () => void this.#measureCounterLogo());
     this.addEventListener("wt-guide-open", (event) =>
       this.#onGuideOpen(event as CustomEvent<{ href: string }>),
     );
@@ -180,16 +127,6 @@ export class TillShell extends LitElement {
     });
   }
 
-  #aboutOption(inFloorMenu = false): TemplateResult {
-    const open = (event: Event) =>
-      this.#openAbout((event.currentTarget as HTMLElement).closest("wt-row-actions")!);
-    return inFloorMenu
-      ? floorMoreRow(t("about.title"), open, { className: "about" })
-      : html`<wt-button icon="menu-details" class="about" @click=${open}
-          >${t("about.title")}</wt-button
-        >`;
-  }
-
   #aboutCorner(): TemplateResult {
     return html`<wt-button
       class="about"
@@ -208,18 +145,16 @@ export class TillShell extends LitElement {
     floorBarStyles,
     floorClockStyles,
     tillShellStyles,
-    counterHeaderStyles,
     shellEdgeStyles,
   ];
 
   @property() formFactor: FormFactor = "till";
   @property() activeScreen?: BuiltInScreen;
   @property({ type: Boolean }) starting = false;
+  @property({ type: Boolean }) openingZones = false;
   @property({ attribute: false }) counterZones: readonly { id: string; name: string }[] = [];
   @property() selectedCounterZoneId = "";
   @property({ type: Boolean }) showCounter = true;
-  @property({ type: Boolean }) showFloor = true;
-  @property({ type: Boolean }) testingKitchen = false;
   @property({ attribute: false }) counterFloorContext?: CounterFloorContext;
   @property({ attribute: false }) floorKitchenRows: readonly FloorKitchenRow[] = [];
   @property({ attribute: false }) floorKitchenOpen = false;
@@ -279,9 +214,7 @@ export class TillShell extends LitElement {
     this.#phoneWidth = window.matchMedia(PHONE_WIDTH);
     this.phone = this.#phoneWidth.matches;
     this.#phoneWidth.addEventListener("change", this.#onPhoneWidth);
-    if (this.hasUpdated) this.#watchHiddenBelow();
     if (this.hasUpdated) this.#observe();
-    if (this.hasUpdated && this.formFactor !== "till") this.#retryHiddenLogo();
   }
 
   override disconnectedCallback(): void {
@@ -294,132 +227,32 @@ export class TillShell extends LitElement {
     this.#floorControls = undefined;
     this.#stripObserver?.disconnect();
     this.#stripObserver = undefined;
-    this.#barObserver?.disconnect();
-    this.#barObserver = undefined;
-    this.#watchedBar = undefined;
     this.#watchedStrip = undefined;
     this.#watchedTable = undefined;
-    this.#watchPopup(undefined);
-    this.#watchHiddenBelow();
     this.#overflowFrame.cancel();
-    this.#hiddenBelowFrame.cancel();
-    this.#counterObserver?.disconnect();
-    this.#counterTargets.clear();
-    this.#run += 1;
-    this.#counterRun += 1;
-    this.#stopLogoRetry();
   }
 
-  /** With More closed and above phone width: 0, the brand mark (the venue's logo, or the word) and
-   * the name on the bar; 1, the brand mark hidden; 2, the brand mark hidden and the name in More. */
-  @state() private steps = 0;
   @state() private counterLogoRoom = false;
-  #run = 0;
-  #counterRun = 0;
-  #stepBackOwed = false;
   readonly #venueLogo = new VenueLogoController(this);
-  // Compared in `updated`, not taken from the controller's `onChange`: a host coming back to the
-  // page redraws a changed logo with no `onChange`.
-  #drawnLogo?: string;
   #revealedBar?: string;
-  #fittedWidth = 0;
-  #fittedLocale?: string;
-  #logoRetry?: ReturnType<typeof setTimeout>;
   #observer?: ResizeObserver;
   #stripObserver?: ResizeObserver;
-  #barObserver?: ResizeObserver;
   readonly #overflowFrame = oncePerFrame(() => this.#markOverflow());
-  readonly #hiddenBelowFrame = oncePerFrame(() => this.#markHiddenBelow());
-  #hiddenBelowObserver?: ResizeObserver;
-  #fadedPopup?: Element;
-  #counterObserver?: ResizeObserver;
-  #counterTargets = new Set<Element>();
-  #watchedBar?: Element;
   #watchedStrip?: Element;
   #watchedTable?: Element;
-  #watchedPopup?: Element;
-  #watchedZonePopup?: Element;
-  #shownName = false;
-  #heldName?: boolean;
-  readonly #onPopupToggle = () => {
-    this.#release();
-    if (this.#menuOpen()) return;
-    if (this.#stepBackOwed) void this.#fit();
-  };
-  readonly #onZonePopupToggle = () => void this.#measureCounterLogo();
-  /** Runs inside `showPopover`, before `wt-row-actions` places the popup, so it is placed at its
-   * capped height under ☰ rather than moved up over the bar to fit. */
-  readonly #onPopupOpening = (event: Event) => {
-    if ((event as ToggleEvent).newState !== "open") return;
-    this.#capMoreBelowTrigger();
-  };
-
-  #capMoreBelowTrigger(): WtRowActions {
-    const menu = this.renderRoot.querySelector<WtRowActions>(
-      'wt-row-actions[data-test="more-menu"]',
-    )!;
-    const trigger = menu.shadowRoot!.querySelector("button")!;
-    menu.style.setProperty("--more-top", `${trigger.getBoundingClientRect().bottom}px`);
-    return menu;
-  }
-
-  /** An open More can hold the name though `steps` puts it on the bar; once it has closed, above
-   * phone width, raise `steps` to cover it, so closing it moves nothing back before the fit steps
-   * back. Runs before every render as well as on the toggle event, because a render can come between
-   * closing and that event. */
-  #release(): void {
-    const held = this.#heldName;
-    if (held === undefined || this.#menuOpen()) return;
-    this.#heldName = undefined;
-    if (this.phone || !held || this.steps >= 2) return;
-    this.steps = 2;
-    this.#stepBackOwed = true;
-  }
-
-  /** On a handheld everything but the name is always in More. While More is open the name does not
-   * move from it to the bar, whatever `steps` now selects. */
-  #nameInMore(): boolean {
-    return this.phone || this.steps >= 2 || (this.#menuOpen() && this.#shownName);
-  }
 
   override willUpdate(changed: PropertyValues): void {
     super.willUpdate(changed);
     markOrderEdge(this, this.drillNodes ?? []);
-    if (this.formFactor !== "till") {
-      this.counterLogoRoom = false;
-      this.#release();
-    }
   }
 
   override updated(changed: PropertyValues): void {
     super.updated(changed);
-    void this.#settled().then(() => this.#watchHiddenBelow());
     this.#observe();
-    if (this.formFactor === "till") {
-      this.#overflowFrame.schedule();
-      this.#observeCounter();
-      void this.#measureCounterLogo();
-      return;
-    }
-    this.#counterObserver?.disconnect();
-    this.#counterTargets.clear();
-    const logo = logoKey(this.#venueLogo.state);
-    const logoChanged = logo !== this.#drawnLogo;
-    this.#drawnLogo = logo;
-    const contentChanged = CONTENT_PROPERTIES.some((key) => changed.has(key));
-    if (contentChanged || logoChanged || currentLocale() !== this.#fittedLocale) {
-      this.#stepBackOwed = true;
-      void this.#fit();
-    } else if (changed.has("transferCount")) {
-      void this.#fit();
-    }
-    this.#retryHiddenLogo();
+    void this.#measureCounterLogo();
     if (changed.has("barTables")) {
       void this.#revealSelectedTable();
-      void this.#settled().then(() => {
-        this.#sizeFade();
-        this.#markOverflow();
-      });
+      this.#overflowFrame.schedule();
     }
   }
 
@@ -431,7 +264,7 @@ export class TillShell extends LitElement {
     this.#revealedBar = bar;
     const tableId = this.barTables.find((table) => table.current)?.tableId;
     if (tableId === undefined) return;
-    await this.#settled();
+    await this.updateComplete;
     if (bar !== this.#revealedBar) return;
     // No button while the bar is not drawn (a kiosk, a kitchen screen); the strip's observer
     // reveals it once the strip is drawn.
@@ -465,7 +298,7 @@ export class TillShell extends LitElement {
     const strip = this.renderRoot.querySelector<HTMLElement>(".bar-tables");
     if (!strip) return 0;
     const full = parseFloat(getComputedStyle(strip).getPropertyValue("--wt-space-6")) * FADE_SPACES;
-    const selected = strip.querySelector('[aria-selected="true"]');
+    const selected = strip.querySelector('[aria-current="true"]');
     const room = selected
       ? strip.getBoundingClientRect().width - selected.getBoundingClientRect().width
       : Infinity;
@@ -475,44 +308,10 @@ export class TillShell extends LitElement {
   }
 
   #markOverflow(): void {
-    for (const strip of this.renderRoot.querySelectorAll<HTMLElement>(
-      ".head .edge-fade, [data-drill-controls] .edge-fade",
-    ))
+    for (const strip of this.renderRoot.querySelectorAll<HTMLElement>(".bar-tables.edge-fade"))
       markOverflow(strip);
   }
 
-  /** A failed logo's box retries only while it is on the page, so while the bar leaves the logo out
-   * with at most one step taken it owes a step-back every `VENUE_LOGO_RETRY_MS`: at step 0 the box is
-   * drawn again and asks for the image at once, and if that fails the fit takes step 1 again. Further
-   * steps start no timer: the logo would not be drawn there even once loaded, and widening steps
-   * back on its own. */
-  #retryHiddenLogo(): void {
-    const state = this.#venueLogo.state;
-    const hidden =
-      this.isConnected &&
-      !this.phone &&
-      this.steps <= 1 &&
-      state.kind === "logo" &&
-      state.failed &&
-      this.renderRoot.querySelector(".head") !== null &&
-      this.renderRoot.querySelector(".head > wt-venue-logo") === null;
-    if (!hidden) this.#stopLogoRetry();
-    else if (this.#logoRetry === undefined) {
-      this.#logoRetry = setTimeout(() => {
-        this.#logoRetry = undefined;
-        this.#stepBackOwed = true;
-        void this.#fit();
-      }, VENUE_LOGO_RETRY_MS);
-    }
-  }
-
-  #stopLogoRetry(): void {
-    clearTimeout(this.#logoRetry);
-    this.#logoRetry = undefined;
-  }
-
-  /** Observes the host, not the header: its width comes from its container, so a fit does not
-   * resize it ("reports no ResizeObserver loop", till-shell.test.ts). */
   #observe(): void {
     if (!this.isConnected) return;
     if (this.#observer === undefined) {
@@ -525,15 +324,7 @@ export class TillShell extends LitElement {
           }
           // The bar can move when the shell resizes without changing the bar's height.
           if (this.#floorControls) measureFloorControls(this.#floorControls);
-          if (this.formFactor === "till") {
-            this.#overflowFrame.schedule();
-            void this.#measureCounterLogo();
-            continue;
-          }
-          if (entry.contentRect.width > this.#fittedWidth) this.#stepBackOwed = true;
-          this.#fittedWidth = entry.contentRect.width;
         }
-        void this.#fit();
       });
       this.#observer.observe(this);
     }
@@ -544,36 +335,7 @@ export class TillShell extends LitElement {
       else this.#emit("floor-controls-resized", 0);
       this.#floorControls = controls;
     }
-    if (this.formFactor === "till") return;
     this.#observeStrip();
-    this.#observeBar();
-    this.#watchPopup(this.#popup());
-  }
-
-  /** The handheld bar's More only: these handlers cap it as it opens, and step the fit
-   * back once it closes. */
-  #watchPopup(popup: Element | undefined): void {
-    if (popup === this.#watchedPopup) return;
-    this.#watchedPopup?.removeEventListener("toggle", this.#onPopupToggle);
-    this.#watchedPopup?.removeEventListener("beforetoggle", this.#onPopupOpening);
-    popup?.addEventListener("toggle", this.#onPopupToggle);
-    popup?.addEventListener("beforetoggle", this.#onPopupOpening);
-    this.#watchedPopup = popup;
-  }
-
-  /** Marks the handheld bar's More again whenever what it hides below can change: a scroll, the
-   * popup's own box (opening, closing, a new cap) or its content's (rows drawn after it opened). */
-  #watchHiddenBelow(): void {
-    const popup = this.isConnected && this.formFactor !== "till" ? this.#popup() : undefined;
-    if (popup === this.#fadedPopup) return;
-    this.#fadedPopup?.removeEventListener("scroll", this.#hiddenBelowFrame.schedule);
-    this.#hiddenBelowObserver?.disconnect();
-    this.#fadedPopup = popup;
-    if (!popup) return;
-    popup.addEventListener("scroll", this.#hiddenBelowFrame.schedule);
-    this.#hiddenBelowObserver ??= new ResizeObserver(this.#hiddenBelowFrame.schedule);
-    this.#hiddenBelowObserver.observe(popup);
-    this.#hiddenBelowObserver.observe(popup.querySelector(".actions")!);
   }
 
   /** A strip that changes width can leave the selected table's button outside it, so its reveal
@@ -593,7 +355,7 @@ export class TillShell extends LitElement {
       if (strip) this.#stripObserver.observe(strip);
       this.#watchedStrip = strip;
     }
-    const table = strip?.querySelector('[aria-selected="true"]') ?? undefined;
+    const table = strip?.querySelector('[aria-current="true"]') ?? undefined;
     if (table !== this.#watchedTable) {
       if (this.#watchedTable) this.#stripObserver.unobserve(this.#watchedTable);
       if (table) this.#stripObserver.observe(table, { box: "border-box" });
@@ -601,168 +363,13 @@ export class TillShell extends LitElement {
     }
   }
 
-  /** A bar that changes size while More is open, as after a rotation, moves ☰, so the menu is
-   * capped and placed under it again then. */
-  #observeBar(): void {
-    const bar = this.renderRoot.querySelector(".head") ?? undefined;
-    this.#barObserver ??= new ResizeObserver(() => {
-      if (this.#menuOpen()) this.#capMoreBelowTrigger().reposition();
-    });
-    if (bar !== this.#watchedBar) {
-      if (this.#watchedBar) this.#barObserver.unobserve(this.#watchedBar);
-      if (bar) this.#barObserver.observe(bar);
-      this.#watchedBar = bar;
-    }
-  }
-
-  /** The strip itself is not observed: its width is what the logo changes. Only targets new since
-   * the last render are observed, since each new observation reports once, and one made while
-   * notifications are being delivered is a ResizeObserver loop. */
-  #observeCounter(): void {
-    if (!this.isConnected) return;
-    this.#counterObserver ??= new ResizeObserver(() => {
-      this.#overflowFrame.schedule();
-      void this.#measureCounterLogo();
-    });
-    const targets = new Set<Element>(
-      this.renderRoot.querySelectorAll(
-        `.head > .counter-logo, .head > .session, ${counterStripItems}`,
-      ),
-    );
-    for (const target of this.#counterTargets)
-      if (!targets.has(target)) this.#counterObserver.unobserve(target);
-    for (const target of targets)
-      if (!this.#counterTargets.has(target)) this.#counterObserver.observe(target);
-    this.#counterTargets = targets;
-    const zonePopup = this.#zonePopup();
-    if (zonePopup !== this.#watchedZonePopup) {
-      this.#watchedZonePopup?.removeEventListener("toggle", this.#onZonePopupToggle);
-      zonePopup?.addEventListener("toggle", this.#onZonePopupToggle);
-      this.#watchedZonePopup = zonePopup;
-    }
-  }
-
-  /** Undefined on a bar with one zone, which has no zone menu. */
-  #zonePopup(): Element | undefined {
-    return (
-      this.renderRoot
-        .querySelector("wt-row-actions[data-counter-zones]")
-        ?.shadowRoot?.querySelector("[popover]") ?? undefined
-    );
-  }
-
-  #popup(): Element | undefined {
-    return (
-      this.renderRoot
-        .querySelector('.head wt-row-actions[data-test="more-menu"]')
-        ?.shadowRoot?.querySelector("[popover]") ?? undefined
-    );
-  }
-
-  #markHiddenBelow(): void {
-    const popup = this.#popup();
-    if (!popup) return;
-    const below = this.#menuOpen() && popup.scrollHeight - popup.clientHeight - popup.scrollTop > 1;
-    const menu = (popup.getRootNode() as ShadowRoot).host as HTMLElement;
-    if (below) menu.dataset.overflow = "end";
-    else delete menu.dataset.overflow;
-  }
-
-  #menuOpen(): boolean {
-    return this.#popup()?.matches(":popover-open") ?? false;
-  }
-
-  /** Resolves once this element and the Lit elements in its bar have rendered. */
-  async #settled(): Promise<void> {
-    await this.updateComplete;
-    const children = this.renderRoot.querySelectorAll(
-      ".head wt-button, .head wt-row-actions, .head wt-language-chooser, .head wt-count-badge, .head wt-help-switch, .head wt-venue-logo",
-    );
-    await Promise.all([...children].map((child) => (child as Partial<LitElement>).updateComplete));
-  }
-
-  #refit(): Promise<void> {
-    return this.formFactor === "till" ? this.#measureCounterLogo() : this.#fit();
-  }
-
-  /** The strip's width is taken as it would be with the logo in the row. A box still loading, or
-   * failed, is 0 px wide and so never has room. */
   async #measureCounterLogo(): Promise<void> {
-    const run = ++this.#counterRun;
-    await this.#settled();
-    if (run !== this.#counterRun || this.formFactor !== "till" || !this.isConnected) return;
-    // The open zone menu's popup stays where it opened, so its trigger must not move under it.
-    if (this.#zonePopup()?.matches(":popover-open")) return;
-    const head = this.renderRoot.querySelector<HTMLElement>(".head");
-    const strip = head?.querySelector<HTMLElement>(".till-strip");
-    const session = head?.querySelector<HTMLElement>(".session");
-    const box = head?.querySelector<HTMLElement>(":scope > wt-venue-logo.counter-logo");
-    const logoWidth = box?.getBoundingClientRect().width ?? 0;
-    if (head?.hasAttribute("data-logo-header")) {
-      this.counterLogoRoom = logoWidth > 0;
-      return;
-    }
-    if (!head || !strip || !session || !box) {
-      this.counterLogoRoom = false;
-      return;
-    }
-    const style = getComputedStyle(head);
-    const gap = parseFloat(style.columnGap) || 0;
-    const rects = [...head.querySelectorAll(counterStripItems)].map((child) =>
-      child.getBoundingClientRect(),
+    const logo = this.renderRoot.querySelector<HTMLElementTagNameMap["wt-venue-logo"]>(
+      ".head > wt-venue-logo.counter-logo",
     );
-    const content =
-      rects.length === 0
-        ? 0
-        : Math.max(...rects.map((r) => r.right)) - Math.min(...rects.map((r) => r.left));
-    const stripWidth =
-      strip.getBoundingClientRect().width + (box.hasAttribute("data-room") ? logoWidth + gap : 0);
-    this.counterLogoRoom = logoWidth > 0 && content + logoWidth + gap <= stripWidth;
-  }
-
-  #wraps(): boolean {
-    const head = this.renderRoot.querySelector<HTMLElement>(".head");
-    const tabs = this.renderRoot.querySelector<HTMLElement>(".head .tabs");
-    if (!head || !tabs) return false;
-    const tables = tabs.querySelector<HTMLElement>(".bar-tables");
-    return [head, tabs, tables].some((box) => box !== null && box.scrollWidth > box.clientWidth);
-  }
-
-  /** Adds steps while the bar wraps. Takes steps away only when `#stepBackOwed`, and never while
-   * More is open, which would rebuild it under the finger; the owed step-back runs when it closes. */
-  async #fit(): Promise<void> {
-    const run = ++this.#run;
-    await this.#settled();
-    if (run !== this.#run || this.formFactor === "till" || this.kiosk || !this.isConnected) return;
-    this.#fittedLocale = currentLocale();
-    const stale = async (): Promise<boolean> => {
-      await this.#settled();
-      return run !== this.#run;
-    };
-    if (this.phone) {
-      // More draws its popup after the shell has rendered, so its toggle listener is attached here.
-      this.#observe();
-      if (!this.#menuOpen()) this.#stepBackOwed = false;
-      return;
-    }
-    if (this.#stepBackOwed && !this.#menuOpen()) {
-      // Still owed until it finishes: a newer fit, which may owe none of its own (after a
-      // `transferCount` change), finishes it instead.
-      while (this.steps > 0) {
-        this.steps -= 1;
-        if (await stale()) return;
-        if (this.#wraps()) {
-          this.steps += 1;
-          if (await stale()) return;
-          break;
-        }
-      }
-      this.#stepBackOwed = false;
-    }
-    while (this.#wraps() && this.steps < 2) {
-      this.steps += 1;
-      if (await stale()) return;
-    }
+    await logo?.updateComplete;
+    if (!this.isConnected || (logo !== null && !logo.isConnected)) return;
+    this.counterLogoRoom = (logo?.getBoundingClientRect().width ?? 0) > 0;
   }
 
   #emit(type: string, detail?: unknown): void {
@@ -785,99 +392,12 @@ export class TillShell extends LitElement {
     return this.#barless() && this.loadLocales !== undefined;
   }
 
-  #screenTitle(screen: TabScreen): string {
-    return screen === "kitchen" ? "" : t(`tab.${screen}`);
-  }
-
-  #onTabsKeydown(event: KeyboardEvent): void {
-    const list = event.currentTarget as HTMLElement;
-    if (list.getAttribute("role") !== "tablist") return;
-    const tabs = [...list.querySelectorAll<HTMLButtonElement>('[role="tab"]')];
-    const index = tabs.findIndex((tab) => event.composedPath().includes(tab));
-    if (index < 0) return;
-    const next = popupIndex(event.key, index, tabs.length, "horizontal");
-    if (next === undefined) return;
-    event.preventDefault();
-    tabs[next]!.focus({ preventScroll: true });
-    tabs[next]!.click();
-    tabs[next]!.scrollIntoView({ block: "nearest", inline: "nearest" });
-  }
-
-  #primaryTabs(
-    screens: readonly TabScreen[],
-    activeScreen: TabScreen | undefined,
-    counterMenu: boolean,
-    counterName: string,
-    tables = this.formFactor === "till" ? [] : this.barTables,
-  ): TemplateResult {
-    const counterLabel = counterName ? `${t("tab.counter")}: ${counterName}` : t("tab.counter");
-    const tableOnScreen = tables.some((table) => table.current);
-    const asTabs = !counterMenu && screens.length > 0;
-    return html` <nav
-      class="tabs"
-      role=${asTabs ? "tablist" : nothing}
-      aria-label=${screens.length === 0 && tables.length ? t("floor.table_shortcuts") : nothing}
-      @keydown=${this.#onTabsKeydown}
-    >
-      ${screens.map((screen) =>
-        screen === "counter" && this.counterZones.length > 1
-          ? html`<wt-row-actions
-              data-counter-zones
-              ?data-active=${screen === activeScreen}
-              label=${counterLabel}
-            >
-              <span slot="trigger"
-                ><span
-                  >${
-                    counterName
-                      ? html`<span class="counter-prefix">${t("tab.counter")}: </span
-                          >${counterName}`
-                      : counterLabel
-                  }</span
-                >
-                ▾</span
-              >
-              <div role="menu">
-                ${this.counterZones.map(
-                  (zone) =>
-                    html`<button
-                      type="button"
-                      role="menuitemradio"
-                      data-row-choice
-                      data-counter-zone=${zone.id}
-                      aria-checked=${zone.id === this.selectedCounterZoneId ? "true" : "false"}
-                      @click=${() => this.#emit("counter-zone-selected", { zoneId: zone.id, counterFloor: true })}
-                    >
-                      <wt-icon data-row-check name="menu-check" size="lg"></wt-icon>${zone.name}
-                    </button>`,
-                )}
-              </div>
-            </wt-row-actions>`
-          : html`
-              <button
-                type="button"
-                class="tab"
-                role=${counterMenu ? nothing : "tab"}
-                aria-selected=${counterMenu ? nothing : screen === activeScreen && !tableOnScreen ? "true" : "false"}
-                tabindex=${counterMenu ? nothing : screen === activeScreen && !tableOnScreen ? 0 : -1}
-                aria-pressed=${counterMenu ? (screen === activeScreen ? "true" : "false") : nothing}
-                @click=${() => this.#emit("screen-select", screen === "counter" ? { screen, counterFloor: true } : { screen })}
-              >
-                ${this.#screenTitle(screen)}
-              </button>
-            `,
-      )}
-      ${
-        tables.length > 0
-          ? html`<div
-              class="bar-tables edge-fade"
-              role="none"
-              @scroll=${this.#overflowFrame.schedule}
-            >
-              ${tables.map((table) => floorBarTable(table, asTabs, () => this.#emit("open-bar-table", { tableId: table.tableId, held: table.held })))}
-            </div>`
-          : nothing
-      }
+  #tableShortcuts(tables: readonly BarTable[]): TemplateResult | typeof nothing {
+    if (tables.length === 0) return nothing;
+    return html`<nav class="table-shortcuts" aria-label=${t("floor.table_shortcuts")}>
+      <div class="bar-tables edge-fade" @scroll=${this.#overflowFrame.schedule}>
+        ${tables.map((table) => floorBarTable(table, () => this.#emit("open-bar-table", { tableId: table.tableId, held: table.held })))}
+      </div>
     </nav>`;
   }
 
@@ -885,13 +405,19 @@ export class TillShell extends LitElement {
     const menus: ShellMenus = {
       shell: this,
       emit: (type, detail) => this.#emit(type, detail),
-      aboutOption: (inFloorMenu) => this.#aboutOption(inFloorMenu),
+      aboutOption: () =>
+        floorMoreRow(
+          t("about.title"),
+          (event) => {
+            this.#openAbout((event.currentTarget as HTMLElement).closest("wt-row-actions")!);
+          },
+          { className: "about" },
+        ),
       clockNow: this.#clock.now,
       logo: this.#venueLogo.state,
     };
     const hasDrill = this.floorKitchenOpen || this.drillNodes?.length > 0;
     const floor = this.querySelector<TillFloorScreen>(":scope > till-floor-screen");
-    const handheld = this.formFactor === "phone-portrait";
     const showFooter = !hasDrill && !this.#barless();
     const drillFooter = hasDrill && this.drillMenu && !this.#barless();
     const bottomFloor = showFooter ? floor : null;
@@ -899,32 +425,12 @@ export class TillShell extends LitElement {
       showFooter &&
       this.activeScreen === "counter" &&
       (this.counterZones.length > 0 || this.floorKitchenRows.length > 0);
-    const startingFooter = this.starting && this.isNarrowFloor && showFooter;
+    const fallbackFooter = showFooter && !bottomFloor && !counterFooter && !edgeHidesHeader(this);
     if (floor) {
       floor.useFloorFooter = !this.#barless();
       floor.wideFloor = !this.isNarrowFloor;
       floor.openCounterFromCue = this.openFloorCounter;
     }
-    const nameInMore = this.#nameInMore();
-    this.#shownName = nameInMore;
-    if (this.#menuOpen()) this.#heldName = nameInMore;
-    const screens = builtInScreensFor(this.formFactor).filter(
-      (screen): screen is TabScreen =>
-        screen !== "order" &&
-        (screen === "counter"
-          ? this.formFactor === "till" && this.showCounter
-          : handheld || this.showFloor),
-    );
-    const requestedScreen = resolveBuiltInScreen(this.formFactor, this.activeScreen ?? null);
-    const activeScreen = screens.find((screen) => screen === requestedScreen) ?? screens[0];
-    const counterMenu =
-      this.formFactor === "till" && this.showCounter && this.counterZones.length > 1;
-    const counterOnPhone = this.phone && this.formFactor === "till" && activeScreen === "counter";
-    const hasPass = this.affordances.includes("expo");
-    const narrowCounter = counterOnPhone && this.showFloor && (counterMenu || hasPass);
-    const counterName =
-      this.counterZones.find((zone) => zone.id === this.selectedCounterZoneId)?.name ?? "";
-    const tabs = this.#primaryTabs(screens, activeScreen, counterMenu, counterName);
     const shortcuts =
       bottomFloor && this.formFactor !== "till"
         ? this.barTables.filter(
@@ -939,16 +445,16 @@ export class TillShell extends LitElement {
       this.barTables.length > 0 &&
       this.drillNodes?.some((node) => node.matches("till-find-bill-screen:not([hidden])"));
     const wideFloor = bottomFloor !== null && !this.isNarrowFloor;
-    const barSession = wideFloor || counterSession;
+    const barSession = wideFloor || counterSession || (fallbackFooter && !this.isNarrowFloor);
     const brand =
       counterFooter && till
         ? counterLogo(this.#venueLogo.state, this.legalName, this.counterLogoRoom)
-        : nothing;
-    const floorShortcuts = shortcuts.length
-      ? this.#primaryTabs([], undefined, false, "", shortcuts)
-      : nothing;
+        : !till && fallbackFooter && !this.phone && !this.starting
+          ? brandMark(this.#venueLogo.state, this.legalName)
+          : nothing;
+    const floorShortcuts = this.#tableShortcuts(shortcuts);
     return html`
-      <div class="shell">
+      <div class="shell" ?data-fallback-controls=${fallbackFooter}>
         ${
           brand !== nothing || (!wideFloor && floorShortcuts !== nothing)
             ? html`<header class="head" ?data-logo-header=${till}>
@@ -957,50 +463,16 @@ export class TillShell extends LitElement {
             : nothing
         }
         ${
-          this.#barless() ||
-          bottomFloor ||
-          counterFooter ||
-          startingFooter ||
-          drillFooter ||
-          this.floorKitchenOpen ||
-          edgeHidesHeader(this) ||
-          (this.phone &&
-            this.drillNodes?.some((node) => node.localName === "till-hours-approval-screen"))
-            ? this.#drawsCorner()
-              ? html`<div class="language-corner">
-                  ${this.canChooseDevice ? html`<div class="switch-row"><wt-button data-switch-device variant="secondary" @click=${() => this.#emit("switch-device")}>${t("device.switch")}</wt-button></div>` : nothing}
-                  ${helpSwitch()}${this.#aboutCorner()}${themeChooser()}${chooser(this)}
-                </div>`
-              : nothing
-            : html`
-                <header
-                  class=${this.phone ? "head phone" : "head"}
-                  ?data-narrow-counter=${narrowCounter}
-                  ?data-inline-counter=${counterOnPhone && !narrowCounter && !hasPass}
-                >
-                  ${this.formFactor === "till" ? counterLogo(this.#venueLogo.state, this.legalName, this.counterLogoRoom) : this.steps > 0 || this.phone ? nothing : brandMark(this.#venueLogo.state, this.legalName)}
-                  ${
-                    this.formFactor === "till"
-                      ? html`<div class=${narrowCounter ? "counter-navigation" : "till-strip"}>
-                          ${tabs}
-                          <div
-                            class=${narrowCounter ? "counter-shortcuts till-strip edge-fade" : "counter-shortcuts"}
-                            @scroll=${this.#overflowFrame.schedule}
-                          >
-                            ${hasPass ? html`<wt-button class="expo" variant="secondary" @click=${() => this.#emit("show-expo")}>${t("expo.open")}</wt-button>` : nothing}
-                          </div>
-                        </div>`
-                      : tabs
-                  }
-                  <div class="session">
-                    ${this.formFactor === "till" ? html`${helpSwitch()}${operatorMenu(menus)}${tillMenu(menus)}` : html`${nameInMore ? nothing : operatorMenu(menus)}${helpSwitch()}${menu(menus, nameInMore)}`}
-                  </div>
-                </header>
-              `
+          this.#drawsCorner()
+            ? html`<div class="language-corner">
+                ${this.canChooseDevice ? html`<div class="switch-row"><wt-button data-switch-device variant="secondary" @click=${() => this.#emit("switch-device")}>${t("device.switch")}</wt-button></div>` : nothing}
+                ${helpSwitch()}${this.#aboutCorner()}${themeChooser()}${chooser(this)}
+              </div>`
+            : nothing
         }
         ${!this.#barless() ? transferStatus(this) : nothing}
         ${this.#barless() ? nothing : html`<slot name="notices"></slot>`}
-        <div class="region" ?data-bar-below=${bottomFloor || counterFooter || startingFooter}>
+        <div class="region" ?data-bar-below=${bottomFloor || counterFooter || fallbackFooter}>
           <main class="body" ?inert=${hasDrill} @floor-footer-update=${() => this.requestUpdate()}>
             <slot @slotchange=${() => this.requestUpdate()}></slot>
           </main>
@@ -1009,7 +481,7 @@ export class TillShell extends LitElement {
           </div>
         </div>
         ${
-          bottomFloor || counterFooter
+          bottomFloor || counterFooter || fallbackFooter
             ? floorControls(
                 this,
                 bottomFloor ?? undefined,
@@ -1022,11 +494,9 @@ export class TillShell extends LitElement {
             : drillFooter
               ? drillControls(
                   floorMenu(menus),
-                  findBillShortcuts ? this.#primaryTabs([], undefined, false, "") : nothing,
+                  findBillShortcuts ? this.#tableShortcuts(this.barTables) : nothing,
                 )
-              : startingFooter
-                ? startingFloorControls(tillMenu(menus))
-                : nothing
+              : nothing
         }
       </div>
       <till-guide-sheet

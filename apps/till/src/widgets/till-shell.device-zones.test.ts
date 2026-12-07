@@ -4,14 +4,13 @@ import { page, userEvent } from "vitest/browser";
 import { SUPPORTED_LOCALES } from "@waitron/shared";
 import {
   cleanupWidgets,
-  declareTouchScreen,
   mountWidget,
   expectNoA11yViolations,
   loadPhoneFont,
   PHONE_FONT,
 } from "./test-helpers.js";
 import type { TillClockState } from "../api/attendance-api.js";
-import type { ShellAffordance, TillShell } from "./till-shell.js";
+import type { TillShell } from "./till-shell.js";
 import { currentLocale, setLocale, t } from "../i18n/t.js";
 import "./till-shell.js";
 import "../screens/till-floor-screen.js";
@@ -91,52 +90,6 @@ it.each([
   expect(root.querySelector("header.head")).toBeNull();
 });
 
-it("keeps Pass visible without a scroll hint when Transfers moves to More", async () => {
-  const { innerWidth: width, innerHeight: height } = window;
-  await page.viewport(320, 844);
-  try {
-    const { el } = await mountWidget<TillShell>("till-shell", {
-      formFactor: "till",
-      activeScreen: "counter",
-      operatorName: "Alex Morgan Smith Jones",
-      transferAvailable: true,
-      transferCount: 24,
-      affordances: ["expo"],
-    });
-    el.style.width = "180px";
-    const strip = el.shadowRoot!.querySelector<HTMLElement>(".counter-shortcuts")!;
-    const pass = strip.querySelector("wt-button.expo")!;
-    expect(pass).not.toBeNull();
-    expect(pass.getBoundingClientRect().right).toBeLessThanOrEqual(
-      strip.getBoundingClientRect().right + 0.5,
-    );
-    expect(strip.scrollWidth).toBe(strip.clientWidth);
-    expect(getComputedStyle(strip).maskImage).toBe("none");
-  } finally {
-    await page.viewport(width, height);
-  }
-});
-
-it("keeps a single counter a plain tab and hides selling screens outside the device selection", async () => {
-  setLocale("en-GB");
-  const { el } = await mountWidget<TillShell>("till-shell", {
-    ...{ counterZones: [{ id: "bar", name: "Bar" }], showFloor: false },
-  });
-  const labels = () =>
-    [...el.shadowRoot!.querySelectorAll('[role="tab"]')].map((e) => e.textContent!.trim());
-  expect(labels()).toEqual(["Counter"]);
-  expect(el.shadowRoot!.querySelector("[data-counter-zones]")).toBeNull();
-  Object.assign(el, { showCounter: false, showFloor: true, activeScreen: "floor" });
-  await el.updateComplete;
-  expect(labels()).toEqual(["Floor"]);
-  Object.assign(el, { showFloor: false });
-  await el.updateComplete;
-  expect(labels()).toEqual([]);
-  Object.assign(el, { formFactor: "phone-portrait" });
-  await el.updateComplete;
-  expect(labels()).toEqual(["Floor"]);
-});
-
 it.each(["light", "dark"] as const)(
   "exposes the multiple-counter menu accessibly in %s",
   async (theme) => {
@@ -162,20 +115,6 @@ it.each(["light", "dark"] as const)(
     await expectNoA11yViolations(host);
   },
 );
-
-it("paints the selected Floor tab with its border token beside the counter menu", async () => {
-  const { el } = await mountWidget<TillShell>("till-shell", {
-    activeScreen: "floor",
-    counterZones: [
-      { id: "bar", name: "Bar" },
-      { id: "shop", name: "Shop" },
-    ],
-  });
-  el.style.setProperty("--wt-color-border", "rgb(13, 27, 39)");
-  const floor = el.shadowRoot!.querySelector<HTMLButtonElement>("button.tab")!;
-  expect(floor.getAttribute("aria-pressed")).toBe("true");
-  expect(getComputedStyle(floor).borderTopColor).toBe("rgb(13, 27, 39)");
-});
 
 it("a long counter menu follows a phone rotation and keeps its last zone reachable", async () => {
   await page.viewport(390, 844);
@@ -213,139 +152,6 @@ it("a long counter menu follows a phone rotation and keeps its last zone reachab
     await userEvent.keyboard("{Enter}");
     expect(selected).toEqual(["zone-19"]);
     expect(menu.shadowRoot!.activeElement).toBe(trigger);
-  } finally {
-    await page.viewport(1280, 900);
-  }
-});
-
-it("the handheld More menu keeps its host height cap below the bar after rotation", async () => {
-  await page.viewport(390, 844);
-  try {
-    const { el } = await mountWidget<TillShell>("till-shell", {
-      formFactor: "phone-portrait",
-      operatorName: "Ana",
-      activeScreen: "floor",
-      affordances: ["find-bill", "schedule", "station"],
-      canSwitchProfile: true,
-    });
-    const menu = el.shadowRoot!.querySelector<HTMLElement>('[data-test="more-menu"]')!;
-    await (menu as TillShell).updateComplete;
-    const trigger = menu.shadowRoot!.querySelector("button")!;
-    const popup = menu.shadowRoot!.querySelector<HTMLElement>("[popover]")!;
-    await userEvent.click(trigger);
-    const portraitBottom = trigger.getBoundingClientRect().bottom;
-    await page.viewport(844, 390);
-    await vi.waitFor(() => {
-      expect(trigger.getBoundingClientRect().bottom).not.toBe(portraitBottom);
-    });
-    await vi.waitFor(() => {
-      expect(popup.getBoundingClientRect().top).toBeCloseTo(
-        trigger.getBoundingClientRect().bottom + 4,
-        0,
-      );
-      expect(popup.getBoundingClientRect().bottom).toBeLessThanOrEqual(innerHeight - 8);
-      expect(popup.scrollHeight).toBeGreaterThan(popup.clientHeight);
-    });
-  } finally {
-    await page.viewport(1280, 900);
-  }
-});
-
-async function openHandheldMore(affordances: ShellAffordance[]) {
-  const { el } = await mountWidget<TillShell>("till-shell", {
-    formFactor: "phone-portrait",
-    operatorName: "Ana",
-    activeScreen: "floor",
-    affordances,
-  });
-  const menu = el.shadowRoot!.querySelector<HTMLElement>('[data-test="more-menu"]')!;
-  await (menu as TillShell).updateComplete;
-  const trigger = menu.shadowRoot!.querySelector("button")!;
-  const popup = menu.shadowRoot!.querySelector<HTMLElement>("[popover]")!;
-  await userEvent.click(trigger);
-  const resizeUntilTriggerMoves = async (width: number, height: number) => {
-    const before = trigger.getBoundingClientRect().bottom;
-    await page.viewport(width, height);
-    await vi.waitFor(() => {
-      expect(trigger.getBoundingClientRect().bottom).not.toBe(before);
-    });
-  };
-  const underTrigger = () => {
-    expect(popup.matches(":popover-open")).toBe(true);
-    expect(popup.getBoundingClientRect().top).toBeCloseTo(
-      trigger.getBoundingClientRect().bottom + 4,
-      0,
-    );
-  };
-  // A popup shorter than its cap keeps its size when the cap moves, so its own size observer does
-  // not place it again.
-  const expectPopupUnderTriggerBelowCap = () =>
-    vi.waitFor(() => {
-      expect(popup.scrollHeight).toBe(popup.clientHeight);
-      underTrigger();
-    });
-  const expectPopupUnderTrigger = () => vi.waitFor(underTrigger);
-  return {
-    menu,
-    popup,
-    resizeUntilTriggerMoves,
-    expectPopupUnderTriggerBelowCap,
-    expectPopupUnderTrigger,
-  };
-}
-
-it("a short handheld More menu follows ☰ through a rotation and back", async () => {
-  await page.viewport(390, 844);
-  // The vibrate switch makes More too tall for 844×480; this case is about a menu that fits.
-  Object.defineProperty(navigator, "vibrate", { value: undefined, configurable: true });
-  try {
-    const more = await openHandheldMore([]);
-    await more.resizeUntilTriggerMoves(844, 480);
-    await more.expectPopupUnderTriggerBelowCap();
-    await more.resizeUntilTriggerMoves(390, 844);
-    await more.expectPopupUnderTriggerBelowCap();
-  } finally {
-    delete (navigator as { vibrate?: unknown }).vibrate;
-    await page.viewport(1280, 900);
-  }
-});
-
-it("a handheld More menu with the vibrate switch follows ☰ through a rotation and still reaches Log out", async () => {
-  await page.viewport(390, 844);
-  Object.defineProperty(navigator, "vibrate", { value: () => true, configurable: true });
-  const forgetTouchScreen = declareTouchScreen();
-  try {
-    const more = await openHandheldMore([]);
-    expect(more.menu.querySelector('[data-test="press-buzz-switch"]')).not.toBeNull();
-    const logout = more.menu.querySelector<HTMLElement>("wt-button.logout")!;
-    await more.resizeUntilTriggerMoves(844, 440);
-    await vi.waitFor(() =>
-      expect(more.popup.scrollHeight).toBeGreaterThan(more.popup.clientHeight),
-    );
-    await more.expectPopupUnderTrigger();
-    logout.scrollIntoView({ block: "nearest" });
-    await vi.waitFor(() => {
-      const top = more.popup.getBoundingClientRect().top + more.popup.clientTop;
-      const item = logout.getBoundingClientRect();
-      expect(item.top).toBeGreaterThanOrEqual(top);
-      expect(item.bottom).toBeLessThanOrEqual(top + more.popup.clientHeight);
-      expect(item.bottom).toBeLessThanOrEqual(window.innerHeight);
-    });
-    await more.resizeUntilTriggerMoves(390, 844);
-    await more.expectPopupUnderTrigger();
-  } finally {
-    delete (navigator as { vibrate?: unknown }).vibrate;
-    forgetTouchScreen();
-    await page.viewport(1280, 900);
-  }
-});
-
-it("the handheld More menu follows ☰ when a wider window moves it", async () => {
-  await page.viewport(390, 844);
-  try {
-    const more = await openHandheldMore(["find-bill", "schedule", "station"]);
-    await more.resizeUntilTriggerMoves(1024, 768);
-    await more.expectPopupUnderTriggerBelowCap();
   } finally {
     await page.viewport(1280, 900);
   }
@@ -454,7 +260,9 @@ it("keeps one Floor bar and returns focus to its buttons across resizing", async
     const root = el.shadowRoot!;
     const bar = () => root.querySelector<HTMLElement>("[data-floor-bar]");
     await vi.waitFor(() => {
-      expect(bar()).not.toBeNull();
+      expect(bar()?.querySelector("[data-floor-zone-chooser]")?.textContent).toContain(
+        "Dining room",
+      );
       expect(root.querySelector(".head")).toBeNull();
     });
     expect(root.querySelectorAll('[data-test="more-menu"]')).toHaveLength(1);
@@ -708,7 +516,7 @@ it("aligns Counter choices with table zones and opens Shop once from the keyboar
     el.append(floor);
     const chooser = await vi.waitFor(() => {
       const menu = el.shadowRoot!.querySelector("[data-floor-zone-chooser]");
-      expect(menu).not.toBeNull();
+      expect(menu?.querySelector('[data-floor-zone="room"]')).not.toBeNull();
       return menu!;
     });
     const selected = vi.fn();
@@ -769,7 +577,7 @@ it("walks from the last floor zone to the kitchen action with the arrow key", as
     el.append(floor);
     const chooser = await vi.waitFor(() => {
       const menu = el.shadowRoot!.querySelector("[data-floor-zone-chooser]");
-      expect(menu).not.toBeNull();
+      expect(menu?.querySelector('[data-floor-zone="room"]')).not.toBeNull();
       return menu!;
     });
     const opened = vi.fn();

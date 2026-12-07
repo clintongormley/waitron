@@ -334,12 +334,11 @@ describe("the menu box's cover on a till", () => {
       tables: [table(1, true)],
       bills: [partyBill("wo-1", 1, "10.00")],
     });
-    const { shell, notice, floorTab } = await inTillShell(el, "drill");
+    const { shell, notice } = await inTillShell(el, "drill");
     await resized(el);
     await leaveMenuSheet(el);
     expect(el.shadowRoot!.querySelector("[data-menu-sheet]")).toBeNull();
-    // A table's screen draws its own way back, so the shell draws no header with a Floor tab.
-    expect(floorTab).toBeUndefined();
+    expect(shell.shadowRoot!.querySelector("[data-floor-zone-chooser]")).toBeNull();
     const backs: Event[] = [];
     el.addEventListener("back-to-floor", (event) => backs.push(event));
     return { el, shell, notice, backs };

@@ -1,7 +1,7 @@
 # Avisos del Punto de venta
 
-Cuando el servidor necesita atención, tu dispositivo TPV muestra un aviso bajo la barra
-superior. La pantalla del PIN también avisa de que queda poco espacio y de que los cobros
+Cuando el servidor necesita atención, tu dispositivo TPV muestra un aviso encima de la pantalla
+de servicio. La pantalla del PIN también avisa de que queda poco espacio y de que los cobros
 esperan a que se confirme la hora del servidor. Después de iniciar sesión, puedes leer los avisos
 en las páginas de fichaje y asistencia. Vuelve a la caja para usar **Abrir cajón** o
 **Comprobar la hora**.
@@ -167,8 +167,7 @@ servidor vuelve a aceptar ventas.
 
 ## Guarda un informe sobre un problema {#problem-report}
 
-Si la caja se comporta de forma inesperada, elige **Informar de un problema** en **☰**. Abre primero
-**Este dispositivo** si **☰** está en la barra inferior. En la página de inicio de sesión, de fichaje o
+Si la caja se comporta de forma inesperada, abre **Más** (☰), **Este dispositivo** e **Informar de un problema**. En la página de inicio de sesión, de fichaje o
 de asistencia, usa el botón encima de la página cuando aparezca. Abre la caja por HTTPS para ver
 el botón.
 

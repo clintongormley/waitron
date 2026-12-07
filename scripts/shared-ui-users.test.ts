@@ -14,7 +14,6 @@ const HELPERS = {
   HorizontalSwipe: "gestures",
   invoiceIdentifierFields: "invoice-identifier-fields",
   personInitials: "person-initials",
-  popupIndex: "popup-helpers",
   popupPlacement: "popup-helpers",
   ProblemReportController: "problem-report",
   reachedDragThreshold: "gestures",

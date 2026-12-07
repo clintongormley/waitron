@@ -1,6 +1,6 @@
 # Point of Sale notices
 
-When the box needs attention, your POS device shows a notice under its top bar. The PIN
+When the box needs attention, your POS device shows a notice above the service screen. The PIN
 screen also warns about low disk space and payments waiting for the box's time. After sign-in,
 you can read notices on the clock-in and attendance pages. Go back to the till to use
 **Open drawer** or **Check the time**.
@@ -153,8 +153,7 @@ sales right now**, keep it open. The till carries on as soon as a box takes sale
 
 ## Keep a report about a problem {#problem-report}
 
-If the till behaves unexpectedly, choose **Report a problem** from **☰**. Open **This device**
-first when **☰** is in the bottom bar. On the sign-in, clock or attendance page, use the button
+If the till behaves unexpectedly, open **More** (☰), then **This device** and **Report a problem**. On the sign-in, clock or attendance page, use the button
 above the page when it appears. Open the till over HTTPS to see the button.
 
 If **Send to Waitron Cloud** is available, review the Cloud attachment before sending it. It

@@ -207,7 +207,7 @@ describe("till-shell's Help switch in the kitchen corner", () => {
   ] as const)("on a %s help does not go off by itself", async (_name, props) => {
     await page.viewport(1280, 844);
     const el = await mounted(props as Partial<TillShell>);
-    expect(switchOf(el)!.parentElement!.classList.contains("session")).toBe(true);
+    expect(switchOf(el)!.closest("[data-floor-bar]")).not.toBeNull();
     fakeClock();
     await helpOn(el);
     vi.advanceTimersByTime(600_000);

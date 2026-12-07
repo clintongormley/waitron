@@ -330,14 +330,12 @@ const draft = (el: TillApp) => tableOrder(el)!.draftStore!;
 const unsentRow = (tableName: string) =>
   page.getByRole("button", { name: new RegExp(`Not sent.*${tableName}`) });
 
-/** The navigation's controls as `[Floor]`, `✎ T4`: brackets mark the selected tab. */
+/** Table shortcuts use brackets for the table on screen and ✎ for unsent dishes. */
 function bar(el: TillApp): string[] {
-  return [
-    ...shell(el).shadowRoot!.querySelectorAll<HTMLElement>('[role="tab"], [data-bar-table]'),
-  ].map((tab) => {
+  return [...shell(el).shadowRoot!.querySelectorAll<HTMLElement>("[data-bar-table]")].map((tab) => {
     const icon = tab.querySelector('wt-icon[name="floor-unsent"]') === null ? "" : "✎ ";
     const label = `${icon}${tab.textContent!.trim()}`;
-    return tab.getAttribute("aria-selected") === "true" ? `[${label}]` : label;
+    return tab.getAttribute("aria-current") === "true" ? `[${label}]` : label;
   });
 }
 

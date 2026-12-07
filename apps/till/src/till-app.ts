@@ -208,7 +208,7 @@ import { TillOwnTime } from "./screens/till-own-time.js";
 import { StationChoices } from "./screens/station-choices.js";
 import { TableAllergy } from "./screens/table-allergy.js";
 import { HeldOrderMove } from "./screens/held-order-move.js";
-import { DeviceSettings } from "./screens/till-device-settings.js";
+import { DeviceSettings, emptyZones, zoneReadNotice } from "./screens/till-device-settings.js";
 import { ManualDrawer } from "./screens/till-manual-drawer.js";
 import { CounterKitchenNote } from "./screens/counter-kitchen-note.js";
 import { PartyKitchenNote } from "./screens/till-party-kitchen-note.js";
@@ -2209,6 +2209,7 @@ export class TillApp extends LitElement {
    * blame the profile. */
   @state() private deviceZonesUnread = false;
   @state() private deviceZonesRetrying = false;
+  @state() private deviceZoneRecoveryBusy = false;
   #pendingDeviceZoneSelection: DeviceZoneSelection | null = null;
   #pendingDeviceZoneSetup?: { till: TillInfo; asked: number };
   #pendingDeviceZoneSetupRead = false;
@@ -3689,17 +3690,17 @@ export class TillApp extends LitElement {
     const opening = this.screen === "lock";
     const readStartingOffers = async (signal: AbortSignal) => {
       if (this.#choosesZones()) {
-        if (this.formFactor === "till") {
-          const selection = await api.getDeviceZones({ signal });
-          if (signal.aborted || replaced()) return;
-          this.deviceZoneSelection = selection;
+        const selection = await api.getDeviceZones({ signal }).catch((error: unknown) => {
+          if (!signal.aborted && !replaced()) this.deviceZonesUnread = true;
+          if (this.formFactor === "till") throw error;
+          return null;
+        });
+        if (signal.aborted || replaced()) return;
+        this.deviceZoneSelection = selection;
+        if (selection !== null) this.deviceZonesUnread = false;
+        if (this.formFactor === "till" && selection !== null)
           this.profileServiceZones = [...selection.zones];
-        } else {
-          const selection = await api.getDeviceZones({ signal }).catch(() => null);
-          if (signal.aborted || replaced()) return;
-          this.deviceZoneSelection = selection;
-          this.deviceZonesNotice = selection === null ? t("device_zones.read_failed") : "";
-        }
+        else this.deviceZonesNotice = selection === null ? t("device_zones.read_failed") : "";
       }
       const navigation = this.#deviceNavigation();
       if (handheld) {
@@ -3764,7 +3765,6 @@ export class TillApp extends LitElement {
     } catch (error) {
       if (replaced()) return;
       offerLoadFailed = zoneLoadError(error);
-      if (this.#choosesZones() && this.deviceZoneSelection === null) this.deviceZonesUnread = true;
       if (
         ["device_profile.no_service_zone", "service_zone.default_missing"].includes(
           (error as { code?: string })?.code ?? "",
@@ -3793,7 +3793,7 @@ export class TillApp extends LitElement {
     this.permissions = permissions;
     this.#syncDepartmentTransfers();
     this.errorKey =
-      offerLoadFailed === false
+      offerLoadFailed === false || (this.formFactor === "till" && this.deviceZonesUnread)
         ? this.#heldPlaceEditLock() === undefined
           ? undefined
           : "place.unconfirmed"
@@ -6982,6 +6982,7 @@ export class TillApp extends LitElement {
       this.orderFlow = mode;
     }
     this.deviceZonesNotice = "";
+    this.deviceZonesUnread = false;
     this.profileServiceZones = [...selection.zones];
     const tab = this.#resolveScreen(this.activeTabKey ?? null);
     this.#navigation.setActiveTab(tab, true, true);
@@ -14242,10 +14243,6 @@ export class TillApp extends LitElement {
       : undefined;
   }
 
-  #testingKitchen(): boolean {
-    return this.onboardingIntent === "demo" || this.onboardingIntent === "prepare";
-  }
-
   #affordances(): ShellAffordance[] {
     return [
       ...(["station", "expo", "schedule"] as const).filter(
@@ -14254,8 +14251,7 @@ export class TillApp extends LitElement {
           (screen !== "station" || this.profileKitchenScreen?.kind === "station") &&
           (screen !== "expo" ||
             this.profileKitchenScreen?.kind === "pass" ||
-            this.profileKitchenScreen?.kind === "pass_monitor") &&
-          (screen !== "station" || this.formFactor !== "till" || this.#testingKitchen()),
+            this.profileKitchenScreen?.kind === "pass_monitor"),
       ),
       "find-bill",
     ];
@@ -14627,6 +14623,21 @@ export class TillApp extends LitElement {
         ></till-station-screen>`;
   }
 
+  #unreadFloorWithoutTables(): boolean {
+    return (
+      this.#handheld() &&
+      this.deviceZonesUnread &&
+      this.#activeTab() === "floor" &&
+      this.#floorLoaded &&
+      !this.zones.some((zone) => zone.serviceMode === "table_tab")
+    );
+  }
+
+  #retryLiveDeviceZones = (): void => {
+    this.deviceZoneRecoveryBusy = true;
+    void this.#menuPoll.refreshContext().finally(() => (this.deviceZoneRecoveryBusy = false));
+  };
+
   #activeTabBody(openingScreen?: BuiltInScreen): TemplateResult | typeof nothing {
     const tab = this.#activeTab();
     const handheld = this.#handheld();
@@ -14649,31 +14660,14 @@ export class TillApp extends LitElement {
     const noZones =
       handheld &&
       ((this.deviceZonesRetrying && this.deviceZoneSelection === null) ||
-        this.#deviceNavigation()?.home === null);
+        this.#deviceNavigation()?.home === null ||
+        this.#unreadFloorWithoutTables());
     if (tab !== undefined && !noZones) return this.#tabBody(tab);
-    const said =
-      this.deviceZoneSelection === null && this.deviceZonesUnread
-        ? t("device_zones.read_failed")
-        : codeMessage("device_profile.no_service_zone");
-    return html`<section data-device-zones-empty role="status">
-      <p>${said}</p>
-      ${
-        handheld
-          ? nothing
-          : html`<wt-button
-              data-open-device-settings
-              variant="secondary"
-              @click=${() => (this.deviceSettingsOpen = true)}
-              >${t("device_zones.settings")}</wt-button
-            >`
-      }
-      <wt-button
-        data-retry-device-zones
-        variant="secondary"
-        @click=${() => this.#retryDeviceZones()}
-        >${t("find_page.retry")}</wt-button
-      >
-    </section>`;
+    return emptyZones(
+      this.deviceZoneSelection === null && this.deviceZonesUnread,
+      () => this.#retryDeviceZones(),
+      handheld ? undefined : () => (this.deviceSettingsOpen = true),
+    );
   }
 
   #deviceZonesRetry = 0;
@@ -15322,7 +15316,6 @@ export class TillApp extends LitElement {
           this.#showDrawerDialog("cash", event.detail.opener)}
         @open-waiter-float=${(event: CustomEvent<WaiterFloatIntent>) =>
           this.#showDrawerDialog("cash", event.detail.opener, event.detail)}
-        @open-settings=${() => (this.deviceSettingsOpen = true)}
         @open-device-zones=${() => this.#deviceSettings.openZones()}
         @open-profile=${() => void this.#deviceSettings.openProfile()}
         @logout=${() => this.#requestLeave(() => this.#onLogout(), "signout")}
@@ -15354,7 +15347,17 @@ export class TillApp extends LitElement {
         }
         ${mealEndError === undefined ? nothing : errorLine(mealEndError)}
         ${this.errorKey ? errorLine(this.errorKey) : nothing}
-        ${this.deviceZonesNotice ? html`<p role="status">${this.deviceZonesNotice}</p>` : nothing}
+        ${
+          this.deviceZonesNotice && !this.#unreadFloorWithoutTables()
+            ? zoneReadNotice(
+                this.deviceZonesNotice,
+                this.deviceZonesUnread && this.drill === undefined && this.#activeTab() === "floor"
+                  ? this.#retryLiveDeviceZones
+                  : undefined,
+                this.deviceZoneRecoveryBusy,
+              )
+            : nothing
+        }
         ${this.#pendingZoneLine()}
         ${
           this.deviceSettingsOpen
@@ -15639,6 +15642,7 @@ export class TillApp extends LitElement {
                         html`<till-shell
                           .formFactor=${shellFormFactor}
                           .activeScreen=${signingIn ? openingScreen : this.activeTabKey}
+                          .openingZones=${signingIn && this.deviceZoneSelection === null}
                           .starting=${signingIn && openingScreen === undefined}
                           @floor-controls-resized=${(event: CustomEvent<number>) => {
                             this.style.setProperty(
@@ -15650,8 +15654,6 @@ export class TillApp extends LitElement {
                           .counterZones=${counters}
                           .selectedCounterZoneId=${this.counterServiceZoneId}
                           .showCounter=${counters.length > 0}
-                          .showFloor=${openingScreen === "floor" || this.formFactor !== "till" || (navigation?.floorZoneIds.length ?? 0) > 0}
-                          .testingKitchen=${this.#testingKitchen()}
                           .counterFloorContext=${!signingIn && this.activeTabKey === "counter" ? counterFloorContext(this.deviceZoneSelection?.zones ?? [], navigation?.floorZoneIds, this.zones, this.tables, counterReadyZones(counters, this.counterWaiting)) : undefined}
                           @select-floor-zone=${(event: CustomEvent<string | null>) => {
                             const zone = event.detail;

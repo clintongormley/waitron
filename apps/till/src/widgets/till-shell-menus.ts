@@ -4,50 +4,38 @@ import {
   THEME_SELECTED_EVENT,
   reportVenueLogoFailure,
   reportVenueLogoLoaded,
-  type ThemeChoice,
   type VenueLogoState,
   type WtRowActions,
 } from "@waitron/ui";
 import { currentLocale, t } from "../i18n/t.js";
-import { type HelpKey, helpBadgeLabel, helpText } from "../i18n/help-strings.js";
+import { helpText } from "../i18n/help-strings.js";
+import type { TillShell } from "./till-shell.js";
 import { canPressBuzz } from "../press-buzz.js";
 import { pressBuzzOn, setPressBuzz } from "../press-buzz-choice.js";
 import { reportAvailable } from "../problem-report.js";
 import type { TillClockAction } from "../state/clocking.js";
-import {
-  floorHoursRows,
-  floorMoreRow,
-  floorMoreSheet,
-  floorTransferRow,
-  transferMoreBadge,
-  transferMoreLabel,
-} from "./floor-bar.js";
+import { floorHoursRows, floorMoreRow, floorMoreSheet, floorTransferRow } from "./floor-bar.js";
 import { floorOperatorLine, floorShiftActions } from "./floor-clock-controls.js";
 import { floorMoreLayers } from "./floor-menu-layers.js";
 import { menuThemeChoices } from "./theme-chooser.js";
-import { hoursApprovalMenuItem } from "./till-hours-approval-menu-item.js";
-import { tillTestingMenu } from "./till-testing-menu.js";
 import { waiterFloatMenu } from "./till-waiter-float-menu.js";
-import type { ShellAffordance, TillShell } from "./till-shell.js";
 
 export interface ShellMenus {
   shell: TillShell;
   emit(type: string, detail?: unknown): void;
-  aboutOption(inFloorMenu?: boolean): TemplateResult;
+  aboutOption(): TemplateResult;
   clockNow: number;
   logo: VenueLogoState;
 }
-
-/** The product WORDMARK: a fixed name, never translated UI copy. */
-const BRAND = "Waitron";
 
 function closeMenuOf(from: Element): void {
   from.closest<WtRowActions>("wt-row-actions")?.hide({ restoreFocus: true });
 }
 
 export function brandMark(state: VenueLogoState, legalName: string): TemplateResult {
+  const word = "Waitron";
   if (state.kind === "waiting") return html`<wt-venue-logo size="bar"></wt-venue-logo>`;
-  if (state.kind === "none") return html`<span class="brand">${BRAND}</span>`;
+  if (state.kind === "none") return html`<span class="brand">${word}</span>`;
   const { logo } = state;
   return html`<wt-venue-logo
     size="bar"
@@ -56,7 +44,7 @@ export function brandMark(state: VenueLogoState, legalName: string): TemplateRes
     alt=${legalName}
     @wt-logo-error=${() => reportVenueLogoFailure(logo)}
     @wt-logo-load=${() => reportVenueLogoLoaded(logo)}
-    ><span class="brand" slot="fallback">${BRAND}</span></wt-venue-logo
+    ><span class="brand" slot="fallback">${word}</span></wt-venue-logo
   >`;
 }
 
@@ -81,7 +69,7 @@ export function counterLogo(
 
 export function chooser(
   shell: TillShell,
-  layout: "menu" | "group" | "segmented" = "menu",
+  layout: "menu" | "segmented" = "menu",
 ): TemplateResult | typeof nothing {
   return shell.loadLocales !== undefined
     ? html`<wt-language-chooser
@@ -101,19 +89,6 @@ export function helpSwitch(): TemplateResult {
   ></wt-help-switch>`;
 }
 
-/** A menu option with its help badge beside it; `help` is undefined for an option without one. */
-function withHelp(
-  option: TemplateResult,
-  help: HelpKey | undefined,
-  label: string,
-): TemplateResult {
-  return help === undefined
-    ? option
-    : html`<wt-menu-row help=${helpText(help)} help-label=${helpBadgeLabel(label)}
-        >${option}</wt-menu-row
-      >`;
-}
-
 function transferText(shell: TillShell): string {
   return shell.transferCount === undefined
     ? ""
@@ -124,103 +99,6 @@ export function transferStatus(shell: TillShell): TemplateResult {
   return html`<span class="visually-hidden" role="status" data-test="department-transfers-status"
     >${transferText(shell)}</span
   >`;
-}
-
-function transferButton(
-  { shell, emit }: ShellMenus,
-  menu: "handheld" | "till",
-): TemplateResult | typeof nothing {
-  if (!shell.transferAvailable) return nothing;
-  const open = () => emit("open-transfers");
-  const label = t("department_transfer.short");
-  return withHelp(
-    html`<wt-button icon="menu-open" data-open-transfers @click=${open}
-      >${label}${
-        menu === "till"
-          ? html`<span class="transfer-menu-value">
-              ${shell.transferCount ?? nothing}
-              <wt-icon name="chevron-right" aria-hidden="true"></wt-icon>
-            </span>`
-          : nothing
-      }</wt-button
-    >`,
-    "help.more.transfers",
-    label,
-  );
-}
-
-/** A handheld's More entries for the screens and settings. */
-function menuItems(
-  context: ShellMenus,
-  inFloorMenu = false,
-): Record<
-  | "find-bill"
-  | "expo"
-  | "station"
-  | "schedule"
-  | "profile"
-  | "zones"
-  | "equipment"
-  | "transfer-count"
-  | "transfer-button",
-  TemplateResult | typeof nothing
-> {
-  const { shell, emit } = context;
-  const button = (
-    cls: string | typeof nothing,
-    type: string,
-    label: string,
-    help?: HelpKey,
-  ): TemplateResult =>
-    inFloorMenu
-      ? floorMoreRow(label, () => emit(type), {
-          className: cls === nothing ? undefined : cls,
-          help,
-          value: type === "open-profile" ? shell.floorProfileName : undefined,
-        })
-      : withHelp(
-          html`<wt-button
-            icon=${cls === "zones" || cls === "equipment" ? "menu-settings" : "menu-open"}
-            class=${cls}
-            @click=${() => emit(type)}
-            >${label}</wt-button
-          >`,
-          help,
-          label,
-        );
-  const affordance = (item: ShellAffordance, type: string, label: string, help?: HelpKey) =>
-    shell.affordances.includes(item) ? button(item, type, label, help) : nothing;
-  return {
-    "find-bill": affordance("find-bill", "find-bill", t("find_bill.open")),
-    expo: affordance("expo", "show-expo", t("expo.open"), "help.more.pass"),
-    station: affordance("station", "show-station", t("station.open")),
-    schedule: affordance("schedule", "show-schedule", t("schedule.open")),
-    profile: shell.canSwitchProfile
-      ? button("profile", "open-profile", t("profile.open"), "help.more.profile")
-      : nothing,
-    zones: button("zones", "open-device-zones", t("device_zones.title"), "help.more.zones"),
-    equipment: button("equipment", "open-equipment", t("equipment.open"), "help.more.equipment"),
-    "transfer-count":
-      shell.transferCount !== undefined
-        ? html`<span data-test="department-transfers">${transferText(shell)}</span>`
-        : nothing,
-    "transfer-button": inFloorMenu ? nothing : transferButton(context, "handheld"),
-  };
-}
-
-/** The name and its menu on the bar. A handheld's Theme and Log out are in More instead, so
- * without the clock its menu would be empty and the name is drawn alone. */
-export function operatorMenu(context: ShellMenus): TemplateResult {
-  const { shell } = context;
-  if (shell.formFactor !== "till" && !shell.clockAvailable) return operatorName(shell);
-  return html`<wt-row-actions
-    class="operator-menu"
-    align="end"
-    label=${`${shell.operatorName}${shell.clockAvailable ? `: ${clockLabel(shell)}` : ""}`}
-  >
-    <span slot="trigger">${operatorName(shell)}</span>
-    ${operatorActions(context, shell.formFactor === "till")}
-  </wt-row-actions>`;
 }
 
 function clockLabel(shell: TillShell): string {
@@ -245,85 +123,28 @@ export function operatorName(shell: TillShell): TemplateResult {
   >`;
 }
 
-function operatorActions(context: ShellMenus, theme: boolean, inFloorMenu = false): TemplateResult {
-  const { shell, emit } = context;
+function operatorActions({ shell, clockNow, emit }: ShellMenus): TemplateResult {
   const state = shell.clockState;
-  const disabled = shell.clockBusy || state === null;
-  const action = (kind: TillClockAction, label: string) => {
-    const click = () => emit("clock-action", { action: kind });
-    return inFloorMenu
-      ? floorMoreRow(label, click, { clock: kind, disabled })
-      : html`<wt-button
-          icon=${inFloorMenu ? nothing : { in: "menu-clock-in", out: "menu-logout", "break-start": "menu-start-break", "break-end": "menu-end-break" }[kind]}
-          data-clock-action=${kind}
-          variant=${disabled || inFloorMenu ? "secondary" : "primary"}
-          .disabled=${disabled}
-          @click=${click}
-          >${label}</wt-button
-        >`;
-  };
-  const clockOut =
-    shell.clockAvailable && state !== null && state.state !== "out"
-      ? action("out", t("clock.out"))
-      : nothing;
-  return html`${inFloorMenu ? floorOperatorLine(shell.operatorName, shell.clockAvailable ? state : undefined, context.clockNow) : nothing}
+  const clockAction = (action: TillClockAction) => emit("clock-action", { action });
+  return html`${floorOperatorLine(shell.operatorName, shell.clockAvailable ? state : undefined, clockNow)}
   ${
     shell.clockAvailable
-      ? html`
-          ${shell.clockError ? html`<span class="clock-message" role="status">${shell.clockError}</span>` : nothing}
-          ${
-            state === null
-              ? inFloorMenu
-                ? floorMoreRow(t("clock.retry"), () => emit("retry-clock-read"), {
-                    clock: "retry",
-                    disabled: shell.clockBusy,
-                  })
-                : html`<wt-button
-                    icon="menu-retry"
-                    data-clock-retry
-                    .disabled=${shell.clockBusy}
-                    @click=${() => emit("retry-clock-read")}
-                    >${t("clock.retry")}</wt-button
-                  >`
-              : state.state === "out"
-                ? action("in", t("clock.in"))
-                : inFloorMenu
-                  ? floorShiftActions(state.state, disabled, (kind) =>
-                      emit("clock-action", { action: kind }),
-                    )
-                  : html` ${state.state === "working" ? action("break-start", t("clock.break_start")) : action("break-end", t("clock.break_end"))}
-                    ${clockOut}`
-          }
-          ${inFloorMenu ? nothing : operatorHours(context)}
-        `
+      ? html`${shell.clockError ? html`<span class="clock-message" role="status">${shell.clockError}</span>` : nothing}
+        ${
+          state === null
+            ? floorMoreRow(t("clock.retry"), () => emit("retry-clock-read"), {
+                clock: "retry",
+                disabled: shell.clockBusy,
+              })
+            : state.state === "out"
+              ? floorMoreRow(t("clock.in"), () => clockAction("in"), {
+                  clock: "in",
+                  disabled: shell.clockBusy,
+                })
+              : floorShiftActions(state.state, shell.clockBusy, clockAction)
+        }`
       : nothing
-  }${theme ? themeChoices(context) : nothing}`;
-}
-
-function operatorHours(
-  { shell, emit }: ShellMenus,
-  inFloorMenu = false,
-): TemplateResult | typeof nothing {
-  if (!shell.clockAvailable) return nothing;
-  if (inFloorMenu) return floorHoursRows(shell.hoursBusy, () => emit("my-hours"));
-  return html`
-    <wt-button
-      icon="menu-hours"
-      data-my-hours
-      .disabled=${shell.hoursBusy}
-      @click=${() => emit("my-hours")}
-      >${t("hours.mine")}</wt-button
-    >
-  `;
-}
-
-/** The Floor More sheet stays open on a Theme pick and ignores the checked one; others close. */
-function themeChoices({ shell, emit }: ShellMenus, inFloorMenu = false): TemplateResult {
-  const onPick = (choice: ThemeChoice, from: Element) => {
-    emit(THEME_SELECTED_EVENT, { choice });
-    if (!inFloorMenu) closeMenuOf(from);
-  };
-  return html`${menuThemeChoices(onPick, inFloorMenu)}${pressBuzzSwitch(shell)}`;
+  }`;
 }
 
 function pressBuzzSwitch(shell: TillShell): TemplateResult | typeof nothing {
@@ -341,75 +162,40 @@ function pressBuzzSwitch(shell: TillShell): TemplateResult | typeof nothing {
   ></wt-switch>`;
 }
 
-/** A handheld's More, in the design's order: the name's group, the screens, Settings, About Waitron, Log out,
- * then Powered by while a venue logo is in use. */
-export function menu(context: ShellMenus, nameInMore: boolean): TemplateResult {
-  const { shell, emit, aboutOption } = context;
-  const items = menuItems(context);
-  const screens = [
-    items.expo,
-    items.station,
-    items["find-bill"],
-    items.schedule,
-    hoursApprovalMenuItem(shell.hoursApprovalCount, () => emit("hours-approval")),
-    items.profile,
-    drawerItem(context, "close"),
-    drawerItem(context, "cash"),
-    items["transfer-count"],
-    items["transfer-button"],
-  ];
-  return html`<wt-row-actions
-    icon="hamburger"
-    align="end"
-    data-test="more-menu"
-    .iconSize=${"lg"}
-    label=${transferMoreLabel(shell.transferCount)}
-  >
-    ${transferMoreBadge(shell.transferCount)}
-    ${
-      nameInMore
-        ? html`${operatorName(shell)}${operatorActions(context, false)}
-            <hr class="menu-rule" />`
-        : nothing
-    }
-    ${waiterFloatMenu(shell.waiterFloat)}
-    ${
-      screens.some((screen) => screen !== nothing)
-        ? html`${screens}
-            <hr class="menu-rule" />`
-        : nothing
-    }
-    <div class="settings-group" role="group" aria-labelledby="settings-heading">
-      <span id="settings-heading" class="settings-heading">${t("device_zones.settings")}</span>
-      ${items.zones}${items.equipment}${chooser(shell, "group")}${themeChoices(context)}
-    </div>
-    <hr class="menu-rule" />
-    ${reportOption(context)}${aboutOption()}
-    <wt-button icon="menu-logout" class="logout" @click=${() => emit("logout")}
-      >${t("shell.logout")}</wt-button
-    >
-    ${poweredBy(context.logo)}
-  </wt-row-actions>`;
-}
-
 export function floorMenu(context: ShellMenus, helpInBar = false): TemplateResult {
   const { shell, emit, aboutOption } = context;
-  const items = menuItems(context, true);
+  const findBill = shell.affordances.includes("find-bill")
+    ? floorMoreRow(t("find_bill.open"), () => emit("find-bill"), { className: "find-bill" })
+    : nothing;
+  const schedule = shell.affordances.includes("schedule")
+    ? floorMoreRow(t("schedule.open"), () => emit("show-schedule"), { className: "schedule" })
+    : nothing;
+  const profile = shell.canSwitchProfile
+    ? floorMoreRow(t("profile.open"), () => emit("open-profile"), {
+        className: "profile",
+        help: "help.more.profile",
+        value: shell.floorProfileName,
+      })
+    : nothing;
+  const equipment = floorMoreRow(t("equipment.open"), () => emit("open-equipment"), {
+    className: "equipment",
+    help: "help.more.equipment",
+  });
+  const theme = menuThemeChoices((choice) => emit(THEME_SELECTED_EVENT, { choice }));
   return floorMoreSheet(
     shell.transferCount,
     shell.clockAvailable && shell.clockState?.state === "on_break",
     floorMoreLayers({
-      operator: html`${operatorActions(context, false, true)}${waiterFloatMenu(shell.waiterFloat)}`,
-      bills: [
-        items["find-bill"],
-        drawerItem(context, "cash", true),
-        drawerItem(context, "close", true),
-      ],
+      operator: html`${operatorActions(context)}${waiterFloatMenu(shell.waiterFloat)}`,
+      bills: [findBill, drawerItem(context, "cash"), drawerItem(context, "close")],
       transfer: (hasOtherActions) =>
         floorTransferRow(shell, () => emit("open-transfers"), hasOtherActions),
-      time: [operatorHours(context, true), items.schedule],
-      settings: html`${chooser(shell, "segmented")}${themeChoices(context, true)}${items.equipment}${items.profile}`,
-      information: html`${reportOption(context, true)}${aboutOption(true)}`,
+      time: [
+        shell.clockAvailable ? floorHoursRows(shell.hoursBusy, () => emit("my-hours")) : nothing,
+        schedule,
+      ],
+      settings: html`${chooser(shell, "segmented")}${theme}${pressBuzzSwitch(shell)}${equipment}${profile}`,
+      information: html`${reportOption(context)}${aboutOption()}`,
       help: helpInBar ? nothing : helpSwitch(),
       logout: floorMoreRow(t("shell.logout"), () => emit("logout"), {
         className: "logout",
@@ -422,18 +208,14 @@ export function floorMenu(context: ShellMenus, helpInBar = false): TemplateResul
   );
 }
 
-function reportOption({ emit }: ShellMenus, inFloorMenu = false): TemplateResult | typeof nothing {
+function reportOption({ emit }: ShellMenus): TemplateResult | typeof nothing {
   if (!reportAvailable()) return nothing;
   const open = (event: Event) =>
     emit("open-problem-report", {
       opener: (event.currentTarget as HTMLElement).closest<WtRowActions>("wt-row-actions")!,
     });
   const label = t("problem_report.title");
-  return inFloorMenu
-    ? floorMoreRow(label, open, { className: "report-problem", report: true })
-    : html`<wt-button icon="menu-report" data-report-problem class="report-problem" @click=${open}
-        >${label}</wt-button
-      >`;
+  return floorMoreRow(label, open, { className: "report-problem", report: true });
 }
 
 function poweredBy(state: VenueLogoState): TemplateResult | typeof nothing {
@@ -443,63 +225,12 @@ function poweredBy(state: VenueLogoState): TemplateResult | typeof nothing {
     : nothing;
 }
 
-function drawerItem({ shell, emit }: ShellMenus, action: "close" | "cash", inFloorMenu = false) {
+function drawerItem({ shell, emit }: ShellMenus, action: "close" | "cash") {
   if (!shell.canCloseDrawer) return nothing;
   const open = (event: Event) =>
     emit(`open-drawer-${action}`, {
       opener: (event.currentTarget as HTMLElement).closest("wt-row-actions"),
     });
-  const label = t(
-    action === "cash"
-      ? "drawer_entry.title"
-      : inFloorMenu
-        ? "floor.close_drawer"
-        : "drawer_close.title",
-  );
-  return inFloorMenu
-    ? floorMoreRow(label, open, { className: `drawer-${action}` })
-    : html`<wt-button
-        icon=${action === "close" ? "menu-drawer" : "menu-cash"}
-        class=${`drawer-${action}`}
-        @click=${open}
-        >${label}</wt-button
-      >`;
-}
-
-export function tillMenu(context: ShellMenus): TemplateResult {
-  const { shell, emit, aboutOption } = context;
-  const action = (cls: string, event: string, label: string, help?: HelpKey) =>
-    withHelp(
-      html`<wt-button
-        icon=${cls === "logout" ? "menu-logout" : cls === "settings" ? "menu-settings" : "menu-open"}
-        class=${cls}
-        @click=${() => emit(event)}
-        >${label}</wt-button
-      >`,
-      help,
-      label,
-    );
-  return html`<wt-row-actions
-    icon="hamburger"
-    align="end"
-    data-test="more-menu"
-    data-till-menu
-    .iconSize=${"lg"}
-    label=${transferMoreLabel(shell.transferCount)}
-  >
-    ${transferMoreBadge(shell.transferCount)}${waiterFloatMenu(shell.waiterFloat)}${shell.affordances.includes("find-bill") ? action("find-bill", "find-bill", t("find_bill.open")) : nothing}
-    ${transferButton(context, "till")}
-    ${shell.affordances.includes("schedule") ? action("schedule", "show-schedule", t("schedule.open")) : nothing}
-    ${hoursApprovalMenuItem(shell.hoursApprovalCount, () => emit("hours-approval"))}
-    ${shell.canSwitchProfile ? action("profile", "open-profile", t("profile.open"), "help.more.profile") : nothing}
-    ${drawerItem(context, "close")} ${drawerItem(context, "cash")} ${chooser(shell, "group")}
-    ${action("settings", "open-settings", t("device_zones.settings"), "help.more.settings")}
-    ${reportOption(context)}${aboutOption()} ${action("logout", "logout", t("shell.logout"))}
-    ${
-      shell.testingKitchen && shell.affordances.includes("station")
-        ? tillTestingMenu(() => emit("show-station"))
-        : nothing
-    }
-    ${poweredBy(context.logo)}
-  </wt-row-actions>`;
+  const label = t(action === "cash" ? "drawer_entry.title" : "floor.close_drawer");
+  return floorMoreRow(label, open, { className: `drawer-${action}` });
 }

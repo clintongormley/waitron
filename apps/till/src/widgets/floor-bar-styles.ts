@@ -180,7 +180,7 @@ export const floorBarStyles = css`
     .floor-bar {
       padding-left: max(var(--wt-space-4), env(safe-area-inset-left));
     }
-    [data-wide-floor-controls] .floor-bar wt-help-switch {
+    .floor-bar > wt-help-switch {
       --wt-tap-min: var(--floor-control-size);
       align-self: center;
       border-radius: var(--wt-radius-md);
@@ -191,10 +191,6 @@ export const floorBarStyles = css`
     .floor-bar [data-floor-zone-chooser] {
       inline-size: calc(7 * var(--wt-tap-min) + var(--wt-space-6));
       max-inline-size: 100%;
-    }
-
-    [data-counter-controls] .floor-bar [data-floor-zone-chooser] {
-      inline-size: calc(6 * var(--wt-tap-min) - var(--wt-space-1));
     }
 
     :is([data-counter-controls], [data-wide-floor-controls]) .floor-bar .operator {

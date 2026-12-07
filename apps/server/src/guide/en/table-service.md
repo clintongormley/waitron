@@ -55,7 +55,7 @@ To finish a €0.00 Counter set menu, choose **Pay**, then **Confirm payment**.
 
 Add an item before paying or sending an order.
 
-If **Send** disappears after a change to your service area’s payment settings,
+If **Send** disappears after a change to your zone’s payment settings,
 choose **Pay** to continue.
 
 If cash is refused while you pay an edited parked order, your edits stay in the basket.
@@ -1333,8 +1333,8 @@ When a table shows **Needs moving**, move it and choose **Mark moved**.
 
 ## Choose this device's equipment {#equipment}
 
-When **More** is in the bottom bar, choose **This device**, then **Equipment**. In the top bar,
-open **More** and choose **Equipment** from the settings. In each available list, choose the equipment you want this device to use,
+Open **More**, then **This device** and **Equipment**. In each available list, choose the equipment
+you want this device to use,
 or **Inherit** to follow its profile's choice.
 
 If the profile's card reader says **Free to choose**, select **Inherit** on the device
@@ -1347,8 +1347,8 @@ If you use the list to choose equipment another device carries, confirm **Take i
 
 ## Switch this device's profile {#device-profile}
 
-When this device is approved for another profile you are allowed to use, **More** (☰) offers
-**Profile**. Open **This device** first when **More** is in the bottom bar. Choose another
+When this device is approved for another profile you are allowed to use, open **More** (☰), then
+**This device** and **Profile**. Choose another
 **Device profile** and tap **Switch**.
 
 Before switching, park or clear the order in progress. If a card payment is still in progress,
@@ -1362,8 +1362,7 @@ To choose which zones this device shows, see
 
 A device shows every zone its profile allows. If you only work the terrace, the other zones get in
 the way, so you can choose which zones this device shows and which one it opens on.
-On **Floor** or **Counter**, tap the current zone at the bottom, then **Choose zones for this device**. If **More** (☰) offers **Settings**, you can also choose
-**Zones on this device** there. Tick **Show** for each
+On **Floor** or **Counter**, tap the current zone at the bottom, then **Choose zones for this device**. Tick **Show** for each
 zone you want, choose the one that **Opens first**, and tap **Save**. Your choice takes priority
 over the profile's starting zone. With neither set, you open on **Floor** if there are table zones,
 or on the first **Counter** if there are only counter zones.

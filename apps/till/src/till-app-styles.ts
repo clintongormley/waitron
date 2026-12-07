@@ -11,6 +11,21 @@ export const tillAppStyles = css`
 
   ${tillAppLayoutStyles}
 
+  [data-device-zones-empty] {
+    padding-inline: max(0px, calc(var(--wt-space-4) - var(--wt-page-padding, 0px)));
+  }
+
+  .zone-recovery-actions {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: var(--wt-space-2);
+  }
+
+  .zone-recovery-actions wt-button::part(button) {
+    min-block-size: calc(var(--wt-tap-min) + var(--wt-space-1));
+  }
+
   .error {
     margin: 0 0 var(--wt-space-3);
     padding: var(--wt-space-3);

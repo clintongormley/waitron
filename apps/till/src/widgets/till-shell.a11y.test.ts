@@ -7,12 +7,15 @@ import {
   COUNTER_LOGO as LOGO,
   expectNoA11yViolations,
   mountWidget,
+  mountHandheldFloor,
+  openTillMore,
   QUIET_COUNTER as QUIET,
 } from "./test-helpers.js";
 import { startVenueTheme, VENUE_THEME_STORAGE_KEY } from "@waitron/ui";
 import { FIXTURE_ANSWER } from "@waitron/ui/test/venue-theme-fixture.js";
 import { nextLogoLoad, png } from "@waitron/ui/test/venue-logo-fixture.js";
 import "./till-shell.js";
+import "../screens/till-floor-screen.js";
 import type { ShellAffordance, TillShell } from "./till-shell.js";
 
 const affordances: ShellAffordance[] = ["station", "expo", "schedule"];
@@ -25,6 +28,7 @@ const loadLocales = async () => [
 afterEach(cleanupWidgets);
 
 const full: Partial<TillShell> = {
+  ...QUIET,
   formFactor: "till",
   activeScreen: "counter",
   operatorName: "Ana",
@@ -46,51 +50,45 @@ async function atViewport(width: number, height: number, run: () => Promise<void
 }
 
 describe.each(["light", "dark"] as const)("till-shell a11y (%s theme)", (theme) => {
-  it.each(["en-GB", "es-ES"])(
-    "the name menu in %s, closed and open in each clock state",
-    async (locale) => {
-      const original = currentLocale();
-      setLocale(locale);
-      try {
-        await atViewport(1280, 844, async () => {
-          for (const state of ["working", "on_break", "out", null] as const) {
-            cleanupWidgets();
-            const { el, host } = await mountWidget<TillShell>(
-              "till-shell",
-              {
-                formFactor: "till",
-                operatorName: "Ana",
-                clockAvailable: true,
-                clockState:
-                  state === null
-                    ? null
-                    : {
-                        personId: "ana",
-                        businessDay: "2026-10-14",
-                        state,
-                        lastEntryId: "entry",
-                        firstClockIn: false,
-                        shiftStart: null,
-                        breakStart: null,
-                      },
-              },
-              theme,
-            );
-            const menu = el.shadowRoot!.querySelector("wt-row-actions.operator-menu")!;
-            expect(menu).not.toBeNull();
-            await (menu as unknown as { updateComplete: Promise<unknown> }).updateComplete;
-            await expectNoA11yViolations(host);
-            await userEvent.click(menu.shadowRoot!.querySelector("button")!);
-            await expectNoA11yViolations(host);
-            await userEvent.keyboard("{Escape}");
-          }
-        });
-      } finally {
-        setLocale(original);
-      }
-    },
-  );
-  it("the tab bar + header chrome has no violations", async () => {
+  it.each(["en-GB", "es-ES"])("More in %s, closed and open in each clock state", async (locale) => {
+    const original = currentLocale();
+    setLocale(locale);
+    try {
+      await atViewport(1280, 844, async () => {
+        for (const state of ["working", "on_break", "out", null] as const) {
+          cleanupWidgets();
+          const { el, host } = await mountWidget<TillShell>(
+            "till-shell",
+            {
+              formFactor: "till",
+              operatorName: "Ana",
+              clockAvailable: true,
+              clockState:
+                state === null
+                  ? null
+                  : {
+                      personId: "ana",
+                      businessDay: "2026-10-14",
+                      state,
+                      lastEntryId: "entry",
+                      firstClockIn: false,
+                      shiftStart: null,
+                      breakStart: null,
+                    },
+            },
+            theme,
+          );
+          await expectNoA11yViolations(host);
+          await openTillMore(el);
+          await expectNoA11yViolations(host);
+          await userEvent.keyboard("{Escape}");
+        }
+      });
+    } finally {
+      setLocale(original);
+    }
+  });
+  it("the startup bar has no violations", async () => {
     const { host } = await mountWidget<TillShell>(
       "till-shell",
       { formFactor: "till", activeScreen: "counter", operatorName: "Ana", affordances },
@@ -98,52 +96,6 @@ describe.each(["light", "dark"] as const)("till-shell a11y (%s theme)", (theme) 
     );
     await expectNoA11yViolations(host);
   });
-
-  it.each([
-    [390, "en-GB"],
-    [1280, "en-GB"],
-    [390, "es-ES"],
-    [1280, "es-ES"],
-  ] as const)(
-    "A738 till bar and its Testing section at %i in %s have no violations",
-    async (width, locale) => {
-      const original = currentLocale();
-      setLocale(locale);
-      try {
-        await atViewport(width, 844, async () => {
-          const { el, host } = await mountWidget<TillShell>(
-            "till-shell",
-            {
-              ...full,
-              testingKitchen: true,
-            },
-            theme,
-          );
-          await expectNoA11yViolations(host);
-          const menu =
-            el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-row-actions"]>(
-              '[data-test="more-menu"]',
-            )!;
-          await menu.updateComplete;
-          await userEvent.click(menu.shadowRoot!.querySelector("button")!);
-          await expectNoA11yViolations(host);
-          const testing = menu.querySelector<HTMLElementTagNameMap["wt-disclosure"]>(
-            "wt-disclosure[data-testing]",
-          )!;
-          await testing.updateComplete;
-          await userEvent.click(testing.shadowRoot!.querySelector("button")!);
-          await testing.whenSettled();
-          expect(testing.open).toBe(true);
-          await expectNoA11yViolations(host);
-          await userEvent.keyboard("{Escape}");
-          await el.updateComplete;
-          await expectNoA11yViolations(host);
-        });
-      } finally {
-        setLocale(original);
-      }
-    },
-  );
 
   it("kiosk mode (header-less body) has no violations", async () => {
     const { host } = await mountWidget<TillShell>(
@@ -161,45 +113,17 @@ describe.each(["light", "dark"] as const)("till-shell a11y (%s theme)", (theme) 
   });
 
   it("the bar, and More with its language chooser, closed and open, has no violations", async () => {
-    const { el, host } = await mountWidget<TillShell>(
-      "till-shell",
-      {
-        formFactor: "phone-portrait",
-        activeScreen: "floor",
-        operatorName: "Ana",
-        affordances,
-        loadLocales,
-      },
+    const { el, host } = await mountHandheldFloor(
+      { operatorName: "Ana", affordances, loadLocales },
       theme,
     );
     await expectNoA11yViolations(host);
-    const menu = el.shadowRoot!.querySelector('wt-row-actions[data-test="more-menu"]')!;
-    menu.shadowRoot!.querySelector<HTMLElement>("button")!.click();
-    await vi.waitFor(() =>
-      expect(menu.shadowRoot!.querySelector("[popover]")!.matches(":popover-open")).toBe(true),
-    );
-    const chooser = menu.querySelector(":scope > .settings-group > wt-language-chooser")!;
+    const menu = await openTillMore(el, "phone");
+    const chooser = menu.querySelector("wt-language-chooser")!;
     await vi.waitFor(() => {
       expect(chooser.shadowRoot!.querySelector("wt-segmented-control")).not.toBeNull();
     });
     await expectNoA11yViolations(host);
-  });
-
-  it("a handheld's open More, with its Settings group, has no violations", async () => {
-    await atViewport(390, 844, async () => {
-      const { el, host } = await mountWidget<TillShell>(
-        "till-shell",
-        { ...full, formFactor: "phone-portrait", activeScreen: "floor" },
-        theme,
-      );
-      const menu = el.shadowRoot!.querySelector('wt-row-actions[data-test="more-menu"]')!;
-      expect(menu.querySelector(".zones")!.closest('[role="group"]')?.parentElement).toBe(menu);
-      menu.shadowRoot!.querySelector<HTMLElement>("button")!.click();
-      await vi.waitFor(() =>
-        expect(menu.shadowRoot!.querySelector("[popover]")!.matches(":popover-open")).toBe(true),
-      );
-      await expectNoA11yViolations(host);
-    });
   });
 
   it.each(["en-GB", "es-ES"] as const)(
@@ -233,22 +157,17 @@ describe.each(["light", "dark"] as const)("till-shell a11y (%s theme)", (theme) 
     },
   );
 
-  it("the full bar with Find a bill and Settings in More, closed and open, has no violations", async () => {
+  it("the full bar with Find a bill, Transfers and This device has no violations", async () => {
     await atViewport(2560, 844, async () => {
       const { el, host } = await mountWidget<TillShell>("till-shell", full, theme);
-      const menu = el.shadowRoot!.querySelector('wt-row-actions[data-test="more-menu"]')!;
-      await vi.waitFor(() =>
-        expect(menu.querySelectorAll(':scope > :not([slot="badge"])')).toHaveLength(9),
-      );
-      expect(menu.querySelector("wt-button.find-bill")).not.toBeNull();
-      expect(menu.querySelector("[data-open-transfers]")).not.toBeNull();
-      expect(menu.querySelector("wt-button.settings")).not.toBeNull();
-      expect(el.shadowRoot!.querySelector("wt-row-actions.operator-menu")).not.toBeNull();
       await expectNoA11yViolations(host);
-      await userEvent.click(menu.shadowRoot!.querySelector<HTMLElement>("button")!);
-      await vi.waitFor(() =>
-        expect(menu.shadowRoot!.querySelector("[popover]")!.matches(":popover-open")).toBe(true),
-      );
+      const more = await openTillMore(el, "bills");
+      expect(more.querySelector(".find-bill")).not.toBeNull();
+      expect(more.querySelector("[data-open-transfers]")).not.toBeNull();
+      await expectNoA11yViolations(host);
+      await userEvent.keyboard("{Escape}");
+      await openTillMore(el, "phone");
+      expect(more.querySelector(".equipment")).not.toBeNull();
       await expectNoA11yViolations(host);
     });
   });
@@ -270,7 +189,7 @@ describe.each(["light", "dark"] as const)("till-shell a11y (%s theme)", (theme) 
           const menu = el.shadowRoot!.querySelector('wt-row-actions[data-test="more-menu"]')!;
           expect(menu).not.toBeNull();
           expect(
-            el.shadowRoot!.querySelector("header .session > [data-test=more-menu] .logout"),
+            el.shadowRoot!.querySelector("[data-floor-bar] [data-test=more-menu] .logout"),
           ).not.toBeNull();
           await expectNoA11yViolations(host);
           menu.shadowRoot!.querySelector<HTMLElement>("button")!.click();
@@ -286,32 +205,6 @@ describe.each(["light", "dark"] as const)("till-shell a11y (%s theme)", (theme) 
       }
     },
   );
-
-  it("the handheld bar with a venue logo has no violations", async () => {
-    localStorage.setItem(
-      VENUE_THEME_STORAGE_KEY,
-      JSON.stringify({ ...FIXTURE_ANSWER, logo: { light: png(120, 40), dark: null } }),
-    );
-    startVenueTheme(document.documentElement, { fetchImpl: () => new Promise(() => {}) });
-    try {
-      await atViewport(1280, 844, async () => {
-        const loads = nextLogoLoad();
-        const { el, host } = await mountWidget<TillShell>(
-          "till-shell",
-          { formFactor: "phone-portrait", operatorName: "Ana", legalName: "Bar Pepe SL" },
-          theme,
-        );
-        const { logo } = await loads;
-        expect(logo.parentElement).toBe(el.shadowRoot!.querySelector(".head"));
-        await expectNoA11yViolations(host);
-      });
-    } finally {
-      localStorage.removeItem(VENUE_THEME_STORAGE_KEY);
-      startVenueTheme(document.documentElement, {
-        fetchImpl: () => Promise.reject(new TypeError("Failed to fetch")),
-      });
-    }
-  });
 
   it("a handheld's open More with a venue logo, Powered by at its foot, has no violations", async () => {
     localStorage.setItem(
@@ -407,11 +300,8 @@ describe.each(["light", "dark"] as const)("till-shell a11y (%s theme)", (theme) 
   });
 
   it("the bar with a selected table button and an unsent one has no violations", async () => {
-    const { el, host } = await mountWidget<TillShell>(
-      "till-shell",
+    const { el, host } = await mountHandheldFloor(
       {
-        formFactor: "phone-portrait",
-        activeScreen: "order",
         operatorName: "Ana",
         barTables: [
           { tableId: "t4", name: "T4", unsent: true, current: false, held: false },

@@ -3,7 +3,7 @@ import { page, userEvent } from "vitest/browser";
 import type { LitElement } from "lit";
 import { currentHelpMode, setHelpMode, type WtModal } from "@waitron/ui";
 import type { LegalAbout } from "@waitron/shared";
-import { cleanupWidgets, mountWidget } from "./test-helpers.js";
+import { cleanupWidgets, mountWidget, openTillMore } from "./test-helpers.js";
 import "./till-shell.js";
 import type { TillShell } from "./till-shell.js";
 import type { TillGuideSheet } from "./guide-sheet.js";
@@ -83,29 +83,16 @@ async function mountShell(props: Partial<TillShell>, width: number): Promise<Til
   return el;
 }
 
-const moreOf = (el: TillShell) =>
-  el.shadowRoot!.querySelector<Lit>('header [data-test="more-menu"]')!;
+const moreOf = (el: TillShell) => el.shadowRoot!.querySelector<Lit>('[data-test="more-menu"]')!;
 const triggerOf = (menu: Lit) => menu.shadowRoot!.querySelector("button")!;
-const popupOf = (menu: Lit) => menu.shadowRoot!.querySelector<HTMLElement>("[popover]")!;
 const inner = (button: Lit) => button.shadowRoot!.querySelector("button")!;
 const sheetOf = (el: TillShell) =>
   el.shadowRoot!.querySelector<TillGuideSheet>("till-guide-sheet")!;
 const modalOf = (sheet: TillGuideSheet) => sheet.shadowRoot!.querySelector<WtModal>("wt-modal")!;
 
-/** The classes of More's buttons, in the order it draws them. */
-const buttonsOf = (menu: Lit) =>
-  [...menu.querySelectorAll<Lit>("wt-button")].map((button) => button.className);
-
-async function openMenu(menu: Lit): Promise<void> {
-  await menu.updateComplete;
-  await userEvent.click(triggerOf(menu));
-  await vi.waitFor(() => expect(popupOf(menu).matches(":popover-open")).toBe(true));
-}
-
 async function openAboutFromMore(el: TillShell): Promise<TillGuideSheet> {
-  const more = moreOf(el);
-  await openMenu(more);
-  await userEvent.click(inner(more.querySelector<Lit>("wt-button.about")!));
+  const more = await openTillMore(el, "phone");
+  await userEvent.click(inner(more.querySelector<Lit>("wt-menu-row.about")!));
   await el.updateComplete;
   const sheet = sheetOf(el);
   await sheet.updateComplete;
@@ -126,25 +113,16 @@ async function closeSheet(el: TillShell, sheet: TillGuideSheet): Promise<void> {
 const heading = (sheet: TillGuideSheet) => sheet.shadowRoot!.querySelector("h2")!.textContent;
 
 describe("About Waitron in the till's More", () => {
-  it("a counter till's More offers About Waitron just above Log out", async () => {
-    const el = await mountShell(till, 1280);
-    const more = moreOf(el);
-    expect(buttonsOf(more).slice(-2)).toEqual(["about", "logout"]);
-    expect(more.querySelector("wt-button.about")!.textContent!.trim()).toBe(t("about.title"));
-  });
-
   it.each([
-    ["phone-portrait", 320],
-    ["till", 1024],
-  ] as const)(
-    "a handheld's More offers it just above Log out, at phone and tablet width (%s, %ipx)",
-    async (formFactor, width) => {
-      const el = await mountShell(handheld(formFactor), width);
-      const more = moreOf(el);
-      expect(buttonsOf(more).slice(-2)).toEqual(["about", "logout"]);
-      expect(more.querySelector("wt-button.about")!.textContent!.trim()).toBe(t("about.title"));
-    },
-  );
+    [till, 1280],
+    [handheld("phone-portrait"), 320],
+  ] as const)("offers About Waitron under This device at %j %ipx", async (props, width) => {
+    const el = await mountShell(props, width);
+    const more = await openTillMore(el, "phone");
+    expect(
+      more.querySelector<HTMLElementTagNameMap["wt-menu-row"]>("wt-menu-row.about")?.label,
+    ).toBe(t("about.title"));
+  });
 
   it.each([
     ["a counter till", till, 1280],

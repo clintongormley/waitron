@@ -68,9 +68,7 @@ export function expectCoverUnderBox(screen: Screen, area: Element, foot: number)
   expect(getComputedStyle(cover).backdropFilter).toBe(blur);
 }
 
-/** `screen` in the real shell, as the till lays a table (`drill`) or the Counter (the shell's main
- * slot) out, with a notice and, where the shell draws its header (on a till, not for a table's
- * screen), the header's Floor tab. */
+/** Places the screen in the real shell with a notice and the bar staff reach from that screen. */
 export async function inTillShell(
   screen: HTMLElement,
   slot: "drill" | "" = "",
@@ -82,7 +80,16 @@ export async function inTillShell(
   const { el: shell, host } = await mountWidget<TillShell>("till-shell", {
     formFactor,
     operatorName: "Ana",
+    ...(slot === ""
+      ? {
+          activeScreen: "counter",
+          showCounter: true,
+          counterZones: [{ id: "zone-counter", name: "Counter" }],
+          selectedCounterZoneId: "zone-counter",
+        }
+      : {}),
   });
+  if (slot === "") standInDrill(host);
   host.style.height = `${height}px`;
   shell.style.height = "100%";
   const notice = document.createElement("p");
@@ -90,13 +97,9 @@ export async function inTillShell(
   notice.textContent = "The box needs attention";
   if (slot !== "") screen.slot = slot;
   shell.append(notice, screen);
-  // The shell drops its header for a table's screen on the update its slots' change asks for.
   await new Promise((resolve) => requestAnimationFrame(resolve));
   while (!(await shell.updateComplete));
-  const floorTab = [...shell.shadowRoot!.querySelectorAll<HTMLElement>(".head button.tab")].find(
-    (tab) => tab.textContent?.trim() === "Floor",
-  );
-  return { shell, host, notice, floorTab };
+  return { shell, host, notice };
 }
 
 declare module "vitest/browser" {

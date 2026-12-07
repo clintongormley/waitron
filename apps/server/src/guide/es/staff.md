@@ -284,8 +284,7 @@ abrir el TPV sin registrar ninguna de estas acciones.
 
 Usa **Iniciar descanso** y **Terminar descanso** para una pausa durante tu turno. Cuando termines de trabajar, elige **Fichar salida**, revisa tu jornada y confirma. Si te vas del terminal y quieres seguir con la jornada abierta, usa **Salir**.
 
-Abre **Mis horas** en el menú de tu nombre o en **Más** si usas un dispositivo de mano. Si aparece
-**Tu jornada** en **Más**, ábrela primero.
+Abre **Más**. Si aparece **Tu jornada**, ábrela. Luego elige **Mis horas**.
 Elige **Semana** o **Mes** para comparar las horas registradas con el cuadrante. Abre un
 día para ver su cuadrante, los fichajes y quién los añadió.
 

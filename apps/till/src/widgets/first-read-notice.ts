@@ -33,16 +33,29 @@ const tillReadStyles = css`
     margin-inline: 0;
   }
 
-  .first-floor-read:has(> wt-placeholder),
+  .first-floor-read:has(> .first-floor-read-tables),
   [data-floor-no-tables] {
     background: var(--wt-color-surface);
     border: 1px solid var(--wt-color-border);
     border-radius: calc((var(--wt-radius-md) + var(--wt-radius-lg)) / 2);
   }
 
-  .first-floor-read > wt-placeholder {
+  .first-floor-read-tables {
+    box-sizing: border-box;
+    display: grid;
     flex: 1;
-    margin: var(--wt-space-2);
+    grid-template-columns: repeat(2, minmax(0, calc(var(--wt-tap-min) * 2.5)));
+    grid-template-rows: repeat(4, minmax(0, 1fr));
+    justify-content: space-between;
+    gap: var(--wt-space-3);
+    inline-size: min(100%, calc(var(--wt-tap-min) * 12));
+    margin-inline: auto;
+    padding: var(--wt-space-4);
+  }
+
+  .first-floor-read-tables > wt-placeholder {
+    --wt-color-border: var(--wt-color-surface-sunken);
+    max-block-size: calc(var(--wt-tap-min) * 2.5);
   }
 
   .first-floor-read .first-read-notice {
@@ -186,7 +199,14 @@ export function firstFloorRead(
     class=${map === undefined ? "first-floor-read" : "first-floor-read map"}
     ?data-starting=${starting}
   >
-    ${stage === "quiet" ? nothing : (map ?? html`<wt-placeholder></wt-placeholder>`)}
+    ${
+      stage === "quiet"
+        ? nothing
+        : (map ??
+          html`<div class="first-floor-read-tables" inert aria-hidden="true">
+            ${Array.from({ length: 8 }, () => html`<wt-placeholder></wt-placeholder>`)}
+          </div>`)
+    }
     ${firstReadNotice(stage, retry)}
   </div>`;
 }

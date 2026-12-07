@@ -491,10 +491,9 @@ _Formerly the kitchen entries in the opening part of the old Track A (before A1)
   payments and Find a bill.
   [Spec](superpowers/specs/2026-11-26-till-handheld-redesign-design.md) · [Detail](backlog/till.md#till-and-handheld-redesign-passes-1-and-2-the-floor-the-order-the-menu-and-payment-till-redesign-1)
 
-- **A1761. Point of Sale screens that follow the available width.** Move the remaining top bar and More
-  controls to window width, settle the choices that still depend on the startup layout, and retire the
-  handheld payment refresh timers. When staff choose a kitchen station from Floor, give them a single
-  list of that station's ready dishes in order of lateness.
+- **A1761. Point of Sale screens that follow the available width.** Update the Point of Sale
+  equipment wording and retire the handheld payment refresh timers. When staff choose a kitchen
+  station from Floor, give them a single list of that station's ready dishes in order of lateness.
   [Design and box measurement](superpowers/specs/2026-12-01-a1761-pos-device-design.md).
 
 - **Overpaid open bills (OVERPAID-BILLS, lane F).** Cash back for a card uses Refund payments and asks for a PIN.

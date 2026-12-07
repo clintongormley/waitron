@@ -7727,62 +7727,26 @@ being blocked must not stop filtering.
 The production server serves app HTML for browser navigation at root dashboard paths and under `/pos/tabs`. APIs and
 static assets keep their own responses; setup continues to use its existing root page.
 
-The language controls display the names from `SUPPORTED_LOCALES` before their options load. Each app
-puts `wt-language-chooser` at the trailing end of its top bar: in the setup wizard's card header,
-after the logo; in the dashboard's banner only while nobody is signed in, just after the Theme
-chooser with nothing following it (signed in, the languages are a dropdown in the
-account menu; see "Dashboard banner"); inside More on a signed-in till or handheld. In the Floor
-bottom bar's More, Language is the first row under **This device**, before Theme. The other handheld
-More menu puts the language chooser in Settings, after Equipment and before Theme. A till screen with no
-top bar — the sign-in and join screens, the prep station display and kiosk mode, whose shell draws no bar
-— holds it at the top right, above the content. The prep station display's and kiosk mode's corner
-holds an ⓘ after the Help switch and before Theme, a ghost `wt-button` named "About Waitron"
-(`about.title`), drawn as the basket's ⓘ; it opens `/legal/declaration` in the shell's guide sheet, as More's About Waitron does on a till or
-a handheld. The sign-in and join screens' corner starts with the same ⓘ
-(`till-about-button`), which opens the declaration in a sheet of its own, since those screens are
-drawn outside the shell. Setup's card header starts its controls with the same ⓘ
-(`shell.about.title`), before Theme; it opens `/legal/declaration` in `setup-about-sheet`, a
-`wt-modal size="full"` of its own, and Close or Escape returns focus to the ⓘ.
+The language controls display the names from `SUPPORTED_LOCALES` before their options load.
+On the Point of Sale, the PIN and join screens and prep station displays keep the language
+chooser in their top corner, after Help where Help appears, About Waitron and Theme. The Point
+of Sale bottom bar's **More** puts **Language** first in **This device**, followed by the segmented
+**Theme** control and **Vibrate on button press** when the browser supports it. **About Waitron**
+opens the legal declaration in the guide sheet. **Log out** is at the end of the first layer,
+above the Powered by line when a venue logo is in use.
 
-The Theme chooser (`wt-theme-chooser`) sits just before the language chooser in setup's card header,
-the till's sign-in and join screens and the prep station display's and kiosk mode's corner, and in the
-dashboard's banner while nobody is signed in (signed in, Theme is in the account menu; see
-"Dashboard banner"). On a signed-in till the shell's bar has no Theme chooser: Theme, then Vibrate on button press where
-the device has a touch screen and its browser supports vibration, are in the signed-in person's menu under their name, Log out is in More, and the clock actions stay under the name. On a signed-in
-handheld, More holds Theme and Log out at every width, and the person's menu holds their clock
-and hours actions. In the handheld More menu away from the Floor bottom bar, Theme and Vibrate on
-button press end the Settings group. The Floor bottom bar's menu puts a segmented Theme control in
-**This device**, followed by Vibrate on button press where the browser offers it. Log out
-stays at the end of the first layer, above the "Powered by" line while a
-venue logo is in use (A1096). Measured 2026-10-17 in A681's re-look of the till's person menu: as
-three rows before Log out, the group pushed Log out below the visible More menu at 360×640, 360×740,
-320×740 and 390×664. Measured 2026-10-17 in the real-browser look for A681: with the chooser on the
-bar, at 360 px the tab strip got 148 px of the 178 px its tabs needed, and "Sala" showed as "Sa".
-(Both measured before A797 slice 3, which puts Theme before Log out in the Settings group and
-accepts the scroll on a short phone, and moves the chooser off a handheld's bar: build plan slice 3,
-D5–D6.) A theme pick applies at once and never asks about unsaved work, unlike a language pick on
-the till. The dashboard banner's lockup (`wt-waitron-lockup`) follows the choice through the theme's
-tokens.
+Setup keeps Theme and Language in its card header. In the dashboard banner they sit together
+before sign-in and move to the account menu after sign-in. A theme pick applies at once. A language
+pick may ask about unsaved work.
 
-A till keeps Counter, Floor and Pass on a horizontally scrollable strip, subject to
-the device and person's permissions. More shows the pending transfer count. Help, the operator and More
-stay reachable while the strip scrolls. Strip controls draw keyboard outlines inside their edges.
-While a venue logo is in use and has loaded, it is drawn first in the bar (`wt-venue-logo`,
-`size="bar"`, alt the legal name, no fallback) while every strip control fits beside it; otherwise
-the box stays in the page, out of the row and hidden, so it keeps its image and its retry. Nothing
-on the strip changes size or leaves it for the logo; the strip's controls shift right by the logo's
-width and the bar's gap while it shows. The bar measures again when its width, its controls, the language or the text
-size change, and holds the logo steady while the zone menu is open. Accepted limit: when the logo's
-address changes while it shows (a new logo, or Light/Dark switching on a theme with a dark image),
-the new image is 0 px wide until it loads, so the logo leaves the row and the strip shifts back, then
-forward once it loads. Cases: `apps/till/src/widgets/till-shell.counter-logo.test.ts`.
+The bottom bar also appears while the Point of Sale reads its opening zones and when that read
+fails. The zone and view controls wait for the opening read. After a failed read you can retry it
+or open **Choose zones for this device** from the bar. When table zones are available on a handheld,
+you can still use the Floor while you retry. A handheld no-zones screen with room above the bar
+keeps the venue logo or Waitron wordmark. On wide screens Help sits beside **More**. The same menu
+holds your clock and hours actions and the available bill, cash and transfer actions.
 
-On a till, More holds Find a bill followed by Transfers where available, then My schedule, Profile when there is a profile choice,
-Language, Settings, About Waitron and Log out, then, while a venue logo is in use and has not failed, a rule and
-`wt-powered-by` with `login.powered_by` (A1096), last even when Testing shows. Settings holds Equipment and Zones on this device. The Stations entry appears
-only under Testing on Demo or Preparation installs with the existing station permission. Live tills
-keep Stations off their navigation; prep station displays retain their own fixed primary screen. Find a
-bill opens the finished sales, with a strip of unpaid bills and counter orders above them and a strip of
+Find a bill opens the finished sales, with a strip of unpaid bills and counter orders above them and a strip of
 refunds under way above that. Its Back returns to the device's home screen without replacing
 the basket, and reads "Back" whatever that home is. Back from a transaction receipt
 reads again every page of sales shown, with the same search, days, staff and kind. On a handheld or
@@ -7793,47 +7757,11 @@ settles the bill. The collecting dialog offers only the ways of paying the profi
 with take-cash, card on the terminal with hand-keyed card payment, though a payment still waiting
 for its answer keeps its own method; with neither it says so and offers no Collect.
 
-A handheld's bar (A797 slice 3) holds the brand mark while it fits, Floor, then one button for each
-table where the signed-in person has unsent dishes, then the person's name while it fits, the Help
-switch and More, and nothing else. A table button (`bar-table` in `till-shell.ts`, built by
-`barTables` in `apps/till/src/state/bar-tables.ts`) is a `role="tab"` in the bar's tab list, drawn
-with the `.tab` look: the map's ✎ (`floor-unsent`) and the table's short name, its accessible name
-"{table} unsent" / «{table} sin enviar» while it shows ✎. An open party gets one button however many
-of its bills hold an open New order of this person's with lines; a party that is not open gets none;
-a table in a zone the device does not show keeps its button. The table on screen is the selected
-tab, with or without ✎, and Floor is selected when no button is. Only the selected tab is in the
-Tab sequence. Left and Right select the previous or next tab, wrapping at the ends; Home selects
-Floor and End selects the last table. A table left for another table
-keeps its ✎ while its save is out, then until a floor read started after the save answered takes its
-place, and for as long as the save has failed. Floor and the buttons start straight after the brand
-mark, so Floor does not move as buttons come and go (A1122). When the buttons do not fit, Floor stays
-put and only the buttons scroll sideways, in a `role="none"` box inside the tab list; an end that
-hides a button fades, as `wt-tabs`'s strip does, and the selected button is scrolled clear of the
-fade, or, when it is wider than the strip, scrolled to show its start, with no fade (A1121). The
-fade also re-sizes when the selected button changes width; that change leaves a hand-scrolled
-strip where you put it. Order
-has no tab on a handheld.
-
-Above phone width the bar fits itself, and only two things ever leave it: the brand mark first, then
-the name, which moves into More with its clock actions. The brand mark (the venue's logo,
-`size="bar"`, with the word "Waitron" as its fallback; the word alone with no logo) shows whenever
-everything fits, and is never drawn at phone width, where the name is always in More. While the logo
-has failed and the bar leaves it out at its first step, the bar steps back every
-`VENUE_LOGO_RETRY_MS` so the box can ask for the image again. Every other entry is in More at every
-width, in this order, the groups separated by a token-coloured rule: the name with its clock state,
-the clock actions, My hours and Fix my hours, while the name is in More; Pass, Stations, Find a bill,
-My schedule, Profile and Transfers, each where offered; a `role="group"` headed Settings ("Settings"
-/ «Ajustes») holding Zones on this device, Equipment, the language chooser and Theme; then About
-Waitron and Log out;
-then, while a venue logo is in use and has not failed, `wt-powered-by` with `login.powered_by`
-(A1096). With the name on the bar, its menu holds only the clock actions, My hours and Fix my hours,
-and without the clock the name is drawn alone. Opening More holds its contents steady until it
-closes. More opens under ☰ and, when it is taller than the room below, scrolls rather than moving up
-over the bar (A1123). While items lie below what shows, its bottom `--wt-space-6` fades into its
-surface colour, drawn over the items so its border and shadow stay whole; the fade goes once the last
-item is reached, and follows the menu or its rows changing size as well as scrolling.
-Floor, tapped after a table, opens the Floor on that table's zone when the device shows that zone
-(`#floorReturnZone` in `till-app.ts`).
+Floor and Find a bill on handhelds show table shortcuts for the operator's open orders. Each
+button shows the table's short name, with the ✎ mark and the accessible name "{table} unsent"
+while it has unsent dishes. Where the shortcuts overflow, the strip scrolls independently and an
+end fades while it hides a button. The current button scrolls clear of the fade. A button wider
+than the strip scrolls to show its start.
 
 After a box update, while the box serves it, a till with nobody signed in and nothing open reloads by itself; otherwise the
 same update bar the dashboard uses shows at the very top of the till, above the Demo or Preparation
@@ -7872,7 +7800,7 @@ decide which zones to show.
 
 `isSmallScreen` in `apps/till/src/layout.ts` checks whether the screen's shorter side is under
 600 px. `presentationOf` uses that result to choose the POS layout. `builtInScreensFor` in
-`apps/till/src/built-in-screens.ts` provides the destinations. A wide POS device opens a table's
+`apps/till/src/built-in-screens.ts` supplies the route destinations and the initial screen. A wide POS device opens a table's
 Order over Floor. A narrow POS device opens the Order screen. Use the open table's button on the
 bar to return to it. A prep station display needs `act-as-kds` before any station, pass, pass-monitor or selection notice is
 mounted. Profile screen preferences and restored URLs retain their capability checks.
@@ -7935,7 +7863,8 @@ it. Within `PHONE_WIDTH` the paper is `--wt-space-4` in from each side of the re
 the rows `--wt-space-3`; wider screens cap the paper at the ticket column's width.
 
 **Kitchen screens** in the chooser lists the available Pass, Pass display or prep stations when
-the device and profile permit them. When there is work, a green pill shows how many dishes the pass
+the device and profile permit them, including on a live till. See §§3 and 9.9 of the
+[Point of Sale redesign](../superpowers/specs/2026-11-26-till-handheld-redesign-design.md). When there is work, a green pill shows how many dishes the pass
 can send out and a neutral pill shows how many sent dishes are waiting or preparing at a station.
 Each opens full screen. The back button returns to the same room or counter and focuses the chooser.
 The menu sheets follow the [Menu sheets](#menu-sheets) rules. In landscape, the map's drag hint

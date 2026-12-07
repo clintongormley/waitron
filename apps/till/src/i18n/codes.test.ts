@@ -472,12 +472,12 @@ it("words Split a table's refusals of a table the party does not hold, or its on
   );
 });
 
-it("says in both languages why a table cannot be joined across service areas, or seats no guests", () => {
+it("says in both languages why a table cannot be joined across zones, or seats no guests", () => {
   expect(codeMessage("service_zone.join_mismatch", "en")).toBe(
-    "Those tables are in different service areas, so they cannot be joined",
+    "Those tables are in different zones, so they cannot be joined",
   );
   expect(codeMessage("service_zone.join_mismatch", "es")).toBe(
-    "Esas mesas están en zonas de servicio distintas, así que no se pueden unir",
+    "Esas mesas están en zonas distintas, así que no se pueden unir",
   );
   expect(codeMessage("service_zone.mode_incompatible", "en")).toBe(
     "That table is in an area that does not seat guests.",
@@ -745,7 +745,7 @@ it.each([
 
 it("explains the closed-zone refusal while preserving payment and move choices in both languages", () => {
   expect(codeMessage("service_zone.closed", "en")).toBe(
-    "That area is closed now, so nothing new can be ordered there. Bills there can still be paid or moved.",
+    "That zone is closed now, so nothing new can be ordered there. Bills there can still be paid or moved.",
   );
   expect(codeMessage("service_zone.closed", "es")).toBe(
     "Esa zona está cerrada ahora, así que no se puede pedir nada nuevo. Las cuentas se pueden cobrar o mover.",

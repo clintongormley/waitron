@@ -29,7 +29,6 @@ const OTHER_EQUIPOS: Record<string, string[]> = {
     "**Equipo de este dispositivo**",
     "**Equipo**, **Idioma**",
     "## Elegir el equipo de este dispositivo",
-    "**Ajustes** y **Equipo**",
     "y **Equipo**. En cada lista",
     "elige el equipo que quieres usar",
     "en **Equipo**",

@@ -12,7 +12,6 @@ const BADGE = "packages/ui/src/components/wt-lozenge.ts";
 const allowed: Record<string, { count: number; reason: string }> = {
   "apps/dashboard/src/widgets/alerts-bell.ts": { count: 1, reason: "kept: a count badge" },
   "apps/till/src/widgets/counted-name.ts": { count: 1, reason: "kept: a count badge" },
-  "apps/till/src/widgets/counter-header-styles.ts": { count: 1, reason: "kept: a count badge" },
   "apps/till/src/widgets/device-sheet.ts": { count: 1, reason: "kept: a dot, not a status" },
   "packages/ui/src/components/wt-table-token.ts": {
     count: 6,
