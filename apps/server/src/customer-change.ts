@@ -212,13 +212,8 @@ export async function changeCustomer(
   if (ask.delivery !== undefined)
     await checkCorrectiveDelivery(tx, deps, cfg, actor.device, ids.contactId, ask.delivery);
   const { address, ...counterparty } = ask.recipient;
-  let correctable: CustomerCorrectable;
   try {
-    correctable = await requireCustomerCorrectable(
-      tx,
-      await correctionTargetFor(tx, ids.saleId),
-      counterparty,
-    );
+    await requireCustomerCorrectable(tx, await correctionTargetFor(tx, ids.saleId), counterparty);
   } catch (error) {
     if (moves(error)) return moveToCustomer(tx, deps, cfg, ids, ask, actor);
     throw error;
@@ -244,7 +239,6 @@ export async function changeCustomer(
     recipientAddress: address,
     authz: actor.authz,
     clock: await prepareIssueClock(tx, cfg, deps.clock),
-    correctable,
   });
   await sendFiledCorrective(
     tx,
