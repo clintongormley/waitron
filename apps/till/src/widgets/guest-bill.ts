@@ -1,5 +1,5 @@
 import { LitElement, css, html, nothing } from "lit";
-import { customElement, property } from "lit/decorators.js";
+import { customElement, property, state } from "lit/decorators.js";
 import { repeat } from "lit/directives/repeat.js";
 import {
   adjustmentLabel,
@@ -24,6 +24,14 @@ import "@waitron/ui/src/components/wt-full-screen-panel.js";
 import "@waitron/ui/src/components/wt-placeholder.js";
 import { fill, t } from "../i18n/t.js";
 import { guestLanguage, type GuestBillDiscount, type GuestBillView } from "../state/guest-bill.js";
+import { guestTipAmount, type GuestTipPercent } from "../state/guest-tip.js";
+import {
+  guestTipChoices,
+  guestTipFoot,
+  guestTipHeading,
+  guestTipStyles,
+  type GuestTipChosen,
+} from "./guest-tip-steps.js";
 
 @customElement("till-guest-bill")
 export class TillGuestBill extends LitElement {
@@ -31,6 +39,7 @@ export class TillGuestBill extends LitElement {
     baseStyles,
     actionChoiceStyles,
     choiceChipStyles,
+    guestTipStyles,
     css`
       :host {
         display: block;
@@ -123,13 +132,87 @@ export class TillGuestBill extends LitElement {
   @property({ attribute: false }) view!: GuestBillView;
   /** The guest's language pick, held by the host so that its own words can follow it. */
   @property({ attribute: false }) picked: string | null = null;
+  /** Whether this payment can take the guest's tip, which adds "Leave a tip?" to the bill. */
+  @property({ type: Boolean }) tipOffered = false;
+  @state() private tipStep = false;
+  @state() private tip: GuestTipPercent | null = null;
 
   #pick(code: string): void {
     this.dispatchEvent(new CustomEvent("guest-bill-language", { detail: { code } }));
   }
 
   #done(): void {
+    this.tip = null;
     this.dispatchEvent(new CustomEvent("guest-bill-done", { bubbles: true, composed: true }));
+  }
+
+  #tipDone(): void {
+    // Done is disabled until a percentage of a known total is chosen.
+    const detail: GuestTipChosen = {
+      percent: this.tip!,
+      amount: guestTipAmount(this.view.total, this.tip)!,
+    };
+    this.dispatchEvent(
+      new CustomEvent("guest-tip-done", { detail, bubbles: true, composed: true }),
+    );
+  }
+
+  #foot(labels: ReturnType<typeof guestBillLabelsFor>) {
+    if (this.tipStep)
+      return guestTipFoot(
+        labels,
+        this.view.total,
+        this.tip,
+        () => this.#tipDone(),
+        () => (this.tipStep = false),
+      );
+    if (!this.tipOffered)
+      return html`<wt-button variant="primary" data-guest-done @click=${this.#done}
+        >${labels.handBack}</wt-button
+      >`;
+    return html`<wt-button
+        variant="primary"
+        data-guest-leave-tip
+        @click=${() => (this.tipStep = true)}
+        >${labels.leaveTip}</wt-button
+      >
+      <wt-button variant="secondary" data-guest-done @click=${this.#done}
+        >${labels.noTip}</wt-button
+      >`;
+  }
+
+  #bill(language: string) {
+    const { view } = this;
+    // The server words every line in the venue's first receipt language, the first one offered.
+    const namesLanguage = view.languages[0] ?? view.language;
+    const labels = guestBillLabelsFor(language);
+    return html`<div lang=${language}>
+      ${repeat(
+        view.rows,
+        (row) => row.id,
+        (row) =>
+          html`<div class="row" data-guest-row>
+              <span>${row.quantity}</span
+              ><span lang=${namesLanguage} data-guest-name>${row.name}</span
+              ><span>${row.surcharge ? "+" : ""}${formatMoney(row.price, language)}</span>
+            </div>
+            ${row.discounts.map((discount) => this.#discount(discount, language))}`,
+      )}
+      ${view.billDiscounts.map((discount) => this.#discount(discount, language))}
+      ${
+        view.failed
+          ? html`<p class="failed" role="alert" data-guest-failed>${t("table.error")}</p>`
+          : nothing
+      }
+      <div class="total" data-guest-total ?hidden=${view.failed}>
+        <span>${labels.total}</span>
+        ${
+          view.total === null
+            ? html`<wt-placeholder></wt-placeholder>`
+            : html`<span>${formatMoney(view.total, language)}</span>`
+        }
+      </div>
+    </div>`;
   }
 
   #languageChip(language: string, heading: string) {
@@ -157,60 +240,40 @@ export class TillGuestBill extends LitElement {
   }
 
   override render() {
-    const { view } = this;
+    const { view, tipStep } = this;
     const language = guestLanguage(view, this.picked);
     const labels = guestBillLabelsFor(language);
-    // The server words every line in the venue's first receipt language, the first one offered.
-    const namesLanguage = view.languages[0] ?? view.language;
     const opened = `${formatAbsoluteDate(view.shownAt, language)}, ${formatClockTime(view.shownAt, undefined, language)}`;
-    return html`<wt-full-screen-panel .bodyLabel=${labels.heading}>
+    return html`<wt-full-screen-panel .bodyLabel=${tipStep ? labels.tipHeading : labels.heading}>
       <header slot="header">
         <div class="top">
           ${view.languages.length > 1 ? this.#languageChip(language, labels.language) : nothing}
-          <wt-button class="skip" variant="ghost" data-guest-skip @click=${this.#done}
-            >${t("guest_bill.skip")}</wt-button
-          >
-        </div>
-        <div class="heading" lang=${language} data-guest-part>
-          <p class="venue" data-guest-venue>${view.venueName}</p>
-          <h2 id="guest-bill-heading">${labels.heading}</h2>
-          <p class="when" data-guest-when>
-            ${fill(labels.table, { table: view.table })} · ${opened}
-          </p>
-        </div>
-      </header>
-      <div lang=${language}>
-        ${repeat(
-          view.rows,
-          (row) => row.id,
-          (row) =>
-            html`<div class="row" data-guest-row>
-                <span>${row.quantity}</span
-                ><span lang=${namesLanguage} data-guest-name>${row.name}</span
-                ><span>${row.surcharge ? "+" : ""}${formatMoney(row.price, language)}</span>
-              </div>
-              ${row.discounts.map((discount) => this.#discount(discount, language))}`,
-        )}
-        ${view.billDiscounts.map((discount) => this.#discount(discount, language))}
-        ${
-          view.failed
-            ? html`<p class="failed" role="alert" data-guest-failed>${t("table.error")}</p>`
-            : nothing
-        }
-        <div class="total" data-guest-total ?hidden=${view.failed}>
-          <span>${labels.total}</span>
           ${
-            view.total === null
-              ? html`<wt-placeholder></wt-placeholder>`
-              : html`<span>${formatMoney(view.total, language)}</span>`
+            tipStep
+              ? nothing
+              : html`<wt-button class="skip" variant="ghost" data-guest-skip @click=${this.#done}
+                  >${t("guest_bill.skip")}</wt-button
+                >`
           }
         </div>
-      </div>
-      <wt-foot-button-bar slot="footer" lang=${language}>
-        <wt-button variant="primary" data-guest-done @click=${this.#done}
-          >${labels.handBack}</wt-button
-        >
-      </wt-foot-button-bar>
+        <div class="heading" lang=${language} data-guest-part>
+          ${
+            tipStep
+              ? guestTipHeading(labels, view.total, language)
+              : html`<p class="venue" data-guest-venue>${view.venueName}</p>
+                  <h2 id="guest-bill-heading">${labels.heading}</h2>
+                  <p class="when" data-guest-when>
+                    ${fill(labels.table, { table: view.table })} · ${opened}
+                  </p>`
+          }
+        </div>
+      </header>
+      ${
+        tipStep
+          ? guestTipChoices(view.total, this.tip, language, (percent) => (this.tip = percent))
+          : this.#bill(language)
+      }
+      <wt-foot-button-bar slot="footer" lang=${language}>${this.#foot(labels)}</wt-foot-button-bar>
     </wt-full-screen-panel>`;
   }
 }

@@ -151,3 +151,59 @@ it("gives each choice in the open language menu at least the tap height, and tic
   );
   expect(ticks.map((option) => option.dataset.choice)).toEqual(["es-ES"]);
 });
+
+describe.each(["light", "dark"] as const)("till-guest-bill's tip a11y (%s theme)", (theme) => {
+  it("has no violations on step 2 with 10% chosen, which reads as pressed", async () => {
+    const { el, host } = await mountWidget<TillGuestBill>(
+      "till-guest-bill",
+      { view: guestBillView({ ...source, total: "73.20" }), tipOffered: true },
+      theme,
+    );
+    await expectNoA11yViolations(host);
+    inner(el, "[data-guest-leave-tip]").click();
+    await el.updateComplete;
+    inner(el, '[data-guest-tip="10"]').click();
+    await el.updateComplete;
+    await expectNoA11yViolations(host);
+    const pressed = [...el.shadowRoot!.querySelectorAll("[data-guest-tip]")].map((tile) =>
+      tile.shadowRoot!.querySelector("button")!.getAttribute("aria-pressed"),
+    );
+    expect(pressed).toEqual(["false", "true", "false"]);
+  });
+});
+
+function inner(el: TillGuestBill, selector: string): HTMLButtonElement {
+  return el.shadowRoot!.querySelector(selector)!.shadowRoot!.querySelector("button")!;
+}
+
+it("gives every control on the tip's step at least 44 px tall", async () => {
+  await page.viewport(390, 844);
+  try {
+    const { el } = await mountWidget<TillGuestBill>("till-guest-bill", {
+      view: guestBillView({ ...source, total: "73.20" }),
+      tipOffered: true,
+    });
+    const step1 = ["[data-guest-leave-tip]", "[data-guest-done]", "[data-guest-skip]"];
+    for (const selector of step1)
+      expect(inner(el, selector).getBoundingClientRect().height, selector).toBeGreaterThanOrEqual(
+        44,
+      );
+    inner(el, "[data-guest-leave-tip]").click();
+    await el.updateComplete;
+    const chip = el.shadowRoot!.querySelector<HTMLElement & { updateComplete: Promise<unknown> }>(
+      'wt-row-actions[data-sheet="guest-language"]',
+    )!;
+    await chip.updateComplete;
+    const controls = [
+      chip.shadowRoot!.querySelector<HTMLElement>('button[part="trigger"]')!,
+      ...["5", "10", "15"].map((percent) => inner(el, `[data-guest-tip="${percent}"]`)),
+      inner(el, "[data-guest-tip-done]"),
+      inner(el, "[data-guest-tip-back]"),
+    ];
+    expect(controls).toHaveLength(6);
+    for (const control of controls)
+      expect(control.getBoundingClientRect().height).toBeGreaterThanOrEqual(44);
+  } finally {
+    await page.viewport(1280, 900);
+  }
+});
