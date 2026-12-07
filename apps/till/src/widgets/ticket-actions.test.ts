@@ -1,0 +1,87 @@
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { page, userEvent } from "vitest/browser";
+import { cleanupWidgets, mountWidget } from "./test-helpers.js";
+import "../screens/till-ticket-view.js";
+import type { TillTicketView } from "../screens/till-ticket-view.js";
+import type { TillSaleResult } from "../api/payments-api.js";
+import type { CustomerChangeView } from "../api/customer-change-api.js";
+
+const result: TillSaleResult = {
+  receiptTrim: {},
+  venueAddress: [],
+  receiptSettings: { printAddress: false },
+  orderLabel: "Table 6",
+  orderNumber: 41,
+  invoiceNumber: "F/7",
+  issuedAt: "2026-08-05T12:34:56.000Z",
+  total: "9.40",
+  vatBreakdown: [{ rate: "10.00", base: "8.55", tax: "0.85" }],
+  lines: [{ descriptions: { "es-ES": "Café", en: "Coffee" }, quantity: "2", gross: "9.40" }],
+  tender: { method: "cash", change: "0.00" },
+  qr: "https://prewww2.aeat.es/wlpl/TIKE-CONT/ValidarQR?nif=B12345678&numserie=F%2F7&fecha=05-08-2026&importe=9.40",
+  qrText: { caption: "QR tributario:", legend: "VERI*FACTU" },
+  invoiceType: "F1",
+};
+
+const view = (over: Partial<CustomerChangeView> = {}): CustomerChangeView => ({
+  customer: {
+    taxId: "B12345678",
+    legalName: "Acme SL",
+    address: "Calle Mayor 1, 28001 Madrid",
+    countryCode: "ES",
+  },
+  latestNumber: "F/7",
+  offered: true,
+  delivery: { default: null, printers: [], emailAvailable: false, emailNeedsReceiptContact: false },
+  ...over,
+});
+
+const mountPast = (answer: CustomerChangeView, over: Partial<TillSaleResult> = {}) => {
+  const readCustomerChange = vi.fn().mockResolvedValue(answer);
+  const mounted = mountWidget<TillTicketView>("till-ticket-view", {
+    result: { ...result, ...over },
+    historical: true,
+    customerChangeApi: { readCustomerChange },
+    saleId: "sale-1",
+  });
+  return { mounted, readCustomerChange };
+};
+
+const button = (el: TillTicketView) =>
+  el
+    .shadowRoot!.querySelector("till-receipt-customer-change")
+    ?.shadowRoot?.querySelector<HTMLElement>("[data-customer-change]") ?? null;
+
+afterEach(() => cleanupWidgets());
+
+describe("Change customer on a past full invoice", () => {
+  it("offers Change customer where the read offers it, and asks to open it", async () => {
+    const answer = view();
+    const { mounted, readCustomerChange } = mountPast(answer);
+    const { el } = await mounted;
+    await vi.waitFor(() => expect(button(el)).not.toBeNull());
+    expect(readCustomerChange).toHaveBeenCalledWith("sale-1");
+    expect((button(el) as HTMLElement & { label: string }).label).toBe("Change customer");
+    const opened: CustomEvent[] = [];
+    el.addEventListener("customer-change-open", (event) => opened.push(event as CustomEvent));
+    await userEvent.click(page.elementLocator(button(el)!));
+    expect(opened).toHaveLength(1);
+    expect(opened[0]!.bubbles && opened[0]!.composed).toBe(true);
+    expect(opened[0]!.detail).toEqual({ saleId: "sale-1", view: answer });
+  });
+
+  it("offers nothing where the read does not", async () => {
+    const { mounted, readCustomerChange } = mountPast(view({ offered: false }));
+    const { el } = await mounted;
+    await vi.waitFor(() => expect(readCustomerChange).toHaveBeenCalledOnce());
+    await el.updateComplete;
+    expect(button(el)).toBeNull();
+  });
+
+  it("asks nothing for a simplified invoice", async () => {
+    const { mounted, readCustomerChange } = mountPast(view(), { invoiceType: "F2" });
+    const { el } = await mounted;
+    expect(button(el)).toBeNull();
+    expect(readCustomerChange).not.toHaveBeenCalled();
+  });
+});

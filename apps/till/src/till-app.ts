@@ -14815,6 +14815,7 @@ export class TillApp extends LitElement {
           .found=${this.historicalReceipt?.kind === "invoice" ? this.historicalReceipt.found : ""}
           @give-back-open=${() => this.#openGiveBack()}
           .fullInvoiceApi=${this.capabilities.includes("take-orders") ? this.api : undefined}
+          .customerChangeApi=${this.capabilities.includes("take-orders") ? this.api : undefined}
           .saleId=${this.historicalReceipt?.saleId ?? ""}
           .fullInvoiceLine=${this.#fullInvoice.lineFor(this.historicalReceipt)}
           .fullInvoiceMade=${this.#fullInvoice.madeFrom(this.historicalReceipt?.saleId)}

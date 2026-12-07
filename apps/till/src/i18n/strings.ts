@@ -316,6 +316,13 @@ export const en = {
   "full_invoice.made_printing": "Full invoice {number} for {name} is printing.",
   "full_invoice.made_held": "Full invoice {number} for {name} is waiting at {printer}.",
   "full_invoice.made_emailing": "Full invoice {number} for {name} is being emailed to {address}.",
+  "customer_change.title": "Change customer",
+  "customer_change.same":
+    "The customer gets a corrective invoice with these details. The amounts stay the same.",
+  "customer_change.other":
+    "Another customer: the invoice to {old} is cancelled with a corrective invoice, and a new invoice is issued to this customer.",
+  "customer_change.confirm_same": "Issue corrective invoice",
+  "customer_change.confirm_other": "Issue new invoice",
   "full_invoice.made":
     "Full invoice {number} for {name} has been made. Print or email it from here.",
   "full_invoice.no_answer":
@@ -3284,6 +3291,13 @@ export const es: Record<StringKey, string> = {
     "El servidor no respondió, así que no se sabe si esta devolución terminó.",
   "full_invoice.make": "Pasar a factura completa",
   "full_invoice.make_hint": "para una empresa",
+  "customer_change.title": "Cambiar cliente",
+  "customer_change.same":
+    "El cliente recibe una factura rectificativa con estos datos. Los importes no cambian.",
+  "customer_change.other":
+    "Otro cliente: la factura a {old} se anula con una factura rectificativa y se emite una factura nueva a este cliente.",
+  "customer_change.confirm_same": "Emitir factura rectificativa",
+  "customer_change.confirm_other": "Emitir factura nueva",
   "full_invoice.show": "Abrir la factura completa",
   "full_invoice.made_printing": "La factura completa {number} para {name} se está imprimiendo.",
   "full_invoice.made_held": "La factura completa {number} para {name} está esperando en {printer}.",

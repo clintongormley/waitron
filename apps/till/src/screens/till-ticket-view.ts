@@ -24,11 +24,10 @@ import {
   printAgainRow,
   printStatusShown,
   receiptScreenStyles,
-  refundRow,
   renderReceiptScreen,
   takenOffByNote,
 } from "./till-receipt-screen.js";
-import "./till-receipt-full-invoice.js";
+import { ticketActions, type CustomerChangeReadApi } from "../widgets/ticket-actions.js";
 import "@waitron/ui/src/components/wt-combobox.js";
 import {
   renderOpenInvoiceEmailDialog,
@@ -86,6 +85,8 @@ export class TillTicketView extends LitElement {
   /** With `saleId`, offers a past receipt's Make it a full invoice. */
   @property({ attribute: false }) fullInvoiceApi?: TillReceiptFullInvoice["api"];
   @property() saleId = "";
+  /** With `saleId`, offers a past full invoice's Change customer. */
+  @property({ attribute: false }) customerChangeApi?: CustomerChangeReadApi;
   /** How a full invoice just made from a receipt went, shown above it. */
   @property() fullInvoiceLine = "";
   /** A full invoice made from this receipt during this sign-in when the till did not open it. */
@@ -927,7 +928,6 @@ export class TillTicketView extends LitElement {
 
   #renderFound() {
     const r = this.result;
-    const failedButSuperseded = this.#failedButSuperseded();
     const choosesPrinter = this.invoicePrintersEnabled && this.canPrintReceipt;
     const open = choosesPrinter ? this.documentPrinterOpen : undefined;
     const printer = this.receiptEquipment?.resolved?.name ?? this.deviceReceiptPrinter;
@@ -935,8 +935,6 @@ export class TillTicketView extends LitElement {
       this.printAgainOn = r.invoiceNumber;
       return choosesPrinter ? this.#toggleDocumentPrinter() : this.#reprint();
     });
-    const giveBack = () =>
-      this.dispatchEvent(new CustomEvent("give-back-open", { bubbles: true, composed: true }));
     return renderReceiptScreen({
       heading: r.invoiceNumber,
       found: this.found,
@@ -947,18 +945,21 @@ export class TillTicketView extends LitElement {
       ${renderReceipt(r, r.locale ?? this.invoiceLocale)} ${this.#receiptNotes(choosesPrinter)}
       ${takenOffByNote(r)}`,
       choices: this.#renderDocumentPrinter(),
-      foot: html`${this.#receiptPrintActions(failedButSuperseded, choosesPrinter ? nothing : printAgain)}
-      ${choosesPrinter ? printAgain : nothing}
-      ${
-        r.invoiceType === "F2" && r.credits === undefined
-          ? html`<till-receipt-full-invoice
-              .api=${this.fullInvoiceApi}
-              .saleId=${this.saleId}
-              .made=${this.fullInvoiceMade}
-            ></till-receipt-full-invoice>`
-          : nothing
-      }
-      ${this.refundable ? refundRow(this.refundableTenders, giveBack) : nothing}`,
+      foot: ticketActions({
+        result: r,
+        printActions: this.#receiptPrintActions(
+          this.#failedButSuperseded(),
+          choosesPrinter ? nothing : printAgain,
+        ),
+        printAgain: choosesPrinter ? printAgain : nothing,
+        fullInvoiceApi: this.fullInvoiceApi,
+        customerChangeApi: this.customerChangeApi,
+        saleId: this.saleId,
+        fullInvoiceMade: this.fullInvoiceMade,
+        refundable: this.refundable,
+        refundableTenders: this.refundableTenders,
+        host: this,
+      }),
     });
   }
 
