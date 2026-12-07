@@ -3777,6 +3777,23 @@ describe("menu-screen", () => {
       expect(child()!.value?.name).toBe("Half portion");
       await expect.poll(() => editor(el).shadowRoot!.activeElement).toBe(child());
       expect(location.search).toBe("?field=image");
+      await userEvent.keyboard("{Escape}");
+      await expect.poll(() => location.pathname).toBe("/products/product/p1/category/c1");
+      expect(editor(el).open).toBe(true);
+      await userEvent.keyboard("{Escape}");
+      await expect.poll(() => location.pathname).toBe("/products/category/c1");
+      expect(location.search).toBe("");
+      await expect.poll(() => editor(el).open).toBe(false);
+    });
+
+    it("clears a copied variant address that names no product", async () => {
+      history.replaceState(null, "", "/products/category/c1/edit-variant/v1");
+      const { el } = await mountWidget<ProductsScreen>("dashboard-products-screen", {
+        api: stubApi(),
+      });
+      await flush(el);
+      expect(location.pathname).toBe("/products/category/c1");
+      expect(editor(el).open).toBe(false);
     });
 
     it("keeps both saved product flags and the variant flag when the bulk refresh fails", async () => {

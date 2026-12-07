@@ -332,6 +332,9 @@ it("opens the small variant editor at its Structure address and clears only a mi
       ?.shadowRoot?.querySelector('[data-test="variant-unavailable"]')
       ?.textContent?.trim(),
   ).toBe(t("editor.variant_unavailable"));
+  await userEvent.keyboard("{Escape}");
+  await expect.poll(() => location.pathname).toBe(address);
+  await expect.poll(() => menu.editor()?.open).toBe(false);
 });
 
 it("opens a variant at its own address, goes Back to the photo editor, and returns focus to the photo", async () => {
