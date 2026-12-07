@@ -67,6 +67,8 @@ async function foundReceipt() {
     getTransactionDeliveries: vi.fn().mockResolvedValue(delivered),
     getDeviceEquipment: vi.fn().mockResolvedValue(equipment),
     getReceiptPrintStatus: vi.fn(),
+    reprintTransaction: vi.fn().mockResolvedValue(undefined),
+    printTransactionInvoice: vi.fn().mockResolvedValue(undefined),
     getInvoiceDeliveries: vi.fn(),
     printReceipt: vi.fn(),
   });
@@ -141,4 +143,69 @@ it("Forward after Back reopens Print again's sheet on the same receipt", async (
   await back(el);
   expect(sheetOpen(el)).toBe(false);
   expect(location.pathname).toBe(receiptPath);
+});
+
+/** The dimmed page around the sheet, which wt-row-actions draws as its popup. */
+const dimmedPage = (el: TillApp) =>
+  ticket(el)!
+    .shadowRoot!.querySelector("wt-row-actions.print-again")!
+    .shadowRoot!.querySelector<HTMLElement>('[part="popup"]')!;
+
+it.each([
+  ["Escape", () => userEvent.keyboard("{Escape}")],
+  [
+    "a tap outside it",
+    (el: TillApp) => userEvent.click(dimmedPage(el), { position: { x: 10, y: 10 } }),
+  ],
+  [
+    "a print sent",
+    (el: TillApp) =>
+      userEvent.click(ticket(el)!.shadowRoot!.querySelector<HTMLElement>("[data-print-again]")!),
+  ],
+] as const)(
+  "Forward after closing Print again's sheet by %s leaves it closed on the receipt",
+  async (_, close) => {
+    const { el, findPath, receiptPath } = await foundReceipt();
+    await openSheet(el);
+    const receipt = ticket(el);
+    await close(el);
+    await flush(el);
+    await expect.poll(() => sheetOpen(el)).toBe(false);
+    await expect.poll(() => location.pathname).toBe(receiptPath);
+
+    const forward = new Promise<void>((resolve) =>
+      window.addEventListener("popstate", () => resolve(), { once: true }),
+    );
+    history.forward();
+    await forward;
+    await flush(el);
+    await expect.poll(() => location.pathname).toBe(receiptPath);
+    expect(sheetOpen(el)).toBe(false);
+    expect(ticket(el)).toBe(receipt);
+
+    await back(el);
+    await expect.poll(() => ticket(el)).toBeNull();
+    expect(location.pathname).toBe(findPath);
+  },
+);
+
+it("Forward after Back reopens Print again's sheet opened again after Escape closed it", async () => {
+  const { el, receiptPath } = await foundReceipt();
+  await openSheet(el);
+  await userEvent.keyboard("{Escape}");
+  await flush(el);
+  await expect.poll(() => location.pathname).toBe(receiptPath);
+  await openSheet(el);
+  const sheetPath = location.pathname;
+  await back(el);
+  expect(sheetOpen(el)).toBe(false);
+
+  const forward = new Promise<void>((resolve) =>
+    window.addEventListener("popstate", () => resolve(), { once: true }),
+  );
+  history.forward();
+  await forward;
+  await flush(el);
+  await expect.poll(() => sheetOpen(el)).toBe(true);
+  expect(location.pathname).toBe(sheetPath);
 });
