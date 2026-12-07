@@ -174,7 +174,7 @@ describe("the Counter while no box answers", () => {
     expect(words).not.toContain(UNREACHABLE);
     expect(el.shadowRoot!.querySelectorAll("[data-refresh-notice][data-active]")).toHaveLength(1);
     const tryNow = deepButtons(el.shadowRoot!).filter(
-      (button) => button.textContent!.trim() === t("refresh.try_now"),
+      (button) => button.textContent!.trim() === t("server.try_again"),
     );
     expect(tryNow).toHaveLength(1);
   });
@@ -310,7 +310,7 @@ describe("the Floor while no box answers", () => {
     const banners = deepBanners(el.shadowRoot!);
     expect(banners).toHaveLength(1);
     expect(banners[0]!.getAttribute("message")).toBe(UNREACHABLE);
-    expect(deepText(el.shadowRoot!)).not.toContain(t("refresh.try_now"));
+    expect(el.shadowRoot!.querySelector("[data-refresh-notice][data-active]")).toBeNull();
   });
 
   it("reads the Floor again from the notice's one Try again", async () => {

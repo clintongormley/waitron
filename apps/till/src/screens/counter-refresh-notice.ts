@@ -14,7 +14,9 @@ export function renderRefreshNotice(
     data-refresh-notice=${list}
     ?data-active=${retry !== undefined}
   >
-    <p class="refresh-message" role="status">${retry === undefined ? "" : t(retry.messageKey)}</p>
+    <p class="refresh-message" role="status" data-danger-title>
+      ${retry === undefined ? "" : t(retry.messageKey)}
+    </p>
     ${
       retry === undefined
         ? nothing
@@ -32,7 +34,7 @@ export function renderRefreshNotice(
               data-refresh-retry
               .loading=${retry.inFlight}
               @click=${() => void retryRefresh()}
-              >${t("refresh.try_now")}</wt-button
+              >${t("server.try_again")}</wt-button
             >`
     }
   </div>`;

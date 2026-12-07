@@ -1,4 +1,5 @@
 import { css, unsafeCSS } from "lit";
+import { dangerPanelStyles } from "@waitron/ui/src/danger-panel.js";
 import { PHONE_WIDTH } from "./widgets/chooser-styles.js";
 import { tillAppLayoutStyles } from "./till-app-layout-styles.js";
 import { finishOverpaidStyles } from "./widgets/finish-overpaid-sheet.js";
@@ -68,16 +69,10 @@ export const tillAppStyles = css`
     margin: 0;
   }
 
+  ${dangerPanelStyles(".refresh-notice[data-active]")}
+
   .refresh-notice[data-active] {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: var(--wt-space-2) var(--wt-space-3);
     margin: 0 0 var(--wt-space-3);
-    padding: var(--wt-space-3);
-    border-radius: var(--wt-radius-md);
-    background: var(--wt-color-warning);
-    color: var(--wt-color-on-warning);
   }
 
   /* On a phone the Counter runs to the screen's edges and insets its New order button. */
@@ -88,12 +83,7 @@ export const tillAppStyles = css`
     }
   }
 
-  .refresh-notice[data-active] .refresh-message {
-    font-weight: var(--wt-font-weight-bold);
-  }
-
   .refresh-countdown {
-    flex: 1;
     margin: 0;
   }
 
