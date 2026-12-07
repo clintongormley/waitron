@@ -775,6 +775,9 @@ describe("the device table", () => {
       .toBeVisible();
     expect(tableSearchInput(devicesTable(el).shadowRoot!)).toBeVisible();
     await expect
+      .element(page.getByRole("columnheader", { name: t("devices.name"), exact: true }))
+      .toBeVisible();
+    await expect
       .element(page.getByRole("columnheader", { name: t("devices.column_battery") }))
       .not.toBeInTheDocument();
     await expect

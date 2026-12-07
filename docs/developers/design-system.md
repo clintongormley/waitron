@@ -855,8 +855,8 @@ totals below the detail. Use a single heading row in a tree report with totals. 
 `label` for the first column and `cells` keyed by column. A total cell accepts text, numbers or Lit
 markup.
 
-`wt-data-table` keeps its toolbar available at every list size, so you can change a choice after
-it hides every row or the source list becomes empty. Configure it with `searchable`, a column
+Once a list loads, `wt-data-table` keeps its toolbar available at every size, so you can change a
+choice after it hides every row or the source list becomes empty. Configure it with `searchable`, a column
 `filter`, a `choosable` column with at least two movable columns (every column except the first and
 a `pinned: "end"` one), a tree's `expandAllLabel`, or a `toolbar-start`, `toolbar-end` or
 `toolbar-search` control. An empty list shows the empty message and any `empty-action` below the
