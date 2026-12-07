@@ -2129,3 +2129,38 @@ it("holds live replacement rows after a real pointer crosses a row", async () =>
   );
   expect(api.moveCourse).toHaveBeenCalledTimes(1);
 });
+
+it("shows saved Hold without warning and Fire now any time, and saves Hold with and without a warning", async () => {
+  const courses = COURSES.map((course) =>
+    course.id === "c1"
+      ? { ...course, heldUntilFired: true, fireAnyTime: false, warnMinutes: null }
+      : course.id === "c3"
+        ? { ...course, heldUntilFired: false, fireAnyTime: true }
+        : course,
+  );
+  const api = stubApi({}, courses);
+  const { el } = await mount(api);
+  el.showCourseSettings = true;
+  const timing = (name: RegExp) =>
+    page.getByRole("combobox", {
+      name: new RegExp(`when ordered at a table.*${name.source}`, "i"),
+    });
+  await expect.element(timing(/starters/)).toHaveTextContent(/no warning/i);
+  await expect.element(timing(/desserts/)).toHaveTextContent("Fire now, any time");
+  await timing(/mains/).click();
+  await page.getByRole("option", { name: /hold.*no warning/i }).click();
+  await settle(el);
+  expect(api.updateCourse).toHaveBeenCalledExactlyOnceWith("c2", {
+    heldUntilFired: true,
+    fireAnyTime: false,
+    warnMinutes: null,
+  });
+  await timing(/starters/).click();
+  await page.getByRole("option", { name: t("courses.warn_after").replace("{n}", "15") }).click();
+  await settle(el);
+  expect(api.updateCourse).toHaveBeenLastCalledWith("c1", {
+    heldUntilFired: true,
+    fireAnyTime: false,
+    warnMinutes: 15,
+  });
+});
