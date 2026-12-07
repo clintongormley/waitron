@@ -27,7 +27,7 @@ import {
   renderReceiptScreen,
   takenOffByNote,
 } from "./till-receipt-screen.js";
-import { ticketActions, type CustomerChangeReadApi } from "../widgets/ticket-actions.js";
+import { ticketActions, type TicketActions } from "../widgets/ticket-actions.js";
 import "@waitron/ui/src/components/wt-combobox.js";
 import {
   renderOpenInvoiceEmailDialog,
@@ -86,7 +86,7 @@ export class TillTicketView extends LitElement {
   @property({ attribute: false }) fullInvoiceApi?: TillReceiptFullInvoice["api"];
   @property() saleId = "";
   /** With `saleId`, offers a past full invoice's Change customer. */
-  @property({ attribute: false }) customerChangeApi?: CustomerChangeReadApi;
+  @property({ attribute: false }) customerChangeApi?: TicketActions["customerChangeApi"];
   /** How a full invoice just made from a receipt went, shown above it. */
   @property() fullInvoiceLine = "";
   /** A full invoice made from this receipt during this sign-in when the till did not open it. */

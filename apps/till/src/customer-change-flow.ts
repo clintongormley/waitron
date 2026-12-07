@@ -2,7 +2,7 @@ import { html, nothing, type ReactiveControllerHost } from "lit";
 import { CustomerChange } from "./state/customer-change.js";
 import "./widgets/customer-change-screen.js";
 import type { TillApi } from "./api/client.js";
-import type { CustomerChangeOpen } from "./widgets/ticket-actions.js";
+import type { CustomerChangeOpen } from "./screens/till-receipt-customer-change.js";
 import type { CustomerChangeOutcome } from "./api/customer-change-api.js";
 import { customerChangeDone } from "./state/customer-change-words.js";
 

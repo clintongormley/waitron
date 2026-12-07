@@ -334,7 +334,7 @@ import {
 } from "./screens/invoice-details-view.js";
 import { FullInvoiceReissueFlow } from "./full-invoice-reissue-flow.js";
 import { CustomerChangeFlow } from "./customer-change-flow.js";
-import type { CustomerChangeOpen } from "./widgets/ticket-actions.js";
+import type { CustomerChangeOpen } from "./screens/till-receipt-customer-change.js";
 import { payInvoiceFlows } from "./screens/pay-invoice.js";
 import "./widgets/make-now.js";
 import "./widgets/dead-ends-dialog.js";
