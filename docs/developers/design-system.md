@@ -8211,7 +8211,7 @@ for each discount it lists. A reason refused for want of a note moves to Add a f
 sent that the box leaves unanswered closes the sheet while a supervisor check left unanswered stays
 as the sheet's message, a PIN refused shows in the PIN window, a discount that no longer applies closes it for the
 sheet headed Not cancelled: check the discount, and after a changed read (the box no longer finding
-the dish counts as one) the sheet returns to the
+the dish, or refusing because someone else changed the order, counts as one) the sheet returns to the
 answers (or closes, saying the dish changed, when the read leaves nothing of the dish to cancel), its rows worked out again from the bill read again, with an amount only where the bill's
 lines and its summary were read at the revision the cancel's new read names. A refusal of the row's
 lines counts as a changed read only when the bill, read again, lists fewer of the row's dishes, and

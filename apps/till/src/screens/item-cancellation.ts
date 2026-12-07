@@ -673,9 +673,11 @@ export class ItemCancellation {
     if (!this.itemCancellationShown(open)) return;
     // The box refuses a row's lines alike for a fault in Waitron and for a row another till has
     // changed, so a row's refusal counts as a changed dish only when the bill now lists fewer of
-    // them; the box no longer finding the dish always does.
+    // them; the box no longer finding the dish always does, and so does a table's bill changed
+    // since the sheet read it, as on the Counter.
+    const outOfDate = refused?.code === "working_order.out_of_date";
     const code = !rowRefused
-      ? refused?.code === "tab.line_not_found"
+      ? refused?.code === "tab.line_not_found" || outOfDate
         ? "tab.cancel_context_changed"
         : (refused?.code ?? "server.internal")
       : after!.read && after!.ids.length < open.lineIds!.length
@@ -685,7 +687,7 @@ export class ItemCancellation {
     const said =
       code === "tab.free_item_with_dish"
         ? codeMessage(code, undefined, { reason })
-        : codeMessage(code);
+        : codeMessage(outOfDate ? "working_order.out_of_date" : code);
     const checking = this.host.billDiscounts.ask(error, {
       counter: open.counter !== undefined,
       wording: checkWording("cancel"),

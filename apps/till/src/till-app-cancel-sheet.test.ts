@@ -904,6 +904,73 @@ describe("a table's sent dish cancels in a step sheet", () => {
     expect(cancelSheet(el)!.busy).toBe(false);
   });
 
+  it.each([
+    ["no longer finds it", { code: "tab.line_not_found" }],
+    ["finds nothing left to cancel", "all cancelled"],
+  ] as const)(
+    "reads the dish again and closes, saying the dish changed, when someone else changed the order and the read again %s",
+    async (_, after) => {
+      const read = cancellationStubs().getCancellation;
+      let changed = false;
+      const getCancellation = vi.fn(async (...args: [unknown, string]) => {
+        const one: CancellationRead = await read(...args);
+        if (!changed) return one;
+        if (after !== "all cancelled") throw after;
+        return {
+          ...one,
+          context: {
+            ...one.context,
+            components: one.context.components.map((component) => ({
+              ...component,
+              cancelledQuantity: component.quantity,
+            })),
+          },
+        };
+      });
+      const previewAdjustment = vi.fn(async () => {
+        changed = true;
+        throw { code: "working_order.out_of_date", status: 409 };
+      });
+      const el = await tableWithSentWine({ getCancellation, previewAdjustment });
+      await openCancelSheet(el);
+      await tapInSheet(el, '[data-answer="cancel.started_no_charge"]');
+      await tapInSheet(el, "[data-reason]");
+      expect(previewAdjustment).toHaveBeenCalledTimes(1);
+      await expect.poll(() => getCancellation.mock.calls.length).toBe(2);
+      await flush(el);
+      expect(cancelSheet(el)).toBeNull();
+      expect(banner(el)?.textContent?.trim()).toBe(codeMessage("tab.cancel_context_changed"));
+    },
+  );
+
+  it("opens afresh on the dish, saying someone else changed the order, when the order changed but the dish read again is all there", async () => {
+    const read = cancellationStubs().getCancellation;
+    let reads = 0;
+    const getCancellation = vi.fn(async (...args: [unknown, string]) => {
+      reads += 1;
+      return { ...(await read(...args)), revision: 2 + reads, billRevision: reads };
+    });
+    const el = await tableWithSentWine({
+      getCancellation,
+      previewAdjustment: vi
+        .fn()
+        .mockRejectedValue({ code: "working_order.out_of_date", status: 409 }),
+    });
+    await openCancelSheet(el);
+    const first = cancelSheet(el)!.consent;
+    await tapInSheet(el, '[data-answer="cancel.started_no_charge"]');
+    await tapInSheet(el, "[data-reason]");
+    await expect.poll(() => getCancellation.mock.calls.length).toBe(2);
+    await flush(el);
+    await expect.poll(() => cancelSheet(el)?.consent).not.toBe(first);
+    await cancelSheet(el)!.updateComplete;
+    expect(stepSheet(el).message).toBe(codeMessage("working_order.out_of_date"));
+    expect(cancelSheet(el)!.busy).toBe(false);
+    expect(
+      cancelSheet(el)!.shadowRoot!.querySelector('[data-answer="cancel.started_no_charge"]'),
+    ).not.toBeNull();
+  });
+
   it("closes, saying the dish changed, when a free dish coming back with it leaves nothing to cancel on the dish read again", async () => {
     const read = cancellationStubs().getCancellation;
     let cancelledElsewhere = false;

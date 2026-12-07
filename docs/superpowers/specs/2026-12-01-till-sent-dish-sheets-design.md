@@ -163,7 +163,8 @@ tables' 412 px panel, placed by §9's rule against the basket row whose Cancel o
 Pay; on a phone it still rises from the bottom. While it is open, that basket row is boxed as an
 opened row is, as phone A draws the dish's row. On a table and on the Counter, a refusal because the box
 no longer finds the dish counts as a changed read, so the sheet closes saying the dish changed once
-none of it is left.
+none of it is left. On a table a refusal because someone else changed the order counts as one too,
+as it already did on the Counter.
 
 ### 3. Discount (owner approved phones 3 and 4)
 
