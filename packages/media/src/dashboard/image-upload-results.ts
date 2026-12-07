@@ -1,4 +1,4 @@
-import { codeMessage, currentLocale } from "@waitron/dashboard-kit";
+import { codeMessage, currentLocale, formatBytes } from "@waitron/dashboard-kit";
 import { liveMediaImage } from "@waitron/ui/src/live-media-image.js";
 import { html, nothing } from "lit";
 import { guard } from "lit/directives/guard.js";
@@ -28,12 +28,13 @@ interface Actions {
 
 function failure(item: BatchPhoto, actions: Actions) {
   switch (item.error) {
-    case "image.too_large": {
-      const size = new Intl.NumberFormat(currentLocale(), { maximumFractionDigits: 1 }).format(
-        Math.ceil((item.file.size * 10) / (1024 * 1024)) / 10,
-      );
-      return { text: t("image.upload_too_large").replace("{size}", size) };
-    }
+    case "image.too_large":
+      return {
+        text: t("image.upload_too_large").replace(
+          "{size}",
+          formatBytes(item.file.size, currentLocale()),
+        ),
+      };
     case "image.invalid_file":
     case "media.unsupported_type":
       return { text: t("image.upload_unreadable") };

@@ -62,7 +62,7 @@ const en = {
     "Low resolution ({dimensions} px). It will look blurry on the customer menu.",
   "image.upload_wide": "Very wide photo. Check what shows in the square.",
   "image.upload_tall": "Very tall photo. Check what shows in the square.",
-  "image.upload_too_large": "Too large ({size} MB). Export a smaller copy, up to 20 MB.",
+  "image.upload_too_large": "Too large ({size}). Export a smaller copy, up to 20 MB.",
   "image.upload_unreadable":
     "This file couldn't be read as a photo. Use a JPEG, PNG or WebP photo.",
   "image.upload_connection": "Not uploaded: the connection dropped.",
@@ -208,7 +208,7 @@ const es: Record<keyof typeof en, string> = {
   "image.upload_wide": "Foto muy ancha. Comprueba qué se ve en el cuadrado.",
   "image.upload_tall": "Foto muy alta. Comprueba qué se ve en el cuadrado.",
   "image.upload_too_large":
-    "Demasiado grande ({size} MB). Exporta una copia más pequeña, de hasta 20 MB.",
+    "Demasiado grande ({size}). Exporta una copia más pequeña, de hasta 20 MB.",
   "image.upload_unreadable":
     "No se ha podido leer este archivo como foto. Usa una foto JPEG, PNG o WebP.",
   "image.upload_connection": "No se ha subido: se ha cortado la conexión.",
@@ -351,7 +351,7 @@ const catalanMedia = {
     "Resolució baixa ({dimensions} px). A la carta per als clients es veurà borrosa.",
   "image.upload_wide": "Foto molt ampla. Comprova què es veu al quadrat.",
   "image.upload_tall": "Foto molt alta. Comprova què es veu al quadrat.",
-  "image.upload_too_large": "El fitxer ocupa {size} MB i supera el límit de 20 MB.",
+  "image.upload_too_large": "El fitxer ocupa {size} i supera el límit de 20 MB.",
   "image.upload_unreadable": "No s’ha pogut llegir el fitxer com a foto.",
   "image.upload_connection": "No s’ha pujat: s’ha tallat la connexió.",
   "image.upload_refused": "No s’ha pujat: {reason}",
