@@ -43,6 +43,11 @@ export const firstReadNoticeStyles = css`
     z-index: 1;
   }
 
+  .read-list-shapes + .first-read-notice[data-stage="waiting"]:not(.inline) {
+    inset-block-start: calc(var(--wt-space-4) + 1px);
+    min-block-size: var(--wt-tap-min);
+  }
+
   .first-read-notice.inline {
     position: relative;
     inset: auto;
