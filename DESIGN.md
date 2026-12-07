@@ -648,9 +648,9 @@ spec" is `docs/superpowers/specs/2026-11-26-till-handheld-redesign-design.md`.
 
 ### List rows
 
-- **Use:** dashboard: `wt-data-table` rows, opening from a click anywhere. A row or Edit action that opens an item is a real link to that item's address: a plain click opens it in place, a new tab opens it on its own page; tables outside `wt-data-table` (a product's attached Extras and Options) use the same shared row link. On a phone, `phoneRow` (`apps/dashboard/src/widgets/phone-row.ts`): bold name, status at the end, muted details under, ⋮ kept. Till: `wt-menu-row` (label, muted value, › when it opens a step, no leading icon); `wt-answer-row` (answer with detail and amount); `wt-choice-tile size="row"` (found receipt's actions, leading icon).
-- **Owner decision:** click anywhere, 3 Dec 2026 (`.claude/rules/ui.md`); real links, 4 Dec 2026 (`docs/superpowers/specs/2026-12-04-items-open-as-links-design.md`); phone rows, 4 Dec 2026, Devices and Card readers only (`docs/superpowers/specs/2026-12-04-a1851-devices-and-pairing-design.md` Q9, `…-a1854-card-readers-design.md` Q5); till rows, the till spec §14.2 and §7.13.
-- **UNDECIDED:** One row per item on a phone for every dashboard list, or only Devices and Card readers (approved 4 Dec); other lists scroll sideways today.
+- **Use:** dashboard: `wt-data-table` rows, opening from a click anywhere. A row or Edit action that opens an item is a real link to that item's address: a plain click opens it in place, a new tab opens it on its own page; tables outside `wt-data-table` (a product's attached Extras and Options) use the same shared row link. On a phone, every dashboard list is one row per item, drawn by `phoneRow` (`apps/dashboard/src/widgets/phone-row.ts`): bold name, status at the end, muted details under, ⋮ kept. Reports keep their table and scroll sideways inside their card. Card readers and Device profiles use it today; the other lists still scroll sideways until lane D's A1920 moves them. Till: `wt-menu-row` (label, muted value, › when it opens a step, no leading icon); `wt-answer-row` (answer with detail and amount); `wt-choice-tile size="row"` (found receipt's actions, leading icon).
+- **Owner decision:** click anywhere, 3 Dec 2026 (`.claude/rules/ui.md`); real links, 4 Dec 2026 (`docs/superpowers/specs/2026-12-04-items-open-as-links-design.md`); phone rows, 7 Dec 2026, "Yes, every list (Recommended)" (`~/waitron-campaign-shared/desk/done/20261207-1148-p-a1906-phone-rows.md`, frames `mockups/2026-12-07-phone-rows/`), extending Devices and Card readers of 4 Dec 2026 (`docs/superpowers/specs/2026-12-04-a1851-devices-and-pairing-design.md` Q9, `…-a1854-card-readers-design.md` Q5); till rows, the till spec §14.2 and §7.13.
+- **UNDECIDED:** in one row per item, where Products' Available switch goes, and whether Floor plans' zone lines stay tappable (`mockups/2026-12-07-phone-rows/NOTES.md`; A1920).
 - **Opened from a product:** an attached Extra or Option list, and an option opened from a product, have no address under the product. A new tab (Ctrl or Cmd click, or a middle click) opens the list or option on its own page in Extras or Options; a plain click still opens it in place over the product. This is the one exception to "a row that opens an item is a link to that item's address".
 - **Decision:** the watcher's rulings of 7 Dec 2026 09:11 and 12:01 (`~/waitron-campaign-h/questions.md`, A1844), inside the owner's ask of 4 Dec 2026 ("all edit-items should be actual links", `docs/superpowers/specs/2026-12-04-items-open-as-links-design.md` §1).
 
@@ -831,6 +831,9 @@ drawing that no longer counts. A screen with no entry: see the last part, "Scree
   round 13. Approved 2 Dec.
 - **Devices and pairing:** `mockups/2026-12-04-devices-pairing/` `d1`–`d5`, `m1`–`m7`, `d2-dark`,
   `m3-dark`. Spec: `2026-12-04-a1851-devices-and-pairing-design.md`. Approved 4 Dec.
+- **Dashboard lists on a phone:** `mockups/2026-12-07-phone-rows/` right halves of
+  `staff-`, `products-`, `printers-` and `floor-plans-today-vs-rows.png`, with Devices `m7`. Spec:
+  none; the owner's answer in `desk/done/20261207-1148-p-a1906-phone-rows.md`. Approved 7 Dec.
 - **Device profiles:** `mockups/2026-12-04-a1849-device-profiles/` `caps`, `add`, `equip`, `list`,
   `kitchen`. Spec: `2026-12-04-a1849-device-profiles-redesign-design.md`. Approved 4 Dec.
 - **A profile's home tab:** `shots/menu-editor-mock-10.png`, `-11.png`. Spec:
