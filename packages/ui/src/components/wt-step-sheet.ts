@@ -173,6 +173,7 @@ export class WtStepSheet extends LitElement {
         padding-inline: 0;
         background: transparent;
         box-shadow: none;
+        --wt-form-actions-surface: var(--wt-dialog-surface);
       }
       wt-dialog.form .rows {
         padding: var(--wt-space-2) var(--wt-space-5) var(--wt-space-4);

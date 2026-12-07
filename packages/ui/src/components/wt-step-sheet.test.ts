@@ -237,6 +237,22 @@ it("gives a form actions row inside it the sheet's own surface, whatever its pag
   expect(getComputedStyle(el.querySelector("wt-form-actions")!).backgroundColor).toBe(painted);
 });
 
+it("gives a form actions row in a modal form the dialog's raised surface, not the plain one", async () => {
+  const el = await openSheet(
+    "modal form-layout",
+    "<wt-form-actions><button>Print</button></wt-form-actions>",
+  );
+  el.style.setProperty("--wt-color-surface", "rgb(10, 10, 10)");
+  el.style.setProperty("--wt-color-surface-raised", "rgb(20, 20, 20)");
+  const dialog = el
+    .shadowRoot!.querySelector("wt-dialog")!
+    .shadowRoot!.querySelector<HTMLElement>('[part="dialog"]')!;
+  expect(getComputedStyle(dialog).backgroundColor).toBe("rgb(20, 20, 20)");
+  expect(getComputedStyle(el.querySelector("wt-form-actions")!).backgroundColor).toBe(
+    "rgb(20, 20, 20)",
+  );
+});
+
 describe("modal sheets", () => {
   it("centres a compact modal at wide widths and keeps the bottom sheet on a phone", async () => {
     const original = [window.innerWidth, window.innerHeight] as const;
