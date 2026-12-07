@@ -791,16 +791,23 @@ it("dates a finished day's clock-out that falls on the next day", async () => {
   ]);
 });
 
+const leafTexts = (range: Element) =>
+  [...range.querySelectorAll("span")].filter((span) => !span.querySelector("span"));
+
 it.each([
-  { width: 320, dashboard: false },
-  { width: 344, dashboard: false },
-  { width: 390, dashboard: false },
-  { width: 320, dashboard: true },
-  { width: 344, dashboard: true },
-  { width: 390, dashboard: true },
+  { width: 320, dashboard: false, wide: false },
+  { width: 344, dashboard: false, wide: false },
+  { width: 390, dashboard: false, wide: false },
+  { width: 420, dashboard: false, wide: false },
+  { width: 320, dashboard: true, wide: false },
+  { width: 344, dashboard: true, wide: false },
+  { width: 390, dashboard: true, wide: false },
+  { width: 420, dashboard: true, wide: false },
+  { width: 320, dashboard: false, wide: true },
+  { width: 320, dashboard: true, wide: true },
 ])(
-  "wraps a dated clock-out clear of the worked total at $width px (dashboard: $dashboard)",
-  async ({ width, dashboard }) => {
+  "wraps a dated clock-out clear of the worked total at $width px (dashboard: $dashboard, wider letters: $wide)",
+  async ({ width, dashboard, wide }) => {
     const size = { width: window.innerWidth, height: window.innerHeight };
     await page.viewport(width, 844);
     try {
@@ -821,6 +828,8 @@ it.each([
       );
       const rows = [...root.querySelectorAll(".finished li")];
       const [dated, ownRange, sameDay] = rows.map((row) => row.querySelector(".time-range")!);
+      // Wider letters stand in for a device whose fonts are wider than this machine's.
+      if (wide) (dated as HTMLElement).style.letterSpacing = "2px";
       expect(dated!.textContent).toBe("20:00 – Wed 14 Oct 01:30");
       const total = rows[0]!.querySelector("[data-worked]")!.getBoundingClientRect();
       expect(dated!.getBoundingClientRect().right).toBeLessThanOrEqual(total.left);
@@ -828,8 +837,16 @@ it.each([
         (row) => row.querySelector("[data-worked]")!.getBoundingClientRect().right,
       );
       expect(new Set(rights).size).toBe(1);
-      await expect.element(page.getByText("Wed 14 Oct 01:30", { exact: true })).toBeVisible();
-      expect(lineCount(page.getByText("Wed 14 Oct 01:30", { exact: true }).element())).toBe(1);
+      const pieces = leafTexts(dated!);
+      expect(pieces.map((piece) => piece.textContent)).toEqual(["20:00 –", "Wed 14 Oct", "01:30"]);
+      expect(pieces.map(lineCount)).toEqual([1, 1, 1]);
+      const [, date, time] = pieces.map((piece) => piece.getBoundingClientRect());
+      const end = pieces[1]!.parentElement!.cloneNode(true) as HTMLElement;
+      end.style.cssText = "position: absolute; display: inline-block; text-wrap: nowrap";
+      dated!.append(end);
+      const endFits = end.getBoundingClientRect().width <= dated!.parentElement!.clientWidth;
+      end.remove();
+      expect(date!.top === time!.top).toBe(endFits);
       expect([ownRange, sameDay].map((range) => range!.textContent)).toEqual([
         "10:00 – 17:00",
         "10:00 – 17:00",
