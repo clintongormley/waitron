@@ -10,7 +10,7 @@ import { counterStep, sentDishStep } from "./sent-dish-step.js";
 import "./supervisor-override-dialog.js";
 
 export interface CancelSheetView {
-  /** Where the table screen is drawn. */
+  /** Where the table or Counter screen is drawn. */
   root: ParentNode;
   open: CancellingItem;
   cancellation: Pick<
@@ -47,7 +47,7 @@ export function cancelSheetView(view: CancelSheetView): TemplateResult {
   const close = () => cancellation.closeCancelItem();
   const counter = open.counter !== undefined;
   const step = counter
-    ? counterStep({ showing: view.showing, close }, view.dismissed)
+    ? counterStep(view.root, open.lineId, { showing: view.showing, close }, view.dismissed)
     : sentDishStep(view.root, open.lineId, { showing: view.showing, close, busy });
   const sheet = html`<till-cancel-sheet
     style=${styleMap(step.style)}

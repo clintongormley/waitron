@@ -8218,9 +8218,11 @@ the sheet closes with that message once none of them is left; otherwise the shee
 and says only "Request unsuccessful, please try again." Back on the answers is named for the dish and reopens its More sheet;
 on a later step it goes back one step. The Counter opens the same sheet, headed "Cancel {dish}", with
 no Back on its answers; its amounts are worked out from the Counter's own lines, and shown only where
-those lines and the order's discounts were read at the revision the cancel's read names. There a
-changed read, a refusal of the row's lines, or a refusal because someone else changed the order
-reads the order again and opens the sheet afresh on its answers for what is left, saying the refusal
+those lines and the order's discounts were read at the revision the cancel's read names. On a wide till it
+is the tables' panel, placed by the same rule against the basket row whose Cancel or × opened it
+(that row as `clear`, Pay as `floor`); on a phone it rises from the bottom. There a
+changed read, a refusal of the row's lines, a refusal because someone else changed the order, or the
+box no longer finding the dish reads the order again and opens the sheet afresh on its answers for what is left, saying the refusal
 (for the row's lines, as above); it closes saying the dish changed when the fresh read leaves nothing
 of the dish to cancel. A row of one dish with no Serve buttons,
 because a dish left is held or not released, or because it is wholly served or cancelled but

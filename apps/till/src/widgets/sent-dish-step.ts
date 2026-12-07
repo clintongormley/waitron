@@ -50,17 +50,22 @@ export function sentDishStep(
   };
 }
 
-/** A step the Counter raises for a sent dish in its basket: in the sheet's own place, with no Back on its
- * answers, and `dismissed` handing focus back once a dismissal closes it. */
+/** A step the Counter raises for a sent dish in its basket, with no Back on its answers, and
+ * `dismissed` handing focus back once a dismissal closes it. On a wide till it is drawn as a table's
+ * is: beside the basket row whose Cancel is `lineId`'s, kept clear of that row and above Pay. */
 export function counterStep(
+  root: ParentNode,
+  lineId: string,
   step: Omit<SentDishStepState, "busy">,
   dismissed: () => void,
 ): SentDishStep {
+  const screen = root.querySelector("till-counter-screen")?.shadowRoot;
+  const anchor = screen?.querySelector("till-basket")?.cancelControl(lineId) ?? null;
   return {
     style: {},
-    anchor: null,
-    floor: null,
-    clear: null,
+    anchor,
+    floor: screen?.querySelector(".payment-cell") ?? null,
+    clear: anchor?.closest(".entry") ?? null,
     dismiss: () => {
       if (!step.showing()) return;
       step.close();

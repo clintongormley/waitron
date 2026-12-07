@@ -2685,6 +2685,54 @@ describe("till-app: comping a stored counter order", () => {
       expect(cancelItem).not.toHaveBeenCalled();
     });
 
+    const frames = async () => {
+      for (let i = 0; i < 2; i += 1) await new Promise((resolve) => requestAnimationFrame(resolve));
+    };
+    const croquetasRow = (el: TillApp) =>
+      inBasket(el, '[data-cancel-line="0"]')!.closest(".entry")!;
+
+    it("opens beside the dish's basket row at 1280 × 800, level with it and above Pay, every step in one place", async () => {
+      await page.viewport(1280, 800);
+      try {
+        const { el, sheet, step } = await opened();
+        const pay = counter(el).shadowRoot!.querySelector(".payment-cell")!;
+        const panel = step.shadowRoot!.querySelector(".sheet")!;
+        const placed = async (name: string) => {
+          await frames();
+          expect(step.hasAttribute("data-sheet-panel"), name).toBe(true);
+          const box = panel.getBoundingClientRect();
+          const row = croquetasRow(el).getBoundingClientRect();
+          const where = `${name}: ${JSON.stringify({ box, row })}`;
+          expect(box.right, where).toBeLessThanOrEqual(row.left);
+          expect(box.top, where).toBe(row.top);
+          expect(box.bottom, where).toBeLessThanOrEqual(pay.getBoundingClientRect().top);
+          return box;
+        };
+        const answers = await placed("answers");
+        await userEvent.click(
+          sheet.shadowRoot!.querySelector<HTMLElement>('[data-answer="cancel.started_charge"]')!,
+        );
+        await expect.poll(() => sheet.shadowRoot!.querySelector("[data-no-reason]")).not.toBeNull();
+        const why = await placed("why");
+        expect([why.left, why.top]).toEqual([answers.left, answers.top]);
+      } finally {
+        await page.viewport(1280, 900);
+      }
+    });
+
+    it("rises from the bottom across a phone", async () => {
+      await page.viewport(390, 800);
+      try {
+        const { step } = await opened();
+        await frames();
+        expect(step.hasAttribute("data-sheet-panel")).toBe(false);
+        const box = step.shadowRoot!.querySelector(".sheet")!.getBoundingClientRect();
+        expect([box.left, box.right]).toEqual([0, 390]);
+      } finally {
+        await page.viewport(1280, 900);
+      }
+    });
+
     it("shows no amount while the Counter's order holds a whole-bill percentage discount", async () => {
       const discount: PendingDiscountView = {
         id: "d-1",
