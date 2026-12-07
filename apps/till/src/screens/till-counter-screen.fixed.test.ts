@@ -135,7 +135,8 @@ it("keeps Pay available while a partly paid order's balance loads", async () => 
   expect(tender.shadowRoot!.querySelector("[data-counter-pay]")?.textContent).toContain("9,60");
 
   el.store.removeLine(1);
-  el.store.addProduct({ ...dish, unitPrice: "6.00" }, "1", undefined, el.store.lines[0]);
+  el.store.removeLine(0);
+  el.store.addProduct({ ...dish, unitPrice: "6.00" }, "1");
   await el.updateComplete;
   await tender.updateComplete;
   expect(tender.shadowRoot!.querySelector("[data-counter-pay]")).toBeNull();

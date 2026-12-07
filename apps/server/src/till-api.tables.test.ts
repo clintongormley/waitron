@@ -22,6 +22,8 @@ import {
   createMenu,
   createCategory,
   createProduct,
+  createUnit,
+  updateUnit,
   setProductVariants,
 } from "@waitron/menu";
 import { jobOrigin, nodeId as brandNodeId } from "@waitron/shared";
@@ -482,6 +484,55 @@ describe("table + tab routes", () => {
     expect(lines[0]!.servedAt).not.toBeNull();
     expect(lines[1]).toMatchObject({ lineNo: 2, quantity: "1.000", servedAt: null });
     expect(lines[2]).toMatchObject({ lineNo: 3, quantity: "1.000", servedAt: null });
+  });
+
+  it("reads the way each dish was sold after its unit switches from measures to portions", async () => {
+    const { id, offer, unitId } = await withTransaction(suite.db, async (tx) => {
+      const unit = await createUnit(
+        tx,
+        {
+          staffName: "Millilitre",
+          staffAbbreviation: "ml",
+          name: {},
+          abbreviation: {},
+          precision: 0,
+          measure: true,
+        },
+        "es-ES",
+      );
+      const category = await createCategory(tx, { name: "Measured drinks" });
+      const juice = await createProduct(tx, {
+        categoryId: category.id,
+        name: "Orange juice",
+        unitId: unit.id,
+        unitPrice: "0.02",
+      });
+      const offers = await offerProducts(tx, {
+        zone: { zoneId: tablesZoneId },
+        orderStart: "table",
+        productIds: [juice.id],
+      });
+      const table = await createTable(tx, { label: "Measured", zoneId: tablesZoneId });
+      return { id: table.id, offer: offers.offerFor(juice.id), unitId: unit.id };
+    });
+    const { tabId, partyId } = await seat(id);
+    expect(
+      (
+        await sendRound(partyId, [
+          { menuItemId: offer, quantity: "250" },
+          { menuItemId, quantity: "1" },
+        ])
+      ).status,
+    ).toBe(200);
+    await withTransaction(suite.db, (tx) => updateUnit(tx, unitId, { measure: false }, "es-ES"));
+
+    const response = await request(`/api/working-orders/${tabId}/lines`);
+    expect(response.status).toBe(200);
+    const { lines } = await response.json();
+    expect(lines).toMatchObject([
+      { quantity: "250.000", unitPrecision: 0, countsWholePortions: false },
+      { quantity: "1.000", unitPrecision: 0, countsWholePortions: true },
+    ]);
   });
 
   it("the tab-lines read carries no venue switch", async () => {

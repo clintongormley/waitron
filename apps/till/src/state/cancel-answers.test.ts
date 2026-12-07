@@ -50,7 +50,7 @@ const read = (
 const facts = (over: Partial<CancelFacts> = {}): CancelFacts => ({
   lineId: "dish-1",
   lineIds: undefined,
-  unitPrecision: 0,
+  wholeLine: false,
   consent: read(),
   refundAvailable: false,
   ...over,
@@ -142,8 +142,8 @@ describe("the window's options, moved unchanged", () => {
       quantity: "1.250",
       cancelledQuantity: "0.500",
     });
-    expect(cancelRemaining(facts({ consent, unitPrecision: 3 }))).toBe("0.750");
-    expect(cancelQuantityValid(facts({ consent, unitPrecision: 3 }), { quantity: "0.750" })).toBe(
+    expect(cancelRemaining(facts({ consent, wholeLine: true }))).toBe("0.750");
+    expect(cancelQuantityValid(facts({ consent, wholeLine: true }), { quantity: "0.750" })).toBe(
       true,
     );
   });

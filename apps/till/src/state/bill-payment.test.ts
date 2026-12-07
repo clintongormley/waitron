@@ -679,6 +679,14 @@ describe("payLines", () => {
         parentLineNo: 2,
       }),
       row({ lineNo: 4, name: "Ham", quantity: "0.250", unitPrecision: 3, unitPriceGross: "40.00" }),
+      row({
+        lineNo: 6,
+        name: "Juice",
+        quantity: "250.000",
+        priceQuantity: "100.000",
+        unitPriceGross: "1.20",
+        countsWholePortions: false,
+      }),
       row({ lineNo: 5, name: "Tiramisu", unitPriceGross: "6.00" }),
     ];
 
@@ -706,6 +714,14 @@ describe("payLines", () => {
         name: "Ham",
         quantity: "0.25",
         total: "10.00",
+        unitTotal: null,
+      },
+      {
+        lineNo: 6,
+        lineId: "line-6",
+        name: "Juice",
+        quantity: "250",
+        total: "3.00",
         unitTotal: null,
       },
       {

@@ -148,6 +148,40 @@ describe("a table's sent dish cancels in a step sheet", () => {
     ).not.toBeNull();
   });
 
+  it("cancels the whole remaining measure after a charged cancellation", async () => {
+    const getCancellation = async (target: unknown, lineId: string) => {
+      const read = await cancellationStubs().getCancellation(target, lineId);
+      Object.assign(read.context.components[0]!, {
+        quantity: "250.000",
+        kitchenQuantity: "250.000",
+        cancelledQuantity: "50.000",
+      });
+      return read;
+    };
+    const cancelItem = vi.fn().mockResolvedValue({ revision: 2 });
+    const el = await tableWithSentWine({
+      getCancellation,
+      cancelItem,
+      getTabLines: vi.fn().mockResolvedValue({
+        lines: [{ ...sentWine, quantity: "250.000", countsWholePortions: false }],
+        revision: 1,
+      }),
+      readCurrentOrders: vi.fn().mockResolvedValue({
+        ...orders,
+        ungrouped: [{ ...orders.ungrouped[0], quantity: "250.000", countsWholePortions: false }],
+      }),
+    });
+    await openCancelSheet(el);
+    const root = cancelSheet(el)!.shadowRoot!;
+    expect(root.querySelector("wt-count-row")).toBeNull();
+    expect(root.querySelector("[data-whole-quantity]")?.textContent).toContain("200");
+    await tapInSheet(el, '[data-answer="cancel.started_charge"]');
+    await tapInSheet(el, "[data-no-reason]");
+    await expect
+      .poll(() => cancelItem.mock.calls[0]?.[2])
+      .toMatchObject({ quantity: "200.000", outcome: "keep_charge" });
+  });
+
   it("asks no started question after Cancel it instead…, and Back reopens the dish's ⋮ sheet", async () => {
     await page.viewport(1280, 800);
     const el = await tableWithSentWine();

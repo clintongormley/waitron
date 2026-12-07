@@ -456,10 +456,10 @@ export interface TabLine {
   cancelledQuantity?: string;
   /** Physical amount represented by one priced portion, frozen when the line was added. */
   priceQuantity?: string;
-  /** How many decimal places the line's unit takes, frozen when it was rung (0 = sold by the unit).
-   * The split reads this, never the product: a line sold as a variant names
-   * the variant, which is not one of the till's products. Absent reads as three places. */
+  /** Decimal places the recorded unit takes. A measure can take zero. */
   unitPrecision?: number | null;
+  /** Whether the dish was sold in counted portions. */
+  countsWholePortions?: boolean;
   unitPriceGross: string;
   /** The unit price the line had before a comp or a discount changed it; absent on a line no
    * adjustment has touched. */

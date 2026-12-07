@@ -97,6 +97,23 @@ describe("tabLineGross", () => {
 });
 
 describe("lineAdjustTarget", () => {
+  it("offers the whole measure for discount and still splits counted dishes", () => {
+    const juice = line({
+      quantity: "250.000",
+      priceQuantity: "100.000",
+      unitPriceGross: "1.20",
+      countsWholePortions: false,
+    });
+    const bottles = line({ quantity: "2.000", countsWholePortions: true });
+    expect(lineAdjustTarget(juice, [juice], "Juice")).toMatchObject({
+      quantity: "250",
+      total: "3.00",
+      unitTotal: null,
+      weighed: true,
+    });
+    expect(lineAdjustTarget(bottles, [bottles], "Bottles")).toMatchObject({ unitTotal: "9.00" });
+  });
+
   // Fails if an extra of a dish the kitchen has is not marked, so the dialog cannot say the kitchen
   // is told.
   it("marks an extra of a fired dish as one the kitchen is told about", () => {

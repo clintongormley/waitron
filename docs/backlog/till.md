@@ -687,11 +687,11 @@ are built with TILL-REDESIGN-1 and deleted as each lands. They were separate ent
     [zero-decimal measure test](../../packages/menu/src/units.operations.test.ts),
     [Finish table](../../apps/server/src/finish-party-service.ts),
     [service cancellation](../../apps/server/src/line-cancel.ts).
-  - A cancellation that reduces the charge can take part of a measured row. A comp or discount
-    refuses a partial quantity on a line with decimal places. Pay for items can take part of
-    any row, measured ones included, where its extras split evenly and the parts cost what the row
-    does; the till offers whole units of a larger row without extras. These paths use the stored row and its unit
-    precision, so a zero-decimal check alone cannot identify an ordinary whole dish.
+  - The box accepts an explicit partial cancellation that reduces the charge on a whole-number
+    measure. A comp or discount refuses a partial quantity on any measured line. The box accepts a
+    partial item payment where the extras split evenly and the parts cost what the row does, including
+    on measured lines. In Cancel and Pay for items, the till offers a measured dish as one choice.
+    Pay for items offers individual portions from counted rows without extras.
     [Price adjustments](../../apps/server/src/adjustments-apply.ts),
     [Pay for items](../../apps/server/src/pay-for-items.ts).
 - **A table's seats are a guide, never a limit (owner, 2026-10-08, A429 decision 6).** The seat
@@ -1469,6 +1469,10 @@ handles belong to A672. (2026-10-16: A672 built those corner handles.) The curre
 - **Part of a weighed line stays refused (Task 11, owner 2026-09-30).** Part of a weighed line
   stays refused for a give-away or a discount (`adjustment.weighed_partial`); staff discount the
   whole line instead.
+- **A measured line is one dish in Discount, Cancel and Pay for items (A1905, watcher,
+  2026-12-07 23:01, Lane H's questions.md).** The till uses the way the dish was sold, including
+  a whole-number measure such as ml. Cancel takes the entire remaining amount. The box applies
+  the 30 September give-away and discount rule to whole-number measures too.
 
 **What the till shows the NEXT operator when the previous one's request answers late; no
 change (owner decision 2026-09-23; PR #536).** The ticket belongs to the TILL, not to the operator

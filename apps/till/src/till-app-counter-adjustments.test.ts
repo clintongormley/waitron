@@ -2678,6 +2678,31 @@ describe("till-app: comping a stored counter order", () => {
       expect(amountOf(sheet, "cancel.started_no_charge")).toBe("−€6.00");
     });
 
+    it("offers the full measure on the Counter's Cancel sheet", async () => {
+      const listed = listing(4);
+      Object.assign(listed.lines[0]!, {
+        quantity: "250.000",
+        countsWholePortions: false,
+        unitPriceGross: "0.02",
+      });
+      const order = heldOrder(4);
+      order.lines[0]!.quantity = "250.000";
+      const read = counterCancellationRead();
+      Object.assign(read.context.components[0]!, {
+        quantity: "250.000",
+        kitchenQuantity: "250.000",
+      });
+      const { sheet } = await opened({
+        getTabLines: vi.fn().mockResolvedValue(listed),
+        retrieveWorkingOrder: vi.fn().mockResolvedValue(order),
+        getCancellation: vi.fn().mockResolvedValue(read),
+      });
+      expect(sheet.shadowRoot!.querySelector("wt-count-row")).toBeNull();
+      expect(sheet.shadowRoot!.querySelector("[data-whole-quantity]")?.textContent).toContain(
+        "250",
+      );
+    });
+
     it("closes on Escape, sending nothing", async () => {
       const cancelItem = vi.fn();
       const { el } = await opened({ cancelItem });
