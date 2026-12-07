@@ -209,9 +209,12 @@ reason that opens a further step ends with a ›, as Cancel's answers and reason
 button does not repeat a typed € amount the box takes off exactly, and puts its amount on its own
 line, without the dot, when words and amount do not fit one line; a typed value the sheet refuses
 greys the button and shows the field's own sentence beside the field as it is typed. After the
-second read: in a list where some answers end with a ›, every answer keeps the ›'s room, so the
-amounts line up; with an extra chosen, the button names the extra alone ("Make Peppers free"), as
-Back already names the dish.
+second read: where some of the answer rows directly inside one list end with a ›, every other
+shown answer row there keeps the ›'s room, so the amounts line up; with an extra chosen, the button
+names the extra alone ("Make Peppers free"), as Back already names the dish; and a refusal the box
+gives as `management.request_invalid` says only "Request unsuccessful, please try again.", the
+owner's words for a failure with no known cause. Unlike Cancel, the sheet does not read the bill
+again to say the dish changed.
 
 ### 4. Change… takes the dish back to New order (owner)
 
@@ -269,7 +272,8 @@ choosing it over holding the change back for an Undo bar). While the box answers
 tapped row busy and takes no other tap. When the box accepts, the sheet closes and the row shows the
 result (the dish gone, its charge changed, its new station). When the box refuses, the sheet stays
 open on the step the waiter was at, with today's refusal words for that code above the rows (as
-today's windows show them, `till-app.ts:15926–16070`), and the rows offered afresh from what the box
+today's windows show them, `till-app.ts:15926–16070`; on Discount, `management.request_invalid` is
+the exception §3 notes), and the rows offered afresh from what the box
 now says (for example, "Not started yet" no longer offered once the kitchen has started the dish).
 There is no Undo for sent-dish actions; the path to any of them is already three deliberate taps
 (⋮, the action, the answer).
