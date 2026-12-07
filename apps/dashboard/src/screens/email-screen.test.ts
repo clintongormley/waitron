@@ -360,7 +360,9 @@ it.each([
     ).toBe(false);
     await page.getByRole("textbox", { name: /Type the full email address/ }).fill(address);
     await page.getByRole("button", { name: "Send retry" }).click();
-    await vi.waitFor(() => expect(page.getByText(wording, { exact: true }).query()).not.toBeNull());
+    await vi.waitFor(() =>
+      expect(q(el, ".failure-row wt-notice")?.textContent?.trim()).toBe(wording),
+    );
     if (status === "queued" || status === "already_queued") {
       expect(retry.query()).toBeNull();
     }
@@ -371,8 +373,8 @@ it.each([
     if (status === "cooldown") {
       setLocale("es-ES");
       await vi.waitFor(() => {
-        expect(q(el, ".failure-row wt-notice")?.textContent).toContain(
-          "El siguiente desbloqueo estará disponible a partir del 2 dic 2026 13:00.",
+        expect(q(el, ".failure-row wt-notice")?.textContent?.trim()).toBe(
+          "Waitron Cloud puede levantar el bloqueo de una dirección una vez cada 30 días. El siguiente desbloqueo estará disponible a partir del 2 dic 2026 13:00.",
         );
       });
     }
