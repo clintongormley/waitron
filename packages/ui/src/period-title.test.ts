@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { formatMonthTitle, formatWeekTitle } from "./index.js";
+import { formatMonthInSentence, formatMonthTitle, formatWeekTitle } from "./index.js";
 
 /** "_" marks a no-break space: a week title may break only after its dash. */
 const kept = (title: string) => title.replaceAll("_", "\u00a0");
@@ -26,6 +26,12 @@ it("cuts a month to its first three letters", () => {
 it("names a month in full with its year, its first letter a capital and 'de' in Spanish", () => {
   expect(formatMonthTitle("2026-12", "en")).toBe("December 2026");
   expect(formatMonthTitle("2026-12", "es")).toBe("Diciembre de 2026");
+});
+
+it("keeps a Spanish month lowercase inside a sentence", () => {
+  expect(formatMonthInSentence("2026-12", "en")).toBe("December 2026");
+  expect(formatMonthInSentence("2026-12", "es")).toBe("diciembre de 2026");
+  expect(formatMonthInSentence("2026-01", "es-ES")).toBe("enero de 2026");
 });
 
 it("reads a full locale tag by its language", () => {

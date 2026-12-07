@@ -54,7 +54,7 @@ export { WtPriceInput } from "./components/wt-price-input.js";
 export { WtNumberStepper } from "./components/wt-number-stepper.js";
 export { WtStepper } from "./components/wt-stepper.js";
 export { periodStepper, periodStepperStyles, type PeriodStepperOptions } from "./period-stepper.js";
-export { formatMonthTitle, formatWeekTitle } from "./period-title.js";
+export { formatMonthInSentence, formatMonthTitle, formatWeekTitle } from "./period-title.js";
 export { WtShareList } from "./components/wt-share-list.js";
 export type { ShareListShare, ShareListState } from "./components/wt-share-list.js";
 export { WtFormActions, formMessage, formMessageStyles } from "./components/wt-form-actions.js";

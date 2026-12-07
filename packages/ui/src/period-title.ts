@@ -19,10 +19,15 @@ export function formatWeekTitle(from: string, to: string, language: string): str
     .replace("–\u00a0", "– ");
 }
 
-/** The period stepper's month title, "December 2026" or "Diciembre de 2026", for a `YYYY-MM`. */
-export function formatMonthTitle(month: string, language: string): string {
-  const title = calendarDateFormatter(locale(language), { month: "long", year: "numeric" }).format(
+/** A month with its year as it reads inside a sentence: "December 2026", "diciembre de 2026". */
+export function formatMonthInSentence(month: string, language: string): string {
+  return calendarDateFormatter(locale(language), { month: "long", year: "numeric" }).format(
     asUtc(`${month}-01`),
   );
+}
+
+/** The period stepper's month title, "December 2026" or "Diciembre de 2026", for a `YYYY-MM`. */
+export function formatMonthTitle(month: string, language: string): string {
+  const title = formatMonthInSentence(month, language);
   return title.charAt(0).toUpperCase() + title.slice(1);
 }

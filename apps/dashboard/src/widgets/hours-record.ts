@@ -1,7 +1,7 @@
 import { formatRecentMinute, subscribeLocalDay } from "@waitron/shared";
 import { LitElement, css, html, nothing } from "lit";
 import { customElement, property } from "lit/decorators.js";
-import { baseStyles, ChangeObserver } from "@waitron/ui";
+import { baseStyles, ChangeObserver, formatMonthInSentence } from "@waitron/ui";
 import type { PersonHours } from "@waitron/dashboard-modules";
 import { currentLocale, fill, t } from "../i18n/t.js";
 import { LocaleChangeController } from "../state/locale-controller.js";
@@ -233,10 +233,10 @@ export class HoursRecord extends LitElement {
       }
       ${view.closures.map((closure) => {
         const monthly = wholeMonth(closure.period);
-        const label = periodLabel(closure.period);
+        const month = formatMonthInSentence(closure.period.start.slice(0, 7), currentLocale());
         return html`<section data-closure=${closure.closureId}>
-          <h2>${monthly ? fill("hours.closed_month", { month: label }) : t("hours.frozen")}</h2>
-          ${monthly ? nothing : html`<p>${label}</p>`}
+          <h2>${monthly ? fill("hours.closed_month", { month }) : t("hours.frozen")}</h2>
+          ${monthly ? nothing : html`<p>${periodLabel(closure.period)}</p>`}
           <dl>
             <dt>${t("hours.closed_total")}</dt>
             <dd>${duration(closure.frozenWorkedMinutes)}</dd>

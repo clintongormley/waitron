@@ -137,6 +137,25 @@ it("separates open break, worker acknowledgement, frozen month and later impact"
     "+1 h 00 min",
   ]);
 });
+it("keeps the month lowercase inside the Spanish closed-month heading", async () => {
+  const view = hoursView();
+  view.closures = [
+    {
+      closureId: "frozen",
+      period: { start: "2025-12-01", end: "2026-01-01" },
+      clock: view.clock,
+      scheduledCloseAt: "2026-01-01T04:00Z",
+      closedAt: "2026-01-01T04:00Z",
+      closureHash: "stored",
+      frozenWorkedMinutes: 480,
+    },
+  ];
+  const { el } = await mount(view);
+  setLocale("es-ES");
+  await el.updateComplete;
+  const heading = el.shadowRoot!.querySelector("[data-closure] h2")!;
+  expect(heading.textContent!.trim()).toBe("Se ha cerrado diciembre de 2025");
+});
 it("does not describe a replaced automatic finish as still counted", async () => {
   const view = hoursView({ pending: { prompts: [], items: [], automaticEntryIds: [] } });
   view.record.entries[0]!.effective = false;
