@@ -215,6 +215,10 @@ export class WtFormActions extends LitElement {
   private watched!: Node;
   #focusFrame = 0;
   readonly #resize = new ResizeObserver(() => this.#fitBelow());
+  /** The scroller `#fitBelow` measured, observed as well: its padding can change while the row's
+   * size does not. */
+  #measured: Element | null = null;
+  #measureFrame = 0;
 
   override connectedCallback(): void {
     super.connectedCallback();
@@ -227,6 +231,8 @@ export class WtFormActions extends LitElement {
     super.disconnectedCallback();
     this.watched.removeEventListener("focusin", this.onFocusIn);
     this.#resize.unobserve(this);
+    cancelAnimationFrame(this.#measureFrame);
+    this.#measure(null);
     cancelAnimationFrame(this.#focusFrame);
     this.#focusFrame = 0;
   }
@@ -284,15 +290,28 @@ export class WtFormActions extends LitElement {
   /** Sizes the strip below the row to the bottom padding of the scroller that holds it. The page
    * holds it with none. */
   #fitBelow(): void {
-    let padding = "0px";
+    let scroller: Element | null = null;
     for (let at = flatParent(this); at && at !== document.body; at = flatParent(at)) {
       if (at instanceof Element && scrollsOverflow(at)) {
-        padding = getComputedStyle(at).paddingBottom;
+        scroller = at;
         break;
       }
     }
+    const padding = scroller ? getComputedStyle(scroller).paddingBottom : "0px";
     this.renderRoot.querySelector<HTMLElement>(".below")!.style.height = padding;
     this.renderRoot.querySelector<HTMLElement>(".bar")!.style.setProperty("--below", padding);
+    cancelAnimationFrame(this.#measureFrame);
+    // A frame later: observing the scroller, which sits above the row, from this observer's own
+    // callback leaves its first report undelivered, and the browser reports that as an error.
+    if (scroller !== this.#measured)
+      this.#measureFrame = requestAnimationFrame(() => this.#measure(scroller));
+  }
+
+  #measure(scroller: Element | null): void {
+    if (scroller === this.#measured) return;
+    if (this.#measured) this.#resize.unobserve(this.#measured);
+    if (scroller) this.#resize.observe(scroller);
+    this.#measured = scroller;
   }
 
   /** With no slotted element and no message shown, the row takes no room and covers nothing. */

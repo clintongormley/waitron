@@ -1,4 +1,4 @@
-import { afterEach, expect, test, vi } from "vitest";
+import { afterEach, beforeEach, expect, onTestFinished, test, vi } from "vitest";
 import { cleanup, host, mount } from "../test-helpers.js";
 import "./wt-button.js";
 import type { WtFormActions } from "./wt-form-actions.js";
@@ -7,7 +7,17 @@ import "./wt-form-actions.js";
 // Runs in Chromium, which has scroll-state container queries, and in WebKit
 // (WAITRON_UI_CORE_WEBKIT=1), which has not: the row must look held the same way in both.
 
-afterEach(cleanup);
+const errors: string[] = [];
+const recordError = (event: ErrorEvent) => errors.push(event.message);
+beforeEach(() => {
+  errors.length = 0;
+  window.addEventListener("error", recordError);
+});
+afterEach(() => {
+  window.removeEventListener("error", recordError);
+  cleanup();
+  expect(errors, "errors the page reported").toEqual([]);
+});
 
 const LINE = "rgb(4, 5, 6)";
 const UNPAINTED = "rgba(0, 0, 0, 0)";
@@ -64,6 +74,57 @@ test("while held, draws the border token's line along its top and paints the scr
   expect(line(row), "at the end").toBe(UNPAINTED);
   expect(paintsBelow(row), "nothing painted below a row at rest").toBe(false);
   expect(document.elementFromPoint(rested.left + 1, rested.bottom + 12)).toBe(scroller);
+});
+
+test("follows a change of its scroller's bottom padding that leaves the row's own size alone", async () => {
+  const { scroller, row } = await mountRow(
+    `<div ${PADDED}><div style="height: 1000px">Fields</div>${ROW}</div>`,
+  );
+  const size = row.getBoundingClientRect();
+  scroller.style.paddingBottom = "48px";
+  await frames();
+  expect(row.getBoundingClientRect().width, "the row's width unchanged").toBe(size.width);
+  expect(row.getBoundingClientRect().height, "the row's height unchanged").toBe(size.height);
+
+  await scrollTo(scroller, scroller.scrollHeight - scroller.clientHeight - 1);
+  const box = row.getBoundingClientRect();
+  expect(box.bottom, "held above the new padding").toBe(
+    scroller.getBoundingClientRect().bottom - 48,
+  );
+  expect(line(row), "line a pixel before rest").toBe(LINE);
+  expect(paintsBelow(row), "padding painted a pixel before rest").toBe(true);
+  const strip = below(row).getBoundingClientRect();
+  expect([strip.top, strip.height]).toEqual([box.bottom, 48]);
+  expect(document.elementFromPoint(box.left + box.width / 2, box.bottom + 40)).toBe(row);
+});
+
+test("stops observing a scroller it has left, measures the one it moves to, and observes nothing once removed", async () => {
+  const { scroller, row } = await mountRow(
+    `<div ${PADDED}><div style="height: 1000px">Fields</div>${ROW}</div>`,
+  );
+  const next = document.createElement("div");
+  next.style.cssText = "height: 200px; overflow-y: auto; padding-bottom: 40px";
+  host.append(next);
+  const observed = new Set<Element>();
+  const observe = ResizeObserver.prototype.observe;
+  const unobserve = ResizeObserver.prototype.unobserve;
+  vi.spyOn(ResizeObserver.prototype, "observe").mockImplementation(function (this, target, o) {
+    observed.add(target);
+    observe.call(this, target, o);
+  });
+  vi.spyOn(ResizeObserver.prototype, "unobserve").mockImplementation(function (this, target) {
+    observed.delete(target);
+    unobserve.call(this, target);
+  });
+  onTestFinished(() => vi.restoreAllMocks());
+  observed.add(scroller).add(row);
+
+  next.append(row);
+  await vi.waitFor(() => expect([...observed]).toEqual([row, next]));
+  expect(below(row).style.height, "measured from the new scroller").toBe("40px");
+
+  row.remove();
+  expect([...observed]).toEqual([]);
 });
 
 test("draws no line and paints nothing below it while nothing overflows", async () => {
