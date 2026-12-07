@@ -93,7 +93,8 @@ export function lastOrdersNote(
 ): TemplateResult {
   const parts = typeof words === "string" ? [words] : words;
   return html`<p class="last-orders-note" data-last-orders-note=${kind}>
-    <wt-icon name="clock" aria-hidden="true"></wt-icon><span>${dotParts(parts)}</span>
+    <span class="last-orders-clock"><wt-icon name="clock" aria-hidden="true"></wt-icon></span
+    ><span>${dotParts(parts)}</span>
   </p>`;
 }
 
@@ -121,15 +122,19 @@ export const lastOrdersNoteStyles = css`
 
   .last-orders-note {
     display: flex;
-    align-items: center;
+    align-items: flex-start;
     gap: var(--wt-space-2);
     margin: 0;
     color: var(--wt-color-text);
     font-weight: var(--wt-font-weight-bold);
   }
 
-  .last-orders-note wt-icon {
+  /* One line tall, so the clock sits level with the first line of a note that wraps. */
+  .last-orders-note > .last-orders-clock {
+    display: flex;
     flex-shrink: 0;
+    align-items: center;
+    block-size: 1lh;
   }
 
   .last-orders-note > span {

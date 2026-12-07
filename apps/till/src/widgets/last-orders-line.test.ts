@@ -57,4 +57,15 @@ describe("lastOrdersNote", () => {
       expect(Math.max(...textRects(part).map((box) => box.right))).toBeLessThanOrEqual(right);
     }
   });
+
+  it("sets the clock level with the first line, whether the note takes one line or several", async () => {
+    const middle = (box: DOMRect) => (box.top + box.bottom) / 2;
+    for (const width of [400, 160]) {
+      const { line } = await note(["Kitchen downstairs closed", "Bar last orders in 8 min"], width);
+      const first = textRects(line.querySelector(".dot-part")!)[0]!;
+      const icon = line.querySelector("wt-icon")!.getBoundingClientRect();
+      expect(drawnLines(line).length > 1).toBe(width === 160);
+      expect(Math.abs(middle(icon) - middle(first))).toBeLessThanOrEqual(1);
+    }
+  });
 });
