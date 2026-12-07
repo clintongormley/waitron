@@ -407,7 +407,9 @@ it("says so when the server could not set its clock from this device", () =>
     await expect.poll(() => page.locator("#clock-step").isVisible()).toBe(true);
     await page.getByRole("button", { name: words.thisDevice }).click();
     await expect.poll(() => page.locator("#clock-set-refused").isVisible()).toBe(true);
-    expect(await page.locator("#clock-set-refused").innerText()).toBe(words.setRefused);
+    expect(await page.locator("#clock-set-refused").innerText()).toBe(
+      "The box could not set its clock from this device.",
+    );
   }));
 
 it("on the box's own screen says its time does not count", () =>
@@ -417,7 +419,9 @@ it("on the box's own screen says its time does not count", () =>
     await page.getByLabel(es.keyLabel).fill(KEY);
     await page.getByRole("button", { name: es.keyContinue }).click();
     await expect.poll(() => page.locator("#clock-same_machine").isVisible()).toBe(true);
-    expect(await page.locator("#clock-same_machine").innerText()).toBe(es.onBox);
+    const refusal = await page.locator("#clock-same_machine").innerText();
+    expect(refusal).toBe(es.onBox);
+    expect(refusal).toMatch(/^[^.]+\.$/u);
     expect(await page.locator("#clock-device").innerText()).toBe("");
   }));
 
