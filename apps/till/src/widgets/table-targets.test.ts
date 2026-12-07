@@ -1,5 +1,8 @@
-import { describe, expect, it } from "vitest";
-import { partyScope } from "./table-targets.js";
+import { render } from "lit";
+import { afterEach, describe, expect, it } from "vitest";
+import { codeMessage } from "../i18n/codes.js";
+import { t } from "../i18n/t.js";
+import { partyScope, tableTarget } from "./table-targets.js";
 import type { TableParty, TableState } from "../api/floor-api.js";
 
 const tableRow = (id: string, label: string, over: Partial<TableState> = {}): TableState => ({
@@ -55,4 +58,59 @@ describe("partyScope", () => {
 
     expect(partyScope(typed, [{ ...tables[0]!, party: typed }])).toBe("Ana {tables} $& (Table 7)");
   });
+});
+
+describe("tableTarget", () => {
+  const today = {
+    placement: { x: 0, y: 0, width: 2, height: 2, shape: "round" as const, rotation: 0 },
+    seats: 2,
+    fixed: false,
+    takenOff: false,
+    joinId: null,
+    joinSeats: null,
+    zoneRevision: 0,
+    needsMoving: true,
+  };
+  const blocked = [
+    ["needs_clearing", tableRow("t6", "Table 6", { condition: "needs_clearing" })],
+    ["needs_moving", tableRow("t5", "Table 5", { today })],
+  ] as const;
+  const hosts: HTMLElement[] = [];
+  afterEach(() => hosts.splice(0).forEach((host) => host.remove()));
+
+  async function drawn(table: TableState, useTile: boolean) {
+    const host = document.createElement("div");
+    document.body.append(host);
+    hosts.push(host);
+    const picked: string[] = [];
+    render(
+      tableTarget(table, undefined, (each) => picked.push(each.id), useTile),
+      host,
+    );
+    const row = host.querySelector<
+      HTMLElement & { disabled: boolean; updateComplete: Promise<boolean> }
+    >(`[data-target="${table.id}"]`)!;
+    await row.updateComplete;
+    return { host, row, picked };
+  }
+
+  it.each(
+    blocked.flatMap(([code, table]) => [false, true].map((tile) => [code, tile, table] as const)),
+  )(
+    "draws a %s table (tile: %s) disabled, with its state word and no line saying why",
+    async (code, useTile, table) => {
+      const { host, row, picked } = await drawn(table, useTile);
+
+      expect(row.disabled).toBe(true);
+      const shown = useTile
+        ? row.shadowRoot!.querySelector("[part=hint]")!.textContent!
+        : row.textContent!;
+      expect(shown).toContain(t(`floor.${code}`));
+      expect(host.querySelector("[data-target-reason]")).toBeNull();
+      expect(host.querySelectorAll(".table-target > *")).toHaveLength(1);
+      expect(host.textContent).not.toContain(codeMessage(`table.${code}`));
+      row.click();
+      expect(picked).toEqual([]);
+    },
+  );
 });

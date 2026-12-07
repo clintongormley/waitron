@@ -576,9 +576,9 @@ describe("till-held-orders: moving a counter order to a table", () => {
     expect(target(el, "t9")!.textContent).toContain(t("floor.free"));
     expect(target(el, "t7")!.textContent).toContain(t("table.held_by").replace("{party}", "Luis"));
     expect(target(el, "t6")!.disabled).toBe(true);
-    expect(el.shadowRoot!.querySelector('[data-target-reason="t6"]')!.textContent!.trim()).toBe(
-      codeMessage("table.needs_clearing"),
-    );
+    expect(target(el, "t6")!.textContent).toContain(t("floor.needs_clearing"));
+    expect(el.shadowRoot!.querySelector("[data-target-reason]")).toBeNull();
+    expect(el.shadowRoot!.textContent).not.toContain(codeMessage("table.needs_clearing"));
   });
 
   it.each(["prepay", "ticket_then_pay", null] as const)(
@@ -772,9 +772,8 @@ describe("till-held-orders: moving a counter order to a table", () => {
     ).toEqual(["t1", "t2"]);
     expect(target(el, "t1")!.textContent).toContain(t("floor.needs_moving"));
     expect(target(el, "t1")!.disabled).toBe(true);
-    expect(el.shadowRoot!.querySelector('[data-target-reason="t1"]')!.textContent!.trim()).toBe(
-      codeMessage("table.needs_moving"),
-    );
+    expect(el.shadowRoot!.querySelector("[data-target-reason]")).toBeNull();
+    expect(el.shadowRoot!.textContent).not.toContain(codeMessage("table.needs_moving"));
     target(el, "t1")!.click();
     await el.updateComplete;
     expect(moved).toEqual([]);

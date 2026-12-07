@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, expect, it } from "vitest";
 import { userEvent } from "vitest/browser";
 import { cleanupWidgets, mountWidget } from "./test-helpers.js";
-import { setLocale } from "../i18n/t.js";
+import { setLocale, t } from "../i18n/t.js";
 import { codeMessage } from "../i18n/codes.js";
 import "./join-with-dialog.js";
 import type { TillJoinWithDialog } from "./join-with-dialog.js";
@@ -116,12 +116,15 @@ it("lists a table that needs moving but cannot pick it, saying why, and Needs cl
     { id: "t7", text: "7 Needs moving", disabled: true },
     { id: "t8", text: "8 Needs clearing", disabled: true },
   ]);
-  expect(el.shadowRoot!.querySelector('[data-target-reason="t7"]')!.textContent!.trim()).toBe(
-    codeMessage("table.needs_moving"),
+  expect(el.shadowRoot!.querySelector("[data-target-reason]")).toBeNull();
+  expect(el.shadowRoot!.querySelector('[data-target="t7"]')!.textContent).toContain(
+    t("floor.needs_moving"),
   );
-  expect(el.shadowRoot!.querySelector('[data-target-reason="t8"]')!.textContent!.trim()).toBe(
-    codeMessage("table.needs_clearing"),
+  expect(el.shadowRoot!.querySelector('[data-target="t8"]')!.textContent).toContain(
+    t("floor.needs_clearing"),
   );
+  expect(el.shadowRoot!.textContent).not.toContain(codeMessage("table.needs_moving"));
+  expect(el.shadowRoot!.textContent).not.toContain(codeMessage("table.needs_clearing"));
   el.shadowRoot!.querySelector<HTMLElement>('[data-target="t7"]')!.click();
   expect(seen).toEqual([]);
 });
