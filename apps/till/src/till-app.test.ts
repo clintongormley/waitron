@@ -26266,7 +26266,9 @@ describe("A737 post-invoice refund integration", () => {
 
     it("Back keeps the refund open while its answer is pending, then closes it before leaving the receipt", async () => {
       const answer = deferred<unknown>();
-      const giveBackCall = vi.fn((_saleId: string, _body: GiveBackWrite) => answer.promise);
+      const giveBackCall = vi.fn<(saleId: string, body: GiveBackWrite) => Promise<unknown>>(
+        () => answer.promise,
+      );
       const { el, view } = await open(giving({ giveBack: giveBackCall }));
       const window = await pressGoodwill(el);
       const documentPath = location.pathname;
