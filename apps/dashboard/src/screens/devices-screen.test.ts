@@ -484,7 +484,6 @@ describe("devices-screen", () => {
           api: stubApi({
             listDevices: vi.fn().mockResolvedValue([
               ...devices,
-              ...extraDevices,
               { ...devices[0]!, id: "d3", label: "Handheld", deviceProfileId: "dp2" },
               {
                 ...devices[0]!,
@@ -706,7 +705,7 @@ describe("the device table", () => {
     deviceProfileId: "dp1",
   };
 
-  it("shows default columns but keeps active choices removable when a live update leaves a short list", async () => {
+  it("keeps the saved columns and tools when a live update leaves a short list", async () => {
     const viewport: [number, number] = [innerWidth, innerHeight];
     await page.viewport(1280, 900);
     const key = "waitron.devices.table:columns";
@@ -741,18 +740,22 @@ describe("the device table", () => {
     liveData.invalidate([{ type: "devices", id: "changed-elsewhere" }]);
     await expect.poll(() => table().rows).toHaveLength(2);
     expect(table().shownKeys()).toEqual(["d1"]);
-    await expect.poll(secondHeading).toContain(t("devices.device_profile"));
+    await expect.poll(secondHeading).toContain(t("devices.column_last_seen"));
     await expect
       .element(page.getByRole("columnheader", { name: t("devices.column_battery") }))
-      .toBeVisible();
+      .not.toBeInTheDocument();
     expect(tableSearchInput(table().shadowRoot!).value).toBe("Grill");
     const tag = table().shadowRoot!.querySelector(".filter-tag wt-icon-button")!;
     await userEvent.click(tag);
     await userEvent.fill(tableSearchInput(table().shadowRoot!), "");
     await expect.poll(() => table().shownKeys()).toHaveLength(2);
     await expect
-      .element(page.getByRole("button", { name: t("table.filters"), exact: false }))
-      .not.toBeInTheDocument();
+      .element(page.getByRole("button", { name: t("table.filters"), exact: true }))
+      .toBeVisible();
+    await expect
+      .element(page.getByRole("button", { name: t("table.customise_columns") }))
+      .toBeVisible();
+    expect(tableSearchInput(table().shadowRoot!)).toBeVisible();
   });
 
   it("keeps search and filters but hides the column chooser at phone width", async () => {
@@ -760,7 +763,7 @@ describe("the device table", () => {
     onTestFinished(() => page.viewport(...viewport));
     await page.viewport(390, 844);
     const { el } = await mountWidget<DevicesScreen>("dashboard-devices-screen", {
-      api: stubApi({ listDevices: vi.fn().mockResolvedValue([...devices, ...extraDevices]) }),
+      api: stubApi(),
     });
     const chooser = page.getByRole("button", { name: t("table.customise_columns") });
     await expect
@@ -774,7 +777,7 @@ describe("the device table", () => {
 
   it("is a remembered table of name, profile, what it shows, battery and last seen, with its menu pinned last", async () => {
     const { el } = await mountWidget<DevicesScreen>("dashboard-devices-screen", {
-      api: stubApi({ listDevices: vi.fn().mockResolvedValue([...devices, till, ...extraDevices]) }),
+      api: stubApi({ listDevices: vi.fn().mockResolvedValue([...devices, till]) }),
     });
     await flush(el);
     const table = devicesTable(el);
@@ -794,12 +797,7 @@ describe("the device table", () => {
       ["actions", t("devices.actions")],
     ]);
     expect(table.columns.at(-1)!.pinned).toBe("end");
-    expect(table.rows.map((row) => (row as DeviceRow).id)).toEqual([
-      "d1",
-      "d2",
-      "t1",
-      ...extraDevices.map(({ id }) => id),
-    ]);
+    expect(table.rows.map((row) => (row as DeviceRow).id)).toEqual(["d1", "d2", "t1"]);
     // What a device shows is a kitchen screen's; a till's cell is empty.
     expect(dq(el.shadowRoot!, "[data-test=device-screens-t1]")).toBeNull();
     expect(deepText(el, "[data-test=device-label-t1]")).toBe("Cash till 1");
@@ -1039,7 +1037,7 @@ describe("the device table", () => {
       onTestFinished(() => page.viewport(...viewport));
       await page.viewport(1280, 900);
       const row = reported("s", 82, false, 1);
-      const el = await mountBattery([row, devices[1]!, ...extraDevices]);
+      const el = await mountBattery([row, devices[1]!]);
       const column = devicesTable(el).columns.find((c) => c.key === "battery")!;
       expect(column.choosable).toBe("shown");
       expect(column.sortValue!(row)).toBe(82);
@@ -1271,7 +1269,7 @@ describe("the device table", () => {
     );
     try {
       const { el } = await mountWidget<DevicesScreen>("dashboard-devices-screen", {
-        api: stubApi({ listDevices: vi.fn().mockResolvedValue([...devices, ...extraDevices]) }),
+        api: stubApi(),
       });
       await flush(el);
       const table = devicesTable(el);

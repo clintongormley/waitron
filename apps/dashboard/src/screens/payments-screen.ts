@@ -90,7 +90,6 @@ import { HardwareDeleteDialog } from "../widgets/hardware-delete-dialog.js";
 import { readerDeleteCopy } from "../widgets/reader-delete-copy.js";
 import { readerDeletedNotice } from "../widgets/reader-deleted-notice.js";
 import { pageToastStyles, syncPageToast } from "../widgets/page-toast.js";
-import { showsTableTools } from "../widgets/table-tools.js";
 import { titleRowStyles } from "../widgets/title-row.js";
 import "../widgets/equipment-profile-picker.js";
 import type { EquipmentProfileAssignment } from "../widgets/equipment-profile-picker.js";
@@ -2596,7 +2595,6 @@ export class PaymentsScreen extends LitElement {
       this.errorKey === "payments.linked_reader_missing"
         ? t("payments.linked_reader_missing")
         : this.errorKey && codeMessage(this.errorKey);
-    const tools = showsTableTools(this.readers?.length ?? 0);
     return html`
       ${
         this.simulatedCardPayments === true
@@ -2616,7 +2614,7 @@ export class PaymentsScreen extends LitElement {
           : nothing
       }
       ${errorText ? html`<p class="error" role="alert">${errorText}</p>` : nothing}
-      ${this.#needsCardProvider() ? cardProviderNeeded() : this.#renderReaderTable(tools)}
+      ${this.#needsCardProvider() ? cardProviderNeeded() : this.#renderReaderTable()}
       <dashboard-other-card-machines
         .api=${this.api}
         .sumUpConnected=${
@@ -2663,7 +2661,7 @@ export class PaymentsScreen extends LitElement {
     `;
   }
 
-  #renderReaderTable(tools: boolean): TemplateResult {
+  #renderReaderTable(): TemplateResult {
     return html`<section data-test="readers-section">
       <wt-data-table
         noMatchesMessage=${tableNoMatches()}
@@ -2675,7 +2673,7 @@ export class PaymentsScreen extends LitElement {
         filtersCloseLabel=${t("table.filters_close")}
         aria-label=${t("nav.payments")}
         searchable
-        ?active-tools-only=${!tools}
+        keep-toolbar-when-empty
         searchLabel=${t("payments.readers_search")}
         viewKey="waitron.payments.readers.table"
         customiseColumnsLabel=${t("table.customise_columns")}

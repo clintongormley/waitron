@@ -3,7 +3,6 @@ import "@waitron/ui/src/components/wt-help-tooltip.js";
 import "@waitron/ui/src/components/wt-lozenge.js";
 import type { DataTableColumn } from "@waitron/ui";
 import { css, html, nothing, type TemplateResult } from "lit";
-import { showsTableTools } from "../widgets/table-tools.js";
 import type {
   DiscoveredPrinter,
   PagePrinterRow,
@@ -196,7 +195,6 @@ export function printAgentsTable(
   add: TemplateResult | typeof nothing,
   openAgent: (agent: PrintAgentRow, opener: HTMLElement) => void,
 ): TemplateResult {
-  const tools = showsTableTools(rows.length);
   return html`<wt-data-table
     id="agents-table"
     noMatchesMessage=${tableNoMatches()}
@@ -204,7 +202,6 @@ export function printAgentsTable(
     filterNoResultsLabel=${t("categories.combobox_no_results")}
     data-test="agents-table"
     searchable
-    ?active-tools-only=${!tools}
     searchLabel=${t("printers.agents_search")}
     viewKey="waitron.printers.agents.table"
     customiseColumnsLabel=${t("table.customise_columns")}

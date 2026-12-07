@@ -26,12 +26,6 @@ const budget: DashboardMenuSummary = {
   name: "Weekend menu",
   setPrice: "9.00",
 };
-const extraMenus = Array.from({ length: 7 }, (_, index) => ({
-  ...daily,
-  id: `seasonal-${index}`,
-  name: `Seasonal menu ${index + 1}`,
-  setPrice: "20.00",
-}));
 
 async function mount(
   offers: DashboardMenuSummary[],
@@ -86,10 +80,10 @@ it("sorts prices numerically and searches its own menu names", async () => {
   const frame = { width: window.innerWidth, height: window.innerHeight };
   await page.viewport(1280, 900);
   onTestFinished(() => page.viewport(frame.width, frame.height));
-  const { table } = await mount([daily, budget, ...extraMenus]);
+  const { table } = await mount([daily, budget]);
   const rows = () =>
     [...table.shadowRoot!.querySelectorAll('tbody [part="name"]')].map((el) => el.textContent);
-  expect(rows()).toEqual(["Daily menu", ...extraMenus.map(({ name }) => name), "Weekend menu"]);
+  expect(rows()).toEqual(["Daily menu", "Weekend menu"]);
   const priceHeading = table.shadowRoot!.querySelector('[data-sort="price"]')!.closest("th")!;
   const priceCell =
     table.shadowRoot!.querySelector<HTMLTableRowElement>("tbody tr")!.cells[
@@ -100,21 +94,9 @@ it("sorts prices numerically and searches its own menu names", async () => {
     fontVariantNumeric: "tabular-nums",
   });
   await page.elementLocator(table.shadowRoot!.querySelector('[data-sort="price"]')!).click();
-  await vi.waitFor(() =>
-    expect(rows()).toEqual(["Weekend menu", "Daily menu", ...extraMenus.map(({ name }) => name)]),
-  );
+  await vi.waitFor(() => expect(rows()).toEqual(["Weekend menu", "Daily menu"]));
   await page.getByRole("searchbox", { name: "Search set menus" }).fill("daily");
   await vi.waitFor(() => expect(rows()).toEqual(["Daily menu"]));
-});
-
-it("keeps search and the column chooser off a short list of set menus", async () => {
-  const viewport: [number, number] = [innerWidth, innerHeight];
-  onTestFinished(() => page.viewport(...viewport));
-  await page.viewport(1280, 900);
-  await mount([daily, budget]);
-  expect(page.getByRole("searchbox", { name: "Search set menus" }).elements()).toHaveLength(0);
-  expect(page.getByRole("button", { name: "Customise columns" }).elements()).toHaveLength(0);
-  await expect.element(page.getByRole("columnheader", { name: "Price" })).toBeVisible();
 });
 
 it("remembers a hidden price column for the Set menus list", async () => {
@@ -125,7 +107,7 @@ it("remembers a hidden price column for the Set menus list", async () => {
     localStorage.removeItem(choice);
     await page.viewport(frame.width, frame.height);
   });
-  const { table } = await mount([daily, budget, ...extraMenus]);
+  const { table } = await mount([daily, budget]);
   const chooser = table.shadowRoot!.querySelector<HTMLButtonElement>(".columns-trigger");
   expect(chooser).not.toBeNull();
   chooser!.click();
@@ -136,7 +118,7 @@ it("remembers a hidden price column for the Set menus list", async () => {
   hidePrice!.click();
   await expect.poll(() => table.shadowRoot!.querySelector('[data-sort="price"]')).toBeNull();
   cleanupWidgets();
-  const reopened = await mount([daily, budget, ...extraMenus]);
+  const reopened = await mount([daily, budget]);
   expect(reopened.table.shadowRoot!.querySelector('[data-sort="price"]')).toBeNull();
 });
 

@@ -66,6 +66,8 @@ Test: the heading and the button are in one row element; the button's text.
 
 ## Task 2 — tools only past eight rows (2a)
 
+**7 Dec 2026.** The owner replaced the row threshold. See [Tables and their filters](../../../DESIGN.md#tables-and-their-filters) for the current rule.
+
 New `apps/dashboard/src/widgets/table-tools.ts` exporting `TABLE_TOOLS_FROM_ROWS = 9` and
 `showsTableTools(rowCount)` (true from 9 rows: "past about 8"). Card readers passes `searchable`,
 each column's `filter` and `choosable`, and `viewKey` only when it is true. Without the tools,

@@ -7,17 +7,11 @@ import { expect, test } from "vitest";
 import { sourceFilesIn } from "./no-till-as-issuer.mjs";
 
 const root = join(import.meta.dirname, "..");
-type Table = { label: string; key: boolean; chooser: boolean; toolsBinding?: string };
-function scanTables(source: string) {
+type Table = { label: string; key: boolean; chooser: boolean };
+function tablesIn(source: string): Table[] {
   const file = ts.createSourceFile("table.ts", source, ts.ScriptTarget.Latest, true);
   const tables: Table[] = [];
-  let usesThreshold = false;
   const visit = (node: ts.Node) => {
-    if (ts.isVariableDeclaration(node) && node.name.getText(file) === "tools" && node.initializer) {
-      usesThreshold ||=
-        ts.isCallExpression(node.initializer) &&
-        node.initializer.expression.getText(file) === "showsTableTools";
-    }
     if (ts.isTemplateExpression(node) || ts.isStringLiteralLike(node)) {
       const original = node.getText(file);
       let text = original;
@@ -31,35 +25,22 @@ function scanTables(source: string) {
       for (const tag of text.matchAll(/<wt-data-table\b[^>]*>/g)) {
         const attributes = new Map<string, string>();
         for (const attr of tag[0].matchAll(
-          /\s([?.@]?[\w-]+)(?:=("[^"]*"|'[^']*'|\$\{[^}]*\}|[^\s>]+))?/g,
+          /\s(aria-label|viewKey|customiseColumnsLabel)=("[^"]*"|'[^']*'|\$\{[^}]*\})/g,
         )) {
-          const [, name, value] = attr;
-          if (value === undefined) {
-            attributes.set(name!, "");
-            continue;
-          }
           const from = tag.index! + attr.index! + attr[0].indexOf("=") + 1;
-          attributes.set(name!, original.slice(from, from + value.length));
+          attributes.set(attr[1]!, original.slice(from, from + attr[2]!.length));
         }
-        const toolsBinding = attributes.has("searchable")
-          ? attributes.get("?active-tools-only")
-          : undefined;
         tables.push({
           label: attributes.get("aria-label") ?? "",
           key: attributes.has("viewKey"),
           chooser: attributes.has("customiseColumnsLabel"),
-          ...(toolsBinding === undefined ? {} : { toolsBinding }),
         });
       }
     }
     ts.forEachChild(node, visit);
   };
   visit(file);
-  return { tables, usesThreshold };
-}
-
-function tablesIn(source: string): Table[] {
-  return scanTables(source).tables;
+  return tables;
 }
 
 const compliant =
@@ -153,53 +134,5 @@ test("dashboard main tables declare remembered column choices", () => {
   expect(sources.some((path: string) => path.startsWith("packages/"))).toBe(true);
   expect(
     sources.flatMap((path: string) => missingIn(path, readFileSync(join(root, path), "utf8"))),
-  ).toEqual([]);
-});
-
-const pendingTools = new Set([
-  'apps/dashboard/src/screens/alerts-screen.ts | ${t("alerts.tab_open")}',
-  'apps/dashboard/src/screens/alerts-screen.ts | ${t("alerts.tab_handled")}',
-  'apps/dashboard/src/screens/dashboard-overview-screen.ts | ${t("overview.overdue_title")}',
-  'apps/dashboard/src/screens/dashboard-sales-screen.ts | ${t("sales.tender_title")}',
-  'apps/dashboard/src/screens/device-profiles-list.ts | ${t("device_profiles.title")}',
-  'apps/dashboard/src/screens/handover-intervals-screen.ts | ${t("handover_intervals.title")}',
-  'apps/dashboard/src/screens/handover-intervals-screen.ts | ${t("returned_invoices.title")}',
-  'apps/dashboard/src/screens/menus-screen.ts | ${t("menus.title")}',
-  "apps/dashboard/src/screens/modifiers-screen.ts | ${t(`${kind}.title`)}",
-  'apps/dashboard/src/screens/modules-screen.ts | ${text("nav.modules")}',
-  'apps/dashboard/src/screens/orders-screen.ts | ${t("orders.title")}',
-  'apps/dashboard/src/screens/planned-actual-screen.ts | ${t("planned.title")}',
-  'apps/dashboard/src/screens/printers-screen.ts | ${t("printers.list_title")}',
-  'apps/dashboard/src/screens/printers-screen.ts | ${t("printers.jobs_title")}',
-  'apps/dashboard/src/screens/tax-office-screen.ts | ${t("tax_office.title")}',
-  'apps/dashboard/src/screens/themes-card.ts | ${t("appearance.themes_table")}',
-  'apps/dashboard/src/screens/units-screen.ts | ${t("units.title")}',
-  'apps/dashboard/src/widgets/backup-audit.ts | ${t("payments.paired.title")}',
-  'apps/dashboard/src/widgets/copied-bills-list.ts | ${t("copied_bills.title")}',
-  "apps/dashboard/src/widgets/department-takings-table.ts | ${title}",
-  'apps/dashboard/src/widgets/menu-structure-table.ts | ${t("menus.tree_heading")}',
-  "apps/dashboard/src/widgets/outside-payments-table.ts | ${title}",
-  'apps/dashboard/src/widgets/product-list.ts | ${t("products.title")}',
-  "apps/dashboard/src/widgets/set-menu-dishes.ts | ${name}",
-  'apps/dashboard/src/widgets/staff-list.ts | ${t("staff.title")}',
-  "apps/dashboard/src/widgets/top-sellers-table.ts | ${labels.heading}",
-  "packages/adjustments/src/dashboard/adjustment-report-screen.ts | ${heading}",
-  'packages/adjustments/src/dashboard/adjustment-report-screen.ts | ${t("adjustment_report.people")}',
-  'packages/fiscal-verifactu/src/dashboard/fiscal-filing-screen.ts | ${t("fiscal_filing.cases")}',
-  'packages/staffing/src/dashboard/staff-roles-screen.ts | ${t("staffing.role.title")}',
-  'packages/venue-service/src/dashboard/periods-list.ts | ${t("period.title")}',
-  'packages/venue-service/src/dashboard/station-table.ts | ${t("prep.title")}',
-]);
-
-test("dashboard main tables use the shared row threshold for their tools", () => {
-  expect(
-    sources.flatMap((path: string) => {
-      // The scan cannot follow scopes or tell which row count reaches the function.
-      const { tables, usesThreshold } = scanTables(readFileSync(join(root, path), "utf8"));
-      return tables
-        .filter((table) => !(usesThreshold && table.toolsBinding === "${!tools}"))
-        .map((table) => `${path} | ${table.label}`)
-        .filter((id) => !allowed.has(id) && !pendingTools.has(id));
-    }),
   ).toEqual([]);
 });

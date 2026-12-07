@@ -155,11 +155,6 @@ const agents: PrintAgentRow[] = [
   },
 ];
 const activeBarAgent: PrintAgentRow = { ...agents[1]!, active: true };
-const extraAgents = Array.from({ length: 8 }, (_, index) => ({
-  ...activeBarAgent,
-  id: `agent-extra-${index}`,
-  name: `Service agent ${index + 1}`,
-}));
 
 const pageRow = (over: Partial<PagePrinterRow> = {}): PagePrinterRow => ({
   id: "pp1",
@@ -2293,9 +2288,7 @@ describe("printers-screen", () => {
     "offers the $tab table's columns but the name and the actions in a translated column chooser, and remembers a hidden one",
     async ({ tab, table: testId, viewKey, choices, hide, label }) => {
       const { el } = await mountWidget<PrintersScreen>("dashboard-printers-screen", {
-        api: stubApi(
-          tab === "agents" ? { listAgents: async () => [...agents, ...extraAgents] } : {},
-        ),
+        api: stubApi(),
       });
       await flush(el);
       await selectTab(el, tab);
@@ -2326,19 +2319,6 @@ describe("printers-screen", () => {
       expect(JSON.parse(localStorage.getItem(`${viewKey}:columns`)!)).toEqual({ [hide]: false });
     },
   );
-
-  it("keeps Add an agent visible without search or a chooser on a short list", async () => {
-    const { el } = await mountWidget<PrintersScreen>("dashboard-printers-screen", {
-      api: stubApi(),
-    });
-    await flush(el);
-    await selectTab(el, "agents");
-    const table = q(el, "[data-test=agents-table]")!.shadowRoot!;
-    expect(table.querySelectorAll("tbody tr").length).toBeGreaterThan(0);
-    expect(table.querySelector("wt-input.table-search")).toBeNull();
-    expect(table.querySelector(".columns-trigger")).toBeNull();
-    expect(q(el, "[data-test=open-add-agent]")).toBeVisible();
-  });
 
   it("renders each printer's transport and derived connection mode", async () => {
     showOptionalPrinterColumns("agent");
@@ -16568,7 +16548,7 @@ describe("searching and filtering the printer tables", () => {
   }
 
   it("narrows the agents to those whose name or address matches the search", async () => {
-    const el = await mountTables({ listAgents: async () => [...activeAgents, ...extraAgents] });
+    const el = await mountTables();
     await selectTab(el, "agents");
     await searchTable(el, "agents-table", "terrace");
     expect(rowKeys(el, "agents-table")).toEqual(["a3"]);

@@ -1,5 +1,7 @@
 # A1913 · Use the Card readers toolbar rule on Devices
 
+**7 Dec 2026, 18:07 CET.** The owner replaced the row threshold with “keep the search bar and filter buttons no matter what the table size” in Lane E’s `questions.md`. The watcher also directed the branch to keep the shared Actions heading ⋮. The revised cut removes the threshold and its short-list state. Devices and Card readers use the regular `wt-data-table` toolbar and saved view. Set menus, Print agents and Access roles keep their regular controls. Browser checks cover short lists, a live update, a removable profile link and the Actions heading. Lane P checks the new 390 and 1280 px Devices pictures. The original plan below records the earlier design.
+
 On Devices, show the full toolbar from nine device rows, counted before search and filters. At phone width, fit Filters beside Search and leave column choices on desktop. A short list shows default columns and keeps only active filter tags and Search while it holds text. An empty linked profile keeps its removable tag. Move keyboard focus to the table when an empty focused Search disappears. Keep the remembered view so it applies when the table grows again. The watcher cleared the plain tables at 15:52 CET and these shared changes after Lane P's first review at 17:11 CET on 7 Dec.
 
 ## Current design

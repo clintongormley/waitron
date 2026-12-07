@@ -49,7 +49,6 @@ import { HardwareDeleteDialog } from "../widgets/hardware-delete-dialog.js";
 import { deviceDeleteCopy } from "../widgets/device-delete-copy.js";
 import { relativeTime } from "../widgets/relative-time.js";
 import { PhoneRows } from "../widgets/phone-row.js";
-import { showsTableTools } from "../widgets/table-tools.js";
 import "../widgets/row-actions.js";
 import { CARD_PROVIDER_PANELS } from "@waitron/dashboard-modules";
 import {
@@ -1756,8 +1755,6 @@ export class DevicesScreen extends LitElement {
   }
 
   #renderDevicesTable(): TemplateResult {
-    const scoped = this.profileFilterId !== null;
-    const tools = showsTableTools(this.devices.length);
     const choosable = !this.#phone.narrow ? "shown" : undefined;
     const columns: DataTableColumn<DeviceRow>[] = [
       {
@@ -1849,8 +1846,7 @@ export class DevicesScreen extends LitElement {
       filterSearchPlaceholder=${t("categories.combobox_search")}
       filterNoResultsLabel=${t("categories.combobox_no_results")}
       searchable
-      ?active-tools-only=${!tools}
-      ?keep-toolbar-when-empty=${scoped}
+      keep-toolbar-when-empty
       wrap-to-fit
       searchLabel=${t("devices.search")}
       data-test="devices-table"

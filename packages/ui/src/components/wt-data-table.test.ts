@@ -5998,7 +5998,7 @@ test.each([
   { label: "Acciones", buttonText: "⋮" },
   { label: "Actions", buttonText: "Longer action" },
 ])(
-  "the pinned $label heading names its column without an icon, sized to the $buttonText button",
+  "the pinned $label heading names its icon-only column, sized to the icon or $buttonText button",
   async ({ label, buttonText }) => {
     const el = await table({
       rows: [rows[0]!],
@@ -6019,14 +6019,16 @@ test.each([
     const cell = el.shadowRoot!.querySelector<HTMLTableCellElement>("td[data-pinned=end]")!;
     const button = cell.querySelector("button")!;
     await expect.element(page.elementLocator(heading)).toHaveAccessibleName(label);
-    expect(heading.querySelector("wt-icon")).toBeNull();
+    const icon = heading.querySelector("wt-icon");
+    expect(icon?.shadowRoot?.querySelector("svg[aria-hidden=true]")).toBeTruthy();
     expect(heading.querySelector("button")).toBeNull();
+    const iconBox = icon!.getBoundingClientRect();
     const buttonBox = button.getBoundingClientRect();
-    const headingBox = heading.getBoundingClientRect();
-    expect(headingBox.x + headingBox.width / 2).toBeCloseTo(buttonBox.x + buttonBox.width / 2, 0);
+    expect(iconBox.x + iconBox.width / 2).toBeCloseTo(buttonBox.x + buttonBox.width / 2, 0);
+    const contentWidth = Math.max(iconBox.width, buttonBox.width);
     const style = getComputedStyle(heading);
     const neededWidth =
-      buttonBox.width + parseFloat(style.paddingInlineStart) + parseFloat(style.paddingInlineEnd);
+      contentWidth + parseFloat(style.paddingInlineStart) + parseFloat(style.paddingInlineEnd);
 
     expect(heading.getBoundingClientRect().width).toBeLessThanOrEqual(neededWidth + 2);
     expect(cell.getBoundingClientRect().width).toBeCloseTo(

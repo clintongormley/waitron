@@ -48,26 +48,6 @@ export function filterChoice(
   return next;
 }
 
-export function persistTableFilterChanges(
-  key: string | undefined,
-  changedColumns: readonly string[],
-  filters: Record<string, FilterChoice>,
-): void {
-  if (!key || changedColumns.length === 0) return;
-  try {
-    const saved = JSON.parse(sessionStorage.getItem(key) ?? "{}") as {
-      filters?: Record<string, FilterChoice>;
-    } | null;
-    if (!saved || typeof saved !== "object" || Array.isArray(saved)) return;
-    const stored = saved.filters;
-    let updated = stored && typeof stored === "object" && !Array.isArray(stored) ? stored : {};
-    for (const column of changedColumns) updated = filterChoice(updated, column, filters[column]);
-    sessionStorage.setItem(key, JSON.stringify({ ...saved, filters: updated }));
-  } catch {
-    // The person's choice still applies on screen when storage is unavailable.
-  }
-}
-
 export function persistTableView(
   key: string | undefined,
   view: {

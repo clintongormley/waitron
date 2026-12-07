@@ -1,7 +1,7 @@
 import { html } from "lit";
 import { afterEach, expect, onTestFinished, test, vi } from "vitest";
 import { userEvent } from "vitest/browser";
-import { chooseOption, cleanup, host, mount, tableSearchInput } from "../test-helpers.js";
+import { chooseOption, cleanup, host, mount } from "../test-helpers.js";
 import type { WtCombobox } from "./wt-combobox.js";
 import type { DataTableColumn, WtDataTable } from "./wt-data-table.js";
 import "./wt-data-table.js";
@@ -74,71 +74,6 @@ async function frames(): Promise<void> {
 
 const part = (el: WtDataTable<Item>, selector: string) =>
   el.shadowRoot!.querySelector<HTMLElement>(selector)!;
-
-test("keeps active search and filter controls when the full toolbar becomes unavailable", async () => {
-  const el = await itemTable({ searchable: true, viewKey: "items" });
-  el.chooseFilter("status", ["on"]);
-  const input = tableSearchInput(el.shadowRoot!);
-  await userEvent.fill(input, "drink");
-  expect(el.shownKeys()).toEqual(["drinks"]);
-
-  el.setAttribute("active-tools-only", "");
-  await el.updateComplete;
-  expect(tableSearchInput(el.shadowRoot!)).toBe(input);
-  expect(part(el, ".filters-trigger")).toBeNull();
-  expect(part(el, ".columns-trigger")).toBeNull();
-  const tag = part(el, ".filter-tag");
-  expect(getComputedStyle(tag).fontSize).toBe(getComputedStyle(el).fontSize);
-  expect(getComputedStyle(tag).fontWeight).toBe("400");
-  await userEvent.click(tag.querySelector("wt-icon-button")!);
-  expect(el.shownKeys()).toEqual(["drinks"]);
-  await userEvent.fill(input, "");
-  expect(el.shownKeys()).toEqual(["food", "eggs", "drinks"]);
-  expect(part(el, ".table-search")).toBeNull();
-
-  el.removeAttribute("active-tools-only");
-  await el.updateComplete;
-  expect(part(el, ".filter-tag")).toBeNull();
-});
-
-test("focuses the table when an empty focused search disappears", async () => {
-  const el = await itemTable({ searchable: true });
-  tableSearchInput(el.shadowRoot!).focus();
-  expect(el.shadowRoot!.activeElement).toBe(part(el, ".table-search"));
-  el.setAttribute("active-tools-only", "");
-  await el.updateComplete;
-  expect(part(el, ".table-search")).toBeNull();
-  expect(el.shadowRoot!.activeElement).toBe(part(el, ".scroll"));
-});
-
-test("restores a saved filter beneath a linked filter when an initially short table grows", async () => {
-  sessionStorage.setItem("items", JSON.stringify({ filters: { status: "off" } }));
-  const el = await itemTable({ viewKey: "items", activeToolsOnly: true });
-  el.chooseFilter("status", ["on"], { remember: false });
-  el.activeToolsOnly = false;
-  await el.updateComplete;
-  expect(el.shownKeys()).toEqual(["food", "drinks"]);
-  el.restoreFilter("status");
-  await el.updateComplete;
-  expect(el.shownKeys()).toEqual(["eggs"]);
-});
-
-test("remembers removal of a short linked filter before the saved view is read", async () => {
-  sessionStorage.setItem(
-    "items",
-    JSON.stringify({ sortKey: "name", sortDirection: "descending", filters: { status: "off" } }),
-  );
-  const el = await itemTable({ viewKey: "items", activeToolsOnly: true });
-  el.chooseFilter("status", ["on"], { remember: false });
-  await el.updateComplete;
-  await userEvent.click(part(el, ".filter-tag wt-icon-button"));
-  expect(el.shownKeys()).toEqual(["food", "eggs", "drinks"]);
-  el.remove();
-
-  const reopened = await itemTable({ viewKey: "items" });
-  expect(reopened.shownKeys()).toEqual(["food", "eggs", "drinks"]);
-  expect(part(reopened, 'th[part="column-name"]').getAttribute("aria-sort")).toBe("descending");
-});
 
 test("fits Filters and Search side by side in a phone-width table without a chooser", async () => {
   const el = await itemTable({ searchable: true, columns: [nameColumn, statusColumn] });
