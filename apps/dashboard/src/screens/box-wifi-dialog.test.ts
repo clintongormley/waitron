@@ -218,7 +218,7 @@ it.each([
   expect(password.error).toBe("");
 });
 
-it("keeps a wrong-network refusal without rereading the box's state", async () => {
+it("shows a missing Wi-Fi adapter refusal without rereading the box's state", async () => {
   const { el, dialog, choice, password, join, joinBoxNetwork } = await mount();
   const refresh = vi.spyOn(el.api.liveData, "refresh");
   await chooseOption(choice, "426172:wpa-psk");

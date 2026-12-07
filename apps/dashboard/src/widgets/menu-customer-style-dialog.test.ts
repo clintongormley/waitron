@@ -758,7 +758,7 @@ it("fills the colour code from the colour picker and saves the picked colour", a
   );
 });
 
-it("shows a font refusal beside the font while editing the style", async () => {
+it("shows a heading font refusal on the heading font upload while editing the style", async () => {
   const { el } = await mount({
     saveCustomerStyle: async () => {
       throw { code: "management.request_invalid", params: { field: "headingFontFile" } };
@@ -770,6 +770,19 @@ it("shows a font refusal beside the font while editing the style", async () => {
   await expect
     .element(page.getByText(t("customer_menu.style.font_invalid"), { exact: true }))
     .toBeVisible();
+  const picker = (name: string) =>
+    el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-file-input"]>(
+      `wt-file-input[name=${name}]`,
+    )!;
+  const heading = picker("headingFontFile");
+  expect(heading.error).toBe(t("customer_menu.style.font_invalid"));
+  expect(heading.shadowRoot!.querySelector("input[type=file]")!.getAttribute("aria-invalid")).toBe(
+    "true",
+  );
+  expect(heading.shadowRoot!.querySelector("[data-error]")!.textContent).toBe(
+    t("customer_menu.style.font_invalid"),
+  );
+  expect(picker("textFontFile").error).toBe("");
   expect(await dialogMessageOf(modalOf(el))).toBe("");
   expect(formErrorOf(el)).not.toBe(t("customer_menu.style.font_invalid"));
 });

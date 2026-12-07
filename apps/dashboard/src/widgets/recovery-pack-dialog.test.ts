@@ -1294,6 +1294,9 @@ it.each([
     await expect.poll(() => bottom(el)).toBe(wording());
     expect(field(el)!.error).toBe("");
     expect(field(el)!.getClientRects().length).toBeGreaterThan(0);
+    button(el, "make-pack")!.click();
+    await expect.poll(() => api.checkBackup.mock.calls.length).toBe(2);
+    expect(api.checkBackup.mock.calls.map((call) => call[0])).toEqual([TYPED, TYPED]);
   },
 );
 

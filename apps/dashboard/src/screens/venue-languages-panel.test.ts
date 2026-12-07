@@ -617,7 +617,9 @@ it("names a regional version's base and asks for its versions to be removed befo
   const row = (code: string) =>
     find(el, `[data-test=remove-${code}]`).closest<HTMLElement>(".language-row")!;
   expect(row("en-GB").textContent).toContain("English (United Kingdom)");
-  expect(row("en-GB").querySelector(".hint")?.textContent).toContain("English");
+  expect(row("en-GB").querySelector(".hint")?.textContent?.trim()).toBe(
+    "· blank names use English",
+  );
   expect(row("en").querySelector("p.hint")?.textContent).toContain(
     "Remove English (United Kingdom) first.",
   );

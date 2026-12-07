@@ -1512,41 +1512,50 @@ describe("dashboard Orders", () => {
       expect(dialog(el).open).toBe(false);
     });
   });
-});
 
-it("names an uninvoiced row's actions by its label, or by its id and time when it has no label", async () => {
-  setLocale("en-GB");
-  const labelled: OrderRowDto = {
-    ...ROW,
-    id: "11111111-1111-4111-8111-111111111111",
-    orderNumber: null,
-    label: "Lunch takeaway",
-    invoiceNumber: null,
-    invoiceType: null,
-  };
-  const bare: OrderRowDto = {
-    ...labelled,
-    id: "22222222-2222-4222-8222-222222222222",
-    label: null,
-  };
-  const { el } = await mountWidget<OrdersScreen>("dashboard-orders-screen", {
-    api: stubApi({
-      listOrdersPage: vi.fn().mockResolvedValue({ ...PAGE, rows: [labelled, bare] }),
-    }),
+  it("names an uninvoiced row's actions and open link by its label, or without one its actions by id and its link by time", async () => {
+    vi.setSystemTime(new Date("2026-09-30T20:00:00Z"));
+    onTestFinished(() => {
+      vi.useRealTimers();
+    });
+    const labelled: OrderRowDto = {
+      ...ROW,
+      id: "11111111-1111-4111-8111-111111111111",
+      orderNumber: null,
+      label: "Lunch takeaway",
+      invoiceNumber: null,
+      invoiceType: null,
+    };
+    const bare: OrderRowDto = {
+      ...labelled,
+      id: "22222222-2222-4222-8222-222222222222",
+      label: null,
+    };
+    const { el } = await mountWidget<OrdersScreen>("dashboard-orders-screen", {
+      api: stubApi({
+        listOrdersPage: vi.fn().mockResolvedValue({ ...PAGE, rows: [labelled, bare] }),
+      }),
+    });
+    await vi.waitFor(() =>
+      expect(el.shadowRoot!.querySelector("wt-data-table")?.rows).toHaveLength(2),
+    );
+    const table = el.shadowRoot!.querySelector("wt-data-table")!;
+    await table.updateComplete;
+    const actions = [...table.shadowRoot!.querySelectorAll("wt-row-actions")].map((menu) =>
+      menu.getAttribute("label"),
+    );
+    expect(actions).toEqual([
+      `${t("orders.col.actions")}: Lunch takeaway`,
+      `${t("orders.col.actions")}: ${bare.id}`,
+    ]);
+    const links = [
+      ...table.shadowRoot!.querySelectorAll<HTMLAnchorElement>(
+        'tbody a[href]:not([aria-hidden="true"])',
+      ),
+    ];
+    expect(links.map((link) => link.getAttribute("aria-label"))).toEqual([
+      "View details: Lunch takeaway",
+      "View details: Today 12:00",
+    ]);
   });
-  await vi.waitFor(() =>
-    expect(el.shadowRoot!.querySelector("wt-data-table")?.rows).toHaveLength(2),
-  );
-  const table = el.shadowRoot!.querySelector("wt-data-table")!;
-  await table.updateComplete;
-  const actions = [...table.shadowRoot!.querySelectorAll("wt-row-actions")].map((menu) =>
-    menu.getAttribute("label"),
-  );
-  expect(actions).toEqual([
-    `${t("orders.col.actions")}: Lunch takeaway`,
-    `${t("orders.col.actions")}: ${bare.id}`,
-  ]);
-  const open = (table as unknown as { rowClickLabel: (row: OrderRowDto) => string }).rowClickLabel;
-  expect(open(labelled)).toBe(`${t("orders.view")}: Lunch takeaway`);
-  expect(open(bare)).toMatch(new RegExp(`^${t("orders.view")}: .*\\d{2}:\\d{2}`));
 });

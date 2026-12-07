@@ -25,13 +25,17 @@ function deferred<T>() {
 async function fixture(
   props: Partial<AttendanceExportDialog> = {},
   file: () => Promise<Blob> = async () => new Blob(["record"]),
+  {
+    readOptions = async () => ({ available: true, canExportAll: true }),
+    awaitDownload = true,
+  }: { readOptions?: () => Promise<unknown>; awaitDownload?: boolean } = {},
 ) {
   setLocale("en-GB");
   const load = modules["./attendance-export-dialog.ts"];
   expect(load, "export dialog exists").toBeTypeOf("function");
   await load!();
   const request = vi.fn(async (path: string) =>
-    path.includes("export-options") ? { available: true, canExportAll: true } : file(),
+    path.includes("export-options") ? readOptions() : file(),
   ) as unknown as DashboardRequest;
   const { el } = await mountWidget<AttendanceExportDialog>("dashboard-attendance-export-dialog", {
     request,
@@ -41,9 +45,14 @@ async function fixture(
     period: { start: "2026-01-01", end: "2026-02-01" },
     ...props,
   });
-  await expect
-    .poll(() => el.shadowRoot!.querySelector<WtButton>("[data-test=export-download]")?.disabled)
-    .toBe(false);
+  const download = () => el.shadowRoot!.querySelector<WtButton>("[data-test=export-download]")!;
+  const bottom = () =>
+    el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-form-actions"]>("wt-form-actions")!
+      .error;
+  if (awaitDownload)
+    await expect
+      .poll(() => el.shadowRoot!.querySelector<WtButton>("[data-test=export-download]")?.disabled)
+      .toBe(false);
   const created: Blob[] = [],
     clicked: string[] = [];
   vi.spyOn(URL, "createObjectURL").mockImplementation((blob) => {
@@ -56,7 +65,7 @@ async function fixture(
   ) {
     clicked.push(this.download);
   });
-  return { el, request: vi.mocked(request), created, clicked, revoked };
+  return { el, request: vi.mocked(request), created, clicked, revoked, bottom, download };
 }
 function field(el: AttendanceExportDialog, name: string) {
   return el.shadowRoot!.querySelector<WtInput | WtCombobox>(`[name=${name}]`)!;
@@ -394,31 +403,11 @@ it("asks for the record in Spanish from a Spanish screen", async () => {
   );
 });
 
-async function mountWithOptions(read: () => Promise<unknown>) {
-  await modules["./attendance-export-dialog.ts"]!();
-  const request = vi.fn(async (path: string) => {
-    if (path.includes("export-options")) return read();
-    throw new Error(`Unexpected ${path}`);
-  }) as unknown as DashboardRequest;
-  const { el } = await mountWidget<AttendanceExportDialog>("dashboard-attendance-export-dialog", {
-    request,
-    open: true,
-    scopeKey: "worker:1",
-    mode: "own",
-    period: { start: "2026-01-01", end: "2026-02-01" },
-  });
-  const bottom = () =>
-    el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-form-actions"]>("wt-form-actions")!
-      .error;
-  const download = () => el.shadowRoot!.querySelector<WtButton>("[data-test=export-download]")!;
-  return { el, request: vi.mocked(request), bottom, download };
-}
-
 it("says the time record export is unavailable and keeps Download disabled", async () => {
-  const { bottom, download } = await mountWithOptions(async () => ({
-    available: false,
-    canExportAll: false,
-  }));
+  const { bottom, download } = await fixture({}, undefined, {
+    readOptions: async () => ({ available: false, canExportAll: false }),
+    awaitDownload: false,
+  });
   await expect.poll(bottom).toBe(t("attendance_export.unavailable"));
   expect(download().disabled).toBe(true);
 });
@@ -428,7 +417,10 @@ it("offers to read the export options again after a failed read, and enables Dow
     () => Promise.reject({ code: "connection.failed" }),
     () => Promise.resolve({ available: true, canExportAll: true }),
   ];
-  const { el, request, bottom, download } = await mountWithOptions(() => reads.shift()!());
+  const { el, request, bottom, download } = await fixture({}, undefined, {
+    readOptions: () => reads.shift()!(),
+    awaitDownload: false,
+  });
   const retry = () =>
     [...el.shadowRoot!.querySelectorAll<WtButton>("wt-button")].find(
       (button) => button.textContent?.trim() === t("attendance_export.retry_options"),
