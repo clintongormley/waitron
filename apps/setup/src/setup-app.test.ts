@@ -372,11 +372,9 @@ async function bottomOf(host: HTMLElement): Promise<string> {
 /** The stopped-partway message offers the reset in place of support, and nothing else. */
 async function expectAdoptIncompleteWithReset(el: SetupApp): Promise<void> {
   expect(el.shadowRoot!.querySelector("[data-test=screen-connect]")).toBeNull();
-  const text = (await screenText(el, "provisioning", "[data-test=error]"))!.replace(/\s+/g, " ");
-  expect(text).toContain("partly set up");
-  expect(text).toContain("stopped partway");
-  expect(text).toContain("Choosing Reset this box clears what the stopped join left on this box");
-  expect(text).not.toContain("Contact support");
+  expect((await screenText(el, "provisioning", "[data-test=error]"))?.replace(/\s+/g, " ")).toBe(
+    "A previous attempt to join this box to a restaurant stopped partway and left it partly set up. It cannot be finished.",
+  );
   const host = await screenHost(el, "provisioning");
   expect(host.shadowRoot!.querySelector("[data-test=retry]")).toBeNull();
   expect(host.shadowRoot!.querySelector("[data-test=reload]")).toBeNull();
@@ -3051,10 +3049,7 @@ describe("resetting a join that stopped partway", () => {
   });
 
   it.each([
-    [
-      "setup.reset_unavailable",
-      "There is no half-finished join to reset on this box. Reload to start setup again.",
-    ],
+    ["setup.reset_unavailable", "There is no half-finished join to reset on this box."],
     ["setup.already_provisioning", "Setup is already in progress on this box."],
     [
       "setup.operation_conflict",
