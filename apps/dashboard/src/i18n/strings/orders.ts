@@ -80,7 +80,7 @@ export const catalanOrders = {
   "orders.detail.outcome_unknown": "Sense confirmar",
   "orders.detail.outcome_late_success": "Lliurada finalment",
   "orders.detail.requested_by": "Sol·licitada per {name}",
-  "orders.detail.delivery_email_address": "A {address}",
+  "orders.detail.delivery_email_address": "A\u00a0{address}",
   "orders.detail.pdf_line": "{date}: PDF descarregat per {name}",
   "orders.download_pdf": "Descarrega el PDF",
   "orders.email": "Envia per correu electrònic",
@@ -100,6 +100,7 @@ export const catalanOrders = {
   "orders.print_document.invoice": "Factura",
   "orders.reprint.title": "Torna a imprimir el tiquet",
   "orders.reprint.bill": "Compte {bill}, factura {invoice}",
+  "orders.reprint.numbered_bill": "Compte núm. {number}, factura {invoice}",
   "orders.reprint.printer": "Impressora",
   "orders.reprint.no_printers": "No hi ha cap impressora disponible per a aquest document",
   "orders.reprint.loading": "S’estan carregant les impressores…",
@@ -181,15 +182,15 @@ export const catalanOrders = {
     "Cap factura completa no coincideix amb el tipus de document, el país emissor i el número exactes. Els espais, les majúscules i les minúscules compten.",
   "invoice_customer.none":
     "Cap factura completa no porta aquest NIF. La cerca només té en compte les lletres i les xifres. Les majúscules, les minúscules i el prefix ES no canvien el resultat.",
-  "invoice_customer.count": "{count} factures completes porten aquest identificador.",
-  "invoice_customer.count_one": "1 factura completa porta aquest identificador.",
+  "invoice_customer.count": "{count} factures completes inclouen aquest identificador.",
+  "invoice_customer.count_one": "1 factura completa inclou aquest identificador.",
   "invoice_customer.col.invoice": "Factura",
   "invoice_customer.col.issued": "Emissió",
   "invoice_customer.col.name": "Nom a la factura",
   "invoice_customer.col.total": "Total",
   "invoice_customer.preparing": "S’està preparant una còpia de les dades del client…",
   "invoice_customer.not_permitted":
-    "Aquest compte ja no té permís per cercar ni descarregar les dades del client. L’inici de sessió com a administrador tanca la sessió actual.",
+    "Aquest compte ja no té permís per cercar ni descarregar les dades del client. Iniciar la sessió com a administrador tanca la sessió actual.",
   "invoice_customer.vanished":
     "El servidor ha mostrat aquestes factures fa un moment i ara no en troba cap. És un error de Waitron.",
   "invoice_customer.read_only":
@@ -237,11 +238,11 @@ export const valencianOrders = {
     "Cap factura completa coincidix amb el tipus de document, el país emissor i el número exactes. Els espais, les majúscules i les minúscules compten.",
   "invoice_customer.none":
     "Cap factura completa porta este NIF. La busca només té en compte les lletres i les xifres. Les majúscules, les minúscules i el prefix ES no canvien el resultat.",
-  "invoice_customer.count": "{count} factures completes porten este identificador.",
-  "invoice_customer.count_one": "1 factura completa porta este identificador.",
+  "invoice_customer.count": "{count} factures completes inclouen este identificador.",
+  "invoice_customer.count_one": "1 factura completa inclou este identificador.",
   "invoice_customer.col.name": "Nom en la factura",
   "invoice_customer.not_permitted":
-    "Este compte ja no té permís per a buscar ni descarregar les dades del client. L’inici de sessió com a administrador tanca la sessió actual.",
+    "Este compte ja no té permís per a buscar ni descarregar les dades del client. Iniciar la sessió com a administrador tanca la sessió actual.",
   "invoice_customer.vanished":
     "El servidor ha mostrat estes factures fa un moment i ara no en troba cap. És un error de Waitron.",
   "invoice_customer.read_only":

@@ -273,10 +273,7 @@ export class OrderReprintDialog extends LitElement {
         : fill(original ? "orders.print_document.print_on" : "orders.print_document.copy_on", {
             printer: printerName,
           });
-    const bill =
-      this.row?.orderNumber === null
-        ? (this.row.label ?? "")
-        : t("orders.order_number").replace("{number}", String(this.row?.orderNumber ?? ""));
+    const invoiceNumber = this.row?.invoiceNumber ?? "";
     return html`<wt-dialog
       .open=${this.row !== null}
       heading=${this.#heading()}
@@ -285,7 +282,17 @@ export class OrderReprintDialog extends LitElement {
       ${
         this.row
           ? html`<p>
-              ${fill("orders.reprint.bill", { bill, invoice: this.row.invoiceNumber ?? "" })}
+              ${
+                this.row.orderNumber === null
+                  ? fill("orders.reprint.bill", {
+                      bill: this.row.label ?? "",
+                      invoice: invoiceNumber,
+                    })
+                  : fill("orders.reprint.numbered_bill", {
+                      number: String(this.row.orderNumber),
+                      invoice: invoiceNumber,
+                    })
+              }
             </p>`
           : nothing
       }
