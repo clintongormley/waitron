@@ -801,7 +801,18 @@ describe.each(["light", "dark"] as const)("devices-screen a11y (%s theme)", (the
     sessionStorage.removeItem("devices");
     const { el, host } = await mountWidget<DevicesScreen>(
       "dashboard-devices-screen",
-      { api: stubApi() },
+      {
+        api: stubApi({
+          listDevices: async () => [
+            ...devices,
+            ...Array.from({ length: 7 }, (_, index) => ({
+              ...devices[1]!,
+              id: `extra-${index}`,
+              label: `Service tablet ${index + 1}`,
+            })),
+          ],
+        }),
+      },
       theme,
     );
     await flush(el);

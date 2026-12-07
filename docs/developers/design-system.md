@@ -842,6 +842,9 @@ checks literal table tags for a preference key and chooser label. It is weaker t
 it cannot see dynamically built tags or determine whether the runtime columns offer a choice. Its
 file-and-label exceptions cover dialogs, pickers, the owner's Servers and Departments/zones choices,
 and tables with fewer than two movable columns. Browser tests check each added chooser.
+The same guard checks that the Search binding follows `showsTableTools`. Tables awaiting the
+change are named by file and label. This text check cannot follow local variables across scopes
+or tell which row count reaches the function.
 
 Set `report` for one-line report rows at `--wt-tap-min` height. Mark numeric columns with
 `numeric: true`. Sort on the raw number, even when the displayed value contains a currency sign or

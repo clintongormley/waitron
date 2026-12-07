@@ -11,6 +11,7 @@ import { invalidFieldsMessage, tableNoMatches } from "@waitron/dashboard-kit";
 import type { DraftScope, LeaveCoordinator, LeaveReason } from "@waitron/ui";
 import type { DataTableColumn } from "@waitron/ui/src/components/wt-data-table.js";
 import { LitElement, css, html, nothing } from "lit";
+import { showsTableTools } from "../widgets/table-tools.js";
 import { customElement, property, state } from "lit/decorators.js";
 import "@waitron/ui/src/components/wt-button.js";
 import "@waitron/ui/src/components/wt-input.js";
@@ -550,6 +551,7 @@ export class AccessRolesScreen extends LitElement {
     </wt-dialog>`;
   }
   override render() {
+    const tools = showsTableTools(this.roles.length);
     return html` ${this.loadError ? html`<p class="error" role="alert" data-test="load-error">${t("access_roles.load_error")}</p>` : nothing}
     ${
       this.editing
@@ -572,9 +574,9 @@ export class AccessRolesScreen extends LitElement {
             ${this.viewerPermissions.some((p) => p === "venue.view" || p === "schedule.manage") ? html`<p><a href="/staff-roles">${t("access_roles.job_roles")}</a></p>` : nothing}
             <wt-data-table
               noMatchesMessage=${tableNoMatches()}
-              searchable
+              ?searchable=${tools}
               searchLabel=${t("access_roles.search")}
-              viewKey="waitron.access-roles.table"
+              viewKey=${tools ? "waitron.access-roles.table" : nothing}
               customiseColumnsLabel=${t("table.customise_columns")}
               customiseLabel=${t("table.customise")}
               restoreColumnsLabel=${t("table.restore_columns")}

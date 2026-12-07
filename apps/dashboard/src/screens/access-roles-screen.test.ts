@@ -144,13 +144,16 @@ async function mount(
   overrides: Partial<DashboardApi> = {},
   permissions = grants,
   locale = "en-GB",
+  expectedRows = roles.length,
 ) {
   setLocale(locale);
   const { el, host } = await mountWidget<AccessRolesScreen>("dashboard-access-roles-screen", {
     api: api(overrides),
     viewerPermissions: permissions,
   });
-  await expect.poll(() => el.shadowRoot!.querySelector("wt-data-table")?.rows.length).toBe(3);
+  await expect
+    .poll(() => el.shadowRoot!.querySelector("wt-data-table")?.rows.length)
+    .toBe(expectedRows);
   return { el, host };
 }
 async function edit(el: AccessRolesScreen, id: string) {
@@ -493,7 +496,15 @@ it("uses the singular delete wording for one holder", async () => {
 it.each(["en-GB", "es-ES"])(
   "narrows the roles to those whose shown name matches the search (%s)",
   async (locale) => {
-    const { el } = await mount({}, grants, locale);
+    const rows = [
+      ...roles,
+      ...Array.from({ length: 6 }, (_, index) => ({
+        ...roles[2]!,
+        id: `supervisor-${index}`,
+        name: `Supervisor ${index + 1}`,
+      })),
+    ];
+    const { el } = await mount({ listAccessRoles: async () => rows }, grants, locale, rows.length);
     const table = el.shadowRoot!.querySelector("wt-data-table")!;
     const rowKeys = () =>
       [...table.shadowRoot!.querySelectorAll("tr[data-row-key]")].map((row) =>
@@ -514,3 +525,12 @@ it.each(["en-GB", "es-ES"])(
     expect(rowKeys()).toEqual(["admin"]);
   },
 );
+
+it("keeps search off a short list of access roles", async () => {
+  const { el } = await mount();
+  const table = el.shadowRoot!.querySelector("wt-data-table")!;
+  expect(table.shownKeys()).toHaveLength(3);
+  expect(page.getByRole("searchbox", { name: t("access_roles.search") }).elements()).toHaveLength(
+    0,
+  );
+});

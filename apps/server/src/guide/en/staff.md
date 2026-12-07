@@ -78,6 +78,7 @@ Open **Access roles** under **Team** to create a role for a job such as Accounta
 to change its ticks. Use **Copy role** to start from its permissions with a new name. To remove
 a custom role, choose **Delete role** and check how many people will lose it before confirming.
 You can change or copy only roles whose permissions you hold.
+With nine or more roles, use **Search access roles** to find one by name.
 
 Turn on **Help** in the dashboard banner, then open a permission’s bubble to check what it
 allows before ticking it. Staff, Supervisor and Manager are built-in starting points whose
@@ -203,6 +204,9 @@ Select a row to edit it, or Ctrl-click it (Cmd-click on a Mac) to open it in a n
 **⋮** menu to duplicate or delete it. With **Manage devices and printers**, select the count in **Used by** to
 open **Devices** showing the active devices with that profile. If a profile is still in use, the
 delete dialog offers **Keep it** and **Open these devices**.
+
+With nine or more devices, use Search or **Filters** to narrow the list. When you open **Devices**
+from a profile, select × on its filter to see all devices again.
 
 Choose **Add profile**, pick what the devices will be used for, then choose **Next**. The choice
 fills in the usual settings, which you can adjust before saving. To change between a till and

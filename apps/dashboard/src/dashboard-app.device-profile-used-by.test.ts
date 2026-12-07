@@ -18,6 +18,14 @@ const devices = [
   { ...device, id: "d3", label: "Idle counter", active: false },
 ];
 const viewKey = "waitron.devices.table";
+const largeDeviceList = [
+  ...devices,
+  ...Array.from({ length: 6 }, (_, index) => ({
+    ...devices[1]!,
+    id: `bar-${index}`,
+    label: `Bar tablet ${index + 1}`,
+  })),
+];
 
 afterEach(() => {
   cleanupWidgets();
@@ -29,7 +37,7 @@ it("opens the count over a saved filter and keeps it through the device link and
   const { app } = await mountProfileApp({
     path: "/devices",
     profiles: [deviceProfile, otherProfile],
-    devices,
+    devices: largeDeviceList,
   });
   const table = () => deviceScreen(app)?.shadowRoot?.querySelector("wt-data-table");
   await expect.element(page.getByText("Bar terminal", { exact: true })).toBeVisible();
@@ -69,6 +77,20 @@ it("restores a filtered address on startup", async () => {
   });
   await expect.element(page.getByText("Counter till", { exact: true })).toBeVisible();
   await expect.element(page.getByText("Bar terminal", { exact: true })).not.toBeInTheDocument();
+});
+
+it("lets staff remove a linked profile when none of its devices are active", async () => {
+  await mountProfileApp({
+    path: "/devices/profile/dp1",
+    devices: [{ ...device, active: false }],
+  });
+  const remove = page.getByRole("button", { name: /Remove .*Counter/ });
+  await expect.element(remove).toBeVisible();
+  await expect.element(page.getByText("Counter till", { exact: true })).not.toBeInTheDocument();
+  await remove.click();
+  await expect.poll(() => location.pathname).toBe("/devices");
+  await expect.element(page.getByText("Counter till", { exact: true })).toBeVisible();
+  await expect.element(remove).not.toBeInTheDocument();
 });
 
 it("keeps phone rows steady when the Used by tap target appears", async () => {
@@ -190,7 +212,10 @@ it("keeps a saved No profile filter while the profile list loads", async () => {
       if (path === "/management-api/device-profiles")
         return pending.then(() => Response.json({ deviceProfiles: [deviceProfile] }));
     },
-    devices: [device, { ...device, id: "spare", label: "Unassigned till", deviceProfileId: null }],
+    devices: [
+      ...largeDeviceList,
+      { ...device, id: "spare", label: "Unassigned till", deviceProfileId: null },
+    ],
   });
   try {
     await expect.element(page.getByText("Unassigned till", { exact: true })).toBeVisible();
@@ -208,7 +233,7 @@ it("keeps a filter selected in Devices after leaving a linked view", async () =>
   const { app } = await mountProfileApp({
     path: "/devices/profile/dp1",
     profiles: [deviceProfile, otherProfile],
-    devices,
+    devices: largeDeviceList,
   });
   const table = () => deviceScreen(app).shadowRoot!.querySelector("wt-data-table")!;
   await expect.element(page.getByText("Counter till", { exact: true })).toBeVisible();

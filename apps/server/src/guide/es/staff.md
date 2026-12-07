@@ -82,6 +82,7 @@ Abre **Roles de acceso** en **Equipo** para crear un rol, por ejemplo para conta
 existente para cambiar sus permisos. Usa **Copiar rol** para partir de sus permisos con otro nombre.
 Para quitar un rol personalizado, pulsa **Eliminar rol** y comprueba cuántas personas lo perderán
 antes de confirmar. Solo puedes cambiar o copiar roles si tienes todos sus permisos.
+Si hay nueve roles o más, usa **Buscar roles de acceso** para encontrar uno por su nombre.
 
 Activa **Ayuda** en la cabecera del panel y abre la ayuda de un permiso para comprobar qué
 permite antes de marcarlo. Empleado, Supervisor y Encargado son puntos de partida integrados
@@ -216,6 +217,9 @@ otra pestaña. Usa el menú **⋮** para duplicarlo o eliminarlo. Con **Gestiona
 selecciona el número de **En uso en** para abrir **Dispositivos** con los dispositivos
 activos que usan ese perfil. Si el perfil sigue en uso, el cuadro de eliminación ofrece
 **Conservar** y **Abrir estos dispositivos**.
+
+Si hay nueve dispositivos o más, usa la búsqueda o **Filtros** para acotar la lista. Si abres
+**Dispositivos** desde un perfil, pulsa × en su filtro para volver a ver todos los dispositivos.
 
 Pulsa **Añadir perfil**, elige para qué se usarán los dispositivos y pulsa **Siguiente**. La
 opción rellena los ajustes habituales, que puedes cambiar antes de guardar. Para pasar de una

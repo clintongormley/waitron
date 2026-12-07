@@ -30,6 +30,7 @@ import { currentLocale, t } from "../i18n/t.js";
 import { dashboardPath, leftToBrowser, setMenuAddress } from "../navigation.js";
 import { renderCustomerOnlineEditor } from "../widgets/menu-customer-online-editor.js";
 import { MenuOnlineSave, menuOnlineStyles } from "../widgets/menu-online-save.js";
+import { showsTableTools } from "../widgets/table-tools.js";
 import "../widgets/menu-copy-dialog.js";
 import "../widgets/menu-delete-dialog.js";
 import "../widgets/set-menu-editor.js";
@@ -121,6 +122,10 @@ export class SetMenusScreen extends LitElement {
     wide: this.#buildColumns(false),
     narrow: this.#buildColumns(true),
   };
+  readonly #shortWideColumns = this.#columns.wide.map((column) => ({
+    ...column,
+    choosable: undefined,
+  }));
 
   constructor() {
     super();
@@ -317,6 +322,9 @@ export class SetMenusScreen extends LitElement {
 
   #renderList() {
     const loaded = !this.loading && !this.loadError;
+    const tools = showsTableTools(this.rows.length);
+    const columns =
+      !tools && this.layout === "wide" ? this.#shortWideColumns : this.#columns[this.layout];
     return html`<div class="header">
         <h1>${t("nav.set_menus")}</h1>
         ${loaded && this.rows.length ? this.#add() : nothing}
@@ -331,12 +339,12 @@ export class SetMenusScreen extends LitElement {
                 class=${this.layout}
                 wrap-to-fit
                 top-aligned
-                searchable
+                ?searchable=${tools}
                 aria-label=${t("nav.set_menus")}
                 searchLabel=${t("set_menus.search")}
                 noMatchesMessage=${tableNoMatches()}
                 emptyMessage=${t("set_menus.empty")}
-                viewKey="waitron.set-menus.list.table"
+                viewKey=${tools ? "waitron.set-menus.list.table" : nothing}
                 customiseColumnsLabel=${t("table.customise_columns")}
                 customiseLabel=${t("table.customise")}
                 restoreColumnsLabel=${t("table.restore_columns")}
@@ -350,7 +358,7 @@ export class SetMenusScreen extends LitElement {
                 sortKey="name"
                 sortDirection="ascending"
                 .rows=${this.rows}
-                .columns=${this.#columns[this.layout]}
+                .columns=${columns}
                 .rowKey=${(menu: DashboardMenuSummary) => menu.id}
                 .rowHref=${(menu: DashboardMenuSummary) => setMenuAddress(menu.id)}
                 .rowLinkDraggable=${false}
