@@ -443,7 +443,7 @@ describe("a box asking to join, on the Servers screen", () => {
     find(el, `join-dismiss-${REQUEST}`)!.click();
     await flush(el);
     expect(find(el, "join-list-error")!.textContent!.trim()).toBe(
-      "This operation needs an encrypted connection from this box's own page. Open the box's HTTPS address, then try again.",
+      "This operation needs an HTTPS connection from this box's own page.",
     );
   });
 

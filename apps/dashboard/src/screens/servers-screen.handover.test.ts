@@ -458,7 +458,7 @@ it("the handover prompt refuses recovery codes before sending and continues with
 });
 
 it.each([
-  ["en-GB", "Open the box's HTTPS address"],
+  ["en-GB", "This operation needs an HTTPS connection from this box's own page."],
   ["es-ES", codeMessage("node.operation_page_required", "es-ES")],
 ])("explains the handover connection refusal in %s", async (locale, words) => {
   const { el, start, status } = await mount();

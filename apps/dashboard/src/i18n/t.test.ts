@@ -99,14 +99,12 @@ it.each([
   expect(codeMessage("device.forbidden_action", locale)).toBe(message);
 });
 
-it.each(["ca-ES", "ca-ES-valencia"])(
-  "names the server's own Dashboard when a request comes from another page in %s",
-  (locale) => {
-    expect(codeMessage("management.origin_refused", locale)).toContain(
-      "adreça pròpia del servidor",
-    );
-  },
-);
+it.each([
+  ["ca-ES", "El servidor no ha fet el canvi perquè no confia en l’adreça d’aquesta pàgina."],
+  ["ca-ES-valencia", "El servidor no ha fet el canvi perquè no confia en l’adreça d’esta pàgina."],
+])("says why the box refused a change from this page in %s", (locale, message) => {
+  expect(codeMessage("management.origin_refused", locale)).toBe(message);
+});
 
 it.each([
   ["ca-ES", "La llista de servidors d’aquest local és plena (6 servidors)."],

@@ -972,10 +972,10 @@ describe("the box's clock was stepped", () => {
       const params = { ...base, ...who, confirmationId: null, verified: false, unverified: true };
       const { english, spanish } = both(params);
       expect(english).toBe(
-        `The box tried to set its clock but could not confirm the change took. Before: ${from}. After: ${to} (moved forward 2 days and 3 hours). Check the box's clock on the Box status page.`,
+        `The box tried to set its clock but could not confirm the change took. Before: ${from}. After: ${to} (moved forward 2 days and 3 hours).`,
       );
       expect(spanish).toBe(
-        `El servidor intentó poner su reloj, pero no ha podido confirmar que el cambio se aplicara. Antes: ${desde}. Después: ${hasta} (adelantado 2 días y 3 horas). Comprueba la hora del servidor en Estado del servidor.`,
+        `El servidor intentó poner su reloj, pero no ha podido confirmar que el cambio se aplicara. Antes: ${desde}. Después: ${hasta} (adelantado 2 días y 3 horas).`,
       );
     }
   });
@@ -1034,7 +1034,7 @@ describe("the box's time service not keeping its clock right", () => {
 
 describe("the box waiting for its start's time", () => {
   const WAITING_EN =
-    "The box has not confirmed its time since it started, so it is not taking payments. It is waiting for tills or handhelds to connect and agree with its time (1 of 2 so far), and confirms by itself once two do or once its time service reaches a time server over the internet. You can confirm or correct the date and time now on the Box status page; staff can use “Check the time” on a till.";
+    "The box has not confirmed its time since it started, so it is not taking payments. It is waiting for tills or handhelds to connect and agree with its time (1 of 2 so far), and confirms by itself once two do or once its time service reaches a time server over the internet.";
   const SILENT_EN =
     "It cannot see its internet time, because the part of the box that reads it is not answering, so it waits like this at every start, and its clock cannot be corrected from Waitron until that part answers.";
 
@@ -1049,7 +1049,7 @@ describe("the box waiting for its start's time", () => {
 
   it("says the same in Spanish", () => {
     expect(alertMessage("clock.unconfirmed", { agreed: 0, hostSilent: true }, "es")).toBe(
-      "El servidor no ha confirmado su hora desde que arrancó, así que no acepta cobros. Está esperando a que se conecten cajas o terminales y coincidan con su hora (0 de 2 por ahora), y la confirma por sí solo en cuanto lo hacen dos o en cuanto su servicio de hora contacta con un servidor de hora por internet. Puedes confirmar o corregir la fecha y la hora ahora en Estado del servidor; el personal puede usar «Comprobar la hora» en una caja. No puede ver su hora de internet porque la parte del servidor que la lee no responde, así que espera así en cada arranque, y su reloj no se puede corregir desde Waitron hasta que esa parte responda.",
+      "El servidor no ha confirmado su hora desde que arrancó, así que no acepta cobros. Está esperando a que se conecten cajas o terminales y coincidan con su hora (0 de 2 por ahora), y la confirma por sí solo en cuanto lo hacen dos o en cuanto su servicio de hora contacta con un servidor de hora por internet. No puede ver su hora de internet porque la parte del servidor que la lee no responde, así que espera así en cada arranque, y su reloj no se puede corregir desde Waitron hasta que esa parte responda.",
     );
   });
 
@@ -1062,7 +1062,7 @@ describe("the box waiting for its start's time", () => {
 
   it("says the clock jumped when that is why it waits, never that it waits at every start", () => {
     const JUMPED_EN =
-      "The box's clock jumped and it cannot check the time over the internet, so it is not taking payments. It is waiting for tills or handhelds to connect and agree with its time (1 of 2 so far), and confirms by itself once two do or once its time service reaches a time server over the internet. You can confirm or correct the date and time now on the Box status page; staff can use “Check the time” on a till.";
+      "The box's clock jumped and it cannot check the time over the internet, so it is not taking payments. It is waiting for tills or handhelds to connect and agree with its time (1 of 2 so far), and confirms by itself once two do or once its time service reaches a time server over the internet.";
     const params = { agreed: 1, cause: "clock_jumped" };
     expect(alertMessage("clock.unconfirmed", { ...params, hostSilent: false }, "en")).toBe(
       JUMPED_EN,
@@ -1074,7 +1074,7 @@ describe("the box waiting for its start's time", () => {
 
   it("says the clock jumped in Spanish", () => {
     const JUMPED_ES =
-      "El reloj del servidor ha saltado y no puede comprobar la hora por internet, así que no acepta cobros. Está esperando a que se conecten cajas o terminales y coincidan con su hora (0 de 2 por ahora), y la confirma por sí solo en cuanto lo hacen dos o en cuanto su servicio de hora contacta con un servidor de hora por internet. Puedes confirmar o corregir la fecha y la hora ahora en Estado del servidor; el personal puede usar «Comprobar la hora» en una caja.";
+      "El reloj del servidor ha saltado y no puede comprobar la hora por internet, así que no acepta cobros. Está esperando a que se conecten cajas o terminales y coincidan con su hora (0 de 2 por ahora), y la confirma por sí solo en cuanto lo hacen dos o en cuanto su servicio de hora contacta con un servidor de hora por internet.";
     const params = { agreed: 0, cause: "clock_jumped" };
     expect(alertMessage("clock.unconfirmed", { ...params, hostSilent: false }, "es")).toBe(
       JUMPED_ES,
@@ -1163,7 +1163,7 @@ describe("refusals that name a way out the product already has", () => {
       "Si otro servidor sustituyó a este, apaga este servidor.",
     ],
   ] as const)(
-    "tells %s readers of a bucket copy another box holds to switch this box off if that box replaced it, and sends nobody elsewhere",
+    "explains a refused copy restart and keeps the alert's replacement warning in %s",
     (lang, locale, elsewhere, switchOff) => {
       const refusal = codeMessage("backup.stream_held_by_another_box", locale);
       const hiddenActions =
@@ -1177,15 +1177,14 @@ describe("refusals that name a way out the product already has", () => {
       );
       expect(disputedBucket).not.toMatch(hiddenActions);
       expect(refusal).not.toMatch(hiddenActions);
-      expect(refusal).toContain(
+      expect(refusal).toBe(
         lang === "en"
-          ? "“Change backup location” in Backups only if"
-          : "«Cambiar la ubicación de la copia de seguridad» en Copias de seguridad solo si",
+          ? "Another box may be writing the copy, so this box refused to try again."
+          : "Puede que otro servidor esté guardando la copia, así que este servidor no ha vuelto a intentarlo.",
       );
-      for (const text of [alertMessage("backup.stream_refused", {}, lang), refusal]) {
-        expect(text.endsWith(switchOff)).toBe(true);
-        expect(text).not.toMatch(elsewhere);
-      }
+      const alert = alertMessage("backup.stream_refused", {}, lang);
+      expect(alert.endsWith(switchOff)).toBe(true);
+      expect(alert).not.toMatch(elsewhere);
     },
   );
 

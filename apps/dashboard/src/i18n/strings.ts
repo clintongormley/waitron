@@ -225,7 +225,7 @@ export const en = {
   "problem_report.description_invalid":
     "Use up to 2,000 characters and remove unsupported characters.",
   "problem_report.download": "Download report",
-  "problem_report.download_failed": "Could not create the download. Try again.",
+  "problem_report.download_failed": "Could not create the download.",
   "problem_report.cloud_scope":
     "Review the Cloud attachment before sending. The download keeps this browser's activity and your description in a file.",
   "problem_report.description_review":
@@ -247,8 +247,7 @@ export const en = {
   "problem_report.sent": "Sent to Waitron Cloud.",
   "problem_report.queued": "Saved on this box. It will try sending again.",
   "problem_report.refused": "Could not send the report. Download it to keep a copy.",
-  "problem_report.description_refused":
-    "Could not send the report. Clear the description to try sending just the diagnostics, or download a copy.",
+  "problem_report.description_refused": "Could not send the report.",
   "zone_repair.sign_in": "Sign in as a manager",
   "zone_repair.sign_in_explanation":
     "To confirm the time zone, sign in with an account that can configure the venue. This signs you out and opens sign-in.",
@@ -262,8 +261,7 @@ export const en = {
     "The dashboard account has not been confirmed. Read the session again before continuing.",
   "permission_sign_in.read_again": "Read again",
   "zone_repair.ready": "Trading is ready. Reload the dashboard.",
-  "zone_repair.conversion_failed":
-    "The selected zone could not be read at the current time. Check the box clock, then try again.",
+  "zone_repair.conversion_failed": "The selected zone could not be read at the current time.",
   "zone_repair.invalid_zone": "Choose a supported time zone for this country.",
   "zone_repair.not_needed": "The venue already has a valid time zone. Check its current status.",
   "zone_repair.heading": "Confirm the venue time zone",
@@ -286,9 +284,8 @@ export const en = {
   "zone_repair.retry_preview": "Retry preview",
   "zone_repair.guide": "Time zone guide",
 
-  "venue.time_zone_wait": "Trading is starting. Wait and try again.",
-  "venue.time_zone_confirm":
-    "Trading is stopped until the venue's time zone is confirmed. Reload the dashboard to confirm it.",
+  "venue.time_zone_wait": "Trading is starting.",
+  "venue.time_zone_confirm": "Trading is stopped until the venue's time zone is confirmed.",
   "venue.time_zone_restart": "The time zone was saved. Wait for restart, then reload.",
 
   "attendance_export.heading": "Export working-time record",
@@ -714,8 +711,7 @@ export const en = {
   "cloud.recovery_title": "Recover a Cloud owner account",
   "cloud.recovery_help":
     "After proving your email in Cloud, load your recovery request here. Check the account and venue before deciding.",
-  "cloud.recovery_local":
-    "Open this dashboard at the venue’s own box address to approve or refuse recovery. Remote staff access cannot approve recovery.",
+  "cloud.recovery_local": "Remote staff access cannot approve or refuse recovery.",
   "cloud.recovery_load": "Load recovery requests",
   "cloud.recovery_account": "Cloud account",
   "cloud.recovery_venue": "Venue ID",
@@ -1519,7 +1515,7 @@ export const en = {
   "venue_details.address_lookup.other_country":
     "That address is not in {country}. Choose another or edit the street address.",
   "venue_details.address_lookup.other_province":
-    "That address is in another province, and the province cannot change here. Choose another or edit the street address.",
+    "That address is in another province, and the province cannot change here.",
   "venue_details.postalCode": "Postcode",
   "venue_details.city": "City",
   "venue_details.province": "Province",
@@ -1534,10 +1530,8 @@ export const en = {
     "Register the new name with the tax agency first. Fiscal records already issued keep the old name.",
   "venue_details.legal_name_unchanged": "This is already the legal name.",
   "venue_details.legal_name_format": "Use at most 120 characters, without control characters.",
-  "venue_details.legal_name_not_saved":
-    "The legal-name change was not confirmed. Check the legal name in Venue settings before trying again.",
-  "venue_details.legal_name_changed":
-    "The legal name changed in another session. Close and try again.",
+  "venue_details.legal_name_not_saved": "The legal-name change was not confirmed.",
+  "venue_details.legal_name_changed": "The legal name changed in another session.",
   "venue_details.taxpayer_domicile": "Registered business address",
   "venue_details.change_taxpayer_domicile": "Change registered address",
   "venue_details.registered_province": "Province (optional)",
@@ -1545,7 +1539,7 @@ export const en = {
   "venue_details.registered_same_hint":
     "Copies the venue's address when you save. Later changes to the venue's address do not change it.",
   "venue_details.registered_same_unusable":
-    "The venue's address could not be used as the registered business address. Check the venue's address, or turn off “Same as the venue's address” and enter the registered address.",
+    "The venue's address could not be used as the registered business address.",
   "venue_details.registered_postal_code": "Enter a valid postcode.",
   "venue_details.registered_province_mismatch": "Choose the province the postcode is in.",
   "venue_details.registered_city_comma": "Write the city without a comma.",
@@ -1554,10 +1548,8 @@ export const en = {
   "venue_details.taxpayer_domicile_note":
     "Full invoices issued from now on print the new address. Invoices already issued keep theirs.",
   "venue_details.taxpayer_domicile_unchanged": "This is already the registered address.",
-  "venue_details.taxpayer_domicile_not_saved":
-    "The registered-address change was not confirmed. Check the registered address in Venue settings before trying again.",
-  "venue_details.taxpayer_domicile_changed":
-    "The registered address changed in another session. Close and try again.",
+  "venue_details.taxpayer_domicile_not_saved": "The registered-address change was not confirmed.",
+  "venue_details.taxpayer_domicile_changed": "The registered address changed in another session.",
   "venue_details.bank_account": "Bank account",
   "venue_details.change_bank_account": "Change bank account",
   "venue_details.iban": "IBAN",
@@ -1571,10 +1563,8 @@ export const en = {
   "venue_details.bank_iban_required": "Enter the IBAN, or clear the bank too.",
   "venue_details.bank_name_length": "Use at most {max} characters.",
   "venue_details.bank_account_unchanged": "This is already the bank account.",
-  "venue_details.bank_account_not_saved":
-    "The bank-account change was not confirmed. Check the bank account in Venue settings before trying again.",
-  "venue_details.bank_account_changed":
-    "The bank account changed in another session. Close and try again.",
+  "venue_details.bank_account_not_saved": "The bank-account change was not confirmed.",
+  "venue_details.bank_account_changed": "The bank account changed in another session.",
   "venue_details.unset": "Not set",
   "venue_details.loading": "Loading venue details…",
   "venue_details.required": "Enter a value.",
@@ -1613,7 +1603,7 @@ export const en = {
     "Locked: the venue has recorded a change to its business-day start.",
   "venue_details.changed":
     "This value changed in another session. Cancel to load the latest saved values, then review your change.",
-  "venue_details.invalid": "Check this value and try again.",
+  "venue_details.invalid": "This value is invalid.",
   "venue_details.read_only": "This value is read-only.",
   "venue_settings.title": "Venue settings",
   "venue_settings.card.business": "Business",
@@ -2879,7 +2869,7 @@ export const en = {
   "backup_evidence.failed":
     "Waitron could not read these facts from the box. “{read_again}” tries once more; nothing was changed.",
   "backup_evidence.not_permitted":
-    "This account can no longer manage the box, so these facts cannot be shown. Sign in as an administrator to see them: this signs you out here first.",
+    "This account can no longer manage the box, so these facts cannot be shown. Signing in as an administrator signs you out here first.",
   "backup_evidence.read_again": "Read again",
   "backup_evidence.stop": "Stop",
   "backup.reload_failed_after_save": "Saved, but the box could not load the new settings.",
@@ -3022,7 +3012,7 @@ export const en = {
     "Your backup location accepted a write over a changed file, so it cannot guard against two boxes writing at once.",
   "stream.probe.delete_failed": "The test file could not be deleted from your backup location.",
   "stream.probe.batch_delete_refused":
-    "The test file could not be deleted the way the daily clean-up deletes old backup files: several in one request. Check that the key may delete files, or choose another provider.",
+    "The test file could not be deleted the way the daily clean-up deletes old backup files: several in one request.",
   "person.new": "Add user",
   "person.name": "Name",
   "person.first_names": "First name(s)",
@@ -5035,12 +5025,9 @@ export const en = {
   "box_status.network.running": "The change is in progress.",
   "box_status.network.join_applied": "Wi-Fi was applied to the running configuration.",
   "box_status.network.forget_applied": "The network was removed from the running configuration.",
-  "box_status.network.join_failed":
-    "The box could not join this network. Check the network and password, then try Join again.",
-  "box_status.network.forget_failed":
-    "The box could not forget this network. Check the latest network display before trying again.",
-  "box_status.network.password_rejected":
-    "The connection was refused; the password may be wrong. Check it and try Join again.",
+  "box_status.network.join_failed": "The box could not join this network.",
+  "box_status.network.forget_failed": "The box could not forget this network.",
+  "box_status.network.password_rejected": "The connection was refused. The password may be wrong.",
   "box_status.network.not_found": "The network was not found. Scan again near the router.",
   "box_status.network.timed_out":
     "The connection attempt timed out. Check the network and try Join again.",
@@ -5065,8 +5052,7 @@ export const en = {
   "box_status.network.warning": "Changing Wi-Fi may disconnect this page from the box.",
   "box_status.network.recovery":
     "If the page loses the box, connect a network cable or use the box’s local screen to reconnect.",
-  "box_status.network.unknown":
-    "The request’s outcome is unknown. Check Last change before trying again; reconnect by cable or the local screen if needed.",
+  "box_status.network.unknown": "The request’s outcome is unknown.",
   "box_status.network.wired": "Wired",
   "box_status.network.wifi": "Current Wi-Fi",
   "box_status.network.saved": "Saved Wi-Fi",
@@ -5074,7 +5060,7 @@ export const en = {
   "box_status.network.no_address": "Address not reported",
   "box_status.network.not_reported": "Not reported",
   "box_status.network.loading": "Reading network…",
-  "box_status.network.failed": "Couldn't read the network. Wait for the next automatic attempt.",
+  "box_status.network.failed": "Couldn't read the network.",
   "box_status.network.guide": "Network guide",
 
   "box_status.legend":
@@ -5105,16 +5091,11 @@ export const en = {
   "box_status.upgrade_settings.end_required": "Enter an end time.",
   "box_status.upgrade_settings.invalid_time": "Enter a time in HH:MM.",
   "box_status.upgrade_settings.short_window": "Allow at least 60 minutes.",
-  "box_status.upgrade_settings.read_failed":
-    "The box could not read upgrade settings. Close and reopen this dialog. If the problem continues, check the upgrade settings at the box console.",
-  "box_status.upgrade_settings.save_unavailable":
-    "The box could not confirm the save. Try again, or close and reopen this dialog to check the saved settings.",
-  "box_status.upgrade_settings.save_stale":
-    "Someone saved different upgrade settings. Close and reopen this dialog to see them.",
-  "box_status.upgrade_settings.save_busy":
-    "Another save is in progress. Wait a moment and try again.",
-  "box_status.upgrade_settings.read_only":
-    "Upgrade settings are read-only on this box. To change the main box’s settings, open its Box status page.",
+  "box_status.upgrade_settings.read_failed": "The box could not read upgrade settings.",
+  "box_status.upgrade_settings.save_unavailable": "The box could not confirm the save.",
+  "box_status.upgrade_settings.save_stale": "Someone saved different upgrade settings.",
+  "box_status.upgrade_settings.save_busy": "Another save is in progress.",
+  "box_status.upgrade_settings.read_only": "Upgrade settings are read-only on this box.",
   "box_status.upgrade.upgraded": "Upgraded from {fromVersion} to {toVersion}",
   "box_status.upgrade.rolled_back":
     "Reopened version {fromVersion}. The offer was for {toVersion}.",
@@ -5528,7 +5509,7 @@ export const es: Record<StringKey, string> = {
   "problem_report.description_invalid":
     "Usa hasta 2000 caracteres y elimina los caracteres no admitidos.",
   "problem_report.download": "Descargar informe",
-  "problem_report.download_failed": "No se ha podido crear la descarga. Inténtalo de nuevo.",
+  "problem_report.download_failed": "No se ha podido crear la descarga.",
   "problem_report.cloud_scope":
     "Revisa el informe adjunto antes de enviarlo a Cloud. La descarga guarda la actividad de este navegador y tu descripción en un archivo.",
   "problem_report.description_review":
@@ -5551,8 +5532,7 @@ export const es: Record<StringKey, string> = {
   "problem_report.sent": "Enviado a Waitron Cloud.",
   "problem_report.queued": "Guardado en este servidor. Volverá a intentar enviarlo.",
   "problem_report.refused": "No se ha podido enviar el informe. Descárgalo para guardar una copia.",
-  "problem_report.description_refused":
-    "No se ha podido enviar el informe. Borra la descripción para intentar enviar solo los datos de diagnóstico o descarga una copia.",
+  "problem_report.description_refused": "No se ha podido enviar el informe.",
   "zone_repair.sign_in": "Iniciar sesión como responsable",
   "zone_repair.sign_in_explanation":
     "Para confirmar la zona horaria, inicia sesión con una cuenta que pueda configurar el local. Esto cierra tu sesión y abre el inicio de sesión.",
@@ -5567,7 +5547,7 @@ export const es: Record<StringKey, string> = {
   "permission_sign_in.read_again": "Volver a consultar",
   "zone_repair.ready": "Las ventas están disponibles. Vuelve a cargar el panel.",
   "zone_repair.conversion_failed":
-    "No se ha podido leer la zona elegida en la hora actual. Comprueba el reloj del servidor y vuelve a intentarlo.",
+    "No se ha podido leer la zona horaria elegida para la hora actual.",
   "zone_repair.invalid_zone": "Elige una zona horaria admitida para este país.",
   "zone_repair.not_needed": "El local ya tiene una zona horaria válida. Consulta su estado actual.",
   "zone_repair.heading": "Confirmar la zona horaria del local",
@@ -5590,9 +5570,9 @@ export const es: Record<StringKey, string> = {
   "zone_repair.retry_preview": "Reintentar vista previa",
   "zone_repair.guide": "Guía de la zona horaria",
 
-  "venue.time_zone_wait": "El servicio se está iniciando. Espera y vuelve a intentarlo.",
+  "venue.time_zone_wait": "El servicio se está iniciando.",
   "venue.time_zone_confirm":
-    "El servicio está detenido hasta que se confirme la zona horaria del local. Vuelve a cargar el panel para confirmarla.",
+    "El servicio está detenido hasta que se confirme la zona horaria del local.",
   "venue.time_zone_restart":
     "La zona horaria se ha guardado. Espera al reinicio y vuelve a cargar.",
 
@@ -6030,7 +6010,7 @@ export const es: Record<StringKey, string> = {
   "cloud.recovery_help":
     "Después de verificar tu correo en Cloud, carga aquí tu solicitud de recuperación. Comprueba la cuenta y el local antes de decidir.",
   "cloud.recovery_local":
-    "Abre este panel en la dirección del servidor del local para aprobar o rechazar la recuperación. El acceso remoto del personal no permite aprobarla.",
+    "El acceso remoto del personal no permite aprobar ni rechazar la recuperación.",
   "cloud.recovery_load": "Cargar solicitudes de recuperación",
   "cloud.recovery_account": "Cuenta de Cloud",
   "cloud.recovery_venue": "ID del local",
@@ -6799,7 +6779,7 @@ export const es: Record<StringKey, string> = {
   "venue_details.address_lookup.other_country":
     "Esa dirección no está en {country}. Elige otra o edita la calle.",
   "venue_details.address_lookup.other_province":
-    "Esa dirección está en otra provincia, y la provincia no se puede cambiar aquí. Elige otra o edita la calle.",
+    "Esa dirección está en otra provincia, y la provincia no se puede cambiar aquí.",
   "venue_details.postalCode": "Código postal",
   "venue_details.city": "Ciudad",
   "venue_details.province": "Provincia",
@@ -6814,10 +6794,8 @@ export const es: Record<StringKey, string> = {
     "Registra antes el nuevo nombre en la Agencia Tributaria. Los registros fiscales ya emitidos conservan el nombre anterior.",
   "venue_details.legal_name_unchanged": "Ya es la razón social.",
   "venue_details.legal_name_format": "Usa como máximo 120 caracteres, sin caracteres de control.",
-  "venue_details.legal_name_not_saved":
-    "No se ha confirmado el cambio de razón social. Comprueba la razón social en Ajustes del local antes de volver a intentarlo.",
-  "venue_details.legal_name_changed":
-    "La razón social ha cambiado en otra sesión. Cierra e inténtalo de nuevo.",
+  "venue_details.legal_name_not_saved": "No se ha confirmado el cambio de razón social.",
+  "venue_details.legal_name_changed": "La razón social ha cambiado en otra sesión.",
   "venue_details.taxpayer_domicile": "Domicilio fiscal del negocio",
   "venue_details.change_taxpayer_domicile": "Cambiar domicilio fiscal",
   "venue_details.registered_province": "Provincia (opcional)",
@@ -6825,7 +6803,7 @@ export const es: Record<StringKey, string> = {
   "venue_details.registered_same_hint":
     "Copia la dirección del local al guardar. Si después cambia la dirección del local, esta no cambia.",
   "venue_details.registered_same_unusable":
-    "La dirección del local no se pudo usar como domicilio fiscal del negocio. Revisa la dirección del local o desactiva «Igual que la dirección del local» e introduce el domicilio fiscal.",
+    "La dirección del local no se pudo usar como domicilio fiscal del negocio.",
   "venue_details.registered_postal_code": "Introduce un código postal válido.",
   "venue_details.registered_province_mismatch": "Elige la provincia del código postal.",
   "venue_details.registered_city_comma": "Escribe la ciudad sin comas.",
@@ -6834,10 +6812,8 @@ export const es: Record<StringKey, string> = {
   "venue_details.taxpayer_domicile_note":
     "Las facturas completas que se emitan a partir de ahora llevarán la nueva dirección. Las ya emitidas conservan la suya.",
   "venue_details.taxpayer_domicile_unchanged": "Ya es el domicilio fiscal.",
-  "venue_details.taxpayer_domicile_not_saved":
-    "No se ha confirmado el cambio de domicilio fiscal. Comprueba el domicilio fiscal en Ajustes del local antes de volver a intentarlo.",
-  "venue_details.taxpayer_domicile_changed":
-    "El domicilio fiscal ha cambiado en otra sesión. Cierra e inténtalo de nuevo.",
+  "venue_details.taxpayer_domicile_not_saved": "No se ha confirmado el cambio de domicilio fiscal.",
+  "venue_details.taxpayer_domicile_changed": "El domicilio fiscal ha cambiado en otra sesión.",
   "venue_details.bank_account": "Cuenta bancaria",
   "venue_details.change_bank_account": "Cambiar cuenta bancaria",
   "venue_details.iban": "IBAN",
@@ -6851,10 +6827,8 @@ export const es: Record<StringKey, string> = {
   "venue_details.bank_iban_required": "Introduce el IBAN o borra también el banco.",
   "venue_details.bank_name_length": "Usa como máximo {max} caracteres.",
   "venue_details.bank_account_unchanged": "Ya es la cuenta bancaria.",
-  "venue_details.bank_account_not_saved":
-    "No se ha confirmado el cambio de cuenta bancaria. Comprueba la cuenta bancaria en Ajustes del local antes de volver a intentarlo.",
-  "venue_details.bank_account_changed":
-    "La cuenta bancaria ha cambiado en otra sesión. Cierra e inténtalo de nuevo.",
+  "venue_details.bank_account_not_saved": "No se ha confirmado el cambio de cuenta bancaria.",
+  "venue_details.bank_account_changed": "La cuenta bancaria ha cambiado en otra sesión.",
   "venue_details.unset": "Sin definir",
   "venue_details.loading": "Cargando los datos del local…",
   "venue_details.required": "Introduce un valor.",
@@ -6893,7 +6867,7 @@ export const es: Record<StringKey, string> = {
     "Bloqueado: el local tiene registrado un cambio del inicio de su día de trabajo.",
   "venue_details.changed":
     "Este valor ha cambiado en otra sesión. Pulsa Cancelar para cargar los valores guardados más recientes y después revisa tu cambio.",
-  "venue_details.invalid": "Revisa este valor e inténtalo de nuevo.",
+  "venue_details.invalid": "Este valor no es válido.",
   "venue_details.read_only": "Este valor es de solo lectura.",
   "venue_settings.title": "Ajustes del local",
   "venue_settings.card.business": "Negocio",
@@ -8248,7 +8222,7 @@ export const es: Record<StringKey, string> = {
   "backup_evidence.failed":
     "Waitron no ha podido leer estos datos del servidor. «{read_again}» lo intenta otra vez; no se ha cambiado nada.",
   "backup_evidence.not_permitted":
-    "Esta cuenta ya no puede gestionar el servidor, así que no se pueden mostrar estos datos. Inicia sesión como administrador para verlos: antes se cierra tu sesión aquí.",
+    "Esta cuenta ya no puede gestionar el servidor, así que no se pueden mostrar estos datos. Al iniciar sesión como administrador, se cierra primero tu sesión actual.",
   "backup_evidence.read_again": "Leer de nuevo",
   "backup_evidence.stop": "Parar",
   "backup.reload_failed_after_save":
@@ -8401,7 +8375,7 @@ export const es: Record<StringKey, string> = {
   "stream.probe.delete_failed":
     "No se ha podido borrar el archivo de prueba de la ubicación de la copia de seguridad.",
   "stream.probe.batch_delete_refused":
-    "No se ha podido borrar el archivo de prueba de la misma forma que la limpieza diaria borra las copias antiguas: varios archivos en una sola petición. Comprueba que la clave pueda borrar archivos o elige otro proveedor.",
+    "No se ha podido borrar el archivo de prueba de la misma forma que la limpieza diaria borra las copias antiguas: varios archivos en una sola petición.",
   "person.new": "Añadir usuario",
   "person.name": "Nombre",
   "person.first_names": "Nombre(s)",
@@ -10456,12 +10430,10 @@ export const es: Record<StringKey, string> = {
   "box_status.network.running": "El cambio está en curso.",
   "box_status.network.join_applied": "La Wi-Fi se ha aplicado a la configuración en uso.",
   "box_status.network.forget_applied": "La red se ha eliminado de la configuración en uso.",
-  "box_status.network.join_failed":
-    "El servidor no ha podido conectarse a esta red. Revisa la red y la contraseña y pulsa Conectar de nuevo.",
-  "box_status.network.forget_failed":
-    "El servidor no ha podido olvidar esta red. Consulta los datos de red actuales antes de reintentar.",
+  "box_status.network.join_failed": "El servidor no ha podido conectarse a esta red.",
+  "box_status.network.forget_failed": "El servidor no ha podido olvidar esta red.",
   "box_status.network.password_rejected":
-    "Se ha rechazado la conexión; la contraseña puede ser incorrecta. Revísala y pulsa Conectar de nuevo.",
+    "Se ha rechazado la conexión. La contraseña puede ser incorrecta.",
   "box_status.network.not_found": "No se ha encontrado la red. Busca de nuevo cerca del router.",
   "box_status.network.timed_out":
     "Se ha agotado el tiempo para conectar. Revisa la red y pulsa Conectar de nuevo.",
@@ -10488,8 +10460,7 @@ export const es: Record<StringKey, string> = {
   "box_status.network.warning": "Cambiar la Wi-Fi puede desconectar esta página del servidor.",
   "box_status.network.recovery":
     "Si la página pierde el servidor, conecta un cable de red o usa la pantalla local del servidor para volver a conectarlo.",
-  "box_status.network.unknown":
-    "No se conoce el resultado de la solicitud. Consulta Último cambio antes de reintentar; si hace falta, vuelve a conectar por cable o desde la pantalla local.",
+  "box_status.network.unknown": "No se conoce el resultado de la solicitud.",
   "box_status.network.wired": "Cable",
   "box_status.network.wifi": "Wi-Fi actual",
   "box_status.network.saved": "Wi-Fi guardada",
@@ -10497,8 +10468,7 @@ export const es: Record<StringKey, string> = {
   "box_status.network.no_address": "Dirección no indicada",
   "box_status.network.not_reported": "No indicado",
   "box_status.network.loading": "Leyendo la red…",
-  "box_status.network.failed":
-    "No se ha podido leer la red. Espera al siguiente intento automático.",
+  "box_status.network.failed": "No se ha podido leer la red.",
   "box_status.network.guide": "Guía de red",
 
   "box_status.legend":
@@ -10531,15 +10501,13 @@ export const es: Record<StringKey, string> = {
   "box_status.upgrade_settings.invalid_time": "Introduce una hora en formato HH:MM.",
   "box_status.upgrade_settings.short_window": "Deja al menos 60 minutos.",
   "box_status.upgrade_settings.read_failed":
-    "El servidor no pudo leer los ajustes de actualización. Cierra y vuelve a abrir este diálogo. Si el problema persiste, revisa los ajustes de actualización desde la consola del servidor.",
+    "El servidor no pudo leer los ajustes de actualización.",
   "box_status.upgrade_settings.save_unavailable":
-    "El servidor no pudo confirmar que se guardaran los ajustes. Inténtalo de nuevo o cierra y vuelve a abrir este diálogo para comprobar los ajustes guardados.",
-  "box_status.upgrade_settings.save_stale":
-    "Alguien guardó otros ajustes de actualización. Cierra y vuelve a abrir este diálogo para verlos.",
-  "box_status.upgrade_settings.save_busy":
-    "Ya hay un guardado en curso. Espera un momento y vuelve a intentarlo.",
+    "El servidor no pudo confirmar que se guardaran los ajustes.",
+  "box_status.upgrade_settings.save_stale": "Alguien guardó otros ajustes de actualización.",
+  "box_status.upgrade_settings.save_busy": "Ya hay un guardado en curso.",
   "box_status.upgrade_settings.read_only":
-    "Los ajustes de actualización son de solo lectura en este servidor. Para cambiar los del servidor principal, abre su página Estado del servidor.",
+    "Los ajustes de actualización son de solo lectura en este servidor.",
   "box_status.upgrade.upgraded": "Se actualizó de la versión {fromVersion} a la {toVersion}",
   "box_status.upgrade.rolled_back":
     "Volvió a la versión {fromVersion}. La versión ofrecida era la {toVersion}.",

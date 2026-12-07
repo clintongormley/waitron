@@ -832,7 +832,7 @@ it.each([
       );
     const words =
       locale === "en-GB"
-        ? "The legal-name change was not confirmed. Check the legal name in Venue settings before trying again."
+        ? "The legal-name change was not confirmed."
         : t("venue_details.legal_name_not_saved");
     await expect
       .poll(() => notice()?.shadowRoot?.querySelector("p")?.textContent?.trim())
@@ -1373,9 +1373,7 @@ it("a registered-address change refused after Back and Discard closed its dialog
         ?.shadowRoot?.querySelector("p")
         ?.textContent?.trim(),
     )
-    .toBe(
-      "The registered-address change was not confirmed. Check the registered address in Venue settings before trying again.",
-    );
+    .toBe("The registered-address change was not confirmed.");
 });
 
 it("uses the newly saved Venue address in Business while the live stream is down", async () => {

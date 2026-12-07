@@ -191,7 +191,7 @@ export const catalanBackups = {
   "stream.probe.delete_failed":
     "No s’ha pogut esborrar el fitxer de prova de la ubicació de la còpia de seguretat.",
   "stream.probe.batch_delete_refused":
-    "No s’ha pogut esborrar el fitxer de prova com ho fa la neteja diària amb les còpies antigues, que n’esborra diverses en una mateixa sol·licitud. Comprova que la clau tingui permís per esborrar fitxers o tria un altre proveïdor.",
+    "No s’ha pogut esborrar el fitxer de prova com ho fa la neteja diària amb les còpies antigues, que n’esborra diverses en una mateixa sol·licitud.",
   "recovery_pack.title": "Paquet de recuperació",
   "recovery_pack.intro": "Guarda el paquet de recuperació en un lloc segur, lluny del servidor.",
   "recovery_pack.none": "Encara no s’ha fet cap paquet de recuperació.",
@@ -317,7 +317,7 @@ export const valencianBackups = {
   "stream.probe.if_match_ignored":
     "La ubicació de la còpia de seguretat ha permés sobreescriure un fitxer que havia canviat. Per això, no pot impedir que dos servidors hi escriguen alhora.",
   "stream.probe.batch_delete_refused":
-    "No s’ha pogut esborrar el fitxer de prova com ho fa la neteja diària amb les còpies antigues, que n’esborra diverses en una mateixa sol·licitud. Comprova que la clau tinga permís per a esborrar fitxers o tria un altre proveïdor.",
+    "No s’ha pogut esborrar el fitxer de prova com ho fa la neteja diària amb les còpies antigues, que n’esborra diverses en una mateixa sol·licitud.",
   "recovery_pack.keep":
     "Guarda el paquet amb la clau mestra {name} i tots els paquets anteriors mentres conserves alguna còpia de seguretat que puga necessitar alguna d’estes claus.",
   "recovery_pack.make_new": "Imprimix el paquet de recuperació.",

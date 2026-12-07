@@ -104,22 +104,10 @@ it("validates a partial pair and a short window, then saves an explicitly cleare
 });
 
 it.each([
-  [
-    "upgrade.settings_stale",
-    409,
-    "Someone saved different upgrade settings. Close and reopen this dialog to see them.",
-  ],
-  ["upgrade.settings_busy", 409, "Another save is in progress. Wait a moment and try again."],
-  [
-    "upgrade.settings_unavailable",
-    503,
-    "The box could not confirm the save. Try again, or close and reopen this dialog to check the saved settings.",
-  ],
-  [
-    "node.read_only",
-    403,
-    "Upgrade settings are read-only on this box. To change the main box’s settings, open its Box status page.",
-  ],
+  ["upgrade.settings_stale", 409, "Someone saved different upgrade settings."],
+  ["upgrade.settings_busy", 409, "Another save is in progress."],
+  ["upgrade.settings_unavailable", 503, "The box could not confirm the save."],
+  ["node.read_only", 403, "Upgrade settings are read-only on this box."],
 ] as const)("shows the %s refusal below the draft", async (code, status, sentence) => {
   const { dialog } = await open(
     vi
@@ -150,9 +138,7 @@ it("explains a failed open without showing default hours from a different box", 
         ),
       ),
   );
-  expect(await dialogMessageOf(dialog)).toBe(
-    "The box could not read upgrade settings. Close and reopen this dialog. If the problem continues, check the upgrade settings at the box console.",
-  );
+  expect(await dialogMessageOf(dialog)).toBe("The box could not read upgrade settings.");
   expect(field(dialog, "start")).toBeNull();
   expect(save(dialog).disabled).toBe(true);
 });

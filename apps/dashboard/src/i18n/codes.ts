@@ -43,28 +43,28 @@ export const CODE_MESSAGES: Readonly<
     es: "Elige una etiqueta dietética válida",
   },
   "box_network.not_saved": {
-    en: "The box no longer has this network saved. Stop and check the latest network display before trying again.",
-    es: "El servidor ya no tiene guardada esta red. Pulsa Parar y consulta la información de red actual antes de reintentar.",
+    en: "The box no longer has this network saved.",
+    es: "El servidor ya no tiene guardada esta red.",
   },
   "box_network.no_wifi": {
     en: "No Wi-Fi adapter is available. Connect an adapter and scan again.",
     es: "No hay adaptador Wi-Fi disponible. Conecta uno y busca de nuevo.",
   },
   "box_network.password_invalid": {
-    en: "Check the password format and try Join again.",
-    es: "Revisa el formato de la contraseña y pulsa Conectar de nuevo.",
+    en: "The Wi-Fi password format is invalid.",
+    es: "El formato de la contraseña Wi-Fi no es válido.",
   },
   "box_network.busy": {
     en: "A network change is already running. Wait for Last change before trying again.",
     es: "Ya hay un cambio de red en curso. Espera a Último cambio antes de reintentar.",
   },
   "box_host.busy": {
-    en: "The box is busy. Try again shortly.",
-    es: "El servidor está ocupado. Inténtalo de nuevo en breve.",
+    en: "The box is busy.",
+    es: "El servidor está ocupado.",
   },
   "box_host.unavailable": {
-    en: "The box cannot change its network here. Use its local screen.",
-    es: "El servidor no puede cambiar su red desde aquí. Usa su pantalla local.",
+    en: "The box cannot change its network here.",
+    es: "El servidor no puede cambiar su red desde aquí.",
   },
   "box_network.join_connection_insecure": {
     en: "Open this dashboard over HTTPS at the box’s own address before entering a Wi-Fi password.",
@@ -101,8 +101,8 @@ export const CODE_MESSAGES: Readonly<
     "ca-ES-valencia": "Confirma la teua identitat per a continuar. L’acció no s’ha dut a terme.",
   },
   "node.spare": {
-    en: "This box is the spare. Open the main box's address for restaurant screens and data.",
-    es: "Este es el servidor de reserva. Abre la dirección del servidor principal para acceder a las pantallas y los datos del local.",
+    en: "This box is the spare. The venue's screens and data are unavailable here.",
+    es: "Este es el servidor de reserva. Las pantallas y los datos del local no están disponibles aquí.",
   },
   "connection.cancelled": {
     en: "The request was stopped. Its result is unavailable.",
@@ -821,12 +821,11 @@ export const CODE_MESSAGES: Readonly<
     es: "Un menú solo se puede vender como parte de una carta.",
   },
   "node.operation_page_required": {
-    en: "This operation needs an encrypted connection from this box's own page. Open the box's HTTPS address, then try again.",
-    es: "Esta operación necesita una conexión cifrada desde la página del propio servidor. Abre la dirección HTTPS del servidor y vuelve a intentarlo.",
-    "ca-ES":
-      "Aquesta operació necessita una connexió xifrada des de la pàgina del mateix servidor. Obre l’adreça HTTPS del servidor i torna-ho a provar.",
+    en: "This operation needs an HTTPS connection from this box's own page.",
+    es: "Esta operación necesita una conexión HTTPS desde la página del propio servidor.",
+    "ca-ES": "Aquesta operació necessita una connexió HTTPS des de la pàgina del mateix servidor.",
     "ca-ES-valencia":
-      "Esta operació necessita una connexió xifrada des de la pàgina del mateix servidor. Obri l’adreça HTTPS del servidor i torna-ho a provar.",
+      "Esta operació necessita una connexió HTTPS des de la pàgina del mateix servidor.",
   },
   "authorization.not_permitted": {
     en: "You don't have permission to do that",
@@ -1781,12 +1780,12 @@ export const CODE_MESSAGES: Readonly<
     "ca-ES": "El servidor encara està aplicant un canvi anterior.",
   },
   "backup.stream_held_by_another_box": {
-    en: "Another box may be writing the copy, so this box refused to try again. Check Box status for the current reason. Use “Change backup location” in Backups only if you know this box is serving the venue. If another box replaced this one, switch this box off.",
-    es: "Puede que otro servidor esté guardando la copia, así que este servidor no ha vuelto a intentarlo. Consulta Estado del servidor para ver el motivo. Usa «Cambiar la ubicación de la copia de seguridad» en Copias de seguridad solo si sabes que este servidor atiende al local. Si otro servidor sustituyó a este, apaga este servidor.",
+    en: "Another box may be writing the copy, so this box refused to try again.",
+    es: "Puede que otro servidor esté guardando la copia, así que este servidor no ha vuelto a intentarlo.",
     "ca-ES":
-      "Pot ser que un altre servidor estigui escrivint la còpia. Per això, aquest servidor no ho ha tornat a provar. Consulta el motiu a «Estat del servidor». Fes servir «Canvia la ubicació de la còpia de seguretat» a «Còpies de seguretat» només si saps que aquest servidor té el local en marxa. Si un altre servidor l’ha substituït, apaga aquest servidor.",
+      "Pot ser que un altre servidor estigui escrivint la còpia. Per això, aquest servidor no ho ha tornat a provar.",
     "ca-ES-valencia":
-      "Pot ser que un altre servidor estiga escrivint la còpia. Per això, este servidor no ho ha tornat a provar. Consulta el motiu en «Estat del servidor». Fes servir «Canvia la ubicació de la còpia de seguretat» en «Còpies de seguretat» només si saps que este servidor té el local en marxa. Si un altre servidor l’ha substituït, apaga este servidor.",
+      "Pot ser que un altre servidor estiga escrivint la còpia. Per això, este servidor no ho ha tornat a provar.",
   },
   "backup.spare_stream_active": {
     en: "This venue already has a spare box for its continuous copy. The venue can copy its data to only one place at a time, so nothing was saved.",
@@ -1925,12 +1924,10 @@ export const CODE_MESSAGES: Readonly<
       "El servidor no ha pogut llegir la sol·licitud d’un paquet de recuperació. És un error de Waitron.",
   },
   "management.origin_refused": {
-    en: "The box did not make this change because this page's address is not one it trusts. Open the dashboard at the box's own address and make the change again.",
-    es: "El servidor no ha hecho este cambio porque no confía en la dirección de esta página. Abre el panel en la propia dirección del servidor y vuelve a hacer el cambio.",
-    "ca-ES":
-      "El servidor no ha fet el canvi perquè no confia en l’adreça d’aquesta pàgina. Obre el tauler a l’adreça pròpia del servidor i torna a fer el canvi.",
-    "ca-ES-valencia":
-      "El servidor no ha fet el canvi perquè no confia en l’adreça d’esta pàgina. Obri el tauler en l’adreça pròpia del servidor i torna a fer el canvi.",
+    en: "The box did not make this change because this page's address is not one it trusts.",
+    es: "El servidor no ha hecho este cambio porque no confía en la dirección de esta página.",
+    "ca-ES": "El servidor no ha fet el canvi perquè no confia en l’adreça d’aquesta pàgina.",
+    "ca-ES-valencia": "El servidor no ha fet el canvi perquè no confia en l’adreça d’esta pàgina.",
   },
   "recovery.pack_origin_refused": {
     en: "The box refused the recovery request because it did not come from its own dashboard page.",
