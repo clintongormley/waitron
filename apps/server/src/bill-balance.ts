@@ -62,6 +62,7 @@ export interface BillRefundView {
 
 export interface BillPaymentView extends OutsideCardDetails {
   externalRef?: string;
+  cardLast4?: string;
   /** It paid an advance, whose own sale is `saleId`. */
   hasTicket?: true;
   saleId?: string;
@@ -142,7 +143,13 @@ export function toRefundView(refund: RefundRow, originalMethod?: "cash" | "card"
 function toView(
   payment: PaymentRow,
   refunds: readonly RefundRow[],
-  manualCards: ReadonlyMap<string, OutsideCardDetails & { externalRef: string | null }>,
+  card:
+    | (Parameters<typeof outsideCardDetails>[0] & {
+        provider: string;
+        externalRef: string | null;
+        cardLast4: string | null;
+      })
+    | undefined,
   advance:
     | (PaymentMoney &
         Pick<AdvancePaymentMoney, "saleId" | "fullInvoiceSaleId" | "ticket" | "givenBack"> & {
@@ -150,10 +157,12 @@ function toView(
         })
     | undefined,
 ): BillPaymentView {
-  const manual = manualCards.get(payment.id);
+  const manual = card?.provider === MANUAL_PROVIDER ? card : undefined;
+  const cardLast4 = manual === undefined && payment.state === "received" ? card?.cardLast4 : null;
   return {
     ...outsideCardDetails(manual ?? {}),
     ...(manual?.externalRef == null ? {} : { externalRef: manual.externalRef }),
+    ...(cardLast4 == null ? {} : { cardLast4 }),
     ...(advance === undefined
       ? {}
       : {
@@ -173,7 +182,7 @@ function toView(
     kind: payment.kind,
     shareOf: payment.shareOf,
     method: payment.method,
-    entry: payment.method === "cash" ? null : manualCards.has(payment.id) ? "manual" : "reader",
+    entry: payment.method === "cash" ? null : manual ? "manual" : "reader",
     applied: centsToDecimal(payment.applied),
     tip: centsToDecimal(payment.tip),
     tendered: payment.tendered === null ? null : centsToDecimal(payment.tendered),
@@ -186,19 +195,6 @@ function toView(
       .filter((refund) => refund.billPaymentId === payment.id)
       .map((refund) => toRefundView(refund, payment.method)),
   };
-}
-/** The card payments keyed on a separate terminal: their provider row is the manual one, written in
- * the payment's own transaction (`takeBillPayment`). */
-async function manualCardsOf(tx: Transaction, rows: readonly PaymentRow[]) {
-  const provided = await findPaymentsByBillPayments(
-    tx,
-    rows.filter((row) => row.method === "card").map((row) => row.id),
-  );
-  return new Map(
-    [...provided]
-      .filter(([, card]) => card.provider === MANUAL_PROVIDER)
-      .map(([id, card]) => [id, { ...outsideCardDetails(card), externalRef: card.externalRef }]),
-  );
 }
 /** The applied money completed refunds of filed corrections gave back from the
  * tenders of the bill's payments that paid no advance; an advance's own are already out of what is
@@ -258,7 +254,10 @@ export async function readBillBalance(
   const { rows, refunds, advanced } = await readPaymentsAndRefunds(tx, workingOrderId);
   const advances = await advancesPaidBy(tx, [workingOrderId], advanced);
   const held = moneyOf(rows, refunds, advances.payments);
-  const manualCards = await manualCardsOf(tx, rows);
+  const cards = await findPaymentsByBillPayments(
+    tx,
+    rows.filter((row) => row.method === "card").map((row) => row.id),
+  );
   const { meal, issued } = await readBillFigures(tx, workingOrderId, advances, total);
   const funds = fundsOf(workingOrderId, meal, held);
   const outstanding = subtractDecimal(subtractDecimal(funds.total, funds.received), funds.reserved);
@@ -313,7 +312,9 @@ export async function readBillBalance(
     tips: money(
       sumDecimals(held.filter(({ row }) => row.state === "received").map(({ netTip }) => netTip)),
     ),
-    payments: held.map((payment) => toView(payment.row, refunds, manualCards, advanceOf(payment))),
+    payments: held.map((payment) =>
+      toView(payment.row, refunds, cards.get(payment.row.id), advanceOf(payment)),
+    ),
   };
 }
 

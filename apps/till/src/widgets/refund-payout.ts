@@ -9,12 +9,24 @@ export const cashPayoutStyles = css`
     padding: var(--wt-space-3);
     border-radius: var(--wt-radius-md);
   }
+
+  .payout-hint {
+    display: block;
+    color: var(--wt-color-text-muted);
+    font-size: var(--wt-font-size-sm);
+  }
 `;
 
 export function refundPayout(
   cashInstead: boolean,
   onChoice: (cash: boolean) => void,
-  { disabled = false, cardAllowed = true, cashAllowed = true, legend = t("give_back.how") } = {},
+  {
+    disabled = false,
+    cardAllowed = true,
+    cashAllowed = true,
+    legend = t("give_back.how"),
+    cashHint = "",
+  } = {},
 ) {
   const option = (cash: boolean, enabled: boolean) =>
     html`<label class="option">
@@ -26,7 +38,10 @@ export function refundPayout(
         .disabled=${!enabled}
         @change=${() => onChoice(cash)}
       />
-      ${t(cash ? "refund_payout.cash" : "refund_payout.card")}
+      <span>
+        ${t(cash ? "refund_payout.cash" : "refund_payout.card")}
+        ${cash && cashHint ? html`<span class="payout-hint">${cashHint}</span>` : nothing}
+      </span>
     </label>`;
   return html`<fieldset class="choice" ?disabled=${disabled}>
     <legend>${legend}</legend>

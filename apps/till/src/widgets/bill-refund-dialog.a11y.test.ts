@@ -1,4 +1,5 @@
-import { afterEach, beforeEach, describe, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { page } from "vitest/browser";
 import { cleanupWidgets, expectNoA11yViolations, mountWidget } from "./test-helpers.js";
 import { setLocale } from "../i18n/t.js";
 import "./bill-refund-dialog.js";
@@ -81,6 +82,23 @@ describe.each(["light", "dark"] as const)("till-bill-refund-dialog a11y (%s them
 
   it("has no violations opening on a suggested part of a card taken at a reader", async () => {
     const { host } = await mount({ payment: { ...card, entry: "reader" }, suggested: "20.00" });
+    await expectNoA11yViolations(host);
+  });
+
+  it("names the overpaid sheet and its close button in Spanish", async () => {
+    const first = { ...card, entry: "reader" as const, cardLast4: "0817" };
+    const { host } = await mount({
+      payment: first,
+      suggested: "10.00",
+      overpaid: { bill: "Cuenta 1", excess: "10.00", payments: [first, { ...card, id: "pay-2" }] },
+    });
+    await expect
+      .element(page.getByRole("dialog", { name: /Devolver.*pagados de más en Cuenta 1/ }))
+      .toBeVisible();
+    await expect.element(page.getByRole("button", { name: "Cerrar devolución" })).toBeVisible();
+    await expect
+      .element(page.getByRole("button", { name: /^Tarjeta acabada en 0817/ }))
+      .toBeVisible();
     await expectNoA11yViolations(host);
   });
 

@@ -19,6 +19,24 @@ async function row(attributes: string) {
 }
 
 describe("a whole-row button", () => {
+  it("identifies a payment with a decorative icon and shows a tick or a chevron", async () => {
+    const { el } = await row('payment-icon="card" label="Card ending 0817" description="Paid €25"');
+    await expect
+      .element(page.getByRole("button", { name: "Card ending 0817 Paid €25", exact: true }))
+      .toBeVisible();
+    expect(part(el, "icon")?.getAttribute("name")).toBe("card");
+    expect(part(el, "icon")?.getAttribute("aria-hidden")).toBe("true");
+    expect(part(el, "chevron")?.getAttribute("name")).toBe("chevron-right");
+    expect(part(el, "check")).toBeNull();
+
+    el.current = true;
+    await el.updateComplete;
+    expect(button(el).getAttribute("aria-current")).toBe("true");
+    expect(part(el, "check")?.getAttribute("name")).toBe("check");
+    expect(part(el, "chevron")).toBeNull();
+    expect(getComputedStyle(button(el)).borderTopWidth).toBe("2px");
+  });
+
   it("is one button named by its label, description and amount, firing the native click", async () => {
     const { el, clicks } = await row('label="Started" description="Charge it" amount="€7.80"');
     const found = page.getByRole("button", { name: "Started Charge it €7.80", exact: true });

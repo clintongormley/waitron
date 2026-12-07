@@ -77,7 +77,7 @@ export class DialogKeysFit implements ReactiveController {
   }
 
   hostUpdated(): void {
-    this.#watch(this.#host.renderRoot.querySelector<LitElement>("wt-dialog"));
+    this.#watch(this.#host.renderRoot.querySelector<LitElement>("wt-dialog, wt-step-sheet"));
     if (this.#scroller !== null) this.#watchContents();
     void this.#amount()?.updateComplete.then(() => this.#keepErrorRoom());
   }
@@ -92,7 +92,7 @@ export class DialogKeysFit implements ReactiveController {
     if (dialog === null) return;
     void dialog.updateComplete.then(() => {
       if (dialog !== this.#dialog) return;
-      this.#scroller = dialog.shadowRoot!.querySelector<HTMLElement>(".body")!;
+      this.#scroller = dialog.shadowRoot!.querySelector<HTMLElement>("[part=body], [part=rows]")!;
       this.#observer.observe(this.#scroller);
       this.#watchContents();
     });

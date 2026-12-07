@@ -91,6 +91,38 @@ export class WtAnswerRow extends LitElement {
       [part~="spinner"] {
         color: var(--wt-color-text-muted);
       }
+      button.payment {
+        grid-template-columns: auto minmax(0, 1fr) auto;
+        background: var(--wt-color-surface);
+      }
+      button.payment:not(:disabled):is(:hover, :active) {
+        background: var(--wt-color-field-fill);
+      }
+      .payment :is([part~="label"], [part~="description"]) {
+        grid-column: 2;
+      }
+      .payment > [part~="end"] {
+        grid-column: 3;
+      }
+      [part~="icon"] {
+        grid-column: 1;
+        grid-row: 1 / span 2;
+      }
+      [part~="icon"],
+      [part~="chevron"] {
+        color: var(--wt-color-text-muted);
+      }
+      :host([current]) button.payment {
+        border: var(--wt-field-line-width-active) solid var(--wt-color-primary);
+        border-radius: var(--wt-radius-md);
+      }
+      .payment [part~="check"] {
+        box-sizing: content-box;
+        padding: var(--wt-space-1);
+        border-radius: var(--wt-radius-full);
+        background: var(--wt-color-primary);
+        color: var(--wt-color-on-primary);
+      }
       @media (forced-colors: active) {
         [part~="mark"] {
           ${sheetPillForcedEdgeStyles}
@@ -110,6 +142,7 @@ export class WtAnswerRow extends LitElement {
   @property({ type: Boolean, reflect: true }) busy = false;
   @property({ type: Boolean, reflect: true }) disabled = false;
   @property({ reflect: true }) tone: "danger" | "" = "";
+  @property({ attribute: "payment-icon" }) paymentIcon: "card" | "cash" | "" = "";
 
   constructor() {
     super();
@@ -127,13 +160,25 @@ export class WtAnswerRow extends LitElement {
   }
 
   override render() {
-    const hasEnd = this.amount || this.mark || this.current || this.busy;
+    const hasEnd = this.amount || this.mark || this.current || this.busy || this.paymentIcon;
     return html`<button
       type="button"
+      part="button"
+      class=${this.paymentIcon ? "payment" : nothing}
       ?disabled=${this.disabled}
       aria-current=${this.current ? "true" : nothing}
       aria-busy=${this.busy ? "true" : nothing}
     >
+      ${
+        this.paymentIcon
+          ? html`<wt-icon
+              part="icon"
+              name=${this.paymentIcon}
+              size="lg"
+              aria-hidden="true"
+            ></wt-icon>`
+          : nothing
+      }
       <span part="label">${this.label}</span>
       ${this.description ? html`<span part="description">${this.description}</span>` : nothing}
       ${
@@ -148,10 +193,16 @@ export class WtAnswerRow extends LitElement {
                     ? html`<wt-icon
                         part="check"
                         name="check"
-                        size="lg"
+                        size=${this.paymentIcon ? "sm" : "lg"}
                         aria-hidden="true"
                       ></wt-icon>`
-                    : nothing
+                    : this.paymentIcon
+                      ? html`<wt-icon
+                          part="chevron"
+                          name="chevron-right"
+                          aria-hidden="true"
+                        ></wt-icon>`
+                      : nothing
               }
             </span>`
           : nothing

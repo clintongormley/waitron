@@ -490,8 +490,8 @@ _Formerly the kitchen entries in the opening part of the old Track A (before A1)
 - **Overpaid open bills (OVERPAID-BILLS, lane F).** Cash back for a card uses Refund payments and asks for a PIN.
   The till offers the cash choice for a card in both refund windows, including an open correction.
   Owner, 2 December 2026: rebuild the rest on the simpler design. A bill or Counter order may be
-  overpaid. Use the shared phone sheet with a close button, and add the card’s last four digits and
-  payment-row styling from drawing 2. Ask Refund or Keep as tip when cancelling, at Finish or
+  overpaid. The refund sheet on Table and Counter identifies reader payments by their last four
+  digits when available and opens from the bottom on phones. Ask Refund or Keep as tip when cancelling, at Finish or
   Handed over, or the next day from an Overpaid bills list after the day close closes the bill.
   Remove the last-dish and below-advance refusals. PR 4c
   (#4998) is set aside.

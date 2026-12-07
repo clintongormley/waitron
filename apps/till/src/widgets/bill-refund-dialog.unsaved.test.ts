@@ -1,7 +1,8 @@
 import { afterEach, beforeEach, expect, it } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import { LitElement, html } from "lit";
-import { LeaveController } from "@waitron/ui";
+import { state } from "lit/decorators.js";
+import { LeaveController, type WtStepSheetDismissReason } from "@waitron/ui";
 import { cleanupWidgets, mountWidget } from "./test-helpers.js";
 import { setLocale, t } from "../i18n/t.js";
 import type { AdjustmentReason, BillPaymentView } from "../api/payments-api.js";
@@ -40,17 +41,39 @@ const reasons = ["Charged twice", "Too much", "Other"].map(
 class RefundLeaveApp extends LitElement {
   readonly leave = new LeaveController(this);
   suggested: string | null = null;
+  overpaid = false;
+  @state() private opened = false;
   closes = 0;
+  focusAtClose: Element | null = null;
   submitted: RefundAsk[] = [];
   override render() {
-    return html`<till-bill-refund-dialog
-        .payment=${payment}
-        .suggested=${this.suggested}
-        .reasons=${reasons}
-        @bill-refund-close=${() => this.closes++}
-        @bill-refund-continue=${(event: CustomEvent<RefundAsk>) => this.submitted.push(event.detail)}
-      ></till-bill-refund-dialog
-      >${this.leave.render({ heading: t("unsaved.heading"), message: t("unsaved.message"), keepLabel: t("unsaved.keep"), discardLabel: t("unsaved.discard") })}`;
+    return html` ${
+      this.overpaid
+        ? html`<button
+            @click=${() => {
+              this.opened = true;
+            }}
+          >
+            Refund
+          </button>`
+        : null
+    }
+    ${
+      !this.overpaid || this.opened
+        ? html`<till-bill-refund-dialog
+            .payment=${payment}
+            .suggested=${this.suggested}
+            .overpaid=${this.overpaid ? { excess: "10.00", bill: "Bill 1", payments: [payment] } : undefined}
+            .reasons=${reasons}
+            @bill-refund-close=${() => {
+              this.closes++;
+              this.focusAtClose = this.shadowRoot!.activeElement;
+            }}
+            @bill-refund-continue=${(event: CustomEvent<RefundAsk>) => this.submitted.push(event.detail)}
+          ></till-bill-refund-dialog>`
+        : null
+    }
+    ${this.leave.render({ heading: t("unsaved.heading"), message: t("unsaved.message"), keepLabel: t("unsaved.keep"), discardLabel: t("unsaved.discard") })}`;
   }
 }
 customElements.define("refund-leave-test-app", RefundLeaveApp);
@@ -100,6 +123,97 @@ function unload() {
   window.dispatchEvent(event);
   return event.defaultPrevented;
 }
+async function openOverpaid() {
+  const { el: app } = await mountWidget<RefundLeaveApp>("refund-leave-test-app", {
+    overpaid: true,
+    suggested: "10.00",
+  });
+  const opener = app.shadowRoot!.querySelector("button")!;
+  await userEvent.click(page.elementLocator(opener));
+  await app.updateComplete;
+  const form = app.shadowRoot!.querySelector("till-bill-refund-dialog")!;
+  await form.updateComplete;
+  const sheet = form.shadowRoot!.querySelector("wt-step-sheet");
+  expect(sheet).not.toBeNull();
+  await sheet!.updateComplete;
+  const dismiss = (reason: WtStepSheetDismissReason) => {
+    sheet!.dispatchEvent(
+      new CustomEvent("wt-step-sheet-dismiss", {
+        detail: { reason },
+        bubbles: true,
+        composed: true,
+      }),
+    );
+  };
+  return { app, form, opener, sheet: sheet!, dismiss };
+}
+
+it.each(["swipe", "backdrop"] as const)(
+  "overpaid dismissal by %s keeps an edited refund until staff discard it",
+  async (reason) => {
+    const { app, form, opener, sheet, dismiss } = await openOverpaid();
+    await fill(form, "amount", "9.00");
+    dismiss(reason);
+    const q = await question(app);
+    expect(q.open).toBe(true);
+    expect(app.closes).toBe(0);
+    q.shadowRoot!.querySelector<HTMLElement>("[data-choice=discard]")!.click();
+    await expect.poll(() => app.closes).toBe(1);
+    expect(sheet.open).toBe(false);
+    expect(app.focusAtClose).toBe(opener);
+    expect(app.submitted).toEqual([]);
+  },
+);
+
+it.each(["close", "cancel"] as const)(
+  "overpaid dismissal by %s discards the edited refund once and returns focus",
+  async (reason) => {
+    const { app, form, opener, sheet, dismiss } = await openOverpaid();
+    const input = await fill(form, "amount", "9.00");
+    expect(unload()).toBe(true);
+    if (reason === "cancel") cancel(form);
+    else dismiss(reason);
+    await expect.poll(() => app.closes).toBe(1);
+    expect(input.value).toBe("10.00");
+    expect(sheet.open).toBe(false);
+    expect(app.focusAtClose).toBe(opener);
+    expect((await question(app)).open).toBe(false);
+    expect(app.submitted).toEqual([]);
+  },
+);
+
+it("overpaid dismissal ignores incidental gestures at the terminal and respects busy", async () => {
+  const { app, form, opener, sheet, dismiss } = await openOverpaid();
+  form.terminal = true;
+  await form.updateComplete;
+  dismiss("backdrop");
+  dismiss("swipe");
+  form.busy = true;
+  await form.updateComplete;
+  dismiss("escape");
+  await sheet.updateComplete;
+  expect(sheet.open).toBe(true);
+  expect(app.closes).toBe(0);
+  expect((await question(app)).open).toBe(false);
+  form.busy = false;
+  await form.updateComplete;
+  dismiss("escape");
+  await expect.poll(() => app.closes).toBe(1);
+  expect(app.focusAtClose).toBe(opener);
+});
+
+it("closing a saved overpaid refund returns focus without starting the draft question", async () => {
+  const { app, form, opener, sheet } = await openOverpaid();
+  await fill(form, "amount", "9.00");
+  expect(unload()).toBe(true);
+  await form.closeSaved();
+  expect(sheet.open).toBe(false);
+  expect(app.shadowRoot!.activeElement).toBe(opener);
+  expect(unload()).toBe(false);
+  expect((await question(app)).open).toBe(false);
+  expect(app.closes).toBe(0);
+});
+
 for (const action of ["Escape"]) {
   it(`refund ${action} retains amount and reason until Discard without issuing a refund`, async () => {
     const { app, form } = await mount();

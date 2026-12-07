@@ -13955,7 +13955,7 @@ export class TillApp extends LitElement {
 
   async #onRefunded(open: BillRefunding, result: BillRefundResult): Promise<void> {
     if (this.#billRefundingNow(open.id) === null) return;
-    this.shadowRoot!.querySelector("till-bill-refund-dialog")!.closeSaved();
+    await this.shadowRoot!.querySelector("till-bill-refund-dialog")!.closeSaved();
     this.#closeBillRefunding();
     this.#navigation.retirePayChild("refund");
     if (this.activeTabId === open.billId) this.billBalance = result.balance;
