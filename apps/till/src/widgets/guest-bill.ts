@@ -133,22 +133,33 @@ export class TillGuestBill extends LitElement {
   @property({ attribute: false }) picked: string | null = null;
   /** Whether this payment can take the guest's tip, which adds "Leave a tip?" to the bill. */
   @property({ type: Boolean }) tipOffered = false;
-  @state() private tipStep = false;
+  /** Whether the tip's step is open, held by the host; it shows only while the tip is offered. */
+  @property({ type: Boolean }) tipStep = false;
   @state() private tip: GuestTipPercent | null = null;
+  #shownStep?: boolean;
+  #refocus = false;
 
-  override willUpdate(changed: PropertyValues<this>): void {
-    if (changed.get("tipOffered") !== true || this.tipOffered) return;
-    this.tip = null;
-    if (this.tipStep) this.#step(false, false);
+  get #onTipStep(): boolean {
+    return this.tipStep && this.tipOffered;
   }
 
-  #step(tip: boolean, focus = true): void {
-    this.tipStep = tip;
-    this.dispatchEvent(new CustomEvent("guest-tip-step", { detail: { tip } }));
-    if (focus)
-      void this.updateComplete.then(() =>
-        this.renderRoot.querySelector<HTMLElement>("#guest-bill-heading")?.focus(),
-      );
+  override willUpdate(changed: PropertyValues<this>): void {
+    if (changed.get("tipOffered") === true && !this.tipOffered) this.tip = null;
+    const shown = this.#onTipStep;
+    // Focus follows the step to its heading, unless it sits on the language choice, which stays.
+    if (this.#shownStep !== undefined && shown !== this.#shownStep)
+      this.#refocus = !this.shadowRoot!.activeElement?.closest(".top");
+    this.#shownStep = shown;
+  }
+
+  override updated(): void {
+    if (!this.#refocus) return;
+    this.#refocus = false;
+    this.renderRoot.querySelector<HTMLElement>("#guest-bill-heading")?.focus();
+  }
+
+  #step(tip: boolean): void {
+    this.dispatchEvent(new CustomEvent("guest-bill-tip-step", { detail: { tip } }));
   }
 
   #pick(code: string): void {
@@ -167,7 +178,7 @@ export class TillGuestBill extends LitElement {
   }
 
   #foot(labels: ReturnType<typeof guestBillLabelsFor>) {
-    if (this.tipStep)
+    if (this.#onTipStep)
       return guestTipFoot(
         labels,
         chosenGuestTip(this.view.total, this.tip),
@@ -246,7 +257,8 @@ export class TillGuestBill extends LitElement {
   }
 
   override render() {
-    const { view, tipStep } = this;
+    const { view } = this;
+    const tipStep = this.#onTipStep;
     const language = guestLanguage(view, this.picked);
     const labels = guestBillLabelsFor(language);
     const opened = `${formatAbsoluteDate(view.shownAt, language)}, ${formatClockTime(view.shownAt, undefined, language)}`;

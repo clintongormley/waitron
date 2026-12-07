@@ -224,6 +224,30 @@ describe("till-bill-pay-dialog: the guest's bill", () => {
     expect(name()).toBe("Here is your bill");
   });
 
+  it("goes back to the guest's bill when the tip can no longer be taken, and stays there when it can again", async () => {
+    const el = await mount(true, { guestBill, tipsEnabled: true });
+    await settle(el);
+    const guest = () => shown(el)!.shadowRoot!;
+    const press = async (selector: string) => {
+      await shown(el)!.updateComplete;
+      guest().querySelector(selector)!.shadowRoot!.querySelector<HTMLElement>("button")!.click();
+      await settle(el);
+    };
+    const name = () => root(el).querySelector("wt-dialog")!.ariaLabel;
+    await press("[data-guest-leave-tip]");
+    await press('[data-guest-tip="10"]');
+
+    el.tipsEnabled = false;
+    await settle(el);
+    expect(name()).toBe("Here is your bill");
+    expect(guest().querySelector("[data-guest-tip]")).toBeNull();
+    el.tipsEnabled = true;
+    await settle(el);
+    expect(name()).toBe("Here is your bill");
+    expect(guest().querySelector("[data-guest-tip]")).toBeNull();
+    expect(guest().querySelector("[data-guest-leave-tip]")).not.toBeNull();
+  });
+
   it("re-sends the guest's done as Pay's own event", async () => {
     const el = await mount(true, { guestBill });
     await settle(el);

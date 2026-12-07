@@ -17,30 +17,37 @@ export function guestBillHeading(view: GuestBillView, state: GuestPayState): str
   return state.tip ? labels.tipHeading : labels.heading;
 }
 
-/** The guest's bill inside Pay. `done` hands back to the waiter with the guest's card tip, or with
- * null when the guest leaves none. */
+/** What the guest does on their bill. `tipStep` asks to open or leave the tip's step; `done` hands
+ * back to the waiter with the guest's card tip, or with null when the guest leaves none. */
+export interface GuestBillActions {
+  pick(code: string): void;
+  tipStep(open: boolean): void;
+  done(tip: string | null): void;
+}
+
+/** The guest's bill inside Pay. */
 export function guestBillPanel(
   view: GuestBillView,
   state: GuestPayState,
   tipOffered: boolean,
-  change: (state: GuestPayState) => void,
-  done: (tip: string | null) => void,
+  actions: GuestBillActions,
 ): TemplateResult {
   return html`<till-guest-bill
     .view=${view}
     .picked=${state.picked}
     .tipOffered=${tipOffered}
+    .tipStep=${state.tip}
     @guest-bill-language=${(event: CustomEvent<{ code: string }>) =>
-      change({ ...state, picked: event.detail.code })}
-    @guest-tip-step=${(event: CustomEvent<{ tip: boolean }>) =>
-      change({ ...state, tip: event.detail.tip })}
+      actions.pick(event.detail.code)}
+    @guest-bill-tip-step=${(event: CustomEvent<{ tip: boolean }>) =>
+      actions.tipStep(event.detail.tip)}
     @guest-bill-done=${(event: Event) => {
       event.stopPropagation();
-      done(null);
+      actions.done(null);
     }}
     @guest-bill-tip-done=${(event: CustomEvent<{ amount: string }>) => {
       event.stopPropagation();
-      done(event.detail.amount);
+      actions.done(event.detail.amount);
     }}
   ></till-guest-bill>`;
 }

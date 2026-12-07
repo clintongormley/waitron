@@ -84,7 +84,8 @@ const view = (over: Partial<GuestBillSource> = {}): GuestBillView =>
     ...over,
   });
 
-/** Mounts the guest's bill with a host that holds the guest's pick, as Pay does. */
+/** Mounts the guest's bill with a host that holds the guest's pick and the tip's step, as Pay
+ * does. */
 async function mount(guestBill: GuestBillView = view(), tipOffered = false) {
   const { el } = await mountWidget<TillGuestBill>("till-guest-bill", {
     view: guestBill,
@@ -92,6 +93,9 @@ async function mount(guestBill: GuestBillView = view(), tipOffered = false) {
   });
   el.addEventListener("guest-bill-language", (event) => {
     el.picked = (event as CustomEvent<{ code: string }>).detail.code;
+  });
+  el.addEventListener("guest-bill-tip-step", (event) => {
+    el.tipStep = (event as CustomEvent<{ tip: boolean }>).detail.tip;
   });
   return el;
 }
@@ -548,9 +552,9 @@ describe("till-guest-bill's tip", () => {
     expect(foot(el)).toEqual([
       { text: "Hand back to your waiter", variant: "primary", disabled: false },
     ]);
+    // Pay closes the step it holds when the tip is withdrawn; this host has not.
     el.tipOffered = true;
     await el.updateComplete;
-    await press(el, "[data-guest-leave-tip]");
     expect(tiles(el).map(({ pressed }) => pressed)).toEqual(["false", "false", "false"]);
     expect(tips).toEqual([]);
   });
@@ -572,17 +576,46 @@ describe("till-guest-bill's tip", () => {
     expect(focused()?.localName).toBe("h2");
   });
 
-  it("tells its host which step it shows", async () => {
+  it("returns focus to the bill's heading when the tip is withdrawn while a tile has focus", async () => {
+    const el = await mount(view(), true);
+    await press(el, "[data-guest-leave-tip]");
+    const tile = root(el).querySelector<HTMLElement>('[data-guest-tip="10"]')!;
+    tile.shadowRoot!.querySelector<HTMLElement>("button")!.focus();
+    expect(root(el).activeElement).toBe(tile);
+    el.tipOffered = false;
+    await el.updateComplete;
+
+    await expect.poll(() => root(el).activeElement?.id).toBe("guest-bill-heading");
+    expect(text(el, "h2")).toBe(english.heading);
+  });
+
+  it("keeps focus on the language choice when the step changes under it", async () => {
+    const el = await mount(view(), true);
+    await press(el, "[data-guest-leave-tip]");
+    await expect.poll(() => root(el).activeElement?.localName).toBe("h2");
+    chip(el)!.shadowRoot!.querySelector<HTMLElement>('button[part="trigger"]')!.focus();
+    const before = root(el).activeElement;
+    expect(before).toBe(chip(el));
+    el.tipOffered = false;
+    await el.updateComplete;
+    await el.updateComplete;
+
+    expect(root(el).activeElement).toBe(before);
+  });
+
+  it("asks its host to open the tip's step and to leave it, and shows the step it is given", async () => {
     const el = await mount(view(), true);
     const steps: unknown[] = [];
-    el.addEventListener("guest-tip-step", (event) =>
+    el.addEventListener("guest-bill-tip-step", (event) =>
       steps.push((event as CustomEvent<unknown>).detail),
     );
     await press(el, "[data-guest-leave-tip]");
     await press(el, "[data-guest-tip-back]");
-    await press(el, "[data-guest-leave-tip]");
-    el.tipOffered = false;
+    expect(steps).toEqual([{ tip: true }, { tip: false }]);
+
+    el.tipStep = true;
     await el.updateComplete;
-    expect(steps).toEqual([{ tip: true }, { tip: false }, { tip: true }, { tip: false }]);
+    expect(text(el, "h2")).toBe("Leave a tip");
+    expect(steps).toHaveLength(2);
   });
 });

@@ -502,6 +502,7 @@ export class TillBillPayDialog extends LitElement {
 
   override willUpdate(changed: PropertyValues<this>): void {
     if (changed.has("guestBill") && changed.get("guestBill") == null) this.guest = GUEST_START;
+    if (this.guest.tip && !this.#guestTipOffered) this.guest = { ...this.guest, tip: false };
     if (this.#cash && !this.busy && !this.confirmationLocked && !this.takesCash) {
       if (this.preview !== null) this.leavePayChild("confirm");
       this.#retireTender();
@@ -1204,16 +1205,22 @@ export class TillBillPayDialog extends LitElement {
     </wt-dialog>`;
   }
 
-  #guestBill(view: GuestBillView): TemplateResult {
-    const change = (next: typeof GUEST_START) => (this.guest = next);
+  get #guestTipOffered(): boolean {
     // The box refuses a hand-keyed card from a device whose profile does not take one.
-    const tipOffered = this.tipsEnabled && (this.#readerCard || this.takesManualCard);
-    return guestBillPanel(view, this.guest, tipOffered, change, (tip) => {
-      if (tip !== null) {
-        this.cardTip = tip;
-        this.#changedDraft();
-      }
-      this.#emit("bill-pay-guest-done");
+    return this.tipsEnabled && (this.#readerCard || this.takesManualCard);
+  }
+
+  #guestBill(view: GuestBillView): TemplateResult {
+    return guestBillPanel(view, this.guest, this.#guestTipOffered, {
+      pick: (picked) => (this.guest = { ...this.guest, picked }),
+      tipStep: (tip) => (this.guest = { ...this.guest, tip }),
+      done: (tip) => {
+        if (tip !== null) {
+          this.cardTip = tip;
+          this.#changedDraft();
+        }
+        this.#emit("bill-pay-guest-done");
+      },
     });
   }
 

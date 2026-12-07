@@ -160,7 +160,7 @@ describe.each(["light", "dark"] as const)("till-guest-bill's tip a11y (%s theme)
       theme,
     );
     await expectNoA11yViolations(host);
-    inner(el, "[data-guest-leave-tip]").click();
+    el.tipStep = true;
     await el.updateComplete;
     inner(el, '[data-guest-tip="10"]').click();
     await el.updateComplete;
@@ -188,7 +188,7 @@ it("gives every control on the tip's step at least 44 px tall", async () => {
       expect(inner(el, selector).getBoundingClientRect().height, selector).toBeGreaterThanOrEqual(
         44,
       );
-    inner(el, "[data-guest-leave-tip]").click();
+    el.tipStep = true;
     await el.updateComplete;
     const chip = el.shadowRoot!.querySelector<HTMLElement & { updateComplete: Promise<unknown> }>(
       'wt-row-actions[data-sheet="guest-language"]',
