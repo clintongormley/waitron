@@ -85,8 +85,8 @@ Open **Add a printer** and choose **Pair** beside it, or use **Pair again** if i
 
 If **Delete** warns that the drawer has a balance or a pending count, follow the instructions under
 **Close first**. On the named till, choose **Close drawer** and leave zero cash. If no till is listed,
-assign the drawer in **Devices** first. If the printer’s cash drawer setting is off, open **Edit**. Switch off **Is it portable?** to see
-**Is a cash drawer plugged into it?** and turn it on.
+assign the drawer in **Devices** first. If the printer’s cash drawer setting is off, open **Edit**.
+If **Is it portable?** is on, switch it off. Turn on **Is a cash drawer plugged into it?**.
 **Delete anyway** keeps the balance and any pending count if you later add a printer at the same
 address and Waitron restores its registration.
 

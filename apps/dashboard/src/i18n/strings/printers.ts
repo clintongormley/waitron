@@ -578,7 +578,7 @@ export const valencianPrinters = {
   "printers.measure_ruler_instruction": "Busca l’últim número que es veu sencer en el regle.",
   "printers.measure_qr_instruction": "Mesura el quadrat negre del codi QR sense la vora blanca.",
   "printers.measure_result": "És un {measurement}. Els camps de dalt ja estan emplenats.",
-  "printers.measure_size": "rotlle de {width} a {resolution}",
+  "printers.measure_size": "rotllo de {width} a {resolution}",
   "printers.sample_sent": "Tiquet de mostra en la cua de {name}.",
   "printers.sample_question": "Es veu bé?",
   "printers.sample_yes": "Sí, el text hi cap i es llig bé",

@@ -2467,7 +2467,7 @@ export const en = {
   "printers.measure_print_instruction": "Print the width test.",
   "printers.measure_ruler_instruction": "Find the last number you can read in full on the ruler.",
   "printers.measure_qr_instruction": "Measure the QR code’s black square without its white border.",
-  "printers.measure_result": "That is a {measurement}. We have filled these in above.",
+  "printers.measure_result": "{measurement}. We have filled these in above.",
   "printers.measure_size": "{width} roll at {resolution}",
   "printers.sample_sent": "Sample receipt queued for {name}.",
   "printers.sample_question": "Does it look right?",
