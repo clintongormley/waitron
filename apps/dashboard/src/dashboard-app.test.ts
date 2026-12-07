@@ -4026,6 +4026,96 @@ describe("dashboard-app", () => {
     );
   });
 
+  it("guards Back from a Courses names edit and ignores its save after jumping Back to another course", async () => {
+    history.replaceState(null, "", "/courses");
+    const save = deferred<void>();
+    const rows = ["Starters", "Mains"].map((name, index) => ({
+      id: `c${index + 1}`,
+      name,
+      displayOrder: index,
+      active: true,
+      heldUntilFired: false,
+      fireAnyTime: false,
+      warnMinutes: null,
+      productCount: 0,
+      inUse: false,
+    }));
+    const api = stubApi({
+      getMe: vi
+        .fn()
+        .mockResolvedValue({ ...meResponse, permissions: ["venue.view", "venue.configure"] }),
+      listCourses: vi.fn().mockResolvedValue(rows),
+      updateCourse: vi.fn(() => save.promise),
+    });
+    const { el } = await mountWidget<DashboardApp>("dashboard-app", { api });
+    await flush(el);
+    const list = el
+      .shadowRoot!.querySelector("dashboard-courses-screen")!
+      .shadowRoot!.querySelector("dashboard-course-list")!.shadowRoot!;
+    await expect
+      .poll(() =>
+        list.querySelector(
+          'tr[data-course="c1"] [data-action="customer-names"], [data-test="customer-names-c1"]',
+        ),
+      )
+      .not.toBeNull();
+    const question = el.shadowRoot!.querySelector("wt-unsaved-changes")!;
+    const names = () => list.querySelector("dashboard-course-names-dialog");
+    const open = (id: string) =>
+      list
+        .querySelector<HTMLElement>(
+          `tr[data-course="${id}"] [data-action="customer-names"], [data-test="customer-names-${id}"]`,
+        )!
+        .click();
+    const decide = async (choice: "keep" | "discard") => {
+      await expect.poll(() => question.open).toBe(true);
+      await question.updateComplete;
+      question.shadowRoot!.querySelector<HTMLElement>(`[data-choice=${choice}]`)!.click();
+      await expect.poll(() => question.open).toBe(false);
+    };
+    const guard = navigationGuardFor(window)!;
+    open("c2");
+    await expect.poll(() => names()?.course.name).toBe("Mains");
+    const listEntry = guard.position.index - 1;
+    await guard.write("/courses");
+    await expect.poll(names).toBeNull();
+    open("c1");
+    await expect.poll(() => names()?.course.name).toBe("Starters");
+    expect(location.pathname).toBe("/courses/names/c1");
+    const form = names()!.shadowRoot!;
+    const field = form.querySelector("wt-input")!;
+    await field.updateComplete;
+    await userEvent.fill(field.shadowRoot!.querySelector("input")!, "First course");
+    history.back();
+    await decide("keep");
+    expect(location.pathname).toBe("/courses/names/c1");
+    expect(field.value).toBe("First course");
+    form.querySelector<HTMLElement>('[data-test="save"]')!.click();
+    await expect.poll(() => api.updateCourse).toHaveBeenCalledOnce();
+    history.go(-2);
+    await decide("discard");
+    await expect.poll(() => names()?.course.name).toBe("Mains");
+    const saveButton =
+      names()!.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-button"]>('[data-test="save"]')!;
+    await expect.poll(() => saveButton.loading).toBe(false);
+    save.resolve(undefined);
+    await flush(el);
+    expect(names()?.course.name).toBe("Mains");
+    expect(location.pathname).toBe("/courses/names/c2");
+    await guard.write("/overview");
+    await expect.poll(() => el.shadowRoot!.querySelector("dashboard-courses-screen")).toBeNull();
+    history.back();
+    const returnedList = () =>
+      el
+        .shadowRoot!.querySelector("dashboard-courses-screen")
+        ?.shadowRoot?.querySelector("dashboard-course-list")?.shadowRoot;
+    const returnedNames = () => returnedList()?.querySelector("dashboard-course-names-dialog");
+    await expect.poll(() => returnedNames()?.course.name).toBe("Mains");
+    returnedNames()!.shadowRoot!.querySelector<HTMLElement>('[slot="cancel"]')!.click();
+    await expect.poll(() => location.pathname).toBe("/courses");
+    expect(guard.position.index).toBe(listEntry);
+  });
+
   it("a supervisor sees Courses read-only", async () => {
     history.replaceState(null, "", "/courses");
     const supervisor = stubApi({

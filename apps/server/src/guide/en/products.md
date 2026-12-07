@@ -203,7 +203,9 @@ On **Courses**, use **When ordered at a table** to set the same timing across th
 Before sending, use **Move** if you want those dishes to go to the kitchen together.
 To add a course, choose **Add course** and enter its name. It starts as **Fire now, any time**.
 Press Enter in the name field or leave the row to save. Select a course’s row to rename it, or open
-its ⋮ menu to rename or delete it. Choose **Customer-facing names** in the same menu to name the course in each language.
+its ⋮ menu to rename or delete it. Choose **Customer-facing names** in the same menu to name the
+course in each language. Open either editor in another tab from its link. **Back** closes
+**Customer-facing names**.
 To publish changes to course names, review and publish the full menu that offers the set menu.
 
 **Edit courses…** at the end of the **Course** list opens the course list in a window that

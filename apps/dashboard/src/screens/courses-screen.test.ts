@@ -1,9 +1,11 @@
+import { LiveData } from "@waitron/dashboard-kit";
 import { page, userEvent } from "vitest/browser";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import type { WtInput } from "@waitron/ui";
 import { textLines } from "@waitron/ui/src/test-helpers.js";
 import { cleanupWidgets, mountWidget } from "../widgets/test-helpers.js";
 import { currentLocale, setLocale, t } from "../i18n/t.js";
+import { codeMessage } from "../i18n/codes.js";
 import { en, es } from "../i18n/strings.js";
 import { catalanCataloguePages } from "../i18n/strings/catalogue-pages.js";
 import type { DashboardApi } from "../api/client.js";
@@ -13,7 +15,11 @@ import type { CoursesScreen } from "./courses-screen.js";
 import "./courses-screen.js";
 
 const before = currentLocale();
-afterEach(cleanupWidgets);
+const initialUrl = location.href;
+afterEach(() => {
+  cleanupWidgets();
+  history.replaceState(null, "", initialUrl);
+});
 afterEach(() => setLocale(before));
 
 const COURSES: Course[] = [
@@ -101,6 +107,160 @@ async function mount(
   await vi.waitFor(() => expect(list(el).shadowRoot!.textContent).toContain("Starters"));
   return { el, api };
 }
+
+describe("course editor links", () => {
+  it("opens Rename from a slightly moved row click in the same history entry", async () => {
+    history.replaceState(null, "", "/courses");
+    const { el } = await mount();
+    const root = list(el).shadowRoot!;
+    const link = root.querySelector<HTMLAnchorElement>('a[data-test="open-c1"]')!;
+    expect(link?.getAttribute("href")).toBe("/courses/course/c1");
+    expect(link.tabIndex).toBe(0);
+    expect(root.querySelector('[data-test="rename-c1"]')?.getAttribute("href")).toBe(
+      "/courses/course/c1",
+    );
+    const push = vi.spyOn(history, "pushState");
+    onTestFinished(() => {
+      push.mockRestore();
+    });
+    await userEvent.dragAndDrop(link, link, {
+      sourcePosition: { x: 60, y: 12 },
+      targetPosition: { x: 72, y: 12 },
+    });
+    await expect.poll(() => location.pathname).toBe("/courses/course/c1");
+    await expect.poll(() => nameField(el)?.value).toBe("Starters");
+    expect(push).not.toHaveBeenCalled();
+    await userEvent.keyboard("{Escape}");
+    await expect.poll(() => location.pathname).toBe("/courses");
+    await expect.poll(() => root.activeElement?.getAttribute("data-test")).toBe("open-c1");
+  });
+
+  it("opens a copied Rename after the list answers and clears it when Add opens", async () => {
+    history.replaceState(null, "", "/courses/course/c1");
+    const api = stubApi();
+    let deliver!: (courses: Course[]) => void;
+    vi.mocked(api.listCourses).mockImplementationOnce(
+      () => new Promise((resolve) => (deliver = resolve)),
+    );
+    const { el } = await mountWidget<CoursesScreen>("dashboard-courses-screen", { api });
+    expect(location.pathname).toBe("/courses/course/c1");
+    expect(nameField(el)).toBeNull();
+    deliver(COURSES);
+    await expect.poll(() => nameField(el)?.value).toBe("Starters");
+    let answer!: () => void;
+    vi.mocked(api.updateCourse).mockImplementationOnce(
+      () => new Promise((resolve) => (answer = resolve)),
+    );
+    await userEvent.fill(nameField(el)!.shadowRoot!.querySelector("input")!, "First course");
+    await userEvent.click(headerAdd(el)!);
+    expect(api.updateCourse).toHaveBeenCalledExactlyOnceWith("c1", { name: "First course" });
+    await expect.poll(() => location.pathname).toBe("/courses");
+    await expect
+      .poll(() => list(el).shadowRoot!.querySelector('tfoot [name="course-name"]'))
+      .not.toBeNull();
+    answer();
+    await settle(el);
+    expect(location.pathname).toBe("/courses");
+  });
+
+  it("keeps a copied Names address through a failed list read and closes it to the list", async () => {
+    history.replaceState(null, "", "/courses/names/c1");
+    const api = Object.assign(stubApi(), { liveData: new LiveData() });
+    vi.mocked(api.listCourses).mockRejectedValueOnce(new Error("offline"));
+    const { el } = await mountWidget<CoursesScreen>("dashboard-courses-screen", { api });
+    const root = list(el).shadowRoot!;
+    await expect.poll(() => root.querySelector('[role="alert"]')).not.toBeNull();
+    expect(location.pathname).toBe("/courses/names/c1");
+    api.liveData.invalidate([{ type: "kitchen_courses", id: "c1" }]);
+    const names = () => root.querySelector("dashboard-course-names-dialog");
+    await expect.poll(() => names()?.course.name).toBe("Starters");
+    names()!.shadowRoot!.querySelector<HTMLElement>('[slot="cancel"]')!.click();
+    await expect.poll(() => location.pathname).toBe("/courses");
+    await expect.poll(names).toBeNull();
+  });
+
+  it("keeps the second Rename open when the first row's blur-save answers", async () => {
+    history.replaceState(null, "", "/courses/course/c1");
+    const api = stubApi();
+    let answer!: () => void;
+    vi.mocked(api.updateCourse).mockImplementationOnce(
+      () => new Promise((resolve) => (answer = resolve)),
+    );
+    const { el } = await mountWidget<CoursesScreen>("dashboard-courses-screen", { api });
+    await expect.poll(() => nameField(el)?.value).toBe("Starters");
+    await nameField(el)!.updateComplete;
+    await userEvent.fill(nameField(el)!.shadowRoot!.querySelector("input")!, "First course");
+    const next = list(el).shadowRoot!.querySelector('[data-test="open-c2"]')!;
+    await page.elementLocator(next).click({ position: { x: 60, y: 12 }, timeout: 2000 });
+    await expect.poll(() => nameField(el)?.value).toBe("Mains");
+    expect(api.updateCourse).toHaveBeenCalledExactlyOnceWith("c1", { name: "First course" });
+    await userEvent.fill(nameField(el)!.shadowRoot!.querySelector("input")!, "Main courses");
+    answer();
+    await settle(el);
+    await el.address.clear({ window: "course", id: "c1" });
+    expect(location.pathname).toBe("/courses/course/c2");
+    expect(nameField(el)?.value).toBe("Main courses");
+  });
+
+  it("gives Customer-facing names a Back step and restores it with Forward", async () => {
+    history.pushState(null, "", "/courses");
+    const { el, api } = await mount();
+    const root = list(el).shadowRoot!;
+    let answer!: () => void;
+    vi.mocked(api.updateCourse).mockImplementationOnce(
+      () => new Promise((resolve) => (answer = resolve)),
+    );
+    root.querySelector<HTMLElement>('[data-test="open-c2"]')!.click();
+    await expect.poll(() => nameField(el)?.value).toBe("Mains");
+    await userEvent.fill(nameField(el)!.shadowRoot!.querySelector("input")!, "Main courses");
+    const names = () => root.querySelector("dashboard-course-names-dialog");
+    const menu = root.querySelector('tr[data-course="c1"] wt-row-actions')!;
+    const link = menu.querySelector<HTMLAnchorElement>('a[data-test="customer-names-c1"]')!;
+    expect(link?.getAttribute("href")).toBe("/courses/names/c1");
+    await userEvent.click(menu.shadowRoot!.querySelector("button")!);
+    await userEvent.click(link);
+    await expect.poll(() => names()?.course.name).toBe("Starters");
+    expect(api.updateCourse).toHaveBeenCalledExactlyOnceWith("c2", { name: "Main courses" });
+    expect(location.pathname).toBe("/courses/names/c1");
+    history.back();
+    await expect.poll(names).toBeNull();
+    expect(location.pathname).toBe("/courses");
+    await expect.poll(() => menu.shadowRoot!.activeElement?.tagName).toBe("BUTTON");
+    history.forward();
+    await expect.poll(() => names()?.course.name).toBe("Starters");
+    answer();
+    await settle(el);
+    expect(location.pathname).toBe("/courses/names/c1");
+  });
+
+  it.each([
+    ["/courses/names/missing", false, () => codeMessage("course.not_found")],
+    ["/courses/course/c1", true, () => t("courses.address_forbidden")],
+  ] as const)("shows the list and a notice for %s", async (path, readOnly, message) => {
+    history.replaceState(null, "", path);
+    const { el } = await mount(readOnly);
+    await expect.poll(() => location.pathname).toBe("/courses");
+    expect(q(el, "wt-notice")?.textContent?.trim()).toBe(message());
+    expect(nameField(el)).toBeNull();
+  });
+
+  it.each(["ca-ES", "ca-ES-valencia"])(
+    "closes Names in %s when edit permission goes away",
+    async (locale) => {
+      setLocale(locale);
+      history.replaceState(null, "", "/courses/names/c1");
+      const { el } = await mount();
+      const names = () => list(el).shadowRoot!.querySelector("dashboard-course-names-dialog");
+      await expect.poll(() => names()?.course.name).toBe("Starters");
+      el.readOnly = true;
+      await expect.poll(() => location.pathname).toBe("/courses");
+      expect(names()).toBeNull();
+      const notice = q(el, "wt-notice")?.textContent?.trim();
+      expect(notice).toBe(t("courses.address_forbidden"));
+      expect(notice).not.toBe(en["courses.address_forbidden"]);
+    },
+  );
+});
 
 describe("dashboard-courses-screen", () => {
   it.each([390, 1280])(
