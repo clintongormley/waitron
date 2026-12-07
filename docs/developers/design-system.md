@@ -8469,7 +8469,9 @@ switch to tabs changes the host's height, which a watch on the host would report
 frame. The tabs (`station-queue.ts`) are a `wt-segmented-control` named "Columns", one choice per
 shown column in the layout's order, each its column's name with its count on the line below (the
 name as the choice's label and the count as its `detail`; `station-queue-styles.ts` keeps each name
-on one line, so a crowded row scrolls rather than wrapping a name; the accessible name is
+on one line, so a crowded row scrolls rather than wrapping a name, and pads each tab's sides by
+`--wt-space-2`, so the five Spanish tabs with Held apart fit a 390 px phone; while the tabs fit,
+`fill` stretches them across the board's width; the accessible name is
 "Waiting 2"), Overview's
 count being its rows to make. The first tab is chosen until a tap; the choice is kept while the
 widget is mounted, and when the tabs are drawn with its column hidden the first shown tab becomes

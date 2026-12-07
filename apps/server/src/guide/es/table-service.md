@@ -1706,7 +1706,7 @@ para tu gestor (XLSX)**. La hoja de pagos aplazados recoge las cuentas cerradas 
 En un navegador sin emparejar, abre la caja y pulsa **Usar este dispositivo** junto al dispositivo
 que quieras. Si el navegador ya está emparejado, se abre con ese dispositivo. Para cambiarlo, pulsa
 **Elegir otro dispositivo** en la pantalla de acceso. Una pantalla de cocina ofrece la misma opción
-junto al idioma.
+en la parte superior de la pantalla.
 
 Elige dispositivos distintos en cada pestaña para iniciar y cerrar sesión por separado. Las
 pestañas que eligen el mismo dispositivo comparten su sesión. Para añadir uno, elige
