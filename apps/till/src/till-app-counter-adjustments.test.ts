@@ -2769,53 +2769,77 @@ describe("till-app: comping a stored counter order", () => {
       },
     );
 
-    it("boxes the basket row it cancels, as an opened row is, and not an identical row, until it closes", async () => {
-      const twice = heldOrder(4);
-      twice.lines = [...twice.lines, { ...twice.lines[0]!, workingOrderLineId: "l-3" }];
-      const lines = listing(4);
-      lines.lines = [...lines.lines, { ...lines.lines[0]!, id: "l-3", lineNo: 3 }];
-      const el = await retrieved({
-        getCancellation: vi.fn().mockResolvedValue(counterCancellationRead()),
-        retrieveWorkingOrder: vi.fn().mockResolvedValue(twice),
-        getTabLines: vi.fn().mockResolvedValue(lines),
-      });
-      const rows = () =>
-        [...basket(el).shadowRoot!.querySelectorAll<HTMLElement>(".entry")].filter(
-          (row) => row.querySelector("[data-cancel-dish]") !== null,
-        );
-      const probe = document.createElement("span");
-      probe.style.color = "var(--wt-color-primary)";
-      basket(el).shadowRoot!.append(probe);
-      const primary = getComputedStyle(probe).color;
-      probe.remove();
-      const boxed = () =>
-        rows().map((row) => {
-          const style = getComputedStyle(row, "::before");
-          return style.borderTopStyle === "solid"
-            ? [style.borderTopWidth, style.borderTopColor]
-            : null;
-        });
-      expect(boxed()).toEqual([null, null]);
-      const ends = () =>
-        rows().map((row) =>
-          [".line-total", ".line > wt-button:last-child"].map(
-            (selector) => row.querySelector(selector)!.getBoundingClientRect().right,
-          ),
-        );
-      const closed = ends();
-      expect(closed[1]).toEqual(closed[0]);
+    it.each([390, 1280])(
+      "boxes the basket row it cancels, as an opened row is, its controls a gap clear of the border, and not an identical row, until it closes, at %i px",
+      async (width) => {
+        await page.viewport(width, 800);
+        try {
+          const twice = heldOrder(4);
+          twice.lines = [...twice.lines, { ...twice.lines[0]!, workingOrderLineId: "l-3" }];
+          const lines = listing(4);
+          lines.lines = [...lines.lines, { ...lines.lines[0]!, id: "l-3", lineNo: 3 }];
+          const el = await retrieved({
+            getCancellation: vi.fn().mockResolvedValue(counterCancellationRead()),
+            retrieveWorkingOrder: vi.fn().mockResolvedValue(twice),
+            getTabLines: vi.fn().mockResolvedValue(lines),
+          });
+          const rows = () =>
+            [...basket(el).shadowRoot!.querySelectorAll<HTMLElement>(".entry")].filter(
+              (row) => row.querySelector("[data-cancel-dish]") !== null,
+            );
+          const probe = document.createElement("span");
+          probe.style.color = "var(--wt-color-primary)";
+          probe.style.padding = "var(--wt-space-1)";
+          basket(el).shadowRoot!.append(probe);
+          const primary = getComputedStyle(probe).color;
+          const gap = parseFloat(getComputedStyle(probe).paddingLeft);
+          probe.remove();
+          const boxed = () =>
+            rows().map((row) => {
+              const style = getComputedStyle(row, "::before");
+              return style.borderTopStyle === "solid"
+                ? [style.borderTopWidth, style.borderTopColor]
+                : null;
+            });
+          expect(boxed()).toEqual([null, null]);
+          const ends = () =>
+            rows().map((row) =>
+              [".line-total", ".line > wt-button:last-child"].map(
+                (selector) => row.querySelector(selector)!.getBoundingClientRect().right,
+              ),
+            );
+          const closed = ends();
+          expect(closed[1]).toEqual(closed[0]);
 
-      await press(el, rows()[1]!.querySelector<HTMLElement>("[data-cancel-dish]")!);
-      expect(cancelSheet(el)).not.toBeNull();
-      await basket(el).updateComplete;
-      expect(boxed()).toEqual([null, ["2px", primary]]);
-      expect(ends()).toEqual(closed);
+          await press(el, rows()[1]!.querySelector<HTMLElement>("[data-cancel-dish]")!);
+          expect(cancelSheet(el)).not.toBeNull();
+          await basket(el).updateComplete;
+          expect(boxed()).toEqual([null, ["2px", primary]]);
+          expect(ends()).toEqual(closed);
 
-      await userEvent.keyboard("{Escape}");
-      await flush(el);
-      expect(cancelSheet(el)).toBeNull();
-      expect(boxed()).toEqual([null, null]);
-    });
+          const row = rows()[1]!;
+          const frame = row.getBoundingClientRect();
+          const box = getComputedStyle(row, "::before");
+          const borderInnerEnd =
+            frame.right - parseFloat(box.marginRight) - parseFloat(box.borderRightWidth);
+          const controls = [
+            ...row.querySelectorAll<HTMLElement>(
+              ".line > wt-button:last-child, .line-actions wt-button",
+            ),
+          ].map((control) => control.getBoundingClientRect().right);
+          expect(controls.length).toBeGreaterThanOrEqual(3);
+          const where = JSON.stringify({ frame, margin: box.marginRight, controls });
+          expect(Math.max(...controls), where).toBeLessThanOrEqual(borderInnerEnd - gap);
+
+          await userEvent.keyboard("{Escape}");
+          await flush(el);
+          expect(cancelSheet(el)).toBeNull();
+          expect(boxed()).toEqual([null, null]);
+        } finally {
+          await page.viewport(1280, 900);
+        }
+      },
+    );
 
     it("shows no amount while the Counter's order holds a whole-bill percentage discount", async () => {
       const discount: PendingDiscountView = {

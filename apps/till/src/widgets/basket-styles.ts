@@ -101,6 +101,14 @@ export const basketStyles = [
       inset: 0;
       z-index: -1;
       ${openRowBox}
+      /* In a basket 360 px or wider the row's controls end a column gap before its end, so the box
+         runs to the row's end to keep them, and their focus rings, inside its border. */
+      margin-inline-end: 0;
+    }
+    /* Measured from the amber edge's outer side, so the box keeps every row's place clear of the
+       name and the edge stays outside it. */
+    :host .order-lines > .entry.period-ended-entry[data-cancelling]::before {
+      inset-inline-start: calc(-1 * var(--wt-space-1));
     }
 
     .entry-end {

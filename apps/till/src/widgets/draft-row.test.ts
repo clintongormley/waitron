@@ -374,6 +374,67 @@ describe("a new dish's compact row", () => {
     },
   );
 
+  it.each([
+    ["the Counter's basket", false],
+    ["a Counter round's basket", true],
+  ])(
+    "boxes the row the Cancel sheet is open for at one place, a menu ended or not, its name inside the border where it was, in %s",
+    async (_case, round) => {
+      const ended = { menuId: "lunch", periodName: "Lunch" };
+      const { el } = await rows(
+        [
+          { product: hake, quantity: "1", setMenuId: "daily", workingOrderLineId: "plain" },
+          {
+            product: hake,
+            quantity: "1",
+            setMenuId: "daily",
+            endedPeriod: ended,
+            workingOrderLineId: "ended",
+          },
+        ],
+        { counterTicket: true, counterRound: round },
+      );
+      el.style.width = "400px";
+      await new Promise((resolve) => requestAnimationFrame(resolve));
+      const entries = [...el.shadowRoot!.querySelectorAll<HTMLElement>(".order-lines > .entry")];
+      expect(entries.map((entry) => entry.classList.contains("period-ended-entry"))).toEqual([
+        false,
+        true,
+      ]);
+      const nameStart = (entry: HTMLElement) =>
+        entry.querySelector(".product-name")!.getBoundingClientRect().left -
+        el.getBoundingClientRect().left;
+      const unboxed = entries.map(nameStart);
+      const boxes: { start: number; borderEnd: number; name: number }[] = [];
+      for (const [i, id] of ["plain", "ended"].entries()) {
+        el.cancellingLineId = id;
+        await el.updateComplete;
+        const entry = entries[i]!;
+        expect(entry.hasAttribute("data-cancelling")).toBe(true);
+        const row = getComputedStyle(entry);
+        const box = getComputedStyle(entry, "::before");
+        const start =
+          entry.getBoundingClientRect().left -
+          el.getBoundingClientRect().left +
+          parseFloat(row.borderLeftWidth) +
+          parseFloat(box.left) +
+          parseFloat(box.marginLeft);
+        boxes.push({
+          start,
+          borderEnd: start + parseFloat(box.borderLeftWidth),
+          name: nameStart(entry),
+        });
+      }
+      const where = JSON.stringify(boxes);
+      expect(
+        boxes.map(({ name }) => name),
+        where,
+      ).toEqual(unboxed);
+      expect(boxes[1]!.start, where).toBe(boxes[0]!.start);
+      for (const { borderEnd, name } of boxes) expect(name, where).toBeGreaterThan(borderEnd);
+    },
+  );
+
   it("draws a sent dish's pick's allergens on the pick's line on the read-only Counter", async () => {
     const store = new WorkingOrderStore();
     store.loadFrom(
