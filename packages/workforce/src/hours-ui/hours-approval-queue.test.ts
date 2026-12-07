@@ -817,7 +817,7 @@ it.each([
   "keeps each finished day's times clear of the worked total at $width px (dashboard: $dashboard, wider letters: $wide, 130% text: $large)",
   async ({ width, dashboard, wide, large }) => {
     const size = { width: window.innerWidth, height: window.innerHeight };
-    const sheets = document.adoptedStyleSheets;
+    const sheets = [...document.adoptedStyleSheets];
     const font = await loadPhoneFont();
     await page.viewport(width, 844);
     try {
