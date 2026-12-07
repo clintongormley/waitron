@@ -10856,7 +10856,7 @@ describe("the Products screen in the shell", () => {
     }
   });
 
-  it("lets the table's rows reach 8 px from a 390 px phone's edges while the heading and the table's toolbar keep 12 px", async () => {
+  it("aligns the table card with the toolbar and keeps the heading 12 px from the phone's edge", async () => {
     const width = window.innerWidth,
       height = window.innerHeight;
     try {
@@ -10866,8 +10866,8 @@ describe("the Products screen in the shell", () => {
       expect(toolbar.left).toBe(12);
       expect(window.innerWidth - toolbar.right).toBe(12);
       const rows = scroll.getBoundingClientRect();
-      expect(rows.left).toBe(8);
-      expect(window.innerWidth - rows.right).toBe(8);
+      expect(rows.left).toBe(toolbar.left);
+      expect(rows.right).toBe(toolbar.right);
     } finally {
       await page.viewport(width, height);
     }
