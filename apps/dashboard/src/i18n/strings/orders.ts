@@ -128,7 +128,7 @@ export const catalanOrders = {
   "orders.any_date": "Qualsevol data",
   "orders.credited_only": "Només amb abonament",
   "orders.staff": "Personal",
-  "orders.staff_anyone": "Qualsevol persona",
+  "orders.staff_anyone": "Qualsevol",
   "orders.staff_unknown": "Persona desconeguda",
   "orders.table": "Taula",
   "orders.search_hint": "Número de factura, nom o taula",
