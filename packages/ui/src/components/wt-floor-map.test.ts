@@ -565,13 +565,42 @@ it("draws each unlinked table's own name when the till marks it with no link", a
 });
 
 it("speaks a job that has no time without an empty part", async () => {
-  // The till's "Move" and "Unavailable" jobs (floor-look.ts) carry no time.
+  // The till's "Move" and "Unavailable" jobs (floor-look.ts) carry no time; each table's
+  // description comes from the same state as its job.
   const el = await map([
-    t("t1", "T1", {}, { job: { text: "Move", compact: "Move" } }),
-    t("t2", "T2", { x: 16 }, { job: { text: "Collect", time: "4 min", compact: "Collect" } }),
+    t(
+      "t1",
+      "T1",
+      {},
+      {
+        fill: "calm",
+        outline: "clearing",
+        job: { text: "Move the table", compact: "Move" },
+        description: "Seated, Needs moving",
+      },
+    ),
+    t(
+      "t2",
+      "T2",
+      { x: 16 },
+      {
+        fill: "ready",
+        job: {
+          text: "Collect from Kitchen",
+          time: "4 min ago",
+          compact: "Kitchen",
+          compactTime: "4′",
+        },
+        description: "Seated, 1 ready",
+      },
+    ),
   ]);
-  expect(button(el, "t1").getAttribute("aria-label")).toBe("T1, Move, Free");
-  expect(button(el, "t2").getAttribute("aria-label")).toBe("T2, Collect, 4 min, Free");
+  expect(button(el, "t1").getAttribute("aria-label")).toBe(
+    "T1, Move the table, Seated, Needs moving",
+  );
+  expect(button(el, "t2").getAttribute("aria-label")).toBe(
+    "T2, Collect from Kitchen, 4 min ago, Seated, 1 ready",
+  );
 });
 
 it("names a linked party with no names by all its tables in number order", async () => {

@@ -2598,14 +2598,19 @@ test("clicking an action row announces it, closes the list, and never changes th
 });
 
 test("a screen's own rule for the action-option part draws on the action row alone", async () => {
-  // The dashboard's extra list form (extra-list-form.ts) rules a line above its picker's add row.
+  // The dashboard's extra list form (extra-list-form.ts) rules a line above its picker's "New product" action row.
   const el = (await mountInShadowRoot(
-    '<wt-combobox label="Unit" search="never"></wt-combobox>' +
+    '<wt-combobox label="Product" preserve-order></wt-combobox>' +
       "<style>wt-combobox::part(action-option) { border-block-start: 3px solid rgb(1, 2, 3); }</style>",
   )) as WtCombobox;
-  el.options = WITH_ACTION;
+  el.options = [
+    { value: "cola", label: "Cola" },
+    { value: "new-product", label: "New product", action: true, primary: true },
+  ];
   await el.updateComplete;
-  await userEvent.click(fieldParts(el).trigger);
+  // Clicked programmatically: a nested shadow root gives the trigger no box for a real pointer click.
+  fieldParts(el).trigger.click();
+  await el.updateComplete;
   expect(optionRows(el).map((row) => getComputedStyle(row).borderTopWidth)).toEqual(["0px", "3px"]);
 });
 
@@ -2859,6 +2864,19 @@ test("opening an empty list from the keyboard makes no row active", async () => 
   await userEvent.keyboard("{ArrowDown}");
   expect(fieldParts(el).popup.matches(":popover-open")).toBe(true);
   expect(searchBox(el).hasAttribute("aria-activedescendant")).toBe(false);
+
+  // The till's card reader picker (pay-equipment.ts) stays enabled with no readers to choose.
+  const readers = await mountWith(
+    '<wt-combobox label="Card reader" search="never"></wt-combobox>',
+    [],
+  );
+  const changes = changesOf(readers);
+  fieldParts(readers).trigger.focus();
+  await userEvent.keyboard("r{ArrowDown}");
+  expect(changes).toEqual([]);
+  expect(readers.value).toBe("");
+  expect(fieldParts(readers).popup.matches(":popover-open")).toBe(true);
+  expect(listbox(readers).hasAttribute("aria-activedescendant")).toBe(false);
 });
 
 test("opening from the keyboard places the list under the trigger", async () => {
@@ -3137,9 +3155,15 @@ test("type-ahead skips a busy option sorted first on a closed trigger, and lands
 });
 
 test("each key restarts type-ahead's 500 ms, so a slow word is still read whole", async () => {
+  // The till's receipt printer picker (pay-equipment.ts) lists printers in the order they arrive.
   const el = await mountWith(
-    '<wt-combobox label="Pantry" search="never" preserve-order></wt-combobox>',
-    PANTRY,
+    '<wt-combobox label="Receipt printer" search="never" preserve-order></wt-combobox>',
+    [
+      { value: "office", label: "Office" },
+      { value: "patio", label: "Patio" },
+      { value: "pantry", label: "Pantry" },
+      { value: "pass", label: "Pass" },
+    ],
   );
   const { trigger } = fieldParts(el);
   vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
@@ -3149,7 +3173,7 @@ test("each key restarts type-ahead's 500 ms, so a slow word is still read whole"
     pressKeys(trigger, "a");
     vi.advanceTimersByTime(300);
     pressKeys(trigger, "s");
-    expect(el.value).toBe("pasta");
+    expect(el.value).toBe("pass");
   } finally {
     vi.useRealTimers();
   }
@@ -3376,20 +3400,19 @@ test("focus moving out of both the list and the trigger closes the list", async 
 });
 
 test("a search ranks the matches inside one group, the closest first under its one heading", async () => {
-  // The dashboard's venue languages panel groups its languages and searches them.
-  const el = await mountWith('<wt-combobox label="Language" search="always"></wt-combobox>', [
-    { value: "ast", label: "Asturian Spanish", group: "Spain" },
-    { value: "es", label: "Spanish", group: "Spain" },
-    { value: "fr", label: "French", group: "Elsewhere" },
+  // The dashboard's venue languages panel (venue-languages-panel.ts) lists the official languages
+  // first, then the others, each by name.
+  const official = ["Basque", "Catalan", "Galician", "Spanish"];
+  const others = ["Dutch", "French", "German", "Italian"];
+  const el = await mountWith('<wt-combobox label="Language" search="auto"></wt-combobox>', [
+    ...official.map((label) => ({ value: label, label, group: "Official languages" })),
+    ...others.map((label) => ({ value: label, label, group: "Other languages" })),
   ]);
   await userEvent.click(fieldParts(el).trigger);
-  await userEvent.keyboard("span");
+  await userEvent.keyboard("s");
   await el.updateComplete;
   expect(el.shadowRoot!.querySelectorAll('[role="group"]')).toHaveLength(1);
-  expect(optionRows(el).map((row) => row.textContent!.trim())).toEqual([
-    "Spanish",
-    "Asturian Spanish",
-  ]);
+  expect(optionRows(el).map((row) => row.textContent!.trim())).toEqual(["Spanish", "Basque"]);
 });
 
 test("arrows step over group headings", async () => {

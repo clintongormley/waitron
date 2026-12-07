@@ -104,14 +104,26 @@ it("offers the pan hint for vertical overflow until the last table is removed", 
 });
 
 it("leaves out the pan hint on the full-size map even when zoomed", async () => {
-  const { map } = await compactMap(260, 340, [table("Near", 5, 0), table("Far", 5, 30)]);
+  // The till's floor screen leaves compact mode when the window widens past its breakpoint.
+  const tables = [table("Near", 5, 0), table("Far", 5, 30)];
+  const { map } = await compactMap(260, 340, tables);
   map.compact = false;
   await map.updateComplete;
+  const leftCompact = button(map, "Far").getBoundingClientRect().width;
   await zoom(map, 2);
   expect(button(map, "Far").getBoundingClientRect().bottom).toBeGreaterThan(
     plan(map).getBoundingClientRect().bottom,
   );
   expect(hint(map)).toBeNull();
+
+  const full = (await mount(
+    '<wt-floor-map style="width: 260px; height: 340px"></wt-floor-map>',
+  )) as WtFloorMap;
+  full.tables = tables;
+  await full.updateComplete;
+  await expect
+    .poll(() => button(full, "Far")?.getBoundingClientRect().width)
+    .toBeCloseTo(leftCompact, 1);
 });
 
 it("uses the short name only when the full name cannot fit, and keeps the name spoken", async () => {
@@ -126,7 +138,7 @@ it("uses the short name only when the full name cannot fit, and keeps the name s
   expect(button(map, "large").querySelector('[part="name"]')?.textContent).toBe("Riverside 14");
 });
 
-it("a merge too narrow for its full name uses its members' short names, a member without one keeping its label", async () => {
+it("uses its members' short names for a merge too narrow for its full name, a member without one keeping its name or label", async () => {
   // The till sends every table's short name (floor-map.ts); one equal to the label is no short name.
   await page.viewport(390, 700);
   const { map } = await compactMap(340, 320, [
@@ -137,7 +149,7 @@ it("a merge too narrow for its full name uses its members' short names, a member
   expect(button(map, "bar").querySelector('[part="name"]')?.textContent).toBe("Bar+R12");
 });
 
-it("a named merge whose members have no short names keeps its name, however narrow", async () => {
+it("keeps a named merge's name however narrow when its members have no short names", async () => {
   // The till names a join for today (joinName, floor-map.ts) and sends short names equal to labels.
   await page.viewport(390, 700);
   const { map } = await compactMap(340, 320, [
