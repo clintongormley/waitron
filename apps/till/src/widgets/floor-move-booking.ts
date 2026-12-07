@@ -76,19 +76,15 @@ export class FloorBookingMove {
   async #read(move: Move, target?: TableState): Promise<void> {
     const reading: Move = {
       ...move,
-      checking: target === undefined ? "quiet" : undefined,
-      busy: target !== undefined,
+      checking: "quiet",
       refusal: undefined,
     };
     this.#set(reading);
-    const stop =
-      target === undefined
-        ? watchFirstRead((stage) => {
-            if (!this.#current(reading)) return;
-            reading.checking = stage;
-            this.host.requestUpdate();
-          })
-        : undefined;
+    const stop = watchFirstRead((stage) => {
+      if (!this.#current(reading) || (target !== undefined && stage !== "waiting")) return;
+      reading.checking = stage;
+      this.host.requestUpdate();
+    });
     this.#stopRead = stop;
     try {
       const details = await reading.api.getMoveBooking(reading.source.id, reading.time, target?.id);
@@ -105,7 +101,7 @@ export class FloorBookingMove {
       if (this.#current(reading))
         this.#set({ ...move, refusal: asRefusal(error)?.refused ?? "server.internal" });
     } finally {
-      stop?.();
+      stop();
     }
   }
 
@@ -138,7 +134,7 @@ export class FloorBookingMove {
   render() {
     const move = this.#move;
     if (move === undefined || !this.#current(move)) return nothing;
-    const { details, target, approval, refusal } = move;
+    const { details, target, approval, refusal, checking } = move;
     const busy = move.busy === true;
     const label = t("floor.move_booking");
     const choose = t("floor.delivery_table");
@@ -159,7 +155,7 @@ export class FloorBookingMove {
         data-booking-move
         open
         modal
-        ?busy=${busy || approval === true}
+        ?busy=${busy || approval === true || (details !== undefined && checking !== undefined)}
         heading=${target !== undefined ? t("floor.delivery_confirm") : details === undefined && refusal !== undefined ? label : choose}
         back-label=${target === undefined ? "" : choose}
         message=${message}
@@ -191,11 +187,11 @@ export class FloorBookingMove {
   }
 
   #steps(move: Move, label: string) {
-    if (move.checking !== undefined)
+    const { details, source, target, checking } = move;
+    if (details === undefined && checking !== undefined)
       return html`<div class="first-content-read">
-        ${move.checking === "quiet" ? nothing : listReadShapes()} ${firstReadNotice(move.checking)}
+        ${checking === "quiet" ? nothing : listReadShapes()} ${firstReadNotice(checking)}
       </div>`;
-    const { details, source, target } = move;
     if (details === undefined) return nothing;
     const { booking } = details;
     const summary = `${booking.name} · ${countText(booking.partySize, "floor.job_guests", "floor.job_guest")}`;
@@ -208,12 +204,16 @@ export class FloorBookingMove {
           table.today?.takenOff !== true &&
           !needsMovingToday(table),
       );
-      return floorMoveTargets(
+      return html`${floorMoveTargets(
         summary,
         tables,
         emptyReadMessage(t("floor.booking_no_tables")),
         (table) => void this.#read(move, table),
-      );
+      )}${
+        checking === "waiting"
+          ? html`<div data-booking-check-notice>${firstReadNotice(checking, undefined, true)}</div>`
+          : nothing
+      }`;
     }
     return floorMoveConfirm(
       fill(t("floor.booking_move_destination"), {

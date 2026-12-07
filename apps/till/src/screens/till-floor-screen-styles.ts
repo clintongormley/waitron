@@ -58,6 +58,12 @@ export const tillFloorScreenStyles = css`
     margin-block-start: var(--wt-space-2);
   }
 
+  [data-booking-check-notice] {
+    position: sticky;
+    inset-block-end: 0;
+    z-index: 1;
+  }
+
   /* As wide as its words and button, so its help badge hangs on Update layout's corner. */
   .layout-due {
     display: flex;

@@ -672,7 +672,11 @@ it("moves a due booking from Other jobs without opening the order", async () => 
     }))
     .mockResolvedValueOnce({ booking, authorizers: [], destinationBooking: null })
     .mockReturnValueOnce(check.promise);
-  let tables: TableState[] = [source, table9];
+  let tables: TableState[] = [
+    source,
+    table9,
+    ...Array.from({ length: 12 }, (_, i) => ({ ...table9, id: `free-${i}`, label: `Free ${i}` })),
+  ];
   const moveBooking = vi
     .fn()
     .mockRejectedValueOnce(refusal)
@@ -699,12 +703,25 @@ it("moves a due booking from Other jobs without opening the order", async () => 
   await expect.element(page.getByText("Garcia · 4 guests"), { timeout: 2000 }).toBeVisible();
   const target = page.getByRole("button", { name: "9 Free", exact: true });
   const choice = target.element();
+  vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
   try {
-    await target.click();
+    (choice as HTMLElement).click();
+    await vi.advanceTimersByTimeAsync(4_999);
     const sheet = floor(el)!.shadowRoot!.querySelector("[data-booking-move]")!;
-    expect.soft(target.query()).toBe(choice);
-    expect.soft(sheet.shadowRoot!.querySelector("[aria-busy=true]")).not.toBeNull();
+    expect(target.query()).toBe(choice);
+    expect(sheet.shadowRoot!.querySelector("[aria-busy=true]")).not.toBeNull();
+    expect(sheet.textContent).not.toContain("Still waiting for the box…");
+    await vi.advanceTimersByTimeAsync(1);
+    expect.soft(sheet.textContent).toContain("Still waiting for the box…");
+    const waiting = sheet.querySelector('[data-stage="waiting"]');
+    const rows = sheet.shadowRoot!.querySelector("[part=rows]")!;
+    expect(rows.scrollHeight).toBeGreaterThan(rows.clientHeight);
+    expect
+      .soft(waiting?.getBoundingClientRect().bottom)
+      .toBeLessThanOrEqual(rows.getBoundingClientRect().bottom + 1);
+    expect(target.query()).toBe(choice);
   } finally {
+    vi.useRealTimers();
     check.resolve({ booking, authorizers: [], destinationBooking });
   }
   const warning = page.getByText("9 is booked at 18:30 · Miller, 2");
@@ -725,6 +742,36 @@ it("moves a due booking from Other jobs without opening the order", async () => 
   await expect.element(row, { timeout: 2000 }).not.toBeInTheDocument();
   expect(moveBooking).toHaveBeenLastCalledWith("t4", "booking-4", "13:45", "t9", undefined);
   expect(tableOrder(el)).toBeNull();
+});
+
+it("lets Escape close a booking destination check before its reply", async () => {
+  const booking = { id: "booking-4", time: "13:45", name: "Garcia", partySize: 4 };
+  const details = { booking, authorizers: [], destinationBooking: null };
+  const check = deferred<typeof details>();
+  const el = await phone({
+    getTablesState: vi.fn(async () => [
+      seated({ nextReservation: { time: booking.time, due: true } }),
+      table9,
+    ]),
+    getDueBookingWarnings: vi.fn(async () => []),
+    getMoveBooking: vi.fn((_id: string, _time: string, target?: string) =>
+      target === undefined ? Promise.resolve(details) : check.promise,
+    ),
+  });
+  await page.getByRole("button", { name: "Move the booking · Table 4", exact: true }).click();
+  await page.getByRole("button", { name: "9 Free", exact: true }).click();
+  const screen = floor(el)!;
+  const sheet = () => screen.shadowRoot!.querySelector("[data-booking-move]");
+  expect(sheet()!.shadowRoot!.querySelector("[aria-busy=true]")).not.toBeNull();
+  try {
+    await userEvent.keyboard("{Escape}");
+    await vi.waitFor(() => expect(sheet()).toBeNull(), { timeout: 1_000 });
+  } finally {
+    check.resolve(details);
+  }
+  await check.promise;
+  await screen.updateComplete;
+  expect(sheet()).toBeNull();
 });
 
 it("discards a due booking name when the Floor loses permission to take orders", async () => {
