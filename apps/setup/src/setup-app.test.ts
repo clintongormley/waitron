@@ -545,7 +545,7 @@ describe("setup-app", () => {
     expect(el.shadowRoot!.querySelector("[data-test=screen-mode]")).not.toBeNull();
   });
 
-  it("says the server is already set up when it answers 404, not that it is unreachable", async () => {
+  it("says Setup is unavailable at this address when its status route answers 404", async () => {
     const el = await mountSetupApp(
       stubApi({
         getStatus: vi.fn().mockRejectedValue({ code: "server.internal", status: 404 }),
@@ -555,7 +555,7 @@ describe("setup-app", () => {
     await flush(el);
     const host = await screenHost(el, "connection");
     const body = host.shadowRoot!.textContent!;
-    expect(body).toContain("already set up");
+    expect(body).toContain("Setup is unavailable at this address.");
     expect(body).not.toContain("could not reach");
     expect(body).not.toContain("power");
     expect(host.shadowRoot!.querySelector("[data-test=continue]")).toBeNull();
@@ -572,7 +572,7 @@ describe("setup-app", () => {
     const host = await screenHost(el, "connection");
     const body = host.shadowRoot!.textContent!;
     expect(body).toContain("could not reach");
-    expect(body).not.toContain("already set up");
+    expect(body).not.toContain("Setup is unavailable at this address.");
     expect(host.shadowRoot!.querySelector("[data-test=continue]")).not.toBeNull();
   });
 
@@ -590,7 +590,7 @@ describe("setup-app", () => {
     );
     await flush(el);
     const host = await screenHost(el, "connection");
-    expect(host.shadowRoot!.textContent).toContain("already set up");
+    expect(host.shadowRoot!.textContent).toContain("Setup is unavailable at this address.");
     expect(host.shadowRoot!.querySelector("[data-test=continue]")).toBeNull();
 
     // A check that has not answered yet: the previous outcome no longer applies, and the new one is
@@ -600,11 +600,11 @@ describe("setup-app", () => {
     await flush(el);
 
     const during = await screenHost(el, "connection");
-    expect(during.shadowRoot!.textContent).not.toContain("already set up");
+    expect(during.shadowRoot!.textContent).not.toContain("Setup is unavailable at this address.");
     expect(during.shadowRoot!.querySelector("[data-test=continue]")).not.toBeNull();
   });
 
-  it("does not call a server error 'already set up'", async () => {
+  it("shows the standard request refusal when the setup status route answers with an unexplained error", async () => {
     const el = await mountSetupApp(
       stubApi({
         getStatus: vi.fn().mockRejectedValue({ code: "server.internal", status: 500 }),
@@ -613,8 +613,8 @@ describe("setup-app", () => {
     );
     await flush(el);
     const body = (await screenHost(el, "connection")).shadowRoot!.textContent!;
-    expect(body).not.toContain("already set up");
-    // It answered, so telling the operator to go and check the power is wrong too.
+    expect(body).not.toContain("Setup is unavailable at this address.");
+    expect(body).toContain("Request unsuccessful, please try again.");
     expect(body).not.toContain("could not reach");
   });
 
@@ -1681,8 +1681,8 @@ describe("setup-app", () => {
     await flush(el);
     expect(el.shadowRoot!.querySelector("[data-test=screen-provisioning]")).toBeNull();
     const connection = await screenHost(el, "connection");
-    expect(connection.shadowRoot!.querySelector('[role="alert"]')?.textContent).toContain(
-      "needs a secure connection to show your master key",
+    expect(connection.shadowRoot!.querySelector('[role="alert"]')?.textContent).toBe(
+      "Setup needs a secure connection to show your master key.",
     );
     expect(connection.shadowRoot!.querySelector("[data-test=trust-help]")).not.toBeNull();
   });
@@ -6287,7 +6287,7 @@ describe("the wizard's language", () => {
     expect(document.documentElement.lang).toBe("es-ES");
     expect(document.title).toBe("Waitron — configura tu servidor");
     expect(await screenText(el, "connection", "[role=alert]")).toBe(
-      "No hemos podido contactar con el servidor. Comprueba que está encendido y tu conexión de red.",
+      "No hemos podido contactar con el servidor.",
     );
   });
 
@@ -6311,14 +6311,12 @@ describe("the wizard's language", () => {
 
   it("offers the language chooser, and a choice re-words the message already on screen", async () => {
     const el = await mountWithBrowserLanguages(["en-GB"], unreachable());
-    expect(await screenText(el, "connection", "[role=alert]")).toBe(
-      "We could not reach the box. Check its power and your network connection.",
-    );
+    expect(await screenText(el, "connection", "[role=alert]")).toBe("We could not reach the box.");
     await choose(el, "es-ES");
     expect(document.documentElement.lang).toBe("es-ES");
     expect(document.title).toBe("Waitron — configura tu servidor");
     expect(await screenText(el, "connection", "[role=alert]")).toBe(
-      "No hemos podido contactar con el servidor. Comprueba que está encendido y tu conexión de red.",
+      "No hemos podido contactar con el servidor.",
     );
   });
 
