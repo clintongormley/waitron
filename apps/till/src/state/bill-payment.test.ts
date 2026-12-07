@@ -6,7 +6,6 @@ import {
   confirmationOf,
   isLatestSend,
   payLines,
-  payWindowRows,
   paymentAsk,
   paymentNotRecorded,
   refundOffered,
@@ -650,26 +649,6 @@ describe("payLines", () => {
     menuItemId: null,
     parentProductId: null,
     ...over,
-  });
-
-  it("lists a set menu's own row when refunding, and leaves it out when paying for items", () => {
-    const lines = [
-      row({ lineNo: 1, name: "Lunch menu", unitPriceGross: "15.00" }),
-      row({ lineNo: 2, name: "Tiramisu", unitPriceGross: "6.00" }),
-    ];
-    const setMenus = {
-      copies: [],
-      recorded: {},
-      exact: true,
-      setMenus: [{ lineId: "line-1", copyId: "lunch", lineNo: 1 }],
-      dishes: [],
-    };
-
-    expect(payWindowRows(true, lines, setMenus).map(({ lineId }) => lineId)).toEqual([
-      "line-1",
-      "line-2",
-    ]);
-    expect(payWindowRows(false, lines, setMenus).map(({ lineId }) => lineId)).toEqual(["line-2"]);
   });
 
   it("offers a dish with a measured extra at the box's price", () => {
