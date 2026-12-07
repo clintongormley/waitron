@@ -19,6 +19,10 @@ import {
   type PrintAgainView,
 } from "./print-again-sheet.js";
 
+/** The sheet's refusal: the shared row's own error line, above Print. */
+const refusalLine = (root: ShadowRoot) =>
+  root.querySelector("wt-form-actions")?.shadowRoot?.querySelector<HTMLElement>("[data-error]") ??
+  null;
 const bar = equipmentItem("bar", "Bar", { kind: "receipt" });
 const patio = equipmentItem("patio", "Patio", { kind: "receipt" });
 const terrace = equipmentItem("terrace", "Terrace", { kind: "receipt" });
@@ -158,15 +162,15 @@ it("shows a refusal inside the sheet and keeps it open", async () => {
   });
   await userEvent.click(button());
   await vi.waitFor(() =>
-    expect(root.querySelector("[data-print-again-refusal]")?.textContent?.trim()).toBe(
-      "That receipt printer is unavailable.",
-    ),
+    expect(refusalLine(root)?.textContent?.trim()).toBe("That receipt printer is unavailable."),
   );
-  expect(root.querySelector("[data-print-again-refusal]")!.getAttribute("role")).toBe("alert");
+  expect(refusalLine(root)!.getAttribute("role")).toBe("alert");
+  expect(root.querySelector("wt-form-actions")!.error).toBe("That receipt printer is unavailable.");
+  expect(root.querySelector(".print-again-content [role=alert]")).toBeNull();
   expect(open()).toBe(true);
 });
 
-it("draws a refusal as plain text in the danger colour, with no stripe, in both themes", async () => {
+it("draws a refusal as the shared row's small error line in the danger colour, with no stripe, in both themes", async () => {
   for (const theme of ["light", "dark"] as const) {
     const { root, button } = await opened(
       {
@@ -176,14 +180,18 @@ it("draws a refusal as plain text in the danger colour, with no stripe, in both 
       theme,
     );
     await userEvent.click(button());
-    const refusal = await vi.waitFor(() => root.querySelector("[data-print-again-refusal]")!);
+    const refusal = await vi.waitFor(() => refusalLine(root)!);
     const danger = document.createElement("span");
     danger.style.color = "var(--wt-color-danger)";
+    danger.style.fontSize = "var(--wt-font-size-sm)";
     refusal.after(danger);
     const drawn = getComputedStyle(refusal);
     expect(drawn.color, theme).toBe(getComputedStyle(danger).color);
+    expect(drawn.fontSize, theme).toBe(getComputedStyle(danger).fontSize);
     expect(drawn.borderInlineStartWidth, theme).toBe("0px");
     expect(drawn.paddingInlineStart, theme).toBe("0px");
+    const print = root.querySelector("[data-print-again]")!.getBoundingClientRect();
+    expect(refusal.getBoundingClientRect().bottom, theme).toBeLessThanOrEqual(print.top);
     cleanupWidgets();
   }
 });
@@ -447,9 +455,7 @@ const frame = () => new Promise((resolve) => requestAnimationFrame(resolve));
  * to be placed again: the step sheet places it in the frame after its resize is reported. */
 async function refused(el: SheetHost) {
   await userEvent.click(el.shadowRoot!.querySelector<HTMLElement>("[data-print-again]")!);
-  await vi.waitFor(() =>
-    expect(el.shadowRoot!.querySelector("[data-print-again-refusal]")).not.toBeNull(),
-  );
+  await vi.waitFor(() => expect(refusalLine(el.shadowRoot!)).not.toBeNull());
   for (let count = 0; count < 3; count++) await frame();
 }
 
@@ -549,7 +555,7 @@ it.each([
       expect(panel().top).toBeCloseTo(tile().top, 0);
       expect(panel().bottom).toBeLessThanOrEqual(innerHeight);
       const seen = rows().getBoundingClientRect();
-      const shown = el.shadowRoot!.querySelector("[data-print-again-refusal]")!;
+      const shown = refusalLine(el.shadowRoot!)!;
       expect(shown.textContent).toBe(refusal);
       expect(shown.getBoundingClientRect().top).toBeGreaterThanOrEqual(seen.top);
       const print = el.shadowRoot!.querySelector<HTMLElement>("[data-print-again]")!;
@@ -663,7 +669,7 @@ it.each([
     settle(answer);
     await vi.waitFor(() => expect(button().hasAttribute("loading")).toBe(false));
     expect(open()).toBe(true);
-    expect(root.querySelector("[data-print-again-refusal]")).toBeNull();
+    expect(refusalLine(root)).toBeNull();
     expect(root.activeElement).toBe(focused);
   },
 );

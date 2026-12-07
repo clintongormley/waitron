@@ -81,7 +81,9 @@ const printAgain = async (el: TillApp, choose: Record<string, string> = {}) => {
   await flush(el);
 };
 const sheetRefusal = (el: TillApp) =>
-  ticket(el).shadowRoot!.querySelector("[data-print-again-refusal]");
+  ticket(el)
+    .shadowRoot!.querySelector(".print-again-content wt-form-actions")!
+    .shadowRoot!.querySelector("[data-error]");
 beforeEach(() => {
   resetBillPayDrafts();
   setLocale("en-GB");

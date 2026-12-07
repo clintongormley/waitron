@@ -922,5 +922,10 @@ it.each([
   await userEvent.click(sheet.querySelector<HTMLElement>("[data-print-again]")!);
   await flush(el);
   expect(api.printReceipt).toHaveBeenCalledExactlyOnceWith("bill-1");
-  expect(sheet.querySelector("[data-print-again-refusal]")!.textContent!.trim()).toBe(words);
+  expect(
+    sheet
+      .querySelector(".print-again-content wt-form-actions")!
+      .shadowRoot!.querySelector("[data-error]")!
+      .textContent!.trim(),
+  ).toBe(words);
 });
