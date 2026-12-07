@@ -11196,8 +11196,8 @@ export class TillApp extends LitElement {
       get orderVisit() {
         return app.#orderVisit;
       },
-      get screen() {
-        return app.screen;
+      get counterShown() {
+        return app.#counterShown();
       },
       get store() {
         return app.#store;
@@ -14227,6 +14227,10 @@ export class TillApp extends LitElement {
     );
   }
 
+  #counterShown(): boolean {
+    return this.#shellActive() && this.drill === undefined && this.#activeTab() === "counter";
+  }
+
   #activeTab(): BuiltInScreen | undefined {
     return this.#resolveScreen(this.activeTabKey ?? null);
   }
@@ -14937,8 +14941,7 @@ export class TillApp extends LitElement {
       return nothing;
     const paying = this.billPaying;
     const credit = this.cancelCrediting;
-    const onCounter =
-      this.#shellActive() && this.drill === undefined && this.#activeTab() === "counter";
+    const onCounter = this.#counterShown();
     return diskStopScreen(
       this.screen === "lock" ? this.pinNotices : this.staffNotices,
       this.sendingTender !== null ||

@@ -2899,6 +2899,110 @@ describe("till-app: comping a stored counter order", () => {
         expect(banner(el)?.textContent).toContain(codeMessage("tab.cancel_context_changed"));
       },
     );
+
+    describe("on a device with tables as well as counters, starting on Floor", () => {
+      const floorFirst = {
+        ...deviceZonesFixture(["zone-counter"], ["zone-room"]),
+        startingZoneId: "zone-room",
+      };
+      async function onTheCounter(overrides: Record<string, unknown>): Promise<TillApp> {
+        api = stubApi({ getDeviceZones: vi.fn().mockResolvedValue(floorFirst), ...overrides });
+        const { el } = await mountWidget<TillApp>("till-app", { api });
+        await flush(el);
+        emit(lock(el)!, "logged-in", { personId: "p1", displayName: "Ana", permissions: [] });
+        await flush(el);
+        expect(el.shadowRoot!.querySelector("till-floor-screen")).not.toBeNull();
+        emit(shell(el), "counter-zone-selected", { zoneId: "zone-counter" });
+        await flush(el);
+        emit(counter(el), "retrieve-order", { id: "wo-9" });
+        await flush(el);
+        return el;
+      }
+      const leaveForFloor = (el: TillApp) => emit(shell(el), "screen-select", { screen: "floor" });
+
+      it("opens the sheet for a sent dish on the Counter chosen from the zone menu, and cancels it", async () => {
+        const consent = counterCancellationRead();
+        const cancelItem = vi.fn().mockResolvedValue({ revision: 5 });
+        const el = await onTheCounter({
+          getCancellation: vi.fn().mockResolvedValue(consent),
+          cancelItem,
+        });
+        await press(el, inBasket(el, '[data-cancel-line="0"]')!);
+        expect(api.getCancellation).toHaveBeenCalledOnce();
+        expect(cancelSheet(el)).not.toBeNull();
+        emit(cancelSheet(el)!, "cancel-item-choice", {
+          lineId: "l-1",
+          quantity: "2",
+          outcome: "remove_charge",
+          consent,
+        });
+        await flush(el, 8);
+        expect(cancelItem).toHaveBeenCalledWith(
+          { billId: "wo-9" },
+          "l-1",
+          expect.objectContaining({ quantity: "2", outcome: "remove_charge" }),
+          expect.anything(),
+        );
+        expect(counter(el).store.revision).toBe(5);
+        expect(cancelSheet(el)).toBeNull();
+      });
+
+      it("after a refusal, reads the order again and opens the sheet afresh, saying what failed", async () => {
+        const getCancellation = vi
+          .fn()
+          .mockResolvedValueOnce(counterCancellationRead())
+          .mockResolvedValue({ ...counterCancellationRead(5), billRevision: 5 });
+        const el = await onTheCounter({
+          getCancellation,
+          cancelItem: vi
+            .fn()
+            .mockRejectedValue({ code: "tab.cancel_context_changed", status: 409 }),
+          retrieveWorkingOrder: vi
+            .fn()
+            .mockResolvedValueOnce(heldOrder(4))
+            .mockResolvedValue(heldOrder(5)),
+          getTabLines: vi.fn().mockResolvedValueOnce(listing(4)).mockResolvedValue(listing(5)),
+        });
+        await press(el, inBasket(el, '[data-cancel-line="0"]')!);
+        const first = cancelSheet(el)!;
+        emit(first, "cancel-item-choice", {
+          lineId: "l-1",
+          quantity: "1",
+          outcome: "remove_charge",
+          consent: first.consent,
+        });
+        await flush(el, 8);
+        const message = () =>
+          cancelSheet(el)?.shadowRoot!.querySelector<WtStepSheet>("wt-step-sheet")?.message;
+        await expect.poll(message).toBe(codeMessage("tab.cancel_context_changed"));
+        expect(getCancellation).toHaveBeenCalledTimes(2);
+        expect(counter(el).store.revision).toBe(5);
+      });
+
+      it("opens no sheet when the read answers after the person went to the Floor", async () => {
+        const read = deferred<ReturnType<typeof counterCancellationRead>>();
+        const el = await onTheCounter({ getCancellation: vi.fn().mockReturnValue(read.promise) });
+        await press(el, inBasket(el, '[data-cancel-line="0"]')!);
+        leaveForFloor(el);
+        await flush(el);
+        expect(el.shadowRoot!.querySelector("till-floor-screen")).not.toBeNull();
+        read.resolve(counterCancellationRead());
+        await flush(el);
+        expect(cancelSheet(el)).toBeNull();
+        expect(banner(el)).toBeNull();
+      });
+
+      it("closes the sheet when the person goes to the Floor", async () => {
+        const el = await onTheCounter({
+          getCancellation: vi.fn().mockResolvedValue(counterCancellationRead()),
+        });
+        await press(el, inBasket(el, '[data-cancel-line="0"]')!);
+        expect(cancelSheet(el)).not.toBeNull();
+        leaveForFloor(el);
+        await flush(el);
+        expect(cancelSheet(el)).toBeNull();
+      });
+    });
   });
 
   describe("focus once the Counter's Cancel sheet closes", () => {

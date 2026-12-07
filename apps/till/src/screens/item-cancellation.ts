@@ -25,7 +25,7 @@ import { checkWording } from "../state/discount-check-words.js";
 import { DRAFT_REFUSALS, limited, TABLE_REQUEST_LIMIT_MS } from "../state/draft-sync.js";
 import { APPROVER_REFUSALS } from "../state/late-send.js";
 import type { TenderRefundSession } from "../state/tender-refund.js";
-import type { Reread, Screen, SettlementDocument } from "../state/till-app-types.js";
+import type { Reread, SettlementDocument } from "../state/till-app-types.js";
 import type { WorkingOrderStore } from "../state/working-order.js";
 import { cancelRefundFill, REASON_REFUSALS } from "../till-app-helpers.js";
 import { refusalField } from "../widgets/adjustment-dialog.js";
@@ -52,7 +52,7 @@ interface ItemCancellationHost {
   readonly isConnected: boolean;
   readonly operatorSession: number;
   readonly orderVisit: number;
-  readonly screen: Screen;
+  readonly counterShown: boolean;
   readonly store: Pick<WorkingOrderStore, "id" | "loadGeneration" | "revision">;
   readonly orderParty: TableParty | null;
   readonly activeTabId: string | undefined;
@@ -118,7 +118,7 @@ export class ItemCancellation {
       open.api === this.host.api &&
       open.session === this.host.operatorSession &&
       (open.counter !== undefined
-        ? this.host.screen === "counter" &&
+        ? this.host.counterShown &&
           this.host.store.id === open.billId &&
           this.host.store.loadGeneration === open.counter.load
         : open.bill !== null &&
