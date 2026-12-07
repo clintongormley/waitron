@@ -32,6 +32,7 @@ import type { Hono } from "hono";
 import { readInvoiceTyping } from "./invoice-typing.js";
 import { correctCustomer } from "./testing/customer-fix.js";
 import { openedCorrection, previewedSplit } from "./testing/invoice-correction.js";
+import { readOrderDetail } from "./orders-detail.js";
 import { listOrders } from "./orders-list.js";
 import { readInvoiceNumber } from "./stored-order-lines.js";
 import {
@@ -46,7 +47,9 @@ import * as fixture from "./testing/full-invoice-give-back.js";
 import { clockAtIso } from "./testing/later-sale-date-fixture.js";
 import { printed } from "./testing/split-after-print-fixture.js";
 
-// A paid full invoice to Harbour Foods is moved to Lighthouse Supplies in the next quarter.
+// A full invoice to Harbour Foods, sold and paid in one quarter, is moved to Lighthouse Supplies in
+// the next.
+const SOLD_AT = "2026-11-20T12:00:00.000Z";
 const MOVED_AT = "2027-01-05T10:00:00.000Z";
 
 let venue: BillVenue;
@@ -56,6 +59,8 @@ let officeId: string;
 let barId: string;
 let tillReceiptId: string;
 let later: Hono;
+/** The venue with its routes and clock at the sale's instant. */
+let sold: BillVenue;
 
 const HARBOUR = {
   taxId: fixture.CUSTOMER_TAX_ID,
@@ -100,6 +105,7 @@ useVenueDb({
       });
     });
     later = venue.appAt(clockAtIso(MOVED_AT));
+    sold = { ...venue, app: venue.appAt(clockAtIso(SOLD_AT)), clock: clockAtIso(SOLD_AT) };
   },
 });
 
@@ -182,7 +188,7 @@ async function goodwillBack(saleId: string, amount: string, app = later): Promis
 
 /** A paid full invoice to Harbour Foods for €37.00, moved to Lighthouse Supplies. */
 async function moved() {
-  const { saleId } = await fixture.fullInvoice(venue, { cash: "37.00" });
+  const { saleId } = await fixture.fullInvoice(sold, { cash: "37.00" });
   const answer = await change(saleId, toLighthouse());
   expect(answer.status, JSON.stringify(answer.json)).toBe(200);
   return { saleId, answer, ...(await linkOf(saleId)) };
@@ -190,7 +196,7 @@ async function moved() {
 
 describe("POST /api/transactions/:saleId/customer-change to another customer", () => {
   it("files an R4 credit to zero naming the old customer and an F1 to the new one on the old day, moving no money", async () => {
-    const { saleId } = await fixture.fullInvoice(venue, { cash: "37.00" });
+    const { saleId } = await fixture.fullInvoice(sold, { cash: "37.00" });
     await fixture.markDelivered(venue, saleId, { medium: "a4", pagePrinterId: officeId });
 
     const answer = await change(saleId, {
@@ -231,7 +237,7 @@ describe("POST /api/transactions/:saleId/customer-change to another customer", (
       vatTotal: original.vatTotal,
       breakdown: original.breakdown,
       issuedOn: "05-01-2027",
-      operationDate: original.issuedOn,
+      operationDate: "20-11-2026",
     });
     expect(await linesOf(invoiceSaleId)).toEqual(await linesOf(saleId));
     const [invoice] = await venue.db.select().from(sales).where(eq(sales.id, invoiceSaleId));
@@ -298,8 +304,8 @@ describe("POST /api/transactions/:saleId/customer-change to another customer", (
   });
 
   it("credits a restated F1 at its restated figures, and the new F1 carries what is left", async () => {
-    const { saleId } = await fixture.fullInvoice(venue, { cash: "37.00" });
-    await goodwillBack(saleId, "5.00", venue.app);
+    const { saleId } = await fixture.fullInvoice(sold, { cash: "37.00" });
+    await goodwillBack(saleId, "5.00", sold.app);
     expect(correctiveRecordsOf(venue.db, saleId)).toEqual([fixture.restatedR1(-500)]);
 
     const answer = await change(saleId, toLighthouse());
@@ -318,7 +324,7 @@ describe("POST /api/transactions/:saleId/customer-change to another customer", (
   });
 
   it("keeps the VAT in the old quarter once, nets the new quarter to zero and counts each dish once", async () => {
-    const { saleId } = await fixture.fullInvoice(venue, { cash: "37.00" });
+    const { saleId } = await fixture.fullInvoice(sold, { cash: "37.00" });
     const figures = () =>
       inTx(venue, async (tx) => ({
         fourth: await computeVatReturn(tx, { year: 2026, period: { kind: "quarter", quarter: 4 } }),
@@ -344,7 +350,7 @@ describe("POST /api/transactions/:saleId/customer-change to another customer", (
       ...new Set(movements.filter((row) => row.saleId === id).map((row) => row.belongsDay)),
     ];
     const [originalDay] = belongs(saleId);
-    expect(originalDay).toMatch(/^2026-1[0-2]-\d\d$/);
+    expect(originalDay).toBe("2026-11-20");
     expect(belongs(creditSaleId)).toEqual([originalDay]);
     expect(belongs(invoiceSaleId)).toEqual([originalDay]);
     const after = await figures();
@@ -356,7 +362,7 @@ describe("POST /api/transactions/:saleId/customer-change to another customer", (
   });
 
   it("never sends the new F1 to the old customer's address: after an emailed original it prints on the till's own receipt printer", async () => {
-    const { saleId } = await fixture.fullInvoice(venue, { cash: "37.00" });
+    const { saleId } = await fixture.fullInvoice(sold, { cash: "37.00" });
     await fixture.markDelivered(venue, saleId, {
       medium: "email",
       recipient: "accounts@harbour.test",
@@ -385,7 +391,7 @@ describe("POST /api/transactions/:saleId/customer-change to another customer", (
   });
 
   it("emails the new F1 to the address chosen for the new customer", async () => {
-    const { saleId } = await fixture.fullInvoice(venue, { cash: "37.00" });
+    const { saleId } = await fixture.fullInvoice(sold, { cash: "37.00" });
     const mail = venue.appWith({
       clock: clockAtIso(MOVED_AT),
       invoiceEmailAvailable: () => Promise.resolve(true),
@@ -409,7 +415,7 @@ describe("POST /api/transactions/:saleId/customer-change to another customer", (
   });
 
   it("prints the new F1 on the till's own receipt printer when no way is chosen, though its profile does not list it for full invoices", async () => {
-    const { saleId } = await fixture.fullInvoice(venue, { cash: "37.00" });
+    const { saleId } = await fixture.fullInvoice(sold, { cash: "37.00" });
 
     const answer = await change(saleId, { submissionId: randomUUID(), recipient: LIGHTHOUSE });
 
@@ -424,7 +430,7 @@ describe("POST /api/transactions/:saleId/customer-change to another customer", (
   });
 
   it("records the new F1 as not sent when its email cannot go once it is filed", async () => {
-    const { saleId } = await fixture.fullInvoice(venue, { cash: "37.00" });
+    const { saleId } = await fixture.fullInvoice(sold, { cash: "37.00" });
     // Mail is up when the press is checked, and down by the time the new F1 is sent.
     const mailDropsOnceMoved = venue.appWith({
       clock: clockAtIso(MOVED_AT),
@@ -458,17 +464,17 @@ describe("POST /api/transactions/:saleId/customer-change to another customer", (
   });
 
   it("refuses a move while a give-back is open on the invoice, writing nothing", async () => {
-    const { saleId } = await fixture.fullInvoice(venue, { cash: "37.00" });
+    const { saleId } = await fixture.fullInvoice(sold, { cash: "37.00" });
     const [reason] = await inTx(venue, (tx) => listAdjustmentReasons(tx));
     const correctionId = await openedCorrection(
-      venue,
+      sold,
       saleId,
       {
         submissionId: randomUUID(),
         gross: "5.00",
         reasonId: reason!.id,
         note: "Cold",
-        expectedSplit: await previewedSplit(venue, saleId, { gross: "5.00" }),
+        expectedSplit: await previewedSplit(sold, saleId, { gross: "5.00" }),
       },
       adminCookie,
     );
@@ -482,13 +488,13 @@ describe("POST /api/transactions/:saleId/customer-change to another customer", (
   });
 
   it("refuses a move while a card refund on the invoice is pending, writing nothing", async () => {
-    const billId = await tabWith(venue, "Steak", "House salad");
-    await fixture.chooseFullInvoice(venue, billId);
-    await fixture.payPart(venue, billId, { reader: "38.00" }, { applied: "37.00", tip: "1.00" });
+    const billId = await tabWith(sold, "Steak", "House salad");
+    await fixture.chooseFullInvoice(sold, billId);
+    await fixture.payPart(sold, billId, { reader: "38.00" }, { applied: "37.00", tip: "1.00" });
     const saleId = await fixture.saleOf(venue, billId);
     venue.card.scriptNextRefund({ made: false, answer: { kind: "uncertain", reason: "network" } });
     const refund = await send(
-      venue.app,
+      sold.app,
       adminCookie,
       "POST",
       `/api/transactions/${saleId}/refunds`,
@@ -513,6 +519,26 @@ describe("POST /api/transactions/:saleId/customer-change to another customer", (
     expect(written()).toEqual(before);
   });
 
+  it("shows on the old F1's order that it was moved, not made a full invoice from a receipt", async () => {
+    const { billId, saleId } = await fixture.fullInvoice(sold, { cash: "37.00" });
+    expect((await change(saleId, toLighthouse())).status).toBe(200);
+    const { creditSaleId, invoiceSaleId } = await linkOf(saleId);
+
+    const detail = await inTx(venue, (tx) => readOrderDetail(tx, billId, "all", false));
+
+    expect(detail.reissue).toEqual({
+      moved: true,
+      invoice: {
+        number: await inTx(venue, (tx) => readInvoiceNumber(tx, brandSaleId(invoiceSaleId))),
+        customer: LIGHTHOUSE.legalName,
+      },
+      credit: {
+        number: await inTx(venue, (tx) => readInvoiceNumber(tx, brandSaleId(creditSaleId))),
+        replacement: null,
+      },
+    });
+  });
+
   it("chains the new F1's record straight after the credit's", async () => {
     const { creditSaleId, invoiceSaleId } = await moved();
 
@@ -524,9 +550,9 @@ describe("POST /api/transactions/:saleId/customer-change to another customer", (
   });
 
   it("credits the customer as their details were last corrected", async () => {
-    const { saleId } = await fixture.fullInvoice(venue, { cash: "37.00" });
+    const { saleId } = await fixture.fullInvoice(sold, { cash: "37.00" });
     const corrected = { taxId: HARBOUR.taxId, legalName: "Harbour Foods Ltd", countryCode: "ES" };
-    await correctCustomer(venue, saleId, corrected, "4 Dock Road, 28013 Madrid, Madrid");
+    await correctCustomer(sold, saleId, corrected, "4 Dock Road, 28013 Madrid, Madrid");
 
     const answer = await change(saleId, toLighthouse());
 
@@ -561,9 +587,9 @@ describe("POST /api/transactions/:saleId/customer-change to another customer", (
   });
 
   it("refuses an F1 not paid yet, writing nothing", async () => {
-    const party = await seatedWith(venue, "Steak");
-    await fixture.chooseFullInvoice(venue, party.tabId);
-    await printed(venue, party);
+    const party = await seatedWith(sold, "Steak");
+    await fixture.chooseFullInvoice(sold, party.tabId);
+    await printed(sold, party);
     const saleId = await fixture.saleOf(venue, party.tabId);
     const before = written();
 
@@ -575,7 +601,7 @@ describe("POST /api/transactions/:saleId/customer-change to another customer", (
   });
 
   it("answers a resend as the first and files nothing more; another body under its id is refused", async () => {
-    const { saleId } = await fixture.fullInvoice(venue, { cash: "37.00" });
+    const { saleId } = await fixture.fullInvoice(sold, { cash: "37.00" });
     const body = toLighthouse();
     const first = await change(saleId, body);
     expect(first.status, JSON.stringify(first.json)).toBe(200);

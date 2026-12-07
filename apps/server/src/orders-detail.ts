@@ -80,6 +80,8 @@ export interface OrderInvoice {
 /** The swap that made a receipt a full invoice: the full invoice and the receipt's credit,
  * with the number of the credit's replacement when it has one. */
 export interface OrderReissue {
+  /** Set when the sale was a full invoice moved to another customer, not a receipt. */
+  moved?: true;
   invoice: { number: string; customer: string };
   credit: { number: string; replacement: string | null };
 }
@@ -530,21 +532,24 @@ async function readReissue(tx: Transaction, saleId: string): Promise<OrderReissu
       customer: sales.counterpartyLegalName,
       correctsSaleId: sales.correctsSaleId,
       replacesOriginal: sales.replacesOriginal,
+      customerTaxId: sales.counterpartyTaxId,
     })
     .from(sales)
     .innerJoin(invoiceSeries, eq(invoiceSeries.id, sales.seriesId))
     .where(
       or(
-        inArray(sales.id, [link.creditId, link.invoiceId]),
+        inArray(sales.id, [saleId, link.creditId, link.invoiceId]),
         and(eq(sales.correctsSaleId, link.creditId), eq(sales.replacesOriginal, true)),
       ),
     );
+  const original = documents.find((document) => document.id === saleId)!;
   const credit = documents.find((document) => document.id === link.creditId)!;
   const invoice = documents.find((document) => document.id === link.invoiceId)!;
   const replacement = documents.find(
     (document) => document.correctsSaleId === link.creditId && document.replacesOriginal,
   );
   return {
+    ...(original.customerTaxId === null ? {} : { moved: true as const }),
     // recordReissue files the full invoice through checkedCounterparty, which refuses a blank name.
     invoice: {
       number: formatInvoiceNumber(invoice.code, invoice.number),

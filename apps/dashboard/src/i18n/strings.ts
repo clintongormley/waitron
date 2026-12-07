@@ -419,6 +419,9 @@ export const en = {
   "orders.detail.reissued": "Made a full invoice: {invoice} {customer} · credit {credit}",
   "orders.detail.reissued_credit_replaced":
     "Made a full invoice: {invoice} {customer} · credit {credit}, replaced by {replacement}",
+  "orders.detail.moved": "Invoiced to another customer: {invoice} {customer} · credit {credit}",
+  "orders.detail.moved_credit_replaced":
+    "Invoiced to another customer: {invoice} {customer} · credit {credit}, replaced by {replacement}",
   "orders.detail.rung_by": "Rung by {name}",
   "orders.detail.payments": "Payments",
   "orders.detail.cash": "Cash",
@@ -5735,6 +5738,9 @@ export const es: Record<StringKey, string> = {
   "orders.detail.reissued": "Factura completa emitida: {invoice} {customer} · abono {credit}",
   "orders.detail.reissued_credit_replaced":
     "Factura completa emitida: {invoice} {customer} · abono {credit}, sustituido por {replacement}",
+  "orders.detail.moved": "Facturada a otro cliente: {invoice} {customer} · abono {credit}",
+  "orders.detail.moved_credit_replaced":
+    "Facturada a otro cliente: {invoice} {customer} · abono {credit}, sustituido por {replacement}",
   "orders.detail.rung_by": "Cobrada por {name}",
   "orders.detail.payments": "Pagos",
   "orders.detail.cash": "Efectivo",

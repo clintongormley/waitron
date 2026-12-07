@@ -215,6 +215,13 @@ const ALLOWED: readonly { file: string; fragment: string; lines: number; reason:
     reason: "the helper itself, and correctivesOf building on it",
   },
   {
+    file: "apps/server/src/deferred-payment-export.ts",
+    fragment: "then ${ownCorrectivesOf(",
+    lines: 1,
+    reason:
+      "a full invoice moved to another customer lists its own correctives, the move's credit among them, as an R4 and an unrelated new invoice would; the column is for reference",
+  },
+  {
     file: "apps/server/src/sale-payments.ts",
     fragment: "ownCorrectivesOf(",
     lines: 2,

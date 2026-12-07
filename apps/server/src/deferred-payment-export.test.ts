@@ -322,6 +322,50 @@ describe("listDeferredPaymentInvoices", () => {
       total: "12.00",
     });
   });
+
+  it("lists a full invoice moved to another customer as an R4 corrects it, never as made a full invoice", async () => {
+    const party = await seatedWith(t.venue, "House salad");
+    await setOrderInvoiceChoice(t.venue.db, t.venue.backend, t.venue.cfg, party.tabId, {
+      revision: await inTx(t.venue, (tx) => readOrderRevision(tx, party.tabId)),
+      invoiceType: "F1",
+      recipient: RECIPIENT,
+    });
+    await t.close(await t.requestFor(party.tabId, "12.00", party.partyId));
+    const [sale] = t.venue.db.all<{ id: string }>(
+      sql`select id from sales where working_order_id = ${party.tabId}`,
+    );
+    const cookie = await inTx(t.venue, (tx) => adminTillCookie(tx, t.venue));
+    const moved = await send(
+      t.venue.app,
+      cookie,
+      "POST",
+      `/api/transactions/${sale!.id}/customer-change`,
+      {
+        submissionId: randomUUID(),
+        recipient: {
+          taxId: "A58818501",
+          legalName: "Lighthouse Supplies SA",
+          address: "9 Quay Street, 08001 Barcelona, Barcelona",
+          countryCode: "ES",
+        },
+      },
+    );
+    expect(moved.status, JSON.stringify(moved.json)).toBe(200);
+    const [link] = t.venue.db.all<{ creditId: string }>(
+      sql`select credit_sale_id as creditId from sale_reissues where original_sale_id = ${sale!.id}`,
+    );
+    const day = closedDay(party.tabId);
+
+    expect(
+      (await list(day, day)).find((row) => row.invoiceNumber === numberOf(sale!.id)),
+    ).toMatchObject({
+      recipientName: RECIPIENT.legalName,
+      total: "12.00",
+      correctedBy: [numberOf(link!.creditId)],
+      correctionsTotal: "-12.00",
+      reissuedAs: null,
+    });
+  });
 });
 
 function accountantDownload(from: string, to = from) {

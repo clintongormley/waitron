@@ -120,6 +120,8 @@ export interface OrderDetailDto {
   }[];
   /** Null unless the bill's receipt was made a full invoice. */
   reissue: {
+    /** Set when the bill's full invoice was moved to another customer. */
+    moved?: true;
     invoice: { number: string; customer: string };
     credit: { number: string; replacement: string | null };
   } | null;

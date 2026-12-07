@@ -487,17 +487,27 @@ export class OrderDetailDialog extends LitElement {
                         ? html`<li data-reissue>
                             ${
                               detail.reissue.credit.replacement === null
-                                ? fill("orders.detail.reissued", {
-                                    invoice: detail.reissue.invoice.number,
-                                    customer: detail.reissue.invoice.customer,
-                                    credit: detail.reissue.credit.number,
-                                  })
-                                : fill("orders.detail.reissued_credit_replaced", {
-                                    invoice: detail.reissue.invoice.number,
-                                    customer: detail.reissue.invoice.customer,
-                                    credit: detail.reissue.credit.number,
-                                    replacement: detail.reissue.credit.replacement,
-                                  })
+                                ? fill(
+                                    detail.reissue.moved
+                                      ? "orders.detail.moved"
+                                      : "orders.detail.reissued",
+                                    {
+                                      invoice: detail.reissue.invoice.number,
+                                      customer: detail.reissue.invoice.customer,
+                                      credit: detail.reissue.credit.number,
+                                    },
+                                  )
+                                : fill(
+                                    detail.reissue.moved
+                                      ? "orders.detail.moved_credit_replaced"
+                                      : "orders.detail.reissued_credit_replaced",
+                                    {
+                                      invoice: detail.reissue.invoice.number,
+                                      customer: detail.reissue.invoice.customer,
+                                      credit: detail.reissue.credit.number,
+                                      replacement: detail.reissue.credit.replacement,
+                                    },
+                                  )
                             }
                           </li>`
                         : nothing
