@@ -3,6 +3,7 @@ import { page, userEvent } from "vitest/browser";
 import { guestBillLabelsFor } from "@waitron/country-packs";
 import type { TillApi } from "./api/client.js";
 import {
+  answerOwnReceipt,
   balanceOf,
   bill120,
   billOf,
@@ -18,10 +19,28 @@ import {
   resetBillPayDrafts,
   shell,
   showBillFooter,
+  choosePayMethod,
+  choosePayWay,
+  equipmentWith,
+  invoiceOf,
+  money,
+  paidScreen,
+  press,
+  pressPayDish,
+  readyBillCharge,
+  splitAmong,
+  takeBillPaymentFromDialog,
+  type,
   stubApi,
   tableOrder,
+  takenOf,
+  text,
   till,
 } from "../test/bill-pay-app.js";
+import { equipmentItem } from "../test/pay-equipment-fixtures.js";
+import { takeCash } from "../test/cash-pay.js";
+import type { BillPaymentAsk } from "./api/payments-api.js";
+import { moneyPlus } from "./state/bill-payment.js";
 import { twoReaderEquipment } from "../test/pay-equipment-fixtures.js";
 import { deviceZonesFixture } from "../test/device-zones.js";
 import type { CapabilityFlag } from "./layout.js";
@@ -452,5 +471,255 @@ describe("the guest's bill in the till", () => {
 
     await vi.waitFor(() => expect(inDialog(el, "[data-pay-refunded]")).not.toBeNull());
     expect(guestBill(el)).toBeNull();
+  });
+});
+
+describe("the guest's tip, charged once with the card", () => {
+  const readers = [{ id: "r-1", name: "Barra", provider: "stripe_terminal" }];
+  const withReader = {
+    getTill: vi.fn().mockResolvedValue({
+      ...till,
+      tipsEnabled: true,
+      cardProvider: "stripe_terminal",
+      capabilities: ["print-receipt", "integrated-card-payment", "take-cash"] as CapabilityFlag[],
+      activeReaders: readers,
+      defaultReaderId: "r-1",
+    }),
+    getDeviceEquipment: vi
+      .fn()
+      .mockResolvedValue(equipmentWith(equipmentItem("r-1", "Barra", { provider: "stripe" }))),
+  };
+  /** The box's price: the whole €120.00 bill, plus any card tip asked for. */
+  const previewBillPayment = () =>
+    vi.fn(async (_id: string, ask: BillPaymentAsk) => {
+      const tip = ask.method === "card" ? (ask.addedTip ?? null) : null;
+      if (ask.method === "cash")
+        return { kind: "allocated", applied: "120.00", tip: "0.00", change: "0.00", charged: null };
+      return {
+        kind: "allocated",
+        applied: "120.00",
+        tip: tip === null ? "0.00" : "12.00",
+        change: null,
+        charged: tip === null ? "120.00" : "132.00",
+      };
+    });
+  const paid = (method: "card" | "cash", tip: string) =>
+    vi
+      .fn()
+      .mockResolvedValue(
+        takenOf(
+          { method, applied: "120.00", tip, tendered: null, change: null },
+          { received: "120.00", outstanding: "0.00", status: "settled" },
+          invoiceOf("120.00"),
+        ),
+      );
+  /** The Paid screen, in Pay or, once the bill is settled, in the settlement's window. */
+  const paidShown = (el: TillApp) =>
+    paidScreen(el) ??
+    el
+      .shadowRoot!.querySelector("till-settlement-document-dialog")
+      ?.shadowRoot?.querySelector("till-paid-screen") ??
+    null;
+
+  async function guestLeaves(el: TillApp, percent: 5 | 10 | 15): Promise<void> {
+    await vi.waitFor(() => expect(guestBill(el)).not.toBeNull());
+    const guest = guestBill(el)!;
+    const tap = async (selector: string) => {
+      await guest.updateComplete;
+      guest
+        .shadowRoot!.querySelector(selector)!
+        .shadowRoot!.querySelector<HTMLElement>("button")!
+        .click();
+      await flush(el);
+    };
+    await tap("[data-guest-leave-tip]");
+    await tap(`[data-guest-tip="${percent}"]`);
+    await tap("[data-guest-tip-done]");
+    await vi.waitFor(() => expect(quietPay(el)).not.toBeNull());
+  }
+
+  const asked = (api: TillApi) =>
+    vi.mocked(api.previewBillPayment).mock.calls.map(([, ask]) => ask);
+  const sent = (api: TillApi) =>
+    vi.mocked(api.takeBillPayment).mock.calls.map(([, request]) => request);
+
+  it("asks the price with the guest's 10% and charges it once on the reader", async () => {
+    const { el, api } = await mountApp({
+      ...withReader,
+      previewBillPayment: previewBillPayment(),
+      takeBillPayment: paid("card", "12.00"),
+    });
+    await openPay(el);
+    await guestLeaves(el, 10);
+
+    await expect.poll(() => asked(api).at(-1)).toMatchObject({ method: "card", addedTip: "12.00" });
+    const charge = await readyBillCharge(el);
+    expect(text(inDialog(el, "[data-quiet-pay-amount]"))).toBe(money("132.00"));
+    expect(text(charge)).toContain(money("132.00"));
+    await userEvent.click(charge);
+    await flush(el);
+
+    await vi.waitFor(() => expect(paidShown(el)).not.toBeNull());
+    expect(sent(api)).toHaveLength(1);
+    expect(sent(api)[0]).toMatchObject({ method: "card", entry: "reader", addedTip: "12.00" });
+  });
+
+  it("charges the guest's 10% once on Other card machine", async () => {
+    const { el, api } = await mountApp({
+      previewBillPayment: previewBillPayment(),
+      takeBillPayment: paid("card", "12.00"),
+    });
+    await openPay(el);
+    await guestLeaves(el, 10);
+
+    await expect.poll(() => asked(api).at(-1)).toMatchObject({ method: "card", addedTip: "12.00" });
+    await choosePayMethod(el, "manual");
+    await expect.poll(() => inDialog(el, "[data-pay-continue]")?.disabled).toBe(false);
+    expect(text(inDialog(el, "[data-quiet-pay-amount]"))).toBe(money("132.00"));
+    await press(el, "[data-pay-continue]");
+
+    await vi.waitFor(() => expect(paidShown(el)).not.toBeNull());
+    expect(sent(api)).toHaveLength(1);
+    expect(sent(api)[0]).toMatchObject({ method: "card", addedTip: "12.00", entry: "manual" });
+  });
+
+  it("takes cash for the bill only after the guest's 10%", async () => {
+    const { el, api } = await mountApp({
+      previewBillPayment: previewBillPayment(),
+      takeBillPayment: paid("cash", "0.00"),
+    });
+    await openPay(el);
+    await guestLeaves(el, 10);
+    await expect.poll(() => asked(api).at(-1)).toMatchObject({ method: "card", addedTip: "12.00" });
+    await takeCash(el, { tendered: "120" });
+
+    await vi.waitFor(() => expect(paidShown(el)).not.toBeNull());
+    expect(sent(api)).toHaveLength(1);
+    expect(sent(api)[0]).toMatchObject({ method: "cash" });
+    expect(sent(api)[0]).not.toHaveProperty("addedTip");
+  });
+
+  it("offers no tip on a phone that can take no card, only Hand back", async () => {
+    await pageAt(390, 844);
+    onTestFinished(resetPage);
+    const api = stubApi({
+      getTill: vi.fn().mockResolvedValue({
+        ...till,
+        tipsEnabled: true,
+        formFactor: "pos",
+        capabilities: ["print-receipt", "take-cash"] as CapabilityFlag[],
+      }),
+    });
+    const { el } = await mountWidget<TillApp>("till-app", { api, smallScreen: true });
+    const order = await openTable(el);
+    await showBillFooter(order);
+    order.shadowRoot!.querySelector<HTMLElement>("[data-pay-sheet]")!.click();
+    await flush(el);
+    await vi.waitFor(() => expect(guestBill(el)).not.toBeNull());
+    await guestBill(el)!.updateComplete;
+    const root = guestBill(el)!.shadowRoot!;
+    expect(root.querySelector("[data-guest-leave-tip]")).toBeNull();
+    expect(root.querySelector("[data-guest-done]")).not.toBeNull();
+  });
+  describe.each([
+    ["the guest's 10%", (el: TillApp) => guestLeaves(el, 10)],
+    [
+      "a tip the waiter typed",
+      async (el: TillApp) => {
+        await handBack(el, "skip");
+        await type(el, "cardTip", "5");
+      },
+    ],
+  ])("leaving Whole bill clears %s", (_name, tip) => {
+    const shares = () =>
+      vi.fn(async (_id: string, ask: BillPaymentAsk) => {
+        const addedTip = ask.method === "card" ? ask.addedTip : undefined;
+        const applied = ask.shareOf === 1 ? "120.00" : "60.00";
+        return {
+          kind: "allocated",
+          applied,
+          tip: addedTip ?? "0.00",
+          change: null,
+          charged: moneyPlus(applied, addedTip ?? "0.00"),
+        };
+      });
+
+    it("on Split equally: the share's card payment carries no tip", async () => {
+      const { el, api } = await mountApp({
+        previewBillPayment: shares(),
+        takeBillPayment: vi
+          .fn()
+          .mockResolvedValue(
+            takenOf(
+              { kind: "share", shareOf: 2, method: "card", applied: "60.00", change: null },
+              { received: "60.00", outstanding: "60.00" },
+            ),
+          ),
+      });
+      await openPay(el);
+      await tip(el);
+      await expect.poll(() => asked(api).at(-1)).toHaveProperty("addedTip");
+      await splitAmong(el, 2);
+      await expect.poll(() => inDialog(el, 'input[name="ownReceipt"]')).not.toBeNull();
+      await answerOwnReceipt(el, "no");
+      await choosePayMethod(el, "manual");
+      await takeBillPaymentFromDialog(el);
+
+      await vi.waitFor(() => expect(paidShown(el)).not.toBeNull());
+      expect(sent(api)).toHaveLength(1);
+      expect(sent(api)[0]).toMatchObject({ kind: "share", shareOf: 2, method: "card" });
+      expect(sent(api)[0]).not.toHaveProperty("addedTip");
+      expect(asked(api).at(-1)).not.toHaveProperty("addedTip");
+    });
+
+    it("on Items: the dishes' card payment carries no tip", async () => {
+      const payForItems = vi.fn().mockResolvedValue({
+        billId: "wo-9",
+        payment: takenOf(
+          { method: "card", applied: "30.00", change: null },
+          {
+            workingOrderId: "wo-9",
+            status: "settled",
+            total: "30.00",
+            received: "30.00",
+            outstanding: "0.00",
+          },
+          invoiceOf("30.00"),
+        ),
+        sourceBalance: balanceOf(),
+      });
+      const previewItemPayment = vi.fn().mockResolvedValue({
+        total: "30.00",
+        applied: "30.00",
+        tip: "0.00",
+        change: null,
+        bill: {
+          lines: [bill120[3]!, bill120[4]!],
+          setMenus: { copies: [], recorded: {}, exact: true, setMenus: [], dishes: [] },
+          discounts: [],
+        },
+      });
+      const { el, api } = await mountApp({
+        previewBillPayment: shares(),
+        previewItemPayment,
+        payForItems,
+      });
+      await openPay(el);
+      await tip(el);
+      await expect.poll(() => asked(api).at(-1)).toHaveProperty("addedTip");
+      await choosePayWay(el, "items");
+      await pressPayDish(el, 4);
+      await pressPayDish(el, 5);
+      await choosePayMethod(el, "manual");
+      await expect.poll(() => inDialog(el, "[data-pay-continue]")?.disabled).toBe(false);
+      await press(el, "[data-pay-continue]");
+
+      await vi.waitFor(() => expect(paidShown(el)).not.toBeNull());
+      expect(payForItems).toHaveBeenCalledOnce();
+      expect(payForItems.mock.calls[0]![1]).toMatchObject({ method: "card" });
+      expect(payForItems.mock.calls[0]![1]).not.toHaveProperty("addedTip");
+      expect(previewItemPayment.mock.calls.at(-1)![1]).not.toHaveProperty("addedTip");
+      expect(api.takeBillPayment).not.toHaveBeenCalled();
+    });
   });
 });

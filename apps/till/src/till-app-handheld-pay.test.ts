@@ -1,3 +1,4 @@
+import { moneyPlus } from "./state/bill-payment.js";
 import { afterEach, beforeEach, describe, expect, it, vi, type Mock } from "vitest";
 import { commands, page, userEvent } from "vitest/browser";
 import { formatEquipmentCode } from "@waitron/shared";
@@ -1362,7 +1363,7 @@ describe("payment choices on an issued table bill", () => {
   const orderCapabilities = [...phoneCapabilities, "take-orders"];
   const reopenDialog = (el: TillApp) => el.shadowRoot!.querySelector("till-cancel-credit-dialog");
 
-  async function openPrintedPay(lostReply = false, takesOrders = true) {
+  async function openPrintedPay(lostReply = false, takesOrders = true, tipsEnabled = false) {
     let bills = [printed];
     const splitAfterPrint = vi.fn(async () => {
       bills = [cancelled, billOf({ workingOrderId: "unrelated", billNumber: 2 }), successor];
@@ -1381,7 +1382,8 @@ describe("payment choices on an issued table bill", () => {
           getTransactionReceipt: vi.fn().mockResolvedValue(invoiceOf("120.00", "F2")),
           previewBillPayment: vi.fn(async (_id: string, ask: BillPaymentAsk) => {
             const applied = ask.kind === "contribution" ? "30.00" : "120.00";
-            return { ...wholeCard, applied, charged: applied };
+            const tip = ask.method === "card" ? (ask.addedTip ?? "0.00") : "0.00";
+            return { ...wholeCard, applied, tip, charged: moneyPlus(applied, tip) };
           }),
           takeBillPayment: vi.fn(async (billId: string, ask: BillPaymentRequest) => {
             const part = ask.kind === "contribution";
@@ -1401,7 +1403,7 @@ describe("payment choices on an issued table bill", () => {
         {
           capabilities: takesOrders ? orderCapabilities : phoneCapabilities,
           fullInvoices: true,
-          tipsEnabled: false,
+          tipsEnabled,
         },
       ),
     );
@@ -1423,6 +1425,28 @@ describe("payment choices on an issued table bill", () => {
           expect.anything(),
         ],
       ]);
+    expect(splitAfterPrint).not.toHaveBeenCalled();
+  });
+
+  it("keeps a typed tip when Reopen bill from Split equally is cancelled with Keep editing, and charges it", async () => {
+    const { el, splitAfterPrint } = await openPrintedPay(false, true, true);
+    await type(el, "cardTip", "5");
+    const charge = () => inDialog(el, "[data-quiet-pay-card]");
+    await expect.poll(() => text(inDialog(el, "[data-quiet-pay-amount]"))).toBe(money("125.00"));
+    await choosePayWay(el, "share");
+    const question = el.shadowRoot!.querySelector("wt-unsaved-changes")!;
+    await expect.poll(() => question.open).toBe(true);
+    await question.updateComplete;
+    question.shadowRoot!.querySelector<HTMLElement>('[data-choice="keep"]')!.click();
+    await flush(el);
+    await expect.poll(() => question.open).toBe(false);
+
+    expect(reopenDialog(el)).toBeNull();
+    expect(text(inDialog(el, "[data-quiet-pay-amount]"))).toBe(money("125.00"));
+    await expect.poll(() => charge()?.disabled).toBe(false);
+    await userEvent.click(charge()!);
+    await expect.poll(() => sent()).toHaveLength(1);
+    expect(sent()[0]).toMatchObject({ kind: "share", shareOf: 1, addedTip: "5" });
     expect(splitAfterPrint).not.toHaveBeenCalled();
   });
 
