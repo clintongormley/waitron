@@ -513,7 +513,7 @@ export const shellCa: Record<keyof typeof shellEn, string> = {
   "shell.provision.no_reply": "No s’ha rebut resposta del servidor durant la configuració.",
 
   "shell.adopt.vault_not_empty":
-    "El servidor nou ja conserva claus per a altres serveis. Amb la unió, les claus deixarien de ser llegibles per sempre. No s’ha fet cap canvi.",
+    "El servidor nou ja conserva claus per a altres serveis. Si l’uneixes, les claus deixaran de ser llegibles de manera definitiva. No s’ha fet cap canvi.",
   "shell.adopt.vault_key_differs":
     "Els dos servidors tenen un valor diferent per al paràmetre WAITRON_CREDENTIALS_KEY. Després de la unió, el servidor nou no podria obrir les claus que conserva. No s’ha fet cap canvi.",
   "shell.adopt.setting_missing":
@@ -660,7 +660,7 @@ export const shellValencia = {
   "shell.provision.throwaway_refused":
     "El servidor està marcat per a producció. No oferix Demostració ni Prepara el teu restaurant.",
   "shell.adopt.vault_not_empty":
-    "El servidor nou ja conserva claus per a altres serveis. Amb la unió, les claus deixarien de ser llegibles per sempre. No s’ha fet cap canvi.",
+    "El servidor nou ja conserva claus per a altres serveis. Si l’unixes, les claus deixaran de ser llegibles de manera definitiva. No s’ha fet cap canvi.",
   "shell.adopt.setting_missing":
     "Falta el paràmetre {variable} al servidor nou, que el necessita per a arrencar després d’unir-se al principal. No s’ha fet cap canvi.",
   "shell.adopt.incomplete":
