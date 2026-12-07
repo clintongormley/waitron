@@ -41,6 +41,27 @@ interface ActionSheetMenu {
   preferBelow: boolean;
 }
 
+/** The room step sheets give at the end of a scroller: what each sheet has added to its padding,
+ * and the scroller's own inline padding to put back once none adds any. */
+interface Room {
+  value: string;
+  priority: string;
+  base: number;
+  added: Map<WtStepSheet, number>;
+}
+const rooms = new WeakMap<HTMLElement, Room>();
+
+/** Pads `scroller` by the most any sheet has added, or puts its own padding back. */
+function padBy(scroller: HTMLElement, room: Room): void {
+  if (room.added.size === 0) {
+    scroller.style.setProperty("padding-block-end", room.value, room.priority);
+    rooms.delete(scroller);
+  } else {
+    const added = Math.max(...room.added.values());
+    scroller.style.setProperty("padding-block-end", `${room.base + added}px`, "important");
+  }
+}
+
 export type WtStepSheetDismissReason = "escape" | "backdrop" | "swipe" | "close";
 
 /** Its page owns `open`, so a dismiss request can ask about unsaved changes before closing. */
@@ -329,8 +350,8 @@ export class WtStepSheet extends LitElement {
     }),
   );
   #watchedRows = new Set<Element>();
-  // The room given at the end of the scroller `clear` is in, and its own padding to put back.
-  #room?: { scroller: HTMLElement; padding: string; base: number; added: number };
+  // The scroller this sheet gives room at the end of.
+  #roomIn: HTMLElement | null = null;
   // A step replaces its rows while `open` stays true; the removed row took focus with it.
   readonly #rowsWatch = new MutationObserver(() => {
     if (this.#isShown() && !this.#holdsFocus()) this.#focusStart(true);
@@ -567,7 +588,7 @@ export class WtStepSheet extends LitElement {
     const sheetTop = sheetBottom - this.sheet.offsetHeight;
     const over = clear.bottom + gap - sheetTop;
     const scrollers = scrollersOf(this.clear!);
-    if (!scrollers.some((scroller) => scroller === this.#room?.scroller)) this.#giveRoomBack();
+    if (!scrollers.includes(this.#roomIn)) this.#giveRoomBack();
     if (over <= 0) return;
     for (const [index, scroller] of scrollers.entries()) {
       // A scroller's top padding for scrolling keeps rows clear of a sticky header over it.
@@ -611,26 +632,32 @@ export class WtStepSheet extends LitElement {
       () => scroller.clientHeight,
     );
     if (taller !== scroller.clientHeight) return false;
-    if (this.#room?.scroller !== scroller) {
-      this.#giveRoomBack();
-      this.#room = {
-        scroller,
-        padding: scroller.style.paddingBlockEnd,
-        base: parseFloat(getComputedStyle(scroller).paddingBlockEnd),
-        added: 0,
+    if (this.#roomIn !== scroller) this.#giveRoomBack();
+    this.#roomIn = scroller;
+    let room = rooms.get(scroller);
+    if (!room) {
+      const { style } = scroller;
+      room = {
+        value: style.getPropertyValue("padding-block-end"),
+        priority: style.getPropertyPriority("padding-block-end"),
+        base: padding,
+        added: new Map(),
       };
+      rooms.set(scroller, room);
     }
     // Padding first fills any space below content that fits, so it grows from the content's end.
     const short = scroller.clientHeight + scroller.scrollTop + by - contentEnd(scroller);
-    this.#room.added += Math.ceil(short);
-    scroller.style.paddingBlockEnd = `${this.#room.base + this.#room.added}px`;
+    room.added.set(this, Math.max(0, ...room.added.values()) + Math.ceil(short));
+    padBy(scroller, room);
     return true;
   }
 
   #giveRoomBack(): void {
-    if (!this.#room) return;
-    this.#room.scroller.style.paddingBlockEnd = this.#room.padding;
-    this.#room = undefined;
+    if (!this.#roomIn) return;
+    const room = rooms.get(this.#roomIn)!;
+    room.added.delete(this);
+    padBy(this.#roomIn, room);
+    this.#roomIn = null;
   }
 
   #floorTop(): number | undefined {

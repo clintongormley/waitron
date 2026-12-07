@@ -1399,6 +1399,75 @@ describe("on a phone, keeping clear of the row it acts on", () => {
     expect(removed.order.scrollHeight).toBe(2000);
   });
 
+  it("puts an order's own padding back as it was, even one marked important", async () => {
+    const { step, row, order } = await phoneStep(1900, 3, { scrolled: 1156, clear: false });
+    order.style.setProperty("padding-block-end", "10px", "important");
+    step.clear = row;
+    await frames(3);
+    expect(order.scrollHeight).toBeGreaterThan(2010);
+    step.open = false;
+    await step.updateComplete;
+    expect(order.style.getPropertyValue("padding-block-end")).toBe("10px");
+    expect(order.style.getPropertyPriority("padding-block-end")).toBe("important");
+    expect(order.scrollHeight).toBe(2010);
+    order.style.paddingBlockEnd = "20px";
+    await opened(step);
+    expect(order.scrollHeight).toBeGreaterThan(2020);
+    step.open = false;
+    await step.updateComplete;
+    expect(order.style.paddingBlockEnd).toBe("20px");
+    expect(order.scrollHeight).toBe(2020);
+  });
+
+  it("gives room to an order whose style sheet marks its padding important", async () => {
+    const { step, row, order } = await phoneStep(1900, 3, { scrolled: 1156, clear: false });
+    const rule = document.createElement("style");
+    rule.textContent = ".padded { padding-block-end: 10px !important }";
+    host.append(rule);
+    order.classList.add("padded");
+    step.clear = row;
+    await frames(3);
+    expect(box(row).bottom).toBeCloseTo(box(sheet(step)).top - 8, 0);
+    step.open = false;
+    await step.updateComplete;
+    expect(order.scrollHeight).toBe(2010);
+  });
+
+  it.each([
+    { closing: "first", left: "second" },
+    { closing: "second", left: "first" },
+  ] as const)(
+    "keeps the $left sheet's room in an order two sheets keep clear in when the $closing closes, and puts the order's own padding back once both have",
+    async ({ closing, left }) => {
+      const {
+        step: first,
+        row,
+        order,
+      } = await phoneStep(1900, 3, {
+        scrolled: 1156,
+        clear: false,
+      });
+      order.style.setProperty("padding-block-end", "10px", "important");
+      first.clear = row;
+      await frames(3);
+      const second = (await mount(
+        `<wt-step-sheet heading="Why?" back-label="Hake">${reasons(5)}</wt-step-sheet>`,
+      )) as WtStepSheet;
+      second.clear = row;
+      await opened(second);
+      const steps = { first, second };
+      steps[closing].open = false;
+      await steps[closing].updateComplete;
+      await frames(3);
+      expect(box(row).bottom).toBeCloseTo(box(sheet(steps[left])).top - 8, 0);
+      steps[left].open = false;
+      await steps[left].updateComplete;
+      expect(order.style.getPropertyValue("padding-block-end")).toBe("10px");
+      expect(order.style.getPropertyPriority("padding-block-end")).toBe("important");
+      expect(order.scrollHeight).toBe(2010);
+    },
+  );
+
   it("gives the room back when it no longer keeps clear of a row", async () => {
     const { step, order } = await phoneStep(1900, 3, { scrolled: 1156 });
     expect(order.scrollHeight).toBeGreaterThan(2000);
