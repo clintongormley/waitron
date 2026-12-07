@@ -1,3 +1,4 @@
+import { css } from "lit";
 import type { DiscoveredPrinter, PagePrinterEntry, PrintAgentRow } from "../api/printing-api.js";
 import type { StringKey } from "../i18n/strings.js";
 
@@ -92,3 +93,89 @@ export function foundPrinters(
     return { key, device, office, reports: group.map((report) => report.device) };
   });
 }
+
+export const discoveryStyles = css`
+  wt-data-table::part(page-printer-hint) {
+    display: block;
+    color: var(--wt-color-text-muted);
+    font-size: var(--wt-font-size-sm);
+  }
+
+  wt-modal[data-test="new-printer-modal"]::part(dialog) {
+    height: fit-content;
+  }
+  wt-data-table::part(discovered-details) {
+    max-inline-size: min(44vw, 25rem);
+    overflow-wrap: anywhere;
+  }
+  wt-data-table::part(found-printer-name) {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--wt-space-2);
+  }
+  wt-data-table::part(bluetooth-address) {
+    display: inline-block;
+    max-inline-size: 100%;
+    overflow-wrap: normal;
+  }
+  wt-data-table::part(discovered-page-printer),
+  wt-data-table::part(page-printer-hint) {
+    color: var(--wt-color-text-muted);
+  }
+  wt-data-table::part(page-printer-error) {
+    display: block;
+    max-width: 28vw;
+    color: var(--wt-color-danger);
+    font-size: var(--wt-font-size-sm);
+  }
+  wt-data-table::part(page-printer-hint) {
+    display: block;
+    max-width: 28vw;
+    font-size: var(--wt-font-size-sm);
+  }
+  /* Capped like the name beside it, so a button's label wraps instead of widening a phone's
+     list past its screen in a wider font. */
+  wt-data-table::part(page-printer-action) {
+    display: block;
+    max-width: 40vw;
+  }
+
+  /* wt-data-table is at least max-content wide, so without a cap these would never wrap, and a
+     failure's worded reason would widen the whole list. */
+  wt-data-table::part(bluetooth-actions) {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--wt-space-2);
+    align-items: center;
+    max-width: 40vw;
+    /* A button's label stays on one line: the cap gives way to the widest one instead. */
+    min-width: min-content;
+    white-space: nowrap;
+  }
+  wt-data-table::part(bluetooth-status) {
+    white-space: normal;
+    overflow-wrap: anywhere;
+    color: var(--wt-color-text-muted);
+    font-size: var(--wt-font-size-sm);
+  }
+  wt-data-table::part(bluetooth-problem) {
+    color: var(--wt-color-danger);
+  }
+  wt-data-table::part(bluetooth-progress) {
+    display: flex;
+    gap: var(--wt-space-2);
+    align-items: center;
+  }
+
+  .probe-panel {
+    margin-bottom: var(--wt-space-4);
+    border: 1px solid var(--wt-color-border);
+    border-radius: var(--wt-radius-sm);
+  }
+  .scan-actions {
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: var(--wt-space-3);
+  }
+`;

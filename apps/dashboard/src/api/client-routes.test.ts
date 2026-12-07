@@ -2730,21 +2730,28 @@ it("resends a print job on its own printer, pages completed jobs and lists the d
     .mockResolvedValueOnce(jsonResponse({ jobs: [], moveOffers: [] }))
     .mockResolvedValueOnce(jsonResponse({ jobs: [], moveOffers: [] }))
     .mockResolvedValueOnce(jsonResponse([]))
-    .mockResolvedValueOnce(emptyResponse());
+    .mockResolvedValueOnce(jsonResponse({ id: "pr1", outcome: "created" }));
   const api = new DashboardApi("", fetchImpl);
 
   expect(await api.resendPrintJob("j1")).toEqual({ jobId: "j2" });
   await api.listRecentJobs();
   await api.listRecentJobs(2);
   await api.listDemoPrinterJobs();
-  await api.assignPrinterProfiles("pr1", ["bar", "terrace"]);
+  const input = {
+    name: "Counter printer",
+    transport: "usb" as const,
+    localKey: "serial",
+    profileIds: ["bar"],
+    stationIds: ["pass"],
+  };
+  await api.createPrinter(input);
 
   expect(callsOf(fetchImpl)).toEqual([
     ["/management-api/print-jobs/j1/resend", "POST", undefined],
     ["/management-api/print-jobs?moveOffers=1", "GET", undefined],
     ["/management-api/print-jobs?moveOffers=1&completedPage=2", "GET", undefined],
     ["/management-api/demo-printer/jobs", "GET", undefined],
-    ["/management-api/printers/pr1/profiles", "PUT", { profileIds: ["bar", "terrace"] }],
+    ["/management-api/printers", "POST", input],
   ]);
 });
 

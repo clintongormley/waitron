@@ -1,4 +1,4 @@
-import { readProfilesListingPrinter } from "@waitron/layouts";
+import { readProfilePrinterLists, readProfilesListingPrinter } from "@waitron/layouts";
 import { seedPersons, setBuiltInRoleForTest } from "@waitron/identity/test/person-rows.js";
 import { LiveEvents, changeSubscriber, mountLiveApi } from "./live-api.js";
 import { randomUUID } from "node:crypto";
@@ -1522,6 +1522,56 @@ describe("printer delete routes (hardware.manage)", () => {
       ).toEqual([]);
     });
   });
+});
+
+it("restores a receipt printer and appends its assignments only if every station is active", async () => {
+  const app = mountApp();
+  const localKey = randomUUID();
+  const printerId = await createUsbPrinter(app, localKey, "Saved printer");
+  const existing = await createUsbPrinter(app, randomUUID(), "Existing printer");
+  const stationId = await seedStation("Active counter");
+  const retiredId = await seedStation("Quiet counter");
+  const [profile] = await seedDeviceProfiles(suite.db, [{ name: "Bar", formFactor: "pos" }]);
+  await attachStationPrinterForTest(suite.db, stationId, existing);
+  const [retired] = await suite.db
+    .update(printers)
+    .set({ active: false, deletedAt: nowIso() })
+    .where(eq(printers.id, printerId))
+    .returning();
+  await suite.db
+    .update(kitchenStations)
+    .set({ active: false })
+    .where(eq(kitchenStations.id, retiredId));
+  const add = (stationIds: string[]) =>
+    send(app, "POST", "/management-api/printers", {
+      cookie: managerCookie,
+      body: {
+        name: "Ignored name",
+        transport: "usb",
+        localKey,
+        profileIds: [profile!.id],
+        stationIds,
+      },
+    });
+  const station = async () =>
+    (await suite.db.select().from(kitchenStations).where(eq(kitchenStations.id, stationId)))[0]!;
+  const lists = () => withTransaction(suite.db, (tx) => readProfilePrinterLists(tx, profile!.id));
+
+  const refused = await add([stationId, retiredId]);
+  expect(refused.status).toBe(404);
+  expect(await refused.json()).toMatchObject({ error: { code: "station.not_found" } });
+  expect(await suite.db.select().from(printers).where(eq(printers.id, printerId))).toEqual([
+    retired,
+  ]);
+  expect((await station()).printerIds).toEqual([existing]);
+  expect((await lists()).receiptPrinterIds).toEqual([]);
+  expect((await lists()).paymentSlipPrinterIds).toEqual([]);
+
+  const restored = await add([stationId, stationId]);
+  expect(restored.status).toBe(201);
+  expect(await restored.json()).toEqual({ id: printerId, outcome: "restored" });
+  expect((await station()).printerIds).toEqual([printerId, existing].sort());
+  expect((await lists()).receiptPrinterIds).toEqual([printerId]);
 });
 
 describe("Putting a printer on every station (hardware.manage and venue.configure)", () => {

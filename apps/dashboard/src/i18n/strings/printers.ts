@@ -153,7 +153,18 @@ export const catalanPrinters = {
   "printers.newer_jobs": "Treballs d’impressió més recents",
   "printers.older_jobs": "Treballs d’impressió més antics",
   "printers.host_required": "Cal el nom o l’adreça IP de l’ordinador",
-  "printers.probe_title": "Comprova una adreça coneguda",
+  "printers.purpose_add": "Afegeix la impressora",
+  "printers.purpose_heading": "Què imprimirà?",
+  "printers.purpose_setup": "Configura {device}",
+  "printers.purpose_office_kind": "Impressora d’oficina (A4)",
+  "printers.purpose_network": "Xarxa",
+  "printers.purpose_still_looking": "Encara cercant…",
+  "printers.purpose_receipts": "Tiquets i comprovants de pagament",
+  "printers.purpose_kitchen": "Comandes de cuina",
+  "printers.purpose_profiles_hint": "A les caixes que triïs",
+  "printers.purpose_kitchen_hint": "Per a les estacions de preparació que triïs",
+  "printers.purpose_calibration": "Després, calibra la impressora amb una pàgina de prova.",
+  "printers.probe_title": "Afegeix-ne una per l’adreça de xarxa",
   "printers.probe_host": "Adreça IP",
   "printers.probe_host_invalid": "Cal una adreça IPv4 o IPv6 sense URL, port ni sufix de zona",
   "printers.probe_hint":
@@ -513,6 +524,11 @@ export const catalanPrinters = {
 } satisfies Partial<Record<StringKey, string>>;
 
 export const valencianPrinters = {
+  "printers.purpose_add": "Afig la impressora",
+  "printers.purpose_still_looking": "Encara buscant…",
+  "printers.purpose_profiles_hint": "A les caixes que tries",
+  "printers.purpose_kitchen_hint": "Per a les estacions de preparació que tries",
+  "printers.probe_title": "Afig-ne una per l’adreça de xarxa",
   "printers.list_lead":
     "Les impressores que usen les teues caixes i estacions de preparació, i si funciona cadascuna.",
   "printers.list_prints": "Imprimix",

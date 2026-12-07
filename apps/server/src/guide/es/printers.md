@@ -8,27 +8,27 @@ el agente de impresión cuando corresponde.
 ## Añadir una impresora {#add-printer}
 
 En **Impresoras**, elige **Añadir impresora** junto al título. Waitron busca
-impresoras de red, USB y Bluetooth. Elige **Añadir** junto a una impresora, cambia el nombre si
-quieres y vuelve a elegir **Añadir**. Si se te pide, marca los perfiles de dispositivo que deben
-usarla y elige **Guardar perfiles**, o elige **Dejar sin asignar**. Si es una impresora de recibos nueva,
-después se abre la calibración.
+impresoras de red, USB y Bluetooth. Elige **Añadir** junto a una impresora y ponle un nombre.
+En **¿Qué imprimirá?**, elige los perfiles de dispositivo que la usan para tickets y justificantes
+de pago o las estaciones de preparación que la usan para comandas. Para una impresora de oficina,
+elige los perfiles que la usan para facturas completas. También puedes dejar las opciones sin marcar.
+Elige **Añadir impresora**. Si es una impresora de recibos nueva, se abre la calibración.
 
 Si añades una impresora A4 a través del servidor principal y quieres cambiarla de agente, cierra y
 vuelve a abrir **Añadir impresora**. Elige **Usar este agente** junto al agente que puede acceder a ella.
 
 Una impresora Bluetooth debe estar antes en modo de emparejamiento. Elige **Emparejar y añadir**
-junto a ella, introduce su PIN y vuelve a elegir **Emparejar y añadir**. Si es una impresora nueva, se
-abre el diálogo del nombre: elige **Añadir**.
+junto a ella, introduce su PIN y vuelve a elegir **Emparejar y añadir**. Cuando se abra la ventana de
+configuración, elige qué imprimirá y añade la impresora.
 
-Si no aparece una impresora de red, selecciona el encabezado **Comprobar una dirección conocida**, escribe su dirección
+Si no aparece una impresora de red, selecciona el encabezado **Añadir una por su dirección de red**, escribe su dirección
 IP y elige **Conectar**. Cuando Waitron la encuentre, elige **Añadir** si aparece esa opción o
 **Cerrar** para salir de la búsqueda.
 
 Para quitar una impresora de recibos o de estación, elige **Eliminar** en su menú o en sus detalles.
 La confirmación indica dónde se quitará la impresora y qué trabajos de impresión pendientes se
 interrumpirán. Para volver a usarla, elige **Añadir impresora** y después **Añadir** junto a ella. Si se reconoce, conserva su
-nombre y calibración, así que no necesitas repetirlos. Vuelve a asignar sus dispositivos y
-estaciones de preparación.
+nombre y calibración, así que no necesitas repetirlos. Elige qué imprimirá antes de volver a añadirla.
 
 **Eliminar** también pide a cada caja que indica que la impresora Bluetooth está emparejada que la
 desvincule. Para recuperarla, ponla en modo de emparejamiento y elige **Emparejar y añadir**. Si

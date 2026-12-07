@@ -319,7 +319,7 @@ async function createNetworkPrinter(
   return ((await res.json()) as { id: string }).id;
 }
 
-it("adds receipt and office printers to the selected profile lists without replacing defaults", async () => {
+it("adds a receipt printer to both selected profile lists and preserves the existing default", async () => {
   const [till, kitchen] = await seedDeviceProfiles(suite.db, [
     { name: "Counter", formFactor: "pos" },
     { name: "Kitchen", formFactor: "kds" },
@@ -333,43 +333,56 @@ it("adds receipt and office printers to the selected profile lists without repla
       receiptPrinterDefaultId: original,
     }),
   );
-  const registered = await send(app, "POST", "/management-api/printers", {
-    cookie: managerCookie,
-    body: { name: "New receipt printer", transport: "usb", localKey: "new-receipt" },
+  const lists = () => withTransaction(suite.db, (tx) => readProfilePrinterLists(tx, till!.id));
+  const add = (profileIds: unknown, cookie = managerCookie) =>
+    send(app, "POST", "/management-api/printers", {
+      cookie,
+      body: { name: "New receipt printer", transport: "usb", localKey: "new-receipt", profileIds },
+    });
+
+  const refused = await add([till!.id, kitchen!.id]);
+  expect(refused.status).toBe(400);
+  expect(await refused.json()).toMatchObject({
+    error: { code: "management.request_invalid", params: { field: "profileIds" } },
   });
+  expect((await lists()).receiptPrinterIds).toEqual([original]);
+  expect((await add([till!.id], staffCookie)).status).toBe(403);
+  const malformed = await add(null);
+  expect(malformed.status).toBe(400);
+  expect(await malformed.json()).toMatchObject({
+    error: { code: "management.request_invalid", params: { field: "profileIds" } },
+  });
+
+  const registered = await add([till!.id, till!.id]);
   expect(registered.status).toBe(201);
   const { id: receipt, outcome } = (await registered.json()) as { id: string; outcome: string };
-  const office = await insertA4Printer(suite.db);
-  const lists = () => withTransaction(suite.db, (tx) => readProfilePrinterLists(tx, till!.id));
-  const save = (id: string, profileIds: string[], cookie = managerCookie) =>
-    send(app, "PUT", `/management-api/printers/${id}/profiles`, { cookie, body: { profileIds } });
-  const refused = await save(receipt, [till!.id, kitchen!.id]);
-  expect(refused.status).toBe(400);
-  expect(await refused.json()).toMatchObject({ error: { code: "management.request_invalid" } });
-  expect((await lists()).receiptPrinterIds).toEqual([original]);
-  expect((await save(receipt, [till!.id], staffCookie)).status).toBe(403);
-  expect((await save(receipt, [till!.id])).status).toBe(204);
-  expect((await save(receipt, [till!.id])).status).toBe(204);
-  expect((await save(office, [till!.id])).status).toBe(204);
+  expect(outcome).toBe("created");
   expect(await lists()).toEqual({
+    ...emptyPrinterLists(),
     receiptPrinterIds: [original, receipt],
     paymentSlipPrinterIds: [receipt],
-    invoicePrinterIds: [office],
-    cashDrawerPrinterIds: [],
     receiptPrinterDefaultId: original,
-    paymentSlipPrinterDefaultId: null,
-    invoicePrinterDefaultId: null,
-    cashDrawerPrinterDefaultId: null,
   });
+});
+
+it("requires venue.configure to add a receipt printer with profiles", async () => {
+  const [profile] = await seedDeviceProfiles(suite.db, [{ name: "Bar", formFactor: "pos" }]);
   await withTransaction(suite.db, (tx) =>
     removeBuiltInPermissionForTest(tx, "manager", "venue.configure"),
   );
-  const denied = await save(office, [till!.id]);
-  expect(denied.status).toBe(403);
-  expect(await denied.json()).toMatchObject({
+  const app = mountApp();
+  const response = await send(app, "POST", "/management-api/printers", {
+    cookie: managerCookie,
+    body: { name: "Assigned", transport: "usb", localKey: "assigned", profileIds: [profile!.id] },
+  });
+  expect(response.status).toBe(403);
+  expect(await response.json()).toMatchObject({
     error: { code: "authorization.not_permitted", params: { permission: "venue.configure" } },
   });
-  expect(outcome).toBe("created");
+  expect(await suite.db.select().from(printers).where(eq(printers.localKey, "assigned"))).toEqual(
+    [],
+  );
+  await createUsbPrinter(app, "unassigned");
 });
 
 interface PullJob {

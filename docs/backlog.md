@@ -660,9 +660,6 @@ _Formerly A3, A8 and B6; part of A9._ Detail: [backlog/printers.md](backlog/prin
 
 
 
-- **A1776. Finish the Printers redesign.** Finish Add a printer.
-  [Plan](superpowers/plans/2026-12-01-a1776-printers-page.md)
-
 - **The virtual PDF printer.** Print-payload retention is handled by daily housekeeping; virtual PDF output remains.
   [Detail](backlog/printers.md#the-virtual-pdf-printer)
 

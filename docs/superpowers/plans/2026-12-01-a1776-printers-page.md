@@ -369,50 +369,66 @@ The screen is 5,737 lines at `c39a055617` against a cap of 5,750.
 
 ## PR 5 · Choose what the printer prints before adding it
 
-**Decisions 20–21 and 34’s Add Bluetooth next step. About 340 product lines and 230 test lines.**
+**Decisions 20–21. About 360 product lines and 230 test lines, plus the guides and moved code.**
 
-- In
-  `apps/dashboard/src/screens/{printers-screen,discovered-printers,discovered-printer-agent-details}.ts`,
-  keep discovered identity, agent and address checks and replace found-row presentation. Preserve
-  office or IPP-only tagging, lent and unsupported reports, distinct queues and Bluetooth pairing.
-  Rename the existing `wt-disclosure` to **Add one by its network address**. Keep its closed
-  starting state, probe validation and address draft. Put the Bluetooth next step here so this
-  slice ships the complete Add flow. Replace receipt naming
-  and `widgets/page-printer-add.ts`’s A4 naming with a common `widgets/printer-add-purpose.ts`
-  staged form. Reuse profile eligibility from `equipment-profile-picker.ts`, `listDeviceProfiles`
-  and `listStations`, plus house checkboxes, `wt-combobox` and the existing draft and address
-  lifetime. Keep the profile picker used by Payments.
-- Today receipt Add calls `createPrinter`, then `assignPrinterProfiles` via the separate profile
-  dialog. Office Add calls `registerPagePrinter`, then the picker for a new registration. Send
-  optional `profileIds` and, for receipt printers, `stationIds` on the existing create requests in
-  `api/printing-api.ts`. In `apps/server/src/{print-printers-routes,page-printers-api}.ts`, apply
-  registration and assignments in one transaction so a refused selection leaves no registered
-  printer for staff to add again. Extract `assignPrinterProfiles(tx, id, profileIds)` to
-  `printer-profile-assignments.ts` for both create routes and the existing profile PUT. Reuse its
-  eligible-profile check, `readProfilePrinterLists` and `setProfilePrinterLists` append path,
-  keeping defaults. Use `station-printers.ts`’s `attachPrinterToStation` to append station routes.
-  Use `hardware.manage` for registration and the single-station attach, and also `venue.configure`
-  when adding profiles. Keep the current dashboard assignment access. Allow Add unassigned with
-  hardware permission alone. Reject office station choices. Keep Use this agent as the repoint
-  action with no assignment changes.
-- Only final Add writes a registration. Cancel after Pair can leave the operating system paired, and
-  writes no Waitron registration or delete. A failed selection rolls back a new or restored
-  registration and every assignment. Keep the saved identity, name and settings when a retained
-  registration returns. After a successful receipt Add, open calibration using its saved settings.
-  Start office printers in the list. Keep timeout, stale discovery and post-save refresh messages
-  distinct from a refused write.
-- **Red then green.** In `print-api.test.ts`, `print-api.printer-wiring.test.ts` and
-  `page-printers-api.test.ts`, assert both receipt roles and the station write, office invoice-only
-  append, unchanged defaults, permissions, and full rollback with a retired station or invalid
-  profile after another valid selection. In `printers-screen.test.ts` and the existing
-  `printer-{address,name,pair}.unsaved.test.ts` and `page-printer-add.unsaved.test.ts` suites,
-  assert no create before confirmation, exactly one request with the right IDs, cancel without
-  Delete, paired-then-cancel behaviour, restore under the old ID and calibration only after a
-  successful receipt write. Retain the two-office-queues and Use this agent cases.
-- **Finish.** Staff can add a receipt or office printer with its intended assignments in one save,
-  or add it unassigned. Compare p6–p7. Update `add-printer` in both guides. Keep existing service
-  defaults and do not send a test print from Add.
-- Check decision 31’s first-visit empty list against p9 when updating the Add flow.
+- **Find the printer.** In `apps/dashboard/src/screens/printers-screen.ts`, use neutral `wt-lozenge`
+  tags for **Receipt printer** and **Office printer (A4)**, connection details, secondary Add
+  buttons and `wt-spinner` while searching. Reuse `#officeRow` and the
+  neighbouring `discovered-printers.ts` and `discovered-printer-agent-details.ts`. Keep separate
+  office queues by host, port and path, and refuse unsupported or borrowed reports as today.
+  **Use this agent** still moves only the selected queue and keeps its assignments. Rename the
+  closed `wt-disclosure` to **Add one by its network address**. Keep address checks and drafts.
+  Keep Add’s shared Bluetooth wording and controls.
+  Put wording for all dashboard languages in `apps/dashboard/src/i18n/{strings.ts,strings/printers.ts}`.
+- **What will it print?** Replace receipt naming, `profileAssignment` and `widgets/page-printer-add.ts`
+  with `apps/dashboard/src/widgets/printer-add-purpose.ts`. Keep Payments’ `equipment-profile-picker.ts`
+  and reuse its `listDeviceProfiles` and `isSharedDisplay` rule. Show the name and native checkboxes
+  with multiselect `wt-combobox` fields inside each selected choice. Receipt printers offer receipts
+  and slips together and kitchen tickets separately. A4 offers full invoices. A tick needs a
+  selection. Keep the screen’s
+  existing assignment gate. Load choices through `listDeviceProfiles` and `listStations`, which
+  includes active stations with no printer. Hardware access alone can confirm the name. A new
+  printer with no assignments shows **Nothing yet** under Prints.
+- Reuse the A4 form’s `FormFeedback`, `saveActionState`, Enter and name selection. Use the shared
+  close guard and `wt-form-actions`. Track name and ID sets with `draftScopeFor` under the address
+  draft. Enable Add when visible fields are valid and show field refusals beside their controls.
+  Follow frame p7 with **Set up {device}**, the kind and connection line, and **What will it print?**.
+  **Back** returns to the found list, leaves pairing as it stands and sends nothing. Keep Pair-only and
+  Pair again. Use the retained name and the existing disabled-printer lookup to choose the flow.
+  A new receipt printer has an editable name and a calibration hint. On `created`, close the Add
+  dialogs and open calibration with the existing new-printer defaults, even if refresh fails. A
+  deleted receipt printer has a read-only saved name, purpose choices and no calibration hint.
+  Confirming restores its ID and settings, saves the new assignments and returns to the list.
+  A switched-off printer and **Use this agent** keep their direct actions and assignments. A new
+  office printer has an editable name and returns to the list. Commit the submitted draft and
+  matching address before refreshing. A refresh failure leaves the save complete.
+- **Save together.** In `apps/dashboard/src/api/printing-api.ts`, add optional `profileIds` to both
+  create requests and `stationIds` to receipt create. Use the existing `hardware.manage` gates in
+  `apps/server/src/{print-printers-routes,page-printers-api}.ts`. Validate and deduplicate IDs and
+  keep registration and assignments in one transaction. Require `venue.configure` when profiles
+  are selected. Move the profile PUT’s eligibility and append logic into
+  `apps/server/src/printer-profile-assignments.ts` for both POSTs. Remove the unused PUT,
+  `assignPrinterProfiles` and `printerProfileAssignment` as the old step goes. Reuse
+  `readProfilePrinterLists` and `setProfilePrinterLists` to append to the two receipt roles or the
+  invoice list. Preserve defaults and refusal details. Reuse
+  `apps/server/src/station-printers.ts`’s `attachPrinterToStation` under `hardware.manage`.
+  Reject station IDs on A4. A refusal rolls back the registration or restoration and every append.
+- **Prove it.** Move the profile PUT assertions for lists, defaults and access to the POSTs in
+  `apps/server/src/print-api.test.ts` and `apps/server/src/page-printers-api.test.ts`. The office
+  tests pin invoice-only assignment, rollback and repoint. Extend
+  `apps/server/src/print-api.printer-wiring.test.ts` for station append and rollback of a restored
+  receipt printer and its assignments when a later station is retired. Update the retired client
+  route assertion in `apps/dashboard/src/api/client-routes.test.ts` to cover the create payload.
+  Reuse identity, freshness and sibling-queue cases. Update
+  `apps/dashboard/src/screens/printers-screen.test.ts` and `printer-{address,name,pair}.unsaved.test.ts`
+  and carry `widgets/page-printer-add.unsaved.test.ts` into `widgets/printer-add-purpose.unsaved.test.ts`.
+  Check one POST with the chosen IDs after confirmation, unassigned Add, cancels and late replies,
+  saved names on restoration and calibration only for a new receipt printer. Keep existing draft
+  and focus checks.
+- Compare p6 and p7 at 390 px and desktop in light and dark. Update `add-printer` in
+  `apps/server/src/guide/{en,es}/printers.md`. Follow the shared build and finish requirements above.
+  Check that Add still opens from p9’s empty table. Test printing stays in calibration and the
+  calibration redesign stays in PR 6.
 
 ## PR 6 · Calibrate the printer and ask about portability first
 

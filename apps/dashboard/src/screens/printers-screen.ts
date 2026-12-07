@@ -45,6 +45,7 @@ import "../widgets/row-actions.js";
 import { canViewPrintout, PrintQueuePreview, reprintNotice } from "./print-queue-preview.js";
 import {
   deviceKey,
+  discoveryStyles,
   foundPrinters,
   reportKey,
   type FoundPrinter,
@@ -68,11 +69,20 @@ import {
   isProblem,
   type TrackedCommand,
 } from "./printer-bluetooth-commands.js";
-import "../widgets/page-printer-add.js";
 import {
-  printerProfileAssignment,
-  type EquipmentProfileAssignment,
-} from "../widgets/equipment-profile-picker.js";
+  emptyPurpose,
+  printerPurposeStyles,
+  profileOptions,
+  purposeOptions,
+  purposeRefusal,
+  renderPrinterPurpose,
+  samePurpose,
+  submittedPurpose,
+  validPurpose,
+  type PrinterPurpose,
+  type PurposeOptions,
+} from "../widgets/printer-add-purpose.js";
+import "@waitron/ui/src/components/wt-lozenge.js";
 import { PageTestPages } from "../widgets/page-test-pages.js";
 import { holdNotice, holdNoticeStyles } from "../widgets/hold-notice.js";
 import {
@@ -265,15 +275,12 @@ export class PrintersScreen extends LitElement {
     printAgentsStyles,
     printerListStyles,
     printerQueueStyles,
+    printerPurposeStyles,
+    discoveryStyles,
     css`
       :host {
         display: block;
         container-type: inline-size;
-      }
-      wt-data-table::part(page-printer-hint) {
-        display: block;
-        color: var(--wt-color-text-muted);
-        font-size: var(--wt-font-size-sm);
       }
       wt-data-table::part(page-printer-test-page) {
         display: block;
@@ -282,62 +289,6 @@ export class PrintersScreen extends LitElement {
         max-width: calc(2 * var(--wt-cell-name-max-width));
         white-space: normal;
       }
-      wt-data-table::part(discovered-details) {
-        max-width: 28vw;
-        overflow-wrap: anywhere;
-      }
-      wt-data-table::part(bluetooth-address) {
-        overflow-wrap: normal;
-      }
-      wt-data-table::part(discovered-page-printer),
-      wt-data-table::part(page-printer-hint) {
-        color: var(--wt-color-text-muted);
-      }
-      wt-data-table::part(page-printer-error) {
-        display: block;
-        max-width: 28vw;
-        color: var(--wt-color-danger);
-        font-size: var(--wt-font-size-sm);
-      }
-      wt-data-table::part(page-printer-hint) {
-        display: block;
-        max-width: 28vw;
-        font-size: var(--wt-font-size-sm);
-      }
-      /* Capped like the name beside it, so a button's label wraps instead of widening a phone's
-         list past its screen in a wider font. */
-      wt-data-table::part(page-printer-action) {
-        display: block;
-        max-width: 40vw;
-      }
-
-      /* wt-data-table is at least max-content wide, so without a cap these would never wrap, and a
-         failure's worded reason would widen the whole list. */
-      wt-data-table::part(bluetooth-actions) {
-        display: flex;
-        flex-wrap: wrap;
-        gap: var(--wt-space-2);
-        align-items: center;
-        max-width: 40vw;
-        /* A button's label stays on one line: the cap gives way to the widest one instead. */
-        min-width: min-content;
-        white-space: nowrap;
-      }
-      wt-data-table::part(bluetooth-status) {
-        white-space: normal;
-        overflow-wrap: anywhere;
-        color: var(--wt-color-text-muted);
-        font-size: var(--wt-font-size-sm);
-      }
-      wt-data-table::part(bluetooth-problem) {
-        color: var(--wt-color-danger);
-      }
-      wt-data-table::part(bluetooth-progress) {
-        display: flex;
-        gap: var(--wt-space-2);
-        align-items: center;
-      }
-
       .printer-filter {
         display: grid;
         gap: var(--wt-space-1);
@@ -438,15 +389,6 @@ export class PrintersScreen extends LitElement {
       .setting-field {
         display: grid;
         gap: var(--wt-space-1);
-      }
-      .probe-panel {
-        margin-bottom: var(--wt-space-4);
-        border: 1px solid var(--wt-color-border);
-        border-radius: var(--wt-radius-sm);
-      }
-      .scan-actions {
-        justify-content: flex-end;
-        margin-bottom: var(--wt-space-3);
       }
       .title {
         margin: 0 0 var(--wt-space-4);
@@ -666,10 +608,9 @@ export class PrintersScreen extends LitElement {
   /** `#pagePrinterReads` when the live query last delivered, so a one-off read begun earlier is dropped. */
   #pagePrinterLiveAt = 0;
   #pagePrinterReads = 0;
-  @state() private profileAssignment: (EquipmentProfileAssignment & { next?: () => void }) | null =
-    null;
   @state() private addingPagePrinter: {
     rowKey: string;
+    device: DiscoveredPrinter;
     entry: PagePrinterEntry;
     description: string;
     suggestedName: string;
@@ -720,12 +661,17 @@ export class PrintersScreen extends LitElement {
     this.#addressLeave = undefined;
   }
   @state() private namingPrinter: DiscoveredPrinter | null = null;
-  #printerNameScope?: DraftScope<string>;
+  @state() private printerPurpose = emptyPurpose();
+  @state() private purposeProfiles?: PurposeOptions;
+  @state() private purposeStations?: PurposeOptions;
+  @state() private purposeRefused: Partial<Record<keyof PrinterPurpose | "name", string>> = {};
+  #printerNameScope?: DraftScope<{ name: string; purpose: PrinterPurpose }>;
   #printerNameLeave?: LeaveCoordinator;
   #printerNameOpening = 0;
   readonly #beforePrinterNameClose = async (reason: LeaveReason): Promise<boolean> =>
     this.submitting ||
     !this.#printerNameScope ||
+    !this.#printerNameLeave ||
     (await this.#printerNameLeave!.request({
       scopes: [this.#printerNameScope.id],
       reason,
@@ -733,34 +679,47 @@ export class PrintersScreen extends LitElement {
     })) === "proceeded";
 
   #namePrinter(device: DiscoveredPrinter): void {
-    if (device.retainedName !== undefined || this.#disabledPrinter(device)) {
+    if (this.#disabledPrinter(device)) {
       void this.#registerDiscovered(device);
       return;
     }
     this.#disposePrinterNameDraft();
     this.namingPrinter = device;
+    this.printerPurpose = emptyPurpose();
+    this.purposeRefused = {};
+    this.purposeProfiles = undefined;
+    this.purposeStations = undefined;
     this.formAttempted = false;
     this.errorKey = null;
     const key = deviceKey(device);
-    const name =
-      this.discoveredNames[key] ??
-      device.retainedName ??
-      this.#disabledPrinter(device)?.name ??
-      this.#discoveredLabel(device);
+    const name = device.retainedName ?? this.discoveredNames[key] ?? this.#discoveredLabel(device);
     this.discoveredNames = { ...this.discoveredNames, [key]: name };
     const modal = this.renderRoot.querySelector<WtModal>("[data-test=name-printer-modal]");
     if (modal) modal.open = true;
-    this.#printerNameLeave = leaveCoordinatorFor(this);
-    this.#printerNameScope = this.#printerNameLeave?.register<string>({
+    const { coordinator, scope } = draftScopeFor(this, {
       id: {},
       parent: this.#addressScope?.id,
-      current: () => this.discoveredNames[key]!.trim(),
+      current: () => ({ name: this.discoveredNames[key]!.trim(), purpose: this.printerPurpose }),
       snapshot: (value) => value,
-      equal: (a, b) => a === b,
-      restore: (value) => {
-        this.discoveredNames = { ...this.discoveredNames, [key]: value };
+      equal: (a, b) => a.name === b.name && samePurpose(a.purpose, b.purpose),
+      restore: ({ name: savedName, purpose }) => {
+        this.discoveredNames = { ...this.discoveredNames, [key]: savedName };
+        this.printerPurpose = purpose;
       },
     });
+    this.#printerNameScope = scope;
+    this.#printerNameLeave = coordinator;
+    if (this.canManageStationPrinters) {
+      const opening = this.#printerNameOpening;
+      void profileOptions(this.api).then((profiles) => {
+        if (this.#printerNameOpening === opening) this.purposeProfiles = profiles;
+      });
+      void purposeOptions(async () =>
+        (await this.api.listStations()).map(({ id, name }) => ({ value: id, label: name })),
+      ).then((stations) => {
+        if (this.#printerNameOpening === opening) this.purposeStations = stations;
+      });
+    }
     void this.#selectPrinterName(this.#printerNameOpening);
   }
 
@@ -773,7 +732,7 @@ export class PrintersScreen extends LitElement {
       "[data-test=name-printer-modal] wt-input[name=new-printer-name]",
     );
     await field?.updateComplete;
-    field?.select();
+    if (!field?.readonly) field?.select();
   }
 
   #finishPrinterName(opening: number): void {
@@ -1174,7 +1133,6 @@ export class PrintersScreen extends LitElement {
     this.#queueLayout.disconnect();
     cancelAnimationFrame(this.#queueLayoutFrame);
     this.#queueLayoutFrame = 0;
-    this.profileAssignment = null;
     this.#deleteDialog.close();
     this.#closeEveryStation();
     this.#disposeDetailDrafts();
@@ -1682,8 +1640,9 @@ export class PrintersScreen extends LitElement {
     const label = this.#discoveredLabel(device);
     this.addingPagePrinter = {
       rowKey,
+      device,
       entry,
-      description: `${label} · ${entry.host}:${entry.port}${entry.path}`,
+      description: this.#discoveredDescription(device, true),
       suggestedName: label,
     };
   }
@@ -1743,8 +1702,8 @@ export class PrintersScreen extends LitElement {
     if (this.submitting || !this.#canAdd(device)) return;
     const key = deviceKey(device);
     const name = (
-      this.discoveredNames[key] ??
       device.retainedName ??
+      this.discoveredNames[key] ??
       this.#disabledPrinter(device)?.name ??
       this.#discoveredLabel(device)
     ).trim();
@@ -1753,9 +1712,16 @@ export class PrintersScreen extends LitElement {
       this.#focusFirstInvalid("[data-test=name-printer-modal]");
       return;
     }
+    const purpose =
+      this.namingPrinter === device && this.canManageStationPrinters
+        ? this.printerPurpose
+        : emptyPurpose();
+    if (!validPurpose(purpose)) return;
+    const assignments = submittedPurpose(purpose);
     const opening = this.#printerNameOpening;
     const addOpening = this.#addPrinterOpening;
     const scope = this.#printerNameScope;
+    const guarded = this.#printerNameLeave !== undefined;
     const addressScope = this.#addressScope;
     const address = this.#addressValues();
     const registersAddress =
@@ -1765,6 +1731,7 @@ export class PrintersScreen extends LitElement {
     const active = () => this.isConnected && opening === this.#printerNameOpening;
     this.submitting = true;
     this.errorKey = null;
+    this.purposeRefused = {};
     try {
       const disabled = this.#disabledPrinter(device);
       const { id: createdId, outcome } = await this.api.createPrinter(
@@ -1774,12 +1741,13 @@ export class PrintersScreen extends LitElement {
               transport: device.transport,
               host: device.host ?? undefined,
               port: device.port ?? 9100,
+              ...assignments,
             }
-          : { name, transport: device.transport, localKey: device.localKey },
+          : { name, transport: device.transport, localKey: device.localKey, ...assignments },
       );
       if (!this.isConnected) return;
       if (addOpening === this.#addPrinterOpening && registersAddress) addressScope?.commit(address);
-      if (active()) scope?.commit(name);
+      if (active()) scope?.commit({ name, purpose });
       else if (
         scope &&
         (this.namingPrinter !== null ||
@@ -1806,7 +1774,7 @@ export class PrintersScreen extends LitElement {
         await this.#load();
         return;
       }
-      if (scope) {
+      if (scope && guarded) {
         const nameModal = this.renderRoot.querySelector<WtModal>("[data-test=name-printer-modal]");
         nameModal?.closeAfter("saved");
         if (nameModal) await nameModal.updateComplete;
@@ -1851,17 +1819,16 @@ export class PrintersScreen extends LitElement {
               });
               this.#calibrationOpenedByAdd = true;
             };
-      if (this.canManageStationPrinters && (outcome === "created" || outcome === "restored")) {
-        this.profileAssignment = {
-          ...printerProfileAssignment(this.api, createdId, device.retainedName ?? name, "receipt"),
-          ...(calibrate ? { next: calibrate } : {}),
-        };
-      } else calibrate?.();
+      calibrate?.();
       await this.#load();
     } catch (error) {
       if (active()) {
-        this.#bluetoothBusyParams = refusalParams(error);
-        this.errorKey = codeOf(error);
+        const field = scope && purposeRefusal(error);
+        if (field) this.purposeRefused = { [field]: codeMessage(codeOf(error)) };
+        else {
+          this.#bluetoothBusyParams = refusalParams(error);
+          this.errorKey = codeOf(error);
+        }
       }
     } finally {
       this.submitting = false;
@@ -4281,7 +4248,7 @@ export class PrintersScreen extends LitElement {
       }
     }
     if (id === "name-printer-modal" || id === "new-printer-modal") {
-      if (id === "new-printer-modal" ? this.#addressScope : this.#printerNameScope) {
+      if (id === "new-printer-modal" ? this.#addressScope : this.#printerNameLeave) {
         await modal.requestClose(id === "new-printer-modal" ? "navigation" : "cancel");
         return;
       }
@@ -4503,10 +4470,13 @@ export class PrintersScreen extends LitElement {
 
   #discoveredAddressLine(device: DiscoveredPrinter): TemplateResult {
     const address = this.#discoveredAddress(device);
-    if (device.transport !== "bluetooth") return html`<div>${address}</div>`;
+    if (device.transport !== "bluetooth")
+      return html`<span
+        >${device.transport === "network_tcp" && !device.office && !device.ipp && !device.ippOnly && (device.port ?? 9100) === 9100 ? device.host : address}</span
+      >`;
     // A cut inside a two-character group reads as a different address, so it breaks only after a colon.
     const groups = address.split(":").map((group, i) => (i === 0 ? group : html`:<wbr />${group}`));
-    return html`<div part="bluetooth-address">${groups}</div>`;
+    return html`<span part="bluetooth-address">${groups}</span>`;
   }
 
   #discoveredLabel(device: DiscoveredPrinter): string {
@@ -4519,20 +4489,36 @@ export class PrintersScreen extends LitElement {
     return device.localKey ?? device.host ?? "";
   }
 
+  #discoveredDescription(device: DiscoveredPrinter, office: boolean): string {
+    return [
+      t(office ? "printers.purpose_office_kind" : "devices.receipt_printer_now"),
+      device.transport === "network_tcp"
+        ? t("printers.purpose_network")
+        : transportName(device.transport),
+      device.transport === "network_tcp" && !office && (device.port ?? 9100) === 9100
+        ? device.host
+        : this.#discoveredAddress(device),
+    ]
+      .filter(Boolean)
+      .join(" · ");
+  }
+
   #renderPrinterName(): TemplateResult | typeof nothing {
     const d = this.namingPrinter;
     if (!d) return nothing;
     const opening = this.#printerNameOpening;
     const key = deviceKey(d);
-    const name =
-      this.discoveredNames[key] ?? this.#disabledPrinter(d)?.name ?? this.#discoveredLabel(d);
-    const nameError = this.formAttempted && !name.trim() ? t("form.name_required") : "";
+    const name = d.retainedName ?? this.discoveredNames[key] ?? this.#discoveredLabel(d);
+    const nameError =
+      this.purposeRefused.name ??
+      (this.formAttempted && !name.trim() ? t("form.name_required") : "");
+    const action = saveActionState(this.#printerNameScope, { savableAtOpen: !!name.trim() });
     return html`<wt-modal
       size="compact"
       data-test="name-printer-modal"
-      heading=${t("printers.add_printer")}
+      heading=${fill("printers.purpose_setup", { device: d.retainedName ?? this.#discoveredLabel(d) })}
       .open=${true}
-      .beforeClose=${this.#printerNameScope ? this.#beforePrinterNameClose : undefined}
+      .beforeClose=${this.#printerNameLeave ? this.#beforePrinterNameClose : undefined}
       @wt-close=${() => {
         this.#finishPrinterName(opening);
       }}
@@ -4540,12 +4526,11 @@ export class PrintersScreen extends LitElement {
     >
       <div class="form-fields">
         ${this.#renderRefreshError()}
-        <p class="hint">
-          ${this.#discoveredLabel(d)} · ${d.host ? `${d.host}:${d.port ?? 9100}` : d.localKey}
-        </p>
+        <p class="hint">${this.#discoveredDescription(d, false)}</p>
         <wt-input
           required
           name="new-printer-name"
+          ?readonly=${d.retainedName !== undefined}
           label=${t("printers.name")}
           data-test=${`discovered-name-${key}`}
           .value=${name}
@@ -4554,26 +4539,46 @@ export class PrintersScreen extends LitElement {
           ?disabled=${this.submitting}
           @wt-change=${(event: CustomEvent<{ value: string }>) => {
             event.stopPropagation();
-            if (opening !== this.#printerNameOpening) return;
+            if (opening !== this.#printerNameOpening || d.retainedName !== undefined) return;
             this.discoveredNames = { ...this.discoveredNames, [key]: event.detail.value };
+            this.purposeRefused = { ...this.purposeRefused, name: undefined };
             this.#printerNameScope?.changed();
           }}
         ></wt-input>
+        ${
+          this.canManageStationPrinters
+            ? renderPrinterPurpose({
+                kind: "receipt",
+                value: this.printerPurpose,
+                profiles: this.purposeProfiles,
+                stations: this.purposeStations,
+                disabled: this.submitting,
+                error: this.purposeRefused,
+                change: (field, ids) => {
+                  if (opening !== this.#printerNameOpening) return;
+                  this.printerPurpose = { ...this.printerPurpose, [field]: ids };
+                  this.purposeRefused = { ...this.purposeRefused, [field]: undefined };
+                  this.#printerNameScope?.changed();
+                },
+              })
+            : nothing
+        }
+        ${d.retainedName === undefined ? html`<p class="hint">${t("printers.purpose_calibration")}</p>` : nothing}
       </div>
       <wt-form-actions slot="footer" .error=${bottomMessage(this.#bluetoothRefusal(this.errorKey))}>
         <wt-button
           slot="cancel"
           data-test="cancel-printer-name"
           @click=${() => void this.#closeModal("name-printer-modal")}
-          >${t("action.cancel")}</wt-button
+          >${t("action.back")}</wt-button
         >
         <wt-button
-          variant=${saveActionState(this.#printerNameScope, { savableAtOpen: true }).variant}
+          variant=${action.variant}
           data-test="confirm-add-printer"
           ?loading=${this.submitting}
-          ?disabled=${this.submitting || nameError !== ""}
+          ?disabled=${this.submitting || action.unchanged || nameError !== "" || !validPurpose(this.printerPurpose)}
           @click=${() => void this.#registerDiscovered(d)}
-          >${t("action.add")}</wt-button
+          >${t("printers.purpose_add")}</wt-button
         >
       </wt-form-actions>
     </wt-modal>`;
@@ -4677,7 +4682,7 @@ export class PrintersScreen extends LitElement {
     if (row.kind === "add")
       return html`<div part="page-printer-action">
         <wt-button
-          variant="primary"
+          variant="secondary"
           data-test=${`add-page-printer-${key}`}
           aria-label=${this.#actionLabel("action.add", d)}
           @click=${() => this.#openPagePrinterAdd(rowKey, d, entry)}
@@ -4687,7 +4692,7 @@ export class PrintersScreen extends LitElement {
     const refusedCode = this.pagePrinterRefusals[rowKey];
     return html`<div part="page-printer-action">
       <wt-button
-        variant="primary"
+        variant="secondary"
         data-test=${`${row.kind}-page-printer-${key}`}
         aria-label=${this.#actionLabel("printers.page_printer_use_agent", d)}
         ?loading=${this.pagePrinterSending.has(rowKey)}
@@ -4710,8 +4715,10 @@ export class PrintersScreen extends LitElement {
   #renderPagePrinterAdd(): TemplateResult | typeof nothing {
     const adding = this.addingPagePrinter;
     if (adding === null) return nothing;
-    return html`<dashboard-page-printer-add
+    const address = this.#addressValues();
+    return html`<dashboard-printer-add-purpose
       .api=${this.api}
+      .canAssign=${this.canManageStationPrinters}
       .entry=${adding.entry}
       .draftParent=${this.#addressScope?.id}
       description=${adding.description}
@@ -4727,26 +4734,24 @@ export class PrintersScreen extends LitElement {
             ...this.pagePrintersAddedHere,
             [adding.rowKey, event.detail],
           ]);
+        if (this.addingPagePrinter !== adding) return;
+        const opening = this.#addPrinterOpening;
         if (
-          this.addingPagePrinter === adding &&
-          this.canManageStationPrinters &&
-          event.detail.outcome === "created"
+          adding.device.host === address.host &&
+          String(adding.device.port ?? 9100) === address.port
         )
-          this.profileAssignment = printerProfileAssignment(
-            this.api,
-            event.detail.id,
-            event.detail.name,
-            "office",
-          );
+          this.#addressScope?.commit(address);
+        this.addedPrinterName = event.detail.outcome === "created" ? event.detail.name : null;
         await this.#refreshPagePrinters();
-        this.addedPrinterName =
-          this.pagePrinters.find((row) => row.id === event.detail.id)?.name ??
-          (event.detail.outcome === "created" ? event.detail.name : null);
+        if (opening === this.#addPrinterOpening)
+          this.addedPrinterName =
+            this.pagePrinters.find((row) => row.id === event.detail.id)?.name ??
+            this.addedPrinterName;
       }}
       @page-printer-add-closed=${() => {
-        this.addingPagePrinter = null;
+        if (this.addingPagePrinter === adding) this.addingPagePrinter = null;
       }}
-    ></dashboard-page-printer-add>`;
+    ></dashboard-printer-add-purpose>`;
   }
 
   #renderNewPrinter(): TemplateResult | typeof nothing {
@@ -4803,15 +4808,22 @@ export class PrintersScreen extends LitElement {
             part=${refused(d) ? "discovered-details discovered-page-printer" : "discovered-details"}
             data-test=${`discovered-row-${reportKey(d)}`}
           >
-            <strong
-              >${added ? (this.pagePrinters.find(({ id }) => id === added.id)?.name ?? added.name) : this.#discoveredLabel(d)}</strong
-            >
+            <div part="found-printer-name">
+              <strong
+                >${added ? (this.pagePrinters.find(({ id }) => id === added.id)?.name ?? added.name) : this.#discoveredLabel(d)}</strong
+              >
+              <wt-lozenge
+                >${t(office.has(d) || added ? "printers.purpose_office_kind" : "devices.receipt_printer_now")}</wt-lozenge
+              >
+            </div>
             <div part="printer-meta">
               ${
                 added
                   ? html`<div>${t("printers.page_printer_added_here")}</div>`
-                  : html`<div>${transportName(d.transport)}</div>
-                      ${this.#discoveredAddressLine(d)}
+                  : html`<div>
+                        ${d.transport === "network_tcp" ? t("printers.purpose_network") : transportName(d.transport)}
+                        · ${this.#discoveredAddressLine(d)}
+                      </div>
                       ${discoveredPrinterAgentDetails(d, office.get(d))}
                       ${lost.has(d) && !listed.has(this.#commandKeyOf(d)) ? html`<div>${t("printers.bluetooth_not_seen")}</div>` : nothing}`
               }
@@ -4827,7 +4839,7 @@ export class PrintersScreen extends LitElement {
           const officeRow = office.get(d);
           if (officeRow) return this.#officeAction(rowKeyOf.get(d)!, d, officeRow);
           const add = html`<wt-button
-            variant="primary"
+            variant="secondary"
             data-test=${`register-${reportKey(d)}`}
             aria-label=${this.#actionLabel("action.add", d)}
             ?disabled=${this.submitting}
@@ -4853,7 +4865,7 @@ export class PrintersScreen extends LitElement {
               paired
                 ? add
                 : html`<wt-button
-                    variant="primary"
+                    variant="secondary"
                     data-test=${`pair-${reportKey(d)}`}
                     aria-label=${this.#actionLabel(pairWords, d)}
                     ?disabled=${command?.state === "pending"}
@@ -4873,11 +4885,11 @@ export class PrintersScreen extends LitElement {
     const probeInvalid = Object.keys(probeChecked).length > 0;
     const probeMessage = refusal(this.probeErrorKey) ?? "";
     return html`<wt-modal
-      size="wide"
+      size="standard"
       data-test="new-printer-modal"
       heading=${t("printers.add_printer")}
       .open=${true}
-      .beforeClose=${this.#addressScope ? this.#beforeAddPrinterClose : this.#printerNameScope ? this.#beforePrinterNameClose : undefined}
+      .beforeClose=${this.#addressScope ? this.#beforeAddPrinterClose : this.#printerNameLeave ? this.#beforePrinterNameClose : undefined}
       @wt-close=${(event: Event) => {
         event.stopPropagation();
         this.#finishAddPrinter(opening);
@@ -4908,6 +4920,50 @@ export class PrintersScreen extends LitElement {
           : nothing,
       )}
       ${bluetooth ? html`<p class="hint" data-test="bluetooth-note">${t("printers.bluetooth_pair_note")}</p>` : nothing}
+      <div class="actions scan-actions">
+        ${
+          this.scanning
+            ? html`<p class="hint" role="status" data-test="searching-printers">
+                <wt-spinner size="sm" decorative></wt-spinner>
+                ${t("printers.purpose_still_looking")}
+              </p>`
+            : html`<wt-button data-test="scan-printers" @click=${() => void this.#scan()}
+                >${t("printers.scan")}</wt-button
+              >`
+        }
+        ${
+          otherDevices
+            ? html`<wt-button
+                data-test="show-all-bluetooth"
+                @click=${() => {
+                  this.showAllBluetooth = !this.showAllBluetooth;
+                }}
+                >${this.showAllBluetooth ? t("printers.bluetooth_hide_others") : t("printers.bluetooth_show_all")}</wt-button
+              >`
+            : nothing
+        }
+      </div>
+      ${this.#unreadTable(
+        rows.length + lost.size === 0 &&
+          (this.discoveredUnread || this.#queries.failing("listDiscoveredPrinters")),
+        (errorMessage) =>
+          html`<wt-data-table
+            noMatchesMessage=${tableNoMatches()}
+            data-test="discovered-table"
+            aria-label=${t("printers.discovered_title")}
+            .columns=${columns}
+            .rows=${[...rows, ...lost]}
+            .rowKey=${rowKey}
+            .emptyMessage=${t(
+              addable.length < found.length
+                ? "printers.discovered_all_added"
+                : this.scanning
+                  ? "printers.scan_empty"
+                  : "printers.no_discovered",
+            )}
+            .errorMessage=${errorMessage}
+          ></wt-data-table>`,
+      )}
       <wt-disclosure
         class="probe-panel"
         data-test="probe-panel"
@@ -4992,46 +5048,6 @@ export class PrintersScreen extends LitElement {
           }
         </p>
       </wt-disclosure>
-      <div class="actions scan-actions">
-        <wt-button
-          data-test="scan-printers"
-          ?loading=${this.scanning}
-          @click=${() => void this.#scan()}
-          >${this.scanning ? t("printers.scan_loading") : t("printers.scan")}</wt-button
-        >
-        ${
-          otherDevices
-            ? html`<wt-button
-                data-test="show-all-bluetooth"
-                @click=${() => {
-                  this.showAllBluetooth = !this.showAllBluetooth;
-                }}
-                >${this.showAllBluetooth ? t("printers.bluetooth_hide_others") : t("printers.bluetooth_show_all")}</wt-button
-              >`
-            : nothing
-        }
-      </div>
-      ${this.#unreadTable(
-        rows.length + lost.size === 0 &&
-          (this.discoveredUnread || this.#queries.failing("listDiscoveredPrinters")),
-        (errorMessage) =>
-          html`<wt-data-table
-            noMatchesMessage=${tableNoMatches()}
-            data-test="discovered-table"
-            aria-label=${t("printers.discovered_title")}
-            .columns=${columns}
-            .rows=${[...rows, ...lost]}
-            .rowKey=${rowKey}
-            .emptyMessage=${t(
-              addable.length < found.length
-                ? "printers.discovered_all_added"
-                : this.scanning
-                  ? "printers.scan_empty"
-                  : "printers.no_discovered",
-            )}
-            .errorMessage=${errorMessage}
-          ></wt-data-table>`,
-      )}
       <wt-form-actions
         slot="footer"
         .error=${this.namingPrinter ? "" : bottomMessage(this.#bluetoothRefusal(this.errorKey))}
@@ -5212,18 +5228,6 @@ export class PrintersScreen extends LitElement {
             ${this.#renderRefreshError()}`
       }
       ${this.#renderPrinterDetails(rows)}${this.#renderAgentModal()}${this.#renderDeleteAgent()}${this.#renderEditAgent()}${this.#renderNewPrinter()}${this.#renderPrinterName()}${this.#renderPagePrinterAdd()}${this.#renderPairAgain()}${this.#renderPairDialog()}${this.#renderEditPrinter()}${this.#renderAcceptDialog()}${this.#renderEquipmentLabel()}${this.#deleteDialog.render("delete-printer-dialog", printerDeleteCopy(this.#deleteDialog.targetName ?? this.#deletePrinter.name, this.#deletePrinter.bluetooth))}${this.#renderEveryStationDialog()}
-      ${
-        this.profileAssignment && this.addingPagePrinter === null
-          ? html`<dashboard-equipment-profile-picker
-              .assignment=${this.profileAssignment}
-              @equipment-profiles-closed=${() => {
-                const next = this.profileAssignment?.next;
-                this.profileAssignment = null;
-                next?.();
-              }}
-            ></dashboard-equipment-profile-picker>`
-          : nothing
-      }
       ${this.#preview.render(
         this.jobs,
         this.api,

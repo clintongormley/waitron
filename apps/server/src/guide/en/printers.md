@@ -7,23 +7,25 @@ prep stations that use the printer. **Reached through** names the print agent wh
 ## Add a printer {#add-printer}
 
 In **Printers**, choose **Add a printer** beside the page title. Waitron searches for
-network, USB and Bluetooth printers. Choose **Add** beside a printer, change the name if you like,
-and choose **Add** again. When asked, tick the device profiles that should use it and choose
-**Save profiles**, or choose **Leave unassigned**. A new receipt printer opens calibration next.
+network, USB and Bluetooth printers. Choose **Add** beside a printer and name it. Under
+**What will it print?**, choose which device profiles use it for receipts and payment slips
+or which prep stations use it for kitchen tickets. For an office printer, choose the profiles
+that use it for full invoices. You can also leave the choices unticked. Choose **Add printer**.
+If you added a new receipt printer, calibration opens next.
 
 If you add an A4 printer through the main box and want to move it to another agent, close and
 reopen **Add a printer**. Choose **Use this agent** beside the agent that can reach it.
 
 A Bluetooth printer must be in pairing mode first. Choose **Pair and add** beside it, enter its
-PIN and choose **Pair and add** again. For a new printer, the name dialog opens: choose **Add**.
+PIN and choose **Pair and add** again. When the setup window opens, choose what it prints and add the printer.
 
-If a network printer is not found, select the **Check a known address** heading, type its IP address and choose
+If a network printer is not found, select the **Add one by its network address** heading, type its IP address and choose
 **Connect**. When Waitron finds it, choose **Add** if offered or **Close** to leave the search.
 
 To remove a receipt or station printer, choose **Delete** in its row menu or details. The
 confirmation shows where the printer will be removed and any pending print jobs that will stop.
 To use it again, choose **Add a printer**, then **Add** beside it. A recognised printer keeps its name and calibration, so you
-do not need to name or calibrate it again. Choose its profiles and assign its devices and prep stations again.
+do not need to name or calibrate it again. Choose what it prints before you add it again.
 
 **Delete** also asks each box that reports the Bluetooth printer paired to unpair it. Put the
 printer in pairing mode and choose **Pair and add** to bring it back. If Waitron says a box

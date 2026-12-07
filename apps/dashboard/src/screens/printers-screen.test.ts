@@ -1306,7 +1306,7 @@ describe("guided printer calibration", () => {
         { id: "till", name: "Till", formFactor: "pos" },
         { id: "kitchen", name: "Kitchen", formFactor: "kds" },
       ]),
-      assignPrinterProfiles: vi.fn().mockResolvedValue(undefined),
+      listStations: vi.fn().mockResolvedValue([{ id: "pass", name: "Pass" }]),
     });
     const { el } = await mountWidget<PrintersScreen>("dashboard-printers-screen", {
       api,
@@ -1314,25 +1314,29 @@ describe("guided printer calibration", () => {
     });
     await flush(el);
     await openDiscovery(el);
-    await addDiscovered(el, q(el, "[data-test='register-a1:SN-1']")!);
+    q(el, "[data-test='register-a1:SN-1']")!.click();
     await flush(el);
-    await vi.waitFor(() => expect(q(el, "[data-test=equipment-profile-till]")).not.toBeNull());
-    expect((q(el, "[data-test=equipment-profile-till]") as HTMLInputElement).checked).toBe(false);
-    expect(q(el, "[data-test=equipment-profile-kitchen]")).toBeNull();
-    expect(q(el, "[data-test=calibration-step-1]")).toBeNull();
-    expect(q(el, "[data-test=equipment-profile-picker]")!.getAttribute("heading")).toBe(
-      t("equipment_profiles.printer_heading"),
+    expect(api.createPrinter).not.toHaveBeenCalled();
+    q(el, 'input[name="print-receipts"]')!.click();
+    await flush(el);
+    expect(isDisabled(el, "[data-test=confirm-add-printer]")).toBe(true);
+    const profiles = q(el, 'wt-combobox[name="profileIds"]') as WtCombobox;
+    expect(profiles.options).toEqual([{ value: "till", label: "Till" }]);
+    await chooseOptions(profiles, ["till"]);
+    q(el, 'input[name="print-kitchen-tickets"]')!.click();
+    await flush(el);
+    await chooseOptions(q(el, 'wt-combobox[name="stationIds"]')!, ["pass"]);
+    await flush(el);
+    q(el, "[data-test=confirm-add-printer]")!.click();
+    await vi.waitFor(() =>
+      expect(api.createPrinter).toHaveBeenCalledExactlyOnceWith({
+        name: "EPSON TM-T20",
+        transport: "usb",
+        localKey: "SN-1",
+        profileIds: ["till"],
+        stationIds: ["pass"],
+      }),
     );
-    expect(q(el, "[data-test=save-equipment-profiles]")!.textContent!.trim()).toBe(
-      t("equipment_profiles.save"),
-    );
-    expect(q(el, "[data-test=save-equipment-profiles]")).toHaveProperty("disabled", true);
-    expect(q(el, "[data-test=add-another-reader]")).toBeNull();
-    expect(q(el, "[data-test=leave-equipment-unassigned]")!.textContent!.trim()).toBe(
-      t("equipment_profiles.leave"),
-    );
-    q(el, "[data-test=leave-equipment-unassigned]")!.click();
-    expect(api.assignPrinterProfiles).not.toHaveBeenCalled();
     await vi.waitFor(() =>
       expect(q(el, "[data-test=calibration-step-1]")?.checkVisibility()).toBe(true),
     );
@@ -3680,7 +3684,7 @@ describe("printers-screen", () => {
     await vi.waitFor(() => expect(api.listPrinters).toHaveBeenCalledTimes(2));
   });
 
-  it("Scan shows a busy button and keeps re-reading the discovered list for the listen period", async () => {
+  it("Scan shows a busy indicator and keeps re-reading the discovered list for the listen period", async () => {
     // Agents see the open window on their next poll and post results on the one after, so a single
     // read right after opening it sees nothing.
     vi.useFakeTimers();
@@ -3697,21 +3701,17 @@ describe("printers-screen", () => {
       await el.updateComplete;
       expect(api.startPrinterDiscovery).toHaveBeenCalledTimes(1);
       expect(api.listDiscoveredPrinters).toHaveBeenCalledTimes(1);
-      expect(button().hasAttribute("loading")).toBe(true);
-      expect(button().textContent?.trim()).toBe(t("printers.scan_loading"));
+      expect(q(el, "[data-test=searching-printers] wt-spinner")).not.toBeNull();
+      expect(button()).toBeNull();
 
       await vi.advanceTimersByTimeAsync(SCAN_POLL_MS);
       expect(api.listDiscoveredPrinters).toHaveBeenCalledTimes(2);
 
-      // A second press while listening is ignored — one window, one listener.
-      button().click();
-      await vi.advanceTimersByTimeAsync(0);
-      expect(api.startPrinterDiscovery).toHaveBeenCalledTimes(1);
-
       await vi.advanceTimersByTimeAsync(SCAN_LISTEN_MS);
       await el.updateComplete;
       expect(api.listDiscoveredPrinters).toHaveBeenCalledTimes(SCAN_LISTEN_MS / SCAN_POLL_MS + 1);
-      expect(button().hasAttribute("loading")).toBe(false);
+      expect(api.startPrinterDiscovery).toHaveBeenCalledTimes(1);
+      expect(q(el, "[data-test=searching-printers]")).toBeNull();
       expect(button().textContent?.trim()).toBe(t("printers.scan"));
     } finally {
       vi.useRealTimers();
@@ -4031,7 +4031,7 @@ describe("printers-screen", () => {
             ["bluetooth", "a2"],
           ]);
           const network = text(el, "[data-test='discovered-row-a1:10.0.0.77:9100']")!;
-          expect(network).toContain("10.0.0.77:9100");
+          expect(network).toContain("10.0.0.77");
           expect(network).not.toContain("Kitchen agent");
           expect(network).not.toContain("Bar agent");
           const words = locale === "es-ES" ? "Detectada por" : "Found by";
@@ -4217,7 +4217,7 @@ describe("printers-screen", () => {
     vi.useFakeTimers({ toFake: ["Date", "setInterval", "clearInterval"] });
     try {
       await openDiscovery(el);
-      expect(q(el, "[data-test=scan-printers]")!.hasAttribute("loading")).toBe(true);
+      expect(q(el, "[data-test=searching-printers] wt-spinner")).not.toBeNull();
       const table = q(el, "[data-test=discovered-table]") as import("@waitron/ui").WtDataTable;
       expect(table.emptyMessage).toBe(t("printers.scan_empty", "es-ES"));
       expect(table.shadowRoot!.textContent).not.toContain(t("printers.scan_loading", "es-ES"));
@@ -5265,7 +5265,7 @@ it("shows system-switched-off printers without manual on/off controls", async ()
 });
 
 it.each(["usb", "bluetooth", "network_tcp"] as const)(
-  "Add restores a retained %s printer without asking for a new name",
+  "Add restores a retained %s printer with its saved name",
   async (transport) => {
     let restored = false;
     const stored = {
@@ -5307,9 +5307,17 @@ it.each(["usb", "bluetooth", "network_tcp"] as const)(
     expect(add.textContent).toContain(t("action.add"));
     add.click();
     await flush(el);
+    const field = q(el, 'wt-input[name="new-printer-name"]') as HTMLElementTagNameMap["wt-input"];
+    expect(field.value).toBe("Saved kitchen name");
+    expect(field.readonly).toBe(true);
+    expect(q(el, "[data-test=name-printer-modal]")!.textContent).not.toContain(
+      t("printers.purpose_calibration"),
+    );
+    expect(api.createPrinter).not.toHaveBeenCalled();
+    q(el, "[data-test=confirm-add-printer]")!.click();
     await vi.waitFor(() => expect(api.createPrinter).toHaveBeenCalledOnce());
     expect(api.updatePrinter).not.toHaveBeenCalled();
-    expect(q(el, "[data-test=name-printer-modal]")).toBeNull();
+    await vi.waitFor(() => expect(q(el, "[data-test=name-printer-modal]")).toBeNull());
     expect(q(el, `[data-test="register-a1:${key}"]`)).toBeNull();
     await vi.waitFor(() =>
       expect(text(el, "[data-test=printer-row-p3]")).toContain("Saved kitchen name"),
@@ -8697,11 +8705,13 @@ describe("printers-screen discovery and add edges", () => {
     const device: DiscoveredPrinter = { ...discoveredNetwork[0]!, port: null };
     const { el, api } = await mountWithDiscovered([device]);
     const key = "10.0.0.77:9100";
-    expect(text(el, `[data-test='discovered-row-a1:${key}']`)).toContain("10.0.0.77:9100");
+    expect(text(el, `[data-test='discovered-row-a1:${key}']`)).toContain("10.0.0.77");
 
     q(el, `[data-test='register-a1:${key}']`)!.click();
     await flush(el);
-    expect(text(el, "[data-test=name-printer-modal] .hint")).toBe("Kitchen IP · 10.0.0.77:9100");
+    expect(text(el, "[data-test=name-printer-modal] .hint")).toBe(
+      `${t("devices.receipt_printer_now")} · ${t("printers.purpose_network")} · 10.0.0.77`,
+    );
     q(el, "[data-test=confirm-add-printer]")!.click();
 
     await vi.waitFor(() =>
@@ -9705,11 +9715,9 @@ describe("printers-screen Bluetooth pairing", () => {
     try {
       const { el } = await mountPairing([barPrinter]);
       await openDiscovery(el);
-      const address = [
-        ...q(el, sel(`discovered-row-a1:${ADDRESS}`))!.querySelectorAll<HTMLElement>(
-          "[part~=printer-meta] > *",
-        ),
-      ].find((line) => line.textContent === ADDRESS)!;
+      const address = q(el, sel(`discovered-row-a1:${ADDRESS}`))!.querySelector<HTMLElement>(
+        "[part~=bluetooth-address]",
+      )!;
       const lineEnds = (): string[] => {
         const chars: { ch: string; top: number }[] = [];
         const walker = document.createTreeWalker(address, NodeFilter.SHOW_TEXT);
@@ -11013,15 +11021,17 @@ describe("printers-screen Bluetooth pairing", () => {
       expect(q(el, sel(`pair-a1:${ADDRESS}`))).toBeNull();
     });
 
-    it("leaves the device paired when its form is cancelled, offering Add after its pairing is reported", async () => {
-      const { el, passive } = await mountQuiet([barPrinter]);
+    it("leaves the device paired when Back returns to the found list", async () => {
+      const { el, passive, api } = await mountQuiet([barPrinter]);
       passive
         .mockResolvedValueOnce([succeeded()])
         .mockResolvedValue([{ ...barPrinter, paired: true }]);
       await submitPair(el);
       await vi.advanceTimersByTimeAsync(SCAN_POLL_MS);
       await flush(el);
+      expect(text(el, sel("cancel-printer-name"))).toBe(t("action.back"));
       await clickAndAwaitClose(el, "name-printer-modal", "cancel-printer-name");
+      expect(api.createPrinter).not.toHaveBeenCalled();
       await vi.waitFor(() => expect(q(el, sel("name-printer-modal"))).toBeNull());
       expect(text(el, sel(`register-a1:${ADDRESS}`))).toBe(t("action.add"));
       expect(q(el, sel(`pair-a1:${ADDRESS}`))).toBeNull();
@@ -14054,7 +14064,6 @@ describe("office printers in discovery", () => {
       listDeviceProfiles: vi
         .fn()
         .mockResolvedValue([{ id: "till", name: "Till", formFactor: "pos" }]),
-      assignPrinterProfiles: vi.fn().mockResolvedValue(undefined),
     });
     el.canManageStationPrinters = true;
     q(el, "[data-test='add-page-printer-a1:10.0.0.56:9100']")!.click();
@@ -14064,31 +14073,18 @@ describe("office printers in discovery", () => {
       error: string;
       value: string;
     };
-    expect(
-      (q(el, "[data-test=page-printer-add-modal]") as HTMLElementTagNameMap["wt-modal"]).heading,
-    ).toBe(t("printers.add_printer"));
     expect(field.required).toBe(true);
     expect(field.value).toBe("HP LaserJet");
-    expect(text(el, "[data-test=page-printer-add-modal] p")).toBe(
-      "HP LaserJet · 10.0.0.56:631/ipp/print",
-    );
-    expect(isDisabled(el, "[data-test=confirm-add-page-printer]")).toBe(false);
-    expect(q(el, "[data-test=confirm-add-page-printer]")!.getAttribute("variant")).toBe("primary");
-    // Whitespace counts as typing, so Add works and then explains the missing name.
-    typeField(el, "[data-test=page-printer-add-modal] wt-input[name=name]", "  ");
-    await flush(el);
-    expect(isDisabled(el, "[data-test=confirm-add-page-printer]")).toBe(false);
-    q(el, "[data-test=confirm-add-page-printer]")!.click();
-    await flush(el);
-    expect(field.error).toBe(t("form.name_required"));
-    expect(await bottomOf(el, footerOf("page-printer-add-modal"))).toBe("");
-    expect(isDisabled(el, "[data-test=confirm-add-page-printer]")).toBe(true);
     expect(api.registerPagePrinter).not.toHaveBeenCalled();
-
+    expect(q(el, 'input[name="print-kitchen-tickets"]')).toBeNull();
+    q(el, 'input[name="print-invoices"]')!.click();
+    await flush(el);
+    expect(isDisabled(el, "[data-test=confirm-add-page-printer]")).toBe(true);
+    const profiles = q(el, 'wt-combobox[name="profileIds"]') as WtCombobox;
+    expect(profiles.options).toEqual([{ value: "till", label: "Till" }]);
+    await chooseOptions(profiles, ["till"]);
     typeField(el, "[data-test=page-printer-add-modal] wt-input[name=name]", "Back office");
     await flush(el);
-    expect(field.error).toBe("");
-    expect(q(el, "[data-test=confirm-add-page-printer]")!.getAttribute("variant")).toBe("primary");
     listPagePrinters.mockResolvedValue([{ ...added, agentId: "a1" }]);
     q(el, "[data-test=confirm-add-page-printer]")!.click();
     await vi.waitFor(() => expect(q(el, "[data-test=page-printer-add-modal]")).toBeNull());
@@ -14098,6 +14094,7 @@ describe("office printers in discovery", () => {
       port: 631,
       path: "/ipp/print",
       name: "Back office",
+      profileIds: ["till"],
     });
     await flush(el);
     expect(q(el, "[data-test='discovered-row-a1:10.0.0.56:9100']")).toBeNull();
@@ -14105,13 +14102,7 @@ describe("office printers in discovery", () => {
       t("printers.added").replace("{name}", "Back office"),
     );
     expect(q(el, "[data-test=new-printer-modal]")).not.toBeNull();
-    await vi.waitFor(() => expect(q(el, "[data-test=equipment-profile-till]")).not.toBeNull());
-    const till = q(el, "[data-test=equipment-profile-till]") as HTMLInputElement;
-    expect(till.checked).toBe(false);
-    till.click();
-    await flush(el);
-    q(el, "[data-test=save-equipment-profiles]")!.click();
-    await vi.waitFor(() => expect(api.assignPrinterProfiles).toHaveBeenCalledTimes(1));
+    expect(q(el, "[data-test=equipment-profile-picker]")).toBeNull();
   });
 
   it.each([
@@ -14181,8 +14172,10 @@ describe("office printers in discovery", () => {
     const { el } = await mountWith([office({ agentName: null })], { registerPagePrinter });
     q(el, "[data-test='add-page-printer-a1:10.0.0.56:9100']")!.click();
     await flush(el);
+    const setup = q(el, "[data-test=page-printer-add-modal]") as HTMLElementTagNameMap["wt-modal"];
+    expect(setup.heading).toBe(fill("printers.purpose_setup", { device: "HP LaserJet" }));
     expect(text(el, "[data-test=page-printer-add-modal] p")).toBe(
-      "HP LaserJet · 10.0.0.56:631/ipp/print",
+      `${t("printers.purpose_office_kind")} · ${t("printers.purpose_network")} · 10.0.0.56:631/ipp/print`,
     );
     typeField(el, "[data-test=page-printer-add-modal] wt-input[name=name]", "Back office");
     await flush(el);
