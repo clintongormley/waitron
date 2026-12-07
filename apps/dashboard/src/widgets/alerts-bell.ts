@@ -1,12 +1,14 @@
 import { emptyReadMessage, emptyReadMessageStyles } from "@waitron/ui/src/empty-read-message.js";
+import { firstReadNotice, firstReadNoticeStyles } from "@waitron/ui/src/first-read-notice.js";
+import { readStateCopy } from "@waitron/ui/src/i18n/read-state-strings.js";
 import { LitElement, css, html, nothing, type TemplateResult } from "lit";
-import { customElement, property } from "lit/decorators.js";
+import { customElement, property, state } from "lit/decorators.js";
 import { subscribeLocalDay } from "@waitron/shared";
 import { baseStyles, ChangeObserver, type WtCountBadgeTone, type WtRowActions } from "@waitron/ui";
 import "@waitron/ui/src/components/wt-row-actions.js";
 import "@waitron/ui/src/components/wt-button.js";
 import "@waitron/ui/src/components/wt-count-badge.js";
-import { t } from "../i18n/t.js";
+import { currentLocale, t } from "../i18n/t.js";
 import { LocaleChangeController } from "../state/locale-controller.js";
 import { codeMessage } from "../i18n/codes.js";
 import { alertMessage, hasAlertMessage } from "../i18n/alerts.js";
@@ -44,6 +46,7 @@ export class AlertsBell extends LitElement {
   static override styles = [
     baseStyles,
     emptyReadMessageStyles,
+    firstReadNoticeStyles,
     wholeTimesStyles,
     css`
       :host {
@@ -119,7 +122,10 @@ export class AlertsBell extends LitElement {
   @property({ attribute: false }) alerts: AlertView[] = [];
   @property({ attribute: false }) canOpen: (screen: string) => boolean = () => false;
   @property({ attribute: false }) error: string | null = null;
+  @property({ attribute: false }) readError: string | null = null;
+  @property({ attribute: false }) retryRead: () => Promise<void> = () => Promise.resolve();
   @property({ attribute: false }) busyKey: string | null = null;
+  @state() private retrying = false;
 
   #menu(): WtRowActions | null {
     return this.renderRoot.querySelector<WtRowActions>("wt-row-actions");
@@ -153,6 +159,27 @@ export class AlertsBell extends LitElement {
     event.stopPropagation();
     this.#menu()?.hide();
     this.#emit("wt-alerts-see-all", {});
+  }
+
+  #retry = async (): Promise<void> => {
+    this.retrying = true;
+    try {
+      await this.retryRead();
+    } finally {
+      this.retrying = false;
+    }
+  };
+
+  #readFailure(code: string): TemplateResult {
+    return html`<div data-keep-open>
+      ${firstReadNotice(
+        code === "connection.failed" ? "unreachable" : { failed: t("alerts.load_error") },
+        { ...readStateCopy(currentLocale()), unreachable: t("alerts.box_unreachable") },
+        this.#retry,
+        true,
+        this.retrying,
+      )}
+    </div>`;
   }
 
   #item(alert: AlertView): TemplateResult {
@@ -206,6 +233,7 @@ export class AlertsBell extends LitElement {
 
   override render(): TemplateResult {
     const count = this.alerts.length;
+    const readError = this.readError;
     const label =
       count === 0 ? t("alerts.bell") : t("alerts.bell_count").replace("{count}", String(count));
     return html`<wt-row-actions
@@ -223,13 +251,19 @@ export class AlertsBell extends LitElement {
         tone=${badgeTone(this.alerts)}
       ></wt-count-badge>
       <h2>${t("alerts.title")}</h2>
-      ${this.error === null ? nothing : html`<p class="error" role="alert">${codeMessage(this.error)}</p>`}
+      ${
+        readError !== null
+          ? this.#readFailure(readError)
+          : this.error === null
+            ? nothing
+            : html`<p class="error" role="alert">${codeMessage(this.error)}</p>`
+      }
       ${
         count > 0
           ? html`<ul>
               ${this.alerts.slice(0, PANEL_LIMIT).map((alert) => this.#item(alert))}
             </ul>`
-          : this.error === null
+          : this.error === null && readError === null
             ? emptyReadMessage(t("alerts.none"))
             : nothing
       }

@@ -227,6 +227,18 @@ describe("dashboard-alerts-bell", () => {
     expect(q(el, '[role="status"]')?.textContent?.trim()).toBe("Nothing needs attention.");
   });
 
+  it("uses the connection failure notice when the box cannot be reached", async () => {
+    setLocale("en-GB");
+    const { el } = await mountWidget<AlertsBell>("dashboard-alerts-bell", {
+      readError: "connection.failed",
+    });
+    el.open();
+    expect(q(el, '[data-stage="unreachable"] [role="alert"]')?.textContent?.trim()).toBe(
+      "Can't reach the box.",
+    );
+    expect(q(el, "[data-first-read-retry]")?.textContent?.trim()).toBe("Try again");
+  });
+
   it("centres the empty sentence between the heading and See all", async () => {
     setLocale("en-GB");
     const { el } = await mountWidget<AlertsBell>("dashboard-alerts-bell", {});

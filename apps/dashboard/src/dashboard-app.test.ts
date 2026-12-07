@@ -101,7 +101,7 @@ import type { WtToast } from "@waitron/ui";
 import type { AlertsBell } from "./widgets/alerts-bell.js";
 import { DashboardApi } from "./api/client.js";
 import { type PersonSummary } from "./api/staff-api.js";
-import { type AlertView } from "./api/servers-api.js";
+import { type AlertsResponse, type AlertView } from "./api/servers-api.js";
 import { createSessionSignals } from "./session-signals.js";
 import type { WtInput } from "@waitron/ui";
 import { venueDetailsFixture } from "./testing/venue-details-fixture.js";
@@ -7821,12 +7821,14 @@ describe("alerts in the shell", () => {
     expect(listAlerts).toHaveBeenCalledTimes(reads);
   });
 
-  it("shows a failed alerts refresh until an empty list is read again", async () => {
+  it("retries a failed alerts refresh without closing the popup", async () => {
     const liveData = new LiveData();
+    const retryRead = deferred<AlertsResponse>();
     const listAlerts = vi
       .fn()
       .mockResolvedValueOnce({ visible: true, alerts: [] })
       .mockRejectedValueOnce({ code: "server.internal" })
+      .mockReturnValueOnce(retryRead.promise)
       .mockResolvedValue({ visible: true, alerts: [] });
     const { el } = await mountWidget<DashboardApp>("dashboard-app", {
       api: alertsApi({ listAlerts, liveData }),
@@ -7835,20 +7837,30 @@ describe("alerts in the shell", () => {
     await flush(el);
     const popup = bell(el) as AlertsBell;
     popup.open();
-    const empty = () => popup.shadowRoot!.querySelector('[role="status"]');
+    const content = page.elementLocator(popup);
+    const empty = () => popup.shadowRoot!.querySelector(".empty-read-message");
     const refusal = () => popup.shadowRoot!.querySelector('[role="alert"]');
+    const retry = content.getByRole("button", { name: "Try again" });
     expect(empty()?.textContent?.trim()).toBe("Nothing needs attention.");
 
     liveData.invalidate([{ type: "incidents" }]);
-    await expect
-      .poll(() => refusal()?.textContent?.trim())
-      .toBe("Request unsuccessful, please try again.");
+    await expect.poll(() => refusal()?.textContent?.trim()).toBe("Alerts could not be loaded.");
     expect(empty()).toBeNull();
-    expect(popup.shadowRoot!.querySelector('[data-test="alerts-see-all"]')).toBeVisible();
+    await expect.element(content.getByRole("button", { name: "See all alerts" })).toBeVisible();
 
-    liveData.invalidate([{ type: "incidents" }]);
+    await retry.click();
+    await expect.poll(() => listAlerts.mock.calls.length).toBe(3);
+    expect(refusal()).toBeVisible();
+    await expect.element(retry).toHaveAttribute("aria-disabled", "true");
+
+    retryRead.reject({ code: "server.internal" });
+    await expect.element(retry).not.toHaveAttribute("aria-disabled", "true");
+    expect(refusal()).toBeVisible();
+    await retry.click();
     await expect.poll(() => empty()?.textContent?.trim()).toBe("Nothing needs attention.");
+    expect(empty()).toBeVisible();
     expect(refusal()).toBeNull();
+    expect(listAlerts).toHaveBeenCalledTimes(4);
   });
 
   it("keeps the last alerts when a later read fails", async () => {
