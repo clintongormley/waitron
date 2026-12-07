@@ -1923,20 +1923,23 @@ describe("staff-screen filter fields", () => {
     await flush(el);
     const root = list(el).shadowRoot!.querySelector("wt-data-table")!.shadowRoot!;
     await userEvent.click(root.querySelector<HTMLButtonElement>(".filters-trigger")!);
-    await chooseOptions(field(el, "[data-test=role-filter]")!, [role.id]);
+    await chooseOptions(field(el, "[data-test=role-filter]")!, [role.id, "staff"]);
     await vi.waitFor(() =>
       expect(client.listStaffPage).toHaveBeenLastCalledWith(
-        expect.objectContaining({ roleIds: [role.id], status: "current" }),
+        expect.objectContaining({ roleIds: ["staff", role.id], status: "current" }),
       ),
     );
     vi.mocked(client.listAccessRoles).mockResolvedValue(accessRoleChoices);
     liveData.invalidate([{ type: "roles", id: role.id }]);
     await vi.waitFor(() =>
       expect(client.listStaffPage).toHaveBeenLastCalledWith(
-        expect.objectContaining({ roleIds: [], status: "current" }),
+        expect.objectContaining({ roleIds: ["staff"], status: "current" }),
       ),
     );
-    expect(field(el, "[data-test=role-filter]")!.values).toEqual([]);
+    expect(field(el, "[data-test=role-filter]")!.values).toEqual(["staff"]);
+    expect(root.querySelector(".filter-tag")?.firstElementChild?.textContent).toBe(
+      `${t("staff.filter_role")}: ${roleName("staff")}`,
+    );
   });
 
   it("requests page zero once when Clear all under the Users toolbar is pressed", async () => {
