@@ -129,6 +129,9 @@ Route: Missing: a guided way to identify the serving primary and resolve the com
 
 _2026-11-11, A1499: the alert and the Start the copy again refusal no longer say to contact support; they say that if the other box replaced this one, switch this box off. Still open: the words give no step to a box that should keep selling, and Backups does not offer it Start the copy again; when no other box exists (a late pointer write by this box, or a deleted pointer: `apps/server/src/errors.ts` on `backup.stream_refused`), the words still say another box is writing. The rest of this entry records the earlier tree._
 
+_2026-12-07, A1896. The Start the copy again refusal says that another box may be writing the copy.
+The stopped-copy alert still carries the conditional warning about a replaced box._
+
 ### `backup.stream_settings_unusable`
 
 Screen: Dashboard alerts bell (incident history where applicable). Fix: [backup-stream](#backup-stream).

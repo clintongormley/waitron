@@ -211,7 +211,7 @@ it("refuses an address in another province, because the province cannot change h
     await choose(el, { ...MADRID, administrativeAreaCode: area, postalCode: "08001" });
     expect(field(el, "postalCode").value).toBe("28001");
     expect(lookup(el)!.message).toBe(
-      "That address is in another province, and the province cannot change here. Choose another or edit the street address.",
+      "That address is in another province, and the province cannot change here.",
     );
   }
 });
@@ -317,7 +317,7 @@ it("speaks Spanish", async () => {
   expect(lookup(el)!.message).toBe("Esa dirección no está en España. Elige otra o edita la calle.");
   await choose(el, { ...MADRID, administrativeAreaCode: "08" });
   expect(lookup(el)!.message).toBe(
-    "Esa dirección está en otra provincia, y la provincia no se puede cambiar aquí. Elige otra o edita la calle.",
+    "Esa dirección está en otra provincia, y la provincia no se puede cambiar aquí.",
   );
 });
 

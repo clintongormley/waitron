@@ -143,7 +143,7 @@ export const catalanBackupRecovery = {
   "backup_evidence.failed":
     "Waitron no ha pogut llegir aquestes dades del servidor. «{read_again}» ho torna a provar. No s’ha canviat res.",
   "backup_evidence.not_permitted":
-    "Aquest compte ja no té permís per gestionar el servidor. Per veure les dades, inicia sessió com a administrador. Primer es tancarà la sessió actual.",
+    "Aquest compte ja no té permís per gestionar el servidor i les dades no es poden mostrar. Si inicies sessió com a administrador, primer es tancarà la sessió actual.",
   "backup_evidence.read_again": "Torna a llegir",
   "backup_evidence.stop": "Atura",
 } satisfies Partial<Record<StringKey, string>>;
@@ -238,6 +238,6 @@ export const valencianBackupRecovery = {
   "backup_evidence.failed":
     "Waitron no ha pogut llegir estes dades del servidor. «{read_again}» ho torna a provar. No s’ha canviat res.",
   "backup_evidence.not_permitted":
-    "Este compte ja no té permís per a gestionar el servidor. Per a vore les dades, inicia sessió com a administrador. Primer es tancarà la sessió actual.",
+    "Este compte ja no té permís per a gestionar el servidor i les dades no es poden mostrar. Si inicies sessió com a administrador, primer es tancarà la sessió actual.",
   "backup_evidence.stop": "Para",
 } satisfies Partial<Record<StringKey, string>>;

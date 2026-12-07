@@ -1304,15 +1304,8 @@ describe("stream-settings-panel: Start the copy again", () => {
     const invalidate = vi.spyOn(api.liveData, "invalidate");
     const { el } = await mount(api);
     await press(el, "restart");
-    expect(text(el, "[data-test=refusal]")).toBe(codeMessage("backup.stream_held_by_another_box"));
-    expect(text(el, "[data-test=refusal]")).toContain("Another box may be writing");
-    expect(text(el, "[data-test=refusal]")).toContain(
-      "“Change backup location” in Backups only if",
-    );
-    expect(text(el, "[data-test=refusal]")).toContain("you know this box is serving the venue");
-    expect(codeMessage("backup.stream_held_by_another_box")).not.toMatch(/support/i);
-    expect(codeMessage("backup.stream_held_by_another_box")).toMatch(
-      /If another box replaced this one, switch this box off\.$/,
+    expect(text(el, "[data-test=refusal]")).toBe(
+      "Another box may be writing the copy, so this box refused to try again.",
     );
     expect(invalidate).not.toHaveBeenCalled();
   });

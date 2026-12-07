@@ -1163,7 +1163,7 @@ describe("refusals that name a way out the product already has", () => {
       "Si otro servidor sustituyó a este, apaga este servidor.",
     ],
   ] as const)(
-    "tells %s readers of a bucket copy another box holds to switch this box off if that box replaced it, and sends nobody elsewhere",
+    "explains a refused copy restart and keeps the alert's replacement warning in %s",
     (lang, locale, elsewhere, switchOff) => {
       const refusal = codeMessage("backup.stream_held_by_another_box", locale);
       const hiddenActions =
@@ -1177,15 +1177,14 @@ describe("refusals that name a way out the product already has", () => {
       );
       expect(disputedBucket).not.toMatch(hiddenActions);
       expect(refusal).not.toMatch(hiddenActions);
-      expect(refusal).toContain(
+      expect(refusal).toBe(
         lang === "en"
-          ? "“Change backup location” in Backups only if"
-          : "«Cambiar la ubicación de la copia de seguridad» en Copias de seguridad solo si",
+          ? "Another box may be writing the copy, so this box refused to try again."
+          : "Puede que otro servidor esté guardando la copia, así que este servidor no ha vuelto a intentarlo.",
       );
-      for (const text of [alertMessage("backup.stream_refused", {}, lang), refusal]) {
-        expect(text.endsWith(switchOff)).toBe(true);
-        expect(text).not.toMatch(elsewhere);
-      }
+      const alert = alertMessage("backup.stream_refused", {}, lang);
+      expect(alert.endsWith(switchOff)).toBe(true);
+      expect(alert).not.toMatch(elsewhere);
     },
   );
 

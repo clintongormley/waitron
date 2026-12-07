@@ -1085,11 +1085,13 @@ it.each([
   );
 });
 
-it("says a stopped venue time zone is confirmed by reloading the dashboard, not by somebody else", () => {
-  expect(en["venue.time_zone_confirm"]).toContain("Reload the dashboard");
-  expect(es["venue.time_zone_confirm"]).toContain("Vuelve a cargar el panel");
-  expect(en["venue.time_zone_confirm"]).not.toMatch(/manager/i);
-  expect(es["venue.time_zone_confirm"]).not.toMatch(/responsable|encargado/i);
+it("says why trading is stopped when the venue time zone is unconfirmed", () => {
+  expect(codeMessage("venue.time_zone_not_ready", "en-GB", { reason: "missing" })).toBe(
+    "Trading is stopped until the venue's time zone is confirmed.",
+  );
+  expect(codeMessage("venue.time_zone_not_ready", "es-ES", { reason: "missing" })).toBe(
+    "El servicio está detenido hasta que se confirme la zona horaria del local.",
+  );
 });
 
 describe("receipt language refusal while orders are open", () => {

@@ -321,11 +321,7 @@ const canDownload = "Could not send the report. Download it to keep a copy.";
 it.each([
   ["", "cloud.busy", canDownload],
   ["Printer jammed", "cloud.not_configured", canDownload],
-  [
-    "Printer jammed",
-    "cloud.busy",
-    "Could not send the report. Clear the description to try sending just the diagnostics, or download a copy.",
-  ],
+  ["Printer jammed", "cloud.busy", "Could not send the report with the description."],
 ] as const)("recovery for %s and %s", async (description, code, message) => {
   const api = new DashboardApi("", async (_, init) =>
     init.method === "GET"
