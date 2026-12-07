@@ -50,6 +50,14 @@ under the made-up name "Renamed Customer SL"; the same tax number under its regi
 against its tax number, and these cases do not show whether an R4 or R1 "S" that corrects a name
 to the registered one is accepted. PR 4 and PR 7, which B1, B3 and B4 gate, wait for the watcher.
 
+**Case B6 (AEAT's test service, 2026-12-07 11:26–11:28 UTC, run
+[47809942256](https://github.com/waitron-io/verifactu/actions/runs/47809942256) on verifactu `main`
+`11d552f1a1`, mode `full-invoice-changes`, `cases=b6`, exit 0; verifactu#171).** Its three records were
+each `Correcto` and each lookup answered `ConDatos`: the F1 to customer A of €90.00 (€120.00 at 10 % and
+an opposite-sign group of −€30.00 at 21 %), the R4 "I" to zero naming it (−€120.00 at 10 %, +€30.00
+at 21 %), and the F1 to customer B repeating the original with the day before as `FechaOperacion`. So
+P19 is admitted (Task 20a).
+
 **Part B rerun with a misspelt name (AEAT's test service, 2026-11-30 08:07–08:28 UTC, run
 [46378840924](https://github.com/waitron-io/verifactu/actions/runs/46378840924) on verifactu `main`
 `58a5c9d`, mode `full-invoice-changes`, exit 0; the owner's choice (a) of 29 Nov 23:27, built as
@@ -841,8 +849,8 @@ block); both guides' Give money back section. Tests `apps/server/src/give-back-c
 
 Status: expansion written 2026-12-07 by lane L, read once in fresh context, and cleared by the
 watcher on 2026-12-07 08:27 with four changes, applied below and recorded in lane L's
-`questions.md`. Task 0b's case B6 is verifactu#171: it waits for the owner's landing, then the live
-run `-f mode=full-invoice-changes -f cases=b6`. Tasks 20a and 20b are built once #5426 (PR 5b),
+`questions.md`. Task 0b's case B6 (verifactu#171) ran on 2026-12-07: `Correcto`, run 47809942256
+(this plan's header), so P19 is admitted. Tasks 20a and 20b are built once #5426 (PR 5b),
 PR 6 and PR 7 are on `main`. Plan 3's PR 8 (#4989) and PR 9 (#5027) are on `main` and on
 the branch below. Every `file:line` below is branch `feat/a1643-pr7-give-back-customer` at `03a627fdd8`,
 which holds PRs 5b, 6 and 7, unless it says otherwise. Each was read, not run, unless a run is
@@ -893,7 +901,7 @@ name was never built: the till's words for core's reasons are in
 | P16 | A full invoice that took off a payment on account made as a receipt | Admitted. The move reads the invoice as plan 3's swap reads a receipt (its P8-1): the credit negates every line, the deduction line included, and the new invoice repeats that line as filed, naming the advance. The advance's money stays on the advance and the meal's money on the old invoice. Wherever staff see which document took the advance off, they see the new invoice. **If the adviser disagrees:** refused again, as today. | adviser |
 | P17 | One that took off an advance whose own document names a customer (a full invoice, or a receipt since made one) | Stays refused `advance_taken_off`. The new invoice to customer B would take off an advance invoiced to customer A. Whether B's invoice may take off VAT invoiced to A is a best guess for the adviser, not a known rule. **If the adviser says yes:** one condition goes, and it follows P16. | adviser |
 | P18 | An advance's own full invoice, taken off or not | Stays refused, all as `is_advance`. The table's final invoice takes the advance off, and that invoice is usually the meal's customer's. Once taken off, the final invoice's stored and printed deduction line names the old document (its AEAT record carries only per-rate totals, "AEAT's shapes" below), so moving the advance would leave that paper naming a cancelled invoice. Before it is taken off, moving it would set up P17's case. | adviser |
-| P19 | An invoice whose advance sits at a VAT rate none of its dishes has | Its record holds a group of the opposite sign to its total, as plan 3's P8-1 found for a receipt. The new invoice would file that group again, and the credit would file it with the sign swapped. AEAT's test service has not been shown this shape in an R4 "I" (PR 0's cases). Task 0b runs case B6 before Task 20a is dispatched, so Task 20a builds one answer only: admitted if B6 is `Correcto`; refused for good if not, with a reason of its own (`advance_rate_apart`, "This invoice took off a payment on account at a VAT rate none of its dishes has, so it cannot go to another customer." / «Esta factura descontó un pago a cuenta a un tipo de IVA que no tiene ninguno de sus platos, así que no puede pasar a otro cliente.») and nothing written. | watcher (runs B6) |
+| P19 | An invoice whose advance sits at a VAT rate none of its dishes has | Its record holds a group of the opposite sign to its total, as plan 3's P8-1 found for a receipt. The new invoice would file that group again, and the credit would file it with the sign swapped. Task 0b's case B6 showed AEAT's test service this shape: all three records `Correcto` (run 47809942256, 2026-12-07). **Admitted**, as P16; no refusal of its own is built. | answered by B6 |
 | P20 | Words of the refusals PR 8 keeps | Each says only what failed: the owner's rule wins over P11's next steps ("Reopen the bill and choose the customer there", "You can still correct this customer's details"), which are superseded for every refusal kept. Words below. | owner |
 | P21 | A reprint of a pay-later invoice that a move cancelled | Prints «Pago aplazado.» only, no transfer instruction and no IBAN, so the customer is not asked to pay under the cancelled number as well as under the new one. Plan 3's P9-8b chose the other way for a receipt made a full invoice (its reprint still quotes the receipt); that stays unless the owner aligns the two. **The owner: "Keep it as built (Recommended)"** (picker, 2026-12-07 09:10): the old invoice's reprint prints only «Pago aplazado.» with no transfer details. | owner, decided |
 
@@ -901,7 +909,7 @@ name was never built: the till's words for core's reasons are in
 split (`Desglose`, `packages/fiscal-verifactu/src/backend.ts:338`), not its lines or how it was
 paid. So P14's and P16's common case is B5's shape exactly: an R4 "I" to zero and an F1 to
 customer B with the day of the sale as `FechaOperacion`. B5 was `Correcto` in run 46304877213 and
-again in run 46378840924 (this plan's header). Only P19's shape is new.
+again in run 46378840924 (this plan's header). P19's shape is B6, `Correcto` in run 47809942256.
 
 ### Task 0b: case B6 (verifactu library, run before Task 20a is dispatched)
 
@@ -910,8 +918,9 @@ again in run 46378840924 (this plan's header). Only P19's shape is new.
 to zero (10 %: −€109.09, −€10.91; 21 %: +€24.79, +€5.21); then an F1 to customer B repeating the
 original, with `FechaOperacion` the day before.
 
-- [ ] Run it as part B's cases ran, record the run in this plan's header, and write P19's answer
-  into Task 20a before it is dispatched. Light path, as PR 0.
+- [x] Run it as part B's cases ran, record the run in this plan's header, and write P19's answer
+  into Task 20a before it is dispatched. Light path, as PR 0. Done 2026-12-07: run 47809942256,
+  `Correcto`.
 
 ### Task 19: a pay-later full invoice (P14)
 
@@ -976,8 +985,8 @@ and FF/41. Give money back on either finds no payment to give back, as before. T
 - `packages/core/src/record-customer-reissue.ts`: split the query at `:217-226`. The invoice's own
   deduction lines are admitted when every advance they name is a receipt never made a full invoice
   (no customer, no `sale_reissues` row as original). Otherwise it refuses `advance_taken_off`
-  (P17). An invoice another invoice deducts joins `is_advance` (P18). P19 is built as Task 0b
-  answered. `:238` and the `recordCorrection` call (`:99-112`) pass `keepDeductions`. The doc
+  (P17). An invoice another invoice deducts joins `is_advance` (P18). P19's shape (an advance at a
+  rate none of the dishes has) is admitted like any other P16 invoice, since B6 was `Correcto`. `:238` and the `recordCorrection` call (`:99-112`) pass `keepDeductions`. The doc
   comment (`:160-169`) says so.
 
 **The credit's shape.** On an invoice nothing has corrected, Reopen bill's credit already reverses
@@ -998,8 +1007,9 @@ What is new is that shape on an invoice that already holds corrections.
     give-back's correction never takes from the deduction line, as today; Reopen bill's credit
     leaves the deduction line out, as today.
   - Refusals, each writing nothing: an advance invoiced as a full invoice, `advance_taken_off`
-    (P17); the advance's own full invoice, taken off or not, `is_advance` (P18); P19's shape, if B6
-    was refused. Changed test checks, named in the PR: `:419-468` (the advance's half becomes
+    (P17); the advance's own full invoice, taken off or not, `is_advance` (P18).
+  - P19: a move of an invoice whose advance sits at 21 % and its dishes at 10 % files B6's shape:
+    the credit's 21 % group is +€30.00 and the new invoice's −€30.00. Changed test checks, named in the PR: `:419-468` (the advance's half becomes
     `is_advance`) and `:470-505`.
 - [ ] **Step 2–5:** FAIL, implement, PASS with core's coverage; golden huella, `inmutabilidad`,
   `scripts/corrective-sums.test.ts`; commit.
