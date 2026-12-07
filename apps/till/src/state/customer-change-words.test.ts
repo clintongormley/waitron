@@ -33,7 +33,7 @@ describe("customerChangeRefusal", () => {
     const cases: [Error, string][] = [
       [
         refused("customer_change.reopen_first"),
-        "This bill is not paid yet, so its customer is not changed here.",
+        "This bill is not paid yet, so its customer cannot be changed.",
       ],
       [refused("customer_change.give_back_open"), "A refund on this invoice is still under way."],
       [
@@ -42,15 +42,15 @@ describe("customerChangeRefusal", () => {
       ],
       [
         refused("sale.reissue_not_admitted", { reason: "unpaid" }),
-        "This invoice is not fully paid, so it cannot go to another customer yet.",
+        "This invoice is not fully paid, so it cannot go to another customer.",
       ],
       [
         refused("sale.reissue_not_admitted", { reason: "advance_taken_off" }),
-        "This invoice took an advance off, or was taken off another bill as one, so it cannot go to another customer yet.",
+        "This invoice took an advance off, or was taken off another bill as one, so it cannot go to another customer.",
       ],
       [
         refused("sale.reissue_not_admitted", { reason: "is_advance" }),
-        "This invoice is an advance, so it cannot go to another customer yet.",
+        "This invoice is an advance, so it cannot go to another customer.",
       ],
       [
         refused("sale.reissue_not_admitted", { reason: "correction_open" }),

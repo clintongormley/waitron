@@ -527,8 +527,8 @@ const CODE_MESSAGES: Record<string, { en: string; es: string }> = {
     es: "El desglose del IVA ha cambiado desde que se mostró.",
   },
   "customer_change.reopen_first": {
-    en: "This bill is not paid yet, so its customer is not changed here.",
-    es: "Esta cuenta aún no está pagada, así que aquí no se cambia su cliente.",
+    en: "This bill is not paid yet, so its customer cannot be changed.",
+    es: "Esta cuenta aún no está pagada, así que no se puede cambiar su cliente.",
   },
   "customer_change.give_back_open": {
     en: "A refund on this invoice is still under way.",
