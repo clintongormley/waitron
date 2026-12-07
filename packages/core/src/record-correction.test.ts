@@ -2046,6 +2046,96 @@ describe("recordCorrection — a full invoice's corrective, asked for with fullI
     });
   });
 
+  describe("asked to correct the customer's details too, with counterparty", () => {
+    const CORRECTED: Counterparty = { ...SPANISH, legalName: "Ana García López" };
+    const CORRECTED_ADDRESS = "4 Main Street, 28013 Madrid, Spain";
+    const fix = { counterparty: CORRECTED, recipientAddress: CORRECTED_ADDRESS };
+
+    it("stores the corrected customer and files one restatement carrying them", async () => {
+      const backend = new FakeFiscalBackend(suite.db);
+      const { saleId: originalId } = await sellFull(backend);
+      const filing = vi.spyOn(backend, "recordCorrection");
+
+      const { saleId } = await correct(
+        backend,
+        originalId,
+        full({ ...credit("2.48", "-3.00"), ...fix }),
+      );
+
+      const [row] = await suite.db
+        .select({
+          taxId: sales.counterpartyTaxId,
+          legalName: sales.counterpartyLegalName,
+          address: sales.counterpartyAddress,
+          restatesSaleId: sales.restatesSaleId,
+        })
+        .from(sales)
+        .where(eq(sales.id, saleId));
+      expect(row).toEqual({
+        taxId: "12345678Z",
+        legalName: "Ana García López",
+        address: CORRECTED_ADDRESS,
+        restatesSaleId: originalId,
+      });
+      expect(filing).toHaveBeenCalledOnce();
+      expect(filing.mock.calls[0]![1].counterparty).toEqual(CORRECTED);
+      expect(filing.mock.calls[0]![2]).toMatchObject({
+        restatement: { restated: { total: "11.41" } },
+        customerChange: true,
+      });
+    });
+
+    it("refuses another customer's tax number, taking no number", async () => {
+      const backend = new FakeFiscalBackend(suite.db);
+      const { saleId: originalId } = await sellFull(backend);
+
+      await expectRefused(
+        backend,
+        originalId,
+        full({
+          ...credit("2.48", "-3.00"),
+          counterparty: { ...CORRECTED, taxId: "87654321X" },
+          recipientAddress: CORRECTED_ADDRESS,
+        }),
+        { code: "sale.customer_different" },
+      );
+    });
+
+    it("refuses it on a receipt's corrective", async () => {
+      const backend = new FakeFiscalBackend(suite.db);
+      const { saleId: originalId } = await sell(backend);
+
+      await expectRefused(backend, originalId, fix, { code: "sale.correction_unsupported" });
+    });
+
+    it("refuses it where the corrective would file by differences, writing nothing", async () => {
+      const backend = new FakeFiscalBackend(suite.db);
+      const { saleId: originalId } = await sellFull(backend);
+      await withTransaction(suite.db, (tx) =>
+        seedReceiptCorrectionByDifferences(
+          tx,
+          backend,
+          correctionInput(originalId, full(credit("0.83", "-1.00"))),
+        ),
+      );
+      const filed = (await backend.recordsFor(nodeId)).length;
+      const next = await seriesNext(fullRectSeriesId);
+
+      await withTransaction(suite.db, async (tx) => {
+        await expect(
+          recordCorrection(
+            tx,
+            backend,
+            correctionInput(originalId, full({ ...credit("2.48", "-3.00"), ...fix })),
+          ),
+        ).rejects.toMatchObject({ code: "sale.correction_unsupported" });
+      });
+      expect(await countCorrectives(originalId)).toBe(1);
+      expect(await seriesNext(fullRectSeriesId)).toBe(next);
+      expect((await backend.recordsFor(nodeId)).length).toBe(filed);
+    });
+  });
+
   it.each(["other", "article_80"] as const)(
     "refuses a whole credit for reason %s when the business has no registered address, taking no number",
     async (reason) => {
