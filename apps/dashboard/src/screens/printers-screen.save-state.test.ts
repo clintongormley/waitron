@@ -524,7 +524,11 @@ describe("the Edit printer settings form", () => {
   });
 
   it("hides staged roles when portability is off and saves a drawer change by itself", async () => {
-    const { el, api } = await openDetail();
+    const { el, api } = await openDetail(
+      stubApi({
+        listPrinters: vi.fn().mockResolvedValue([{ ...printer, hasCashDrawer: true }]),
+      }),
+    );
     const roles = () => q<HTMLElementTagNameMap["wt-combobox"]>(el, "[name=printer-pickup-roles]");
     expect(roles()).toBeNull();
     expect(q(el, "[name=printer-portable]")).not.toBeNull();
@@ -533,10 +537,11 @@ describe("the Edit printer settings form", () => {
     await chooseOptions(roles()!, ["payment_slip"]);
     await toggle(el, "printer-portable", false);
     expect(roles()).toBeNull();
+    expect(checkedOf(el, "printer-cash-drawer")).toBe(true);
     expect(await state(el, detailsEditTest("save"))).toEqual(quiet);
-    await toggle(el, "printer-cash-drawer", true);
+    await toggle(el, "printer-cash-drawer", false);
     await press(el, detailsEditTest("save"));
-    expect(api.updatePrinter).toHaveBeenCalledExactlyOnceWith("p1", { hasCashDrawer: true });
+    expect(api.updatePrinter).toHaveBeenCalledExactlyOnceWith("p1", { hasCashDrawer: false });
   });
 
   it("saves resolution and turning portability off without sending a staged role change", async () => {
@@ -675,14 +680,27 @@ describe("the calibration wizard's Save, for a printer already set up", () => {
     noComplaint(el);
   });
 
-  it("a press after one change sends only that setting and closes the wizard", async () => {
-    const { el, api: stub } = await openWizard(api());
+  it("keeps the fixed drawer when portability is undone and clears it only when saved as portable", async () => {
+    const { el, api: stub } = await openWizard(
+      stubApi({
+        listPrinters: vi
+          .fn()
+          .mockResolvedValue([{ ...calibrated, portable: false, hasCashDrawer: true }]),
+      }),
+    );
     await go(el, "calibration-next");
+    await toggle(el, "printer-portable", true);
+    expect(q(el, "[name=printer-cash-drawer]")).toBeNull();
     await toggle(el, "printer-portable", false);
+    expect(await state(el, "save-printer-p1")).toEqual(quiet);
+    await toggle(el, "printer-portable", true);
     expect(await state(el, "save-printer-p1")).toEqual(ready);
     await press(el, "save-printer-p1");
     await vi.waitFor(() => expect(q(el, "[data-test=edit-printer-modal]")).toBeNull());
-    expect(stub.updatePrinter).toHaveBeenCalledExactlyOnceWith("p1", { portable: false });
+    expect(stub.updatePrinter).toHaveBeenCalledExactlyOnceWith("p1", {
+      portable: true,
+      hasCashDrawer: false,
+    });
   });
 
   it("a change made while the save is in flight keeps the wizard open, measured from what was sent", async () => {

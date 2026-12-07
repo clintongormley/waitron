@@ -109,7 +109,7 @@ export function printerSettingSearchDestinations(
       ].map((row) => ({
         id: row.id,
         label: row.name,
-        path: `/printers/view/printers/printer/${encodePathSegment(row.id)}/editor/${field.editor}${"step" in field ? `/step/${field.step}?measure=1` : ""}`,
+        path: `/printers/view/printers/printer/${encodePathSegment(row.id)}/editor/${field.editor}${"step" in field ? "/step/measure" : ""}`,
       }));
     },
   }));

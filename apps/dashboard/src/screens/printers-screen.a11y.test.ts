@@ -804,6 +804,9 @@ describe.each(["light", "dark"] as const)("printers-screen a11y (%s theme)", (th
       await field.updateComplete;
       expect(field.values).toEqual(["receipt", "payment_slip"]);
       expect(field.label).toBe(t("printers.pickup_roles"));
+      expect(field.shadowRoot!.querySelector('[part="value"]')!.textContent!.trim()).toBe(
+        t("printers.pickup_both"),
+      );
       const rect = field.getBoundingClientRect();
       const modal = q(el, '[data-test="edit-printer-modal"]')!
         .shadowRoot!.querySelector("dialog")!

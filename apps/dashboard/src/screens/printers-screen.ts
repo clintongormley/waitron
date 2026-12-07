@@ -680,16 +680,14 @@ export class PrintersScreen extends LitElement {
     } else if (
       editor === "calibrate" &&
       printer &&
-      (step === "1" || step === "2" || step === "3")
+      (step === "1" || step === "2" || step === "3" || step === "measure")
     ) {
       this.#disposeDetailDrafts();
       this.#openPrinter(printer);
-      this.calibrationStep = Number(step);
-      const url = new URL(navigationGuardFor(window)?.href ?? location.href);
-      if (step === "1" && url.searchParams.get("measure") === "1") {
+      if (step === "measure") {
         this.measurementOpen = true;
-        void this.#url.write({}, true, ["measure"]);
-      }
+        this.#calibrationStepAddress();
+      } else this.calibrationStep = Number(step);
     } else this.settingUnavailable = true;
   }
 
@@ -895,8 +893,7 @@ export class PrintersScreen extends LitElement {
     })) === "proceeded";
 
   #calibrationValues(): CalibrationSettings {
-    const { paperWidth, resolution, hasCashDrawer, portable, pickupRoles } = this.editingPrinter!;
-    return { paperWidth, resolution, hasCashDrawer, portable, pickupRoles };
+    return receiptPrinterSettings(this.editingPrinter!);
   }
 
   #disposeCalibrationDraft(): void {
@@ -2371,13 +2368,7 @@ export class PrintersScreen extends LitElement {
     const scope = this.#calibrationScope!;
     const submitted = this.#calibrationValues();
     const active = () => opening === this.#calibrationOpening && this.isConnected;
-    const patch: PrinterPatch = {};
-    if (row.paperWidth !== row.saved.paperWidth) patch.paperWidth = row.paperWidth;
-    if (row.resolution !== row.saved.resolution) patch.resolution = row.resolution;
-    if (row.hasCashDrawer !== row.saved.hasCashDrawer) patch.hasCashDrawer = row.hasCashDrawer;
-    if (row.portable !== row.saved.portable) patch.portable = row.portable;
-    if (!samePickupRoles(row.pickupRoles, row.saved.pickupRoles))
-      patch.pickupRoles = row.pickupRoles;
+    const patch = receiptPrinterSettingsPatch(submitted, row.saved, row.saved);
     this.submitting = true;
     try {
       try {
@@ -3208,7 +3199,7 @@ export class PrintersScreen extends LitElement {
   #detailEditValues(): DetailEditValues {
     const draft = this.detailEdit!;
     const port = draft.port.trim();
-    const settings = draft.settings;
+    const settings = draft.settings && receiptPrinterSettings(draft.settings);
     const openingSettings = this.#detailEditBaseline?.settings;
     return {
       name: draft.name.trim(),

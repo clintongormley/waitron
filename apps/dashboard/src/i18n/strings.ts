@@ -2467,7 +2467,8 @@ export const en = {
   "printers.measure_print_instruction": "Print the width test.",
   "printers.measure_ruler_instruction": "Find the last number you can read in full on the ruler.",
   "printers.measure_qr_instruction": "Measure the QR code’s black square without its white border.",
-  "printers.measure_result": "That is a {width} at {resolution}. The fields above are filled in.",
+  "printers.measure_result": "That is a {measurement}. We have filled these in above.",
+  "printers.measure_size": "{width} roll at {resolution}",
   "printers.sample_sent": "Sample receipt queued for {name}.",
   "printers.sample_question": "Does it look right?",
   "printers.sample_yes": "Yes, the text fits and is easy to read",
@@ -2476,7 +2477,8 @@ export const en = {
   "printers.drawer_question": "Is a cash drawer plugged into it?",
   "printers.drawer_test_hint": "Check the drawer opens.",
   "printers.drawer_checks_intro": "Check these, then choose Test open drawer again.",
-  "printers.drawer_check_cable": "The drawer’s cable goes in the small phone-style socket.",
+  "printers.drawer_check_cable":
+    "The drawer cable goes in the printer’s small phone-style drawer socket. The larger socket is for the network cable.",
   "printers.drawer_check_lock": "The drawer is unlocked. Turn its key to the open position.",
   "printers.drawer_check_save": "You can still save. If it has no drawer, set this to No.",
   "printers.calibrate": "Calibrate printer",
@@ -4775,6 +4777,7 @@ export const en = {
   "printers.portable": "Portable printer",
   "printers.pickup_roles": "When someone picks it up, use it for",
   "printers.pickup_none": "None",
+  "printers.pickup_both": "Receipts and payment slips",
   "printers.holder": "Carried by",
   "payments.reader_holder": "Carried by",
   "nav.appearance": "Appearance",
@@ -7832,8 +7835,8 @@ export const es: Record<StringKey, string> = {
   "printers.measure_print_instruction": "Imprime la prueba de ancho.",
   "printers.measure_ruler_instruction": "Busca el último número que se ve completo en la regla.",
   "printers.measure_qr_instruction": "Mide el cuadrado negro del código QR sin su borde blanco.",
-  "printers.measure_result":
-    "Es un {width} a {resolution}. Los campos de arriba ya están rellenados.",
+  "printers.measure_result": "Es un {measurement}. Los campos de arriba ya están rellenados.",
+  "printers.measure_size": "rollo de {width} a {resolution}",
   "printers.sample_sent": "Recibo de muestra en cola para {name}.",
   "printers.sample_question": "¿Se ve bien?",
   "printers.sample_yes": "Sí, el texto cabe y se lee bien",
@@ -7843,7 +7846,8 @@ export const es: Record<StringKey, string> = {
   "printers.drawer_test_hint": "Comprueba que se abre el cajón.",
   "printers.drawer_checks_intro":
     "Revisa estos puntos y vuelve a elegir Probar apertura del cajón.",
-  "printers.drawer_check_cable": "El cable del cajón va en el conector pequeño de tipo telefónico.",
+  "printers.drawer_check_cable":
+    "El cable del cajón va en el conector pequeño de tipo telefónico. El conector grande es para el cable de red.",
   "printers.drawer_check_lock":
     "El cajón está desbloqueado. Gira la llave a la posición de apertura.",
   "printers.drawer_check_save": "Puedes guardar los cambios. Si no tiene cajón, marca No.",
@@ -10210,6 +10214,7 @@ export const es: Record<StringKey, string> = {
   "printers.portable": "Impresora portátil",
   "printers.pickup_roles": "Cuando alguien la recoja, úsala para",
   "printers.pickup_none": "Ninguno",
+  "printers.pickup_both": "Tickets y justificantes de pago",
   "printers.holder": "La lleva",
   "payments.reader_holder": "Lo lleva",
   "nav.appearance": "Apariencia",

@@ -759,7 +759,9 @@ export class WtDialog extends LitElement {
     }
     ${
       this.description
-        ? html`<p class="description" id=${this.descriptionId}>${this.description}</p>`
+        ? html`<p class="description" part="description" id=${this.descriptionId}>
+            ${this.description}
+          </p>`
         : nothing
     }`;
   }

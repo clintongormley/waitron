@@ -4,7 +4,6 @@ import { SETTING_WIDTHS, textGrid } from "@waitron/printing/src/layout.js";
 import { fill, t } from "../i18n/t.js";
 import type { StringKey } from "../i18n/strings.js";
 import {
-  portablePrinterPatch,
   printerPaperFields,
   printerPickupRolesField,
   type ReceiptPrinterSettings,
@@ -19,6 +18,10 @@ export const calibrationSteps = [
 export const printerCalibrationStyles = css`
   .printer-calibration-modal::part(dialog) {
     height: fit-content;
+  }
+  .printer-calibration-modal::part(description) {
+    color: var(--wt-color-text-muted);
+    margin-block-end: var(--wt-space-5);
   }
   .calibration {
     display: grid;
@@ -38,6 +41,30 @@ export const printerCalibrationStyles = css`
   .calibration-answer {
     border: 1px solid var(--wt-color-border);
     border-radius: var(--wt-radius-md);
+  }
+  .calibration-measurement::part(section) {
+    padding: 0;
+  }
+  .calibration-measurement::part(header) {
+    grid-template-columns: auto minmax(0, 1fr);
+    min-height: calc(var(--wt-tap-min) + var(--wt-space-1));
+  }
+  .calibration-measurement::part(heading) {
+    grid-column: 2;
+    grid-row: 1;
+  }
+  .calibration-measurement::part(chevron) {
+    grid-column: 1;
+    transform: rotate(-90deg);
+  }
+  .calibration-measurement[open]::part(header) {
+    border-block-end: 1px solid var(--wt-color-border);
+  }
+  .calibration-measurement[open]::part(chevron) {
+    transform: none;
+  }
+  .calibration-measurement::part(body) {
+    padding-block: var(--wt-space-3);
   }
   .calibration-measurement ol,
   .calibration-checks ol {
@@ -71,8 +98,23 @@ export const printerCalibrationStyles = css`
     justify-content: space-between;
     gap: var(--wt-space-3);
   }
+  .calibration fieldset {
+    display: grid;
+    gap: var(--wt-space-2);
+    border: 0;
+    padding: 0;
+  }
+  .calibration legend {
+    font-weight: var(--wt-font-weight-bold);
+    margin-block-end: var(--wt-space-2);
+  }
   .calibration-answer {
     padding-inline: var(--wt-space-3);
+  }
+  .calibration-answer input {
+    inline-size: calc(var(--wt-space-4) + var(--wt-space-1));
+    block-size: calc(var(--wt-space-4) + var(--wt-space-1));
+    flex: none;
   }
   .calibration-answer:has(input:checked) {
     border-color: var(--wt-color-primary);
@@ -85,12 +127,15 @@ export const printerCalibrationStyles = css`
   .calibration-panel {
     padding: var(--wt-space-4);
     border-radius: var(--wt-radius-md);
-    background: var(--wt-color-surface-lifted-subtle);
+    background: var(--wt-color-bg);
   }
   .calibration wt-segmented-control {
     width: max-content;
     min-width: min(calc(var(--wt-space-6) * 7.5), 100%);
     max-width: 100%;
+  }
+  .calibration wt-segmented-control:not([name="printer-drawer-result"]) {
+    width: min(calc(var(--wt-space-6) * 7.5), 100%);
   }
   .calibration wt-segmented-control::part(label) {
     color: var(--wt-color-text);
@@ -98,9 +143,10 @@ export const printerCalibrationStyles = css`
   }
   .calibration wt-segmented-control::part(button) {
     min-block-size: max(44px, var(--wt-tap-min));
+    font-size: var(--wt-font-size-md);
   }
   .calibration-checks {
-    border-block-start: 1px solid var(--wt-color-border);
+    border-block-start: 1px solid var(--wt-color-track);
     padding-block-start: var(--wt-space-3);
   }
 `;
@@ -131,6 +177,7 @@ function paperStep(options: {
     print,
   } = options;
   const settingDots = textGrid(settings.paperWidth, settings.resolution).widthDots;
+  const [before, after] = t("printers.measure_result").split("{measurement}");
   return html`
     ${printerPaperFields(settings, false, change, true)}
     <p class="hint">${t("printers.resolution_hint")}</p>
@@ -197,18 +244,18 @@ function paperStep(options: {
                 role="status"
                 data-test="calibration-results"
               >
-                ${fill("printers.measure_result", {
+                ${before}<strong>${fill("printers.measure_size", {
                   width: t(
                     settings.paperWidth === "58mm"
-                      ? "printers.paper_roll_58"
-                      : "printers.paper_roll_80",
+                      ? "printers.paper_width_58"
+                      : "printers.paper_width_80",
                   ),
                   resolution: t(
                     settings.resolution === "180dpi"
                       ? "printers.resolution_180"
                       : "printers.resolution_203",
                   ),
-                })}
+                })}</strong>${after}
               </p>`
             : html`<p role="status" data-test="ruler-disagrees">
                 ${fill("printers.ruler_disagrees", { ruler, setting: String(settingDots) })}
@@ -299,7 +346,7 @@ function useStep(options: {
       "printers.portable_question",
       settings.portable ? "yes" : "no",
       yesNo,
-      (value) => change(portablePrinterPatch(value === "yes")),
+      (value) => change({ portable: value === "yes" }),
     )}
     ${
       settings.portable
@@ -340,7 +387,7 @@ function useStep(options: {
             ${
               outcome === "closed"
                 ? html`<div class="calibration-checks">
-                    <p>${t("printers.drawer_checks_intro")}</p>
+                    <p><strong>${t("printers.drawer_checks_intro")}</strong></p>
                     <ol>
                       <li>${t("printers.drawer_check_cable")}</li>
                       <li>${t("printers.drawer_check_lock")}</li>

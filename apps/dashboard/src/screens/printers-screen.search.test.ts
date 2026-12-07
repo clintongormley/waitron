@@ -75,7 +75,7 @@ it.each(["en-GB", "es-ES"])(
       };
       collect("edit");
       if (transport !== "a4") {
-        await navigationGuardFor(window)!.write(path(id, "calibrate", "1") + "?measure=1&keep=yes");
+        await navigationGuardFor(window)!.write(path(id, "calibrate", "measure") + "?keep=yes");
         await expect
           .poll(
             () =>
@@ -84,6 +84,7 @@ it.each(["en-GB", "es-ES"])(
               )?.open,
           )
           .toBe(true);
+        expect(location.pathname).toBe(path(id, "calibrate", "1"));
         expect(location.search).toBe("?keep=yes");
         collect("calibrate");
       }

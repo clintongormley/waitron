@@ -486,6 +486,8 @@ export class WtCombobox extends LitElement {
   /** Reserve each option's closed text so the field's width stays independent of the choice. */
   @property({ type: Boolean, reflect: true, attribute: "stable-width" }) stableWidth = false;
   @property({ attribute: false }) values: string[] = [];
+  /** The closed field’s wording for the current set of choices. */
+  @property({ attribute: "selected-values-label" }) selectedValuesLabel = "";
   @property() placeholder = "";
   @property({ attribute: "inherited-suffix" }) inheritedSuffix = "";
   @property({ type: Boolean, attribute: "in-table" }) inTable = false;
@@ -1374,13 +1376,14 @@ export class WtCombobox extends LitElement {
     const hasError = this.error !== "";
     const hasHint = this.hint !== "";
     const chosen = this.chosenOption;
+    const summary = this.multiple ? this.selectedValuesLabel : "";
     const names =
-      this.multiple && !chosen
+      this.multiple && !chosen && !summary
         ? this.orderedOptions
             .filter((option) => option.value !== "" && this.isSelected(option))
             .map(closedText)
         : [];
-    const selectedText = chosen ? closedText(chosen) : (names[0] ?? "");
+    const selectedText = chosen ? closedText(chosen) : summary || (names[0] ?? "");
     const describeInheritance = this.isInheritedOption(chosen) && this.inheritedSuffix !== "";
     const trigger: TriggerParts = {
       id: this.name || this.generatedTriggerId,

@@ -96,7 +96,9 @@ nuevo** si aparece en sus detalles.
 
 Si **Eliminar** avisa de que el cajón tiene saldo o un recuento pendiente, sigue las instrucciones
 de **Cerrar primero**. Elige **Cerrar cajón** en la caja indicada y deja el cajón vacío. Si no
-aparece una caja, asigna el cajón en **Dispositivos**. Si el ajuste del cajón está desactivado, abre **Editar** y activa **¿Tiene un cajón portamonedas conectado?**. **Eliminar de todos modos** conserva el saldo y el recuento pendiente
+aparece una caja, asigna el cajón en **Dispositivos**. Si el ajuste del cajón está desactivado, abre **Editar**. Desactiva **¿Es portátil?** para que
+aparezca **¿Tiene un cajón portamonedas conectado?** y actívalo. **Eliminar de todos modos**
+conserva el saldo y el recuento pendiente
 si añades una impresora en la misma dirección y Waitron recupera su registro.
 
 Si **Impresora portátil** está activada, elige **Etiqueta QR…** en el menú de su fila y pega la

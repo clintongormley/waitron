@@ -733,7 +733,9 @@ describe("guided printer calibration", () => {
       paperWidth: "58mm",
       resolution: "203dpi",
     });
-    q(el, "[data-test=calibration-sample-no]")!.click();
+    const answer = q(el, "[data-test=calibration-sample-no]")!;
+    expect(getComputedStyle(answer.closest("fieldset")!).borderTopWidth).toBe("0px");
+    answer.click();
     await flush(el);
     expect(measurement()?.open).toBe(true);
     expect((q(el, "[name=printer-paper-width]") as Dropdown).value).toBe("58mm");
@@ -839,7 +841,9 @@ describe("guided printer calibration", () => {
     expect(resolution.value).toBe("180dpi");
     expect(calibrationValue(el, "paper-width")).toBe("80mm");
     expect(calibrationValue(el, "resolution")).toBe("180dpi");
-    expect(text(el, "[data-test=calibration-results]")).toContain(t("printers.paper_roll_80"));
+    expect(text(el, "[data-test=calibration-results] strong")).toContain(
+      t("printers.paper_width_80"),
+    );
   });
 
   it.each([

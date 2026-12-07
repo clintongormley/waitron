@@ -278,7 +278,8 @@ export const catalanPrinters = {
   "printers.measure_print_instruction": "Imprimeix la prova d’amplada.",
   "printers.measure_ruler_instruction": "Busca l’últim número que es veu sencer al regle.",
   "printers.measure_qr_instruction": "Mesura el quadrat negre del codi QR sense la vora blanca.",
-  "printers.measure_result": "És un {width} a {resolution}. Els camps de dalt ja estan emplenats.",
+  "printers.measure_result": "És un {measurement}. Els camps de dalt ja estan emplenats.",
+  "printers.measure_size": "rotlle de {width} a {resolution}",
   "printers.sample_sent": "Tiquet de mostra a la cua de {name}.",
   "printers.sample_question": "Es veu bé?",
   "printers.sample_yes": "Sí, el text hi cap i es llegeix bé",
@@ -287,7 +288,8 @@ export const catalanPrinters = {
   "printers.drawer_question": "Té un calaix de caixa connectat?",
   "printers.drawer_test_hint": "Comprova que el calaix s’obre.",
   "printers.drawer_checks_intro": "Revisa aquests punts i torna a triar Prova d’obrir el calaix.",
-  "printers.drawer_check_cable": "El cable del calaix va al connector petit de tipus telefònic.",
+  "printers.drawer_check_cable":
+    "El cable del calaix va al connector petit de tipus telefònic. El connector gros és per al cable de xarxa.",
   "printers.drawer_check_lock":
     "El calaix està desbloquejat. Gira la clau a la posició d’obertura.",
   "printers.drawer_check_save": "Pots desar els canvis. Si no té calaix, marca No.",
@@ -433,6 +435,7 @@ export const catalanPrinters = {
   "printers.no_jobs": "Encara no hi ha cap treball d’impressió.",
   "printers.job_attempts": "Intents fallits",
   "printers.portable": "Impressora portàtil",
+  "printers.pickup_both": "Tiquets i justificants de pagament",
   "printers.pickup_roles": "Quan algú la reculli, fes-la servir per a",
   "printers.pickup_none": "Cap",
   "printers.holder": "La porta",
@@ -574,7 +577,8 @@ export const valencianPrinters = {
   "printers.measure_print_instruction": "Imprimix la prova d’amplària.",
   "printers.measure_ruler_instruction": "Busca l’últim número que es veu sencer en el regle.",
   "printers.measure_qr_instruction": "Mesura el quadrat negre del codi QR sense la vora blanca.",
-  "printers.measure_result": "És un {width} a {resolution}. Els camps de dalt ja estan emplenats.",
+  "printers.measure_result": "És un {measurement}. Els camps de dalt ja estan emplenats.",
+  "printers.measure_size": "rotlle de {width} a {resolution}",
   "printers.sample_sent": "Tiquet de mostra en la cua de {name}.",
   "printers.sample_question": "Es veu bé?",
   "printers.sample_yes": "Sí, el text hi cap i es llig bé",
@@ -583,7 +587,8 @@ export const valencianPrinters = {
   "printers.drawer_question": "Té un calaix de caixa connectat?",
   "printers.drawer_test_hint": "Comprova que el calaix s’obri.",
   "printers.drawer_checks_intro": "Revisa estos punts i torna a triar Prova d’obrir el calaix.",
-  "printers.drawer_check_cable": "El cable del calaix va al connector menut de tipus telefònic.",
+  "printers.drawer_check_cable":
+    "El cable del calaix va al connector menut de tipus telefònic. El connector gran és per al cable de xarxa.",
   "printers.drawer_check_lock":
     "El calaix està desbloquejat. Gira la clau a la posició d’obertura.",
   "printers.drawer_check_save": "Pots desar els canvis. Si no té calaix, marca No.",
@@ -635,6 +640,7 @@ export const valencianPrinters = {
   "printers.search": "Busca impressores",
   "printers.jobs_search": "Busca en la cua d’impressió",
   "printers.filter_paper_all": "Qualsevol grandària de paper",
+  "printers.pickup_both": "Tiquets i justificants de pagament",
   "printers.pickup_roles": "Quan algú la reculla, usa-la per a",
   "demo_printer.explanation":
     "Ací es mostren els tiquets impresos, les comandes d’estació i les obertures del calaix de caixa.",

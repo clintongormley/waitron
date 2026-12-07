@@ -8,9 +8,15 @@ export type ReceiptPrinterSettings = Pick<
   "paperWidth" | "resolution" | "hasCashDrawer" | "portable" | "pickupRoles"
 >;
 
-export function receiptPrinterSettings(printer: Printer): ReceiptPrinterSettings {
+export function receiptPrinterSettings(printer: ReceiptPrinterSettings): ReceiptPrinterSettings {
   const { paperWidth, resolution, hasCashDrawer, portable, pickupRoles } = printer;
-  return { paperWidth, resolution, hasCashDrawer, portable, pickupRoles: [...pickupRoles] };
+  return {
+    paperWidth,
+    resolution,
+    hasCashDrawer: !portable && hasCashDrawer,
+    portable,
+    pickupRoles: [...pickupRoles],
+  };
 }
 
 export function samePickupRoles(a: Printer["pickupRoles"], b: Printer["pickupRoles"]): boolean {
@@ -83,6 +89,9 @@ export function printerPickupRolesField(
     show-empty-option
     ?disabled=${disabled}
     .values=${values}
+    .selectedValuesLabel=${
+      values.includes("receipt") && values.includes("payment_slip") ? t("printers.pickup_both") : ""
+    }
     .options=${[
       { value: "", label: t("printers.pickup_none") },
       { value: "receipt", label: t("devices.receipt_printer_now") },
@@ -93,10 +102,6 @@ export function printerPickupRolesField(
       if ((event.currentTarget as HTMLElement).isConnected) change(event.detail.values);
     }}
   ></wt-combobox>`;
-}
-
-export function portablePrinterPatch(portable: boolean): Partial<ReceiptPrinterSettings> {
-  return portable ? { portable, hasCashDrawer: false } : { portable };
 }
 
 export function printerPaperFields(
@@ -179,7 +184,7 @@ export function printerEditForm(options: {
       ?disabled=${saving}
       .checked=${settings.portable}
       @wt-change=${(event: CustomEvent<{ checked: boolean }>) =>
-        update(event, portablePrinterPatch(event.detail.checked))}
+        update(event, { portable: event.detail.checked })}
     ></wt-switch>
     ${
       settings.portable
