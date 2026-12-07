@@ -451,6 +451,18 @@ it("tables replaced mid-drag restart the drag's crop from the new tables", async
   expect(widthOf(el, "t1")).toBeCloseTo(82.29, 1);
 });
 
+it("a re-read moving the held table inside the tables' crop refits the drag's grown crop", async () => {
+  // The till re-reads its floor while a table is held (till-floor-screen.ts).
+  const wall = { y: 0, width: 4, height: 20 };
+  const tables = [t("a", "A", { ...wall, x: 0 }), t("b", "B", { ...wall, x: 30 })];
+  const el = await growingMap([...tables, t("t3", "T3", { x: 14, y: 5 })]);
+  await holdAndMove(el, "t3", 0, 14);
+  expect(drawnInside(el, "t3")).toBe(true);
+  el.tables = [...tables, t("t3", "T3", { x: 14, y: 9 })];
+  await settled(el);
+  expect(drawnInside(el, "t3")).toBe(true);
+});
+
 it("a map removed while an L-shaped drag's refit waits does not update when the frame comes", async () => {
   const el = await growingMap([t1]);
   const end = await dragAnL(el);
