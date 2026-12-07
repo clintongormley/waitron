@@ -2237,6 +2237,20 @@ test("leaves a page-body Escape to a plain native modal dialog opened over a gua
   expect(decide).not.toHaveBeenCalled();
 });
 
+test("leaves a page-body Escape to a native modal dialog in another component's shadow root opened over a guarded one", async () => {
+  const { decide } = await openThenDisableFocusedField("wt-modal", true);
+  const strip = document.createElement("div");
+  host.append(strip);
+  const above = document.createElement("dialog");
+  above.textContent = "Main box silent";
+  strip.attachShadow({ mode: "open" }).append(above);
+  above.showModal();
+  await focusPageBody();
+  await userEvent.keyboard("{Escape}");
+  await vi.waitFor(() => expect(above.open).toBe(false));
+  expect(decide).not.toHaveBeenCalled();
+});
+
 test("still asks a guarded dialog on a page-body Escape when it sits inside a native modal dialog", async () => {
   const outer = (await mount(
     '<dialog><wt-modal heading="Edit"><input name="note" /></wt-modal></dialog>',
