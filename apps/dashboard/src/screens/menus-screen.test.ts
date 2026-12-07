@@ -6332,7 +6332,9 @@ describe("the Structure tree", () => {
       );
       const link = inStructure<HTMLAnchorElement>(el, '[data-test="edit-product-m-burger"]')!;
       expect(link.textContent!.trim()).toBe(t("product.edit"));
-      expect(link.getAttribute("href")).toBe("/products/product/p-burger");
+      expect(link.getAttribute("href")).toBe(
+        "/menus/menu/menu-lunch/view/structure/edit-product/p-burger",
+      );
       await vi.waitFor(() => {
         const at = link.getBoundingClientRect();
         expect(at.width).toBeGreaterThan(0);

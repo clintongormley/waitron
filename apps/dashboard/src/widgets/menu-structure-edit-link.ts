@@ -62,7 +62,7 @@ export function structureProductEditLink(options: {
     href: options.href ?? `/products/product/${encodeURIComponent(options.id)}`,
     ownClick: options.inPlace,
     disabled: options.inPlace && options.busy,
-    draggable: options.href ? false : undefined,
+    draggable: false,
     content: options.label,
     open: options.open,
   });

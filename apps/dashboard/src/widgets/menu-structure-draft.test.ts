@@ -82,6 +82,16 @@ it("preserves an explicit price with only an included placement, even while sold
   expect(draft.input().sections).toEqual([]);
 });
 
+it("keeps an included product eligible for Edit before its own photo placement is saved", () => {
+  const draft = new MenuStructureDraft();
+  draft.accept(tree(included), []);
+  draft.append("root", [product("own")]);
+  expect(draft.savedProductIds()).toEqual(new Set(["coffee"]));
+  expect(draft.savedProductIds(true)).toEqual(new Set());
+  draft.accept(tree(included, product("own")), []);
+  expect(draft.savedProductIds(true)).toEqual(new Set(["coffee"]));
+});
+
 it("leaves the arrangement alone if a selected member disappeared before a move", () => {
   const draft = new MenuStructureDraft();
   draft.accept(tree(product("first"), included), []);

@@ -135,12 +135,12 @@ it("links a product staged for the first time to its Products editor", async () 
     }),
   );
   await userEvent.click(page.getByRole("button", { name: "Actions: Salad" }));
-  await expect
-    .element(page.getByRole("link", { name: "Edit product" }))
-    .toHaveAttribute("href", "/products/product/p-salad");
-  await expect
-    .element(page.getByRole("link", { name: "Edit Salad" }))
-    .toHaveAttribute("href", "/products/product/p-salad?field=image");
+  const edit = page.getByRole("link", { name: "Edit product" });
+  const photo = page.getByRole("link", { name: "Edit Salad" });
+  await expect.element(edit).toHaveAttribute("href", "/products/product/p-salad");
+  await expect.element(photo).toHaveAttribute("href", "/products/product/p-salad?field=image");
+  expect(edit.element().getAttribute("draggable")).toBe("false");
+  expect(photo.element().getAttribute("draggable")).toBe("false");
 });
 
 it("says when the product still exists but was taken off this menu", async () => {

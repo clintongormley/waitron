@@ -21,6 +21,7 @@ export function structureEditorInputsChanged(changed: PropertyValues): boolean {
   return [
     "structure",
     "view",
+    "products",
     "canEditProducts",
     "menuSettings",
     "contentLanguages",

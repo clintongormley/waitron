@@ -1370,6 +1370,7 @@ export class MenuStructureTable extends LitElement {
         editable: !row.readOnly && product !== undefined,
         busy: this.busy,
         href: this.productEditHref?.(productId, "image") ?? undefined,
+        draggable: false,
         open: this.editProductsInPlace
           ? () => this.#send("wt-edit-product", { productId, path: row.path, field: "image" })
           : undefined,

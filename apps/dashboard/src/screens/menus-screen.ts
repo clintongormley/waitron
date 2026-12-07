@@ -943,7 +943,6 @@ export class MenusScreen extends LitElement {
   // ── Loading and the address ─────────────────────────────────────────────────────────────────
 
   async #load(): Promise<void> {
-    this.loading = true;
     this.loadError = false;
     this.#followStatus();
     try {
@@ -967,6 +966,7 @@ export class MenusScreen extends LitElement {
       this.loading = false;
     }
     this.#checkAddress();
+    this.#restoreStructureEditor();
   }
 
   #watchMenus(): Promise<void> {
@@ -1201,6 +1201,7 @@ export class MenusScreen extends LitElement {
     this.#productEditor.restore(
       this.loading ||
         this.loadError ||
+        this.#queries.failing("listLibraryProducts") ||
         this.structureError ||
         this.menuSettings === null ||
         this.contentLanguages === null

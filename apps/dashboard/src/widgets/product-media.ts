@@ -56,6 +56,7 @@ export function productMedia(options: {
   /** Opens the product's Edit in place; without it the click follows the link. */
   open?: () => void;
   href?: string;
+  draggable?: false;
   /** Where `color` comes from when it is not the product's own: a category's name or All products. */
   inheritedFrom?: string;
 }) {
@@ -77,7 +78,7 @@ export function productMedia(options: {
     data-test=${`color-${key}`}
     ?data-own-click=${open !== undefined}
     href=${options.href ?? `/products/product/${encodeURIComponent(productId)}?field=image`}
-    draggable=${options.href === undefined ? nothing : "false"}
+    draggable=${options.draggable ?? nothing}
     aria-label=${
       inheritedFrom === undefined
         ? fill("product.edit_named", { name })
