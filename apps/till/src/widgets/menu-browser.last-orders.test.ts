@@ -756,6 +756,38 @@ describe("search after a period ends", () => {
     ).toEqual(["Afternoon (this menu)"]);
   });
 
+  it("lists a section the shown menu and the period share once, under the shown menu", async () => {
+    const both = {
+      ...afternoon,
+      structure: { members: [member("toast"), section("Mixed", ["flan"])] },
+    };
+    const own = [product("toast", "menu-afternoon"), product("flan", "menu-afternoon")];
+    const { el } = await mountWidget<TillMenuBrowser>("till-menu-browser", {
+      menu: both,
+      menus: [both, lunch],
+      products: own,
+      unfilteredProducts: own,
+      servedProducts: [product("flan", "menu-lunch")],
+      store: new WorkingOrderStore(),
+      lastOrders: lastOrders({ hake: [-20, "kitchen"], flan: [40, "bar"] }),
+    });
+    const input = el.shadowRoot!.querySelector("wt-input")!.shadowRoot!.querySelector("input")!;
+    input.value = "mix";
+    input.dispatchEvent(new Event("input", { bubbles: true, composed: true }));
+    await el.updateComplete;
+
+    expect(
+      [...el.shadowRoot!.querySelectorAll('[data-region="results"] section > h3')].map(
+        (heading) => [
+          heading.textContent!.trim(),
+          [...heading.parentElement!.querySelectorAll("wt-button.tile .name")].map((name) =>
+            name.textContent!.trim(),
+          ),
+        ],
+      ),
+    ).toEqual([["Afternoon (this menu)", ["Mixed"]]]);
+  });
+
   it("opens a stopped dish's product window on a long press", async () => {
     const { el, named } = await searched("hake");
     named("Hake").dispatchEvent(

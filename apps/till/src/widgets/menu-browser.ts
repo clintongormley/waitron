@@ -826,12 +826,11 @@ export class TillMenuBrowser extends LitElement {
       ...found.map((result) => this.#resultTile(result, menu.id)),
       ...(siblings === undefined ? [] : groupTiles(siblings, ownKeys)),
     ];
-    const ownProducts = [...ownKeys].filter((key) => key.startsWith("product:"));
     const others = groups
       .filter((group) => group !== siblings)
       .map((group) => ({
         ...group,
-        tiles: groupTiles(group, new Set(group.period === undefined ? [] : ownProducts)),
+        tiles: groupTiles(group, new Set(group.period === undefined ? [] : ownKeys)),
       }))
       .filter((group) => group.tiles.length > 0);
     let body: TemplateResult;
