@@ -126,6 +126,30 @@ it("uses the short name only when the full name cannot fit, and keeps the name s
   expect(button(map, "large").querySelector('[part="name"]')?.textContent).toBe("Riverside 14");
 });
 
+it("a merge too narrow for its full name uses its members' short names, a member without one keeping its label", async () => {
+  // The till sends every table's short name (floor-map.ts); one equal to the label is no short name.
+  await page.viewport(390, 700);
+  const { map } = await compactMap(340, 320, [
+    { ...table("bar", 3, 4), label: "Bar", shortName: "Bar", joinId: "j" },
+    { ...table("r12", 5, 4), label: "Riverside 12", shortName: "R12", joinId: "j" },
+    { ...table("large", 9, 8, 8), label: "Riverside 14", shortName: "R14" },
+  ]);
+  expect(button(map, "bar").querySelector('[part="name"]')?.textContent).toBe("Bar+R12");
+});
+
+it("a named merge whose members have no short names keeps its name, however narrow", async () => {
+  // The till names a join for today (joinName, floor-map.ts) and sends short names equal to labels.
+  await page.viewport(390, 700);
+  const { map } = await compactMap(340, 320, [
+    { ...table("B4", 3, 4), shortName: "B4", joinId: "j", groupName: "Taylor birthday party" },
+    { ...table("B5", 5, 4), shortName: "B5", joinId: "j", groupName: "Taylor birthday party" },
+    { ...table("large", 9, 8, 8), label: "Riverside 14", shortName: "R14" },
+  ]);
+  const name = button(map, "B4").querySelector<HTMLElement>('[part="name"]')!;
+  expect(name.textContent).toBe("Taylor birthday party");
+  expect(name.scrollWidth).toBeGreaterThan(name.clientWidth);
+});
+
 it("keeps today's name if the saved fallback is wider", async () => {
   await page.viewport(390, 700);
   const { map } = await compactMap(260, 340, [
