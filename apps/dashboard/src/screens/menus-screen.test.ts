@@ -3743,11 +3743,12 @@ it("closes a row's Remove section confirmation when another menu is opened", asy
   expect(writeCalls(client)).toEqual([]);
 });
 
-it("opens a saved section from its copied editor address after a move", async () => {
+it.each(["", "/edit-placement/included-wine"])("opens a moved section (%s)", async (placement) => {
   const beer = drinksNode("m-drinks").children![1]!;
-  const client = api({}, [{ ...lunchNodes()[2]!, children: [beer] }]);
+  const client = api({}, [{ ...lunchNodes()[2]!, children: [beer] }, includedWineNode]);
   const address = `${LUNCH_PATH}/edit-section/s-beer`;
-  const el = await mount(client, address);
+  const el = await mount(client, address + placement);
+  await expect.poll(() => location.pathname).toBe(address);
   const form = q<HTMLElementTagNameMap["dashboard-section-details-form"]>(
     el,
     '[data-test="section-form"]',
@@ -6444,6 +6445,13 @@ describe("an include's Edit dialog", () => {
     expect(inStructure(el, '[data-test="edit-included-wine"]')!.getAttribute("href")).toBe(
       `${LUNCH_PATH}/section/m-own-0/edit-placement/included-wine`,
     );
+    await rowAction(el, "m-own-0/nested-wine", "edit");
+    const input = includeField(el, "names-en").shadowRoot!.querySelector("input")!;
+    await userEvent.fill(input, "Wines by the glass");
+    await userEvent.click(includeSave(el));
+    await expect
+      .poll(() => structure(el).nodes[1]?.children?.[0]?.folder?.overrides.names?.en)
+      .toBe("Wines by the glass");
   });
 
   it("returns focus to the clicked placement row when its parent section appears twice", async () => {

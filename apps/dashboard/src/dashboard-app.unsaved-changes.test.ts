@@ -1605,7 +1605,7 @@ it("asks about an edited placement on Back while keeping the staged Structure ch
             color: null,
             includedMenuId: "drinks",
             ownerMenuId: "drinks",
-            folder: { showAsFolder: true, overrides: {} },
+            folder: { showAsFolder: true, overrides: { names: { en: "Drinks list" } } },
             children: [],
           },
         ],
@@ -1619,9 +1619,7 @@ it("asks about an edited placement on Back while keeping the staged Structure ch
   await userEvent.click(page.getByRole("button", { name: "Remove", exact: true }));
   const open = async () => {
     await userEvent.click(page.getByRole("button", { name: "Actions: Menu: Drinks" }));
-    const edit = page.getByRole("link", { name: "Edit…", exact: true });
-    expect(edit.query()).not.toBeNull();
-    await userEvent.click(edit);
+    await userEvent.click(page.getByRole("link", { name: "Edit…", exact: true }));
     await expect.poll(() => location.pathname).toBe(editor);
   };
   await open();
@@ -1663,6 +1661,7 @@ it("asks about an edited placement on Back while keeping the staged Structure ch
   expect(field.value).toBe("Wine by the glass");
   await choose(m, "discard");
   await expect.poll(() => location.pathname).toBe(editor);
+  await expect.poll(() => field.value).toBe("Drinks list");
   history.back();
   await expect.poll(() => location.pathname).toBe(address);
 
