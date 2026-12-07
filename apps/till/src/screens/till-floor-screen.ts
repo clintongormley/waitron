@@ -1,12 +1,14 @@
 import type { PlanRect } from "@waitron/ui";
 import "@waitron/ui/src/components/wt-lozenge.js";
 import {
+  floorCollectionMark,
   floorOtherZone,
   pendingFloorControls,
   floorZoneControls,
   floorZoneMarks,
   type ZoneJob,
   type FloorChooserActions,
+  type FloorCollectionChoice,
 } from "../widgets/floor-bar.js";
 import { floorScreenLayoutStyles } from "../widgets/floor-bar-styles.js";
 import { TILL_LIVE_TYPES, type TillLiveConnection } from "../api/live-connection.js";
@@ -24,7 +26,7 @@ import {
   type FloorSeating,
 } from "./floor-seating.js";
 import type { SeatConfirmDetail } from "../widgets/seat-dialog.js";
-import { floorMapPanel, floorTrayItem } from "./till-floor-map-panel.js";
+import { floorLayoutBanner, floorMapPanel, floorTrayItem } from "./till-floor-map-panel.js";
 import { floorMapStyles } from "./floor-map-styles.js";
 import { tillFloorScreenStyles } from "./till-floor-screen-styles.js";
 import {
@@ -85,7 +87,6 @@ import {
   seatsGuests,
   sheetActions,
   shownName,
-  spareSpot,
   tableSentence,
   type CarriedRevision,
 } from "../state/floor-today.js";
@@ -101,11 +102,18 @@ import { helpAnchorStyles, helpBadge } from "../widgets/help-badge.js";
 import {
   floorJobList,
   floorJobListStyles,
+  floorRefusal,
+  floorStationList,
   floorStationSummary,
   transferJobs,
 } from "./floor-job-list.js";
 import type { DepartmentTransfer } from "../api/department-transfers-api.js";
-import { floorJobs, nextTransferJobMinute } from "../state/floor-jobs.js";
+import {
+  floorCollectionJobs,
+  floorJobs,
+  nextCollectionMinute,
+  nextTransferJobMinute,
+} from "../state/floor-jobs.js";
 import {
   FloorJobActions,
   type FloorBillRequest,
@@ -168,6 +176,7 @@ interface ZoneOnScreen {
   onMap: FloorMapTable[];
   unplaced: TableState[];
   overviewRooms?: OverviewRoom[];
+  collection: ReturnType<typeof floorCollectionJobs>;
 }
 
 @customElement("till-floor-screen")
@@ -238,6 +247,7 @@ export class TillFloorScreen extends LitElement {
   @property({ attribute: false }) now?: number;
 
   @state() private activeZone: string | undefined = undefined;
+  @state() private collectionStation: FloorCollectionChoice | null = null;
   @property() selectedZoneId: string | undefined = undefined;
   /** List or Map as this device last chose it for each zone; unset, each zone derives its view. */
   @property({ attribute: false }) viewMemory?: FloorViewChoices;
@@ -696,6 +706,7 @@ export class TillFloorScreen extends LitElement {
   }
 
   #selectZone(key: string | null): void {
+    this.collectionStation = null;
     this.refusedZoneId = null;
     this.refusal = null;
     this.setAllZones?.(key === null);
@@ -705,7 +716,8 @@ export class TillFloorScreen extends LitElement {
   }
 
   #pagingRooms(): ZoneTab[] {
-    if (!this.#zone || this.#showAllZones || this.firstRead !== undefined) return [];
+    if (!this.#zone || this.collectionStation || this.#showAllZones || this.firstRead !== undefined)
+      return [];
     return this.#zone.tabs.filter(({ key }) =>
       seatsGuests(this.zones.find(({ id }) => id === key)),
     );
@@ -854,84 +866,22 @@ export class TillFloorScreen extends LitElement {
     ></till-today-name-dialog>`;
   }
 
-  #zoneMenu(
-    planned: boolean,
-    activeKey: string | undefined,
-    view: "map" | "list",
-  ): TemplateResult | typeof nothing {
-    const zone = this.zones.find((each) => each.id === activeKey) ?? null;
-    const zoneId = zone?.id ?? null;
-    const canChange = zone !== null && (planned || zone.hasPlan) && this.canChangeToday;
-    if (!canChange && !this.#phone.matches) return nothing;
-    return html`<till-floor-zone-menu
-      .zone=${zone}
-      .tables=${this.#zone.visible}
-      .phone=${this.#phone.matches}
-      .embedded=${this.useFloorFooter}
-      .view=${view}
-      .canChangeToday=${canChange}
-      @zone-toggle-view=${(event: Event) => {
-        event.stopPropagation();
-        this.#toggleView(view);
-      }}
-      @zone-place-spare=${(event: CustomEvent<{ tableId: string }>) =>
-        this.#layoutEdits.onZoneChange(event, zoneId, (api, revision) =>
-          this.#layoutEdits.send(revision, (sent) =>
-            api.placeSpareToday(event.detail.tableId, spareSpot(this.#zone.visible), sent),
-          ),
-        )}
-      @zone-put-back=${(event: CustomEvent<{ tableId: string }>) =>
-        this.#layoutEdits.onZoneChange(event, zoneId, (api, revision) =>
-          this.#layoutEdits.send(revision, (sent) => api.putBackToday(event.detail.tableId, sent)),
-        )}
-      @zone-reset=${(event: CustomEvent<{ zoneId: string }>) =>
-        this.#layoutEdits.onZoneChange(
-          event,
-          event.detail.zoneId,
-          (api, revision) => api.resetZoneToday(event.detail.zoneId, revision),
-          { zones: true },
-        )}
-    ></till-floor-zone-menu>`;
-  }
-
   #requestFloorRefresh(detail?: FloorRefreshDetail): void {
     this.dispatchEvent(new CustomEvent("floor-refresh", { detail, bubbles: true, composed: true }));
   }
 
-  /** The zones read says which layout is due, so after Update layout the zones are read again too. */
-  #layoutBanner(activeKey: string | undefined): TemplateResult | typeof nothing {
-    const zone = this.zones.find((each) => each.id === activeKey);
-    const offer = zone?.layoutDue ?? null;
-    if (zone === undefined || offer === null || !this.canChangeToday) return nothing;
-    const { periodName } = offer;
-    return html`<div class="layout-due help-anchor" data-layout-due>
-      <p role="status">
-        ${
-          periodName === null
-            ? t("floor.layout_newer")
-            : t("floor.layout_ready").replace("{period}", () => periodName)
-        }
-      </p>
-      <wt-button
-        data-update-layout
-        variant="primary"
-        @click=${(event: Event) =>
-          this.#layoutEdits.onZoneChange(
-            event,
-            zone.id,
-            (api, revision) =>
-              api.updateLayoutToday(
-                zone.id,
-                { setId: offer.setId, revision: offer.revision },
-                revision,
-              ),
-            { zones: true },
-          )}
-      >
-        ${t("floor.update_layout")}
-      </wt-button>
-      ${helpBadge("help.floor.layout_due", t("floor.update_layout"))}
-    </div>`;
+  #layoutBanner(activeKey: string | undefined) {
+    const zone = this.zones.find(({ id }) => id === activeKey);
+    if (!this.canChangeToday || !zone?.layoutDue) return nothing;
+    const { periodName, setId, revision: offered } = zone.layoutDue;
+    return floorLayoutBanner(periodName, (event) =>
+      this.#layoutEdits.onZoneChange(
+        event,
+        zone.id,
+        (api, revision) => api.updateLayoutToday(zone.id, { setId, revision: offered }, revision),
+        { zones: true },
+      ),
+    );
   }
 
   #zoneOnScreen(): ZoneOnScreen {
@@ -940,6 +890,7 @@ export class TillFloorScreen extends LitElement {
       this.zones,
       this.activeZone,
       this.useFloorFooter,
+      this.collectionStation,
       this.allZones,
       this.wideFloor,
       this.canChangeToday,
@@ -965,14 +916,14 @@ export class TillFloorScreen extends LitElement {
     const marks = floorZoneMarks(this.tables, tabs, this.#drawnAt);
     const visible = this.tables.filter((table): table is ZonedTable => table.zoneId === activeKey);
     const planned = visible.some((table) => table.today !== null);
-    const roomKeys = this.#showAllZones
+    const roomKeys = this.useFloorFooter
       ? new Set(this.zones.filter(seatsGuests).map(({ id }) => id))
       : null;
-    const listed = listedTables(
+    const roomTables =
       roomKeys === null
-        ? visible
-        : this.tables.filter(({ zoneId }) => zoneId !== null && roomKeys.has(zoneId)),
-    );
+        ? []
+        : this.tables.filter(({ zoneId }) => zoneId !== null && roomKeys.has(zoneId));
+    const listed = listedTables(this.#showAllZones ? roomTables : visible);
     const pending = new Map<string, TodayPlacement>();
     for (const drop of this.#layoutEdits.pendingDrops)
       for (const [id, place] of drop.places) pending.set(id, place);
@@ -988,7 +939,7 @@ export class TillFloorScreen extends LitElement {
           (activeKey === undefined ? undefined : this.viewMemory?.read(activeKey)) ??
           (onMap.length > 0 ? "map" : "list"));
     const overviewRooms =
-      roomKeys !== null && this.wideFloor
+      this.#showAllZones && roomKeys !== null && this.wideFloor
         ? tabs
             .filter(({ key }) => roomKeys.has(key))
             .map((tab) => ({
@@ -1011,6 +962,7 @@ export class TillFloorScreen extends LitElement {
       onMap,
       unplaced,
       overviewRooms,
+      collection: floorCollectionJobs(listedTables(roomTables)),
     };
   }
 
@@ -1039,7 +991,22 @@ export class TillFloorScreen extends LitElement {
         allZones: this.#showAllZones,
         select: (key) => this.#selectZone(key),
         selectAll: this.setAllZones === undefined ? undefined : () => this.#selectZone(null),
-        toggle: !this.wideFloor && !this.#showAllZones ? () => this.#toggleView(view) : undefined,
+        toggle:
+          !this.collectionStation && !this.wideFloor && !this.#showAllZones
+            ? () => this.#toggleView(view)
+            : undefined,
+        collection: {
+          active: this.collectionStation,
+          stations: this.#zone.collection.map(([row]) => ({
+            id: row!.station.stationId,
+            name: row!.station.stationName,
+            mark: floorCollectionMark(row!, this.#drawnAt),
+          })),
+          select: (station) => {
+            this.refusal = null;
+            this.collectionStation = station;
+          },
+        },
         pending: this.#showAllZones ? undefined : pendingFloorControls(this, this.activeZone),
         layout: this.shadowRoot?.querySelector("till-floor-zone-menu")?.layoutLayer(),
       },
@@ -1051,7 +1018,7 @@ export class TillFloorScreen extends LitElement {
   }
 
   otherZoneLine(openCounter = this.openCounterFromCue ?? this.#openCounterFloor) {
-    if (!this.#zone || this.#showAllZones) return nothing;
+    if (!this.#zone || this.collectionStation || this.#showAllZones) return nothing;
     const { tabs, marks, activeKey } = this.#zone;
     return floorOtherZone(
       tabs,
@@ -1080,6 +1047,8 @@ export class TillFloorScreen extends LitElement {
   }
 
   override render() {
+    if (this.collectionStation) return this.#renderStation(this.collectionStation);
+
     const { refusedZone, activeKey, planned, view, listed, onMap, unplaced, overviewRooms } =
       this.#zone;
     const transferZoneId = this.#showAllZones ? undefined : activeKey;
@@ -1152,7 +1121,7 @@ export class TillFloorScreen extends LitElement {
                   ${remembered || view === "map" ? t("floor.view_list") : t("floor.view_map")}
                 </wt-button>`
           }
-          ${this.#zoneMenu(planned, activeKey, view)}
+          ${this.#layoutEdits.zoneMenu(planned, view, this.#phone.matches, () => this.#toggleView(view))}
           ${helpBadge(
             view === "list"
               ? "help.floor.tables_list"
@@ -1175,7 +1144,7 @@ export class TillFloorScreen extends LitElement {
                   ${codeMessage("service_zone.mode_incompatible")}
                 </p>`
         }
-        ${this.refusal === null ? nothing : html`<p data-floor-refusal role="status">${this.refusal}</p>`}
+        ${floorRefusal(this.refusal)}
         ${(() => {
           const zone = this.#showAllZones ? undefined : this.zones.find((z) => z.id === activeKey);
           return zone?.closesAt
@@ -1236,21 +1205,48 @@ export class TillFloorScreen extends LitElement {
                       )
                 : this.#plannedMap(onMap, unplaced, activeKey, this.wideFloor ? jobList : undefined)
         }
-        ${this.useFloorFooter ? nothing : this.pagingDots()}
-        ${floorSeatDialog(
-          this.seating,
-          this.tables,
-          this.zones,
-          (detail, seating) => this.#onSeatConfirm(detail, seating),
-          () => {
-            this.seating = null;
-          },
-        )}
-        ${this.#waitingDialog("clear")} ${this.#waitingDialog("move")} ${this.#detailsSheet()}
-        ${this.#layoutEdits.seatsPrompt()} ${this.#layoutEdits.splitJoined()}
-        ${this.#renameWindow()} ${this.#layoutEdits.joinWith()} ${this.#deliveryMove.render()}
+        ${this.useFloorFooter ? nothing : this.pagingDots()} ${this.#dialogs()}
       </section>
     `;
+  }
+
+  #renderStation(station: FloorCollectionChoice) {
+    const retry = () => this.#requestFloorRefresh({ zones: true });
+    const rows = this.#zone.collection.find(([row]) => row!.station.stationId === station.id) ?? [];
+    this.#jobChange = nextCollectionMinute(rows, this.#drawnAt);
+    const content =
+      this.firstRead !== undefined
+        ? firstFloorRead(this.firstRead, retry)
+        : this.floorReadFailed
+          ? floorEmptyState(false, false, true, retry)
+          : floorStationList(station.name, rows, this.#drawnAt, {
+              open: (table) => this.#openTable(table),
+              rooms: this.#zone.tabs,
+              collect: this.canCollectFloorJobs ? this.#jobActions : undefined,
+            });
+    return html`<section
+      class="screen"
+      data-floor-footer
+      tabindex="-1"
+      aria-label=${t("floor.title")}
+    >
+      ${floorRefusal(this.refusal)} ${content}${this.#dialogs()}
+    </section>`;
+  }
+
+  #dialogs() {
+    return html`${floorSeatDialog(
+      this.seating,
+      this.tables,
+      this.zones,
+      (detail, seating) => this.#onSeatConfirm(detail, seating),
+      () => {
+        this.seating = null;
+      },
+    )}
+    ${this.#waitingDialog("clear")} ${this.#waitingDialog("move")} ${this.#detailsSheet()}
+    ${this.#layoutEdits.seatsPrompt()} ${this.#layoutEdits.splitJoined()} ${this.#renameWindow()}
+    ${this.#layoutEdits.joinWith()} ${this.#deliveryMove.render()}`;
   }
 
   readonly #openCounterFloor = (zoneId: string) =>

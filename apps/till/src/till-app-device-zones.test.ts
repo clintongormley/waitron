@@ -1022,7 +1022,7 @@ it("All zones follows the selected Counter’s ready orders as the kitchen finis
     const chooser = await openZoneChooser(el);
     expect(listCounterWaiting).toHaveBeenCalledTimes(1);
     stream.event("ready");
-    const mark = () => chooser.querySelector('[data-floor-counter-zone="bar"] .floor-zone-mark');
+    const mark = () => chooser.querySelector('[data-floor-counter-zone="bar"] [data-mark="ready"]');
     expect(mark()).toBeNull();
 
     listCounterWaiting.mockResolvedValue([ready, hidden]);
@@ -2085,7 +2085,9 @@ describe("a handheld's zones", () => {
         expect(chooser.querySelector('[data-floor-zone="bar"]')).toBeNull();
         const bar = chooser.querySelector<HTMLButtonElement>('[data-floor-counter-zone="bar"]')!;
         await vi.waitFor(() =>
-          expect(bar.querySelector(".floor-zone-mark")?.textContent).toBe("1 ready to hand over"),
+          expect(bar.querySelector('[data-mark="ready"]')?.textContent).toBe(
+            "1 ready to hand over",
+          ),
         );
         await userEvent.click(bar);
         await vi.waitFor(() => {
@@ -4102,7 +4104,7 @@ describe("a handheld's zones", () => {
       await switchView(el);
       expect(viewOf(el)).toBe("list");
       const chooser = await openZoneChooser(el);
-      const roomMark = chooser.querySelector('[data-floor-zone="room"] .floor-zone-mark')!;
+      const roomMark = chooser.querySelector('[data-floor-zone="room"] [data-mark="ready"]')!;
       expect(roomMark.textContent?.trim()).toBeTruthy();
       const badge = roomMark.textContent?.trim();
       await page.getByRole("menuitemradio", { name: "All zones", exact: true }).click();
@@ -4255,9 +4257,11 @@ describe("a handheld's zones", () => {
         expect(readyBar(el)).toBeNull();
 
         const chooser = await openZoneChooser(el);
-        const mark = chooser.querySelector('[data-floor-zone="garden"] .floor-zone-mark');
+        const mark = chooser.querySelector(
+          '[data-floor-zone="garden"] wt-lozenge[data-mark="ready"]',
+        );
         expect(mark?.textContent).toMatch(/^Collect \d+ min ago$/);
-        expect(mark?.hasAttribute("data-mark-warning")).toBe(true);
+        expect(mark?.getAttribute("tone")).toBe("warning");
         await userEvent.keyboard("{Escape}");
         await userEvent.click(cue()!);
         expect(await activeTab(el)).toBe("garden");
@@ -4343,9 +4347,13 @@ describe("a handheld's zones", () => {
       expect(map.getBoundingClientRect().top).toBe(mapBox.top);
       expect(bar.getBoundingClientRect().top).toBe(barBox.top);
       const chooser = await openZoneChooser(el);
-      const pill = chooser.querySelector('[data-floor-zone="garden"] .floor-zone-mark')!;
-      expect(getComputedStyle(pill).backgroundColor).toBe(readyColor);
-      expect(getComputedStyle(pill).outlineStyle).toBe("solid");
+      const pill = chooser.querySelector<HTMLElementTagNameMap["wt-lozenge"]>(
+        '[data-floor-zone="garden"] wt-lozenge[data-mark="ready"]',
+      )!;
+      expect(pill.tone).toBe("warning");
+      const paint = getComputedStyle(pill.shadowRoot!.querySelector("span")!);
+      expect(paint.borderTopStyle).toBe("none");
+      expect(paint.outlineStyle).toBe("none");
       await page.getByRole("menuitemradio", { name: "All zones", exact: true }).click();
       await vi.waitFor(() =>
         expect(

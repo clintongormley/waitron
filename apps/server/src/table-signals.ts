@@ -15,9 +15,11 @@ import {
   classifyBand,
   worstBand,
   compareStationNames,
+  optionAnswersKey,
+  optionSnapshotNames,
   thousandthsToDecimal,
 } from "@waitron/shared";
-import type { KitchenSignal, ReadyAtStation, TableSignal } from "@waitron/shared";
+import type { KitchenSignal, OptionSnapshot, ReadyAtStation, TableSignal } from "@waitron/shared";
 import { readHeldCounts, onShownBill } from "./order-group-reads.js";
 import type { FamilyBill } from "./parties.js";
 import type { TableParty } from "./working-order-table-state.js";
@@ -121,6 +123,7 @@ async function readCollectionDishes(tx: Transaction, lines: readonly KitchenLine
       parentLineId: workingOrderLines.parentLineId,
       name: workingOrderLines.name,
       variantName: workingOrderLines.variantName,
+      optionSnapshots: workingOrderLines.optionSnapshots,
       quantity: workingOrderLines.quantity,
       servedQuantity: workingOrderLines.servedQuantity,
       sentAt: workingOrderLines.sentAt,
@@ -187,7 +190,8 @@ interface CollectionPart {
 }
 
 interface CollectionDish {
-  parent: Parameters<typeof dishReleased>[0] & Pick<CollectionPart, "readyQuantity" | "remaining">;
+  parent: Parameters<typeof dishReleased>[0] &
+    Pick<CollectionPart, "readyQuantity" | "remaining"> & { optionSnapshots: OptionSnapshot[] };
   preparations: CollectionPart[];
   held: boolean;
 }
@@ -221,20 +225,31 @@ function stationCollection(
   stationId: string,
   dishIds: Set<string>,
   details: ReadonlyMap<string, CollectionDish>,
-  items: Collection["items"],
+  readyItems: ReadonlyMap<string, CollectionItem>,
+  allItems: CollectionItem[],
 ): Collection {
-  const dishes: Collection["dishes"] = [];
+  const dishTotals = new Map<string, { name: string; quantity: number }>();
+  const stationItems: CollectionItem[] = [];
   for (const lineId of dishIds) {
-    for (const line of details.get(lineId)!.preparations) {
+    const item = readyItems.get(lineId);
+    if (item !== undefined) stationItems.push(item);
+    const { parent, preparations } = details.get(lineId)!;
+    const options = optionAnswersKey(parent.optionSnapshots.map(optionSnapshotNames));
+    for (const line of preparations) {
       if (line.stationId === stationId && line.state === "ready" && line.readyQuantity > 0) {
-        dishes.push({
-          name: staffPresentationName(line),
-          quantity: thousandthsToDecimal(line.readyQuantity),
-        });
+        const name = staffPresentationName(line);
+        // A ready preparation can still be waiting for another part of its dish.
+        const key = JSON.stringify([name, options, item !== undefined]);
+        const previous = dishTotals.get(key)?.quantity ?? 0;
+        dishTotals.set(key, { name, quantity: previous + line.readyQuantity });
       }
     }
   }
-  return { dishes, items };
+  const dishes = [...dishTotals.values()].map(({ name, quantity }) => ({
+    name,
+    quantity: thousandthsToDecimal(quantity),
+  }));
+  return { dishes, items: stationItems.length > 0 ? allItems : null, stationItems };
 }
 
 /** `ready` per station and the worst `long_wait` band over the lines, in that order. */
@@ -280,7 +295,8 @@ function kitchenSignals(
           station.stationId,
           dishIds,
           collectionDishes,
-          [...dishIds].some((id) => readyItems.has(id)) ? allItems : null,
+          readyItems,
+          allItems,
         );
       }
     }

@@ -8,7 +8,7 @@ import type { TillFloorScreen } from "../screens/till-floor-screen.js";
 import type { FloorZone, TableState } from "../api/floor-api.js";
 import type { CounterReadyZone } from "../state/counter-ready.js";
 import { helpBadgeLabel, helpText, type HelpKey } from "../i18n/help-strings.js";
-import { countText, t } from "../i18n/t.js";
+import { countText, elapsedAgo, t } from "../i18n/t.js";
 import type { BarTable } from "../state/bar-tables.js";
 import type { TillClockAction } from "../state/clocking.js";
 import {
@@ -22,7 +22,9 @@ import {
 
 import { floorBreakStrip } from "./floor-clock-controls.js";
 import { floorMenuLayers, type FloorMenuLayer } from "./floor-menu-layers.js";
+import { collectedMinutes, type FloorCollectionJob } from "../state/floor-jobs.js";
 
+import "@waitron/ui/src/components/wt-lozenge.js";
 import "@waitron/ui/src/components/wt-menu-row.js";
 
 export type ZoneJob = {
@@ -146,6 +148,11 @@ export interface FloorKitchenRow {
   label: string;
   stationId?: string;
   words?: string;
+}
+
+export interface FloorCollectionChoice {
+  id: string;
+  name: string;
 }
 
 export interface FloorChooserActions {
@@ -356,6 +363,7 @@ export function floorZoneControls(
     toggle,
     pending,
     layout,
+    collection,
   }: {
     active: string | undefined;
     activeCounter?: string;
@@ -366,6 +374,11 @@ export function floorZoneControls(
     toggle?: () => void;
     pending?: ReturnType<typeof pendingFloorControls>;
     layout?: FloorMenuLayer;
+    collection?: {
+      active: FloorCollectionChoice | null;
+      stations: readonly (FloorCollectionChoice & { mark: ZoneJob })[];
+      select: (station: FloorCollectionChoice) => void;
+    };
   },
   {
     disabled,
@@ -377,13 +390,15 @@ export function floorZoneControls(
     openKitchen,
   }: FloorChooserActions,
 ) {
-  const name = allZones
+  const selectedStation = collection?.active;
+  const zoneName = allZones
     ? t("floor.all_zones")
     : (counters.find(({ id }) => id === activeCounter)?.name ??
       pending?.name ??
       tabs.find((tab) => tab.key === active)?.name ??
       t("floor.zones"));
-  const plan = !allZones && layout?.key === active ? layout : undefined;
+  const name = selectedStation?.name ?? zoneName;
+  const plan = !selectedStation && !allZones && layout?.key === active ? layout : undefined;
   return html`<wt-row-actions
       data-floor-zone-chooser
       ?disabled=${disabled}
@@ -409,7 +424,7 @@ export function floorZoneControls(
                       role="menuitemradio"
                       data-row-choice
                       data-floor-all-zones
-                      aria-checked=${allZones ? "true" : "false"}
+                      aria-checked=${String(!selectedStation && allZones)}
                       @click=${selectAll}
                     >
                       <wt-icon data-row-check name="menu-check" size="lg"></wt-icon>
@@ -423,7 +438,7 @@ export function floorZoneControls(
                   role="menuitemradio"
                   data-row-choice
                   data-floor-zone=${key}
-                  aria-checked=${!allZones && key === active ? "true" : "false"}
+                  aria-checked=${String(!selectedStation && !allZones && key === active)}
                   @click=${() => select(key)}
                 >
                   <wt-icon data-row-check name="menu-check" size="lg"></wt-icon>
@@ -447,6 +462,31 @@ export function floorZoneControls(
                   </button>`,
               )}
             </div>
+            ${
+              collection && collection.stations.length > 0
+                ? html`<div role="group" aria-label=${t("floor.job_to_collect")}>
+                    <div data-menu-heading aria-hidden="true">${t("floor.job_to_collect")}</div>
+                    <div>
+                      ${collection.stations.map(
+                        (station) =>
+                          html`<button
+                            type="button"
+                            role="menuitemradio"
+                            data-row-choice
+                            data-floor-collection-station
+                            aria-checked=${String(selectedStation?.id === station.id)}
+                            @click=${() => collection.select({ id: station.id, name: station.name })}
+                          >
+                            <wt-icon data-row-check name="menu-check" size="lg"></wt-icon>
+                            <wt-menu-row label=${station.name}
+                              >${zoneMark(station.mark)}</wt-menu-row
+                            >
+                          </button>`,
+                      )}
+                    </div>
+                  </div>`
+                : nothing
+            }
             ${
               kitchen.length === 0
                 ? nothing
@@ -507,12 +547,14 @@ export function zoneMark({
   pill,
   warning,
 }: Omit<ZoneJob, "kind"> & { kind?: MapKind }) {
-  return html`<span
-    class="floor-zone-mark"
-    data-mark=${kind ?? nothing}
-    ?data-mark-warning=${warning}
-    >${pill ?? words}</span
-  >`;
+  if (kind === "ready")
+    return html`<wt-lozenge
+      class="floor-zone-badge"
+      data-mark="ready"
+      tone=${warning ? "warning" : "success"}
+      >${pill ?? words}</wt-lozenge
+    >`;
+  return html`<span class="floor-zone-mark" data-mark=${kind ?? nothing}>${pill ?? words}</span>`;
 }
 
 export function floorOtherZone(
@@ -587,4 +629,14 @@ export function floorZoneMarks(
     });
   }
   return marks;
+}
+
+export function floorCollectionMark({ station, since }: FloorCollectionJob, now: number): ZoneJob {
+  const action = t("floor.job_collect_short");
+  if (!Number.isFinite(since)) return { kind: "ready", words: action };
+  return {
+    kind: "ready",
+    words: `${action} ${elapsedAgo(since, now)}`,
+    warning: collectedMinutes(since, now) >= station.readyWarningAfterMinutes,
+  };
 }

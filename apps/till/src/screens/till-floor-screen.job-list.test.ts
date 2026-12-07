@@ -28,6 +28,7 @@ const ready: TableSignal = {
       collection: {
         dishes: [{ name: "Lager", quantity: "2.000" }],
         items: [{ lineId: "lager", quantity: "2.000" }],
+        stationItems: [{ lineId: "lager", quantity: "2.000" }],
       },
     },
   ],
@@ -206,7 +207,7 @@ it("groups All zones collection by station, most urgent first, without repeating
       (row) => row.dataset.jobTable,
     ),
   ).toEqual(["t4", "t9"]);
-  expect(barJobs.textContent).toContain("2 Lager");
+  expect(barJobs.textContent).toContain("2 × Lager");
   expect(barJobs.querySelector('[data-job-table="t4"]')?.textContent).toContain("Comedor");
   expect(barJobs.querySelector('[data-job-table="t9"]')?.textContent).toContain("Terrace");
   expect(jobs.querySelector('[data-job-table="t8"]')).not.toBeNull();
@@ -286,8 +287,8 @@ it("keeps opening the table and collecting its dishes on separate keyboard targe
   });
   const opened = vi.fn();
   el.addEventListener("open-table", opened);
-  await expect.element(page.getByText("2 Lager")).toBeVisible();
-  const row = page.getByRole("button", { name: /Table 4.*2 Lager/ });
+  await expect.element(page.getByText("2 × Lager")).toBeVisible();
+  const row = page.getByRole("button", { name: /Table 4.*2 × Lager/ });
   expect(row.query()).not.toBeNull();
   (row.element() as HTMLElement).focus();
   await userEvent.keyboard("{Enter}");
@@ -305,7 +306,7 @@ async function tableOnList() {
     useFloorFooter: true,
     now,
   });
-  const opener = page.getByRole("button", { name: /Table 4.*2 Lager/ });
+  const opener = page.getByRole("button", { name: /Table 4.*2 × Lager/ });
   await expect.element(opener).toBeVisible();
   return { el, opener: opener.element() as HTMLButtonElement };
 }
@@ -555,7 +556,7 @@ it("keeps the Spanish guest count and bill amount on one line beside Snooze at p
   }
 });
 
-it("names every dish a station has ready on its collection row", async () => {
+it("names every ready dish with the same emphasis in the Floor jobs list", async () => {
   const station = (ready as Extract<TableSignal, { kind: "ready" }>).byStation[0]!;
   const dishes = [
     { name: "Lager", quantity: "2.000" },
@@ -566,7 +567,10 @@ it("names every dish a station has ready on its collection row", async () => {
     tables: [
       seated({
         signals: [
-          { kind: "ready", byStation: [{ ...station, collection: { dishes, items: [] } }] },
+          {
+            kind: "ready",
+            byStation: [{ ...station, collection: { dishes, items: null, stationItems: [] } }],
+          },
         ],
       }),
     ],
@@ -576,10 +580,8 @@ it("names every dish a station has ready on its collection row", async () => {
   });
   const detail = () =>
     el.shadowRoot!.querySelector('[data-job="ready"] .floor-job-detail')?.textContent;
-  await expect.poll(detail).toBe("2 Lager · 1 Bravas · 3 Olives");
-  expect(
-    el.shadowRoot!.querySelector('[data-job="ready"] .floor-job-detail strong')?.textContent,
-  ).toBe("2 Lager");
+  await expect.poll(detail).toBe("2 × Lager · 1 × Bravas · 3 × Olives");
+  expect(el.shadowRoot!.querySelector('[data-job="ready"] .floor-job-detail strong')).toBeNull();
 });
 
 it("asks for a clearing table to be marked cleared from its row", async () => {

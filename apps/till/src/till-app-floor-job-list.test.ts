@@ -4,6 +4,8 @@ import type { PartyAllergyRead } from "@waitron/module";
 import type { TableSignal } from "@waitron/shared";
 import { balanceOf } from "../test/bill-pay-app.js";
 import { deferred } from "../test/clock-app.js";
+import { deviceZonesFixture } from "../test/device-zones.js";
+import { asPage } from "../test/page-layout.js";
 import {
   api,
   checkBill,
@@ -20,6 +22,7 @@ import {
   tableOrder,
   till,
   toFloor,
+  zone,
 } from "../test/party-app-fixture.js";
 import type { TillApi } from "./api/client.js";
 import type { TableState } from "./api/floor-api.js";
@@ -38,7 +41,7 @@ const ready: TableSignal = {
       count: 1,
       oldestReadyAt: null,
       readyWarningAfterMinutes: 3,
-      collection: { dishes: [{ name: "Lager", quantity: "1.500" }], items },
+      collection: { dishes: [{ name: "Lager", quantity: "1.500" }], items, stationItems: items },
     },
   ],
 };
@@ -374,19 +377,169 @@ it("shows the Fire and Pay jobs without offering unavailable actions", async () 
   expect(page.getByRole("button", { name: "Pay · Table 7", exact: true }).query()).toBeNull();
 });
 
-it("collects the table across stations and restores both rows with one Undo", async () => {
-  let revision = 3;
-  const tableItems = [...items, { lineId: "bravas", quantity: "1.000" }];
+it("shows the chosen collection station across the device’s zones until staff leave it", async () => {
+  const terrace = { ...zone, id: "terrace", name: "Terrace", displayOrder: 1 };
   const bar = ready.byStation[0]!;
-  const rows: TableSignal = {
+  const kitchenItems = [{ lineId: "bravas", quantity: "1.000" }];
+  const tableItems = [...items, ...kitchenItems];
+  const barRow = {
+    ...bar,
+    oldestReadyAt: new Date(Date.now() - 9 * 60_000).toISOString(),
+    collection: {
+      dishes: [...bar.collection!.dishes, { name: "Soda", quantity: "2.000" }],
+      items: tableItems,
+      stationItems: items,
+    },
+  };
+  const kitchen: TableSignal = {
     kind: "ready",
     byStation: [
-      { ...bar, collection: { dishes: bar.collection!.dishes, items: tableItems } },
       {
         ...bar,
         stationId: "kitchen",
         stationName: "Kitchen",
-        collection: { dishes: [{ name: "Bravas", quantity: "1.000" }], items: tableItems },
+        collection: {
+          dishes: [{ name: "Bravas", quantity: "1.000" }],
+          items: tableItems,
+          stationItems: kitchenItems,
+        },
+      },
+    ],
+  };
+  const diningRoom = seated({
+    signals: [{ kind: "ready", byStation: [barRow, ...kitchen.byStation] }],
+  });
+  const otherZone = {
+    ...table7,
+    zoneId: terrace.id,
+    signals: [{ kind: "ready" as const, byStation: [barRow] }],
+  };
+  let tables = [
+    diningRoom,
+    otherZone,
+    seated(
+      { id: "t8", label: "8", signals: [kitchen] },
+      {
+        id: "v8",
+        tableIds: ["t8"],
+      },
+    ),
+  ];
+  const markServed = vi.fn<TillApi["markServed"]>(async () => ({ revision: 4 }));
+  const el = await phone({
+    getDeviceZones: vi.fn(async () => deviceZonesFixture([], [zone.id, terrace.id])),
+    listZones: vi.fn(async () => [zone, terrace]),
+    getTablesState: vi.fn(async () => tables),
+    markServed,
+  });
+
+  await page.getByRole("button", { name: "Comedor", exact: true }).click();
+  await page.getByRole("menuitemradio", { name: /Bar.*Collect.*min ago/ }).click();
+  const heading = page.getByRole("heading", { name: "Bar", exact: true });
+  const table4 = page.getByRole("button", { name: "Collected · Table 4", exact: true });
+  const table7Row = page.getByRole("button", { name: /Table 7.*Terrace.*Lager/ });
+  await expect.element(heading).toBeVisible();
+  await expect.element(page.getByText("To collect · 2 tables", { exact: true })).toBeVisible();
+  await expect.element(table4).toBeVisible();
+  await expect.element(table7Row).toBeVisible();
+  const dishes = table7Row.element().querySelector(".floor-job-detail")!;
+  expect(dishes.textContent).toBe("1.5 × Lager · 2 × Soda");
+  expect(dishes.querySelector("strong")).toBeNull();
+  expect(page.getByRole("button", { name: "Collected · Table 8", exact: true }).query()).toBeNull();
+  expect(page.getByRole("button", { name: "Map", exact: true }).query()).toBeNull();
+
+  (table4.element() as HTMLElement).focus();
+  await userEvent.keyboard(" ");
+  await vi.waitFor(() => expect(markServed.mock.calls[0]?.[1]).toEqual(items));
+
+  tables = tables.map((table) => ({ ...table, signals: [] }));
+  emit(floor(el)!, "floor-refresh", { poll: true });
+  await expect.element(page.getByText("Nothing to collect", { exact: true })).toBeVisible();
+  await expect.element(page.getByText("To collect", { exact: true })).toBeVisible();
+  await expect.element(heading).toBeVisible();
+  await page.getByRole("button", { name: "Bar", exact: true }).click();
+  await page.getByRole("menuitemradio", { name: "Comedor", exact: true }).click();
+  await expect.element(page.getByRole("button", { name: "Comedor", exact: true })).toBeVisible();
+  await expect.element(heading).not.toBeInTheDocument();
+});
+
+it("keeps the station collection Undo bar one row gap above the remaining dishes", async () => {
+  const el = await phone({
+    getTablesState: vi.fn(async () => [
+      seated({ signals: [ready] }),
+      { ...table7, signals: [ready] },
+    ]),
+  });
+  await page.getByRole("button", { name: "Comedor", exact: true }).click();
+  await page.getByRole("menuitemradio", { name: "Bar Collect", exact: true }).click();
+  await collect().click();
+  await expect.element(undo()).toBeVisible();
+  const list = floor(el)!.shadowRoot!.querySelector(".station-collection")!;
+  const bar = list.querySelector("wt-toast")!.getBoundingClientRect();
+  const row = list.querySelector("[data-job=ready]")!.getBoundingClientRect();
+  expect(row.top - bar.bottom).toBeCloseTo(8);
+});
+
+it("shows an overdue station’s badge without an outline", async () => {
+  const overdue = {
+    ...ready.byStation[0]!,
+    oldestReadyAt: new Date(Date.now() - 9 * 60_000).toISOString(),
+  };
+  await phone({
+    getTablesState: vi.fn(async () => [
+      seated({ signals: [{ kind: "ready", byStation: [overdue] }] }),
+    ]),
+  });
+  await page.getByRole("button", { name: "Comedor", exact: true }).click();
+  const choice = page.getByRole("menuitemradio", { name: /Bar.*Collect.*min ago/ });
+  await expect.element(choice).toBeVisible();
+  const badge = choice.element().querySelector('[data-mark="ready"]')!;
+  const paint = getComputedStyle(badge.shadowRoot?.querySelector("span") ?? badge);
+  expect(paint.outlineStyle).toBe("none");
+  expect(paint.borderTopStyle).toBe("none");
+});
+
+it("fits three station rows above the footer on a sideways 844 × 390 demo till", async () => {
+  await pageAt(844, 390);
+  const { el, host } = await mountApp({
+    getTill: vi.fn(async () => ({ ...till, formFactor: "pos", onboardingIntent: "demo" })),
+    getTablesState: vi.fn(async () => [
+      seated({ signals: [ready] }),
+      { ...table7, signals: [ready] },
+      seated({ id: "t9", label: "9", signals: [ready] }, { id: "v9", tableIds: ["t9"] }),
+    ]),
+  });
+  asPage(host, el);
+  await toFloor(el);
+  await page.getByRole("button", { name: "Comedor", exact: true }).click();
+  await page.getByRole("menuitemradio", { name: "Bar Collect", exact: true }).click();
+  await expect.element(page.getByText("To collect · 3 tables", { exact: true })).toBeVisible();
+  const rows = floor(el)!.shadowRoot!.querySelectorAll(".station-collection [data-job=ready]");
+  const footer = shell(el).shadowRoot!.querySelector("[data-floor-bar]")!;
+  expect(rows).toHaveLength(3);
+  expect(rows[2]!.getBoundingClientRect().bottom).toBeLessThanOrEqual(
+    footer.getBoundingClientRect().top - 12,
+  );
+});
+
+it("collects the table across stations and restores both rows with one Undo", async () => {
+  let revision = 3;
+  const kitchenItems = [{ lineId: "bravas", quantity: "1.000" }];
+  const tableItems = [...items, ...kitchenItems];
+  const bar = ready.byStation[0]!;
+  const rows: TableSignal = {
+    kind: "ready",
+    byStation: [
+      { ...bar, collection: { ...bar.collection!, items: tableItems } },
+      {
+        ...bar,
+        stationId: "kitchen",
+        stationName: "Kitchen",
+        collection: {
+          dishes: [{ name: "Bravas", quantity: "1.000" }],
+          items: tableItems,
+          stationItems: kitchenItems,
+        },
       },
     ],
   };
@@ -410,9 +563,10 @@ it("collects the table across stations and restores both rows with one Undo", as
   expect(markServed.mock.calls).toEqual([
     ["v1", tableItems, { expectedPartyRevision: 3, submissionId: expect.any(String) }],
   ]);
-  await expect.element(page.getByText("1.5 Lager", { exact: true })).not.toBeInTheDocument();
-  await expect.element(page.getByText("1 Bravas", { exact: true })).not.toBeInTheDocument();
+  await expect.element(page.getByText("1.5 × Lager", { exact: true })).not.toBeInTheDocument();
+  await expect.element(page.getByText("1 × Bravas", { exact: true })).not.toBeInTheDocument();
   await expect.element(page.getByText("Collected for Table 4", { exact: true })).toBeVisible();
+  expect(floor(el)!.shadowRoot!.querySelector('wt-toast[variant="bar"]')).toBeVisible();
   const scroller = shell(el).shadowRoot!.querySelector("main")!;
   scroller.scrollTop = scroller.scrollHeight;
   expect(scroller.scrollTop).toBeGreaterThan(0);
@@ -473,21 +627,29 @@ it("applies a completed Floor collection to the order opened while it was sendin
   );
 });
 
-it("shows a collection refusal and refreshes without offering Undo", async () => {
-  const markServed = vi.fn().mockRejectedValue({ code: "party.out_of_date" });
-  const getTablesState = vi.fn().mockResolvedValue([seated({ signals: [ready] })]);
-  await phone({ markServed, getTablesState });
-  const before = getTablesState.mock.calls.length;
+it.each(["Floor", "station"])(
+  "shows a collection refusal in the %s alert and refreshes",
+  async (view) => {
+    const markServed = vi.fn().mockRejectedValue({ code: "party.out_of_date" });
+    const getTablesState = vi.fn().mockResolvedValue([seated({ signals: [ready] })]);
+    await phone({ markServed, getTablesState });
+    if (view === "station") {
+      await page.getByRole("button", { name: "Comedor", exact: true }).click();
+      await page.getByRole("menuitemradio", { name: "Bar Collect", exact: true }).click();
+    }
+    const before = getTablesState.mock.calls.length;
 
-  await collect().click();
-  const refusal = page.getByText(codeMessage("party.out_of_date"), { exact: true });
-  await expect.element(refusal).toBeVisible();
-  expect(getTablesState.mock.calls.length).toBeGreaterThan(before);
-  expect(undo().query()).toBeNull();
-});
+    await collect().click();
+    const refusal = page.getByText(codeMessage("party.out_of_date"), { exact: true });
+    await expect.element(refusal).toBeVisible();
+    await expect.element(refusal).toHaveAttribute("role", "alert");
+    expect(getTablesState.mock.calls.length).toBeGreaterThan(before);
+    expect(undo().query()).toBeNull();
+  },
+);
 
 it("leaves collection rows openable on a profile that cannot hand over orders", async () => {
   await phone({}, ["take-orders"]);
-  await expect.element(page.getByRole("button", { name: /4.*1.5 Lager/ })).toBeVisible();
+  await expect.element(page.getByRole("button", { name: /4.*1\.5 × Lager/ })).toBeVisible();
   expect(collect().query()).toBeNull();
 });

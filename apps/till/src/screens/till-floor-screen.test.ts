@@ -319,7 +319,7 @@ describe("till-floor-screen", () => {
         expect(seen.detail).toBeUndefined();
         const refusal = el.shadowRoot!.querySelector("[data-floor-refusal]");
         expect(refusal?.textContent?.trim()).toBe(words);
-        expect(refusal?.getAttribute("role")).toBe("status");
+        expect(refusal?.querySelector("[role=alert]")?.textContent?.trim()).toBe(words);
       } finally {
         setLocale(previous);
       }

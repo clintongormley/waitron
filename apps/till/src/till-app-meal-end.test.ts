@@ -2453,7 +2453,11 @@ describe("till-app: Print the bill with dishes not served", () => {
             count: 1,
             oldestReadyAt: null,
             readyWarningAfterMinutes: 3,
-            collection: { dishes: [{ name: "Paella", quantity: "1.000" }], items },
+            collection: {
+              dishes: [{ name: "Paella", quantity: "1.000" }],
+              items,
+              stationItems: items,
+            },
           },
         ],
       },

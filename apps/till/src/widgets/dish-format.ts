@@ -16,6 +16,10 @@ export function quantityText(quantity: string): string {
   return formatDecimalInput(trimQuantity(quantity), currentLocale());
 }
 
+export function dishQuantityText(name: string, quantity: string): string {
+  return `${quantityText(quantity)} × ${name}`;
+}
+
 export function countedExtraText(name: string, quantity: string): string {
   const count = quantityText(quantity);
   return count === "1" ? name : `${name} ×${count}`;
@@ -25,7 +29,7 @@ export function countedExtraText(name: string, quantity: string): string {
 export function unservedDishText(dish: { dishName: string; quantity: string }): string {
   return compareDecimal(decimal(dish.quantity), decimal("1")) === 0
     ? dish.dishName
-    : `${quantityText(dish.quantity)} × ${dish.dishName}`;
+    : dishQuantityText(dish.dishName, dish.quantity);
 }
 
 /** Mark served refuses a dish still held in its group (`group.line_held`), so only released

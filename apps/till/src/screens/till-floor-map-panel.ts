@@ -4,6 +4,7 @@ import type { FloorMapTable, WtFloorMap } from "@waitron/ui";
 import type { TableState } from "../api/floor-api.js";
 import { currentLocale, t } from "../i18n/t.js";
 import { fireBadgeWords } from "../state/floor-look.js";
+import { helpBadge } from "../widgets/help-badge.js";
 import { floorTableToken } from "./floor-table-indicators.js";
 
 interface FloorMapPanel {
@@ -109,4 +110,20 @@ export function floorTrayItem(
       }}
     ></wt-table-token>
   </button>`;
+}
+
+export function floorLayoutBanner(periodName: string | null, update: (event: Event) => void) {
+  return html`<div class="layout-due help-anchor" data-layout-due>
+    <p role="status">
+      ${
+        periodName === null
+          ? t("floor.layout_newer")
+          : t("floor.layout_ready").replace("{period}", () => periodName)
+      }
+    </p>
+    <wt-button data-update-layout variant="primary" @click=${update}>
+      ${t("floor.update_layout")}
+    </wt-button>
+    ${helpBadge("help.floor.layout_due", t("floor.update_layout"))}
+  </div>`;
 }

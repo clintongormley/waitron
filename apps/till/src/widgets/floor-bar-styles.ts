@@ -27,8 +27,11 @@ export const floorZoneMarkStyles = css`
   [data-mark="clearing"] {
     --floor-mark-outline: var(--wt-field-line-width) dashed var(--wt-color-warning);
   }
+  .floor-zone-badge,
   .floor-zone-mark {
     margin-inline-start: auto;
+  }
+  .floor-zone-mark {
     padding: calc(var(--wt-space-1) / 2) var(--wt-space-2);
     border-radius: var(--wt-radius-full);
     background: var(--floor-mark-color, var(--wt-color-field-fill));
@@ -312,7 +315,12 @@ export const floorBarStyles = css`
     inset-inline-end: calc(-1 * var(--wt-space-1));
   }
   .floor-bar
-    :is([data-floor-zone], [data-floor-all-zones], [data-floor-counter-zone][aria-checked]) {
+    :is(
+      [data-floor-zone],
+      [data-floor-all-zones],
+      [data-floor-counter-zone][aria-checked],
+      [data-floor-collection-station]
+    ) {
     position: relative;
     border-radius: 0;
   }
@@ -321,13 +329,19 @@ export const floorBarStyles = css`
       [data-floor-zone],
       [data-floor-all-zones],
       [data-floor-counter-zone],
+      [data-floor-collection-station],
       [data-floor-kitchen-row]
     )
     > wt-menu-row {
     --wt-menu-row-padding-start: var(--wt-tap-min);
   }
   .floor-bar
-    :is([data-floor-zone], [data-floor-all-zones], [data-floor-counter-zone][aria-checked])
+    :is(
+      [data-floor-zone],
+      [data-floor-all-zones],
+      [data-floor-counter-zone][aria-checked],
+      [data-floor-collection-station]
+    )
     > [data-row-check] {
     position: absolute;
     inset-inline-start: var(--wt-space-4);
@@ -336,6 +350,7 @@ export const floorBarStyles = css`
     :is(
       [data-floor-zone],
       [data-floor-all-zones],
+      [data-floor-collection-station],
       [data-floor-counter-zone][aria-checked]
     )[aria-checked="true"]
     [data-row-check] {
