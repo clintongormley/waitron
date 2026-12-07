@@ -49,6 +49,8 @@ import {
   focusFoundPrinter,
   foundPrinters,
   reportKey,
+  sharesBluetoothName,
+  sharesOfficeHost,
   type FoundPrinter,
   type OfficeRow,
 } from "./discovered-printers.js";
@@ -629,6 +631,13 @@ export class PrintersScreen extends LitElement {
   @state() private addingAgent = false;
   @state() private addingPrinter = false;
   #addPrinterOpening = 0;
+  #addPrinterBlockStart?: number;
+
+  #holdAddPrinterPosition(): void {
+    this.#addPrinterBlockStart ??= this.renderRoot.querySelector<WtModal>(
+      "[data-test=new-printer-modal]",
+    )?.openBlockStart;
+  }
   #addressScope?: DraftScope<{ host: string; port: string }>;
   #addressLeave?: LeaveCoordinator;
   readonly #beforeAddPrinterClose = async (reason: LeaveReason): Promise<boolean> => {
@@ -690,6 +699,7 @@ export class PrintersScreen extends LitElement {
       void this.#registerDiscovered(device);
       return;
     }
+    this.#holdAddPrinterPosition();
     this.#disposePrinterNameDraft();
     this.namingPrinter = device;
     this.printerPurpose = emptyPurpose();
@@ -1648,6 +1658,7 @@ export class PrintersScreen extends LitElement {
     entry: PagePrinterEntry,
     distinguish: boolean,
   ): void {
+    this.#holdAddPrinterPosition();
     const label = discoveredPrinterLabel(device);
     this.addingPagePrinter = {
       rowKey,
@@ -3901,6 +3912,7 @@ export class PrintersScreen extends LitElement {
 
   #openAddPrinter(): void {
     this.#addPrinterOpening++;
+    this.#addPrinterBlockStart = undefined;
     this.#resetPair();
     this.#finishPrinterName(this.#printerNameOpening);
     this.#disposeAddressDraft();
@@ -4484,6 +4496,7 @@ export class PrintersScreen extends LitElement {
     return html`<wt-modal
       size="standard"
       data-test="name-printer-modal"
+      .blockStart=${this.#addPrinterBlockStart}
       heading=${fill("printers.purpose_setup", { device: d.retainedName ?? discoveredPrinterLabel(d) })}
       description=${`${t("devices.receipt_printer_now")} · ${printerConnection(d)}`}
       .open=${true}
@@ -4693,6 +4706,7 @@ export class PrintersScreen extends LitElement {
     if (adding === null) return nothing;
     const address = this.#addressValues();
     return html`<dashboard-printer-add-purpose
+      .blockStart=${this.#addPrinterBlockStart}
       .api=${this.api}
       .canAssign=${this.canManageStationPrinters}
       .entry=${adding.entry}
@@ -4777,20 +4791,6 @@ export class PrintersScreen extends LitElement {
     );
     const displayed = [...rows, ...lost];
     const listed = lost.size > 0 ? bluetoothKeys(this.discovered) : rowKeys;
-    const distinguishOffice = (d: DiscoveredPrinter) =>
-      found.some(
-        ({ device, office }) =>
-          office && device !== d && device.host?.toLowerCase() === d.host?.toLowerCase(),
-      );
-    const distinguishBluetooth = (d: DiscoveredPrinter) =>
-      d.transport === "bluetooth" &&
-      displayed.some(
-        (other) =>
-          other !== d &&
-          other.transport === "bluetooth" &&
-          other.agentId === d.agentId &&
-          discoveredPrinterLabel(other) === discoveredPrinterLabel(d),
-      );
     const columns: DataTableColumn<DiscoveredPrinter>[] = [
       {
         key: "name",
@@ -4816,10 +4816,10 @@ export class PrintersScreen extends LitElement {
                   : html`<div>
                         ${printerConnection(d, {
                           office: office.has(d),
-                          distinguish: office.has(d) && distinguishOffice(d),
+                          distinguish: office.has(d) && sharesOfficeHost(found, d),
                           portable: this.#disabledPrinter(d)?.portable,
                         })}
-                        ${d.localKey && distinguishBluetooth(d) ? html` · ${wrappedBluetoothAddress(d.localKey)}` : nothing}
+                        ${d.localKey && sharesBluetoothName(displayed, d) ? html` · ${wrappedBluetoothAddress(d.localKey)}` : nothing}
                       </div>
                       ${discoveredPrinterAgentDetails(d, office.get(d))}
                       ${lost.has(d) && !listed.has(this.#commandKeyOf(d)) ? html`<div>${t("printers.bluetooth_not_seen")}</div>` : nothing}`
@@ -4836,7 +4836,7 @@ export class PrintersScreen extends LitElement {
           if (addedHere(d)) return nothing;
           const officeRow = office.get(d);
           if (officeRow)
-            return this.#officeAction(rowKeyOf.get(d)!, d, officeRow, distinguishOffice(d));
+            return this.#officeAction(rowKeyOf.get(d)!, d, officeRow, sharesOfficeHost(found, d));
           const add = html`<wt-button
             variant="secondary"
             data-test=${`register-${reportKey(d)}`}
@@ -4886,6 +4886,7 @@ export class PrintersScreen extends LitElement {
     return html`<wt-modal
       size="standard"
       data-test="new-printer-modal"
+      .blockStart=${this.#addPrinterBlockStart}
       heading=${t("printers.add_printer")}
       description=${t("printers.discovery_hint")}
       .open=${this.namingPrinter === null && this.addingPagePrinter === null}

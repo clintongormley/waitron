@@ -270,6 +270,7 @@ export class PrinterAddPurpose extends LitElement {
     "registerPagePrinter" | "listDeviceProfiles"
   >;
   @property({ attribute: false }) entry: PagePrinterEntry | null = null;
+  @property({ attribute: false }) blockStart?: number;
   /** What the dialog says it is adding: the device's name and address. */
   @property() description = "";
   @property({ type: Boolean }) canAssign = false;
@@ -411,6 +412,7 @@ export class PrinterAddPurpose extends LitElement {
     return html`<wt-modal
       size="standard"
       data-test="page-printer-add-modal"
+      .blockStart=${this.blockStart}
       heading=${fill("printers.purpose_setup", { device: this.suggestedName })}
       description=${this.description}
       .open=${this.entry !== null}

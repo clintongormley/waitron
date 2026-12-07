@@ -16148,6 +16148,37 @@ describe("the Add a printer dialog's discovered rows", () => {
     );
   });
 
+  it.each([
+    [390, 844, "receipt", "register-", "name-printer-modal", "cancel-printer-name"],
+    [1280, 900, "receipt", "register-", "name-printer-modal", "cancel-printer-name"],
+    [390, 844, "office", "add-page-printer-", "page-printer-add-modal", "cancel-add-page-printer"],
+    [1280, 900, "office", "add-page-printer-", "page-printer-add-modal", "cancel-add-page-printer"],
+  ])(
+    "holds the Add window's top at %ipx × %ipx through %s setup and Back",
+    async (width, height, _, add, setup, back) => {
+      await page.viewport(width, height);
+      const el = await mountRows();
+      const top = (name: string) => {
+        const dialog = q(el, `[data-test=${name}]`)!.shadowRoot!.querySelector("dialog")!;
+        expect(dialog.open).toBe(true);
+        return dialog.getBoundingClientRect().top;
+      };
+
+      const found = "new-printer-modal";
+      const openSetup = q(el, `[data-test^=${add}]`)!;
+      const before = top(found);
+      openSetup.click();
+      await flush(el);
+      const during = top(setup);
+      await clickAndAwaitClose(el, setup, back);
+      await flush(el);
+      const after = top(found);
+
+      expect(during).toBeCloseTo(before, 0);
+      expect(after).toBeCloseTo(before, 0);
+    },
+  );
+
   it("keeps the Spanish office printer kind on one line beside a phone-width action", async () => {
     const before = currentLocale();
     setLocale("es-ES");

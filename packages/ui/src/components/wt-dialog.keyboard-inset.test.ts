@@ -97,6 +97,22 @@ test("with no keyboard, a plain wt-dialog's height is the page less 24px margins
   expect(rect.top).toBeCloseTo(24, 0);
 });
 
+test("keeps a modal at its supplied top edge whenever the keyboard leaves room", async () => {
+  await page.viewport(390, 640);
+  const { dialog, button } = await openTall("wt-modal", 'size="standard" block-start="180"', {});
+  const top = () => dialog.getBoundingClientRect().top;
+  expect(top()).toBeCloseTo(180, 0);
+
+  host.style.setProperty("--wt-keyboard-top", "87px");
+  host.style.setProperty("--wt-keyboard-inset", "361px");
+  expect(top()).toBeCloseTo(95, 0);
+  expect(button.getBoundingClientRect().bottom).toBeLessThanOrEqual(279);
+
+  host.style.removeProperty("--wt-keyboard-top");
+  host.style.removeProperty("--wt-keyboard-inset");
+  expect(top()).toBeCloseTo(180, 0);
+});
+
 test("a full-screen dialog fills the visible band with no outer scroller or tab stop", async () => {
   await page.viewport(390, 640);
   const el = (await mount(`

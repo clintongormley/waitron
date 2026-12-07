@@ -2,6 +2,7 @@ import { css, type LitElement } from "lit";
 import type { WtDataTable, WtModal } from "@waitron/ui";
 import type { DiscoveredPrinter, PagePrinterEntry, PrintAgentRow } from "../api/printing-api.js";
 import type { StringKey } from "../i18n/strings.js";
+import { discoveredPrinterLabel } from "./discovered-printer-agent-details.js";
 
 /** What an office printer's discovery row offers, judged against the venue's page printers. */
 export type OfficeRow =
@@ -103,6 +104,31 @@ export function foundPrinters(
     const { device, office } = shown!;
     return { key, device, office, reports: group.map((report) => report.device) };
   });
+}
+
+export function sharesOfficeHost(
+  found: readonly FoundPrinter[],
+  printer: DiscoveredPrinter,
+): boolean {
+  return found.some(
+    ({ device, office }) => office && device !== printer && hostOf(device) === hostOf(printer),
+  );
+}
+
+export function sharesBluetoothName(
+  displayed: readonly DiscoveredPrinter[],
+  printer: DiscoveredPrinter,
+): boolean {
+  return (
+    printer.transport === "bluetooth" &&
+    displayed.some(
+      (other) =>
+        other !== printer &&
+        other.transport === "bluetooth" &&
+        other.agentId === printer.agentId &&
+        discoveredPrinterLabel(other) === discoveredPrinterLabel(printer),
+    )
+  );
 }
 
 export const discoveryStyles = css`
