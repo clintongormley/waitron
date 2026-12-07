@@ -3689,9 +3689,9 @@ open each app's real `index.html` in a fresh browser context through the shared 
 its eight cases once per engine named in `WAITRON_STARTUP_ENGINES`, read by
 `startupEnginesFromEnv` in that command file and passed to the test through each app's
 `vitest.config.ts` `provide`. An unset, empty or blank value runs Chromium. The dashboard and till
-shards use that default. When CI selects either app's tests, `test-webkit-startup` runs both suites
-with `WAITRON_STARTUP_ENGINES=webkit`. Vitest still needs Chromium's headless shell for its driver
-page. To run both engines locally, use these commands.
+shards use that default. When CI selects the dashboard's, the till's or `ui-core`'s tests,
+`test-webkit-startup` runs both suites with `WAITRON_STARTUP_ENGINES=webkit`. Vitest still needs
+Chromium's headless shell for its driver page. To run both engines locally, use these commands.
 
 ```sh
 pnpm --filter @waitron/till exec playwright install webkit   # once; into the shared Playwright cache
@@ -3765,8 +3765,9 @@ WAITRON_DASHBOARD_WEBKIT=1 pnpm --filter @waitron/dashboard exec vitest run src/
 
 `test-webkit-startup` also runs `packages/ui-core/src/components/wt-form-actions.held.test.ts` in
 WebKit, and the package's own run takes it in Chromium. Setting `WAITRON_UI_CORE_WEBKIT=1` adds a
-`webkit` instance to `ui-core`'s browser project for that file alone. WebKit 27.2 has no
-scroll-state container queries, so there the row's line and the strip below it come from
+`webkit` instance to `ui-core`'s browser project for that file alone. In Playwright 1.65.2's
+WebKit 27.2, measured on macOS on 2026-12-07, `CSS.supports("container-type: scroll-state")` is
+false and `CSS.supports("animation-timeline: view()")` true, so there the row's line and the strip below it come from
 scroll-driven animations; the file checks both engines show them while the row is held and not
 once it rests.
 

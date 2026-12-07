@@ -108,7 +108,8 @@ export class WtFormActions extends LitElement {
           animation-timeline: view(block calc(100% - var(--below, 0px) - var(--wt-space-2)) 0px);
         }
 
-        /* A box without display has no place to follow, so it is always laid out, and hidden. */
+        /* With display: none the view timeline has nothing to follow, so here the strip stays laid
+           out, hidden until held. */
         .below {
           display: block;
           visibility: hidden;
