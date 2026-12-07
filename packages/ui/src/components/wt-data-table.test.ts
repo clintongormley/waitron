@@ -2098,21 +2098,6 @@ test("in a tree, a parent that keeps its children's order keeps it during a sear
   ]);
 });
 
-test("in a tree, a row kept only under a match comes after its ranked siblings, in column order", async () => {
-  const bar: MenuNode[] = [
-    { id: "bar", parent: null, name: "Gin bar" },
-    { id: "absinthe", parent: "bar", name: "Absinthe" },
-    { id: "sloe", parent: "bar", name: "Sloe gin" },
-    { id: "bitters", parent: "bar", name: "Bitters" },
-    { id: "gin", parent: "bar", name: "Gin" },
-  ];
-  const el = await menuTree({ rows: bar, searchOpensPath: true });
-  expect(menuKeys(el)).toEqual(["bar", "gin", "sloe", "absinthe", "bitters"]);
-  el.sortDirection = "descending";
-  await el.updateComplete;
-  expect(menuKeys(el)).toEqual(["bar", "gin", "sloe", "bitters", "absinthe"]);
-});
-
 test("in a tree, a parent that matches sorts by its own closeness, not its children's", async () => {
   const el = await menuTree({
     rows: [
@@ -2165,7 +2150,7 @@ test("sortedSiblings gives the order a tree draws siblings in, during a search a
 });
 
 test("a search of only punctuation empties a tree", async () => {
-  const el = await menuTree({ searchTerm: "&", searchOpensPath: true });
+  const el = await menuTree({ searchTerm: "&" });
   expect(menuKeys(el)).toEqual([]);
 });
 
@@ -2549,7 +2534,7 @@ test("in a tree, sortedSiblings does not walk the tree again while nothing has c
   expect(el.sortedSiblings(children).map(({ id }) => id)).toEqual(["virgin", "gin"]);
 });
 
-test("in a tree, sortedSiblings and shownKeys read a new parent lookup, row key or path rule at once", async () => {
+test("in a tree, sortedSiblings and shownKeys read a new parent lookup or row key at once", async () => {
   const el = await menuTree();
   const food = nodes[3]!;
   const spirits = nodes[5]!;
@@ -2567,8 +2552,6 @@ test("in a tree, sortedSiblings and shownKeys read a new parent lookup, row key 
   ];
   el.rowParent = (r: MenuNode) => r.parent;
   expect(el.shownKeys()).toEqual(["bar"]);
-  el.searchOpensPath = true;
-  expect(el.shownKeys()).toEqual(["bar", "absinthe"]);
 });
 
 test("a filter that reads something outside the table is asked again when the table redraws", async () => {
@@ -6956,7 +6939,7 @@ const pathRows: TreeRow[] = [
   { id: "drinks", parent: null, name: "Drinks" },
 ];
 
-test("without searchOpensPath a search keeps today's rule: a matching branch stays as it was, and nothing under a match is kept", async () => {
+test("a tree search leaves a matching branch as it was, and keeps nothing under a match", async () => {
   const el = await treeTable({ initiallyCollapsed: true, rows: pathRows, searchTerm: "food" });
   expect(treeKeys(el)).toEqual(["food"]);
   el.shadowRoot!.querySelector<HTMLButtonElement>(
@@ -6965,39 +6948,6 @@ test("without searchOpensPath a search keeps today's rule: a matching branch sta
   await el.updateComplete;
   expect(treeKeys(el)).toEqual(["food", "break"]);
   expect(el.shadowRoot!.querySelector('tr[data-row-key="break"] button.tree-toggle')).toBeNull();
-});
-
-test("while searching, a branch that matches and holds a match is held open without a toggle", async () => {
-  const el = await treeTable({
-    initiallyCollapsed: true,
-    rows: pathRows,
-    searchTerm: "food",
-    searchOpensPath: true,
-  });
-  expect(treeKeys(el)).toEqual(["food", "break"]);
-  expect(el.shadowRoot!.querySelector('tr[data-row-key="food"] button.tree-toggle')).toBeNull();
-  el.shadowRoot!.querySelector<HTMLButtonElement>(
-    'tr[data-row-key="break"] button.tree-toggle',
-  )!.click();
-  await el.updateComplete;
-  expect(treeKeys(el)).toEqual(["food", "break", "eggs"]);
-  el.searchTerm = "";
-  await el.updateComplete;
-  expect(treeKeys(el)).toEqual(["food", "drinks"]);
-});
-
-test("while searching, what passes the filters under a match stays reachable, closed as it was", async () => {
-  const el = await treeTable({
-    initiallyCollapsed: true,
-    searchTerm: "breakfast",
-    searchOpensPath: true,
-  });
-  expect(treeKeys(el)).toEqual(["food", "break"]);
-  el.shadowRoot!.querySelector<HTMLButtonElement>(
-    'tr[data-row-key="break"] button.tree-toggle',
-  )!.click();
-  await el.updateComplete;
-  expect(treeKeys(el)).toEqual(["food", "break", "eggs"]);
 });
 
 test("a filter alone holds open only a branch kept to place a match, not one that passes it", async () => {
@@ -7041,9 +6991,6 @@ test("shownKeys lists the rows the search and filters leave, including those a c
   el.searchTerm = "breakfast";
   await el.updateComplete;
   expect(el.shownKeys()).toEqual(["food", "break"]);
-  el.searchOpensPath = true;
-  await el.updateComplete;
-  expect(el.shownKeys()).toEqual(["food", "break", "eggs"]);
   el.searchTerm = "";
   el.columns = [
     {
@@ -7211,31 +7158,6 @@ test("expandAllIncludes limits Expand all, Collapse all and the button's label t
   expect(treeKeys(el)).toEqual(["food", "break", "eggs", "drinks"]);
 });
 
-test("while searching, a row under a match that the filters drop stays out", async () => {
-  const columns: DataTableColumn<TreeRow>[] = [
-    {
-      key: "name",
-      label: "Name",
-      cell: (row) => row.name,
-      sortValue: (row) => row.name,
-      searchValue: (row) => row.name,
-      filter: {
-        label: "Kind",
-        allLabel: "Any kind",
-        value: (row) => (row.id === "eggs" ? "drop" : "keep"),
-        options: [
-          { value: "keep", label: "Keep" },
-          { value: "drop", label: "Drop" },
-        ],
-        initial: "keep",
-      },
-    },
-  ];
-  const el = await treeTable({ columns, searchTerm: "breakfast", searchOpensPath: true });
-  expect(treeKeys(el)).toEqual(["food", "break"]);
-  expect(el.shadowRoot!.querySelector('tr[data-row-key="break"] button.tree-toggle')).toBeNull();
-});
-
 test("Collapse all never counts an always-open branch as closed", async () => {
   const el = await treeTable({
     expandAllLabel: "Expand all",
@@ -7331,52 +7253,8 @@ test("while searching, a row under a branch that does not match stays out", asyn
   const el = await treeTable({
     rows: [...treeRows, { id: "cola", parent: "drinks", name: "Cola" }],
     searchTerm: "eggs",
-    searchOpensPath: true,
   });
   expect(treeKeys(el)).toEqual(["food", "break", "eggs"]);
-});
-
-test("while searching, rows two levels under a match stay reachable", async () => {
-  const el = await treeTable({
-    initiallyCollapsed: true,
-    searchTerm: "food",
-    searchOpensPath: true,
-  });
-  expect(treeKeys(el)).toEqual(["food"]);
-  for (const key of ["food", "break"]) {
-    el.shadowRoot!.querySelector<HTMLButtonElement>(
-      `tr[data-row-key="${key}"] button.tree-toggle`,
-    )!.click();
-    await el.updateComplete;
-  }
-  expect(treeKeys(el)).toEqual(["food", "break", "eggs"]);
-});
-
-test("while searching, a row that matches or sits under a match is not marked ancestor-only", async () => {
-  const seen: Record<string, boolean> = {};
-  const el = await treeTable({
-    rows: [
-      { id: "food", parent: null, name: "Food" },
-      { id: "break", parent: "food", name: "Breakfast" },
-      { id: "eggs", parent: "break", name: "Eggs with food" },
-    ],
-    columns: [
-      {
-        key: "name",
-        label: "Name",
-        sortValue: (row) => row.name,
-        searchValue: (row) => row.name,
-        cell: (row, context) => {
-          seen[row.id] = context.ancestorOnly;
-          return row.name;
-        },
-      },
-    ],
-    searchTerm: "food",
-    searchOpensPath: true,
-  });
-  expect(treeKeys(el)).toEqual(["food", "break", "eggs"]);
-  expect(seen).toEqual({ food: false, break: false, eggs: false });
 });
 
 test("a clickable row, pinned cell included, takes the lifted surface while hovered or keyboard-focused", async () => {
@@ -9569,20 +9447,9 @@ test("A461 roots tied on closeness use the chosen column sort", async () => {
   expect(treeKeys(el)).toEqual(["z", "a"]);
 });
 
-test("A461 flat search flag leaves flat tables and legacy trees alone", async () => {
+test("A461 flat search flag leaves flat tables alone", async () => {
   const flat = await table({ flatTreeSearch: true, searchable: true });
   expect(rowText(flat)).toEqual(["Bea2Edit", "Ada10Edit"]);
-  const tree = await a461Table({ flatTreeSearch: false, searchOpensPath: true });
-  expect(treeKeys(tree)).toEqual([
-    "drinks",
-    "coffee",
-    "iced",
-    "ice",
-    "espresso",
-    "ginger",
-    "desserts",
-    "cake",
-  ]);
 });
 
 test("A461 opened search branches preserve child order and context", async () => {

@@ -424,43 +424,6 @@ test("a search alone in an opted-in tree gives its cells no filter matches, and 
   );
 });
 
-test("a tree without flat search finds rows its candidate narrowing would leave out", async () => {
-  const asked = vi.fn((rows: readonly TreeRow[]) => rows.filter((row) => row.id !== "retired"));
-  const el = await treeTable({
-    rows: candidateRows,
-    flatTreeSearch: false,
-    filterCandidates: asked,
-    searchTerm: "retired",
-  });
-  expect(el.shownKeys()).toEqual(["retired"]);
-  expect(asked).not.toHaveBeenCalled();
-});
-
-test("a flat tree search ignores searchOpensPath: a row its candidates leave out shows only as a match's context row", async () => {
-  const el = await treeTable({
-    rows: [
-      { id: "a", parent: null, name: "Coffee" },
-      { id: "b", parent: "a", name: "Beans" },
-      { id: "c", parent: "b", name: "Coffee beans" },
-      { id: "d", parent: "a", name: "Old beans" },
-    ],
-    columns: [
-      {
-        ...treeColumns[0]!,
-        cell: (row, { ancestorOnly }) => `${row.name}${ancestorOnly ? " (context)" : ""}`,
-      },
-    ],
-    filterCandidates: (rows) => rows.filter((row) => row.id !== "b" && row.id !== "d"),
-    rowCollapsible: (row) => row.id === "b",
-    searchOpensPath: true,
-    searchTerm: "coffee",
-  });
-  expect(el.shownKeys()).toEqual(["a", "b", "c"]);
-  expect(el.shadowRoot!.querySelector('tr[data-row-key="b"] td')!.textContent).toContain(
-    "Beans (context)",
-  );
-});
-
 test("a filter alone in an opted-in tree shows only the rows its candidates keep, such as folders that hold a matching row", async () => {
   const productStatus: Record<string, string> = { espresso: "active", iced: "off" };
   const isFolder = (row: TreeRow) => !(row.id in productStatus);

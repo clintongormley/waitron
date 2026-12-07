@@ -35,8 +35,6 @@ export function visibleTree<Row>(
   visible: readonly Row[],
   rowKey: (row: Row, index: number) => string,
   parentOf: (row: Row) => string | null,
-  searching: boolean,
-  passesFilters: (row: Row) => boolean,
   filterOpensBranch?: (row: Row) => boolean,
 ) {
   const keys = rows.map((row, index) => rowKey(row, index));
@@ -59,28 +57,10 @@ export function visibleTree<Row>(
       parentKey = parent ? parentOf(parent) : null;
     }
   });
-  const below = new Set<string>();
-  if (searching) {
-    let grew = true;
-    while (grew) {
-      grew = false;
-      rows.forEach((row, index) => {
-        const key = keys[index]!;
-        const parent = parentOf(row);
-        if (matched.has(key) || below.has(key) || parent === null) return;
-        if (!matched.has(parent) && !below.has(parent)) return;
-        if (!passesFilters(row)) return;
-        below.add(key);
-        grew = true;
-      });
-    }
-  }
-  const included = new Set([...matched, ...ancestors, ...below]);
-  const ancestorOnly = new Set(
-    [...ancestors].filter((key) => !matched.has(key) && !below.has(key)),
-  );
-  const heldOpen = searching ? ancestors : filterOpensBranch ? new Set(ancestorOnly) : ancestorOnly;
-  if (!searching && filterOpensBranch) {
+  const included = new Set([...matched, ...ancestors]);
+  const ancestorOnly = new Set([...ancestors].filter((key) => !matched.has(key)));
+  const heldOpen = filterOpensBranch ? new Set(ancestorOnly) : ancestorOnly;
+  if (filterOpensBranch) {
     for (const key of ancestors) {
       const row = rowByKey.get(key);
       if (row !== undefined && filterOpensBranch(row)) heldOpen.add(key);

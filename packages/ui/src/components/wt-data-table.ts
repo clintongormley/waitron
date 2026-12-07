@@ -915,10 +915,6 @@ export class WtDataTable<Row = unknown> extends LitElement {
   /** With `initiallyCollapsed` and a `viewKey`, the browser's local storage keeps the branches a
    * person opens, under `${viewKey}:expanded`, and opens them on the next visit. */
   @property({ type: Boolean }) rememberExpanded = false;
-  /** In a tree, while a search is typed, holds open every row above a match, and keeps what passes
-   * the filters under a match reachable. Off, only a row kept solely to place a match is held open. */
-  @property({ type: Boolean }) searchOpensPath = false;
-
   @property({ type: Boolean }) flatTreeSearch = false;
 
   /** Narrows the candidates used by a tree with `flatTreeSearch`. */
@@ -2207,7 +2203,6 @@ export class WtDataTable<Row = unknown> extends LitElement {
       this.searchable ? this.searchText : this.searchTerm,
       this.rowKey,
       this.rowParent,
-      this.searchOpensPath,
       this.flatTreeSearch,
       this.filterCandidates,
       this.filterOpensBranch,
@@ -2252,7 +2247,7 @@ export class WtDataTable<Row = unknown> extends LitElement {
     const searched = this.#searched();
     if (searched.tree === undefined && this.#flatSearching()) {
       const entries = this.#flatSearchEntries();
-      const context = this.#treeVisible(searched.candidates, false);
+      const context = this.#treeVisible(searched.candidates);
       searched.tree = {
         entries,
         shown: {
@@ -2265,7 +2260,7 @@ export class WtDataTable<Row = unknown> extends LitElement {
       };
     }
     if (searched.tree === undefined) {
-      const shown = this.#treeVisible(searched.visible, searched.ranks !== undefined);
+      const shown = this.#treeVisible(searched.visible);
       const byKey = this.#rowsByKey();
       searched.tree = { shown, byKey, ranks: this.#treeRanks(shown.rows, byKey, searched.ranks) };
     }
@@ -2297,7 +2292,7 @@ export class WtDataTable<Row = unknown> extends LitElement {
     const indexOf = new Map(this.rows.map((row, index) => [row, index]));
     const keyOf = (row: Row) => this.rowKey(row, indexOf.get(row)!);
     const { candidates, visible, ranks } = this.#searched();
-    const allowed = this.#treeVisible(candidates, false).rows;
+    const allowed = this.#treeVisible(candidates).rows;
     const present = new Set(allowed.map(keyOf));
     const children = new Map<string, Row[]>();
     for (const row of allowed) {
@@ -2328,15 +2323,12 @@ export class WtDataTable<Row = unknown> extends LitElement {
     return out;
   }
 
-  #treeVisible(visible: readonly Row[], searchTyped: boolean): TreeShown<Row>["shown"] {
-    const active = this.#activeFilters();
+  #treeVisible(visible: readonly Row[]): TreeShown<Row>["shown"] {
     return visibleTree(
       this.rows,
       visible,
       (row, index) => this.rowKey(row, index),
       (row) => this.rowParent!(row),
-      this.searchOpensPath && searchTyped,
-      (row) => this.#passesFilters(row, active),
       this.#filteringTree() ? this.filterOpensBranch : undefined,
     );
   }
