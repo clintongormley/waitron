@@ -1,6 +1,11 @@
 import { published } from "@waitron/customer-menu/testing";
 import { registerIcons } from "@waitron/ui";
-import { chooseFiles, chooseOption, loadPhoneFont, PHONE_FONT } from "@waitron/ui/src/test-helpers.js";
+import {
+  chooseFiles,
+  chooseOption,
+  loadPhoneFont,
+  PHONE_FONT,
+} from "@waitron/ui/src/test-helpers.js";
 import {
   DEFAULT_CUSTOMER_MENU_PRINT,
   type CustomerMenuAppearance,
