@@ -1,7 +1,7 @@
 import { css, html, nothing, unsafeCSS, type TemplateResult } from "lit";
 import { repeat } from "lit/directives/repeat.js";
 import { formatMoney } from "@waitron/shared";
-import type { ZoneTab } from "@waitron/ui";
+import { formMessage, formMessageStyles, type ZoneTab } from "@waitron/ui";
 import "@waitron/ui/src/components/wt-disclosure.js";
 import "@waitron/ui/src/components/wt-toast.js";
 import { emptyReadMessage } from "@waitron/ui/src/empty-read-message.js";
@@ -227,8 +227,11 @@ export function floorStationList(
   return html`<div class="floor-jobs station-collection" data-floor-job-list>
     <h2>${name}</h2>
     <p>
-      ${t("floor.job_to_collect")} ·
-      ${countText(rows.length, "floor.job_table_count", "floor.job_table_one")}
+      ${t("floor.job_to_collect")}${
+        rows.length === 0
+          ? nothing
+          : ` · ${countText(rows.length, "floor.job_table_count", "floor.job_table_one")}`
+      }
     </p>
     ${undoCollection(actions.collect)}
     ${
@@ -406,9 +409,17 @@ function floorStationRow(station: StationReady, open?: (id: string) => void): Te
   </li>`;
 }
 
+export function floorRefusal(refusal: string | null) {
+  return refusal === null ? nothing : html`<div data-floor-refusal>${formMessage(refusal)}</div>`;
+}
+
 export const floorJobListStyles = css`
+  ${formMessageStyles}
   .screen[data-floor-footer]:has(> .floor-jobs) {
     padding-inline: env(safe-area-inset-left) env(safe-area-inset-right);
+  }
+  .screen[data-floor-footer]:has(> .floor-jobs) > [data-floor-refusal] {
+    margin-inline: var(--wt-space-3);
   }
   .floor-jobs[data-floor-calm] {
     display: flex;
@@ -570,6 +581,9 @@ export const floorJobListStyles = css`
     box-sizing: border-box;
     inline-size: min(100%, 800px);
     padding: var(--wt-space-3);
+  }
+  .station-collection .floor-job-undo + ul {
+    margin-block-start: var(--wt-space-2);
   }
   .station-collection h2 {
     margin: 0;

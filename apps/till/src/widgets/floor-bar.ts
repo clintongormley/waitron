@@ -24,6 +24,7 @@ import { floorBreakStrip } from "./floor-clock-controls.js";
 import { floorMenuLayers, type FloorMenuLayer } from "./floor-menu-layers.js";
 import { collectedMinutes, type FloorCollectionJob } from "../state/floor-jobs.js";
 
+import "@waitron/ui/src/components/wt-lozenge.js";
 import "@waitron/ui/src/components/wt-menu-row.js";
 
 export type ZoneJob = {
@@ -546,12 +547,14 @@ export function zoneMark({
   pill,
   warning,
 }: Omit<ZoneJob, "kind"> & { kind?: MapKind }) {
-  return html`<span
-    class="floor-zone-mark"
-    data-mark=${kind ?? nothing}
-    ?data-mark-warning=${warning}
-    >${pill ?? words}</span
-  >`;
+  if (kind === "ready")
+    return html`<wt-lozenge
+      class="floor-zone-badge"
+      data-mark="ready"
+      tone=${warning ? "warning" : "success"}
+      >${pill ?? words}</wt-lozenge
+    >`;
+  return html`<span class="floor-zone-mark" data-mark=${kind ?? nothing}>${pill ?? words}</span>`;
 }
 
 export function floorOtherZone(

@@ -27,8 +27,11 @@ export const floorZoneMarkStyles = css`
   [data-mark="clearing"] {
     --floor-mark-outline: var(--wt-field-line-width) dashed var(--wt-color-warning);
   }
+  .floor-zone-badge,
   .floor-zone-mark {
     margin-inline-start: auto;
+  }
+  .floor-zone-mark {
     padding: calc(var(--wt-space-1) / 2) var(--wt-space-2);
     border-radius: var(--wt-radius-full);
     background: var(--floor-mark-color, var(--wt-color-field-fill));

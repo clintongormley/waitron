@@ -448,11 +448,48 @@ it("shows the chosen collection station across the device’s zones until staff 
   tables = tables.map((table) => ({ ...table, signals: [] }));
   emit(floor(el)!, "floor-refresh", { poll: true });
   await expect.element(page.getByText("Nothing to collect", { exact: true })).toBeVisible();
+  await expect.element(page.getByText("To collect", { exact: true })).toBeVisible();
   await expect.element(heading).toBeVisible();
   await page.getByRole("button", { name: "Bar", exact: true }).click();
   await page.getByRole("menuitemradio", { name: "Comedor", exact: true }).click();
   await expect.element(page.getByRole("button", { name: "Comedor", exact: true })).toBeVisible();
   await expect.element(heading).not.toBeInTheDocument();
+});
+
+it("keeps the station collection Undo bar one row gap above the remaining dishes", async () => {
+  const el = await phone({
+    getTablesState: vi.fn(async () => [
+      seated({ signals: [ready] }),
+      { ...table7, signals: [ready] },
+    ]),
+  });
+  await page.getByRole("button", { name: "Comedor", exact: true }).click();
+  await page.getByRole("menuitemradio", { name: "Bar Collect", exact: true }).click();
+  await collect().click();
+  await expect.element(undo()).toBeVisible();
+  const list = floor(el)!.shadowRoot!.querySelector(".station-collection")!;
+  const bar = list.querySelector("wt-toast")!.getBoundingClientRect();
+  const row = list.querySelector("[data-job=ready]")!.getBoundingClientRect();
+  expect(row.top - bar.bottom).toBeCloseTo(8);
+});
+
+it("shows an overdue station’s badge without an outline", async () => {
+  const overdue = {
+    ...ready.byStation[0]!,
+    oldestReadyAt: new Date(Date.now() - 9 * 60_000).toISOString(),
+  };
+  await phone({
+    getTablesState: vi.fn(async () => [
+      seated({ signals: [{ kind: "ready", byStation: [overdue] }] }),
+    ]),
+  });
+  await page.getByRole("button", { name: "Comedor", exact: true }).click();
+  const choice = page.getByRole("menuitemradio", { name: /Bar.*Collect.*min ago/ });
+  await expect.element(choice).toBeVisible();
+  const badge = choice.element().querySelector('[data-mark="ready"]')!;
+  const paint = getComputedStyle(badge.shadowRoot?.querySelector("span") ?? badge);
+  expect(paint.outlineStyle).toBe("none");
+  expect(paint.borderTopStyle).toBe("none");
 });
 
 it("fits three station rows above the footer on a sideways 844 × 390 demo till", async () => {
@@ -583,18 +620,26 @@ it("applies a completed Floor collection to the order opened while it was sendin
   );
 });
 
-it("shows a collection refusal and refreshes without offering Undo", async () => {
-  const markServed = vi.fn().mockRejectedValue({ code: "party.out_of_date" });
-  const getTablesState = vi.fn().mockResolvedValue([seated({ signals: [ready] })]);
-  await phone({ markServed, getTablesState });
-  const before = getTablesState.mock.calls.length;
+it.each(["Floor", "station"])(
+  "shows a collection refusal in the %s alert and refreshes",
+  async (view) => {
+    const markServed = vi.fn().mockRejectedValue({ code: "party.out_of_date" });
+    const getTablesState = vi.fn().mockResolvedValue([seated({ signals: [ready] })]);
+    await phone({ markServed, getTablesState });
+    if (view === "station") {
+      await page.getByRole("button", { name: "Comedor", exact: true }).click();
+      await page.getByRole("menuitemradio", { name: "Bar Collect", exact: true }).click();
+    }
+    const before = getTablesState.mock.calls.length;
 
-  await collect().click();
-  const refusal = page.getByText(codeMessage("party.out_of_date"), { exact: true });
-  await expect.element(refusal).toBeVisible();
-  expect(getTablesState.mock.calls.length).toBeGreaterThan(before);
-  expect(undo().query()).toBeNull();
-});
+    await collect().click();
+    const refusal = page.getByText(codeMessage("party.out_of_date"), { exact: true });
+    await expect.element(refusal).toBeVisible();
+    await expect.element(refusal).toHaveAttribute("role", "alert");
+    expect(getTablesState.mock.calls.length).toBeGreaterThan(before);
+    expect(undo().query()).toBeNull();
+  },
+);
 
 it("leaves collection rows openable on a profile that cannot hand over orders", async () => {
   await phone({}, ["take-orders"]);

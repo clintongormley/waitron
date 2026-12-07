@@ -209,8 +209,8 @@ describe("till-floor-screen: dragging on today's plan", () => {
 
     expect(drawnAt(el, "t1")).toBe(2);
     expect(refusal(el)).toBe("That table is fixed in place");
-    expect(el.shadowRoot!.querySelector("[data-floor-refusal]")!.getAttribute("role")).toBe(
-      "status",
+    expect(el.shadowRoot!.querySelector("[data-floor-refusal] [role=alert]")?.textContent).toBe(
+      "That table is fixed in place",
     );
     expect(refreshes.count).toBe(1);
   });

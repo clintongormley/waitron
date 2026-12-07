@@ -102,6 +102,7 @@ import { helpAnchorStyles, helpBadge } from "../widgets/help-badge.js";
 import {
   floorJobList,
   floorJobListStyles,
+  floorRefusal,
   floorStationList,
   floorStationSummary,
   transferJobs,
@@ -1143,7 +1144,7 @@ export class TillFloorScreen extends LitElement {
                   ${codeMessage("service_zone.mode_incompatible")}
                 </p>`
         }
-        ${this.refusal === null ? nothing : html`<p data-floor-refusal role="status">${this.refusal}</p>`}
+        ${floorRefusal(this.refusal)}
         ${(() => {
           const zone = this.#showAllZones ? undefined : this.zones.find((z) => z.id === activeKey);
           return zone?.closesAt
@@ -1229,8 +1230,7 @@ export class TillFloorScreen extends LitElement {
       tabindex="-1"
       aria-label=${t("floor.title")}
     >
-      ${this.refusal === null ? nothing : html`<p data-floor-refusal role="status">${this.refusal}</p>`}
-      ${content}${this.#dialogs()}
+      ${floorRefusal(this.refusal)} ${content}${this.#dialogs()}
     </section>`;
   }
 
