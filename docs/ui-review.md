@@ -119,10 +119,10 @@ one line; the fix's detail belongs in its PR/commit, not here.
 2026-12-01: use `/pos/` and `/pos/tabs/<key>` for the till.
 
 2026-11-17: the till now opens at `/till/` and uses `/till/tabs/<key>`; the bare box address
-opens the dashboard. See the [current navigation contract](developers/design-system.md#fixed-device-screens).
+opens the dashboard. See the [current navigation contract](superpowers/specs/2026-12-01-a1761-pos-device-design.md).
 
 2026-10-16: the canvas navigation described in this historical walk is retired by A182 part 2.
-Use the [fixed device screens](developers/design-system.md#fixed-device-screens) contract for
+Use the [fixed device screens](superpowers/specs/2026-12-01-a1761-pos-device-design.md) contract for
 current primary navigation; menu Home Page, receipt and floor-plan editing remain separate.
 
 Owner scope: **all UI**. Landed as #249. Plan: UI navigation and controls.
@@ -139,7 +139,7 @@ Owner scope: **all UI**. Landed as #249. Plan: UI navigation and controls.
   (2026-10-17), menu memory belongs to the device, profile and zone for one service-period occurrence,
   including another operator's login or a browser restart. A boundary expires the choice; an active
   basket, draft or request defers the grid/default change until the next safe empty order.
-  2026-12-02: the [current till navigation contract](developers/design-system.md#fixed-device-screens)
+  2026-12-02: the [current till navigation contract](superpowers/specs/2026-12-01-a1761-pos-device-design.md)
   gives table Pay, Split equally and the guest's share their own steps.
 - Remember vegan, vegetarian, no-meat and no-fish filters throughout the login, shared by counter and
   table ordering. New and parked orders retain the selection; a new login clears it. Filter changes

@@ -1,6 +1,6 @@
 /**
  * A product file does not write its own group of `aria-pressed` buttons: one choice is the joined
- * bar (`wt-segmented-control`, docs/developers/design-system.md → Tabs and the joined bar) and
+ * bar (`wt-segmented-control`, DESIGN.md → Patterns → Tabs, pick-one bar and on/off pills) and
  * several at once are round pills (`togglePill`). Each listed file is held to its number of such groups;
  * the numbers only shrink.
  *

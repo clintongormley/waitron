@@ -648,8 +648,8 @@ spec" is `docs/superpowers/specs/2026-11-26-till-handheld-redesign-design.md`.
 
 ### List rows
 
-- **Use:** dashboard: `wt-data-table` rows, opening from a click anywhere; on a phone, `phoneRow` (`apps/dashboard/src/widgets/phone-row.ts`): bold name, status at the end, muted details under, ⋮ kept. Till: `wt-menu-row` (label, muted value, › when it opens a step, no leading icon); `wt-answer-row` (answer with detail and amount); `wt-choice-tile size="row"` (found receipt's actions, leading icon).
-- **Owner decision:** click anywhere, 3 Dec 2026 (`.claude/rules/ui.md`); phone rows, 4 Dec 2026, Devices and Card readers only (`docs/superpowers/specs/2026-12-04-a1851-devices-and-pairing-design.md` Q9, `…-a1854-card-readers-design.md` Q5); till rows, the till spec §14.2 and §7.13.
+- **Use:** dashboard: `wt-data-table` rows, opening from a click anywhere. A row or Edit action that opens an item is a real link to that item's address: a plain click opens it in place, a new tab opens it on its own page; tables outside `wt-data-table` (a product's attached Extras and Options) use the same shared row link. On a phone, `phoneRow` (`apps/dashboard/src/widgets/phone-row.ts`): bold name, status at the end, muted details under, ⋮ kept. Till: `wt-menu-row` (label, muted value, › when it opens a step, no leading icon); `wt-answer-row` (answer with detail and amount); `wt-choice-tile size="row"` (found receipt's actions, leading icon).
+- **Owner decision:** click anywhere, 3 Dec 2026 (`.claude/rules/ui.md`); real links, 4 Dec 2026 (`docs/superpowers/specs/2026-12-04-items-open-as-links-design.md`); phone rows, 4 Dec 2026, Devices and Card readers only (`docs/superpowers/specs/2026-12-04-a1851-devices-and-pairing-design.md` Q9, `…-a1854-card-readers-design.md` Q5); till rows, the till spec §14.2 and §7.13.
 - **UNDECIDED:** One row per item on a phone for every dashboard list, or only Devices and Card readers (approved 4 Dec); other lists scroll sideways today.
 - **Opened from a product:** an attached Extra or Option list, and an option opened from a product, have no address under the product. A new tab (Ctrl or Cmd click, or a middle click) opens the list or option on its own page in Extras or Options; a plain click still opens it in place over the product. This is the one exception to "a row that opens an item is a link to that item's address".
 - **Decision:** the watcher's rulings of 7 Dec 2026 09:11 and 12:01 (`~/waitron-campaign-h/questions.md`, A1844), inside the owner's ask of 4 Dec 2026 ("all edit-items should be actual links", `docs/superpowers/specs/2026-12-04-items-open-as-links-design.md` §1).
@@ -714,6 +714,16 @@ spec" is `docs/superpowers/specs/2026-11-26-till-handheld-redesign-design.md`.
 
 - **Use:** till: `wt-top-bar` (back as ‹ and a word, title in the centre, one outlined icon button at the right). Dashboard: `titleRowStyles` (`apps/dashboard/src/widgets/title-row.ts`): the page's h1 at the left, its main action at the right.
 - **Owner decision:** till, 26 Nov 2026, the till spec §14.2; dashboard, approved page by page (Card readers, 4 Dec 2026, card-readers spec question 5; Printers, `docs/superpowers/specs/2026-12-01-printers-page-design.md`); no general rule recorded.
+
+### Sub-page heading
+
+- **Use:** no shared piece yet.
+- **UNDECIDED:** two approved forms. A335 (owner, 8 Oct 2026): "<parent> ›" on a line of its own above the page's `h1`, the parent an underlined link inside a named `nav`, and a short fact in brackets after the `h1`. The menu editor (owner, 24 Nov 2026, `docs/superpowers/specs/2026-11-24-menu-editor-redesign-design.md` decision 1): one line, **Menus › Casa Delgado**, at a list page's heading height, with no brackets; that spec replaces A335 for the menu editor, and, as the spec writer's own call, for the set menu's page that shares its heading; other sub-pages were left unchanged.
+
+### ☰ and ⋮
+
+- **Use:** ☰ (`hamburger`) opens a screen's own navigation and tools, once per screen, as the till's ☰ in its bottom bar does (`apps/till/src/widgets/floor-bar.ts`). ⋮ (`kebab`, `wt-row-actions`' default icon) opens the actions of one item, once per row or card.
+- **Owner decision:** none recorded.
 
 ### Help bubble
 

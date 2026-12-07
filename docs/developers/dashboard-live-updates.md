@@ -132,7 +132,7 @@ whether the message came from a read (Payments' `#readErrorShown`, set only thro
 only a read's message; a reload that runs after a successful action and can finish after another
 action failed (the screen's actions are not serialised) clears only a read's message too; and a
 read's failure does not replace an action's message, except the period delete dialog's changed-clock
-refusal, whose impact the refusal dropped (design-system.md → Periods window). A read an action takes before its write
+refusal, whose impact the refusal dropped. A read an action takes before its write
 counts as a read's, and when an action writes and then re-reads, a failure after the write counts
 as a read's. A screen whose most recent load stopped before it started its later reads (on opening,
 on being reattached, or in the reload after a save) runs the unfinished part again from `recovered`,

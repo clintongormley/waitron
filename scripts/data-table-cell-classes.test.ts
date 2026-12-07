@@ -6,7 +6,7 @@ import { describe, expect, it } from "vitest";
 /**
  * Contract: markup a screen hands to `wt-data-table` as a cell is styled with `part=` and
  * `::part()`, never a CSS class, because the table renders it inside its own shadow root, where the
- * screen's stylesheet matches nothing (design-system.md, "Style your own cell markup with `part=`").
+ * screen's stylesheet matches nothing (design-system.md → Primitives, "Style your own cell markup with `part=`").
  * This reports each class name that a file both puts on cell markup and styles as `.name` in one
  * of its own `css` templates.
  *

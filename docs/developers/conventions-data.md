@@ -1033,7 +1033,7 @@ puts that name, or nowhere (see [public-holidays.md](public-holidays.md)). `save
 same file is the writer behind the API; a configuration import inserts a bundle's rows directly
 (below). In the dashboard, the special-day painter, opened from the Year, the Month or the Week, writes a special
 day's name, dates, Every year and the paint of each department or zone and date it changed, in one
-request (see [design-system.md](design-system.md), "Forms").
+request.
 
 **2026-10-14, A506-11.** The refusing `DELETE …/menu-periods/:periodId`, `deleteMenuPeriod` and
 `menu_period.in_use` are gone; `POST …/menu-periods/:periodId/delete` is the only delete.

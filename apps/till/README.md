@@ -20,7 +20,7 @@ the last-added strip its own space and reveal a dish when an addition creates or
 Park opens an optional-name dialog and preserves the order's existing name/number rules.
 
 2026-10-20, A738: these controls replace the earlier lists-under-products layout described in the
-historical slice notes below. The [current UI contract](../../docs/developers/design-system.md#counter-basket-and-payment-space)
+historical slice notes below. The [current UI contract](../../docs/superpowers/specs/2026-11-26-till-handheld-redesign-design.md)
 gives the status, row-panel and draft rules. The separate A739
 payment redesign remains open.
 
