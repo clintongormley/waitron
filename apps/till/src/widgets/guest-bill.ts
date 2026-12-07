@@ -159,9 +159,12 @@ export class TillGuestBill extends LitElement {
   override willUpdate(changed: PropertyValues<this>): void {
     if (changed.get("tipOffered") === true && !this.tipOffered) this.tip = null;
     const shown = this.#onTipStep;
+    const focused = this.shadowRoot!.activeElement;
     // Focus follows the step to its heading, unless it sits on the language choice, which stays.
     if (this.#shownStep !== undefined && shown !== this.#shownStep)
-      this.#refocus = !this.shadowRoot!.activeElement?.closest(".top");
+      this.#refocus = !focused?.closest(".top");
+    // Turning the phone redraws the heading in the other place, so focus on it must follow.
+    else this.#refocus = focused?.id === "guest-bill-heading";
     this.#shownStep = shown;
   }
 

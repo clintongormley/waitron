@@ -714,4 +714,58 @@ describe("till-guest-bill on a sideways phone", () => {
     );
     expect(ten!.top).toBeGreaterThanOrEqual(five!.bottom);
   });
+
+  const upright = [390, 844] as const;
+  const sideways = [844, 390] as const;
+  const heading = (el: TillGuestBill) =>
+    root(el).querySelector<HTMLElement>("#guest-bill-heading")!;
+  async function turn(el: TillGuestBill, [width, height]: readonly [number, number]) {
+    const before = heading(el);
+    await page.viewport(width, height);
+    await expect.poll(() => heading(el) !== before).toBe(true);
+    expect(heading(el).closest("header") !== null).toBe(height > width);
+    await el.updateComplete;
+  }
+
+  for (const [turned, from, to] of [
+    ["upright to sideways", upright, sideways],
+    ["sideways to upright", sideways, upright],
+  ] as const) {
+    for (const [step, tipStep] of [
+      ["the bill", false],
+      ["the tip", true],
+    ] as const) {
+      it(`keeps focus on ${step}'s heading when the phone turns ${turned} and back`, async () => {
+        const el = await mountAt(from[0], from[1]);
+        if (tipStep) await toTipStep(el);
+        heading(el).focus();
+        expect(root(el).activeElement).toBe(heading(el));
+
+        await turn(el, to);
+        expect(root(el).activeElement).toBe(heading(el));
+        await turn(el, from);
+        expect(root(el).activeElement).toBe(heading(el));
+      });
+    }
+
+    it(`leaves focus on the bill's language choice when the phone turns ${turned}`, async () => {
+      const el = await mountAt(from[0], from[1]);
+      chip(el)!.shadowRoot!.querySelector<HTMLElement>('button[part="trigger"]')!.focus();
+      expect(root(el).activeElement).toBe(chip(el));
+
+      await turn(el, to);
+      expect(root(el).activeElement).toBe(chip(el));
+    });
+
+    it(`leaves focus on a tip tile when the phone turns ${turned}`, async () => {
+      const el = await mountAt(from[0], from[1]);
+      await toTipStep(el);
+      const tile = root(el).querySelector<HTMLElement>('[data-guest-tip="10"]')!;
+      tile.shadowRoot!.querySelector<HTMLElement>("button")!.focus();
+      expect(root(el).activeElement).toBe(tile);
+
+      await turn(el, to);
+      expect(root(el).activeElement).toBe(tile);
+    });
+  }
 });
