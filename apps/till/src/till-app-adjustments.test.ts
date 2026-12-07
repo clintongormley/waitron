@@ -5993,4 +5993,34 @@ describe("a sent dish's Discount… opens the Discount sheet", () => {
     );
     expect(t("adjust.approval_reason")).toBe("{reason} needs an approver's PIN.");
   });
+
+  it("takes the approver's PIN and Enter from a keyboard, over the dish's Discount sheet", async () => {
+    const el = await openSentDiscount({
+      previewAdjustment: vi.fn().mockResolvedValue(
+        preview({
+          billTotal: { before: "40.00", after: "10.00" },
+          needsApproval: byReason,
+        }),
+      ),
+    });
+    await tap(el, '[data-reason="r-house"]');
+    await expect.poll(() => approval(el)).not.toBeNull();
+    const override = approval(el)!;
+    override.shadowRoot!.querySelector<HTMLElement>('[data-person="m-1"]')!.click();
+    await override.updateComplete;
+
+    await userEvent.keyboard("7777{Enter}");
+    await flush(el);
+
+    expect(applied()).toEqual([
+      {
+        orderId: "wo-4",
+        command: {
+          ...houseAsk,
+          submissionId: expect.any(String),
+          approver: { personId: "m-1", pin: "7777" },
+        },
+      },
+    ]);
+  });
 });
