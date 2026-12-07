@@ -877,7 +877,8 @@ the first two return focus to the button.
 Toolbar controls follow their markup order at every width: Filters, `toolbar-start`, Expand all,
 `toolbar-end`, search, then Customise. Put a screen-owned search field in `toolbar-search`. The
 table groups Search and Customise at 640 px or less (`STACKED_SEARCH_WIDTH`). When the narrow
-toolbar offers Filters and Search, they share one line with Customise wherever the controls fit.
+toolbar offers Filters, the built-in Search shares its line with Filters and Customise wherever
+they fit. A slotted Search and Customise take their own line by default at that width.
 
 Style a column's header cell by its `column-<key>` part, its sort button by `column-sort-<key>`,
 and its text label by `column-heading-<key>`.

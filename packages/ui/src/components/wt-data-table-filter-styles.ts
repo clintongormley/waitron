@@ -103,7 +103,9 @@ export const tableFilterStyles = css`
     flex-basis: 100%;
   }
 
-  :host([stacked-search]) .table-toolbar:has(> .filters-trigger) .table-search-end[data-search] {
+  :host([stacked-search])
+    .table-toolbar:has(> .filters-trigger)
+    .table-search-end[data-search]:is(:not([data-chooser]), :has(> .table-search)) {
     flex-basis: var(--compact-search-basis);
   }
 `;
