@@ -545,11 +545,17 @@ test.each([
     const unit = el.shadowRoot!.querySelector("span.unit")!;
     const drawn = document.createRange();
     drawn.selectNodeContents(unit);
-    const gap = drawn.getBoundingClientRect().left - typedTextBox(input).right;
-    expect(gap).toBeGreaterThanOrEqual(-0.5);
-    expect(gap).toBeLessThanOrEqual(1);
+    const expectSignBesideValue = () => {
+      const gap = drawn.getBoundingClientRect().left - typedTextBox(input).right;
+      expect(gap).toBeGreaterThanOrEqual(-0.5);
+      expect(gap).toBeLessThanOrEqual(1);
+    };
+    expectSignBesideValue();
     await userEvent.click(page.elementLocator(unit));
     expect(el.shadowRoot!.activeElement).toBe(input);
+    await userEvent.fill(input, locale === "es-ES" ? "12,5" : "12.5");
+    await el.updateComplete;
+    expectSignBesideValue();
   },
 );
 
