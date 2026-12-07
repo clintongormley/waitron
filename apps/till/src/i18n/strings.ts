@@ -333,6 +333,8 @@ export const en = {
   "customer_change.sent_emailed": "has been emailed to {email}",
   "customer_change.sent_issued": "has been issued",
   "customer_change.sent_failed": "has been issued but could not be sent",
+  "customer_change.send_again": "Send {number} again",
+  "customer_change.print_document": "Print {number}",
   "customer_change.not_fully_paid":
     "This invoice is not fully paid, so it cannot go to another customer.",
   "customer_change.advance_taken_off":
@@ -3335,6 +3337,8 @@ export const es: Record<StringKey, string> = {
   "customer_change.sent_emailed": "se ha enviado por correo a {email}",
   "customer_change.sent_issued": "se ha emitido",
   "customer_change.sent_failed": "se ha emitido, pero no se ha podido enviar",
+  "customer_change.send_again": "Volver a enviar {number}",
+  "customer_change.print_document": "Imprimir {number}",
   "customer_change.not_fully_paid":
     "Esta factura no está pagada del todo, así que no puede pasar a otro cliente.",
   "customer_change.advance_taken_off":

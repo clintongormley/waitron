@@ -745,6 +745,7 @@ export class TillApp extends LitElement {
         ?.shadowRoot?.querySelector("till-receipt-customer-change")
         ?.read(),
     receipt: () => this.historicalReceipt,
+    printsReceipts: () => this.#mayPrintReceipt,
   });
 
   readonly #payInvoices = payInvoiceFlows({

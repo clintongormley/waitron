@@ -176,10 +176,12 @@ function unbrokenNumbers(line: string, numbers: readonly string[]): unknown[] {
   }
 }
 
-/** The document numbers an end line names, and whether it says a document could not be sent. */
+/** The document numbers an end line names, whether it says a document could not be sent, and the
+ * controls drawn under a line that says so. */
 export interface EndLineParts {
   numbers: readonly string[];
   failed?: boolean;
+  controls?: unknown;
 }
 
 export const NO_END_PARTS: EndLineParts = { numbers: [] };
@@ -202,8 +204,9 @@ export function fullInvoiceLineNote(line: string, parts: EndLineParts = NO_END_P
   const words = unbrokenNumbers(line, parts.numbers);
   return parts.failed === true
     ? html`<div class="full-invoice-failed" tabindex="-1" data-full-invoice-line>
-        ${formMessage(html`${words}`)}
-      </div>`
+          ${formMessage(html`${words}`)}
+        </div>
+        ${parts.controls ?? nothing}`
     : html`<p class="full-invoice-line" role="status" tabindex="-1" data-full-invoice-line>
         ${words}
       </p>`;

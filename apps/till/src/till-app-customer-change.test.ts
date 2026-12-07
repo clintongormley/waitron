@@ -60,6 +60,36 @@ const moved = {
   invoice: { saleId: "invoice-8", number: "FF-0008", customer: "Other SL", sent: null },
 };
 
+const failedDetails = {
+  kind: "details",
+  corrective: {
+    saleId: "corrective-2",
+    number: "R/2",
+    customer: "Acme Catering SL",
+    sent: {
+      id: "delivery-1",
+      medium: "email",
+      designation: "original",
+      status: "failed",
+      invoiceRecipientEmail: "billing@acme.test",
+    },
+  },
+};
+
+/** The ticket's own invoice, printed: Print again offers a copy of it on the office printer. */
+const printedDeliveries = {
+  current: null,
+  originalCompleted: true,
+  originalPrinterId: "office",
+  actions: {
+    retryOriginal: null,
+    print: { printers: [{ id: "office", name: "Office", kind: "a4" }], designation: "duplicate" },
+    receiptInstead: null,
+    email: null,
+  },
+  history: [],
+};
+
 const endLine = (el: TillApp) =>
   el
     .shadowRoot!.querySelector("till-ticket-view")
@@ -152,6 +182,140 @@ describe("Change customer from Find a bill", () => {
     expect(getComputedStyle(message).color).toBe(getComputedStyle(danger).color);
     danger.remove();
     await vi.waitFor(() => expect(ticket().shadowRoot!.activeElement).toBe(line));
+  });
+
+  it("prints the ticket's own invoice, not the corrective, from Print again after the corrective could not be sent", async () => {
+    const reprintTransaction = vi.fn().mockResolvedValue(undefined);
+    const printTransactionInvoice = vi.fn().mockResolvedValue({});
+    const { el, tile, ticket } = await openInvoice([...till.capabilities, "take-orders"]);
+    Object.assign(el.api, {
+      reprintTransaction,
+      printTransactionInvoice,
+      getTransactionReceiptPrint: vi
+        .fn()
+        .mockResolvedValue({ status: "done", jobId: "job-7", canRetry: false }),
+      getTransactionDeliveries: vi.fn().mockResolvedValue(printedDeliveries),
+    });
+    await vi.waitFor(() => expect(tile()).not.toBeNull());
+    tile()!.click();
+    await flush(el);
+    el.shadowRoot!.querySelector("till-customer-change-screen")!.dispatchEvent(
+      new CustomEvent("customer-change-done", { detail: failedDetails }),
+    );
+    await vi.waitFor(() => expect(endLine(el)).toContain("could not be sent"));
+    const control = (test: string) =>
+      ticket().shadowRoot!.querySelector<HTMLElement>(`[data-test="${test}"]`);
+    const press = async (test: string) => {
+      await vi.waitFor(() => expect(control(test)).not.toBeNull());
+      control(test)!.click();
+      await flush(el);
+    };
+    await press("document-print-toggle");
+    await press("document-invoice");
+    await press("print-invoice");
+    await vi.waitFor(() => expect(printTransactionInvoice).toHaveBeenCalled());
+    expect(printTransactionInvoice.mock.calls.map(([saleId]) => saleId)).toEqual(["invoice-7"]);
+    // The Receipt choice's copy button sends the ticket's `reprint`.
+    ticket().dispatchEvent(new CustomEvent("reprint", { bubbles: true, composed: true }));
+    await vi.waitFor(() => expect(reprintTransaction).toHaveBeenCalled());
+    expect(reprintTransaction.mock.calls.map(([saleId]) => saleId)).toEqual(["invoice-7"]);
+  });
+
+  /** Files `detail` from the screen opened over FF-0007; the ticket and its end line's controls. */
+  async function filed(detail: unknown, api: Record<string, unknown> = {}) {
+    const { el, tile, ticket } = await openInvoice([...till.capabilities, "take-orders"]);
+    Object.assign(el.api, api);
+    await vi.waitFor(() => expect(tile()).not.toBeNull());
+    tile()!.click();
+    await flush(el);
+    el.shadowRoot!.querySelector("till-customer-change-screen")!.dispatchEvent(
+      new CustomEvent("customer-change-done", { detail }),
+    );
+    await vi.waitFor(() => expect(endLine(el)).toContain("could not be sent"));
+    const control = (name: string) =>
+      ticket().shadowRoot!.querySelector<HTMLElement>(`[data-end-line-${name}]`);
+    return { el, ticket, control };
+  }
+
+  it("sends the corrective that could not be sent again from beside the end line, through Find a bill's retry", async () => {
+    const retryTransactionEmail = vi.fn().mockResolvedValue({
+      ...failedDetails.corrective.sent,
+      id: "delivery-2",
+      status: "queued",
+    });
+    const reprintTransaction = vi.fn();
+    const { el, ticket, control } = await filed(failedDetails, {
+      retryTransactionEmail,
+      reprintTransaction,
+    });
+    expect(control("send-again")?.textContent?.trim()).toBe("Send R/2 again");
+
+    control("send-again")!.click();
+
+    await vi.waitFor(() =>
+      expect(endLine(el)).toBe(
+        "Corrective invoice R/2 for Acme Catering SL is being emailed to billing@acme.test.",
+      ),
+    );
+    expect(retryTransactionEmail).toHaveBeenCalledExactlyOnceWith(
+      "corrective-2",
+      "delivery-1",
+      expect.stringMatching(/^[0-9a-f-]{36}$/),
+    );
+    expect(reprintTransaction).not.toHaveBeenCalled();
+    expect(control("send-again")).toBeNull();
+    expect(control("print")).toBeNull();
+    await vi.waitFor(() =>
+      expect(ticket().shadowRoot!.activeElement?.hasAttribute("data-full-invoice-line")).toBe(true),
+    );
+  });
+
+  it("prints the corrective that could not be sent from beside the end line, through Find a bill's reprint", async () => {
+    const reprintTransaction = vi.fn().mockResolvedValue(undefined);
+    const { el, control } = await filed(failedDetails, { reprintTransaction });
+    expect(control("print")?.textContent?.trim()).toBe("Print R/2");
+
+    control("print")!.click();
+
+    await vi.waitFor(() =>
+      expect(endLine(el)).toBe("Corrective invoice R/2 for Acme Catering SL is printing."),
+    );
+    expect(reprintTransaction).toHaveBeenCalledExactlyOnceWith("corrective-2");
+    expect(control("print")).toBeNull();
+  });
+
+  it("offers only to print a corrective whose print could not be sent", async () => {
+    const printFailed = {
+      ...failedDetails,
+      corrective: {
+        ...failedDetails.corrective,
+        sent: { ...failedDetails.corrective.sent, medium: "a4", printerName: "Office" },
+      },
+    };
+    const { control } = await filed(printFailed);
+    await vi.waitFor(() => expect(control("print")).not.toBeNull());
+    expect(control("send-again")).toBeNull();
+  });
+
+  it("keeps the end line and its controls, and says what failed, when the box refuses to send it again", async () => {
+    let refuse!: (error: unknown) => void;
+    const retryTransactionEmail = vi.fn(() => new Promise((_resolve, reject) => (refuse = reject)));
+    const { el, ticket, control } = await filed(failedDetails, { retryTransactionEmail });
+
+    control("send-again")!.click();
+    await vi.waitFor(() => expect(control("print")!.hasAttribute("disabled")).toBe(true));
+    expect(control("send-again")!.hasAttribute("disabled")).toBe(true);
+    control("send-again")!.click();
+    refuse({ code: "invoice_delivery.email_unavailable" });
+
+    const refusal = () =>
+      ticket().shadowRoot!.querySelector("[data-end-line-refusal]")?.textContent?.trim();
+    await vi.waitFor(() => expect(refusal()).toBe("This invoice can't be emailed from this box."));
+    expect(endLine(el)).toBe(
+      "Corrective invoice R/2 for Acme Catering SL has been issued but could not be sent.",
+    );
+    expect(retryTransactionEmail).toHaveBeenCalledOnce();
+    expect(control("send-again")!.hasAttribute("disabled")).toBe(false);
   });
 
   it("opens the new invoice after a move, with the end line on it", async () => {

@@ -165,7 +165,20 @@ export const tillTicketViewStyles = css`
     scroll-margin-block-start: var(--wt-space-3);
   }
 
-  .full-invoice-failed .form-message {
+  .end-line-controls {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--wt-space-2);
+    max-width: var(--wt-till-ticket-column-width);
+    margin: 0 auto var(--wt-space-3);
+  }
+
+  [data-end-line-refusal] {
+    flex-basis: 100%;
+  }
+
+  .full-invoice-failed .form-message,
+  [data-end-line-refusal] .form-message {
     max-width: none;
     margin: 0;
     overflow-wrap: anywhere;
