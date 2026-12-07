@@ -5,9 +5,11 @@ import type { StationThresholds } from "@waitron/shared";
 import { currentLocale, setLocale, t } from "../i18n/t.js";
 import {
   cleanupWidgets,
+  loadPhoneFont,
   mountWidget,
   namedIcons,
   pageAt,
+  PHONE_FONT,
   resetPage,
   rgbContrast,
   textRects,
@@ -5358,23 +5360,29 @@ describe("A773 held column", () => {
 
   it("narrow tabs: at 390 px the tabs span the row's whole width, by default and with Held apart", async () => {
     await pageAt(390, 844);
-    for (const columns of [undefined, APART]) {
-      const { el } = await mountBoard(scene(), columns);
-      const control = shadow(el).querySelector<HTMLElement>("[data-column-tabs]")!;
-      const space = control.getBoundingClientRect();
-      expect(space.width).toBeGreaterThan(350);
-      const buttons = segmentedButtons(shadow(el), "[data-column-tabs]");
-      await vi.waitFor(() =>
-        expect(
-          Math.abs(buttons.at(-1)!.getBoundingClientRect().right - space.right),
-        ).toBeLessThanOrEqual(2),
-      );
-      expect(Math.abs(buttons[0]!.getBoundingClientRect().left - space.left)).toBeLessThanOrEqual(
-        2,
-      );
-      const row = buttons[0]!.parentElement!;
-      expect(row.scrollWidth).toBe(row.clientWidth);
-      cleanupWidgets();
+    const font = await loadPhoneFont();
+    try {
+      for (const columns of [undefined, APART]) {
+        const { el, host } = await mountBoard(scene(), columns);
+        host.style.setProperty("--wt-font-family", PHONE_FONT);
+        const control = shadow(el).querySelector<HTMLElement>("[data-column-tabs]")!;
+        const space = control.getBoundingClientRect();
+        expect(space.width).toBeGreaterThan(350);
+        const buttons = segmentedButtons(shadow(el), "[data-column-tabs]");
+        await vi.waitFor(() =>
+          expect(
+            Math.abs(buttons.at(-1)!.getBoundingClientRect().right - space.right),
+          ).toBeLessThanOrEqual(2),
+        );
+        expect(Math.abs(buttons[0]!.getBoundingClientRect().left - space.left)).toBeLessThanOrEqual(
+          2,
+        );
+        const row = buttons[0]!.parentElement!;
+        expect(row.scrollWidth).toBe(row.clientWidth);
+        cleanupWidgets();
+      }
+    } finally {
+      document.fonts.delete(font);
     }
   });
 
@@ -5382,8 +5390,10 @@ describe("A773 held column", () => {
     await pageAt(390, 844);
     const previousLocale = currentLocale();
     setLocale("es-ES");
+    const font = await loadPhoneFont();
     try {
       const { el, host } = await mountBoard(scene(), APART);
+      host.style.setProperty("--wt-font-family", PHONE_FONT);
       // As the till's index.html pads its page at phone width.
       host.style.padding = "var(--wt-space-2)";
       await el.updateComplete;
@@ -5393,6 +5403,7 @@ describe("A773 held column", () => {
       await vi.waitFor(() => expect(row.hasAttribute("data-scroll-labels")).toBe(false));
       expect(row.scrollWidth).toBeLessThanOrEqual(row.clientWidth);
     } finally {
+      document.fonts.delete(font);
       setLocale(previousLocale);
     }
   });
