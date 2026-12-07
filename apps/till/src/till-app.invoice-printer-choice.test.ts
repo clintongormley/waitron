@@ -28,6 +28,7 @@ import {
 import { equipmentItem, roleOf } from "../test/pay-equipment-fixtures.js";
 import { liveReadFixture } from "../test/live-connection.js";
 import { deferred as pending } from "../test/clock-app.js";
+import { chooseOption } from "@waitron/ui/src/test-helpers.js";
 
 const office = equipmentItem("office", "Office", { kind: "a4" });
 const bar = equipmentItem("bar", "Bar", { kind: "receipt" });
@@ -232,6 +233,9 @@ it("retries the bill's office print from Transactions and follows its outcome of
   const reads = vi.fn().mockRejectedValueOnce(new Error("read failed")).mockResolvedValue(before);
   fastDeliveryRereads();
   const { el, api } = await findFullInvoice("transactions", {
+    getDeviceEquipment: vi.fn().mockResolvedValue({
+      roles: [...equipment(null).roles, roleOf("receipt", null, [])],
+    }),
     getInvoiceDeliveries: reads,
     requestPrintDelivery: vi.fn(async () => {
       const current = { ...endedA4, id: "retry", status: "queued", failureCode: null };
@@ -283,6 +287,11 @@ it("retries the bill's office print from Transactions and follows its outcome of
   const sheet = ticket(el).shadowRoot!;
   expect(sheet.querySelector("wt-combobox[name=printerId]")).toBeNull();
   expect(sheet.querySelector("[data-print-again]")!.hasAttribute("disabled")).toBe(true);
+  expect(
+    sheet
+      .querySelector(".print-again-content [data-test=receipt-no-printers]")!
+      .textContent!.trim(),
+  ).toBe("No receipt printer is available to this device.");
 });
 
 it("keeps one invoice print action across the document and printer choices in Bills", async () => {
@@ -858,4 +867,60 @@ it("keeps the latest row read when an older opening answers last", async () => {
   await flush(el);
   expect(part(el, "invoice-printer-toggle")!.textContent).toContain("Bar");
   expect(ticket(el).shadowRoot!.querySelector("wt-combobox")!.value).toBe("bar");
+});
+
+const withReceiptPrinter = (): DeviceEquipment => ({
+  roles: [...equipment(null).roles, roleOf("receipt", bar, [bar])],
+});
+
+it.each([
+  ["no original has printed", "not_queued"],
+  ["its original has printed", "done"],
+] as const)(
+  "Print again prints a linked full invoice on the chosen office printer when %s",
+  async (_, status) => {
+    const { el, api } = await findFullInvoice("transactions", {
+      getDeviceEquipment: vi.fn().mockResolvedValue(withReceiptPrinter()),
+      getInvoiceDeliveries: vi.fn().mockResolvedValue(delivery(office)),
+      getReceiptPrintStatus: vi.fn().mockResolvedValue({ status }),
+      printTransactionInvoice: vi.fn().mockResolvedValue({}),
+    });
+    await userEvent.click(part(el, "reprint")!);
+    await flush(el);
+    const sheet = ticket(el).shadowRoot!;
+    await chooseOption(sheet.querySelector("wt-combobox[name=printerId]")!, "office");
+    const print = sheet.querySelector<HTMLElement>("[data-print-again]")!;
+    expect(print.textContent!.trim()).toBe("Print on Office");
+    await userEvent.click(print);
+    await flush(el);
+    expect(api.requestPrintDelivery).toHaveBeenCalledExactlyOnceWith(
+      "bill-1",
+      "office",
+      expect.any(String),
+    );
+    expect(api.printReceipt).not.toHaveBeenCalled();
+    expect(api.printTransactionInvoice).not.toHaveBeenCalled();
+  },
+);
+
+it.each([
+  [new Error("network"), codeMessage("")],
+  [
+    { code: "receipt.no_printer", status: 409 },
+    codeMessage("invoice_delivery.receipt_unavailable"),
+  ],
+])("Print again shows why a linked bill's original did not print: %o", async (error, words) => {
+  const { el, api } = await findFullInvoice("transactions", {
+    getDeviceEquipment: vi.fn().mockResolvedValue(withReceiptPrinter()),
+    getInvoiceDeliveries: vi.fn().mockResolvedValue(delivery(office)),
+    printReceipt: vi.fn().mockRejectedValue(error),
+  });
+  await userEvent.click(part(el, "reprint")!);
+  await flush(el);
+  const sheet = ticket(el).shadowRoot!;
+  expect(sheet.querySelector("[data-print-again]")!.textContent!.trim()).toBe("Print on Bar");
+  await userEvent.click(sheet.querySelector<HTMLElement>("[data-print-again]")!);
+  await flush(el);
+  expect(api.printReceipt).toHaveBeenCalledExactlyOnceWith("bill-1");
+  expect(sheet.querySelector("[data-print-again-refusal]")!.textContent!.trim()).toBe(words);
 });

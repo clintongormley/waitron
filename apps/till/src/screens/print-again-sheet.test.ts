@@ -1,14 +1,17 @@
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { userEvent } from "vitest/browser";
-import { LitElement } from "lit";
+import { LitElement, nothing } from "lit";
 import { baseStyles } from "@waitron/ui";
-import type { WtCombobox } from "@waitron/ui";
+import type { WtCombobox, WtRowActions } from "@waitron/ui";
 import { chooseOption } from "@waitron/ui/src/test-helpers.js";
 import { cleanupWidgets, mountWidget } from "../widgets/test-helpers.js";
 import { setLocale } from "../i18n/t.js";
 import { equipmentItem, roleOf } from "../../test/pay-equipment-fixtures.js";
+import { firstReadNoticeStyles } from "../widgets/first-read-notice.js";
+import type { RoleEquipment } from "../api/device-session-api.js";
 import {
   PrintAgainSheet,
+  foundPrintAgainView,
   printAgainPrinters,
   printAgainSheetStyles,
   type PrintAgain,
@@ -26,7 +29,7 @@ const held = equipmentItem("belt", "Belt", {
 const off = equipmentItem("off", "Kitchen", { kind: "receipt", available: false });
 
 class SheetHost extends LitElement {
-  static override styles = [baseStyles, printAgainSheetStyles];
+  static override styles = [baseStyles, firstReadNoticeStyles, printAgainSheetStyles];
   readonly sheet = new PrintAgainSheet(this);
   view!: PrintAgainView;
   override render() {
@@ -38,19 +41,20 @@ customElements.define("print-again-test-host", SheetHost);
 beforeEach(() => setLocale("en-GB"));
 afterEach(() => cleanupWidgets());
 
-async function opened(props: Partial<PrintAgainView>) {
+async function opened(props: Partial<PrintAgainView>, theme?: "light" | "dark") {
   const print = vi.fn<PrintAgain>().mockResolvedValue(undefined);
   const view: PrintAgainView = {
     hint: "Terrace",
     printers: [],
     languages: [],
     defaultLanguage: "",
+    note: nothing,
     busy: false,
     print,
     opened: () => {},
     ...props,
   };
-  const { el } = await mountWidget<SheetHost>("print-again-test-host", { view });
+  const { el } = await mountWidget<SheetHost>("print-again-test-host", { view }, theme);
   const root = el.shadowRoot!;
   await userEvent.click(root.querySelector<HTMLElement>("[data-test=reprint]")!);
   await el.updateComplete;
@@ -160,3 +164,120 @@ it("shows a refusal inside the sheet and keeps it open", async () => {
   expect(root.querySelector("[data-print-again-refusal]")!.getAttribute("role")).toBe("alert");
   expect(open()).toBe(true);
 });
+
+it("leaves out the device's own printer while it is switched off", () => {
+  const terraceOff = { ...terrace, available: false };
+  expect(printAgainPrinters(roleOf("receipt", terraceOff, [terraceOff, bar]), true, [])).toEqual([
+    { id: "bar", name: "Bar", whole: false },
+  ]);
+  expect(printAgainPrinters(roleOf("receipt", terrace, []), true, [])).toEqual([
+    { id: "terrace", name: "Terrace", whole: false },
+  ]);
+});
+
+function foundView(role: RoleEquipment | undefined, read: Partial<{ failed: boolean }> = {}) {
+  const opened = vi.fn();
+  const view = foundPrintAgainView(
+    {
+      invoicePrintersEnabled: true,
+      canPrintReceipt: true,
+      receiptCopiesOnly: false,
+      receiptEquipment: role,
+      copyLanguages: [],
+      result: { invoiceType: "F2" },
+      invoiceLocale: "en-GB",
+      deliveryBusy: false,
+      originalReceiptBusy: false,
+      invoicePrinterLoading: false,
+      invoicePrinterReadFailed: read.failed ?? false,
+    },
+    "duplicate",
+    opened,
+  );
+  return { view, opened };
+}
+
+it.each([
+  [
+    "no receipt printer",
+    roleOf("receipt", null, []),
+    "No receipt printer is available to this device.",
+  ],
+  [
+    "its own printer switched off",
+    roleOf("receipt", { ...terrace, available: false }, []),
+    "Terrace is switched off, and this device has no other receipt printer.",
+  ],
+])("says why it cannot print when the device has %s", async (_, role, words) => {
+  const { root, button } = await opened(foundView(role).view);
+  expect(root.querySelector("wt-combobox[name=printerId]")).toBeNull();
+  expect(button().hasAttribute("disabled")).toBe(true);
+  expect(root.querySelector(".print-again-content")!.textContent).toContain(words);
+});
+
+it("says the printers could not be read, and Retry reads them again", async () => {
+  const { view, opened: read } = foundView(undefined, { failed: true });
+  const { root } = await opened(view);
+  const notice = root.querySelector("[data-test=receipt-printers-unread]")!;
+  expect(notice.textContent).toContain("Could not read the receipt printers.");
+  read.mockClear();
+  await userEvent.click(notice.querySelector("wt-button")!);
+  expect(read).toHaveBeenCalledOnce();
+});
+
+it("draws Print as the filled primary button with its printer icon, in both themes", async () => {
+  for (const theme of ["light", "dark"] as const) {
+    const { el, button } = await opened(
+      { printers: printAgainPrinters(roleOf("receipt", terrace, [terrace]), true, []) },
+      theme,
+    );
+    const filled = document.createElement("wt-button");
+    filled.variant = "primary";
+    el.after(filled);
+    await filled.updateComplete;
+    const print = button() as HTMLElement & { updateComplete: Promise<unknown> };
+    await print.updateComplete;
+    const control = print.shadowRoot!.querySelector("button")!;
+    expect(getComputedStyle(control).backgroundColor, theme).toBe(
+      getComputedStyle(filled.shadowRoot!.querySelector("button")!).backgroundColor,
+    );
+    expect(control.querySelector("wt-icon[name=printer]"), theme).not.toBeNull();
+    filled.remove();
+    cleanupWidgets();
+  }
+});
+
+it.each([
+  ["prints", undefined],
+  ["is refused", "That receipt printer is unavailable."],
+] as const)(
+  "a print sent from an earlier opening that %s leaves a later opening as it is",
+  async (_, answer) => {
+    let settle!: (refusal: string | undefined) => void;
+    const print = vi.fn<PrintAgain>(
+      () =>
+        new Promise((resolve) => {
+          settle = resolve;
+        }),
+    );
+    const { root, button, open } = await opened({
+      printers: printAgainPrinters(roleOf("receipt", terrace, [terrace]), true, []),
+      print,
+    });
+    const sheet = root.querySelector<WtRowActions>("wt-row-actions")!;
+    await userEvent.click(button());
+    sheet.hide();
+    await vi.waitFor(() => expect(open()).toBe(false));
+    sheet.show();
+    await vi.waitFor(() => expect(open()).toBe(true));
+    expect(button().hasAttribute("loading")).toBe(true);
+    await userEvent.click(button(), { force: true });
+    expect(print).toHaveBeenCalledOnce();
+    const focused = root.activeElement;
+    settle(answer);
+    await vi.waitFor(() => expect(button().hasAttribute("loading")).toBe(false));
+    expect(open()).toBe(true);
+    expect(root.querySelector("[data-print-again-refusal]")).toBeNull();
+    expect(root.activeElement).toBe(focused);
+  },
+);

@@ -289,39 +289,51 @@ export class TillDocumentDelivery {
 
   /** Print again's sheet on a found receipt: its original or a copy on the receipt printer chosen
    * for this print only, or a full invoice whole on one of its own printers. Answers the refusal's
-   * words, or undefined once sent. */
+   * words, or undefined once sent or once the receipt or person on screen has changed. */
   async printAgain(choice: PrintAgainChoice, original: boolean): Promise<string | undefined> {
     const receipt = this.callbacks.historicalReceipt();
     if (receipt?.kind !== "invoice") return undefined;
     const api = this.callbacks.api();
+    const session = this.callbacks.operatorSession();
     const { printerId } = choice;
-    const send = (requestKey: string) =>
-      choice.whole && printerId !== undefined
-        ? api.printTransactionInvoice(receipt.saleId, printerId, requestKey)
-        : api.reprintTransaction(receipt.saleId, choice.language, printerId);
+    const target = this.ticketDeliveryTarget();
     const words = ({ code }: { code?: string }) =>
       codeMessage(
         original && code === "receipt.no_printer"
           ? "invoice_delivery.receipt_unavailable"
           : (code ?? ""),
       );
-    const target = this.ticketDeliveryTarget();
-    if (original && target !== undefined && !target.transaction) {
-      // A bill's original prints on the device's own receipt printer.
-      let refusal: string | undefined;
-      await this.onPrintReceipt(false, (error) => {
-        refusal =
-          typeof error === "string" ? t(error) : codeMessage("code" in error ? error.code : "");
+    let refusal: string | undefined;
+    if (choice.whole && printerId !== undefined && target !== undefined) {
+      await this.#deliveryAction(target, this.#invoicePrint(target, printerId), {
+        refused: (refused) => (refusal = words(refused)),
       });
       return refusal;
     }
+    if (original && target?.transaction === false) {
+      // A bill's original prints on the device's own receipt printer: its route takes no printer.
+      await this.onPrintReceipt(false, (error) => {
+        refusal =
+          typeof error !== "string"
+            ? codeMessage("code" in error ? error.code : "")
+            : error === "receipt.error"
+              ? codeMessage("")
+              : t(error);
+      });
+      return refusal;
+    }
+    const copy = () => api.reprintTransaction(receipt.saleId, choice.language, printerId);
     if (target === undefined)
-      return send(crypto.randomUUID()).then(
+      return copy().then(
         () => undefined,
-        (error: unknown) => words(invoiceDeliveryRefusalOf(error)),
+        (error: unknown) =>
+          this.host.isConnected &&
+          this.callbacks.historicalReceipt() === receipt &&
+          session === this.callbacks.operatorSession()
+            ? words(invoiceDeliveryRefusalOf(error))
+            : undefined,
       );
-    let refusal: string | undefined;
-    await this.#deliveryAction(target, send, { refused: (refused) => (refusal = words(refused)) });
+    await this.#deliveryAction(target, copy, { refused: (refused) => (refusal = words(refused)) });
     return refusal;
   }
 
@@ -629,11 +641,14 @@ export class TillDocumentDelivery {
       this.#view.useDeviceInvoicePrinter ? this.#view.invoiceEquipment?.resolved?.id : undefined,
     );
     if (target === undefined || printer === undefined) return;
-    await this.#deliveryAction(target, (requestKey) =>
+    await this.#deliveryAction(target, this.#invoicePrint(target, printer.id));
+  }
+
+  #invoicePrint(target: TicketDeliveryTarget, printerId: string) {
+    return (requestKey: string) =>
       target.transaction
-        ? this.callbacks.api().printTransactionInvoice(target.id, printer.id, requestKey)
-        : this.callbacks.api().requestPrintDelivery(target.id, printer.id, requestKey),
-    );
+        ? this.callbacks.api().printTransactionInvoice(target.id, printerId, requestKey)
+        : this.callbacks.api().requestPrintDelivery(target.id, printerId, requestKey);
   }
 
   async onReceiptInstead(): Promise<void> {

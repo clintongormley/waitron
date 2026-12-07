@@ -7,7 +7,7 @@ import { currentLocale, t } from "../i18n/t.js";
 import { deliversAsFullInvoice } from "./ticket-delivery.js";
 
 export interface ReceiptPrinterNoteState {
-  result: TransactionReceipt;
+  result: Pick<TransactionReceipt, "invoiceType">;
   receiptEquipment?: RoleEquipment;
   loading: boolean;
   readFailed: boolean;

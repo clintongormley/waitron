@@ -379,7 +379,6 @@ export const en = {
   "full_invoice.no_answer":
     "The box did not answer. If the full invoice was already issued, a repeat request opens that same invoice.",
   "receipt_screen.print_again": "Print again",
-  "receipt_screen.printer": "Printer",
   "receipt_screen.language": "Language",
   "receipt_screen.guest_language": "{language} · the guest's",
   "receipt_screen.refund_up_to": "up to {amount}",
@@ -3428,7 +3427,6 @@ export const es: Record<StringKey, string> = {
   "full_invoice.no_answer":
     "El servidor no ha respondido. Si la factura completa ya se emitió, repetir la solicitud abre esa misma factura.",
   "receipt_screen.print_again": "Imprimir otra vez",
-  "receipt_screen.printer": "Impresora",
   "receipt_screen.language": "Idioma",
   "receipt_screen.guest_language": "{language} · el del cliente",
   "receipt_screen.refund_up_to": "hasta {amount}",

@@ -1,5 +1,5 @@
 import { installedContentLanguagePresentation } from "@waitron/country-packs";
-import { css, html, nothing, type ReactiveControllerHost } from "lit";
+import { css, html, nothing, type ReactiveControllerHost, type TemplateResult } from "lit";
 import { live } from "lit/directives/live.js";
 import { languageDisplayName } from "@waitron/shared";
 import type { WtRowActions } from "@waitron/ui";
@@ -13,6 +13,7 @@ import type { RoleEquipment } from "../api/device-session-api.js";
 import type { TillSaleResult } from "../api/payments-api.js";
 import type { InvoiceDeliveryStatus, InvoiceOfferedPrinter } from "../api/invoice-delivery-api.js";
 import { byDefaultThenName } from "../state/printer-order.js";
+import { receiptPrinterNote } from "./receipt-printer-note.js";
 import { deliversAsFullInvoice } from "./ticket-delivery.js";
 
 /** `whole`: a full invoice printed by its delivery route rather than a receipt copy's. */
@@ -34,14 +35,14 @@ export interface PrintAgainChoice {
 export type PrintAgain = (choice: PrintAgainChoice) => Promise<string | undefined>;
 
 /** The receipt printers this device may print on now, its own first, when a receipt can print;
- * then the printers a full invoice may be printed on whole. A portable printer another device
- * holds, or one switched off, is left out: the box refuses them for this print. */
+ * then the printers a full invoice may be printed on whole. A printer switched off, or a portable
+ * one another device holds, is left out. */
 export function printAgainPrinters(
   receipt: RoleEquipment | undefined,
   copies: boolean,
   whole: readonly InvoiceOfferedPrinter[],
 ): PrintAgainPrinter[] {
-  const own = receipt?.resolved ?? undefined;
+  const own = receipt?.resolved?.available ? receipt.resolved : undefined;
   const usable = (receipt?.choices ?? []).filter((item) => item.available && !item.heldBy);
   const listed =
     own === undefined || usable.some((item) => item.id === own.id) ? usable : [own, ...usable];
@@ -86,6 +87,8 @@ export function foundPrintAgainView(
     invoiceLocale: string;
     deliveryBusy: boolean;
     originalReceiptBusy: boolean;
+    invoicePrinterLoading: boolean;
+    invoicePrinterReadFailed: boolean;
     printAgain?: FoundReceiptPrint;
   },
   designation: "original" | "duplicate" | null,
@@ -93,7 +96,7 @@ export function foundPrintAgainView(
 ): PrintAgainView {
   const choosesPrinter = ticket.invoicePrintersEnabled && ticket.canPrintReceipt;
   const role = ticket.receiptEquipment ?? ticket.deviceReceiptRole;
-  // A bill's original takes no printer: it prints on the device's own.
+  // A bill's original receipt goes by a route that takes no printer: it prints on the device's own.
   const ownOnly = designation === "original" && !ticket.receiptCopiesOnly && role?.resolved;
   const receipt = ownOnly ? { ...role, choices: [] } : role;
   const full = choosesPrinter && deliversAsFullInvoice(ticket.result);
@@ -109,6 +112,21 @@ export function foundPrintAgainView(
       ticket.deliveryBusy ||
       ticket.originalReceiptBusy ||
       (choosesPrinter && printers.length === 0),
+    note:
+      choosesPrinter && designation !== null
+        ? receiptPrinterNote(
+            {
+              result: ticket.result,
+              receiptEquipment: role,
+              loading: ticket.invoicePrinterLoading,
+              readFailed: ticket.invoicePrinterReadFailed,
+              blocked: false,
+              listOpen: false,
+              read: opened,
+            },
+            designation,
+          )
+        : nothing,
     print: async (choice) => ticket.printAgain?.(choice, designation === "original"),
     opened,
   };
@@ -123,6 +141,8 @@ export interface PrintAgainView {
   languages: string[];
   defaultLanguage: string;
   guestLanguage?: string;
+  /** Why the device's own receipt printer cannot print, or that its printers could not be read. */
+  note: TemplateResult | typeof nothing;
   busy: boolean;
   print: PrintAgain;
   opened: () => void;
@@ -155,6 +175,14 @@ export const printAgainSheetStyles = css`
     margin: calc(var(--wt-space-1) + var(--wt-space-1) / 2) var(--wt-space-4);
   }
 
+  .print-again-content .note {
+    margin: var(--wt-space-2) var(--wt-space-4) 0;
+  }
+
+  .print-again-content .note p {
+    margin: 0;
+  }
+
   .print-again-content .refusal {
     margin: var(--wt-space-2) var(--wt-space-4) 0;
     padding-inline-start: var(--wt-space-2);
@@ -182,6 +210,8 @@ export class PrintAgainSheet {
   #refusal = "";
   #sending = false;
   #open = false;
+  /** Counts openings and closings: an answer is shown only in the opening that sent it. */
+  #opening = 0;
   #view?: PrintAgainView;
 
   constructor(private readonly host: ReactiveControllerHost & HTMLElement) {}
@@ -195,6 +225,7 @@ export class PrintAgainSheet {
     const view = this.#view!;
     this.#set(() => {
       this.#open = open;
+      this.#opening++;
       if (!open) return;
       this.#printerId = view.printers[0]?.id ?? "";
       this.#language = view.languages.includes(view.defaultLanguage)
@@ -210,6 +241,7 @@ export class PrintAgainSheet {
     const printer = view.printers.find((each) => each.id === this.#printerId);
     const whole = printer?.whole ?? false;
     const asksLanguage = !whole && view.languages.length > 1;
+    const opening = this.#opening;
     this.#set(() => {
       this.#sending = true;
       this.#refusal = "";
@@ -220,6 +252,7 @@ export class PrintAgainSheet {
         whole,
         ...(asksLanguage ? { language: this.#language } : {}),
       });
+      if (opening !== this.#opening) return;
       if (refusal === undefined)
         this.host.shadowRoot
           ?.querySelector<WtRowActions>("wt-row-actions.print-again")
@@ -248,6 +281,7 @@ export class PrintAgainSheet {
     const mixed = view.printers.some((each) => each.a4);
     return html`<wt-row-actions
       class="print-again"
+      panel
       bottom-sheet
       focus-sheet
       sheet-label=${t("receipt_screen.print_again")}
@@ -276,11 +310,14 @@ export class PrintAgainSheet {
                 label-above
                 search="never"
                 ?preserve-order=${true /* The device's own printer first, then by name. */}
-                .label=${t("receipt_screen.printer")}
+                .label=${t("invoice.printer")}
                 .value=${live(this.#printerId)}
                 .options=${view.printers.map((each) => ({
                   value: each.id,
-                  label: mixed && each.a4 ? `${each.name} · A4` : each.name,
+                  label:
+                    mixed && each.a4
+                      ? fill(t("equipment.option_a4"), { item: each.name })
+                      : each.name,
                 }))}
                 @wt-change=${(event: CustomEvent<{ value: string }>) => {
                   event.stopPropagation();
@@ -309,6 +346,7 @@ export class PrintAgainSheet {
                 }}
               ></wt-combobox>`
         }
+        ${view.note === nothing ? nothing : html`<div class="note">${view.note}</div>`}
         ${
           this.#refusal === ""
             ? nothing
@@ -317,11 +355,12 @@ export class PrintAgainSheet {
         <div class="print">
           <wt-button
             variant="primary"
+            icon="printer"
             data-print-again
             ?loading=${this.#sending}
             ?disabled=${view.busy || this.#sending}
             @click=${() => void this.#print()}
-            ><wt-icon slot="start" name="printer" aria-hidden="true"></wt-icon>${
+            >${
               printer === undefined
                 ? t("receipt_screen.print_again")
                 : fill(t("invoice.print_on"), { printer: printer.name })
