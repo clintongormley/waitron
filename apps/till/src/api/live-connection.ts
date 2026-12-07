@@ -251,6 +251,7 @@ export class TillLiveConnection extends EventTarget {
           if (event === "ready") {
             this.#retryMs = 1000;
             this.#setUp(true);
+            this.dispatchEvent(new Event("ready"));
           } else if (event === "change") {
             const resources = JSON.parse(data) as { type: string }[];
             this.dispatchEvent(

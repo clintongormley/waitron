@@ -12765,6 +12765,7 @@ export class TillApp extends LitElement {
     const live = this.#live;
     const refresh = queuedLiveRefresh(live, {
       types: ["bill_payments"],
+      refreshOnEveryReady: true,
       run: () => this.#refreshPendingPayment(reread),
     });
     const reread: PendingReread = {

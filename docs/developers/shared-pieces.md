@@ -145,7 +145,8 @@ see [Primitives](design-system.md#primitives).
   passkey autofill.
   For a fixed interval that also follows live events, use `liveGate`. Use `queuedLiveRefresh`
   when live events must queue behind an in-flight read. Use its `requestIfIdle()` from a fallback
-  timer that should skip a read already in flight.
+  timer that should skip a read already in flight. Set `refreshOnEveryReady` when a replacement
+  stream should trigger a read even if the connection stayed up.
   [TickingClock](../../packages/ui/src/ticking-clock.ts), [live refresh](../../apps/till/src/state/live-gate.ts)
 - `subscribeLocalDay` updates relative date labels at local midnight and catches up when a tab becomes visible. [Source](../../packages/shared/src/date-time.ts)
 - `watchFirstRead` stages loading feedback and `firstReadNotice` displays it. `readStateCopy` supplies the waiting and retry wording. Pass a retry handler for a failure or `{ whileWaiting: retry }` to offer Try again while the read is still pending. [Timer](../../packages/ui/src/first-read.ts), [notice](../../packages/ui/src/first-read-notice.ts), [wording](../../packages/ui/src/i18n/read-state-strings.ts)

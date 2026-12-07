@@ -5015,7 +5015,9 @@ describe("till-app: a card the reader has not answered, on a handheld", () => {
     {
       stream,
       ...overrides
-    }: Partial<Pick<TillApi, "getTenderRefundAcknowledgment">> & {
+    }: Partial<
+      Pick<TillApi, "getTenderRefundAcknowledgment" | "listIncomingDepartmentTransfers">
+    > & {
       stream?: ReturnType<typeof liveReadFixture>;
     } = {},
   ) {
@@ -5331,6 +5333,33 @@ describe("till-app: a card the reader has not answered, on a handheld", () => {
     stream.event("change", '[{"type":"bill_payments"}]');
     await flush(el);
     expect(boundedReads()).toBe(2);
+  });
+
+  it("catches up on a card result when a change to transfer access reopens the feed", async () => {
+    const stream = liveReadFixture();
+    const getBillBalance = vi.fn(async () => ownIs("pending"));
+    const listIncomingDepartmentTransfers = vi
+      .fn()
+      .mockResolvedValue({ receiving: false, requests: [] });
+    const { el } = await pendingShare(getBillBalance, false, {
+      stream,
+      listIncomingDepartmentTransfers,
+    });
+    const current = stream.reads.at(-1)!;
+    expect(current.types).toContain("department_transfer_requests");
+    listIncomingDepartmentTransfers.mockRejectedValue({
+      code: "device.forbidden_action",
+      status: 403,
+    });
+
+    stream.event("change", '[{"type":"department_transfer_requests"}]');
+    await expect.poll(() => stream.reads.at(-1)).not.toBe(current);
+    expect(stream.reads.at(-1)!.types).not.toContain("department_transfer_requests");
+
+    getBillBalance.mockResolvedValue(ownIs("received"));
+    stream.event("ready");
+    await flush(el);
+    expect(inDialog(el, "[data-pay-uncertain]")).toBeNull();
   });
 
   it("retries a failed live payment read at the next tick", async () => {

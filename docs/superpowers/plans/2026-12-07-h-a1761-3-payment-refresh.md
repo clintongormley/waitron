@@ -13,3 +13,7 @@ Staff on a phone see a late card result as soon as the box reports a payment cha
 - [ ] Run the handheld payment, live connection and live-gate files and Till typecheck. Preserve the receipt, older-answer, other-device and idle sign-out cases. Run Lane H’s queue gates unchanged: `till-app-menu-refresh.test.ts`, Server `till-api.sell-published.test.ts` and VeriFactu `write-path.e2e.test.ts` and `inmutabilidad.test.ts`. Update the timer descriptions in `docs/developers/conventions-ui.md` and `docs/developers/dashboard-live-updates.md`, and document the idle-only request in `docs/developers/shared-pieces.md`. Remove the finished A1761 entry from `docs/backlog.md`.
 
 Estimated change is up to 90 production lines and 150 test lines, plus the plan and four short doc edits.
+
+The watcher cleared one review fix on 7 December at 19:15. Read on every ready signal for this watch,
+including when the same connection opens a replacement stream after its subscriptions change.
+The other readers keep their existing connection events.
