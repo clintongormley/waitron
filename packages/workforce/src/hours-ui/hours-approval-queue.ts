@@ -334,7 +334,7 @@ export class HoursApprovalQueue extends LitElement {
       .day-facts:not([data-edit-day]),
       [data-edit-day]::part(button) {
         display: grid;
-        grid-template-columns: calc(3 * var(--wt-space-6)) minmax(0, 1fr) auto;
+        grid-template-columns: calc(3 * var(--wt-space-6)) minmax(0, 1fr) auto var(--wt-font-size-md);
         align-items: center;
         gap: var(--wt-space-2);
         min-block-size: var(--wt-dropdown-row-height);

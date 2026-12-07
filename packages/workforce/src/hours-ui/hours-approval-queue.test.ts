@@ -225,6 +225,44 @@ it("keeps the finished day’s times together and keeps both notes visible at ph
   }
 });
 
+it.each([
+  { width: 390, dashboard: false },
+  { width: 1024, dashboard: false },
+  { width: 390, dashboard: true },
+  { width: 1440, dashboard: true },
+])(
+  "lines up the worked totals of rows with and without a chevron at $width px (dashboard: $dashboard)",
+  async ({ width, dashboard }) => {
+    const size = { width: window.innerWidth, height: window.innerHeight };
+    await page.viewport(width, 844);
+    try {
+      const { root } = await mount(
+        {
+          items: [],
+          finishedDays: [
+            { ...other, times: [...times], workedMinutes: 420, breakMinutes: 0 },
+            { ...own, times: [...times], workedMinutes: 450, breakMinutes: 30 },
+            { ...other, date: "2026-10-11", times: [...times], workedMinutes: 420 },
+          ],
+        },
+        { dashboard },
+      );
+      const rows = [...root.querySelectorAll(".finished li")];
+      expect(rows.map((row) => row.querySelector("[data-edit-day]") !== null)).toEqual([
+        true,
+        false,
+        true,
+      ]);
+      const rights = rows.map(
+        (row) => row.querySelector("[data-worked]")!.getBoundingClientRect().right,
+      );
+      expect(new Set(rights).size).toBe(1);
+    } finally {
+      await page.viewport(size.width, size.height);
+    }
+  },
+);
+
 it.each<{ label: string; item: CorrectionItem; canSelfApprove?: boolean; buttons: string[] }>([
   {
     label: "another worker's request",
