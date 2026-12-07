@@ -672,8 +672,8 @@ export class ItemCancellation {
     const after = rowRefused ? await this.#membersAfterChange(open) : undefined;
     if (!this.itemCancellationShown(open)) return;
     // The box refuses a row's lines alike for a fault in Waitron and for a row another till has
-    // changed; only a portion gone from this bill shows as the bill listing fewer of them, so only
-    // that counts as a changed dish; so does the box no longer finding the dish.
+    // changed, so a row's refusal counts as a changed dish only when the bill now lists fewer of
+    // them; the box no longer finding the dish always does.
     const code = !rowRefused
       ? refused?.code === "tab.line_not_found"
         ? "tab.cancel_context_changed"
