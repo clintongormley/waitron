@@ -292,6 +292,12 @@ it("has a sentence for each purchase-invoice code (Compras screen)", () => {
     expect(codeMessage(code, "es")).not.toBe(GENERIC_ES);
     expect(codeMessage(code, "en")).not.toBe(GENERIC_EN);
   }
+  expect(codeMessage("shared.invalid_decimal", "en")).toBe(
+    "The amount is invalid. The expected format omits extra zeros at the start and uses a point for decimals.",
+  );
+  expect(codeMessage("shared.invalid_decimal", "es")).toBe(
+    "El importe no es válido. El formato usa un punto decimal y omite los ceros iniciales innecesarios.",
+  );
 });
 
 it("has a sentence for a missing menu", () => {

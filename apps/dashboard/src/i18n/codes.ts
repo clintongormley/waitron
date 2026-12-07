@@ -1727,12 +1727,9 @@ export const CODE_MESSAGES: Readonly<
     en: "The purchase amounts or VAT breakdown are invalid.",
     es: "Los importes o el desglose de IVA de la compra no son válidos.",
   },
-  // `shared.invalid_decimal` fires on anything `decimal()` does not accept, not only a comma: a blank,
-  // whitespace, letters, `.5` and `01.00` all reach it. The hint names the SHAPE that is accepted, so
-  // it is also true of a product price write, which answers the same code.
   "shared.invalid_decimal": {
-    en: "The amount has an invalid number format.",
-    es: "El formato del importe no es válido.",
+    en: "The amount is invalid. The expected format omits extra zeros at the start and uses a point for decimals.",
+    es: "El importe no es válido. El formato usa un punto decimal y omite los ceros iniciales innecesarios.",
   },
   "shared.decimal_overflow": {
     en: "That amount is too large",
