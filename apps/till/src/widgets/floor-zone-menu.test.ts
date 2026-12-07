@@ -152,7 +152,7 @@ it("says there are no spares", async () => {
   await choose(el, "spares");
   const dialog = dialogOf(el, "spares");
   expect(dialog.querySelectorAll("[data-spare]")).toHaveLength(0);
-  expect(text(dialog.querySelector("[data-empty]"))).toBe("No spare tables");
+  expect(text(dialog.querySelector('[role="status"]'))).toBe("No spare tables");
 });
 
 it("lists the tables taken off today in number order, each with Put back", async () => {
@@ -195,7 +195,7 @@ it("says None when no table is taken off", async () => {
   await choose(el, "taken-off");
   const dialog = dialogOf(el, "taken-off");
   expect(dialog.querySelectorAll("[data-taken-off]")).toHaveLength(0);
-  expect(text(dialog.querySelector("[data-empty]"))).toBe("None");
+  expect(text(dialog.querySelector('[role="status"]'))).toBe("None");
 });
 
 it("asks before resetting the zone, and sends nothing on Cancel", async () => {
@@ -277,12 +277,12 @@ it("speaks Spanish", async () => {
   el.tables = [placed];
   dialogOf(el, "reset").querySelector<HTMLElement>("[data-cancel]")!.click();
   await choose(el, "spares");
-  expect(text(dialogOf(el, "spares").querySelector("[data-empty]"))).toBe(
+  expect(text(dialogOf(el, "spares").querySelector('[role="status"]'))).toBe(
     "No hay mesas de reserva",
   );
   dialogOf(el, "spares").querySelector<HTMLElement>("[data-cancel]")!.click();
   await choose(el, "taken-off");
-  expect(text(dialogOf(el, "taken-off").querySelector("[data-empty]"))).toBe("Ninguna");
+  expect(text(dialogOf(el, "taken-off").querySelector('[role="status"]'))).toBe("Ninguna");
 
   el.tables = [takenOff];
   await el.updateComplete;

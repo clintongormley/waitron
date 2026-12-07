@@ -1,3 +1,4 @@
+import { emptyReadMessage, emptyReadMessageStyles } from "@waitron/ui/src/empty-read-message.js";
 import { TILL_LIVE_TYPES, type TillLiveConnection } from "../api/live-connection.js";
 import { queuedLiveRefresh } from "../state/live-gate.js";
 import { limited } from "../state/draft-request.js";
@@ -104,6 +105,7 @@ export class TillStationScreen extends LitElement {
 
   static override styles = [
     baseStyles,
+    emptyReadMessageStyles,
     unavailableStyles,
     kitchenScreenLayout,
     kitchenHelpStyles,
@@ -923,7 +925,7 @@ export class TillStationScreen extends LitElement {
   }
 
   #noStations(): TemplateResult {
-    return html`<p class="empty">${t("station.no_stations")}</p>`;
+    return emptyReadMessage(t("station.no_stations"));
   }
 
   get #activeStation(): Station | undefined {

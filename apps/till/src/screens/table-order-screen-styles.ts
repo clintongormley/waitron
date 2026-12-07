@@ -1,3 +1,4 @@
+import { emptyReadMessageStyles } from "@waitron/ui/src/empty-read-message.js";
 import { css, unsafeCSS } from "lit";
 import { visuallyHiddenStyles, floorChipStyles, formMessageStyles, baseStyles } from "@waitron/ui";
 import { flagChoiceStyles } from "../widgets/flag-choice.js";
@@ -224,11 +225,6 @@ export const tableOrderScreenStyles = css`
     padding: var(--wt-space-2) var(--wt-space-3);
     border: 1px solid var(--wt-color-danger);
     border-radius: var(--wt-radius-md);
-  }
-
-  .empty {
-    margin: 0;
-    color: var(--wt-color-text-muted);
   }
 
   .total-row {
@@ -485,6 +481,7 @@ export const tableOrderStyleSheets = [
   tableSetMenuViewStyles,
   tablePartyMenuStyles,
   tableActionPanelStyles,
+  emptyReadMessageStyles,
   billMoneyNoticeStyles,
   ...tableOrderLoadingStyles,
   formMessageStyles,

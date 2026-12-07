@@ -4544,7 +4544,7 @@ describe("till-table-order-screen", () => {
         await el.updateComplete;
         expect(targetIds(el)).toEqual([]);
         expect(
-          el.shadowRoot!.querySelector("[data-target-picker] .empty")!.textContent!.trim(),
+          el.shadowRoot!.querySelector('[data-target-picker] [role="status"]')?.textContent?.trim(),
         ).toBe(t("table.no_other_tables"));
       });
     });
@@ -5298,9 +5298,9 @@ describe("till-table-order-screen", () => {
       await toMenu(el);
       click(el, '[data-action="move"]');
       await el.updateComplete;
-      expect(el.shadowRoot!.querySelector("[data-target-picker]")!.textContent).toContain(
-        t("table.no_other_tables"),
-      );
+      expect(
+        el.shadowRoot!.querySelector('[data-target-picker] [role="status"]')?.textContent?.trim(),
+      ).toBe(t("table.no_other_tables"));
     });
 
     it("shows an empty-state when the party's last other bill to merge goes while the picker is open", async () => {
@@ -5319,9 +5319,9 @@ describe("till-table-order-screen", () => {
       await el.updateComplete;
       el.bills = [tabBill, ...others];
       await el.updateComplete;
-      expect(el.shadowRoot!.querySelector("[data-target-picker]")!.textContent).toContain(
-        t("table.no_other_bills"),
-      );
+      expect(
+        el.shadowRoot!.querySelector('[data-target-picker] [role="status"]')?.textContent?.trim(),
+      ).toBe(t("table.no_other_bills"));
       expect(el.shadowRoot!.querySelector("[data-target-picker] h2")).toBeNull();
     });
 

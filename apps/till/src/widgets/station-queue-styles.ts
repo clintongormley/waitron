@@ -16,13 +16,6 @@ export const stationQueueStyles = css`
     gap: var(--wt-space-2);
   }
 
-  .empty {
-    margin: 0;
-    padding: var(--wt-space-4);
-    color: var(--wt-color-text-muted);
-    text-align: center;
-  }
-
   .kanban {
     display: flex;
     flex-wrap: wrap;

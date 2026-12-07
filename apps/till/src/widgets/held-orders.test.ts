@@ -132,7 +132,9 @@ describe("till-held-orders", () => {
   it("shows the empty placeholder when there are no parked orders", async () => {
     const { el } = await mountWidget<TillHeldOrders>("till-held-orders", { orders: [] });
     expect(el.shadowRoot!.querySelectorAll(".order")).toHaveLength(0);
-    expect(el.shadowRoot!.textContent).toContain(t("held.empty"));
+    expect(el.shadowRoot!.querySelector('[role="status"]')?.textContent?.trim()).toBe(
+      t("held.empty"),
+    );
   });
 
   it("renders one row per parked order with its number, label, item count and total", async () => {

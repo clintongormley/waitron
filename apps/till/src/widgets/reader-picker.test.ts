@@ -64,7 +64,9 @@ describe("till-reader-picker", () => {
 
   it("shows an empty-state message when there are no active readers", async () => {
     const { el } = await mountWidget<TillReaderPicker>("till-reader-picker", { readers: [] });
-    expect(el.shadowRoot!.textContent).toContain(t("reader_picker.empty"));
+    expect(el.shadowRoot!.querySelector('[role="status"]')?.textContent?.trim()).toBe(
+      t("reader_picker.empty"),
+    );
     expect(query(el, "[role=menu]")).toBeNull();
   });
 

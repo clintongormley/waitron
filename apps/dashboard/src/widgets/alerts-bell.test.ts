@@ -220,8 +220,11 @@ describe("dashboard-alerts-bell", () => {
   });
 
   it("shows an empty message when nothing is open", async () => {
+    setLocale("en-GB");
     const { el } = await mountWidget<AlertsBell>("dashboard-alerts-bell", { alerts: [] });
-    expect(q(el, "[data-test=alerts-empty]")).not.toBeNull();
+    el.open();
+    await el.updateComplete;
+    expect(q(el, '[role="status"]')?.textContent?.trim()).toBe("Nothing needs attention.");
   });
 
   it("asks to handle an event without closing the panel", async () => {

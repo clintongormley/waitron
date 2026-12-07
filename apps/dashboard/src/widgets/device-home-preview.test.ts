@@ -500,9 +500,9 @@ describe("dashboard-device-home-preview", () => {
 
     await search(el, "chips");
     expect(tiles(el, "results")).toEqual([]);
-    expect(root(el).querySelector('[data-region="results"] .empty')!.textContent!.trim()).toBe(
-      "No products match",
-    );
+    expect(
+      root(el).querySelector('[data-region="results"] [role="status"]')?.textContent?.trim(),
+    ).toBe("No products match");
     await search(el, "");
     expect(regions(el)).toEqual(["search", "shortcuts", "structure"]);
     expect(root(el).querySelector('[data-region="search"] wt-input')!.getAttribute("name")).toBe(

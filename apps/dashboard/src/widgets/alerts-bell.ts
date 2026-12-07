@@ -1,3 +1,4 @@
+import { emptyReadMessage, emptyReadMessageStyles } from "@waitron/ui/src/empty-read-message.js";
 import { LitElement, css, html, nothing, type TemplateResult } from "lit";
 import { customElement, property } from "lit/decorators.js";
 import { subscribeLocalDay } from "@waitron/shared";
@@ -42,6 +43,7 @@ export class AlertsBell extends LitElement {
 
   static override styles = [
     baseStyles,
+    emptyReadMessageStyles,
     wholeTimesStyles,
     css`
       :host {
@@ -104,7 +106,6 @@ export class AlertsBell extends LitElement {
         color: var(--wt-color-text-muted);
         font-size: var(--wt-font-size-sm);
       }
-      .empty,
       .error {
         margin: 0;
         padding: var(--wt-space-2);
@@ -222,7 +223,7 @@ export class AlertsBell extends LitElement {
       ${this.error === null ? nothing : html`<p class="error" role="alert">${codeMessage(this.error)}</p>`}
       ${
         count === 0
-          ? html`<p class="empty" data-test="alerts-empty">${t("alerts.none")}</p>`
+          ? emptyReadMessage(t("alerts.none"))
           : html`<ul>
               ${this.alerts.slice(0, PANEL_LIMIT).map((alert) => this.#item(alert))}
             </ul>`

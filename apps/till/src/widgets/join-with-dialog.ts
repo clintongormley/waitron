@@ -1,3 +1,4 @@
+import { emptyReadMessage, emptyReadMessageStyles } from "@waitron/ui/src/empty-read-message.js";
 import { LitElement, css, html, nothing } from "lit";
 import { customElement, property } from "lit/decorators.js";
 import { baseStyles } from "@waitron/ui";
@@ -19,17 +20,13 @@ export interface JoinWithPickDetail {
 export class TillJoinWithDialog extends LitElement {
   static override styles = [
     baseStyles,
+    emptyReadMessageStyles,
     tableTargetStyles,
     css`
       .targets {
         display: flex;
         flex-direction: column;
         gap: var(--wt-space-2);
-      }
-
-      .empty {
-        margin: 0;
-        color: var(--wt-color-text-muted);
       }
     `,
   ];
@@ -55,7 +52,7 @@ export class TillJoinWithDialog extends LitElement {
   #body(table: TableState) {
     return html`${
         this.targets.length === 0
-          ? html`<p class="empty" data-no-targets>${t("table.no_other_tables")}</p>`
+          ? emptyReadMessage(t("table.no_other_tables"))
           : html`<div class="targets">
               ${this.targets.map((target) =>
                 tableTarget(target, table.party?.id, () => this.#pick(table, target)),

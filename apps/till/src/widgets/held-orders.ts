@@ -1,3 +1,4 @@
+import { emptyReadMessage, emptyReadMessageStyles } from "@waitron/ui/src/empty-read-message.js";
 import { actionChoiceStyles } from "@waitron/ui/src/components/wt-row-actions.js";
 import { repeat } from "lit/directives/repeat.js";
 import { counterFloorRowStyles } from "./counter-floor-row-styles.js";
@@ -43,6 +44,7 @@ function heldLabel(order: HeldOrderSummary): string | null {
 export class TillHeldOrders extends LitElement {
   static override styles = [
     baseStyles,
+    emptyReadMessageStyles,
     orderPreviewStyles,
     tableTargetStyles,
     signalChipStyles,
@@ -53,13 +55,6 @@ export class TillHeldOrders extends LitElement {
     css`
       :host {
         display: block;
-      }
-
-      .empty {
-        margin: 0;
-        padding: var(--wt-space-4);
-        color: var(--wt-color-text-muted);
-        text-align: center;
       }
 
       .order {
@@ -426,7 +421,7 @@ export class TillHeldOrders extends LitElement {
     return html`
       ${
         this.orders.length === 0
-          ? html`<p class="empty">${t("held.empty")}</p>`
+          ? emptyReadMessage(t("held.empty"))
           : repeat(
               this.orders,
               (order) => order.id,

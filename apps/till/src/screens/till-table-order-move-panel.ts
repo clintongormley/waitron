@@ -1,3 +1,4 @@
+import { emptyReadMessage } from "@waitron/ui/src/empty-read-message.js";
 import { html, nothing, type TemplateResult } from "lit";
 import { formMessage } from "@waitron/ui";
 import type { PartyBill, TableState } from "../api/floor-api.js";
@@ -17,7 +18,7 @@ export function billTargetPicker(
 ): TemplateResult {
   const body =
     targets.length === 0
-      ? html`<p class="empty">${t("table.no_other_bills")}</p>`
+      ? emptyReadMessage(t("table.no_other_bills"))
       : html`<div class="action-options">
           ${targets.map(
             (bill) =>
@@ -83,7 +84,7 @@ export function tableTargetPicker({
 }: TableTargetPicker): TemplateResult {
   const body = html`${
     targets.length === 0 && !moveBill
-      ? html`<p class="empty">${t("table.no_other_tables")}</p>`
+      ? emptyReadMessage(t("table.no_other_tables"))
       : html`<div class="action-options">
           ${
             moveBill
