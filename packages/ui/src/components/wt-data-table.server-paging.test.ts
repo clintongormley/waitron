@@ -1,6 +1,7 @@
 import { afterEach, expect, onTestFinished, test, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import { cleanup, mount, mountInShadowRoot, tableSearchInput } from "../test-helpers.js";
+import { setHelpMode } from "../help-mode.js";
 import { applyTokens } from "../tokens/index.js";
 import type { DataTableColumn, WtDataTable } from "./wt-data-table.js";
 import "./wt-data-table.js";
@@ -121,10 +122,7 @@ test("paging is controlled and announces the server total", async () => {
   expect(shown(el)).toEqual(["z", "a"]);
   el.loading = true;
   await el.updateComplete;
-  expect(el.shadowRoot!.querySelector<HTMLButtonElement>("[data-next-page]")!.disabled).toBe(true);
-  expect(el.shadowRoot!.querySelector<HTMLButtonElement>("[data-previous-page]")!.disabled).toBe(
-    true,
-  );
+  expect(el.shadowRoot!.querySelector(".pagination")).toBeNull();
 });
 
 test.each(["empty", "loading", "error"])(
@@ -144,7 +142,7 @@ test.each(["empty", "loading", "error"])(
     await el.updateComplete;
     expect(root.querySelector(".table-search")).not.toBeNull();
     expect(filters.getAttribute("aria-expanded")).toBe("true");
-    expect(root.querySelector("[data-previous-page]")).not.toBeNull();
+    expect(Boolean(root.querySelector("[data-previous-page]"))).toBe(state === "empty");
     if (state === "error") {
       expect(root.querySelector('[role="alert"]')?.textContent?.trim()).toBe("Action refused");
       expect(root.querySelector("[data-first-read-retry]")).toBeNull();
@@ -171,7 +169,7 @@ test("a failed page read offers one retry without resetting the current results 
   expect(search.value).toBe("Zed");
   expect(filters.isConnected).toBe(true);
   expect(filters.getAttribute("aria-expanded")).toBe("true");
-  expect(root.querySelector("[data-next-page]")).not.toBeNull();
+  expect(root.querySelector(".pagination")).toBeNull();
   expect(queries.map((query) => query.search)).toEqual(["", "Zed"]);
   await userEvent.click(page.getByRole("button", { name: "Close filters" }));
   const button = page.getByRole("button", { name: "Try again" });
@@ -179,7 +177,7 @@ test("a failed page read offers one retry without resetting the current results 
   expect(retry).toHaveBeenCalledOnce();
 });
 
-test.each([390, 1000])("a failed local read closes Filters once at %i px", async (width) => {
+test.each([390, 1000])("a failed local read leaves Filters open at %i px", async (width) => {
   const { el } = await table({ serverPaging: undefined });
   el.style.width = `${width}px`;
   const root = el.shadowRoot!;
@@ -189,9 +187,138 @@ test.each([390, 1000])("a failed local read closes Filters once at %i px", async
   el.readError = { message: "Read failed", retry: vi.fn() };
   await el.updateComplete;
   if (width === 1000) expect(root.activeElement).toBe(root.querySelector(".table-search"));
-  expect(button.getAttribute("aria-expanded")).toBe("false");
-  await userEvent.click(button);
   expect(button.getAttribute("aria-expanded")).toBe("true");
+  expect(root.querySelector("[role=alert]")?.textContent?.trim()).toBe("Read failed");
+});
+
+test("a local table keeps its toolbar and search focus while loading or showing a refusal", async () => {
+  const { el } = await table({ serverPaging: undefined });
+  const root = el.shadowRoot!;
+  const search = tableSearchInput(root);
+  const trigger = root.querySelector(".filters-trigger");
+  search.focus();
+  el.loading = true;
+  await el.updateComplete;
+  expect(root.querySelector(".filters-trigger")).toBe(trigger);
+  expect(activeElement()).toBe(search);
+  el.loading = false;
+  el.errorMessage = "The list could not load";
+  await el.updateComplete;
+  expect(root.querySelector('[role="alert"]')?.textContent).toBe("The list could not load");
+  expect(root.querySelector(".filters-trigger")).toBe(trigger);
+  expect(activeElement()).toBe(search);
+});
+
+test("a cursor list offers its slotted filter and marks the heading of a supplied tag", async () => {
+  const { el } = await table({ columns: [columns[0]], serverPaging: undefined });
+  const amount = document.createElement("button");
+  amount.slot = "filters-start";
+  amount.textContent = "Find by amount";
+  el.append(amount);
+  const root = el.shadowRoot!;
+  const subject = Object.assign(el, {
+    externalFilterTags: [
+      {
+        key: "amount",
+        columnKey: "name",
+        label: "Amount",
+        choice: "€10",
+        remove: vi.fn(),
+      },
+    ],
+  });
+  subject.requestUpdate();
+  await subject.updateComplete;
+  const trigger = root.querySelector<HTMLButtonElement>(".filters-trigger");
+  expect(trigger?.getAttribute("aria-label")).toBe("Filters 1");
+  expect(root.querySelector("th[data-filtered]")?.getAttribute("aria-label")).toBe(
+    "Name: Filtered",
+  );
+  await userEvent.click(page.elementLocator(trigger!));
+  expect(activeElement()).toBe(amount);
+  const clear = vi.fn();
+  el.addEventListener("wt-filters-clear", clear);
+  root.querySelector<HTMLButtonElement>(".filters-clear-all")!.click();
+  expect(clear).toHaveBeenCalledOnce();
+});
+
+test("outside tags offer Filters and Clear all without slotted fields or server paging", async () => {
+  const { el } = await table({
+    columns: [columns[0]],
+    externalFilterTags: [{ key: "amount", label: "Amount", choice: "€10", remove: vi.fn() }],
+    serverPaging: undefined,
+  });
+  const root = el.shadowRoot!;
+  const trigger = root.querySelector<HTMLButtonElement>(".filters-trigger");
+  expect(trigger?.getAttribute("aria-label")).toBe("Filters 1");
+  await userEvent.click(page.elementLocator(trigger!));
+  const clear = vi.fn();
+  el.addEventListener("wt-filters-clear", clear);
+  root.querySelector<HTMLButtonElement>(".filters-clear-all")!.click();
+  expect(clear).toHaveBeenCalledOnce();
+});
+
+test("a visible filtered heading draws its mark under the words", async () => {
+  const { el } = await table();
+  el.chooseFilter("state", ["held"]);
+  await el.updateComplete;
+  const root = el.shadowRoot!;
+  const marked = root.querySelector<HTMLElement>('[part="column-heading-state"]')!;
+  expect(getComputedStyle(marked).textDecorationLine).toBe("underline");
+  expect(parseFloat(getComputedStyle(marked).textDecorationThickness)).toBeGreaterThan(2);
+  expect(
+    getComputedStyle(root.querySelector('[part="column-heading-name"]')!).textDecorationLine,
+  ).toBe("none");
+});
+
+test("active filters draw a corner count and offer a single Clear all", async () => {
+  const { el } = await table({ serverPaging: { page: 0, pageSize: 50, total: 1 } });
+  applyTokens(el);
+  el.style.width = "1000px";
+  Object.assign(el, {
+    externalFilterTags: [{ key: "date", label: "Date", choice: "Today", remove: vi.fn() }],
+  });
+  el.chooseFilter("state", ["held"]);
+  await el.updateComplete;
+  const root = el.shadowRoot!;
+  const trigger = root.querySelector<HTMLButtonElement>(".filters-trigger")!;
+  const badge = trigger.querySelector("wt-count-badge");
+  expect(badge?.count).toBe(2);
+  const buttonBox = trigger.getBoundingClientRect();
+  const badgeBox = badge!.getBoundingClientRect();
+  expect(badgeBox.top).toBeLessThan(buttonBox.top);
+  expect(badgeBox.right).toBeGreaterThan(buttonBox.right);
+  expect(root.querySelector(".filter-tags-clear")).not.toBeNull();
+  await userEvent.click(page.elementLocator(trigger));
+  expect(root.querySelector(".filter-tags-clear")).toBeNull();
+  expect(page.getByRole("button", { name: "Clear all" }).elements()).toHaveLength(1);
+  const disabled = root.querySelector("[data-previous-page]")!;
+  expect(disabled.matches(":disabled")).toBe(true);
+  el.style.setProperty("--wt-opacity-disabled", "0.32");
+  expect(getComputedStyle(disabled).opacity).toBe("0.32");
+});
+
+test("a slotted search fills the same toolbar width as the built-in search", async () => {
+  const { el } = await table({ serverPaging: undefined });
+  applyTokens(el);
+  el.style.width = "1000px";
+  const native = el.shadowRoot!.querySelector(".table-search")!;
+  await vi.waitFor(() => {
+    expect(native.getBoundingClientRect().top).toBeCloseTo(
+      el.shadowRoot!.querySelector(".filters-trigger")!.getBoundingClientRect().top,
+      0,
+    );
+  });
+  const width = native.getBoundingClientRect().width;
+  el.searchable = false;
+  const input = document.createElement("wt-input");
+  input.slot = "toolbar-search";
+  input.type = "search";
+  input.label = "Search";
+  el.append(input);
+  await el.updateComplete;
+  await input.updateComplete;
+  expect(input.getBoundingClientRect().width).toBeCloseTo(width, 0);
 });
 
 const todayTag = { key: "date", label: "Date", choice: "Today", remove: () => undefined };
@@ -208,7 +335,7 @@ test("date-only filters have a trigger, count and a clear event with no column f
   el.addEventListener("wt-filters-clear", clear);
   const trigger = el.shadowRoot!.querySelector<HTMLButtonElement>(".filters-trigger");
   expect(trigger).not.toBeNull();
-  expect(el.shadowRoot!.querySelector(".filters-count")!.textContent).toBe("1");
+  expect(el.shadowRoot!.querySelector("wt-count-badge")!.shadowRoot!.textContent).toBe("1");
   await userEvent.click(page.elementLocator(trigger!));
   await userEvent.click(
     page.elementLocator(el.shadowRoot!.querySelector<HTMLButtonElement>(".filters-clear-all")!),
@@ -279,6 +406,43 @@ function activeElement(): Element | null {
   return current;
 }
 
+test("phone Filters keeps column choices and visible help in its Tab sequence", async () => {
+  const state = columns[1]!;
+  const { el } = await table({
+    columns: [
+      {
+        ...state,
+        filter: {
+          ...state.filter!,
+          help: { label: "Help: State", text: "A bill’s current state." },
+        },
+      },
+    ],
+  });
+  onTestFinished(() => setHelpMode(false));
+  setHelpMode(true);
+  el.style.width = "390px";
+  const root = el.shadowRoot!;
+  const trigger = root.querySelector<HTMLButtonElement>(".filters-trigger")!;
+  await userEvent.click(page.elementLocator(trigger));
+  const choice = root.querySelector("wt-combobox")!.shadowRoot!.querySelector(".trigger");
+  await vi.waitFor(() => expect(activeElement()).toBe(choice));
+  const heading = page.getByRole("heading", { name: "State", exact: true });
+  expect(heading.elements()).toHaveLength(1);
+  await userEvent.tab({ shift: true });
+  const previous = root
+    .querySelector(".filter-section wt-help-tooltip")
+    ?.shadowRoot?.querySelector("button");
+  expect(previous).toBeTruthy();
+  expect(activeElement()).toBe(previous);
+  await userEvent.tab();
+  expect(activeElement()).toBe(choice);
+  await userEvent.tab();
+  expect(activeElement()).toBe(root.querySelector(".filters-clear-all"));
+  await userEvent.keyboard("{Escape}");
+  expect(activeElement()).toBe(trigger);
+});
+
 test("phone Filters focuses slotted date fields and keeps their Tab sequence inside", async () => {
   const { el } = await table({ columns: [columns[0]], externalFilterTags: [todayTag] });
   el.style.width = "390px";
@@ -301,12 +465,25 @@ test("phone Filters focuses slotted date fields and keeps their Tab sequence ins
   expect(activeElement()).toBe(clear);
   await userEvent.tab({ shift: true });
   expect(activeElement()).toBe(last);
+  clear.focus();
+  tableSearchInput(el.shadowRoot!).focus();
+  expect(activeElement()).toBe(clear);
+  const outside = document.createElement("button");
+  outside.textContent = "Outside Filters";
+  document.body.append(outside);
+  onTestFinished(() => outside.remove());
+  outside.focus();
+  expect(activeElement()).toBe(clear);
   await userEvent.keyboard("{Escape}");
   expect(activeElement()).toBe(trigger);
 });
 
+test("an empty server list has no page range or paging controls", async () => {
+  const { el } = await table({ rows: [], serverPaging: { page: 0, pageSize: 50, total: 0 } });
+  expect(el.shadowRoot!.querySelector(".pagination")).toBeNull();
+});
+
 test.each([
-  { page: 0, total: 0, label: "0–0 of 0", previous: true, next: true },
   { page: 0, total: 1, label: "1–1 of 1", previous: true, next: true },
   { page: 0, total: 51, label: "1–50 of 51", previous: true, next: false },
   { page: 1, total: 51, label: "51–51 of 51", previous: false, next: true },

@@ -111,16 +111,18 @@ test("the row-controls heading and a column's move handle have default accessibl
   expect(part(el, '[data-reorder="status"]').getAttribute("aria-label")).toBe("Move Status");
 });
 
-test("an error closes an open Filters panel, which stays closed once the error clears", async () => {
+test("the open Filters panel stays available through a failed read and its recovery", async () => {
   const el = await itemTable();
   await userEvent.click(part(el, ".filters-trigger"));
   await el.updateComplete;
   expect(part(el, ".filters-trigger").getAttribute("aria-expanded")).toBe("true");
   el.errorMessage = "Could not load";
   await el.updateComplete;
+  expect(part(el, '[role="alert"]').textContent).toBe("Could not load");
+  expect(part(el, ".filters-trigger").getAttribute("aria-expanded")).toBe("true");
   el.errorMessage = "";
   await el.updateComplete;
-  expect(part(el, ".filters-trigger").getAttribute("aria-expanded")).toBe("false");
+  expect(part(el, ".filters-trigger").getAttribute("aria-expanded")).toBe("true");
 });
 
 test("a phone-width tree keeps its narrow layout when its rows are handed over again", async () => {

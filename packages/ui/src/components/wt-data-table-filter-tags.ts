@@ -6,6 +6,7 @@ import "./wt-icon-button.js";
 
 export type TableFilterTag = {
   key: string;
+  columnKey?: string;
   label: string;
   choice: string;
   remove: () => void;
@@ -51,11 +52,10 @@ export class TableFilterTags<Row> implements ReactiveController {
 
   #rememberFocus(event: Event, index?: number): void {
     const control = event.currentTarget as HTMLElement;
-    // Screen-owned choices may keep their button until a later table update.
     if (this.table.shadowRoot?.activeElement === control) this.#pendingFocus = { control, index };
   }
 
-  render(tags: readonly TableFilterTag[], clearAll: (event: Event) => void) {
+  render(tags: readonly TableFilterTag[], clearAll: (event: Event) => void, showClearAll: boolean) {
     if (tags.length === 0) return nothing;
     return html`<div class="filter-tags">
       ${repeat(
@@ -77,7 +77,7 @@ export class TableFilterTags<Row> implements ReactiveController {
         },
       )}
       ${
-        tags.length > 1
+        showClearAll && tags.length > 1
           ? html`<button
               type="button"
               class="filter-tags-clear"

@@ -1,6 +1,7 @@
 import { css, html, nothing, type PropertyValues, type TemplateResult } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
-import { currencySymbol } from "@waitron/shared";
+import { currencySymbol, formatPercent } from "@waitron/shared";
+import { parseDecimalInput } from "@waitron/ui-core/decimal-input";
 import { WtInput, type InputFieldDecoration } from "@waitron/ui-core/components/wt-input";
 import { inheritArrow } from "@waitron/ui-core/field-styles";
 import { disabledStyles } from "../base-styles.js";
@@ -159,24 +160,31 @@ export class WtPriceInput extends WtInput {
         color: var(--wt-color-text-muted);
       }
 
+      /* Keep the field's minimum width when its amount shrinks to the displayed digits. */
+      :host(:where([unit="%"][fixed-unit]:not([hide-label], [compact], [align-amount-end]))) {
+        min-inline-size: calc(var(--wt-price-field-width) + 2 * var(--wt-space-3));
+      }
+
       .percent[data-label="rest"] .field-control {
         width: var(--wt-tap-min);
       }
 
       /* Compact cells keep the same amount width across rows, including when the unit wraps. */
       @supports (field-sizing: content) {
-        .fixed[data-label="float"]:not([data-compact]) .amount-box {
+        .fixed[data-label="float"]:not([data-compact], :has(.percent-width)) .amount-box {
           --amount-end-inset: 0px;
         }
 
-        .fixed[data-label="float"]:not([data-compact]) .field-control {
+        .fixed[data-label="float"]:not([data-compact], :has(.percent-width)) .field-control {
           field-sizing: content;
           width: auto;
           min-width: 0;
           max-width: var(--amount-width);
         }
 
-        .row:has(~ .help-text) .fixed[data-label="float"]:not([data-compact]) .field-control {
+        .row:has(~ .help-text)
+          .fixed[data-label="float"]:not([data-compact], :has(.percent-width))
+          .field-control {
           min-width: var(--wt-tap-min);
         }
 
@@ -190,6 +198,35 @@ export class WtPriceInput extends WtInput {
           span.unit {
           padding-inline-start: var(--wt-space-2);
         }
+      }
+
+      /* Only the digits size the box, so a wider tap target cannot push the sign away. */
+      .amount-box:has(.percent-width) {
+        display: grid;
+        min-block-size: var(--wt-field-height);
+        max-inline-size: var(--wt-price-field-width);
+      }
+
+      .field[data-compact] .amount-box:has(.percent-width) {
+        min-block-size: var(--wt-tap-min);
+      }
+
+      .percent-width {
+        padding-inline-start: var(--wt-space-3);
+      }
+
+      .percent .amount-box:has(.percent-width) input.field-control {
+        position: absolute;
+        inset-block-start: 0;
+        inset-inline-start: 0;
+        inline-size: 100%;
+        block-size: 100%;
+        padding-inline-end: 0;
+      }
+
+      .fixed.percent:has(.percent-width) span.unit {
+        position: relative;
+        padding-inline-start: 0;
       }
 
       :host([align-amount-end]) .fixed .amount-box:not(.before, .after) {
@@ -248,14 +285,14 @@ export class WtPriceInput extends WtInput {
         flex: none;
       }
 
-      .currency-position-text {
+      :is(.currency-position-text, .percent-width) {
         visibility: hidden;
         overflow: hidden;
         text-wrap: nowrap;
         font-size: var(--wt-text-control-font-size);
       }
 
-      :host([overriding]) .currency-position-text {
+      :host([overriding]) :is(.currency-position-text, .percent-width) {
         font-weight: var(--wt-font-weight-bold);
       }
 
@@ -393,6 +430,10 @@ export class WtPriceInput extends WtInput {
 
   constructor() {
     super();
+    this.addEventListener("focusin", (event) => {
+      if (this.showsPercent && event.composedPath()[0] instanceof HTMLInputElement)
+        this.editing = true;
+    });
     this.addEventListener("focusout", () => {
       this.editing = false;
     });
@@ -448,9 +489,8 @@ export class WtPriceInput extends WtInput {
             : nothing
         }
       </button>`;
-    return this.unit
-      ? html`<span id=${this.unitId} class="unit" part="unit">${this.unit}</span>`
-      : undefined;
+    const unit = this.showsPercent ? this.percentSuffix : this.unit;
+    return unit ? html`<span id=${this.unitId} class="unit" part="unit">${unit}</span>` : undefined;
   }
 
   protected override get inputLocale(): string {
@@ -465,13 +505,22 @@ export class WtPriceInput extends WtInput {
   }
 
   protected override formatInputValue(value: string): string {
-    return this.editing || this.keepEditing
-      ? super.formatInputValue(value)
-      : this.formatMoneyValue(value);
+    if (this.editing || this.keepEditing) return super.formatInputValue(value);
+    if (this.showsPercent) {
+      if (this.error) return super.formatInputValue(value);
+      const decimal = parseDecimalInput(value);
+      if (decimal !== null && Number.isFinite(Number(decimal))) {
+        const shown = formatPercent(Number(decimal), this.inputLocale);
+        if (shown.endsWith(this.percentSuffix)) return shown.slice(0, -this.percentSuffix.length);
+      }
+    }
+    return this.formatMoneyValue(value);
   }
 
   protected override afterInput(): void {
-    this.editing = !!this.locale && this.shadowRoot?.activeElement instanceof HTMLInputElement;
+    this.editing =
+      (!!this.locale || this.showsPercent) &&
+      this.shadowRoot?.activeElement instanceof HTMLInputElement;
   }
 
   private get displayPlaceholder(): string {
@@ -482,9 +531,17 @@ export class WtPriceInput extends WtInput {
     return this.fixedUnit && this.unit !== "" && !this.hasEnd;
   }
 
+  private get showsPercent(): boolean {
+    return this.showsFixedUnit && this.unit === "%";
+  }
+
+  private get percentSuffix(): string {
+    return formatPercent(0, this.inputLocale).match(/\s*%$/)?.[0] ?? this.unit;
+  }
+
   protected override get fieldDecoration(): InputFieldDecoration {
     return {
-      fieldClass: this.showsFixedUnit ? (this.unit === "%" ? "fixed percent" : "fixed") : undefined,
+      fieldClass: this.showsFixedUnit ? (this.showsPercent ? "fixed percent" : "fixed") : undefined,
       inputPart: "amount",
       autocomplete: "off",
       placeholder: this.displayPlaceholder || nothing,
@@ -515,9 +572,16 @@ export class WtPriceInput extends WtInput {
       ? html`<span id=${this.currencyId} class="currency" part="currency">${currency.symbol}</span>`
       : nothing;
     const moveSign = currency && (currency.side === "before") === this.alignAmountEnd;
+    const percentWidth = this.showsPercent && !currency && !this.alignAmountEnd && this.value;
     return html`
       ${fixed ? label : nothing}<span class="amount-box ${currency?.side ?? ""}"
         >${fixed ? nothing : label}${input}${
+          percentWidth
+            ? html`<span class="percent-width" aria-hidden="true"
+                >${this.formatInputValue(this.value)}</span
+              >`
+            : nothing
+        }${
           moveSign
             ? html`<span class="currency-position"
                 ><span class="currency-position-text" aria-hidden="true"

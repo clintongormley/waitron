@@ -1,4 +1,4 @@
-import { afterEach, expect, it, vi } from "vitest";
+import { afterEach, expect, it, onTestFinished, vi } from "vitest";
 import { LiveData } from "@waitron/dashboard-kit";
 import { page, userEvent } from "vitest/browser";
 import { chooseOption } from "@waitron/ui/src/test-helpers.js";
@@ -10,7 +10,10 @@ import type { PersonPage, PersonSummary } from "../api/staff-api.js";
 import type { StaffList } from "../widgets/staff-list.js";
 import { StaffScreen } from "./staff-screen.js";
 useLocale("en-GB");
-afterEach(cleanupWidgets);
+afterEach(() => {
+  cleanupWidgets();
+  sessionStorage.removeItem("waitron.staff.table");
+});
 const person = (name: string): PersonSummary => ({
   personId: name,
   displayName: name,
@@ -59,6 +62,42 @@ function search(el: StaffScreen, value: string) {
     new CustomEvent("wt-change", { detail: { value } }),
   );
 }
+it("uses the remembered access role on the first Users request", async () => {
+  const key = "waitron.staff.table";
+  sessionStorage.setItem(key, JSON.stringify({ filters: { role: ["manager"] } }));
+  onTestFinished(() => sessionStorage.removeItem(key));
+  const { api } = await mount();
+  expect(api.listStaffPage).toHaveBeenCalledExactlyOnceWith(
+    expect.objectContaining({ page: 0, roleIds: ["manager"], status: "current" }),
+  );
+});
+
+it("retries a failed first access-role read and applies the remembered role", async () => {
+  const listAccessRoles = vi
+    .fn()
+    .mockRejectedValueOnce({ code: "server.internal" })
+    .mockResolvedValue(accessRoleChoices);
+  const listStaffPage = vi.fn().mockResolvedValue(result());
+  sessionStorage.setItem("waitron.staff.table", JSON.stringify({ filters: { role: ["manager"] } }));
+  const { el } = await mountWidget<StaffScreen>("dashboard-staff-screen", {
+    api: { listAccessRoles, listStaffPage } as unknown as DashboardApi,
+  });
+  await vi.waitFor(() => expect(el.shadowRoot!.querySelector('[role="alert"]')).not.toBeNull());
+  const retry = el.shadowRoot!.querySelector<HTMLElement>('[data-test="retry-access-roles"]');
+  expect(retry).not.toBeNull();
+  await vi.waitFor(() =>
+    expect(listStaffPage).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({ page: 0, roleIds: [], status: "current" }),
+    ),
+  );
+  retry!.click();
+  await vi.waitFor(() =>
+    expect(listStaffPage).toHaveBeenLastCalledWith(
+      expect.objectContaining({ page: 0, roleIds: ["manager"], status: "current" }),
+    ),
+  );
+});
+
 it("uses supplied row order and sends page/filter changes exactly once", async () => {
   const { el, api } = await mount();
   expect(api.listStaff).not.toHaveBeenCalled();
@@ -73,7 +112,7 @@ it("uses supplied row order and sends page/filter changes exactly once", async (
   );
   await vi.waitFor(() => expect(api.listStaffPage).toHaveBeenCalledTimes(2));
   expect(api.listStaffPage).toHaveBeenLastCalledWith(expect.objectContaining({ page: 1 }));
-  await chooseOption(el.shadowRoot!.querySelector("[data-test=status-filter]")!, "all");
+  await chooseOption(tableOf(el).shadowRoot!.querySelector('[data-filter="status"]')!, "");
   await vi.waitFor(() => expect(api.listStaffPage).toHaveBeenCalledTimes(3));
   expect(api.listStaffPage).toHaveBeenLastCalledWith(
     expect.objectContaining({ page: 0, status: "all" }),
@@ -138,7 +177,7 @@ it("retries a changed filter from page zero after its read fails", async () => {
   await userEvent.click(next());
   await vi.waitFor(async () => expect(await drawn(el)).toEqual(["Later"]));
   vi.mocked(api.listStaffPage).mockRejectedValueOnce({ code: "server.internal" });
-  await chooseOption(el.shadowRoot!.querySelector("[data-test=status-filter]")!, "all");
+  await chooseOption(tableOf(el).shadowRoot!.querySelector('[data-filter="status"]')!, "");
   await vi.waitFor(() => expect(el.shadowRoot!.querySelector(".error[role=alert]")).not.toBeNull());
   vi.mocked(api.listStaffPage).mockResolvedValueOnce(result(["Filtered"], 0));
   await userEvent.click(next());

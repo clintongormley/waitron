@@ -18,6 +18,7 @@ type Combobox = HTMLElement & {
 
 afterEach(() => {
   cleanupWidgets();
+  sessionStorage.removeItem("waitron.staff.table");
   setLocale("es-ES");
 });
 
@@ -62,6 +63,12 @@ async function screen(): Promise<StaffScreen> {
   return el;
 }
 
+function filters(el: StaffScreen): ShadowRoot {
+  return el
+    .shadowRoot!.querySelector("dashboard-staff-list")!
+    .shadowRoot!.querySelector("wt-data-table")!.shadowRoot!;
+}
+
 function shown(el: StaffScreen): PersonSummary[] {
   return el.shadowRoot!.querySelector<StaffList>("dashboard-staff-list")!.people;
 }
@@ -86,9 +93,9 @@ it("sends the search text as the administrator types", async () => {
 
 it("sends combined role and status filters", async () => {
   const el = await screen();
-  const status = el.shadowRoot!.querySelector<HTMLElement>("[data-test=status-filter]")!;
-  await chooseOption(status, "all");
-  const role = el.shadowRoot!.querySelector<HTMLElement>("[data-test=role-filter]")!;
+  const status = filters(el).querySelector<HTMLElement>('[data-filter="status"]')!;
+  await chooseOption(status, "");
+  const role = filters(el).querySelector<HTMLElement>('[data-filter="role"]')!;
   await chooseOptions(role, ["staff"]);
   await el.updateComplete;
   await vi.waitFor(() =>
@@ -101,8 +108,9 @@ it("sends combined role and status filters", async () => {
 it("lists the role filter's roles alphabetically in the current language", async () => {
   setLocale("en-GB");
   const el = await screen();
-  const role = el.shadowRoot!.querySelector<Combobox>("[data-test=role-filter]")!;
+  const role = filters(el).querySelector<Combobox>('[data-filter="role"]')!;
   expect(role.options.map((option) => option.value)).toEqual([
+    "",
     "admin",
     "manager",
     "staff",
@@ -113,7 +121,7 @@ it("lists the role filter's roles alphabetically in the current language", async
 it("marks the chosen role's option selected when the options re-render in a different order", async () => {
   setLocale("en-GB");
   const el = await screen();
-  const role = el.shadowRoot!.querySelector<Combobox>("[data-test=role-filter]")!;
+  const role = filters(el).querySelector<Combobox>('[data-filter="role"]')!;
   await chooseOptions(role, ["manager"]);
   await el.updateComplete;
   setLocale("es-ES");
@@ -132,8 +140,8 @@ it("marks the chosen role's option selected when the options re-render in a diff
 it("explains what current users are in a help tooltip beside the status filter", async () => {
   setLocale("en-GB");
   const el = await screen();
-  const status = el.shadowRoot!.querySelector<HTMLElement>("[data-test=status-filter]")!;
-  const help = el.shadowRoot!.querySelector<HTMLElement>("[data-test=status-filter-help]")!;
+  const status = filters(el).querySelector<HTMLElement>('[data-filter="status"]')!;
+  const help = filters(el).querySelector<HTMLElement>('[data-section="status"] wt-help-tooltip')!;
   expect(help.tagName).toBe("WT-HELP-TOOLTIP");
   expect(help.getAttribute("aria-label")).toBe("About current users");
   expect(help.textContent?.trim()).toBe(
@@ -156,7 +164,7 @@ it("sends all selected access roles", async () => {
   } as unknown as DashboardApi);
   const { el } = await mountWidget<StaffScreen>("dashboard-staff-screen", { api });
   await vi.waitFor(() => expect(shown(el)).toHaveLength(2));
-  const roles = el.shadowRoot!.querySelector("[data-test=role-filter]")!;
+  const roles = filters(el).querySelector('[data-filter="role"]')!;
   roles.dispatchEvent(new CustomEvent("wt-change", { detail: { values: ["admin", "manager"] } }));
   await el.updateComplete;
   await vi.waitFor(() =>

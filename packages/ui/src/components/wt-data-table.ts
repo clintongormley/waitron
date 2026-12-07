@@ -14,7 +14,7 @@ import type { PropertyValues } from "lit";
 import { customElement, property, query, state } from "lit/decorators.js";
 import { classMap } from "lit/directives/class-map.js";
 import { repeat } from "lit/directives/repeat.js";
-import { baseStyles, visuallyHiddenStyles } from "../base-styles.js";
+import { baseStyles, disabledStyles, visuallyHiddenStyles } from "../base-styles.js";
 import { iconButtonStyles, trackIconTooltip } from "../icon-button.js";
 import { holdPageCursor, offsetY, releasePageCursor, scrollAncestors } from "../reorder-table.js";
 import { rowActivateButtonStyles, rowOpener, tableRowActivator } from "../row-activate.js";
@@ -22,6 +22,7 @@ import { createDragCopy, dragCopyStyles, dragGapStyles, placeDragCopy } from "./
 import { registerIcons } from "./wt-icon.js";
 import "./wt-combobox.js";
 import "./wt-button.js";
+import "./wt-count-badge.js";
 import "./wt-dialog.js";
 import "./wt-input.js";
 import "./wt-help-tooltip.js";
@@ -90,6 +91,7 @@ export interface DataTableColumn<Row> {
   searchValue?: (row: Row) => string;
   filter?: {
     label: string;
+    help?: { text: string; label: string };
     allLabel: string;
     /** A list keeps the row when it holds a chosen option. */
     value: (row: Row) => string | readonly string[];
@@ -228,7 +230,7 @@ export class WtDataTable<Row = unknown> extends LitElement {
         cursor: pointer;
       }
       .pagination button:disabled {
-        cursor: default;
+        ${disabledStyles}
       }
       .pagination button:focus-visible {
         outline: var(--wt-focus-ring);
@@ -299,8 +301,11 @@ export class WtDataTable<Row = unknown> extends LitElement {
         font-weight: var(--wt-font-weight-bold);
       }
 
-      th[data-filtered] {
-        box-shadow: inset 0 calc(-1 * var(--wt-field-line-width-active)) 0 var(--wt-color-primary);
+      th[data-filtered] .heading-label {
+        text-decoration: underline solid var(--wt-color-primary);
+        text-decoration-thickness: var(--wt-space-1);
+        text-underline-offset: var(--wt-space-1);
+        text-decoration-skip-ink: none;
       }
 
       th[data-align="end"],
@@ -409,17 +414,10 @@ export class WtDataTable<Row = unknown> extends LitElement {
       }
 
       .filters-count {
-        display: inline-flex;
-        align-items: center;
-        justify-content: center;
-        min-width: var(--wt-space-5);
-        min-height: var(--wt-space-5);
-        margin-inline-start: var(--wt-space-2);
-        padding-inline: var(--wt-space-1);
-        border-radius: var(--wt-radius-full);
-        background: var(--wt-color-primary);
-        color: var(--wt-color-on-primary);
-        font-size: var(--wt-font-size-sm);
+        position: absolute;
+        inset-block-start: calc(-1 * var(--wt-space-1));
+        inset-inline-end: calc(-1 * var(--wt-space-1));
+        pointer-events: none;
       }
 
       .filters-panel {
@@ -469,21 +467,12 @@ export class WtDataTable<Row = unknown> extends LitElement {
         box-shadow: none;
       }
 
-      .filter-section {
-        border-bottom: 1px solid var(--wt-color-border);
-        padding-block: var(--wt-space-2);
-      }
-
-      .filter-section h3 {
-        margin: 0 0 var(--wt-space-2);
-        font-size: var(--wt-font-size-md);
-      }
-
       .filters-panel-header {
         display: flex;
         align-items: center;
         justify-content: space-between;
         gap: var(--wt-space-2);
+        margin-block-end: var(--wt-space-2);
       }
 
       .filters-panel h2 {
@@ -744,8 +733,8 @@ export class WtDataTable<Row = unknown> extends LitElement {
       }
 
       @media (forced-colors: active) {
-        th[data-filtered]::after {
-          border-block-end: var(--wt-field-line-width-active) solid Highlight;
+        th[data-filtered] .heading-label {
+          text-decoration-color: Highlight;
         }
 
         tr.joined {
@@ -866,18 +855,6 @@ export class WtDataTable<Row = unknown> extends LitElement {
   @property({ attribute: false }) externalFilterTags: readonly TableFilterTag[] = [];
   readonly #filterTags = new TableFilterTags(this);
   #serverQuery = "";
-  #filterBackwards = false;
-  readonly #containFilterFocus = (event: Event): void => {
-    if (
-      !this.#usesSlottedFilterFocus() ||
-      !this.filtersOpen ||
-      this.sideFilters ||
-      event.composedPath().includes(this.filtersPanel)
-    )
-      return;
-    const stops = this.#filterStops(this.filtersPanel);
-    (this.#filterBackwards ? stops.at(-1) : stops[0])?.focus();
-  };
   @property({ type: Boolean }) searchable = false;
   @property() searchLabel = "Search";
   /** Placeholder text for the search box; empty means it repeats `searchLabel`. */
@@ -1129,29 +1106,16 @@ export class WtDataTable<Row = unknown> extends LitElement {
     this.#padScroll();
   }
 
-  #hasSlottedFilters(): boolean {
-    return this.querySelector(':scope > [slot="filters-start"]') !== null;
-  }
-
-  #readErrorWithoutToolbar(): TableReadError | undefined {
-    if (this.rows.length === 0 && this.serverPaging === undefined && !this.#hasSlottedFilters())
-      return this.readError;
-    return undefined;
-  }
-
-  #usesSlottedFilterFocus(): boolean {
-    return (
-      this.serverPaging !== undefined ||
-      (this.#hasSlottedFilters() && !this.columns.some((column) => column.filter))
-    );
-  }
-
   #hasFilters(): boolean {
     return (
       this.columns.some((column) => column.filter) ||
       this.#hasSlottedFilters() ||
-      (this.serverPaging !== undefined && this.externalFilterTags.length > 0)
+      this.externalFilterTags.length > 0
     );
+  }
+
+  #hasSlottedFilters(): boolean {
+    return this.querySelector(':scope > [slot="filters-start"]') !== null;
   }
 
   #hasToolbarSearch(): boolean {
@@ -1179,10 +1143,18 @@ export class WtDataTable<Row = unknown> extends LitElement {
   /** Below the side width the panel is a full-screen popover, shown once it is rendered as one. */
   #placeFilters(): void {
     const panel = this.filtersPanel;
-    if (!panel || !this.isConnected) return;
+    if (!panel || !this.isConnected) {
+      this.#releaseFilterFocus();
+      return;
+    }
     panel.toggleAttribute("data-fullscreen", !this.sideFilters);
-    if (this.filtersOpen && !this.sideFilters && !panel.matches(":popover-open"))
-      panel.showPopover();
+    const fullscreenOpen = this.filtersOpen && !this.sideFilters;
+    if (fullscreenOpen && (this.serverPaging !== undefined || this.#hasSlottedFilters())) {
+      // Focus moves within the shadow root can stop there, while moves outside the table never reach it.
+      document.addEventListener("focusin", this.#containFilterFocus);
+      this.renderRoot.addEventListener("focusin", this.#containFilterFocus);
+    } else this.#releaseFilterFocus();
+    if (fullscreenOpen && !panel.matches(":popover-open")) panel.showPopover();
   }
 
   // The composed path reaches a shared control's native button; CSS :has() stops at its shadow.
@@ -1245,10 +1217,18 @@ export class WtDataTable<Row = unknown> extends LitElement {
     }
   };
 
+  readonly #containFilterFocus = (): void => {
+    if (this.filtersOpen && !this.filtersPanel.matches(":focus-within"))
+      this.#filterStops(this.filtersPanel)[0]?.focus();
+  };
+
+  #releaseFilterFocus(): void {
+    document.removeEventListener("focusin", this.#containFilterFocus);
+    this.renderRoot.removeEventListener("focusin", this.#containFilterFocus);
+  }
+
   override connectedCallback(): void {
     super.connectedCallback();
-    document.addEventListener("focusin", this.#containFilterFocus);
-    this.renderRoot.addEventListener("focusin", this.#containFilterFocus);
     for (const name of ["focusin", "focusout", "keydown"])
       this.renderRoot.addEventListener(name, this.#paintRowFocus);
     this.#observeHost();
@@ -1265,8 +1245,7 @@ export class WtDataTable<Row = unknown> extends LitElement {
 
   override disconnectedCallback(): void {
     super.disconnectedCallback();
-    document.removeEventListener("focusin", this.#containFilterFocus);
-    this.renderRoot.removeEventListener("focusin", this.#containFilterFocus);
+    this.#releaseFilterFocus();
     for (const name of ["focusin", "focusout", "keydown"])
       this.renderRoot.removeEventListener(name, this.#paintRowFocus);
     this.#endColumnDrag();
@@ -1288,7 +1267,12 @@ export class WtDataTable<Row = unknown> extends LitElement {
     this.#observeScroll();
     this.#observeHead();
     if (changed.has("columns") || changed.has("searchable")) this.#observeHost();
-    if (changed.has("filtersOpen") || changed.has("sideFilters") || changed.has("columns"))
+    if (
+      changed.has("filtersOpen") ||
+      changed.has("sideFilters") ||
+      changed.has("columns") ||
+      changed.has("serverPaging")
+    )
       this.#placeFilters();
     this.#reportServerQuery();
   }
@@ -1357,22 +1341,7 @@ export class WtDataTable<Row = unknown> extends LitElement {
       changed.has("layoutHiddenColumns")
     )
       this.#releaseColumnWidths();
-    if (
-      !this.#hasFilters() ||
-      this.#readErrorWithoutToolbar() !== undefined ||
-      (this.serverPaging === undefined && (this.loading || this.errorMessage !== ""))
-    )
-      this.filtersOpen = false;
-    else if (
-      this.filtersOpen &&
-      this.serverPaging === undefined &&
-      changed.has("readError") &&
-      !changed.get("readError") &&
-      this.readError
-    ) {
-      if (this.filtersPanel.matches(":focus-within")) this.#closeFilters();
-      else this.#hideFilters();
-    }
+    if (!this.#hasFilters()) this.filtersOpen = false;
     if (!this.#offersChooser()) this.chooserOpen = false;
     if (
       this.#columnDrag &&
@@ -1887,16 +1856,6 @@ export class WtDataTable<Row = unknown> extends LitElement {
     );
   }
 
-  #clearAllFilters(event: Event): void {
-    if (this.serverPaging !== undefined || this.#hasSlottedFilters()) {
-      event.stopPropagation();
-      this.dispatchEvent(
-        new CustomEvent("wt-filters-clear", { detail: {}, bubbles: true, composed: true }),
-      );
-    }
-    this.clearFilters();
-  }
-
   /** Saves the view without this column's filter or sort, even when restore skipped its sort. */
   resetColumnView(key: string, defaultSortKey: string): void {
     if (this.sortKey === key) {
@@ -1965,18 +1924,27 @@ export class WtDataTable<Row = unknown> extends LitElement {
   }
 
   #focusFirstFilter(): void {
-    if (this.#usesSlottedFilterFocus()) {
-      const slot = this.filtersPanel.querySelector<HTMLSlotElement>('slot[name="filters-start"]')!;
-      const first = this.#filterStops(slot)[0];
-      if (first) {
-        first.focus();
-        return;
-      }
-    }
-    this.filtersPanel
+    const column = this.filtersPanel
       .querySelector<HTMLElement>(".filter-section .table-filter")
-      ?.shadowRoot?.querySelector<HTMLElement>(".trigger")
-      ?.focus();
+      ?.shadowRoot?.querySelector<HTMLElement>(".trigger");
+    const slot = this.filtersPanel.querySelector<HTMLSlotElement>('slot[name="filters-start"]')!;
+    const slotted =
+      this.serverPaging !== undefined || !column ? this.#filterStops(slot)[0] : undefined;
+    (slotted ?? column)?.focus();
+  }
+
+  #clearAllFilters(event: Event): void {
+    if (
+      this.serverPaging !== undefined ||
+      this.#hasSlottedFilters() ||
+      this.externalFilterTags.length
+    ) {
+      event.stopPropagation();
+      this.dispatchEvent(
+        new CustomEvent("wt-filters-clear", { detail: {}, bubbles: true, composed: true }),
+      );
+    }
+    this.clearFilters();
   }
 
   #filterStops(root: Element): HTMLElement[] {
@@ -2685,8 +2653,11 @@ export class WtDataTable<Row = unknown> extends LitElement {
               </th>`
             : nothing
         }
-        ${shown.map(
-          (column, index) => html`
+        ${shown.map((column, index) => {
+          const filtered =
+            (column.filter && this.#activeValues(column).length > 0) ||
+            this.externalFilterTags.some((tag) => tag.columnKey === column.key);
+          return html`
             <th
               role="columnheader"
               scope="col"
@@ -2697,9 +2668,9 @@ export class WtDataTable<Row = unknown> extends LitElement {
               data-actions=${column.key === "actions" ? "" : nothing}
               @pointerdown=${column.sortValue === undefined ? nothing : rememberCellPress}
               @click=${column.sortValue === undefined ? nothing : forwardCellClick}
-              data-filtered=${column.filter && this.#activeValues(column).length > 0 ? "" : nothing}
+              ?data-filtered=${filtered}
               aria-label=${
-                column.filter && this.#activeValues(column).length > 0
+                filtered
                   ? `${column.label}: ${this.filteredColumnLabel}`
                   : column.help
                     ? column.label
@@ -2742,8 +2713,8 @@ export class WtDataTable<Row = unknown> extends LitElement {
                 ),
               )}
             </th>
-          `,
-        )}
+          `;
+        })}
       </tr>
     `;
     return repeated
@@ -2905,24 +2876,25 @@ export class WtDataTable<Row = unknown> extends LitElement {
       @blur=${trackIconTooltip}
     >
       <wt-icon name="table-filter"></wt-icon>
-      <!-- Tooltip before the count, whitespace between: while the tooltip shows, the drawn text reads "Filters 1", as the name does. -->
       <span class="icon-tooltip" aria-hidden="true">${this.filtersLabel}</span>
-      ${activeCount ? html`<span class="filters-count">${activeCount}</span>` : nothing}
+      ${
+        activeCount
+          ? html`<wt-count-badge
+              class="filters-count"
+              tone="notice"
+              .count=${activeCount}
+              aria-hidden="true"
+            ></wt-count-badge>`
+          : nothing
+      }
     </button>`;
   }
 
   #filtersKeydown(event: KeyboardEvent): void {
-    if (event.key === "Tab" && this.#usesSlottedFilterFocus()) {
-      this.#filterBackwards = event.shiftKey;
-      return;
-    }
     if (event.key === "Tab" && this.filtersPanel.hasAttribute("data-fullscreen")) {
-      const first = this.filtersPanel.querySelector<HTMLButtonElement>(".filters-clear-all");
-      const last = [
-        ...this.filtersPanel.querySelectorAll<HTMLElement>(".filter-section .table-filter"),
-      ]
-        .at(-1)
-        ?.shadowRoot?.querySelector<HTMLButtonElement>(".trigger");
+      const stops = this.#filterStops(this.filtersPanel);
+      const first = stops[0];
+      const last = stops.at(-1);
       const origin = event.composedPath()[0];
       if (event.shiftKey && origin === first && last) {
         event.preventDefault();
@@ -2990,7 +2962,19 @@ export class WtDataTable<Row = unknown> extends LitElement {
                 role="group"
                 aria-label=${column.filter.label}
               >
-                <h3>${column.filter.label}</h3>
+                <div class="filter-heading">
+                  <h3>${column.filter.label}</h3>
+                  ${
+                    column.filter.help
+                      ? html`<wt-help-tooltip
+                          mode="help-mode"
+                          placement="inline"
+                          aria-label=${column.filter.help.label}
+                          >${column.filter.help.text}</wt-help-tooltip
+                        >`
+                      : nothing
+                  }
+                </div>
                 <wt-combobox
                   class="table-filter"
                   name=${`${column.key}-filter`}
@@ -3028,7 +3012,7 @@ export class WtDataTable<Row = unknown> extends LitElement {
         ? this.#readState.error(this.readError)
         : nothing;
     const tags = this.#filterTags.active();
-    return html`${this.#renderToolbar(tags.length)}${this.#filterTags.render(tags, (event) => this.#clearAllFilters(event))}<slot
+    return html`${this.#renderToolbar(tags.length)}${this.#filterTags.render(tags, (event) => this.#clearAllFilters(event), !this.filtersOpen)}<slot
         name="toolbar-bottom"
       ></slot
       >${notice}${
@@ -3040,7 +3024,7 @@ export class WtDataTable<Row = unknown> extends LitElement {
 
   #renderPaging() {
     const paging = this.serverPaging;
-    if (paging === undefined) return nothing;
+    if (!paging?.total || this.loading || this.readError || this.errorMessage) return nothing;
     const offset = paging.page * paging.pageSize;
     const hasRows = offset < paging.total;
     const move = (event: Event, page: number) => {
@@ -3056,7 +3040,7 @@ export class WtDataTable<Row = unknown> extends LitElement {
       <button
         type="button"
         data-previous-page
-        ?disabled=${this.loading || paging.page <= 0}
+        ?disabled=${paging.page <= 0}
         @click=${(event: Event) => move(event, paging.page - 1)}
       >
         ${this.previousPageLabel}
@@ -3064,7 +3048,7 @@ export class WtDataTable<Row = unknown> extends LitElement {
       <button
         type="button"
         data-next-page
-        ?disabled=${this.loading || offset + paging.pageSize >= paging.total}
+        ?disabled=${offset + paging.pageSize >= paging.total}
         @click=${(event: Event) => move(event, paging.page + 1)}
       >
         ${this.nextPageLabel}
@@ -3197,12 +3181,12 @@ export class WtDataTable<Row = unknown> extends LitElement {
 
   override render() {
     if (this.loading) {
-      const message = this.#readState.render(this.loadingMessage);
-      return this.serverPaging === undefined ? message : this.#withToolbar(message);
+      return this.#withToolbar(this.#readState.render(this.loadingMessage));
     }
     if (this.errorMessage !== "") {
-      const message = html`<p class="message error" role="alert">${this.errorMessage}</p>`;
-      return this.serverPaging === undefined ? message : this.#withToolbar(message);
+      return this.#withToolbar(
+        html`<p class="message error" role="alert">${this.errorMessage}</p>`,
+      );
     }
     const { visible, ranks: searchRanks, filterMatches, hasFilters } = this.#searched();
     const isTree = this.rowParent !== undefined;
@@ -3212,11 +3196,8 @@ export class WtDataTable<Row = unknown> extends LitElement {
       this.rowControls === undefined &&
       (!isTree || (this.report && !this.rowRepeatsHeadings));
     if (this.rows.length === 0 && !showTotals) {
-      const error = this.#readErrorWithoutToolbar();
-      if (error) return this.#readState.error(error);
-      return this.#withToolbar(
-        this.readError ? nothing : tableMessage(this.emptyMessage, "empty-action"),
-      );
+      const empty = this.readError ? nothing : tableMessage(this.emptyMessage, "empty-action");
+      return this.#withToolbar(empty);
     }
 
     const label = this.ariaLabel || undefined;

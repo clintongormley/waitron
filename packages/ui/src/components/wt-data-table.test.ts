@@ -652,7 +652,7 @@ test("returns keyboard focus to Try again after a second read failure", async ()
   await el.updateComplete;
   const root = el.shadowRoot!;
   const button = () => root.querySelector<HTMLElement>("[data-first-read-retry]");
-  expect(root.querySelector(".table-toolbar")).toBeNull();
+  expect(root.querySelector(".table-search")).not.toBeNull();
   button()!.focus();
   await userEvent.keyboard("{Enter}");
   await el.updateComplete;
@@ -2792,10 +2792,11 @@ test("an empty source table keeps Search and its initial filter above the empty 
     columns: [withStatus[0]!, { ...status, filter: { ...status.filter!, initial: "active" } }],
     emptyMessage: "No users yet",
   });
-  const root = el.shadowRoot!;
-  expect(root.querySelector(".table-search")).not.toBeNull();
-  expect(root.querySelector(".filters-trigger")?.textContent).toContain("1");
-  expect(root.querySelector(".empty")!.textContent).toContain("No users yet");
+  expect(el.shadowRoot!.querySelector(".table-toolbar .table-search")).not.toBeNull();
+  expect(el.shadowRoot!.querySelector(".filters-trigger")?.getAttribute("aria-label")).toBe(
+    "Filters 1",
+  );
+  expect(el.shadowRoot!.querySelector(".empty")!.textContent).toContain("No users yet");
 });
 
 test("a table keeps its open Filters panel after its last row leaves", async () => {
@@ -2825,7 +2826,7 @@ test("a filter on its initial choice counts in the panel badge and can be cleare
   });
   const root = el.shadowRoot!;
   const trigger = root.querySelector<HTMLButtonElement>(".filters-trigger")!;
-  expect(trigger.textContent).toContain("1");
+  expect(trigger.querySelector("wt-count-badge")?.shadowRoot?.textContent).toBe("1");
   expect(rowKeysS(el)).toEqual(["1"]);
   trigger.click();
   await el.updateComplete;
@@ -2833,7 +2834,7 @@ test("a filter on its initial choice counts in the panel badge and can be cleare
   expect(root.querySelector(".filters-panel h2")!.textContent).toBe("Filters");
   await clickFilterRow(root.querySelector<WtCombobox>('[data-filter="status"]')!, "Any status");
   await el.updateComplete;
-  expect(trigger.textContent).not.toContain("1");
+  expect(trigger.querySelector("wt-count-badge")).toBeNull();
   expect(rowKeysS(el)).toEqual(["1", "2"]);
 });
 
@@ -2931,11 +2932,11 @@ test("a hidden column's filter remains in the panel and clear all restores every
   await chooseOption(filter, "active");
   await el.updateComplete;
   expect(rowKeysS(el)).toEqual(["1"]);
-  expect(root.querySelector(".filters-trigger")!.textContent).toContain("1");
+  expect(root.querySelector("wt-count-badge")?.shadowRoot?.textContent).toBe("1");
   root.querySelector<HTMLButtonElement>(".filters-clear-all")!.click();
   await el.updateComplete;
   expect(rowKeysS(el)).toEqual(["1", "2"]);
-  expect(root.querySelector(".filters-trigger")!.textContent).not.toContain("1");
+  expect(root.querySelector("wt-count-badge")).toBeNull();
 });
 
 test("a filtered heading identifies its active column without another control", async () => {
@@ -3244,6 +3245,19 @@ test("a pointer click on the open Filters trigger closes the side panel", async 
   }
 });
 
+test("restoring source rows preserves the closed Filters panel after closing it on empty rows", async () => {
+  const el = await tableS({ columns: withStatus });
+  const root = el.shadowRoot!;
+  root.querySelector<HTMLButtonElement>(".filters-trigger")!.click();
+  el.rows = [];
+  await el.updateComplete;
+  root.querySelector<HTMLButtonElement>(".filters-close")!.click();
+  el.rows = rowsS;
+  await el.updateComplete;
+  expect(root.querySelector(".filters-panel")!.matches(":popover-open")).toBe(false);
+  expect(root.querySelector(".filters-trigger")!.getAttribute("aria-expanded")).toBe("false");
+});
+
 test("a press on the rows beside the side Filters panel leaves it open and its trigger expanded", async () => {
   const previousWidth = innerWidth;
   const previousHeight = innerHeight;
@@ -3294,7 +3308,7 @@ test("a restored filter appears in the badge and clear all updates stored choice
   sessionStorage.setItem("test.filters-panel", JSON.stringify({ filters: { status: "off" } }));
   const el = await tableS({ columns: withStatus, viewKey: "test.filters-panel" });
   const root = el.shadowRoot!;
-  expect(root.querySelector(".filters-trigger")!.textContent).toContain("1");
+  expect(root.querySelector("wt-count-badge")?.shadowRoot?.textContent).toBe("1");
   expect(rowKeysS(el)).toEqual(["2"]);
   root.querySelector<HTMLButtonElement>(".filters-clear-all")!.click();
   await el.updateComplete;
@@ -3323,7 +3337,7 @@ test("the Filters badge counts separate active columns", async () => {
   await chooseOption(root.querySelector<WtCombobox>('[data-filter="name"]')!, "Ada");
   await chooseOption(root.querySelector<WtCombobox>('[data-filter="status"]')!, "active");
   await el.updateComplete;
-  expect(root.querySelector(".filters-trigger")!.textContent).toContain("2");
+  expect(root.querySelector("wt-count-badge")?.shadowRoot?.textContent).toBe("2");
   expect(rowKeysS(el)).toEqual(["1"]);
 });
 
@@ -3334,7 +3348,7 @@ test("clear all removes a saved choice while its options are waiting", async () 
     viewKey: "test.filters-waiting",
   });
   const root = el.shadowRoot!;
-  expect(root.querySelector(".filters-trigger")!.textContent).not.toContain("1");
+  expect(root.querySelector("wt-count-badge")).toBeNull();
   root.querySelector<HTMLButtonElement>(".filters-clear-all")!.click();
   await el.updateComplete;
   expect(JSON.parse(sessionStorage.getItem("test.filters-waiting")!).filters).toEqual({});
@@ -3491,7 +3505,7 @@ test("Tab stays inside the full-screen Filters panel on a phone", async () => {
   }
 });
 
-test("the Filters panel and filtered heading border paint from theme tokens", async () => {
+test("the Filters panel and filtered heading underline paint from theme tokens", async () => {
   const status = withStatus[1]!;
   const el = await tableS({
     columns: [withStatus[0]!, { ...status, filter: { ...status.filter!, initial: "active" } }],
@@ -3502,11 +3516,11 @@ test("the Filters panel and filtered heading border paint from theme tokens", as
   el.shadowRoot!.querySelector<HTMLButtonElement>(".filters-trigger")!.click();
   const root = el.shadowRoot!;
   const panel = root.querySelector<HTMLElement>(".filters-panel")!;
-  const heading = root.querySelector<HTMLElement>("th[data-filtered]")!;
-  const badge = root.querySelector<HTMLElement>(".filters-count")!;
+  const heading = root.querySelector<HTMLElement>("th[data-filtered] .heading-label")!;
+  const badge = root.querySelector("wt-count-badge")!.shadowRoot!.querySelector("span")!;
   expect(getComputedStyle(panel).backgroundColor).toBe("rgb(12, 23, 34)");
   expect(getComputedStyle(panel).borderTopColor).toBe("rgb(45, 56, 67)");
-  expect(getComputedStyle(heading).boxShadow).toContain("rgb(78, 89, 100)");
+  expect(getComputedStyle(heading).textDecorationColor).toBe("rgb(78, 89, 100)");
   expect(getComputedStyle(badge).backgroundColor).toBe("rgb(78, 89, 100)");
 });
 
@@ -7947,8 +7961,10 @@ test("a filtered sticky heading keeps its filtered line and its sort marker show
     .closest("th")!.offsetLeft;
   await settle();
   const kind = el.shadowRoot!.querySelector<HTMLElement>("th[data-filtered]")!;
-  expect(getComputedStyle(kind).boxShadow).toContain("inset");
-  expect(el.shadowRoot!.querySelector(".filters-count")!.textContent).toBe("1");
+  expect(getComputedStyle(kind.querySelector(".heading-label")!).textDecorationLine).toBe(
+    "underline",
+  );
+  expect(el.shadowRoot!.querySelector("wt-count-badge")!.shadowRoot!.textContent).toBe("1");
   const marker = el.shadowRoot!.querySelector('[data-sort="price"] .indicator')!;
   expect(marker.textContent).toBe("▲");
   const [x, y] = centreOf(marker.getBoundingClientRect());
@@ -8121,7 +8137,7 @@ test("Filters is drawn first, as an icon button named by its label and its count
   );
   expect(trigger.getAttribute("aria-label")).toBe("Filters 1");
   expect(trigger.querySelector('wt-icon[name="table-filter"]')).not.toBeNull();
-  expect(trigger.querySelector(".filters-count")!.textContent).toBe("1");
+  expect(trigger.querySelector("wt-count-badge")!.shadowRoot!.textContent).toBe("1");
   expect(trigger.hasAttribute("aria-describedby")).toBe(false);
   expect(trigger.getAttribute("aria-expanded")).toBe("false");
   expect(root.getElementById(trigger.getAttribute("aria-controls")!)).toBe(
@@ -8421,7 +8437,7 @@ test("an open Filters panel moves between the side and full screen as the table'
       root.querySelector(".scroll")!.getBoundingClientRect().left,
     );
     expect(trigger.getAttribute("aria-expanded")).toBe("true");
-    expect(trigger.querySelector(".filters-count")!.textContent).toBe("1");
+    expect(trigger.querySelector("wt-count-badge")!.shadowRoot!.textContent).toBe("1");
   });
 });
 
@@ -8818,7 +8834,7 @@ test("a multi-select filter holding two values counts once in the badge and mark
   const root = el.shadowRoot!;
   await chooseOptions(statusSelect(el), ["active", "off"]);
   await el.updateComplete;
-  expect(root.querySelector(".filters-count")!.textContent!.trim()).toBe("1");
+  expect(root.querySelector("wt-count-badge")!.shadowRoot!.textContent!.trim()).toBe("1");
   const filtered = [...root.querySelectorAll("thead th[data-filtered]")];
   expect(filtered.map((cell) => cell.textContent!.trim())).toEqual(["Status"]);
 });

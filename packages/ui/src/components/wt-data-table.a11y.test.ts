@@ -6,10 +6,10 @@ import { expectNoA11yViolations, mountThemed } from "../a11y-helpers.js";
 import { setHelpMode } from "../help-mode.js";
 import type { WtHelpTooltip } from "./wt-help-tooltip.js";
 import type { WtCombobox } from "./wt-combobox.js";
+import "./wt-switch.js";
 import type { DataTableColumn, WtDataTable } from "./wt-data-table.js";
 import "./wt-button.js";
 import "./wt-data-table.js";
-import "./wt-switch.js";
 import "./wt-input.js";
 
 // axe does not measure the placeholder against the search field's fill.
@@ -77,61 +77,64 @@ test.each(["light", "dark"] as const)(
 );
 
 describe.each(["light", "dark"] as const)("server-paged table a11y (%s)", (theme) => {
-  test.each(["page", "loading", "empty", "error", "read error", "dates"])("%s", async (state) => {
-    const el = (await mountThemed(
-      '<wt-data-table aria-label="Transactions"></wt-data-table>',
-      theme,
-    )) as WtDataTable<{ id: string; name: string }>;
-    el.columns = [
-      { key: "name", label: "Invoice", cell: (row) => row.name, searchValue: (row) => row.name },
-    ];
-    el.rows = state === "empty" ? [] : [{ id: "sale-1", name: "T1/51" }];
-    el.rowKey = (row) => row.id;
-    el.serverPaging = { page: 1, pageSize: 50, total: 101 };
-    el.searchable = true;
-    el.loading = state === "loading";
-    el.errorMessage = state === "error" ? "The read failed" : "";
-    if (state === "read error") el.readError = { message: "Read failed", retry: vi.fn() };
-    if (state === "dates") {
-      el.externalFilterTags = [
-        { key: "from", label: "From", choice: "1 March", remove: vi.fn() },
-        { key: "to", label: "To", choice: "31 March", remove: vi.fn() },
+  test.each(["page", "loading", "empty", "error", "read error", "dates", "tags"])(
+    "%s",
+    async (state) => {
+      const el = (await mountThemed(
+        '<wt-data-table aria-label="Transactions"></wt-data-table>',
+        theme,
+      )) as WtDataTable<{ id: string; name: string }>;
+      el.columns = [
+        { key: "name", label: "Invoice", cell: (row) => row.name, searchValue: (row) => row.name },
       ];
-      el.style.width = "390px";
-      const dates = document.createElement("div");
-      dates.slot = "filters-start";
-      dates.innerHTML =
-        '<wt-input name="from" label="From" type="date"></wt-input><wt-input name="to" label="To" type="date"></wt-input>';
-      el.appendChild(dates);
-    }
-    await el.updateComplete;
-    expect(el.shadowRoot!.querySelector(".table-search")).not.toBeNull();
-    expect(el.shadowRoot!.querySelector("[data-next-page]")).not.toBeNull();
-    if (state === "read error") {
-      const alert = el.shadowRoot!.querySelector('[role="alert"]');
-      expect(alert?.textContent?.trim()).toBe("Read failed");
-      expect(alert?.querySelector("wt-button")).toBeNull();
-      expect(page.getByRole("button", { name: "Try again" }).elements()).toHaveLength(1);
-    }
-    if (state === "dates") {
-      expect(page.getByRole("button", { name: "Remove From: 1 March" }).elements()).toHaveLength(1);
-      expect(page.getByRole("button", { name: "Remove To: 31 March" }).elements()).toHaveLength(1);
-      expect(page.getByRole("button", { name: "Clear all", exact: true }).elements()).toHaveLength(
-        1,
-      );
+      el.rows = state === "empty" ? [] : [{ id: "sale-1", name: "T1/51" }];
+      el.rowKey = (row) => row.id;
+      el.serverPaging = { page: 1, pageSize: 50, total: 101 };
+      el.searchable = true;
+      el.loading = state === "loading";
+      el.errorMessage = state === "error" ? "The read failed" : "";
+      if (state === "read error") el.readError = { message: "Read failed", retry: vi.fn() };
+      if (state === "dates") {
+        el.externalFilterTags = [
+          { key: "from", label: "From", choice: "1 March", remove: vi.fn() },
+          { key: "to", label: "To", choice: "31 March", remove: vi.fn() },
+        ];
+        el.style.width = "390px";
+        const dates = document.createElement("div");
+        dates.slot = "filters-start";
+        dates.innerHTML =
+          '<wt-input name="from" label="From" type="date"></wt-input><wt-input name="to" label="To" type="date"></wt-input>';
+        el.appendChild(dates);
+      }
+      if (state === "tags") {
+        el.columns = [
+          ...el.columns,
+          ...["status", "type"].map((key) => ({
+            key,
+            label: key === "status" ? "Status" : "Type",
+            cell: () => key,
+            filter: {
+              label: key === "status" ? "Status" : "Type",
+              allLabel: "All",
+              initial: "current",
+              value: () => "current",
+              options: [{ value: "current", label: "Current" }],
+            },
+          })),
+        ];
+        el.style.width = "390px";
+      }
+      await el.updateComplete;
       await expectNoA11yViolations(host);
-      await userEvent.click(
-        page.elementLocator(el.shadowRoot!.querySelector<HTMLButtonElement>(".filters-trigger")!),
-      );
-      expect(el.shadowRoot!.querySelector(".filters-trigger")!.getAttribute("aria-expanded")).toBe(
-        "true",
-      );
-      expect(
-        el.querySelector('wt-input[name="from"]')!.shadowRoot!.querySelector('input[type="date"]'),
-      ).not.toBeNull();
-    }
-    await expectNoA11yViolations(host);
-  });
+      if (state === "dates" || state === "tags") {
+        await userEvent.click(
+          page.elementLocator(el.shadowRoot!.querySelector<HTMLButtonElement>(".filters-trigger")!),
+        );
+        expect(el.shadowRoot!.querySelector(".filters-panel")!.matches(":popover-open")).toBe(true);
+        await expectNoA11yViolations(host);
+      }
+    },
+  );
 });
 
 test.each(["light", "dark"] as const)(
@@ -1009,7 +1012,7 @@ describe.each(["light", "dark"] as const)("wt-data-table a11y (%s theme)", (them
     await userEvent.tab();
     expect(el.shadowRoot!.activeElement).toBe(trigger);
     expect(getComputedStyle(trigger.querySelector(".icon-tooltip")!).display).toBe("block");
-    expect(trigger.querySelector(".filters-count")!.textContent).toBe("1");
+    expect(trigger.querySelector("wt-count-badge")!.shadowRoot!.textContent).toBe("1");
     await expectNoA11yViolations(host);
   });
 

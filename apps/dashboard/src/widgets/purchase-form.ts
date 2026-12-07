@@ -180,7 +180,6 @@ export class PurchaseForm extends LitElement {
       }
       .line-field {
         flex: 1;
-        min-width: var(--wt-price-field-width);
       }
       .line > wt-button {
         display: inline-flex;

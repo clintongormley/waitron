@@ -527,22 +527,75 @@ test.each(["en-GB", "es-ES"])(
   },
 );
 
-test.each(["5", "10"])(
-  "a fixed percent sign sits next to %s and clicking it focuses the amount",
-  async (value) => {
+test.each([
+  { field: "a labelled field", value: "5", locale: "en-GB", attributes: "" },
+  { field: "an externally labelled field", value: "21", locale: "es-ES", attributes: "hide-label" },
+  {
+    field: "a field with help below",
+    value: "10",
+    locale: "en-GB",
+    attributes: 'help-text="Optional"',
+  },
+])(
+  "a fixed percent sign sits beside the amount in $field and clicking it focuses the amount",
+  async ({ value, locale, attributes }) => {
     const { el, input } = await mountPrice(
-      `<wt-price-input label="Maximum discount" value="${value}" unit="%" fixed-unit></wt-price-input>`,
+      `<wt-price-input label="Percentage" value="${value}" decimal-locale="${locale}" unit="%" fixed-unit ${attributes}></wt-price-input>`,
     );
     const unit = el.shadowRoot!.querySelector("span.unit")!;
     const drawn = document.createRange();
     drawn.selectNodeContents(unit);
-    const gap = drawn.getBoundingClientRect().left - typedTextBox(input).right;
-    expect(gap).toBeGreaterThanOrEqual(0);
-    expect(gap).toBeLessThanOrEqual(8);
+    const expectSignBesideValue = () => {
+      expect(input.getBoundingClientRect().width).toBeGreaterThanOrEqual(44);
+      const gap = drawn.getBoundingClientRect().left - typedTextBox(input).right;
+      expect(gap).toBeGreaterThanOrEqual(-0.5);
+      expect(gap).toBeLessThanOrEqual(1);
+    };
+    expectSignBesideValue();
     await userEvent.click(page.elementLocator(unit));
     expect(el.shadowRoot!.activeElement).toBe(input);
+    await userEvent.fill(input, locale === "es-ES" ? "12,5" : "12.5");
+    await el.updateComplete;
+    expectSignBesideValue();
   },
 );
+
+test.each([
+  { locale: "en-GB", initial: "100%", typed: "10.50", blurred: "10.5%" },
+  { locale: "es-ES", initial: "100\u00a0%", typed: "10,50", blurred: "10,5\u00a0%" },
+])(
+  "a percentage uses the shared display format in $locale and preserves the draft",
+  async (example) => {
+    const { el, input } = await mountPrice(
+      `<wt-price-input label="VAT rate" name="rate" value="100.00" unit="%" fixed-unit decimal-locale="${example.locale}"></wt-price-input>`,
+    );
+    const unit = el.shadowRoot!.querySelector("span.unit")!;
+    const display = () => input.value + unit.textContent;
+    expect(display()).toBe(example.initial);
+    expect(el.value).toBe("100.00");
+    input.focus();
+    await el.updateComplete;
+    expect(input.value).toBe(example.locale === "en-GB" ? "100.00" : "100,00");
+    await userEvent.fill(input, example.typed);
+    expect(input.value).toBe(example.typed);
+    input.blur();
+    await el.updateComplete;
+    expect(display()).toBe(example.blurred);
+    expect(el.value).toBe("10.50");
+  },
+);
+
+test("keeps a refused percentage's entered digits visible for correction", async () => {
+  const { el, input } = await mountPrice(
+    '<wt-price-input label="Margin" unit="%" fixed-unit decimal-locale="es-ES"></wt-price-input>',
+  );
+  await userEvent.fill(input, "30,555");
+  el.error = "Use up to two decimal places";
+  input.blur();
+  await el.updateComplete;
+  expect(input.value).toBe("30,555");
+  expect(el.value).toBe("30.555");
+});
 
 test("a long price with a fixed unit stays within the configured amount width", async () => {
   const { input } = await mountPrice(
@@ -1299,6 +1352,20 @@ test("with no label drawn, an empty field shows its currency sign", async () => 
   );
   expect(visibility(el, '[part~="currency"]')).toBe("visible");
 });
+
+test.each(["", "21"])(
+  "a fixed percent field fits its label at an intrinsic width with value %j",
+  async (value) => {
+    const el = await mount(
+      `<div style="display: flex; width: 250px"><wt-price-input label="VAT rate" unit="%" fixed-unit value="${value}"></wt-price-input></div>`,
+    );
+    const amount = el.querySelector("wt-price-input")!;
+    await amount.updateComplete;
+    const text = amount.shadowRoot!.querySelector<HTMLElement>(".field-label-text")!;
+    expect(text.clientWidth).toBeGreaterThan(0);
+    expect(text.scrollWidth).toBeLessThanOrEqual(text.clientWidth);
+  },
+);
 
 test("a labelled field with a fixed unit floats its label across the box, past the amount and over the unit", async () => {
   const el = await mount(

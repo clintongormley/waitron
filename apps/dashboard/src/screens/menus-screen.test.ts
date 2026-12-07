@@ -656,7 +656,13 @@ async function mount(client: Api = api(), path = "/menus", theme?: "light" | "da
   );
   await vi.waitFor(
     () => {
-      if (el.shadowRoot!.querySelector('[data-test="loading"]')) throw new Error("loading");
+      if (
+        el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-data-table"]>(
+          'wt-data-table[data-test="menus"]',
+        )?.loading ||
+        el.shadowRoot!.querySelector('[data-test="loading"]')
+      )
+        throw new Error("loading");
     },
     { interval: 5 },
   );
@@ -717,16 +723,22 @@ it("shows the public address only on eligible menu rows in both layouts", async 
       unpublished: { state: "unpublished", clashes: 0 },
     }),
   });
+  let el!: MenusScreen;
   try {
     for (const width of [1280, 390]) {
       await page.viewport(width, 800);
-      if (width === 1280) await mount(client);
+      if (width === 1280) el = await mount(client);
       const links = page.getByRole("link", { name: /\(opens in a new tab\)$/ });
       await expect.element(links).toHaveLength(1);
       await expect.element(links).toHaveAccessibleName("/lunch (opens in a new tab)");
       await expect.element(links).toHaveAttribute("href", "https://cafe.example.test/lunch");
       await expect.element(links).toHaveAttribute("target", "_blank");
       await expect.element(links).toHaveTextContent("/lunch");
+      await vi.waitFor(() =>
+        expect(table(el).shadowRoot.querySelector(".columns-trigger") !== null).toBe(
+          width === 1280,
+        ),
+      );
     }
   } finally {
     await page.viewport(...previous);
@@ -750,10 +762,28 @@ function q<T extends Element = HTMLElement>(el: MenusScreen, selector: string): 
       '[data-test="selection-done"]': '[part="cancel"]',
       '[data-test="selected-count"]': '[part="count"]',
     }[selector] ?? selector;
-  return root.querySelector<T>(selector) ?? bar?.shadowRoot?.querySelector<T>(control) ?? null;
+  const list = root.querySelector<HTMLElementTagNameMap["wt-data-table"]>(
+    'wt-data-table[data-test="menus"]',
+  );
+  const statusRefused = list?.readError?.message.startsWith(t("menus.statuses_error"));
+  const listReadControl = statusRefused
+    ? {
+        '[data-test="statuses-error"]': '[role="alert"]',
+        '[data-test="statuses-retry"]': "[data-first-read-retry]",
+      }[selector]
+    : {
+        '[data-test="load-error"]': '[role="alert"]',
+        '[data-test="retry"]': "[data-first-read-retry]",
+      }[selector];
+  return (
+    root.querySelector<T>(selector) ??
+    bar?.shadowRoot?.querySelector<T>(control) ??
+    (listReadControl ? list?.shadowRoot?.querySelector<T>(listReadControl) : null) ??
+    null
+  );
 }
 
-type Table = HTMLElement & { updateComplete: Promise<unknown>; shadowRoot: ShadowRoot };
+type Table = HTMLElementTagNameMap["wt-data-table"] & { shadowRoot: ShadowRoot };
 
 function table(el: MenusScreen): Table {
   return q<Table>(el, '[data-test="menus"]')!;
@@ -1217,12 +1247,15 @@ async function at(
   const width = window.innerWidth,
     height = window.innerHeight;
   const before = currentLocale();
+  const previousLanguage = document.documentElement.lang;
   try {
     setLocale(locale);
+    document.documentElement.lang = currentLocale();
     await page.viewport(...size);
     await body();
   } finally {
     setLocale(before);
+    document.documentElement.lang = previousLanguage;
     await page.viewport(width, height);
   }
 }
@@ -1895,7 +1928,7 @@ describe("the menus list's Status column and its changes link", () => {
     expect(opens()).toEqual([]);
   });
 
-  it("says above the list why the states could not be read, and reads them again on Try again", async () => {
+  it("says inside the list why the states could not be read, and reads them again on Try again", async () => {
     await at([1280, 900], "en-GB", async () => {
       const client = mixed({
         getMenuStatuses: vi
@@ -1960,9 +1993,10 @@ describe("the menus list's Status column and its changes link", () => {
       await new Promise((resolve) => setTimeout(resolve));
       await el.updateComplete;
       const retries = () =>
-        [...el.shadowRoot!.querySelectorAll("wt-button")].filter(
-          (button) => text(button) === "Try again",
-        );
+        [
+          ...el.shadowRoot!.querySelectorAll("wt-button"),
+          ...table(el).shadowRoot.querySelectorAll("wt-button"),
+        ].filter((button) => text(button) === "Try again");
       expect(retries()).toHaveLength(1);
       expect(q(el, '[data-test="statuses-error"]')).toBeNull();
       retries()[0]!.click();
@@ -2988,24 +3022,29 @@ it.each(["reply", "disconnect"] as const)("shows list shapes until %s", async (e
   const { el } = await mountWidget<MenusScreen>("dashboard-menus-screen", {
     api: api({ listMenus: vi.fn().mockReturnValue(pending.promise) }),
   });
+  const subject = el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-data-table"]>(
+    'wt-data-table[data-test="menus"]',
+  )!;
+  await subject.updateComplete;
+  const root = subject.shadowRoot!;
   const shapes = '[aria-hidden="true"] > wt-placeholder';
   await vi.advanceTimersByTimeAsync(1_000);
-  expect(q(el, shapes)).not.toBeNull();
+  expect(root.querySelector(shapes)).not.toBeNull();
   if (end === "disconnect") {
     el.remove();
-    const update = vi.spyOn(el, "requestUpdate");
+    const update = vi.spyOn(subject, "requestUpdate");
     onTestFinished(() => {
       update.mockRestore();
     });
     await vi.advanceTimersByTimeAsync(10_000);
     expect(update).not.toHaveBeenCalledWith();
-    expect(q(el, '[data-stage="waiting"]')).toBeNull();
+    expect(root.querySelector('[data-stage="waiting"]')).toBeNull();
   }
   pending.resolve(menus);
   vi.useRealTimers();
   if (end === "reply") {
-    await vi.waitFor(() => expect(table(el)).not.toBeNull());
-    expect(q(el, shapes)).toBeNull();
+    await vi.waitFor(() => expect(subject.loading).toBe(false));
+    expect(root.querySelector(shapes)).toBeNull();
   }
 });
 
@@ -8483,9 +8522,10 @@ describe("patching the live menu", () => {
     const el = await mount(api({ getMenuStatuses: vi.fn().mockResolvedValue({}) }));
     const list = table(el);
     await vi.waitFor(() => expect(list.shadowRoot.querySelectorAll("tbody tr")).toHaveLength(2));
-    const filter = list.querySelector<HTMLElementTagNameMap["wt-combobox"]>(
-      "wt-combobox[name=menu-status]",
-    )!;
+    const filter =
+      list.shadowRoot.querySelector<HTMLElementTagNameMap["wt-combobox"]>(
+        '[data-filter="status"]',
+      )!;
     emit(filter, "wt-change", { value: "published" });
     await list.updateComplete;
     await vi.waitFor(() => expect(list.shadowRoot.querySelectorAll("tbody tr")).toHaveLength(0));
@@ -8495,7 +8535,7 @@ describe("patching the live menu", () => {
     await expect.element(remove, { timeout: 1000 }).toBeVisible();
     await userEvent.click(remove);
     await vi.waitFor(() => expect(list.shadowRoot.querySelectorAll("tbody tr")).toHaveLength(2));
-    expect(filter.value).toBe("all");
+    expect(filter.value).toBe("");
   });
 
   it("keeps the filtered row and returns focus to its menu after patching", async () => {
@@ -8503,9 +8543,10 @@ describe("patching the live menu", () => {
     const current = { ...initial, "menu-lunch": { ...initial["menu-lunch"]!, state: "current" } };
     const client = api({ getMenuStatuses: vi.fn().mockResolvedValue(current) });
     const el = await mount(client);
-    const filter = table(el).querySelector<HTMLElementTagNameMap["wt-combobox"]>(
-      'wt-combobox[name="menu-status"]',
-    )!;
+    const filter =
+      table(el).shadowRoot.querySelector<HTMLElementTagNameMap["wt-combobox"]>(
+        '[data-filter="status"]',
+      )!;
     emit(filter, "wt-change", { value: "published" });
     await openPatch(el);
     const read = deferred<Record<string, MenuStatus>>();
@@ -9869,7 +9910,11 @@ it.each(["en", "es-ES"])(
       locale === "en"
         ? "This venue has a menu in an unsupported format."
         : "Este local tiene una carta en un formato no compatible.";
-    await vi.waitFor(() => expect(text(q(el, '[data-test="status-reset-error"]'))).toBe(expected));
+    await vi.waitFor(() =>
+      expect(text(table(el).shadowRoot.querySelector('[role="alert"]'))).toBe(
+        `${t("menus.statuses_error")} ${expected}`,
+      ),
+    );
     cleanupWidgets();
     const selected = await mount(
       api({
@@ -10854,19 +10899,69 @@ it.each(["available", "offline"])(
   },
 );
 
-it("shows status checking while the Published filter is waiting for statuses", async () => {
-  const el = await mount(api({ getMenuStatuses: vi.fn(() => new Promise(() => {})) }));
+it("restores the Published menu status choice when reopening the list", async () => {
+  const key = "waitron.menus.list.table";
+  sessionStorage.setItem(key, JSON.stringify({ filters: { status: "published" } }));
+  const el = await mount(
+    api({
+      getMenuStatuses: vi.fn().mockResolvedValue({
+        ...statuses(),
+        "menu-lunch": { state: "unpublished", clashes: 0 },
+      }),
+    }),
+  );
+  const rows = table(el).shadowRoot;
+  await vi.waitFor(() => {
+    expect(rows.querySelector('tr[data-row-key="menu-dinner"]')).not.toBeNull();
+    expect(rows.querySelector('tr[data-row-key="menu-lunch"]')).toBeNull();
+  });
+});
+
+it("reports a failed Menus product read in the list", async () => {
+  history.replaceState(null, "", "/menus");
+  const reading = deferred<Product[]>();
+  const { el } = await mountWidget<MenusScreen>("dashboard-menus-screen", {
+    api: api({ listLibraryProducts: vi.fn().mockReturnValue(reading.promise) }),
+    now: () => new Date(clock.now),
+  });
+  const firstTable = q<HTMLElementTagNameMap["wt-data-table"]>(
+    el,
+    'wt-data-table[data-test="menus"]',
+  );
+  await vi.waitFor(() => expect(firstTable!.rows).toHaveLength(menus.length));
+  reading.reject(new Error("offline"));
+  await vi.waitFor(() =>
+    expect(firstTable!.shadowRoot!.querySelector('[role="alert"]')?.textContent?.trim()).toBe(
+      t("menus.load_error"),
+    ),
+  );
+  expect(firstTable!.shadowRoot!.querySelector("tbody tr")).toBeNull();
+});
+
+it("retries the publication check for a filtered Menus list", async () => {
+  const pending = deferred<Record<string, MenuStatus>>();
+  const getMenuStatuses = vi
+    .fn()
+    .mockReturnValueOnce(pending.promise)
+    .mockResolvedValue(statuses());
+  const el = await mount(api({ getMenuStatuses }));
   const list = table(el);
-  list.querySelector('wt-combobox[name="menu-status"]')!.dispatchEvent(
+  list.shadowRoot.querySelector('[data-filter="status"]')!.dispatchEvent(
     new CustomEvent("wt-change", {
       detail: { value: "published" },
       bubbles: true,
       composed: true,
     }),
   );
+  const root = list.shadowRoot;
+  await vi.waitFor(() => expect(list.loading).toBe(true));
+  pending.reject(new Error("offline"));
   await vi.waitFor(() =>
-    expect(text(list.shadowRoot.querySelector(".empty"))).toContain(t("menus.status_loading")),
+    expect(text(root.querySelector('[role="alert"]'))).toBe(t("menus.statuses_error")),
   );
+  root.querySelector<HTMLElement>("[data-first-read-retry]")!.click();
+  await vi.waitFor(() => expect(getMenuStatuses).toHaveBeenCalledTimes(2));
+  await vi.waitFor(() => expect(list.readError).toBeUndefined());
 });
 
 it("starts on All and offers only the current menu status filters", async () => {
@@ -10892,12 +10987,13 @@ it("starts on All and offers only the current menu status filters", async () => 
   );
   table(el).shadowRoot.querySelector<HTMLButtonElement>(".filters-trigger")!.click();
   await el.updateComplete;
-  const filter = table(el).querySelector<HTMLElementTagNameMap["wt-combobox"]>(
-    'wt-combobox[name="menu-status"]',
-  );
+  const filter =
+    table(el).shadowRoot.querySelector<HTMLElementTagNameMap["wt-combobox"]>(
+      '[data-filter="status"]',
+    );
   expect(filter).not.toBeNull();
-  expect(filter!.value).toBe("all");
-  expect(filter!.options.map(({ value }) => value)).toEqual(["all", "published", "attention"]);
+  expect(filter!.value).toBe("");
+  expect(filter!.options.map(({ value }) => value)).toEqual(["", "published", "attention"]);
   const choose = (value: string) =>
     filter!.dispatchEvent(
       new CustomEvent("wt-change", { detail: { value }, bubbles: true, composed: true }),
@@ -10910,10 +11006,10 @@ it("starts on All and offers only the current menu status filters", async () => 
     await vi.waitFor(() => expect(rows()).toEqual(expected));
   }
   const root = table(el).shadowRoot;
-  expect(text(root.querySelector(".filters-trigger"))).toContain("1");
+  expect(root.querySelector("wt-count-badge")?.shadowRoot?.textContent).toBe("1");
   root.querySelector<HTMLButtonElement>(".filters-clear-all")!.click();
   await vi.waitFor(() =>
     expect(rows()).toEqual(["menu-clash", "menu-dinner", "menu-draft", "menu-lunch"]),
   );
-  expect(filter!.value).toBe("all");
+  expect(filter!.value).toBe("");
 });

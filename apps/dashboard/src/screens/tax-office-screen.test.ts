@@ -13,7 +13,7 @@ import { en, es } from "../i18n/strings.js";
 import { currentLocale, fill, setLocale } from "../i18n/t.js";
 import { clockTime } from "../tax-office-download.js";
 import { cleanupWidgets, mountWidget } from "../widgets/test-helpers.js";
-import { rowBlankSpot } from "@waitron/ui/src/test-helpers.js";
+import { chooseOption, rowBlankSpot } from "@waitron/ui/src/test-helpers.js";
 import type { TaxOfficeScreen } from "./tax-office-screen.js";
 import "./tax-office-screen.js";
 
@@ -103,8 +103,23 @@ const field = (el: TaxOfficeScreen, name: string) =>
     error: string;
     value: string;
   };
+async function setFiltersOpen(el: TaxOfficeScreen, open: boolean) {
+  const subject = table(el);
+  await subject.updateComplete;
+  const trigger = subject.shadowRoot!.querySelector<HTMLButtonElement>(".filters-trigger")!;
+  if (trigger.getAttribute("aria-expanded") !== String(open)) trigger.click();
+  await subject.updateComplete;
+}
+
 async function chooseDate(el: TaxOfficeScreen, range: "issued" | "operation", key: string) {
+  await setFiltersOpen(el, range === "operation");
   const chip = dateFilter(el, range);
+  const presets = chip.shadowRoot!.querySelector("wt-combobox");
+  if (presets) {
+    await chooseOption(presets, key);
+    await chip.updateComplete;
+    return;
+  }
   const menu = chip.shadowRoot!.querySelector("wt-row-actions")!;
   await menu.updateComplete;
   await userEvent.click(menu.shadowRoot!.querySelector<HTMLElement>('[part="trigger"]')!);
@@ -127,6 +142,12 @@ it("offers distinct Issued and Operation preset menus before showing custom date
   expect(operation?.getAttribute("heading")).toBe("Operation");
   expect(issued?.shadowRoot?.querySelector("wt-input")).toBeNull();
   expect(operation?.shadowRoot?.querySelector("wt-input")).toBeNull();
+  await setFiltersOpen(el, true);
+  const fieldset = el.shadowRoot!.querySelector('[slot="filters-start"]')!;
+  const labels = [...fieldset.querySelectorAll("h3")].map((heading) => heading.textContent);
+  expect(labels).toEqual(["Amount", "VAT rate", "Kind", "Operation"]);
+  expect(operation.shadowRoot!.querySelector("wt-combobox")?.value).toBe("any");
+  expect(operation.shadowRoot!.querySelector("wt-row-actions")).toBeNull();
   await chooseDate(el, "issued", "last-month");
   expect(lastQuery(listTaxOfficeInvoices)).toEqual({ from: "2027-12-01", to: "2027-12-31" });
   expect(monthButton(el).textContent!.trim()).toBe("Download December 2027");
@@ -148,12 +169,11 @@ it("restores preset and one-sided operation dates when going back", async () => 
   const listTaxOfficeInvoices = vi.fn().mockResolvedValue(page([]));
   const el = await mount({ listTaxOfficeInvoices });
   const operation = dateFilter(el, "operation");
-  const trigger = () =>
-    operation.shadowRoot!.querySelector('[slot="trigger"]')!.textContent!.trim();
+  await setFiltersOpen(el, true);
+  const preset = operation.shadowRoot!.querySelector("wt-combobox")!;
+  const trigger = () => preset.shadowRoot!.querySelector('[part="value"]')!.textContent!.trim();
   expect(trigger()).toBe("Until 4 Jan 2028");
-  await expect
-    .element(browserPage.getByRole("button", { name: "Operation: Until 4 Jan 2028" }))
-    .toBeVisible();
+  await expect.element(browserPage.getByRole("combobox", { name: "Operation" })).toBeVisible();
   await chooseDate(el, "issued", "last-month");
   await chooseDate(el, "operation", "any");
   await chooseDate(el, "issued", "custom");
@@ -162,13 +182,12 @@ it("restores preset and one-sided operation dates when going back", async () => 
   );
   history.go(-2);
   await back;
+  await setFiltersOpen(el, true);
   await vi.waitFor(() => {
     expect(dateFilter(el, "issued").chosen).toBe("this-month");
     expect(operation.chosen).toBe("custom");
     expect(trigger()).toBe("Until 4 Jan 2028");
-    expect(
-      browserPage.getByRole("button", { name: "Operation: Until 4 Jan 2028" }).query(),
-    ).not.toBeNull();
+    expect(browserPage.getByRole("combobox", { name: "Operation" }).query()).not.toBeNull();
     expect(lastQuery(listTaxOfficeInvoices)).toEqual({
       from: "2028-01-01",
       to: "2028-01-31",
@@ -359,6 +378,7 @@ it.each([
   const el = await mount({ listTaxOfficeInvoices });
   await vi.waitFor(() => expect(listTaxOfficeInvoices).toHaveBeenCalledTimes(1));
 
+  await setFiltersOpen(el, name !== "q");
   const input = field(el, name).shadowRoot!.querySelector("input")!;
   await userEvent.type(input, value);
   await userEvent.keyboard("{Enter}");
@@ -378,6 +398,7 @@ it("shows a negative amount to two decimals after leaving without issuing anothe
   const listTaxOfficeInvoices = vi.fn().mockResolvedValue(page([]));
   const el = await mount({ listTaxOfficeInvoices });
   await vi.waitFor(() => expect(listTaxOfficeInvoices).toHaveBeenCalledTimes(1));
+  await setFiltersOpen(el, true);
   const amount = field(el, "amount");
   const input = amount.shadowRoot!.querySelector("input")!;
   await userEvent.type(input, "-4.5");
@@ -391,6 +412,7 @@ it("shows a negative amount to two decimals after leaving without issuing anothe
 
 it("keeps the amount filter explanation visible below the field", async () => {
   const el = await mount({ listTaxOfficeInvoices: vi.fn().mockResolvedValue(page([])) });
+  await setFiltersOpen(el, true);
   const root = field(el, "amount").shadowRoot!;
   const input = root.querySelector("input")!;
   expect(input.placeholder).toBe("");
@@ -404,6 +426,7 @@ it("marks a leading-zero amount when leaving the filter", async () => {
   history.replaceState(null, "", "/invoices/from/2026-11-01/to/2026-11-30");
   const listTaxOfficeInvoices = vi.fn().mockResolvedValue(page([]));
   const el = await mount({ listTaxOfficeInvoices });
+  await setFiltersOpen(el, true);
   const amount = field(el, "amount");
   const input = amount.shadowRoot!.querySelector("input")!;
   await userEvent.fill(input, "07");
@@ -461,6 +484,42 @@ it("reads the filters from the address", async () => {
     operationTo: "2026-09-30",
     kind: "F1",
   });
+});
+
+it("clears the panel filters in one read and restores them on Back with the panel open", async () => {
+  const base = "/invoices/from/2026-11-01/to/2026-11-30/q/Ruiz";
+  const filtered = `${base}/rate/21.00/amount/34.10/operation-to/2026-11-05/kind/F1`;
+  history.replaceState(null, "", filtered);
+  const listTaxOfficeInvoices = vi.fn().mockResolvedValue(page([twoRates]));
+  const el = await mount({ listTaxOfficeInvoices });
+  await vi.waitFor(() => expect(table(el).rows).toHaveLength(1));
+  const root = table(el).shadowRoot!;
+  const trigger = root.querySelector<HTMLButtonElement>(".filters-trigger");
+  expect(trigger).not.toBeNull();
+  await userEvent.click(trigger!);
+  await userEvent.click(root.querySelector<HTMLButtonElement>(".filters-clear-all")!);
+
+  await vi.waitFor(() => expect(listTaxOfficeInvoices).toHaveBeenCalledTimes(2));
+  expect(lastQuery(listTaxOfficeInvoices)).toEqual({
+    from: "2026-11-01",
+    to: "2026-11-30",
+    q: "Ruiz",
+  });
+  expect(location.pathname).toBe(base);
+  expect(trigger!.getAttribute("aria-expanded")).toBe("true");
+
+  const back = new Promise<void>((resolve) =>
+    window.addEventListener("popstate", () => resolve(), { once: true }),
+  );
+  history.back();
+  await back;
+  await vi.waitFor(() => expect(listTaxOfficeInvoices).toHaveBeenCalledTimes(3));
+  expect(location.pathname).toBe(filtered);
+  expect(trigger!.getAttribute("aria-expanded")).toBe("true");
+  expect(field(el, "rate").value).toBe("21.00");
+  expect(field(el, "amount").value).toBe("34.10");
+  expect(field(el, "kind").value).toBe("F1");
+  expect(dateFilter(el, "operation").to?.value).toBe("2026-11-05");
 });
 
 it("offers R1 in the kind filter and reads it from the address", async () => {
@@ -1261,7 +1320,8 @@ it.each([
   });
 
   await vi.waitFor(() => expect(field(el, control).error).not.toBe(""));
-  expect(table(el).errorMessage).toBe("");
+  const outsidePanel = control === "q" || control === "from" || control === "to";
+  expect(table(el).errorMessage).toBe(outsidePanel ? "" : field(el, control).error);
 });
 
 it("clears an earlier field refusal once a read succeeds", async () => {
@@ -1272,6 +1332,10 @@ it("clears an earlier field refusal once a read succeeds", async () => {
     .mockResolvedValueOnce(page([invoice()]));
   const el = await mount({ listTaxOfficeInvoices });
   await vi.waitFor(() => expect(field(el, "rate").error).not.toBe(""));
+  const root = table(el).shadowRoot!;
+  expect(root.querySelector(".filters-trigger")?.getAttribute("aria-expanded")).toBe("false");
+  expect(root.querySelector('[role="alert"]')?.textContent).toBe(en["tax_office.refused.rate"]);
+  expect(root.querySelector(".empty")).toBeNull();
 
   field(el, "kind").dispatchEvent(
     new CustomEvent("wt-change", { detail: { value: "F2" }, bubbles: true, composed: true }),

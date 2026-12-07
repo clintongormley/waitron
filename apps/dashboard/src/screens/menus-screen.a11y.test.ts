@@ -282,7 +282,13 @@ async function mount(state: State, theme: "light" | "dark", path: string) {
   if (state !== "loading")
     await vi.waitFor(() => {
       const root = mounted.el.shadowRoot!;
-      if (root.querySelector('[data-test="loading"], [data-test="structure-loading"]'))
+      const table = root.querySelector<HTMLElementTagNameMap["wt-data-table"]>(
+        'wt-data-table[data-test="menus"]',
+      );
+      if (
+        table?.loading ||
+        root.querySelector('[data-test="loading"], [data-test="structure-loading"]')
+      )
         throw new Error("loading");
     });
   return mounted;
@@ -355,8 +361,13 @@ describe.each(["light", "dark"] as const)("menus screen (%s)", (theme) => {
 
   it("accessible menus list whose publish states could not be read", async () => {
     const { el, host } = await mount("statuses-failed", theme, "/menus");
-    await vi.waitFor(() => expect(q(el, '[data-test="statuses-error"]')).not.toBeNull());
-    expect(q(el, '[data-test="statuses-retry"]')).not.toBeNull();
+    const list = q(el, 'wt-data-table[data-test="menus"]').shadowRoot!;
+    await vi.waitFor(() =>
+      expect(list.querySelector('[role="alert"]')?.textContent?.trim()).toContain(
+        t("menus.statuses_error"),
+      ),
+    );
+    expect(list.querySelector("[data-first-read-retry]")).not.toBeNull();
     await expectNoA11yViolations(host);
   });
 

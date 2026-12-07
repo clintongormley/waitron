@@ -1,7 +1,8 @@
 import { LitElement, html, nothing } from "lit";
 import { customElement, property } from "lit/decorators.js";
 import { tableNoMatches } from "@waitron/dashboard-kit";
-import { rowActionTail, type DataTableColumn, type TableFilterTag } from "@waitron/ui";
+import { rowActionTail, type DataTableColumn } from "@waitron/ui";
+import type { TableReadError } from "@waitron/ui/src/components/wt-data-table-message.js";
 import "@waitron/ui/src/components/wt-button.js";
 import "@waitron/ui/src/components/wt-data-table.js";
 import "@waitron/ui/src/components/wt-row-actions.js";
@@ -19,6 +20,8 @@ export interface EditPersonDetail {
 
 @customElement("dashboard-staff-list")
 export class StaffList extends LitElement {
+  @property({ type: Boolean }) loading = false;
+  @property({ attribute: false }) readError?: TableReadError;
   @property({ attribute: false }) accessRoles: AccessRole[] = [];
   @property({ attribute: false }) people: PersonSummary[] = [];
   @property({ attribute: false }) serverPaging?: { page: number; pageSize: number; total: number };
@@ -28,7 +31,6 @@ export class StaffList extends LitElement {
   @property({ type: Boolean }) canExportPersonalData = false;
   @property({ attribute: false }) downloadingPersonId: string | null = null;
   @property() searchTerm = "";
-  @property({ attribute: false }) externalFilterTags: readonly TableFilterTag[] = [];
   @property() emptyMessage?: string;
 
   #edit(event: Event, personId: string): void {
@@ -86,6 +88,15 @@ export class StaffList extends LitElement {
         label: t("staff.field_role"),
         cell: heldRoleNames,
         sortValue: heldRoleNames,
+        filter: {
+          label: t("staff.filter_role"),
+          allLabel: t("staff.filter_all_roles"),
+          multiple: true,
+          value: (person) => person.roleIds,
+          options: [...roleNames]
+            .sort(([, a], [, b]) => a.localeCompare(b, currentLocale()))
+            .map(([value, label]) => ({ value, label })),
+        },
       },
       {
         key: "email",
@@ -109,6 +120,24 @@ export class StaffList extends LitElement {
         label: t("staff.field_status"),
         cell: (person) => statusName(person.status),
         sortValue: (person) => statusName(person.status),
+        filter: {
+          label: t("staff.filter_status"),
+          allLabel: t("staff.filter_all_statuses"),
+          initial: "current",
+          preserveOrder: true,
+          help: {
+            label: t("staff.filter_current_help_label"),
+            text: t("staff.filter_current_help"),
+          },
+          value: ({ status }) => (status === "suspended" ? status : [status, "current"]),
+          options: [
+            { value: "current", label: t("staff.filter_current") },
+            ...(["active", "pending", "suspended"] as const).map((value) => ({
+              value,
+              label: statusName(value),
+            })),
+          ],
+        },
       },
       {
         key: "actions",
@@ -194,6 +223,9 @@ export class StaffList extends LitElement {
   override render() {
     return html`
       <wt-data-table
+        .loading=${this.loading}
+        .readError=${this.readError}
+        loadingMessage=${t("staff.loading")}
         noMatchesMessage=${tableNoMatches()}
         aria-label=${t("staff.title")}
         viewKey="waitron.staff.table"
@@ -208,8 +240,8 @@ export class StaffList extends LitElement {
         lastShownColumnLabel=${t("table.column_last_shown")}
         columnPositionLabel=${t("table.column_position")}
         .serverPaging=${this.serverPaging}
-        .externalFilterTags=${this.externalFilterTags}
         filtersLabel=${t("table.filters")}
+        filteredColumnLabel=${t("table.filtered_column")}
         filtersClearAllLabel=${t("table.filters_clear_all")}
         filtersCloseLabel=${t("table.filters_close")}
         previousPageLabel=${t("table.previous_page")}
@@ -223,7 +255,6 @@ export class StaffList extends LitElement {
           this.#emitEdit({ personId: person.personId, opener })}
         .rowClickLabel=${(person: PersonSummary) => `${t("action.edit")}: ${person.displayName}`}
         .emptyMessage=${this.emptyMessage ?? t("staff.empty")}
-        ><slot name="filters-start" slot="filters-start"></slot
         ><slot name="toolbar-search" slot="toolbar-search"></slot
         ><slot name="toolbar-bottom" slot="toolbar-bottom"></slot
         ><slot name="empty-action" slot="empty-action"></slot

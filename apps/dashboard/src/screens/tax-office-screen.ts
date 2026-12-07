@@ -10,6 +10,7 @@ import {
   belongsToComposition,
   pageTitleStyles,
   type DataTableColumn,
+  type TableFilterTag,
 } from "@waitron/ui";
 import {
   formatBytes,
@@ -25,6 +26,7 @@ import {
 import "@waitron/ui/src/components/wt-button.js";
 import "@waitron/ui/src/components/wt-combobox.js";
 import "@waitron/ui/src/components/wt-data-table.js";
+import { tableFilterSectionStyles } from "@waitron/ui/src/components/wt-data-table-filter-styles.js";
 import "@waitron/ui/src/components/wt-date-range-filter.js";
 import "@waitron/ui/src/components/wt-input.js";
 import "@waitron/ui/src/components/wt-price-input.js";
@@ -51,11 +53,13 @@ import {
 } from "../tax-office-download.js";
 import { goToLabel } from "../widgets/alert-format.js";
 import { pdfFileName } from "../widgets/order-detail-dialog.js";
+import { titleRowStyles } from "../widgets/title-row.js";
 
 type Filter = Omit<TaxOfficeQuery, "after">;
 const TEXT_FIELDS = ["q", "rate", "amount"] as const;
 type TextField = (typeof TEXT_FIELDS)[number];
 type NumericFilter = Exclude<TextField, "q">;
+const PANEL_FIELDS = ["amount", "rate", "kind", "operationFrom", "operationTo"] as const;
 const DATE_FIELDS = {
   issued: ["from", "to"],
   operation: ["operationFrom", "operationTo"],
@@ -111,13 +115,12 @@ export class TaxOfficeScreen extends LitElement {
   static override styles = [
     baseStyles,
     pageTitleStyles,
+    titleRowStyles,
+    tableFilterSectionStyles,
     css`
       :host {
         display: block;
         min-width: 0;
-      }
-      h1 {
-        margin: 0 0 var(--wt-space-2);
       }
       .guide {
         color: var(--wt-color-primary-text);
@@ -125,18 +128,12 @@ export class TaxOfficeScreen extends LitElement {
       .guide-line {
         margin: 0 0 var(--wt-space-4);
       }
-      .filters {
-        display: flex;
-        flex-wrap: wrap;
-        gap: var(--wt-space-3);
-        align-items: start;
-        margin-bottom: var(--wt-space-4);
+      .table-filters wt-combobox {
+        inline-size: 100%;
       }
-      .filters wt-combobox {
-        width: calc(var(--wt-cell-name-max-width) + var(--wt-space-4));
-      }
-      .date-filters {
-        align-items: start;
+      .table-filters h3 {
+        margin: 0 0 var(--wt-space-2);
+        font-size: var(--wt-font-size-md);
       }
       .notice {
         display: flex;
@@ -679,6 +676,8 @@ export class TaxOfficeScreen extends LitElement {
             : "",
     });
     return html`<wt-date-range-filter
+      slot=${required ? "toolbar-start" : nothing}
+      ?preset-field=${!required}
       data-range=${range}
       heading=${t(required ? "tax_office.issued_dates" : "tax_office.operation_dates")}
       locale=${currentLocale()}
@@ -706,15 +705,19 @@ export class TaxOfficeScreen extends LitElement {
       this.#text(key, (event.currentTarget as HTMLElementTagNameMap["wt-input"]).value, true);
   }
 
-  #textField(key: "q", label: StringKey, hint: StringKey) {
+  #searchField() {
     return html`<wt-input
-      name=${key}
-      label=${t(label)}
-      placeholder=${t(hint)}
-      .error=${this.refusal?.field === key ? this.refusal.message : ""}
-      .value=${this.filter[key] ?? ""}
-      @wt-change=${(event: CustomEvent<{ value: string }>) => this.#text(key, event.detail.value)}
-      @keydown=${(event: KeyboardEvent) => this.#submitText(key, event)}
+      slot="toolbar-search"
+      type="search"
+      variant="outlined"
+      name="q"
+      label=${t("tax_office.search")}
+      placeholder=${t("tax_office.search_hint")}
+      clear-label=${t("search.clear")}
+      .error=${this.refusal?.field === "q" ? this.refusal.message : ""}
+      .value=${this.filter.q ?? ""}
+      @wt-change=${(event: CustomEvent<{ value: string }>) => this.#text("q", event.detail.value)}
+      @keydown=${(event: KeyboardEvent) => this.#submitText("q", event)}
     ></wt-input>`;
   }
 
@@ -726,42 +729,101 @@ export class TaxOfficeScreen extends LitElement {
       this.#feedback.checksNumber(key) &&
       text !== "" &&
       !TAX_OFFICE_NUMBER_PATTERNS[key].test(text);
-    return html`<wt-price-input
-      name=${key}
-      label=${t(label)}
-      help-text=${hint === undefined ? "" : t(hint)}
-      fixed-unit
-      unit=${key === "rate" ? "%" : ""}
-      locale=${key === "amount" ? currentLocale() : ""}
-      decimal-locale=${currentLocale()}
-      .error=${invalid ? t(FIELD_OF[key]!.message) : refused}
-      .value=${value}
-      @focusout=${() => this.#feedback.leaveNumber(key)}
-      @wt-change=${(event: CustomEvent<{ value: string }>) => this.#text(key, event.detail.value)}
-      @keydown=${(event: KeyboardEvent) => this.#submitText(key, event)}
-    ></wt-price-input>`;
+    return html`<div class="filter-section">
+      <h3>${t(label)}</h3>
+      <wt-price-input
+        name=${key}
+        label=${t(label)}
+        hide-label
+        help-text=${hint === undefined ? "" : t(hint)}
+        fixed-unit
+        unit=${key === "rate" ? "%" : ""}
+        locale=${key === "amount" ? currentLocale() : ""}
+        decimal-locale=${currentLocale()}
+        .error=${invalid ? t(FIELD_OF[key]!.message) : refused}
+        .value=${value}
+        @focusout=${() => this.#feedback.leaveNumber(key)}
+        @wt-change=${(event: CustomEvent<{ value: string }>) => this.#text(key, event.detail.value)}
+        @keydown=${(event: KeyboardEvent) => this.#submitText(key, event)}
+      ></wt-price-input>
+    </div>`;
   }
 
-  override render() {
-    const error = (field: string) => (this.refusal?.field === field ? this.refusal.message : "");
-    return html`<h1>${t("tax_office.title")}</h1>
-      <p class="guide-line">
-        <a class="guide" href=${guideHref("invoices.overview")}>${t("tax_office.guide")}</a>
-      </p>
-      <div class="filters date-filters">
-        ${this.#dateFilter("issued")} ${this.#dateFilter("operation")} ${this.#monthAction()}
-      </div>
-      <div class="filters">
-        ${this.#textField("q", "tax_office.search", "tax_office.search_hint")}
-        ${this.#numberField("amount", "tax_office.amount", "tax_office.amount_hint")}
-        ${this.#numberField("rate", "tax_office.rate")}
+  #clearPanelFilters(): void {
+    const filter = { ...this.filter };
+    for (const field of PANEL_FIELDS) delete filter[field];
+    this.filter = filter;
+    this.customRanges = { ...this.customRanges, operation: false };
+    this.#feedback.reset();
+    this.#send();
+  }
+
+  #panelTags(): TableFilterTag[] {
+    const { amount, rate, kind, operationFrom, operationTo } = this.filter;
+    const locale = currentLocale();
+    const tags: TableFilterTag[] = [];
+    const add = (
+      key: NumericFilter | "kind",
+      label: StringKey,
+      choice: string,
+      columnKey?: string,
+    ) =>
+      tags.push({
+        key,
+        columnKey,
+        label: t(label),
+        choice,
+        remove: () => {
+          this.#edit(key, "");
+          this.#send();
+        },
+      });
+    if (amount?.trim()) {
+      const choice = TAX_OFFICE_NUMBER_PATTERNS.amount.test(amount.trim())
+        ? formatMoney(amount, locale)
+        : amount;
+      add("amount", "tax_office.amount", choice);
+    }
+    if (rate?.trim()) {
+      const choice = TAX_OFFICE_NUMBER_PATTERNS.rate.test(rate.trim())
+        ? formatPercent(Number(rate), locale)
+        : rate;
+      add("rate", "tax_office.rate", choice, "rate");
+    }
+    if (kind) add("kind", "tax_office.kind", `${kind} ${t(`tax_office.kind.${kind}`)}`, "kind");
+    if (operationFrom || operationTo) {
+      const format = (date: string) =>
+        isCalendarDate(date) ? formatCalendarDay(date, locale) : date;
+      const choice =
+        operationFrom && operationTo
+          ? `${format(operationFrom)} – ${format(operationTo)}`
+          : operationFrom
+            ? `${t("tax_office.date_from")} ${format(operationFrom)}`
+            : `${t("tax_office.date_until")} ${format(operationTo!)}`;
+      tags.push({
+        key: "operation",
+        label: t("tax_office.operation_dates"),
+        choice,
+        remove: () => this.#chooseDates("operation", "any"),
+      });
+    }
+    return tags;
+  }
+
+  #panelFields() {
+    return html`<div class="table-filters" slot="filters-start">
+      ${this.#numberField("amount", "tax_office.amount", "tax_office.amount_hint")}
+      ${this.#numberField("rate", "tax_office.rate")}
+      <div class="filter-section">
+        <h3>${t("tax_office.kind")}</h3>
         <wt-combobox
           ?preserve-order=${true /* The book's own order of kinds. */}
           name="kind"
           label=${t("tax_office.kind")}
+          hide-label
           search="never"
           show-empty-option
-          .error=${error("kind")}
+          .error=${this.refusal?.field === "kind" ? this.refusal.message : ""}
           .options=${[
             { value: "", label: t("tax_office.kind_any") },
             ...TAX_OFFICE_KINDS.map((kind) => ({
@@ -776,6 +838,26 @@ export class TaxOfficeScreen extends LitElement {
           }}
         ></wt-combobox>
       </div>
+      <div class="filter-section">
+        <h3>${t("tax_office.operation_dates")}</h3>
+        ${this.#dateFilter("operation")}
+      </div>
+    </div>`;
+  }
+
+  override render() {
+    const refusal = this.refusal;
+    const listError =
+      refusal && (refusal.field === null || PANEL_FIELDS.some((field) => field === refusal.field))
+        ? refusal.message
+        : "";
+    return html`<div class="heading">
+        <h1>${t("tax_office.title")}</h1>
+        ${this.#monthAction()}
+      </div>
+      <p class="guide-line">
+        <a class="guide" href=${guideHref("invoices.overview")}>${t("tax_office.guide")}</a>
+      </p>
       ${this.#monthFileLine()}
       ${
         this.actionRefusal === null
@@ -790,6 +872,12 @@ export class TaxOfficeScreen extends LitElement {
       <wt-data-table
         aria-label=${t("tax_office.title")}
         viewKey="waitron.invoices.table"
+        filtersLabel=${t("table.filters")}
+        filteredColumnLabel=${t("table.filtered_column")}
+        filtersClearAllLabel=${t("table.filters_clear_all")}
+        filtersCloseLabel=${t("table.filters_close")}
+        .externalFilterTags=${this.#panelTags()}
+        @wt-filters-clear=${this.#clearPanelFilters}
         customiseColumnsLabel=${t("table.customise_columns")}
         customiseLabel=${t("table.customise")}
         restoreColumnsLabel=${t("table.restore_columns")}
@@ -810,8 +898,9 @@ export class TaxOfficeScreen extends LitElement {
         .loadingMessage=${t("tax_office.loading")}
         .emptyMessage=${tableNoMatches()}
         noMatchesMessage=${tableNoMatches()}
-        .errorMessage=${this.refusal?.field === null ? this.refusal.message : ""}
-      ></wt-data-table>
+        .errorMessage=${listError}
+        >${this.#dateFilter("issued")} ${this.#searchField()} ${this.#panelFields()}</wt-data-table
+      >
       ${
         this.next === null && this.moreError === ""
           ? nothing

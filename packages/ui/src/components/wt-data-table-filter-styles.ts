@@ -1,10 +1,31 @@
 import { css } from "lit";
 
-export const tableFilterStyles = css`
+export const tableFilterSectionStyles = css`
   .table-filters {
     display: flex;
     flex-direction: column;
     gap: var(--wt-space-2);
+  }
+
+  .filter-section {
+    border-bottom: 1px solid var(--wt-color-border);
+    padding-block: var(--wt-space-2);
+  }
+`;
+
+export const tableFilterStyles = css`
+  ${tableFilterSectionStyles}
+
+  .filter-heading {
+    display: flex;
+    align-items: center;
+    gap: var(--wt-space-2);
+    margin-block-end: var(--wt-space-2);
+  }
+
+  .filter-heading h3 {
+    margin: 0;
+    font-size: var(--wt-font-size-md);
   }
 
   .table-filter::part(value) {
@@ -56,7 +77,8 @@ export const tableFilterStyles = css`
     outline-offset: var(--wt-focus-offset);
   }
 
-  .table-search {
+  .table-search,
+  slot[name="toolbar-search"]::slotted(*) {
     flex: 1 1 calc(var(--wt-tap-min) * 8);
     min-width: 0;
     max-width: none;

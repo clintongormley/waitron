@@ -8,14 +8,14 @@ Abre **Facturas** con tu propio acceso. Necesitas un rol de acceso que incluya
 **Ver facturas para Hacienda**. En el local funciona sin internet.
 
 La lista se abre con **Emisión: Este mes**. Abre ese filtro para elegir **Mes pasado** o
-**Desde / Hasta** e introducir ambas fechas de emisión. Usa **Operación** para filtrar por
-la fecha de la venta. En **Desde / Hasta**, puedes indicar solo una de las dos fechas de operación.
-Elige **Cualquier fecha** para quitar ese filtro. También puedes acotar la lista por estos datos.
+**Desde / Hasta** e introducir ambas fechas de emisión. Usa **Buscar** para encontrar una factura
+por su número, el nombre del cliente o su NIF.
 
-- **Buscar**: el número de factura, el nombre del cliente o su NIF
-- **Importe**: el total, la base o la cuota de IVA de una factura
-- **Tipo de IVA**
-- **Tipo de factura**
+Abre **Filtros** para acotar la lista por **Importe**, **Tipo de IVA**, **Tipo de factura** u
+**Operación**. El importe puede coincidir con el total, la base o la cuota de IVA. Usa
+**Operación** para filtrar por la fecha de la venta. En **Desde / Hasta** puedes indicar solo una
+de las dos fechas de operación. Elige **Cualquier fecha** para quitar ese filtro. **Borrar todo**
+quita las opciones del panel y conserva las fechas de emisión y la búsqueda.
 
 En **Emitida**, ves cuándo se emitió la factura en la zona horaria del local, por ejemplo
 **Hoy 21:30**. Una factura anulada sigue en la lista, marcada con la fecha de anulación,
@@ -25,7 +25,7 @@ Elige la fila de una factura para verla en PDF y, desde ahí, imprimirla o guard
 emitida a partir de un ticket muestra el número de ese ticket. Si la lista termina con
 **Mostrar más facturas**, elígelo para ver el resto.
 
-Para entregar un mes entero, elige **Descargar**. El botón indica el mes de la primera fecha del
+Para entregar un mes entero, elige **Descargar** encima de la lista. El botón indica el mes de la primera fecha del
 intervalo de **Emisión**. El servidor prepara un archivo con una copia de cada factura emitida
 ese mes y una hoja de cálculo con esas facturas. Puedes salir de la página mientras lo prepara.
 Un aviso te indica cuándo elegir **Guardar el archivo**. Si no lo guardas, queda en el servidor
@@ -42,7 +42,7 @@ Un inspector puede tener su propio acceso cuando el correo del servidor está co
   por correo; consulta [Acceso a la cuenta](staff.md#account-access).
 - Puede entrar en el local o, con el [acceso remoto](servers.md#remote-access) activado, a través
   de Waitron Cloud.
-- Puede elegir **Descargar** junto a las fechas para preparar las facturas de un mes, cada una
+- Puede elegir **Descargar** encima de la lista para preparar las facturas de un mes, cada una
   como copia, con una hoja de cálculo de ellas, y después **Guardar el archivo** cuando el aviso
   diga que está listo.
 - Cuando termine la visita, deshabilita su cuenta en **Usuarios**.
