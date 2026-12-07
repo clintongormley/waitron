@@ -242,13 +242,31 @@ it("pages from the background only at fit, with enough travel towards an offered
 });
 
 it.each([
-  { outcome: "short", travel: 20, offersPage: false, reducedMotion: false },
-  { outcome: "declined", travel: 90, offersPage: true, reducedMotion: false },
+  {
+    outcome: "short",
+    travel: 20,
+    offersPage: false,
+    reducedMotion: false,
+    motion: "told to animate",
+  },
+  {
+    outcome: "declined",
+    travel: 90,
+    offersPage: true,
+    reducedMotion: false,
+    motion: "told to animate",
+  },
   // The till never sets the floor screen's reducedMotion, so its floor panel
   // (till-floor-map-panel.ts) hands the map undefined.
-  { outcome: "short", travel: 20, offersPage: false, reducedMotion: undefined },
+  {
+    outcome: "short",
+    travel: 20,
+    offersPage: false,
+    reducedMotion: undefined,
+    motion: "told nothing, the browser allowing motion",
+  },
 ])(
-  "shows the neighbouring room name and returns the map after a $outcome swipe, reducedMotion $reducedMotion",
+  "shows the neighbouring room name and returns the map after a $outcome swipe, $motion",
   async ({ travel, offersPage, reducedMotion }) => {
     await commands.emulateReducedMotion("no-preference");
     onTestFinished(() => commands.emulateReducedMotion(null));
@@ -268,6 +286,8 @@ it.each([
     expect(preview()?.hasAttribute("data-preview-previous")).toBe(true);
     up(el, 50 + travel, 25);
     expect(pages).toHaveBeenCalledTimes(offersPage ? 1 : 0);
+    await el.updateComplete;
+    expect(preview()?.textContent?.trim()).toBe("Patio");
     const slide = el.shadowRoot!.querySelector(".map-content")!.getAnimations()[0]!;
     expect((slide.effect as KeyframeEffect).getKeyframes().map((frame) => frame.transform)).toEqual(
       [`translateX(${travel}px)`, "none"],

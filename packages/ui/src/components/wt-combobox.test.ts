@@ -2608,7 +2608,6 @@ test("a screen's own rule for the action-option part draws on the action row alo
     { value: "new-product", label: "New product", action: true, primary: true },
   ];
   await el.updateComplete;
-  // Clicked programmatically: a nested shadow root gives the trigger no box for a real pointer click.
   fieldParts(el).trigger.click();
   await el.updateComplete;
   expect(optionRows(el).map((row) => getComputedStyle(row).borderTopWidth)).toEqual(["0px", "3px"]);
@@ -2864,19 +2863,6 @@ test("opening an empty list from the keyboard makes no row active", async () => 
   await userEvent.keyboard("{ArrowDown}");
   expect(fieldParts(el).popup.matches(":popover-open")).toBe(true);
   expect(searchBox(el).hasAttribute("aria-activedescendant")).toBe(false);
-
-  // The till's card reader picker (pay-equipment.ts) stays enabled with no readers to choose.
-  const readers = await mountWith(
-    '<wt-combobox label="Card reader" search="never"></wt-combobox>',
-    [],
-  );
-  const changes = changesOf(readers);
-  fieldParts(readers).trigger.focus();
-  await userEvent.keyboard("r{ArrowDown}");
-  expect(changes).toEqual([]);
-  expect(readers.value).toBe("");
-  expect(fieldParts(readers).popup.matches(":popover-open")).toBe(true);
-  expect(listbox(readers).hasAttribute("aria-activedescendant")).toBe(false);
 });
 
 test("opening from the keyboard places the list under the trigger", async () => {

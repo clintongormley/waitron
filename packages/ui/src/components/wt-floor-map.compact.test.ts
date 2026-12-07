@@ -103,7 +103,7 @@ it("offers the pan hint for vertical overflow until the last table is removed", 
   expect(button(map, "Far")).toBeNull();
 });
 
-it("leaves out the pan hint on the full-size map even when zoomed", async () => {
+it("draws its tables at a full-size map's size and leaves out the pan hint once it leaves compact mode, even when zoomed", async () => {
   // The till's floor screen leaves compact mode when the window widens past its breakpoint.
   const tables = [table("Near", 5, 0), table("Far", 5, 30)];
   const { map } = await compactMap(260, 340, tables);
@@ -138,7 +138,7 @@ it("uses the short name only when the full name cannot fit, and keeps the name s
   expect(button(map, "large").querySelector('[part="name"]')?.textContent).toBe("Riverside 14");
 });
 
-it("uses its members' short names for a merge too narrow for its full name, a member without one keeping its name or label", async () => {
+it("uses its members' short names for a merge too narrow for its full name, a member without one keeping its label", async () => {
   // The till sends every table's short name (floor-map.ts); one equal to the label is no short name.
   await page.viewport(390, 700);
   const { map } = await compactMap(340, 320, [

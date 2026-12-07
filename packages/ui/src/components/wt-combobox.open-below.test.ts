@@ -616,11 +616,11 @@ test("with reserve-popup-space the open list's height is kept below the field as
     height: 600,
     before: 40,
     after: 600,
-    attributes: 'open-below reserve-popup-space variant="boxed" label-above',
+    attributes: 'open-below reserve-popup-space variant="boxed" label-above required',
     search: "auto",
   });
   el.options = [
-    { value: "bar", label: "Bar terminal", trailing: "Bank" },
+    { value: "bar", label: "Bar terminal", trailing: "bank" },
     { value: "terrace", label: "Terrace terminal", trailing: "SumUp" },
   ];
   el.style.marginBlockEnd = "12px";
