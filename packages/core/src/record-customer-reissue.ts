@@ -170,12 +170,12 @@ async function readSale(tx: Transaction, saleId: SaleId) {
 
 /**
  * Refused in this order: an unknown sale; a credit or a credit's replacement; a sale naming nobody
- * (`sale.correction_unsupported`); a corrective other than a replacement; a full invoice that is a
- * link's new invoice, its original's included (`already_moved`); a voided one; one with a
- * give-back open; one not paid yet; one with a card refund pending; one that took an advance off
- * or was taken off as one; what the regime does not admit a correction of; one standing at zero
- * (`nothing_left`); then as `recordCorrection` refuses a full invoice's whole credit, before its
- * number, no registered business address among them.
+ * (`sale.correction_unsupported`); a corrective other than a replacement (`is_corrective`); a full
+ * invoice that is a link's new invoice, its original's included (`already_moved`); a voided one;
+ * one with a give-back open; one not paid yet; one with a card refund pending; one that took an
+ * advance off or was taken off as one; what the regime does not admit a correction of; one
+ * standing at zero (`nothing_left`); then as `recordCorrection` refuses a full invoice's whole
+ * credit, before its number, no registered business address among them.
  */
 async function admitCustomerReissue(
   tx: Transaction,
@@ -193,8 +193,7 @@ async function admitCustomerReissue(
       : standsAs;
   if (original.counterpartyTaxId === null)
     throw new AppError("sale.correction_unsupported", { saleId });
-  if (original.correctsSaleId !== null)
-    throw new AppError("sale.correction_not_admitted", { reason: "not_simplified" });
+  if (original.correctsSaleId !== null) throw refusal(saleId, "is_corrective");
   const originalId = brandSaleId(original.id);
   const either = [originalId, target];
 

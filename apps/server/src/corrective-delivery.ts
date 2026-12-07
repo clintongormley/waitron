@@ -180,11 +180,7 @@ export async function storedCorrectiveDelivery(
 }
 
 /** The printer `printerId` as `cfg`'s device is offered it for full invoices now, if it is. */
-export async function offeredInvoicePrinter(
-  tx: Transaction,
-  cfg: DeviceRequestConfig,
-  printerId: string,
-) {
+async function offeredInvoicePrinter(tx: Transaction, cfg: DeviceRequestConfig, printerId: string) {
   const profileId = await readDeviceProfileId(tx, cfg.origin.deviceId);
   if (profileId === undefined) return undefined;
   const offered = await readOfferedPrinters(
@@ -480,12 +476,7 @@ type UnsentWay =
 
 /**
  * Sends the corrective full invoice `correctiveSaleId` (request key `corrective:<correction id>`),
- * under the person who opened the correction: the way `chosen` at the press while this box can
- * still email it, or its printer is still on and not deleted, whichever till files it, since the
- * device that pressed was checked then. When that way is gone, sending it threw, or there is no
- * way, it tries to record a failed attempt, so the invoice shows as undelivered, keeping the
- * filing if that fails; a receipt print the receipt path does not queue (`"exists"`,
- * `"not_queued"`) records none.
+ * under the person who opened the correction, as {@link sendFiledInvoice} sends.
  */
 export async function sendFiledCorrective(
   tx: Transaction,
@@ -495,19 +486,52 @@ export async function sendFiledCorrective(
   correctiveSaleId: string,
   chosen?: InvoiceCorrectionDelivery,
 ): Promise<void> {
-  const requestKey = correctiveRequestKey(correction.id);
-  const personId = correction.requestedBy;
+  await sendFiledInvoice(
+    tx,
+    deps,
+    cfg,
+    {
+      operation: "sendFiledCorrective",
+      requestKey: correctiveRequestKey(correction.id),
+      personId: correction.requestedBy,
+    },
+    correctiveSaleId,
+    chosen,
+  );
+}
+
+/**
+ * Sends the filed full invoice `saleId` under `request`: the way `chosen` at the press while this
+ * box can still email it, or its printer is still on and not deleted, whichever till files it,
+ * since the device that pressed was checked then. When that way is gone, sending it
+ * threw, or there is no way, it tries to record a failed attempt, so the invoice shows as
+ * undelivered, keeping the filing if that fails; a receipt print the receipt path does not queue
+ * (`"exists"`, `"not_queued"`) records none.
+ */
+export async function sendFiledInvoice(
+  tx: Transaction,
+  deps: Pick<InvoiceCorrectionDeps, "backend" | "invoiceEmailAvailable">,
+  cfg: DeviceRequestConfig,
+  request: {
+    operation: "sendFiledCorrective" | "deliverReissue";
+    requestKey: string;
+    personId: string;
+  },
+  saleId: string,
+  chosen?: InvoiceCorrectionDelivery,
+): Promise<void> {
+  const { operation, requestKey, personId } = request;
   // A receipt attempt names no printer, so it stands for every unsent way but email and A4.
   let unsent: UnsentWay =
     chosen?.medium === "email"
       ? { medium: "email", recipient: chosen.recipient }
       : { medium: "receipt" };
-  const outcome = await optionalDocument(tx, "sendFiledCorrective", correctiveSaleId, async () => {
+  const outcome = await optionalDocument(tx, operation, saleId, async () => {
     if (chosen === undefined) return null;
     if (chosen.medium === "email") {
-      if (!(await readEmailNow(tx, deps, correctiveSaleId)).emailAvailable)
+      if (!(await readEmailNow(tx, deps, saleId)).emailAvailable)
         return "invoice_delivery.email_unavailable" as const;
-      await reserveInvoiceDelivery(tx, correctiveSaleId, {
+      await reserveInvoiceDelivery(tx, saleId, {
         requestKey,
         personId,
         medium: "email",
@@ -531,7 +555,7 @@ export async function sendFiledCorrective(
     if (printer === undefined || !printer.active || printer.deletedAt !== null)
       return "invoice_delivery.printer_invalid" as const;
     if (printer.kind === "a4") {
-      await reserveInvoiceDelivery(tx, correctiveSaleId, {
+      await reserveInvoiceDelivery(tx, saleId, {
         requestKey,
         personId,
         medium: "a4",
@@ -542,8 +566,8 @@ export async function sendFiledCorrective(
     await enqueueOriginalReceipt(
       tx,
       cfg,
-      await readTransactionReceipt(deps.backend, tx, cfg, correctiveSaleId),
-      correctiveSaleId,
+      await readTransactionReceipt(deps.backend, tx, cfg, saleId),
+      saleId,
       {
         personId,
         requestKey,
@@ -565,8 +589,8 @@ export async function sendFiledCorrective(
   });
   if (outcome === "sent") return;
   // `optionalDocument` answers undefined when the send threw; it has already reported that.
-  await optionalDocument(tx, "sendFiledCorrective", correctiveSaleId, () =>
-    recordUnsentInvoiceDelivery(tx, correctiveSaleId, {
+  await optionalDocument(tx, operation, saleId, () =>
+    recordUnsentInvoiceDelivery(tx, saleId, {
       requestKey,
       personId,
       failureCode:
@@ -580,8 +604,8 @@ export async function sendFiledCorrective(
   );
   if (outcome !== null && outcome !== undefined)
     reportOptionalDocumentFailure({
-      operation: "sendFiledCorrective",
-      saleId: correctiveSaleId,
+      operation,
+      saleId: saleId,
       code: outcome,
     });
 }

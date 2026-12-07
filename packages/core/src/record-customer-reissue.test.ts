@@ -8,10 +8,14 @@ import type { Counterparty, TrustedClock } from "@waitron/fiscal";
 import {
   CORE_MIGRATIONS,
   captureError,
+  invoiceCorrections,
   invoiceSeries,
+  newId,
   nextInvoiceNumberOf,
+  refunds,
   saleLines,
   saleReissues,
+  saleVoids,
   sales,
   taxpayer,
   tenders,
@@ -388,7 +392,7 @@ describe("recordCustomerReissue", () => {
         {
           lineNo: 3,
           name: "Payment on account",
-          descriptions: { "es-ES": "Pago a cuenta" },
+          descriptions: { "es-ES": "Payment on account" },
           quantity: "1",
           unitPrice: "-8.26",
           vatRate: "21.00",
@@ -409,6 +413,78 @@ describe("recordCustomerReissue", () => {
         code: "sale.reissue_not_admitted",
         params: { saleId, reason: "advance_taken_off" },
       });
+  });
+
+  it("refuses a corrective of an F1, naming it, with nothing written", async () => {
+    const originalId = await sellFull();
+    const { saleId: correctiveId } = await takeOff(originalId, "3.00");
+
+    await expectRefused(correctiveId, {
+      code: "sale.reissue_not_admitted",
+      params: { saleId: correctiveId, reason: "is_corrective" },
+    });
+  });
+
+  it("refuses a voided F1 with nothing written", async () => {
+    const originalId = await sellFull();
+    await suite.db.insert(saleVoids).values({
+      saleId: originalId,
+      reason: "Rung by mistake",
+      voidedAt: SOLD.toISOString(),
+      voidedBy: personId,
+    });
+
+    await expectRefused(originalId, {
+      code: "sale.reissue_not_admitted",
+      params: { saleId: originalId, reason: "voided" },
+    });
+  });
+
+  it("refuses an F1 with a give-back open with nothing written", async () => {
+    const originalId = await sellFull();
+    await suite.db.insert(invoiceCorrections).values({
+      originalSaleId: originalId,
+      submissionId: newId(),
+      fingerprint: "f",
+      gross: 300,
+      reason: "Wrong dish",
+      requestedBy: personId,
+      authorizedBy: personId,
+      viaOverride: false,
+      source: "device",
+      deviceId,
+      nodeId,
+      state: "open",
+    });
+
+    await expectRefused(originalId, {
+      code: "sale.reissue_not_admitted",
+      params: { saleId: originalId, reason: "correction_open" },
+    });
+  });
+
+  it("refuses an F1 with a refund of its tender still pending with nothing written", async () => {
+    const originalId = await sellFull();
+    const [tender] = await suite.db.select().from(tenders).where(eq(tenders.saleId, originalId));
+    await suite.db.insert(refunds).values({
+      submissionId: newId(),
+      fingerprint: "refund",
+      appliedAmount: 300,
+      reason: "Goodwill",
+      authorizedBy: personId,
+      requestedBy: personId,
+      source: "operator_script",
+      nodeId,
+      method: "cash",
+      state: "pending",
+      saleId: originalId,
+      tenderId: tender!.id,
+    });
+
+    await expectRefused(originalId, {
+      code: "sale.reissue_not_admitted",
+      params: { saleId: originalId, reason: "refund_pending" },
+    });
   });
 
   it("refuses with no registered business address before any number is taken", async () => {

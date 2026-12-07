@@ -32,6 +32,7 @@ export type ReissueRefusal =
   | Extract<CreditAdmission, { eligible: false }>["reason"]
   | "already_reissued"
   | "is_credit"
+  | "is_corrective"
   | "nothing_left"
   | "correction_open"
   | "refund_pending"

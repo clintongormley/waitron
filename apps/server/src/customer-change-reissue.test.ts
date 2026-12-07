@@ -7,6 +7,8 @@ import {
   deviceProfiles,
   devices,
   invoiceDeliveries,
+  printJobs,
+  printers,
   refunds,
   saleLines,
   saleReissues,
@@ -15,20 +17,21 @@ import {
 } from "@waitron/db";
 import { insertA4Printer, setPrinterListsForTest } from "@waitron/db/testing/printers.js";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
-import { openFilingCase } from "@waitron/fiscal-verifactu/src/filing-cases.js";
-import { readFilingOverview } from "@waitron/fiscal-verifactu/src/filing-overview.js";
 import { putRightFor } from "@waitron/fiscal-verifactu/src/put-right.js";
-import { verifactuRecords } from "@waitron/fiscal-verifactu/src/schema/verifactu-records.js";
 import {
+  chainPlaceOf,
+  correctiveRecipientsOf,
   correctiveRecordsOf,
   filedInvoiceOf,
 } from "@waitron/fiscal-verifactu/test/invoice-records.js";
-import { refusedByAeat } from "@waitron/fiscal-verifactu/test/write-path-fixtures.js";
+import { refusedCaseOf } from "@waitron/fiscal-verifactu/test/write-path-fixtures.js";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
-import { computeTopSellers, computeVatReturn } from "@waitron/reporting";
+import { computeTopSellers, computeVatReturn, vatMovements } from "@waitron/reporting";
 import { decimal, saleId as brandSaleId } from "@waitron/shared";
 import type { Hono } from "hono";
 import { readInvoiceTyping } from "./invoice-typing.js";
+import { correctCustomer } from "./testing/customer-fix.js";
+import { openedCorrection, previewedSplit } from "./testing/invoice-correction.js";
 import { listOrders } from "./orders-list.js";
 import { readInvoiceNumber } from "./stored-order-lines.js";
 import {
@@ -36,6 +39,7 @@ import {
   provisionBillVenue,
   seatedWith,
   send,
+  tabWith,
   type BillVenue,
 } from "./testing/bill-venue.js";
 import * as fixture from "./testing/full-invoice-give-back.js";
@@ -48,6 +52,9 @@ const MOVED_AT = "2027-01-05T10:00:00.000Z";
 let venue: BillVenue;
 let adminCookie: string;
 let officeId: string;
+/** A receipt printer the till's profile lists for full invoices; the till's own is not listed. */
+let barId: string;
+let tillReceiptId: string;
 let later: Hono;
 
 const HARBOUR = {
@@ -83,8 +90,13 @@ useVenueDb({
         .select({ profileId: devices.deviceProfileId, receipt: devices.receiptPrinterId })
         .from(devices)
         .where(eq(devices.id, venue.deviceId));
+      tillReceiptId = device!.receipt!;
+      [{ id: barId }] = (await tx
+        .insert(printers)
+        .values({ name: "Bar", transport: "network_tcp", host: "10.0.0.8" })
+        .returning({ id: printers.id })) as [{ id: string }];
       await setPrinterListsForTest(tx, device!.profileId, {
-        invoice: { ids: [officeId, device!.receipt!], defaultId: null },
+        invoice: { ids: [officeId, barId], defaultId: null },
       });
     });
     later = venue.appAt(clockAtIso(MOVED_AT));
@@ -134,6 +146,25 @@ const deliveriesOf = (saleId: string) =>
     .from(invoiceDeliveries)
     .where(eq(invoiceDeliveries.saleId, saleId));
 
+const sentTo = (saleId: string) =>
+  venue.db
+    .select({
+      medium: invoiceDeliveries.medium,
+      recipient: invoiceDeliveries.recipient,
+      status: invoiceDeliveries.status,
+    })
+    .from(invoiceDeliveries)
+    .where(eq(invoiceDeliveries.saleId, saleId));
+
+/** The printers `saleId`'s print jobs went to. */
+const printersOf = (saleId: string) =>
+  venue.db
+    .select({ printerId: printJobs.printerId })
+    .from(printJobs)
+    .where(eq(printJobs.saleId, saleId))
+    .all()
+    .map((row) => row.printerId);
+
 /** Gives `amount` back in cash as goodwill on `saleId`, at the move's clock. */
 async function goodwillBack(saleId: string, amount: string, app = later): Promise<void> {
   const [reason] = await inTx(venue, (tx) => listAdjustmentReasons(tx));
@@ -161,14 +192,10 @@ describe("POST /api/transactions/:saleId/customer-change to another customer", (
   it("files an R4 credit to zero naming the old customer and an F1 to the new one on the old day, moving no money", async () => {
     const { saleId } = await fixture.fullInvoice(venue, { cash: "37.00" });
     await fixture.markDelivered(venue, saleId, { medium: "a4", pagePrinterId: officeId });
-    const [device] = await venue.db
-      .select({ receipt: devices.receiptPrinterId })
-      .from(devices)
-      .where(eq(devices.id, venue.deviceId));
 
     const answer = await change(saleId, {
       ...toLighthouse(),
-      correctiveDelivery: { medium: "print", printerId: device!.receipt! },
+      correctiveDelivery: { medium: "print", printerId: barId },
     });
 
     expect(answer.status, JSON.stringify(answer.json)).toBe(200);
@@ -242,25 +269,10 @@ describe("POST /api/transactions/:saleId/customer-change to another customer", (
     expect(typing).toMatchObject({ invoiceType: "F1" });
     expect(typing.replaces).toBeUndefined();
 
-    const cases = await inTx(venue, async (tx) => {
-      const ids = [];
-      for (const saleId of [creditSaleId, invoiceSaleId]) {
-        await refusedByAeat(tx, saleId, "1112");
-        const [record] = await tx
-          .select({ id: verifactuRecords.id })
-          .from(verifactuRecords)
-          .where(eq(verifactuRecords.saleId, saleId));
-        await openFilingCase(tx, {
-          registroId: record!.id,
-          cause: "fiscal.registro_rechazado",
-          evidence: { codigo: 1112, mensaje: null, csv: null },
-          now: new Date(MOVED_AT),
-        });
-        ids.push(record!.id);
-      }
-      const overview = await readFilingOverview(tx, { nodeId: venue.cfg.nodeId, limit: null });
-      return ids.map((id) => overview.cases.find((each) => each.registroId === id)!);
-    });
+    const cases = await inTx(venue, async (tx) => [
+      await refusedCaseOf(tx, creditSaleId, new Date(MOVED_AT), venue.cfg.nodeId),
+      await refusedCaseOf(tx, invoiceSaleId, new Date(MOVED_AT), venue.cfg.nodeId),
+    ]);
     expect(cases.map((each) => each.creditOf)).toEqual([null, null]);
     expect(cases.map((each) => each.madeFromReceipt)).toEqual([null, null]);
     expect(putRightFor(cases[1]!)).toEqual({ kind: "replacement-invoice" });
@@ -324,12 +336,213 @@ describe("POST /api/transactions/:saleId/customer-change to another customer", (
 
     expect((await change(saleId, toLighthouse())).status).toBe(200);
 
+    const { creditSaleId, invoiceSaleId } = await linkOf(saleId);
+    const movements = await inTx(venue, (tx) =>
+      vatMovements(tx, { year: 2026, period: { kind: "quarter", quarter: 4 } }),
+    );
+    const belongs = (id: string) => [
+      ...new Set(movements.filter((row) => row.saleId === id).map((row) => row.belongsDay)),
+    ];
+    const [originalDay] = belongs(saleId);
+    expect(originalDay).toMatch(/^2026-1[0-2]-\d\d$/);
+    expect(belongs(creditSaleId)).toEqual([originalDay]);
+    expect(belongs(invoiceSaleId)).toEqual([originalDay]);
     const after = await figures();
     expect(after.fourth.baseTotal).toEqual(before.fourth.baseTotal);
     expect(after.fourth.taxTotal).toEqual(before.fourth.taxTotal);
     expect(after.first.baseTotal).toEqual(decimal("0.00"));
     expect(after.first.taxTotal).toEqual(decimal("0.00"));
     expect(after.dishes).toEqual(before.dishes);
+  });
+
+  it("never sends the new F1 to the old customer's address: after an emailed original it prints on the till's own receipt printer", async () => {
+    const { saleId } = await fixture.fullInvoice(venue, { cash: "37.00" });
+    await fixture.markDelivered(venue, saleId, {
+      medium: "email",
+      recipient: "accounts@harbour.test",
+    });
+    const mail = venue.appWith({
+      clock: clockAtIso(MOVED_AT),
+      invoiceEmailAvailable: () => Promise.resolve(true),
+    });
+
+    const answer = await change(
+      saleId,
+      { submissionId: randomUUID(), recipient: LIGHTHOUSE },
+      mail,
+    );
+
+    expect(answer.status, JSON.stringify(answer.json)).toBe(200);
+    const { creditSaleId, invoiceSaleId } = await linkOf(saleId);
+    expect(await sentTo(creditSaleId)).toEqual([
+      { medium: "email", recipient: "accounts@harbour.test", status: "queued" },
+    ]);
+    expect(await sentTo(invoiceSaleId)).toEqual([
+      { medium: "receipt", recipient: null, status: "queued" },
+    ]);
+    expect(printersOf(invoiceSaleId)).toEqual([tillReceiptId]);
+    expect(answer.json).toMatchObject({ invoice: { sent: { medium: "receipt" } } });
+  });
+
+  it("emails the new F1 to the address chosen for the new customer", async () => {
+    const { saleId } = await fixture.fullInvoice(venue, { cash: "37.00" });
+    const mail = venue.appWith({
+      clock: clockAtIso(MOVED_AT),
+      invoiceEmailAvailable: () => Promise.resolve(true),
+    });
+
+    const answer = await change(
+      saleId,
+      {
+        submissionId: randomUUID(),
+        recipient: LIGHTHOUSE,
+        correctiveDelivery: { medium: "email", recipient: "accounts@lighthouse.test" },
+      },
+      mail,
+    );
+
+    expect(answer.status, JSON.stringify(answer.json)).toBe(200);
+    const { invoiceSaleId } = await linkOf(saleId);
+    expect(await sentTo(invoiceSaleId)).toEqual([
+      { medium: "email", recipient: "accounts@lighthouse.test", status: "queued" },
+    ]);
+  });
+
+  it("prints the new F1 on the till's own receipt printer when no way is chosen, though its profile does not list it for full invoices", async () => {
+    const { saleId } = await fixture.fullInvoice(venue, { cash: "37.00" });
+
+    const answer = await change(saleId, { submissionId: randomUUID(), recipient: LIGHTHOUSE });
+
+    expect(answer.status, JSON.stringify(answer.json)).toBe(200);
+    const { creditSaleId, invoiceSaleId } = await linkOf(saleId);
+    expect(printersOf(creditSaleId)).toEqual([tillReceiptId]);
+    expect(printersOf(invoiceSaleId)).toEqual([tillReceiptId]);
+    expect(await sentTo(invoiceSaleId)).toEqual([
+      { medium: "receipt", recipient: null, status: "queued" },
+    ]);
+    expect(answer.json).toMatchObject({ invoice: { sent: { medium: "receipt" } } });
+  });
+
+  it("records the new F1 as not sent when its email cannot go once it is filed", async () => {
+    const { saleId } = await fixture.fullInvoice(venue, { cash: "37.00" });
+    // Mail is up when the press is checked, and down by the time the new F1 is sent.
+    const mailDropsOnceMoved = venue.appWith({
+      clock: clockAtIso(MOVED_AT),
+      invoiceEmailAvailable: async (tx) =>
+        (
+          await tx
+            .select({ id: saleReissues.id })
+            .from(saleReissues)
+            .where(eq(saleReissues.originalSaleId, saleId))
+        ).length === 0,
+    });
+
+    const answer = await change(
+      saleId,
+      {
+        submissionId: randomUUID(),
+        recipient: LIGHTHOUSE,
+        correctiveDelivery: { medium: "email", recipient: "accounts@lighthouse.test" },
+      },
+      mailDropsOnceMoved,
+    );
+
+    expect(answer.status, JSON.stringify(answer.json)).toBe(200);
+    const { invoiceSaleId } = await linkOf(saleId);
+    expect(await sentTo(invoiceSaleId)).toEqual([
+      { medium: "email", recipient: "accounts@lighthouse.test", status: "failed" },
+    ]);
+    expect(answer.json).toMatchObject({
+      invoice: { sent: { medium: "email", status: "failed", failureCode: "transport_failed" } },
+    });
+  });
+
+  it("refuses a move while a give-back is open on the invoice, writing nothing", async () => {
+    const { saleId } = await fixture.fullInvoice(venue, { cash: "37.00" });
+    const [reason] = await inTx(venue, (tx) => listAdjustmentReasons(tx));
+    const correctionId = await openedCorrection(
+      venue,
+      saleId,
+      {
+        submissionId: randomUUID(),
+        gross: "5.00",
+        reasonId: reason!.id,
+        note: "Cold",
+        expectedSplit: await previewedSplit(venue, saleId, { gross: "5.00" }),
+      },
+      adminCookie,
+    );
+    const before = written();
+
+    expect(await change(saleId, toLighthouse())).toEqual({
+      status: 409,
+      json: { code: "customer_change.give_back_open", params: { saleId, correctionId } },
+    });
+    expect(written()).toEqual(before);
+  });
+
+  it("refuses a move while a card refund on the invoice is pending, writing nothing", async () => {
+    const billId = await tabWith(venue, "Steak", "House salad");
+    await fixture.chooseFullInvoice(venue, billId);
+    await fixture.payPart(venue, billId, { reader: "38.00" }, { applied: "37.00", tip: "1.00" });
+    const saleId = await fixture.saleOf(venue, billId);
+    venue.card.scriptNextRefund({ made: false, answer: { kind: "uncertain", reason: "network" } });
+    const refund = await send(
+      venue.app,
+      adminCookie,
+      "POST",
+      `/api/transactions/${saleId}/refunds`,
+      {
+        submissionId: randomUUID(),
+        tenderId: fixture.tenderOf(venue, saleId, "card"),
+        appliedAmount: "0.00",
+        tipAmount: "1.00",
+        reason: "Tip charged twice",
+      },
+    );
+    expect(refund).toMatchObject({ status: 200, json: { state: "pending" } });
+    const before = written();
+
+    expect(await change(saleId, toLighthouse())).toEqual({
+      status: 409,
+      json: {
+        code: "invoice_correction.refund_pending",
+        params: { saleId, refundId: expect.any(String) },
+      },
+    });
+    expect(written()).toEqual(before);
+  });
+
+  it("chains the new F1's record straight after the credit's", async () => {
+    const { creditSaleId, invoiceSaleId } = await moved();
+
+    const credit = chainPlaceOf(venue.db, creditSaleId);
+    expect(chainPlaceOf(venue.db, invoiceSaleId)).toMatchObject({
+      sequence: credit.sequence + 1,
+      previous: { number: credit.number, hash: credit.hash },
+    });
+  });
+
+  it("credits the customer as their details were last corrected", async () => {
+    const { saleId } = await fixture.fullInvoice(venue, { cash: "37.00" });
+    const corrected = { taxId: HARBOUR.taxId, legalName: "Harbour Foods Ltd", countryCode: "ES" };
+    await correctCustomer(venue, saleId, corrected, "4 Dock Road, 28013 Madrid, Madrid");
+
+    const answer = await change(saleId, toLighthouse());
+
+    expect(answer.status, JSON.stringify(answer.json)).toBe(200);
+    const { creditSaleId } = await linkOf(saleId);
+    expect(
+      correctiveRecipientsOf(venue.db, saleId).map(({ by, customers }) => [by, customers]),
+    ).toEqual([
+      ["replacement", [{ name: "Harbour Foods Ltd", taxId: HARBOUR.taxId }]],
+      ["differences", [{ name: "Harbour Foods Ltd", taxId: HARBOUR.taxId }]],
+    ]);
+    const [credit] = await venue.db.select().from(sales).where(eq(sales.id, creditSaleId));
+    expect(credit).toMatchObject({
+      counterpartyLegalName: "Harbour Foods Ltd",
+      counterpartyAddress: "4 Dock Road, 28013 Madrid, Madrid",
+    });
   });
 
   it("refuses moving the new F1, or the old F1 again, writing nothing", async () => {
