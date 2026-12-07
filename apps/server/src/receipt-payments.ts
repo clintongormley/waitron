@@ -1,4 +1,4 @@
-import { and, eq, isNotNull, sql } from "drizzle-orm";
+import { and, eq, inArray, isNotNull, sql } from "drizzle-orm";
 import { alias } from "drizzle-orm/sqlite-core";
 import { billPayments, tenders, type Transaction } from "@waitron/db";
 import type { BillTenderLine } from "@waitron/orders-sales/receipt-sale-types.js";
@@ -91,15 +91,16 @@ function billTenderLineOf(row: BillTenderRow, refunds: readonly GivenRefund[]): 
   };
 }
 
-/** The payments of a sale whose tenders were taken as bill payments, in the order they were taken.
- * Each `settledRefunds` refund is listed on its tender's payment, and taken off its amount; a
- * payment they give back whole is left off, as settling leaves off a bill payment given back whole
- * (`receivedHoldsMoney`). */
+/** The payments of the sales `saleIds`, whose tenders were taken as bill payments, in the order
+ * they were taken. Each `settledRefunds` refund is listed on its tender's payment, and taken off its
+ * amount; a payment they give back whole is left off, as settling leaves off a bill payment given
+ * back whole (`receivedHoldsMoney`). */
 export async function readBillTenderLines(
   tx: Transaction,
-  saleId: SaleId,
+  saleIds: SaleId | readonly SaleId[],
   settledRefunds: readonly TenderRefund[] = [],
 ): Promise<BillTenderLine[]> {
+  const ids = typeof saleIds === "string" ? [saleIds] : saleIds;
   const rows = await tx
     .select({
       ...BILL_TENDER_COLUMNS,
@@ -112,7 +113,7 @@ export async function readBillTenderLines(
     .innerJoin(billPayments, eq(billPayments.id, tenders.billPaymentId))
     .leftJoin(payments, MANUAL_CARD_JOIN)
     .leftJoin(capturedCards, CAPTURED_CARD_JOIN)
-    .where(eq(tenders.saleId, saleId))
+    .where(ids.length === 1 ? eq(tenders.saleId, ids[0]!) : inArray(tenders.saleId, ids))
     // Two payments can share a millisecond; here and below a tie falls back to `rowid`, the order
     // the rows were written in.
     .orderBy(tenders.settledAt, sql`${billPayments}.rowid`);
@@ -176,7 +177,7 @@ async function readUnsettledBill(
   };
 }
 
-function listed(lines: BillTenderLine[]): { payments?: BillTenderLine[] } {
+export function listed(lines: BillTenderLine[]): { payments?: BillTenderLine[] } {
   return lines.length === 0 ? {} : { payments: lines };
 }
 

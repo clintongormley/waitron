@@ -1,0 +1,280 @@
+import { randomUUID } from "node:crypto";
+import { eq, sql } from "drizzle-orm";
+import { describe, expect, it } from "vitest";
+import { invoiceDeliveries, readLiveSeriesIdTx } from "@waitron/db";
+import {
+  filedInvoiceOf,
+  filedRecipientsOf,
+} from "@waitron/fiscal-verifactu/test/invoice-records.js";
+import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
+import { useVenueDb } from "@waitron/db/testing/venue-db.js";
+import type { Hono } from "hono";
+import { advanceBills, provisionAdvanceVenue, type AdvanceVenue } from "./testing/advance-bills.js";
+import { inTx, send } from "./testing/bill-venue.js";
+import {
+  adminTillCookie,
+  CUSTOMER_TAX_ID,
+  makeFullInvoice,
+  markDelivered,
+  setReceiptContact,
+} from "./testing/full-invoice-give-back.js";
+
+// The A1885 Route A plan's other filing cases (§2.2, §3 and §2.1's second row): a deposit or the
+// table's ticket made a full invoice, a deposit's card refund failing before File now, and a second
+// press after the table's ticket was filed for its own money only.
+let advanceVenue: AdvanceVenue;
+let adminCookie: string;
+/** The same routes on a box that can send invoice email now. */
+let mailApp: Hono;
+
+useVenueDb({
+  resetPerTest: false,
+  migrations: migrationOptionsFor(manifestSets(), null),
+  timeoutMs: 60_000,
+  setup: async (db) => {
+    advanceVenue = await provisionAdvanceVenue(db);
+    db.run(sql`update device_profiles set capabilities = json_insert(capabilities, '$[#]', 'print-receipt')
+      where name = 'Counter till'`);
+    await inTx(advanceVenue.venue, async (tx) => {
+      adminCookie = await adminTillCookie(tx, advanceVenue.venue);
+      await setReceiptContact(tx, "dining@example.test");
+    });
+    mailApp = advanceVenue.venue.appWith({ invoiceEmailAvailable: () => Promise.resolve(true) });
+  },
+});
+
+const venue = () => advanceVenue.venue;
+const {
+  seated,
+  seatedTakeaway,
+  advance,
+  cardDeposit,
+  payRest,
+  restId,
+  giveBack,
+  pressBody,
+  press,
+  viewOf,
+  tenderOf,
+  correctionsOf,
+  correctivesAgainst,
+  backOutFiled,
+  numberOf,
+  integrityIssues,
+  sweep,
+  readCorrection,
+  fileNow,
+} = advanceBills(() => advanceVenue);
+
+/** The rate lines of `saleId`'s one filed record, as rate, base and VAT. */
+const breakdownOf = (saleId: string) =>
+  filedInvoiceOf(venue().db, saleId).breakdown.map(({ rate, base, vat }) => [rate, base, vat]);
+
+const fullCorrectiveSeries = () =>
+  inTx(venue(), (tx) => readLiveSeriesIdTx(tx, venue().cfg.nodeId, "full_corrective"));
+
+describe("a deposit or the table's ticket made a full invoice", () => {
+  it("the deposit made a full invoice to Acme SL: €55.00 back credits that full invoice to zero by an R4 in the full correctives' series, sent by email as it went, and restates the ticket at €16.50", async () => {
+    const billId = await seated("Burger", "Salad", "Bottle of wine", "Bottle of wine");
+    const advanceId = await advance(billId, "22.00");
+    const { invoiceSaleId } = await makeFullInvoice(venue().app, adminCookie, advanceId);
+    await markDelivered(venue(), invoiceSaleId, {
+      medium: "email",
+      recipient: "accounts@acme.example",
+    });
+    await payRest(billId, "49.50");
+    const saleId = await restId(billId);
+
+    const given = await send(
+      mailApp,
+      venue().cookie,
+      "POST",
+      `/api/transactions/${saleId}/give-back`,
+      await pressBody(saleId, "55.00"),
+    );
+
+    expect(given.status, JSON.stringify(given.json)).toBe(200);
+    expect(await backOutFiled(saleId, [invoiceSaleId])).toEqual({
+      table: [{ kind: "R5 S", total: "16.50", names: [await numberOf(saleId)] }],
+      advances: [[{ kind: "R4 I", total: "-22.00", names: [await numberOf(invoiceSaleId)] }]],
+    });
+    const [credit] = await correctivesAgainst(invoiceSaleId);
+    expect(credit!.seriesId).toBe(await fullCorrectiveSeries());
+    expect(filedRecipientsOf(venue().db, credit!.id)).toEqual([
+      { name: "Acme SL", taxId: CUSTOMER_TAX_ID },
+    ]);
+    expect(
+      await venue()
+        .db.select({ medium: invoiceDeliveries.medium, recipient: invoiceDeliveries.recipient })
+        .from(invoiceDeliveries)
+        .where(eq(invoiceDeliveries.saleId, credit!.id)),
+    ).toEqual([{ medium: "email", recipient: "accounts@acme.example" }]);
+    expect(await integrityIssues()).toEqual([]);
+  });
+
+  it("the table's ticket made a full invoice to Acme SL: €55.00 back credits the deposit to zero and restates the full invoice at €16.50 by an R1 to Acme SL", async () => {
+    const billId = await seated("Burger", "Salad", "Bottle of wine", "Bottle of wine");
+    const advanceId = await advance(billId, "22.00");
+    await payRest(billId, "49.50");
+    const { invoiceSaleId } = await makeFullInvoice(venue().app, adminCookie, await restId(billId));
+
+    await giveBack(invoiceSaleId, "55.00", "cash", adminCookie);
+
+    expect(await backOutFiled(invoiceSaleId, [advanceId])).toEqual({
+      table: [{ kind: "R1 S", total: "16.50", names: [await numberOf(invoiceSaleId)] }],
+      advances: [[{ kind: "R5 I", total: "-22.00", names: [await numberOf(advanceId)] }]],
+    });
+    const [r1] = await correctivesAgainst(invoiceSaleId);
+    expect(r1!.seriesId).toBe(await fullCorrectiveSeries());
+    expect(filedRecipientsOf(venue().db, r1!.id)).toEqual([
+      { name: "Acme SL", taxId: CUSTOMER_TAX_ID },
+    ]);
+    expect(await integrityIssues()).toEqual([]);
+  });
+
+  it("the table's ticket made a full invoice, with a deposit larger than the night's payment: €30.00 back credits the €100.00 deposit to zero and restates the full invoice up at €90.00", async () => {
+    const billId = await seated("Tasting menu");
+    const advanceId = await advance(billId, "100.00");
+    await payRest(billId, "20.00");
+    const { invoiceSaleId } = await makeFullInvoice(venue().app, adminCookie, await restId(billId));
+
+    await giveBack(invoiceSaleId, "30.00", "cash", adminCookie);
+
+    expect(await backOutFiled(invoiceSaleId, [advanceId])).toEqual({
+      table: [{ kind: "R1 S", total: "90.00", names: [await numberOf(invoiceSaleId)] }],
+      advances: [[{ kind: "R5 I", total: "-100.00", names: [await numberOf(advanceId)] }]],
+    });
+    const [r1] = await correctivesAgainst(invoiceSaleId);
+    expect(filedInvoiceOf(venue().db, r1!.id)).toMatchObject({
+      vatTotal: "8.18",
+      rectifiedAmount: { base: "18.18", vat: "1.82" },
+    });
+    expect(await integrityIssues()).toEqual([]);
+  });
+});
+
+describe("the deposit's card refund failing, then File now", () => {
+  /** §1's table, the €22.00 deposit on the card reader and €49.50 in cash; €55.00 pressed in cash,
+   * the €5.50 left refused by the deposit's card, and the correction filed by File now for the
+   * €49.50 back. The ticket's and the deposit's sale ids, and the deposit's card. */
+  async function filedForOwnMoney() {
+    const billId = await seated("Burger", "Salad", "Bottle of wine", "Bottle of wine");
+    const advanceId = await cardDeposit(billId, "22.00", "reader");
+    await payRest(billId, "49.50");
+    const saleId = await restId(billId);
+    expect((await press(saleId, await pressBody(saleId, "55.00"))).status).toBe(200);
+    const [correction] = await correctionsOf(saleId);
+    const card = await tenderOf(advanceId);
+    venue().card.scriptNextRefund({ made: "failed", answer: "made" });
+    const refused = await send(
+      venue().app,
+      venue().cookie,
+      "POST",
+      `/api/transactions/${advanceId}/refunds`,
+      {
+        submissionId: randomUUID(),
+        tenderId: card,
+        appliedAmount: "5.50",
+        tipAmount: "0.00",
+        reason: "Sent back",
+        invoiceCorrectionId: correction!.id,
+        override: { personId: venue().adminId, pin: "1234" },
+      },
+    );
+    expect(refused.json).toMatchObject({ state: "failed" });
+
+    const shown = await readCorrection(correction!.id);
+    const filed = await fileNow(
+      correction!.id,
+      (shown.json.fileNow as { vatBreakdown: unknown }).vatBreakdown,
+    );
+    expect(filed.status, JSON.stringify(filed.json)).toBe(200);
+    await sweep();
+    return { saleId, advanceId, card };
+  }
+
+  it("File now with the ticket's €49.50 back files the ticket to zero by differences and leaves the deposit alone", async () => {
+    const { saleId, advanceId } = await filedForOwnMoney();
+
+    expect(await backOutFiled(saleId, [advanceId])).toEqual({
+      table: [{ kind: "R5 I", total: "-49.50", names: [await numberOf(saleId)] }],
+      advances: [[]],
+    });
+    expect(await integrityIssues()).toEqual([]);
+  });
+
+  it("then €5.50 more on the deposit's card credits the deposit to zero and files the ticket +€16.50 by differences", async () => {
+    const { saleId, advanceId, card } = await filedForOwnMoney();
+
+    await giveBack(saleId, "5.50", card);
+
+    expect(await backOutFiled(saleId, [advanceId])).toEqual({
+      table: [
+        { kind: "R5 I", total: "-49.50", names: [await numberOf(saleId)] },
+        { kind: "R5 I", total: "16.50", names: [await numberOf(saleId)] },
+      ],
+      advances: [[{ kind: "R5 I", total: "-22.00", names: [await numberOf(advanceId)] }]],
+    });
+    expect(await integrityIssues()).toEqual([]);
+  });
+
+  it("then all €22.00 of the deposit's card credits the deposit to zero and files the ticket's change of 0.00 (DA5)", async () => {
+    const { saleId, advanceId, card } = await filedForOwnMoney();
+
+    await giveBack(saleId, "22.00", card);
+
+    expect(await backOutFiled(saleId, [advanceId])).toEqual({
+      table: [
+        { kind: "R5 I", total: "-49.50", names: [await numberOf(saleId)] },
+        { kind: "R5 I", total: "0.00", names: [await numberOf(saleId)] },
+      ],
+      advances: [[{ kind: "R5 I", total: "-22.00", names: [await numberOf(advanceId)] }]],
+    });
+    const [, zero] = await correctivesAgainst(saleId);
+    expect(breakdownOf(zero!.id)).toEqual([["10.00", "0.00", "0.00"]]);
+    expect(await integrityIssues()).toEqual([]);
+  });
+});
+
+describe("the mixed bill given back in two steps (§2.1's second row)", () => {
+  it("€50.00 then €10.00 off the wine case: the ticket −50.00 at 21%, then the advance to zero and the ticket +40.00, 10% up and 21% down", async () => {
+    const billId = await seatedTakeaway("Salad bowl", "Wine case");
+    const advanceId = await advance(billId, "50.00");
+    await payRest(billId, "50.00");
+    const saleId = await restId(billId);
+    const wine = (await viewOf(saleId)).lines[1]!;
+    const offTheWine = async (amount: string) => {
+      const given = await press(
+        saleId,
+        await pressBody(saleId, amount, "cash", { purpose: "dishes", lineIds: [wine.id] }),
+      );
+      expect(given.status, JSON.stringify(given.json)).toBe(200);
+    };
+
+    await offTheWine("50.00");
+    await sweep();
+
+    expect(await backOutFiled(saleId, [advanceId])).toEqual({
+      table: [{ kind: "R5 I", total: "-50.00", names: [await numberOf(saleId)] }],
+      advances: [[]],
+    });
+    const [first] = await correctivesAgainst(saleId);
+    expect(breakdownOf(first!.id)).toEqual([["21.00", "-41.32", "-8.68"]]);
+
+    await offTheWine("10.00");
+
+    expect(await backOutFiled(saleId, [advanceId])).toEqual({
+      table: [
+        { kind: "R5 I", total: "-50.00", names: [await numberOf(saleId)] },
+        { kind: "R5 I", total: "40.00", names: [await numberOf(saleId)] },
+      ],
+      advances: [[{ kind: "R5 I", total: "-50.00", names: [await numberOf(advanceId)] }]],
+    });
+    const [, second] = await correctivesAgainst(saleId);
+    expect(breakdownOf(second!.id)).toEqual([
+      ["10.00", "45.45", "4.55"],
+      ["21.00", "-8.27", "-1.73"],
+    ]);
+    expect(await integrityIssues()).toEqual([]);
+  });
+});

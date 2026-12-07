@@ -67,15 +67,26 @@ function findBillsRelation(
   const zone = VENUE_SERVICE.orderZoneIdSql(sql`wo.id`);
   const active = sql`l.quantity - coalesce(cancelled.quantity, 0)`;
   // The part payments the bill's own ticket took off: their money was paid on the bill but is not
-  // in the ticket's total, so the meal is that total with them added back.
-  const takenOff = sql`(select coalesce(-sum(dl.line_gross), 0) from sale_lines dl
-       where dl.sale_id = s.id and dl.deducts_sale_id is not null)`;
+  // in the ticket's total, so the meal is that total with them added back, and its corrections
+  // are each corrective's total with the deductions it reverses taken back out.
+  const takenOffBy = (sale: SQL) => sql`(select coalesce(-sum(dl.line_gross), 0) from sale_lines dl
+       where dl.sale_id = ${sale} and dl.deducts_sale_id is not null)`;
+  const takenOff = takenOffBy(sql`s.id`);
   // A payment that paid an advance holds what is left of the advance, as the Pay window counts it
   // (readBillAdvances): a give-back is a corrective of the advance, not a refund of the payment.
   const paymentHolds = sql`case when a.id is null
           then bp.applied - coalesce((select sum(br.applied_amount) from refunds br
             where br.bill_payment_id = bp.id and br.state = 'completed'),0)
           else a.total + coalesce((select sum(ac.total) from sales ac where ${correctivesOf(sql`ac`, sql`a.id`)}),0) end`;
+  // What the ticket's filed corrections gave back, from its own payments or an advance's it took
+  // off. A correction opens only on a settled sale (`invoice_correction.not_settled`), and Give
+  // money back on a full invoice opens it on the receipt it was made from (`correctionSaleOf`), so
+  // `original_sale_id` is the ticket itself. The unary `+` keeps the planner off
+  // `refunds_recovery_idx`, through which it reads every completed refund.
+  const givenBack = sql`(select coalesce(sum(tr.applied_amount),0) from invoice_corrections ic
+          join invoice_correction_refunds icr on icr.invoice_correction_id = ic.id
+          join refunds tr on tr.id = icr.tender_refund_id
+          where ic.original_sale_id = s.id and ic.state = 'filed' and +tr.state = 'completed')`;
   return sql`with facts as (
     select wo.id, wo.opened_at, wo.order_number, wo.party_id,
       case when ud.id is null then wo.bill_name else coalesce(wo.bill_name, wo.label) end as bill_name,
@@ -96,15 +107,11 @@ function findBillsRelation(
        left join line_service_cancellations cancelled on cancelled.line_id = l.id
        where l.working_order_id = wo.id and l.parent_line_id is null) as item_count,
       coalesce(s.total + ${takenOff}, (select coalesce(sum(l.line_total),0) from working_order_lines l where l.working_order_id = wo.id) - ${off.of(sql`wo.id`)}) as total_cents,
-      coalesce((select sum(c.total) from sales c where ${correctivesOf(sql`c`, sql`s.id`)}),0) as corrections,
+      coalesce((select sum(c.total + ${takenOffBy(sql`c.id`)}) from sales c where ${correctivesOf(sql`c`, sql`s.id`)}),0) as corrections,
       case when exists(select 1 from sale_settlements settled where settled.sale_id = s.id) then
         (select coalesce(sum(t.amount - t.tip_amount),0) from tenders t where t.sale_id = s.id)
         + ${takenOff}
-        - (select coalesce(sum(tr.applied_amount),0) from refunds tr
-          join tenders t on t.id = tr.tender_id
-          join invoice_correction_refunds icr on icr.tender_refund_id = tr.id
-          join invoice_corrections ic on ic.id = icr.invoice_correction_id
-          where tr.sale_id = s.id and t.sale_id = s.id and tr.state = 'completed' and ic.state = 'filed')
+        - ${givenBack}
       else (select coalesce(sum(${paymentHolds}),0)
         from bill_payments bp
         left join bill_advances ba on ba.bill_payment_id = bp.id

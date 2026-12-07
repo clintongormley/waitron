@@ -217,9 +217,9 @@ const ALLOWED: readonly { file: string; fragment: string; lines: number; reason:
   {
     file: "apps/server/src/sale-payments.ts",
     fragment: "ownCorrectivesOf(",
-    lines: 1,
+    lines: 2,
     reason:
-      "a receipt's full invoice lists the refunds filed before it; later ones print on its own correctives",
+      "a receipt's full invoice lists the refunds filed before it, and the deposits the receipt backed out before it was made; later ones print on its own correctives",
   },
 ];
 

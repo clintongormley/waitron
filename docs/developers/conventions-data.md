@@ -1332,7 +1332,8 @@ saleId)` in `packages/db/src/correctives-of.ts` is that set, as a condition on t
 `sales` row named `corrective`. Money readers and "has it been corrected" tests use it. The lines the guard below
 allows instead are listed there, each with its reason. `ownCorrectivesOf` is the first half alone,
 without the full invoice's correctives; the guard allows a call to it only in `correctives-of.ts`
-itself and where a full invoice lists the receipt's refunds filed before it.
+itself and where a full invoice lists the receipt's refunds filed before it and the deposits the
+receipt backed out before the invoice was made.
 
 A restatement (a corrective by substitution that is not a Q37 replacement) stores the change in
 `total` and `vat_breakdown`, as a correction by differences does, and is summed like one; the

@@ -7,17 +7,14 @@ import {
   refunds,
   saleLines,
   sales,
-  tenders,
   workingOrders,
 } from "@waitron/db";
-import { filedInvoiceOf, filedInvoicesOf } from "@waitron/fiscal-verifactu/test/invoice-records.js";
+import { filedInvoiceOf } from "@waitron/fiscal-verifactu/test/invoice-records.js";
 import { listAdjustmentReasons } from "@waitron/adjustments";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { readPaymentsSettings } from "@waitron/payments";
 import { centsToDecimal, decimal, decimalToCents, saleId as brandSaleId } from "@waitron/shared";
-import { sweepInvoiceCorrections } from "./invoice-correction-alerts.js";
-import type { GiveBackView } from "./give-back-read.js";
 import {
   advanceBills,
   printed,
@@ -29,7 +26,6 @@ import { inTx, send } from "./testing/bill-venue.js";
 import { setTipsForTest } from "./testing/payment-settings.js";
 import { adminSessionOf, fileBackOut, fileCorrectiveOf } from "./testing/invoice-correction.js";
 import * as afterPrint from "./testing/split-after-print-fixture.js";
-import { testTradingAdmission } from "./testing/trading-admission.js";
 
 // Give money back on the table's ticket that took a deposit off (A1885 Route A plan, §1's example
 // and DA7), and the correction that backs the deposits out filed (§2's filing), against a venue
@@ -62,6 +58,20 @@ const {
   restId,
   advanceFacts,
   readTicket,
+  pressBody,
+  press,
+  viewOf,
+  tenderOf,
+  correctionsOf,
+  correctivesAgainst,
+  filedAs,
+  backOutFiled,
+  numberOf,
+  integrityIssues,
+  depositCardRefund,
+  sweep,
+  readCorrection,
+  fileNow,
 } = advanceBills(() => advanceVenue);
 
 /** §1's dishes, €22.00 of deposits taken off as `deposits` pay them, in that order, and €49.50
@@ -89,54 +99,6 @@ async function tableWith(
   return { saleId: await restId(billId), depositIds };
 }
 
-/** The press `giveBack` sends for `amount` of `saleId` on `way`, as its preview answers it, to be
- * sent again as a till does after a timeout. */
-async function pressBody(
-  saleId: string,
-  amount: string,
-  way = "cash",
-  ask: Record<string, unknown> = {},
-) {
-  const request = { purpose: "goodwill", amount, extra: "0.00", way, ...ask };
-  const shown = await previewGiveBack(saleId, request);
-  expect(shown.status, JSON.stringify(shown.json)).toBe(200);
-  const [reason] = await inTx(venue(), (tx) => listAdjustmentReasons(tx));
-  return {
-    ...request,
-    reasonId: reason!.id,
-    note: "Money given back",
-    expected: shown.json.parts,
-    submissionIds: {
-      refund: randomUUID(),
-      extra: randomUUID(),
-      correction: randomUUID(),
-      leg: randomUUID(),
-    },
-    override: { personId: venue().adminId, pin: "1234" },
-  };
-}
-
-const press = (saleId: string, body: Record<string, unknown>) =>
-  send(venue().app, venue().cookie, "POST", `/api/transactions/${saleId}/give-back`, body);
-
-async function viewOf(saleId: string): Promise<GiveBackView> {
-  const read = await send(
-    venue().app,
-    venue().cookie,
-    "GET",
-    `/api/transactions/${saleId}/give-back`,
-  );
-  expect(read.status, JSON.stringify(read.json)).toBe(200);
-  return read.json as unknown as GiveBackView;
-}
-
-async function tenderOf(saleId: string): Promise<string> {
-  const [row] = await inTx(venue(), (tx) =>
-    tx.select({ id: tenders.id }).from(tenders).where(eq(tenders.saleId, saleId)),
-  );
-  return row!.id;
-}
-
 async function openCorrectionOf(saleId: string) {
   const [row] = await inTx(venue(), (tx) =>
     tx
@@ -145,84 +107,6 @@ async function openCorrectionOf(saleId: string) {
       .where(eq(invoiceCorrections.originalSaleId, saleId)),
   );
   return row!;
-}
-
-async function correctionsOf(saleId: string) {
-  return inTx(venue(), (tx) =>
-    tx
-      .select({
-        id: invoiceCorrections.id,
-        state: invoiceCorrections.state,
-        correctiveSaleId: invoiceCorrections.correctiveSaleId,
-      })
-      .from(invoiceCorrections)
-      .where(eq(invoiceCorrections.originalSaleId, saleId))
-      .orderBy(asc(invoiceCorrections.createdAt)),
-  );
-}
-
-/** The correctives filed against `saleId`, in number order. */
-function correctivesAgainst(saleId: string) {
-  return inTx(venue(), (tx) =>
-    tx
-      .select({ id: sales.id, number: sales.invoiceNumber, seriesId: sales.seriesId })
-      .from(sales)
-      .where(eq(sales.correctsSaleId, saleId))
-      .orderBy(asc(sales.invoiceNumber)),
-  );
-}
-
-/** The filed record of `saleId` as kind, kind of correction, total and the numbers it names,
- * once `@waitron/verifactu`'s `validate` finds no error in it. */
-async function filedAs(saleId: string) {
-  expect(filedInvoicesOf(venue().db, saleId, new Date()).map((record) => record.errors)).toEqual([
-    [],
-  ]);
-  const record = filedInvoiceOf(venue().db, saleId);
-  return {
-    kind: `${record.kind} ${record.correctionKind}`,
-    total: record.total,
-    names: record.corrects.map((invoice) => invoice.number),
-  };
-}
-
-/** What the correctives of `saleId` and of each of `advanceIds` file, as {@link filedAs}. */
-async function backOutFiled(saleId: string, advanceIds: readonly string[]) {
-  const filed = async (id: string) =>
-    Promise.all((await correctivesAgainst(id)).map((corrective) => filedAs(corrective.id)));
-  return {
-    table: await filed(saleId),
-    advances: await Promise.all(advanceIds.map(filed)),
-  };
-}
-
-const numberOf = async (saleId: string) => (await advanceFacts(saleId)).invoiceNumber;
-
-async function integrityIssues() {
-  return (await inTx(venue(), (tx) => venue().backend.checkIntegrity(tx, venue().cfg.nodeId)))
-    .issues;
-}
-
-/** The till's refund of `amount` on the deposit `advanceId`'s card toward the open correction of
- * `saleId`, confirmed as hand-keyed. */
-async function depositCardRefund(saleId: string, advanceId: string, amount: string) {
-  const answer = await send(
-    venue().app,
-    venue().cookie,
-    "POST",
-    `/api/transactions/${advanceId}/refunds`,
-    {
-      submissionId: randomUUID(),
-      tenderId: await tenderOf(advanceId),
-      appliedAmount: amount,
-      tipAmount: "0.00",
-      reason: "Sent back",
-      manualConfirmed: true,
-      invoiceCorrectionId: (await correctionsOf(saleId)).find((row) => row.state === "open")!.id,
-      override: { personId: venue().adminId, pin: "1234" },
-    },
-  );
-  expect(answer.status, JSON.stringify(answer.json)).toBe(200);
 }
 
 describe("Give money back on the table's ticket that took a deposit off", () => {
@@ -534,28 +418,6 @@ describe("Give money back's dishes on a ticket that took a deposit off", () => {
 describe("Filing a correction of the table's ticket that gave a deposit's money back", () => {
   const { seatedTakeaway } = advanceBills(() => advanceVenue);
   const override = () => ({ personId: venue().adminId, pin: "1234" });
-
-  /** Runs every automatic filing and alert to its end, as the box's sweep does. */
-  const sweep = () =>
-    sweepInvoiceCorrections(
-      {
-        db: venue().db,
-        backend: venue().backend,
-        clock: venue().clock,
-        admission: testTradingAdmission(),
-        cfg: venue().cfg,
-      },
-      venue().clock.now().instant,
-    );
-
-  const readCorrection = (id: string) =>
-    send(venue().app, venue().cookie, "GET", `/api/invoice-corrections/${id}`);
-
-  const fileNow = (id: string, expectedSplit: unknown) =>
-    send(venue().app, venue().cookie, "POST", `/api/invoice-corrections/${id}/file`, {
-      expectedSplit,
-      override: override(),
-    });
 
   /** §1's two records, exactly: SR/7 one line crediting S/90 to zero, then SR/8 restating S/101 at
    * €16.50; and what the box shows and prints afterwards. */
