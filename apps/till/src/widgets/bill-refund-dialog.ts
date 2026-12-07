@@ -12,10 +12,12 @@ import {
   type LeaveCoordinator,
   type LeaveReason,
   type WtDialog,
+  type WtStepSheetDismissReason,
 } from "@waitron/ui";
 import "@waitron/ui/src/components/wt-form-actions.js";
 import "@waitron/ui/src/components/wt-input.js";
 import "@waitron/ui/src/components/wt-answer-row.js";
+import "@waitron/ui/src/components/wt-step-sheet.js";
 import { choiceStackStyles } from "./choice-styles.js";
 import { trackDialog } from "./track-dialog.js";
 import { amountEntry, typedAmountEntryStyles } from "./till-amount-entry.js";
@@ -81,6 +83,73 @@ export class TillBillRefundDialog extends LitElement {
       /* With compact keys under a part amount the window is short of room. */
       .body[data-compact] {
         gap: var(--wt-space-3);
+      }
+
+      wt-step-sheet .body {
+        inline-size: 100%;
+      }
+
+      wt-step-sheet wt-price-input + .choice {
+        margin-block-start: var(--wt-space-2);
+      }
+
+      wt-step-sheet .choice {
+        font-size: var(--wt-font-size-md);
+      }
+
+      wt-step-sheet .choice input[type="radio"] {
+        appearance: none;
+        box-sizing: border-box;
+        inline-size: calc(var(--wt-space-4) + var(--wt-space-1));
+        block-size: calc(var(--wt-space-4) + var(--wt-space-1));
+        margin: 0;
+        border: var(--wt-field-line-width-active) solid var(--wt-color-text-muted);
+        border-radius: var(--wt-radius-full);
+        background: transparent;
+      }
+
+      wt-step-sheet .choice input[type="radio"]:checked {
+        border-color: var(--wt-color-primary);
+        background: radial-gradient(circle, var(--wt-color-primary) 35%, transparent 36%);
+      }
+
+      wt-step-sheet .choice input[type="radio"]:focus-visible {
+        outline: var(--wt-focus-ring);
+        outline-offset: var(--wt-focus-offset);
+      }
+
+      @media (forced-colors: active) {
+        wt-step-sheet .choice input[type="radio"] {
+          appearance: auto;
+        }
+      }
+
+      .sheet-title {
+        margin: var(--wt-space-2) 0 var(--wt-space-3);
+        color: var(--wt-color-text);
+        font-size: var(--wt-font-size-lg);
+        overflow-wrap: anywhere;
+      }
+
+      .payment-options {
+        display: grid;
+        gap: var(--wt-space-2);
+      }
+
+      .payment-options p {
+        color: var(--wt-color-text-muted);
+        font-size: var(--wt-font-size-sm);
+        font-weight: var(--wt-font-weight-bold);
+      }
+
+      .payment-options > div {
+        overflow: clip;
+        border: var(--wt-field-line-width) solid var(--wt-color-border);
+        border-radius: var(--wt-radius-md);
+      }
+
+      .payment-options wt-answer-row:last-child::part(button) {
+        border-block-end-width: 0;
       }
 
       /* The compact keys take the column's width, lined up with the fields above. */
@@ -152,7 +221,7 @@ export class TillBillRefundDialog extends LitElement {
   @state() private note = "";
   @state() private cashInstead = false;
   readonly #feedback = new FormFeedback(this);
-  readonly #keys = new DialogKeysFit(this, () => this.#amountInvalid());
+  readonly #keys = new DialogKeysFit(this, () => (this.overpaid ? null : this.#amountInvalid()));
   /** The refusal still shown: it goes when the field it names changes, or at the next request. */
   @state() private shownRefusal: DialogRefusal | null = null;
 
@@ -206,26 +275,43 @@ export class TillBillRefundDialog extends LitElement {
 
   #cancel(): void {
     if (!this.isConnected || !this.active || this.busy) return;
-    if (this.#scope)
+    if (this.overpaid) void this.#dismissSheet("cancel");
+    else if (this.#scope)
       void this.shadowRoot!.querySelector<WtDialog>("wt-dialog")!.requestClose("cancel");
-    else this.#closed();
+    else void this.#closed();
   }
 
-  #closed(event?: Event): void {
+  async #dismissSheet(reason: WtStepSheetDismissReason | "cancel"): Promise<void> {
+    if (!this.isConnected || !this.active || this.busy) return;
+    if (this.terminal && (reason === "backdrop" || reason === "swipe")) return;
+    const leaveReason = reason === "close" ? "cancel" : reason === "swipe" ? "backdrop" : reason;
+    if (!this.#scope || (await this.#beforeClose(leaveReason))) await this.#closed();
+  }
+
+  async #closed(event?: Event): Promise<void> {
     event?.stopPropagation();
     if (event && event.target !== event.currentTarget) return;
     if (!this.isConnected || !this.active) return;
     this.active = false;
     this.#scope?.dispose();
     this.#scope = undefined;
-    this.#emit("bill-refund-close");
+    const sheet = this.shadowRoot!.querySelector("wt-step-sheet");
+    if (sheet) {
+      await this.updateComplete;
+      await sheet.updateComplete;
+    }
+    if (this.isConnected) this.#emit("bill-refund-close");
   }
 
-  closeSaved(): void {
+  async closeSaved(): Promise<void> {
     this.#scope?.dispose();
     this.#scope = undefined;
     this.active = false;
-    this.shadowRoot!.querySelector<WtDialog>("wt-dialog")!.closeAfter("saved");
+    const sheet = this.shadowRoot!.querySelector("wt-step-sheet");
+    if (sheet) {
+      await this.updateComplete;
+      await sheet.updateComplete;
+    } else this.shadowRoot!.querySelector<WtDialog>("wt-dialog")!.closeAfter("saved");
   }
 
   override willUpdate(changed: PropertyValues<this>): void {
@@ -357,7 +443,9 @@ export class TillBillRefundDialog extends LitElement {
 
   #nextStep(): TemplateResult | typeof nothing {
     if (this.#cashPayout())
-      return html`<p class="muted" data-refund-next>${t("refund_payout.pin")}</p>`;
+      return this.overpaid
+        ? nothing
+        : html`<p class="muted" data-refund-next>${t("refund_payout.pin")}</p>`;
     const keyed = this.payment.entry === "manual";
     if (this.#pinFree() && !keyed) return nothing;
     const key = !keyed
@@ -458,22 +546,7 @@ export class TillBillRefundDialog extends LitElement {
 
   override render() {
     const step = this.terminal ? this.#terminalStep() : this.#form();
-    return html`<wt-dialog
-      ${trackDialog()}
-      .panelInset=${this.panelInset}
-      .open=${this.active}
-      .heading=${
-        this.overpaid && this.#usesOverpaidReason()
-          ? fill(t("bill_refund.overpaid_title"), {
-              amount: this.#money(this.overpaid.excess),
-              bill: this.overpaid.bill,
-            })
-          : t("bill_refund.title")
-      }
-      .dismissible=${!this.busy}
-      .beforeClose=${this.#scope ? this.#beforeClose : undefined}
-      @wt-close=${(event: Event) => this.#closed(event)}
-    >
+    const body = html`
       <div
         class="body"
         ?data-compact=${this.#keys.compactKeys && !this.terminal && this.howMuch === "part"}
@@ -482,7 +555,41 @@ export class TillBillRefundDialog extends LitElement {
         ${this.overpaid ? this.#payments(this.overpaid.payments) : this.#summary(this.payment)}
         ${step.fields}
       </div>
-      ${step.actions}
+    `;
+    if (this.overpaid) {
+      const heading = this.#usesOverpaidReason()
+        ? fill(t("bill_refund.overpaid_title"), {
+            amount: this.#money(this.overpaid.excess),
+            bill: this.overpaid.bill,
+          })
+        : t("bill_refund.title");
+      return html`<wt-step-sheet
+        ${trackDialog()}
+        modal
+        form-layout
+        .open=${this.active}
+        .busy=${this.busy}
+        .ariaLabel=${heading}
+        .closeLabel=${t("bill_refund.close")}
+        @wt-step-sheet-dismiss=${(event: CustomEvent<{ reason: WtStepSheetDismissReason }>) => {
+          event.stopPropagation();
+          void this.#dismissSheet(event.detail.reason);
+        }}
+      >
+        <h2 class="sheet-title" slot="heading">${heading}</h2>
+        ${body}${step.actions}
+      </wt-step-sheet>`;
+    }
+    return html`<wt-dialog
+      ${trackDialog()}
+      .panelInset=${this.panelInset}
+      .open=${this.active}
+      .heading=${t("bill_refund.title")}
+      .dismissible=${!this.busy}
+      .beforeClose=${this.#scope ? this.#beforeClose : undefined}
+      @wt-close=${(event: Event) => void this.#closed(event)}
+    >
+      ${body}${step.actions}
     </wt-dialog>`;
   }
 
@@ -510,7 +617,14 @@ export class TillBillRefundDialog extends LitElement {
         data-refund-payment-choice=${payment.id}
         .current=${current}
         .disabled=${this.busy || this.terminal}
-        .label=${t(payment.method === "cash" ? "tender.cash" : "tender.card")}
+        .paymentIcon=${payment.method}
+        .label=${
+          payment.method === "cash"
+            ? t("tender.cash")
+            : payment.cardLast4
+              ? fill(t("bill_refund.card_digits"), { last4: payment.cardLast4 })
+              : t("tender.card")
+        }
         .description=${fill(t("bill_refund.payment_time"), { amount: this.#money(moneyPlus(payment.applied, payment.tip)), time: clockTime(Date.parse(payment.receivedAt ?? payment.createdAt)) })}
         @click=${() => {
           if (!current) this.#emit("bill-refund-payment", payment);
@@ -519,15 +633,17 @@ export class TillBillRefundDialog extends LitElement {
     const others = payments.filter(({ id }) => id !== this.payment.id);
     return html`${row(this.payment, true)}${
       others.length
-        ? html` <p class="muted">${t("bill_refund.choose_payment")}</p>
-            <div>${others.map((payment) => row(payment, false))}</div>`
+        ? html`<div class="payment-options">
+            <p>${t("bill_refund.choose_payment")}</p>
+            <div>${others.map((payment) => row(payment, false))}</div>
+          </div>`
         : nothing
     }`;
   }
 
   #cancelButton(): TemplateResult {
     return html`<wt-button
-      slot="cancel"
+      slot=${this.overpaid ? "secondary" : "cancel"}
       variant="secondary"
       data-refund-close
       .disabled=${this.busy}
@@ -578,7 +694,8 @@ export class TillBillRefundDialog extends LitElement {
             if (this.isConnected && this.active && !this.busy) this.#emit("bill-refund-reasons");
           },
         });
-    const fields = html`${this.#howMuch()} ${reason}
+    const amount = this.howMuch === "part" ? this.#amountEntry(errors.get("amount")) : undefined;
+    const fields = html`${this.#howMuch()} ${this.overpaid ? amount?.field : nothing} ${reason}
     ${
       this.takesCash && this.payment.method === "card"
         ? refundPayout(
@@ -588,7 +705,7 @@ export class TillBillRefundDialog extends LitElement {
               this.shownRefusal = null;
               this.#scope?.changed();
             },
-            { disabled: this.busy },
+            { disabled: this.busy, cashHint: this.overpaid ? t("refund_payout.pin_hint") : "" },
           )
         : nothing
     }
@@ -600,8 +717,7 @@ export class TillBillRefundDialog extends LitElement {
           : nothing
     }
     ${fixedReason ? html`<p data-refund-reason><span class="muted">${t("adjust.reason")}:</span> ${t("bill_pay.overpaid")}</p>` : nothing}
-    ${this.#nextStep()}
-    ${this.howMuch === "part" ? this.#amountEntry(errors.get("amount")) : nothing}`;
+    ${this.#nextStep()} ${this.overpaid ? nothing : amount?.field}${amount?.pad}`;
     const actions = html`<wt-form-actions slot="footer" .error=${this.#bottomMessage()}
       >${recoveryLink(this.shownRefusal)} ${this.#cancelButton()}
       <wt-button
@@ -656,8 +772,8 @@ export class TillBillRefundDialog extends LitElement {
     </fieldset>`;
   }
 
-  #amountEntry(error: string | undefined): TemplateResult {
-    const entry = amountEntry({
+  #amountEntry(error: string | undefined) {
+    return amountEntry({
       name: "amount",
       label: t("bill_refund.amount"),
       compact: this.#keys.compactKeys,
@@ -679,7 +795,6 @@ export class TillBillRefundDialog extends LitElement {
           pressIfEnabled(this.shadowRoot!.querySelector("[data-refund-continue]"));
       },
     });
-    return html`${entry.field}${entry.pad}`;
   }
 
   #terminalStep(): { fields: TemplateResult; actions: TemplateResult } {

@@ -370,6 +370,7 @@ export interface BillRefundView {
 
 export interface BillPaymentView extends OutsideCardDetails {
   externalRef?: string;
+  cardLast4?: string;
   /** It paid an advance, whose own ticket is the sale `saleId`; `left` and `tipLeft` are what
    * that ticket's corrections have not given back. */
   hasTicket?: true;

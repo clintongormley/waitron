@@ -4,6 +4,7 @@ import { baseStyles } from "../base-styles.js";
 import { Gestures } from "../gestures.js";
 import { deepActiveElement, drawnElements, isTabbable, tabbables } from "../tabbable.js";
 import "./wt-icon.js";
+import "./wt-icon-button.js";
 import "./wt-dialog.js";
 import type { WtDialog } from "./wt-dialog.js";
 import {
@@ -39,7 +40,7 @@ interface ActionSheetMenu {
   preferBelow: boolean;
 }
 
-export type WtStepSheetDismissReason = "escape" | "backdrop" | "swipe";
+export type WtStepSheetDismissReason = "escape" | "backdrop" | "swipe" | "close";
 
 /** Its page owns `open`, so a dismiss request can ask about unsaved changes before closing. */
 @customElement("wt-step-sheet")
@@ -125,6 +126,49 @@ export class WtStepSheet extends LitElement {
       wt-dialog .rows {
         padding-inline: var(--wt-space-4);
         padding-block-end: max(var(--wt-space-5), env(safe-area-inset-bottom));
+      }
+      wt-dialog.form {
+        --wt-dialog-surface: var(--wt-color-surface-raised);
+      }
+      wt-dialog.form::part(dialog) {
+        box-sizing: border-box;
+        inline-size: 100%;
+        max-inline-size: none;
+        padding-inline: env(safe-area-inset-left) env(safe-area-inset-right);
+        padding-block-end: env(safe-area-inset-bottom);
+      }
+      :host([data-form-wide]) wt-dialog.form::part(dialog) {
+        inset-inline: var(--wt-space-2);
+        inset-block: calc(var(--wt-keyboard-top) + var(--wt-dialog-margin))
+          calc(var(--wt-keyboard-inset) + var(--wt-dialog-margin));
+        inline-size: min(var(--wt-form-max-width), calc(100% - 2 * var(--wt-space-2)));
+        margin-block: auto;
+        border-radius: var(--wt-radius-lg);
+      }
+      wt-dialog.form .sheet {
+        max-inline-size: none;
+        padding-inline: 0;
+        background: transparent;
+        box-shadow: none;
+      }
+      wt-dialog.form .rows {
+        padding: var(--wt-space-2) var(--wt-space-5) var(--wt-space-4);
+      }
+      .form-heading {
+        display: flex;
+        align-items: flex-start;
+        justify-content: space-between;
+        gap: var(--wt-space-2);
+        padding: var(--wt-space-2) var(--wt-space-3) 0 var(--wt-space-5);
+      }
+      :host([data-form-wide]) .form-heading {
+        padding-block-start: var(--wt-space-3);
+      }
+      .form-heading wt-icon-button {
+        --wt-font-size-md: var(--wt-space-5);
+      }
+      :host([data-form-wide]) wt-dialog.form .handle {
+        display: none;
       }
       /* As a wide menu sheet's panel, so a step opened from one keeps its place and size. */
       :host([data-sheet-panel]) .sheet {
@@ -222,6 +266,8 @@ export class WtStepSheet extends LitElement {
   @property() heading = "";
   @property({ type: Boolean, reflect: true }) modal = false;
   @property({ type: Boolean, reflect: true }) centered = false;
+  @property({ type: Boolean, attribute: "form-layout" }) formLayout = false;
+  @property({ attribute: "close-label" }) closeLabel = "";
   @property({ type: Boolean, attribute: "focus-sheet" }) focusSheet = false;
   @property({ type: Boolean, reflect: true, attribute: "action-sheet" }) actionSheet = false;
   @property({ type: Boolean, reflect: true, attribute: "dock-to-bar" }) dockToBar = false;
@@ -377,6 +423,7 @@ export class WtStepSheet extends LitElement {
         panEnd: ({ travelX, travelY }) => {
           if (
             !this.hasAttribute("data-sheet-panel") &&
+            !this.hasAttribute("data-form-wide") &&
             travelY >= SWIPE_CLOSE_PX &&
             travelY > Math.abs(travelX)
           )
@@ -452,7 +499,9 @@ export class WtStepSheet extends LitElement {
 
   readonly #place = (): void => {
     if (this.modal) {
-      this.toggleAttribute("data-centered", this.centered && menuPanelWide(this));
+      const wide = (this.centered || this.formLayout) && menuPanelWide(this);
+      this.toggleAttribute("data-centered", this.centered && wide);
+      this.toggleAttribute("data-form-wide", this.formLayout && wide);
       return;
     }
     const actions = this.#actionMenu;
@@ -597,6 +646,11 @@ export class WtStepSheet extends LitElement {
     );
   }
 
+  private onClose(event: MouseEvent): void {
+    event.stopPropagation();
+    if (!this.busy) this.#dismiss("close");
+  }
+
   // While capturing, so a busy sheet's row never sees the click, from a tap or from a key.
   private readonly holdWhileBusy = {
     capture: true,
@@ -608,6 +662,11 @@ export class WtStepSheet extends LitElement {
   };
 
   override render() {
+    const form = this.modal && this.formLayout;
+    const heading = html`
+      ${this.modal ? html`<slot name="heading"></slot>` : nothing}
+      ${this.heading ? html`<h2 id="heading">${this.heading}</h2>` : nothing}
+    `;
     const contents = html`
       <div
         class="sheet"
@@ -628,8 +687,23 @@ export class WtStepSheet extends LitElement {
                 </button>`
               : nothing
           }
-          ${this.modal ? html`<slot name="heading"></slot>` : nothing}
-          ${this.heading ? html`<h2 id="heading">${this.heading}</h2>` : nothing}
+          ${
+            form
+              ? html`<div class="form-heading">
+                  ${heading}
+                  ${
+                    this.closeLabel
+                      ? html`<wt-icon-button
+                          icon="close"
+                          .label=${this.closeLabel}
+                          .disabled=${this.busy}
+                          @click=${this.onClose}
+                        ></wt-icon-button>`
+                      : nothing
+                  }
+                </div>`
+              : heading
+          }
         </div>
         ${
           this.message
@@ -644,12 +718,13 @@ export class WtStepSheet extends LitElement {
     if (this.actionSheet) return contents;
     return this.modal
       ? html`<wt-dialog
+          class=${form ? "form" : nothing}
           .open=${this.open}
           .ariaLabel=${this.ariaLabel ?? this.heading}
           .beforeClose=${this.modalDismiss}
           dismiss-on-backdrop
           @wt-close=${(event: Event) => event.stopPropagation()}
-          >${contents}</wt-dialog
+          >${contents}${form ? html`<slot name="footer" slot="footer"></slot>` : nothing}</wt-dialog
         >`
       : html`<div
           part="layer"

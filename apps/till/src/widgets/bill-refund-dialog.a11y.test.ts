@@ -1,6 +1,8 @@
-import { afterEach, beforeEach, describe, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { page } from "vitest/browser";
+import { formatMoney } from "@waitron/shared";
 import { cleanupWidgets, expectNoA11yViolations, mountWidget } from "./test-helpers.js";
-import { setLocale } from "../i18n/t.js";
+import { currentLocale, fill, setLocale, t } from "../i18n/t.js";
 import "./bill-refund-dialog.js";
 import type { TillBillRefundDialog } from "./bill-refund-dialog.js";
 import type { AdjustmentReason, BillPaymentView } from "../api/payments-api.js";
@@ -81,6 +83,33 @@ describe.each(["light", "dark"] as const)("till-bill-refund-dialog a11y (%s them
 
   it("has no violations opening on a suggested part of a card taken at a reader", async () => {
     const { host } = await mount({ payment: { ...card, entry: "reader" }, suggested: "20.00" });
+    await expectNoA11yViolations(host);
+  });
+
+  it("has no violations on the Spanish overpaid sheet", async () => {
+    const last4 = "0817";
+    const excess = "10.00";
+    const first = { ...card, entry: "reader" as const, cardLast4: last4 };
+    const bill = fill(t("bill_refund.table_bill"), {
+      bill: fill(t("floor.unsent_bill"), { n: "1" }),
+    });
+    const { host } = await mount({
+      payment: first,
+      suggested: excess,
+      overpaid: { bill, excess, payments: [first, { ...card, id: "pay-2" }] },
+    });
+    if (theme === "light") {
+      const heading = fill(t("bill_refund.overpaid_title"), {
+        amount: formatMoney(excess, currentLocale()),
+        bill,
+      });
+      const payment = fill(t("bill_refund.card_digits"), { last4 });
+      await expect.element(page.getByRole("dialog", { name: heading })).toBeVisible();
+      await expect
+        .element(page.getByRole("button", { name: t("bill_refund.close") }))
+        .toBeVisible();
+      await expect.element(page.getByRole("button", { name: payment })).toBeVisible();
+    }
     await expectNoA11yViolations(host);
   });
 

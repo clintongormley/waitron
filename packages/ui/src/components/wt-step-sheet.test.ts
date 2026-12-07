@@ -215,6 +215,60 @@ describe("modal sheets", () => {
     }
   });
 
+  it("offers a labelled close cross for a form and holds it while busy", async () => {
+    const el = await openSheet('modal form-layout close-label="Close refund"');
+    const reasons: string[] = [];
+    el.addEventListener("wt-step-sheet-dismiss", (event) => {
+      reasons.push((event as CustomEvent<{ reason: string }>).detail.reason);
+    });
+    const close = page.getByRole("button", { name: "Close refund" });
+    expect(close.query()).not.toBeNull();
+    await expect.element(close).toBeVisible();
+    expect(
+      close.element().querySelector("wt-icon")!.getBoundingClientRect().width,
+    ).toBeGreaterThanOrEqual(24);
+    await close.click();
+    expect(reasons).toEqual(["close"]);
+    expect(el.open).toBe(true);
+
+    el.busy = true;
+    await el.updateComplete;
+    await expect.element(close).toBeDisabled();
+    (close.element() as HTMLButtonElement).click();
+    expect(reasons).toEqual(["close"]);
+  });
+
+  it("keeps an open form docked on a phone and centred on either side of a resize", async () => {
+    const viewport = { width: window.innerWidth, height: window.innerHeight };
+    try {
+      await page.viewport(390, 844);
+      const el = await openSheet(
+        "modal form-layout",
+        '<button>First field</button><button slot="footer">Save refund</button>',
+      );
+      const dialog = page.getByRole("dialog", { name: "Why?" });
+      const save = el.querySelector<HTMLButtonElement>('[slot="footer"]')!;
+      const footer = dialog.element().querySelector<HTMLSlotElement>('slot[name="footer"]');
+      expect(footer?.assignedElements({ flatten: true })).toContain(save);
+      expect(save.getBoundingClientRect().height).toBeGreaterThan(0);
+      const box = () => dialog.element().getBoundingClientRect();
+      const checkDock = async () => {
+        await expect.poll(() => box().width).toBe(390);
+        await expect.poll(() => box().bottom).toBe(844);
+      };
+      await checkDock();
+      await page.viewport(1024, 844);
+      await expect.poll(() => Math.round(box().top + box().height / 2)).toBe(422);
+      expect(Math.round(box().left + box().width / 2)).toBe(512);
+      expect(save.getBoundingClientRect().bottom).toBeLessThan(box().bottom);
+      expect(el.open).toBe(true);
+      await page.viewport(390, 844);
+      await checkDock();
+    } finally {
+      await page.viewport(viewport.width, viewport.height);
+    }
+  });
+
   it("blocks the bill and asks before Escape closes, then returns focus to the opener", async () => {
     const opener = (await mount("<button>Pay</button>")) as HTMLButtonElement;
     opener.focus();

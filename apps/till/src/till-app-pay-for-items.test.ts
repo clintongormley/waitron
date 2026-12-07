@@ -2905,6 +2905,9 @@ describe("till-app: Pay for items by card reader, after no answer, and at the Co
       const orderPath = location.pathname;
       await userEvent.click(counter(el).shadowRoot!.querySelector("[data-give-back]")!);
       await expect.poll(() => billRefundWindow(el)).not.toBeNull();
+      expect(text(billRefundWindow(el)!.shadowRoot!.querySelector('[slot="heading"]'))).toBe(
+        `Refund ${money("5.00")} overpaid on Ana's order`,
+      );
       const refundPath = `${orderPath}/payment/refund`;
       expect(location.pathname).toBe(refundPath);
 

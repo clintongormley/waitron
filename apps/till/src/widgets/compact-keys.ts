@@ -22,17 +22,18 @@ export function compactKeys(host: ReactiveControllerHost): MediaQueryController 
  * A dialog's keypad, fitted to the screen: compact keys on a phone or a short screen
  * ({@link compactKeysOrPhone}), and otherwise as soon as the dialog's body has to scroll to show
  * everything in it, measured from what it holds rather than from a screen size it happens to fit.
- * Typing shows an error before an amount is whole (a half-typed "12."), so the room that error
- * takes, as the field draws it, is kept under the amount, and an error showing takes it: the keys
- * are fitted with it counted, and an error no taller showing or clearing moves nothing. When the
+ * A dialog can reserve the typing error’s height under the amount so a half-typed value does not
+ * move the keys. When the
  * body still scrolls with compact keys, it is scrolled so the keypad's last row ends above the
  * buttons, with as much of the body's padding under it as is left over its heading but never less
  * than a quarter of it, whenever its contents change size. Compact keys do not go back while the
- * window keeps its size; a resized window measures again from full-size keys.
+ * window keeps its size; a resized window measures again from full-size keys. A form sheet
+ * keeps the first rows in view on opening and scrolls to the keys when the amount or keypad takes
+ * focus.
  */
 export class DialogKeysFit implements ReactiveController {
   readonly #host: LitElement;
-  readonly #typingError: () => string;
+  readonly #typingError: () => string | null;
   readonly #screen: MediaQueryController;
   #compact = false;
   #dialog: LitElement | null = null;
@@ -44,19 +45,23 @@ export class DialogKeysFit implements ReactiveController {
   readonly #rooms = new Map<string, number>();
   #roomsField: WtPriceInput | null = null;
   #roomsWidth = 0;
-  readonly #observer = new ResizeObserver(() => {
+  readonly #scheduleFit = () => {
     // In the next frame: a step redrawn inside this observation is a ResizeObserver loop.
     cancelAnimationFrame(this.#frame);
     this.#frame = requestAnimationFrame(() => this.#fit());
-  });
+  };
+  readonly #observer = new ResizeObserver(this.#scheduleFit);
+  readonly #onFocus = () => {
+    if (this.#dialog?.localName === "wt-step-sheet") this.#scheduleFit();
+  };
   readonly #windowResized = () => {
     if (!this.#compact) return;
     this.#compact = false;
     this.#host.requestUpdate();
   };
 
-  /** `typingError` is the error the amount shows while half typed. */
-  constructor(host: LitElement, typingError: () => string) {
+  /** `typingError` returns the error to make room for, or null to let errors take their own space. */
+  constructor(host: LitElement, typingError: () => string | null) {
     this.#host = host;
     this.#typingError = typingError;
     this.#screen = compactKeysOrPhone(host);
@@ -69,15 +74,17 @@ export class DialogKeysFit implements ReactiveController {
 
   hostConnected(): void {
     window.addEventListener("resize", this.#windowResized);
+    this.#host.renderRoot.addEventListener("focusin", this.#onFocus);
   }
 
   hostDisconnected(): void {
     window.removeEventListener("resize", this.#windowResized);
+    this.#host.renderRoot.removeEventListener("focusin", this.#onFocus);
     this.#watch(null);
   }
 
   hostUpdated(): void {
-    this.#watch(this.#host.renderRoot.querySelector<LitElement>("wt-dialog"));
+    this.#watch(this.#host.renderRoot.querySelector<LitElement>("wt-dialog, wt-step-sheet"));
     if (this.#scroller !== null) this.#watchContents();
     void this.#amount()?.updateComplete.then(() => this.#keepErrorRoom());
   }
@@ -92,7 +99,7 @@ export class DialogKeysFit implements ReactiveController {
     if (dialog === null) return;
     void dialog.updateComplete.then(() => {
       if (dialog !== this.#dialog) return;
-      this.#scroller = dialog.shadowRoot!.querySelector<HTMLElement>(".body")!;
+      this.#scroller = dialog.shadowRoot!.querySelector<HTMLElement>("[part=body], [part=rows]")!;
       this.#observer.observe(this.#scroller);
       this.#watchContents();
     });
@@ -124,6 +131,12 @@ export class DialogKeysFit implements ReactiveController {
     }
     const pad = this.#host.renderRoot.querySelector("till-numeric-pad");
     if (pad === null) return;
+    if (
+      this.#dialog?.localName === "wt-step-sheet" &&
+      !pad.matches(":focus-within") &&
+      !this.#amount()?.matches(":focus-within")
+    )
+      return;
     const style = getComputedStyle(scroller);
     const padding = [style.paddingBlockStart, style.paddingBlockEnd].map(parseFloat);
     const overflow = scroller.scrollHeight - scroller.clientHeight;
@@ -143,6 +156,10 @@ export class DialogKeysFit implements ReactiveController {
     const amount = this.#amount();
     if (amount === null) return;
     const typing = this.#typingError();
+    if (typing === null) {
+      amount.style.removeProperty("margin-block-end");
+      return;
+    }
     if (amount.error === typing) {
       amount.style.marginBlockEnd = "0px";
       return;

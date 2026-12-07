@@ -849,6 +849,61 @@ describe("the balance", () => {
     expect(entryOf(declined)).toBe("reader");
   });
 
+  it("returns a received reader payment's card digits before and after a partial refund", async () => {
+    const billId = await bill120();
+    const readerPayment = (amount: string, simulationOutcome: "captured" | "declined") =>
+      request("POST", `/api/working-orders/${billId}/payments`, {
+        submissionId: randomUUID(),
+        kind: "contribution",
+        amount,
+        method: "card",
+        entry: "reader",
+        applied: amount,
+        tip: "0.00",
+        simulationOutcome,
+      });
+    const received = paymentIdOf(await readerPayment("40.00", "captured"));
+    const noDigits = paymentIdOf(await readerPayment("10.00", "captured"));
+    const declined = paymentIdOf(await readerPayment("5.00", "declined"));
+    const cash = paymentIdOf(await contribute(billId, "10.00"));
+    const keyed = paymentIdOf(
+      await pay(billId, {
+        kind: "contribution",
+        amount: "20.00",
+        method: "card",
+        entry: "manual",
+        applied: "20.00",
+        tip: "0.00",
+      }),
+    );
+    const providerRowsWithDigits = await inTx((tx) =>
+      tx
+        .update(payments)
+        .set({ cardLast4: "0817" })
+        .where(inArray(payments.billPaymentId, [received, declined, keyed]))
+        .returning({ id: payments.billPaymentId }),
+    );
+    expect(providerRowsWithDigits.map(({ id }) => id).sort()).toEqual(
+      [received, declined, keyed].sort(),
+    );
+
+    const before = await balance(billId);
+    expect(before.status).toBe(200);
+    const rows = before.json.payments as { id: string; cardLast4?: string }[];
+    expect(rows.find(({ id }) => id === received)?.cardLast4).toBe("0817");
+    for (const id of [noDigits, declined, cash, keyed]) {
+      const row = rows.find((payment) => payment.id === id);
+      expect(row).toBeDefined();
+      expect(row).not.toHaveProperty("cardLast4");
+    }
+
+    const refunded = await refund(billId, received, { appliedAmount: "10.00", tipAmount: "0.00" });
+    expect(refunded.json).toMatchObject({ refund: { paymentId: received, state: "completed" } });
+    expect((await balance(billId)).json.payments).toContainEqual(
+      expect.objectContaining({ id: received, cardLast4: "0817" }),
+    );
+  });
+
   it("answers an unknown bill as not found", async () => {
     const { status, json } = await balance(randomUUID());
     expect(status).toBe(404);

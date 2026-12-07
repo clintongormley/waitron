@@ -131,15 +131,19 @@ function capture<T>(el: TillBillRefundDialog, type: string): T[] {
 it("resets the overpaid refund when changing payments, and only returns the amount entered", async () => {
   const first = paymentOf({
     id: "first",
+    method: "card",
+    entry: "reader",
+    cardLast4: "0817",
     applied: "40.00",
     tip: "3.00",
     receivedAt: new Date(2026, 8, 30, 20, 5).toISOString(),
   });
-  const same = paymentOf({ id: "same", applied: "20.00" });
+  const same = paymentOf({ id: "same", method: "card", entry: "manual", applied: "20.00" });
   const smaller = paymentOf({ id: "smaller", applied: "8.00" });
   const el = await mount({
     payment: first,
     suggested: "10.00",
+    takesCash: true,
     overpaid: {
       excess: "10.00",
       bill: "Bill 1",
@@ -155,15 +159,33 @@ it("resets the overpaid refund when changing payments, and only returns the amou
     pickPayment((event as CustomEvent<BillPaymentView>).detail),
   );
 
-  expect(
+  const row = (id: string) =>
     root(el).querySelector<HTMLElementTagNameMap["wt-answer-row"]>(
-      "wt-answer-row[data-refund-payment-choice=first]",
-    )?.description,
-  ).toBe(`Paid ${money("43.00")} · 20:05`);
+      `[data-refund-payment-choice="${id}"]`,
+    )!;
+  expect(row("first").label).toBe("Card ending 0817");
+  expect(row("first").description).toBe(`Paid ${money("43.00")} · 20:05`);
+  expect(row("first").current).toBe(true);
+  expect(row("same").label).toBe("Card");
+  expect(row("smaller").label).toBe("Cash");
+  expect(
+    root(el).querySelector('input[name="refundPayout"][value="cash"]')!.getBoundingClientRect()
+      .width,
+  ).toBeGreaterThanOrEqual(20);
+  expect(
+    text(root(el).querySelector('input[name="refundPayout"][value="cash"]')!.closest("label")),
+  ).toContain("Needs a PIN with Refund payments permission.");
+  expect(button(el, "[data-refund-close]").slot).toBe("secondary");
+  expect(
+    field(el, "amount")!.compareDocumentPosition(root(el).querySelector("[data-refund-reason]")!) &
+      Node.DOCUMENT_POSITION_FOLLOWING,
+  ).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
   expect(text(root(el).querySelector("[data-refund-reason]"))).toBe("Reason: Overpaid");
   expect(root(el).querySelector("[data-refund-how-much]")).toBeNull();
   await type(el, "amount", "11.00");
   await click(el, '[data-refund-payment-choice="same"]');
+  expect(row("same").current).toBe(true);
+  expect(row("first").current).toBe(false);
   expect(field(el, "amount")?.value).toBe("10.00");
   await click(el, '[data-refund-payment-choice="smaller"]');
   expect(field(el, "amount")?.value).toBe("8.00");
@@ -194,7 +216,7 @@ it("asks for an ordinary reason and approval above the excess", async () => {
   const requests = capture<RefundAsk>(el, "bill-refund-continue");
 
   await type(el, "amount", "10.01");
-  expect(root(el).querySelector("wt-dialog")?.heading).toBe(t("bill_refund.title"));
+  expect(root(el).querySelector('[slot="heading"]')?.textContent).toBe(t("bill_refund.title"));
   expect(field(el, "reason")).not.toBeNull();
   expect(root(el).querySelector("[data-refund-reason]")).toBeNull();
   expect(text(root(el).querySelector("[data-refund-next]"))).toBe(t("bill_refund.approval_next"));
@@ -852,6 +874,102 @@ describe("till-bill-refund-dialog: the part refund window's layout", () => {
       await el.updateComplete;
     }
   }
+
+  it.each([
+    { width: 390, height: 844 },
+    { width: 1280, height: 800 },
+  ])("opens with the chosen payment visible at $width × $height", async ({ width, height }) => {
+    await pageAt(width, height);
+    const payment = paymentOf({
+      method: "card",
+      entry: "reader",
+      tendered: null,
+      change: null,
+      cardLast4: "0817",
+    });
+    const el = await mount({
+      payment,
+      takesCash: true,
+      suggested: "10.00",
+      overpaid: { excess: "10.00", bill: "Bill 1", payments: [payment, paymentOf({ id: "cash" })] },
+    });
+    await settled(el);
+    const scroller = root(el)
+      .querySelector("wt-step-sheet")!
+      .shadowRoot!.querySelector("[part=rows]")!;
+    const chosen = root(el).querySelector("wt-answer-row[current]")!.getBoundingClientRect();
+    const visible = scroller.getBoundingClientRect();
+    expect(chosen.top).toBeGreaterThanOrEqual(visible.top);
+    expect(chosen.bottom).toBeLessThanOrEqual(visible.bottom);
+  });
+
+  it("leaves space for the amount error only when it is visible in the overpaid sheet", async () => {
+    setLocale("es");
+    await pageAt(390, 844);
+    const payment = paymentOf({ method: "card", entry: "reader", tendered: null, change: null });
+    const el = await mount({
+      payment,
+      takesCash: true,
+      suggested: "10.00",
+      overpaid: { excess: "10.00", bill: "Bill 1", payments: [payment] },
+    });
+    await settled(el);
+    const amount = field(el, "amount")!;
+    const legend = root(el).querySelector("fieldset legend")!;
+    const gap = () =>
+      legend.getBoundingClientRect().top -
+      amount.shadowRoot!.querySelector('[part="field"]')!.getBoundingClientRect().bottom;
+    const restingGap = gap();
+    expect(restingGap).toBeLessThanOrEqual(24);
+
+    await type(el, "amount", "50.01");
+    await settled(el);
+    const error = amount.shadowRoot!.querySelector('[part="error"]')!;
+    expect(error.textContent).toBe(amount.error);
+    expect(error.getBoundingClientRect().height).toBeGreaterThan(0);
+    expect(gap()).toBeGreaterThan(restingGap);
+
+    await type(el, "amount", "10.00");
+    await settled(el);
+    expect(amount.shadowRoot!.querySelector('[part="error"]')).toBeNull();
+    expect(gap()).toBeCloseTo(restingGap);
+  });
+
+  it.each(["amount", "keypad"] as const)(
+    "fits the overpaid keypad when the %s takes focus after a wide resize",
+    async (focus) => {
+      await pageAt(1024, 1100);
+      const payment = paymentOf();
+      const payments = [
+        payment,
+        ...Array.from({ length: 7 }, (_, index) => paymentOf({ id: `other-${index}` })),
+      ];
+      const el = await mount({
+        payment,
+        suggested: "10.00",
+        overpaid: { excess: "10.00", bill: "Bill 1", payments },
+      });
+      await settled(el);
+      await pageAt(1024, 800);
+      await settled(el);
+      const pad = root(el).querySelector("till-numeric-pad")!;
+      const amount = field(el, "amount")!;
+      await amount.updateComplete;
+      const target = focus === "amount" ? amount.shadowRoot!.querySelector("input")! : pad;
+      target.focus({ preventScroll: true });
+      await settled(el);
+      const scroller = root(el)
+        .querySelector("wt-step-sheet")
+        ?.shadowRoot?.querySelector("[part=rows]");
+      expect(scroller).toBeDefined();
+      expect(scroller!.scrollHeight).toBeGreaterThan(scroller!.clientHeight);
+      expect(pad.hasAttribute("compact")).toBe(true);
+      expect(pad.getBoundingClientRect().bottom).toBeLessThanOrEqual(
+        scroller!.getBoundingClientRect().bottom + 1,
+      );
+      expect(actions(el).getBoundingClientRect().bottom).toBeLessThanOrEqual(innerHeight);
+    },
+  );
 
   async function inView(el: TillBillRefundDialog): Promise<void> {
     await settled(el);

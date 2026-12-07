@@ -245,6 +245,16 @@ const panel = (theme: "light" | "dark") => `
         <wt-menu-row action label="Entry error" chevron divider></wt-menu-row>
         <wt-menu-row action label="Item not available" chevron></wt-menu-row>
       </wt-step-sheet>
+      <wt-button variant="secondary" class="open-form-sheet">Form sheet</wt-button>
+      <wt-step-sheet modal form-layout heading="Refund a payment" close-label="Close refund">
+        <wt-answer-row payment-icon="card" label="Card ending 0817" description="Paid €25" current>
+        </wt-answer-row>
+        <wt-answer-row payment-icon="cash" label="Cash" description="Paid €15"></wt-answer-row>
+        <wt-form-actions slot="footer">
+          <wt-button slot="cancel" variant="secondary" class="close-form-sheet">Cancel</wt-button>
+          <wt-button variant="primary" class="close-form-sheet">Refund €10</wt-button>
+        </wt-form-actions>
+      </wt-step-sheet>
     </div>
     <div style="margin-top: 16px; max-width: 390px">
       <wt-dish-facts caption="Sent 13:16 by Clinton · Kitchen" heading="2 Croquettes" price="€15.60">
@@ -600,6 +610,11 @@ for (const el of app.querySelectorAll<HTMLElement>(".panel")) {
   el.querySelector(".open-step-sheet")!.addEventListener("click", () => (stepSheet.open = true));
   stepSheet.addEventListener("wt-step-sheet-dismiss", () => (stepSheet.open = false));
   stepSheet.addEventListener("wt-step-sheet-back", () => (stepSheet.open = false));
+  const formSheet = el.querySelector("wt-step-sheet[form-layout]")!;
+  el.querySelector(".open-form-sheet")!.addEventListener("click", () => (formSheet.open = true));
+  formSheet.addEventListener("wt-step-sheet-dismiss", () => (formSheet.open = false));
+  for (const action of formSheet.querySelectorAll(".close-form-sheet"))
+    action.addEventListener("click", () => (formSheet.open = false));
   plan.tables = [
     {
       key: "t1",

@@ -8311,7 +8311,10 @@ export class TillApp extends LitElement {
     return renderBillRefunding({
       open,
       balance: refundBalance(open, this.billPaying),
-      bill: this.#shownBill(open.billId, open.surface).label ?? t("bill_refund.counter_order"),
+      billLabel:
+        open.surface === "counter"
+          ? this.#counterBillEdit?.name || this.#store.label
+          : this.#shownBill(open.billId, open.surface).label,
       panelInset: this.#payOrderPanePlacement(open).start,
       takesCash: this.#takesCash(),
       approvers: this.refundApprovers,
@@ -13883,7 +13886,6 @@ export class TillApp extends LitElement {
   async #onRefundApproverConfirm(event: Event): Promise<void> {
     event.stopPropagation();
     const override = (event as CustomEvent<{ personId: string; pin: string }>).detail;
-    // The PIN prompt is drawn only over an open refund dialog.
     const open = this.billRefunding;
     if (open === null || open.busy || open.live?.current() === false) return;
     this.refundApproverError = null;
@@ -13955,7 +13957,7 @@ export class TillApp extends LitElement {
 
   async #onRefunded(open: BillRefunding, result: BillRefundResult): Promise<void> {
     if (this.#billRefundingNow(open.id) === null) return;
-    this.shadowRoot!.querySelector("till-bill-refund-dialog")!.closeSaved();
+    await this.shadowRoot!.querySelector("till-bill-refund-dialog")!.closeSaved();
     this.#closeBillRefunding();
     this.#navigation.retirePayChild("refund");
     if (this.activeTabId === open.billId) this.billBalance = result.balance;

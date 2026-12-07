@@ -3425,7 +3425,7 @@ export class TillTableOrderScreen extends LitElement {
         !this.#billHasUnsent() &&
         !this.billPaymentHeld &&
         !this.paymentConfirmation
-          ? billLabel(this.#shownBill)
+          ? fill(t("bill_refund.table_bill"), { bill: billLabel(this.#shownBill) })
           : undefined,
       refundOutcome: this.refundOutcome,
       // The server's keep-as-tip route needs `payment.take` (bill-payments-api.ts).
