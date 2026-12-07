@@ -13,7 +13,7 @@ import { invoiceSeries } from "./series.js";
 const suite = useVenueDb({ migrations: [CORE_MIGRATIONS] });
 
 const AT = "2026-07-20T19:20:30+00:00";
-const PAIR_REFUSAL = "a reissue names a receipt, its credit and a full invoice";
+const PAIR_REFUSAL = "a reissue names an original, its credit and a full invoice";
 const CUSTOMER = {
   counterpartyTaxId: "B99999999",
   counterpartyLegalName: "Acme Corp SL",

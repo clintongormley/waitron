@@ -205,7 +205,7 @@ CREATE TRIGGER sale_reissues_check_pair
 BEFORE INSERT ON sale_reissues
 FOR EACH ROW
 BEGIN
-  SELECT raise(abort, 'a reissue names a receipt, its credit and a full invoice')
+  SELECT raise(abort, 'a reissue names an original, its credit and a full invoice')
   WHERE new.invoice_sale_id = new.original_sale_id
     OR exists (SELECT 1 FROM sale_reissues WHERE original_sale_id = new.invoice_sale_id)
     OR NOT exists (
