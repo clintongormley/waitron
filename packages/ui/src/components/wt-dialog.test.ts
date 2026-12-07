@@ -836,6 +836,27 @@ test("keeps a link its footer actions' message carries, beside another row's wor
   expect(message.querySelector("a")?.getAttribute("href")).toBe("https://box.example");
 });
 
+test("draws a link in its footer message in the text colour, on one line", async () => {
+  const el = (await mount(`<wt-dialog heading="Add passkey">
+    <wt-form-actions slot="footer"><button>Save</button></wt-form-actions>
+  </wt-dialog>`)) as Openable;
+  el.open = true;
+  await el.updateComplete;
+  const actions = el.querySelector("wt-form-actions")!;
+  actions.error = html`Open
+    <a href="https://box-abcd.waitron.local">https://box-abcd.waitron.local</a>.`;
+  await actions.updateComplete;
+  await el.updateComplete;
+  host.style.setProperty("--wt-color-text", "rgb(24, 25, 26)");
+  onTestFinished(() => {
+    host.style.removeProperty("--wt-color-text");
+  });
+
+  const link = el.shadowRoot!.querySelector<HTMLElement>(".footer [data-error] a")!;
+  expect(getComputedStyle(link).color).toBe("rgb(24, 25, 26)");
+  expect(getComputedStyle(link).whiteSpace).toBe("nowrap");
+});
+
 test("wraps a long footer message within the width its body sets, never widening the window", async () => {
   const el = (await mount(`<wt-dialog heading="Pay">
     <div style="width: 300px">Choose how this is paid</div>

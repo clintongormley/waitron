@@ -20,6 +20,7 @@ import type { LeaveReason } from "@waitron/ui-core/unsaved-changes";
 import {
   type FormErrorEvent,
   formMessage,
+  formMessageLinkStyles,
   formMessageStyles,
   WtFormActions,
 } from "./wt-form-actions.js";
@@ -29,6 +30,7 @@ export class WtDialog extends LitElement {
   static override styles = [
     baseStyles,
     formMessageStyles,
+    formMessageLinkStyles,
     css`
       :host {
         --wt-table-max: none;

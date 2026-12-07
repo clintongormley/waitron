@@ -116,6 +116,21 @@ test("shows a message given as a template with its link, and sends it with wt-fo
   expect(sent).toEqual([error]);
 });
 
+test("draws a link in its message in the text colour, on one line", async () => {
+  const el = (await mount("<wt-form-actions></wt-form-actions>")) as WtFormActions;
+  el.error = html`Open
+    <a href="https://box-abcd.waitron.local">https://box-abcd.waitron.local</a>.`;
+  await el.updateComplete;
+  host.style.setProperty("--wt-color-text", "rgb(24, 25, 26)");
+  onTestFinished(() => {
+    host.style.removeProperty("--wt-color-text");
+  });
+
+  const link = el.shadowRoot!.querySelector<HTMLElement>("[data-error] a")!;
+  expect(getComputedStyle(link).color).toBe("rgb(24, 25, 26)");
+  expect(getComputedStyle(link).whiteSpace).toBe("nowrap");
+});
+
 test("announces the form's message on its own line above the actions, from the left edge", async () => {
   const el = (await mount(
     '<wt-form-actions><wt-button slot="cancel">Cancel</wt-button><wt-button variant="primary">Save</wt-button></wt-form-actions>',

@@ -15,6 +15,17 @@ export const formMessageStyles = css`
   }
 `;
 
+/**
+ * A link in that message, for a shadow root with no link colour of its own: kept apart from
+ * `formMessageStyles` so a screen that colours its own links keeps its colour.
+ */
+export const formMessageLinkStyles = css`
+  .form-message a {
+    color: var(--wt-color-text);
+    white-space: nowrap;
+  }
+`;
+
 /** A form's one message about a failed submission, on its own line; nothing when it is empty.
  * Its shadow root must include `formMessageStyles`. */
 export function formMessage(message: string | TemplateResult) {
@@ -42,6 +53,7 @@ export class WtFormActions extends LitElement {
   static override styles = [
     baseStyles,
     formMessageStyles,
+    formMessageLinkStyles,
     css`
       :host {
         display: block;
