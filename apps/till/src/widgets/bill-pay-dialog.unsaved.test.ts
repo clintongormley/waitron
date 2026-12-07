@@ -624,3 +624,19 @@ it.each([
 
   expect(unload()).toBe(true);
 });
+
+it("on the full Pay, a card tip left hidden when cash is chosen again is not unsaved", async () => {
+  const { form } = await mount();
+  form.tipsEnabled = true;
+  await form.updateComplete;
+  click(form, "input[name=method][value=card]");
+  await form.updateComplete;
+  await fill(form, "cardTip", "2.00");
+  expect(unload()).toBe(true);
+
+  click(form, "input[name=method][value=cash]");
+  await form.updateComplete;
+
+  expect(form.shadowRoot!.querySelector("[name=cardTip]")).toBeNull();
+  expect(unload()).toBe(false);
+});
