@@ -27,7 +27,7 @@ different customer", and section 5 points 2 and 3. Plan 1 (D1–D3) is
 `docs/superpowers/plans/2026-11-28-full-invoice-for-a-receipt.md`, both on `main` at `dc97abe4b7`
 and read there.
 
-Status: written 2026-11-28 for lane L; revised the same day after one fresh-context review and the watcher's read; awaiting the watcher's clearing. 2026-12-07: PR 8 expanded by lane L, awaiting a fresh-context read and the watcher's clearing. FISCAL: the owner lands every pull request. Lane L builds it. Line numbers are `main` at
+Status: written 2026-11-28 for lane L; revised the same day after one fresh-context review and the watcher's read; awaiting the watcher's clearing. 2026-12-07: PR 8 expanded by lane L, read once in fresh context and cleared by the watcher (PR 8's status below). FISCAL: the owner lands every pull request. Lane L builds it. Line numbers are `main` at
 `dc97abe4b7`, read, not run, unless a run is named (#4560 landed as `9eae032090` before it). Lines on
 unlanded branches name the branch and its head.
 
@@ -839,8 +839,11 @@ block); both guides' Give money back section. Tests `apps/server/src/give-back-c
 
 ## PR 8 — a different customer for an unpaid invoice, or one that took an advance off
 
-Status: expansion written 2026-12-07 by lane L; awaiting a fresh-context read and the watcher's
-clearing. Waits for PR 7 on `main`. Plan 3's PR 8 (#4989) and PR 9 (#5027) are on `main` and on
+Status: expansion written 2026-12-07 by lane L, read once in fresh context, and cleared by the
+watcher on 2026-12-07 08:27 with four changes, applied below and recorded in lane L's
+`questions.md`. Task 0b's case B6 is verifactu#171: it waits for the owner's landing, then the live
+run `-f mode=full-invoice-changes -f cases=b6`. Tasks 20a and 20b are built once #5426 (PR 5b),
+PR 6 and PR 7 are on `main`. Plan 3's PR 8 (#4989) and PR 9 (#5027) are on `main` and on
 the branch below. Every `file:line` below is branch `feat/a1643-pr7-give-back-customer` at `03a627fdd8`,
 which holds PRs 5b, 6 and 7, unless it says otherwise. Each was read, not run, unless a run is
 named. Risk triggers: fiscal, money, a cross-package contract (core's refusal reasons, which the
@@ -855,9 +858,9 @@ taken off the final bill by a *deduction line* that names the advance's own docu
 **Should this exist?** The need: D8 is about receipts ("Receipts that are an advance, that took an
 advance off, or that are still unpaid are refused by the first pull requests and built by later
 pull requests of the same plan"; the owner: "ok, but make sure it is part of the plan"). This plan
-applies the same rule to a full invoice's change of customer. That is lane L's reading of D8, not
-the owner's own words about full invoices; it is flagged for the owner, who may cut PR 8 to Task 19
-alone. **Once it lands**, staff can move to another customer a
+applies the same rule to a full invoice's change of customer. The owner's D5 covers any full
+invoice's customer: change it, and file "a different customer altogether" as a corrective to zero
+plus a new invoice (the watcher's clearing, 2026-12-07 08:27). **Once it lands**, staff can move to another customer a
 full invoice that took off a payment on account made as a receipt. A pay-later invoice can
 already be moved (PR 5b, below); after PR 8 the accountant's sheet also names the new invoice the
 transfer is asked under. **Simplest alternative:** refuse every case here. For a pay-later invoice
@@ -886,13 +889,13 @@ name was never built: the till's words for core's reasons are in
 | # | Decision | Default (lane L) | Who |
 | --- | --- | --- | --- |
 | P14 | A pay-later full invoice moved to another customer | Admitted, as PR 5b already does. The old invoice keeps its `deferred` tender, its settlement and its `deferred_closures` row. The new invoice prints the transfer instruction under its own number; a reprint of the old one prints «Pago aplazado.» with no instruction and no IBAN (P21). The accountant's sheet reads the old invoice's row as it reads a receipt made a full invoice: its own figures, the move's credit left out, and the new invoice named in the column now headed "Made full invoice", renamed EN "Invoiced again as" / ES «Emitida de nuevo como» since it names both. **If the adviser disagrees:** refuse it as `unpaid` when the invoice holds a `deferred` tender, as plan 3's swap did before its PR 9. | adviser; owner for the words |
-| P15 | A full invoice issued and not yet paid (a printed bill, a bill from the day's close, guests who left without paying) | Stays refused `customer_change.reopen_first`, as P11 and the 2026-12-05 note have it. **Gap:** where Reopen bill also refuses, nothing can change the customer until the bill is paid or closed as pay-later. Reopen bill refuses a bill left unpaid (`bill.left_unpaid`) and a Counter bill (`bill.not_at_table`) (`apps/server/src/bill-reopen-state.ts:18-23`). Building it (Task 21 below, not dispatched unless the owner says so) would follow plan 3's Task 9.2. The debt stays on the old invoice, and a later payment settles it: `correctivesOf` counts the new invoice's correctives and leaves out the link's credit. Plan 3's guards on Nothing was served, Reopen bill and the owed original already follow any `sale_reissues` row (`cancel-credit.ts:118`, `:132-134`; `owed-receipts.ts:95-96`). The rest is a Change customer tile in Find a bill's collection window and on Pay. That adds about 180 production and 550 test lines, plus pictures. | owner |
+| P15 | A full invoice issued and not yet paid (a printed bill, a bill from the day's close, guests who left without paying) | Stays refused `customer_change.reopen_first`, as P11 and the 2026-12-05 note have it. **Gap:** where Reopen bill also refuses, nothing can change the customer until the bill is paid or closed as pay-later. Reopen bill refuses a bill left unpaid (`bill.left_unpaid`) and a Counter bill (`bill.not_at_table`) (`apps/server/src/bill-reopen-state.ts:18-23`). **The owner: "Build it"** (picker, 2026-12-07 09:10): Task 21 below builds it, following plan 3's Task 9.2. The debt stays on the old invoice, and a later payment settles it: `correctivesOf` counts the new invoice's correctives and leaves out the link's credit. Plan 3's guards on Nothing was served, Reopen bill and the owed original already follow any `sale_reissues` row (`cancel-credit.ts:118`, `:132-134`; `owed-receipts.ts:95-96`). The rest is a Change customer tile in Find a bill's collection window and on Pay. That adds about 180 production and 550 test lines, plus pictures. | owner, decided |
 | P16 | A full invoice that took off a payment on account made as a receipt | Admitted. The move reads the invoice as plan 3's swap reads a receipt (its P8-1): the credit negates every line, the deduction line included, and the new invoice repeats that line as filed, naming the advance. The advance's money stays on the advance and the meal's money on the old invoice. Wherever staff see which document took the advance off, they see the new invoice. **If the adviser disagrees:** refused again, as today. | adviser |
 | P17 | One that took off an advance whose own document names a customer (a full invoice, or a receipt since made one) | Stays refused `advance_taken_off`. The new invoice to customer B would take off an advance invoiced to customer A. Whether B's invoice may take off VAT invoiced to A is a best guess for the adviser, not a known rule. **If the adviser says yes:** one condition goes, and it follows P16. | adviser |
 | P18 | An advance's own full invoice, taken off or not | Stays refused, all as `is_advance`. The table's final invoice takes the advance off, and that invoice is usually the meal's customer's. Once taken off, the final invoice's stored and printed deduction line names the old document (its AEAT record carries only per-rate totals, "AEAT's shapes" below), so moving the advance would leave that paper naming a cancelled invoice. Before it is taken off, moving it would set up P17's case. | adviser |
 | P19 | An invoice whose advance sits at a VAT rate none of its dishes has | Its record holds a group of the opposite sign to its total, as plan 3's P8-1 found for a receipt. The new invoice would file that group again, and the credit would file it with the sign swapped. AEAT's test service has not been shown this shape in an R4 "I" (PR 0's cases). Task 0b runs case B6 before Task 20a is dispatched, so Task 20a builds one answer only: admitted if B6 is `Correcto`; refused for good if not, with a reason of its own (`advance_rate_apart`, "This invoice took off a payment on account at a VAT rate none of its dishes has, so it cannot go to another customer." / «Esta factura descontó un pago a cuenta a un tipo de IVA que no tiene ninguno de sus platos, así que no puede pasar a otro cliente.») and nothing written. | watcher (runs B6) |
 | P20 | Words of the refusals PR 8 keeps | Each says only what failed: the owner's rule wins over P11's next steps ("Reopen the bill and choose the customer there", "You can still correct this customer's details"), which are superseded for every refusal kept. Words below. | owner |
-| P21 | A reprint of a pay-later invoice that a move cancelled | Prints «Pago aplazado.» only, no transfer instruction and no IBAN, so the customer is not asked to pay under the cancelled number as well as under the new one. Plan 3's P9-8b chose the other way for a receipt made a full invoice (its reprint still quotes the receipt); that stays unless the owner aligns the two. | owner |
+| P21 | A reprint of a pay-later invoice that a move cancelled | Prints «Pago aplazado.» only, no transfer instruction and no IBAN, so the customer is not asked to pay under the cancelled number as well as under the new one. Plan 3's P9-8b chose the other way for a receipt made a full invoice (its reprint still quotes the receipt); that stays unless the owner aligns the two. **The owner: "Keep it as built (Recommended)"** (picker, 2026-12-07 09:10): the old invoice's reprint prints only «Pago aplazado.» with no transfer details. | owner, decided |
 
 **AEAT's shapes.** The record Waitron files carries per-rate groups built from the sale's VAT
 split (`Desglose`, `packages/fiscal-verifactu/src/backend.ts:338`), not its lines or how it was
@@ -916,9 +919,9 @@ _2026-12-07, after the plan read: the sheet and reprint parts of this task were 
 (#5426, commits 9d937ce76d, 234e53bdb6, 5c318930ca) on the watcher's 07:57 decision to fix the
 sheet before #5426 lands: the sheet reads `correctivesOf` for every row and names the new invoice
 under "Invoiced again as", and a reprint of a moved pay-later invoice prints «Pago aplazado.» with no
-instruction (P21 built as its default, still the owner's to overrule). What stays here: the guides'
-sentence and the Give money back case in Step 1. The rest below is kept as the record of the
-design._
+instruction (P21, which the owner kept on 2026-12-07). What stays here is the guides' sentence; the
+rest of Step 1 moved to Task 20b (the watcher's clearing, 2026-12-07 08:27). The rest below is kept
+as the record of the design._
 
 **Files:** `apps/server/src/deferred-payment-export.ts`: the reissues query drops
 `originalIsReceipt` (`:119-128`), so a moved invoice's row names its new invoice, and the corrections
@@ -954,19 +957,8 @@ pay-later bill is in no bill list (plan 3's P9-6), and Find a bill's transaction
 and FF/41. Give money back on either finds no payment to give back, as before. The **sheet** for
 19/11: FF/30's row, Harbour, 48.40, nothing under "Corrected by", invoiced again as FF/41.
 
-- [ ] **Step 1: failing tests**:
-  - `customer-change-reissue.test.ts`, a table's full invoice closed as pay-later
-    (`closeBillDeferredTx`): the move files the R4 "I" and the F1 above. FF/30's `deferred` tender,
-    settlement and `deferred_closures` row are unchanged; the credit and the new invoice hold none.
-  - FF/41's roll and A4 copy print the instruction quoting FF/41, with the IBAN and no amount owed.
-    FF/30's reprint, roll and A4, prints «Pago aplazado.» and neither the instruction nor the
-    IBAN. Controls: a pay-later invoice not moved still prints both; a paid invoice moved prints
-    neither; a receipt made a full invoice still quotes the receipt on its reprint (plan 3's P9-8b).
-  - Give money back opened from FF/30 or FF/41 offers no payment.
-  - `deferred-payment-export.test.ts:327-370` expects `correctedBy` empty, `correctionsTotal` 0.00
-    and FF/41's number in `reissuedAs`, not the credit, −12.00 and null; and the Spanish heading
-    «Emitida de nuevo como». It is a changed test check, named in the PR.
-- [ ] **Step 2–5:** FAIL, implement, PASS, commit.
+- [ ] **Step 1:** add the guides' sentence above to both guides' Change customer paragraph; commit.
+  Its tests are in Task 20b.
 
 ### Task 20a: core admits it and files the credit (P16–P19)
 
@@ -975,7 +967,7 @@ and FF/41. Give money back on either finds no payment to give back, as before. T
   take an optional `keepDeductions`, passed to `receiptStandingAndLines` (`receipt-standing.ts:92-99`),
   the reading plan 3's swap uses (`receiptStandingOf`, `:75-82`).
 - `packages/core/src/record-correction.ts`: `RecordCorrectionInput` gains `keepDeductions?: true`,
-  allowed only with `wholeInvoice` and `fullInvoice`. `standingFor` (`:776-817`) passes it to
+  which only the move passes. `standingFor` (`:776-817`) passes it to
   `standingCredit` (`:799`). Without it, for an invoice that already holds corrections,
   `standingFor` compares the credit's lines with a reading that leaves the deduction line out and
   refuses `sale.correction_not_whole` (`:816`). Only the move passes it. A give-back's correction,
@@ -1002,7 +994,6 @@ What is new is that shape on an invoice that already holds corrections.
     +€30.00, and the new invoice €70.00 with it once at −€30.00; neither is refused
     `sale.correction_not_whole`.
   - With two advances, both lines are copied.
-  - `recordCorrection` refuses `keepDeductions` without `wholeInvoice` and `fullInvoice`.
   - Controls, each on an invoice holding a deduction line and an earlier give-back: a further
     give-back's correction never takes from the deduction line, as today; Reopen bill's credit
     leaves the deduction line out, as today.
@@ -1051,20 +1042,49 @@ FF/20 and FF/42 take off FS/12, FS/12's row is taken off by FF/42, and FR/9's ro
 payment-on-account cell. The daily figures and the VAT return are as for any move (PR 5b).
 
 - [ ] **Step 1: failing tests**:
-  - `apps/server/src/customer-change-reissue.test.ts`: the screens, money and workbook above.
-    FF/42's A4 copy prints the payment-on-account line and total 90,00; FR/9's prints +30,00 and
-    −90,00. The read offers Change customer on FF/20. Control without the move: FS/12 names FF/20.
+  - `apps/server/src/customer-change-reissue.test.ts`: one end-to-end case for the worked example
+    above: deposit receipt FS/12 names FF/42, and the workbook marks FF/20 and FF/42 as taking off
+    FS/12. The rest is already covered and is not tested again: `advancesTakenOff` and
+    `linkPaymentsOnAccount` follow any reissue link (plan 3's `advance-full-invoice.test.ts:1042`
+    and `:1142`), and PR 5b covers a give-back after a move. About half the test lines Task 20b
+    had (the watcher's clearing, 2026-12-07 08:27).
+  - From Task 19, in `customer-change-reissue.test.ts`, a table's full invoice closed as pay-later
+    (`closeBillDeferredTx`): the move files the R4 "I" and the F1 of Task 19's worked example.
+    FF/30's `deferred` tender, settlement and `deferred_closures` row are unchanged; the credit and
+    the new invoice hold none. FF/41's roll and A4 copy print the instruction quoting FF/41, with
+    the IBAN and no amount owed. FF/30's reprint, roll and A4, prints «Pago aplazado.» and neither
+    the instruction nor the IBAN. Controls: a pay-later invoice not moved still prints both; a paid
+    invoice moved prints neither; a receipt made a full invoice still quotes the receipt on its
+    reprint (plan 3's P9-8b).
+  - From Task 19, `deferred-payment-export.test.ts:327-370` expects `correctedBy` empty,
+    `correctionsTotal` 0.00 and FF/41's number in `reissuedAs`, not the credit, −12.00 and null;
+    and the Spanish heading «Emitida de nuevo como». It is a changed test check, named in the PR.
+    Where PR 5b's commits already hold one of these Task 19 cases, it is not written again.
   - The till's `customer-change-words.test.ts` and `codes.test.ts`: the three rows above.
 - [ ] **Step 2–5:** FAIL, implement, PASS; commit.
 
-### Task 21 (only on the owner's yes to P15)
+### Task 21: Change customer on an unpaid full invoice (P15; the owner said "Build it", 2026-12-07 09:10)
+
+Task 21 is its own pull request, after PR 8's other tasks: adding its about 730 lines to PR 8 would
+make one pull request too large to review.
+
+A Change customer tile in Find a bill's collection window and on Pay, for an issued, unpaid full
+invoice whose bill Reopen bill refuses: Counter bills and guests who left without paying. About 180
+production and 550 test lines.
+
+Before it is dispatched, this section carries the two lists lane rule 5 requires (owner, 7 Dec
+2026):
+
+**Current design:** to be filled before Task 21 is dispatched.
+
+**Pieces used:** to be filled before Task 21 is dispatched.
 
 The route admits a move of an unsettled full invoice whose bill Reopen bill refuses, and core drops
 `unpaid` for it. Find a bill's collection window and Pay on a printed full invoice offer Change
 customer. Tests: a left-unpaid invoice moved, then paid €37.00 in cash, settles the old invoice;
 before that, an R1 of −€5.00 on the new invoice makes the payment due €32.00. Nothing was served
 after the move files an R1 on the new invoice. `not_fully_paid`'s words are settled then, once a
-route can reach them. Written in full if the owner says yes.
+route can reach them. Written in full before it is dispatched.
 
 **Leaves:** P11's third refusal lifted where P14 and P16 admit it; the rest refused with words that
 say only what failed. Recorded in `docs/backlog/fiscal.md` only if P15's gap stays open.
@@ -1083,9 +1103,10 @@ say only what failed. Recorded in `docs/backlog/fiscal.md` only if P15's gap sta
 | PR 5a / 5b | 13 / 14 | 110 / 120; 130 / 260 | 330 / 290; 390 / 620 | core's starting migration, about 40 |
 | PR 6 | 15–17 | 160 / 210 | 480 / 780 | none |
 | PR 7 | 18 | 60 / 140 | 180 / 340 | none |
-| PR 8 (and Task 0b, library) | 19, 20a, 20b (21 only on the owner's yes) | 70 / 320 (Task 0b: 30 / 40) | 210 / 800 (Task 0b: 90 / 120) | none |
+| PR 8 (and Task 0b, library) | 19, 20a, 20b | 70 / 320, before the watcher's cuts to Tasks 19, 20a and 20b (Task 0b: 30 / 40) | 210 / 800, less about half of Task 20b's tests (Task 0b: 90 / 120) | none |
+| PR 8b | 21 | not split by file | 180 / 550 (P15's estimate) | none |
 
-About **3,100 production and 5,950 test lines**, plus the library's. Tasks of 50 to 80 tool calls; an
+About **3,100 production and 5,950 test lines**, plus the library's and Task 21's. Tasks of 50 to 80 tool calls; an
 implementer passing 150 stops at a passing point, commits and hands over.
 
 **Order.** Part A: PR 0 (part A's cases), PRs 1a and 1b, PR 2, PR 3 (after O5a and O5b). Part B:
