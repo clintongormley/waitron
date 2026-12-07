@@ -189,7 +189,7 @@ export const catalanOrders = {
   "invoice_customer.col.total": "Total",
   "invoice_customer.preparing": "S’està preparant una còpia de les dades del client…",
   "invoice_customer.not_permitted":
-    "Aquest compte ja no té permís per cercar ni descarregar les dades del client. Cal ser administrador.",
+    "Aquest compte ja no té permís per cercar ni descarregar les dades del client.",
   "invoice_customer.vanished":
     "El servidor ha mostrat aquestes factures fa un moment i ara no en troba cap. És un error de Waitron.",
   "invoice_customer.read_only":
@@ -226,24 +226,26 @@ export const valencianOrders = {
   "orders.detail_unavailable": "Esta comanda no està disponible.",
   "orders.refused.date": "Introduïx la data amb dia, mes i any",
   "orders.refused.table": "El nom de la taula pot tindre 100 caràcters com a màxim",
-  "orders.refused.search": "La cerca pot tindre 100 caràcters com a màxim",
+  "orders.refused.search": "La busca pot tindre 100 caràcters com a màxim",
+  "invoice_customer.heading": "Busca un client d’una factura",
   "invoice_customer.document_number_invalid":
     "Introduïx el número tal com figura en el document, amb un màxim de 20 caràcters.",
   "invoice_customer.document_country_required": "Tria el país que ha emés el document.",
   "invoice_customer.tax_id_invalid": "Introduïx un identificador fiscal espanyol vàlid.",
+  "invoice_customer.find": "Busca",
   "invoice_customer.none_document":
     "Cap factura completa coincidix amb el tipus de document, el país emissor i el número exactes. Els espais, les majúscules i les minúscules compten.",
   "invoice_customer.none":
-    "Cap factura completa porta este NIF. La cerca només té en compte les lletres i les xifres. Les majúscules, les minúscules i el prefix ES no canvien el resultat.",
+    "Cap factura completa porta este NIF. La busca només té en compte les lletres i les xifres. Les majúscules, les minúscules i el prefix ES no canvien el resultat.",
   "invoice_customer.count": "{count} factures completes porten este identificador.",
   "invoice_customer.count_one": "1 factura completa porta este identificador.",
   "invoice_customer.col.name": "Nom en la factura",
   "invoice_customer.not_permitted":
-    "Este compte ja no té permís per a cercar ni descarregar les dades del client. Cal ser administrador.",
+    "Este compte ja no té permís per a buscar ni descarregar les dades del client.",
   "invoice_customer.vanished":
     "El servidor ha mostrat estes factures fa un moment i ara no en troba cap. És un error de Waitron.",
   "invoice_customer.read_only":
-    "La cerca de clients per NIF no està disponible en esta còpia de només lectura del servidor.",
+    "La busca de clients per NIF no està disponible en esta còpia de només lectura del servidor.",
   "receipts.invalid_email": "Introduïx una adreça com ara nom@example.com.",
   "reports.this_business_day": "Esta jornada",
 } satisfies Partial<Record<keyof typeof catalanOrders, string>>;
