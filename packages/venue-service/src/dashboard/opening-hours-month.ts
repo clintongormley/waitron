@@ -1,14 +1,10 @@
+import { currentLocale } from "@waitron/dashboard-kit";
+import { formatMonthTitle } from "@waitron/shared";
 import { nowMark, nowMarkStyles, type NowMark } from "./calendar-now.js";
 import { LitElement, css, html, nothing, unsafeCSS, type PropertyValues } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import { styleMap } from "lit/directives/style-map.js";
-import {
-  baseStyles,
-  formatMonthTitle,
-  periodStepper,
-  periodStepperStyles,
-  visuallyHiddenStyles,
-} from "@waitron/ui";
+import { baseStyles, periodStepper, periodStepperStyles, visuallyHiddenStyles } from "@waitron/ui";
 import "@waitron/ui/src/components/wt-button.js";
 import type { CalendarColour, LocalDate } from "../hours-types.js";
 import { addDays } from "../hours-rules.js";
@@ -22,13 +18,7 @@ import {
   monthNames,
   type MonthNames,
 } from "./opening-hours-day.js";
-import {
-  dateAroundDay,
-  format,
-  formatLongDate,
-  formatLocale,
-  formatWeekday,
-} from "./hours-view.js";
+import { dateAroundDay, format, formatLongDate, formatWeekday } from "./hours-view.js";
 import { DayPicker, type DayPoint } from "./day-picking.js";
 import {
   calendarSelection,
@@ -654,7 +644,7 @@ export class OpeningHoursMonthView extends LitElement {
     return html`<div class="head" data-calendar-toolbar>
         ${periodStepper({
           title: html`<h2 id="month-title" data-test="month" aria-live="polite">
-            ${formatMonthTitle(current, formatLocale())}
+            ${formatMonthTitle(current, currentLocale())}
           </h2>`,
           candidates: this.#titles(year),
           previousLabel: t("month.previous"),

@@ -1,7 +1,8 @@
 import { LitElement, css, html, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import { rowActionTail, baseStyles, encodePathSegment, type DataTableColumn } from "@waitron/ui";
-import { tableNoMatches } from "@waitron/dashboard-kit";
+import { formatAbsoluteDate } from "@waitron/shared";
+import { currentLocale, tableNoMatches } from "@waitron/dashboard-kit";
 import {
   dragCopyStyles,
   dragGapStyles,
@@ -20,7 +21,7 @@ import {
   type VenueServiceView,
 } from "./client.js";
 import { DepartmentsZonesDrag, type ZonePlacement } from "./departments-zones-drag.js";
-import { format, formatDate } from "./hours-view.js";
+import { format } from "./hours-view.js";
 import { t } from "./strings.js";
 import { counterZoneRefusal } from "./refusal.js";
 import { periodsPath, specialDayPainterPath } from "./opening-hours-paths.js";
@@ -42,7 +43,7 @@ function sharedDateIssue(issue: Extract<VenueReadinessIssue, { code: "special_da
       >${issue.specialDayName}</a
     >`,
     "{name}": issue.specialDayName,
-    "{date}": formatDate(issue.date, false),
+    "{date}": formatAbsoluteDate(issue.date, currentLocale()),
   };
   return t("venue.readiness.date_shared")
     .split(/(\{\w+\})/)

@@ -1,7 +1,7 @@
 import { LitElement, css, html, nothing, unsafeCSS, type PropertyValues } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import { baseStyles } from "@waitron/ui";
-import { formatAbsoluteDate } from "@waitron/shared";
+import { formatDateRange } from "@waitron/shared";
 import { actionChoiceStyles } from "@waitron/ui/src/components/wt-row-actions.js";
 import { choiceChip, choiceChipStyles } from "@waitron/ui/src/components/choice-chip.js";
 import type { TillApi } from "../api/client.js";
@@ -52,7 +52,6 @@ function validDate(value: string): boolean {
   const date = new Date(`${value}T00:00:00Z`);
   return Number.isFinite(date.getTime()) && date.toISOString().slice(0, 10) === value;
 }
-const dayText = (value: string) => formatAbsoluteDate(value, currentLocale());
 
 @customElement("till-find-bill-screen")
 export class TillFindBillScreen extends LitElement {
@@ -609,7 +608,9 @@ export class TillFindBillScreen extends LitElement {
       return countText(this.found, "find_page.found", "find_page.found_one");
     if (this.dates.preset !== "custom") return label(`paid_${this.dates.preset}`);
     if (this.dateInvalid) return label("custom");
-    return fill(label("paid_custom"), { from: dayText(this.dateFrom), to: dayText(this.dateTo) });
+    return fill(label("paid_custom"), {
+      range: formatDateRange(this.dateFrom, this.dateTo, currentLocale()),
+    });
   }
   #dateFilter() {
     const error = this.dateInvalid ? label("invalid_dates") : "";

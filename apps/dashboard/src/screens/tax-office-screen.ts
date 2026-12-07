@@ -13,8 +13,8 @@ import {
   type TableFilterTag,
 } from "@waitron/ui";
 import {
+  formatAbsoluteDate,
   formatBytes,
-  formatCalendarDay,
   formatMoney,
   formatPercent,
   formatRecentDate,
@@ -582,7 +582,7 @@ export class TaxOfficeScreen extends LitElement {
             invoice.operationDate === null
               ? nothing
               : html`<span part="mark"
-                  >${fill("tax_office.operation_on", { date: formatCalendarDay(invoice.operationDate, locale) })}</span
+                  >${fill("tax_office.operation_on", { date: formatAbsoluteDate(invoice.operationDate, locale) })}</span
                 >`
           }`,
       },

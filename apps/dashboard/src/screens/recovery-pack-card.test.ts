@@ -17,7 +17,7 @@ afterEach(cleanupWidgets);
 afterEach(() => vi.restoreAllMocks());
 afterEach(() => setLocale("en-GB"));
 
-/** 12 October in Madrid. */
+/** 12 Oct in Madrid. */
 const MADE_AT = "2026-10-12T10:00:00.000Z";
 
 const BACKUP_KEY: NonNullable<RecoveryPackStatus["backupKey"]> = {
@@ -284,18 +284,18 @@ function deferred<T>() {
 
 const DAYS = {
   "en-GB": {
-    made: "12 October",
-    first: "2 September",
-    changed: "20 October",
-    until: "19 November",
-    backupKey: "Number 3, changed on 25 November 2026 · fingerprint 4f9a21c0",
+    made: "12 Oct",
+    first: "2 Sep",
+    changed: "20 Oct",
+    until: "19 Nov",
+    backupKey: "Number 3, changed on 25 Nov 2026 · fingerprint 4f9a21c0",
   },
   "es-ES": {
-    made: "12 de octubre",
-    first: "2 de septiembre",
-    changed: "20 de octubre",
-    until: "19 de noviembre",
-    backupKey: "Número 3, cambiada el 25 de noviembre de 2026 · huella 4f9a21c0",
+    made: "12 oct",
+    first: "2 sep",
+    changed: "20 oct",
+    until: "19 nov",
+    backupKey: "Número 3, cambiada el 25 nov 2026 · huella 4f9a21c0",
   },
 } as const;
 
@@ -411,8 +411,8 @@ describe.each(["en-GB", "es-ES"] as const)("the status line in %s", (locale) => 
 
 describe("dates", () => {
   it.each([
-    ["Pacific/Kiritimati", "2026-10-12T11:30:00.000Z", "13 October"],
-    ["Pacific/Pago_Pago", "2026-10-13T09:30:00.000Z", "12 October"],
+    ["Pacific/Kiritimati", "2026-10-12T11:30:00.000Z", "13 Oct"],
+    ["Pacific/Pago_Pago", "2026-10-13T09:30:00.000Z", "12 Oct"],
   ])("are the venue's (%s), not the browser's", async (timeZone, madeAt, day) => {
     const el = await mount(stubApi(status({ timeZone, latest: latest({ madeAt }) })));
     expect(row(el, "last")).toBe(
@@ -421,9 +421,9 @@ describe("dates", () => {
   });
   it.each([
     // 00:00 on 26 November at the venue; 25 November in any zone from UTC-11 to UTC+13.
-    ["Pacific/Kiritimati", "2026-11-25T10:00:00.000Z", "26 November 2026"],
+    ["Pacific/Kiritimati", "2026-11-25T10:00:00.000Z", "26 Nov 2026"],
     // 23:30 on 24 November at the venue; 25 November in any zone from UTC to UTC+14.
-    ["Pacific/Pago_Pago", "2026-11-25T10:30:00.000Z", "24 November 2026"],
+    ["Pacific/Pago_Pago", "2026-11-25T10:30:00.000Z", "24 Nov 2026"],
   ])(
     "of the Backup key row are the venue's (%s), not the browser's",
     async (timeZone, changedAt, day) => {
@@ -478,7 +478,7 @@ describe("reading the status", () => {
     await settle(el);
     expect(el.shadowRoot!.querySelector("[data-test=pack-load-failed]")).toBeNull();
     expect(line(el)).toContain(
-      fill("recovery_pack.up_to_date", { number: "3", date: "12 October", name: "Marta Puig" }),
+      fill("recovery_pack.up_to_date", { number: "3", date: "12 Oct", name: "Marta Puig" }),
     );
   });
 
@@ -513,7 +513,7 @@ describe("reading the status", () => {
     slow.resolve(STATES.none);
     await settle(el);
     expect(line(el)).toContain(
-      fill("recovery_pack.out_of_date_cloud", { number: "3", date: "12 October" }),
+      fill("recovery_pack.out_of_date_cloud", { number: "3", date: "12 Oct" }),
     );
   });
 
@@ -543,13 +543,13 @@ describe("reading the status", () => {
     const api = stubApi(STATES["up to date"]);
     const el = await mount(api);
     expect(line(el)).toBe(
-      fill("recovery_pack.up_to_date", { number: "3", date: "12 October", name: "Marta Puig" }),
+      fill("recovery_pack.up_to_date", { number: "3", date: "12 Oct", name: "Marta Puig" }),
     );
     api.getRecoveryPackStatus.mockResolvedValue(STATES["pack 4"]);
     api.liveData.invalidate([{ type: "settings.recovery_pack" }]);
     await settle(el);
     expect(line(el)).toContain(
-      fill("recovery_pack.up_to_date", { number: "4", date: "12 October", name: "Marta Puig" }),
+      fill("recovery_pack.up_to_date", { number: "4", date: "12 Oct", name: "Marta Puig" }),
     );
   });
 
@@ -584,14 +584,14 @@ describe("reading the status", () => {
       await settle(el);
       expect(el.shadowRoot!.querySelector("[data-test=pack-load-failed]")).toBeNull();
       expect(line(el)).toBe(
-        fill("recovery_pack.up_to_date", { number: "4", date: "12 October", name: "Marta Puig" }),
+        fill("recovery_pack.up_to_date", { number: "4", date: "12 Oct", name: "Marta Puig" }),
       );
       // A read started after the dialog's status is shown.
       api.getRecoveryPackStatus.mockResolvedValue(STATES["up to date"]);
       api.liveData.invalidate([{ type: "settings.recovery_pack" }]);
       await settle(el);
       expect(line(el)).toContain(
-        fill("recovery_pack.up_to_date", { number: "3", date: "12 October", name: "Marta Puig" }),
+        fill("recovery_pack.up_to_date", { number: "3", date: "12 Oct", name: "Marta Puig" }),
       );
     },
   );
@@ -609,7 +609,7 @@ describe("reading the status", () => {
     await settle(el);
     expect(api.getRecoveryPackStatus).toHaveBeenCalledOnce();
     expect(line(el)).toBe(
-      fill("recovery_pack.up_to_date", { number: "4", date: "12 October", name: "Marta Puig" }),
+      fill("recovery_pack.up_to_date", { number: "4", date: "12 Oct", name: "Marta Puig" }),
     );
   });
 });
@@ -702,7 +702,7 @@ describe("making a pack", () => {
     await expect.poll(() => api.getRecoveryPackStatus.mock.calls.length).toBeGreaterThan(1);
     await settle(el);
     expect(line(el)).toBe(
-      fill("recovery_pack.up_to_date", { number: "4", date: "12 October", name: "Marta Puig" }),
+      fill("recovery_pack.up_to_date", { number: "4", date: "12 Oct", name: "Marta Puig" }),
     );
   });
 
@@ -789,7 +789,7 @@ describe("making a pack", () => {
     await settle(el);
     expect(el.shadowRoot!.querySelector("[data-test=download-pack]")).toBeNull();
     expect(line(el)).toBe(
-      fill("recovery_pack.up_to_date", { number: "4", date: "12 October", name: "Marta Puig" }),
+      fill("recovery_pack.up_to_date", { number: "4", date: "12 Oct", name: "Marta Puig" }),
     );
   });
 
@@ -842,8 +842,8 @@ describe("making a pack", () => {
   });
 
   it.each([
-    ["Pacific/Kiritimati", "2024-02-28T23:30:00.000Z", "29 February"],
-    ["Pacific/Pago_Pago", "2024-03-01T09:30:00.000Z", "29 February"],
+    ["Pacific/Kiritimati", "2024-02-28T23:30:00.000Z", "29 Feb"],
+    ["Pacific/Pago_Pago", "2024-03-01T09:30:00.000Z", "29 Feb"],
   ])(
     "dates the ready line from the box's own time for the pack, in the venue's zone (%s)",
     async (timeZone, madeAt, day) => {
@@ -872,8 +872,8 @@ describe("making a pack", () => {
     onTestFinished(() => {
       vi.useRealTimers();
     });
-    // Kiritimati is UTC+14: the box made the pack at 23:00 on 28 February there, while the
-    // browser's clock already reads 01:00 on 29 February.
+    // Kiritimati is UTC+14: the box made the pack at 23:00 on 28 Feb there, while the
+    // browser's clock already reads 01:00 on 29 Feb.
     vi.setSystemTime(new Date("2024-02-28T11:00:00.000Z"));
     const timeZone = "Pacific/Kiritimati";
     const api = stubApi(status({ timeZone }));
@@ -890,7 +890,7 @@ describe("making a pack", () => {
       .not.toBeNull();
     await settle(el);
     expect(words(el.shadowRoot!.querySelector("[data-test=pack-ready]"))).toBe(
-      fill("recovery_pack.ready", { number: "4", date: "28 February" }),
+      fill("recovery_pack.ready", { number: "4", date: "28 Feb" }),
     );
   });
 
@@ -942,7 +942,7 @@ describe("making a pack", () => {
       else oldRead.resolve(STATES["pack 4"]);
       await settle(el);
       expect(line(el)).toBe(
-        fill("recovery_pack.up_to_date", { number: "3", date: "12 October", name: "Marta Puig" }),
+        fill("recovery_pack.up_to_date", { number: "3", date: "12 Oct", name: "Marta Puig" }),
       );
     },
   );
@@ -971,7 +971,7 @@ describe("making a pack", () => {
       else oldRead.resolve(STATES["pack 4"]);
       await settle(el);
       expect(line(el)).toBe(
-        fill("recovery_pack.up_to_date", { number: "3", date: "12 October", name: "Marta Puig" }),
+        fill("recovery_pack.up_to_date", { number: "3", date: "12 Oct", name: "Marta Puig" }),
       );
     },
   );
@@ -1025,13 +1025,13 @@ describe("making a pack", () => {
 it.each([
   [
     "en-GB",
-    "Number 3, changed on 25 November 2026 · fingerprint 4f9a21c0",
+    "Number 3, changed on 25 Nov 2026 · fingerprint 4f9a21c0",
     "Number 1 · fingerprint 0c1d2e3f",
     "None yet",
   ],
   [
     "es-ES",
-    "Número 3, cambiada el 25 de noviembre de 2026 · huella 4f9a21c0",
+    "Número 3, cambiada el 25 nov 2026 · huella 4f9a21c0",
     "Número 1 · huella 0c1d2e3f",
     "Ninguna todavía",
   ],
@@ -1118,11 +1118,11 @@ it("Change the backup key opens the dialog on the next key, and a change reads t
 it.each([
   [
     "en-GB",
-    "Recovery pack 3, made on 12 October, is out of date: it has no Waitron Cloud QR code. Print the recovery pack.",
+    "Recovery pack 3, made on 12 Oct, is out of date: it has no Waitron Cloud QR code. Print the recovery pack.",
   ],
   [
     "es-ES",
-    "El paquete de recuperación 3, hecho el 12 de octubre, no está al día: no tiene el código QR de Waitron Cloud. Imprime el paquete de recuperación.",
+    "El paquete de recuperación 3, hecho el 12 oct, no está al día: no tiene el código QR de Waitron Cloud. Imprime el paquete de recuperación.",
   ],
 ] as const)(
   "a pack without the Cloud QR code is out of date once Cloud is open, in the plan's words (%s)",
@@ -1136,11 +1136,11 @@ it.each([
 it.each([
   [
     "en-GB",
-    "Recovery pack 3, made on 12 October, is out of date: it has no Waitron Cloud QR code. Make a new master key.",
+    "Recovery pack 3, made on 12 Oct, is out of date: it has no Waitron Cloud QR code. Make a new master key.",
   ],
   [
     "es-ES",
-    "El paquete de recuperación 3, hecho el 12 de octubre, no está al día: no tiene el código QR de Waitron Cloud. Crea una clave maestra nueva.",
+    "El paquete de recuperación 3, hecho el 12 oct, no está al día: no tiene el código QR de Waitron Cloud. Crea una clave maestra nueva.",
   ],
 ] as const)(
   "with no master key the status line sends the person to Make a new master key, the card's only button (%s)",
@@ -1280,6 +1280,10 @@ it.each([
 );
 
 it("names the older key and shows the date only after a successful archive check", async () => {
+  vi.useFakeTimers({ toFake: ["Date"], now: new Date("2026-12-01T14:00:00Z") });
+  onTestFinished(() => {
+    vi.useRealTimers();
+  });
   const started = status({ canCheckBackup: true });
   const api = stubApi(started);
   api.checkBackup
@@ -1310,9 +1314,9 @@ it("names the older key and shows the date only after a successful archive check
   content.querySelector<HTMLElement>("[data-test=make-pack]")!.click();
   await expect
     .poll(() => content.querySelector("[role=status]")?.textContent?.trim())
-    .toBe("The backup made on 25 November 2026 at 03:00 opens with the master key.");
+    .toBe("The backup made on 25 Nov 03:00 opens with the master key.");
   expect(api.checkBackup).toHaveBeenLastCalledWith(key, expect.any(AbortSignal));
   await expect
     .poll(() => words(root.querySelector("[data-test=row-last-check] dd")))
-    .toBe("1 December 2026 · 2026-10-02 · RW7M");
+    .toBe("1 Dec 2026 · 2026-10-02 · RW7M");
 });

@@ -1,3 +1,4 @@
+import { formatMonthTitle } from "@waitron/shared";
 import {
   dateAroundDay,
   formatDate,
@@ -7,13 +8,7 @@ import { LitElement, css, html, nothing, unsafeCSS } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import { styleMap } from "lit/directives/style-map.js";
 import { QueryController, codeMessage, codeOf, currentLocale } from "@waitron/dashboard-kit";
-import {
-  baseStyles,
-  formatMonthTitle,
-  periodStepper,
-  periodStepperStyles,
-  visuallyHiddenStyles,
-} from "@waitron/ui";
+import { baseStyles, periodStepper, periodStepperStyles, visuallyHiddenStyles } from "@waitron/ui";
 import "@waitron/ui/src/components/wt-button.js";
 import "@waitron/ui/src/components/wt-combobox.js";
 import {

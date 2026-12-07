@@ -1,6 +1,6 @@
 import { LitElement, css, html, nothing, type PropertyValues } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
-import { formatCalendarDay, formatDayAndMonth } from "@waitron/dashboard-kit";
+import { formatAbsoluteDate, formatDayAndMonth } from "@waitron/shared";
 import { isCalendarDate, type TakeawayVatChange } from "@waitron/shared";
 import {
   baseStyles,
@@ -191,7 +191,7 @@ export class TakeawayVatChangeDialog extends LitElement {
   #fromWords(): string {
     if (!this.earliest) return t("takeaway_vat_change.day_required");
     return fill("takeaway_vat_change.too_early", {
-      day: formatCalendarDay(this.earliest, currentLocale()),
+      day: formatAbsoluteDate(this.earliest, currentLocale()),
     });
   }
 
@@ -204,14 +204,14 @@ export class TakeawayVatChangeDialog extends LitElement {
     if (!this.#isPast() || !this.rates.includes(this.draft.rate)) return "";
     const locale = currentLocale();
     const words = {
-      day: formatCalendarDay(this.draft.from, locale),
+      day: formatAbsoluteDate(this.draft.from, locale),
       rate: vatRateText(this.draft.rate),
       since: formatDayAndMonth(this.draft.from, locale),
     };
     return this.until
       ? fill("takeaway_vat_change.past_note_until", {
           ...words,
-          until: formatCalendarDay(this.until, locale),
+          until: formatAbsoluteDate(this.until, locale),
         })
       : fill("takeaway_vat_change.past_note", words);
   }

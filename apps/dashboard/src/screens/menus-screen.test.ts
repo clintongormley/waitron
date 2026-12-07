@@ -1680,7 +1680,7 @@ describe("the menus list's Status column and its changes link", () => {
       expect(changes.getBoundingClientRect().top, "under the state").toBeGreaterThanOrEqual(
         state.getBoundingClientRect().bottom - 1,
       );
-      expect(statusOf(el, "menu-dinner")).toBe("Published · 20 Sept 18:00");
+      expect(statusOf(el, "menu-dinner")).toBe("Published · 20 Sep 18:00");
       expect(statusOf(el, "menu-brunch")).toBe("Unpublished");
       for (const id of ["menu-dinner", "menu-brunch"]) {
         expect(link(el, id), id).toBeNull();
@@ -1709,7 +1709,7 @@ describe("the menus list's Status column and its changes link", () => {
       expect(getComputedStyle(state).whiteSpace).not.toBe("nowrap");
       const relative = time.querySelector("wt-relative-time")!;
       const tip = relative.shadowRoot!.querySelector("[popover]")!;
-      expect(tip.textContent!.trim()).toBe("26 Sept 2026 10:15");
+      expect(tip.textContent!.trim()).toBe("26 Sep 2026 10:15");
     });
   });
 
@@ -2191,7 +2191,7 @@ describe("the menus list's Status column and its changes link", () => {
       expect(link(el, "menu-lunch")!.closest("td")).toBe(first);
       expect(mark(el, "menu-lunch")!.closest("td")).toBe(first);
       expect(text(row(el, "menu-dinner").querySelector("td"))).toBe(
-        "Dinner Menu Published · 20 Sept 18:00",
+        "Dinner Menu Published · 20 Sep 18:00",
       );
       expect(link(el, "menu-dinner")).toBeNull();
       expect(mark(el, "menu-dinner")).toBeNull();
@@ -7564,7 +7564,7 @@ describe("publishing", () => {
     await table(el).updateComplete;
     await vi.waitFor(() => expect(statusCell(el, "menu-brunch")).toBe("Unpublished"));
     expect(statusCell(el, "menu-lunch")).toBe(`Published · 1 h 15 min ago`);
-    expect(statusCell(el, "menu-dinner")).toBe(`Published · Sep 20 18:00`);
+    expect(statusCell(el, "menu-dinner")).toBe(`Published · 20 Sep 18:00`);
     expect(client.getMenuStatuses).toHaveBeenCalledTimes(1);
     expect(client.getMenuStatus).not.toHaveBeenCalled();
   });
@@ -7643,7 +7643,7 @@ describe("publishing", () => {
     await vi.waitFor(() => expect(table(el)).not.toBeNull());
     await vi.waitFor(async () => {
       await table(el).updateComplete;
-      expect(statusCell(el, "menu-dinner")).toBe(`Published · Sep 20 18:00`);
+      expect(statusCell(el, "menu-dinner")).toBe(`Published · 20 Sep 18:00`);
     });
     expect(client.getMenuStatuses).toHaveBeenCalledTimes(2);
   });

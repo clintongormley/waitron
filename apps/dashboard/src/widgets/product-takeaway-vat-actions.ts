@@ -1,7 +1,7 @@
 import { saveFile } from "@waitron/ui";
 import { html, nothing } from "lit";
 import type { ReactiveControllerHost } from "lit";
-import { formatCalendarDay } from "@waitron/dashboard-kit";
+import { formatAbsoluteDate } from "@waitron/shared";
 import type { TakeawayVatChange } from "@waitron/shared";
 import type { DashboardApi, Product } from "../api/client.js";
 import { codeMessage, codeOf, paramsOf } from "../i18n/codes.js";
@@ -85,7 +85,7 @@ export class ProductTakeawayVatActions {
     return fill(count === 1 ? "takeaway_vat_change.saved_one" : "takeaway_vat_change.saved", {
       count: String(count),
       rate: vatRateText(rate),
-      day: formatCalendarDay(from, currentLocale()),
+      day: formatAbsoluteDate(from, currentLocale()),
     });
   }
 
@@ -102,7 +102,7 @@ export class ProductTakeawayVatActions {
   #recordedWords({ rate, from }: TakeawayVatChange, recorded: Recorded): string {
     const words = fill("editor.takeaway_vat_recorded", {
       rate: vatRateText(rate),
-      day: formatCalendarDay(from, currentLocale()),
+      day: formatAbsoluteDate(from, currentLocale()),
     });
     const { refusal } = recorded;
     return refusal === null

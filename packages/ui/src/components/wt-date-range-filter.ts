@@ -1,6 +1,6 @@
 import { LitElement, css, html, nothing } from "lit";
 import { customElement, property } from "lit/decorators.js";
-import { formatAbsoluteDate, formatDayAndMonth, isCalendarDate } from "@waitron/shared";
+import { formatAbsoluteDate, formatDateRange, isCalendarDate } from "@waitron/shared";
 import { baseStyles } from "../base-styles.js";
 import { choiceChip, choiceChipStyles } from "./choice-chip.js";
 import { actionChoiceStyles } from "./wt-row-actions.js";
@@ -67,8 +67,7 @@ export class WtDateRangeFilter extends LitElement {
     const { value: from } = this.from;
     const { value: to } = this.to;
     if (isCalendarDate(from) && isCalendarDate(to) && from <= to) {
-      const format = from.slice(0, 4) === to.slice(0, 4) ? formatDayAndMonth : formatAbsoluteDate;
-      return `${format(from, this.locale)} – ${format(to, this.locale)}`;
+      return formatDateRange(from, to, this.locale);
     }
     if (from && !to && !this.to.required && isCalendarDate(from))
       return `${this.from.boundLabel ?? this.from.label} ${formatAbsoluteDate(from, this.locale)}`;

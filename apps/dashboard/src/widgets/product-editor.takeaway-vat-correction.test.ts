@@ -39,7 +39,7 @@ const wine = {
 } as ProductEditorDraft;
 
 const RECORDED =
-  "Recorded: 21% from 15 Sept 2026. The report for your accountant is also in the corrections workbook on the VAT return screen.";
+  "Recorded: 21% from 15 Sep 2026. The report for your accountant is also in the corrections workbook on the VAT return screen.";
 const FILE = new Blob(["xlsx"]);
 
 function fakeApi(overrides: Record<string, unknown> = {}) {
@@ -139,7 +139,7 @@ it("with today 29 Nov, records 15 Sep as a correction, closes the window and off
     dialog.shadowRoot!.querySelector<WtBanner>("wt-banner[data-test=takeaway-vat-past-note]")!
       .message,
   ).toBe(
-    "15 Sept 2026 is before today. Sales from today take 21%. Tickets already issued stay as they are and nothing is sent to AEAT: the takeaway sales charged another rate since 15 Sept go on a report for your accountant.",
+    "15 Sep 2026 is before today. Sales from today take 21%. Tickets already issued stay as they are and nothing is sent to AEAT: the takeaway sales charged another rate since 15 Sep go on a report for your accountant.",
   );
   const closed = new Promise((resolve) =>
     dialog.addEventListener("takeaway-vat-close", resolve, { once: true }),

@@ -6,7 +6,6 @@ import { setLocale } from "@waitron/dashboard-kit";
 import type { LocalDate } from "../hours-types.js";
 import type { Paint } from "../paint-model.js";
 import type { SpecialDayDetail, SpecialDayInput } from "../special-days.js";
-import { formatDate } from "./hours-view.js";
 import { t } from "./strings.js";
 import type { SpecialDayPainter } from "./special-day-painter.js";
 import {
@@ -779,7 +778,7 @@ describe("a refused save", () => {
     await pick(painter, "zone:z2");
     await drag(painter, DEC_15, at("21:00"), at("22:00"));
     await save(painter, writes);
-    const message = `Restaurant, ${formatDate(DEC_25)}: The clock skips this time on this date.`;
+    const message = `Restaurant, 25 Dec 2026: The clock skips this time on this date.`;
     expect(frame(painter).refusal).toBe(message);
     expect(pickerValue(painter)).toBe("d1");
     expect([...grid(painter).columnErrors]).toEqual([
@@ -799,7 +798,7 @@ describe("a refused save", () => {
     await pick(painter, "d1");
     await save(painter, writes);
     expect(frame(painter).refusal).toBe(
-      `Terrace, ${formatDate(DEC_15)}: Check this day's time ranges and periods.`,
+      `Terrace, 15 Dec 2026: Check this day's time ranges and periods.`,
     );
     expect(pickerValue(painter)).toBe("zone:z2");
     expect([...grid(painter).columnErrors.keys()]).toEqual([DEC_15]);
@@ -821,7 +820,7 @@ describe("a refused save", () => {
     await settle(painter);
     await save(painter, writes);
     expect(frame(painter).refusal).toBe(
-      `Restaurant, ${formatDate(DEC_14)}: Check this day's time ranges and periods.`,
+      `Restaurant, 14 Dec 2026: Check this day's time ranges and periods.`,
     );
     expect(pickerValue(painter)).toBe("d1");
     expect([...grid(painter).columnErrors.keys()]).toEqual([DEC_14]);
@@ -829,7 +828,7 @@ describe("a refused save", () => {
 
   it.each([
     [undefined, "Terrace: Check this day's time ranges and periods."],
-    ["2027-12-15", "Terrace, Wed, 15 Dec 2027: Check this day's time ranges and periods."],
+    ["2027-12-15", "Terrace, 15 Dec 2027: Check this day's time ranges and periods."],
   ])("naming a kept zone entry on %s shows that zone and marks no column", async (date, text) => {
     const { painter, writes } = await mount({
       refusals: [
@@ -853,10 +852,10 @@ describe("a refused save", () => {
     });
     await paintDinner(painter, DEC_14);
     await save(painter, writes);
-    expect(frame(painter).refusal).toBe(`Fiesta already holds ${formatDate(DEC_15)}.`);
+    expect(frame(painter).refusal).toBe(`Fiesta already holds 15 Dec 2026.`);
     expect([...grid(painter).columnErrors.keys()]).toEqual([DEC_15]);
     await save(painter, writes);
-    expect(frame(painter).refusal).toBe(`Fiesta already holds ${formatDate("2027-12-15")}.`);
+    expect(frame(painter).refusal).toBe(`Fiesta already holds 15 Dec 2027.`);
     expect(grid(painter).columnErrors.size).toBe(0);
   });
 

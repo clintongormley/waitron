@@ -88,7 +88,7 @@ it("keeps payroll adjustments visible and a closed day openable", async () => {
   const { el, host } = await mount({ view });
   const root = el.shadowRoot!;
   expect(root.textContent).toContain(
-    "Up to 31 January is with the payroll and cannot change here.",
+    "Up to 31 Jan 2026 is with the payroll and cannot change here.",
   );
   expect(root.querySelector('[data-impact="closed"]')!.textContent).toMatch(
     /Before 8 h · after 9 h \(\+1 h\)/,
@@ -297,7 +297,7 @@ it("shows recorded and rota totals while keeping split and overnight time ranges
   ]);
   expect(monday.textContent).toContain("Clocked out automatically");
   expect(root.textContent).toContain(
-    "Up to 31 December is with the payroll and cannot change here.",
+    "Up to 31 Dec 2025 is with the payroll and cannot change here.",
   );
 });
 

@@ -374,7 +374,7 @@ const SOLD_BY_OLD_BOX = {
   status: 409,
 };
 const SOLD_BY_OLD_BOX_SAID =
-  "The old main box already invoiced a card payment for this bill (OLD/7, 15/10/2026) before it returned its records here.";
+  "The old main box already invoiced a card payment for this bill (OLD/7, 15 Oct 2026) before it returned its records here.";
 
 it("keeps the window open naming the old main box's invoice when the re-read bill still looks closeable", async () => {
   const api = deferredApi({ closeDeferred: vi.fn().mockRejectedValue(SOLD_BY_OLD_BOX) });

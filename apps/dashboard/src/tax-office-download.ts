@@ -1,4 +1,4 @@
-import { calendarDateFormatter, formatClockTime } from "@waitron/shared";
+import { formatClockTime, formatMonthTitle } from "@waitron/shared";
 import { saveFileUrl } from "@waitron/ui";
 import type { DashboardApi } from "./api/client.js";
 import { currentLocale } from "./i18n/t.js";
@@ -12,10 +12,7 @@ export function startBrowserDownload(url: string): void {
 
 /** `YYYY-MM` as the Invoices screen names it, such as "March 2026". */
 export function monthName(month: string): string {
-  return calendarDateFormatter(currentLocale(), {
-    month: "long",
-    year: "numeric",
-  }).format(new Date(`${month}-01T00:00:00Z`));
+  return formatMonthTitle(month, currentLocale());
 }
 
 /** Hours and minutes in the browser's own time zone. The shell reads no venue time zone, so this is

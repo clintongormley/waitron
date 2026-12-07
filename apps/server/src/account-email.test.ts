@@ -29,8 +29,8 @@ describe("account email", () => {
     });
     expect(outcome).toEqual({ status: "sent" });
     const message = sendMail.mock.calls[0]![0] as { text: string; html: string };
-    expect(message.text).toContain(`link expires at 29 Mar 2026, ${expected}`);
-    expect(message.text).toContain(`code expires at 29 Mar 2026, ${expected}`);
+    expect(message.text).toContain(`link expires at 29 Mar 2026 ${expected}`);
+    expect(message.text).toContain(`code expires at 29 Mar 2026 ${expected}`);
     expect(message.html).toContain(expected);
     expect(message.text).not.toContain("UTC");
   });
@@ -165,8 +165,8 @@ describe("account email", () => {
     );
     const message = sendMail.mock.calls[0]![0] as { text: string };
     expect(message.text).toContain("Enter 123456 in your Waitron profile");
-    expect(message.text).toContain("code expires at 8 Sept 2026, 12:10 UTC");
-    expect(message.text).toContain("link expires at 8 Sept 2026, 12:30 UTC");
+    expect(message.text).toContain("code expires at 8 Sep 2026 12:10 UTC");
+    expect(message.text).toContain("link expires at 8 Sep 2026 12:30 UTC");
   });
 
   it("localises a Spanish recipient's invitation and expiry", async () => {
@@ -186,7 +186,7 @@ describe("account email", () => {
     const message = sendMail.mock.calls[0]![0] as { subject: string; text: string; html: string };
     expect(message.subject).toBe("Configura tu cuenta de Waitron");
     expect(message.text).toContain("Hola Bea");
-    expect(message.text).toContain("9 sept 2026");
+    expect(message.text).toContain("9 sep 2026");
     expect(message.text).toContain("UTC");
   });
 
@@ -209,7 +209,7 @@ describe("account email", () => {
     const message = sendMail.mock.calls[0]![0] as { subject: string; text: string; html: string };
     expect(message.subject).toBe("Confirma tu nuevo correo de Waitron");
     expect(message.text).toContain(
-      "Introduce 654321 en tu perfil de Waitron. Este código caduca el 8 sept 2026, 12:10 UTC.",
+      "Introduce 654321 en tu perfil de Waitron. Este código caduca el 8 sep 2026 12:10 UTC.",
     );
     expect(message.html).toContain(">Abre tu perfil de Waitron</a>");
   });

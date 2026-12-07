@@ -12,7 +12,7 @@ import type { RecoveryPackDialog, RecoveryPackMade } from "../widgets/recovery-p
 import "../widgets/recovery-pack-dialog.js";
 import type { BackupKeyDialog } from "../widgets/backup-key-dialog.js";
 import "../widgets/backup-key-dialog.js";
-import { longDate, packDate } from "../widgets/recovery-pack-words.js";
+import { packFullDate, packDate } from "../widgets/recovery-pack-words.js";
 
 type Status = RecoveryPackStatus;
 type MadePack = { url: string; number: number; madeAt: string };
@@ -436,7 +436,7 @@ export class RecoveryPackCard extends LitElement {
               "last-check",
               "backup_check.last",
               html`
-                ${longDate(status.lastBackupCheck.at, status.timeZone)} ·
+                ${packFullDate(status.lastBackupCheck.at, status.timeZone)} ·
                 <span part="key-name">${status.lastBackupCheck.keyName}</span>
               `,
             )
@@ -468,7 +468,7 @@ export class RecoveryPackCard extends LitElement {
       ? fill("recovery_pack.backup_key_unchanged", words)
       : fill("recovery_pack.backup_key_changed", {
           ...words,
-          date: longDate(key.changedAt, status.timeZone),
+          date: packFullDate(key.changedAt, status.timeZone),
         });
   }
 

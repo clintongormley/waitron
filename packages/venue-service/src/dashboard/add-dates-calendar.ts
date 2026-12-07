@@ -1,11 +1,13 @@
+import { currentLocale } from "@waitron/dashboard-kit";
+import { formatMonthTitle } from "@waitron/shared";
 import { LitElement, css, html, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
-import { baseStyles, formatMonthTitle } from "@waitron/ui";
+import { baseStyles } from "@waitron/ui";
 import "@waitron/ui/src/components/wt-button.js";
 import { HOURS_RANGE_MAX_DAYS, type CalendarColour, type LocalDate } from "../hours-types.js";
 import { addDays, weekdayOf } from "../hours-rules.js";
 import { DayPicker } from "./day-picking.js";
-import { format, formatLocale, formatLongDate, formatWeekday } from "./hours-view.js";
+import { format, formatLongDate, formatWeekday } from "./hours-view.js";
 import { seasonTintStyles } from "./season-tint.js";
 import { t } from "./strings.js";
 import { addMonths, FIRST_MONTH, LAST_MONTH } from "./calendar-grid.js";
@@ -285,7 +287,7 @@ export class AddDatesCalendar extends LitElement {
     return html`<div class="head">
         ${step(-1, "previous-month", "month.previous", "‹")}
         <h3 data-test="month" aria-live="polite">
-          ${formatMonthTitle(this.month, formatLocale())}
+          ${formatMonthTitle(this.month, currentLocale())}
         </h3>
         ${step(1, "next-month", "month.next", "›")}
       </div>

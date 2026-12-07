@@ -1,4 +1,4 @@
-import { calendarDateFormatter, decimal, formatMoney, PORTIONS_AT_ONCE } from "@waitron/shared";
+import { decimal, formatAbsoluteDate, formatMoney, PORTIONS_AT_ONCE } from "@waitron/shared";
 import { en, es } from "./strings.js";
 import { currentLocale, named, pickLocale } from "./t.js";
 
@@ -1512,17 +1512,14 @@ export function codeMessage(
   return message.replaceAll("{dishName}", () => dishName);
 }
 
-/** " (A/1, 15/10/2026)" for an invoice number and its `YYYY-MM-DD` issue day; "" unless both are
+/** " (A/1, 15 Oct 2026)" for an invoice number and its `YYYY-MM-DD` issue day; "" unless both are
  * given. */
 function soldInvoice(invoiceNumber: unknown, issuedOn: unknown, locale: string): string {
   if (typeof invoiceNumber !== "string" || typeof issuedOn !== "string") return "";
   const day = /^(\d{4})-(\d{2})-(\d{2})$/.exec(issuedOn);
   if (day === null) return "";
-  const date = calendarDateFormatter(locale, {
-    day: "2-digit",
-    month: "2-digit",
-    year: "numeric",
-  }).format(Date.UTC(Number(day[1]), Number(day[2]) - 1, Number(day[3])));
+  const issued = new Date(Date.UTC(Number(day[1]), Number(day[2]) - 1, Number(day[3])));
+  const date = formatAbsoluteDate(issued, locale, "UTC");
   return ` (${invoiceNumber}, ${date})`;
 }
 

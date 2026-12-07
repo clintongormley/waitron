@@ -1,4 +1,5 @@
-import { dateFormat } from "@waitron/venue-service/dashboard/hours-view";
+import { currentLocale } from "@waitron/dashboard-kit";
+import { formatBusinessDate } from "@waitron/shared";
 import type { StaffingBlock } from "../slots.js";
 import { peopleNeeded } from "./strings.js";
 
@@ -14,13 +15,7 @@ export const mondayFirst = (index: number) => new Date(A_MONDAY + index * DAY_MS
 /** A day of a week by its JavaScript weekday, Sunday 0. */
 export const weekdayDate = (weekday: number) => mondayFirst((weekday + 6) % 7);
 
-/** A date's short weekday, day and month, without the separators a locale puts between them. */
-export const dateLabel = (date: string) =>
-  dateFormat({ weekday: "short", day: "numeric", month: "short" })
-    .formatToParts(utc(date))
-    .filter(({ type }) => type !== "literal")
-    .map(({ type, value }) => (type === "month" ? value.slice(0, 3) : value))
-    .join(" ");
+export const dateLabel = (date: string) => formatBusinessDate(date, currentLocale());
 
 export function formatStaffingBlock(
   { headcount, startsAt, endsAt }: Pick<StaffingBlock, "headcount" | "startsAt" | "endsAt">,

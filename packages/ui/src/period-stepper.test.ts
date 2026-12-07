@@ -1,12 +1,8 @@
+import { formatDateRange } from "@waitron/shared";
 import { html, render, type TemplateResult } from "lit";
 import { afterEach, expect, it, vi } from "vitest";
 import { userEvent } from "vitest/browser";
-import {
-  formatWeekTitle,
-  periodStepper,
-  periodStepperStyles,
-  type PeriodStepperOptions,
-} from "./index.js";
+import { periodStepper, periodStepperStyles, type PeriodStepperOptions } from "./index.js";
 import { cleanup, mount } from "./test-helpers.js";
 
 afterEach(cleanup);
@@ -142,7 +138,7 @@ it("leaves every step on by default", async () => {
 });
 
 it("keeps the title box as wide as its widest candidate, whichever title shows", async () => {
-  const long = formatWeekTitle("2026-12-28", "2027-01-03", "en");
+  const long = formatDateRange("2026-12-28", "2027-01-03", "en");
   const candidates = ["1 – 7 Jun 2026", long, html`<b>May</b>`];
   const width = async (title: TemplateResult, sizes?: PeriodStepperOptions["candidates"]) => {
     const view = await draw({ ...base(), title, candidates: sizes });
@@ -204,7 +200,7 @@ it("centres the title large, bold and in figures of one width, capitalised", asy
 });
 
 it("shrinks the title box in a row too narrow for it and wraps the title inside it", async () => {
-  const long = formatWeekTitle("2026-12-28", "2027-01-03", "en");
+  const long = formatDateRange("2026-12-28", "2027-01-03", "en");
   const view = await draw({
     ...base(),
     title: html`<h2>${long}</h2>`,
