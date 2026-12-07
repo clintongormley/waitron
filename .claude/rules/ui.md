@@ -56,8 +56,10 @@ are relative to this file.
   repeated piece with the shared component its Patterns section names; the
   [shared pieces list](../../docs/developers/shared-pieces.md) says where each piece is, and
   [design-system.md](../../docs/developers/design-system.md) how to use it in code. DESIGN.md wins
-  where they disagree. Only the design-review lane edits these three files; a PR that changes a look
-  writes a `Design rule change:` line in its description instead. Nothing guards it.
+  where they disagree. Only the design-review lane edits DESIGN.md; a PR that changes a look writes
+  a `Design rule change:` line in its description instead. A PR that adds, changes or deletes a
+  shared piece updates its entries in the shared pieces list and design-system.md in the same PR,
+  and the design-review lane may prune or reword them (watcher, 2026-12-07). Nothing guards it.
 
 - **A dashboard item a person opens is a real link to an address that opens it** (owner, 2026-12-04, A1844).
   The [spec](../../docs/superpowers/specs/2026-12-04-items-open-as-links-design.md) and
