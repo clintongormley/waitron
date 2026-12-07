@@ -2,7 +2,6 @@ import { css, html, nothing, type TemplateResult } from "lit";
 import { repeat } from "lit/directives/repeat.js";
 import { keyed } from "lit/directives/keyed.js";
 import { cardFrameStyles, type FloorMapTable, type ZoneTab } from "@waitron/ui";
-import { floorMapCopy } from "../state/floor-map.js";
 import { zoneMark, type ZoneJob } from "../widgets/floor-bar.js";
 import { floorOtherZoneStyles, floorZoneMarkStyles } from "../widgets/floor-bar-styles.js";
 
@@ -35,7 +34,6 @@ export function floorOverview(
                     aria-hidden="true"
                     fit-round-captions
                     .tables=${tables}
-                    .copy=${floorMapCopy()}
                     .fitKey=${key}
                     .reducedMotion=${true}
                   ></wt-floor-map>`
