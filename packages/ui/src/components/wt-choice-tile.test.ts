@@ -550,6 +550,69 @@ test("a tile with no size keeps the default tile's 56px height, 18px label and 1
   expect(getComputedStyle(tile.shadowRoot!.querySelector("[part=hint]")!).fontSize).toBe("14px");
 });
 
+test("a large tile is 64px with its 22px bold label 20px in and its muted 18px hint on the same line at the right end", async () => {
+  const tile = await mount(
+    '<wt-choice-tile size="large" check-position="hidden" style="inline-size: 358px" label="10%" hint="€7.32"></wt-choice-tile>',
+  );
+  host.style.setProperty("--wt-color-text-muted", "rgb(90, 91, 92)");
+  host.style.setProperty("--wt-color-text", "rgb(20, 21, 22)");
+  expect(tile.getAttribute("size")).toBe("large");
+  const button = tile.shadowRoot!.querySelector("button")!;
+  const label = tile.shadowRoot!.querySelector<HTMLElement>("[part=label]")!;
+  const hint = tile.shadowRoot!.querySelector<HTMLElement>("[part=hint]")!;
+  const box = button.getBoundingClientRect();
+  expect(box.height).toBe(64);
+  expect(getComputedStyle(label).fontSize).toBe("22px");
+  expect(getComputedStyle(label).fontWeight).toBe("600");
+  expect(getComputedStyle(label).color).toBe("rgb(20, 21, 22)");
+  expect(getComputedStyle(hint).fontSize).toBe("18px");
+  expect(getComputedStyle(hint).color).toBe("rgb(90, 91, 92)");
+  const labelBox = label.getBoundingClientRect();
+  const hintBox = hint.getBoundingClientRect();
+  expect(labelBox.left - box.left).toBe(20);
+  expect(box.right - hintBox.right).toBe(20);
+  expect(hintBox.left).toBeGreaterThan(labelBox.right);
+  expect(hintBox.top + hintBox.height / 2).toBeCloseTo(labelBox.top + labelBox.height / 2, 0);
+  expect(textLines(hint)).toHaveLength(1);
+});
+
+test("picking a large hidden-check tile keeps its pressed state, paints the chosen look and moves nothing", async () => {
+  const tile = await mount(
+    '<wt-choice-tile size="large" check-position="hidden" style="inline-size: 358px" label="10%" hint="€7.32"></wt-choice-tile>',
+  );
+  host.style.setProperty("--wt-color-surface-lifted", "rgb(211, 233, 241)");
+  host.style.setProperty("--wt-color-primary", "rgb(15, 117, 120)");
+  const button = tile.shadowRoot!.querySelector("button")!;
+  const label = tile.shadowRoot!.querySelector("[part=label]")!;
+  const hint = tile.shadowRoot!.querySelector("[part=hint]")!;
+  const before = { label: label.getBoundingClientRect(), hint: hint.getBoundingClientRect() };
+  expect(button.getAttribute("aria-pressed")).toBe("false");
+  expect(getComputedStyle(button).borderTopWidth).toBe("1px");
+  tile.setAttribute("selected", "");
+  await (tile as HTMLElement & { updateComplete: Promise<unknown> }).updateComplete;
+  expect(button.getAttribute("aria-pressed")).toBe("true");
+  expect(tile.shadowRoot!.querySelector("[part=check]")).toBeNull();
+  expect(getComputedStyle(button).borderTopWidth).toBe("2px");
+  expect(getComputedStyle(button).borderInlineStartColor).toBe("rgb(15, 117, 120)");
+  expect(getComputedStyle(button).backgroundColor).toBe("rgb(211, 233, 241)");
+  expect(button.getBoundingClientRect().height).toBe(64);
+  expect(label.getBoundingClientRect().left).toBe(before.label.left);
+  expect(hint.getBoundingClientRect().right).toBe(before.hint.right);
+});
+
+test("a large immediate-action tile with no hint is 64px, its 22px label 20px in, with no pressed state", async () => {
+  const tile = await mount(
+    '<wt-choice-tile size="large" check-position="none" label="Custom amount"></wt-choice-tile>',
+  );
+  const button = tile.shadowRoot!.querySelector("button")!;
+  const label = tile.shadowRoot!.querySelector<HTMLElement>("[part=label]")!;
+  expect(button.hasAttribute("aria-pressed")).toBe(false);
+  expect(tile.shadowRoot!.querySelector("[part=hint]")).toBeNull();
+  expect(button.getBoundingClientRect().height).toBe(64);
+  expect(getComputedStyle(label).fontSize).toBe("22px");
+  expect(label.getBoundingClientRect().left - button.getBoundingClientRect().left).toBe(20);
+});
+
 test("a row-sized action draws its icon at --wt-menu-row-icon-size", async () => {
   const tile = await mount(
     '<wt-choice-tile size="row" check-position="none" label="Print again" hint="Bar"><wt-icon slot="leading" name="printer"></wt-icon></wt-choice-tile>',
