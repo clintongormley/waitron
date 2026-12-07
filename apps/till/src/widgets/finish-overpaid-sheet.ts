@@ -27,6 +27,10 @@ export const finishOverpaidStyles = css`
     --wt-menu-row-padding-end: 0;
   }
 
+  .finish-overpaid-bills wt-menu-row:last-child {
+    --wt-sheet-row-divider-width: 0px;
+  }
+
   .finish-overpaid-block {
     display: grid;
     gap: calc(var(--wt-space-4) + var(--wt-space-1));
@@ -64,15 +68,22 @@ interface OverpaidBlock {
   tip?: () => void;
 }
 
-export function overpaidSettlementBlock(block: OverpaidBlock): TemplateResult {
+export function overpaidSettlementBlock(
+  block: OverpaidBlock,
+  retry: TemplateResult | typeof nothing = nothing,
+): TemplateResult {
   return html`<div class="finish-overpaid-block" data-overpaid-bill=${block.billId}>
     <p>${block.sentence}</p>
-    ${overpaidActions(block.excess, {
-      busy: block.busy,
-      onGiveBack: block.refund,
-      onKeepAsTip: block.tip,
-    })}
-    ${block.status ? html`<p role="status">${block.status}</p>` : nothing}
+    ${
+      block.refund || block.tip
+        ? overpaidActions(block.excess, {
+            busy: block.busy,
+            onGiveBack: block.refund,
+            onKeepAsTip: block.tip,
+          })
+        : nothing
+    }
+    ${block.status ? html`<p role="status">${block.status}</p>` : nothing} ${retry}
   </div>`;
 }
 
@@ -157,6 +168,16 @@ interface FinishOverpaidSheet {
 
 export function finishOverpaidSheet(view: FinishOverpaidSheet): TemplateResult {
   const title = fill(t("table.finish_title"), { table: view.table });
+  const waiting = view.blocks.find(({ status }) => status !== "");
+  const retry = view.retry
+    ? html`<wt-button
+        variant="secondary"
+        data-finish-retry
+        .disabled=${view.busy || view.reading}
+        @click=${view.retry}
+        >${t("bill_pay.retry")}</wt-button
+      >`
+    : nothing;
   return html`<wt-step-sheet
     ${trackDialog()}
     modal
@@ -179,18 +200,13 @@ export function finishOverpaidSheet(view: FinishOverpaidSheet): TemplateResult {
             check
           ></wt-menu-row>`,
       )}
-      ${view.blocks.map((block) => html`<wt-card>${overpaidSettlementBlock(block)}</wt-card>`)}
-      ${
-        view.retry
-          ? html`<wt-button
-              variant="secondary"
-              data-finish-retry
-              .disabled=${view.busy || view.reading}
-              @click=${view.retry}
-              >${t("bill_pay.retry")}</wt-button
-            >`
-          : nothing
-      }
+      ${view.blocks.map(
+        (block) =>
+          html`<wt-card
+            >${overpaidSettlementBlock(block, block === waiting ? retry : nothing)}</wt-card
+          >`,
+      )}
+      ${waiting === undefined ? retry : nothing}
     </div>
     <wt-form-actions slot="footer" .error=${view.error}>
       <wt-button
