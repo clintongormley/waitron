@@ -377,15 +377,14 @@ export class HoursApprovalQueue extends LitElement {
           grid-template-columns: fit-content(50%) minmax(0, 1fr);
         }
         .day-facts:not([data-edit-day]) {
-          grid-template-columns: minmax(calc(var(--wt-tap-min) * 3.5), 32%) minmax(0, 1fr) auto var(
-              --chevron
-            );
+          grid-template-columns:
+            minmax(calc(var(--wt-tap-min) * 3.5), 32%) minmax(0, 1fr)
+            auto var(--chevron);
         }
         [data-edit-day]::part(button) {
-          grid-template-columns: minmax(calc(var(--wt-tap-min) * 3.5), 32%) minmax(
-              0,
-              1fr
-            ) auto auto;
+          grid-template-columns:
+            minmax(calc(var(--wt-tap-min) * 3.5), 32%) minmax(0, 1fr)
+            auto auto;
         }
       }
     `,
