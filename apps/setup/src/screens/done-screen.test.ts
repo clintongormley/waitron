@@ -690,13 +690,13 @@ describe("setup-done-screen", () => {
       "a refused This device",
       { set: { status: "refused", reason: "challenge" } },
       "clock-this-device",
-      "The box could not set its clock from this device. Check this device's date and time, then press This device again.",
+      "The box could not set its clock from this device.",
     ],
     [
       "a screen on the box itself",
       { compare: { result: "same_machine" } },
       undefined,
-      "This screen is on the box itself, so its time does not count. Open this page on a phone, computer or till on the venue's network.",
+      "This screen is on the box itself, so its time does not count.",
     ],
   ] as const)("says what happened after %s", async (_label, answers, press, line) => {
     const clock = clockApi(answers);
@@ -710,16 +710,10 @@ describe("setup-done-screen", () => {
   });
 
   it.each([
-    [
-      "en-GB",
-      "The box did not accept the master key this page holds. Open any of the box's pages on a phone, computer or till on the venue's network and enter the selected backup's master key there.",
-    ],
-    [
-      "es-ES",
-      "El servidor no ha aceptado la clave maestra que guarda esta página. Abre cualquier página del servidor en un móvil, ordenador o caja de la red del local e introduce allí la clave maestra de la copia elegida.",
-    ],
+    ["en-GB", "The box did not accept the master key this page holds."],
+    ["es-ES", "El servidor no ha aceptado la clave maestra que guarda esta página."],
   ] as const)(
-    "if the server refuses the key, says where to enter it, since this screen has no key field, in %s",
+    "on the completion screen, says what failed when the box refuses the saved master key in %s",
     async (locale, line) => {
       setLocale(locale);
       const clock = clockApi({ refuseKey: true });
@@ -775,11 +769,11 @@ describe("setup-done-screen", () => {
   it.each([
     [
       "en-GB",
-      "This page could not get the two times from the box, so Confirm the time and This device stay off. Keep this page open: it asks the box again by itself.",
+      "This page could not get the two times from the box, so Confirm the time and This device stay off.",
     ],
     [
       "es-ES",
-      "Esta página no ha podido obtener las dos horas del servidor, así que Confirmar la hora y Este dispositivo siguen desactivados. Mantén esta página abierta: vuelve a preguntar al servidor por sí sola.",
+      "Esta página no ha podido obtener las dos horas del servidor, así que Confirmar la hora y Este dispositivo siguen desactivados.",
     ],
   ] as const)(
     "while no comparison has answered, says so, keeps both choices off and asks again, in %s",

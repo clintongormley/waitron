@@ -54,14 +54,11 @@ export const finishEn = {
   "done.clock.device_time": "This device's time:",
   "done.clock.confirm": "Confirm the time",
   "done.clock.this_device": "This device",
-  "done.clock.on_box":
-    "This screen is on the box itself, so its time does not count. Open this page on a phone, computer or till on the venue's network.",
-  "done.clock.set_refused":
-    "The box could not set its clock from this device. Check this device's date and time, then press This device again.",
-  "done.clock.key_refused":
-    "The box did not accept the master key this page holds. Open any of the box's pages on a phone, computer or till on the venue's network and enter the selected backup's master key there.",
+  "done.clock.on_box": "This screen is on the box itself, so its time does not count.",
+  "done.clock.set_refused": "The box could not set its clock from this device.",
+  "done.clock.key_refused": "The box did not accept the master key this page holds.",
   "done.clock.unanswered":
-    "This page could not get the two times from the box, so Confirm the time and This device stay off. Keep this page open: it asks the box again by itself.",
+    "This page could not get the two times from the box, so Confirm the time and This device stay off.",
   "done.description.dashboard":
     "Set up your menu, staff, devices and settings, and see your sales.",
   "done.description.till": "Take orders and payments.",
@@ -179,14 +176,11 @@ export const finishEs: Record<keyof typeof finishEn, string> = {
   "done.clock.device_time": "Hora de este dispositivo:",
   "done.clock.confirm": "Confirmar la hora",
   "done.clock.this_device": "Este dispositivo",
-  "done.clock.on_box":
-    "Esta pantalla está en el propio servidor, así que su hora no cuenta. Abre esta página en un móvil, ordenador o caja de la red del local.",
-  "done.clock.set_refused":
-    "El servidor no ha podido ponerse en hora con este dispositivo. Comprueba la fecha y la hora de este dispositivo y vuelve a pulsar Este dispositivo.",
-  "done.clock.key_refused":
-    "El servidor no ha aceptado la clave maestra que guarda esta página. Abre cualquier página del servidor en un móvil, ordenador o caja de la red del local e introduce allí la clave maestra de la copia elegida.",
+  "done.clock.on_box": "Esta pantalla está en el propio servidor, así que su hora no cuenta.",
+  "done.clock.set_refused": "El servidor no ha podido ponerse en hora con este dispositivo.",
+  "done.clock.key_refused": "El servidor no ha aceptado la clave maestra que guarda esta página.",
   "done.clock.unanswered":
-    "Esta página no ha podido obtener las dos horas del servidor, así que Confirmar la hora y Este dispositivo siguen desactivados. Mantén esta página abierta: vuelve a preguntar al servidor por sí sola.",
+    "Esta página no ha podido obtener las dos horas del servidor, así que Confirmar la hora y Este dispositivo siguen desactivados.",
   "done.description.dashboard":
     "Configura la carta, el personal, los dispositivos y los ajustes, y consulta tus ventas.",
   "done.description.till": "Toma pedidos y cobra.",
@@ -308,14 +302,13 @@ export const finishCa: Record<keyof typeof finishEn, string> = {
   "done.clock.device_time": "Hora d’aquest dispositiu:",
   "done.clock.confirm": "Confirma l’hora",
   "done.clock.this_device": "Aquest dispositiu",
-  "done.clock.on_box":
-    "Aquesta pantalla és al mateix servidor i la seva hora no compta. Obre la pàgina en un mòbil, ordinador o caixa de la xarxa del local.",
+  "done.clock.on_box": "Aquesta pantalla és al mateix servidor i la seva hora no compta.",
   "done.clock.set_refused":
-    "El servidor no ha pogut ajustar el rellotge amb l’hora d’aquest dispositiu. Comprova’n la data i l’hora i torna a prémer Aquest dispositiu.",
+    "El servidor no ha pogut ajustar el rellotge amb l’hora d’aquest dispositiu.",
   "done.clock.key_refused":
-    "El servidor no ha acceptat la clau mestra que conserva aquesta pàgina. Obre qualsevol pàgina del servidor en un mòbil, ordinador o caixa de la xarxa del local i introdueix-hi la clau mestra de la còpia seleccionada.",
+    "El servidor no ha acceptat la clau mestra que conserva aquesta pàgina.",
   "done.clock.unanswered":
-    "La pàgina no ha pogut obtenir les dues hores del servidor. Els botons Confirma l’hora i Aquest dispositiu continuen desactivats. Mantén la pàgina oberta. Ho tornarà a demanar automàticament.",
+    "La pàgina no ha pogut obtenir les dues hores del servidor. Els botons Confirma l’hora i Aquest dispositiu continuen desactivats.",
   "done.description.dashboard":
     "Configura el menú, el personal, els dispositius i els ajustos. Consulta les vendes.",
   "done.description.till": "Pren comandes i cobra.",
@@ -417,14 +410,12 @@ export const finishValencia = {
   "done.clock_confirmed": "Hora confirmada. Esta pàgina t’indicarà quan el servidor estiga a punt.",
   "done.clock.device_time": "Hora d’este dispositiu:",
   "done.clock.this_device": "Este dispositiu",
-  "done.clock.on_box":
-    "Esta pantalla està en el mateix servidor i la seua hora no compta. Obri la pàgina en un mòbil, ordinador o caixa de la xarxa del local.",
+  "done.clock.on_box": "Esta pantalla està en el mateix servidor i la seua hora no compta.",
   "done.clock.set_refused":
-    "El servidor no ha pogut ajustar el rellotge amb l’hora d’este dispositiu. Comprova’n la data i l’hora i torna a prémer Este dispositiu.",
-  "done.clock.key_refused":
-    "El servidor no ha acceptat la clau mestra que conserva esta pàgina. Obri qualsevol pàgina del servidor en un mòbil, ordinador o caixa de la xarxa del local i introduïx-hi la clau mestra de la còpia seleccionada.",
+    "El servidor no ha pogut ajustar el rellotge amb l’hora d’este dispositiu.",
+  "done.clock.key_refused": "El servidor no ha acceptat la clau mestra que conserva esta pàgina.",
   "done.clock.unanswered":
-    "La pàgina no ha pogut obtindre les dos hores del servidor. Els botons Confirma l’hora i Este dispositiu continuen desactivats. Mantín la pàgina oberta. Ho tornarà a demanar automàticament.",
+    "La pàgina no ha pogut obtindre les dos hores del servidor. Els botons Confirma l’hora i Este dispositiu continuen desactivats.",
   "done.description.server": "La pàgina del servidor té un botó per a tornar-lo a iniciar.",
   "done.devices.intro": "Com tornar a connectar els dispositius:",
   "done.devices.ip":
