@@ -1,16 +1,15 @@
-import { subscribeLocalDay } from "@waitron/shared";
 import { LitElement, css, html, nothing, type PropertyValues } from "lit";
 import { customElement, property } from "lit/decorators.js";
-import { ChangeObserver, baseStyles, registerIcons } from "@waitron/ui";
+import { baseStyles, registerIcons } from "@waitron/ui";
 import { columnsFor } from "@waitron/printing/src/layout.js";
 import "@waitron/ui/src/components/wt-modal.js";
 import "@waitron/ui/src/components/wt-button.js";
 import "@waitron/ui/src/components/wt-form-actions.js";
 import "@waitron/ui/src/components/wt-icon-button.js";
 import type { A4PrintJobPreview, PrintJobPreview, PrintJobRow } from "../api/printing-api.js";
-import { formatRecentMinute } from "../date-utils.js";
 import { codeMessage } from "../i18n/codes.js";
 import { jobStatusName } from "../i18n/domain.js";
+import { relativeTime } from "./relative-time.js";
 import { printJobLabel } from "./print-job-label.js";
 import { jobErrorMessage, jobStatus, jobStatusTone, jobWaitMessage } from "./printer-job-status.js";
 import { fill, t } from "../i18n/t.js";
@@ -24,11 +23,6 @@ registerIcons({
 
 @customElement("dashboard-print-job-preview")
 export class PrintJobPreviewDialog extends LitElement {
-  constructor() {
-    super();
-    new ChangeObserver(this, subscribeLocalDay);
-  }
-
   static override styles = [
     baseStyles,
     paperStyles,
@@ -176,13 +170,15 @@ export class PrintJobPreviewDialog extends LitElement {
           ><dashboard-status-dot tone=${jobStatusTone(status)}></dashboard-status-dot
           >${jobStatusName(status)}</span
         >
-        <time datetime=${time} data-test="preview-time"
-          >${fill(
-            job.deliveredAt === null
-              ? "printers.preview_queued_at"
-              : "printers.preview_delivered_at",
-            { time: formatRecentMinute(time) },
-          )}</time
+        <span data-test="preview-time"
+          >${relativeTime(
+            t(
+              job.deliveredAt === null
+                ? "printers.preview_queued_at"
+                : "printers.preview_delivered_at",
+            ),
+            time,
+          )}</span
         >
       </p>
       ${[jobErrorMessage(job), jobWaitMessage(job)].map((reason) =>
@@ -214,10 +210,12 @@ export class PrintJobPreviewDialog extends LitElement {
         ${
           this.reprintError
             ? html`<p class="error" role="alert">
-                ${fill("printers.preview_reprint_refused", {
-                  time: formatRecentMinute(this.reprintError.queuedAt),
-                  reason: codeMessage(this.reprintError.code),
-                })}
+                ${relativeTime(
+                  fill("printers.preview_reprint_refused", {
+                    reason: codeMessage(this.reprintError.code),
+                  }),
+                  this.reprintError.queuedAt,
+                )}
               </p>`
             : nothing
         }

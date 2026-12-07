@@ -187,13 +187,10 @@ The printers, tickets and agents in the frames are invented to show every state.
 
 ### Print agents (`p5`)
 
-18. **The tab explains itself in two short paragraphs** (owner rewrote the first draft as
-    "mangled"):
-    - "**Print agents connect Waitron to your printers.** The box has one built in and so does a
-      spare box, so you will rarely need to add one. Add one when a printer is connected to another
-      computer or tablet."
-    - "A printer plugged in by USB or paired by Bluetooth prints only through the agent on that
-      machine. A network printer can print through any of them."
+18. **One short sentence above the table says what print agents do.** A Help bubble explains
+    that the main and spare boxes already have agents, when you would add one and which printers
+    an agent can reach. The owner asked for the shorter explanation and bubble on 7 December
+    2026 at 08:57 CET, as relayed by the watcher in the Lane E `questions.md`.
 
     The tab stays. Agents in an Android app will be paired with the server later, and USB and
     Bluetooth printers reach only their own agent (owner).
@@ -203,9 +200,16 @@ The printers, tickets and agents in the frames are invented to show every state.
       - "The spare box · its address".
       - Otherwise the agent's host.
       - The raw `<a>` host link at `printers-screen.ts:2820` goes. The address shows as text.
-    - **Printers it reaches:** the USB and Bluetooth printers it reports, plus the network printers
-      it last delivered to.
-    - **Bluetooth:** "On", or "Off" with a next step.
+    - **Printers it reaches:** the USB and Bluetooth printers it reports, labelled “(USB)” or
+      “(Bluetooth)”, plus the network printers it last delivered to.
+    - **Bluetooth:** "On", or "Off" with the reported reason, such as "Bluetooth not enabled."
+      or "No Bluetooth adapter found." On 6 December at 23:11 CET, the owner chose
+      “Say why only (Recommended)” for the Off line. This updates the instruction in p5.
+    - **Last heard from** uses the shared check-in display: “Now”, minutes or hours today, then
+      “Yesterday” or a date. Tap or click for the exact date and time.
+      The owner chose “Switch all, then land (Recommended)” on 7 December 2026 at 08:55 CET,
+      as relayed by the watcher in the Lane E `questions.md`. The printer and queue timestamps
+      that used the dashboard's recent-minute formatter use the same display.
     - "Add an agent" is a secondary button beside the search field.
 
 ### Adding a printer (`p6`, `p7`)
@@ -347,10 +351,10 @@ Colours, spacing and type come from the `--wt-*` tokens. Light and dark follow `
     **Print all N on…** button at its end.
 - **Agents explanation:**
   - A bordered surface box above the search.
-  - The first sentence is bold and the rest regular. The second paragraph is muted.
+  - One sentence has a Help bubble beside it.
 - **Agents table:**
-  - "Main" is a small rounded tag (pill), tinted with the fill colour, semibold 12 px.
-  - Bluetooth "Off" has a muted second line with the next step.
+  - "Main" is a small rounded tag using the shared current tone, semibold 12 px.
+  - Bluetooth "Off" has a muted second line with the reported reason.
 - **Found printers (Add window):**
   - Each row has the device name (semibold) and the kind tag (same pill as "Main") on the first
     line, and the muted connection line below.

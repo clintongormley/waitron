@@ -35,10 +35,9 @@ the design system. Follow the controls and behaviour at the new base when matchi
   a `wt-input` with `inputmode="numeric"`. Keep that field and its validation. A1807-2a (#5068)
   shares `amountEntry` and the keypad for till amounts. Printer forms use dashboard fields and
   the landed A1811 `wt-segmented-control` for calibration's Yes/No choices.
-- **PRs 1a, 1b and 7:** A1801 (#4976) already uses `formatRecentMinute` for preview times and late
-  reprint refusals. Printer details already use it for last seen and last print. Preserve those
-  cases and apply the same helper to the remaining printer timestamps in PR7. The server preview
-  already uses shared `qrModules` and `QR_QUIET_ZONE` (#5062). Keep its stored-byte reconstruction.
+- **PRs 1a, 1b and 7:** The server preview uses shared `qrModules` and `QR_QUIET_ZONE` (#5062).
+  Keep its stored-byte reconstruction. The dashboard preview and late reprint refusal display
+  their timestamps through the shared elapsed-time widget from PR 4.
 - **PRs 1b, 3 and 5:** Build against `deliversAsFullInvoice` as used by the current invoice print
   and document-offer paths (#4912). Keep `receipt-print.ts`'s invoice selection and refund drawer
   assignment checks. The printer-wiring fixtures now use POS profiles (`formFactor: "pos"`). Keep
@@ -302,29 +301,71 @@ at 12:11 and 12:14. See the spec’s decision 7.
 
 ## PR 4 · Explain Print agents and the printers they reach
 
-**Decisions 18–19. About 140 product lines and 100 test lines.**
+**Decisions 18–19, frame p5.** Staff can see where a print agent runs, which printers it reaches,
+and whether it can look for Bluetooth printers. The cut covers the agent list and its guide.
+Android pairing, Add printer, calibration and the printer window ship in their own work.
+The 1 December 19:38 watcher note in `~/waitron-campaign-e/archive/questions-to-2026-12-01.md`
+confirms the design record. The queue quotes the owner's “go” in waitron-e7 to queue the build.
 
-- Move the agent tab’s list and explanation into `apps/dashboard/src/screens/print-agents-view.ts`
-  and keep its commands in `printers-screen.ts`. Use `print-agent-management-routes.ts`’s
-  `onThisBox`, `nodeId`, `host` and Bluetooth facts. Use `deps.readMembership` in that route to
-  identify the current spare and its address by `nodeId`. A former box keeps its host text. Render
-  the host as text. Use PR2’s local reporting agent IDs, last delivering agent for raw network
-  printers and registered A4 agent. Preserve distinct office queues sharing a host and do not infer
-  reach from an announced name. Reuse the existing Bluetooth unavailable reasons. Put the secondary
-  Add an agent action beside the shared table search. Use the shared badge for Main when A1802
-  supplies its current/in-use meaning. Keep Main as text until then. PR5 follows the same rule for
-  printer kinds, using the neutral meaning. Put the explanation, headings, labels and next steps
-  in `i18n/strings.ts`.
-- **Red then green.** In `printers-screen.test.ts`, use different current, spare and independent
-  agents, matching local reports, a network printer last delivered by a different agent and two A4
-  queues on the same host. Assert readable names under the right agents, a plain host with no raw
-  link, and distinct Off with a next step and no fresh report. Keep keyboard, pairing, Delete and
-  saved-agent return checks and `printer-agent.unsaved.test.ts`. In server
-  `print-api.printer-wiring.test.ts`, check current, spare and former-box IDs against the held
-  membership.
-- **Finish.** Staff can tell what each agent does, where it runs and whether it is the one they
-  need. Compare p5 and update `print-agents` in both guides. Android pairing stays with its later
-  work. Use the current agent result and enrolment paths.
+1. In `apps/server/src/print-agent-management-routes.ts` and `PrintAgentRow` in
+   `apps/dashboard/src/api/printing-api.ts`, add `spare: { address: string | null } | null` to
+   the existing management list. Use one `deps.readMembership()` snapshot after the existing
+   permission check. Use `standingOf` and match `nodeId` for a serving secondary, with this box
+   taking precedence. Take the display host and port from `contactUrl`. The spare keeps its label
+   when the chart has no address. Other agents show their reported host. Extend the mount in
+   `print-api.printer-wiring.test.ts` to accept a `signedMembershipDoc` fixture from
+   `testing/membership-doc-fixture.ts`. First show the route test failing on the missing data.
+   Cover this box, a spare with and without an address, and former boxes with evicted and revoked
+   IDs. Keep the existing access checks.
+2. In `apps/dashboard/src/screens/print-agents-view.ts`, draw the short explanation, Help bubble
+   and five columns. Reuse the screen's `wt-data-table` and its saved view, including the `host` and
+   `lastSeen` column keys. Show one Add an agent button in `toolbar-end` when active agents exist.
+   Keep the empty-table Add in `empty-action`. Change `printers-screen.ts`'s `#tabAction` to find
+   the active toolbar or empty action so closing, deleting and the first Add can restore focus.
+   Keep editing, row menus and pairing in the screen. Use `wt-lozenge tone="current"` for Main.
+   Render addresses as text, including when a setup URL exists. Add labels and explanations in
+   `i18n/strings.ts` and `i18n/strings/printers.ts` for all four Dashboard languages.
+   Replace the old On this box and On another box markers and their translations. Preserve the
+   location information for retained agents using the same Runs on wording. Follow p5 for the
+   colour of agent names and use the Printers tab's horizontal scroll on phones. Keep Name and
+   Runs on visible at the start, with the row menu pinned.
+3. Reuse the printer lists the screen loads. Show a saved USB or Bluetooth printer under every
+   active agent whose report names it as currently visible, with its connection in parentheses.
+   Printers keeps showing the newest reporter. The watcher cleared this at 23:25 CET on
+   6 December after the review reproduced a shared printer. Use `lastPrintAgentId` for raw network
+   printers and the registered `agentId` for office printers, keeping separate queue IDs on one
+   host. Use On for available,
+   Off for a reported unavailability, and a missing value for no recent report. Give `failed`
+   and `dbus_unreachable` distinct factual reasons in `printer-bluetooth-commands.ts`. The
+   watcher cleared the other work on 6 December at 21:11 CET. At 23:11 CET the owner chose
+   “Say why only (Recommended)”. Put the reported reason below Off and record the choice in
+   decision 19.
+4. First extend `printers-screen.test.ts` and watch the old view fail the new row assertions.
+   Use separate main, spare and independent agents, a scan-only Bluetooth report and stale USB
+   report, a raw network printer delivered through a different agent from the one that found it,
+   and two office queues on one host. Give two agents live reports for one Bluetooth printer and
+   check both agent rows and the newest reporter in Printers. Check plain addresses,
+   On, Off and no recent Bluetooth report, and one Add action with focus after pairing or closing.
+   Carry forward the old markers' active and retained location checks and search coverage through
+   Runs on, and check the Main lozenge in place of the old marker's font.
+   Keep phone fit, saved columns, editing and `printer-agent.unsaved.test.ts` coverage. Run the
+   changed Server and Dashboard suites again after implementation, plus `product-file-size`,
+   `dashboard-table-customisation`, `staff-catalogues` and the guide guards.
+5. Update `print-agents` in `apps/server/src/guide/{en,es}/printers.md` and the A1776 backlog line.
+   Compare p5 at 390 px and desktop, in English and Spanish, light and dark. Send the comparison
+   to Lane P and then the owner. Use two finish-branch reads for the Server–Dashboard contract.
+   Wait for current-head CI and the owner's visual decision before landing.
+6. The owner’s 7 December decisions at 08:55 and 08:57 CET, relayed in Lane E `questions.md`,
+   move the agent explanation into the shared Help bubble and move recent-minute timestamps across
+   Printers, Print queue, Print agents and their windows to `relativeTime()`. Keep the original
+   timestamps for sorting and show the exact date and time on demand. Check that the elapsed
+   words update without rereading the lists.
+7. On 7 December at 10:13 CET the watcher cleared shared inline placement for the Help badge.
+   Use it in Print agents, menu rows, Floor plans and the Calendar key. Menu rows keep their larger
+   tap target. Compare each existing caller before and after the change.
+
+**Estimate.** About 210 product and 135 test lines, plus the relocated table rendering and guides.
+The screen is 5,737 lines at `c39a055617` against a cap of 5,750.
 
 ## PR 5 · Choose what the printer prints before adding it
 
@@ -446,8 +487,8 @@ guide.**
   confirmation and the modal's close and focus hooks. Preserve the office limits and the printer’s
   saved paper and connection details.
 - Add queue and agent help through `help-guide.ts` and the two tab views with `mode="help-mode"`.
-  Use the dashboard's `formatRecentMinute` in the tab views, detail and `i18n/alert-messages.ts`
-  where the printer copy takes an instant. Keep the preview's landed formatter. Give the stuck-jobs
+  Keep the shared time display from PR 4 wherever the screen and preview show past timestamps.
+  Give the stuck-jobs
   alert singular and plural forms and use Delete… on confirmation openers. In both
   `guide/{en,es}/printers.md` files, consolidate the instructions shipped with PRs 1a through 6,
   preserve all anchors and leave the card reader instructions intact. Retire the terminal firmware

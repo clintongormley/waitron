@@ -37,6 +37,7 @@ const agents: PrintAgentRow[] = [
     host: null,
     nodeId: null,
     onThisBox: false,
+    spare: null,
     bluetooth: null,
     lastSeenAt: "2026-08-25T14:30:00.000Z",
     setupUrl: null,
@@ -47,8 +48,9 @@ const agents: PrintAgentRow[] = [
     name: "Bar agent",
     active: false,
     host: null,
-    nodeId: "n1", // self-enrolled + revoked: axe scans the provenance marker and the allow-again control
+    nodeId: "n1",
     onThisBox: true,
+    spare: null,
     bluetooth: null,
     lastSeenAt: null,
     setupUrl: null,

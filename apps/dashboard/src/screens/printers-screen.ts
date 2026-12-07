@@ -1,4 +1,3 @@
-import { subscribeLocalDay } from "@waitron/shared";
 import { LitElement, type PropertyValues, type TemplateResult, css, html, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import { tableNoMatches } from "@waitron/dashboard-kit";
@@ -6,7 +5,6 @@ import { createLabelComparator } from "@waitron/shared";
 import { ifDefined } from "lit/directives/if-defined.js";
 import {
   DialogEntryHistory,
-  ChangeObserver,
   rowActionTail,
   focusFirstInvalid,
   FormFeedback,
@@ -53,6 +51,15 @@ import {
 } from "./discovered-printers.js";
 import { discoveredPrinterAgentDetails } from "./discovered-printer-agent-details.js";
 import {
+  agentLocation,
+  printAgentColumns,
+  printAgentRows,
+  printAgentsIntro,
+  printAgentsStyles,
+  printAgentsTable,
+  type PrintAgentTableRow,
+} from "./print-agents-view.js";
+import {
   BLUETOOTH_PIN,
   BLUETOOTH_UNAVAILABLE_TEXT,
   commandKey,
@@ -89,11 +96,10 @@ import {
   jobReason,
   jobStatus,
 } from "../widgets/printer-job-status.js";
-import { formatRecentMinute } from "../date-utils.js";
 import {
   printerAttentionStatuses,
   printerAttentionGroup,
-  printerLastPrinted,
+  printerTime,
   printerListName,
   printerListRows,
   printerReach,
@@ -177,13 +183,6 @@ type PrinterFilterOptions = NonNullable<DataTableColumn<PrinterTableRow>["filter
 
 function printerRowId(r: PrinterTableRow): string {
   return r.kind === "receipt" ? r.printer.id : r.row.id;
-}
-
-function agentProvenance(agent: PrintAgentRow): { text: string; self: boolean } | null {
-  if (agent.nodeId === null) return null;
-  return agent.onThisBox
-    ? { text: t("printers.provenance_self"), self: true }
-    : { text: t("printers.provenance_other_box"), self: false };
 }
 
 function hasErrors(errors: DetailEditErrors): boolean {
@@ -302,11 +301,6 @@ export const DISCOVERY_RENEW_MS = 60_000;
 
 @customElement("dashboard-printers-screen")
 export class PrintersScreen extends LitElement {
-  constructor() {
-    super();
-    new ChangeObserver(this, subscribeLocalDay);
-  }
-
   static override styles = [
     baseStyles,
     pageTitleStyles,
@@ -314,6 +308,7 @@ export class PrintersScreen extends LitElement {
     settingsCardStyles,
     printerEditStyles,
     printerCalibrationStyles,
+    printAgentsStyles,
     printerListStyles,
     printerQueueStyles,
     css`
@@ -2495,13 +2490,6 @@ export class PrintersScreen extends LitElement {
     }
   }
 
-  // ── Formatting helpers ───────────────────────────────────────────────────────────────────────────
-
-  #timestamp(iso: string | null): string {
-    if (iso === null) return t("printers.last_seen_never");
-    return formatRecentMinute(iso);
-  }
-
   // ── Renderers ────────────────────────────────────────────────────────────────────────────────────
 
   #agentActions(agent: PrintAgentRow): TemplateResult {
@@ -2553,9 +2541,7 @@ export class PrintersScreen extends LitElement {
           <div class="details">
             <span class="label" data-test="join-label-${request.id}">${request.label}</span>
             <span class="meta">
-              <span data-test="join-asked-${request.id}"
-                >${formatRecentMinute(request.createdAt)}</span
-              >
+              <span data-test="join-asked-${request.id}">${printerTime(request.createdAt)}</span>
               ${
                 request.previouslyDenied
                   ? html`<span> · ${t("printers.join_previously_denied")}</span>`
@@ -2631,114 +2617,33 @@ export class PrintersScreen extends LitElement {
   }
 
   #agentColumnLocale = "";
-  #agentColumnList: DataTableColumn<PrintAgentRow>[] = [];
+  #agentColumnList: DataTableColumn<PrintAgentTableRow>[] = [];
 
-  #agentColumns(): DataTableColumn<PrintAgentRow>[] {
+  #agentColumns(): DataTableColumn<PrintAgentTableRow>[] {
     const locale = currentLocale();
     if (locale !== this.#agentColumnLocale) {
       this.#agentColumnLocale = locale;
-      this.#agentColumnList = this.#buildAgentColumns();
+      this.#agentColumnList = printAgentColumns((agent) => this.#agentActions(agent));
     }
     return this.#agentColumnList;
   }
 
-  #buildAgentColumns(): DataTableColumn<PrintAgentRow>[] {
-    return [
-      {
-        key: "name",
-        label: t("printers.name"),
-        sortValue: (a) => a.name,
-        searchValue: (a) => a.name,
-        cell: (a) =>
-          html`<span data-test=${`agent-row-${a.id}`}
-            ><span data-test=${`agent-name-${a.id}`}>${a.name}</span></span
-          >`,
-      },
-      {
-        key: "host",
-        choosable: "shown",
-        label: t("printers.agent_host"),
-        searchValue: (a) => [a.host ?? "", agentProvenance(a)?.text ?? ""].join(" "),
-        cell: (a) => {
-          const provenance = agentProvenance(a);
-          return html`${
-            a.setupUrl && /^https?:\/\//i.test(a.setupUrl)
-              ? html`<a href=${a.setupUrl} target="_blank" rel="noopener noreferrer"
-                  >${a.host ?? t("printers.agent_setup")}</a
-                >`
-              : (a.host ?? (a.nodeId === null ? t("printers.not_reported") : nothing))
-          }
-          ${
-            provenance === null
-              ? nothing
-              : html` <span
-                  part="printer-provenance"
-                  data-test=${provenance.self ? `agent-provenance-${a.id}` : `agent-provenance-other-${a.id}`}
-                  >${provenance.text}</span
-                >`
-          }`;
-        },
-      },
-      {
-        key: "lastSeen",
-        choosable: "shown",
-        label: t("printers.last_seen"),
-        sortValue: (a) => a.lastSeenAt,
-        cell: (a) =>
-          html`<span data-test=${`agent-last-seen-${a.id}`}
-            >${this.#timestamp(a.lastSeenAt)}</span
-          >`,
-      },
-      {
-        key: "actions",
-        label: t("printers.actions"),
-        pinned: "end",
-        cell: (a) => this.#agentActions(a),
-      },
-    ];
-  }
-
   #renderAgentsSection(): TemplateResult {
+    const rows = printAgentRows(this.agents, this.printers, this.pagePrinters, this.discovered);
+    const unread = rows.length === 0 && this.#queries.failing("listAgents");
     return html`<section>
-      <div class="agent-actions">${this.#renderAddAgent()}</div>
-      ${this.#unreadTable(
-        this.agents.every((agent) => !agent.active) && this.#queries.failing("listAgents"),
-        (errorMessage) =>
-          html`<wt-data-table
-            noMatchesMessage=${tableNoMatches()}
-            filterSearchPlaceholder=${t("categories.combobox_search")}
-            filterNoResultsLabel=${t("categories.combobox_no_results")}
-            data-test="agents-table"
-            wrap-to-fit
-            searchable
-            searchLabel=${t("printers.agents_search")}
-            viewKey="waitron.printers.agents.table"
-            customiseColumnsLabel=${t("table.customise_columns")}
-            customiseLabel=${t("table.customise")}
-            restoreColumnsLabel=${t("table.restore_columns")}
-            doneLabel=${t("table.done")}
-            moveColumnLabel=${t("table.move_column")}
-            showColumnLabel=${t("table.show_column")}
-            hideColumnLabel=${t("table.hide_column")}
-            alwaysShownColumnLabel=${t("table.column_always_shown")}
-            lastShownColumnLabel=${t("table.column_last_shown")}
-            columnPositionLabel=${t("table.column_position")}
-            filtersLabel=${t("table.filters")}
-            filteredColumnLabel=${t("table.filtered_column")}
-            filtersClearAllLabel=${t("table.filters_clear_all")}
-            filtersCloseLabel=${t("table.filters_close")}
-            aria-label=${t("printers.agents_title")}
-            .rows=${this.agents.filter((agent) => agent.active)}
-            .columns=${this.#agentColumns()}
-            .rowKey=${(a: PrintAgentRow) => a.id}
-            .rowClick=${(a: PrintAgentRow, opener: HTMLElement) => this.#openAgentEditor(a, opener)}
-            .rowClickLabel=${(a: PrintAgentRow) => `${t("action.edit")}: ${a.name}`}
-            .loading=${this.loading}
-            .loadingMessage=${t("printers.table_loading")}
-            .emptyMessage=${t("printers.no_agents")}
-            .errorMessage=${errorMessage}
-            >${this.agents.every((agent) => !agent.active) ? this.#renderAddAgent("empty-action") : nothing}</wt-data-table
-          >`,
+      ${printAgentsIntro()} ${unread ? this.#renderAddAgent() : nothing}
+      ${this.#unreadTable(unread, (errorMessage) =>
+        printAgentsTable(
+          rows,
+          this.#agentColumns(),
+          this.loading,
+          errorMessage,
+          unread
+            ? nothing
+            : this.#renderAddAgent(rows.length === 0 ? "empty-action" : "toolbar-end"),
+          (agent, opener) => this.#openAgentEditor(agent, opener),
+        ),
       )}
     </section>`;
   }
@@ -2762,20 +2667,20 @@ export class PrintersScreen extends LitElement {
               <p>${t("printers.add_agent_retained_hint")}</p>
               ${this.agents
                 .filter((agent) => !agent.active)
-                .map(
-                  (agent) =>
-                    html`<p data-test=${`retained-agent-${agent.id}`}>
-                      ${agent.name}${agent.nodeId !== null ? html` · ${agentProvenance(agent)?.text}` : nothing}
-                      <wt-button
-                        variant="primary"
-                        data-test=${`allow-agent-${agent.id}`}
-                        ?disabled=${this.submitting}
-                        ?loading=${this.allowingAgentId === agent.id}
-                        @click=${() => void this.#allowAgent(agent.id)}
-                        >${t("action.add")}</wt-button
-                      >
-                    </p>`,
-                )}
+                .map((agent) => {
+                  const location = agent.nodeId === null ? null : agentLocation(agent);
+                  return html`<p data-test=${`retained-agent-${agent.id}`}>
+                    ${agent.name}${location === null ? nothing : ` · ${location}`}
+                    <wt-button
+                      variant="primary"
+                      data-test=${`allow-agent-${agent.id}`}
+                      ?disabled=${this.submitting}
+                      ?loading=${this.allowingAgentId === agent.id}
+                      @click=${() => void this.#allowAgent(agent.id)}
+                      >${t("action.add")}</wt-button
+                    >
+                  </p>`;
+                })}
             </section>`
           : nothing
       }
@@ -2875,7 +2780,9 @@ export class PrintersScreen extends LitElement {
         }}
       ></wt-input>
       <p>${t("printers.agent_host")}: ${agent.host ?? t("printers.not_reported")}</p>
-      <p>${t("printers.last_seen")}: ${this.#timestamp(agent.lastSeenAt)}</p>
+      <p>
+        ${t("printers.agent_last_heard_from")}: ${printerTime(agent.lastSeenAt, { dayOnly: true })}
+      </p>
       <wt-form-actions slot="footer" .error=${bottomMessage(this.#bluetoothRefusal(this.errorKey))}>
         <wt-button
           slot="cancel"
@@ -3752,7 +3659,7 @@ export class PrintersScreen extends LitElement {
     if (seen)
       connection.push({
         label: t("printers.last_seen"),
-        value: formatRecentMinute(seen.lastSeenAt),
+        value: printerTime(seen.lastSeenAt, { dayOnly: true }),
         dataTest: "printer-detail-last-seen",
       });
     const paper: SettingsRow[] = [
@@ -3790,9 +3697,7 @@ export class PrintersScreen extends LitElement {
             },
             {
               label: t("printers.last_print"),
-              value: p.lastPrintAt
-                ? formatRecentMinute(p.lastPrintAt)
-                : t("printers.last_seen_never"),
+              value: printerTime(p.lastPrintAt || null),
               dataTest: "printer-detail-last-print",
             },
           ],
@@ -3893,8 +3798,17 @@ export class PrintersScreen extends LitElement {
     device: Pick<DiscoveredPrinter, "agentName" | "lastSeenAt"> | undefined,
   ): TemplateResult | typeof nothing {
     if (device === undefined || device.agentName === null) return nothing;
+    const { agentName, lastSeenAt } = device;
     return html`<div data-test=${`printer-last-seen-${printerId}`} part="printer-meta">
-      ${fill("printers.seen_at", { agent: device.agentName, time: formatRecentMinute(device.lastSeenAt) })}
+      ${t("printers.seen_at")
+        .split(/(\{agent\}|\{time\})/)
+        .map((part) =>
+          part === "{agent}"
+            ? agentName
+            : part === "{time}"
+              ? printerTime(lastSeenAt, { dayOnly: true })
+              : part,
+        )}
     </div>`;
   }
 
@@ -4069,13 +3983,13 @@ export class PrintersScreen extends LitElement {
         cell: (r) => {
           if (r.kind === "receipt")
             return html`<span part="printer-last-printed"
-              >${printerLastPrinted(r.printer.lastPrintAt)}</span
+              >${printerTime(r.printer.lastPrintAt)}</span
             >`;
           const summary = this.pagePrinterSummaries.get(r.row.id);
           return html`<span
             part="printer-last-printed"
             data-test=${`page-printer-last-print-${r.row.id}`}
-            >${summary === undefined ? "—" : printerLastPrinted(summary.lastPrintAt)}</span
+            >${summary === undefined ? "—" : printerTime(summary.lastPrintAt)}</span
           >`;
         },
       },
@@ -4222,7 +4136,7 @@ export class PrintersScreen extends LitElement {
     </dashboard-row-actions>`;
   }
 
-  #renderAddAgent(slot?: "empty-action"): TemplateResult {
+  #renderAddAgent(slot?: "empty-action" | "toolbar-end"): TemplateResult {
     return html`<wt-button
       slot=${ifDefined(slot)}
       variant="secondary"
@@ -4370,14 +4284,14 @@ export class PrintersScreen extends LitElement {
         choosable: "shown",
         label: t("printers.queued_at"),
         sortValue: (j) => j.createdAt,
-        cell: (j) => html`<span part="job-date">${this.#timestamp(j.createdAt)}</span>`,
+        cell: (j) => html`<span part="job-date">${printerTime(j.createdAt)}</span>`,
       },
       {
         key: "delivered",
         choosable: "shown",
         label: t("printers.delivered_at"),
         sortValue: (j) => j.deliveredAt,
-        cell: (j) => html`<span part="job-date">${this.#timestamp(j.deliveredAt)}</span>`,
+        cell: (j) => html`<span part="job-date">${printerTime(j.deliveredAt)}</span>`,
       },
       ...(this.canManage ? [movePrintoutColumn((job) => this.#reprint(job, true))] : []),
       {
@@ -4562,7 +4476,11 @@ export class PrintersScreen extends LitElement {
   }
 
   #tabAction(key: "open-add-printer" | "open-add-agent"): HTMLElement | null {
-    return this.renderRoot.querySelector<HTMLElement>(`[data-test="${key}"]:not([slot])`);
+    return this.renderRoot.querySelector<HTMLElement>(
+      key === "open-add-agent"
+        ? '[data-test="open-add-agent"]'
+        : '[data-test="open-add-printer"]:not([slot])',
+    );
   }
 
   #restoreEditFocus(): void {

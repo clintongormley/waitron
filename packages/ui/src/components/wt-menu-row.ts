@@ -85,11 +85,7 @@ export class WtMenuRow extends LitElement {
         min-width: 0;
       }
 
-      /* Beats the badge's own :host rules, which hang it over a corner at a smaller size. */
-      wt-help-tooltip[data-help-on] {
-        position: static;
-        margin: 0;
-        flex: none;
+      wt-help-tooltip {
         --wt-help-badge-target: var(--wt-tap-min);
       }
     `,
@@ -159,6 +155,7 @@ export class WtMenuRow extends LitElement {
       this.help
         ? html`<wt-help-tooltip
             mode="help-mode"
+            placement="inline"
             data-keep-open
             aria-label=${this.helpLabel}
             guide-href=${this.guideHref}

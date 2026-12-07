@@ -22,10 +22,6 @@ export const calendarKeyStyles = css`
     gap: var(--wt-space-1) var(--wt-space-2);
     margin-block: var(--wt-space-2);
   }
-  .calendar-key wt-help-tooltip[data-help-on] {
-    position: static;
-    margin: 0;
-  }
   .key {
     flex-wrap: wrap;
     gap: var(--wt-space-2) calc(var(--wt-space-4) + var(--wt-field-line-width-active));
@@ -113,6 +109,7 @@ export function calendarKey(view: "year" | "month" | "week") {
     </ul>
     <wt-help-tooltip
       mode="help-mode"
+      placement="inline"
       aria-label=${t("calendar.key_label")}
       guide-href=${guideHref("calendar-marks")}
       guide-label=${t("calendar.key_guide")}
