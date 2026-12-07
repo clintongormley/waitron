@@ -601,7 +601,7 @@ export class DevicesScreen extends LitElement {
 
   #restoreDeviceAddress(): void {
     if (this.#url.read("dashboard") !== "devices") return;
-    this.profileFilterId = this.#url.read("profile");
+    this.profileFilterId = this.#url.read("devices-profile");
     const id = this.#url.read("device");
     if (id === this.#addressDevice) return;
     const previous = this.#addressDevice;
@@ -1881,7 +1881,7 @@ export class DevicesScreen extends LitElement {
       .emptyMessage=${t("devices.no_devices")}
       @wt-filter-change=${(event: CustomEvent<{ filters: Record<string, unknown> }>) => {
         if (this.profileFilterId !== null && event.detail.filters.profile !== this.profileFilterId)
-          void this.#url.write({ profile: null }, true);
+          void this.#url.write({ "devices-profile": null }, true);
       }}
     ></wt-data-table>`;
   }

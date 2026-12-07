@@ -1,4 +1,4 @@
-import { afterEach, expect, it, vi } from "vitest";
+import { afterEach, expect, it, onTestFinished, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import { navigationGuardFor } from "@waitron/ui";
 import {
@@ -69,6 +69,19 @@ it("restores a filtered address on startup", async () => {
   });
   await expect.element(page.getByText("Counter till", { exact: true })).toBeVisible();
   await expect.element(page.getByText("Bar terminal", { exact: true })).not.toBeInTheDocument();
+});
+
+it("opens the profile list from the sidebar without opening an editor", async () => {
+  const viewport: [number, number] = [innerWidth, innerHeight];
+  onTestFinished(() => page.viewport(...viewport));
+  await page.viewport(1280, 800);
+  const { app } = await mountProfileApp({ path: "/devices/profile/dp1", devices });
+  const item = () =>
+    app.shadowRoot!.querySelector<HTMLElement>(".sidebar [data-test=nav-device-profiles]");
+  await expect.poll(item).toBeTruthy();
+  await userEvent.click(item()!);
+  await expect.poll(() => location.pathname).toBe("/device-profiles");
+  await expect.element(page.getByRole("heading", { name: "Device profiles" })).toBeVisible();
 });
 
 it("keeps unrelated devices off screen while the linked profile label loads", async () => {
