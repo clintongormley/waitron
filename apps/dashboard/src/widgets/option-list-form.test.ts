@@ -804,15 +804,23 @@ it("offers the same saved option address on the row and its Edit action", async 
       ["auxclick", { button: 1 }],
     ] as const) {
       let leftToBrowser = false;
-      link!.addEventListener(
-        type,
-        (event) => {
-          leftToBrowser = !event.defaultPrevented;
-          event.preventDefault();
-        },
-        { once: true },
-      );
-      link!.dispatchEvent(new MouseEvent(type, { ...options, bubbles: true, cancelable: true }));
+      const event = new MouseEvent(type, {
+        ...options,
+        bubbles: true,
+        composed: true,
+        cancelable: true,
+      });
+      const observe = (received: Event) => {
+        if (received !== event) return;
+        leftToBrowser = !received.defaultPrevented;
+        received.preventDefault();
+      };
+      window.addEventListener(type, observe);
+      try {
+        link!.dispatchEvent(event);
+      } finally {
+        window.removeEventListener(type, observe);
+      }
       expect(leftToBrowser).toBe(true);
       expect(editor(el).open).toBe(false);
     }
