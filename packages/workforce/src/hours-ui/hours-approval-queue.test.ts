@@ -865,7 +865,9 @@ it.each([
       const end = pieces[1]!.parentElement!.cloneNode(true) as HTMLElement;
       end.style.cssText = "position: absolute; display: inline-block; text-wrap: nowrap";
       dated!.append(end);
-      const endFits = end.getBoundingClientRect().width <= dated!.parentElement!.clientWidth;
+      const endFits =
+        end.getBoundingClientRect().width <=
+        parseFloat(getComputedStyle(dated!.parentElement!).width);
       end.remove();
       expect(date!.top === time!.top).toBe(endFits);
       expect([ownRange, sameDay].map((range) => range!.textContent)).toEqual([
@@ -876,7 +878,9 @@ it.each([
         const whole = range.cloneNode(true) as HTMLElement;
         whole.style.cssText += "; position: absolute; display: inline-block; text-wrap: nowrap";
         range.after(whole);
-        const fits = whole.getBoundingClientRect().width <= range.parentElement!.clientWidth;
+        const fits =
+          whole.getBoundingClientRect().width <=
+          parseFloat(getComputedStyle(range.parentElement!).width);
         whole.remove();
         expect(lineCount(range) === 1, `"${range.textContent}" on one line`).toBe(fits);
       }
