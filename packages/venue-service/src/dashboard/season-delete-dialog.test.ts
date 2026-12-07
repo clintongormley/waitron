@@ -48,12 +48,20 @@ it("keeps Delete available after a failed impact read and shows any write refusa
   expect(shared!.copy?.heading).toBe("Delete Spring?");
   expect(shared!.impact?.target).toEqual({ id: "spring", name: "Spring" });
   expect(confirm().disabled).toBe(false);
+  const sharedEvent = vi.fn();
+  el.addEventListener("wt-delete-confirm", sharedEvent);
+  el.addEventListener("wt-close", sharedEvent);
   await userEvent.click(confirm());
   await expect
     .poll(() => actions().querySelector("wt-form-actions")!.error)
     .toBe("The change could not be saved.");
   expect(confirm().disabled).toBe(false);
   expect(saveSeasons).toHaveBeenCalledWith({ save: [], delete: ["spring"] }, 4);
+  const cancelled = vi.fn();
+  el.addEventListener("season-cancel", cancelled);
+  await userEvent.click(actions().querySelector<HTMLElement>("[data-test=delete-cancel]")!);
+  expect(cancelled).toHaveBeenCalledOnce();
+  expect(sharedEvent).not.toHaveBeenCalled();
 });
 
 it("reads the new impact and asks for confirmation again after the business-day start changes", async () => {

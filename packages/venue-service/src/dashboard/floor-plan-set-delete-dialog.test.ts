@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, expect, it } from "vitest";
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { setLocale } from "@waitron/dashboard-kit";
 import { applyTokens } from "@waitron/ui";
 import type {
@@ -110,6 +110,8 @@ it("asks no Replace with when no period uses the set", async () => {
 it("sends null for the default and the chosen set's id otherwise", async () => {
   const el = await mount(impactOf());
   const sent: unknown[] = [];
+  const sharedConfirm = vi.fn();
+  el.addEventListener("wt-delete-confirm", sharedConfirm);
   el.addEventListener("floor-plan-set-delete-confirm", (event) =>
     sent.push((event as CustomEvent).detail),
   );
@@ -120,6 +122,7 @@ it("sends null for the default and the chosen set's id otherwise", async () => {
     { setId: "dinner", replaceWith: null },
     { setId: "dinner", replaceWith: "private" },
   ]);
+  expect(sharedConfirm).not.toHaveBeenCalled();
 });
 
 it("draws Delete quiet and inert while the impact loads", async () => {
@@ -151,9 +154,12 @@ it("says the read failed and offers Try again", async () => {
   await el.updateComplete;
   expect(bottom(el)).toBe("What deleting it changes could not be read.");
   const retries: Event[] = [];
+  const sharedRetry = vi.fn();
+  el.addEventListener("wt-delete-retry", sharedRetry);
   el.addEventListener("floor-plan-set-delete-retry", (event) => retries.push(event));
   dialogRoot(el).querySelector<HTMLElement>("[data-test=delete-retry]")!.click();
   expect(retries).toHaveLength(1);
+  expect(sharedRetry).not.toHaveBeenCalled();
   expect(confirm(el).disabled).toBe(true);
 });
 
@@ -196,6 +202,8 @@ it.each([false, true])(
 it("closes on Cancel and stays while a delete is sent", async () => {
   const el = await mount(impactOf());
   const closes: Event[] = [];
+  const sharedClose = vi.fn();
+  el.addEventListener("wt-close", sharedClose);
   el.addEventListener("floor-plan-set-delete-close", (event) => closes.push(event));
   el.busy = true;
   await el.updateComplete;
@@ -206,6 +214,7 @@ it("closes on Cancel and stays while a delete is sent", async () => {
   await el.updateComplete;
   dialogRoot(el).querySelector<HTMLElement>("[data-test=delete-cancel]")!.click();
   await expect.poll(() => closes.length).toBe(1);
+  expect(sharedClose).not.toHaveBeenCalled();
 });
 
 it("speaks Spanish", async () => {

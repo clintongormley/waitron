@@ -137,7 +137,7 @@ export class SeasonDeleteDialog extends LitElement {
       @wt-delete-retry=${(event: Event) => event.stopPropagation()}
       @wt-close=${(event: Event) => {
         event.stopPropagation();
-        if (!this.busy) this.close("season-cancel");
+        this.close("season-cancel");
       }}
     >
       ${

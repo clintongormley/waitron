@@ -1,3 +1,4 @@
+import { html } from "lit";
 import { deleteTargetName } from "@waitron/shared";
 import type { DeleteDialogCopy } from "@waitron/ui";
 import { codeOf } from "@waitron/dashboard-kit";
@@ -63,7 +64,7 @@ export function namedDeleteCopy(heading: string): DeleteDialogCopy {
     refusals: "",
     ends: "",
     removes: "",
-    irreversible: t("venue.delete_irreversible"),
+    irreversible: html`<strong>${t("venue.delete_irreversible")}</strong>`,
     cancel: t("venue.cancel"),
     confirm: t("venue.delete"),
     retry: t("venue.delete_retry"),

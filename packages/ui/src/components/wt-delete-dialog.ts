@@ -40,7 +40,7 @@ type DeleteDialogWords<Line = string> = {
 
 export type DeleteDialogCopy = DeleteDialogWords & {
   removes: string;
-  irreversible?: string;
+  irreversible?: DeleteDialogLine;
   targetDetail?: string;
   nameInHeading?: boolean;
   item: (item: DeleteImpactItem) => string;
@@ -344,9 +344,7 @@ export class WtDeleteDialog extends LitElement {
                 <slot></slot>
                 ${
                   irreversible
-                    ? html`<p class="irreversible" data-irreversible>
-                        ${!compact && copy.nameInHeading ? html`<strong>${irreversible}</strong>` : irreversible}
-                      </p>`
+                    ? html`<p class="irreversible" data-irreversible>${irreversible}</p>`
                     : nothing
                 }
                 ${
