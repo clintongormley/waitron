@@ -93,7 +93,7 @@ test.each([
 
 test.each([
   ["2026-12-13", "Operation: 7–13\u00a0dic\u00a02026"],
-  ["2026-12-07", "Operation: 7 dic 2026"],
+  ["2026-12-07", "Operation: 7\u00a0dic\u00a02026"],
 ])("shows the approved closed-range label when the end is %s", async (to, label) => {
   const el = (await mount(
     '<wt-date-range-filter heading="Operation" chosen="custom" locale="es"></wt-date-range-filter>',

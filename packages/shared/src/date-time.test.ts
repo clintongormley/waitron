@@ -118,6 +118,7 @@ it("keeps locale punctuation in standalone clocks and names a chosen zone", () =
   expect(formatClockTime(at, "Atlantic/Canary", "fi-FI")).toBe("22.05");
   expect(formatClockTime(new Date(2026, 9, 18, 22, 5), undefined, "fi-FI")).toBe("22.05");
   expect(formatZoneName(at, "en-GB", "UTC")).toBe("UTC");
+  expect(formatZoneName(at, "en", "America/New_York")).toBe("EDT");
   expect(formatZoneName(at, "en-GB", "Asia/Tokyo", "longGeneric")).toBe("Japan Standard Time");
 });
 
@@ -177,7 +178,7 @@ it("names a week inside one month by its days, short month and year", () => {
 });
 
 it("names a one-day range as one date", () => {
-  expect(formatDateRange("2026-10-25", "2026-10-25", "en")).toBe("25 Oct 2026");
+  expect(formatDateRange("2026-10-25", "2026-10-25", "en")).toBe(kept("25_Oct_2026"));
 });
 
 it("names a week across two months with both months", () => {

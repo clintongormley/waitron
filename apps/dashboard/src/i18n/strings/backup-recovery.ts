@@ -28,7 +28,7 @@ export const catalanBackupRecovery = {
     "Escriu la clau mestra per comprovar la còpia més recent. No es restaura res.",
   "backup_check.submit": "Comprova la còpia",
   "backup_check.working": "S’està comprovant la còpia…",
-  "backup_check.success": "La còpia del {date} s’obre amb la clau mestra.",
+  "backup_check.success": "La còpia ({date}) s’obre amb la clau mestra.",
   "backup_check.no_archive": "Encara no hi ha cap còpia.",
   "backup_check.older_key": "La còpia més recent necessita la clau mestra amb data {keyName}.",
   "backup_check.secrets": "No s’han pogut obrir les dades secretes de la còpia.",
@@ -161,7 +161,7 @@ export const valencianBackupRecovery = {
   "master_key_shown.copy_failed": "No s’ha pogut copiar.",
   "backup_check.intro":
     "Escriu la clau mestra per a comprovar la còpia més recent. No es restaura res.",
-  "backup_check.success": "La còpia del {date} s’obri amb la clau mestra.",
+  "backup_check.success": "La còpia ({date}) s’obri amb la clau mestra.",
   "backup_check.older_key": "La còpia més recent necessita la clau mestra amb data {keyName}.",
   "backup_check.wrong_key": "La còpia no s’ha obert amb esta clau mestra.",
   "backup_key_dialog.text":

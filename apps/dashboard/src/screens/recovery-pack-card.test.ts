@@ -1291,7 +1291,7 @@ it("names the older key and shows the date only after a successful archive check
       code: "backup.check_older_key",
       params: { masterKeyReference: "2026-10-02 · RW7M" },
     })
-    .mockResolvedValueOnce({ archiveAt: "2026-11-25T02:00:00.000Z" });
+    .mockResolvedValueOnce({ archiveAt: "2026-12-01T02:00:00.000Z" });
   const el = await mount(api);
   const root = el.shadowRoot!;
   expect(root.querySelector("[data-test=row-last-check]")).toBeNull();
@@ -1314,7 +1314,7 @@ it("names the older key and shows the date only after a successful archive check
   content.querySelector<HTMLElement>("[data-test=make-pack]")!.click();
   await expect
     .poll(() => content.querySelector("[role=status]")?.textContent?.trim())
-    .toBe("The backup made on 25 Nov 03:00 opens with the master key.");
+    .toBe("The backup (Today 03:00) opens with the master key.");
   expect(api.checkBackup).toHaveBeenLastCalledWith(key, expect.any(AbortSignal));
   await expect
     .poll(() => words(root.querySelector("[data-test=row-last-check] dd")))

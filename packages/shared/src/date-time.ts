@@ -195,8 +195,7 @@ export function formatZoneName(
   timeZone: string,
   timeZoneName: "short" | "longGeneric" = "short",
 ): string {
-  return dateParts(new Date(instant), displayLocale(locale), { timeZone, timeZoneName })
-    .timeZoneName!;
+  return dateParts(new Date(instant), locale, { timeZone, timeZoneName }).timeZoneName!;
 }
 
 export function formatNumericMinute(instant: Date, locale: string): string {
@@ -274,9 +273,9 @@ export function formatDayAndMonth(day: string, locale: string): string {
   return shortCalendarDate(day, locale, false);
 }
 
-/** An inclusive range. Spaces allow a heading to wrap after the dash, between the dates. */
+/** An inclusive range. Keep each date together so a heading can wrap only between dates. */
 export function formatDateRange(from: string, to: string, locale: string): string {
-  if (from === to) return formatAbsoluteDate(from, locale);
+  if (from === to) return formatAbsoluteDate(from, locale).replace(/\s/g, "\u00a0");
   const language = displayLocale(locale);
   return dateFormat(language, { timeZone: "UTC", day: "numeric", month: "short", year: "numeric" })
     .formatRangeToParts(calendarDay(from), calendarDay(to))
