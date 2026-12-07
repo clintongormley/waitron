@@ -100,7 +100,7 @@ describe("till-equipment-scanner", () => {
   });
 
   it.each([
-    ["en", "That is not a Waitron hardware label"],
+    ["en", "That is not a Waitron hardware label."],
     ["es", es["equipment.scan_not_ours"]],
   ] as const)("a foreign QR is called a label, not a sticker (%s)", async (locale, words) => {
     setLocale(locale);
