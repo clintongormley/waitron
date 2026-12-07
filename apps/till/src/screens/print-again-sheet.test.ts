@@ -654,6 +654,40 @@ it.each([
   },
 );
 
+it("keeps a sideways phone's tighter spacing for a refusal only", async () => {
+  const before = { width: window.innerWidth, height: window.innerHeight };
+  const spacing = (el: SheetHost, rows: HTMLElement) => {
+    const root = el.shadowRoot!;
+    const field = root.querySelector("wt-combobox[name=language]")!.getBoundingClientRect();
+    const print = root.querySelector("[data-print-again]")!.getBoundingClientRect();
+    return {
+      underFields: Math.round(print.top - field.bottom),
+      print: Math.round(print.height),
+      title: getComputedStyle(root.querySelector("h2")!).paddingBlockStart,
+      rows: getComputedStyle(rows).paddingBlockStart,
+    };
+  };
+  try {
+    const plain = await openedWide([844, 390], { row: 360, left: 460, top: 90 });
+    expect(spacing(plain.el, plain.rows())).toEqual({
+      underFields: 18,
+      print: 52,
+      title: "4px",
+      rows: "16px",
+    });
+    cleanupWidgets();
+    const refusedOne = await openedWide([844, 390], { row: 360, left: 460, top: 90 }, refusing());
+    await refused(refusedOne.el);
+    expect(spacing(refusedOne.el, refusedOne.rows())).toMatchObject({
+      print: 44,
+      title: "0px",
+      rows: "8px",
+    });
+  } finally {
+    await page.viewport(before.width, before.height);
+  }
+});
+
 it.each([
   [1280, 800, 360, 460, 360],
   [800, 1280, 360, 220, 820],

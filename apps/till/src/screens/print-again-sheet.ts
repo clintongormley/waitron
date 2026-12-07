@@ -231,7 +231,7 @@ export const printAgainSheetStyles = css`
     padding-inline: var(--wt-space-4);
   }
 
-  .print-again-content wt-form-actions:not([error=""]) {
+  .print-again-content wt-form-actions[data-refused] {
     margin-block-start: 0;
   }
 
@@ -249,15 +249,15 @@ export const printAgainSheetStyles = css`
       line-height: round(down, var(--wt-font-size-lg) * 1.35, 1px);
     }
 
-    .print-again:has(wt-form-actions:not([error=""]))::part(rows) {
+    .print-again:has(wt-form-actions[data-refused])::part(rows) {
       padding-block-start: var(--wt-space-2);
     }
 
-    .print-again-content:has(wt-form-actions:not([error=""])) h2 {
+    .print-again-content:has(wt-form-actions[data-refused]) h2 {
       padding-block: 0 var(--wt-space-1);
     }
 
-    .print-again-content wt-form-actions:not([error=""]) [data-print-again] {
+    .print-again-content wt-form-actions[data-refused] [data-print-again] {
       --wt-tap-min: unset;
     }
   }
@@ -410,7 +410,7 @@ export class PrintAgainSheet {
               ></wt-combobox>`
         }
         ${view.note === nothing ? nothing : html`<div class="note">${view.note}</div>`}
-        <wt-form-actions stacked error=${this.#refusal}>
+        <wt-form-actions stacked .error=${this.#refusal} ?data-refused=${this.#refusal !== ""}>
           <wt-button
             variant="primary"
             icon="printer"
