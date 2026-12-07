@@ -284,7 +284,7 @@ export function buttonWords(state: DiscountState, preview: AdjustmentPreview | n
       : partial(state)
         ? fill(t("discount.take_off"), { off, n, dish })
         : fill(t("discount.take_off_one"), { off, dish });
-  return preview === null ? words : `${words} · −${money(preview.reduction)}`;
+  return preview === null ? words : `${words} ·\u00a0−\u2060${money(preview.reduction)}`;
 }
 
 /**

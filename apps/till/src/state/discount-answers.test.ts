@@ -584,7 +584,7 @@ describe("buttonWords", () => {
     const two = state({ reason: free, count: "2" });
     expect(buttonWords(two, null)).toBe("Make 2 Burger free");
     expect(buttonWords(two, preview({ reduction: "24.00" }))).toBe(
-      `Make 2 Burger free · −${money("24.00")}`,
+      `Make 2 Burger free ·\u00a0−\u2060${money("24.00")}`,
     );
     expect(buttonWords(state({ reason: free, target: burger }), null)).toBe("Make Burger free");
     expect(buttonWords(state({ reason: amount, target: burger, value: "2,5" }), null)).toBe(
@@ -605,13 +605,13 @@ describe("buttonWords", () => {
         state({ reason: regular, target, value: "12.5" }),
         preview({ reduction: "5.00" }),
       ),
-    ).toBe(`Take 12.5% off the bill · −${money("5.00")}`);
+    ).toBe(`Take 12.5% off the bill ·\u00a0−\u2060${money("5.00")}`);
   });
 
   it("speaks Spanish", () => {
     setLocale("es");
     expect(buttonWords(state({ reason: free, count: "2" }), preview({ reduction: "24.00" }))).toBe(
-      `Dejar 2 Burger gratis · −${money("24.00")}`,
+      `Dejar 2 Burger gratis ·\u00a0−\u2060${money("24.00")}`,
     );
     expect(
       buttonWords(state({ reason: complaint, target: bill("40.00"), kind: "free" }), null),

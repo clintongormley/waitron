@@ -194,7 +194,7 @@ it("a Free-only reason sends adjust-preview with oneTap on the tap, then stops o
   expect(find(el, "[data-discount-fact]")!.textContent!.trim()).toBe(
     "The bill goes from €7.80 to €0.00",
   );
-  expect(buttonText(el)).toBe("Make 1 Croquettes free · −€7.80");
+  expect(buttonText(el)).toBe("Make 1 Croquettes free ·\u00a0−\u2060€7.80");
   expect(sheet(el).backLabel).toBe("Staff meal · 1 Croquettes");
 });
 
@@ -323,7 +323,7 @@ it("How much opening on Free asks its preview at once; the button is busy until 
   el.preview = preview();
   await settle(el);
   expect(sheet(el).shadowRoot!.querySelector(".sheet")!.hasAttribute("aria-busy")).toBe(false);
-  expect(buttonText(el)).toBe("Make 1 Croquettes free · −€7.80");
+  expect(buttonText(el)).toBe("Make 1 Croquettes free ·\u00a0−\u2060€7.80");
   expect(find(el, "[data-discount-fact]")).toBeNull();
   await tap(el, "[data-discount-confirm]");
   expect(confirms).toEqual([previews[0]]);
