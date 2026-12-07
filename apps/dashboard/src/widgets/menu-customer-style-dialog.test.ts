@@ -18,7 +18,7 @@ import { page, userEvent } from "vitest/browser";
 import type { MenuApi } from "../api/menu-api.js";
 import { DASHBOARD_ICONS } from "../icons.js";
 import { codeMessage } from "../i18n/codes.js";
-import { setLocale, t } from "../i18n/t.js";
+import { fill, setLocale, t } from "../i18n/t.js";
 import { useLocale } from "../testing/locale-setup.js";
 import type { MenuCustomerStyleDialog } from "./menu-customer-style-dialog.js";
 import { cleanupWidgets, dialogMessageOf, mountWidget } from "./test-helpers.js";
@@ -282,13 +282,33 @@ it("explains a refused font above the size limit and keeps the saved Spanish sel
   chooseFiles(picker, new File([new Uint8Array(256 * 1024 + 1)], "Large.woff2"));
   await expect
     .poll(() => picker.error, { timeout: 1000 })
-    .toMatch(/supera los 256 KiB.*fuente actual/i);
+    .toBe("El archivo supera los 262 kB. Se mantiene la fuente actual.");
   const font = el.shadowRoot!.querySelector("wt-combobox[name=headingFont]")!;
   expect(font.shadowRoot!.querySelector("[part=value]")?.textContent?.trim()).toBe(name);
   await expect
     .element(page.getByRole("button", { name: "Guardar estilo", exact: true }))
     .toBeDisabled();
 });
+
+it.for(["en", "ca-ES"] as const)(
+  "writes the font size limit in kilobytes in %s",
+  async (locale) => {
+    setLocale(locale);
+    const { el } = await mount();
+    await page.getByRole("button", { name: t("customer_menu.style.change"), exact: true }).click();
+    await expect.element(page.getByRole("dialog")).toBeVisible();
+    const picker = el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-file-input"]>(
+      "wt-file-input[name=textFontFile]",
+    )!;
+    expect(picker.hint).toContain(" 262 kB");
+    expect(picker.hint).toBe(fill("customer_menu.style.font_format", { size: "262 kB" }));
+    chooseFiles(picker, new File([new Uint8Array(256 * 1024 + 1)], "Large.woff2"));
+    await expect
+      .poll(() => picker.error, { timeout: 1000 })
+      .toBe(fill("customer_menu.style.font_too_large", { size: "262 kB" }));
+    expect(picker.error).toContain(" 262 kB.");
+  },
+);
 
 it("explains when a WOFF2 file passes the metadata checks but cannot be loaded", async () => {
   const url = new URL("../assets/google-sans-medium-latin.woff2", import.meta.url);

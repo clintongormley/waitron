@@ -219,7 +219,7 @@ export const catalanMenuEditor = {
   "customer_menu.style.textFont": "Lletra del text",
   "customer_menu.style.headingFontUpload": "Puja la lletra dels títols",
   "customer_menu.style.textFontUpload": "Puja la lletra del text",
-  "customer_menu.style.font_format": "WOFF2, fins a 256 KiB",
+  "customer_menu.style.font_format": "WOFF2, fins a {size}",
   "customer_menu.style.font_drop": "Deixa anar un fitxer aquí o",
   "customer_menu.style.font_choose": "Tria un fitxer",
   "customer_menu.style.font_replace": "Tria un altre fitxer",
@@ -227,7 +227,7 @@ export const catalanMenuEditor = {
     "Comprova que la llicència permet l’ús en línia, la incrustació en PDF i l’exportació de la configuració.",
   "customer_menu.style.font_invalid":
     "El fitxer ha de contenir una sola lletra WOFF2. Es manté la lletra actual.",
-  "customer_menu.style.font_too_large": "El fitxer supera els 256 KiB. Es manté la lletra actual.",
+  "customer_menu.style.font_too_large": "El fitxer supera els {size}. Es manté la lletra actual.",
   "customer_menu.style.font_unreadable":
     "El navegador no ha pogut llegir el fitxer. Es manté la lletra actual.",
   "customer_menu.style.uppercaseNames": "Noms dels plats",

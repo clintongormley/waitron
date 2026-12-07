@@ -539,7 +539,7 @@ En **Logotipo**, pulsa **Añadir un logotipo** para mostrar una imagen de la bib
 del nombre de la carta. En **Nombres de los platos** y **Líneas** puedes probar las mayúsculas
 y las líneas entre platos.
 Elige una fuente incluida o usa **Subir fuente de títulos** o **Subir fuente de texto**. Puedes
-elegir un archivo WOFF2 de hasta 256 KiB en cada control.
+elegir un archivo WOFF2 de hasta 262 kB en cada control.
 Comprueba que su licencia permite usarla en línea, incrustarla en PDF y exportarla con la configuración.
 Pruébala en **Móvil**, **Ordenador** y **Papel**. Para quitar del estilo la fuente que has subido,
 elige una fuente incluida.

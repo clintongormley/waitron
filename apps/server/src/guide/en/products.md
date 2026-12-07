@@ -496,7 +496,7 @@ Choose **Paper** in the style window to check how it looks with your current Pri
 Under **Logo**, choose **Add a logo** to show a library image in place of the menu name.
 Use **Dish names** and **Lines** to try capitals or lines between dishes.
 Choose a built-in font, or use **Upload a heading font** or **Upload a text font** to choose a
-WOFF2 file up to 256 KiB for each.
+WOFF2 file up to 262 kB for each.
 Check that its licence allows online use, PDF embedding and configuration export.
 Try it on **Phone**, **Computer** and **Paper**. To remove the uploaded font from the style, choose a
 built-in font.
