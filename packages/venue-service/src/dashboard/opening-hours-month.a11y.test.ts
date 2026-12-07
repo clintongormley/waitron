@@ -217,7 +217,7 @@ describe.each(["light", "dark"] as const)("Opening hours month accessibility (%s
     Object.assign(el, { model: monthModel(), departments: DEPARTMENTS });
     host.append(el);
     await el.updateComplete;
-    expect(el.shadowRoot!.querySelector('[data-test="month-today"]')).not.toBeNull();
+    expect(el.shadowRoot!.querySelector('[data-step="today"]')).not.toBeNull();
     await expectNoA11yViolations(host);
   });
 

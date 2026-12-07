@@ -370,7 +370,7 @@ describe("A725 Calendar station month, migrated from Times", () => {
     await page.viewport(1280, 800);
     const { el, calls } = await mount({ stationId: "grill" });
     await drawn(el, "2026-12-01", "grill").not.toBeNull();
-    monthRoot(el)!.querySelector<HTMLElement>('[data-test="next-month"]')!.click();
+    monthRoot(el)!.querySelector<HTMLElement>('[data-step="next"]')!.click();
     await drawn(el, "2027-01-04", "grill").not.toBeNull();
     expect(readsOf(calls, "month?").at(-1)).toBe(
       "/management-api/venue-service/opening-hours/month?month=2027-01",
@@ -388,7 +388,7 @@ describe("A725 Calendar station month, migrated from Times", () => {
       const { el } = await mount({ stationId: "grill" }, h);
       await drawn(el, "2026-12-01", "grill").not.toBeNull();
       const release = h.hold(pending);
-      monthRoot(el)!.querySelector<HTMLElement>('[data-test="next-month"]')!.click();
+      monthRoot(el)!.querySelector<HTMLElement>('[data-step="next"]')!.click();
       await expect
         .poll(() => text(monthRoot(el)!.querySelector('[data-test="month"]')))
         .toBe("January 2027");

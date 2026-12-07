@@ -372,7 +372,7 @@ it("restores the Year URL and writes year navigation without a department picker
   await expect.poll(() => yearHeading(el)).toBe("2027");
   expect(el.shadowRoot!.querySelector("[name=departmentId]")).toBeNull();
   expect(years[0]).toBe("2027");
-  (year!.shadowRoot!.querySelector("[data-test=next-year]") as HTMLElement).click();
+  (year!.shadowRoot!.querySelector("[data-step=next]") as HTMLElement).click();
   await expect.poll(() => location.pathname).toBe("/opening-hours/view/year/year/2028");
   expect(location.search).toBe("?keep=yes");
   await expect.poll(() => yearHeading(el)).toBe("2028");
@@ -455,7 +455,7 @@ describe("Year venue year fallback", () => {
     const el = await mount(yearRequest([], () => venueModel(readable)));
     await expect.poll(() => yearHeading(el)).toBe("2027");
     el.shadowRoot!.querySelector("opening-hours-year")!
-      .shadowRoot!.querySelector<HTMLElement>("[data-test=next-year]")!
+      .shadowRoot!.querySelector<HTMLElement>("[data-step=next]")!
       .click();
     await expect.poll(() => yearHeading(el)).toBe("2028");
     readable = true;
@@ -945,13 +945,13 @@ describe("Year view", () => {
     const scrolledToOctober = () =>
       scroll.mock.contexts.filter((context) => context === october()).length;
     await expect.poll(scrolledToOctober).toBe(1);
-    view()!.shadowRoot!.querySelector<HTMLElement>("[data-test=next-year]")!.click();
+    view()!.shadowRoot!.querySelector<HTMLElement>("[data-step=next]")!.click();
     await expect.poll(() => view()?.model?.year).toBe(2027);
-    view()!.shadowRoot!.querySelector<HTMLElement>("[data-test=year-today]")!.click();
+    view()!.shadowRoot!.querySelector<HTMLElement>("[data-step=today]")!.click();
     await expect.poll(() => years).toEqual(["2026", "2027", "2026"]);
     await expect.poll(scrolledToOctober).toBeGreaterThan(0);
     vi.setSystemTime(new Date("2026-10-31T23:30:00Z"));
-    view()!.shadowRoot!.querySelector<HTMLElement>("[data-test=year-today]")!.click();
+    view()!.shadowRoot!.querySelector<HTMLElement>("[data-step=today]")!.click();
     await expect
       .poll(() => (scroll.mock.contexts.at(-1) as HTMLElement)?.dataset.month)
       .toBe("2026-11");
@@ -963,9 +963,7 @@ describe("Year view", () => {
   it("switches to Today's Month after Today replaced a picked date in the same Year", async () => {
     const { el, view } = await yearMount("/opening-hours/view/year/date/2026-12-10/year/2026");
     await expect.poll(() => view()?.model?.year).toBe(2026);
-    await userEvent.click(
-      view()!.shadowRoot!.querySelector<HTMLElement>("[data-test=year-today]")!,
-    );
+    await userEvent.click(view()!.shadowRoot!.querySelector<HTMLElement>("[data-step=today]")!);
     await chooseSpan(el, "month");
     await expect
       .poll(() => el.shadowRoot!.querySelector("opening-hours-month")?.month)
@@ -1310,23 +1308,23 @@ describe("Year view", () => {
         (path) => speed === "slow" && path.endsWith("year=2028"),
       );
       await expect.poll(() => view().model?.year).toBe(2027);
-      const next = () => view().shadowRoot!.querySelector<HTMLElement>("[data-test=next-year]")!;
-      const focused = () => view().shadowRoot!.activeElement?.getAttribute("data-test");
+      const next = () => view().shadowRoot!.querySelector<HTMLElement>("[data-step=next]")!;
+      const focused = () => view().shadowRoot!.activeElement?.getAttribute("data-step");
       next().focus();
-      expect(focused()).toBe("next-year");
+      expect(focused()).toBe("next");
       next().click();
       await expect.poll(() => location.pathname).toBe("/opening-hours/view/year/year/2028");
       if (speed === "slow") {
         await expect.poll(() => held.length).toBe(1);
         await el.updateComplete;
         await view().updateComplete;
-        expect(focused()).toBe("next-year");
+        expect(focused()).toBe("next");
         held[0]!.release(yearModel(2028));
       }
       await expect.poll(() => view().model?.year).toBe(2028);
       await view().updateComplete;
       expect(el.shadowRoot!.activeElement).toBe(view());
-      expect(focused()).toBe("next-year");
+      expect(focused()).toBe("next");
     },
   );
 
@@ -1336,13 +1334,13 @@ describe("Year view", () => {
     );
     await expect.poll(() => view().model?.year).toBe(2027);
     const press = (test: string) =>
-      userEvent.click(view().shadowRoot!.querySelector<HTMLElement>(`[data-test=${test}]`)!);
-    await press("next-year");
+      userEvent.click(view().shadowRoot!.querySelector<HTMLElement>(`[data-step=${test}]`)!);
+    await press("next");
     await expect.poll(() => location.pathname).toBe("/opening-hours/view/year/year/2028");
-    await press("next-year");
+    await press("next");
     await expect.poll(() => location.pathname).toBe("/opening-hours/view/year/year/2029");
     expect(view().model?.year).toBe(2027);
-    await press("previous-year");
+    await press("previous");
     await expect.poll(() => location.pathname).toBe("/opening-hours/view/year/year/2028");
   });
 
@@ -1357,7 +1355,7 @@ describe("Year view", () => {
     }) as DashboardRequest);
     const view = () => el.shadowRoot!.querySelector("opening-hours-year")!;
     await expect.poll(() => view().model?.year).toBe(2027);
-    view().shadowRoot!.querySelector<HTMLElement>("[data-test=next-year]")!.click();
+    view().shadowRoot!.querySelector<HTMLElement>("[data-step=next]")!.click();
     await expect
       .poll(() => el.shadowRoot!.querySelector("[data-test=year-read-error]")?.textContent)
       .toBe("Opening hours could not be loaded. It will be tried again.");
@@ -1399,11 +1397,11 @@ describe("Year view", () => {
     const { view, years } = await yearMount("/opening-hours/view/year/year/2027?keep=yes");
     await expect.poll(() => view()?.model?.year).toBe(2027);
     const shown = view()!;
-    shown.shadowRoot!.querySelector<HTMLElement>("[data-test=next-year]")!.click();
+    shown.shadowRoot!.querySelector<HTMLElement>("[data-step=next]")!.click();
     await expect.poll(() => location.pathname).toBe("/opening-hours/view/year/year/2028");
     expect(location.search).toBe("?keep=yes");
     await expect.poll(() => view()?.model?.year).toBe(2028);
-    view()!.shadowRoot!.querySelector<HTMLElement>("[data-test=previous-year]")!.click();
+    view()!.shadowRoot!.querySelector<HTMLElement>("[data-step=previous]")!.click();
     await expect.poll(() => location.pathname).toBe("/opening-hours/view/year/year/2027");
     await expect.poll(() => view()?.model?.year).toBe(2027);
     history.replaceState(null, "", "/opening-hours/view/year/year/20x7");
@@ -1634,11 +1632,11 @@ describe("Month view", () => {
       "/opening-hours/view/month/month/2026-12?keep=yes",
     );
     await shown(view);
-    view()!.shadowRoot!.querySelector<HTMLElement>("[data-test=next-month]")!.click();
+    view()!.shadowRoot!.querySelector<HTMLElement>("[data-step=next]")!.click();
     await expect.poll(() => location.pathname).toBe("/opening-hours/view/month/month/2027-01");
     expect(location.search).toBe("?keep=yes");
     await shown(view, "2027-01");
-    view()!.shadowRoot!.querySelector<HTMLElement>("[data-test=previous-month]")!.click();
+    view()!.shadowRoot!.querySelector<HTMLElement>("[data-step=previous]")!.click();
     await expect.poll(() => location.pathname).toBe("/opening-hours/view/month/month/2026-12");
     await shown(view);
     view()!
@@ -2062,13 +2060,9 @@ describe("Month view", () => {
       await expect.poll(() => boxOpen(el)).toBe(true);
       await userEvent.keyboard("{Escape}");
       await expect.poll(() => boxOpen(el)).toBe(false);
-      await userEvent.click(
-        month.shadowRoot!.querySelector<HTMLElement>("[data-test=next-month]")!,
-      );
+      await userEvent.click(month.shadowRoot!.querySelector<HTMLElement>("[data-step=next]")!);
       await shown(view, "2027-01");
-      await userEvent.click(
-        month.shadowRoot!.querySelector<HTMLElement>("[data-test=previous-month]")!,
-      );
+      await userEvent.click(month.shadowRoot!.querySelector<HTMLElement>("[data-step=previous]")!);
       await shown(view, "2026-12");
       month
         .shadowRoot!.querySelector("wt-combobox")!
@@ -2183,7 +2177,7 @@ describe("Month view", () => {
       const { view } = await monthMount("/opening-hours/view/month/month/2026-12");
       const month = await shown(view, "2026-12");
       vi.setSystemTime(new Date("2026-10-31T23:30:00Z"));
-      const today = month.shadowRoot!.querySelector<HTMLElement>("[data-test=month-today]");
+      const today = month.shadowRoot!.querySelector<HTMLElement>("[data-step=today]");
       expect(today).not.toBeNull();
       await userEvent.click(today!);
       await shown(view, "2026-11");

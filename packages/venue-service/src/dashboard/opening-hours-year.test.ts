@@ -466,10 +466,10 @@ describe("Opening hours year", () => {
     el.addEventListener("year-change", (event) =>
       years.push((event as CustomEvent<{ year: number }>).detail.year),
     );
-    root(el).querySelector<HTMLElement>('[data-test="previous-year"]')!.click();
-    root(el).querySelector<HTMLElement>('[data-test="next-year"]')!.click();
+    root(el).querySelector<HTMLElement>('[data-step="previous"]')!.click();
+    root(el).querySelector<HTMLElement>('[data-step="next"]')!.click();
     expect(years).toEqual([2026, 2028]);
-    expect(root(el).querySelector('[data-test="previous-year"]')!.getAttribute("aria-label")).toBe(
+    expect(root(el).querySelector('[data-step="previous"]')!.getAttribute("aria-label")).toBe(
       "Previous year",
     );
   });
@@ -489,8 +489,8 @@ describe("Opening hours year", () => {
     expect(
       root(el).querySelector('table, season-chips, .note, [data-test="month-name"]'),
     ).toBeNull();
-    root(el).querySelector<HTMLElement>('[data-test="previous-year"]')!.click();
-    root(el).querySelector<HTMLElement>('[data-test="next-year"]')!.click();
+    root(el).querySelector<HTMLElement>('[data-step="previous"]')!.click();
+    root(el).querySelector<HTMLElement>('[data-step="next"]')!.click();
     expect(years).toEqual([2027, 2029]);
 
     el.year = 0;
@@ -549,7 +549,7 @@ describe("Opening hours year", () => {
     for (const year of [2011, 2088]) {
       el.year = year;
       await el.updateComplete;
-      const next = root(el).querySelector('[data-test="next-year"]')!;
+      const next = root(el).querySelector('[data-step="next"]')!;
       lefts.push([year, next.getBoundingClientRect().left]);
     }
     expect(lefts).toEqual(lefts.map(([year]) => [year, lefts[0]![1]]));
@@ -561,7 +561,7 @@ describe("Opening hours year", () => {
     document.body.append(el);
     hosts.push(el);
     await el.updateComplete;
-    const next = root(el).querySelector<HTMLElement>('[data-test="next-year"]')!;
+    const next = root(el).querySelector<HTMLElement>('[data-step="next"]')!;
     next.focus();
     expect(root(el).activeElement).toBe(next);
 
@@ -569,14 +569,14 @@ describe("Opening hours year", () => {
     await el.updateComplete;
     expect(root(el).querySelector("table")).not.toBeNull();
     expect(next.isConnected).toBe(true);
-    expect(root(el).querySelector('[data-test="next-year"]')).toBe(next);
+    expect(root(el).querySelector('[data-step="next"]')).toBe(next);
     expect(root(el).activeElement).toBe(next);
 
     el.model = undefined;
     await el.updateComplete;
     expect(root(el).querySelector("table")).toBeNull();
     expect(next.isConnected).toBe(true);
-    expect(root(el).querySelector('[data-test="next-year"]')).toBe(next);
+    expect(root(el).querySelector('[data-step="next"]')).toBe(next);
     expect(root(el).activeElement).toBe(next);
   });
 

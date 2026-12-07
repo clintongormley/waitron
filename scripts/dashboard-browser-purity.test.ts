@@ -47,7 +47,6 @@ const SUBPATHS: string[] = [
   "packages/venue-service/src/dashboard/calendar-grid.ts",
   "packages/venue-service/src/dashboard/hours-view.ts",
   "packages/venue-service/src/dashboard/calendar-day-box.ts",
-  "packages/venue-service/src/dashboard/fixed-title.ts",
   "packages/venue-service/src/dashboard/calendar-colours.ts",
   "packages/venue-service/src/dashboard/period-colour-styles.ts",
   "packages/venue-service/src/dashboard/season-tint.ts",

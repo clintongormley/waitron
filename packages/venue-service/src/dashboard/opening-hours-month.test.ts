@@ -50,6 +50,8 @@ const dayButton = (el: OpeningHoursMonthView, date: LocalDate) =>
   cell(el, date).querySelector<HTMLButtonElement>("button.day")!;
 const testId = (el: OpeningHoursMonthView, id: string) =>
   root(el).querySelector<HTMLElement>(`[data-test="${id}"]`);
+const step = (el: OpeningHoursMonthView, name: string) =>
+  root(el).querySelector<HTMLElement>(`[data-step="${name}"]`);
 function events<T>(el: OpeningHoursMonthView, name: string): T[] {
   const sent: T[] = [];
   el.addEventListener(name, (event) => sent.push((event as CustomEvent<T>).detail));
@@ -420,10 +422,10 @@ describe("Opening hours month", () => {
       expect(testId(el, id), id).toBeNull();
     expect(root(el).querySelector("season-chips")).toBeNull();
     const parts = [
-      '[data-test="previous-month"]',
+      '[data-step="previous"]',
       '.fixed-title:has(> [data-test="month"])',
-      '[data-test="next-month"]',
-      '[data-test="month-today"]',
+      '[data-step="next"]',
+      '[data-step="today"]',
       'wt-combobox[name="departmentId"]',
     ];
     const head = root(el).querySelector(".head")!;
@@ -460,7 +462,7 @@ describe("Opening hours month", () => {
       for (const month of months) {
         el.month = month;
         await el.updateComplete;
-        lefts.push([`${locale} ${month}`, testId(el, "next-month")!.getBoundingClientRect().left]);
+        lefts.push([`${locale} ${month}`, step(el, "next")!.getBoundingClientRect().left]);
       }
       el.remove();
     }
@@ -470,26 +472,26 @@ describe("Opening hours month", () => {
   it("steps a month either way from the requested month", async () => {
     const el = await mount(monthModel(), { month: "2027-01" });
     const months = events<{ month: string }>(el, "month-change");
-    testId(el, "previous-month")!.click();
-    testId(el, "next-month")!.click();
+    step(el, "previous")!.click();
+    step(el, "next")!.click();
     expect(months).toEqual([{ month: "2026-12" }, { month: "2027-02" }]);
   });
 
   it("draws no dates under a requested month whose read is pending, keeping ‹ › and focus", async () => {
     const el = await mount();
-    testId(el, "next-month")!.focus();
+    step(el, "next")!.focus();
     el.month = "2027-01";
     await el.updateComplete;
     expect(text(testId(el, "month"))).toBe("January 2027");
     expect(root(el).querySelector("td[data-date]")).toBeNull();
-    expect(root(el).activeElement).toBe(testId(el, "next-month"));
+    expect(root(el).activeElement).toBe(step(el, "next"));
     const months = events<{ month: string }>(el, "month-change");
-    testId(el, "next-month")!.click();
+    step(el, "next")!.click();
     expect(months).toEqual([{ month: "2027-02" }]);
     el.model = monthModel({ month: "2027-01" });
     await el.updateComplete;
     expect(root(el).querySelector("td[data-date]")).not.toBeNull();
-    expect(root(el).activeElement).toBe(testId(el, "next-month"));
+    expect(root(el).activeElement).toBe(step(el, "next"));
   });
 
   it("draws the heading and ‹ › of a requested month with no read yet", async () => {
@@ -503,24 +505,24 @@ describe("Opening hours month", () => {
   it("steps across a year from December and January", async () => {
     const el = await mount();
     const months = events<{ month: string }>(el, "month-change");
-    testId(el, "next-month")!.click();
+    step(el, "next")!.click();
     el.month = "2027-01";
     await el.updateComplete;
-    testId(el, "previous-month")!.click();
+    step(el, "previous")!.click();
     expect(months).toEqual([{ month: "2027-01" }, { month: "2026-12" }]);
   });
 
   it("does not step outside the months the read serves", async () => {
     const el = await mount(monthModel({ month: "0100-02" }));
-    expect(testId(el, "previous-month")!.hasAttribute("disabled")).toBe(true);
-    expect(testId(el, "next-month")!.hasAttribute("disabled")).toBe(false);
+    expect(step(el, "previous")!.hasAttribute("disabled")).toBe(true);
+    expect(step(el, "next")!.hasAttribute("disabled")).toBe(false);
     const sent = events<{ month: string }>(el, "month-change");
-    testId(el, "previous-month")!.click();
+    step(el, "previous")!.click();
     el.month = "9998-12";
     await el.updateComplete;
-    expect(testId(el, "previous-month")!.hasAttribute("disabled")).toBe(false);
-    expect(testId(el, "next-month")!.hasAttribute("disabled")).toBe(true);
-    testId(el, "next-month")!.click();
+    expect(step(el, "previous")!.hasAttribute("disabled")).toBe(false);
+    expect(step(el, "next")!.hasAttribute("disabled")).toBe(true);
+    step(el, "next")!.click();
     expect(sent).toEqual([]);
   });
 
@@ -542,7 +544,7 @@ describe("Opening hours month", () => {
     expect(text(cell(el, "2026-12-14").querySelector('[data-test="name"]'))).toBe(
       "Company dinners",
     );
-    expect(testId(el, "previous-month")).not.toBeNull();
+    expect(step(el, "previous")).not.toBeNull();
   });
 
   it("a viewer's dates are buttons too", async () => {

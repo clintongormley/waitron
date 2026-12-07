@@ -2,7 +2,7 @@ import { nowMark, nowMarkStyles, type NowMark } from "./calendar-now.js";
 import { LitElement, css, html, nothing, unsafeCSS, type PropertyValues } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import { styleMap } from "lit/directives/style-map.js";
-import { baseStyles, visuallyHiddenStyles } from "@waitron/ui";
+import { baseStyles, periodStepper, periodStepperStyles, visuallyHiddenStyles } from "@waitron/ui";
 import "@waitron/ui/src/components/wt-button.js";
 import type { CalendarColour, LocalDate } from "../hours-types.js";
 import { addDays } from "../hours-rules.js";
@@ -33,7 +33,6 @@ import {
 } from "./calendar-selection.js";
 import { periodColourStyles } from "./period-colour-styles.js";
 import { dayNameWords, dayNameWordStyles } from "./day-name-words.js";
-import { fixedTitle, fixedTitleStyles } from "./fixed-title.js";
 import { SPECIAL_DAY_LINE, seasonTints, seasonTintStyles } from "./season-tint.js";
 import { t, VENUE_SERVICE_STRINGS } from "./strings.js";
 import { stationIcon } from "./station-icon.js";
@@ -87,7 +86,7 @@ export class OpeningHoursMonthView extends LitElement {
     calendarTickStyles,
     baseStyles,
     seasonTintStyles,
-    fixedTitleStyles,
+    periodStepperStyles,
     nowMarkStyles,
     periodColourStyles,
     dayNameWordStyles,
@@ -625,20 +624,8 @@ export class OpeningHoursMonthView extends LitElement {
     const model = this.model?.month === current ? this.model : undefined;
     const chosen = model ? chosenDepartment(model.days[0]!, this.departmentId) : "";
     const names = monthNames(this.departments);
-    const step = (by: number, test: string, label: Parameters<typeof t>[0], glyph: string) => {
-      const target = addMonths(current, by);
-      const blocked = target < FIRST_MONTH || target > LAST_MONTH;
-      return html`<wt-button
-        variant="secondary"
-        data-test=${test}
-        aria-label=${t(label)}
-        ?disabled=${blocked}
-        @click=${() => {
-          if (!blocked) this.#emit("month-change", { month: target });
-        }}
-        >${glyph}</wt-button
-      >`;
-    };
+    const target = (by: number) => addMonths(current, by);
+    const blocked = (by: number) => target(by) < FIRST_MONTH || target(by) > LAST_MONTH;
     const year = Number(current.slice(0, 4));
     const shown = Number(current.slice(5, 7));
     const title = (month: number, language?: string) =>
@@ -647,15 +634,19 @@ export class OpeningHoursMonthView extends LitElement {
       Array.from({ length: 12 }, (_, index) => title(index + 1, language)),
     );
     return html`<div class="head" data-calendar-toolbar>
-        ${step(-1, "previous-month", "month.previous", "‹")}
-        ${fixedTitle(html`<h2 id="month-title" data-test="month" aria-live="polite">${title(shown)}</h2>`, titles)}
-        ${step(1, "next-month", "month.next", "›")}
-        <wt-button
-          variant="secondary"
-          data-test="month-today"
-          @click=${() => this.#emit("month-today", undefined)}
-          >${t("hours.today")}</wt-button
-        >
+        ${periodStepper({
+          title: html`<h2 id="month-title" data-test="month" aria-live="polite">
+            ${title(shown)}
+          </h2>`,
+          candidates: titles,
+          previousLabel: t("month.previous"),
+          nextLabel: t("month.next"),
+          previousDisabled: blocked(-1),
+          nextDisabled: blocked(1),
+          onStep: (by) => this.#emit("month-change", { month: target(by) }),
+          todayLabel: t("hours.today"),
+          onToday: () => this.#emit("month-today", undefined),
+        })}
         ${model ? this.#tools(model, chosen, names) : nothing}
         <slot name="calendar-selection"></slot>
       </div>

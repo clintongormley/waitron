@@ -159,7 +159,7 @@ describe.each(["light", "dark"] as const)("Opening hours (%s)", (theme) => {
       .toBeDefined();
     const year = screen.shadowRoot!.querySelector("opening-hours-year")!;
     await year.updateComplete;
-    const today = year.shadowRoot!.querySelector<HTMLElement>("[data-test=year-today]")!;
+    const today = year.shadowRoot!.querySelector<HTMLElement>("[data-step=today]")!;
     const toggle = screen.shadowRoot!.querySelector("[data-test=select-days]")!;
     today.focus();
     await userEvent.tab();

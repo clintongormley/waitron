@@ -3,7 +3,13 @@ import { PHONE_WIDTH } from "./painter-parts.js";
 import { LitElement, css, html, nothing, type PropertyValues, type TemplateResult } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import { styleMap } from "lit/directives/style-map.js";
-import { baseStyles, HorizontalSwipe, visuallyHiddenStyles } from "@waitron/ui";
+import {
+  baseStyles,
+  HorizontalSwipe,
+  periodStepper,
+  periodStepperStyles,
+  visuallyHiddenStyles,
+} from "@waitron/ui";
 import "@waitron/ui/src/components/wt-button.js";
 import { clockAt } from "../day-paint.js";
 import type { LocalDate } from "../hours-types.js";
@@ -31,7 +37,6 @@ import {
 } from "./opening-hours-day.js";
 import type { CalendarDayOpen, MonthDepartment } from "./opening-hours-month.js";
 import type { ShowStation, StationShow } from "./station-show.js";
-import { fixedTitle, fixedTitleStyles } from "./fixed-title.js";
 import type { Placed } from "../zone-own-hours.js";
 import { periodColourStyles } from "./period-colour-styles.js";
 import { calendarKey, calendarKeyStyles, zoneClosureHatch } from "./calendar-key.js";
@@ -136,7 +141,7 @@ export class OpeningHoursWeekView extends LitElement {
     calendarTickStyles,
     periodColourStyles,
     dayNameWordStyles,
-    fixedTitleStyles,
+    periodStepperStyles,
     nowMarkStyles,
     css`
       .row-name wt-icon {
@@ -507,9 +512,13 @@ export class OpeningHoursWeekView extends LitElement {
         names: monthNames(this.departments),
       };
     return html`<div class="head" data-calendar-toolbar>
-        ${this.#step(-7, "previous-week", "week.previous", "‹")}
-        ${fixedTitle(html`<h2 data-test="week" aria-live="polite">${heading}</h2>`, titleCandidates())}
-        ${this.#step(7, "next-week", "week.next", "›")} ${this.#todayButton()}
+        ${this.#stepper(
+          7,
+          html`<h2 data-test="week" aria-live="polite">${heading}</h2>`,
+          titleCandidates(),
+          "week.previous",
+          "week.next",
+        )}
         ${drawn ? this.#show(drawn) : nothing}
         <slot name="calendar-selection"></slot>
       </div>
@@ -517,28 +526,25 @@ export class OpeningHoursWeekView extends LitElement {
       ${drawn ? html`${calendarKey("week")}${this.#body(drawn, (body) => this.#week(body))}` : nothing}`;
   }
 
-  #todayButton() {
-    return html`<wt-button
-      variant="secondary"
-      data-test="week-today"
-      @click=${() => this.#emit("week-today", undefined)}
-      >${t("hours.today")}</wt-button
-    >`;
-  }
-
-  #step(by: number, test: string, label: Parameters<typeof t>[0], glyph: string) {
-    const target = addDays(this.date, by);
-    const blocked = !weekInRange(target);
-    return html`<wt-button
-      variant="secondary"
-      data-test=${test}
-      aria-label=${t(label)}
-      ?disabled=${blocked}
-      @click=${() => {
-        if (!blocked) this.#emit("week-change", { date: target });
-      }}
-      >${glyph}</wt-button
-    >`;
+  #stepper(
+    days: number,
+    title: TemplateResult,
+    candidates: readonly (string | TemplateResult)[],
+    previous: Parameters<typeof t>[0],
+    next: Parameters<typeof t>[0],
+  ) {
+    const target = (by: -1 | 1) => addDays(this.date, by * days);
+    return periodStepper({
+      title,
+      candidates,
+      previousLabel: t(previous),
+      nextLabel: t(next),
+      previousDisabled: !weekInRange(target(-1)),
+      nextDisabled: !weekInRange(target(1)),
+      onStep: (by) => this.#emit("week-change", { date: target(by) }),
+      todayLabel: t("hours.today"),
+      onToday: () => this.#emit("week-today", undefined),
+    });
   }
 
   #phone() {
@@ -552,14 +558,15 @@ export class OpeningHoursWeekView extends LitElement {
         names: monthNames(this.departments),
       };
     return html`<div class="head" data-calendar-toolbar>
-        ${this.#step(-1, "previous-day", "week.previous_day", "‹")}
-        ${fixedTitle(
+        ${this.#stepper(
+          1,
           html`<h2 class="day-title" data-test="week" aria-live="polite">
             ${this.#dayTitle(day)}
           </h2>`,
           dayTitleCandidates(),
+          "week.previous_day",
+          "week.next_day",
         )}
-        ${this.#step(1, "next-day", "week.next_day", "›")} ${this.#todayButton()}
         ${drawn ? this.#show(drawn) : nothing}
         <slot name="calendar-selection"></slot>
       </div>

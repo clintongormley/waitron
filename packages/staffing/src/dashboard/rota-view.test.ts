@@ -208,7 +208,7 @@ describe("the Rota by area", () => {
     const el = await mount();
     el.params = { area: "station:kitchen" };
     await el.updateComplete;
-    el.shadowRoot!.querySelector<HTMLElement>("[data-test=next-week]")!.click();
+    el.shadowRoot!.querySelector<HTMLElement>("[data-step=next]")!.click();
     expect(el.open).toHaveBeenCalledWith("rota", { week: "2026-12-07", area: "station:kitchen" });
     el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-combobox"]>(
       "wt-combobox",
@@ -352,7 +352,7 @@ describe("the Rota's Show menu", () => {
   });
   it("a week step keeps Everyone", async () => {
     const el = await mount(undefined, "1280px", { area: "everyone" }, "rota-by-person");
-    el.shadowRoot!.querySelector<HTMLElement>("[data-test=next-week]")!.click();
+    el.shadowRoot!.querySelector<HTMLElement>("[data-step=next]")!.click();
     expect(el.open).toHaveBeenCalledWith("rota", { week: "2026-12-07", area: "everyone" });
   });
   it.each<Record<string, string>>([{}, { area: "station:kitchen" }])(
@@ -527,9 +527,9 @@ describe("the Rota's bar", () => {
     ]);
     const still = q(el, "[data-test=still-published]");
     const left = [
-      q(el, "[data-test=previous-week]")!,
+      q(el, "[data-step=previous]")!,
       q(el, "[data-test=week]")!,
-      q(el, "[data-test=next-week]")!,
+      q(el, "[data-step=next]")!,
       show(el),
     ];
     const right = [
@@ -1542,11 +1542,11 @@ describe("the Rota on a phone", () => {
     expect(day(el).businessDay).toBe("2026-12-03");
     expect(strip(el)[3]!.getAttribute("aria-pressed")).toBe("true");
     expect(strip(el)[0]!.getAttribute("aria-pressed")).toBe("false");
-    q(el, "[data-test=next-week]")!.click();
+    q(el, "[data-step=next]")!.click();
     expect(el.open).toHaveBeenCalledWith("rota", { week: "2026-12-07", area: "station:kitchen" });
     el.week = "2026-12-07";
     await vi.waitFor(() => expect(day(el)?.businessDay).toBe("2026-12-10"));
-    q(el, "[data-test=previous-week]")!.click();
+    q(el, "[data-step=previous]")!.click();
     expect(el.open).toHaveBeenLastCalledWith("rota", {
       week: "2026-11-30",
       area: "station:kitchen",
@@ -1763,7 +1763,7 @@ describe("the Rota on a phone", () => {
     el.open = vi.fn();
     f.append(el);
     await el.updateComplete;
-    q(el, "[data-test=next-week]")!.click();
+    q(el, "[data-step=next]")!.click();
     expect(el.open).toHaveBeenCalledWith("rota", { week: "2026-12-07" });
     el.week = "2026-12-07";
     await el.updateComplete;

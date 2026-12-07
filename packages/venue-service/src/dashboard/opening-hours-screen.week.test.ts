@@ -317,7 +317,7 @@ describe("the Week at its address", () => {
   it("› pushes the next week", async () => {
     const { el } = await mount("/opening-hours/view/week/week/2026-12-09");
     const pushed = pushedPaths();
-    week(el)!.shadowRoot!.querySelector<HTMLElement>("[data-test=next-week]")!.click();
+    week(el)!.shadowRoot!.querySelector<HTMLElement>("[data-step=next]")!.click();
     await expect.poll(() => week(el)!.date).toBe("2026-12-16");
     expect(pushed()).toEqual(["/opening-hours/view/week/week/2026-12-16"]);
     history.back();
@@ -378,7 +378,7 @@ describe("at a phone's width", () => {
     await week(el)!.updateComplete;
     expect(dayNames(el)).toEqual(["2026-12-09"]);
     const pushed = pushedPaths();
-    week(el)!.shadowRoot!.querySelector<HTMLElement>("[data-test=next-day]")!.click();
+    week(el)!.shadowRoot!.querySelector<HTMLElement>("[data-step=next]")!.click();
     await expect.poll(() => week(el)!.date).toBe("2026-12-10");
     expect(pushed()).toEqual(["/opening-hours/view/week/week/2026-12-10"]);
   });
@@ -388,7 +388,7 @@ describe("at a phone's width", () => {
     const { el, months } = await mount("/opening-hours/view/week/week/2027-01-03");
     await toPhone(el);
     const pushed = pushedPaths();
-    week(el)!.shadowRoot!.querySelector<HTMLElement>("[data-test=next-day]")!.click();
+    week(el)!.shadowRoot!.querySelector<HTMLElement>("[data-step=next]")!.click();
     await expect.poll(() => week(el)!.date).toBe("2027-01-04");
     expect(pushed()).toEqual(["/opening-hours/view/week/week/2027-01-04"]);
     await expect.poll(() => months.filter((month) => month === "2027-01")).toEqual(["2027-01"]);
@@ -538,7 +538,7 @@ describe("from the Week to the Month, the Year and the day box", () => {
   it("Today goes to the venue's civil day even before cutover", async () => {
     vi.setSystemTime(new Date("2026-12-02T00:30:00Z"));
     const { el } = await mount(twoYears);
-    const today = week(el)!.shadowRoot!.querySelector<HTMLElement>("[data-test=week-today]");
+    const today = week(el)!.shadowRoot!.querySelector<HTMLElement>("[data-step=today]");
     expect(today).not.toBeNull();
     await userEvent.click(today!);
     await expect.poll(() => week(el)?.date).toBe("2026-12-02");
@@ -1038,7 +1038,7 @@ describe("a prep station in the Calendar", () => {
     expect(hint()).toBeUndefined();
     for (const date of ["2026-12-09", "2026-12-14"]) {
       if (date === "2026-12-14") {
-        week(el)!.shadowRoot!.querySelector<HTMLElement>("[data-test=next-week]")!.click();
+        week(el)!.shadowRoot!.querySelector<HTMLElement>("[data-step=next]")!.click();
         await expect.poll(() => dayName(el, date)).not.toBeNull();
       }
       await userEvent.click(dayName(el, date));
@@ -1104,7 +1104,7 @@ describe("a prep station in the Calendar", () => {
       { holdMonths: ["2027-01"], timesAsDecember: true },
     );
     await expect.poll(() => week(el)!.station?.state).toBe("ready");
-    week(el)!.shadowRoot!.querySelector<HTMLElement>("[data-test=next-week]")!.click();
+    week(el)!.shadowRoot!.querySelector<HTMLElement>("[data-step=next]")!.click();
     await expect.poll(() => week(el)!.date).toBe("2027-01-04");
     await expect
       .poll(() => timesReads(paths))

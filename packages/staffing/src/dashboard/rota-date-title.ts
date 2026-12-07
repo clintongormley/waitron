@@ -1,11 +1,11 @@
-import { css, type TemplateResult } from "lit";
-import { fixedTitle, fixedTitleStyles } from "@waitron/venue-service/dashboard/fixed-title";
+import { css } from "lit";
+import { periodStepperStyles } from "@waitron/ui";
 import { dateFormat } from "@waitron/venue-service/dashboard/hours-view";
 import { utc, weekTitleParts } from "./format.js";
 import { STAFFING_STRINGS } from "./strings.js";
 
 export const rotaDateTitleStyles = [
-  fixedTitleStyles,
+  periodStepperStyles,
   css`
     .fixed-title {
       grid-template-columns: minmax(0, 1fr);
@@ -24,8 +24,8 @@ export function staffingMonthTitle(month: string, language?: string): string {
 let titles: string[] | undefined;
 
 /** Sharing the same widest title keeps the neighbouring buttons in place across views. */
-export function rotaDateTitle(title: TemplateResult): TemplateResult {
-  titles ??= Object.keys(STAFFING_STRINGS).flatMap((language) => [
+export function rotaTitleCandidates(): readonly string[] {
+  return (titles ??= Object.keys(STAFFING_STRINGS).flatMap((language) => [
     ...Array.from({ length: 52 }, (_, index) => {
       const monday = new Date(Date.UTC(2026, 0, 5 + index * 7)).toISOString().slice(0, 10);
       return weekTitleParts(monday, language)
@@ -35,6 +35,5 @@ export function rotaDateTitle(title: TemplateResult): TemplateResult {
     ...Array.from({ length: 12 }, (_, index) =>
       staffingMonthTitle(`2026-${String(index + 1).padStart(2, "0")}`, language),
     ),
-  ]);
-  return fixedTitle(title, titles);
+  ]));
 }

@@ -161,7 +161,7 @@ describe("the Rota by person", () => {
     expect(editor.businessDay).toBe("2026-12-04");
     expect(editor.personId).toBe("ana");
     expect(editor.shiftId).toBeUndefined();
-    el.shadowRoot!.querySelector<HTMLElement>("[data-test=next-week]")!.click();
+    el.shadowRoot!.querySelector<HTMLElement>("[data-step=next]")!.click();
     expect(el.open).toHaveBeenCalledWith("rota", { week: "2026-12-07", area: "everyone" });
   });
   it("offers no add or edit controls in a published week", async () => {

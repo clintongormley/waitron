@@ -44,6 +44,8 @@ const text = (node: Element | null | undefined) =>
   (node?.textContent ?? "").replace(/\s+/g, " ").trim();
 const testId = (el: OpeningHoursWeekView, id: string) =>
   root(el).querySelector<HTMLElement>(`[data-test="${id}"]`);
+const step = (el: OpeningHoursWeekView, name: string) =>
+  root(el).querySelector<HTMLElement>(`[data-step="${name}"]`);
 const section = (el: OpeningHoursWeekView, date: LocalDate) =>
   root(el)
     .querySelector<HTMLElement>(`[data-test="day-name"][data-date="${date}"]`)!
@@ -220,8 +222,8 @@ describe("Opening hours week", () => {
   it("steps a week each way", async () => {
     const el = await mount();
     const sent = events<{ date: LocalDate }>(el, "week-change");
-    testId(el, "next-week")!.click();
-    testId(el, "previous-week")!.click();
+    step(el, "next")!.click();
+    step(el, "previous")!.click();
     expect(sent).toEqual([{ date: "2026-12-09" }, { date: "2026-11-25" }]);
 
     let monday = "0100-02-01";
@@ -231,10 +233,10 @@ describe("Opening hours week", () => {
     el.model = undefined;
     el.date = monday;
     await el.updateComplete;
-    expect(testId(el, "previous-week")!.hasAttribute("disabled")).toBe(true);
-    expect(testId(el, "next-week")!.hasAttribute("disabled")).toBe(false);
-    await userEvent.click(testId(el, "previous-week")!, { force: true });
-    testId(el, "previous-week")!.click();
+    expect(step(el, "previous")!.hasAttribute("disabled")).toBe(true);
+    expect(step(el, "next")!.hasAttribute("disabled")).toBe(false);
+    await userEvent.click(step(el, "previous")!, { force: true });
+    step(el, "previous")!.click();
     expect(sent).toHaveLength(2);
   });
 
@@ -259,7 +261,7 @@ describe("Opening hours week", () => {
         for (const date of dates) {
           el.date = date;
           await el.updateComplete;
-          lefts.push([`${locale} ${date}`, testId(el, "next-week")!.getBoundingClientRect().left]);
+          lefts.push([`${locale} ${date}`, step(el, "next")!.getBoundingClientRect().left]);
         }
       }
     } finally {
@@ -307,9 +309,9 @@ describe("Opening hours week", () => {
 
   it("draws only the head until its week's read arrives", async () => {
     const el = await mount({ model: undefined });
-    expect(testId(el, "previous-week")).not.toBeNull();
+    expect(step(el, "previous")).not.toBeNull();
     expect(testId(el, "week")).not.toBeNull();
-    expect(testId(el, "next-week")).not.toBeNull();
+    expect(step(el, "next")).not.toBeNull();
     expect(root(el).querySelector("section")).toBeNull();
   });
 
@@ -484,11 +486,11 @@ describe("Opening hours week on a phone", () => {
 
   it("‹ › step a day", async () => {
     const el = await mount({ date: "2026-12-01" });
-    expect(testId(el, "previous-day")!.getAttribute("aria-label")).toBe("Previous day");
-    expect(testId(el, "next-day")!.getAttribute("aria-label")).toBe("Next day");
+    expect(step(el, "previous")!.getAttribute("aria-label")).toBe("Previous day");
+    expect(step(el, "next")!.getAttribute("aria-label")).toBe("Next day");
     const sent = events<{ date: LocalDate }>(el, "week-change");
-    testId(el, "next-day")!.click();
-    testId(el, "previous-day")!.click();
+    step(el, "next")!.click();
+    step(el, "previous")!.click();
     expect(sent).toEqual([{ date: "2026-12-02" }, { date: "2026-11-30" }]);
     expect(el.shownMonth).toBe("2026-12");
 
@@ -497,16 +499,16 @@ describe("Opening hours week on a phone", () => {
     await vi.waitFor(() => expect(el.shownMonth).toBe("2026-11"));
     await page.viewport(390, 800);
     expect(window.innerWidth).toBe(390);
-    await vi.waitFor(() => expect(testId(el, "next-day")).not.toBeNull());
+    await vi.waitFor(() => expect(step(el, "next")).not.toBeNull());
 
     let monday = "0100-02-01";
     while (weekdayOf(monday) !== 1) monday = addDays(monday, 1);
     el.model = undefined;
     el.date = monday;
     await el.updateComplete;
-    expect(testId(el, "previous-day")!.hasAttribute("disabled")).toBe(true);
-    expect(testId(el, "next-day")!.hasAttribute("disabled")).toBe(false);
-    await userEvent.click(testId(el, "previous-day")!, { force: true });
+    expect(step(el, "previous")!.hasAttribute("disabled")).toBe(true);
+    expect(step(el, "next")!.hasAttribute("disabled")).toBe(false);
+    await userEvent.click(step(el, "previous")!, { force: true });
     expect(sent).toHaveLength(2);
   });
 
@@ -535,7 +537,7 @@ describe("Opening hours week on a phone", () => {
         for (const date of dates) {
           el.date = date;
           await el.updateComplete;
-          lefts.push([`${locale} ${date}`, testId(el, "next-day")!.getBoundingClientRect().left]);
+          lefts.push([`${locale} ${date}`, step(el, "next")!.getBoundingClientRect().left]);
         }
       }
     } finally {
@@ -578,7 +580,7 @@ describe("Opening hours week on a phone", () => {
     expect(window.innerWidth).toBe(1280);
     await vi.waitFor(() => expect(root(el).querySelectorAll("section")).toHaveLength(7));
     expect(testId(el, "day-card")).toBeNull();
-    expect(testId(el, "next-week")).not.toBeNull();
+    expect(step(el, "next")).not.toBeNull();
     expect(text(testId(el, "week"))).toBe("30 Nov – 6 Dec 2026");
   });
 
