@@ -8442,6 +8442,31 @@ describe("patching the live menu", () => {
     expect(tooltip.getAttribute("aria-label")).toBe(t("menus.patch_live_help_label"));
   });
 
+  it("removes a Status tag to bring back the Menus rows", async () => {
+    const previousLanguage = document.documentElement.lang;
+    onTestFinished(() => {
+      document.documentElement.lang = previousLanguage;
+    });
+    document.documentElement.lang = "en-GB";
+    setLocale("en-GB");
+    const el = await mount(api({ getMenuStatuses: vi.fn().mockResolvedValue({}) }));
+    const list = table(el);
+    await vi.waitFor(() => expect(list.shadowRoot.querySelectorAll("tbody tr")).toHaveLength(2));
+    const filter = list.querySelector<HTMLElementTagNameMap["wt-combobox"]>(
+      "wt-combobox[name=menu-status]",
+    )!;
+    emit(filter, "wt-change", { value: "published" });
+    await list.updateComplete;
+    await vi.waitFor(() => expect(list.shadowRoot.querySelectorAll("tbody tr")).toHaveLength(0));
+    const remove = page.getByRole("button", {
+      name: `Remove ${t("menus.status")}: ${t("menus.filter_published")}`,
+    });
+    await expect.element(remove, { timeout: 1000 }).toBeVisible();
+    await userEvent.click(remove);
+    await vi.waitFor(() => expect(list.shadowRoot.querySelectorAll("tbody tr")).toHaveLength(2));
+    expect(filter.value).toBe("all");
+  });
+
   it("keeps the filtered row and returns focus to its menu after patching", async () => {
     const initial = statuses();
     const current = { ...initial, "menu-lunch": { ...initial["menu-lunch"]!, state: "current" } };

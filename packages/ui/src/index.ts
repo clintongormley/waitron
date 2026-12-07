@@ -82,6 +82,7 @@ export { WtTableToken } from "./components/wt-table-token.js";
 export type { TableTokenLabels } from "./components/wt-table-token.js";
 export { WtDataTable } from "./components/wt-data-table.js";
 export type { DataTableColumn } from "./components/wt-data-table.js";
+export type { TableFilterTag } from "./components/wt-data-table-filter-tags.js";
 export { WtFloorPlanCanvas } from "./components/wt-floor-plan-canvas.js";
 export type {
   FloorPlanCanvasCopy,

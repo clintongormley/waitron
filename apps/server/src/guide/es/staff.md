@@ -8,6 +8,8 @@ Para encontrar un ajuste, escribe su etiqueta en **Buscar páginas** y elige la 
 
 Usa **Buscar usuarios** para encontrar un nombre, correo o teléfono. Abre **Filtros** y elige **Roles de acceso** o **Estado** para acotar la lista; **Cualquier estado** incluye las cuentas deshabilitadas.
 
+Quita un filtro con la **✕** de su etiqueta, debajo de la barra de herramientas. Si ves dos o más etiquetas, elige **Borrar todo** para quitarlas juntas.
+
 La búsqueda y la ordenación por columnas abarcan a todas las personas que coinciden con los filtros. Usa **Página anterior** y **Página siguiente** para recorrer los resultados, de 50 en 50.
 
 ## Nombres y datos de contacto {#staff-details}

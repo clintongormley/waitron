@@ -11,6 +11,47 @@ export const tableFilterStyles = css`
     text-wrap: wrap;
   }
 
+  .filter-tags,
+  .filter-tag {
+    display: flex;
+    align-items: center;
+  }
+
+  .filter-tags {
+    flex-wrap: wrap;
+    gap: var(--wt-space-2);
+    margin-block-end: var(--wt-space-3);
+  }
+
+  .filter-tag {
+    min-width: 0;
+    padding-inline-start: var(--wt-space-3);
+    border-radius: var(--wt-radius-full);
+    background: var(--wt-color-surface-lifted);
+    font-size: var(--wt-font-size-sm);
+    font-weight: var(--wt-font-weight-bold);
+    overflow-wrap: anywhere;
+  }
+
+  .filter-tag wt-icon-button::part(button),
+  .filter-tags-clear {
+    border: 0;
+    border-radius: var(--wt-radius-full);
+    background: transparent;
+  }
+
+  .filter-tags-clear {
+    min-height: var(--wt-tap-min);
+    color: var(--wt-color-primary-text);
+    cursor: pointer;
+    font: inherit;
+  }
+
+  .filter-tags-clear:focus-visible {
+    outline: var(--wt-focus-ring);
+    outline-offset: var(--wt-focus-offset);
+  }
+
   .table-search {
     flex: 1 1 calc(var(--wt-tap-min) * 8);
     min-width: 0;

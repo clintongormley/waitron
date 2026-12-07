@@ -2174,7 +2174,21 @@ export class MenusScreen extends LitElement {
                 filtersLabel=${t("table.filters")}
                 filtersClearAllLabel=${t("table.filters_clear_all")}
                 filtersCloseLabel=${t("table.filters_close")}
-                .externalFilterCount=${Number(this.statusFilter !== "all")}
+                .externalFilterTags=${
+                  // The screen filters its loaded rows while tracking the publication read.
+                  this.statusFilter === "all"
+                    ? []
+                    : [
+                        {
+                          key: "status",
+                          label: t("menus.status"),
+                          choice: t(MENU_STATUS_FILTERS[this.statusFilter]),
+                          remove: () => {
+                            this.statusFilter = "all";
+                          },
+                        },
+                      ]
+                }
                 @wt-filters-clear=${() => {
                   this.statusFilter = "all";
                 }}

@@ -155,6 +155,97 @@ test("a filter whose options are replaced on the same filter object offers the n
   expect(await offeredLabels(el, "status")).toEqual(["Any status", "Active", "Inactive", "Paused"]);
 });
 
+function expectFocused(control: Element): void {
+  expect((control.getRootNode() as ShadowRoot).activeElement).toBe(control);
+}
+
+function tagFilters(): DataTableColumn<Row>[] {
+  return [
+    initialActive[0]!,
+    { ...initialActive[1]!, choosable: "shown" },
+    {
+      key: "group",
+      label: "Group",
+      cell: (row) => row.name,
+      choosable: "hidden",
+      filter: {
+        label: "Group",
+        allLabel: "Any group",
+        value: (row) => row.name,
+        multiple: true,
+        options: [
+          { value: "west", label: "West" },
+          { value: "east", label: "East" },
+        ],
+      },
+    },
+  ];
+}
+
+test("removing a hidden multi-choice filter tag restores its rows and moves focus to the remaining tag", async () => {
+  const el = await table({ rows: widthRows, columns: tagFilters() });
+  el.chooseFilter("group", ["west", "east"]);
+  await el.updateComplete;
+  expect(rowKeys(el)).toEqual([]);
+  expect(el.isColumnShown("group")).toBe(false);
+  const remove = page.getByRole("button", { name: "Remove Group: West, East" });
+  await expect.element(remove, { timeout: 1000 }).toBeVisible();
+  await userEvent.click(remove);
+  expect(el.filterValues("group")).toEqual([]);
+  expect(el.filterValues("status")).toEqual(["active"]);
+  expect(rowKeys(el)).toEqual(["1"]);
+  expectFocused(page.getByRole("button", { name: "Remove Filter by status: Active" }).element());
+});
+
+test("Clear all under the toolbar overrides an initial filter and returns focus to Filters", async () => {
+  const el = await table({ rows: widthRows, columns: tagFilters() });
+  el.chooseFilter("group", ["west"]);
+  await el.updateComplete;
+  const clear = page.getByRole("button", { name: "Clear all", exact: true });
+  await expect.element(clear, { timeout: 1000 }).toBeVisible();
+  await userEvent.click(clear);
+  expect(el.filterValues("status")).toEqual([]);
+  expect(rowKeys(el)).toEqual(["1", "2"]);
+  expectFocused(page.getByRole("button", { name: "Filters", exact: true }).element());
+});
+
+test("focus returns to Filters when an external tag is removed by a later update", async () => {
+  const el = await table({
+    rows: widthRows,
+    columns: [nameColumn],
+    serverPaging: { page: 0, pageSize: 50, total: 2 },
+  });
+  const filter = document.createElement("button");
+  filter.slot = "filters-start";
+  filter.textContent = "Availability";
+  el.append(filter);
+  let finishRemoving!: () => void;
+  const redraw = new Promise<void>((resolve) => {
+    finishRemoving = resolve;
+  });
+  el.externalFilterTags = [
+    {
+      key: "availability",
+      label: "Availability",
+      choice: "Current",
+      remove: () => {
+        void redraw.then(() => {
+          el.externalFilterTags = [];
+        });
+      },
+    },
+  ];
+  await el.updateComplete;
+  const remove = page.getByRole("button", { name: "Remove Availability: Current" });
+  await expect.element(remove, { timeout: 1000 }).toBeVisible();
+  await userEvent.click(remove);
+  expectFocused(remove.element());
+  finishRemoving();
+  await redraw;
+  await el.updateComplete;
+  expectFocused(page.getByRole("button", { name: "Filters", exact: true }).element());
+});
+
 test("choosing all again on a filter whose initial choice is already overridden reports nothing", async () => {
   const el = await table({ rows: widthRows, columns: initialActive });
   const seen: unknown[] = [];

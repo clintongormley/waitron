@@ -1882,55 +1882,60 @@ describe("staff-screen filter fields", () => {
     },
   );
 
-  it.each([390, 1280])(
-    "shows active filters outside the panel and removes them separately at %ipx",
-    async (width) => {
-      const previous = { width: innerWidth, height: innerHeight };
-      await page.viewport(width, 900);
-      try {
-        const { el } = await mountWidget<StaffScreen>("dashboard-staff-screen", { api: stubApi() });
-        await flush(el);
-        const chip = (key: string) =>
-          el.shadowRoot!.querySelector<HTMLElement>(`[data-chip="${key}"]`);
-        await vi.waitFor(() =>
-          expect(chip("status")?.textContent).toContain(t("staff.filter_current")),
-        );
-        expect(chip("status")!.getBoundingClientRect().width).toBeGreaterThan(0);
-        const root = list(el).shadowRoot!.querySelector("wt-data-table")!.shadowRoot!;
-        await userEvent.click(root.querySelector<HTMLButtonElement>(".filters-trigger")!);
-        await chooseOptions(field(el, "[data-test=role-filter]")!, ["staff", "admin"]);
-        await userEvent.click(root.querySelector<HTMLButtonElement>(".filters-close")!);
-        const rolesText = `${t("staff.filter_role")}: ${roleName("admin")}, ${roleName("staff")}`;
-        await vi.waitFor(() => expect(chip("roles")?.textContent?.trim()).toBe(`${rolesText} ×`));
-        expect(chip("roles")!.getAttribute("aria-label")).toBe(
-          `${rolesText}, ${t("staff.remove_filter").replace("{filter}", t("staff.filter_role"))}`,
-        );
-        expect(chip("roles")!.getBoundingClientRect().width).toBeGreaterThan(0);
-        chip("roles")!.focus();
-        await userEvent.keyboard("{Enter}");
-        await vi.waitFor(() =>
-          expect(el.api.listStaffPage).toHaveBeenLastCalledWith(
-            expect.objectContaining({ roleIds: [], status: "current" }),
-          ),
-        );
-        expect(chip("roles")).toBeNull();
-        expect(chip("status")).not.toBeNull();
-        expect(chip("status")!.shadowRoot!.activeElement).toBe(
-          chip("status")!.shadowRoot!.querySelector("button"),
-        );
-        await userEvent.keyboard("{Enter}");
-        await vi.waitFor(() =>
-          expect(el.api.listStaffPage).toHaveBeenLastCalledWith(
-            expect.objectContaining({ roleIds: [], status: "all" }),
-          ),
-        );
-        expect(chip("status")).toBeNull();
-        expect(root.activeElement).toBe(root.querySelector(".filters-trigger"));
-      } finally {
-        await page.viewport(previous.width, previous.height);
-      }
-    },
-  );
+  it("names chosen filters and uses the empty role choice when its tag is removed", async () => {
+    setLocale("en-GB");
+    const { el } = await mountWidget<StaffScreen>("dashboard-staff-screen", { api: stubApi() });
+    await flush(el);
+    const root = list(el).shadowRoot!.querySelector("wt-data-table")!.shadowRoot!;
+    await expect
+      .element(
+        page.getByRole("button", {
+          name: `Remove ${t("staff.filter_status")}: ${t("staff.filter_current")}`,
+        }),
+        { timeout: 1000 },
+      )
+      .toBeVisible();
+    await userEvent.click(root.querySelector<HTMLButtonElement>(".filters-trigger")!);
+    await chooseOptions(field(el, "[data-test=role-filter]")!, ["staff", "admin"]);
+    await userEvent.click(root.querySelector<HTMLButtonElement>(".filters-close")!);
+    const roles = page.getByRole("button", {
+      name: `Remove ${t("staff.filter_role")}: ${roleName("admin")}, ${roleName("staff")}`,
+    });
+    await userEvent.click(roles);
+    await vi.waitFor(() =>
+      expect(el.api.listStaffPage).toHaveBeenLastCalledWith(
+        expect.objectContaining({ roleIds: [], status: "current" }),
+      ),
+    );
+    expect(field(el, "[data-test=role-filter]")!.values).toEqual([]);
+  });
+
+  it("requests page zero once when Clear all under the Users toolbar is pressed", async () => {
+    const client = stubApi();
+    const { el } = await mountWidget<StaffScreen>("dashboard-staff-screen", { api: client });
+    await flush(el);
+    const root = list(el).shadowRoot!.querySelector("wt-data-table")!.shadowRoot!;
+    await userEvent.click(root.querySelector<HTMLButtonElement>(".filters-trigger")!);
+    await chooseOptions(field(el, "[data-test=role-filter]")!, ["admin"]);
+    await userEvent.click(root.querySelector<HTMLButtonElement>(".filters-close")!);
+    await vi.waitFor(() =>
+      expect(client.listStaffPage).toHaveBeenLastCalledWith(
+        expect.objectContaining({ roleIds: ["admin"], status: "current" }),
+      ),
+    );
+    vi.mocked(client.listStaffPage).mockClear();
+    const clear = page.getByRole("button", { name: t("table.filters_clear_all"), exact: true });
+    await expect.element(clear, { timeout: 1000 }).toBeVisible();
+    await userEvent.click(clear);
+    await vi.waitFor(() =>
+      expect(client.listStaffPage).toHaveBeenLastCalledWith(
+        expect.objectContaining({ roleIds: [], status: "all", page: 0 }),
+      ),
+    );
+    await flush(el);
+    expect(client.listStaffPage).toHaveBeenCalledOnce();
+    expect(field(el, "[data-test=status-filter]")!.value).toBe("all");
+  });
 
   it("searches from a labelled search field", async () => {
     const { el } = await mountWidget<StaffScreen>("dashboard-staff-screen", {

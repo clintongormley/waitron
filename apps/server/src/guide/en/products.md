@@ -20,7 +20,7 @@ something set, so you can see what is set without opening it. Click its heading 
 it contains something you need to fix, it opens itself and stays open until you have fixed it.
 
 In **List**, search by product or variant name. To find dishes in a category and its subcategories,
-choose a **Category** in **Filters**. Under **Available**, choose **No** to find dishes or variants that are off sale.
+choose a **Category** in **Filters**. Under **Available**, choose **No** to find dishes or variants that are off sale. To remove a filter, choose **✕** on its tag below the toolbar.
 A dish with an unavailable variant can appear under **Yes** and **No**. On a phone, look under
 the product name for its category. The switch beside the price controls availability. On a phone,
 exit **Select** to see the price and switch again.

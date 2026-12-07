@@ -1229,7 +1229,7 @@ The spec assigns the [monthly shared UI sweep](superpowers/specs/2026-12-02-one-
   Products, Set menus and Menu Structure use numeric Price columns. Adopt numeric columns in the
   other tables, including the product count in Units, the Held count in Fiscal filing and the amount
   in the backup audit.
-  On a list with Filters, show each chosen filter as a tag with ✕ and Clear all. Lane item;
+  Lane item;
   [spec](superpowers/specs/2026-12-02-one-of-each-ui-design.md#round-12--report-tables-a1815).
 - **A1817. One of each, round 13: features built twice** (owner, 2026-12-02). On the till a dish's
   allergens are icons only, with a chevron that lists them one per line. Lane item;

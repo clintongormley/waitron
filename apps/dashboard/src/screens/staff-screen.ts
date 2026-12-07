@@ -2,7 +2,13 @@ import { DashboardQueries } from "../api/query-controller.js";
 import { LitElement, css, html, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import { ifDefined } from "lit/directives/if-defined.js";
-import { saveFile, baseStyles, pageTitleStyles, TableRequestController } from "@waitron/ui";
+import {
+  saveFile,
+  baseStyles,
+  pageTitleStyles,
+  TableRequestController,
+  type TableFilterTag,
+} from "@waitron/ui";
 import "@waitron/ui/src/components/wt-button.js";
 import "@waitron/ui/src/components/wt-combobox.js";
 import "@waitron/ui/src/components/wt-dialog.js";
@@ -57,12 +63,6 @@ export class StaffScreen extends LitElement {
       .status {
         color: var(--wt-color-text);
         margin-top: var(--wt-space-3);
-      }
-      .filter-chips {
-        display: flex;
-        flex-wrap: wrap;
-        gap: var(--wt-space-2);
-        padding-block: var(--wt-space-2);
       }
       .download-error {
         display: flex;
@@ -505,27 +505,35 @@ export class StaffScreen extends LitElement {
     >`;
   }
 
-  #filterChip(key: "roles" | "status", value: string, clear: () => void) {
-    const filter = t(key === "roles" ? "staff.filter_role" : "staff.filter_status");
-    const text = `${filter}: ${value}`;
-    return html`<wt-button
-      variant="secondary"
-      data-chip=${key}
-      aria-label=${`${text}, ${fill("staff.remove_filter", { filter })}`}
-      @click=${async () => {
-        clear();
-        await this.updateComplete;
-        const next = this.renderRoot.querySelector<HTMLElement>("[data-chip]");
-        if (next) next.focus();
-        else
-          this.renderRoot
-            .querySelector("dashboard-staff-list")
-            ?.shadowRoot?.querySelector("wt-data-table")
-            ?.shadowRoot?.querySelector<HTMLButtonElement>(".filters-trigger")
-            ?.focus();
-      }}
-      >${text} ×</wt-button
-    >`;
+  #filterTags(): TableFilterTag[] {
+    const tags: TableFilterTag[] = [];
+    // These choices go into the paged Staff query, and Status has its own help.
+    const roles = this.accessRoles
+      .filter((role) => this.roleFilter.includes(role.id))
+      .map((role) => accessRoleName(role))
+      .sort((a, b) => a.localeCompare(b, currentLocale()));
+    if (roles.length > 0)
+      tags.push({
+        key: "roles",
+        label: t("staff.filter_role"),
+        choice: roles.join(", "),
+        remove: () => {
+          this.roleFilter = [];
+        },
+      });
+    if (this.statusFilter !== "all")
+      tags.push({
+        key: "status",
+        label: t("staff.filter_status"),
+        choice:
+          this.statusFilter === "current"
+            ? t("staff.filter_current")
+            : statusName(this.statusFilter),
+        remove: () => {
+          this.statusFilter = "all";
+        },
+      });
+    return tags;
   }
 
   override render() {
@@ -541,7 +549,7 @@ export class StaffScreen extends LitElement {
         .accessRoles=${this.accessRoles}
         .people=${this.people}
         .serverPaging=${this.paging}
-        .externalFilterCount=${Number(this.roleFilter.length > 0) + Number(this.statusFilter !== "all")}
+        .externalFilterTags=${this.#filterTags()}
         @wt-filters-clear=${(event: Event) => {
           event.stopPropagation();
           this.roleFilter = [];
@@ -624,40 +632,6 @@ export class StaffScreen extends LitElement {
             >${t("staff.filter_current_help")}</wt-help-tooltip
           >
         </wt-combobox>
-        ${
-          this.roleFilter.length > 0 || this.statusFilter !== "all"
-            ? html`<div slot="toolbar-bottom" class="filter-chips">
-                ${
-                  this.roleFilter.length > 0
-                    ? this.#filterChip(
-                        "roles",
-                        this.accessRoles
-                          .filter((role) => this.roleFilter.includes(role.id))
-                          .map((role) => accessRoleName(role))
-                          .sort((a, b) => a.localeCompare(b, currentLocale()))
-                          .join(", "),
-                        () => {
-                          this.roleFilter = [];
-                        },
-                      )
-                    : nothing
-                }
-                ${
-                  this.statusFilter !== "all"
-                    ? this.#filterChip(
-                        "status",
-                        this.statusFilter === "current"
-                          ? t("staff.filter_current")
-                          : statusName(this.statusFilter),
-                        () => {
-                          this.statusFilter = "all";
-                        },
-                      )
-                    : nothing
-                }
-              </div>`
-            : nothing
-        }
         ${!this.anyPeople ? this.#renderAdd("empty-action") : nothing}</dashboard-staff-list
       >
       ${
