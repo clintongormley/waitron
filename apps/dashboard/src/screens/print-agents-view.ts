@@ -1,4 +1,5 @@
 import { tableNoMatches } from "@waitron/dashboard-kit";
+import "@waitron/ui/src/components/wt-help-tooltip.js";
 import "@waitron/ui/src/components/wt-lozenge.js";
 import type { DataTableColumn } from "@waitron/ui";
 import { css, html, nothing, type TemplateResult } from "lit";
@@ -8,10 +9,11 @@ import type {
   PrintAgentRow,
   Printer,
 } from "../api/printing-api.js";
+import { guideHref } from "../help-guide.js";
 import { transportName } from "../i18n/domain.js";
 import { fill, t } from "../i18n/t.js";
 import { BLUETOOTH_UNAVAILABLE_TEXT } from "./printer-bluetooth-commands.js";
-import { printerLastPrinted } from "./printer-list-presentation.js";
+import { printerTime } from "./printer-list-presentation.js";
 
 export const printAgentsStyles = css`
   .print-agents-intro {
@@ -25,9 +27,9 @@ export const printAgentsStyles = css`
     margin: 0;
     line-height: var(--wt-space-5);
   }
-  .print-agents-intro p + p {
-    margin-block-start: var(--wt-space-2);
-    color: var(--wt-color-text-muted);
+  .print-agents-intro-label {
+    position: relative;
+    display: inline-block;
   }
   #agents-table::part(agent-bluetooth-reason) {
     display: block;
@@ -53,8 +55,17 @@ export const printAgentsStyles = css`
 
 export function printAgentsIntro(): TemplateResult {
   return html`<div class="print-agents-intro">
-    <p><strong>${t("printers.agents_intro")}</strong> ${t("printers.agents_when_to_add")}</p>
-    <p>${t("printers.agents_printer_connections")}</p>
+    <p>
+      <span class="print-agents-intro-label"
+        >${t("printers.agents_intro")}<wt-help-tooltip
+          mode="help-mode"
+          aria-label=${fill("help.badge_label", { part: t("printers.agents_title") })}
+          guide-href=${guideHref("printers.print-agents")}
+          guide-label=${t("help.guide_link")}
+          >${t("printers.agents_help")}</wt-help-tooltip
+        ></span
+      >
+    </p>
   </div>`;
 }
 
@@ -169,9 +180,7 @@ export function printAgentColumns(
       label: t("printers.agent_last_heard_from"),
       sortValue: (a) => a.lastSeenAt,
       cell: (a) =>
-        html`<span data-test=${`agent-last-seen-${a.id}`}>
-          ${printerLastPrinted(a.lastSeenAt)}
-        </span>`,
+        html`<span data-test=${`agent-last-seen-${a.id}`}> ${printerTime(a.lastSeenAt)} </span>`,
     },
     { key: "actions", label: t("printers.actions"), pinned: "end", cell: actions },
   ];

@@ -35,10 +35,9 @@ the design system. Follow the controls and behaviour at the new base when matchi
   a `wt-input` with `inputmode="numeric"`. Keep that field and its validation. A1807-2a (#5068)
   shares `amountEntry` and the keypad for till amounts. Printer forms use dashboard fields and
   the landed A1811 `wt-segmented-control` for calibration's Yes/No choices.
-- **PRs 1a, 1b and 7:** A1801 (#4976) already uses `formatRecentMinute` for preview times and late
-  reprint refusals. Printer details already use it for last seen and last print. Preserve those
-  cases and apply the same helper to the remaining printer timestamps in PR7. The server preview
-  already uses shared `qrModules` and `QR_QUIET_ZONE` (#5062). Keep its stored-byte reconstruction.
+- **PRs 1a, 1b and 7:** The server preview uses shared `qrModules` and `QR_QUIET_ZONE` (#5062).
+  Keep its stored-byte reconstruction. The dashboard preview and late reprint refusal display
+  their timestamps through the shared elapsed-time widget from PR 4.
 - **PRs 1b, 3 and 5:** Build against `deliversAsFullInvoice` as used by the current invoice print
   and document-offer paths (#4912). Keep `receipt-print.ts`'s invoice selection and refund drawer
   assignment checks. The printer-wiring fixtures now use POS profiles (`formFactor: "pos"`). Keep
@@ -318,8 +317,8 @@ confirms the design record. The queue quotes the owner's “go” in waitron-e7 
    `testing/membership-doc-fixture.ts`. First show the route test failing on the missing data.
    Cover this box, a spare with and without an address, and former boxes with evicted and revoked
    IDs. Keep the existing access checks.
-2. In `apps/dashboard/src/screens/print-agents-view.ts`, draw the two approved paragraphs and
-   five columns. Reuse the screen's `wt-data-table` and its saved view, including the `host` and
+2. In `apps/dashboard/src/screens/print-agents-view.ts`, draw the short explanation, Help bubble
+   and five columns. Reuse the screen's `wt-data-table` and its saved view, including the `host` and
    `lastSeen` column keys. Show one Add an agent button in `toolbar-end` when active agents exist.
    Keep the empty-table Add in `empty-action`. Change `printers-screen.ts`'s `#tabAction` to find
    the active toolbar or empty action so closing, deleting and the first Add can restore focus.
@@ -356,6 +355,11 @@ confirms the design record. The queue quotes the owner's “go” in waitron-e7 
    Compare p5 at 390 px and desktop, in English and Spanish, light and dark. Send the comparison
    to Lane P and then the owner. Use two finish-branch reads for the Server–Dashboard contract.
    Wait for current-head CI and the owner's visual decision before landing.
+6. The owner’s 7 December decisions at 08:55 and 08:57 CET, relayed in Lane E `questions.md`,
+   move the agent explanation into the shared Help bubble and move recent-minute timestamps across
+   Printers, Print queue, Print agents and their windows to `relativeTime()`. Keep the original
+   timestamps for sorting and show the exact date and time on demand. Check that the elapsed
+   words update without rereading the lists.
 
 **Estimate.** About 210 product and 135 test lines, plus the relocated table rendering and guides.
 The screen is 5,737 lines at `c39a055617` against a cap of 5,750.
@@ -480,8 +484,9 @@ guide.**
   confirmation and the modal's close and focus hooks. Preserve the office limits and the printer’s
   saved paper and connection details.
 - Add queue and agent help through `help-guide.ts` and the two tab views with `mode="help-mode"`.
-  Use the dashboard's `formatRecentMinute` in the tab views, detail and `i18n/alert-messages.ts`
-  where the printer copy takes an instant. Keep the preview's landed formatter. Give the stuck-jobs
+  Keep the shared elapsed-time display from PR 4 wherever the screen and preview show past
+  timestamps. The standalone printer alert copy in `i18n/alert-messages.ts` uses the dashboard's
+  `formatRecentMinute`. Give the stuck-jobs
   alert singular and plural forms and use Delete… on confirmation openers. In both
   `guide/{en,es}/printers.md` files, consolidate the instructions shipped with PRs 1a through 6,
   preserve all anchors and leave the card reader instructions intact. Retire the terminal firmware

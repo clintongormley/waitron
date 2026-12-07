@@ -13,7 +13,7 @@ import type {
 import type { StringKey } from "../i18n/strings.js";
 import { transportName } from "../i18n/domain.js";
 import { fill, t } from "../i18n/t.js";
-import { formatRecentMinute } from "../date-utils.js";
+import { relativeTime } from "../widgets/relative-time.js";
 
 export const printerListStyles = css`
   wt-data-table::part(printer-meta) {
@@ -328,8 +328,8 @@ export function printerListName(row: PrinterTableRow): string {
   return row.kind === "receipt" ? row.printer.name : row.row.name;
 }
 
-export function printerLastPrinted(at: string | null): string {
-  return at === null ? t("printers.last_seen_never") : formatRecentMinute(at);
+export function printerTime(at: string | null): string | TemplateResult {
+  return at === null ? t("printers.last_seen_never") : relativeTime("{time}", at);
 }
 
 export function printerReach(

@@ -1209,10 +1209,8 @@ export const en = {
   "action.add": "Add",
   "printers.add_agent": "Add an agent",
   "printers.agents_intro": "Print agents connect Waitron to your printers.",
-  "printers.agents_when_to_add":
-    "The box has one built in and so does a spare box, so you will rarely need to add one. Add one when a printer is connected to another computer or tablet.",
-  "printers.agents_printer_connections":
-    "A printer plugged in by USB or paired by Bluetooth prints only through the agent on that machine. A network receipt printer can print through any of them. An office printer uses the agent it was added through.",
+  "printers.agents_help":
+    "A print agent sends jobs to printers. The main box and any spare box already have one. Add an agent only if a printer connects to another computer or tablet. USB and Bluetooth printers use the agent on the device they connect to. Any agent can send jobs to a network receipt printer. An office printer uses the agent you chose when you added it.",
   "printers.agent_runs_on": "Runs on",
   "printers.agent_this_box": "This box",
   "printers.agent_spare_box": "The spare box",
@@ -6559,10 +6557,8 @@ export const es: Record<StringKey, string> = {
   "action.add": "Añadir",
   "printers.add_agent": "Añadir un agente",
   "printers.agents_intro": "Los agentes de impresión conectan Waitron con tus impresoras.",
-  "printers.agents_when_to_add":
-    "Tanto el servidor principal como el de reserva ya tienen uno. Solo necesitas añadir un agente si conectas una impresora a otro ordenador o tableta.",
-  "printers.agents_printer_connections":
-    "Una impresora conectada por USB o vinculada por Bluetooth solo imprime a través del agente de ese dispositivo. Una impresora de tickets conectada a la red puede imprimir a través de cualquiera de ellos. Una impresora de oficina usa el agente con el que se añadió.",
+  "printers.agents_help":
+    "Un agente de impresión envía trabajos a las impresoras. El servidor principal y el de reserva ya tienen uno. Añade un agente solo si conectas una impresora a otro ordenador o tableta. Las impresoras USB y Bluetooth usan el agente del dispositivo al que están conectadas. Cualquier agente puede enviar trabajos a una impresora de tickets en red. Una impresora de oficina usa el agente que elegiste al añadirla.",
   "printers.agent_runs_on": "Se ejecuta en",
   "printers.agent_this_box": "Este servidor",
   "printers.agent_spare_box": "El servidor de reserva",

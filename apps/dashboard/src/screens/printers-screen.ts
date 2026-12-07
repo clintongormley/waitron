@@ -1,4 +1,3 @@
-import { subscribeLocalDay } from "@waitron/shared";
 import { LitElement, type PropertyValues, type TemplateResult, css, html, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import { tableNoMatches } from "@waitron/dashboard-kit";
@@ -6,7 +5,6 @@ import { createLabelComparator } from "@waitron/shared";
 import { ifDefined } from "lit/directives/if-defined.js";
 import {
   DialogEntryHistory,
-  ChangeObserver,
   rowActionTail,
   focusFirstInvalid,
   FormFeedback,
@@ -98,11 +96,10 @@ import {
   jobReason,
   jobStatus,
 } from "../widgets/printer-job-status.js";
-import { formatRecentMinute } from "../date-utils.js";
 import {
   printerAttentionStatuses,
   printerAttentionGroup,
-  printerLastPrinted,
+  printerTime,
   printerListName,
   printerListRows,
   printerReach,
@@ -304,11 +301,6 @@ export const DISCOVERY_RENEW_MS = 60_000;
 
 @customElement("dashboard-printers-screen")
 export class PrintersScreen extends LitElement {
-  constructor() {
-    super();
-    new ChangeObserver(this, subscribeLocalDay);
-  }
-
   static override styles = [
     baseStyles,
     pageTitleStyles,
@@ -2498,13 +2490,6 @@ export class PrintersScreen extends LitElement {
     }
   }
 
-  // ── Formatting helpers ───────────────────────────────────────────────────────────────────────────
-
-  #timestamp(iso: string | null): string {
-    if (iso === null) return t("printers.last_seen_never");
-    return formatRecentMinute(iso);
-  }
-
   // ── Renderers ────────────────────────────────────────────────────────────────────────────────────
 
   #agentActions(agent: PrintAgentRow): TemplateResult {
@@ -2556,9 +2541,7 @@ export class PrintersScreen extends LitElement {
           <div class="details">
             <span class="label" data-test="join-label-${request.id}">${request.label}</span>
             <span class="meta">
-              <span data-test="join-asked-${request.id}"
-                >${formatRecentMinute(request.createdAt)}</span
-              >
+              <span data-test="join-asked-${request.id}">${printerTime(request.createdAt)}</span>
               ${
                 request.previouslyDenied
                   ? html`<span> · ${t("printers.join_previously_denied")}</span>`
@@ -2797,7 +2780,7 @@ export class PrintersScreen extends LitElement {
         }}
       ></wt-input>
       <p>${t("printers.agent_host")}: ${agent.host ?? t("printers.not_reported")}</p>
-      <p>${t("printers.agent_last_heard_from")}: ${this.#timestamp(agent.lastSeenAt)}</p>
+      <p>${t("printers.agent_last_heard_from")}: ${printerTime(agent.lastSeenAt)}</p>
       <wt-form-actions slot="footer" .error=${bottomMessage(this.#bluetoothRefusal(this.errorKey))}>
         <wt-button
           slot="cancel"
@@ -3674,7 +3657,7 @@ export class PrintersScreen extends LitElement {
     if (seen)
       connection.push({
         label: t("printers.last_seen"),
-        value: formatRecentMinute(seen.lastSeenAt),
+        value: printerTime(seen.lastSeenAt),
         dataTest: "printer-detail-last-seen",
       });
     const paper: SettingsRow[] = [
@@ -3712,9 +3695,7 @@ export class PrintersScreen extends LitElement {
             },
             {
               label: t("printers.last_print"),
-              value: p.lastPrintAt
-                ? formatRecentMinute(p.lastPrintAt)
-                : t("printers.last_seen_never"),
+              value: printerTime(p.lastPrintAt),
               dataTest: "printer-detail-last-print",
             },
           ],
@@ -3815,8 +3796,13 @@ export class PrintersScreen extends LitElement {
     device: Pick<DiscoveredPrinter, "agentName" | "lastSeenAt"> | undefined,
   ): TemplateResult | typeof nothing {
     if (device === undefined || device.agentName === null) return nothing;
+    const { agentName, lastSeenAt } = device;
     return html`<div data-test=${`printer-last-seen-${printerId}`} part="printer-meta">
-      ${fill("printers.seen_at", { agent: device.agentName, time: formatRecentMinute(device.lastSeenAt) })}
+      ${t("printers.seen_at")
+        .split(/(\{agent\}|\{time\})/)
+        .map((part) =>
+          part === "{agent}" ? agentName : part === "{time}" ? printerTime(lastSeenAt) : part,
+        )}
     </div>`;
   }
 
@@ -3991,13 +3977,13 @@ export class PrintersScreen extends LitElement {
         cell: (r) => {
           if (r.kind === "receipt")
             return html`<span part="printer-last-printed"
-              >${printerLastPrinted(r.printer.lastPrintAt)}</span
+              >${printerTime(r.printer.lastPrintAt)}</span
             >`;
           const summary = this.pagePrinterSummaries.get(r.row.id);
           return html`<span
             part="printer-last-printed"
             data-test=${`page-printer-last-print-${r.row.id}`}
-            >${summary === undefined ? "—" : printerLastPrinted(summary.lastPrintAt)}</span
+            >${summary === undefined ? "—" : printerTime(summary.lastPrintAt)}</span
           >`;
         },
       },
@@ -4292,14 +4278,14 @@ export class PrintersScreen extends LitElement {
         choosable: "shown",
         label: t("printers.queued_at"),
         sortValue: (j) => j.createdAt,
-        cell: (j) => html`<span part="job-date">${this.#timestamp(j.createdAt)}</span>`,
+        cell: (j) => html`<span part="job-date">${printerTime(j.createdAt)}</span>`,
       },
       {
         key: "delivered",
         choosable: "shown",
         label: t("printers.delivered_at"),
         sortValue: (j) => j.deliveredAt,
-        cell: (j) => html`<span part="job-date">${this.#timestamp(j.deliveredAt)}</span>`,
+        cell: (j) => html`<span part="job-date">${printerTime(j.deliveredAt)}</span>`,
       },
       ...(this.canManage ? [movePrintoutColumn((job) => this.#reprint(job, true))] : []),
       {

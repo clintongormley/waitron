@@ -35,9 +35,9 @@ afterEach(async () => {
 
 describe("print job preview", () => {
   it.each([
-    ["en-GB", "Delivered · Today 13:09"],
-    ["es-ES", "Entregado · Hoy 13:09"],
-  ])("labels the delivery time in %s", async (locale, expected) => {
+    ["en-GB", "Delivered ·", "4 h 50 min ago"],
+    ["es-ES", "Entregado ·", "hace 4 h 50 min"],
+  ])("labels the elapsed delivery time in %s", async (locale, label, expected) => {
     const previous = currentLocale();
     const deliveredAt = "2026-11-06T13:09:05.000Z";
     setLocale(locale);
@@ -65,8 +65,11 @@ describe("print job preview", () => {
         el.shadowRoot!.querySelector("[data-test=preview-printout]")?.textContent?.trim(),
       ).toBe(locale === "en-GB" ? "Receipt · Table 3" : "Ticket · Table 3");
       const time = el.shadowRoot!.querySelector("[data-test=preview-time]")!;
-      expect(time.textContent!.trim().replace(/\s+/g, " ")).toBe(expected);
-      expect(time.getAttribute("datetime")).toBe(deliveredAt);
+      expect(time.textContent!.trim()).toBe(label);
+      const relative = time.querySelector("wt-relative-time");
+      await relative?.updateComplete;
+      expect(relative?.shadowRoot?.querySelector("time")?.textContent).toBe(expected);
+      expect(relative?.getAttribute("datetime")).toBe(deliveredAt);
     } finally {
       setLocale(previous);
       vi.useRealTimers();

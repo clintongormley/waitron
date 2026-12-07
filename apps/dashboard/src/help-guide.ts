@@ -35,6 +35,7 @@ export const GUIDE_LINKS = {
   "box-status.network": { page: "box-status", section: "network" },
   "box-status.restart": { page: "box-status", section: "restart" },
   "data-protection.staff-notice": { page: "data-protection", section: "staff-notice" },
+  "printers.print-agents": { page: "printers", section: "print-agents" },
   "printers.add-printer": { page: "printers", section: "add-printer" },
   "printers.calibrate": { page: "printers", section: "calibrate" },
   "printers.printer-details": { page: "printers", section: "printer-details" },
