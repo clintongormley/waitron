@@ -686,6 +686,41 @@ describe("A803 move dishes refresh:", () => {
     ]);
   });
 
+  it("A1762: a bills re-read that makes one of two picked Cañas free splits their row and keeps both picked, and Move sends both", async () => {
+    const twoBeers = (discounts: PartyBill["discounts"]) => [
+      partyBill("wo-2", 2, "10.00", { discounts }),
+      partyBill("wo-1", 1, "0.00"),
+    ];
+    const el = await mountScreen({ lines: [BEERS[0]!, BEERS[1]!], bills: twoBeers([]) });
+    await openMoveDishes(el);
+    await toggleRow(el, "c1");
+    expect(picker(el).picks).toEqual(new Set(["c1", "c2"]));
+    el.bills = twoBeers([
+      {
+        id: "d1",
+        lineIds: ["c1"],
+        target: { kind: "line", lineId: "c1" },
+        action: "comp",
+        percentBp: null,
+        amount: null,
+        takes: "5.00",
+        holds: "yes",
+        origin: "given",
+        reasonName: "Free",
+      },
+    ]);
+    await el.updateComplete;
+    await picker(el).updateComplete;
+    expect(picker(el).rows.map((row) => row.members.map((member) => member.id))).toEqual([
+      ["c1"],
+      ["c2"],
+    ]);
+    expect(picker(el).picks).toEqual(new Set(["c1", "c2"]));
+    expect(await moveTo(el)).toEqual([
+      { lineIds: ["c1", "c2"], toBillId: null, review: expect.any(Function) },
+    ]);
+  });
+
   it("a re-read in which identical dishes join a ticked row keeps its count from the row's first members, and Move sends exactly those", async () => {
     const noted = (dish: TabLine) => ({ ...dish, note: "no ice" });
     const el = await mountScreen({

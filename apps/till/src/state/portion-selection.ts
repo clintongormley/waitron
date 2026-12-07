@@ -158,29 +158,36 @@ export function toggleRow(row: PickRow, picks: Picks): Picks {
 
 /**
  * The picks after a re-read. `before` is the rows last drawn; `bill` is the re-read bill's groups.
- * Each row read before hands its count to the row now holding most of its members (on a tie,
- * the one drawn first), and counts handed to one row add up. The rows then take their counts in
- * the order they are drawn, each its first members and never more than its limit over the picks
- * already placed: together they keep within the floor the rows' limits work out, and a row left
- * short could not take one more. An id in no row now is dropped,
- * and its row's count stays, taken from the members left.
+ * Each row read before spreads its count over the rows now holding its members, the row holding
+ * most of them first (on a tie, the one drawn first): each takes no more than the members of the
+ * old row it holds, nor more than its limit with nothing picked less what it was already handed,
+ * and the rest goes on to the next. Counts handed to one row add up. The rows then take their
+ * counts in the order they are drawn, each its first members and never more than its limit over
+ * the picks already placed: together they keep within the floor the rows' limits work out, and a
+ * row left short could not take one more. An id in no row now is dropped, and its row's count
+ * stays, taken from the members left.
  */
 export function tidyPicks(before: readonly PickRow[], bill: PickGroups, picks: Picks): Picks {
+  const none: Picks = new Set();
+  const alone = pickedTotal(bill, none);
   const counts = new Map<PickGroup, number>();
   for (const old of before) {
-    const count = pickedCount(old, picks);
+    let count = pickedCount(old, picks);
     if (count === 0) continue;
     const ids = new Set(old.members.map((member) => member.id));
-    let home: PickGroup | undefined;
-    let shared = 0;
-    for (const group of bill.groups) {
-      const held = group.members.filter((member) => ids.has(member.id)).length;
-      if (held > shared) {
-        home = group;
-        shared = held;
-      }
+    const homes = bill.groups
+      .map((group) => ({ group, held: pickedOf(group.members, ids) }))
+      .filter(({ held }) => held > 0)
+      .sort((a, b) => b.held - a.held);
+    for (const { group, held } of homes) {
+      const handed = counts.get(group) ?? 0;
+      const room = rowOf(bill, group, none, alone).limit - handed;
+      const share = Math.min(count, held, room);
+      if (share <= 0) continue;
+      counts.set(group, handed + share);
+      count -= share;
+      if (count === 0) break;
     }
-    if (home !== undefined) counts.set(home, (counts.get(home) ?? 0) + count);
   }
   let next: Picks = new Set();
   for (const group of bill.groups) {
