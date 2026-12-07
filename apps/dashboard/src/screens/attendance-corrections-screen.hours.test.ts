@@ -136,11 +136,11 @@ it("uses the returned period bounds for previous and next, and ignores an old pe
   await record(m.root);
   const old = deferred<ReturnType<typeof managerHours>>();
   m.hold("date=2025-12-31", old.promise);
-  await click(m.root, "[data-hours-previous]");
+  await click(m.root, '[data-step="previous"]');
   await expect.poll(() => m.reads.some((r) => r.path.endsWith("date=2025-12-31"))).toBe(true);
   expect(m.root.querySelector("[data-hours-period]")?.textContent?.trim()).toBe("December 2025");
   m.release();
-  await click(m.root, "[data-hours-next]");
+  await click(m.root, '[data-step="next"]');
   await expect
     .poll(() => m.root.querySelector("dashboard-hours-record")?.view?.selection.date)
     .toBe("2026-01-01");
@@ -149,24 +149,118 @@ it("uses the returned period bounds for previous and next, and ignores an old pe
   await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
   expect(m.root.querySelector("dashboard-hours-record")?.view?.period.start).toBe("2026-01-01");
   m.data.hours.period = { start: "2026-02-01", end: "2026-02-15" };
-  await click(m.root, "[data-hours-next]");
+  await click(m.root, '[data-step="next"]');
   await expect
     .poll(() => m.root.querySelector("[data-hours-period]")?.textContent?.trim())
-    .toMatch(/1.*14 Feb 2026/);
-  await click(m.root, "[data-hours-next]");
+    .toMatch(/1.*14\sFeb\s2026/);
+  await click(m.root, '[data-step="next"]');
   await expect.poll(() => m.reads.some((r) => r.path.endsWith("date=2026-02-15"))).toBe(true);
+});
+
+it("steps the pay period with ‹ › named Previous and Next, and Today reads the current period", async () => {
+  const m = await mountManagerHours();
+  await record(m.root);
+  const group = m.root.querySelector(".period")!;
+  expect(
+    [...group.querySelectorAll("wt-button")].map((button) => [
+      button.dataset.step,
+      button.getAttribute("aria-label") ?? button.textContent?.trim(),
+    ]),
+  ).toEqual([
+    ["previous", "Previous"],
+    ["next", "Next"],
+    ["today", "Today"],
+  ]);
+  expect(m.root.querySelector("[data-hours-previous], [data-hours-next]")).toBeNull();
+  m.data.hours.period = { start: "2025-12-01", end: "2026-01-01" };
+  await click(m.root, '[data-step="previous"]');
+  await expect
+    .poll(() => m.root.querySelector("[data-hours-period]")?.textContent?.trim())
+    .toBe("December 2025");
+  m.data.hours.period = { start: "2026-01-01", end: "2026-02-01" };
+  const today = deferred<ReturnType<typeof managerHours>>();
+  m.hold("/hours?kind=pay-period", today.promise);
+  const readsBefore = m.reads.length;
+  await click(m.root, '[data-step="today"]');
+  await expect
+    .poll(() => m.reads.slice(readsBefore).map((r) => r.path))
+    .toContain("/management-api/attendance/hours?kind=pay-period");
+  expect(m.root.querySelector("[data-hours-period]")?.textContent?.trim()).toBe("");
+  m.release();
+  today.resolve(managerHours());
+  await expect
+    .poll(() => m.root.querySelector("[data-hours-period]")?.textContent?.trim())
+    .toBe("January 2026");
+});
+
+it("switches ‹ › off while Today's read is held, then steps from the period it returns", async () => {
+  const m = await mountManagerHours();
+  await record(m.root);
+  m.data.hours.period = { start: "2025-12-01", end: "2026-01-01" };
+  await click(m.root, '[data-step="previous"]');
+  await expect
+    .poll(() => m.root.querySelector("[data-hours-period]")?.textContent?.trim())
+    .toBe("December 2025");
+  m.data.hours.period = { start: "2026-01-01", end: "2026-02-01" };
+  const today = deferred<ReturnType<typeof managerHours>>();
+  m.hold("/hours?kind=pay-period", today.promise);
+  const readsBefore = m.reads.length;
+  await click(m.root, '[data-step="today"]');
+  await expect
+    .poll(() => m.reads.slice(readsBefore).map((r) => r.path))
+    .toContain("/management-api/attendance/hours?kind=pay-period");
+  await m.el.updateComplete;
+  const arrow = (name: string) =>
+    m.root.querySelector<HTMLElement & { disabled: boolean }>(`[data-step="${name}"]`)!;
+  for (const name of ["previous", "next"]) {
+    expect(arrow(name).disabled, name).toBe(true);
+    arrow(name).click();
+  }
+  await m.el.updateComplete;
+  await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
+  expect(m.reads.slice(readsBefore).filter((r) => r.path.includes("date="))).toEqual([]);
+  m.release();
+  today.resolve(managerHours());
+  await expect
+    .poll(() => m.root.querySelector("[data-hours-period]")?.textContent?.trim())
+    .toBe("January 2026");
+  expect(arrow("previous").disabled).toBe(false);
+  expect(arrow("next").disabled).toBe(false);
+  await click(m.root, '[data-step="next"]');
+  await expect.poll(() => m.reads.some((r) => r.path.endsWith("date=2026-02-01"))).toBe(true);
+});
+
+it("Today reads nothing while the current period is being read, retries one that failed and rereads one that shows", async () => {
+  const m = await mountManagerHours({ fail: true });
+  await expect.poll(() => m.root.querySelector("[data-read-error]")).toBeTruthy();
+  const currentReads = () =>
+    m.reads.filter((r) => r.path === "/management-api/attendance/hours?kind=pay-period").length;
+  const failedReads = currentReads();
+  m.fail(false);
+  const today = deferred<ReturnType<typeof managerHours>>();
+  m.hold("/hours?kind=pay-period", today.promise);
+  await click(m.root, '[data-step="today"]');
+  await expect.poll(currentReads).toBe(failedReads + 1);
+  await click(m.root, '[data-step="today"]');
+  m.release();
+  today.resolve(managerHours());
+  await record(m.root);
+  expect(currentReads()).toBe(failedReads + 1);
+  await click(m.root, '[data-step="today"]');
+  await expect.poll(currentReads).toBe(failedReads + 2);
+  await record(m.root);
 });
 
 it("keeps the requested month visible and can return from a failed read", async () => {
   const m = await mountManagerHours();
   await record(m.root);
   m.fail();
-  await click(m.root, "[data-hours-next]");
+  await click(m.root, '[data-step="next"]');
   await expect.poll(() => m.root.querySelector("[data-read-error]")).toBeTruthy();
   expect(m.root.querySelector("[data-hours-period]")?.textContent?.trim()).toBe("February 2026");
   expect(m.root.querySelector("dashboard-hours-record")).toBeNull();
   m.fail(false);
-  await click(m.root, "[data-hours-previous]");
+  await click(m.root, '[data-step="previous"]');
   await expect.poll(() => m.root.querySelector("[data-read-error]")).toBeNull();
   expect(m.root.querySelector("[data-hours-period]")?.textContent?.trim()).toBe("January 2026");
 });
@@ -387,9 +481,11 @@ it("reads the initial period alongside lookups but blocks choosing a period unti
   const lookups = deferred<unknown>();
   const m = await mountManagerHours({ hold: { match: "/lookups", promise: lookups.promise } });
   await expect.poll(() => m.reads.some((r) => r.path.endsWith("/lookups"))).toBe(true);
-  const dateDisabledBefore =
-    m.root.querySelector<HTMLInputElement>("[data-hours-previous]")!.disabled;
-  m.root.querySelector<HTMLElement>("[data-hours-previous]")!.click();
+  const [dateDisabledBefore, todayDisabledBefore] = ["previous", "today"].map(
+    (name) => m.root.querySelector<HTMLInputElement>(`[data-step="${name}"]`)!.disabled,
+  );
+  m.root.querySelector<HTMLElement>('[data-step="previous"]')!.click();
+  m.root.querySelector<HTMLElement>('[data-step="today"]')!.click();
   await m.el.updateComplete;
   await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
   const hoursReadsBefore = m.reads.filter((r) => r.path.includes("/hours?")).map((r) => r.path);
@@ -402,7 +498,9 @@ it("reads the initial period alongside lookups but blocks choosing a period unti
   ]);
   expect(hoursReadsBefore).toEqual(["/management-api/attendance/hours?kind=pay-period"]);
   expect(dateDisabledBefore).toBe(true);
-  expect(m.root.querySelector("[data-hours-previous]")).toHaveProperty("disabled", false);
+  expect(todayDisabledBefore).toBe(true);
+  expect(m.root.querySelector('[data-step="previous"]')).toHaveProperty("disabled", false);
+  expect(m.root.querySelector('[data-step="today"]')).toHaveProperty("disabled", false);
 });
 
 it("starts one stream with Hours before lookups, hiding day actions until the viewer arrives", async () => {
@@ -438,5 +536,114 @@ it("starts one stream with Hours before lookups, hiding day actions until the vi
   } finally {
     m.el.remove();
     liveUpdates.stop();
+  }
+});
+
+const payPeriods = [
+  { start: "2025-12-01", end: "2026-01-01" },
+  { start: "2026-01-05", end: "2026-01-12" },
+  { start: "2025-12-29", end: "2026-01-12" },
+  { start: "2026-05-01", end: "2026-06-01" },
+  { start: "2026-09-01", end: "2026-10-01" },
+];
+
+async function stepThrough(m: Awaited<ReturnType<typeof mountManagerHours>>) {
+  const boxes: {
+    title: string;
+    next: DOMRect;
+    today: DOMRect;
+    previous: DOMRect;
+    words: DOMRect;
+  }[] = [];
+  for (const period of payPeriods) {
+    const before = m.root.querySelector("[data-hours-period]")!.textContent!.trim();
+    m.data.hours.period = period;
+    await click(m.root, '[data-step="next"]');
+    await expect
+      .poll(() => m.root.querySelector("dashboard-hours-record")?.view?.period.start)
+      .toBe(period.start);
+    await m.el.updateComplete;
+    const row = m.root.querySelector(".period")!;
+    const title = row.querySelector("[data-hours-period]")!;
+    expect(title.textContent!.trim()).not.toBe(before);
+    boxes.push({
+      title: title.textContent!.trim(),
+      previous: row.querySelector('[data-step="previous"]')!.getBoundingClientRect(),
+      next: row.querySelector('[data-step="next"]')!.getBoundingClientRect(),
+      today: row.querySelector('[data-step="today"]')!.getBoundingClientRect(),
+      words: title.getBoundingClientRect(),
+    });
+  }
+  return boxes;
+}
+
+it.each([
+  [
+    "en-GB",
+    ["December 2025", "5 – 11 Jan 2026", "29 Dec 2025 – 11 Jan 2026", "May 2026", "September 2026"],
+  ],
+  [
+    "es-ES",
+    [
+      "Diciembre de 2025",
+      "5–11 ene 2026",
+      "29 dic 2025 – 11 ene 2026",
+      "Mayo de 2026",
+      "Septiembre de 2026",
+    ],
+  ],
+])("titles pay periods as the Rota titles weeks and months in %s", async (language, expected) => {
+  setLocale(language);
+  const m = await mountManagerHours();
+  await record(m.root);
+  const boxes = await stepThrough(m);
+  expect(boxes.map(({ title }) => title.replace(/\s/g, " "))).toEqual(expected);
+});
+
+it.each([
+  ["en-GB", 900],
+  ["es-ES", 900],
+  ["es-ES", 366],
+])(
+  "keeps › and Today where they are while stepping pay periods in %s at %ipx",
+  async (language, width) => {
+    const viewport = { width: innerWidth, height: innerHeight };
+    await page.viewport(Math.max(width + 24, 390), 950);
+    try {
+      setLocale(language);
+      const m = await mountManagerHours();
+      m.host.style.width = `${width}px`;
+      await record(m.root);
+      const boxes = await stepThrough(m);
+      expect(new Set(boxes.map(({ title }) => title)).size).toBe(payPeriods.length);
+      expect(
+        new Set(
+          boxes.map(({ next, today }) => `${Math.round(next.left)} ${Math.round(today.left)}`),
+        ),
+      ).toHaveLength(1);
+    } finally {
+      await page.viewport(viewport.width, viewport.height);
+    }
+  },
+);
+
+it("keeps ‹, the pay period, › and Today on one row on a phone in Spanish", async () => {
+  const viewport = { width: innerWidth, height: innerHeight };
+  await page.viewport(390, 950);
+  try {
+    setLocale("es-ES");
+    const m = await mountManagerHours();
+    m.host.style.width = "366px";
+    await record(m.root);
+    for (const { title, previous, next, today, words } of await stepThrough(m)) {
+      for (const button of [next, today]) expect(button.top, title).toBeCloseTo(previous.top, 0);
+      expect(words.top, title).toBeLessThan(previous.bottom);
+      expect(words.bottom, title).toBeGreaterThan(previous.top);
+      expect(words.left, title).toBeGreaterThanOrEqual(previous.right);
+      expect(words.right, title).toBeLessThanOrEqual(next.left);
+      expect(today.right, title).toBeLessThanOrEqual(m.host.getBoundingClientRect().right);
+    }
+  } finally {
+    await page.viewport(viewport.width, viewport.height);
   }
 });

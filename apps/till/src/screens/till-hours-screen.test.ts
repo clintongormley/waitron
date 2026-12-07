@@ -30,6 +30,13 @@ it("loading and refusal states expose Retry without rendering a raw code or enab
   expect(el.shadowRoot!.querySelector("[data-refresh]")).not.toBeNull();
   expect(el.shadowRoot!.querySelector("[data-prompt-action]")).toBeNull();
 });
+it("the first read's Retry asks for the hours again", async () => {
+  const { el } = await mount({ view: null, reading: true, firstRead: "box-unreachable" });
+  const refresh = vi.fn();
+  el.addEventListener("hours-refresh", refresh);
+  await userEvent.click(el.shadowRoot!.querySelector<HTMLElement>("[data-first-read-retry]")!);
+  expect(refresh).toHaveBeenCalledOnce();
+});
 it("disables a day while attendance is blocked and keeps Back available", async () => {
   const { el, host } = await mount({ blocked: true });
   const root = el.shadowRoot!;

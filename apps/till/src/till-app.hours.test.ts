@@ -154,10 +154,21 @@ it("a failed hours read can retry and the next period uses its own read", async 
   await userEvent.click(retry);
   await vi.waitFor(() => expect(screen(f.el)!.view?.workedMinutes).toBe(480));
   expect(screen(f.el)!.shadowRoot!.querySelector("[data-refresh]")).toBeNull();
-  await userEvent.click(screen(f.el)!.shadowRoot!.querySelector<HTMLElement>("[data-next]")!);
+  await userEvent.click(
+    screen(f.el)!.shadowRoot!.querySelector<HTMLElement>('[data-step="next"]')!,
+  );
   await vi.waitFor(() =>
     expect(f.api.getHours).toHaveBeenLastCalledWith(
       { kind: "week", date: "2026-01-13" },
+      { signal: expect.any(AbortSignal) },
+    ),
+  );
+  await userEvent.click(
+    screen(f.el)!.shadowRoot!.querySelector<HTMLElement>('[data-step="today"]')!,
+  );
+  await vi.waitFor(() =>
+    expect(f.api.getHours).toHaveBeenLastCalledWith(
+      { kind: "week" },
       { signal: expect.any(AbortSignal) },
     ),
   );

@@ -6,8 +6,14 @@ import {
 import { LitElement, css, html, nothing, unsafeCSS } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import { styleMap } from "lit/directives/style-map.js";
-import { QueryController, codeMessage, codeOf } from "@waitron/dashboard-kit";
-import { baseStyles, visuallyHiddenStyles } from "@waitron/ui";
+import { QueryController, codeMessage, codeOf, currentLocale } from "@waitron/dashboard-kit";
+import {
+  baseStyles,
+  formatMonthTitle,
+  periodStepper,
+  periodStepperStyles,
+  visuallyHiddenStyles,
+} from "@waitron/ui";
 import "@waitron/ui/src/components/wt-button.js";
 import "@waitron/ui/src/components/wt-combobox.js";
 import {
@@ -21,7 +27,7 @@ import {
   seasonTints,
   seasonTintStyles,
 } from "@waitron/venue-service/dashboard/season-tint";
-import { rotaDateTitle, rotaDateTitleStyles, staffingMonthTitle } from "./rota-date-title.js";
+import { rotaTitleCandidates } from "./rota-date-title.js";
 import "@waitron/venue-service/dashboard/calendar-day-box";
 import { areaKey } from "../slots.js";
 import type { StaffingArea, StaffingMonth } from "../staffing-types.js";
@@ -45,7 +51,7 @@ export class StaffingMonthView extends LitElement {
   static override styles = [
     baseStyles,
     seasonTintStyles,
-    rotaDateTitleStyles,
+    periodStepperStyles,
     css`
       :host {
         display: block;
@@ -387,30 +393,22 @@ export class StaffingMonthView extends LitElement {
     const current = this.month;
     if (!current) return nothing;
     const read = this.read?.month === current ? this.read : undefined;
-    const step = (
-      by: number,
-      test: string,
-      label: "staffing.month.previous" | "staffing.month.next",
-      glyph: string,
-    ) => {
-      const target = addMonths(current, by);
-      const blocked = target < FIRST_MONTH || target > LAST_MONTH;
-      return html`<wt-button
-        variant="secondary"
-        data-test=${test}
-        aria-label=${t(label)}
-        ?disabled=${blocked}
-        @click=${() => {
-          if (!blocked) this.#go({ ...this.params, month: target });
-        }}
-        >${glyph}</wt-button
-      >`;
-    };
+    const target = (by: number) => addMonths(current, by);
+    const blocked = (by: number) => target(by) < FIRST_MONTH || target(by) > LAST_MONTH;
     return html`<div class="head">
-        ${step(-1, "previous-month", "staffing.month.previous", "‹")}
-        ${rotaDateTitle(html`<h2 data-test="month" aria-live="polite">${staffingMonthTitle(current)}</h2>`)}
-        ${step(1, "next-month", "staffing.month.next", "›")}
-        ${this.today ? html`<wt-button variant="secondary" data-test="today" @click=${() => this.#go({ ...this.params, month: this.today.slice(0, 7) })}>${t("staffing.rota.today")}</wt-button>` : nothing}
+        ${periodStepper({
+          title: html`<h2 data-test="month" aria-live="polite">
+            ${formatMonthTitle(current, currentLocale())}
+          </h2>`,
+          candidates: rotaTitleCandidates(),
+          previousLabel: t("staffing.month.previous"),
+          nextLabel: t("staffing.month.next"),
+          previousDisabled: blocked(-1),
+          nextDisabled: blocked(1),
+          onStep: (by) => this.#go({ ...this.params, month: target(by) }),
+          todayLabel: this.today ? t("staffing.rota.today") : undefined,
+          onToday: () => this.#go({ ...this.params, month: this.today.slice(0, 7) }),
+        })}
         ${this.read ? this.#picker(this.read.areas) : nothing}
       </div>
       ${

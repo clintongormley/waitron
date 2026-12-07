@@ -1,8 +1,16 @@
-import { afterEach, expect, it, vi } from "vitest";
+import { afterEach, expect, it, onTestFinished, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
-import { cleanup, host, mount as mountHost } from "@waitron/ui/src/test-helpers.js";
+import {
+  cleanup,
+  host,
+  loadPhoneFont,
+  mount as mountHost,
+  PHONE_FONT,
+} from "@waitron/ui/src/test-helpers.js";
 import { attendanceItem, hoursView } from "../../test/hours-view-fixtures.js";
 import { HoursView } from "./hours-view.js";
+import { hoursText } from "./strings.js";
+import type { PersonHours } from "../attendance-contract.js";
 
 afterEach(cleanup);
 
@@ -11,6 +19,18 @@ async function mount(props: Partial<HoursView> = {}) {
   Object.assign(el, { view: hoursView(), ...props });
   await el.updateComplete;
   return { el, host };
+}
+async function mountOnPhone(props: Partial<HoursView> = {}) {
+  const font = await loadPhoneFont();
+  onTestFinished(() => {
+    document.fonts.delete(font);
+  });
+  const mounted = await mount(props);
+  mounted.el.style.setProperty("--wt-font-family", PHONE_FONT);
+  return mounted;
+}
+function expectPhoneFont(element: Element): void {
+  expect(getComputedStyle(element).fontFamily).toBe(PHONE_FONT);
 }
 it("marks only the day of a pending retime while the recorded total still counts", async () => {
   const view = hoursView();
@@ -83,7 +103,7 @@ it("selectors use calendar arithmetic for the next window", async () => {
   const { el } = await mount();
   const select = vi.fn();
   el.addEventListener("hours-select", select);
-  await userEvent.click(el.shadowRoot!.querySelector<HTMLElement>("[data-next]")!);
+  await userEvent.click(el.shadowRoot!.querySelector<HTMLElement>('[data-step="next"]')!);
   expect((select.mock.calls[0]![0] as CustomEvent).detail).toEqual({
     selection: { kind: "week", date: "2026-01-12" },
   });
@@ -117,9 +137,9 @@ it("month navigation starts at day one before stepping across the year boundary"
   const control = root.querySelector("wt-segmented-control")!;
   await control.updateComplete;
   await userEvent.click(page.elementLocator(control).getByRole("radio", { name: "Month" }));
-  await userEvent.click(root.querySelector<HTMLElement>("[data-previous]")!);
-  await userEvent.click(root.querySelector<HTMLElement>("[data-next]")!);
-  await userEvent.click(root.querySelector<HTMLElement>("[data-next]")!);
+  await userEvent.click(root.querySelector<HTMLElement>('[data-step="previous"]')!);
+  await userEvent.click(root.querySelector<HTMLElement>('[data-step="next"]')!);
+  await userEvent.click(root.querySelector<HTMLElement>('[data-step="next"]')!);
   expect(seen).toEqual([
     { selection: { kind: "month", date: "2026-01-31" } },
     { selection: { kind: "month", date: "2025-12-01" } },
@@ -128,13 +148,101 @@ it("month navigation starts at day one before stepping across the year boundary"
   ]);
 });
 
+it("draws ‹ period › Today, and Today drops the chosen date so the view reads the current window", async () => {
+  const { el } = await mount({
+    view: hoursView({ selection: { kind: "month", date: "2025-11-01" } }),
+  });
+  const root = el.shadowRoot!;
+  expect(
+    [...root.querySelectorAll(".period wt-button")].map((button) => [
+      (button as HTMLElement).dataset.step,
+      button.getAttribute("aria-label") ?? button.textContent?.trim(),
+    ]),
+  ).toEqual([
+    ["previous", "Previous"],
+    ["next", "Next"],
+    ["today", "Today"],
+  ]);
+  expect(root.querySelector("[data-previous], [data-next], wt-button[variant=ghost]")).toBeNull();
+  const seen: unknown[] = [];
+  el.addEventListener("hours-select", (event) => seen.push((event as CustomEvent).detail));
+  await userEvent.click(root.querySelector<HTMLElement>('[data-step="today"]')!);
+  await userEvent.click(root.querySelector<HTMLElement>('[data-step="next"]')!);
+  expect(seen).toEqual([
+    { selection: { kind: "month" } },
+    { selection: { kind: "month", date: "2026-02-01" } },
+  ]);
+});
+
+it("Today is switched off and chooses nothing while the selection is blocked", async () => {
+  const { el } = await mount({ selectionBlocked: true });
+  const selected = vi.fn();
+  el.addEventListener("hours-select", selected);
+  const today = el.shadowRoot!.querySelector<HTMLElement & { disabled: boolean }>(
+    '[data-step="today"]',
+  )!;
+  expect(today.disabled).toBe(true);
+  today.click();
+  expect(selected).not.toHaveBeenCalled();
+});
+
+it.each([
+  ["on the dashboard", true, true],
+  ["on the till", false, false],
+])("Today follows ‹ › while a read is under way %s", async (_, dashboard, disabled) => {
+  const { el } = await mount({ dashboard, reading: true });
+  const root = el.shadowRoot!;
+  for (const name of ["previous", "next", "today"])
+    expect(root.querySelector(`[data-step="${name}"]`), name).toHaveProperty("disabled", disabled);
+});
+
+function pressToday(el: HoursView) {
+  return userEvent.click(el.shadowRoot!.querySelector<HTMLElement>('[data-step="today"]')!);
+}
+
+it("Today chooses nothing while the current window is being read, and reads it again once it shows", async () => {
+  const { el } = await mount({ view: hoursView({ selection: { kind: "month" } }), reading: true });
+  const seen: unknown[] = [];
+  el.addEventListener("hours-select", (event) => seen.push((event as CustomEvent).detail));
+  await pressToday(el);
+  expect(seen).toEqual([]);
+  el.reading = false;
+  await el.updateComplete;
+  await pressToday(el);
+  expect(seen).toEqual([{ selection: { kind: "month" } }]);
+});
+
+it("Today reads the current window again after its read failed", async () => {
+  const { el } = await mount({
+    view: hoursView({ selection: { kind: "month", date: "2025-11-01" } }),
+  });
+  const seen: unknown[] = [];
+  el.addEventListener("hours-select", (event) => seen.push((event as CustomEvent).detail));
+  await pressToday(el);
+  Object.assign(el, { view: null, reading: true });
+  await el.updateComplete;
+  el.reading = false;
+  await el.updateComplete;
+  await pressToday(el);
+  expect(seen).toEqual([{ selection: { kind: "month" } }, { selection: { kind: "month" } }]);
+});
+
+it("names Today in Spanish", async () => {
+  const { el } = await mount();
+  el.locale = "es-ES";
+  await el.updateComplete;
+  const label = el.shadowRoot!.querySelector('[data-step="today"]')!.textContent?.trim();
+  expect(label).toBe(hoursText("es-ES", "hours.today"));
+  expect(label).not.toBe(hoursText("en", "hours.today"));
+});
+
 it("does not step past the last date the calendar can write", async () => {
   const { el } = await mount({
     view: hoursView({ selection: { kind: "week", date: "9999-12-28" } }),
   });
   const selected = vi.fn();
   el.addEventListener("hours-select", selected);
-  await userEvent.click(el.shadowRoot!.querySelector<HTMLElement>("[data-next]")!);
+  await userEvent.click(el.shadowRoot!.querySelector<HTMLElement>('[data-step="next"]')!);
   expect(selected).not.toHaveBeenCalled();
 });
 
@@ -210,7 +318,10 @@ it("keeps a past week's label and day rows scoped to the selected week", async (
 function textLineCount(element: Element): number {
   const text = document.createRange();
   text.selectNodeContents(element);
-  return [...text.getClientRects()].filter((rect) => rect.width > 0).length;
+  const tops = [...text.getClientRects()]
+    .filter((rect) => rect.width > 0)
+    .map((rect) => Math.round(rect.top));
+  return new Set(tops).size;
 }
 
 it.each(["en-GB", "es-ES"])(
@@ -220,13 +331,16 @@ it.each(["en-GB", "es-ES"])(
       period: { start: "2026-09-21", end: "2026-09-28" },
       days: [{ date: "2026-09-25", sessions: [], workedMinutes: 0 }],
     });
-    const { el, host } = await mount({ dashboard: true, locale, view });
+    const { el, host } = await mountOnPhone({ dashboard: true, locale, view });
     host.style.inlineSize = "344px";
     const root = el.shadowRoot!;
+    expectPhoneFont(root.querySelector(".period strong")!);
     const control = root.querySelector("wt-segmented-control")!;
     const choices = control.getBoundingClientRect();
-    for (const button of control.shadowRoot!.querySelectorAll("button"))
+    for (const button of control.shadowRoot!.querySelectorAll("button")) {
+      expectPhoneFont(button);
       expect(textLineCount(button)).toBe(1);
+    }
     const stepper = root.querySelector(".period")!;
     expect(stepper.getBoundingClientRect().top).toBeGreaterThan(choices.bottom);
     expect(textLineCount(stepper.querySelector("strong")!)).toBe(1);
@@ -348,5 +462,159 @@ it.each([
     time.setEndBefore(badge);
     gaps.push(badge.getBoundingClientRect().top - time.getBoundingClientRect().bottom);
     for (const gap of gaps) expect(gap).toBeCloseTo(6, 0);
+  },
+);
+
+const weeksAndMonths: [PersonHours["selection"]["kind"], PersonHours["period"]][] = [
+  ["week", { start: "2026-01-05", end: "2026-01-12" }],
+  ["week", { start: "2026-11-30", end: "2026-12-07" }],
+  ["week", { start: "2026-09-28", end: "2026-10-05" }],
+  ["month", { start: "2026-05-01", end: "2026-06-01" }],
+  ["month", { start: "2026-09-01", end: "2026-10-01" }],
+];
+
+async function showPeriod(el: HoursView, [kind, period]: (typeof weeksAndMonths)[number]) {
+  el.view = hoursView({ selection: { kind, date: period.start }, period });
+  await el.updateComplete;
+}
+
+function stepperBoxes(el: HoursView) {
+  const row = el.shadowRoot!.querySelector(".period")!;
+  return {
+    previous: row.querySelector('[data-step="previous"]')!.getBoundingClientRect(),
+    title: row.querySelector(".fixed-title")!.getBoundingClientRect(),
+    next: row.querySelector('[data-step="next"]')!.getBoundingClientRect(),
+    today: row.querySelector('[data-step="today"]')!.getBoundingClientRect(),
+  };
+}
+
+it.each([
+  [
+    "en-GB",
+    ["5 – 11 Jan 2026", "30 Nov – 6 Dec 2026", "28 Sep – 4 Oct 2026", "May 2026", "September 2026"],
+  ],
+  [
+    "es-ES",
+    [
+      "5–11 ene 2026",
+      "30 nov – 6 dic 2026",
+      "28 sep – 4 oct 2026",
+      "Mayo de 2026",
+      "Septiembre de 2026",
+    ],
+  ],
+])("titles weeks and months as the Rota does in %s", async (locale, expected) => {
+  const { el } = await mount({ locale });
+  const titles: string[] = [];
+  for (const shown of weeksAndMonths) {
+    await showPeriod(el, shown);
+    titles.push(
+      el.shadowRoot!.querySelector(".period strong")!.textContent!.trim().replace(/\s/g, " "),
+    );
+  }
+  expect(titles).toEqual(expected);
+});
+
+it.each([
+  ["en-GB", false, 390],
+  ["es-ES", false, 390],
+  ["en-GB", true, 760],
+  ["es-ES", true, 366],
+])(
+  "keeps › and Today where they are while stepping weeks and months in %s",
+  async (locale, dashboard, width) => {
+    const { el, host } = await mount({ dashboard, locale });
+    host.style.inlineSize = `${width}px`;
+    const places = new Set<string>();
+    const titles = new Set<string>();
+    for (const shown of weeksAndMonths) {
+      await showPeriod(el, shown);
+      const { next, today } = stepperBoxes(el);
+      places.add(`${Math.round(next.left)} ${Math.round(today.left)}`);
+      titles.add(el.shadowRoot!.querySelector(".period strong")!.textContent!.trim());
+    }
+    expect(titles.size).toBe(weeksAndMonths.length);
+    expect([...places]).toHaveLength(1);
+  },
+);
+
+it.each([
+  ["en-GB", false, 374],
+  ["es-ES", false, 374],
+  ["en-GB", false, 390],
+  ["es-ES", false, 390],
+  ["en-GB", true, 344],
+  ["es-ES", true, 344],
+])(
+  "puts a week across two months on one line and breaks one across two years only after its dash in %s (dashboard %s, %ipx wide)",
+  async (locale, dashboard, width) => {
+    const { el, host } = await mountOnPhone({ dashboard, locale });
+    host.style.inlineSize = `${width}px`;
+    await showPeriod(el, ["week", { start: "2026-11-30", end: "2026-12-07" }]);
+    const strong = () => el.shadowRoot!.querySelector(".period strong")!;
+    expectPhoneFont(strong());
+    expect(textLineCount(strong()), strong().textContent!).toBe(1);
+    await showPeriod(el, ["week", { start: "2026-12-28", end: "2027-01-04" }]);
+    const text = [...strong().childNodes].find((node) => node.textContent!.includes("–"))!;
+    const words = text.textContent!;
+    const charTop = (index: number) => {
+      const range = document.createRange();
+      range.setStart(text, index);
+      range.setEnd(text, index + 1);
+      return Math.round(range.getBoundingClientRect().top);
+    };
+    const dash = words.indexOf("–");
+    const tops = [...words].map((_, index) => charTop(index));
+    const before = new Set(tops.slice(0, dash + 1).filter((_, index) => words[index]!.trim()));
+    const after = new Set(
+      tops.slice(dash + 1).filter((_, index) => words[dash + 1 + index]!.trim()),
+    );
+    expect([...before], words).toHaveLength(1);
+    expect([...after], words).toHaveLength(1);
+    expect([...after][0]!, words).toBeGreaterThanOrEqual([...before][0]!);
+  },
+);
+
+it.each([
+  ["en-GB", false, 390],
+  ["es-ES", false, 390],
+  ["en-GB", false, 374],
+  ["es-ES", false, 374],
+  ["en-GB", true, 344],
+  ["es-ES", true, 344],
+  ["es-ES", true, 366],
+])(
+  "keeps ‹, the period, › and Today on one row in %s (dashboard %s, %ipx wide)",
+  async (locale, dashboard, width) => {
+    const { el, host } = await mountOnPhone({ dashboard, locale });
+    host.style.inlineSize = `${width}px`;
+    for (const shown of weeksAndMonths) {
+      await showPeriod(el, shown);
+      expectPhoneFont(el.shadowRoot!.querySelector(".period strong")!);
+      const { previous, title, next, today } = stepperBoxes(el);
+      const label = `${shown[1].start} ${el.shadowRoot!.querySelector(".period strong")!.textContent}`;
+      for (const button of [next, today]) expect(button.top, label).toBeCloseTo(previous.top, 0);
+      expect(title.top, label).toBeLessThan(previous.bottom);
+      expect(title.bottom, label).toBeGreaterThan(previous.top);
+      expect(today.right, label).toBeLessThanOrEqual(host.getBoundingClientRect().right);
+      const strong = el.shadowRoot!.querySelector(".period strong")!;
+      expect(textLineCount(strong), label).toBeLessThanOrEqual(2);
+      const text = [...strong.childNodes].find((node) => node.textContent!.includes("–"));
+      if (text) {
+        const charTop = (index: number) => {
+          const range = document.createRange();
+          range.setStart(text, index);
+          range.setEnd(text, index + 1);
+          return range.getBoundingClientRect().top;
+        };
+        expect(charTop(text.textContent!.indexOf("–")), label).toBeCloseTo(
+          charTop(text.textContent!.search(/\S/)),
+          0,
+        );
+      }
+      const words = strong.getBoundingClientRect();
+      expect(words.left, label).toBeGreaterThanOrEqual(previous.right);
+      expect(words.right, label).toBeLessThanOrEqual(next.left);
+    }
   },
 );

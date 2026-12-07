@@ -4,6 +4,8 @@ import {
   DROPDOWN_ICONS,
   applyTokens,
   registerIcons,
+  periodStepper,
+  periodStepperStyles,
   tickList,
   tickListStyles,
   type FloorMapFill,
@@ -377,6 +379,10 @@ const panel = (theme: "light" | "dark") => `
     <div class="row" style="margin-top:16px">
       <wt-stepper variant="round" label="Guests" value="3" min="1"></wt-stepper>
     </div>
+    <div
+      class="row demo-period-stepper"
+      style="margin-top:16px; align-items:center; font-family:var(--wt-font-family); color:var(--wt-color-text)"
+    ></div>
     <wt-share-list class="demo-share-list" label="Shares"></wt-share-list>
     <wt-file-input name="photo" label="Photo" required accept="image/jpeg,image/png,image/webp" hint="JPEG, PNG or WebP, up to 20 MB"></wt-file-input>
     <wt-file-input name="photos" label="Photos" multiple compact></wt-file-input>
@@ -520,6 +526,37 @@ for (const el of app.querySelectorAll<HTMLElement>(".panel")) {
     );
   }
   drawDrinks();
+  const weeks = [
+    "23 – 29 Nov 2026",
+    "30 Nov – 6 Dec 2026",
+    "7 – 13 Dec 2026",
+    "28 Dec 2026 – 3 Jan 2027",
+  ];
+  let week = 1;
+  const drawWeek = () =>
+    render(
+      html`<style>
+          ${periodStepperStyles.cssText}</style
+        >${periodStepper({
+          title: html`<h2>${weeks[week]}</h2>`,
+          candidates: weeks,
+          previousLabel: "Previous week",
+          nextLabel: "Next week",
+          previousDisabled: week === 0,
+          nextDisabled: week === weeks.length - 1,
+          onStep: (by) => {
+            week += by;
+            drawWeek();
+          },
+          todayLabel: "Today",
+          onToday: () => {
+            week = 1;
+            drawWeek();
+          },
+        })}`,
+      el.querySelector(".demo-period-stepper")!,
+    );
+  drawWeek();
   const identifier = el.querySelector<HTMLElement>(".invoice-identifier")!;
   const values: Parameters<typeof invoiceIdentifierFields>[0]["values"] = {
     taxId: "",

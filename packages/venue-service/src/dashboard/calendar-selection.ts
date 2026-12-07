@@ -1,9 +1,9 @@
 import { css, html, nothing, type LitElement, type TemplateResult } from "lit";
 import { live } from "lit/directives/live.js";
-import { togglePillTick } from "@waitron/ui";
+import { formatWeekTitle, togglePillTick } from "@waitron/ui";
 import { HOURS_RANGE_MAX_DAYS, type LocalDate } from "../hours-types.js";
 import { addDays } from "../hours-rules.js";
-import { format, formatWeekTitleParts } from "./hours-view.js";
+import { format, formatLocale } from "./hours-view.js";
 import { datesIn, type DayPicker, type DayRun } from "./day-picking.js";
 import type { OpeningHoursApi } from "./opening-hours-client.js";
 import type { OpeningHoursMonth, OpeningHoursYear } from "../opening-hours-calendar.js";
@@ -260,13 +260,7 @@ export function calendarSelection(options: {
     if (last && addDays(last[1], 1) === date) last[1] = date;
     else runs.push([date, date]);
   }
-  const ranges = runs
-    .map(([from, to]) =>
-      formatWeekTitleParts(from, to)
-        .map(({ text }) => text)
-        .join(""),
-    )
-    .join(" · ");
+  const ranges = runs.map(([from, to]) => formatWeekTitle(from, to, formatLocale())).join(" · ");
   const summary = done ? ranges.replace(/\s*–\s*/g, "–") : ranges;
   return html`<div
     class="calendar-selection"

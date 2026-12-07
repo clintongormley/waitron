@@ -8,12 +8,18 @@ import { LitElement, css, html, nothing, type PropertyValues } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import { QueryController, codeMessage, codeOf } from "@waitron/dashboard-kit";
 import { businessDayAt } from "@waitron/shared";
-import { baseStyles, HorizontalSwipe, visuallyHiddenStyles } from "@waitron/ui";
-import { rotaDateTitle, rotaDateTitleStyles } from "./rota-date-title.js";
+import {
+  baseStyles,
+  HorizontalSwipe,
+  periodStepper,
+  periodStepperStyles,
+  visuallyHiddenStyles,
+} from "@waitron/ui";
+import { rotaTitleCandidates, rotaWeekTitle } from "./rota-date-title.js";
 import { areaKey, type AreaRef, type Slot } from "../slots.js";
 import type { RotaWeek } from "../staffing-types.js";
 import type { StaffingApi } from "./client.js";
-import { utc, weekTitleParts } from "./format.js";
+import { utc } from "./format.js";
 import {
   EVERYONE,
   attentionTargets,
@@ -66,7 +72,7 @@ function businessDayNow(read: RotaWeek): string {
 export class RotaView extends LitElement {
   static override styles = [
     baseStyles,
-    rotaDateTitleStyles,
+    periodStepperStyles,
     rotaSetupStyles,
     css`
       :host {
@@ -834,32 +840,15 @@ export class RotaView extends LitElement {
     const published = read?.version?.status === "published";
     const action = read && !setup ? this.#action(read, show!) : nothing;
     return html`<div class="head ${this.narrow ? "phone" : ""}" data-test="bar">
-        <wt-button
-          variant="secondary"
-          data-test="previous-week"
-          aria-label=${t("staffing.rota.previous")}
-          @click=${() => this.#stepWeek(-7)}
-          >‹</wt-button
-        >
-        ${rotaDateTitle(
-          html`<h2 data-test="week">
-            ${
-              this.week
-                ? weekTitleParts(this.week)
-                    .map(({ text }) => text)
-                    .join("")
-                : nothing
-            }
-          </h2>`,
-        )}
-        <wt-button
-          variant="secondary"
-          data-test="next-week"
-          aria-label=${t("staffing.rota.next")}
-          @click=${() => this.#stepWeek(7)}
-          >›</wt-button
-        >
-        ${this.today ? html`<wt-button variant="secondary" data-test="today" @click=${() => this.#go(mondayOf(this.today))}>${t("staffing.rota.today")}</wt-button>` : nothing}
+        ${periodStepper({
+          title: html`<h2 data-test="week">${this.week ? rotaWeekTitle(this.week) : nothing}</h2>`,
+          candidates: rotaTitleCandidates(),
+          previousLabel: t("staffing.rota.previous"),
+          nextLabel: t("staffing.rota.next"),
+          onStep: (by) => this.#stepWeek(by * 7),
+          todayLabel: this.today ? t("staffing.rota.today") : undefined,
+          onToday: () => this.#go(mondayOf(this.today)),
+        })}
         ${
           read
             ? html`${this.narrow && !setup ? this.#strip(read, show!) : nothing}

@@ -270,12 +270,14 @@ to resume. Choose **Not now** to open the till without recording either action.
 Use **Start break** and **End break** for a pause during your shift. Choose **Clock out** when your work ends, review your day and confirm. To leave the till while staying clocked in, use **Log out**.
 
 Open **More**. If **Your time** appears, open it. Then choose **My hours**. Choose **Week**
-or **Month** to compare your recorded time with the rota. Open a day to see its rota, recorded
+or **Month** to compare your recorded time with the rota. Use the arrows beside the period to see
+earlier or later dates, and **Today** to return to this week or month. Open a day to see its rota, recorded
 times, and who added them.
 
 In the dashboard, open **My hours** from the side menu. If the menu has a **Team** section,
 you’ll find **My hours** there. Open **Check your times** above the period if you have questions to answer.
-Use the arrows beside the period to see earlier or later dates.
+Use the arrows beside the period to see earlier or later dates, and **Today** to return to this
+week or month.
 Select a day to review it, then choose **Close** to return to the period.
 If **Export working-time record** is available, you can start an export with the period you’re viewing.
 
@@ -322,8 +324,8 @@ open.
 
 ## Close monthly hours {#monthly-hours-close}
 
-Open **Hours** in the dashboard. Use **Previous** and **Next** beside the month to move between
-months. Check the closing date, then review the selected month's unresolved hours. For an overnight
+Open **Hours** in the dashboard. Use the arrows beside the month to move between months, and
+**Today** to return to the current one. Check the closing date, then review the selected month's unresolved hours. For an overnight
 shift, look in the month when the shift started.
 
 If your account has an email address and your venue uses its own mail server, you receive a reminder

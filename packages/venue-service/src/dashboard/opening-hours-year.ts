@@ -1,7 +1,7 @@
 import { currentLocale } from "@waitron/dashboard-kit";
 import { LitElement, css, html, nothing, type PropertyValues, type TemplateResult } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
-import { baseStyles } from "@waitron/ui";
+import { baseStyles, periodStepper, periodStepperStyles } from "@waitron/ui";
 import "@waitron/ui/src/components/wt-button.js";
 import "@waitron/ui/src/components/wt-combobox.js";
 import { compareHolidayFacts, holidayDateName, holidayDisplayName } from "../holiday-naming.js";
@@ -33,8 +33,6 @@ import type { SpecialDaysApi } from "./special-days-client.js";
 import { t } from "./strings.js";
 import { calendarKey, calendarKeyStyles } from "./calendar-key.js";
 
-type Key = Parameters<typeof t>[0];
-
 export type HolidayAreaWrites = Pick<SpecialDaysApi, "saveHolidayArea" | "rereadWatches">;
 
 /** The year as it begins a date: four digits, so year 100 is `0100`. */
@@ -54,6 +52,7 @@ export class OpeningHoursYearView extends LitElement {
     calendarSelectionStyles,
     calendarTickStyles,
     baseStyles,
+    periodStepperStyles,
     seasonTintStyles,
     css`
       :host {
@@ -80,10 +79,6 @@ export class OpeningHoursYearView extends LitElement {
       .head h2,
       .today-line strong {
         font-size: calc((var(--wt-font-size-lg) + var(--wt-font-size-xl)) / 2);
-      }
-      .head h2 {
-        margin: 0;
-        font-variant-numeric: tabular-nums;
       }
       .note {
         margin: 0 0 var(--wt-space-2);
@@ -632,24 +627,15 @@ export class OpeningHoursYearView extends LitElement {
     const model = this.model;
     const shown = model?.year ?? this.year;
     if (!shown) return nothing;
-    const step = (by: number, test: string, label: Key, glyph: string) =>
-      html`<wt-button
-        variant="secondary"
-        data-test=${test}
-        aria-label=${t(label)}
-        @click=${() => this.#emit("year-change", { year: (this.year || shown) + by })}
-        >${glyph}</wt-button
-      >`;
     const head = html`<div class="head" data-calendar-toolbar>
-      ${step(-1, "previous-year", "hours.calendar.previous_year", "‹")}
-      <h2 data-test="year" aria-live="polite">${shown}</h2>
-      ${step(1, "next-year", "hours.calendar.next_year", "›")}
-      <wt-button
-        variant="secondary"
-        data-test="year-today"
-        @click=${() => this.#emit("year-today", undefined)}
-        >${t("hours.today")}</wt-button
-      >
+      ${periodStepper({
+        title: html`<h2 data-test="year" aria-live="polite">${shown}</h2>`,
+        previousLabel: t("hours.calendar.previous_year"),
+        nextLabel: t("hours.calendar.next_year"),
+        onStep: (by) => this.#emit("year-change", { year: (this.year || shown) + by }),
+        todayLabel: t("hours.today"),
+        onToday: () => this.#emit("year-today", undefined),
+      })}
       <slot name="calendar-selection"></slot>
       ${model && this.#today ? this.#todayLine(model, this.#today) : nothing}
     </div>`;

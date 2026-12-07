@@ -1,5 +1,6 @@
 import { formatBusinessDate } from "@waitron/dashboard-kit";
 import { calendarDateFormatter } from "@waitron/shared";
+import { formatMonthTitle, formatWeekTitle } from "@waitron/ui";
 import type { ManagerHours, PersonHours } from "@waitron/dashboard-modules";
 import { localTimeOccurrences } from "@waitron/venue-service/hours-occurrences";
 import { MS_PER_DAY, wallClock } from "./date-utils.js";
@@ -20,13 +21,8 @@ export function wholeMonth(period: Period): boolean {
 
 export function periodLabel(period: Period): string {
   return wholeMonth(period)
-    ? calendarDateFormatter(currentLocale(), { month: "long", year: "numeric" }).format(
-        utc(period.start),
-      )
-    : calendarDateFormatter(currentLocale(), { dateStyle: "medium" }).formatRange(
-        utc(period.start),
-        previousDay(period.end),
-      );
+    ? formatMonthTitle(period.start.slice(0, 7), currentLocale())
+    : formatWeekTitle(period.start, dateOf(previousDay(period.end)), currentLocale());
 }
 
 export function periodStep(period: Period, direction: -1 | 1): string {
@@ -42,6 +38,35 @@ export function requestedPeriodLabel(from: Period, date: string): string {
   const start = dateOf(at);
   at.setUTCMonth(at.getUTCMonth() + 1);
   return periodLabel({ start, end: dateOf(at) });
+}
+
+const labelCandidates = new Map<string, readonly string[]>();
+
+/** One sample year's labels from `periodLabel` and `requestedPeriodLabel` for monthly, weekly and
+ *  fortnightly pay periods in the current language, so ‹ › and Today stay put while stepping. */
+export function periodLabelCandidates(): readonly string[] {
+  const locale = currentLocale();
+  let labels = labelCandidates.get(locale);
+  if (!labels) {
+    const day = (date: string, days: number) =>
+      dateOf(new Date(utc(date).getTime() + days * MS_PER_DAY));
+    const firstOfMonth = (index: number) => dateOf(new Date(Date.UTC(2026, index, 1)));
+    const week = { start: "2026-01-05", end: "2026-01-12" };
+    labels = [
+      ...new Set([
+        ...Array.from({ length: 12 }, (_, index) => [
+          periodLabel({ start: firstOfMonth(index), end: firstOfMonth(index + 1) }),
+          requestedPeriodLabel(week, day(firstOfMonth(index), 27)),
+        ]).flat(),
+        ...Array.from({ length: 53 }, (_, index) => {
+          const start = day("2025-12-29", index * 7);
+          return [7, 14].map((length) => periodLabel({ start, end: day(start, length) }));
+        }).flat(),
+      ]),
+    ];
+    labelCandidates.set(locale, labels);
+  }
+  return labels;
 }
 
 export function hoursZone(view: PersonHours, date: string): string {

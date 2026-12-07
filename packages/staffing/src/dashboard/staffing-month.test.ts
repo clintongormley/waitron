@@ -62,7 +62,7 @@ const barWidth = (el: StaffingMonthView, date: string, index: number) =>
 const picker = (el: StaffingMonthView) =>
   root(el).querySelector<HTMLElementTagNameMap["wt-combobox"]>("wt-combobox[name=area]")!;
 const press = (el: StaffingMonthView, test: string) =>
-  root(el).querySelector<HTMLElement>(`[data-test=${test}]`)!.click();
+  root(el).querySelector<HTMLElement>(`[data-step=${test}]`)!.click();
 const dayButton = (el: StaffingMonthView, date: string) =>
   cell(el, date).querySelector<HTMLButtonElement>("button.day");
 /** A day button's name, which comes from what it draws plus its visually hidden words. */
@@ -159,7 +159,7 @@ describe("the Staffing view's month", () => {
         await settled(el);
         lefts.push([
           `${locale} ${month}`,
-          root(el).querySelector("[data-test=next-month]")!.getBoundingClientRect().left,
+          root(el).querySelector("[data-step=next]")!.getBoundingClientRect().left,
         ]);
       }
     }
@@ -251,12 +251,12 @@ describe("the Staffing view's month", () => {
     const { el, open } = await mount({
       params: { month: "2026-12", area: "department:dep-bar" },
     });
-    press(el, "next-month");
+    press(el, "next");
     expect(open).toHaveBeenLastCalledWith("staffing", {
       month: "2027-01",
       area: "department:dep-bar",
     });
-    press(el, "previous-month");
+    press(el, "previous");
     expect(open).toHaveBeenLastCalledWith("staffing", {
       month: "2026-11",
       area: "department:dep-bar",
@@ -266,15 +266,14 @@ describe("the Staffing view's month", () => {
   it("goes no further than the months the read serves", async () => {
     const { el: first, open } = await mount({ month: "0100-02" });
     expect(
-      root(first).querySelector<HTMLElementTagNameMap["wt-button"]>("[data-test=previous-month]")!
+      root(first).querySelector<HTMLElementTagNameMap["wt-button"]>("[data-step=previous]")!
         .disabled,
     ).toBe(true);
-    press(first, "previous-month");
+    press(first, "previous");
     expect(open).not.toHaveBeenCalled();
     const { el: last } = await mount({ month: "9998-12" });
     expect(
-      root(last).querySelector<HTMLElementTagNameMap["wt-button"]>("[data-test=next-month]")!
-        .disabled,
+      root(last).querySelector<HTMLElementTagNameMap["wt-button"]>("[data-step=next]")!.disabled,
     ).toBe(true);
   });
 
@@ -466,7 +465,9 @@ describe("the Staffing view's month", () => {
   it("speaks Spanish", async () => {
     setLocale("es");
     const { el } = await mount();
-    expect(root(el).querySelector("[data-test=month]")!.textContent!.trim()).toBe("diciembre 2026");
+    expect(root(el).querySelector("[data-test=month]")!.textContent!.trim()).toBe(
+      "Diciembre de 2026",
+    );
     expect(cell(el, "2026-12-07").querySelector("[data-test=closed]")!.textContent).toBe("Cerrado");
     expect(picker(el).options[0]!.label).toBe("Todas las áreas");
   });
@@ -876,7 +877,7 @@ describe("the Staffing view's month", () => {
           "special-day": "sd-eve",
         },
       });
-      press(el, "next-month");
+      press(el, "next");
       expect(open).toHaveBeenLastCalledWith("staffing", {
         month: "2027-01",
         area: "department:dep-bar",

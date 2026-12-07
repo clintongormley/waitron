@@ -1,6 +1,12 @@
 import { LitElement, css, html, nothing, type PropertyValues } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
-import { baseStyles } from "@waitron/ui";
+import {
+  baseStyles,
+  formatMonthTitle,
+  formatWeekTitle,
+  periodStepper,
+  periodStepperStyles,
+} from "@waitron/ui";
 import { calendarDateFormatter } from "@waitron/shared";
 import type { HoursSelection, PersonHours } from "../attendance-contract.js";
 import { attendanceStatusKey, hoursText, type hoursViewEnglish } from "./strings.js";
@@ -37,11 +43,28 @@ export function dateWords(
 }
 
 function weekLabel(locale: string, { start, end }: PersonHours["period"]): string {
-  const last = dateAfter(end, -1);
-  const day = (date: string) =>
-    `${dateWords(locale, date, { weekday: "short" })} ${dateWords(locale, date, { day: "numeric" })}`;
-  const month = (date: string) => dateWords(locale, date, { month: "short" });
-  return `${day(start)}${start.slice(0, 7) === last.slice(0, 7) ? "" : ` ${month(start)}`} – ${day(last)} ${month(last)}`;
+  return formatWeekTitle(start, dateAfter(end, -1), locale);
+}
+
+const titleCandidates = new Map<string, readonly string[]>();
+
+/** The week and month titles of one sample year in `locale`, so ‹ › and Today stay put while
+ *  stepping. */
+function periodTitles(locale: string): readonly string[] {
+  let titles = titleCandidates.get(locale);
+  if (!titles) {
+    titles = [
+      ...Array.from({ length: 53 }, (_, index) => {
+        const start = dateAfter("2025-12-29", index * 7);
+        return weekLabel(locale, { start, end: dateAfter(start, 7) });
+      }),
+      ...Array.from({ length: 12 }, (_, index) =>
+        formatMonthTitle(`2026-${String(index + 1).padStart(2, "0")}`, locale),
+      ),
+    ];
+    titleCandidates.set(locale, titles);
+  }
+  return titles;
 }
 
 export const hoursAmountStyles = css`
@@ -60,11 +83,19 @@ export const hoursAmountStyles = css`
 export class HoursView extends LitElement {
   static override styles = [
     baseStyles,
+    periodStepperStyles,
     hoursAmountStyles,
     css`
       :host {
         display: block;
+        container: hours-view / inline-size;
         color: var(--wt-color-text);
+      }
+      /* A week across two months fits on one line on a phone only one size smaller. */
+      @container hours-view (max-width: 499px) {
+        .fixed-title {
+          font-size: var(--wt-font-size-md);
+        }
       }
       .content {
         margin-inline: auto;
@@ -108,15 +139,12 @@ export class HoursView extends LitElement {
       .payroll {
         display: flex;
         align-items: center;
-        justify-content: space-between;
         gap: var(--wt-space-2);
       }
       wt-segmented-control::part(button) {
         font-size: calc(var(--wt-font-size-md) + var(--wt-space-1) / 4);
       }
       .period {
-        font-size: var(--wt-menu-row-label-size);
-        text-align: center;
         min-block-size: var(--wt-menu-row-height);
       }
       .row {
@@ -181,9 +209,6 @@ export class HoursView extends LitElement {
           grid-template-columns: minmax(calc(var(--wt-tap-min) * 3.5), 32%) minmax(0, 1fr);
           align-items: center;
         }
-        .period {
-          max-inline-size: calc(var(--wt-tap-min) * 8);
-        }
         :host([dashboard]) .row {
           grid-template-columns:
             calc(var(--wt-tap-min) + var(--wt-space-5)) minmax(0, 1fr)
@@ -222,6 +247,9 @@ export class HoursView extends LitElement {
   }
   protected emit(event: Event, type: string, detail: unknown = null): void {
     event.stopPropagation();
+    this.send(type, detail);
+  }
+  protected send(type: string, detail: unknown = null): void {
     if (!this.isConnected || ((this.reading || this.blocked) && type === "hours-day")) return;
     this.dispatchEvent(new CustomEvent(type, { detail, bubbles: true, composed: true }));
   }
@@ -232,7 +260,12 @@ export class HoursView extends LitElement {
     this.selection = { ...this.selection, kind };
     this.emit(event, "hours-select", { selection: this.selection });
   }
-  #move(event: Event, direction: number): void {
+  #today(): void {
+    if (this.selectionBlocked || (!this.selection.date && this.reading)) return;
+    this.selection = { kind: this.selection.kind };
+    this.send("hours-select", { selection: this.selection });
+  }
+  #move(direction: number): void {
     const date = this.selection.date ?? this.view?.businessDay;
     if (!date || this.selectionBlocked) return;
     let next: string;
@@ -245,7 +278,7 @@ export class HoursView extends LitElement {
     }
     if (!/^\d{4}-\d{2}-\d{2}$/.test(next)) return;
     this.selection = { ...this.selection, date: next };
-    this.emit(event, "hours-select", { selection: this.selection });
+    this.send("hours-select", { selection: this.selection });
   }
 
   #day(day: PersonHours["days"][number], view: PersonHours) {
@@ -317,6 +350,8 @@ export class HoursView extends LitElement {
   override render() {
     const view = this.view;
     const period = view?.period;
+    const todayDisabled = this.selectionBlocked || (this.dashboard && this.reading);
+    const stepDisabled = todayDisabled || (!view && !this.selection.date);
     const days = [...(view?.days ?? [])];
     if (view) {
       for (const { start } of view.openShifts) {
@@ -353,31 +388,26 @@ export class HoursView extends LitElement {
             @wt-change=${this.#choose}
           ></wt-segmented-control>
           <div class="period">
-            <wt-button
-              data-previous
-              variant="ghost"
-              icon="chevron-left"
-              aria-label=${this.#t("hours.previous")}
-              .disabled=${this.selectionBlocked || (this.dashboard && this.reading) || (!view && !this.selection.date)}
-              @click=${(event: Event) => this.#move(event, -1)}
-            ></wt-button>
-            <strong
-              >${
-                period
-                  ? this.selection.kind === "month"
-                    ? dateWords(this.locale, period.start, { month: "long", year: "numeric" })
-                    : weekLabel(this.locale, period)
-                  : nothing
-              }</strong
-            >
-            <wt-button
-              data-next
-              variant="ghost"
-              icon="chevron-right"
-              aria-label=${this.#t("hours.next")}
-              .disabled=${this.selectionBlocked || (this.dashboard && this.reading) || (!view && !this.selection.date)}
-              @click=${(event: Event) => this.#move(event, 1)}
-            ></wt-button>
+            ${periodStepper({
+              title: html`<strong
+                >${
+                  period
+                    ? this.selection.kind === "month"
+                      ? formatMonthTitle(period.start.slice(0, 7), this.locale)
+                      : weekLabel(this.locale, period)
+                    : nothing
+                }</strong
+              >`,
+              candidates: periodTitles(this.locale),
+              previousLabel: this.#t("hours.previous"),
+              nextLabel: this.#t("hours.next"),
+              previousDisabled: stepDisabled,
+              nextDisabled: stepDisabled,
+              onStep: (step) => this.#move(step),
+              todayLabel: this.#t("hours.today"),
+              todayDisabled,
+              onToday: () => this.#today(),
+            })}
           </div>
         </div>
         ${

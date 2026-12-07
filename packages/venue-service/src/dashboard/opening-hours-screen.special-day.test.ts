@@ -606,10 +606,12 @@ describe("Select days", () => {
     });
     await expect.poll(() => week.date).toBe("2026-12-15");
     await choose(el, "week", "2026-12-15");
-    expect(action(el, "selection-bar")?.textContent).toContain("15–18 Dec 2026");
+    expect(action(el, "selection-bar")?.textContent?.replace(/\s/g, " ")).toContain(
+      "15–18 Dec 2026",
+    );
     await span(el, "year");
     const year = el.shadowRoot!.querySelector("opening-hours-year")!;
-    await userEvent.click(year.shadowRoot!.querySelector<HTMLElement>("[data-test=next-year]")!);
+    await userEvent.click(year.shadowRoot!.querySelector<HTMLElement>("[data-step=next]")!);
     await expect.poll(() => year.model?.year).toBe(2027);
     expect(el.shadowRoot!.querySelector("calendar-day-box")).toBeNull();
     await userEvent.click(action(el, "open-selection")!);
@@ -679,7 +681,7 @@ describe("Select days", () => {
     await userEvent.click(toggle(el));
     const year = el.shadowRoot!.querySelector("opening-hours-year")!;
     const step = (which: string) =>
-      userEvent.click(year.shadowRoot!.querySelector<HTMLElement>(`[data-test="${which}-year"]`)!);
+      userEvent.click(year.shadowRoot!.querySelector<HTMLElement>(`[data-step="${which}"]`)!);
     await step("next");
     await choose(el, "year", "2027-01-05");
     await step("previous");

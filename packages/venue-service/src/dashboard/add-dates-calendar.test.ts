@@ -156,7 +156,7 @@ describe("Add-dates calendar", () => {
     setLocale("es");
     el.requestUpdate();
     await el.updateComplete;
-    expect(text(testId(el, "month")).toLowerCase()).toBe("diciembre 2026");
+    expect(text(testId(el, "month"))).toBe("Diciembre de 2026");
     expect(text(testId(el, "hint"))).toBe(VENUE_SERVICE_STRINGS.es["special.pick_hint"]);
   });
 
