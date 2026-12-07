@@ -321,6 +321,7 @@ export class InvoiceCustomerDialog extends LitElement {
       {
         key: "total",
         label: t("invoice_customer.col.total"),
+        numeric: true,
         cell: (row) => formatMoney(row.total, currentLocale()),
       },
     ];

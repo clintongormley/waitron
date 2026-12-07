@@ -284,6 +284,14 @@ describe.each([
         formatMoney(row.total, currentLocale()),
       ]),
     );
+    const root = el.shadowRoot!.querySelector("wt-data-table")!.shadowRoot!;
+    const heading = root.querySelector<HTMLTableCellElement>('th[part="column-total"]')!;
+    const row = root.querySelector<HTMLTableRowElement>("tr[data-row-key]")!;
+    for (const element of [heading, row.cells[heading.cellIndex]!]) {
+      const style = getComputedStyle(element);
+      expect.soft(style.textAlign).toBe("end");
+      expect.soft(style.fontVariantNumeric).toBe("tabular-nums");
+    }
     const download = el.shadowRoot!.querySelector<WtButton>("[data-test=download]");
     expect(download?.textContent?.trim()).toBe(words["person.download_data"]);
     expect(download?.variant).toBe("primary");

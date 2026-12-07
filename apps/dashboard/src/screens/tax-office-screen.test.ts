@@ -237,7 +237,8 @@ it("lists the route's rows, one line per VAT rate, with the kind, customer and t
     ["F2", en["tax_office.kind.F2"]],
     ["F1", en["tax_office.kind.F1"]],
   ]);
-  const row = table(el).shadowRoot!.querySelector('[data-row-key="sale-2"]')!;
+  const root = table(el).shadowRoot!;
+  const row = root.querySelector<HTMLTableRowElement>('[data-row-key="sale-2"]')!;
   const lines = (part: string) =>
     [...row.querySelectorAll(`[part~="${part}"]`)].map((line) => line.textContent!.trim());
   expect(lines("base")).toEqual([
@@ -246,6 +247,15 @@ it("lists the route's rows, one line per VAT rate, with the kind, customer and t
   ]);
   expect(lines("rate")).toEqual(["10%", "21%"]);
   expect(lines("tax")).toEqual([expect.stringContaining("2.00"), expect.stringContaining("2.10")]);
+
+  for (const column of ["total", "base", "rate", "tax"]) {
+    const heading = root.querySelector<HTMLTableCellElement>(`th[part="column-${column}"]`)!;
+    for (const element of [heading, row.cells[heading.cellIndex]!]) {
+      const style = getComputedStyle(element);
+      expect.soft(style.textAlign, column).toBe("end");
+      expect.soft(style.fontVariantNumeric, column).toBe("tabular-nums");
+    }
+  }
 });
 
 it("writes each rate as Spanish writes a percentage, under the Spanish headings", async () => {
