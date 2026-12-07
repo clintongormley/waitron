@@ -566,8 +566,9 @@ export class WtStepSheet extends LitElement {
     const sheetBottom = this.layer.getBoundingClientRect().bottom - parseFloat(layer.paddingBottom);
     const sheetTop = sheetBottom - this.sheet.offsetHeight;
     const over = clear.bottom + gap - sheetTop;
-    if (over <= 0) return;
     const scrollers = scrollersOf(this.clear!);
+    if (!scrollers.some((scroller) => scroller === this.#room?.scroller)) this.#giveRoomBack();
+    if (over <= 0) return;
     for (const [index, scroller] of scrollers.entries()) {
       // A scroller's top padding for scrolling keeps rows clear of a sticky header over it.
       const viewTop =

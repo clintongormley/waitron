@@ -1407,6 +1407,26 @@ describe("on a phone, keeping clear of the row it acts on", () => {
     expect(order.scrollHeight).toBe(2000);
   });
 
+  it("gives the room back when it keeps clear of a row already clear in another order", async () => {
+    const { step, order } = await phoneStep(1900, 3, { scrolled: 1156 });
+    expect(order.scrollHeight).toBeGreaterThan(2000);
+    const other = document.createElement("div");
+    other.style.cssText =
+      "position: fixed; top: 0; left: 0; right: 0; height: 300px; overflow: auto";
+    const content = document.createElement("div");
+    content.style.cssText = "height: 600px";
+    const high = document.createElement("div");
+    high.style.cssText = "height: 50px";
+    content.append(high);
+    other.append(content);
+    host.append(other);
+    step.clear = high;
+    await frames(3);
+    expect(other.scrollTop).toBe(0);
+    expect(order.style.paddingBlockEnd).toBe("");
+    expect(order.scrollHeight).toBe(2000);
+  });
+
   it("gives the room back when it becomes a menu's panel on a wider window", async () => {
     const { step, row, order } = await phoneStep(1900, 3, { scrolled: 1156 });
     expect(order.scrollHeight).toBeGreaterThan(2000);
