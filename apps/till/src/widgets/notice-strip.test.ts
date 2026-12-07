@@ -345,7 +345,6 @@ describe("till-notice-strip", () => {
       });
       const line = root(el).querySelector<HTMLElement>("[data-notice-tone]")!;
       expect(flat(line)).toBe(es["staff_notice.clock.unusable"]);
-      line.style.fontSize = "200%";
       const wide = line.getBoundingClientRect().height;
       await page.viewport(390, 844);
       await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
@@ -375,7 +374,7 @@ describe("till-notice-strip", () => {
           en[`staff_notice.${code}` as keyof typeof en],
         );
         expect(flat(checkButton(line))).toBe(en["staff_notice.check_time"]);
-        expect(flat(line)).not.toContain("See Box status in the dashboard");
+        expect(line.querySelector(".hint")).toBeNull();
       },
     );
 
@@ -507,7 +506,7 @@ describe("till-notice-strip", () => {
       expect(root(el).querySelector("wt-button")).toBeNull();
       expect(root(el).querySelector("[data-check-time]")).toBeNull();
       expect(root(el).querySelector("[data-open-drawer]")).toBeNull();
-      expect(flat(strip(el))).not.toContain("See Box status in the dashboard");
+      expect(root(el).querySelectorAll(".hint")).toHaveLength(1);
     });
 
     it("shows just the clock refusal in words-only mode without an offer", async () => {

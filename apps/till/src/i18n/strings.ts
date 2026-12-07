@@ -2965,7 +2965,7 @@ export const en = {
   "custom_item.rates_prompt":
     "This order is takeaway. Choose the VAT for each item that is not on the menu.",
   "held.card_unanswered":
-    "The card reader has not said whether this payment went through. Until it answers, the order can't be changed.",
+    "The card reader has not said whether this payment went through, so the order can't be changed.",
   "custom_item.rates_none": "This venue's tax area has no takeaway VAT rate to choose.",
 } as const;
 
@@ -5933,7 +5933,7 @@ export const es: Record<StringKey, string> = {
   "custom_item.rates_prompt":
     "Este pedido es para llevar. Elige el IVA de cada artículo que no está en la carta.",
   "held.card_unanswered":
-    "El lector de tarjetas no ha dicho si este pago se completó. Hasta que responda, no se puede cambiar el pedido.",
+    "El lector de tarjetas no ha dicho si este pago se completó, así que no se puede cambiar el pedido.",
   "custom_item.rates_none": "La zona fiscal de este local no tiene un tipo de IVA para llevar.",
 };
 

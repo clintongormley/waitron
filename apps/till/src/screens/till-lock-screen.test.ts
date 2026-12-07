@@ -943,7 +943,7 @@ describe("till-lock-screen", () => {
     const line = lines[0]!.textContent!.trim();
     expect(line).toBe(t("staff_notice.clock.unconfirmed").replace("{agreed}", "1"));
     expect(line).toContain("1");
-    expect(line).not.toContain("See Box status in the dashboard");
+    expect(lines[0]!.querySelector(".hint")).toBeNull();
     expect(line).not.toContain(t("staff_notice.check_time"));
     el.clockNotice = undefined;
     await el.updateComplete;

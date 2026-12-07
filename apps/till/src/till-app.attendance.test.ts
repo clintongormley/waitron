@@ -119,7 +119,7 @@ describe("till attendance sign-in flow", () => {
     const retry = () => open.shadowRoot!.querySelector("[data-retry]");
     await questionButton(f.el, "[data-retry]");
     await vi.waitFor(() => expect(f.api.getAttendanceInbox).toHaveBeenCalledTimes(2));
-    expect(open.error).toBe(words);
+    expect(open.shadowRoot!.querySelector('p[role="status"]')?.textContent?.trim()).toBe(words);
     expect(retry()).not.toBeNull();
     expect(banner()).toBeNull();
 
@@ -237,7 +237,7 @@ describe("till attendance sign-in flow", () => {
     expect(strip.querySelector("[data-check-time]")).toBeNull();
     expect(strip.querySelector("[data-open-drawer]")).toBeNull();
     expect(strip.querySelector("wt-button")).toBeNull();
-    expect(strip.textContent).not.toContain("See Box status in the dashboard");
+    expect(strip.querySelector(".hint")).toBeNull();
     const host = f.el.shadowRoot!.querySelector("till-notice-strip")!;
     for (const name of ["till-check-time", "till-open-drawer"]) {
       host.dispatchEvent(new CustomEvent(name, { bubbles: true, composed: true }));

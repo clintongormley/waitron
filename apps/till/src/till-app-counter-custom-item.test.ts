@@ -346,7 +346,7 @@ describe("when the Counter may not take the custom item", () => {
     counter().store.holdEditsUntilLoad("card_unanswered");
     await pressAdd(el, dialog);
     expect(dialog.shadowRoot!.querySelector("wt-form-actions")!.error).toBe(
-      "The card reader has not said whether this payment went through. Until it answers, the order can't be changed.",
+      "The card reader has not said whether this payment went through, so the order can't be changed.",
     );
   });
 
