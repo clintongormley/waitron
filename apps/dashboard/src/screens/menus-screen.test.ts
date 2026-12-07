@@ -3743,6 +3743,62 @@ it("closes a row's Remove section confirmation when another menu is opened", asy
   expect(writeCalls(client)).toEqual([]);
 });
 
+it("opens a saved section from its copied editor address after a move", async () => {
+  const beer = drinksNode("m-drinks").children![1]!;
+  const client = api({}, [{ ...lunchNodes()[2]!, children: [beer] }]);
+  const address = `${LUNCH_PATH}/edit-section/s-beer`;
+  const el = await mount(client, address);
+  const form = q<HTMLElementTagNameMap["dashboard-section-details-form"]>(
+    el,
+    '[data-test="section-form"]',
+  )!;
+  await expect.poll(() => form.value?.internalName).toBe("Beer");
+  expect(form.open).toBe(true);
+  await userEvent.click(form.shadowRoot!.querySelector<HTMLElement>('[data-test="cancel"]')!);
+  await expect.poll(() => location.pathname).toBe(LUNCH_PATH);
+  expect(form.open).toBe(false);
+  await toggleRow(el, "m-fav");
+  expect(inStructure(el, '[data-test="edit-m-fav/m-beer"]')!.getAttribute("href")).toBe(
+    `${LUNCH_PATH}/section/m-fav/edit-section/s-beer`,
+  );
+  expect(writeCalls(client)).toEqual([]);
+});
+
+it.each([
+  ["s-missing", "en-GB", "This section is not available in this menu."],
+  ["wine-root", "es-ES", "Esta sección no está disponible en esta carta."],
+] as const)(
+  "clears a section editor address outside this menu (%s, %s)",
+  async (id, locale, notice) => {
+    const previous = currentLocale();
+    setLocale(locale);
+    onTestFinished(() => setLocale(previous));
+    const { client } = winesClient({ showAsFolder: true, overrides: {} });
+    const el = await mount(client, `${LUNCH_PATH}/edit-section/${id}`);
+    await expect.poll(() => location.pathname).toBe(LUNCH_PATH);
+    expect(modal(el, "new-section").open).toBe(false);
+    expect(text(q(el, '[data-test="member-error"]'))).toBe(notice);
+  },
+);
+
+it("keeps a copied section editor address through a failed read and opens it after retry", async () => {
+  const fixture = api();
+  const client = api({
+    getMenuStructure: vi
+      .fn()
+      .mockRejectedValueOnce({ code: "connection.failed" })
+      .mockImplementation(fixture.getMenuStructure),
+  });
+  const address = `${LUNCH_PATH}/edit-section/s-beer`;
+  const el = await mount(client, address);
+  await expect.poll(() => q(el, '[data-test="structure-error"]')).not.toBeNull();
+  expect(location.pathname).toBe(address);
+  expect(q(el, '[data-test="member-error"]')).toBeNull();
+  await click(el, "structure-retry");
+  await expect.poll(() => modal(el, "new-section").open).toBe(true);
+  expect(location.pathname).toBe(address);
+});
+
 it("closes a row's Edit section form when another menu is opened, saving nothing", async () => {
   const client = api();
   const el = await mountLunch(client);
@@ -8812,6 +8868,18 @@ it("saves the staged new section's names, image and colour in the same request a
   emit(q(el, "dashboard-section-details-form")!, "wt-submit", details);
   await vi.waitFor(() => expect(modal(el, "new-section").open).toBe(false));
   expect(writeCalls(client)).toEqual([]);
+  await vi.waitFor(() => expect(topLevelKeys(el)).toHaveLength(4));
+  const added = topLevelKeys(el).at(-1)!;
+  expect(inStructure(el, `[data-test="edit-${added}"]`)?.tagName).toBe("WT-BUTTON");
+  await rowAction(el, added, "edit");
+  expect(modal(el, "new-section").open).toBe(true);
+  expect(location.pathname).toBe(LUNCH_PATH);
+  await userEvent.click(
+    q(el, "dashboard-section-details-form")!.shadowRoot!.querySelector<HTMLElement>(
+      '[data-test="cancel"]',
+    )!,
+  );
+  await expect.poll(() => modal(el, "new-section").open).toBe(false);
   await saveStructure(el);
   const input = structureWrite(client);
   const section = input.sections.find(({ internalName }) => internalName === "Starters")!;

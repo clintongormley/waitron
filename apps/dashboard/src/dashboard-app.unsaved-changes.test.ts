@@ -1471,6 +1471,94 @@ it.each(["structure", "home"] as const)(
   },
 );
 
+it.each(["back", "cancel", "save"] as const)(
+  "keeps the staged Structure change when closing a section editor with %s",
+  async (close) => {
+    const fixture = menuProductApi();
+    const m = await mount({
+      ...fixture,
+      getMe: async () => ({
+        personId: "p1",
+        displayName: "Ada",
+        email: "ada@example.com",
+        roleIds: ["manager"],
+        locale: "en-GB",
+        venueLocale: "en-GB",
+        sessionDefault: "en-GB",
+        venueName: "Venue",
+        permissions: ["menu.manage", "venue.view"],
+        modules: [],
+      }),
+      getMenuStructure: async (id) => {
+        const structure = await fixture.getMenuStructure!(id);
+        return {
+          ...structure,
+          nodes: [
+            ...structure.nodes,
+            {
+              memberId: "m-drinks",
+              ref: { kind: "section", sectionId: "s-drinks" },
+              internalName: "Drinks",
+              names: {},
+              image: null,
+              color: null,
+              ownerMenuId: "menu-one",
+              children: [],
+            },
+          ],
+        };
+      },
+    });
+    const address = "/menus/menu/menu-one/view/structure";
+    await navigationGuardFor(window)!.write(address);
+    const screen = m.app.shadowRoot!.querySelector("dashboard-menus-screen")!;
+    const form = () =>
+      screen.shadowRoot!.querySelector<HTMLElementTagNameMap["dashboard-section-details-form"]>(
+        '[data-test="section-form"]',
+      )!;
+    await userEvent.click(page.getByRole("button", { name: "Actions: Burger" }));
+    await userEvent.click(page.getByRole("button", { name: "Remove", exact: true }));
+    await userEvent.click(page.getByRole("button", { name: "Actions: Drinks" }));
+    await userEvent.click(page.getByRole("link", { name: "Edit…", exact: true }));
+    const editorAddress = `${address}/edit-section/s-drinks`;
+    await expect.poll(() => location.pathname).toBe(editorAddress);
+    expect(m.question.open).toBe(false);
+    if (close !== "cancel") {
+      const field = form().shadowRoot!.querySelector<WtInput>('wt-input[name="internalName"]')!;
+      await userEvent.fill(field.shadowRoot!.querySelector("input")!, "Cold drinks");
+    }
+    if (close === "back") {
+      history.back();
+      await expect.poll(() => m.question.open).toBe(true);
+      await choose(m, "keep");
+      await expect.poll(() => location.pathname).toBe(editorAddress);
+      expect(form().open).toBe(true);
+      history.back();
+      await expect.poll(() => m.question.open).toBe(true);
+      await choose(m, "discard");
+    } else {
+      await userEvent.click(
+        form().shadowRoot!.querySelector<HTMLElement>(`[data-test="${close}"]`)!,
+      );
+    }
+    await expect.poll(() => location.pathname).toBe(address);
+    await expect.poll(() => form().open).toBe(false);
+    expect(m.question.open).toBe(false);
+    const save = screen.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-button"]>(
+      '[data-test="structure-save"]',
+    )!;
+    expect(save.disabled).toBe(false);
+    expect(page.getByRole("button", { name: "Actions: Burger" }).elements()).toHaveLength(0);
+    await expect
+      .element(
+        page.getByRole("button", {
+          name: close === "save" ? "Actions: Cold drinks" : "Actions: Drinks",
+        }),
+      )
+      .toBeVisible();
+  },
+);
+
 describe("a Structure tab product row's Edit product link under the app's link router", () => {
   it.each(["allowed", "denied", "retry"] as const)(
     "opens Edit product in the right place for %s",

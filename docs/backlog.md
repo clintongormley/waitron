@@ -755,8 +755,9 @@ See [device equipment defaults](backlog/till.md#device-equipment-defaults-w100-1
   one, and Back closes them. Menus, Set menus, Extras, Options, Orders, Card readers, Devices,
   Device profiles, Printers, Departments and zones, Periods, Products, placed set menus in Menu
   Structure, and the Products window in Units have row links. Card readers links directly to Card
-  providers. Addresses for product and section editors in Structure, the other tables and item
-  mentions are still open. Lane H.
+  providers. Edit and the swatch link to the editor for a saved section in Menu Structure.
+  Structure product editors, included-menu placement editors, the other tables and item mentions
+  are still open. Lane H.
   [spec](superpowers/specs/2026-12-04-items-open-as-links-design.md).
 
 - **A venue without Cloud gets no dashboard email codes, texts or Google sign-in (left by A1437).**

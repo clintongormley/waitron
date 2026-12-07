@@ -3016,6 +3016,66 @@ describe("colour swatches", () => {
     ]);
   });
 
+  it("keeps a saved section's swatch and Edit as links while the row still toggles", async () => {
+    const href = "/menus/menu/menu-lunch/view/structure/edit-section/s-drinks";
+    const el = await mountColoured({
+      reordering: true,
+      sectionEditHref: (id) => (id === "s-drinks" ? href : null),
+    });
+    const swatch = swatchOf(el, "m-drinks");
+    const edit = item(el, "edit-m-drinks");
+    for (const link of [swatch, edit]) {
+      expect(link.tagName).toBe("A");
+      expect(link.getAttribute("href")).toBe(href);
+      expect(link.getAttribute("draggable")).toBe("false");
+    }
+    const edits = listen(el, "wt-member-edit");
+    const { left, top, width, height } = swatch.getBoundingClientRect();
+    const frame = window.frameElement!.getBoundingClientRect();
+    const scale = frame.width / innerWidth;
+    const x = frame.left + (left + width / 2) * scale;
+    const y = frame.top + (top + height / 2) * scale;
+    const mouse = cdp();
+    await mouse.send("Input.dispatchMouseEvent", {
+      type: "mousePressed",
+      x,
+      y,
+      button: "left",
+      clickCount: 1,
+    });
+    await mouse.send("Input.dispatchMouseEvent", { type: "mouseMoved", x: x + 7, y, buttons: 1 });
+    await mouse.send("Input.dispatchMouseEvent", {
+      type: "mouseReleased",
+      x: x + 7,
+      y,
+      button: "left",
+      clickCount: 1,
+    });
+    expect(edits).toEqual([{ sectionId: "s-drinks", path: ["m-drinks"], swatch: true }]);
+    expect(row(el, "m-drinks")!.getAttribute("aria-expanded")).toBe("false");
+    await toggle(el, "m-drinks");
+    expect(row(el, "m-drinks")!.getAttribute("aria-expanded")).toBe("true");
+    expect(row(el, "m-drinks")!.querySelector('[part~="drag-grip"]')).not.toBeNull();
+
+    el.busy = true;
+    await settle(el);
+    for (const link of [swatchOf(el, "m-drinks"), item(el, "edit-m-drinks")]) {
+      expect(link.getAttribute("aria-disabled")).toBe("true");
+      const prevented = clicksOn(link);
+      link.click();
+      expect(prevented).toEqual([true]);
+      const middle = new MouseEvent("auxclick", {
+        button: 1,
+        bubbles: true,
+        cancelable: true,
+        composed: true,
+      });
+      link.dispatchEvent(middle);
+      expect(middle.defaultPrevented).toBe(true);
+    }
+    expect(edits).toHaveLength(1);
+  });
+
   it("draws the swatches inside an included menu as colour alone, not as buttons", async () => {
     const red = { ...wines() };
     red.children = red.children!.map((child) =>

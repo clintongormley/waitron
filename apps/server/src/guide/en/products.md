@@ -351,6 +351,9 @@ Select a row in **Menus** or **Set menus** to open its editor. To keep your plac
 the row (Cmd-click on a Mac). You can also right-click the row to open the editor in a new tab or
 copy its address from the browser’s menu.
 
+In **Structure**, you can open a saved section's **Edit…** link or its swatch in another tab the
+same way. In the current tab, Back closes the section editor and keeps your Structure changes.
+
 To remove a menu permanently, find it under **Menus** or **Set menus**. Choose **Delete…** from
 its row menu, check the product count and choose any replacements the window asks for. Under
 **What changes**, check which menus will stop including it when you next publish them.

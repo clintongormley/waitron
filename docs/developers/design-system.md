@@ -2339,6 +2339,9 @@ row, its row menu, or the Used by window. Back closes the editor and Forward reo
 
 A set menu placed in Menu Structure links to its editor under Set menus. The reorder grip and
 the row's actions keep their own controls. Back returns to the same Structure view.
+For a saved section owned by the menu, **Edit…** and the swatch link to its section editor over
+Structure. Back closes the form and keeps the Structure draft. The section row still toggles
+its contents, and the grip still moves it.
 
 Orders also turns off native link dragging. Its row address carries the list filters. Back closes
 the details and any printer picker opened from them. Card readers and Devices also turn off link

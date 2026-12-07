@@ -37,7 +37,6 @@ import {
   setContentLanguages,
   currentContentLanguages,
   UrlStateController,
-  encodePathSegment,
   rowActionTail,
   type DataTableColumn,
 } from "@waitron/ui";
@@ -112,6 +111,11 @@ import { DashboardQueries } from "../api/query-controller.js";
 import { HOME_ORDERS } from "@waitron/shared";
 import { dashboardPath, leftToBrowser, menuClashesAddress } from "../navigation.js";
 import { MenuListLayout, menuListStyles, type ListLayout } from "./menu-list-layout.js";
+import {
+  clearStructureAddress,
+  MenuSectionAddress,
+  ownedSections,
+} from "./menu-section-address.js";
 import { currentLocale, fill, t } from "../i18n/t.js";
 import { guideHref } from "../help-guide.js";
 import { codeMessage, codeOf, fieldOf } from "../i18n/codes.js";
@@ -235,24 +239,6 @@ function ownedKeys(nodes: readonly MenuStructureNode[], parent = ""): string[] {
 function ownedSectionAt(structure: MenuStructure | null, key: string): string | undefined {
   const node = nodeAt(structure, key.split("/"));
   return node?.ref.kind === "section" && !node.includedMenuId ? node.ref.sectionId : undefined;
-}
-
-/** The ids of the sections the menu owns among `nodes` and below them. */
-function ownedSections(
-  nodes: readonly MenuStructureNode[],
-  trail: readonly MenuStructureNode[] = [],
-): { sectionId: string; trail: MenuStructureNode[] }[] {
-  const seen = new Set<string>();
-  return nodes
-    .flatMap((node) => {
-      if (node.includedMenuId || node.ref.kind !== "section") return [];
-      const here = [...trail, node];
-      return [
-        { sectionId: node.ref.sectionId, trail: here },
-        ...ownedSections(node.children ?? [], here),
-      ];
-    })
-    .filter(({ sectionId }) => !seen.has(sectionId) && !!seen.add(sectionId));
 }
 
 function listIdOf(structure: MenuStructure | null, trail: MenuStructureNode[]): string | null {
@@ -656,6 +642,7 @@ export class MenusScreen extends LitElement {
   #statusFor: string | null | undefined = undefined;
   /** An unknown menu or tab is replaced rather than pushed, so Back still leaves the screen. */
   readonly #url = new UrlStateController(this, () => this.#restore(), dashboardPath);
+  readonly #sectionAddress = new MenuSectionAddress(this.#url);
 
   /** Built once: `dashboard-app.ts` renders each screen under `keyed(currentLocale(), …)`, so a
    * language change builds a new screen. */
@@ -717,6 +704,13 @@ export class MenusScreen extends LitElement {
       this.#structureSave.pendingWrite ??
       this.#homeSave.pendingWrite ??
       this.#onlineSave.pendingWrite
+    );
+  }
+
+  navigationScopes(destination: URL): readonly object[] | undefined {
+    return this.#sectionAddress.scopes(
+      destination,
+      this.renderRoot.querySelector('[data-test="section-form"]'),
     );
   }
 
@@ -793,6 +787,7 @@ export class MenusScreen extends LitElement {
     if (changed.has("structure")) {
       this.#sectionNames = new Map(this.sections.map(({ id, internalName }) => [id, internalName]));
     }
+    if (changed.has("structure") || changed.has("view")) this.#restoreSectionEditor();
     if (changed.has("structure"))
       this.#keepSelectionOwned(changed.get("structure") as MenuStructure | null | undefined);
     this.#trackMoveDraft();
@@ -879,20 +874,7 @@ export class MenusScreen extends LitElement {
 
   #rewriteStructureAddress(section: string | null, filter: "clashes" | null): void {
     this.#setClashAddress(filter === "clashes");
-    const guard = navigationGuardFor(window);
-    if (guard === undefined) {
-      void this.#url.write({ section, "price-filter": filter }, true);
-      return;
-    }
-    // These choices stay in the same editor and preserve its draft.
-    const url = new URL(guard.href);
-    const pathname =
-      tabAddress(this.menuId!, "structure") +
-      (section === null ? "" : `/section/${encodePathSegment(section)}`) +
-      (filter === null ? "" : `/filter/${filter}`);
-    if (url.pathname === pathname) return;
-    url.pathname = pathname;
-    guard.rewrite(url);
+    this.#sectionAddress.rewrite(this.menuId!, section, filter);
   }
 
   #setClashAddress(active: boolean): void {
@@ -1219,6 +1201,21 @@ export class MenusScreen extends LitElement {
     )
       this.path = section?.split("/") ?? [];
     this.#checkAddress();
+    this.#restoreSectionEditor();
+  }
+
+  #restoreSectionEditor(): void {
+    const id = this.#sectionAddress.restore(this.#structureSave.draft, this.structureError, () => {
+      this.memberError = t("menus.section_unavailable");
+    });
+    if (id !== undefined)
+      this.editingSection = this.sections.find((section) => section.id === id) ?? null;
+  }
+
+  async #closeSectionEditor(): Promise<void> {
+    this.editingSection = null;
+    await this.#sectionAddress.close();
+    this.#restoreSectionEditor();
   }
 
   #select(menuId: string | null): void {
@@ -1269,15 +1266,20 @@ export class MenusScreen extends LitElement {
     const priceFilter = this.#url.read("price-filter");
     const section = this.#url.read("section");
     if (this.menuId === null) {
-      if (addressView !== null || priceFilter !== null || section !== null)
-        this.#url.write({ view: null, section: null, "price-filter": null }, true);
+      if (
+        addressView !== null ||
+        priceFilter !== null ||
+        section !== null ||
+        this.#sectionAddress.id !== null
+      )
+        this.#url.write({ view: null, ...clearStructureAddress }, true);
       return;
     }
     const menu = this.#selectedMenu();
     if (!menu && !this.loading && !this.loadError) {
       this.#select(null);
       this.unavailableMenu = true;
-      this.#url.write({ menu: null, view: null, section: null, "price-filter": null }, true);
+      this.#url.write({ menu: null, view: null, ...clearStructureAddress }, true);
       return;
     }
     const view = isTab(addressView) ? addressView : TABS[0];
@@ -1287,7 +1289,7 @@ export class MenusScreen extends LitElement {
     if (
       menu &&
       (view !== addressView ||
-        (section !== null && view !== "structure") ||
+        ((section !== null || this.#sectionAddress.id !== null) && view !== "structure") ||
         (priceFilter !== null && !clashes))
     )
       this.#url.write(
@@ -1295,6 +1297,7 @@ export class MenusScreen extends LitElement {
           view,
           section: view === "structure" ? section : null,
           "price-filter": clashes ? priceFilter : null,
+          "edit-section": view === "structure" ? this.#sectionAddress.id : null,
         },
         true,
       );
@@ -1310,7 +1313,7 @@ export class MenusScreen extends LitElement {
       dashboard: "menus",
       menu: menuId,
       view,
-      section: null,
+      ...clearStructureAddress,
       "price-filter": priceFilter,
     });
   }
@@ -1321,8 +1324,7 @@ export class MenusScreen extends LitElement {
       dashboard: "menus",
       menu: null,
       view: null,
-      section: null,
-      "price-filter": null,
+      ...clearStructureAddress,
     });
   }
 
@@ -1584,7 +1586,7 @@ export class MenusScreen extends LitElement {
     if (editing) {
       this.#structureSave.draft.editSection(editing.id, input);
       this.#sectionForm().closeSaved(input);
-      this.editingSection = null;
+      void this.#closeSectionEditor();
       this.#structureSave.changed();
       return;
     }
@@ -2272,6 +2274,7 @@ export class MenusScreen extends LitElement {
       }
       <dashboard-menu-structure-table
         .nodes=${structure.nodes}
+        .sectionEditHref=${(id: string) => (draft.hasSavedSection(id) ? this.#sectionAddress.href(id) : null)}
         .pricing=${
           this.view === "structure" && draft.structure
             ? {
@@ -2357,6 +2360,7 @@ export class MenusScreen extends LitElement {
         @wt-set-menu-open=${(event: CustomEvent<{ menuId: string }>) => {
           event.stopPropagation();
           void this.#url.write({
+            "edit-section": null,
             dashboard: "set-menus",
             setMenu: event.detail.menuId,
             view: null,
@@ -2405,8 +2409,10 @@ export class MenusScreen extends LitElement {
         ) => {
           event.stopPropagation();
           this.#returnFocusTo(event.detail.path, false, event.detail.swatch === true);
-          this.editingSection =
-            this.sections.find((section) => section.id === event.detail.sectionId) ?? null;
+          const id = event.detail.sectionId;
+          if (draft.hasSavedSection(id))
+            void this.#sectionAddress.open(id).then(() => this.#restoreSectionEditor());
+          else this.editingSection = this.sections.find((section) => section.id === id) ?? null;
         }}
         @wt-member-delete=${(event: CustomEvent<{ sectionId: string; path: string[] }>) => {
           event.stopPropagation();
@@ -2935,7 +2941,7 @@ export class MenusScreen extends LitElement {
   async #reviewSaved(): Promise<void> {
     const menuId = this.menuId;
     if (!navigationGuardFor(window)) this.#showView("preview");
-    const outcome = await this.#url.write({ view: "preview", section: null, "price-filter": null });
+    const outcome = await this.#url.write({ view: "preview", ...clearStructureAddress });
     if (outcome !== undefined && outcome !== "proceeded") return;
     await this.updateComplete;
     if (this.isConnected && this.menuId === menuId && this.view === "preview")
@@ -3107,7 +3113,7 @@ export class MenusScreen extends LitElement {
         @wt-cancel=${(event: Event) => {
           event.stopPropagation();
           this.creatingSection = null;
-          this.editingSection = null;
+          void this.#closeSectionEditor();
         }}
       ></dashboard-section-details-form>
       ${this.#formModal({
@@ -3421,7 +3427,7 @@ export class MenusScreen extends LitElement {
             this.#setClashAddress(false);
             this.#showView(event.detail.value);
           }
-          void this.#url.write({ view: event.detail.value, section: null, "price-filter": null });
+          void this.#url.write({ view: event.detail.value, ...clearStructureAddress });
         }}
       >
         <div slot="structure" @keydown=${this.#keepTabStopAboveUndo}>
