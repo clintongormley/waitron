@@ -20,6 +20,14 @@ import { trimQuantity } from "./dish-format.js";
 import { dotPartStyles, dotParts } from "./dot-parts.js";
 import { optionAnswers } from "./option-snapshot.js";
 
+/** A dish's name, followed by its mark when it has one. */
+function marked(name: string, mark: string, id: string): TemplateResult | string {
+  return mark === ""
+    ? name
+    : html`<span class="marked">${name}</span
+        ><span class="mark" data-pick-mark=${id}>${mark}</span>`;
+}
+
 /** The picker's ticks: the bill header beside a row of them draws the same box. */
 export const tickStyles = css`
   input[type="checkbox"] {
@@ -127,9 +135,13 @@ export class TillPortionPicker extends LitElement {
         flex: 1;
         overflow-wrap: anywhere;
       }
+      /* The gap trails the name rather than leading the mark, so a mark that wraps starts under
+         the name. */
+      .marked {
+        margin-inline-end: var(--wt-space-2);
+      }
       .mark {
         display: inline-block;
-        margin-inline-start: var(--wt-space-2);
         padding-inline: var(--wt-space-2);
         border-radius: var(--wt-radius-full);
         background: var(--wt-color-surface-lifted);
@@ -257,7 +269,7 @@ export class TillPortionPicker extends LitElement {
           @change=${() => this.#emit(this.#toggled(row))}
         />
         <span class="name"
-          >${dish}${mark === "" ? nothing : html`<span class="mark" data-pick-mark=${id}>${mark}</span>`}${extras.map((extra) => html`<span class="extra">${extra}</span>`)}</span
+          >${marked(dish, mark, id)}${extras.map((extra) => html`<span class="extra">${extra}</span>`)}</span
         >
         ${
           row.counted && !stepped
@@ -334,7 +346,7 @@ export class TillPortionPicker extends LitElement {
       data-pick-row=${line.id}
     >
       <div class="name">
-        ${name}${mark === "" ? nothing : html`<span class="mark" data-pick-mark=${line.id}>${mark}</span>`}
+        ${marked(name, mark, line.id)}
         <span class="extra">${dotParts(details)}</span>
       </div>
       <wt-stepper

@@ -568,6 +568,37 @@ describe("till-portion-picker's mark", () => {
     expect(drawn.backgroundColor).toBe(wanted.backgroundColor);
   });
 
+  it.each(["checkbox", "quantity"] as const)(
+    "starts a %s row's wrapped mark under the dish's name, and keeps its gap beside it",
+    async (mode) => {
+      const { el } = await picker(BEERS.slice(0, 1));
+      if (mode === "quantity") el.setAttribute("mode", "quantity");
+      el.style.display = "block";
+      el.style.width = "390px";
+      el.markOf = () => "With Soup and Hake";
+      await el.updateComplete;
+      const name = q(el, '[data-pick-row="c1"] .name')!;
+      const chip = q(el, '[data-pick-mark="c1"]')!;
+      const probe = document.createElement("div");
+      probe.style.inlineSize = "var(--wt-space-2)";
+      el.shadowRoot!.append(probe);
+      const gap = probe.getBoundingClientRect().width;
+      const words = document.createRange();
+      words.selectNodeContents(name);
+      words.setEndBefore(chip);
+      expect(chip.getBoundingClientRect().left - words.getBoundingClientRect().right).toBeCloseTo(
+        gap,
+        0,
+      );
+      el.style.width = "160px";
+      await el.updateComplete;
+      expect(chip.getBoundingClientRect().top).toBeGreaterThanOrEqual(
+        words.getBoundingClientRect().bottom - 1,
+      );
+      expect(chip.getBoundingClientRect().left).toBeCloseTo(name.getBoundingClientRect().left, 0);
+    },
+  );
+
   it("marks a whole bill's row too", async () => {
     const { el } = await picker(BEERS);
     el.whole = true;
