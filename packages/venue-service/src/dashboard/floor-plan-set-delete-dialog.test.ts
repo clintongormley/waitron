@@ -62,6 +62,8 @@ it("asks to delete the set, lists its periods, says the tables stay and offers t
   expect(shared).not.toBeNull();
   expect(shared!.copy?.heading).toBe("Delete Dinner?");
   expect(shared!.impact?.target).toEqual({ id: "dinner", name: "Dinner" });
+  const body = el.shadowRoot!.querySelector("[data-test=body]")!;
+  expect(getComputedStyle(body).paddingBlockStart).toBe("0px");
   expect(shared!.shadowRoot!.querySelector("[data-irreversible] strong")?.textContent).toBe(
     "This can't be undone.",
   );
@@ -179,7 +181,7 @@ it.each([false, true])(
     await el.updateComplete;
     el.refusal = { code: "floor_plan_set.invalid", params: { field: "replaceWith" } };
     await el.updateComplete;
-    expect(picker(el)!.error).toBe("Choose another set.");
+    expect(picker(el)!.error).toBe("This set can’t be used as the replacement.");
     expect(bottom(el)).toBe("");
     if (busy) {
       expect(el.shadowRoot!.activeElement).not.toBe(picker(el));

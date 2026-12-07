@@ -34,7 +34,7 @@ export class FloorPlanSetDeleteDialog extends LitElement {
       .body {
         display: grid;
         gap: var(--wt-space-3);
-        padding-block: var(--wt-space-3);
+        padding-block-end: var(--wt-space-3);
       }
       p {
         margin: 0;
