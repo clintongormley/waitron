@@ -3298,7 +3298,9 @@ BEGIN
         SELECT 1 FROM sales o JOIN sales c ON c.id = new.credit_sale_id
         WHERE o.id = new.original_sale_id AND o.corrects_sale_id IS NULL
           AND o.credits_sale_id IS NULL AND o.counterparty_tax_id IS NOT NULL
-          AND c.correction_reason = 'other'
+          AND NOT exists (SELECT 1 FROM sale_reissues WHERE invoice_sale_id = o.id)
+          AND c.correction_reason = 'other' AND c.replaces_original = 0
+          AND c.restates_sale_id IS NULL AND c.total < 0
           AND (c.corrects_sale_id = o.id
             OR c.corrects_sale_id IN (SELECT r.id FROM sales r
               WHERE r.corrects_sale_id = o.id AND r.replaces_original = 1))

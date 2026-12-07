@@ -215,6 +215,26 @@ describe("correctivesOf — a full invoice moved to another customer", () => {
     expect(await owed(original)).toBe(3130);
   });
 
+  it("leaves out a credit of the original's replacement, so the original still owes 36.30 €", async () => {
+    const sell = await seller();
+    const original = await sell(3630, CUSTOMER);
+    const replacement = await sell(3630, {
+      ...CUSTOMER,
+      correctsSaleId: original,
+      replacesOriginal: true,
+    });
+    const credit = await sell(-3630, {
+      ...CUSTOMER,
+      correctsSaleId: replacement,
+      correctionReason: "other",
+    });
+    const invoice = await sell(3630, OTHER_CUSTOMER);
+    await reissue(original, credit, invoice);
+
+    expect(await correctives(original)).toEqual([]);
+    expect(await owed(original)).toBe(3630);
+  });
+
   it('still counts an R4 "I" credit that no link names', async () => {
     const sell = await seller();
     const original = await sell(3630, CUSTOMER);

@@ -322,6 +322,91 @@ describe("sale_reissues — the pair check on a full invoice moved to another cu
     expect(triggerRaised(error, PAIR_REFUSAL)).toBe(true);
   });
 
+  it("refuses a replacement invoice of the original as the credit", async () => {
+    const triple = await movedTriple();
+    const replacement = await insertSale({
+      ...CUSTOMER,
+      correctsSaleId: triple.receipt,
+      replacesOriginal: true,
+    });
+    const error = await captureError(() => insertReissue({ ...triple, credit: replacement }));
+    expect(triggerRaised(error, PAIR_REFUSAL)).toBe(true);
+  });
+
+  it("refuses an R4 that adds to the original as the credit", async () => {
+    const triple = await movedTriple();
+    const positive = await insertSale({
+      ...CUSTOMER,
+      total: 100,
+      correctsSaleId: triple.receipt,
+      correctionReason: "other",
+    });
+    const error = await captureError(() => insertReissue({ ...triple, credit: positive }));
+    expect(triggerRaised(error, PAIR_REFUSAL)).toBe(true);
+  });
+
+  it("refuses an R4 that changes nothing as the credit", async () => {
+    const triple = await movedTriple();
+    const zero = await insertSale({
+      ...CUSTOMER,
+      total: 0,
+      correctsSaleId: triple.receipt,
+      correctionReason: "other",
+    });
+    const error = await captureError(() => insertReissue({ ...triple, credit: zero }));
+    expect(triggerRaised(error, PAIR_REFUSAL)).toBe(true);
+  });
+
+  it("refuses an R4 restatement as the credit", async () => {
+    const receipt = await insertSale(CUSTOMER);
+    const restatement = await insertSale({
+      ...CUSTOMER,
+      total: -100,
+      correctsSaleId: receipt,
+      correctionReason: "other",
+      restatesSaleId: receipt,
+      restatedTotal: 500,
+      restatedVatBreakdown: [],
+    });
+    const invoice = await insertSale(OTHER_CUSTOMER);
+    const error = await captureError(() =>
+      insertReissue({ receipt, credit: restatement, invoice }),
+    );
+    expect(triggerRaised(error, PAIR_REFUSAL)).toBe(true);
+  });
+
+  it("refuses moving a moved invoice's new invoice again", async () => {
+    const first = await movedTriple();
+    insertReissue(first);
+    const credit = await insertSale({
+      ...OTHER_CUSTOMER,
+      total: -600,
+      correctsSaleId: first.invoice,
+      correctionReason: "other",
+    });
+    const invoice = await insertSale(CUSTOMER);
+    const error = await captureError(() =>
+      insertReissue({ receipt: first.invoice, credit, invoice }),
+    );
+    expect(triggerRaised(error, PAIR_REFUSAL)).toBe(true);
+  });
+
+  it("refuses moving a receipt's full invoice to another customer", async () => {
+    const first = await wellFormedTriple();
+    insertReissue(first);
+    const credit = await insertSale({
+      ...CUSTOMER,
+      total: -600,
+      correctsSaleId: first.invoice,
+      correctionReason: "other",
+    });
+    const invoice = await insertSale(OTHER_CUSTOMER);
+    const error = await captureError(() =>
+      insertReissue({ receipt: first.invoice, credit, invoice }),
+    );
+    expect(triggerRaised(error, PAIR_REFUSAL)).toBe(true);
+  });
+
   it("refuses a new invoice naming nobody", async () => {
     const triple = await movedTriple();
     const nobody = await insertSale();

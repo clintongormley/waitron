@@ -69,7 +69,6 @@ export const invoiceCorrections = table(
     // Null: no way was there at the press, so nothing is sent.
     // The printer id has no foreign key: filing records a failed delivery when that printer is gone.
     delivery: json<InvoiceCorrectionDelivery>("delivery"),
-    // Null: the give-back keeps the invoice's customer.
     customer: json<InvoiceCorrectionCustomer>("customer"),
   },
   (t) => [
