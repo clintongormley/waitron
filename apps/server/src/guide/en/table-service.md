@@ -772,7 +772,7 @@ If Tables or the menu says **Still waiting for the box…**, give it a moment to
 Tap **Try again** when it appears.
 
 If Floor says **Can't reach the box**, you can still see the last map or list and when it was
-read. Tap **Try again** to refresh it. Table actions are available again once the box answers.
+read. Tap **Try again** to refresh it.
 
 ## Take an order on a phone {#phone-order}
 

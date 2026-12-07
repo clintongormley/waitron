@@ -823,8 +823,7 @@ Si ves **Esperando al servidor…** en Mesas o la carta, espera un momento a que
 Pulsa **Reintentar** cuando aparezca.
 
 Si ves **No se puede conectar con el servidor**, puedes consultar el último plano o lista y la
-hora de lectura. Pulsa **Reintentar** para actualizarlo. Las acciones de mesa vuelven a estar
-disponibles cuando responde el servidor.
+hora de lectura. Pulsa **Reintentar** para actualizarlo.
 
 ## Tomar un pedido en un móvil {#phone-order}
 
