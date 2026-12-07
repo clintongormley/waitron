@@ -2733,6 +2733,30 @@ describe("till-app: comping a stored counter order", () => {
       }
     });
 
+    it.each([390, 1280])(
+      "starts a sent row's name where an unsent row's quantity starts, boxed or not, at %i px",
+      async (width) => {
+        await page.viewport(width, 800);
+        try {
+          const el = await retrieved({
+            getCancellation: vi.fn().mockResolvedValue(counterCancellationRead()),
+          });
+          const lefts = () =>
+            [".entry:not(.draft-row) .product-name", ".entry.draft-row .row-qty"].map(
+              (selector) => inBasket(el, selector)!.getBoundingClientRect().left,
+            );
+          const [name, quantity] = lefts();
+          expect(name).toBe(quantity);
+          await press(el, inBasket(el, '[data-cancel-line="0"]')!);
+          await basket(el).updateComplete;
+          expect(inBasket(el, ".entry[data-cancelling]")).not.toBeNull();
+          expect(lefts()).toEqual([name, quantity]);
+        } finally {
+          await page.viewport(1280, 900);
+        }
+      },
+    );
+
     it("boxes the basket row it cancels, as an opened row is, and not an identical row, until it closes", async () => {
       const twice = heldOrder(4);
       twice.lines = [...twice.lines, { ...twice.lines[0]!, workingOrderLineId: "l-3" }];

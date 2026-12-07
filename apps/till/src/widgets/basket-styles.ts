@@ -72,10 +72,17 @@ export const basketStyles = [
       min-width: 0;
     }
 
-    /* The row the Cancel sheet is open for, so two identical dishes are told apart. */
+    /* A Counter row's name starts where a compact row's quantity does. */
+    :host([counter-ticket]) .order-lines > .entry {
+      padding-inline-start: var(--wt-space-3);
+    }
+
+    /* The row the Cancel sheet is open for, so two identical dishes are told apart; its name keeps
+       its place inside the box's margin and border. */
     :host .order-lines > .entry[data-cancelling] {
       ${openRowBox}
     }
+    :host([counter-ticket]) .order-lines > .entry[data-cancelling],
     :host .order-lines > .entry.draft-row[data-plain][data-cancelling] {
       padding-inline-start: calc(var(--wt-space-3) - ${OPEN_INSET});
     }
