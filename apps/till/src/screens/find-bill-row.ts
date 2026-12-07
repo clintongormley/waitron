@@ -1,10 +1,5 @@
 import { css, html, nothing } from "lit";
-import {
-  calendarDateFormatter,
-  calendarDateKey,
-  formatMoney,
-  formatRecentDate,
-} from "@waitron/shared";
+import { calendarDateKey, formatMoney, formatRecentDate } from "@waitron/shared";
 import type { SalePlace, TransactionRow } from "../api/find-bill-types.js";
 import { clockTime, currentLocale, fill, t } from "../i18n/t.js";
 import type { StringKey } from "../i18n/strings.js";
@@ -17,12 +12,8 @@ function rowTime(issuedAt: string, timeZone: string): string {
   const now = new Date();
   const at = new Date(issuedAt);
   const day = calendarDateKey(at, timeZone);
-  const days = (Date.parse(calendarDateKey(now, timeZone)) - Date.parse(day)) / 86_400_000;
-  const locale = currentLocale();
-  if (days === 0) return clockTime(at, timeZone);
-  if (days > 0 && days <= 6)
-    return calendarDateFormatter(locale, { weekday: "short" }).format(new Date(day));
-  return formatRecentDate(day, locale, { now, timeZone });
+  if (day === calendarDateKey(now, timeZone)) return clockTime(at, timeZone);
+  return formatRecentDate(day, currentLocale(), { now, timeZone });
 }
 
 /** Where a sale was, as the list of sales names it; null when it names nowhere. */

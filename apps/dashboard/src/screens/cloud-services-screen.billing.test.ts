@@ -94,7 +94,7 @@ for (const [language, expected] of [
       rows: [
         ["Plan", "Connected"],
         ["Status", "Free trial"],
-        ["Last trial day", "November 29, 2026"],
+        ["Last trial day", "29 Nov 2026"],
         ["Registered", "Free"],
         ["Connected", "€30.00 a month + 21% VAT"],
         ["Hosted", "€90.00 per 30 days, charged by the day + 21% VAT"],
@@ -109,7 +109,7 @@ for (const [language, expected] of [
       rows: [
         ["Plan", "Conectado"],
         ["Estado", "Prueba gratuita"],
-        ["Último día de prueba", "29 de noviembre de 2026"],
+        ["Último día de prueba", "29 nov 2026"],
         ["Registrado", "Gratis"],
         ["Conectado", "30,00 € al mes + 21 % de IVA"],
         ["Alojado", "90,00 € cada 30 días, cobrado por día + 21 % de IVA"],
@@ -159,7 +159,7 @@ it.each([
     [
       ["Plan", "Connected"],
       ["Status", "Payment failing"],
-      ["Last paid day", "November 30, 2026"],
+      ["Last paid day", "30 Nov 2026"],
     ],
   ],
   [
@@ -179,7 +179,7 @@ it.each([
     [
       ["Plan", "Registered"],
       ["Status", "Lapsed"],
-      ["Last paid day", "October 31, 2026 (Connected)"],
+      ["Last paid day", "31 Oct 2026 (Connected)"],
     ],
   ],
 ])("shows %s", async (_name, billing, plan) => {

@@ -5,7 +5,7 @@ import {
   type ProductTakeawayVatRates,
   type TakeawayVatChange,
 } from "@waitron/shared";
-import { formatCalendarDay } from "@waitron/dashboard-kit";
+import { formatAbsoluteDate } from "@waitron/shared";
 import { saveFile, type SummaryField } from "@waitron/ui";
 import "@waitron/ui/src/components/wt-button.js";
 import "@waitron/ui/src/components/wt-combobox.js";
@@ -99,7 +99,7 @@ type ScheduleView = Pick<VatFieldContext, "disabled" | "vatRates" | "today" | "p
 const changeWords = (change: TakeawayVatChange) =>
   fill("editor.takeaway_vat_change", {
     rate: vatRateText(change.rate),
-    day: formatCalendarDay(change.from, currentLocale()),
+    day: formatAbsoluteDate(change.from, currentLocale()),
   });
 
 /** Details' closed line: today's rate, then the next change. A variant with no rate of its own
@@ -308,7 +308,7 @@ export class TakeawayVatSchedule {
       <p role="status" data-test="takeaway-vat-recorded-text">
         ${fill("editor.takeaway_vat_recorded", {
           rate: vatRateText(recorded.rate),
-          day: formatCalendarDay(recorded.from, currentLocale()),
+          day: formatAbsoluteDate(recorded.from, currentLocale()),
         })}
       </p>
       ${

@@ -1,7 +1,12 @@
-import { formatDayLength, formatRecentMinute, subscribeLocalDay } from "@waitron/shared";
+import {
+  formatDayLength,
+  formatRecentMinute,
+  subscribeLocalDay,
+  formatMonthInSentence,
+} from "@waitron/shared";
 import { LitElement, css, html, nothing } from "lit";
 import { customElement, property } from "lit/decorators.js";
-import { baseStyles, ChangeObserver, formatMonthInSentence } from "@waitron/ui";
+import { baseStyles, ChangeObserver } from "@waitron/ui";
 import type { PersonHours } from "@waitron/dashboard-modules";
 import { currentLocale, fill, t } from "../i18n/t.js";
 import { LocaleChangeController } from "../state/locale-controller.js";

@@ -27,7 +27,7 @@ it.each([
     builtInKey: "manager",
     roleName: null,
     subject: "Role added: Manager",
-    text: "Editor added you to Manager on 13 Nov 2026, 13:00.",
+    text: "Editor added you to Manager on 13 Nov 2026 13:00.",
   },
   {
     locale: "es-ES",
@@ -41,7 +41,7 @@ it.each([
       ROLE_MEMBERSHIP_EMAIL_WORDS.es.removed.text(
         "Editor",
         ROLE_MEMBERSHIP_EMAIL_WORDS.es.roles.admin,
-        "13 nov 2026, 13:00",
+        "13 nov 2026 13:00",
       ),
   },
   {
@@ -51,7 +51,7 @@ it.each([
     builtInKey: null,
     roleName: fullRole,
     subject: () => ROLE_MEMBERSHIP_EMAIL_WORDS.es.added.subject(fullRole),
-    text: () => ROLE_MEMBERSHIP_EMAIL_WORDS.es.added.text("Editor", fullRole, "13 nov 2026, 13:00"),
+    text: () => ROLE_MEMBERSHIP_EMAIL_WORDS.es.added.text("Editor", fullRole, "13 nov 2026 13:00"),
   },
 ])(
   "sends $change to the current address using $locale before $venueLocale",

@@ -2,7 +2,7 @@ import { afterEach, expect, it, vi } from "vitest";
 import { userEvent } from "vitest/browser";
 import type { WtBanner, WtButton, WtCombobox, WtInput } from "@waitron/ui";
 import { chooseOption } from "@waitron/ui/src/test-helpers.js";
-import { formatCalendarDay, formatDayAndMonth } from "@waitron/dashboard-kit";
+import { formatAbsoluteDate, formatDayAndMonth } from "@waitron/shared";
 import { vatRateText } from "../i18n/domain.js";
 import { es } from "../i18n/strings.js";
 import { setLocale } from "../i18n/t.js";
@@ -16,7 +16,7 @@ afterEach(() => {
 });
 
 const PAST_NOTE =
-  "15 Sept 2026 is before today. Sales from today take 21%. Tickets already issued stay as they are and nothing is sent to AEAT: the takeaway sales charged another rate since 15 Sept go on a report for your accountant.";
+  "15 Sep 2026 is before today. Sales from today take 21%. Tickets already issued stay as they are and nothing is sent to AEAT: the takeaway sales charged another rate since 15 Sep go on a report for your accountant.";
 const TODAY_REFUSED = "A scheduled change can't start today.";
 
 async function fixture(props: Partial<TakeawayVatChangeDialog> = {}) {
@@ -99,7 +99,7 @@ it("says until when a later change is already set", async () => {
   await chooseOption(rate(), "21");
   await setFrom(el, from(), "2026-09-15");
   expect(pastNote()!.message).toBe(
-    "15 Sept 2026 is before today. Sales from today take 21% until 1 Jan 2027. Tickets already issued stay as they are and nothing is sent to AEAT: the takeaway sales charged another rate since 15 Sept go on a report for your accountant.",
+    "15 Sep 2026 is before today. Sales from today take 21% until 1 Jan 2027. Tickets already issued stay as they are and nothing is sent to AEAT: the takeaway sales charged another rate since 15 Sep go on a report for your accountant.",
   );
 });
 
@@ -111,7 +111,7 @@ it("words the past-day note in Spanish", async () => {
   await el.updateComplete;
   expect(pastNote()!.message).toBe(
     es["takeaway_vat_change.past_note"]
-      .replace("{day}", formatCalendarDay("2026-09-15", "es-ES"))
+      .replace("{day}", formatAbsoluteDate("2026-09-15", "es-ES"))
       .replace("{rate}", vatRateText("21", "es-ES"))
       .replace("{since}", formatDayAndMonth("2026-09-15", "es-ES")),
   );

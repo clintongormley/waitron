@@ -75,7 +75,7 @@ it.each(
       change,
       locale: "en-GB",
       subject: "Your account security changed",
-      text: `Corner Bistro: ${en} Changed on 13 Nov 2026, 13:00.\n\nIf this was not you, sign in, remove any login method you don't recognise and change your password; if you can't sign in, ask a venue administrator to reset your login.`,
+      text: `Corner Bistro: ${en} Changed on 13 Nov 2026 13:00.\n\nIf this was not you, sign in, remove any login method you don't recognise and change your password; if you can't sign in, ask a venue administrator to reset your login.`,
     },
     {
       change,
@@ -84,7 +84,7 @@ it.each(
       text: SECURITY_CHANGE_EMAIL_WORDS.es.text(
         "Corner Bistro",
         SECURITY_CHANGE_EMAIL_WORDS.es.changes[change],
-        "13 nov 2026, 13:00",
+        "13 nov 2026 13:00",
       ),
     },
   ]),

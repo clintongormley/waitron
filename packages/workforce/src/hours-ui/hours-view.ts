@@ -1,13 +1,14 @@
 import { LitElement, css, html, nothing, type PropertyValues } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
+import { baseStyles, periodStepper, periodStepperStyles } from "@waitron/ui";
 import {
-  baseStyles,
+  calendarDateFormatter,
+  formatAbsoluteDate,
+  formatDayAndMonth,
+  formatDayLength,
   formatMonthTitle,
-  formatWeekTitle,
-  periodStepper,
-  periodStepperStyles,
-} from "@waitron/ui";
-import { calendarDateFormatter, formatDayLength } from "@waitron/shared";
+  formatDateRange,
+} from "@waitron/shared";
 import type { HoursSelection, PersonHours } from "../attendance-contract.js";
 import { attendanceStatusKey, hoursText, type hoursViewEnglish } from "./strings.js";
 import { shortAttendanceTime, storedAttendanceTime } from "./time.js";
@@ -39,7 +40,7 @@ export function dateWords(
 }
 
 function weekLabel(locale: string, { start, end }: PersonHours["period"]): string {
-  return formatWeekTitle(start, dateAfter(end, -1), locale);
+  return formatDateRange(start, dateAfter(end, -1), locale);
 }
 
 const titleCandidates = new Map<string, readonly string[]>();
@@ -310,7 +311,7 @@ export class HoursView extends LitElement {
       <span
         ><strong>${dateWords(locale, date, { weekday: "short" })}</strong
         ><small
-          >${dateWords(locale, date, { day: "numeric", ...(this.dashboard ? { month: "short" } : {}) })}</small
+          >${this.dashboard ? formatDayAndMonth(date, locale) : dateWords(locale, date, { day: "numeric" })}</small
         ></span
       >
       <span>
@@ -441,7 +442,7 @@ export class HoursView extends LitElement {
         }
       </div>
       ${view && days.length ? html`<div class="days">${days.map((day) => this.#day(day, view))}</div>` : nothing}
-      ${view?.payrollClosedBefore ? html`<p class="payroll note"><wt-icon name="padlock"></wt-icon>${this.#t("hours.payroll_closed_before", { date: dateWords(this.locale, dateAfter(view.payrollClosedBefore, -1), { day: "numeric", month: "long" }) })}</p>` : nothing}
+      ${view?.payrollClosedBefore ? html`<p class="payroll note"><wt-icon name="padlock"></wt-icon>${this.#t("hours.payroll_closed_before", { date: formatAbsoluteDate(dateAfter(view.payrollClosedBefore, -1), this.locale) })}</p>` : nothing}
       ${view?.record.closedPeriodImpacts.map(
         (impact) =>
           html`<p class="adjustment note" data-impact=${impact.closureId}>

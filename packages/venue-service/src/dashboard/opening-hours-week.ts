@@ -1,3 +1,5 @@
+import { currentLocale } from "@waitron/dashboard-kit";
+import { formatDateRange } from "@waitron/shared";
 import { nowMark, nowMarkStyles, type NowMark } from "./calendar-now.js";
 import { PHONE_WIDTH } from "./painter-parts.js";
 import { LitElement, css, html, nothing, type PropertyValues, type TemplateResult } from "lit";
@@ -5,7 +7,6 @@ import { customElement, property, state } from "lit/decorators.js";
 import { styleMap } from "lit/directives/style-map.js";
 import {
   baseStyles,
-  formatWeekTitle,
   HorizontalSwipe,
   periodStepper,
   periodStepperStyles,
@@ -24,12 +25,7 @@ import {
 import { DayPicker } from "./day-picking.js";
 import { stationIcon } from "./station-icon.js";
 import { calendarShowStyles, showPicker, type CalendarShow } from "./calendar-show.js";
-import {
-  formatDayHeading,
-  formatDayTitleParts,
-  formatLongDate,
-  formatLocale,
-} from "./hours-view.js";
+import { formatDayHeading, formatDayTitleParts, formatLongDate } from "./hours-view.js";
 import {
   chosenDepartment,
   dayNameLines,
@@ -85,7 +81,7 @@ function titleCandidates(): string[] {
     widthCandidates = [];
     for (const language of Object.keys(VENUE_SERVICE_STRINGS))
       for (let monday = "2026-01-05"; monday < "2027-01-01"; monday = addDays(monday, 7))
-        widthCandidates.push(formatWeekTitle(monday, addDays(monday, 6), language));
+        widthCandidates.push(formatDateRange(monday, addDays(monday, 6), language));
   }
   return widthCandidates;
 }
@@ -496,7 +492,7 @@ export class OpeningHoursWeekView extends LitElement {
     if (!this.date) return nothing;
     if (this.narrow) return this.#phone();
     const dates = weekDates(this.date);
-    const heading = formatWeekTitle(dates[0]!, dates[6]!, formatLocale());
+    const heading = formatDateRange(dates[0]!, dates[6]!, currentLocale());
     const model = this.model;
     const days = model && weekDays(model, this.date);
     const drawn = model &&

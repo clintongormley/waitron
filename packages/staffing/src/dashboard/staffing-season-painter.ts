@@ -1,11 +1,8 @@
-import {
-  dateFormat,
-  formatMonthDay,
-  formatDate,
-} from "@waitron/venue-service/dashboard/hours-view";
+import { dateFormat, formatMonthDay } from "@waitron/venue-service/dashboard/hours-view";
 import { css, html, nothing } from "lit";
 import { customElement, property } from "lit/decorators.js";
 import { conjunctionList } from "@waitron/shared";
+import { formatAbsoluteDate } from "@waitron/shared";
 import { currentLocale } from "@waitron/dashboard-kit";
 import { baseStyles } from "@waitron/ui";
 import "@waitron/ui/src/components/wt-button.js";
@@ -353,7 +350,7 @@ export class StaffingSeasonPainter extends StaffingPainterBase<
             : nothing
         }
         ${this.readOnly && shownArea ? html`<div slot="row" class="guide-read-only" data-test="guide-hint">${guideText(shownArea)}</div>` : nothing}
-        ${read?.cutoverChanges.length ? html`<p slot="row" class="covers" data-test="cutover-changes">${read.cutoverChanges.map((change) => tf("staffing.painter.start_changes", { date: formatDate(change.effectiveBusinessDay), time: change.dayCutover })).join(" ")}</p>` : nothing}
+        ${read?.cutoverChanges.length ? html`<p slot="row" class="covers" data-test="cutover-changes">${read.cutoverChanges.map((change) => tf("staffing.painter.start_changes", { date: formatAbsoluteDate(change.effectiveBusinessDay, currentLocale()), time: change.dayCutover })).join(" ")}</p>` : nothing}
         ${this.content(read, shown, chosen)}
       </painter-frame>
       ${this.roleDialog(shownArea?.area)}`;

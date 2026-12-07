@@ -1,4 +1,4 @@
-import { formatCalendarDay, formatRecentMinute, subscribeLocalDay } from "@waitron/shared";
+import { formatAbsoluteDate, formatRecentMinute, subscribeLocalDay } from "@waitron/shared";
 import { LitElement, css, html, nothing, type PropertyValues, type TemplateResult } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import { tableNoMatches, wordsLocale } from "@waitron/dashboard-kit";
@@ -53,7 +53,7 @@ function screenLocale(): string {
 
 /** A venue-local `YYYY-MM-DD` in the screen language ("8 Oct 2026"). */
 function localDateWords(value: string): string {
-  return formatCalendarDay(value, screenLocale());
+  return formatAbsoluteDate(value, screenLocale());
 }
 
 /** A venue-local time in the screen language ("8 Oct 2026, 08:00"), its offset added only when the

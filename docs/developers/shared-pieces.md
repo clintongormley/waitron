@@ -149,6 +149,12 @@ see [Primitives](design-system.md#primitives).
   timer that should skip a read already in flight. Set `refreshOnEveryReady` when a replacement
   stream should trigger a read even if the connection stayed up.
   [TickingClock](../../packages/ui/src/ticking-clock.ts), [live refresh](../../apps/till/src/state/live-gate.ts)
+- `formatMonthTitle`, `formatMonthInSentence`, `formatDateRange`, `formatAbsoluteDate`,
+  `formatDayAndMonth`, `formatRecentDate`, `formatRecentMinute`, `formatClockTime`,
+  `formatRelativeDay` and `formatBusinessDate` write the
+  date and time forms in [DESIGN.md](../../DESIGN.md#formats). Pass the screen’s locale. A calendar
+  day such as `2026-12-07` keeps its day in every zone. For timestamps, pass the zone the screen
+  shows. [Source](../../packages/shared/src/date-time.ts)
 - `subscribeLocalDay` updates relative date labels at local midnight and catches up when a tab becomes visible. [Source](../../packages/shared/src/date-time.ts)
 - `watchFirstRead` stages loading feedback and `firstReadNotice` displays it. `readStateCopy` supplies the waiting, retry and connection-failure wording. Pass a retry handler for a failure or `{ whileWaiting: retry }` to offer Try again while the read is still pending. [Timer](../../packages/ui/src/first-read.ts), [notice](../../packages/ui/src/first-read-notice.ts), [wording](../../packages/ui/src/i18n/read-state-strings.ts)
 

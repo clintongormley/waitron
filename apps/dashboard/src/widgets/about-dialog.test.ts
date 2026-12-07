@@ -30,7 +30,7 @@ const frames = (el: AboutDialog) => [...el.shadowRoot!.querySelectorAll("iframe"
 it("shows the version and its date, the licence, and frames the box's declaration", async () => {
   setLocale("en-GB");
   const el = await mount(released);
-  expect(text(el)).toContain("Version 1.2.3, released 22 October 2026");
+  expect(text(el)).toContain("Version 1.2.3, released 22 Oct 2026");
   expect(text(el)).toContain(t("about.licence"));
   expect(frames(el).map((frame) => frame.getAttribute("src"))).toEqual(["/legal/declaration"]);
   const modal = el.shadowRoot!.querySelector<WtModal>("wt-modal")!;
@@ -41,10 +41,7 @@ it("shows the version and its date, the licence, and frames the box's declaratio
 it("dates the version in the interface language", async () => {
   setLocale("es");
   const el = await mount(released);
-  const date = new Intl.DateTimeFormat("es", { dateStyle: "long", timeZone: "UTC" }).format(
-    new Date("2026-10-22T00:00:00Z"),
-  );
-  expect(text(el)).toContain(fill("about.version", { version: "1.2.3", date }));
+  expect(text(el)).toContain(fill("about.version", { version: "1.2.3", date: "22 oct 2026" }));
 });
 
 it("says it is a test build when the box has no release", async () => {

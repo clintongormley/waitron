@@ -1,3 +1,4 @@
+import { formatAbsoluteTime, formatZoneName } from "@waitron/shared";
 import { ACCOUNT_EMAIL_WORDS } from "./i18n/account-email.js";
 import { ROLE_MEMBERSHIP_EMAIL_WORDS } from "./i18n/role-membership-email.js";
 import type { MailMessage } from "./mail-sender.js";
@@ -48,24 +49,13 @@ export function composeAccountEmail(
       : message.purpose === "password_reset"
         ? copy.resetLink
         : copy.emailChangeLink;
-  const expiry = new Intl.DateTimeFormat(message.locale, {
-    year: "numeric",
-    month: "short",
-    day: "numeric",
-    hour: "2-digit",
-    minute: "2-digit",
-    timeZone: config.timeZone,
-    timeZoneName: "short",
-  }).format(new Date(message.expiresAt));
-  const codeExpiry = new Intl.DateTimeFormat(message.locale, {
-    year: "numeric",
-    month: "short",
-    day: "numeric",
-    hour: "2-digit",
-    minute: "2-digit",
-    timeZone: config.timeZone,
-    timeZoneName: "short",
-  }).format(new Date(message.codeExpiresAt ?? message.expiresAt));
+  const expiryInVenue = (iso: string) => {
+    const at = new Date(iso);
+    const { timeZone } = config;
+    return `${formatAbsoluteTime(at, message.locale, { timeZone })} ${formatZoneName(at, message.locale, timeZone)}`;
+  };
+  const expiry = expiryInVenue(message.expiresAt);
+  const codeExpiry = expiryInVenue(message.codeExpiresAt ?? message.expiresAt);
   const codeCopy =
     message.code !== undefined && message.purpose === "email_change"
       ? copy.emailChangeCode(message.code, codeExpiry)

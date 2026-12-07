@@ -6801,9 +6801,9 @@ it("closes the change, saying nothing was changed, when a list update leaves no 
 });
 
 const PAST_NOTE =
-  "15 Sept 2026 is before today. Sales from today take 21%. Tickets already issued stay as they are and nothing is sent to AEAT: the takeaway sales charged another rate since 15 Sept go on a report for your accountant.";
+  "15 Sep 2026 is before today. Sales from today take 21%. Tickets already issued stay as they are and nothing is sent to AEAT: the takeaway sales charged another rate since 15 Sep go on a report for your accountant.";
 const RECORDED =
-  "Recorded: 21% from 15 Sept 2026. The report for your accountant is also in the corrections workbook on the VAT return screen.";
+  "Recorded: 21% from 15 Sep 2026. The report for your accountant is also in the corrections workbook on the VAT return screen.";
 const takeawayVatPastNote = (vat: Element) =>
   vat.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-banner"]>(
     '[data-test="takeaway-vat-past-note"]',

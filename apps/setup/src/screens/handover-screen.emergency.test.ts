@@ -30,7 +30,7 @@ const saved = {
 };
 const copyTimeZone = "Pacific/Auckland";
 const copyJoined = (locale: string) =>
-  locale === "es-ES" ? "20 sept 2026 00:00 GMT+12" : "20 Sept 2026 00:00 GMT+12";
+  locale === "es-ES" ? "20 sep 2026 00:00 GMT+12" : "20 Sep 2026 00:00 GMT+12";
 const preview = {
   timeZone: copyTimeZone,
   sourceNodeId: "old",
@@ -2217,7 +2217,7 @@ it.each(["en-GB", "es-ES"])(
       timeout: 10_000,
     });
     const joined = copyJoined(locale);
-    const activity = locale === "es-ES" ? "23 sept 00:00 GMT+12" : "23 Sept 00:00 GMT+12";
+    const activity = locale === "es-ES" ? "23 sep 00:00 GMT+12" : "23 Sep 00:00 GMT+12";
     const offer = q(el, "[data-test=held-copy]").textContent!;
     expect(offer).toContain(format("handover.emergency.held_joined", { joined }));
     expect(offer).toContain(`${t("handover.emergency.latest_activity")} ${activity}`);

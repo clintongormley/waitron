@@ -411,7 +411,7 @@ describe("dashboard-sales-screen", () => {
     await page.getByRole("button", { name: /^Business days:/ }).click({ timeout: 1000 });
     await page.getByRole("menuitemradio", { name: "This business day" }).click();
     await expect.poll(() => vi.mocked(api.getDailyClose).mock.lastCall).toEqual(["2026-09-28"]);
-    expect(dateFilter(el).textContent).toContain("28 Sept 2026");
+    expect(dateFilter(el).textContent).toContain("28 Sep 2026");
   });
 
   it("keeps an operator's range if Overview answers after the operator changes it", async () => {
@@ -1111,7 +1111,7 @@ describe("dashboard-sales-screen accountant workbook", () => {
     await choose("This business day");
     await expect.poll(() => getSalesOverview.mock.calls.length).toBe(2);
     await expect
-      .element(page.getByRole("button", { name: "Business days: 1 Aug – 29 Aug" }))
+      .element(page.getByRole("button", { name: "Business days: 1 – 29 Aug 2026" }))
       .toBeVisible();
     button(el)!.click();
     printButton.click();
@@ -1123,7 +1123,7 @@ describe("dashboard-sales-screen accountant workbook", () => {
     answerOverview(overview("2026-09-28"));
     await expect.poll(() => vi.mocked(api.getDailyClose).mock.lastCall).toEqual(["2026-09-28"]);
     expect(getSalesOverview).toHaveBeenCalledTimes(2);
-    expect(dateRange.textContent).toContain("28 Sept 2026");
+    expect(dateRange.textContent).toContain("28 Sep 2026");
     expect(api.getCategorySales).toHaveBeenLastCalledWith(
       "2026-09-28",
       "2026-09-28",

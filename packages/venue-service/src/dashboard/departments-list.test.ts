@@ -364,7 +364,7 @@ describe("department list", () => {
       ["Town fair", "/opening-hours/view/special-day/special-day/sd2"],
     ]);
     expect(warning.textContent!.trim()).toBe(
-      "Good Friday and Town fair both fall on Sun, 26 Sept 2027. Town fair applies; change one to choose.",
+      "Good Friday and Town fair both fall on 26 Sep 2027. Town fair applies; change one to choose.",
     );
     expect(
       warning.compareDocumentPosition(table(el)) & Node.DOCUMENT_POSITION_FOLLOWING,
@@ -373,7 +373,7 @@ describe("department list", () => {
     setLocale("es");
     const es = await setup(clash);
     expect(find(es, '[data-test="date-shared"]')!.textContent!.trim()).toBe(
-      "Good Friday y Town fair caen el dom, 26 sept 2027. Se aplica Town fair; cambia uno para elegir.",
+      "Good Friday y Town fair caen el 26 sep 2027. Se aplica Town fair; cambia uno para elegir.",
     );
   });
 

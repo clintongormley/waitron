@@ -1,7 +1,7 @@
 import { LitElement, css, html, nothing, type PropertyValues } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import { QueryController, type DashboardRequest, type LiveData } from "@waitron/dashboard-kit";
-import { calendarDateFormatter, subscribeLocalDay } from "@waitron/shared";
+import { formatBusinessDate, subscribeLocalDay } from "@waitron/shared";
 import type {
   AttendanceExportOptions,
   AttendanceChange,
@@ -490,11 +490,7 @@ export class MyHoursPanel extends LitElement {
     const locale = currentLocale();
     const first = prompts[0];
     const automatic = prompts.length === 1 && first?.kind === "automatic-out" && first.businessDay;
-    const date = automatic
-      ? calendarDateFormatter(locale, { weekday: "short", day: "numeric" }).format(
-          new Date(automatic),
-        )
-      : "";
+    const date = automatic ? formatBusinessDate(automatic, locale) : "";
     return html`<wt-banner
       class="questions-strip"
       .actionLabel=${hoursText(locale, "attendance.questions")}

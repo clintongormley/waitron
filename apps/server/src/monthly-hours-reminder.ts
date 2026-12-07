@@ -1,5 +1,10 @@
 import { enqueueMail, readMail, readVenue, withTransaction, type Database } from "@waitron/db";
-import { businessDayAt, businessDayBoundaryAt } from "@waitron/shared";
+import {
+  businessDayAt,
+  businessDayBoundaryAt,
+  formatAbsoluteTime,
+  formatMonthInSentence,
+} from "@waitron/shared";
 import { countMonthlyHoursIssues } from "@waitron/workforce";
 import { MONTHLY_HOURS_EMAIL_WORDS } from "./i18n/monthly-hours-email.js";
 import type { MailKindOwner } from "./mail-sender.js";
@@ -97,16 +102,10 @@ export function monthlyHoursReminderMail(deps: {
     },
     async compose({ close, count, language, venue }, mail) {
       const locale = language === "en" ? "en-GB" : "es-ES";
-      const month = new Intl.DateTimeFormat(locale, {
-        month: "long",
-        year: "numeric",
-        timeZone: "UTC",
-      }).format(new Date(close.period.start));
-      const date = new Intl.DateTimeFormat(locale, {
-        dateStyle: "long",
-        timeStyle: "short",
+      const month = formatMonthInSentence(close.period.start.slice(0, 7), locale);
+      const date = formatAbsoluteTime(close.scheduledCloseAt, locale, {
         timeZone: close.clock.timeZone,
-      }).format(new Date(close.scheduledCloseAt));
+      });
       const words = MONTHLY_HOURS_EMAIL_WORDS[language];
       return {
         subject: words.subject(month),

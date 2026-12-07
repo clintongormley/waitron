@@ -218,8 +218,9 @@ it("writes a sale's and a refund's time of day on the 24-hour clock in English",
 });
 it.each([
   ["2026-10-15T20:58:00.000Z", "22:58"],
-  ["2026-10-13T20:58:00.000Z", "Tue"],
-  ["2026-10-09T20:58:00.000Z", "Fri"],
+  ["2026-10-14T20:58:00.000Z", "Yesterday"],
+  ["2026-10-13T20:58:00.000Z", "13 Oct"],
+  ["2026-10-09T20:58:00.000Z", "9 Oct"],
   ["2026-10-08T20:58:00.000Z", "8 Oct"],
 ])("a sale issued at %s shows %s as its time", async (issuedAt, time) => {
   vi.useFakeTimers({ toFake: ["Date"] });
@@ -486,9 +487,16 @@ it("custom dates mark each field and never query until a valid range is chosen",
     to: "2026-10-26",
     page: "0",
   });
-  expect(topBar(el).subtitle).toBe("Paid 25 Oct 2026 – 26 Oct 2026");
+  expect(topBar(el).subtitle).toBe("Paid 25\u00a0– 26\u00a0Oct\u00a02026");
   await dateFilter(el).updateComplete;
-  expect(words(daysMenu(el).querySelector('[slot="trigger"]'))).toBe("25 Oct – 26 Oct");
+  expect(words(daysMenu(el).querySelector('[slot="trigger"]'))).toBe("25 – 26 Oct 2026");
+
+  setLocale("es");
+  el.requestUpdate();
+  await el.updateComplete;
+  expect(topBar(el).subtitle).toBe("Pagadas 25–26\u00a0oct\u00a02026");
+  await dateFilter(el).updateComplete;
+  expect(words(daysMenu(el).querySelector('[slot="trigger"]'))).toBe("25–26 oct 2026");
 });
 it("an error keeps the search and Days chip and Retry reads the same days again", async () => {
   let calls = 0;

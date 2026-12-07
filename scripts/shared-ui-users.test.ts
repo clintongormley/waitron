@@ -9,9 +9,6 @@ const UI_CORE = "packages/ui-core";
 const HELPERS = {
   cancelPasskeyAuthentication: "passkey-sign-in",
   DocumentPrinterForm: "document-printer-form",
-  formatMonthInSentence: "period-title",
-  formatMonthTitle: "period-title",
-  formatWeekTitle: "period-title",
   Gestures: "gestures",
   guidePageHref: "guide-page-href",
   HorizontalSwipe: "gestures",

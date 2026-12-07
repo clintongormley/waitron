@@ -1,3 +1,4 @@
+import { formatAbsoluteTime } from "@waitron/shared";
 import { cloudEmailLocale, cloudNoticeLabel } from "./cloud-email.js";
 import type { MailKindOwner } from "./mail-sender.js";
 import { persons, readVenue } from "@waitron/db";
@@ -47,11 +48,7 @@ export function roleMembershipMail(deps: {
       const timeZone = await deps.readTimeZone();
       const copy = ROLE_MEMBERSHIP_EMAIL_WORDS[words.locale === "es-ES" ? "es" : "en"];
       const role = words.builtInKey === null ? words.roleName! : copy.roles[words.builtInKey];
-      const when = new Intl.DateTimeFormat(words.locale, {
-        dateStyle: "medium",
-        timeStyle: "short",
-        timeZone,
-      }).format(new Date(words.at));
+      const when = formatAbsoluteTime(words.at, words.locale, { timeZone });
       return {
         subject: copy[words.change].subject(role),
         text: copy[words.change].text(words.editorName, role, when),

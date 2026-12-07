@@ -1,6 +1,6 @@
 import { LitElement, css, html, nothing, type PropertyValues } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
-import { cutoverForBusinessDay } from "@waitron/shared";
+import { cutoverForBusinessDay, formatAbsoluteDate } from "@waitron/shared";
 import { codeOf, currentLocale } from "@waitron/dashboard-kit";
 import {
   baseStyles,
@@ -56,7 +56,6 @@ import {
 import {
   browserToday,
   format,
-  formatDate,
   formatLongDate,
   formatMonthDay,
   formatWeekday,
@@ -985,7 +984,7 @@ export class SpecialDayPainter extends LitElement {
       this.refused = {
         message: format("special.date_taken", {
           name: String(params.name ?? ""),
-          date: formatDate(params.date),
+          date: formatAbsoluteDate(params.date, currentLocale()),
         }),
         field: "dates",
         column: column(params.date),
@@ -1009,7 +1008,9 @@ export class SpecialDayPainter extends LitElement {
       this.refused =
         date !== undefined && params.reason === "overlap"
           ? {
-              message: format("special.date_meets", { date: formatDate(date) }),
+              message: format("special.date_meets", {
+                date: formatAbsoluteDate(date, currentLocale()),
+              }),
               field: "dates",
               column: marked,
             }
@@ -1067,7 +1068,11 @@ export class SpecialDayPainter extends LitElement {
       message:
         date === undefined
           ? format("painter.refused_in", { name, message: reason })
-          : format("painter.refused_on", { name, day: formatDate(date), message: reason }),
+          : format("painter.refused_on", {
+              name,
+              day: formatAbsoluteDate(date, currentLocale()),
+              message: reason,
+            }),
       owner,
       column: column ? date : undefined,
       mark: reason,

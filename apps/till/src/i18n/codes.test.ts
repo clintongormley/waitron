@@ -1050,10 +1050,10 @@ it.each([
 it("names the invoice the old main box issued, and its day, in the till's English and Spanish", () => {
   const params = { reason: "sold_by_old_box", invoiceNumber: "OLD/7", issuedOn: "2026-10-15" };
   expect(codeMessage("deferred_close.ineligible", "en-GB", params)).toBe(
-    "The old main box already invoiced a card payment for this bill (OLD/7, 15/10/2026) before it returned its records here.",
+    "The old main box already invoiced a card payment for this bill (OLD/7, 15 Oct 2026) before it returned its records here.",
   );
   expect(codeMessage("deferred_close.ineligible", "es-ES", params)).toBe(
-    "El servidor principal anterior ya facturó un pago con tarjeta de esta cuenta (OLD/7, 15/10/2026) antes de devolver aquí sus registros.",
+    "El servidor principal anterior ya facturó un pago con tarjeta de esta cuenta (OLD/7, 15 oct 2026) antes de devolver aquí sus registros.",
   );
 });
 

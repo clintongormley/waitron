@@ -1,11 +1,12 @@
+import { formatMonthTitle, formatDateRange } from "@waitron/shared";
 import { currentLocale } from "@waitron/dashboard-kit";
-import { formatMonthTitle, formatWeekTitle } from "@waitron/ui";
+
 import { DAY_MS, utc } from "./format.js";
 import { STAFFING_STRINGS } from "./strings.js";
 
 export function rotaWeekTitle(monday: string, language = currentLocale()): string {
   const sunday = new Date(utc(monday).getTime() + 6 * DAY_MS).toISOString().slice(0, 10);
-  return formatWeekTitle(monday, sunday, language);
+  return formatDateRange(monday, sunday, language);
 }
 
 let titles: string[] | undefined;

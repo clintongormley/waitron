@@ -13,8 +13,9 @@ import {
   type TableFilterTag,
 } from "@waitron/ui";
 import {
+  formatAbsoluteDate,
   formatBytes,
-  formatCalendarDay,
+  formatDateRange,
   formatMoney,
   formatPercent,
   formatRecentDate,
@@ -582,7 +583,7 @@ export class TaxOfficeScreen extends LitElement {
             invoice.operationDate === null
               ? nothing
               : html`<span part="mark"
-                  >${fill("tax_office.operation_on", { date: formatCalendarDay(invoice.operationDate, locale) })}</span
+                  >${fill("tax_office.operation_on", { date: formatAbsoluteDate(invoice.operationDate, locale) })}</span
                 >`
           }`,
       },
@@ -793,10 +794,12 @@ export class TaxOfficeScreen extends LitElement {
     if (kind) add("kind", "tax_office.kind", `${kind} ${t(`tax_office.kind.${kind}`)}`, "kind");
     if (operationFrom || operationTo) {
       const format = (date: string) =>
-        isCalendarDate(date) ? formatCalendarDay(date, locale) : date;
+        isCalendarDate(date) ? formatAbsoluteDate(date, locale) : date;
       const choice =
         operationFrom && operationTo
-          ? `${format(operationFrom)} – ${format(operationTo)}`
+          ? isCalendarDate(operationFrom) && isCalendarDate(operationTo)
+            ? formatDateRange(operationFrom, operationTo, locale)
+            : `${format(operationFrom)} – ${format(operationTo)}`
           : operationFrom
             ? `${t("tax_office.date_from")} ${format(operationFrom)}`
             : `${t("tax_office.date_until")} ${format(operationTo!)}`;

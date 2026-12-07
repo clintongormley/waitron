@@ -471,7 +471,7 @@ it("reads the filters from the address", async () => {
     "/invoices/from/2026-10-01/to/2026-10-31/q/Ruiz/rate/21/amount/34.10/operation-from/2026-09-01/operation-to/2026-09-30/kind/F1",
   );
   const listTaxOfficeInvoices = vi.fn().mockResolvedValue(page([]));
-  await mount({ listTaxOfficeInvoices });
+  const el = await mount({ listTaxOfficeInvoices });
   await vi.waitFor(() => expect(listTaxOfficeInvoices).toHaveBeenCalled());
 
   expect(listTaxOfficeInvoices.mock.calls[0]![0]).toEqual({
@@ -484,6 +484,9 @@ it("reads the filters from the address", async () => {
     operationTo: "2026-09-30",
     kind: "F1",
   });
+  expect(table(el).shadowRoot!.querySelector(".filter-tags")?.textContent).toContain(
+    "Operation: 1\u00a0– 30\u00a0Sep\u00a02026",
+  );
 });
 
 it("clears the panel filters in one read and restores them on Back with the panel open", async () => {
@@ -520,6 +523,7 @@ it("clears the panel filters in one read and restores them on Back with the pane
   expect(field(el, "amount").value).toBe("34.10");
   expect(field(el, "kind").value).toBe("F1");
   expect(dateFilter(el, "operation").to?.value).toBe("2026-11-05");
+  expect(root.querySelector(".filter-tags")?.textContent).toContain("Operation: Until 5 Nov 2026");
 });
 
 it("offers R1 in the kind filter and reads it from the address", async () => {

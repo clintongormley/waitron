@@ -1,5 +1,5 @@
 import { currentLocale } from "@waitron/dashboard-kit";
-import { calendarDateFormatter } from "@waitron/shared";
+import { calendarDateFormatter, formatAbsoluteDate, formatDayAndMonth } from "@waitron/shared";
 import type { LocalDate } from "../hours-types.js";
 import type { ClosedRange } from "../service-day.js";
 import type { Placed } from "../zone-own-hours.js";
@@ -56,16 +56,15 @@ export function formatWeekday(date: LocalDate | Date, style: "narrow" | "short" 
 /** A day of the year from its MM-DD, "1 Dec", in the dashboard's language. */
 export function formatMonthDay(monthDay: string): string {
   // A leap year, so a leap year's last day of February, 02-29, reads as itself.
-  return shortDate(`2000-${monthDay}`, { day: "numeric", month: "short" });
+  return formatDayAndMonth(`2000-${monthDay}`, currentLocale());
 }
 
 /** A date's day and short month, "14 Dec", or with its year, "14 Dec 2026", in the dashboard's
  *  language. */
 export function formatShortDate(date: LocalDate, year: boolean): string {
-  return shortDate(
-    date,
-    year ? { day: "numeric", month: "short", year: "numeric" } : { day: "numeric", month: "short" },
-  );
+  return year
+    ? formatAbsoluteDate(date, currentLocale())
+    : formatDayAndMonth(date, currentLocale());
 }
 
 /** A month's name from its number, 1 to 12, "December", in `language`, else the dashboard's. */
@@ -78,11 +77,6 @@ export function formatMonthName(
     asUtc(`2001-${String(month).padStart(2, "0")}-01`),
   );
   return style === "short" ? value.slice(0, 3) : value;
-}
-
-/** A date's day, month and year, "12 October 2026", in the dashboard's language. */
-export function formatDayMonthYear(date: LocalDate): string {
-  return dateFormat({ day: "numeric", month: "long", year: "numeric" }).format(asUtc(date));
 }
 
 /** A date written out in full, "Monday, 12 October 2026", for a name read aloud. */

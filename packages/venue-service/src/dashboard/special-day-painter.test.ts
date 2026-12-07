@@ -1127,7 +1127,7 @@ describe("Save", () => {
     });
     await typeName(painter, "Renamed");
     await save(painter, writes);
-    expect(frame(painter).refusal).toBe("Staff party already holds Tue, 15 Dec 2026.");
+    expect(frame(painter).refusal).toBe("Staff party already holds 15 Dec 2026.");
     expect(grid(painter).columnErrors.get("2026-12-15")).toBe(frame(painter).refusal);
     expect(frame(painter).heading).toBe("Renamed: special day, 14–⁠15 Dec, 25 Dec");
     expect(saveButton(painter).disabled).toBe(false);
@@ -1169,7 +1169,7 @@ describe("Save", () => {
       [{ code: "hours.clock_changed" }, "The business-day start changed. Reload hours."],
       [
         { code: "special_day.invalid", params: { field: "dates.1.date", reason: "overlap" } },
-        "Tue, 15 Dec 2026 meets another of these dates.",
+        "15 Dec 2026 meets another of these dates.",
       ],
       [{ code: "special_day.invalid", params: { field: "name" } }, ""],
       [{ code: "server.internal" }, "Request unsuccessful, please try again."],
@@ -1450,7 +1450,7 @@ describe("edges", () => {
           code: "special_day.date_taken",
           params: { date: "2027-12-15", name: "Staff party", specialDayId: "sd7" },
         },
-        "Staff party already holds Wed, 15 Dec 2027.",
+        "Staff party already holds 15 Dec 2027.",
         [],
       ],
       [

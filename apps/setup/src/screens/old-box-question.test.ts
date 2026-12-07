@@ -66,7 +66,7 @@ it("writes the time the old server wrote in the wizard's language", () => {
   vi.setSystemTime(new Date(iso));
   setLocale("es-ES");
   const host = mount({ liveSince: iso, liveUnknown: false });
-  expect(text(host.querySelector("time")!)).toBe("29 sept 2026 10:15");
+  expect(text(host.querySelector("time")!)).toBe("29 sep 2026 10:15");
 });
 
 it.each([

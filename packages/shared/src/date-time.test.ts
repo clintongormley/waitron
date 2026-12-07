@@ -7,11 +7,13 @@ import {
   formatAbsoluteTime,
   formatBusinessDate,
   formatChangeoverMoment,
-  formatCalendarDay,
   formatClockTime,
   formatDayAndMonth,
   formatLogTimestamp,
   formatNumericMinute,
+  formatDateRange,
+  formatMonthInSentence,
+  formatMonthTitle,
   formatRecentDate,
   formatRecentMinute,
   formatZoneName,
@@ -29,8 +31,8 @@ it.each([
   ["es-ES", "2025-11-03T12:09:00Z", "3 nov 2025 13:09"],
   ["ca-ES", "2026-11-06T12:09:00Z", "Avui 13:09"],
   ["ca-ES-valencia", "2026-11-05T22:59:00Z", "Ahir 23:59"],
-  ["ca-ES", "2026-11-03T12:09:00Z", "3 de nov., 13:09"],
-  ["ca-ES-valencia", "2025-11-03T12:09:00Z", "3 de nov. del 2025, 13:09"],
+  ["ca-ES", "2026-11-03T12:09:00Z", "3 de nov. 13:09"],
+  ["ca-ES-valencia", "2025-11-03T12:09:00Z", "3 de nov. 2025 13:09"],
 ])("formats %s at %s as %s", (locale, at, expected) => {
   expect(
     formatRecentMinute(at, locale, {
@@ -73,13 +75,13 @@ it("keeps weekday, date and date-with-year wording in English and Spanish", () =
   expect(formatDayAndMonth("2026-10-20", "es-ES")).toBe("20 oct");
   expect(formatDayAndMonth("2026-12-31", "en-GB")).toBe("31 Dec");
   expect(formatDayAndMonth("2027-01-01", "en-GB")).toBe("1 Jan");
-  expect(formatCalendarDay("2027-01-01", "en-GB")).toBe("1 Jan 2027");
-  expect(formatCalendarDay("2027-01-01", "es-ES")).toBe("1 ene 2027");
-  expect(formatCalendarDay("2026-12-31", "en-GB")).toBe("31 Dec 2026");
+  expect(formatAbsoluteDate("2027-01-01", "en-GB")).toBe("1 Jan 2027");
+  expect(formatAbsoluteDate("2027-01-01", "es-ES")).toBe("1 ene 2027");
+  expect(formatAbsoluteDate("2026-12-31", "en-GB")).toBe("31 Dec 2026");
 });
 
 it("refuses a timestamp passed to a date-only display", () => {
-  expect(() => formatCalendarDay("2026-10-20T10:00", "en-GB")).toThrow(RangeError);
+  expect(() => formatDayAndMonth("2026-10-20T10:00", "en-GB")).toThrow(RangeError);
 });
 
 it("keeps seconds in the log and shows a day only across the display zone's midnight", () => {
@@ -116,7 +118,12 @@ it("keeps locale punctuation in standalone clocks and names a chosen zone", () =
   expect(formatClockTime(at, "Atlantic/Canary", "fi-FI")).toBe("22.05");
   expect(formatClockTime(new Date(2026, 9, 18, 22, 5), undefined, "fi-FI")).toBe("22.05");
   expect(formatZoneName(at, "en-GB", "UTC")).toBe("UTC");
+  expect(formatZoneName(at, "en", "America/New_York")).toBe("EDT");
   expect(formatZoneName(at, "en-GB", "Asia/Tokyo", "longGeneric")).toBe("Japan Standard Time");
+});
+
+it("keeps the locale's own day punctuation for German civil dates", () => {
+  expect(formatAbsoluteDate("2026-12-07", "de-DE")).toBe("7. Dez. 2026");
 });
 
 it("keeps a calendar format in UTC even with a viewer zone in the options", () => {
@@ -164,4 +171,67 @@ it("updates displayed dates at midnight and on return to a tab, and stops after 
     vi.unstubAllGlobals();
     vi.useRealTimers();
   }
+});
+
+/** "_" marks a no-break space: a week title may break only after its dash. */
+const kept = (title: string) => title.replaceAll("_", "\u00a0");
+
+it("names a week inside one month by its days, short month and year", () => {
+  expect(formatDateRange("2026-12-07", "2026-12-13", "en")).toBe(kept("7_– 13_Dec_2026"));
+  expect(formatDateRange("2026-12-07", "2026-12-13", "es")).toBe(kept("7–13_dic_2026"));
+});
+
+it("names a one-day range as one date", () => {
+  expect(formatDateRange("2026-10-25", "2026-10-25", "en")).toBe(kept("25_Oct_2026"));
+});
+
+it("names a week across two months with both months", () => {
+  expect(formatDateRange("2026-11-30", "2026-12-06", "en")).toBe(kept("30_Nov_– 6_Dec_2026"));
+  expect(formatDateRange("2026-11-30", "2026-12-06", "es")).toBe(kept("30_nov_– 6_dic_2026"));
+});
+
+it("names a week across two years with both years", () => {
+  expect(formatDateRange("2026-12-28", "2027-01-03", "en")).toBe(kept("28_Dec_2026_– 3_Jan_2027"));
+  expect(formatDateRange("2026-12-28", "2027-01-03", "es")).toBe(kept("28_dic_2026_– 3_ene_2027"));
+});
+
+it("cuts a month to its first three letters", () => {
+  expect(formatDateRange("2026-09-07", "2026-09-13", "es")).toBe(kept("7–13_sep_2026"));
+});
+
+it("names a month in full with its year, its first letter a capital and 'de' in Spanish", () => {
+  expect(formatMonthTitle("2026-12", "en")).toBe("December 2026");
+  expect(formatMonthTitle("2026-12", "es")).toBe("Diciembre de 2026");
+});
+
+it("keeps a Spanish month lowercase inside a sentence", () => {
+  expect(formatMonthInSentence("2026-12", "en")).toBe("December 2026");
+  expect(formatMonthInSentence("2026-12", "es")).toBe("diciembre de 2026");
+  expect(formatMonthInSentence("2026-01", "es-ES")).toBe("enero de 2026");
+});
+
+it("reads a full locale tag by its language", () => {
+  expect(formatMonthTitle("2026-01", "es-ES")).toBe("Enero de 2026");
+  expect(formatDateRange("2026-12-07", "2026-12-13", "en-US")).toBe(kept("7_– 13_Dec_2026"));
+});
+
+it.each([
+  ["en-US", "7 Sep 2026", "7 Sep", "Mon 7 Sep"],
+  ["es", "7 sep 2026", "7 sep", "lun 7 sep"],
+])("uses the approved September abbreviation for %s", (locale, full, dayMonth, tradingDay) => {
+  const day = "2026-09-07";
+  const now = new Date("2026-09-12T08:00:00Z");
+  expect(formatAbsoluteDate(day, locale)).toBe(full);
+  expect(formatDayAndMonth(day, locale)).toBe(dayMonth);
+  expect(formatBusinessDate(day, locale)).toBe(tradingDay);
+  expect(formatRecentDate(day, locale, { now, timeZone: "UTC" })).toBe(dayMonth);
+  expect(formatRecentMinute(`${day}T08:04:00Z`, locale, { now, timeZone: "UTC" })).toBe(
+    `${dayMonth} 08:04`,
+  );
+});
+
+it.each(["ca-ES", "ca-ES-valencia"])("keeps Catalan month wording for %s", (locale) => {
+  expect(formatMonthTitle("2026-12", locale)).toBe("Desembre del 2026");
+  expect(formatAbsoluteDate("2026-12-07", locale)).toBe("7 de des. 2026");
+  expect(formatDateRange("2026-12-07", "2026-12-13", locale)).toBe(kept("7–13_de_des._2026"));
 });

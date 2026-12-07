@@ -463,6 +463,28 @@ callback; the notice sits above any rows you supply or takes the place of the em
 `errorMessage` for a plain error that takes priority over `readError`. Use `emptyReadMessage` for
 the empty list sentence.
 
+### Date and time formatting
+
+Use the named functions in `@waitron/shared` with the screen’s locale. Pass the venue’s time zone
+when the screen uses venue time. A calendar date like `2026-12-07` keeps its day in every zone.
+The [Formats rules](../../DESIGN.md#formats) show the approved wording.
+
+| If you show | Call | English / Spanish |
+| --- | --- | --- |
+| A month heading | `formatMonthTitle` | December 2026 / Diciembre de 2026 |
+| A month in a sentence | `formatMonthInSentence` | December 2026 / diciembre de 2026 |
+| A week or closed date range | `formatDateRange` with both days included | 7 – 13 Dec 2026 / 7–13 dic 2026 |
+| A date | `formatAbsoluteDate` | 7 Dec 2026 / 7 dic 2026 |
+| A date with its year already on screen | `formatDayAndMonth` | 7 Dec / 7 dic |
+| A day with its time | `formatRecentMinute` | Today 14:05 / Hoy 14:05 |
+| A day alone, relative to today | `formatRecentDate` | Yesterday / Ayer |
+| The time of day | `formatClockTime` | 08:04 / 08:04 |
+| A trading day | `formatBusinessDate` | Mon 7 Dec / lun 7 dic |
+| The date and time of an event or deadline in email | `formatAbsoluteTime` | 7 Dec 2026 08:04 / 7 dic 2026 08:04 |
+
+Use `formatZoneName` where an email names the zone. Email dates keep the year so they still make
+sense when read later.
+
 ### Date range filters
 
 Use `wt-date-range-filter` for preset date ranges. Give each filter a heading that names

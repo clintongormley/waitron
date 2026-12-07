@@ -274,8 +274,7 @@ describe.each([
     await expect
       .poll(() => el.shadowRoot!.querySelector("[data-test=count]")?.textContent?.trim())
       .toBe(words["invoice_customer.count"].replace("{count}", "3"));
-    const days =
-      locale === "en-GB" ? ["30 Sept", "2 Mar", "19 May"] : ["30 sept", "2 mar", "19 may"];
+    const days = locale === "en-GB" ? ["30 Sep", "2 Mar", "19 May"] : ["30 sep", "2 mar", "19 may"];
     expect(await rows(el)).toEqual(
       THREE.invoices.map((row, index) => [
         row.invoice,

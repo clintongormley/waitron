@@ -3,7 +3,7 @@ import { customElement, property, query } from "lit/decorators.js";
 import { baseStyles, type WtModal } from "@waitron/ui";
 import "@waitron/ui/src/components/wt-button.js";
 import "@waitron/ui/src/components/wt-modal.js";
-import type { LegalAbout } from "@waitron/shared";
+import { formatAbsoluteDate, type LegalAbout } from "@waitron/shared";
 import { currentLocale, fill, t } from "../i18n/t.js";
 import { LocaleChangeController } from "../state/locale-controller.js";
 
@@ -84,11 +84,7 @@ export class AboutDialog extends LitElement {
     if (this.about === null) return nothing;
     const { release, build } = this.about;
     if (release === null) return html`<p>${fill("about.build", { build })}</p>`;
-    // A bare YYYY-MM-DD parses as UTC midnight, so the day is formatted in UTC too.
-    const date = new Intl.DateTimeFormat(currentLocale(), {
-      dateStyle: "long",
-      timeZone: "UTC",
-    }).format(new Date(release.releasedOn));
+    const date = formatAbsoluteDate(release.releasedOn, currentLocale(), "UTC");
     return html`<p>${fill("about.version", { version: release.version, date })}</p>`;
   }
 

@@ -1,6 +1,6 @@
 import { formatBusinessDate } from "@waitron/dashboard-kit";
-import { calendarDateFormatter } from "@waitron/shared";
-import { formatMonthTitle, formatWeekTitle } from "@waitron/ui";
+import { formatAbsoluteDate, formatMonthTitle, formatDateRange } from "@waitron/shared";
+
 import type { ManagerHours, PersonHours } from "@waitron/dashboard-modules";
 import { localTimeOccurrences } from "@waitron/venue-service/hours-occurrences";
 import { MS_PER_DAY, wallClock } from "./date-utils.js";
@@ -22,7 +22,7 @@ export function wholeMonth(period: Period): boolean {
 export function periodLabel(period: Period): string {
   return wholeMonth(period)
     ? formatMonthTitle(period.start.slice(0, 7), currentLocale())
-    : formatWeekTitle(period.start, dateOf(previousDay(period.end)), currentLocale());
+    : formatDateRange(period.start, dateOf(previousDay(period.end)), currentLocale());
 }
 
 export function periodStep(period: Period, direction: -1 | 1): string {
@@ -31,9 +31,8 @@ export function periodStep(period: Period, direction: -1 | 1): string {
 
 export function requestedPeriodLabel(from: Period, date: string): string {
   if (date === from.start) return periodLabel(from);
+  if (!wholeMonth(from)) return formatAbsoluteDate(date, currentLocale());
   const at = utc(date);
-  if (!wholeMonth(from))
-    return calendarDateFormatter(currentLocale(), { dateStyle: "medium" }).format(at);
   at.setUTCDate(1);
   const start = dateOf(at);
   at.setUTCMonth(at.getUTCMonth() + 1);

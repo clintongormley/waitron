@@ -1,5 +1,6 @@
 import { persons, readVenue } from "@waitron/db";
 import { eq } from "drizzle-orm";
+import { formatAbsoluteTime } from "@waitron/shared";
 import { cloudEmailLocale, cloudNoticeLabel } from "./cloud-email.js";
 import type { MailKindOwner } from "./mail-sender.js";
 import { EMAIL_CHANGED_WORDS } from "./i18n/email-changed-email.js";
@@ -37,11 +38,7 @@ export function emailChangedMail(deps: {
     async compose(words, mail) {
       const timeZone = await deps.readTimeZone();
       const copy = EMAIL_CHANGED_WORDS[words.locale === "es-ES" ? "es" : "en"];
-      const when = new Intl.DateTimeFormat(words.locale, {
-        dateStyle: "medium",
-        timeStyle: "short",
-        timeZone,
-      }).format(new Date(words.at));
+      const when = formatAbsoluteTime(words.at, words.locale, { timeZone });
       return {
         subject: copy.subject,
         text: copy.text(words.editorName, words.venue, when),
