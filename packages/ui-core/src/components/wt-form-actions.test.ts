@@ -1,9 +1,9 @@
 import { afterEach, expect, onTestFinished, test, vi } from "vitest";
 import { userEvent } from "vitest/browser";
+import { html, render } from "lit";
 import { cleanup, host, mount, nextFrame } from "../test-helpers.js";
 import "./wt-button.js";
-import type { WtFormActions } from "./wt-form-actions.js";
-import "./wt-form-actions.js";
+import { joinMessages, type WtFormActions } from "./wt-form-actions.js";
 
 afterEach(cleanup);
 
@@ -99,6 +99,28 @@ test("shows no message until the form gives one", async () => {
   );
   expect(el.shadowRoot!.querySelector("[data-error]")).toBeNull();
   expect(el.shadowRoot!.querySelector("[role=alert]")).toBeNull();
+});
+
+test("joins the non-empty messages a space apart, keeping a template's link", () => {
+  expect(joinMessages("One.", "", null, undefined, "Two.")).toBe("One. Two.");
+  const drawn = document.createElement("div");
+  render(joinMessages("One.", html`<a href="https://box.example">Two</a>.`), drawn);
+  expect(drawn.textContent).toBe("One. Two.");
+  expect(drawn.querySelector("a")?.getAttribute("href")).toBe("https://box.example");
+});
+
+test("shows a message given as a template with its link, and sends it with wt-form-error", async () => {
+  const el = (await mount("<wt-form-actions></wt-form-actions>")) as WtFormActions;
+  const sent: unknown[] = [];
+  el.addEventListener("wt-form-error", (event) => sent.push(event.detail.message));
+  const error = html`Open <a href="https://box.example">https://box.example</a> now.`;
+  el.error = error;
+  await el.updateComplete;
+
+  const message = el.shadowRoot!.querySelector<HTMLElement>("[data-error]")!;
+  expect(message.textContent).toBe("Open https://box.example now.");
+  expect(message.querySelector("a")?.getAttribute("href")).toBe("https://box.example");
+  expect(sent).toEqual([error]);
 });
 
 test("announces the form's message on its own line above the actions, from the left edge", async () => {
@@ -237,7 +259,7 @@ test("reports nothing when only whether it shows its message changes", async () 
     '<wt-form-actions error="Check the name."><wt-button variant="primary">Save</wt-button></wt-form-actions>',
   )) as WtFormActions;
   await el.updateComplete;
-  const seen: string[] = [];
+  const seen: unknown[] = [];
   host.addEventListener("wt-form-error", (event) => seen.push(event.detail.message));
   el.showError = false;
   await el.updateComplete;
@@ -882,7 +904,7 @@ test("on a browser without custom states, still takes no room when empty, shows 
   // Named for this row, so a screen's own [data-empty] search does not find an empty Save row.
   expect(row.hasAttribute("data-actions-empty")).toBe(true);
   expect(row.hasAttribute("data-empty")).toBe(false);
-  const seen: string[] = [];
+  const seen: unknown[] = [];
   host.addEventListener("wt-form-error", (event) => seen.push(event.detail.message));
 
   row.error = "The routing could not be saved.";

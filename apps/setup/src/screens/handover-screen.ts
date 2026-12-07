@@ -28,6 +28,7 @@ import {
   pageTitleStyles,
   focusFirstInvalid,
   formMessage,
+  joinMessages,
   submitOnEnter,
   formMessageStyles,
   TickingClock,
@@ -100,12 +101,6 @@ const SIGN_IN_REFUSAL_KEYS = new Set<StringKey>([
   "handover.emergency.throttled",
   "handover.emergency.permission",
 ]);
-/** The non-empty messages, space-separated; a linked one keeps its link. */
-function joinedMessage(...parts: (string | TemplateResult | null)[]): string | TemplateResult {
-  const kept = parts.filter((part) => part !== null && part !== "");
-  if (kept.every((part) => typeof part === "string")) return kept.join(" ");
-  return html`${kept.map((part, i) => (i === 0 ? part : html` ${part}`))}`;
-}
 /** Focus is on nothing, or on the page itself, as when the focused control was removed. */
 function focusFallen(): boolean {
   let active = document.activeElement;
@@ -1253,7 +1248,7 @@ export class SetupHandoverScreen extends LitElement {
       // A refusal of the passkey path's sign-in leaves the take's explanation in place.
       if (this.usePasskey && PROOF_REFUSALS.has(String((cause as { code: unknown }).code))) {
         if (this.heldCopy === undefined) {
-          this.actionError = joinedMessage(
+          this.actionError = joinMessages(
             this.actionError,
             t("handover.emergency.held_passkey_refused"),
           );
@@ -1747,7 +1742,7 @@ export class SetupHandoverScreen extends LitElement {
       ${this.#controlledLink()} ${preview && this.signInOpen ? this.#signInFields(true) : nothing}
       ${this.backupOpen ? this.#backupFields() : nothing}
       ${formMessage(
-        joinedMessage(
+        joinMessages(
           this.actionError,
           this.backupOpen
             ? invalidFieldsMessage(
@@ -1950,7 +1945,7 @@ export class SetupHandoverScreen extends LitElement {
           }}
         ></wt-textarea>
       </section>
-      ${formMessage(joinedMessage(this.actionError, invalidFieldsMessage(Number(this.reason.length > 500))))}
+      ${formMessage(joinMessages(this.actionError, invalidFieldsMessage(Number(this.reason.length > 500))))}
       <div class="choices">
         <wt-button
           data-test="emergency-declare"

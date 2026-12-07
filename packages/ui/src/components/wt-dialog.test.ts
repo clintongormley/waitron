@@ -817,6 +817,25 @@ test("shows its footer actions' message in the footer, on its own line above the
   expect(actions.shadowRoot!.querySelector("[data-error]")).toBeNull();
 });
 
+test("keeps a link its footer actions' message carries, beside another row's words", async () => {
+  const el = (await mount(`<wt-dialog heading="Add passkey">
+    <wt-form-actions slot="footer"><button>Save</button></wt-form-actions>
+    <wt-form-actions slot="footer"><button>Close</button></wt-form-actions>
+  </wt-dialog>`)) as Openable;
+  el.open = true;
+  await el.updateComplete;
+  const [first, second] = el.querySelectorAll("wt-form-actions");
+  first!.error = html`Open <a href="https://box.example">https://box.example</a>.`;
+  second!.error = "Then save.";
+  await first!.updateComplete;
+  await second!.updateComplete;
+  await el.updateComplete;
+
+  const message = el.shadowRoot!.querySelector(".footer [data-error]")!;
+  expect(message.textContent!.replace(/\s+/g, " ")).toBe("Open https://box.example. Then save.");
+  expect(message.querySelector("a")?.getAttribute("href")).toBe("https://box.example");
+});
+
 test("wraps a long footer message within the width its body sets, never widening the window", async () => {
   const el = (await mount(`<wt-dialog heading="Pay">
     <div style="width: 300px">Choose how this is paid</div>
