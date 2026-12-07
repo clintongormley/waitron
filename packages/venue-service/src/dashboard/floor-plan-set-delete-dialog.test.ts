@@ -62,6 +62,9 @@ it("asks to delete the set, lists its periods, says the tables stay and offers t
   expect(shared).not.toBeNull();
   expect(shared!.copy?.heading).toBe("Delete Dinner?");
   expect(shared!.impact?.target).toEqual({ id: "dinner", name: "Dinner" });
+  expect(shared!.shadowRoot!.querySelector("[data-irreversible] strong")?.textContent).toBe(
+    "This can't be undone.",
+  );
   expect(heading(el)).toBe("Delete Dinner?");
   expect(lines(el)).toEqual([
     "Periods that use it: Dinner.",

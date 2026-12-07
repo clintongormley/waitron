@@ -879,7 +879,7 @@ test.each([false, true])(
   },
 );
 
-test("a named delete question draws the warning bold and omits the separate name", async () => {
+test("a named delete question renders warning markup and omits the separate name", async () => {
   const el = await openDialog();
   el.copy = {
     ...copy,

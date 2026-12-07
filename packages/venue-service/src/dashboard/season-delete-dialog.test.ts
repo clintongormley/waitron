@@ -47,6 +47,9 @@ it("keeps Delete available after a failed impact read and shows any write refusa
   expect(shared).not.toBeNull();
   expect(shared!.copy?.heading).toBe("Delete Spring?");
   expect(shared!.impact?.target).toEqual({ id: "spring", name: "Spring" });
+  expect(shared!.shadowRoot!.querySelector("[data-irreversible] strong")?.textContent).toBe(
+    "This can't be undone.",
+  );
   expect(confirm().disabled).toBe(false);
   const sharedEvent = vi.fn();
   el.addEventListener("wt-delete-confirm", sharedEvent);
