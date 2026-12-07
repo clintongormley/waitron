@@ -1151,3 +1151,66 @@ describe("what Print requires", () => {
     expect(model.intent!.language).toBe("es");
   });
 });
+
+describe("what a new load or a changed sale context resets", () => {
+  it("a new load clears the last sale's choice and notices and ignores the old read", async () => {
+    const { model } = await form();
+    model.open(offers(), null);
+    model.applyOffers(offers());
+    expect(model.selectionWithdrawn).toBe(false);
+    const old = model.open(offers({ printers: [offers().printers[0]!] }), b);
+    model.applyOffers(offers({ printers: [offers().printers[1]!] }));
+    expect(model.unavailablePreference).toBe(true);
+    expect(model.selectionWithdrawn).toBe(true);
+    const loading = model.beginLoad();
+    expect(model.state).toBe("loading");
+    expect(model.saleId).toBeNull();
+    expect(model.unavailablePreference).toBe(false);
+    expect(model.selectionWithdrawn).toBe(false);
+    model.readFailed(old);
+    expect(model.state).toBe("loading");
+    model.readFailed(loading);
+    expect(model.state).toBe("read-failed");
+  });
+  it("a device Receipt whose chosen printer is switched off does not fall back to the profile default", async () => {
+    const { model } = await form();
+    model.open(
+      offers({
+        context: { surface: "till", deviceId, profileId },
+        chosenPrinterId: crypto.randomUUID(),
+        defaultPrinterId: b,
+      }),
+      null,
+    );
+    expect(model.printerId).toBeNull();
+  });
+  it("after the context changes, Print waits for a fresh recovery even for the same sale", async () => {
+    const { model } = await form();
+    model.beginLoad();
+    model.open(offers(), a);
+    await model.recover(seat());
+    expect(model.canPrint).toBe(true);
+    model.applyOffers(offers({ context: { surface: "dashboard", deviceId: null, profileId: b } }));
+    model.selectPrinter(a);
+    expect(model.canPrint).toBe(false);
+    await model.recover(seat());
+    expect(model.canPrint).toBe(true);
+  });
+  it("after the sale changes, a dashboard Invoice or a device Receipt prints once recovered", async () => {
+    const invoice = (await form("invoice")).model;
+    invoice.open(offers(), a);
+    await invoice.recover(seat());
+    invoice.applyOffers(offers({ saleId: b }));
+    invoice.selectPrinter(a);
+    await invoice.recover(seat());
+    expect(invoice.canPrint).toBe(true);
+    const context = { surface: "till", deviceId, profileId } as const;
+    const receipt = (await form()).model;
+    receipt.open(offers({ context, chosenPrinterId: a }), null);
+    await receipt.recover(seat());
+    receipt.applyOffers(offers({ context, chosenPrinterId: a, saleId: b }));
+    receipt.selectPrinter(a);
+    await receipt.recover(seat());
+    expect(receipt.canPrint).toBe(true);
+  });
+});
