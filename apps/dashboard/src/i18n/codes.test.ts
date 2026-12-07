@@ -1453,15 +1453,15 @@ it.each([
 });
 
 it.each([
-  ["en", 3, "Daily menu has 3 problems."],
-  ["es", 3, "Daily menu tiene 3 problemas."],
-  ["ca-ES", 1, "Daily menu té 1 problema."],
-  ["ca-ES", 3, "Daily menu té 3 problemes."],
+  ["en", 3, "Daily menu", "Daily menu has 3 problems."],
+  ["es", 3, "Daily menu", "Daily menu tiene 3 problemas."],
+  ["ca-ES", 1, "Daily $& {count}", "Daily $& {count} té 1 problema."],
+  ["ca-ES", 3, "Daily menu", "Daily menu té 3 problemes."],
 ])(
   "names the set menu and its publication problems in %s (count %i)",
-  (locale, count, expected) => {
+  (locale, count, name, expected) => {
     const message = codeMessage("set_menu.not_publishable", locale, {
-      name: "Daily menu",
+      name,
       count,
     });
     expect(message).toBe(expected);

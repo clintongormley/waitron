@@ -69,15 +69,22 @@ it.each(
   }
 });
 
-it("explains a set menu name clash with a full menu", async () => {
+it.each(["list", "server"])("explains a set menu name clash found by the %s", async (check) => {
   const previous = currentLocale();
   setLocale("ca-ES");
   try {
     const { el } = await mountWidget<MenuCopyDialog>("dashboard-menu-copy-dialog", {
       open: true,
       menu: { id: "daily", name: "Daily menu", kind: "set_menu" },
-      menus: [{ id: "lunch", name: "Lunch", active: true, kind: "menu", setPrice: null }],
-      api: { duplicateMenu: vi.fn() },
+      menus:
+        check === "list"
+          ? [{ id: "lunch", name: "Lunch", active: true, kind: "menu", setPrice: null }]
+          : [],
+      api: {
+        duplicateMenu: vi
+          .fn()
+          .mockRejectedValue({ code: "menu.name_taken", params: { field: "name" } }),
+      },
     });
     const input = el.shadowRoot!.querySelector("wt-input")!;
     await userEvent.fill(page.elementLocator(input.shadowRoot!.querySelector("input")!), "Lunch");

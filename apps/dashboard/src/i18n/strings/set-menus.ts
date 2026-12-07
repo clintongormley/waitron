@@ -81,9 +81,9 @@ export const valencianSetMenus = {
   "menus.set_menu_no_copy_source":
     "No hi ha cap altre menú tancat del qual es puguen copiar plats.",
   "menus.set_menu_or_course": "O afig un ordre",
-  "menus.set_menu_remove_course": "Lleva {name}",
-  "menus.set_menu_remove_line_named": "Lleva {line}",
-  "menus.set_menu_remove_line": "Lleva la línia",
+  "menus.set_menu_remove_course": "Trau {name}",
+  "menus.set_menu_remove_line_named": "Trau {line}",
+  "menus.set_menu_remove_line": "Trau la línia",
   "menus.set_menu_add_line": "Afig una línia",
   "menus.set_menu_fix_before_publishing": "Problemes que impedixen publicar",
   "menus.set_menu_no_dishes": "Este menú tancat no té cap plat.",

@@ -1,7 +1,7 @@
 import { afterEach, expect, it, onTestFinished, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import type { DashboardApi, SetMenuLine } from "../api/client.js";
-import { setLocale } from "../i18n/t.js";
+import { fill, setLocale, t } from "../i18n/t.js";
 import { useLocale } from "../testing/locale-setup.js";
 import { cleanupWidgets, mountWidget } from "./test-helpers.js";
 import "./set-menu-lines-form.js";
@@ -55,8 +55,11 @@ it("refuses to save an added line until it has a course, then saves both lines",
   );
 });
 
-it("uses Catalan search words when choosing a course", async () => {
-  setLocale("ca-ES");
+it.each([
+  ["ca-ES", "Cerca"],
+  ["ca-ES-valencia", "Busca"],
+])("uses the course picker words in %s", async (locale, searchWord) => {
+  setLocale(locale);
   const frame = { width: window.innerWidth, height: window.innerHeight };
   onTestFinished(() => page.viewport(frame.width, frame.height));
   await page.viewport(390, 844);
@@ -67,6 +70,8 @@ it("uses Catalan search words when choosing a course", async () => {
       ...Array.from({ length: 8 }, (_, i) => ({ id: String(i), name: `Course ${i + 1}` })),
     ],
   } as Partial<HTMLElement>);
+  const removeLine = `${t("action.remove")} ${fill("menus.set_menu_line_number", { number: "1" })}`;
+  expect(page.getByRole("button", { name: removeLine, exact: true }).elements()).toHaveLength(1);
   const picker = el.shadowRoot!.querySelector("wt-combobox")!;
   const label = picker.shadowRoot!.querySelector(".field-label-text")!;
   await document.fonts.ready;
@@ -76,7 +81,7 @@ it("uses Catalan search words when choosing a course", async () => {
   (page.getByRole("combobox").element() as HTMLElement).focus();
   await userEvent.keyboard("{Enter}");
   const search = page.elementLocator(picker.shadowRoot!.querySelector("input.search")!);
-  await expect.element(search).toHaveAttribute("placeholder", "Cerca");
+  await expect.element(search).toHaveAttribute("placeholder", searchWord);
   await search.fill("missing");
   await expect.element(page.getByText("Cap resultat", { exact: true })).toBeVisible();
 });
