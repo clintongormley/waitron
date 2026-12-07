@@ -557,7 +557,7 @@ it.each([
   [
     "en-GB",
     "Proceed",
-    "The prepared handover no longer matches your sign-in or the current details. Sign in as the person who prepared this step and check the clocks again.",
+    "The prepared handover no longer matches your sign-in or the current details.",
   ],
   ["es-ES", "Continuar", handoverEs["handover.preparation_mismatch"]],
 ] as const)(

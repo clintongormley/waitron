@@ -56,9 +56,10 @@ describe("the setup string catalogue", () => {
   );
 });
 
-it("keeps the Spanish source-wait wording broad enough for local and server-list failures", () => {
-  expect(es["handover.source"]).toBe(
-    "El último intento no pudo completar este paso del traspaso. Comprueba la alimentación, las conexiones y el espacio libre de ambos servidores, y la entrada del servidor antiguo en la lista de servidores.",
+it("describes Spanish handover connection refusals in the catalogue", () => {
+  expect(es["handover.source"]).toBe("El último intento no pudo completar este paso del traspaso.");
+  expect(es["handover.emergency.connection"]).toBe(
+    "Esta operación necesita una conexión cifrada desde la página del propio servidor.",
   );
 });
 

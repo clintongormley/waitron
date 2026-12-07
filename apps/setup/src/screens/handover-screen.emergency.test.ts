@@ -1793,7 +1793,11 @@ it("stops activation when the post-restart comparison finds a changed copy", asy
   await authenticate(el);
   q(el, "[data-test=authenticate]").click();
   await startVenue(el);
-  await vi.waitFor(() => expect(actions(el)).toContain(t("handover.emergency.copy_failed")));
+  await vi.waitFor(() =>
+    expect(actions(el)).toBe(
+      "This copy could not be verified against the saved switch. Either box may hold data the other box does not have.",
+    ),
+  );
   expect(q(el, "[data-test=retry-activation]")).toBeNull();
   expect(q(el, "[data-test=authenticate]").shadowRoot!.querySelector("button")!.disabled).toBe(
     true,
@@ -1841,7 +1845,7 @@ it("checks an uncertain declaration before retrying the same frozen request", as
   await authenticate(el);
   await declarationFields(el);
   q(el, "[data-test=emergency-declare]").click();
-  await vi.waitFor(() => expect(actions(el)).toContain(t("handover.emergency.failed")));
+  await vi.waitFor(() => expect(actions(el)).toBe("Request unsuccessful, please try again."));
   expect(q(el, '[name="emergency-reason"]').shadowRoot!.querySelector("textarea")!.disabled).toBe(
     true,
   );
@@ -1873,7 +1877,7 @@ it("leaves the declaration form after a successful write even when progress cann
   expect(q(el, "wt-form-actions").shadowRoot!.querySelector("[data-error]")).toBeNull();
 });
 
-it("asks for password and code checks on the first refused sign-in, without assuming code expiry", async () => {
+it("reports the first refused sign-in without assuming code expiry", async () => {
   const { el, posts } = await mount({ refusal: "password.invalid", takes: ["password.invalid"] });
   await passwordSignIn(el, signIn.email, "mistyped", signIn.totp);
   await vi.waitFor(() => expect(actions(el)).toContain(t("handover.emergency.sign_in_failed")));
@@ -1888,7 +1892,7 @@ it("shows a fresh copy and asks for confirmation again when it changed before de
   await authenticate(el);
   await declarationFields(el);
   q(el, "[data-test=emergency-declare]").click();
-  await vi.waitFor(() => expect(actions(el)).toContain("The copy changed while you were reading"));
+  await vi.waitFor(() => expect(actions(el)).toBe("The copy changed while you were reading."));
   expect(heading(el)).toBe(t("handover.emergency.preparing_heading"));
   expect(q(el, "[data-test=emergency-copy]").textContent).toContain("17 Oct 01:00 GMT+13");
   await proceed(el);
@@ -2104,25 +2108,31 @@ it("while the spare catches up the page waits and says so, then offers the copy 
 });
 
 it.each([
-  ["handover.copy_predates_destination", "handover.emergency.followed_not_admitted"],
-  ["handover.chain_broken", "handover.emergency.followed_failed"],
-  ["provisioning.database_ahead", "handover.emergency.followed_ahead"],
-  ["restore.schema_too_new", "handover.emergency.followed_ahead"],
-  ["handover.copy_damaged", "handover.emergency.followed_failed"],
-  ["handover.copy_check_failed", "handover.emergency.followed_failed"],
+  ["handover.copy_predates_destination", "The main box's latest copy does not admit this spare."],
+  ["handover.chain_broken", "The main box's latest copy failed its checks on this spare."],
+  [
+    "provisioning.database_ahead",
+    "The main box's latest copy needs newer software than this spare runs.",
+  ],
+  [
+    "restore.schema_too_new",
+    "The main box's latest copy needs newer software than this spare runs.",
+  ],
+  ["handover.copy_damaged", "The main box's latest copy failed its checks on this spare."],
+  ["handover.copy_check_failed", "The main box's latest copy failed its checks on this spare."],
 ] as const)(
   "a refused take (%s) names its cause and, once the box answers again, offers the copy this spare holds",
-  async (code, key) => {
+  async (code, words) => {
     const { el, posts } = await mount({ held: true, takes: [code] });
     vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "setInterval", "clearInterval"] });
     await check(el);
-    await vi.waitFor(() => expect(actions(el)).toContain(t(key)));
+    await vi.waitFor(() => expect(actions(el)).toBe(words));
     expect(q(el, "[data-test=emergency-held]")).toBeNull();
     expect(el.shadowRoot!.textContent).toContain(t("handover.emergency.held_waiting"));
     // Reading a response body takes a real browser task, so each answer is awaited, not assumed.
     await vi.advanceTimersByTimeAsync(6000);
     await vi.waitFor(() => expect(q(el, "[data-test=emergency-held]")).not.toBeNull());
-    expect(actions(el)).toContain(t(key));
+    expect(actions(el)).toBe(words);
     expect(el.shadowRoot!.textContent).not.toContain(t("handover.emergency.held_waiting"));
     await useDifferentCopy(el);
     expect(driveList(el)).not.toBeNull();
@@ -4157,15 +4167,14 @@ it("a passkey take the held copy refused, then sent to the held copy, keeps the 
 });
 
 it.each([
-  ["en-GB", "Open the box's HTTPS address"],
+  ["en-GB", "This operation needs an encrypted connection from this box's own page."],
   ["es-ES", handoverEs["handover.emergency.connection"]],
-] as const)("shows HTTPS advice without taking a newer copy in %s", async (locale, words) => {
+] as const)("only previews on a connection refusal in %s", async (locale, words) => {
   setLocale(locale);
   const { el, posts } = await mount({ refusal: "node.operation_page_required" });
-  expect(words).toContain("HTTPS");
   if (locale === "es-ES") expect(words).not.toContain("This operation");
   await passwordSignIn(el, signIn.email, signIn.password);
-  await vi.waitFor(() => expect(actions(el)).toContain(words));
+  await vi.waitFor(() => expect(actions(el)).toBe(words));
   expect(posts.map(({ path }) => path.split("/").at(-1))).toEqual(["preview"]);
 });
 
