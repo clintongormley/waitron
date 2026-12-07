@@ -48,7 +48,7 @@ type CancellationScope = Pick<
 export type CancellationOpening = CancellationScope & { controller: AbortController };
 
 /** The refusals of a table dish's cancellation read when the dish is gone, on another table's bill
- * or on a bill no longer open (`apps/server/src/line-cancel-context.ts`). */
+ * or on an abandoned bill (`apps/server/src/line-cancel-context.ts`). */
 const DISH_GONE: ReadonlySet<unknown> = new Set([
   "tab.line_not_found",
   "bill.other_party",
@@ -671,7 +671,7 @@ export class ItemCancellation {
       refused?.code === "management.request_invalid" &&
       refused.field === "lineIds";
     // The general path below reads a table's bill again; the Counter's row is read again from its
-    // own order, and the sheet opened afresh on what that read lists.
+    // own order.
     if (open.counter !== undefined && rowRefused)
       return void (await this.#reopenCounter(open, "row"));
     const after = rowRefused ? await this.#membersAfterChange(open) : undefined;
@@ -762,7 +762,7 @@ export class ItemCancellation {
         if (this.itemCancellationShown(open)) {
           this.closeCancelItem();
           // After an order changed elsewhere, a read refused because the dish is gone, on another
-          // table's bill or on a bill no longer open says the dish itself changed; any other
+          // table's bill or on an abandoned bill says the dish itself changed; any other
           // failed read leaves that unknown.
           this.host.errorKey =
             outOfDate && !DISH_GONE.has((reread as { code?: unknown } | undefined)?.code)
