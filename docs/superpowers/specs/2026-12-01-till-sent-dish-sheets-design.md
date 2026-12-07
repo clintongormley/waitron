@@ -213,8 +213,8 @@ second read: where some of the answer rows directly inside one list end with a �
 shown answer row there keeps the ›'s room, so the amounts line up; with an extra chosen, the button
 names the extra alone ("Make Peppers free"), as Back already names the dish; and a refusal the box
 gives as `management.request_invalid` says only "Request unsuccessful, please try again.", the
-owner's words for a failure with no known cause. Unlike Cancel, the sheet does not read the bill
-again to say the dish changed.
+owner's words for a failure with no known cause. Unlike Cancel, on that refusal it does not read the
+bill again to see whether the dish changed.
 
 ### 4. Change… takes the dish back to New order (owner)
 
