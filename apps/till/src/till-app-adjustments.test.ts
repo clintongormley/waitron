@@ -13,7 +13,6 @@ import {
   draftServer,
   mountWidget,
   expectNoA11yViolations,
-  panelBackButton,
   type DraftServer,
   resizeTestWindow,
 } from "./widgets/test-helpers.js";
@@ -337,8 +336,16 @@ const sheet = (el: TillApp) =>
   el.shadowRoot!.querySelector<TillDiscountSheet>("till-discount-sheet");
 const inSheet = (el: TillApp, selector: string) =>
   sheet(el)?.shadowRoot!.querySelector<HTMLElement>(selector) ?? null;
-const bottomMessage = (el: TillApp) =>
-  dialog(el)!.shadowRoot!.querySelector<HTMLElement & { error: string }>("wt-form-actions")!.error;
+async function tapSheet(el: TillApp, selector: string): Promise<void> {
+  await expect.poll(() => inSheet(el, selector), { message: selector }).not.toBeNull();
+  await userEvent.click(inSheet(el, selector)!);
+  await flush(el);
+  await sheet(el)?.updateComplete;
+}
+/** The refusal the Discount sheet shows above its rows. */
+const sheetMessage = (el: TillApp) =>
+  sheet(el)!.shadowRoot!.querySelector("wt-step-sheet")!.getAttribute("message") ?? "";
+const confirmSheet = (el: TillApp) => inSheet(el, "[data-discount-confirm]")!;
 
 async function openTable4(el: TillApp, locale?: string): Promise<TillTableOrderScreen> {
   await flush(el);
@@ -361,7 +368,17 @@ async function press(el: TillApp, target: HTMLElement): Promise<void> {
   await flush(el);
 }
 
+/** Chooses the reason named `name`: in a table's Discount sheet that sends its preview. */
 async function chooseReason(el: TillApp, name: string): Promise<void> {
+  if (sheet(el) !== null) {
+    await sheet(el)!.updateComplete;
+    const row = [...sheet(el)!.shadowRoot!.querySelectorAll<HTMLElement>("[data-reason]")].find(
+      (candidate) => candidate.getAttribute("label") === name,
+    )!;
+    await press(el, row);
+    await sheet(el)?.updateComplete;
+    return;
+  }
   const radio = [
     ...dialog(el)!.shadowRoot!.querySelectorAll<HTMLInputElement>('input[name="reason"]'),
   ].find((candidate) => candidate.closest("label")!.textContent!.trim().split(" · ")[0] === name)!;
@@ -404,11 +421,10 @@ const requestComp = (el: TillApp, order: TillTableOrderScreen, lineNo = 1) =>
 const requestCancel = (el: TillApp, order: TillTableOrderScreen, lineNo: number) =>
   requestAdjustment(el, order, "cancel", lineNo);
 
-/** Opens Discount on the wine, chooses Complaint and presses Continue. */
+/** Opens the Discount sheet on the wine and chooses Complaint, which previews Free. */
 async function previewComp(el: TillApp, order: TillTableOrderScreen): Promise<void> {
   await requestComp(el, order, 1);
   await chooseReason(el, "Complaint");
-  await press(el, inDialog(el, "[data-adjust-continue]"));
 }
 
 const billEdit = { billId: "wo-4", editorVersion: 0, draftId: null, draftRevision: null };
@@ -462,27 +478,27 @@ describe("till-app: giving away a dish", () => {
     const order = await openTable4(el);
 
     await requestComp(el, order, 1);
-    expect(dialog(el)!.shadowRoot!.querySelector("wt-full-screen-panel")).toBeNull();
+    expect(dialog(el)).toBeNull();
+    expect(sheet(el)!.backLabel).toBe("");
     expect(api.listAdjustmentReasons).toHaveBeenCalledOnce();
-    const names = [
-      ...dialog(el)!.shadowRoot!.querySelectorAll<HTMLInputElement>('input[name="reason"]'),
-    ].map((radio) => radio.closest("label")!.textContent!.trim());
-    expect(names).toEqual([`Complaint · ${t("comp.free")}, %`]);
+    const names = [...sheet(el)!.shadowRoot!.querySelectorAll("[data-reason]")].map((row) =>
+      row.getAttribute("label"),
+    );
+    expect(names).toEqual(["Complaint"]);
     await chooseReason(el, "Complaint");
-    await press(el, inDialog(el, "[data-adjust-continue]"));
 
     expect(api.previewAdjustment).toHaveBeenCalledWith("wo-4", ask);
     expect(api.applyAdjustment).not.toHaveBeenCalled();
-    expect(inDialog(el, "[data-takes-off]").textContent!.trim()).toBe(
-      t("adjust.takes_off").replace("{amount}", formatMoney("30.00", currentLocale())),
-    );
+    await expect
+      .poll(() => confirmSheet(el).textContent)
+      .toContain(formatMoney("30.00", currentLocale()));
 
-    await press(el, inDialog(el, "[data-adjust-confirm]"));
+    await press(el, confirmSheet(el));
 
     expect(applied()).toEqual([
       { orderId: "wo-4", command: { ...ask, submissionId: expect.any(String) } },
     ]);
-    expect(dialog(el)).toBeNull();
+    expect(sheet(el)).toBeNull();
     expect(order.revision).toBe(7);
     const fallback = await sentFallbackFor(order);
     expect(fallback.querySelector('[data-sent-fallback-line="line-1"] s')!.textContent).toBe(
@@ -495,21 +511,10 @@ describe("till-app: giving away a dish", () => {
     const { el } = await mountApp();
     const order = await openTable4(el);
     await previewComp(el, order);
-    await press(el, inDialog(el, "[data-adjust-back]"));
-    await press(el, inDialog(el, "[data-adjust-close]"));
-    const question = el.shadowRoot!.querySelector("wt-unsaved-changes")!;
-    await question.updateComplete;
-    expect(question.open).toBe(true);
-    expect(dialog(el)).not.toBeNull();
-    expect(api.applyAdjustment).not.toHaveBeenCalled();
-    question.shadowRoot!.querySelector<HTMLElement>("[data-choice=keep]")!.click();
-    await expect.poll(() => question.open).toBe(false);
-    expect(
-      dialog(el)!.shadowRoot!.querySelector<HTMLInputElement>('input[name="reason"]')!.checked,
-    ).toBe(true);
-    await press(el, inDialog(el, "[data-adjust-close]"));
-    question.shadowRoot!.querySelector<HTMLElement>("[data-choice=discard]")!.click();
-    await expect.poll(() => dialog(el)).toBeNull();
+    expect(api.previewAdjustment).toHaveBeenCalledOnce();
+    await userEvent.keyboard("{Escape}");
+    await expect.poll(() => sheet(el)).toBeNull();
+    await flush(el);
     expect(api.applyAdjustment).not.toHaveBeenCalled();
   });
 
@@ -519,7 +524,7 @@ describe("till-app: giving away a dish", () => {
     });
     const order = await openTable4(el);
     await requestComp(el, order, 1);
-    expect(inDialog(el, "[data-no-reasons]").textContent!.trim()).toBe(t("adjust.no_reasons"));
+    expect(inSheet(el, "[data-no-reasons]")!.textContent!.trim()).toBe(t("adjust.no_reasons"));
   });
 
   it("says so when the reasons cannot be read, and opens nothing", async () => {
@@ -532,9 +537,9 @@ describe("till-app: giving away a dish", () => {
     expect(banner(el)!.textContent).toBe(t("adjust.reasons_error"));
   });
 
-  it("reviews and applies a whole-bill discount from the panel", async () => {
+  it("reviews and applies a whole-bill discount from the Discount sheet, not a panel", async () => {
     const { el, host } = await mountApp({
-      previewAdjustment: vi.fn().mockResolvedValue(preview({ reduction: "3.00" })),
+      previewAdjustment: vi.fn(async () => preview({ reduction: "3.00" })),
     });
     const order = await openTable4(el);
     await openTableMenu(order);
@@ -542,21 +547,15 @@ describe("till-app: giving away a dish", () => {
       el,
       order.shadowRoot!.querySelector<HTMLElement>("[data-table-menu] [data-discount-bill]")!,
     );
+    await expect.poll(() => sheet(el)).not.toBeNull();
+    expect(dialog(el)).toBeNull();
+    expect(el.shadowRoot!.querySelector("wt-full-screen-panel")).toBeNull();
+    expect(sheet(el)!.target).toMatchObject({ lineId: null, total: "30.00" });
+    await sheet(el)!.updateComplete;
     await expectNoA11yViolations(host);
-    const reason = inDialog(el, 'wt-choice-tile[data-reason="r-complaint"]');
-    expect(reason?.getBoundingClientRect().height ?? 0).toBeGreaterThanOrEqual(56);
-    await userEvent.click(reason);
-    const input = inDialog(el, 'wt-price-input[name="percent"]').shadowRoot!.querySelector(
-      "input",
-    )!;
-    input.value = "10";
-    input.dispatchEvent(new Event("input", { bubbles: true, composed: true }));
-    await flush(el);
-    const review = inDialog(el, "[data-adjust-continue]");
-    await expect
-      .element(review.shadowRoot!.querySelector("button")!)
-      .toHaveAccessibleName("Review discount");
-    await press(el, review);
+    await tapSheet(el, '[data-reason="r-complaint"]');
+    await tapSheet(el, '[data-kind="percent"]');
+    await tapSheet(el, '[data-quick="10"]');
 
     const discount = {
       expectedEdit: billEdit,
@@ -567,27 +566,19 @@ describe("till-app: giving away a dish", () => {
       percentBp: 1000,
       note: null,
     };
-    expect(api.previewAdjustment).toHaveBeenCalledWith("wo-4", discount);
-    expect(api.applyAdjustment).not.toHaveBeenCalled();
-    const confirm = inDialog(el, "[data-adjust-confirm]").shadowRoot!.querySelector("button")!;
-    await expect.element(confirm).toHaveAccessibleName("Discount €3.00");
-    const previewBack = panelBackButton(dialog(el)!.shadowRoot!.querySelector("wt-top-bar")!);
-    await expect.element(previewBack).toHaveAccessibleName("Back");
-    await userEvent.click(previewBack);
     await expect
-      .poll(() => dialog(el)?.shadowRoot?.querySelector('wt-price-input[name="percent"]'))
-      .not.toBeNull();
-
-    await press(el, inDialog(el, "[data-adjust-continue]"));
-    const apply = inDialog(el, "[data-adjust-confirm]").shadowRoot!.querySelector("button")!;
-    await userEvent.click(apply);
-    await expect.poll(() => dialog(el)).toBeNull();
+      .poll(() => vi.mocked(api.previewAdjustment).mock.calls.at(-1))
+      .toEqual(["wo-4", discount]);
+    expect(api.applyAdjustment).not.toHaveBeenCalled();
+    await expect.poll(() => sheet(el)!.busy).toBe(false);
+    await tapSheet(el, "[data-discount-confirm]");
+    await expect.poll(() => sheet(el)).toBeNull();
     expect(applied()).toEqual([
       { orderId: "wo-4", command: { ...discount, submissionId: expect.any(String) } },
     ]);
   });
 
-  it("can choose Free from the whole-bill Discount switch with the keyboard", async () => {
+  it("can choose Free for the whole bill from the Discount sheet with the keyboard", async () => {
     const { el } = await mountApp({
       listAdjustmentReasons: vi
         .fn()
@@ -601,40 +592,36 @@ describe("till-app: giving away a dish", () => {
     await userEvent.click(
       order.shadowRoot!.querySelector<HTMLElement>("[data-table-menu] [data-discount-bill]")!,
     );
+    await expect.poll(() => sheet(el)).not.toBeNull();
+    await sheet(el)!.updateComplete;
+    inSheet(el, '[data-reason="r-complaint"]')!.focus();
+    await userEvent.keyboard("{Enter}");
     await flush(el);
-    const switcher = inDialog(el, "wt-segmented-control[name=discountKind]");
-    const percent = switcher?.shadowRoot!.querySelector<HTMLButtonElement>(
-      'button[aria-checked="true"]',
-    );
-    expect(percent?.getBoundingClientRect().height ?? 0).toBeGreaterThanOrEqual(44);
-    await expect.element(percent!).toHaveAccessibleName("A percentage");
-    await userEvent.click(inDialog(el, 'wt-choice-tile[data-reason="r-regular"]'));
-    await flush(el);
-    percent!.focus();
-    await userEvent.keyboard("{ArrowLeft}");
-    await flush(el);
-    expect(dialog(el)!.shadowRoot!.querySelector("wt-price-input[name=percent]")).toBeNull();
-    expect(dialog(el)!.shadowRoot!.querySelector('[data-reason="r-regular"]')).toBeNull();
-    await userEvent.click(inDialog(el, 'wt-choice-tile[data-reason="r-complaint"]'));
-    await flush(el);
-    await press(el, inDialog(el, "[data-adjust-continue]"));
-    expect(api.previewAdjustment).toHaveBeenCalledWith("wo-4", {
-      expectedEdit: billEdit,
-      expectedRevision: 6,
-      lineId: null,
-      reasonId: "r-complaint",
-      action: "discount_percent",
-      percentBp: 10000,
-      note: null,
-    });
+    await expect
+      .poll(() => vi.mocked(api.previewAdjustment).mock.calls)
+      .toEqual([
+        [
+          "wo-4",
+          {
+            expectedEdit: billEdit,
+            expectedRevision: 6,
+            lineId: null,
+            reasonId: "r-complaint",
+            action: "discount_percent",
+            percentBp: 10000,
+            note: null,
+          },
+        ],
+      ]);
+    expect(inSheet(el, '[data-kind="free"]')).toHaveProperty("selected", true);
   });
 
   it.each([
-    { width: 1180, height: 820, locale: "en-GB", backLabel: "Table 4", bill: "Bill 1" },
-    { width: 820, height: 1180, locale: "es-ES", backLabel: "Mesa 4", bill: "Cuenta 1" },
+    { width: 1180, height: 820, locale: "en-GB" },
+    { width: 820, height: 1180, locale: "es-ES" },
   ])(
-    "keeps whole-bill Discount in the order column with Back in $locale and fills a phone after resizing",
-    async ({ width, height, locale, backLabel, bill }) => {
+    "draws whole-bill Discount under the order column in $locale with no Back, follows a resize, and Escape gives focus back to the bill ⋮",
+    async ({ width, height, locale }) => {
       const oldWidth = innerWidth;
       const oldHeight = innerHeight;
       await page.viewport(width, height);
@@ -645,51 +632,33 @@ describe("till-app: giving away a dish", () => {
         const menu = order.shadowRoot!.querySelector("[data-table-menu]")!;
         await userEvent.click(menu.querySelector<HTMLElement>("[data-discount-bill]")!);
         await flush(el);
-        const editor = dialog(el)!;
-        const native = editor
-          .shadowRoot!.querySelector("wt-dialog")!
-          .shadowRoot!.querySelector("dialog")!;
-        const bounds = () => {
-          const { left, top, right, bottom } = native.getBoundingClientRect();
-          return [left, top, right, bottom].map(Math.round);
-        };
+        await expect.poll(() => sheet(el)).not.toBeNull();
+        const editor = sheet(el)!;
+        await editor.updateComplete;
+        const step = editor.shadowRoot!.querySelector<WtStepSheet>("wt-step-sheet")!;
+        await step.updateComplete;
+        expect(editor.backLabel).toBe("");
+        expect(editor.anchor).toBeNull();
+        expect(step.shadowRoot!.querySelector("[part='back']")).toBeNull();
+        expect(step.getAttribute("heading")).toBe(t("table.discount_bill_dialog"));
+        const inset = () =>
+          editor.style.getPropertyValue("--wt-row-actions-sheet-inline-inset").trim();
         const orderLeft = Math.round(
           order.shadowRoot!.querySelector("[data-draft-pane]")!.getBoundingClientRect().left,
         );
         expect(orderLeft).toBeGreaterThan(0);
-        await expect.poll(bounds).toEqual([orderLeft, 0, width, height]);
-
-        const topBar = editor.shadowRoot!.querySelector("wt-top-bar")!;
-        expect(topBar.heading).toBe(t("table.discount_bill_dialog"));
-        expect(topBar.subtitle).toContain(`${backLabel} · ${bill}`);
-        const title = document.createRange();
-        title.selectNodeContents(topBar.shadowRoot!.querySelector(".title")!);
-        const backText = topBar.shadowRoot!.querySelector<HTMLElement>('[part="back-label"]')!;
-        const backLabelRange = document.createRange();
-        backLabelRange.selectNodeContents(backText);
-        const checkBackLabel = () => {
-          const linePositions = [...backLabelRange.getClientRects()].map(({ top }) => top);
-          expect(new Set(linePositions).size).toBe(1);
-          expect(backText.scrollWidth).toBeLessThanOrEqual(backText.clientWidth);
-          expect(
-            title.getBoundingClientRect().left - backText.getBoundingClientRect().right,
-          ).toBeGreaterThanOrEqual(12);
-        };
-        checkBackLabel();
+        expect(inset()).toMatch(new RegExp(`^${orderLeft}(\\.\\d+)?px 0px$`));
 
         await page.viewport(390, 844);
-        await expect.poll(bounds).toEqual([0, 0, 390, 844]);
-        checkBackLabel();
-        const back = panelBackButton(topBar);
-        await expect.element(back).toHaveAccessibleName(backLabel);
-        const closed = new Promise<void>((resolve) =>
-          editor.addEventListener("adjust-close", () => resolve(), { once: true }),
-        );
-        await userEvent.click(back);
-        await closed;
+        await expect.poll(inset).toBe("0px 0px");
+
+        await userEvent.keyboard("{Escape}");
+        await expect.poll(() => sheet(el)).toBeNull();
         await el.updateComplete;
         expect(dialog(el)).toBeNull();
-        expect(menu.shadowRoot!.activeElement).toBe(menu.shadowRoot!.querySelector("button"));
+        await expect
+          .poll(() => menu.shadowRoot!.activeElement)
+          .toBe(menu.shadowRoot!.querySelector("button"));
         expect(api.previewAdjustment).not.toHaveBeenCalled();
       } finally {
         await page.viewport(oldWidth, oldHeight);
@@ -705,11 +674,8 @@ describe("till-app: an adjustment someone must approve", () => {
     });
     const order = await openTable4(el);
     await previewComp(el, order);
-    expect(inDialog(el, "[data-needs-approval]").textContent!.trim()).toBe(
-      "Complaint needs an approver's PIN.",
-    );
-
-    await press(el, inDialog(el, "[data-adjust-confirm]"));
+    await press(el, confirmSheet(el));
+    expect(approval(el)!.reason).toBe("Complaint needs an approver's PIN.");
     expect(api.listApprovers).toHaveBeenCalledWith("adjustment.approve", {
       signal: expect.any(AbortSignal),
     });
@@ -729,7 +695,7 @@ describe("till-app: an adjustment someone must approve", () => {
       },
     ]);
     expect(approval(el)).toBeNull();
-    expect(dialog(el)).toBeNull();
+    expect(sheet(el)).toBeNull();
     // Still the waiter's session: not locked, not signed out, and the drawer override untouched.
     expect(lock(el)).toBeNull();
     expect(tableOrder(el)).not.toBeNull();
@@ -743,7 +709,7 @@ describe("till-app: an adjustment someone must approve", () => {
     });
     const order = await openTable4(el);
     await previewComp(el, order);
-    await press(el, inDialog(el, "[data-adjust-confirm]"));
+    await press(el, confirmSheet(el));
     const override = approval(el)!;
     override.shadowRoot!.querySelector<HTMLElement>('[data-person="m-1"]')!.click();
     await override.updateComplete;
@@ -770,7 +736,7 @@ describe("till-app: an adjustment someone must approve", () => {
     });
     const order = await openTable4(el);
     await previewComp(el, order);
-    await press(el, inDialog(el, "[data-adjust-confirm]"));
+    await press(el, confirmSheet(el));
 
     await pinPad(el, "0000");
 
@@ -780,7 +746,7 @@ describe("till-app: an adjustment someone must approve", () => {
       (await formMessageOf(approval(el)!.shadowRoot!.querySelector("wt-form-actions")!))!
         .textContent,
     ).toBe(t("pin.invalid"));
-    expect(dialog(el)).not.toBeNull();
+    expect(sheet(el)).not.toBeNull();
   });
 
   it("keeps the PIN prompt open after too many wrong PINs, saying to wait when the refusal carries no seconds", async () => {
@@ -790,7 +756,7 @@ describe("till-app: an adjustment someone must approve", () => {
     });
     const order = await openTable4(el);
     await previewComp(el, order);
-    await press(el, inDialog(el, "[data-adjust-confirm]"));
+    await press(el, confirmSheet(el));
 
     await pinPad(el, "7777");
 
@@ -800,7 +766,7 @@ describe("till-app: an adjustment someone must approve", () => {
       (await formMessageOf(approval(el)!.shadowRoot!.querySelector("wt-form-actions")!))!
         .textContent,
     ).toBe(t("pin.throttled"));
-    expect(dialog(el)).not.toBeNull();
+    expect(sheet(el)).not.toBeNull();
   });
 
   it("counts the approver's wait down in the PIN prompt after too many wrong PINs", async () => {
@@ -812,7 +778,7 @@ describe("till-app: an adjustment someone must approve", () => {
     });
     const order = await openTable4(el);
     await previewComp(el, order);
-    await press(el, inDialog(el, "[data-adjust-confirm]"));
+    await press(el, confirmSheet(el));
 
     await pinPad(el, "7777");
 
@@ -820,7 +786,7 @@ describe("till-app: an adjustment someone must approve", () => {
       (await formMessageOf(approval(el)!.shadowRoot!.querySelector("wt-form-actions")!))!
         .textContent,
     ).toBe("Too many wrong PINs. PIN entry is locked for 5 s.");
-    expect(dialog(el)).not.toBeNull();
+    expect(sheet(el)).not.toBeNull();
   });
 
   it("goes back to the confirm step when the approver prompt is cancelled", async () => {
@@ -829,10 +795,10 @@ describe("till-app: an adjustment someone must approve", () => {
     });
     const order = await openTable4(el);
     await previewComp(el, order);
-    await press(el, inDialog(el, "[data-adjust-confirm]"));
+    await press(el, confirmSheet(el));
     await press(el, approval(el)!.shadowRoot!.querySelector<HTMLElement>(".cancel")!);
     await expect.poll(() => approval(el)).toBeNull();
-    expect(inDialog(el, "[data-adjust-confirm]")).not.toBeNull();
+    expect(confirmSheet(el)).not.toBeNull();
     expect(api.applyAdjustment).not.toHaveBeenCalled();
   });
 
@@ -850,7 +816,7 @@ describe("till-app: an adjustment someone must approve", () => {
     });
     const order = await openTable4(el);
     await previewComp(el, order);
-    await press(el, inDialog(el, "[data-adjust-confirm]"));
+    await press(el, confirmSheet(el));
     expect(api.listApprovers).toHaveBeenCalledExactlyOnceWith("adjustment.approve", {
       signal: expect.any(AbortSignal),
     });
@@ -872,7 +838,7 @@ describe("till-app: an adjustment someone must approve", () => {
     });
     const order = await openTable4(el);
     await previewComp(el, order);
-    await press(el, inDialog(el, "[data-adjust-confirm]"));
+    await press(el, confirmSheet(el));
     expect(api.listApprovers).toHaveBeenCalledExactlyOnceWith("adjustment.approve", {
       signal: expect.any(AbortSignal),
     });
@@ -902,11 +868,11 @@ describe("till-app: a bill changed on another device", () => {
     await previewComp(el, order);
     const reads = getTabLines.mock.calls.length;
 
-    await press(el, inDialog(el, "[data-adjust-confirm]"));
+    await press(el, confirmSheet(el));
 
     expect(api.applyAdjustment).toHaveBeenCalledOnce();
     expect(getTabLines.mock.calls.length).toBeGreaterThan(reads);
-    expect(dialog(el)).toBeNull();
+    expect(sheet(el)).toBeNull();
     expect(order.revision).toBe(8);
     expect(banner(el)!.textContent).toBe(t("adjust.changed_line").replace("{line}", "Wine"));
 
@@ -927,7 +893,7 @@ describe("till-app: a bill changed on another device", () => {
     });
     const order = await openTable4(el);
     await previewComp(el, order);
-    expect(dialog(el)).toBeNull();
+    expect(sheet(el)).toBeNull();
     expect(banner(el)!.textContent).toBe(t("adjust.changed_line_gone").replace("{line}", "Wine"));
     expect(api.applyAdjustment).not.toHaveBeenCalled();
   });
@@ -942,15 +908,9 @@ describe("till-app: a bill changed on another device", () => {
       el,
       order.shadowRoot!.querySelector<HTMLElement>("[data-table-menu] [data-discount-bill]")!,
     );
-    await userEvent.click(inDialog(el, 'wt-choice-tile[data-reason="r-complaint"]'));
-    const input = inDialog(el, 'wt-price-input[name="percent"]').shadowRoot!.querySelector(
-      "input",
-    )!;
-    input.value = "10";
-    input.dispatchEvent(new Event("input", { bubbles: true, composed: true }));
-    await flush(el);
-    await press(el, inDialog(el, "[data-adjust-continue]"));
-    expect(banner(el)!.textContent).toBe(t("adjust.changed_bill"));
+    await tapSheet(el, '[data-reason="r-complaint"]');
+    await expect.poll(() => banner(el)?.textContent).toBe(t("adjust.changed_bill"));
+    expect(sheet(el)).toBeNull();
   });
 });
 
@@ -964,11 +924,11 @@ describe("till-app: an adjustment with no answer", () => {
     const order = await openTable4(el);
     await previewComp(el, order);
 
-    inDialog(el, "[data-adjust-confirm]").click();
-    await vi.waitFor(() => expect(dialog(el)).toBeNull(), { timeout: 4000, interval: 50 });
+    confirmSheet(el).click();
+    await vi.waitFor(() => expect(sheet(el)).toBeNull(), { timeout: 4000, interval: 50 });
     await flush(el);
     await previewComp(el, order);
-    await press(el, inDialog(el, "[data-adjust-confirm]"));
+    await press(el, confirmSheet(el));
 
     const ids = applyAdjustment.mock.calls.map(
       ([, command]) => (command as AdjustmentCommand).submissionId,
@@ -985,7 +945,7 @@ describe("till-app: an adjustment with no answer", () => {
     await previewComp(el, order);
     const reads = vi.mocked(api.getTabLines).mock.calls.length;
 
-    inDialog(el, "[data-adjust-confirm]").click();
+    confirmSheet(el).click();
     // Two pauses between the three tries run on real time; wait for the message they end in.
     await vi.waitFor(() => expect(banner(el)?.textContent).toBe(t("adjust.unconfirmed")), {
       timeout: 4000,
@@ -994,7 +954,7 @@ describe("till-app: an adjustment with no answer", () => {
     await flush(el);
 
     expect(applyAdjustment).toHaveBeenCalledTimes(3);
-    expect(dialog(el)).toBeNull();
+    expect(sheet(el)).toBeNull();
     expect(banner(el)!.textContent).toBe(t("adjust.unconfirmed"));
     expect(vi.mocked(api.getTabLines).mock.calls.length).toBeGreaterThan(reads);
   });
@@ -1009,12 +969,10 @@ describe("till-app: a refused adjustment", () => {
     });
     const order = await openTable4(el);
     await previewComp(el, order);
-    await press(el, inDialog(el, "[data-adjust-confirm]"));
+    await press(el, confirmSheet(el));
 
-    expect(bottomMessage(el)).toBe(codeMessage("bill.received_exceeds_total"));
-    expect(
-      (inDialog(el, "[data-adjust-confirm]") as HTMLElement & { disabled: boolean }).disabled,
-    ).toBe(false);
+    expect(sheetMessage(el)).toBe(codeMessage("bill.received_exceeds_total"));
+    expect((confirmSheet(el) as HTMLElement & { disabled: boolean }).disabled).toBe(false);
   });
 
   it("says a discount refused for raising the bill over the simplified-invoice limit can take more off, and asks again", async () => {
@@ -1044,10 +1002,10 @@ describe("till-app: a refused adjustment", () => {
     await typePercent("10");
     await press(el, inDialog(el, "[data-adjust-continue]"));
 
-    expect(bottomMessage(el)).toBe(
+    expect(sheetMessage(el)).toBe(
       "This would raise the bill above the limit for a simplified invoice.",
     );
-    expect(dialog(el)!.shadowRoot!.querySelector("[data-adjust-confirm]")).toBeNull();
+    expect(sheet(el)!.shadowRoot!.querySelector("[data-adjust-confirm]")).toBeNull();
     expect(
       (inDialog(el, "[data-adjust-continue]") as HTMLElement & { disabled: boolean }).disabled,
     ).toBe(false);
@@ -1058,7 +1016,7 @@ describe("till-app: a refused adjustment", () => {
       "wo-4",
       expect.objectContaining({ action: "discount_percent", percentBp: 5000 }),
     );
-    expect(dialog(el)!.shadowRoot!.querySelector("[data-adjust-confirm]")).not.toBeNull();
+    expect(sheet(el)!.shadowRoot!.querySelector("[data-adjust-confirm]")).not.toBeNull();
     expect(api.applyAdjustment).not.toHaveBeenCalled();
   });
 
@@ -1071,10 +1029,9 @@ describe("till-app: a refused adjustment", () => {
     const order = await openTable4(el);
     await previewComp(el, order);
 
-    expect(
-      dialog(el)!.shadowRoot!.querySelector('[data-error-for="reason"]')!.textContent!.trim(),
-    ).toBe(codeMessage("adjustment.action_not_allowed"));
-    expect(bottomMessage(el)).toBe("");
+    await expect.poll(() => sheetMessage(el)).toBe(codeMessage("adjustment.action_not_allowed"));
+    expect(inSheet(el, '[data-reason="r-complaint"]')).not.toBeNull();
+    expect(inSheet(el, "[data-discount-confirm]")).toBeNull();
   });
 
   it("reads the reasons again when the one chosen is no longer in use", async () => {
@@ -1088,17 +1045,17 @@ describe("till-app: a refused adjustment", () => {
     });
     const order = await openTable4(el);
     await previewComp(el, order);
-    await press(el, inDialog(el, "[data-adjust-confirm]"));
+    await press(el, confirmSheet(el));
 
     expect(listAdjustmentReasons).toHaveBeenCalledTimes(2);
-    expect(
-      [...dialog(el)!.shadowRoot!.querySelectorAll('input[name="reason"]')].map((radio) =>
-        radio.closest("label")!.textContent!.trim(),
-      ),
-    ).toEqual([`Guest recovery · ${t("comp.free")}, %`]);
-    expect(
-      dialog(el)!.shadowRoot!.querySelector('[data-error-for="reason"]')!.textContent!.trim(),
-    ).toBe(codeMessage("adjustment_reason.not_found"));
+    await expect
+      .poll(() =>
+        [...sheet(el)!.shadowRoot!.querySelectorAll("[data-reason]")].map((row) =>
+          row.getAttribute("label"),
+        ),
+      )
+      .toEqual(["Guest recovery"]);
+    expect(sheetMessage(el)).toBe(codeMessage("adjustment_reason.not_found"));
   });
 
   it("shows a preview that got no answer as a failure above the action", async () => {
@@ -1107,7 +1064,7 @@ describe("till-app: a refused adjustment", () => {
     });
     const order = await openTable4(el);
     await previewComp(el, order);
-    expect(bottomMessage(el)).toBe(codeMessage("server.internal"));
+    expect(sheetMessage(el)).toBe(codeMessage("server.internal"));
   });
 
   it("gives up reading the approvers at the time limit, and says so above the action", async () => {
@@ -1126,21 +1083,19 @@ describe("till-app: a refused adjustment", () => {
     await previewComp(el, order);
     vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
     try {
-      inDialog(el, "[data-adjust-confirm]").click();
+      confirmSheet(el).click();
       await vi.advanceTimersByTimeAsync(TABLE_REQUEST_LIMIT_MS - 1);
       await el.updateComplete;
-      expect(dialog(el)!.busy).toBe(true);
+      expect(sheet(el)!.busy).toBe(true);
 
       await vi.advanceTimersByTimeAsync(1);
       await el.updateComplete;
-      await dialog(el)!.updateComplete;
+      await sheet(el)!.updateComplete;
 
-      expect(dialog(el)!.busy).toBe(false);
+      expect(sheet(el)!.busy).toBe(false);
       expect(approval(el)).toBeNull();
-      expect(bottomMessage(el)).toBe(codeMessage("server.internal"));
-      expect(
-        (inDialog(el, "[data-adjust-confirm]") as HTMLElement & { disabled: boolean }).disabled,
-      ).toBe(false);
+      expect(sheetMessage(el)).toBe(codeMessage("server.internal"));
+      expect((confirmSheet(el) as HTMLElement & { disabled: boolean }).disabled).toBe(false);
     } finally {
       vi.useRealTimers();
     }
@@ -1153,9 +1108,9 @@ describe("till-app: a refused adjustment", () => {
     });
     const order = await openTable4(el);
     await previewComp(el, order);
-    await press(el, inDialog(el, "[data-adjust-confirm]"));
+    await press(el, confirmSheet(el));
     expect(approval(el)).toBeNull();
-    expect(bottomMessage(el)).toBe(codeMessage("server.internal"));
+    expect(sheetMessage(el)).toBe(codeMessage("server.internal"));
   });
 
   it("closes the approver prompt and shows another refusal above the action", async () => {
@@ -1167,10 +1122,10 @@ describe("till-app: a refused adjustment", () => {
     });
     const order = await openTable4(el);
     await previewComp(el, order);
-    await press(el, inDialog(el, "[data-adjust-confirm]"));
+    await press(el, confirmSheet(el));
     await pinPad(el, "7777");
     expect(approval(el)).toBeNull();
-    expect(bottomMessage(el)).toBe(codeMessage("adjustment.approval_required"));
+    expect(sheetMessage(el)).toBe(codeMessage("adjustment.approval_required"));
   });
 
   // An approver's PIN check answers only `pin.invalid` or `pin.throttled`; the apply route's own
@@ -1184,10 +1139,10 @@ describe("till-app: a refused adjustment", () => {
       });
       const order = await openTable4(el);
       await previewComp(el, order);
-      await press(el, inDialog(el, "[data-adjust-confirm]"));
+      await press(el, confirmSheet(el));
       await pinPad(el, "7777");
       expect(approval(el)).toBeNull();
-      expect(bottomMessage(el)).toBe(codeMessage("server.internal"));
+      expect(sheetMessage(el)).toBe(codeMessage("server.internal"));
     },
   );
 });
@@ -1202,7 +1157,7 @@ describe("till-app: the adjustment flow and the operator's session", () => {
     await flush(el);
     expect(lock(el)).not.toBeNull();
     expect(el.shadowRoot!.querySelector("wt-unsaved-changes")!.open).toBe(false);
-    expect(dialog(el)).toBeNull();
+    expect(sheet(el)).toBeNull();
   });
 });
 
@@ -1226,7 +1181,7 @@ describe("till-app: answers that arrive after the flow moved on", () => {
     reasons.resolve([complaint]);
     await flush(el);
     expect(api.listAdjustmentReasons).toHaveBeenCalledOnce();
-    expect(dialog(el)).not.toBeNull();
+    expect(sheet(el)).not.toBeNull();
   });
 
   it("opens nothing when the till locks while the reasons load", async () => {
@@ -1248,16 +1203,16 @@ describe("till-app: answers that arrive after the flow moved on", () => {
     await requestComp(el, order, 1);
     await chooseReason(el, "Complaint");
     const choice = { action: "comp", reasonId: "r-complaint", note: null };
-    emit(dialog(el)!, "adjust-preview", choice);
-    emit(dialog(el)!, "adjust-preview", choice);
+    emit(sheet(el)!, "adjust-preview", choice);
+    emit(sheet(el)!, "adjust-preview", choice);
     await flush(el);
     expect(api.previewAdjustment).toHaveBeenCalledOnce();
 
-    emit(dialog(el)!, "adjust-close");
+    emit(sheet(el)!, "adjust-close");
     await flush(el);
     answer.resolve(preview());
     await flush(el);
-    expect(dialog(el)).toBeNull();
+    expect(sheet(el)).toBeNull();
   });
 
   it("says nothing of a refused preview once the dialog is closed", async () => {
@@ -1265,11 +1220,11 @@ describe("till-app: answers that arrive after the flow moved on", () => {
     const { el } = await mountApp({ previewAdjustment: vi.fn(() => answer.promise) });
     const order = await openTable4(el);
     await previewComp(el, order);
-    emit(dialog(el)!, "adjust-close");
+    emit(sheet(el)!, "adjust-close");
     await flush(el);
     answer.reject({ code: "working_order.out_of_date" });
     await flush(el);
-    expect(dialog(el)).toBeNull();
+    expect(sheet(el)).toBeNull();
     expect(banner(el)).toBeNull();
   });
 
@@ -1281,8 +1236,8 @@ describe("till-app: answers that arrive after the flow moved on", () => {
     });
     const order = await openTable4(el);
     await previewComp(el, order);
-    await press(el, inDialog(el, "[data-adjust-confirm]"));
-    emit(dialog(el)!, "adjust-close");
+    await press(el, confirmSheet(el));
+    emit(sheet(el)!, "adjust-close");
     await flush(el);
     approvers.resolve([{ personId: "m-1", displayName: "Marta" }]);
     await flush(el);
@@ -1297,14 +1252,14 @@ describe("till-app: answers that arrive after the flow moved on", () => {
     });
     const order = await openTable4(el);
     await previewComp(el, order);
-    await press(el, inDialog(el, "[data-adjust-confirm]"));
+    await press(el, confirmSheet(el));
     emit(approval(el)!, "override-confirm", { personId: "m-1", pin: "7777" });
     emit(approval(el)!, "override-confirm", { personId: "m-1", pin: "7777" });
     await flush(el);
     expect(api.applyAdjustment).toHaveBeenCalledOnce();
     answer.resolve({ adjustmentIds: ["a-1"], revision: 7, party: null });
     await flush(el);
-    expect(dialog(el)).toBeNull();
+    expect(sheet(el)).toBeNull();
   });
 
   it("changes nothing on screen when an apply is answered after the till locked", async () => {
@@ -1314,7 +1269,7 @@ describe("till-app: answers that arrive after the flow moved on", () => {
       const { el } = await mountApp({ applyAdjustment: vi.fn(() => answer.promise) }, activity);
       const order = await openTable4(el);
       await previewComp(el, order);
-      await press(el, inDialog(el, "[data-adjust-confirm]"));
+      await press(el, confirmSheet(el));
       (activity.configure.mock.calls.at(-1)![0] as { onIdle: () => void }).onIdle();
       await flush(el);
       expect(lock(el)).not.toBeNull();
@@ -1324,7 +1279,7 @@ describe("till-app: answers that arrive after the flow moved on", () => {
         answer.resolve({ adjustmentIds: ["a-1"], revision: 7, party: null });
       else answer.reject({ code: "bill.received_exceeds_total" });
       await flush(el);
-      expect(dialog(el)).toBeNull();
+      expect(sheet(el)).toBeNull();
       expect(banner(el)).toBeNull();
       expect(vi.mocked(api.getTabLines).mock.calls.length).toBe(reads);
       cleanupWidgets();
@@ -1358,10 +1313,10 @@ describe("till-app: answers that arrive after the flow moved on", () => {
     emit(order, "finish-table");
     await flush(el);
     await previewComp(el, order);
-    await press(el, inDialog(el, "[data-adjust-confirm]"));
+    await press(el, confirmSheet(el));
     finished.resolve();
     await flush(el);
-    expect(dialog(el)).toBeNull();
+    expect(sheet(el)).toBeNull();
 
     emit(floor(el), "open-table", { tableId: "t4", seated: true });
     await flush(el);
@@ -1371,7 +1326,7 @@ describe("till-app: answers that arrive after the flow moved on", () => {
     await flush(el);
 
     expect(api.applyAdjustment).toHaveBeenCalledOnce();
-    expect(dialog(el)!.kind).toBe("comp");
+    expect(sheet(el)!.target!.lineId).toBe("line-1");
   });
 
   it(
@@ -1395,10 +1350,10 @@ describe("till-app: answers that arrive after the flow moved on", () => {
       const { el } = await mountApp({ applyAdjustment });
       const order = await openTable4(el);
       await previewComp(el, order);
-      await press(el, inDialog(el, "[data-adjust-confirm]"));
+      await press(el, confirmSheet(el));
       emit(order, "back-to-floor");
-      await discardLeave(el);
-      expect(dialog(el)).toBeNull();
+      await flush(el);
+      expect(sheet(el)).toBeNull();
 
       answer.reject(new TypeError("Failed to fetch"));
       // The resends wait real time; the poll returns once the floor is read after the last one.
@@ -1415,7 +1370,7 @@ describe("till-app: answers that arrive after the flow moved on", () => {
     });
     const order = await openTable4(el);
     await previewComp(el, order);
-    await press(el, inDialog(el, "[data-adjust-confirm]"));
+    await press(el, confirmSheet(el));
     expect(banner(el)!.textContent).toBe(t("adjust.changed_bill"));
   });
 });
@@ -1447,7 +1402,7 @@ describe("till-app: what is confirmed is what was previewed (review fix I1)", ()
     expect(inDialog(el, "[data-quantity-shown]").textContent!.trim()).toBe(
       t("comp.quantity_shown").replace("{count}", "1").replace("{n}", "2"),
     );
-    await press(el, inDialog(el, "[data-adjust-confirm]"));
+    await press(el, confirmSheet(el));
     expect(applied()).toEqual([
       {
         orderId: "wo-4",
@@ -1462,7 +1417,7 @@ describe("till-app: what is confirmed is what was previewed (review fix I1)", ()
     });
     const order = await openTable4(el);
     await previewComp(el, order);
-    await press(el, inDialog(el, "[data-adjust-confirm]"));
+    await press(el, confirmSheet(el));
     expect(
       approval(el)!.shadowRoot!.querySelector<HTMLElement & { heading: string }>("wt-dialog")!
         .heading,
@@ -1668,7 +1623,7 @@ describe("till-app: cancelling a dish", () => {
       await chooseReason(el, "Complaint");
       await compCount(el, "1");
       await press(el, inDialog(el, "[data-adjust-continue]"));
-      await press(el, inDialog(el, "[data-adjust-confirm]"));
+      await press(el, confirmSheet(el));
 
       expect(applied()).toEqual([
         {
@@ -1698,7 +1653,7 @@ describe("till-app: cancelling a dish", () => {
       );
       expect(rows[1]!.querySelector(".line-total s")).toBeNull();
       await requestComp(el, order, 4);
-      expect(dialog(el)!.target!.name).toBe("Cheese (with Wine)");
+      expect(sheet(el)!.target!.name).toBe("Cheese (with Wine)");
     });
 
     it("cancels an extra of a dish being made as coming off the bill with the kitchen told, not as binned", async () => {
@@ -1719,10 +1674,9 @@ describe("till-app: cancelling a dish", () => {
       const { el } = await mountPair();
       const order = await openTable4(el);
       await requestComp(el, order, 2);
-      expect(dialog(el)!.shadowRoot!.querySelector("[data-quantity]")).toBeNull();
+      expect(sheet(el)!.shadowRoot!.querySelector("[data-quantity]")).toBeNull();
       await chooseReason(el, "Complaint");
-      await press(el, inDialog(el, "[data-adjust-continue]"));
-      await press(el, inDialog(el, "[data-adjust-confirm]"));
+      await press(el, confirmSheet(el));
 
       expect(applied()).toEqual([
         {
@@ -1793,7 +1747,7 @@ describe("till-app: a box update while an adjustment still waits for the server"
     el.reload = reload;
     const order = await openTable4(el);
     await previewComp(el, order);
-    await press(el, inDialog(el, "[data-adjust-confirm]"));
+    await press(el, confirmSheet(el));
     expect(applyAdjustment).toHaveBeenCalledOnce();
 
     (activity.configure.mock.calls.at(-1)![0] as { onIdle: () => void }).onIdle();
@@ -5260,13 +5214,13 @@ describe("table adjustments retain bill editing authority", () => {
     const order = await openTable4(el);
     await previewComp(el, order);
     expect(api.previewAdjustment).toHaveBeenCalledWith("wo-4", { ...ask, expectedEdit });
-    await press(el, inDialog(el, "[data-adjust-confirm]"));
+    await press(el, confirmSheet(el));
     expect(api.applyAdjustment).toHaveBeenCalledWith(
       "wo-4",
       { ...ask, expectedEdit, submissionId: expect.any(String) },
       expect.any(Object),
     );
-    expect(dialog(el)).toBeNull();
+    expect(sheet(el)).toBeNull();
   });
 
   it("refuses to open an adjustment without authoritative bill metadata", async () => {
@@ -5305,7 +5259,7 @@ describe("table adjustments retain bill editing authority", () => {
     const replacement = stubApi();
     el.api = replacement;
     await flush(el);
-    if (dialog(el) !== null) await press(el, inDialog(el, "[data-adjust-confirm]"));
+    if (sheet(el) !== null) await press(el, confirmSheet(el));
     expect(original.applyAdjustment).not.toHaveBeenCalled();
     expect(replacement.applyAdjustment).not.toHaveBeenCalled();
   });
@@ -5321,7 +5275,7 @@ describe("table adjustment editing recovery", () => {
     await chooseReason(el, "Complaint");
     drafts.listDrafts.mockClear();
     await press(el, inDialog(el, "[data-adjust-continue]"));
-    expect(bottomMessage(el)).toBe(codeMessage("draft.taken_over"));
+    expect(sheetMessage(el)).toBe(codeMessage("draft.taken_over"));
     expect(drafts.listDrafts).toHaveBeenCalledWith("v1", expect.any(Object));
     expect(drafts.saveDraft).not.toHaveBeenCalled();
     expect(drafts.takeOverDraft).not.toHaveBeenCalled();
@@ -5335,7 +5289,7 @@ describe("table adjustment editing recovery", () => {
     });
     const order = await openTable4(el);
     await previewComp(el, order);
-    await press(el, inDialog(el, "[data-adjust-confirm]"));
+    await press(el, confirmSheet(el));
     await pinPad(el, "1234");
     expect(api.applyAdjustment).toHaveBeenCalledWith(
       "wo-4",
@@ -5366,7 +5320,7 @@ describe("table adjustment editing recovery", () => {
     const { el } = await mountApp({ applyAdjustment: vi.fn(() => promise) });
     const order = await openTable4(el);
     await previewComp(el, order);
-    await press(el, inDialog(el, "[data-adjust-confirm]"));
+    await press(el, confirmSheet(el));
     const replacement = stubApi();
     el.api = replacement;
     await flush(el);
@@ -5401,10 +5355,10 @@ describe("table adjustment confirmation observations", () => {
       window.dispatchEvent(new Event("focus"));
       await expect.poll(() => listDrafts.mock.calls.length).toBeGreaterThan(calls);
       await flush(el);
-      await press(el, inDialog(el, "[data-adjust-confirm]"));
+      await press(el, confirmSheet(el));
       if (changedBill === "wo-4") {
         expect(api.applyAdjustment).not.toHaveBeenCalled();
-        expect(bottomMessage(el)).toBe(codeMessage("draft.out_of_date"));
+        expect(sheetMessage(el)).toBe(codeMessage("draft.out_of_date"));
         expect(drafts.saveDraft).not.toHaveBeenCalled();
       } else {
         expect(api.applyAdjustment).toHaveBeenCalledWith(
@@ -5412,7 +5366,7 @@ describe("table adjustment confirmation observations", () => {
           { ...ask, submissionId: expect.any(String) },
           expect.any(Object),
         );
-        expect(dialog(el)).toBeNull();
+        expect(sheet(el)).toBeNull();
       }
     },
   );
@@ -5618,7 +5572,7 @@ it("a Discount amount refusal returns to its amount field and permits correction
   await userEvent.fill(page.elementLocator(input), "5");
   await flush(el);
   await press(el, inDialog(el, "[data-adjust-continue]"));
-  await press(el, inDialog(el, "[data-adjust-confirm]"));
+  await press(el, confirmSheet(el));
   const corrected = inDialog(el, 'wt-price-input[name="amount"]') as HTMLElement & {
     error: string;
   };
@@ -5639,7 +5593,7 @@ it("a Discount preview cannot become a write after its bill is paid", async () =
   await flush(el);
   await press(el, inDialog(el, 'input[name="reason"][value="r-complaint"]'));
   await press(el, inDialog(el, "[data-adjust-continue]"));
-  const confirm = inDialog(el, "[data-adjust-confirm]");
+  const confirm = confirmSheet(el);
   expect(confirm).not.toBeNull();
   const store = order.draftStore;
   expect(store).toBeInstanceOf(DraftStore);
@@ -5647,7 +5601,7 @@ it("a Discount preview cannot become a write after its bill is paid", async () =
   store.billStatus = "settled";
   await press(el, confirm);
   expect(api.applyAdjustment).not.toHaveBeenCalled();
-  expect(dialog(el)).toBeNull();
+  expect(sheet(el)).toBeNull();
   expect(banner(el)!.textContent).toContain(codeMessage("bill.paid"));
 });
 
@@ -5662,13 +5616,13 @@ it.each(["en-GB", "es-ES"])(
     setLocale(locale);
     try {
       await previewComp(el, order);
-      await press(el, inDialog(el, "[data-adjust-confirm]"));
+      await press(el, confirmSheet(el));
       expect((inDialog(el, "wt-form-actions") as HTMLElement & { error: string }).error).toBe(
         codeMessage("fiscal.fingerprint_mismatch"),
       );
-      expect(dialog(el)!.busy).toBe(false);
+      expect(sheet(el)!.busy).toBe(false);
       expect(applyAdjustment).toHaveBeenCalledOnce();
-      emit(dialog(el)!, "adjust-confirm");
+      emit(sheet(el)!, "adjust-confirm");
       await flush(el);
       expect(applyAdjustment).toHaveBeenCalledTimes(2);
       expect(tableOrder(el).orderId).toBe(order.orderId);

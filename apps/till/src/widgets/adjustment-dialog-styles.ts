@@ -19,36 +19,6 @@ export const adjustmentDialogStyles = css`
     max-inline-size: none;
   }
 
-  wt-full-screen-panel .body {
-    padding: var(--wt-space-3);
-  }
-
-  wt-full-screen-panel .choice legend,
-  wt-segmented-control::part(label) {
-    color: var(--wt-color-text-muted);
-    font-size: var(--wt-font-size-sm);
-    font-weight: var(--wt-font-weight-bold);
-    letter-spacing: var(--wt-letter-spacing-caps);
-    text-transform: uppercase;
-  }
-
-  wt-segmented-control {
-    max-inline-size: none;
-  }
-
-  .reason-tiles {
-    display: grid;
-    gap: var(--wt-space-2);
-  }
-
-  wt-foot-button-bar {
-    --wt-foot-padding-inline: var(--wt-space-3);
-  }
-
-  .form-message {
-    padding-inline: var(--wt-space-3);
-  }
-
   .scope {
     margin: 0;
     font-weight: var(--wt-font-weight-bold);

@@ -2,10 +2,12 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { PendingDiscountView } from "@waitron/shared";
 import { TillApp } from "./till-app.js";
 import { cleanupWidgets, mountWidget } from "./widgets/test-helpers.js";
-import { setLocale } from "./i18n/t.js";
+import { fill, setLocale, t } from "./i18n/t.js";
+import { formatMoney } from "@waitron/shared";
+import { userEvent } from "vitest/browser";
 import { codeMessage } from "./i18n/codes.js";
 import type { TillCounterScreen } from "./screens/till-counter-screen.js";
-import type { TillAdjustmentDialog } from "./widgets/adjustment-dialog.js";
+import type { TillDiscountSheet } from "./widgets/discount-sheet.js";
 import {
   balanceOf,
   bill120,
@@ -402,7 +404,7 @@ describe("answering the sheet", () => {
     expect(api.listAdjustmentReasons).not.toHaveBeenCalled();
   });
 
-  describe("Give a different discount opens the comp window and its save sends replacesDiscountId", () => {
+  describe("Give a different discount opens the Discount sheet and its save sends replacesDiscountId", () => {
     const reasons = [
       {
         id: "r-1",
@@ -438,11 +440,12 @@ describe("answering the sheet", () => {
       await flush(el);
       inSheet(el, `[data-discount-check="${discountId}"] [data-check-replace]`)[0]!.click();
       await flush(el);
-      const comp = el.shadowRoot!.querySelector<TillAdjustmentDialog>("till-adjustment-dialog");
+      const comp = el.shadowRoot!.querySelector<TillDiscountSheet>("till-discount-sheet");
+      expect(el.shadowRoot!.querySelector("till-adjustment-dialog")).toBeNull();
       return { api, el, comp };
     }
 
-    async function save(el: TillApp, comp: TillAdjustmentDialog): Promise<void> {
+    async function save(el: TillApp, comp: TillDiscountSheet): Promise<void> {
       emit(comp, "adjust-preview", {
         action: "discount_percent",
         percentBp: 1000,
@@ -457,9 +460,11 @@ describe("answering the sheet", () => {
     it("on the bill", async () => {
       const { api, el, comp } = await giveDifferent(tooBig, "d-eur");
 
-      expect(comp, "the comp window").not.toBeNull();
+      expect(comp, "the Discount sheet").not.toBeNull();
       expect(comp!.target).toMatchObject({ lineId: null, total: "120.00" });
-      expect(sheet(el), "the sheet waits behind the comp window").toBeNull();
+      expect(comp!.backLabel).toBe("");
+      expect(comp!.anchor).toBeNull();
+      expect(sheet(el), "the check waits behind the Discount sheet").toBeNull();
       await save(el, comp!);
 
       expect(api.applyAdjustment).toHaveBeenCalledExactlyOnceWith(
@@ -470,7 +475,7 @@ describe("answering the sheet", () => {
       expect(sheet(el)).toBeNull();
     });
 
-    it("says, before and at the PIN step, which held discount it takes past its limit and by how much", async () => {
+    it("says at the PIN step which held discount it takes past its limit and by how much", async () => {
       const { api, el, comp } = await giveDifferent(tooBig, "d-eur");
       Object.assign(api, {
         listApprovers: vi.fn().mockResolvedValue([{ personId: "p-m", displayName: "Martha" }]),
@@ -498,15 +503,47 @@ describe("answering the sheet", () => {
         note: null,
       });
       await flush(el);
-      const shown = comp!.approvalWords;
       emit(comp!, "adjust-confirm");
       await flush(el, 6);
       const step = el.shadowRoot!.querySelector<HTMLElement & { reason?: string }>(
         "[data-adjust-approval]",
       );
 
-      expect(shown).toBe(words);
       expect(step?.reason).toBe(words);
+    });
+
+    it("says in the Discount sheet which discount the new one replaces", async () => {
+      const { api, el, comp } = await giveDifferent(tooBig, "d-eur");
+      vi.mocked(api.previewAdjustment).mockResolvedValue({
+        reduction: "12.00",
+        nominalValue: "12.00",
+        billTotal: { before: "120.00", after: "108.00" },
+        needsApproval: null,
+        lines: [],
+        replaces: { action: "discount_amount", percentBp: null, amount: "10.00" },
+      });
+      await comp!.updateComplete;
+      comp!.shadowRoot!.querySelector<HTMLElement>('[data-reason="r-1"]')!.click();
+      await flush(el, 6);
+      await vi.waitFor(() =>
+        expect(
+          comp!.shadowRoot!.querySelector("[data-discount-fact]")?.textContent?.trim(),
+        ).toContain(fill(t("adjust.replaces_amount"), { amount: formatMoney("10.00", "en") })),
+      );
+      expect(api.previewAdjustment).toHaveBeenCalledOnce();
+      expect(api.applyAdjustment).not.toHaveBeenCalled();
+    });
+
+    it("closes on Escape, saving nothing, and the check opens again", async () => {
+      const { api, el, comp } = await giveDifferent(tooBig, "d-eur");
+      await comp!.updateComplete;
+      await userEvent.keyboard("{Escape}");
+      await flush(el, 6);
+
+      expect(el.shadowRoot!.querySelector("till-discount-sheet")).toBeNull();
+      expect(api.applyAdjustment).not.toHaveBeenCalled();
+      await vi.waitFor(() => expect(sheet(el)).not.toBeNull());
+      expect(sentences(el)).toHaveLength(1);
     });
 
     it("on a dish", async () => {

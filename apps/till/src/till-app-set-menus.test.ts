@@ -1558,3 +1558,55 @@ it("an open pay window refreshes the Items menu name when only the bills read an
     );
   });
 });
+
+it("opens a set menu's Discount… as the Discount sheet with no Back, and Escape gives focus back to what opened it", async () => {
+  const lines = [
+    tabRow({ id: "daily-1", lineNo: 1, name: "Daily menu", unitPriceGross: "14.00" }),
+    tabRow({ id: "daily-2", lineNo: 2, name: "Daily menu", unitPriceGross: "14.00" }),
+  ];
+  const { el, screen } = await tableWithSetMenus({
+    getTabLines: vi.fn().mockResolvedValue({ lines, revision: 6 }),
+    listAdjustmentReasons: vi.fn().mockResolvedValue([
+      {
+        id: "r-1",
+        name: "Regular",
+        kind: "comp",
+        actions: ["comp", "discount_percent"],
+        noteRequired: false,
+        maxPercentBp: null,
+        maxAmount: null,
+      },
+    ]),
+  });
+  await vi.waitFor(() => expect(screen.lines).toHaveLength(2));
+  // The set menu's Discount… button sends this event (till-table-order-screen.set-menus.test.ts);
+  // a button of the screen stands in for it as what holds the focus.
+  const opener = screen.shadowRoot!.querySelector<HTMLElement>("[data-pay-sheet]")!;
+  opener.focus();
+  const target = {
+    lineId: "daily-2",
+    name: "Daily menu",
+    quantity: "1",
+    total: "14.00",
+    unitTotal: "14.00",
+  };
+  emitApp(screen, "adjust", { kind: "comp", target });
+  await flush(el);
+  const sheet = () => el.shadowRoot!.querySelector("till-discount-sheet");
+  await expect.poll(sheet).not.toBeNull();
+  expect(el.shadowRoot!.querySelector("till-adjustment-dialog")).toBeNull();
+  expect(sheet()!.target).toMatchObject({ lineId: "daily-2", total: "14.00" });
+  expect(sheet()!.backLabel).toBe("");
+  expect(sheet()!.anchor).toBeNull();
+  await sheet()!.updateComplete;
+  const step = sheet()!.shadowRoot!.querySelector("wt-step-sheet")!;
+  await step.updateComplete;
+  expect(step.shadowRoot!.querySelector("[part='back']")).toBeNull();
+  expect(sheet()!.style.getPropertyValue("--wt-row-actions-sheet-inline-inset").trim()).toBe(
+    `${screen.orderSheetInsets.start}px ${screen.orderSheetInsets.end}px`,
+  );
+
+  await userEvent.keyboard("{Escape}");
+  await expect.poll(sheet).toBeNull();
+  await expect.poll(() => screen.shadowRoot!.activeElement).toBe(opener);
+});

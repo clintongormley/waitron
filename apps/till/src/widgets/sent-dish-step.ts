@@ -74,3 +74,24 @@ export function counterStep(
     },
   };
 }
+
+/** A step a table raises from somewhere other than a sent dish's ⋮: a bottom sheet under the order
+ * column, with no Back, and `dismissed` handing focus back once a dismissal closes it. */
+export function orderStep(
+  root: ParentNode,
+  step: Omit<SentDishStepState, "busy">,
+  dismissed: () => void,
+): SentDishStep {
+  const screen = root.querySelector("till-table-order-screen");
+  return {
+    style: orderSheetPlacement(screen?.orderSheetInsets ?? { start: 0, end: 0 }),
+    anchor: null,
+    floor: null,
+    clear: null,
+    dismiss: () => {
+      if (!step.showing()) return;
+      step.close();
+      dismissed();
+    },
+  };
+}

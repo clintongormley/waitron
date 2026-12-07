@@ -14,7 +14,6 @@ interface FormFields {
   target: AdjustTarget;
   busy: boolean;
   canAct: () => boolean;
-  panel: boolean;
   partial: boolean;
   note: string;
   reason: AdjustmentReason | undefined;
@@ -176,7 +175,6 @@ export function renderAdjustmentForm(options: AdjustmentFields) {
   const {
     target,
     kind,
-    panel,
     partial,
     busy,
     reason,
@@ -227,7 +225,7 @@ export function renderAdjustmentForm(options: AdjustmentFields) {
       .disabled=${busy || hasErrors}
       @click=${onContinue}
     >
-      ${t(!panel ? "adjust.continue" : "adjust.review_comp")}
+      ${t("adjust.continue")}
     </wt-button>`,
   );
   return { fields, actions };
@@ -305,46 +303,24 @@ function amountField(fields: FormFields): TemplateResult | typeof nothing {
 }
 
 function discountKindChoice(fields: FormFields): TemplateResult {
-  const { discountKinds: kinds, panel, busy, discountKind, canAct, onDiscountKind } = fields;
+  const { discountKinds: kinds, busy, discountKind, canAct, onDiscountKind } = fields;
   return html`${
     kinds.length > 1
-      ? panel
-        ? html`<wt-segmented-control
-            name="discountKind"
-            equal-width
-            .label=${t("comp.how_much")}
-            .options=${kinds.map((kind) => ({
-              value: kind,
-              label: t(
-                kind === "free"
-                  ? "comp.free"
-                  : kind === "percent"
-                    ? "comp.a_percentage"
-                    : "comp.an_amount",
+      ? html`<fieldset class="choice" data-discount-kind ?disabled=${busy}>
+          <legend>${t("comp.how_much")}</legend>
+          <div class="options">
+            ${kinds.map((kind) =>
+              radio(
+                canAct,
+                "discountKind",
+                kind,
+                kind === "free" ? t("comp.free") : kind === "percent" ? "%" : "€",
+                discountKind === kind,
+                () => onDiscountKind(kind),
               ),
-            }))}
-            .value=${discountKind}
-            .disabled=${busy}
-            @wt-change=${(event: CustomEvent<{ value: CompKind }>) => {
-              event.stopPropagation();
-              onDiscountKind(event.detail.value);
-            }}
-          ></wt-segmented-control>`
-        : html`<fieldset class="choice" data-discount-kind ?disabled=${busy}>
-            <legend>${t("comp.how_much")}</legend>
-            <div class="options">
-              ${kinds.map((kind) =>
-                radio(
-                  canAct,
-                  "discountKind",
-                  kind,
-                  kind === "free" ? t("comp.free") : kind === "percent" ? "%" : "€",
-                  discountKind === kind,
-                  () => onDiscountKind(kind),
-                ),
-              )}
-            </div>
-          </fieldset>`
+            )}
+          </div>
+        </fieldset>`
       : nothing
   }`;
 }
@@ -378,7 +354,6 @@ function valueField({
 }
 
 function reasonChoice({
-  panel,
   errors,
   busy,
   canAct,
@@ -389,36 +364,21 @@ function reasonChoice({
 }: FormFields): TemplateResult {
   const error = errors.get("reason");
   const invalid = { required: true, ...(error === undefined ? {} : { errorId: "reason-error" }) };
-  return html`<fieldset
-    class="choice"
-    data-reasons
-    ?disabled=${busy}
-    aria-describedby=${panel ? (invalid.errorId ?? nothing) : nothing}
-  >
+  return html`<fieldset class="choice" data-reasons ?disabled=${busy}>
     <legend>
       ${t("adjust.reason")}<span class="required" data-reason-required aria-hidden="true">*</span>
     </legend>
-    <div class=${panel ? "reason-tiles" : "options"}>
+    <div class="options">
       ${offered.map((reason) =>
-        panel
-          ? html`<wt-choice-tile
-              data-reason=${reason.id}
-              check-position="start"
-              .label=${reason.name}
-              .selected=${reasonId === reason.id}
-              .disabled=${busy}
-              aria-invalid=${error === undefined ? nothing : "true"}
-              @click=${() => onReason(reason)}
-            ></wt-choice-tile>`
-          : radio(
-              canAct,
-              "reason",
-              reason.id,
-              reasonLabel(reason),
-              reasonId === reason.id,
-              () => onReason(reason),
-              invalid,
-            ),
+        radio(
+          canAct,
+          "reason",
+          reason.id,
+          reasonLabel(reason),
+          reasonId === reason.id,
+          () => onReason(reason),
+          invalid,
+        ),
       )}
     </div>
     ${fieldsetError("reason", error)}

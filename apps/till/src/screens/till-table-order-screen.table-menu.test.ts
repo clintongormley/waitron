@@ -982,6 +982,7 @@ describe("Table and bill actions", () => {
           total: expect.anything(),
           unitTotal: null,
         },
+        refocus: expect.any(Function),
       },
     ]);
     expect(invoice).toEqual([{ workingOrderId: "wo-2", revision: 6 }]);

@@ -9,12 +9,7 @@ import {
 import { customElement, property, state } from "lit/decorators.js";
 import { baseStyles, focusFirstInvalid, submitOnEnter, leaveCoordinatorFor } from "@waitron/ui";
 import type { DraftScope, LeaveCoordinator, LeaveReason, WtDialog } from "@waitron/ui";
-import { formMessage, formMessageStyles } from "@waitron/ui/src/components/wt-form-actions.js";
-import "@waitron/ui/src/components/wt-foot-button-bar.js";
-import "@waitron/ui/src/components/wt-choice-tile.js";
-import "@waitron/ui/src/components/wt-full-screen-panel.js";
-import "@waitron/ui/src/components/wt-segmented-control.js";
-import "@waitron/ui/src/components/wt-top-bar.js";
+import "@waitron/ui/src/components/wt-form-actions.js";
 import "@waitron/ui/src/components/wt-input.js";
 import "@waitron/ui/src/components/wt-number-stepper.js";
 import {
@@ -129,7 +124,6 @@ export class TillAdjustmentDialog extends LitElement {
     typedAmountEntryStyles,
     baseStyles,
     choiceRowStyles,
-    formMessageStyles,
     adjustmentDialogStyles,
   ];
 
@@ -164,8 +158,6 @@ export class TillAdjustmentDialog extends LitElement {
   /** The refusal still shown: it goes when the field it names changes, or at the next submission. */
   @state() private shownRefusal: string | null = null;
 
-  @property({ attribute: false }) panelInset?: number;
-  @property({ attribute: false }) panelBackLabel = "";
   @state() private active = true;
   #baseline?: AdjustmentDraft;
   #scope?: DraftScope<AdjustmentDraft>;
@@ -500,11 +492,8 @@ export class TillAdjustmentDialog extends LitElement {
   override render() {
     const target = this.#target();
     if (target === null) return nothing;
-    const panel = this.panelInset !== undefined;
-    const editing = this.preview === null || this.choice === null;
-    const title = panel
-      ? t("table.discount_bill_dialog")
-      : this.kind === "comp"
+    const title =
+      this.kind === "comp"
         ? t("comp.title")
         : this.kind === "discount"
           ? t("adjust.discount_bill_title")
@@ -519,37 +508,18 @@ export class TillAdjustmentDialog extends LitElement {
         ? this.#confirmStep(this.preview, this.choice)
         : this.#editStep(target);
     const body = html`<div class="body" ?data-fixed-width=${this.kind === "discount"}>
-      ${panel ? nothing : html`<p class="scope" data-adjust-scope>${this.#scopeTitle(target)}</p>`}
+      <p class="scope" data-adjust-scope>${this.#scopeTitle(target)}</p>
       ${step.fields}
     </div>`;
     return html`<wt-dialog
       ${trackDialog()}
       .open=${this.active}
       .beforeClose=${this.#scope ? this.#beforeClose : undefined}
-      ?full-screen=${panel}
-      .panelInset=${this.panelInset}
-      .heading=${panel ? "" : title}
-      .ariaLabel=${panel ? title : ""}
+      .heading=${title}
       .dismissible=${!this.busy}
       @wt-close=${(event: Event) => this.#closed(event)}
     >
-      ${
-        panel
-          ? html`<wt-full-screen-panel .bodyLabel=${title}>
-              <section slot="header">
-                <wt-top-bar
-                  wrap-heading
-                  .heading=${title}
-                  .subtitle=${this.#scopeTitle(target)}
-                  .backLabel=${editing ? this.panelBackLabel || t("action.back") : t("action.back")}
-                  .backDisabled=${this.busy}
-                  @wt-back=${() => this.#back()}
-                ></wt-top-bar>
-              </section>
-              ${body}${step.actions}
-            </wt-full-screen-panel>`
-          : html`${body}${step.actions}`
-      }
+      ${body}${step.actions}
     </wt-dialog>`;
   }
 
@@ -629,7 +599,6 @@ export class TillAdjustmentDialog extends LitElement {
       target,
       busy: this.busy,
       canAct: () => this.#canAct(),
-      panel: this.panelInset !== undefined,
       partial: this.#partial(),
       note: this.note,
       reason: this.#reason(),
@@ -751,11 +720,6 @@ export class TillAdjustmentDialog extends LitElement {
   }
 
   #stepActions(error: string, secondary: TemplateResult, primary?: TemplateResult) {
-    if (this.panelInset !== undefined)
-      return html`<div slot="footer">
-        ${formMessage(error)}
-        ${primary === undefined ? nothing : html`<wt-foot-button-bar>${primary}</wt-foot-button-bar>`}
-      </div>`;
     return html`<wt-form-actions slot="footer" .error=${error}
       >${secondary}${primary}</wt-form-actions
     >`;
@@ -846,11 +810,9 @@ export class TillAdjustmentDialog extends LitElement {
         ${
           preview.needsApproval !== null
             ? t("adjust.ask_approval")
-            : this.panelInset !== undefined
-              ? t("adjust.comp_amount").replace("{amount}", this.#money(preview.reduction))
-              : this.kind === "comp"
-                ? this.#compLabel(choice)
-                : t(DO[this.kind])
+            : this.kind === "comp"
+              ? this.#compLabel(choice)
+              : t(DO[this.kind])
         }
       </wt-button>`,
     );

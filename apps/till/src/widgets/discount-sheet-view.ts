@@ -4,14 +4,14 @@ import type { StaffMember } from "../api/device-session-api.js";
 import type { Adjusting } from "../state/bill-windows.js";
 import "./discount-sheet.js";
 import { countedNameText, wholePortions } from "./dish-format.js";
-import { sentDishStep } from "./sent-dish-step.js";
+import { orderStep, sentDishStep } from "./sent-dish-step.js";
 import { type ApproverRefusal } from "./supervisor-override-dialog.js";
 import "./supervisor-override-dialog.js";
 
 export interface DiscountSheetView {
   /** Where the table screen is drawn. */
   root: ParentNode;
-  open: Adjusting & { sentLineId: string };
+  open: Adjusting;
   /** What the bill has already taken; unknown when the till does not hold the bill. */
   received: string | undefined;
   approvers: StaffMember[] | undefined;
@@ -21,6 +21,8 @@ export interface DiscountSheetView {
   /** Whether `open` is still the adjustment being shown. */
   showing: () => boolean;
   close: () => void;
+  /** Gives focus back to what opened a sheet that no sent dish's ⋮ raised. */
+  refocus: () => void;
   preview: (event: Event) => void;
   confirm: () => void;
   approverConfirm: (event: Event) => void;
@@ -35,22 +37,22 @@ function dishSheetHeading({ target }: Adjusting): string {
   return countedNameText(n, target.name);
 }
 
-/** Discount… for a table's sent dish, as a step sheet where the dish's ⋮ sheet was, whose Back
- * reopens that sheet, with the PIN window over it. */
+/** A table's Discount sheet, with the PIN window over it: for a sent dish, where the dish's ⋮ sheet
+ * was, whose Back reopens that sheet; for anything else, under the order column with no Back. */
 export function discountSheetView(view: DiscountSheetView): TemplateResult {
   const { open } = view;
   const busy = open.busy || view.approvers !== undefined;
-  const step = sentDishStep(view.root, open.sentLineId, {
-    showing: view.showing,
-    close: view.close,
-    busy,
-  });
+  const state = { showing: view.showing, close: view.close, busy };
+  const step =
+    open.sentLineId === undefined
+      ? orderStep(view.root, state, view.refocus)
+      : sentDishStep(view.root, open.sentLineId, state);
   return html`<till-discount-sheet
       style=${styleMap(step.style)}
       .anchor=${step.anchor}
       .floor=${step.floor}
       .clear=${step.clear}
-      back-label=${dishSheetHeading(open)}
+      back-label=${open.sentLineId === undefined ? "" : dishSheetHeading(open)}
       .target=${open.target}
       .reasons=${open.reasons}
       .preview=${open.preview}
