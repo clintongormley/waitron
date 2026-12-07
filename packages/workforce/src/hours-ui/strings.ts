@@ -142,6 +142,24 @@ export const hoursViewEnglish = {
 
   "attendance.automatic_out_question":
     "Waitron clocked you out at {time}, the time of your last recorded activity.",
+  "hours.asked": "Asked to change",
+  "hours.disputed": "Disputed",
+  "hours.finished": "Finished days",
+  "hours.approve_all": "Approve all {count}",
+  "hours.approve": "Approve",
+  "hours.decline": "Decline",
+  "hours.take_worker_time": "Take {name}’s time",
+  "hours.manager_proposed": "Manager’s change",
+  "hours.you_changed": "You changed",
+  "hours.manager_changed": "{name} changed",
+  "hours.dispute_worker_says": "{name} says",
+  "hours.both_versions": "Both versions stay on the record.",
+  "hours.time_added_by_waitron": "({time} added by Waitron)",
+  "hours.edit": "Edit",
+  "hours.no_approvals": "No hours are waiting for your approval.",
+  "hours.approvals_reading": "Reading the hours to approve…",
+  "hours.cannot_approve_own": "Another manager must approve your hours.",
+  "hours.retry": "Retry",
 };
 
 export const hoursViewSpanish: Record<keyof typeof hoursViewEnglish, string> = {
@@ -289,6 +307,24 @@ export const hoursViewSpanish: Record<keyof typeof hoursViewEnglish, string> = {
 
   "attendance.automatic_out_question":
     "Waitron registró tu salida a la{plural} {time}, la hora de tu última actividad registrada.",
+  "hours.asked": "Cambios solicitados",
+  "hours.disputed": "En desacuerdo",
+  "hours.finished": "Días terminados",
+  "hours.approve_all": "Aprobar todos ({count})",
+  "hours.approve": "Aprobar",
+  "hours.decline": "Rechazar",
+  "hours.take_worker_time": "Aceptar la hora de {name}",
+  "hours.manager_proposed": "Cambio del responsable",
+  "hours.you_changed": "Has cambiado",
+  "hours.manager_changed": "{name} cambió",
+  "hours.dispute_worker_says": "{name} dice",
+  "hours.both_versions": "Las dos versiones quedan en el registro.",
+  "hours.time_added_by_waitron": "({time} la añadió Waitron)",
+  "hours.edit": "Editar",
+  "hours.no_approvals": "No hay horas pendientes de tu aprobación.",
+  "hours.approvals_reading": "Cargando las horas por aprobar…",
+  "hours.cannot_approve_own": "Otro responsable debe aprobar tus horas.",
+  "hours.retry": "Reintentar",
 };
 
 const attendanceStatuses = {

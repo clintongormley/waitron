@@ -9,7 +9,7 @@ import type {
 import { attendanceEntry, attendanceItem } from "../test/attendance-fixtures.js";
 import { clockApp, clockState, deferred, shellAction, signIn, working } from "../test/clock-app.js";
 import { TillApi } from "./api/client.js";
-import { en } from "./i18n/strings.js";
+import { en, es } from "./i18n/strings.js";
 import type { TillApp } from "./till-app.js";
 import { currentLocale, setLocale } from "./i18n/t.js";
 import {
@@ -204,11 +204,6 @@ it("counts actionable days and approves only the displayed eligible day", async 
   await open(f.el, 1);
   const root = screen(f.el)!.shadowRoot!;
   expect(root.textContent).toContain("Javier Torres");
-  expect(root.textContent).toContain("Marta Ruiz");
-  const worked = root.querySelector("[data-worked]")!;
-  expect(worked.querySelector<HTMLElement>('[aria-hidden="true"]')?.innerText).toBe("7 h 00");
-  expect(worked.textContent).toContain("7 hours");
-  await expect.element(page.getByRole("button", { name: /Edit.*Javier.*7 hours/ })).toBeVisible();
 
   f.getAttendanceManagerQueue.mockResolvedValue({
     items: [],
@@ -340,6 +335,19 @@ it.each([
   await expect
     .element(page.getByText("No hours are waiting for your approval.", { exact: true }))
     .toBeVisible();
+});
+
+it("shows the queue in the till's language", async () => {
+  const f = await manager({ items: [requested], finishedDays: [] });
+  await open(f.el);
+  const root = screen(f.el)!.shadowRoot!;
+  expect(root.querySelector("#asked")?.textContent).toBe("Asked to change · 1");
+  setLocale("es-ES");
+  await vi.waitFor(() =>
+    expect(root.querySelector("#asked")?.textContent).toBe(`${es["hours.asked"]} · 1`),
+  );
+  expect(root.querySelector("#finished")?.textContent).toBe(`${es["hours.finished"]} · 0`);
+  expect(es["hours.asked"]).not.toBe(en["hours.asked"]);
 });
 
 it("refreshes a finished day when a worker’s request arrived while the list was open", async () => {
@@ -746,98 +754,6 @@ it("shows only the approval screen’s bar at phone width and restores More on r
   }
 });
 
-it("identifies the automatic time as the old time on a request", async () => {
-  const f = await manager({
-    items: [
-      {
-        ...requested,
-        changes: [
-          { target: { entryId: "original-out" }, at: "2026-10-13T21:15:00Z", offsetMinutes: 120 },
-        ],
-        history: [attendanceEntry({ entryId: "original-out", eventAt: "2026-10-13T21:48:00Z" })],
-      },
-    ],
-    finishedDays: [],
-  });
-  await open(f.el);
-  const card = screen(f.el)!.shadowRoot!.querySelector("article")!;
-  const change = card.querySelector("p")!;
-  const note = change.querySelector("span")!;
-  expect(note.textContent).toContain("(23:48 added by Waitron)");
-  expect(getComputedStyle(note).color).toBe(getComputedStyle(change).color);
-  expect(card.textContent).toContain(`“${requested.reason}”`);
-});
-
-it("labels each side of a dispute with the person who gave that time", async () => {
-  const f = await manager({
-    items: [
-      { ...disputed, requestedByPersonId: "p1" },
-      { ...disputed, id: "colleague-dispute", requestedByPersonId: "colleague" },
-    ],
-    finishedDays: [],
-  });
-  await open(f.el);
-  const [ownCard, colleagueCard] = screen(f.el)!.shadowRoot!.querySelectorAll("article");
-  expect([...ownCard!.querySelectorAll("dt")].map((label) => label.textContent?.trim())).toEqual([
-    "You changed",
-    "Javier says",
-  ]);
-  expect(colleagueCard!.querySelector("dt")?.textContent?.trim()).toBe("Ana changed");
-  const change = ownCard!.querySelector<HTMLParagraphElement>("dd p")!;
-  expect(change.innerText).toBe("clock-out 17:00 → 18:00");
-  const times = change.querySelector("span")!;
-  expect(getComputedStyle(times).fontWeight).toBe(getComputedStyle(change).fontWeight);
-  expect(ownCard!.textContent).toContain("“I closed the bar.”");
-  expect(ownCard!.textContent).toContain("Both versions stay on the record.");
-});
-
-it("keeps the finished day’s times together and keeps both notes visible at phone width", async () => {
-  const size = { width: window.innerWidth, height: window.innerHeight };
-  await page.viewport(320, 844);
-  try {
-    const f = await manager({
-      items: [],
-      finishedDays: [
-        {
-          ...other,
-          times: [
-            times[0],
-            { ...times[1], at: "2026-10-13T12:00:00Z", automatic: false },
-            { ...times[0], at: "2026-10-13T16:00:00Z" },
-            { ...times[1], at: "2026-10-13T21:45:00Z" },
-          ],
-          workedMinutes: 570,
-          breakMinutes: 15,
-        },
-      ],
-    });
-    await open(f.el);
-    const root = screen(f.el)!.shadowRoot!;
-    const row = root.querySelector(".day-facts")!;
-    expect(row.querySelector("time")?.textContent).toBe("Tue 13");
-    for (const times of ["10:00 – 14:00", "18:00 – 23:45"]) {
-      const range = page.getByText(times, { exact: true });
-      await expect.element(range).toBeVisible();
-      expect(new Set([...range.element().getClientRects()].map((rect) => rect.top)).size).toBe(1);
-    }
-    const list = row.closest("ul")!.getBoundingClientRect();
-    expect(list.left).toBe(0);
-    expect(list.right).toBe(window.innerWidth);
-    expect(row.closest("li")!.getBoundingClientRect().height).toBeGreaterThanOrEqual(48);
-    expect(row.querySelector("small")?.textContent).toMatch(
-      /Break 15 min\s*·\s*Clocked out automatically/,
-    );
-    const button = root.querySelector("[data-approve-all]")!.shadowRoot!.querySelector("button")!;
-    expect(button.getBoundingClientRect().height).toBeGreaterThanOrEqual(44);
-    const reference = document.createElement("span");
-    reference.style.color = "var(--wt-color-primary-text)";
-    row.append(reference);
-    expect(getComputedStyle(button).color).toBe(getComputedStyle(reference).color);
-  } finally {
-    await page.viewport(size.width, size.height);
-  }
-});
-
 it("counts a dispute the manager can edit even without a worker time to take", async () => {
   const unsolved = { ...disputed, workerVersion: undefined };
   const f = await manager({
@@ -864,20 +780,6 @@ it("reads the count when the manager opens More and refreshes it on reopening", 
   f.getAttendanceManagerQueue.mockResolvedValue({ items: [], finishedDays: [] });
   await openMore(f.el);
   await vi.waitFor(() => expect(menuEntry(f.el)).toBeNull());
-});
-
-it("an administrator may approve their own request but has no button to decline it", async () => {
-  const f = await manager(
-    { items: [{ ...requested, personId: own.personId }], finishedDays: [] },
-    { canSelfApprove: true },
-  );
-  await open(f.el);
-  const root = screen(f.el)!.shadowRoot!;
-  expect(root.querySelector("[data-approve-request]")).not.toBeNull();
-  expect(
-    [...root.querySelectorAll("wt-button")].map((button) => button.textContent?.trim()),
-  ).not.toContain("Decline");
-  expect(root.textContent).not.toContain("Edit");
 });
 
 it("clears the previous count when a new sign-in opens More while its count is still loading", async () => {

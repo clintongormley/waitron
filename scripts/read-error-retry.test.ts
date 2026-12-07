@@ -39,7 +39,6 @@ const EXISTING: Readonly<Record<string, number>> = {
   "apps/dashboard/src/widgets/set-menu-dish-choices.ts": 1,
   "apps/dashboard/src/widgets/set-menu-dishes.ts": 1,
   "apps/till/src/screens/till-find-bill-screen.ts": 3,
-  "apps/till/src/screens/till-hours-approval-screen.ts": 1,
   "apps/till/src/screens/till-schedule-screen.ts": 1,
   "apps/till/src/widgets/device-zones-dialog.ts": 1,
   "apps/till/src/widgets/give-back-dialog.ts": 1,
@@ -47,6 +46,7 @@ const EXISTING: Readonly<Record<string, number>> = {
   "packages/ui/src/components/wt-delete-dialog.ts": 1,
   "packages/venue-service/src/dashboard/floor-plan-set-delete-dialog.ts": 1,
   "packages/venue-service/src/dashboard/period-delete-dialog.ts": 1,
+  "packages/workforce/src/hours-ui/hours-approval-queue.ts": 1,
 };
 const readFailure =
   /\b(?:(?:read|load)[_.-]?(?:error|failed)|could not be loaded|couldn't load)\b/i;
