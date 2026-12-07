@@ -8499,6 +8499,7 @@ export class TillApp extends LitElement {
     if (this.firstFloorView !== undefined) {
       if (poll !== true || this.#firstFloorRead === undefined)
         void this.#loadFloorData(undefined, poll !== true);
+      if (poll !== true && this.deviceZonesUnread) void this.#menuPoll.refreshContext();
       return;
     }
     if (poll === true) void this.#pollFloor();

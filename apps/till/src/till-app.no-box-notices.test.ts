@@ -504,32 +504,40 @@ describe("a handheld whose zones could not be read because no box answers", () =
   );
 });
 
-it("a handheld's Try again reads its zones again once a box answers", async () => {
-  const answering = { box: false };
-  const router = new ServerRouter({
-    origin: BOX,
-    fetchImpl: boxFetch(answering),
-    storage: memoryStorage(),
-  });
-  const getDeviceZones = failed();
-  const { el } = await mountWidget<TillApp>("till-app", {
-    api: stubApi({ getDeviceZones }),
-    router,
-    smallScreen: true,
-  });
-  await flush(el);
-  emit(lock(el), "logged-in", { personId: "p1", displayName: "Ana", permissions: [] });
-  await flush(el);
-  await router.probeNow();
-  await flush(el, 10);
-  await vi.waitFor(() => expect(noBoxAction(el.shadowRoot!)).not.toBeNull());
-  const reads = getDeviceZones.mock.calls.length;
-  answering.box = true;
-  getDeviceZones.mockResolvedValue(deviceZonesFixture(undefined, ["z1"]));
+it.each([
+  ["the shell's", {}],
+  ["the Floor's, its tables unread too,", { getTablesState: failed() }],
+])(
+  "a handheld's Try again, %s reads its zones again once a box answers",
+  async (_case, failing) => {
+    const answering = { box: false };
+    const router = new ServerRouter({
+      origin: BOX,
+      fetchImpl: boxFetch(answering),
+      storage: memoryStorage(),
+    });
+    const getDeviceZones = failed();
+    const { el } = await mountWidget<TillApp>("till-app", {
+      api: stubApi({ getDeviceZones, ...failing }),
+      router,
+      smallScreen: true,
+    });
+    await flush(el);
+    emit(lock(el), "logged-in", { personId: "p1", displayName: "Ana", permissions: [] });
+    await flush(el);
+    await router.probeNow();
+    await flush(el, 10);
+    const tryAgain = () =>
+      deepButtons(el.shadowRoot!).filter((b) => b.textContent!.trim() === t("server.try_again"));
+    await vi.waitFor(() => expect(tryAgain()).toHaveLength(1));
+    const reads = getDeviceZones.mock.calls.length;
+    answering.box = true;
+    getDeviceZones.mockResolvedValue(deviceZonesFixture(undefined, ["z1"]));
 
-  noBoxAction(el.shadowRoot!)!.click();
+    tryAgain()[0]!.click();
 
-  await vi.waitFor(() => expect(getDeviceZones.mock.calls.length).toBeGreaterThan(reads));
-  await flush(el, 10);
-  expect(deepText(el.shadowRoot!)).not.toContain(t("device_zones.read_failed"));
-});
+    await vi.waitFor(() => expect(getDeviceZones.mock.calls.length).toBeGreaterThan(reads));
+    await flush(el, 10);
+    expect(deepText(el.shadowRoot!)).not.toContain(t("device_zones.read_failed"));
+  },
+);
