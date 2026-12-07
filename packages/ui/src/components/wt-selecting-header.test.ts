@@ -445,3 +445,163 @@ describe("cancelling", () => {
     expect(event.defaultPrevented).toBe(false);
   });
 });
+
+describe("while a save holds the selection", () => {
+  it("refuses Escape and focusCancel while Cancel is disabled, and takes both again once it is not", async () => {
+    const el = (await mountInShadowRoot(
+      '<wt-selecting-header open cancel-disabled label="3 selected" cancel-label="Cancel"></wt-selecting-header>',
+    )) as WtSelectingHeader;
+    let cancelled = 0;
+    el.addEventListener("wt-selecting-cancel", () => cancelled++);
+    const escape = () =>
+      cancel(el)!.dispatchEvent(
+        new KeyboardEvent("keydown", { key: "Escape", bubbles: true, composed: true }),
+      );
+    escape();
+    expect(cancelled).toBe(0);
+    expect(el.focusCancel()).toBe(false);
+    expect(el.shadowRoot!.activeElement).toBeNull();
+
+    el.cancelDisabled = false;
+    await el.updateComplete;
+    expect(el.focusCancel()).toBe(true);
+    expect(el.shadowRoot!.activeElement).toBe(cancel(el));
+    escape();
+    expect(cancelled).toBe(1);
+
+    el.open = false;
+    await el.updateComplete;
+    expect(el.focusCancel()).toBe(false);
+  });
+});
+
+it("names Cancel by its accessible label where the screen gives one", async () => {
+  const el = (await mount(
+    '<wt-selecting-header open label="3 selected" cancel-label="Cancel" cancel-accessible-label="Cancel selection">',
+  )) as WtSelectingHeader;
+  await expect.element(page.getByRole("button", { name: "Cancel selection" })).toBeVisible();
+  el.cancelAccessibleLabel = "";
+  await el.updateComplete;
+  await expect.element(page.getByRole("button", { name: "Cancel" })).toBeVisible();
+});
+
+it("shows no actions and takes no height while a dashboard bar is closed", async () => {
+  const el = await dashboardBar();
+  el.parentElement!.style.inlineSize = "900px";
+  await el.updateComplete;
+  expect(el.shadowRoot!.querySelectorAll("wt-button, wt-row-actions")).toHaveLength(0);
+  expect(el.getBoundingClientRect().height).toBe(0);
+});
+
+it("reports which action has focus, and none while nothing in the bar has it", async () => {
+  const el = await dashboardBar();
+  el.open = true;
+  await el.updateComplete;
+  expect(el.focusedAction()).toBeUndefined();
+  el.focusAction("delete");
+  expect(el.focusedAction()).toBe("delete");
+  el.focusCancel();
+  expect(el.focusedAction()).toBeUndefined();
+});
+
+it("keeps the count as wide as its widest label, so the actions do not move as the count grows", async () => {
+  const el = await dashboardBar();
+  el.parentElement!.style.inlineSize = "900px";
+  el.open = true;
+  el.label = "22 selected";
+  await el.updateComplete;
+  const wide = region(el).getBoundingClientRect().width;
+  el.label = "2 selected";
+  await el.updateComplete;
+  const narrow = region(el).getBoundingClientRect().width;
+  expect(narrow).toBeLessThan(wide);
+  el.countWidthLabel = "22 selected";
+  await el.updateComplete;
+  expect(region(el).getBoundingClientRect().width).toBe(wide);
+});
+
+it("draws each desktop action once in order, and keeps a running one focusable and the same width", async () => {
+  const el = (await mountThemed(
+    '<wt-selecting-header layout="dashboard" open label="2 selected" cancel-label="Cancel" more-label="More actions">',
+    "light",
+  )) as WtSelectingHeader;
+  el.style.inlineSize = "900px";
+  const actions = (
+    state: Partial<Record<"move" | "available" | "unavailable" | "delete", object>>,
+  ) => [
+    { id: "move", label: "Move to…", ...state.move },
+    { id: "available", label: "Mark available", loading: false, ...state.available },
+    { id: "unavailable", label: "Mark unavailable", loading: false, ...state.unavailable },
+    { id: "delete", label: "Delete", destructive: true, ...state.delete },
+  ];
+  el.actions = actions({});
+  await vi.waitFor(() => expect(el.hasAttribute("data-compact")).toBe(false));
+  await el.updateComplete;
+  const button = (name: string) =>
+    page.getByRole("button", { name, exact: true }).element() as HTMLButtonElement;
+  expect(
+    [...el.shadowRoot!.querySelectorAll("wt-button")].map((found) => found.textContent!.trim()),
+  ).toEqual(["Move to…", "Mark available", "Mark unavailable", "Delete", "Cancel"]);
+  const clear = "rgba(0, 0, 0, 0)";
+  expect(getComputedStyle(button("Delete")).backgroundColor).not.toBe(clear);
+  const idleWidth = button("Mark available").getBoundingClientRect().width;
+
+  el.actions = actions({
+    move: { disabled: true },
+    available: { disabled: true, loading: true },
+    unavailable: { disabled: true },
+    delete: { disabled: true },
+  });
+  await el.updateComplete;
+  await new Promise((resolve) => setTimeout(resolve));
+  expect(button("Move to…").disabled).toBe(true);
+  expect(button("Mark unavailable").disabled).toBe(true);
+  const running = button("Mark available");
+  expect(running.disabled).toBe(false);
+  expect(running.getAttribute("aria-busy")).toBe("true");
+  expect(running.getBoundingClientRect().width).toBe(idleWidth);
+  expect(button("Delete").disabled).toBe(true);
+  expect(getComputedStyle(button("Delete")).backgroundColor).toBe(clear);
+
+  el.actions = actions({ delete: { disabled: true, loading: true } });
+  await el.updateComplete;
+  await new Promise((resolve) => setTimeout(resolve));
+  expect(button("Delete").disabled).toBe(true);
+  expect(getComputedStyle(button("Delete")).backgroundColor).not.toBe(clear);
+});
+
+it("keeps More open to a running action at phone width, with only the actions it holds, and returns focus to it", async () => {
+  const el = (await mount(
+    '<wt-selecting-header layout="dashboard" open label="2 selected" cancel-label="Cancel" more-label="More actions">',
+  )) as WtSelectingHeader;
+  el.style.inlineSize = "350px";
+  el.actions = [
+    { id: "move", label: "Move to…" },
+    { id: "available", label: "Mark available", loading: true, disabled: true },
+    { id: "unavailable", label: "Mark unavailable", loading: false, disabled: true },
+    { id: "delete", label: "Delete", destructive: true },
+  ];
+  const more = page.getByRole("button", { name: "More actions" });
+  await vi.waitFor(() => expect(more.query()).not.toBeNull());
+  expect((more.element() as HTMLButtonElement).disabled).toBe(false);
+  const bar = el.shadowRoot!.querySelector("wt-row-actions")!;
+  expect(bar.querySelector('wt-spinner[slot="badge"]')).not.toBeNull();
+  await more.click();
+  const items = page.getByRole("menuitem").elements() as HTMLButtonElement[];
+  expect(items.map((item) => [item.textContent!.trim(), item.disabled])).toEqual([
+    ["Mark available", true],
+    ["Mark unavailable", true],
+  ]);
+  await userEvent.keyboard("{Escape}");
+
+  const chosen: unknown[] = [];
+  el.addEventListener("wt-selecting-action", (event) => chosen.push((event as CustomEvent).detail));
+  el.actions = el.actions.map(({ id, label, destructive }) => ({ id, label, destructive }));
+  await el.updateComplete;
+  expect(bar.querySelector('wt-spinner[slot="badge"]')).toBeNull();
+  await more.click();
+  await page.getByRole("menuitem", { name: "Mark unavailable" }).click();
+  expect(chosen).toEqual([{ action: "unavailable" }]);
+  expect(page.getByRole("menuitem").query()).toBeNull();
+  expect(more.element().matches(":focus")).toBe(true);
+});
