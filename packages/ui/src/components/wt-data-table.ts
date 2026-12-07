@@ -59,6 +59,7 @@ import {
   copyChoices,
   filterChoice,
   isFilterChoice,
+  persistTableFilterChanges,
   persistTableView,
   sameChoices,
   sameValues,
@@ -1771,7 +1772,7 @@ export class WtDataTable<Row = unknown> extends LitElement {
       sameValues(values, this.#activeValues(column)) &&
       (values.length > 0 || stored === undefined || stored.length === 0)
     ) {
-      if (wasTemporary) this.#persistView();
+      if (wasTemporary) this.#persistView([key]);
       return;
     }
     if (!remember && !this.#temporaryFilters.has(key)) this.#temporaryFilters.set(key, stored);
@@ -1786,7 +1787,7 @@ export class WtDataTable<Row = unknown> extends LitElement {
     this.filterSelections = next;
     this.filterColumnWidths = widths;
     if (widths) this.#hostObserver.observe(this);
-    this.#persistView();
+    this.#persistView(remember ? [key] : []);
     this.dispatchEvent(
       new CustomEvent("wt-filter-change", {
         detail: { filters: copyChoices(next) },
@@ -1826,11 +1827,14 @@ export class WtDataTable<Row = unknown> extends LitElement {
         .map((column): [string, FilterChoice] => [column.key, column.filter?.multiple ? [] : ""]),
     );
     if (sameChoices(next, this.filterSelections) && this.#temporaryFilters.size === 0) return;
+    const changedColumns = [
+      ...new Set([...Object.keys(this.filterSelections), ...Object.keys(next)]),
+    ];
     this.#temporaryFilters.clear();
     this.filterSelections = next;
     this.filterColumnWidths = widths;
     if (widths) this.#hostObserver.observe(this);
-    this.#persistView();
+    this.#persistView(changedColumns);
     this.dispatchEvent(
       new CustomEvent("wt-filter-change", {
         detail: { filters: copyChoices(next) },
@@ -1908,9 +1912,12 @@ export class WtDataTable<Row = unknown> extends LitElement {
     return stops;
   }
 
-  #persistView(): void {
-    // A short list opened with a link has not read the previous view yet.
-    if (this.activeToolsOnly && !this.#restored) return;
+  #persistView(editedFilters: readonly string[] = []): void {
+    // A short list opened with a link can save a filter change before restoring the rest of the view.
+    if (this.activeToolsOnly && !this.#restored) {
+      persistTableFilterChanges(this.viewKey, editedFilters, this.filterSelections);
+      return;
+    }
     persistTableView(
       this.viewKey,
       {

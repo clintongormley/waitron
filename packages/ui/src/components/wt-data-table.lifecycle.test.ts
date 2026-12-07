@@ -111,6 +111,35 @@ test("focuses the table when an empty focused search disappears", async () => {
   expect(el.shadowRoot!.activeElement).toBe(part(el, ".scroll"));
 });
 
+test("restores a saved filter beneath a linked filter when an initially short table grows", async () => {
+  sessionStorage.setItem("items", JSON.stringify({ filters: { status: "off" } }));
+  const el = await itemTable({ viewKey: "items", activeToolsOnly: true });
+  el.chooseFilter("status", ["on"], { remember: false });
+  el.activeToolsOnly = false;
+  await el.updateComplete;
+  expect(el.shownKeys()).toEqual(["food", "drinks"]);
+  el.restoreFilter("status");
+  await el.updateComplete;
+  expect(el.shownKeys()).toEqual(["eggs"]);
+});
+
+test("remembers removal of a short linked filter before the saved view is read", async () => {
+  sessionStorage.setItem(
+    "items",
+    JSON.stringify({ sortKey: "name", sortDirection: "descending", filters: { status: "off" } }),
+  );
+  const el = await itemTable({ viewKey: "items", activeToolsOnly: true });
+  el.chooseFilter("status", ["on"], { remember: false });
+  await el.updateComplete;
+  await userEvent.click(part(el, ".filter-tag wt-icon-button"));
+  expect(el.shownKeys()).toEqual(["food", "eggs", "drinks"]);
+  el.remove();
+
+  const reopened = await itemTable({ viewKey: "items" });
+  expect(reopened.shownKeys()).toEqual(["food", "eggs", "drinks"]);
+  expect(part(reopened, 'th[part="column-name"]').getAttribute("aria-sort")).toBe("descending");
+});
+
 test("fits Filters and Search side by side in a phone-width table without a chooser", async () => {
   const el = await itemTable({ searchable: true, columns: [nameColumn, statusColumn] });
   el.style.width = "390px";

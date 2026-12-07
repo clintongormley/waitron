@@ -36,7 +36,9 @@ function scanTables(source: string) {
           const from = tag.index! + attr.index! + attr[0].indexOf("=") + 1;
           attributes.set(attr[1]!, original.slice(from, from + attr[2]!.length));
         }
-        const toolsBinding = attributes.get("?active-tools-only");
+        const toolsBinding = /\ssearchable(?=\s|>)/.test(tag[0])
+          ? attributes.get("?active-tools-only")
+          : undefined;
         tables.push({
           label: attributes.get("aria-label") ?? "",
           key: attributes.has("viewKey"),
