@@ -110,11 +110,10 @@ export const restoreEn = {
   "cloud_restore.choose_copy": "Choose the copy to restore",
   "cloud_restore.no_checked_copies": "Waitron Cloud has no checked copy of this venue yet.",
   "cloud_restore.review_fixes_choice": "Reviewing fixes this choice.",
-  "cloud_restore.selection.stale": "Choose a copy from the updated list.",
-  "cloud_restore.selection.fixed":
-    "To choose a different copy, use Close recovery access in Waitron Cloud and start a new request.",
+  "cloud_restore.selection.stale": "The backup choice is out of date.",
+  "cloud_restore.selection.fixed": "The backup choice is locked for this recovery request.",
   "cloud_restore.selection.approve_again":
-    "Approve this same request again in Waitron Cloud, then choose the copy again.",
+    "Waitron Cloud could not verify this recovery request’s approval.",
   "cloud_restore.later_changes": "Later changes will not be in this restored venue.",
   "cloud_restore.acknowledge":
     "I confirm the old box and surviving peers are stopped, and I accept losing changes after this snapshot.",
@@ -303,11 +302,11 @@ export const restoreEs: Record<keyof typeof restoreEn, string> = {
   "cloud_restore.no_checked_copies":
     "Waitron Cloud todavía no tiene ninguna copia comprobada de este local.",
   "cloud_restore.review_fixes_choice": "Al revisar, esta elección queda fijada.",
-  "cloud_restore.selection.stale": "Elige una copia de la lista actualizada.",
+  "cloud_restore.selection.stale": "La selección de la copia está desactualizada.",
   "cloud_restore.selection.fixed":
-    "Para elegir otra copia, usa Cerrar acceso de recuperación en Waitron Cloud e inicia una nueva solicitud.",
+    "La elección de la copia está bloqueada para esta solicitud de recuperación.",
   "cloud_restore.selection.approve_again":
-    "Vuelve a aprobar esta misma solicitud en Waitron Cloud y elige la copia de nuevo.",
+    "Waitron Cloud no ha podido verificar la aprobación de esta solicitud de recuperación.",
   "cloud_restore.later_changes": "Los cambios posteriores no estarán en este local restaurado.",
   "cloud_restore.acknowledge":
     "Confirmo que el servidor anterior y los demás servidores que queden están detenidos, y acepto perder los cambios posteriores a esta instantánea.",
@@ -498,11 +497,11 @@ export const restoreCa: Record<keyof typeof restoreEn, string> = {
   "cloud_restore.no_checked_copies":
     "Waitron Cloud encara no té cap còpia verificada d’aquest local.",
   "cloud_restore.review_fixes_choice": "Quan revisis la còpia, la tria quedarà fixada.",
-  "cloud_restore.selection.stale": "Tria una còpia de la llista actualitzada.",
+  "cloud_restore.selection.stale": "La tria de la còpia ha quedat desactualitzada.",
   "cloud_restore.selection.fixed":
-    "Per triar una altra còpia, selecciona Tanca l’accés de recuperació a Waitron Cloud i inicia una sol·licitud nova.",
+    "La tria de la còpia està bloquejada per a aquesta sol·licitud de recuperació.",
   "cloud_restore.selection.approve_again":
-    "Torna a aprovar la mateixa sol·licitud a Waitron Cloud i torna a triar la còpia.",
+    "Waitron Cloud no ha pogut verificar l’aprovació d’aquesta sol·licitud de recuperació.",
   "cloud_restore.later_changes": "El local restaurat no inclourà els canvis posteriors.",
   "cloud_restore.acknowledge":
     "Confirmo que el servidor antic i la resta de servidors estan aturats i accepto perdre els canvis posteriors a la instantània.",
@@ -623,9 +622,9 @@ export const restoreValencia = {
     "Waitron Cloud encara no té cap còpia verificada d’este local.",
   "cloud_restore.review_fixes_choice": "Quan revises la còpia, la tria quedarà fixada.",
   "cloud_restore.selection.fixed":
-    "Per a triar una altra còpia, selecciona Tanca l’accés de recuperació en Waitron Cloud i inicia una sol·licitud nova.",
+    "La tria de la còpia està bloquejada per a esta sol·licitud de recuperació.",
   "cloud_restore.selection.approve_again":
-    "Torna a aprovar la mateixa sol·licitud en Waitron Cloud i torna a triar la còpia.",
+    "Waitron Cloud no ha pogut verificar l’aprovació d’esta sol·licitud de recuperació.",
   "cloud_restore.acknowledge":
     "Confirme que el servidor antic i la resta de servidors estan parats i accepte perdre els canvis posteriors a la instantània.",
   "cloud_restore.acknowledge_missing":
