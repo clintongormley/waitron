@@ -123,11 +123,11 @@ it("closing Print again's sheet without Back leaves no step behind, so Back leav
   expect(location.pathname).toBe(findPath);
 });
 
-it("Forward after Back reopens Print again's sheet on the same receipt", async () => {
-  const { el, receiptPath } = await foundReceipt();
+it("Forward after Back leaves Print again's sheet closed on the receipt, as Pay and its camera stay closed", async () => {
+  const { el, findPath, receiptPath } = await foundReceipt();
   await openSheet(el);
-  const sheetPath = location.pathname;
-  expect(sheetPath).not.toBe(receiptPath);
+  const receipt = ticket(el);
+  expect(location.pathname).not.toBe(receiptPath);
   await back(el);
   expect(sheetOpen(el)).toBe(false);
 
@@ -137,12 +137,13 @@ it("Forward after Back reopens Print again's sheet on the same receipt", async (
   history.forward();
   await forward;
   await flush(el);
-  await expect.poll(() => sheetOpen(el)).toBe(true);
-  expect(location.pathname).toBe(sheetPath);
+  await expect.poll(() => location.pathname).toBe(receiptPath);
+  expect(sheetOpen(el)).toBe(false);
+  expect(ticket(el)).toBe(receipt);
 
   await back(el);
-  expect(sheetOpen(el)).toBe(false);
-  expect(location.pathname).toBe(receiptPath);
+  await expect.poll(() => ticket(el)).toBeNull();
+  expect(location.pathname).toBe(findPath);
 });
 
 /** The dimmed page around the sheet, which wt-row-actions draws as its popup. */
@@ -188,27 +189,6 @@ it.each([
     expect(location.pathname).toBe(findPath);
   },
 );
-
-it("Forward after Back reopens Print again's sheet opened again after Escape closed it", async () => {
-  const { el, receiptPath } = await foundReceipt();
-  await openSheet(el);
-  await userEvent.keyboard("{Escape}");
-  await flush(el);
-  await expect.poll(() => location.pathname).toBe(receiptPath);
-  await openSheet(el);
-  const sheetPath = location.pathname;
-  await back(el);
-  expect(sheetOpen(el)).toBe(false);
-
-  const forward = new Promise<void>((resolve) =>
-    window.addEventListener("popstate", () => resolve(), { once: true }),
-  );
-  history.forward();
-  await forward;
-  await flush(el);
-  await expect.poll(() => sheetOpen(el)).toBe(true);
-  expect(location.pathname).toBe(sheetPath);
-});
 
 it.each([
   ["closed", false],
