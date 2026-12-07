@@ -205,7 +205,7 @@ const CODE_MESSAGES: Record<string, { en: string; es: string }> = {
     es: "Ya hay clientes sentados en esta mesa",
   },
   "booking.table_off_layout": {
-    en: "That table is off the floor at the time of the booking.",
+    en: "That table isn't on the plan at the time of the booking.",
     es: "Esa mesa no está en el plano a la hora de la reserva.",
   },
   "booking.invalid_transition": {
