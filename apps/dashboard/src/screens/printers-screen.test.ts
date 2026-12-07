@@ -963,6 +963,9 @@ describe("guided printer calibration", () => {
   });
 
   it("gives the sample and drawer test secondary buttons and the segments 44 px tap targets", async () => {
+    const locale = currentLocale();
+    setLocale("es-ES");
+    onTestFinished(() => setLocale(locale));
     const el = await openCalibration(stubApi());
     q(el, "[data-test=calibration-next]")!.click();
     await flush(el);
@@ -977,11 +980,13 @@ describe("guided printer calibration", () => {
     await flush(el);
     const drawer = q(el, "[data-test=test-printer-drawer]") as HTMLElementTagNameMap["wt-button"];
     expect(drawer.variant).toBe("secondary");
-    const choices = [
-      ...q(el, 'wt-segmented-control[name="printer-cash-drawer"]')!.shadowRoot!.querySelectorAll(
-        "[role=radio]",
-      ),
-    ].map((choice) => choice.getBoundingClientRect());
+    const drawerQuestion = q(el, 'wt-segmented-control[name="printer-cash-drawer"]')!.shadowRoot!;
+    const labelText = document.createRange();
+    labelText.selectNodeContents(drawerQuestion.querySelector('[part="label"]')!);
+    expect(labelText.getClientRects()).toHaveLength(1);
+    const choices = [...drawerQuestion.querySelectorAll("[role=radio]")].map((choice) =>
+      choice.getBoundingClientRect(),
+    );
     expect(choices[0]!.height).toBeGreaterThanOrEqual(44);
     expect(Math.abs(choices[0]!.width - choices[1]!.width)).toBeLessThan(1);
   });

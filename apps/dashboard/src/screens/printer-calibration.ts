@@ -129,12 +129,11 @@ export const printerCalibrationStyles = css`
     border-radius: var(--wt-radius-md);
     background: var(--wt-color-bg);
   }
-  .calibration wt-segmented-control {
+  .calibration wt-segmented-control::part(choices) {
     width: max-content;
     min-width: min(calc(var(--wt-space-6) * 7.5), 100%);
-    max-width: 100%;
   }
-  .calibration wt-segmented-control:not([name="printer-drawer-result"]) {
+  .calibration wt-segmented-control:not([name="printer-drawer-result"])::part(choices) {
     width: min(calc(var(--wt-space-6) * 7.5), 100%);
   }
   .calibration wt-segmented-control::part(label) {
