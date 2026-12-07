@@ -735,6 +735,11 @@ export class TillApp extends LitElement {
       return now !== before && now?.kind === "invoice" && now.saleId === saleId;
     },
     focusTicket: () => void this.renderRoot.querySelector("till-ticket-view")?.focusFullInvoice(),
+    readOffer: () =>
+      this.renderRoot
+        .querySelector("till-ticket-view")
+        ?.shadowRoot?.querySelector("till-receipt-customer-change")
+        ?.read(),
     receipt: () => this.historicalReceipt,
   });
 

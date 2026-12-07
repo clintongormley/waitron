@@ -17,6 +17,8 @@ export interface CustomerChangeFlowDeps {
   openInvoice(saleId: string): Promise<boolean>;
   /** Hands focus back to the ticket once the screen closes. */
   focusTicket(): void;
+  /** Has the ticket's Change customer offer read again. */
+  readOffer(): void;
   /** The receipt the ticket shows now: a new object at each opening. */
   receipt(): object | null;
 }
@@ -26,6 +28,8 @@ export class CustomerChangeFlow {
   readonly #deps: CustomerChangeFlowDeps;
   #open: CustomerChange | null = null;
   #done: { receipt: object; line: string } | null = null;
+  /** The receipt the ticket showed when the screen opened. */
+  #from: object | null = null;
   /** The end line waiting for the invoice to open again; dropped by a sign-out or a new opening. */
   #pending: { line: string } | null = null;
 
@@ -35,13 +39,14 @@ export class CustomerChangeFlow {
 
   start({ saleId, view }: CustomerChangeOpen): void {
     this.#open = new CustomerChange(saleId, view);
+    this.#from = this.#deps.receipt();
     this.#done = this.#pending = null;
     this.#deps.host.requestUpdate();
   }
 
   /** Drops the screen, as a sign-out must. */
   close(): void {
-    this.#open = null;
+    this.#open = this.#from = null;
     this.#done = this.#pending = null;
     this.#deps.host.requestUpdate();
   }
@@ -53,16 +58,20 @@ export class CustomerChangeFlow {
 
   #left(open: CustomerChange, outcome?: CustomerChangeOutcome): void {
     if (this.#open !== open) return;
+    const from = this.#from;
     this.close();
     if (outcome === undefined) return this.#deps.focusTicket();
     const pending = (this.#pending = { line: customerChangeDone(outcome, open.view.latestNumber) });
     const shown = outcome.kind === "reissued" ? outcome.invoice.saleId : open.saleId;
     void this.#deps.openInvoice(shown).then((opened) => {
       const receipt = this.#deps.receipt();
-      if (opened && this.#pending === pending && receipt !== null) {
+      // Still the ticket the change was made from, showing what the box held before it.
+      const stayed = !opened && receipt !== null && receipt === from;
+      if ((opened || stayed) && this.#pending === pending && receipt !== null) {
         this.#done = { receipt, line: pending.line };
         this.#deps.host.requestUpdate();
       }
+      if (stayed) this.#deps.readOffer();
       this.#deps.focusTicket();
     });
   }

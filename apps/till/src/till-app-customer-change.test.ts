@@ -135,23 +135,31 @@ describe("Change customer from Find a bill", () => {
     );
   });
 
-  it("shows no end line over the old ticket when the new invoice cannot be read", async () => {
+  it("puts the end line over the old ticket when the new invoice cannot be read, and reads its offer again", async () => {
     const receipt = vi.fn((saleId: string) =>
       saleId === "invoice-8"
         ? Promise.reject(new TypeError("Failed to fetch"))
         : Promise.resolve({ ...invoiceOf("120.00"), invoiceNumber: "FF-0007", invoiceType: "F1" }),
     );
-    const { el, tile, ticket } = await openInvoice([...till.capabilities, "take-orders"], receipt);
+    const { el, tile, ticket, readCustomerChange } = await openInvoice(
+      [...till.capabilities, "take-orders"],
+      receipt,
+    );
     await vi.waitFor(() => expect(tile()).not.toBeNull());
+    readCustomerChange.mockResolvedValue(changeView({ latestNumber: "R/2", offered: false }));
     tile()!.click();
     await flush(el);
     el.shadowRoot!.querySelector("till-customer-change-screen")!.dispatchEvent(
       new CustomEvent("customer-change-done", { detail: moved }),
     );
     await vi.waitFor(() => expect(receipt).toHaveBeenCalledWith("invoice-8", expect.anything()));
-    await flush(el);
-    await flush(el);
+    await vi.waitFor(() =>
+      expect(endLine(el)).toBe(
+        "Invoice FF-0008 for Other SL has been issued. Corrective invoice R/2 cancels R/1.",
+      ),
+    );
     expect(ticket()?.saleId).toBe("invoice-7");
-    expect(endLine(el) ?? "").toBe("");
+    await vi.waitFor(() => expect(tile()).toBeNull());
+    expect(readCustomerChange).toHaveBeenCalledTimes(2);
   });
 });
