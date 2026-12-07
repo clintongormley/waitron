@@ -178,6 +178,73 @@ describe("chevron", () => {
     expect(part(el, "chevron")).toBeNull();
     expect(part(el, "spinner")).not.toBeNull();
   });
+
+  describe("in a list where some answers have one", () => {
+    const amountRight = (el: Element) => part(el, "amount")!.getBoundingClientRect().right;
+
+    async function list() {
+      const box = (await mount(
+        `<div style="width: 360px">
+          <wt-answer-row label="Not started yet" description="Cancel it" amount="−€3.20"></wt-answer-row>
+          <wt-answer-row label="Started, still charge" amount="€0.00" chevron></wt-answer-row>
+          <wt-answer-row label="Started, don't charge" amount="−€3.20" chevron></wt-answer-row>
+        </div>`,
+      )) as HTMLElement;
+      const rows = [...box.querySelectorAll("wt-answer-row")];
+      await Promise.all(rows.map((each) => each.updateComplete));
+      return { box, rows: rows as [WtAnswerRow, WtAnswerRow, WtAnswerRow] };
+    }
+
+    it("keeps a chevron's room at the end of an answer with none, so every amount lines up", async () => {
+      const { rows } = await list();
+      const [plain, charged, free] = rows;
+      expect(part(plain, "chevron")).toBeNull();
+      expect(amountRight(plain)).toBeCloseTo(amountRight(charged), 0);
+      expect(amountRight(plain)).toBeCloseTo(amountRight(free), 0);
+      expect(amountRight(plain)).toBeLessThan(plain.getBoundingClientRect().right - 20 - 16);
+      await expect
+        .element(
+          page.getByRole("button", { name: "Not started yet Cancel it −€3.20", exact: true }),
+        )
+        .toBeVisible();
+    });
+
+    it("gives the room back once no answer in the list has a chevron, and takes it again when one does", async () => {
+      const { rows } = await list();
+      const [plain, charged, free] = rows;
+      charged.chevron = false;
+      free.chevron = false;
+      await Promise.all(rows.map((each) => each.updateComplete));
+      const edge = plain.getBoundingClientRect().right - 20;
+      for (const each of rows) expect(amountRight(each)).toBeCloseTo(edge, 0);
+      free.chevron = true;
+      await Promise.all(rows.map((each) => each.updateComplete));
+      expect(amountRight(plain)).toBeCloseTo(amountRight(free), 0);
+      expect(amountRight(charged)).toBeCloseTo(amountRight(free), 0);
+      expect(amountRight(plain)).toBeLessThan(edge - 16);
+    });
+
+    it("gives the room back once the answer with the chevron leaves the list, and takes it for one that joins", async () => {
+      const { box, rows } = await list();
+      const [plain, charged, free] = rows;
+      charged.remove();
+      free.remove();
+      charged.chevron = false;
+      await Promise.all([plain.updateComplete, charged.updateComplete]);
+      const edge = plain.getBoundingClientRect().right - 20;
+      expect(amountRight(plain)).toBeCloseTo(edge, 0);
+      box.append(free);
+      await Promise.all([plain.updateComplete, free.updateComplete]);
+      expect(amountRight(plain)).toBeCloseTo(amountRight(free), 0);
+      expect(amountRight(plain)).toBeLessThan(edge - 16);
+    });
+
+    it("leaves an answer in another list as it is", async () => {
+      await list();
+      const { el } = await row('label="Elsewhere" amount="€1.00"');
+      expect(amountRight(el)).toBeCloseTo(el.getBoundingClientRect().right - 20, 0);
+    });
+  });
 });
 
 describe("busy and disabled", () => {

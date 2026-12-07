@@ -161,6 +161,23 @@ it("draws a chevron on each answer that steps to Why?, and on none that finishes
   ]);
 });
 
+it("lines up every answer's amount, a chevron's room kept on the answer without one", async () => {
+  const { el } = await mount({
+    consent: consent(),
+    amounts: {
+      price: { totals: { dish: "3.20" }, quantity: "1" },
+      discounts: [],
+      setMenuDishes: new Map(),
+    },
+  });
+  await settle(el);
+  const rights = [...root(el).querySelectorAll("wt-answer-row")].map(
+    (row) => row.shadowRoot!.querySelector('[part~="amount"]')!.getBoundingClientRect().right,
+  );
+  expect(rights).toHaveLength(3);
+  for (const right of rights) expect(right).toBeCloseTo(rights[1]!, 0);
+});
+
 it("each answer shows what it does to the bill", async () => {
   const { el } = await mount();
   const row = root(el).querySelector(answer("cancel.started_charge"))!;
