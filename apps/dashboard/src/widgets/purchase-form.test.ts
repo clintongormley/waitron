@@ -1026,6 +1026,7 @@ describe("purchase-form — a VAT line's layout", () => {
   it.each([
     [390, "es-ES"],
     [1440, "en-GB"],
+    [1440, "es-ES"],
   ] as const)("fits the VAT-rate label at %i px in %s, empty and filled", async (width, locale) => {
     const previous = { width: innerWidth, height: innerHeight };
     try {

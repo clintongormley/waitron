@@ -7,10 +7,16 @@ export const tableFilterStyles = css`
     gap: var(--wt-space-2);
   }
 
-  .filter-section h3:has(wt-help-tooltip) {
+  .filter-heading {
     display: flex;
     align-items: center;
     gap: var(--wt-space-2);
+    margin-block-end: var(--wt-space-2);
+  }
+
+  .filter-heading h3 {
+    margin: 0;
+    font-size: var(--wt-font-size-md);
   }
 
   .table-filter::part(value) {

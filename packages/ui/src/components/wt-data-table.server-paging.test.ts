@@ -280,6 +280,8 @@ test.each([false, true])(
     await userEvent.click(page.elementLocator(trigger));
     const choice = root.querySelector("wt-combobox")!.shadowRoot!.querySelector(".trigger");
     await vi.waitFor(() => expect(activeElement()).toBe(choice));
+    const heading = page.getByRole("heading", { name: "State", exact: true });
+    expect(heading.elements()).toHaveLength(1);
     await userEvent.tab({ shift: true });
     const previous = helpMode
       ? root.querySelector(".filter-section wt-help-tooltip")?.shadowRoot?.querySelector("button")

@@ -149,7 +149,7 @@ type PeriodUse = "starts" | "staff";
 type PeriodUses = Record<PeriodUse, MenuPeriodUsage[]>;
 const PERIOD_LABELS = { starts: "menus.period_starts", staff: "menus.period_staff" } as const;
 
-const NARROW_LIST_COLUMNS = ["status", "online"];
+const NARROW_LIST_COLUMNS = ["status"];
 const STATUS_ORDER = ["unpublished", "changed", "current", "loading", "failed"];
 
 /** The live version and when it went live; a menu never published says so instead. */
@@ -1882,7 +1882,7 @@ export class MenusScreen extends LitElement {
       this.menuPeriodUsage && this.layout === "wide"
         ? this.#usageColumns
         : this.#columns[this.layout];
-    return this.menuCloud?.status === "ready"
+    return this.layout === "wide" && this.menuCloud?.status === "ready"
       ? columns
       : columns.filter(({ key }) => key !== "online");
   }

@@ -475,11 +475,6 @@ export class WtDataTable<Row = unknown> extends LitElement {
         padding-block: var(--wt-space-2);
       }
 
-      .filter-section h3 {
-        margin: 0 0 var(--wt-space-2);
-        font-size: var(--wt-font-size-md);
-      }
-
       .filters-panel-header {
         display: flex;
         align-items: center;
@@ -2932,8 +2927,9 @@ export class WtDataTable<Row = unknown> extends LitElement {
                 role="group"
                 aria-label=${column.filter.label}
               >
-                <h3>
-                  ${column.filter.label}${
+                <div class="filter-heading">
+                  <h3>${column.filter.label}</h3>
+                  ${
                     column.filter.help
                       ? html`<wt-help-tooltip
                           mode="help-mode"
@@ -2943,7 +2939,7 @@ export class WtDataTable<Row = unknown> extends LitElement {
                         >`
                       : nothing
                   }
-                </h3>
+                </div>
                 <wt-combobox
                   class="table-filter"
                   name=${`${column.key}-filter`}

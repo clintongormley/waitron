@@ -76,72 +76,67 @@ test.each(["light", "dark"] as const)(
 );
 
 describe.each(["light", "dark"] as const)("server-paged table a11y (%s)", (theme) => {
-  test.each(["page", "loading", "empty", "error", "read error", "filtered"])(
-    "%s",
-    async (state) => {
-      const el = (await mountThemed(
-        '<wt-data-table aria-label="Transactions"></wt-data-table>',
-        theme,
-      )) as WtDataTable<{ id: string; name: string }>;
+  test.each(["page", "loading", "empty", "error", "read error", "tags"])("%s", async (state) => {
+    const el = (await mountThemed(
+      '<wt-data-table aria-label="Transactions"></wt-data-table>',
+      theme,
+    )) as WtDataTable<{ id: string; name: string }>;
+    el.columns = [
+      { key: "name", label: "Invoice", cell: (row) => row.name, searchValue: (row) => row.name },
+    ];
+    el.rows = state === "empty" ? [] : [{ id: "sale-1", name: "T1/51" }];
+    el.rowKey = (row) => row.id;
+    el.serverPaging = { page: 1, pageSize: 50, total: 101 };
+    el.searchable = true;
+    el.loading = state === "loading";
+    el.errorMessage = state === "error" ? "The read failed" : "";
+    if (state === "read error") el.readError = { message: "Read failed", retry: vi.fn() };
+    if (state === "tags") {
       el.columns = [
-        { key: "name", label: "Invoice", cell: (row) => row.name, searchValue: (row) => row.name },
-      ];
-      el.rows = state === "empty" ? [] : [{ id: "sale-1", name: "T1/51" }];
-      el.rowKey = (row) => row.id;
-      el.serverPaging = { page: 1, pageSize: 50, total: 101 };
-      el.searchable = true;
-      el.loading = state === "loading";
-      el.errorMessage = state === "error" ? "The read failed" : "";
-      if (state === "read error") el.readError = { message: "Read failed", retry: vi.fn() };
-      if (state === "filtered") {
-        el.columns = [
-          ...el.columns,
-          ...["status", "type"].map((key) => ({
-            key,
+        ...el.columns,
+        ...["status", "type"].map((key) => ({
+          key,
+          label: key === "status" ? "Status" : "Type",
+          cell: () => key,
+          filter: {
             label: key === "status" ? "Status" : "Type",
-            cell: () => key,
-            filter: {
-              label: key === "status" ? "Status" : "Type",
-              allLabel: "All",
-              initial: "current",
-              value: () => "current",
-              options: [{ value: "current", label: "Current" }],
-            },
-          })),
-        ];
-        el.style.width = "390px";
-      }
-      await el.updateComplete;
-      expect(el.shadowRoot!.querySelector(".table-search")).not.toBeNull();
-      expect(el.shadowRoot!.querySelector("[data-next-page]")).not.toBeNull();
-      if (state === "read error") {
-        const alert = el.shadowRoot!.querySelector('[role="alert"]');
-        expect(alert?.textContent?.trim()).toBe("Read failed");
-        expect(alert?.querySelector("wt-button")).toBeNull();
-        expect(page.getByRole("button", { name: "Try again" }).elements()).toHaveLength(1);
-      }
-      if (state === "filtered") {
-        expect(
-          page.getByRole("button", { name: "Remove Status: Current" }).elements(),
-        ).toHaveLength(1);
-        expect(page.getByRole("button", { name: "Remove Type: Current" }).elements()).toHaveLength(
-          1,
-        );
-        expect(
-          page.getByRole("button", { name: "Clear all", exact: true }).elements(),
-        ).toHaveLength(1);
-        await expectNoA11yViolations(host);
-        await userEvent.click(
-          page.elementLocator(el.shadowRoot!.querySelector<HTMLButtonElement>(".filters-trigger")!),
-        );
-        expect(
-          el.shadowRoot!.querySelector(".filters-trigger")!.getAttribute("aria-expanded"),
-        ).toBe("true");
-        expect(el.shadowRoot!.querySelector('[data-filter="status"]')).not.toBeNull();
-      }
+            allLabel: "All",
+            initial: "current",
+            value: () => "current",
+            options: [{ value: "current", label: "Current" }],
+          },
+        })),
+      ];
+      el.style.width = "390px";
+    }
+    await el.updateComplete;
+    expect(el.shadowRoot!.querySelector(".table-search")).not.toBeNull();
+    expect(el.shadowRoot!.querySelector("[data-next-page]")).not.toBeNull();
+    if (state === "read error") {
+      const alert = el.shadowRoot!.querySelector('[role="alert"]');
+      expect(alert?.textContent?.trim()).toBe("Read failed");
+      expect(alert?.querySelector("wt-button")).toBeNull();
+      expect(page.getByRole("button", { name: "Try again" }).elements()).toHaveLength(1);
+    }
+    if (state === "tags") {
+      expect(page.getByRole("button", { name: "Remove Status: Current" }).elements()).toHaveLength(
+        1,
+      );
+      expect(page.getByRole("button", { name: "Remove Type: Current" }).elements()).toHaveLength(1);
+      expect(page.getByRole("button", { name: "Clear all", exact: true }).elements()).toHaveLength(
+        1,
+      );
       await expectNoA11yViolations(host);
-    },
-  );
+      await userEvent.click(
+        page.elementLocator(el.shadowRoot!.querySelector<HTMLButtonElement>(".filters-trigger")!),
+      );
+      expect(el.shadowRoot!.querySelector(".filters-trigger")!.getAttribute("aria-expanded")).toBe(
+        "true",
+      );
+      expect(el.shadowRoot!.querySelector('[data-filter="status"]')).not.toBeNull();
+    }
+    await expectNoA11yViolations(host);
+  });
 });
 
 test.each(["light", "dark"] as const)(

@@ -2075,7 +2075,9 @@ describe("staff-screen filter fields", () => {
       { value: "suspended", label: statusName("suspended") },
     ]);
     expect(status.value).toBe("current");
-    const help = status.closest('[data-section="status"]')!.querySelector("h3 wt-help-tooltip")!;
+    const help = status
+      .closest('[data-section="status"]')!
+      .querySelector(".filter-heading wt-help-tooltip")!;
     expect(help.getAttribute("aria-label")).toBe(t("staff.filter_current_help_label"));
     // es-ES is the suite's language.
     expect(help.textContent!.trim()).toBe(

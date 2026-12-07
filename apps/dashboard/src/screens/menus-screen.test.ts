@@ -717,16 +717,22 @@ it("shows the public address only on eligible menu rows in both layouts", async 
       unpublished: { state: "unpublished", clashes: 0 },
     }),
   });
+  let el!: MenusScreen;
   try {
     for (const width of [1280, 390]) {
       await page.viewport(width, 800);
-      if (width === 1280) await mount(client);
+      if (width === 1280) el = await mount(client);
       const links = page.getByRole("link", { name: /\(opens in a new tab\)$/ });
       await expect.element(links).toHaveLength(1);
       await expect.element(links).toHaveAccessibleName("/lunch (opens in a new tab)");
       await expect.element(links).toHaveAttribute("href", "https://cafe.example.test/lunch");
       await expect.element(links).toHaveAttribute("target", "_blank");
       await expect.element(links).toHaveTextContent("/lunch");
+      await vi.waitFor(() =>
+        expect(table(el).shadowRoot.querySelector(".columns-trigger") !== null).toBe(
+          width === 1280,
+        ),
+      );
     }
   } finally {
     await page.viewport(...previous);
