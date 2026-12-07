@@ -335,6 +335,7 @@ function useStep(options: {
   answer: (outcome: string) => void;
 }) {
   const { settings, change, testing, test, testSent, outcome, answer } = options;
+  const [beforeTest, afterTest] = t("printers.drawer_checks_intro").split("{testDrawer}");
   const yesNo = [
     { value: "yes", label: t("printers.yes") },
     { value: "no", label: t("printers.no") },
@@ -386,7 +387,7 @@ function useStep(options: {
             ${
               outcome === "closed"
                 ? html`<div class="calibration-checks">
-                    <p><strong>${t("printers.drawer_checks_intro")}</strong></p>
+                    <p>${beforeTest}<strong>${t("printers.drawer_test")}</strong>${afterTest}</p>
                     <ol>
                       <li>${t("printers.drawer_check_cable")}</li>
                       <li>${t("printers.drawer_check_lock")}</li>

@@ -2476,7 +2476,7 @@ export const en = {
   "printers.portable_question": "Is it portable?",
   "printers.drawer_question": "Is a cash drawer plugged into it?",
   "printers.drawer_test_hint": "Check the drawer opens.",
-  "printers.drawer_checks_intro": "Check these, then choose Test open drawer again.",
+  "printers.drawer_checks_intro": "Check these, then choose {testDrawer} again:",
   "printers.drawer_check_cable":
     "The drawer cable goes in the printer’s small phone-style drawer socket. The larger socket is for the network cable.",
   "printers.drawer_check_lock": "The drawer is unlocked. Turn its key to the open position.",
@@ -7844,8 +7844,7 @@ export const es: Record<StringKey, string> = {
   "printers.portable_question": "¿Es portátil?",
   "printers.drawer_question": "¿Tiene un cajón portamonedas conectado?",
   "printers.drawer_test_hint": "Comprueba que se abre el cajón.",
-  "printers.drawer_checks_intro":
-    "Revisa estos puntos y vuelve a elegir Probar apertura del cajón.",
+  "printers.drawer_checks_intro": "Revisa estos puntos y vuelve a elegir {testDrawer}:",
   "printers.drawer_check_cable":
     "El cable del cajón va en el conector pequeño de tipo telefónico. El conector grande es para el cable de red.",
   "printers.drawer_check_lock":

@@ -1066,6 +1066,9 @@ describe("guided printer calibration", () => {
     expect(q(el, '[data-test="calibration-step-3"]')!.textContent).toContain(
       t("printers.drawer_check_cable"),
     );
+    const instructions = q(el, ".calibration-checks > p")!;
+    expect(instructions.querySelector("strong")?.textContent).toBe(t("printers.drawer_test"));
+    expect(instructions.textContent?.trim().endsWith(":")).toBe(true);
     chooseSegment(el, '[name="printer-drawer-result"]', "opened");
     await flush(el);
     expect(q(el, '[data-test="calibration-step-3"]')!.textContent).not.toContain(

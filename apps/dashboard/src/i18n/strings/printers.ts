@@ -287,7 +287,7 @@ export const catalanPrinters = {
   "printers.portable_question": "És portàtil?",
   "printers.drawer_question": "Té un calaix de caixa connectat?",
   "printers.drawer_test_hint": "Comprova que el calaix s’obre.",
-  "printers.drawer_checks_intro": "Revisa aquests punts i torna a triar Prova d’obrir el calaix.",
+  "printers.drawer_checks_intro": "Revisa aquests punts i torna a triar {testDrawer}:",
   "printers.drawer_check_cable":
     "El cable del calaix va al connector petit de tipus telefònic. El connector gros és per al cable de xarxa.",
   "printers.drawer_check_lock":
@@ -586,7 +586,7 @@ export const valencianPrinters = {
   "printers.portable_question": "És portàtil?",
   "printers.drawer_question": "Té un calaix de caixa connectat?",
   "printers.drawer_test_hint": "Comprova que el calaix s’obri.",
-  "printers.drawer_checks_intro": "Revisa estos punts i torna a triar Prova d’obrir el calaix.",
+  "printers.drawer_checks_intro": "Revisa estos punts i torna a triar {testDrawer}:",
   "printers.drawer_check_cable":
     "El cable del calaix va al connector menut de tipus telefònic. El connector gran és per al cable de xarxa.",
   "printers.drawer_check_lock":
