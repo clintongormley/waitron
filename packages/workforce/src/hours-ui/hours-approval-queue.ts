@@ -368,13 +368,10 @@ export class HoursApprovalQueue extends LitElement {
       .time-range[data-dated] {
         text-wrap: wrap;
       }
-      /* An atomic end moves to the next line whole, and splits its date from its time only
-         when it cannot fit a line by itself. */
-      .time-range[data-dated] > span {
+      /* Each atomic piece moves to the next line whole, and breaks inside only when it
+         cannot fit a line by itself. */
+      .time-range[data-dated] span {
         display: inline-block;
-      }
-      .time-range[data-dated] span span {
-        text-wrap: nowrap;
       }
       .day-facts small {
         display: block;

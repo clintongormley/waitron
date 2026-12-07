@@ -26,6 +26,7 @@ import {
   settleCommand,
 } from "./hours-approval-queue.js";
 import { hoursText, type hoursViewSpanish } from "./strings.js";
+import { TEXT_130_SHEET } from "@waitron/ui/test/venue-theme-fixture.js";
 
 afterEach(cleanup);
 
@@ -800,20 +801,23 @@ const leafTexts = (range: Element) =>
   [...range.querySelectorAll("span")].filter((span) => !span.querySelector("span"));
 
 it.each([
-  { width: 320, dashboard: false, wide: false },
-  { width: 344, dashboard: false, wide: false },
-  { width: 390, dashboard: false, wide: false },
-  { width: 420, dashboard: false, wide: false },
-  { width: 320, dashboard: true, wide: false },
-  { width: 344, dashboard: true, wide: false },
-  { width: 390, dashboard: true, wide: false },
-  { width: 420, dashboard: true, wide: false },
-  { width: 320, dashboard: false, wide: true },
-  { width: 320, dashboard: true, wide: true },
+  { width: 320, dashboard: false, wide: false, large: false },
+  { width: 344, dashboard: false, wide: false, large: false },
+  { width: 390, dashboard: false, wide: false, large: false },
+  { width: 420, dashboard: false, wide: false, large: false },
+  { width: 320, dashboard: true, wide: false, large: false },
+  { width: 344, dashboard: true, wide: false, large: false },
+  { width: 390, dashboard: true, wide: false, large: false },
+  { width: 420, dashboard: true, wide: false, large: false },
+  { width: 320, dashboard: false, wide: true, large: false },
+  { width: 320, dashboard: true, wide: true, large: false },
+  { width: 320, dashboard: false, wide: true, large: true },
+  { width: 320, dashboard: true, wide: true, large: true },
 ])(
-  "wraps a dated clock-out clear of the worked total at $width px (dashboard: $dashboard, wider letters: $wide)",
-  async ({ width, dashboard, wide }) => {
+  "wraps a dated clock-out clear of the worked total at $width px (dashboard: $dashboard, wider letters: $wide, 130% text: $large)",
+  async ({ width, dashboard, wide, large }) => {
     const size = { width: window.innerWidth, height: window.innerHeight };
+    const sheets = document.adoptedStyleSheets;
     const font = await loadPhoneFont();
     await page.viewport(width, 844);
     try {
@@ -833,6 +837,7 @@ it.each([
         { dashboard, lookups: longNames },
       );
       el.style.setProperty("--wt-font-family", PHONE_FONT);
+      if (large) document.adoptedStyleSheets = [...sheets, TEXT_130_SHEET];
       const rows = [...root.querySelectorAll(".finished li")];
       const [dated, ownRange, sameDay] = rows.map((row) => row.querySelector(".time-range")!);
       expect(getComputedStyle(dated!).fontFamily).toBe(PHONE_FONT);
@@ -847,7 +852,7 @@ it.each([
       expect(new Set(rights).size).toBe(1);
       const pieces = leafTexts(dated!);
       expect(pieces.map((piece) => piece.textContent)).toEqual(["20:00 –", "Wed 14 Oct", "01:30"]);
-      expect(pieces.map(lineCount)).toEqual([1, 1, 1]);
+      expect(pieces.map(lineCount)).toEqual([1, large ? 2 : 1, 1]);
       const [, date, time] = pieces.map((piece) => piece.getBoundingClientRect());
       const end = pieces[1]!.parentElement!.cloneNode(true) as HTMLElement;
       end.style.cssText = "position: absolute; display: inline-block; text-wrap: nowrap";
@@ -861,6 +866,7 @@ it.each([
       ]);
       expect([ownRange, sameDay].map((range) => lineCount(range!))).toEqual([1, 1]);
     } finally {
+      document.adoptedStyleSheets = sheets;
       document.fonts.delete(font);
       await page.viewport(size.width, size.height);
     }
