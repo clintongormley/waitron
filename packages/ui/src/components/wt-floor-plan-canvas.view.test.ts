@@ -365,6 +365,18 @@ it("two successive empty-grid touch taps each clear the selection", async () => 
   expect(selections).toEqual([{ key: null }, { key: null }]);
 });
 
+it("a touch tap on a refused table's reason leaves the selection alone", async () => {
+  const el = await canvas("T1");
+  el.tables = [{ ...el.tables[0]!, refused: "Booked at 21:00" }, el.tables[1]!];
+  await settled(el);
+  const selections = events(el, "wt-table-select");
+  const reason = part(el, "refused-reason");
+  const at = centre(reason);
+  pointer(reason, "pointerdown", 1, at.x, at.y);
+  pointer(window, "pointerup", 1, at.x, at.y);
+  expect(selections).toEqual([]);
+});
+
 it("a pen pans an unselected table and taps it to select, then drags it", async () => {
   const el = await canvas();
   const moves = events(el, "wt-table-move");
