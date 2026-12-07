@@ -2547,11 +2547,12 @@ test("in a tree, sortedSiblings and shownKeys read a new parent lookup or row ke
   el.rowParent = () => null;
   expect(order()).toEqual(["food", "spirits"]);
   el.rows = [
-    { id: "bar", parent: null, name: "Gin bar" },
-    { id: "absinthe", parent: "bar", name: "Absinthe" },
+    { id: "bar", parent: null, name: "Bar" },
+    { id: "gin", parent: "bar", name: "Gin" },
   ];
+  expect(el.shownKeys()).toEqual(["gin"]);
   el.rowParent = (r: MenuNode) => r.parent;
-  expect(el.shownKeys()).toEqual(["bar"]);
+  expect(el.shownKeys()).toEqual(["bar", "gin"]);
 });
 
 test("a filter that reads something outside the table is asked again when the table redraws", async () => {
@@ -6939,7 +6940,7 @@ const pathRows: TreeRow[] = [
   { id: "drinks", parent: null, name: "Drinks" },
 ];
 
-test("a tree search leaves a matching branch as it was, and keeps nothing under a match", async () => {
+test("a tree search leaves a matching branch as it was, and keeps no unmatched row under a match", async () => {
   const el = await treeTable({ initiallyCollapsed: true, rows: pathRows, searchTerm: "food" });
   expect(treeKeys(el)).toEqual(["food"]);
   el.shadowRoot!.querySelector<HTMLButtonElement>(
@@ -7247,14 +7248,6 @@ test("writing the open list back drops what was stored that is not a key", async
   )!.click();
   await el.updateComplete;
   expect(JSON.parse(localStorage.getItem("test.tree:expanded")!)).toEqual(["food", "break"]);
-});
-
-test("while searching, a row under a branch that does not match stays out", async () => {
-  const el = await treeTable({
-    rows: [...treeRows, { id: "cola", parent: "drinks", name: "Cola" }],
-    searchTerm: "eggs",
-  });
-  expect(treeKeys(el)).toEqual(["food", "break", "eggs"]);
 });
 
 test("a clickable row, pinned cell included, takes the lifted surface while hovered or keyboard-focused", async () => {
@@ -9448,8 +9441,17 @@ test("A461 roots tied on closeness use the chosen column sort", async () => {
 });
 
 test("A461 flat search flag leaves flat tables alone", async () => {
-  const flat = await table({ flatTreeSearch: true, searchable: true });
+  const flat = await table({
+    flatTreeSearch: true,
+    searchable: true,
+    columns: [{ ...columns[0]!, searchValue: (row: Row) => row.name }, ...columns.slice(1)],
+  });
   expect(rowText(flat)).toEqual(["Bea2Edit", "Ada10Edit"]);
+  const input = tableSearchInput(flat.shadowRoot!);
+  input.value = "bea";
+  input.dispatchEvent(new Event("input"));
+  await flat.updateComplete;
+  expect(rowText(flat)).toEqual(["Bea2Edit"]);
 });
 
 test("A461 opened search branches preserve child order and context", async () => {

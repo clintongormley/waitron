@@ -273,7 +273,7 @@ uses its payment quote. Split needs a price read for the table move itself.
 
 For W83 (#1193), the watcher kept the 768 px table-width breakpoint on 21 November 2026.
 The side panel and its gap use the shared sizing tokens, while the breakpoint stays fixed.
-The [Chromium case](../../packages/ui/src/components/wt-data-table.test.ts#L8260) checks that
+The [Chromium case](../../packages/ui/src/components/wt-data-table.test.ts#L8496) checks that
 Filters opens full screen at 767 px and that the rows beside it retain their wide layout at
 768 px. The row assertion catches a sizing change that makes the rows switch to their narrow
 layout at 768 px. Smaller changes can still leave enough room for the wide layout.
