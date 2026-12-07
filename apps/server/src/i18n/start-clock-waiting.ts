@@ -24,6 +24,7 @@ export const START_CLOCK_WAITING_WORDS: Readonly<
       confirmed: string;
       onBox: string;
       setRefused: string;
+      setEarlierThanRestore: string;
     }
   >
 > = {
@@ -43,6 +44,8 @@ export const START_CLOCK_WAITING_WORDS: Readonly<
     confirmed: "Time confirmed. The box carries on with the restore by itself.",
     onBox: "This screen is on the box itself, so its time does not count.",
     setRefused: "The box could not set its clock from this device.",
+    setEarlierThanRestore:
+      "This device's time is earlier than the time this restore chose for the new invoice series.",
   },
   "es-ES": {
     title: "El servidor está restaurando tu copia y espera a confirmar su hora.",
@@ -60,5 +63,7 @@ export const START_CLOCK_WAITING_WORDS: Readonly<
     confirmed: "Hora confirmada. El servidor sigue solo con la restauración.",
     onBox: "Esta pantalla está en el propio servidor, así que su hora no cuenta.",
     setRefused: "El servidor no ha podido ponerse en hora con este dispositivo.",
+    setEarlierThanRestore:
+      "La hora de este dispositivo es anterior a la hora que eligió esta restauración para la nueva serie de facturas.",
   },
 };

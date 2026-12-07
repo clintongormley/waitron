@@ -218,7 +218,7 @@ function renderWaitingPage(
 ${escapeHtml(words.serverTime)} <strong id="clock-server"></strong></p>
 <p><button type="button" id="clock-confirm">${escapeHtml(words.confirm)}</button>
 <button type="button" id="clock-this-device">${escapeHtml(words.thisDevice)}</button></p>
-<div role="status">${say("clock-confirmed", words.confirmed)}${say("clock-same_machine", words.onBox)}${say("clock-set-refused", words.setRefused)}</div>
+<div role="status">${say("clock-confirmed", words.confirmed)}${say("clock-same_machine", words.onBox)}${say("clock-set-refused", words.setRefused)}${say("clock-set-earlier", words.setEarlierThanRestore)}</div>
 </div>
 <script>
 (() => {
@@ -295,7 +295,8 @@ ${escapeHtml(words.serverTime)} <strong id="clock-server"></strong></p>
   $("clock-this-device").addEventListener("click", quietly(async () => {
     const answer = await timed("set");
     if (answer?.status === "set") return confirm();
-    show(answer === null ? null : "clock-set-refused");
+    const refusal = answer?.reason === "later" ? "clock-set-earlier" : "clock-set-refused";
+    show(answer === null ? null : refusal);
     await compare();
   }));
   // Any answer but the waiting one means the wait is over. A look that fails, or stalls past its

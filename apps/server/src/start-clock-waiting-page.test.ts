@@ -3,7 +3,7 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { afterAll, beforeAll, expect, it } from "vitest";
 import { chromium, type Browser, type Page } from "playwright";
-import type { ModuleClockSetAnswer, ModuleClockSetRequest } from "@waitron/module";
+import type { ModuleClockSetRequest } from "@waitron/module";
 import { authorityKey } from "@waitron/credentials";
 import { decodeMasterKeyCode, encodeMasterKeyCode, SUPPORTED_LOCALES } from "@waitron/shared";
 import { START_CLOCK_WAITING_WORDS } from "./i18n/start-clock-waiting.js";
@@ -36,7 +36,7 @@ async function open(
   aheadMs: number,
   options: {
     fromBox?: boolean;
-    setAnswer?: ModuleClockSetAnswer;
+    earliestMs?: number;
     setMovesClock?: boolean;
     /** The page's clock moves only when the test moves it. */
     paused?: boolean;
@@ -58,12 +58,12 @@ async function open(
     },
     requestFromBox: () => options.fromBox ?? false,
     readBoot: () => ({ id: "boot-1", ms: 1_000 }),
+    earliestMs: () => options.earliestMs,
     setBoxClock: (request) => {
       sets.push(request);
-      const answer = options.setAnswer ?? { status: "set" };
       // As the host's clock service does: a set step moves the box's clock by the offset.
-      if (answer.status === "set" && options.setMovesClock !== false) ahead += request.offsetMs;
-      return Promise.resolve(answer);
+      if (options.setMovesClock !== false) ahead += request.offsetMs;
+      return Promise.resolve({ status: "set" });
     },
   });
   await page.route("http://waitron.local:8080/**", async (route) => {
@@ -400,16 +400,19 @@ it("This device keeps nothing when the clock it set still differs (control)", ()
     expect(box.confirmation()).toBeNull();
   }));
 
-it("says so when the server could not set its clock from this device", () =>
+it("says when this device's time is earlier than the restore's chosen time", () =>
   withPage("en-GB", async (page) => {
-    await open(page, DAY_MS, { setAnswer: { status: "refused", reason: "later" } });
+    const box = await open(page, DAY_MS, { earliestMs: NOON_MS + DAY_MS });
     await enterKey(page, KEY);
     await expect.poll(() => page.locator("#clock-step").isVisible()).toBe(true);
     await page.getByRole("button", { name: words.thisDevice }).click();
-    await expect.poll(() => page.locator("#clock-set-refused").isVisible()).toBe(true);
-    expect(await page.locator("#clock-set-refused").innerText()).toBe(
-      "The box could not set its clock from this device.",
-    );
+    await expect
+      .poll(() => page.getByRole("status").innerText())
+      .toBe(
+        "This device's time is earlier than the time this restore chose for the new invoice series.",
+      );
+    expect(box.sets).toEqual([]);
+    expect(box.confirmation()).toBeNull();
   }));
 
 it("on the box's own screen says its time does not count", () =>
