@@ -109,16 +109,10 @@ describe("the waiting page", () => {
     expect(log).toHaveBeenCalledWith("warn", "waiting_page.names_failed", expect.any(Object));
   });
 
-  it("a carry-on form that fails to draw is logged, and the page still answers with a line to reload", async () => {
+  it("a carry-on form that fails to draw is logged, and the page names what it could not show", async () => {
     for (const [language, line] of [
-      [
-        "en-GB",
-        "The form to carry on as the main box could not be shown. Reload this page to try again.",
-      ],
-      [
-        "es-ES",
-        "No se ha podido mostrar el formulario para seguir como servidor principal. Vuelve a cargar esta página para intentarlo.",
-      ],
+      ["en-GB", "The form to carry on as the main box could not be shown."],
+      ["es-ES", "No se ha podido mostrar el formulario para seguir como servidor principal."],
     ] as const) {
       const log = vi.fn();
       const app = new Hono();

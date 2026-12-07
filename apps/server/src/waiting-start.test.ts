@@ -1855,7 +1855,7 @@ describe("the waiting start", () => {
       expect(answer.status).toBe(500);
       const shown = await answer.text();
       expect(shown).toContain(
-        '<p id="carry-on-message" role="alert">Nothing was changed: this is a fault in Waitron or this box. Try again. If it fails again, switch this box off and on, then try once more.</p>',
+        '<p id="carry-on-message" role="alert">Request unsuccessful, please try again.</p>',
       );
       expect(log).toHaveBeenCalledWith("warn", "waiting_start.carry_on_failed", {
         errorCode: "unknown",
@@ -1892,9 +1892,7 @@ describe("the waiting start", () => {
       const html = await shown.text();
       expect(html).toContain("<h1>This box is waiting for Spare</h1>");
       expect(html).not.toContain('action="/carry-on"');
-      expect(html).toContain(
-        "<p>The form to carry on as the main box could not be shown. Reload this page to try again.</p>",
-      );
+      expect(html).toContain("<p>The form to carry on as the main box could not be shown.</p>");
       expect(log).toHaveBeenCalledWith("warn", "waiting_page.section_failed", {
         errorCode: "unknown",
         errno: "EIO",
@@ -1910,7 +1908,7 @@ describe("the waiting start", () => {
       expect(answer.status).toBe(500);
       const refused = await answer.text();
       expect(refused).toContain(
-        '<p id="carry-on-message" role="alert">Nothing was changed: this is a fault in Waitron or this box. Try again. If it fails again, switch this box off and on, then try once more.</p>',
+        '<p id="carry-on-message" role="alert">Request unsuccessful, please try again.</p>',
       );
       expect(refused).not.toContain("owner@example.test");
       expect(log).toHaveBeenCalledWith("warn", "waiting_start.carry_on_failed", {

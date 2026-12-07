@@ -58,7 +58,7 @@ export const START_AGAIN_PAGE_WORDS: Readonly<Record<SupportedLocale, StartAgain
     forgotten:
       "If the password is forgotten, this page cannot go further. If you reinstall Waitron, the box starts fresh, but everything on it is lost, these files included, unless a backup is restored afterwards.",
     throttled: (n) =>
-      `Too many wrong passwords. Try again in ${n === 1 ? "1 minute" : `${n} minutes`}. Nothing was changed.`,
+      `Too many wrong passwords. Recovery actions that need the administrator password are blocked for ${n === 1 ? "1 minute" : `${n} minutes`}. Nothing was changed.`,
     filesChanged:
       "The files on the box have changed since this page was opened. Nothing was changed. Press “Retry a normal boot” to see them as they are now.",
     notOffered:
@@ -67,12 +67,11 @@ export const START_AGAIN_PAGE_WORDS: Readonly<Record<SupportedLocale, StartAgain
     otherPage: "This choice must be sent from this page. Nothing was changed.",
     busy: "Another Waitron program is using the box's files. Nothing was changed. Wait a moment, then press Continue again.",
     diskFull:
-      "The box's disk is full, so the choice could not be saved. Nothing was moved. Press “Retry a normal boot”: as it starts, the box frees space by clearing its own temporary copies, old logs and crash reports. Then choose again. If that is not enough, the choice cannot be saved on this box; if you reinstall Waitron, the box starts fresh, but everything on it is lost, these files included, unless a backup is restored afterwards.",
+      "The box's disk is full, so the choice could not be saved. Nothing was moved. If you reinstall Waitron, the box starts fresh, but everything on it is lost, these files included, unless a backup is restored afterwards.",
     moveUnavailable:
       "These files cannot be moved aside on this box: the system treats the folder they are in and the box's folder for moved files as separate disks, and Start again never copies these files. Nothing was changed. Keep everything and stop is still available.",
-    notSaved: "The box could not save the choice. Nothing was moved. Press Continue to try again.",
-    notFinished:
-      "Start again could not finish. The files it found are unchanged. Press “Retry a normal boot”: the box carries on as it starts.",
+    notSaved: "The box could not save the choice. Nothing was moved.",
+    notFinished: "Start again could not finish. The files it found are unchanged.",
     moved: (folder) =>
       `Start again has finished. The files are in ${folder}. Waitron is restarting into a new first setup; reload this page in a minute.`,
   },
@@ -99,7 +98,7 @@ export const START_AGAIN_PAGE_WORDS: Readonly<Record<SupportedLocale, StartAgain
     forgotten:
       "Si se ha olvidado la contraseña, esta página no puede seguir. Si reinstalas Waitron, el servidor empieza de cero, pero se pierde todo lo que contiene, también estos archivos, salvo que después se restaure una copia de seguridad.",
     throttled: (n) =>
-      `Demasiadas contraseñas incorrectas. Vuelve a intentarlo dentro de ${n === 1 ? "1 minuto" : `${n} minutos`}. No se ha cambiado nada.`,
+      `Demasiadas contraseñas incorrectas. Las opciones de recuperación que requieren la contraseña de administrador están bloqueadas durante ${n === 1 ? "1 minuto" : `${n} minutos`}. No se ha cambiado nada.`,
     filesChanged:
       "Los archivos del servidor han cambiado desde que se abrió esta página. No se ha cambiado nada. Pulsa «Reintentar un arranque normal» para verlos como están ahora.",
     notOffered:
@@ -109,13 +108,12 @@ export const START_AGAIN_PAGE_WORDS: Readonly<Record<SupportedLocale, StartAgain
     otherPage: "Esta elección debe enviarse desde esta página. No se ha cambiado nada.",
     busy: "Otro programa de Waitron está usando los archivos del servidor. No se ha cambiado nada. Espera un momento y vuelve a pulsar «Continuar».",
     diskFull:
-      "El disco del servidor está lleno, así que no se ha podido guardar la elección. No se ha movido nada. Pulsa «Reintentar un arranque normal»: al arrancar, el servidor libera espacio descartando sus propias copias temporales, registros antiguos e informes de fallos. Después vuelve a elegir. Si no basta, la elección no se puede guardar en este servidor; si reinstalas Waitron, el servidor empieza de cero, pero se pierde todo lo que contiene, también estos archivos, salvo que después se restaure una copia de seguridad.",
+      "El disco del servidor está lleno, así que no se ha podido guardar la elección. No se ha movido nada. Si reinstalas Waitron, el servidor empieza de cero, pero se pierde todo lo que contiene, también estos archivos, salvo que después se restaure una copia de seguridad.",
     moveUnavailable:
       "Estos archivos no se pueden apartar en este servidor: el sistema trata la carpeta donde están y la carpeta del servidor para archivos apartados como discos distintos, y «Empezar de nuevo» nunca copia estos archivos. No se ha cambiado nada. Puedes elegir «Conservarlo todo y parar».",
-    notSaved:
-      "El servidor no ha podido guardar la elección. No se ha movido nada. Pulsa «Continuar» para volver a intentarlo.",
+    notSaved: "El servidor no ha podido guardar la elección. No se ha movido nada.",
     notFinished:
-      "«Empezar de nuevo» no ha podido terminar. Los archivos que encontró no han cambiado. Pulsa «Reintentar un arranque normal»: el servidor continúa al arrancar.",
+      "«Empezar de nuevo» no ha podido terminar. Los archivos que encontró no han cambiado.",
     moved: (folder) =>
       `«Empezar de nuevo» ha terminado. Los archivos están en ${folder}. Waitron se está reiniciando en una configuración inicial nueva; recarga esta página dentro de un minuto.`,
   },

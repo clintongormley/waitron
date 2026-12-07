@@ -180,6 +180,7 @@ it("trust page notes the operator-cert case instead of a download when no box CA
   dirs.push(d);
   const html = await (await appFor(d).request("/setup/trust")).text();
   expect(html).toContain("This page cannot replace a separately installed certificate.");
+  expect(html).toContain("A certificate warning means the connection could not be verified.");
 });
 
 // A box with no LAN address has a null `qrTarget`, so the trust page omits the QR section entirely,

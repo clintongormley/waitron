@@ -91,7 +91,7 @@ export const RECOVERY_PAGE_WORDS: Readonly<
     noTime: "never",
     noLog: "(no log yet)",
     logHidden:
-      "The log, and why the last start failed, are hidden: a settings file on the box could not be read, or a secret value is too short to hide safely. Check that the box's settings files can be read and that every secret value is at least 8 characters long. Once that is fixed, they are shown when the box next starts: where this page offers “Retry a normal boot”, press it.",
+      "The log, and why the last start failed, are hidden: a settings file on the box could not be read, or a secret value has fewer than 8 characters and cannot be hidden safely.",
   },
   "es-ES": {
     heading: "Waitron no ha arrancado",
@@ -119,7 +119,7 @@ export const RECOVERY_PAGE_WORDS: Readonly<
     noTime: "nunca",
     noLog: "(todavía no hay registro)",
     logHidden:
-      "El registro y el motivo por el que falló el último arranque están ocultos: no se pudo leer un archivo de configuración del servidor, o un valor secreto es demasiado corto para ocultarlo con seguridad. Comprueba que los archivos de configuración del servidor se puedan leer y que cada valor secreto tenga al menos 8 caracteres. Una vez corregido, se muestran en el siguiente arranque del servidor: si esta página ofrece «Reintentar un arranque normal», púlsalo.",
+      "El registro y el motivo por el que falló el último arranque están ocultos: no se pudo leer un archivo de configuración del servidor, o un valor secreto tiene menos de 8 caracteres y no se puede ocultar con seguridad.",
   },
 };
 
@@ -189,74 +189,70 @@ export const OPERATOR_WORDS: Readonly<Partial<Record<RecoveryCode, OperatorWords
       title:
         "This box's database was set up by a different version of Waitron than the one installed.",
       action:
-        "Restore it from a backup, or reinstall. If you reinstall Waitron, the box starts fresh, but everything on it is lost, sales included, unless a backup is restored afterwards.",
+        "If you reinstall Waitron, the box starts fresh, but everything on it is lost, sales included, unless a backup is restored afterwards.",
     },
     "es-ES": {
       title:
         "La base de datos de este servidor la configuró una versión de Waitron distinta de la instalada.",
       action:
-        "Restáurala desde una copia de seguridad, o reinstala. Si reinstalas Waitron, el servidor empieza de cero, pero se pierde todo lo que contiene, ventas incluidas, salvo que después se restaure una copia de seguridad.",
+        "Si reinstalas Waitron, el servidor empieza de cero, pero se pierde todo lo que contiene, ventas incluidas, salvo que después se restaure una copia de seguridad.",
     },
   },
   "provisioning.schema_mismatch": {
     "en-GB": {
       title: "The box's database does not match the installed software.",
       action:
-        "Restore it from a backup, or reinstall. If you reinstall Waitron, the box starts fresh, but everything on it is lost, sales included, unless a backup is restored afterwards.",
+        "If you reinstall Waitron, the box starts fresh, but everything on it is lost, sales included, unless a backup is restored afterwards.",
     },
     "es-ES": {
       title: "La base de datos del servidor no coincide con el software instalado.",
       action:
-        "Restáurala desde una copia de seguridad, o reinstala. Si reinstalas Waitron, el servidor empieza de cero, pero se pierde todo lo que contiene, ventas incluidas, salvo que después se restaure una copia de seguridad.",
+        "Si reinstalas Waitron, el servidor empieza de cero, pero se pierde todo lo que contiene, ventas incluidas, salvo que después se restaure una copia de seguridad.",
     },
   },
   "provisioning.database_unreachable": {
     // The engine could not open the file (`boot-failure.ts`, SQLITE_CANTOPEN).
     "en-GB": {
       title: "Waitron could not open the box's database.",
-      action:
-        "Press Retry. If it fails again, restart the box — that can fix a disk or a volume that did not come up. If it still fails, this is a fault in Waitron or this box's disk: the box's database is a file on its disk, and the software cannot read it.",
+      action: "Waitron could not open the database file on this box’s disk.",
     },
     "es-ES": {
       title: "Waitron no ha podido abrir la base de datos del servidor.",
       action:
-        "Pulsa «Reintentar un arranque normal». Si vuelve a fallar, reinicia el servidor: eso puede arreglar un disco o un volumen que no se activó. Si sigue fallando, es un fallo de Waitron o del disco de este servidor: la base de datos del servidor es un archivo en su disco, y el software no puede leerlo.",
+        "Waitron no ha podido abrir el archivo de la base de datos en el disco de este servidor.",
     },
   },
   "restore.manifest_invalid": {
     "en-GB": {
       title: "Waitron could not read this backup's manifest.",
-      action:
-        "Choose another complete backup, or install a Waitron version that can read this backup if it uses a different format. Then retry the restore.",
+      action: "The backup’s manifest is invalid or uses a format this version cannot read.",
     },
     "es-ES": {
       title: "Waitron no ha podido leer el manifiesto de esta copia.",
-      action:
-        "Elige otra copia completa o instala una versión compatible de Waitron si esta copia usa un formato diferente. Después, reintenta la restauración.",
+      action: "El manifiesto de la copia no es válido o usa un formato incompatible.",
     },
   },
   "restore.archive_resource_limit": {
     "en-GB": {
       title: "The box could not make enough temporary space to open this backup.",
-      action:
-        "It ran out of temporary disk space, or could not measure the space available. Free disk space on this box, then press “Retry a normal boot”.",
+      action: "It ran out of temporary disk space, or could not measure the space available.",
     },
     "es-ES": {
       title: "El servidor no ha podido reservar suficiente espacio temporal para abrir esta copia.",
       action:
-        "Se ha agotado el espacio temporal del disco, o no se ha podido medir el espacio disponible. Libera espacio en el disco de este servidor y pulsa «Reintentar un arranque normal».",
+        "Se ha agotado el espacio temporal del disco, o no se ha podido medir el espacio disponible.",
     },
   },
   "storage.disk_full": {
     "en-GB": {
       title: "The box's disk is full, so Waitron cannot save anything.",
       action:
-        "The box has deleted the files it no longer needs, and the disk is still full. Your sales and the venue's database are not touched. Waitron cannot free more space by itself: the rest of the disk holds the venue's data, the backups kept on this box and files that are not Waitron's. Once more space is free, press “Retry a normal boot”. If you reinstall Waitron instead, the box starts fresh, but everything on it is lost, sales included, unless a backup is restored afterwards.",
+        "The box has deleted the files it no longer needs, and the disk is still full. Your sales and the venue's database are not touched. Waitron cannot free more space by itself: the rest of the disk holds the venue's data, the backups kept on this box and files that are not Waitron's. If you reinstall Waitron, the box starts fresh, but everything on it is lost, sales included, unless a backup is restored afterwards.",
     },
     "es-ES": {
       title: "El disco del servidor está lleno, así que Waitron no puede guardar nada.",
       action:
-        "El servidor ha quitado los archivos que ya no necesita, y el disco sigue lleno. Tus ventas y la base de datos del local no se tocan. Waitron no puede liberar más espacio por sí solo: el resto del disco guarda los datos del local, las copias de seguridad que se guardan en este servidor y archivos que no son de Waitron. Cuando haya más espacio libre, pulsa «Reintentar un arranque normal». Si en cambio reinstalas Waitron, el servidor empieza de cero, pero se pierde todo lo que contiene, ventas incluidas, salvo que después se restaure una copia de seguridad.",
+        "El servidor ha quitado los archivos que ya no necesita, y el disco sigue lleno. Tus ventas y la base de datos del local no se tocan. Waitron no puede liberar más espacio por sí solo: el resto del disco guarda los datos del local, las copias de seguridad que se guardan en este servidor y archivos que no son de Waitron. Si reinstalas Waitron, el servidor empieza de cero, pero se pierde todo lo que contiene, ventas incluidas, salvo que después se restaure una copia de seguridad.",
     },
   },
   "migrations.incomplete": {
@@ -276,26 +272,24 @@ export const OPERATOR_WORDS: Readonly<Partial<Record<RecoveryCode, OperatorWords
     "en-GB": {
       title: "Start again has not finished.",
       action:
-        "Some files may already be set aside. Each time this box starts, it tries to finish the recorded move before first setup. Keep these files on the box, unchanged.",
+        "Some files may already be set aside. Each time this box starts, it tries to finish the recorded move before first setup.",
     },
     "es-ES": {
       title: "Empezar de nuevo no ha terminado.",
       action:
-        "Puede que algunos archivos ya estén apartados. Cada vez que este servidor arranca, intenta terminar el traslado registrado antes de la configuración inicial. Conserva estos archivos en el servidor, sin cambios.",
+        "Puede que algunos archivos ya estén apartados. Cada vez que este servidor arranca, intenta terminar el traslado registrado antes de la configuración inicial.",
     },
   },
   "deployment.environment_mismatch": {
     "en-GB": {
       title:
         "This box and its database do not belong to the same system: one is set up for real sales, the other for testing.",
-      action:
-        "If the host settings are wrong, leave these files as they are, correct the settings and retry. Otherwise, choose Start again over the secure connection to move this database aside and start fresh or choose another backup.",
+      action: "This box did not start selling.",
     },
     "es-ES": {
       title:
         "Este servidor y su base de datos no pertenecen al mismo sistema: uno está configurado para ventas reales y el otro para pruebas.",
-      action:
-        "Si la configuración del servidor es incorrecta, conserva estos archivos tal como están, corrige la configuración y reintenta. Si no, elige Empezar de nuevo con la conexión segura para apartar esta base de datos y empezar de cero o elegir otra copia de seguridad.",
+      action: "Este servidor no ha empezado a vender.",
     },
   },
   "sif.producer_unset": {
@@ -323,37 +317,37 @@ export const OPERATOR_WORDS: Readonly<Partial<Record<RecoveryCode, OperatorWords
       title:
         "This box has been given a different software producer from the one its invoices were recorded under, without the upgrade that opens a new fiscal installation for it, so the box will not sell.",
       action:
-        "Install a Waitron version that names the same producer as this box's invoices. A version with a new producer opens its new fiscal installation by itself when it is installed as an upgrade.",
+        "A version with a new producer opens its new fiscal installation when it is installed as an upgrade.",
     },
     "es-ES": {
       title:
         "Este servidor tiene un productor del software distinto del de sus facturas registradas, sin la actualización que le abre una nueva instalación fiscal, así que el servidor no venderá.",
       action:
-        "Instala una versión de Waitron que indique el mismo productor que las facturas de este servidor. Una versión con un productor nuevo abre su nueva instalación fiscal por sí sola cuando se instala como actualización.",
+        "Una versión con un productor nuevo abre su nueva instalación fiscal cuando se instala como actualización.",
     },
   },
   "node.membership_missing": {
     "en-GB": {
       title: "This box has lost its list of boxes",
       action:
-        "The missing list points to a fault in Waitron or this box’s storage. If another box is already serving as the main box, keep taking sales there and check this box’s entry on the Servers page. Use “Retry a normal boot” to check the list again. This box stays out of sales and tax filing while the list is missing.",
+        "The missing list points to a fault in Waitron or this box’s storage. This box stays out of sales and tax filing while the list is missing.",
     },
     "es-ES": {
       title: "Este servidor ha perdido su lista de servidores",
       action:
-        "La falta de la lista indica un fallo en Waitron o en el almacenamiento de este servidor. Si otro servidor ya funciona como servidor principal, sigue cobrando allí y comprueba la ficha de este servidor en Servidores. Pulsa «Reintentar un arranque normal» para volver a comprobar la lista. Mientras falte, este servidor no tramita ventas ni envía registros a Hacienda.",
+        "La falta de la lista indica un fallo en Waitron o en el almacenamiento de este servidor. Mientras falte, este servidor no tramita ventas ni envía registros a Hacienda.",
     },
   },
   "node.state_missing": {
     "en-GB": {
       title: "This box has lost its record of which box it is",
       action:
-        "It holds a copy of the venue's data but not its own role, so it does not sell or send anything to the tax agency, in case it is the venue's spare. The main box keeps selling. “Retry a normal boot” starts this box once more, and stops here again while the record is missing. While this box is stopped, the main box waits for it each time the main box starts, until an administrator chooses “Carry on as the main box” there. An administrator can remove this box from the Servers page on the main box, so the main box stops waiting for it. The venue's data stays on the main box.",
+        "It holds a copy of the venue's data but not its own role, so it does not sell or send anything to the tax agency, in case it is the venue's spare. The main box keeps selling. If the main box restarts while this box is stopped, it may wait for a reply from this box. The venue's data stays on the main box.",
     },
     "es-ES": {
       title: "Este servidor ha perdido el registro de qué servidor es",
       action:
-        "Guarda una copia de los datos del local, pero no su propio papel, así que no vende ni envía nada a Hacienda, por si es el servidor de reserva del local. El servidor principal sigue vendiendo. «Reintentar un arranque normal» vuelve a arrancar este servidor y se detiene aquí de nuevo mientras falte el registro. Mientras este servidor esté parado, el servidor principal lo espera cada vez que arranca, hasta que un administrador elige allí «Seguir como servidor principal». Un administrador puede retirar este servidor en la página Servidores del servidor principal, para que el servidor principal deje de esperarlo. Los datos del local siguen en el servidor principal.",
+        "Guarda una copia de los datos del local, pero no su propio papel, así que no vende ni envía nada a Hacienda, por si es el servidor de reserva del local. El servidor principal sigue vendiendo. Si se reinicia mientras este servidor está detenido, puede quedarse esperando a que este servidor responda. Los datos del local siguen en el servidor principal.",
     },
   },
   "node.emergency_copy_unactivated": {
@@ -375,13 +369,11 @@ export const OPERATOR_WORDS: Readonly<Partial<Record<RecoveryCode, OperatorWords
     // (`renderRestoreDiscard`).
     "en-GB": {
       title: "The box could not make its new invoice series.",
-      action:
-        "Press “Retry a normal boot” to try again. Where this page offers “Throw this restore away”, that throws this restore away instead, so you can restore again or set up this box.",
+      action: "This box cannot finish starting without a new invoice series.",
     },
     "es-ES": {
       title: "El servidor no pudo crear sus nuevas series de facturas.",
-      action:
-        "Pulsa «Reintentar un arranque normal» para volver a intentarlo. Donde esta página ofrece «Descartar esta restauración», con ella se descarta esta restauración, para que puedas restaurar otra copia o configurar este servidor.",
+      action: "Este servidor no puede terminar de arrancar sin una nueva serie de facturas.",
     },
   },
   "server.config_missing": {
@@ -399,11 +391,11 @@ export const OPERATOR_WORDS: Readonly<Partial<Record<RecoveryCode, OperatorWords
   "server.unreleased_build": {
     "en-GB": {
       title: "This box is running a test build.",
-      action: "Install a release.",
+      action: "A test build cannot run in production.",
     },
     "es-ES": {
       title: "Este servidor ejecuta una versión de prueba.",
-      action: "Instala una versión publicada.",
+      action: "Una versión de prueba no puede funcionar en producción.",
     },
   },
   "server.config_invalid": {
@@ -421,12 +413,11 @@ export const OPERATOR_WORDS: Readonly<Partial<Record<RecoveryCode, OperatorWords
   [BOOT_INCOMPLETE]: {
     "en-GB": {
       title: "Waitron did not finish starting.",
-      action: "Press Retry. If it keeps failing, this is a fault in Waitron or this box.",
+      action: "Request unsuccessful, please try again.",
     },
     "es-ES": {
       title: "Waitron no terminó de arrancar.",
-      action:
-        "Pulsa «Reintentar un arranque normal». Si sigue fallando, es un fallo de Waitron o de este servidor.",
+      action: "No se pudo completar la solicitud. Inténtalo de nuevo.",
     },
   },
   // These four name no next step beyond the retry: Waitron's own steps should not produce them.
@@ -434,61 +425,61 @@ export const OPERATOR_WORDS: Readonly<Partial<Record<RecoveryCode, OperatorWords
     "en-GB": {
       title: "The copy of the venue this box accepted is no longer on its disk.",
       action:
-        "This is a fault in Waitron or this box's disk. This box cannot take over without that copy. The old box has given up filing and stays stopped. Press “Retry a normal boot” if the file has been put back.",
+        "This is a fault in Waitron or this box's disk. This box cannot take over without that copy. The old box has given up filing and stays stopped.",
     },
     "es-ES": {
       title: "La copia del local que este servidor aceptó ya no está en su disco.",
       action:
-        "Es un fallo de Waitron o del disco de este servidor. Este servidor no puede hacerse cargo sin esa copia. El servidor antiguo ha cedido el envío de registros y sigue detenido. Pulsa «Reintentar un arranque normal» si el archivo ha vuelto a su sitio.",
+        "Es un fallo de Waitron o del disco de este servidor. Este servidor no puede hacerse cargo sin esa copia. El servidor antiguo ha cedido el envío de registros y sigue detenido.",
     },
   },
   "handover.copy_mismatch": {
     "en-GB": {
       title: "The copy of the venue this box accepted has changed on its disk.",
       action:
-        "This is a fault in Waitron or this box's disk. This box did not put it in place, and its own database is unchanged. The old box has given up filing and stays stopped. Press “Retry a normal boot” if the file has been put back as it was.",
+        "This is a fault in Waitron or this box's disk. This box did not put it in place, and its own database is unchanged. The old box has given up filing and stays stopped.",
     },
     "es-ES": {
       title: "La copia del local que este servidor aceptó ha cambiado en su disco.",
       action:
-        "Es un fallo de Waitron o del disco de este servidor. Este servidor no la ha puesto en su sitio, y su propia base de datos no ha cambiado. El servidor antiguo ha cedido el envío de registros y sigue detenido. Pulsa «Reintentar un arranque normal» si el archivo ha vuelto a su sitio tal como estaba.",
+        "Es un fallo de Waitron o del disco de este servidor. Este servidor no la ha puesto en su sitio, y su propia base de datos no ha cambiado. El servidor antiguo ha cedido el envío de registros y sigue detenido.",
     },
   },
   "handover.preparation_state_unusable": {
     "en-GB": {
       title: "This box cannot record the old box's selections, so it did not take over.",
       action:
-        "This is a fault in Waitron or this box's disk: its module preparation file is unreadable or too full. Without those selections this box could reuse a name the old box already used. The old box has given up filing and stays stopped. Press “Retry a normal boot” if the file has been repaired.",
+        "This is a fault in Waitron or this box's disk: its module preparation file is unreadable or too full. Without those selections this box could reuse a name the old box already used. The old box has given up filing and stays stopped.",
     },
     "es-ES": {
       title:
         "Este servidor no puede guardar las selecciones del servidor antiguo, así que no se ha hecho cargo.",
       action:
-        "Es un fallo de Waitron o del disco de este servidor: su archivo de preparación de módulos no se puede leer o está demasiado lleno. Sin esas selecciones, este servidor podría repetir un nombre que el servidor antiguo ya usó. El servidor antiguo ha cedido el envío de registros y sigue detenido. Pulsa «Reintentar un arranque normal» si el archivo se ha reparado.",
+        "Es un fallo de Waitron o del disco de este servidor: su archivo de preparación de módulos no se puede leer o está demasiado lleno. Sin esas selecciones, este servidor podría repetir un nombre que el servidor antiguo ya usó. El servidor antiguo ha cedido el envío de registros y sigue detenido.",
     },
   },
   "handover.placement_failed": {
     "en-GB": {
       title: "This box could not put the copy of the venue it accepted in place.",
       action:
-        "This is a fault in Waitron or this box's disk. The copy is kept. The old box has given up filing and stays stopped. Press “Retry a normal boot” to try again.",
+        "This is a fault in Waitron or this box's disk. The copy is kept. The old box has given up filing and stays stopped.",
     },
     "es-ES": {
       title: "Este servidor no pudo poner en su sitio la copia del local que aceptó.",
       action:
-        "Es un fallo de Waitron o del disco de este servidor. La copia se conserva. El servidor antiguo ha cedido el envío de registros y sigue detenido. Pulsa «Reintentar un arranque normal» para volver a intentarlo.",
+        "Es un fallo de Waitron o del disco de este servidor. La copia se conserva. El servidor antiguo ha cedido el envío de registros y sigue detenido.",
     },
   },
   "handover.placement_no_room": {
     "en-GB": {
       title: "This box's disk has no room for the copy of the venue it accepted.",
       action:
-        "It needs room for one more whole copy of the venue, and the details below say how many bytes. Waitron cannot free more space by itself. The copy is kept. The old box has given up filing and stays stopped. Press “Retry a normal boot” to try again.",
+        "It needs room for one more whole copy of the venue, and the details below say how many bytes. Waitron cannot free more space by itself. The copy is kept. The old box has given up filing and stays stopped.",
     },
     "es-ES": {
       title: "El disco de este servidor no tiene sitio para la copia del local que aceptó.",
       action:
-        "Necesita sitio para otra copia entera del local, y los detalles de abajo indican cuántos bytes. Waitron no puede liberar más espacio por sí solo. La copia se conserva. El servidor antiguo ha cedido el envío de registros y sigue detenido. Pulsa «Reintentar un arranque normal» para volver a intentarlo.",
+        "Necesita sitio para otra copia entera del local, y los detalles de abajo indican cuántos bytes. Waitron no puede liberar más espacio por sí solo. La copia se conserva. El servidor antiguo ha cedido el envío de registros y sigue detenido.",
     },
   },
   "restore.flow_unreadable": {
@@ -505,25 +496,25 @@ export const OPERATOR_WORDS: Readonly<Partial<Record<RecoveryCode, OperatorWords
     "en-GB": {
       title: "A restore could not put the restored database in place.",
       action:
-        "This is a fault in Waitron or this box's disk. The details under “Why the last start failed” below describe the failed step. A restore started from setup runs again from its backup when you retry. Use the restore choice below to abandon it.",
+        "This is a fault in Waitron or this box's disk. The details under “Why the last start failed” below describe the failed step.",
     },
     "es-ES": {
       title: "Una restauración no pudo poner en su sitio la base de datos restaurada.",
       action:
-        "Es un fallo de Waitron o del disco de este servidor. Los detalles de «Por qué falló el último arranque», más abajo, describen el paso que falló. Una restauración iniciada desde la configuración vuelve a ejecutarse desde su copia cuando reintentas. La opción de abajo permite descartar esta restauración.",
+        "Es un fallo de Waitron o del disco de este servidor. Los detalles de «Por qué falló el último arranque», más abajo, describen el paso que falló.",
     },
   },
   "restore.database_set_aside": {
     "en-GB": {
       title: "This box's database was moved aside by a restore that did not finish.",
       action:
-        "This is a fault in Waitron or this box's disk. The database is in a folder inside the venue folder, named under “Why the last start failed” below and in the box's own output. It must be moved back, or the restore run again, before the box can start.",
+        "This is a fault in Waitron or this box's disk. The database is in a folder inside the venue folder, named under “Why the last start failed” below and in the box's own output. This box cannot start with its database set aside.",
     },
     "es-ES": {
       title:
         "La base de datos de este servidor quedó apartada por una restauración que no terminó.",
       action:
-        "Es un fallo de Waitron o del disco de este servidor. La base de datos está en una carpeta dentro de la carpeta del local, cuyo nombre aparece más abajo, en «Por qué falló el último arranque», y en la salida del propio servidor. Hay que devolverla a su sitio, o volver a hacer la restauración, antes de que el servidor pueda arrancar.",
+        "Es un fallo de Waitron o del disco de este servidor. La base de datos está en una carpeta dentro de la carpeta del local, cuyo nombre aparece más abajo, en «Por qué falló el último arranque», y en la salida del propio servidor. Este servidor no puede arrancar con su base de datos apartada.",
     },
   },
   "append_only.triggers_changed": {
@@ -637,13 +628,11 @@ export const OPERATOR_WORDS: Readonly<Partial<Record<RecoveryCode, OperatorWords
 export const GENERIC_WORDS: OperatorWords = {
   "en-GB": {
     title: "Waitron could not start.",
-    action:
-      "Press “Retry a normal boot”. If it fails again, this is a fault in Waitron or this box.",
+    action: "Request unsuccessful, please try again.",
   },
   "es-ES": {
     title: "Waitron no ha podido arrancar.",
-    action:
-      "Pulsa «Reintentar un arranque normal». Si vuelve a fallar, es un fallo de Waitron o de este servidor.",
+    action: "No se pudo completar la solicitud. Inténtalo de nuevo.",
   },
 };
 
@@ -661,26 +650,22 @@ export const ENVIRONMENT_RECOVERY_WORDS: Readonly<
   >
 > = {
   "en-GB": {
-    unavailable:
-      "These files cannot be moved aside on this box. Nothing was changed. You can Stop and keep them as they are.",
+    unavailable: "These files cannot be moved aside on this box. Nothing was changed.",
     move: "Start again",
     stop: "Stop",
     stopped: "Nothing was changed. You can correct the host settings and retry.",
     detail:
       "Move this venue's files aside, unchanged. The box then starts first setup, where you can start fresh or choose another backup.",
-    wrong:
-      "The administrator password could not be verified. Nothing was moved. Check it and try again.",
+    wrong: "The administrator password could not be verified. Nothing was moved.",
   },
   "es-ES": {
-    unavailable:
-      "Estos archivos no se pueden apartar en este servidor. No se ha cambiado nada. Puedes parar y conservarlos tal como están.",
+    unavailable: "Estos archivos no se pueden apartar en este servidor. No se ha cambiado nada.",
     move: "Empezar de nuevo",
     stop: "Parar",
     stopped: "No se ha cambiado nada. Puedes corregir la configuración del servidor y reintentar.",
     detail:
       "Apartar los archivos de este local, sin cambios. El servidor empieza la configuración inicial, donde puedes empezar de cero o elegir otra copia de seguridad.",
-    wrong:
-      "No se ha podido verificar la contraseña de administrador. No se ha movido nada. Revísala y vuelve a intentarlo.",
+    wrong: "No se ha podido verificar la contraseña de administrador. No se ha movido nada.",
   },
 };
 

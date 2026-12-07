@@ -541,7 +541,8 @@ describe("a main box whose spare is still joining (D19)", () => {
     const insecure = await pair.startAgain("reset", undefined, false);
     expect(insecure.status).toBe(403);
     const insecurePage = await insecure.text();
-    expect(insecurePage).toContain("beginning with https://");
+    expect(insecurePage).toContain("<p>Start again requires a secure connection to this box.</p>");
+    expect(insecurePage).toContain('<a href="/?lang=en-GB">Stop</a>');
     expect(insecurePage).not.toContain('href="https://127.0.0.1:8443/');
     expect(pair.restartSpare).not.toHaveBeenCalled();
     expect((await pair.startAgain("reset")).status).toBe(200);

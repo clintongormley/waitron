@@ -275,7 +275,7 @@ describe("boxEmailMessage for the box setting its clock", () => {
     };
     expect(message("en", params)).toEqual({
       subject: "Corner Bistro: the box could not confirm it set its clock",
-      text: "The box tried to set its clock but could not confirm the change took. Its clock read 14/03/2025 09:12 before and 18/10/2026 23:40 after (moved forward 2 days and 3 hours). Check the box's clock on the Box status page (in the dashboard, System → Box status).",
+      text: "The box tried to set its clock but could not confirm the change took. Its clock read 14/03/2025 09:12 before and 18/10/2026 23:40 after (moved forward 2 days and 3 hours).",
     });
     expect(message("es", params)).toEqual({
       subject: ES.unverifiedSubject.replaceAll("{venue}", "Corner Bistro"),

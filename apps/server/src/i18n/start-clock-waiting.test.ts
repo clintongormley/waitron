@@ -34,8 +34,9 @@ describe("restore's clock-waiting page wording", () => {
   });
 
   it("never calls the key a node recovery key", () => {
-    for (const words of Object.values(START_CLOCK_WAITING_WORDS))
-      for (const text of Object.values(words)) expect(text).not.toMatch(/node recovery|del nodo/i);
+    for (const { setReasons, ...words } of Object.values(START_CLOCK_WAITING_WORDS))
+      for (const text of [...Object.values(words), ...Object.values(setReasons)])
+        expect(text).not.toMatch(/node recovery|del nodo/i);
   });
 
   // Reads the module's source as text; it does not observe what loads at runtime.

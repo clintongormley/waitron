@@ -9,7 +9,7 @@ export const REMOVED_SPARE_WORDS = {
       "This box forgets this join and restarts, ready for a new join code. Nothing changes on the main box.",
     stop: "Stop",
     stopHelp: "Stop changes nothing and takes you back to the notice.",
-    connectionRefused: "Open this box's address beginning with https:// and choose Start again.",
+    connectionRefused: "Start again requires a secure connection to this box.",
     openSecure: "Open this box's secure address.",
     unavailable:
       "Nothing changed. Start again here is only for a removed box before its first copy arrives. Choose Stop to return to the notice.",
@@ -27,8 +27,7 @@ export const REMOVED_SPARE_WORDS = {
       "Este servidor olvida esta unión y se reinicia, listo para recibir un código de unión nuevo. En el servidor principal no cambia nada.",
     stop: "Parar",
     stopHelp: "Parar no cambia nada y te devuelve al aviso.",
-    connectionRefused:
-      "Abre la dirección de este servidor que empieza por https:// y elige Empezar de nuevo.",
+    connectionRefused: "Para empezar de nuevo hace falta una conexión segura con este servidor.",
     openSecure: "Abre la dirección segura de este servidor.",
     unavailable:
       "No ha cambiado nada. Aquí solo puedes empezar de nuevo si el servidor fue retirado antes de recibir su primera copia. Elige Parar para volver al aviso.",

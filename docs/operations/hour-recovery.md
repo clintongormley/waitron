@@ -293,10 +293,10 @@ when a poll after its confirmation says the server holds none"). If the waiting 
 served, or the restore is refused for another reason, the start counts as failed. The box restarts
 by itself after a failed start (`restart: unless-stopped`, `deploy/compose.yml`); after three failed
 starts in a row (`RECOVERY_AT`, `apps/server/src/recovery-state.ts`) it shows the start-failure
-page, which says "The box could not make its new invoice series." and "Press “Retry a normal boot”
-to try again. Where this page offers “Throw this restore away”, that throws this restore away
-instead, so you can restore again or set up this box." (`apps/server/src/recovery-surface.test.ts`,
-"names a refused series in both languages"). That page offers **Throw this restore away** only when
+page. It says "The box could not make its new invoice series." and explains that this box cannot
+finish starting without a new series (`apps/server/src/recovery-surface.test.ts`, "names a refused
+series in both languages"). On that page you can choose **Retry a normal boot**. You see **Throw
+this restore away** only when
 the restore holds administrator password checks from the selected backup and the page is open over
 HTTPS (`renderRestoreDiscard`, `apps/server/src/recovery-restore.ts`); the restart and the
 three-start count are read, not run here.

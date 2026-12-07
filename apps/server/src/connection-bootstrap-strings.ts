@@ -19,8 +19,7 @@ export const CONNECTION_TEXT = {
     certificateReady: "Certificate ready. Follow the instructions, then reconnect.",
     open: "Open Waitron below.",
     failed: "The connection could not be set up. This page cannot fix every certificate problem.",
-    operator:
-      "This box uses a separately installed certificate. Check the HTTPS address below. If it shows a certificate warning, stop; this page cannot replace that certificate.",
+    operator: "This box uses a separately installed certificate that this page cannot replace.",
     serverOnly:
       "This page cannot repair a standby box’s secure connection. Switch the standby box off and on: as it starts, it renews a certificate that no longer matches its name or address.",
     javascript: "Enable JavaScript in your browser, then reload this page to use these choices.",
@@ -64,7 +63,7 @@ export const CONNECTION_TEXT = {
     failed:
       "No se ha podido configurar la conexión. Esta página no puede reparar todos los problemas de certificados.",
     operator:
-      "Este servidor usa un certificado instalado por separado. Comprueba la dirección HTTPS de abajo. Si muestra un aviso del certificado, detente: esta página no puede sustituirlo.",
+      "Este servidor usa un certificado instalado por separado que esta página no puede sustituir.",
     serverOnly:
       "Esta página no puede reparar la conexión segura de un servidor en espera. Apaga y enciende el servidor en espera: al arrancar, renueva el certificado si ya no coincide con su nombre o su dirección.",
     javascript: "Activa JavaScript en tu navegador y recarga esta página para usar estas opciones.",

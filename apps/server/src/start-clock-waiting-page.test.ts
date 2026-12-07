@@ -3,7 +3,7 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { afterAll, beforeAll, expect, it } from "vitest";
 import { chromium, type Browser, type Page } from "playwright";
-import type { ModuleClockSetAnswer, ModuleClockSetRequest } from "@waitron/module";
+import type { ModuleClockSetRequest } from "@waitron/module";
 import { authorityKey } from "@waitron/credentials";
 import { decodeMasterKeyCode, encodeMasterKeyCode, SUPPORTED_LOCALES } from "@waitron/shared";
 import { START_CLOCK_WAITING_WORDS } from "./i18n/start-clock-waiting.js";
@@ -36,8 +36,9 @@ async function open(
   aheadMs: number,
   options: {
     fromBox?: boolean;
-    setAnswer?: ModuleClockSetAnswer;
+    earliestMs?: number;
     setMovesClock?: boolean;
+    setRefusal?: string;
     /** The page's clock moves only when the test moves it. */
     paused?: boolean;
     /** Absent, the suite's state folder, which names no key. */
@@ -58,12 +59,14 @@ async function open(
     },
     requestFromBox: () => options.fromBox ?? false,
     readBoot: () => ({ id: "boot-1", ms: 1_000 }),
+    earliestMs: () => options.earliestMs,
     setBoxClock: (request) => {
       sets.push(request);
-      const answer = options.setAnswer ?? { status: "set" };
+      if (options.setRefusal !== undefined)
+        return Promise.resolve({ status: "refused", reason: options.setRefusal });
       // As the host's clock service does: a set step moves the box's clock by the offset.
-      if (answer.status === "set" && options.setMovesClock !== false) ahead += request.offsetMs;
-      return Promise.resolve(answer);
+      if (options.setMovesClock !== false) ahead += request.offsetMs;
+      return Promise.resolve({ status: "set" });
     },
   });
   await page.route("http://waitron.local:8080/**", async (route) => {
@@ -382,7 +385,7 @@ it("This device sends this device's time to the setter, then confirms the time i
       "/restore-clock/confirm",
     ]);
     expect(box.confirmation()?.boot.bootId).toBe("boot-1");
-    expect(await page.locator("#clock-set-refused").isVisible()).toBe(false);
+    expect(await page.getByRole("status").innerText()).toBe(words.confirmed);
   }));
 
 it("This device keeps nothing when the clock it set still differs (control)", () =>
@@ -396,33 +399,57 @@ it("This device keeps nothing when the clock it set still differs (control)", ()
     await expect.poll(() => requests.filter((path) => path.endsWith("/compare")).length).toBe(1);
     expect(requests).toContain("/restore-clock/confirm");
     expect(await page.locator("#clock-confirmed").isVisible()).toBe(false);
-    expect(await page.locator("#clock-set-refused").isVisible()).toBe(false);
+    expect(await page.getByRole("status").innerText()).toBe("");
     expect(box.confirmation()).toBeNull();
   }));
 
-it("says so when the server could not set its clock from this device", () =>
-  withPage("en-GB", async (page) => {
-    await open(page, DAY_MS, { setAnswer: { status: "refused", reason: "later" } });
-    await enterKey(page, KEY);
-    await expect.poll(() => page.locator("#clock-step").isVisible()).toBe(true);
-    await page.getByRole("button", { name: words.thisDevice }).click();
-    await expect.poll(() => page.locator("#clock-set-refused").isVisible()).toBe(true);
-    expect(await page.locator("#clock-set-refused").innerText()).toBe(
-      "The box could not set its clock from this device.",
-    );
-  }));
+it("shows the reason the restore's time could not be set when known", async () => {
+  for (const [options, message, sets] of [
+    [
+      { earliestMs: NOON_MS + DAY_MS },
+      "This device's time is earlier than the time this restore chose for the new invoice series.",
+      0,
+    ],
+    [{ setRefusal: "synchronised" }, "The box is already keeping time over the internet.", 1],
+    [
+      { setRefusal: "unverified" },
+      "The box changed its clock but could not verify the new time.",
+      1,
+    ],
+    [{ setRefusal: "refused" }, "The box could not set its clock from this device.", 1],
+    [{ setRefusal: "other" }, "Request unsuccessful, please try again.", 1],
+  ] as const) {
+    await withPage("en-GB", async (page) => {
+      const box = await open(page, DAY_MS, options);
+      await enterKey(page, KEY);
+      await expect.poll(() => page.locator("#clock-step").isVisible()).toBe(true);
+      await page.getByRole("button", { name: words.thisDevice }).click();
+      await expect.poll(() => page.getByRole("status").innerText()).toBe(message);
+      expect(box.sets).toHaveLength(sets);
+      expect(box.confirmation()).toBeNull();
+    });
+  }
+});
 
 it("on the box's own screen says its time does not count", () =>
   withPage("es-ES", async (page) => {
-    await open(page, 0, { fromBox: true });
+    const box = await open(page, 0, { fromBox: true });
     const es = START_CLOCK_WAITING_WORDS["es-ES"];
     await page.getByLabel(es.keyLabel).fill(KEY);
     await page.getByRole("button", { name: es.keyContinue }).click();
-    await expect.poll(() => page.locator("#clock-same_machine").isVisible()).toBe(true);
-    const refusal = await page.locator("#clock-same_machine").innerText();
+    await expect.poll(() => page.locator("#clock-set-same_machine").isVisible()).toBe(true);
+    const refusal = await page.locator("#clock-set-same_machine").innerText();
     expect(refusal).toBe(es.onBox);
     expect(refusal).toMatch(/^[^.]+\.$/u);
     expect(await page.locator("#clock-device").innerText()).toBe("");
+    await page.route("**/restore-clock/compare", (route) => route.abort());
+    await Promise.all([
+      page.waitForRequest("**/restore-clock/compare"),
+      page.getByRole("button", { name: es.thisDevice }).click(),
+    ]);
+    expect(await page.getByRole("status").innerText()).toBe(es.onBox);
+    expect(box.sets).toEqual([]);
+    expect(box.confirmation()).toBeNull();
   }));
 
 /** The page has left for the server's `/`, its key field emptied first. */

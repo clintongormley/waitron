@@ -53,7 +53,7 @@ describe("the master-key field's words", () => {
         scan: "Scan the recovery pack",
         scanning: "Hold the master key's QR code up to the camera.",
         notKeyCode: "That is not the master key's QR code.",
-        cameraFailed: "The camera is not available. Type the key or choose the PDF.",
+        cameraFailed: "The camera is not available.",
         camera: "Camera",
         stopScan: "Stop scanning",
       },
@@ -64,7 +64,7 @@ describe("the master-key field's words", () => {
         scan: "Escanear el paquete de recuperación",
         scanning: "Pon el código QR de la clave maestra delante de la cámara.",
         notKeyCode: "Ese no es el código QR de la clave maestra.",
-        cameraFailed: "La cámara no está disponible. Escribe la clave o elige el PDF.",
+        cameraFailed: "La cámara no está disponible.",
         camera: "Cámara",
         stopScan: "Dejar de escanear",
       },
@@ -81,6 +81,7 @@ describe("the master-key field's words", () => {
     expect(words.wrongKey("2026-11-23 · QZJV")).toBe(
       "La clau mestra és incorrecta. Fes servir la del 2026-11-23 · QZJV.",
     );
+    expect(words.cameraFailed).toBe("La càmera no està disponible.");
     expect(words.elsewhere(2)).toContain("paquet de recuperació 2");
     expect(words.elsewhere(null)).toContain(`${article} paquet de recuperació`);
   });

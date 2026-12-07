@@ -24,6 +24,21 @@ export const START_CLOCK_WAITING_WORDS: Readonly<
       confirmed: string;
       onBox: string;
       setRefused: string;
+      setReasons: Readonly<
+        Record<
+          | "later"
+          | "refused"
+          | "challenge"
+          | "stale"
+          | "target_invalid"
+          | "host_unavailable"
+          | "synchronised"
+          | "agrees"
+          | "pending_step"
+          | "unverified",
+          string
+        >
+      >;
     }
   >
 > = {
@@ -42,7 +57,20 @@ export const START_CLOCK_WAITING_WORDS: Readonly<
     thisDevice: "This device",
     confirmed: "Time confirmed. The box carries on with the restore by itself.",
     onBox: "This screen is on the box itself, so its time does not count.",
-    setRefused: "The box could not set its clock from this device.",
+    setRefused: "Request unsuccessful, please try again.",
+    setReasons: {
+      later:
+        "This device's time is earlier than the time this restore chose for the new invoice series.",
+      refused: "The box could not set its clock from this device.",
+      challenge: "The box could not compare its time with this device's time.",
+      stale: "The box's clock reading is no longer current.",
+      target_invalid: "This device's date is outside the range the box accepts.",
+      host_unavailable: "The box's clock service is unavailable.",
+      synchronised: "The box is already keeping time over the internet.",
+      agrees: "The box's time already agrees with this device's time.",
+      pending_step: "The box has not finished saving its previous clock change.",
+      unverified: "The box changed its clock but could not verify the new time.",
+    },
   },
   "es-ES": {
     title: "El servidor está restaurando tu copia y espera a confirmar su hora.",
@@ -59,6 +87,20 @@ export const START_CLOCK_WAITING_WORDS: Readonly<
     thisDevice: "Este dispositivo",
     confirmed: "Hora confirmada. El servidor sigue solo con la restauración.",
     onBox: "Esta pantalla está en el propio servidor, así que su hora no cuenta.",
-    setRefused: "El servidor no ha podido ponerse en hora con este dispositivo.",
+    setRefused: "No se pudo completar la solicitud. Inténtalo de nuevo.",
+    setReasons: {
+      later:
+        "La hora de este dispositivo es anterior a la hora que eligió esta restauración para la nueva serie de facturas.",
+      refused: "El servidor no ha podido ponerse en hora con este dispositivo.",
+      challenge: "El servidor no ha podido comparar su hora con la de este dispositivo.",
+      stale: "La lectura del reloj del servidor ya no está actualizada.",
+      target_invalid:
+        "La fecha de este dispositivo está fuera del intervalo que admite el servidor.",
+      host_unavailable: "El servicio de reloj del servidor no está disponible.",
+      synchronised: "El servidor ya mantiene la hora por internet.",
+      agrees: "La hora del servidor ya coincide con la de este dispositivo.",
+      pending_step: "El servidor aún no ha terminado de guardar el cambio de hora anterior.",
+      unverified: "El servidor cambió la hora de su reloj, pero no pudo verificar la nueva hora.",
+    },
   },
 };

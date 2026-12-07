@@ -92,7 +92,7 @@ describe("a bundle stamped as no release", () => {
           { timeout: 45_000 },
         )
         .toContain("This box is running a test build.");
-      expect(text).toContain("Install a release.");
+      expect(text).toContain("A test build cannot run in production.");
     } finally {
       await recovering.stop();
       await agent.close();

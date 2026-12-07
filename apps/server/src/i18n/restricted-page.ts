@@ -156,8 +156,7 @@ export const RESTRICTED_DOWNLOAD_WORDS: Readonly<Record<SupportedLocale, Restric
       emailMissing: "Enter your email.",
       passwordMissing: "Enter your password.",
       fixFields: "Correct the highlighted fields to continue.",
-      failed:
-        "Nothing was changed: this is a fault in Waitron or this box. Try again. If it fails again, switch this box off and on, then try once more.",
+      failed: "Request unsuccessful, please try again.",
       heading: "Download this box's data",
       emergency:
         "This box may hold data that the new main box does not have. To keep it, download it here before this box is wiped.",
@@ -173,13 +172,12 @@ export const RESTRICTED_DOWNLOAD_WORDS: Readonly<Record<SupportedLocale, Restric
         "That email and password do not match an account on this box. This box knows the accounts as they were when it last ran the venue. Nothing was changed.",
       passkeyAction: "Sign in with a passkey",
       passkeyRefused:
-        "That passkey could not sign you in. This box knows the passkeys as they were when it last ran the venue. Try again, or use your email and password. Nothing was changed.",
+        "That passkey could not sign you in. This box knows the passkeys as they were when it last ran the venue. Nothing was changed.",
       passkeyExpired: "The passkey request expired. Try again. Nothing was changed.",
       passkeyCancelled:
         "The passkey sign-in did not finish. Try again, or use your email and password.",
       totpRequired: "Enter your password again and the code from your authenticator app.",
-      notPermitted:
-        "This account cannot download this box's data. Sign in here with an administrator's account, or one with Manage boxes. Nothing was changed.",
+      notPermitted: "This account cannot download this box's data. Nothing was changed.",
     },
     "es-ES": {
       email: "Correo electrónico",
@@ -190,8 +188,7 @@ export const RESTRICTED_DOWNLOAD_WORDS: Readonly<Record<SupportedLocale, Restric
       emailMissing: "Introduce tu correo electrónico.",
       passwordMissing: "Introduce tu contraseña.",
       fixFields: "Corrige los campos marcados para continuar.",
-      failed:
-        "No se ha cambiado nada: es un fallo de Waitron o de este servidor. Vuelve a intentarlo. Si vuelve a fallar, apaga y enciende este servidor y después inténtalo otra vez.",
+      failed: "No se pudo completar la solicitud. Inténtalo de nuevo.",
       heading: "Descargar los datos de este servidor",
       emergency:
         "Este servidor puede tener datos que el nuevo servidor principal no tiene. Para conservarlos, descárgalos aquí antes de borrarlo.",
@@ -209,7 +206,7 @@ export const RESTRICTED_DOWNLOAD_WORDS: Readonly<Record<SupportedLocale, Restric
         "Ese correo electrónico y esa contraseña no coinciden con ninguna cuenta de este servidor. Este servidor conoce las cuentas tal como estaban la última vez que llevó el local. No se ha cambiado nada.",
       passkeyAction: "Entrar con passkey",
       passkeyRefused:
-        "Esa passkey no ha podido iniciar tu sesión. Este servidor conoce las passkeys tal como estaban la última vez que llevó el local. Vuelve a intentarlo o usa tu correo electrónico y tu contraseña. No se ha cambiado nada.",
+        "Esa passkey no ha podido iniciar tu sesión. Este servidor conoce las passkeys tal como estaban la última vez que llevó el local. No se ha cambiado nada.",
       passkeyExpired:
         "La solicitud de passkey ha caducado. Vuelve a intentarlo. No se ha cambiado nada.",
       passkeyCancelled:
@@ -217,6 +214,6 @@ export const RESTRICTED_DOWNLOAD_WORDS: Readonly<Record<SupportedLocale, Restric
       totpRequired:
         "Vuelve a introducir tu contraseña y el código de tu aplicación de autenticación.",
       notPermitted:
-        "Esta cuenta no puede descargar los datos de este servidor. Inicia sesión aquí con la cuenta de un administrador o con una que tenga Gestionar servidores. No se ha cambiado nada.",
+        "Esta cuenta no puede descargar los datos de este servidor. No se ha cambiado nada.",
     },
   };

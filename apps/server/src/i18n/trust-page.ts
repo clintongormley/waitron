@@ -50,7 +50,7 @@ export const TRUST_PAGE_WORDS = {
     downloadHelp: (filename: string) =>
       `Your browser may ask you to confirm the download — choose <strong>Keep</strong> or <strong>Download</strong>, or the file never reaches the disk. If the download does not start, delete the old <code>${filename}</code> from your downloads and try again.`,
     unavailable:
-      "This box has no certificate to download. Check its known HTTPS address below and stop if it shows a certificate warning. This page cannot replace a separately installed certificate. A certificate downloaded before a re-image may no longer apply.",
+      "This box has no certificate to download. A certificate warning means the connection could not be verified. This page cannot replace a separately installed certificate. A certificate downloaded before a re-image may no longer apply.",
     open: "Open Waitron",
     openHelp:
       'Open Waitron with the link below, then check the address bar of the page it opens. If that still shows <span class="warning-words">Not secure</span>, come back here and start again from step 1.',
@@ -79,7 +79,7 @@ export const TRUST_PAGE_WORDS = {
     downloadHelp: (filename: string) =>
       `Si el navegador te pide confirmar la descarga, elige <strong>Conservar</strong> o <strong>Descargar</strong> para guardar el archivo. Si la descarga no empieza, elimina el archivo <code>${filename}</code> anterior de tus descargas y vuelve a intentarlo.`,
     unavailable:
-      "Este servidor no tiene ningún certificado para descargar. Comprueba su dirección HTTPS conocida en la lista de abajo y detente si ves un aviso del certificado. Esta página no puede sustituir un certificado que se instaló por separado. Si descargaste el certificado antes de reinstalar el servidor, puede que ya no sirva.",
+      "Este servidor no tiene ningún certificado para descargar. Un aviso del certificado significa que no se ha podido verificar la conexión. Esta página no puede sustituir un certificado que se instaló por separado. Si descargaste el certificado antes de reinstalar el servidor, puede que ya no sirva.",
     open: "Abre Waitron",
     openHelp:
       'Abre Waitron con el enlace de abajo y comprueba la barra de direcciones de la página que se abre. Si sigue mostrando <span class="warning-words">No es seguro</span>, vuelve aquí y empieza por el paso 1.',

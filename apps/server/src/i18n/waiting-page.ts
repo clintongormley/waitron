@@ -89,7 +89,7 @@ export const WAITING_PAGE_WORDS: Readonly<
     carryOn: {
       heading: "Carry on as the main box",
       bucketMain:
-        "Another box has published a newer signed backup for this venue. This box cannot carry on as the main box. Open the other box to use the venue; keep this box waiting, or switch it off.",
+        "Another box has published a newer signed backup for this venue. This box cannot carry on as the main box.",
       openMain: "Open the other box",
       intro: [
         "Only if ",
@@ -117,10 +117,8 @@ export const WAITING_PAGE_WORDS: Readonly<
       throttled: (minutes) =>
         `Too many incorrect attempts. Wait ${minutes === 1 ? "a minute" : `${minutes} minutes`} and try again. Nothing was changed.`,
       insecure: "To carry on as the main box, open this page at its https:// address.",
-      unavailable:
-        "The form to carry on as the main box could not be shown. Reload this page to try again.",
-      failed:
-        "Nothing was changed: this is a fault in Waitron or this box. Try again. If it fails again, switch this box off and on, then try once more.",
+      unavailable: "The form to carry on as the main box could not be shown.",
+      failed: "Request unsuccessful, please try again.",
       knownHandover: [
         "This box has already handed over to ",
         ". It cannot carry on as the main box.",
@@ -149,7 +147,7 @@ export const WAITING_PAGE_WORDS: Readonly<
     carryOn: {
       heading: "Seguir como servidor principal",
       bucketMain:
-        "Otro servidor ha publicado una copia de seguridad firmada más reciente para este local. Este servidor no puede seguir como principal. Abre el otro servidor para usar el local; deja este servidor esperando o apágalo.",
+        "Otro servidor ha publicado una copia de seguridad firmada más reciente para este local. Este servidor no puede seguir como principal.",
       openMain: "Abrir el otro servidor",
       intro: [
         "Solo si ",
@@ -178,10 +176,8 @@ export const WAITING_PAGE_WORDS: Readonly<
       throttled: (minutes) =>
         `Demasiados intentos incorrectos. Espera ${minutes === 1 ? "un minuto" : `${minutes} minutos`} y vuelve a intentarlo. No se ha cambiado nada.`,
       insecure: "Para seguir como servidor principal, abre esta página en su dirección https://.",
-      unavailable:
-        "No se ha podido mostrar el formulario para seguir como servidor principal. Vuelve a cargar esta página para intentarlo.",
-      failed:
-        "No se ha cambiado nada: es un fallo de Waitron o de este servidor. Vuelve a intentarlo. Si vuelve a fallar, apaga y enciende este servidor y después inténtalo otra vez.",
+      unavailable: "No se ha podido mostrar el formulario para seguir como servidor principal.",
+      failed: "No se pudo completar la solicitud. Inténtalo de nuevo.",
       knownHandover: [
         "Este servidor ya ha pasado el local a ",
         ". No puede seguir como servidor principal.",
