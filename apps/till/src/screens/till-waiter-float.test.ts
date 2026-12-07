@@ -334,7 +334,7 @@ it("goes back to the floor from the top bar without taking a float", async () =>
   el.addEventListener("waiter-float-dismiss", closed);
   await expect.element(page.getByText("From", { exact: true })).toBeVisible();
   await expect.element(page.getByText("Bar drawer")).toBeVisible();
-  await userEvent.click(page.getByRole("button", { name: "Floor" }));
+  await userEvent.click(page.getByRole("button", { name: "Tables" }));
   await vi.waitFor(() => expect(closed).toHaveBeenCalledOnce());
   expect(api.withdrawWaiterFloat).not.toHaveBeenCalled();
 });

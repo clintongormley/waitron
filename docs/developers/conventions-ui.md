@@ -1937,6 +1937,30 @@ Each allowed phrase must be whole, so "bucket namespace" is refused. Each guard 
 that "bucket namespace", and a sentence holding the field's name and another "bucket", are still
 refused. None of them reads words written inline in a setup or dashboard screen or component.
 
+## The till's screen of tables is Tables and Mesas
+
+The owner's words (2026-12-07, on the question raised by #5444):
+"Fix the floors table confusion then land", then, asked which single name the till should use for
+its screen of tables, "Tables / Mesas". The dashboard's **Floor plans** page keeps its name, and
+zones keep their own names.
+
+Each guard below reads named string tables or pages, and each is weaker than its name.
+
+- `apps/till/src/i18n/tables-word.test.ts` reads `en` and `es` in the till's `strings.ts`, `helpEn`
+  and `helpEs` in `help-strings.ts`, and every `en` or `es` string nested in `CODE_TABLES` in
+  `codes.ts`. It refuses the whole words "floor" and "floors" in English and "sala" and "salas" in
+  Spanish, in any case, and allows only "se prepare la sala", which names the room. It pins the
+  Back label (`tab.floor`), the title, a table zone's **Kind** in **Zones on this device**, and
+  both "Back to Tables" labels (`action.back_to_floor`, `drawer_close.back_to_floor`) to the new
+  words. It does not look for Spanish "plano", which also names a table layout, and it refuses
+  "Floor plans", the dashboard page's name, in a till string.
+- The screen-of-tables case in `apps/server/src/guide-box-word.test.ts` reads every English and
+  Spanish guide page and refuses only the old bold label, `**Floor**` in English and `**Sala**` in
+  Spanish; the old name written in plain text passes.
+
+Neither reads words written inline in a till screen or component, nor the sentences `codes.ts`'s
+message functions build inline, nor the dashboard's or another module's strings.
+
 ## Unsaved changes: shared close interception, owner-provided draft comparisons
 
 Use the shared registry for staged modal, page and credential input, including the supervisor's

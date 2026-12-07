@@ -841,8 +841,8 @@ it("says each refusal of splitting tables off a group in English and Spanish", (
 });
 
 it("says the floor changed under a till, in English and Spanish", () => {
-  expect(codeMessage("floor_today.out_of_date", "en")).toBe("The floor has changed.");
-  expect(codeMessage("floor_today.out_of_date", "es")).toBe("La sala ha cambiado.");
+  expect(codeMessage("floor_today.out_of_date", "en")).toBe("The tables have changed.");
+  expect(codeMessage("floor_today.out_of_date", "es")).toBe("Las mesas han cambiado.");
 });
 
 it("says the layout changed under a till, in English and Spanish", () => {

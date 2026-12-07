@@ -10,9 +10,7 @@ groups in `apps/server/src/till-api.ts` and device routes in `apps/server/src/de
 
 ## Counter ordering
 
-The fixed till bar keeps Counter, Floor, Parked, Waiting, Transfers and Pass together, with
-counts for the order lists and transfers. More holds the secondary actions at every width. Parked
-orders and Waiting replace the menu-side view while your current basket stays in place. Expand an
+More holds the secondary actions at every width. Parked orders and Waiting replace the menu-side view while your current basket stays in place. Expand an
 order to read its recorded dishes, extras and note before choosing an action.
 
 Filter beside search combines dietary choices and declared-allergen exclusions. The line's
@@ -211,8 +209,8 @@ cash, print the filed ticket with its Veri\*Factu QR.
 - **No offline.** The till needs the server reachable — no store-and-forward.
 - **No hardware.** Scales, receipt printers and cash drawers are not driven yet.
 - **No refunds, voids or corrections** UI.
-- **No screen designer.** The device's form factor selects fixed screens: Counter/Floor on a
-  till, Floor/Order on a handheld, and Kitchen on a kitchen display. Configure a menu's Device Home
+- **No screen designer.** The device's form factor selects fixed screens: Counter/Tables on a
+  till, Tables/Order on a handheld, and Kitchen on a kitchen display. Configure a menu's Device Home
   Page, receipt settings and the floor plan in the dashboard; these remain separate features.
 - **7c prepare & collect** (kitchen states) — the remaining Counter POS slice — is not here. (7b park
   & retrieve HAS landed; see the note above.)

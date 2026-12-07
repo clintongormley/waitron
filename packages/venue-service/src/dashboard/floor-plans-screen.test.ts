@@ -641,7 +641,7 @@ it("Delete… reads the impact, offers the default, and deletes with the choice"
   expect(body).toEqual([
     "Periods that use it: Dinner.",
     "The tables stay: every set shares them.",
-    "On the floor, Inside keep today's layout until someone presses Update layout.",
+    "On the till, today's layout stays in Inside until someone presses Update layout.",
   ]);
   const field =
     dialog.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-combobox"]>("[name=replaceWith]")!;

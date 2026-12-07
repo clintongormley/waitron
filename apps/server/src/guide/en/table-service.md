@@ -117,7 +117,7 @@ drawer now.
 Type the cash you want to leave for the next service on the keypad and check **For the bank** before
 taking the rest out. Choose **Finish and print the slip**, or **Finish close** if the printer is off. You can
 reprint a slip from [Sales](sales.md#drawer-close-history). When you see **Drawer closed**, go back
-to the floor or choose **Clock out** to finish your shift.
+to **Tables** or choose **Clock out** to finish your shift.
 
 ## Use another card machine {#outside-card}
 
@@ -628,13 +628,13 @@ already have succeeded.
 
 ## Take the order {#service-steps}
 
-Look for **Take the order** on the floor when a seated table is still waiting for its first order.
+Look for **Take the order** on **Tables** when a seated table is still waiting for its first order.
 Open the table to take the order. If the guests need more time, tap **Snooze 5 min** next to
-**Take the order**, on the Floor card, in the table menu or at the top of the order. Send the
+**Take the order**, on its card on Tables, in the table menu or at the top of the order. Send the
 order to clear the warning, including when you hold dishes for later.
 
 On a phone, tap **Order** at the bottom of **Menu** to return to the same bill. You can also use
-your browser’s Back button or gesture. Use **Floor** or **Counter** on the order to return to the
+your browser’s Back button or gesture. Use **Tables** or **Counter** on the order to return to the
 screen that opened it.
 
 In the dashboard, open **Tables** for a department that takes orders at tables. Set a delay under
@@ -642,8 +642,8 @@ In the dashboard, open **Tables** for a department that takes orders at tables. 
 
 ## Check the table {#quiet-table}
 
-Look for **Check the table** on the floor when a seated party has been quiet. Open the table to
-check on the guests. Tap **Snooze 5 min** next to **Check the table**, on the Floor card, in the
+Look for **Check the table** on **Tables** when a seated party has been quiet. Open the table to
+check on the guests. Tap **Snooze 5 min** next to **Check the table**, on its card on Tables, in the
 table menu or at the top of the order to come back later.
 
 To change how long the table can go quiet, set **Quiet table** on the department's **Tables** tab in
@@ -652,7 +652,7 @@ the dashboard. Choose **Off** to turn the warning off there, then select **Save*
 ## Fire a held course {#held-course-warning}
 
 Use **Serve all** on a sent group's heading once you have served all its dishes. Look for
-**Fire the mains** or another held course on the floor. Open the table's order and look just above
+**Fire the mains** or another held course on **Tables**. Open the table's order and look just above
 the held course. Tap **Fire** to send it or **Snooze 5 min** to come back to it.
 
 To change when a held group will fire, hold its title and drag towards another held group’s
@@ -732,14 +732,14 @@ Send or remove the unsent dishes before taking the next payment.
 
 ## Get back to your tables with unsent dishes {#unsent-tables}
 
-On a narrow Floor, tap a table on **Map** or its **Not sent** row in **List** to reopen your
-unsent dishes. Look for **✎** at the top of Floor when the room is off screen, when the dishes are saved
-only on this device or when Floor could not refresh. On a wide handheld Floor, use **✎** to
+On a narrow Tables screen, tap a table on **Map** or its **Not sent** row in **List** to reopen your
+unsent dishes. Look for **✎** at the top of Tables when the room is off screen, when the dishes are saved
+only on this device or when Tables could not refresh. On a wide handheld Tables screen, use **✎** to
 return to any table where you have unsent dishes.
 
-## Open the Floor or menu when the box is slow {#floor-first-read}
+## Open Tables or the menu when the box is slow {#floor-first-read}
 
-If the Floor or menu says **Still waiting for the box…**, give it a moment to load.
+If Tables or the menu says **Still waiting for the box…**, give it a moment to load.
 Tap **Try again** when it appears.
 
 ## Take an order on a phone {#phone-order}
@@ -764,7 +764,7 @@ then drag the dots on its heading and let go when the dashed line is above the o
 also focus the dots and press the
 Up or Down arrow. The order you see is the order for firing held courses. Tap the timing pill on
 each course to choose which waits. After you send everything, a handheld stays on the table until
-you tap **Floor**.
+you tap **Tables**.
 
 On a wider screen, the order sits in its own column to the right of the menu.
 
@@ -887,9 +887,9 @@ it on screen.
 With a keyboard, press Enter to open the switcher, use Up and Down to reach a bill, then press
 Enter to show it. Home and End reach the first and last choices. Escape closes the list.
 
-If the menu is open on a handheld, tap **Order** first. Tap **Floor** at the top of the order to go
+If the menu is open on a handheld, tap **Order** first. Tap **Tables** at the top of the order to go
 back. If you opened it from Counter, tap **Counter**.
-On the Floor, use **Not sent** or a table shortcut to pick up another draft. The order shows the
+On Tables, use **Not sent** or a table shortcut to pick up another draft. The order shows the
 table name, guest count and party name at the top.
 
 Tap the table name to open the table menu. At the top you can see the guests,
@@ -1148,7 +1148,7 @@ Open a saved bill on **Counter**, then choose **More → Transfers → Request t
 receiving desk accepts. While the request is pending, you can choose
 **Withdraw request**.
 
-To review an incoming bill, tap **Accept transfer** on **Floor** or in the **Counter** queue. You can
+To review an incoming bill, tap **Accept transfer** on **Tables** or in the **Counter** queue. You can
 also open **Transfers** and choose **View current tab** beside the incoming request. Check
 **Ordered items** and **Outstanding station work**, then choose **Accept transfer**. Confirm or
 choose the **Destination zone** and, if needed, a **Destination table**, then tap **Save**.
@@ -1187,7 +1187,7 @@ can name a bill only at a table. The name is not printed on station tickets or r
 
 ## See which tables have food ready {#ready-bar}
 
-On **Floor**, check which tables have food ready. Tap the notice for another zone to open it. Look
+On **Tables**, check which tables have food ready. Tap the notice for another zone to open it. Look
 for the notice at the top of the jobs column, or above the bar on a narrow screen. The zone menu
 also shows the notice for each zone.
 
@@ -1199,7 +1199,7 @@ the table and shows how long its food has waited. The wait turns amber at the st
 
 If you serve guests seated at a bar and also hand over pickup orders there, make two zones in
 **Departments and zones**. Choose **Table service** for the seats and **Counter service** for
-pickup. Draw the seats in **Floor plans**. On the till, choose the seating zone from **Floor**
+pickup. Draw the seats in **Floor plans**. On the till, choose the seating zone from **Tables**
 when you serve seated guests, and the pickup zone from **Counter** when you hand over orders.
 In **Departments and zones**, click a row to edit it. Hold Ctrl (Command on Mac) while clicking
 to open it in a new tab and keep your list in the current tab. Drag a zone by its handle to change
@@ -1210,7 +1210,7 @@ its department. The outlined button shows the department's choice. For pickup, c
 **Counter service** or inherit it to set when customers pay and whether to print a numbered
 collection ticket.
 
-To change when the floor flags a table with no order or no activity, open the department's
+To change when **Tables** flags a table with no order or no activity, open the department's
 **Tables** tab. Set reminders for [held courses](kitchen-service.md#request-cooking) in
 **Courses** and for [late dishes](kitchen-service.md#service-lifetime) in **Prep stations**.
 
@@ -1229,7 +1229,7 @@ Switch **Bill requested** on when the guests ask for the bill, and off if they c
 Use **Move to another table** to take the party to a new table, or **Finish table** when they leave.
 
 Tap a free table to seat a party. Choose the guest count, or tap **8 +** to enter a larger group.
-Add a name if you want it to appear on Floor and on the order. Tap **Seat 3 guests** for a party
+Add a name if you want it to appear on Tables and on the order. Tap **Seat 3 guests** for a party
 of three. The order opens with its menu.
 Tap a seated table to open its order or a table that needs clearing to mark it cleared.
 
@@ -1248,7 +1248,7 @@ map if you are using **Map** on a narrow screen.
 If you cover several rooms, choose **All zones** in the zone menu. Collect jobs are grouped by
 prep station across rooms, starting with the station whose food has waited longest. On a wide
 screen, you can tap a room's map to open that room. Tap a table's job to open the table, then return
-to **Floor** to pick up where you left off.
+to **Tables** to pick up where you left off.
 On a till that serves Counter, tap a ready Counter row to open its queue. When you’re looking at one
 room, tap the job at the top of the jobs column, or above the bottom bar on a narrow screen, to go
 to the zone that needs you next.
@@ -1266,7 +1266,7 @@ Open **More**, then **This device**, for **Equipment**, **Language** and **Theme
 
 ## Serve a closed zone {#closed-zone}
 
-Check when a zone closes on the floor screen. When the till asks about a closed zone,
+Check when a zone closes on the Tables screen. When the till asks about a closed zone,
 confirm to go ahead with that action or choose
 **Cancel** to leave it. If the question also lists dishes, check with their station before you
 confirm. To change a zone's hours for the day, use **Calendar** in the dashboard.
@@ -1294,7 +1294,7 @@ Close the message and drag again or use **Join tables** again.
 
 ## Move a delivery to another table {#move-delivery}
 
-On **Floor**, open the delivery table's details or find its delivery row in **List**. Choose
+On **Tables**, open the delivery table's details or find its delivery row in **List**. Choose
 **Move delivery**, select the order and pick another table in the same zone. Check the order number
 and destination, then tap **Move delivery**. The kitchen sees the new destination on its MOVED notice.
 
@@ -1364,12 +1364,12 @@ To choose which zones this device shows, see
 
 A device shows every zone its profile allows. If you only work the terrace, the other zones get in
 the way, so you can choose which zones this device shows and which one it opens on.
-On **Floor** or **Counter**, tap the current zone at the bottom, then **Choose zones for this device**. Tick **Show** for each
+On **Tables** or **Counter**, tap the current zone at the bottom, then **Choose zones for this device**. Tick **Show** for each
 zone you want, choose the one that **Opens first**, and tap **Save**. Your choice takes priority
-over the profile's starting zone. With neither set, you open on **Floor** if there are table zones,
+over the profile's starting zone. With neither set, you open on **Tables** if there are table zones,
 or on the first **Counter** if there are only counter zones.
 
-Choose a counter by name in the Floor zone chooser. You can also
+Choose a counter by name in the zone chooser on Tables. You can also
 save a counter as the zone that **Opens first**. On **Counter**, tap **Handed over** beside a ready
 order or **New order** to start a basket. Under **Open orders**, tap a parked order to retrieve it
 or a sent order to see its dishes and actions. Tap **Back to Counter** from the basket. Tap the counter’s name at the bottom to choose another counter, a table zone or

@@ -104,6 +104,11 @@ are relative to this file.
   heading carries a shared `{#id}`; dashboard/till links use each app's `help-guide.ts`. Guards:
   `apps/server/src/guide-content.test.ts` and `scripts/guide-links.test.ts`, weaker than their
   names. [Limits](../../docs/developers/conventions-ui.md#root-receipts-moved-on-2026-11-02).
+- **The till's screen of tables is "Tables" in English and "Mesas" in Spanish wherever a person
+  sees its name; identifiers, keys and zone names keep theirs** (owner, 2026-12-07, A1900). Guards:
+  `apps/till/src/i18n/tables-word.test.ts` and the screen-of-tables case in
+  `apps/server/src/guide-box-word.test.ts`, weaker than their names.
+  [Limits](../../docs/developers/conventions-ui.md#the-tills-screen-of-tables-is-tables-and-mesas).
 - **Before treating a numeric field as whole numbers, follow its checks and wire conversion and try
   a fraction.** Receipt: [conventions-ui.md](../../docs/developers/conventions-ui.md).
 - **Normalising a field while typing preserves the native selection.** Guards: the EN/ES caret cases

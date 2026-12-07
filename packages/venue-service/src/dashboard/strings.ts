@@ -1116,7 +1116,7 @@ const en = {
   "floor_plans.delete_unused": "No period uses it.",
   "floor_plans.delete_tables_stay": "The tables stay: every set shares them.",
   "floor_plans.delete_on_floor":
-    "On the floor, {zones} keep today's layout until someone presses Update layout.",
+    "On the till, today's layout stays in {zones} until someone presses Update layout.",
   "floor_plans.replace_invalid": "Choose another set.",
   "floor_plans.is_default": "The default set cannot be deleted.",
 } as const;
@@ -2263,7 +2263,7 @@ const es: Record<keyof typeof en, string> = {
   "floor_plans.delete_unused": "Ningún periodo lo usa.",
   "floor_plans.delete_tables_stay": "Las mesas se quedan: son comunes a todos los conjuntos.",
   "floor_plans.delete_on_floor":
-    "En sala, {zones} mantienen el plano de hoy hasta que alguien pulse Actualizar plano.",
+    "En el TPV, el plano de hoy sigue en {zones} hasta que alguien pulse Actualizar plano.",
   "floor_plans.replace_invalid": "Elige otro conjunto.",
   "floor_plans.is_default": "El conjunto predeterminado no se puede eliminar.",
 };

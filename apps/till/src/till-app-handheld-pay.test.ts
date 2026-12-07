@@ -9588,11 +9588,11 @@ describe("collecting a presented counter bill directly from Find a bill", () => 
     const toCounter = name === "a till with counter zones";
     if (open !== "show-schedule") {
       const label = back.shadowRoot!.querySelector('[part="back-label"]');
-      expect(text(label)).toBe(toCounter ? "Counter" : "Floor");
+      expect(text(label)).toBe(toCounter ? "Counter" : "Tables");
       await expect
         .element(
           page.elementLocator(back).getByRole("button", {
-            name: toCounter ? "Back to counter" : "Back to the floor",
+            name: toCounter ? "Back to counter" : "Back to Tables",
             exact: true,
           }),
         )

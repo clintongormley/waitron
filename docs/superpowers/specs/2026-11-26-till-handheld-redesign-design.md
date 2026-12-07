@@ -13,6 +13,10 @@ third part (clocking in and out, hours and their approval, the cash drawer and a
 last part (loading, §7.16, and the Spanish words, §7.18) decided with the owner on 2026-11-27.**
 §14 says how each piece looks, read off the approved pictures, so the build does not have to guess.
 
+(2026-12-07, owner, A1900: the till names its screen of tables "Tables" / "Mesas" everywhere a
+person sees it. Read "Floor", "‹ Floor" and "Back to the floor" in the labels quoted below as
+"Tables", "‹ Tables" and "Back to Tables".)
+
 This is a complete redesign of the till and the handheld. Pass 1 covered the overall map of the app,
 the order screen, the menu, dish options, the table's and the bill's menus, and payment. Pass 2
 covers the floor (§9: zones, the map and the list of jobs, seating, joining and moving tables, counter

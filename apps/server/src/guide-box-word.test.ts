@@ -117,3 +117,20 @@ describe("the user guides' word for the backup location", () => {
     expect(bucketLines("Type the **Bucket name** in the bucket\nname field.")).toEqual([]);
   });
 });
+
+// The till's screen of tables has a new name in both languages (owner, 2026-12-07, A1900). Weaker
+// than its name: it finds only the old bold label, not the old name written in plain text.
+describe("the user guides' name for the till's screen of tables", () => {
+  it.each([
+    ...pages("en").map(([file, text]) => [`en/${file} never says **Floor**`, text, "**Floor**"]),
+    ...pages("es").map(([file, text]) => [`es/${file} never says **Sala**`, text, "**Sala**"]),
+  ])("%s", (_name, text, old) => {
+    expect(hits(text, escaped(old))).toEqual([]);
+  });
+
+  it("still sees the old bold label, and not the dashboard's Floor plans", () => {
+    expect(hits("Tap **Floor**, then a table.", escaped("**Floor**"))).not.toEqual([]);
+    expect(hits("Open **Sala**.", escaped("**Sala**"))).not.toEqual([]);
+    expect(hits("Open **Floor plans**.", escaped("**Floor**"))).toEqual([]);
+  });
+});

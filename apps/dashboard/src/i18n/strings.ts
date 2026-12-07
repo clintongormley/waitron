@@ -5002,7 +5002,7 @@ export const en = {
   "appearance.against.warning": "Warning colour",
   "appearance.against.google-button-line": "Google button outline",
   "appearance.against.highlight": "Search highlight",
-  "appearance.against.table-calm": "Floor map tables",
+  "appearance.against.table-calm": "Tables on the map",
   "appearance.against.table-calm-edge": "Table card edge",
   "appearance.against.badge-neutral-tint": "Grey labels such as Unavailable",
   "appearance.against.stations_all": "the 15 station colours",

@@ -238,8 +238,8 @@ const CODE_MESSAGES: Record<string, { en: string; es: string }> = {
     es: "Esa mesa está en otra zona.",
   },
   "floor_today.out_of_date": {
-    en: "The floor has changed.",
-    es: "La sala ha cambiado.",
+    en: "The tables have changed.",
+    es: "Las mesas han cambiado.",
   },
   "floor_today.layout_changed": {
     en: "The layout has changed.",
