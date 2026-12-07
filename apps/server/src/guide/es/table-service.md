@@ -363,9 +363,16 @@ En la lista **Impresora de facturas**, elige **Heredar** para seguir el perfil. 
 elección se guarda en **Hardware de este dispositivo** en el punto de venta. Si la elección no se ha
 guardado o no se pudieron cargar las impresoras, pulsa **Reintentar**.
 
+En el ticket de una venta que no se abrió desde **Buscar cuenta**, elige **Imprimir/Reimprimir**.
+Para una factura completa, elige **Ticket** o **Factura**. Elige una impresora de la lista de tu
+dispositivo: **Heredar** sigue el perfil y cualquier otra elección se guarda para este dispositivo; si otro dispositivo lleva la impresora de tickets, Waitron pregunta antes de que te la
+quedes. Después pulsa **Imprimir en {printer}** o **Imprimir una copia en {printer}**. La copia
+pregunta el idioma cuando hay más de uno; cancelar, cambiar el documento o la impresora y **Atrás**
+no imprimen nada.
+
 Para una factura completa antigua sin cuenta, o una factura rectificativa, ábrela en **Buscar cuenta** y
-elige **Imprimir otra vez**, y luego una impresora A4 para el formato de factura o una impresora de
-tickets para una copia compacta. Una factura rectificativa, o una factura completa hecha a partir de
+elige **Imprimir otra vez**, y luego una impresora A4 para el formato de factura o, cuando se haya
+completado un original, una impresora de tickets para una copia compacta. Una factura rectificativa, o una factura completa hecha a partir de
 un ticket, también puede salir por correo desde ahí: elige **Enviar por correo electrónico**, o
 **Volver a enviar el correo** si falló. Una factura rectificativa que no ha llegado a su cliente
 también puede salir por la impresora de tickets. Mientras siga en cola para la impresora de oficina

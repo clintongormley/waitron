@@ -338,8 +338,16 @@ In the **Invoice printer** list, choose **Inherit** to follow the profile. Any o
 in **This device's hardware** on the till. After a failed save, choose **Retry**; choose **Try
 again** if the list could not load.
 
+On a sale's ticket that was not opened from **Find a bill**, choose **Print/Reprint**. For a full
+invoice, choose **Receipt** or **Invoice**. Choose a printer from your device's list: **Inherit**
+follows the profile, and any other choice is saved for this device; if another
+device carries the receipt printer, Waitron asks before you take it over. Then press **Print on
+{printer}** or **Print a copy on {printer}**. A copy asks for its language when more than one is
+available; cancelling, changing the document or printer, and **Back** print nothing.
+
 For an older full invoice with no bill, or a corrective invoice, open it in **Find a bill** and choose
-**Print again**, then an A4 printer for the invoice layout or a receipt printer for a compact copy.
+**Print again**, then an A4 printer for the invoice layout or, once an original has completed, a
+receipt printer for a compact copy.
 A corrective invoice, or a full invoice made from a receipt, can also go by email from there: choose
 **Send by email**, or **Send the email again** after a failed one. A corrective invoice that has not
 reached its customer can also go to the receipt printer. While it is still queued for the office
