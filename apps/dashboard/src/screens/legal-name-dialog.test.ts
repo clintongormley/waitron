@@ -4,6 +4,7 @@ import type { WtButton, WtDialog, WtFormActions, WtInput } from "@waitron/ui";
 import { cleanupWidgets, dialogClosed, mountWidget } from "../widgets/test-helpers.js";
 import { venueDetailsFixture } from "../testing/venue-details-fixture.js";
 import { setLocale, t } from "../i18n/t.js";
+import { codeMessage } from "../i18n/codes.js";
 import type { DashboardApi } from "../api/client.js";
 import type { VenueDetailsModel } from "../api/venue-api.js";
 import "./venue-details-panel.js";
@@ -218,4 +219,19 @@ it("a saved name with surrounding spaces or another Unicode spelling keeps Save 
   expect(save(panel).variant).toBe("primary");
   await press(panel);
   expect(api.renameTaxpayer).toHaveBeenCalledWith({ legalName: "New SL", expected: stored });
+});
+
+it.each([
+  ["a permission refusal", { code: "authorization.not_permitted" }, "authorization.not_permitted"],
+  ["a rejection that is not an object", "lost", "server.internal"],
+])("%s is the bottom message, with no field marked", async (_case, error, code) => {
+  const api = stubApi();
+  api.renameTaxpayer.mockRejectedValue(error);
+  const panel = await mount(api);
+  await open(panel);
+  await type(panel, "New SL");
+  await press(panel);
+  expect(actions(panel).error).toBe(codeMessage(code));
+  expect(input(panel).error).toBe("");
+  expect(dialog(panel).open).toBe(true);
 });
