@@ -2664,6 +2664,7 @@ export class PaymentsScreen extends LitElement {
         aria-label=${t("nav.payments")}
         searchable
         searchLabel=${t("payments.readers_search")}
+        searchPlaceholder=${t("payments.readers_search_hint")}
         viewKey="waitron.payments.readers.table"
         customiseColumnsLabel=${t("table.customise_columns")}
         customiseLabel=${t("table.customise")}

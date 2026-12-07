@@ -923,8 +923,8 @@ Toolbar controls follow their markup order at every width: Filters, `toolbar-sta
 `toolbar-end`, search, then Customise. Put a screen-owned search field in `toolbar-search` to fill
 the available width like the built-in Search. The table groups Search and Customise at 640 px or less (`STACKED_SEARCH_WIDTH`). When the narrow
 toolbar offers Filters, the built-in Search shares its line with Filters and Customise wherever
-they fit. With phone rows, a slotted Search can also share the line. In other narrow layouts, a
-slotted Search and Customise take their own line by default.
+they fit. A slotted Search shares the Filters line when there is no column chooser. When a table
+offers the chooser at that width, a slotted Search normally shares a separate line with Customise.
 
 Style a column's header cell by its `column-<key>` part, its sort button by `column-sort-<key>`,
 and its text label by `column-heading-<key>`.

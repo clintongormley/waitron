@@ -3377,6 +3377,9 @@ describe("the card readers on a phone", () => {
     el.style.width = "304px";
     const table = el.shadowRoot!.querySelector("wt-data-table")!;
     const input = tableSearchInput(table.shadowRoot!);
+    expect(
+      table.shadowRoot!.querySelector("wt-input.table-search")!.label.toLocaleLowerCase(),
+    ).toContain(t("nav.payments").toLocaleLowerCase());
     const text = document.createElement("canvas").getContext("2d")!;
     const style = getComputedStyle(input);
     text.font = `${style.fontWeight} ${style.fontSize} ${style.fontFamily}`;

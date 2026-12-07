@@ -2747,10 +2747,9 @@ object with that key is held to the rule and a data column must take another key
 
 ### Phone rows in dashboard lists
 
-Use the shared table’s `phoneRow` callback to supply the row title, trailing value and details.
-The table keeps the pinned row menu. Use `layoutHiddenColumns` to omit columns from the regular
-table while retaining their search, filters and sort. The phone summary uses the first heading
-and pinned end columns even when the regular table omits them.
+**Use `wt-data-table`’s `phoneRow` for dashboard phone lists.** See the
+[table inputs](design-system.md#remembered-searchable-filterable-tables) for the summary, column
+chooser and `layoutHiddenColumns`.
 
 ### Every colour, spacing, radius and font reads a `--wt-*` token
 
