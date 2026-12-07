@@ -10,6 +10,15 @@ afterEach(() => {
   render(nothing, host);
   host.remove();
 });
+
+it("prevents middle-click navigation on a busy product photo", () => {
+  host = document.createElement("div");
+  document.body.append(host);
+  render(productMedia({ key: "dish", name: "Dish", image: null, color: null, busy: true }), host);
+  const middleClick = new MouseEvent("auxclick", { button: 1, bubbles: true, cancelable: true });
+  host.querySelector("a")!.dispatchEvent(middleClick);
+  expect(middleClick.defaultPrevented).toBe(true);
+});
 it("refreshes product, variant and inherited colour-ring images without changing their edit action", async () => {
   const reference = mediaTestReference("parent.png");
   const replacement = mediaTestReference("replacement.webp");

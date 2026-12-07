@@ -34,10 +34,11 @@ afterEach(async () => {
 class MenuProductTestApp extends LitElement {
   readonly leave = new LeaveController(this);
   api!: DashboardApi;
+  canEditProducts = true;
   override render() {
     return html`<dashboard-menus-screen
         .api=${this.api}
-        .canEditProducts=${true}
+        .canEditProducts=${this.canEditProducts}
       ></dashboard-menus-screen>
       ${this.leave.render({
         heading: t("unsaved.heading"),
@@ -51,13 +52,21 @@ class MenuProductTestApp extends LitElement {
 customElements.define("menu-product-test-app", MenuProductTestApp);
 
 const address = "/menus/menu/menu-one/view/structure";
+const productAddress = `${address}/edit-product/p-burger`;
+const photoAddress = `${productAddress}/product-field/image`;
 
-async function openMenu(overrides: Partial<DashboardApi> = {}, theme: "light" | "dark" = "light") {
-  history.replaceState(null, "", address);
+async function openMenu(
+  overrides: Partial<DashboardApi> = {},
+  theme: "light" | "dark" = "light",
+  initialAddress = address,
+  canEditProducts = true,
+) {
+  history.replaceState(null, "", initialAddress);
   const { el: app, host } = await mountWidget<MenuProductTestApp>(
     "menu-product-test-app",
     {
       api: { ...menuProductApi(), ...overrides } as DashboardApi,
+      canEditProducts,
     },
     theme,
   );
@@ -95,6 +104,76 @@ async function changeName(editor: ProductEditor, name: string) {
   await userEvent.fill(page.elementLocator(input.shadowRoot!.querySelector("input")!), name);
 }
 
+it("links Edit and the photo to the product over this Structure tab", async () => {
+  const menu = await openMenu();
+  menu.row()!.show();
+  const edit = menu.row()!.querySelector<HTMLAnchorElement>('[data-test="edit-product-m-burger"]')!;
+  const photo = menu.table()!.querySelector<HTMLAnchorElement>('[data-test="color-m-burger"]')!;
+  expect(edit.getAttribute("href")).toBe(productAddress);
+  expect(photo.getAttribute("href")).toBe(photoAddress);
+  expect(edit.draggable).toBe(false);
+  expect(photo.draggable).toBe(false);
+});
+
+it("opens a copied photo address at the image field", async () => {
+  const menu = await openMenu({}, "light", photoAddress);
+  await expect.poll(() => menu.editor()?.open && menu.editor()?.value?.id).toBe("p-burger");
+  await expect.poll(() => menu.editor()?.initialField).toBe("image");
+  expect(location.pathname).toBe(photoAddress);
+});
+
+it("keeps a copied photo address through a failed library read and opens it after Retry", async () => {
+  const library = vi.fn<DashboardApi["listLibraryProducts"]>();
+  library.mockRejectedValueOnce({ code: "connection.failed" }).mockResolvedValue([menuProduct]);
+  const read = menuProductApi().getProductEditor;
+  const menu = await openMenu(
+    { listLibraryProducts: library, getProductEditor: read },
+    "light",
+    photoAddress,
+  );
+  const retry = page.getByRole("button", { name: "Try again" });
+  await expect.element(retry).toBeVisible();
+  expect(location.pathname).toBe(photoAddress);
+  expect(read).not.toHaveBeenCalled();
+  await userEvent.click(retry);
+  await expect.poll(() => menu.editor()?.open && menu.editor()?.initialField).toBe("image");
+  expect(location.pathname).toBe(photoAddress);
+});
+
+it.each([
+  ["missing", "product.not_found"],
+  ["inactive", "product.deleted"],
+  ["refused", "authorization.not_permitted"],
+  ["denied", "authorization.not_permitted"],
+] as const)("clears a copied product address for %s and reports the reason", async (mode, code) => {
+  const read = vi.fn<DashboardApi["getProductEditor"]>();
+  if (mode === "refused") read.mockRejectedValue({ code, status: 403 });
+  else read.mockResolvedValue({ ...menuProductEditorValue, active: mode !== "inactive" });
+  const target = mode === "missing" ? `${address}/edit-product/missing` : productAddress;
+  const menu = await openMenu({ getProductEditor: read }, "light", target, mode !== "denied");
+  await expect.element(page.getByText(codeMessage(code), { exact: true })).toBeVisible();
+  await expect.poll(() => location.pathname).toBe(address);
+  expect(menu.editor()?.open).toBeFalsy();
+  expect(read).toHaveBeenCalledTimes(mode === "missing" || mode === "denied" ? 0 : 1);
+});
+
+it("pushes the product address only after a successful read", async () => {
+  const read = vi.fn<DashboardApi["getProductEditor"]>();
+  read
+    .mockRejectedValueOnce({ code: "connection.failed" })
+    .mockResolvedValue(menuProductEditorValue);
+  const menu = await openMenu({ getProductEditor: read });
+  const push = vi.spyOn(history, "pushState");
+  await menu.rowAction('[data-test="edit-product-m-burger"]');
+  await expect
+    .element(page.getByText(codeMessage("connection.failed"), { exact: true }))
+    .toBeVisible();
+  expect(push).not.toHaveBeenCalled();
+  await menu.open();
+  await expect.poll(() => location.pathname).toBe(productAddress);
+  expect(push).toHaveBeenCalledOnce();
+});
+
 it("saves a product, refreshes the same Structure row and returns focus to its menu", async () => {
   let product = menuProduct;
   const update = vi
@@ -111,9 +190,11 @@ it("saves a product, refreshes the same Structure row and returns focus to its m
   const editor = await menu.open();
   await changeName(editor, "Double burger");
   const modal = editor.shadowRoot!.querySelector("wt-modal")!;
+  await expect.poll(() => location.pathname).toBe(productAddress);
   const closed = dialogClosed(modal);
   await userEvent.click(page.elementLocator(modal.querySelector('[data-test="save"]')!));
   await closed;
+  await expect.poll(() => location.pathname).toBe(address);
   await expect
     .poll(() =>
       menu
@@ -152,6 +233,7 @@ it("returns focus to the Structure row after the live menu question closes", asy
 
   const question = page.getByRole("dialog", { name: "Update the live menus now?" });
   await expect.element(question).toBeVisible();
+  await expect.poll(() => location.pathname).toBe(address);
   await expect
     .poll(() => menu.table()?.querySelector('[data-test="name"]')?.textContent?.trim())
     .toBe("Double burger");
@@ -159,7 +241,7 @@ it("returns focus to the Structure row after the live menu question closes", asy
   await page.getByRole("button", { name: "Not now" }).click();
   await expect.element(question).not.toBeInTheDocument();
   await expect.poll(() => menu.table()?.activeElement).toBe(menu.row());
-  expect(focusRow).toHaveBeenCalled();
+  await expect.poll(() => focusRow.mock.calls.length).toBeGreaterThan(0);
 });
 
 it("clears a pending live menu question when browser history leaves Structure", async () => {
@@ -186,7 +268,7 @@ it("clears a pending live menu question when browser history leaves Structure", 
   expect(menu.root.querySelector("dashboard-live-declarations-dialog")).toBeNull();
 });
 
-it("starts at the photo and returns there after opening a variant and pressing Escape", async () => {
+it("opens a variant at its own address, goes Back to the photo editor, and returns focus to the photo", async () => {
   await page.viewport(1440, 900);
   const variant = {
     id: "half",
@@ -225,13 +307,25 @@ it("starts at the photo and returns there after opening a variant and pressing E
         ?.shadowRoot?.activeElement?.getAttribute("data-test"),
     )
     .toBe("choose-image");
-  const variants = editor.shadowRoot!.querySelector("dashboard-variant-table")!;
-  const actions =
-    variants.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-row-actions"]>(
-      '[data-test="actions-0"]',
-    )!;
-  actions.show();
-  await userEvent.click(page.elementLocator(actions.querySelector('[data-test="open-0"]')!));
+  const openVariant = async () => {
+    const variants = editor.shadowRoot!.querySelector("dashboard-variant-table")!;
+    const actions =
+      variants.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-row-actions"]>(
+        '[data-test="actions-0"]',
+      )!;
+    actions.show();
+    await userEvent.click(page.elementLocator(actions.querySelector('[data-test="open-0"]')!));
+  };
+  await openVariant();
+  const variantAddress = `${address}/edit-product/half`;
+  await expect.poll(() => location.pathname).toBe(variantAddress);
+  await expect.poll(() => editor.open && editor.value?.id).toBe("half");
+  history.back();
+  await expect.poll(() => location.pathname).toBe(photoAddress);
+  await expect.poll(() => editor.open && editor.value?.id).toBe("p-burger");
+  await expect.poll(() => editor.initialField).toBe("image");
+  await openVariant();
+  await expect.poll(() => location.pathname).toBe(variantAddress);
   await expect.poll(() => editor.open && editor.value?.id).toBe("half");
   const closed = dialogClosed(editor.shadowRoot!.querySelector("wt-modal")!);
   await userEvent.keyboard("{Escape}");
@@ -239,7 +333,7 @@ it("starts at the photo and returns there after opening a variant and pressing E
   await expect
     .poll(() => menu.table()?.activeElement?.getAttribute("data-test"))
     .toBe("color-m-burger");
-  expect(location.pathname).toBe(address);
+  await expect.poll(() => location.pathname).toBe(address);
 });
 
 it("shows a product save refusal above Save and keeps the draft available", async () => {

@@ -3497,6 +3497,37 @@ describe("a product row's availability and Edit product", () => {
     expect(heard).toHaveBeenCalledExactlyOnceWith({ productId: "p-burger", path: ["m-burger"] });
   });
 
+  it("opens a Structure product link after a small pointer movement", async () => {
+    const destination = "/menus/menu/menu-lunch/view/structure/edit-product/p-burger";
+    const el = await mount({ editProductsInPlace: true, productEditHref: () => destination });
+    const edits = listen(el, "wt-edit-product");
+    inTable<HTMLElementTagNameMap["wt-row-actions"]>(el, '[data-test="actions-m-burger"]')!.show();
+    const link = item(el, "edit-product-m-burger");
+    expect(link.getAttribute("href")).toBe(destination);
+    const { left, top, width, height } = link.getBoundingClientRect();
+    const frame = window.frameElement!.getBoundingClientRect();
+    const scale = frame.width / innerWidth;
+    const x = frame.left + (left + width / 2) * scale;
+    const y = frame.top + (top + height / 2) * scale;
+    const mouse = cdp();
+    await mouse.send("Input.dispatchMouseEvent", {
+      type: "mousePressed",
+      x,
+      y,
+      button: "left",
+      clickCount: 1,
+    });
+    await mouse.send("Input.dispatchMouseEvent", { type: "mouseMoved", x: x + 7, y, buttons: 1 });
+    await mouse.send("Input.dispatchMouseEvent", {
+      type: "mouseReleased",
+      x: x + 7,
+      y,
+      button: "left",
+      clickCount: 1,
+    });
+    expect(edits).toEqual([{ productId: "p-burger", path: ["m-burger"] }]);
+  });
+
   it("offers no Edit product for a product the list does not hold, and keeps it while busy", async () => {
     const el = await mount({
       nodes: [productNode("m-ghost", "p-ghost"), productNode("m-burger", "p-burger")],

@@ -47,3 +47,23 @@ export function structureSourceLink(test: string, href: string, disabled: boolea
     ><wt-icon name="menu-open" size="lg"></wt-icon>${label}</a
   >`;
 }
+
+export function structureProductEditLink(options: {
+  key: string;
+  id: string;
+  href?: string | null;
+  inPlace: boolean;
+  busy: boolean;
+  label: string;
+  open(): void;
+}) {
+  return structureEditLink({
+    test: `edit-product-${options.key}`,
+    href: options.href ?? `/products/product/${encodeURIComponent(options.id)}`,
+    ownClick: options.inPlace,
+    disabled: options.inPlace && options.busy,
+    draggable: options.href ? false : undefined,
+    content: options.label,
+    open: options.open,
+  });
+}

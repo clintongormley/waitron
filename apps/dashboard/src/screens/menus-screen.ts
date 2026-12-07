@@ -9,6 +9,7 @@ import { customerMenuLink, customerMenuPublicUrl } from "../widgets/customer-men
 import type { MenuSettingsAnswer } from "../api/menu-api.js";
 import {
   MenuStructureProductEditor,
+  structureEditorInputsChanged,
   type StructureProductEdit,
 } from "../widgets/menu-structure-product-editor.js";
 import { MenuStructureSave } from "../widgets/menu-structure-save.js";
@@ -564,6 +565,7 @@ export class MenusScreen extends LitElement {
 
   readonly #productEditor = new MenuStructureProductEditor(this, {
     api: () => this.api,
+    address: () => this.#structureAddress,
     canExport: () => this.canExport,
     products: () => this.products,
     categories: () => this.categories,
@@ -776,7 +778,7 @@ export class MenusScreen extends LitElement {
     if (changed.has("structure")) {
       this.#sectionNames = new Map(this.sections.map(({ id, internalName }) => [id, internalName]));
     }
-    if (changed.has("structure") || changed.has("view")) this.#restoreStructureEditor();
+    if (structureEditorInputsChanged(changed)) this.#restoreStructureEditor();
     if (changed.has("structure"))
       this.#keepSelectionOwned(changed.get("structure") as MenuStructure | null | undefined);
     this.#trackMoveDraft();
@@ -941,6 +943,7 @@ export class MenusScreen extends LitElement {
   // ── Loading and the address ─────────────────────────────────────────────────────────────────
 
   async #load(): Promise<void> {
+    this.loading = true;
     this.loadError = false;
     this.#followStatus();
     try {
@@ -1195,6 +1198,16 @@ export class MenusScreen extends LitElement {
 
   #restoreStructureEditor(): void {
     const draft = this.#structureSave.draft;
+    this.#productEditor.restore(
+      this.loading ||
+        this.loadError ||
+        this.structureError ||
+        this.menuSettings === null ||
+        this.contentLanguages === null
+        ? null
+        : (draft.structure?.nodes ?? null),
+      this.canEditProducts,
+    );
     const editor = this.#structureAddress.restore(draft, (key) => {
       this.memberError = t(
         key === "edit-section" ? "menus.section_unavailable" : "menus.include_unavailable",
@@ -1225,7 +1238,7 @@ export class MenusScreen extends LitElement {
 
   #select(menuId: string | null): void {
     if (menuId === this.menuId) return;
-    this.#productEditor.close();
+    this.#productEditor.close(false);
     this.#menuFormGeneration++;
     this.menuForm = null;
     this.#menuReads.release();
@@ -1294,7 +1307,7 @@ export class MenusScreen extends LitElement {
     if (
       menu &&
       (view !== addressView ||
-        this.#structureAddress.hasBothEditors ||
+        this.#structureAddress.needsNormalization ||
         ((section !== null || this.#structureAddress.editor !== null) && view !== "structure") ||
         (priceFilter !== null && !clashes))
     )
@@ -2283,6 +2296,7 @@ export class MenusScreen extends LitElement {
         .nodes=${structure.nodes}
         .sectionEditHref=${(id: string) => (draft.hasSavedSection(id) ? this.#structureAddress.href("edit-section", id) : null)}
         .placementEditHref=${(id: string) => (draft.hasSavedPlacement(id) ? this.#structureAddress.href("edit-placement", id) : null)}
+        .productEditHref=${(id: string, field?: "image") => this.#structureAddress.href("edit-product", id, field)}
         .pricing=${
           this.view === "structure" && draft.structure
             ? {

@@ -61,7 +61,11 @@ import type { CategorySummary } from "../api/catalog-api.js";
 import type { MenuStructureNode, MenuSummary } from "../api/menu-api.js";
 import { currentLocale, fill, t } from "../i18n/t.js";
 import { setMenuAddress } from "../navigation.js";
-import { structureEditLink, structureSourceLink } from "./menu-structure-edit-link.js";
+import {
+  structureEditLink,
+  structureProductEditLink,
+  structureSourceLink,
+} from "./menu-structure-edit-link.js";
 
 /** A section node's own customer-facing presentation, before any include's folder applies. */
 export function ownPresentation(node: MenuStructureNode): Presentation {
@@ -263,6 +267,7 @@ export class MenuStructureTable extends LitElement {
   @property({ attribute: false }) pricing?: StructurePricing;
   @property({ attribute: false }) sectionEditHref?: (id: string) => string | null;
   @property({ attribute: false }) placementEditHref?: (id: string) => string | null;
+  @property({ attribute: false }) productEditHref?: (id: string, field?: "image") => string | null;
   @property({ attribute: false }) rowErrors: ReadonlyMap<string, string> = new Map();
   @property({ attribute: false }) menuImage: string | null = null;
   @property({ attribute: false }) menuColor: string | null = null;
@@ -1364,6 +1369,7 @@ export class MenuStructureTable extends LitElement {
               categoryColor(product.categoryId, this.#categoryById, this.defaultColor)),
         editable: !row.readOnly && product !== undefined,
         busy: this.busy,
+        href: this.productEditHref?.(productId, "image") ?? undefined,
         open: this.editProductsInPlace
           ? () => this.#send("wt-edit-product", { productId, path: row.path, field: "image" })
           : undefined,
@@ -1509,12 +1515,13 @@ export class MenuStructureTable extends LitElement {
     const productId = node.ref.productId;
     const editable = this.#productById.has(productId);
     const edit = editable
-      ? structureEditLink({
-          test: `edit-product-${key}`,
-          href: `/products/product/${encodeURIComponent(productId)}`,
-          ownClick: this.editProductsInPlace,
-          disabled: this.editProductsInPlace && this.busy,
-          content: t("product.edit"),
+      ? structureProductEditLink({
+          key,
+          id: productId,
+          href: this.productEditHref?.(productId),
+          inPlace: this.editProductsInPlace,
+          busy: this.busy,
+          label: t("product.edit"),
           open: () => this.#send("wt-edit-product", { productId, path: row.path }),
         })
       : nothing;
@@ -1560,6 +1567,7 @@ export class MenuStructureTable extends LitElement {
       currentLocale(),
       this.busy,
       this.editProductsInPlace,
+      this.productEditHref,
       this.current,
       this.defaultColor,
       this.#productById,

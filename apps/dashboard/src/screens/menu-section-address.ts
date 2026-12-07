@@ -9,10 +9,18 @@ import type { MenuStructureDraft } from "../widgets/menu-structure-draft.js";
 
 const sectionEditor = "edit-section";
 const placementEditor = "edit-placement";
-type EditorKey = typeof sectionEditor | typeof placementEditor;
-type Editor = { key: EditorKey; id: string };
-const editorKeys = [sectionEditor, placementEditor] as const;
-const clearEditors = { [sectionEditor]: null, [placementEditor]: null };
+const productEditor = "edit-product";
+const productField = "product-field";
+const editorKeys = [sectionEditor, placementEditor, productEditor] as const;
+type EditorKey = (typeof editorKeys)[number];
+type FolderEditorKey = Exclude<EditorKey, typeof productEditor>;
+type Editor = { key: EditorKey; id: string; field?: "image" };
+const clearEditors = {
+  [sectionEditor]: null,
+  [placementEditor]: null,
+  [productEditor]: null,
+  [productField]: null,
+};
 export const clearStructureAddress = { section: null, "price-filter": null, ...clearEditors };
 
 export function ownedSections(
@@ -42,15 +50,15 @@ function structurePath(
     `/menus/menu/${encodePathSegment(menu)}/view/structure` +
     (section === null ? "" : `/section/${encodePathSegment(section)}`) +
     (filter === null ? "" : `/filter/${filter}`) +
-    (editor === null ? "" : `/${editor.key}/${encodePathSegment(editor.id)}`)
+    (editor === null ? "" : `/${editor.key}/${encodePathSegment(editor.id)}`) +
+    (editor?.field === "image" ? `/${productField}/image` : "")
   );
 }
 
 function withoutEditor(pathname: string): string {
   const parts = pathname.split("/");
   for (let index = parts.length - 2; index >= 2; index--) {
-    if (index % 2 === 0 && (parts[index] === sectionEditor || parts[index] === placementEditor))
-      parts.splice(index, 2);
+    if (index % 2 === 0 && Object.hasOwn(clearEditors, parts[index]!)) parts.splice(index, 2);
   }
   return parts.join("/");
 }
@@ -63,34 +71,44 @@ export class MenuStructureAddress {
     this.#history = {
       [sectionEditor]: new DialogEntryHistory(url, sectionEditor),
       [placementEditor]: new DialogEntryHistory(url, placementEditor),
+      [productEditor]: new DialogEntryHistory(url, productEditor),
     };
   }
 
   get editor(): Editor | null {
     for (const key of editorKeys) {
       const id = this.url.read(key);
-      if (id !== null) return { key, id };
+      if (id !== null) {
+        const field = key === productEditor && this.url.read(productField) === "image";
+        return field ? { key, id, field: "image" } : { key, id };
+      }
     }
     return null;
   }
 
-  get hasBothEditors(): boolean {
-    return editorKeys.every((key) => this.url.read(key) !== null);
+  get needsNormalization(): boolean {
+    const field = this.url.read(productField);
+    return (
+      editorKeys.filter((key) => this.url.read(key) !== null).length > 1 ||
+      (field !== null && this.editor?.field !== field)
+    );
   }
 
   fields(keep: boolean) {
     const editor = keep ? this.editor : null;
-    return editor ? { ...clearEditors, [editor.key]: editor.id } : clearEditors;
+    return editor
+      ? { ...clearEditors, [editor.key]: editor.id, [productField]: editor.field ?? null }
+      : clearEditors;
   }
 
-  href(key: EditorKey, id: string): string | null {
+  href(key: EditorKey, id: string, field?: "image"): string | null {
     const menu = this.url.read("menu");
     if (menu === null || this.url.read("view") !== "structure") return null;
     return structurePath(
       menu,
       this.url.read("section"),
       this.url.read("price-filter") === "clashes" ? "clashes" : null,
-      { key, id },
+      { key, id, field },
     );
   }
 
@@ -107,10 +125,10 @@ export class MenuStructureAddress {
     guard.rewrite(next);
   }
 
-  open(key: EditorKey, id: string): Promise<void> {
+  open(key: FolderEditorKey, id: string): Promise<void> {
     return this.#history[key].push(
       id,
-      editorKeys.filter((other) => other !== key),
+      Object.keys(clearEditors).filter((other) => other !== key),
     );
   }
 
@@ -119,7 +137,27 @@ export class MenuStructureAddress {
     if (editor?.key === key) await this.#history[key].close(editor.id);
   }
 
-  #clearMissing(): void {
+  get product(): Pick<Editor, "id" | "field"> | null {
+    const editor = this.editor;
+    return this.url.read("view") === "structure" && editor?.key === productEditor ? editor : null;
+  }
+
+  openProduct(id: string, field: "image" | undefined): Promise<void> {
+    const history = this.#history[productEditor];
+    const current = this.product;
+    return history.writeStep(
+      id,
+      { ...clearEditors, [productField]: field ?? null },
+      { start: current === null, replace: current !== null && !history.owns(current.id) },
+    );
+  }
+
+  closeProduct(): void {
+    const current = this.product;
+    if (current) void this.#history[productEditor].close(current.id, [productField]);
+  }
+
+  clearMissing(): void {
     const guard = navigationGuardFor(window);
     if (!guard) {
       void this.url.write(clearEditors, true);
@@ -131,9 +169,12 @@ export class MenuStructureAddress {
   }
 
   /** undefined leaves the current form alone, null closes a form opened by its address. */
-  restore(draft: MenuStructureDraft, missing: (key: EditorKey) => void): Editor | null | undefined {
+  restore(
+    draft: MenuStructureDraft,
+    missing: (key: FolderEditorKey) => void,
+  ): Editor | null | undefined {
     const editor = this.url.read("view") === "structure" ? this.editor : null;
-    if (editor === null) {
+    if (editor === null || editor.key === productEditor) {
       if (this.#linked === null) return undefined;
       this.#linked = null;
       return null;
@@ -149,7 +190,7 @@ export class MenuStructureAddress {
     if (!available) {
       missing(key);
       this.#linked = null;
-      this.#clearMissing();
+      this.clearMissing();
       return null;
     }
     if (alreadyOpen) return undefined;
@@ -170,7 +211,7 @@ export class MenuStructureAddress {
       return undefined;
     return Array.from(
       root.querySelectorAll<HTMLElement & { open: boolean }>(
-        '[data-test="section-form"], [data-test="include-folder-form"]',
+        '[data-test="section-form"], [data-test="include-folder-form"], dashboard-product-editor',
       ),
     ).filter((form) => form.open);
   }
