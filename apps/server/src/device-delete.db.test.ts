@@ -183,7 +183,7 @@ async function printer(name: string, portable = false): Promise<string> {
       transport: "network_tcp",
       host: `${name.toLowerCase().replaceAll(" ", "-")}.test`,
       portable,
-      hasCashDrawer: true,
+      hasCashDrawer: !portable,
     })
     .returning({ id: printers.id });
   return row!.id;
