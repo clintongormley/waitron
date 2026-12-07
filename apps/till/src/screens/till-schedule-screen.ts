@@ -1,5 +1,6 @@
-import { LitElement, css, html, nothing } from "lit";
+import { LitElement, css, html, nothing, unsafeCSS } from "lit";
 import type { PropertyValues } from "lit";
+import { PHONE_WIDTH } from "../widgets/chooser-styles.js";
 import { customElement, property, state } from "lit/decorators.js";
 import {
   type ComboboxOption,
@@ -91,16 +92,27 @@ export class TillScheduleScreen extends LitElement {
         display: block;
       }
 
+      /* The card keeps its place inside the page's padding (--wt-screen-edge, where the shell
+         gives the drill the window's edges) while its top bar reaches past the card's border to
+         the drill's edges. */
       .screen {
+        --schedule-card-border: 1px;
         padding-block-start: 0;
         padding-inline: var(--wt-space-4);
+        margin-inline: var(--wt-screen-edge, 0px);
+      }
+
+      @media ${unsafeCSS(PHONE_WIDTH)} {
+        .screen {
+          --schedule-card-border: 0px;
+        }
       }
 
       wt-top-bar {
-        margin-block-end: var(--wt-space-4);
-        margin-inline: calc(-1 * var(--wt-space-4));
-        border-start-start-radius: inherit;
-        border-start-end-radius: inherit;
+        margin-block: calc(-1 * var(--schedule-card-border)) var(--wt-space-4);
+        margin-inline: calc(
+          -1 * (var(--wt-space-4) + var(--wt-screen-edge, 0px) + var(--schedule-card-border))
+        );
         overflow: clip;
       }
 

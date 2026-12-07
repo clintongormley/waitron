@@ -16,6 +16,13 @@ export const shellEdgeStyles = css`
     inset-block-end: 0;
     padding-block-end: 0;
   }
+  /* Beside a sideways floor's job list the region already reaches the window's sides
+     (floor-bar-styles.ts), so the drill box reaches no further. */
+  @media (orientation: landscape) {
+    .drill {
+      margin-inline: calc(-1 * var(--wt-floor-job-list-margin, 0px));
+    }
+  }
 
   :host([data-order-edge]:not([data-order-edge="counter"])) .shell {
     margin-block-start: calc(-1 * var(--wt-page-padding, 0px));
@@ -57,17 +64,23 @@ const holds = (nodes: readonly Element[], name: string) =>
   nodes.some((node) => node.localName === name);
 
 /** Sets the shell's `data-order-edge` to the box holding the table order screen, "body" for the
- * shell's own children and "drill" for those in its drill slot, to "counter" where the body holds
- * the Counter, or removes it when none does. */
-export function markOrderEdge(shell: HTMLElement, drill: readonly Element[]): void {
+ * shell's own children and "drill" for those in its drill slot or when `drillEdge` says the drill's
+ * screen reaches the window's edges too, to "counter" where the body holds the Counter, or removes
+ * it when none does. */
+export function markOrderEdge(
+  shell: HTMLElement,
+  drill: readonly Element[],
+  drillEdge = false,
+): void {
   const body = [...shell.children].filter((node) => !node.slot);
-  const edge = holds(drill, "till-table-order-screen")
-    ? "drill"
-    : holds(body, "till-table-order-screen")
-      ? "body"
-      : holds(body, "till-counter-screen")
-        ? "counter"
-        : null;
+  const edge =
+    drillEdge || holds(drill, "till-table-order-screen")
+      ? "drill"
+      : holds(body, "till-table-order-screen")
+        ? "body"
+        : holds(body, "till-counter-screen")
+          ? "counter"
+          : null;
   if (edge === null) shell.removeAttribute("data-order-edge");
   else shell.setAttribute("data-order-edge", edge);
 }

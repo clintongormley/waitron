@@ -5,6 +5,7 @@ import { currentLocale, setLocale } from "./i18n/t.js";
 import { clockApp, clockState, deferred, signIn, shellAction, working } from "../test/clock-app.js";
 import { hoursView } from "../test/hours-fixtures.js";
 import { attendanceEntry, attendanceItem } from "../test/attendance-fixtures.js";
+import { asPage, expectAtEdges } from "../test/drill-edge-layout.js";
 import type { TillApp } from "./till-app.js";
 import { hoursViewSpanish } from "@waitron/workforce/hours-strings";
 import type { AttendanceInbox, PersonHours } from "./api/client.js";
@@ -21,6 +22,30 @@ async function open(el: TillApp) {
   await vi.waitFor(() => expect(screen(el)).not.toBeNull());
   await screen(el)!.updateComplete;
 }
+// Frame cb puts a phone's controls 16px in, the hours' own padding; a wider window keeps the
+// hours' centred column, and its bar, at the form's width.
+it.each([
+  [390, 844, true],
+  [1280, 800, false],
+])(
+  "at %i × %i My hours' bar starts at the window's top, its column where it was",
+  async (width, height, sides) => {
+    await page.viewport(width, height);
+    try {
+      const f = await clockApp({ state: clockState("working", "in") });
+      asPage(f.el.parentElement!, f.el);
+      await signIn(f.el);
+      await working(f.el);
+      await open(f.el);
+      const root = screen(f.el)!.shadowRoot!;
+      await expectAtEdges(root.querySelector("wt-top-bar")!, "My hours' bar", sides);
+      const column = root.querySelector(".content")!.getBoundingClientRect();
+      expect(column.left).toBe(Math.max(0, (width - 576) / 2));
+    } finally {
+      await resetPage();
+    }
+  },
+);
 it("offers My hours only in the name menu and opens the server's current week without a sign-in step", async () => {
   const f = await clockApp({ state: clockState("working", "in") });
   await signIn(f.el);

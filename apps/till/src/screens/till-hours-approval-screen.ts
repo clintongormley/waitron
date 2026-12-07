@@ -1,4 +1,4 @@
-import { css, html, nothing, type PropertyValues } from "lit";
+import { css, html, nothing, unsafeCSS, type PropertyValues } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import type {
   AttendanceChange,
@@ -23,6 +23,7 @@ import {
 } from "@waitron/workforce/hours-approval-queue";
 import "@waitron/ui/src/components/wt-full-screen-panel.js";
 import "@waitron/ui/src/components/wt-top-bar.js";
+import { PHONE_WIDTH } from "../widgets/chooser-styles.js";
 import "../widgets/attendance-correction-dialog.js";
 import type { ManagerDay } from "@waitron/workforce/attendance-correction-dialog";
 import { isNetworkFailure, type TillApi } from "../api/client.js";
@@ -47,6 +48,16 @@ export class TillHoursApprovalScreen extends HoursApprovalQueue {
       }
       :host(:not([active])) {
         display: none;
+      }
+      /* Inside the page's padding (--wt-screen-edge, where the shell gives the drill the window's
+         edges); frame cc puts a phone's cards at the window's own edge. */
+      .list {
+        margin-inline: var(--wt-screen-edge, 0px);
+      }
+      @media ${unsafeCSS(PHONE_WIDTH)} {
+        .list {
+          margin-inline: 0;
+        }
       }
     `,
   ];

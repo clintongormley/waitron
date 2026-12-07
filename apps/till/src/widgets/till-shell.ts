@@ -159,6 +159,8 @@ export class TillShell extends LitElement {
   @property({ attribute: false }) floorKitchenRows: readonly FloorKitchenRow[] = [];
   @property({ attribute: false }) floorKitchenOpen = false;
   @property({ attribute: false }) drillMenu = false;
+  /** The drill's screen reaches the window's edges and pads itself back by `--wt-screen-edge`. */
+  @property({ attribute: false }) drillEdge = false;
   @property() operatorName = "";
   /** Names the venue's logo for a screen reader. */
   @property() legalName = "";
@@ -243,7 +245,7 @@ export class TillShell extends LitElement {
 
   override willUpdate(changed: PropertyValues): void {
     super.willUpdate(changed);
-    markOrderEdge(this, this.drillNodes ?? []);
+    markOrderEdge(this, this.drillNodes ?? [], this.drillEdge);
   }
 
   override updated(changed: PropertyValues): void {

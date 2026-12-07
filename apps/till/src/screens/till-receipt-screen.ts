@@ -173,6 +173,15 @@ export const receiptScreenStyles = css`
 
   .receipt-screen {
     --receipt-rows-width: min(100%, var(--wt-till-ticket-column-width) + 2 * var(--wt-space-1));
+    --receipt-edge: var(--wt-screen-edge, 0px);
+  }
+
+  .receipt-screen::part(body) {
+    padding-inline: var(--receipt-edge);
+  }
+
+  .receipt-screen > wt-foot-button-bar {
+    margin-inline: var(--receipt-edge);
   }
 
   /* The bar caps Back at a third of its width; here the short number gives way instead. */
@@ -202,11 +211,12 @@ export const receiptScreenStyles = css`
     line-height: 1.5;
   }
 
-  /* A phone's paper and rows take its width, as frame bf draws them; the ticket column's cap is
-     for wider screens. */
+  /* A phone's paper and rows take its width, out to the window's edges, as frame bf draws them;
+     the ticket column's cap is for wider screens. */
   @media ${unsafeCSS(PHONE_WIDTH)} {
     .receipt-screen {
       --receipt-rows-width: 100%;
+      --receipt-edge: 0px;
     }
 
     .receipt-body :is(.ticket, .full-invoice-line, .taken-off-by) {

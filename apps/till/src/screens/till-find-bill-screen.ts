@@ -1,4 +1,4 @@
-import { LitElement, css, html, nothing, type PropertyValues } from "lit";
+import { LitElement, css, html, nothing, unsafeCSS, type PropertyValues } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import { baseStyles } from "@waitron/ui";
 import { formatAbsoluteDate } from "@waitron/shared";
@@ -16,6 +16,7 @@ import type {
 import { countText, currentLocale, fill, t } from "../i18n/t.js";
 import type { StringKey } from "../i18n/strings.js";
 import { LocaleChangeController } from "../state/locale-controller.js";
+import { PHONE_WIDTH } from "../widgets/chooser-styles.js";
 import { findBillRow, findBillRowStyles, foundLine } from "./find-bill-row.js";
 import {
   billLines,
@@ -71,11 +72,21 @@ export class TillFindBillScreen extends LitElement {
         block-size: 100%;
         min-width: 0;
         color: var(--wt-color-text);
+        --find-bill-edge: var(--wt-screen-edge, 0px);
+      }
+      /* Frame be puts a phone's search box and rows at the window's own edges. */
+      @media ${unsafeCSS(PHONE_WIDTH)} {
+        :host {
+          --find-bill-edge: 0px;
+        }
+      }
+      wt-full-screen-panel::part(body) {
+        padding-inline: var(--find-bill-edge);
       }
       .band {
         display: grid;
         gap: var(--wt-space-2);
-        padding: var(--wt-space-2) var(--wt-space-3);
+        padding: var(--wt-space-2) calc(var(--wt-space-3) + var(--find-bill-edge));
         background: var(--wt-color-surface);
         border-block-end: var(--wt-field-line-width) solid var(--wt-color-border);
       }
