@@ -837,7 +837,7 @@ describe("units-screen", () => {
       sourcePosition: { x: 8, y },
       targetPosition: { x: 20, y },
     });
-    expect(edits.map((event) => event.detail)).toEqual([{ productId: "p1", unitId: "u1" }]);
+    expect(edits.map((event) => event.detail)).toEqual([{ productId: "p1" }]);
   });
 
   function recordEdits(el: UnitsScreen): CustomEvent[] {
@@ -865,7 +865,7 @@ describe("units-screen", () => {
     const { button, click } = await inUseRow(dialog, "p2");
     expect(button.getAttribute("aria-label")).toBe(`${t("action.edit")}: Tea`);
     await click();
-    expect(edits.map((event) => event.detail)).toEqual([{ productId: "p2", unitId: "u1" }]);
+    expect(edits.map((event) => event.detail)).toEqual([{ productId: "p2" }]);
   });
 
   it("still opens a product from its row while selecting products", async () => {
@@ -875,7 +875,7 @@ describe("units-screen", () => {
     const edits = recordEdits(el);
     const { click } = await inUseRow(dialog, "p1");
     await click();
-    expect(edits.map((event) => event.detail)).toEqual([{ productId: "p1", unitId: "u1" }]);
+    expect(edits.map((event) => event.detail)).toEqual([{ productId: "p1" }]);
   });
 
   it("ticks a product's selection box without opening the product", async () => {
@@ -1178,6 +1178,30 @@ describe("units-screen", () => {
     );
     expect(inUseDialog(el).querySelector("[data-test=delete-unit]")).toBeNull();
   });
+
+  it.each(["edit", "products"])(
+    "opens the %s menu link after slight pointer movement",
+    async (action) => {
+      history.replaceState(null, "", "/units");
+      const el = await mount(inUseApi());
+      const menu = unitsTable(el).shadowRoot!.querySelector(
+        'tr[data-row-key="u1"] wt-row-actions',
+      )!;
+      menu.show();
+      await menu.updateComplete;
+      const link = menu.querySelector<HTMLAnchorElement>(`[data-test=${action}-u1]`)!;
+      const y = link.getBoundingClientRect().height / 2;
+      await userEvent.dragAndDrop(link, link, {
+        sourcePosition: { x: 8, y },
+        targetPosition: { x: 20, y },
+      });
+      const address = action === "edit" ? "/units/unit/u1" : "/units/view/u1";
+      await expect.poll(() => location.pathname).toBe(address);
+      const window =
+        action === "edit" ? el.shadowRoot!.querySelector("dashboard-unit-form")! : inUseDialog(el);
+      await expect.poll(() => window.open).toBe(true);
+    },
+  );
 
   it("keeps Add unit in front when the Units list loads after returning from a product", async () => {
     history.replaceState(null, "", "/units/view/u1");
@@ -1782,6 +1806,59 @@ describe("units-screen", () => {
     await expect.poll(() => inUseDialog(el).open).toBe(false);
     expect(location.pathname).toBe("/units");
     push.mockRestore();
+  });
+
+  it("returns to the Units list after closing Products that replaced a pending read", async () => {
+    history.replaceState(null, "", "/units");
+    const pending = deferred<ProductUsingUnit[]>();
+    const listUnitProducts = vi.fn().mockReturnValueOnce(pending.promise).mockResolvedValue([]);
+    const el = await mount(stubApi({ listUnitProducts }));
+    const rows = unitsTable(el).shadowRoot!;
+    rows.querySelector<HTMLElement>("[data-test=products-u1]")!.click();
+    await expect.poll(() => location.pathname).toBe("/units/view/u1");
+    await expect.poll(() => listUnitProducts.mock.calls[0]?.[0]).toBe("u1");
+    rows.querySelector<HTMLElement>("[data-test=products-u2]")!.click();
+    const dialog = inUseDialog(el);
+    await expect.poll(() => dialog.open).toBe(true);
+    expect(location.pathname).toBe("/units/view/u2");
+    pending.resolve(inUseProducts);
+    dialog.querySelector<HTMLElement>("[data-test=cancel-in-use]")!.click();
+    await expect.poll(() => location.pathname).toBe("/units");
+    expect(dialog.open).toBe(false);
+  });
+
+  it("returns to the Units list after cancelling Edit opened from a failed Products read", async () => {
+    history.replaceState(null, "", "/units");
+    const listUnitProducts = vi
+      .fn()
+      .mockRejectedValueOnce({ code: "server.internal" })
+      .mockResolvedValue(inUseProducts);
+    const el = await mount(stubApi({ listUnitProducts }));
+    const rows = unitsTable(el).shadowRoot!;
+    rows.querySelector<HTMLElement>("[data-test=products-u1]")!.click();
+    await expect
+      .poll(() => el.shadowRoot!.querySelector("[role=alert]")?.textContent?.trim())
+      .toBe(codeMessage("server.internal"));
+    rows.querySelector<HTMLElement>('[data-row-key="u2"] .row-activate')!.click();
+    const form = el.shadowRoot!.querySelector("dashboard-unit-form")!;
+    await expect.poll(() => form.value?.id).toBe("u2");
+    form.shadowRoot!.querySelector<HTMLElement>("[data-test=cancel]")!.click();
+    await expect.poll(() => location.pathname).toBe("/units");
+    expect(inUseDialog(el).open).toBe(false);
+  });
+
+  it("keeps Products closed when its read finishes after Back", async () => {
+    history.replaceState(null, "", "/units");
+    const pending = deferred<ProductUsingUnit[]>();
+    const el = await mount(stubApi({ listUnitProducts: () => pending.promise }));
+    unitsTable(el).shadowRoot!.querySelector<HTMLElement>("[data-test=products-u1]")!.click();
+    await expect.poll(() => location.pathname).toBe("/units/view/u1");
+    history.back();
+    await expect.poll(() => location.pathname).toBe("/units");
+    pending.resolve(inUseProducts);
+    await pending.promise;
+    await flush(el);
+    expect(inUseDialog(el).open).toBe(false);
   });
 
   it("moves products once when Change unit is pressed again before the first settles", async () => {

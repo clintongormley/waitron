@@ -2286,17 +2286,9 @@ describe("dashboard-app", () => {
       listProducts: vi.fn().mockResolvedValue([menuProduct]),
       getProductEditor: vi.fn().mockResolvedValue(productEditorValue),
       listUnitProducts: vi.fn().mockResolvedValue([{ id: "p1", name: "Croquettes", active: true }]),
-      listUnitsWithProductCounts: vi.fn().mockResolvedValue([
-        {
-          id: "u1",
-          staffName: "Staff unit",
-          staffAbbreviation: "su",
-          name: { es: "kg" },
-          abbreviation: { es: "kg" },
-          precision: 0,
-          productCount: 0,
-        },
-      ]),
+      listUnitsWithProductCounts: vi
+        .fn()
+        .mockResolvedValue([{ ...menuProduct.unit, productCount: 1 }]),
     });
     const { el } = await mountWidget<DashboardApp>("dashboard-app", { api });
     await flush(el);
@@ -2338,6 +2330,51 @@ describe("dashboard-app", () => {
     expect(api.listUnitProducts).toHaveBeenNthCalledWith(2, "u1");
     products()!.querySelector<HTMLElement>("[data-test=cancel-in-use]")!.click();
     await vi.waitFor(() => expect(location.pathname).toBe("/units"));
+    history.back();
+    await expect.poll(() => overview(el)).toBeTruthy();
+  });
+
+  it("restores Edit with Forward and protects an edited unit on Back and Escape", async () => {
+    history.replaceState(null, "", "/overview");
+    const api = stubApi({
+      listUnitsWithProductCounts: vi
+        .fn()
+        .mockResolvedValue([{ ...menuProduct.unit, productCount: 0 }]),
+    });
+    const { el } = await mountWidget<DashboardApp>("dashboard-app", { api });
+    await flush(el);
+    await navigationGuardFor(window)!.write("/units");
+    await expect.poll(() => units(el)).toBeTruthy();
+    const root = units(el)!.shadowRoot!;
+    const link = () =>
+      root
+        .querySelector("wt-data-table")
+        ?.shadowRoot?.querySelector<HTMLAnchorElement>("a.row-activate");
+    await expect.poll(link).toBeTruthy();
+    link()!.click();
+    const form = root.querySelector("dashboard-unit-form")!;
+    await expect.poll(() => form.open).toBe(true);
+    history.back();
+    await expect.poll(() => form.open).toBe(false);
+    expect(location.pathname).toBe("/units");
+    history.forward();
+    await expect.poll(() => form.open).toBe(true);
+    const field =
+      form.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-input"]>("[data-test=staffName]")!;
+    await field.updateComplete;
+    await userEvent.fill(field.shadowRoot!.querySelector("input")!, "Edited unit");
+    const warning = el.shadowRoot!.querySelector("wt-unsaved-changes")!;
+    history.back();
+    await expect.poll(() => warning.open).toBe(true);
+    warning.shadowRoot!.querySelector<HTMLElement>("[data-choice=keep]")!.click();
+    await expect.poll(() => warning.open).toBe(false);
+    expect(location.pathname).toBe("/units/unit/u1");
+    expect(field.value).toBe("Edited unit");
+    await userEvent.keyboard("{Escape}");
+    await expect.poll(() => warning.open).toBe(true);
+    warning.shadowRoot!.querySelector<HTMLElement>("[data-choice=discard]")!.click();
+    await expect.poll(() => form.open).toBe(false);
+    expect(location.pathname).toBe("/units");
     history.back();
     await expect.poll(() => overview(el)).toBeTruthy();
   });

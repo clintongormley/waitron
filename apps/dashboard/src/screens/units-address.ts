@@ -1,4 +1,5 @@
 import { DialogEntryHistory, encodePathSegment, type UrlStateController } from "@waitron/ui";
+import { observeNavigation } from "@waitron/ui/src/navigation-guard.js";
 import type { UnitWithProductCount } from "../api/catalog-api.js";
 import { t } from "../i18n/t.js";
 import { structureEditLink } from "../widgets/menu-structure-edit-link.js";
@@ -33,8 +34,25 @@ export class UnitsAddress {
     return view === null ? null : { window: "view", id: view };
   }
 
-  open(window: UnitWindow, id: string): Promise<void> {
-    return this.#entries[window].push(id, [otherWord[window]]);
+  async open(kind: UnitWindow, id: string): Promise<void> {
+    const current = this.target;
+    if (current && (current.window !== kind || current.id !== id)) {
+      // The list remains actionable during a Products read. Back from the next window belongs to the list.
+      const previous = this.#entries[current.window];
+      if (previous.owns(current.id)) {
+        await new Promise<void>((resolve) => {
+          const stop = observeNavigation(window, () => {
+            stop();
+            resolve();
+          });
+          void previous.close(current.id);
+        });
+      } else {
+        await this.clear();
+      }
+      if (!this.onList || this.target) return;
+    }
+    await this.#entries[kind].push(id, [otherWord[kind]]);
   }
 
   close(window: UnitWindow, id: string) {
@@ -73,6 +91,7 @@ export function unitMenuLinks(
       test: `edit-${unit.id}`,
       href: unitAddress("unit", unit.id),
       disabled,
+      draggable: false,
       content: t("action.edit"),
       open: () => open("unit"),
     }),
@@ -80,6 +99,7 @@ export function unitMenuLinks(
       test: `products-${unit.id}`,
       href: unitAddress("view", unit.id),
       disabled,
+      draggable: false,
       icon: "menu-list",
       content: t("units.products_action").replace("{count}", String(unit.productCount)),
       open: () => open("view"),

@@ -121,6 +121,7 @@ export class UnitsScreen extends LitElement {
   ];
 
   @property({ attribute: false }) api!: DashboardApi;
+  // The screen observes navigation while the shell owns its history across remounts.
   @property({ attribute: false }) address = new UnitsAddress(
     new UrlStateController(this, () => void this.#restoreAddress(), dashboardPath),
   );
@@ -598,7 +599,7 @@ export class UnitsScreen extends LitElement {
   #editProduct(productId: string): void {
     this.dispatchEvent(
       new CustomEvent("wt-edit-product", {
-        detail: { productId, unitId: this.inUseUnitId },
+        detail: { productId },
         bubbles: true,
         composed: true,
       }),
