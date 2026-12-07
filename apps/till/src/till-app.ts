@@ -8308,10 +8308,16 @@ export class TillApp extends LitElement {
   #renderBillRefunding() {
     const open = this.billRefunding;
     if (open === null || open.live?.current() === false) return nothing;
+    const label = this.#shownBill(open.billId, open.surface).label;
     return renderBillRefunding({
       open,
       balance: refundBalance(open, this.billPaying),
-      bill: this.#shownBill(open.billId, open.surface).label ?? t("bill_refund.counter_order"),
+      bill:
+        label == null
+          ? t("bill_refund.counter_order")
+          : open.surface === "table"
+            ? fill(t("bill_refund.table_bill"), { bill: label })
+            : label,
       panelInset: this.#payOrderPanePlacement(open).start,
       takesCash: this.#takesCash(),
       approvers: this.refundApprovers,

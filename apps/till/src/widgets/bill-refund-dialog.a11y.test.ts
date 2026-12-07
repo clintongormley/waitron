@@ -1,7 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { page } from "vitest/browser";
+import { formatMoney } from "@waitron/shared";
 import { cleanupWidgets, expectNoA11yViolations, mountWidget } from "./test-helpers.js";
-import { setLocale } from "../i18n/t.js";
+import { currentLocale, fill, setLocale, t } from "../i18n/t.js";
 import "./bill-refund-dialog.js";
 import type { TillBillRefundDialog } from "./bill-refund-dialog.js";
 import type { AdjustmentReason, BillPaymentView } from "../api/payments-api.js";
@@ -87,17 +88,29 @@ describe.each(["light", "dark"] as const)("till-bill-refund-dialog a11y (%s them
 
   it("names the overpaid sheet and its close button in Spanish", async () => {
     const first = { ...card, entry: "reader" as const, cardLast4: "0817" };
+    const bill = fill(t("bill_refund.table_bill"), {
+      bill: fill(t("floor.unsent_bill"), { n: "1" }),
+    });
     const { host } = await mount({
       payment: first,
       suggested: "10.00",
-      overpaid: { bill: "Cuenta 1", excess: "10.00", payments: [first, { ...card, id: "pay-2" }] },
+      overpaid: { bill, excess: "10.00", payments: [first, { ...card, id: "pay-2" }] },
     });
     await expect
-      .element(page.getByRole("dialog", { name: /Devolver.*pagados de más en Cuenta 1/ }))
+      .element(
+        page.getByRole("dialog", {
+          name: fill(t("bill_refund.overpaid_title"), {
+            amount: formatMoney("10.00", currentLocale()),
+            bill,
+          }),
+        }),
+      )
       .toBeVisible();
-    await expect.element(page.getByRole("button", { name: "Cerrar devolución" })).toBeVisible();
+    await expect.element(page.getByRole("button", { name: t("bill_refund.close") })).toBeVisible();
     await expect
-      .element(page.getByRole("button", { name: /^Tarjeta acabada en 0817/ }))
+      .element(
+        page.getByRole("button", { name: fill(t("bill_refund.card_digits"), { last4: "0817" }) }),
+      )
       .toBeVisible();
     await expectNoA11yViolations(host);
   });

@@ -26,6 +26,10 @@ describe("a whole-row button", () => {
       .toBeVisible();
     expect(part(el, "icon")?.getAttribute("name")).toBe("card");
     expect(part(el, "icon")?.getAttribute("aria-hidden")).toBe("true");
+    const symbol = part(el, "icon")!.shadowRoot!.querySelector("svg")!;
+    const drawnWidth =
+      (symbol.querySelector("path")!.getBBox().width * symbol.getBoundingClientRect().width) / 16;
+    expect(drawnWidth).toBeGreaterThanOrEqual(26);
     expect(part(el, "chevron")?.getAttribute("name")).toBe("chevron-right");
     expect(part(el, "check")).toBeNull();
 

@@ -90,7 +90,7 @@ export class TillBillRefundDialog extends LitElement {
       }
 
       .sheet-title {
-        margin: var(--wt-space-2) 0 0;
+        margin: var(--wt-space-2) 0 var(--wt-space-3);
         color: var(--wt-color-text);
         font-size: var(--wt-font-size-lg);
         overflow-wrap: anywhere;

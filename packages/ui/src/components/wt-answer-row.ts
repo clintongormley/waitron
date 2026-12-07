@@ -107,6 +107,8 @@ export class WtAnswerRow extends LitElement {
       [part~="icon"] {
         grid-column: 1;
         grid-row: 1 / span 2;
+        width: var(--wt-space-6);
+        height: var(--wt-space-6);
       }
       [part~="icon"],
       [part~="chevron"] {
@@ -171,12 +173,7 @@ export class WtAnswerRow extends LitElement {
     >
       ${
         this.paymentIcon
-          ? html`<wt-icon
-              part="icon"
-              name=${this.paymentIcon}
-              size="lg"
-              aria-hidden="true"
-            ></wt-icon>`
+          ? html`<wt-icon part="icon" name=${this.paymentIcon} aria-hidden="true"></wt-icon>`
           : nothing
       }
       <span part="label">${this.label}</span>
