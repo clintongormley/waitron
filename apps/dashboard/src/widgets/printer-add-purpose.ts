@@ -90,12 +90,12 @@ export const printerPurposeStyles = css`
   }
   .printer-purpose legend {
     margin-block-end: var(--wt-space-2);
-    font-weight: var(--wt-font-weight-semibold);
+    font-weight: var(--wt-font-weight-bold);
   }
   .printer-purpose-choice {
     border: 1px solid var(--wt-color-border);
     border-radius: var(--wt-radius-md);
-    padding-inline: var(--wt-space-3);
+    padding-inline: var(--wt-space-4);
   }
   .printer-purpose-choice.selected {
     border-color: var(--wt-color-primary);
@@ -105,17 +105,57 @@ export const printerPurposeStyles = css`
     display: flex;
     align-items: flex-start;
     gap: var(--wt-space-2);
-    padding-block: var(--wt-space-2);
+    padding-block: var(--wt-space-3);
     min-block-size: 44px;
     cursor: pointer;
   }
   .printer-purpose-choice input {
-    accent-color: var(--wt-color-primary);
-    margin-block-start: var(--wt-space-1);
+    appearance: none;
+    display: grid;
+    place-content: center;
+    flex: none;
+    inline-size: var(--wt-space-5);
+    block-size: var(--wt-space-5);
+    margin: 0;
+    border: 1px solid var(--wt-color-border);
+    border-radius: var(--wt-radius-sm);
+  }
+  .printer-purpose-choice input:checked {
+    color: var(--wt-color-on-primary);
+    background-color: var(--wt-color-primary);
+    border-color: var(--wt-color-primary);
+  }
+  .printer-purpose-choice input:checked::before {
+    content: "";
+    inline-size: 0.6em;
+    block-size: 0.35em;
+    border: solid currentColor;
+    border-width: 0 0 2px 2px;
+    transform: translateY(-0.1em) rotate(-45deg);
+  }
+  .printer-purpose-choice input:focus-visible {
+    outline: 2px solid var(--wt-color-primary);
+    outline-offset: 2px;
+  }
+  @media (forced-colors: active) {
+    .printer-purpose-choice input {
+      appearance: auto;
+    }
+    .printer-purpose-choice input::before {
+      display: none;
+    }
   }
   .printer-purpose-choice small {
     display: block;
+    margin-block-start: var(--wt-space-1);
     color: var(--wt-color-text-muted);
+    font-size: var(--wt-font-size-sm);
+  }
+  .printer-purpose-choice wt-combobox {
+    margin-inline-start: calc(var(--wt-space-5) + var(--wt-space-2));
+  }
+  .printer-calibration-hint {
+    text-wrap: balance;
   }
 `;
 
@@ -206,15 +246,12 @@ export class PrinterAddPurpose extends LitElement {
     baseStyles,
     printerPurposeStyles,
     css`
+      wt-modal::part(dialog) {
+        height: fit-content;
+      }
       .fields {
         display: grid;
         gap: var(--wt-space-4);
-      }
-      .hint {
-        margin: 0;
-        color: var(--wt-color-text-muted);
-        font-size: var(--wt-font-size-sm);
-        overflow-wrap: anywhere;
       }
     `,
   ];
@@ -363,9 +400,10 @@ export class PrinterAddPurpose extends LitElement {
     const action = this.#action();
     const valid = !!this.name.trim() && nameError === "" && validPurpose(this.purpose);
     return html`<wt-modal
-      size="compact"
+      size="standard"
       data-test="page-printer-add-modal"
       heading=${fill("printers.purpose_setup", { device: this.suggestedName })}
+      description=${this.description}
       .open=${this.entry !== null}
       .beforeClose=${this.#leave ? this.#beforeClose : undefined}
       @keydown=${(event: KeyboardEvent) =>
@@ -379,7 +417,6 @@ export class PrinterAddPurpose extends LitElement {
       }}
     >
       <div class="fields">
-        <p class="hint">${this.description}</p>
         <wt-input
           required
           name="name"

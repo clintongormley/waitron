@@ -158,7 +158,7 @@ it("address normalization accepts a reverted numeric port but retains invalid an
   await expect.poll(() => modal(screen)).toBeNull();
   expect(app.leave.coordinator.isDirty()).toBe(false);
 });
-it("closing a nested name leaves the edited address, while discovery Discard covers both", async () => {
+it("Back keeps the edited address, and discarding on navigation ends both drafts", async () => {
   const { app, screen } = await mount();
   change(screen, "host", "192.168.20.247");
   await expect
@@ -180,12 +180,14 @@ it("closing a nested name leaves the edited address, while discovery Discard cov
   (q(screen, "[name=new-printer-name]") as HTMLElementTagNameMap["wt-input"]).dispatchEvent(
     new CustomEvent("wt-change", { detail: { value: "New name" } }),
   );
-  void (
-    q(screen, "[data-test=new-printer-modal]") as HTMLElementTagNameMap["wt-modal"]
-  ).requestClose("escape");
+  const departure = app.leave.coordinator.request({
+    scopes: "all",
+    reason: "navigation",
+    proceed: () => screen.remove(),
+  });
   await choose(app, "discard");
-  await expect.poll(() => modal(screen)).toBeNull();
-  expect(q(screen, "[data-test=name-printer-modal]")).toBeNull();
+  expect(await departure).toBe("proceeded");
+  expect(screen.isConnected).toBe(false);
   expect(unload()).toBe(false);
 });
 it("address replacement and disconnect invalidate the old discard question and detached input", async () => {
@@ -304,10 +306,14 @@ it("refused registration retains the address and name for one parent question", 
     )
     .toBe(false);
   expect(unload()).toBe(true);
-  void (
-    q(screen, "[data-test=new-printer-modal]") as HTMLElementTagNameMap["wt-modal"]
-  ).requestClose("escape");
+  const departure = app.leave.coordinator.request({
+    scopes: "all",
+    reason: "navigation",
+    proceed: () => screen.remove(),
+  });
   await choose(app, "keep");
+  expect(await departure).toBe("kept");
+  expect(screen.isConnected).toBe(true);
   expect(field(screen, "host").value).toBe("192.168.20.247");
   expect(q(screen, "[data-test=name-printer-modal]")).not.toBeNull();
 });
@@ -346,9 +352,11 @@ for (const route of ["close", "escape"] as const) {
     });
     change(screen, "host", "192.168.20.247");
     await register(screen);
-    // Escape closes the top naming dialog first; the discovery action closes both.
     if (route === "escape") {
       await userEvent.keyboard("{Escape}");
+    } else q(screen, "[data-test=cancel-printer-name]")!.click();
+    await expect.poll(() => modal(screen)?.open).toBe(true);
+    if (route === "escape") {
       await userEvent.keyboard("{Escape}");
     } else q(screen, "[data-test=cancel-new-printer]")!.click();
     await expect.poll(() => modal(screen)).toBeNull();

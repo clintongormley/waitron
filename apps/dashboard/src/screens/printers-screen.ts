@@ -51,7 +51,11 @@ import {
   type FoundPrinter,
   type OfficeRow,
 } from "./discovered-printers.js";
-import { discoveredPrinterAgentDetails } from "./discovered-printer-agent-details.js";
+import {
+  discoveredPrinterAgentDetails,
+  printerConnection,
+  wrappedBluetoothAddress,
+} from "./discovered-printer-agent-details.js";
 import {
   agentLocation,
   printAgentColumns,
@@ -1637,13 +1641,18 @@ export class PrintersScreen extends LitElement {
     return office ? office.kind !== "added" : this.#canAdd(device);
   }
 
-  #openPagePrinterAdd(rowKey: string, device: DiscoveredPrinter, entry: PagePrinterEntry): void {
+  #openPagePrinterAdd(
+    rowKey: string,
+    device: DiscoveredPrinter,
+    entry: PagePrinterEntry,
+    distinguish: boolean,
+  ): void {
     const label = this.#discoveredLabel(device);
     this.addingPagePrinter = {
       rowKey,
       device,
       entry,
-      description: this.#discoveredDescription(device, true),
+      description: `${t("printers.purpose_office_kind")} · ${printerConnection(device, { office: true, distinguish })}`,
       suggestedName: label,
     };
   }
@@ -4461,25 +4470,6 @@ export class PrintersScreen extends LitElement {
     </wt-modal>`;
   }
 
-  #discoveredAddress(device: DiscoveredPrinter): string {
-    if (!device.host) return device.localKey ?? "—";
-    if (!device.ippOnly && device.office === undefined)
-      return `${device.host}:${device.port ?? 9100}`;
-    const queue = device.office ?? device.ipp;
-    return `${device.host}:${queue?.port ?? device.port ?? 9100}${queue?.resourcePath ?? ""}`;
-  }
-
-  #discoveredAddressLine(device: DiscoveredPrinter): TemplateResult {
-    const address = this.#discoveredAddress(device);
-    if (device.transport !== "bluetooth")
-      return html`<span
-        >${device.transport === "network_tcp" && !device.office && !device.ipp && !device.ippOnly && (device.port ?? 9100) === 9100 ? device.host : address}</span
-      >`;
-    // A cut inside a two-character group reads as a different address, so it breaks only after a colon.
-    const groups = address.split(":").map((group, i) => (i === 0 ? group : html`:<wbr />${group}`));
-    return html`<span part="bluetooth-address">${groups}</span>`;
-  }
-
   #discoveredLabel(device: DiscoveredPrinter): string {
     if (device.name != null && device.name !== "")
       return device.ippOnly && device.host
@@ -4488,20 +4478,6 @@ export class PrintersScreen extends LitElement {
     const parts = [device.make, device.model].filter((x): x is string => x != null && x !== "");
     if (parts.length > 0) return parts.join(" ");
     return device.localKey ?? device.host ?? "";
-  }
-
-  #discoveredDescription(device: DiscoveredPrinter, office: boolean): string {
-    return [
-      t(office ? "printers.purpose_office_kind" : "devices.receipt_printer_now"),
-      device.transport === "network_tcp"
-        ? t("printers.purpose_network")
-        : transportName(device.transport),
-      device.transport === "network_tcp" && !office && (device.port ?? 9100) === 9100
-        ? device.host
-        : this.#discoveredAddress(device),
-    ]
-      .filter(Boolean)
-      .join(" · ");
   }
 
   #renderPrinterName(): TemplateResult | typeof nothing {
@@ -4516,9 +4492,10 @@ export class PrintersScreen extends LitElement {
     const action = saveActionState(this.#printerNameScope, { savableAtOpen: !!name.trim() });
     const valid = !!name.trim() && nameError === "" && validPurpose(this.printerPurpose);
     return html`<wt-modal
-      size="compact"
+      size="standard"
       data-test="name-printer-modal"
       heading=${fill("printers.purpose_setup", { device: d.retainedName ?? this.#discoveredLabel(d) })}
+      description=${`${t("devices.receipt_printer_now")} · ${printerConnection(d)}`}
       .open=${true}
       .beforeClose=${this.#printerNameLeave ? this.#beforePrinterNameClose : undefined}
       @wt-close=${() => {
@@ -4528,7 +4505,6 @@ export class PrintersScreen extends LitElement {
     >
       <div class="form-fields">
         ${this.#renderRefreshError()}
-        <p class="hint">${this.#discoveredDescription(d, false)}</p>
         <wt-input
           required
           name="new-printer-name"
@@ -4566,7 +4542,7 @@ export class PrintersScreen extends LitElement {
               })
             : nothing
         }
-        ${d.retainedName === undefined ? html`<p class="hint">${t("printers.purpose_calibration")}</p>` : nothing}
+        ${d.retainedName === undefined ? html`<p class="hint printer-calibration-hint">${t("printers.purpose_calibration")}</p>` : nothing}
       </div>
       <wt-form-actions slot="footer" .error=${bottomMessage(this.#bluetoothRefusal(this.errorKey))}>
         <wt-button
@@ -4675,7 +4651,12 @@ export class PrintersScreen extends LitElement {
     return `${t(words)} ${this.#discoveredLabel(d)}`;
   }
 
-  #officeAction(rowKey: string, d: DiscoveredPrinter, row: ListedOfficeRow): TemplateResult {
+  #officeAction(
+    rowKey: string,
+    d: DiscoveredPrinter,
+    row: ListedOfficeRow,
+    distinguish: boolean,
+  ): TemplateResult {
     const key = reportKey(d);
     if (row.kind === "refused")
       return html`<span part="page-printer-hint" data-test=${`page-printer-${key}`}
@@ -4688,7 +4669,7 @@ export class PrintersScreen extends LitElement {
           variant="secondary"
           data-test=${`add-page-printer-${key}`}
           aria-label=${this.#actionLabel("action.add", d)}
-          @click=${() => this.#openPagePrinterAdd(rowKey, d, entry)}
+          @click=${() => this.#openPagePrinterAdd(rowKey, d, entry, distinguish)}
           >${t("action.add")}</wt-button
         >
       </div>`;
@@ -4801,6 +4782,20 @@ export class PrintersScreen extends LitElement {
       ),
     );
     const listed = lost.size > 0 ? bluetoothKeys(this.discovered) : rowKeys;
+    const distinguishOffice = (d: DiscoveredPrinter) =>
+      found.some(
+        ({ device, office }) =>
+          office && device !== d && device.host?.toLowerCase() === d.host?.toLowerCase(),
+      );
+    const distinguishBluetooth = (d: DiscoveredPrinter) =>
+      d.transport === "bluetooth" &&
+      rows.some(
+        (other) =>
+          other !== d &&
+          other.transport === "bluetooth" &&
+          other.agentId === d.agentId &&
+          this.#discoveredLabel(other) === this.#discoveredLabel(d),
+      );
     const columns: DataTableColumn<DiscoveredPrinter>[] = [
       {
         key: "name",
@@ -4815,7 +4810,7 @@ export class PrintersScreen extends LitElement {
               <strong
                 >${added ? (this.pagePrinters.find(({ id }) => id === added.id)?.name ?? added.name) : this.#discoveredLabel(d)}</strong
               >
-              <wt-lozenge
+              <wt-lozenge wrap
                 >${t(office.has(d) || added ? "printers.purpose_office_kind" : "devices.receipt_printer_now")}</wt-lozenge
               >
             </div>
@@ -4824,8 +4819,12 @@ export class PrintersScreen extends LitElement {
                 added
                   ? html`<div>${t("printers.page_printer_added_here")}</div>`
                   : html`<div>
-                        ${d.transport === "network_tcp" ? t("printers.purpose_network") : transportName(d.transport)}
-                        · ${this.#discoveredAddressLine(d)}
+                        ${printerConnection(d, {
+                          office: office.has(d),
+                          distinguish: office.has(d) && distinguishOffice(d),
+                          portable: this.#disabledPrinter(d)?.portable,
+                        })}
+                        ${d.localKey && distinguishBluetooth(d) ? html` · ${wrappedBluetoothAddress(d.localKey)}` : nothing}
                       </div>
                       ${discoveredPrinterAgentDetails(d, office.get(d))}
                       ${lost.has(d) && !listed.has(this.#commandKeyOf(d)) ? html`<div>${t("printers.bluetooth_not_seen")}</div>` : nothing}`
@@ -4836,11 +4835,13 @@ export class PrintersScreen extends LitElement {
       },
       {
         key: "add",
+        align: "end",
         label: t("printers.actions"),
         cell: (d) => {
           if (addedHere(d)) return nothing;
           const officeRow = office.get(d);
-          if (officeRow) return this.#officeAction(rowKeyOf.get(d)!, d, officeRow);
+          if (officeRow)
+            return this.#officeAction(rowKeyOf.get(d)!, d, officeRow, distinguishOffice(d));
           const add = html`<wt-button
             variant="secondary"
             data-test=${`register-${reportKey(d)}`}
@@ -4891,11 +4892,12 @@ export class PrintersScreen extends LitElement {
       size="standard"
       data-test="new-printer-modal"
       heading=${t("printers.add_printer")}
-      .open=${true}
+      description=${t("printers.discovery_hint")}
+      .open=${this.namingPrinter === null && this.addingPagePrinter === null}
       .beforeClose=${this.#addressScope ? this.#beforeAddPrinterClose : this.#printerNameLeave ? this.#beforePrinterNameClose : undefined}
       @wt-close=${(event: Event) => {
         event.stopPropagation();
-        this.#finishAddPrinter(opening);
+        if (!this.namingPrinter && !this.addingPagePrinter) this.#finishAddPrinter(opening);
       }}
     >
       ${this.addedPrinterName ? html`<p role="status" data-test="printer-added">${fill("printers.added", { name: this.addedPrinterName })}</p>` : nothing}
@@ -4908,7 +4910,6 @@ export class PrintersScreen extends LitElement {
         guide-label=${t("help.guide_link")}
         >${t("printers.add_help")}</wt-help-tooltip
       >
-      <p class="hint">${t("printers.discovery_hint")}</p>
       ${this.agents.map(({ id, name, active, bluetooth: state = null }) =>
         active && state !== null && state !== "available"
           ? html`<p class="hint" data-test=${`bluetooth-unavailable-${id}`}>
@@ -4956,6 +4957,7 @@ export class PrintersScreen extends LitElement {
             aria-label=${t("printers.discovered_title")}
             .columns=${columns}
             .rows=${[...rows, ...lost]}
+            .rowCellParts=${() => "found-printer-cell"}
             .rowKey=${rowKey}
             .emptyMessage=${t(
               addable.length < found.length

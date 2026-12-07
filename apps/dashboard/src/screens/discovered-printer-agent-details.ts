@@ -1,5 +1,6 @@
 import { html, nothing, type TemplateResult } from "lit";
 import type { DiscoveredPrinter } from "../api/printing-api.js";
+import { transportName } from "../i18n/domain.js";
 import { fill, t } from "../i18n/t.js";
 import type { OfficeRow } from "./discovered-printers.js";
 
@@ -11,7 +12,7 @@ export function discoveredPrinterAgentDetails(
   // A network printer names an agent only when the row offers a move to it.
   return html`
     ${
-      device.agentName && (device.transport !== "network_tcp" || move)
+      device.agentName && (device.transport === "usb" || move)
         ? html`<div>${fill("printers.discovered_found_by", { agent: device.agentName })}</div>`
         : nothing
     }
@@ -23,4 +24,34 @@ export function discoveredPrinterAgentDetails(
         : nothing
     }
   `;
+}
+
+export function printerConnection(
+  device: DiscoveredPrinter,
+  { office = false, distinguish = false, portable = false } = {},
+): string {
+  const { host, transport, localKey, agentName } = device;
+  if (transport === "bluetooth") {
+    return [
+      transportName(transport),
+      agentName && fill("printers.discovery_pairs_with", { name: agentName }),
+      portable && t("printers.purpose_portable"),
+    ]
+      .filter(Boolean)
+      .join(" · ");
+  }
+  if (transport !== "network_tcp" || !host)
+    return [transportName(transport), localKey].filter(Boolean).join(" · ");
+  const queue = device.office ?? device.ipp;
+  const port = device.port ?? 9100;
+  let address = host;
+  if (office && distinguish && queue) address = `${host}:${queue.port}${queue.resourcePath}`;
+  if (!office && (port !== 9100 || device.ipp)) address = `${host}:${port}`;
+  return `${t("printers.purpose_network")} · ${address}`;
+}
+
+export function wrappedBluetoothAddress(address: string): TemplateResult {
+  // A cut inside a group reads as a different address.
+  const groups = address.split(":").map((group, i) => (i === 0 ? group : html`:<wbr />${group}`));
+  return html`<span part="bluetooth-address">${groups}</span>`;
 }

@@ -95,14 +95,23 @@ export function foundPrinters(
 }
 
 export const discoveryStyles = css`
-  wt-data-table::part(page-printer-hint) {
-    display: block;
-    color: var(--wt-color-text-muted);
+  wt-modal[data-test="new-printer-modal"]::part(dialog),
+  wt-modal[data-test="name-printer-modal"]::part(dialog) {
+    height: fit-content;
+  }
+  wt-data-table[data-test="discovered-table"]::part(table-head) {
+    display: none;
+  }
+  wt-data-table::part(found-printer-cell) {
+    vertical-align: middle;
+  }
+  wt-data-table::part(printer-meta) {
+    margin-block-start: var(--wt-space-1);
     font-size: var(--wt-font-size-sm);
   }
-
-  wt-modal[data-test="new-printer-modal"]::part(dialog) {
-    height: fit-content;
+  .scan-actions [role="status"] {
+    font-size: var(--wt-font-size-sm);
+    --wt-spinner-arc: var(--wt-color-primary);
   }
   wt-data-table::part(discovered-details) {
     max-inline-size: min(35vw, 16rem);
@@ -169,9 +178,12 @@ export const discoveryStyles = css`
   }
 
   .probe-panel {
-    margin-bottom: var(--wt-space-4);
+    margin-block: var(--wt-space-3);
     border: 1px solid var(--wt-color-border);
     border-radius: var(--wt-radius-sm);
+  }
+  .probe-panel:not([open])::part(section) {
+    padding-block: var(--wt-field-line-width);
   }
   .scan-actions {
     justify-content: space-between;

@@ -378,7 +378,9 @@ The screen is 5,737 lines at `c39a055617` against a cap of 5,750.
   office queues by host, port and path, and refuse unsupported or borrowed reports as today.
   **Use this agent** still moves only the selected queue and keeps its assignments. Rename the
   closed `wt-disclosure` to **Add one by its network address**. Keep address checks and drafts.
-  Keep Add’s shared Bluetooth wording and controls.
+  Keep the shared Bluetooth availability wording and controls. Describe what a Bluetooth printer
+  pairs with. The found list shows an office printer’s host and includes the port and path only
+  when needed to distinguish queues at the same host.
   Put wording for all dashboard languages in `apps/dashboard/src/i18n/{strings.ts,strings/printers.ts}`.
 - **What will it print?** Replace receipt naming, `profileAssignment` and `widgets/page-printer-add.ts`
   with `apps/dashboard/src/widgets/printer-add-purpose.ts`. Keep Payments’ `equipment-profile-picker.ts`
@@ -392,7 +394,8 @@ The screen is 5,737 lines at `c39a055617` against a cap of 5,750.
 - Reuse the A4 form’s `FormFeedback`, `saveActionState`, Enter and name selection. Use the shared
   close guard and `wt-form-actions`. Track name and ID sets with `draftScopeFor` under the address
   draft. Enable Add when visible fields are valid and show field refusals beside their controls.
-  Follow frame p7 with **Set up {device}**, the kind and connection line, and **What will it print?**.
+  In frame p7, show **Set up {device}** by itself at the found window’s width, with the kind and
+  connection line and **What will it print?**.
   **Back** returns to the found list, leaves pairing as it stands and sends nothing. Keep Pair-only and
   Pair again. Use the retained name and the existing disabled-printer lookup to choose the flow.
   A new receipt printer has an editable name and a calibration hint. On `created`, close the Add

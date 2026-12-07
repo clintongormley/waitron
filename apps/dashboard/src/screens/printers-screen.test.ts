@@ -1314,8 +1314,13 @@ describe("guided printer calibration", () => {
     });
     await flush(el);
     await openDiscovery(el);
+    const found = q(el, "[data-test=new-printer-modal]")!.shadowRoot!.querySelector("dialog")!;
+    const width = found.getBoundingClientRect().width;
     q(el, "[data-test='register-a1:SN-1']")!.click();
     await flush(el);
+    const setup = q(el, "[data-test=name-printer-modal]")!.shadowRoot!.querySelector("dialog")!;
+    expect(found.open).toBe(false);
+    expect(setup.getBoundingClientRect().width).toBeCloseTo(width);
     expect(api.createPrinter).not.toHaveBeenCalled();
     q(el, 'input[name="print-receipts"]')!.click();
     await flush(el);
@@ -4041,14 +4046,18 @@ describe("printers-screen", () => {
           expect(network).toContain("10.0.0.77");
           expect(network).not.toContain("Kitchen agent");
           expect(network).not.toContain("Bar agent");
-          const words = locale === "es-ES" ? "Detectada por" : "Found by";
-          for (const key of ["SN-1", "00:11:22:33:44:55"]) {
-            expect(text(el, `[data-test='discovered-row-a1:${key}']`)).toContain(
-              `${words} Kitchen agent`,
+          const usbWords = locale === "es-ES" ? "Detectada por" : "Found by";
+          for (const [agentId, agentName] of [
+            ["a1", "Kitchen agent"],
+            ["a2", "Bar agent"],
+          ]) {
+            expect(text(el, `[data-test='discovered-row-${agentId}:SN-1']`)).toContain(
+              `${usbWords} ${agentName}`,
             );
-            expect(text(el, `[data-test='discovered-row-a2:${key}']`)).toContain(
-              `${words} Bar agent`,
-            );
+            const bluetooth = text(el, `[data-test='discovered-row-${agentId}:00:11:22:33:44:55']`);
+            const words = locale === "es-ES" ? "Se empareja con" : "Pairs with";
+            expect(bluetooth).toContain(`${words} ${agentName}`);
+            expect(bluetooth).not.toContain("00:11:22:33:44:55");
           }
         } finally {
           setLocale(before);
@@ -8717,7 +8726,8 @@ describe("printers-screen discovery and add edges", () => {
 
     q(el, `[data-test='register-a1:${key}']`)!.click();
     await flush(el);
-    expect(text(el, "[data-test=name-printer-modal] .hint")).toBe(
+    expect(q(el, "[data-test=name-printer-modal]")).toHaveProperty(
+      "description",
       `${t("devices.receipt_printer_now")} · ${t("printers.purpose_network")} · 10.0.0.77`,
     );
     q(el, "[data-test=confirm-add-printer]")!.click();
@@ -9726,7 +9736,7 @@ describe("printers-screen Bluetooth pairing", () => {
       height = window.innerHeight;
     await page.viewport(390, 844);
     try {
-      const { el } = await mountPairing([barPrinter]);
+      const { el } = await mountPairing([barPrinter, { ...barPrinter, localKey: OTHER }]);
       await openDiscovery(el);
       const address = q(el, sel(`discovered-row-a1:${ADDRESS}`))!.querySelector<HTMLElement>(
         "[part~=bluetooth-address]",
@@ -13508,6 +13518,11 @@ describe("office printers in discovery", () => {
         }
         const scroll = q(el, "[data-test=discovered-table]")!.shadowRoot!.querySelector(".scroll")!;
         expect(scroll.scrollWidth).toBeLessThanOrEqual(scroll.clientWidth);
+        const kind = q(
+          el,
+          "[data-test='discovered-row-a1:10.0.0.56:9100'] wt-lozenge",
+        )!.shadowRoot!.querySelector("span")!;
+        expect(kind.scrollWidth).toBeLessThanOrEqual(kind.clientWidth);
       } finally {
         setLocale(before);
         await page.viewport(1280, 900);
@@ -14081,6 +14096,9 @@ describe("office printers in discovery", () => {
     el.canManageStationPrinters = true;
     q(el, "[data-test='add-page-printer-a1:10.0.0.56:9100']")!.click();
     await flush(el);
+    expect(q(el, "[data-test=new-printer-modal]")!.shadowRoot!.querySelector("dialog")!.open).toBe(
+      false,
+    );
     const field = q(el, "[data-test=page-printer-add-modal] wt-input[name=name]") as unknown as {
       required: boolean;
       error: string;
@@ -14187,8 +14205,8 @@ describe("office printers in discovery", () => {
     await flush(el);
     const setup = q(el, "[data-test=page-printer-add-modal]") as HTMLElementTagNameMap["wt-modal"];
     expect(setup.heading).toBe(fill("printers.purpose_setup", { device: "HP LaserJet" }));
-    expect(text(el, "[data-test=page-printer-add-modal] p")).toBe(
-      `${t("printers.purpose_office_kind")} · ${t("printers.purpose_network")} · 10.0.0.56:631/ipp/print`,
+    expect(setup.description).toBe(
+      `${t("printers.purpose_office_kind")} · ${t("printers.purpose_network")} · 10.0.0.56`,
     );
     typeField(el, "[data-test=page-printer-add-modal] wt-input[name=name]", "Back office");
     await flush(el);
@@ -16081,10 +16099,9 @@ describe("the Add a printer dialog's discovered rows", () => {
     const rows = detailRows(el);
     expect(rows).toHaveLength(2);
     for (const row of rows) {
-      const strong = row.querySelector("strong")!;
       const button = row.closest("tr")!.querySelector("wt-button")!;
       expect(
-        Math.abs(middle(strong.getBoundingClientRect()) - middle(button.getBoundingClientRect())),
+        Math.abs(middle(row.getBoundingClientRect()) - middle(button.getBoundingClientRect())),
       ).toBeLessThanOrEqual(2);
     }
   });
