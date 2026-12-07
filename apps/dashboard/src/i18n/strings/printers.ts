@@ -59,8 +59,18 @@ export const catalanPrinters = {
   "printers.list_resume_printer": "Reprèn la impressió des de la impressora",
   "printers.list_check_printer": "Revisa la impressora",
   "printers.list_waiting": "{count}\u00a0en\u00a0espera",
-  "printers.list_last_failed": "Últim intent fallit a les {time}",
-  "printers.list_last_print_failed": "L’última impressió ha fallat a\u00a0les\u00a0{time}",
+  "printers.list_last_failed": "Últim intent fallit · {time}",
+  "printers.list_last_print_failed": "L’última impressió ha fallat · {time}",
+  "printers.summary_failure": "{cause} ({time}).",
+  "printers.summary_printed": "Última impressió · {time}.",
+  "printers.summary_printed_via": "Última impressió a través de {agent} · {time}.",
+  "printers.summary_waiting_one": "Hi ha 1 treball en espera.",
+  "printers.summary_waiting": "Hi ha {count} treballs en espera.",
+  "printers.summary_see_jobs": "Mostra els treballs",
+  "printers.queue_help":
+    "Cerca un document pel nom o filtra per impressora. Obre un document per veure què s’ha enviat.",
+  "printers.agents_help":
+    "Els agents d’impressió connecten Waitron amb les impressores. Una impressora USB o Bluetooth necessita l’agent que hi pot accedir.",
   "printers.list_no_agent_sees": "Cap agent d’impressió la detecta",
   "printers.list_carried_by": "La porta {name}",
   "printers.list_attention_one": "1 impressora necessita atenció.",
@@ -508,6 +518,10 @@ export const valencianPrinters = {
   "printers.list_lead":
     "Les impressores que usen les teues caixes i estacions de preparació, i si funciona cadascuna.",
   "printers.list_prints": "Imprimix",
+  "printers.queue_help":
+    "Busca un document pel nom o filtra per impressora. Obri un document per a vore què s’ha enviat.",
+  "printers.agents_help":
+    "Els agents d’impressió connecten Waitron amb les impressores. Una impressora USB o Bluetooth necessita l’agent que hi pot accedir.",
   "printers.list_unused": "Encara no s’ha usat",
   "printers.list_output_full": "Safata d’eixida plena",
   "printers.list_stopped": "Parada",

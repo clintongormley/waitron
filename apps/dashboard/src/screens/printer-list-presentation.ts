@@ -1,5 +1,4 @@
 import type { DataTableColumn } from "@waitron/ui";
-import { formatClockTime } from "@waitron/shared";
 import { css, html, nothing, type TemplateResult } from "lit";
 import type {
   DiscoveredPrinter,
@@ -262,7 +261,7 @@ function isHold(status: PrinterListStatus): status is Hold {
   return Object.hasOwn(HOLD_STATUS, status);
 }
 
-function printerStatusLabel(status: PrinterListStatus): string {
+export function printerStatusLabel(status: PrinterListStatus): string {
   return t(isHold(status) ? HOLD_STATUS[status][0] : LIST_STATUS[status]);
 }
 
@@ -277,7 +276,7 @@ function renderPrinterListStatus(row: PrinterTableRow) {
       ? ""
       : fill(
           status === "failed" ? "printers.list_last_print_failed" : "printers.list_last_failed",
-          { time: formatClockTime(failureAt) },
+          { time: formatRecentMinute(failureAt) },
         );
   const part =
     status === "unreachable"

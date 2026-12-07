@@ -20,11 +20,6 @@ Una impresora Bluetooth debe estar antes en modo de emparejamiento. Elige **Empa
 junto a ella, introduce su PIN y vuelve a elegir **Emparejar y añadir**. Si es una impresora nueva, se
 abre el diálogo del nombre: elige **Añadir**.
 
-Si tu servidor con Debian no detecta un adaptador Bluetooth USB TP-Link UB500, ejecuta
-`sudo apt update` y `sudo apt install firmware-realtek` en el servidor. El paquete está en
-el componente `non-free-firmware` de Debian. Desconecta el adaptador, vuelve a conectarlo y
-elige **Añadir impresora** de nuevo.
-
 Si no aparece una impresora de red, selecciona el encabezado **Comprobar una dirección conocida**, escribe su dirección
 IP y elige **Conectar**. Cuando Waitron la encuentre, elige **Añadir** si aparece esa opción o
 **Cerrar** para salir de la búsqueda.
@@ -67,7 +62,17 @@ impresora** en los detalles de la impresora la repite.
 
 Elige la fila de una impresora en la pestaña **Impresoras**, o su nombre en la **Cola de impresión**,
 para abrir sus detalles. Para abrir otra impresora en una pestaña aparte, haz Ctrl-clic en su fila
-(Cmd-clic en Mac). En una impresora de recibos, elige **Editar** para cambiar el nombre,
+(Cmd-clic en Mac).
+
+El estado indica cuándo imprimió por última vez y el fallo comunicado. Si hay trabajos
+en espera, elige **Ver los trabajos** para abrir la **Cola de impresión** de esa impresora.
+En **Imprime**, abre el enlace de un perfil de dispositivo, departamento o estación para
+consultar su asignación.
+
+Si no hay conexión con una impresora de red, comprueba que esté encendida y que el cable de red
+esté conectado. Si es USB o Bluetooth, comprueba la conexión con su agente de impresión.
+
+En una impresora de recibos, elige **Editar** para cambiar el nombre,
 el ancho del papel, la resolución de impresión, el cajón o la portabilidad. Si es de red,
 también puedes cambiar la dirección y escribir el número de puerto. Activa **¿Es portátil?** para elegir qué imprime cuando alguien la recoge. Elige **Calibrar impresora** para medir el papel o probar el cajón.
 En el menú de la fila de una impresora de recibos, **Imprimir página de prueba** imprime un recibo
@@ -107,7 +112,7 @@ Android, **Pegatina NFC…** escribe una pegatina a la que basta acercar el tel�
 
 ## Cola de impresión {#print-queue}
 
-Abre **Cola de impresión** para ver por qué espera un trabajo. En un teléfono, desliza la tabla hacia un lado para ver las fechas. Para añadir o eliminar un ordenador que imprime, consulta [Agentes de impresión](printers.md#print-agents). Si ningún agente ve una impresora
+Abre **Cola de impresión** para ver por qué espera un trabajo. Filtra por impresora para ver juntos sus trabajos. En un teléfono, desliza la tabla hacia un lado para ver las fechas. Para añadir o eliminar un ordenador que imprime, consulta [Agentes de impresión](printers.md#print-agents). Si ningún agente ve una impresora
 USB o Bluetooth, comprueba la conexión de la impresora y su agente de impresión. El mensaje de
 conexión puede aparecer junto al último error de impresión comunicado. Si falla el envío, el estado
 indica el motivo y, debajo, la impresora y el número de intentos fallidos. La vista previa muestra

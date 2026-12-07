@@ -1,5 +1,13 @@
-import { describe, expect, it } from "vitest";
-import { printerListStatus } from "./printer-list-presentation.js";
+import { describe, expect, it, onTestFinished, vi } from "vitest";
+import { render } from "lit";
+import { useLocale } from "../testing/locale-setup.js";
+import {
+  printerListRows,
+  printerListStatus,
+  printerStatusColumn,
+} from "./printer-list-presentation.js";
+
+useLocale("en-GB");
 
 const ready = { active: true, transport: "network_tcp", seenNow: true } as const;
 
@@ -44,4 +52,53 @@ describe("printer list status", () => {
     expect(printerListStatus({ ...local, localKey: "WAITRON-DEMO-PRINTER" })).toBe("unused");
     expect(printerListStatus({ ...local, localKey: "USB-123" })).toBe("unreachable");
   });
+});
+
+it.each([
+  ["print_job.delivery_failed", "Last print failed"],
+  ["print_job.connection_refused", "Last try failed"],
+] as const)("gives an earlier day for %s", (failure, label) => {
+  vi.setSystemTime(new Date(2026, 11, 5, 12));
+  onTestFinished(() => {
+    vi.useRealTimers();
+  });
+  const [row] = printerListRows(
+    [],
+    [
+      {
+        id: "office",
+        name: "Back office",
+        active: true,
+        host: "10.0.0.9",
+        port: 631,
+        resourcePath: "/ipp/print",
+        documentFormat: "application/pdf",
+        supportedFormats: ["application/pdf"],
+        media: "iso_a4_210x297mm",
+        resolutionDpi: 300,
+        agentId: "a1",
+        agentName: "Box",
+      },
+    ],
+    new Map([
+      [
+        "office",
+        {
+          id: "office",
+          pendingJobs: 0,
+          lastPrintAt: null,
+          printerHold: null,
+          lastDeliveryFailure: failure,
+          lastDeliveryFailureAt: new Date(2026, 11, 4, 18, 11).toISOString(),
+        },
+      ],
+    ]),
+    [],
+    true,
+  );
+  const target = document.createElement("div");
+  render(printerStatusColumn().cell(row!, { ancestorOnly: false }), target);
+  expect(target.querySelector('[part~="printer-status-detail"]')?.textContent?.trim()).toBe(
+    `${label} · Yesterday 18:11`,
+  );
 });

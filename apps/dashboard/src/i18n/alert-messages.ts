@@ -577,9 +577,15 @@ export const ALERT_MESSAGES: Readonly<
     es: "Falta cerrar el cajón «{drawer}». En Dispositivos, asígnalo a un TPV para que el personal pueda cerrarlo.",
   },
   "printer.jobs_waiting": {
-    en: "{count} print job(s) are stuck at “{printer}”. Check the printer on the Printers page.",
-    es: "{count} trabajo(s) de impresión atascado(s) en «{printer}». Revisa la impresora en la página de Impresoras.",
-    "ca-ES": "Treballs d’impressió encallats a «{printer}»: {count}.",
+    en: "{count:count} print jobs are stuck at “{printer}”.",
+    es: "{count:count} trabajos de impresión atascados en «{printer}».",
+    "ca-ES": "Treballs d’impressió encallats a «{printer}»: {count:count}.",
+    one: {
+      param: "count",
+      en: "1 print job is stuck at “{printer}”.",
+      es: "1 trabajo de impresión atascado en «{printer}».",
+      "ca-ES": "1 treball d’impressió encallat a «{printer}».",
+    },
   },
   "invoice_delivery.failed": {
     en: "Full invoice {invoice} has not reached its customer: the last attempt to send or print it failed. Send it again from the order, on the till or on the Orders page.",
