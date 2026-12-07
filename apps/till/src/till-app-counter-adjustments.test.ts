@@ -2691,7 +2691,7 @@ describe("till-app: comping a stored counter order", () => {
     const croquetasRow = (el: TillApp) =>
       inBasket(el, '[data-cancel-line="0"]')!.closest(".entry")!;
 
-    it("opens every step beside the dish's basket row at 1280 × 800, at one left edge, above Pay", async () => {
+    it("opens every step beside the dish's basket row at 1280 × 800, at one left edge, above Pay, as wide as a table's", async () => {
       await page.viewport(1280, 800);
       try {
         const reasons = ["Entry error", "Sold out", "Guest changed", "Not served", "Other"].map(
@@ -2710,6 +2710,7 @@ describe("till-app: comping a stored counter order", () => {
           const where = `${name}: ${JSON.stringify({ box, row })}`;
           expect(box.right, where).toBeLessThanOrEqual(row.left);
           expect(box.bottom, where).toBeLessThanOrEqual(pay.getBoundingClientRect().top);
+          expect(box.width, where).toBe(412);
           return box.left;
         };
         const lefts = [await placed("answers")];

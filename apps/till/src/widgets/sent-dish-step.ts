@@ -59,10 +59,11 @@ export function counterStep(
   step: Omit<SentDishStepState, "busy">,
   dismissed: () => void,
 ): SentDishStep {
-  const screen = root.querySelector("till-counter-screen")?.shadowRoot;
+  const counter = root.querySelector("till-counter-screen");
+  const screen = counter?.shadowRoot;
   const anchor = screen?.querySelector("till-basket")?.cancelControl(lineId) ?? null;
   return {
-    style: {},
+    style: orderSheetPlacement(counter?.orderSheetInsets ?? { start: 0, end: 0 }),
     anchor,
     floor: screen?.querySelector(".payment-cell") ?? null,
     clear: anchor?.closest(".entry") ?? null,
