@@ -3,7 +3,7 @@ import {
   stationAllowsChange,
   type SentLinePending,
 } from "./till-table-order-sent-dishes.js";
-import { type OrderingCopy, type OwnSetMenuOffers } from "../state/set-menus.js";
+import { setMenuNameOf, type OrderingCopy, type OwnSetMenuOffers } from "../state/set-menus.js";
 import {
   billDiscountsViews,
   discountFoot,
@@ -75,7 +75,6 @@ import {
   billTargetPicker,
   tableTargetPicker,
   moveDishesStep,
-  setMenuNameOf,
 } from "./till-table-order-move-panel.js";
 import { tableActionPanel } from "./table-action-panel.js";
 import { orderSheetInsets, placeOrderPanels } from "./table-action-panel-placement.js";

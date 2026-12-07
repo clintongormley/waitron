@@ -7,7 +7,7 @@ import { currentLocale, fill, setLocale, t } from "../i18n/t.js";
 import { tabLinePortionKey } from "../state/portion-groups.js";
 import { pickGroups, pickRows, type PickRow, type Picks } from "../state/portion-selection.js";
 import type { WtButton } from "@waitron/ui";
-import { cleanupWidgets, mountWidget } from "./test-helpers.js";
+import { cleanupWidgets, drawnLines, mountWidget, textRects } from "./test-helpers.js";
 import { TillPortionPicker } from "./portion-picker.js";
 
 function line(id: string, lineNo: number, over: Partial<TabLine> = {}): TabLine {
@@ -567,6 +567,75 @@ describe("till-portion-picker's mark", () => {
     el.markOf = () => "Held · Mains";
     await el.updateComplete;
     expect(mark(el, "c1")).toBe("Held · Mains");
+  });
+});
+
+describe("till-portion-picker's details", () => {
+  const details = (el: TillPortionPicker, id: string) =>
+    q(el, `[data-pick-row="${id}"] .extra`)!.textContent;
+  const quantity = async (lines: readonly TabLine[], menuOf?: (line: TabLine) => string) => {
+    const mounted = await picker(lines);
+    if (menuOf !== undefined) mounted.el.menuOf = menuOf;
+    mounted.el.setAttribute("mode", "quantity");
+    await mounted.el.updateComplete;
+    return mounted;
+  };
+
+  it("starts a quantity row's details with what menuOf says", async () => {
+    const { el } = await quantity(BEERS, () => "Daily menu");
+    expect(details(el, "c1")).toBe("Daily menu · 4 on the bill");
+    expect(el.shadowRoot!.querySelector<HTMLElement & { label: string }>("wt-stepper")!.label).toBe(
+      "Caña, Daily menu, 4 on the bill",
+    );
+  });
+
+  it("draws no menu part by default", async () => {
+    const { el } = await quantity(BEERS);
+    expect(details(el, "c1")).toBe("4 on the bill");
+  });
+
+  const LONG_MENU = "Daily menu of three courses with bread, a glass of wine and coffee";
+  const longDish = line("long", 1, {
+    sentAt: "2026-12-07T12:00:00.000Z",
+    optionSnapshots: [
+      {
+        listName: { en: "Side for the main course" },
+        listCustomerName: null,
+        listKitchenName: null,
+        labelName: { en: "Patatas bravas with garlic mayonnaise" },
+        labelCustomerName: null,
+        labelKitchenName: null,
+      },
+    ],
+  });
+
+  it("breaks its details only after a dot, never leaving one alone on a line, from 240 to 420 pixels wide", async () => {
+    const { el } = await quantity([longDish], () => LONG_MENU);
+    el.style.display = "block";
+    const extra = q(el, '[data-pick-row="long"] .extra')!;
+    expect(extra.textContent).toBe(
+      `${LONG_MENU} · Side for the main course: Patatas bravas with garlic mayonnaise · ${t("table.sent_title")} · 1 on the bill`,
+    );
+    const broken: [number, string[]][] = [];
+    for (let width = 240; width <= 420; width += 2) {
+      el.style.width = `${width}px`;
+      const lines = drawnLines(extra);
+      if (lines.some((text) => text.startsWith("·"))) broken.push([width, lines]);
+    }
+    expect(broken).toEqual([]);
+  });
+
+  it("keeps an unbreakable menu name wider than the column inside it", async () => {
+    const word = "Dailymenuofthreecourseswithbreadwineandcoffee";
+    const { el } = await quantity(BEERS, () => word);
+    el.style.display = "block";
+    el.style.width = "240px";
+    const extra = q(el, '[data-pick-row="c1"] .extra')!;
+    const right = extra.getBoundingClientRect().right;
+    const part = extra.firstElementChild!;
+    expect(part.textContent).toContain(word);
+    expect(part.getBoundingClientRect().right).toBeLessThanOrEqual(right);
+    expect(Math.max(...textRects(part).map((box) => box.right))).toBeLessThanOrEqual(right);
   });
 });
 

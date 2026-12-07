@@ -1,5 +1,4 @@
 import { html, nothing, type TemplateResult } from "lit";
-import type { PlacedDish } from "@waitron/shared";
 import { formMessage } from "@waitron/ui";
 import type { PartyBill, TableState } from "../api/floor-api.js";
 import type { TabLine } from "../api/kitchen-api.js";
@@ -153,19 +152,6 @@ interface MoveDishesStep {
   onPicks: (event: CustomEvent<{ picks: string[] }>) => void;
   onTable: (event: Event) => void;
   onConfirm: (event: Event) => void;
-}
-
-/** Names the set menu each dish on the bill belongs to; empty for a dish in none. */
-export function setMenuNameOf(
-  dishes: readonly PlacedDish[],
-  lines: readonly TabLine[],
-  nameOf: (line: TabLine) => string,
-): (line: TabLine) => string {
-  return (line) => {
-    const menuLineId = dishes.find(({ lineId }) => lineId === line.id)?.setMenuLineId;
-    const menu = lines.find(({ id }) => id === menuLineId);
-    return menu === undefined ? "" : nameOf(menu);
-  };
 }
 
 export function moveDishesStep({

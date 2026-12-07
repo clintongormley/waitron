@@ -17,6 +17,7 @@ import {
   type Picks,
 } from "../state/portion-selection.js";
 import { trimQuantity } from "./dish-format.js";
+import { dotPartStyles, dotParts } from "./dot-parts.js";
 import { optionAnswers } from "./option-snapshot.js";
 
 /** The picker's ticks: the bill header beside a row of them draws the same box. */
@@ -62,6 +63,7 @@ export class TillPortionPicker extends LitElement {
   static override styles = [
     baseStyles,
     tickStyles,
+    dotPartStyles,
     css`
       :host {
         display: block;
@@ -94,10 +96,6 @@ export class TillPortionPicker extends LitElement {
       }
       .quantity-row .extra {
         font-size: calc((var(--wt-font-size-sm) + var(--wt-font-size-md)) / 2);
-      }
-      .quantity-row .extra .part {
-        display: inline-block;
-        max-width: 100%;
       }
       .quantity-row .reason {
         grid-column: 1 / -1;
@@ -337,11 +335,7 @@ export class TillPortionPicker extends LitElement {
     >
       <div class="name">
         ${name}${mark === "" ? nothing : html`<span class="mark" data-pick-mark=${line.id}>${mark}</span>`}
-        <span class="extra"
-          >${details.map(
-            (detail, index) => html`${index === 0 ? "" : " · "}<span class="part">${detail}</span>`,
-          )}</span
-        >
+        <span class="extra">${dotParts(details)}</span>
       </div>
       <wt-stepper
         data-pick=${line.id}

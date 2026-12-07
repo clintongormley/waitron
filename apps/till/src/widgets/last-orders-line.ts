@@ -5,6 +5,7 @@ import type { LastOrders } from "../state/last-orders.js";
 import type { EndedPeriod } from "../state/late-send.js";
 import { minutesToFire } from "../state/release-reminder.js";
 import { currentLocale, fill, t } from "../i18n/t.js";
+import { dotPartStyles, dotParts } from "./dot-parts.js";
 
 const MINUTE = 60_000;
 
@@ -85,21 +86,14 @@ export function lastOrdersLineParts(
   return parts;
 }
 
-/** The clock and words of a dish's or the menu's last orders; each of several parts wraps as a
- * unit where it fits, so a narrow line breaks at a " · ". */
+/** The clock and words of a dish's or the menu's last orders. */
 export function lastOrdersNote(
   words: string | readonly string[],
   kind: "line" | "closed",
 ): TemplateResult {
   const parts = typeof words === "string" ? [words] : words;
   return html`<p class="last-orders-note" data-last-orders-note=${kind}>
-    <wt-icon name="clock" aria-hidden="true"></wt-icon
-    ><span
-      >${parts.map(
-        (part, index) =>
-          html`${index === 0 ? nothing : " · "}<span class="last-orders-part">${part}</span>`,
-      )}</span
-    >
+    <wt-icon name="clock" aria-hidden="true"></wt-icon><span>${dotParts(parts)}</span>
   </p>`;
 }
 
@@ -123,6 +117,8 @@ export function lastOrdersLine(
 }
 
 export const lastOrdersNoteStyles = css`
+  ${dotPartStyles}
+
   .last-orders-note {
     display: flex;
     align-items: center;
@@ -136,8 +132,8 @@ export const lastOrdersNoteStyles = css`
     flex-shrink: 0;
   }
 
-  .last-orders-part {
-    display: inline-block;
+  .last-orders-note > span {
+    min-inline-size: 0;
   }
 
   [data-last-orders-note="line"] {

@@ -353,7 +353,11 @@ describe("set menus in Move dishes", () => {
   it("starts a set-menu dish's details with its menu's name, and no other row's", async () => {
     const move = await openSetMenuMove({
       getTabLines: vi.fn().mockResolvedValue({
-        lines: [MENU_LINE, SIRLOIN_LINE, { ...DISH, id: "loose", lineNo: 3 }],
+        lines: [
+          MENU_LINE,
+          { ...SIRLOIN_LINE, sentAt: "2026-12-07T12:00:00.000Z" },
+          { ...DISH, id: "loose", lineNo: 3 },
+        ],
         revision: 0,
       }),
     });
@@ -361,12 +365,13 @@ describe("set menus in Move dishes", () => {
     await picker.updateComplete;
     const row = (id: string) => picker.shadowRoot!.querySelector(`[data-pick-row="${id}"]`)!;
     const details = (id: string) => row(id).querySelector(".extra")!.textContent;
-    expect(details("sent-sirloin")).toBe("Daily menu · 1 on the bill");
+    expect(details("sent-sirloin")).toBe("Daily menu · Sent · 1 on the bill");
     expect(details("daily-1")).toBe("1 on the bill");
     expect(details("loose")).toBe("1 on the bill");
     const parts = [...row("sent-sirloin").querySelectorAll(".extra > *")];
     expect(parts.map((part) => [part.textContent, getComputedStyle(part).display])).toEqual([
-      ["Daily menu", "inline-block"],
+      ["Daily menu ·", "inline-block"],
+      ["Sent ·", "inline-block"],
       ["1 on the bill", "inline-block"],
     ]);
     expect(row("daily-1").querySelector("[data-pick-mark]")!.textContent).toBe("With Sirloin");
@@ -374,7 +379,7 @@ describe("set menus in Move dishes", () => {
       picker.shadowRoot!.querySelector<HTMLElement & { label: string }>(
         '[data-pick="sent-sirloin"]',
       )!.label,
-    ).toBe("Sirloin, Daily menu, 1 on the bill");
+    ).toBe("Sirloin, Daily menu, Sent, 1 on the bill");
   });
 
   it("wraps a set-menu name wider than a narrow picker inside its column", async () => {
@@ -391,7 +396,7 @@ describe("set menus in Move dishes", () => {
     await picker.updateComplete;
     const column = picker.shadowRoot!.querySelector('[data-pick-row="sent-sirloin"] .name')!;
     const part = column.querySelector(".extra > *")!;
-    expect(part.textContent).toBe(name);
+    expect(part.textContent).toBe(`${name} ·`);
     expect(part.getBoundingClientRect().right).toBeLessThanOrEqual(
       column.getBoundingClientRect().right,
     );

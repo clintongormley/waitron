@@ -4,11 +4,13 @@ import {
   placeInOrder,
   type BillSetMenuState,
   type DishToPlace,
+  type PlacedDish,
   type ServedSetMenu,
   type ServedSetMenuCopy,
 } from "@waitron/shared";
 import type { PartyBill } from "../api/floor-api.js";
 import type { FreshDraftLine } from "../api/drafts-api.js";
+import type { TabLine } from "../api/kitchen-api.js";
 import type { TillMenuOffer } from "../api/menu-api.js";
 import type { OrderLine } from "./working-order.js";
 
@@ -166,4 +168,17 @@ export function sentMenuDishes(bill: BillSetMenuState | null | undefined) {
       price: centsToDecimal(dish.priceCents),
     });
   return result;
+}
+
+/** Names the set menu each dish on the bill belongs to; empty for a dish in none. */
+export function setMenuNameOf(
+  dishes: readonly PlacedDish[],
+  lines: readonly TabLine[],
+  nameOf: (line: TabLine) => string,
+): (line: TabLine) => string {
+  return (line) => {
+    const menuLineId = dishes.find(({ lineId }) => lineId === line.id)?.setMenuLineId;
+    const menu = lines.find(({ id }) => id === menuLineId);
+    return menu === undefined ? "" : nameOf(menu);
+  };
 }
