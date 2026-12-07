@@ -1187,6 +1187,10 @@ This needs the booking's name, party size and note on the till; today the till g
 2026-08-31) and the note may hold health details, so **the till reads them only when the seat screen
 opens for that table**, never in the floor read. (A call made in the write-up.)
 
+**7 December amendment:** The owner chose “Name it, as drawn (Recommended)” at 21:58, relayed
+in Lane F `questions.md`. The due booking warning on an occupied table reads just the guest's
+name and party size separately. The Floor state and map reads still carry only the booking time.
+
 ### 9.8 Counter zones, and paying first at a table
 
 - **A counter zone has no floor plan** (owner: "the only reason to have a floor plan is if there is
@@ -1359,6 +1363,7 @@ counter order delivered to a table; dropped for now, §9.8).
 - (pass 2) **Bookings reach the till**: the name, party size and note of a table's next booking
   (§9.7), where today only its time does (`packages/bookings/src/floor.ts`,
   `apps/till/src/api/floor-api.ts`), read only when the seat screen opens (§9.7).
+  See §9.7's 7 December amendment for the separate name and size on the due booking warning.
 - (pass 2) **Counter delivery to a table** (`workingOrders.deliveryTableId`, the map's
   `delivery-pending` state, a transfer's optional destination table) is not carried into the new
   screens (§9.8). Whether the code behind it is removed now or later is the plan's to propose.

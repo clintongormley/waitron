@@ -46,24 +46,29 @@ for this warning and keep booking names out of the floor plan’s own read.
 - **Separate read.** In `apps/server/src/floor-booking-move-api.ts`, reuse the current
   `GET /api/tables/:id/move-booking` with `view=warning` and the shown minute. Reuse its
   authenticated `take-orders` and source zone checks and the Bookings due/occupied lookup.
-  This view returns only `{ name, partySize }` or `null`, with the existing `Cache-Control:
-no-store`. Leave `/api/tables/state`, the move picker response and the write alone.
+  Return only `{ name, partySize }` or `null` before reading the approver list or the destination.
+  Keep the existing no-store response. Refuse an unknown view or a target on the warning view.
+  Leave `/api/tables/state`, the move picker response and the write alone.
 - **Show it only on the warning.** Add `getDueBookingWarning(tableId, time, options)` to
   `apps/till/src/api/floor-api.ts`. On `screens/till-floor-screen.ts`, read only the due
   occupied rows actually in the displayed jobs list, through a small helper in
-  `state/floor-booking-warning.ts`. Reuse the current list and operator session as the
-  scope. Refresh on a new successful floor snapshot. Match table, minute and current
-  session before displaying a response. Clear labels when the row, jobs view or session
-  goes away. On a missing or failed summary, show the current time and table fallback.
-  Keep profiles without `take-orders` on that fallback unless the watcher directs otherwise.
+  `state/floor-booking-warning.ts`. Have the controller start reads after rendering, once for
+  each visible table and minute, and read again after a move. Discard old responses when the
+  API, operator, or `take-orders` capability changes, or the warning leaves the list.
+  While there is no label, keep the current time and table. In `screens/floor-job-list.ts`,
+  allow a title template so the name can shorten separately from the size and time. Use
+  `floor.booking_guest_due` with “{name} ({n}) due” and “{name} ({n}) a las”.
 - **Prove it first.** In Server’s `floor-today-seat-api.test.ts`, assert the scoped view
   only returns name and size for a due held table, with a non-due or released table as
   a control. Extend the existing source-zone refusal in `till-api.profile-zones.test.ts`
   to the warning view. Keep the exact existing `/api/tables/state` check for private fields.
   In Till’s `till-app-floor-job-list.test.ts`, show the name on the correct due row and
-  drop a delayed response for a row that has disappeared. Run the existing row layout and
-  move tests and take new real-till pictures in English and Spanish.
+  drop a delayed response after the screen loses the capability to take orders. Run the
+  existing row layout and move tests and take new real-till pictures in English and Spanish.
 - **Size and scope.** About 100–130 added product lines and 50–70 added test lines, on top
   of 603 and 309 respectively. If the screen would cross its current cap, move any new
-  read state into the helper. No changes to bookings storage, move permission, the map or
-  Take off. The Take off link still waits for #5413.
+  read state into the helper. Take off remains a separate slice after #5413 and would
+  likely go over 750 if bundled here.
+
+Record the 21:58 decision with dated pointers in redesign §§9.7 and 14.3. Claude read the
+amendment on 7 December. The watcher cleared it at 22:01 in Lane F `questions.md`.
