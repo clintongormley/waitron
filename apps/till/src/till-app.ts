@@ -95,7 +95,7 @@ import {
 } from "./state/table-draft-placement.js";
 import { activeReaderOf, readyPayReader, type FixedReader } from "./state/pay-equipment.js";
 import { TillDeviceEquipment } from "./screens/till-device-equipment.js";
-import { LeaveController, type WtDialog, type DraftScope, type LeaveReason } from "@waitron/ui";
+import { LeaveController, type DraftScope, type LeaveReason } from "@waitron/ui";
 import type { BillRow, TransactionOpen } from "./api/find-bill-types.js";
 import "./screens/till-find-bill-screen.js";
 import { EMPTY_MENU_FILTERS, type MenuFilters } from "./menu-filter.js";
@@ -209,7 +209,12 @@ import { TillOwnTime } from "./screens/till-own-time.js";
 import { StationChoices } from "./screens/station-choices.js";
 import { TableAllergy } from "./screens/table-allergy.js";
 import { HeldOrderMove } from "./screens/held-order-move.js";
-import { DeviceSettings, emptyZones, zoneReadNotice } from "./screens/till-device-settings.js";
+import {
+  DeviceSettings,
+  deviceSettingsDialog,
+  emptyZones,
+  zoneReadNotice,
+} from "./screens/till-device-settings.js";
 import { ManualDrawer } from "./screens/till-manual-drawer.js";
 import { CounterKitchenNote } from "./screens/counter-kitchen-note.js";
 import { PartyKitchenNote } from "./screens/till-party-kitchen-note.js";
@@ -365,7 +370,6 @@ import "./widgets/cancel-credit-dialog.js";
 import "./widgets/dead-ends-section.js";
 import { foundBillEdit } from "./state/bill-edit.js";
 import "./widgets/bill-edit-conflicts-dialog.js";
-import { trackDialog } from "./widgets/track-dialog.js";
 import { renderEditDeadEnds } from "./widgets/edit-dead-ends-dialog.js";
 import { recallResultOf, recallSentLine, type RecallLineDetail } from "./state/recall-command.js";
 import {
@@ -15364,37 +15368,11 @@ export class TillApp extends LitElement {
         ${this.#pendingZoneLine()}
         ${
           this.deviceSettingsOpen
-            ? html`<wt-dialog
-                ${trackDialog()}
-                .open=${true}
-                .heading=${t("device_zones.settings")}
-                dismiss-on-backdrop
-                @wt-close=${() => (this.deviceSettingsOpen = false)}
-              >
-                <div class="device-settings-options">
-                  <wt-button
-                    data-settings-equipment
-                    variant="secondary"
-                    @click=${() => {
-                      this.deviceSettingsOpen = false;
-                      void this.#equipmentFlow.open();
-                    }}
-                    >${t("equipment.open")}</wt-button
-                  >
-                  <wt-button
-                    data-settings-zones
-                    variant="secondary"
-                    @click=${() => this.#deviceSettings.openZones()}
-                    >${t("device_zones.title")}</wt-button
-                  >
-                </div>
-                <wt-button
-                  slot="footer"
-                  variant="secondary"
-                  @click=${(event: Event) => void (event.currentTarget as HTMLElement).closest<WtDialog>("wt-dialog")!.requestClose("cancel")}
-                  >${t("equipment.close")}</wt-button
-                >
-              </wt-dialog>`
+            ? deviceSettingsDialog(
+                () => (this.deviceSettingsOpen = false),
+                () => void this.#equipmentFlow.open(),
+                () => this.#deviceSettings.openZones(),
+              )
             : nothing
         }
         ${this.#deviceSettings.renderZones()} ${this.#ownTime.renderStatus()}
