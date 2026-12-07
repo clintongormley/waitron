@@ -7,9 +7,19 @@ const before = currentLocale();
 afterEach(() => setLocale(before));
 it.each(["en", "es"] as const)("confirms the holder count without a preview in %s", (locale) => {
   setLocale(locale);
-  const copy = staffRoleDeleteCopy(3);
+  const copy = staffRoleDeleteCopy("Waiter", 3);
   expect(copy.note).toBe(
     STAFFING_STRINGS[locale]["staffing.role.delete_question"].replace("{count}", "3"),
   );
   expect(copy.confirm).toBe(STAFFING_STRINGS[locale]["staffing.role.delete"]);
+});
+
+it.each(["en", "es"] as const)("asks the question naming the staff role in %s", (locale) => {
+  setLocale(locale);
+  const copy = staffRoleDeleteCopy("Waiter", 0);
+  expect(copy.heading).toBe(
+    STAFFING_STRINGS[locale]["staffing.role.delete_heading"].replace("{name}", "Waiter"),
+  );
+  if (locale === "en") expect(copy.heading).toBe("Delete Waiter?");
+  expect(copy.nameInHeading).toBe(true);
 });

@@ -115,7 +115,22 @@ describe("printer delete confirmation", () => {
 
 it("closes a print agent's delete with its hint as a plain note", () => {
   setLocale("en-GB");
-  const copy = deleteAgentCopy();
+  const copy = deleteAgentCopy("Back office");
   expect(copy.note).toBe(t("printers.delete_agent_hint"));
   expect(copy.irreversible).toBeUndefined();
 });
+
+it.each([
+  ["en-GB", "Delete Back office?"],
+  ["es-ES", "¿Eliminar Back office?"],
+  ["ca-ES", "Vols eliminar Back office?"],
+  ["ca-ES-valencia", "Vols eliminar Back office?"],
+])(
+  "asks the question naming the print agent, with no separate name line, in %s",
+  (locale, heading) => {
+    setLocale(locale);
+    const copy = deleteAgentCopy("Back office");
+    expect(copy.heading).toBe(heading);
+    expect(copy.nameInHeading).toBe(true);
+  },
+);

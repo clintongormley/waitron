@@ -883,13 +883,13 @@ export const en = {
   "modifiers.search_products": "Search products",
   "modifiers.no_product_usage": "No products use this list.",
   "modifiers.usage_error": "The products could not be loaded.",
-  "modifiers.delete_list": "Delete list",
+  "modifiers.delete_list": "Delete {name}?",
   "modifiers.disable": "Disable",
   "modifiers.edit_list": "Edit list",
   "modifiers.list_unavailable": "This list is not available in this library.",
   "modifiers.delete_retry": "Try again",
   "modifiers.delete_loading": "Checking which products use this list…",
-  "modifiers.delete_warning_intro": "This cannot be undone.",
+  "modifiers.delete_warning_intro": "This can't be undone.",
   "modifiers.delete_preview_error": "The delete preview could not be loaded.",
   "modifiers.affected_products": "Products that lose this list",
   // Option lists, the Options tab and its form. The three names are
@@ -2173,12 +2173,12 @@ export const en = {
   "units.in_use_empty": "No products are sold in this unit.",
   "units.in_use_search": "Search products",
   "units.status": "Status",
-  "units.delete_unit": "Delete unit",
+  "units.delete_unit": "Delete {name}?",
   "units.delete_refused": "Can't be deleted yet",
   "units.delete_in_use_one": "1 product is sold in this unit.",
   "units.delete_in_use": "{count} products are sold in this unit.",
   "units.delete_unused": "No products are sold in this unit.",
-  "units.delete_irreversible": "Deleting it can't be undone.",
+  "units.delete_irreversible": "This can't be undone.",
   "units.delete_loading": "Checking which products use the unit…",
   "units.delete_retry": "Try again",
   "units.show_products": "Show products",
@@ -2362,11 +2362,11 @@ export const en = {
   "devices.join_profile_question": "What will it be used for?",
   "devices.join_profile_required": "No profile selected.",
   "devices.join_choice_label": "Number {number}",
-  "devices.delete_heading": "Delete device?",
+  "devices.delete_heading": "Delete {name}?",
   "devices.delete_refusals": "Why it can't be deleted",
   "devices.delete_ends": "Work that ends",
   "devices.delete_removes": "Settings that are removed",
-  "devices.delete_irreversible":
+  "devices.delete_kept":
     "History and device settings are kept. To use this device again, add it through Add a device. Ended sign-ins stay ended.",
   "devices.delete_retry": "Try again",
   "devices.delete_loading": "Checking what changes…",
@@ -2412,7 +2412,7 @@ export const en = {
   "printers.saved_agents": "Previously added print agents",
   "printers.add_agent_retained_hint":
     "Add only an agent you still trust. Adding it again may print queued jobs.",
-  "printers.delete_agent_heading": "Delete print agent?",
+  "printers.delete_agent_heading": "Delete {name}?",
   "printers.delete_agent_hint":
     "Printers reached only through this agent cannot print until you add it again. They stay listed. Adding this same agent again may print queued jobs.",
   "printers.agent_setup_hint":
@@ -3880,7 +3880,7 @@ export const en = {
   "payments.delete_refusals": "Why it can't be removed",
   "payments.delete_ends": "At {provider}",
   "payments.delete_removes": "Where it's used now",
-  "payments.delete_irreversible":
+  "payments.delete_kept":
     "Its payment history is kept. Adding it again doesn't bring back where it was used.",
   "payments.deleted": "{name} removed",
   "payments.delete_retry": "Try again",
@@ -5082,7 +5082,7 @@ export const en = {
     "Staff see the change mid-service. You can put Waitron back in use at any time.",
   "appearance.switch_hard_to_read": "Hard to read:",
   "appearance.use_it": "Use it",
-  "appearance.delete_heading": "Delete theme?",
+  "appearance.delete_heading": "Delete {name}?",
   "appearance.delete_changes": "What changes",
   "appearance.delete_in_use":
     "{name} is in use on every screen. Deleting it puts Waitron's theme on every screen.",
@@ -6033,7 +6033,7 @@ export const es: Record<StringKey, string> = {
   "folders.delete_contents_one": "Eliminar también {items}",
   "folders.delete_contents_many": "Eliminar también {items}",
   "folders.delete_empty": "La categoría está vacía.",
-  "folders.delete_contents_warning": "No se puede deshacer.",
+  "folders.delete_contents_warning": "Esta acción no se puede deshacer.",
   "folders.count": "{count} categorías",
   "folders.count_one": "1 categoría",
   "folders.product_count": "{count} productos",
@@ -6253,7 +6253,7 @@ export const es: Record<StringKey, string> = {
   "modifiers.search_products": "Buscar productos",
   "modifiers.no_product_usage": "Ningún producto usa esta lista.",
   "modifiers.usage_error": "No se pudieron cargar los productos.",
-  "modifiers.delete_list": "Eliminar lista",
+  "modifiers.delete_list": "¿Eliminar {name}?",
   "modifiers.disable": "Deshabilitar",
   "modifiers.edit_list": "Editar lista",
   "modifiers.list_unavailable": "Esta lista no está disponible en esta biblioteca.",
@@ -6594,7 +6594,7 @@ export const es: Record<StringKey, string> = {
   "action.delete": "Eliminar",
   "action.delete_blocked": "Por qué no se puede eliminar",
   "action.delete_changes": "Qué cambia",
-  "action.delete_warning": "No se puede deshacer.",
+  "action.delete_warning": "Esta acción no se puede deshacer.",
   "action.delete_dialog": "Eliminar…",
   "delete.deleted": "eliminado",
   "action.add": "Añadir",
@@ -7573,12 +7573,12 @@ export const es: Record<StringKey, string> = {
   "units.in_use_empty": "No se vende ningún producto en esta unidad.",
   "units.in_use_search": "Buscar productos",
   "units.status": "Estado",
-  "units.delete_unit": "Eliminar unidad",
+  "units.delete_unit": "¿Eliminar {name}?",
   "units.delete_refused": "Aún no se puede eliminar",
   "units.delete_in_use_one": "Se vende 1 producto en esta unidad.",
   "units.delete_in_use": "Se venden {count} productos en esta unidad.",
   "units.delete_unused": "No se vende ningún producto en esta unidad.",
-  "units.delete_irreversible": "No se puede deshacer la eliminación.",
+  "units.delete_irreversible": "Esta acción no se puede deshacer.",
   "units.delete_loading": "Comprobando qué productos usan la unidad…",
   "units.delete_retry": "Reintentar",
   "units.show_products": "Ver productos",
@@ -7762,11 +7762,11 @@ export const es: Record<StringKey, string> = {
   "devices.join_profile_question": "¿Para qué se usará?",
   "devices.join_profile_required": "No se ha elegido ningún perfil.",
   "devices.join_choice_label": "Número {number}",
-  "devices.delete_heading": "¿Eliminar el dispositivo?",
+  "devices.delete_heading": "¿Eliminar {name}?",
   "devices.delete_refusals": "Por qué no se puede eliminar",
   "devices.delete_ends": "Trabajo que finaliza",
   "devices.delete_removes": "Configuración que se elimina",
-  "devices.delete_irreversible":
+  "devices.delete_kept":
     "Se conservan el historial y los ajustes del dispositivo. Para volver a usarlo, añádelo desde Añadir un dispositivo. Las sesiones cerradas no se recuperan.",
   "devices.delete_retry": "Reintentar",
   "devices.delete_loading": "Comprobando qué cambia…",
@@ -7813,7 +7813,7 @@ export const es: Record<StringKey, string> = {
   "printers.saved_agents": "Agentes de impresión añadidos anteriormente",
   "printers.add_agent_retained_hint":
     "Añade solo un agente en el que sigas confiando. Al añadirlo de nuevo pueden imprimirse trabajos pendientes.",
-  "printers.delete_agent_heading": "¿Eliminar agente de impresión?",
+  "printers.delete_agent_heading": "¿Eliminar {name}?",
   "printers.delete_agent_hint":
     "Las impresoras accesibles solo a través de este agente no pueden imprimir hasta que lo añadas de nuevo. Siguen en la lista. Al añadir este mismo agente de nuevo pueden imprimirse trabajos pendientes.",
   "printers.agent_setup_hint":
@@ -9328,7 +9328,7 @@ export const es: Record<StringKey, string> = {
   "payments.delete_refusals": "Por qué no se puede eliminar",
   "payments.delete_ends": "En {provider}",
   "payments.delete_removes": "Dónde se usa ahora",
-  "payments.delete_irreversible":
+  "payments.delete_kept":
     "Se conserva su historial de cobros. Si lo añades de nuevo, no vuelve a estar donde se usaba.",
   "payments.deleted": "Se ha eliminado {name}",
   "payments.delete_retry": "Reintentar",
@@ -10560,7 +10560,7 @@ export const es: Record<StringKey, string> = {
     "El personal ve el cambio durante el servicio. Puedes volver a poner en uso el tema de Waitron en cualquier momento.",
   "appearance.switch_hard_to_read": "Se leen mal:",
   "appearance.use_it": "Usarlo",
-  "appearance.delete_heading": "¿Eliminar el tema?",
+  "appearance.delete_heading": "¿Eliminar {name}?",
   "appearance.delete_changes": "Qué cambia",
   "appearance.delete_in_use":
     "{name} está en uso en todas las pantallas. Al eliminarlo, se pone el tema de Waitron en todas las pantallas.",

@@ -28,13 +28,14 @@ function refusalLine(refusal: DeleteImpactRefusal): string {
 }
 
 /** The device delete dialog's words, in the language the screen shows now. */
-export function deviceDeleteCopy(): DeleteDialogCopy {
+export function deviceDeleteCopy(name: string): DeleteDialogCopy {
   return {
-    heading: t("devices.delete_heading"),
+    heading: fill("devices.delete_heading", { name }),
+    nameInHeading: true,
     refusals: t("devices.delete_refusals"),
     ends: t("devices.delete_ends"),
     removes: t("devices.delete_removes"),
-    note: t("devices.delete_irreversible"),
+    note: t("devices.delete_kept"),
     cancel: t("action.cancel"),
     confirm: t("action.delete"),
     retry: t("devices.delete_retry"),

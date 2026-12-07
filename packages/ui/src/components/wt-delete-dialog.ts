@@ -101,7 +101,7 @@ export class WtDeleteDialog extends LitElement {
       }
 
       h3 {
-        margin: 0 0 var(--wt-space-1);
+        margin: 0 0 var(--wt-space-2);
         font-size: var(--wt-font-size-md);
         font-weight: var(--wt-font-weight-bold);
       }

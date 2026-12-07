@@ -73,7 +73,7 @@ it("shows the new destination, removed settings, and unsent work before Delete",
   );
   expect(lines.slice(2)).toEqual([
     "3 unsent order lines return to normal routing. 2 draft lines return to normal routing.",
-    "This cannot be undone.",
+    "This can't be undone.",
   ]);
   expect(root.textContent).not.toContain("private-id");
 });

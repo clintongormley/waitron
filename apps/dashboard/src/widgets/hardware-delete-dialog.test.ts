@@ -8,7 +8,8 @@ import { HardwareDeleteDialog } from "./hardware-delete-dialog.js";
 import { deviceDeleteCopy } from "./device-delete-copy.js";
 import { cleanupWidgets, mountWidget } from "./test-helpers.js";
 
-const copy = deviceDeleteCopy();
+// The name line under the heading shows which impact the harness loaded.
+const copy = { ...deviceDeleteCopy(""), nameInHeading: false };
 const impact = (id: string): DeleteImpact => ({
   target: { id, name: id === "first" ? "Front till" : "Terrace till" },
   refusals: [],

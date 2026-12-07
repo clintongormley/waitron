@@ -22,21 +22,19 @@ function refused(refusal: DeleteImpactRefusal): string {
 }
 
 /** The words of the reason delete question. */
-export function reasonDeleteCopy(blockedName?: string): DeleteDialogCopy {
+export function reasonDeleteCopy(name: string, blocked = false): DeleteDialogCopy {
   return {
-    heading:
-      blockedName === undefined
-        ? t("adjustments.delete_heading")
-        : tf("adjustments.delete_blocked.title", { name: blockedName }),
+    heading: tf(blocked ? "adjustments.delete_blocked.title" : "adjustments.delete_heading", {
+      name,
+    }),
+    nameInHeading: true,
     refusals: t("adjustments.delete_refusals"),
     ends: t("adjustments.delete_ends"),
     removes: t("adjustments.delete_removes"),
     note: t("adjustments.delete_kept"),
     irreversible: t("adjustments.delete_irreversible"),
-    cancel: t(
-      blockedName === undefined ? "adjustments.cancel" : "adjustments.delete_blocked.close",
-    ),
-    blockedSecondary: blockedName === undefined ? undefined : t("adjustments.add.void"),
+    cancel: t(blocked ? "adjustments.delete_blocked.close" : "adjustments.cancel"),
+    blockedSecondary: blocked ? t("adjustments.add.void") : undefined,
     confirm: t("adjustments.delete"),
     retry: t("adjustments.delete_retry"),
     loading: t("adjustments.delete_loading"),

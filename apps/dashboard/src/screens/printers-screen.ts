@@ -2702,7 +2702,7 @@ export class PrintersScreen extends LitElement {
       .impact=${{ target: { id: agent.id, name: agent.name }, refusals: [], ends: [], removes: [] }}
       .submitting=${this.submitting}
       .actionError=${this.errorKey ? this.#bluetoothRefusal(this.errorKey) : ""}
-      .copy=${deleteAgentCopy()}
+      .copy=${deleteAgentCopy(agent.name)}
       .opener=${this.#agentDeleteOpener}
       @wt-delete-confirm=${(event: CustomEvent<{ id: string }>) => {
         event.stopPropagation();

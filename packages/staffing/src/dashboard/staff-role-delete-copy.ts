@@ -2,11 +2,13 @@ import type { DeleteDialogCopy } from "@waitron/ui";
 import { t, tf } from "./strings.js";
 
 export function staffRoleDeleteCopy(
+  name: string,
   holderCount: number,
   profiles: readonly { name: string }[] = [],
 ): DeleteDialogCopy {
   return {
-    heading: t("staffing.role.delete_heading"),
+    heading: tf("staffing.role.delete_heading", { name }),
+    nameInHeading: true,
     refusals: "",
     ends: "",
     removes: "",

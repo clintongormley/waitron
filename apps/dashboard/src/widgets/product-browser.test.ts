@@ -3332,7 +3332,7 @@ it("asks before deleting a completely summarised empty category", async () => {
 });
 it.each([
   ["en-GB", 1, "Delete Food?", "This can't be undone."],
-  ["es", 2, "¿Eliminar Food?", "No se puede deshacer."],
+  ["es", 2, "¿Eliminar Food?", "Esta acción no se puede deshacer."],
 ] as const)(
   "asks before deleting a category whose only contents are routing rules (%s, %i rules)",
   async (locale, rules, heading, warning) => {
@@ -3575,7 +3575,7 @@ it("shows the delete dialog at the compact size", async () => {
 it.each([
   ["en-GB", contents(0, 0, 0, 0, 2), /disabl/i, "This can't be undone."],
   ["en-GB", contents(0, 0, 1, 1, 1), /disabl/i, "This can't be undone."],
-  ["es", contents(0, 0, 0, 0, 1), /deshabilit/i, "No se puede deshacer."],
+  ["es", contents(0, 0, 0, 0, 1), /deshabilit/i, "Esta acción no se puede deshacer."],
 ] as const)(
   "asks nothing about the contents of a category holding only disabled products, says nothing about them, and moves them up (%s, case %#)",
   async (locale, counts, disabledWord, warning) => {
@@ -6284,7 +6284,7 @@ it.each([
     "es",
     "¿Qué pasa con su contenido? *",
     "Conservar sus 5 productos, mover a Drinks",
-    "No se puede deshacer.",
+    "Esta acción no se puede deshacer.",
   ],
 ] as const)(
   "uses short category Delete copy and omits station details in %s",

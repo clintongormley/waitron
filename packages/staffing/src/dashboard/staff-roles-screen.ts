@@ -418,7 +418,7 @@ export class StaffRolesScreen extends LitElement {
         .actionError=${deletion.actionError}
         .loading=${deletion.reading}
         .readError=${deletion.readError}
-        .copy=${staffRoleDeleteCopy(deletion.holderCount, deletion.profiles)}
+        .copy=${staffRoleDeleteCopy(deletion.impact.target.name, deletion.holderCount, deletion.profiles)}
         @wt-delete-retry=${(event: Event) => {
           event.stopPropagation();
           void this.#readEmptyDevices();

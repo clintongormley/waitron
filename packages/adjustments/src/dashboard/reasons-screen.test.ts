@@ -2236,7 +2236,11 @@ describe("deleting a reason", () => {
         expect.any(Function),
       );
       const name = reasons.find((reason) => reason.id === deleted)!.name;
-      expect(dialog(el)!.shadowRoot!.querySelector("[data-target]")!.textContent).toBe(name);
+      const modal = dialog(el)!.shadowRoot!.querySelector("wt-modal") as HTMLElement & {
+        heading: string;
+      };
+      expect(modal.heading).toBe(`Delete ${name}?`);
+      expect(dialog(el)!.shadowRoot!.querySelector("[data-target]")).toBeNull();
       expect(confirm(el).disabled).toBe(false);
       expect(api.deleteReason).not.toHaveBeenCalled();
       await confirmed(el);

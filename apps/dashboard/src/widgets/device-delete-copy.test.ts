@@ -19,7 +19,7 @@ const item = (key: string, targets = [kitchen], count = targets.length): DeleteI
 describe("a device's delete dialog copy, in English", () => {
   it("words the dialog's fixed text", () => {
     setLocale("en");
-    const copy = deviceDeleteCopy();
+    const copy = deviceDeleteCopy("Bar tablet");
     expect([
       copy.heading,
       copy.refusals,
@@ -31,7 +31,7 @@ describe("a device's delete dialog copy, in English", () => {
       copy.confirm,
       copy.cancel,
     ]).toEqual([
-      "Delete device?",
+      "Delete Bar tablet?",
       "Why it can't be deleted",
       "Work that ends",
       "Settings that are removed",
@@ -51,12 +51,12 @@ describe("a device's delete dialog copy, in English", () => {
     [item("join_request", [], 1), "Its request to come back"],
   ])("words %j", (each, line) => {
     setLocale("en");
-    expect(deviceDeleteCopy().item(each)).toBe(line);
+    expect(deviceDeleteCopy("Bar tablet").item(each)).toBe(line);
   });
 
   it("names the open orders a payment in progress holds, or says so alone", () => {
     setLocale("en");
-    const copy = deviceDeleteCopy();
+    const copy = deviceDeleteCopy("Bar tablet");
     const orders = [
       { id: "wo-1", name: "Table 4" },
       { id: "wo-2", name: "Table 7" },
@@ -71,7 +71,7 @@ describe("a device's delete dialog copy, in English", () => {
 
   it("words a refusal it has no line for by its code, naming its targets", () => {
     setLocale("en");
-    const copy = deviceDeleteCopy();
+    const copy = deviceDeleteCopy("Bar tablet");
     expect(copy.refusal({ code: "device.not_found", params: {}, targets: [waiters] })).toBe(
       `${codeMessage("device.not_found").replace(/\.$/, "")}: Waiters`,
     );
@@ -84,7 +84,7 @@ describe("a device's delete dialog copy, in English", () => {
 describe("a device's delete dialog copy, in Spanish", () => {
   it("words the dialog's fixed text", () => {
     setLocale("es");
-    const copy = deviceDeleteCopy();
+    const copy = deviceDeleteCopy("Bar tablet");
     expect([
       copy.heading,
       copy.refusals,
@@ -96,7 +96,7 @@ describe("a device's delete dialog copy, in Spanish", () => {
       copy.confirm,
       copy.cancel,
     ]).toEqual([
-      "¿Eliminar el dispositivo?",
+      "¿Eliminar Bar tablet?",
       "Por qué no se puede eliminar",
       "Trabajo que finaliza",
       "Configuración que se elimina",
@@ -116,12 +116,12 @@ describe("a device's delete dialog copy, in Spanish", () => {
     [item("join_request", [], 1), "Su solicitud para volver"],
   ])("words %j", (each, line) => {
     setLocale("es");
-    expect(deviceDeleteCopy().item(each)).toBe(line);
+    expect(deviceDeleteCopy("Bar tablet").item(each)).toBe(line);
   });
 
   it("names the open orders a payment in progress holds, or says so alone", () => {
     setLocale("es");
-    const copy = deviceDeleteCopy();
+    const copy = deviceDeleteCopy("Bar tablet");
     const order = [{ id: "wo-1", name: "Table 4" }];
     expect(copy.refusal({ code: "device.payment_in_progress", params: {}, targets: order })).toBe(
       "Pago en curso: Table 4",
@@ -137,7 +137,7 @@ describe.each(["en", "es"])("every fixed item key has its own wording (%s)", (lo
 
   it("no line shows a key or a target's id, and no two keys share a line", () => {
     setLocale(locale);
-    const copy = deviceDeleteCopy();
+    const copy = deviceDeleteCopy("Bar tablet");
     const lines = keys.map((key) => copy.item(item(key, [{ id: "0b6e-uuid", name: "Named" }], 3)));
     for (const [index, line] of lines.entries()) {
       expect(line).not.toContain(keys[index]);
@@ -149,7 +149,7 @@ describe.each(["en", "es"])("every fixed item key has its own wording (%s)", (lo
 
   it("a key it does not know reads its names and count, never the key", () => {
     setLocale(locale);
-    const copy = deviceDeleteCopy();
+    const copy = deviceDeleteCopy("Bar tablet");
     expect(copy.item(item("future_link", [kitchen, bar], 2))).toBe(
       "Kitchen printer, Bar printer (2)",
     );
@@ -158,7 +158,7 @@ describe.each(["en", "es"])("every fixed item key has its own wording (%s)", (lo
 
   it("the payment refusal names the orders, not the code's sentence", () => {
     setLocale(locale);
-    const line = deviceDeleteCopy().refusal({
+    const line = deviceDeleteCopy("Bar tablet").refusal({
       code: "device.payment_in_progress",
       params: {},
       targets: [{ id: "wo-1", name: "Table 4" }],
@@ -180,4 +180,16 @@ describe("the device payment-in-progress message", () => {
       "Hay un pago en curso en este dispositivo.",
     );
   });
+});
+
+it.each([
+  ["en", "Delete Bar tablet?"],
+  ["es", "¿Eliminar Bar tablet?"],
+  ["ca-ES", "Vols eliminar Bar tablet?"],
+  ["ca-ES-valencia", "Vols eliminar Bar tablet?"],
+])("asks the question naming the device, with no separate name line, in %s", (locale, heading) => {
+  setLocale(locale);
+  const copy = deviceDeleteCopy("Bar tablet");
+  expect(copy.heading).toBe(heading);
+  expect(copy.nameInHeading).toBe(true);
 });

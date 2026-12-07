@@ -624,7 +624,7 @@ export class DevicesScreen extends LitElement {
     }
   }
 
-  #deleteCopy: { locale: string; copy: DeleteDialogCopy } | null = null;
+  #deleteCopy: { locale: string; name: string; copy: DeleteDialogCopy } | null = null;
   readonly #deleteDialog = new HardwareDeleteDialog(this, () => this.api, {
     notFound: ["device.not_found"],
     send: (id) => this.api.deleteDevice(id),
@@ -1749,8 +1749,11 @@ export class DevicesScreen extends LitElement {
   /** A new object on every render would redraw the dialog on every live list update. */
   #deleteDialogCopy(): DeleteDialogCopy {
     const locale = currentLocale();
-    if (this.#deleteCopy?.locale !== locale)
-      this.#deleteCopy = { locale, copy: deviceDeleteCopy() };
+    const target = this.#deleteDialog.target;
+    const name =
+      this.#deleteDialog.targetName ?? this.devices.find(({ id }) => id === target)?.label ?? "";
+    if (this.#deleteCopy?.locale !== locale || this.#deleteCopy.name !== name)
+      this.#deleteCopy = { locale, name, copy: deviceDeleteCopy(name) };
     return this.#deleteCopy.copy;
   }
 

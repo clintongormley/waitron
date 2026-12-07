@@ -966,7 +966,7 @@ export class AdjustmentReasonsScreen extends LitElement {
         .readError=${deletion.readError}
         .actionError=${deletion.actionError}
         .closeOnly=${blocked}
-        .copy=${reasonDeleteCopy(blocked ? name : undefined)}
+        .copy=${reasonDeleteCopy(name, blocked)}
         .opener=${deletion.opener}
         @wt-delete-confirm=${(event: CustomEvent<{ id: string }>) => {
           event.stopPropagation();

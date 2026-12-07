@@ -283,7 +283,10 @@ it.each(["department", "zone"] as const)(
     );
     const dialog = await openDelete(screen, kind);
     await ready(dialog);
-    expect(dialog.shadowRoot!.textContent).toContain(impact.target.name);
+    expect(
+      (dialog.shadowRoot!.querySelector("wt-modal") as HTMLElement & { heading: string }).heading,
+    ).toBe(`Delete ${impact.target.name}?`);
+    expect(dialog.shadowRoot!.querySelector("[data-target]")).toBeNull();
     expect(dialog.shadowRoot!.textContent).toContain("Deletes 3 tables.");
     expect(dialog.shadowRoot!.textContent).toContain("Terrace");
     expect(dialog.shadowRoot!.textContent).toContain("This can't be undone.");
@@ -299,11 +302,15 @@ it.each(["department", "zone"] as const)(
   },
 );
 it.each([
-  ["en", "This can't be undone."],
-  ["es", VENUE_SERVICE_STRINGS.es["venue.delete_irreversible"]],
+  ["en", "Delete Restaurant?", "This can't be undone."],
+  [
+    "es",
+    VENUE_SERVICE_STRINGS.es["venue.delete_department_heading"].replace("{name}", "Restaurant"),
+    VENUE_SERVICE_STRINGS.es["venue.delete_irreversible"],
+  ],
 ] as const)(
-  "a department with nothing outside it shows only its name and the warning (%s)",
-  async (locale, irreversible) => {
+  "a department with nothing outside it asks by its name and shows only the warning (%s)",
+  async (locale, heading, irreversible) => {
     const { screen } = await mountDelete();
     setLocale(locale);
     try {
@@ -324,7 +331,10 @@ it.each([
         )
         .map((node) => node.textContent!.trim())
         .filter(Boolean);
-      expect(bodyText).toEqual(["Restaurant", irreversible]);
+      expect(bodyText).toEqual([irreversible]);
+      expect(
+        (dialog.shadowRoot!.querySelector("wt-modal") as HTMLElement & { heading: string }).heading,
+      ).toBe(heading);
     } finally {
       setLocale("en");
     }

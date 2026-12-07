@@ -6089,14 +6089,17 @@ describe("Delete", () => {
     expect(dialogOf(el)!.loading).toBe(true);
     expect(confirmState(el)).toEqual(quiet);
     expect(api.deleteDevice).not.toHaveBeenCalled();
+    const heading = () =>
+      (dialogOf(el)!.shadowRoot!.querySelector("wt-modal") as unknown as { heading: string })
+        .heading;
+    expect(heading()).toBe("¿Eliminar Grill display?");
 
     read.resolve(kitchenImpact);
     await flush(el);
     expect(dialogOf(el)!.loading).toBe(false);
     expect(confirmState(el)).toEqual(red);
-    expect(dialogOf(el)!.shadowRoot!.querySelector("[data-target]")!.textContent!.trim()).toBe(
-      "Grill display",
-    );
+    expect(heading()).toBe("¿Eliminar Grill display?");
+    expect(dialogOf(el)!.shadowRoot!.querySelector("[data-target]")).toBeNull();
     expect(orderOf(el)).toEqual(["ends", "note"]);
     expect(linesOf(el)).toEqual(["Cierra la sesión de 2 personas", "Deja de llevar Handheld"]);
   });
@@ -6403,7 +6406,7 @@ describe("Delete", () => {
         [
           "en",
           "Delete",
-          "Delete device?",
+          "Delete Grill display?",
           "Work that ends",
           "History and device settings are kept. To use this device again, add it through Add a device. Ended sign-ins stay ended.",
           "Cancel",
@@ -6411,7 +6414,7 @@ describe("Delete", () => {
         [
           "es-ES",
           "Eliminar",
-          "¿Eliminar el dispositivo?",
+          "¿Eliminar Grill display?",
           "Trabajo que finaliza",
           "Se conservan el historial y los ajustes del dispositivo. Para volver a usarlo, añádelo desde Añadir un dispositivo. Las sesiones cerradas no se recuperan.",
           "Cancelar",

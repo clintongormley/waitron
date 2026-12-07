@@ -898,6 +898,10 @@ describe("the staff roles page", () => {
         }),
       );
       await choose("delete-role-c");
+      expect(inDialog<HTMLElement & { heading: string }>("wt-modal").heading).toBe(
+        locale === "en" ? "Delete Cook?" : "¿Eliminar Cook?",
+      );
+      expect(deleteDialog()!.shadowRoot!.querySelector("[data-target]")).toBeNull();
       expect(dialogText()).toContain(
         locale === "en"
           ? "Deleting it leaves nobody able to sign in on: Front till, Bar tablet."

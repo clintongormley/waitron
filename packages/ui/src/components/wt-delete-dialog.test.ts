@@ -809,6 +809,15 @@ test("paints its groups, status and refusals from tokens", async () => {
   expect(refusal.fontWeight).toBe(standard.fontWeight);
 });
 
+test("leaves the second spacing step between a group's heading and its list", async () => {
+  const el = await openDialog();
+  el.style.setProperty("--wt-space-1", "3px");
+  el.style.setProperty("--wt-space-2", "11px");
+  await settle(el);
+  const heading = el.shadowRoot!.querySelector('[data-group="ends"] h3')!;
+  expect(getComputedStyle(heading).marginBottom).toBe("11px");
+});
+
 test("places media beside a wrapping target name without leaving a gap when empty", async () => {
   const impact = { ...readyImpact(), target: { id: "photo", name: LONG_NAME } };
   const el = await openDialog({ impact });

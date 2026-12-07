@@ -261,7 +261,7 @@ export const catalanAppearance = {
     "El personal veu el canvi durant el servei. Pots tornar al tema de Waitron en qualsevol moment.",
   "appearance.switch_hard_to_read": "Costa de llegir:",
   "appearance.use_it": "Fes-lo servir",
-  "appearance.delete_heading": "Vols esborrar el tema?",
+  "appearance.delete_heading": "Vols eliminar {name}?",
   "appearance.delete_changes": "Què canvia",
   "appearance.delete_in_use":
     "{name} està en ús a totes les pantalles. Si l’esborres, totes mostraran el tema de Waitron.",

@@ -16,7 +16,7 @@ const voidRequired = (params: DeleteImpactRefusal["params"]): DeleteImpactRefusa
 it.each(["en", "es"] as const)("writes every fixed line of the question in %s", (locale) => {
   setLocale(locale);
   const strings = ADJUSTMENTS_STRINGS[locale];
-  const copy = reasonDeleteCopy();
+  const copy = reasonDeleteCopy("Other");
   expect({
     heading: copy.heading,
     refusals: copy.refusals,
@@ -29,7 +29,7 @@ it.each(["en", "es"] as const)("writes every fixed line of the question in %s", 
     retry: copy.retry,
     loading: copy.loading,
   }).toEqual({
-    heading: strings["adjustments.delete_heading"],
+    heading: strings["adjustments.delete_heading"].replace("{name}", "Other"),
     refusals: strings["adjustments.delete_refusals"],
     ends: strings["adjustments.delete_ends"],
     removes: strings["adjustments.delete_removes"],
@@ -44,12 +44,13 @@ it.each(["en", "es"] as const)("writes every fixed line of the question in %s", 
 
 it("writes the English question in the agreed words", () => {
   setLocale("en");
-  const copy = reasonDeleteCopy();
+  const copy = reasonDeleteCopy("Other");
+  expect(copy.nameInHeading).toBe(true);
   expect([copy.heading, copy.confirm, copy.note, copy.irreversible, copy.loading]).toEqual([
-    "Delete reason",
+    "Delete Other?",
     "Delete",
     "Past cancellations and discounts keep its name.",
-    "This cannot be undone.",
+    "This can't be undone.",
     "Checking what changes…",
   ]);
 });
@@ -64,8 +65,9 @@ it.each([
   ],
 ])("names the blocked reason and the next step in %s", (locale, heading, close, add) => {
   setLocale(locale!);
-  const copy = reasonDeleteCopy("Other");
+  const copy = reasonDeleteCopy("Other", true);
   expect([copy.heading, copy.cancel, copy.blockedSecondary]).toEqual([heading, close, add]);
+  expect(copy.nameInHeading).toBe(true);
 });
 
 it.each(["en", "es"] as const)(
@@ -73,7 +75,7 @@ it.each(["en", "es"] as const)(
   (locale) => {
     setLocale(locale);
     const strings = ADJUSTMENTS_STRINGS[locale];
-    const { refusal } = reasonDeleteCopy();
+    const { refusal } = reasonDeleteCopy("Other");
     for (const withNote of [0, false, undefined]) {
       const params: DeleteImpactRefusal["params"] =
         withNote === undefined ? {} : { withNote: withNote as number };
@@ -87,7 +89,7 @@ it.each(["en", "es"] as const)(
   (locale) => {
     setLocale(locale);
     const strings = ADJUSTMENTS_STRINGS[locale];
-    const { refusal } = reasonDeleteCopy();
+    const { refusal } = reasonDeleteCopy("Other");
     for (const withNote of [1, true]) {
       expect(refusal(voidRequired({ withNote: withNote as number }))).toBe(
         strings["adjustments.error.void_required_note"],
@@ -98,7 +100,7 @@ it.each(["en", "es"] as const)(
 
 it.each(["en", "es"] as const)("words any other refusal by its code in %s", (locale) => {
   setLocale(locale);
-  const { refusal } = reasonDeleteCopy();
+  const { refusal } = reasonDeleteCopy("Other");
   expect(
     refusal({ code: "adjustment_reason.not_found", params: { withNote: 1 }, targets: [] }),
   ).toBe(ADJUSTMENTS_CODE_MESSAGES["adjustment_reason.not_found"]![locale]);
@@ -106,7 +108,7 @@ it.each(["en", "es"] as const)("words any other refusal by its code in %s", (loc
 
 it.each(["en", "es"] as const)("names an item's targets with its count in %s", (locale) => {
   setLocale(locale);
-  const { item } = reasonDeleteCopy();
+  const { item } = reasonDeleteCopy("Other");
   expect(
     item({
       key: "anything",

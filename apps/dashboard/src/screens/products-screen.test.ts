@@ -1129,7 +1129,7 @@ describe("menu-screen", () => {
       );
       expect(deleteRoot(el).querySelectorAll("[data-group=ends] li")).toHaveLength(2);
       expect(irreversible(el)).toBe(
-        locale === "es" ? "No se puede deshacer." : "This can't be undone.",
+        locale === "es" ? "Esta acción no se puede deshacer." : "This can't be undone.",
       );
       const confirm = deleteConfirm(el);
       expect(confirm.textContent!.trim()).toBe(action);
@@ -4295,7 +4295,7 @@ describe("menu-screen", () => {
         expect(deleteBody(el)).toContain(
           "La caja deja de ofrecer la variante. Sus ventas pasadas se conservan.",
         );
-        expect(irreversible(el)).toBe("No se puede deshacer.");
+        expect(irreversible(el)).toBe("Esta acción no se puede deshacer.");
       } finally {
         setLocale(before);
         el.requestUpdate();
