@@ -200,8 +200,8 @@ the button, for a second tap (owner, 2026-12-07 09:08, question 7: "Second tap w
 (Recommended)"). It also stops when the box's preview adds a fact (a set menu's discount
 replaced, a nearest amount, a bill change other than the discount), showing it, or when the till
 does not know what the bill has already taken: the plan's choices, cleared by the watcher on
-2026-12-07 at 02:52, not the owner's. Differences from phones 3 and 4: How many starts at the row's count, or the
-chosen part's, not at 1; phone 3's "Anything" is a list of the kinds the reason allows; the word is
+2026-12-07 at 02:52, not the owner's. How many starts at one portion, as Cancel's does and as phone 3
+draws it (the design review of 2026-12-07). Differences from phones 3 and 4: phone 3's "Anything" is a list of the kinds the reason allows; the word is
 Discount, not Comp; there is no "Manager" mark; "Dish and extras" is a row of tiles; a typed value
 has the till's keypad; the preview's facts show as a muted line above the button; and there is no
 optional note, only Add a few words where the reason needs one.

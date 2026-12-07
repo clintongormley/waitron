@@ -29,7 +29,7 @@ export interface DiscountState {
   kind: DiscountKind;
   /** A priced extra of the dish chosen in its place; null for the dish and its extras. */
   extraId: string | null;
-  /** How many of the dish; null leaves it at its start count, else all of it. */
+  /** How many of the dish; null leaves it at one portion. */
   count: string | null;
   value: string;
   note: string;
@@ -94,9 +94,10 @@ export function partial(state: Pick<DiscountState, "target" | "extraId">): boole
   return covers(state).unitTotal != null;
 }
 
-/** How many of the dish: the one chosen, else its start count, else all of it. */
-export function count(state: Pick<DiscountState, "target" | "count">): string {
-  return state.count ?? state.target.startCount ?? state.target.quantity ?? "1";
+/** How many of the dish: the one chosen, else one portion, as the Cancel sheet starts, since a
+ * one-tap Free sends with no Undo. */
+export function count(state: Pick<DiscountState, "count">): string {
+  return state.count ?? "1";
 }
 
 function action(state: DiscountState): Exclude<AdjustmentAction, "cancel"> {

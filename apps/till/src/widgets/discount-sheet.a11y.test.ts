@@ -39,7 +39,6 @@ const target: AdjustTarget = {
   quantity: "2",
   total: "30.00",
   unitTotal: "15.00",
-  startCount: "1",
   extras: [
     { lineId: "egg", name: "Huevo", quantity: "1", total: "2.00", unitTotal: null, extra: true },
   ],

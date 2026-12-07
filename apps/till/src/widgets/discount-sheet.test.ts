@@ -46,7 +46,6 @@ const row: AdjustTarget = {
   quantity: "2",
   total: "15.60",
   unitTotal: "7.80",
-  startCount: "1",
 };
 const single: AdjustTarget = {
   lineId: "burger",
@@ -146,7 +145,10 @@ async function stepCount(el: TillDiscountSheet) {
   await settle(el);
 }
 
-it("asks How many on a row of 2 from its start count, and not on a dish of 1, the bill or an extra", async () => {
+it("asks How many on a row of 2 from one portion, and not on a dish of 1, the bill or an extra", async () => {
+  const counted = await mount({ target: { ...row, startCount: "2" } });
+  const started = find<HTMLElement & { value: number }>(counted.el, "wt-count-row")!;
+  expect(started.value).toBe(1);
   const { el, previews } = await mount();
   const count = find<HTMLElement & { value: number; max: number }>(el, "wt-count-row")!;
   expect([count.value, count.max]).toEqual([1, 2]);

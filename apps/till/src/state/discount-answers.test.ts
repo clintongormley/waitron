@@ -92,11 +92,12 @@ const bill = (total: string): AdjustTarget => ({
   unitTotal: null,
 });
 
+/** Staff's choice, How many at the whole target unless `over` says otherwise. */
 const state = (over: Partial<DiscountState> & Pick<DiscountState, "reason">): DiscountState => ({
   target: dish,
   kind: reasonKinds(over.reason, over.target ?? dish)[0]!,
   extraId: null,
-  count: null,
+  count: (over.target ?? dish).quantity,
   value: "",
   note: "",
   ...over,
@@ -240,14 +241,23 @@ describe("the choice sent", () => {
     });
   });
 
-  it("starts at the target's start count, and a count raised to the whole sends none", () => {
-    const target = { ...dish, startCount: "1" };
-    expect(discountChoice(state({ reason: free, target }))).toEqual({
+  it("starts at one portion, whatever the target's start count, and a count raised to the whole sends none", () => {
+    const target = { ...dish, startCount: "2" };
+    expect(discountChoice(state({ reason: free, target, count: null }))).toEqual({
       action: "comp",
       reasonId: "Free",
       note: null,
       quantity: "1",
     });
+    expect(discountChoice(state({ reason: free, target: row, count: null }))).toEqual({
+      action: "comp",
+      reasonId: "Free",
+      note: null,
+      lineIds: ["dish", "dish-2", "dish-3"],
+      quantity: "1",
+    });
+    expect(buttonWords(state({ reason: free, count: null }), null)).toBe("Make 1 Burger free");
+    expect(coveredAmount(state({ reason: amount, count: null }))).toBe("12.00");
     expect(discountChoice(state({ reason: free, target, count: "3" }))).toEqual({
       action: "comp",
       reasonId: "Free",

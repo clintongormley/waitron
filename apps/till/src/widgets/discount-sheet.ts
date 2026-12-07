@@ -164,7 +164,7 @@ export class TillDiscountSheet extends LitElement {
     return !this.#isBill() && partial({ target: this.target!, extraId: null });
   }
   #countValue(): string {
-    return count({ target: this.target!, count: this.count });
+    return count({ count: this.count });
   }
 
   override willUpdate(changed: PropertyValues<this>): void {
@@ -175,7 +175,6 @@ export class TillDiscountSheet extends LitElement {
             target?.lineId,
             target?.lineIds ?? null,
             target?.quantity,
-            target?.startCount ?? null,
             (target?.extras ?? []).map((extra) => extra.lineId),
           ])
         : this.#key;
