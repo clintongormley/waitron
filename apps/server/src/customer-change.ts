@@ -16,7 +16,7 @@ import type { AuthzInput } from "@waitron/identity";
 import { AppError, seriesId as brandSeriesId, type SaleId } from "@waitron/shared";
 import {
   checkCorrectiveDelivery,
-  readCorrectiveChoice,
+  readCorrectiveChoices,
   readSentCorrective,
   readShownCorrectiveDelivery,
   sendFiledCorrective,
@@ -170,15 +170,14 @@ export async function readCustomerChange(
     })
     .from(sales)
     .where(eq(sales.id, ids.saleId));
-  const delivery = await readCorrectiveChoice(tx, deps, cfg, device, ids.contactId);
-  const noEmail = await readCorrectiveChoice(
+  const { choice: delivery, withoutEmail } = await readCorrectiveChoices(
     tx,
-    { invoiceEmailAvailable: () => Promise.resolve(false) },
+    deps,
     cfg,
     device,
     ids.contactId,
   );
-  const moveDelivery = { ...delivery, default: noEmail.default, printers: noEmail.printers };
+  const moveDelivery = { ...delivery, ...withoutEmail };
   if (sale!.counterpartyTaxId === null) {
     return {
       customer: null,

@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { eq, sql } from "drizzle-orm";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { listAdjustmentReasons } from "@waitron/adjustments";
 import { listOutstandingSales } from "@waitron/core";
 import {
@@ -25,6 +25,7 @@ import {
   filedInvoiceOf,
 } from "@waitron/fiscal-verifactu/test/invoice-records.js";
 import { refusedCaseOf } from "@waitron/fiscal-verifactu/test/write-path-fixtures.js";
+import { readPrinterEquipment } from "@waitron/layouts";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { computeTopSellers, computeVatReturn, vatMovements } from "@waitron/reporting";
 import { decimal, saleId as brandSaleId } from "@waitron/shared";
@@ -51,6 +52,11 @@ import {
 import * as fixture from "./testing/full-invoice-give-back.js";
 import { clockAtIso } from "./testing/later-sale-date-fixture.js";
 import { printed } from "./testing/split-after-print-fixture.js";
+
+vi.mock("@waitron/layouts", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@waitron/layouts")>();
+  return { ...actual, readPrinterEquipment: vi.fn(actual.readPrinterEquipment) };
+});
 
 // A full invoice to Harbour Foods, sold and paid in one quarter, is moved to Lighthouse Supplies in
 // the next.
@@ -458,6 +464,29 @@ describe("POST /api/transactions/:saleId/customer-change to another customer", (
         emailAvailable: true,
       },
     });
+  });
+
+  it("reads the till's printers once for both default ways", async () => {
+    const { saleId } = await fixture.fullInvoice(sold, { cash: "37.00" });
+    await fixture.markDelivered(venue, saleId, {
+      medium: "email",
+      recipient: "accounts@harbour.test",
+    });
+    const mail = venue.appWith({
+      clock: clockAtIso(MOVED_AT),
+      invoiceEmailAvailable: () => Promise.resolve(true),
+    });
+    vi.mocked(readPrinterEquipment).mockClear();
+
+    const shown = await send(
+      mail,
+      adminCookie,
+      "GET",
+      `/api/transactions/${saleId}/customer-change`,
+    );
+
+    expect(shown.status, JSON.stringify(shown.json)).toBe(200);
+    expect(readPrinterEquipment).toHaveBeenCalledTimes(1);
   });
 
   it("emails the new F1 to the address chosen for the new customer", async () => {
