@@ -6,7 +6,8 @@ risk trigger (no data, permission, fiscal or cross-package contract change). Not
 
 **What a manager gets:** on a phone (48 rem wide or narrower), every dashboard page's content sits
 12 px in from the screen's edges instead of 8 px, so paragraphs no longer look as if they touch the
-edge; and the Card readers page's "Card payments are simulated. No real card is charged." banner
+edge (2026-12-07: a data table's rows still reach to 8 px, per the watcher's (a) in Task 1); and
+the Card readers page's "Card payments are simulated. No real card is charged." banner
 wraps without leaving one word alone on its last line.
 
 ## Task 1 — shell content padding 8 → 12 px at phone width (F33)
@@ -26,10 +27,11 @@ wraps without leaving one word alone on its last line.
 - **This gives back 8 px of table width a phone gained on purpose:** A653 slice 1 (#2667,
   4ffcd8484c) cut the phone gutter from 40 to 8 px "so tables have more room on a phone". The spec's
   F33 (owner's "All 34") gives back 4 px a side of those 32; the Products picture shows what a table
-  loses, and the PR says so.
-- Watcher, 2026-12-07 00:42, (a): at phone width every dashboard data table reaches 4 px past the
-  12 px margin, set once by the shell and read by the shared table style, so tables keep their 374 px
-  at 390 px; #4463's one-line checks stay unchanged. Tables in a dialog do not reach out (the
+  loses, and the PR says so. (2026-12-07: superseded by the watcher's (a) below.)
+- Watcher, 2026-12-07 00:42, (a): at phone width a dashboard data table's rows box reaches 4 px past
+  its container, set once by the shell and read by the shared table style, so a table straight in
+  the content column keeps its 374 px at 390 px, while its toolbar stays at 12 px (the toolbar part
+  after the run-it review, 2026-12-07); #4463's one-line checks stay unchanged. Tables in a dialog do not reach out (the
   implementer's call: a dialog did not narrow).
 - `docs/developers/design-system.md:6066-6069` ("Spacing rhythm") states the 8 px gutter
   (`--wt-space-2`); rewrite it to `--wt-space-3` (12 px) in the same commit.
@@ -47,7 +49,8 @@ wraps without leaving one word alone on its last line.
   (stricter). Question Q2 below.
 - Look at Devices, Printers and Card readers at 390 × 844 in light and dark, plus one table page
   (Products) and one form page (Venue settings → Venue), and compare with the same pages on main:
-  nothing cut off or wrapping worse because 8 px less width is available. Pictures to
+  nothing cut off or wrapping worse because 8 px less width is available (2026-12-07: table rows
+  still reach to 8 px, per the watcher's (a)). Pictures to
   `~/waitron-campaign/a1854-7-shots/`, never committed.
 
 ## Task 2 — simulator banner wraps evenly (F34)

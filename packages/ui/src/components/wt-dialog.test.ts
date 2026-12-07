@@ -3376,11 +3376,17 @@ test("keeps a table inside its own padding where the page lets tables reach past
     <wt-data-table aria-label="Customers"></wt-data-table>
   </wt-dialog>`)) as WtDialog;
   host.style.setProperty("--wt-table-bleed-inline", "4px");
+  const table = el.querySelector("wt-data-table")!;
+  Object.assign(table, {
+    rows: [{ name: "Ada" }],
+    columns: [{ key: "name", label: "Name", cell: (row: { name: string }) => row.name }],
+  });
   el.open = true;
   await el.updateComplete;
+  await table.updateComplete;
   const text = el.querySelector("p")!.getBoundingClientRect();
-  const table = el.querySelector("wt-data-table")!.getBoundingClientRect();
-  expect(table.width).toBeGreaterThan(0);
-  expect(table.left).toBe(text.left);
-  expect(table.right).toBe(text.right);
+  const rows = table.shadowRoot!.querySelector(".scroll")!.getBoundingClientRect();
+  expect(rows.width).toBeGreaterThan(0);
+  expect(rows.left).toBe(text.left);
+  expect(rows.right).toBe(text.right);
 });
