@@ -111,7 +111,7 @@ export const productRowStyles = css`
     inline-size: 0;
   }
   wt-data-table:not([narrow])::part(column-price) {
-    inline-size: calc(var(--wt-tap-min) * 4);
+    inline-size: calc(var(--wt-tap-min) * 4 + var(--wt-space-4));
   }
   wt-data-table:not([narrow])::part(column-sort-price),
   wt-data-table:not([narrow])::part(price-layout) {
