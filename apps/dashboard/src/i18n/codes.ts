@@ -87,12 +87,12 @@ export const CODE_MESSAGES: Readonly<
     es: "Este servidor no está preparado para activar este módulo. No se ha guardado el cambio. Instala la versión actual de Waitron, reinicia el servidor e inténtalo de nuevo.",
   },
   "person.job_roles_changed": {
-    en: "Someone changed this person's job roles while you were editing. Reload to see them; your changes are kept until you do.",
-    es: "Alguien cambió los puestos de esta persona mientras editabas. Recarga para verlos; tus cambios se conservan hasta entonces.",
+    en: "Someone changed this person's job roles while you were editing. Your changes are kept until you reload.",
+    es: "Alguien cambió los puestos de esta persona mientras editabas. Tus cambios se conservan hasta que recargues.",
     "ca-ES":
-      "Algú ha canviat els rols de feina d’aquesta persona mentre els editaves. Torna a carregar per veure’ls. Els teus canvis es conservaran fins aleshores.",
+      "Algú ha canviat els rols de feina d’aquesta persona mentre els editaves. Els teus canvis es conservaran fins que tornis a carregar.",
     "ca-ES-valencia":
-      "Algú ha canviat els rols de feina d’esta persona mentre els editaves. Torna a carregar per a vore’ls. Els teus canvis es conservaran fins aleshores.",
+      "Algú ha canviat els rols de feina d’esta persona mentre els editaves. Els teus canvis es conservaran fins que tornes a carregar.",
   },
   "management_session.proof_required": {
     en: "Confirm it is you to continue. The action has not been carried out.",
@@ -865,12 +865,12 @@ export const CODE_MESSAGES: Readonly<
     "ca-ES-valencia": "Esta adreça electrònica ja s’usa",
   },
   "person.email_missing": {
-    en: "This user has no email address, so no invitation can be sent and nothing was changed. Choose Cancel, add their email address, and their first and last names if missing, with Edit…, then try again.",
-    es: "Este usuario no tiene correo electrónico, así que no se le puede enviar una invitación y no se ha cambiado nada. Elige Cancelar, añade su correo, y su nombre y apellidos si faltan, con Editar… y vuelve a intentarlo.",
+    en: "This user has no email address, so no invitation can be sent and nothing was changed.",
+    es: "Este usuario no tiene correo electrónico, así que no se le puede enviar una invitación y no se ha cambiado nada.",
     "ca-ES":
-      "Aquest usuari no té adreça electrònica. No s’ha enviat cap invitació ni s’ha canviat res. Tria Cancel·la. Amb Edita…, afegeix-hi el correu i, si hi falten, el nom i els cognoms. Després prova-ho de nou.",
+      "Aquest usuari no té adreça electrònica. No s’ha enviat cap invitació ni s’ha canviat res.",
     "ca-ES-valencia":
-      "Este usuari no té adreça electrònica. No s’ha enviat cap invitació ni s’ha canviat res. Tria Cancel·la. Amb Edita…, afig el correu i, si falten, el nom i els cognoms. Després prova-ho de nou.",
+      "Este usuari no té adreça electrònica. No s’ha enviat cap invitació ni s’ha canviat res.",
   },
   "person.telephone_invalid": {
     en: "Enter a valid telephone number or leave it blank. Start foreign numbers with + and the country code.",
@@ -893,26 +893,22 @@ export const CODE_MESSAGES: Readonly<
     "ca-ES-valencia": "Introduïx un nom per a este rol d’accés.",
   },
   "role.name_taken": {
-    en: "That access role name is already in use. Choose another name.",
-    es: "Ese nombre de rol de acceso ya está en uso. Elige otro nombre.",
-    "ca-ES": "Aquest nom de rol d’accés ja es fa servir. Tria’n un altre.",
-    "ca-ES-valencia": "Este nom de rol d’accés ja s’usa. Tria’n un altre.",
+    en: "That access role name is already in use.",
+    es: "Ese nombre de rol de acceso ya está en uso.",
+    "ca-ES": "Aquest nom de rol d’accés ja es fa servir.",
+    "ca-ES-valencia": "Este nom de rol d’accés ja s’usa.",
   },
   "role.permission_unknown": {
-    en: "This permission is no longer available. Reload to see the current permissions.",
-    es: "Este permiso ya no está disponible. Recarga para ver los permisos actuales.",
-    "ca-ES":
-      "Aquest permís ja no està disponible. Torna a carregar per veure els permisos actuals.",
-    "ca-ES-valencia":
-      "Este permís ja no està disponible. Torna a carregar per a veure els permisos actuals.",
+    en: "This permission is no longer available.",
+    es: "Este permiso ya no está disponible.",
+    "ca-ES": "Aquest permís ja no està disponible.",
+    "ca-ES-valencia": "Este permís ja no està disponible.",
   },
   "role.changed": {
-    en: "Someone changed this access role while you were editing. Reload to see the current role.",
-    es: "Alguien cambió este rol de acceso mientras editabas. Recarga para ver el rol actual.",
-    "ca-ES":
-      "Algú ha canviat aquest rol d’accés mentre l’editaves. Torna a carregar per veure el rol actual.",
-    "ca-ES-valencia":
-      "Algú ha canviat este rol d’accés mentre l’editaves. Torna a carregar per a vore el rol actual.",
+    en: "Someone changed this access role while you were editing.",
+    es: "Alguien cambió este rol de acceso mientras editabas.",
+    "ca-ES": "Algú ha canviat aquest rol d’accés mentre l’editaves.",
+    "ca-ES-valencia": "Algú ha canviat este rol d’accés mentre l’editaves.",
   },
   "role.built_in": {
     en: "Built-in role names cannot change and built-in roles cannot be deleted. Admin's permissions are fixed.",
@@ -921,12 +917,10 @@ export const CODE_MESSAGES: Readonly<
       "Els rols integrats no es poden reanomenar ni eliminar. Els permisos del rol Administrador són fixos.",
   },
   "role.not_found": {
-    en: "This access role is no longer available. Reload to choose from the current roles.",
-    es: "Este rol de acceso ya no está disponible. Recarga para elegir entre los roles actuales.",
-    "ca-ES":
-      "Aquest rol d’accés ja no està disponible. Torna a carregar per triar entre els rols actuals.",
-    "ca-ES-valencia":
-      "Este rol d’accés ja no està disponible. Torna a carregar per a triar entre els rols actuals.",
+    en: "This access role is no longer available.",
+    es: "Este rol de acceso ya no está disponible.",
+    "ca-ES": "Aquest rol d’accés ja no està disponible.",
+    "ca-ES-valencia": "Este rol d’accés ja no està disponible.",
   },
   "role.not_permitted": {
     en: "You can only create, change, give or take away a role if you hold all of its permissions.",
@@ -934,12 +928,12 @@ export const CODE_MESSAGES: Readonly<
     "ca-ES": "Només pots crear, canviar, assignar o retirar un rol si tens tots els seus permisos.",
   },
   "person.roles_changed": {
-    en: "Someone changed this person's access roles while you were editing. Reload to see them; your changes are kept until you do.",
-    es: "Alguien cambió los roles de acceso de esta persona mientras editabas. Recarga para verlos; tus cambios se conservan hasta entonces.",
+    en: "Someone changed this person's access roles while you were editing. Your changes are kept until you reload.",
+    es: "Alguien cambió los roles de acceso de esta persona mientras editabas. Tus cambios se conservan hasta que recargues.",
     "ca-ES":
-      "Algú ha canviat els rols d’accés d’aquesta persona mentre els editaves. Torna a carregar per veure’ls. Els teus canvis es conservaran fins aleshores.",
+      "Algú ha canviat els rols d’accés d’aquesta persona mentre els editaves. Els teus canvis es conservaran fins que tornis a carregar.",
     "ca-ES-valencia":
-      "Algú ha canviat els rols d’accés d’esta persona mentre els editaves. Torna a carregar per a vore’ls. Els teus canvis es conservaran fins aleshores.",
+      "Algú ha canviat els rols d’accés d’esta persona mentre els editaves. Els teus canvis es conservaran fins que tornes a carregar.",
   },
   "person.holds_more": {
     en: "This person can do things you can't, so only someone who can do everything they can may change their sign-in.",
@@ -957,10 +951,10 @@ export const CODE_MESSAGES: Readonly<
       "Mantín com a mínim un administrador actiu que puga iniciar la sessió al tauler.",
   },
   "person.transition_invalid": {
-    en: "Use the account action provided for that status change.",
-    es: "Usa la acción de cuenta indicada para ese cambio de estado.",
-    "ca-ES": "Fes servir l’acció del compte que correspon a aquest canvi d’estat.",
-    "ca-ES-valencia": "Usa l’acció del compte que correspon a este canvi d’estat.",
+    en: "This action cannot change the account from its current status.",
+    es: "Esta acción no puede cambiar el estado actual de la cuenta.",
+    "ca-ES": "Aquesta acció no pot canviar l’estat actual del compte.",
+    "ca-ES-valencia": "Esta acció no pot canviar l’estat actual del compte.",
   },
   "password.too_short": {
     en: "The password is too short",
@@ -968,10 +962,10 @@ export const CODE_MESSAGES: Readonly<
     "ca-ES": "La contrasenya és massa curta",
   },
   "locale.unsupported": {
-    en: "That language isn't available. Choose another.",
-    es: "Ese idioma no está disponible. Elige otro.",
-    "ca-ES": "Aquest idioma no està disponible. Tria’n un altre.",
-    "ca-ES-valencia": "Este idioma no està disponible. Tria’n un altre.",
+    en: "That language isn't available.",
+    es: "Ese idioma no está disponible.",
+    "ca-ES": "Aquest idioma no està disponible.",
+    "ca-ES-valencia": "Este idioma no està disponible.",
   },
   "account_action.invalid": {
     en: "This link is invalid or has expired.",
@@ -984,12 +978,12 @@ export const CODE_MESSAGES: Readonly<
     "ca-ES": "Hi ha hagut massa intents. Els nous intents estan bloquejats temporalment.",
   },
   "email.test_host_not_found": {
-    en: "No mail server has this name. Check the spelling.",
-    es: "No hay ningún servidor de correo con este nombre. Revisa cómo está escrito.",
+    en: "No mail server has this name.",
+    es: "No hay ningún servidor de correo con este nombre.",
   },
   "email.test_connection_refused": {
-    en: "Check the port: nothing at this mail server accepts connections on it.",
-    es: "Revisa el puerto: el servidor de correo no acepta conexiones en él.",
+    en: "This mail server refused the connection on this port.",
+    es: "El servidor de correo ha rechazado la conexión en este puerto.",
   },
   "email.test_starttls_refused": {
     en: "This mail server would not start encryption on this port.",
@@ -1020,16 +1014,16 @@ export const CODE_MESSAGES: Readonly<
     es: "No se pudo completar la solicitud. Inténtalo de nuevo.",
   },
   "mail.relay_refused": {
-    en: "Waitron Cloud could not accept this email. Check that Cloud email is enabled, then request a new email.",
-    es: "Waitron Cloud no ha podido aceptar este correo. Comprueba que el correo de Cloud esté activado y solicita un correo nuevo.",
+    en: "Waitron Cloud could not accept this email.",
+    es: "Waitron Cloud no ha podido aceptar este correo.",
   },
   "mail.relay_unknown": {
     en: "Waitron Cloud could not confirm whether this email was sent. It may still arrive. Request a new email if you need another link or code.",
     es: "Waitron Cloud no ha podido confirmar si se ha enviado este correo. Aún puede llegar. Solicita un correo nuevo si necesitas otro enlace o código.",
   },
   "email.settings_invalid": {
-    en: "Check the mail server settings, then try again.",
-    es: "Revisa la configuración de correo y vuelve a intentarlo.",
+    en: "The mail server settings are invalid.",
+    es: "La configuración del servidor de correo no es válida.",
   },
   "email.test_recipient_missing": {
     en: "Your account has no email address to send the test to.",
@@ -1052,8 +1046,8 @@ export const CODE_MESSAGES: Readonly<
     es: "Escribe la misma dirección que aparece en este fallo de entrega.",
   },
   "email.retry_unavailable": {
-    en: "The box could not retry this email. Nothing was sent. Reload this page to check whether this email is still available to retry.",
-    es: "El servidor no ha podido reintentar este envío y no ha enviado nada. Vuelve a cargar esta página para ver si aún puedes reintentar el envío.",
+    en: "The box could not retry this email. Nothing was sent.",
+    es: "El servidor no ha podido reintentar este envío y no ha enviado nada.",
   },
   "management.request_invalid": {
     en: "Check the form and try again",

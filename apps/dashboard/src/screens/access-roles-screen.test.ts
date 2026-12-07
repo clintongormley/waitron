@@ -331,7 +331,7 @@ it.each([
     q(el, submit).click();
     await expect
       .poll(() => (q(el, name) as HTMLElementTagNameMap["wt-input"]).error)
-      .toBe("That access role name is already in use. Choose another name.");
+      .toBe("That access role name is already in use.");
     if (action === "copy") {
       expect(
         el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-form-actions"]>(

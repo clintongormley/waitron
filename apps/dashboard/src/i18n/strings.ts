@@ -100,7 +100,7 @@ export const en = {
   "access_roles.copy_name": "New role name",
   "access_roles.delete": "Delete role",
   "access_roles.delete_message": "{count} people hold {role}. Deleting it takes it away from them.",
-  "access_roles.load_error": "Access roles could not be loaded. Try Refresh.",
+  "access_roles.load_error": "Request unsuccessful, please try again.",
   "access_roles.empty": "No access roles.",
   "access_roles.name_required": "Enter a role name.",
   "access_roles.limited":
@@ -1696,7 +1696,7 @@ export const en = {
     "Cloud alerts the venue owner and Waitron. Only Waitron can lift this repeat pause after reviewing it.",
   "email.pause.resume": "Resume sending",
   "email.pause.resumed": "Waitron Cloud resumed sending.",
-  "email.pause.failed": "Waitron Cloud could not resume sending. Try again.",
+  "email.pause.failed": "Request unsuccessful, please try again.",
   "email.retry.paused": "Waitron Cloud has paused paid email. The email was not sent.",
   "email.failures.title": "Couldn't deliver",
   "email.failures.no_address": "Address unavailable",
@@ -1718,15 +1718,14 @@ export const en = {
   "email.retry.invalid": "Enter the full email address.",
   "email.retry.queued": "Waitron Cloud queued the email.",
   "email.retry.already_queued": "Waitron Cloud already queued the email.",
-  "email.retry.refused": "Waitron Cloud did not queue the email. You can try again.",
+  "email.retry.refused": "Waitron Cloud did not queue the email.",
   "email.retry.blocked":
-    "Waitron Cloud kept this address blocked. Ask the recipient to check their address before trying again. This attempt did not use a 30-day lift.",
+    "Waitron Cloud kept this address blocked. This attempt did not use a 30-day lift.",
   "email.retry.unknown":
-    "Waitron Cloud could not confirm whether it queued this email. Use Retry email to check the previous attempt. If Waitron Cloud still cannot confirm it, Waitron waits 24 hours from the previous attempt before it can send another copy.",
-  "email.retry.allowance_exhausted":
-    "This venue has used its email allowance in Waitron Cloud. Reload this page when your allowance renews. If you see Set up mail server, you can use it to send venue email through your own mail server.",
+    "Waitron Cloud could not confirm whether it queued this email. If Waitron Cloud still cannot confirm it, Waitron waits 24 hours from the previous attempt before it can send another copy.",
+  "email.retry.allowance_exhausted": "This venue has used its email allowance in Waitron Cloud.",
   "email.retry.cooldown_until":
-    "Waitron Cloud can lift a block on an address once every 30 days. You can try again from {date}.",
+    "Waitron Cloud can lift a block on an address once every 30 days. The next lift is available from {date}.",
   "email.refresh": "Refresh inbox",
   "email.from": "From",
   "email.to": "To",
@@ -1743,19 +1742,17 @@ export const en = {
     "Cloud does not offer staff email approval for this box. Sign in as an administrator to set up a mail server. Doing so signs you out first.",
   "email.cloud.smtp": "Cloud staff email is on. Your mail server is in use.",
   "email.cloud.off": "Cloud staff email is not on yet. Choose Enable Cloud staff email.",
-  "email.cloud.blocked":
-    "Allow this page to open a new tab, then choose Enable Cloud staff email again.",
+  "email.cloud.blocked": "The browser did not open the Waitron Cloud tab.",
   "email.cloud.unsupported":
     "Cloud does not offer staff email approval for this box. You can set up a mail server here.",
-  "email.cloud.failed":
-    "Could not reach Cloud or confirm staff email. Check the Cloud connection and try again.",
+  "email.cloud.failed": "Request unsuccessful, please try again.",
   "email.daily_report.heading": "Daily Sales & takings email",
   "email.daily_report.hint":
     "Set up a mail server to email the last trading day’s report after automatic close. In Sales & takings, select the day to print category sales or download the accountant export.",
   "email.daily_report.enabled": "Email the daily report",
   "email.daily_report.recipients": "Recipients (required)",
   "email.daily_report.pick_recipient": "Choose at least one person who can view Sales & takings.",
-  "email.daily_report.stale": "These settings changed elsewhere. Reload Email and try again.",
+  "email.daily_report.stale": "These settings changed elsewhere.",
   "email.settings.guide": "Help with email settings",
   "email.settings.remove_help": "What happens when you remove the mail server",
   "email.settings.remove": "Remove mail server",
@@ -2087,9 +2084,9 @@ export const en = {
     "{name} is on this list, but the box has no record of them. That is a fault in Waitron.",
   "staff.sign_in_as_admin": "Sign in as an administrator",
   "staff.reactivate_name_taken":
-    "Another account already uses this name, so this account was not re-enabled. If it is the same person, leave this account disabled: the working-time export lists both accounts' hours. If it is someone else, change one of the names with Edit…, then try again.",
+    "Another account already uses this name, so this account was not re-enabled. The working-time export lists both accounts' hours.",
   "staff.email_missing_needs_admin":
-    "This user has no email address, so no invitation can be sent and nothing was changed. Adding one needs permission to change other people's email addresses. Sign in as an administrator (this signs you out here first), add their email address, and their first and last names if missing, with Edit…, then try again.",
+    "This user has no email address, so no invitation can be sent and nothing was changed. Adding one needs permission to change other people's email addresses.",
   "products.title": "Products",
   "products.search_short": "Search",
   "products.view": "Products view",
@@ -5404,7 +5401,7 @@ export const es: Record<StringKey, string> = {
   "access_roles.copy_name": "Nombre del nuevo rol",
   "access_roles.delete": "Eliminar rol",
   "access_roles.delete_message": "{count} personas tienen {role}. Al eliminarlo se les quita.",
-  "access_roles.load_error": "No se han podido cargar los roles de acceso. Pulsa Actualizar.",
+  "access_roles.load_error": "No se pudo completar la solicitud. Inténtalo de nuevo.",
   "access_roles.empty": "No hay roles de acceso.",
   "access_roles.name_required": "Introduce un nombre para el rol.",
   "access_roles.limited": "Solo puedes cambiar o copiar un rol si tienes todos sus permisos.",
@@ -7033,7 +7030,7 @@ export const es: Record<StringKey, string> = {
     "Cloud avisa al titular del local y a Waitron. Al ser una pausa repetida, solo Waitron puede levantarla tras revisarla.",
   "email.pause.resume": "Reanudar envíos",
   "email.pause.resumed": "Waitron Cloud ha reanudado los envíos.",
-  "email.pause.failed": "Waitron Cloud no ha podido reanudar los envíos. Inténtalo de nuevo.",
+  "email.pause.failed": "No se pudo completar la solicitud. Inténtalo de nuevo.",
   "email.retry.paused": "Waitron Cloud ha pausado el correo de pago. El correo no se ha enviado.",
   "email.failures.title": "No se pudo entregar",
   "email.failures.no_address": "Dirección no disponible",
@@ -7055,16 +7052,14 @@ export const es: Record<StringKey, string> = {
   "email.retry.invalid": "Introduce la dirección de correo completa.",
   "email.retry.queued": "Waitron Cloud ha puesto el correo en cola.",
   "email.retry.already_queued": "Waitron Cloud ya había puesto el correo en cola.",
-  "email.retry.refused":
-    "Waitron Cloud no ha puesto el correo en cola. Puedes volver a intentarlo.",
+  "email.retry.refused": "Waitron Cloud no ha puesto el correo en cola.",
   "email.retry.blocked":
-    "Waitron Cloud mantiene bloqueada esta dirección. Pide al destinatario que compruebe su dirección antes de volver a intentarlo. Este intento no ha consumido el desbloqueo de 30 días.",
+    "Waitron Cloud mantiene bloqueada esta dirección. Este intento no ha consumido el desbloqueo de 30 días.",
   "email.retry.unknown":
-    "Waitron Cloud no ha podido confirmar si puso este correo en cola. Pulsa Reintentar envío para consultar el intento anterior. Si Waitron Cloud sigue sin confirmarlo, Waitron espera 24 horas desde el intento anterior antes de poder enviar otra copia.",
-  "email.retry.allowance_exhausted":
-    "Este local ha agotado su cupo de correos de Waitron Cloud. Vuelve a cargar esta página cuando se renueve el cupo. Si ves Configurar servidor de correo, puedes usarlo para enviar correos del local desde tu propio servidor de correo.",
+    "Waitron Cloud no ha podido confirmar si puso este correo en cola. Si Waitron Cloud sigue sin confirmarlo, Waitron espera 24 horas desde el intento anterior antes de poder enviar otra copia.",
+  "email.retry.allowance_exhausted": "Este local ha agotado su cupo de correos de Waitron Cloud.",
   "email.retry.cooldown_until":
-    "Waitron Cloud puede levantar el bloqueo de una dirección una vez cada 30 días. Puedes volver a intentarlo desde {date}.",
+    "Waitron Cloud puede levantar el bloqueo de una dirección una vez cada 30 días. El siguiente desbloqueo estará disponible a partir del {date}.",
   "email.refresh": "Actualizar bandeja",
   "email.from": "De",
   "email.to": "Para",
@@ -7083,20 +7078,17 @@ export const es: Record<StringKey, string> = {
     "El correo del personal en Cloud está activado. Se usa tu servidor de correo.",
   "email.cloud.off":
     "El correo del personal en Cloud aún no está activado. Pulsa Activar el correo del personal en Cloud.",
-  "email.cloud.blocked":
-    "Permite que esta página abra una pestaña nueva y vuelve a pulsar Activar el correo del personal en Cloud.",
+  "email.cloud.blocked": "El navegador no ha abierto la pestaña de Waitron Cloud.",
   "email.cloud.unsupported":
     "Cloud no ofrece la aprobación del correo del personal para este servidor. Puedes configurar un servidor de correo aquí.",
-  "email.cloud.failed":
-    "No se ha podido contactar con Cloud o confirmar el correo del personal. Comprueba la conexión con Cloud y vuelve a intentarlo.",
+  "email.cloud.failed": "No se pudo completar la solicitud. Inténtalo de nuevo.",
   "email.daily_report.heading": "Correo diario de Ventas y cobros",
   "email.daily_report.hint":
     "Configura un servidor de correo para enviar el informe del último día de actividad después del cierre automático. En Ventas y cobros, selecciona el día para imprimir las ventas por categoría o descargar el archivo para tu gestor.",
   "email.daily_report.enabled": "Enviar el informe diario por correo",
   "email.daily_report.recipients": "Destinatarios (obligatorio)",
   "email.daily_report.pick_recipient": "Elige al menos a una persona con acceso a Ventas y cobros.",
-  "email.daily_report.stale":
-    "Esta configuración se cambió en otro lugar. Vuelve a cargar Correo e inténtalo de nuevo.",
+  "email.daily_report.stale": "Esta configuración se cambió en otro lugar.",
   "email.settings.guide": "Ayuda con la configuración del correo",
   "email.settings.remove_help": "Qué ocurre al quitar el servidor de correo",
   "email.settings.remove": "Quitar servidor de correo",
@@ -7438,9 +7430,9 @@ export const es: Record<StringKey, string> = {
     "{name} aparece en esta lista, pero el servidor no tiene ningún registro suyo. Es un fallo de Waitron.",
   "staff.sign_in_as_admin": "Iniciar sesión como administrador",
   "staff.reactivate_name_taken":
-    "Otra cuenta ya usa este nombre, así que esta cuenta no se ha vuelto a habilitar. Si es la misma persona, deja esta cuenta deshabilitada: la exportación del registro de jornada lista las horas de ambas cuentas. Si es otra persona, cambia uno de los nombres con Editar… y vuelve a intentarlo.",
+    "Otra cuenta ya usa este nombre, así que esta cuenta no se ha vuelto a habilitar. La exportación del registro de jornada lista las horas de ambas cuentas.",
   "staff.email_missing_needs_admin":
-    "Este usuario no tiene correo electrónico, así que no se le puede enviar una invitación y no se ha cambiado nada. Para añadirlo hace falta permiso para cambiar el correo de otras personas. Inicia sesión como administrador (antes se cierra tu sesión aquí), añade su correo, y su nombre y apellidos si faltan, con Editar… y vuelve a intentarlo.",
+    "Este usuario no tiene correo electrónico, así que no se le puede enviar una invitación y no se ha cambiado nada. Para añadirlo hace falta permiso para cambiar el correo de otras personas.",
   "products.title": "Productos",
   "products.search_short": "Buscar",
   "products.view": "Vista de productos",

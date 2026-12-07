@@ -409,11 +409,11 @@ it("explains a missing account recipient without marking a mail-server field", a
 });
 
 const diagnostics = [
-  ["email.test_host_not_found", "server", "No mail server has this name. Check the spelling."],
+  ["email.test_host_not_found", "server", "No mail server has this name."],
   [
     "email.test_connection_refused",
     "port",
-    "Check the port: nothing at this mail server accepts connections on it.",
+    "This mail server refused the connection on this port.",
   ],
   [
     "email.test_starttls_refused",

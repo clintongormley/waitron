@@ -242,7 +242,9 @@ it.each(["resumed", "changed", "operator", "failed"] as const)(
     expect(send).toHaveBeenCalledExactlyOnceWith(pauseId);
     if (scenario === "failed") {
       await vi.waitFor(() =>
-        expect(q(el, ".pause wt-notice")?.textContent).toContain("Try again."),
+        expect(q(el, ".pause wt-notice")?.textContent).toBe(
+          "Request unsuccessful, please try again.",
+        ),
       );
       await expect.element(resume).toBeEnabled();
       return;
@@ -290,9 +292,17 @@ it("shows the resume result and the failed status refresh separately", async () 
 it.each([
   ["queued", "Waitron Cloud queued the email.", null],
   ["already_queued", "Waitron Cloud already queued the email.", null],
-  ["blocked", "Ask the recipient to check their address", null],
+  [
+    "blocked",
+    "Waitron Cloud kept this address blocked. This attempt did not use a 30-day lift.",
+    null,
+  ],
   ["cooldown", "once every 30 days", 3600],
-  ["unknown", "Use Retry email to check the previous attempt", null],
+  [
+    "unknown",
+    "Waitron Cloud could not confirm whether it queued this email. If Waitron Cloud still cannot confirm it, Waitron waits 24 hours from the previous attempt before it can send another copy.",
+    null,
+  ],
   ["refused", "Waitron Cloud did not queue the email", null],
   ["paused", "Waitron Cloud has paused paid email", null],
   ["allowance_exhausted", "used its email allowance in Waitron Cloud", null],
@@ -356,12 +366,12 @@ it.each([
     }
     if (status === "cooldown") {
       expect(q(el, ".failure-row wt-notice")?.textContent).toContain(
-        "You can try again from 2 Dec 2026 13:00.",
+        "The next lift is available from 2 Dec 2026 13:00.",
       );
       setLocale("es-ES");
       await vi.waitFor(() => {
         expect(q(el, ".failure-row wt-notice")?.textContent).toContain(
-          "Puedes volver a intentarlo desde 2 dic 2026 13:00.",
+          "El siguiente desbloqueo estará disponible a partir del 2 dic 2026 13:00.",
         );
       });
     }
