@@ -781,6 +781,8 @@ describe("A1515 a bill left owing less than it was paid", () => {
       const balance = await balanceOf(billId);
       expect(balance).toMatchObject({ status: "placed", overpaid: "5.00" });
       expect(balance.dayClosed === true).toBe(dayClosed);
+      const { saleId } = balance;
+      if (typeof saleId !== "string") throw new Error("Expected the issued bill's sale id");
       const receipt = await filedFor(venue, billId);
 
       await printingReceipts(true, async () => {
@@ -789,7 +791,7 @@ describe("A1515 a bill left owing less than it was paid", () => {
         expect(kept.json).toMatchObject({
           status: "settled",
           overpaid: "0.00",
-          saleId: balance.saleId,
+          saleId,
         });
       });
 
@@ -803,7 +805,7 @@ describe("A1515 a bill left owing less than it was paid", () => {
       expect(after.ticket.invoiceNumber).toBe(receipt.ticket.invoiceNumber);
       expect(after.issuedAt).toBe(receipt.issuedAt);
       expect(after.record).toEqual(receipt.record);
-      expect(await venue.db.$count(printJobs, eq(printJobs.saleId, balance.saleId!))).toBe(0);
+      expect(await venue.db.$count(printJobs, eq(printJobs.saleId, saleId))).toBe(0);
     },
   );
 
