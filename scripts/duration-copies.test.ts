@@ -13,11 +13,11 @@ import { expect, it } from "vitest";
 const root = join(import.meta.dirname, "..");
 const SHARED = "packages/shared/src/duration-format.ts";
 const COPIES = [
-  /\}(?:\s|\\u00a0)*h(?:\s|\\u00a0)*\$\{/g,
-  /(?<!\$)\{\w+\}(?:\s|\\u00a0)*h(?:\s|\\u00a0)*\{\w+\}/g,
+  /\}(?:\s|\\u00[aA]0)*h(?:\s|\\u00[aA]0)*\$\{/g,
+  /(?<!\$)\{\w+\}(?:\s|\\u00[aA]0)*h(?:\s|\\u00[aA]0)*\{\w+\}/g,
 ];
 
-it("writes every hours-and-minutes length on screen through the shared formatDayLength", () => {
+it("writes every hours-and-minutes length through the shared formatters", () => {
   const files = execFileSync("git", ["ls-files", "-z", "--", "apps", "packages"], {
     cwd: root,
     encoding: "utf8",
