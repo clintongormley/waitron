@@ -536,8 +536,8 @@ export const ALERT_MESSAGES: Readonly<
     },
   },
   "route.dish_not_sent": {
-    en: "Paid order {orderNumber} has dishes no prep station could take: {dishes}. They were not sent to the station. Dishes can be left without a destination if a station is closed without a replacement or no default station is active.",
-    es: "El pedido pagado {orderNumber} tiene platos que ninguna estación de preparación podía recibir: {dishes}. No se han enviado a la estación. Los platos pueden quedarse sin destino si una estación está cerrada sin sustituta o no hay ninguna estación predeterminada activa.",
+    en: "Dishes from paid order {orderNumber} could not be sent to a prep station: {dishes}. Dishes can be left without a destination if a station is closed without a replacement or no default station is active.",
+    es: "No se pudieron enviar a una estación de preparación estos platos del pedido pagado {orderNumber}: {dishes}. Los platos pueden quedarse sin destino si una estación está cerrada sin sustituta o no hay ninguna estación predeterminada activa.",
     variants: {
       allergyUnanswered: {
         mode: "replace",

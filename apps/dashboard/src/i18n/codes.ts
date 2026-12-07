@@ -1728,8 +1728,8 @@ export const CODE_MESSAGES: Readonly<
     es: "Los importes o el desglose de IVA de la compra no son válidos.",
   },
   "shared.invalid_decimal": {
-    en: "The amount is invalid. The expected format omits extra zeros at the start and uses a point for decimals.",
-    es: "El importe no es válido. El formato usa un punto decimal y omite los ceros iniciales innecesarios.",
+    en: "The value is invalid.",
+    es: "El valor no es válido.",
   },
   "shared.decimal_overflow": {
     en: "That amount is too large",

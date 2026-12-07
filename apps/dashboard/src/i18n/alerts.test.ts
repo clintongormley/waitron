@@ -128,10 +128,10 @@ it("names the dishes a paid order could not send to the station", () => {
     orderLabel: null,
   };
   expect(alertMessage("route.dish_not_sent", params, "en")).toBe(
-    "Paid order 42 has dishes no prep station could take: Croquetas, Pulpo. They were not sent to the station. Dishes can be left without a destination if a station is closed without a replacement or no default station is active.",
+    "Dishes from paid order 42 could not be sent to a prep station: Croquetas, Pulpo. Dishes can be left without a destination if a station is closed without a replacement or no default station is active.",
   );
   expect(alertMessage("route.dish_not_sent", params, "es")).toBe(
-    "El pedido pagado 42 tiene platos que ninguna estación de preparación podía recibir: Croquetas, Pulpo. No se han enviado a la estación. Los platos pueden quedarse sin destino si una estación está cerrada sin sustituta o no hay ninguna estación predeterminada activa.",
+    "No se pudieron enviar a una estación de preparación estos platos del pedido pagado 42: Croquetas, Pulpo. Los platos pueden quedarse sin destino si una estación está cerrada sin sustituta o no hay ninguna estación predeterminada activa.",
   );
 });
 

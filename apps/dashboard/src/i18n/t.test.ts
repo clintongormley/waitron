@@ -122,12 +122,19 @@ it.each([
   expect(message).toContain(noSave);
 });
 
-it.each(["ca-ES", "ca-ES-valencia"])(
+it.each([
+  ["ca-ES", "El servidor s’ha reiniciat abans que les factures de {month} estiguessin a punt."],
+  [
+    "ca-ES-valencia",
+    "El servidor s’ha reiniciat abans que les factures de {month} estigueren a punt.",
+  ],
+])(
   "names the failed invoice preparation and unconfirmed menu schedule in the %s notices",
-  (locale) => {
+  (locale, restarted) => {
     expect(t("tax_office.notice_failed", locale)).toBe(
       "No s’han pogut preparar les factures de {month}.",
     );
+    expect(t("tax_office.notice_restarted", locale)).toBe(restarted);
     expect(t("menus.schedule_not_saved", locale)).toBe(
       "No s’ha confirmat el canvi de programació de {name}.",
     );
