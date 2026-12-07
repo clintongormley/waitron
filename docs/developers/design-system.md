@@ -8224,7 +8224,9 @@ no Back on its answers; its amounts are worked out from the Counter's own lines,
 those lines and the order's discounts were read at the revision the cancel's read names. On a wide till it
 is the tables' panel, placed by the same rule against the basket row whose Cancel or × opened it
 (that row as `clear`, Pay as `floor`); on a phone it rises from the bottom. While it is open, that
-row is boxed as an opened row is, so two identical dishes are told apart. There a
+row is boxed as an opened row is, `--wt-space-2` in from both its edges, so two identical dishes are
+told apart; its name starts `--wt-space-3` inside the border, and its price and buttons move in to stay
+inside it. There a
 changed read, a refusal of the row's lines, or a refusal because someone else changed the order
 reads the order again and opens the sheet afresh on its answers for what is left, saying the refusal
 (for the row's lines, as above); it closes saying the dish changed when the fresh read leaves nothing
@@ -8796,7 +8798,8 @@ Cases: `apps/dashboard/src/screens/box-status-screen.test.ts`, its `box-status-s
 
 A full Counter basket row (a sent dish's, a set menu's or a custom item's) starts its name where a
 compact row starts its quantity: `--wt-space-3` in from the basket's edge, `--wt-space-4` in a
-round's basket. A menu-ended row's amber edge is part of that inset. A saved Counter row's × removes an unsent dish locally. On a sent dish it opens the Cancel sheet,
+round's basket. A menu-ended row's amber edge is part of that inset. While a row's Cancel sheet is
+open, its name starts inside the row's box instead (see "The order's sent rows (till)"). A saved Counter row's × removes an unsent dish locally. On a sent dish it opens the Cancel sheet,
 as does the row's Cancel action; a cancel refreshes the saved basket,
 or, when the cancellation settles the order, opens its receipt and clears the basket.
 Discard opens a held order when its sent dishes still need cancellation. A kept charge stays payable.
