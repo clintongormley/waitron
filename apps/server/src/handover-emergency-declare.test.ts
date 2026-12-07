@@ -48,6 +48,7 @@ import { readNodeIdentityKey } from "./node-identity.js";
 import { SWITCH_PROOF_COOKIE, makeSwitchProof } from "./handover-switch-proof.js";
 import { TOTP_KEY_RING } from "./testing/authenticator.js";
 import { confineTo } from "./testing/session-holding.js";
+import { boxHostnameFor } from "./box-name.js";
 import { mintBoxAuthority, startBoxServer } from "./testing/box-authority.js";
 import {
   ADMIN,
@@ -174,6 +175,7 @@ function service(
     https = true,
     step = "declare",
     headers: Record<string, string> = {},
+    env: Record<string, unknown> = {},
   ) => {
     const socket = new TLSSocket(new Socket());
     sockets.push(socket);
@@ -184,7 +186,7 @@ function service(
         headers: { "content-type": "application/json", origin, ...headers },
         body: JSON.stringify(body),
       },
-      https ? { incoming: { socket } } : {},
+      https ? { incoming: { socket }, ...env } : env,
     );
     return {
       status: response.status,
@@ -199,6 +201,7 @@ function service(
         copy?: { identifier: string; lastChangeAtMs: number | null };
         joinedAtMs?: number | null;
         options?: { challenge: string };
+        origin?: string;
         operation?: { operationId: string; reason: string; declaredAtMs: number } | null;
         declaration?: {
           body: {
@@ -635,6 +638,17 @@ it.each(["backup", "passkey-challenge"])(
     expect(answer.body).toEqual({ error: { code: "node.operation_page_required", params: {} } });
   },
 );
+
+it("names this box's own address with its passkey challenge, not the venue's", async () => {
+  const answer = await service("https://waitron.local").post({}, true, "passkey-challenge");
+  expect(answer.body.origin).toBe(`https://${boxHostnameFor(standby.nodeId)}`);
+});
+
+it("names a remote staff request's own address with its passkey challenge", async () => {
+  const s = service("https://remote.example", { origin: "https://waitron.local" });
+  const answer = await s.post({}, true, "passkey-challenge", {}, { remoteStaff: true });
+  expect(answer.body.origin).toBe("https://remote.example");
+});
 
 it("requires HTTPS on the box's own origin", async () => {
   expect((await service().post(request, false)).body.error?.code).toBe(

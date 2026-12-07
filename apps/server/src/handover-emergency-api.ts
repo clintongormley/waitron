@@ -73,7 +73,8 @@ import {
   type SwitchSignIn,
   type SwitchSignInRequest,
 } from "./handover-switch-proof.js";
-import { managementSite } from "./request-from-box.js";
+import { managementOriginFor, managementSite } from "./request-from-box.js";
+import { ownContactUrl } from "./box-name.js";
 import { currentBinding, peerKeyOf, signAsThisBox } from "./handover-signing.js";
 import { advanceHandoverTx, beginHandoverTx, readHandoverEnvelope } from "./handover-store.js";
 import type { Logger } from "./logger.js";
@@ -688,7 +689,9 @@ export function mountHandoverEmergencyApi(
     boundary(c, log, async () => {
       c.header("Cache-Control", "no-store");
       requireNodeOperationHttps(c);
-      return c.json({ options: await switchSignIn.challenges.make(managementSite(c, deps).rpId) });
+      const options = await switchSignIn.challenges.make(managementSite(c, deps).rpId);
+      const origin = managementOriginFor(c, ownContactUrl(deps.origin, deps.nodeId));
+      return c.json({ options, origin });
     }),
   );
   return {
