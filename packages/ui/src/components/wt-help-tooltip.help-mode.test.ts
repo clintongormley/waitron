@@ -71,6 +71,23 @@ test("while help is on it hangs over its box's top trailing corner and still tak
   expect(Math.abs(centre.y - corner.top)).toBeLessThanOrEqual(1);
 });
 
+test("inline help makes room beside its label only while help is on", async () => {
+  const { span, badge } = await mountBadge('mode="help-mode" placement="inline"');
+  expect(span.getBoundingClientRect().width).toBe(300);
+  expect(badge.checkVisibility()).toBe(false);
+
+  await turnHelp(true, badge);
+  const target = parts(badge).button.getBoundingClientRect();
+  const label = span.getBoundingClientRect();
+  expect(label.width).toBe(300 - 24 - 8);
+  expect(target.left - label.right).toBe(8);
+  expect(target.top).toBe(label.top);
+
+  await turnHelp(false, badge);
+  expect(span.getBoundingClientRect().width).toBe(300);
+  expect(badge.checkVisibility()).toBe(false);
+});
+
 test("in a right-to-left page it hangs over the top left corner", async () => {
   const { container, badge } = await mountBadge();
   container.setAttribute("dir", "rtl");

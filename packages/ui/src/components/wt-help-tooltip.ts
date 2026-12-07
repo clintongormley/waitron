@@ -50,12 +50,16 @@ export class WtHelpTooltip extends LitElement {
 
       /* Hangs over the top trailing corner of the nearest positioned box: a primitive that offers a
          help slot positions the slot's wrapper. */
-      :host([mode="help-mode"][data-help-on]) {
+      :host([mode="help-mode"][data-help-on]:not([placement="inline"])) {
         position: absolute;
         inset-block-start: 0;
         inset-inline-end: 0;
         margin-block-start: calc(var(--wt-help-badge-target) / -2);
         margin-inline-end: calc(var(--wt-help-badge-target) / -2);
+      }
+
+      :host([mode="help-mode"][placement="inline"]) {
+        flex: none;
       }
 
       :host([mode="help-mode"]) button {

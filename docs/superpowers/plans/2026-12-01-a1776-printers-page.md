@@ -360,6 +360,9 @@ confirms the design record. The queue quotes the owner's “go” in waitron-e7 
    Printers, Print queue, Print agents and their windows to `relativeTime()`. Keep the original
    timestamps for sorting and show the exact date and time on demand. Check that the elapsed
    words update without rereading the lists.
+7. On 7 December at 10:13 CET the watcher cleared shared inline placement for the Help badge.
+   Use it in Print agents, menu rows, Floor plans and the Calendar key. Menu rows keep their larger
+   tap target. Compare each existing caller before and after the change.
 
 **Estimate.** About 210 product and 135 test lines, plus the relocated table rendering and guides.
 The screen is 5,737 lines at `c39a055617` against a cap of 5,750.

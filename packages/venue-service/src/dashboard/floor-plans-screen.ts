@@ -90,11 +90,6 @@ export class FloorPlansScreen extends LitElement {
         align-items: center;
         gap: var(--wt-space-2);
       }
-      .title wt-help-tooltip[data-help-on] {
-        position: static;
-        margin: 0;
-        flex: none;
-      }
       h1,
       h2,
       h3 {
@@ -845,6 +840,7 @@ export class FloorPlansScreen extends LitElement {
         <h1>${t("floor_plans.title")}</h1>
         <wt-help-tooltip
           mode="help-mode"
+          placement="inline"
           aria-label=${t("floor_plans.help_label")}
           guide-href=${guideHref("floor-plans")}
           guide-label=${t("floor_plans.guide")}

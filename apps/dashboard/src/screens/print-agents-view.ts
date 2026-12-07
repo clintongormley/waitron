@@ -30,11 +30,6 @@ export const printAgentsStyles = css`
     margin: 0;
     line-height: var(--wt-space-5);
   }
-  .print-agents-intro wt-help-tooltip[data-help-on] {
-    position: static;
-    margin: 0;
-    flex: none;
-  }
   #agents-table::part(agent-bluetooth-reason) {
     display: block;
     max-inline-size: calc(7 * var(--wt-space-6));
@@ -63,6 +58,7 @@ export function printAgentsIntro(): TemplateResult {
       <span class="print-agents-intro-label">${t("printers.agents_intro")}</span>
       <wt-help-tooltip
         mode="help-mode"
+        placement="inline"
         aria-label=${fill("help.badge_label", { part: t("printers.agents_title") })}
         guide-href=${guideHref("printers.print-agents")}
         guide-label=${t("help.guide_link")}

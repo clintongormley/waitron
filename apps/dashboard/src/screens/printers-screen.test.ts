@@ -2160,6 +2160,9 @@ describe("printers-screen", () => {
       await userEvent.click(trigger);
       const popup = help.shadowRoot!.querySelector(":popover-open")!;
       expect(popup.getBoundingClientRect().top).toBeGreaterThan(label.bottom);
+      if (locale === "es-ES") {
+        expect(help.textContent).toContain("del ordenador o la tableta donde está conectada");
+      }
     },
   );
 
