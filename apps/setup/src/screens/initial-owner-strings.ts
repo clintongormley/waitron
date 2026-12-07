@@ -24,7 +24,8 @@ export const initialOwnerStrings = {
     stopConfirm: "Stop this setup",
     stopped:
       "This setup is stopped, and nothing is deleted. Reconnect: then Start again and Recover from backup show what they would delete before they delete anything.",
-    stopNotAccepted: "The box did not accept a stop from this page, so nothing changed.",
+    stopNotAccepted:
+      "The box did not accept a stop from this page, so nothing changed. It stops a setup only from its own page over a secure connection, so from this page Start again and Recover from backup are refused the same way.",
     stopUnanswered:
       "This page got no answer it could read from the stop. The box may have restarted: Reconnect reads the setup again and shows where it stands.",
     stopReadUnanswered:
@@ -94,7 +95,7 @@ export const initialOwnerStrings = {
     stopped:
       "Esta configuración está detenida y no se ha borrado nada. Reconecta: después, Empezar de nuevo y Recuperar desde una copia muestran lo que borrarían antes de borrar nada.",
     stopNotAccepted:
-      "El servidor no aceptó detener la configuración desde esta página, así que no cambió nada.",
+      "El servidor no aceptó detener la configuración desde esta página, así que no cambió nada. Solo la detiene desde su propia página con una conexión segura, así que desde esta página Empezar de nuevo y Recuperar desde una copia se rechazan igual.",
     stopUnanswered:
       "Esta página no recibió una respuesta que pudiera leer al detener la configuración. Puede que el servidor se haya reiniciado: Reconectar vuelve a leer la configuración y muestra en qué punto está.",
     stopReadUnanswered:
@@ -168,7 +169,7 @@ export const initialOwnerCa: Record<keyof typeof initialOwnerStrings.en, string>
   stopped:
     "La configuració s’ha aturat i no s’ha esborrat res. Tria Torna a connectar. Després, Torna a començar i Recupera una còpia de seguretat et mostraran què esborraran abans de fer-ho.",
   stopNotAccepted:
-    "El servidor no ha permès aturar la configuració des d’aquesta pàgina. No s’ha fet cap canvi.",
+    "El servidor no ha permès aturar la configuració des d’aquesta pàgina. No s’ha fet cap canvi. Només es pot aturar des de la pàgina del servidor amb una connexió segura. Les opcions Torna a començar i Recupera una còpia de seguretat tampoc es poden fer servir des d’aquí.",
   stopUnanswered:
     "La pàgina no ha pogut llegir la resposta a l’ordre d’aturar la configuració. Pot ser que el servidor s’hagi reiniciat. Tria Torna a connectar per consultar-ne l’estat.",
   stopReadUnanswered:
@@ -229,7 +230,7 @@ export const initialOwnerValencia = {
   stopped:
     "La configuració s’ha parat i no s’ha esborrat res. Tria Torna a connectar. Després, Torna a començar i Recupera una còpia de seguretat et mostraran què esborraran abans de fer-ho.",
   stopNotAccepted:
-    "El servidor no ha permés parar la configuració des d’esta pàgina. No s’ha fet cap canvi.",
+    "El servidor no ha permés parar la configuració des d’esta pàgina. No s’ha fet cap canvi. Només es pot parar des de la pàgina del servidor amb una connexió segura. Les opcions Torna a començar i Recupera una còpia de seguretat tampoc es poden fer servir des d’ací.",
   stopUnanswered:
     "La pàgina no ha pogut llegir la resposta a l’ordre de parar la configuració. Pot ser que el servidor s’haja reiniciat. Tria Torna a connectar per a consultar-ne l’estat.",
   stopReadUnanswered:

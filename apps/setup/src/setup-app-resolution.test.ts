@@ -1761,10 +1761,10 @@ it("the stop confirmation says it cannot be undone and ends the setup for whoeve
     "Esta configuración está detenida y no se ha borrado nada. Reconecta: después, Empezar de nuevo y Recuperar desde una copia muestran lo que borrarían antes de borrar nada.",
   );
   expect(en.stopNotAccepted).toBe(
-    "The box did not accept a stop from this page, so nothing changed.",
+    "The box did not accept a stop from this page, so nothing changed. It stops a setup only from its own page over a secure connection, so from this page Start again and Recover from backup are refused the same way.",
   );
   expect(es.stopNotAccepted).toBe(
-    "El servidor no aceptó detener la configuración desde esta página, así que no cambió nada.",
+    "El servidor no aceptó detener la configuración desde esta página, así que no cambió nada. Solo la detiene desde su propia página con una conexión segura, así que desde esta página Empezar de nuevo y Recuperar desde una copia se rechazan igual.",
   );
   expect(en.stopReadUnanswered).toBe(
     "This page got no answer it could read from the box, so nothing was stopped. Start again and Recover from backup ask the box again; Reconnect reads the setup again and shows where it stands.",
