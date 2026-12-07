@@ -310,6 +310,36 @@ export function appliesAtOnce(
   );
 }
 
+/**
+ * The muted lines above the button: the box's facts, and the bill's before and after when the
+ * bill would reach zero or be fully paid. A plain "takes off" adds nothing to the button's amount.
+ * `received` is what the bill has already taken; unknown, only a zero total counts as paid.
+ */
+export function factLines(
+  choice: AdjustmentChoice,
+  preview: AdjustmentPreview,
+  received: string | null | undefined,
+): string[] {
+  const facts = previewFacts(choice, preview);
+  const { before, after } = preview.billTotal;
+  const plain =
+    compareDecimal(subtractDecimal(decimal(before), decimal(after)), decimal(preview.reduction)) ===
+    0;
+  const ends =
+    compareDecimal(decimal(after), decimal("0")) <= 0 ||
+    (received !== null &&
+      received !== undefined &&
+      compareDecimal(decimal(after), decimal(received)) <= 0);
+  const bill = !plain
+    ? facts.billChange
+    : ends
+      ? t("adjust.bill_goes")
+          .replace("{before}", () => money(before))
+          .replace("{after}", () => money(after))
+      : null;
+  return [facts.replaces, facts.nearest, bill].filter((line): line is string => line !== null);
+}
+
 /** The step a refusal is shown on, and its words. */
 export function refusalStep(
   code: string,

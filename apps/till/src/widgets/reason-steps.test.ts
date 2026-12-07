@@ -188,3 +188,20 @@ it("the few-words step shows a refusal of the note under the note", async () => 
   const clear = await draw(fewWordsStep(fewWords().view));
   expect(clear.querySelector("wt-input")!.error).toBe("");
 });
+
+it("a describe option replaces each reason's line, the few-words line among them", async () => {
+  const host = await draw(
+    reasonStep(reasons({ need: "required", describe: (chosen) => `${chosen.name} words` }).view),
+  );
+  expect(host.querySelector('[data-reason="house"]')!.getAttribute("description")).toBe(
+    "House words",
+  );
+  expect(host.querySelector('[data-reason="other"]')!.getAttribute("description")).toBe(
+    "Other words",
+  );
+});
+
+it("the few-words step's button can be primary", async () => {
+  const host = await draw(fewWordsStep(fewWords({ note: "cold", variant: "primary" }).view));
+  expect(host.querySelector("wt-button")!.getAttribute("variant")).toBe("primary");
+});

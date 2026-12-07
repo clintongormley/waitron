@@ -16,6 +16,7 @@ import {
   coveredAmount,
   discountChoice,
   discountKinds,
+  factLines,
   finishesOnTap,
   offeredReasons,
   previewFacts,
@@ -694,5 +695,38 @@ describe("refusalStep", () => {
       message: t("adjust.over_simplified_limit"),
     });
     expect(at("made.up").message).toBe("Request unsuccessful, please try again.");
+  });
+});
+
+describe("factLines", () => {
+  const comp = { action: "comp" as const, reasonId: "Free", note: null };
+  const plain = preview({ reduction: "7.80", billTotal: { before: "30.00", after: "22.20" } });
+
+  it("says nothing when the button's amount is all there is to say", () => {
+    expect(factLines(comp, plain, "0.00")).toEqual([]);
+    expect(factLines(comp, plain, undefined)).toEqual([]);
+  });
+
+  it("gives the bill's before and after when it would reach zero or be fully paid", () => {
+    const zero = preview({ reduction: "7.80", billTotal: { before: "7.80", after: "0.00" } });
+    expect(factLines(comp, zero, undefined)).toEqual(["The bill goes from €7.80 to €0.00"]);
+    expect(factLines(comp, plain, "22.20")).toEqual(["The bill goes from €30.00 to €22.20"]);
+  });
+
+  it("gives the box's facts: the set menu's change, what it replaces, the nearest amount", () => {
+    expect(
+      factLines(
+        comp,
+        preview({ reduction: "1.60", billTotal: { before: "14.00", after: "20.40" } }),
+        "0.00",
+      ),
+    ).toEqual(["The bill goes from €14.00 to €20.40"]);
+    const replaces = { action: "comp" as const, percentBp: null, amount: "14.00" };
+    expect(factLines(comp, { ...plain, replaces }, "0.00")).toEqual([
+      previewFacts(comp, { ...plain, replaces }).replaces,
+    ]);
+    const asked = { action: "discount_amount" as const, reasonId: "A", note: null, amount: "3.27" };
+    const nearest = preview({ reduction: "3.28", billTotal: { before: "30.00", after: "26.72" } });
+    expect(factLines(asked, nearest, "0.00")).toEqual([previewFacts(asked, nearest).nearest]);
   });
 });
