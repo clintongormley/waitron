@@ -809,13 +809,14 @@ _2026-12-07 (as built, PR 6): each refusal says what failed and stops (owner, 20
 4), so the second sentences of reopen_first, give_back_open, unpaid_unsupported, customer_unchanged
 and customer_different are cut; give_back_open reads "A refund on this invoice is still under way."
 (the till names that action Refund); customer_unchanged reads "These details match the invoice, so
-nothing was issued."; unpaid_unsupported became one sentence per reason the box sends with
-`sale.reissue_not_admitted` (not fully paid; took an advance off, or was taken off another bill as
+nothing was issued."; unpaid_unsupported became one sentence per reason core gives with
+`sale.reissue_not_admitted` (not fully paid, which no route reaches; took an advance off, or was taken off another bill as
 one; is an advance), worded by `customer_change.not_fully_paid`, `customer_change.advance_taken_off`
 and `customer_change.is_advance`; sale.customer_different and sale.customer_fix_after_difference
 are not worded, as the route moves the invoice instead (apps/server/src/customer-change.ts, MOVES);
 `already_moved` reads "This invoice has already gone to another customer."
-(`customer_change.already_moved`)._
+(`customer_change.already_moved`); reopen_first, not_fully_paid, advance_taken_off and is_advance
+drop "here" and "yet"._
 
 `{sent}` reuses CORRECT-FULL-INVOICE PR 5's "is printing" / "is being emailed to …" / "has been
 emailed to …".
