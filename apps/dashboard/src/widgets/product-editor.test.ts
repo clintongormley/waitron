@@ -2095,19 +2095,24 @@ describe.each([
       const link = row.querySelector<HTMLAnchorElement>(`a[data-test="${test}"]`);
       expect(link?.getAttribute("href")).toBe(href);
       expect(link?.draggable).toBe(false);
+      const gesture = { bubbles: true, composed: true, cancelable: true };
       for (const event of [
-        new MouseEvent("click", { cancelable: true, ctrlKey: true }),
-        new MouseEvent("click", { cancelable: true, metaKey: true }),
-        new MouseEvent("auxclick", { cancelable: true, button: 1 }),
+        new MouseEvent("click", { ...gesture, ctrlKey: true }),
+        new MouseEvent("click", { ...gesture, metaKey: true }),
+        new MouseEvent("auxclick", { ...gesture, button: 1 }),
       ]) {
         const offered = vi.fn((event: Event) => {
           const browserDefault = !event.defaultPrevented;
           event.preventDefault();
           return browserDefault;
         });
-        link!.addEventListener(event.type, offered, { once: true });
-        link!.dispatchEvent(event);
-        expect(offered).toHaveReturnedWith(true);
+        window.addEventListener(event.type, offered, { once: true });
+        try {
+          link!.dispatchEvent(event);
+          expect(offered).toHaveReturnedWith(true);
+        } finally {
+          window.removeEventListener(event.type, offered);
+        }
       }
     }
     expect(edits).toEqual([]);
@@ -2211,7 +2216,15 @@ it("opens an attached list after the pointer moves slightly on its row", async (
     button: "left",
     clickCount: 1,
   });
-  await mouse.send("Input.dispatchMouseEvent", { type: "mouseMoved", x: x + 7, y, buttons: 1 });
+  for (const distance of [1, 2, 3, 4, 5, 7]) {
+    await mouse.send("Input.dispatchMouseEvent", {
+      type: "mouseMoved",
+      x: x + distance,
+      y,
+      button: "left",
+      buttons: 1,
+    });
+  }
   await mouse.send("Input.dispatchMouseEvent", {
     type: "mouseReleased",
     x: x + 7,
@@ -2333,7 +2346,7 @@ it("still reorders attached rows from the drag handle's keyboard, asking for no 
   expect(edits).toEqual([]);
 });
 
-it("keeps an attached row's click from reaching the row around its button", async () => {
+it("keeps an attached row's click from reaching the row around its link", async () => {
   const { el, edits } = await mountTwoAttached();
   const reached = vi.fn();
   attachedRow(el, "extras:sauces").addEventListener("click", reached);
@@ -2425,7 +2438,7 @@ it.each(["light", "dark"] as const)(
 );
 
 describe("where focus goes when the list editor an attached row asked for closes", () => {
-  it("goes back to the row's button when the row asked", async () => {
+  it("goes back to the row's link when the row asked", async () => {
     const { el, edits } = await mountTwoAttached();
     const activator = openModifier(el, "options:cooked");
     activator.focus();
@@ -2508,7 +2521,7 @@ describe("focus handed back before the editor draws its controls enabled again",
     await expect.poll(() => el.shadowRoot!.activeElement).toBe(addModifier(el));
   });
 
-  it("goes back to the row's button once it is drawn enabled", async () => {
+  it("goes back to the row's link once its related form has closed", async () => {
     const { el, edits } = await mountTwoAttached();
     const activator = openModifier(el, "options:cooked");
     activator.click();

@@ -746,10 +746,10 @@ See [device equipment defaults](backlog/till.md#device-equipment-defaults-w100-1
   providers. Edit and the swatch link to the editor for a saved section in Menu Structure.
   Edit links to the placement editor for a saved included menu. Structure's Edit product and photo
   links open the editor over the same menu. Saved variant rows and Edit link to the small form from
-  Products and Menu Structure. Open links to the full variant editor. Attached Extra and Option
-  lists open in their own library editor in a new tab. Option rows inside those forms, other tables
-  and item mentions are still open. The dashboard's To approve and Hours pages open a worker's day,
-  and a finished day, in the editor with no address (left by A1817-2 cut 6). Lane H.
+  Products and Menu Structure. Open links to the full variant editor. You can open attached Extra
+  and Option lists in their own library editor in a new tab. Option rows inside those forms, other
+  tables and item mentions are still open. The dashboard's To approve and Hours pages open a
+  worker's day, and a finished day, in the editor with no address (left by A1817-2 cut 6). Lane H.
   [spec](superpowers/specs/2026-12-04-items-open-as-links-design.md).
 
 - **A venue without Cloud gets no dashboard email codes, texts or Google sign-in (left by A1437).**

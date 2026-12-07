@@ -864,12 +864,10 @@ export class ProductEditor extends LitElement {
       this.shadowRoot!.querySelector<HTMLElement>(`[data-test=add-${control}]`),
     );
   }
-  /** The nested form's screen may hand focus back before this editor has drawn the control enabled
-   * again, and a disabled control does not take focus; then it waits for that update. It gives up if
-   * focus has moved meanwhile, even to the page body. */
+  /** If the opener cannot take focus yet, try again after the update only while focus stays put. */
   private async focusOnceEnabled(find: () => HTMLElement | null | undefined): Promise<void> {
     const target = find();
-    if (target?.getAttribute("aria-disabled") !== "true") target?.focus();
+    target?.focus();
     if (!target || this.shadowRoot!.activeElement === target) return;
     const before = deepActiveElement();
     await this.updateComplete;
