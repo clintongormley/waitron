@@ -473,7 +473,9 @@ describe("A773 pass screen: app", () => {
   it("a kitchen Pass shows the board but hides Fire when it cannot mark orders ready", async () => {
     const { el } = await mountDisplay("pass", ["run-the-pass"]);
     expect(passScreen(el)?.monitor).toBe(false);
-    expect(boardOf(el)).not.toBeNull();
+    expect(boardOf(el)?.shadowRoot?.querySelector('[data-card="group:g-1"]')).toBeInstanceOf(
+      HTMLElement,
+    );
     expect(fireButton(el)).toBeNull();
   });
 
