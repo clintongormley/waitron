@@ -51,7 +51,8 @@ export class CustomerChangeFlow {
     this.#deps.host.requestUpdate();
   }
 
-  /** The end line for the ticket's receipt: only on the opening the change made, "" on any other. */
+  /** The end line for the ticket's receipt: on the opening the change made or, when that fails, on
+   * the ticket it was made from; "" on any other. */
   lineFor(receipt: object | null): string {
     return this.#done !== null && this.#done.receipt === receipt ? this.#done.line : "";
   }
