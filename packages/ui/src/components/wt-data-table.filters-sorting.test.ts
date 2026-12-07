@@ -461,7 +461,7 @@ test("a flat tree search ignores searchOpensPath: a row its candidates leave out
   );
 });
 
-test("a filter alone in an opted-in tree shows only the folders that hold a matching row", async () => {
+test("a filter alone in an opted-in tree shows only the rows its candidates keep, such as folders that hold a matching row", async () => {
   const productStatus: Record<string, string> = { espresso: "active", iced: "off" };
   const isFolder = (row: TreeRow) => !(row.id in productStatus);
   const el = await treeTable({
@@ -491,7 +491,6 @@ test("a filter alone in an opted-in tree shows only the folders that hold a matc
       const holding = new Set(rows.filter((row) => !isFolder(row)).map((row) => row.parent));
       return rows.filter((row) => !isFolder(row) || holding.has(row.id));
     },
-    rowCollapsible: () => false,
   });
   expect(el.shownKeys()).toEqual(["hot", "espresso", "cold", "iced", "empty"]);
   el.chooseFilter("name", ["active"]);
