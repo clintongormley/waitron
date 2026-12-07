@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import type { LitElement } from "lit";
-import { setHelpMode } from "@waitron/ui";
+import { setHelpMode, type WtMenuRow } from "@waitron/ui";
 import { cleanupWidgets, mountWidget, openTillMore } from "./test-helpers.js";
 import "./till-shell.js";
 import type { TillShell } from "./till-shell.js";
@@ -217,7 +217,7 @@ describe("till-shell's menu badges", () => {
       const el = await mountShell(till, 1280);
       const more = await openTillMore(el, "phone");
       await settleBadges(more);
-      expect(more.querySelector("wt-menu-row.equipment")?.label).toBe("Hardware");
+      expect(more.querySelector<WtMenuRow>("wt-menu-row.equipment")?.label).toBe("Hardware");
       for (const key of ["profile.open", "equipment.open"] as const) {
         const label = t(key);
         expect(badgeButton(option(more, label)).getAttribute("aria-label")).toBe(
