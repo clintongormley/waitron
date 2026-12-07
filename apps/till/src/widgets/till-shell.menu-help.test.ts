@@ -112,7 +112,7 @@ async function settleBadges(menu: Lit): Promise<void> {
 
 describe("till-shell's menu badges", () => {
   it.each(["handheld", "till"] as const)(
-    "with help on, the This device layer badges Equipment and Profile: %s",
+    "with help on, the This device layer badges Hardware and Profile: %s",
     async (form) => {
       const [props, width] = forms[form];
       setHelpMode(true);
@@ -217,6 +217,7 @@ describe("till-shell's menu badges", () => {
       const el = await mountShell(till, 1280);
       const more = await openTillMore(el, "phone");
       await settleBadges(more);
+      expect(more.querySelector("wt-menu-row.equipment")?.label).toBe("Hardware");
       for (const key of ["profile.open", "equipment.open"] as const) {
         const label = t(key);
         expect(badgeButton(option(more, label)).getAttribute("aria-label")).toBe(

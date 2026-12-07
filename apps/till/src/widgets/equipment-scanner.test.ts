@@ -100,7 +100,7 @@ describe("till-equipment-scanner", () => {
   });
 
   it.each([
-    ["en", "That is not a Waitron equipment label"],
+    ["en", "That is not a Waitron hardware label"],
     ["es", es["equipment.scan_not_ours"]],
   ] as const)("a foreign QR is called a label, not a sticker (%s)", async (locale, words) => {
     setLocale(locale);
@@ -108,6 +108,7 @@ describe("till-equipment-scanner", () => {
     const { el } = await mountScanner("any");
 
     await expect.poll(() => message(el), { timeout: 10_000 }).toBe(words);
+    expect(message(el)).toContain("hardware");
   });
 
   it("a foreign QR emits nothing, says so, and keeps the camera on", async () => {

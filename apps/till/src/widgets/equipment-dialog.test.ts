@@ -4,6 +4,7 @@ import { chooseOption } from "@waitron/ui/src/test-helpers.js";
 import type { WtCombobox } from "@waitron/ui";
 import { cleanupWidgets, mountWidget, shownOptions } from "./test-helpers.js";
 import { setLocale, t } from "../i18n/t.js";
+import { es } from "../i18n/strings.js";
 import { codeMessage } from "../i18n/codes.js";
 import "./equipment-dialog.js";
 import type { TillEquipmentDialog } from "./equipment-dialog.js";
@@ -120,6 +121,17 @@ function changes(el: TillEquipmentDialog): EquipmentChange[] {
 }
 
 describe("till-equipment-dialog", () => {
+  it.each([
+    ["en", "This device's hardware"],
+    ["es", es["equipment.title"]],
+  ] as const)("names this device's hardware in the window (%s)", async (locale, title) => {
+    setLocale(locale);
+    await mountDialog();
+    const heading = page.getByRole("heading", { name: title, exact: true });
+    await expect.element(heading).toBeVisible();
+    await expect.element(heading).toHaveTextContent(/hardware/i);
+  });
+
   it("shows the equipment roles in the order staff use them", async () => {
     const el = await mountDialog({
       equipment: equipment({ cash_drawer: onDefault("cash_drawer", null, [D1]) }),

@@ -538,9 +538,7 @@ describe("NFC throughout the till", () => {
         },
       }),
     );
-    await vi.waitFor(() =>
-      expect(notice(el)?.message).toContain("could not be read as Waitron equipment"),
-    );
+    await vi.waitFor(() => expect(notice(el)?.message).toBe(t("equipment.nfc_not_ours")));
     expect(requests).toEqual([]);
     nfc.read(`waitron-equipment:reader:${READER_ID}`);
     await vi.waitFor(() => expect(requests).toHaveLength(1));
@@ -633,46 +631,31 @@ describe("NFC throughout the till", () => {
     },
   );
   it.each([
-    ["not-equipment", "text", "utf-8", "could not be read as Waitron equipment"],
-    [
-      `waitron-equipment:drawer:${PRINTER_ID}`,
-      "text",
-      "utf-8",
-      "could not be read as Waitron equipment",
-    ],
-    [
-      `waitron-equipment:reader:${READER_ID}`,
-      "url",
-      "utf-8",
-      "could not be read as Waitron equipment",
-    ],
-    [
-      `waitron-equipment:reader:${READER_ID}`,
-      "text",
-      "invalid-encoding",
-      "could not be read as Waitron equipment",
-    ],
+    ["not-equipment", "text", "utf-8", "equipment.nfc_not_ours"],
+    [`waitron-equipment:drawer:${PRINTER_ID}`, "text", "utf-8", "equipment.nfc_not_ours"],
+    [`waitron-equipment:reader:${READER_ID}`, "url", "utf-8", "equipment.nfc_not_ours"],
+    [`waitron-equipment:reader:${READER_ID}`, "text", "invalid-encoding", "equipment.nfc_not_ours"],
     [
       "waitron-equipment:reader:c45f83b1-3333-4333-8333-333333333333",
       "text",
       "utf-8",
-      "not available",
+      "equipment.scan_not_available",
     ],
-  ])(
+  ] as const)(
     "refuses %s/%s without a request and accepts a later valid label",
-    async (text, type, encoding, message) => {
+    async (text, type, encoding, key) => {
       const { el, requests } = await mountEquipmentApp();
       await signIn(el);
       const nfc = await reader();
       nfc.read(text, type, encoding);
-      await vi.waitFor(() => expect(notice(el)?.message).toContain(message));
+      await vi.waitFor(() => expect(notice(el)?.message).toBe(t(key)));
       expect(requests).toEqual([]);
       nfc.read(`waitron-equipment:reader:${READER_ID}`);
       await vi.waitFor(() => expect(requests).toHaveLength(1));
     },
   );
   it.each([
-    ["en-GB", "That sticker could not be read as Waitron equipment."],
+    ["en-GB", "That sticker could not be read as Waitron hardware."],
     ["es-ES", es["equipment.nfc_not_ours"]],
   ] as const)("says it did not recognise a sticker (%s)", async (locale, words) => {
     const { el } = await mountEquipmentApp();
@@ -680,6 +663,7 @@ describe("NFC throughout the till", () => {
     const nfc = await reader();
     nfc.read("not-equipment");
     await vi.waitFor(() => expect(notice(el)?.message).toBe(words));
+    expect(notice(el)?.message).toContain("hardware");
   });
   it("a sticker this device cannot use opens the equipment list from its notice; another refusal does not", async () => {
     const { el, requests } = await mountEquipmentApp();

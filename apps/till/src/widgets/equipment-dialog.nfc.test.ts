@@ -364,7 +364,7 @@ describe("equipment dialog NFC", () => {
     await el.updateComplete;
     expect(old.signal!.aborted).toBe(true);
     expect(el.shadowRoot!.querySelector("[data-equipment-nfc-message]")!.textContent).toContain(
-      "Tap the equipment",
+      t("equipment.nfc_hint"),
     );
   });
   it("a reading error makes no request and a later valid sticker still works", async () => {
@@ -516,16 +516,16 @@ describe("equipment dialog NFC", () => {
     expect(el.shadowRoot!.querySelector("[data-equipment-row]")).not.toBeNull();
   });
   it.each([
-    ["garbage", "text", "could not be read as Waitron equipment"],
-    [code("printer", "bad-id"), "text", "could not be read as Waitron equipment"],
+    ["garbage", "text", "equipment.nfc_not_ours"],
+    [code("printer", "bad-id"), "text", "equipment.nfc_not_ours"],
     [
       code("reader", "c45f83b1-3333-4333-8333-333333333333"),
       "text",
-      "not available to this device",
+      "equipment.scan_not_available",
     ],
-    [code("reader", READER_ID), "url", "could not be read as Waitron equipment"],
-    [code("drawer", PRINTER_ID), "text", "could not be read as Waitron equipment"],
-  ])("ignores malformed, foreign or non-text record %s/%s", async (text, type, message) => {
+    [code("reader", READER_ID), "url", "equipment.nfc_not_ours"],
+    [code("drawer", PRINTER_ID), "text", "equipment.nfc_not_ours"],
+  ] as const)("ignores malformed, foreign or non-text record %s/%s", async (text, type, key) => {
     installNfc();
     const el = await mount();
     const seen = changes(el);
@@ -533,21 +533,18 @@ describe("equipment dialog NFC", () => {
     await el.updateComplete;
     expect(seen).toEqual([]);
     expect(el.equipment).toBe(NFC_EQUIPMENT);
-    expect(el.shadowRoot!.querySelector("[data-equipment-nfc-message]")!.textContent).toContain(
-      message,
+    expect(el.shadowRoot!.querySelector("[data-equipment-nfc-message]")!.textContent?.trim()).toBe(
+      t(key),
     );
   });
-  it.each([
-    ["en", "That sticker could not be read as Waitron equipment."],
-    ["es", es["equipment.nfc_not_ours"]],
-  ] as const)("says it did not recognise a sticker (%s)", async (locale, words) => {
+  it.each(["en", "es"] as const)("says it did not recognise a sticker (%s)", async (locale) => {
     installNfc();
     setLocale(locale);
     const el = await mount();
     (await reader()).read("garbage");
     await el.updateComplete;
     expect(el.shadowRoot!.querySelector("[data-equipment-nfc-message]")!.textContent!.trim()).toBe(
-      words,
+      t("equipment.nfc_not_ours"),
     );
   });
   it("a wrong-kind tap leaves the armed row waiting for its own kind", async () => {
@@ -718,7 +715,7 @@ describe("equipment dialog NFC", () => {
 
   const line = (el: TillEquipmentDialog) =>
     el.shadowRoot!.querySelector("[data-equipment-nfc-message]")!.textContent!.trim();
-  const HINT = "Tap the equipment’s NFC sticker with your phone.";
+  const HINT = "Tap the NFC sticker on the hardware with your phone.";
   it("says picked up only once the app answers that the tap was stored", async () => {
     installNfc();
     const el = await mount();
@@ -866,7 +863,7 @@ describe("equipment dialog NFC", () => {
       let shown = HINT;
       if (later === "a later tap") {
         (await reader()).read("garbage");
-        shown = "That sticker could not be read as Waitron equipment.";
+        shown = t("equipment.nfc_not_ours");
       } else if (later === "a later choice")
         await chooseOption(
           el.shadowRoot!.querySelector<WtCombobox>('wt-combobox[name="receiptPrinterId"]')!,
