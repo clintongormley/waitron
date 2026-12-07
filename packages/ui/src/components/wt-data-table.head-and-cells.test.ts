@@ -1489,3 +1489,24 @@ for (const tree of [false, true]) {
     expect(linked).toEqual([null, null, "/items/food", null]);
   });
 }
+
+for (const tree of [false, true]) {
+  test(`a filter keeps the whole table at the width of the columns it holds, tree ${tree}`, async () => {
+    await wide();
+    const el = await table({
+      rows: widthRows,
+      columns: [nameColumn, statusColumn],
+      rowParent: tree ? (row) => row.parent : undefined,
+    });
+    const native = () => el.shadowRoot!.querySelector("table")!;
+    const before = headerWidths(el);
+    await chooseActive(el);
+    const held = [...native().querySelectorAll<HTMLTableColElement>("colgroup col")].map((col) =>
+      parseFloat(col.style.width),
+    );
+    expect(held).toHaveLength(2);
+    held.forEach((width, index) => expect(width).toBeCloseTo(before[index]!, 1));
+    expect(parseFloat(native().style.width)).toBeCloseTo(held[0]! + held[1]!, 1);
+    expect(headerWidths(el)).toEqual(before);
+  });
+}
