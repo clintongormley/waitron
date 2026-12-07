@@ -24,8 +24,7 @@ export const initialOwnerStrings = {
     stopConfirm: "Stop this setup",
     stopped:
       "This setup is stopped, and nothing is deleted. Reconnect: then Start again and Recover from backup show what they would delete before they delete anything.",
-    stopNotAccepted:
-      "The box did not accept a stop from this page, so nothing changed. It stops a setup only from its own page over a secure connection, so from this page Start again and Recover from backup are refused the same way. Reconnect keeps everything as it is.",
+    stopNotAccepted: "The box did not accept a stop from this page, so nothing changed.",
     stopUnanswered:
       "This page got no answer it could read from the stop. The box may have restarted: Reconnect reads the setup again and shows where it stands.",
     stopReadUnanswered:
@@ -36,11 +35,11 @@ export const initialOwnerStrings = {
       "Recover from backup first deletes what was entered in the setup that stopped part way.",
     recoverThen: "Then you choose the backup.",
     retireRecover: "Delete the old attempt and recover from a backup.",
-    heldChanged: "The setup changed after this page read it. Try again.",
+    heldChanged: "The setup changed after this page read it.",
     keptFault:
       "The setup database holds records that Waitron never deletes. An unfinished setup should hold none, so this is a fault in Waitron. Deleting this setup is not offered. Reconnect keeps everything as it is.",
     wipeUnavailable:
-      "This box cannot confirm that deleting this setup is safe, so it is not offered. Reconnect keeps everything as it is.",
+      "This box cannot confirm that deleting this setup is safe, so it is not offered.",
     wipeMayHaveFiled:
       "This box cannot show that this setup sent nothing to AEAT, so deleting it is not offered. Reconnect keeps everything as it is.",
     wipeUnexpected:
@@ -54,8 +53,7 @@ export const initialOwnerStrings = {
     wipeInsecure:
       "Deleting this setup needs the box's secure connection. Set it up, then open this page over it.",
     setupDatabaseUnreadable: "The previous setup process was unsuccessful.",
-    setupFinished:
-      "This setup already finished, so deleting it is not offered. Reconnect to check the saved result.",
+    setupFinished: "This setup already finished, so deleting it is not offered.",
     abandon: "Abandon this attempt",
     replace: "Enter new setup details",
     retired: "This attempt is abandoned. Its history is retained.",
@@ -96,7 +94,7 @@ export const initialOwnerStrings = {
     stopped:
       "Esta configuración está detenida y no se ha borrado nada. Reconecta: después, Empezar de nuevo y Recuperar desde una copia muestran lo que borrarían antes de borrar nada.",
     stopNotAccepted:
-      "El servidor no aceptó detener la configuración desde esta página, así que no cambió nada. Solo la detiene desde su propia página con una conexión segura, así que desde esta página Empezar de nuevo y Recuperar desde una copia se rechazan igual. Reconectar lo deja todo como está.",
+      "El servidor no aceptó detener la configuración desde esta página, así que no cambió nada.",
     stopUnanswered:
       "Esta página no recibió una respuesta que pudiera leer al detener la configuración. Puede que el servidor se haya reiniciado: Reconectar vuelve a leer la configuración y muestra en qué punto está.",
     stopReadUnanswered:
@@ -108,12 +106,11 @@ export const initialOwnerStrings = {
       "Recuperar desde una copia primero borra lo que se introdujo en la configuración que se detuvo a medias.",
     recoverThen: "Después eliges la copia.",
     retireRecover: "Borrar el intento anterior y recuperar desde una copia.",
-    heldChanged:
-      "La configuración cambió después de que esta página la leyera. Inténtalo otra vez.",
+    heldChanged: "La configuración cambió después de que esta página la leyera.",
     keptFault:
       "La base de datos de configuración guarda registros que Waitron nunca borra. Una configuración sin terminar no debería tener ninguno, así que es un fallo de Waitron. No se ofrece borrar esta configuración. Reconectar lo deja todo como está.",
     wipeUnavailable:
-      "Este servidor no puede confirmar que borrar esta configuración sea seguro, así que no se ofrece. Reconectar lo deja todo como está.",
+      "Este servidor no puede confirmar que borrar esta configuración sea seguro, así que no se ofrece.",
     wipeMayHaveFiled:
       "Este servidor no puede demostrar que esta configuración no haya enviado nada a la AEAT, así que no se ofrece borrarla. Reconectar lo deja todo como está.",
     wipeUnexpected:
@@ -127,8 +124,7 @@ export const initialOwnerStrings = {
     wipeInsecure:
       "Para borrar esta configuración hace falta la conexión segura del servidor. Configúrala y abre esta página con ella.",
     setupDatabaseUnreadable: "El proceso de configuración anterior no tuvo éxito.",
-    setupFinished:
-      "Esta configuración ya terminó, así que no se ofrece borrarla. Reconecta para comprobar el resultado guardado.",
+    setupFinished: "Esta configuración ya terminó, así que no se ofrece borrarla.",
     abandon: "Abandonar este intento",
     replace: "Introducir nuevos datos",
     retired: "Intento abandonado. Su historial se conserva.",
@@ -172,7 +168,7 @@ export const initialOwnerCa: Record<keyof typeof initialOwnerStrings.en, string>
   stopped:
     "La configuració s’ha aturat i no s’ha esborrat res. Tria Torna a connectar. Després, Torna a començar i Recupera una còpia de seguretat et mostraran què esborraran abans de fer-ho.",
   stopNotAccepted:
-    "El servidor no ha permès aturar la configuració des d’aquesta pàgina. No s’ha fet cap canvi. Només es pot aturar des de la pàgina del servidor amb una connexió segura. Les opcions Torna a començar i Recupera una còpia de seguretat tampoc es poden fer servir des d’aquí. Si tries Torna a connectar, no es canvia res.",
+    "El servidor no ha permès aturar la configuració des d’aquesta pàgina. No s’ha fet cap canvi.",
   stopUnanswered:
     "La pàgina no ha pogut llegir la resposta a l’ordre d’aturar la configuració. Pot ser que el servidor s’hagi reiniciat. Tria Torna a connectar per consultar-ne l’estat.",
   stopReadUnanswered:
@@ -184,11 +180,11 @@ export const initialOwnerCa: Record<keyof typeof initialOwnerStrings.en, string>
     "L’opció Recupera una còpia de seguretat esborra primer les dades que vas introduir abans que s’aturés la configuració.",
   recoverThen: "Després podràs triar la còpia de seguretat.",
   retireRecover: "Esborra l’intent anterior i recupera una còpia de seguretat.",
-  heldChanged: "La configuració ha canviat des que aquesta pàgina la va llegir. Torna-ho a provar.",
+  heldChanged: "La configuració ha canviat des que aquesta pàgina la va llegir.",
   keptFault:
     "La base de dades de la configuració conté registres que Waitron no esborra mai. Una configuració incompleta no n’hauria de contenir. Hi ha un error a Waitron i no pots esborrar-la. Si tries Torna a connectar, no es canvia res.",
   wipeUnavailable:
-    "El servidor no pot confirmar que sigui segur esborrar la configuració, així que no ofereix aquesta opció. Si tries Torna a connectar, no es canvia res.",
+    "El servidor no pot confirmar que sigui segur esborrar la configuració, així que no ofereix aquesta opció.",
   wipeMayHaveFiled:
     "El servidor no pot demostrar que la configuració no va enviar res a l’AEAT i no et deixa esborrar-la. Si tries Torna a connectar, no es canvia res.",
   wipeUnexpected:
@@ -202,8 +198,7 @@ export const initialOwnerCa: Record<keyof typeof initialOwnerStrings.en, string>
   wipeInsecure:
     "Per esborrar la configuració, estableix una connexió segura amb el servidor i obre-hi aquesta pàgina.",
   setupDatabaseUnreadable: "La configuració anterior no es va completar correctament.",
-  setupFinished:
-    "La configuració ja s’ha completat i no es pot esborrar. Tria Torna a connectar per comprovar el resultat desat.",
+  setupFinished: "La configuració ja s’ha completat i no es pot esborrar.",
   abandon: "Abandona aquest intent",
   replace: "Introdueix les noves dades de configuració",
   retired: "S’ha abandonat l’intent i se n’ha conservat l’historial.",
@@ -234,7 +229,7 @@ export const initialOwnerValencia = {
   stopped:
     "La configuració s’ha parat i no s’ha esborrat res. Tria Torna a connectar. Després, Torna a començar i Recupera una còpia de seguretat et mostraran què esborraran abans de fer-ho.",
   stopNotAccepted:
-    "El servidor no ha permés parar la configuració des d’esta pàgina. No s’ha fet cap canvi. Només es pot parar des de la pàgina del servidor amb una connexió segura. Les opcions Torna a començar i Recupera una còpia de seguretat tampoc es poden fer servir des d’ací. Si tries Torna a connectar, no es canvia res.",
+    "El servidor no ha permés parar la configuració des d’esta pàgina. No s’ha fet cap canvi.",
   stopUnanswered:
     "La pàgina no ha pogut llegir la resposta a l’ordre de parar la configuració. Pot ser que el servidor s’haja reiniciat. Tria Torna a connectar per a consultar-ne l’estat.",
   stopReadUnanswered:
@@ -243,9 +238,9 @@ export const initialOwnerValencia = {
     "L’opció Torna a començar esborra les dades que vas introduir abans que es parara la configuració.",
   recoverDeletes:
     "L’opció Recupera una còpia de seguretat esborra primer les dades que vas introduir abans que es parara la configuració.",
-  heldChanged: "La configuració ha canviat des que esta pàgina la va llegir. Torna-ho a provar.",
+  heldChanged: "La configuració ha canviat des que esta pàgina la va llegir.",
   wipeUnavailable:
-    "El servidor no pot confirmar que siga segur esborrar la configuració, així que no oferix esta opció. Si tries Torna a connectar, no es canvia res.",
+    "El servidor no pot confirmar que siga segur esborrar la configuració, així que no oferix esta opció.",
   wipeUnexpected:
     "El servidor ha trobat fitxers o dades que no esperava i no et deixa esborrar la configuració. Si tries Torna a connectar, no es canvia res. Si reinstal·les Waitron, el servidor torna a començar de zero i es perden totes les dades, incloses les vendes, llevat que després restaures una còpia de seguretat.",
   wipeTooLarge:
@@ -256,8 +251,7 @@ export const initialOwnerValencia = {
     "Un error de Waitron impedix esborrar la configuració. Si tries Torna a connectar, no es canvia res.",
   wipeInsecure:
     "Per a esborrar la configuració, establix una connexió segura amb el servidor i obri-hi esta pàgina.",
-  setupFinished:
-    "La configuració ja s’ha completat i no es pot esborrar. Tria Torna a connectar per a comprovar el resultat guardat.",
+  setupFinished: "La configuració ja s’ha completat i no es pot esborrar.",
   abandon: "Abandona este intent",
   replace: "Introduïx les noves dades de configuració",
   consumed:
