@@ -537,7 +537,7 @@ it("shows the fixed demo identity's note and full venue details for review", asy
   expect(q(el, "[data-test=summary-operationDescription]")).toBeNull();
   expect(q(el, "[data-test=summary-tillName]")).toBeNull();
   expect(el.shadowRoot!.textContent).not.toMatch(/\btill\b/i);
-  expect(text(el, "[data-test=summary-address]")).toContain("Calle Mayor 1");
+  expect(text(el, "[data-test=summary-address]")).toBe("Calle Mayor 1, 28013 Madrid");
   expect(text(el, "[data-test=summary-dayCutover]")).toBe("04:00");
 });
 

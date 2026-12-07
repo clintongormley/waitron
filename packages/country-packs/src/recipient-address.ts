@@ -33,14 +33,17 @@ export function recipientAddressErrors(
   return errors;
 }
 
+/** Keeps a province that names the city: Spain's check of a recipient's address
+ *  (`completeSpanishPostalAddress`) needs a part after the postcode and city. */
 export function composeRecipientAddress(draft: RecipientAddressDraft): string {
-  return joinRegisteredAddress({
+  const street = joinRegisteredAddress({
     street: draft.streetAddress,
     line2: "",
     postalCode: draft.postalCode,
     city: draft.locality,
-    province: draft.province,
+    province: "",
   });
+  return [street, draft.province.trim()].filter(Boolean).join(", ");
 }
 
 /** Fields that `composeRecipientAddress` turns back into `address`, trimmed; they need not be the

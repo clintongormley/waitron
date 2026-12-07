@@ -82,8 +82,8 @@ export interface ReceiptDocumentInput {
   receiptHeader?: { tradingName: string | null; printTradingName: boolean };
   receipt: ReceiptTrim;
   venueAddress?: readonly string[];
-  /** The venue's address joined as a registered address is, so that one naming the province
-   *  `venueAddress` leaves out still prints once. */
+  /** The venue's address on one line with its province, so a registered address that repeats
+   *  the city as its province still prints once. */
   venueAddressLine?: string;
   invoiceLocale: string;
   namesLocale?: string;

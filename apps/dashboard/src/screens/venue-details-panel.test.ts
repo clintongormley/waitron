@@ -935,18 +935,22 @@ it("reads Venue before the business-day editor", async () => {
 });
 
 it.each([
-  [{}, ["Calle Mayor 1", "28001 Madrid", "Madrid"]],
-  [{ addressLine2: "Piso 2" }, ["Calle Mayor 1", "Piso 2", "28001 Madrid", "Madrid"]],
-])("shows the saved address as one unlabelled block (%o)", async (details, expected) => {
-  setLocale("en-GB");
-  const el = await mount(rig(venueDetailsFixture(details)).api);
-  expect(lines(el)).toEqual(expected);
-  const labels = [...el.shadowRoot!.querySelectorAll("dt")].map((label) => text(label));
-  for (const perLine of ["Street address", "Address line 2", "Postcode", "City", "Province"])
-    expect(labels).not.toContain(perLine);
-  expect(labels).toEqual(expect.arrayContaining(["Venue name", "Time zone"]));
-  expect(labels).not.toContain("Business day starts at");
-});
+  [{}, ["Calle Mayor 1", "28001 Madrid"]],
+  [{ addressLine2: "Piso 2" }, ["Calle Mayor 1", "Piso 2", "28001 Madrid"]],
+  [{ postalCode: "28901", city: "Getafe" }, ["Calle Mayor 1", "28901 Getafe", "Madrid"]],
+])(
+  "shows the saved address as one unlabelled block, its province on a line of its own unless it names the city (%o)",
+  async (details, expected) => {
+    setLocale("en-GB");
+    const el = await mount(rig(venueDetailsFixture(details)).api);
+    expect(lines(el)).toEqual(expected);
+    const labels = [...el.shadowRoot!.querySelectorAll("dt")].map((label) => text(label));
+    for (const perLine of ["Street address", "Address line 2", "Postcode", "City", "Province"])
+      expect(labels).not.toContain(perLine);
+    expect(labels).toEqual(expect.arrayContaining(["Venue name", "Time zone"]));
+    expect(labels).not.toContain("Business day starts at");
+  },
+);
 
 it.each([
   ["en-GB", "Locked: the venue has recorded sales.", "recorded sales"],

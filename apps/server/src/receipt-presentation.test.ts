@@ -181,7 +181,7 @@ describe("department-only on-screen receipt", () => {
     },
   );
 
-  it("reads the venue's address as one line, joined as a registered address is, beside its lines", async () => {
+  it("reads the venue's address as one line, with its province, beside its lines", async () => {
     const f = await fixture();
     await seedVenueSettings(suite.db, { postalCode: "28013", province: "Madrid" });
     const presentation = await f.read();

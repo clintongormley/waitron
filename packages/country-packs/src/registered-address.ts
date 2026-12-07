@@ -16,12 +16,25 @@ export interface RegisteredAddressParts {
 
 export type RegisteredAddressError = "required" | "invalid" | "mismatch";
 
-/** "street, line 2, postcode city, province", leaving blank parts out; with a pack, in the
- *  pack's own spelling (`canonicalRegisteredParts`). */
+/** "postcode city" and the province, trimmed, leaving blank parts out and a province that names
+ *  the city ("28013 Madrid", not "28013 Madrid, Madrid"). */
+export function addressPlaceParts(
+  parts: Pick<RegisteredAddressParts, "postalCode" | "city" | "province">,
+): string[] {
+  const city = parts.city.trim();
+  const province = parts.province.trim();
+  const sameAsCity = province.toLocaleLowerCase() === city.toLocaleLowerCase();
+  return [
+    [parts.postalCode.trim(), city].filter(Boolean).join(" "),
+    sameAsCity ? "" : province,
+  ].filter(Boolean);
+}
+
+/** "street, line 2, postcode city, province" as `addressPlaceParts` writes the place; with a pack,
+ *  in the pack's own spelling (`canonicalRegisteredParts`). */
 export function joinRegisteredAddress(parts: RegisteredAddressParts, pack?: CountryPack): string {
   const spelt = canonicalRegisteredParts(parts, pack);
-  const place = [spelt.postalCode.trim(), spelt.city.trim()].filter(Boolean).join(" ");
-  return [spelt.street.trim(), spelt.line2.trim(), place, spelt.province.trim()]
+  return [spelt.street.trim(), spelt.line2.trim(), ...addressPlaceParts(spelt)]
     .filter(Boolean)
     .join(", ");
 }
@@ -52,9 +65,10 @@ export function provinceOfPostalCode(
     : undefined;
 }
 
-/** Parts that `joinRegisteredAddress` turns back into the trimmed line, plus a province filled
- *  from the postcode when the line names none. Line 2 is never split out: a street often holds a
- *  comma. A line that cannot be split that way goes whole into the street. */
+/** Parts that join back, without their province, into the trimmed line less any province it
+ *  ends with, plus a province filled from the postcode when the line names none. Line 2 is never
+ *  split out: a street often holds a comma. A line that cannot be split that way goes whole into
+ *  the street. */
 export function registeredAddressParts(line: string, pack: CountryPack): RegisteredAddressParts {
   const trimmed = line.trim();
   const whole = { street: trimmed, line2: "", postalCode: "", city: "", province: "" };
@@ -63,7 +77,7 @@ export function registeredAddressParts(line: string, pack: CountryPack): Registe
   const place = postalPlace(pack, commaParts.pop()!);
   if (place === undefined) return whole;
   const parts = { street: commaParts.join(", "), line2: "", ...place, province };
-  if (joinRegisteredAddress(parts) !== trimmed) return whole;
+  if (joinRegisteredAddress({ ...parts, province: "" }) !== rest) return whole;
   if (province === "")
     parts.province = findAdministrativeAreaByPostalCode(pack, place.postalCode)?.name ?? "";
   return parts;

@@ -39,7 +39,7 @@ const refusals = {
 };
 
 /** The fixture venue's own address, joined as the registered address is. */
-const VENUE = "Calle Mayor 1, 28001 Madrid, Madrid";
+const VENUE = "Calle Mayor 1, 28001 Madrid";
 
 const foreign = {
   lines: ["Rua Augusta 1"],

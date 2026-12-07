@@ -18,7 +18,7 @@ const initialVenue = {
   country: "ES",
   taxId: "B12345674",
   legalName: "Deli del Sol SL",
-  taxpayerDomicile: "Calle Fiscal 8, 28013 Madrid, Madrid",
+  taxpayerDomicile: "Calle Fiscal 8, 28013 Madrid",
   seriesCode: "FA",
   fullSeriesCode: "FF",
   correctiveSeriesCode: "RF",

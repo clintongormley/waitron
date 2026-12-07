@@ -38,7 +38,10 @@ describe("tillReceiptPreview", () => {
     return (receiptPreview ?? []).flatMap((e) => (e.kind === "text" ? [e.text] : []));
   };
 
-  it("prints a registered address once when it is the venue's, province and all", async () => {
+  it.each([
+    ["as the screens save it", "Carrer de Mallorca 123, 08010 Barcelona"],
+    ["province and all", "Carrer de Mallorca 123, 08010 Barcelona, Barcelona"],
+  ])("prints a registered address once when it is the venue's, %s", async (_, domicile) => {
     await setupVenue(suite.db);
     await seedVenueSettings(suite.db, {
       addressLine1: "Carrer de Mallorca 123",
@@ -46,7 +49,7 @@ describe("tillReceiptPreview", () => {
       city: "Barcelona",
       province: "Barcelona",
     });
-    const text = await previewText("Carrer de Mallorca 123, 08010 Barcelona, Barcelona");
+    const text = await previewText(domicile);
     expect(text.filter((t) => /Mallorca/.test(t))).toEqual(["Carrer de Mallorca 123"]);
     expect(text.some((t) => t.startsWith("Domicilio fiscal:"))).toBe(false);
   });

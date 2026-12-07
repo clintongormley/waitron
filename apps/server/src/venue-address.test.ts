@@ -72,7 +72,7 @@ describe("addressLines", () => {
 });
 
 describe("venueAddressLine", () => {
-  it("joins the parts as a registered address is, keeping a province that names the city", () => {
+  it("joins the parts on one line, keeping a province that names the city", () => {
     expect(
       venueAddressLine({
         addressLine1: " Carrer de Mallorca 123 ",

@@ -137,7 +137,7 @@ const EXPECTED_VENUE = {
   country: "ES",
   taxId: "B12345674",
   legalName: "Deli del Sol SL",
-  taxpayerDomicile: "Calle Fiscal 8, 28013 Madrid, Madrid",
+  taxpayerDomicile: "Calle Fiscal 8, 28013 Madrid",
   ...EXPECTED_LOCATION,
   seriesCode: "FA",
   fullSeriesCode: "FF",
@@ -1185,7 +1185,7 @@ describe("the registered business address in parts", () => {
     for (const [key, value] of Object.entries(rest)) await type(el, key, value);
     await type(el, "addressLine2", "2º 1ª");
     q(el, "[data-test=next]")!.click();
-    expect(venueOf(events).taxpayerDomicile).toBe("Calle Mayor 1, 2º 1ª, 28013 Madrid, Madrid");
+    expect(venueOf(events).taxpayerDomicile).toBe("Calle Mayor 1, 2º 1ª, 28013 Madrid");
     expect(events.map(({ kind }) => kind)).toEqual(["patch", "advance"]);
   });
 
@@ -1224,7 +1224,7 @@ describe("the registered business address in parts", () => {
     await type(el, "registeredSameAsVenue", "on");
     expect(q(el, "[data-test=registeredStreet]")!.hasAttribute("hidden")).toBe(true);
     q(el, "[data-test=next]")!.click();
-    expect(venueOf(events).taxpayerDomicile).toBe("Calle Mayor 1, 28013 Madrid, Madrid");
+    expect(venueOf(events).taxpayerDomicile).toBe("Calle Mayor 1, 28013 Madrid");
   });
 
   it("refuses a malformed postal code and a province the postal code is not in", async () => {
@@ -1247,7 +1247,7 @@ describe("the registered business address in parts", () => {
     expect(q(el, "[data-test=registeredPostalCode]")!.hasAttribute("invalid")).toBe(false);
     await type(el, "registeredProvince", "28");
     q(el, "[data-test=next]")!.click();
-    expect(venueOf(events).taxpayerDomicile).toBe("Calle Fiscal 8, 28013 Madrid, Madrid");
+    expect(venueOf(events).taxpayerDomicile).toBe("Calle Fiscal 8, 28013 Madrid");
   });
 
   it("opens a saved line in its parts and gains the province from the postal code", async () => {
@@ -1265,9 +1265,7 @@ describe("the registered business address in parts", () => {
     expect(valueOf(el, "registeredCity")).toBe("Barcelona");
     expect(valueOf(el, "registeredProvince")).toBe("08");
     q(el, "[data-test=next]")!.click();
-    expect(venueOf(events).taxpayerDomicile).toBe(
-      "Carrer de Mallorca, 123, 08013 Barcelona, Barcelona",
-    );
+    expect(venueOf(events).taxpayerDomicile).toBe("Carrer de Mallorca, 123, 08013 Barcelona");
   });
 
   it("opens a line it cannot split in Street, and marks postal code and city only on Next", async () => {
@@ -1292,7 +1290,7 @@ describe("the registered business address in parts", () => {
     const { el } = await mountWidget<SetupVenueScreen>("setup-venue-screen", {
       draft: {
         mode: "prepare",
-        venue: { ...EXPECTED_VENUE, taxpayerDomicile: "Calle Mayor 1, 28013 Madrid, Madrid" },
+        venue: { ...EXPECTED_VENUE, taxpayerDomicile: "Calle Mayor 1, 28013 Madrid" },
       },
     });
     expect(sameSwitch(el).checked).toBe(true);
@@ -1313,7 +1311,7 @@ describe("the registered business address in parts", () => {
         registeredAddress: parts,
         venue: {
           ...EXPECTED_VENUE,
-          taxpayerDomicile: "Calle Fiscal 8, 2º 1ª, 28013 Madrid, Madrid",
+          taxpayerDomicile: "Calle Fiscal 8, 2º 1ª, 28013 Madrid",
         },
       },
     });
@@ -1323,7 +1321,7 @@ describe("the registered business address in parts", () => {
     q(el, "[data-test=next]")!.click();
     const patch = (events[0]!.detail as { patch: ProvisionBody }).patch;
     expect(patch.registeredAddress).toEqual(parts);
-    expect(patch.venue.taxpayerDomicile).toBe("Calle Fiscal 8, 2º 1ª, 28013 Madrid, Madrid");
+    expect(patch.venue.taxpayerDomicile).toBe("Calle Fiscal 8, 2º 1ª, 28013 Madrid");
   });
 
   it("splits the saved line again when the draft's parts no longer make it", async () => {
@@ -1338,7 +1336,7 @@ describe("the registered business address in parts", () => {
           city: "Madrid",
           province: "Madrid",
         },
-        venue: { ...EXPECTED_VENUE, taxpayerDomicile: "Calle Nueva 2, 28002 Madrid, Madrid" },
+        venue: { ...EXPECTED_VENUE, taxpayerDomicile: "Calle Nueva 2, 28002 Madrid" },
       },
     });
     expect(valueOf(el, "registeredStreet")).toBe("Calle Nueva 2");
@@ -1362,7 +1360,7 @@ describe("the registered business address in parts", () => {
     expect(await bottomOf(el)).toMatch(FIELD_COUNT);
     await type(el, "registeredCity", "Madrid");
     q(el, "[data-test=next]")!.click();
-    expect(venueOf(events).taxpayerDomicile).toBe("Calle Fiscal 8, 28013 Madrid, Madrid");
+    expect(venueOf(events).taxpayerDomicile).toBe("Calle Fiscal 8, 28013 Madrid");
   });
 
   it("refuses the venue's address as the registered one when its line could not be read back, marking the venue's City", async () => {
@@ -1384,7 +1382,7 @@ describe("the registered business address in parts", () => {
     expect(await bottomOf(el)).toBe("1 campo no es válido.");
     await type(el, "city", "Madrid");
     q(el, "[data-test=next]")!.click();
-    expect(venueOf(events).taxpayerDomicile).toBe("Calle Mayor 1, 28013 Madrid, Madrid");
+    expect(venueOf(events).taxpayerDomicile).toBe("Calle Mayor 1, 28013 Madrid");
   });
 
   it.each([
@@ -1443,7 +1441,7 @@ describe("the registered business address in parts", () => {
           city: "Madrid",
           province: "Madrid",
         },
-        venue: { ...EXPECTED_VENUE, taxpayerDomicile: "Calle Mayor 1, 28013 Madrid, Madrid" },
+        venue: { ...EXPECTED_VENUE, taxpayerDomicile: "Calle Mayor 1, 28013 Madrid" },
       },
     });
     expect(sameSwitch(el).checked).toBe(true);
@@ -1467,17 +1465,17 @@ describe("the registered business address in parts", () => {
           sameAsVenue: false,
           street: "Calle Fiscal 8",
           line2: "",
-          postalCode: "28013",
-          city: "Madrid",
+          postalCode: "28901",
+          city: "Getafe",
           province: "madrid",
         },
-        venue: { ...EXPECTED_VENUE, taxpayerDomicile: "Calle Fiscal 8, 28013 Madrid, madrid" },
+        venue: { ...EXPECTED_VENUE, taxpayerDomicile: "Calle Fiscal 8, 28901 Getafe, madrid" },
       },
     });
     const events = collect(host);
     expect(valueOf(el, "registeredStreet")).toBe("Calle Fiscal 8");
     q(el, "[data-test=next]")!.click();
-    expect(venueOf(events).taxpayerDomicile).toBe("Calle Fiscal 8, 28013 Madrid, Madrid");
+    expect(venueOf(events).taxpayerDomicile).toBe("Calle Fiscal 8, 28901 Getafe, Madrid");
   });
 
   it("sends the pack's own spelling of the venue's province while the switch is on", async () => {
@@ -1531,7 +1529,7 @@ describe("A2 shop form", () => {
 
     q(el, "[data-test=next]")!.click();
     const venue = (events[0]!.detail as { patch: ProvisionBody }).patch.venue;
-    expect(venue.taxpayerDomicile).toBe("Calle Fiscal 8, 2º 1ª, 28013 Madrid, Madrid");
+    expect(venue.taxpayerDomicile).toBe("Calle Fiscal 8, 2º 1ª, 28013 Madrid");
     expect(venue.addressLine1).toBe("Calle Mayor 1");
   });
 

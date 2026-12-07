@@ -3628,8 +3628,11 @@ describe("explicit F1 receipt delivery enrollment", () => {
     expect(await suite.db.select().from(invoiceDeliveries)).toEqual([]);
   });
 
-  it("prints a registered address that is the venue's, province and all, once on paper", async () => {
-    const { post } = await issued("Carrer de Mallorca 123, 08010 Barcelona, Barcelona", true);
+  it.each([
+    ["as the screens save it", "Carrer de Mallorca 123, 08010 Barcelona"],
+    ["province and all", "Carrer de Mallorca 123, 08010 Barcelona, Barcelona"],
+  ])("prints a registered address that is the venue's, %s, once on paper", async (_, domicile) => {
+    const { post } = await issued(domicile, true);
     await seedVenueSettings(suite.db, {
       addressLine1: "Carrer de Mallorca 123",
       addressLine2: null,
