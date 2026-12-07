@@ -95,6 +95,12 @@ it.each(["ca-ES", "ca-ES-valencia"])("uses the on-screen action labels in help i
   expect(t("courses.timing_help", locale)).toContain(`«${t("courses.fire_any_time", locale)}»`);
 });
 
+it.each(["ca-ES", "ca-ES-valencia"])("explains who can send held dishes in %s", (locale) => {
+  expect(t("courses.timing_help", locale)).toContain(
+    "El personal de sala pot enviar a la cuina els plats que estan en espera.",
+  );
+});
+
 it("explains in Valencian why a started VAT change cannot be removed", () => {
   expect(
     codeMessage("product.takeaway_vat_change_gone", "ca-ES-valencia", { reason: "started" }),

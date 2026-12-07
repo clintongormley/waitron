@@ -139,6 +139,8 @@ The impact comes from a new read, `GET /management-api/units/:id/delete-impact`,
 an optional one: a label in its copy and a `wt-delete-secondary` event (a `wt-*` event with
 `detail: {}`, `bubbles` and `composed`). Its a11y test covers the new button in both themes.
 
+On 7 December 2026 the Dashboard wording dropped the sentence telling staff to move the products first. The refusal gives the product count and the **Show products** button still opens the list. See the [refusal wording rule](../../developers/conventions-ui.md#refusals-say-what-failed-the-screen-shows-the-choices-left).
+
 ### 4.4 Products sold in {unit}
 
 Today's in-use window (`#openUnitProducts`), renamed and without its delete role:

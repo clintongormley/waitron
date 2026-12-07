@@ -951,37 +951,39 @@ describe("units-screen", () => {
     expect((productTable.rows as ProductUsingUnit[]).map((product) => product.id)).toEqual(["p2"]);
   });
 
-  it.each(["unit.not_found", "unit.target_not_found"])(
-    "keeps the destination and ticks when a move fails with %s",
-    async (code) => {
-      const el = await mount(
-        stubApi({
-          listUnitProducts: vi.fn().mockResolvedValue(inUseProducts),
-          reassignProductsUnit: vi.fn().mockRejectedValue({ code }),
-        }),
-      );
-      const dialog = await openInUseModal(el);
-      await enableProductSelection(el, dialog);
-      dialog
-        .querySelector("wt-data-table")!
-        .shadowRoot!.querySelector<HTMLInputElement>("[data-test=select-p1]")!
-        .click();
-      await el.updateComplete;
-      const picker = await openMovePicker(el, dialog);
-      const target = picker.querySelector("wt-combobox")!;
-      await chooseOption(target, "u2");
-      await el.updateComplete;
-      picker.querySelector<HTMLElement>("[data-test=change-unit]")!.click();
-      await flush(el);
-      expect(picker.querySelector("wt-form-actions")!.error).toBe(codeMessage(code));
-      const alert = picker.shadowRoot!.querySelector("[role=alert]")!;
-      expect(alert.textContent).toContain(codeMessage(code));
-      expect(alert.textContent).not.toContain(t("units.load_error"));
-      expect(picker.open).toBe(true);
-      expect(target.value).toBe("u2");
-      expect(dialog.querySelector("wt-data-table")!.selected).toEqual(["p1"]);
-    },
-  );
+  it.each([
+    ["en-GB", "unit.not_found"],
+    ["ca-ES", "unit.target_not_found"],
+    ["ca-ES-valencia", "unit.target_not_found"],
+  ])("keeps the destination and ticks when a move fails in %s with %s", async (locale, code) => {
+    setLocale(locale);
+    const el = await mount(
+      stubApi({
+        listUnitProducts: vi.fn().mockResolvedValue(inUseProducts),
+        reassignProductsUnit: vi.fn().mockRejectedValue({ code }),
+      }),
+    );
+    const dialog = await openInUseModal(el);
+    await enableProductSelection(el, dialog);
+    dialog
+      .querySelector("wt-data-table")!
+      .shadowRoot!.querySelector<HTMLInputElement>("[data-test=select-p1]")!
+      .click();
+    await el.updateComplete;
+    const picker = await openMovePicker(el, dialog);
+    const target = picker.querySelector("wt-combobox")!;
+    await chooseOption(target, "u2");
+    await el.updateComplete;
+    picker.querySelector<HTMLElement>("[data-test=change-unit]")!.click();
+    await flush(el);
+    expect(picker.querySelector("wt-form-actions")!.error).toBe(codeMessage(code, locale));
+    const alert = picker.shadowRoot!.querySelector("[role=alert]")!;
+    expect(alert.textContent).toContain(codeMessage(code, locale));
+    expect(alert.textContent).not.toContain(t("units.load_error"));
+    expect(picker.open).toBe(true);
+    expect(target.value).toBe("u2");
+    expect(dialog.querySelector("wt-data-table")!.selected).toEqual(["p1"]);
+  });
 
   it.each(["Cancel", "Escape"] as const)(
     "keeps ticks and returns focus after %s in the move picker",
