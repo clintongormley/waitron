@@ -8,7 +8,7 @@ import { currentLocale, setLocale } from "../i18n/t.js";
 
 const loadLocales = async () => [
   { code: "en-GB", label: "English" },
-  { code: "es-ES", label: "Español" },
+  { code: "es-ES", label: "Spanish" },
 ];
 
 const frame = () => new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
