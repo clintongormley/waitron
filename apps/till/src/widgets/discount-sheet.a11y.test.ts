@@ -113,7 +113,7 @@ describe.each(["light", "dark"] as const)("Discount sheet accessibility (%s)", (
     await expectNoA11yViolations(el);
   });
 
-  it("has no violations on the amount's typed field with its own check", async () => {
+  it("has no violations on the amount's typed field showing its own check as it is typed", async () => {
     const { el } = await mount();
     await tap(el, '[data-reason="Regular customer"]');
     await tap(el, '[data-kind="amount"]');
@@ -122,15 +122,6 @@ describe.each(["light", "dark"] as const)("Discount sheet accessibility (%s)", (
     )!;
     field.dispatchEvent(
       new CustomEvent("wt-change", { detail: { value: "0" }, bubbles: true, composed: true }),
-    );
-    await settle(el);
-    field.dispatchEvent(
-      new KeyboardEvent("keydown", {
-        key: "Enter",
-        bubbles: true,
-        composed: true,
-        cancelable: true,
-      }),
     );
     await settle(el);
     expect(field.error).not.toBe("");

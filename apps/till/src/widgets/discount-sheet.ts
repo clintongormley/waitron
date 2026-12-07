@@ -134,8 +134,6 @@ export class TillDiscountSheet extends LitElement {
   @state() private value = "";
   /** The "…" tile has opened the typed percentage. */
   @state() private typing = false;
-  /** A typed value was sent for, so its own check shows. */
-  @state() private attempted = false;
   @state() private shownRefusal = "";
   /** The step `shownRefusal` belongs to; on few words it shows beside the note. */
   @state() private shownRefusalStep: RefusalStep = null;
@@ -271,7 +269,6 @@ export class TillDiscountSheet extends LitElement {
     this.extraId = null;
     this.value = "";
     this.typing = false;
-    this.attempted = false;
   }
   /** Asks the box about the choice now on the sheet, unless its preview is already here. */
   #ask(oneTap = false): void {
@@ -290,17 +287,9 @@ export class TillDiscountSheet extends LitElement {
     this.shownRefusal = "";
     this.#emit("adjust-preview", detail);
   }
-  /** Something to send or to refuse under the field: a typed value refused still enables the button. */
-  #filled(): boolean {
-    const state = this.#state();
-    return (
-      state !== null &&
-      (state.kind === "free" || state.value.trim() !== "") &&
-      countError(state) === null
-    );
-  }
   #whole(): boolean {
-    return this.#filled() && valueError(this.#state()!) === null;
+    const state = this.#state();
+    return state !== null && countError(state) === null && valueError(state) === null;
   }
 
   #pick(reason: AdjustmentReason | null): void {
@@ -337,7 +326,6 @@ export class TillDiscountSheet extends LitElement {
       this.kind = kind;
       this.value = "";
       this.typing = false;
-      this.attempted = false;
       this.shownRefusal = "";
     }
     if (kind === "free") this.#ask();
@@ -347,7 +335,6 @@ export class TillDiscountSheet extends LitElement {
     if (this.busy) return;
     this.value = String(percent);
     this.typing = false;
-    this.attempted = false;
     this.shownRefusal = "";
     this.#ask();
   }
@@ -356,7 +343,6 @@ export class TillDiscountSheet extends LitElement {
     if (!this.typing) {
       this.typing = true;
       this.value = "";
-      this.attempted = false;
     }
     void this.#focusField();
   }
@@ -365,15 +351,12 @@ export class TillDiscountSheet extends LitElement {
     this.renderRoot.querySelector<HTMLElement>("wt-price-input")?.focus();
   }
   #enter(): void {
-    if (this.busy) return;
-    this.attempted = true;
-    this.#ask();
+    if (!this.busy) this.#ask();
   }
   #press(): void {
     const state = this.#state();
     if (this.busy || state === null) return;
     if (this.#current() === null) {
-      this.attempted = true;
       this.#ask();
       return;
     }
@@ -479,7 +462,7 @@ export class TillDiscountSheet extends LitElement {
       ...(percent ? { unit: "%" } : {}),
       required: true,
       value: this.value,
-      error: this.attempted ? (valueError(state) ?? "") : "",
+      error: this.value.trim() === "" ? "" : (valueError(state) ?? ""),
       disabled: this.busy,
       change: (event) => {
         event.stopPropagation();
@@ -571,7 +554,7 @@ export class TillDiscountSheet extends LitElement {
           variant="primary"
           size="lg"
           .loading=${this.busy}
-          .disabled=${!this.busy && current === null && !this.#filled()}
+          .disabled=${!this.busy && current === null && !this.#whole()}
           @click=${() => this.#press()}
           >${this.#buttonLabel(state, this.busy ? null : current)}</wt-button
         >

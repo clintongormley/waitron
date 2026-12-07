@@ -339,29 +339,84 @@ it("a typed value fails its own check under the field, and asks nothing", async 
   expect(field.error).toBe(t("adjust.percent_invalid"));
 });
 
-it("a typed amount over the dish's is refused under the field when the button is tapped, and sends nothing", async () => {
-  const { el, previews, confirms } = await mount({ target: single });
-  await tap(el, '[data-reason="Regular"]');
-  await tap(el, '[data-kind="amount"]');
-  const field = find<HTMLElement & { error: string }>(el, 'wt-price-input[name="amount"]')!;
+const disabled = (el: TillDiscountSheet) =>
+  (button(el) as unknown as { disabled: boolean }).disabled;
+async function type(el: TillDiscountSheet, name: string, value: string) {
+  const field = find<HTMLElement & { error: string }>(el, `wt-price-input[name="${name}"]`)!;
   field.dispatchEvent(
-    new CustomEvent("wt-change", { detail: { value: "99" }, bubbles: true, composed: true }),
+    new CustomEvent("wt-change", { detail: { value }, bubbles: true, composed: true }),
   );
   await settle(el);
-  expect(field.error).toBe("");
-  await tap(el, "[data-discount-confirm]");
-  expect(field.error).toBe(
-    t("adjust.amount_too_large").replace("{total}", () => formatMoney("14.00", currentLocale())),
-  );
-  expect(previews).toEqual([]);
-  expect(confirms).toEqual([]);
+  return field;
+}
+
+it.each([
+  {
+    kind: "€",
+    open: '[data-kind="amount"]',
+    name: "amount",
+    value: "99",
+    error: () =>
+      t("adjust.amount_too_large").replace("{total}", () => formatMoney("14.00", currentLocale())),
+  },
+  {
+    kind: "€",
+    open: '[data-kind="amount"]',
+    name: "amount",
+    value: "abc",
+    error: () => t("adjust.amount_invalid"),
+  },
+  {
+    kind: "%",
+    open: "[data-quick-more]",
+    name: "percent",
+    value: "101",
+    error: () => t("adjust.percent_invalid"),
+  },
+  {
+    kind: "%",
+    open: "[data-quick-more]",
+    name: "percent",
+    value: "0",
+    error: () => t("adjust.percent_invalid"),
+  },
+])(
+  "a typed $kind $value that fails its own check greys the button and says so under the field as soon as it is typed",
+  async ({ open, name, value, error }) => {
+    const { el, previews, confirms } = await mount({ target: single });
+    await tap(el, '[data-reason="Regular"]');
+    await tap(el, open);
+    const field = await type(el, name, value);
+    expect(field.error).toBe(error());
+    expect(disabled(el)).toBe(true);
+    expect(previews).toEqual([]);
+    expect(confirms).toEqual([]);
+  },
+);
+
+it("a typed value put right enables the button and clears the field's message; emptied, it greys the button with no message", async () => {
+  const { el } = await mount({ target: single });
+  await tap(el, '[data-reason="Regular"]');
+  await tap(el, '[data-kind="amount"]');
+  let field = await type(el, "amount", "99");
+  expect([field.error !== "", disabled(el)]).toEqual([true, true]);
+  field = await type(el, "amount", "3");
+  expect([field.error, disabled(el)]).toEqual(["", false]);
+  field = await type(el, "amount", "");
+  expect([field.error, disabled(el)]).toEqual(["", true]);
 });
 
-it("the button stays disabled while the typed value is empty", async () => {
+it("the button stays disabled while the typed value is empty, and Enter says nothing under the field", async () => {
   const { el, previews } = await mount({ target: single });
   await tap(el, '[data-reason="Regular"]');
   await tap(el, '[data-kind="amount"]');
-  expect((button(el) as unknown as { disabled: boolean }).disabled).toBe(true);
+  expect(disabled(el)).toBe(true);
+  const field = find<HTMLElement & { error: string }>(el, 'wt-price-input[name="amount"]')!;
+  field.dispatchEvent(
+    new KeyboardEvent("keydown", { key: "Enter", bubbles: true, composed: true, cancelable: true }),
+  );
+  await settle(el);
+  expect(field.error).toBe("");
   expect(previews).toEqual([]);
 });
 
