@@ -1,6 +1,7 @@
 import { html, type TemplateResult } from "lit";
 import { guestBillLabelsFor } from "@waitron/country-packs";
 import { guestLanguage, type GuestBillView } from "../state/guest-bill.js";
+import type { PayHistory } from "./split-equally-pay.js";
 import "./guest-bill.js";
 
 /** What Pay keeps of the guest's bill while it shows: the language picked and whether the tip's
@@ -17,11 +18,13 @@ export function guestBillHeading(view: GuestBillView, state: GuestPayState): str
   return state.tip ? labels.tipHeading : labels.heading;
 }
 
-/** What the guest does on their bill. `tipStep` asks to open or leave the tip's step; `done` hands
- * back to the waiter with the guest's card tip, or with null when the guest leaves none. */
+/** What Pay does for the guest's bill. The tip's step is a step of Pay's history, opened here and
+ * left by `back`; `done` hands back to the waiter with the guest's card tip, or with null when the
+ * guest leaves none. */
 export interface GuestBillActions {
-  pick(code: string): void;
-  tipStep(open: boolean): void;
+  history?: Pick<PayHistory, "enterPayChild">;
+  change(state: GuestPayState): void;
+  back(): void;
   done(tip: string | null): void;
 }
 
@@ -38,9 +41,12 @@ export function guestBillPanel(
     .tipOffered=${tipOffered}
     .tipStep=${state.tip}
     @guest-bill-language=${(event: CustomEvent<{ code: string }>) =>
-      actions.pick(event.detail.code)}
-    @guest-bill-tip-step=${(event: CustomEvent<{ tip: boolean }>) =>
-      actions.tipStep(event.detail.tip)}
+      actions.change({ ...state, picked: event.detail.code })}
+    @guest-bill-tip-step=${(event: CustomEvent<{ tip: boolean }>) => {
+      if (!event.detail.tip) return actions.back();
+      actions.history?.enterPayChild("guest-tip");
+      actions.change({ ...state, tip: true });
+    }}
     @guest-bill-done=${(event: Event) => {
       event.stopPropagation();
       actions.done(null);

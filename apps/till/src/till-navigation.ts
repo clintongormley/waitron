@@ -423,7 +423,7 @@ export class TillNavigation {
     )
       return false;
     const allowed =
-      phase === "items" || phase === "amount"
+      phase === "items" || phase === "amount" || phase === "guest-tip"
         ? from === "pay"
         : phase === "items-review"
           ? from === "items"

@@ -65,7 +65,7 @@ import type { GuestBillView } from "../state/guest-bill.js";
 import { GUEST_START, guestBillHeading, guestBillPanel } from "./bill-pay-guest.js";
 import { payTipEditor, shownCardTip } from "./bill-pay-tip.js";
 import { deferredButton } from "./bill-pay-deferred.js";
-import { payInput, type PayAmountName } from "./bill-pay-input.js";
+import { payInput, payRadio, paySimulationFields, type PayAmountName } from "./bill-pay-input.js";
 import { payHeading, payScope } from "./bill-pay-scope.js";
 import { payEquipmentRow, payNotice, payScanView, type SheetView } from "./pay-equipment.js";
 import {
@@ -502,7 +502,7 @@ export class TillBillPayDialog extends LitElement {
 
   override willUpdate(changed: PropertyValues<this>): void {
     if (changed.has("guestBill") && changed.get("guestBill") == null) this.guest = GUEST_START;
-    if (this.guest.tip && !this.#guestTipOffered) this.guest = { ...this.guest, tip: false };
+    if (this.guest.tip && (!this.#guestTipOffered || !this.guestBill)) this.#retireGuestTip();
     if (this.#cash && !this.busy && !this.confirmationLocked && !this.takesCash) {
       if (this.preview !== null) this.leavePayChild("confirm");
       this.#retireTender();
@@ -1212,9 +1212,11 @@ export class TillBillPayDialog extends LitElement {
 
   #guestBill(view: GuestBillView): TemplateResult {
     return guestBillPanel(view, this.guest, this.#guestTipOffered, {
-      pick: (picked) => (this.guest = { ...this.guest, picked }),
-      tipStep: (tip) => (this.guest = { ...this.guest, tip }),
+      history: this.payHistory,
+      change: (guest) => (this.guest = guest),
+      back: () => this.#backFromChild("guest-tip"),
       done: (tip) => {
+        this.#retireGuestTip();
         if (tip !== null) {
           this.cardTip = tip;
           this.#changedDraft();
@@ -1731,7 +1733,13 @@ export class TillBillPayDialog extends LitElement {
     this.payHistory?.retirePayChild(phase, next);
   }
 
+  #retireGuestTip(): void {
+    this.leavePayChild("guest-tip");
+    this.payHistory?.retirePayChild("guest-tip");
+  }
+
   leavePayChild(phase: PayChild): void {
+    if (phase === "guest-tip") return void (this.guest = { ...this.guest, tip: false });
     if (phase === "paid") {
       this.#takeNext({ traversed: true });
       return;
@@ -2002,23 +2010,12 @@ export class TillBillPayDialog extends LitElement {
     disabled = false,
     describedBy?: string,
   ): TemplateResult {
-    return html`<label class="option">
-      <input
-        type="radio"
-        name=${name}
-        .value=${value}
-        .checked=${checked}
-        ?disabled=${disabled}
-        aria-describedby=${describedBy ?? nothing}
-        @change=${(event: Event) => {
-          event.stopPropagation();
-          if (!this.isConnected || !this.#active || this.busy) return;
-          pick();
-          this.#changedDraft();
-        }}
-      />
-      <span>${label}</span>
-    </label>`;
+    const picked = () => {
+      if (!this.isConnected || !this.#active || this.busy) return;
+      pick();
+      this.#changedDraft();
+    };
+    return payRadio({ name, value, label, checked, disabled, describedBy, pick: picked });
   }
 
   #enter(selector: string, event?: KeyboardEvent): void {
@@ -2282,10 +2279,7 @@ export class TillBillPayDialog extends LitElement {
       t("bill_pay.card_tip"),
       this.cardTip,
       (value) => (this.cardTip = value),
-      {
-        error: errors.get("cardTip"),
-        submit: "[data-pay-continue]",
-      },
+      { error: errors.get("cardTip"), submit: "[data-pay-continue]" },
     );
   }
 
@@ -2401,21 +2395,11 @@ export class TillBillPayDialog extends LitElement {
   }
 
   #simulationFields(): TemplateResult {
-    return html`<fieldset class="choice" data-pay-simulation ?disabled=${this.busy}>
-      <legend>${t("card.simulation_result")}</legend>
-      <p class="muted">${t("card.simulation_help")}</p>
-      <div class="options">
-        ${(["captured", "declined", "attempting"] as const).map((outcome) =>
-          this.#radio(
-            "simulation",
-            outcome,
-            t(`card.simulation_${outcome}`),
-            this.simulationOutcome === outcome,
-            () => (this.simulationOutcome = outcome),
-          ),
-        )}
-      </div>
-    </fieldset>`;
+    return paySimulationFields(this.busy, (outcome, label) =>
+      this.#radio("simulation", outcome, label, this.simulationOutcome === outcome, () => {
+        this.simulationOutcome = outcome;
+      }),
+    );
   }
 
   async #take(

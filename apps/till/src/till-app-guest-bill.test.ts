@@ -636,7 +636,9 @@ describe("the guest's tip, charged once with the card", () => {
     async (_name, capabilities, offered) => {
       await pageAt(1024, 768);
       onTestFinished(resetPage);
-      const reader = capabilities.includes("integrated-card-payment");
+      const reader = (capabilities as readonly CapabilityFlag[]).includes(
+        "integrated-card-payment",
+      );
       const { el } = await mountApp({
         ...(reader ? withReader : {}),
         getTill: vi.fn().mockResolvedValue({
@@ -757,6 +759,84 @@ describe("the guest's tip, charged once with the card", () => {
       expect(payForItems.mock.calls[0]![1]).not.toHaveProperty("addedTip");
       expect(previewItemPayment.mock.calls.at(-1)![1]).not.toHaveProperty("addedTip");
       expect(api.takeBillPayment).not.toHaveBeenCalled();
+    });
+  });
+
+  describe("the browser's Back from the guest's tip", () => {
+    async function phonePay(phone = true) {
+      if (phone) {
+        await pageAt(390, 844);
+        onTestFinished(resetPage);
+      }
+      const api = stubApi({ ...withReader, previewBillPayment: previewBillPayment() });
+      const { el } = await mountWidget<TillApp>("till-app", { api, smallScreen: phone });
+      const order = await openTable(el, ["payment.take"]);
+      await showBillFooter(order);
+      const tablePath = location.pathname;
+      order.shadowRoot!.querySelector<HTMLElement>("[data-pay-sheet]")!.click();
+      await flush(el);
+      await vi.waitFor(() => expect(heading(el)).toBeTruthy());
+      return { el, tablePath, payPath: location.pathname, bill: heading(el) };
+    }
+    async function tap(el: TillApp, selector: string) {
+      const guest = guestBill(el)!;
+      await guest.updateComplete;
+      guest
+        .shadowRoot!.querySelector(selector)!
+        .shadowRoot!.querySelector<HTMLElement>("button")!
+        .click();
+      await flush(el);
+    }
+    const heading = (el: TillApp) =>
+      guestBill(el)?.shadowRoot!.querySelector("h2")?.textContent?.trim();
+    const pressed = (el: TillApp) =>
+      [...guestBill(el)!.shadowRoot!.querySelectorAll("[data-guest-tip]")].map((tile) =>
+        tile.shadowRoot!.querySelector("button")!.getAttribute("aria-pressed"),
+      );
+
+    it("on a 390 px phone, goes back to the guest's bill, keeping the choice, then closes Pay", async () => {
+      const { el, tablePath, payPath, bill } = await phonePay();
+      await tap(el, "[data-guest-leave-tip]");
+      await tap(el, '[data-guest-tip="10"]');
+      expect(location.pathname).not.toBe(payPath);
+
+      history.back();
+      await expect.poll(() => heading(el)).toBe(bill);
+      expect(location.pathname).toBe(payPath);
+      expect(dialog(el)).not.toBeNull();
+      await tap(el, "[data-guest-leave-tip]");
+      expect(pressed(el)).toEqual(["false", "true", "false"]);
+
+      history.back();
+      await expect.poll(() => heading(el)).toBe(bill);
+      history.back();
+      await expect.poll(() => dialog(el)).toBeNull();
+      expect(location.pathname).toBe(tablePath);
+    });
+
+    it("leaves no step behind after Back to the bill", async () => {
+      const { el, tablePath, payPath, bill } = await phonePay(false);
+      await tap(el, "[data-guest-leave-tip]");
+      await tap(el, "[data-guest-tip-back]");
+      await expect.poll(() => heading(el)).toBe(bill);
+      await expect.poll(() => location.pathname).toBe(payPath);
+
+      history.back();
+      await expect.poll(() => dialog(el)).toBeNull();
+      expect(location.pathname).toBe(tablePath);
+    });
+
+    it("leaves no step behind after Done", async () => {
+      const { el, tablePath, payPath } = await phonePay(false);
+      await tap(el, "[data-guest-leave-tip]");
+      await tap(el, '[data-guest-tip="10"]');
+      await tap(el, "[data-guest-tip-done]");
+      await vi.waitFor(() => expect(quietPay(el)).not.toBeNull());
+      expect(location.pathname).toBe(payPath);
+
+      history.back();
+      await expect.poll(() => dialog(el)).toBeNull();
+      expect(location.pathname).toBe(tablePath);
     });
   });
 

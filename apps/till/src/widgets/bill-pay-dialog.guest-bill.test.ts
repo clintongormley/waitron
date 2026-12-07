@@ -224,6 +224,55 @@ describe("till-bill-pay-dialog: the guest's bill", () => {
     expect(name()).toBe("Here is your bill");
   });
 
+  it("keeps the tip's step in Pay's history: entered on Leave a tip?, left by Back, retired by Done or a withdrawn tip", async () => {
+    const calls: string[] = [];
+    const log = (call: string, phase: string) => {
+      if (phase === "guest-tip") calls.push(`${call} ${phase}`);
+    };
+    const payHistory = {
+      enterSplit: () => false,
+      leaveSplit: () => false,
+      startShare: () => {},
+      enterPayChild: (phase: string) => (log("enter", phase), true),
+      backFromPayChild: (phase: string) => (log("back", phase), true),
+      retirePayChild: (phase: string) => log("retire", phase),
+    };
+    const el = await mount(true, { guestBill, tipsEnabled: true, payHistory });
+    await settle(el);
+    const press = async (selector: string) => {
+      await shown(el)!.updateComplete;
+      shown(el)!
+        .shadowRoot!.querySelector(selector)!
+        .shadowRoot!.querySelector<HTMLElement>("button")!
+        .click();
+      await settle(el);
+    };
+    const name = () => root(el).querySelector("wt-dialog")!.ariaLabel;
+
+    await press("[data-guest-leave-tip]");
+    await press("[data-guest-tip-back]");
+    expect(calls).toEqual(["enter guest-tip", "back guest-tip"]);
+    expect(name()).toBe("Leave a tip");
+    el.leavePayChild("guest-tip");
+    await settle(el);
+    expect(name()).toBe("Here is your bill");
+
+    calls.length = 0;
+    await press("[data-guest-leave-tip]");
+    el.tipsEnabled = false;
+    await settle(el);
+    expect(calls).toEqual(["enter guest-tip", "retire guest-tip"]);
+    expect(name()).toBe("Here is your bill");
+
+    calls.length = 0;
+    el.tipsEnabled = true;
+    await settle(el);
+    await press("[data-guest-leave-tip]");
+    await press('[data-guest-tip="10"]');
+    await press("[data-guest-tip-done]");
+    expect(calls).toEqual(["enter guest-tip", "retire guest-tip"]);
+  });
+
   it("goes back to the guest's bill when the tip can no longer be taken, and stays there when it can again", async () => {
     const el = await mount(true, { guestBill, tipsEnabled: true });
     await settle(el);

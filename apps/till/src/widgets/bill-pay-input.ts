@@ -71,3 +71,47 @@ export function payInput(options: PayInputOptions): TemplateResult {
     ${entry.field} ${options.selected ? entry.pad : nothing}
   </div>`;
 }
+
+export interface PayRadioOptions {
+  name: string;
+  value: string;
+  label: string;
+  checked: boolean;
+  disabled: boolean;
+  describedBy?: string;
+  pick: () => void;
+}
+
+export function payRadio(options: PayRadioOptions): TemplateResult {
+  return html`<label class="option">
+    <input
+      type="radio"
+      name=${options.name}
+      .value=${options.value}
+      .checked=${options.checked}
+      ?disabled=${options.disabled}
+      aria-describedby=${options.describedBy ?? nothing}
+      @change=${(event: Event) => {
+        event.stopPropagation();
+        options.pick();
+      }}
+    />
+    <span>${options.label}</span>
+  </label>`;
+}
+
+export const SIMULATION_OUTCOMES = ["captured", "declined", "attempting"] as const;
+
+/** The simulated reader's result, one radio per outcome drawn by `radio`. */
+export function paySimulationFields(
+  busy: boolean,
+  radio: (outcome: (typeof SIMULATION_OUTCOMES)[number], label: string) => TemplateResult,
+): TemplateResult {
+  return html`<fieldset class="choice" data-pay-simulation ?disabled=${busy}>
+    <legend>${t("card.simulation_result")}</legend>
+    <p class="muted">${t("card.simulation_help")}</p>
+    <div class="options">
+      ${SIMULATION_OUTCOMES.map((outcome) => radio(outcome, t(`card.simulation_${outcome}`)))}
+    </div>
+  </fieldset>`;
+}
