@@ -7,6 +7,7 @@ import {
   previewCustomerReissue,
   recordCustomerCorrection,
   requireCustomerCorrectable,
+  requireTaxpayerDomicile,
   type CustomerCorrectable,
 } from "@waitron/core";
 import { readLiveSeriesIdTx, saleSettlements, sales, type Transaction } from "@waitron/db";
@@ -107,7 +108,8 @@ async function isPaid(tx: Transaction, ids: CustomerChangeIds): Promise<boolean>
   return settled !== undefined;
 }
 
-/** Core's `requireCustomerCorrectable` answer for `target`, or the refusal it throws; neither for a
+/** Core's `requireCustomerCorrectable` answer for `target`, or the refusal it throws, then a missing
+ * business address (`requireTaxpayerDomicile`), which the write also refuses; neither for a
  * corrective other than a replacement or a bill not paid yet. An invoice holding a correction by
  * differences is offered when it could be moved (`previewCustomerReissue`), else refused as that
  * move would be. */
@@ -132,6 +134,7 @@ async function offersChange(
   };
   try {
     const correctable = await requireCustomerCorrectable(tx, target);
+    await requireTaxpayerDomicile(tx);
     return { correctable, offered: true, refusal: null };
   } catch (error) {
     if (!moves(error)) return refused(error);

@@ -14,7 +14,7 @@ import {
 import type { NodeId, SaleId, SaleOrigin, SeriesId } from "@waitron/shared";
 import type { Counterparty, FiscalBackend, TrustedClock } from "@waitron/fiscal";
 import type { AuthzInput } from "@waitron/identity";
-import { refuseCreditCorrection } from "./correction-eligibility.js";
+import { refuseCreditCorrection, requireTaxpayerDomicile } from "./correction-eligibility.js";
 import { readCorrectionAdmission } from "./correction-history.js";
 import { correctionTargetFor, latestVersionOf } from "./correction-target.js";
 import {
@@ -174,9 +174,8 @@ async function readSale(tx: Transaction, saleId: SaleId) {
  * invoice that is a link's new invoice, its original's included (`already_moved`); a voided one;
  * one not paid yet; one with a give-back open; one with a card refund pending; one that took an
  * advance off or was taken off as one; one issued as an advance, taken off or not (`is_advance`);
- * what the regime does not admit a correction of; one standing at zero (`nothing_left`); then as
- * `recordCorrection` refuses a full invoice's whole credit, before its number, no registered
- * business address among them.
+ * what the regime does not admit a correction of; one standing at zero (`nothing_left`); no
+ * registered business address (`fiscal.taxpayer_domicile_missing`).
  */
 async function admitCustomerReissue(
   tx: Transaction,
@@ -238,6 +237,7 @@ async function admitCustomerReissue(
 
   const credit = await standingCredit(tx, target);
   if (compareDecimal(credit.total, decimal("0.00")) >= 0) throw refusal(saleId, "nothing_left");
+  await requireTaxpayerDomicile(tx);
   const { standing } = await receiptStandingAndLines(tx, target);
 
   const numberOf = new Map(standing.lines.map((line, index) => [line.lineNo, index + 1]));

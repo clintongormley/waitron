@@ -313,6 +313,28 @@ describe("GET /api/transactions/:saleId/customer-change", () => {
     expect(await saleCount()).toBe(before + 2);
   });
 
+  it("does not offer a change, by details or by a move, with no registered business address", async () => {
+    const plain = await fixture.fullInvoice(venue, { cash: "37.00" });
+    const differences = await fixture.fullInvoice(venue, { cash: "37.00" });
+    await seedFullInvoiceCorrection(venue, brandSaleId(differences.saleId), "1.10", {
+      sessionId: await adminSessionOf(venue),
+    });
+    await venue.db.update(taxpayer).set({ taxpayerDomicile: null });
+    onTestFinished(async () => {
+      await venue.db.update(taxpayer).set({ taxpayerDomicile: "Calle Fiscal 8, Madrid" });
+    });
+
+    for (const { saleId } of [plain, differences]) {
+      const shown = await read(saleId);
+      expect(shown.status, JSON.stringify(shown.json)).toBe(200);
+      expect(shown.json).toMatchObject({
+        customer: HARBOUR,
+        offered: false,
+        refusal: { code: "fiscal.taxpayer_domicile_missing" },
+      });
+    }
+  });
+
   it("offers a paid full invoice's change from its replacement's row, as from the invoice's", async () => {
     const { saleId } = await fixture.fullInvoice(venue, { cash: "37.00" });
     const replacementId = await replaceRefused(venue, saleId);

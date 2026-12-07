@@ -29,6 +29,7 @@ import { hashPin, loginWithPin } from "@waitron/identity";
 import { previewCorrectionAmounts } from "./correction-history.js";
 import { recordCorrection } from "./record-correction.js";
 import {
+  previewCustomerReissue,
   recordCustomerReissue,
   type RecordCustomerReissueInput,
 } from "./record-customer-reissue.js";
@@ -556,5 +557,10 @@ describe("recordCustomerReissue", () => {
     await suite.db.update(taxpayer).set({ taxpayerDomicile: null });
 
     await expectRefused(originalId, { code: "fiscal.taxpayer_domicile_missing" });
+    expect(
+      await captureError(() =>
+        withTransaction(suite.db, (tx) => previewCustomerReissue(tx, backend, originalId, nodeId)),
+      ),
+    ).toMatchObject({ code: "fiscal.taxpayer_domicile_missing" });
   });
 });
