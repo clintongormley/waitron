@@ -8,7 +8,8 @@ export const catalanCataloguePages = {
   "courses.hold_group": "En espera fins que s’enviï, amb avís",
   "courses.no_warning": "En espera · sense avís",
   "courses.products": "Productes",
-  "courses.products_one": "producte",
+  "courses.product_count": "{count} productes",
+  "courses.product_count_one": "{count} producte",
   "courses.timing_help":
     "«Prepareu ara» envia els plats amb la comanda. Els plats «En espera» també s’envien amb la comanda, excepte si queden plats anteriors de tipus «Prepareu ara» o «En espera» per servir, o si ja hi ha plats del mateix ordre en espera. Toqueu «Prepareu ara» per enviar els plats en espera a la cuina. «Prepareu ara, en qualsevol moment» envia els plats amb la comanda sense endarrerir els plats en espera ni els seus avisos.",
   "courses.warn_after":

@@ -198,8 +198,8 @@ describe("dashboard-courses-screen", () => {
         row.textContent!.trim().replace(/\s+/g, " "),
       ),
     ).toEqual([
-      "Starters · Fire now · 0 Products",
-      "Mains · Hold · warn if not sent 10 min after earlier courses are served · 3 Products",
+      "Starters · Fire now · 0 products",
+      "Mains · Hold · warn if not sent 10 min after earlier courses are served · 3 products",
     ]);
     expect(courseList.shadowRoot!.querySelectorAll("wt-combobox")).toHaveLength(0);
     expect(courseList.shadowRoot!.querySelector("[data-test=add-course]")).toBeNull();
@@ -233,7 +233,9 @@ describe("dashboard-courses-screen", () => {
           .shadowRoot!.querySelector('li[data-course="c1"]')!
           .textContent!.trim()
           .replace(/\s+/g, " "),
-      ).toBe(`Starters · ${words["courses.fire_now"]} · 1 ${words["courses.products_one"]}`);
+      ).toBe(
+        `Starters · ${words["courses.fire_now"]} · ${words["courses.product_count_one"].replace("{count}", "1")}`,
+      );
     },
   );
 

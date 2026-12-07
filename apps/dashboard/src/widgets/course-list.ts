@@ -28,7 +28,7 @@ import { DashboardQueries } from "../api/query-controller.js";
 import type { DashboardApi } from "../api/client.js";
 import type { Course, CourseTimingPatch } from "../api/kitchen-api.js";
 import { codeMessage, codeOf } from "../i18n/codes.js";
-import { t } from "../i18n/t.js";
+import { currentLocale, fill, t } from "../i18n/t.js";
 import "@waitron/ui/src/components/wt-help-tooltip.js";
 import { ListWriteQueue } from "./section-writes.js";
 import "./course-names-dialog.js";
@@ -727,7 +727,8 @@ export class CourseList extends LitElement {
   }
 
   #table(adding: Edit | null): TemplateResult {
-    if (this.readOnly)
+    if (this.readOnly) {
+      const number = new Intl.NumberFormat(currentLocale());
       return html`<ul>
         ${this.courses.map(
           (course) =>
@@ -741,13 +742,19 @@ export class CourseList extends LitElement {
                         ({ value }) => value === timingValue(course),
                       )?.label
                     }
-                    · ${course.productCount}
-                    ${t(course.productCount === 1 ? "courses.products_one" : "courses.products")}`
+                    ·
+                    ${fill(
+                      course.productCount === 1
+                        ? "courses.product_count_one"
+                        : "courses.product_count",
+                      { count: number.format(course.productCount) },
+                    )}`
                   : nothing
               }
             </li>`,
         )}
       </ul>`;
+    }
     return html`<div
       class="table-wrap"
       tabindex="0"
