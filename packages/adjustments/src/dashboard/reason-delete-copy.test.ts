@@ -56,18 +56,41 @@ it("writes the English question in the agreed words", () => {
 });
 
 it.each([
-  ["en", "Delete Other?", "Close", "Add cancel reason"],
+  ["en", "Delete Other?", "Cancel", "Add cancel reason"],
   [
     "es",
     ADJUSTMENTS_STRINGS.es["adjustments.delete_heading"].replace("{name}", "Other"),
-    ADJUSTMENTS_STRINGS.es["adjustments.delete_blocked.close"],
+    ADJUSTMENTS_STRINGS.es["adjustments.cancel"],
     ADJUSTMENTS_STRINGS.es["adjustments.add.void"],
   ],
-])("names the blocked reason and the next step in %s", (locale, heading, close, add) => {
-  setLocale(locale!);
-  const copy = reasonDeleteCopy("Other", true);
-  expect([copy.heading, copy.cancel, copy.blockedSecondary]).toEqual([heading, close, add]);
-  expect(copy.nameInHeading).toBe(true);
+])(
+  "asks the refused question with Cancel and Add cancel reason in %s",
+  (locale, heading, cancel, add) => {
+    setLocale(locale!);
+    const copy = reasonDeleteCopy("Other", true);
+    expect([copy.heading, copy.cancel, copy.secondary]).toEqual([heading, cancel, add]);
+    expect(copy.nameInHeading).toBe(true);
+    expect([copy.blockedSecondary, copy.blockedPrimary, copy.note, copy.irreversible]).toEqual([
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+    ]);
+  },
+);
+
+it("heads the refusal list the way Units does, in English", () => {
+  setLocale("en");
+  expect(reasonDeleteCopy("Other", true).refusals).toBe("Can't be deleted yet");
+});
+
+it("says only what failed, in English", () => {
+  setLocale("en");
+  const { refusal } = reasonDeleteCopy("Other", true);
+  expect([refusal(voidRequired({ withNote: 0 })), refusal(voidRequired({ withNote: 1 }))]).toEqual([
+    "This is the venue's only cancel reason.",
+    "This is the venue's only cancel reason that asks for a note.",
+  ]);
 });
 
 it.each(["en", "es"] as const)(
@@ -79,7 +102,7 @@ it.each(["en", "es"] as const)(
     for (const withNote of [0, false, undefined]) {
       const params: DeleteImpactRefusal["params"] =
         withNote === undefined ? {} : { withNote: withNote as number };
-      expect(refusal(voidRequired(params))).toBe(strings["adjustments.error.void_required"]);
+      expect(refusal(voidRequired(params))).toBe(strings["adjustments.delete_only_void"]);
     }
   },
 );
@@ -92,7 +115,7 @@ it.each(["en", "es"] as const)(
     const { refusal } = reasonDeleteCopy("Other");
     for (const withNote of [1, true]) {
       expect(refusal(voidRequired({ withNote: withNote as number }))).toBe(
-        strings["adjustments.error.void_required_note"],
+        strings["adjustments.delete_only_void_note"],
       );
     }
   },

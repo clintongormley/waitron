@@ -15,6 +15,12 @@ const question = {
   "ca-ES": "Vols eliminar Patio?",
   "ca-ES-valencia": "Vols eliminar Patio?",
 } as const;
+const refused = {
+  en: "Can't be deleted yet",
+  es: "Aún no se puede eliminar",
+  "ca-ES": "Encara no es pot eliminar",
+  "ca-ES-valencia": "Encara no es pot eliminar",
+} as const;
 type Locale = keyof typeof undone;
 const everyLocale = Object.keys(undone) as Locale[];
 const enEs: Locale[] = ["en", "es"];
@@ -67,4 +73,16 @@ it.each(
   ),
 )("%s titles its delete window with the question naming the record in %s", (key, locale, line) => {
   expect(t(key, locale).replace("{name}", "Patio")).toBe(line);
+});
+
+it.each(
+  cases(
+    {
+      "units.delete_refused": everyLocale,
+      "adjustments.delete_refusals": enEs,
+    },
+    refused,
+  ),
+)("%s heads the list of what stops a delete the one agreed way in %s", (key, locale, line) => {
+  expect(t(key, locale)).toBe(line);
 });

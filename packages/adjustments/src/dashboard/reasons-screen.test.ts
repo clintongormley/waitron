@@ -18,7 +18,7 @@ import {
 import type { AdjustmentReason, AdjustmentsApi } from "./client.js";
 import type { AdjustmentReasonsScreen } from "./reasons-screen.js";
 import "./reasons-screen.js";
-import { ADJUSTMENTS_STRINGS, actionChoice, kindName, t, tf } from "./strings.js";
+import { ADJUSTMENTS_STRINGS, actionChoice, kindName, t, tf, type StringKey } from "./strings.js";
 
 const ES = ADJUSTMENTS_STRINGS.es;
 
@@ -2268,6 +2268,37 @@ describe("deleting a reason", () => {
     expect(el.shadowRoot!.activeElement?.getAttribute("data-test")).toBe("add-comp");
   });
 
+  const buttonText = (el: AdjustmentReasonsScreen, test: string) =>
+    inDialog(el, `[data-test="${test}"]`)?.textContent?.trim();
+
+  /** The refused question is drawn like the Units in-use refusal: the shared window's own list. */
+  function expectRefusedLook(el: AdjustmentReasonsScreen, heading: string, key: StringKey): void {
+    const element = dialog(el)!;
+    const root = element.shadowRoot!;
+    const modal = root.querySelector("wt-modal") as HTMLElement & { heading: string };
+    expect(modal.heading).toBe(heading);
+    expect(modal.getAttribute("size")).toBe("compact");
+    expect(element.hasAttribute("data-blocked")).toBe(false);
+    expect(getComputedStyle(element).getPropertyValue("--wt-modal-compact-width")).toBe(
+      getComputedStyle(el).getPropertyValue("--wt-modal-compact-width"),
+    );
+    expect(element.closeOnly).toBe(false);
+    expect(root.querySelector("[data-target]")).toBeNull();
+    expect(root.querySelector('slot[name="blocked-detail"]')).toBeNull();
+    expect(element.querySelector('[slot="blocked-detail"]')).toBeNull();
+    const group = root.querySelector('[data-group="refusals"]')!;
+    expect(group.querySelector("h3")?.textContent?.trim()).toBe(t("adjustments.delete_refusals"));
+    expect([...group.querySelectorAll("li")].map((li) => li.textContent?.trim())).toEqual([t(key)]);
+    expect(root.querySelector("[data-note], [data-irreversible], [data-group=ends]")).toBeNull();
+    expect(buttonText(el, "delete-cancel")).toBe(t("adjustments.cancel"));
+    expect(buttonText(el, "delete-secondary")).toBe(t("adjustments.add.void"));
+    expect(inDialog(el, '[data-test="delete-secondary"]').getAttribute("slot")).toBe("secondary");
+    expect(buttonText(el, "delete-confirm")).toBe(t("adjustments.delete"));
+    expect(confirm(el).disabled).toBe(true);
+    expect(root.querySelector('[data-test="delete-retry"]')).toBeNull();
+    expect(`${root.textContent}${element.textContent}`).not.toContain("then delete this one");
+  }
+
   it("opens a replacement cancel reason with Note required after the impact refuses deletion", async () => {
     const el = await mount(
       fakeApi({
@@ -2275,10 +2306,7 @@ describe("deleting a reason", () => {
       }),
     );
     await press(el, "delete-e");
-    const element = dialog(el)!;
-    expect(element.closeOnly).toBe(true);
-    expect(element.shadowRoot!.querySelector("[data-target]")).toBeNull();
-    expect(element.textContent).toContain("Turn on Note required for another cancel reason first");
+    expectRefusedLook(el, "Delete Entry error?", "adjustments.delete_only_void_note");
     await userEvent.click(
       inDialog(el, '[data-test="delete-secondary"]').shadowRoot!.querySelector("button")!,
     );
@@ -2289,30 +2317,41 @@ describe("deleting a reason", () => {
   });
 
   it.each([
-    [0, "adjustments.delete_blocked.last"],
-    [1, "adjustments.delete_blocked.note"],
+    [0, "adjustments.delete_only_void", "This is the venue's only cancel reason."],
+    [
+      1,
+      "adjustments.delete_only_void_note",
+      "This is the venue's only cancel reason that asks for a note.",
+    ],
   ] as const)(
-    "explains why the last cancel reason cannot be deleted (withNote %s)",
-    async (withNote, key) => {
+    "says only what failed when the last cancel reason cannot be deleted (withNote %s)",
+    async (withNote, key, english) => {
       const api = fakeApi({
         watchReasonDeleteImpact: watchImpact(async () => impactOf(entryError, [refusal(withNote)])),
       });
       const el = await mount(api);
       await press(el, "delete-e");
-      const blocked = dialog(el)!;
-      expect(blocked.copy?.heading).toBe("Delete Entry error?");
-      expect(blocked.querySelector('[slot="blocked-detail"] p')?.textContent?.trim()).toBe(t(key));
+      expectRefusedLook(el, "Delete Entry error?", key);
+      expect(t(key)).toBe(english);
+      expect([
+        buttonText(el, "delete-cancel"),
+        buttonText(el, "delete-secondary"),
+        buttonText(el, "delete-confirm"),
+      ]).toEqual(["Cancel", "Add cancel reason", "Delete"]);
       expect(
-        blocked.shadowRoot!.querySelector('[data-test="delete-confirm"], [data-irreversible]'),
-      ).toBeNull();
+        dialog(el)!.shadowRoot!.querySelector('[data-group="refusals"] h3')?.textContent?.trim(),
+      ).toBe("Can't be deleted yet");
+      confirm(el).shadowRoot!.querySelector("button")!.click();
+      await settle(el);
+      expect(api.deleteReason).not.toHaveBeenCalled();
     },
   );
 
   it.each([
-    [true, "adjustments.delete_blocked.note"],
-    [false, "adjustments.delete_blocked.last"],
+    [true, "adjustments.delete_only_void_note"],
+    [false, "adjustments.delete_only_void"],
   ] as const)(
-    "keeps the question open and explains a refused delete (withNote %s)",
+    "keeps the question open and says what failed after a refused delete (withNote %s)",
     async (withNote, key) => {
       const api = fakeApi({
         deleteReason: vi
@@ -2322,14 +2361,15 @@ describe("deleting a reason", () => {
       const el = await mount(api);
       await press(el, "delete-e");
       await confirmed(el);
-      const blocked = dialog(el)!;
-      expect(blocked.querySelector('[slot="blocked-detail"] p')?.textContent?.trim()).toBe(t(key));
-      expect(blocked.submitting).toBe(false);
+      expectRefusedLook(el, "Delete Entry error?", key);
+      expect(dialog(el)!.submitting).toBe(false);
+      expect(api.deleteReason).toHaveBeenCalledTimes(1);
       expect(rowKeys(el)).toContain("e");
       await userEvent.click(
         inDialog(el, '[data-test="delete-secondary"]').shadowRoot!.querySelector("button")!,
       );
       await settle(el);
+      expect(dialog(el)).toBeNull();
       expect(field(el, "kind").value).toBe("void");
       expect(noteSwitch(el).checked).toBe(withNote);
     },

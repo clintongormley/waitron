@@ -15,8 +15,8 @@ function refused(refusal: DeleteImpactRefusal): string {
   if (refusal.code === "adjustment_reason.void_required")
     return t(
       refusal.params.withNote
-        ? "adjustments.error.void_required_note"
-        : "adjustments.error.void_required",
+        ? "adjustments.delete_only_void_note"
+        : "adjustments.delete_only_void",
     );
   return codeMessage(refusal.code);
 }
@@ -29,10 +29,10 @@ export function reasonDeleteCopy(name: string, blocked = false): DeleteDialogCop
     refusals: t("adjustments.delete_refusals"),
     ends: t("adjustments.delete_ends"),
     removes: t("adjustments.delete_removes"),
-    note: t("adjustments.delete_kept"),
-    irreversible: t("adjustments.delete_irreversible"),
-    cancel: t(blocked ? "adjustments.delete_blocked.close" : "adjustments.cancel"),
-    blockedSecondary: blocked ? t("adjustments.add.void") : undefined,
+    cancel: t("adjustments.cancel"),
+    ...(blocked
+      ? { secondary: t("adjustments.add.void") }
+      : { note: t("adjustments.delete_kept"), irreversible: t("adjustments.delete_irreversible") }),
     confirm: t("adjustments.delete"),
     retry: t("adjustments.delete_retry"),
     loading: t("adjustments.delete_loading"),
