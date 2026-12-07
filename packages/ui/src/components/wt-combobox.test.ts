@@ -2597,6 +2597,18 @@ test("clicking an action row announces it, closes the list, and never changes th
   expect(el.shadowRoot!.activeElement).toBe(trigger);
 });
 
+test("a screen's own rule for the action-option part draws on the action row alone", async () => {
+  // The dashboard's extra list form (extra-list-form.ts) rules a line above its picker's add row.
+  const el = (await mountInShadowRoot(
+    '<wt-combobox label="Unit" search="never"></wt-combobox>' +
+      "<style>wt-combobox::part(action-option) { border-block-start: 3px solid rgb(1, 2, 3); }</style>",
+  )) as WtCombobox;
+  el.options = WITH_ACTION;
+  await el.updateComplete;
+  await userEvent.click(fieldParts(el).trigger);
+  expect(optionRows(el).map((row) => getComputedStyle(row).borderTopWidth)).toEqual(["0px", "3px"]);
+});
+
 test("an action row is never shown as chosen, even when the value matches it", async () => {
   const el = await mountWith(
     '<wt-combobox label="Unit" value="add-unit"></wt-combobox>',
@@ -2860,6 +2872,38 @@ test("opening from the keyboard places the list under the trigger", async () => 
   const box = popup.getBoundingClientRect();
   expect(box.width).toBeCloseTo(240, 0);
   expect(box.top).toBeCloseTo(trigger.getBoundingClientRect().bottom, 0);
+});
+
+test("opening from the keyboard scrolls a half-hidden field just into view; a click leaves the page where it is", async () => {
+  const wrapper = await mount(
+    '<div style="height: 200px; overflow: auto"><div style="height: 300px"></div>' +
+      '<wt-combobox label="Dietary tags" search="never"></wt-combobox><div style="height: 600px"></div></div>',
+  );
+  const el = wrapper.querySelector("wt-combobox") as WtCombobox;
+  el.options = TAGS;
+  await el.updateComplete;
+  const { trigger, popup } = fieldParts(el);
+  const halfHidden = () => {
+    popup.hidePopover();
+    wrapper.scrollTop = 300 + trigger.offsetHeight / 2 - 200;
+    return wrapper.scrollTop;
+  };
+
+  const before = halfHidden();
+  trigger.click();
+  await el.updateComplete;
+  expect(popup.matches(":popover-open")).toBe(true);
+  expect(wrapper.scrollTop).toBe(before);
+
+  halfHidden();
+  trigger.focus({ preventScroll: true });
+  pressKeys(trigger, "ArrowDown");
+  await el.updateComplete;
+  expect(popup.matches(":popover-open")).toBe(true);
+  expect(trigger.getBoundingClientRect().bottom).toBeCloseTo(
+    wrapper.getBoundingClientRect().bottom,
+    0,
+  );
 });
 
 test("a printable key on a closed searchable trigger opens the list with that character searched for", async () => {
@@ -3329,6 +3373,23 @@ test("focus moving out of both the list and the trigger closes the list", async 
   (after as HTMLElement).focus();
   expect(fieldParts(el).popup.matches(":popover-open")).toBe(false);
   expect(el.value).toBe("");
+});
+
+test("a search ranks the matches inside one group, the closest first under its one heading", async () => {
+  // The dashboard's venue languages panel groups its languages and searches them.
+  const el = await mountWith('<wt-combobox label="Language" search="always"></wt-combobox>', [
+    { value: "ast", label: "Asturian Spanish", group: "Spain" },
+    { value: "es", label: "Spanish", group: "Spain" },
+    { value: "fr", label: "French", group: "Elsewhere" },
+  ]);
+  await userEvent.click(fieldParts(el).trigger);
+  await userEvent.keyboard("span");
+  await el.updateComplete;
+  expect(el.shadowRoot!.querySelectorAll('[role="group"]')).toHaveLength(1);
+  expect(optionRows(el).map((row) => row.textContent!.trim())).toEqual([
+    "Spanish",
+    "Asturian Spanish",
+  ]);
 });
 
 test("arrows step over group headings", async () => {
