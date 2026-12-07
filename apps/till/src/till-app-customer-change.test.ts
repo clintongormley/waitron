@@ -110,6 +110,48 @@ describe("Change customer from Find a bill", () => {
     await vi.waitFor(() =>
       expect(line()).toBe("Corrective invoice R/2 for Acme Catering SL has been issued."),
     );
+    const ticket = el.shadowRoot!.querySelector("till-ticket-view")!;
+    await vi.waitFor(() =>
+      expect(ticket.shadowRoot!.activeElement?.hasAttribute("data-full-invoice-line")).toBe(true),
+    );
+  });
+
+  it("draws a send that failed as the red refusal line, which takes focus", async () => {
+    const { el, tile } = await openInvoice([...till.capabilities, "take-orders"]);
+    await vi.waitFor(() => expect(tile()).not.toBeNull());
+    tile()!.click();
+    await flush(el);
+    const failed = {
+      id: "delivery-1",
+      medium: "email",
+      designation: "original",
+      status: "failed",
+      invoiceRecipientEmail: "billing@acme.test",
+    };
+    el.shadowRoot!.querySelector("till-customer-change-screen")!.dispatchEvent(
+      new CustomEvent("customer-change-done", {
+        detail: {
+          kind: "details",
+          corrective: { number: "R/2", customer: "Acme Catering SL", sent: failed },
+        },
+      }),
+    );
+    const ticket = () => el.shadowRoot!.querySelector("till-ticket-view")!;
+    await vi.waitFor(() =>
+      expect(endLine(el)).toBe(
+        "Corrective invoice R/2 for Acme Catering SL has been issued but could not be sent.",
+      ),
+    );
+    const line = ticket().shadowRoot!.querySelector("[data-full-invoice-line]")!;
+    expect(line.classList.contains("full-invoice-line")).toBe(false);
+    const message = line.querySelector(".form-message")!;
+    expect(message.getAttribute("role")).toBe("alert");
+    const danger = document.createElement("span");
+    danger.style.color = "var(--wt-color-danger)";
+    ticket().shadowRoot!.append(danger);
+    expect(getComputedStyle(message).color).toBe(getComputedStyle(danger).color);
+    danger.remove();
+    await vi.waitFor(() => expect(ticket().shadowRoot!.activeElement).toBe(line));
   });
 
   it("opens the new invoice after a move, with the end line on it", async () => {

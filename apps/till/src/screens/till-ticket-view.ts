@@ -26,6 +26,9 @@ import {
   receiptScreenStyles,
   renderReceiptScreen,
   takenOffByNote,
+  type EndLineParts,
+  NO_END_PARTS,
+  focusEndLine,
 } from "./till-receipt-screen.js";
 import { ticketActions, type TicketActions } from "../widgets/ticket-actions.js";
 import "@waitron/ui/src/components/wt-combobox.js";
@@ -89,7 +92,7 @@ export class TillTicketView extends LitElement {
   @property({ attribute: false }) customerChangeApi?: TicketActions["customerChangeApi"];
   /** How a full invoice just made from a receipt went, shown above it. */
   @property() fullInvoiceLine = "";
-  @property({ attribute: false }) fullInvoiceNumbers: readonly string[] = [];
+  @property({ attribute: false }) fullInvoiceLineParts: EndLineParts = NO_END_PARTS;
   /** A full invoice made from this receipt during this sign-in when the till did not open it. */
   @property() fullInvoiceMade = "";
   /** True only while the issuance-time original action remains available on this completion screen. */
@@ -138,15 +141,7 @@ export class TillTicketView extends LitElement {
    * saying how it went, else the offer, else the top bar's Back. */
   async focusFullInvoice(): Promise<void> {
     await this.updateComplete;
-    const root = this.shadowRoot!;
-    const line = root.querySelector<HTMLElement>("[data-full-invoice-line]");
-    if (line !== null) return line.focus({ focusVisible: false } as FocusOptions);
-    const offer = root.querySelector("till-receipt-full-invoice");
-    await offer?.updateComplete;
-    (
-      offer?.shadowRoot!.querySelector<HTMLElement>("wt-choice-tile") ??
-      root.querySelector("wt-top-bar")?.shadowRoot?.querySelector<HTMLElement>("wt-button")
-    )?.focus();
+    await focusEndLine(this.shadowRoot!);
   }
 
   #documentChoice(document: "receipt" | "invoice"): void {
@@ -941,7 +936,7 @@ export class TillTicketView extends LitElement {
       backLabel: t(this.backKey),
       back: () =>
         this.dispatchEvent(new CustomEvent("back-to-find-bill", { bubbles: true, composed: true })),
-      body: html`${fullInvoiceLineNote(this.fullInvoiceLine, this.fullInvoiceNumbers)}
+      body: html`${fullInvoiceLineNote(this.fullInvoiceLine, this.fullInvoiceLineParts)}
       ${renderReceipt(r, r.locale ?? this.invoiceLocale)} ${this.#receiptNotes(choosesPrinter)}
       ${takenOffByNote(r)}`,
       choices: this.#renderDocumentPrinter(),
@@ -968,7 +963,7 @@ export class TillTicketView extends LitElement {
     const r = this.result;
     const documentPrinter = this.#renderDocumentPrinter();
     return html`
-      ${fullInvoiceLineNote(this.fullInvoiceLine, this.fullInvoiceNumbers)}
+      ${fullInvoiceLineNote(this.fullInvoiceLine, this.fullInvoiceLineParts)}
       ${renderReceipt(r, r.locale ?? this.invoiceLocale)}
       ${this.#receiptNotes(documentPrinter !== nothing)} ${documentPrinter} ${takenOffByNote(r)}
       <div class="receipt-actions" ?data-beside-print=${documentPrinter !== nothing}>

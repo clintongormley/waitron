@@ -84,8 +84,18 @@ export function customerChangeDone(outcome: CustomerChangeOutcome, old = ""): st
   );
 }
 
-/** The document numbers `customerChangeDone` names, for the ticket to keep each on one line. */
-export function customerChangeNumbers(outcome: CustomerChangeOutcome, old = ""): string[] {
-  if (outcome.kind === "details") return [outcome.corrective.number];
-  return [outcome.invoice.number, outcome.corrective.number, old];
+/** The document numbers `customerChangeDone` names, for the ticket to keep each on one line, and
+ * whether its document could not be sent. */
+export function customerChangeParts(
+  outcome: CustomerChangeOutcome,
+  old = "",
+): { numbers: string[]; failed: boolean } {
+  const sent = outcome.kind === "details" ? outcome.corrective.sent : outcome.invoice.sent;
+  return {
+    numbers:
+      outcome.kind === "details"
+        ? [outcome.corrective.number]
+        : [outcome.invoice.number, outcome.corrective.number, old],
+    failed: documentWent(sent)?.way === "failed",
+  };
 }

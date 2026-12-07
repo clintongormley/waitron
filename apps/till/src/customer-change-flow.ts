@@ -4,7 +4,8 @@ import "./widgets/customer-change-screen.js";
 import type { TillApi } from "./api/client.js";
 import type { CustomerChangeOpen } from "./screens/till-receipt-customer-change.js";
 import type { CustomerChangeOutcome } from "./api/customer-change-api.js";
-import { customerChangeDone, customerChangeNumbers } from "./state/customer-change-words.js";
+import { customerChangeDone, customerChangeParts } from "./state/customer-change-words.js";
+import { NO_END_PARTS, type EndLineParts } from "./screens/till-receipt-screen.js";
 
 export interface CustomerChangeFlowDeps {
   host: ReactiveControllerHost;
@@ -27,11 +28,11 @@ export interface CustomerChangeFlowDeps {
 export class CustomerChangeFlow {
   readonly #deps: CustomerChangeFlowDeps;
   #open: CustomerChange | null = null;
-  #done: { receipt: object; line: string; numbers: string[] } | null = null;
+  #done: { receipt: object; line: string; parts: EndLineParts } | null = null;
   /** The receipt the ticket showed when the screen opened. */
   #from: object | null = null;
   /** The end line waiting for the invoice to open again; dropped by a sign-out or a new opening. */
-  #pending: { line: string; numbers: string[] } | null = null;
+  #pending: { line: string; parts: EndLineParts } | null = null;
 
   constructor(deps: CustomerChangeFlowDeps) {
     this.#deps = deps;
@@ -57,9 +58,9 @@ export class CustomerChangeFlow {
     return this.#done !== null && this.#done.receipt === receipt ? this.#done.line : "";
   }
 
-  /** The document numbers `lineFor` names for the same receipt. */
-  numbersFor(receipt: object | null): string[] {
-    return this.#done !== null && this.#done.receipt === receipt ? this.#done.numbers : [];
+  /** The document numbers `lineFor` names for the same receipt, and whether it says a send failed. */
+  partsFor(receipt: object | null): EndLineParts {
+    return this.#done !== null && this.#done.receipt === receipt ? this.#done.parts : NO_END_PARTS;
   }
 
   #left(open: CustomerChange, outcome?: CustomerChangeOutcome): void {
@@ -70,7 +71,7 @@ export class CustomerChangeFlow {
     const old = open.view.latestNumber;
     const pending = (this.#pending = {
       line: customerChangeDone(outcome, old),
-      numbers: customerChangeNumbers(outcome, old),
+      parts: customerChangeParts(outcome, old),
     });
     const shown = outcome.kind === "reissued" ? outcome.invoice.saleId : open.saleId;
     void this.#deps.openInvoice(shown).then((opened) => {

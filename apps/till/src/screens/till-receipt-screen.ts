@@ -1,6 +1,7 @@
 import { css, html, nothing, unsafeCSS, type TemplateResult } from "lit";
 import { ref } from "lit/directives/ref.js";
 import { compareDecimal, decimal, formatMoney, sumDecimals } from "@waitron/shared";
+import { formMessage } from "@waitron/ui";
 import "@waitron/ui/src/components/wt-choice-tile.js";
 import "@waitron/ui/src/components/wt-foot-button-bar.js";
 import "@waitron/ui/src/components/wt-full-screen-panel.js";
@@ -175,11 +176,36 @@ function unbrokenNumbers(line: string, numbers: readonly string[]): unknown[] {
   }
 }
 
-export function fullInvoiceLineNote(line: string, numbers: readonly string[] = []) {
-  return line === ""
-    ? nothing
+/** The document numbers an end line names, and whether it says a document could not be sent. */
+export interface EndLineParts {
+  numbers: readonly string[];
+  failed?: boolean;
+}
+
+export const NO_END_PARTS: EndLineParts = { numbers: [] };
+
+/** Focuses `root`'s end line, else Make it a full invoice's offer, else the top bar's Back. */
+export async function focusEndLine(root: ShadowRoot): Promise<void> {
+  const line = root.querySelector<HTMLElement>("[data-full-invoice-line]");
+  if (line !== null) return line.focus({ focusVisible: false } as FocusOptions);
+  const offer = root.querySelector("till-receipt-full-invoice");
+  await offer?.updateComplete;
+  (
+    offer?.shadowRoot!.querySelector<HTMLElement>("wt-choice-tile") ??
+    root.querySelector("wt-top-bar")?.shadowRoot?.querySelector<HTMLElement>("wt-button")
+  )?.focus();
+}
+
+/** The end line over a ticket; one saying a send failed is the form's red refusal line. */
+export function fullInvoiceLineNote(line: string, parts: EndLineParts = NO_END_PARTS) {
+  if (line === "") return nothing;
+  const words = unbrokenNumbers(line, parts.numbers);
+  return parts.failed === true
+    ? html`<div class="full-invoice-failed" tabindex="-1" data-full-invoice-line>
+        ${formMessage(html`${words}`)}
+      </div>`
     : html`<p class="full-invoice-line" role="status" tabindex="-1" data-full-invoice-line>
-        ${unbrokenNumbers(line, numbers)}
+        ${words}
       </p>`;
 }
 
@@ -232,7 +258,7 @@ export const receiptScreenStyles = css`
       --receipt-edge: 0px;
     }
 
-    .receipt-body :is(.ticket, .full-invoice-line, .taken-off-by) {
+    .receipt-body :is(.ticket, .full-invoice-line, .full-invoice-failed, .taken-off-by) {
       max-width: none;
     }
 
