@@ -646,7 +646,7 @@ describe("the reasons list", () => {
     const cell = row.querySelector<HTMLElement>("td.actions-cell")!;
     const rect = cell.getBoundingClientRect();
     const position = { x: rect.width / 2, y: rect.height - 2 };
-    const link = cell.querySelector("a[href]");
+    const link = cell.querySelector<HTMLAnchorElement>("a[href]");
     expect(link?.getAttribute("href")).toBe("/adjustment-reasons/reason/c");
     expect(link?.tabIndex).toBe(-1);
     expect(el.shadowRoot!.elementFromPoint(rect.left + position.x, rect.top + position.y)).toBe(
