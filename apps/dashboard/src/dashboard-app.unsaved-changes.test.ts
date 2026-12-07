@@ -1868,15 +1868,16 @@ describe("Options browser history", () => {
     const form = () =>
       m.app
         .shadowRoot!.querySelector("dashboard-modifiers-screen")
-        ?.shadowRoot?.querySelector("dashboard-option-list-form")!;
+        ?.shadowRoot?.querySelector("dashboard-option-list-form");
     await expect.poll(() => form()?.open).toBe(true);
-    const parentName = form().shadowRoot!.querySelector<WtInput>('wt-input[name="name"]')!;
+    const list = form()!;
+    const parentName = list.shadowRoot!.querySelector<WtInput>('wt-input[name="name"]')!;
     parentName.dispatchEvent(new CustomEvent("wt-change", { detail: { value: "Edited list" } }));
-    await form().updateComplete;
-    form().shadowRoot!.querySelector<HTMLElement>('[data-test="open-label-0"]')!.click();
+    await list.updateComplete;
+    list.shadowRoot!.querySelector<HTMLElement>('[data-test="open-label-0"]')!.click();
     const childAddress = `${base}/edit-option/rare`;
     await expect.poll(() => location.pathname).toBe(childAddress);
-    const child = form().shadowRoot!.querySelector("dashboard-option-label-form")!;
+    const child = list.shadowRoot!.querySelector("dashboard-option-label-form")!;
     await expect.poll(() => child.open).toBe(true);
     const optionName = child.shadowRoot!.querySelector<WtInput>('wt-input[name="label-name"]')!;
     optionName.dispatchEvent(new CustomEvent("wt-change", { detail: { value: "Edited option" } }));
