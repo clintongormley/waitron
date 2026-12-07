@@ -252,7 +252,9 @@ it("saves the count before showing the difference, allows a recount and saves th
     confirmSequence: 9,
     amountLeft: "6.00",
   });
-  await vi.waitFor(() => expect(words(el)).toContain("reprint the slip in Sales"));
+  await vi.waitFor(() =>
+    expect(words(el)).toContain("No drawer printer was available for the slip."),
+  );
   expect(words(el)).toMatch(/Counted\s*€45\.00\s*Over by\s*€5\.00/);
 });
 

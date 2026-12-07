@@ -153,7 +153,7 @@ describe("till-notice-strip", () => {
       "notice",
     ]);
     expect(items.map(flat)).toEqual([
-      `${en["staff_notice.storage.space_low"]} · ${en["staff_notice.see_box_status"]}`,
+      en["staff_notice.storage.space_low"],
       `${en["staff_notice.fiscal.records_unsent"].replace("{n}", "3")} · ${en["staff_notice.retried"]}`,
     ]);
     expect(list(el)!.getAttribute("aria-label")).toBe(en["staff_notice.list"]);
@@ -174,7 +174,7 @@ describe("till-notice-strip", () => {
     expect(shown.split(en["staff_notice.storage.disk_full"])).toHaveLength(2);
     expect(shown.split(en["staff_notice.storage.space_low"])).toHaveLength(2);
     expect([...list(el)!.querySelectorAll("li")].map(flat)).toEqual([
-      `${en["staff_notice.storage.space_low"]} · ${en["staff_notice.see_box_status"]}`,
+      en["staff_notice.storage.space_low"],
     ]);
   });
 
@@ -344,9 +344,7 @@ describe("till-notice-strip", () => {
         notices: [CLOCK],
       });
       const line = root(el).querySelector<HTMLElement>("[data-notice-tone]")!;
-      expect(flat(line)).toBe(
-        `${es["staff_notice.clock.unusable"]} · ${es["staff_notice.see_box_status"]}`,
-      );
+      expect(flat(line)).toBe(es["staff_notice.clock.unusable"]);
       const wide = line.getBoundingClientRect().height;
       await page.viewport(390, 844);
       await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
@@ -376,7 +374,7 @@ describe("till-notice-strip", () => {
           en[`staff_notice.${code}` as keyof typeof en],
         );
         expect(flat(checkButton(line))).toBe(en["staff_notice.check_time"]);
-        expect(flat(line)).not.toContain(en["staff_notice.see_box_status"]);
+        expect(line.querySelector(".hint")).toBeNull();
       },
     );
 
@@ -465,13 +463,13 @@ describe("till-notice-strip", () => {
       expect(list(el)!.querySelectorAll("li")).toHaveLength(1);
     });
 
-    it("draws no button without the offer, and the see-Box-status hint", async () => {
+    it("shows just the clock refusal when no check is offered", async () => {
       const { el } = await mountWidget<TillNoticeStrip>("till-notice-strip", {
         notices: [CLOCK],
       });
       expect(checkButton(root(el))).toBeNull();
       expect(flat(root(el).querySelector("[data-notice-tone]"))).toBe(
-        `${en["staff_notice.clock.unusable"]} · ${en["staff_notice.see_box_status"]}`,
+        en["staff_notice.clock.unusable"],
       );
     });
 
@@ -508,17 +506,17 @@ describe("till-notice-strip", () => {
       expect(root(el).querySelector("wt-button")).toBeNull();
       expect(root(el).querySelector("[data-check-time]")).toBeNull();
       expect(root(el).querySelector("[data-open-drawer]")).toBeNull();
-      expect(flat(strip(el))).not.toContain(en["staff_notice.see_box_status"]);
+      expect(root(el).querySelectorAll(".hint")).toHaveLength(1);
     });
 
-    it("keeps a clock line's see-Box-status hint when no check is offered", async () => {
+    it("shows just the clock refusal in words-only mode without an offer", async () => {
       const { el } = await mountWidget<TillNoticeStrip>("till-notice-strip", {
         notices: [CLOCK],
         wordsOnly: true,
         canOpenDrawer: true,
       });
       expect(flat(root(el).querySelector("[data-notice-tone]"))).toBe(
-        `${en["staff_notice.clock.unusable"]} · ${en["staff_notice.see_box_status"]}`,
+        en["staff_notice.clock.unusable"],
       );
     });
 

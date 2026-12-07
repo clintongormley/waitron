@@ -77,6 +77,9 @@ describe("on a 1024x768 till the app's notices stay whole above an open table's 
     await flush(el);
     await resized(order);
     const refresh = notice(el, ".refresh-notice[data-active]");
+    expect(refresh.querySelector("[role=status]")?.textContent?.trim()).toBe(
+      "The menu has changed.",
+    );
     expectWhole(el, refresh);
     const error = notice(el, "p.error").getBoundingClientRect();
     expect(refresh.getBoundingClientRect().top - error.bottom).toBe(12);

@@ -49,12 +49,12 @@ su resultado. Si el aviso indica qué hacer con un cobro, sigue primero esas ins
 abierta la sesión mientras se libera espacio. En las páginas de fichaje y
 asistencia, el aviso dice **No se puede guardar nada: el servidor no tiene espacio**.
 
-**No se pueden registrar ventas: la hora del servidor es incorrecta · Consulta Estado del servidor en el panel** es rojo.
+**No se pueden registrar ventas: la hora del servidor es incorrecta** es rojo.
 La hora del servidor está tan atrasada que no se puede registrar una venta para Hacienda. Hasta que
 se corrija, el servidor también rechaza los cobros y las devoluciones. Con **Gestionar servidores** puedes ajustar
 la hora desde tu móvil u ordenador en la [página Estado del
-servidor](box-status.md#clock-own-device). Justo después de que el servidor arranque, la indicación puede
-decir **Comprobar la hora** en su lugar, como se explica más abajo.
+servidor](box-status.md#clock-own-device). Justo después de que el servidor arranque, el aviso puede
+ofrecer **Comprobar la hora**, como se explica más abajo.
 
 **Los cobros esperan: el servidor espera a que se conecten dispositivos y coincidan con su hora (0
 de 2 por ahora) · Comprobar la hora** es rojo. Cuando el servidor arranca sin la hora de internet,
@@ -82,9 +82,8 @@ Mientras los cobros esperan por la hora del servidor, un botón que inicia un co
 **Los cobros están en pausa**. El pedido sigue abierto. Usa ahí **Comprobar la hora** cuando aparezca, o pulsa **Cerrar**
 y cobra cuando desaparezca la línea roja.
 
-**Comprobar la hora** al final de una línea roja de la hora, en lugar de **Consulta Estado del servidor en el panel**,
-significa que la hora del servidor está en duda y el servidor no ha podido confirmarla por sí
-mismo. Pulsa **Comprobar la hora** para
+**Comprobar la hora** al final de una línea roja de la hora significa que la hora del servidor
+está en duda y el servidor no ha podido confirmarla por sí mismo. Pulsa **Comprobar la hora** para
 abrir su diálogo; si se muestra primero otro aviso, abre la lista y púlsalo ahí. Puede usarlo
 cualquiera con la sesión iniciada en la caja, una vez pasadas las páginas de fichaje y de asistencia.
 
@@ -113,8 +112,8 @@ introduzca su PIN para ajustar la hora desde esa caja.
 **La hora de este dispositivo es incorrecta** es ámbar: el
 servidor mantiene su hora por internet, y el reloj de este dispositivo se aleja de ella más de un minuto.
 
-**Queda poco espacio en el servidor · Consulta Estado del servidor en el panel** es ámbar. El trabajo se sigue guardando,
-pero se está acabando el espacio. Libera espacio antes de que se acabe, en
+**Queda poco espacio en el servidor** es ámbar. El trabajo se sigue guardando, pero se está
+acabando el espacio. Libera espacio antes de que se acabe, en
 la [página Estado del servidor](box-status.md#free-space).
 
 **12 ventas sin enviar a Hacienda · Se reintenta solo** es azul. El envío de ventas a Hacienda ha
@@ -138,8 +137,8 @@ venta y pulsa **Reintentar original** en lugar de imprimir una copia.
 Si tienes abierto el pedido de una mesa o su carta, **Comanda de cocina sin imprimir** sustituye
 al aviso de esa impresora. Desde ahí puedes [reimprimir la comanda](table-service.md#kitchen-ticket-reprint).
 
-**El servidor necesita atención · Consulta Estado del servidor en el panel** es un aviso para el que este dispositivo no tiene
-texto, quizá de una versión más reciente del servidor.
+**El servidor necesita atención** es un aviso para el que este dispositivo no tiene texto,
+quizá de una versión más reciente del servidor.
 
 Si una acción dice **No se ha guardado: el servidor no tiene espacio en disco. Avisa al encargado.**,
 avisa al encargado y espera a que se libere espacio antes de reintentarlo. Que se rechace la

@@ -46,11 +46,10 @@ If a payment is in progress, check its result first. Follow any payment advice t
 and stay signed in while space is freed.
 On the clock-in and attendance pages, the notice reads **Nothing can be saved: the box is out of space**.
 
-**Sales can't be recorded: the box's clock is wrong · See Box status in the dashboard** is red. The box's clock is
-set too far in the past to record a sale for the tax agency. Until it is fixed, the box also
+**Sales can't be recorded: the box's clock is wrong** is red. The box's clock is set too far in the past to record a sale for the tax agency. Until it is fixed, the box also
 refuses payments and refunds. With **Manage boxes**, you can set the clock from your phone or computer
-on the [Box status page](box-status.md#clock-own-device). Just after the box starts, the hint can read
-**Check the time** instead, as described below.
+on the [Box status page](box-status.md#clock-own-device). Just after the box starts, the notice can offer
+**Check the time**, as described below.
 
 **Payments wait: the box is waiting for devices to connect and agree with its time (0 of 2 so
 far) · Check the time** is red. When the box starts without the internet's time, payments wait.
@@ -77,7 +76,7 @@ While payments wait for the box's time, a button that starts a payment opens **P
 instead. The order stays open. Use **Check the time** there when it shows, or **Close** it and pay
 once the red line has gone.
 
-**Check the time** at the end of a red clock line, instead of **See Box status in the dashboard**, means the box's
+**Check the time** at the end of a red clock line means the box's
 clock is in doubt and the box could not confirm it by itself. Tap **Check the time** to open its dialog; when another notice shows first, open the
 list and tap it there. Anyone signed in on the till can use it once past the clock-in and attendance pages.
 
@@ -105,8 +104,7 @@ enter their PIN to set the clock from that till.
 **This device's time is wrong** is amber: the box keeps its
 time over the internet, and this till's clock is more than a minute away from it.
 
-**The box is nearly out of space · See Box status in the dashboard** is amber. Work is still saved, but space is
-running out. Free space before it runs out, on the
+**The box is nearly out of space** is amber. Work is still saved, but space is running out. Free space before it runs out, on the
 [Box status page](box-status.md#free-space).
 
 **12 sales not yet sent to the tax agency · Retried automatically** is blue. Sending sales to the
@@ -128,8 +126,8 @@ it now, open its sale and press **Retry original** rather than printing a copy.
 If you’re in a table order or its menu, **Kitchen ticket not printed** takes the place of the notice
 about that printer. [Reprint the kitchen ticket](table-service.md#kitchen-ticket-reprint) from there.
 
-**The box needs attention · See Box status in the dashboard** is a notice this till has no words for, perhaps from
-a newer version of Waitron on the box.
+**The box needs attention** is a notice this till has no words for, perhaps from a newer version
+of Waitron on the box.
 
 If an action says **Not saved: the box is out of disk space. Tell a manager.**, tell a manager
 and wait for space to be freed before trying again. A refused receipt print, payment-slip print or

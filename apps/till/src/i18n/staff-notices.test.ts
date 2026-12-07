@@ -27,12 +27,12 @@ describe.each(LANGUAGES)("staffNoticeText in %s", (locale, words) => {
   });
 
   it.each(["clock.unusable", "storage.space_low", "clock.check_time"])(
-    "words %s with its own words and the see-Box-status hint",
+    "words %s without a hint",
     (code) => {
       setLocale(locale);
       expect(staffNoticeText({ code, params: {} })).toEqual({
         main: words[`staff_notice.${code}` as keyof typeof words],
-        hint: words["staff_notice.see_box_status"],
+        hint: "",
       });
     },
   );
@@ -81,7 +81,7 @@ describe.each(LANGUAGES)("staffNoticeText in %s", (locale, words) => {
     setLocale(locale);
     expect(staffNoticeText({ code: "clock.unconfirmed", params: { agreed: 1, cause } })).toEqual({
       main: words[key].replace("{agreed}", "1"),
-      hint: words["staff_notice.see_box_status"],
+      hint: "",
     });
   });
 
@@ -167,7 +167,7 @@ describe.each(LANGUAGES)("staffNoticeText in %s", (locale, words) => {
     setLocale(locale);
     expect(staffNoticeText({ code: "fiscal.records_unsent", params })).toEqual({
       main: words["staff_notice.unknown"],
-      hint: words["staff_notice.see_box_status"],
+      hint: "",
     });
   });
 
@@ -195,7 +195,7 @@ describe.each(LANGUAGES)("staffNoticeText in %s", (locale, words) => {
     setLocale(locale);
     expect(staffNoticeText({ code: "printer.jobs_waiting", params })).toEqual({
       main: words["staff_notice.unknown"],
-      hint: words["staff_notice.see_box_status"],
+      hint: "",
     });
   });
 
@@ -228,7 +228,7 @@ describe.each(LANGUAGES)("staffNoticeText in %s", (locale, words) => {
       setLocale(locale);
       expect(staffNoticeText({ code: "printer.ticket_failed", params })).toEqual({
         main: words["staff_notice.unknown"],
-        hint: words["staff_notice.see_box_status"],
+        hint: "",
       });
     },
   );
@@ -237,7 +237,7 @@ describe.each(LANGUAGES)("staffNoticeText in %s", (locale, words) => {
     setLocale(locale);
     expect(staffNoticeText({ code: "printer.offline", params: {} })).toEqual({
       main: words["staff_notice.unknown"],
-      hint: words["staff_notice.see_box_status"],
+      hint: "",
     });
   });
 });
@@ -282,7 +282,7 @@ describe.each(LANGUAGES)(
         setLocale(locale);
         expect(office(params)).toEqual({
           main: words["staff_notice.unknown"],
-          hint: words["staff_notice.see_box_status"],
+          hint: "",
         });
       },
     );

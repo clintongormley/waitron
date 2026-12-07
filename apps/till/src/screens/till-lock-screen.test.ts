@@ -943,7 +943,7 @@ describe("till-lock-screen", () => {
     const line = lines[0]!.textContent!.trim();
     expect(line).toBe(t("staff_notice.clock.unconfirmed").replace("{agreed}", "1"));
     expect(line).toContain("1");
-    expect(line).not.toContain(t("staff_notice.see_box_status"));
+    expect(lines[0]!.querySelector(".hint")).toBeNull();
     expect(line).not.toContain(t("staff_notice.check_time"));
     el.clockNotice = undefined;
     await el.updateComplete;
@@ -995,12 +995,15 @@ describe("till-lock-screen", () => {
         getComputedStyle(host).getPropertyValue("--wt-font-weight-bold").trim(),
       );
       const hint = line!.querySelector(".hint");
-      if (kind === "storage") {
+      if (shown.code === "storage.disk_full") {
         expect(getComputedStyle(hint!).color).toBe(tokenColour(host, "--wt-color-text-muted"));
         expect(status.textContent!.replace(/\s+/g, " ").trim()).toBe(
           `${staffNoticeText(shown).main} · ${staffNoticeText(shown).hint}`,
         );
-      } else expect(hint).toBeNull();
+      } else {
+        expect(hint).toBeNull();
+        expect(status.textContent!.replace(/\s+/g, " ").trim()).toBe(staffNoticeText(shown).main);
+      }
     },
   );
 

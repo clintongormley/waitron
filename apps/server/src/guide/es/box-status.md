@@ -339,7 +339,7 @@ Aquí se llama arranque al tiempo que va desde que el servidor arranca hasta que
 parar los cobros. En el medio minuto siguiente al arranque, más o menos, cuando el servidor ha
 visto que no puede confirmar su hora por sí mismo, cada dispositivo TPV con la sesión iniciada
 fuera de las páginas de fichaje y de asistencia termina su línea roja de la hora con **Comprobar
-la hora** en lugar de **Consulta Estado del servidor en el panel**. Si el reloj del servidor
+la hora**. Si el reloj del servidor
 marca una fecha anterior al 28 de octubre de 2024 o el servidor no envía registros a Hacienda,
 el dispositivo TPV muestra el botón en su siguiente consulta, en unos 15 segundos. Cualquier
 empleado con la sesión iniciada puede pulsarlo. La [guía de Avisos del Punto de venta](till-notices.md#notices)

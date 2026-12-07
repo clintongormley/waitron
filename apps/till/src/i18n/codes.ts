@@ -9,8 +9,8 @@ import { en, es } from "./strings.js";
 import { currentLocale, named, pickLocale } from "./t.js";
 
 const JOIN_RETRY = {
-  en: "The box can't take this request right now. Wait a few minutes, then try again.",
-  es: "El servidor no puede aceptar esta solicitud ahora mismo. Espera unos minutos y vuelve a intentarlo.",
+  en: "The box can't take this request right now.",
+  es: "El servidor no puede aceptar esta solicitud ahora mismo.",
 };
 
 // An operator must never see a raw wire code: a code missing from this table degrades to the GENERIC
@@ -461,8 +461,8 @@ const CODE_MESSAGES: Record<string, { en: string; es: string }> = {
     es: "Este dispositivo no tiene ninguna impresora de tickets asignada y activada para imprimir la factura.",
   },
   "print_job.sale_payload_expired": {
-    en: "Saved print data is removed after a week. Reprint this receipt or invoice from Orders in the dashboard.",
-    es: "Los datos de impresión guardados se eliminan al cabo de una semana. Vuelve a imprimir este ticket o factura desde Pedidos en el panel.",
+    en: "The saved print data for this receipt or invoice was removed after a week.",
+    es: "Los datos de impresión de este ticket o factura se eliminaron al cabo de una semana.",
   },
   "print_job.not_resendable": {
     en: "The original receipt cannot be printed again now.",
@@ -1360,12 +1360,12 @@ const DINING_FIXED: Record<string, { en: string; es: string }> = {
 
 /** A `bill.below_advances` met seating a Counter order, whose set menus lower its total. */
 const SEATED_BELOW_ADVANCES = {
-  en: "{advances} of this order was paid with its own receipt or invoice, and at the table its set menus would bring it below that. First refund {excess} from that receipt or invoice, or keep the order at the Counter.",
-  es: "{advances} de este pedido se pagaron con su propio ticket o factura, y en la mesa sus menús lo dejarían por debajo. Devuelve antes {excess} de ese ticket o factura con Devolución, o deja el pedido en el mostrador.",
+  en: "The set menus at the table would make this order cost {excess} less than the {advances} already paid with its own receipt or invoice.",
+  es: "Los menús de la mesa dejarían el total de este pedido {excess} por debajo de los {advances} ya pagados con su propio ticket o factura.",
 };
 const SEATED_BELOW_ADVANCES_UNPRICED = {
-  en: "Part of this order was paid with its own receipt or invoice, and at the table its set menus would bring it below that. First refund money from that receipt or invoice, or keep the order at the Counter.",
-  es: "Parte de este pedido se pagó con su propio ticket o factura, y en la mesa sus menús lo dejarían por debajo. Devuelve antes dinero de ese ticket o factura con Devolución, o deja el pedido en el mostrador.",
+  en: "Part of this order was paid with its own receipt or invoice. The set menus at the table would bring the total below that amount.",
+  es: "Parte de este pedido se pagó con su propio ticket o factura. Los menús de la mesa dejarían el total por debajo de ese importe.",
 };
 
 const NAMED_STATION_MESSAGES = {

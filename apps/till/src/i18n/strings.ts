@@ -2191,7 +2191,7 @@ export const en = {
   "drawer_close.back_to_floor": "Back to the floor",
   "drawer_close.slip_queued": "Slip queued for the drawer printer.",
   "drawer_close.slip_queued_named": 'Slip sent to "{name}" printer.',
-  "drawer_close.slip_unavailable": "You can reprint the slip in Sales.",
+  "drawer_close.slip_unavailable": "No drawer printer was available for the slip.",
   "drawer_close.slip_already_closed":
     "This drawer was already closed. You can reprint the slip in Sales.",
   "drawer_close.amount": "Enter a cash amount with up to two decimal places.",
@@ -2809,7 +2809,7 @@ export const en = {
   "basket_refresh.title": "The menu has changed",
   "basket_refresh.changed": "New prices",
   "basket_refresh.each": "{price} each",
-  "basket_refresh.blocked": "Remove or replace before paying",
+  "basket_refresh.blocked": "These items block payment",
   "basket_refresh.blocked_send": "Not available now: these stay in the order and are not sent",
   "basket_refresh.removed": "{name} is no longer on this menu",
   "basket_refresh.not_sold_separately": "{name} is now sold only as an extra on another dish",
@@ -2819,7 +2819,7 @@ export const en = {
   "basket_refresh.choice_required": "{name} must now be chosen",
   "basket_refresh.extras_limit": "{name}: the number of extras no longer fits",
   "basket_refresh.confirm": "Update the order",
-  "basket_refresh.pending": "The menu has changed. Review the changes before paying.",
+  "basket_refresh.pending": "The menu has changed.",
   "basket_refresh.review": "Review changes",
   "basket.blocked.removed": "No longer on the menu",
   "basket.blocked.not_sold_separately": "Only sold as an extra",
@@ -2846,7 +2846,7 @@ export const en = {
   "server.main_silent": "The main box is not answering.",
   "server.last_contact_ago": "Last contact: {ago}.",
   "server.carries_on": "If the main box answers again, the till carries on by itself.",
-  "server.none_answering": "Can't reach the box. Check that this device is on the venue's WiFi.",
+  "server.none_answering": "Can't reach the box.",
   "cloud_emergency.start": "Start the venue in the cloud",
   "cloud_emergency.main_answering": "The main box is answering again.",
   "cloud_emergency.master_key": "You will need a copy of the current master key.",
@@ -2882,7 +2882,6 @@ export const en = {
   "staff_notice.unknown": "The box needs attention",
   "staff_notice.tell_manager": "Tell a manager",
   "staff_notice.check_fiscal_filing": "Some records may be held for review",
-  "staff_notice.see_box_status": "See Box status in the dashboard",
   "staff_notice.check_time": "Check the time",
   "payments_paused.title": "Payments are paused",
   "payments_paused.order_open": "The order stays open.",
@@ -2966,7 +2965,7 @@ export const en = {
   "custom_item.rates_prompt":
     "This order is takeaway. Choose the VAT for each item that is not on the menu.",
   "held.card_unanswered":
-    "The card reader has not said whether this payment went through. Take the card payment again to find out; until then the order can't be changed.",
+    "The card reader has not said whether this payment went through, so the order can't be changed.",
   "custom_item.rates_none": "This venue's tax area has no takeaway VAT rate to choose.",
 } as const;
 
@@ -5154,7 +5153,8 @@ export const es: Record<StringKey, string> = {
   "drawer_close.back_to_floor": "Volver a la sala",
   "drawer_close.slip_queued": "Justificante en la cola de la impresora del cajón.",
   "drawer_close.slip_queued_named": "Justificante enviado a la impresora «{name}».",
-  "drawer_close.slip_unavailable": "Puedes reimprimir el justificante en Ventas.",
+  "drawer_close.slip_unavailable":
+    "No había una impresora de cajón disponible para el justificante.",
   "drawer_close.slip_already_closed":
     "El cajón ya estaba cerrado. Puedes reimprimir el justificante en Ventas.",
   "drawer_close.amount": "Introduce un importe con hasta dos decimales.",
@@ -5771,7 +5771,7 @@ export const es: Record<StringKey, string> = {
   "basket_refresh.title": "La carta ha cambiado",
   "basket_refresh.changed": "Precios nuevos",
   "basket_refresh.each": "{price} c/u",
-  "basket_refresh.blocked": "Quita o sustituye antes de cobrar",
+  "basket_refresh.blocked": "Estos artículos impiden cobrar",
   "basket_refresh.blocked_send": "No disponibles ahora: se quedan en el pedido y no se envían",
   "basket_refresh.removed": "{name} ya no está en esta carta",
   "basket_refresh.not_sold_separately": "{name} ahora solo se vende como extra de otro plato",
@@ -5781,7 +5781,7 @@ export const es: Record<StringKey, string> = {
   "basket_refresh.choice_required": "Ahora hay que elegir {name}",
   "basket_refresh.extras_limit": "{name}: el número de extras ya no encaja",
   "basket_refresh.confirm": "Actualizar el pedido",
-  "basket_refresh.pending": "La carta ha cambiado. Revisa los cambios antes de cobrar.",
+  "basket_refresh.pending": "La carta ha cambiado.",
   "basket_refresh.review": "Revisar cambios",
   "basket.blocked.removed": "Ya no está en la carta",
   "basket.blocked.not_sold_separately": "Solo se vende como extra",
@@ -5808,8 +5808,7 @@ export const es: Record<StringKey, string> = {
   "server.main_silent": "El servidor principal no responde.",
   "server.last_contact_ago": "Último contacto: {ago}.",
   "server.carries_on": "Si el servidor principal vuelve a responder, la caja continúa sola.",
-  "server.none_answering":
-    "No se puede conectar con el servidor. Comprueba que este dispositivo esté conectado a la red WiFi del local.",
+  "server.none_answering": "No se puede conectar con el servidor.",
   "cloud_emergency.start": "Iniciar el local en la nube",
   "cloud_emergency.main_answering": "El servidor principal vuelve a responder.",
   "cloud_emergency.master_key": "Necesitarás una copia de la clave maestra actual.",
@@ -5846,7 +5845,6 @@ export const es: Record<StringKey, string> = {
   "staff_notice.unknown": "El servidor necesita atención",
   "staff_notice.tell_manager": "Avisa al encargado",
   "staff_notice.check_fiscal_filing": "Puede que haya registros apartados para revisión",
-  "staff_notice.see_box_status": "Consulta Estado del servidor en el panel",
   "staff_notice.check_time": "Comprobar la hora",
   "payments_paused.title": "Los cobros están en pausa",
   "payments_paused.order_open": "El pedido sigue abierto.",
@@ -5935,7 +5933,7 @@ export const es: Record<StringKey, string> = {
   "custom_item.rates_prompt":
     "Este pedido es para llevar. Elige el IVA de cada artículo que no está en la carta.",
   "held.card_unanswered":
-    "El lector de tarjetas no ha dicho si este pago se completó. Vuelve a cobrar con tarjeta para saberlo; hasta entonces no se puede cambiar el pedido.",
+    "El lector de tarjetas no ha dicho si este pago se completó, así que no se puede cambiar el pedido.",
   "custom_item.rates_none": "La zona fiscal de este local no tiene un tipo de IVA para llevar.",
 };
 

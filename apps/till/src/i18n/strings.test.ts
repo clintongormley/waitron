@@ -503,7 +503,6 @@ describe("till messages name the problem or the available control", () => {
     ["bill_pay.card_pending", "{amount} is held", "en esta cuenta hasta que termine"],
     ["bill_pay.pending_where", "under Check card payments", "en Comprobar pagos con tarjeta"],
     ["bill_refund.pending", "under Check card payments", "en Comprobar pagos con tarjeta"],
-    ["staff_notice.see_box_status", "Box status", "Estado del servidor"],
   ] as const)(
     "%s names the expected detail and sends nobody elsewhere",
     (key, enPlace, esPlace) => {
