@@ -483,7 +483,7 @@ it("draws the request picker in Spanish and loads the chosen request", async () 
   await upload(el, "host-request", await custodyRequest(), 15_500);
   await el.updateComplete;
   expect(drawnFileName(request)).toBe("host-request.json");
-  expect(request.shadowRoot!.querySelector(".size")!.textContent).toBe("15,5 kB");
+  expect(request.shadowRoot!.querySelector(".size")!.textContent).toBe("16 kB");
   expect(request.shadowRoot!.textContent).toContain("Elegir otro archivo");
   await userEvent.click(page.getByRole("button", { name: es.loadRequest, exact: true }));
   await expect.element(page.getByText(es.existingQuestion, { exact: true })).toBeVisible();
