@@ -365,6 +365,12 @@ export class HoursApprovalQueue extends LitElement {
         text-wrap: nowrap;
         font-variant-numeric: tabular-nums;
       }
+      .time-range[data-dated] {
+        text-wrap: wrap;
+      }
+      .time-range[data-dated] > span {
+        text-wrap: nowrap;
+      }
       .day-facts small {
         display: block;
         font-size: var(--wt-font-size-sm);
@@ -518,6 +524,8 @@ export class HoursApprovalQueue extends LitElement {
     const clock = (time: FinishedAttendanceDay["times"][number]) => this.#timeText(time, day.date);
     const starts = day.times.filter((time) => time.kind === "in");
     const ends = day.times.filter((time) => time.kind === "out");
+    const onDay = (time: FinishedAttendanceDay["times"][number]) =>
+      storedAttendanceTime(time.at, time.offsetMinutes).slice(0, 10) === day.date;
     const notes = [
       day.breakMinutes ? this.#t("hours.break_minutes", { minutes: String(day.breakMinutes) }) : "",
       ends.some((time) => time.automatic) ? this.#t("hours.automatic_out") : "",
@@ -529,7 +537,7 @@ export class HoursApprovalQueue extends LitElement {
       <strong>${this.#name(day.personId)}</strong>
       <span>
         <time datetime=${day.date}>${this.#weekdayAndDay(day.date)}</time>
-        ${starts.map((start, i) => html` · <span class="time-range">${clock(start)} – ${clock(ends[i]!)}</span>`)}
+        ${starts.map((start, i) => html` · <span class="time-range" ?data-dated=${![start, ends[i]!].every(onDay)}><span>${clock(start)} –</span> <span>${clock(ends[i]!)}</span></span>`)}
         ${notes ? html`<small class="muted">${notes}</small>` : nothing}
       </span>
       ${

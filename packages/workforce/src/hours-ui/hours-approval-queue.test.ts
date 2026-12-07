@@ -790,3 +790,53 @@ it("dates a finished day's clock-out that falls on the next day", async () => {
     "20:00 – Wed 14 Oct 01:30",
   ]);
 });
+
+it.each([
+  { width: 320, dashboard: false },
+  { width: 344, dashboard: false },
+  { width: 390, dashboard: false },
+  { width: 320, dashboard: true },
+  { width: 344, dashboard: true },
+  { width: 390, dashboard: true },
+])(
+  "wraps a dated clock-out clear of the worked total at $width px (dashboard: $dashboard)",
+  async ({ width, dashboard }) => {
+    const size = { width: window.innerWidth, height: window.innerHeight };
+    await page.viewport(width, 844);
+    try {
+      const overnight = [
+        { kind: "in", at: "2026-10-13T18:00:00.000Z", offsetMinutes: 120, automatic: false },
+        { kind: "out", at: "2026-10-13T23:30:00.000Z", offsetMinutes: 120, automatic: false },
+      ] as const;
+      const { root } = await mount(
+        {
+          items: [],
+          finishedDays: [
+            { ...other, times: [...overnight], workedMinutes: 330, breakMinutes: 30 },
+            { ...own, date: other.date, times: [...times], workedMinutes: 450 },
+            { ...other, personId: "colleague", times: [...times], workedMinutes: 420 },
+          ],
+        },
+        { dashboard, lookups: longNames },
+      );
+      const rows = [...root.querySelectorAll(".finished li")];
+      const [dated, ownRange, sameDay] = rows.map((row) => row.querySelector(".time-range")!);
+      expect(dated!.textContent).toBe("20:00 – Wed 14 Oct 01:30");
+      const total = rows[0]!.querySelector("[data-worked]")!.getBoundingClientRect();
+      expect(dated!.getBoundingClientRect().right).toBeLessThanOrEqual(total.left);
+      const rights = rows.map(
+        (row) => row.querySelector("[data-worked]")!.getBoundingClientRect().right,
+      );
+      expect(new Set(rights).size).toBe(1);
+      await expect.element(page.getByText("Wed 14 Oct 01:30", { exact: true })).toBeVisible();
+      expect(lineCount(page.getByText("Wed 14 Oct 01:30", { exact: true }).element())).toBe(1);
+      expect([ownRange, sameDay].map((range) => range!.textContent)).toEqual([
+        "10:00 – 17:00",
+        "10:00 – 17:00",
+      ]);
+      expect([ownRange, sameDay].map((range) => lineCount(range!))).toEqual([1, 1]);
+    } finally {
+      await page.viewport(size.width, size.height);
+    }
+  },
+);
