@@ -26315,7 +26315,7 @@ describe("A737 post-invoice refund integration", () => {
       await flush(el);
 
       expect(giveBack(el)).toBeNull();
-      expect(ticket(el) !== null).toBe(receipt);
+      await expect.poll(() => ticket(el) !== null).toBe(receipt);
       expect(el.shadowRoot!.querySelector("till-find-bill-screen")).toBe(view);
     });
 
