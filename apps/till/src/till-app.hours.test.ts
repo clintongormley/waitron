@@ -23,24 +23,26 @@ async function open(el: TillApp) {
   await screen(el)!.updateComplete;
 }
 // Frame cb puts a phone's controls 16px in, the hours' own padding; a wider window keeps the
-// hours' centred column, and its bar, at the form's width.
+// hours' centred column at the form's width.
 it.each([
-  [390, 844, true],
-  [1280, 800, false],
+  [390, 844],
+  [844, 390],
+  [1280, 800],
 ])(
-  "at %i × %i My hours' bar starts at the window's top, its column where it was",
-  async (width, height, sides) => {
+  "at %i × %i My hours' bar reaches the window's top and sides, its column where it was",
+  async (width, height) => {
     await page.viewport(width, height);
     try {
       const f = await clockApp({ state: clockState("working", "in") });
-      asPage(f.el.parentElement!, f.el);
       await signIn(f.el);
       await working(f.el);
+      asPage(f.el.parentElement!, f.el);
       await open(f.el);
       const root = screen(f.el)!.shadowRoot!;
-      await expectAtEdges(root.querySelector("wt-top-bar")!, "My hours' bar", sides);
+      await expectAtEdges(root.querySelector("wt-top-bar")!, "My hours' bar");
       const column = root.querySelector(".content")!.getBoundingClientRect();
       expect(column.left).toBe(Math.max(0, (width - 576) / 2));
+      expect(column.width).toBe(Math.min(576, width));
     } finally {
       await resetPage();
     }
