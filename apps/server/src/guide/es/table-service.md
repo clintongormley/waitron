@@ -1312,9 +1312,13 @@ para abrir su menú en el **Mapa** o la **Lista**. Consulta las demás tareas y 
 cuando te pidan la cuenta y desactívala si cambian de opinión. Usa **Mover a otra mesa** si el grupo
 cambia de mesa o **Cerrar mesa** cuando se vaya.
 
-Toca una mesa libre para sentar a un grupo. Elige el número de comensales o toca **8 +** para indicar
-un grupo más grande. Escribe un nombre si quieres verlo en **Mesas** y en el pedido. Toca **Sentar a
-3 comensales** si son tres. Se abre el pedido con la carta. Toca una mesa ocupada para abrir su
+Toca una mesa libre para sentar a un grupo. Cuando la pantalla muestre una reserva, toca su botón
+de llegada para abrir el pedido con el nombre y el número de comensales de la reserva. También
+puedes sentar a un grupo sin reserva debajo de la tarjeta. La reserva sigue asignada a la mesa.
+
+Para un grupo sin reserva, elige el número de comensales o toca **8 +** para indicar un grupo
+más grande. Escribe un nombre si quieres verlo en **Mesas** y en el pedido. Toca **Sentar a 3
+comensales** si son tres. Se abre el pedido con la carta. Toca una mesa ocupada para abrir su
 pedido o una mesa pendiente de recoger para marcarla como recogida.
 
 En una pantalla ancha, puedes ver las tareas de la sala al lado del mapa. En una pantalla

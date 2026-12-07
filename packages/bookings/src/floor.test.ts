@@ -211,3 +211,38 @@ describe("BOOKINGS_FLOOR_ANNOTATIONS.annotate", () => {
     expect((await annotate(MADRID_NOON, [t])).get(t)).toEqual({ reservedTime: "14:00" });
   });
 });
+
+describe("booking for seating", () => {
+  it("shows the same late booking as the map, ahead of the upcoming booking", async () => {
+    await setupVenue();
+    const tableId = await makeTable("Seating");
+    const otherTable = await makeTable("Other table");
+    await insertBooking({ tableId, date: "2026-09-14", time: "11:35" });
+    await insertBooking({ tableId, date: "2026-09-15", time: "11:31", status: "cancelled" });
+    await insertBooking({ tableId: otherTable, date: "2026-09-15", time: "11:32" });
+    await insertBooking({ tableId, date: "2026-09-15", time: "11:29" });
+    await insertBooking({ tableId, date: "2026-09-15", time: "11:45" });
+    await insertBooking({ tableId, date: "2026-09-15", time: "12:20" });
+
+    const booking = await withTransaction(db, async (tx) =>
+      BOOKINGS_FLOOR_ANNOTATIONS.seating?.read(tx, MADRID_NOON, tableId),
+    );
+    expect(booking).toMatchObject({ time: "11:45", name: "Ana", partySize: 2, note: null });
+    expect((await annotate(MADRID_NOON, [tableId])).get(tableId)).toEqual({
+      reservedTime: "11:45",
+    });
+  });
+
+  it.each([
+    ["12:30", "12:30"],
+    ["12:31", null],
+  ])("returns %s to the seating screen only within 30 minutes", async (time, shown) => {
+    await setupVenue();
+    const tableId = await makeTable("Seating");
+    await insertBooking({ tableId, date: "2026-09-15", time });
+    const booking = await withTransaction(db, async (tx) =>
+      BOOKINGS_FLOOR_ANNOTATIONS.seating?.read(tx, MADRID_NOON, tableId),
+    );
+    expect(booking === null ? null : booking?.time).toBe(shown);
+  });
+});

@@ -15,6 +15,7 @@ export const TABLE_REFUSALS: ReadonlySet<string> = new Set([
   "service_zone.join_mismatch",
   "service_zone.mode_incompatible",
   "group.held_leaves_party",
+  "booking.invalid_transition",
   "table.needs_clearing",
   "table.needs_moving",
   "table.not_found",

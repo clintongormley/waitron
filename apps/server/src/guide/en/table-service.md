@@ -1228,7 +1228,11 @@ For a seated party, use **Allergies**, **Guests** or **Name the party** to updat
 Switch **Bill requested** on when the guests ask for the bill, and off if they change their mind.
 Use **Move to another table** to take the party to a new table, or **Finish table** when they leave.
 
-Tap a free table to seat a party. Choose the guest count, or tap **8 +** to enter a larger group.
+Tap a free table to seat a party. When the seating screen shows a booking, tap its arrival button
+to open the order with the name and guest count from the booking. You can also seat a walk-in below
+the booking card. The booking stays assigned to the table.
+
+For a walk-in, choose the guest count, or tap **8 +** to enter a larger group.
 Add a name if you want it to appear on Tables and on the order. Tap **Seat 3 guests** for a party
 of three. The order opens with its menu.
 Tap a seated table to open its order or a table that needs clearing to mark it cleared.

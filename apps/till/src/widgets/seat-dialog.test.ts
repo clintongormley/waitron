@@ -172,3 +172,27 @@ it("keeps the name field and Seat lined up with the choices at tablet width", as
     await page.viewport(previous.width, previous.height);
   }
 });
+
+it("shows the booking first and sends only its ID when the guest arrives", async () => {
+  const booking = {
+    id: "booking-8",
+    time: "21:30",
+    name: "Garcia",
+    partySize: 4,
+    note: "Birthday cake",
+  };
+  const { el } = await mountWidget<TillSeatDialog>("till-seat-dialog", {
+    tableLabel: "8",
+    booking,
+  });
+  const seen = details(el);
+  const card = el.renderRoot.querySelector("wt-card");
+  expect(card?.textContent ?? "").toContain("Booked for 21:30");
+  expect(card?.textContent).toContain("4 guests");
+  expect(card?.textContent).toContain("Birthday cake");
+  expect(field(el).placeholder).toBe("Name of the party (optional)");
+  expect(seat(el).textContent?.trim()).toBe("Seat walk-in");
+  expect(seat(el).disabled).toBe(true);
+  await userEvent.click(page.getByRole("button", { name: "Garcia has arrived · seat 4" }));
+  expect(seen).toEqual([{ bookingId: "booking-8" }]);
+});

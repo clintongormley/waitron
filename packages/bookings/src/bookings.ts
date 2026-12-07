@@ -254,6 +254,16 @@ export async function seatBooking(
     guestCount: booking.partySize,
     operatorId: req.seatedBy,
   });
+  await linkSeatedBooking(tx, id, tableId, tabId);
+  return { tabId };
+}
+
+export async function linkSeatedBooking(
+  tx: Transaction,
+  id: string,
+  tableId: string,
+  tabId: string,
+): Promise<void> {
   const seated = await tx
     .update(bookings)
     .set({ tableId, tabId, status: "seated" })
@@ -262,5 +272,4 @@ export async function seatBooking(
   if (seated.length === 0) {
     throw new AppError("booking.invalid_transition", { bookingId: id });
   }
-  return { tabId };
 }

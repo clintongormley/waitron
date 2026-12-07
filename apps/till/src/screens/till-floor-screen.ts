@@ -17,6 +17,13 @@ import { tillPath } from "../navigation.js";
 import { LitElement, type PropertyValues, type TemplateResult, html, nothing } from "lit";
 import { repeat } from "lit/directives/repeat.js";
 import { floorListCard, floorWaitingDialog } from "./floor-list-cards.js";
+import {
+  floorSeatDialog,
+  readSeatBooking,
+  seatHeading,
+  type FloorSeating,
+} from "./floor-seating.js";
+import type { SeatConfirmDetail } from "../widgets/seat-dialog.js";
 import { floorMapPanel, floorTrayItem } from "./till-floor-map-panel.js";
 import { floorMapStyles } from "./floor-map-styles.js";
 import { tillFloorScreenStyles } from "./till-floor-screen-styles.js";
@@ -60,7 +67,6 @@ import { partyTablesName } from "@waitron/shared";
 import { currentLocale, fill, t } from "../i18n/t.js";
 import { floorDetailsSheet, type FloorDetailsOptions } from "../widgets/floor-table-menu.js";
 import { FloorDeliveryMove } from "../widgets/floor-move-delivery.js";
-import "../widgets/seat-dialog.js";
 import "../widgets/today-name-dialog.js";
 import type {
   TillTodayNameDialog,
@@ -81,11 +87,9 @@ import {
   shownName,
   spareSpot,
   tableSentence,
-  withoutTodaysNames,
   type CarriedRevision,
 } from "../state/floor-today.js";
-import type { SeatConfirmDetail } from "../widgets/seat-dialog.js";
-import { listedTables, mapTables, seatingCapacity } from "../state/floor-map.js";
+import { listedTables, mapTables } from "../state/floor-map.js";
 import type { TillApi } from "../api/client.js";
 import type { FloorZone, TableState, TodayPlacement } from "../api/floor-api.js";
 import { delayUntil, nextCountdownChange, reminderDueAt } from "../state/release-reminder.js";
@@ -240,12 +244,7 @@ export class TillFloorScreen extends LitElement {
   /** A toggle tap this session, per zone (`undefined` on a floor with no zones); it wins over
    * `viewMemory`, and a zone with neither derives its view. */
   @state() private viewOverride: ReadonlyMap<string | undefined, FloorView> = new Map();
-  @state() private seating: {
-    table: TableState;
-    heading: string;
-    named: boolean;
-    withTableIds?: string[];
-  } | null = null;
+  @state() private seating: FloorSeating | null = null;
   @state() private refusedZoneId: string | null = null;
   /** The table tapped on the map that needs clearing. */
   @state() private clearing: TableState | null = null;
@@ -511,14 +510,29 @@ export class TillFloorScreen extends LitElement {
         this.refusal = seatingRefusal;
         return;
       }
-      this.seating = seat === null ? { table, ...this.#seatHeading(table) } : { table, ...seat };
+      const seating =
+        seat === null ? { table, ...seatHeading(table, this.#mergeOf(table)) } : { table, ...seat };
+      this.seating = seating;
+      if (seat === null) void this.#readSeatBooking(seating);
       return;
     }
     this.#emit("open-table", { tableId: table.id, seated: true, ...job });
   }
 
-  #onSeatConfirm(event: Event, seating: NonNullable<TillFloorScreen["seating"]>): void {
-    event.stopPropagation();
+  async #readSeatBooking(seating: FloorSeating): Promise<void> {
+    const { api, operatorSession } = this;
+    const booking = await readSeatBooking(api, seating.table.id);
+    if (
+      booking != null &&
+      this.isConnected &&
+      this.seating === seating &&
+      this.api === api &&
+      this.operatorSession === operatorSession
+    )
+      this.seating = { ...seating, booking };
+  }
+
+  #onSeatConfirm(detail: SeatConfirmDetail, seating: FloorSeating): void {
     if (
       this.seating !== seating ||
       !this.canChangeToday ||
@@ -528,7 +542,6 @@ export class TillFloorScreen extends LitElement {
     )
       return;
     this.seating = null;
-    const detail = (event as CustomEvent<SeatConfirmDetail>).detail;
     const { table, withTableIds } = seating;
     this.#emit("open-table", {
       tableId: table.id,
@@ -576,13 +589,6 @@ export class TillFloorScreen extends LitElement {
   /** The name `table` is shown under: its merge's, else its own. */
   #shownAs(table: TableState): string {
     return this.#mergeName(table) ?? shownName(table);
-  }
-
-  #seatHeading(table: TableState): { heading: string; named: boolean } {
-    const heading = this.#shownAs(table);
-    const members = this.#mergeOf(table);
-    const saved = members === null ? table.label : groupName(members.map(withoutTodaysNames));
-    return { heading, named: heading !== saved };
   }
 
   /** The party `table` is linked to on the map (a party drawn as two or more groups), or null. */
@@ -1229,7 +1235,16 @@ export class TillFloorScreen extends LitElement {
                       )
                 : this.#plannedMap(onMap, unplaced, activeKey, this.wideFloor ? jobList : undefined)
         }
-        ${this.useFloorFooter ? nothing : this.pagingDots()} ${this.#seatDialog()}
+        ${this.useFloorFooter ? nothing : this.pagingDots()}
+        ${floorSeatDialog(
+          this.seating,
+          this.tables,
+          this.zones,
+          (detail, seating) => this.#onSeatConfirm(detail, seating),
+          () => {
+            this.seating = null;
+          },
+        )}
         ${this.#waitingDialog("clear")} ${this.#waitingDialog("move")} ${this.#detailsSheet()}
         ${this.#layoutEdits.seatsPrompt()} ${this.#layoutEdits.splitJoined()}
         ${this.#renameWindow()} ${this.#layoutEdits.joinWith()} ${this.#deliveryMove.render()}
@@ -1294,22 +1309,6 @@ export class TillFloorScreen extends LitElement {
 
   #prefersReducedMotion(): boolean {
     return this.reducedMotion ?? window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-  }
-
-  #seatDialog(): TemplateResult | typeof nothing {
-    const seating = this.seating;
-    if (seating === null) return nothing;
-    return html`<till-seat-dialog
-      .tableLabel=${seating.heading}
-      .named=${seating.named}
-      .room=${this.zones.find((zone) => zone.id === seating.table.zoneId)?.name ?? ""}
-      .seats=${seatingCapacity(this.tables, seating.table.id, seating.withTableIds)}
-      @seat-confirm=${(event: Event) => this.#onSeatConfirm(event, seating)}
-      @seat-cancel=${(event: Event) => {
-        event.stopPropagation();
-        this.seating = null;
-      }}
-    ></till-seat-dialog>`;
   }
 
   #waitingDialog(kind: Waiting): TemplateResult | typeof nothing {
