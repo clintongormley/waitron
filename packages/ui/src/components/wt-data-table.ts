@@ -47,6 +47,7 @@ import { FilterExpansion, visibleTree } from "./wt-data-table-filter-expansion.j
 import { revealFocusedTableControl } from "./wt-data-table-focus.js";
 import { tablePinningStyles } from "./wt-data-table-pinning.js";
 import { tableFilterStyles } from "./wt-data-table-filter-styles.js";
+import { TableFilterTags, type TableFilterTag } from "./wt-data-table-filter-tags.js";
 import { mergeColumnOrder } from "./wt-data-table-column-order.js";
 import {
   renderTableCell,
@@ -862,7 +863,8 @@ export class WtDataTable<Row = unknown> extends LitElement {
   ): string => `${from.toLocaleString()}–${to.toLocaleString()} of ${total.toLocaleString()}`;
   @property() previousPageLabel = "Previous page";
   @property() nextPageLabel = "Next page";
-  @property({ type: Number }) externalFilterCount = 0;
+  @property({ attribute: false }) externalFilterTags: readonly TableFilterTag[] = [];
+  readonly #filterTags = new TableFilterTags(this);
   #serverQuery = "";
   #filterBackwards = false;
   readonly #containFilterFocus = (event: Event): void => {
@@ -1143,7 +1145,7 @@ export class WtDataTable<Row = unknown> extends LitElement {
     return (
       this.columns.some((column) => column.filter) ||
       this.#hasSlottedFilters() ||
-      (this.serverPaging !== undefined && this.externalFilterCount > 0)
+      (this.serverPaging !== undefined && this.externalFilterTags.length > 0)
     );
   }
 
@@ -2823,11 +2825,8 @@ export class WtDataTable<Row = unknown> extends LitElement {
     </button>`;
   }
 
-  #renderToolbar() {
+  #renderToolbar(activeCount: number) {
     const hasFilters = this.#hasFilters();
-    const activeCount =
-      this.columns.filter((column) => column.filter && this.#activeValues(column).length > 0)
-        .length + this.externalFilterCount;
     const chooser = this.#offersChooser();
     const slotted = (name: string) => this.querySelector(`:scope > [slot="${name}"]`) !== null;
     const start = slotted("toolbar-start");
@@ -3025,7 +3024,11 @@ export class WtDataTable<Row = unknown> extends LitElement {
       this.readError && !this.loading && !this.errorMessage
         ? this.#readState.error(this.readError)
         : nothing;
-    return html`${this.#renderToolbar()}<slot name="toolbar-bottom"></slot>${notice}${
+    const tags = this.#filterTags.active();
+    return html`${this.#renderToolbar(tags.length)}${this.#filterTags.render(tags, (event) => this.#clearAllFilters(event))}<slot
+        name="toolbar-bottom"
+      ></slot
+      >${notice}${
         this.#hasFilters()
           ? html`<div class="table-body">${this.#renderFiltersPanel()}${content}</div>`
           : content

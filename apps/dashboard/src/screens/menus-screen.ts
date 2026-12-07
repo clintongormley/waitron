@@ -108,6 +108,7 @@ import { DashboardQueries } from "../api/query-controller.js";
 import { HOME_ORDERS } from "@waitron/shared";
 import { dashboardPath, leftToBrowser, menuClashesAddress } from "../navigation.js";
 import { MenuListLayout, menuListStyles, type ListLayout } from "./menu-list-layout.js";
+import { menuStatusOptions, menuStatusTags, type MenuStatusFilter } from "./menu-list-filter.js";
 import {
   clearStructureAddress,
   MenuStructureAddress,
@@ -146,14 +147,6 @@ interface MenuRow extends MenuSummary {
 type PeriodUse = "starts" | "staff";
 type PeriodUses = Record<PeriodUse, MenuPeriodUsage[]>;
 const PERIOD_LABELS = { starts: "menus.period_starts", staff: "menus.period_staff" } as const;
-
-/** Sorted by status, the menus needing a publish come first. */
-const MENU_STATUS_FILTERS = {
-  all: "menus.filter_all",
-  published: "menus.filter_published",
-  attention: "menus.filter_attention",
-} as const;
-type MenuStatusFilter = keyof typeof MENU_STATUS_FILTERS;
 
 function matchesMenuStatus(menu: MenuRow, filter: MenuStatusFilter): boolean {
   if (filter === "all") return true;
@@ -450,6 +443,7 @@ export class MenusScreen extends LitElement {
   /** Replaced by a test, so how long ago a menu was published reads the same on any day. */
   @property({ attribute: false }) now = (): Date => new Date();
   @state() private menus: MenuSummary[] = [];
+  // The screen filters its loaded rows while tracking the publication read.
   @state() private statusFilter: MenuStatusFilter = "all";
   @state() private deletingMenu: MenuSummary | null = null;
   private get sections(): SectionDetails[] {
@@ -2174,7 +2168,9 @@ export class MenusScreen extends LitElement {
                 filtersLabel=${t("table.filters")}
                 filtersClearAllLabel=${t("table.filters_clear_all")}
                 filtersCloseLabel=${t("table.filters_close")}
-                .externalFilterCount=${Number(this.statusFilter !== "all")}
+                .externalFilterTags=${menuStatusTags(this.statusFilter, () => {
+                  this.statusFilter = "all";
+                })}
                 @wt-filters-clear=${() => {
                   this.statusFilter = "all";
                 }}
@@ -2185,7 +2181,7 @@ export class MenusScreen extends LitElement {
                   search="never"
                   preserve-order
                   .value=${this.statusFilter}
-                  .options=${Object.entries(MENU_STATUS_FILTERS).map(([value, label]) => ({ value, label: t(label) }))}
+                  .options=${menuStatusOptions()}
                   @wt-change=${(event: CustomEvent<{ value: MenuStatusFilter }>) => {
                     event.stopPropagation();
                     this.statusFilter = event.detail.value;

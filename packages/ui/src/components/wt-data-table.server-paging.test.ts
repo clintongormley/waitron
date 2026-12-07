@@ -194,8 +194,10 @@ test.each([390, 1000])("a failed local read closes Filters once at %i px", async
   expect(button.getAttribute("aria-expanded")).toBe("true");
 });
 
+const todayTag = { key: "date", label: "Date", choice: "Today", remove: () => undefined };
+
 test("date-only filters have a trigger, count and a clear event with no column filter", async () => {
-  const { el } = await table({ columns: [columns[0]], externalFilterCount: 1 });
+  const { el } = await table({ columns: [columns[0]], externalFilterTags: [todayTag] });
   const dates = document.createElement("button");
   dates.slot = "filters-start";
   dates.textContent = "Today";
@@ -278,7 +280,7 @@ function activeElement(): Element | null {
 }
 
 test("phone Filters focuses slotted date fields and keeps their Tab sequence inside", async () => {
-  const { el } = await table({ columns: [columns[0]], externalFilterCount: 1 });
+  const { el } = await table({ columns: [columns[0]], externalFilterTags: [todayTag] });
   el.style.width = "390px";
   const dates = document.createElement("div");
   dates.slot = "filters-start";

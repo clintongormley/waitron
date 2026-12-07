@@ -1,7 +1,7 @@
 import { LitElement, html, nothing } from "lit";
 import { customElement, property } from "lit/decorators.js";
 import { tableNoMatches } from "@waitron/dashboard-kit";
-import { rowActionTail, type DataTableColumn } from "@waitron/ui";
+import { rowActionTail, type DataTableColumn, type TableFilterTag } from "@waitron/ui";
 import "@waitron/ui/src/components/wt-button.js";
 import "@waitron/ui/src/components/wt-data-table.js";
 import "@waitron/ui/src/components/wt-row-actions.js";
@@ -28,7 +28,7 @@ export class StaffList extends LitElement {
   @property({ type: Boolean }) canExportPersonalData = false;
   @property({ attribute: false }) downloadingPersonId: string | null = null;
   @property() searchTerm = "";
-  @property({ type: Number }) externalFilterCount = 0;
+  @property({ attribute: false }) externalFilterTags: readonly TableFilterTag[] = [];
   @property() emptyMessage?: string;
 
   #edit(event: Event, personId: string): void {
@@ -208,7 +208,7 @@ export class StaffList extends LitElement {
         lastShownColumnLabel=${t("table.column_last_shown")}
         columnPositionLabel=${t("table.column_position")}
         .serverPaging=${this.serverPaging}
-        .externalFilterCount=${this.externalFilterCount}
+        .externalFilterTags=${this.externalFilterTags}
         filtersLabel=${t("table.filters")}
         filtersClearAllLabel=${t("table.filters_clear_all")}
         filtersCloseLabel=${t("table.filters_close")}

@@ -93,7 +93,10 @@ describe.each(["light", "dark"] as const)("server-paged table a11y (%s)", (theme
     el.errorMessage = state === "error" ? "The read failed" : "";
     if (state === "read error") el.readError = { message: "Read failed", retry: vi.fn() };
     if (state === "dates") {
-      el.externalFilterCount = 1;
+      el.externalFilterTags = [
+        { key: "from", label: "From", choice: "1 March", remove: vi.fn() },
+        { key: "to", label: "To", choice: "31 March", remove: vi.fn() },
+      ];
       el.style.width = "390px";
       const dates = document.createElement("div");
       dates.slot = "filters-start";
@@ -111,6 +114,12 @@ describe.each(["light", "dark"] as const)("server-paged table a11y (%s)", (theme
       expect(page.getByRole("button", { name: "Try again" }).elements()).toHaveLength(1);
     }
     if (state === "dates") {
+      expect(page.getByRole("button", { name: "Remove From: 1 March" }).elements()).toHaveLength(1);
+      expect(page.getByRole("button", { name: "Remove To: 31 March" }).elements()).toHaveLength(1);
+      expect(page.getByRole("button", { name: "Clear all", exact: true }).elements()).toHaveLength(
+        1,
+      );
+      await expectNoA11yViolations(host);
       await userEvent.click(
         page.elementLocator(el.shadowRoot!.querySelector<HTMLButtonElement>(".filters-trigger")!),
       );

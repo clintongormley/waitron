@@ -7,6 +7,8 @@ To find a setting, type its label in **Search pages** and choose the window to o
 
 Use **Search users** to find a name, email or telephone. Open **Filters** and choose **Access roles** or **Status** to narrow the list; **Any status** includes disabled accounts.
 
+Remove a chosen filter with **✕** on its tag below the toolbar. When two or more tags show, choose **Clear all** to remove them together.
+
 Search and column sorting cover everyone who matches your filters. Use **Previous page** and **Next page** to move through the results, 50 people at a time.
 
 ## Names and contact details {#staff-details}

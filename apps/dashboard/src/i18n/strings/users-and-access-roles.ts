@@ -129,7 +129,6 @@ export const catalanUsersAndAccessRoles = {
   "staff.credentials": "Mètodes d’accés",
   "staff.actions": "Accions",
   "staff.empty": "Encara no hi ha cap usuari.",
-  "staff.remove_filter": "Treu el filtre {filter}",
   "staff.search": "Cerca usuaris",
   "staff.filter_role": "Rols d’accés",
   "staff.filter_status": "Estat",
@@ -266,7 +265,6 @@ export const valencianUsersAndAccessRoles = {
   "permission.node.manage.help":
     "Prepara un servidor de recanvi o una rèplica, traspassa el servei, pren el relleu amb un servidor de recanvi, o retira, esborra o restablix un servidor. Confirma o corregix l’hora i canvia el servidor de correu. Per a obrir Estat del servidor et cal «Gestiona el sistema». Per a obrir Correu electrònic et cal «Gestiona les dades del personal». La secció Servidor de correu també requerix «Gestiona el sistema».",
   "staff.add_user": "Afig un usuari",
-  "staff.remove_filter": "Trau el filtre {filter}",
   "staff.search": "Busca usuaris",
   "staff.filter_current_help":
     "Inclou tots els usuaris que no s’han desactivat: els actius i els pendents, que han rebut una invitació però encara no han acabat de configurar el compte.",
