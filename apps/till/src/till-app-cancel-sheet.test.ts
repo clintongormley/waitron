@@ -906,6 +906,8 @@ describe("a table's sent dish cancels in a step sheet", () => {
 
   it.each([
     ["no longer finds it", { code: "tab.line_not_found" }],
+    ["finds it on another table's bill", { code: "bill.other_party", status: 409 }],
+    ["finds its bill gone", { code: "tab.not_open", status: 409 }],
     ["finds nothing left to cancel", "all cancelled"],
   ] as const)(
     "reads the dish again and closes, saying the dish changed, when someone else changed the order and the read again %s",
