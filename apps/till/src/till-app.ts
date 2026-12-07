@@ -13886,7 +13886,6 @@ export class TillApp extends LitElement {
   async #onRefundApproverConfirm(event: Event): Promise<void> {
     event.stopPropagation();
     const override = (event as CustomEvent<{ personId: string; pin: string }>).detail;
-    // The PIN prompt is drawn only over an open refund dialog.
     const open = this.billRefunding;
     if (open === null || open.busy || open.live?.current() === false) return;
     this.refundApproverError = null;
