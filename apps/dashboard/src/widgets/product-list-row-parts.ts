@@ -127,7 +127,7 @@ export const productRowStyles = css`
     box-sizing: content-box;
   }
   wt-data-table:not([narrow])::part(price-layout) {
-    align-items: baseline;
+    align-items: last baseline;
   }
   wt-data-table::part(column-heading-price),
   wt-data-table::part(price-layout) {
@@ -146,19 +146,16 @@ export const productRowStyles = css`
     flex-direction: row-reverse;
   }
   wt-data-table[narrow]::part(price-layout) {
-    display: flex;
-    align-items: baseline;
-    flex-wrap: wrap;
-    justify-content: end;
-    column-gap: calc(var(--wt-space-1) / 2);
+    display: block;
+  }
+  wt-data-table[narrow]::part(price-unit) {
+    display: inline-block;
+    max-inline-size: 100%;
   }
   wt-data-table[narrow]::part(vat-note) {
-    flex-basis: 100%;
+    display: block;
   }
   wt-data-table::part(price-amount) {
-    white-space: nowrap;
-  }
-  wt-data-table[narrow]::part(price-amount) {
     white-space: normal;
   }
   wt-data-table::part(price-unit) {

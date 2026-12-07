@@ -2006,6 +2006,52 @@ describe("product-list", () => {
     },
   );
 
+  it.each([1440, 390])(
+    "keeps a short Spanish price range clear of its unit at %i px",
+    async (width) => {
+      setLocale("es-ES");
+      await page.viewport(width, 844);
+      const { el, root, table } = await mountTree({
+        reordering: false,
+        products: [
+          product({
+            id: "ham",
+            name: "Cured ham",
+            unitId: kilo.id,
+            unit: kilo,
+            variants: [
+              { ...bunVariant, id: "small", unitPrice: "4.00" },
+              { ...bunVariant, id: "large", unitPrice: "7.50" },
+            ],
+          }),
+        ],
+      });
+      el.parentElement!.style.width = `${width - 16}px`;
+      await vi.waitFor(() => expect(table.hasAttribute("narrow")).toBe(width === 390));
+      const cell = cellUnder(root, "ham", t("product.price"));
+      const price = document.createRange();
+      price.selectNodeContents(cell.querySelector('[data-test="price"]')!);
+      const measure = document.createRange();
+      measure.selectNodeContents(cell.querySelector('[data-test="price-unit"]')!);
+      const unit = measure.getBoundingClientRect();
+      const lines = [...price.getClientRects()];
+      expect(lines).not.toHaveLength(0);
+      for (const line of lines) {
+        if (line.bottom > unit.top && line.top < unit.bottom) {
+          expect(line.right, "the figures stop before the unit on the same line").toBeLessThan(
+            unit.left,
+          );
+        }
+      }
+      const lastLine = lines.at(-1)!;
+      expect(unit.bottom, "the unit follows the last amount").toBeGreaterThan(lastLine.top);
+      if (width === 390) {
+        expect(unit.top, "the unit shares one of the price lines").toBeLessThan(lastLine.bottom);
+        expect(lines).toHaveLength(2);
+      }
+    },
+  );
+
   it("keeps the desktop availability badge padded when only the scrolling area is phone-sized", async () => {
     const { el, root, table } = await mountTree({
       view: "list",

@@ -304,9 +304,6 @@ export const fullRowProductsMediaStyles = css`
     font-size: var(--wt-font-size-sm);
     padding-block-start: 0;
   }
-  wt-data-table[data-compact-products]::part(price-amount) {
-    white-space: normal;
-  }
   wt-data-table[data-compact-products]::part(vat-note) {
     white-space: normal;
     overflow-wrap: anywhere;
