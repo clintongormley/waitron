@@ -526,6 +526,7 @@ describe("CORE_CONFIGURATION_TRANSFER", () => {
         "today_shape",
         "today_rotation",
         "taken_off",
+        "taken_off_at",
         "today_name",
         "merge_id",
         "merge_before_x",

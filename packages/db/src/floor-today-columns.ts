@@ -10,6 +10,7 @@ const fields = {
   shape: "todayShape",
   rotation: "todayRotation",
   takenOff: "takenOff",
+  takenOffAt: "takenOffAt",
   name: "todayName",
 } as const;
 type TableRow = typeof diningTables.$inferSelect;
@@ -27,6 +28,7 @@ export const todayColumns = {
   shape: diningTables.todayShape,
   rotation: diningTables.todayRotation,
   takenOff: diningTables.takenOff,
+  takenOffAt: diningTables.takenOffAt,
   name: diningTables.todayName,
 };
 export function todaySet(
@@ -52,6 +54,7 @@ export const OFF_FLOOR = {
   todayShape: null,
   todayRotation: null,
   takenOff: false,
+  takenOffAt: null,
   todayName: null,
 };
 

@@ -373,7 +373,7 @@ it("counts a taken-off group once and puts it back from one row", async () => {
     "Window pair",
   ]);
   expect(text(controls[1]!.querySelector(".taken-swatch"))).toBe("2 + 3");
-  expect(text(controls[1]!.querySelector("[data-seats]"))).toBe("8 seats");
+  expect(text(controls[1]!.querySelector("[data-taken-detail]"))).toBe("8 seats");
   controls[1]!.querySelector<HTMLElement>("[data-put-back]")!.click();
   expect(seen).toEqual([
     { type: "zone-put-back", detail: { tableId: "t2" }, bubbles: true, composed: true },
@@ -388,4 +388,27 @@ it("keeps common table words together in an unnamed group", async () => {
   ]);
   await choose(el, "taken-off");
   expect(text(dialogOf(el, "taken-off").querySelector("[data-label]"))).toBe("Window 2 + 10");
+});
+
+it.each([
+  ["en", "8 seats · taken off at 19:40", "taken off at 19:40"],
+  ["es-ES", "8 plazas · fuera del plano desde las 19:40", "fuera del plano desde las 19:40"],
+])("shows the take-off time for joined and single tables in %s", async (locale, pair, single) => {
+  setLocale(locale);
+  const off = {
+    placement: null,
+    takenOff: true,
+    takenOffAt: new Date(2026, 9, 14, 19, 40).toISOString(),
+  };
+  const joined = { ...off, joinId: "joined", joinSeats: 8 };
+  const el = await mount([
+    table("t2", joined),
+    table("t3", joined),
+    table("t9", { ...off, seats: null }),
+  ]);
+  await choose(el, "taken-off");
+
+  const dialog = dialogOf(el, "taken-off");
+  expect(text(dialog.querySelector('[data-taken-off="t2"] [data-taken-detail]'))).toBe(pair);
+  expect(text(dialog.querySelector('[data-taken-off="t9"] [data-taken-detail]'))).toBe(single);
 });

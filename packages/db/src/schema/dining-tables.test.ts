@@ -114,6 +114,7 @@ describe("dining_tables columns", () => {
       "short_name",
       "short_name_key",
       "taken_off",
+      "taken_off_at",
       "today_fixed",
       "today_height",
       "today_name",

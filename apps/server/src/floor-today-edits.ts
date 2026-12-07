@@ -92,7 +92,7 @@ export async function takeOffToday(
   await refuseUnfree(tx, ids);
   for (const id of ids) await refuseDeliveryPending(tx, id);
   await refuseBooked(tx, zoneId, ids, removals, now);
-  await setTakenOff(tx, ids, true);
+  await setTakenOff(tx, ids, now.toISOString());
 }
 
 async function refuseBooked(
@@ -134,11 +134,19 @@ async function refuseBooked(
 export async function putBackToday(tx: Transaction, tableId: string): Promise<void> {
   const { row, merge } = await todayOf(tx, tableId);
   const ids = (merge?.members ?? [row]).map((member) => member.tableId);
-  await setTakenOff(tx, ids, false);
+  await setTakenOff(tx, ids, null);
 }
 
-async function setTakenOff(tx: Transaction, ids: string[], takenOff: boolean): Promise<void> {
-  await tx.update(diningTables).set(todaySet({ takenOff })).where(inArray(diningTables.id, ids));
+async function setTakenOff(
+  tx: Transaction,
+  ids: string[],
+  takenOffAt: string | null,
+): Promise<void> {
+  const takenOff = takenOffAt !== null;
+  await tx
+    .update(diningTables)
+    .set(todaySet({ takenOff, takenOffAt }))
+    .where(inArray(diningTables.id, ids));
   // When today's layout is still waiting for a table, applying it must keep today's choice.
   await tx
     .update(floorResetTables)
@@ -203,6 +211,7 @@ export async function backToSaved(
             fixed: row.fixed,
             ...placementColumns(placementOf(row)),
             takenOff: false,
+            takenOffAt: null,
           }),
         )
         .where(eq(diningTables.id, row.tableId!));

@@ -147,6 +147,7 @@ interface FloorToday {
   placement: { x: number; y: number; rotation: number } | null;
   seats: number | null;
   takenOff: boolean;
+  takenOffAt: string | null;
   zoneRevision: number;
   needsMoving: boolean;
 }
@@ -506,14 +507,22 @@ describe("today's routes", () => {
 
     await expectRevision(v, today(table.a!, "take-off"), zoneId, before + 1);
     for (const id of [table.a!, table.b!]) {
-      expect(await floorToday(id)).toMatchObject({ takenOff: true, placement: null });
+      expect(await floorToday(id)).toMatchObject({
+        takenOff: true,
+        takenOffAt: "2026-10-14T12:00:00.000Z",
+        placement: null,
+      });
     }
 
     await expectRevision(v, today(table.b!, "put-back"), zoneId, before + 2);
     expect([await floorToday(table.a!), await floorToday(table.b!)]).toEqual(
-      shown.map((each) => ({ ...each, zoneRevision: before + 2 })),
+      shown.map((each) => ({ ...each, takenOffAt: null, zoneRevision: before + 2 })),
     );
     expect(await mergeOf(v, table.a!)).toEqual(joined);
+
+    fixedAt = new Date("2026-10-14T12:01:00Z");
+    await expectRevision(v, today(table.b!, "take-off"), zoneId, before + 3);
+    expect(await floorToday(table.a!)).toMatchObject({ takenOffAt: "2026-10-14T12:01:00.000Z" });
   });
 
   it("moves, turns, takes off, puts back, places and sets seats through the routes, answering the room's revision", async () => {
@@ -2122,7 +2131,11 @@ describe("Update layout", () => {
       updateLayout(d.zoneId, { setId: offer.setId, layoutRevision: offer.revision }),
       d.zoneId,
     );
-    expect(await todayRow(v, live("five"))).toMatchObject({ x: 60, takenOff: true });
+    expect(await floorToday(live("five"))).toMatchObject({
+      takenOff: true,
+      takenOffAt: "2026-10-12T11:00:00.000Z",
+    });
+    expect(await todayRow(v, live("five"))).toMatchObject({ x: 60 });
     return { ...s, partyId };
   }
 
@@ -2132,7 +2145,11 @@ describe("Update layout", () => {
     await finish(partyId);
 
     expect(await floorToday(live("four"))).toMatchObject({ needsMoving: false });
-    expect(await todayRow(v, live("five"))).toMatchObject({ x: 160, takenOff: false });
+    expect(await floorToday(live("five"))).toMatchObject({
+      placement: { x: 160 },
+      takenOff: false,
+      takenOffAt: null,
+    });
   });
 
   it("lets staff put a table back while the group waits for the next layout", async () => {
@@ -2155,7 +2172,11 @@ describe("Update layout", () => {
     await expectRevision(v, today(live("five"), "take-off"), d.zoneId);
 
     await finish(partyId);
-    expect(await floorToday(live("five"))).toMatchObject({ takenOff: true, placement: null });
+    expect(await floorToday(live("five"))).toMatchObject({
+      takenOff: true,
+      takenOffAt: "2026-10-12T14:20:00.000Z",
+      placement: null,
+    });
 
     expect(await todayRow(v, live("five"))).toMatchObject({ x: 160, takenOff: true });
   });

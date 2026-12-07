@@ -13,7 +13,7 @@ import "@waitron/ui/src/components/wt-menu-row.js";
 import "@waitron/ui/src/components/wt-full-screen-panel.js";
 import "@waitron/ui/src/components/wt-top-bar.js";
 import type { FloorZone, TableState } from "../api/floor-api.js";
-import { countText, t } from "../i18n/t.js";
+import { clockTime, countText, fill, t } from "../i18n/t.js";
 import {
   joinMembersById,
   shownName,
@@ -88,7 +88,7 @@ export class TillFloorZoneMenu extends LitElement {
         font-size: calc((var(--wt-font-size-md) + var(--wt-font-size-lg)) / 2);
       }
 
-      [data-seats] {
+      [data-taken-detail] {
         color: var(--wt-color-text-muted);
         font-size: var(--wt-font-size-sm);
       }
@@ -205,11 +205,20 @@ export class TillFloorZoneMenu extends LitElement {
       : html`<div class="rows">
           ${rows.map(({ table, name, shortName }) => {
             const seats = seatsFor(table);
+            const takenOffAt = table.today?.takenOffAt;
+            const detail = [
+              seats === null ? null : countText(seats, "floor.seats", "floor.seats_one"),
+              takenOffAt == null
+                ? null
+                : fill(t("floor.taken_off_at"), { time: clockTime(Date.parse(takenOffAt)) }),
+            ]
+              .filter((part) => part !== null)
+              .join(" · ");
             return html`<div class="row taken-row" data-taken-off=${table.id}>
               <span class="taken-swatch" data-fill="free" aria-hidden="true">${shortName}</span>
               <span class="taken-copy">
                 <span data-label>${name}</span>
-                ${seats === null ? nothing : html`<span data-seats>${countText(seats, "floor.seats", "floor.seats_one")}</span>`}
+                ${detail ? html`<span data-taken-detail>${detail}</span>` : nothing}
               </span>
               <wt-button
                 data-put-back

@@ -52,6 +52,7 @@ describe("CORE_CHANGE_SOURCES", () => {
         "today_shape",
         "today_rotation",
         "taken_off",
+        "taken_off_at",
         "today_name",
         "merge_id",
         "merge_before_x",

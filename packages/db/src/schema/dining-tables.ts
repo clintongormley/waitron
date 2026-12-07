@@ -35,6 +35,7 @@ export const diningTables = table(
     todayShape: floorPlanShape("today_shape"),
     todayRotation: smallCount("today_rotation"),
     takenOff: flag("taken_off").notNull().default(false),
+    takenOffAt: tsString("taken_off_at"),
     todayName: label("today_name"),
     mergeId: id("merge_id").references((): AnySQLiteColumn => tableMerges.id),
     mergeBeforeX: smallCount("merge_before_x"),

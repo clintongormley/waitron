@@ -278,6 +278,7 @@ export interface TableToday {
   seats: number | null;
   fixed: boolean;
   takenOff: boolean;
+  takenOffAt?: string | null;
   joinId: string | null;
   joinSeats: number | null;
   /** The revision of this table's room, sent back with each change to today's floor. */

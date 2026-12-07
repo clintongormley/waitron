@@ -1470,10 +1470,10 @@ Para dejar espacio, mantén pulsada una mesa libre o un grupo de mesas unidas y 
 **Quitar**. También puedes mantener pulsado, soltar y elegir **Quitar** en su menú. Si hay una
 reserva en ese servicio, la mesa se queda en el plano.
 
-Toca el nombre de la zona y elige **Distribución de {zona}** y **Quitadas**. Pulsa
-**Volver a poner** junto a la mesa o al grupo que quieras recuperar. Desde el mismo menú puedes
-añadir una mesa de reserva. Para deshacer los cambios de hoy, elige **Volver al plano …** y
-confirma **Restablecer**.
+Toca el nombre de la zona y elige **Distribución de {zona}** y **Quitadas** para ver desde qué hora
+está fuera del plano cada mesa o grupo. Pulsa **Volver a poner** junto a la mesa o al grupo que
+quieras recuperar. Desde el mismo menú puedes añadir una mesa de reserva. Para deshacer los
+cambios de hoy, elige **Volver al plano …** y confirma **Restablecer**.
 
 Después de restablecer la zona, coloca las mesas libres como aparecen en el mapa.
 

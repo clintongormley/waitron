@@ -26,7 +26,7 @@ import {
   todaySet,
   todayColumns,
 } from "@waitron/db";
-import type { Transaction } from "@waitron/db";
+import type { TodayRow, Transaction } from "@waitron/db";
 import type { TableRemoval } from "@waitron/module";
 import { venueMomentAt } from "@waitron/reporting";
 import { AppError, NEW_TABLE_SIZE, compareLabels, shortNameKey } from "@waitron/shared";
@@ -691,7 +691,7 @@ async function catchUpPass(
     createdIds.set(target, created!.id);
     await tx
       .update(diningTables)
-      .set(todaySet(todayValues(target, false)))
+      .set(todaySet(todayValues(target)))
       .where(eq(diningTables.id, created!.id));
   }
   const placedNow = new Set<Target>();
@@ -705,13 +705,14 @@ async function catchUpPass(
     // A table still taken off stays off at its new place when its row says so, or when the row was
     // marked, as staff then took it off after the reset.
     const keepOff = rowOf.get(target)!.takenOff || rowOf.get(target)!.readyToMove;
-    const columns = todayValues(target, keepOff && todayRows.get(tableId)?.takenOff === true);
+    const live = todayRows.get(tableId);
+    const columns = todayValues(target, keepOff && live?.takenOff ? live : undefined);
     await tx.update(diningTables).set(todaySet(columns)).where(eq(diningTables.id, tableId));
   }
   for (const target of plan.seed) {
     await tx
       .update(diningTables)
-      .set(todaySet(todayValues(target, false)))
+      .set(todaySet(todayValues(target)))
       .where(eq(diningTables.id, target.tableId!));
   }
   const stillPending = new Set(plan.pending);
@@ -787,12 +788,13 @@ export async function writeSavedJoin(
   }
 }
 
-function todayValues(target: Target, takenOff: boolean) {
+function todayValues(target: Target, keptOff?: Pick<TodayRow, "takenOff" | "takenOffAt">) {
   return {
     seats: target.seats,
     fixed: target.fixed,
     ...placementColumns(target.placement),
-    takenOff,
+    takenOff: keptOff?.takenOff ?? false,
+    takenOffAt: keptOff?.takenOffAt ?? null,
     name: null,
   };
 }
