@@ -29,6 +29,7 @@ import { mountReportApi } from "./report-api.js";
 import { DEFERRED_PAYMENT_EXPORT_WORDS } from "./i18n/deferred-payment-export.js";
 import { deferredPaymentsSheet, listDeferredPaymentInvoices } from "./deferred-payment-export.js";
 import { reissue } from "./testing/reissued-receipt.js";
+import { movedDeferredInvoice } from "./testing/moved-deferred-invoice.js";
 import { printedLines } from "./testing/decode-ticket.js";
 import { layOutSaleReceipt } from "./receipt-print.js";
 import "./errors.js";
@@ -248,7 +249,11 @@ describe("listDeferredPaymentInvoices", () => {
     expect(row(sheet, 2).slice(11)).toEqual([replacedBy, reissuedAs]);
     expect(deferredPaymentsSheet([], "en").rows[1]!.slice(11)).toEqual([
       "Replaced by",
-      "Made full invoice",
+      "Invoiced again as",
+    ]);
+    expect(deferredPaymentsSheet([], "es").rows[1]!.slice(11)).toEqual([
+      "Sustituida por",
+      "Emitida de nuevo como",
     ]);
     expect(
       worksheetRows(sheet)
@@ -323,48 +328,24 @@ describe("listDeferredPaymentInvoices", () => {
     });
   });
 
-  it("lists a full invoice moved to another customer as an R4 corrects it, never as made a full invoice", async () => {
-    const party = await seatedWith(t.venue, "House salad");
-    await setOrderInvoiceChoice(t.venue.db, t.venue.backend, t.venue.cfg, party.tabId, {
-      revision: await inTx(t.venue, (tx) => readOrderRevision(tx, party.tabId)),
-      invoiceType: "F1",
-      recipient: RECIPIENT,
-    });
-    await t.close(await t.requestFor(party.tabId, "12.00", party.partyId));
-    const [sale] = t.venue.db.all<{ id: string }>(
-      sql`select id from sales where working_order_id = ${party.tabId}`,
-    );
-    const cookie = await inTx(t.venue, (tx) => adminTillCookie(tx, t.venue));
-    const moved = await send(
-      t.venue.app,
-      cookie,
-      "POST",
-      `/api/transactions/${sale!.id}/customer-change`,
-      {
-        submissionId: randomUUID(),
-        recipient: {
-          taxId: "A58818501",
-          legalName: "Lighthouse Supplies SA",
-          address: "9 Quay Street, 08001 Barcelona, Barcelona",
-          countryCode: "ES",
-        },
-      },
-    );
-    expect(moved.status, JSON.stringify(moved.json)).toBe(200);
-    const [link] = t.venue.db.all<{ creditId: string }>(
-      sql`select credit_sale_id as creditId from sale_reissues where original_sale_id = ${sale!.id}`,
-    );
-    const day = closedDay(party.tabId);
+  it("lists a full invoice moved to another customer with its credit, naming the new invoice as Invoiced again as", async () => {
+    const moved = await movedDeferredInvoice(t);
+    const day = closedDay(moved.billId);
+    const number = numberOf(moved.originalSaleId);
 
-    expect(
-      (await list(day, day)).find((row) => row.invoiceNumber === numberOf(sale!.id)),
-    ).toMatchObject({
+    expect((await list(day, day)).find((row) => row.invoiceNumber === number)).toMatchObject({
       recipientName: RECIPIENT.legalName,
       total: "12.00",
-      correctedBy: [numberOf(link!.creditId)],
+      correctedBy: [numberOf(moved.creditSaleId)],
       correctionsTotal: "-12.00",
-      reissuedAs: null,
+      reissuedAs: numberOf(moved.invoiceSaleId),
     });
+    const sheet = await deferredSheet(await accountantDownload(day));
+    expect(
+      worksheetRows(sheet)
+        .find(([cell]) => cell === number)
+        ?.slice(9),
+    ).toEqual([numberOf(moved.creditSaleId), "-12.00", "", numberOf(moved.invoiceSaleId)]);
   });
 });
 

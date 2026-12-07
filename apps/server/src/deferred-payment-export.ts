@@ -4,7 +4,6 @@ import {
   correctivesOf,
   ownCorrectivesOf,
   invoiceSeries,
-  originalIsReceipt,
   saleReissues,
   sales,
   deferredClosures,
@@ -30,8 +29,8 @@ export interface DeferredPaymentInvoice {
   correctionsTotal: Decimal;
   /** The replacement's number; its total repeats the invoice's and is in no column. */
   replacedBy: string | null;
-  /** The full invoice made from this receipt, or that full invoice's replacement: the number the
-   * customer's latest paper quotes. */
+  /** The full invoice made from this receipt, or issued to another customer in this full
+   * invoice's place, or that full invoice's replacement: the number the latest paper quotes. */
   reissuedAs: string | null;
 }
 
@@ -119,13 +118,7 @@ export async function listDeferredPaymentInvoices(
       number: sql<number>`coalesce(${fullReplacement.invoiceNumber}, ${fullInvoice.invoiceNumber})`,
     })
     .from(deferredClosures)
-    .innerJoin(
-      saleReissues,
-      and(
-        eq(saleReissues.originalSaleId, deferredClosures.saleId),
-        originalIsReceipt(saleReissues.originalSaleId),
-      ),
-    )
+    .innerJoin(saleReissues, eq(saleReissues.originalSaleId, deferredClosures.saleId))
     .innerJoin(fullInvoice, eq(fullInvoice.id, saleReissues.invoiceSaleId))
     .leftJoin(
       fullReplacement,
