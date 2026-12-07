@@ -1,11 +1,6 @@
 import type { StringKey } from "../strings.js";
 
 export const catalanMenuPublishing = {
-  "menu_preview.see_blockers": "Les correccions pendents es mostren a Previsualització.",
-  "menu_preview.allergens_unreviewed": "Al·lèrgens pendents de revisar",
-  "menu_preview.publish": "Publica ara",
-  "menu_preview.publishing": "S’està publicant {menu}…",
-
   "menu_publications.heading": "Versions programades",
   "menu_publications.version_column": "Versió",
   "menu_publications.time_column": "Es publica",
@@ -23,7 +18,6 @@ export const catalanMenuPublishing = {
   "menu_publications.cancel_question":
     "Vols cancel·lar la versió {number}, amb publicació prevista el dia {time}? El número no es reutilitza.",
   "menu_publications.keep": "Conserva-la",
-  "menu_publications.schedule": "Publica més tard",
   "menu_publications.schedule_heading": "Programa {menu}",
   "menu_publications.schedule_intro":
     "La carta de la previsualització es publicarà el dia i a l’hora que triïs, segons el rellotge del local ({zone}).",
@@ -136,8 +130,6 @@ export const catalanMenuPublishing = {
 } satisfies Partial<Record<StringKey, string>>;
 
 export const valencianMenuPublishing = {
-  "menu_preview.see_blockers": "Les correccions pendents es mostren en Previsualització.",
-
   "menu_publications.cancel_dialog": "Cancel·la esta versió…",
   "menu_publications.schedule_intro":
     "La carta de la previsualització es publicarà el dia i a l’hora que tries, segons el rellotge del local ({zone}).",
