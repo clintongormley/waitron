@@ -560,17 +560,21 @@ it("uses the booking's saved party data and links its newly opened bill", async 
   expect(booking).toMatchObject({ status: "seated", tabId: seated.tabId, tableId: a });
 });
 
-it("refuses an outdated booking choice without revealing the guest name or opening a party", async () => {
-  const { a, b } = await threeTables();
-  const bookingId = await book(a);
-  await inTx(v, (tx) => tx.update(bookings).set({ tableId: b }).where(eq(bookings.id, bookingId)));
-  const answer = await post(`/api/tables/${a}/seat`, { bookingId });
-  expect(answer.status).toBe(409);
-  expect(await answer.json()).toEqual({
-    error: { code: "booking.invalid_transition", params: { bookingId } },
-  });
-  expect(await heldRows(a)).toBe(0);
-});
+it.each(["table", "day"] as const)(
+  "refuses a booking whose %s changed without revealing the guest name or opening a party",
+  async (changed) => {
+    const { a, b } = await threeTables();
+    const bookingId = await book(a);
+    const patch = changed === "table" ? { tableId: b } : { bookingDate: "2026-10-11" };
+    await inTx(v, (tx) => tx.update(bookings).set(patch).where(eq(bookings.id, bookingId)));
+    const answer = await post(`/api/tables/${a}/seat`, { bookingId });
+    expect(answer.status).toBe(409);
+    expect(await answer.json()).toEqual({
+      error: { code: "booking.invalid_transition", params: { bookingId } },
+    });
+    expect(await heldRows(a)).toBe(0);
+  },
+);
 
 it("keeps a booking private without a session or when its table is off the plan", async () => {
   const { a } = await threeTables();

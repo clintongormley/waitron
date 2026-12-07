@@ -43,7 +43,7 @@ import {
 } from "@waitron/venue-service";
 import { offerMenuThroughZone } from "@waitron/venue-service/testing/zone-menus.js";
 import { DEVICE_COOKIE } from "./device-session.js";
-import { VENUE_SERVICE } from "./modules.js";
+import { ALL_MODULES, enabledFloorAnnotators, VENUE_SERVICE } from "./modules.js";
 import type { Logger } from "./logger.js";
 
 import { placeGroups } from "./testing/group-submit-fixture.js";
@@ -163,6 +163,7 @@ import { setStationsWaitForPass } from "./testing/pass-waiting.js";
  * | POST /api/working-orders/:id/cancel                     | order                  | refuses POST /api/working-orders/:id/cancel          |
  * | POST /api/working-orders/:id/split-after-print          | order                  | refuses POST /api/working-orders/:id/split-after-print |
  * | GET  /api/tables/state, /api/zones                      | list, by table or zone | "lists only the profile's zones, tables and orders"  |
+ * | GET  /api/tables/:id/seat-booking                       | table                  | refuses a seating booking read outside the profile's zones |
  * | POST /api/tables/:id/seat                               | table                  | refuses POST /api/tables/:id/seat                    |
  * | POST /api/tables/:id/seat (withTableIds)                | body tables            | refuses POST /api/tables/:id/seat (other tables)     |
  * | POST /api/tables/:id/move-delivery                      | order, source, target  | refuses POST /api/tables/:id/move-delivery           |
@@ -398,6 +399,7 @@ beforeAll(async () => {
       backend: v.backend,
       clock: v.clock,
       cfg: v.cfg,
+      floorAnnotators: enabledFloorAnnotators(ALL_MODULES),
       secureCookies: false,
       venueLocale: v.cfg.locale,
       cardProvider: new SimulatorPaymentProvider(suite.db),
@@ -1765,6 +1767,12 @@ describe("A773 pass release", () => {
 });
 
 describe("a Restaurant profile on another department's zone", () => {
+  it("refuses a seating booking read outside the profile's zones", async () => {
+    const path = `/api/tables/${f.deliTable}/seat-booking`;
+    expect(await send(restaurant, "GET", path)).toEqual(notAllowed(f.deliTables));
+    expect(await send(plain, "GET", path)).toEqual({ status: 200, body: null });
+  });
+
   it.each(ROUTES)("refuses %s", async (_name, method, path, body, zone) => {
     const answer = await send(restaurant, method, path(f), body?.(f));
     expect(answer).toEqual(notAllowed(zone(f)));
