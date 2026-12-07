@@ -333,12 +333,14 @@ describe("till-changed-dish-dialog", () => {
       for (let y = confirm.bottom + 1; y < edge.bottom; y += 2) {
         const shown = el.shadowRoot!.elementFromPoint(edge.left + edge.width / 2, y);
         expect(shown, `at ${y}`).not.toBeNull();
-        expect(shown!.closest(".foot"), `at ${y}`).not.toBeNull();
+        expect(shown!.closest("wt-form-actions"), `at ${y}`).not.toBeNull();
       }
       rows.scrollTop = rows.scrollHeight;
       await new Promise((resolve) => requestAnimationFrame(resolve));
       const back = one(el, "[data-check-back]").getBoundingClientRect();
-      expect(back.top).toBeGreaterThanOrEqual(one(el, ".foot").getBoundingClientRect().bottom);
+      expect(back.top).toBeGreaterThanOrEqual(
+        one(el, "wt-form-actions").getBoundingClientRect().bottom,
+      );
       expect(back.bottom).toBeLessThanOrEqual(rows.getBoundingClientRect().bottom);
     },
   );
@@ -347,7 +349,7 @@ describe("till-changed-dish-dialog", () => {
     { width: 390, height: 844 },
     { width: 1024, height: 768 },
   ])(
-    "at $width × $height, a line tops Confirm's foot, and the last question's Remove scrolls wholly clear of it",
+    "at $width × $height, a line tops Confirm's foot while the questions scroll under it, and the last question's Remove scrolls wholly clear of it",
     async ({ width, height }) => {
       const size = { width: window.innerWidth, height: window.innerHeight };
       await page.viewport(width, height);
@@ -366,13 +368,18 @@ describe("till-changed-dish-dialog", () => {
       await vi.waitFor(() =>
         expect(rows.getBoundingClientRect().bottom).toBeLessThanOrEqual(window.innerHeight),
       );
-      const foot = one(el, ".foot");
-      const line = getComputedStyle(foot);
-      expect(line.borderTopWidth).toBe("1px");
-      expect(line.borderTopStyle).toBe("solid");
-      expect(line.borderTopColor).toBe(getComputedStyle(one(el, ".block + .block")).borderTopColor);
+      const foot = one(el, "wt-form-actions");
+      const line = () => getComputedStyle(foot.shadowRoot!.querySelector("[data-bar]")!);
+      expect(rows.scrollHeight).toBeGreaterThan(rows.clientHeight);
+      expect(line().borderTopWidth).toBe("1px");
+      expect(line().borderTopStyle).toBe("solid");
+      expect(line().borderTopColor).toBe(
+        getComputedStyle(one(el, ".block + .block")).borderTopColor,
+      );
       rows.scrollTop = rows.scrollHeight;
       await new Promise((resolve) => requestAnimationFrame(resolve));
+      await new Promise((resolve) => requestAnimationFrame(resolve));
+      expect(line().borderTopColor, "resting above Back at the end").toBe("rgba(0, 0, 0, 0)");
       const remove = one(el, '[data-changed-dish="d-soup"] [data-changed-choice="remove"]');
       expect(remove.getBoundingClientRect().bottom).toBeLessThanOrEqual(
         foot.getBoundingClientRect().top,
@@ -418,7 +425,7 @@ describe("till-changed-dish-dialog", () => {
       expect(one(el, "[data-check-heading]").getBoundingClientRect().top).toBeGreaterThanOrEqual(0);
       const label = one(el, '[data-changed-dish="d-soup"] [data-check-label]');
       expect(label.getBoundingClientRect().top).toBeGreaterThanOrEqual(shown.top);
-      const foot = one(el, ".foot").getBoundingClientRect();
+      const foot = one(el, "wt-form-actions").getBoundingClientRect();
       expect(field.getBoundingClientRect().bottom).toBeLessThanOrEqual(foot.top);
       expect(pad.getBoundingClientRect().bottom).toBeLessThanOrEqual(foot.top);
     },

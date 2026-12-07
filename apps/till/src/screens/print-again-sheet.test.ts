@@ -498,9 +498,7 @@ it("fits a refusal's Print button and the space under it in its panel on a sidew
     expect(panel().bottom).toBeLessThanOrEqual(innerHeight);
     expect(rows().scrollTop).toBe(0);
     const print = el.shadowRoot!.querySelector<HTMLElement>("[data-print-again]")!;
-    const foot = parseFloat(getComputedStyle(rows()).paddingBottom);
-    expect(foot).toBeGreaterThan(0);
-    expect(print.getBoundingClientRect().bottom + foot).toBeLessThanOrEqual(panel().bottom + 0.5);
+    expect(panel().bottom - print.getBoundingClientRect().bottom).toBeCloseTo(24, 0);
   } finally {
     await page.viewport(before.width, before.height);
   }
@@ -539,14 +537,14 @@ it.each([
       expect(print.getBoundingClientRect().top).toBeGreaterThanOrEqual(
         shown.getBoundingClientRect().bottom,
       );
-      const foot = parseFloat(getComputedStyle(rows()).paddingBottom);
-      expect(foot).toBeGreaterThan(0);
-      expect(print.getBoundingClientRect().bottom + foot).toBeLessThanOrEqual(panel().bottom + 0.5);
-      for (const y of [panel().bottom - 1, panel().bottom - foot + 1]) {
+      const foot = panel().bottom - print.getBoundingClientRect().bottom;
+      expect(foot).toBeCloseTo(24, 0);
+      // The shared row's own padding, and the strip it paints over the rows' padding under it.
+      for (const y of [panel().bottom - 1, print.getBoundingClientRect().bottom + 1]) {
         expect(
           el.shadowRoot!.elementFromPoint(seen.left + seen.width / 2, y),
           "the space under Print is painted over what scrolls",
-        ).toBe(print.closest(".pinned"));
+        ).toBe(print.closest("wt-form-actions"));
       }
     } finally {
       setLocale("en-GB");
@@ -555,23 +553,28 @@ it.each([
   },
 );
 
-it("draws a line along the top of the refusal and Print on a sideways phone only while the fields scroll under them", async () => {
+it("draws the shared row's line along the top of the refusal and Print on a sideways phone only while the fields scroll under them", async () => {
   const before = { width: window.innerWidth, height: window.innerHeight };
-  const line = (el: SheetHost) =>
-    getComputedStyle(el.shadowRoot!.querySelector(".pinned")!).boxShadow;
+  const bar = (el: SheetHost) =>
+    el.shadowRoot!.querySelector("wt-form-actions")!.shadowRoot!.querySelector("[data-bar]")!;
+  const line = (el: SheetHost) => getComputedStyle(bar(el)).borderTopColor;
+  const transparent = "rgba(0, 0, 0, 0)";
   try {
     const fits = await openedWide([844, 390], { row: 360, left: 460, top: 90 }, refusing());
     await refused(fits.el);
     expect(fits.rows().scrollHeight).toBe(fits.rows().clientHeight);
-    expect(line(fits.el), "nothing scrolls").toBe("none");
+    expect(line(fits.el), "nothing scrolls").toBe(transparent);
     cleanupWidgets();
 
     const { el, rows } = await openedWide([740, 360], { row: 360, left: 370, top: 90 }, refusing());
     await refused(el);
     expect(rows().scrollHeight).toBeGreaterThan(rows().clientHeight);
-    const pinned = el.shadowRoot!.querySelector(".pinned")!;
-    const drawn = `${resolved(pinned, "color", "var(--wt-color-border)")} 0px 1px 0px 0px inset`;
+    const drawn = resolved(el.shadowRoot!.querySelector("h2")!, "color", "var(--wt-color-border)");
     expect(line(el), "the fields scroll under them").toBe(drawn);
+    expect(getComputedStyle(bar(el)).borderTopWidth).toBe("1px");
+    const row = el.shadowRoot!.querySelector("wt-form-actions")!.getBoundingClientRect();
+    expect(row.left).toBeCloseTo(rows().getBoundingClientRect().left, 0);
+    expect(row.right).toBeCloseTo(rows().getBoundingClientRect().right, 0);
     rows().scrollTop = rows().scrollHeight - rows().clientHeight - 1;
     await frame();
     await frame();
@@ -580,9 +583,7 @@ it("draws a line along the top of the refusal and Print on a sideways phone only
     await frame();
     await frame();
     expect(rows().scrollTop).toBeGreaterThan(0);
-    expect(line(el), "scrolled to the end, the line is transparent").toMatch(
-      /^rgba\(0, 0, 0, 0\) /,
-    );
+    expect(line(el), "scrolled to the end").toBe(transparent);
   } finally {
     await page.viewport(before.width, before.height);
   }

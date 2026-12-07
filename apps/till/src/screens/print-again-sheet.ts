@@ -13,6 +13,7 @@ import type { WtRowActions } from "@waitron/ui";
 import "@waitron/ui/src/components/wt-button.js";
 import "@waitron/ui/src/components/wt-choice-tile.js";
 import "@waitron/ui/src/components/wt-combobox.js";
+import "@waitron/ui/src/components/wt-form-actions.js";
 import "@waitron/ui/src/components/wt-icon.js";
 import "@waitron/ui/src/components/wt-row-actions.js";
 import { currentLocale, fill, t } from "../i18n/t.js";
@@ -210,72 +211,63 @@ export const printAgainSheetStyles = css`
     margin: 0;
   }
 
-  .print-again-content .refusal {
-    margin: var(--wt-space-2) var(--wt-space-4) 0;
+  /* A bottom sheet's rows end at least clear of the window's safe area; the row's own padding
+     makes up the rest of the space under Print. */
+  .print-again::part(rows) {
+    padding-block-end: max(
+      var(--wt-space-4),
+      calc(env(safe-area-inset-bottom) - var(--wt-space-2))
+    );
+  }
+
+  .print-again[data-sheet-panel]::part(rows) {
+    padding-block-end: calc(var(--wt-space-4) + env(safe-area-inset-bottom));
+  }
+
+  /* Print sits var(--wt-space-3) under the fields: the row's own top padding and line make up the
+     rest. A refusal starts right under the row's line. */
+  .print-again-content wt-form-actions {
+    margin-block-start: calc(var(--wt-space-3) - var(--wt-space-2) - 1px);
+  }
+
+  .print-again-content wt-form-actions:has([data-print-again-refusal]) {
+    margin-block-start: 0;
+  }
+
+  .print-again-content [data-print-again-refusal] {
+    margin: 0 var(--wt-space-4) var(--wt-space-3);
     color: var(--wt-color-danger);
     overflow-wrap: anywhere;
   }
 
-  .print-again-content .print {
-    padding: var(--wt-space-3) var(--wt-space-4) 0;
-  }
-
-  .print-again-content .print wt-button {
-    width: 100%;
+  .print-again-content [data-print-again] {
+    margin-inline: var(--wt-space-4);
     --wt-tap-min: calc(var(--wt-space-6) + var(--wt-space-5) - var(--wt-space-1));
     --wt-action-font-size: calc((var(--wt-font-size-md) + var(--wt-font-size-lg)) / 2);
   }
 
-  @keyframes print-again-scrolls {
-    from {
-      box-shadow: inset 0 var(--wt-field-line-width) 0 var(--wt-color-border);
-    }
-  }
-
-  /* A sideways phone's panel may end at the window's foot: the refusal and Print stay at its foot
-     while the fields above scroll behind them. A sticky box stops short of its scroller's padding,
-     so its ::after paints the rows' bottom padding. */
+  /* A sideways phone's panel may end at the window's foot: with a refusal the spacing tightens, and
+     the fields above scroll behind the row when they still do not fit. */
   @media ${unsafeCSS(LANDSCAPE_PHONE)} {
-    .print-again {
-      --print-again-end: calc(var(--wt-space-5) + env(safe-area-inset-bottom));
+    /* Whole pixels: scrolled to its end, rows a fraction of a pixel taller than they scroll leave
+       the row counted as held, so it keeps its line. */
+    .print-again-content h2 {
+      line-height: round(up, var(--wt-font-size-lg) * 1.35, 1px);
     }
 
-    .print-again::part(rows) {
-      padding-block-end: var(--print-again-end);
-    }
-
-    /* A line along its top while the fields scroll under it: a scroll timeline is inactive while
-       the rows do not scroll, and step-end drops the line at their end. */
-    .print-again-content .pinned {
-      position: sticky;
-      inset-block-end: 0;
-      background: var(--wt-color-surface);
-      animation: print-again-scrolls step-end;
-      animation-timeline: scroll(nearest block);
-    }
-
-    .print-again-content .pinned::after {
-      content: "";
-      position: absolute;
-      inset-inline: 0;
-      inset-block-start: 100%;
-      block-size: var(--print-again-end);
-      background: inherit;
-    }
-
-    .print-again:has(.refusal)::part(rows) {
+    .print-again:has([data-print-again-refusal])::part(rows) {
       padding-block-start: var(--wt-space-2);
     }
 
-    .print-again-content:has(.refusal) h2 {
+    .print-again-content:has([data-print-again-refusal]) h2 {
       padding-block: 0 var(--wt-space-1);
     }
 
-    .print-again-content .refusal {
-      margin-block-start: var(--wt-space-1);
+    .print-again-content [data-print-again-refusal] {
+      margin-block-end: var(--wt-space-2);
     }
 
-    .print-again-content:has(.refusal) .print wt-button {
+    .print-again-content:has([data-print-again-refusal]) [data-print-again] {
       --wt-tap-min: unset;
     }
   }
@@ -428,28 +420,26 @@ export class PrintAgainSheet {
               ></wt-combobox>`
         }
         ${view.note === nothing ? nothing : html`<div class="note">${view.note}</div>`}
-        <div class="pinned">
+        <wt-form-actions stacked>
           ${
             this.#refusal === ""
               ? nothing
-              : html`<p class="refusal" role="alert" data-print-again-refusal>${this.#refusal}</p>`
+              : html`<p slot="above" role="alert" data-print-again-refusal>${this.#refusal}</p>`
           }
-          <div class="print">
-            <wt-button
-              variant="primary"
-              icon="printer"
-              data-print-again
-              ?loading=${this.#sending}
-              ?disabled=${view.busy || this.#sending}
-              @click=${() => void this.#print()}
-              >${
-                printer === undefined
-                  ? t("receipt_screen.print_again")
-                  : fill(t("invoice.print_on"), { printer: printer.name })
-              }</wt-button
-            >
-          </div>
-        </div>
+          <wt-button
+            variant="primary"
+            icon="printer"
+            data-print-again
+            ?loading=${this.#sending}
+            ?disabled=${view.busy || this.#sending}
+            @click=${() => void this.#print()}
+            >${
+              printer === undefined
+                ? t("receipt_screen.print_again")
+                : fill(t("invoice.print_on"), { printer: printer.name })
+            }</wt-button
+          >
+        </wt-form-actions>
       </div>
     </wt-row-actions>`;
   }
