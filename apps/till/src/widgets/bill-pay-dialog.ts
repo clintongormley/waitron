@@ -62,7 +62,7 @@ import "@waitron/ui/src/components/wt-form-actions.js";
 import { pressIfEnabled } from "../state/pad-keys.js";
 import { lastOtherCardMachine } from "../state/local-storage.js";
 import type { GuestBillView } from "../state/guest-bill.js";
-import { guestBillHeading, guestBillPanel } from "./bill-pay-guest.js";
+import { GUEST_START, guestBillHeading, guestBillPanel } from "./bill-pay-guest.js";
 import { payTipEditor, shownCardTip } from "./bill-pay-tip.js";
 import { deferredButton } from "./bill-pay-deferred.js";
 import { payInput, type PayAmountName } from "./bill-pay-input.js";
@@ -301,7 +301,7 @@ export class TillBillPayDialog extends LitElement {
   }
   @state() private askingSecondCard = false;
   @state() private rowOpen = false;
-  @state() private guestPick: string | null = null;
+  @state() private guest = GUEST_START;
   @state() private quietEntry = false;
   @state() private quietTip = false;
   @state() private amountStep: "amount" | "amount-review" | null = null;
@@ -495,7 +495,7 @@ export class TillBillPayDialog extends LitElement {
   }
 
   override willUpdate(changed: PropertyValues<this>): void {
-    if (changed.has("guestBill") && changed.get("guestBill") == null) this.guestPick = null;
+    if (changed.has("guestBill") && changed.get("guestBill") == null) this.guest = GUEST_START;
     if (this.#cash && !this.busy && !this.confirmationLocked && !this.takesCash) {
       if (this.preview !== null) this.leavePayChild("confirm");
       this.#retireTender();
@@ -1177,7 +1177,7 @@ export class TillBillPayDialog extends LitElement {
       .open=${this.#active}
       .fullScreen=${opening}
       .heading=${opening ? "" : payHeading(this)}
-      .ariaLabel=${opening ? (guest === null ? t("action.pay") : guestBillHeading(guest, this.guestPick)) : ""}
+      .ariaLabel=${opening ? (guest === null ? t("action.pay") : guestBillHeading(guest, this.guest)) : ""}
       .dismissible=${!this.busy}
       .beforeClose=${this.#entry ? this.#beforeClose : undefined}
       @wt-close=${(event: Event) => this.#close(event)}
@@ -1196,8 +1196,8 @@ export class TillBillPayDialog extends LitElement {
   }
 
   #guestBill(view: GuestBillView): TemplateResult {
-    const pick = (code: string) => (this.guestPick = code);
-    return guestBillPanel(view, this.guestPick, this.#tipsOnCard, pick, (tip) => {
+    const change = (next: typeof GUEST_START) => (this.guest = next);
+    return guestBillPanel(view, this.guest, this.#tipsOnCard, change, (tip) => {
       if (tip !== null) {
         this.cardTip = tip;
         this.#changedDraft();

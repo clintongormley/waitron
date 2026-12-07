@@ -199,6 +199,31 @@ describe("till-bill-pay-dialog: the guest's bill", () => {
     });
   });
 
+  it("names itself by the guest's step: Leave a tip on step 2, the bill's heading again on Back", async () => {
+    const el = await mount(true, { guestBill, tipsEnabled: true });
+    await settle(el);
+    const press = async (selector: string) => {
+      await shown(el)!.updateComplete;
+      shown(el)!
+        .shadowRoot!.querySelector(selector)!
+        .shadowRoot!.querySelector<HTMLElement>("button")!
+        .click();
+      await settle(el);
+    };
+    const name = () => root(el).querySelector("wt-dialog")!.ariaLabel;
+
+    await press("[data-guest-leave-tip]");
+    expect(name()).toBe("Leave a tip");
+    await press("[data-guest-tip-back]");
+    expect(name()).toBe("Here is your bill");
+    await press("[data-guest-leave-tip]");
+    el.guestBill = null;
+    await settle(el);
+    el.guestBill = guestBill;
+    await settle(el);
+    expect(name()).toBe("Here is your bill");
+  });
+
   it("re-sends the guest's done as Pay's own event", async () => {
     const el = await mount(true, { guestBill });
     await settle(el);
