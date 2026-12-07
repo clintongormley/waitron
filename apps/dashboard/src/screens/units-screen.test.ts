@@ -1184,9 +1184,9 @@ describe("units-screen", () => {
     async (action) => {
       history.replaceState(null, "", "/units");
       const el = await mount(inUseApi());
-      const menu = unitsTable(el).shadowRoot!.querySelector(
-        'tr[data-row-key="u1"] wt-row-actions',
-      )!;
+      const menu = unitsTable(el).shadowRoot!.querySelector<
+        HTMLElementTagNameMap["wt-row-actions"]
+      >('tr[data-row-key="u1"] wt-row-actions')!;
       menu.show();
       await menu.updateComplete;
       const link = menu.querySelector<HTMLAnchorElement>(`[data-test=${action}-u1]`)!;
