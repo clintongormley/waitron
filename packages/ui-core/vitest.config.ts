@@ -111,7 +111,18 @@ export default defineConfig({
       enabled: true,
       provider: playwright({}),
       headless: true,
-      instances: [{ browser: "chromium" }],
+      instances: [
+        { browser: "chromium" },
+        ...(process.env.WAITRON_UI_CORE_WEBKIT === "1"
+          ? [
+              {
+                browser: "webkit" as const,
+                name: "webkit",
+                include: ["src/components/wt-form-actions.held.test.ts"],
+              },
+            ]
+          : []),
+      ],
       commands: {
         emulateColorScheme,
         emulateForcedColors,

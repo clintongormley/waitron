@@ -4366,6 +4366,37 @@ describe("the WebKit start-up job", () => {
     );
   });
 
+  it("runs on GitHub when only ui-core is selected", () => {
+    const { body } = job("test-webkit-startup");
+    for (const [code, uiCore, enabled] of [
+      ["true", "true", true],
+      ["true", "false", false],
+      ["false", "true", false],
+    ]) {
+      const context = routingContext();
+      Object.assign(context.needs.changes.outputs, {
+        code,
+        dashboard: "false",
+        till: "false",
+        ui_core: uiCore,
+      });
+      expect(runsAtGitHub(body, context)).toBe(enabled);
+    }
+  });
+
+  it("blocks CI if the held form actions row's WebKit run fails", () => {
+    const steps = workflowSteps(job("test-webkit-startup").body.join("\n"));
+    const suite = steps.find((step) =>
+      step.command.includes("src/components/wt-form-actions.held.test.ts"),
+    );
+    expect(suite?.env.WAITRON_UI_CORE_WEBKIT).toBe("1");
+    expect(suite?.if).toBeUndefined();
+    expect(suite?.continueOnError).toBeUndefined();
+    expect(suite?.command.trim()).toBe(
+      "node scripts/run-with-deadline.mjs 120 --diagnostics -- pnpm --fail-if-no-match --filter @waitron/ui-core exec vitest run src/components/wt-form-actions.held.test.ts --project webkit --reporter=verbose",
+    );
+  });
+
   it("restores Chromium and saves only WebKit under a separate cache key", () => {
     const steps = workflowSteps(job("test-webkit-startup").body.join("\n"));
     const [chromium, webkit] = steps.filter((step) => step.uses?.startsWith("actions/cache"));

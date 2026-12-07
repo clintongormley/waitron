@@ -97,6 +97,38 @@ export class WtFormActions extends LitElement {
         }
       }
 
+      /* Where scroll-state queries are missing (WebKit 27.2), the same held look from
+         scroll-driven animations. A view timeline follows the element's place as if the row were
+         not held, and each inset puts the view's start edge where that place ends once the row
+         rests at the view's foot: for the bar, the host's and the scroller's bottom padding above
+         the view's end; for the strip, the view's end. */
+      @supports (animation-timeline: view()) and (not (container-type: scroll-state)) {
+        .bar {
+          animation: wt-form-actions-held-line step-end backwards;
+          animation-timeline: view(block calc(100% - var(--below, 0px) - var(--wt-space-2)) 0px);
+        }
+
+        /* A box without display has no place to follow, so it is always laid out, and hidden. */
+        .below {
+          display: block;
+          visibility: hidden;
+          animation: wt-form-actions-held-below step-end backwards;
+          animation-timeline: view(block 100% 0px);
+        }
+      }
+
+      @keyframes wt-form-actions-held-line {
+        from {
+          border-top-color: var(--wt-color-border);
+        }
+      }
+
+      @keyframes wt-form-actions-held-below {
+        from {
+          visibility: visible;
+        }
+      }
+
       /* Set by a container that keeps the row in view itself (wt-dialog's footer), or that places
          it on a line with other content rather than below a form. */
       @container style(--wt-form-actions-in-place: true) {
@@ -110,6 +142,10 @@ export class WtFormActions extends LitElement {
           padding-top: 0;
           border-top: 0;
         }
+
+        .below {
+          display: none;
+        }
       }
 
       /* The same for a row directly in a dialog's footer, also in browsers without style queries. */
@@ -122,6 +158,10 @@ export class WtFormActions extends LitElement {
       :host([slot="footer"]) .bar {
         padding-top: 0;
         border-top: 0;
+      }
+
+      :host([slot="footer"]) .below {
+        display: none;
       }
 
       .actions {
@@ -208,10 +248,10 @@ export class WtFormActions extends LitElement {
       this.#focusFrame = 0;
       if (getComputedStyle(this).position !== "sticky") return;
       const row = this.getBoundingClientRect();
-      const covered = Math.max(
-        row.bottom,
-        this.renderRoot.querySelector(".below")!.getBoundingClientRect().bottom,
-      );
+      const below = this.renderRoot.querySelector(".below")!;
+      const covered = below.checkVisibility({ visibilityProperty: true })
+        ? below.getBoundingClientRect().bottom
+        : row.bottom;
       const box = field.getBoundingClientRect();
       if (box.bottom <= row.top || box.top >= covered) return;
       if (box.right <= row.left || box.left >= row.right) return;
@@ -251,6 +291,7 @@ export class WtFormActions extends LitElement {
       }
     }
     this.renderRoot.querySelector<HTMLElement>(".below")!.style.height = padding;
+    this.renderRoot.querySelector<HTMLElement>(".bar")!.style.setProperty("--below", padding);
   }
 
   /** With no slotted element and no message shown, the row takes no room and covers nothing. */

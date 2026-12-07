@@ -2467,7 +2467,7 @@ jobs:
   # The WebKit dependency install uses sudo and APT on the hosted Ubuntu image.
   test-webkit-startup:
     needs: changes
-    if: needs.changes.outputs.code == 'true' && (needs.changes.outputs.dashboard == 'true' || needs.changes.outputs.till == 'true')
+    if: needs.changes.outputs.code == 'true' && (needs.changes.outputs.dashboard == 'true' || needs.changes.outputs.till == 'true' || needs.changes.outputs.ui_core == 'true')
     runs-on: ubuntu-latest
     timeout-minutes: 8
     steps:
@@ -2637,6 +2637,11 @@ jobs:
         env:
           WAITRON_DASHBOARD_WEBKIT: "1"
         run: node scripts/run-with-deadline.mjs 120 --diagnostics -- pnpm --fail-if-no-match --filter @waitron/dashboard exec vitest run src/widgets/color-field.test.ts --project webkit --reporter=verbose
+
+      - name: Check the held form actions row in WebKit
+        env:
+          WAITRON_UI_CORE_WEBKIT: "1"
+        run: node scripts/run-with-deadline.mjs 120 --diagnostics -- pnpm --fail-if-no-match --filter @waitron/ui-core exec vitest run src/components/wt-form-actions.held.test.ts --project webkit --reporter=verbose
 
   # The coverage gate for @waitron/dashboard: merges the test-dashboard blobs and enforces the
   # package's thresholds on the total. `--merge-reports` runs no test, so no browser is installed.

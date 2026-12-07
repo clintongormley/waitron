@@ -3761,6 +3761,19 @@ colour input's focus ring press Tab in Chromium and focus the input directly in 
 WAITRON_DASHBOARD_WEBKIT=1 pnpm --filter @waitron/dashboard exec vitest run src/widgets/color-field.test.ts --project webkit
 ```
 
+## The held form actions row in WebKit
+
+`test-webkit-startup` also runs `packages/ui-core/src/components/wt-form-actions.held.test.ts` in
+WebKit, and the package's own run takes it in Chromium. Setting `WAITRON_UI_CORE_WEBKIT=1` adds a
+`webkit` instance to `ui-core`'s browser project for that file alone. WebKit 27.2 has no
+scroll-state container queries, so there the row's line and the strip below it come from
+scroll-driven animations; the file checks both engines show them while the row is held and not
+once it rests.
+
+```sh
+WAITRON_UI_CORE_WEBKIT=1 pnpm --filter @waitron/ui-core exec vitest run src/components/wt-form-actions.held.test.ts --project webkit
+```
+
 ## Qualify the compiled backup-verification entry and its owners separately
 
 The private verifier has two boundaries: its compiled distribution and the data each module owns.
