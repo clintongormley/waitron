@@ -205,22 +205,16 @@ it("Start again's confirmation words are the design's, in English and Spanish", 
   expect(es.keptFault).toBe(
     "La base de datos de configuración guarda registros que Waitron nunca borra. Una configuración sin terminar no debería tener ninguno, así que es un fallo de Waitron. No se ofrece borrar esta configuración. Reconectar lo deja todo como está.",
   );
-  expect(en.setupFinished).toBe(
-    "This setup already finished, so deleting it is not offered. Reconnect to check the saved result.",
-  );
-  expect(es.setupFinished).toBe(
-    "Esta configuración ya terminó, así que no se ofrece borrarla. Reconecta para comprobar el resultado guardado.",
-  );
+  expect(en.setupFinished).toBe("This setup already finished, so deleting it is not offered.");
+  expect(es.setupFinished).toBe("Esta configuración ya terminó, así que no se ofrece borrarla.");
   expect(en.wipeUnavailable).toBe(
-    "This box cannot confirm that deleting this setup is safe, so it is not offered. Reconnect keeps everything as it is.",
+    "This box cannot confirm that deleting this setup is safe, so it is not offered.",
   );
   expect(es.wipeUnavailable).toBe(
-    "Este servidor no puede confirmar que borrar esta configuración sea seguro, así que no se ofrece. Reconectar lo deja todo como está.",
+    "Este servidor no puede confirmar que borrar esta configuración sea seguro, así que no se ofrece.",
   );
-  expect(en.heldChanged).toBe("The setup changed after this page read it. Try again.");
-  expect(es.heldChanged).toBe(
-    "La configuración cambió después de que esta página la leyera. Inténtalo otra vez.",
-  );
+  expect(en.heldChanged).toBe("The setup changed after this page read it.");
+  expect(es.heldChanged).toBe("La configuración cambió después de que esta página la leyera.");
   expect(en.setupDatabaseUnreadable).toBe("The previous setup process was unsuccessful.");
   expect(es.setupDatabaseUnreadable).toBe("El proceso de configuración anterior no tuvo éxito.");
   expect(initialOwnerStrings.en.retireConfirmed).toBe("Delete the old attempt and start again.");
@@ -1666,7 +1660,7 @@ it("a stop refused because the setup changed sends the setup as read again on th
 });
 
 it.each(["setup.owner_required", "setup.connection_insecure"])(
-  "a stop the box answers %s says nothing changed and that the box stops a setup only from its own page over a secure connection",
+  "a stop the box answers %s says nothing changed and leaves secure connection help available",
   async (code) => {
     const t = initialOwnerStrings.en;
     const { app } = await mount({
@@ -1680,6 +1674,8 @@ it.each(["setup.owner_required", "setup.connection_insecure"])(
     await expect.poll(() => q(app, "confirm-stop")).not.toBeNull();
     await click(app, "confirm-stop");
     await expect.poll(() => formErrors(app).filter(Boolean)).toEqual([t.stopNotAccepted]);
+    expect(q(app, "secure-connection").getAttribute("href")).toBe("/setup/connection");
+    expect(q<WtButton>(app, "reconnect-first").disabled).toBe(false);
     expect(app.shadowRoot!.textContent).not.toContain(t.wipeUnavailable);
     expect(app.shadowRoot!.textContent).not.toContain(t.wipeInsecure);
     expect(app.shadowRoot!.textContent).not.toContain(t.stopped);
@@ -1765,10 +1761,10 @@ it("the stop confirmation says it cannot be undone and ends the setup for whoeve
     "Esta configuración está detenida y no se ha borrado nada. Reconecta: después, Empezar de nuevo y Recuperar desde una copia muestran lo que borrarían antes de borrar nada.",
   );
   expect(en.stopNotAccepted).toBe(
-    "The box did not accept a stop from this page, so nothing changed. It stops a setup only from its own page over a secure connection, so from this page Start again and Recover from backup are refused the same way. Reconnect keeps everything as it is.",
+    "The box did not accept a stop from this page, so nothing changed. It stops a setup only from its own page over a secure connection, so from this page Start again and Recover from backup are refused the same way.",
   );
   expect(es.stopNotAccepted).toBe(
-    "El servidor no aceptó detener la configuración desde esta página, así que no cambió nada. Solo la detiene desde su propia página con una conexión segura, así que desde esta página Empezar de nuevo y Recuperar desde una copia se rechazan igual. Reconectar lo deja todo como está.",
+    "El servidor no aceptó detener la configuración desde esta página, así que no cambió nada. Solo la detiene desde su propia página con una conexión segura, así que desde esta página Empezar de nuevo y Recuperar desde una copia se rechazan igual.",
   );
   expect(en.stopReadUnanswered).toBe(
     "This page got no answer it could read from the box, so nothing was stopped. Start again and Recover from backup ask the box again; Reconnect reads the setup again and shows where it stands.",
@@ -1817,7 +1813,7 @@ it.each([
   ["en-GB", initialOwnerStrings.en.heldChanged, initialOwnerStrings.en.stopped],
   [
     "ca-ES",
-    "La configuració ha canviat des que aquesta pàgina la va llegir. Torna-ho a provar.",
+    "La configuració ha canviat des que aquesta pàgina la va llegir.",
     "La configuració s’ha aturat i no s’ha esborrat res.",
   ],
 ] as const)(

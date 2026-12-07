@@ -233,7 +233,7 @@ AEAT or made a sale. Pressing **Start again**
 says so, lists what the attempt's own record says it reached — whether it did not start, started
 or finished activation — and offers **Recover from backup** there too. Start again then asks you to tick "Nothing was filed to AEAT and nothing was
 sold." If the setup already finished, the box refuses instead, with "This setup already finished,
-so deleting it is not offered. Reconnect to check the saved result." If the attempt's
+so deleting it is not offered." **Reconnect** remains available. If the attempt's
 recovery-key record is damaged, the page also says "This setup's recovery-key record is damaged and
 cannot be read." above what Start again deletes, and you can still choose **Cancel**.
 
