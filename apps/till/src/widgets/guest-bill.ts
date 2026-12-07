@@ -165,9 +165,10 @@ export class TillGuestBill extends LitElement {
       this.#refocus = focused?.closest(".top") ? null : "#guest-bill-heading";
     // Turning the phone redraws the heading and the foot's buttons, so focus on them must follow.
     else if (focused?.id === "guest-bill-heading") this.#refocus = "#guest-bill-heading";
-    else if (focused?.matches("wt-foot-button-bar > wt-button"))
-      this.#refocus = `[${focused.getAttributeNames().find((name) => name.startsWith("data-guest-"))}]`;
-    else this.#refocus = null;
+    else if (focused?.matches("wt-foot-button-bar > wt-button")) {
+      const key = focused.getAttributeNames().find((name) => name.startsWith("data-guest-"));
+      this.#refocus = key ? `[${key}]` : null;
+    } else this.#refocus = null;
     this.#shownStep = shown;
   }
 
@@ -177,7 +178,10 @@ export class TillGuestBill extends LitElement {
     this.#refocus = null;
     const target = this.renderRoot.querySelector<HTMLElement>(selector);
     // A new button hands focus on only once it has drawn the control inside it.
-    if (target instanceof LitElement) void target.updateComplete.then(() => target.focus());
+    if (target instanceof LitElement)
+      void target.updateComplete.then(() => {
+        if (!this.shadowRoot?.activeElement) target.focus();
+      });
     else target?.focus();
   }
 

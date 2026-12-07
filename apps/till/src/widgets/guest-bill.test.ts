@@ -623,6 +623,21 @@ describe("till-guest-bill's tip", () => {
     expect(focused()?.localName).toBe("h2");
   });
 
+  it("moves keyboard focus from Leave a tip? and Back to the bill to the new step's heading", async () => {
+    const el = await mount(view(), true);
+    const focused = () => root(el).activeElement;
+    for (const [button, title] of [
+      ["data-guest-leave-tip", "Leave a tip"],
+      ["data-guest-tip-back", english.heading],
+    ] as const) {
+      root(el).querySelector<HTMLElement>(`[${button}]`)!.focus();
+      expect(focused()?.hasAttribute(button)).toBe(true);
+      await userEvent.keyboard("{Enter}");
+      await expect.poll(() => focused()?.textContent?.trim()).toBe(title);
+      expect(focused()?.localName).toBe("h2");
+    }
+  });
+
   it("returns focus to the bill's heading when the tip is withdrawn while a tile has focus", async () => {
     const el = await mount(view(), true);
     await press(el, "[data-guest-leave-tip]");
