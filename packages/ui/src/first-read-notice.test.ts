@@ -2,6 +2,7 @@ import { render } from "lit";
 import { afterEach, expect, it, vi } from "vitest";
 import { userEvent } from "vitest/browser";
 import { mountThemed } from "./a11y-helpers.js";
+import { dangerPanelIcon } from "./danger-panel.js";
 import { firstReadNotice, firstReadNoticeStyles, listReadShapes } from "./first-read-notice.js";
 import { cleanup, host, mount } from "./test-helpers.js";
 
@@ -88,6 +89,26 @@ it("paints a failed read as a danger notice with a separate retry control", asyn
   expect(getComputedStyle(notice).backgroundColor).toBe(getComputedStyle(swatch).backgroundColor);
   expect(getComputedStyle(notice).borderTopColor).toBe(getComputedStyle(swatch).borderTopColor);
   expect(getComputedStyle(notice).borderTopWidth).toBe("1px");
+});
+
+it("draws the no-WiFi icon for an unreachable box and the warning icon for any other failure", async () => {
+  const view = await mount("<div></div>");
+  const iconPath = (template: Parameters<typeof render>[0]) => {
+    const holder = document.createElement("div");
+    render(template, holder);
+    return holder.querySelector("[data-danger-icon] path")!.getAttribute("d");
+  };
+  const drawnPath = () => view.querySelector("[data-danger-icon] path")?.getAttribute("d");
+  render(
+    firstReadNotice("unreachable", copy, () => {}),
+    view,
+  );
+  expect(drawnPath()).toBe(iconPath(dangerPanelIcon("no-wifi")));
+  render(
+    firstReadNotice({ failed: "Could not load tables." }, copy, () => {}),
+    view,
+  );
+  expect(drawnPath()).toBe(iconPath(dangerPanelIcon("warning")));
 });
 
 it.each(["light", "dark"] as const)(

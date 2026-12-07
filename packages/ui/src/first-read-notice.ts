@@ -2,6 +2,7 @@ import "./components/wt-button.js";
 import "./components/wt-placeholder.js";
 import "./components/wt-spinner.js";
 import { css, html, nothing } from "lit";
+import { dangerPanelIcon } from "./danger-panel.js";
 import type { FirstReadView } from "./first-read.js";
 
 export const firstReadNoticeStyles = css`
@@ -139,28 +140,7 @@ export function firstReadNotice(
     ?data-first-read-failed=${failed}
   >
     ${waiting ? html`<wt-spinner decorative></wt-spinner>` : nothing}
-    ${
-      failed
-        ? html`<svg
-            data-danger-icon
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            stroke-width="2"
-            stroke-linecap="round"
-            stroke-linejoin="round"
-            aria-hidden="true"
-          >
-            <path
-              d=${
-                unreachable
-                  ? "M2 8.5a15 15 0 0 1 20 0M5 12a10 10 0 0 1 14 0M8.5 15.5a5 5 0 0 1 7 0M12 19h.01M3 3l18 18"
-                  : "M12 3 2 21h20L12 3ZM12 9v5m0 3h.01"
-              }
-            />
-          </svg>`
-        : nothing
-    }
+    ${failed ? dangerPanelIcon(unreachable ? "no-wifi" : "warning") : nothing}
     <div role="status" ?data-first-read-status=${!failed}>${waiting ? copy.waiting : nothing}</div>
     <div
       role="alert"
