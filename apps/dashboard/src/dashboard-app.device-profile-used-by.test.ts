@@ -145,9 +145,12 @@ it("fits the full Spanish in-use action on one line on a phone", async () => {
   expect(line.getClientRects()).toHaveLength(1);
   const keepBox = dialog.querySelector('[data-test="delete-cancel"]')!.getBoundingClientRect();
   const openBox = openButton.getBoundingClientRect();
+  const footer = dialog.querySelector("wt-form-actions")!.getBoundingClientRect();
+  expect(keepBox.height).toBeGreaterThanOrEqual(44);
   expect(openBox.height).toBeGreaterThanOrEqual(44);
   expect(openBox.left).toBeGreaterThanOrEqual(keepBox.right);
-  expect(openBox.right).toBeLessThanOrEqual(innerWidth);
+  expect(keepBox.left).toBeGreaterThanOrEqual(footer.left);
+  expect(openBox.right).toBeLessThanOrEqual(footer.right);
 });
 
 it("keeps unrelated devices off screen while the linked profile label loads", async () => {
