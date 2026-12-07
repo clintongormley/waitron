@@ -255,21 +255,32 @@ export function mountPrintPrintersRoutes(
       }
       const portable = optionalBool(body.portable, "portable");
       await gated(sessionId, async (tx) => {
-        // Either field can make the stored key a Bluetooth address, so both need the other's value.
-        if (patch.transport !== undefined || typeof patch.localKey === "string") {
+        const connectionChanged =
+          patch.transport !== undefined || typeof patch.localKey === "string";
+        if (portable !== undefined || hasCashDrawer !== undefined || connectionChanged) {
           const [current] = await tx
-            .select({ transport: printers.transport, localKey: printers.localKey })
+            .select({
+              transport: printers.transport,
+              localKey: printers.localKey,
+              portable: printers.portable,
+              hasCashDrawer: printers.hasCashDrawer,
+            })
             .from(printers)
-            .where(and(isReceiptPrinter(), eq(printers.id, id)));
-          const key = patch.localKey === undefined ? current?.localKey : patch.localKey;
-          const transport = patch.transport ?? current?.transport;
-          if (typeof key === "string" && transport !== undefined) {
-            const stored = storedLocalKey(transport, key);
+            .where(and(isReceiptPrinter(), eq(printers.id, id), isNull(printers.deletedAt)));
+          if (current === undefined) throw new AppError("printer.not_found", { id });
+          if ((portable ?? current.portable) && (hasCashDrawer ?? current.hasCashDrawer)) {
+            throw new AppError("printer.portable_with_drawer", {});
+          }
+          const key = patch.localKey === undefined ? current.localKey : patch.localKey;
+          if (connectionChanged && typeof key === "string") {
+            const stored = storedLocalKey(patch.transport ?? current.transport, key);
             if (stored !== key) patch.localKey = stored;
           }
         }
+        // Each statement must keep the pair valid even when both flags change.
+        if (portable === false) await setPrinterPortable(tx, id, false);
         await updatePrinter(tx, id, patch);
-        if (portable !== undefined) await setPrinterPortable(tx, id, portable);
+        if (portable === true) await setPrinterPortable(tx, id, true);
       });
       return c.body(null, 204);
     }),

@@ -94,7 +94,7 @@ export function printerDeleteCopy(name: string, bluetooth = false): DeleteDialog
         warning: t("printers.drawer_delete_retained"),
         heading: t("printers.drawer_delete_close_first"),
         guidance: drawer.needsDrawerSetting
-          ? fill("printers.drawer_delete_attach", { setting: t("printers.drawer_attached") })
+          ? t("printers.drawer_delete_attach")
           : drawer.devices.length
             ? fill("printers.drawer_delete_use_till", { names: deleteTargetNames(drawer.devices) })
             : fill("printers.drawer_delete_assign", {

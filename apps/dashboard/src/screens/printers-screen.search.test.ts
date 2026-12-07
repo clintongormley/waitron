@@ -10,7 +10,7 @@ import {
   printerScreen,
   receiptPrinter,
 } from "../testing/printer-settings-fixture.js";
-import { printerSettingFields } from "./printers-screen.js";
+import { printerSettingFields } from "../printer-setting-search.js";
 const viewport: [number, number] = [window.innerWidth, window.innerHeight];
 beforeEach(async () => {
   await page.viewport(1280, 800);
@@ -26,7 +26,12 @@ const path = (id: string, editor = "edit", step?: string) =>
 it.each(["en-GB", "es-ES"])(
   "declarations equal mounted controls and labels in %s",
   async (locale) => {
-    for (const transport of ["network_tcp", "usb", "a4"] as const) {
+    for (const [transport, portable] of [
+      ["network_tcp", false],
+      ["network_tcp", true],
+      ["usb", false],
+      ["a4", false],
+    ] as const) {
       const id = transport === "a4" ? "pp1" : "p1";
       const { app } = await mountPrinterApp({
         locale,
@@ -34,8 +39,8 @@ it.each(["en-GB", "es-ES"])(
         printers: [
           {
             ...receiptPrinter,
-            hasCashDrawer: true,
-            portable: true,
+            hasCashDrawer: !portable,
+            portable,
             transport: transport === "a4" ? "network_tcp" : transport,
           },
         ],
@@ -56,11 +61,9 @@ it.each(["en-GB", "es-ES"])(
         )) {
           const name = field.getAttribute("name")!;
           if (!name.startsWith("printer-") || name === "printer-drawer-result") continue;
-          const editField = JSON.stringify([name, field.label, "edit", undefined]);
           if (
             editor === "calibrate" &&
-            field.closest("[data-test=calibration-step-3]") &&
-            actual.has(editField)
+            actual.has(JSON.stringify([name, field.label, "edit", undefined]))
           )
             continue;
           const step = field
@@ -72,26 +75,27 @@ it.each(["en-GB", "es-ES"])(
       };
       collect("edit");
       if (transport !== "a4") {
-        await navigationGuardFor(window)!.write(path(id, "calibrate", "1"));
+        await navigationGuardFor(window)!.write(path(id, "calibrate", "1") + "?measure=1&keep=yes");
         await expect
-          .poll(() => screen.shadowRoot!.querySelector("[name=printer-ruler-number]"))
-          .toBeTruthy();
-        await navigationGuardFor(window)!.write(path(id, "calibrate", "3"));
-        await userEvent.click(
-          screen.shadowRoot!.querySelector<HTMLElement>("[data-test=test-printer-drawer]")!,
-        );
-        await expect
-          .poll(() => screen.shadowRoot!.querySelector("[name=printer-drawer-result]"))
-          .toBeTruthy();
+          .poll(
+            () =>
+              screen.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-disclosure"]>(
+                "[data-test=calibration-measurement]",
+              )?.open,
+          )
+          .toBe(true);
+        expect(location.search).toBe("?keep=yes");
         collect("calibrate");
       }
       const fields = printerSettingFields;
       const declared = fields
-        .filter((f: { rows: string }) =>
-          transport === "a4"
-            ? f.rows === "all"
-            : transport === "network_tcp" || f.rows !== "network",
-        )
+        .filter(({ rows }) => {
+          if (transport === "a4") return rows === "all";
+          if (rows === "network") return transport === "network_tcp";
+          if (rows === "portable") return portable;
+          if (rows === "fixed") return !portable;
+          return true;
+        })
         .map(
           (f: { name: string; labelKey: Parameters<typeof t>[0]; editor: string; step?: number }) =>
             JSON.stringify([f.name, t(f.labelKey), f.editor, f.step]),
@@ -246,7 +250,7 @@ it.each(["edit-cancel", "calibration-save", "calibration-escape"] as const)(
     if (completion === "calibration-save") {
       screen
         .shadowRoot!.querySelector("[name=printer-portable]")!
-        .dispatchEvent(new CustomEvent("wt-change", { detail: { checked: true } }));
+        .dispatchEvent(new CustomEvent("wt-change", { detail: { value: "yes" } }));
       await userEvent.click(
         screen.shadowRoot!.querySelector<HTMLElement>("[data-test=save-printer-p1]")!,
       );

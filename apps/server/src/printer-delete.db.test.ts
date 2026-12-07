@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { eq, sql } from "drizzle-orm";
+import { eq, inArray, sql } from "drizzle-orm";
 import { describe, expect, it } from "vitest";
 import {
   CORE_CHANGE_SOURCES,
@@ -254,8 +254,8 @@ async function seedVenueWithPrinters() {
         })
         .returning({ id: printers.id })
     )[0]!.id;
-  const P = await printer({ name: "Counter printer", portable: true, hasCashDrawer: true });
-  const Q = await printer({ name: "Kitchen printer", portable: true, hasCashDrawer: true });
+  const P = await printer({ name: "Counter printer", hasCashDrawer: true });
+  const Q = await printer({ name: "Kitchen printer", hasCashDrawer: true });
   const Z = await printer({ name: "Spare printer" });
   const D = await printer({ name: "Old printer", active: false });
 
@@ -317,6 +317,10 @@ async function seedVenueWithPrinters() {
   const barTill = await device({ label: "Bar till", profileId: waiters });
   const barTill2 = await device({ label: "Bar till 2", profileId: bar, slip: P });
   const barTill3 = await device({ label: "Bar till 3", profileId: bar, invoice: P });
+  await suite.db
+    .update(printers)
+    .set({ portable: true, hasCashDrawer: false })
+    .where(inArray(printers.id, [P, Q]));
   await holdPrinterForTest(suite.db, P, anna);
   await holdPrinterForTest(suite.db, Q, barTill2);
 

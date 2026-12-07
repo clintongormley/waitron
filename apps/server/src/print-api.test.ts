@@ -2540,6 +2540,39 @@ describe("portable printers", () => {
     expect(await listed(app, portable)).toMatchObject({ portable: true, holder: null });
   });
 
+  it("returns a specific refusal when Add supplies both portable and drawer", async () => {
+    const res = await send(mountApp(), "POST", "/management-api/printers", {
+      cookie: managerCookie,
+      body: {
+        name: "Handheld",
+        transport: "network_tcp",
+        host: "10.0.0.67",
+        portable: true,
+        hasCashDrawer: true,
+      },
+    });
+    expect(res.status).toBe(400);
+    expect(await res.json()).toMatchObject({ error: { code: "printer.portable_with_drawer" } });
+  });
+
+  it.each([
+    { saved: { hasCashDrawer: true }, patch: { portable: true }, portable: false, drawer: true },
+    { saved: { portable: true }, patch: { hasCashDrawer: true }, portable: true, drawer: false },
+  ])(
+    "rejects a partial update that conflicts with the saved settings ($saved)",
+    async ({ saved, patch, portable, drawer }) => {
+      const app = mountApp();
+      const id = await addPrinter(app, saved);
+      const res = await send(app, "PATCH", `/management-api/printers/${id}`, {
+        cookie: managerCookie,
+        body: patch,
+      });
+      expect(res.status).toBe(400);
+      expect(await res.json()).toMatchObject({ error: { code: "printer.portable_with_drawer" } });
+      expect(await listed(app, id)).toMatchObject({ portable, hasCashDrawer: drawer });
+    },
+  );
+
   it("names the device holding a portable printer and who is signed in on it", async () => {
     const app = mountApp();
     const id = await addPrinter(app, { host: "10.0.0.63", portable: true });
@@ -2562,10 +2595,10 @@ describe("portable printers", () => {
       .where(eq(devices.id, deviceId));
     const patched = await send(app, "PATCH", `/management-api/printers/${id}`, {
       cookie: managerCookie,
-      body: { portable: true },
+      body: { portable: true, hasCashDrawer: false },
     });
     expect(patched.status).toBe(204);
-    expect((await listed(app, id)).portable).toBe(true);
+    expect(await listed(app, id)).toMatchObject({ portable: true, hasCashDrawer: false });
     const [device] = await suite.db
       .select({ receipt: devices.receiptPrinterId, drawer: devices.cashDrawerPrinterId })
       .from(devices)
@@ -2580,10 +2613,14 @@ describe("portable printers", () => {
     await holdPrinterForTest(suite.db, id, deviceId);
     const patched = await send(app, "PATCH", `/management-api/printers/${id}`, {
       cookie: managerCookie,
-      body: { portable: false },
+      body: { portable: false, hasCashDrawer: true },
     });
     expect(patched.status).toBe(204);
-    expect(await listed(app, id)).toMatchObject({ portable: false, holder: null });
+    expect(await listed(app, id)).toMatchObject({
+      portable: false,
+      hasCashDrawer: true,
+      holder: null,
+    });
   });
 
   it("refuses a portable flag that is not true or false", async () => {

@@ -1372,6 +1372,12 @@ export const CODE_MESSAGES: Readonly<
     es: "Los ajustes de conexión de la impresora no son válidos.",
     "ca-ES": "La configuració de connexió de la impressora no és vàlida.",
   },
+  "printer.portable_with_drawer": {
+    en: "The printer cannot be portable and have a cash drawer.",
+    es: "Una impresora portátil no puede tener un cajón portamonedas.",
+    "ca-ES": "Una impressora portàtil no pot tenir un calaix portamonedes.",
+    "ca-ES-valencia": "Una impressora portàtil no pot tindre un calaix portamonedes.",
+  },
   "printer.not_found": {
     en: "That printer no longer exists",
     es: "Esa impresora ya no existe",

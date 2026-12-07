@@ -924,6 +924,7 @@ CREATE TABLE `printers` (
 	CONSTRAINT "printers_resolution_ck" CHECK("printers"."resolution" in ('180dpi', '203dpi')),
 	CONSTRAINT "printers_held_pair_ck" CHECK(("printers"."held_by_device_id" is null) = ("printers"."held_at" is null)),
 	CONSTRAINT "printers_held_portable_ck" CHECK("printers"."held_by_device_id" is null or "printers"."portable" = 1),
+	CONSTRAINT "printers_portable_drawer_ck" CHECK("printers"."portable" = 0 or "printers"."has_cash_drawer" = 0),
 	CONSTRAINT "printers_deleted_ck" CHECK("printers"."deleted_at" is null or "printers"."active" = 0),
 	CONSTRAINT "printers_transport_fields_ck" CHECK(("printers"."transport" = 'usb' and "printers"."local_key" is not null)
           or ("printers"."transport" = 'bluetooth' and "printers"."local_key" is not null)

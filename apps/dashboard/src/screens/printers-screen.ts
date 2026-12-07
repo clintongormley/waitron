@@ -116,7 +116,6 @@ import { settingsCardStyles, settingsRows, type SettingsRow } from "../widgets/s
 import {
   printerEditForm,
   printerEditStyles,
-  printerPickupRolesField,
   receiptPrinterSettings,
   receiptPrinterSettingsPatch,
   samePickupRoles,
@@ -126,7 +125,11 @@ import {
 import { DashboardQueries } from "../api/query-controller.js";
 import { PairingHold, type PairingHoldStatus } from "../api/pairing-hold.js";
 import { bottomMessage, refusal } from "../i18n/form-message.js";
-import { SETTING_WIDTHS, textGrid } from "@waitron/printing/src/layout.js";
+import {
+  calibrationSteps,
+  printerCalibrationSteps,
+  printerCalibrationStyles,
+} from "./printer-calibration.js";
 import type { DashboardApi } from "../api/client.js";
 import type {
   BluetoothCommandStatus,
@@ -157,88 +160,6 @@ function isProbeIpAddress(host: string): boolean {
     return false;
   }
 }
-
-export const printerSettingFields = [
-  {
-    id: "printer-detail-name",
-    name: "printer-detail-name",
-    labelKey: "printers.name",
-    editor: "edit",
-    rows: "all",
-  },
-  {
-    id: "printer-detail-host",
-    name: "printer-detail-host",
-    labelKey: "printers.host",
-    editor: "edit",
-    rows: "network",
-  },
-  {
-    id: "printer-detail-port",
-    name: "printer-detail-port",
-    labelKey: "printers.port",
-    editor: "edit",
-    rows: "network",
-  },
-  {
-    id: "printer-ruler-number",
-    name: "printer-ruler-number",
-    labelKey: "printers.ruler_last_number",
-    editor: "calibrate",
-    step: 1,
-    rows: "receipt",
-  },
-  {
-    id: "paper-width",
-    name: "printer-paper-width",
-    labelKey: "printers.paper_width",
-    editor: "edit",
-    rows: "receipt",
-  },
-  {
-    id: "printer-qr-square",
-    name: "printer-qr-square",
-    labelKey: "printers.qr_square",
-    editor: "calibrate",
-    step: 1,
-    rows: "receipt",
-  },
-  {
-    id: "resolution",
-    name: "printer-resolution",
-    labelKey: "printers.resolution",
-    editor: "edit",
-    rows: "receipt",
-  },
-  {
-    id: "printer-cash-drawer",
-    name: "printer-cash-drawer",
-    labelKey: "printers.drawer_attached",
-    editor: "edit",
-    rows: "receipt",
-  },
-  {
-    id: "printer-portable",
-    name: "printer-portable",
-    labelKey: "printers.portable",
-    editor: "edit",
-    rows: "receipt",
-  },
-  {
-    id: "printer-pickup-roles",
-    name: "printer-pickup-roles",
-    labelKey: "printers.pickup_roles",
-    editor: "edit",
-    rows: "portable",
-  },
-] as const satisfies readonly {
-  id: string;
-  name: string;
-  labelKey: StringKey;
-  editor: "edit" | "calibrate";
-  step?: 1;
-  rows: "all" | "network" | "receipt" | "portable";
-}[];
 
 interface DetailTextFields {
   name: string;
@@ -392,6 +313,7 @@ export class PrintersScreen extends LitElement {
     holdNoticeStyles,
     settingsCardStyles,
     printerEditStyles,
+    printerCalibrationStyles,
     printerListStyles,
     printerQueueStyles,
     css`
@@ -541,24 +463,6 @@ export class PrintersScreen extends LitElement {
       .field-row > [name$="port"] {
         flex: 0 1 calc(var(--wt-space-6) * 4);
       }
-      .print-row {
-        display: flex;
-        justify-content: flex-end;
-        max-width: var(--wt-field-max-width);
-      }
-      .calibration-results {
-        display: flex;
-        flex-wrap: wrap;
-        gap: var(--wt-space-3);
-        max-width: var(--wt-field-max-width);
-      }
-      .ruler-disagrees {
-        max-width: var(--wt-field-max-width);
-      }
-      .calibration-results > div {
-        flex: 1 1 calc(var(--wt-space-6) * 6);
-        min-width: 0;
-      }
       .field-row > wt-form-actions {
         flex: 0 1 auto;
         width: auto;
@@ -608,9 +512,6 @@ export class PrintersScreen extends LitElement {
         margin: 0 0 var(--wt-space-4);
         color: var(--wt-color-text);
       }
-      h2.title {
-        font-size: var(--wt-font-size-lg);
-      }
       .panel-title {
         margin: var(--wt-space-6) 0 var(--wt-space-3);
         font-size: var(--wt-font-size-md);
@@ -653,9 +554,6 @@ export class PrintersScreen extends LitElement {
       .hint {
         margin: 0 0 var(--wt-space-3);
         color: var(--wt-color-text-muted);
-      }
-      .switch-field .hint {
-        margin: var(--wt-space-2) 0 0;
       }
       .origin {
         font-family: var(--wt-font-family-mono, monospace);
@@ -787,6 +685,11 @@ export class PrintersScreen extends LitElement {
       this.#disposeDetailDrafts();
       this.#openPrinter(printer);
       this.calibrationStep = Number(step);
+      const url = new URL(navigationGuardFor(window)?.href ?? location.href);
+      if (step === "1" && url.searchParams.get("measure") === "1") {
+        this.measurementOpen = true;
+        void this.#url.write({}, true, ["measure"]);
+      }
     } else this.settingUnavailable = true;
   }
 
@@ -948,6 +851,9 @@ export class PrintersScreen extends LitElement {
   }
   @state() private discoveredNames: Record<string, string> = {};
   @state() private calibrationStep = 1;
+  @state() private calibrationStarting = false;
+  @state() private measurementOpen = false;
+  @state() private sampleSent = false;
   @state() private detailEdit:
     | (DetailEditValues & {
         id: string;
@@ -995,6 +901,7 @@ export class PrintersScreen extends LitElement {
 
   #disposeCalibrationDraft(): void {
     this.#calibrationOpening++;
+    this.calibrationStarting = false;
     this.#calibrationOpenedByAdd = false;
     this.#calibrationScope?.dispose();
     this.#calibrationScope = undefined;
@@ -1007,7 +914,17 @@ export class PrintersScreen extends LitElement {
     this.editingPrinter = null;
     this.#closeTest();
     this.#clearPrinterEditor();
-    this.#restoreEditFocus();
+    const id = this.selectedPrinterId;
+    if (id === null) return;
+    void this.updateComplete.then(async () => {
+      const details = this.renderRoot.querySelector<WtModal>("[data-test=printer-details-modal]");
+      await details?.updateComplete;
+      if (this.selectedPrinterId === id && !this.editingPrinter) {
+        this.renderRoot
+          .querySelector<HTMLElement>("[data-test=calibrate-printer-details]")
+          ?.focus();
+      }
+    });
   }
   @state() private editingAgent: PrintAgentRow | null = null;
   #agentScope?: DraftScope<string>;
@@ -2431,6 +2348,13 @@ export class PrintersScreen extends LitElement {
 
   #editPrinter(id: string, patch: Partial<EditablePrinter>): void {
     if (this.editingPrinter?.id === id) {
+      if (
+        patch.hasCashDrawer !== undefined &&
+        patch.hasCashDrawer !== this.editingPrinter.hasCashDrawer
+      ) {
+        this.drawerOutcome = "";
+        this.drawerTestSent = false;
+      }
       this.editingPrinter = { ...this.editingPrinter, ...patch };
       this.#calibrationScope?.changed();
     }
@@ -2525,6 +2449,7 @@ export class PrintersScreen extends LitElement {
     const epoch = this.#testEpoch;
     const calibration = ++this.#calibrationEpoch;
     this.printingSample = true;
+    this.sampleSent = false;
     this.errorKey = null;
     try {
       const { jobId } = await this.api.sampleReceipt(p.id, {
@@ -2532,6 +2457,7 @@ export class PrintersScreen extends LitElement {
         resolution: p.resolution,
       });
       if (epoch === this.#testEpoch) {
+        this.sampleSent = true;
         this.#showCalibrationJob(calibration, jobId);
         await this.#load();
       }
@@ -3019,6 +2945,10 @@ export class PrintersScreen extends LitElement {
     this.#disposeCalibrationDraft();
     this.#closeTest();
     this.calibrationStep = 1;
+    this.measurementOpen = false;
+    this.sampleSent = false;
+    this.calibrationStarting =
+      this.renderRoot.querySelector<WtModal>("[data-test=printer-details-modal]")?.open === true;
     this.drawerTestSent = false;
     this.drawerOutcome = "";
     this.formAttempted = false;
@@ -3473,11 +3403,12 @@ export class PrintersScreen extends LitElement {
       data-test="printer-details-modal"
       heading=${editing ? t("printers.edit_printer") : (p?.name ?? a4?.name ?? nothing)}
       aria-label=${p || a4 ? nothing : t("printers.list_title")}
-      .open=${this.selectedPrinterId !== null}
+      .open=${this.selectedPrinterId !== null && this.editingPrinter === null}
       .opener=${this.#detailsOpener}
       .beforeClose=${this.#beforeDetailsClose}
       @wt-close=${(event: Event) => {
         event.stopPropagation();
+        this.calibrationStarting = false;
       }}
     >
       ${
@@ -3651,10 +3582,7 @@ export class PrintersScreen extends LitElement {
           ? html`<wt-button
                 slot="secondary"
                 data-test="calibrate-printer-details"
-                @click=${(event: Event) => {
-                  this.#editTrigger = this.#openRowMenuButton(event.currentTarget as HTMLElement);
-                  this.#openPrinter(p);
-                }}
+                @click=${() => this.#openPrinter(p)}
                 >${t("printers.calibrate")}</wt-button
               ><wt-button
                 data-test="edit-printer-details"
@@ -4745,20 +4673,23 @@ export class PrintersScreen extends LitElement {
 
   #renderEditPrinter(): TemplateResult | typeof nothing {
     const p = this.editingPrinter;
-    if (!p) return nothing;
+    if (!p || this.calibrationStarting) return nothing;
     const opening = this.#calibrationOpening;
     const errors = this.formAttempted ? this.#printerErrors(p) : {};
-    const settingDots = textGrid(p.paperWidth, p.resolution).widthDots;
     const bottom = bottomMessage(
       this.#bluetoothRefusal(this.errorKey),
       refusal(this.testError),
       ...Object.values(errors),
     );
     return html`<wt-modal
+      class="printer-calibration-modal"
       size="standard"
-      height="medium"
       data-test="edit-printer-modal"
-      heading=${`${t("printers.calibrate")}: ${p.name}`}
+      heading=${fill("printers.calibrate_named", { name: p.name })}
+      description=${fill("printers.calibration_progress", {
+        step: String(this.calibrationStep),
+        name: t(calibrationSteps[this.calibrationStep - 1]!),
+      })}
       .open=${true}
       .opener=${this.#tabAction("open-add-printer")}
       .beforeClose=${this.#calibrationLeave ? this.#beforeCalibrationClose : undefined}
@@ -4780,172 +4711,49 @@ export class PrintersScreen extends LitElement {
           : nothing
       }
       <div class="form-fields">
-        ${this.#renderRefreshError()}
-        <p role="status">
-          ${fill("printers.calibration_progress", { step: String(this.calibrationStep) })}
-        </p>
-        ${this.#renderCalibrationFailure()}
-        <div
-          data-test="calibration-step-1"
-          class="form-fields"
-          ?hidden=${this.calibrationStep !== 1}
-        >
-          <h2 class="title">${t("printers.calibration_layout")}</h2>
-          <p class="hint">${t("printers.resolution_hint")}</p>
-          <div class="print-row">
-            <wt-button
-              variant="primary"
-              data-test=${`print-ruler-${p.id}`}
-              ?loading=${this.printingTest}
-              @click=${() => void this.#testPrint(p.id)}
-              >${t("printers.ruler_print")}</wt-button
-            >
-          </div>
-          <div class="field-row">
-            <wt-combobox
-              name="printer-ruler-number"
-              label=${t("printers.ruler_last_number")}
-              search="auto"
-              placeholder=${t("printers.test_answer_choose")}
-              .options=${[
-                { value: "", label: t("printers.test_answer_choose") },
-                ...SETTING_WIDTHS.map(({ widthDots }) => ({
-                  value: String(widthDots),
-                  label: String(widthDots),
-                })),
-              ]}
-              .value=${this.rulerNumber}
-              @wt-change=${(e: CustomEvent<{ value: string }>) => {
-                this.rulerNumber = e.detail.value;
-                const setting = SETTING_WIDTHS.find(
-                  ({ widthDots }) => String(widthDots) === this.rulerNumber,
-                );
-                if (setting) this.#editPrinter(p.id, { paperWidth: setting.paperWidth });
-              }}
-            ></wt-combobox>
-            <wt-combobox
-              name="printer-qr-square"
-              label=${t("printers.qr_square")}
-              search="auto"
-              .options=${[
-                { value: "180dpi", label: t("printers.test_qr_45") },
-                { value: "203dpi", label: t("printers.test_qr_40") },
-              ]}
-              .value=${p.resolution}
-              @wt-change=${(e: CustomEvent<{ value: string }>) =>
-                this.#editPrinter(p.id, { resolution: e.detail.value as PrintResolution })}
-            ></wt-combobox>
-          </div>
-          <dl class="status-fields calibration-results" data-test="calibration-results">
-            <div>
-              <dt>${t("printers.paper_width")}</dt>
-              <dd data-test="calibration-result-paper">
-                ${t(p.paperWidth === "58mm" ? "printers.paper_width_58" : "printers.paper_width_80")}
-              </dd>
-            </div>
-            <div>
-              <dt>${t("printers.resolution")}</dt>
-              <dd data-test="calibration-result-resolution">
-                ${t(p.resolution === "180dpi" ? "printers.resolution_180" : "printers.resolution_203")}
-              </dd>
-            </div>
-          </dl>
-          ${
-            this.rulerNumber !== "" && Number(this.rulerNumber) !== settingDots
-              ? html`<p role="status" class="ruler-disagrees" data-test="ruler-disagrees">
-                  ${fill("printers.ruler_disagrees", { ruler: this.rulerNumber, setting: String(settingDots) })}
-                </p>`
-              : nothing
-          }
-        </div>
-        <div
-          data-test="calibration-step-2"
-          class="form-fields"
-          ?hidden=${this.calibrationStep !== 2}
-        >
-          <h2 class="title">${t("printers.calibration_receipt")}</h2>
-          <p>${t("printers.sample_hint")}</p>
-          <div class="print-row">
-            <wt-button
-              variant="primary"
-              data-test=${`print-sample-receipt-${p.id}`}
-              ?loading=${this.printingSample}
-              @click=${() => void this.#sampleReceipt(p)}
-              >${t("printers.sample_receipt")}</wt-button
-            >
-          </div>
-        </div>
-        <div
-          data-test="calibration-step-3"
-          class="form-fields"
-          ?hidden=${this.calibrationStep !== 3}
-        >
-          <h2 class="title">${t("printers.calibration_drawer")}</h2>
-          <wt-switch
-            name="printer-cash-drawer"
-            label=${t("printers.drawer_attached")}
-            .checked=${p.hasCashDrawer}
-            @wt-change=${(e: CustomEvent<{ checked: boolean }>) => {
-              e.stopPropagation();
-              this.#editPrinter(p.id, { hasCashDrawer: e.detail.checked });
-              this.drawerOutcome = "";
-              this.drawerTestSent = false;
-            }}
-          ></wt-switch>
-          ${
-            p.hasCashDrawer
-              ? html`
-                  <div class="print-row">
-                    <wt-button
-                      data-test="test-printer-drawer"
-                      ?loading=${this.testingDrawer}
-                      @click=${() => void this.#testDrawer(p)}
-                      >${t("printers.drawer_test")}</wt-button
-                    >
-                  </div>
-                  ${
-                    this.drawerTestSent
-                      ? html`<fieldset>
-                          <legend>${t("printers.drawer_result")}</legend>
-                          ${["opened", "closed"].map(
-                            (result) =>
-                              html`<label class="radio-answer">
-                                <input
-                                  type="radio"
-                                  name="printer-drawer-result"
-                                  value=${result}
-                                  .checked=${this.drawerOutcome === result}
-                                  @change=${() => {
-                                    this.drawerOutcome = result;
-                                  }}
-                                />
-                                ${t(result === "opened" ? "printers.drawer_opened" : "printers.drawer_closed")}
-                              </label>`,
-                          )}
-                        </fieldset>`
-                      : nothing
-                  }
-                  ${this.drawerOutcome === "closed" ? html`<p role="status">${t("printers.drawer_check")}</p>` : nothing}
-                `
-              : nothing
-          }
-          <div class="switch-field">
-            <wt-switch
-              name="printer-portable"
-              label=${t("printers.portable")}
-              description=${t("printers.portable_hint")}
-              .checked=${p.portable}
-              @wt-change=${(e: CustomEvent<{ checked: boolean }>) => {
-                e.stopPropagation();
-                this.#editPrinter(p.id, { portable: e.detail.checked });
-              }}
-            ></wt-switch>
-            <p class="hint" aria-hidden="true">${t("printers.portable_hint")}</p>
-          </div>
-          ${printerPickupRolesField(p.pickupRoles, false, (pickupRoles) =>
-            this.#editPrinter(p.id, { pickupRoles }),
-          )}
-        </div>
+        ${this.#renderRefreshError()} ${this.#renderCalibrationFailure()}
+        ${printerCalibrationSteps(
+          this.calibrationStep,
+          {
+            id: p.id,
+            settings: p,
+            change: (patch) => this.#editPrinter(p.id, patch),
+            measurementOpen: this.measurementOpen,
+            toggleMeasurement: (open) => {
+              this.measurementOpen = open;
+            },
+            ruler: this.rulerNumber,
+            measure: (value) => {
+              this.rulerNumber = value;
+            },
+            printing: this.printingTest,
+            print: () => void this.#testPrint(p.id),
+          },
+          {
+            id: p.id,
+            name: p.name,
+            sent: this.sampleSent,
+            printing: this.printingSample,
+            print: () => void this.#sampleReceipt(p),
+            measureAgain: () => {
+              this.sampleSent = false;
+              this.calibrationStep = 1;
+              this.measurementOpen = true;
+              this.#calibrationStepAddress();
+            },
+          },
+          {
+            settings: p,
+            change: (patch) => this.#editPrinter(p.id, patch),
+            testing: this.testingDrawer,
+            test: () => void this.#testDrawer(p),
+            testSent: this.drawerTestSent,
+            outcome: this.drawerOutcome,
+            answer: (outcome) => {
+              this.drawerOutcome = outcome;
+            },
+          },
+        )}
       </div>
       <wt-form-actions slot="footer" .error=${bottom}>
         <wt-button

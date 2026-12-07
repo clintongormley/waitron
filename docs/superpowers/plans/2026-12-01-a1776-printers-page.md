@@ -375,53 +375,61 @@ at 12:11 and 12:14. See the spec’s decision 7.
 
 ## PR 6 · Calibrate the printer and ask about portability first
 
-**Decisions 25–30. About 290 product lines and 245 test lines, plus the generated baseline.**
+**Decisions 25–30. About 340 product lines and 275 test lines, plus moves and the core baseline.**
+Staff can enter or measure paper settings, try a receipt and save even if the drawer stayed closed.
+The watcher’s 7 December 03:13 note in Lane E’s `questions.md` asks for this plan. Build from main.
+Cut 5 (#5422) shares `printers-screen.ts`, `print-printers-routes.ts`, their tests and the guides.
+Whichever lands second integrates and reruns the Add handoff, save-state and POST cases.
 
-- Move the wizard out of `apps/dashboard/src/screens/printers-screen.ts` into
-  `printer-calibration.ts`. Use `printer-edit-form.ts` for shared portable and drawer questions and
-  `wt-segmented-control` with `equal-width`. Use the shared selected text-colour fill from the
-  owner's A1811 round 10 decision. Show it beside the earlier primary-colour c4/c7 frames. Reuse
-  `SETTING_WIDTHS`, the existing ruler and QR choices in `wt-disclosure`,
-  sample and drawer requests, URL step handling and the draft scope. Use saved paper settings for
-  initial field values and start new printers on No for portable. Preserve saved answers when
-  recalibrating. Keep the dashboard's `wt-modal`, `wt-form-actions` and draft leave checks. For the
-  handoff, keep the selected printer and bind the details modal's `open` to both the selection and
-  whether details are suspended for calibration. Set that state before waiting for `wt-close` and
-  then open calibration. The details dismiss handler clears the printer address, so the handoff uses
-  the programmatic close path. After Save or accepted Cancel or Escape, wait for calibration to
-  close and clear the suspension to reopen details. Return focus to Calibrate printer and keep the
-  details opener for its final close. A direct
-  calibration link returns to details, and Add returns to the list. Step Back stays in the wizard.
-  Keep width and sample requests secondary and the drawer result a human answer. “Stayed closed”
-  shows the checks and still allows Save under the normal draft rules.
-- Add `printers_portable_drawer_ck` in `packages/db/src/schema/printers.ts` and
-  `printer.portable_with_drawer` in `packages/printing/src/errors.ts`, server `print-api-errors.ts`
-  and dashboard `i18n/codes.ts`. The receipt POST calls `packages/printing/src/printers.ts`’s
-  `createPrinter`, which inserts both flags for a new row and changes only active/deleted state on a
-  retained row. Validate the new pair there and translate the named CHECK on a conflicting write.
-  PATCH currently calls `updatePrinter` and then `packages/layouts/src/device-equipment.ts`’s
-  `setPrinterPortable`. Validate the effective pair using saved values and the patch inside the
-  gate. If turning portable off and adding a drawer together, clear portability and its holder
-  first. If removing a drawer and turning portable on, clear the drawer first. Keep
-  `setPrinterPortable`’s device choice cleanup and holder release. Audit the direct demo and seed
-  `createPrinter` callers and office registration defaults. The other printer updates traced by
-  `rg '\.(insert|update)\(printers\)'` write holders, registration, connection or deletion facts.
-  Preserve the drawer test gate and audit in `print-printers-routes.ts` and the till’s
-  `receipt-print.ts` and `drawer-api.ts` rules.
-- **Red then green.** `packages/db/src/schema/printers.checks.test.ts` rejects both flags at insert
-  and update. `packages/printing/src/printers.test.ts` and server `print-api.test.ts` assert the new
-  code on POST and either partial PATCH, and both valid swaps with the real database and
-  holder/choice cleanup. Keep the separate gated, audited, non-resendable test drawer pulse and the
-  saved-settings and draft-settings receipt tests. In `printers-screen.test.ts`,
-  `printers-screen.save-state.test.ts` and `printer-calibration.unsaved.test.ts`, prove the known 58
-  mm/203 dpi path sends no width test, the ruler fills fields and shows a disagreement, answering No
-  to the sample returns to open measurement, and each portable/drawer branch gates the right
-  controls and saves the right pair. Assert exactly one open modal, Cancel stays in calibration
-  if a dirty draft's leave request is refused, details regain focus on return and the original
-  details opener regains focus after closing it. Cover the direct-link and Add returns.
-- **Finish.** Staff can enter known values, measure if needed and save a drawer even if its test
-  stayed closed. Compare c1–c8 and update `calibrate` and the relevant Edit and Add instructions in
-  both guides. Keep the existing transport, fiscal test content and drawer delivery behaviour.
+- **Window.** Move calibration rendering and styles from `apps/dashboard/src/screens/printers-screen.ts`
+  to `printer-calibration.ts`. Keep draft, URL, save-before-refresh and stale-opening guards. Close
+  details programmatically with the printer address retained before calibration opens. After Save
+  or accepted Cancel/Escape, close calibration before reopening details and focusing **Calibrate
+  printer**. Keep details’ final opener. Direct links return to details. From Edit, Keep editing stays in Edit and calibration does not open. Discard starts from
+  saved values, then calibration returns to details.
+  Add keeps its ready Save and returns to the list. Back stays in the wizard.
+- **Steps.** Use **Calibrate {printer}** and the modal `description` for **Step N of 3 · {step name}**.
+  Start c1/c5 with Edit’s width and resolution fields, filled from saved values. c2 reuses
+  `SETTING_WIDTHS`, ruler and QR choices in `wt-disclosure`. Fill the fields, show confirmation
+  and keep the disagreement. Open measurement for ruler and QR search links. c3 prints a sample
+  from the draft. No opens measurement on step 1 with the draft intact. Print actions are secondary.
+  In c4/c6/c7 use equal-width `wt-segmented-control` at least 44 px tall. **Is it portable?** has no
+  hint and defaults to No for Add or the saved value on Edit or recalibration. Yes shows **When
+  someone picks it up, use it for** and clears the drawer flag. No asks **Is a cash drawer plugged
+  into it?**. Drawer Yes reveals its test in calibration. Share the questions with
+  `printer-edit-form.ts`, keeping Edit’s switches, placing portability first, hiding the drawer switch while portable,
+  and removing the portability hint. Keep shared settings listed once in
+  `apps/dashboard/src/printer-setting-search.ts`, with drawer results for fixed printers.
+- **c8.** Keep the separate active-receipt drawer test, its two permissions, one-shot job and
+  manager audit. The person reports the result. If it stayed closed, keep the frame’s cable and
+  lock checks, the option to try again, and Save. Remove the sentence promising an open command
+  after every cash sale. The watcher cleared this wording on 7 December at 04:48.
+- **Writes.** Add `printers_portable_drawer_ck` in `packages/db/src/schema/printers.ts`. Keep read
+  kind filters and rebuild core’s starting migration. Report the venue reset. In
+  `packages/printing/src/printers.ts` reject explicit conflicting flags before restore and map
+  the CHECK in `translatePrinterWriteError`. A valid restore uses saved settings. Register
+  `printer.portable_with_drawer` in `errors.ts`, server `print-api-errors.ts` (400) and Dashboard
+  `i18n/codes.ts` (“The printer cannot be portable and have a cash drawer.” / “Una impresora
+  portátil no puede tener un cajón portamonedas.”). In `print-printers-routes.ts` validate the
+  effective PATCH pair inside the transaction. Turning portable off runs `setPrinterPortable`
+  before saving a drawer. The reverse clears the drawer first. Keep holder and choice cleanup
+  and saved drawer links. Keep the **Close first** Edit link and say the drawer setting is off in
+  `apps/dashboard/src/widgets/printer-delete-copy.ts`. Keep sale, fiscal and transport paths out.
+- **Tests.** See each changed behaviour fail before implementing. In `printers.checks.test.ts`
+  pin the named CHECK on insert and update. In `printers.test.ts` check fresh and retained creates. In `print-api.test.ts` check one
+  POST refusal, both partial PATCH refusals and valid swaps with holder/choice effects. Keep the existing test
+  pulse and print-settings assertions. Repair conflicting fixtures in `printers.test.ts`,
+  `device-{equipment,printers}.db.test.ts` and `printer-delete.db.test.ts`. Make drawer links while
+  fixed before testing their cleanup after conversion. Extend the `drawer-close-api.test.ts`
+  delete-impact case and retain the close and restore assertions.
+- **Browser and finish.** Use `printers-screen.test.ts` for known 58 mm/203 dpi without width print,
+  ruler fill/disagreement, sample No, portable-only controls, c8 Save, the **Close first** Edit link
+  and one-modal/focus return. Keep draft and Add checks in `printer-{calibration,details}.unsaved.test.ts`
+  and `printers-screen.save-state.test.ts`. Run `printers-screen.search.test.ts` and
+  `printer-setting-search.test.ts` against the mounted labels and drawer results. Update the
+  affected strings in each language, and calibration, Edit and **Close first** in both guides.
+  Run the shared schema and size checks, `scripts/errors-reachable.test.ts` and `scripts/alert-codes.test.ts`.
+  Compare c1–c8 at desktop and 390 px, English and Spanish, both themes, for Lane P and the owner. Include the Edit form in both settings.
 
 ## PR 7 · Finish the printer window and consolidate the guide
 

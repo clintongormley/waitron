@@ -104,8 +104,8 @@ describe("createPrinter", () => {
         name: "Saved printer",
         paperWidth: "58mm",
         resolution: "203dpi",
-        hasCashDrawer: true,
-        portable: true,
+        hasCashDrawer: endpoint.transport === "usb",
+        portable: endpoint.transport !== "usb",
         pickupRoles: ["receipt"],
       }),
     );
@@ -122,12 +122,50 @@ describe("createPrinter", () => {
         deletedAt: null,
         paperWidth: "58mm",
         resolution: "203dpi",
-        hasCashDrawer: true,
-        portable: true,
+        hasCashDrawer: endpoint.transport === "usb",
+        portable: endpoint.transport !== "usb",
         picksUpReceipts: true,
         picksUpPaymentSlips: false,
       });
     }
+  });
+
+  it.each([false, true])(
+    "refuses a portable printer with a drawer (retained: %s)",
+    async (retained) => {
+      await setup();
+      const endpoint = { transport: "network_tcp" as const, host: "10.0.0.9" };
+      const id = retained ? await seedPrinter() : null;
+      if (id !== null) {
+        await asTx((tx) =>
+          tx
+            .update(printers)
+            .set({ active: false, deletedAt: "2026-11-10T12:00:00.000Z" })
+            .where(eq(printers.id, id)),
+        );
+      }
+      await expect(
+        asTx((tx) =>
+          createPrinter(tx, { ...endpoint, name: "Scanned", portable: true, hasCashDrawer: true }),
+        ),
+      ).rejects.toMatchObject({ code: "printer.portable_with_drawer" });
+      if (id !== null) expect((await fullRow(id)).active).toBe(false);
+    },
+  );
+
+  it("maps the database refusal when an update adds a drawer to a portable printer", async () => {
+    await setup();
+    const { id } = await asTx((tx) =>
+      createPrinter(tx, {
+        name: "Handheld",
+        transport: "usb",
+        localKey: "handheld",
+        portable: true,
+      }),
+    );
+    await expect(
+      asTx((tx) => updatePrinter(tx, id, { hasCashDrawer: true })),
+    ).rejects.toMatchObject({ code: "printer.portable_with_drawer" });
   });
 
   it("restores the latest deleted endpoint, but keeps active network Add as an insertion", async () => {

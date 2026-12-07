@@ -78,6 +78,7 @@ export const printers = table(
     check("printers_resolution_ck", enumCheck(t.resolution)),
     check("printers_held_pair_ck", sql`(${t.heldByDeviceId} is null) = (${t.heldAt} is null)`),
     check("printers_held_portable_ck", sql`${t.heldByDeviceId} is null or ${t.portable} = 1`),
+    check("printers_portable_drawer_ck", sql`${t.portable} = 0 or ${t.hasCashDrawer} = 0`),
     check("printers_deleted_ck", sql`${t.deletedAt} is null or ${t.active} = 0`),
     check(
       "printers_transport_fields_ck",

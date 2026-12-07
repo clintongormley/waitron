@@ -108,8 +108,16 @@ async function open(screen: PrintersScreen, id: string) {
   }
   await screen.updateComplete;
   q(screen, "[data-test=calibrate-printer-details]")!.click();
-  await screen.updateComplete;
+  await expect.poll(() => modal(screen)?.open).toBe(true);
   await modal(screen)!.updateComplete;
+  const panel = q(
+    screen,
+    "[data-test=calibration-measurement]",
+  ) as HTMLElementTagNameMap["wt-disclosure"];
+  if (!panel.open) {
+    panel.shadowRoot!.querySelector<HTMLButtonElement>("button")!.click();
+    await panel.updateComplete;
+  }
 }
 function modal(screen: PrintersScreen) {
   return q(screen, "[data-test=edit-printer-modal]") as WtModal | null;
@@ -122,12 +130,12 @@ function field(screen: PrintersScreen, name: string) {
   };
 }
 function paperResult(screen: PrintersScreen) {
-  return q(screen, "[data-test=calibration-result-paper]")!.textContent!.trim();
+  return field(screen, "printer-paper-width").value;
 }
 function change(screen: PrintersScreen, name: string, value: string | boolean) {
   field(screen, name).dispatchEvent(
     new CustomEvent("wt-change", {
-      detail: typeof value === "boolean" ? { checked: value } : { value },
+      detail: { value: typeof value === "boolean" ? (value ? "yes" : "no") : value },
     }),
   );
 }
@@ -170,7 +178,7 @@ for (const route of ["escape"] as const) {
     await choose(app, "keep");
     expect(modal(screen)!.shadowRoot!.querySelector("dialog")!.open).toBe(true);
     expect(field(screen, "printer-ruler-number").value).toBe("360");
-    expect(paperResult(screen)).toBe(t("printers.paper_width_58"));
+    expect(paperResult(screen)).toBe("58mm");
     expect(closes).toBe(0);
     await expect
       .poll(() => field(screen, "printer-ruler-number").shadowRoot!.activeElement)
@@ -181,9 +189,9 @@ for (const route of ["escape"] as const) {
     expect(closes).toBe(1);
     expect(unload()).toBe(false);
     q(screen, "[data-test=calibrate-printer-details]")!.click();
-    await screen.updateComplete;
+    await expect.poll(() => modal(screen)?.open).toBe(true);
     expect(field(screen, "printer-ruler-number").value).toBe("");
-    expect(paperResult(screen)).toBe(t("printers.paper_width_80"));
+    expect(paperResult(screen)).toBe("80mm");
   });
 }
 for (const [name, changed, initial] of [
@@ -225,7 +233,7 @@ it("ruler-derived paper settings stay dirty across wizard steps", async () => {
   const { app, screen } = await mount();
   change(screen, "printer-ruler-number", "360");
   await screen.updateComplete;
-  expect(paperResult(screen)).toBe(t("printers.paper_width_58"));
+  expect(paperResult(screen)).toBe("58mm");
   await lastStep(screen);
   expect(unload()).toBe(true);
   await userEvent.keyboard("{Escape}");
@@ -299,7 +307,7 @@ it("a refused calibration save preserves settings and warning", async () => {
         ).error,
     )
     .toContain(codeMessage("connection.failed"));
-  expect(paperResult(screen)).toBe(t("printers.paper_width_58"));
+  expect(paperResult(screen)).toBe("58mm");
   expect(unload()).toBe(true);
   await userEvent.keyboard("{Escape}");
   await choose(app, "keep");
@@ -481,7 +489,7 @@ it("replacing a calibration cancels its outstanding question", async () => {
   q(screen, "[data-test=calibrate-printer-details]")!.click();
   await screen.updateComplete;
   await expect.poll(() => app.shadowRoot!.querySelector("wt-unsaved-changes")!.open).toBe(false);
-  expect(paperResult(screen)).toBe(t("printers.paper_width_80"));
+  expect(paperResult(screen)).toBe("80mm");
   expect(unload()).toBe(false);
   expect(modal(screen)!.shadowRoot!.querySelector("dialog")!.open).toBe(true);
 });
@@ -507,7 +515,7 @@ it("an old native close cannot dismiss reopened calibration", async () => {
   await screen.updateComplete;
   expect(modal(screen)).not.toBeNull();
   expect(modal(screen)!.shadowRoot!.querySelector("dialog")!.open).toBe(true);
-  expect(paperResult(screen)).toBe(t("printers.paper_width_58"));
+  expect(paperResult(screen)).toBe("58mm");
   expect(unload()).toBe(true);
 });
 it("a saved calibration finishes without waiting for its native close report", async () => {
@@ -548,7 +556,7 @@ it("a completed hardware test refresh leaves calibration edits dirty", async () 
   change(screen, "printer-ruler-number", "360");
   q(screen, "[data-test=print-ruler-p1]")!.click();
   await expect.poll(() => reads).toBeGreaterThan(1);
-  expect(paperResult(screen)).toBe(t("printers.paper_width_58"));
+  expect(paperResult(screen)).toBe("58mm");
   expect(unload()).toBe(true);
   await userEvent.keyboard("{Escape}");
   await choose(app, "keep");
@@ -588,7 +596,9 @@ for (const command of ["sample", "drawer"] as const) {
 }
 
 it("an unsaved pick-up set survives Keep and returns to the saved set after Discard", async () => {
-  const { app, screen } = await mount();
+  const { app, screen } = await mount({
+    listPrinters: async () => [{ ...printer, portable: true }, other],
+  });
   await lastStep(screen);
   const roles = () =>
     field(screen, "printer-pickup-roles") as unknown as HTMLElementTagNameMap["wt-combobox"];
@@ -603,7 +613,7 @@ it("an unsaved pick-up set survives Keep and returns to the saved set after Disc
   await expect.poll(() => modal(screen)).toBeNull();
   expect(unload()).toBe(false);
   q(screen, "[data-test=calibrate-printer-details]")!.click();
-  await screen.updateComplete;
+  await expect.poll(() => modal(screen)?.open).toBe(true);
   await lastStep(screen);
   expect(roles().values).toEqual(["receipt", "payment_slip"]);
 });

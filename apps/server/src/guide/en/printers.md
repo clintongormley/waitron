@@ -44,20 +44,23 @@ not use.
 Calibration has three steps. It opens after you add a new receipt printer, and **Calibrate printer**
 on the printer's details runs it again.
 
-- Choose **Print width test**. On the paper, choose the last number on the ruler you can see in
-  full, and measure the QR code's black square without its white border. Waitron shows the paper
-  width and print resolution these give. If it says they disagree, measure again.
-- Choose **Print sample receipt** and check that every letter prints with its accents and the
-  receipt is as wide as the paper.
-- Say whether a cash drawer is attached, and test it. Switch on **Portable printer** for a printer
-  one person carries, such as a belt printer. Choose **Save**.
+- Enter **Paper width** and **Print resolution** if you know them. To measure instead, open
+  **Not sure? Measure it with a test print**, then choose **Print width test**. Choose the last
+  number you can see in full on the ruler and measure the QR code’s black square without its white
+  border. Waitron fills in the paper width and print resolution.
+- Choose **Print sample receipt**. Check that the text fits and is easy to read. If it does not,
+  choose **No, go back and measure the paper** to reopen the measurement.
+- Answer **Is it portable?**. If it is, choose which documents it prints when someone picks it up.
+  For a fixed printer, say whether a cash drawer is plugged in. If it is, choose **Test open drawer**
+  and report what happened. If it stayed closed, check the cable socket and the lock. You can still
+  choose **Save**.
 
 ## Printer details {#printer-details}
 
 Choose a printer's row in the **Printers** tab, or its name in the **Print queue**, to open its details. To open another printer in a new tab, Ctrl-click its row (Cmd-click on a Mac).
 For a receipt printer, choose **Edit** to change its name, paper width, print resolution,
 cash drawer or portability. For a network printer, you can also change the address and type the port number.
-Turn on **Portable printer** to choose what it prints **When picked up**.
+Turn on **Is it portable?** to choose what it prints when someone picks it up.
 Choose **Calibrate printer** if you need to measure the paper or test the drawer. In a receipt
 printer's row menu, **Print test page** prints a sample receipt with the venue's header but a
 made-up business name and tax number, in the venue's receipt language, marked as a test and not
@@ -82,7 +85,7 @@ Open **Add a printer** and choose **Pair** beside it, or use **Pair again** if i
 
 If **Delete** warns that the drawer has a balance or a pending count, follow the instructions under
 **Close first**. On the named till, choose **Close drawer** and leave zero cash. If no till is listed,
-assign the drawer in **Devices** first. If **Cash drawer attached** is off, turn it on in **Edit**.
+assign the drawer in **Devices** first. If the printer’s cash drawer setting is off, open **Edit** and turn on **Is a cash drawer plugged into it?**.
 **Delete anyway** keeps the balance and any pending count if you later add a printer at the same
 address and Waitron restores its registration.
 

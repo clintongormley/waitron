@@ -27,6 +27,9 @@ function translatePrinterWriteError(error: unknown, localKey: string | undefined
   if (checkFailed(error, "printers_transport_fields_ck")) {
     throw new AppError("printer.invalid_config", { reason: "transport_fields" });
   }
+  if (checkFailed(error, "printers_portable_drawer_ck")) {
+    throw new AppError("printer.portable_with_drawer", {});
+  }
   throw error;
 }
 
@@ -62,6 +65,9 @@ export async function createPrinter(
   tx: Transaction,
   input: CreatePrinterInput,
 ): Promise<{ id: string; outcome: "created" | "restored" | "enabled" }> {
+  if (input.portable && input.hasCashDrawer) {
+    throw new AppError("printer.portable_with_drawer", {});
+  }
   const missing = REQUIRED_FIELDS[input.transport].find((field) => input[field] === undefined);
   if (missing !== undefined) {
     throw new AppError("printer.invalid_config", {

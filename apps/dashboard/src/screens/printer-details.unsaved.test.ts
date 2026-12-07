@@ -305,8 +305,14 @@ it.each(["list", "search"])("guards Calibrate printer from %s Edit", async (entr
   await choose(app, "discard");
   await expect.poll(() => location.pathname).toBe(`${details}/editor/calibrate/step/1`);
   await expect
-    .poll(() => q(screen, "[data-test=calibration-result-paper]")?.textContent?.trim())
-    .toBe(t("printers.paper_width_80"));
+    .poll(
+      () =>
+        (
+          q(screen, "[data-test=calibration-step-1] [name=printer-paper-width]") as
+            HTMLElementTagNameMap["wt-combobox"] | null
+        )?.value,
+    )
+    .toBe("80mm");
   expect(q(screen, "[data-test=printer-details-form]")).toBeNull();
   expect(unload()).toBe(false);
 });

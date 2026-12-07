@@ -1,7 +1,7 @@
 {
   "version": "6",
   "dialect": "sqlite",
-  "id": "cbc429b7-0cb3-4e89-9d57-dc393837258c",
+  "id": "c41ba2fa-9d23-456c-94ce-80abcacd98b1",
   "prevId": "00000000-0000-0000-0000-000000000000",
   "tables": {
     "activity_log": {
@@ -6098,6 +6098,10 @@
         "printers_held_portable_ck": {
           "name": "printers_held_portable_ck",
           "value": "\"printers\".\"held_by_device_id\" is null or \"printers\".\"portable\" = 1"
+        },
+        "printers_portable_drawer_ck": {
+          "name": "printers_portable_drawer_ck",
+          "value": "\"printers\".\"portable\" = 0 or \"printers\".\"has_cash_drawer\" = 0"
         },
         "printers_deleted_ck": {
           "name": "printers_deleted_ck",

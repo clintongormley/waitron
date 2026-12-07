@@ -121,10 +121,7 @@ describe("a profile's printer lists and each device's current printers", () => {
 
   it("kitchen profiles clear all lists, defaults, device choices and portable holds", async () => {
     const { profileId, deviceId } = await seedDevice(suite.db);
-    await suite.db
-      .update(printers)
-      .set({ portable: true, hasCashDrawer: true })
-      .where(eq(printers.id, p1));
+    await suite.db.update(printers).set({ hasCashDrawer: true }).where(eq(printers.id, p1));
     const populated = lists({
       receiptPrinterIds: [p1],
       paymentSlipPrinterIds: [p1],
@@ -136,7 +133,19 @@ describe("a profile's printer lists and each device's current printers", () => {
       invoicePrinterDefaultId: p1,
     });
     await inTx((tx) => setProfilePrinterLists(tx, profileId, populated));
-    for (const role of ["receipt", "payment_slip", "cash_drawer", "invoice"] as const)
+    await inTx((tx) =>
+      selectDevicePrinter(tx, {
+        deviceId,
+        role: "cash_drawer",
+        selection: { id: p1 },
+        via: "manage",
+      }),
+    );
+    await suite.db
+      .update(printers)
+      .set({ portable: true, hasCashDrawer: false })
+      .where(eq(printers.id, p1));
+    for (const role of ["receipt", "payment_slip", "invoice"] as const)
       await inTx((tx) =>
         selectDevicePrinter(tx, { deviceId, role, selection: { id: p1 }, via: "manage" }),
       );

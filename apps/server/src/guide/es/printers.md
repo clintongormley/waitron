@@ -52,13 +52,16 @@ estaciones: deja la del pase y desmarca las que la nueva estación no deba usar.
 La calibración tiene tres pasos. Se abre al añadir una impresora de recibos nueva, y **Calibrar
 impresora** en los detalles de la impresora la repite.
 
-- Elige **Imprimir prueba de ancho**. En el papel, elige el último número de la regla que se ve
-  entero y mide el cuadrado negro del código QR sin su borde blanco. Waitron muestra el ancho del
-  papel y la resolución de impresión que resultan. Si dice que no coinciden, vuelve a medir.
-- Elige **Imprimir recibo de muestra** y comprueba que todas las letras salen con sus acentos y
-  que el recibo ocupa el ancho del papel.
-- Indica si hay un cajón portamonedas conectado y pruébalo. Activa **Impresora portátil** para una
-  impresora que lleva una persona, como una de cinturón. Elige **Guardar**.
+- Indica el **Ancho del papel** y la **Resolución de impresión** si los conoces. Para medir,
+  abre **¿Tienes dudas? Mide el papel con una prueba de impresión** y elige **Imprimir prueba de
+  ancho**. Elige el último número que se ve completo en la regla y mide el cuadrado negro del
+  código QR sin su borde blanco. Waitron rellena el ancho del papel y la resolución de impresión.
+- Elige **Imprimir recibo de muestra**. Comprueba que el texto cabe y se lee bien. Si no,
+  elige **No, vuelve atrás y mide el papel** para abrir la medición.
+- Responde a **¿Es portátil?**. Si lo es, elige qué imprime cuando alguien la recoge. Para una
+  impresora fija, indica si tiene un cajón portamonedas conectado. Si lo tiene, elige **Probar
+  apertura del cajón** e indica el resultado. Si sigue cerrado, comprueba el conector del
+  cable y la cerradura. Puedes elegir **Guardar** igualmente.
 
 ## Detalles de la impresora {#printer-details}
 
@@ -66,8 +69,7 @@ Elige la fila de una impresora en la pestaña **Impresoras**, o su nombre en la 
 para abrir sus detalles. Para abrir otra impresora en una pestaña aparte, haz Ctrl-clic en su fila
 (Cmd-clic en Mac). En una impresora de recibos, elige **Editar** para cambiar el nombre,
 el ancho del papel, la resolución de impresión, el cajón o la portabilidad. Si es de red,
-también puedes cambiar la dirección y escribir el número de puerto. Activa **Impresora portátil** para elegir
-qué imprime **Al recogerla**. Elige **Calibrar impresora** para medir el papel o probar el cajón.
+también puedes cambiar la dirección y escribir el número de puerto. Activa **¿Es portátil?** para elegir qué imprime cuando alguien la recoge. Elige **Calibrar impresora** para medir el papel o probar el cajón.
 En el menú de la fila de una impresora de recibos, **Imprimir página de prueba** imprime un recibo
 de muestra con la cabecera del local pero con un nombre de empresa y un NIF inventados, en el
 idioma del ticket del local, marcado como prueba y no como factura.
@@ -94,8 +96,7 @@ nuevo** si aparece en sus detalles.
 
 Si **Eliminar** avisa de que el cajón tiene saldo o un recuento pendiente, sigue las instrucciones
 de **Cerrar primero**. Elige **Cerrar cajón** en la caja indicada y deja el cajón vacío. Si no
-aparece una caja, asigna el cajón en **Dispositivos**. Si **Cajón portamonedas conectado**
-está desactivado, actívalo en **Editar**. **Eliminar de todos modos** conserva el saldo y el recuento pendiente
+aparece una caja, asigna el cajón en **Dispositivos**. Si el ajuste del cajón está desactivado, abre **Editar** y activa **¿Tiene un cajón portamonedas conectado?**. **Eliminar de todos modos** conserva el saldo y el recuento pendiente
 si añades una impresora en la misma dirección y Waitron recupera su registro.
 
 Si **Impresora portátil** está activada, elige **Etiqueta QR…** en el menú de su fila y pega la

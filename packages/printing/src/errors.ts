@@ -20,6 +20,7 @@ declare module "@waitron/shared" {
     /** A transport is missing a connection field it requires. `reason` is a stable English
      * discriminator (e.g. `network_tcp_missing_host`), never a user-facing sentence. */
     "printer.invalid_config": { reason: string };
+    "printer.portable_with_drawer": Record<string, never>;
     /** The device key (USB serial / Bluetooth MAC) already names a printer in this venue. `localKey`
      * is echoed so the dashboard can point at the existing registration. */
     "printer.already_registered": { localKey: string };

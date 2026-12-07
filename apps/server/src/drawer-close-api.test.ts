@@ -382,15 +382,18 @@ it("offers a close for cash on an assigned till and keeps the balance when the s
     drawerClose: { devices: expect.arrayContaining([{ id: venue.deviceId, name: "Barra" }]) },
   });
 
-  const drawerSetting = (hasCashDrawer: boolean) =>
+  const settings = (portable: boolean, hasCashDrawer: boolean) =>
     inTx(venue, (tx) =>
-      tx.update(printers).set({ hasCashDrawer }).where(eq(printers.id, printerId)),
+      tx.update(printers).set({ portable, hasCashDrawer }).where(eq(printers.id, printerId)),
     );
-  await drawerSetting(false);
+  await settings(true, false);
   expect(await read(printerId)).toMatchObject({
     drawerClose: { devices: [], needsDrawerSetting: true },
   });
-  await drawerSetting(true);
+  await settings(false, true);
+  expect(await read(printerId)).toMatchObject({
+    drawerClose: { devices: expect.arrayContaining([{ id: venue.deviceId, name: "Barra" }]) },
+  });
 
   const [printer] = await store.db.select().from(printers).where(eq(printers.id, printerId));
   await inTx(venue, (tx) => deletePrinter(tx, printerId));

@@ -292,13 +292,15 @@ async function openPrinter(el: PrintersScreen, id = "p1"): Promise<void> {
   await flush(el);
 }
 async function openCalibration(el: PrintersScreen): Promise<void> {
-  await flush(el);
+  const details = q(el, "[data-test=printer-details-modal]")!;
+  const closed = new Promise((resolve) =>
+    details.addEventListener("wt-close", resolve, { once: true }),
+  );
   q(el, "[data-test=calibrate-printer-details]")!.click();
+  await closed;
   await flush(el);
 }
-/** axe looks for an open modal with `document.elementsFromPoint`, which answers with the screen,
- * never a dialog inside its shadow root, so it grades the details dialog Calibrate covers; at phone
- * width that dialog's scrolled-away "Used by" heading lies on its footer's red Delete. */
+
 function calibrationDialog(el: PrintersScreen): Element {
   return q(el, '[data-test="edit-printer-modal"]')!;
 }
@@ -794,10 +796,14 @@ describe.each(["light", "dark"] as const)("printers-screen a11y (%s theme)", (th
       await flush(el);
       q(el, "[data-test=calibration-next]")!.click();
       await flush(el);
+      q(el, '[name="printer-portable"]')!
+        .shadowRoot!.querySelector<HTMLButtonElement>("[value=yes]")!
+        .click();
+      await flush(el);
       const field = q(el, '[name="printer-pickup-roles"]')! as HTMLElementTagNameMap["wt-combobox"];
       await field.updateComplete;
       expect(field.values).toEqual(["receipt", "payment_slip"]);
-      expect(field.label).toBe(locale === "en-GB" ? "When picked up" : "Al recogerla");
+      expect(field.label).toBe(t("printers.pickup_roles"));
       const rect = field.getBoundingClientRect();
       const modal = q(el, '[data-test="edit-printer-modal"]')!
         .shadowRoot!.querySelector("dialog")!
@@ -840,6 +846,11 @@ describe.each(["light", "dark"] as const)("printers-screen a11y (%s theme)", (th
     await flush(el);
     await openPrinter(el);
     await openCalibration(el);
+    await expectNoA11yViolations(host);
+    q(el, "[data-test=calibration-measurement]")!
+      .shadowRoot!.querySelector<HTMLButtonElement>("button")!
+      .click();
+    await flush(el);
     q(el, "[data-test=print-ruler-p1]")!.click();
     await flush(el);
     await chooseOption(el, "printer-ruler-number", "576");
@@ -850,13 +861,15 @@ describe.each(["light", "dark"] as const)("printers-screen a11y (%s theme)", (th
     await expectNoA11yViolations(host);
     q(el, "[data-test=calibration-next]")!.click();
     await flush(el);
-    const drawer = q(el, '[name="printer-cash-drawer"]')!.shadowRoot!.querySelector("input")!;
-    drawer.checked = true;
-    drawer.dispatchEvent(new Event("change", { bubbles: true }));
+    q(el, '[name="printer-cash-drawer"]')!
+      .shadowRoot!.querySelector<HTMLButtonElement>("[value=yes]")!
+      .click();
     await flush(el);
     q(el, "[data-test=test-printer-drawer]")!.click();
     await flush(el);
-    q(el, '[name="printer-drawer-result"][value="closed"]')!.click();
+    q(el, '[name="printer-drawer-result"]')!
+      .shadowRoot!.querySelector<HTMLButtonElement>("[value=closed]")!
+      .click();
     await flush(el);
     await expectNoA11yViolations(host);
   });
@@ -910,6 +923,11 @@ describe.each(["light", "dark"] as const)("printers-screen a11y (%s theme)", (th
             expect(field.left).toBeGreaterThanOrEqual(dialog.left);
           }
         };
+        assertInsideDialog(["printer-paper-width", "printer-resolution"]);
+        q(el, "[data-test=calibration-measurement]")!
+          .shadowRoot!.querySelector<HTMLButtonElement>("button")!
+          .click();
+        await chooseOption(el, "printer-ruler-number", "512");
         assertInsideDialog(["printer-ruler-number", "printer-qr-square"]);
         const dialog = q(el, '[data-test="edit-printer-modal"]')!
           .shadowRoot!.querySelector("dialog")!
@@ -924,15 +942,9 @@ describe.each(["light", "dark"] as const)("printers-screen a11y (%s theme)", (th
           expect(box.right).toBeLessThan(dialog.right);
           expect(box.left).toBeGreaterThanOrEqual(dialog.left);
         }
-        if (width === 1280) {
-          const fields = ["printer-ruler-number", "printer-qr-square"].map((name) =>
-            q(el, `[name="${name}"]`)!.getBoundingClientRect(),
-          );
-          expect(new Set(fields.map((rect) => Math.round(rect.bottom))).size).toBe(1);
-        }
         expect(
           (q(el, '[data-test="print-ruler-p1"]') as import("@waitron/ui").WtButton).variant,
-        ).toBe("primary");
+        ).toBe("secondary");
         await page.screenshot({
           path: `__screenshots__/calibration-width-${theme}-${width}.png`,
         });
@@ -1434,9 +1446,9 @@ describe.each(["light", "dark"] as const)("printers-screen a11y (%s theme)", (th
     await flush(el);
     expect(saveLook(el, "save-printer-p1")).toEqual({ variant: "secondary", disabled: true });
     await expectNoA11yViolations(host);
-    const portable = q(el, '[name="printer-portable"]')!.shadowRoot!.querySelector("input")!;
-    portable.checked = !portable.checked;
-    portable.dispatchEvent(new Event("change", { bubbles: true }));
+    q(el, '[name="printer-portable"]')!
+      .shadowRoot!.querySelector<HTMLButtonElement>("[value=yes]")!
+      .click();
     await flush(el);
     expect(saveLook(el, "save-printer-p1")).toEqual({ variant: "primary", disabled: false });
     await expectNoA11yViolations(host);
