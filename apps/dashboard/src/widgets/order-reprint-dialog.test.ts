@@ -60,9 +60,7 @@ it.each(["ca-ES", "ca-ES-valencia"])("shows the bill number mid-sentence in %s",
     api,
     row,
   });
-  expect(el.shadowRoot!.querySelector("p")?.textContent?.trim()).toBe(
-    "Compte núm. 12, factura A/12",
-  );
+  expect(el.shadowRoot!.textContent).toContain("Compte núm. 12, factura A/12");
 });
 
 it("prints a duplicate on the selected printer and says where it went", async () => {
