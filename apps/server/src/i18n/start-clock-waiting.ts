@@ -41,10 +41,8 @@ export const START_CLOCK_WAITING_WORDS: Readonly<
     confirm: "Confirm the time",
     thisDevice: "This device",
     confirmed: "Time confirmed. The box carries on with the restore by itself.",
-    onBox:
-      "This screen is on the box itself, so its time does not count. Open this page on a phone, computer or till on the venue's network.",
-    setRefused:
-      "The box could not set its clock from this device. Check this device's date and time, then press This device again.",
+    onBox: "This screen is on the box itself, so its time does not count.",
+    setRefused: "The box could not set its clock from this device.",
   },
   "es-ES": {
     title: "El servidor está restaurando tu copia y espera a confirmar su hora.",
@@ -60,9 +58,7 @@ export const START_CLOCK_WAITING_WORDS: Readonly<
     confirm: "Confirmar la hora",
     thisDevice: "Este dispositivo",
     confirmed: "Hora confirmada. El servidor sigue solo con la restauración.",
-    onBox:
-      "Esta pantalla está en el propio servidor, así que su hora no cuenta. Abre esta página en un móvil, ordenador o caja de la red del local.",
-    setRefused:
-      "El servidor no ha podido ponerse en hora con este dispositivo. Comprueba la fecha y la hora de este dispositivo y vuelve a pulsar Este dispositivo.",
+    onBox: "Esta pantalla está en el propio servidor, así que su hora no cuenta.",
+    setRefused: "El servidor no ha podido ponerse en hora con este dispositivo.",
   },
 };
