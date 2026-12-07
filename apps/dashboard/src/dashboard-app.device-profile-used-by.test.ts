@@ -106,7 +106,7 @@ it("opens the profile list from the sidebar without opening an editor", async ()
 it("keeps unrelated devices off screen while the linked profile label loads", async () => {
   let sendProfiles!: (value: Response) => void;
   const pending = new Promise<Response>((resolve) => (sendProfiles = resolve));
-  const { app } = await mountProfileApp({
+  await mountProfileApp({
     path: "/devices/profile/dp1",
     respond(path) {
       if (path === "/management-api/device-profiles") return pending;
@@ -114,8 +114,9 @@ it("keeps unrelated devices off screen while the linked profile label loads", as
     devices,
   });
   try {
-    const table = () => deviceScreen(app).shadowRoot!.querySelector("wt-data-table");
-    await expect.poll(() => Boolean(table()?.loading || table()?.rows.length)).toBe(true);
+    await expect
+      .element(page.getByText("Counter till", { exact: true }), { timeout: 2000 })
+      .toBeVisible();
     await expect
       .element(page.getByText("Bar terminal", { exact: true }), { timeout: 1000 })
       .not.toBeInTheDocument();
@@ -129,7 +130,7 @@ it("keeps a saved No profile filter while the profile list loads", async () => {
   sessionStorage.setItem(viewKey, JSON.stringify({ filters: { profile: "none" } }));
   let sendProfiles!: () => void;
   const pending = new Promise<void>((resolve) => (sendProfiles = resolve));
-  const { app } = await mountProfileApp({
+  await mountProfileApp({
     path: "/devices",
     respond(path) {
       if (path === "/management-api/device-profiles")
@@ -138,8 +139,7 @@ it("keeps a saved No profile filter while the profile list loads", async () => {
     devices: [device, { ...device, id: "spare", label: "Unassigned till", deviceProfileId: null }],
   });
   try {
-    const table = () => deviceScreen(app).shadowRoot!.querySelector("wt-data-table");
-    await expect.poll(() => Boolean(table()?.loading || table()?.rows.length)).toBe(true);
+    await expect.element(page.getByText("Unassigned till", { exact: true })).toBeVisible();
     await expect
       .element(page.getByText("Counter till", { exact: true }), { timeout: 1000 })
       .not.toBeInTheDocument();
@@ -200,6 +200,9 @@ it.each(["stop", "allowed", "refused"])(
     await expect.element(open, { timeout: 1000 }).toBeVisible();
     await open.click();
     await expect.element(page.getByRole("button", { name: "Stop" })).toBeVisible();
+    const signIn = app.shadowRoot!.querySelector("[data-test=permission-sign-in]")!;
+    expect(signIn.textContent).toContain("Signing in changes the dashboard account.");
+    expect(signIn.textContent).not.toContain("Choose the source again");
     if (outcome === "stop") {
       await page.getByRole("button", { name: "Stop" }).click();
     } else {

@@ -253,6 +253,7 @@ export const en = {
   "zone_repair.sign_in_explanation":
     "To confirm the time zone, sign in with an account that can configure the venue. This signs you out and opens sign-in.",
   "permission_sign_in.heading": "Sign in for this action",
+  "permission_sign_in.account_change": "Signing in changes the dashboard account.",
   "permission_sign_in.explanation":
     "Signing in changes the dashboard account. Choose the source again after signing in; the action will not run automatically.",
   "permission_sign_in.stop_explanation":
@@ -5567,6 +5568,7 @@ export const es: Record<StringKey, string> = {
   "zone_repair.sign_in_explanation":
     "Para confirmar la zona horaria, inicia sesión con una cuenta que pueda configurar el local. Esto cierra tu sesión y abre el inicio de sesión.",
   "permission_sign_in.heading": "Identifícate para esta acción",
+  "permission_sign_in.account_change": "Identificarte cambia la cuenta del panel.",
   "permission_sign_in.explanation":
     "Identificarte cambia la cuenta del panel. Vuelve a elegir el origen después de identificarte; la acción no se ejecutará automáticamente.",
   "permission_sign_in.stop_explanation":
