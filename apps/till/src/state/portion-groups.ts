@@ -188,9 +188,9 @@ export function sentSliceNotPrinted(slice: SentSlice, lineIds: ReadonlySet<strin
   );
 }
 
-/** The discounts held on a dish or its extras, sorted: the box takes several portions as one row
- * only when these match (`heldKeys`, apps/server/src/adjustment-rows.ts). A view stands for one
- * given-together group, so its id partitions them as the box's ids do. */
+/** The discounts held on a dish or its extras, sorted, one id per given-together group. The box's
+ * `heldKeys` (apps/server/src/adjustment-rows.ts) compares the same groups but counts each of a
+ * group's rows on the portion. */
 export function heldDiscountIds(
   dish: { lineId: string; extras: readonly { lineId: string }[] },
   discounts: readonly PendingDiscountView[],

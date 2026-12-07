@@ -225,7 +225,7 @@ export async function standInRow(
 ): Promise<StandIn> {
   const ids = ask.lineIds!;
   // The till names only the rows it grouped, so a refusal here is a fault in Waitron or a row
-  // another till has changed since this till read it.
+  // changed since the till last read the bill's discounts.
   if (ids.length < 2 || new Set(ids).size !== ids.length || !ids.includes(ask.lineId!)) {
     throw invalid("lineIds");
   }
