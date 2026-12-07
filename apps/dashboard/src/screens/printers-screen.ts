@@ -744,7 +744,6 @@ export class PrintersScreen extends LitElement {
     if (opening !== this.#printerNameOpening) return;
     this.#disposePrinterNameDraft();
     this.namingPrinter = null;
-    this.formAttempted = false;
   }
 
   #disposePrinterNameDraft(): void {
@@ -1927,7 +1926,6 @@ export class PrintersScreen extends LitElement {
     }
     if (this.namingPrinter !== null || this.pairingDevice !== null || !this.#canAdd(device))
       return false;
-    this.formAttempted = false;
     this.errorKey = null;
     this.#namePrinter(device);
     return true;
@@ -4499,7 +4497,9 @@ export class PrintersScreen extends LitElement {
       .open=${true}
       .beforeClose=${this.#printerNameLeave ? this.#beforePrinterNameClose : undefined}
       @wt-close=${() => {
+        if (opening !== this.#printerNameOpening) return;
         this.#finishPrinterName(opening);
+        void this.#focusFoundPrinter(`register-${reportKey(d)}`);
       }}
       @keydown=${(event: KeyboardEvent) => submitOnEnter(event, this.renderRoot.querySelector("[data-test=confirm-add-printer]"))}
     >
@@ -4651,6 +4651,16 @@ export class PrintersScreen extends LitElement {
     return `${t(words)} ${this.#discoveredLabel(d)}`;
   }
 
+  async #focusFoundPrinter(action: string): Promise<void> {
+    await this.updateComplete;
+    const table = this.renderRoot.querySelector<WtDataTable>("[data-test=discovered-table]");
+    const found = this.renderRoot.querySelector<WtModal>("[data-test=new-printer-modal]");
+    await found?.updateComplete;
+    await table?.updateComplete;
+    if (!found?.open) return;
+    table?.shadowRoot?.querySelector<HTMLElement>(`[data-test=${CSS.escape(action)}]`)?.focus();
+  }
+
   #officeAction(
     rowKey: string,
     d: DiscoveredPrinter,
@@ -4733,7 +4743,9 @@ export class PrintersScreen extends LitElement {
             this.addedPrinterName;
       }}
       @page-printer-add-closed=${() => {
-        if (this.addingPagePrinter === adding) this.addingPagePrinter = null;
+        if (this.addingPagePrinter !== adding) return;
+        this.addingPagePrinter = null;
+        void this.#focusFoundPrinter(`add-page-printer-${reportKey(adding.device)}`);
       }}
     ></dashboard-printer-add-purpose>`;
   }
@@ -4781,6 +4793,7 @@ export class PrintersScreen extends LitElement {
         device !== undefined && !noticeGone && !rowKeys.has(key) ? [device] : [],
       ),
     );
+    const displayed = [...rows, ...lost];
     const listed = lost.size > 0 ? bluetoothKeys(this.discovered) : rowKeys;
     const distinguishOffice = (d: DiscoveredPrinter) =>
       found.some(
@@ -4789,7 +4802,7 @@ export class PrintersScreen extends LitElement {
       );
     const distinguishBluetooth = (d: DiscoveredPrinter) =>
       d.transport === "bluetooth" &&
-      rows.some(
+      displayed.some(
         (other) =>
           other !== d &&
           other.transport === "bluetooth" &&
@@ -4956,7 +4969,7 @@ export class PrintersScreen extends LitElement {
             data-test="discovered-table"
             aria-label=${t("printers.discovered_title")}
             .columns=${columns}
-            .rows=${[...rows, ...lost]}
+            .rows=${displayed}
             .rowCellParts=${() => "found-printer-cell"}
             .rowKey=${rowKey}
             .emptyMessage=${t(

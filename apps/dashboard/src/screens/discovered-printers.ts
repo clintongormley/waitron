@@ -105,7 +105,7 @@ export const discoveryStyles = css`
   wt-data-table::part(found-printer-cell) {
     vertical-align: middle;
   }
-  wt-data-table::part(printer-meta) {
+  wt-data-table[data-test="discovered-table"]::part(printer-meta) {
     margin-block-start: var(--wt-space-1);
     font-size: var(--wt-font-size-sm);
   }
@@ -155,6 +155,7 @@ export const discoveryStyles = css`
   wt-data-table::part(bluetooth-actions) {
     display: flex;
     flex-wrap: wrap;
+    justify-content: flex-end;
     gap: var(--wt-space-2);
     align-items: center;
     max-inline-size: min(40vw, 17rem);
@@ -163,6 +164,7 @@ export const discoveryStyles = css`
     white-space: nowrap;
   }
   wt-data-table::part(bluetooth-status) {
+    text-align: start;
     white-space: normal;
     overflow-wrap: anywhere;
     color: var(--wt-color-text-muted);

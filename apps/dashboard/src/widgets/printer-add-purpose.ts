@@ -81,6 +81,7 @@ export function purposeRefusal(error: unknown): PurposeField | "name" | undefine
 
 export const printerPurposeStyles = css`
   .printer-purpose {
+    --printer-purpose-checkbox-size: calc(var(--wt-space-4) + var(--wt-space-1));
     margin: 0;
     padding: 0;
     border: 0;
@@ -110,39 +111,38 @@ export const printerPurposeStyles = css`
     cursor: pointer;
   }
   .printer-purpose-choice input {
-    appearance: none;
-    display: grid;
-    place-content: center;
     flex: none;
-    inline-size: var(--wt-space-5);
-    block-size: var(--wt-space-5);
+    inline-size: var(--printer-purpose-checkbox-size);
+    block-size: var(--printer-purpose-checkbox-size);
     margin: 0;
-    border: 1px solid var(--wt-color-border);
-    border-radius: var(--wt-radius-sm);
   }
-  .printer-purpose-choice input:checked {
-    color: var(--wt-color-on-primary);
-    background-color: var(--wt-color-primary);
-    border-color: var(--wt-color-primary);
-  }
-  .printer-purpose-choice input:checked::before {
-    content: "";
-    inline-size: 0.6em;
-    block-size: 0.35em;
-    border: solid currentColor;
-    border-width: 0 0 2px 2px;
-    transform: translateY(-0.1em) rotate(-45deg);
-  }
-  .printer-purpose-choice input:focus-visible {
-    outline: 2px solid var(--wt-color-primary);
-    outline-offset: 2px;
-  }
-  @media (forced-colors: active) {
+  @media (forced-colors: none) {
     .printer-purpose-choice input {
-      appearance: auto;
+      appearance: none;
+      display: grid;
+      place-content: center;
+      border: 1px solid var(--wt-color-border);
+      border-radius: var(--wt-radius-sm);
     }
-    .printer-purpose-choice input::before {
-      display: none;
+    .printer-purpose-choice input:checked {
+      color: var(--wt-color-on-primary);
+      background-color: var(--wt-color-primary);
+      border-color: var(--wt-color-primary);
+    }
+    .printer-purpose-choice input:checked::before {
+      content: "";
+      inline-size: 0.6em;
+      block-size: 0.35em;
+      border: solid currentColor;
+      border-width: 0 0 2px 2px;
+      transform: translateY(-0.1em) rotate(-45deg);
+    }
+    .printer-purpose-choice input:disabled {
+      opacity: 0.5;
+    }
+    .printer-purpose-choice input:focus-visible {
+      outline: 2px solid var(--wt-color-primary);
+      outline-offset: 2px;
     }
   }
   .printer-purpose-choice small {
@@ -152,7 +152,7 @@ export const printerPurposeStyles = css`
     font-size: var(--wt-font-size-sm);
   }
   .printer-purpose-choice wt-combobox {
-    margin-inline-start: calc(var(--wt-space-5) + var(--wt-space-2));
+    margin-inline-start: calc(var(--printer-purpose-checkbox-size) + var(--wt-space-2));
   }
   .printer-calibration-hint {
     text-wrap: balance;

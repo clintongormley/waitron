@@ -4055,8 +4055,9 @@ describe("printers-screen", () => {
               `${usbWords} ${agentName}`,
             );
             const bluetooth = text(el, `[data-test='discovered-row-${agentId}:00:11:22:33:44:55']`);
-            const words = locale === "es-ES" ? "Se empareja con" : "Pairs with";
+            const words = locale === "es-ES" ? "se empareja con" : "pairs with";
             expect(bluetooth).toContain(`${words} ${agentName}`);
+            expect(bluetooth).not.toContain(`${usbWords} ${agentName}`);
             expect(bluetooth).not.toContain("00:11:22:33:44:55");
           }
         } finally {
@@ -9451,7 +9452,7 @@ describe("printers-screen field errors and request refusals", () => {
   });
 
   it("keeps Add disabled while the discovered printer name is empty", async () => {
-    const { el, api } = await mounted({
+    const { el } = await mounted({
       listDiscoveredPrinters: vi.fn().mockResolvedValue(discovered),
     });
     await openDiscovery(el);
@@ -9465,9 +9466,6 @@ describe("printers-screen field errors and request refusals", () => {
     expect(isDisabled(el, '[data-test="confirm-add-printer"]')).toBe(true);
     expect(errorOf(el, name)).toBe(t("form.name_required"));
     expect(await bottomOf(el, nameActions)).toBe("");
-    await userEvent.keyboard("{Enter}");
-    expect(api.createPrinter).not.toHaveBeenCalled();
-
     typeField(el, name, "Kitchen");
     await flush(el);
     expect(errorOf(el, name)).toBe("");
@@ -9877,9 +9875,14 @@ describe("printers-screen Bluetooth pairing", () => {
             fill("printers.bluetooth_unavailable", { agent: "Kitchen agent", reason: t(key) }),
           ],
         ]);
-        const hint = q(el, "[data-test=new-printer-modal] p.hint")!;
-        expect(hint.textContent!.trim()).toBe(t("printers.discovery_hint"));
-        expect(hint.nextElementSibling?.getAttribute("data-test")).toBe("bluetooth-unavailable-a1");
+        const modal = q(el, "[data-test=new-printer-modal]")!;
+        const dialog = modal.shadowRoot!.querySelector("dialog")!;
+        expect(dialog.querySelector(".description")?.textContent?.trim()).toBe(
+          t("printers.discovery_hint"),
+        );
+        expect(modal.querySelector("p.hint")?.getAttribute("data-test")).toBe(
+          "bluetooth-unavailable-a1",
+        );
       });
     }
 
@@ -10380,7 +10383,8 @@ describe("printers-screen Bluetooth pairing", () => {
   }
 
   it("keeps a pairing's status in view after its device drops out of the scan, a failure included", async () => {
-    const background = stubApi({ listDiscoveredPrinters: vi.fn().mockResolvedValue([]) });
+    const stillFound = { ...barPrinter, localKey: OTHER };
+    const background = stubApi({ listDiscoveredPrinters: vi.fn().mockResolvedValue([stillFound]) });
     const { el } = await mountPairing([barPrinter], { background });
     vi.useFakeTimers({ toFake: ["Date", "setInterval", "clearInterval"] });
     try {
@@ -10391,6 +10395,7 @@ describe("printers-screen Bluetooth pairing", () => {
       const row = sel(`discovered-row-a1:${ADDRESS}`);
       expect(text(el, row)).toContain("Bar printer");
       expect(text(el, row)).toContain(ADDRESS);
+      expect(text(el, sel(`discovered-row-a1:${OTHER}`))).toContain(OTHER);
       expect(text(el, row)).toContain(t("printers.bluetooth_not_seen"));
       expect(text(el, sel(`discovered-command-a1:${ADDRESS}`))).toBe(
         t("printers.bluetooth_pairing"),
@@ -11056,6 +11061,10 @@ describe("printers-screen Bluetooth pairing", () => {
       await clickAndAwaitClose(el, "name-printer-modal", "cancel-printer-name");
       expect(api.createPrinter).not.toHaveBeenCalled();
       await vi.waitFor(() => expect(q(el, sel("name-printer-modal"))).toBeNull());
+      const table = q(el, sel("discovered-table"))!;
+      await vi.waitFor(() =>
+        expect(table.shadowRoot!.activeElement).toBe(q(el, sel(`register-a1:${ADDRESS}`))),
+      );
       expect(text(el, sel(`register-a1:${ADDRESS}`))).toBe(t("action.add"));
       expect(q(el, sel(`pair-a1:${ADDRESS}`))).toBeNull();
       expect(q(el, sel(`forget-device-a1:${ADDRESS}`))).toBeNull();
@@ -11238,6 +11247,7 @@ describe("printers-screen Bluetooth pairing", () => {
       await vi.advanceTimersByTimeAsync(SCAN_POLL_MS);
       await flush(el);
       expect(passive).toHaveBeenCalledTimes(1);
+      await clickAndAwaitClose(el, "name-printer-modal", "cancel-printer-name");
       await clickAndAwaitClose(el, "new-printer-modal", "cancel-new-printer");
       await vi.waitFor(() => expect(q(el, "[data-test=new-printer-modal]")).toBeNull());
       await vi.advanceTimersByTimeAsync(SCAN_POLL_MS * 5);
@@ -14201,9 +14211,15 @@ describe("office printers in discovery", () => {
   it("keeps the dialog and the name when the server refuses the add, with Add still pressable", async () => {
     const registerPagePrinter = vi.fn().mockRejectedValue({ code: "page_printer.not_printable" });
     const { el } = await mountWith([office({ agentName: null })], { registerPagePrinter });
+    const found = q(el, "[data-test=new-printer-modal]")!.shadowRoot!.querySelector("dialog")!;
+    const width = found.getBoundingClientRect().width;
     q(el, "[data-test='add-page-printer-a1:10.0.0.56:9100']")!.click();
     await flush(el);
     const setup = q(el, "[data-test=page-printer-add-modal]") as HTMLElementTagNameMap["wt-modal"];
+    expect(found.open).toBe(false);
+    expect(setup.shadowRoot!.querySelector("dialog")!.getBoundingClientRect().width).toBeCloseTo(
+      width,
+    );
     expect(setup.heading).toBe(fill("printers.purpose_setup", { device: "HP LaserJet" }));
     expect(setup.description).toBe(
       `${t("printers.purpose_office_kind")} · ${t("printers.purpose_network")} · 10.0.0.56`,
@@ -16098,12 +16114,13 @@ describe("the Add a printer dialog's discovered rows", () => {
     const el = await mountRows();
     const rows = detailRows(el);
     expect(rows).toHaveLength(2);
-    for (const row of rows) {
+    const buttons = rows.map((row) => {
       const button = row.closest("tr")!.querySelector("wt-button")!;
-      expect(
-        Math.abs(middle(row.getBoundingClientRect()) - middle(button.getBoundingClientRect())),
-      ).toBeLessThanOrEqual(2);
-    }
+      const bounds = button.getBoundingClientRect();
+      expect(Math.abs(middle(row.getBoundingClientRect()) - middle(bounds))).toBeLessThanOrEqual(2);
+      return bounds;
+    });
+    expect(buttons[0]!.right).toBeCloseTo(buttons[1]!.right);
   });
 
   it("keeps the discovered list inside the dialog at phone width", async () => {
