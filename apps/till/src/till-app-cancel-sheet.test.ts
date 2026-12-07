@@ -304,6 +304,82 @@ describe("a table's sent dish cancels in a step sheet", () => {
     },
   );
 
+  // line-1 sits high in the order, line-9 low; twelve reasons make Why? taller than the room left.
+  it.each(["line-1", "line-9"])(
+    "keeps %s whole above every Cancel step on a 390 × 844 phone, the rows scrolling inside it",
+    async (opened) => {
+      await page.viewport(390, 844);
+      const reasons = [
+        "Entry error",
+        "Sold out",
+        "Guest changed",
+        "Not served",
+        "Too slow",
+        "Wrong table",
+        "Spilt",
+        "Cold",
+        "Duplicate",
+        "Allergy",
+        "Late",
+        "Other",
+      ].map((name, i) => ({ ...cancelReason, id: `reason-${i}`, name }));
+      const ids = [1, 2, 3, 4, 5, 6, 7, 8, 9].map((n) => `line-${n}`);
+      const el = await tableWithSentWine({
+        getTabLines: vi.fn().mockResolvedValue({
+          lines: ids.map((id, i) => ({ ...sentWine, id, lineNo: i + 1 })),
+          revision: 1,
+        }),
+        readCurrentOrders: vi.fn().mockResolvedValue({
+          ...orders,
+          ungrouped: ids.map((id, i) =>
+            row(id, "Vino", "1.000", {
+              lineNo: i + 1,
+              kitchen: { stationId: "kitchen", movable: true, state: "queued", firedAt: fired },
+            }),
+          ),
+        }),
+        listAdjustmentReasons: vi.fn().mockResolvedValue(reasons),
+      });
+      const expectRowAbove = async (step: string, panel: Element) => {
+        const seen = async () => {
+          await Promise.all(panel.getAnimations().map((animation) => animation.finished));
+          const box = panel.getBoundingClientRect();
+          const dish = panelOf(el)
+            .shadowRoot!.querySelector("li[data-open]")!
+            .getBoundingClientRect();
+          return { box, dish };
+        };
+        await expect
+          .poll(async () => {
+            const { box, dish } = await seen();
+            return dish.bottom <= box.top;
+          })
+          .toBe(true)
+          .catch(async (error) => {
+            throw new Error(`${step}: ${JSON.stringify(await seen())}`, { cause: error });
+          });
+        const { box, dish } = await seen();
+        expect(dish.top, step).toBeGreaterThanOrEqual(0);
+        expect(Math.round(box.bottom), step).toBe(844);
+      };
+      await openSentDetails(panelOf(el), opened);
+      await userEvent.click(
+        panelOf(el).shadowRoot!.querySelector<HTMLElement>("li[data-open] [data-sent-line-void]")!,
+      );
+      await expect.poll(() => cancelSheet(el)).not.toBeNull();
+      await cancelSheet(el)!.updateComplete;
+      const panel = stepSheet(el).shadowRoot!.querySelector(".sheet")!;
+      await expectRowAbove("answers", panel);
+      await tapInSheet(el, '[data-answer="cancel.started_charge"]');
+      await expect
+        .poll(() => cancelSheet(el)!.shadowRoot!.querySelectorAll("[data-reason]").length)
+        .toBe(12);
+      await expectRowAbove("why", panel);
+      const rows = stepSheet(el).shadowRoot!.querySelector<HTMLElement>(".rows")!;
+      expect(rows.scrollHeight).toBeGreaterThan(rows.clientHeight);
+    },
+  );
+
   it("opens Cancel where it first opened again after an earlier sheet on the dish moved up for Why?", async () => {
     await page.viewport(1280, 600);
     const reasons = ["Entry error", "Sold out", "Guest changed", "Not served", "Other"].map(

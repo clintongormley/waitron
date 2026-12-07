@@ -5768,6 +5768,80 @@ describe("a sent dish's Discount… opens the Discount sheet", () => {
   }
   const houseAsk = { ...ask, reasonId: "r-house" };
 
+  // line-1 sits high in the order, line-9 low; twelve reasons make the sheet taller than the room.
+  it.each(["line-1", "line-9"])(
+    "keeps %s whole above the reasons and How much on a 390 × 844 phone, the reasons scrolling inside",
+    async (opened) => {
+      await page.viewport(390, 844);
+      const ids = [1, 2, 3, 4, 5, 6, 7, 8, 9].map((n) => `line-${n}`);
+      const many = Array.from({ length: 12 }, (_, i) => ({
+        ...complaint,
+        id: `r-${i}`,
+        name: `Reason ${i + 1}`,
+      }));
+      const { el } = await mountApp({
+        listStations: vi.fn().mockResolvedValue([]),
+        getTabLines: vi.fn().mockResolvedValue({
+          lines: ids.map((id, i) => ({ ...wine, id, lineNo: i + 1 })),
+          revision: 6,
+        }),
+        readCurrentOrders: vi.fn().mockResolvedValue(
+          current({
+            groups: [],
+            reminder: null,
+            ungrouped: ids.map((id, i) =>
+              row(id, "Wine", "1.000", { lineNo: i + 1, netAmount: "30.00" }),
+            ),
+          }),
+        ),
+        listAdjustmentReasons: vi.fn().mockResolvedValue(many),
+      });
+      const order = await openTable4(el);
+      await showView(order, "order", { ifShown: true });
+      await sentPanel(el).updateComplete;
+      await openSentDetails(sentPanel(el), opened);
+      await order.updateComplete;
+      await userEvent.click(sentAction(order, "comp")!);
+      await flush(el);
+      await expect.poll(() => sheet(el)).not.toBeNull();
+      const panel = sheet(el)!
+        .shadowRoot!.querySelector("wt-step-sheet")!
+        .shadowRoot!.querySelector(".sheet")!;
+      const seen = async () => {
+        await Promise.all(panel.getAnimations().map((animation) => animation.finished));
+        const dish = sentPanel(el)
+          .shadowRoot!.querySelector("li[data-open]")!
+          .getBoundingClientRect();
+        return { box: panel.getBoundingClientRect(), dish };
+      };
+      const expectRowAbove = async (step: string) => {
+        await expect
+          .poll(async () => {
+            const { box, dish } = await seen();
+            return dish.bottom <= box.top;
+          })
+          .toBe(true)
+          .catch(async (error) => {
+            throw new Error(`${step}: ${JSON.stringify(await seen())}`, { cause: error });
+          });
+        const { box, dish } = await seen();
+        expect(dish.top, step).toBeGreaterThanOrEqual(0);
+        expect(Math.round(box.bottom), step).toBe(844);
+      };
+      await expect
+        .poll(() => sheet(el)!.shadowRoot!.querySelectorAll("[data-reason]").length)
+        .toBe(12);
+      await expectRowAbove("reasons");
+      const rows = sheet(el)!
+        .shadowRoot!.querySelector("wt-step-sheet")!
+        .shadowRoot!.querySelector<HTMLElement>(".rows")!;
+      expect(rows.scrollHeight).toBeGreaterThan(rows.clientHeight);
+      await tap(el, '[data-reason="r-0"]');
+      await expect.poll(() => inSheet(el, "[data-discount-confirm]")).not.toBeNull();
+      await expectRowAbove("how much");
+    },
+  );
+
   it("is named for the dish, and Back reopens the dish's ⋮ sheet", async () => {
     const el = await openSentDiscount();
     expect(dialog(el)).toBeNull();

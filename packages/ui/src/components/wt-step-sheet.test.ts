@@ -1204,6 +1204,96 @@ describe("continuing a menu sheet from its anchor", () => {
   });
 });
 
+describe("on a phone, keeping clear of the row it acts on", () => {
+  const reasons = (count: number) =>
+    Array.from(
+      { length: count },
+      (_, index) => `<wt-answer-row label="Reason ${index + 1}"></wt-answer-row>`,
+    ).join("");
+
+  /** A 390 × 844 order that scrolls under a 60 px header, with a 100 px row at `rowTop` in it, and
+   * a step of `count` reasons opened on that row. */
+  async function phoneStep(rowTop: number, count: number, { clear = true, scrolls = true } = {}) {
+    await page.viewport(390, 844);
+    const order = document.createElement("div");
+    order.style.cssText = `position: fixed; inset: 0; overflow: auto; scroll-padding-top: 60px`;
+    const content = document.createElement("div");
+    content.style.cssText = `position: relative; height: ${scrolls ? 2000 : 844}px`;
+    const row = document.createElement("div");
+    row.style.cssText = `position: absolute; left: 0; right: 0; top: ${rowTop}px; height: 100px`;
+    content.append(row);
+    order.append(content);
+    const step = (await mount(
+      `<wt-step-sheet heading="Why?" back-label="Hake">${reasons(count)}</wt-step-sheet>`,
+    )) as WtStepSheet;
+    host.append(order);
+    if (clear) step.clear = row;
+    step.open = true;
+    await step.updateComplete;
+    await frames(2);
+    await Promise.all(
+      sheet(step)
+        .getAnimations()
+        .map((animation) => animation.finished),
+    );
+    return { step, row, order };
+  }
+  const box = (element: Element) => element.getBoundingClientRect();
+  const rows = (step: WtStepSheet) => step.shadowRoot!.querySelector<HTMLElement>(".rows")!;
+
+  afterEach(() => page.viewport(1280, 900));
+
+  it("scrolls a row the sheet would cover to 8 px above it, the sheet keeping its height", async () => {
+    const { step, row, order } = await phoneStep(700, 3);
+    const height = box(sheet(step)).height;
+    expect(box(row).bottom).toBeCloseTo(box(sheet(step)).top - 8, 0);
+    expect(order.scrollTop).toBeGreaterThan(0);
+    expect(Math.round(box(sheet(step)).bottom)).toBe(844);
+    expect(sheet(step).style.maxHeight).toBe("");
+    expect(height).toBeLessThan(844 - 60 - 100 - 8);
+  });
+
+  it("scrolls a row only to 8 px under the header, then ends the sheet 8 px below it, its rows scrolling", async () => {
+    const { step, row } = await phoneStep(700, 14);
+    expect(box(row).top).toBeCloseTo(68, 0);
+    expect(box(sheet(step)).top).toBeCloseTo(176, 0);
+    expect(Math.round(box(sheet(step)).bottom)).toBe(844);
+    expect(rows(step).scrollHeight).toBeGreaterThan(rows(step).clientHeight);
+  });
+
+  it("leaves a row already clear of the sheet where it is", async () => {
+    const { step, row, order } = await phoneStep(100, 3);
+    expect(order.scrollTop).toBe(0);
+    expect(box(row).top).toBe(100);
+    expect(sheet(step).style.maxHeight).toBe("");
+  });
+
+  it("ends the sheet 8 px below a row its order cannot scroll, keeping at least its head and two rows", async () => {
+    const high = await phoneStep(300, 14, { scrolls: false });
+    expect(box(high.row).top).toBe(300);
+    expect(box(sheet(high.step)).top).toBeCloseTo(408, 0);
+    cleanup();
+    const low = await phoneStep(700, 14, { scrolls: false });
+    expect(box(low.row).top).toBe(700);
+    expect(rows(low.step).clientHeight).toBeCloseTo(120, 0);
+    expect(Math.round(box(sheet(low.step)).bottom)).toBe(844);
+  });
+
+  it("covers the order as before without a row to keep clear of", async () => {
+    const { step, order } = await phoneStep(700, 14, { clear: false });
+    expect(order.scrollTop).toBe(0);
+    expect(sheet(step).style.maxHeight).toBe("");
+    expect(box(sheet(step)).top).toBeLessThan(100);
+  });
+
+  it("keeps clear of the row as rows arrive after it opened", async () => {
+    const { step, row } = await phoneStep(700, 1);
+    step.insertAdjacentHTML("beforeend", reasons(13));
+    await expect.poll(() => box(sheet(step)).top).toBeCloseTo(176, 0);
+    expect(box(row).bottom).toBeCloseTo(168, 0);
+  });
+});
+
 describe.each(["light", "dark"] as const)("painted from tokens (%s theme)", (theme) => {
   it("draws its grab handle in a colour that stands out from its ground", async () => {
     const el = (await mountThemed(

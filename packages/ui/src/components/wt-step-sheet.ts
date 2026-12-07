@@ -320,7 +320,7 @@ export class WtStepSheet extends LitElement {
   // bottom does.
   readonly #sheetResize = new ResizeObserver(() =>
     requestAnimationFrame(() => {
-      if (this.#isShown() && this.hasAttribute("data-sheet-panel")) this.#place();
+      if (this.#isShown() && (this.hasAttribute("data-sheet-panel") || this.clear)) this.#place();
     }),
   );
   #watchedRows = new Set<Element>();
@@ -512,6 +512,7 @@ export class WtStepSheet extends LitElement {
     if (!panel) {
       this.#panelPlace = undefined;
       this.sheet.removeAttribute("style");
+      if (!actions) this.#keepClearAbove();
       return;
     }
     const from = this.#panelPlace ?? this.#carried;
@@ -533,6 +534,38 @@ export class WtStepSheet extends LitElement {
     rememberMenuPanel(anchor!, actions?.host ?? this, this.#panelPlace, () => this.#isShown());
     this.#rememberedOn = anchor;
   };
+
+  /** A bottom sheet with a drawn `clear` element scrolls it to sit a gap above the sheet, as far as
+   * its scroller allows and never past the scroller's top, then ends the sheet's top a gap below it
+   * where the sheet would still cover it, its rows scrolling inside. */
+  #keepClearAbove(): void {
+    const clear = this.clear && drawnBox(this.clear);
+    if (!clear) return;
+    const layer = getComputedStyle(this.layer);
+    const gap = parseFloat(layer.getPropertyValue("--wt-space-2"));
+    // Read from layout, not the sheet's box, which its entry animation still moves.
+    const sheetBottom = this.layer.getBoundingClientRect().bottom - parseFloat(layer.paddingBottom);
+    const sheetTop = sheetBottom - this.sheet.offsetHeight;
+    const over = clear.bottom + gap - sheetTop;
+    if (over <= 0) return;
+    const scroller = scrollerOf(this.clear!);
+    // A scroller's top padding for scrolling keeps rows clear of a sticky header over it.
+    const viewTop =
+      (scroller ? Math.max(0, scroller.getBoundingClientRect().top) : 0) +
+      (parseFloat(getComputedStyle(scroller ?? document.documentElement).scrollPaddingTop) || 0);
+    const by = Math.min(over, clear.top - viewTop - gap);
+    if (by > 0) (scroller ?? document.scrollingElement)?.scrollBy({ top: by, behavior: "instant" });
+    const bottom = this.clear!.getBoundingClientRect().bottom + gap;
+    // It keeps at least its head and first two rows, though it then covers part of the row.
+    const firstTwo = slottedElements(this.rows)
+      .slice(0, 2)
+      .reduce((sum, row) => sum + row.getBoundingClientRect().height, 0);
+    const room = Math.max(
+      sheetBottom - bottom,
+      this.sheet.offsetHeight - this.rows.clientHeight + firstTwo,
+    );
+    if (room < this.sheet.offsetHeight) this.sheet.style.maxHeight = `${room}px`;
+  }
 
   #floorTop(): number | undefined {
     return this.floor ? drawnBox(this.floor)?.top : undefined;
@@ -735,6 +768,18 @@ export class WtStepSheet extends LitElement {
           ${contents}
         </div>`;
   }
+}
+
+/** The nearest element `element` scrolls inside, across shadow roots; null for the page itself. */
+function scrollerOf(element: Element): HTMLElement | null {
+  const up = (at: Element): Element | null =>
+    at.assignedSlot ?? at.parentElement ?? (at.parentNode as ShadowRoot | null)?.host ?? null;
+  for (let at = up(element); at !== null; at = up(at)) {
+    if (at === document.documentElement || at === document.body) return null;
+    if (/(auto|scroll)/.test(getComputedStyle(at).overflowY) && at.scrollHeight > at.clientHeight)
+      return at as HTMLElement;
+  }
+  return null;
 }
 
 function slottedElements(rows: HTMLElement): Element[] {
