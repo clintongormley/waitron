@@ -1,5 +1,5 @@
 import { afterEach, expect, it, vi } from "vitest";
-import { page, userEvent } from "vitest/browser";
+import { commands, page, userEvent } from "vitest/browser";
 import type { PartyAllergyRead } from "@waitron/module";
 import type { TableSignal } from "@waitron/shared";
 import { balanceOf } from "../test/bill-pay-app.js";
@@ -46,7 +46,10 @@ const ready: TableSignal = {
   ],
 };
 
-afterEach(resetPage);
+afterEach(async () => {
+  await commands.parkTouch();
+  await resetPage();
+});
 
 async function phone(
   overrides: Record<string, unknown>,
@@ -744,35 +747,47 @@ it("moves a due booking from Other jobs without opening the order", async () => 
   expect(tableOrder(el)).toBeNull();
 });
 
-it("lets Escape close a booking destination check before its reply", async () => {
-  const booking = { id: "booking-4", time: "13:45", name: "Garcia", partySize: 4 };
-  const details = { booking, authorizers: [], destinationBooking: null };
-  const check = deferred<typeof details>();
-  const el = await phone({
-    getTablesState: vi.fn(async () => [
-      seated({ nextReservation: { time: booking.time, due: true } }),
-      table9,
-    ]),
-    getDueBookingWarnings: vi.fn(async () => []),
-    getMoveBooking: vi.fn((_id: string, _time: string, target?: string) =>
-      target === undefined ? Promise.resolve(details) : check.promise,
-    ),
-  });
-  await page.getByRole("button", { name: "Move the booking · Table 4", exact: true }).click();
-  await page.getByRole("button", { name: "9 Free", exact: true }).click();
-  const screen = floor(el)!;
-  const sheet = () => screen.shadowRoot!.querySelector("[data-booking-move]");
-  expect(sheet()!.shadowRoot!.querySelector("[aria-busy=true]")).not.toBeNull();
-  try {
-    await userEvent.keyboard("{Escape}");
-    await vi.waitFor(() => expect(sheet()).toBeNull(), { timeout: 1_000 });
-  } finally {
-    check.resolve(details);
-  }
-  await check.promise;
-  await screen.updateComplete;
-  expect(sheet()).toBeNull();
-});
+it.each(["Escape", "a tap outside", "a swipe down from the grip"])(
+  "lets %s close a booking destination check before its reply",
+  async (dismissal) => {
+    const booking = { id: "booking-4", time: "13:45", name: "Garcia", partySize: 4 };
+    const details = { booking, authorizers: [], destinationBooking: null };
+    const check = deferred<typeof details>();
+    const el = await phone({
+      getTablesState: vi.fn(async () => [
+        seated({ nextReservation: { time: booking.time, due: true } }),
+        table9,
+      ]),
+      getDueBookingWarnings: vi.fn(async () => []),
+      getMoveBooking: vi.fn((_id: string, _time: string, target?: string) =>
+        target === undefined ? Promise.resolve(details) : check.promise,
+      ),
+    });
+    await page.getByRole("button", { name: "Move the booking · Table 4", exact: true }).click();
+    await page.getByRole("button", { name: "9 Free", exact: true }).click();
+    const screen = floor(el)!;
+    const sheet = () => screen.shadowRoot!.querySelector("[data-booking-move]");
+    expect(sheet()!.shadowRoot!.querySelector("[aria-busy=true]")).not.toBeNull();
+    try {
+      if (dismissal === "Escape") {
+        await userEvent.keyboard("{Escape}");
+      } else if (dismissal === "a tap outside") {
+        await userEvent.click(screen, { force: true, position: { x: 4, y: 4 } });
+      } else {
+        await commands.touchGesture({
+          at: "wt-step-sheet[data-booking-move] [part=handle]",
+          moveBy: { x: 0, y: 85 },
+        });
+      }
+      await vi.waitFor(() => expect(sheet()).toBeNull(), { timeout: 1_000 });
+    } finally {
+      check.resolve(details);
+    }
+    await check.promise;
+    await flush(el);
+    expect(sheet()).toBeNull();
+  },
+);
 
 it("discards a due booking name when the Floor loses permission to take orders", async () => {
   const pending = deferred<{ tableId: string; time: string; name: string; partySize: number }[]>();
