@@ -2013,12 +2013,12 @@ describe("setup-app", () => {
       [
         [
           "en-GB",
-          "This box is stamped for production, so it does not offer Demo or Prepare your restaurant. Reload to choose another option.",
+          "This box is stamped for production, so it does not offer Demo or Prepare your restaurant.",
           "Reload",
         ],
         [
           "es-ES",
-          "Este servidor está marcado para producción, así que no ofrece Demostración ni Prepara tu restaurante. Recarga para elegir otra opción.",
+          "Este servidor está marcado para producción, así que no ofrece Demostración ni Prepara tu restaurante.",
           "Recargar",
         ],
       ] as const
@@ -2056,18 +2056,10 @@ describe("setup-app", () => {
   );
 
   it.each([
-    [
-      "en-GB",
-      "Demo is unavailable on this box. Reload to return to setup, then choose Prepare your restaurant, Start a new restaurant or Join or recover a restaurant.",
-      "Reload",
-    ],
-    [
-      "es-ES",
-      "Demostración no está disponible en este servidor. Recarga para volver a la configuración y elige Prepara tu restaurante, Empezar un restaurante nuevo o Unirse a un restaurante o recuperarlo.",
-      "Recargar",
-    ],
+    ["en-GB", "Demo is unavailable on this box.", "Reload"],
+    ["es-ES", "Demostración no está disponible en este servidor.", "Recargar"],
   ] as const)(
-    "USB Demo refusal gives the available choices and Reload (%s)",
+    "USB Demo refusal says Demo is unavailable and offers Reload (%s)",
     async (locale, sentence, reload) => {
       try {
         const provision = vi.fn().mockRejectedValue({

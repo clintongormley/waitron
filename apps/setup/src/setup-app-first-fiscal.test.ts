@@ -396,7 +396,7 @@ it.each(["claimed", "consumption-intent"])(
   },
 );
 it.each(["claimed", "consumption-intent"])(
-  "a reloaded tab whose next-step read fails says Reconnect goes on, and Reconnect carries on (%s)",
+  "a reloaded tab reports a failed next-step read and Reconnect carries on (%s)",
   async (status) => {
     let offeringReads = 0;
     const { app, requests } = await reloadHoldingKey(function (path, body, headers) {
@@ -407,9 +407,7 @@ it.each(["claimed", "consumption-intent"])(
     const owner = await screen(app, "first-owner");
     await expect.poll(() => enabled(owner, "reconnect-first")).toBe(true);
     const words = owner.querySelector<HTMLElement & { error: string }>("wt-form-actions")!.error;
-    expect(words).toBe(
-      "This page could not read the next step of this setup. Reconnect tries again and goes on with this setup.",
-    );
+    expect(words).toBe("This page could not read the next step of this setup.");
     owner.querySelector<HTMLElement>("[data-test=reconnect-first]")!.click();
     await screen(app, "cert");
     expect(offeringReads).toBe(2);
@@ -445,7 +443,7 @@ it("the words for a reloaded tab whose next-step read fails, and for frozen deta
     await expect.poll(() => enabled(owner, "reconnect-first")).toBe(true);
     await app.updateComplete;
     expect(owner.querySelector<HTMLElement & { error: string }>("wt-form-actions")!.error).toBe(
-      "Esta página no pudo leer el siguiente paso de esta configuración. Reconectar lo vuelve a intentar y sigue con esta configuración.",
+      "Esta página no pudo leer el siguiente paso de esta configuración.",
     );
     owner.querySelector<HTMLElement>("[data-test=reconnect-first]")!.click();
     await screen(app, "cert");

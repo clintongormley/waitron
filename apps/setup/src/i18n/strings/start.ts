@@ -10,8 +10,7 @@ export const startEn = {
     "Sign in or create an account. Waitron will connect this box when you save the venue.",
   "cloud_sign_in.sign_in": "Sign in to Waitron Cloud",
   "cloud_sign_in.skip": "Skip",
-  "cloud_sign_in.error":
-    "Cloud sign-in didn’t finish. Try again or choose Skip to finish setup manually.",
+  "cloud_sign_in.error": "Cloud sign-in didn’t finish.",
 
   "emergency.heading": "Start the venue in the cloud",
   "emergency.authenticator":
@@ -239,8 +238,7 @@ export const startEs: Record<keyof typeof startEn, string> = {
     "Inicia sesión o crea una cuenta. Waitron conectará este servidor cuando guardes el local.",
   "cloud_sign_in.sign_in": "Iniciar sesión en Waitron Cloud",
   "cloud_sign_in.skip": "Omitir",
-  "cloud_sign_in.error":
-    "No se ha completado el inicio de sesión en Cloud. Inténtalo de nuevo o elige Omitir para terminar la configuración manualmente.",
+  "cloud_sign_in.error": "No se ha completado el inicio de sesión en Cloud.",
 
   "emergency.heading": "Iniciar el local en la nube",
   "emergency.authenticator":
@@ -475,8 +473,7 @@ export const startCa: Record<keyof typeof startEn, string> = {
     "Inicia sessió o crea un compte. Waitron connectarà el servidor quan guardis el local.",
   "cloud_sign_in.sign_in": "Inicia sessió a Waitron Cloud",
   "cloud_sign_in.skip": "Omet",
-  "cloud_sign_in.error":
-    "No s’ha completat l’inici de sessió al Cloud. Torna-ho a provar o tria Omet si vols acabar la configuració manualment.",
+  "cloud_sign_in.error": "No s’ha completat l’inici de sessió al Cloud.",
 
   "emergency.heading": "Inicia el local al núvol",
   "emergency.authenticator":

@@ -78,10 +78,9 @@ export const shellEn = {
   "shell.fiscal_test.could_not_run":
     "The fiscal test could not run. Check the connection and try again.",
 
-  "shell.provision.usb_demo_refused":
-    "Demo is unavailable on this box. Reload to return to setup, then choose Prepare your restaurant, Start a new restaurant or Join or recover a restaurant.",
+  "shell.provision.usb_demo_refused": "Demo is unavailable on this box.",
   "shell.provision.throwaway_refused":
-    "This box is stamped for production, so it does not offer Demo or Prepare your restaurant. Reload to choose another option.",
+    "This box is stamped for production, so it does not offer Demo or Prepare your restaurant.",
 
   "shell.disk_master_key.unavailable":
     "The box could not prepare the disk for the master key because its disk service was unavailable.",
@@ -276,10 +275,9 @@ export const shellEs: Record<keyof typeof shellEn, string> = {
   "shell.fiscal_test.could_not_run":
     "No se ha podido hacer la prueba fiscal. Comprueba la conexión e inténtalo de nuevo.",
 
-  "shell.provision.usb_demo_refused":
-    "Demostración no está disponible en este servidor. Recarga para volver a la configuración y elige Prepara tu restaurante, Empezar un restaurante nuevo o Unirse a un restaurante o recuperarlo.",
+  "shell.provision.usb_demo_refused": "Demostración no está disponible en este servidor.",
   "shell.provision.throwaway_refused":
-    "Este servidor está marcado para producción, así que no ofrece Demostración ni Prepara tu restaurante. Recarga para elegir otra opción.",
+    "Este servidor está marcado para producción, así que no ofrece Demostración ni Prepara tu restaurante.",
 
   "shell.disk_master_key.unavailable":
     "El servidor no ha podido preparar el disco para la clave maestra porque su servicio de disco no estaba disponible.",
@@ -483,10 +481,9 @@ export const shellCa: Record<keyof typeof shellEn, string> = {
   "shell.fiscal_test.could_not_run":
     "No s’ha pogut fer la prova fiscal. Comprova la connexió i torna-ho a provar.",
 
-  "shell.provision.usb_demo_refused":
-    "La demostració no està disponible al servidor. Torna a carregar la pàgina per tornar a la configuració i tria Prepara el teu restaurant, Inicia un restaurant nou o Uneix-te a un restaurant o recupera’l.",
+  "shell.provision.usb_demo_refused": "La demostració no està disponible al servidor.",
   "shell.provision.throwaway_refused":
-    "El servidor està marcat per a producció. No ofereix Demostració ni Prepara el teu restaurant. Torna a carregar la pàgina per triar una altra opció.",
+    "El servidor està marcat per a producció. No ofereix Demostració ni Prepara el teu restaurant.",
 
   "shell.disk_master_key.unavailable":
     "El servidor no ha pogut preparar el disc per a la clau mestra perquè el servei de disc no estava disponible.",
@@ -625,10 +622,9 @@ export const shellValencia = {
     "Les dades de configuració que conserva el servidor no coincidixen amb les de la sol·licitud. El servidor no ha fet l’operació.",
   "shell.fiscal_test.required":
     "Fes una prova fiscal que s’accepte abans d’activar l’entorn de producció.",
-  "shell.provision.usb_demo_refused":
-    "La demostració no està disponible al servidor. Torna a carregar la pàgina per a tornar a la configuració i tria Prepara el teu restaurant, Inicia un restaurant nou o Unix-te a un restaurant o recupera’l.",
+  "shell.provision.usb_demo_refused": "La demostració no està disponible al servidor.",
   "shell.provision.throwaway_refused":
-    "El servidor està marcat per a producció. No oferix Demostració ni Prepara el teu restaurant. Torna a carregar la pàgina per a triar una altra opció.",
+    "El servidor està marcat per a producció. No oferix Demostració ni Prepara el teu restaurant.",
   "shell.adopt.vault_not_empty":
     "El servidor nou ja conserva claus per a altres serveis. Si l’unixes, les claus deixaran de ser llegibles de manera definitiva. No s’ha fet cap canvi. Si tornes a començar en el servidor nou, es guardaran a part o se suprimiran les claus juntament amb la resta de fitxers del restaurant. Si vols conservar les claus, deixa el servidor tal com està.",
   "shell.adopt.setting_missing":
