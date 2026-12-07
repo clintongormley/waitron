@@ -394,6 +394,20 @@ async function showTicketDocument(el: TillApp, document: "receipt" | "invoice") 
   await flush(el);
 }
 
+/** Print again on a found receipt: open its sheet, make any choices, then press its Print. */
+async function printAgain(el: TillApp, choose: Record<string, string> = {}) {
+  const root = ticket(el)!.shadowRoot!;
+  await userEvent.click(root.querySelector<HTMLElement>("[data-test=reprint]")!);
+  await flush(el);
+  for (const [name, value] of Object.entries(choose)) {
+    const box = root.querySelector<HTMLElement & { value: string }>(`wt-combobox[name=${name}]`);
+    expect(box, name).not.toBeNull();
+    await chooseOption(box!, value);
+  }
+  await userEvent.click(root.querySelector<HTMLElement>("[data-print-again]")!);
+  await flush(el);
+}
+
 const overrideDialog = (el: TillApp) =>
   el.shadowRoot!.querySelector<
     HTMLElement & { authorizers: unknown; error: ApproverRefusal | null }
@@ -13881,6 +13895,7 @@ describe("till-app", () => {
         getTransactionReceipt,
         getReceiptPrintStatus,
         getDeviceEquipment: vi.fn().mockResolvedValue(receiptPrinterEquipment()),
+        reprintTransaction: vi.fn().mockResolvedValue(undefined),
       });
       await toCounter(el);
       await openFindBillFromMore(el);
@@ -13896,8 +13911,9 @@ describe("till-app", () => {
       await flush(el);
       expect(ticket(el)?.result).toEqual(filed);
       expect(ticket(el)?.originalReceiptPrint).toEqual({ status: "not_queued" });
-      await showTicketDocument(el, "receipt");
-      expect(ticket(el)?.shadowRoot!.querySelector("[data-test=print-receipt]")).not.toBeNull();
+      await printAgain(el);
+      expect(currentApi.printReceipt).toHaveBeenCalledExactlyOnceWith("wo-filed");
+      expect(currentApi.reprintTransaction).not.toHaveBeenCalled();
       expect(getTransactionReceipt).toHaveBeenCalledWith("sale-filed", {
         signal: expect.any(AbortSignal),
       });
@@ -24636,6 +24652,7 @@ describe("A737 Find a bill page", () => {
       receiptPreview: [{ kind: "text", text: "Recorded customer name", indent: 0 }],
     });
     const originalRead = vi.fn();
+    const reprintTransaction = vi.fn().mockResolvedValue(undefined);
     const listTransactions = vi.fn(async (query: { page: number }) => ({
       ...listPage(
         [query.page === 0 ? transactionRow({ transactionId: "sale-0" }) : transactionRow()],
@@ -24647,6 +24664,7 @@ describe("A737 Find a bill page", () => {
     const { el, counter, view } = await open({
       listTransactions,
       getTransactionReceipt,
+      reprintTransaction,
       getDeviceEquipment: vi.fn().mockResolvedValue(receiptPrinterEquipment()),
       getReceiptPrintStatus: originalRead,
       getInvoiceDeliveries: originalRead,
@@ -24697,15 +24715,9 @@ describe("A737 Find a bill page", () => {
     );
     expect(receipt.shadowRoot!.querySelector(".new-sale")).toBeNull();
     expect(receipt.shadowRoot!.querySelector("[data-test=original-delivery]")).not.toBeNull();
-    await userEvent.click(
-      receipt.shadowRoot!.querySelector<HTMLElement>("[data-test=document-print-toggle]")!,
-    );
-    await flush(el);
-    await userEvent.click(
-      receipt.shadowRoot!.querySelector<HTMLElement>("[data-test=document-receipt]")!,
-    );
-    await flush(el);
     expect(receipt.shadowRoot!.querySelector("[data-test=reprint]")).not.toBeNull();
+    await printAgain(el);
+    expect(reprintTransaction).toHaveBeenCalledExactlyOnceWith("sale-1", undefined, BAR_PRINTER.id);
     expect(originalRead).not.toHaveBeenCalled();
     emit(receipt, "back-to-find-bill");
     await expect.poll(() => pageOf(el)?.hidden).toBe(false);
@@ -24840,12 +24852,10 @@ describe("A737 Find a bill page", () => {
     });
     emit(view, "find-transaction-open", { row: transactionRow() });
     await vi.waitFor(() => expect(ticket(el)).not.toBeNull());
-    emit(ticket(el)!, "reprint");
-    await flush(el);
-    const chooser = el.shadowRoot!.querySelector("till-reprint-language-dialog")!;
-    expect(chooser).not.toBeNull();
-    emit(chooser, "reprint-language-confirm", { language: "ca-ES" });
-    await vi.waitFor(() => expect(reprintTransaction).toHaveBeenCalledWith("sale-1", "ca-ES"));
+    await printAgain(el, { language: "ca-ES" });
+    await vi.waitFor(() =>
+      expect(reprintTransaction).toHaveBeenCalledWith("sale-1", "ca-ES", undefined),
+    );
     expect(reprint).not.toHaveBeenCalled();
   });
   it("aborts an outstanding receipt read on Back and leaves the reopened page usable", async () => {
@@ -25434,6 +25444,7 @@ describe("A737 Find a bill page", () => {
       getReceiptPrintStatus,
       getInvoiceDeliveries: vi.fn().mockResolvedValue(emailDeliveryStatus),
       getDeviceEquipment: vi.fn().mockResolvedValue(receiptPrinterEquipment()),
+      reprintTransaction: vi.fn().mockResolvedValue(undefined),
     });
     emit(view, "find-transaction-open", { row: transactionRow({ workingOrderId: "wo-filed" }) });
     await vi.waitFor(() =>
@@ -25441,8 +25452,9 @@ describe("A737 Find a bill page", () => {
     );
     await ticket(el)!.updateComplete;
     expect(getReceiptPrintStatus).toHaveBeenCalledWith("wo-filed");
-    await showTicketDocument(el, "receipt");
-    expect(ticket(el)!.shadowRoot!.querySelector("[data-test=print-receipt]")).not.toBeNull();
+    await printAgain(el);
+    expect(currentApi.printReceipt).toHaveBeenCalledExactlyOnceWith("wo-filed");
+    expect(currentApi.reprintTransaction).not.toHaveBeenCalled();
     await vi.waitFor(() =>
       expect(ticket(el)!.shadowRoot!.textContent).toContain(refusedEmail.invoiceRecipientEmail),
     );
