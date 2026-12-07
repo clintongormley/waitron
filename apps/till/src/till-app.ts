@@ -593,6 +593,7 @@ import {
   billRefunding,
   chooseRefundPayment,
   directBillRefund,
+  issuedRefund,
   focusAfterRefundApproval,
   focusAfterRefundView,
   refundNoticeOf,
@@ -13866,7 +13867,7 @@ export class TillApp extends LitElement {
     const sending: BillRefunding = { ...open, asked, refusal: null, busy: true };
     this.billRefunding = sending;
     const balance = refundBalance(open, this.billPaying);
-    const pinFree = !balance?.dayClosed && givesBackOverpaid(balance, asked);
+    const pinFree = !issuedRefund(balance) && givesBackOverpaid(balance, asked);
     if (asked.cashInstead || (asked.manualConfirmed === true && !pinFree))
       await this.#askRefundApprover(open.id);
     else await this.#sendRefund(sending);

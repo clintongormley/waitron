@@ -11,7 +11,7 @@ import type { PaymentProvider, RefundRefusalReason } from "@waitron/payments";
 import { AppError, centsToDecimal, decimal, decimalToCents, isAppError } from "@waitron/shared";
 import { invalid, money, ZERO } from "./bill-allocation.js";
 import type { CardProviderPool } from "./card-provider-pool.js";
-import { excessOnDayCloseSale, refundPermission } from "./bill-overpaid.js";
+import { excessOnIssuedSale, refundPermission } from "./bill-overpaid.js";
 import { withIssuanceTransaction } from "@waitron/core";
 import { findSubmission, requireRefundableBill } from "./bill-payments.js";
 import { issueIfFullyPaid } from "./bill-payment-settlement.js";
@@ -164,7 +164,7 @@ export async function refundTender(
 
 /**
  * Give back a bill payment before invoicing under {@link refundPermission}, or the extra applied
- * money on an unpaid day-close receipt under `sale.refund`. When a refund leaves the bill exactly
+ * money on an issued, unsettled bill under `sale.refund`. When a refund leaves the bill exactly
  * paid, issue it or settle its existing receipt.
  *
  * Keyed by `submissionId` across the whole bill (design §5.1): the same refund again answers the
@@ -226,17 +226,15 @@ export async function refundBillPayment(
             req.overpaid,
           );
           const earlier = await findSubmission(tx, workingOrderId, req.submissionId);
-          const dayCloseExtra =
-            earlier.refund === undefined
-              ? await excessOnDayCloseSale(tx, workingOrderId)
-              : undefined;
+          const issuedExtra =
+            earlier.refund === undefined ? await excessOnIssuedSale(tx, workingOrderId) : undefined;
           // A resend repeats a refund its first request was already authorised for, and what the
           // bill is overpaid by may have changed since, so it needs only what every give-back
           // needs.
           const permission =
             earlier.refund?.fingerprint === print
               ? "payment.take"
-              : dayCloseExtra === undefined
+              : issuedExtra === undefined
                 ? await refundPermission(tx, workingOrderId, centsToDecimal(applied + tip))
                 : "sale.refund";
           const authorization =
@@ -272,7 +270,7 @@ export async function refundBillPayment(
           await refuseUntilRefundable(tx, deps.backend, cfg.nodeId, reading);
 
           if (
-            dayCloseExtra !== undefined ||
+            issuedExtra !== undefined ||
             (await requireRefundableBill(tx, workingOrderId)) === "placed"
           ) {
             await refuseRefundInProgress(tx, [workingOrderId]);
@@ -282,7 +280,7 @@ export async function refundBillPayment(
           }
 
           if (req.overpaid) {
-            const excess = dayCloseExtra ?? (await readBillExcess(tx, workingOrderId)).excess;
+            const excess = issuedExtra ?? (await readBillExcess(tx, workingOrderId)).excess;
             if (excess === undefined || applied > decimalToCents(excess))
               throw new AppError("bill.overpaid_changed", {
                 workingOrderId,
@@ -305,10 +303,10 @@ export async function refundBillPayment(
                   );
           const paymentLimit = decimalToCents(refundable);
           const appliedLimit =
-            dayCloseExtra === undefined
+            issuedExtra === undefined
               ? paymentLimit
-              : Math.min(paymentLimit, decimalToCents(dayCloseExtra));
-          const tipLimit = dayCloseExtra === undefined ? decimalToCents(refundableTip) : 0;
+              : Math.min(paymentLimit, decimalToCents(issuedExtra));
+          const tipLimit = issuedExtra === undefined ? decimalToCents(refundableTip) : 0;
           if (!refundAmountsFit(applied, tip, appliedLimit, tipLimit)) {
             throw new AppError("bill.refund_exceeds_payment", {
               paymentId,

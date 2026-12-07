@@ -57,14 +57,17 @@ function refundsApplied(payment: BillPaymentView, status: BillBalance["status"])
   );
 }
 
-export function liveRefundPayments(balance: BillBalance): BillPaymentView[] {
-  if (
-    (!balance.dayClosed && balance.saleId !== undefined) ||
-    !isZeroDecimal(decimal(balance.reserved))
-  )
-    return [];
+export function liveRefundPayments(balance: BillBalance, waiting = false): BillPaymentView[] {
+  if (!waiting && !isZeroDecimal(decimal(balance.reserved))) return [];
   return balance.payments
-    .filter((payment) => payment.hasTicket !== true && refundsApplied(payment, balance.status))
+    .filter(
+      (payment) =>
+        payment.hasTicket !== true &&
+        (waiting
+          ? payment.state === "received" &&
+            compareDecimal(decimal(refundableOf(payment).applied), decimal("0")) > 0
+          : refundsApplied(payment, balance.status)),
+    )
     .sort(
       (a, b) =>
         Number(a.method === "card") - Number(b.method === "card") ||
@@ -75,8 +78,12 @@ export function liveRefundPayments(balance: BillBalance): BillPaymentView[] {
 export function liveRefundRefusal(balance: BillBalance) {
   const payments = balance.payments.filter((payment) => refundsApplied(payment, balance.status));
   return payments.length > 0 && payments.every(({ hasTicket }) => hasTicket === true)
-    ? "bill_refund.excess_on_separate_receipt"
+    ? "bill_refund.excess_on_advance"
     : "bill_refund.no_eligible_payment";
+}
+
+export function issuedRefund(balance: BillBalance | null): boolean {
+  return balance !== null && (balance.saleId !== undefined || balance.dayClosed === true);
 }
 
 export function refundSuggested(balance: BillBalance, payment: BillPaymentView): string | null {
@@ -243,6 +250,12 @@ export function renderBillRefunding(view: {
 }) {
   const { open, balance, billLabel } = view;
   const excess = overpaidOf(balance);
+  const excessOnly = issuedRefund(balance);
+  const overpaid = open.live
+    ? { payments: liveRefundPayments(open.live.balance), excess: excess ?? "0.00" }
+    : excessOnly && excess !== null
+      ? { payments: [open.payment], excess }
+      : undefined;
   const bill = billLabel
     ? fill(
         t(open.surface === "table" ? "bill_refund.table_bill" : "bill_refund.named_counter_order"),
@@ -254,16 +267,9 @@ export function renderBillRefunding(view: {
   return html`<till-bill-refund-dialog
       .panelInset=${view.panelInset}
       .payment=${open.payment}
-      .suggested=${open.suggested}
-      .pinFreeUpTo=${balance?.dayClosed ? null : excess}
-      .overpaid=${
-        open.live && {
-          excess: excess ?? "0.00",
-          bill,
-          payments: liveRefundPayments(open.live.balance),
-          excessOnly: open.live.balance.dayClosed,
-        }
-      }
+      .suggested=${open.suggested ?? (overpaid && balance ? refundSuggested(balance, open.payment) : null)}
+      .pinFreeUpTo=${excessOnly ? null : excess}
+      .overpaid=${overpaid && { ...overpaid, bill, excessOnly }}
       .takesCash=${view.takesCash}
       .terminal=${open.terminal}
       .refusal=${open.refusal}

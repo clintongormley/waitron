@@ -233,6 +233,27 @@ describe("bill money notices", () => {
     ).toBe(true);
   });
 
+  it("keeps both choices disabled while a card refund waits", async () => {
+    const {
+      payments: [refunded],
+    } = await completedBillRefund().getBillBalance("wo-4");
+    overpaid({
+      balance: balance({
+        payments: [
+          paymentOf({
+            method: "card",
+            applied: "15.00",
+            tendered: null,
+            refunds: [{ ...refunded!.refunds[0]!, state: "pending", completedAt: null }],
+          }),
+        ],
+      }),
+    });
+    for (const selector of ["[data-give-back]", "[data-keep-as-tip]"]) {
+      expect(host.querySelector<HTMLElementTagNameMap["wt-button"]>(selector)?.disabled).toBe(true);
+    }
+  });
+
   it("keeps payment history after a full refund without adding new totals", async () => {
     const bill = balance({
       received: "0.00",

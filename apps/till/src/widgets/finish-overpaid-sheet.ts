@@ -1,5 +1,5 @@
 import { css, html, nothing, type TemplateResult } from "lit";
-import { compareDecimal, decimal, formatMoney, isZeroDecimal, sumDecimals } from "@waitron/shared";
+import { decimal, formatMoney, isZeroDecimal } from "@waitron/shared";
 import "@waitron/ui/src/components/wt-card.js";
 import "@waitron/ui/src/components/wt-menu-row.js";
 import "@waitron/ui/src/components/wt-step-sheet.js";
@@ -7,10 +7,13 @@ import type { PartyBill } from "../api/floor-api.js";
 import type { BillBalance } from "../api/payments-api.js";
 import { codeMessage } from "../i18n/codes.js";
 import { billNumberLabel, overpaidOf, reservedOf } from "../state/bill-state.js";
-import { refundableOf } from "../state/bill-payment.js";
-import { liveRefundPayments, liveRefundRefusal } from "../screens/till-bill-refund.js";
+import { liveRefundPayments } from "../screens/till-bill-refund.js";
 import { currentLocale, fill, t } from "../i18n/t.js";
-import { cardMoneyCoversTip, overpaidActions } from "../screens/bill-money-notice.js";
+import {
+  cardMoneyCoversTip,
+  overpaidActions,
+  overpaidChoiceReason,
+} from "../screens/bill-money-notice.js";
 import { billRefundSheetTitleStyles } from "./bill-refund-dialog.js";
 import { trackDialog } from "./track-dialog.js";
 
@@ -112,22 +115,14 @@ export function finishOverpaidBlocks(
             : "";
     pending ||= waiting !== "";
     if (excess === null) return [];
-    const payments =
-      balance === undefined
-        ? []
-        : waiting === ""
-          ? liveRefundPayments(balance)
-          : balance.payments.filter((row) => row.hasTicket !== true && row.state === "received");
-    const available = sumDecimals(payments.map((row) => decimal(refundableOf(row).applied)));
-    const refund = compareDecimal(available, decimal("0")) > 0;
+    const payments = balance === undefined ? [] : liveRefundPayments(balance, waiting !== "");
+    const refund = payments.length > 0;
     const noSale = balance !== undefined && isZeroDecimal(decimal(balance.total));
-    const tip = options.tipsEnabled && !noSale && cardMoneyCoversTip(payments, excess);
-    const reason =
-      !refund && balance !== undefined
-        ? t(liveRefundRefusal(balance))
-        : noSale && options.tipsEnabled
-          ? t("table.finish_tip_no_sale")
-          : "";
+    const tip =
+      options.tipsEnabled &&
+      !noSale &&
+      balance !== undefined &&
+      cardMoneyCoversTip(balance, payments, excess);
     const label = billNumberLabel(bill);
     return [
       {
@@ -137,7 +132,10 @@ export function finishOverpaidBlocks(
           amount: formatMoney(decimal(excess), currentLocale()),
         }),
         excess,
-        status: balance === undefined ? "" : waiting || reason,
+        status:
+          balance === undefined
+            ? ""
+            : waiting || overpaidChoiceReason(balance, payments, options.tipsEnabled),
         waiting: waiting !== "",
         busy: options.disabled || waiting !== "",
         refund: refund ? options.ask(id, excess, true) : undefined,

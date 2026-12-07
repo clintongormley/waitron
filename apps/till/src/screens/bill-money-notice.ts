@@ -10,12 +10,17 @@ import {
   sumDecimals,
 } from "@waitron/shared";
 import type { BillBalance, BillPaymentView } from "../api/payments-api.js";
+import { codeMessage } from "../i18n/codes.js";
 import { currentLocale, fill, t } from "../i18n/t.js";
 import { refundableOf } from "../state/bill-payment.js";
 import { billNumberLabel, overpaidOf } from "../state/bill-state.js";
 import { billTotalPair } from "../widgets/bill-total-pair.js";
-import { liveRefundPayments, refundSuggested } from "./till-bill-refund.js";
-import { refundableOf } from "../state/bill-payment.js";
+import {
+  issuedRefund,
+  liveRefundPayments,
+  liveRefundRefusal,
+  refundSuggested,
+} from "./till-bill-refund.js";
 
 /** "Being paid on Bill 3" while the bill's chosen items wait for their card on a bill of their own. */
 export function beingPaidNotice(balance: BillBalance | null): TemplateResult | typeof nothing {
@@ -60,13 +65,30 @@ export function draftBillDue(
   return outstandingAt(balance, draftTotal);
 }
 
-export function cardMoneyCoversTip(payments: readonly BillPaymentView[], excess: string): boolean {
+export function cardMoneyCoversTip(
+  balance: BillBalance,
+  payments: readonly BillPaymentView[],
+  excess: string,
+): boolean {
+  if (issuedRefund(balance) && !balance.dayClosed) return false;
   const cardMoney = sumDecimals(
     payments
       .filter(({ method }) => method === "card")
       .map((payment) => decimal(refundableOf(payment).applied)),
   );
   return compareDecimal(cardMoney, decimal(excess)) >= 0;
+}
+
+export function overpaidChoiceReason(
+  balance: BillBalance,
+  payments: readonly BillPaymentView[],
+  tipsEnabled: boolean,
+): string {
+  if (payments.length === 0) return t(liveRefundRefusal(balance));
+  if (!tipsEnabled) return "";
+  if (isZeroDecimal(decimal(balance.total))) return t("table.finish_tip_no_sale");
+  if (payments.every(({ method }) => method === "cash")) return t("table.finish_tip_cash");
+  return "";
 }
 
 export function billOrderTotals(notice: BillOrderTotals): TemplateResult | typeof nothing {
@@ -106,7 +128,14 @@ export function billOrderTotals(notice: BillOrderTotals): TemplateResult | typeo
       : difference < 0
         ? subtractDecimal(decimal("0"), outstanding)
         : null;
-  const first = liveRefundPayments(balance)[0];
+  const refundPending = balance.payments.some(({ refunds }) =>
+    refunds.some(({ state }) => state === "pending"),
+  );
+  const payments = liveRefundPayments(balance, refundPending);
+  const first = payments[0];
+  const reason = refundPending
+    ? codeMessage("bill.refund_in_progress")
+    : overpaidChoiceReason(balance, payments, notice.tipsEnabled);
   const tip = excess === null ? null : keptAsTip(notice, balance, excess);
   const closes =
     notice.closeLabel !== undefined &&
@@ -132,12 +161,17 @@ export function billOrderTotals(notice: BillOrderTotals): TemplateResult | typeo
     ${outcome}
     ${
       excess !== null && draftTotal === undefined
-        ? html`${overpaidActions(excess, {
-            busy: notice.busy,
-            onGiveBack: notice.onGiveBack,
-            onKeepAsTip: notice.onKeepAsTip,
-            tip: tip ?? undefined,
-          })}
+        ? html`${
+            first === undefined
+              ? nothing
+              : overpaidActions(excess, {
+                  busy: notice.busy || refundPending,
+                  onGiveBack: notice.onGiveBack,
+                  onKeepAsTip: notice.onKeepAsTip,
+                  tip: tip ?? undefined,
+                })
+          }
+          ${reason ? html`<p role="status">${reason}</p>` : nothing}
           ${closes ? html`<p data-closes-bill>${fill(t("bill_refund.closes"), { bill: notice.closeLabel!, total: formatMoney(balance.total, currentLocale()) })}</p>` : nothing}`
         : nothing
     }

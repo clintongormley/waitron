@@ -209,7 +209,7 @@ export class TillBillRefundDialog extends LitElement {
     excess: string;
     bill: string;
     payments: readonly BillPaymentView[];
-    excessOnly?: true;
+    excessOnly?: boolean;
   };
   /** Up to this much, what the bill was paid over its total, goes back with no approver's PIN. */
   @property() pinFreeUpTo: string | null = null;

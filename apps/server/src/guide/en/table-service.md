@@ -1512,9 +1512,9 @@ digits, you also see them. On a phone the window opens from the bottom. Close it
 cross, **Cancel**, Esc or your browser’s Back button or gesture to return
 to the bill or the payments list beneath the window. Close the list or go Back again to return to
 the bill or Counter order.
-Choose another payment if the guest asks. If the day has closed, you can refund up to the extra
-and need refund approval. During service, if you enter more than the excess, choose a reason and
-confirm with refund approval.
+Choose another payment if the guest asks. Once the bill's invoice has been issued, you can refund
+up to the extra and need refund approval. Before it is issued, if you enter more than the excess,
+choose a reason and confirm with refund approval.
 Open **View payments** on the bill or Counter order to see earlier refund acknowledgments.
 After opening the bill’s refund window from **View payments**, use your browser’s Back button or
 gesture to return to the list.

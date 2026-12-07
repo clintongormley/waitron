@@ -1,4 +1,4 @@
-import { and, eq, inArray, isNull } from "drizzle-orm";
+import { and, eq, inArray, isNull, sql } from "drizzle-orm";
 import {
   billPayments,
   recordActivity,
@@ -12,10 +12,12 @@ import {
 import { readPaymentsSettings } from "@waitron/payments";
 import {
   AppError,
+  addDecimal,
   centsToDecimal,
   compareDecimal,
   decimalToCents,
   isZeroDecimal,
+  rawCentsToDecimal,
   subtractDecimal,
 } from "@waitron/shared";
 import type { Decimal } from "@waitron/shared";
@@ -25,6 +27,7 @@ import { issueIfFullyPaid } from "./bill-payment-settlement.js";
 import { readBillBalance, type BillBalance } from "./bill-balance.js";
 import { overpaidBy } from "./bill-payment-money.js";
 import { type PaymentRow, readBillExcess, stillOwedOnIssuedBill } from "./bill-payment-rows.js";
+import { correctionsCents } from "./sale-due.js";
 import { assertStillSignedIn } from "./till-session.js";
 import { requireEconomicWrite } from "./trading-admission.js";
 import type { DeviceRequestConfig } from "./trading-context.js";
@@ -36,9 +39,13 @@ import {
 import { type TillSaleDeps } from "./working-order-context.js";
 import "./errors.js";
 
-export async function excessOnDayCloseSale(tx: Transaction, workingOrderId: string) {
+export async function excessOnIssuedSale(
+  tx: Transaction,
+  workingOrderId: string,
+  { dayCloseOnly = false }: { dayCloseOnly?: boolean } = {},
+) {
   const [sale] = await tx
-    .select({ total: sales.total })
+    .select({ total: sales.total, corrections: sql<string>`cast(${correctionsCents} as text)` })
     .from(sales)
     .innerJoin(workingOrders, eq(workingOrders.id, sales.workingOrderId))
     .leftJoin(saleSettlements, eq(saleSettlements.saleId, sales.id))
@@ -46,14 +53,15 @@ export async function excessOnDayCloseSale(tx: Transaction, workingOrderId: stri
     .where(
       and(
         eq(sales.workingOrderId, workingOrderId),
-        eq(sales.source, "business_day_close"),
+        dayCloseOnly ? eq(sales.source, "business_day_close") : undefined,
         eq(workingOrders.status, "placed"),
         isNull(saleSettlements.saleId),
         isNull(saleVoids.id),
       ),
     );
   if (sale === undefined) return undefined;
-  return overpaidBy(await stillOwedOnIssuedBill(tx, workingOrderId, centsToDecimal(sale.total)));
+  const due = addDecimal(centsToDecimal(sale.total), rawCentsToDecimal(sale.corrections));
+  return overpaidBy(await stillOwedOnIssuedBill(tx, workingOrderId, due));
 }
 
 /**
@@ -111,7 +119,7 @@ export async function keepOverpaidAsTip(
     personId: operator.personId,
     sessionId: operator.sessionId,
   });
-  const dayCloseExtra = await excessOnDayCloseSale(tx, workingOrderId);
+  const dayCloseExtra = await excessOnIssuedSale(tx, workingOrderId, { dayCloseOnly: true });
   if (
     dayCloseExtra !== undefined ||
     (await requireRefundableBill(tx, workingOrderId)) === "placed"

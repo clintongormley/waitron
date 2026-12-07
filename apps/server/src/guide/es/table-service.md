@@ -1614,9 +1614,9 @@ cifras de la tarjeta, también las ves. En un teléfono, la ventana se abre desd
 con la cruz, **Cancelar**, Esc o el botón o gesto Atrás del navegador para
 volver a la cuenta o a la lista de pagos que está debajo. Cierra la lista o vuelve atrás otra vez
 para regresar a la cuenta o al pedido de mostrador.
-Elige otro pago si el cliente te lo pide. Si el día ya está cerrado, puedes devolver hasta el importe
-pagado de más y necesitas autorización para la devolución. Durante el servicio, si introduces un
-importe mayor, elige un motivo y confirma con autorización. Abre **Ver pagos** en la cuenta o en el
+Elige otro pago si el cliente te lo pide. Si ya se ha emitido el ticket o la factura, puedes devolver
+hasta el importe pagado de más y necesitas autorización para la devolución. Antes de que se emita,
+si introduces un importe mayor, elige un motivo y confirma con autorización. Abre **Ver pagos** en la cuenta o en el
 pedido de mostrador para consultar los justificantes de devoluciones anteriores. Si abres la ventana
 de devolución de la cuenta desde **Ver pagos**, usa el botón o el gesto Atrás del navegador para
 volver a la lista.

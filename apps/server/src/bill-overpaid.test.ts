@@ -10,6 +10,7 @@ import { centsToDecimal } from "@waitron/shared";
 import { payments, type RefundAnswer } from "@waitron/payments";
 import { liftPaymentGuard } from "@waitron/payments/src/testing/lift-payment-guard.js";
 import { clockAtIso, closeBillOnNextDay, filedFor } from "./testing/later-sale-date-fixture.js";
+import { printOrderForTest } from "./testing/issue-order.js";
 import { testTradingAdmission } from "./testing/trading-admission.js";
 import { recoverTenderRefunds } from "./tender-refund-recovery.js";
 import { readBillEditState, readPartyBillIds } from "./bill-editing.js";
@@ -731,6 +732,37 @@ describe("A1515 a bill left owing less than it was paid", () => {
     expect(fiscalRecordCount(venue, billId)).toBe(1);
     expect(settledAtOf(billId)).toBe(at);
     expect(await venue.db.$count(printJobs, eq(printJobs.saleId, outcome.saleId))).toBe(0);
+  });
+
+  it("refunds an issued bill’s extra while the day is still open", async () => {
+    const { billId, paymentId } = await overpaidBill();
+    await printOrderForTest(
+      {
+        db: venue.db,
+        backend: venue.backend,
+        clock: venue.clock,
+        admission: testTradingAdmission(),
+      },
+      venue.cfg,
+      billId,
+      venue.operatorId,
+    );
+    const before = await filedFor(venue, billId);
+    const balance = await balanceOf(billId);
+    expect(balance).toMatchObject({ status: "placed", overpaid: "5.00" });
+    expect(balance).not.toHaveProperty("dayClosed");
+
+    const refund = await giveBack(billId, paymentId, "5.00", randomUUID(), { asManager: true });
+
+    expect(refund.status, JSON.stringify(refund.json)).toBe(200);
+    expect(refund.json).toMatchObject({
+      refund: { state: "completed" },
+      balance: { status: "settled", overpaid: "0.00" },
+    });
+    const after = await filedFor(venue, billId);
+    expect(after.ticket.invoiceNumber).toBe(before.ticket.invoiceNumber);
+    expect(after.record).toEqual(before.record);
+    expect(fiscalRecordCount(venue, billId)).toBe(1);
   });
 
   it("keeps excess card money as a tip on an issued day-close bill without changing its receipt", async () => {

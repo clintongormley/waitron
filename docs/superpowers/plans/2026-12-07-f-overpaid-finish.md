@@ -23,3 +23,5 @@ After watcher clearance, run two Claude run-it reviews and the unedited fiscal g
 At 19:26 the owner said payments and receipts are independent and a refund does not require reopening the bill. For ordinary day-close excess, use the existing payment refund and its approval. Settle card excess kept as a tip against the same issued bill, under the usual Keep as tip permission. The watcher cleared this at 20:40 and confirmed at 20:45 that only card excess can become a tip before or after day close. Cash excess offers Refund. The advance correction is still in §7’s own slice.
 
 The watcher’s 19:31 direction uses Lane P’s muted status line inside each card for a reason already known when Finish opens. The footer retains request failures. The 20:49 clearance covers the extra card and cash checks, the earlier refund routes, and the updated pictures.
+
+At 21:08 the watcher asked for direct Refund on ordinary issued bills during the day too. For cash-only excess and advances, use the same muted reason on the bill and in Finish. Keep Refund visible for cash. The advance reason names the advance and the unavailable Refund button is hidden.
