@@ -125,31 +125,40 @@ export class CustomerChangeFlow {
           this.#deps.printsReceipts() &&
           !(opened && document.saleId === shown);
         const print = outcome.kind === "details" ? ("reprint" as const) : null;
-        const resend = offered ? { document, print, busy: false, refusal: "" } : null;
+        const resend = offered
+          ? { document, sendAgain: null, print, busy: false, refusal: "" }
+          : null;
         this.#draw({ receipt, outcome, old, resend, line: "", parts: NO_END_PARTS });
-        if (offered && print === null) void this.#offerPrint(receipt, document);
+        if (offered) void this.#offerWays(receipt, document);
       }
       if (stayed) this.#deps.readOffer();
       this.#deps.focusTicket();
     });
   }
 
-  /** Adds Print for a move's new invoice once the box offers a printer for it, as Find a bill's
-   * delivery read does; none is offered while the read fails. */
-  async #offerPrint(receipt: object, document: CustomerChangeDocument): Promise<void> {
-    let printer;
+  /** Adds what Find a bill's delivery read of the document offers: Send again where the box offers
+   * the failed email again, which it does only while it can email the document, and Print for a
+   * move's new invoice on the printer it offers. Neither is added while the read fails. */
+  async #offerWays(receipt: object, document: CustomerChangeDocument): Promise<void> {
+    let status;
     try {
-      printer = invoicePrintDestination(
-        await this.#deps.api().getTransactionDeliveries(document.saleId),
-        false,
-      );
+      status = await this.#deps.api().getTransactionDeliveries(document.saleId);
     } catch {
       return;
     }
     const now = this.#done;
-    if (printer === undefined || now?.receipt !== receipt || now.resend?.document !== document)
-      return;
-    this.#draw({ ...now, resend: { ...now.resend, print: { printerId: printer.id } } });
+    if (now?.receipt !== receipt || now.resend?.document !== document) return;
+    const failed = status.current?.id ?? null;
+    const sendAgain = status.actions.retryOriginal?.medium === "email" ? failed : null;
+    const printer = now.resend.print === null ? invoicePrintDestination(status, false) : undefined;
+    this.#draw({
+      ...now,
+      resend: {
+        ...now.resend,
+        sendAgain,
+        ...(printer !== undefined && { print: { printerId: printer.id } }),
+      },
+    });
   }
 
   #draw(done: Done): void {
@@ -208,9 +217,17 @@ export class CustomerChangeFlow {
     } catch (error) {
       const now = current();
       if (now?.resend == null) return;
+      // This box cannot email the document, so no email is left to offer.
+      const noEmail =
+        (error as { code?: unknown } | null)?.code === "invoice_delivery.email_unavailable";
       this.#draw({
         ...now,
-        resend: { ...now.resend, busy: false, refusal: resendRefusal(error, deliveryId === null) },
+        resend: {
+          ...now.resend,
+          busy: false,
+          refusal: resendRefusal(error, deliveryId === null),
+          ...(noEmail && { sendAgain: null }),
+        },
       });
       this.#deps.focusTicket(deliveryId === null ? "print" : "send-again");
       return;

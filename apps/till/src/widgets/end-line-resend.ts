@@ -7,6 +7,9 @@ import type { CustomerChangeDocument } from "../api/customer-change-api.js";
 /** A document Change customer filed that could not be sent, as the end line offers it again. */
 export interface EndLineResend {
   document: CustomerChangeDocument;
+  /** The failed email the box's read offers to send again; null while it offers none, as when this
+   * box cannot email it. */
+  sendAgain: string | null;
   /** How Print prints it, as Find a bill would: a corrective by its reprint, an invoice on the
    * printer the box offers it; null while no way is offered. */
   print: "reprint" | { printerId: string } | null;
@@ -25,23 +28,21 @@ export function resendRefusal(error: unknown, printing: boolean): string {
   );
 }
 
-/** Send again, where the box resends the failed email, and Print, under a failed end line. */
+/** Send again, where the box offers to resend the failed email, and Print, under a failed end line. */
 export function endLineResendControls(
   resend: EndLineResend,
   on: { sendAgain: (deliveryId: string) => void; print: () => void },
 ) {
-  const { document, busy, print } = resend;
-  const failedEmail =
-    document.sent?.medium === "email" && document.sent.id !== null ? document.sent.id : null;
+  const { document, busy, print, sendAgain } = resend;
   return html`<div class="end-line-controls">
     ${
-      failedEmail === null
+      sendAgain === null
         ? nothing
         : html`<wt-button
             variant="secondary"
             data-end-line-send-again
             ?disabled=${busy}
-            @click=${() => on.sendAgain(failedEmail)}
+            @click=${() => on.sendAgain(sendAgain)}
             >${fill(t("customer_change.send_again"), { number: document.number })}</wt-button
           >`
     }
