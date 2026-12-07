@@ -401,7 +401,7 @@ const calibrated: Printer = {
   ...printer,
   paperWidth: "58mm",
   resolution: "203dpi",
-  hasCashDrawer: true,
+  hasCashDrawer: false,
   portable: true,
 };
 
@@ -422,21 +422,42 @@ async function go(el: PrintersScreen, test: "calibration-next" | "calibration-ba
 }
 
 async function choose(el: PrintersScreen, name: string, value: string) {
+  if (name === "printer-ruler-number" || name === "printer-qr-square") {
+    const panel = q<HTMLElementTagNameMap["wt-disclosure"]>(
+      el,
+      "[data-test=calibration-measurement]",
+    )!;
+    if (!panel.open) {
+      panel.shadowRoot!.querySelector<HTMLButtonElement>("button")!.click();
+      await panel.updateComplete;
+    }
+  }
   await pickOption(q(el, `wt-combobox[name="${name}"]`)!, value);
   await el.updateComplete;
 }
 
 async function toggle(el: PrintersScreen, name: string, checked: boolean) {
-  const input = q(el, `[name="${name}"]`)!.shadowRoot!.querySelector("input")!;
-  input.checked = checked;
-  input.dispatchEvent(new Event("change", { bubbles: true }));
+  const field = q(el, `[name="${name}"]`)!;
+  await (field as HTMLElementTagNameMap["wt-segmented-control"]).updateComplete;
+  if (field.localName === "wt-segmented-control") {
+    field
+      .shadowRoot!.querySelector<HTMLButtonElement>(`[value="${checked ? "yes" : "no"}"]`)!
+      .click();
+  } else {
+    const input = field.shadowRoot!.querySelector("input")!;
+    input.checked = checked;
+    input.dispatchEvent(new Event("change", { bubbles: true }));
+  }
   await el.updateComplete;
 }
 
 const checkedOf = (el: PrintersScreen, name: string) =>
   (q(el, `[name="${name}"]`) as HTMLElement & { checked: boolean }).checked;
-const resultText = (el: PrintersScreen, result: "paper" | "resolution") =>
-  q(el, `[data-test=calibration-result-${result}]`)!.textContent!.trim();
+const calibrationValue = (el: PrintersScreen, field: "paper-width" | "resolution") =>
+  q<HTMLElementTagNameMap["wt-combobox"]>(
+    el,
+    `[data-test=calibration-step-1] [name=printer-${field}]`,
+  )!.value;
 
 function pending() {
   let finish!: () => void;
@@ -474,7 +495,6 @@ describe("the Edit printer settings form", () => {
     current = {
       ...printer,
       name: "Remote name",
-      hasCashDrawer: true,
       resolution: "203dpi",
       pickupRoles: ["receipt"],
     };
@@ -504,7 +524,11 @@ describe("the Edit printer settings form", () => {
   });
 
   it("hides staged roles when portability is off and saves a drawer change by itself", async () => {
-    const { el, api } = await openDetail();
+    const { el, api } = await openDetail(
+      stubApi({
+        listPrinters: vi.fn().mockResolvedValue([{ ...printer, hasCashDrawer: true }]),
+      }),
+    );
     const roles = () => q<HTMLElementTagNameMap["wt-combobox"]>(el, "[name=printer-pickup-roles]");
     expect(roles()).toBeNull();
     expect(q(el, "[name=printer-portable]")).not.toBeNull();
@@ -513,10 +537,11 @@ describe("the Edit printer settings form", () => {
     await chooseOptions(roles()!, ["payment_slip"]);
     await toggle(el, "printer-portable", false);
     expect(roles()).toBeNull();
+    expect(checkedOf(el, "printer-cash-drawer")).toBe(true);
     expect(await state(el, detailsEditTest("save"))).toEqual(quiet);
-    await toggle(el, "printer-cash-drawer", true);
+    await toggle(el, "printer-cash-drawer", false);
     await press(el, detailsEditTest("save"));
-    expect(api.updatePrinter).toHaveBeenCalledExactlyOnceWith("p1", { hasCashDrawer: true });
+    expect(api.updatePrinter).toHaveBeenCalledExactlyOnceWith("p1", { hasCashDrawer: false });
   });
 
   it("saves resolution and turning portability off without sending a staged role change", async () => {
@@ -550,7 +575,8 @@ describe("the Edit printer settings form", () => {
     await typeInto(el, "[name=printer-detail-name]", "Kitchen 2");
     await press(el, detailsEditTest("save"));
     expect(api.updatePrinter).toHaveBeenCalledExactlyOnceWith("p1", { name: "Kitchen 2" });
-    for (const name of ["paper-width", "resolution", "cash-drawer", "portable", "pickup-roles"]) {
+    expect(q(el, "[name=printer-cash-drawer]")).toBeNull();
+    for (const name of ["paper-width", "resolution", "portable", "pickup-roles"]) {
       expect(
         q<HTMLElementTagNameMap["wt-combobox"] | HTMLElementTagNameMap["wt-switch"]>(
           el,
@@ -617,11 +643,13 @@ describe("the calibration wizard's Save, for a printer already set up", () => {
 
   it("reaches the last step with Save quiet on the stored settings, and a press sends nothing", async () => {
     const { el, api: stub } = await openWizard(api());
-    expect(resultText(el, "paper")).toBe(t("printers.paper_width_58"));
-    expect(resultText(el, "resolution")).toBe(t("printers.resolution_203"));
+    expect(calibrationValue(el, "paper-width")).toBe("58mm");
+    expect(calibrationValue(el, "resolution")).toBe("203dpi");
     await go(el, "calibration-next");
-    expect(checkedOf(el, "printer-cash-drawer")).toBe(true);
-    expect(checkedOf(el, "printer-portable")).toBe(true);
+    expect(q(el, "[name=printer-cash-drawer]")).toBeNull();
+    expect(
+      q<HTMLElementTagNameMap["wt-segmented-control"]>(el, "[name=printer-portable]")?.value,
+    ).toBe("yes");
     expect(await state(el, "save-printer-p1")).toEqual(quiet);
     await press(el, "save-printer-p1");
     await settle();
@@ -652,14 +680,27 @@ describe("the calibration wizard's Save, for a printer already set up", () => {
     noComplaint(el);
   });
 
-  it("a press after one change sends only that setting and closes the wizard", async () => {
-    const { el, api: stub } = await openWizard(api());
+  it("keeps the fixed drawer when portability is undone and clears it only when saved as portable", async () => {
+    const { el, api: stub } = await openWizard(
+      stubApi({
+        listPrinters: vi
+          .fn()
+          .mockResolvedValue([{ ...calibrated, portable: false, hasCashDrawer: true }]),
+      }),
+    );
     await go(el, "calibration-next");
+    await toggle(el, "printer-portable", true);
+    expect(q(el, "[name=printer-cash-drawer]")).toBeNull();
     await toggle(el, "printer-portable", false);
+    expect(await state(el, "save-printer-p1")).toEqual(quiet);
+    await toggle(el, "printer-portable", true);
     expect(await state(el, "save-printer-p1")).toEqual(ready);
     await press(el, "save-printer-p1");
     await vi.waitFor(() => expect(q(el, "[data-test=edit-printer-modal]")).toBeNull());
-    expect(stub.updatePrinter).toHaveBeenCalledExactlyOnceWith("p1", { portable: false });
+    expect(stub.updatePrinter).toHaveBeenCalledExactlyOnceWith("p1", {
+      portable: true,
+      hasCashDrawer: false,
+    });
   });
 
   it("a change made while the save is in flight keeps the wizard open, measured from what was sent", async () => {
@@ -671,11 +712,11 @@ describe("the calibration wizard's Save, for a printer already set up", () => {
     await toggle(el, "printer-portable", false);
     await press(el, "save-printer-p1");
     expect(stub.updatePrinter).toHaveBeenCalledExactlyOnceWith("p1", { portable: false });
-    await toggle(el, "printer-cash-drawer", false);
+    await toggle(el, "printer-cash-drawer", true);
     save.finish();
     await vi.waitFor(async () => expect(await state(el, "save-printer-p1")).toEqual(ready));
     expect(q(el, "[data-test=edit-printer-modal]")).not.toBeNull();
-    await toggle(el, "printer-cash-drawer", true);
+    await toggle(el, "printer-cash-drawer", false);
     expect(await state(el, "save-printer-p1")).toEqual(quiet);
   });
 });
@@ -756,18 +797,22 @@ describe("the calibration wizard's Save, when an add opened it", () => {
     await toggle(el, "printer-portable", true);
     await press(el, "save-printer-p5");
     expect(api.updatePrinter).toHaveBeenLastCalledWith("p5", { portable: true });
-    await toggle(el, "printer-cash-drawer", true);
+    await go(el, "calibration-back");
+    await choose(el, "printer-resolution", "203dpi");
+    await go(el, "calibration-next");
     save.finish();
     await vi.waitFor(async () => expect(await state(el, "save-printer-p5")).toEqual(ready));
     expect(q(el, "[data-test=edit-printer-modal]")).not.toBeNull();
-    await toggle(el, "printer-cash-drawer", false);
+    await go(el, "calibration-back");
+    await choose(el, "printer-resolution", "180dpi");
+    await go(el, "calibration-next");
     expect(await state(el, "save-printer-p5")).toEqual(quiet);
   });
 
   it("a freshly added printer's wizard opens with Save ready, and an untouched press closes it sending nothing", async () => {
     const { el, api } = await addFromDiscovery(unregistered);
     expect(api.createPrinter).toHaveBeenCalledOnce();
-    expect(resultText(el, "paper")).toBe(t("printers.paper_width_80"));
+    expect(calibrationValue(el, "paper-width")).toBe("80mm");
     await go(el, "calibration-next");
     expect(await state(el, "save-printer-p5")).toEqual(ready);
     await press(el, "save-printer-p5");

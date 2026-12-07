@@ -61,11 +61,6 @@ it("resolves only offered controls through passive lists, including switched-off
       path: "/printers/view/printers/printer/usb/editor/edit",
     },
     {
-      id: "bt",
-      label: "Bluetooth",
-      path: "/printers/view/printers/printer/bt/editor/edit",
-    },
-    {
       id: "cloud",
       label: "Cloud",
       path: "/printers/view/printers/printer/cloud/editor/edit",

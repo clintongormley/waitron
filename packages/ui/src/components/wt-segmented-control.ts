@@ -357,6 +357,7 @@ export class WtSegmentedControl extends LitElement {
       ${this.hideLabel ? nothing : html`<span class="label" part="label">${this.label}</span>`}
       <div
         role="radiogroup"
+        part="choices"
         aria-label=${this.label}
         aria-describedby=${describedBy || nothing}
         aria-invalid=${this.error ? "true" : nothing}

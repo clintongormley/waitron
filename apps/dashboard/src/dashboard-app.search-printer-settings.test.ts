@@ -26,7 +26,7 @@ afterEach(async () => {
 it.each([
   ["en-GB", "printers.paper_width", "paper-width", "printer-paper-width", "edit"],
   ["es-ES", "printers.resolution", "resolution", "printer-resolution", "edit"],
-  ["en-GB", "printers.portable", "printer-portable", "printer-portable", "edit"],
+  ["en-GB", "printers.portable_question", "printer-portable", "printer-portable", "edit"],
   [
     "en-GB",
     "printers.ruler_last_number",
@@ -34,6 +34,7 @@ it.each([
     "printer-ruler-number",
     "calibrate/step/1",
   ],
+  ["es-ES", "printers.qr_square", "printer-qr-square", "printer-qr-square", "calibrate/step/1"],
 ] as const)(
   "%s/%s opens its actual control without hardware actions",
   async (locale, label, id, name, editor) => {
@@ -74,6 +75,6 @@ it("Name chooser includes receipt and A4 rows and opens A4 Edit", async () => {
 });
 it("permission hides printer settings", async () => {
   const { app } = await mountPrinterApp({ permissions: ["venue.view"], path: "/overview" });
-  await searchSettings(app, t("printers.portable"));
+  await searchSettings(app, t("printers.portable_question"));
   expect(searchResult(app, "dashboard:printer:printer-portable")).toBeNull();
 });

@@ -8,9 +8,15 @@ export type ReceiptPrinterSettings = Pick<
   "paperWidth" | "resolution" | "hasCashDrawer" | "portable" | "pickupRoles"
 >;
 
-export function receiptPrinterSettings(printer: Printer): ReceiptPrinterSettings {
+export function receiptPrinterSettings(printer: ReceiptPrinterSettings): ReceiptPrinterSettings {
   const { paperWidth, resolution, hasCashDrawer, portable, pickupRoles } = printer;
-  return { paperWidth, resolution, hasCashDrawer, portable, pickupRoles: [...pickupRoles] };
+  return {
+    paperWidth,
+    resolution,
+    hasCashDrawer: !portable && hasCashDrawer,
+    portable,
+    pickupRoles: [...pickupRoles],
+  };
 }
 
 export function samePickupRoles(a: Printer["pickupRoles"], b: Printer["pickupRoles"]): boolean {
@@ -57,10 +63,7 @@ export const printerEditStyles = css`
     gap: var(--wt-space-3);
     max-width: var(--wt-field-max-width);
   }
-  .printer-edit-paper [name="printer-paper-width"] {
-    flex: 1 0 min(100%, calc(var(--wt-space-6) * 4.5));
-  }
-  .printer-edit-paper [name="printer-resolution"] {
+  .printer-edit-paper wt-combobox {
     flex: 1 0 min(100%, calc(var(--wt-space-6) * 6));
   }
   .printer-edit-calibration {
@@ -86,6 +89,9 @@ export function printerPickupRolesField(
     show-empty-option
     ?disabled=${disabled}
     .values=${values}
+    .selectedValuesLabel=${
+      values.includes("receipt") && values.includes("payment_slip") ? t("printers.pickup_both") : ""
+    }
     .options=${[
       { value: "", label: t("printers.pickup_none") },
       { value: "receipt", label: t("devices.receipt_printer_now") },
@@ -96,6 +102,50 @@ export function printerPickupRolesField(
       if ((event.currentTarget as HTMLElement).isConnected) change(event.detail.values);
     }}
   ></wt-combobox>`;
+}
+
+export function printerPaperFields(
+  settings: ReceiptPrinterSettings,
+  disabled: boolean,
+  change: (patch: Partial<ReceiptPrinterSettings>) => void,
+  calibration = false,
+): TemplateResult {
+  return html`
+    <div class="printer-edit-paper">
+      <wt-combobox
+        name="printer-paper-width"
+        label=${t("printers.paper_width")}
+        ?required=${calibration}
+        ?disabled=${disabled}
+        .value=${settings.paperWidth}
+        .options=${[
+          {
+            value: "58mm",
+            label: t(calibration ? "printers.paper_roll_58" : "printers.paper_width_58"),
+          },
+          {
+            value: "80mm",
+            label: t(calibration ? "printers.paper_roll_80" : "printers.paper_width_80"),
+          },
+        ]}
+        @wt-change=${(event: CustomEvent<{ value: Printer["paperWidth"] }>) =>
+          change({ paperWidth: event.detail.value })}
+      ></wt-combobox>
+      <wt-combobox
+        name="printer-resolution"
+        label=${t("printers.resolution")}
+        ?required=${calibration}
+        ?disabled=${disabled}
+        .value=${settings.resolution}
+        .options=${[
+          { value: "180dpi", label: t("printers.resolution_180") },
+          { value: "203dpi", label: t("printers.resolution_203") },
+        ]}
+        @wt-change=${(event: CustomEvent<{ value: Printer["resolution"] }>) =>
+          change({ resolution: event.detail.value })}
+      ></wt-combobox>
+    </div>
+  `;
 }
 
 export function printerEditForm(options: {
@@ -111,32 +161,7 @@ export function printerEditForm(options: {
     if ((event.currentTarget as HTMLElement).isConnected) change(patch);
   };
   return html`
-    <div class="printer-edit-paper">
-      <wt-combobox
-        name="printer-paper-width"
-        label=${t("printers.paper_width")}
-        ?disabled=${saving}
-        .value=${settings.paperWidth}
-        .options=${[
-          { value: "58mm", label: t("printers.paper_width_58") },
-          { value: "80mm", label: t("printers.paper_width_80") },
-        ]}
-        @wt-change=${(event: CustomEvent<{ value: Printer["paperWidth"] }>) =>
-          update(event, { paperWidth: event.detail.value })}
-      ></wt-combobox>
-      <wt-combobox
-        name="printer-resolution"
-        label=${t("printers.resolution")}
-        ?disabled=${saving}
-        .value=${settings.resolution}
-        .options=${[
-          { value: "180dpi", label: t("printers.resolution_180") },
-          { value: "203dpi", label: t("printers.resolution_203") },
-        ]}
-        @wt-change=${(event: CustomEvent<{ value: Printer["resolution"] }>) =>
-          update(event, { resolution: event.detail.value })}
-      ></wt-combobox>
-    </div>
+    ${printerPaperFields(settings, saving, change)}
     <p class="printer-edit-calibration">
       <a
         data-test="edit-printer-calibrate"
@@ -154,31 +179,26 @@ export function printerEditForm(options: {
       ${t("printers.edit_calibrate_hint")}
     </p>
     <wt-switch
-      name="printer-cash-drawer"
-      label=${t("printers.drawer_attached")}
+      name="printer-portable"
+      label=${t("printers.portable_question")}
       ?disabled=${saving}
-      .checked=${settings.hasCashDrawer}
+      .checked=${settings.portable}
       @wt-change=${(event: CustomEvent<{ checked: boolean }>) =>
-        update(event, { hasCashDrawer: event.detail.checked })}
+        update(event, { portable: event.detail.checked })}
     ></wt-switch>
-    <div class="switch-field">
-      <wt-switch
-        name="printer-portable"
-        label=${t("printers.portable")}
-        description=${t("printers.portable_hint")}
-        ?disabled=${saving}
-        .checked=${settings.portable}
-        @wt-change=${(event: CustomEvent<{ checked: boolean }>) =>
-          update(event, { portable: event.detail.checked })}
-      ></wt-switch>
-      <p class="hint" aria-hidden="true">${t("printers.portable_hint")}</p>
-    </div>
     ${
       settings.portable
         ? printerPickupRolesField(settings.pickupRoles, saving, (pickupRoles) =>
             change({ pickupRoles }),
           )
-        : nothing
+        : html`<wt-switch
+            name="printer-cash-drawer"
+            label=${t("printers.drawer_question")}
+            ?disabled=${saving}
+            .checked=${settings.hasCashDrawer}
+            @wt-change=${(event: CustomEvent<{ checked: boolean }>) =>
+              update(event, { hasCashDrawer: event.detail.checked })}
+          ></wt-switch>`
     }
   `;
 }

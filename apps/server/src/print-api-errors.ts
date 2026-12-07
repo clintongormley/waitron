@@ -23,6 +23,7 @@ const STATUS: Record<string, ContentfulStatusCode> = {
   "print_job.own_printer_only": 409,
   "print_job.printer_unsuitable": 409,
   "printer.invalid_config": 400,
+  "printer.portable_with_drawer": 400,
   "printer.already_registered": 409,
   "printer.office_printer": 409,
   "agent.not_found": 404,

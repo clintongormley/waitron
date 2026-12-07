@@ -18,7 +18,7 @@ import {
   seedVenue,
 } from "@waitron/db/testing/seed.js";
 import { AppError } from "@waitron/shared";
-import { eq } from "drizzle-orm";
+import { eq, inArray } from "drizzle-orm";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { getDeviceProfileWithPrinters, listDeviceProfiles } from "./device-profile-store.js";
 import {
@@ -849,7 +849,7 @@ describe("which printer each of a device's roles resolves to", () => {
     expect(row!.portable).toBe(true);
   });
 
-  it("marking a drawer printer portable keeps every device's drawer choice", async () => {
+  it("removing a drawer and marking its printer portable keeps every saved drawer choice", async () => {
     await inTx((tx) =>
       setProfilePrinterLists(
         tx,
@@ -860,7 +860,10 @@ describe("which printer each of a device's roles resolves to", () => {
     await choose(a, "cash_drawer", { id: drawer });
     await choose(b, "cash_drawer", { id: drawer });
     await choose(a, "receipt", { id: drawer });
-    await inTx((tx) => setPrinterPortable(tx, drawer, true));
+    await inTx(async (tx) => {
+      await tx.update(printers).set({ hasCashDrawer: false }).where(eq(printers.id, drawer));
+      await setPrinterPortable(tx, drawer, true);
+    });
     expect(await columns(a)).toEqual({ receipt: null, slip: null, drawer });
     expect(await columns(b)).toEqual({ receipt: null, slip: null, drawer });
     expect(await resolve(b, "cash_drawer")).toBe(drawer);
@@ -1000,24 +1003,23 @@ describe("a deleted printer as a device's choice or a portable setting", () => {
     expect(await columns(a)).toEqual({ receipt: null, slip: null, drawer: null });
   });
 
-  it("still lets two devices choose one portable drawer printer for the drawer, holding nothing", async () => {
-    const portableDrawer = await seedPrinter("Drawer on wheels", {
-      portable: true,
+  it("lets two devices choose the same fixed drawer printer without holding it", async () => {
+    const sharedDrawer = await seedPrinter("Shared drawer", {
       hasCashDrawer: true,
     });
     await inTx((tx) =>
-      setProfilePrinterLists(tx, profile, lists({ cashDrawerPrinterIds: [portableDrawer] })),
+      setProfilePrinterLists(tx, profile, lists({ cashDrawerPrinterIds: [sharedDrawer] })),
     );
     for (const device of [a, b]) {
-      expect(await choose(device, "cash_drawer", { id: portableDrawer }, "list")).toEqual({
+      expect(await choose(device, "cash_drawer", { id: sharedDrawer }, "list")).toEqual({
         ok: true,
         previousHolderDeviceId: null,
       });
     }
     expect(await holders()).toEqual([]);
     expect([await resolve(a, "cash_drawer"), await resolve(b, "cash_drawer")]).toEqual([
-      portableDrawer,
-      portableDrawer,
+      sharedDrawer,
+      sharedDrawer,
     ]);
   });
 
@@ -1058,6 +1060,7 @@ describe("a deleted printer as a device's choice or a portable setting", () => {
   });
 
   it("still marks a switched-off printer that is not deleted portable", async () => {
+    await suite.db.update(printers).set({ hasCashDrawer: false }).where(eq(printers.id, fixed));
     await choose(a, "receipt", { id: fixed });
     await setActive(fixed, false);
     await inTx((tx) => setPrinterPortable(tx, fixed, true));
@@ -1298,8 +1301,8 @@ describe("clearDeletedPrinter", () => {
       .deviceId;
     const c = (await seedDevice(suite.db, { label: "Till C", profileId: first.profileId }))
       .deviceId;
-    const gone = await seedPrinter("Bar", { portable: true, hasCashDrawer: true });
-    const kept = await seedPrinter("Counter", { portable: true, hasCashDrawer: true });
+    const gone = await seedPrinter("Bar", { hasCashDrawer: true });
+    const kept = await seedPrinter("Counter", { hasCashDrawer: true });
     await inTx((tx) =>
       setProfilePrinterLists(
         tx,
@@ -1325,6 +1328,10 @@ describe("clearDeletedPrinter", () => {
       .set({ receiptPrinterId: gone, cashDrawerPrinterId: kept })
       .where(eq(devices.id, b));
     await suite.db.update(devices).set(every(kept)).where(eq(devices.id, c));
+    await suite.db
+      .update(printers)
+      .set({ portable: true, hasCashDrawer: false })
+      .where(inArray(printers.id, [gone, kept]));
     await holdPrinterForTest(suite.db, gone, a);
     await holdPrinterForTest(suite.db, kept, c);
 

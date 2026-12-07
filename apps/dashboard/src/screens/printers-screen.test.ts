@@ -579,12 +579,37 @@ const inputFocused = (el: PrintersScreen, sel: string): boolean => {
 };
 
 function toggleSwitch(el: PrintersScreen, sel: string, checked: boolean): void {
-  const input = q(el, sel)!.shadowRoot!.querySelector("input")!;
+  const field = q(el, sel)!;
+  if (field.localName === "wt-segmented-control") {
+    chooseSegment(el, sel, checked ? "yes" : "no");
+    return;
+  }
+  const input = field.shadowRoot!.querySelector("input")!;
   input.checked = checked;
   input.dispatchEvent(new Event("change", { bubbles: true }));
 }
 
+function chooseSegment(el: PrintersScreen, selector: string, value: string): void {
+  q(el, selector)!.shadowRoot!.querySelector<HTMLButtonElement>(`[value="${value}"]`)!.click();
+}
+
+async function openMeasurement(el: PrintersScreen): Promise<void> {
+  const panel = q(
+    el,
+    "[data-test=calibration-measurement]",
+  ) as HTMLElementTagNameMap["wt-disclosure"];
+  if (!panel.open) {
+    panel.shadowRoot!.querySelector<HTMLButtonElement>("button")!.click();
+    await flush(el);
+  }
+}
+
+function calibrationValue(el: PrintersScreen, field: "paper-width" | "resolution"): string {
+  return (q(el, `[data-test=calibration-step-1] [name=printer-${field}]`) as Dropdown).value;
+}
+
 async function chooseOption(el: PrintersScreen, name: string, value: string): Promise<void> {
+  if (name === "printer-ruler-number" || name === "printer-qr-square") await openMeasurement(el);
   await pickOption(q(el, `wt-combobox[name="${name}"]`)!, value);
   await flush(el);
 }
@@ -618,14 +643,17 @@ describe("guided printer calibration", () => {
           return value;
         };
         expect(getComputedStyle(title).fontSize).toBe(size("--wt-font-size-xl"));
-        const progress = () => text(el, "[data-test=edit-printer-modal] p[role=status]");
+        const progress = () => q(el, "[data-test=edit-printer-modal]")?.getAttribute("description");
         expect(q(el, "[data-test=calibration-step-1]")?.checkVisibility()).toBe(true);
-        expect(el.shadowRoot!.querySelectorAll("h2.title").length).toBeGreaterThan(0);
-        for (const heading of el.shadowRoot!.querySelectorAll("h2.title"))
-          expect(getComputedStyle(heading).fontSize).toBe(size("--wt-font-size-lg"));
+        const heading = q(el, "[data-test=edit-printer-modal]")!.shadowRoot!.querySelector("h2")!;
+        expect(getComputedStyle(heading).fontSize).toBe(size("--wt-font-size-lg"));
         expect(text(el, "[data-test=print-ruler-p1]")).toBe(t("printers.ruler_print"));
-        expect(q(el, 'wt-combobox[name="printer-ruler-number"]')?.checkVisibility()).toBe(true);
-        expect(progress()).toBe(locale === "en" ? "Step 1 of 3" : "Paso 1 de 3");
+        expect(q(el, 'wt-combobox[name="printer-ruler-number"]')?.checkVisibility()).toBe(false);
+        expect(progress()).toBe(
+          locale === "en"
+            ? "Step 1 of 3 · Paper and print size"
+            : "Paso 1 de 3 · Papel y tamaño de impresión",
+        );
         q(el, "[data-test=calibration-next]")!.click();
         await flush(el);
         expect(q(el, "[data-test=calibration-step-2]")?.checkVisibility()).toBe(true);
@@ -637,7 +665,11 @@ describe("guided printer calibration", () => {
         q(el, "[data-test=calibration-next]")!.click();
         await flush(el);
         expect(q(el, "[data-test=calibration-step-3]")?.checkVisibility()).toBe(true);
-        expect(progress()).toBe(locale === "en" ? "Step 3 of 3" : "Paso 3 de 3");
+        expect(progress()).toBe(
+          locale === "en"
+            ? "Step 3 of 3 · Portable or cash drawer"
+            : "Paso 3 de 3 · Uso portátil o cajón portamonedas",
+        );
         expect(q(el, "[data-test=calibration-next]")).toBeNull();
         expect(q(el, "[data-test=save-printer-p1]")).not.toBeNull();
         expect(q(el, "[data-test=calibration-step-4]")).toBeNull();
@@ -646,6 +678,87 @@ describe("guided printer calibration", () => {
     } finally {
       setLocale(before);
     }
+  });
+
+  it("replaces the details window and restores its Calibrate button on return", async () => {
+    const el = await openCalibration(stubApi());
+    const details = () =>
+      q(el, "[data-test=printer-details-modal]")!.shadowRoot!.querySelector("dialog")!;
+    expect(details().open).toBe(false);
+    await clickAndAwaitClose(el, "edit-printer-modal", "cancel-edit-printer");
+    await expect.poll(() => details().open).toBe(true);
+    await expect
+      .poll(() => el.shadowRoot!.activeElement?.getAttribute("data-test"))
+      .toBe("calibrate-printer-details");
+    const row = printerRowLink(el, "p1");
+    await clickAndAwaitClose(el, "printer-details-modal", "printer-details-close");
+    await expect.poll(() => (row.getRootNode() as ShadowRoot).activeElement).toBe(row);
+  });
+
+  it("gives both paper settings a full row in the Spanish Edit form on a phone", async () => {
+    const viewport = [innerWidth, innerHeight] as const;
+    const locale = currentLocale();
+    onTestFinished(async () => {
+      setLocale(locale);
+      await page.viewport(...viewport);
+    });
+    setLocale("es-ES");
+    await page.viewport(390, 844);
+    const { el } = await mountWidget<PrintersScreen>("dashboard-printers-screen", {
+      api: stubApi(),
+    });
+    await openPrinterDetails(el, "p1");
+    openDetailsEdit(el);
+    await flush(el);
+    const paper = q(el, "[name=printer-paper-width]")!.getBoundingClientRect();
+    const resolution = q(el, "[name=printer-resolution]")!.getBoundingClientRect();
+    expect(paper.bottom).toBeLessThan(resolution.top);
+    expect(paper.width).toBeCloseTo(resolution.width);
+  });
+
+  it("returns from a poor sample to the open measurement with the paper settings intact", async () => {
+    const api = stubApi();
+    const el = await openCalibration(api);
+    const measurement = () =>
+      q(el, "[data-test=calibration-measurement]") as HTMLElementTagNameMap["wt-disclosure"] | null;
+    expect(measurement()?.open).toBe(false);
+    await chooseOption(el, "printer-paper-width", "58mm");
+    await chooseOption(el, "printer-resolution", "203dpi");
+    q(el, "[data-test=calibration-next]")!.click();
+    await flush(el);
+    expect(api.testPrint).not.toHaveBeenCalled();
+    q(el, "[data-test=print-sample-receipt-p1]")!.click();
+    await flush(el);
+    expect(api.sampleReceipt).toHaveBeenCalledExactlyOnceWith("p1", {
+      paperWidth: "58mm",
+      resolution: "203dpi",
+    });
+    const answer = q(el, "[data-test=calibration-sample-no]")!;
+    expect(getComputedStyle(answer.closest("fieldset")!).borderTopWidth).toBe("0px");
+    answer.click();
+    await flush(el);
+    expect(measurement()?.open).toBe(true);
+    expect((q(el, "[name=printer-paper-width]") as Dropdown).value).toBe("58mm");
+    expect((q(el, "[name=printer-resolution]") as Dropdown).value).toBe("203dpi");
+  });
+
+  it("hides the drawer when made portable and saves both changed settings", async () => {
+    const api = stubApi({
+      listPrinters: vi.fn().mockResolvedValue([{ ...printers[0]!, hasCashDrawer: true }]),
+    });
+    const el = await openStepThree(api);
+    const choice = q(el, "wt-segmented-control[name=printer-portable]");
+    expect(choice).not.toBeNull();
+    choice!.shadowRoot!.querySelectorAll<HTMLButtonElement>('[role="radio"]')[0]!.click();
+    await flush(el);
+    expect(q(el, "[name=printer-cash-drawer]")).toBeNull();
+    expect(q(el, "[name=printer-pickup-roles]")?.checkVisibility()).toBe(true);
+    q(el, "[data-test=save-printer-p1]")!.click();
+    await flush(el);
+    expect(api.updatePrinter).toHaveBeenCalledExactlyOnceWith("p1", {
+      hasCashDrawer: false,
+      portable: true,
+    });
   });
 
   it("starts at paper settings again after closing a later calibration step", async () => {
@@ -667,7 +780,7 @@ describe("guided printer calibration", () => {
         .mockResolvedValue([{ ...printers[0]!, paperWidth: "58mm", resolution: "203dpi" }]),
     });
     const el = await openCalibration(api);
-    expect(text(el, "[data-test=calibration-result-paper]")).toBe(t("printers.paper_width_58"));
+    expect(calibrationValue(el, "paper-width")).toBe("58mm");
     expect((q(el, 'wt-combobox[name="printer-qr-square"]') as Dropdown).value).toBe("203dpi");
     expect((q(el, 'wt-combobox[name="printer-ruler-number"]') as Dropdown).value).toBe("");
     q(el, "[data-test=calibration-next]")!.click();
@@ -717,24 +830,19 @@ describe("guided printer calibration", () => {
     expect(resolution.value).toBe("203dpi");
     expect(text(el, "[data-test=print-ruler-p1]")).toBe(t("printers.ruler_print"));
     expect(q(el, "[data-test=calibration-qr-question]")).toBeNull();
-    const results = q(el, "[data-test=calibration-results]")!;
-    expect(results.tagName).toBe("DL");
-    expect(results.checkVisibility()).toBe(true);
-    expect(text(el, "[data-test=calibration-result-paper]")).toBe(t("printers.paper_width_58"));
-    expect(text(el, "[data-test=calibration-result-resolution]")).toBe(
-      t("printers.resolution_203"),
-    );
-    expect(text(el, "[data-test=calibration-results]")).toContain(t("printers.paper_width"));
-    expect(text(el, "[data-test=calibration-results]")).toContain(t("printers.resolution"));
+    expect(calibrationValue(el, "paper-width")).toBe("58mm");
+    expect(calibrationValue(el, "resolution")).toBe("203dpi");
+    expect(q(el, "[data-test=calibration-results]")).toBeNull();
 
     await chooseOption(el, "printer-ruler-number", "512");
-    expect(text(el, "[data-test=calibration-result-paper]")).toBe(t("printers.paper_width_80"));
+    expect(calibrationValue(el, "paper-width")).toBe("80mm");
     expect(ruler.value).toBe("512");
     await chooseOption(el, "printer-qr-square", "180dpi");
     expect(resolution.value).toBe("180dpi");
-    expect(text(el, "[data-test=calibration-result-paper]")).toBe(t("printers.paper_width_80"));
-    expect(text(el, "[data-test=calibration-result-resolution]")).toBe(
-      t("printers.resolution_180"),
+    expect(calibrationValue(el, "paper-width")).toBe("80mm");
+    expect(calibrationValue(el, "resolution")).toBe("180dpi");
+    expect(text(el, "[data-test=calibration-results] strong")).toContain(
+      t("printers.paper_width_80"),
     );
   });
 
@@ -750,12 +858,8 @@ describe("guided printer calibration", () => {
       const el = await openCalibration(api);
       await chooseOption(el, "printer-ruler-number", rulerNumber!);
       await chooseOption(el, "printer-qr-square", resolution!);
-      expect(text(el, "[data-test=calibration-result-paper]")).toBe(
-        t(paperWidth === "58mm" ? "printers.paper_width_58" : "printers.paper_width_80"),
-      );
-      expect(text(el, "[data-test=calibration-result-resolution]")).toBe(
-        t(resolution === "180dpi" ? "printers.resolution_180" : "printers.resolution_203"),
-      );
+      expect(calibrationValue(el, "paper-width")).toBe(paperWidth);
+      expect(calibrationValue(el, "resolution")).toBe(resolution);
       expect(q(el, "[data-test=ruler-disagrees]")).toBeNull();
       q(el, "[data-test=calibration-next]")!.click();
       await flush(el);
@@ -796,21 +900,26 @@ describe("guided printer calibration", () => {
     const el = await openCalibration(stubApi());
     await chooseOption(el, "printer-ruler-number", "360");
     await chooseOption(el, "printer-ruler-number", "");
-    expect(text(el, "[data-test=calibration-result-paper]")).toBe(t("printers.paper_width_58"));
+    expect(calibrationValue(el, "paper-width")).toBe("58mm");
     expect(q(el, "[data-test=ruler-disagrees]")).toBeNull();
   });
 
-  it("has no paper-width dropdown; the ruler's answer sets the paper width", async () => {
+  it("offers direct paper settings and fills them from the ruler", async () => {
     const el = await openCalibration(stubApi());
     const names = [
       ...q(el, "[data-test=calibration-step-1]")!.querySelectorAll<HTMLElement & { name: string }>(
         "wt-combobox",
       ),
     ].map((combobox) => combobox.name);
-    expect(names).toEqual(["printer-ruler-number", "printer-qr-square"]);
-    expect(text(el, "[data-test=calibration-result-paper]")).toBe(t("printers.paper_width_80"));
+    expect(names).toEqual([
+      "printer-paper-width",
+      "printer-resolution",
+      "printer-ruler-number",
+      "printer-qr-square",
+    ]);
+    expect(calibrationValue(el, "paper-width")).toBe("80mm");
     await chooseOption(el, "printer-ruler-number", "360");
-    expect(text(el, "[data-test=calibration-result-paper]")).toBe(t("printers.paper_width_58"));
+    expect(calibrationValue(el, "paper-width")).toBe("58mm");
   });
 
   it("does not continue or save when Enter is pressed on a wizard step that has no text field", async () => {
@@ -838,70 +947,48 @@ describe("guided printer calibration", () => {
     expect(q(el, "[data-test=print-character-tables-p1]")).toBeNull();
   });
 
-  it("keeps the width step's button on its own row above the answers, and the results below them, within the form width", async () => {
-    const width = window.innerWidth,
-      height = window.innerHeight;
-    await page.viewport(1280, 800);
-    try {
-      const el = await openCalibration(stubApi());
-      const probe = document.createElement("div");
-      probe.style.width = "var(--wt-form-max-width)";
-      el.shadowRoot!.appendChild(probe);
-      const form = probe.getBoundingClientRect().width;
-      const buttonEl = q(el, "[data-test=print-ruler-p1]")!;
-      const button = buttonEl.getBoundingClientRect();
-      const answer = q(el, 'wt-combobox[name="printer-ruler-number"]')!.getBoundingClientRect();
-      const resolution = q(el, 'wt-combobox[name="printer-qr-square"]')!.getBoundingClientRect();
-      const results = q(el, "[data-test=calibration-results]")!.getBoundingClientRect();
-      const wide = q(el, '[data-test="calibration-step-1"]')!.getBoundingClientRect();
-      expect(wide.width).toBeGreaterThan(form);
-      expect(answer.width).toBeLessThan(form);
-      expect(button.bottom).toBeLessThan(Math.min(answer.top, resolution.top));
-      expect(Math.abs(button.right - resolution.right)).toBeLessThanOrEqual(2);
-      expect(results.top).toBeGreaterThan(Math.max(answer.bottom, resolution.bottom));
-      const rows = [
-        buttonEl.parentElement!,
-        q(el, 'wt-combobox[name="printer-ruler-number"]')!.parentElement!,
-        q(el, "[data-test=calibration-results]")!,
-      ];
-      // Saved 80 mm at 180 dpi draws 512 dots, so 576 brings up the warning line.
-      await chooseOption(el, "printer-ruler-number", "576");
-      rows.push(q(el, "[data-test=ruler-disagrees]")!);
-      for (const row of rows) {
-        const box = row.getBoundingClientRect();
-        expect(box.width).toBeGreaterThan(0);
-        expect(box.right - wide.left).toBeLessThanOrEqual(form + 1);
-      }
-    } finally {
-      await page.viewport(width, height);
-    }
+  it("puts the width test above the ruler and QR answers, with confirmation below", async () => {
+    const el = await openCalibration(stubApi());
+    await chooseOption(el, "printer-ruler-number", "512");
+    const box = (selector: string) => q(el, selector)!.getBoundingClientRect();
+    expect(box("[data-test=print-ruler-p1]").bottom).toBeLessThan(
+      box("[name=printer-ruler-number]").top,
+    );
+    expect(box("[name=printer-ruler-number]").bottom).toBeLessThan(
+      box("[name=printer-qr-square]").top,
+    );
+    expect(box("[name=printer-qr-square]").bottom).toBeLessThan(
+      box("[data-test=calibration-results]").top,
+    );
   });
 
-  it("ends the receipt and drawer steps' buttons where the width step's does, at a field's width", async () => {
-    const width = window.innerWidth,
-      height = window.innerHeight;
-    await page.viewport(1280, 800);
-    try {
-      const el = await openCalibration(stubApi());
-      const ruler = q(el, "[data-test=print-ruler-p1]")!.getBoundingClientRect();
-      const step = q(el, '[data-test="calibration-step-1"]')!.getBoundingClientRect();
-      // The step is wider than a field, so a button spanning it would end past the ruler's.
-      expect(step.right - ruler.right).toBeGreaterThan(8);
-      q(el, "[data-test=calibration-next]")!.click();
-      await flush(el);
-      const sample = q(el, "[data-test=print-sample-receipt-p1]")!.getBoundingClientRect();
-      expect(Math.abs(sample.right - ruler.right)).toBeLessThanOrEqual(1);
-      expect(sample.left).toBeGreaterThan(step.left);
-      q(el, "[data-test=calibration-next]")!.click();
-      await flush(el);
-      toggleSwitch(el, '[name="printer-cash-drawer"]', true);
-      await flush(el);
-      const drawer = q(el, "[data-test=test-printer-drawer]")!.getBoundingClientRect();
-      expect(Math.abs(drawer.right - ruler.right)).toBeLessThanOrEqual(1);
-      expect(drawer.left).toBeGreaterThan(step.left);
-    } finally {
-      await page.viewport(width, height);
-    }
+  it("gives the sample and drawer test secondary buttons and the segments 44 px tap targets", async () => {
+    const locale = currentLocale();
+    setLocale("es-ES");
+    onTestFinished(() => setLocale(locale));
+    const el = await openCalibration(stubApi());
+    q(el, "[data-test=calibration-next]")!.click();
+    await flush(el);
+    const sample = q(
+      el,
+      "[data-test=print-sample-receipt-p1]",
+    ) as HTMLElementTagNameMap["wt-button"];
+    expect(sample.variant).toBe("secondary");
+    q(el, "[data-test=calibration-next]")!.click();
+    await flush(el);
+    toggleSwitch(el, '[name="printer-cash-drawer"]', true);
+    await flush(el);
+    const drawer = q(el, "[data-test=test-printer-drawer]") as HTMLElementTagNameMap["wt-button"];
+    expect(drawer.variant).toBe("secondary");
+    const drawerQuestion = q(el, 'wt-segmented-control[name="printer-cash-drawer"]')!.shadowRoot!;
+    const labelText = document.createRange();
+    labelText.selectNodeContents(drawerQuestion.querySelector('[part="label"]')!);
+    expect(labelText.getClientRects()).toHaveLength(1);
+    const choices = [...drawerQuestion.querySelectorAll("[role=radio]")].map((choice) =>
+      choice.getBoundingClientRect(),
+    );
+    expect(choices[0]!.height).toBeGreaterThanOrEqual(44);
+    expect(Math.abs(choices[0]!.width - choices[1]!.width)).toBeLessThan(1);
   });
 
   it("keeps the width step's rows inside the dialog body on a Spanish phone screen", async () => {
@@ -912,6 +999,7 @@ describe("guided printer calibration", () => {
     await page.viewport(390, 844);
     try {
       const el = await openCalibration(stubApi());
+      await chooseOption(el, "printer-ruler-number", "512");
       const body = q(el, "[data-test=edit-printer-modal]")!
         .shadowRoot!.querySelector(".body")!
         .getBoundingClientRect();
@@ -947,12 +1035,15 @@ describe("guided printer calibration", () => {
   it("opens the drawer only on an explicit test and records the operator's observation", async () => {
     let complete!: () => void;
     const api = stubApi({
-      testPrinterDrawer: vi.fn().mockImplementationOnce(
-        () =>
-          new Promise((resolve) => {
-            complete = () => resolve({ jobId: "drawer-test" });
-          }),
-      ),
+      testPrinterDrawer: vi
+        .fn()
+        .mockImplementationOnce(
+          () =>
+            new Promise((resolve) => {
+              complete = () => resolve({ jobId: "drawer-test" });
+            }),
+        )
+        .mockResolvedValueOnce({ jobId: "drawer-retest" }),
     });
     const el = await openStepThree(api);
     expect(q(el, "[data-test=test-printer-drawer]")).toBeNull();
@@ -973,23 +1064,36 @@ describe("guided printer calibration", () => {
     expect(q(el, '[name="printer-drawer-result"]')).toBeNull();
     complete();
     await flush(el);
-    q(el, '[name="printer-drawer-result"][value="closed"]')!.click();
+    chooseSegment(el, '[name="printer-drawer-result"]', "closed");
     await flush(el);
     expect(q(el, '[data-test="calibration-step-3"]')!.textContent).toContain(
-      "El cajón no se abrió.",
+      t("printers.drawer_check_cable"),
     );
-    q(el, '[name="printer-drawer-result"][value="opened"]')!.click();
+    const instructions = q(el, ".calibration-checks > p")!;
+    expect(instructions.querySelector("strong")?.textContent).toBe(t("printers.drawer_test"));
+    expect(instructions.textContent?.trim().endsWith(":")).toBe(true);
+    chooseSegment(el, '[name="printer-drawer-result"]', "opened");
     await flush(el);
     expect(q(el, '[data-test="calibration-step-3"]')!.textContent).not.toContain(
-      "El cajón no se abrió.",
+      t("printers.drawer_check_cable"),
     );
+    chooseSegment(el, '[name="printer-drawer-result"]', "closed");
+    await flush(el);
+    toggleSwitch(el, '[name="printer-cash-drawer"]', false);
+    await flush(el);
+    toggleSwitch(el, '[name="printer-cash-drawer"]', true);
+    await flush(el);
+    expect(q(el, '[name="printer-drawer-result"], .calibration-checks')).toBeNull();
+    q(el, "[data-test=test-printer-drawer]")!.click();
+    await flush(el);
+    chooseSegment(el, '[name="printer-drawer-result"]', "closed");
+    await flush(el);
     q(el, "[data-test=calibration-back]")!.click();
     await flush(el);
     q(el, "[data-test=calibration-next]")!.click();
     await flush(el);
-    expect(q(el, '[name="printer-cash-drawer"]')!.shadowRoot!.querySelector("input")!.checked).toBe(
-      true,
-    );
+    expect((q(el, '[name="printer-cash-drawer"]') as Dropdown).value).toBe("yes");
+    expect((q(el, '[name="printer-drawer-result"]') as Dropdown).value).toBe("closed");
     q(el, "[data-test=save-printer-p1]")!.click();
     await flush(el);
     expect(api.updatePrinter).toHaveBeenCalledExactlyOnceWith("p1", { hasCashDrawer: true });
@@ -1001,9 +1105,7 @@ describe("guided printer calibration", () => {
       testPrinterDrawer: vi.fn().mockRejectedValue({ code: "printer.not_found" }),
     });
     const el = await openStepThree(api);
-    expect(q(el, '[name="printer-cash-drawer"]')!.shadowRoot!.querySelector("input")!.checked).toBe(
-      true,
-    );
+    expect((q(el, '[name="printer-cash-drawer"]') as Dropdown).value).toBe("yes");
     q(el, "[data-test=test-printer-drawer]")!.click();
     await flush(el);
     expect(await bottomOf(el, footerOf("edit-printer-modal"))).toBe(
@@ -7135,7 +7237,7 @@ describe("printer layout settings", () => {
     const { el } = await mountWidget<PrintersScreen>("dashboard-printers-screen", { api });
     await flush(el);
     await openPrinter(el, "p1");
-    expect(text(el, "[data-test=calibration-result-paper]")).toBe(t("printers.paper_width_80"));
+    expect(calibrationValue(el, "paper-width")).toBe("80mm");
     await chooseOption(el, "printer-ruler-number", "384");
     await chooseOption(el, "printer-qr-square", "203dpi");
     q(el, "[data-test=calibration-next]")!.click();
@@ -7270,13 +7372,13 @@ describe("printer setup refinements", () => {
     q(el, "[data-test=calibrate-printer-details]")!.click();
     await flush(el);
     await chooseOption(el, "printer-ruler-number", "360");
-    expect(text(el, "[data-test=calibration-result-paper]")).toBe(t("printers.paper_width_58"));
+    expect(calibrationValue(el, "paper-width")).toBe("58mm");
     await clickAndAwaitClose(el, "edit-printer-modal", "cancel-edit-printer");
     await flush(el);
     expect(api.updatePrinter).not.toHaveBeenCalled();
     q(el, "[data-test=calibrate-printer-details]")!.click();
     await flush(el);
-    expect(text(el, "[data-test=calibration-result-paper]")).toBe(t("printers.paper_width_80"));
+    expect(calibrationValue(el, "paper-width")).toBe("80mm");
   });
 });
 
@@ -8404,7 +8506,10 @@ describe("printers-screen printer editor edges", () => {
     },
   );
 
-  it("Calibrate opens a standard-width modal at the medium height and keeps it on the next step", async () => {
+  it("fits the calibration window to its content as the step changes", async () => {
+    const viewport = [innerWidth, innerHeight] as const;
+    onTestFinished(() => page.viewport(...viewport));
+    await page.viewport(1280, 900);
     const { el } = await mountWidget<PrintersScreen>("dashboard-printers-screen", {
       api: stubApi(),
     });
@@ -8412,11 +8517,14 @@ describe("printers-screen printer editor edges", () => {
     await openCalibration(el);
     const modal = q(el, "[data-test=edit-printer-modal]")!;
     expect(modal.getAttribute("size")).toBe("standard");
-    expect(modal.getAttribute("height")).toBe("medium");
+    const dialog = modal.shadowRoot!.querySelector("dialog")!;
+    const knownSize = dialog.getBoundingClientRect().height;
+    await openMeasurement(el);
+    await expect.poll(() => dialog.getBoundingClientRect().height).toBeGreaterThan(knownSize);
     q(el, "[data-test=calibration-next]")!.click();
     await flush(el);
     expect(q(el, "[data-test=calibration-step-2]")!.checkVisibility()).toBe(true);
-    expect(q(el, "[data-test=edit-printer-modal]")!.getAttribute("height")).toBe("medium");
+    expect(dialog.getBoundingClientRect().height).toBeLessThan(knownSize);
   });
 
   it("refuses a sample receipt while the printer has no name", async () => {
@@ -11170,9 +11278,7 @@ describe("Bluetooth calibration transport outcomes", () => {
       q(el, "[data-test=calibration-next]")!.click();
       await flush(el);
     }
-    (q(el, 'wt-switch[name="printer-cash-drawer"]') as HTMLElement).dispatchEvent(
-      new CustomEvent("wt-change", { detail: { checked: true }, bubbles: true, composed: true }),
-    );
+    toggleSwitch(el, '[name="printer-cash-drawer"]', true);
     await flush(el);
     q(el, "[data-test=test-printer-drawer]")!.click();
     await flush(el);
@@ -11494,30 +11600,22 @@ describe("portable printers, their QR label and their NFC sticker", () => {
     return el;
   }
 
-  it("names the portable switch Portable printer and explains it under the switch", async () => {
+  it("asks about portability first, without a hint", async () => {
     const el = await openLastStep(stubApi());
-    const toggle = q(el, "wt-switch[name=printer-portable]") as HTMLElementTagNameMap["wt-switch"];
-    expect(toggle.label).toBe(t("printers.portable"));
-    expect(toggle.description).toBe(t("printers.portable_hint"));
-    const hint = toggle.nextElementSibling as HTMLElement;
-    expect(hint.matches("p.hint")).toBe(true);
-    expect(hint.textContent!.trim()).toBe(t("printers.portable_hint"));
-    expect(hint.checkVisibility()).toBe(true);
-    expect(hint.getAttribute("aria-hidden")).toBe("true");
-    expect(toggle.parentElement!.children).toHaveLength(2);
-  });
-
-  it("heads the last step for both the drawer and portable use", async () => {
-    const el = await openLastStep(stubApi());
-    const step = q(el, "[data-test=calibration-step-3]")!;
-    expect(step.querySelector("h2")!.textContent!.trim()).toBe(t("printers.calibration_drawer"));
+    const portable = q(
+      el,
+      "wt-segmented-control[name=printer-portable]",
+    ) as HTMLElementTagNameMap["wt-segmented-control"];
+    expect(portable.label).toBe(t("printers.portable_question"));
+    expect(portable.hint).toBe("");
+    expect(portable.value).toBe("no");
+    const drawer = q(el, "wt-segmented-control[name=printer-cash-drawer]")!;
+    expect(
+      portable.compareDocumentPosition(drawer) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
     toggleSwitch(el, '[name="printer-cash-drawer"]', true);
     await flush(el);
-    const drawerTest = q(el, "[data-test=test-printer-drawer]")!;
-    const portableSwitch = q(el, '[name="printer-portable"]')!;
-    expect(
-      drawerTest.compareDocumentPosition(portableSwitch) & Node.DOCUMENT_POSITION_FOLLOWING,
-    ).toBeTruthy();
+    expect(q(el, "[data-test=test-printer-drawer]")?.checkVisibility()).toBe(true);
   });
 
   it("shows Portable printer on the printer's details", async () => {
@@ -11885,7 +11983,7 @@ describe("Deleting a printer", () => {
     },
   );
 
-  it("says to turn the drawer setting on before assigning the printer to a till", async () => {
+  it("says the drawer setting is off and links to Edit under Close first", async () => {
     const { el } = await mounted({
       getPrinterDeleteImpact: vi.fn(async () => ({
         ...kitchenImpact,
@@ -11895,7 +11993,8 @@ describe("Deleting a printer", () => {
     await openDelete(el, "p1");
     const root = dialogOf(el)!.shadowRoot!;
     const guidance = root.querySelector('[data-test="delete-guidance"]')!;
-    expect(guidance.textContent).toContain(t("printers.drawer_attached"));
+    expect(guidance.textContent).toContain(t("printers.drawer_delete_close_first"));
+    expect(guidance.textContent).toContain(t("printers.drawer_delete_attach"));
     expect(guidance.querySelector("a")?.getAttribute("href")).toBe(
       "/printers/view/printers/printer/p1/editor/edit",
     );

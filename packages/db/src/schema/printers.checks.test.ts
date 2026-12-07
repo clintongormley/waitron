@@ -49,6 +49,26 @@ describe("printer row constraints", () => {
     expect(checkFailed(error, "printers_held_portable_ck")).toBe(true);
   });
 
+  it("refuses inserting a portable receipt printer with a drawer", async () => {
+    const error = await captureError(() =>
+      withTransaction(suite.db, async (tx) => {
+        tx.run(sql`insert into printers (id, name, transport, host, portable, has_cash_drawer)
+          values (${newId()}, 'Printer', 'network_tcp', '10.0.0.5', 1, 1)`);
+      }),
+    );
+    expect(checkFailed(error, "printers_portable_drawer_ck")).toBe(true);
+  });
+
+  it("refuses attaching a drawer to a portable printer", async () => {
+    const id = await insertPrinter();
+    const error = await captureError(() =>
+      withTransaction(suite.db, async (tx) => {
+        tx.run(sql`update printers set has_cash_drawer = 1 where id = ${id}`);
+      }),
+    );
+    expect(checkFailed(error, "printers_portable_drawer_ck")).toBe(true);
+  });
+
   it("lets one device hold two portable printers", async () => {
     const first = await insertPrinter({ holder: deviceId, time: heldAt });
     const second = await insertPrinter({ holder: deviceId, time: heldAt });
