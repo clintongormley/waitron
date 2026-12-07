@@ -1,6 +1,11 @@
 import { afterEach, expect, it, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
-import { cleanup, mount as mountHost } from "@waitron/ui/src/test-helpers.js";
+import {
+  cleanup,
+  loadPhoneFont,
+  mount as mountHost,
+  PHONE_FONT,
+} from "@waitron/ui/src/test-helpers.js";
 import type {
   AttendanceDayView,
   AttendanceLookups,
@@ -809,13 +814,14 @@ it.each([
   "wraps a dated clock-out clear of the worked total at $width px (dashboard: $dashboard, wider letters: $wide)",
   async ({ width, dashboard, wide }) => {
     const size = { width: window.innerWidth, height: window.innerHeight };
+    const font = await loadPhoneFont();
     await page.viewport(width, 844);
     try {
       const overnight = [
         { kind: "in", at: "2026-10-13T18:00:00.000Z", offsetMinutes: 120, automatic: false },
         { kind: "out", at: "2026-10-13T23:30:00.000Z", offsetMinutes: 120, automatic: false },
       ] as const;
-      const { root } = await mount(
+      const { el, root } = await mount(
         {
           items: [],
           finishedDays: [
@@ -826,8 +832,10 @@ it.each([
         },
         { dashboard, lookups: longNames },
       );
+      el.style.setProperty("--wt-font-family", PHONE_FONT);
       const rows = [...root.querySelectorAll(".finished li")];
       const [dated, ownRange, sameDay] = rows.map((row) => row.querySelector(".time-range")!);
+      expect(getComputedStyle(dated!).fontFamily).toBe(PHONE_FONT);
       // Wider letters stand in for a device whose fonts are wider than this machine's.
       if (wide) (dated as HTMLElement).style.letterSpacing = "2px";
       expect(dated!.textContent).toBe("20:00 – Wed 14 Oct 01:30");
@@ -853,6 +861,7 @@ it.each([
       ]);
       expect([ownRange, sameDay].map((range) => lineCount(range!))).toEqual([1, 1]);
     } finally {
+      document.fonts.delete(font);
       await page.viewport(size.width, size.height);
     }
   },

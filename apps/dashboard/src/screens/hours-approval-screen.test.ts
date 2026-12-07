@@ -8,6 +8,7 @@ import type {
 } from "@waitron/dashboard-modules";
 import type { LitElement } from "lit";
 import { cleanupWidgets, mountWidget, streamsOver } from "../widgets/test-helpers.js";
+import { loadPhoneFont, PHONE_FONT } from "@waitron/ui/src/test-helpers.js";
 import { currentLocale, setLocale } from "../i18n/t.js";
 import { codeMessage } from "../i18n/codes.js";
 import { es } from "../i18n/strings.js";
@@ -451,9 +452,13 @@ it.each([
 
 it("at 1440 px, the My hours link's text sits on the line of the chosen worker's name", async () => {
   const size = { width: window.innerWidth, height: window.innerHeight };
+  const font = await loadPhoneFont();
   await page.viewport(1440, 900);
   try {
     const m = await mount();
+    m.el.style.setProperty("--wt-font-family", PHONE_FONT);
+    // CI's Linux Chromium places each glyph at a whole pixel; this sentence has about 10 px to spare.
+    m.el.style.textRendering = "geometricPrecision";
     await change(m.root, "attendancePerson", "manager");
     const middle = (element: Element) => {
       const box = element.getBoundingClientRect();
@@ -463,8 +468,10 @@ it("at 1440 px, the My hours link's text sits on the line of the chosen worker's
       .querySelector("[name=attendancePerson]")!
       .shadowRoot!.querySelector("[part=value]")!;
     const ownHours = m.root.querySelector("a[data-own-hours]")!;
+    expect(getComputedStyle(ownHours).fontFamily).toBe(PHONE_FONT);
     expect(Math.abs(middle(ownHours) - middle(workerName))).toBeLessThanOrEqual(3);
   } finally {
+    document.fonts.delete(font);
     await page.viewport(size.width, size.height);
   }
 });
