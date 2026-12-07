@@ -152,9 +152,6 @@ export const productRowStyles = css`
     display: inline-block;
     max-inline-size: 100%;
   }
-  wt-data-table[narrow]::part(vat-note) {
-    display: block;
-  }
   wt-data-table::part(price-amount) {
     white-space: normal;
   }
