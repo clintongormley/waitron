@@ -1,7 +1,7 @@
 // Layer: the Discount sheet's steps, taps and events. Every money and choice case lives in
 // state/discount-answers.test.ts; these check only which step shows what and what each tap sends.
 import { formatMoney } from "@waitron/shared";
-import { afterEach, beforeEach, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import type { AdjustmentPreview, AdjustmentReason } from "../api/payments-api.js";
 import { codeMessage } from "../i18n/codes.js";
@@ -363,6 +363,70 @@ it("the button stays disabled while the typed value is empty", async () => {
   await tap(el, '[data-kind="amount"]');
   expect((button(el) as unknown as { disabled: boolean }).disabled).toBe(true);
   expect(previews).toEqual([]);
+});
+
+describe("the button's amount on a 390 px phone", () => {
+  const dot = (el: TillDiscountSheet) => find(el, "[data-discount-dot]");
+  const off = (el: TillDiscountSheet) => find(el, "[data-discount-off]");
+  const words = (el: TillDiscountSheet) => find(el, "[data-discount-words]")!;
+  const lines = (element: Element) =>
+    new Set([...element.getClientRects()].map((rect) => Math.round(rect.top))).size;
+  beforeEach(() => page.viewport(390, 844));
+  afterEach(() => page.viewport(1280, 900));
+
+  it("keeps words and amount on one line with the dot where they fit", async () => {
+    const { el } = await mount();
+    await tap(el, '[data-reason="Complaint"]');
+    await answer(el, preview());
+    expect(buttonText(el)).toBe("Make 1 Croquettes free ·\u00a0−\u2060€7.80");
+    expect(lines(button(el).querySelector("[data-discount-label]")!)).toBe(1);
+    expect(getComputedStyle(dot(el)!).display).not.toBe("none");
+  });
+
+  it.each([
+    ["en", "Hand-cut Iberian ham croquettes with garlic mayonnaise"],
+    ["es", "Croquetas caseras de jamón ibérico con alioli de la casa"],
+    ["es", "Croquettes"],
+  ])(
+    "in %s, puts the amount on its own line, with no dot, where they do not fit: %s",
+    async (locale, name) => {
+      setLocale(locale);
+      const { el } = await mount({ target: { ...row, name } });
+      await tap(el, '[data-reason="Regular"]');
+      await tap(el, "[data-quick='20']");
+      await answer(el, preview({ reduction: "3.12" }));
+      expect(getComputedStyle(dot(el)!).display).toBe("none");
+      expect(off(el)!.textContent).toBe(`−\u2060${formatMoney("3.12", currentLocale())}`);
+      expect(lines(off(el)!)).toBe(1);
+      expect(off(el)!.getBoundingClientRect().top).toBeGreaterThanOrEqual(
+        words(el).getBoundingClientRect().bottom - 1,
+      );
+      expect(button(el).getBoundingClientRect().right).toBeLessThanOrEqual(390);
+    },
+  );
+
+  it("says a typed € amount once when the box takes off exactly that", async () => {
+    const { el } = await mount();
+    await tap(el, '[data-reason="Regular"]');
+    await tap(el, '[data-kind="amount"]');
+    const field = find(el, 'wt-price-input[name="amount"]')!;
+    field.dispatchEvent(
+      new CustomEvent("wt-change", { detail: { value: "5" }, bubbles: true, composed: true }),
+    );
+    await settle(el);
+    field.dispatchEvent(
+      new KeyboardEvent("keydown", {
+        key: "Enter",
+        bubbles: true,
+        composed: true,
+        cancelable: true,
+      }),
+    );
+    await answer(el, preview({ reduction: "5.00" }));
+    expect(buttonText(el)).toBe("Take €5.00 off 1 Croquettes");
+    expect(off(el)).toBeNull();
+    expect(dot(el)).toBeNull();
+  });
 });
 
 it("How much opening on Free asks its preview at once; the button is busy until it comes, then confirms", async () => {

@@ -9,6 +9,7 @@ import "@waitron/ui/src/components/wt-step-sheet.js";
 import type { AdjustmentPreview, AdjustmentReason } from "../api/payments-api.js";
 import { currentLocale, fill, t } from "../i18n/t.js";
 import {
+  buttonParts,
   buttonWords,
   count,
   countError,
@@ -91,6 +92,15 @@ export class TillDiscountSheet extends LitElement {
       .go wt-button {
         display: block;
       }
+      [data-discount-off] {
+        white-space: nowrap;
+      }
+      .stacked [data-discount-dot] {
+        display: none;
+      }
+      .stacked [data-discount-off] {
+        display: block;
+      }
     `,
   ];
 
@@ -134,6 +144,9 @@ export class TillDiscountSheet extends LitElement {
   /** The preview on hand when `#asked` was sent, which answers an earlier choice. */
   #stale: AdjustmentPreview | null = null;
   #key?: string;
+  /** The button's words, watched so the amount moves to its own line when they do not fit one. */
+  #label: Element | null = null;
+  readonly #labelResize = new ResizeObserver(() => requestAnimationFrame(() => this.#stack()));
 
   #state(): DiscountState | null {
     const { target, reason } = this;
@@ -217,6 +230,37 @@ export class TillDiscountSheet extends LitElement {
       this.#current() !== null
     )
       this.step = "how-much";
+  }
+
+  override updated(): void {
+    const label = this.renderRoot.querySelector("[data-discount-label]");
+    if (label !== this.#label) {
+      this.#labelResize.disconnect();
+      if (label !== null) this.#labelResize.observe(label);
+      this.#label = label;
+    }
+    this.#stack();
+  }
+
+  override disconnectedCallback(): void {
+    super.disconnectedCallback();
+    this.#labelResize.disconnect();
+    this.#label = null;
+  }
+
+  /** Puts the amount on its own line, without its dot, unless the words and amount fit one line. */
+  #stack(): void {
+    const label = this.#label;
+    if (label === null) return;
+    label.classList.remove("stacked");
+    const off = label.querySelector("[data-discount-off]");
+    const lines = label.querySelector("[data-discount-words]")!.getClientRects();
+    if (off === null || lines.length === 0) return;
+    const tops = new Set([...lines].map((line) => Math.round(line.top)));
+    label.classList.toggle(
+      "stacked",
+      tops.size > 1 || off.getBoundingClientRect().top >= lines[0]!.bottom - 1,
+    );
   }
 
   #emit(name: string, detail: unknown = {}): void {
@@ -529,9 +573,20 @@ export class TillDiscountSheet extends LitElement {
           .loading=${this.busy}
           .disabled=${!this.busy && current === null && !this.#filled()}
           @click=${() => this.#press()}
-          >${buttonWords(state, this.busy ? null : current)}</wt-button
+          >${this.#buttonLabel(state, this.busy ? null : current)}</wt-button
         >
       </div>`;
+  }
+
+  #buttonLabel(state: DiscountState, preview: AdjustmentPreview | null) {
+    const { words, off } = buttonParts(state, preview);
+    return html`<span data-discount-label
+      ><span data-discount-words>${words}</span>${
+        off === null
+          ? nothing
+          : html`<span data-discount-dot> · </span><span data-discount-off>${off}</span>`
+      }</span
+    >`;
   }
 
   override render() {

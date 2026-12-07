@@ -10,6 +10,7 @@ import type { AdjustmentPreview, AdjustmentReason } from "../api/payments-api.js
 import {
   appliesAtOnce,
   approvalText,
+  buttonParts,
   buttonWords,
   countError,
   coveredAmount,
@@ -581,6 +582,90 @@ describe("buttonWords", () => {
         preview({ reduction: "5.00" }),
       ),
     ).toBe(`Take 12.5% off the bill ·\u00a0−\u2060${money("5.00")}`);
+  });
+
+  it("says a typed € amount once when the box takes off exactly that, and shows a nearest amount", () => {
+    const typed = state({ reason: amount, target: burger, value: "5" });
+    expect(buttonWords(typed, preview({ reduction: "5.00" }))).toBe(
+      `Take ${money("5.00")} off Burger`,
+    );
+    expect(buttonParts(typed, preview({ reduction: "5.00" }))).toEqual({
+      words: `Take ${money("5.00")} off Burger`,
+      off: null,
+    });
+    expect(buttonWords(typed, preview({ reduction: "4.98" }))).toBe(
+      `Take ${money("5.00")} off Burger ·\u00a0−\u2060${money("4.98")}`,
+    );
+    const onTwo = state({ reason: amount, count: "2", value: "5,50" });
+    expect(buttonWords(onTwo, preview({ reduction: "5.50" }))).toBe(
+      `Take ${money("5.50")} off 2 Burger`,
+    );
+    const onBill = state({ reason: regular, target: bill("40.00"), kind: "amount", value: "12" });
+    expect(buttonWords(onBill, preview({ reduction: "12.00" }))).toBe(
+      `Take ${money("12.00")} off the bill`,
+    );
+    expect(
+      buttonParts(state({ reason: percent, value: "10" }), preview({ reduction: "10.00" })),
+    ).toEqual({
+      words: "Take 10% off 3 Burger",
+      off: `−\u2060${money("10.00")}`,
+    });
+    expect(
+      buttonParts(state({ reason: free, count: "2" }), preview({ reduction: "24.00" })),
+    ).toEqual({
+      words: "Make 2 Burger free",
+      off: `−\u2060${money("24.00")}`,
+    });
+    expect(buttonParts(typed, null)).toEqual({
+      words: `Take ${money("5.00")} off Burger`,
+      off: null,
+    });
+    setLocale("es");
+    expect(buttonWords(typed, preview({ reduction: "5.00" }))).toBe(
+      `Descontar ${money("5.00")} de Burger`,
+    );
+  });
+
+  it("says a typed € amount once when the box takes off exactly that, and shows a nearest amount", () => {
+    const typed = state({ reason: amount, target: burger, value: "5" });
+    expect(buttonWords(typed, preview({ reduction: "5.00" }))).toBe(
+      `Take ${money("5.00")} off Burger`,
+    );
+    expect(buttonParts(typed, preview({ reduction: "5.00" }))).toEqual({
+      words: `Take ${money("5.00")} off Burger`,
+      off: null,
+    });
+    expect(buttonWords(typed, preview({ reduction: "4.98" }))).toBe(
+      `Take ${money("5.00")} off Burger ·\u00a0−\u2060${money("4.98")}`,
+    );
+    const onTwo = state({ reason: amount, count: "2", value: "5,50" });
+    expect(buttonWords(onTwo, preview({ reduction: "5.50" }))).toBe(
+      `Take ${money("5.50")} off 2 Burger`,
+    );
+    const onBill = state({ reason: regular, target: bill("40.00"), kind: "amount", value: "12" });
+    expect(buttonWords(onBill, preview({ reduction: "12.00" }))).toBe(
+      `Take ${money("12.00")} off the bill`,
+    );
+    expect(
+      buttonParts(state({ reason: percent, value: "10" }), preview({ reduction: "10.00" })),
+    ).toEqual({
+      words: "Take 10% off 3 Burger",
+      off: `−\u2060${money("10.00")}`,
+    });
+    expect(
+      buttonParts(state({ reason: free, count: "2" }), preview({ reduction: "24.00" })),
+    ).toEqual({
+      words: "Make 2 Burger free",
+      off: `−\u2060${money("24.00")}`,
+    });
+    expect(buttonParts(typed, null)).toEqual({
+      words: `Take ${money("5.00")} off Burger`,
+      off: null,
+    });
+    setLocale("es");
+    expect(buttonWords(typed, preview({ reduction: "5.00" }))).toBe(
+      `Descontar ${money("5.00")} de Burger`,
+    );
   });
 
   it("speaks Spanish", () => {

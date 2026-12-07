@@ -264,8 +264,12 @@ export function quickPercents(reason: AdjustmentReason): number[] {
   return QUICK_PERCENTS.filter((percent) => limit === null || percent * 100 <= limit);
 }
 
-/** The button's words, then what the box's preview says comes off once it is read. */
-export function buttonWords(state: DiscountState, preview: AdjustmentPreview | null): string {
+/** The button's words, and what the box's preview says comes off once it is read, unless the
+ * words already name that amount: a typed € amount the box takes off whole. */
+export function buttonParts(
+  state: DiscountState,
+  preview: AdjustmentPreview | null,
+): { words: string; off: string | null } {
   const typed = typedNumber(state.value);
   const off =
     state.kind === "percent"
@@ -284,7 +288,21 @@ export function buttonWords(state: DiscountState, preview: AdjustmentPreview | n
       : partial(state)
         ? fill(t("discount.take_off"), { off, n, dish })
         : fill(t("discount.take_off_one"), { off, dish });
-  return preview === null ? words : `${words} ·\u00a0−\u2060${money(preview.reduction)}`;
+  const named =
+    state.kind === "amount" &&
+    TYPED_AMOUNT.test(typed) &&
+    preview !== null &&
+    compareDecimal(decimal(typed), decimal(preview.reduction)) === 0;
+  return {
+    words,
+    off: preview === null || named ? null : `−\u2060${money(preview.reduction)}`,
+  };
+}
+
+/** The button's words, then what the box's preview says comes off, after a dot. */
+export function buttonWords(state: DiscountState, preview: AdjustmentPreview | null): string {
+  const { words, off } = buttonParts(state, preview);
+  return off === null ? words : `${words} ·\u00a0${off}`;
 }
 
 /**
