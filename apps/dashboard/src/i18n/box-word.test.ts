@@ -16,9 +16,6 @@ const EQUIPO = /\bequipos?\b/i;
 // One occurrence of each is allowed, so another "equipo" added to the entry is still seen.
 const OTHER_EQUIPOS: Record<string, string[]> = {
   "nav.group.team": ["Equipo"],
-  "printers.agent_host": ["Equipo"],
-  "printers.address": ["Equipo"],
-  "printers.host_required": ["nombre de equipo"],
   "code:device.equipment_held": ["ese equipo"],
 };
 

@@ -22,9 +22,27 @@ it("registers the dashboard's alert wording on import", () => {
   );
 });
 
-it.each(["ca-ES", "ca-ES-valencia"])("names the blocked printer and job count in %s", (locale) => {
-  expect(alertMessage("printer.jobs_waiting", { count: 2, printer: "Epson" }, locale)).toBe(
+it.each([
+  ["en-GB", "1 print job is stuck at “Epson”.", "2 print jobs are stuck at “Epson”."],
+  [
+    "es-ES",
+    "1 trabajo de impresión atascado en «Epson».",
+    "2 trabajos de impresión atascados en «Epson».",
+  ],
+  [
+    "ca-ES",
+    "1 treball d’impressió encallat a «Epson».",
     "Treballs d’impressió encallats a «Epson»: 2.",
+  ],
+  [
+    "ca-ES-valencia",
+    "1 treball d’impressió encallat a «Epson».",
+    "Treballs d’impressió encallats a «Epson»: 2.",
+  ],
+])("agrees with one and several waiting print jobs in %s", (locale, one, several) => {
+  expect(alertMessage("printer.jobs_waiting", { count: 1, printer: "Epson" }, locale)).toBe(one);
+  expect(alertMessage("printer.jobs_waiting", { count: 2, printer: "Epson" }, locale)).toBe(
+    several,
   );
 });
 

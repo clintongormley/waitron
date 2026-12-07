@@ -17,10 +17,6 @@ reopen **Add a printer**. Choose **Use this agent** beside the agent that can re
 A Bluetooth printer must be in pairing mode first. Choose **Pair and add** beside it, enter its
 PIN and choose **Pair and add** again. For a new printer, the name dialog opens: choose **Add**.
 
-If your Debian box does not detect a TP-Link UB500 USB Bluetooth adapter, run `sudo apt update`
-and `sudo apt install firmware-realtek` on the box. The package comes from Debian's
-`non-free-firmware` source. Unplug the adapter, plug it back in and try **Add a printer** again.
-
 If a network printer is not found, select the **Check a known address** heading, type its IP address and choose
 **Connect**. When Waitron finds it, choose **Add** if offered or **Close** to leave the search.
 
@@ -58,6 +54,16 @@ on the printer's details runs it again.
 ## Printer details {#printer-details}
 
 Choose a printer's row in the **Printers** tab, or its name in the **Print queue**, to open its details. To open another printer in a new tab, Ctrl-click its row (Cmd-click on a Mac).
+
+The status at the top tells you when it last printed and names a reported failure. If jobs are
+waiting, choose **See them** to open the **Print queue** for this printer. Under **Prints**,
+look for the type of printout you need. Open a linked profile, department or station to check its
+assignment. Under **Connection**, check **Connected by** for the receipt printer's
+saved address or identifier.
+
+If a network printer can't be reached, check that it is switched on and its network cable is in.
+If a USB or Bluetooth printer can't be reached, check its connection to the agent that reaches it.
+
 For a receipt printer, choose **Edit** to change its name, paper width, print resolution,
 cash drawer or portability. For a network printer, you can also change the address and type the port number.
 Turn on **Is it portable?** to choose what it prints when someone picks it up.
@@ -96,7 +102,7 @@ sticker they tap instead.
 
 ## Print queue {#print-queue}
 
-Open **Print queue** to see why a job is waiting. On a phone, scroll across the table to see dates. To add or remove a computer that prints, see [Print agents](printers.md#print-agents). If no print agent sees a USB or Bluetooth
+Open **Print queue** to see why a job is waiting. Filter by printer to see its jobs together. On a phone, scroll across the table to see dates. To add or remove a computer that prints, see [Print agents](printers.md#print-agents). If no print agent sees a USB or Bluetooth
 printer, check the printer connection and its print agent. A connection message can appear
 alongside the last reported printing error. For a failed send, the status names the reason, with
 the printer and the number of failed attempts below it. The preview shows the same reason.

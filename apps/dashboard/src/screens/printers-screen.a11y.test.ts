@@ -382,6 +382,24 @@ function bluetoothApi(overrides: Partial<DashboardApi> = {}): DashboardApi {
   });
 }
 
+it("moves keyboard focus to Print queue after following the waiting jobs control", async () => {
+  history.replaceState(null, "", "/printers/view/printers");
+  const { el } = await mountWidget<PrintersScreen>("dashboard-printers-screen", {
+    api: stubApi(false, {
+      listPrinters: vi.fn().mockResolvedValue([{ ...printers[0], pendingJobs: 1 }]),
+    }),
+  });
+  await flush(el);
+  await openPrinter(el);
+  const see = q(el, "[data-test=see-waiting-print-jobs]");
+  expect(see).not.toBeNull();
+  see!.focus();
+  await userEvent.keyboard("{Enter}");
+  const tabs = q(el, "wt-tabs")!.shadowRoot!;
+  await expect.poll(() => tabs.activeElement?.getAttribute("data-key")).toBe("queue");
+  expect(tabs.activeElement?.getAttribute("aria-selected")).toBe("true");
+});
+
 describe.each(["light", "dark"] as const)("printers-screen a11y (%s theme)", (theme) => {
   it.each(["en", "es-ES"] as const)(
     "keeps the phone agent action accessible in %s",
@@ -410,26 +428,71 @@ describe.each(["light", "dark"] as const)("printers-screen a11y (%s theme)", (th
     },
   );
 
-  it.each([390, 1280])("renders printer status accessibly at %ipx", async (width) => {
-    await page.viewport(width, 900);
-    const { el, host } = await mountWidget<PrintersScreen>(
-      "dashboard-printers-screen",
-      { api: stubApi() },
-      theme,
-    );
-    await flush(el);
-    q(el, "wt-tabs")!
-      .shadowRoot!.querySelector<HTMLButtonElement>('[data-key="printers"]')!
-      .click();
-    await flush(el);
-    printerRowLink(el, "p1").click();
-    await flush(el);
-    expect(q(el, "[data-test=printer-status]")!.checkVisibility()).toBe(true);
-    expect(el.scrollWidth).toBeLessThanOrEqual(width);
-    await expectNoA11yViolations(host);
-    await page.screenshot();
-    await page.viewport(1280, 900);
-  });
+  it.each([390, 1280])(
+    "keeps the failed printer’s queue link accessible at %ipx",
+    async (width) => {
+      await page.viewport(width, 900);
+      const failed = {
+        ...printers[0],
+        pendingJobs: 3,
+        lastDeliveryFailure: "print_job.connection_refused",
+        lastDeliveryFailureAt: "2026-08-25T13:00:00.000Z",
+      };
+      const api = stubApi(false, {
+        listPrinters: vi.fn().mockResolvedValue([failed]),
+        listPrinterProfiles: vi.fn().mockResolvedValue([]),
+        listPrinterStationNames: vi
+          .fn()
+          .mockResolvedValue([{ printerId: "p1", stationId: "s1", stationName: "Grill" }]),
+      });
+      const { el, host } = await mountWidget<PrintersScreen>(
+        "dashboard-printers-screen",
+        { api, canOpen: () => true },
+        theme,
+      );
+      await flush(el);
+      q(el, "wt-tabs")!
+        .shadowRoot!.querySelector<HTMLButtonElement>('[data-key="printers"]')!
+        .click();
+      await flush(el);
+      printerRowLink(el, "p1").click();
+      await flush(el);
+      expect(q(el, "[data-test=printer-status]")!.checkVisibility()).toBe(true);
+      expect(el.scrollWidth).toBeLessThanOrEqual(width);
+      const summary = q(el, "[data-test=printer-section-status]")!;
+      const body = q(el, "[data-test=printer-details-body]")!;
+      expect
+        .soft(summary.getBoundingClientRect().right)
+        .toBeCloseTo(body.getBoundingClientRect().right, 0);
+      const link = q(el, "[data-test=see-waiting-print-jobs]")!.shadowRoot!.querySelector(
+        "button",
+      )!;
+      expect.soft(link.getBoundingClientRect().height).toBeGreaterThanOrEqual(44);
+      const paragraph = summary.querySelector("p")!;
+      const content = [...paragraph.childNodes].find(
+        (node) => node.nodeType === Node.TEXT_NODE && node.textContent!.includes("espera"),
+      )!;
+      const line = document.createRange();
+      line.selectNodeContents(content);
+      const lastLine = [...line.getClientRects()].filter((rect) => rect.width > 0).at(-1)!;
+      const linkText = document.createRange();
+      linkText.selectNodeContents(q(el, "[data-test=see-waiting-print-jobs]")!);
+      expect.soft(linkText.getBoundingClientRect().top - lastLine.top).toBeLessThan(24);
+      const tickets = q(el, "[data-test=printer-used-by-stations]")!;
+      const noTills = q(el, "[data-test=printer-prints-receipt]")!;
+      line.selectNodeContents(tickets.previousElementSibling!);
+      const lastTicketsLine = [...line.getClientRects()].filter((rect) => rect.width > 0).at(-1)!;
+      line.selectNodeContents(noTills.previousElementSibling!);
+      const nextLabelLine = [...line.getClientRects()].find((rect) => rect.width > 0)!;
+      expect.soft(nextLabelLine.top - lastTicketsLine.top).toBeLessThan(30);
+      expect
+        .soft(tickets.querySelector("a")!.getBoundingClientRect().height)
+        .toBeGreaterThanOrEqual(44);
+      await expectNoA11yViolations(host);
+      await page.screenshot();
+      await page.viewport(1280, 900);
+    },
+  );
   it.each([390, 1280])(
     "renders the agents, printers and jobs lists accessibly at %ipx",
     async (width) => {
@@ -697,7 +760,7 @@ describe.each(["light", "dark"] as const)("printers-screen a11y (%s theme)", (th
     await vi.waitFor(() => expect(q(el, "[name=printer-pickup-roles]")).not.toBeNull());
     await expectNoA11yViolations(host);
   });
-  it("renders the Used by group, its links and its empty state accessibly", async () => {
+  it("renders Prints, its links and its empty state accessibly", async () => {
     const { el, host } = await mountWidget<PrintersScreen>(
       "dashboard-printers-screen",
       {
@@ -724,7 +787,7 @@ describe.each(["light", "dark"] as const)("printers-screen a11y (%s theme)", (th
     );
     await flush(el);
     await openPrinter(el);
-    expect(q(el, "[data-test=printer-section-used-by]")!.querySelectorAll("a")).toHaveLength(3);
+    expect(q(el, "[data-test=printer-section-used-by]")!.querySelectorAll("a")).toHaveLength(9);
     await expectNoA11yViolations(host);
     cleanupWidgets();
     const empty = await mountWidget<PrintersScreen>(
