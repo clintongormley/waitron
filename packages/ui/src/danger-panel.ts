@@ -23,19 +23,24 @@ export function dangerPanelIcon(name: DangerPanelIcon) {
   </svg>`;
 }
 
+const iconSize = css`calc(var(--wt-space-5) - var(--wt-space-1) / 2)`;
+const columnGap = css`calc(var(--wt-space-2) + var(--wt-space-1) / 2)`;
+
 /**
- * The danger panel's rules for the element matched by `panel`: an optional `dangerPanelIcon` child
- * takes the first column, and the `[data-danger-title]` line and every other child stack in the
- * last.
+ * The danger panel's rules for the element matched by `panel`. Its children, in order: an optional
+ * `dangerPanelIcon`; the words, either the `[data-danger-title]` line itself or a
+ * `[data-danger-words]` box holding it and any further lines; its `wt-button`s, which end the
+ * words' line while they fit and otherwise wrap under the words; then any other line, which runs
+ * under the words at their full width.
  */
 export function dangerPanelStyles(panel: string): CSSResult {
   const at = unsafeCSS(panel);
   return css`
     ${at} {
-      display: grid;
-      grid-template-columns: minmax(0, 1fr);
-      align-items: start;
-      gap: var(--wt-space-2) calc(var(--wt-space-2) + var(--wt-space-1) / 2);
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: var(--wt-space-2) ${columnGap};
       padding: calc(var(--wt-space-2) + var(--wt-space-1) / 2)
         calc(var(--wt-space-3) + var(--wt-space-1) / 2);
       border: 0;
@@ -46,35 +51,49 @@ export function dangerPanelStyles(panel: string): CSSResult {
       font-size: var(--wt-font-size-md);
     }
 
-    ${at}:has(> [data-danger-icon]) {
-      grid-template-columns: auto minmax(0, 1fr);
-    }
-
     ${at} > [data-danger-icon] {
-      grid-row: 1;
-      inline-size: calc(var(--wt-space-5) - var(--wt-space-1) / 2);
-      block-size: calc(var(--wt-space-5) - var(--wt-space-1) / 2);
+      flex: none;
+      inline-size: ${iconSize};
+      block-size: ${iconSize};
       color: var(--wt-color-danger);
     }
 
-    ${at} > :not([data-danger-icon]) {
-      grid-column: -2;
+    ${at} > :is([data-danger-title], [data-danger-words]) {
+      flex: 1 1 auto;
+      min-inline-size: 0;
+      margin: 0;
     }
 
-    ${at} > [data-danger-title] {
+    ${at} [data-danger-title] {
       margin: 0;
       font-size: calc((3 * var(--wt-font-size-md) + var(--wt-font-size-lg)) / 4);
       font-weight: var(--wt-font-weight-bold);
     }
 
+    ${at} [data-danger-words] > * {
+      margin: 0;
+    }
+
     ${at} > wt-button {
-      justify-self: start;
+      flex: none;
       margin: 0;
       --wt-action-font-size: var(--wt-font-size-md);
     }
 
-    ${at} > wt-button::part(button) {
-      min-block-size: calc(var(--wt-tap-min) - var(--wt-space-1));
+    ${at} > :not([data-danger-icon], [data-danger-title], [data-danger-words], wt-button) {
+      flex: 1 0 100%;
+      margin: 0;
+    }
+
+    /* A wrapped button or a further line starts under the words, past the icon and its gap. */
+    ${at}:has(> [data-danger-icon])
+      > :not([data-danger-icon], [data-danger-title], [data-danger-words]) {
+      margin-inline-start: calc(${iconSize} + ${columnGap});
+    }
+
+    ${at}:has(> [data-danger-icon])
+      > :not([data-danger-icon], [data-danger-title], [data-danger-words], wt-button) {
+      flex-basis: calc(100% - ${iconSize} - ${columnGap});
     }
 
     @media (forced-colors: active) {

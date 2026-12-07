@@ -12,9 +12,9 @@ afterEach(() => {
   host = undefined;
 });
 
-async function mountPanel(withIcon: boolean) {
+async function mountPanel(withIcon: boolean, width = 360) {
   host = document.createElement("div");
-  host.style.width = "360px";
+  host.style.width = `${width}px`;
   document.body.append(host);
   applyTokens(host);
   host.style.setProperty("--wt-color-notice-danger-tint", "rgb(31, 32, 33)");
@@ -62,18 +62,30 @@ it("sets the title in bold 15, after the icon drawn 22 wide in the danger colour
   const edge = panel.getBoundingClientRect();
   expect(getComputedStyle(icon!).color).toBe("rgb(21, 22, 23)");
   expect(drawn.width).toBe(22);
+  const words = title.getBoundingClientRect();
   expect(drawn.left - edge.left).toBe(14);
-  expect(drawn.top - edge.top).toBe(10);
-  expect(drawn.right).toBeLessThan(title.getBoundingClientRect().left);
+  expect(drawn.top + drawn.height / 2).toBeCloseTo(words.top + words.height / 2, 0);
+  expect(drawn.right).toBeLessThan(words.left);
 });
 
-it("puts the button under the title, lined up with it", async () => {
-  const { title, button } = await mountPanel(true);
+it("ends the title's line with the button, 44 tall and centred on the words, when it fits", async () => {
+  const { panel, title, button } = await mountPanel(true);
   const words = title.getBoundingClientRect();
-  const control = button.getBoundingClientRect();
+  const control = button.shadowRoot!.querySelector("button")!.getBoundingClientRect();
+  const edge = panel.getBoundingClientRect();
+  expect(control.height).toBe(44);
+  expect(edge.right - control.right).toBeCloseTo(14, 0);
+  expect(control.left).toBeGreaterThan(words.right);
+  expect(control.top + control.height / 2).toBeCloseTo(words.top + words.height / 2, 0);
+});
+
+it("puts the button under the title, lined up with it, when the line is too narrow", async () => {
+  const { title, button } = await mountPanel(true, 220);
+  const words = title.getBoundingClientRect();
+  const control = button.shadowRoot!.querySelector("button")!.getBoundingClientRect();
+  expect(control.height).toBe(44);
   expect(control.top).toBeGreaterThanOrEqual(words.bottom);
   expect(control.left).toBeCloseTo(words.left, 0);
-  expect(control.width).toBeLessThan(words.width);
 });
 
 it("without an icon, gives the title the panel's only column", async () => {
@@ -82,6 +94,12 @@ it("without an icon, gives the title the panel's only column", async () => {
   const edge = panel.getBoundingClientRect();
   const words = title.getBoundingClientRect();
   expect(words.left - edge.left).toBe(14);
-  expect(edge.right - words.right).toBe(14);
+  expect(edge.right - button.getBoundingClientRect().right).toBeCloseTo(14, 0);
+});
+
+it("without an icon, puts a wrapped button at the panel's inner edge, under the title", async () => {
+  const { title, button } = await mountPanel(false, 200);
+  const words = title.getBoundingClientRect();
+  expect(button.getBoundingClientRect().top).toBeGreaterThanOrEqual(words.bottom);
   expect(button.getBoundingClientRect().left).toBeCloseTo(words.left, 0);
 });

@@ -206,23 +206,38 @@ test("the panel's title is bold 15 px beside the no-WiFi icon in the danger colo
   expect(drawn.getBoundingClientRect().right).toBeLessThan(title.getBoundingClientRect().left);
 });
 
-test("the panel's outlined action sits under the title, 40 px tall, and still sends wt-banner-action", async () => {
+test("the panel's outlined action ends the title's line when it fits, 44 px tall, and still sends wt-banner-action", async () => {
   const el = (await mount(panelMarkup)) as WtBanner;
+  el.style.width = "600px";
   await shown(el);
   await action(el)!.updateComplete;
+  const panel = bar(el).getBoundingClientRect();
   const title = el.shadowRoot!.querySelector(".message")!.getBoundingClientRect();
   const control = button(el)!;
   const drawn = control.getBoundingClientRect();
   expect(action(el)!.getAttribute("variant")).toBe("secondary");
   expect(getComputedStyle(control).borderTopWidth).toBe("1px");
   expect(getComputedStyle(control).borderTopColor).not.toBe("rgba(0, 0, 0, 0)");
-  expect(drawn.height).toBe(40);
-  expect(drawn.top).toBeGreaterThanOrEqual(title.bottom);
-  expect(drawn.left).toBeCloseTo(title.left, 0);
+  expect(drawn.height).toBe(44);
+  expect(panel.right - drawn.right).toBeCloseTo(14, 0);
+  expect(drawn.left).toBeGreaterThan(title.right);
+  expect(drawn.top + drawn.height / 2).toBeCloseTo(title.top + title.height / 2, 0);
   const pressed = vi.fn();
   el.addEventListener("wt-banner-action", pressed);
   await userEvent.click(control);
   expect(pressed).toHaveBeenCalledOnce();
+});
+
+test("the panel's action goes under the title, lined up with it, when the line is too narrow", async () => {
+  const el = (await mount(panelMarkup)) as WtBanner;
+  el.style.width = "220px";
+  await shown(el);
+  await action(el)!.updateComplete;
+  const title = el.shadowRoot!.querySelector(".message")!.getBoundingClientRect();
+  const drawn = button(el)!.getBoundingClientRect();
+  expect(drawn.height).toBe(44);
+  expect(drawn.top).toBeGreaterThanOrEqual(title.bottom);
+  expect(drawn.left).toBeCloseTo(title.left, 0);
 });
 
 test("a panel with no icon starts its title at the panel's inner edge", async () => {
