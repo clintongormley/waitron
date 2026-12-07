@@ -552,7 +552,7 @@ export class SetupConnectScreen extends LitElement {
       case "ended":
         if (view.reason === "membership_full") {
           return html`${t("connect.ended.membership_full")}
-          ${this.#serversLink(view.primaryUrl ?? "")}${t("connect.ended.membership_full_after_link")}`;
+          ${this.#serversLink(view.primaryUrl ?? "", false)}`;
         }
         return t(ENDED_WORDS[view.reason] ?? "connect.ended.unknown");
       case "failed":
@@ -562,14 +562,20 @@ export class SetupConnectScreen extends LitElement {
     }
   }
 
-  #serversLink(primaryUrl: string): TemplateResult | string {
+  #serversLink(
+    primaryUrl: string,
+    showAddressInstruction = true,
+  ): TemplateResult | string | typeof nothing {
     const servers = serversPageOf(primaryUrl);
     const open = t("connect.waiting.open_link");
-    return servers === undefined
-      ? open
-      : html`<a data-test="servers-page" href=${servers} target="_blank" rel="noopener noreferrer"
-          >${open}</a
-        >`;
+    if (servers === undefined) return showAddressInstruction ? open : nothing;
+    return html`<a
+      data-test="servers-page"
+      href=${servers}
+      target="_blank"
+      rel="noopener noreferrer"
+      >${open}</a
+    >`;
   }
 
   #waiting(): TemplateResult | typeof nothing {
