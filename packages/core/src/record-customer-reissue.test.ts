@@ -52,6 +52,7 @@ const MOVED = new Date("2026-04-02T10:00:00+02:00");
 
 let deviceId: DeviceId;
 let nodeId: NodeId;
+let receiptSeriesId: SeriesId;
 let fullSeriesId: SeriesId;
 let fullRectSeriesId: SeriesId;
 let sessionId: string;
@@ -59,7 +60,7 @@ let personId: string;
 let backend: FakeFiscalBackend;
 
 beforeEach(async () => {
-  ({ deviceId, nodeId } = await seedTaxpayer(suite.db));
+  ({ deviceId, nodeId, seriesId: receiptSeriesId } = await seedTaxpayer(suite.db));
   fullSeriesId = await seedSeries(suite.db, nodeId, "F", "full");
   fullRectSeriesId = await seedSeries(suite.db, nodeId, "FR", "full_corrective");
   await suite.db.update(taxpayer).set({ taxpayerDomicile: "8 Tax Street, 28001 Madrid" });
@@ -83,6 +84,20 @@ beforeEach(async () => {
   });
   await withTransaction(suite.db, (tx) => backend.registerNode(tx, nodeId));
 });
+
+/** A till session for a staff member, who does not hold `sale.rectify`. */
+async function openStaffSession(): Promise<string> {
+  const [person] = await seedPersons(suite.db, {
+    displayName: "Staff",
+    pinHash: hashPin("1234"),
+    role: "staff",
+  });
+  const device = (await seedDevice(suite.db, {})).deviceId;
+  const session = await withTransaction(suite.db, (tx) =>
+    loginWithPin(tx, { deviceId: device, personId: person!.id, pin: "1234" }),
+  );
+  return session.id;
+}
 
 const PAID: RecordSaleInput["settlement"] = {
   kind: "immediate",
@@ -346,6 +361,39 @@ describe("recordCustomerReissue", () => {
       counterpartyTaxId: ANA.taxId,
       counterpartyAddress: "4 Quay Street, 28013 Madrid, Spain",
     });
+  });
+
+  it("refuses a session without sale.rectify whether or not the customer is the one the invoice names, with nothing written", async () => {
+    const originalId = await sellFull();
+    const staffSessionId = await openStaffSession();
+
+    for (const customer of [
+      { counterparty: ANA, recipientAddress: ANA_ADDRESS },
+      { counterparty: BOB, recipientAddress: BOB_ADDRESS },
+    ]) {
+      const before = await written();
+      expect(
+        await captureError(() =>
+          move(originalId, { ...customer, authz: { sessionId: staffSessionId } }),
+        ),
+      ).toMatchObject({ code: "authorization.not_permitted" });
+      expect(await written()).toEqual(before);
+    }
+  });
+
+  it("refuses a session without sale.rectify before saying the sale names nobody, with nothing written", async () => {
+    const receiptId = await sellFull({
+      seriesId: receiptSeriesId,
+      counterparty: null,
+      recipientAddress: null,
+    });
+    const staffSessionId = await openStaffSession();
+    const before = await written();
+
+    expect(
+      await captureError(() => move(receiptId, { authz: { sessionId: staffSessionId } })),
+    ).toMatchObject({ code: "authorization.not_permitted" });
+    expect(await written()).toEqual(before);
   });
 
   it("refuses moving a moved invoice again, from its new invoice or its original, with nothing written", async () => {
