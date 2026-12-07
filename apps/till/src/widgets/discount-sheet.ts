@@ -144,6 +144,7 @@ export class TillDiscountSheet extends LitElement {
     const state = this.#state();
     if (this.preview === null || this.preview === this.#stale) return null;
     if (this.#asked === null || state === null) return null;
+    if (countError(state) !== null || valueError(state) !== null) return null;
     return same(this.#asked, discountChoice(state)) ? this.preview : null;
   }
   #isBill(): boolean {

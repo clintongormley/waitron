@@ -395,6 +395,25 @@ it("a changed choice after a preview asks again instead of confirming", async ()
   expect(previews[2]).toMatchObject({ action: "discount_percent", percentBp: 1500 });
 });
 
+it("a typed percentage that fails its check does not confirm the preview of the percentage it rounds to", async () => {
+  const { el, previews, confirms } = await mount();
+  await tap(el, '[data-reason="Complaint"]');
+  await answer(el, preview());
+  await tap(el, '[data-kind="percent"]');
+  await tap(el, '[data-quick="20"]');
+  await answer(el, preview({ reduction: "1.56" }));
+  await tap(el, "[data-quick-more]");
+  const field = find<HTMLElement & { error: string }>(el, 'wt-price-input[name="percent"]')!;
+  field.dispatchEvent(
+    new CustomEvent("wt-change", { detail: { value: "20.001" }, bubbles: true, composed: true }),
+  );
+  await settle(el);
+  await tap(el, "[data-discount-confirm]");
+  expect(confirms).toEqual([]);
+  expect(previews).toHaveLength(2);
+  expect(field.error).toBe(t("adjust.percent_invalid"));
+});
+
 it("sends nothing for a tile tapped while a preview is out, and draws the tiles disabled", async () => {
   const { el, previews } = await mount();
   await tap(el, '[data-reason="Complaint"]');
