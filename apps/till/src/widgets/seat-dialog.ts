@@ -61,7 +61,8 @@ export class TillSeatDialog extends LitElement {
         align-items: center;
         gap: var(--wt-space-2);
         margin-block-end: var(--wt-space-1);
-        color: color-mix(in srgb, currentColor 80%, var(--wt-color-table-reserved));
+        color: inherit;
+        opacity: 0.8;
       }
 
       .booking wt-icon {
@@ -73,8 +74,12 @@ export class TillSeatDialog extends LitElement {
         font-weight: var(--wt-font-weight-bold);
       }
 
+      .booking-party-size {
+        font-size: calc((var(--wt-font-size-md) + var(--wt-font-size-lg)) / 2);
+      }
+
       .booking-note {
-        color: color-mix(in srgb, currentColor 85%, var(--wt-color-table-reserved));
+        opacity: 0.85;
         font-size: var(--wt-font-size-md);
       }
 
@@ -180,16 +185,24 @@ export class TillSeatDialog extends LitElement {
 
       @media ${unsafeCSS(LANDSCAPE_PHONE)} {
         .fields:has(.booking) {
-          margin-block-start: var(--wt-space-2);
+          margin-block-start: var(--wt-space-1);
           gap: var(--wt-space-1);
+        }
+
+        .walk-in-divider {
+          margin-block-start: calc(var(--wt-space-1) / 2);
         }
 
         .booking ~ [role="group"] #seat-guests {
           margin-block-end: var(--wt-space-1);
         }
 
+        .booking ~ [role="group"] + div {
+          margin-block-start: var(--wt-space-2);
+        }
+
         wt-full-screen-panel:has(.booking) wt-foot-button-bar {
-          --wt-foot-padding-bottom: var(--wt-space-3);
+          --wt-foot-padding-bottom: var(--wt-space-2);
         }
       }
     `,
@@ -347,7 +360,7 @@ export class TillSeatDialog extends LitElement {
           ${t("seat.booked_for").replace("{time}", () => time)}
         </p>
         <p class="booking-name">${name}</p>
-        <p>
+        <p class="booking-party-size">
           ${t(partySize === 1 ? "seat.booking_guests_one" : "seat.booking_guests_many").replace(
             "{n}",
             String(partySize),

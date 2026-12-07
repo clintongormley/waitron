@@ -209,6 +209,9 @@ it("keeps the booking note readable and the arrival label as large as the footer
 
   expect(parseFloat(getComputedStyle(note).fontSize)).toBeGreaterThanOrEqual(14);
   expect(getComputedStyle(arrival).fontSize).toBe(getComputedStyle(footer).fontSize);
+  expect(
+    getComputedStyle(await page.getByText("4 guests", { exact: true }).element()).fontSize,
+  ).toBe(getComputedStyle(arrival).fontSize);
 });
 
 it("shows the start of the walk-in guest tiles and scrolls to the name field on a sideways phone", async () => {
@@ -231,9 +234,19 @@ it("shows the start of the walk-in guest tiles and scrolls to the name field on 
       .querySelector("wt-full-screen-panel")!
       .shadowRoot!.querySelector<HTMLElement>('[part="body"]')!;
     const bodyBottom = body.getBoundingClientRect().bottom;
-    expect(bodyBottom - count(el, "1").getBoundingClientRect().top).toBeGreaterThanOrEqual(8);
+    expect.soft(bodyBottom - count(el, "1").getBoundingClientRect().top).toBeGreaterThanOrEqual(14);
+    const card = el.renderRoot.querySelector("wt-card")!;
+    const divider = await page.getByText("or a walk-in", { exact: true }).element();
+    expect
+      .soft(divider.getBoundingClientRect().top - card.getBoundingClientRect().bottom)
+      .toBeGreaterThanOrEqual(6);
 
     body.scrollTop = body.scrollHeight;
+    expect
+      .soft(
+        field(el).getBoundingClientRect().top - count(el, "more").getBoundingClientRect().bottom,
+      )
+      .toBeGreaterThanOrEqual(12);
     expect(field(el).getBoundingClientRect().bottom).toBeLessThanOrEqual(bodyBottom);
     expect(seat(el).getBoundingClientRect().top).toBeGreaterThanOrEqual(bodyBottom);
   } finally {
