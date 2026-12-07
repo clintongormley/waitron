@@ -161,11 +161,6 @@ export const printAgainSheetStyles = css`
     display: block;
   }
 
-  .print-again::part(handle) {
-    margin-block: var(--wt-space-2) calc(var(--wt-space-1) + var(--wt-space-1) / 2);
-    background: var(--wt-color-surface-sunken);
-  }
-
   .print-again-content {
     display: flex;
     flex-direction: column;
@@ -173,11 +168,10 @@ export const printAgainSheetStyles = css`
   }
 
   .print-again-content h2 {
-    --wt-print-again-title-weight: 700;
     margin: 0;
     padding: var(--wt-space-1) var(--wt-space-4) var(--wt-space-2);
     font-size: var(--wt-font-size-lg);
-    font-weight: var(--wt-print-again-title-weight);
+    font-weight: var(--wt-font-weight-bold);
     line-height: 1.35;
   }
 
@@ -307,6 +301,7 @@ export class PrintAgainSheet {
       class="print-again"
       panel
       bottom-sheet
+      opens-over
       focus-sheet
       sheet-label=${t("receipt_screen.print_again")}
       ?data-open=${this.#open}

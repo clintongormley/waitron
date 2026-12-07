@@ -38,6 +38,22 @@ async function placement(triggerTop = 140, triggerLeft = 100) {
         floor,
       );
     },
+    showOver(height: number, from?: MenuPanelFrom) {
+      panel.style.height = `${height}px`;
+      return placeMenuPanel(
+        layer,
+        panel,
+        trigger,
+        "start",
+        () => height,
+        from,
+        "above",
+        false,
+        undefined,
+        undefined,
+        true,
+      );
+    },
   };
 }
 
@@ -67,6 +83,17 @@ test.each([
     expect(panel.getBoundingClientRect().left).toBe(100);
     expect(panel.style.maxHeight).toBe(`${cap}px`);
     expect(panel.style.maxInlineSize).toBe("268px");
+  },
+);
+
+test.each([
+  { y: 250, height: 200, side: "above", top: 54, bottom: 238 },
+  { y: 200, height: 150, side: "top", top: 54, bottom: 204 },
+] as const)(
+  "places a $height px panel for an opener at $y $side, as it does when opening over its trigger",
+  async ({ y, height, ...expected }) => {
+    const { panel, show } = await placement(y);
+    expectPlacement(panel, show(height), expected);
   },
 );
 
@@ -208,6 +235,37 @@ test.each([
   async ({ expected, height, ...place }) => {
     const { panel, show } = await placement();
     expectPlacement(panel, show(height, "start", { place, same: true }), expected);
+  },
+);
+
+test.each([
+  { y: 90, height: 130, cap: 148, expected: { side: "over", top: 90, bottom: 220 } },
+  { y: 90, height: 184, cap: 148, expected: { side: "over", top: 90, bottom: 238 } },
+  { y: 90, height: 300, cap: 148, expected: { side: "over", top: 90, bottom: 238 } },
+  { y: 140, height: 78, cap: 78, expected: { side: "above", top: 54, bottom: 132 } },
+  { y: 90, height: 120, cap: 148, expected: { side: "over", top: 90, bottom: 210 } },
+  { y: 40, height: 130, cap: 184, expected: { side: "over", top: 54, bottom: 184 } },
+  { y: 250, height: 200, cap: 184, expected: { side: "above", top: 54, bottom: 238 } },
+  { y: 200, height: 150, cap: 184, expected: { side: "top", top: 54, bottom: 204 } },
+] as const)(
+  "opening over its trigger, places a $height px panel $expected.side for an opener at $y",
+  async ({ y, height, cap, expected }) => {
+    const { panel, showOver } = await placement(y);
+    expectPlacement(panel, showOver(height), expected);
+    expect(panel.style.maxHeight).toBe(`${cap}px`);
+  },
+);
+
+test.each([
+  { height: 160, expected: { side: "over", top: 90, bottom: 238 } },
+  { height: 300, expected: { side: "over", top: 90, bottom: 238 } },
+  { height: 100, expected: { side: "kept-top", top: 90, bottom: 190 } },
+] as const)(
+  "opening over its trigger, keeps a panel resized to $height px at the trigger's top",
+  async ({ height, expected }) => {
+    const { panel, showOver } = await placement(90);
+    const place = showOver(130)!;
+    expectPlacement(panel, showOver(height, { place, same: true }), expected);
   },
 );
 

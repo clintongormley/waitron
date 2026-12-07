@@ -503,6 +503,7 @@ test.each([
   ["tries above by default", "", 300, "above"],
   ["tries below when requested", "opens-below", 300, "below"],
   ["tries above when there is too little room below", "opens-below", 820, "above"],
+  ["opens over its trigger when it does not fit above", "opens-over", 16, "over"],
 ] as const)("a wide menu panel %s", async (_name, placement, top, expected) => {
   await page.viewport(1280, 900);
   const { popup, trigger } = await menuSheet(
@@ -513,6 +514,8 @@ test.each([
   const button = trigger.getBoundingClientRect();
   if (expected === "below")
     await expect.poll(() => panel.getBoundingClientRect().top).toBeCloseTo(button.bottom + 8, 0);
+  else if (expected === "over")
+    await expect.poll(() => panel.getBoundingClientRect().top).toBeCloseTo(button.top, 0);
   else await expect.poll(() => panel.getBoundingClientRect().bottom).toBeCloseTo(button.top - 8, 0);
 });
 

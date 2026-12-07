@@ -39,6 +39,7 @@ interface ActionSheetMenu {
   trigger: HTMLElement;
   focus: "row" | "sheet" | "menu";
   preferBelow: boolean;
+  opensOver: boolean;
 }
 
 /** The room step sheets give at the end of a scroller: what each sheet has added to its padding,
@@ -561,6 +562,7 @@ export class WtStepSheet extends LitElement {
       this.dockToBar,
       this.#floorTop(),
       this.clear ? drawnBox(this.clear) : undefined,
+      actions?.opensOver,
     );
     if (!this.#panelPlace) return;
     if (this.#rememberedOn !== anchor) this.#forgetPlace();

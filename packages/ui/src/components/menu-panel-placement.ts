@@ -17,9 +17,10 @@ export function drawnBox(element: Element): DOMRect | undefined {
 }
 
 /** Above or below the trigger, or the row it keeps clear; beside that row; over the trigger
- * against the window's top or bottom margin; or holding an edge kept from before. */
+ * against the window's top or bottom margin, or from the trigger's own top; or holding an edge
+ * kept from before. */
 export type MenuPanelSide =
-  "above" | "below" | "beside" | "top" | "bottom" | "kept-top" | "kept-bottom";
+  "above" | "below" | "beside" | "top" | "bottom" | "over" | "kept-top" | "kept-bottom";
 
 /** Where a wide panel was placed: its side, and its edges in the window. */
 export interface MenuPanelPlace {
@@ -56,6 +57,12 @@ export interface MenuPanelFrom {
  * higher, the side above the trigger included. A panel's height is capped at the room from the edge
  * it is held by to the far margin.
  *
+ * With `over`, a panel placed fresh that does not fit above the trigger, where the room from the
+ * trigger's top (or the window's top margin, if lower) down to the far margin is larger than the
+ * room above, goes over it instead of below or against a margin, its top there and its height
+ * capped to the room below; continuing from there, it keeps that top while it fits, else is placed
+ * fresh again.
+ *
  * With a `clear` box, such as the row the trigger acts on, the panel keeps a gap from it: beside
  * it, ending a gap before its left edge with its top level with the box's top, moved up only as
  * far as it must be to fit; with no room beside, above it where it fits, else below it. Continuing
@@ -75,6 +82,7 @@ export function placeMenuPanel(
   dockToBar = false,
   floor?: number,
   clear?: DOMRectReadOnly,
+  over = false,
 ): MenuPanelPlace | undefined {
   const { style } = panel;
   const box = drawnBox(trigger);
@@ -118,18 +126,21 @@ export function placeMenuPanel(
     const placed = placeClear(panel, frame, clear, gap, first, last, height, width, from?.place);
     if (placed !== undefined) return placed;
   }
+  const overTop = Math.max(first, box.top - frame.top);
   const fresh: MenuPanelSide =
-    height <= below && (preferredSide === "below" || height > above)
-      ? "below"
-      : height <= above
-        ? "above"
-        : above >= below
-          ? fits
-            ? "top"
-            : "above"
-          : fits
-            ? "bottom"
-            : "below";
+    over && height > above && last - overTop > above
+      ? "over"
+      : height <= below && (preferredSide === "below" || height > above)
+        ? "below"
+        : height <= above
+          ? "above"
+          : above >= below
+            ? fits
+              ? "top"
+              : "above"
+            : fits
+              ? "bottom"
+              : "below";
 
   // Each edge as a distance from the layer's top.
   let edge: { top: number } | { bottom: number } | undefined;
@@ -152,7 +163,7 @@ export function placeMenuPanel(
           ? ["bottom", "top"]
           : ["top", "bottom"];
       const kept = (same ? order.slice(0, 1) : order).some((each) => keep(each, place[each]));
-      if (!kept && !fits && same) side = "top";
+      if (!kept && !fits && same && fresh !== "over") side = "top";
     }
   }
 
@@ -164,7 +175,9 @@ export function placeMenuPanel(
         ? { top: bottom }
         : side === "top"
           ? { top: first }
-          : { top: last - Math.min(height, last - first) };
+          : side === "over"
+            ? { top: overTop }
+            : { top: last - Math.min(height, last - first) };
   // Capped at the room from its held edge, so rows that grow scroll until it is placed again.
   const cap = Math.max(0, "top" in edge ? last - edge.top : edge.bottom - first);
   const drawn = Math.min(height, cap);

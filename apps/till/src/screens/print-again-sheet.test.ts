@@ -187,22 +187,67 @@ it("draws a refusal as plain text in the danger colour, with no stripe, in both 
   }
 });
 
-it("draws its title at the frame's line height and each dropdown arrow 16px in the text colour", async () => {
-  const { root } = await opened({
-    printers: printAgainPrinters(roleOf("receipt", terrace, [terrace, bar]), true, []),
-    languages: ["es-ES", "en-GB"],
-    defaultLanguage: "en-GB",
-  });
-  const title = getComputedStyle(root.querySelector("[data-print-again-title]")!);
-  expect(parseFloat(title.lineHeight) / parseFloat(title.fontSize)).toBeCloseTo(1.35, 2);
-  const text = getComputedStyle(root.querySelector(".print-again-content")!).color;
-  const boxes = [...root.querySelectorAll<WtCombobox>(".print-again-content wt-combobox")];
-  expect(boxes).toHaveLength(2);
-  for (const box of boxes) {
-    const arrow = box.shadowRoot!.querySelector<HTMLElement>("[part=chevron]")!;
-    expect(arrow.getBoundingClientRect().width).toBe(16);
-    expect(arrow.getBoundingClientRect().height).toBe(16);
-    expect(getComputedStyle(arrow).color).toBe(text);
+/** What `value`, a CSS value naming tokens, computes to as `property` beside `beside`. */
+function resolved(beside: Element, property: "color" | "fontWeight", value: string): string {
+  const probe = document.createElement("span");
+  probe.style[property] = value;
+  beside.after(probe);
+  const computed = getComputedStyle(probe)[property];
+  probe.remove();
+  return computed;
+}
+
+it.each(["light", "dark"] as const)(
+  "draws its title at the frame's line height and bold weight, and each dropdown 16px bold with a 16px arrow in the text colour, in the %s theme",
+  async (theme) => {
+    const { root } = await opened(
+      {
+        printers: printAgainPrinters(roleOf("receipt", terrace, [terrace, bar]), true, []),
+        languages: ["es-ES", "en-GB"],
+        defaultLanguage: "en-GB",
+      },
+      theme,
+    );
+    const heading = root.querySelector("[data-print-again-title]")!;
+    const title = getComputedStyle(heading);
+    expect(parseFloat(title.lineHeight) / parseFloat(title.fontSize)).toBeCloseTo(1.35, 2);
+    const bold = resolved(heading, "fontWeight", "var(--wt-font-weight-bold)");
+    expect(bold).toBe("600");
+    expect(title.fontWeight).toBe(bold);
+    const text = resolved(heading, "color", "var(--wt-color-text)");
+    const boxes = [...root.querySelectorAll<WtCombobox>(".print-again-content wt-combobox")];
+    expect(boxes).toHaveLength(2);
+    for (const box of boxes) {
+      const arrow = box.shadowRoot!.querySelector<HTMLElement>("[part=chevron]")!;
+      expect(arrow.getBoundingClientRect().width, theme).toBe(16);
+      expect(arrow.getBoundingClientRect().height, theme).toBe(16);
+      expect(getComputedStyle(arrow).color, theme).toBe(text);
+      const value = getComputedStyle(box.shadowRoot!.querySelector("[part=value]")!);
+      expect(value.fontSize, theme).toBe("16px");
+      expect(value.fontWeight, theme).toBe(bold);
+    }
+  },
+);
+
+it("keeps its two dropdowns 6px apart, and 24px under Print on a phone", async () => {
+  const before = { width: window.innerWidth, height: window.innerHeight };
+  try {
+    await page.viewport(390, 844);
+    const { el, root, box, button } = await opened({
+      printers: printAgainPrinters(roleOf("receipt", terrace, [terrace, bar]), true, []),
+      languages: ["es-ES", "en-GB"],
+      defaultLanguage: "en-GB",
+    });
+    const step = root.querySelector("wt-row-actions")!.shadowRoot!.querySelector("wt-step-sheet")!;
+    await vi.waitFor(() => expect(step.hasAttribute("data-sheet-panel")).toBe(false));
+    await el.updateComplete;
+    const sheet = step.shadowRoot!.querySelector(".sheet")!.getBoundingClientRect();
+    const printer = box("printerId")!.getBoundingClientRect();
+    const language = box("language")!.getBoundingClientRect();
+    expect(language.top - printer.bottom).toBeCloseTo(6, 1);
+    expect(sheet.bottom - button().getBoundingClientRect().bottom).toBeCloseTo(24, 1);
+  } finally {
+    await page.viewport(before.width, before.height);
   }
 });
 
@@ -332,6 +377,65 @@ it("draws Print as the filled primary button with its printer icon, in both them
   }
 });
 
+/** Opens the sheet at `width` × `height` with the Print again row `row` px wide, `left` px in and
+ * `top` px down, once its wide panel is placed. */
+async function openedWide(
+  [width, height]: readonly [number, number],
+  { row, left, top = 0 }: { row: number; left: number; top?: number },
+  props: Partial<PrintAgainView> = {},
+) {
+  await page.viewport(width, height);
+  const { el } = await mountWidget<SheetHost>("print-again-test-host", {
+    view: {
+      hint: "Terrace",
+      printers: printAgainPrinters(roleOf("receipt", terrace, [terrace, bar]), true, []),
+      languages: ["es-ES", "en-GB"],
+      defaultLanguage: "en-GB",
+      note: nothing,
+      busy: false,
+      print: vi.fn<PrintAgain>(),
+      opened: () => {},
+      ...props,
+    },
+  });
+  Object.assign(el.style, {
+    display: "block",
+    width: `${row}px`,
+    marginLeft: `${left}px`,
+    marginTop: `${top}px`,
+  });
+  const opener = el.shadowRoot!.querySelector<HTMLElement>("[data-test=reprint]")!;
+  await userEvent.click(opener);
+  const step = el
+    .shadowRoot!.querySelector("wt-row-actions")!
+    .shadowRoot!.querySelector("wt-step-sheet")!;
+  await vi.waitFor(() => {
+    expect(step.hasAttribute("data-sheet-panel")).toBe(true);
+    expect(step.hasAttribute("data-placing")).toBe(false);
+  });
+  return {
+    el,
+    tile: () => opener.getBoundingClientRect(),
+    panel: () => step.shadowRoot!.querySelector(".sheet")!.getBoundingClientRect(),
+  };
+}
+
+const frame = () => new Promise((resolve) => requestAnimationFrame(resolve));
+
+/** Sends a print the sheet refuses, and waits for the refusal to show and the panel, grown by it,
+ * to be placed again: the step sheet places it in the frame after its resize is reported. */
+async function refused(el: SheetHost) {
+  await userEvent.click(el.shadowRoot!.querySelector<HTMLElement>("[data-print-again]")!);
+  await vi.waitFor(() =>
+    expect(el.shadowRoot!.querySelector("[data-print-again-refusal]")).not.toBeNull(),
+  );
+  for (let count = 0; count < 3; count++) await frame();
+}
+
+const refusing = (): Partial<PrintAgainView> => ({
+  print: vi.fn<PrintAgain>().mockResolvedValue("That receipt printer is unavailable."),
+});
+
 it("draws its wide panel as wide as the Print again row and lined up with it", async () => {
   const before = { width: window.innerWidth, height: window.innerHeight };
   try {
@@ -339,39 +443,65 @@ it("draws its wide panel as wide as the Print again row and lined up with it", a
       [800, 1280, 360, 220],
       [600, 800, 576, 12],
     ] as const) {
-      await page.viewport(width, height);
-      const { el } = await mountWidget<SheetHost>("print-again-test-host", {
-        view: {
-          hint: "Terrace",
-          printers: printAgainPrinters(roleOf("receipt", terrace, [terrace, bar]), true, []),
-          languages: ["es-ES", "en-GB"],
-          defaultLanguage: "en-GB",
-          note: nothing,
-          busy: false,
-          print: vi.fn<PrintAgain>(),
-          opened: () => {},
-        },
-      });
-      Object.assign(el.style, { display: "block", width: `${row}px`, marginLeft: `${left}px` });
-      const opener = el.shadowRoot!.querySelector<HTMLElement>("[data-test=reprint]")!;
-      await userEvent.click(opener);
-      const step = el
-        .shadowRoot!.querySelector("wt-row-actions")!
-        .shadowRoot!.querySelector("wt-step-sheet")!;
-      await vi.waitFor(() => {
-        expect(step.hasAttribute("data-sheet-panel")).toBe(true);
-        expect(step.hasAttribute("data-placing")).toBe(false);
-      });
-      const panel = step.shadowRoot!.querySelector(".sheet")!.getBoundingClientRect();
-      const tile = opener.getBoundingClientRect();
-      expect(panel.width, `${width}x${height}`).toBeCloseTo(tile.width, 0);
-      expect(panel.left, `${width}x${height}`).toBeCloseTo(tile.left, 0);
+      const { tile, panel } = await openedWide([width, height], { row, left });
+      expect(panel().width, `${width}x${height}`).toBeCloseTo(tile().width, 0);
+      expect(panel().left, `${width}x${height}`).toBeCloseTo(tile().left, 0);
       cleanupWidgets();
     }
   } finally {
     await page.viewport(before.width, before.height);
   }
 });
+
+it.each([
+  ["two fields", () => ({}), false],
+  ["one field", () => ({ languages: ["es-ES"], defaultLanguage: "es-ES" }), false],
+  ["a refusal", refusing, true],
+] as const)(
+  "starts its panel on a sideways phone at the Print again row's top, with %s",
+  async (_, props, refuse) => {
+    const before = { width: window.innerWidth, height: window.innerHeight };
+    try {
+      const { el, tile, panel } = await openedWide(
+        [844, 390],
+        { row: 360, left: 460, top: 90 },
+        props(),
+      );
+      if (refuse) await refused(el);
+      expect(panel().top).toBeCloseTo(tile().top, 0);
+      expect(panel().top).toBeGreaterThanOrEqual(tile().top - 0.5);
+      expect(panel().bottom).toBeLessThanOrEqual(innerHeight);
+      expect(panel().left).toBeCloseTo(tile().left, 0);
+      const print = el.shadowRoot!.querySelector<HTMLElement>("[data-print-again]")!;
+      print.scrollIntoView({ block: "nearest" });
+      // Scrolled into view, the button may sit a fraction of a pixel past the scroller's edge.
+      expect(print.getBoundingClientRect().bottom).toBeLessThanOrEqual(panel().bottom + 0.5);
+      expect(print.getBoundingClientRect().top).toBeGreaterThanOrEqual(panel().top);
+    } finally {
+      await page.viewport(before.width, before.height);
+    }
+  },
+);
+
+it.each([
+  [1280, 800, 360, 460, 360],
+  [800, 1280, 360, 220, 820],
+] as const)(
+  "keeps a refusal's panel above the Print again row at %i x %i, lined up with it and on the page",
+  async (width, height, row, left, top) => {
+    const before = { width: window.innerWidth, height: window.innerHeight };
+    try {
+      const { el, tile, panel } = await openedWide([width, height], { row, left, top }, refusing());
+      await refused(el);
+      expect(panel().bottom).toBeLessThanOrEqual(tile().top);
+      expect(panel().top).toBeGreaterThan(0);
+      expect(panel().left).toBeCloseTo(tile().left, 0);
+      expect(panel().width).toBeCloseTo(tile().width, 0);
+    } finally {
+      await page.viewport(before.width, before.height);
+    }
+  },
+);
 
 it.each([
   ["prints", undefined],
