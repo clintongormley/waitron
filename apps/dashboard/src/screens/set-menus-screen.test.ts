@@ -2,6 +2,8 @@ import { LiveData } from "@waitron/dashboard-kit";
 import { afterEach, expect, it, onTestFinished, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import type { DashboardApi, DashboardMenuSummary } from "../api/client.js";
+import { fill, setLocale, t } from "../i18n/t.js";
+import { details, hake } from "../widgets/set-menu-dishes.test-fixture.js";
 import { useLocale } from "../testing/locale-setup.js";
 import { cleanupWidgets, mountWidget } from "../widgets/test-helpers.js";
 import { rowBlankSpot } from "@waitron/ui/src/test-helpers.js";
@@ -186,7 +188,7 @@ it("retries a failed set menu list read and follows an offering to Structure", a
     } as unknown as DashboardApi,
   });
 
-  const error = page.getByText("The menus could not be loaded.", { exact: true });
+  const error = page.getByText("The set menus could not be loaded.", { exact: true });
   await expect.element(error).toBeVisible();
   await page.getByRole("button", { name: "Try again", exact: true }).click();
   await expect.element(error).not.toBeInTheDocument();
@@ -197,6 +199,34 @@ it("retries a failed set menu list read and follows an offering to Structure", a
   await link.click();
   await vi.waitFor(() => expect(location.pathname).toBe("/menus/menu/lunch/view/structure"));
   expect(route).toHaveBeenCalledOnce();
+});
+
+it("opens a set menu with Catalan headings, the trail and a named publication problem", async () => {
+  setLocale("ca-ES");
+  history.replaceState(null, "", "/set-menus");
+  await mountWidget<SetMenusScreen>("dashboard-set-menus-screen", {
+    api: {
+      liveData: new LiveData(),
+      listMenus: async () => [daily],
+      getContentLanguages: async () => ({ defaultLanguage: "en", languages: ["en"] }),
+      readSetMenu: async () => ({
+        ...details,
+        problems: [{ kind: "dish_without_course", productId: hake.productId, name: hake.name }],
+      }),
+    } as unknown as DashboardApi,
+  });
+  await page.getByRole("link", { name: "Obre: Daily menu", exact: true }).click();
+  await expect.element(page.getByRole("heading", { name: "Nom i preu" })).toBeVisible();
+  await expect.element(page.getByRole("heading", { name: "Plats", exact: true })).toBeVisible();
+  await expect
+    .element(page.getByRole("heading", { name: t("menus.set_menu_inclusions") }))
+    .toBeVisible();
+  await expect
+    .element(page.getByText(fill("menus.set_menu_dish_without_course", { name: hake.name })))
+    .toBeVisible();
+  await expect
+    .element(page.getByRole("navigation", { name: t("menus.set_menu_trail") }))
+    .toBeVisible();
 });
 
 it("opens the set menu at list heading height with Back beside its name", async () => {

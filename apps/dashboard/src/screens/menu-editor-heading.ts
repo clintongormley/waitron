@@ -72,6 +72,7 @@ export const menuEditorHeadingStyles = css`
 export function menuEditorHeading({
   href,
   parent,
+  trail = t("menus.menu_trail"),
   title,
   back,
   help,
@@ -80,6 +81,7 @@ export function menuEditorHeading({
 }: {
   href: string;
   parent: string;
+  trail?: string;
   title: TemplateResult;
   back: () => void;
   help?: unknown;
@@ -88,7 +90,7 @@ export function menuEditorHeading({
 }) {
   return html`<div class="heading">
     <div class="title">
-      <nav aria-label=${t("menus.menu_trail")} data-test="menu-breadcrumb">
+      <nav aria-label=${trail} data-test="menu-breadcrumb">
         <a
           data-test="back"
           href=${href}

@@ -216,7 +216,7 @@ export class SetMenuTermsForm extends LitElement {
       this.refusal = {
         [field]:
           code === "menu.name_taken"
-            ? t("menus.name_taken")
+            ? t("menus.set_menu_name_taken")
             : codeMessage(code, undefined, { field }),
       };
       await this.updateComplete;

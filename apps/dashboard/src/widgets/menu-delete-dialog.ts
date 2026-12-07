@@ -176,6 +176,7 @@ export class MenuDeleteDialog extends LitElement {
 
   override render() {
     const impact = this.impact;
+    const setMenu = this.menu.kind === "set_menu";
     const needsSignIn = !!this.permission && !!this.permissionContinuation;
     const readError = !impact && !needsSignIn ? this.problem : "";
     return html`<wt-delete-dialog
@@ -187,16 +188,22 @@ export class MenuDeleteDialog extends LitElement {
           sentence: !impact
             ? ""
             : impact.productCount === 1
-              ? t("menus.delete_product_count_one")
-              : fill("menus.delete_product_count", { count: String(impact.productCount) }),
+              ? t(
+                  setMenu
+                    ? "menus.set_menu_delete_product_count_one"
+                    : "menus.delete_product_count_one",
+                )
+              : fill(
+                  setMenu ? "menus.set_menu_delete_product_count" : "menus.delete_product_count",
+                  {
+                    count: String(impact.productCount),
+                  },
+                ),
           ends:
             impact?.dependants.map(({ name }) =>
-              fill(
-                this.menu.kind === "set_menu"
-                  ? "menus.delete_set_menu_dependant"
-                  : "menus.delete_dependant",
-                { name },
-              ),
+              fill(setMenu ? "menus.delete_set_menu_dependant" : "menus.delete_dependant", {
+                name,
+              }),
             ) ?? [],
           irreversible: t("action.delete_warning"),
         }),
@@ -205,7 +212,7 @@ export class MenuDeleteDialog extends LitElement {
         cancel: t("action.cancel"),
         confirm: t("action.delete"),
         retry: t("menus.retry"),
-        loading: t("menus.loading"),
+        loading: t(setMenu ? "menus.set_menu_loading" : "menus.loading"),
         refusal: () => "",
         secondary: needsSignIn ? t("permission_sign_in.heading") : undefined,
       }}

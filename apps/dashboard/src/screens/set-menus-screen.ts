@@ -408,10 +408,12 @@ export class SetMenusScreen extends LitElement {
   #renderLoadState(editor = false) {
     if (this.loading)
       return editor
-        ? html`<p role="status" data-test="loading">${t("menus.loading")}</p>`
+        ? html`<p role="status" data-test="loading">${t("menus.set_menu_loading")}</p>`
         : this.#listRead.render();
     if (!this.loadError) return nothing;
-    return html`<p class="error" role="alert" data-test="load-error">${t("menus.load_error")}</p>
+    return html`<p class="error" role="alert" data-test="load-error">
+        ${t("menus.set_menu_sources_load_error")}
+      </p>
       <wt-button data-test="retry" variant="secondary" @click=${() => void this.#load()}
         >${t("menus.retry")}</wt-button
       >`;
@@ -422,6 +424,7 @@ export class SetMenusScreen extends LitElement {
     return html`${menuEditorHeading({
       href: "/set-menus",
       parent: t("nav.set_menus"),
+      trail: t("menus.set_menu_trail"),
       title: html`<h1 tabindex="-1">${menu?.name ?? t("nav.set_menus")}</h1>`,
       back: () => this.#open(null),
       help: menu

@@ -1,6 +1,7 @@
 import { expect, it } from "vitest";
 import {
   CODE_MESSAGES as dashboardCodes,
+  SET_MENU_FIELDS,
   TAKEAWAY_VAT_WORDS,
 } from "../apps/dashboard/src/i18n/codes.js";
 import {
@@ -303,6 +304,24 @@ const topics: { name: string; english: Strings; base: Strings; overrides?: Strin
     overrides: menuCodeText("ca-ES-valencia"),
   },
   {
+    name: "Catalan and Valencian dashboard Set menus",
+    english: dashboardSetMenus(dashboardEnglish),
+    base: dashboardSetMenus(regionalDashboardCatalogues["ca-ES"]),
+    overrides: dashboardSetMenus(regionalDashboardCatalogues["ca-ES-valencia"]),
+  },
+  {
+    name: "Catalan and Valencian dashboard Set menus refusals",
+    english: setMenuCodeText("en"),
+    base: setMenuCodeText("ca-ES"),
+    overrides: setMenuCodeText("ca-ES-valencia"),
+  },
+  {
+    name: "Catalan and Valencian dashboard Set menus field messages",
+    english: localizedCodeText(SET_MENU_FIELDS, "en"),
+    base: localizedCodeText(SET_MENU_FIELDS, "ca-ES"),
+    overrides: localizedCodeText(SET_MENU_FIELDS, "ca-ES-valencia"),
+  },
+  {
     name: "Catalan and Valencian dashboard Products refusals",
     english: productCodeText("en"),
     base: productCodeText("ca-ES"),
@@ -407,6 +426,19 @@ function menuCodeText(locale: "en" | "ca-ES" | "ca-ES-valencia"): Strings {
         code,
       ),
     ),
+  );
+  return localizedCodeText(messages, locale);
+}
+
+function dashboardSetMenus(strings: Strings): Strings {
+  return Object.fromEntries(
+    Object.entries(strings).filter(([key]) => /^(set_menus\.|menus\.set_menu_)/.test(key)),
+  );
+}
+
+function setMenuCodeText(locale: "en" | "ca-ES" | "ca-ES-valencia"): Strings {
+  const messages = Object.fromEntries(
+    Object.entries(dashboardCodes).filter(([code]) => code.startsWith("set_menu.")),
   );
   return localizedCodeText(messages, locale);
 }

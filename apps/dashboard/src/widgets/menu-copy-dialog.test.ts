@@ -69,6 +69,31 @@ it.each(
   }
 });
 
+it.each(["list", "server"])("explains a set menu name clash found by the %s", async (check) => {
+  const previous = currentLocale();
+  setLocale("ca-ES");
+  const duplicateMenu = vi.fn();
+  if (check === "server")
+    duplicateMenu.mockRejectedValue({ code: "menu.name_taken", params: { field: "name" } });
+  try {
+    const { el } = await mountWidget<MenuCopyDialog>("dashboard-menu-copy-dialog", {
+      open: true,
+      menu: { id: "daily", name: "Daily menu", kind: "set_menu" },
+      menus:
+        check === "list"
+          ? [{ id: "lunch", name: "Lunch", active: true, kind: "menu", setPrice: null }]
+          : [],
+      api: { duplicateMenu },
+    });
+    const input = el.shadowRoot!.querySelector("wt-input")!;
+    await userEvent.fill(page.elementLocator(input.shadowRoot!.querySelector("input")!), "Lunch");
+    await page.getByRole("button", { name: "Copia", exact: true }).click();
+    await expect.poll(() => input.error).toBe(t("menus.set_menu_name_taken", "ca-ES"));
+  } finally {
+    setLocale(previous);
+  }
+});
+
 it("keeps a whitespace-only name quiet and disables Copy", async () => {
   const { el: form } = await mountWidget<MenuCopyDialog>("dashboard-menu-copy-dialog", {
     open: true,
