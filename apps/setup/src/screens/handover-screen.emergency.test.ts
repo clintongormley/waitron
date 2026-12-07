@@ -4828,6 +4828,10 @@ it.each([
     const entry = q<LitElement>(el, "vf-recovery-hour");
     const again = entry ? q(entry, "[data-test=compare]") : q(el, "[data-test=authenticate]");
     expect(again.textContent!.trim()).toBe(t("handover.try_again"));
+    const link = el.shadowRoot!.querySelector<HTMLAnchorElement>(
+      `a[href="${preview.sourceServersUrl}"]`,
+    );
+    expect(link?.textContent).toBe(t("handover.emergency.servers"));
   },
 );
 
