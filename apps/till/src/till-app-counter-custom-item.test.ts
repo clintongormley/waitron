@@ -339,14 +339,14 @@ describe("when the Counter may not take the custom item", () => {
     );
   });
 
-  it("an add refused while the basket waits on a card reader's answer says to take the card again", async () => {
+  it("an add refused while the basket waits on a card reader's answer explains the hold", async () => {
     const { el, counter } = await counterApp();
     const dialog = await openWindow(el, counter());
     await fillIn(el, dialog, { name: "Birthday cake", price: "12.50" }, false);
     counter().store.holdEditsUntilLoad("card_unanswered");
     await pressAdd(el, dialog);
     expect(dialog.shadowRoot!.querySelector("wt-form-actions")!.error).toBe(
-      t("held.card_unanswered"),
+      "The card reader has not said whether this payment went through. Until it answers, the order can't be changed.",
     );
   });
 

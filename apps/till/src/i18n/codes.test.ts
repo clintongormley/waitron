@@ -197,13 +197,11 @@ it("resolves a shut pairing window to its own actionable copy, in both locales",
 });
 
 it.each(["device.join_rate_limited", "device.join_full", "device.join_stale"])(
-  "gives the same retry instructions for %s",
+  "gives the same refusal for %s",
   (code) => {
-    expect(codeMessage(code, "en")).toBe(
-      "The box can't take this request right now. Wait a few minutes, then try again.",
-    );
+    expect(codeMessage(code, "en")).toBe("The box can't take this request right now.");
     expect(codeMessage(code, "es")).toBe(
-      "El servidor no puede aceptar esta solicitud ahora mismo. Espera unos minutos y vuelve a intentarlo.",
+      "El servidor no puede aceptar esta solicitud ahora mismo.",
     );
   },
 );
@@ -1543,17 +1541,11 @@ it("says a refund is already under way on the receipt", () => {
 });
 
 it.each([
-  ["en", "Orders", "week", "dashboard"],
-  ["es", "Pedidos", "semana", "panel"],
-])(
-  "explains expired print payloads and their next step in %s",
-  (locale, orders, week, dashboard) => {
-    const sale = codeMessage("print_job.sale_payload_expired", locale);
-    expect(sale).toContain(orders);
-    expect(sale).toContain(dashboard);
-    expect(sale).toContain(week);
-  },
-);
+  ["en", "The saved print data for this receipt or invoice was removed after a week."],
+  ["es", "Los datos de impresión de este ticket o factura se eliminaron al cabo de una semana."],
+])("explains why the original print data is no longer available in %s", (locale, words) => {
+  expect(codeMessage("print_job.sale_payload_expired", locale)).toBe(words);
+});
 
 it("says the till follows the main box after a handover refusal", () => {
   expect(codeMessage("handover.stepping_down", "en")).toBe(
@@ -1796,13 +1788,13 @@ it("words bill.below_advances with the advances' amount, and without it when non
   );
 });
 
-it("words bill.below_advances met seating a Counter order with what to give back, and without it", () => {
+it("explains why set-menu prices prevent seating a Counter order, with or without amounts", () => {
   const seating = { reason: "seating", advances: "20.00", excess: "6.00" };
   expect(codeMessage("bill.below_advances", "en", seating)).toBe(
-    `${formatMoney("20.00", "en")} of this order was paid with its own receipt or invoice, and at the table its set menus would bring it below that. First refund ${formatMoney("6.00", "en")} from that receipt or invoice, or keep the order at the Counter.`,
+    `The set menus at the table would make this order cost ${formatMoney("6.00", "en")} less than the ${formatMoney("20.00", "en")} already paid with its own receipt or invoice.`,
   );
   expect(codeMessage("bill.below_advances", "es", seating)).toBe(
-    `${formatMoney("20.00", "es")} de este pedido se pagaron con su propio ticket o factura, y en la mesa sus menús lo dejarían por debajo. Devuelve antes ${formatMoney("6.00", "es")} de ese ticket o factura con Devolución, o deja el pedido en el mostrador.`,
+    `Los menús de la mesa dejarían el total de este pedido ${formatMoney("6.00", "es")} por debajo de los ${formatMoney("20.00", "es")} ya pagados con su propio ticket o factura.`,
   );
   for (const params of [
     { reason: "seating" },
@@ -1811,10 +1803,10 @@ it("words bill.below_advances met seating a Counter order with what to give back
     { reason: "seating", advances: 20, excess: 6 },
   ]) {
     expect(codeMessage("bill.below_advances", "en", params)).toBe(
-      "Part of this order was paid with its own receipt or invoice, and at the table its set menus would bring it below that. First refund money from that receipt or invoice, or keep the order at the Counter.",
+      "Part of this order was paid with its own receipt or invoice. The set menus at the table would bring the total below that amount.",
     );
     expect(codeMessage("bill.below_advances", "es", params)).toBe(
-      "Parte de este pedido se pagó con su propio ticket o factura, y en la mesa sus menús lo dejarían por debajo. Devuelve antes dinero de ese ticket o factura con Devolución, o deja el pedido en el mostrador.",
+      "Parte de este pedido se pagó con su propio ticket o factura. Los menús de la mesa dejarían el total por debajo de ese importe.",
     );
   }
 });

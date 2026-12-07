@@ -362,9 +362,7 @@ it("retries a failed window read and shows a later join refusal on the name form
     expect(join).toHaveBeenCalledTimes(1);
     expect(query(el, "[data-start-over]")).not.toBeNull();
     await vi.advanceTimersByTimeAsync(2_000);
-    expect(bottomMessage(el)).toBe(
-      "The box can't take this request right now. Wait a few minutes, then try again.",
-    );
+    expect(bottomMessage(el)).toBe("The box can't take this request right now.");
     expect((query(el, "[data-name]") as HTMLElement & { value: string }).value).toBe("Bar tablet");
     await vi.advanceTimersByTimeAsync(2_000);
     expect(join).toHaveBeenCalledTimes(2);

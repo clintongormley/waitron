@@ -175,7 +175,7 @@ describe("till clocking integration", () => {
     const strip = host.shadowRoot!;
     expect(strip.querySelector("[data-check-time]")).toBeNull();
     expect(strip.querySelector("wt-button")).toBeNull();
-    expect(strip.textContent).not.toContain(en["staff_notice.see_box_status"]);
+    expect(strip.textContent).not.toContain("See Box status in the dashboard");
     host.dispatchEvent(new CustomEvent("till-check-time", { bubbles: true, composed: true }));
     await f.el.updateComplete;
     expect(f.el.shadowRoot!.querySelector("till-box-time-dialog")).toBeNull();

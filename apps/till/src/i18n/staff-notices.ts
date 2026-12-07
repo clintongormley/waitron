@@ -3,9 +3,6 @@ import type { StaffNotice } from "../api/device-session-api.js";
 import { clockTime, countText, t } from "./t.js";
 
 const TELL_MANAGER = "staff_notice.tell_manager";
-const SEE_BOX_STATUS = "staff_notice.see_box_status";
-
-const UNKNOWN = { main: "staff_notice.unknown", hint: SEE_BOX_STATUS } as const;
 
 const FIXED = {
   "clock.unusable": "staff_notice.clock.unusable",
@@ -22,7 +19,7 @@ const WAIT_CAUSES = {
 } as const;
 
 function unknownText(): { main: string; hint: string } {
-  return { main: t(UNKNOWN.main), hint: t(UNKNOWN.hint) };
+  return { main: t("staff_notice.unknown"), hint: "" };
 }
 
 export function officePrinterHoldText(printer: string, hold: string): string {
@@ -85,7 +82,7 @@ export function staffNoticeText(
   if (Object.hasOwn(FIXED, notice.code)) {
     return {
       main: t(FIXED[notice.code as keyof typeof FIXED]),
-      hint: t(checksTime(notice, checkTime) ? "staff_notice.check_time" : SEE_BOX_STATUS),
+      hint: checksTime(notice, checkTime) ? t("staff_notice.check_time") : "",
     };
   }
   if (notice.code === "clock.unconfirmed") {
@@ -94,7 +91,7 @@ export function staffNoticeText(
     if (typeof cause !== "string" || !Object.hasOwn(WAIT_CAUSES, cause)) return unknownText();
     return {
       main: t(WAIT_CAUSES[cause as keyof typeof WAIT_CAUSES]).replace("{agreed}", String(agreed)),
-      hint: t(checksTime(notice, checkTime) ? "staff_notice.check_time" : SEE_BOX_STATUS),
+      hint: checksTime(notice, checkTime) ? t("staff_notice.check_time") : "",
     };
   }
   if (notice.code === "printer.jobs_waiting") {

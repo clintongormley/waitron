@@ -151,8 +151,11 @@ describe("till-basket-refresh-dialog", () => {
     expect(text(el)).toContain("Lemonade 3,00 € → 2,50 €");
   });
 
-  it("says why each line must be removed or replaced", async () => {
+  it("names the lines that block payment and why", async () => {
     const { el } = await mount({ changed: [], blocked });
+    expect(el.shadowRoot!.querySelector("[data-blocked] h3")?.textContent?.trim()).toBe(
+      "These items block payment",
+    );
     expect(text(el)).toContain("Burger is no longer on this menu");
     expect(text(el)).toContain("Extra cheese is not available");
     expect(el.shadowRoot!.querySelector("[data-changed]")).toBeNull();

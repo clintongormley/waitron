@@ -781,8 +781,7 @@ Detail: [backlog/dashboard.md](backlog/dashboard.md).
 
 _Formerly entries spread across the old sections, C125 among them; part of A9._ Detail: [backlog/languages.md](backlog/languages.md).
 
-- **A1879. Refusals say what failed.** Check the remaining Till action refusals, refunds
-  and box-status notices. Apply the [6 December form decision](developers/design-system.md#forms)
+- **A1879. Refusals say what failed.** Apply the [6 December form decision](developers/design-system.md#forms)
   to the remaining forms, including Till payment and table order, other Till dialogs and box pages.
   Check refusals in Server recovery and start-up, including the clock waiting page. Check Setup
   provisioning (including the first-owner fallback, disk space and Waitron Cloud), joining,

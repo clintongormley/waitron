@@ -2463,16 +2463,14 @@ signed in, not through `#readDeviceEquipment`. `waitingStartNotice`
 `box-clock`, and keeps it while `box-clock` is unavailable; it is drawn as one line without its
 action, and cleared on `device.unauthorized`, at sign-in and at boot. The same poll keeps the box's
 `storage.disk_full` and `storage.space_low` notices through `nextNotices`, including an unavailable
-box source, and draws their words with their hints (Tell a manager on a full disk, See Box status in
-the dashboard on low space) above the waiting-start line.
+box source, and draws their words above the waiting-start line. A full disk adds "Tell a manager".
 These storage lines are also cleared when the device is refused or the PIN poll stops. Pinned under "a till or
 handheld at the PIN screen" in `apps/till/src/till-app.notices.test.ts`.
 
 **A notice code's words.** The till words a notice by its `code` (`staffNoticeText`,
 `apps/till/src/i18n/staff-notices.ts`) from `staff_notice.<code>` in
 `apps/till/src/i18n/strings.ts`, in English and Spanish. It words only the codes it names, so a
-code it does not name is drawn as "The box needs attention · See Box status in the dashboard", in its own tone,
-whatever the strings file holds. `scripts/staff-notice-codes.test.ts` requires, for every code a
+code it does not name is drawn as "The box needs attention" in its own tone. `scripts/staff-notice-codes.test.ts` requires, for every code a
 source sends, words in both languages in the strings file and a wording from `staffNoticeText` in
 both languages other than that one. It is weaker than its name:
 

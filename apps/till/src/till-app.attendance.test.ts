@@ -101,14 +101,14 @@ describe("till attendance sign-in flow", () => {
     await vi.waitFor(() => expect(f.api.getAttendanceInbox).toHaveBeenCalled());
     const open = questions(f.el)!;
     const banner = () => f.el.shadowRoot!.querySelector(".banner[role='status']");
-    const words = "Can't reach the box. Check that this device is on the venue's WiFi.";
+    const words = "Can't reach the box.";
 
     vi.useFakeTimers({ toFake: ["Date", "setTimeout", "clearTimeout"] });
     try {
       await router.probeNow();
       await vi.advanceTimersByTimeAsync(21_000);
       await f.el.updateComplete;
-      expect(banner()?.textContent ?? "").toContain(words);
+      expect(banner()?.textContent?.trim()).toBe(words);
       expect(f.el.shadowRoot!.querySelector("till-main-server-strip")).toBeNull();
       expect(questions(f.el)).toBe(open);
     } finally {
@@ -119,7 +119,7 @@ describe("till attendance sign-in flow", () => {
     const retry = () => open.shadowRoot!.querySelector("[data-retry]");
     await questionButton(f.el, "[data-retry]");
     await vi.waitFor(() => expect(f.api.getAttendanceInbox).toHaveBeenCalledTimes(2));
-    expect(open.shadowRoot!.textContent).toContain(words);
+    expect(open.error).toBe(words);
     expect(retry()).not.toBeNull();
     expect(banner()).toBeNull();
 
@@ -237,7 +237,7 @@ describe("till attendance sign-in flow", () => {
     expect(strip.querySelector("[data-check-time]")).toBeNull();
     expect(strip.querySelector("[data-open-drawer]")).toBeNull();
     expect(strip.querySelector("wt-button")).toBeNull();
-    expect(strip.textContent).not.toContain(en["staff_notice.see_box_status"]);
+    expect(strip.textContent).not.toContain("See Box status in the dashboard");
     const host = f.el.shadowRoot!.querySelector("till-notice-strip")!;
     for (const name of ["till-check-time", "till-open-drawer"]) {
       host.dispatchEvent(new CustomEvent(name, { bubbles: true, composed: true }));

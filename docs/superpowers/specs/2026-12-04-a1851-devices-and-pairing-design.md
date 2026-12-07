@@ -165,6 +165,7 @@ After:
 - **F22:** `device.join_full`, `device.join_rate_limited` and `device.join_stale` stop falling
   through to "Something went wrong" and read, without saying which: "The box can't take this
   request right now. Wait a few minutes, then try again."
+  _2026-12-07, A1897: the Till wording follows the [5 December refusal rule](../../developers/conventions-ui.md#refusals-say-what-failed-the-screen-shows-the-choices-left)._
 
 ## Part 3 — the dashboard's pairing dialog (frames m2–m5)
 

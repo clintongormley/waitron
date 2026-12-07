@@ -61,14 +61,14 @@ it("says the main server still answers once refused", async () => {
   expect(button(el)).not.toBeNull();
 });
 
-it("shows WiFi guidance, with no switch, when no server answers", async () => {
+it("says only that it can't reach the box, with no switch, when no server answers", async () => {
   const { el } = await mountWidget<TillMainServerStrip>("till-main-server-strip", {
     noBoxAnswering: true,
     spareAnswering: false,
     showSwitch: true,
   });
-  expect(el.shadowRoot!.textContent).toContain(
-    "Can't reach the box. Check that this device is on the venue's WiFi.",
+  expect(el.shadowRoot!.querySelector(".heading")!.textContent!.trim()).toBe(
+    "Can't reach the box.",
   );
   expect(el.shadowRoot!.textContent).not.toContain(t("server.main_silent"));
   expect(button(el)).toBeNull();
