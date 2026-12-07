@@ -31,21 +31,20 @@ This supplements the one-page plan. The base is `522bbac5ce54a8ec2ff5425965ab2b8
 | `packages/shared/src/date-time.ts` `formatCalendarDay`, `packages/dashboard-kit/src/date-format.ts` | Use `formatAbsoluteDate` for all single days. Keep default-dashboard-locale adapters that still have callers. Delete `dateTimeFormat` and its exports. |
 | `packages/media/src/dashboard/image-library.ts` | Keep `formatNumericMinute` for the camera's saved image name, which uses the content language. A relative “Today” or “Yesterday” would become part of the name stored on upload. |
 
-## Existing purposes that need the watcher’s decision
+## PR 2 calendar and attendance labels
 
-The recommended choice is to preserve these existing labels through shared functions. They identify a column, an item within a dated calendar, or the accessible name of a specific day. Round 3’s weekday allowance specifically names the existing dashboard-kit helpers. Ask the watcher to settle this wider set before build.
+The watcher settled these labels on 7 Dec at 21:40. Keep the calendar parts and spoken labels, and use the trading-day format for whole-day headings. In mixed caller rows above, PR 1 migrates the ordinary dates and title functions. PR 2 migrates the standalone month names, weekday and day-number labels, spoken dates, and the whole-day headings that still need the old formatter.
 
 | Shared function | English / Spanish | Purpose |
 | --- | --- | --- |
 | `formatMonthName` | `December` / `diciembre` | Month picker and year grid where the year is already shown. Keep the existing title capitalisation in the picker. |
 | `formatWeekday` | `M`, `Mon`, `Monday` / `L`, `lun`, `lunes` | Narrow and short column heads, full accessible weekday and season editor choice. |
 | `formatDayNumber` | `7` / `7` | Calendar, Rota and the till’s dated week cells. |
-| `formatWeekdayAndDay` | `Mon 7`, `Monday 7` / `lun 7`, `lunes 7` | Rota and attendance headings within a dated week. The long form is the existing attendance Back label. |
-| `formatCalendarDayHeading` | `Monday 7 December` / `lunes, 7 de diciembre` | Calendar and Hours day windows. |
+| `formatBusinessDate` | `Mon 7 Dec` / `lun 7 dic` | Whole-day headings in Rota, Calendar, Hours and attendance, including the attendance Back date. |
 | `formatSpokenDate` | `Monday, 7 December 2026` / `lunes, 7 de diciembre de 2026` | Full accessible calendar cell names. |
-| `formatCalendarCellParts`, `formatCalendarDayTitleParts` | `Monday` + `7` + `December` and `Mon 7` + `Dec` / `lunes` + `7` + `diciembre` and `lun, 7` + `dic` | The existing calendar cell and phone heading split. Share the corresponding text formatting with the rest of the calendar. |
+| `formatCalendarCellParts`, `formatCalendarDayTitleParts` | `Monday` + `7` + `December` and `Mon 7` + `Dec` / `lunes` + `7` + `diciembre` and `lun, 7` + `dic` | The existing calendar cell and phone heading split. Keep the cell parts. Use the same trading-day text for the phone heading across its parts. |
 
-Catalan and Valencian use the supplied locale, including `Desembre del 2026` for the month title and `dilluns 7` for the long weekday and day label. `Intl.DateTimeFormat` on the Mac at this base gives `desembre del 2026` and `dilluns 7` in both tags. Shared title casing makes the first example a heading. Node also gives `Sept` and `sept` for the abbreviated September month; the recommended display rule uses #5453’s existing `Sep` and `sep` for English and Spanish across the approved forms.
+Catalan and Valencian use the supplied locale, including `Desembre del 2026` for the month title and `dilluns` for the full weekday label. `Intl.DateTimeFormat` on the Mac at this base gives `desembre del 2026` and `dilluns` in both tags. Shared title casing makes the first example a heading. Node also gives `Sept` and `sept` for the abbreviated September month; the recommended display rule uses #5453’s existing `Sep` and `sep` for English and Spanish across the approved forms.
 
 ## Existing exceptions for the guard
 
