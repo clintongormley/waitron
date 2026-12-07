@@ -137,7 +137,7 @@ describe("Change customer screen", () => {
     const { screen, api, change } = await mount();
     const outcome = {
       kind: "details" as const,
-      corrective: { number: "R/1", customer: "x", sent: null },
+      corrective: { saleId: "sale-r1", number: "R/1", customer: "x", sent: null },
     };
     api.changeCustomer.mockResolvedValue(outcome);
     const done: CustomEvent[] = [];
@@ -175,7 +175,7 @@ describe("Change customer screen", () => {
     );
     api.changeCustomer.mockResolvedValue({
       kind: "details",
-      corrective: { number: "R/1", customer: "Acme Catering SL", sent: null },
+      corrective: { saleId: "sale-r1", number: "R/1", customer: "Acme Catering SL", sent: null },
     });
     expect(screen.shadowRoot!.querySelector("till-corrective-choice")).not.toBeNull();
     await fill(screen, "legalName", "Acme Catering SL");
@@ -216,7 +216,7 @@ describe("Change customer screen", () => {
     await fill(screen, "legalName", "Other SL");
     api.changeCustomer.mockResolvedValue({
       kind: "reissued",
-      corrective: { number: "R/1", customer: "Acme SL", sent: null },
+      corrective: { saleId: "sale-r1", number: "R/1", customer: "Acme SL", sent: null },
       invoice: { saleId: "sale-8", number: "F/8", customer: "Other SL", sent: null },
     });
     confirmButton(screen).click();

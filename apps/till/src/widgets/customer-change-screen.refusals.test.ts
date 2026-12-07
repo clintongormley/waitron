@@ -168,7 +168,7 @@ describe("Change customer's PIN step", () => {
       )
       .mockResolvedValueOnce({
         kind: "details",
-        corrective: { number: "R/1", customer: "Acme Catering SL", sent: null },
+        corrective: { saleId: "sale-r1", number: "R/1", customer: "Acme Catering SL", sent: null },
       });
     const done = vi.fn();
     screen.addEventListener("customer-change-done", done);
@@ -231,7 +231,7 @@ describe("Change customer's PIN step", () => {
 describe("Change customer with no answer", () => {
   const filed = {
     kind: "details" as const,
-    corrective: { number: "R/1", customer: "Acme Catering SL", sent: null },
+    corrective: { saleId: "sale-r1", number: "R/1", customer: "Acme Catering SL", sent: null },
   };
 
   it("says the box did not answer once a press goes unanswered past the limit, and keeps the screen", async () => {

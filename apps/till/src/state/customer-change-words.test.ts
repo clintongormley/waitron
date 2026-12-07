@@ -121,6 +121,7 @@ describe("customerChangeRefusal", () => {
 
 describe("customerChangeDone", () => {
   const corrective = (sent: InvoiceDeliveryAttempt | null) => ({
+    saleId: "sale-r1",
     number: "R/1",
     customer: "Acme Catering SL",
     sent,
@@ -162,7 +163,7 @@ describe("customerChangeDone", () => {
       customerChangeDone(
         {
           kind: "reissued",
-          corrective: { number: "R/1", customer: "Acme SL", sent: null },
+          corrective: { saleId: "sale-r1", number: "R/1", customer: "Acme SL", sent: null },
           invoice: { saleId: "sale-8", number: "F/8", customer: "Other SL", sent: attempt({}) },
         },
         "F/7",
@@ -172,7 +173,7 @@ describe("customerChangeDone", () => {
       customerChangeDone(
         {
           kind: "reissued",
-          corrective: { number: "R/1", customer: "Acme SL", sent: null },
+          corrective: { saleId: "sale-r1", number: "R/1", customer: "Acme SL", sent: null },
           invoice: {
             saleId: "sale-8",
             number: "F/8",
@@ -220,7 +221,7 @@ describe("customerChangeDone", () => {
       customerChangeDone(
         {
           kind: "reissued",
-          corrective: { number: "R/1", customer: "Acme SL", sent: null },
+          corrective: { saleId: "sale-r1", number: "R/1", customer: "Acme SL", sent: null },
           invoice: { saleId: "sale-8", number: "F/8", customer: "Other SL", sent: null },
         },
         "F/7",

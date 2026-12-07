@@ -383,6 +383,7 @@ describe("POST /api/transactions/:saleId/customer-change", () => {
     expect(answer.json).toEqual({
       kind: "details",
       corrective: {
+        saleId: correctiveId,
         number: await inTx(venue, (tx) => readInvoiceNumber(tx, brandSaleId(correctiveId))),
         customer: "Harbour Foods Ltd",
         sent: expect.objectContaining({ medium: "a4" }),
@@ -487,6 +488,7 @@ describe("POST /api/transactions/:saleId/customer-change", () => {
     });
     expect(await saleCount()).toBe(before + 2);
     const correctiveId = await onlyCorrectiveOf(saleId);
+    expect(answer.json).toMatchObject({ corrective: { saleId: correctiveId } });
     const [invoice] = await venue.db
       .select({ taxId: sales.counterpartyTaxId, correctsSaleId: sales.correctsSaleId })
       .from(sales)

@@ -220,6 +220,7 @@ describe("POST /api/transactions/:saleId/customer-change to another customer", (
     expect(answer.json).toEqual({
       kind: "reissued",
       corrective: {
+        saleId: creditSaleId,
         number: await inTx(venue, (tx) => readInvoiceNumber(tx, brandSaleId(creditSaleId))),
         customer: HARBOUR.legalName,
         sent: expect.objectContaining({ medium: "a4" }),

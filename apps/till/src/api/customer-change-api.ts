@@ -28,6 +28,7 @@ export interface CustomerChangeRequest {
 }
 
 export interface CustomerChangeDocument {
+  saleId: string;
   number: string;
   customer: string | null;
   sent: InvoiceDeliveryAttempt | null;
@@ -39,7 +40,7 @@ export type CustomerChangeOutcome =
   | {
       kind: "reissued";
       corrective: CustomerChangeDocument;
-      invoice: CustomerChangeDocument & { saleId: string };
+      invoice: CustomerChangeDocument;
     };
 
 export class CustomerChangeApi extends FullInvoiceReissueApi {

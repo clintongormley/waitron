@@ -72,6 +72,7 @@ export interface CustomerChangeView {
 }
 
 interface FiledDocument {
+  saleId: string;
   number: string;
   customer: string | null;
   sent: InvoiceDeliveryAttempt | null;
@@ -80,7 +81,7 @@ interface FiledDocument {
 /** What a change filed, as its answer shows it: a details fix, or a credit and a new invoice. */
 export type CustomerChangeOutcome =
   | { kind: "details"; corrective: FiledDocument }
-  | { kind: "reissued"; corrective: FiledDocument; invoice: FiledDocument & { saleId: string } };
+  | { kind: "reissued"; corrective: FiledDocument; invoice: FiledDocument };
 
 /** What a change records, so its answer can be read again; a move names its new invoice. */
 export interface CustomerChangeFiled {
@@ -283,6 +284,7 @@ export async function readCustomerChangeOutcome(
     filed.correctiveSaleId,
   );
   const corrective = {
+    saleId: filed.correctiveSaleId,
     number: sent!.invoiceNumber,
     customer: sent!.customerName,
     sent: sent!.delivery,
