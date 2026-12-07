@@ -465,7 +465,9 @@ describe("the Staffing view's month", () => {
   it("speaks Spanish", async () => {
     setLocale("es");
     const { el } = await mount();
-    expect(root(el).querySelector("[data-test=month]")!.textContent!.trim()).toBe("diciembre 2026");
+    expect(root(el).querySelector("[data-test=month]")!.textContent!.trim()).toBe(
+      "Diciembre de 2026",
+    );
     expect(cell(el, "2026-12-07").querySelector("[data-test=closed]")!.textContent).toBe("Cerrado");
     expect(picker(el).options[0]!.label).toBe("Todas las áreas");
   });

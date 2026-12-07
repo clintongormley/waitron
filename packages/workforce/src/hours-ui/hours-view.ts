@@ -1,6 +1,12 @@
 import { LitElement, css, html, nothing, type PropertyValues } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
-import { baseStyles, periodStepper, periodStepperStyles } from "@waitron/ui";
+import {
+  baseStyles,
+  formatMonthTitle,
+  formatWeekTitle,
+  periodStepper,
+  periodStepperStyles,
+} from "@waitron/ui";
 import { calendarDateFormatter } from "@waitron/shared";
 import type { HoursSelection, PersonHours } from "../attendance-contract.js";
 import { attendanceStatusKey, hoursText, type hoursViewEnglish } from "./strings.js";
@@ -37,16 +43,7 @@ export function dateWords(
 }
 
 function weekLabel(locale: string, { start, end }: PersonHours["period"]): string {
-  const last = dateAfter(end, -1);
-  const day = (date: string) =>
-    `${dateWords(locale, date, { weekday: "short" })} ${dateWords(locale, date, { day: "numeric" })}`;
-  const month = (date: string) => dateWords(locale, date, { month: "short" });
-  // A no-break space keeps the dash at the end of the first line when the title wraps.
-  return `${day(start)}${start.slice(0, 7) === last.slice(0, 7) ? "" : ` ${month(start)}`}\u00a0– ${day(last)} ${month(last)}`;
-}
-
-function monthLabel(locale: string, start: string): string {
-  return dateWords(locale, start, { month: "long", year: "numeric" });
+  return formatWeekTitle(start, dateAfter(end, -1), locale);
 }
 
 const titleCandidates = new Map<string, readonly string[]>();
@@ -62,7 +59,7 @@ function periodTitles(locale: string): readonly string[] {
         return weekLabel(locale, { start, end: dateAfter(start, 7) });
       }),
       ...Array.from({ length: 12 }, (_, index) =>
-        monthLabel(locale, `2026-${String(index + 1).padStart(2, "0")}-01`),
+        formatMonthTitle(`2026-${String(index + 1).padStart(2, "0")}`, locale),
       ),
     ];
     titleCandidates.set(locale, titles);
@@ -389,7 +386,7 @@ export class HoursView extends LitElement {
                 >${
                   period
                     ? this.selection.kind === "month"
-                      ? monthLabel(this.locale, period.start)
+                      ? formatMonthTitle(period.start.slice(0, 7), this.locale)
                       : weekLabel(this.locale, period)
                     : nothing
                 }</strong

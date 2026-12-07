@@ -15,11 +15,11 @@ import {
   periodStepperStyles,
   visuallyHiddenStyles,
 } from "@waitron/ui";
-import { rotaTitleCandidates } from "./rota-date-title.js";
+import { rotaTitleCandidates, rotaWeekTitle } from "./rota-date-title.js";
 import { areaKey, type AreaRef, type Slot } from "../slots.js";
 import type { RotaWeek } from "../staffing-types.js";
 import type { StaffingApi } from "./client.js";
-import { utc, weekTitleParts } from "./format.js";
+import { utc } from "./format.js";
 import {
   EVERYONE,
   attentionTargets,
@@ -841,15 +841,7 @@ export class RotaView extends LitElement {
     const action = read && !setup ? this.#action(read, show!) : nothing;
     return html`<div class="head ${this.narrow ? "phone" : ""}" data-test="bar">
         ${periodStepper({
-          title: html`<h2 data-test="week">
-            ${
-              this.week
-                ? weekTitleParts(this.week)
-                    .map(({ text }) => text)
-                    .join("")
-                : nothing
-            }
-          </h2>`,
+          title: html`<h2 data-test="week">${this.week ? rotaWeekTitle(this.week) : nothing}</h2>`,
           candidates: rotaTitleCandidates(),
           previousLabel: t("staffing.rota.previous"),
           nextLabel: t("staffing.rota.next"),

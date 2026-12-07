@@ -1,0 +1,25 @@
+import { calendarDateFormatter } from "@waitron/shared";
+
+const locale = (language: string) => (language.startsWith("es") ? "es-ES" : "en-GB");
+const asUtc = (date: string) => new Date(`${date}T00:00:00Z`);
+
+/** The period stepper's week title, "7 – 13 Dec 2026", from `from` to `to` inclusive, each
+ *  month cut to three letters. */
+export function formatWeekTitle(from: string, to: string, language: string): string {
+  return calendarDateFormatter(locale(language), {
+    day: "numeric",
+    month: "short",
+    year: "numeric",
+  })
+    .formatRangeToParts(asUtc(from), asUtc(to))
+    .map(({ type, value }) => (type === "month" ? value.slice(0, 3) : value))
+    .join("");
+}
+
+/** The period stepper's month title, "December 2026" or "Diciembre de 2026", for a `YYYY-MM`. */
+export function formatMonthTitle(month: string, language: string): string {
+  const title = calendarDateFormatter(locale(language), { month: "long", year: "numeric" }).format(
+    asUtc(`${month}-01`),
+  );
+  return title.charAt(0).toUpperCase() + title.slice(1);
+}

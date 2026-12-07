@@ -140,7 +140,7 @@ describe("Opening hours month", () => {
     setLocale("es");
     el.requestUpdate();
     await el.updateComplete;
-    expect(text(testId(el, "month")).toLowerCase()).toBe("diciembre 2026");
+    expect(text(testId(el, "month"))).toBe("Diciembre de 2026");
     expect(
       [...root(el).querySelectorAll('[data-test="weekday"]')].map((th) => text(th).toLowerCase()),
     ).toEqual(["lun", "mar", "mié", "jue", "vie", "sáb", "dom"]);

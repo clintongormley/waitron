@@ -1,10 +1,10 @@
-import { dateFormat, formatWeekTitleParts } from "@waitron/venue-service/dashboard/hours-view";
+import { dateFormat } from "@waitron/venue-service/dashboard/hours-view";
 import type { StaffingBlock } from "../slots.js";
 import { peopleNeeded } from "./strings.js";
 
 /** A Monday, so its week names the columns Monday first. */
 const A_MONDAY = Date.UTC(2024, 0, 1);
-const DAY_MS = 86_400_000;
+export const DAY_MS = 86_400_000;
 
 export const utc = (date: string) => new Date(`${date}T00:00:00Z`);
 
@@ -21,11 +21,6 @@ export const dateLabel = (date: string) =>
     .filter(({ type }) => type !== "literal")
     .map(({ type, value }) => (type === "month" ? value.slice(0, 3) : value))
     .join(" ");
-
-export function weekTitleParts(monday: string, language?: string) {
-  const sunday = new Date(utc(monday).getTime() + 6 * DAY_MS).toISOString().slice(0, 10);
-  return formatWeekTitleParts(monday, sunday, language);
-}
 
 export function formatStaffingBlock(
   { headcount, startsAt, endsAt }: Pick<StaffingBlock, "headcount" | "startsAt" | "endsAt">,

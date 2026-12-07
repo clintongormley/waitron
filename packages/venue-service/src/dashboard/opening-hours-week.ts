@@ -5,6 +5,7 @@ import { customElement, property, state } from "lit/decorators.js";
 import { styleMap } from "lit/directives/style-map.js";
 import {
   baseStyles,
+  formatWeekTitle,
   HorizontalSwipe,
   periodStepper,
   periodStepperStyles,
@@ -27,7 +28,7 @@ import {
   formatDayHeading,
   formatDayTitleParts,
   formatLongDate,
-  formatWeekTitleParts,
+  formatLocale,
 } from "./hours-view.js";
 import {
   chosenDepartment,
@@ -84,11 +85,7 @@ function titleCandidates(): string[] {
     widthCandidates = [];
     for (const language of Object.keys(VENUE_SERVICE_STRINGS))
       for (let monday = "2026-01-05"; monday < "2027-01-01"; monday = addDays(monday, 7))
-        widthCandidates.push(
-          formatWeekTitleParts(monday, addDays(monday, 6), language)
-            .map(({ text }) => text)
-            .join(""),
-        );
+        widthCandidates.push(formatWeekTitle(monday, addDays(monday, 6), language));
   }
   return widthCandidates;
 }
@@ -499,9 +496,7 @@ export class OpeningHoursWeekView extends LitElement {
     if (!this.date) return nothing;
     if (this.narrow) return this.#phone();
     const dates = weekDates(this.date);
-    const heading = formatWeekTitleParts(dates[0]!, dates[6]!)
-      .map(({ text }) => text)
-      .join("");
+    const heading = formatWeekTitle(dates[0]!, dates[6]!, formatLocale());
     const model = this.model;
     const days = model && weekDays(model, this.date);
     const drawn = model &&

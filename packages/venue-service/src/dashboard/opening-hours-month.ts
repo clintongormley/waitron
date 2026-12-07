@@ -2,7 +2,13 @@ import { nowMark, nowMarkStyles, type NowMark } from "./calendar-now.js";
 import { LitElement, css, html, nothing, unsafeCSS, type PropertyValues } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import { styleMap } from "lit/directives/style-map.js";
-import { baseStyles, periodStepper, periodStepperStyles, visuallyHiddenStyles } from "@waitron/ui";
+import {
+  baseStyles,
+  formatMonthTitle,
+  periodStepper,
+  periodStepperStyles,
+  visuallyHiddenStyles,
+} from "@waitron/ui";
 import "@waitron/ui/src/components/wt-button.js";
 import type { CalendarColour, LocalDate } from "../hours-types.js";
 import { addDays } from "../hours-rules.js";
@@ -20,7 +26,7 @@ import {
   dateAroundDay,
   format,
   formatLongDate,
-  formatMonthName,
+  formatLocale,
   formatWeekday,
 } from "./hours-view.js";
 import { DayPicker, type DayPoint } from "./day-picking.js";
@@ -69,10 +75,6 @@ export interface CalendarDaysOpen {
 /** A Monday, so its week names the columns Monday first. */
 const A_MONDAY = "2024-01-01";
 const MONTH_LIST_WIDTH = 600;
-
-function monthTitle(year: number, month: number, language?: string): string {
-  return `${formatMonthName(month, language)} ${year}`;
-}
 
 interface Row {
   station?: boolean;
@@ -458,7 +460,12 @@ export class OpeningHoursMonthView extends LitElement {
       this.#yearTitles = {
         year,
         titles: Object.keys(VENUE_SERVICE_STRINGS).flatMap((language) =>
-          Array.from({ length: 12 }, (_, index) => monthTitle(year, index + 1, language)),
+          Array.from({ length: 12 }, (_, index) =>
+            formatMonthTitle(
+              `${String(year).padStart(4, "0")}-${String(index + 1).padStart(2, "0")}`,
+              formatLocale(language),
+            ),
+          ),
         ),
       };
     return this.#yearTitles.titles;
@@ -644,11 +651,10 @@ export class OpeningHoursMonthView extends LitElement {
     const target = (by: number) => addMonths(current, by);
     const blocked = (by: number) => target(by) < FIRST_MONTH || target(by) > LAST_MONTH;
     const year = Number(current.slice(0, 4));
-    const shown = Number(current.slice(5, 7));
     return html`<div class="head" data-calendar-toolbar>
         ${periodStepper({
           title: html`<h2 id="month-title" data-test="month" aria-live="polite">
-            ${monthTitle(year, shown)}
+            ${formatMonthTitle(current, formatLocale())}
           </h2>`,
           candidates: this.#titles(year),
           previousLabel: t("month.previous"),

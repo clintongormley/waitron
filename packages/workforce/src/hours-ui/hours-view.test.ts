@@ -322,7 +322,7 @@ it.each(["en-GB", "es-ES"])(
       expect(textLineCount(button)).toBe(1);
     const stepper = root.querySelector(".period")!;
     expect(stepper.getBoundingClientRect().top).toBeGreaterThan(choices.bottom);
-    expect(textLineCount(stepper.querySelector("strong")!)).toBe(2);
+    expect(textLineCount(stepper.querySelector("strong")!)).toBe(1);
     expect(textLineCount(root.querySelector(".row small")!)).toBe(1);
     expect(stepper.getBoundingClientRect().right).toBeLessThanOrEqual(
       host.getBoundingClientRect().right,
@@ -466,6 +466,31 @@ function stepperBoxes(el: HoursView) {
     today: row.querySelector('[data-step="today"]')!.getBoundingClientRect(),
   };
 }
+
+it.each([
+  [
+    "en-GB",
+    ["5 – 11 Jan 2026", "30 Nov – 6 Dec 2026", "28 Sep – 4 Oct 2026", "May 2026", "September 2026"],
+  ],
+  [
+    "es-ES",
+    [
+      "5–11 ene 2026",
+      "30 nov – 6 dic 2026",
+      "28 sep – 4 oct 2026",
+      "Mayo de 2026",
+      "Septiembre de 2026",
+    ],
+  ],
+])("titles weeks and months as the Rota does in %s", async (locale, expected) => {
+  const { el } = await mount({ locale });
+  const titles: string[] = [];
+  for (const shown of weeksAndMonths) {
+    await showPeriod(el, shown);
+    titles.push(el.shadowRoot!.querySelector(".period strong")!.textContent!.trim());
+  }
+  expect(titles).toEqual(expected);
+});
 
 it.each([
   ["en-GB", false, 390],
