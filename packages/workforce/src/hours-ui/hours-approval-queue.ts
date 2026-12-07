@@ -546,8 +546,8 @@ export class HoursApprovalQueue extends LitElement {
     const facts = html`
       <strong>${this.#name(day.personId)}</strong>
       <span>
-        <time datetime=${day.date}>${this.#weekdayAndDay(day.date)}</time>
-        ${starts.map((start, i) => html` · <span class="time-range" ?data-dated=${![start, ends[i]!].every((time) => this.#onDate(time, day.date))}>${clock(start, " –")} ${clock(ends[i]!)}</span>`)}
+        <time datetime=${day.date}>${this.#weekdayAndDay(day.date)}</time
+        >${starts.map((start, i) => html` · <span class="time-range" ?data-dated=${![start, ends[i]!].every((time) => this.#onDate(time, day.date))}>${clock(start, " –")} ${clock(ends[i]!)}</span>`)}
         ${notes ? html`<small class="muted">${notes}</small>` : nothing}
       </span>
       ${

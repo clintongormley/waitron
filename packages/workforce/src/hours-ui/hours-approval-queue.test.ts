@@ -1,5 +1,5 @@
 import { afterEach, expect, it, vi } from "vitest";
-import { page, userEvent } from "vitest/browser";
+import { cdp, page, userEvent } from "vitest/browser";
 import {
   cleanup,
   loadPhoneFont,
@@ -872,3 +872,32 @@ it.each([
     }
   },
 );
+
+it("names a finished day's button with a space on each side of the dot after its date", async () => {
+  await mount({
+    items: [],
+    finishedDays: [
+      {
+        ...other,
+        times: [
+          { kind: "in", at: "2026-10-13T18:00:00.000Z", offsetMinutes: 120, automatic: false },
+          { kind: "out", at: "2026-10-13T23:30:00.000Z", offsetMinutes: 120, automatic: false },
+        ],
+        workedMinutes: 330,
+      },
+    ],
+  });
+  const session = cdp();
+  const frames = (await session.send("Page.getFrameTree" as never)) as {
+    frameTree: { childFrames: { frame: { id: string } }[] };
+  };
+  const { nodes } = (await session.send(
+    "Accessibility.getFullAXTree" as never,
+    { frameId: frames.frameTree.childFrames[0]!.frame.id } as never,
+  )) as { nodes: { role?: { value: string }; name?: { value: string } }[] };
+  expect(
+    nodes
+      .filter((node) => node.role?.value === "button" && node.name?.value.startsWith("Edit"))
+      .map((node) => node.name?.value),
+  ).toEqual(["Edit Javier Torres Tue 13 · 20:00 – Wed 14 Oct 01:30 5 hours and 30 minutes"]);
+});
