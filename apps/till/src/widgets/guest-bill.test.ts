@@ -290,6 +290,19 @@ describe("till-guest-bill", () => {
     expect(await heading(english)).toBe("Language");
   });
 
+  it("names the language pill to a screen reader in the guest's language, marked as that language", async () => {
+    const named = async (el: TillGuestBill) => {
+      await chip(el)!.updateComplete;
+      const trigger = chip(el)!.shadowRoot!.querySelector<HTMLElement>('[part="trigger"]')!;
+      const marked = trigger.closest("[lang]") ?? chip(el)!.closest("[lang]");
+      return [trigger.getAttribute("aria-label"), marked?.getAttribute("lang")];
+    };
+    const el = await mount(view({ languages: ["en-GB", "es-ES"], language: "es-ES" }));
+    expect(await named(el)).toEqual([`${ownName("es-ES")}, Idioma`, "es-ES"]);
+    await pick(el, "en-GB");
+    expect(await named(el)).toEqual(["English, Language", "en-GB"]);
+  });
+
   it("marks each dish's name with the language the names are written in, the rest the guest's", async () => {
     const el = await mount(
       view({

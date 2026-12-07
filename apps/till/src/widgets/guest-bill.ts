@@ -263,14 +263,16 @@ export class TillGuestBill extends LitElement {
       lang: code,
     }));
     const shown = choices.find((choice) => choice.key === language)?.label ?? "";
-    return choiceChip({
-      name: "guest-language",
-      label: fill(t("guest_bill.language_chip"), { language: shown }),
-      heading,
-      chosen: language,
-      choices,
-      choose: (code) => this.#pick(code),
-    });
+    return html`<span lang=${language}
+      >${choiceChip({
+        name: "guest-language",
+        label: `${shown}, ${heading}`,
+        heading,
+        chosen: language,
+        choices,
+        choose: (code) => this.#pick(code),
+      })}</span
+    >`;
   }
 
   #discount(discount: GuestBillDiscount, language: string) {
