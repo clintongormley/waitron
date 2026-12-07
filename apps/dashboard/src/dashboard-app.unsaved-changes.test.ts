@@ -1,6 +1,7 @@
+import { observeNavigation } from "@waitron/ui/src/navigation-guard.js";
 import { mediaTestReference, useMediaPresentations } from "@waitron/ui/src/test-helpers.js";
 import { render } from "lit";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { leaveCoordinatorFor, navigationGuardFor, type WtInput } from "@waitron/ui";
 import type { DashboardApi, MenuPreview, Product } from "./api/client.js";
 import type { OwnProfile } from "./api/account-api.js";
@@ -1914,6 +1915,41 @@ describe("Products browser history", () => {
     expect(form.open).toBe(false);
     expect(m.editor().currentValue.variants[0]?.name).toBe("Edited Half");
     expect(m.question.open).toBe(false);
+  });
+
+  it("steps off a variant's old Forward entry when it has been removed in the Products draft", async () => {
+    const product = { ...menuProduct, variants: [menuProductVariant] };
+    const m = await onProducts("/products", {
+      ...menuProductApi(product),
+      listProducts: async () => [product],
+    });
+    await editBurger(m);
+    const parent = "/products/product/p-burger";
+    const childAddress = `${parent}/edit-variant/half`;
+    const editorRoot = m.editor().shadowRoot!;
+    const table = editorRoot.querySelector("dashboard-variant-table")!;
+    const child = () => editorRoot.querySelector("dashboard-variant-form");
+    table.shadowRoot!.querySelector<HTMLElement>('[data-test="edit-row-0"]')!.click();
+    await expect.poll(() => location.pathname).toBe(childAddress);
+    await expect.poll(() => child()?.open).toBe(true);
+    history.back();
+    await expect.poll(() => child()?.open).toBe(false);
+    const actions = table.shadowRoot!.querySelector("wt-row-actions")!;
+    actions.show();
+    await userEvent.click(actions.querySelector<HTMLElement>('[data-test="remove-0"]')!);
+    await expect.poll(() => m.editor().currentValue.variants[0]?.active).toBe(false);
+    const accepted: string[] = [];
+    onTestFinished(observeNavigation(window, () => accepted.push(location.pathname)));
+    history.forward();
+    await expect.poll(() => accepted).toEqual([childAddress, parent]);
+    expect(editorRoot.querySelector('[data-test="variant-unavailable"]')).toBeNull();
+    expect(m.editor().currentValue.name).toBe("Edited Burger");
+    expect(child()?.open).toBe(false);
+    history.back();
+    await expect.poll(() => m.question.open).toBe(true);
+    await choose(m, "discard");
+    await expect.poll(() => location.pathname).toBe("/products");
+    expect(m.editor().open).toBe(false);
   });
 
   it("keeps the draft on Keep editing and returns to Products on Discard", async () => {

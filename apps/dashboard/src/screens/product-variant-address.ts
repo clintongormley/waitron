@@ -53,6 +53,12 @@ export class ProductVariantAddress {
     void this.#history.close(id);
   }
 
+  reject(id: string): void {
+    // Replacing an entry opened here would leave two identical product addresses in history.
+    if (this.#history.owns(id)) this.close(id);
+    else this.clear();
+  }
+
   clear(): void {
     if (this.url.read(variantEditor) === null) return;
     const guard = navigationGuardFor(window);
@@ -97,11 +103,8 @@ export class ProductVariantSelection {
     saved: readonly ProductEditorVariant[],
     draft: readonly ProductEditorVariant[],
   ): number {
-    const index = saved.some((variant) => variant.id === id && variant.active)
-      ? draft.findIndex((variant) => variant.id === id && variant.active)
-      : -1;
-    this.#missing = index < 0;
-    return index;
+    this.#missing = !saved.some((variant) => variant.id === id && variant.active);
+    return this.#missing ? -1 : draft.findIndex((variant) => variant.id === id && variant.active);
   }
 
   notice() {

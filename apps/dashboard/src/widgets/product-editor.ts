@@ -1013,7 +1013,7 @@ export class ProductEditor extends LitElement {
     );
     if (index < 0) {
       if (this.variantOpen) this.closeVariant();
-      this.variantAddress?.clear();
+      this.variantAddress?.reject(id);
     } else if (!this.variantOpen || this.variantIndex !== index) {
       this.openVariant(index, "row");
     }
