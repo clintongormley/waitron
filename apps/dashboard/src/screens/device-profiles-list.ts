@@ -1,7 +1,7 @@
 import { tableNoMatches } from "@waitron/dashboard-kit";
 import { foldForSearch, textSearch } from "@waitron/shared";
 import { encodePathSegment, rowActionTail, type DataTableColumn } from "@waitron/ui";
-import { css, html, type TemplateResult } from "lit";
+import { css, html, nothing, type TemplateResult } from "lit";
 import type {
   DeviceProfile,
   ProfileKitchenScreens,
@@ -18,6 +18,7 @@ import {
 } from "../device-profile-types.js";
 import type { StringKey } from "../i18n/strings.js";
 import { currentLocale, fill, t } from "../i18n/t.js";
+import { devicesAddress } from "../navigation.js";
 import { KITCHEN_NAVIGATION, tillKitchenKind } from "../widgets/device-profile-kitchen.js";
 import { phoneRow, phoneRowStyles } from "../widgets/phone-row.js";
 
@@ -32,10 +33,19 @@ export const deviceProfilesListStyles = [
     :host(:not([phone-rows])) wt-data-table::part(profile-identity) {
       white-space: nowrap;
     }
+
+    wt-data-table::part(profile-device-link) {
+      color: var(--wt-color-primary-text);
+      white-space: nowrap;
+    }
+
+    wt-data-table::part(profile-device-status) {
+      color: var(--wt-color-text-muted);
+    }
   `,
 ];
 
-const PHONE_HIDDEN = ["formFactor", "scope", "capabilities"];
+const PHONE_HIDDEN = ["formFactor", "scope", "capabilities", "used-by"];
 const SEPARATOR = "\u00a0· ";
 const SUMMARY_LENGTH = 5;
 const SHORT_CAPABILITIES: Partial<Record<CapabilityFlag, StringKey>> = {
@@ -57,6 +67,7 @@ interface DeviceProfilesList {
   stationsUnavailable: boolean;
   kitchenScreens: { profileId: string; screens: ProfileKitchenScreens }[] | null;
   kitchenScreensUnavailable: boolean;
+  usage?: ReadonlyMap<string, string[]> | "loading" | "unavailable";
   tillCapabilityOrder: readonly CapabilityFlag[];
   phone: boolean;
   loading: boolean;
@@ -234,7 +245,23 @@ function actionsColumn(context: DeviceProfilesList): DataTableColumn<DeviceProfi
   };
 }
 
+function usedBy(id: string, usage: NonNullable<DeviceProfilesList["usage"]>): TemplateResult {
+  const count = typeof usage === "string" ? 0 : (usage.get(id)?.length ?? 0);
+  if (count > 0)
+    return html`<a part="profile-device-link" href=${devicesAddress(id)}>
+      ${count === 1 ? t("device_profiles.one_device") : fill("device_profiles.device_count", { count: String(count) })}
+    </a>`;
+  const label =
+    usage === "loading"
+      ? "device_profiles.scope_loading"
+      : usage === "unavailable"
+        ? "device_profiles.scope_unavailable"
+        : "device_profiles.not_used";
+  return html`<span part="profile-device-status">${t(label)}</span>`;
+}
+
 function profileColumns(context: DeviceProfilesList): DataTableColumn<DeviceProfile>[] {
+  const { usage } = context;
   const search = textSearch(context.search);
   const summaries = new Map(
     context.profiles.map((profile) => {
@@ -276,7 +303,8 @@ function profileColumns(context: DeviceProfilesList): DataTableColumn<DeviceProf
         return phoneRow({
           title: name,
           end: "",
-          detail: html`<span part="profile-line">${kind}</span
+          detail: html`<span part="profile-line"
+              >${kind}${usage === undefined ? nothing : html`${SEPARATOR}${usedBy(profile.id, usage)}`}</span
             ><span part="profile-line">${details}</span>`,
         });
       },
@@ -307,6 +335,15 @@ function profileColumns(context: DeviceProfilesList): DataTableColumn<DeviceProf
         >`;
       },
     },
+    ...(usage === undefined
+      ? []
+      : [
+          {
+            key: "used-by",
+            label: t("device_profiles.used_by"),
+            cell: (profile: DeviceProfile) => usedBy(profile.id, usage),
+          },
+        ]),
     actionsColumn(context),
   ];
 }

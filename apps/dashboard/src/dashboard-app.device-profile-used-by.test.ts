@@ -1,0 +1,154 @@
+import { afterEach, expect, it, vi } from "vitest";
+import { page, userEvent } from "vitest/browser";
+import { navigationGuardFor } from "@waitron/ui";
+import {
+  device,
+  deviceProfile,
+  deviceScreen,
+  mountProfileApp,
+  profileScreen,
+} from "./testing/device-settings-fixture.js";
+import { profileAction, profileListRoot } from "./testing/profile-table.js";
+import { cleanupWidgets } from "./widgets/test-helpers.js";
+
+const otherProfile = { ...deviceProfile, id: "dp2", name: "Bar" };
+const devices = [
+  device,
+  { ...device, id: "d2", label: "Bar terminal", deviceProfileId: "dp2" },
+  { ...device, id: "d3", label: "Idle counter", active: false },
+];
+const viewKey = "waitron.devices.table";
+
+afterEach(() => {
+  cleanupWidgets();
+  sessionStorage.removeItem(viewKey);
+  vi.restoreAllMocks();
+});
+
+it("opens the count over a saved filter and keeps it through the device link and Back", async () => {
+  const { app } = await mountProfileApp({
+    path: "/devices",
+    profiles: [deviceProfile, otherProfile],
+    devices,
+  });
+  const table = () => deviceScreen(app)?.shadowRoot?.querySelector("wt-data-table");
+  await expect.element(page.getByText("Bar terminal", { exact: true })).toBeVisible();
+  table()!.chooseFilter("profile", ["dp2"]);
+  await expect.element(page.getByText("Counter till", { exact: true })).not.toBeInTheDocument();
+
+  await navigationGuardFor(window)!.write(new URL("/device-profiles", location.href));
+  const count = () =>
+    profileListRoot(profileScreen(app)).querySelector<HTMLAnchorElement>(
+      'a[href="/devices/profile/dp1"]',
+    );
+  await expect.poll(() => count()?.textContent?.trim()).toBe("1 device");
+  await userEvent.click(count()!);
+  await expect.poll(() => location.pathname).toBe("/devices/profile/dp1");
+  await expect.element(page.getByText("Counter till", { exact: true })).toBeVisible();
+  await expect.element(page.getByText("Bar terminal", { exact: true })).not.toBeInTheDocument();
+  await expect.element(page.getByText("Idle counter", { exact: true })).not.toBeInTheDocument();
+  const detail = page.getByRole("link", { name: "Edit Counter till" });
+  await expect.element(detail).toHaveAttribute("href", "/devices/profile/dp1/device/d1");
+  await detail.click();
+  await expect.poll(() => location.pathname).toBe("/devices/profile/dp1/device/d1");
+  history.back();
+  await expect.poll(() => location.pathname).toBe("/devices/profile/dp1");
+  await expect.element(page.getByText("Counter till", { exact: true })).toBeVisible();
+  history.back();
+  await expect.poll(() => location.pathname).toBe("/device-profiles");
+  await navigationGuardFor(window)!.write(new URL("/devices", location.href));
+  await expect.element(page.getByText("Bar terminal", { exact: true })).toBeVisible();
+  await expect.element(page.getByText("Counter till", { exact: true })).not.toBeInTheDocument();
+});
+
+it("restores a filtered address on startup", async () => {
+  await mountProfileApp({
+    path: "/devices/profile/dp1",
+    profiles: [deviceProfile, otherProfile],
+    devices,
+  });
+  await expect.element(page.getByText("Counter till", { exact: true })).toBeVisible();
+  await expect.element(page.getByText("Bar terminal", { exact: true })).not.toBeInTheDocument();
+});
+
+it("keeps a filter selected in Devices after leaving a linked view", async () => {
+  const { app } = await mountProfileApp({
+    path: "/devices/profile/dp1",
+    profiles: [deviceProfile, otherProfile],
+    devices,
+  });
+  const table = () => deviceScreen(app).shadowRoot!.querySelector("wt-data-table")!;
+  await expect.element(page.getByText("Counter till", { exact: true })).toBeVisible();
+  table().chooseFilter("profile", ["dp2"]);
+  await expect.poll(() => location.pathname).toBe("/devices");
+  await navigationGuardFor(window)!.write(new URL("/device-profiles", location.href));
+  await navigationGuardFor(window)!.write(new URL("/devices", location.href));
+  await expect.element(page.getByText("Bar terminal", { exact: true })).toBeVisible();
+  await expect.element(page.getByText("Counter till", { exact: true })).not.toBeInTheDocument();
+});
+
+it.each(["stop", "allowed", "refused"])(
+  "requires current hardware rights to open devices after %s",
+  async (outcome) => {
+    const permissions = ["venue.view", "venue.configure"];
+    let signedIn = false;
+    const { app, fetchImpl } = await mountProfileApp({
+      permissions,
+      respond(path, init) {
+        if (init.method === "DELETE" && path === "/management-api/device-profiles/dp1")
+          return Promise.resolve(
+            Response.json({ error: { code: "device_profile.in_use" } }, { status: 409 }),
+          );
+        if (path === "/management-api/session" && init.method === "POST") {
+          signedIn = true;
+          if (outcome === "allowed") permissions.push("hardware.manage");
+          return Promise.resolve(Response.json({ personId: "p1", offerPasskey: false }));
+        }
+      },
+    });
+    const profile = profileScreen(app);
+    await expect.element(page.getByText("Counter", { exact: true })).toBeVisible();
+    await expect
+      .element(page.getByRole("columnheader", { name: "Used by" }))
+      .not.toBeInTheDocument();
+    expect(fetchImpl.mock.calls.some(([path]) => path === "/management-api/devices")).toBe(false);
+    await profileAction(profile, "delete-dp1");
+    await page.getByRole("button", { name: "Delete", exact: true }).click();
+    await expect
+      .element(page.getByText("This profile is still assigned to a device."))
+      .toBeVisible();
+    const open = page.getByRole("button", { name: "Open these devices" });
+    await expect.element(open, { timeout: 1000 }).toBeVisible();
+    await open.click();
+    await expect.element(page.getByRole("button", { name: "Stop" })).toBeVisible();
+    if (outcome === "stop") {
+      await page.getByRole("button", { name: "Stop" }).click();
+    } else {
+      const login = app.shadowRoot!.querySelector("dashboard-login-screen")!;
+      const field = (name: string) =>
+        login.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-input"]>(`[name=${name}]`);
+      await vi.waitFor(() =>
+        expect(field("email")?.shadowRoot?.querySelector("input")).toBeTruthy(),
+      );
+      await userEvent.fill(
+        field("email")!.shadowRoot!.querySelector("input")!,
+        "administrator@example.test",
+      );
+      login.shadowRoot!.querySelector<HTMLElement>("[data-test=continue]")!.click();
+      await vi.waitFor(() =>
+        expect(field("password")?.shadowRoot?.querySelector("input")).toBeTruthy(),
+      );
+      await userEvent.fill(
+        field("password")!.shadowRoot!.querySelector("input")!,
+        "synthetic-secret-731",
+      );
+      login.shadowRoot!.querySelector<HTMLElement>("[data-test=submit]")!.click();
+      await expect.poll(() => signedIn).toBe(true);
+    }
+    await expect.element(page.getByRole("button", { name: "Stop" })).not.toBeInTheDocument();
+    await expect
+      .poll(() => location.pathname)
+      .toBe(outcome === "allowed" ? "/devices/profile/dp1" : "/device-profiles");
+    expect(fetchImpl.mock.calls.filter(([, init]) => init.method === "DELETE")).toHaveLength(1);
+  },
+);

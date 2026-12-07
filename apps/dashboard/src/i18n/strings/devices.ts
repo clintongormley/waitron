@@ -11,6 +11,7 @@ export const catalanDevices = {
   "devices.last_seen_never": "Mai",
   "devices.edit_title": "Edita {name}",
   "devices.linked_device_missing": "No s’ha trobat aquest dispositiu",
+  "devices.linked_profile": "Perfil enllaçat",
   "devices.column_last_seen": "Última connexió",
   "devices.column_battery": "Bateria",
   "devices.battery_not_reported": "Sense dades",
@@ -111,6 +112,15 @@ export const catalanDevices = {
   "device_profiles.duplicate": "Duplica",
   "device_profiles.copy_suffix": " (còpia)",
   "device_profiles.delete_title": "Vols eliminar {name}?",
+  "device_profiles.used_by": "En ús a",
+  "device_profiles.one_device": "1 dispositiu",
+  "device_profiles.device_count": "{count} dispositius",
+  "device_profiles.not_used": "Sense ús",
+  "device_profiles.in_use_title": "{name} encara està en ús",
+  "device_profiles.one_holder": "{names} fa servir aquest perfil.",
+  "device_profiles.holders": "{names} fan servir aquest perfil.",
+  "device_profiles.keep": "Conserva’l",
+  "device_profiles.open_devices": "Obre aquests dispositius",
   "device_profiles.name": "Nom",
   "device_profiles.where_serves": "On dona servei",
   "device_profiles.setting_unavailable":
@@ -289,6 +299,9 @@ export const catalanDevices = {
 
 export const valencianDevices = {
   "devices.linked_device_missing": "No s’ha trobat este dispositiu",
+  "device_profiles.one_holder": "{names} fa servir este perfil.",
+  "device_profiles.holders": "{names} fan servir este perfil.",
+  "device_profiles.open_devices": "Obri estos dispositius",
   "payments.linked_reader_missing": "No s’ha trobat este lector de targetes",
   "action.add": "Afig",
   "search.clear": "Esborra la busca",

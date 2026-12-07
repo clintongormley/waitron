@@ -8,6 +8,7 @@ import {
   type LeaveReason,
 } from "@waitron/ui";
 import { dashboardPath, movedDashboardPage, translationsNav } from "./navigation.js";
+import { openProfileDevices } from "./device-profile-used-by.js";
 import { LitElement, type PropertyValues, type TemplateResult, css, html, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import { classMap } from "lit/directives/class-map.js";
@@ -3893,6 +3894,8 @@ export class DashboardApp extends LitElement {
         return html`<dashboard-device-profiles-screen
           .api=${this.api}
           .canOpenReaders=${this.#canOpenScreen("payments")}
+          .canManageDevices=${this.#sessionPermissions.includes("hardware.manage")}
+          .openProfileDevices=${(id: string) => openProfileDevices(id, this.#permissionContinuation)}
         ></dashboard-device-profiles-screen>`;
       case "box-status":
         return html`<dashboard-box-status-screen

@@ -30,6 +30,7 @@ import type { Station } from "../api/kitchen-api.js";
 import { DashboardApi as RealDashboardApi } from "../api/client.js";
 import { currentLocale, setLocale, t } from "../i18n/t.js";
 import { codeMessage } from "../i18n/codes.js";
+import { device } from "../testing/device-settings-fixture.js";
 
 /** The screen's text with its Save row's, which draws the form's message. */
 function shownText(el: DeviceProfilesScreen): string {
@@ -171,9 +172,10 @@ const deleteConfirm = (el: HTMLElementTagNameMap["dashboard-device-profiles-scre
     .shadowRoot!.querySelector("wt-delete-dialog")!
     .shadowRoot!.querySelector<HTMLElementTagNameMap["wt-button"]>("[data-test=delete-confirm]")!;
 
-async function mount(api = stubApi()) {
+async function mount(api = stubApi(), canManageDevices = false) {
   const { el } = await mountWidget<DeviceProfilesScreen>("dashboard-device-profiles-screen", {
     api,
+    canManageDevices,
   });
   await flush(el);
   return el;
@@ -722,6 +724,53 @@ describe("device-profiles-screen list mode", () => {
     expect(api.listDeviceProfiles).toHaveBeenCalledTimes(2);
   });
 
+  it("counts current active devices and keeps the blocked deletion open after live reassignment", async () => {
+    const listDevices = vi.fn().mockResolvedValue([
+      { ...device, label: "Counter till", deviceProfileId: "p1" },
+      { ...device, id: "paused", active: false, deviceProfileId: "p1" },
+      { ...device, id: "other", deviceProfileId: "p2", approvedProfileIds: ["p1", "p2"] },
+    ]);
+    const api = Object.assign(stubApi({ listDevices }), { liveData: new LiveData() });
+    const el = await mount(api, true);
+    const link = () => profileListRoot(el).querySelector('a[href="/devices/profile/p1"]');
+    await expect.poll(() => link()?.textContent?.trim()).toBe(t("device_profiles.one_device"));
+    await profileAction(el, "delete-p1");
+    const dialog = el.shadowRoot!.querySelector("wt-delete-dialog")!;
+    await expect.element(page.getByText("Counter till", { exact: false })).toBeVisible();
+    expect(api.deleteDeviceProfile).not.toHaveBeenCalled();
+
+    listDevices.mockResolvedValue([]);
+    api.liveData.refresh();
+    await expect.poll(() => link()).toBeNull();
+    await expect.element(page.getByText("Counter till", { exact: false })).toBeVisible();
+    expect(dialog.open).toBe(true);
+    expect(dialog.shadowRoot!.querySelector("[data-test=delete-confirm]")).toBeNull();
+
+    const keep = page.getByRole("button", { name: t("device_profiles.keep") });
+    await expect.element(keep).toBeVisible();
+    await keep.click();
+    await profileAction(el, "delete-p1");
+    await userEvent.click(deleteConfirm(el));
+    expect(api.deleteDeviceProfile).toHaveBeenCalledExactlyOnceWith("p1");
+  });
+
+  it("distinguishes loading and a failed usage read from a confirmed zero", async () => {
+    let fail!: (error: unknown) => void;
+    const listDevices = vi.fn().mockReturnValueOnce(new Promise((_, reject) => (fail = reject)));
+    const api = Object.assign(stubApi({ listDevices }), { liveData: new LiveData() });
+    const el = await mount(api, true);
+    const usage = () =>
+      profileListRoot(el)
+        .querySelector('[data-row-key="p1"] [part="profile-device-status"]')
+        ?.textContent?.trim();
+    expect(usage()).toBe(t("device_profiles.scope_loading"));
+    fail({ code: "connection.failed" });
+    await expect.poll(usage).toBe(t("device_profiles.scope_unavailable"));
+    listDevices.mockResolvedValue([]);
+    api.liveData.refresh();
+    await expect.poll(usage).toBe(t("device_profiles.not_used"));
+  });
+
   it.each([
     { code: "device_profile.in_use", blocked: true },
     { code: "device_profile.not_found", blocked: false },
@@ -734,9 +783,8 @@ describe("device-profiles-screen list mode", () => {
     const confirmation = el.shadowRoot!.querySelector("wt-delete-dialog")!;
     expect(confirmation.open).toBe(true);
     await expect.element(page.getByText(codeMessage(code), { exact: true })).toBeVisible();
-    const reason = confirmation.shadowRoot!.querySelector('[data-group="refusals"] li');
-    expect(reason?.textContent ?? "").toBe(blocked ? codeMessage(code) : "");
-    expect(deleteConfirm(el).disabled).toBe(blocked);
+    if (blocked) expect(deleteConfirm(el)).toBeNull();
+    else expect(deleteConfirm(el).disabled).toBe(false);
     if (blocked)
       await expect
         .poll(() => confirmation.shadowRoot!.activeElement?.getAttribute("data-test"))

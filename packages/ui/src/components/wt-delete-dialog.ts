@@ -20,6 +20,7 @@ type DeleteDialogWords<Line = string> = {
   retry: string;
   secondary?: string;
   blockedSecondary?: string;
+  blockedPrimary?: string;
   loading: string;
   refusal: (item: DeleteImpactRefusal) => Line;
   /** Asked only while the impact has refusals; an answer replaces the refusal list and Delete with Try again. */
@@ -286,7 +287,8 @@ export class WtDeleteDialog extends LitElement {
     const { copy, impact, closeOnly } = this;
     if (!copy) return nothing;
     const ready = this.ready;
-    const secondary = closeOnly ? copy.blockedSecondary : copy.secondary;
+    const blockedPrimary = closeOnly ? copy.blockedPrimary : undefined;
+    const secondary = closeOnly ? (blockedPrimary ?? copy.blockedSecondary) : copy.secondary;
     const compact = "summary" in copy;
     const summary = compact && impact && !closeOnly ? copy.summary(impact) : undefined;
     const irreversible = compact ? summary?.irreversible : copy.irreversible;
@@ -398,7 +400,7 @@ export class WtDeleteDialog extends LitElement {
                   ? html`<wt-button
                       slot=${closeOnly ? nothing : "secondary"}
                       data-test="delete-secondary"
-                      variant="secondary"
+                      variant=${blockedPrimary ? "primary" : "secondary"}
                       ?disabled=${this.busy}
                       ?loading=${this.submittingSecondary}
                       @click=${this.onSecondary}

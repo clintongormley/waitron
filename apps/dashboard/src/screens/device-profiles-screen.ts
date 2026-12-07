@@ -3,7 +3,7 @@ import { compareLabels } from "@waitron/shared";
 import type { WtDataTable } from "@waitron/ui/src/components/wt-data-table.js";
 import { dashboardQuery } from "../api/live-queries.js";
 import { DashboardQueries } from "../api/query-controller.js";
-import { LitElement, type TemplateResult, css, html, nothing } from "lit";
+import { LitElement, type PropertyValues, type TemplateResult, css, html, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import {
   submitOnEnter,
@@ -25,6 +25,7 @@ import {
   renderProfilePurpose,
 } from "../widgets/device-profile-purpose.js";
 import { DeviceProfilesAddress } from "./device-profiles-address.js";
+import { profileDeviceNames } from "../device-profile-used-by.js";
 import { deviceProfilesListStyles, renderDeviceProfilesTable } from "./device-profiles-list.js";
 import { PhoneRows } from "../widgets/phone-row.js";
 import {
@@ -755,6 +756,14 @@ export class DeviceProfilesScreen extends LitElement {
 
   @property({ attribute: false }) api!: DashboardApi;
   @property({ type: Boolean }) canOpenReaders = false;
+  @property({ attribute: false }) canManageDevices = false;
+  @property({ attribute: false }) openProfileDevices?: (profileId: string) => Promise<void>;
+  @state() private profileUsage: ReadonlyMap<string, string[]> | null = null;
+  readonly #usageQueries = new DashboardQueries(
+    this,
+    () => this.api,
+    () => {},
+  );
   readonly #queries = new DashboardQueries(
     this,
     () => this.api,
@@ -922,6 +931,7 @@ export class DeviceProfilesScreen extends LitElement {
   @state() private deleteTarget: DeviceProfile | null = null;
   @state() private deleting = false;
   @state() private deleteError = "";
+  @state() private blockedHolders: readonly string[] = [];
 
   #draftScope?: DraftScope<ProfileDraft>;
   /** The card readers are read after the editor opens, so their draft is a scope of its own under
@@ -1000,12 +1010,39 @@ export class DeviceProfilesScreen extends LitElement {
     this.stationsRead = false;
     this.kitchenScreensRead = false;
     this.#address.reset();
+    this.profileUsage = null;
+    this.deleteTarget = null;
     super.disconnectedCallback();
   }
 
   override connectedCallback(): void {
     super.connectedCallback();
     void this.#load();
+    if (this.hasUpdated) this.#watchProfileUsage();
+  }
+
+  override willUpdate(changed: PropertyValues<this>): void {
+    if (changed.has("canManageDevices") || changed.has("api")) this.#watchProfileUsage();
+  }
+
+  #watchProfileUsage(): void {
+    if (!this.isConnected) return;
+    this.profileUsage = null;
+    if (!this.canManageDevices) {
+      this.#usageQueries.release("listDevices");
+      this.blockedHolders = [];
+      return;
+    }
+    void this.#usageQueries
+      .watch(
+        "listDevices",
+        [],
+        (devices) => {
+          this.profileUsage = profileDeviceNames(devices);
+        },
+        { passive: true },
+      )
+      .catch(() => {});
   }
 
   #jobRolesReady: Promise<void> = Promise.resolve();
@@ -2126,12 +2163,19 @@ export class DeviceProfilesScreen extends LitElement {
 
   #deleteOpener: HTMLElement | null = null;
 
+  #holders(profileId: string): readonly string[] {
+    return this.canManageDevices && !this.#usageQueries.failing("listDevices")
+      ? (this.profileUsage?.get(profileId) ?? [])
+      : [];
+  }
+
   #openDelete(profile: DeviceProfile, event: Event): void {
     this.#deleteOpener =
       (event.currentTarget as HTMLElement)
         .closest("wt-row-actions")
         ?.shadowRoot?.querySelector("button") ?? null;
-    this.deleteError = "";
+    this.blockedHolders = this.#holders(profile.id);
+    this.deleteError = this.blockedHolders.length > 0 ? "device_profile.in_use" : "";
     this.deleteTarget = profile;
   }
 
@@ -2145,6 +2189,8 @@ export class DeviceProfilesScreen extends LitElement {
       await this.api.deleteDeviceProfile(target.id);
     } catch (error) {
       this.deleteError = codeOf(error);
+      if (this.deleteError === "device_profile.in_use")
+        this.blockedHolders = this.#holders(target.id);
       return;
     } finally {
       this.deleting = false;
@@ -2166,38 +2212,55 @@ export class DeviceProfilesScreen extends LitElement {
   #renderDeleteDialog(): TemplateResult {
     const target = this.deleteTarget;
     const blocked = this.deleteError === "device_profile.in_use";
+    const names = this.canManageDevices ? this.blockedHolders : [];
+    const named = blocked && names.length > 0;
+    const heading = blocked ? "device_profiles.in_use_title" : "device_profiles.delete_title";
     return html`<wt-delete-dialog
       .open=${target !== null}
+      .closeOnly=${blocked}
       .opener=${this.#deleteOpener}
-      .impact=${
-        target && {
-          target,
-          ends: [],
-          removes: [],
-          refusals: blocked ? [{ code: this.deleteError, params: {}, targets: [] }] : [],
-        }
-      }
+      .impact=${target && { target, ends: [], removes: [], refusals: [] }}
       .copy=${{
-        heading: fill("device_profiles.delete_title", { name: target?.name ?? "" }),
+        heading: fill(heading, { name: target?.name ?? "" }),
         summary: () => ({
           sentence: "",
           ends: [],
-          irreversible: blocked ? undefined : t("action.delete_warning"),
+          irreversible: t("action.delete_warning"),
         }),
         ends: "",
         refusals: t("action.delete_blocked"),
-        cancel: t("action.cancel"),
+        cancel: t(blocked ? "device_profiles.keep" : "action.cancel"),
+        blockedPrimary: this.openProfileDevices ? t("device_profiles.open_devices") : undefined,
         confirm: t("action.delete"),
         retry: "",
         loading: "",
-        refusal: ({ code }: { code: string }) => codeMessage(code),
+        refusal: () => "",
       }}
       .submitting=${this.deleting}
-      .confirmDisabled=${blocked}
       .actionError=${target && this.deleteError && !blocked ? codeMessage(this.deleteError) : ""}
       @wt-close=${() => (this.deleteTarget = null)}
       @wt-delete-confirm=${() => void this.#confirmDelete()}
-    ></wt-delete-dialog>`;
+      @wt-delete-secondary=${() => {
+        if (blocked && target) void this.openProfileDevices?.(target.id);
+      }}
+    >
+      ${
+        blocked
+          ? html`<p slot="blocked-detail">
+              ${
+                named
+                  ? fill(
+                      names.length === 1 ? "device_profiles.one_holder" : "device_profiles.holders",
+                      {
+                        names: new Intl.ListFormat(currentLocale()).format(names),
+                      },
+                    )
+                  : codeMessage("device_profile.in_use")
+              }
+            </p>`
+          : nothing
+      }
+    </wt-delete-dialog>`;
   }
 
   #renderList(): TemplateResult {
@@ -2217,6 +2280,11 @@ export class DeviceProfilesScreen extends LitElement {
         stationsUnavailable: this.#queries.failing("listStations"),
         kitchenScreens: this.kitchenScreensRead ? this.kitchenScreens : null,
         kitchenScreensUnavailable: this.#queries.failing("listProfileKitchenScreens"),
+        usage: this.canManageDevices
+          ? this.#usageQueries.failing("listDevices")
+            ? "unavailable"
+            : (this.profileUsage ?? "loading")
+          : undefined,
         tillCapabilityOrder: TILL_CAPABILITY_ORDER,
         phone: this.#phone.narrow,
         loading: !this.#profilesRead,

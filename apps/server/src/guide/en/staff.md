@@ -198,8 +198,9 @@ roles before choosing again.
 In **Hardware**, open **Device profiles**. Search by name, device kind, where the profile serves
 or what it can do. When a match is hidden in the summary, the row shows the matching details.
 Select a row to edit it, or Ctrl-click it (Cmd-click on a Mac) to open it in a new tab. Use its
-**⋮** menu to duplicate or delete it. If the confirmation says a device still uses this profile, give that
-device another profile before trying again.
+**⋮** menu to duplicate or delete it. With **Manage devices and printers**, select the count in **Used by** to
+open **Devices** showing the active devices with that profile. If a profile is still in use, the
+delete dialog offers **Keep it** and **Open these devices**.
 
 Choose **Add profile**, pick what the devices will be used for, then choose **Next**. The choice
 fills in the usual settings, which you can adjust before saving. To change between a till and
