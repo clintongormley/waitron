@@ -37,6 +37,9 @@ type Step = "reasons" | "few-words" | "how-much";
 
 const KINDS: DiscountKind[] = ["free", "percent", "amount"];
 
+/** The property `willUpdate`'s reset key reads: the key is rebuilt only when it changed. */
+const KEYED = "target";
+
 const same = (asked: DiscountPreviewDetail, choice: AdjustmentChoice) =>
   JSON.stringify({ ...asked, oneTap: undefined }) === JSON.stringify(choice);
 
@@ -164,13 +167,16 @@ export class TillDiscountSheet extends LitElement {
 
   override willUpdate(changed: PropertyValues<this>): void {
     const target = this.target;
-    const key = JSON.stringify([
-      target?.lineId,
-      target?.lineIds ?? null,
-      target?.quantity,
-      target?.startCount ?? null,
-      (target?.extras ?? []).map((extra) => extra.lineId),
-    ]);
+    const key =
+      this.#key === undefined || changed.has(KEYED)
+        ? JSON.stringify([
+            target?.lineId,
+            target?.lineIds ?? null,
+            target?.quantity,
+            target?.startCount ?? null,
+            (target?.extras ?? []).map((extra) => extra.lineId),
+          ])
+        : this.#key;
     if (key !== this.#key) {
       this.#key = key;
       this.step = "reasons";
