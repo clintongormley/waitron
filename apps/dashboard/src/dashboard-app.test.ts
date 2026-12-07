@@ -2286,9 +2286,17 @@ describe("dashboard-app", () => {
       listProducts: vi.fn().mockResolvedValue([menuProduct]),
       getProductEditor: vi.fn().mockResolvedValue(productEditorValue),
       listUnitProducts: vi.fn().mockResolvedValue([{ id: "p1", name: "Croquettes", active: true }]),
-      listUnitsWithProductCounts: vi
-        .fn()
-        .mockResolvedValue([{ ...menuProduct.unit, productCount: 1 }]),
+      listUnitsWithProductCounts: vi.fn().mockResolvedValue([
+        {
+          id: "u1",
+          staffName: "Staff unit",
+          staffAbbreviation: "su",
+          name: { es: "kg" },
+          abbreviation: { es: "kg" },
+          precision: 0,
+          productCount: 0,
+        },
+      ]),
     });
     const { el } = await mountWidget<DashboardApp>("dashboard-app", { api });
     await flush(el);

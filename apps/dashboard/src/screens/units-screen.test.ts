@@ -1827,25 +1827,28 @@ describe("units-screen", () => {
     expect(dialog.open).toBe(false);
   });
 
-  it("returns to the Units list after cancelling Edit opened from a failed Products read", async () => {
-    history.replaceState(null, "", "/units");
-    const listUnitProducts = vi
-      .fn()
-      .mockRejectedValueOnce({ code: "server.internal" })
-      .mockResolvedValue(inUseProducts);
-    const el = await mount(stubApi({ listUnitProducts }));
-    const rows = unitsTable(el).shadowRoot!;
-    rows.querySelector<HTMLElement>("[data-test=products-u1]")!.click();
-    await expect
-      .poll(() => el.shadowRoot!.querySelector("[role=alert]")?.textContent?.trim())
-      .toBe(codeMessage("server.internal"));
-    rows.querySelector<HTMLElement>('[data-row-key="u2"] .row-activate')!.click();
-    const form = el.shadowRoot!.querySelector("dashboard-unit-form")!;
-    await expect.poll(() => form.value?.id).toBe("u2");
-    form.shadowRoot!.querySelector<HTMLElement>("[data-test=cancel]")!.click();
-    await expect.poll(() => location.pathname).toBe("/units");
-    expect(inUseDialog(el).open).toBe(false);
-  });
+  it.each(["menu", "copied link"])(
+    "returns to the Units list after cancelling Edit when Products from a %s failed",
+    async (source) => {
+      history.replaceState(null, "", source === "menu" ? "/units" : "/units/view/u1");
+      const listUnitProducts = vi
+        .fn()
+        .mockRejectedValueOnce({ code: "server.internal" })
+        .mockResolvedValue(inUseProducts);
+      const el = await mount(stubApi({ listUnitProducts }));
+      const rows = unitsTable(el).shadowRoot!;
+      if (source === "menu") rows.querySelector<HTMLElement>("[data-test=products-u1]")!.click();
+      await expect
+        .poll(() => el.shadowRoot!.querySelector("[role=alert]")?.textContent?.trim())
+        .toBe(codeMessage("server.internal"));
+      rows.querySelector<HTMLElement>('[data-row-key="u2"] .row-activate')!.click();
+      const form = el.shadowRoot!.querySelector("dashboard-unit-form")!;
+      await expect.poll(() => form.value?.id).toBe("u2");
+      form.shadowRoot!.querySelector<HTMLElement>("[data-test=cancel]")!.click();
+      await expect.poll(() => location.pathname).toBe("/units");
+      expect(inUseDialog(el).open).toBe(false);
+    },
+  );
 
   it("keeps Products closed when its read finishes after Back", async () => {
     history.replaceState(null, "", "/units");
