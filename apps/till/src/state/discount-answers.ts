@@ -275,7 +275,8 @@ export function buttonParts(
     state.kind === "percent"
       ? formatPercent(Number(typed) || 0, currentLocale(), 3)
       : money(TYPED_AMOUNT.test(typed) ? typed : "0");
-  const dish = covers(state).name;
+  const covered = covers(state);
+  const dish = covered.ownName ?? covered.name;
   const n = count(state);
   const words = isBill(state.target)
     ? state.kind === "free"

@@ -54,6 +54,8 @@ export interface AdjustTarget {
    * `lineId` first. Absent on a single line. */
   lineIds?: string[];
   name: string;
+  /** An extra's own name, without its dish's, where words already name the dish. */
+  ownName?: string;
   /** Its quantity as shown; null for the bill. */
   quantity: string | null;
   /** What the action can take off: the dish with its extras, the extra, or the whole bill. */

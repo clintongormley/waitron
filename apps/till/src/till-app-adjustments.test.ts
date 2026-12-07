@@ -5551,6 +5551,7 @@ it.each([
       {
         lineId: "extra",
         name: locale === "es" ? "Cheese (con Wine)" : "Cheese (with Wine)",
+        ownName: "Cheese",
         quantity: "3",
         total: "6.00",
         unitTotal: null,
@@ -5560,6 +5561,9 @@ it.each([
       },
     ]);
     expect(inSheet(el, '[data-discount-target="extra"]')).toHaveProperty("selected", true);
+    expect(inSheet(el, "[data-discount-words]")!.textContent).toBe(
+      locale === "es" ? "Dejar Cheese gratis" : "Make Cheese free",
+    );
     await expectNoA11yViolations(host);
     await page.screenshot({
       path: `__screenshots__/a773-comp-native-${locale}-${theme}-${width}.png`,

@@ -192,6 +192,7 @@ describe("till-table-order-screen: comping a dish", () => {
       {
         lineId: "line-3",
         name: olivesWithPizza(),
+        ownName: "Olives",
         quantity: "2",
         total: "3.00",
         unitTotal: null,
@@ -257,6 +258,7 @@ describe("till-table-order-screen: comping a dish", () => {
       {
         lineId: "line-3",
         name: olivesWithPizza(),
+        ownName: "Olives",
         quantity: "1",
         total: "1.50",
         unitTotal: null,
@@ -341,6 +343,7 @@ describe("till-table-order-screen: cancelling a dish", () => {
       {
         lineId: "line-3",
         name: olivesWithPizza(),
+        ownName: "Olives",
         quantity: "2",
         total: "3.00",
         unitTotal: null,
@@ -364,6 +367,7 @@ describe("till-table-order-screen: cancelling a dish", () => {
       {
         lineId: "line-3",
         name: olivesWithPizza(),
+        ownName: "Olives",
         quantity: "1",
         total: "1.50",
         unitTotal: null,

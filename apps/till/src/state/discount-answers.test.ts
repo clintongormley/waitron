@@ -629,6 +629,27 @@ describe("buttonParts", () => {
     );
   });
 
+  it("names a chosen extra by its own name, as Back already names its dish", () => {
+    const peppers: AdjustTarget = {
+      ...extra,
+      lineId: "peppers",
+      name: "Peppers (with Roast chicken)",
+      ownName: "Peppers",
+      quantity: "1",
+    };
+    const target = { ...burger, name: "Roast chicken", extras: [peppers] };
+    const chosen = state({ reason: staffMeal, target, extraId: "peppers", kind: "free" });
+    expect(buttonText(chosen, null)).toBe("Make Peppers free");
+    expect(buttonParts(chosen, preview({ reduction: "2.00" })).words).toBe("Make Peppers free");
+    const typed = state({ reason: staffMeal, target, extraId: "peppers", kind: "amount" });
+    expect(buttonText({ ...typed, value: "1" }, null)).toBe(`Take ${money("1.00")} off Peppers`);
+    setLocale("es");
+    expect(buttonText(chosen, null)).toBe("Dejar Peppers gratis");
+    expect(buttonText({ ...typed, value: "1" }, null)).toBe(
+      `Descontar ${money("1.00")} de Peppers`,
+    );
+  });
+
   it("speaks Spanish", () => {
     setLocale("es");
     expect(buttonText(state({ reason: free, count: "2" }), preview({ reduction: "24.00" }))).toBe(
