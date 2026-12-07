@@ -197,9 +197,10 @@ still opens `till-adjustment-dialog` for now. The button's amount is the box's p
 choice, never the till's own sum. A reason that allows only Free finishes on the tap unless the
 bill would reach zero or be fully paid: then the sheet stops with the bill's before and after and
 the button, for a second tap (owner, 2026-12-07 09:08, question 7: "Second tap when it would close
-(Recommended)"). It also stops, showing the fact, when the box's preview adds one (a set menu's
-discount replaced, a nearest amount, a bill change other than the discount): the plan's choice,
-cleared by the watcher on 2026-12-07 at 02:52, not the owner's. Differences from phones 3 and 4: How many starts at the row's count, or the
+(Recommended)"). It also stops when the box's preview adds a fact (a set menu's discount
+replaced, a nearest amount, a bill change other than the discount), showing it, or when the till
+does not know what the bill has already taken: the plan's choices, cleared by the watcher on
+2026-12-07 at 02:52, not the owner's. Differences from phones 3 and 4: How many starts at the row's count, or the
 chosen part's, not at 1; phone 3's "Anything" is a list of the kinds the reason allows; the word is
 Discount, not Comp; there is no "Manager" mark; "Dish and extras" is a row of tiles; a typed value
 has the till's keypad; the preview's facts show as a muted line above the button; and there is no
