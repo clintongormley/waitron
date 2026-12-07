@@ -222,7 +222,11 @@ export class TillDiscountSheet extends LitElement {
     const state = this.#state();
     if (this.busy || state === null) return;
     if (countError(state) !== null || valueError(state) !== null) return;
-    if (this.#current() !== null) return;
+    if (this.#current() !== null) {
+      // A one-tap preview still on hand stopped for a second tap: show it again, never apply it.
+      if (oneTap) this.step = "how-much";
+      return;
+    }
     const choice = discountChoice(state);
     const detail: DiscountPreviewDetail = oneTap ? { ...choice, oneTap: true } : choice;
     this.#asked = detail;

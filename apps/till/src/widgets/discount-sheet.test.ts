@@ -199,6 +199,23 @@ it("a Free-only reason sends adjust-preview with oneTap on the tap, then stops o
   expect(sheet(el).backLabel).toBe("Staff meal · 1 Croquettes");
 });
 
+it("a one-tap Free that stopped on How much, after Back and the same reason, shows How much again and waits for its button", async () => {
+  const { el, previews, confirms } = await mount();
+  await tap(el, '[data-reason="Staff meal"]');
+  await answer(el, preview({ billTotal: { before: "7.80", after: "0.00" } }));
+  expect(find(el, "[data-how-much]")).not.toBeNull();
+  sheet(el).shadowRoot!.querySelector<HTMLElement>(".back")!.click();
+  await settle(el);
+  expect(find(el, "[data-how-much]")).toBeNull();
+  await tap(el, '[data-reason="Staff meal"]');
+  expect(find(el, "[data-how-much]")).not.toBeNull();
+  expect(buttonText(el)).toBe("Make 1 Croquettes free · −⁠€7.80");
+  expect(previews).toHaveLength(1);
+  expect(confirms).toEqual([]);
+  await tap(el, "[data-discount-confirm]");
+  expect(confirms).toHaveLength(1);
+});
+
 it("a reason needing a note steps to few words, with a primary button, then to How much", async () => {
   const { el, previews } = await mount({ target: single });
   await tap(el, '[data-reason="Noted"]');
