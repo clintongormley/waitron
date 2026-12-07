@@ -125,33 +125,37 @@ it("opens the profile list from the sidebar without opening an editor", async ()
   await expect.element(page.getByRole("heading", { name: "Device profiles" })).toBeVisible();
 });
 
-it("fits the full Spanish in-use action on one line on a phone", async () => {
-  const viewport: [number, number] = [innerWidth, innerHeight];
-  onTestFinished(() => page.viewport(...viewport));
-  await page.viewport(390, 844);
-  const { app } = await mountProfileApp({ locale: "es-ES" });
-  await expect.element(page.getByText("1 dispositivo", { exact: true })).toBeVisible();
-  const profile = profileScreen(app);
-  await profileAction(profile, "delete-dp1");
-  await expect
-    .element(page.getByRole("button", { name: "Abrir estos dispositivos", exact: true }))
-    .toBeVisible();
-  await document.fonts.ready;
+it.each(["default", "monospace"])(
+  "fits the full Spanish in-use action on one line on a phone (%s font)",
+  async (font) => {
+    const viewport: [number, number] = [innerWidth, innerHeight];
+    onTestFinished(() => page.viewport(...viewport));
+    await page.viewport(390, 844);
+    const { app } = await mountProfileApp({ locale: "es-ES" });
+    await expect.element(page.getByText("1 dispositivo", { exact: true })).toBeVisible();
+    const profile = profileScreen(app);
+    if (font === "monospace") profile.style.setProperty("--wt-font-family", font);
+    await profileAction(profile, "delete-dp1");
+    await expect
+      .element(page.getByRole("button", { name: "Abrir estos dispositivos", exact: true }))
+      .toBeVisible();
+    await document.fonts.ready;
 
-  const dialog = profile.shadowRoot!.querySelector("wt-delete-dialog")!.shadowRoot!;
-  const openButton = dialog.querySelector('[data-test="delete-secondary"]')!;
-  const line = document.createRange();
-  line.selectNodeContents(openButton);
-  expect(line.getClientRects()).toHaveLength(1);
-  const keepBox = dialog.querySelector('[data-test="delete-cancel"]')!.getBoundingClientRect();
-  const openBox = openButton.getBoundingClientRect();
-  const footer = dialog.querySelector("wt-form-actions")!.getBoundingClientRect();
-  expect(keepBox.height).toBeGreaterThanOrEqual(44);
-  expect(openBox.height).toBeGreaterThanOrEqual(44);
-  expect(openBox.left).toBeGreaterThanOrEqual(keepBox.right);
-  expect(keepBox.left).toBeGreaterThanOrEqual(footer.left);
-  expect(openBox.right).toBeLessThanOrEqual(footer.right);
-});
+    const dialog = profile.shadowRoot!.querySelector("wt-delete-dialog")!.shadowRoot!;
+    const openButton = dialog.querySelector('[data-test="delete-secondary"]')!;
+    const line = document.createRange();
+    line.selectNodeContents(openButton);
+    expect(line.getClientRects()).toHaveLength(1);
+    const keepBox = dialog.querySelector('[data-test="delete-cancel"]')!.getBoundingClientRect();
+    const openBox = openButton.getBoundingClientRect();
+    const footer = dialog.querySelector("wt-form-actions")!.getBoundingClientRect();
+    expect(keepBox.height).toBeGreaterThanOrEqual(44);
+    expect(openBox.height).toBeGreaterThanOrEqual(44);
+    expect(openBox.left).toBeGreaterThanOrEqual(keepBox.right);
+    expect(keepBox.left).toBeGreaterThanOrEqual(footer.left);
+    expect(openBox.right).toBeLessThanOrEqual(footer.right);
+  },
+);
 
 it("keeps unrelated devices off screen while the linked profile label loads", async () => {
   let sendProfiles!: (value: Response) => void;

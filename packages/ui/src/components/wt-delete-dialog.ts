@@ -61,7 +61,7 @@ export class WtDeleteDialog extends LitElement {
     baseStyles,
     css`
       wt-modal {
-        --wt-modal-inline-margin: var(--wt-space-6);
+        --wt-modal-inline-margin: var(--wt-delete-dialog-inline-margin, var(--wt-space-6));
       }
 
       .target {

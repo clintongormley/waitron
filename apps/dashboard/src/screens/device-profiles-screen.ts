@@ -757,6 +757,7 @@ export class DeviceProfilesScreen extends LitElement {
       }
       :host([phone-rows]) wt-delete-dialog[data-profile-in-use]:lang(es) {
         --wt-button-padding-inline: var(--wt-space-2);
+        --wt-delete-dialog-inline-margin: var(--wt-space-4);
       }
     `,
   ];
