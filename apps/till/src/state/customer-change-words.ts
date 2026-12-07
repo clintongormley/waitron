@@ -4,14 +4,12 @@ import { RECIPIENT_REFUSAL_FIELDS } from "../widgets/invoice-details-fields.js";
 import type { InvoiceDeliveryAttempt } from "../api/invoice-delivery-api.js";
 import type { CustomerChangeOutcome } from "../api/customer-change-api.js";
 
-const unpaid = () => t("customer_change.unpaid_unsupported");
-
 /** A move's refusals, by `sale.reissue_not_admitted`'s `reason`. The till's own wording of that code
  * speaks of a receipt becoming a full invoice, so any other reason reads the generic sentence. */
 const MOVE_REFUSALS: Record<string, () => string> = {
-  unpaid,
-  advance_taken_off: unpaid,
-  is_advance: unpaid,
+  unpaid: () => t("customer_change.not_fully_paid"),
+  advance_taken_off: () => t("customer_change.advance_taken_off"),
+  is_advance: () => t("customer_change.is_advance"),
   correction_open: () => codeMessage("customer_change.give_back_open"),
   refund_pending: () => codeMessage("invoice_correction.refund_pending"),
 };

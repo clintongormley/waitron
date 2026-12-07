@@ -332,8 +332,12 @@ export const en = {
   "customer_change.sent_emailing": "is being emailed to {email}",
   "customer_change.sent_emailed": "has been emailed to {email}",
   "customer_change.sent_issued": "has been issued",
-  "customer_change.unpaid_unsupported":
-    "This invoice is not fully paid or took an advance off, so it cannot go to another customer yet.",
+  "customer_change.not_fully_paid":
+    "This invoice is not fully paid, so it cannot go to another customer yet.",
+  "customer_change.advance_taken_off":
+    "This invoice took an advance off, or is an advance taken off another bill, so it cannot go to another customer yet.",
+  "customer_change.is_advance":
+    "This invoice is an advance, so it cannot go to another customer yet.",
   "full_invoice.made":
     "Full invoice {number} for {name} has been made. Print or email it from here.",
   "full_invoice.no_answer":
@@ -3318,8 +3322,12 @@ export const es: Record<StringKey, string> = {
   "customer_change.sent_emailing": "se está enviando por correo a {email}",
   "customer_change.sent_emailed": "se ha enviado por correo a {email}",
   "customer_change.sent_issued": "se ha emitido",
-  "customer_change.unpaid_unsupported":
-    "Esta factura no está pagada del todo o descontó un anticipo, así que aún no puede pasar a otro cliente.",
+  "customer_change.not_fully_paid":
+    "Esta factura no está pagada del todo, así que aún no puede pasar a otro cliente.",
+  "customer_change.advance_taken_off":
+    "Esta factura descontó un anticipo, o es un anticipo descontado en otra cuenta, así que aún no puede pasar a otro cliente.",
+  "customer_change.is_advance":
+    "Esta factura es un anticipo, así que aún no puede pasar a otro cliente.",
   "full_invoice.show": "Abrir la factura completa",
   "full_invoice.made_printing": "La factura completa {number} para {name} se está imprimiendo.",
   "full_invoice.made_held": "La factura completa {number} para {name} está esperando en {printer}.",

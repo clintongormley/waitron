@@ -205,6 +205,7 @@ export class TillCustomerChangeScreen extends LitElement {
 
   #choose(delivery: CorrectiveDelivery): void {
     this.change.chosen = delivery;
+    this.wayRefusal = null;
     this.requestUpdate();
   }
 

@@ -54,9 +54,7 @@ describe("Change customer's refusals", () => {
     api.changeCustomer.mockRejectedValue(refused("sale.customer_unchanged"));
     await fill(screen, "legalName", "Acme Catering SL");
     await press(screen, api);
-    expect(invoiceMessage(screen)).toBe(
-      "These details are the same as on the invoice, so nothing was issued.",
-    );
+    expect(invoiceMessage(screen)).toBe("These details match the invoice, so nothing was issued.");
     expect(screen.shadowRoot!.querySelector("wt-dialog")!.open).toBe(true);
   });
 
@@ -90,6 +88,36 @@ describe("Change customer's refusals", () => {
     const line = screen.shadowRoot!.querySelector("till-corrective-choice")!;
     expect(line.error).toBe(t("give_back.corrective_printer_invalid"));
     expect(invoiceMessage(screen)).toBe("");
+  });
+
+  it("drops a refused way once another way is chosen", async () => {
+    const { screen, api } = await mount(
+      changeView({
+        delivery: {
+          default: { medium: "a4", printerId: "pp-1", printerName: "Office" },
+          printers: [
+            { id: "pp-1", name: "Office", kind: "a4" },
+            { id: "pp-2", name: "Bar", kind: "a4" },
+          ],
+          emailAvailable: false,
+          emailNeedsReceiptContact: false,
+        },
+      }),
+    );
+    api.changeCustomer.mockRejectedValue(
+      refused("invoice_delivery.printer_invalid", { field: "correctiveDelivery.printerId" }),
+    );
+    await fill(screen, "legalName", "Acme Catering SL");
+    await press(screen, api);
+    const line = () => screen.shadowRoot!.querySelector("till-corrective-choice")!;
+    expect(line().error).toBe(t("give_back.corrective_printer_invalid"));
+    line().dispatchEvent(
+      new CustomEvent("corrective-choice", {
+        detail: { delivery: { medium: "print", printerId: "pp-2" } },
+      }),
+    );
+    await screen.updateComplete;
+    expect(line().error).toBe("");
   });
 
   it("reads the generic sentence when the box gives no known cause", async () => {

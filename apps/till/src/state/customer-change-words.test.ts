@@ -38,19 +38,19 @@ describe("customerChangeRefusal", () => {
       [refused("customer_change.give_back_open"), "A refund on this invoice is still under way."],
       [
         refused("sale.customer_unchanged"),
-        "These details are the same as on the invoice, so nothing was issued.",
+        "These details match the invoice, so nothing was issued.",
       ],
       [
         refused("sale.reissue_not_admitted", { reason: "unpaid" }),
-        "This invoice is not fully paid or took an advance off, so it cannot go to another customer yet.",
+        "This invoice is not fully paid, so it cannot go to another customer yet.",
       ],
       [
         refused("sale.reissue_not_admitted", { reason: "advance_taken_off" }),
-        "This invoice is not fully paid or took an advance off, so it cannot go to another customer yet.",
+        "This invoice took an advance off, or is an advance taken off another bill, so it cannot go to another customer yet.",
       ],
       [
         refused("sale.reissue_not_admitted", { reason: "is_advance" }),
-        "This invoice is not fully paid or took an advance off, so it cannot go to another customer yet.",
+        "This invoice is an advance, so it cannot go to another customer yet.",
       ],
       [
         refused("sale.reissue_not_admitted", { reason: "correction_open" }),
@@ -101,9 +101,16 @@ describe("customerChangeRefusal", () => {
       expect(customerChangeRefusal(refused(code)).message).toBe(codeMessage(code, "es"));
       expect(codeMessage(code, "es")).not.toBe(codeMessage(code, "en"));
     }
-    expect(
-      customerChangeRefusal(refused("sale.reissue_not_admitted", { reason: "unpaid" })).message,
-    ).toBe(es["customer_change.unpaid_unsupported"]);
+    const reasons = [
+      ["unpaid", "customer_change.not_fully_paid"],
+      ["advance_taken_off", "customer_change.advance_taken_off"],
+      ["is_advance", "customer_change.is_advance"],
+    ] as const;
+    for (const [reason, key] of reasons)
+      expect(customerChangeRefusal(refused("sale.reissue_not_admitted", { reason })).message).toBe(
+        es[key],
+      );
+    expect(new Set(reasons.map(([, key]) => es[key])).size).toBe(3);
   });
 });
 
