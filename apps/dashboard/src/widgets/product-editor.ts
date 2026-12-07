@@ -100,6 +100,8 @@ import type { ProductChildKind } from "../state/product-child-create.js";
 import { fill, t, currentLocale } from "../i18n/t.js";
 import type { StringKey } from "../i18n/strings.js";
 import { guideHref, type GuideLink } from "../help-guide.js";
+import { modifierListPath } from "../navigation.js";
+import { structureEditLink } from "./menu-structure-edit-link.js";
 import { allergenWords } from "../i18n/domain.js";
 import {
   renderTax,
@@ -828,7 +830,7 @@ export class ProductEditor extends LitElement {
   clearCourse(): void {
     this.change("courseId", null);
   }
-  /** A modifier list edited from an attached row returns focus to that row: to its button, or to
+  /** A modifier list edited from an attached row returns focus to that row: to its link, or to
    * its menu when the menu's Edit opened the list. A new list, or one whose row is gone, returns
    * it to the combobox both kinds are added from. A unit goes back to Add unit while the chooser is
    * still open, and to the chooser's opener once a new unit has been chosen and the chooser shut. */
@@ -862,9 +864,7 @@ export class ProductEditor extends LitElement {
       this.shadowRoot!.querySelector<HTMLElement>(`[data-test=add-${control}]`),
     );
   }
-  /** The nested form's screen may hand focus back before this editor has drawn the control enabled
-   * again, and a disabled control does not take focus; then it waits for that update. It gives up if
-   * focus has moved meanwhile, even to the page body. */
+  /** If the opener cannot take focus yet, try again after the update only while focus stays put. */
   private async focusOnceEnabled(find: () => HTMLElement | null | undefined): Promise<void> {
     const target = find();
     target?.focus();
@@ -1716,11 +1716,15 @@ export class ProductEditor extends LitElement {
     const key = modifierKey(ref);
     const name = this.modifierListName(ref);
     const kind = t(KIND_TITLE[ref.kind]);
+    const href = modifierListPath(ref.kind, ref.id);
+    const edit = `edit-modifier-${key}`;
     return html`<tr data-test="attached-modifier" data-modifier=${key}>
       <td>${this.#reorder.handle(key, name)}</td>
       <td data-test="modifier-name">
         ${rowActivate({
           label: `${t("action.edit")}: ${name}${SUMMARY_SEPARATOR}${kind}`,
+          href,
+          draggable: false,
           onClick: () => this.editRelated(ref, "row"),
           disabled: this.suspended,
           test: `open-modifier-${key}`,
@@ -1731,16 +1735,20 @@ export class ProductEditor extends LitElement {
         <wt-row-actions
           align="end"
           label=${`${t("editor.modifier_actions")}: ${name}${SUMMARY_SEPARATOR}${kind}`}
-          ><wt-button
-            icon="menu-edit"
-            data-test=${`edit-modifier-${key}`}
-            .disabled=${this.suspended}
-            @click=${(event: Event) => {
-              event.stopPropagation();
-              this.editRelated(ref, "menu");
-            }}
-            >${t("action.edit")}</wt-button
-          >${rowActionTail(true, [
+          >${
+            this.suspended
+              ? html`<wt-button icon="menu-edit" data-test=${edit} disabled
+                  >${t("action.edit")}</wt-button
+                >`
+              : structureEditLink({
+                  test: edit,
+                  href,
+                  disabled: false,
+                  draggable: false,
+                  content: t("action.edit"),
+                  open: () => this.editRelated(ref, "menu"),
+                })
+          }${rowActionTail(true, [
             html`<wt-button
               icon="menu-remove"
               data-test=${`remove-modifier-${key}`}

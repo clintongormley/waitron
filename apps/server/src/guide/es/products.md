@@ -689,7 +689,9 @@ sin ninguna de las dos cosas, la ventana pasa sola a la versión nueva.
 ## Reutiliza las elecciones {#reusable-choices}
 
 Crea listas reutilizables en las páginas **Extras** y **Opciones**. Después asígnalas en el grupo
-**Extras y opciones** del producto, en el orden que quieras.
+**Extras y opciones** del producto, en el orden que quieras. Haz clic en una lista asignada para
+editarla desde el producto. Si mantienes pulsada Ctrl o Cmd al hacer clic en la fila o en
+**Editar**, la lista se abre en Extras u Opciones en una pestaña nueva.
 Consulta [Reutiliza las mismas elecciones en todos tus productos](modifiers.md) para saber qué
 contiene cada tipo, sus valores predeterminados y límites, y los precios de los extras.
 

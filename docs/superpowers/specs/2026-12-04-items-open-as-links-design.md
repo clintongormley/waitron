@@ -63,6 +63,10 @@ The approach (a real `<a href>` per row, rather than a button that calls `window
 click) was presented in that message with its reason: a button cannot offer the browser's right-click
 link menu, middle-click or "Copy link", and screen readers would still announce a button.
 
+On 7 December 2026 the watcher cleared use of the Extras or Options editor when you open an
+attached list in a new tab. List edits save directly to the shared list. A plain click still opens
+the form over the product with the existing Back behaviour.
+
 ## 3. How it works today
 
 - **The shared table.** `wt-data-table` (`packages/ui/src/components/wt-data-table.ts`) takes

@@ -2121,10 +2121,10 @@ describe("menu-screen", () => {
           await vi.waitFor(() => expect(form.open).toBe(false));
           await flush(el);
           await afterDialogCloses(el);
-          const button = row.querySelector<HTMLButtonElement>(".row-activate")!;
-          expect(button.disabled).toBe(true);
+          const opener = row.querySelector<HTMLAnchorElement>(".row-activate")!;
+          expect(opener.getAttribute("aria-disabled")).toBe("true");
           release();
-          await vi.waitFor(() => expect(product.shadowRoot!.activeElement).toBe(button));
+          await vi.waitFor(() => expect(product.shadowRoot!.activeElement).toBe(opener));
         } finally {
           release();
           product.scheduleUpdate = scheduleUpdate;
