@@ -1,4 +1,4 @@
-import { html, nothing } from "lit";
+import { html } from "lit";
 import type { TableState } from "../api/floor-api.js";
 import { tableTarget } from "./table-targets.js";
 
@@ -22,9 +22,7 @@ export function floorMoveConfirm(
   label: string,
   busy: boolean,
   submit: () => void,
-  warning?: string,
 ) {
   return html`<p data-sheet-question>${question}</p>
-    ${warning === undefined ? nothing : html`<p data-sheet-message role="alert">${warning}</p>`}
     <wt-button variant="primary" ?disabled=${busy} @click=${submit}>${label}</wt-button>`;
 }

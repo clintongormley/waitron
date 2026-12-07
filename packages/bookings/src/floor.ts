@@ -1,4 +1,4 @@
-import { and, asc, eq, gte, inArray, lt } from "drizzle-orm";
+import { and, asc, eq, gte, inArray, lt, or } from "drizzle-orm";
 import type { FloorAnnotator } from "@waitron/module";
 import { AppError } from "@waitron/shared";
 import { getBooking, linkSeatedBooking, updateBooking } from "./bookings.js";
@@ -88,8 +88,8 @@ export const BOOKINGS_FLOOR_ANNOTATIONS: FloorAnnotator = {
         .limit(1);
       return booking === undefined ? null : { ...booking, time: shownTime };
     },
-    async laterBooking(tx, now, tableId, shownTime) {
-      const { date } = await venueWallClockAt(tx, now);
+    async destinationBooking(tx, now, tableId, shownTime) {
+      const { date, time } = await venueWallClockAt(tx, now);
       const [booking] = await tx
         .select({
           time: bookings.bookingTime,
@@ -100,8 +100,8 @@ export const BOOKINGS_FLOOR_ANNOTATIONS: FloorAnnotator = {
         .where(
           and(
             eq(bookings.tableId, tableId),
-            bookedOn(date),
-            gte(bookings.bookingTime, `${shownTime}:60`),
+            bookedFrom(date, time),
+            or(lt(bookings.bookingTime, shownTime), gte(bookings.bookingTime, `${shownTime}:60`)),
           ),
         )
         .orderBy(asc(bookings.bookingTime), asc(bookings.id))

@@ -1256,7 +1256,7 @@ the booking card. The booking stays assigned to the table.
 
 If the table is still taken when the booking is due, **Other jobs** shows the time and table
 for up to 30 minutes. Tap **Move the booking**, choose a free table and confirm. If that table
-has another booking later the same day, you see its time before you confirm. The guests who
+has another booking still waiting or later that day, you see its time before you confirm. The guests who
 are already seated keep their table and order.
 
 For a walk-in, choose the guest count, or tap **8 +** to enter a larger group.

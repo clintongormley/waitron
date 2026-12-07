@@ -251,11 +251,12 @@ function otherRows(other: Jobs["other"], actions: ListActions) {
           ({ table, kind, name, text, time }) => {
             const label = tableJobName(table, name);
             if (kind === "reserved" && table.nextReservation?.due) {
+              const [before, after] = t("floor.booking_table_taken").split("{table}");
               return row(
                 table,
                 kind,
                 text,
-                fill(t("floor.booking_table_taken"), { table: label }),
+                html`${before}<strong>${label}</strong>${after}`,
                 time,
                 actions,
                 actions.moveBooking === undefined
@@ -348,7 +349,8 @@ export function floorJobList(jobs: Jobs, now: number, actions: ListActions): Tem
     }
     ${jobs.other.length > 0 || actions.transfers.length > 0 ? html`<h2 class="floor-job-section">${t("floor.job_other")}</h2>` : nothing}
     ${transferJobs(actions.transfers, now, actions.zoneId)} ${otherRows(jobs.other, actions)}
-    ${tableCount(jobs.calm, seated, actions.card)} ${tableCount(jobs.free, free, actions.card)}
+    ${jobs.calm.length === 0 ? nothing : tableCount(jobs.calm, seated, actions.card)}
+    ${tableCount(jobs.free, free, actions.card)}
   </div>`;
 }
 
@@ -524,8 +526,15 @@ export const floorJobListStyles = css`
   .floor-job:is([data-job="not-sent"], [data-job="delivery"], [data-transfer-job]) {
     --job-color: var(--wt-color-table-seated);
   }
-  .floor-job[data-job="table-warning"] > wt-button {
+  .floor-job:is([data-job="table-warning"], [data-job="reserved"]) > wt-button {
     --wt-button-padding-inline: var(--wt-space-2);
+  }
+  .floor-job[data-job="reserved"]:has(> wt-button) {
+    column-gap: var(--wt-space-1);
+    padding-inline-end: var(--wt-space-2);
+  }
+  .floor-job[data-job="reserved"]:has(> wt-button) .floor-job-open {
+    padding-inline: var(--wt-space-2) var(--wt-space-1);
   }
   .floor-job-open {
     align-self: stretch;

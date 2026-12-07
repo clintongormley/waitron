@@ -382,7 +382,7 @@ export function seatTableRequest(
 
 export interface FloorBookingMoveRead {
   booking: FloorMoveBooking;
-  laterBooking: Omit<FloorMoveBooking, "id"> | null;
+  destinationBooking: Omit<FloorMoveBooking, "id"> | null;
   authorizers: StaffMember[];
 }
 

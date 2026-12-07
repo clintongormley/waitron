@@ -56,6 +56,10 @@ export const tillFloorScreenStyles = css`
     margin-block-start: var(--wt-space-2);
   }
 
+  :is([data-delivery-move], [data-booking-move]) > [data-sheet-question] {
+    padding-inline: max(0px, calc(var(--wt-menu-row-padding-start) - var(--wt-space-4)));
+  }
+
   /* As wide as its words and button, so its help badge hangs on Update layout's corner. */
   .layout-due {
     display: flex;

@@ -341,6 +341,19 @@ describe("seating a booked guest", () => {
 });
 
 describe("moving a due booking", () => {
+  it("warns about the first destination booking still within its arrival window", async () => {
+    await setupVenue();
+    const tableId = await makeTable("Target");
+    const date = "2026-09-15";
+    await insertBooking({ tableId, date, time: "11:29" });
+    await insertBooking({ tableId, date, time: "11:30:45" });
+    await insertBooking({ tableId, date, time: "12:30" });
+    const warning = await withTransaction(db, (tx) =>
+      BOOKINGS_FLOOR_ANNOTATIONS.relocation!.destinationBooking(tx, MADRID_NOON, tableId, "12:00"),
+    );
+    expect(warning).toEqual({ time: "11:30", name: "Ana", partySize: 2 });
+  });
+
   it.each(["cancelled", "reassigned", "same minute"] as const)(
     "refuses a move after a booking change or clash (%s)",
     async (change) => {

@@ -20,3 +20,9 @@ The watcher cleared this slice with the changes below at 19:40 on 7 December in 
 - [ ] After #5413 lands, surface the exact refused booking from `packages/bookings/src/table-removal.ts` and open the same picker. Offer Move for bookings today. A future-date refusal keeps its current wording. Check a replacement against the booking’s scheduled layout. The existing Take off browser suite proves the control opens that booking and leaves Take off for a new tap. Estimate 35–60 product and 25–45 test lines for the hookup.
 
 Update both table-service guides and the redesign backlog per slice. Record the 30-minute display window in the guide. Run the changed tests and permission guards, then two Claude run-it reads. Send phone and till captures in both languages and themes to Lane P and the owner. Scope excludes schema changes, booking scheduling and new grants.
+
+The watcher’s 20:06 review decision includes the destination’s first booking within the existing
+arrival window or later that day in the warning. A booking in the same minute still prevents the
+move. The 20:12 visual review keeps the due job to the existing two-line layout and places the
+warning in the existing Move sheet message area above the summary. Use the real till for the
+retakes, including a full table list and the refusal states.

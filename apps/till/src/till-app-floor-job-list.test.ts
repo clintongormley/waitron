@@ -657,12 +657,12 @@ it("leaves collection rows openable on a profile that cannot hand over orders", 
 it("moves a due booking from Other jobs without opening the order", async () => {
   const source = seated({ nextReservation: { time: "13:45", due: true } });
   const booking = { id: "booking-4", time: "13:45", name: "Garcia", partySize: 4 };
-  const laterBooking = { time: "18:30", name: "Miller", partySize: 2 };
+  const destinationBooking = { time: "18:30", name: "Miller", partySize: 2 };
   const refusal = { code: "tab.already_open" };
   const getMoveBooking = vi.fn(async (_id: string, _time: string, target?: string) => ({
     booking,
     authorizers: [],
-    laterBooking: target === undefined ? null : laterBooking,
+    destinationBooking: target === undefined ? null : destinationBooking,
   }));
   let tables: TableState[] = [source, table9];
   const moveBooking = vi
@@ -688,11 +688,14 @@ it("moves a due booking from Other jobs without opening the order", async () => 
   await expect.element(picker, { timeout: 2000 }).toBeVisible();
   await expect.element(page.getByText("Garcia · 4 guests"), { timeout: 2000 }).toBeVisible();
   await page.getByRole("button", { name: "9 Free", exact: true }).click();
-  const confirm = page.getByRole("dialog", { name: "Move the booking" });
+  const warning = page.getByText("9 is booked at 18:30 · Miller, 2");
+  await expect.element(warning, { timeout: 2000 }).toBeVisible();
+  const summary = page.getByText("Garcia · 4 guests · From 4 to 9");
+  expect(warning.element().getBoundingClientRect().top).toBeLessThan(
+    summary.element().getBoundingClientRect().top,
+  );
+  const confirm = page.getByRole("dialog", { name: "Move to another table" });
   await expect.element(confirm, { timeout: 2000 }).toBeVisible();
-  await expect
-    .element(page.getByText("9 is booked at 18:30 · Miller, 2"), { timeout: 2000 })
-    .toBeVisible();
   await page.getByRole("button", { name: "Move the booking", exact: true }).click();
   await expect
     .element(page.getByText(codeMessage("tab.already_open")), { timeout: 2000 })

@@ -714,8 +714,8 @@ opens a dialog can take focus and return it there on close.
 
 The Floor’s [move steps](../../apps/till/src/widgets/floor-move-steps.ts) take the question, table
 options and selection callback for the picker. Confirmation takes its own sentence, button label,
-busy state and submit callback. Pass an optional warning to show above the button. The caller
-checks the destination, handles refusals and closes the sheet.
+busy state and submit callback. Set the sheet’s `message` to show a destination warning above the
+summary. The caller checks the destination, handles refusals and closes the sheet.
 
 #### Menu sheets
 

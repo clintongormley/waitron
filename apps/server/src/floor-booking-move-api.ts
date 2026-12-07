@@ -70,8 +70,10 @@ export function mountFloorBookingMoveApi(
         return {
           booking,
           authorizers: await listActivePersonsWithPermission(tx, "booking.manage"),
-          laterBooking:
-            targetId === undefined ? null : await relocation.laterBooking(tx, now, targetId, time),
+          destinationBooking:
+            targetId === undefined
+              ? null
+              : await relocation.destinationBooking(tx, now, targetId, time),
         };
       });
       return c.json(details);

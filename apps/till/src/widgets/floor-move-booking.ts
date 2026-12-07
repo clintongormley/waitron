@@ -117,16 +117,28 @@ export class FloorBookingMove {
     const busy = move.busy === true;
     const label = t("floor.move_booking");
     const choose = t("floor.delivery_table");
+    const destinationBooking = details?.destinationBooking;
+    const message =
+      refusal !== undefined
+        ? codeMessage(refusal)
+        : target !== undefined && destinationBooking != null
+          ? fill(t("floor.booking_destination_warning"), {
+              table: shownName(target),
+              time: destinationBooking.time,
+              name: destinationBooking.name,
+              guests: String(destinationBooking.partySize),
+            })
+          : "";
     return html`<wt-step-sheet
         ${trackDialog()}
         data-booking-move
         open
         modal
         ?busy=${busy || approval === true}
-        heading=${target === undefined ? choose : label}
+        heading=${target === undefined ? choose : t("floor.delivery_confirm")}
         back-label=${target === undefined ? "" : choose}
-        message=${refusal === undefined ? "" : codeMessage(refusal)}
-        message-tone="danger"
+        message=${message}
+        message-tone=${refusal === undefined ? "" : "danger"}
         @wt-step-sheet-dismiss=${() => {
           if (!busy && !approval) this.#set();
         }}
@@ -157,7 +169,7 @@ export class FloorBookingMove {
     if (move.checking) return html`<p data-sheet-question role="status">${t("table.loading")}</p>`;
     const { details, source, target } = move;
     if (details === undefined) return nothing;
-    const { booking, laterBooking } = details;
+    const { booking } = details;
     const summary = `${booking.name} · ${countText(booking.partySize, "floor.job_guests", "floor.job_guest")}`;
     if (target === undefined) {
       const tables = this.host.tables.filter(
@@ -175,26 +187,15 @@ export class FloorBookingMove {
         (table) => void this.#read(move, table),
       );
     }
-    const table = shownName(target);
-    const warning =
-      laterBooking === null
-        ? undefined
-        : fill(t("floor.booking_later_warning"), {
-            table,
-            time: laterBooking.time,
-            name: laterBooking.name,
-            guests: String(laterBooking.partySize),
-          });
     return floorMoveConfirm(
       fill(t("floor.booking_move_destination"), {
         booking: summary,
         source: shownName(source),
-        table,
+        table: shownName(target),
       }),
       label,
       move.busy === true || move.approval === true,
       () => void this.#send(move),
-      warning,
     );
   }
 }

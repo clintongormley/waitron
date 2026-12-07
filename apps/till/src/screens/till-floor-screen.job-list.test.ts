@@ -4,7 +4,7 @@ import { held, seated, table, zone } from "../../test/party-app-fixture.js";
 import { noOrderWarning } from "../../test/table-warning.js";
 import { pendingTransfer } from "../../test/department-transfer.js";
 import type { TableSignal } from "@waitron/shared";
-import { currentLocale, setLocale } from "../i18n/t.js";
+import { countText, currentLocale, setLocale, t } from "../i18n/t.js";
 import {
   cleanupWidgets,
   loadPhoneFont,
@@ -120,6 +120,59 @@ it("shows the transfer once above the narrow map or in the jobs list", async () 
   await expect.element(job, { timeout: 2000 }).toBeVisible();
   expect(job.all()).toHaveLength(1);
   expect(job.element().closest("[data-floor-job-list]")).not.toBeNull();
+});
+
+it.each([
+  [390, 844, "es-ES"],
+  [1024, 768, "es-ES"],
+  [1024, 768, "en-GB"],
+] as const)("keeps a due booking on two lines at %ix%i in %s", async (width, height, locale) => {
+  const priorLocale = currentLocale();
+  const phoneFont = await loadPhoneFont();
+  try {
+    await pageAt(width, height);
+    setLocale(locale);
+    const { el, host } = await mountWidget<TillFloorScreen>("till-floor-screen", {
+      zones: [{ ...zone, hasPlan: true }],
+      tables: [seated({ nextReservation: { time: "21:30", due: true } })],
+      tablesAnswered: true,
+      handheld: width === 390,
+      allZones: true,
+      wideFloor: width === 1024,
+      useFloorFooter: true,
+      canChangeToday: true,
+      now,
+    });
+    host.id = "app";
+    host.style.setProperty("--wt-font-family", PHONE_FONT);
+    const action = page.getByRole("button", { name: new RegExp(t("floor.move_booking")) });
+    await expect.element(action, { timeout: 2000 }).toBeVisible();
+    const root = el.shadowRoot!;
+    const row = root.querySelector('[data-job="reserved"]')!;
+    for (const selector of [".floor-job-title", ".floor-job-detail"]) {
+      const line = row.querySelector(selector)!;
+      const range = document.createRange();
+      range.selectNodeContents(line);
+      const rects = [...range.getClientRects()].filter(({ width }) => width > 0);
+      expect
+        .soft(
+          Math.max(...rects.map(({ top }) => top)) - Math.min(...rects.map(({ top }) => top)),
+          `${selector} (${line.clientWidth}px in a ${row.clientWidth}px row)`,
+        )
+        .toBeLessThan(5);
+      expect.soft(line.scrollWidth).toBeLessThanOrEqual(line.clientWidth);
+    }
+    expect
+      .soft(row.querySelector(".floor-job-detail strong")?.textContent)
+      .toBe(t("floor.table_title").replace("{table}", "4"));
+    const emptySeated = countText(0, "floor.job_seated_count", "floor.job_seated_one");
+    expect.soft(page.getByText(emptySeated, { exact: true }).query()).toBeNull();
+  } finally {
+    cleanupWidgets();
+    document.fonts.delete(phoneFont);
+    setLocale(priorLocale);
+    await resetPage();
+  }
 });
 
 it("ticks a transfer's wait even when there are no table jobs", async () => {

@@ -36,7 +36,7 @@ export interface FloorAnnotator {
       tableId: string,
       time: string,
     ): Promise<FloorMoveBooking | null>;
-    laterBooking(
+    destinationBooking(
       tx: Transaction,
       now: Date,
       tableId: string,

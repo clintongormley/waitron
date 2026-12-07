@@ -629,7 +629,7 @@ it("opens a due booking on an occupied table and moves only that booking after a
   expect(read.headers.get("Cache-Control")).toBe("no-store");
   expect(await read.json()).toEqual({
     booking: { id, time: "13:45", name: "Garcia", partySize: 4 },
-    laterBooking: { time: "18:30", name: "Miller", partySize: 4 },
+    destinationBooking: { time: "18:30", name: "Miller", partySize: 4 },
     authorizers: expect.arrayContaining([expect.objectContaining({ personId: approver!.id })]),
   });
   const floor = await app.request("/api/tables/state", { headers: { cookie } });
