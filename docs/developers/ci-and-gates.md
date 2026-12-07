@@ -3809,10 +3809,26 @@ The workflow guard reads the `install-deps webkit` command for a `sudo -n` KILL 
 expressed in whole seconds. The WebKit job's dpkg recovery cases run the step's shell under bash with
 `sudo`, `timeout`, `dpkg`, `node`, `pnpm` and `sleep` replaced by shell functions and `SECONDS` by a
 plain counter that only the replaced install (by its 90-second deadline) and `sleep` advance. They
-check that the APT configuration file the step writes holds exactly `Dpkg::Use-Pty "false";` and
-`DPkg::Lock::Timeout "60";`, and that the recovery stops once dpkg succeeds, waits between
+check that the APT configuration file the step writes holds exactly `Dpkg::Use-Pty "false";`,
+`DPkg::Lock::Timeout "60";`, a `Dir::Cache::Archives` line naming `$HOME/.cache/webkit-apt/` and
+`APT::Keep-Downloaded-Packages "true";`, and that the recovery stops once dpkg succeeds, waits between
 refusals, never passes timeout 0 or less, and goes on to attempt 2. They never run real dpkg or
 apt, so nothing checks that APT honours those settings. Mirror fallback has only one-off verification.
+
+The library install downloads about 150 MB of packages, mostly GStreamer plugins, codecs and
+fonts. On 7 December the Azure mirror served about 200 KB/s, and both 90-second attempts were killed
+in 3 of 514 runs since 4 December (runs 47840044719, 47841013949 and 47857701479). So the job keeps
+APT's downloaded `.deb` files in `~/.cache/webkit-apt` and restores them from the Actions cache
+before the install, under a key for the OS, architecture, Ubuntu release, Playwright version and
+UTC month, falling back to the newest set without the month, then without the Playwright version.
+Only a push to `main` that missed the exact key saves the set: the repository's cache budget is
+shared and already full, so a pull request never saves one. A miss, or a package the restored set
+lacks, still downloads under the same deadlines and mirror retry. In an `ubuntu:26.04` container,
+installing `libwoff1 libhyphen0 libopus0` with those two settings left the four `.deb` files in the
+folder; a fresh container given only those files printed `Need to get 0 B/3979 kB of archives.`,
+and one without them printed `Need to get 3979 kB of archives.` The workflow guard's
+"installs the WebKit libraries from cached packages that only main saves" case reads the settings,
+the step order and the save step's condition; it does not run a cache transfer.
 
 Image smoke restores the newest `image-apt-<Ubuntu release>-<architecture>-<UTC date>`
 package set before contacting Ubuntu. It installs BlueZ, python3-dbus and python3-gi
