@@ -48,6 +48,9 @@ export class WtSegmentedControl extends LitElement {
         display: inline-flex;
         max-width: 100%;
       }
+      :host([fill]) [role="radiogroup"] {
+        display: flex;
+      }
       :host([scroll-overflow]) [role="radiogroup"] {
         overflow-x: auto;
         scroll-padding-inline-end: var(--wt-space-3);
@@ -187,6 +190,7 @@ export class WtSegmentedControl extends LitElement {
   @property({ type: Boolean, attribute: "manual-activation" }) manualActivation = false;
   @property({ type: Boolean, attribute: "equal-width", reflect: true }) equalWidth = false;
   @property({ type: Boolean, attribute: "scroll-overflow", reflect: true }) scrollOverflow = false;
+  @property({ type: Boolean, reflect: true }) fill = false;
   @property({ attribute: false }) options: readonly SegmentedOption[] = [];
   @property({ attribute: false }) inheritedValue?: string;
   @property({ attribute: "inherited-suffix" }) inheritedSuffix = "";

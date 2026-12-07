@@ -1234,6 +1234,9 @@ sideways. A row that fits once its labels wrap between words keeps them wrapped 
 scroll; only a row too wide even then scrolls, with each label on one line. A screen that never
 wants a label wrapped sets `text-wrap: nowrap` on `::part(button)`, as the station's column tabs
 do; a `detail` still draws on its own line. The trailing edge fades while more choices are out of view. A changed choice scrolls into view without taking focus.
+Set `fill` to stretch a row whose choices fit across the control's whole width, each choice growing
+from its own width; with `scroll-overflow`, a row that does not fit still scrolls with whole labels,
+as the station's column tabs do.
 
 A `wt-row-actions` containing exactly one directly slotted button marked `data-action="delete"`
 uses its trigger as a trash button. Give that action a localized `aria-label` naming the row,

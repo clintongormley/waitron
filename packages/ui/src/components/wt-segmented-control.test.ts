@@ -461,6 +461,40 @@ test("a scrolling choice row keeps its labels whole and brings a focused choice 
   await expect.poll(() => row.scrollWidth).toBe(row.clientWidth);
 });
 
+test("a filling scrolling row spans the control while its choices fit, and scrolls whole labels when they do not", async () => {
+  const el = await setupNarrow(400, ["Overview", "Waiting", "Ready"]);
+  el.scrollOverflow = true;
+  el.fill = true;
+  await el.updateComplete;
+  const row = group(el);
+  await expect.poll(() => row.getBoundingClientRect().width).toBe(400);
+  const [first, , last] = buttons(el);
+  expect(first!.getBoundingClientRect().left).toBe(row.getBoundingClientRect().left);
+  expect(last!.getBoundingClientRect().right).toBe(row.getBoundingClientRect().right);
+  expect(row.scrollWidth).toBe(row.clientWidth);
+
+  host.style.width = "200px";
+  el.options = PASS_ES.map((label, index) => ({ value: String(index), label }));
+  await el.updateComplete;
+  await expect.poll(() => row.scrollWidth).toBeGreaterThan(row.clientWidth);
+  expect(row.getBoundingClientRect().width).toBe(200);
+  expect(buttons(el).map(lineCount)).toEqual([1, 1, 1]);
+});
+
+test("a row without fill stays as wide as its choices", async () => {
+  for (const scrolls of [false, true]) {
+    const el = await setupNarrow(400, ["Overview", "Waiting", "Ready"]);
+    el.scrollOverflow = scrolls;
+    await el.updateComplete;
+    const row = group(el);
+    const all = buttons(el);
+    const width = all.at(-1)!.getBoundingClientRect().right - all[0]!.getBoundingClientRect().left;
+    expect(row.getBoundingClientRect().width).toBe(width);
+    expect(width).toBeLessThan(300);
+    cleanup();
+  }
+});
+
 test("a scrolling choice row fades the trailing edge only while it hides choices", async () => {
   const el = await setupNarrow(200, PASS_ES);
   el.scrollOverflow = true;

@@ -5356,6 +5356,28 @@ describe("A773 held column", () => {
     expectNameOverCount(tab(byDefault.el, "waiting")!, t("station.state.queued"), "3");
   });
 
+  it("narrow tabs: at 390 px the tabs span the row's whole width, by default and with Held apart", async () => {
+    await pageAt(390, 844);
+    for (const columns of [undefined, APART]) {
+      const { el } = await mountBoard(scene(), columns);
+      const control = shadow(el).querySelector<HTMLElement>("[data-column-tabs]")!;
+      const space = control.getBoundingClientRect();
+      expect(space.width).toBeGreaterThan(350);
+      const buttons = segmentedButtons(shadow(el), "[data-column-tabs]");
+      await vi.waitFor(() =>
+        expect(
+          Math.abs(buttons.at(-1)!.getBoundingClientRect().right - space.right),
+        ).toBeLessThanOrEqual(2),
+      );
+      expect(Math.abs(buttons[0]!.getBoundingClientRect().left - space.left)).toBeLessThanOrEqual(
+        2,
+      );
+      const row = buttons[0]!.parentElement!;
+      expect(row.scrollWidth).toBe(row.clientWidth);
+      cleanupWidgets();
+    }
+  });
+
   it("narrow tabs: in Spanish at 320 px every tab, Held's included, reads its whole name over its count, and the row scrolls instead", async () => {
     await pageAt(320, 844);
     const englishHeld = t("pass.column.held");
