@@ -1,9 +1,8 @@
 import { subscribeLocalDay } from "@waitron/shared";
-import { LitElement, css, html, nothing, type PropertyValues, type ReactiveElement } from "lit";
+import { LitElement, css, html, type PropertyValues } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import { QueryController, type DashboardRequest, type LiveData } from "@waitron/dashboard-kit";
 import type {
-  AttendanceChange,
   AttendanceDayView,
   AttendanceLookups,
   AttendanceManagerQueue,
@@ -15,7 +14,7 @@ import { AttendanceApi } from "../api/attendance.js";
 import { currentLocale, t } from "../i18n/t.js";
 import { codeMessage, codeOf } from "../i18n/codes.js";
 import { LocaleChangeController } from "../state/locale-controller.js";
-import { AttendanceCommands, staleEditor } from "../state/attendance-commands.js";
+import { ManagerDayEditor } from "../state/manager-day-editor.js";
 import "@waitron/dashboard-modules/hours-ui";
 import {
   canSettle,
@@ -24,15 +23,10 @@ import {
   firstName,
   onApprovalEvents,
   personName,
-  proposalCommand,
   settleCommand,
   workerDate,
   type ApprovalDecision,
-  type ManagerDay,
 } from "@waitron/dashboard-modules/hours-ui";
-import "@waitron/ui/src/components/wt-combobox.js";
-import "@waitron/ui/src/components/wt-input.js";
-import "@waitron/ui/src/components/wt-button.js";
 
 @customElement("dashboard-hours-approval-screen")
 export class HoursApprovalScreen extends LitElement {
@@ -41,7 +35,7 @@ export class HoursApprovalScreen extends LitElement {
     new ChangeObserver(this, subscribeLocalDay);
     new LocaleChangeController(this);
     onApprovalEvents(this, {
-      retryRead: () => void this.#retryRead(),
+      retryRead: () => void this.#editor.retryRead(),
       retryCommand: () => this.#commands.retryCommand(),
       settle: (item, action) => void this.#settle(item, action),
       edit: ({ personId, date, item }) => void this.#edit(personId, date, item, !item),
@@ -89,22 +83,25 @@ export class HoursApprovalScreen extends LitElement {
   @state() private date = "";
   @state() private view: AttendanceDayView | null = null;
   @state() private readError = "";
-  @state() private editorOpen = false;
-  @state() private editorDay: ManagerDay | null = null;
   #api?: AttendanceApi;
   #generation = 0;
   #opening = 0;
   #initialized = false;
-  #editorReturnFocus?: HTMLElement;
-  readonly #commands = new AttendanceCommands(this, {
+  readonly #editor = new ManagerDayEditor(this, {
     api: () => this.#api!,
     generation: () => this.#generation,
-    editorOpen: () => this.editorOpen,
-    closeEditor: () => {
-      this.editorOpen = false;
-    },
     refresh: () => this.#refresh(),
+    viewerId: () => this.lookups?.viewer.personId,
+    view: () => this.view,
+    loaded: () => !!this.lookups,
+    restart: () => this.#start(),
+    reread: () => this.#commands.hold(() => this.#watchAll()),
+    // The queue re-enables the opener only in its own next render, and the opener after that.
+    focusWaitsFor: () =>
+      this.renderRoot.querySelector("workforce-hours-approval-queue")?.updateComplete,
+    closed: () => this.#dayQueries.release("day"),
   });
+  readonly #commands = this.#editor.commands;
   readonly #queries = new QueryController(
     this,
     () => this.liveData,
@@ -126,7 +123,6 @@ export class HoursApprovalScreen extends LitElement {
   override disconnectedCallback(): void {
     this.#generation++;
     this.#initialized = false;
-    this.editorOpen = false;
     super.disconnectedCallback();
   }
   override willUpdate(changed: PropertyValues): void {
@@ -136,20 +132,6 @@ export class HoursApprovalScreen extends LitElement {
     )
       void this.#start();
   }
-  override updated(changed: PropertyValues): void {
-    if (changed.has("editorOpen") && !this.editorOpen) {
-      this.#dayQueries.release("day");
-      const opener = this.#editorReturnFocus;
-      this.#editorReturnFocus = undefined;
-      // The queue re-enables the opener only in its own next render, and the opener after that.
-      const queue = this.renderRoot.querySelector("workforce-hours-approval-queue");
-      void Promise.resolve(queue?.updateComplete)
-        .then(() => (opener as Partial<ReactiveElement> | undefined)?.updateComplete)
-        .then(() => {
-          if (!this.editorOpen) opener?.focus();
-        });
-    }
-  }
   async #start(): Promise<void> {
     this.#initialized = true;
     this.#generation++;
@@ -157,9 +139,9 @@ export class HoursApprovalScreen extends LitElement {
     for (const slot of ["lookups", "queue"]) this.#queries.release(slot);
     this.#dayQueries.release("day");
     this.#api = new AttendanceApi(this.request, this.liveData);
-    this.lookups = this.queue = this.view = this.editorDay = null;
+    this.lookups = this.queue = this.view = null;
+    this.#editor.reset();
     this.personId = "";
-    this.editorOpen = false;
     this.readError = "";
     await this.#watchAll();
   }
@@ -185,15 +167,6 @@ export class HoursApprovalScreen extends LitElement {
   get #blocked(): boolean {
     return this.#commands.blocked;
   }
-  get #staleEditor(): boolean {
-    return staleEditor(this.editorOpen, this.editorDay, this.view);
-  }
-  #select(event: CustomEvent<{ value: string }>, field: "personId" | "date"): void {
-    event.stopPropagation();
-    if (this.#blocked || this.editorOpen || !this.isConnected) return;
-    this[field] = event.detail.value;
-    this.#opening++;
-  }
   #opener(): HTMLElement | undefined {
     const active = this.shadowRoot?.activeElement as HTMLElement | null | undefined;
     return (
@@ -215,7 +188,7 @@ export class HoursApprovalScreen extends LitElement {
     if (
       !this.isConnected ||
       this.#blocked ||
-      this.editorOpen ||
+      this.#editor.open ||
       !this.lookups ||
       personId === this.lookups.viewer.personId ||
       !/^\d{4}-\d{2}-\d{2}$/.test(date)
@@ -259,16 +232,17 @@ export class HoursApprovalScreen extends LitElement {
       return;
     }
     if (!read) return;
-    this.#editorReturnFocus = opener;
-    this.editorDay = {
-      view: structuredClone(read),
-      ...(current && { item: structuredClone(current) }),
-      name: firstName(personName(personId, this.lookups.people)),
-    };
-    this.editorOpen = true;
+    this.#editor.show(
+      {
+        view: structuredClone(read),
+        ...(current && { item: structuredClone(current) }),
+        name: firstName(personName(personId, this.lookups.people)),
+      },
+      opener,
+    );
   }
   async #settle(item: CorrectionItem, action: ApprovalDecision): Promise<void> {
-    if (!this.isConnected || this.#blocked || this.editorOpen || !this.lookups) return;
+    if (!this.isConnected || this.#blocked || this.#editor.open || !this.lookups) return;
     const generation = this.#generation;
     this.#commands.busy = true;
     this.#commands.actionError = "";
@@ -292,25 +266,11 @@ export class HoursApprovalScreen extends LitElement {
     }
     await this.#commands.send(settleCommand(view, current, action));
   }
-  #propose(event: CustomEvent<{ changes: AttendanceChange[]; reason: string }>): void {
-    event.stopPropagation();
-    if (
-      !this.isConnected ||
-      !this.editorOpen ||
-      !this.editorDay ||
-      this.#blocked ||
-      this.#staleEditor ||
-      this.editorDay.view.personId === this.lookups?.viewer.personId
-    )
-      return;
-    const { view, item } = this.editorDay;
-    void this.#commands.send(proposalCommand(view, item, event.detail));
-  }
   async #refresh(): Promise<void> {
     await this.#watchQueue().catch(() => undefined);
   }
   async #approveDays(days: FinishedAttendanceDay[]): Promise<void> {
-    if (!this.isConnected || this.#blocked || this.editorOpen || this.readError) return;
+    if (!this.isConnected || this.#blocked || this.#editor.open || this.readError) return;
     const generation = this.#generation;
     const api = this.#api!;
     this.#commands.busy = true;
@@ -335,61 +295,25 @@ export class HoursApprovalScreen extends LitElement {
     if (!approved || !api.liveData) await this.#refresh();
     if (generation === this.#generation) this.#commands.busy = false;
   }
-  async #retryRead(): Promise<void> {
-    if (!this.isConnected || this.#commands.busy) return;
-    if (!this.lookups) {
-      await this.#start();
-      return;
-    }
-    const generation = this.#generation;
-    this.#commands.busy = true;
-    try {
-      if (this.#commands.pending) await this.#commands.recover();
-      else await this.#watchAll();
-    } finally {
-      if (generation === this.#generation) this.#commands.busy = false;
-    }
-  }
   override render() {
     const commands = this.#commands;
-    const disabled = this.#blocked || this.editorOpen || !this.lookups;
-    const ownChoice = !!this.personId && this.personId === this.lookups?.viewer.personId;
-    const screen = html`<div class="screen" ?hidden=${this.editorOpen}>
+    const editor = this.#editor;
+    const disabled = this.#blocked || editor.open || !this.lookups;
+    const screen = html`<div class="screen" ?hidden=${editor.open}>
       <h1>${t("attendance.queue_heading")}</h1>
-      <div class="selectors">
-        <wt-combobox
-          name="attendancePerson"
-          .label=${t("attendance.worker")}
-          .value=${this.personId}
-          .options=${this.lookups?.people.map((person) => ({ value: person.personId, label: person.displayName })) ?? []}
-          .disabled=${disabled}
-          @wt-change=${(event: CustomEvent<{ value: string }>) => this.#select(event, "personId")}
-        ></wt-combobox>
-        <wt-input
-          name="attendanceDay"
-          type="date"
-          .label=${t("attendance.date")}
-          .value=${this.date}
-          .disabled=${disabled}
-          @wt-change=${(event: CustomEvent<{ value: string }>) => this.#select(event, "date")}
-        ></wt-input>
-      </div>
-      ${
-        ownChoice
-          ? html`<p><a data-own-hours href="/my-hours">${t("attendance.self_change")}</a></p>`
-          : html`<div class="actions">
-              <wt-button
-                data-open-day
-                variant=${this.personId && this.date ? "primary" : "secondary"}
-                .disabled=${disabled || !this.personId || !this.date}
-                @click=${() => {
-                  if (!disabled) void this.#edit(this.personId, this.date);
-                }}
-                >${t("attendance.open_day")}</wt-button
-              >
-            </div>`
-      }
-      ${this.#staleEditor ? html`<p role="status">${t("attendance.stale")}</p>` : nothing}
+      ${editor.picker({
+        personId: this.personId,
+        date: this.date,
+        people: this.lookups?.people,
+        disabled,
+        ownChoice: !!this.personId && this.personId === this.lookups?.viewer.personId,
+        select: (field, value) => {
+          this[field] = value;
+          this.#opening++;
+        },
+        openDay: () => void this.#edit(this.personId, this.date),
+      })}
+      ${editor.staleNotice()}
       <workforce-hours-approval-queue
         dashboard
         .locale=${currentLocale()}
@@ -397,30 +321,13 @@ export class HoursApprovalScreen extends LitElement {
         .lookups=${this.lookups}
         .queue=${this.lookups ? this.queue : null}
         .reading=${(!this.lookups || !this.queue) && !this.readError}
-        .busy=${commands.busy || this.editorOpen}
+        .busy=${commands.busy || editor.open}
         .recovery=${commands.recovery}
         .readError=${this.readError}
         .actionError=${commands.actionError}
       ></workforce-hours-approval-queue>
     </div>`;
-    return html`${screen}
-      <workforce-attendance-correction-dialog
-        dashboard
-        .locale=${currentLocale()}
-        .managerDay=${this.editorDay ?? undefined}
-        .backLabel=${t("attendance.queue_heading")}
-        .open=${this.editorOpen}
-        .timeZone=${this.editorDay?.view.timeZone ?? "UTC"}
-        .busy=${commands.busy}
-        .blocked=${commands.pending || this.#staleEditor}
-        .recovery=${commands.recovery}
-        .reasonRefusal=${commands.reasonRefusal}
-        .error=${commands.actionError || (this.#staleEditor ? t("attendance.stale") : "")}
-        @correction-save=${this.#propose}
-        @correction-cancel=${() => {
-          this.editorOpen = false;
-        }}
-      ></workforce-attendance-correction-dialog>`;
+    return html`${screen} ${editor.dialog(t("attendance.queue_heading"))}`;
   }
 }
 declare global {

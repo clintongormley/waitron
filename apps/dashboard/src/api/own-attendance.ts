@@ -1,4 +1,9 @@
-import type { DashboardRequest, LiveData, ResourceQuery } from "@waitron/dashboard-kit";
+import type {
+  DashboardRequest,
+  LiveData,
+  RequestOptions,
+  ResourceQuery,
+} from "@waitron/dashboard-kit";
 import { ATTENDANCE_QUERY_DEPENDENCIES } from "@waitron/dashboard-modules";
 import type {
   AttendanceCommandResult,
@@ -17,18 +22,29 @@ export class OwnAttendanceApi {
       passive: true,
     });
   }
-  async command(commandId: string): Promise<AttendanceCommandResult | null> {
+  async command(
+    commandId: string,
+    options?: RequestOptions,
+  ): Promise<AttendanceCommandResult | null> {
     const result = await this.request<AttendanceCommandResult | null>(
       `${BASE}/commands/${encodeURIComponent(commandId)}`,
       "GET",
       undefined,
-      { passive: true },
+      { ...options, passive: true },
     );
     if (result !== null) this.#invalidate();
     return result;
   }
-  async send(command: OwnAttendanceCommand): Promise<AttendanceCommandResult> {
-    const result = await this.request<AttendanceCommandResult>(`${BASE}/commands`, "POST", command);
+  async send(
+    command: OwnAttendanceCommand,
+    options?: RequestOptions,
+  ): Promise<AttendanceCommandResult> {
+    const result = await this.request<AttendanceCommandResult>(
+      `${BASE}/commands`,
+      "POST",
+      command,
+      options,
+    );
     this.#invalidate();
     return result;
   }

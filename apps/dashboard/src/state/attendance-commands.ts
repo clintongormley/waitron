@@ -1,52 +1,52 @@
 import type { ReactiveController, ReactiveControllerHost } from "lit";
-import type { RequestOptions } from "@waitron/dashboard-kit";
-import type {
-  AttendanceCommand,
-  AttendanceCommandResult,
-  AttendanceDayView,
-} from "@waitron/dashboard-modules";
-import type { ManagerDay } from "@waitron/dashboard-modules/hours-ui";
-import type { AttendanceApi } from "../api/attendance.js";
+import type { LiveData, RequestOptions } from "@waitron/dashboard-kit";
+import type { AttendanceCommand, AttendanceCommandResult } from "@waitron/dashboard-modules";
 import { codeMessage, codeOf } from "../i18n/codes.js";
 import { t } from "../i18n/t.js";
 
-export interface AttendanceCommandHost {
-  api(): AttendanceApi;
+export interface AttendanceCommandApi<C> {
+  send(command: C, options: RequestOptions): Promise<AttendanceCommandResult>;
+  background: {
+    command(commandId: string, options: RequestOptions): Promise<AttendanceCommandResult | null>;
+  };
+  /** When present, the API has already asked it to read the screen's watches again after a write. */
+  readonly liveData?: LiveData;
+}
+
+export interface AttendanceCommandHost<C> {
+  api(): AttendanceCommandApi<C>;
   /** Changes whenever the screen restarts or disconnects; a result from an older one is dropped. */
   generation(): number;
   editorOpen(): boolean;
   closeEditor(): void;
   /** Reads the screen again; called after a write only when there is no live data to do it. */
   refresh(): Promise<void>;
+  /** Nothing is sent while this is false. */
+  active?(): boolean;
+  /** Called when a command is known to be saved, before the screen renders it. */
+  saved?(): void;
 }
 
 const COMMAND_TIME_LIMIT_MS = 25_000;
 
-export function staleEditor(
-  open: boolean,
-  editorDay: ManagerDay | null,
-  view: AttendanceDayView | null,
-): boolean {
-  return open && editorDay?.view.revision !== view?.revision;
-}
-
 /**
- * Sends a manager's attendance command against the day's revision. After an unknown outcome it
- * reads the command's receipt before any retry, and offers the retry only when no response was
- * recorded.
+ * Sends an attendance command against the day's revision. After an unknown outcome it reads the
+ * command's receipt before any retry, and offers the retry only when no response was recorded.
  */
-export class AttendanceCommands implements ReactiveController {
+export class AttendanceCommands<
+  C extends { commandId: string } = AttendanceCommand,
+> implements ReactiveController {
   #busy = false;
   #actionError = "";
   #reasonRefusal = "";
   #uncertain = false;
   #retry = false;
-  #pending: AttendanceCommand | null = null;
+  #pending: C | null = null;
   #lifetime = new AbortController();
 
   constructor(
     private readonly host: ReactiveControllerHost & HTMLElement,
-    private readonly screen: AttendanceCommandHost,
+    private readonly screen: AttendanceCommandHost<C>,
   ) {
     host.addController(this);
   }
@@ -117,17 +117,14 @@ export class AttendanceCommands implements ReactiveController {
     this.host.requestUpdate();
   }
 
-  async #saved(
-    result: AttendanceCommandResult,
-    command: AttendanceCommand,
-    generation: number,
-  ): Promise<void> {
+  async #saved(result: AttendanceCommandResult, command: C, generation: number): Promise<void> {
     if (result.commandId !== command.commandId)
       throw new TypeError("Attendance result belongs to another command");
     this.#pending = null;
     this.#set(false, false);
     this.screen.closeEditor();
     this.actionError = this.reasonRefusal = "";
+    this.screen.saved?.();
     await this.host.updateComplete;
     if (generation === this.screen.generation()) await this.#reread();
   }
@@ -137,8 +134,14 @@ export class AttendanceCommands implements ReactiveController {
     if (!this.screen.api().liveData) await this.screen.refresh();
   }
 
-  async send(command: AttendanceCommand, retry = false): Promise<void> {
-    if (!this.host.isConnected || this.#busy || (this.#pending !== null && !retry)) return;
+  async send(command: C, retry = false): Promise<void> {
+    if (
+      !this.host.isConnected ||
+      this.screen.active?.() === false ||
+      this.#busy ||
+      (this.#pending !== null && !retry)
+    )
+      return;
     const generation = this.screen.generation();
     this.busy = true;
     this.actionError = this.reasonRefusal = "";
@@ -173,7 +176,7 @@ export class AttendanceCommands implements ReactiveController {
     if (this.#pending) await this.#recover(this.#pending);
   }
 
-  async #recover(command: AttendanceCommand): Promise<void> {
+  async #recover(command: C): Promise<void> {
     const generation = this.screen.generation();
     try {
       const result = await this.screen
@@ -187,6 +190,17 @@ export class AttendanceCommands implements ReactiveController {
       }
     } catch {
       if (generation === this.screen.generation()) this.#set(true, false);
+    }
+  }
+
+  /** Holds the controller busy while `work` runs, so no command starts meanwhile. */
+  async hold(work: () => Promise<void>): Promise<void> {
+    const generation = this.screen.generation();
+    this.busy = true;
+    try {
+      await work();
+    } finally {
+      if (generation === this.screen.generation()) this.busy = false;
     }
   }
 

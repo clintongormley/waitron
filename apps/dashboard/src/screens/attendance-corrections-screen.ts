@@ -1,10 +1,9 @@
 import { formatRecentMinute, subscribeLocalDay } from "@waitron/shared";
-import { LitElement, css, html, nothing, type PropertyValues, type ReactiveElement } from "lit";
+import { LitElement, css, html, nothing, type PropertyValues } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import { QueryController, type DashboardRequest, type LiveData } from "@waitron/dashboard-kit";
 import type {
   AttendanceExportOptions,
-  AttendanceChange,
   AttendanceDayView,
   AttendanceLookups,
   CorrectionItem,
@@ -31,7 +30,7 @@ import {
 import { currentLocale, fill, t } from "../i18n/t.js";
 import { codeMessage, codeOf } from "../i18n/codes.js";
 import { LocaleChangeController } from "../state/locale-controller.js";
-import { AttendanceCommands, staleEditor } from "../state/attendance-commands.js";
+import { ManagerDayEditor } from "../state/manager-day-editor.js";
 import { wallClock } from "../date-utils.js";
 import { hoursDate, periodLabel, periodStep, requestedPeriodLabel } from "../hours-format.js";
 import {
@@ -43,14 +42,10 @@ import {
   canSettle,
   firstName,
   personName,
-  proposalCommand,
   settleCommand,
   type ApprovalDecision,
-  type ManagerDay,
 } from "@waitron/dashboard-modules/hours-ui";
 import "@waitron/ui/src/components/wt-number-stepper.js";
-import "@waitron/ui/src/components/wt-combobox.js";
-import "@waitron/ui/src/components/wt-input.js";
 import "@waitron/ui/src/components/wt-form-actions.js";
 import "@waitron/ui/src/components/wt-button.js";
 
@@ -157,21 +152,23 @@ export class AttendanceCorrectionsScreen extends LitElement {
   @state() private selectedItemId: string | null = null;
   @state() private reading = false;
   @state() private readError = "";
-  @state() private editorOpen = false;
-  @state() private editorDay: ManagerDay | null = null;
   #api?: AttendanceApi;
   #generation = 0;
   #initialized = false;
-  #editorReturnFocus?: HTMLElement;
-  readonly #commands = new AttendanceCommands(this, {
+  readonly #editor = new ManagerDayEditor(this, {
     api: () => this.#api!,
     generation: () => this.#generation,
-    editorOpen: () => this.editorOpen,
-    closeEditor: () => {
-      this.editorOpen = false;
-    },
     refresh: () => this.#refresh(),
+    viewerId: () => this.lookups?.viewer.personId,
+    view: () => this.view,
+    loaded: () => !!this.lookups,
+    restart: () => this.#start(),
+    reread: async () => {
+      await Promise.allSettled([this.#watchLookups(), this.#refresh()]);
+      if (this.exportError) await this.#loadExportOptions();
+    },
   });
+  readonly #commands = this.#editor.commands;
   readonly #queries = new QueryController(
     this,
     () => this.liveData,
@@ -194,7 +191,6 @@ export class AttendanceCorrectionsScreen extends LitElement {
     this.exportOpen = false;
     this.exportOptions = null;
     this.#initialized = false;
-    this.editorOpen = false;
     super.disconnectedCallback();
   }
   override willUpdate(changed: PropertyValues): void {
@@ -203,18 +199,6 @@ export class AttendanceCorrectionsScreen extends LitElement {
       (!this.#initialized || changed.has("request") || changed.has("liveData"))
     )
       void this.#start();
-  }
-  override updated(changed: PropertyValues): void {
-    if (changed.has("editorOpen") && !this.editorOpen) {
-      const opener = this.#editorReturnFocus;
-      this.#editorReturnFocus = undefined;
-      // Until the opener renders the re-enabling, its inner control is still disabled.
-      void Promise.resolve((opener as Partial<ReactiveElement> | undefined)?.updateComplete).then(
-        () => {
-          if (!this.editorOpen) opener?.focus();
-        },
-      );
-    }
   }
   async #loadExportOptions(): Promise<void> {
     const read = ++this.#exportRead;
@@ -255,7 +239,7 @@ export class AttendanceCorrectionsScreen extends LitElement {
     this.view = null;
     this.queue = [];
     this.personId = "";
-    this.editorOpen = false;
+    this.#editor.close();
     this.readError = "";
     try {
       await Promise.all([this.#watchLookups(), this.#watchHours()]);
@@ -303,7 +287,7 @@ export class AttendanceCorrectionsScreen extends LitElement {
             this.#queries.release("day");
             this.view = null;
             this.selectedItemId = null;
-            if (!this.editorOpen) this.personId = value.people[0]?.personId ?? "";
+            if (!this.#editor.open) this.personId = value.people[0]?.personId ?? "";
           }
         },
       );
@@ -312,7 +296,7 @@ export class AttendanceCorrectionsScreen extends LitElement {
     }
   }
   #period(direction: -1 | 1): void {
-    if (!this.isConnected || this.#blocked || this.editorOpen || !this.lookups) return;
+    if (!this.isConnected || this.#blocked || this.#editor.open || !this.lookups) return;
     const from = this.periodFrom;
     if (!from) return;
     const step = periodStep(from, direction);
@@ -358,7 +342,7 @@ export class AttendanceCorrectionsScreen extends LitElement {
     if (
       !hours?.monthClose?.canEdit ||
       this.#blocked ||
-      this.editorOpen ||
+      this.#editor.open ||
       this.savingCloseGrace ||
       draft === null ||
       !validCloseGrace(draft) ||
@@ -490,7 +474,7 @@ export class AttendanceCorrectionsScreen extends LitElement {
           data-hours-refresh
           variant="secondary"
           .disabled=${this.#commands.busy}
-          @click=${() => void this.#retryRead()}
+          @click=${() => void this.#editor.retryRead()}
           >${t("hours.refresh")}</wt-button
         >
       </div>`;
@@ -511,7 +495,7 @@ export class AttendanceCorrectionsScreen extends LitElement {
                 if (
                   !this.isConnected ||
                   this.#blocked ||
-                  this.editorOpen ||
+                  this.#editor.open ||
                   this.#personHours !== hours
                 )
                   return;
@@ -535,13 +519,8 @@ export class AttendanceCorrectionsScreen extends LitElement {
   get #blocked(): boolean {
     return this.#commands.blocked;
   }
-  get #staleEditor(): boolean {
-    return staleEditor(this.editorOpen, this.editorDay, this.view);
-  }
-  #select(event: CustomEvent<{ value: string }>, field: "personId" | "date"): void {
-    event.stopPropagation();
-    if (this.#blocked || this.editorOpen || !this.isConnected) return;
-    this[field] = event.detail.value;
+  #select(field: "personId" | "date", value: string): void {
+    this[field] = value;
     this.#queries.release("day");
     this.view = null;
     this.selectedItemId = null;
@@ -566,7 +545,7 @@ export class AttendanceCorrectionsScreen extends LitElement {
     }
   }
   #details(item: CorrectionItem): void {
-    if (this.#blocked || this.editorOpen || !this.isConnected) return;
+    if (this.#blocked || this.#editor.open || !this.isConnected) return;
     this.personId = item.personId;
     this.selectedItemId = item.id;
     this.view = null;
@@ -582,14 +561,15 @@ export class AttendanceCorrectionsScreen extends LitElement {
       this.view.personId === this.lookups?.viewer.personId
     )
       return;
-    this.#editorReturnFocus = this.shadowRoot?.activeElement as HTMLElement | undefined;
-    this.editorDay = {
-      view: structuredClone(this.view),
-      ...(item && { item: structuredClone(item) }),
-      name: firstName(this.#person(this.view.personId)),
-    };
+    this.#editor.show(
+      {
+        view: structuredClone(this.view),
+        ...(item && { item: structuredClone(item) }),
+        name: firstName(this.#person(this.view.personId)),
+      },
+      this.shadowRoot?.activeElement as HTMLElement | undefined,
+    );
     this.#commands.actionError = this.#commands.reasonRefusal = "";
-    this.editorOpen = true;
   }
   #canSettle(item: CorrectionItem, action: ApprovalDecision): boolean {
     return canSettle(this.lookups?.viewer.personId ?? "", this.lookups, item, action);
@@ -600,48 +580,15 @@ export class AttendanceCorrectionsScreen extends LitElement {
       !this.isConnected ||
       !this.view ||
       this.#blocked ||
-      this.editorOpen ||
+      this.#editor.open ||
       !item ||
       !this.#canSettle(item, action)
     )
       return;
     void this.#commands.send(settleCommand(this.view, item, action));
   }
-  #propose(event: CustomEvent<{ changes: AttendanceChange[]; reason: string }>): void {
-    event.stopPropagation();
-    if (
-      !this.isConnected ||
-      !this.editorOpen ||
-      !this.editorDay ||
-      this.#blocked ||
-      this.#staleEditor ||
-      this.editorDay.view.personId === this.lookups?.viewer.personId
-    )
-      return;
-    const { view, item } = this.editorDay;
-    void this.#commands.send(proposalCommand(view, item, event.detail));
-  }
   async #refresh(): Promise<void> {
     await Promise.allSettled([this.#watchHours(), this.#day()]);
-  }
-  async #retryRead(): Promise<void> {
-    if (!this.isConnected || this.#commands.busy) return;
-    if (!this.lookups) {
-      await this.#start();
-      return;
-    }
-    const generation = this.#generation;
-    const ownsBusy = this.#commands.pending;
-    if (ownsBusy) this.#commands.busy = true;
-    try {
-      if (ownsBusy) await this.#commands.recover();
-      else {
-        await Promise.allSettled([this.#watchLookups(), this.#refresh()]);
-        if (this.exportError) await this.#loadExportOptions();
-      }
-    } finally {
-      if (ownsBusy && generation === this.#generation) this.#commands.busy = false;
-    }
   }
   #history(entry: Entry, view: AttendanceDayView) {
     const byId = new Map<string, Entry>(
@@ -667,43 +614,25 @@ export class AttendanceCorrectionsScreen extends LitElement {
   override render() {
     const commands = this.#commands;
     const selected = this.#selected;
-    const disabled = this.#blocked || this.editorOpen || !this.lookups;
+    const editor = this.#editor;
+    const disabled = this.#blocked || editor.open || !this.lookups;
     const ownDay = this.view?.personId === this.lookups?.viewer.personId;
-    const screen = html`<div class="screen" ?hidden=${this.editorOpen}>
+    const screen = html`<div class="screen" ?hidden=${editor.open}>
       <h1>${t("hours.tab")}</h1>
       ${this.#periodControls(disabled)}
-      <div class="selectors">
-        <wt-combobox
-          name="attendancePerson"
-          .label=${t("attendance.worker")}
-          .value=${this.personId}
-          .options=${(this.hours?.people ?? this.lookups?.people)?.map((person) => ({ value: person.personId, label: person.displayName })) ?? []}
-          .disabled=${disabled || !this.lookups}
-          @wt-change=${(event: CustomEvent<{ value: string }>) => this.#select(event, "personId")}
-        ></wt-combobox>
-        <wt-input
-          name="attendanceDay"
-          type="date"
-          .label=${t("attendance.date")}
-          .value=${this.date}
-          .disabled=${disabled}
-          @wt-change=${(event: CustomEvent<{ value: string }>) => this.#select(event, "date")}
-        ></wt-input>
-      </div>
-      <div class="actions">
-        <wt-button
-          data-open-day
-          variant=${this.personId && this.date ? "primary" : "secondary"}
-          .disabled=${disabled || !this.personId || !this.date}
-          @click=${() => {
-            if (!disabled && this.isConnected) {
-              this.selectedItemId = null;
-              void this.#day();
-            }
-          }}
-          >${t("attendance.open_day")}</wt-button
-        >
-      </div>
+      ${editor.picker({
+        personId: this.personId,
+        date: this.date,
+        people: this.hours?.people ?? this.lookups?.people,
+        disabled,
+        select: (field, value) => this.#select(field, value),
+        openDay: () => {
+          if (this.isConnected) {
+            this.selectedItemId = null;
+            void this.#day();
+          }
+        },
+      })}
       ${(!this.lookups && !this.readError) || this.reading || this.hoursReading ? html`<p role="status">${t("attendance.loading")}</p>` : nothing}
       ${this.lookups ? this.#hoursRecord(disabled) : nothing}
       ${(["waiting-manager", "waiting-worker", "disputed"] as const).map((status) => {
@@ -760,9 +689,9 @@ export class AttendanceCorrectionsScreen extends LitElement {
       }
       ${this.readError ? html`<p class="error" data-read-error role="alert">${this.readError}</p>` : nothing}
       ${commands.actionError ? html`<p class="error" data-action-error role="alert">${commands.actionError}</p>` : nothing}
-      ${this.#staleEditor ? html`<p role="status">${t("attendance.stale")}</p>` : nothing}
+      ${editor.staleNotice()}
       ${commands.recovery ? html`<p role="status">${t(commands.uncertain ? "attendance.uncertain" : "attendance.retry_response_message")}</p>` : nothing}
-      ${this.readError || commands.uncertain ? html`<wt-button data-retry-read variant="secondary" .disabled=${commands.busy} @click=${() => void this.#retryRead()}>${t("attendance.retry_read")}</wt-button>` : nothing}
+      ${this.readError || commands.uncertain ? html`<wt-button data-retry-read variant="secondary" .disabled=${commands.busy} @click=${() => void this.#editor.retryRead()}>${t("attendance.retry_read")}</wt-button>` : nothing}
       ${commands.retry ? html`<wt-button data-retry-command variant="primary" .disabled=${commands.busy} @click=${() => commands.retryCommand()}>${t("attendance.retry_response")}</wt-button>` : nothing}
       ${this.exportError ? html`<p class="error" role="alert" data-export-error>${this.exportError}</p>` : nothing}
       <dashboard-attendance-export-dialog
@@ -778,26 +707,7 @@ export class AttendanceCorrectionsScreen extends LitElement {
         }}
       ></dashboard-attendance-export-dialog>
     </div>`;
-    return html`${screen}
-      <workforce-attendance-correction-dialog
-        dashboard
-        .locale=${currentLocale()}
-        .managerDay=${this.editorDay ?? undefined}
-        .backLabel=${t("hours.tab")}
-        .open=${this.editorOpen}
-        .timeZone=${this.editorDay?.view.timeZone ?? "UTC"}
-        .busy=${commands.busy}
-        .blocked=${commands.pending || this.#staleEditor}
-        .recovery=${commands.recovery}
-        .reasonRefusal=${commands.reasonRefusal}
-        .error=${commands.actionError || (this.#staleEditor ? t("attendance.stale") : "")}
-        @correction-save=${this.#propose}
-        @correction-cancel=${() => {
-          this.editorOpen = false;
-        }}
-        @retry-attendance=${() => void this.#retryRead()}
-        @retry-attendance-command=${() => commands.retryCommand()}
-      ></workforce-attendance-correction-dialog>`;
+    return html`${screen} ${editor.dialog(t("hours.tab"), { handleRetries: true })}`;
   }
 }
 declare global {
