@@ -102,7 +102,8 @@ export const handoverEn = {
   "handover.emergency.throttled": "Too many sign-in attempts.",
   "handover.emergency.source_answered": "The old main box answered.",
   "handover.emergency.controlled": "A controlled handover is still unfinished.",
-  "handover.emergency.copy_failed": "This copy could not be verified against the saved switch.",
+  "handover.emergency.copy_failed":
+    "This copy could not be verified against the saved switch. Either box may hold data the other box does not have.",
   "handover.emergency.copy_unchecked": "This copy could not be checked.",
   "handover.emergency.copy_unchecked_only": "This copy could not be checked.",
   "handover.emergency.changed": "The venue or handover has changed.",
@@ -272,7 +273,8 @@ export const handoverEs: Record<keyof typeof handoverEn, string> = {
   "handover.emergency.throttled": "Demasiados intentos de acceso.",
   "handover.emergency.source_answered": "El servidor principal anterior ha respondido.",
   "handover.emergency.controlled": "Hay un traspaso controlado pendiente.",
-  "handover.emergency.copy_failed": "No se pudo verificar esta copia con el cambio guardado.",
+  "handover.emergency.copy_failed":
+    "No se pudo verificar esta copia con el cambio guardado. Cualquiera de los dos servidores puede tener datos que el otro no tiene.",
   "handover.emergency.copy_unchecked": "No se ha podido comprobar esta copia.",
   "handover.emergency.copy_unchecked_only": "No se ha podido comprobar esta copia.",
   "handover.emergency.changed": "El local o el traspaso ha cambiado.",
@@ -449,7 +451,7 @@ export const handoverCa: Record<keyof typeof handoverEn, string> = {
   "handover.emergency.source_answered": "El servidor principal antic ha respost.",
   "handover.emergency.controlled": "Hi ha un traspàs programat que ha quedat pendent.",
   "handover.emergency.copy_failed":
-    "No s’ha pogut verificar que la còpia coincideixi amb el canvi registrat.",
+    "No s’ha pogut verificar que la còpia coincideixi amb el canvi registrat. Qualsevol dels dos servidors pot contenir dades que l’altre no té.",
   "handover.emergency.copy_unchecked": "No s’ha pogut comprovar la còpia.",
   "handover.emergency.copy_unchecked_only": "No s’ha pogut comprovar la còpia.",
   "handover.emergency.changed": "El local o el traspàs ha canviat.",
@@ -576,7 +578,7 @@ export const handoverValencia = {
   "handover.emergency.source_answered": "El servidor principal antic ha respost.",
   "handover.emergency.controlled": "Hi ha un traspàs programat que ha quedat pendent.",
   "handover.emergency.copy_failed":
-    "No s’ha pogut verificar que la còpia coincidisca amb el canvi registrat.",
+    "No s’ha pogut verificar que la còpia coincidisca amb el canvi registrat. Qualsevol dels dos servidors pot contindre dades que l’altre no té.",
   "handover.emergency.copy_unchecked": "No s’ha pogut comprovar la còpia.",
   "handover.emergency.copy_unchecked_only": "No s’ha pogut comprovar la còpia.",
   "handover.emergency.trust":

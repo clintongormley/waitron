@@ -1832,7 +1832,11 @@ it("moves keyboard focus to the page heading when a changed copy leaves no actio
   await authenticate(el);
   q(el, "[data-test=authenticate]").click();
   await startVenue(el);
-  await vi.waitFor(() => expect(actions(el)).toContain(t("handover.emergency.copy_failed")));
+  await vi.waitFor(() =>
+    expect(actions(el)).toBe(
+      "This copy could not be verified against the saved switch. Either box may hold data the other box does not have.",
+    ),
+  );
   await vi.waitFor(() => expect(el.shadowRoot!.activeElement).toBe(q(el, "h1")));
 });
 
