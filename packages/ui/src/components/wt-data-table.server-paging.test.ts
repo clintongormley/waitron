@@ -454,31 +454,34 @@ test.each([
   { list: "a server-paged list", paged: true, slotted: false, clears: 1 },
   { list: "a local list with its own filters", paged: false, slotted: true, clears: 1 },
   { list: "a local list with only column filters", paged: false, slotted: false, clears: 0 },
-])("Clear all asks the page, across shadow boundaries, to clear its own filters only on $list", async (each) => {
-  const el = (await mountInShadowRoot(
-    '<wt-data-table aria-label="Bills"></wt-data-table>',
-  )) as WtDataTable<Row>;
-  Object.assign(el, { rows, columns, rowKey: (row: Row) => row.id });
-  if (each.paged) el.serverPaging = { page: 1, pageSize: 50, total: 2314 };
-  await el.updateComplete;
-  if (each.slotted) {
-    const dates = document.createElement("button");
-    dates.slot = "filters-start";
-    dates.textContent = "Today";
-    el.appendChild(dates);
-    el.requestUpdate();
+])(
+  "Clear all asks the page, across shadow boundaries, to clear its own filters only on $list",
+  async (each) => {
+    const el = (await mountInShadowRoot(
+      '<wt-data-table aria-label="Bills"></wt-data-table>',
+    )) as WtDataTable<Row>;
+    Object.assign(el, { rows, columns, rowKey: (row: Row) => row.id });
+    if (each.paged) el.serverPaging = { page: 1, pageSize: 50, total: 2314 };
     await el.updateComplete;
-  }
-  const clear = vi.fn();
-  document.addEventListener("wt-filters-clear", clear);
-  onTestFinished(() => document.removeEventListener("wt-filters-clear", clear));
-  el.chooseFilter("state", ["held"]);
-  await el.updateComplete;
-  el.shadowRoot!.querySelector<HTMLButtonElement>(".filters-clear-all")!.click();
-  await el.updateComplete;
-  expect(clear).toHaveBeenCalledTimes(each.clears);
-  expect(el.shadowRoot!.querySelector('th[data-filtered]')).toBeNull();
-});
+    if (each.slotted) {
+      const dates = document.createElement("button");
+      dates.slot = "filters-start";
+      dates.textContent = "Today";
+      el.appendChild(dates);
+      el.requestUpdate();
+      await el.updateComplete;
+    }
+    const clear = vi.fn();
+    document.addEventListener("wt-filters-clear", clear);
+    onTestFinished(() => document.removeEventListener("wt-filters-clear", clear));
+    el.chooseFilter("state", ["held"]);
+    await el.updateComplete;
+    el.shadowRoot!.querySelector<HTMLButtonElement>(".filters-clear-all")!.click();
+    await el.updateComplete;
+    expect(clear).toHaveBeenCalledTimes(each.clears);
+    expect(el.shadowRoot!.querySelector("th[data-filtered]")).toBeNull();
+  },
+);
 
 test("Filters opens on the first slotted filter the page shows, skipping one it hides", async () => {
   const { el } = await table({ columns: [columns[0]], serverPaging: undefined });
