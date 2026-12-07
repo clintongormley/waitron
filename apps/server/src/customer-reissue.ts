@@ -6,6 +6,7 @@ import type { AuthzInput } from "@waitron/identity";
 import { seriesId as brandSeriesId } from "@waitron/shared";
 import {
   readShownCorrectiveDelivery,
+  reissueRequestKey,
   sendFiledCorrective,
   sendFiledInvoice,
   storedCorrectiveDelivery,
@@ -91,7 +92,7 @@ export async function moveToCustomer(
     cfg,
     {
       operation: "deliverReissue",
-      requestKey: `reissue:${invoiceSaleId}`,
+      requestKey: reissueRequestKey(invoiceSaleId),
       personId: actor.personId,
     },
     invoiceSaleId,

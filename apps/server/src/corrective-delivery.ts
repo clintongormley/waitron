@@ -45,6 +45,8 @@ import type { DeviceRequestConfig } from "./trading-context.js";
 
 const correctiveRequestKey = (correctionId: string) => `corrective:${correctionId}`;
 
+export const reissueRequestKey = (invoiceSaleId: string) => `reissue:${invoiceSaleId}`;
+
 /**
  * The way the newest corrective full invoice of the correction target `targetId` that has a way
  * went, or was meant to go. Walking them newest first, a corrective's way is how it went under a
