@@ -94,7 +94,7 @@ export const catalanProductDialogs = {
   "units.for_staff_hint": "Es mostra al punt de venda i al tauler.",
   "units.measure": "Es ven per pes o volum",
   "units.measure_hint":
-    "El punt de venda demana la quantitat, com ara 250 {abbr}. El producte no admet extres.",
+    "El punt de venda demana la quantitat, com ara 250\u00a0{abbr}. El producte no admet extres.",
   "units.measure_usage_unavailable":
     "No s’han pogut comptar els plats amb llistes d’extres. Quan la unitat sigui de pes o volum, el punt de venda deixarà d’oferir-ne els extres després de publicar la carta.",
   "units.measure_usage_warning":
@@ -144,7 +144,9 @@ export const valencianProductDialogs = {
   "options.name_required": "Introduïx un nom.",
   "options.reorder": "Arrossega per a reordenar",
   "units.create": "Afig una unitat",
+  "units.for_guests": "En els tiquets i en la carta dels clients",
   "units.for_guests_hint": "Si un idioma queda buit, s’usa el nom per al personal.",
+  "units.for_staff_hint": "Es mostra en el punt de venda i en el tauler.",
   "units.measure_usage_unavailable":
     "No s’han pogut comptar els plats amb llistes d’extres. Quan la unitat siga de pes o volum, el punt de venda deixarà d’oferir-ne els extres després de publicar la carta.",
   "units.measure_usage_warning":
