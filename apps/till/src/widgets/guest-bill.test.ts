@@ -178,6 +178,21 @@ describe("till-guest-bill", () => {
     expect(chip(one)).toBeNull();
   });
 
+  it("marks each language's own name with that language", async () => {
+    const el = await mount(view({ languages: ["es-ES", "ca-ES", "en-GB"], language: "es-ES" }));
+    expect(chip(el)!.querySelector('[slot="trigger"]')!.getAttribute("lang")).toBe("es-ES");
+    expect(
+      [...chip(el)!.querySelectorAll<HTMLElement>("[data-choice]")].map((choice) => [
+        choice.dataset.choice,
+        choice.querySelector("[lang]")?.getAttribute("lang"),
+      ]),
+    ).toEqual([
+      ["es-ES", "es-ES"],
+      ["ca-ES", "ca-ES"],
+      ["en-GB", "en-GB"],
+    ]);
+  });
+
   it("names every Spanish receipt language in its own language", async () => {
     const el = await mount(
       view({

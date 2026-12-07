@@ -1,4 +1,5 @@
 import { css, html, nothing } from "lit";
+import { ifDefined } from "lit/directives/if-defined.js";
 import { actionChoiceCheck } from "./wt-row-actions.js";
 import { menuSheetHeadingStyles } from "./menu-sheet-styles.js";
 import "./wt-icon.js";
@@ -42,7 +43,7 @@ export function choiceChip<Key extends string>(options: {
   label: string;
   heading: string;
   chosen: Key;
-  choices: readonly { key: Key; label: string }[];
+  choices: readonly { key: Key; label: string; lang?: string }[];
   choose: (key: Key) => void;
   chipText?: string;
   sheet?: boolean;
@@ -55,7 +56,7 @@ export function choiceChip<Key extends string>(options: {
     label=${options.label}
     sheet-heading=${options.heading}
   >
-    <span slot="trigger"
+    <span slot="trigger" lang=${ifDefined(options.chipText === undefined ? shown?.lang : undefined)}
       >${options.chipText ?? shown?.label}<wt-icon name="chevron-down" aria-hidden="true"></wt-icon
     ></span>
     ${options.sheet ? nothing : html`<div class="chip-menu-heading" aria-hidden="true">${options.heading}</div>`}
@@ -74,9 +75,12 @@ export function choiceChip<Key extends string>(options: {
               options.sheet
                 ? html`<wt-menu-row
                     label=${choice.label}
+                    lang=${ifDefined(choice.lang)}
                     .check=${choice.key === options.chosen}
                   ></wt-menu-row>`
-                : html`${actionChoiceCheck()}${choice.label}`
+                : html`${actionChoiceCheck()}<span lang=${ifDefined(choice.lang)}
+                      >${choice.label}</span
+                    >`
             }
           </button>`,
       )}

@@ -575,6 +575,13 @@ and ignores taps, Enter and Space, including a tap or key press begun while busy
 `aria-pressed` button in the caller's own root, so the caller keeps its field name, error id,
 disabled state and focus. A pill another choice switched on is `derived`, with an optional `hint`.
 
+`choiceChip` and `choiceChipStyles` (`packages/ui/src/components/choice-chip.ts`): the host adopts
+`choiceChipStyles`. The chip lists its `choices` in a menu, or in a bottom sheet with `sheet`, and
+calls `choose` with the picked key. `chipText` replaces the chosen choice's label on the trigger. A
+choice's optional `lang` marks its label with that language, and the trigger's text while it is
+chosen and no `chipText` is set; a choice without one inherits the language around it. The
+trigger's spoken name is `label`, not its text.
+
 The till keypad's `compact` is set through `apps/till/src/widgets/compact-keys.ts` (`CashFit`,
 `DialogKeysFit`). An `amountEntry` field over a compact keypad is no wider than the keypad; pass
 `wideField` to keep it as wide as its form.

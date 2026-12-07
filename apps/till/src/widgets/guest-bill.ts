@@ -255,6 +255,7 @@ export class TillGuestBill extends LitElement {
     const choices = this.view.languages.map((code) => ({
       key: code,
       label: languageDisplayName(code, code, true, installedContentLanguagePresentation()),
+      lang: code,
     }));
     const shown = choices.find((choice) => choice.key === language)?.label ?? "";
     return choiceChip({

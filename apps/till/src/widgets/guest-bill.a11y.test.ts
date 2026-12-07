@@ -103,14 +103,26 @@ describe.each(["light", "dark"] as const)("till-guest-bill a11y (%s theme)", (th
     }
   });
 
-  it("has no violations, and marks the guest's part with the guest's language", async () => {
+  it("has no violations, marks the guest's part with the guest's language, and each language's name with its own", async () => {
     const { el, host } = await mountWidget<TillGuestBill>("till-guest-bill", { view }, theme);
     await expectNoA11yViolations(host);
-    const guest = [...el.shadowRoot!.querySelectorAll("[lang]")].map((node) =>
-      node.getAttribute("lang"),
-    );
+    const pill = 'wt-row-actions[data-sheet="guest-language"]';
+    const guest = [...el.shadowRoot!.querySelectorAll("[lang]")]
+      .filter((node) => !node.closest(pill))
+      .map((node) => node.getAttribute("lang"));
     expect(guest.length).toBeGreaterThanOrEqual(3);
     expect(new Set(guest)).toEqual(new Set(["es-ES"]));
+    const chip = el.shadowRoot!.querySelector(pill)!;
+    expect(chip.querySelector('[slot="trigger"]')!.getAttribute("lang")).toBe("es-ES");
+    expect(
+      [...chip.querySelectorAll<HTMLElement>("[data-choice]")].map((choice) => [
+        choice.dataset.choice,
+        choice.querySelector("[lang]")?.getAttribute("lang"),
+      ]),
+    ).toEqual([
+      ["es-ES", "es-ES"],
+      ["en-GB", "en-GB"],
+    ]);
   });
 });
 
