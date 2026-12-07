@@ -80,6 +80,7 @@ six and the row kept showing four. This replaces the specific endpoint and read 
 21:58 amendment. When Floor receives a new tables snapshot, request the labels for all visible
 due jobs together. Keep the current labels while the read runs and retry a failed read on the next
 snapshot. A row without a label shows the booking time and table.
+An answer with the same tables still counts. A party size can change without altering the map.
 
 `GET /api/tables/booking-warnings` takes a table and minute for each visible job. It checks the
 current session, action and all requested zones, then returns the table and minute with the name

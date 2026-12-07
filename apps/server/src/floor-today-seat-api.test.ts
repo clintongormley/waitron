@@ -611,9 +611,10 @@ it("leaves a booking and table untouched when Bookings is switched off", async (
 });
 
 it("opens a due booking on an occupied table and moves only that booking after approval", async () => {
-  const { a, b } = await threeTables();
+  const { a, b, c } = await threeTables();
   const id = await book(a);
   await book(b, "Miller", "18:30");
+  await book(c, "Morgan", "13:47");
   const seated = await post(`/api/tables/${a}/seat`, { guestCount: 2 });
   expect(seated.status).toBe(200);
   const [approver] = await inTx(v, (tx) =>
@@ -633,7 +634,7 @@ it("opens a due booking on an occupied table and moves only that booking after a
     authorizers: expect.arrayContaining([expect.objectContaining({ personId: approver!.id })]),
   });
   const warnings = "/api/tables/booking-warnings";
-  const warning = await app.request(`${warnings}?row=${a}:13:45&row=${b}:18:30`, {
+  const warning = await app.request(`${warnings}?row=${a}:13:45&row=${c}:13:47`, {
     headers: { cookie },
   });
   expect(warning.headers.get("Cache-Control")).toBe("no-store");
@@ -650,7 +651,7 @@ it("opens a due booking on an occupied table and moves only that booking after a
   expect(tables).toContainEqual(
     expect.objectContaining({ id: a, nextReservation: { time: "13:45", due: true } }),
   );
-  expect(JSON.stringify(tables)).not.toMatch(/Garcia|Miller|Birthday cake|000000000/);
+  expect(JSON.stringify(tables)).not.toMatch(/Garcia|Miller|Morgan|Birthday cake|000000000/);
 
   const body = { bookingId: id, time: "13:45", targetId: b };
   expect(await refusal(post(path, body))).toMatchObject({

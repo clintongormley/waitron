@@ -736,7 +736,7 @@ it("discards a due booking name when the Floor loses permission to take orders",
   await expect.element(page.getByRole("button", { name: /Miller \(2\) due 13:45/ })).toBeVisible();
 });
 
-it("refreshes all visible booking warnings together after a new Floor snapshot", async () => {
+it("refreshes all visible booking warnings after a poll with unchanged tables", async () => {
   const garcia = { tableId: "t4", time: "13:45", name: "Garcia", partySize: 4 };
   const miller = { tableId: "t7", time: "13:50", name: "Miller", partySize: 2 };
   const refreshed = deferred<(typeof garcia)[]>();
@@ -763,8 +763,7 @@ it("refreshes all visible booking warnings together after a new Floor snapshot",
     { tableId: "t4", time: "13:45" },
     { tableId: "t7", time: "13:50" },
   ]);
-  const screen = floor(el)!;
-  screen.tables = [...screen.tables];
+  emit(floor(el)!, "floor-refresh", { poll: true });
   await expect.poll(() => getDueBookingWarnings.mock.calls.length).toBe(2);
   await expect.element(original).toBeVisible();
   refreshed.resolve([{ ...garcia, partySize: 6 }, miller]);
@@ -786,7 +785,7 @@ it("retries a failed warning read only after the Floor gets a fresh snapshot", a
   screen.requestUpdate();
   await screen.updateComplete;
   expect(getDueBookingWarnings).toHaveBeenCalledTimes(1);
-  screen.tables = [...screen.tables];
+  emit(screen, "floor-refresh", { poll: true });
   await expect.element(page.getByRole("button", { name: /Garcia \(4\) due 13:45/ })).toBeVisible();
   expect(getDueBookingWarnings).toHaveBeenCalledTimes(2);
 });

@@ -6,6 +6,7 @@ import type { FloorOtherJob } from "./floor-jobs.js";
 export interface FloorBookingHost extends ReactiveControllerHost {
   api?: TillApi;
   tables: readonly TableState[];
+  tablesReadAt: number;
   canChangeToday: boolean;
   operatorSession: number;
 }
@@ -17,7 +18,7 @@ export class FloorBookingWarnings implements ReactiveController {
   #labels = new Map<string, FloorBookingWarning>();
   #api?: TillApi;
   #session?: number;
-  #snapshot?: readonly TableState[];
+  #snapshotAt?: number;
   #keys = "";
   #request?: Promise<FloorBookingWarning[]>;
 
@@ -36,7 +37,7 @@ export class FloorBookingWarnings implements ReactiveController {
 
   hostDisconnected(): void {
     this.#labels.clear();
-    this.#snapshot = undefined;
+    this.#snapshotAt = undefined;
     this.#request = undefined;
   }
 
@@ -55,8 +56,9 @@ export class FloorBookingWarnings implements ReactiveController {
     );
     const keys = new Set(rows.map(warningKey));
     const signature = [...keys].sort().join(",");
-    if (this.#snapshot === this.host.tables && this.#keys === signature) return;
-    this.#snapshot = this.host.tables;
+    // An equal Floor answer keeps its array, even when the booking's private details changed.
+    if (this.#snapshotAt === this.host.tablesReadAt && this.#keys === signature) return;
+    this.#snapshotAt = this.host.tablesReadAt;
     this.#keys = signature;
     for (const key of this.#labels.keys()) if (!keys.has(key)) this.#labels.delete(key);
     this.#request = rows.length > 0 ? this.#api.getDueBookingWarnings(rows) : undefined;
@@ -64,11 +66,8 @@ export class FloorBookingWarnings implements ReactiveController {
   }
 
   #matchesHost(): boolean {
-    return (
-      this.host.canChangeToday &&
-      this.#api === this.host.api &&
-      this.#session === this.host.operatorSession
-    );
+    const { api, canChangeToday, operatorSession } = this.host;
+    return canChangeToday && this.#api === api && this.#session === operatorSession;
   }
 
   async #load(request: Promise<FloorBookingWarning[]>): Promise<void> {
