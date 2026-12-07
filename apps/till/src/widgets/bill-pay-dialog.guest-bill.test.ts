@@ -224,7 +224,7 @@ describe("till-bill-pay-dialog: the guest's bill", () => {
     expect(name()).toBe("Here is your bill");
   });
 
-  it("keeps the tip's step in Pay's history: entered on Leave a tip?, left by Back, retired by Done or a withdrawn tip", async () => {
+  it("keeps the tip's step in Pay's history: entered on Leave a tip?, left by Back, retired by Done, a withdrawn tip or a withdrawn bill", async () => {
     const calls: string[] = [];
     const log = (call: string, phase: string) => {
       if (phase === "guest-tip") calls.push(`${call} ${phase}`);
@@ -266,6 +266,14 @@ describe("till-bill-pay-dialog: the guest's bill", () => {
 
     calls.length = 0;
     el.tipsEnabled = true;
+    await settle(el);
+    await press("[data-guest-leave-tip]");
+    el.guestBill = null;
+    await settle(el);
+    expect(calls).toEqual(["enter guest-tip", "retire guest-tip"]);
+    el.guestBill = guestBill;
+
+    calls.length = 0;
     await settle(el);
     await press("[data-guest-leave-tip]");
     await press('[data-guest-tip="10"]');
