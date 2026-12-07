@@ -293,8 +293,11 @@ describe("HEAVY_FILES", () => {
         "src/components/wt-combobox.ts": 6,
         "src/components/wt-data-table.ts": 15,
         "src/components/wt-dialog.ts": 6,
+        "src/components/wt-floor-map.ts": 2,
         "src/components/wt-floor-plan-canvas.ts": 2,
         "src/components/wt-icon.ts": 5,
+        "src/components/wt-row-actions.ts": 2,
+        "src/popup-helpers.ts": 2,
       },
       "ui-core": {},
       shared: { "src/set-menu-grouping.ts": 3 },
@@ -375,7 +378,11 @@ describe("shardFiles", () => {
 
   const combobox = "src/components/wt-combobox.ts";
   const dataTable = "src/components/wt-data-table.ts";
+  const floorCanvas = "src/components/wt-floor-plan-canvas.ts";
   const icon = "src/components/wt-icon.ts";
+  const floorMap = "src/components/wt-floor-map.ts";
+  const rowActions = "src/components/wt-row-actions.ts";
+  const popupHelpers = "src/popup-helpers.ts";
 
   function uiFixture(others) {
     const heavy = Object.keys(HEAVY_FILES.ui);
@@ -409,6 +416,15 @@ describe("shardFiles", () => {
         "registerIcons({\n" +
         "line\n".repeat(33),
     );
+    for (const [path, marker] of [
+      [floorMap, "  protected override willUpdate("],
+      [rowActions, "  override updated("],
+      [popupHelpers, "export function setPopupPosition("],
+    ])
+      writeFileSync(
+        join(dir, "packages", "ui", path),
+        "line\n".repeat(49) + marker + "\n" + "line\n".repeat(69),
+      );
     return dir;
   }
 
@@ -435,13 +451,19 @@ describe("shardFiles", () => {
         "105-112",
         "113-120",
       ].map((range) => `${dataTable}:${range}`),
-      ...Object.keys(HEAVY_FILES.ui)
-        .filter((path) => path !== combobox && path !== dataTable && path !== icon)
-        .sort()
-        .flatMap((path) => splitRanges(path, 120, HEAVY_FILES.ui[path])),
+      ...["1-20", "21-40", "41-60", "61-80", "81-100", "101-120"].map(
+        (range) => `src/components/wt-dialog.ts:${range}`,
+      ),
+      `${floorMap}:1-49`,
+      `${floorMap}:50-120`,
+      `${floorCanvas}:1-60`,
+      `${floorCanvas}:61-120`,
       ...["1-52", "53-77", "78-104", "105-120", "121-155"].map((range) => `${icon}:${range}`),
+      `${rowActions}:1-49`,
+      `${rowActions}:50-120`,
+      `${popupHelpers}:1-49`,
+      `${popupHelpers}:50-120`,
     ];
-    expect(ranges).toHaveLength(34);
     const total = ranges.length + 3;
     const shards = Array.from({ length: total }, (_, i) => shardFilesOf("ui", i + 1, total, dir));
     expect(shards).toEqual([
@@ -485,13 +507,13 @@ describe("shardFiles", () => {
 
   it("refuses a shard count that cannot hold the heavy ranges plus the other files", () => {
     const dir = uiFixture(["src/a.ts"]);
-    expect(() => shardFilesOf("ui", 1, 34, dir)).toThrow(
-      /34 shards cannot hold the 34 heavy ranges plus the other files/,
+    expect(() => shardFilesOf("ui", 1, 40, dir)).toThrow(
+      /40 shards cannot hold the 40 heavy ranges plus the other files/,
     );
-    expect(() => shardFilesOf("ui", 1, 33, dir)).toThrow(
-      /33 shards cannot hold the 34 heavy ranges/,
+    expect(() => shardFilesOf("ui", 1, 39, dir)).toThrow(
+      /39 shards cannot hold the 40 heavy ranges/,
     );
-    expect(shardFilesOf("ui", 35, 35, dir)).toEqual(["src/a.ts"]);
+    expect(shardFilesOf("ui", 41, 41, dir)).toEqual(["src/a.ts"]);
   });
 });
 

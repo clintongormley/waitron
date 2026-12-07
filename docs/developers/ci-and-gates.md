@@ -1553,10 +1553,16 @@ seconds for `navigation-guard.ts` and 1,671.2 for `page-language.ts` to put them
 The data-table range in job 12 splits before `willUpdate`. The report recorded 3,303.7 and 3,646.8
 worker-seconds on either side of that boundary. The 54-job matrix has 34 ranges and 20 whole-file
 jobs. In this layout, table ranges run in jobs 12 and 13, navigation runs alone in job 38, and page
-language runs in job 49. The planned manual run will measure all UI jobs against 40 minutes. When
-refreshing the weights, use `node scripts/mutation-shard.mjs ui <job> 54` across the matrix and
-check that the two files still run apart. Restoring the previous weights of 915.2 and 1,862.3 put
-both files in job 45.
+language runs in job 49. Restoring the previous weights of 915.2 and 1,862.3 put both files in job 45.
+
+**7 December 2026 (A1843).** In the [nightly](https://github.com/clintongormley/waitron/actions/runs/47753871612),
+UI jobs 35 and 50 took 46m18s and 41m23s. Two other jobs took 39m57s and 39m10s. The 58-job matrix
+gives floor map, row actions and popup helpers two jobs each, at their named source boundaries.
+Only the eight files from old job 50 get refreshed weights from that night's reports. In the replay,
+they spread across six jobs, with at most two together. The heaviest mixed job weighs 4,017.6
+worker-seconds. When refreshing the weights, use `node scripts/mutation-shard.mjs ui <job> 58`
+across the matrix and check that `navigation-guard.ts` stays alone and runs apart from
+`page-language.ts` (jobs 41 and 53 in this replay). The next scheduled run checks elapsed times.
 
 **Refreshing the browser tables.** Download available reports from several runs into separate
 folders. Set `pkg` to `ui` or `ui-core` in the recipe you run from the repository root. Download
