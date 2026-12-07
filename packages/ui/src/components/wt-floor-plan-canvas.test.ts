@@ -2414,6 +2414,40 @@ it("reveal brings a reason wider than its table into view sideways", async () =>
   expect(reason.left).toBeCloseTo(view.left, 0);
 });
 
+it("reveal scrolls back up to the turn arrow of a selected table whose top sits at the view's top", async () => {
+  const el = await canvas(
+    [table("t1", "T1", { x: 2, y: 40, width: 4, height: 4 }), table("t2", "T2", { y: 80 })],
+    { selected: "t1" },
+  );
+  await settled(el);
+  const viewport = viewportOf(el);
+  viewport.scrollTop +=
+    button(el, "t1").getBoundingClientRect().top - viewport.getBoundingClientRect().top;
+  expect(part(el, "rotate-handle").getBoundingClientRect().top).toBeLessThan(
+    viewport.getBoundingClientRect().top,
+  );
+  el.reveal("t1");
+  expect(part(el, "rotate-handle").getBoundingClientRect().top).toBeCloseTo(
+    viewport.getBoundingClientRect().top,
+    0,
+  );
+});
+
+it("reveal scrolls right to the end of a reason wider than its table near the view's right edge", async () => {
+  const el = await canvas([
+    refusedTable("t1", "T1", "Booked 12 Oct, 21:00", { x: 15, y: 2, width: 2, height: 2 }),
+    table("t2", "T2", { x: 80, y: 2 }),
+  ]);
+  el.style.width = "300px";
+  await settled(el);
+  const viewport = viewportOf(el);
+  const right = () => viewport.getBoundingClientRect().left + viewport.clientWidth;
+  expect(button(el, "t1").getBoundingClientRect().right).toBeLessThan(right());
+  expect(reasonOf(el, "t1")!.getBoundingClientRect().right).toBeGreaterThan(right());
+  el.reveal("t1");
+  expect(reasonOf(el, "t1")!.getBoundingClientRect().right).toBeCloseTo(right(), 0);
+});
+
 it("reveal of a table it does not draw does nothing", async () => {
   const el = await canvas([table("t1", "T1", { x: 2, y: 60 })]);
   await settled(el);
