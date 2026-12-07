@@ -184,7 +184,7 @@ it.each([
     });
     const banner = host.querySelector<WtBanner>("wt-banner[data-server-notice]")!;
     expect(banner.variant).toBe(variant);
-    expect(banner.icon).toBe(icon);
+    expect(banner.dangerIcon).toBe(icon);
     expect(banner.actionVariant).toBe("secondary");
   },
 );

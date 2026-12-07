@@ -160,7 +160,7 @@ test("tone defaults to info and reflects to its attribute", async () => {
 });
 
 const panelMarkup =
-  '<wt-banner variant="panel" tone="error" icon="no-wifi" message="Can\'t reach the box." action-label="Try again" action-variant="secondary"></wt-banner>';
+  '<wt-banner variant="panel" tone="error" danger-icon="no-wifi" message="Can\'t reach the box." action-label="Try again" action-variant="secondary"></wt-banner>';
 const bar = (el: WtBanner) => el.shadowRoot!.querySelector<HTMLElement>(".bar")!;
 const icon = (el: WtBanner) => el.shadowRoot!.querySelector<SVGElement>("svg[data-danger-icon]");
 
@@ -228,7 +228,7 @@ test("a panel with no icon starts its title at the panel's inner edge", async ()
 
 test("the warning icon draws the triangle, and the strip variant draws no icon", async () => {
   const el = (await mount(
-    '<wt-banner variant="panel" tone="error" icon="warning" message="x"></wt-banner>',
+    '<wt-banner variant="panel" tone="error" danger-icon="warning" message="x"></wt-banner>',
   )) as WtBanner;
   expect(icon(el)!.querySelector("path")!.getAttribute("d")).toContain("M12 3 2 21h20L12 3Z");
   el.variant = "strip";

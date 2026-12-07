@@ -25,7 +25,7 @@ export function serverConnectionNotice(
     data-server-notice
     ?data-no-box=${noBoxAnswering}
     variant=${noBoxAnswering ? "panel" : "strip"}
-    icon=${noBoxAnswering ? "no-wifi" : ""}
+    danger-icon=${noBoxAnswering ? "no-wifi" : ""}
     tone=${noBoxAnswering || waitingFor !== "bucket" ? "error" : "info"}
     message=${noBoxAnswering ? t("server.none_answering") : serverWaitingText(waitingFor)}
     action-label=${check === undefined ? "" : t(check.label)}

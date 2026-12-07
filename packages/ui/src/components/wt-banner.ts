@@ -62,7 +62,7 @@ export class WtBanner extends LitElement {
   @property({ reflect: true }) tone: WtBannerTone = "info";
   @property({ reflect: true }) variant: WtBannerVariant = "strip";
   /** Drawn only by the panel variant. */
-  @property() icon: DangerPanelIcon | "" = "";
+  @property({ attribute: "danger-icon" }) dangerIcon: DangerPanelIcon | "" = "";
   @property() message = "";
   @property({ attribute: "action-label" }) actionLabel = "";
   @property({ attribute: "action-variant" }) actionVariant: "primary" | "secondary" | "link" =
@@ -110,7 +110,7 @@ export class WtBanner extends LitElement {
     const message = this.shown ? html`<slot name="message">${this.message}</slot>` : nothing;
     if (this.variant === "panel")
       return html`<div class="bar panel" part="bar">
-        ${this.icon === "" ? nothing : dangerPanelIcon(this.icon)}
+        ${this.dangerIcon === "" ? nothing : dangerPanelIcon(this.dangerIcon)}
         <p class="message" data-danger-title>${message}</p>
         ${this.#action()}
       </div>`;

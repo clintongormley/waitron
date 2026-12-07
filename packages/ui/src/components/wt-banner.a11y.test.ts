@@ -73,7 +73,7 @@ describe.each(["light", "dark"] as const)("wt-banner a11y, panel (%s theme)", (t
   test("icon, title and action", async () => {
     await shown(
       await mountThemed(
-        '<wt-banner variant="panel" tone="error" icon="no-wifi" message="Can\'t reach the box." action-label="Try again" action-variant="secondary"></wt-banner>',
+        '<wt-banner variant="panel" tone="error" danger-icon="no-wifi" message="Can\'t reach the box." action-label="Try again" action-variant="secondary"></wt-banner>',
         theme,
       ),
     );
