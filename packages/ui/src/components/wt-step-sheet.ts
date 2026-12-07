@@ -317,8 +317,8 @@ export class WtStepSheet extends LitElement {
    * `wt-row-actions`, nor a `modal` one) keeps clear of it as far as scrolling allows, padding the
    * end of an element set to scroll that holds it, never the page, while it is shown; past that
    * it covers the element rather than scroll away its head and first two rows, or any row up to
-   * the last one marked `data-sheet-keep`. The panel is placed again when it changes size or is replaced, not when it
-   * only moves. */
+   * the last one marked `data-sheet-keep`. The panel is placed again when it changes size or is
+   * replaced, not when it only moves. */
   @property({ attribute: false }) clear: Element | null = null;
 
   @query("[popover]") private layer!: HTMLElement;
@@ -569,12 +569,12 @@ export class WtStepSheet extends LitElement {
     this.#rememberedOn = anchor;
   };
 
-  /** A bottom sheet with a drawn `clear` element scrolls it to sit a gap above the sheet, never past
-   * the top of what scrolls. It tries each element set to scroll that holds it, nearest first, up
-   * to the first that scrolls: one that cannot scroll so far is padded at its end, or passed over
-   * where its height grows with its padding; the last scrolls as far as it can, and where none
-   * scrolls the page does. It then ends the sheet's top a gap below the element where the sheet
-   * would still cover it, its rows scrolling inside. */
+  /** A bottom sheet with a drawn `clear` element scrolls it to sit a gap above the sheet, never
+   * past the top of what scrolls. It tries each element set to scroll that holds it, nearest first,
+   * up to the first that scrolls: one that cannot scroll so far is padded at its end, or passed
+   * over where its height grows with its padding; the last scrolls as far as it can, and where
+   * none scrolls the page does. It then ends the sheet's top a gap below the element where the
+   * sheet would still cover it, its rows scrolling inside. */
   #keepClearAbove(): void {
     const clear = this.clear && drawnBox(this.clear);
     if (!clear) {
