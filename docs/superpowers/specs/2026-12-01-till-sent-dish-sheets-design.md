@@ -208,7 +208,10 @@ optional note, only Add a few words where the reason needs one. After the design
 reason that opens a further step ends with a ›, as Cancel's answers and reasons that step on do; the
 button does not repeat a typed € amount the box takes off exactly, and puts its amount on its own
 line, without the dot, when words and amount do not fit one line; a typed value the sheet refuses
-greys the button and shows the field's own sentence beside the field as it is typed.
+greys the button and shows the field's own sentence beside the field as it is typed. After the
+second read: in a list where some answers end with a ›, every answer keeps the ›'s room, so the
+amounts line up; with an extra chosen, the button names the extra alone ("Make Peppers free"), as
+Back already names the dish.
 
 ### 4. Change… takes the dish back to New order (owner)
 
@@ -305,9 +308,10 @@ option (a)).
 
 Note, 7 December 2026 (A1762 PR 6a-1): on a phone, a step that keeps clear of its dish's row
 (Discount, Cancel and Move to station at a table, and the Counter's Cancel) scrolls the order so the
-row sits just above it, never under the screen's header; where the order cannot scroll that far, the
-step ends just below the row and its rows scroll inside, keeping at least its heading and first two
-rows, and on Discount's How much its button, even when it then covers the row.
+row sits just above it, never under the screen's header, giving the order room at its end while the
+step is open where the order ends too soon (the second read of 2026-12-07); where the header stops
+the row, the step ends just below it and its rows scroll inside, keeping at least its heading and
+first two rows, and on Discount's How much its button, even when it then covers the row.
 
 ## Order of building
 
