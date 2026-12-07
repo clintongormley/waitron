@@ -367,7 +367,9 @@ not changed.
 - The English and Spanish guides for opening hours, kitchen service (its "A dish sent after its
   period ended" section) and table service.
 - The demo's Lunch gets last orders: Kitchen 30 minutes before, Bar 1 hour after, with Desserts sent
-  to Bar at any other time (**my call**).
+  to Bar at any other time (**my call**). (2026-12-07: the demo's Lunch has last orders 30 minutes
+  before its end for Kitchen and one hour after for both bar prep stations, A1902. The Desserts route
+  was not built: the watcher's queue item asked only for the times.)
 
 ## Fiscal and data
 

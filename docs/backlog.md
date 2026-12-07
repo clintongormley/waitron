@@ -418,15 +418,6 @@ _Formerly A2 and B1._ Detail: [backlog/setup.md](backlog/setup.md).
   needed for go-live. Waits for Google to approve Waitron's Google project (owner's application).
   [Design](superpowers/specs/2026-11-29-google-listing-hours-design.md)
 
-- **A1568. Last orders per prep station** (owner, 24 November). Lunch keeps its hours while each
-  station stops taking its orders before or after the end. You can set the times on a period and
-  see later station hours in Calendar. The till shows each dish's clock, fades stopped dishes and
-  says which stations have stopped; sending a stopped dish names its station and can send the rest.
-  A table that ordered during a period keeps that period's menu after it ends, and an open table's
-  menu stays put. Left: the demo.
-  [Design](superpowers/specs/2026-11-24-last-orders-per-station-design.md) ·
-  [Plan](superpowers/plans/2026-12-06-a1568-4-till-last-orders.md)
-
 - **Try the Calendar's long press on real Android and iOS phones (A720).**
   [Detail](backlog/service-periods.md#loose-ends-left-by-a720)
 
