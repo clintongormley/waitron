@@ -2,6 +2,7 @@ import { LitElement, css, html, nothing, type PropertyValues } from "lit";
 import { customElement, property } from "lit/decorators.js";
 import { baseStyles, TickingClock } from "@waitron/ui";
 import { emptyReadMessage, emptyReadMessageStyles } from "@waitron/ui/src/empty-read-message.js";
+import { firstReadNoticeBaseStyles, listReadShapes } from "@waitron/ui/src/first-read-notice.js";
 import type { TillLiveConnection } from "../api/live-connection.js";
 import type { DepartmentTransfer } from "../api/department-transfers-api.js";
 import type { FloorZone, TableState } from "../api/floor-api.js";
@@ -17,6 +18,7 @@ export class TillCounterFloor extends LitElement {
   static override styles = [
     baseStyles,
     emptyReadMessageStyles,
+    firstReadNoticeBaseStyles,
     floorJobListStyles,
     css`
       :host {
@@ -42,6 +44,9 @@ export class TillCounterFloor extends LitElement {
       .new-order wt-button::part(button) {
         min-block-size: calc(var(--wt-tap-min) + var(--wt-space-4));
       }
+      .read-list-shapes {
+        margin-inline: var(--wt-space-3);
+      }
     `,
   ];
 
@@ -52,6 +57,8 @@ export class TillCounterFloor extends LitElement {
   @property({ attribute: false }) incomingTransfers: readonly DepartmentTransfer[] = [];
   @property({ attribute: false }) parked: HeldOrderSummary[] = [];
   @property({ type: Boolean }) ordersAnswered = false;
+  /** The lists have not loaded because no box answers. */
+  @property({ type: Boolean }) ordersUnreachable = false;
   @property({ attribute: false }) tables: TableState[] = [];
   @property({ attribute: false }) zones: FloorZone[] = [];
   @property({ type: Boolean }) canEditKitchenNote = false;
@@ -119,9 +126,13 @@ export class TillCounterFloor extends LitElement {
         >
       </div>
       ${
-        this.ordersAnswered && ready.length === 0 && openCount === 0
-          ? emptyReadMessage(t("counter.floor_empty"))
-          : nothing
+        ready.length > 0 || openCount > 0
+          ? nothing
+          : this.ordersAnswered
+            ? emptyReadMessage(t("counter.floor_empty"))
+            : this.ordersUnreachable
+              ? listReadShapes()
+              : nothing
       }
       ${
         openCount === 0

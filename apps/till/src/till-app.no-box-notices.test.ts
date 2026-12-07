@@ -228,6 +228,42 @@ describe("the sign-in screen while no box answers", () => {
     expect(tryAgain).toEqual([noBoxAction(lock(el).shadowRoot!)]);
   });
 
+  const nameShapes = (el: TillApp) =>
+    lock(el).shadowRoot!.querySelectorAll(".heading ~ .read-list-shapes wt-placeholder");
+
+  it("draws grey list shapes under the heading where the names go while staff are unread because no box answers", async () => {
+    const { el } = await signInApp(
+      { box: false },
+      {
+        getTill: vi.fn().mockRejectedValue(offline),
+        listStaff: vi.fn().mockRejectedValue(offline),
+      },
+    );
+    await vi.waitFor(() => expect(deepText(el.shadowRoot!)).toContain(UNREACHABLE));
+
+    expect(nameShapes(el)).toHaveLength(4);
+  });
+
+  it.each([
+    [
+      "the staff read failed while the box answers",
+      { box: true },
+      vi.fn().mockRejectedValue({ code: "server.internal" }),
+    ],
+    [
+      "staff loaded before the box stopped answering",
+      { box: false },
+      vi.fn().mockResolvedValue([{ personId: "p1", displayName: "Ana" }]),
+    ],
+  ])("draws no list shapes when %s", async (_case, answering, listStaff) => {
+    const { el } = await signInApp(answering, {
+      getTill: vi.fn().mockResolvedValue(till),
+      listStaff,
+    });
+
+    expect(nameShapes(el)).toHaveLength(0);
+  });
+
   it("keeps the load failures when the box answers", async () => {
     const { el } = await signInApp(
       { box: true },

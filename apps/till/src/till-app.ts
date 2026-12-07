@@ -14340,6 +14340,7 @@ export class TillApp extends LitElement {
         .heldOrders=${this.heldOrders}
         .counterWaiting=${this.counterWaiting}
         .ordersAnswered=${this.#counterListRefresh.ordersAnswered}
+        .ordersUnreachable=${this.#noBoxSpeaks() && !this.#counterListRefresh.ordersRead}
         .counterFloor=${this.showCounterFloor}
         .incomingTransfers=${transfers ?? []}
         .live=${this.#live}

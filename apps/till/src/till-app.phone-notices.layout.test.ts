@@ -236,3 +236,29 @@ it.each([
     expect(floorBar(el).bottom).toBeLessThanOrEqual(844);
   },
 );
+
+function counterFloorShapes(el: TillApp): NodeListOf<Element> {
+  const counter = el.shadowRoot!.querySelector("till-counter-screen")!;
+  const floor = counter.shadowRoot!.querySelector("till-counter-floor")!;
+  return floor.shadowRoot!.querySelectorAll(".read-list-shapes wt-placeholder");
+}
+
+it.each([
+  ["no box answers", false, 4],
+  ["a box answers but both lists fail", true, 0],
+])(
+  "draws grey list shapes under New order on a phone Counter only while the lists are unread because no box answers: %s",
+  async (_case, boxAnswers, count) => {
+    const el = await phoneCounter(boxAnswers);
+    await vi.waitFor(() =>
+      expect(
+        el.shadowRoot!.querySelector(
+          boxAnswers ? "[data-refresh-notice=both][data-active]" : "wt-banner[data-no-box]",
+        ),
+      ).not.toBeNull(),
+    );
+    await flush(el);
+
+    expect(counterFloorShapes(el)).toHaveLength(count);
+  },
+);

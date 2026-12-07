@@ -60,3 +60,41 @@ it("A1891 opening an order in one Counter list closes the order open in the othe
   await Promise.all(lists.map((list) => list.updateComplete));
   expect(expandedStates()).toEqual(["false", "true"]);
 });
+
+const shapes = (el: TillCounterFloor) =>
+  el.shadowRoot!.querySelectorAll(".new-order ~ .read-list-shapes wt-placeholder");
+
+it("draws grey list shapes under New order while the lists have not loaded because no box answers", async () => {
+  const { el } = await mountWidget<TillCounterFloor>("till-counter-floor", {
+    zoneId: "zone-counter",
+    ordersUnreachable: true,
+  });
+
+  expect(shapes(el)).toHaveLength(4);
+  expect(el.shadowRoot!.querySelector(".read-list-shapes")!.getAttribute("aria-hidden")).toBe(
+    "true",
+  );
+});
+
+it.each([
+  ["the lists are still loading from a box that answers", { ordersUnreachable: false }],
+  ["the lists loaded empty", { ordersAnswered: true, ordersUnreachable: false }],
+])("draws no list shapes while %s", async (_case, props) => {
+  const { el } = await mountWidget<TillCounterFloor>("till-counter-floor", {
+    zoneId: "zone-counter",
+    ...props,
+  });
+
+  expect(shapes(el)).toHaveLength(0);
+});
+
+it("draws the loaded orders, and no list shapes, while no box answers after they loaded", async () => {
+  const { el } = await mountWidget<TillCounterFloor>("till-counter-floor", {
+    zoneId: "zone-counter",
+    waiting: [open],
+    ordersUnreachable: true,
+  });
+
+  expect(shapes(el)).toHaveLength(0);
+  expect(el.shadowRoot!.querySelector("till-counter-waiting")).not.toBeNull();
+});

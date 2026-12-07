@@ -61,6 +61,11 @@ export class CounterListRefresh {
     return this.#refreshGeneration.held;
   }
 
+  /** Both lists have answered since the last {@link abandonListRefreshes}. */
+  get ordersRead(): boolean {
+    return this.#counterListsAnswered.size === 2;
+  }
+
   get ordersAnswered(): boolean {
     return (
       this.#counterListsAnswered.size === 2 &&
