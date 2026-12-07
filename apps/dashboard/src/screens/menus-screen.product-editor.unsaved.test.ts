@@ -191,7 +191,12 @@ it.each([
   const read = vi.fn<DashboardApi["getProductEditor"]>();
   if (mode === "refused") read.mockRejectedValue({ code, status: 403 });
   else read.mockResolvedValue({ ...menuProductEditorValue, active: mode !== "inactive" });
-  const target = mode === "missing" ? `${address}/edit-product/missing` : productAddress;
+  const target =
+    mode === "missing"
+      ? `${address}/edit-product/missing`
+      : mode === "inactive"
+        ? `${productAddress}/edit-variant/half`
+        : productAddress;
   const menu = await openMenu({ getProductEditor: read }, "light", target, mode !== "denied");
   await expect.element(page.getByText(codeMessage(code), { exact: true })).toBeVisible();
   await expect.poll(() => location.pathname).toBe(address);

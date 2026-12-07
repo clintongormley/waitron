@@ -4971,10 +4971,10 @@ it.each([true, false])(
   },
 );
 
-it.each(["p1", "v1"])(
-  "leaves the Products list open after clearing the address of deleted %s",
-  async (id) => {
-    history.replaceState(null, "", `/products/product/${id}`);
+it.each(["/products/product/p1", "/products/product/v1", "/products/product/p1/edit-variant/v1"])(
+  "clears the address %s when its product was deleted",
+  async (address) => {
+    history.replaceState(null, "", address);
     const api = stubApi({ listProducts: vi.fn().mockResolvedValue([]) });
     const { el } = await mountWidget<ProductsScreen>("dashboard-products-screen", { api });
     await flush(el);
