@@ -507,6 +507,7 @@ describe("what the Counter sends for a custom item", () => {
       dining: "eat_in",
       diningChoice: "none",
       kitchenNote: { scope: { workingOrderId: "wo-1" }, note: null, revision: 0, ownerRevision: 0 },
+      discounts: [],
       lines: [],
     };
     const updateWorkingOrder = vi.fn().mockResolvedValue({ revision: 3 });

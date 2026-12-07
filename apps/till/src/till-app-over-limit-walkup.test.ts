@@ -226,6 +226,7 @@ function fakeBox(held?: Stored) {
           label: null,
           expectedEdit: null,
           kitchenNote: noteOf(id),
+          discounts: [],
           lines: order.lines.map(dishOf),
           ...(order.takes === undefined
             ? {}

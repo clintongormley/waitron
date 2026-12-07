@@ -5457,6 +5457,7 @@ describe("till-app: a partly paid order at the counter", () => {
         orderNumber: 5,
         label: "Ana",
         revision: 3,
+        discounts: [],
         lines: [
           {
             workingOrderLineId: "counter-dish",
@@ -5537,6 +5538,7 @@ describe("till-app: a partly paid order at the counter", () => {
       orderNumber: 5,
       label: "Ana",
       revision: ids.length,
+      discounts: [],
       lines: ids.map((id) => ({
         workingOrderLineId: id,
         menuItemId: "offer-cana",

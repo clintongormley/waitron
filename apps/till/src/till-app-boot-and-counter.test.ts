@@ -3011,6 +3011,7 @@ describe("till-app counter: what Pay sends", () => {
             revision: 0,
             ownerRevision: 0,
           },
+          discounts: [],
           lines: [
             {
               workingOrderLineId: "dish-1",
@@ -3203,6 +3204,7 @@ describe("till-app retrieving a held order", () => {
         id: "wo-1",
         orderNumber: 5,
         label: null,
+        discounts: [],
         lines: [{ menuItemId: "mi-dup", quantity: "1.000" }],
       }),
     });
@@ -3228,6 +3230,7 @@ describe("till-app retrieving a held order", () => {
         id: "wo-1",
         orderNumber: 5,
         label: null,
+        discounts: [],
         lines: [{ quantity: "1.000", product: snapshot }],
       }),
     });
@@ -3409,6 +3412,7 @@ describe("till-app sends the way the counter order sells (A1522)", () => {
         invoiceType: "F2",
         dining: "takeaway",
         diningChoice: "none",
+        discounts: [],
         lines: [{ menuItemId: coffee.menuItemId, quantity: "1.000" }],
       }),
     });
@@ -3451,6 +3455,7 @@ describe("till-app sends the way the counter order sells (A1522)", () => {
         invoiceType: "F2",
         dining: "takeaway",
         diningChoice: "none",
+        discounts: [],
         lines: [{ menuItemId: coffee.menuItemId, quantity: "1.000" }],
       }),
     });
@@ -3490,6 +3495,7 @@ describe("till-app sends the way the counter order sells (A1522)", () => {
           invoiceType: "F2",
           dining: "takeaway",
           diningChoice: choice,
+          discounts: [],
           lines: [{ menuItemId: coffee.menuItemId, quantity: "1.000" }],
         }),
       });
@@ -3987,6 +3993,7 @@ describe("till-app logout while a request is waiting for the server", () => {
       id: string;
       orderNumber: number;
       label: null;
+      discounts: [];
       lines: [];
       kitchenNote: import("./api/order-types.js").KitchenNoteSnapshot;
       zoneId: null;
@@ -4008,6 +4015,7 @@ describe("till-app logout while a request is waiting for the server", () => {
       id: "wo-1",
       orderNumber: 1,
       label: null,
+      discounts: [],
       lines: [],
     });
     await flush(el);
@@ -4466,6 +4474,7 @@ describe("till-app logout while a request is waiting for the server", () => {
       invoiceType: "F2",
       dining: "takeaway",
       diningChoice: "none",
+      discounts: [],
       lines: [{ menuItemId: sold, quantity: "2.000" }],
     }));
     const { el } = await mountApp({
@@ -4895,6 +4904,7 @@ describe("department transfers across operator lifetimes", () => {
       invoiceType: "F2",
       dining: "eat_in",
       diningChoice: "none",
+      discounts: [],
       lines: [],
       kitchenNote: {
         scope: { workingOrderId: "counter-tab" },
@@ -6165,6 +6175,7 @@ describe("department transfers across operator lifetimes", () => {
       orderNumber: 12,
       label: "Moved lunch",
       revision: 7,
+      discounts: [],
       lines: [{ productId: "cafe", quantity: "1.000", product: coffee }],
     });
     await flush(el);
@@ -6214,6 +6225,7 @@ describe("department transfers across operator lifetimes", () => {
       orderNumber: 13,
       label: "Different lunch",
       revision: 7,
+      discounts: [],
       lines: [{ productId: "cafe", quantity: "2.000", product: coffee }],
     });
     await flush(el);
@@ -6336,6 +6348,7 @@ describe("till-app when the server reports another build", () => {
           id: "wo-1",
           orderNumber: 5,
           label: null,
+          discounts: [],
           lines: [{ quantity: "1.000", product: coffee }],
         }),
       },
@@ -7882,6 +7895,7 @@ describe("A1208 a retrieved counter order's portions", () => {
     orderNumber: 5,
     label: null,
     revision,
+    discounts: [],
     lines: ids.map((id) => ({
       workingOrderLineId: id,
       menuItemId: coffeeOffer,
@@ -8251,6 +8265,7 @@ describe("A1208 a retrieved counter order's portions", () => {
                 ...held(1),
                 id: "wo-2",
                 kitchenNote: { ...held(1).kitchenNote, scope: { workingOrderId: "wo-2" } },
+                discounts: [],
                 lines: [
                   {
                     workingOrderLineId: "t1",

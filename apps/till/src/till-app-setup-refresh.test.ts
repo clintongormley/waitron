@@ -559,6 +559,7 @@ describe("A768 the till follows the venue's setup revision", () => {
       invoiceType: "F2",
       dining: "eat_in",
       diningChoice: "none",
+      discounts: [],
       lines: [{ menuItemId: "offer-beer", productId: "product-offer-beer", quantity: "1.000" }],
       kitchenNote: { scope: { workingOrderId: id }, note: null, revision: 0, ownerRevision: 0 },
     }));

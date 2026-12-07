@@ -107,6 +107,7 @@ describe("the counter's way of selling (A1522)", () => {
     dining: "eat_in",
     diningChoice,
     kitchenNote: { scope: { workingOrderId: "wo-1" }, note: null, revision: 0, ownerRevision: 0 },
+    discounts: [],
     lines: [
       { workingOrderLineId: "l-1", menuItemId: "offer-cola", quantity: "1.000", product: cola },
     ],

@@ -2969,6 +2969,7 @@ async function retrieveForRefresh(
       revision: 0,
       ownerRevision: 0,
     },
+    discounts: [],
     lines: [
       {
         product,
@@ -3755,6 +3756,7 @@ const heldDaily = (copy: ReturnType<typeof dailyCopy>) => ({
     ownerRevision: 0,
   },
   ...recordedDaily(copy),
+  discounts: [],
   lines: [
     {
       product: {

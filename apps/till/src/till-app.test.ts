@@ -610,6 +610,7 @@ const terraceOrder = (): HeldOrder =>
     orderNumber: 9,
     label: null,
     revision: 0,
+    discounts: [],
     lines: [
       {
         menuItemId: "offer-terrace-soup",
@@ -692,6 +693,7 @@ describe("till-app", () => {
         revision: 0,
         expectedEdit: null,
         kitchenNote: { scope: { workingOrderId: id }, note: null, revision: 0, ownerRevision: 0 },
+        discounts: [],
         lines: [
           { product: coffee, menuItemId: "menu-item-cafe-0", quantity: "1", makeAt: "kitchen" },
         ],
@@ -1064,6 +1066,7 @@ describe("till-app", () => {
         revision: 0,
         expectedEdit: null,
         kitchenNote: { scope: { workingOrderId: id }, note: null, revision: 0, ownerRevision: 0 },
+        discounts: [],
         lines: [{ product: ham, menuItemId: "menu-item-ham", quantity: "1" }],
       })),
     });
@@ -1136,6 +1139,7 @@ describe("till-app", () => {
         orderNumber: 5,
         label: "Table 4",
         revision: 3,
+        discounts: [],
         lines: [
           {
             menuItemId: "menu-item-cafe-0",
@@ -1256,6 +1260,7 @@ describe("till-app", () => {
           orderNumber: 5,
           label: "Table 4",
           revision: 3,
+          discounts: [],
           lines: [
             {
               workingOrderLineId: "wl-1",
@@ -3821,6 +3826,7 @@ describe("till-app", () => {
         revision: 3,
         // Two cafés add up to 3.00; the box's figure is 2.70.
         total: "2.70",
+        discounts: [],
         lines: [{ menuItemId: "menu-item-cafe-0", productId: "cafe", quantity: "2.000" }],
       })),
     });
@@ -4765,6 +4771,7 @@ describe("till-app", () => {
           label: null,
           revision: 1,
           receiptLanguage: "es-ES",
+          discounts: [],
           lines: [{ menuItemId: "menu-item-cafe-0", productId: "cafe", quantity: "2.000" }],
         })),
       });
@@ -4855,6 +4862,7 @@ describe("till-app", () => {
             label: null,
             revision: 3,
             receiptLanguage: "es-ES",
+            discounts: [],
             lines: [{ menuItemId: "menu-item-cafe-0", productId: "cafe", quantity: "2.000" }],
           }),
         },
@@ -4912,6 +4920,7 @@ describe("till-app", () => {
             revision: 3,
             // Two cafés add up to 3.00; the box's figure is 2.70.
             total: "2.70",
+            discounts: [],
             lines: [{ menuItemId: "menu-item-cafe-0", productId: "cafe", quantity: "2.000" }],
           }),
         },
@@ -4950,6 +4959,7 @@ describe("till-app", () => {
             revision: 4,
             // Two cafés add up to 3.00; the box's figure is 2.70.
             total: "2.70",
+            discounts: [],
             lines: [{ menuItemId: "menu-item-cafe-0", productId: "cafe", quantity: "2.000" }],
           })),
         },
@@ -4996,6 +5006,7 @@ describe("till-app", () => {
             label: null,
             revision: 3,
             receiptLanguage: "gl-ES",
+            discounts: [],
             lines: [{ menuItemId: "menu-item-cafe-0", productId: "cafe", quantity: "2.000" }],
           }),
         },
@@ -5048,6 +5059,7 @@ describe("till-app", () => {
         orderNumber: 5,
         label: null,
         revision: 3,
+        discounts: [],
         lines: [{ menuItemId: "menu-item-cafe-0", productId: "cafe", quantity: "2.000" }],
       });
       const { el, c } = await counterWith(
@@ -5074,6 +5086,7 @@ describe("till-app", () => {
         label: null,
         revision: 5,
         receiptLanguage: "es-ES",
+        discounts: [],
         lines: [{ menuItemId: "menu-item-cafe-0", productId: "cafe", quantity: "2.000" }],
       });
 
@@ -7342,6 +7355,7 @@ describe("till-app", () => {
       orderNumber: 5,
       label: "Table 4",
       revision,
+      discounts: [],
       lines: quantities.map((quantity, index) => ({
         workingOrderLineId: `wl-${index + 1}`,
         menuItemId: "menu-item-cafe-0",
@@ -7385,6 +7399,7 @@ describe("till-app", () => {
       orderNumber: 5,
       label: "Table 4",
       revision: 3,
+      discounts: [],
       lines: [
         {
           workingOrderLineId: "wl-1",
@@ -7477,6 +7492,7 @@ describe("till-app", () => {
         orderNumber: 5,
         label: "Table 4",
         revision: 3,
+        discounts: [],
         lines: [
           {
             workingOrderLineId: "wl-1",
@@ -7595,6 +7611,7 @@ describe("till-app", () => {
         orderNumber: 5,
         label: "Table 4",
         revision: 3,
+        discounts: [],
         lines: [{ menuItemId: "menu-item-cafe-0", productId: "cafe", quantity: "2.000" }],
       })
       .mockResolvedValueOnce({
@@ -7609,6 +7626,7 @@ describe("till-app", () => {
         orderNumber: 5,
         label: "Table 4",
         revision: 4,
+        discounts: [],
         lines: [{ menuItemId: "menu-item-cafe-0", productId: "cafe", quantity: "5.000" }],
       });
     const recordSale = vi
@@ -7650,6 +7668,7 @@ describe("till-app", () => {
         orderNumber: 5,
         label: null,
         revision: 3,
+        discounts: [],
         lines: [{ menuItemId: "menu-item-cafe-0", productId: "cafe", quantity: "2.000" }],
       })
       .mockRejectedValueOnce({ code: "working_order.not_found" });
@@ -7686,6 +7705,7 @@ describe("till-app", () => {
         id: "wo-stable",
         orderNumber: 8,
         label: null,
+        discounts: [],
         lines: [
           {
             workingOrderLineId: "line-stable",
@@ -7794,6 +7814,7 @@ describe("till-app", () => {
         id: "wo-customised",
         orderNumber: 9,
         label: "Takeaway",
+        discounts: [],
         lines: [
           {
             workingOrderLineId: "line-customised",
@@ -7881,6 +7902,7 @@ describe("till-app", () => {
       id: "wo-vino",
       orderNumber: 10,
       label: "Takeaway",
+      discounts: [],
       lines: [
         {
           workingOrderLineId: "line-vino",
@@ -7969,6 +7991,7 @@ describe("till-app", () => {
       id: "wo-customised",
       orderNumber: 9,
       label: "Takeaway",
+      discounts: [],
       lines: [
         {
           workingOrderLineId: "line-customised",
@@ -8254,6 +8277,7 @@ describe("till-app", () => {
         id: "wo-both",
         orderNumber: 12,
         label: null,
+        discounts: [],
         lines: [answered, { menuItemId: "menu-item-ghost", productId: "ghost", quantity: "1.000" }],
       })
       .mockResolvedValueOnce({
@@ -8267,6 +8291,7 @@ describe("till-app", () => {
         id: "wo-one",
         orderNumber: 13,
         label: null,
+        discounts: [],
         lines: [answered],
       });
     const { el } = await mountApp({
@@ -8309,6 +8334,7 @@ describe("till-app", () => {
         id: "wo-answered",
         orderNumber: 10,
         label: null,
+        discounts: [],
         lines: [
           {
             workingOrderLineId: "line-answered",
@@ -8384,6 +8410,7 @@ describe("till-app", () => {
       id: "wo-answered",
       orderNumber: 11,
       label: "Table 2",
+      discounts: [],
       lines: [
         {
           workingOrderLineId: "line-answered",
@@ -9560,6 +9587,7 @@ describe("till-app", () => {
         id: "wo-happy",
         orderNumber: 8,
         label: null,
+        discounts: [],
         lines: [{ menuItemId: "offer-happy", productId: "negroni", quantity: "1.000" }],
       }),
     });
@@ -9623,6 +9651,7 @@ describe("till-app", () => {
         id: "wo-seasonal",
         orderNumber: 9,
         label: null,
+        discounts: [],
         lines: [
           {
             menuItemId: "offer-seasonal-soup",
@@ -9849,6 +9878,7 @@ describe("till-app", () => {
         id: "wo-1",
         orderNumber: 5,
         label: null,
+        discounts: [],
         lines: [
           { menuItemId: "menu-item-cafe-0", productId: "cafe", quantity: "2.000" },
           { menuItemId: "menu-item-jamon", productId: "jamon", quantity: "0.320" },
@@ -9881,6 +9911,7 @@ describe("till-app", () => {
         id: "wo-1",
         orderNumber: 5,
         label: "Table 4",
+        discounts: [],
         lines: [
           { menuItemId: "menu-item-cafe-0", productId: "cafe", quantity: "1.000" },
           { menuItemId: "menu-item-ghost", productId: "ghost", quantity: "1.000" }, // deactivated since the order was parked
@@ -9929,6 +9960,7 @@ describe("till-app", () => {
                   orderNumber: 5,
                   label: null,
                   revision: 0,
+                  discounts: [],
                   lines: [
                     { menuItemId: "menu-item-cafe-0", productId: "cafe", quantity: "1.000" },
                     { productId: "cafe", quantity: "2.000" },
@@ -9970,6 +10002,7 @@ describe("till-app", () => {
         orderNumber: 5,
         label: null,
         revision: 0,
+        discounts: [],
         lines: [
           { menuItemId: "menu-item-cafe-0", productId: "cafe", quantity: "1.000" },
           { productId: null, quantity: "1.000", makeAt: null, optionSnapshots: [] },
@@ -17479,6 +17512,7 @@ describe("remembered dietary filters", () => {
         orderNumber: 5,
         label: "Next",
         revision: 3,
+        discounts: [],
         lines: [{ menuItemId: mixed.menuItemId, productId: mixed.id, quantity: "1.000" }],
       }),
       getTablesState: vi.fn().mockResolvedValue([freeTable]),
@@ -20734,6 +20768,7 @@ describe("the counter's held orders: moving one to a table, and paying a moved b
         orderNumber: 12,
         label: "Ana",
         revision: 3,
+        discounts: [],
         lines: [{ menuItemId: "menu-item-cafe-0", productId: "cafe", quantity: "2.000" }],
       }),
     });
@@ -21293,6 +21328,7 @@ describe("the counter's waiting orders (sent and not paid, or settled and not ha
     orderNumber: 12,
     label: null,
     revision: 2,
+    discounts: [],
     lines: [{ menuItemId: "menu-item-cafe-0", productId: "cafe", quantity: "2.000" }],
   });
   /** A read that answers only when the test says so. */
@@ -22421,6 +22457,7 @@ describe("the counter's waiting orders (sent and not paid, or settled and not ha
       orderNumber: 12,
       label: null,
       revision: 2,
+      discounts: [],
       lines: [{ menuItemId: "menu-item-cafe-0", productId: "cafe", quantity: "2.000" }],
     });
     const listCounterWaiting = vi.fn().mockResolvedValueOnce([sentOrder]).mockResolvedValue([]);
@@ -25302,6 +25339,7 @@ describe("A737 Find a bill page", () => {
       orderNumber: 42,
       label: "Held",
       revision: 3,
+      discounts: [],
       lines: [{ menuItemId: "menu-item-cafe-0", productId: "cafe", quantity: "3.000" }],
     });
     const { el, counter, view } = await open({
@@ -25355,6 +25393,7 @@ describe("A737 Find a bill page", () => {
         orderNumber: 42,
         label: "Partial",
         revision: 3,
+        discounts: [],
         lines: [{ menuItemId: "menu-item-cafe-0", productId: "cafe", quantity: "2.000" }],
       }),
       getBillBalance,
@@ -25443,6 +25482,7 @@ describe("A737 Find a bill page", () => {
       orderNumber: 14,
       revision: 2,
       label: "Waiting",
+      discounts: [],
       lines: [{ menuItemId: "menu-item-cafe-0", productId: "cafe", quantity: "2.000" }],
     });
     const { el, view, counter } = await open({
@@ -25537,6 +25577,7 @@ describe("A737 Find a bill page", () => {
       orderNumber: 14,
       revision: 2,
       label: "Late",
+      discounts: [],
       lines: [{ menuItemId: "menu-item-cafe-0", productId: "cafe", quantity: "2.000" }],
     });
     await flush(el);
@@ -25652,6 +25693,7 @@ describe("A767 card outcome belongs to its order", () => {
                 revision: 0,
                 ownerRevision: 3,
               },
+              discounts: [],
               lines: [
                 {
                   menuItemId: "menu-item-cafe-0",
@@ -25783,6 +25825,7 @@ describe("A767 card outcome belongs to its order", () => {
       orderNumber: 41,
       revision: 3,
       kitchenNote: { scope: { workingOrderId: id }, note: null, revision: 0, ownerRevision: 3 },
+      discounts: [],
       lines: [{ menuItemId: "menu-item-cafe-0", productId: "cafe", quantity: "2.000" }],
     }));
     const { el } = await mountApp({ ...readerTill(), pay, retrieveWorkingOrder });
@@ -27030,6 +27073,7 @@ describe("retrieved table bills paid at Counter", () => {
           revision: 3,
           expectedEdit,
           kitchenNote: { scope: { partyId: "party-4" }, note: null, revision: 0, ownerRevision: 3 },
+          discounts: [],
           lines: [{ menuItemId: "menu-item-cafe-0", productId: "cafe", quantity: "2.000" }],
         }),
       });
@@ -27060,6 +27104,7 @@ describe("retrieved table bills paid at Counter", () => {
         revision: 3,
         expectedEdit,
         kitchenNote: { scope: { partyId: "party-4" }, note: null, revision: 0, ownerRevision: 3 },
+        discounts: [],
         lines: [{ menuItemId: "menu-item-cafe-0", productId: "cafe", quantity: "2.000" }],
       }),
     });
@@ -27083,6 +27128,7 @@ describe("retrieved table bills paid at Counter", () => {
         revision: 3,
         expectedEdit,
         kitchenNote: { scope: { partyId: "party-4" }, note: null, revision: 0, ownerRevision: 3 },
+        discounts: [],
         lines: [{ menuItemId: "menu-item-cafe-0", productId: "cafe", quantity: "2.000" }],
       }),
     });
@@ -27220,6 +27266,7 @@ describe("a held counter line whose variant has sold out since it was held", () 
       orderNumber: 9,
       label: "Takeaway",
       revision: 0,
+      discounts: [],
       lines: [
         {
           workingOrderLineId: "line-doble",

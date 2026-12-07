@@ -271,6 +271,7 @@ export function stubApi(overrides: Record<string, unknown> = {}): TillApi {
       label: "Table 4",
       billName: "Table 4",
       revision: 3,
+      discounts: [],
       lines: [{ menuItemId: "menu-item-cafe-0", productId: "cafe", quantity: "2.000" }],
     })),
     abandonWorkingOrder: vi.fn().mockResolvedValue(undefined),

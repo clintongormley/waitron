@@ -114,6 +114,7 @@ function heldOrder(
       revision: 0,
       ownerRevision: revision,
     },
+    discounts: [] as HeldOrder["discounts"],
     lines: [
       {
         workingOrderLineId: "l-1",

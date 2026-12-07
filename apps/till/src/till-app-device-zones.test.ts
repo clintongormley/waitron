@@ -877,6 +877,7 @@ it("opens a counter's floor and moves food to Ready as the kitchen finishes it",
       ...sent,
       revision: 0,
       kitchenNote: { scope: { workingOrderId: "sent" }, note: null, revision: 0, ownerRevision: 0 },
+      discounts: [],
       lines: [],
     });
     const listCounterWaiting = vi.fn().mockResolvedValue([
@@ -1096,6 +1097,7 @@ it.each(["name", "price"])(
         revision: 0,
         ownerRevision: 0,
       },
+      discounts: [],
       lines: [{ menuItemId: "coffee-offer", quantity: "1.000" }],
     });
     const { el } = await mount(selection(["bar"], "bar"), {
@@ -1203,6 +1205,7 @@ describe("picking a Counter zone while the basket has lines or an order is in fl
     revision: 0,
     orderNumber: 5,
     label: null,
+    discounts: [],
     lines: [{ menuItemId: "coffee-offer", quantity: "1.000" }],
   };
   const emit = (source: Element, type: string, detail?: unknown) =>

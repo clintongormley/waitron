@@ -625,6 +625,7 @@ describe("till-app: a part payer's own full invoice", () => {
         label: null,
         expectedEdit: null,
         kitchenNote: { scope: { workingOrderId: id }, note: null, revision: 0, ownerRevision: 0 },
+        discounts: [],
         lines: [
           {
             workingOrderLineId: "dish-1",
