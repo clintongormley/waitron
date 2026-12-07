@@ -863,20 +863,25 @@ describe("till-app: an adjustment someone must approve", () => {
 
 describe("till-app: a bill changed on another device", () => {
   it("reads the bill again after a refused apply, says what changed, and sends nothing again", async () => {
+    // A window-focus read before the refusal must still see the unchanged bill.
+    let refused = false;
     const getTabLines = vi
       .fn()
-      .mockResolvedValueOnce({ lines: [wine], revision: 6 })
-      .mockResolvedValue({
-        lines: [{ ...wine, quantity: "2.000" }],
-        revision: 8,
-      });
+      .mockImplementation(async () =>
+        refused
+          ? { lines: [{ ...wine, quantity: "2.000" }], revision: 8 }
+          : { lines: [wine], revision: 6 },
+      );
     const { el } = await mountApp({
       getTabLines,
-      applyAdjustment: vi.fn().mockRejectedValue({
-        code: "working_order.out_of_date",
-        workingOrderId: "wo-4",
-        revision: 8,
-        status: 409,
+      applyAdjustment: vi.fn().mockImplementation(async () => {
+        refused = true;
+        throw {
+          code: "working_order.out_of_date",
+          workingOrderId: "wo-4",
+          revision: 8,
+          status: 409,
+        };
       }),
     });
     const order = await openTable4(el);
