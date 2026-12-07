@@ -2979,7 +2979,8 @@ export class DashboardApp extends LitElement {
         const menus = this.renderRoot.querySelector("dashboard-menus-screen");
         const pendingSave = menus?.pendingMenuSave;
         if (pendingSave) await pendingSave;
-        const segment = new URL(destination).pathname.split("/")[1];
+        const next = new URL(destination);
+        const segment = next.pathname.split("/")[1];
         let requested: string | undefined;
         try {
           requested = segment === undefined ? undefined : decodeURIComponent(segment);
@@ -2990,10 +2991,10 @@ export class DashboardApp extends LitElement {
         const moduleScopes =
           !this.profileOpen && requested === this.screen
             ? this.screen === "menus"
-              ? menus?.navigationScopes(new URL(destination))
-              : this.#activeScreens
-                  .get(this.screen)
-                  ?.handle.navigationScopes?.(new URL(destination))
+              ? menus?.navigationScopes(next)
+              : this.screen === "products"
+                ? this.renderRoot.querySelector("dashboard-products-screen")?.navigationScopes(next)
+                : this.#activeScreens.get(this.screen)?.handle.navigationScopes?.(next)
             : undefined;
         const scopes =
           moduleScopes ??

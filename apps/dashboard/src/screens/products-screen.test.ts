@@ -3760,6 +3760,42 @@ describe("menu-screen", () => {
         ],
       },
     ];
+    it("focuses the variant form from a copied address with the parent's photo field", async () => {
+      history.replaceState(
+        null,
+        "",
+        "/products/product/p1/category/c1/edit-variant/v1?field=image",
+      );
+      const { el } = await mountWidget<ProductsScreen>("dashboard-products-screen", {
+        api: stubApi({
+          listProducts: async () => withVariant,
+          getProductEditor: async () => ({ ...value, variants: withVariant[0]!.variants }),
+        }),
+      });
+      const child = () => editor(el).shadowRoot!.querySelector("dashboard-variant-form");
+      await expect.poll(() => child()?.open).toBe(true);
+      expect(child()!.value?.name).toBe("Half portion");
+      await expect.poll(() => editor(el).shadowRoot!.activeElement).toBe(child());
+      expect(location.search).toBe("?field=image");
+      await userEvent.keyboard("{Escape}");
+      await expect.poll(() => location.pathname).toBe("/products/product/p1/category/c1");
+      expect(editor(el).open).toBe(true);
+      await userEvent.keyboard("{Escape}");
+      await expect.poll(() => location.pathname).toBe("/products/category/c1");
+      expect(location.search).toBe("");
+      await expect.poll(() => editor(el).open).toBe(false);
+    });
+
+    it("clears a copied variant address that names no product", async () => {
+      history.replaceState(null, "", "/products/category/c1/edit-variant/v1");
+      const { el } = await mountWidget<ProductsScreen>("dashboard-products-screen", {
+        api: stubApi(),
+      });
+      await flush(el);
+      expect(location.pathname).toBe("/products/category/c1");
+      expect(editor(el).open).toBe(false);
+    });
+
     it("keeps both saved product flags and the variant flag when the bulk refresh fails", async () => {
       const viewport = [innerWidth, innerHeight] as const;
       onTestFinished(() => page.viewport(...viewport));
@@ -4935,10 +4971,10 @@ it.each([true, false])(
   },
 );
 
-it.each(["p1", "v1"])(
-  "leaves the Products list open after clearing the address of deleted %s",
-  async (id) => {
-    history.replaceState(null, "", `/products/product/${id}`);
+it.each(["/products/product/p1", "/products/product/v1", "/products/product/p1/edit-variant/v1"])(
+  "clears the address %s when its product was deleted",
+  async (address) => {
+    history.replaceState(null, "", address);
     const api = stubApi({ listProducts: vi.fn().mockResolvedValue([]) });
     const { el } = await mountWidget<ProductsScreen>("dashboard-products-screen", { api });
     await flush(el);

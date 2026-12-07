@@ -1,3 +1,7 @@
+import {
+  ProductVariantSelection,
+  type ProductVariantAddress,
+} from "../screens/product-variant-address.js";
 import { takesExtras } from "@waitron/menu/src/unit-extras.js";
 import { staffUnitPresentation } from "@waitron/menu/src/unit-presentation.js";
 import {
@@ -413,6 +417,9 @@ export class ProductEditor extends LitElement {
   @state() private unitUsageUnavailable = false;
   #unitUsageGeneration = 0;
   #variantReturn: { index: number | null; row: boolean; scrollTop: number } | null = null;
+  @property({ attribute: false }) variantAddress?: ProductVariantAddress;
+  @property({ attribute: false }) variantId: string | null = null;
+  readonly #variantSelection = new ProductVariantSelection();
   @state() private variantOpen = false;
   /** Which variant the variant window is editing, or null while it is adding a new one. */
   @state() private variantIndex: number | null = null;
@@ -496,11 +503,15 @@ export class ProductEditor extends LitElement {
       this.variantIndex = null;
       this.#detailsStartOpen = this.value === null;
       this.#variantProblems = new Map();
-      if (this.open && this.initialField === "image") this.#focusField = this.initialField;
+      this.#variantSelection.reset();
+      if (this.open && this.initialField === "image" && this.variantId === null)
+        this.#focusField = this.initialField;
       this.#draftScope?.dispose();
       this.#draftScope = undefined;
       this.#baseline = undefined;
     }
+    if (this.open && (changed.has("variantId") || changed.has("value") || changed.has("open")))
+      this.restoreVariant(changed.get("variantId") != null);
     if (!this.open) {
       this.#draftScope?.dispose();
       this.#draftScope = undefined;
@@ -984,12 +995,36 @@ export class ProductEditor extends LitElement {
     this.openVariant(null, "menu");
   }
 
+  private variantHref(id: string): string | null {
+    const parent = this.value?.id;
+    return parent === undefined ? null : (this.variantAddress?.href(parent, id) ?? null);
+  }
+
+  private restoreVariant(wasLinked: boolean): void {
+    const id = this.variantId;
+    if (id === null) {
+      if (wasLinked && this.variantOpen) this.closeVariant();
+      return;
+    }
+    const index = this.#variantSelection.resolve(
+      id,
+      this.value?.variants ?? [],
+      this.draft.variants,
+    );
+    if (index < 0) {
+      if (this.variantOpen) this.closeVariant();
+      this.variantAddress?.reject(id);
+    } else if (!this.variantOpen || this.variantIndex !== index) {
+      this.openVariant(index, "row");
+    }
+  }
+
   private openVariant(index: number | null, via: "row" | "menu"): void {
-    const body = this.shadowRoot!.querySelector("wt-modal")!.shadowRoot!.querySelector(".body")!;
+    const body = this.shadowRoot?.querySelector("wt-modal")?.shadowRoot?.querySelector(".body");
     this.#variantReturn = {
       index,
       row: via === "row",
-      scrollTop: body.scrollTop,
+      scrollTop: body?.scrollTop ?? 0,
     };
     this.variantIndex = index;
     this.variantOpen = true;
@@ -1032,6 +1067,8 @@ export class ProductEditor extends LitElement {
   }
 
   private closeVariant(): void {
+    const id = this.variantIndex === null ? undefined : this.draft.variants[this.variantIndex]?.id;
+    if (id !== undefined) this.variantAddress?.close(id);
     this.variantOpen = false;
     this.variantIndex = null;
     void this.returnVariantFocus();
@@ -1044,11 +1081,9 @@ export class ProductEditor extends LitElement {
       index === null
         ? [...this.draft.variants, event.detail.value]
         : this.draft.variants.map((variant, i) => (i === index ? event.detail.value : variant));
-    this.variantOpen = false;
-    this.variantIndex = null;
     this.change("variants", variants);
     this.shadowRoot!.querySelector("dashboard-variant-form")!.closeSaved(event.detail.value);
-    void this.returnVariantFocus();
+    this.closeVariant();
   }
 
   private kitchenSummary(): SummaryField[] {
@@ -1556,10 +1591,12 @@ export class ProductEditor extends LitElement {
         <legend class="group-label has-help">
           ${t("editor.variants")}${this.help(t("editor.variants"), "help.products.variants", "products.variants")}
         </legend>
+        ${this.#variantSelection.notice()}
         ${
           variants.length
             ? html`<dashboard-variant-table
                 .variants=${this.draft.variants}
+                .editHref=${(id: string) => this.variantHref(id)}
                 basePrice=${this.draft.unitPrice ?? ""}
                 unitLabel=${this.unitShortLabel || t("editor.unit_each")}
                 .busy=${this.suspended}
@@ -1590,6 +1627,9 @@ export class ProductEditor extends LitElement {
                 }}
                 @wt-edit=${(event: CustomEvent<{ index: number; via: "row" | "menu" }>) => {
                   event.stopPropagation();
+                  const variant = this.draft.variants[event.detail.index];
+                  if (variant?.active && variant.id !== undefined && this.variantHref(variant.id))
+                    this.variantAddress?.open(variant.id);
                   this.openVariant(event.detail.index, event.detail.via);
                 }}
                 @wt-open=${(event: CustomEvent<{ index: number }>) => {

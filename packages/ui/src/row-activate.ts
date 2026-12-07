@@ -16,6 +16,7 @@ interface RowLinkOptions {
   label: string;
   href: string;
   draggable?: boolean;
+  disabled?: boolean;
   onClick: (opener: HTMLElement) => void;
   test?: string;
 }
@@ -44,7 +45,7 @@ export const rowActivateButtonStyles = css`
     z-index: 0;
   }
 
-  .row-activate:disabled {
+  .row-activate:is(:disabled, [aria-disabled="true"]) {
     cursor: default;
   }
 
@@ -111,9 +112,13 @@ export function rowActivate(options: RowActivateOptions | RowLinkOptions): Templ
       data-test=${test ?? nothing}
       href=${options.href}
       draggable=${options.draggable ?? nothing}
+      aria-disabled=${options.disabled ? "true" : nothing}
       data-own-click
-      @click=${(event: MouseEvent) =>
-        followRowLink(event, () => options.onClick(event.currentTarget as HTMLElement))}
+      @auxclick=${options.disabled ? (event: MouseEvent) => event.preventDefault() : nothing}
+      @click=${(event: MouseEvent) => {
+        if (options.disabled) event.preventDefault();
+        else followRowLink(event, () => options.onClick(event.currentTarget as HTMLElement));
+      }}
     ></a>`;
   }
   return html`<button

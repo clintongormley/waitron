@@ -5282,6 +5282,10 @@ that menu in a new tab. A product staged for the first time opens over Products 
 Back closes the product editor and keeps staged Structure work. Save updates the product
 immediately. Closing the editor returns focus to the Structure row’s actions or photo.
 
+In Products and Menu Structure, a saved variant’s row and **Edit** link to its small form over the
+same product editor. Back closes the form and keeps the product draft. Save in the small form stages
+the variant in that draft.
+
 The product editor (`apps/dashboard/src/widgets/product-editor.ts`) is three cards (see "Lay out a
 long form in a dialog as cards" below):
 

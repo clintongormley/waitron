@@ -293,3 +293,32 @@ it("leaves browser gestures on a row link alone", async () => {
   }
   expect(onClick).not.toHaveBeenCalled();
 });
+
+it("keeps a busy row link focusable and blocks both click gestures", async () => {
+  const onClick = vi.fn();
+  const el = await mount("<div></div>");
+  const options = { label: "Edit: Starters", href: "/items/starters", onClick, disabled: true };
+  render(rowActivate(options), el);
+  const link = el.querySelector<HTMLAnchorElement>("a[href]")!;
+  link.focus();
+  expect(document.activeElement).toBe(link);
+  expect(link.getAttribute("aria-disabled")).toBe("true");
+  for (const [type, button] of [
+    ["click", 0],
+    ["auxclick", 1],
+  ] as const) {
+    const event = new MouseEvent(type, { button, cancelable: true });
+    let blocked = false;
+    link.addEventListener(
+      type,
+      (event) => {
+        blocked = event.defaultPrevented;
+        event.preventDefault();
+      },
+      { once: true },
+    );
+    link.dispatchEvent(event);
+    expect(blocked).toBe(true);
+  }
+  expect(onClick).not.toHaveBeenCalled();
+});

@@ -26,6 +26,7 @@ import {
 import "../widgets/product-browser.js";
 import { productsAddAction, productsAddActionStyles } from "./products-add-action.js";
 import { ProductsEditorHistory, type ProductsEditorAddress } from "./products-editor-history.js";
+import { ProductVariantAddress, variantNavigationScopes } from "./product-variant-address.js";
 import { offMenusSentence } from "../widgets/off-menus.js";
 import {
   deleteExtraListWarning,
@@ -151,6 +152,8 @@ export class ProductsScreen extends LitElement {
     () => {
       if (this.#url.read("dashboard") !== "products") return;
       this.categoryId = this.#url.read("category");
+      if (this.#url.read("product") === null) this.#variants.clear();
+      this.requestUpdate();
       const address = this.#history.accept(this.#editor.open);
       if (address === undefined) return;
       if (this.#editor.open || this.#editor.reading) this.#editor.close();
@@ -160,8 +163,14 @@ export class ProductsScreen extends LitElement {
     dashboardPath,
   );
   readonly #history = new ProductsEditorHistory(this.#url);
+  readonly #variants = new ProductVariantAddress(this.#url, "product");
+
+  navigationScopes(destination: URL): readonly object[] | undefined {
+    return variantNavigationScopes(destination, this.renderRoot);
+  }
   readonly #editor = new ProductEditorDialog(this, {
     api: () => this.api,
+    variantAddress: () => this.#variants,
     canExport: () => this.canExport,
     choices: () => this.#editorChoices(),
     clearError: () => this.#showError(null),

@@ -231,6 +231,10 @@ it to add nothing. On the till's order lines, a receipt and a station ticket, a 
 after its product's name, in brackets, such as Coffee (Large), and the sales report lists each
 variant under its product. So name a variant by what sets it apart: Large, not Large coffee.
 
+To edit a saved variant in another tab, Ctrl-click or Cmd-click its row or **Edit** in the
+product editor. This opens the small variant form over the same editor in **Products** or
+**Menu Structure**. Save the variant form, then save the product to keep your changes.
+
 The product keeps its own price field. Once the product has an Active variant, the field's label
 starts **Base price**, because a variant you leave without a price of its own sells at it. That
 variant's empty price shows the base price with an arrow in its window and in muted text in the

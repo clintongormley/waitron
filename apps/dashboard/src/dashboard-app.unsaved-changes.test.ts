@@ -1,6 +1,7 @@
+import { observeNavigation } from "@waitron/ui/src/navigation-guard.js";
 import { mediaTestReference, useMediaPresentations } from "@waitron/ui/src/test-helpers.js";
 import { render } from "lit";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { leaveCoordinatorFor, navigationGuardFor, type WtInput } from "@waitron/ui";
 import type { DashboardApi, MenuPreview, Product } from "./api/client.js";
 import type { OwnProfile } from "./api/account-api.js";
@@ -9,6 +10,7 @@ import {
   menuProduct,
   menuProductApi,
   menuProductEditorValue,
+  menuProductVariant,
 } from "./testing/menu-product-fixture.js";
 import { currentLocale, setLocale } from "./i18n/t.js";
 import type { MenuStructureTable } from "./widgets/menu-structure-table.js";
@@ -1675,78 +1677,107 @@ it("asks about an edited placement on Back while keeping the staged Structure ch
 });
 
 describe("a Structure tab product row's Edit product link under the app's link router", () => {
-  it("closes on Back and asks about only the edited product while keeping staged Structure work", async () => {
-    const fixture = menuProductApi();
-    const m = await mount({
-      ...fixture,
-      listLibraryProducts: async () => [
-        menuProduct,
-        { ...menuProduct, id: "p-salad", name: "Salad" },
-      ],
-      getMe: async () => ({
-        personId: "p1",
-        displayName: "Ada",
-        email: "ada@example.com",
-        roleIds: ["manager"],
-        locale: "en-GB",
-        venueLocale: "en-GB",
-        sessionDefault: "en-GB",
-        venueName: "Venue",
-        permissions: ["menu.manage", "venue.view", "product.manage"],
-        modules: [],
-      }),
-      getMenuStructure: async (id) => {
-        const structure = await fixture.getMenuStructure!(id);
-        return {
-          ...structure,
-          nodes: [
-            ...structure.nodes,
-            {
-              memberId: "m-salad",
-              ref: { kind: "product", productId: "p-salad" },
-            },
-          ],
-        };
-      },
-    });
-    const address = "/menus/menu/menu-one/view/structure";
-    const productAddress = `${address}/edit-product/p-burger`;
-    await navigationGuardFor(window)!.write(address);
-    const root = m.app.shadowRoot!.querySelector("dashboard-menus-screen")!.shadowRoot!;
-    const editor = () => root.querySelector<ProductEditor>("dashboard-product-editor")!;
-    const salad = page.getByRole("button", { name: "Actions: Salad" });
-    await userEvent.click(salad);
-    await userEvent.click(page.getByRole("button", { name: "Remove", exact: true }));
-    const open = async () => {
-      await userEvent.click(page.getByRole("button", { name: "Actions: Burger" }));
-      await userEvent.click(page.getByRole("link", { name: "Edit product" }));
-      await expect.poll(() => location.pathname).toBe(productAddress);
-      await expect.poll(() => editor().open).toBe(true);
-    };
-    await open();
-    history.back();
-    await expect.poll(() => location.pathname).toBe(address);
-    await expect.poll(() => editor().open).toBe(false);
-    expect(m.question.open).toBe(false);
-    await open();
-    const field = editor().shadowRoot!.querySelector<WtInput>('wt-input[name="name"]')!;
-    await userEvent.fill(field.shadowRoot!.querySelector("input")!, "Edited Burger");
-    history.back();
-    await expect.poll(() => m.question.open).toBe(true);
-    await choose(m, "keep");
-    await expect.poll(() => location.pathname).toBe(productAddress);
-    expect(editor().currentValue.name).toBe("Edited Burger");
-    history.back();
-    await expect.poll(() => m.question.open).toBe(true);
-    await choose(m, "discard");
-    await expect.poll(() => location.pathname).toBe(address);
-    await expect.poll(() => editor().open).toBe(false);
-    expect(salad.elements()).toHaveLength(0);
-    expect(
-      root.querySelector<HTMLElementTagNameMap["wt-button"]>('[data-test="structure-save"]')!
-        .disabled,
-    ).toBe(false);
-  });
+  it.each(["product", "variant"] as const)(
+    "asks about the edited %s while keeping staged work in Menu Structure",
+    async (edited) => {
+      const parent = { ...menuProduct, variants: [menuProductVariant] };
+      const fixture = menuProductApi(parent);
+      const m = await mount({
+        ...fixture,
+        listLibraryProducts: async () => [parent, { ...menuProduct, id: "p-salad", name: "Salad" }],
+        getMe: async () => ({
+          personId: "p1",
+          displayName: "Ada",
+          email: "ada@example.com",
+          roleIds: ["manager"],
+          locale: "en-GB",
+          venueLocale: "en-GB",
+          sessionDefault: "en-GB",
+          venueName: "Venue",
+          permissions: ["menu.manage", "venue.view", "product.manage"],
+          modules: [],
+        }),
+        getMenuStructure: async (id) => {
+          const structure = await fixture.getMenuStructure!(id);
+          return {
+            ...structure,
+            nodes: [
+              ...structure.nodes,
+              {
+                memberId: "m-salad",
+                ref: { kind: "product", productId: "p-salad" },
+              },
+            ],
+          };
+        },
+      });
+      const address = "/menus/menu/menu-one/view/structure";
+      const productAddress = `${address}/edit-product/p-burger`;
+      await navigationGuardFor(window)!.write(address);
+      const root = m.app.shadowRoot!.querySelector("dashboard-menus-screen")!.shadowRoot!;
+      const editor = () => root.querySelector<ProductEditor>("dashboard-product-editor")!;
+      const salad = page.getByRole("button", { name: "Actions: Salad" });
+      await userEvent.click(salad);
+      await userEvent.click(page.getByRole("button", { name: "Remove", exact: true }));
+      const open = async () => {
+        await userEvent.click(page.getByRole("button", { name: "Actions: Burger" }));
+        await userEvent.click(page.getByRole("link", { name: "Edit product" }));
+        await expect.poll(() => location.pathname).toBe(productAddress);
+        await expect.poll(() => editor().open).toBe(true);
+      };
+      await open();
+      history.back();
+      await expect.poll(() => location.pathname).toBe(address);
+      await expect.poll(() => editor().open).toBe(false);
+      expect(m.question.open).toBe(false);
+      await open();
+      const childAddress = `${productAddress}/edit-variant/half`;
+      const child = () => editor().shadowRoot!.querySelector("dashboard-variant-form")!;
+      const edit = edited === "variant";
+      const nameField = (root: ShadowRoot) =>
+        root.querySelector<WtInput>('wt-input[name="name"]')!.shadowRoot!.querySelector("input")!;
+      await userEvent.fill(nameField(editor().shadowRoot!), "Edited Burger");
+      if (edit) {
+        const table = editor().shadowRoot!.querySelector("dashboard-variant-table")!;
+        table.shadowRoot!.querySelector<HTMLElement>('[data-test="edit-row-0"]')!.click();
+        await expect.poll(() => location.pathname).toBe(childAddress);
+        await expect.poll(() => child().open).toBe(true);
+        await userEvent.fill(nameField(child().shadowRoot!), "Edited Half");
+      }
+      history.back();
+      await expect.poll(() => m.question.open).toBe(true);
+      await choose(m, "keep");
+      await expect.poll(() => location.pathname).toBe(edit ? childAddress : productAddress);
+      expect(editor().currentValue.name).toBe("Edited Burger");
+      if (edit) expect(nameField(child().shadowRoot!).value).toBe("Edited Half");
+      history.back();
+      await expect.poll(() => m.question.open).toBe(true);
+      await choose(m, "discard");
+      await expect.poll(() => location.pathname).toBe(edit ? productAddress : address);
+      await expect.poll(() => editor().open).toBe(edit);
+      if (edit) {
+        await expect.poll(() => child().open).toBe(false);
+        expect(editor().currentValue.name).toBe("Edited Burger");
+        expect(editor().currentValue.variants[0]?.name).toBe("Half portion");
+        expect(m.question.open).toBe(false);
+        history.forward();
+        await expect.poll(() => child().open).toBe(true);
+        await userEvent.fill(nameField(child().shadowRoot!), "Discarded Half");
+        await userEvent.click(
+          child().shadowRoot!.querySelector<HTMLElement>('[data-test="variant-cancel"]')!,
+        );
+        await expect.poll(() => location.pathname).toBe(productAddress);
+        expect(child().open).toBe(false);
+        expect(editor().currentValue.variants[0]?.name).toBe("Half portion");
+        expect(m.question.open).toBe(false);
+      }
+      expect(salad.elements()).toHaveLength(0);
+      expect(
+        root.querySelector<HTMLElementTagNameMap["wt-button"]>('[data-test="structure-save"]')!
+          .disabled,
+      ).toBe(false);
+    },
+  );
 
   it("is routed in the app to that product's editor", async () => {
     const m = await mount({
@@ -1846,6 +1877,80 @@ describe("Products browser history", () => {
     await editor().updateComplete;
     expect(editor().currentValue.name).toBe(value);
   }
+
+  it("opens and revisits a variant Edit link over an unsaved Products editor", async () => {
+    const product = { ...menuProduct, variants: [menuProductVariant] };
+    const m = await onProducts("/products", {
+      ...menuProductApi(product),
+      listProducts: async () => [product],
+    });
+    await editBurger(m);
+    const address = "/products/product/p-burger/edit-variant/half";
+    const table = () => m.editor().shadowRoot!.querySelector("dashboard-variant-table")!;
+    const child = () => m.editor().shadowRoot!.querySelector("dashboard-variant-form");
+    const row = table().shadowRoot!.querySelector<HTMLElement>('[data-test="edit-row-0"]')!;
+    const push = vi.spyOn(history, "pushState");
+    row.click();
+    await expect.poll(() => location.pathname).toBe(address);
+    expect(push).toHaveBeenCalledOnce();
+    push.mockRestore();
+    await expect.poll(() => child()?.open).toBe(true);
+    history.back();
+    await expect.poll(() => child()?.open).toBe(false);
+    history.forward();
+    await expect.poll(() => child()?.open).toBe(true);
+    expect(m.question.open).toBe(false);
+    expect(m.editor().currentValue.name).toBe("Edited Burger");
+    const form = child()!;
+    await userEvent.fill(
+      form
+        .shadowRoot!.querySelector<WtInput>('wt-input[name="name"]')!
+        .shadowRoot!.querySelector("input")!,
+      "Edited Half",
+    );
+    await userEvent.click(
+      form.shadowRoot!.querySelector<HTMLElement>('[data-test="variant-save"]')!,
+    );
+    await expect.poll(() => location.pathname).toBe("/products/product/p-burger");
+    expect(form.open).toBe(false);
+    expect(m.editor().currentValue.variants[0]?.name).toBe("Edited Half");
+    expect(m.question.open).toBe(false);
+  });
+
+  it("steps off a variant's old Forward entry when it has been removed in the Products draft", async () => {
+    const product = { ...menuProduct, variants: [menuProductVariant] };
+    const m = await onProducts("/products", {
+      ...menuProductApi(product),
+      listProducts: async () => [product],
+    });
+    await editBurger(m);
+    const parent = "/products/product/p-burger";
+    const childAddress = `${parent}/edit-variant/half`;
+    const editorRoot = m.editor().shadowRoot!;
+    const table = editorRoot.querySelector("dashboard-variant-table")!;
+    const child = () => editorRoot.querySelector("dashboard-variant-form");
+    table.shadowRoot!.querySelector<HTMLElement>('[data-test="edit-row-0"]')!.click();
+    await expect.poll(() => location.pathname).toBe(childAddress);
+    await expect.poll(() => child()?.open).toBe(true);
+    history.back();
+    await expect.poll(() => child()?.open).toBe(false);
+    const actions = table.shadowRoot!.querySelector("wt-row-actions")!;
+    actions.show();
+    await userEvent.click(actions.querySelector<HTMLElement>('[data-test="remove-0"]')!);
+    await expect.poll(() => m.editor().currentValue.variants[0]?.active).toBe(false);
+    const accepted: string[] = [];
+    onTestFinished(observeNavigation(window, () => accepted.push(location.pathname)));
+    history.forward();
+    await expect.poll(() => accepted).toEqual([childAddress, parent]);
+    expect(editorRoot.querySelector('[data-test="variant-unavailable"]')).toBeNull();
+    expect(m.editor().currentValue.name).toBe("Edited Burger");
+    expect(child()?.open).toBe(false);
+    history.back();
+    await expect.poll(() => m.question.open).toBe(true);
+    await choose(m, "discard");
+    await expect.poll(() => location.pathname).toBe("/products");
+    expect(m.editor().open).toBe(false);
+  });
 
   it("keeps the draft on Keep editing and returns to Products on Discard", async () => {
     const m = await onProducts();
