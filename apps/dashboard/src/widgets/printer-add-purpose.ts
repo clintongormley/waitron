@@ -116,7 +116,7 @@ export const printerPurposeStyles = css`
     align-items: flex-start;
     gap: var(--wt-space-2);
     padding-block: var(--wt-space-3);
-    min-block-size: 44px;
+    min-block-size: var(--wt-tap-min);
     cursor: pointer;
   }
   .printer-purpose-choice input {
@@ -140,11 +140,11 @@ export const printerPurposeStyles = css`
     }
     .printer-purpose-choice input:checked::before {
       content: "";
-      inline-size: 0.6em;
-      block-size: 0.35em;
+      inline-size: calc(var(--wt-font-size-md) * 0.6);
+      block-size: calc(var(--wt-font-size-md) * 0.35);
       border: solid currentColor;
       border-width: 0 0 2px 2px;
-      transform: translateY(-0.1em) rotate(-45deg);
+      transform: translateY(calc(var(--wt-font-size-md) * -0.1)) rotate(-45deg);
     }
     .printer-purpose-choice input:disabled {
       opacity: 0.5;

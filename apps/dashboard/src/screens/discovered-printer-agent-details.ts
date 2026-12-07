@@ -26,6 +26,16 @@ export function discoveredPrinterAgentDetails(
   `;
 }
 
+export function discoveredPrinterLabel(device: DiscoveredPrinter): string {
+  if (device.name != null && device.name !== "")
+    return device.ippOnly && device.host
+      ? `${device.name} (${device.serverName || device.host})`
+      : device.name;
+  const parts = [device.make, device.model].filter((x): x is string => x != null && x !== "");
+  if (parts.length > 0) return parts.join(" ");
+  return device.localKey ?? device.host ?? "";
+}
+
 export function printerConnection(
   device: DiscoveredPrinter,
   { office = false, distinguish = false, portable = false } = {},

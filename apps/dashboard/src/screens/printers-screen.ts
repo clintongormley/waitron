@@ -46,6 +46,7 @@ import { canViewPrintout, PrintQueuePreview, reprintNotice } from "./print-queue
 import {
   deviceKey,
   discoveryStyles,
+  focusFoundPrinter,
   foundPrinters,
   reportKey,
   type FoundPrinter,
@@ -53,6 +54,7 @@ import {
 } from "./discovered-printers.js";
 import {
   discoveredPrinterAgentDetails,
+  discoveredPrinterLabel,
   printerConnection,
   wrappedBluetoothAddress,
 } from "./discovered-printer-agent-details.js";
@@ -697,7 +699,7 @@ export class PrintersScreen extends LitElement {
     this.#printerNameFeedback.reset();
     this.errorKey = null;
     const key = deviceKey(device);
-    const name = device.retainedName ?? this.discoveredNames[key] ?? this.#discoveredLabel(device);
+    const name = device.retainedName ?? this.discoveredNames[key] ?? discoveredPrinterLabel(device);
     this.discoveredNames = { ...this.discoveredNames, [key]: name };
     const modal = this.renderRoot.querySelector<WtModal>("[data-test=name-printer-modal]");
     if (modal) modal.open = true;
@@ -1646,7 +1648,7 @@ export class PrintersScreen extends LitElement {
     entry: PagePrinterEntry,
     distinguish: boolean,
   ): void {
-    const label = this.#discoveredLabel(device);
+    const label = discoveredPrinterLabel(device);
     this.addingPagePrinter = {
       rowKey,
       device,
@@ -1714,7 +1716,7 @@ export class PrintersScreen extends LitElement {
       device.retainedName ??
       this.discoveredNames[key] ??
       this.#disabledPrinter(device)?.name ??
-      this.#discoveredLabel(device)
+      discoveredPrinterLabel(device)
     ).trim();
     this.#printerNameFeedback.press();
     if (!name) {
@@ -4468,22 +4470,12 @@ export class PrintersScreen extends LitElement {
     </wt-modal>`;
   }
 
-  #discoveredLabel(device: DiscoveredPrinter): string {
-    if (device.name != null && device.name !== "")
-      return device.ippOnly && device.host
-        ? `${device.name} (${device.serverName || device.host})`
-        : device.name;
-    const parts = [device.make, device.model].filter((x): x is string => x != null && x !== "");
-    if (parts.length > 0) return parts.join(" ");
-    return device.localKey ?? device.host ?? "";
-  }
-
   #renderPrinterName(): TemplateResult | typeof nothing {
     const d = this.namingPrinter;
     if (!d) return nothing;
     const opening = this.#printerNameOpening;
     const key = deviceKey(d);
-    const name = d.retainedName ?? this.discoveredNames[key] ?? this.#discoveredLabel(d);
+    const name = d.retainedName ?? this.discoveredNames[key] ?? discoveredPrinterLabel(d);
     const nameError =
       this.purposeRefused.name ??
       (this.#printerNameFeedback.attempted && !name.trim() ? t("form.name_required") : "");
@@ -4492,14 +4484,14 @@ export class PrintersScreen extends LitElement {
     return html`<wt-modal
       size="standard"
       data-test="name-printer-modal"
-      heading=${fill("printers.purpose_setup", { device: d.retainedName ?? this.#discoveredLabel(d) })}
+      heading=${fill("printers.purpose_setup", { device: d.retainedName ?? discoveredPrinterLabel(d) })}
       description=${`${t("devices.receipt_printer_now")} · ${printerConnection(d)}`}
       .open=${true}
       .beforeClose=${this.#printerNameLeave ? this.#beforePrinterNameClose : undefined}
       @wt-close=${() => {
         if (opening !== this.#printerNameOpening) return;
         this.#finishPrinterName(opening);
-        void this.#focusFoundPrinter(`register-${reportKey(d)}`);
+        void focusFoundPrinter(this, `register-${reportKey(d)}`);
       }}
       @keydown=${(event: KeyboardEvent) => submitOnEnter(event, this.renderRoot.querySelector("[data-test=confirm-add-printer]"))}
     >
@@ -4583,7 +4575,7 @@ export class PrintersScreen extends LitElement {
       @keydown=${(event: KeyboardEvent) => submitOnEnter(event, this.renderRoot.querySelector("[data-test=confirm-pair]"))}
     >
       <div class="form-fields">
-        <p class="hint">${this.#discoveredLabel(d)} · ${d.localKey}</p>
+        <p class="hint">${discoveredPrinterLabel(d)} · ${d.localKey}</p>
         <wt-input
           required
           name="pin"
@@ -4648,17 +4640,7 @@ export class PrintersScreen extends LitElement {
   }
 
   #actionLabel(words: StringKey, d: DiscoveredPrinter): string {
-    return `${t(words)} ${this.#discoveredLabel(d)}`;
-  }
-
-  async #focusFoundPrinter(action: string): Promise<void> {
-    await this.updateComplete;
-    const table = this.renderRoot.querySelector<WtDataTable>("[data-test=discovered-table]");
-    const found = this.renderRoot.querySelector<WtModal>("[data-test=new-printer-modal]");
-    await found?.updateComplete;
-    await table?.updateComplete;
-    if (!found?.open) return;
-    table?.shadowRoot?.querySelector<HTMLElement>(`[data-test=${CSS.escape(action)}]`)?.focus();
+    return `${t(words)} ${discoveredPrinterLabel(d)}`;
   }
 
   #officeAction(
@@ -4745,7 +4727,7 @@ export class PrintersScreen extends LitElement {
       @page-printer-add-closed=${() => {
         if (this.addingPagePrinter !== adding) return;
         this.addingPagePrinter = null;
-        void this.#focusFoundPrinter(`add-page-printer-${reportKey(adding.device)}`);
+        void focusFoundPrinter(this, `add-page-printer-${reportKey(adding.device)}`);
       }}
     ></dashboard-printer-add-purpose>`;
   }
@@ -4807,7 +4789,7 @@ export class PrintersScreen extends LitElement {
           other !== d &&
           other.transport === "bluetooth" &&
           other.agentId === d.agentId &&
-          this.#discoveredLabel(other) === this.#discoveredLabel(d),
+          discoveredPrinterLabel(other) === discoveredPrinterLabel(d),
       );
     const columns: DataTableColumn<DiscoveredPrinter>[] = [
       {
@@ -4821,7 +4803,7 @@ export class PrintersScreen extends LitElement {
           >
             <div part="found-printer-name">
               <strong
-                >${added ? (this.pagePrinters.find(({ id }) => id === added.id)?.name ?? added.name) : this.#discoveredLabel(d)}</strong
+                >${added ? (this.pagePrinters.find(({ id }) => id === added.id)?.name ?? added.name) : discoveredPrinterLabel(d)}</strong
               >
               <wt-lozenge wrap
                 >${t(office.has(d) || added ? "printers.purpose_office_kind" : "devices.receipt_printer_now")}</wt-lozenge

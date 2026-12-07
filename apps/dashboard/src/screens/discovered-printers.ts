@@ -1,4 +1,5 @@
-import { css } from "lit";
+import { css, type LitElement } from "lit";
+import type { WtDataTable, WtModal } from "@waitron/ui";
 import type { DiscoveredPrinter, PagePrinterEntry, PrintAgentRow } from "../api/printing-api.js";
 import type { StringKey } from "../i18n/strings.js";
 
@@ -34,6 +35,16 @@ export function deviceKey(device: DiscoveredPrinter): string {
 /** One agent's report of one device, where `FoundPrinter.key` spans the agents. */
 export function reportKey(device: DiscoveredPrinter): string {
   return `${device.agentId}:${deviceKey(device)}`;
+}
+
+export async function focusFoundPrinter(screen: LitElement, action: string): Promise<void> {
+  await screen.updateComplete;
+  const table = screen.renderRoot.querySelector<WtDataTable>("[data-test=discovered-table]");
+  const found = screen.renderRoot.querySelector<WtModal>("[data-test=new-printer-modal]");
+  await found?.updateComplete;
+  await table?.updateComplete;
+  if (!found?.open) return;
+  table?.shadowRoot?.querySelector<HTMLElement>(`[data-test=${CSS.escape(action)}]`)?.focus();
 }
 
 const OTHER_AGENT = 2;
@@ -110,7 +121,7 @@ export const discoveryStyles = css`
   }
   wt-data-table[data-test="discovered-table"]::part(printer-meta) {
     margin-block-start: var(--wt-space-1);
-    font-size: 0.8125rem;
+    font-size: calc((var(--wt-font-size-sm) + var(--wt-font-size-md)) / 2);
   }
   .scan-actions [role="status"] {
     font-size: var(--wt-font-size-sm);
@@ -136,18 +147,18 @@ export const discoveryStyles = css`
   }
   wt-data-table::part(page-printer-error) {
     display: block;
-    max-inline-size: min(28vw, 17rem);
+    max-inline-size: min(28vw, calc(var(--wt-space-4) * 17));
     color: var(--wt-color-danger);
     font-size: var(--wt-font-size-sm);
   }
   wt-data-table::part(page-printer-hint) {
     display: block;
-    max-inline-size: min(28vw, 17rem);
+    max-inline-size: min(28vw, calc(var(--wt-space-4) * 17));
     font-size: var(--wt-font-size-sm);
   }
   wt-data-table::part(page-printer-action) {
     display: block;
-    max-inline-size: min(40vw, 17rem);
+    max-inline-size: min(40vw, calc(var(--wt-space-4) * 17));
   }
 
   wt-data-table::part(bluetooth-actions) {
@@ -157,7 +168,7 @@ export const discoveryStyles = css`
     gap: var(--wt-space-2);
     align-items: center;
     inline-size: max-content;
-    max-inline-size: min(40vw, 20rem);
+    max-inline-size: min(40vw, calc(var(--wt-space-4) * 20));
     /* A button's label stays on one line: the cap gives way to the widest one instead. */
     min-width: min-content;
     white-space: nowrap;
