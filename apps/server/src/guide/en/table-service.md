@@ -1491,11 +1491,11 @@ your waiter** where a tip is offered) goes on to Pay.
 On a device that can take a card, the guest's bill also offers **Leave a tip?**, with 5, 10 or 15%
 of the bill. **Done · hand back to your waiter** goes on to Pay, which shows the bill and the tip.
 The tip is charged with the card payment that follows. A cash payment takes the bill only, and
-**Split equally**, **Items** or **An amount** drops the tip, as it drops one you typed.
+**Split equally**, **Items** or **An amount** drops the tip.
 On a wide screen, take the payment in the order column on the right.
 To leave **Pay**, use your browser’s Back button or back gesture until you return to the Counter
 order or the table’s bill. From a guest’s share, Back takes you to **Split equally** first. If you have
-entered an amount, choose **Keep editing** to stay on Pay or **Discard** to leave.
+entered an amount, or the guest left a tip, choose **Keep editing** to stay on Pay or **Discard** to leave.
 To close the QR camera and stay in **Pay**, go Back once in your browser.
 For a full invoice, choose **Full invoice instead** below the choice of what this guest pays ([Issue a full invoice](table-service.md#full-invoice)).
 Items paid on their own with **Items** get a receipt of their own, unless Pay shows **Full invoice**
