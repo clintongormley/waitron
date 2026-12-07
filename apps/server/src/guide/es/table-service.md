@@ -1339,7 +1339,7 @@ Toca una mesa libre para sentar a un grupo. Cuando la pantalla muestre una reser
 de llegada para abrir el pedido con el nombre y el número de comensales de la reserva. También
 puedes sentar a un grupo sin reserva debajo de la tarjeta. La reserva sigue asignada a la mesa.
 
-Si la mesa sigue ocupada a la hora de la reserva, **Otras tareas** muestra la hora y la mesa
+Si la mesa sigue ocupada a la hora de la reserva, **Otras tareas** muestra la reserva
 durante 30 minutos como máximo. Toca **Mover la reserva**, elige una mesa libre y confirma.
 Si esa mesa tiene otra reserva pendiente o para más tarde ese día, verás su hora antes de
 confirmar. Los clientes que ya están sentados conservan su mesa y su pedido.

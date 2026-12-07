@@ -1254,7 +1254,7 @@ Tap a free table to seat a party. When the seating screen shows a booking, tap i
 to open the order with the name and guest count from the booking. You can also seat a walk-in below
 the booking card. The booking stays assigned to the table.
 
-If the table is still taken when the booking is due, **Other jobs** shows the time and table
+If the table is still taken when the booking is due, **Other jobs** shows the booking
 for up to 30 minutes. Tap **Move the booking**, choose a free table and confirm. If that table has
 another booking still waiting or later that day, you see its time before you confirm. The guests
 who are already seated keep their table and order.
