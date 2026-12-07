@@ -396,6 +396,36 @@ it("choosing the manager's own day sends them to My hours and opens no editor", 
   expect(ownHours?.getAttribute("href")).toBe("/my-hours");
 });
 
+it("starts with no worker chosen and opens a day only once a worker and a date are chosen", async () => {
+  const m = await mount();
+  const picker = m.root.querySelector<HTMLElement & { value: string; placeholder: string }>(
+    "[name=attendancePerson]",
+  )!;
+  const openDay = () =>
+    m.root.querySelector("[data-open-day]")!.shadowRoot!.querySelector("button")!.disabled;
+  expect(picker.value).toBe("");
+  expect(picker.placeholder).toBe("Choose a worker");
+  expect(picker.shadowRoot!.querySelector("[part=value]")!.textContent!.trim()).toBe(
+    "Choose a worker",
+  );
+  expect(openDay()).toBe(true);
+  await change(m.root, "attendanceDay", "2026-10-14");
+  expect(openDay()).toBe(true);
+  await change(m.root, "attendancePerson", "worker");
+  expect(openDay()).toBe(false);
+  await change(m.root, "attendanceDay", "");
+  expect(openDay()).toBe(true);
+});
+
+it("names the empty worker choice in Spanish", async () => {
+  setLocale("es-ES");
+  const m = await mount();
+  expect(
+    m.root.querySelector<HTMLElement & { placeholder: string }>("[name=attendancePerson]")!
+      .placeholder,
+  ).toBe("Elige un trabajador");
+});
+
 it("draws the My hours link in the link colour, not the browser's default blue", async () => {
   const m = await mount();
   await change(m.root, "attendancePerson", "manager");
@@ -411,6 +441,7 @@ it("draws the My hours link in the link colour, not the browser's default blue",
 it("a day for the wrong person is refused without opening its editor", async () => {
   const m = await mount();
   m.hold("/day?", Promise.resolve({ ...day, personId: "foreign" }));
+  await change(m.root, "attendancePerson", "worker");
   await change(m.root, "attendanceDay", "2026-10-14");
   await userEvent.click(m.root.querySelector<HTMLElement>("[data-open-day]")!);
   await expect.poll(() => m.queue.actionError).not.toBe("");

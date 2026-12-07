@@ -158,6 +158,7 @@ export class ManagerDayEditor implements ReactiveController {
         <wt-combobox
           name="attendancePerson"
           .label=${t("attendance.worker")}
+          .placeholder=${t("attendance.choose_worker")}
           .value=${personId}
           .options=${picker.people?.map((person) => ({ value: person.personId, label: person.displayName })) ?? []}
           .disabled=${disabled}

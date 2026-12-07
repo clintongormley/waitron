@@ -155,7 +155,7 @@ export class HoursApprovalScreen extends LitElement {
         this.#queries.watch("lookups", this.#api!.lookupsQuery(), (value) => {
           this.lookups = value;
           if (!value.people.some((person) => person.personId === this.personId))
-            this.personId = value.people[0]?.personId ?? "";
+            this.personId = "";
         }),
         this.#watchQueue(),
       ]);

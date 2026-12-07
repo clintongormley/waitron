@@ -50,6 +50,12 @@ it("navigation and Escape use the app's leave choice for the manager's edited pr
         )!.options.length,
     )
     .toBe(1);
+  const picker = screen.shadowRoot!.querySelector<HTMLElement & { options: { value: string }[] }>(
+    "[name=attendancePerson]",
+  )!;
+  picker.dispatchEvent(
+    new CustomEvent("wt-change", { detail: { value: picker.options[0]!.value } }),
+  );
   screen
     .shadowRoot!.querySelector("[name=attendanceDay]")!
     .dispatchEvent(new CustomEvent("wt-change", { detail: { value: "2026-10-14" } }));

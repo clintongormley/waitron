@@ -56,6 +56,12 @@ describe.each(["light", "dark"] as const)("attendance queue in %s", (theme) => {
                 )
                 .toBe(1);
             if (state === "proposal") {
+              const picker = el.shadowRoot!.querySelector<
+                HTMLElement & { options: { value: string }[] }
+              >("[name=attendancePerson]")!;
+              picker.dispatchEvent(
+                new CustomEvent("wt-change", { detail: { value: picker.options[0]!.value } }),
+              );
               el.shadowRoot!.querySelector("[name=attendanceDay]")!.dispatchEvent(
                 new CustomEvent("wt-change", { detail: { value: "2026-10-14" } }),
               );
