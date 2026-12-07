@@ -309,10 +309,7 @@ export class TillAdjustments {
     const { oneTap, ...choice } = (event as CustomEvent<DiscountPreviewDetail>).detail;
     const open = this.host.adjusting;
     if (open === null || open.busy || !this.#adjustmentReady(open)) return;
-    const asking: Adjusting = { ...open, choice, refusal: null, busy: true };
-    if (oneTap === true) asking.oneTap = true;
-    else delete asking.oneTap;
-    this.host.adjusting = asking;
+    this.host.adjusting = { ...open, choice, refusal: null, busy: true };
     try {
       const preview = await (open.bill?.api ?? this.host.api).previewAdjustment(
         open.orderId,
@@ -321,7 +318,7 @@ export class TillAdjustments {
       const now = this.#adjustingNow(open.id);
       if (now === null) return;
       this.host.adjusting = { ...now, preview, busy: false };
-      if (now.oneTap === true && appliesAtOnce(choice, preview, this.#received(now)))
+      if (oneTap === true && appliesAtOnce(choice, preview, this.#received(now)))
         await this.#onAdjustConfirm();
     } catch (error) {
       if (this.#adjustingNow(open.id) !== null) await this.#onAdjustRefused(error, "preview");
