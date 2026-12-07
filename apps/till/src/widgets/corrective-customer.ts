@@ -16,15 +16,33 @@ import type { CorrectiveMemory } from "./corrective-choice.js";
 import type { Draft } from "./give-back-draft.js";
 import type { GiveBackPreview } from "../api/give-back-types.js";
 
+const RECIPIENT_KEYS = [
+  "taxId",
+  "legalName",
+  "address",
+  "countryCode",
+  "identifierType",
+  "identifierCountryCode",
+] as const satisfies readonly (keyof InvoiceRecipient)[];
+
+const sameDetails = (a: InvoiceRecipient, b: InvoiceRecipient) =>
+  RECIPIENT_KEYS.every((key) => (a[key] ?? null) === (b[key] ?? null));
+
 /** What a press sends for `request` beside its preview's `answer`: the corrective's way, and the
- * customer as staff corrected them. */
+ * customer as staff corrected them, unless they read as the invoice already names them. */
 export function pressedRequest<T extends object>(
   request: T,
   answer: GiveBackPreview,
   draft: Draft,
 ): T & { customer?: InvoiceRecipient } {
   const pressed = withCorrective(request, answer.corrective, draft.corrective);
-  return draft.customer === null ? pressed : { ...pressed, customer: draft.customer };
+  const { customer } = draft;
+  if (
+    customer === null ||
+    (answer.customerFix !== undefined && sameDetails(customer, answer.customerFix))
+  )
+    return pressed;
+  return { ...pressed, customer };
 }
 
 /** `draft` without a corrected customer once a preview offers no fix. */

@@ -162,6 +162,21 @@ describe("the Customer row of a give-back on a full invoice", () => {
     expect(asked(api)[0]!.customer).toEqual({ ...ACME, legalName: "Acme Catering SL" });
   });
 
+  it("sends no customer when the name was corrected and then put back", async () => {
+    const { el, api } = await mount();
+    await openSheet(el);
+    await fill(el, "legalName", "Acme Catering SL");
+    done(el).click();
+    await vi.waitFor(() => expect(sheet(el)).toBeNull());
+    await openSheet(el);
+    await fill(el, "legalName", "Acme SL");
+    done(el).click();
+    await vi.waitFor(() => expect(sheet(el)).toBeNull());
+    expect(text(row(el))).toBe("Customer: Acme SL");
+    await press(el, api);
+    expect(asked(api)[0]).not.toHaveProperty("customer");
+  });
+
   it("sends no customer when the fields were never opened", async () => {
     const { el, api } = await mount();
     await press(el, api);
@@ -175,6 +190,21 @@ describe("the Customer row of a give-back on a full invoice", () => {
     await vi.waitFor(() => expect(sheet(el)).toBeNull());
     await press(el, api);
     expect(asked(api)[0]).not.toHaveProperty("customer");
+  });
+
+  it("Enter with Done greyed out does not press Give back", async () => {
+    const { el, api } = await mount();
+    await openSheet(el);
+    expect(done(el).disabled).toBe(true);
+    const control = field(el, "legalName");
+    await userEvent.click(
+      page.elementLocator(control.shadowRoot!.querySelector<HTMLInputElement>("input")!),
+    );
+    await userEvent.keyboard("{Enter}");
+    await el.updateComplete;
+    await sheet(el)?.updateComplete;
+    expect(api.giveBack).not.toHaveBeenCalled();
+    expect(sheet(el)).not.toBeNull();
   });
 
   it("shows no Customer row when the preview offers no fix", async () => {
