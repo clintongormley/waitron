@@ -67,6 +67,16 @@ describe("Change customer screen", () => {
     expect(getComputedStyle(kept!).display).toBe("inline-block");
   });
 
+  it("opens with the caret at the end of the tax number, nothing selected", async () => {
+    const { screen } = await mount();
+    const input = field(screen, "taxId").shadowRoot!.querySelector("input")!;
+    await vi.waitFor(() => expect(field(screen, "taxId").shadowRoot!.activeElement).toBe(input));
+    expect([input.selectionStart, input.selectionEnd]).toEqual([
+      ACME.taxId.length,
+      ACME.taxId.length,
+    ]);
+  });
+
   it("switches the line and the button with the tax number as typed", async () => {
     const { screen } = await mount();
     expect(changeLine(screen)).toBe(sameLine);

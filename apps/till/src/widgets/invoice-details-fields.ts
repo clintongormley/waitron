@@ -426,8 +426,13 @@ export class TillInvoiceDetailsFields extends LitElement {
     this.#release();
   }
 
+  /** Focuses the tax number with the caret after it: focus handed into the field selects its
+   * text, and a key pressed then would replace the whole number. */
   focusTaxId(): void {
-    this.querySelector<HTMLElement>("wt-input[name=taxId]")?.focus();
+    const field = this.querySelector<HTMLElement>("wt-input[name=taxId]");
+    field?.focus();
+    const input = field?.shadowRoot?.querySelector("input");
+    input?.setSelectionRange(input.value.length, input.value.length);
   }
 
   #release(): void {
