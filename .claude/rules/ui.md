@@ -38,6 +38,8 @@ paths:
   - "packages/workforce/src/hours-ui/**"
   - "packages/fiscal-verifactu/src/custodian/**"
   - "packages/shared/src/content-languages*.ts"
+  - "DESIGN.md"
+  - "docs/developers/shared-pieces.md"
   - "docs/developers/design-system.md"
   - "docs/developers/conventions-ui.md"
 ---
@@ -48,6 +50,14 @@ The root `CLAUDE.md`'s rules still apply. Paths below are written from the repos
 are relative to this file.
 
 ## From §3: Screens, forms and the dashboard
+
+- **[DESIGN.md](../../DESIGN.md) is the rulebook for anything a person sees** (owner, 2026-12-07): build
+  from its Current drawings, format each kind of thing as its Formats section says, and draw each
+  repeated piece with the shared component its Patterns section names; the
+  [shared pieces list](../../docs/developers/shared-pieces.md) says where each piece is, and
+  [design-system.md](../../docs/developers/design-system.md) how to use it in code. DESIGN.md wins
+  where they disagree. Only the design-review lane edits these three files; a PR that changes a look
+  writes a `Design rule change:` line in its description instead. Nothing guards it.
 
 - **A dashboard item a person opens is a real link to an address that opens it** (owner, 2026-12-04, A1844).
   The [spec](../../docs/superpowers/specs/2026-12-04-items-open-as-links-design.md) and

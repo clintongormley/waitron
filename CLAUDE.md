@@ -20,7 +20,9 @@ its area, and whenever you need to check a claim rather than follow it.
 | [conventions-data.md](docs/developers/conventions-data.md) | the database, SQL, migrations, module boundaries, provisioning                |
 | [testing-guide.md](docs/developers/testing-guide.md)       | a test — especially a database or browser test                                |
 | [workflow-guide.md](docs/developers/workflow-guide.md)     | starting or landing a branch, or running the dev stack from a worktree        |
-| [design-system.md](docs/developers/design-system.md)       | anything visual — it is the UI contract and it grows as screens land          |
+| [DESIGN.md](DESIGN.md)                                     | anything a person sees — the rulebook: formats, patterns, current drawings    |
+| [shared-pieces.md](docs/developers/shared-pieces.md)       | building a screen — the shared pieces to reuse before drawing your own        |
+| [design-system.md](docs/developers/design-system.md)       | using a shared component in code — its inputs, events and limits              |
 | [products.md](docs/developers/products.md)                 | a product's three names, what each surface shows, the translation gap report  |
 | [writing-claims.md](docs/developers/writing-claims.md)     | writing a sentence about how something behaves — a comment, a doc, a spec     |
 

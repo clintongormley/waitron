@@ -134,9 +134,27 @@ components:
 
 # Design System: Waitron
 
-This file is a summary for design work. The full contract, with every rule's reasons and guards,
-is [docs/developers/design-system.md](docs/developers/design-system.md), and it wins where the two
-disagree. The token values come from `packages/ui-core/src/tokens/colors.css` and
+This file is the rulebook for anything a person sees (owner, 2026-12-07). Where
+[docs/developers/design-system.md](docs/developers/design-system.md), the
+[shared pieces list](docs/developers/shared-pieces.md) or a spec disagrees with it, this file wins;
+design-system.md says how to use each shared component in code.
+
+- **Build from the Current drawings.** Each screen is built from the frames its entry names, never
+  from an older spec or from what `main` shows today.
+- **One way per kind.** Each kind of thing a person reads is written as Formats says, and each
+  repeated piece is drawn by the shared component Patterns names. A screen that shows one kind of
+  thing two ways (two date styles, two steppers, two banners) is not finished.
+- **Rules replace rules.** An owner-approved new look changes its rule here in place and deletes the
+  rule it replaces. This file holds no history; the commit message does. Each rule names the owner
+  decision it rests on.
+- **Who edits it.** Only the design-review lane (lane P) edits this file, the shared pieces list and
+  design-system.md. A pull request that changes how something looks writes one
+  `Design rule change:` line in its description for each rule it adds or replaces; lane P writes it
+  in here once the owner approves the look.
+- **UNDECIDED** marks a kind where today's screens disagree and the owner has not picked; the item
+  named beside it carries the question.
+
+The token values come from `packages/ui-core/src/tokens/colors.css` and
 `packages/ui-core/src/tokens/structure.css`; code reads the `--wt-*` custom properties, never the
 hex values written here.
 
@@ -408,3 +426,478 @@ Motion is functional only. A notice fades over 400ms. Rows in reorderable tables
 - **Don't** centre a narrow form beside the sidebar; anchor it to the left like the table screens.
 - **Don't** put text on a coloured fill without that fill's own text colour.
 - **Don't** draw a form field by hand; use the field primitives.
+
+## Formats
+
+Each kind of thing a person reads has one written form. The shared function named under each kind
+is the only way to produce it: a screen never builds its own from `Intl`, `toLocaleString` or
+string pieces. Where a kind says UNDECIDED, the owner has not yet picked between today's forms.
+
+### Month title
+
+- **UNDECIDED: A1907.** The owner asked for one title format everywhere (7 Dec 2026) without picking
+  which. Today: `December 2026` / `diciembre de 2026` (Hours, My hours, Invoices download);
+  `December 2026` / `Diciembre 2026` (Rota, Calendar month).
+
+### Week and date range
+
+- **UNDECIDED: A1907.** Today: `7 – 13 Dec 2026` / `7–13 dic 2026` (Rota, Calendar week, Hours
+  custom period); `Mon 7 – Sun 13 Dec` / `lun 7 – dom 13 dic` (My hours, dashboard and till);
+  `7 Dec – 13 Dec` / `7 dic – 13 dic` (the date filter chip).
+
+### Single day (date with no time)
+
+- **UNDECIDED: A1907.** On 2 Dec the owner left unchanged the designer's call "3 Nov", "3 Nov 2025"
+  in another year. Today at least: `7 Dec 2026`; `7 December 2026` / `7 de diciembre de 2026`;
+  `Mon, 7 Dec 2026` / `lun, 7 dic 2026`; `Monday 7 December` / `lunes, 7 de diciembre`;
+  `Mon 7` / `lun 7`; `07/12/2026`; `2026-12-07`.
+
+### Day and time
+
+- **Rule:** today and yesterday in words, otherwise the day and short month, adding the year only
+  when it is not this year, then the 24-hour time. English: `Today 14:05`, `Yesterday 23:59`,
+  `28 Nov 14:05`, `28 Nov 2025 14:05`; Spanish: `Hoy 14:05`, `Ayer 23:59`, `28 nov 14:05`.
+  Produced by `formatRecentMinute` in `packages/shared/src/date-time.ts`.
+- **Owner decision:** 2 Dec 2026, one-of-each design round 3, decision 1
+  (`docs/superpowers/specs/2026-12-02-one-of-each-ui-design.md`). The same design allows the full
+  date and year on the clock-check screens, in setup sentences naming a deadline, clock reading or
+  saved event, and on the till's refund acknowledgment.
+
+### Time of day
+
+- **Rule:** 24-hour clock, hour always two digits. English and Spanish: `21:02`, `08:04`. Produced
+  by `formatClockTime` (with a locale) in `packages/shared/src/date-time.ts`.
+- **Owner decision:** 1 Dec 2026, "24-hour everywhere" on the till
+  (`~/waitron-campaign-shared/desk/done/20261201-0053-F-till-24h-time.md`); 2 Dec 2026, "always the 24-hour clock" left
+  unchanged by the owner (round 3, same spec).
+
+### Relative day
+
+- **Rule:** `Today`, `Yesterday` / `Hoy`, `Ayer`, capitalised when they stand alone; anything older
+  reads as a date. Produced by `formatRelativeDay` in `packages/shared/src/date-time.ts`.
+- **Owner decision:** 2 Dec 2026, round 3, decision 1.
+
+### Business day (the venue's trading day)
+
+- **UNDECIDED: A1907.** Today: `Mon 7 Dec` / `lun 7 dic` (`formatBusinessDate`; with its changeover
+  time `Mon 7 Dec, 06:00`); `Mon 7 Dec` / `lun, 7 dic` (Calendar day headings, Hours approval queue).
+
+### How long ago
+
+- **Rule:** always says "ago"; past an hour, hours and minutes; from 24 hours, whole days. English:
+  `12 min ago`, `1 h 15 min ago`, `3 days ago`; Spanish: `hace 12 min`, `hace 1 h 15 min`,
+  `hace 3 días`. Produced by `formatElapsedAgo` in `packages/shared/src/duration-format.ts`, or
+  `wt-relative-time`.
+- **Owner decision:** 2 Dec 2026, round 3, decision 2. Exception, 4 Dec 2026: only where the Floor
+  map has no room, `9′` and `75′` (`~/waitron-campaign-shared/desk/done/20261204-0530-i-a1801-pr4-floor-age-labels.md`).
+
+### Durations
+
+- **UNDECIDED.** Today: `1 h 5 min` (`formatDayLength`: business-day editor, Planned vs actual);
+  `1 h 05 min`, `−1 h 05 min` (Hours and My hours); `1 hour and 5 minutes` /
+  `1 hora y 5 minutos` (`formatDuration`: alerts, handover, spoken totals). A live countdown reads
+  `1:05` (round 3 call the owner left unchanged).
+
+### Money
+
+- **Rule:** euros with two decimals, written the language's way. English: `€9.90`, `€1,234.50`;
+  Spanish: `9,90 €`, `1234,50 €`, `12.345,60 €` (Spanish groups thousands only from five digits).
+  Whole-euro buttons: `€85` / `85 €`. In tables, amounts sit on the right in even-width digits.
+  Produced by `formatMoney` and `formatWholeEuros` in `packages/shared/src/money-format.ts`.
+- **Owner decision:** 2 Dec 2026, two decimals once a field is left (round 8); report tables put
+  numbers on the right in even-width digits (round 12). Which side the `€` goes: none recorded
+  (follows the language).
+- Printed paper keeps its own copy, `packages/orders-sales/src/receipt-money.ts`, which writes a
+  plain space and a plain hyphen so every printer can print them.
+
+### Negative amounts
+
+- **UNDECIDED.** Today: `-€71.50` / `-71,50 €` with a hyphen (`formatMoney`, dashboard);
+  `−€4.50` with a true minus sign (till discounts, cancels, part-paid, Find a bill).
+
+### Percentages and VAT rates
+
+- **Rule:** the number, up to two decimals, then `%`. English: `21%`, `10.5%`; Spanish: `21 %`,
+  `10,5 %`. Produced by `formatPercent` in `packages/shared/src/percent-format.ts`.
+- **Owner decision:** 2 Dec 2026, "10%" in English and "10 %" in Spanish through one shared
+  helper, a round 3 call the owner left unchanged. Paper keeps `21%` (`formatVatRate`).
+
+### Quantities and weights
+
+- **Rule:** the language's decimal mark, no trailing zeros, the unit after the number: `0.35 kg` /
+  `0,35 kg`, `0.5`, `2`. Produced by `formatDecimalInput` in `packages/ui-core/src/decimal-input.ts`,
+  through `quantityText` (till and receipts).
+- **Owner decision:** 2 Dec 2026, "a portion reads 0.5 or 1, never 0.500 or 1.000", a round 8 call
+  the owner left unchanged.
+- **UNDECIDED: where "×" goes.** Today: `2× Croqueta`, `2 × Beer`, `Beer ×2`, `×2`.
+
+### Counts
+
+- **Rule:** a whole number written the screen language's way; a count badge shows up to `99`, then
+  `99+`. Produced by `wt-count-badge`, and by `Intl.NumberFormat` with the screen's language in text.
+- **Owner decision:** none recorded (the code's current form).
+
+### People's names
+
+- **Rule:** a staff member shows their saved display name, which starts as first given name and
+  first surname (`Alba Ruiz`) and can be changed (`deriveDisplayName`); initials are the first
+  letters of the first two words, in capitals (`personInitials`, drawn by `wt-initials`). A guest
+  party shows its name, otherwise its tables with a shared first word written once: `Table 4, 5`
+  (`partyDisplayName`); paper adds both, `Ana · Table 4, 5`; the Floor map writes `Terrace 4+5+7`.
+- **Owner decision:** none recorded.
+
+### Device, box and printer names
+
+- **Rule:** the name as saved. A switched-off printer: `<name> (Disabled)` / `<name> (Desactivada)`
+  (`printerLabel`). The machine is "box" in English and "servidor" in Spanish.
+- **Owner decision:** the word, 22 Nov 2026 (root `CLAUDE.md` §3); the rest none recorded.
+
+### Invoice and document numbers
+
+- **Rule:** series code, slash, number: `S/101`. Produced by `formatInvoiceNumber` in
+  `packages/core/src/record-sale.ts`. A file name uses a hyphen: `S-101.pdf`.
+- **Owner decision:** none recorded; it is the shape the record filed with AEAT carries.
+
+### Phone numbers
+
+- **Rule:** shown exactly as typed; only checked, never reformatted (`isValidTelephone`).
+- **Owner decision:** none recorded.
+
+### Addresses
+
+- **UNDECIDED: the province.** On screens, one line: `Calle Mayor 1, 28013 Madrid, Madrid`
+  (`joinRegisteredAddress`). On paper, two lines, the province left out when it names the city:
+  `Calle Mayor 1` / `28013 Madrid` (`addressLines`).
+
+### File sizes
+
+- **UNDECIDED.** Today: `346 MB`, `1.2 GB` / `1,2 GB` (`formatBytes`); B, kB or MB in the file
+  picker; a 1,024-based MB in the image upload error; a raw byte count (`1,234,567`) on Box status.
+
+### Time zones
+
+- **Rule:** short `CET`; long `Central European Time` / `hora de Europa central`. Produced by
+  `formatZoneName` in `packages/shared/src/date-time.ts`.
+- **Owner decision:** none recorded.
+
+## Patterns
+
+Each kind of thing that repeats across screens has one shared piece that draws it; a screen never
+draws its own copy, and a look problem is fixed in that piece. Below, "the
+one-of-each spec" is `docs/superpowers/specs/2026-12-02-one-of-each-ui-design.md` and "the till
+spec" is `docs/superpowers/specs/2026-11-26-till-handheld-redesign-design.md`.
+
+### Period stepper (‹ title › Today)
+
+- **Use:** `periodStepper` (`packages/ui/src/period-stepper.ts`, arriving with #5453; `main` has none yet): secondary ‹, the title, ›, then Today; the title keeps the width of the longest one so ‹ and › never move. For every week, month or year step; a single day stays one date box.
+- **Owner decision:** 2 Dec 2026, the one-of-each spec, Round 11 (the Rota's "‹ range › Today" for Hours and My hours, a call put to the owner and left unchanged); 7 Dec 2026, "One title format, then land" (`~/waitron-campaign-shared/desk/done/20261207-0956-a-5453-stepper.md`).
+- **UNDECIDED:** Which title format (A1907): `Diciembre de 2026` or `Diciembre 2026`; `7 – 13 Dec 2026` or `Mon 7 – Sun 13 Dec`.
+
+### Page banner and notices
+
+- **Use:** `wt-banner` (`packages/ui/src/components/wt-banner.ts`): one message across the page, at most one action. `wt-notice`: a short message beside its subject that fades. `wt-toast`: a dismissible message, and the Undo bar. Till: `till-notice-strip` (`apps/till/src/widgets/notice-strip.ts`), the box's staff notices as one line above the screen with "+N".
+- **Owner decision:** notice strip: 12 Oct 2026, "notices are a strip, never a dialog or a step" (`docs/superpowers/specs/2026-10-19-a798-degraded-trading-design.md` §6 item 4). Undo bar: 2 Dec 2026, one-of-each spec, Round 11. `wt-banner` itself: none recorded.
+
+### "Can't reach the box"
+
+- **Use:** on the till, one panel: pale danger tint, red no-WiFi icon, "Can't reach the box." in bold, one outlined Try again under it, over the greyed screen. Open PR #5386 builds it as `wt-banner variant="panel"` (`packages/ui/src/danger-panel.ts`); `main` has five drawings.
+- **Owner decision:** 27 Nov 2026, the till spec §7.17 and §9.11 (frame `cf` 4); 7 Dec 2026, "That can't reach the box message design looks wrong" (`~/waitron-campaign-shared/desk/open/20261207-0042-a-5386-phone-test.md`). The frame's WiFi sentence goes, by the 5 Dec refusal rule.
+- **UNDECIDED:** Whether a till failure other than "Can't reach the box" takes the lifted danger panel (till spec §7.17, frame `cf` 4) or Round 2's pale red box, and whether the dashboard matches.
+
+### Refusal line
+
+- **Use:** `formMessage`, or `wt-form-actions`' `error` (`packages/ui-core/src/components/wt-form-actions.ts`): the form's one red line above the buttons; a field's error under the field. It says what failed and never what to do next; the choices left stay on screen. Unknown cause: "Request unsuccessful, please try again."
+- **Owner decision:** 5 Dec 2026 (`docs/developers/conventions-ui.md`, "Refusals say what failed"); short and long forms, 6 Dec 2026 (`.claude/rules/ui.md`, Forms line).
+
+### Loading
+
+- **Use:** `watchFirstRead` and `firstReadNotice` (`packages/ui/src/first-read*.ts`) with `wt-placeholder`; `wt-data-table`'s `loading`. Nothing for 0.3 s, then still grey shapes where the content will be, then after 5 s "Still waiting for the box…". Never a lone "Loading…".
+- **Owner decision:** 27 Nov 2026, the till spec §7.16; 2 Dec 2026, one-of-each spec, Round 2 decision 1 (every app).
+
+### Couldn't load
+
+- **Use:** `firstReadNotice` with a retry (`packages/ui/src/first-read-notice.ts`), and `wt-data-table`'s `readError`. A pale red box where the content would be: warning sign, "[thing] could not be loaded.", and Try again inside it at its end. The page keeps its heading.
+- **Owner decision:** 2 Dec 2026, one-of-each spec, Round 2 decision 2.
+- **UNDECIDED:** Whether a till failure other than "Can't reach the box" takes the lifted danger panel (till spec §7.17, frame `cf` 4) or Round 2's pale red box, and whether the dashboard matches.
+
+### Nothing here
+
+- **Use:** `emptyReadMessage` (`packages/ui/src/empty-read-message.ts`); `wt-data-table`'s `emptyMessage`. One muted sentence, body size, centred in the list's own frame with room above and below. No icon, and no Add button when the page already shows one.
+- **Owner decision:** 2 Dec 2026, one-of-each spec, Round 2 decision 3.
+
+### List rows
+
+- **Use:** dashboard: `wt-data-table` rows, opening from a click anywhere; on a phone, `phoneRow` (`apps/dashboard/src/widgets/phone-row.ts`): bold name, status at the end, muted details under, ⋮ kept. Till: `wt-menu-row` (label, muted value, › when it opens a step, no leading icon); `wt-answer-row` (answer with detail and amount); `wt-choice-tile size="row"` (found receipt's actions, leading icon).
+- **Owner decision:** click anywhere, 3 Dec 2026 (`.claude/rules/ui.md`); phone rows, 4 Dec 2026, Devices and Card readers only (`docs/superpowers/specs/2026-12-04-a1851-devices-and-pairing-design.md` Q9, `…-a1854-card-readers-design.md` Q5); till rows, the till spec §14.2 and §7.13.
+- **UNDECIDED:** One row per item on a phone for every dashboard list, or only Devices and Card readers (approved 4 Dec); other lists scroll sideways today.
+
+### Button row and pinned footer
+
+- **Use:** `wt-form-actions` for a form or dashboard dialog: Cancel at the left, then any Delete, the main action alone at the right; it stays at the bottom of whatever scrolls. Till: `wt-foot-button-bar`: 52 px buttons, the main one teal, side by side on the order screen, stacked on Pay, a lesser way as a link under the stack. `wt-full-screen-panel` keeps header and footer in view.
+- **Owner decision:** 16 Oct 2026 and 14 Nov 2026 (`docs/developers/design-system.md` Forms, the `[Cancel] [Delete] … [Save]` and sticky-row paragraphs); till foot, 26 Nov 2026, the till spec §14.2.
+
+### Pop-ups, sheets and dialogs
+
+- **Use:** pop-ups: `wt-row-actions`, `popupSurfaceStyles`, `popupPlacement`; the dashboard uses pop-ups at every width. Till sheets: `wt-step-sheet` (also behind `wt-row-actions bottom-sheet`): white, rows edge to edge, grab bar, scrim; from a bottom bar it joins the bar. Dialogs: `wt-dialog`; `wt-modal` for a form. A saved thing is deleted only after `wt-delete-dialog` asks; an unsaved one goes at once with Undo.
+- **Owner decision:** 2 Dec 2026, one-of-each spec, Round 1 (white sheet; sheets are the till's only; panel continuous with the bar) and Round 11 (delete asks; Undo for unsaved).
+
+### Tables and their filters
+
+- **Use:** `wt-data-table` for every list and report: white rounded card, small grey headings, lines between rows, numbers right-aligned in even-width digits, a bold Total row under a dark line. Filters live in its Filters panel; each chosen one shows as a tag with ✕ and Clear all (open PR #5443). A date range: `wt-date-range-filter`, a chip naming the range that lists ready-made ranges and From / To. Till one-choice filters: `choiceChip`.
+- **Owner decision:** 2 Dec 2026, one-of-each spec, Round 12 (report table, filter tags) and Round 11 (date chip); 7 Dec 2026, "Land tags, then shared filters" (`~/waitron-campaign-shared/desk/done/20261207-0706-d-filter-tags.md`).
+- **UNDECIDED:** Whether other filters sit beside a date chip as chips (Round 11's "How it looks") or only in the Filters panel with tags (Round 12); Orders has both. Also whether a table shows its search, filters and column chooser from 9 rows (`showsTableTools`, approved for Devices and Card readers, used only by Card readers) or always, as every other table shows them.
+
+### Tabs, pick-one bar and on/off pills
+
+- **Use:** `wt-tabs` for parts of a page holding different things; `wt-segmented-control` for the same things another way or one of a few, the chosen option filled with the text colour in every app; `togglePill` (`packages/ui/src/toggle-pill.ts`) for several at once: round pills, black with ✓ when on, pale grey with ✓ when on through another.
+- **Owner decision:** 2 Dec 2026, one-of-each spec, Round 10 (pills changed to black by the owner the same afternoon).
+
+### Expand and collapse
+
+- **Use:** `wt-disclosure` (`packages/ui/src/components/wt-disclosure.ts`). The whole heading row opens it; a thin chevron at the row's far end points down closed and up open; an optional summary line under the heading while closed. No `<details>`.
+- **Owner decision:** 2 Dec 2026, one-of-each spec, Round 5.
+
+### Status badges and count badges
+
+- **Use:** `wt-lozenge` for a status word (soft tint, text in its meaning's colour, no border: grey, blue, green, amber, red by what it says); `wt-count-badge` for a number.
+- **Owner decision:** 2 Dec 2026, one-of-each spec, Round 4; count badges kept separate was a call the owner left unchanged.
+
+### Selection bar
+
+- **Use:** `wt-selecting-header` (`packages/ui/src/components/wt-selecting-header.ts`): a dark bar with "N selected", the actions (anything destructive red and last) and Cancel; sticky over the table on the dashboard; the till's header and selection foot on the order screen.
+- **Owner decision:** 2 Dec 2026, one-of-each spec, Round 6; till, the till spec §14.2 (frames `af` 3, `bi` 1).
+
+### Search and pick
+
+- **Use:** search: `wt-input type="search" variant="outlined"` (white outlined box, magnifier, hint inside, ✕ to clear). Pick one or several: `wt-combobox`; closed, a multiple pick shows "Manager, Staff +1". A pop-up whose whole job is picking uses `tickList` (`packages/ui/src/tick-list.ts`).
+- **Owner decision:** 2 Dec 2026, one-of-each spec, Round 7.
+
+### Number entry
+
+- **Use:** money and percentages: `wt-price-input` (two decimals once left; left in a form, right in a column). Dashboard counts: `wt-number-stepper`. Till counts: `wt-stepper`. Times: `wt-input type="time"`. Any amount typed on the till: `amountEntry` with the till keypad (`apps/till/src/widgets/till-amount-entry.ts`), 1 2 3 on top; the device keyboard never opens.
+- **Owner decision:** 2 Dec 2026, one-of-each spec, Round 8; bold keypad keys, 6 Dec 2026 (the till spec §14.2 Keypad line).
+
+### Colour pickers
+
+- **Use:** colours that mark things apart: `wt-colour-chooser`, 16 named colours in two columns, each saying what uses it, no custom colour. Brand and page colours: `colourValueField` (`apps/dashboard/src/widgets/color-field.ts`): square, code box, ✕ back to the default.
+- **Owner decision:** 2 Dec 2026, one-of-each spec, Round 9.
+
+### The till's ☰ menu and bottom bar
+
+- **Use:** the floor's bottom bar (`apps/till/src/widgets/floor-bar.ts`): zone dropdown, one button naming the other view, ☰. ☰ rises from the bar as a sheet joined to it, in the order You, the zone, Bills and cash, Your time, This phone, with `wt-menu-row` rows and no leading icons.
+- **Owner decision:** 26 Nov 2026, the till spec §9.1, §9.9, §9.10 and §14.
+- **UNDECIDED:** Whether the till's other ☰ menus (`menu`, `tillMenu`) take the floor ☰'s rows, order and no-icon look.
+
+### Top bar and title row
+
+- **Use:** till: `wt-top-bar` (back as ‹ and a word, title in the centre, one outlined icon button at the right). Dashboard: `titleRowStyles` (`apps/dashboard/src/widgets/title-row.ts`): the page's h1 at the left, its main action at the right.
+- **Owner decision:** till, 26 Nov 2026, the till spec §14.2; dashboard, approved page by page (Card readers, 4 Dec 2026, card-readers spec question 5; Printers, `docs/superpowers/specs/2026-12-01-printers-page-design.md`); no general rule recorded.
+
+### Help bubble
+
+- **Use:** `wt-help-tooltip mode="help-mode"`, shown only while Help is on; a few short sentences and a guide link.
+- **Owner decision:** 18 Oct 2026 and 3 Nov 2026 (`.claude/rules/ui.md`).
+
+### A dish's facts (till)
+
+- **Use:** `wt-dish-facts` (`packages/ui/src/components/wt-dish-facts.ts`) wherever the till shows a dish's allergens and diet labels: icons only, a chevron with no words opens one per line.
+- **Owner decision:** 2 Dec 2026, one-of-each spec, Round 13.
+
+### Drag, and the box's plain pages
+
+- **Use:** every drag: `packages/ui/src/components/wt-drag-copy.ts`. Every plain page the box serves: `renderBoxPage` (`apps/server/src/guide-pages.ts`), a white card with the logo in its header.
+- **Owner decision:** 2 Dec 2026, `docs/superpowers/specs/2026-12-02-one-drag-look-design.md`; one-of-each spec, Round 13.
+
+## Current drawings
+
+Build each screen from the frames in its entry, with the spec section beside them; where an entry
+names a later change, the later words win over the picture. Mock-ups are never committed, so the
+frames live outside the repository. Below, `mockups/` is `~/waitron-campaign-shared/mockups/`,
+`till/` is `mockups/2026-11-26-till-handheld-redesign/`, `shots/` is the main checkout's
+`~/workspace/repos/waitron/.impeccable/shots/`, specs are in `docs/superpowers/specs/`, and desk
+files are the owner's answers in `~/waitron-campaign-shared/desk/`. "Set aside" names an older
+drawing that no longer counts. A screen with no entry has no current drawing.
+
+### Till
+
+- **Floor, phone (map, jobs list, bottom bar, zone sheet):** `till/` `t` A, `z` 1, `aa`, `ag`,
+  `ak`; `mockups/2026-12-01-floor-menu/` `floor-plan.html#phone`, `key.html`,
+  `join-seats.html#phone`, `split.html`, `table-sheet.html`. Spec: till redesign §9, §14.3;
+  `2026-12-01-till-floor-plan-fit-swipe-design.md`. Approved 26 Nov; 1 Dec (spec status lines).
+- **Floor, wide, and the till's bar:** `till/ai` (bar at the bottom); `floor-plan.html#wide`,
+  `#overview`, `join-seats.html#wide`; `till/cf` panel 1 for the opening state. Spec: till redesign
+  §9.10, §14.1. Approved 26 Nov; `ai` again 6 Dec (desk `done/20261206-1609-h-floor-station-summary.md`);
+  opening look 7 Dec (desk `done/20261207-0043-h-a1761-3-startup.md`). Set aside: frame `m`'s
+  top tabs.
+- **Floor ☰ menu and zone sheet:** `mockups/2026-12-01-floor-menu/floor-menu-two-layers.html`
+  `#top-busy`, `#top-quiet`, `#bills`, `#phone`, `#zone`, `#zones2`, `#wide`. Spec:
+  `2026-12-01-till-floor-menu-two-layers-design.md`. Approved 1 Dec. Set aside: `aj` 1's one-layer
+  ☰, `floor-menu.html`, `#zones`.
+- **Order screen (basket, new and sent dishes, selection foot):** `till/` `d`, `g`, `af`, `bi`,
+  `u`, `s`, `m` (its layout, not its tabs). Spec: till redesign §4, §14.4. Approved 26 Nov; `bi`
+  27 Nov.
+- **Menu sheet and period dropdown:** `mockups/2026-11-27-period-line/shots-light/` and
+  `shots-dark/` `1400x1300-full.png` (second version); the veil under the open box,
+  `~/waitron-campaign-c/a1624-2-shots/round3/`. Spec: `2026-11-27-till-menu-period-dropdown-design.md`
+  §4. Approved 27 Nov; veil 30 Nov (desk `approvals/a1624-till-menu-owner-words.md`). Set aside:
+  `period-line-light.png`, `-dark.png`.
+- **Dish options sheet:** `till/f` 1. Spec: till redesign §5. Approved 26 Nov.
+- **Set menus on the order:** `mockups/2026-11-27-set-menus-on-the-till/` `sm-ab` 2–3, `sm-ac`,
+  `sm-ad`. Spec: `2026-11-24-set-menus-automatic-grouping-design.md` §2a. Approved 27 Nov. Set
+  aside: `sm-ab` 1.
+- **Sent-dish sheets (details, Cancel, Discount, Move to station):**
+  `mockups/2026-12-01-sent-dish-sheets/` phones 1–5; the dish's allergens and diets,
+  `mockups/2026-12-02-built-twice/dD-chevron-pair.png`. Spec:
+  `2026-12-01-till-sent-dish-sheets-design.md`; one-of-each round 13. Approved 1 Dec; dish facts
+  2 Dec. Set aside: `void-approaches.html` B and C.
+- **Table and bill menus, Move dishes:** `till/` `i` 2–3, `j` B (bill dropdown), `h` 3, `v`
+  (sheets only). Spec: till redesign §6. Approved 26 Nov. Set aside: `i` 1.
+- **Payment (guest's bill, Pay, ways to pay, cash, reader, Paid):** `till/` `o`, `q` 1, 2, 4, `r`,
+  `k` 2–4, `ah`, `ba`, `bb`, `bc`, `bd`; sideways Cash `mockups/2026-12-04-o7c-tip-row/png/D-st-844-*`.
+  Spec: till redesign §7.1–7.11. Approved 26 Nov; on 4 Dec `ah` 3's tip caption went and the Cash
+  keypad became full size, compact sideways (`mockups/2026-12-04-o7c-tip-row/NOTES.md`).
+- **Full invoice printer list on Pay:** `~/waitron-campaign-o/receipts/o6-mockup/`
+  `1-phone-all-printers`, `2-phone-receipt-only`, `3-till-1024`. Spec: till redesign §7.4. Approved
+  30 Nov (`~/waitron-campaign-o/questions.md`, "Matches").
+- **Discounts on the bill:** `mockups/2026-11-29-discounts-on-the-till/` `dt-a` to `dt-e`. Spec:
+  `2026-11-27-discounts-as-bill-lines-design.md`. Approved 29 Nov (desk
+  `done/20261129-0715-B-a1621-6b-frames.md`).
+- **Counter after part of an order is paid:** `mockups/2026-12-04-counter-part-payment/png/` `B-*`,
+  `s4a-*`. No spec. Approved 4 Dec (its `NOTES.md`).
+- **After payment (Find a bill, receipt, refund, change how paid):** `till/` `be`, `bf`, `bg`,
+  `bh`. `mockups/2026-12-02-overpaid-bills-simpler/` `6a-find-bill-*` adds only the Overpaid bills
+  group above `be`'s list ("The usual Newest first list follows"), and `6b-settle-*` its settle
+  view. Spec: till redesign §7.12–7.13; `2026-12-02-overpaid-bills-simpler-design.md` §12 item 6.
+  Approved 26 Nov; overpaid parts 2 Dec.
+- **Overpaid bills:** `mockups/2026-12-02-overpaid-bills-simpler/` `1-bill` to `5b-handed-over`.
+  Spec: `2026-12-02-overpaid-bills-simpler-design.md` §12. Approved 2 Dec. Not `7-sales`, which the
+  owner asked to change.
+- **Check your times, clocking in and out, My hours, approving hours, drawer, float:** `till/`
+  `ca`, `cb`, `cc`, `cd`, `ce` (`cc` 2's single break is out of date). Spec: till redesign
+  §7.14–7.15. Approved 27 Nov. Set aside: `shots/mock-check-times.png` (25 Nov).
+- **Station (kitchen) screens and the pass:** reached through `till/aj`; notes on station screens
+  and tickets `mockups/2026-11-29-station-notes/html/` frames 1–5. Spec: till redesign §9.9; plan
+  `docs/superpowers/plans/2026-11-29-a1661-kitchen-notes-and-print-warning.md`. Approved 26 Nov;
+  notes 29 Nov. The boards themselves have no drawing.
+
+### Dashboard
+
+- **Shell (sidebar and account menu):** `shots/nav-a1606-1-…` to `-10-…`. Spec:
+  `2026-11-26-dashboard-sidebar-and-account-menu-design.md`. Approved 26 Nov.
+- **My hours:** `mockups/2026-12-02-built-twice/hX-dash-my-hours-1440.png`. Spec: one-of-each
+  round 13. Approved 2 Dec.
+- **Devices and pairing:** `mockups/2026-12-04-devices-pairing/` `d1`–`d5`, `m1`–`m7`, `d2-dark`,
+  `m3-dark`. Spec: `2026-12-04-a1851-devices-and-pairing-design.md`. Approved 4 Dec.
+- **Device profiles:** `mockups/2026-12-04-a1849-device-profiles/` `caps`, `add`, `equip`, `list`,
+  `kitchen`. Spec: `2026-12-04-a1849-device-profiles-redesign-design.md`. Approved 4 Dec.
+- **A profile's home tab:** `shots/menu-editor-mock-10.png`, `-11.png`. Spec:
+  `2026-11-24-device-home-page-design.md`. Approved 24 Nov.
+- **Card readers:** `mockups/2026-12-04-a1854-card-readers/` `r1`–`r7`, `r9`–`r14`. Spec:
+  `2026-12-04-a1854-card-readers-design.md`. Approved 4 Dec; Remove 5 Dec. Set aside: `r8` and
+  `r5`'s "Pair again…" and "Unpair from SumUp…".
+- **Printers, print queue, Add a printer, printer window, calibration, print agents:**
+  `mockups/2026-12-01-printers/` `p1`–`p9`, `c1`–`c8`. Spec: `2026-12-01-printers-page-design.md`.
+  Approved 1 Dec (`~/waitron-campaign-e/questions.md`); `p1`'s columns again 5 Dec (desk
+  `done/20261205-1017-e-a1776-5158-printers.md`).
+- **Venue settings and its tabs:** `mockups/2026-11-29-venue-settings-tabs/` `1-business`,
+  `2-venue`, `3-languages`, `4-phone-business`; Tips card `mockups/2026-12-04-a1854-card-readers/r14.png`.
+  Spec: `2026-11-29-venue-settings-tabs-design.md`. Approved 29 Nov (desk
+  `approvals/a1666-venue-settings-owner-words.md`); Tips 4 Dec.
+- **Languages card and Translations:** `mockups/2026-11-28-languages-split/` `2`–`9`. Spec:
+  `2026-11-28-languages-and-translations-design.md` §4. Approved 28 Nov.
+- **Appearance:** `mockups/2026-11-29-appearance/` `f1`–`f10`; colour fields
+  `mockups/2026-12-02-colour-pickers/` `option-colour-A1.png`, `-A1-phone.png`, `option-colour-D.png`.
+  Spec: `2026-11-29-appearance-design.md`; one-of-each round 9. Approved 29 Nov (desk
+  `approvals/a1671-appearance-owner-words.md`); colours 2 Dec.
+- **Menus and Set menus lists:** `shots/menus-list-tabs-desktop.png`, `-phone.png`, each tab read
+  as its own page. Spec: `2026-11-24-menus-list-tabs-design.md`. Approved 24 Nov.
+- **Menu editor:** `shots/menu-editor-mock-6.png`, `-7.png`, `-9.png`. Spec:
+  `2026-11-24-menu-editor-redesign-design.md`. Approved 24 Nov.
+- **Customer menu tab (sharing, style, photos):** `mockups/2026-11-28-customer-menu-sharing/`
+  `sharing-*`; style and print `shots/guest-menu-mock-19.png`, `-20.png`. Spec:
+  `2026-11-24-customer-menu-design.md`. Approved 24 Nov; sharing 28 Nov.
+- **Products list:** `shots/products-mock-b2-list.png`, `-b2-tree.png`, `-b2-add.png`. Spec:
+  `2026-11-24-products-list-redesign-design.md`. Approved 24 Nov.
+- **Extras and Options:** `mockups/2026-11-28-extras-options/modifiers-look-*`. Spec:
+  `2026-11-28-extras-and-options-pages.md` §3. Approved 28 Nov.
+- **Image library:** `mockups/2026-11-28-image-library/` `f1`–`f11`. Spec:
+  `2026-11-28-image-library-design.md`. Approved 28 Nov.
+- **Units:** `mockups/2026-11-28-units-screen/` `units-list`, `units-list-menu`, `units-edit`,
+  `units-del-refused`, `units-del-ready`, `units-products`. Spec: `2026-11-28-units-screen-design.md`.
+  Approved 28 Nov.
+- **Departments and zones:** `mockups/2026-11-29-departments-and-zones/`. Spec:
+  `2026-11-29-departments-and-zones-design.md` §3 (its decision 6 overrules the phone picture's
+  hidden payment column). Approved 29 Nov.
+- **A department's Service tab and a zone's service fields:**
+  `mockups/2026-11-30-service-tab-joined-buttons/` option B. Spec:
+  `2026-11-30-service-tab-joined-buttons.md`. Approved 30 Nov.
+- **Courses page and a department's Tables tab:** `mockups/2026-11-28-courses-fire-hold/` `list`,
+  `open`, `phone`, `tables`. Spec: `2026-11-28-a1650-table-warnings-design.md` §4–5. Approved
+  28 Nov.
+- **Prep stations and Routes:** `mockups/2026-11-29-prep-stations/` `f1`–`f10` (`f3`, `f4`
+  redrawn). Spec: `2026-11-29-prep-stations-design.md` §3. Approved 29 Nov (desk
+  `approvals/a1668-prep-stations-owner-words.md`).
+- **Floor plans:** `mockups/2026-11-29-floor-plans/` `f1`–`f6`. Spec:
+  `2026-11-29-floor-plans-design.md` §3. Approved 29 Nov (desk
+  `approvals/a1670-floor-plans-owner-words.md`, which leaves one narrowed rule unconfirmed).
+- **Calendar:** `mockups/2026-11-29-calendar-colour/` `q1b`, `q2`, `q3`, `q4`, `q4b`, `s2`, `s3`,
+  `s4`, `h1`, `d1`, `m1`. Spec: `2026-11-29-calendar-redesign-design.md` §3. Approved 29 Nov (desk
+  `approvals/a1625-calendar-owner-words.md`). Its Year/Month/Week switch and painter rows take
+  one-of-each round 10.
+- **Seasons:** `mockups/2026-11-29-seasons-periods/` `b1`, `b2`, `b3`. Spec:
+  `2026-11-29-seasons-and-periods-design.md`. Approved 29 Nov.
+- **Periods list:** `mockups/2026-12-01-periods-headings-now/desktop-2130.png`, `desktop-1430`,
+  `phone-390-2130`; delete windows `mockups/2026-11-29-seasons-periods/` `p3`, `p4`, `p5`. Spec:
+  `2026-12-01-periods-headings-and-now.md`. Approved 1 Dec. Set aside for the headings: `p1`.
+- **Period editor:** `mockups/2026-11-30-period-editor/e-*`. Spec:
+  `2026-11-30-a1712-period-editor-cards.md`. Approved 30 Nov.
+- **Staff roles:** `mockups/2026-12-01-staff-roles-works-in/` `list-desktop`, `list-390`,
+  `dialog-no-places`. Spec: `2026-12-01-staff-roles-works-in.md`. Approved 1 Dec.
+- **Cancellations and discounts:** `mockups/2026-11-29-cancellations-and-comps/` `c1`–`c6`. Spec:
+  `2026-11-29-cancellations-and-discounts-design.md` §3. Approved 29 Nov.
+- **Reports, report tables and list filters:** `mockups/2026-12-02-report-tables/`
+  `option-report-A.png`, `option-filters-A.png`; date filter
+  `mockups/2026-12-02-deletes-dates-languages-printers/option-dates-A.png`. Spec: one-of-each
+  rounds 11 and 12. Approved 2 Dec; Planned vs actual shows daily rows and no Total (4 Dec).
+
+### Guest, box and form pages
+
+- **Customer menu (the guest's phone):** `shots/guest-menu-mock-18.png`; its plain list page
+  `mockups/2026-12-02-built-twice/pB-recovery-*`. Spec: `2026-11-24-customer-menu-design.md`;
+  one-of-each round 13. Approved 24 Nov; 2 Dec.
+- **The box's plain pages (waiting, recovery, trust, connection, print agent setup):**
+  `mockups/2026-12-02-built-twice/pB-recovery-1280.png`, `pB-recovery-390.png`. Spec: one-of-each
+  round 13. Approved 2 Dec.
+- **Form fields:** `mockups/2026-11-29-field-look/1-underlines.png` column b,
+  `2-fill-variants.png` variant 3. Spec: `2026-11-29-field-look-design.md`. Approved 29 Nov (desk
+  `approvals/a1675-field-look-owner-words.md`).
+
+### Shared pieces on every screen
+
+The one-of-each spec (`2026-12-02-one-of-each-ui-design.md`, approved 2 Dec round by round) draws
+them: bottom sheets `mockups/2026-12-02-popups-and-sheets/option-sheet-B.png` (round 1); loading,
+failed and empty `mockups/2026-12-02-load-empty-error/` `option-L.png`, `option-F.png`,
+`option-E.png`, option A in each (round 2); status badges `mockups/2026-12-02-badges/option-pills-A.png`
+(round 4); fold-open sections `mockups/2026-12-02-disclosures/option-disclosure-A.png`,
+`option-marker-chevron.png` (round 5); selection bar `mockups/2026-12-02-selection-bar/option-selection-A.png`
+(round 6); search and pick `mockups/2026-12-02-search-and-pick/option-search-A.png`,
+`option-pick-A.png` (round 7); numbers `mockups/2026-12-02-number-entry/` `option-money-B.png` with
+`-C`'s column, `option-counts-A.png`, `option-time-A.png`, `option-keypad-A.png` (round 8); colours
+(round 9, under Appearance); pick-one bar and pills `mockups/2026-12-02-tabs-and-switches/`
+`option-pickone-A.png`, `option-several-A.png` (round 10); delete question
+`mockups/2026-12-02-deletes-dates-languages-printers/option-delete-A.png` (round 11); dragging
+`mockups/2026-12-02-one-drag-look/` `approved-tree-up.png`, `approved-tree-down.png`,
+`approved-list.png`, `approved-tiles-copy.png` (`2026-12-02-one-drag-look-design.md`). The till
+keeps its redesign's top bars, sheet heads, choice tiles, course pill and Find a bill chips.
+
+### UNDECIDED
+
+- **Find a bill's rows:** `6a`'s Overpaid group draws its rows in a bordered, rounded card with no
+  time column, while `be`'s list below it runs edge to edge with the time first: one screen, two
+  row looks.
+- **Wide floor's grouping:** the owner's 6 Dec answer is still open.
+- **Bills left from before an emergency switch:**
+  `mockups/2026-11-30-a1660-bills-after-switch/a1660-light.png`; its spec
+  (`2026-11-30-a1660-bills-after-emergency-switch-design.md`) says its revision is not approved yet.
+- **No approved drawing found:** setup's master-key pages, Box status, the rota page, the staff
+  list, the kitchen and pass boards, the till's PIN screen.

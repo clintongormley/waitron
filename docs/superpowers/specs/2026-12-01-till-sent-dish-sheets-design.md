@@ -1,5 +1,7 @@
 # The till's sent-dish sheets: details, Cancel, Discount, Move to station (design)
 
+> Superseded for the ⋮ sheet's allergen and diet facts by [2026-12-02-one-of-each-ui-design.md](2026-12-02-one-of-each-ui-design.md) round 13, 2026-12-02; the rest stands.
+
 Status: approved by the owner in conversation on 1 December 2026 ("A", "but yes, i like this",
 "go"), after seeing the mock-ups listed below. Decisions marked **owner** are the owner's, on
 1 December 2026 unless another date is given. Decisions marked **my call** are the writer's (Claude,

@@ -1,5 +1,7 @@
 # Appearance: say where the look shows, a Save row that never covers the form, swatches you can tap
 
+> Superseded for the colour fields by [2026-12-02-one-of-each-ui-design.md](2026-12-02-one-of-each-ui-design.md) round 9, 2026-12-02.
+
 Status: approved by the owner on 2026-11-29, from the mock-ups described in §3. Item A1671.
 
 ## 1. Why

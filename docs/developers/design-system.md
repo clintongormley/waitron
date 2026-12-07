@@ -1,10 +1,12 @@
 # Design system
 
 Every screen in this project is built from `wt-*` primitives styled by `--wt-*` tokens.
-This document is the contract. If you are building a view, read this first.
+[DESIGN.md](../../DESIGN.md) at the repository root is the rulebook for how things look: its
+formats, patterns and current drawings win wherever this document disagrees (owner, 2026-12-07).
+This document is how to use each shared component in code; [shared-pieces.md](shared-pieces.md)
+lists the pieces.
 
-`DESIGN.md` at the repository root is a short summary of this look for design tools, with
-`.impeccable/design.json` beside it. Both hold hand-made copies of token values: whoever changes a
+`DESIGN.md` and `.impeccable/design.json` beside it hold hand-made copies of token values: whoever changes a
 token updates the copies, and `scripts/design-md-tokens.test.ts` fails while a copy it checks
 differs from its token. That check is weaker than its name; the test file's opening comment
 lists what it checks and what it does not.

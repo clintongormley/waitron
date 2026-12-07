@@ -1,5 +1,7 @@
 # A757 — Table states: the lifecycle, how each state is shown, and retiring the Tables tab
 
+> Superseded for the floor's look by [2026-11-26-till-handheld-redesign-design.md](2026-11-26-till-handheld-redesign-design.md) §9, 2026-11-26, and its §8 service steps by [2026-11-28-a1650-table-warnings-design.md](2026-11-28-a1650-table-warnings-design.md), 2026-11-28; the table-state colours and pulses stand.
+
 Status: **answered (Q29–Q34 all A, 2026-10-17); slices 1, 2 and 7 built 2026-10-19, slices 3, 4 and 5 built 2026-10-20, slice 6 built 2026-10-22, slice 8 built 2026-10-22; A757 is built.**
 Backlog entry: `docs/backlog.md` "A757" and
 [its detail](../../backlog/till.md#a757-table-states-review-the-lifecycle-then-retire-the-tables-tab).

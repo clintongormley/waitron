@@ -1,5 +1,7 @@
 # A796 — Paying at the table from a handheld (payments slice 2)
 
+> Superseded for the Pay screens' look by [2026-11-26-till-handheld-redesign-design.md](2026-11-26-till-handheld-redesign-design.md) §7, 2026-11-26; what §7 does not change stands (§7.8).
+
 **2026-11-06, A1399:** First server errors and code-less bill-payment errors now keep the existing
 locked confirmation and **Check again** until the box answers. An empty balance does not release
 the payment. This replaces the unheld server-error rule in default 7 below. The status title is
