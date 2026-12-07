@@ -125,6 +125,29 @@ it("keeps focus on a slotted opener when Escape closes its menu", async () => {
   expect(document.activeElement).toBe(opener);
 });
 
+it("closes a menu with a slotted opener when focus moves elsewhere on the page, but not between its choices", async () => {
+  const menu = (await mount(`<wt-row-actions align="end">
+    <wt-button slot="opener" variant="secondary">Language</wt-button>
+    <div role="menu">
+      <button role="menuitemradio" aria-checked="true">English</button>
+      <button role="menuitemradio" aria-checked="false">Spanish</button>
+    </div>
+  </wt-row-actions>`)) as WtRowActions;
+  const opener = menu.querySelector<WtButton>("wt-button")!;
+  const elsewhere = document.createElement("button");
+  elsewhere.textContent = "Elsewhere";
+  host.append(elsewhere);
+  await opener.updateComplete;
+  await userEvent.click(opener.shadowRoot!.querySelector("button")!);
+  const popup = menu.shadowRoot!.querySelector<HTMLElement>("[popover]")!;
+  await userEvent.keyboard("{ArrowDown}");
+  expect(document.activeElement).toBe(menu.querySelector('[aria-checked="false"]'));
+  expect(popup.matches(":popover-open")).toBe(true);
+  elsewhere.focus();
+  expect(popup.matches(":popover-open")).toBe(false);
+  expect(document.activeElement).toBe(elsewhere);
+});
+
 it("keeps a growing pop-up above its trigger before the size observer places it again", async () => {
   const menu = (await mount(`<wt-row-actions label="Menu" style="position:fixed;bottom:8px">
     <button>Edit</button>
@@ -137,6 +160,26 @@ it("keeps a growing pop-up above its trigger before the size observer places it 
   menu.insertAdjacentHTML("beforeend", "<button>Delete</button>".repeat(5));
   await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
   expect(popup.getBoundingClientRect().bottom).toBeCloseTo(edge, 0);
+});
+
+it("follows its moved trigger when the window resizes, and leaves a long menu where it is scrolled while a visible row has focus", async () => {
+  const menu = (await mount(`<wt-row-actions label="Menu" style="position:fixed;top:8px">
+    ${"<button>Action</button>".repeat(40)}
+  </wt-row-actions>`)) as WtRowActions;
+  const popup = menu.shadowRoot!.querySelector<HTMLElement>("[popover]")!;
+  const trigger = menu.shadowRoot!.querySelector("button")!;
+  menu.show();
+  expect(popup.scrollHeight).toBeGreaterThan(popup.clientHeight);
+  const below = () => popup.getBoundingClientRect().top - trigger.getBoundingClientRect().bottom;
+  const gap = below();
+  const rows = menu.querySelectorAll("button");
+  rows[3]!.focus();
+  popup.scrollTop = 20;
+  expect(rows[3]!.getBoundingClientRect().top).toBeGreaterThan(popup.getBoundingClientRect().top);
+  menu.style.top = "40px";
+  window.dispatchEvent(new Event("resize"));
+  expect(below()).toBeCloseTo(gap, 0);
+  expect(popup.scrollTop).toBe(20);
 });
 
 it("closes a menu when a scroll takes its trigger off screen", async () => {
@@ -3018,6 +3061,36 @@ describe("role-menu navigation", () => {
     await userEvent.keyboard("{Tab}");
     expect(popup.matches(":popover-open")).toBe(false);
     expect(document.activeElement).toBe(outside);
+  });
+
+  it("closes on Shift+Tab and goes back to the control before the trigger", async () => {
+    const { trigger, checked, popup } = await menu();
+    const before = document.createElement("button");
+    before.textContent = "Before the menu";
+    host.prepend(before);
+    await userEvent.click(trigger);
+    expect(document.activeElement).toBe(checked);
+    await userEvent.keyboard("{Shift>}{Tab}{/Shift}");
+    expect(popup.matches(":popover-open")).toBe(false);
+    expect(document.activeElement).toBe(before);
+  });
+
+  it("keeps the arrow keys it moves by from the page and the row around it", async () => {
+    const { trigger, checked, last } = await menu();
+    const around: KeyboardEvent[] = [];
+    host.addEventListener("keydown", (event) => around.push(event));
+    await userEvent.click(trigger);
+    expect(document.activeElement).toBe(checked);
+    const down = new KeyboardEvent("keydown", {
+      key: "ArrowDown",
+      bubbles: true,
+      composed: true,
+      cancelable: true,
+    });
+    checked.dispatchEvent(down);
+    expect(document.activeElement).toBe(last);
+    expect(down.defaultPrevented).toBe(true);
+    expect(around).toEqual([]);
   });
 });
 
