@@ -442,6 +442,25 @@ it("refits when the tables change at fit", async () => {
   expect(boxOf(el, "t1").left).toBeCloseTo(19.35, 1);
 });
 
+it("fits the till's first-read outlines on their own, and fits a new zone's outlines again", async () => {
+  // The till draws a zone's remembered outlines (till-floor-screen.ts) with no tables at all.
+  const el = await map([]);
+  const centres = () =>
+    [...el.shadowRoot!.querySelectorAll("wt-placeholder")].map((shape) => {
+      const box = shape.getBoundingClientRect();
+      const outer = el.getBoundingClientRect();
+      return [box.left + box.width / 2 - outer.left, box.top + box.height / 2 - outer.top];
+    });
+  el.placeholders = [{ x: 0, y: 0, width: 8, height: 4 }];
+  el.fitKey = "terrace";
+  await settled(el);
+  expect(centres()).toEqual([[300, 150]]);
+  el.placeholders = [{ x: 40, y: 20, width: 8, height: 4 }];
+  el.fitKey = "bar";
+  await settled(el);
+  expect(centres()).toEqual([[300, 150]]);
+});
+
 it("fits again when fitKey changes", async () => {
   const el = await map([t1], { fitKey: "z1" });
   el.tables = [t1, t("t2", "T2", { x: 60, y: 5, width: 8, height: 4 })];
@@ -534,6 +553,26 @@ it("keeps a named merge's button on its first member by saved label", async () =
 
 const shownNames = (el: WtFloorMap) =>
   [...el.shadowRoot!.querySelectorAll<HTMLElement>('[part="name"]')].map((n) => n.textContent);
+
+it("draws each unlinked table's own name when the till marks it with no link", async () => {
+  // The till's floor map state (floor-map.ts) sends linkId null for a table in no linked party.
+  const el = await map([
+    t("b1", "Bar 1", { x: 0 }, { linkId: null }),
+    t("b2", "Bar 2", { x: 16 }, { linkId: null }),
+  ]);
+  expect(shownNames(el)).toEqual(["Bar 1", "Bar 2"]);
+  expect(button(el, "b2").getAttribute("aria-label")).toBe("Bar 2, Free");
+});
+
+it("speaks a job that has no time without an empty part", async () => {
+  // The till's "Move" and "Unavailable" jobs (floor-look.ts) carry no time.
+  const el = await map([
+    t("t1", "T1", {}, { job: { text: "Move", compact: "Move" } }),
+    t("t2", "T2", { x: 16 }, { job: { text: "Collect", time: "4 min", compact: "Collect" } }),
+  ]);
+  expect(button(el, "t1").getAttribute("aria-label")).toBe("T1, Move, Free");
+  expect(button(el, "t2").getAttribute("aria-label")).toBe("T2, Collect, 4 min, Free");
+});
 
 it("names a linked party with no names by all its tables in number order", async () => {
   const el = await map([
