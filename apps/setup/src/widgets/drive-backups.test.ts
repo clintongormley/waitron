@@ -179,18 +179,12 @@ describe("setup-drive-backups", () => {
   });
 
   it.each([
-    ["box_host.busy", "This box is busy with another request. Press Look again in a moment."],
-    [
-      "box_host.unavailable",
-      "This box cannot read USB drives right now. Restart the box, then open this page again.",
-    ],
-    [
-      "box_host.failed",
-      "The box could not read its USB drives. Unplug the stick, plug it in again, then press Look again.",
-    ],
-    ["setup.not_ready", "The box could not look for backup files. Press Look again."],
-    ["setup.drive_list_failed", "The box could not look for backup files. Press Look again."],
-    ["server.internal", "The box could not look for backup files. Press Look again."],
+    ["box_host.busy", "This box is busy with another request."],
+    ["box_host.unavailable", "This box cannot read USB drives."],
+    ["box_host.failed", "The box could not read its USB drives."],
+    ["setup.not_ready", "This box cannot read USB drives."],
+    ["setup.drive_list_failed", "Request unsuccessful, please try again."],
+    ["server.internal", "Request unsuccessful, please try again."],
     [
       "setup.owner_required",
       "This box did not accept this request from this page, so nothing changed. Reload starts setup again from its first screen; what you typed on this page is not kept.",

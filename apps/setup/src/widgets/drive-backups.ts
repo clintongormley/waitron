@@ -26,7 +26,7 @@ const REFUSAL_WORDS: Record<string, StringKey> = {
   "box_host.busy": "restore.drive.busy",
   "box_host.unavailable": "restore.drive.unavailable",
   "box_host.failed": "restore.drive.failed",
-  "setup.not_ready": "restore.drive.list_failed",
+  "setup.not_ready": "restore.drive.unavailable",
   "setup.drive_list_failed": "restore.drive.list_failed",
   "setup.owner_required": "shell.setup_not_accepted",
 };

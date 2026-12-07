@@ -52,12 +52,10 @@ export const restoreEn = {
     "No backup files found. Plug the USB stick or drive with the backup into this box, then press Look again.",
   "restore.drive.none_found_spare":
     "No backup files found. Plug the USB stick or drive with the backup into this spare, then press Look again.",
-  "restore.drive.busy": "This box is busy with another request. Press Look again in a moment.",
-  "restore.drive.unavailable":
-    "This box cannot read USB drives right now. Restart the box, then open this page again.",
-  "restore.drive.failed":
-    "The box could not read its USB drives. Unplug the stick, plug it in again, then press Look again.",
-  "restore.drive.list_failed": "The box could not look for backup files. Press Look again.",
+  "restore.drive.busy": "This box is busy with another request.",
+  "restore.drive.unavailable": "This box cannot read USB drives.",
+  "restore.drive.failed": "The box could not read its USB drives.",
+  "restore.drive.list_failed": "Request unsuccessful, please try again.",
   "restore.master_key_missing": "Enter the master key.",
   "restore.acknowledge": "I confirm no other running box has newer restaurant data.",
   "restore.acknowledge_help_label": "Help with recovery confirmation",
@@ -242,14 +240,10 @@ export const restoreEs: Record<keyof typeof restoreEn, string> = {
     "No se ha encontrado ningún archivo de copia. Conecta a este servidor la memoria USB o el disco con la copia y pulsa Buscar de nuevo.",
   "restore.drive.none_found_spare":
     "No se ha encontrado ningún archivo de copia. Conecta a este servidor de reserva la memoria USB o el disco con la copia y pulsa Buscar de nuevo.",
-  "restore.drive.busy":
-    "Este servidor está atendiendo otra petición. Pulsa Buscar de nuevo dentro de un momento.",
-  "restore.drive.unavailable":
-    "Este servidor no puede leer unidades USB ahora. Reinícialo y vuelve a abrir esta página.",
-  "restore.drive.failed":
-    "El servidor no ha podido leer las memorias USB. Desconecta la memoria, vuelve a conectarla y pulsa Buscar de nuevo.",
-  "restore.drive.list_failed":
-    "El servidor no ha podido buscar archivos de copia. Pulsa Buscar de nuevo.",
+  "restore.drive.busy": "Este servidor está atendiendo otra petición.",
+  "restore.drive.unavailable": "Este servidor no puede leer unidades USB.",
+  "restore.drive.failed": "El servidor no ha podido leer las memorias USB.",
+  "restore.drive.list_failed": "No se pudo completar la solicitud. Inténtalo de nuevo.",
   "restore.master_key_missing": "Escribe la clave maestra.",
   "restore.acknowledge":
     "Confirmo que ningún otro servidor en funcionamiento tiene datos más recientes del restaurante.",
@@ -441,14 +435,10 @@ export const restoreCa: Record<keyof typeof restoreEn, string> = {
     "No s’ha trobat cap còpia de seguretat. Connecta la memòria USB o la unitat amb la còpia a aquest servidor i prem Torna a cercar.",
   "restore.drive.none_found_spare":
     "No s’ha trobat cap còpia de seguretat. Connecta la memòria USB o la unitat amb la còpia a aquest servidor de reserva i prem Torna a cercar.",
-  "restore.drive.busy":
-    "El servidor està atenent una altra sol·licitud. Espera un moment i prem Torna a cercar.",
-  "restore.drive.unavailable":
-    "Ara mateix el servidor no pot llegir les unitats USB. Reinicia’l i torna a obrir aquesta pàgina.",
-  "restore.drive.failed":
-    "El servidor no ha pogut llegir les unitats USB. Desconnecta la memòria, torna-la a connectar i prem Torna a cercar.",
-  "restore.drive.list_failed":
-    "El servidor no ha pogut cercar còpies de seguretat. Prem Torna a cercar.",
+  "restore.drive.busy": "El servidor està atenent una altra sol·licitud.",
+  "restore.drive.unavailable": "El servidor no pot llegir les unitats USB.",
+  "restore.drive.failed": "El servidor no ha pogut llegir les unitats USB.",
+  "restore.drive.list_failed": "No s’ha pogut completar la sol·licitud. Torna-ho a provar.",
   "restore.master_key_missing": "Introdueix la clau mestra.",
   "restore.acknowledge":
     "Confirmo que no hi ha cap altre servidor en funcionament amb dades més recents del restaurant.",
@@ -605,8 +595,6 @@ export const restoreValencia = {
     "No s’ha trobat cap còpia de seguretat. Connecta la memòria USB o la unitat amb la còpia a este servidor i prem Torna a cercar.",
   "restore.drive.none_found_spare":
     "No s’ha trobat cap còpia de seguretat. Connecta la memòria USB o la unitat amb la còpia a este servidor de reserva i prem Torna a cercar.",
-  "restore.drive.unavailable":
-    "Ara mateix el servidor no pot llegir les unitats USB. Reinicia’l i torna a obrir esta pàgina.",
   "restore.master_key_missing": "Introduïx la clau mestra.",
   "restore.acknowledge":
     "Confirme que no hi ha cap altre servidor en funcionament amb dades més recents del restaurant.",
