@@ -179,6 +179,8 @@ async function mount(
     challengeGate?: () => Promise<void>;
     /** The passkey site name and box address the challenge names, else this page's host. */
     challengeSite?: { rpId: string; origin: string };
+    /** The challenge request is refused with this error body. */
+    challengeRefusal?: unknown;
     /** The proof lapses as the first select arrives. */
     proofLapsesAtSelect?: boolean;
     /** The proof lapses once a take has answered taken. */
@@ -242,9 +244,11 @@ async function mount(
     const proof = options.proof;
     if (proof && path.endsWith("/emergency/passkey-challenge")) {
       await options.challengeGate?.();
+      if (options.challengeRefusal !== undefined)
+        return new Response(JSON.stringify(options.challengeRefusal), { status: 500 });
       const challenge = `chal${String(proof.issued.size).padStart(4, "0")}`;
       proof.issued.set(challenge, Date.now());
-      const site = options.challengeSite ?? { rpId: location.hostname, origin: undefined };
+      const site = options.challengeSite ?? { rpId: location.hostname, origin: location.origin };
       return new Response(
         JSON.stringify({ options: { challenge, rpId: site.rpId }, origin: site.origin }),
       );
@@ -3723,6 +3727,42 @@ it("a passkey the browser refuses at this address names the box's address as a l
   expect(message.querySelector("a")?.getAttribute("href")).toBe(origin);
 });
 
+it("a passkey the browser refuses at this address while the drives are read names the box's address", async () => {
+  const realGet = navigator.credentials.get.bind(navigator.credentials);
+  const get = stubPasskey();
+  const proof = newProof();
+  const options: NonNullable<Parameters<typeof mount>[0]> = { proof, later: failedAutomaticCopy };
+  const { el } = await mount(options);
+  await choosePasskey(el);
+  await vi.waitFor(() => expect(actions(el)).toContain(t("handover.emergency.copy_unchecked")));
+  await useDifferentCopy(el);
+  await driveRadios(el);
+  get.mockImplementationOnce((request) => realGet(request));
+  const origin = "https://box-a1.waitron.local";
+  options.challengeSite = { rpId: "waitron.local", origin };
+  proof.cookie = false;
+  driveList(el).shadowRoot!.querySelector<HTMLElement>("[data-test=look-again]")!.click();
+  const words = format("handover.emergency.passkey_wrong_address", { address: origin });
+  await vi.waitFor(() => expect(actions(el)).toBe(words));
+  const message =
+    el.shadowRoot!.querySelector(".form-message") ??
+    q(el, "wt-form-actions").shadowRoot!.querySelector("[data-error]")!;
+  expect(message.querySelector("a")?.getAttribute("href")).toBe(origin);
+});
+
+it("a refused passkey challenge carrying an address keeps the failed sign-in's words", async () => {
+  const get = stubPasskey();
+  const { el } = await mount({
+    proof: newProof(),
+    challengeRefusal: {
+      error: { code: "server.internal", params: { address: "https://box-a1.waitron.local" } },
+    },
+  });
+  await choosePasskey(el);
+  await vi.waitFor(() => expect(actions(el)).toBe(t("handover.emergency.passkey_failed")));
+  expect(get.mock.calls.filter(([request]) => request?.mediation !== "conditional")).toEqual([]);
+});
+
 it("a passkey refused as insecure at this page's own host keeps the failed sign-in's words", async () => {
   vi.spyOn(navigator.credentials, "get").mockImplementation(async (request) => {
     if (request?.mediation === "conditional") return cancelledOnly(request);
@@ -3731,6 +3771,31 @@ it("a passkey refused as insecure at this page's own host keeps the failed sign-
   const { el } = await mount({ proof: newProof() });
   await choosePasskey(el);
   await vi.waitFor(() => expect(actions(el)).toBe(t("handover.emergency.passkey_failed")));
+});
+
+it("on Ready to switch, a passkey the browser refuses at this address names the box's address and opens the sign-in", async () => {
+  const realGet = navigator.credentials.get.bind(navigator.credentials);
+  vi.spyOn(navigator.credentials, "get").mockImplementation(async (request) => {
+    if (request?.mediation === "conditional") return cancelledOnly(request);
+    return request?.publicKey?.rpId === location.hostname
+      ? credentialFor(request)
+      : realGet(request);
+  });
+  const proof = newProof();
+  const options: NonNullable<Parameters<typeof mount>[0]> = { proof };
+  const { el } = await mount(options);
+  await choosePasskey(el);
+  await vi.waitFor(() => expect(q(el, "[data-test=emergency-copy]")).not.toBeNull());
+  await declarationFields(el);
+  expect(q(el, '[name="handover-sign-in-method"]')).toBeNull();
+  const origin = "https://box-a1.waitron.local";
+  options.challengeSite = { rpId: "waitron.local", origin };
+  proof.cookie = false;
+  q(el, "[data-test=emergency-declare]").click();
+  const words = format("handover.emergency.passkey_wrong_address", { address: origin });
+  await vi.waitFor(() => expect(actions(el)).toBe(words));
+  expect(heading(el)).toBe(t("handover.emergency.ready_heading"));
+  expect(q(el, '[name="handover-sign-in-method"]')).not.toBeNull();
 });
 
 it("on Ready to switch, a sign-in a refusal opened only chooses the method, and Switch to this box sends it with one more prompt", async () => {

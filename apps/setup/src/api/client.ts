@@ -542,7 +542,7 @@ export class SetupApi {
   }
 
   /** WebAuthn sign-in options for an emergency step; the spare keeps an unanswered challenge two minutes. */
-  switchPasskeyChallenge(): Promise<{ options: unknown; origin?: string }> {
+  switchPasskeyChallenge(): Promise<{ options: unknown; origin: string }> {
     return this.#request("/api/node/handover/emergency/passkey-challenge", "POST");
   }
 

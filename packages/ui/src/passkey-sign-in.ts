@@ -32,7 +32,8 @@ export function cancelPasskeyAuthentication(): void {
 }
 
 /** A `SecurityError` while the passkey's site name is not this page's host is taken as the
- * browser refusing this address; `origin` is the address the server chose that site name for. */
+ * browser refusing this address; `origin` is an address the server names where passkeys for that
+ * site name work. */
 export function wrongAddressOr(error: unknown, rpId: unknown, origin: unknown): unknown {
   if (!(error instanceof Error) || error.name !== "SecurityError") return error;
   if (typeof rpId !== "string" || rpId === location.hostname) return error;

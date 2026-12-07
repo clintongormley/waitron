@@ -93,6 +93,7 @@ const HELD_SIGN_IN_REFUSALS = new Set([
 /** Refusals the person answers by signing in again, so the folded sign-in opens. */
 const SIGN_IN_REFUSAL_KEYS = new Set<StringKey>([
   "handover.emergency.passkey_failed",
+  "handover.emergency.passkey_wrong_address",
   "handover.emergency.passkey_again",
   "handover.emergency.passkey_again_step",
   "handover.emergency.passkey_again_try",
@@ -735,7 +736,7 @@ export class SetupHandoverScreen extends LitElement {
         throw cause;
       if (unlock === "ask") throw new PasskeyNeedsPress();
     }
-    let challenge: { options: unknown; origin?: string } | undefined;
+    let challenge: { options: unknown; origin: string } | undefined;
     try {
       challenge = await this.api.switchPasskeyChallenge();
       const { options } = challenge;
@@ -749,7 +750,9 @@ export class SetupHandoverScreen extends LitElement {
       if (cause instanceof PasskeyNeedsPress) throw cause;
       const rpId = (challenge?.options as { rpId?: unknown } | undefined)?.rpId;
       const wrong = wrongAddressOr(cause, rpId, challenge?.origin);
-      throw new PasskeyNotUsed((wrong as { params?: { address?: string } }).params?.address);
+      throw new PasskeyNotUsed(
+        wrong === cause ? undefined : (wrong as { params: { address: string } }).params.address,
+      );
     } finally {
       if (this.#modalOpen) this.requestUpdate();
       this.#modalOpen = false;
@@ -928,11 +931,7 @@ export class SetupHandoverScreen extends LitElement {
   #emergencyError(cause: unknown): string | TemplateResult {
     const error = cause as Refusal;
     this.#noteRefusal(error);
-    const words = this.#refusalWords(this.#refusalKey(error?.code, error, cause));
-    const address = cause instanceof PasskeyNotUsed ? cause.address : undefined;
-    if (address === undefined) return words;
-    const params = { address };
-    return linkAddress(format("handover.emergency.passkey_wrong_address", params), params);
+    return this.#refusalWords(this.#refusalKey(error?.code, error, cause), cause);
   }
   /** The link and the refused-copy mark a refusal leaves on the page. */
   #noteRefusal(error: Refusal): void {
@@ -957,12 +956,16 @@ export class SetupHandoverScreen extends LitElement {
       "handover.copy_mismatch",
     ].includes(code ?? "");
   }
-  #refusalWords(key: StringKey): string {
+  /** `key`'s words, with the address a passkey refused at this address names drawn as a link. */
+  #refusalWords(key: StringKey, cause: unknown): string | TemplateResult {
     if (SIGN_IN_REFUSAL_KEYS.has(key)) {
       this.#reopenSignIn();
       if (!this.copyPreview) this.preparing = false;
     }
-    return t(key);
+    const address = cause instanceof PasskeyNotUsed ? cause.address : undefined;
+    if (address === undefined) return t(key);
+    const params = { address };
+    return linkAddress(format(key, params), params);
   }
   /** A refused sign-in is answered from the choice of method, the email kept. */
   #reopenSignIn(): void {
@@ -1024,6 +1027,8 @@ export class SetupHandoverScreen extends LitElement {
         : this.#choosesOnly
           ? "handover.emergency.passkey_again_step"
           : "handover.emergency.passkey_again";
+    if (cause instanceof PasskeyNotUsed && cause.address !== undefined)
+      return "handover.emergency.passkey_wrong_address";
     if (
       cause instanceof PasskeyNotUsed ||
       (this.usePasskey &&
@@ -1860,7 +1865,7 @@ export class SetupHandoverScreen extends LitElement {
         const key = this.#refusalKey(error?.code, error, cause);
         if (SIGN_IN_REFUSAL_KEYS.has(key)) {
           this.#noteRefusal(error);
-          this.actionError = this.#refusalWords(key);
+          this.actionError = this.#refusalWords(key, cause);
         }
       }
       throw cause;
