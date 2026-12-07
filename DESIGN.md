@@ -240,8 +240,8 @@ native and read at once. Hierarchy comes from four sizes and three weights.
 ### Hierarchy
 
 - **Title** (600, 1.375rem): a page's own heading.
-- **Headline** (600, 1.125rem): dialog headings, setup's section headings, large till buttons and
-  a table token's name.
+- **Headline** (600, 1.125rem): dialog headings, setup's section headings, large till buttons,
+  a table token's name and the till's search group headings.
 - **Body** (400, 0.875rem): running text on the dashboard. A field value's weight follows the
   contract's "Typography roles" table.
 - **Control** (400): text inside fields starts at 14px with a mouse and 16px on touch at the

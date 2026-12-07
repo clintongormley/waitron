@@ -579,7 +579,8 @@ the sold-out look wins when both apply. A set menu's choice uses the same clock 
 `apps/till/src/widgets/set-menu-folder.ts`). Under the menu box, search and filters, one line led by the
 clock names the stations closed, then the soonest counting down, over the menu's own dishes and the
 choices of each set menu the menu lists or holds in its Set menus folder (`lastOrdersLine`,
-`apps/till/src/widgets/last-orders-line.ts`).
+`apps/till/src/widgets/last-orders-line.ts`); a menu held since its period ended first says "Lunch
+ended".
 [Tile colours and contrast checks](products.md#colour).
 
 The Look card, Advanced and Menu Style use `colourValueField` from
@@ -686,11 +687,19 @@ The search field sits above both blocks, on home and inside a
 section; typing replaces the view with results, and clearing returns to where it was. Its results
 list the shown menu first, headed "<menu> (this menu)", then each other menu the device's service
 zone serves that has a match, headed with that menu's name, in the zone's order; the group
-headings are `h3`s, a thin line (1px, `--wt-color-border`) separates one group from the next, and
-each tile is that menu's own offer at its own price. The results' "Search results" `h2` is visually
+headings are `h3`s in the Headline style (`--wt-font-size-lg`, `--wt-font-weight-bold`), a thin
+line (1px, `--wt-color-border`) separates each group, an ended period's included, from the one
+above it, and
+each tile is that menu's own offer at its own price. An ended menu the last orders return for the
+order goes under its period's name: when it is the shown menu, as "<period> (this menu)" together
+with its period's other menus; otherwise one heading per period after the running menus. Each such
+heading holds its menus' matches and their stopped dishes, a dish, section or set menu two of its
+menus share shown once. The results' "Search results" `h2` is visually
 hidden on the till and in the dashboard preview: it still names the results region and is still a
 heading for screen readers, but takes no space on screen. When the shown menu has no match but
-another menu has, its group says "No products match in this menu"; when no menu has one, there are
+another menu has, its group says "No products match in this menu", left-aligned straight under its
+heading in muted ink (for an ended or held shown menu,
+a match in its period's other menus fills its group instead); when no menu has one, there are
 no groups, only "No products match in any menu". A device served one menu sees one list with no
 group headings and no line. The group sections carry no accessible name, because two menus may
 share one. The dashboard's preview searches the products in the menu you are editing.
@@ -1010,6 +1019,8 @@ On Servers, omit the rows after a failed list read because the box actions depen
 status. Use `errorMessage` for a plain error that takes priority over `readError`.
 
 Use `emptyReadMessage` for the empty list sentence. Keep it centred inside the existing frame.
+Inside a headed group, such as a till search group, set it left-aligned straight under the heading
+with no padding above or below, as the till's menu browser does in its own styles.
 A separate heading or toolbar can keep its Add button.
 
 ### Date range filters
@@ -1881,7 +1892,10 @@ it nowhere else. A closed department shows as the menu box's "No menu on" and it
 for one menu too and reading "No menu on" when none can be ordered from. Open, it takes a
 `--wt-color-primary` ring and its chevron turns up; its panel hangs `--wt-space-1` under it at its
 width, with Now and Next (a `<dl>`) above the menus on now as `menuitemradio` rows, each with "For
-guests" or "For staff" when there are two or more; the chosen row's tick is `choice-check` at
+guests" or "For staff" when there are two or more; after the menus on now come the ended menus
+still offered to the order, "{menu}, until {time}" (`menu.ended_until`), and a menu held since its
+period ended, under its own name; with no period running
+they are the only rows, the box naming the chosen one rather than "No menu on"; the chosen row's tick is `choice-check` at
 `lg`. The panel opens only downwards: with too little room under the box for Now, Next and two
 menus, opening first scrolls the nearest box that can scroll so the box nears its top. Scrolling
 anything that holds the box closes the panel.
@@ -9331,7 +9345,9 @@ If Add needs a department choice, it puts the picker first in the first card.
 The first card puts a compact Colour swatch beside Name, with Floor plan below when offered.
 Floor plan offers Inherit with the current default's name and a named choice for every plan.
 The Menus card holds Customer menu and Staff-only menus. Last orders folds on Edit and starts open
-on Add. Open it to set a cutoff for each station or to follow its link to Prep stations.
+on Add. Open it to set a cutoff for each station or to follow its link to Prep stations. Straight
+under its heading, above the rows, once the period has a name, a muted note says its dishes stay on
+sale after it ends only for tables that ordered during it (`period.last_orders_after_end`).
 A failed read opens the card and shows the message inside it. The page’s footer is Cancel and Save.
 Delete stays in the list menu.
 Save refreshes the period data. After Add, the current season's week opens with the saved period

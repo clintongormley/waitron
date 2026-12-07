@@ -93,10 +93,14 @@ function periodEndedMarker(period: EndedPeriod) {
   >`;
 }
 
+function endedMark(line: OrderLine) {
+  return line.blocked === undefined ? line.endedPeriod : undefined;
+}
+
 /** The marks beside a dish's name: not offered, blocked, its period ended or its station stopped,
  * or refused by the server. */
-export function lineMarks(line: OrderLine) {
-  const ended = line.blocked === undefined ? line.endedPeriod : undefined;
+export function lineMarks(line: OrderLine, { withEnded = true }: { withEnded?: boolean } = {}) {
+  const ended = withEnded ? endedMark(line) : undefined;
   return html`${line.notOffered ? notOfferedMarker() : nothing}${
     line.blocked === undefined ? nothing : blockedMarker(line.blocked)
   }${ended === undefined ? nothing : periodEndedMarker(ended)}${
@@ -238,9 +242,11 @@ export function draftRow(view: DraftRowView): TemplateResult {
           ><span class="row-name"
             ><span class="product-name" lang=${currentContentLanguages().defaultLanguage}
               >${name}</span
-            >${view.nutrition}<slot name=${`mark-${index}`}></slot>${lineMarks(line)}</span
+            >${view.nutrition}<slot name=${`mark-${index}`}></slot>${lineMarks(line, {
+              withEnded: false,
+            })}</span
           >${rowMore(more)}${rowNote(line.note)}</span
-        >
+        >${endedMark(line) === undefined ? nothing : periodEndedMarker(endedMark(line)!)}
         ${
           view.priceBefore === undefined
             ? html`<span
@@ -410,6 +416,12 @@ export const draftRowStyles = css`
     touch-action: none;
     -webkit-user-select: none;
     user-select: none;
+  }
+  /* Under the name and the price both, so the price's column is the mark's to use too. */
+  :host .draft-row > .draft-row-open > .period-ended {
+    grid-column: 2 / -1;
+    grid-row: 2;
+    justify-self: start;
   }
   .draft-row-open:focus-visible {
     outline: var(--wt-focus-ring);

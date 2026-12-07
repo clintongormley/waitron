@@ -168,6 +168,10 @@ export class PeriodDialog extends LitElement {
         color: var(--wt-color-primary-text);
         text-align: end;
       }
+      .after-end {
+        margin: 0;
+        color: var(--wt-color-text-muted);
+      }
       .last-orders-error {
         margin: 0;
         color: var(--wt-color-danger);
@@ -603,6 +607,13 @@ export class PeriodDialog extends LitElement {
         guide-label=${t("period.guide")}
         >${t("period.last_orders_help")}</wt-help-tooltip
       >
+      ${
+        this.draft.name.trim()
+          ? html`<p class="after-end">
+              ${format("period.last_orders_after_end", { period: this.draft.name.trim() })}
+            </p>`
+          : nothing
+      }
       ${
         this.lastOrderReadFailed
           ? html`<p class="last-orders-error" role="alert">

@@ -9,7 +9,7 @@ import {
   type WtRowActions,
 } from "@waitron/ui/src/components/wt-row-actions.js";
 import type { MenuState } from "../api/client.js";
-import { t } from "../i18n/t.js";
+import { clockTime, fill, t } from "../i18n/t.js";
 import { orderableMenus } from "../menu-filter.js";
 import { scrollAncestors } from "@waitron/ui/src/reorder-table.js";
 import { LocaleChangeController } from "../state/locale-controller.js";
@@ -22,6 +22,23 @@ interface SwitcherMenu {
   isDefault: boolean;
   orderable: boolean;
   audience: "customer" | "staff";
+  /** On an ended menu still offered to the order: when its last dish stops. */
+  until?: string;
+  /** On a menu held since its period ended: that period's name. */
+  held?: string;
+}
+
+/** The menus on now, then the ended menus still offered or held; with no period running, those alone. */
+function listed(menus: readonly SwitcherMenu[], open: boolean): SwitcherMenu[] {
+  const orderable = orderableMenus(menus);
+  const ended = orderable.filter((menu) => menu.until !== undefined || menu.held !== undefined);
+  return open ? [...orderable.filter((menu) => !ended.includes(menu)), ...ended] : ended;
+}
+
+function rowName(menu: SwitcherMenu): string {
+  return menu.until === undefined
+    ? menu.name
+    : fill(t("menu.ended_until"), { menu: menu.name, time: clockTime(Date.parse(menu.until)) });
 }
 
 const PERIOD_ID = "menu-period";
@@ -219,8 +236,10 @@ export class TillMenuSwitcher extends LitElement {
     );
   }
 
+  /** Picking the held menu is a pick too: it lets the order follow its new menus. */
   #pick(id: string): void {
-    if (id === this.selectedId) return;
+    if (id === this.selectedId && this.menus.find((menu) => menu.id === id)?.held === undefined)
+      return;
     this.dispatchEvent(
       new CustomEvent<{ id: string }>("menu-selected", {
         detail: { id },
@@ -231,7 +250,7 @@ export class TillMenuSwitcher extends LitElement {
   }
 
   override render() {
-    const menus = this.service?.open === false ? [] : orderableMenus(this.menus);
+    const menus = listed(this.menus, this.service?.open !== false);
     const name =
       menus.length === 0
         ? t("menu.none_on")
@@ -280,7 +299,7 @@ export class TillMenuSwitcher extends LitElement {
                     >
                       ${actionChoiceCheck()}
                       <span>
-                        <span data-menu-row-name>${menu.name}</span>
+                        <span data-menu-row-name>${rowName(menu)}</span>
                         ${
                           many
                             ? html`<span data-menu-audience

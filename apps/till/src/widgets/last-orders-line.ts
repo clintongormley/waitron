@@ -104,16 +104,21 @@ export function lastOrdersNote(
 }
 
 /** The line under the menu's box, search and filters, over the dishes of the menu shown and,
- * by their `setMenuDishKey` keys, the dishes inside its set menus. */
+ * by their `setMenuDishKey` keys, the dishes inside its set menus; a menu held since its period
+ * ended first says that period ended. */
 export function lastOrdersLine(
   state: LastOrders | undefined,
   shown: readonly TillProduct[],
   setMenuDishKeys: readonly string[],
+  heldPeriod?: string,
 ): TemplateResult | typeof nothing {
-  const parts = lastOrdersLineParts(state, [
-    ...shown.map((product) => product.menuItemId),
-    ...setMenuDishKeys,
-  ]);
+  const parts = [
+    ...(heldPeriod === undefined ? [] : [fill(t("basket.period_ended"), { period: heldPeriod })]),
+    ...lastOrdersLineParts(state, [
+      ...shown.map((product) => product.menuItemId),
+      ...setMenuDishKeys,
+    ]),
+  ];
   return parts.length === 0 ? nothing : lastOrdersNote(parts, "line");
 }
 

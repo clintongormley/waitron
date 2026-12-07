@@ -3,8 +3,14 @@ import type { BillSetMenuState } from "@waitron/shared";
 import { es } from "../i18n/strings.js";
 import { currentLocale, setLocale } from "../i18n/t.js";
 import { WorkingOrderStore } from "../state/working-order.js";
-import { cleanupWidgets, counterInvoiceAction, mountWidget } from "../widgets/test-helpers.js";
-import { bill } from "../../test/set-menu-widgets.js";
+import {
+  cleanupWidgets,
+  counterInvoiceAction,
+  mountWidget,
+  servedMenus,
+} from "../widgets/test-helpers.js";
+import { bill, daily } from "../../test/set-menu-widgets.js";
+import type { TillMenuBrowser } from "../widgets/menu-browser.js";
 import "./till-counter-screen.js";
 import type { TillCounterScreen } from "./till-counter-screen.js";
 
@@ -146,4 +152,68 @@ it("offers Counter Full invoice only in the order controls and disables it while
   }
   await el.updateComplete;
   expect(counterInvoiceAction(el)?.disabled).toBe(false);
+});
+
+describe("a Counter order that started a set menu during Lunch, after Lunch ends", () => {
+  const lunch = {
+    ...servedMenus([{ id: "lunch", name: "Lunch", isDefault: true, versionId: "lunch" }], [])[0]!,
+    structure: { members: [{ kind: "set_menu" as const, menuId: daily.menuId, name: daily.name }] },
+    endedPeriodName: "Lunch",
+  };
+  const noPeriod = {
+    open: false,
+    zoneOpen: true,
+    periodName: null,
+    periodOccurrenceKey: null,
+    keepOpen: null,
+    closedZoneName: null,
+  };
+
+  async function mountAfterLunch(menu: typeof lunch & { until?: string }) {
+    const store = new WorkingOrderStore();
+    const { el } = await mountWidget<TillCounterScreen>("till-counter-screen", {
+      store,
+      service: noPeriod,
+      menus: [menu],
+      selectedMenuId: "lunch",
+      menuSelectionRequired: true,
+      setMenuBill: bill,
+      setMenuCopies: [{ copy: daily, versionId: "lunch" }],
+    });
+    return { el, store };
+  }
+
+  it("offers its set menu from Lunch's menu still offered, and a course is picked", async () => {
+    const until = new Date(Date.now() + 60 * 60_000).toISOString();
+    const { el, store } = await mountAfterLunch({ ...lunch, until });
+    const browser = el.shadowRoot!.querySelector<TillMenuBrowser>("till-menu-browser")!;
+    await browser.updateComplete;
+    expect(browser.setMenuCopies.map(({ copy }) => copy.menuId)).toEqual([daily.menuId]);
+    const entry = [
+      ...browser.shadowRoot!.querySelectorAll<HTMLElement>(
+        '[data-region="structure"] wt-button[data-kind="set_menu"]',
+      ),
+    ].find((button) => button.querySelector(".name")?.textContent?.trim() === daily.name);
+    expect(entry).toBeDefined();
+    entry!.click();
+    await browser.updateComplete;
+    const folder = browser.shadowRoot!.querySelector<
+      HTMLElement & { updateComplete: Promise<unknown> }
+    >("till-set-menu-folder")!;
+    await folder.updateComplete;
+    const soup = [...folder.shadowRoot!.querySelectorAll<HTMLElement>("wt-button")].find((button) =>
+      button.textContent!.includes("Soup"),
+    )!;
+    soup.click();
+    await el.updateComplete;
+    expect(store.lines.map((line) => [line.product.name, line.setMenuId])).toEqual([
+      ["Soup", daily.menuId],
+    ]);
+  });
+
+  it("offers no set menu once Lunch's menu is no longer offered", async () => {
+    const { el } = await mountAfterLunch(lunch);
+    expect(el.shadowRoot!.querySelector("till-menu-browser")).toBeNull();
+    expect(el.shadowRoot!.textContent).not.toContain(daily.name);
+  });
 });

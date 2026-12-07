@@ -261,6 +261,53 @@ describe("till-menu-switcher", () => {
     expect(menuBoxRows(el)).toHaveLength(0);
   });
 
+  it("lists an ended menu still offered after the menus on now, with its until, its name alone when chosen", async () => {
+    setLocale("en-GB");
+    const lunch = {
+      id: "cat-ended",
+      name: "Lunch",
+      isDefault: false,
+      orderable: true,
+      audience: "customer" as const,
+      until: new Date(2026, 11, 6, 16, 0).toISOString(),
+    };
+    const { el } = await mountWidget<TillMenuSwitcher>("till-menu-switcher", {
+      menus: [lunch, ...barMenu],
+      selectedId: "cat-ended",
+      service: barService,
+    });
+    expect(menuBoxName(el)).toBe("Lunch");
+    await openMenuBox(el);
+    expect(menuBoxRows(el).map((row) => text(row.querySelector("[data-menu-row-name]")))).toEqual([
+      "Bar menu",
+      "Lunch, until 16:00",
+    ]);
+  });
+
+  it("lists only the ended menus still offered while no period is running", async () => {
+    setLocale("es-ES");
+    const { el } = await mountWidget<TillMenuSwitcher>("till-menu-switcher", {
+      menus: [
+        ...barMenu,
+        {
+          id: "cat-ended",
+          name: "Comida",
+          isDefault: false,
+          orderable: true,
+          audience: "customer" as const,
+          until: new Date(2026, 11, 6, 16, 30).toISOString(),
+        },
+      ],
+      selectedId: "cat-ended",
+      service: closedService,
+    });
+    expect(menuBoxName(el)).toBe("Comida");
+    await openMenuBox(el);
+    expect(menuBoxRows(el).map((row) => text(row.querySelector("[data-menu-row-name]")))).toEqual([
+      "Comida, hasta las 16:30",
+    ]);
+  });
+
   it("sends menu-selected for another row and closes, and only closes on the ticked row", async () => {
     const { el, host } = await mountWidget<TillMenuSwitcher>("till-menu-switcher", {
       menus: twoMenus,

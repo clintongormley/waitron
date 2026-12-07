@@ -90,6 +90,7 @@ import {
 } from "../widgets/draft-portions.js";
 import { heldRefusal } from "../state/held-refusal.js";
 import { LastOrdersRead } from "../state/last-orders-read.js";
+import { lastOrdersClosed, menusOffered } from "../state/ended-menus.js";
 import type { StoredLines } from "../widgets/basket.js";
 import type { ReaderStopControl } from "../widgets/card-waiting.js";
 import type { CollectCardDetail, CardOutcome, CardProvider } from "../widgets/tender-pay.js";
@@ -259,7 +260,7 @@ export class TillCounterScreen extends LitElement {
     zoneId: this.selectedServiceZoneId,
     billId: this.store?.id,
     store: this.store,
-    closed: this.service?.open === false,
+    closed: lastOrdersClosed(this.service, this.menus),
   }));
   readonly #openRow = new OpenDraftRow(
     this,
@@ -273,18 +274,20 @@ export class TillCounterScreen extends LitElement {
   }
 
   #menusOn(): boolean {
-    return this.service?.open === true && this.menus.some((menu) => menu.orderable);
+    return menusOffered(this.service, this.menus);
   }
 
   #menu(): TemplateResult | typeof nothing {
-    const open = this.service?.open === true;
-    const menu = !open
+    const hasMenuBox = this.#menusOn();
+    const menu = !hasMenuBox
       ? undefined
       : this.menuSelectionRequired
         ? this.menus.find((menu) => menu.id === this.selectedMenuId && menu.orderable)
         : shownMenu(this.menus, this.selectedMenuId);
-    const copies = this.stage === "order" && open ? this.setMenuCopies : NO_ORDERING_COPIES;
-    const hasMenuBox = this.#menusOn();
+    const copies =
+      this.stage === "order" && (this.service?.open === true || hasMenuBox)
+        ? this.setMenuCopies
+        : NO_ORDERING_COPIES;
     if (menu === undefined && copies.length === 0 && !hasMenuBox) return nothing;
     const served = this.products.filter((product) =>
       this.menus.some((each) => each.id === product.menuId && each.orderable),

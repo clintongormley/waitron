@@ -2,6 +2,7 @@ import "@waitron/ui/src/components/wt-input.js";
 import { emptyReadMessage } from "@waitron/ui/src/empty-read-message.js";
 import type { FirstReadView } from "../state/first-read.js";
 import { setMenuDishKey, type LastOrders } from "../state/last-orders.js";
+import type { OfferedMenu } from "../state/ended-menus.js";
 import { LastOrdersRedraw, sectionMenuItemIds } from "./last-orders-tiles.js";
 import {
   dishLastOrdersWords,
@@ -15,6 +16,16 @@ import { refreshProductDeclarations } from "../state/menu-refresh.js";
 import { orderableMenus, EMPTY_MENU_FILTERS, type MenuFilters } from "../menu-filter.js";
 import { LitElement, html, nothing, type PropertyValues, type TemplateResult } from "lit";
 import { menuBrowserStyles } from "./menu-browser-styles.js";
+import {
+  resultGroups,
+  resultKey,
+  resultsHeading,
+  searchedMenus,
+  stoppedDishes,
+  stoppedResults,
+  unseenResults,
+  type ResultGroup,
+} from "./ended-search.js";
 import { customElement, property, state } from "lit/decorators.js";
 import {
   ContentLanguageController,
@@ -144,7 +155,7 @@ export class TillMenuBrowser extends LitElement {
 
   /** The menu as a zone-offers body serves it: its structure and its Device Home Page. Nothing
    * renders until it is set. */
-  @property({ attribute: false }) menu?: TillZoneMenu;
+  @property({ attribute: false }) menu?: OfferedMenu;
   @property({ attribute: false }) firstRead?: FirstReadView;
   @property({ attribute: false }) retryFirstRead?: () => void;
   /** A menu box is slotted, so the head is drawn, and weighing waits, before a menu is chosen. */
@@ -162,7 +173,7 @@ export class TillMenuBrowser extends LitElement {
   @property({ attribute: false }) unfilteredProducts?: TillProduct[];
 
   /** Every menu the device is served in its zone, in the zone's order, the shown one included. */
-  @property({ attribute: false }) menus: readonly TillZoneMenu[] = [];
+  @property({ attribute: false }) menus: readonly OfferedMenu[] = [];
 
   /** Every served menu's offers as till products, through the same diet lens as `products`. */
   @property({ attribute: false }) servedProducts: TillProduct[] = [];
@@ -285,7 +296,7 @@ export class TillMenuBrowser extends LitElement {
 
   #currentInfoOffer(product: TillProduct): TillProduct | undefined {
     const key = product.menuItemId ?? product.id;
-    return [...this.products, ...this.servedProducts].find(
+    return [...this.products, ...this.servedProducts, ...stoppedDishes(this.menus)].find(
       (candidate) =>
         (candidate.menuItemId ?? candidate.id) === key &&
         candidate.ordering !== "not_sold_separately",
@@ -782,42 +793,64 @@ export class TillMenuBrowser extends LitElement {
 
   /** A menu's group carries no accessible name: two menus may share one, and two same-named
    * regions fail axe's landmark-unique. */
-  #results(menu: TillZoneMenu, index: MenuIndex): TemplateResult {
+  #results(menu: OfferedMenu, index: MenuIndex): TemplateResult {
     const search = searchFor(this.query);
-    const found = this.#matches(menu, index, this.#unfilteredIndex(menu), search);
-    const otherMenus = orderableMenus(this.menus).filter((other) => other.id !== menu.id);
-    const others = otherMenus
-      .map((other) => ({
-        menu: other,
-        found: this.#matches(
-          other,
-          this.#otherIndex(other),
-          this.#otherUnfilteredIndex(other),
-          search,
-        ),
+    const found = [
+      ...this.#matches(menu, index, this.#unfilteredIndex(menu), search),
+      ...stoppedResults(menu, this.filters, search),
+    ];
+    const groupTiles = (group: ResultGroup, shown: Set<string>) =>
+      group.menus.flatMap((other) =>
+        unseenResults(
+          [
+            ...(other.orderable
+              ? this.#matches(
+                  other,
+                  this.#otherIndex(other),
+                  this.#otherUnfilteredIndex(other),
+                  search,
+                )
+              : []),
+            ...stoppedResults(other, this.filters, search),
+          ],
+          shown,
+        ).map((result) => this.#resultTile(result, other.id)),
+      );
+    const otherMenus = searchedMenus(this.menus).filter((other) => other.id !== menu.id);
+    const groups = resultGroups(otherMenus, this.lastOrders);
+    const siblings = groups.find(
+      (group) => group.period !== undefined && group.period === menu.periodName,
+    );
+    const ownKeys = new Set(found.map(resultKey));
+    const own = [
+      ...found.map((result) => this.#resultTile(result, menu.id)),
+      ...(siblings === undefined ? [] : groupTiles(siblings, ownKeys)),
+    ];
+    const others = groups
+      .filter((group) => group !== siblings)
+      .map((group) => ({
+        ...group,
+        tiles: groupTiles(group, new Set(group.period === undefined ? [] : ownKeys)),
       }))
-      .filter((other) => other.found.length > 0);
-    const tiles = (results: SearchResult[], menuId: string) =>
-      menuGrid(results.map((result) => this.#resultTile(result, menuId)));
+      .filter((group) => group.tiles.length > 0);
     let body: TemplateResult;
     if (otherMenus.length === 0)
-      body = found.length === 0 ? emptyReadMessage(t("menu.no_results")) : tiles(found, menu.id);
-    else if (found.length === 0 && others.length === 0)
+      body = own.length === 0 ? emptyReadMessage(t("menu.no_results")) : menuGrid(own);
+    else if (own.length === 0 && others.length === 0)
       body = emptyReadMessage(t("menu.no_results_any_menu"));
     else
-      body = html`<section data-menu=${menu.id}>
-          <h3>${t("menu.results_this_menu").replace("{menu}", () => menu.name)}</h3>
-          ${
-            found.length === 0
-              ? emptyReadMessage(t("menu.no_results_this_menu"))
-              : tiles(found, menu.id)
-          }
+      body = html`<section data-menu=${menu.id} data-period=${siblings?.period ?? nothing}>
+          <h3>${t("menu.results_this_menu").replace("{menu}", () => resultsHeading(menu))}</h3>
+          ${own.length === 0 ? emptyReadMessage(t("menu.no_results_this_menu")) : menuGrid(own)}
         </section>
         ${others.map(
-          (other) =>
-            html`<section data-menu=${other.menu.id}>
-              <h3>${other.menu.name}</h3>
-              ${tiles(other.found, other.menu.id)}
+          (group) =>
+            html`<section
+              data-menu=${group.menuId ?? nothing}
+              data-period=${group.period ?? nothing}
+            >
+              <h3>${group.heading}</h3>
+              ${menuGrid(group.tiles)}
             </section>`,
         )}`;
     return html`<section data-region="results" aria-labelledby="results-heading">
@@ -878,7 +911,13 @@ export class TillMenuBrowser extends LitElement {
                       </div>`
                 }
               </div>
-              ${lastOrdersLine(this.lastOrders, this.products, this.#setMenuDishKeys())} ${path}
+              ${lastOrdersLine(
+                this.lastOrders,
+                this.products,
+                this.#setMenuDishKeys(),
+                this.menu?.held,
+              )}
+              ${path}
             </div>`
       }
       ${

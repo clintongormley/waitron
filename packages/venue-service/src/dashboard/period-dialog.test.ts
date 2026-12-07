@@ -1275,6 +1275,33 @@ it.each(["en", "es"] as const)(
   },
 );
 
+it("notes who may still order once the period ends", async () => {
+  const el = await mount(true, lastOrderDraft);
+  const text = () => lastOrders(el)!.textContent!.replace(/\s+/g, " ");
+  expect(text()).toContain(
+    "After Lunch ends, its dishes stay on sale only for tables that ordered during Lunch.",
+  );
+  await change(el, "name", { value: "Brunch" });
+  expect(text()).toContain(
+    "After Brunch ends, its dishes stay on sale only for tables that ordered during Brunch.",
+  );
+  setLocale("es");
+  el.requestUpdate();
+  await el.updateComplete;
+  expect(text()).toContain(
+    VENUE_SERVICE_STRINGS.es["period.last_orders_after_end"].replaceAll("{period}", "Brunch"),
+  );
+  await change(el, "name", { value: " " });
+  expect(lastOrders(el)!.querySelector(".after-end")).toBeNull();
+});
+
+it("puts the note straight under the Last orders heading, above the station rows", async () => {
+  const el = await mount(true, lastOrderDraft);
+  const body = [...lastOrders(el)!.children].filter((child) => !child.hasAttribute("slot"));
+  expect(body[0]!.classList.contains("after-end")).toBe(true);
+  expect(body[1]!.classList.contains("station-rows")).toBe(true);
+});
+
 type LastOrderRead = Parameters<NonNullable<PeriodDialog["watchLastOrderChoices"]>>;
 it.each(["pending", "refused", "outdated"] as const)(
   "keeps Last orders through %s choices without sending unavailable offsets",
