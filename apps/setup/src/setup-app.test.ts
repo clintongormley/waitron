@@ -7329,19 +7329,26 @@ describe("a finish refused while a clock step's note is unsaved", () => {
   afterEach(() => setLocale("en-GB"));
 
   it.each([
-    ["en-GB", shellEn],
-    ["es-ES", shellEs],
-  ] as const)("provision says what happened and offers Try again, in %s", async (locale, words) => {
-    const el = await mountSetupApp(stubApi({ provision: vi.fn().mockRejectedValue(unsaved) }));
-    setLocale(locale);
-    provisionRequest(el);
-    await flush(el);
-    expect(await screenText(el, "provisioning", "[data-test=error]")).toBe(
-      words["shell.clock_step_unsaved"],
-    );
-    const host = await screenHost(el, "provisioning");
-    expect(host.shadowRoot!.querySelector("[data-test=retry]")).not.toBeNull();
-  });
+    [
+      "en-GB",
+      "The box's time was set from this device, but the box could not save a note of that change, so this step cannot finish yet.",
+    ],
+    [
+      "es-ES",
+      "La hora del servidor se puso desde este dispositivo, pero el servidor no pudo guardar una nota de ese cambio, así que este paso todavía no puede terminar.",
+    ],
+  ] as const)(
+    "provision says what happened and offers Try again, in %s",
+    async (locale, expected) => {
+      const el = await mountSetupApp(stubApi({ provision: vi.fn().mockRejectedValue(unsaved) }));
+      setLocale(locale);
+      provisionRequest(el);
+      await flush(el);
+      expect(await screenText(el, "provisioning", "[data-test=error]")).toBe(expected);
+      const host = await screenHost(el, "provisioning");
+      expect(host.shadowRoot!.querySelector("[data-test=retry]")).not.toBeNull();
+    },
+  );
 
   it("provision on a full disk says the disk is full and offers Try again", async () => {
     const el = await mountSetupApp(stubApi({ provision: vi.fn().mockRejectedValue(diskFull) }));

@@ -40,9 +40,9 @@ export const shellEn = {
   "shell.first_setup.configuration_unreadable":
     "The box can no longer read the configuration export imported earlier.",
   "shell.first_setup.clock_step_unsaved":
-    "The box's time was set from this device, but the box could not save a note of that change, so setup cannot finish yet. Reconnect, then provision this box again: the box tries to save the note first.",
+    "The box's time was set from this device, but the box could not save a note of that change, so setup cannot finish yet.",
   "shell.clock_step_unsaved":
-    "The box's time was set from this device, but the box could not save a note of that change, so it cannot finish yet. Try again: the box tries to save the note first.",
+    "The box's time was set from this device, but the box could not save a note of that change, so this step cannot finish yet.",
 
   "shell.document_title": "Waitron — set up your box",
   "shell.reload": "Reload",
@@ -84,9 +84,8 @@ export const shellEn = {
     "This box is stamped for production, so it does not offer Demo or Prepare your restaurant. Reload to choose another option.",
 
   "shell.disk_master_key.unavailable":
-    "The box could not prepare the disk for the master key. Check that the box is running the current Waitron version, then try again.",
-  "shell.disk_master_key.retry":
-    "The box could not prepare the disk for the master key. Wait a moment, then try again.",
+    "The box could not prepare the disk for the master key because its disk service was unavailable.",
+  "shell.disk_master_key.retry": "The box could not prepare the disk for the master key.",
   "shell.provision.failed": "Request unsuccessful, please try again.",
   "shell.provision.no_reply": "Setup could not get a reply from the box.",
 
@@ -237,9 +236,9 @@ export const shellEs: Record<keyof typeof shellEn, string> = {
   "shell.first_setup.configuration_unreadable":
     "El servidor ya no puede leer la exportación de configuración importada antes.",
   "shell.first_setup.clock_step_unsaved":
-    "La hora del servidor se puso desde este dispositivo, pero el servidor no pudo guardar una nota de ese cambio, así que la configuración todavía no puede terminar. Pulsa Reconectar y vuelve a configurar este servidor: el servidor intenta primero guardar la nota.",
+    "La hora del servidor se puso desde este dispositivo, pero el servidor no pudo guardar una nota de ese cambio, así que la configuración todavía no puede terminar.",
   "shell.clock_step_unsaved":
-    "La hora del servidor se puso desde este dispositivo, pero el servidor no pudo guardar una nota de ese cambio, así que todavía no puede terminar. Vuelve a intentarlo: el servidor intenta primero guardar la nota.",
+    "La hora del servidor se puso desde este dispositivo, pero el servidor no pudo guardar una nota de ese cambio, así que este paso todavía no puede terminar.",
 
   "shell.document_title": "Waitron — configura tu servidor",
   "shell.reload": "Recargar",
@@ -283,9 +282,9 @@ export const shellEs: Record<keyof typeof shellEn, string> = {
     "Este servidor está marcado para producción, así que no ofrece Demostración ni Prepara tu restaurante. Recarga para elegir otra opción.",
 
   "shell.disk_master_key.unavailable":
-    "El servidor no ha podido preparar el disco para la clave maestra. Comprueba que el servidor usa la versión actual de Waitron y vuelve a intentarlo.",
+    "El servidor no ha podido preparar el disco para la clave maestra porque su servicio de disco no estaba disponible.",
   "shell.disk_master_key.retry":
-    "El servidor no ha podido preparar el disco para la clave maestra. Espera un momento y vuelve a intentarlo.",
+    "El servidor no ha podido preparar el disco para la clave maestra.",
   "shell.provision.failed": "No se pudo completar la solicitud. Inténtalo de nuevo.",
   "shell.provision.no_reply": "No se recibió respuesta del servidor durante la configuración.",
 
@@ -442,9 +441,9 @@ export const shellCa: Record<keyof typeof shellEn, string> = {
   "shell.first_setup.configuration_unreadable":
     "El servidor ja no pot llegir el fitxer de configuració que has importat.",
   "shell.first_setup.clock_step_unsaved":
-    "Has ajustat l’hora del servidor des del dispositiu, però el servidor no ha pogut registrar el canvi. Encara no es pot completar la configuració. Torna a connectar i a activar el servidor. Primer intentarà registrar el canvi.",
+    "Has ajustat l’hora del servidor des del dispositiu, però el servidor no ha pogut registrar el canvi. Encara no es pot completar la configuració.",
   "shell.clock_step_unsaved":
-    "Has ajustat l’hora del servidor des del dispositiu, però el servidor no ha pogut registrar el canvi. Encara no es pot acabar l’operació. Torna-ho a provar. El servidor intentarà registrar el canvi primer.",
+    "Has ajustat l’hora del servidor des del dispositiu, però el servidor no ha pogut registrar el canvi. Encara no es pot acabar l’operació.",
 
   "shell.document_title": "Waitron — configura el teu servidor",
   "shell.reload": "Torna a carregar",
@@ -490,9 +489,8 @@ export const shellCa: Record<keyof typeof shellEn, string> = {
     "El servidor està marcat per a producció. No ofereix Demostració ni Prepara el teu restaurant. Torna a carregar la pàgina per triar una altra opció.",
 
   "shell.disk_master_key.unavailable":
-    "El servidor no ha pogut preparar el disc per a la clau mestra. Comprova que el servidor fa servir la versió actual de Waitron i torna-ho a provar.",
-  "shell.disk_master_key.retry":
-    "El servidor no ha pogut preparar el disc per a la clau mestra. Espera un moment i torna-ho a provar.",
+    "El servidor no ha pogut preparar el disc per a la clau mestra perquè el servei de disc no estava disponible.",
+  "shell.disk_master_key.retry": "El servidor no ha pogut preparar el disc per a la clau mestra.",
   "shell.provision.failed": "No s’ha pogut completar la sol·licitud. Torna-ho a provar.",
   "shell.provision.no_reply": "No s’ha rebut resposta del servidor durant la configuració.",
 
