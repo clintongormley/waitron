@@ -1278,3 +1278,31 @@ describe("the words", () => {
     }
   });
 });
+
+it.each([
+  ["no backup to check", { code: "backup.check_no_archive" }, () => t("backup_check.no_archive")],
+  ["too many tries", { code: "recovery.rate_limited" }, () => t("recovery_pack_dialog.limited")],
+  ["a lost connection", { code: "connection.failed" }, () => codeMessage("connection.failed")],
+])(
+  "keeps the typed key and says what failed when a backup check meets %s",
+  async (_case, error, wording) => {
+    setLocale("en");
+    const { el, api } = await open({ kind: "check" });
+    api.checkBackup.mockRejectedValue(error);
+    await type(el);
+    button(el, "make-pack")!.click();
+    await expect.poll(() => bottom(el)).toBe(wording());
+    expect(field(el)!.error).toBe("");
+    expect(field(el)!.getClientRects().length).toBeGreaterThan(0);
+  },
+);
+
+it("marks the typed key as wrong when the backup check does not accept it", async () => {
+  setLocale("en");
+  const { el, api } = await open({ kind: "check" });
+  api.checkBackup.mockRejectedValue({ code: "promotion.break_glass_invalid" });
+  await type(el);
+  button(el, "make-pack")!.click();
+  await expect.poll(() => field(el)!.error).toBe(t("backup_check.wrong_key"));
+  expect(bottom(el)).toBe("");
+});
