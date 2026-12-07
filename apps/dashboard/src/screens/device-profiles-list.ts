@@ -34,9 +34,13 @@ export const deviceProfilesListStyles = [
       white-space: nowrap;
     }
 
+    wt-data-table::part(profile-device-link),
+    wt-data-table::part(profile-device-status) {
+      white-space: nowrap;
+    }
+
     wt-data-table::part(profile-device-link) {
       color: var(--wt-color-primary-text);
-      white-space: nowrap;
     }
 
     wt-data-table::part(profile-device-status) {
