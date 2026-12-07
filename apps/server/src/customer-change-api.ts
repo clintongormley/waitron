@@ -7,7 +7,7 @@ import { saleId as brandSaleId } from "@waitron/shared";
 import { asObject } from "./bill-payments-api.js";
 import { parseCorrectiveDelivery } from "./corrective-delivery.js";
 import {
-  changeCustomerDetails,
+  changeCustomer,
   readCustomerChange,
   readCustomerChangeOutcome,
   type CustomerChangeDeps,
@@ -28,8 +28,8 @@ import { overridePinAttempts } from "./till-request-fields.js";
 import { assertRequestDevice, requireSession } from "./till-session.js";
 import "./errors.js";
 
-/** Change customer's read, and its write, which corrects the same customer's details and refuses
- * another customer with `sale.customer_different`. */
+/** Change customer's read, and its write, which corrects the same customer's details or moves the
+ * invoice to another customer. */
 export function mountCustomerChangeApi(
   app: Hono,
   deps: TillApiDeps,
@@ -49,6 +49,7 @@ export function mountCustomerChangeApi(
       "customer_change.give_back_open": 409,
       "customer_change.reopen_first": 409,
       "invoice_correction.refund_pending": 409,
+      "sale.reissue_not_admitted": 409,
       "submission.id_reused": 409,
     },
     "customer_change.failed",
@@ -111,7 +112,7 @@ export function mountCustomerChangeApi(
               "customer_change",
               { saleId, recipient, delivery: delivery ?? null },
               () =>
-                changeCustomerDetails(
+                changeCustomer(
                   tx,
                   changeDeps,
                   cfg,

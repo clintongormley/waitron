@@ -275,19 +275,24 @@ describe("GET /api/transactions/:saleId/customer-change", () => {
 
     const zero = await fixture.fullInvoice(venue, { cash: "37.00" });
     await goodwillBack(zero.saleId, "37.00");
-    // Credited to zero by differences: the write refuses it as a correction by differences.
+    // Credited to zero by differences: the write would move it, and refuses as nothing is left.
     expect((await read(zero.saleId)).json).toMatchObject({
       customer: HARBOUR,
       offered: false,
-      refusal: { code: "sale.customer_fix_after_difference" },
+      refusal: { code: "sale.reissue_not_admitted" },
     });
-    expect(await change(zero.saleId, renamed("Harbour Foods Ltd"))).toMatchObject({
+    const before = await saleCount();
+    expect(await change(zero.saleId, renamed("Harbour Foods Ltd"))).toEqual({
       status: 409,
-      json: { code: "sale.customer_fix_after_difference" },
+      json: {
+        code: "sale.reissue_not_admitted",
+        params: { saleId: zero.saleId, reason: "nothing_left" },
+      },
     });
+    expect(await saleCount()).toBe(before);
   });
 
-  it("does not offer a change once a correction by differences is filed, naming the write's refusal", async () => {
+  it("offers a change once a correction by differences is filed, which the write files as a move", async () => {
     const { saleId } = await fixture.fullInvoice(venue, { cash: "37.00" });
     await seedFullInvoiceCorrection(venue, brandSaleId(saleId), "1.10", {
       sessionId: await adminSessionOf(venue),
@@ -295,15 +300,17 @@ describe("GET /api/transactions/:saleId/customer-change", () => {
 
     const shown = await read(saleId);
     expect(shown.status, JSON.stringify(shown.json)).toBe(200);
-    expect(shown.json).toMatchObject({
-      customer: HARBOUR,
-      offered: false,
-      refusal: { code: "sale.customer_fix_after_difference" },
+    expect(shown.json).toMatchObject({ customer: HARBOUR, offered: true });
+    expect(shown.json.refusal).toBeUndefined();
+    const before = await saleCount();
+    const moved = await change(saleId, renamed("Harbour Foods Ltd"));
+    expect(moved.status, JSON.stringify(moved.json)).toBe(200);
+    expect(moved.json).toMatchObject({
+      kind: "reissued",
+      corrective: { customer: HARBOUR.legalName },
+      invoice: { customer: "Harbour Foods Ltd" },
     });
-    expect(await change(saleId, renamed("Harbour Foods Ltd"))).toMatchObject({
-      status: 409,
-      json: { code: "sale.customer_fix_after_difference" },
-    });
+    expect(await saleCount()).toBe(before + 2);
   });
 
   it("offers a paid full invoice's change from its replacement's row, as from the invoice's", async () => {
@@ -423,7 +430,7 @@ describe("POST /api/transactions/:saleId/customer-change", () => {
     ).toEqual([{ status: "failed" }]);
   });
 
-  it("refuses another tax number, writing nothing", async () => {
+  it("moves the invoice to another tax number: an R4 credit naming the old customer and an F1 naming the new", async () => {
     const { saleId } = await fixture.fullInvoice(venue, { cash: "37.00" });
     const before = await saleCount();
 
@@ -432,11 +439,30 @@ describe("POST /api/transactions/:saleId/customer-change", () => {
       recipient: { ...HARBOUR, taxId: "A58818501" },
     });
 
-    expect(answer).toEqual({
-      status: 409,
-      json: { code: "sale.customer_different", params: { saleId } },
+    expect(answer.status, JSON.stringify(answer.json)).toBe(200);
+    expect(answer.json).toMatchObject({
+      kind: "reissued",
+      corrective: { customer: HARBOUR.legalName },
+      invoice: { customer: HARBOUR.legalName },
     });
-    expect(await saleCount()).toBe(before);
+    expect(await saleCount()).toBe(before + 2);
+    const correctiveId = await onlyCorrectiveOf(saleId);
+    const [invoice] = await venue.db
+      .select({ taxId: sales.counterpartyTaxId, correctsSaleId: sales.correctsSaleId })
+      .from(sales)
+      .where(
+        sql`${sales.id} = (select invoice_sale_id from sale_reissues where credit_sale_id = ${correctiveId})`,
+      );
+    expect(invoice).toEqual({ taxId: "A58818501", correctsSaleId: null });
+    expect(correctiveRecipientsOf(venue.db, saleId)).toEqual([
+      {
+        type: "R4",
+        by: "differences",
+        number: expect.any(String),
+        customers: [{ name: HARBOUR.legalName, taxId: HARBOUR.taxId }],
+        corrects: [await inTx(venue, (tx) => readInvoiceNumber(tx, brandSaleId(saleId)))],
+      },
+    ]);
   });
 
   it("refuses details that change nothing, writing nothing", async () => {

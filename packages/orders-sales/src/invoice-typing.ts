@@ -1,4 +1,4 @@
-import { and, eq, isNotNull, sql, type SQL, type SQLWrapper } from "drizzle-orm";
+import { and, eq, isNotNull, isNull, sql, type SQL, type SQLWrapper } from "drizzle-orm";
 import {
   invoiceSeries,
   returnedSaleBills,
@@ -213,7 +213,8 @@ async function takesToZero(
   return earlier.reduce((sum, row) => sum + row.total, target!.total) === 0;
 }
 
-/** Only a full invoice can be a reissue's (`sale_reissues_check_pair`), so a ticket reads nothing. */
+/** Only a full invoice can be a reissue's (`sale_reissues_check_pair`), so a ticket reads nothing;
+ * a full invoice moved from another full invoice replaces no receipt. */
 async function reissueLinks(
   tx: Transaction,
   sale: TypedSale,
@@ -234,7 +235,8 @@ async function reissueLinks(
       creditSaleId: saleReissues.creditSaleId,
     })
     .from(saleReissues)
-    .where(eq(saleReissues.invoiceSaleId, sale.id));
+    .innerJoin(sales, eq(sales.id, saleReissues.originalSaleId))
+    .where(and(eq(saleReissues.invoiceSaleId, sale.id), isNull(sales.counterpartyTaxId)));
   return reissue === undefined
     ? {}
     : { replaces: await standingAtReissue(tx, reissue.originalSaleId, reissue.creditSaleId) };

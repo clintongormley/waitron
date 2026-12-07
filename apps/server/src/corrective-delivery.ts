@@ -180,7 +180,11 @@ export async function storedCorrectiveDelivery(
 }
 
 /** The printer `printerId` as `cfg`'s device is offered it for full invoices now, if it is. */
-async function offeredInvoicePrinter(tx: Transaction, cfg: DeviceRequestConfig, printerId: string) {
+export async function offeredInvoicePrinter(
+  tx: Transaction,
+  cfg: DeviceRequestConfig,
+  printerId: string,
+) {
   const profileId = await readDeviceProfileId(tx, cfg.origin.deviceId);
   if (profileId === undefined) return undefined;
   const offered = await readOfferedPrinters(

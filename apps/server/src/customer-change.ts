@@ -4,6 +4,7 @@ import {
   customerColumns,
   customerOfVersion,
   latestVersionOf,
+  previewCustomerReissue,
   recordCustomerCorrection,
   requireCustomerCorrectable,
   type CustomerCorrectable,
@@ -26,6 +27,7 @@ import type { DeviceBinding } from "./device-session.js";
 import type { InvoiceDeliveryAttempt } from "./invoice-delivery-status.js";
 import type { InvoiceCorrectionDeps } from "./invoice-corrections.js";
 import { openCorrectionOf } from "./invoice-correction-legs.js";
+import { moveToCustomer } from "./customer-reissue.js";
 import { storedInvoiceRecipient, type InvoiceRecipient } from "./invoice-selection.js";
 import { filedOrCurrentOperationDescription } from "./sale-operation-description.js";
 import { readInvoiceNumber } from "./stored-order-lines.js";
@@ -62,17 +64,28 @@ export interface CustomerChangeView {
   delivery: CorrectiveChoice;
 }
 
-/** What a details fix filed, as its answer shows it. */
-export interface CustomerChangeOutcome {
-  kind: "details";
-  corrective: { number: string; customer: string | null; sent: InvoiceDeliveryAttempt | null };
+interface FiledDocument {
+  number: string;
+  customer: string | null;
+  sent: InvoiceDeliveryAttempt | null;
 }
 
-/** What a details fix records, so its answer can be read again. */
+/** What a change filed, as its answer shows it: a details fix, or a move to another customer. */
+export type CustomerChangeOutcome =
+  | { kind: "details"; corrective: FiledDocument }
+  | { kind: "reissued"; corrective: FiledDocument; invoice: FiledDocument };
+
+/** What a change records, so its answer can be read again; a move names its new invoice. */
 export interface CustomerChangeFiled {
   correctiveSaleId: string;
   delivery: Awaited<ReturnType<typeof storedCorrectiveDelivery>>;
+  invoiceSaleId?: string;
 }
+
+/** Core's refusals of a details fix that a move to the customer asked for answers instead. */
+const MOVES = new Set(["sale.customer_different", "sale.customer_fix_after_difference"]);
+
+const moves = (error: unknown) => error instanceof AppError && MOVES.has(error.code);
 
 /** The refusal a change of `ids`' customer meets now while money is moving on it: an open
  * give-back, then a pending card refund; null when none. */
@@ -95,29 +108,44 @@ async function isPaid(tx: Transaction, ids: CustomerChangeIds): Promise<boolean>
 }
 
 /** Core's `requireCustomerCorrectable` answer for `target`, or the refusal it throws; neither for a
- * corrective other than a replacement or a bill not paid yet. */
+ * corrective other than a replacement or a bill not paid yet. An invoice holding a correction by
+ * differences is offered when it could be moved (`previewCustomerReissue`), else refused as that
+ * move would be. */
 async function offersChange(
   tx: Transaction,
+  deps: Pick<CustomerChangeDeps, "backend">,
+  cfg: DeviceRequestConfig,
   ids: CustomerChangeIds,
   sale: { correctsSaleId: string | null; replacesOriginal: boolean },
   target: SaleId,
-): Promise<{ correctable: CustomerCorrectable | null; refusal: AppError | null }> {
-  if (sale.correctsSaleId !== null && !sale.replacesOriginal)
-    return { correctable: null, refusal: null };
-  if (!(await isPaid(tx, ids))) return { correctable: null, refusal: null };
-  return requireCustomerCorrectable(tx, target).then(
-    (correctable) => ({ correctable, refusal: null }),
-    (error: unknown) => {
-      if (error instanceof AppError) return { correctable: null, refusal: error };
-      throw error;
-    },
+): Promise<{
+  correctable: CustomerCorrectable | null;
+  offered: boolean;
+  refusal: AppError | null;
+}> {
+  const none = { correctable: null, offered: false, refusal: null };
+  if (sale.correctsSaleId !== null && !sale.replacesOriginal) return none;
+  if (!(await isPaid(tx, ids))) return none;
+  const refused = (error: unknown) => {
+    if (error instanceof AppError) return { ...none, refusal: error };
+    throw error;
+  };
+  try {
+    const correctable = await requireCustomerCorrectable(tx, target);
+    return { correctable, offered: true, refusal: null };
+  } catch (error) {
+    if (!moves(error)) return refused(error);
+  }
+  return previewCustomerReissue(tx, deps.backend, ids.saleId, cfg.nodeId).then(
+    () => ({ ...none, offered: true }),
+    refused,
   );
 }
 
 /** What Change customer shows for `ids.saleId` on `device`. */
 export async function readCustomerChange(
   tx: Transaction,
-  deps: Pick<CustomerChangeDeps, "invoiceEmailAvailable">,
+  deps: Pick<CustomerChangeDeps, "backend" | "invoiceEmailAvailable">,
   cfg: DeviceRequestConfig,
   device: DeviceBinding,
   ids: CustomerChangeIds,
@@ -141,10 +169,10 @@ export async function readCustomerChange(
     };
   }
   const target = await correctionTargetFor(tx, ids.saleId);
-  const checked = await offersChange(tx, ids, sale!, target);
+  const checked = await offersChange(tx, deps, cfg, ids, sale!, target);
   const latest = checked.correctable?.latestId ?? (await latestVersionOf(tx, target));
   const latestRow = checked.correctable?.latest ?? (await customerOfVersion(tx, latest));
-  const offered = checked.correctable !== null;
+  const offered = checked.offered;
   const refusal = offered ? await movingMoneyRefusal(tx, ids) : checked.refusal;
   return {
     customer: storedInvoiceRecipient(latestRow),
@@ -158,13 +186,14 @@ export async function readCustomerChange(
 /**
  * Corrects the details of the customer `ids.saleId`'s latest version names with an R4 "S"
  * (`recordCustomerCorrection`), then sends it the way `ask.delivery` names, else the
- * way the give-back form would show (`readShownCorrectiveDelivery`). Refused before anything is
- * written on a bill not paid yet (`customer_change.reopen_first`), while a give-back is open or a
- * card refund pending on the invoice, or when the way chosen is not offered to `actor.device`;
- * core refuses another customer, an invoice holding a correction by differences and details that
+ * way the give-back form would show (`readShownCorrectiveDelivery`); another customer, or any
+ * change to an invoice holding a correction by differences, moves the invoice instead
+ * (`moveToCustomer`). Refused before anything is written on a bill not paid yet
+ * (`customer_change.reopen_first`), while a give-back is open or a card refund pending on the
+ * invoice, or when the way chosen is not offered to `actor.device`; core refuses details that
  * change nothing.
  */
-export async function changeCustomerDetails(
+export async function changeCustomer(
   tx: Transaction,
   deps: CustomerChangeDeps,
   cfg: DeviceRequestConfig,
@@ -179,13 +208,19 @@ export async function changeCustomerDetails(
   await requireEconomicWrite(tx, cfg, deps.admission);
   if (ask.delivery !== undefined)
     await checkCorrectiveDelivery(tx, deps, cfg, actor.device, ids.contactId, ask.delivery);
+  const { address, ...counterparty } = ask.recipient;
+  try {
+    await requireCustomerCorrectable(tx, await correctionTargetFor(tx, ids.saleId), counterparty);
+  } catch (error) {
+    if (moves(error)) return moveToCustomer(tx, deps, cfg, ids, ask, actor);
+    throw error;
+  }
   const delivery = await storedCorrectiveDelivery(
     tx,
     cfg,
     ids.contactId,
     ask.delivery ?? (await readShownCorrectiveDelivery(tx, deps, cfg, ids.contactId)),
   );
-  const { address, ...counterparty } = ask.recipient;
   const fixed = await recordCustomerCorrection(tx, deps.backend, {
     origin: cfg.origin,
     operationDescription: await filedOrCurrentOperationDescription(
@@ -225,12 +260,25 @@ export async function readCustomerChangeOutcome(
     { id: filed.correctiveSaleId, delivery: filed.delivery },
     filed.correctiveSaleId,
   );
+  const corrective = {
+    number: sent!.invoiceNumber,
+    customer: sent!.customerName,
+    sent: sent!.delivery,
+  };
+  if (filed.invoiceSaleId === undefined) return { kind: "details", corrective };
+  const invoice = await readSentCorrective(
+    tx,
+    cfg,
+    { id: filed.invoiceSaleId, delivery: null },
+    filed.invoiceSaleId,
+  );
   return {
-    kind: "details",
-    corrective: {
-      number: sent!.invoiceNumber,
-      customer: sent!.customerName,
-      sent: sent!.delivery,
+    kind: "reissued",
+    corrective,
+    invoice: {
+      number: invoice!.invoiceNumber,
+      customer: invoice!.customerName,
+      sent: invoice!.delivery,
     },
   };
 }

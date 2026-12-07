@@ -35,7 +35,9 @@ export type ReissueRefusal =
   | "nothing_left"
   | "correction_open"
   | "refund_pending"
-  | "advance_taken_off";
+  | "advance_taken_off"
+  | "already_moved"
+  | "unpaid";
 
 export interface RecordReissueInput {
   origin: SaleOrigin;

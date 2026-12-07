@@ -318,6 +318,13 @@ const openCase = and(isNotNull(cases.caseOpenedAt), isNull(cases.caseResolvedAt)
 const creditReissue = alias(saleReissues, "credit_reissue");
 const madeFrom = alias(saleReissues, "made_from");
 
+/** A reissue whose original `originalSaleId` is a receipt; a full invoice moved to another customer
+ * cancels no receipt. */
+function fromReceipt(originalSaleId: SQLWrapper): SQL {
+  return sql`exists (select 1 from sales original
+    where original.id = ${originalSaleId} and original.counterparty_tax_id is null)`;
+}
+
 /** The invoice number on an alta record of `saleId`'s sale; null when `saleId` is null. */
 function altaNumberOf(saleId: SQLWrapper) {
   return sql<string | null>`case when ${saleId} is not null then (
@@ -389,8 +396,20 @@ export async function openFilingCases(tx: Transaction, limit: number | null) {
     .from(cases)
     .innerJoin(verifactuRecords, eq(verifactuRecords.id, cases.registroId))
     .innerJoin(verifactuIdentities, eq(verifactuIdentities.id, verifactuRecords.sifId))
-    .leftJoin(creditReissue, eq(creditReissue.creditSaleId, verifactuRecords.saleId))
-    .leftJoin(madeFrom, eq(madeFrom.invoiceSaleId, verifactuRecords.saleId))
+    .leftJoin(
+      creditReissue,
+      and(
+        eq(creditReissue.creditSaleId, verifactuRecords.saleId),
+        fromReceipt(creditReissue.originalSaleId),
+      ),
+    )
+    .leftJoin(
+      madeFrom,
+      and(
+        eq(madeFrom.invoiceSaleId, verifactuRecords.saleId),
+        fromReceipt(madeFrom.originalSaleId),
+      ),
+    )
     .where(openCase)
     .orderBy(desc(cases.caseOpenSeq));
   const listed = limit === null ? query : query.limit(limit);

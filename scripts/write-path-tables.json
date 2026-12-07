@@ -33,6 +33,7 @@
   "product_takeaway_vat_rates": ["packages/menu/src/takeaway-vat-rates.ts"],
   "takeaway_vat_corrections": ["packages/menu/src/takeaway-vat-corrections.ts"],
   "sale_reissues": [
+    "packages/core/src/record-customer-reissue.ts",
     "packages/core/src/record-reissue.ts",
     "packages/fiscal-verifactu/src/handover-return.ts"
   ],
