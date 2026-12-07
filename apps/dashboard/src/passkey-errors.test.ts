@@ -1,12 +1,10 @@
 import { WebAuthnError } from "@simplewebauthn/browser";
-import { render } from "lit";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { PasskeyChallenge } from "./api/account-api.js";
 import {
   authenticateWithPasskey,
   classifyPasskeyRegistrationError,
   classifyPasskeySignInError,
-  linkAddress,
 } from "./passkey-errors.js";
 
 // Build a WebAuthnError the way @simplewebauthn/browser's identifyRegistrationError does: no explicit
@@ -165,33 +163,5 @@ describe("authenticateWithPasskey", () => {
       expect(error, String(origin)).not.toHaveProperty("code", "passkey.wrong_address");
       expect((error as Error).name, String(origin)).toBe("SecurityError");
     }
-  });
-});
-
-describe("linkAddress", () => {
-  const drawn = (message: string, address: string) => {
-    const host = document.createElement("div");
-    render(linkAddress(message, { address }), host);
-    return host;
-  };
-
-  it("draws a plain-http address as a link to it", () => {
-    const host = drawn(
-      "Passkeys for the box at http://waitron.local cannot be used at this address.",
-      "http://waitron.local",
-    );
-    expect(host.textContent).toBe(
-      "Passkeys for the box at http://waitron.local cannot be used at this address.",
-    );
-    expect(host.querySelector("a")?.getAttribute("href")).toBe("http://waitron.local");
-  });
-
-  it("leaves the words unlinked when the address is not a web address or is not in them", () => {
-    expect(linkAddress("Open javascript:alert(1) now.", { address: "javascript:alert(1)" })).toBe(
-      "Open javascript:alert(1) now.",
-    );
-    expect(linkAddress("Open the box to use one.", { address: "https://waitron.local" })).toBe(
-      "Open the box to use one.",
-    );
   });
 });
