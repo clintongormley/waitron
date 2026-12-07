@@ -119,7 +119,9 @@ export class WtAnswerRow extends LitElement {
         border-radius: var(--wt-radius-md);
       }
       .payment [part~="check"] {
-        box-sizing: content-box;
+        box-sizing: border-box;
+        width: calc(var(--wt-space-4) + 1.5 * var(--wt-space-1));
+        height: calc(var(--wt-space-4) + 1.5 * var(--wt-space-1));
         padding: var(--wt-space-1);
         border-radius: var(--wt-radius-full);
         background: var(--wt-color-primary);

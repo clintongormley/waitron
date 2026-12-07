@@ -3,7 +3,7 @@ import { compareDecimal, decimal, isZeroDecimal } from "@waitron/shared";
 import type { StaffMember } from "../api/device-session-api.js";
 import type { TillApi } from "../api/client.js";
 import type { BillBalance, BillPaymentView, BillRefundResult } from "../api/payments-api.js";
-import { t } from "../i18n/t.js";
+import { fill, t } from "../i18n/t.js";
 import { moneyPlus, refundableOf, refundOffered } from "../state/bill-payment.js";
 import { overpaidOf } from "../state/bill-state.js";
 import type { CounterError } from "../state/counter-error.js";
@@ -211,7 +211,7 @@ export function chooseRefundPayment(
 export function renderBillRefunding(view: {
   open: BillRefunding;
   balance: BillBalance | null;
-  bill: string;
+  billLabel: string | null;
   panelInset: number;
   takesCash: boolean;
   approvers?: StaffMember[];
@@ -223,14 +223,22 @@ export function renderBillRefunding(view: {
   approve: (event: Event) => void;
   cancelApproval: () => void;
 }) {
-  const { open, balance } = view;
+  const { open, balance, billLabel } = view;
   const excess = overpaidOf(balance);
+  const bill = billLabel
+    ? fill(
+        t(open.surface === "table" ? "bill_refund.table_bill" : "bill_refund.named_counter_order"),
+        {
+          bill: billLabel,
+        },
+      )
+    : t("bill_refund.counter_order");
   return html`<till-bill-refund-dialog
       .panelInset=${view.panelInset}
       .payment=${open.payment}
       .suggested=${open.suggested}
       .pinFreeUpTo=${balance?.dayClosed ? null : excess}
-      .overpaid=${open.live && { excess: excess ?? "0.00", bill: view.bill, payments: liveRefundPayments(open.live.balance) }}
+      .overpaid=${open.live && { excess: excess ?? "0.00", bill, payments: liveRefundPayments(open.live.balance) }}
       .takesCash=${view.takesCash}
       .terminal=${open.terminal}
       .refusal=${open.refusal}

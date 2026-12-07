@@ -169,6 +169,10 @@ it("resets the overpaid refund when changing payments, and only returns the amou
   expect(row("same").label).toBe("Card");
   expect(row("smaller").label).toBe("Cash");
   expect(
+    root(el).querySelector('input[name="refundPayout"][value="cash"]')!.getBoundingClientRect()
+      .width,
+  ).toBeGreaterThanOrEqual(20);
+  expect(
     text(root(el).querySelector('input[name="refundPayout"][value="cash"]')!.closest("label")),
   ).toContain("Needs a PIN with Refund payments permission.");
   expect(button(el, "[data-refund-close]").slot).toBe("secondary");

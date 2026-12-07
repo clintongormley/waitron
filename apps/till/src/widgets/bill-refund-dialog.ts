@@ -89,6 +89,37 @@ export class TillBillRefundDialog extends LitElement {
         inline-size: 100%;
       }
 
+      wt-step-sheet .choice {
+        font-size: var(--wt-font-size-md);
+      }
+
+      wt-step-sheet .choice input[type="radio"] {
+        appearance: none;
+        box-sizing: border-box;
+        inline-size: calc(var(--wt-space-4) + var(--wt-space-1));
+        block-size: calc(var(--wt-space-4) + var(--wt-space-1));
+        margin: 0;
+        border: var(--wt-field-line-width-active) solid var(--wt-color-text-muted);
+        border-radius: var(--wt-radius-full);
+        background: transparent;
+      }
+
+      wt-step-sheet .choice input[type="radio"]:checked {
+        border-color: var(--wt-color-primary);
+        background: radial-gradient(circle, var(--wt-color-primary) 35%, transparent 36%);
+      }
+
+      wt-step-sheet .choice input[type="radio"]:focus-visible {
+        outline: var(--wt-focus-ring);
+        outline-offset: var(--wt-focus-offset);
+      }
+
+      @media (forced-colors: active) {
+        wt-step-sheet .choice input[type="radio"] {
+          appearance: auto;
+        }
+      }
+
       .sheet-title {
         margin: var(--wt-space-2) 0 var(--wt-space-3);
         color: var(--wt-color-text);

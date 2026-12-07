@@ -224,6 +224,9 @@ describe("modal sheets", () => {
     const close = page.getByRole("button", { name: "Close refund" });
     expect(close.query()).not.toBeNull();
     await expect.element(close).toBeVisible();
+    expect(
+      close.element().querySelector("wt-icon")!.getBoundingClientRect().width,
+    ).toBeGreaterThanOrEqual(24);
     await close.click();
     expect(reasons).toEqual(["close"]);
     expect(el.open).toBe(true);

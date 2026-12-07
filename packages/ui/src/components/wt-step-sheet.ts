@@ -164,6 +164,9 @@ export class WtStepSheet extends LitElement {
       :host([data-form-wide]) .form-heading {
         padding-block-start: var(--wt-space-3);
       }
+      .form-heading wt-icon-button {
+        --wt-font-size-md: var(--wt-space-5);
+      }
       :host([data-form-wide]) wt-dialog.form .handle {
         display: none;
       }
