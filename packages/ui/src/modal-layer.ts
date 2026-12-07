@@ -67,9 +67,9 @@ export function surfaceShown(surface: Element): void {
 
 /** Whether an open popover or modal dialog that `node` is not drawn inside is in front of it,
  * manual popovers included whatever their order unless passed to {@link surfaceShown}, since which
- * of them a later window covers is not otherwise known. The dialogs of tracked windows are left out, since `underModal` knows which of those is
- * latest and an earlier one is not in front, and so is a surface shown before the latest window
- * when that window holds `node`. */
+ * of them a later window covers is not otherwise known. The dialogs of tracked windows are left
+ * out, since `underModal` knows which of those is latest and an earlier one is not in front, and so
+ * is a surface shown before the latest window when that window holds `node`. */
 export function surfaceOutside(node: Node): boolean {
   const top = topModal();
   const covering = top !== undefined && !underModal(node) ? shownAt.get(top)! : 0;

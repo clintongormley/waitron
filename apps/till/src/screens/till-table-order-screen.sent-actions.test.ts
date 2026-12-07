@@ -776,9 +776,13 @@ it.each(["1.000", "4.000"] as const)(
     await openMore(el);
     await userEvent.click(s(el, "[data-sent-line-comp]"));
     await el.updateComplete;
-    expect(events.map((e) => [e.detail.target.quantity, e.detail.target.total])).toEqual([
-      ["4", "9.00"],
-    ]);
+    expect(
+      events.map((e) => [
+        e.detail.target.quantity,
+        e.detail.target.total,
+        e.detail.target.unitTotal,
+      ]),
+    ).toEqual([["4", "9.00", expect.any(String)]]);
   },
 );
 

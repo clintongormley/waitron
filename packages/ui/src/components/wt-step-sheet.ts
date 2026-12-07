@@ -293,9 +293,10 @@ export class WtStepSheet extends LitElement {
   @property({ attribute: false }) floor: Element | null = null;
   /** An element such as the row the step acts on, which the wide panel keeps clear of while it is
    * drawn, as {@link placeMenuPanel} describes. A bottom sheet it shows itself (not one drawn for
-   * `wt-row-actions`, nor a `modal` one) keeps clear of it as far as its scroller allows; past that it covers the element rather than scroll away its head and first two
-   * rows, or any row up to the last one marked `data-sheet-keep`. The panel is placed again when it
-   * changes size or is replaced, not when it only moves. */
+   * `wt-row-actions`, nor a `modal` one) keeps clear of it as far as its scroller allows; past
+   * that it covers the element rather than scroll away its head and first two rows, or any row up
+   * to the last one marked `data-sheet-keep`. The panel is placed again when it changes size or
+   * is replaced, not when it only moves. */
   @property({ attribute: false }) clear: Element | null = null;
 
   @query("[popover]") private layer!: HTMLElement;
@@ -316,12 +317,11 @@ export class WtStepSheet extends LitElement {
   // The control this step last remembered its own place against; a menu's is its host's.
   #rememberedOn: Element | null = null;
   // Rows added after opening can outgrow the panel's side, or a bottom sheet's room below its
-  // `clear` element. Placing it from this callback would
-  // resize the observed sheet inside it, which the browser reports as a loop. The rows, and the
-  // box that holds them, are watched as well as the sheet: a sheet already as tall as its room
-  // grows no further, and a message drawn above the rows shrinks only that box. The floor and the
-  // clear element are watched too: the floor's top moves as it grows, and the clear element's
-  // bottom does.
+  // `clear` element. Placing it from this callback would resize the observed sheet inside it,
+  // which the browser reports as a loop. The rows, and the box that holds them, are watched as
+  // well as the sheet: a sheet already as tall as its room grows no further, and a message drawn
+  // above the rows shrinks only that box. The floor and the clear element are watched too: the
+  // floor's top moves as it grows, and the clear element's bottom does.
   readonly #sheetResize = new ResizeObserver(() =>
     requestAnimationFrame(() => {
       if (this.#isShown() && (this.hasAttribute("data-sheet-panel") || this.clear)) this.#place();

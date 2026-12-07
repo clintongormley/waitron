@@ -112,6 +112,12 @@ const preview = (over: Partial<AdjustmentPreview> = {}): AdjustmentPreview => ({
   ...over,
 });
 
+/** The button's text as the sheet writes it: its words, then what comes off after a dot. */
+const buttonText = (chosen: DiscountState, read: AdjustmentPreview | null): string => {
+  const { words, off } = buttonParts(chosen, read);
+  return off === null ? words : `${words} ·\u00a0${off}`;
+};
+
 describe("the reasons and kinds offered", () => {
   it("offers every non-cancel reason on a dish", () => {
     expect(offeredReasons([free, percent, amount, mixed, voiding], dish).map((r) => r.id)).toEqual([
@@ -556,12 +562,6 @@ describe("quickPercents", () => {
     expect(quickPercents({ ...percent, maxPercentBp })).toEqual(offered);
   });
 });
-
-/** The button as the sheet draws it: its words, then what comes off after a dot. */
-function buttonText(chosen: DiscountState, read: AdjustmentPreview | null): string {
-  const { words, off } = buttonParts(chosen, read);
-  return off === null ? words : `${words} ·\u00a0${off}`;
-}
 
 describe("buttonParts", () => {
   it("says what it does, and what the box says comes off once read", () => {
