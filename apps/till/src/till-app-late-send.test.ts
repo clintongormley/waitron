@@ -3800,11 +3800,12 @@ describe("an ended menu still offered to a table that ordered during its period"
       [...browser.shadowRoot!.querySelectorAll<HTMLElement>("wt-button.tile")].find(
         (each) => each.querySelector(".name")!.textContent!.trim() === name,
       )!;
-    const ordered = endedRead(LUNCH, 40 * 60_000, { Steak: -60_000, Coffee: 40 * 60_000 });
+    const ordered = (from?: number) =>
+      endedRead(LUNCH, 40 * 60_000, { Steak: -60_000, Coffee: 40 * 60_000 }, undefined, from);
 
     it("keeps a table's layout with its New order, says Lunch ended and marks the stopped dish", async () => {
       const { el, openTable } = await signedIn("lunch", {
-        lastOrders: aroundTheEnd(LUNCH, ordered),
+        lastOrders: aroundTheEnd(LUNCH, ordered()),
       });
       const browser = await openTable();
       store = browser.store;
@@ -3854,7 +3855,7 @@ describe("an ended menu still offered to a table that ordered during its period"
       });
       let readNewMenus: (() => void) | undefined;
       const { el, openTable } = await signedIn("lunch", {
-        lastOrders: aroundTheEnd(LUNCH, ordered),
+        lastOrders: aroundTheEnd(LUNCH, ordered()),
         listZoneOffers: vi.fn(async (zoneId: string) => {
           if (zoneId !== "zone-dining-room") return BAR;
           const read = current;
@@ -3899,7 +3900,7 @@ describe("an ended menu still offered to a table that ordered during its period"
 
     it("keeps the layout of a table that ordered during Lunch, its New order empty", async () => {
       const { el, openTable } = await signedIn("lunch", {
-        lastOrders: aroundTheEnd(LUNCH, ordered),
+        lastOrders: aroundTheEnd(LUNCH, ordered()),
       });
       await openTable();
 
@@ -3966,10 +3967,7 @@ describe("an ended menu still offered to a table that ordered during its period"
     it("shows the new menus when the table is opened again", async () => {
       const from = Date.now();
       const { el, openTable } = await signedIn("lunch", {
-        lastOrders: aroundTheEnd(
-          LUNCH,
-          endedRead(LUNCH, 40 * 60_000, { Steak: -60_000, Coffee: 40 * 60_000 }, undefined, from),
-        ),
+        lastOrders: aroundTheEnd(LUNCH, ordered(from)),
       });
       await openTable();
       await poll(el);
@@ -3987,7 +3985,7 @@ describe("an ended menu still offered to a table that ordered during its period"
 
     it("shows the new menus when a menu is picked in the box", async () => {
       const { el, openTable } = await signedIn("lunch", {
-        lastOrders: aroundTheEnd(LUNCH, ordered),
+        lastOrders: aroundTheEnd(LUNCH, ordered()),
       });
       await openTable();
       await poll(el);
