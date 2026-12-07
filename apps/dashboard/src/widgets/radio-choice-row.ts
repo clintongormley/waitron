@@ -19,10 +19,24 @@ export const radioChoiceStyles = css`
   }
   .radio-choice input {
     flex-shrink: 0;
-    inline-size: calc(var(--wt-space-3) + var(--wt-space-2));
-    block-size: calc(var(--wt-space-3) + var(--wt-space-2));
+    inline-size: var(--wt-space-5);
+    block-size: var(--wt-space-5);
     margin: 0;
-    accent-color: var(--wt-color-primary);
+  }
+  @media (forced-colors: none) {
+    .radio-choice input {
+      appearance: none;
+      box-sizing: border-box;
+      border: var(--wt-field-line-width-active) solid var(--wt-color-text-muted);
+      border-radius: var(--wt-radius-full);
+    }
+    .radio-choice input:checked {
+      border: var(--wt-space-2) solid var(--wt-color-primary);
+      background-color: var(--wt-color-paper);
+    }
+    .radio-choice input:disabled {
+      opacity: var(--wt-opacity-disabled);
+    }
   }
   .radio-choice .hint {
     display: block;
