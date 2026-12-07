@@ -1140,7 +1140,7 @@ export const en = {
   "equipment.nfc_blocked": "NFC is blocked for Waitron.",
   "equipment.nfc_unavailable": "NFC is not available.",
   "equipment.scan_back": "Back to the list",
-  "equipment.scan_hint": "Point the camera at the hardware's label.",
+  "equipment.scan_hint": "Point the camera at the label on the hardware.",
   "equipment.scan_not_ours": "That is not a Waitron hardware label",
   "equipment.scan_not_available": "That hardware is not available to this device.",
   "equipment.show_list": "Show the list",

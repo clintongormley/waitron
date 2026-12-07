@@ -1536,8 +1536,8 @@ takes nothing. At the **Counter**, collecting an order whose receipt was already
 opens the same screen for what the order still owes. **Back** or Escape returns to the order at once
 and takes nothing.
 
-**Card and reader.** The contactless icon at the top of Pay opens **Hardware**. Scan the Waitron
-labels of the reader and printers you are using with the camera, one after another, or choose them
+**Card and reader.** The contactless icon at the top of Pay opens the camera and the hardware
+lists. Scan the Waitron labels of the reader and printers you are using, one after another, or choose them
 from the lists, then press **Done**. While a full invoice is to be printed, **Invoice printer**
 stands where **Receipt printer** was: choosing a printer there, or scanning its label, sends this
 invoice to it, and a printer chosen from the list also becomes this device's invoice printer. If Pay

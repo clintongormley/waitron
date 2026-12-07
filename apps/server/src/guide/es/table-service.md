@@ -1638,8 +1638,8 @@ momento y no cobra nada. En el **Mostrador**, al cobrar un pedido cuyo ticket ya
 **Efectivo** abre la misma pantalla con lo que queda por pagar del pedido. **Atrás** o Esc vuelve al
 pedido al momento y no cobra nada.
 
-**Tarjeta y lector.** El icono sin contacto de la parte superior de Cobrar abre **Hardware**. Escanea
-con la cámara las etiquetas de Waitron del lector y las impresoras que vas a usar, una tras otra, o
+**Tarjeta y lector.** El icono sin contacto de la parte superior de Cobrar abre la cámara y las listas
+de hardware. Escanea las etiquetas de Waitron del lector y las impresoras que vas a usar, una tras otra, o
 elígelos en las listas, y pulsa **Listo**. Si se va a imprimir una factura completa, **Impresora de
 facturas** ocupa el lugar de **Impresora de tickets**: elegir ahí una impresora, o escanear su
 etiqueta, envía esta factura a ella, y una impresora elegida en la lista pasa a ser también la

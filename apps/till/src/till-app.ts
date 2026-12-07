@@ -15368,21 +15368,23 @@ export class TillApp extends LitElement {
                 dismiss-on-backdrop
                 @wt-close=${() => (this.deviceSettingsOpen = false)}
               >
-                <wt-button
-                  data-settings-equipment
-                  variant="secondary"
-                  @click=${() => {
-                    this.deviceSettingsOpen = false;
-                    void this.#equipmentFlow.open();
-                  }}
-                  >${t("equipment.open")}</wt-button
-                >
-                <wt-button
-                  data-settings-zones
-                  variant="secondary"
-                  @click=${() => this.#deviceSettings.openZones()}
-                  >${t("device_zones.title")}</wt-button
-                >
+                <div class="device-settings-options">
+                  <wt-button
+                    data-settings-equipment
+                    variant="secondary"
+                    @click=${() => {
+                      this.deviceSettingsOpen = false;
+                      void this.#equipmentFlow.open();
+                    }}
+                    >${t("equipment.open")}</wt-button
+                  >
+                  <wt-button
+                    data-settings-zones
+                    variant="secondary"
+                    @click=${() => this.#deviceSettings.openZones()}
+                    >${t("device_zones.title")}</wt-button
+                  >
+                </div>
                 <wt-button
                   slot="footer"
                   variant="secondary"

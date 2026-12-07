@@ -154,7 +154,7 @@ describe("till-equipment-scanner", () => {
     await expect.poll(() => video.videoWidth, { timeout: 10_000 }).toBeGreaterThan(0);
     await new Promise((resolve) => setTimeout(resolve, 600));
 
-    expect(message(el)).toBe(t("equipment.scan_hint"));
+    expect(message(el)).toBe("Point the camera at the label on the hardware.");
     expect(scanned).toEqual([]);
   });
 
