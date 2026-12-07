@@ -163,6 +163,7 @@ export {
   invoiceCorrections,
   invoiceCorrectionState,
   type InvoiceCorrectionAllocation,
+  type InvoiceCorrectionCustomer,
   type InvoiceCorrectionDelivery,
 } from "./schema/invoice-corrections.js";
 export { invoiceCorrectionRefunds } from "./schema/invoice-correction-refunds.js";

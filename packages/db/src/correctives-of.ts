@@ -9,15 +9,17 @@ import type { SQL } from "drizzle-orm";
  * refund corrects the replacement and still changes what the original owes. A receipt made a full
  * invoice (`sale_reissues`) adds the same two for its full invoice: the full invoice's correctives
  * except its replacement, and that replacement's. The credit and the full invoice themselves are
- * left out, so the receipt still carries the sale. Guard, with the lines it allows to read
+ * left out, so the receipt still carries the sale. A full invoice moved to another customer is a
+ * link too, its credit a corrective of the original or of its replacement; that credit is left out
+ * of every branch, so the original still carries the sale. Guard, with the lines it allows to read
  * correctives directly: `scripts/corrective-sums.test.ts`.
  *
  * A condition on the caller's row rather than a list of ids: SQLite plans an id list with an extra
- * look-up by id for every corrective. The condition is NULL, not false, for a row that corrects
- * nothing: never negate it.
+ * look-up by id for every corrective. The condition can be NULL, not false, for a row that
+ * corrects nothing: never negate it.
  */
 export function correctivesOf(corrective: SQL, saleId: SQL): SQL {
-  return sql`(${ownCorrectivesOf(corrective, saleId)}
+  return sql`((${ownCorrectivesOf(corrective, saleId)}
       or (${corrective}.corrects_sale_id in
         (select correctives_of_ri.invoice_sale_id
           from sale_reissues correctives_of_ri indexed by sale_reissues_original_key
@@ -29,13 +31,15 @@ export function correctivesOf(corrective: SQL, saleId: SQL): SQL {
           join sales correctives_of_ir indexed by sales_one_replacement_uq
             on correctives_of_ir.corrects_sale_id = correctives_of_ri.invoice_sale_id
             and correctives_of_ir.replaces_original = 1
-          where correctives_of_ri.original_sale_id = ${saleId}))`;
+          where correctives_of_ri.original_sale_id = ${saleId}))
+      and not exists (select 1 from sale_reissues correctives_of_cr indexed by sale_reissues_credit_key
+        where correctives_of_cr.credit_sale_id = ${corrective}.id))`;
 }
 
 /**
- * {@link correctivesOf} without a full invoice the sale was made into: the sale's own correctives
- * except its replacement, and that replacement's. NULL, not false, for a row that corrects
- * nothing, as there.
+ * {@link correctivesOf} without a full invoice the sale was made into, and without leaving a link's
+ * credit out: the sale's own correctives except its replacement, and that replacement's. NULL, not
+ * false, for a row that corrects nothing.
  */
 export function ownCorrectivesOf(corrective: SQL, saleId: SQL): SQL {
   return sql`((${corrective}.corrects_sale_id = ${saleId} and ${corrective}.replaces_original = 0)
