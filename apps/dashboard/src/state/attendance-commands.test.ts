@@ -1,13 +1,21 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { LitElement } from "lit";
 import { customElement } from "lit/decorators.js";
+import { LiveData, type RequestOptions } from "@waitron/dashboard-kit";
 import type { AttendanceCommand, AttendanceCommandResult } from "@waitron/dashboard-modules";
 import type { AttendanceApi } from "../api/attendance.js";
 import { cleanupWidgets, mountWidget } from "../widgets/test-helpers.js";
 import { AttendanceCommands } from "./attendance-commands.js";
 
 @customElement("attendance-commands-probe")
-class AttendanceCommandsProbe extends LitElement {}
+class AttendanceCommandsProbe extends LitElement {
+  held: Promise<unknown> = Promise.resolve();
+  protected override async getUpdateComplete(): Promise<boolean> {
+    const complete = await super.getUpdateComplete();
+    await this.held;
+    return complete;
+  }
+}
 
 function deferred<T>() {
   let resolve!: (value: T) => void;
@@ -26,14 +34,27 @@ const command = (commandId: string): AttendanceCommand => ({
   itemId: "item-1",
 });
 
-async function setUp() {
+/** Like the dashboard's request, an unanswered request ends when its signal aborts. */
+function unanswered<T>(options?: RequestOptions): Promise<T> {
+  return new Promise((_resolve, reject) =>
+    options?.signal?.addEventListener("abort", () => reject({ code: "connection.cancelled" })),
+  );
+}
+
+async function setUp({ liveData }: { liveData?: LiveData } = {}) {
   const { el } = await mountWidget<AttendanceCommandsProbe>("attendance-commands-probe", {});
   let generation = 0;
-  const send = vi.fn<(command: AttendanceCommand) => Promise<AttendanceCommandResult>>();
-  const receipt = vi.fn<(commandId: string) => Promise<AttendanceCommandResult | null>>();
+  const send =
+    vi.fn<
+      (command: AttendanceCommand, options?: RequestOptions) => Promise<AttendanceCommandResult>
+    >();
+  const receipt =
+    vi.fn<
+      (commandId: string, options?: RequestOptions) => Promise<AttendanceCommandResult | null>
+    >();
   const refresh = vi.fn(async () => undefined);
   const closeEditor = vi.fn();
-  const api = { send, background: { command: receipt } } as unknown as AttendanceApi;
+  const api = { send, liveData, background: { command: receipt } } as unknown as AttendanceApi;
   const commands = new AttendanceCommands(el, {
     api: () => api,
     generation: () => generation,
@@ -45,7 +66,7 @@ async function setUp() {
     generation++;
     commands.reset();
   };
-  return { commands, send, receipt, refresh, closeEditor, restart };
+  return { el, commands, send, receipt, refresh, closeEditor, restart };
 }
 
 afterEach(() => {
@@ -70,6 +91,48 @@ describe("AttendanceCommands", () => {
     restart();
     await sending;
     expect(closeEditor).not.toHaveBeenCalled();
+    expect(refresh).not.toHaveBeenCalled();
+  });
+
+  it("does not refresh a screen that restarted while a saved command waited for its render", async () => {
+    const { el, commands, send, refresh, closeEditor, restart } = await setUp();
+    const render = deferred<void>();
+    el.held = render.promise;
+    send.mockResolvedValue({ commandId: "c1" } as AttendanceCommandResult);
+    const sending = commands.send(command("c1"));
+    await vi.waitFor(() => expect(closeEditor).toHaveBeenCalled());
+    restart();
+    render.resolve();
+    await sending;
+    expect(refresh).not.toHaveBeenCalled();
+  });
+
+  it("sends a command with a 25-second limit that a restart also stops", async () => {
+    const { commands, send, restart } = await setUp();
+    send.mockReturnValue(new Promise(() => undefined));
+    void commands.send(command("c1"));
+    const options = send.mock.calls[0]![1]!;
+    expect(options.timeLimitMs).toBe(25_000);
+    expect(options.signal!.aborted).toBe(false);
+    restart();
+    expect(options.signal!.aborted).toBe(true);
+  });
+
+  it("reads the screen again after a saved command when there is no live data", async () => {
+    const { commands, send, refresh } = await setUp();
+    send.mockResolvedValue({ commandId: "c1" } as AttendanceCommandResult);
+    await commands.send(command("c1"));
+    expect(refresh).toHaveBeenCalledTimes(1);
+  });
+
+  it("leaves the reads after a saved command or a known receipt to live data when there is any", async () => {
+    const { commands, send, receipt, refresh } = await setUp({ liveData: new LiveData() });
+    send.mockResolvedValue({ commandId: "c1" } as AttendanceCommandResult);
+    await commands.send(command("c1"));
+    send.mockRejectedValue({ status: 503, code: "server.unavailable" });
+    receipt.mockResolvedValue(null);
+    await commands.send(command("c2"));
+    expect(commands.retry).toBe(true);
     expect(refresh).not.toHaveBeenCalled();
   });
 
@@ -109,8 +172,8 @@ describe("AttendanceCommands", () => {
 
   it("a restart stops the wait for a command sent just after an earlier restart", async () => {
     const { commands, send, receipt, restart } = await setUp();
-    send.mockReturnValue(new Promise(() => undefined));
-    receipt.mockReturnValue(new Promise(() => undefined));
+    send.mockImplementation((_command, options) => unanswered(options));
+    receipt.mockImplementation((_commandId, options) => unanswered(options));
     void commands.send(command("c1"));
     restart();
     const second = commands.send(command("c2"));

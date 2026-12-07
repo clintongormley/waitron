@@ -115,6 +115,13 @@ export class HoursApprovalScreen extends LitElement {
       this.readError = "";
     },
   );
+  /** A day read's first failure is its opening's, which #edit reports; a later one leaves the open
+   * editor as it is, since the server refuses its save once the person's record has changed. */
+  readonly #dayQueries = new QueryController(
+    this,
+    () => this.liveData,
+    () => undefined,
+  );
 
   override disconnectedCallback(): void {
     this.#generation++;
@@ -131,7 +138,7 @@ export class HoursApprovalScreen extends LitElement {
   }
   override updated(changed: PropertyValues): void {
     if (changed.has("editorOpen") && !this.editorOpen) {
-      this.#queries.release("day");
+      this.#dayQueries.release("day");
       const opener = this.#editorReturnFocus;
       this.#editorReturnFocus = undefined;
       // The queue re-enables the opener only in its own next render, and the opener after that.
@@ -147,15 +154,19 @@ export class HoursApprovalScreen extends LitElement {
     this.#initialized = true;
     this.#generation++;
     this.#commands.reset();
-    for (const slot of ["lookups", "queue", "day"]) this.#queries.release(slot);
+    for (const slot of ["lookups", "queue"]) this.#queries.release(slot);
+    this.#dayQueries.release("day");
     this.#api = new AttendanceApi(this.request, this.liveData);
     this.lookups = this.queue = this.view = this.editorDay = null;
     this.personId = "";
     this.editorOpen = false;
     this.readError = "";
+    await this.#watchAll();
+  }
+  async #watchAll(): Promise<void> {
     try {
       await Promise.all([
-        this.#queries.watch("lookups", this.#api.lookupsQuery(), (value) => {
+        this.#queries.watch("lookups", this.#api!.lookupsQuery(), (value) => {
           this.lookups = value;
           if (!value.people.some((person) => person.personId === this.personId))
             this.personId = value.people[0]?.personId ?? "";
@@ -219,13 +230,13 @@ export class HoursApprovalScreen extends LitElement {
     let view: AttendanceDayView | null = null;
     let refusal: string | null = null;
     try {
-      await this.#queries.watch("day", this.#api!.dayQuery(personId, date), (value) => {
+      await this.#dayQueries.watch("day", this.#api!.dayQuery(personId, date), (value) => {
         if (value.personId !== personId || value.date !== date)
           throw new TypeError("Attendance day does not match the selection");
         this.view = view = value;
       });
-    } catch {
-      /* QueryController publishes the read's failure. */
+    } catch (error) {
+      refusal = codeOf(error);
     }
     const read = view as AttendanceDayView | null;
     if (read && finished && generation === this.#generation)
@@ -236,18 +247,18 @@ export class HoursApprovalScreen extends LitElement {
         refusal = codeOf(error);
       }
     if (generation === this.#generation) this.#commands.busy = false;
-    if (generation !== this.#generation || opening !== this.#opening || !read || !this.isConnected)
-      return;
+    if (generation !== this.#generation || opening !== this.#opening || !this.isConnected) return;
     const current = item
-      ? read.items.find(({ id, status }) => id === item.id && status === item.status)
+      ? read?.items.find(({ id, status }) => id === item.id && status === item.status)
       : undefined;
-    if (item && !current) refusal = "attendance.state_changed";
+    if (read && item && !current) refusal = "attendance.state_changed";
     if (refusal !== null) {
-      this.#queries.release("day");
+      this.#dayQueries.release("day");
       this.#commands.actionError = codeMessage(refusal);
       if (finished) await this.#refresh();
       return;
     }
+    if (!read) return;
     this.#editorReturnFocus = opener;
     this.editorDay = {
       view: structuredClone(read),
@@ -301,12 +312,16 @@ export class HoursApprovalScreen extends LitElement {
   async #approveDays(days: FinishedAttendanceDay[]): Promise<void> {
     if (!this.isConnected || this.#blocked || this.editorOpen || this.readError) return;
     const generation = this.#generation;
+    const api = this.#api!;
     this.#commands.busy = true;
     this.#commands.actionError = "";
+    let approved = false;
     try {
-      await this.#api!.approveDays(
+      await api.approveDays(
         days.map(({ personId, date, digest }) => ({ personId, date, digest })),
+        this.#commands.writeOptions,
       );
+      approved = true;
     } catch (error) {
       if (generation !== this.#generation) return;
       const code = codeOf(error);
@@ -316,7 +331,8 @@ export class HoursApprovalScreen extends LitElement {
           : codeMessage(code);
     }
     if (generation !== this.#generation) return;
-    await this.#refresh();
+    // A successful approval has already asked live data, when there is any, to read again.
+    if (!approved || !api.liveData) await this.#refresh();
     if (generation === this.#generation) this.#commands.busy = false;
   }
   async #retryRead(): Promise<void> {
@@ -329,7 +345,7 @@ export class HoursApprovalScreen extends LitElement {
     this.#commands.busy = true;
     try {
       if (this.#commands.pending) await this.#commands.recover();
-      else await this.#refresh();
+      else await this.#watchAll();
     } finally {
       if (generation === this.#generation) this.#commands.busy = false;
     }

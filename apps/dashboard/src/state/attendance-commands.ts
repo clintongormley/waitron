@@ -1,4 +1,5 @@
 import type { ReactiveController, ReactiveControllerHost } from "lit";
+import type { RequestOptions } from "@waitron/dashboard-kit";
 import type {
   AttendanceCommand,
   AttendanceCommandResult,
@@ -15,8 +16,11 @@ export interface AttendanceCommandHost {
   generation(): number;
   editorOpen(): boolean;
   closeEditor(): void;
+  /** Reads the screen again; called after a write only when there is no live data to do it. */
   refresh(): Promise<void>;
 }
+
+const COMMAND_TIME_LIMIT_MS = 25_000;
 
 export function staleEditor(
   open: boolean,
@@ -38,7 +42,7 @@ export class AttendanceCommands implements ReactiveController {
   #uncertain = false;
   #retry = false;
   #pending: AttendanceCommand | null = null;
-  #actionWait?: AbortController;
+  #lifetime = new AbortController();
 
   constructor(
     private readonly host: ReactiveControllerHost & HTMLElement,
@@ -83,15 +87,24 @@ export class AttendanceCommands implements ReactiveController {
   get recovery(): "uncertain" | "retry" | null {
     return this.#uncertain ? "uncertain" : this.#retry ? "retry" : null;
   }
+  /** For a manager's write: stopped at the time limit, or when the screen restarts or disconnects. */
+  get writeOptions(): RequestOptions {
+    return { timeLimitMs: COMMAND_TIME_LIMIT_MS, signal: this.#lifetime.signal };
+  }
+
+  #endLifetime(): void {
+    this.#lifetime.abort();
+    this.#lifetime = new AbortController();
+  }
 
   hostDisconnected(): void {
-    this.#actionWait?.abort();
+    this.#endLifetime();
     this.#pending = null;
     this.busy = false;
   }
 
   reset(): void {
-    this.#actionWait?.abort();
+    this.#endLifetime();
     this.#pending = null;
     this.#uncertain = this.#retry = this.#busy = false;
     this.#actionError = this.#reasonRefusal = "";
@@ -104,7 +117,11 @@ export class AttendanceCommands implements ReactiveController {
     this.host.requestUpdate();
   }
 
-  async #saved(result: AttendanceCommandResult, command: AttendanceCommand): Promise<void> {
+  async #saved(
+    result: AttendanceCommandResult,
+    command: AttendanceCommand,
+    generation: number,
+  ): Promise<void> {
     if (result.commandId !== command.commandId)
       throw new TypeError("Attendance result belongs to another command");
     this.#pending = null;
@@ -112,27 +129,12 @@ export class AttendanceCommands implements ReactiveController {
     this.screen.closeEditor();
     this.actionError = this.reasonRefusal = "";
     await this.host.updateComplete;
-    await this.screen.refresh();
+    if (generation === this.screen.generation()) await this.#reread();
   }
 
-  async #awaitCommand(
-    operation: Promise<AttendanceCommandResult>,
-  ): Promise<AttendanceCommandResult> {
-    const controller = new AbortController();
-    this.#actionWait = controller;
-    const timeout = setTimeout(() => controller.abort(), 25_000);
-    let onAbort!: () => void;
-    const stopped = new Promise<never>((_resolve, reject) => {
-      onAbort = () => reject({ code: "connection.timed_out" });
-      controller.signal.addEventListener("abort", onAbort, { once: true });
-    });
-    try {
-      return await Promise.race([operation, stopped]);
-    } finally {
-      clearTimeout(timeout);
-      controller.signal.removeEventListener("abort", onAbort);
-      if (this.#actionWait === controller) this.#actionWait = undefined;
-    }
+  /** The API has already asked live data, when there is any, to read the screen's watches again. */
+  async #reread(): Promise<void> {
+    if (!this.screen.api().liveData) await this.screen.refresh();
   }
 
   async send(command: AttendanceCommand, retry = false): Promise<void> {
@@ -142,9 +144,9 @@ export class AttendanceCommands implements ReactiveController {
     this.actionError = this.reasonRefusal = "";
     this.#set(this.#uncertain, false);
     try {
-      const result = await this.#awaitCommand(this.screen.api().send(command));
+      const result = await this.screen.api().send(command, this.writeOptions);
       if (generation !== this.screen.generation()) return;
-      await this.#saved(result, command);
+      await this.#saved(result, command, generation);
     } catch (error) {
       if (generation !== this.screen.generation()) return;
       const code = codeOf(error);
@@ -174,12 +176,14 @@ export class AttendanceCommands implements ReactiveController {
   async #recover(command: AttendanceCommand): Promise<void> {
     const generation = this.screen.generation();
     try {
-      const result = await this.screen.api().background.command(command.commandId);
+      const result = await this.screen
+        .api()
+        .background.command(command.commandId, { signal: this.#lifetime.signal });
       if (generation !== this.screen.generation()) return;
-      if (result) await this.#saved(result, command);
+      if (result) await this.#saved(result, command, generation);
       else {
         this.#set(false, true);
-        await this.screen.refresh();
+        await this.#reread();
       }
     } catch {
       if (generation === this.screen.generation()) this.#set(true, false);

@@ -58,6 +58,7 @@ async function mount(
   const reads: { path: string; passive: string | null }[] = [];
   let lookupFailure = options.lookupFailure ?? false;
   let failRead = false;
+  let failDay = false;
   let failWrite: string | null = null;
   let refusalField: string | undefined;
   let receipt: unknown = null;
@@ -105,6 +106,7 @@ async function mount(
         if (receiptFails) throw new Error("offline");
         return Response.json(receipt);
       }
+      if (failDay && path.includes("/day?")) throw new Error("offline");
       if (failRead && !path.endsWith("lookups")) throw new Error("offline");
       if (path.endsWith("lookups")) {
         if (lookupFailure) throw new Error("lookup offline");
@@ -153,6 +155,12 @@ async function mount(
     },
     allowLookups: () => {
       lookupFailure = false;
+    },
+    failLookups: () => {
+      lookupFailure = true;
+    },
+    failDay: (value = true) => {
+      failDay = value;
     },
     refuse: (code: string | null, field?: string) => {
       failWrite = code;
@@ -390,7 +398,8 @@ it("a day for the wrong person is refused without opening its editor", async () 
   m.hold("/day?", Promise.resolve({ ...day, personId: "foreign" }));
   await change(m.root, "attendanceDay", "2026-10-14");
   await userEvent.click(m.root.querySelector<HTMLElement>("[data-open-day]")!);
-  await expect.poll(() => m.queue.readError).not.toBe("");
+  await expect.poll(() => m.queue.actionError).not.toBe("");
+  expect(m.queue.readError).toBe("");
   expect(m.root.querySelector("workforce-attendance-correction-dialog")!.open).toBe(false);
 });
 
@@ -746,4 +755,74 @@ it("reads a day passively and leaves no day watched once its editor closes", asy
     .toBeGreaterThan(1);
   expect(dayReads()).toBe(count);
   expect(m.reads.every((read) => read.passive === "1")).toBe(true);
+});
+
+const finishedDay: FinishedAttendanceDay = {
+  personId: "worker",
+  date: "2026-10-14",
+  digest: "A".repeat(64),
+  times: [
+    { kind: "in", at: "2026-10-14T08:00:00.000Z", offsetMinutes: 120, automatic: false },
+    { kind: "out", at: "2026-10-14T16:00:00.000Z", offsetMinutes: 120, automatic: false },
+  ],
+};
+const approveAll = (m: Mounted) =>
+  m.view.querySelector<HTMLElement & { disabled: boolean }>("[data-approve-all]")!;
+const queueReads = (m: Mounted) => m.reads.filter((read) => read.path.endsWith("/queue")).length;
+const settled = () => new Promise<void>((resolve) => setTimeout(resolve, 100));
+
+it("a finished day whose read fails says so as the opening's failure and leaves Approve all sending", async () => {
+  const m = await mount({ live: true, items: [], finishedDays: [finishedDay] });
+  m.failDay();
+  await userEvent.click(m.view.querySelector<HTMLElement>("[data-edit-day]")!);
+  await expect.poll(() => m.queue.actionError).not.toBe("");
+  expect(m.queue.readError).toBe("");
+  expect(m.root.querySelector("workforce-attendance-correction-dialog")!.open).toBe(false);
+  await expect.poll(() => approveAll(m).disabled).toBe(false);
+  await userEvent.click(approveAll(m));
+  await expect
+    .poll(() => m.approvals)
+    .toEqual([{ days: [{ personId: "worker", date: "2026-10-14", digest: finishedDay.digest }] }]);
+});
+
+it("a failed queue read holds Approve all disabled until Retry read reads it again", async () => {
+  const m = await mount({ live: true, items: [], finishedDays: [finishedDay] });
+  m.failReads();
+  m.liveData!.invalidate([{ type: "time_entries" }]);
+  await expect.poll(() => m.queue.readError).not.toBe("");
+  await expect.poll(() => approveAll(m).disabled).toBe(true);
+  m.failReads(false);
+  await press(m.view, "Retry read");
+  await expect.poll(() => m.queue.readError).toBe("");
+  await expect.poll(() => approveAll(m).disabled).toBe(false);
+  await userEvent.click(approveAll(m));
+  await expect
+    .poll(() => m.approvals)
+    .toEqual([{ days: [{ personId: "worker", date: "2026-10-14", digest: finishedDay.digest }] }]);
+});
+
+it("Retry read reads again a lookups read that failed after the page loaded", async () => {
+  const m = await mount({ live: true });
+  m.failLookups();
+  m.liveData!.invalidate([{ type: "persons" }]);
+  await expect.poll(() => m.queue.readError).not.toBe("");
+  m.allowLookups();
+  await press(m.view, "Retry read");
+  await expect.poll(() => m.queue.readError).toBe("");
+});
+
+it("with live data, an approved request or approved days read the queue once more, not twice", async () => {
+  const m = await mount({ live: true, finishedDays: [finishedDay] });
+  const before = queueReads(m);
+  await press(m.view, "Approve");
+  await expect.poll(() => m.commands.length).toBe(1);
+  await expect.poll(() => m.view.textContent).not.toContain(item.reason);
+  await settled();
+  expect(queueReads(m)).toBe(before + 1);
+  await expect.poll(() => approveAll(m).disabled).toBe(false);
+  await userEvent.click(approveAll(m));
+  await expect.poll(() => m.approvals.length).toBe(1);
+  await expect.poll(() => m.view.querySelector("[data-approve-all]")).toBeNull();
+  await settled();
+  expect(queueReads(m)).toBe(before + 2);
 });

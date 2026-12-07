@@ -178,6 +178,9 @@ async function mount(
       failRead = false;
       lookupFailure = false;
     },
+    failLookups: () => {
+      lookupFailure = true;
+    },
     refuse: (code: string | null, field?: string) => {
       failWrite = code;
       refusalField = field;
@@ -800,14 +803,8 @@ it("a failed lookup can be retried and does not keep announcing a load while sho
 });
 
 it.each([
-  [
-    "attendance.state_changed",
-    "The attendance record changed.",
-  ],
-  [
-    "correction.not_pending",
-    "This request has changed.",
-  ],
+  ["attendance.state_changed", "The attendance record changed."],
+  ["correction.not_pending", "This request has changed."],
   ["correction.not_permitted", "You cannot authorise this change."],
   [
     "correction.invalid",
@@ -1075,4 +1072,26 @@ it("in Spanish an incompatible manager request directs review before the availab
   expect(m.root.querySelector("[data-day]")!.textContent).toContain(
     "Revisa el historial antes de rechazar la solicitud.",
   );
+});
+
+it("with live data, an approved request reads the period and the day once more, not twice", async () => {
+  const m = await mount({ live: true });
+  await details(m.root);
+  const count = (part: string) => m.reads.filter((read) => read.path.includes(part)).length;
+  const [hours, days] = [count("/hours?"), count("/day?")];
+  await click(m.root, "[data-approve]");
+  await expect.poll(() => m.commands.length).toBe(1);
+  await expect.poll(() => m.root.querySelector("[data-approve]")).toBeNull();
+  await new Promise((resolve) => setTimeout(resolve, 100));
+  expect([count("/hours?"), count("/day?")]).toEqual([hours + 1, days + 1]);
+});
+
+it("Retry read reads again a lookups read that failed after the page loaded", async () => {
+  const m = await mount({ live: true });
+  m.failLookups();
+  m.liveData!.invalidate([{ type: "persons" }]);
+  await expect.poll(() => m.root.querySelector("[data-read-error]")).not.toBeNull();
+  m.allowReads();
+  await click(m.root, "[data-retry-read]");
+  await expect.poll(() => m.root.querySelector("[data-read-error]")).toBeNull();
 });

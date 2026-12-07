@@ -635,7 +635,7 @@ export class HoursApprovalQueue extends LitElement {
           ? html`<section data-finished-days aria-labelledby="finished">
               <header>
                 <h2 id="finished">${this.#t("hours.finished")} · ${finishedDays.length}</h2>
-                ${eligible.length ? html`<wt-button data-approve-all variant="ghost" .disabled=${blocked} @click=${(event: Event) => this.#emit(event, "hours-approval-approve-days", { days: eligible })}>${this.#t("hours.approve_all", { count: String(eligible.length) })}</wt-button>` : nothing}
+                ${eligible.length ? html`<wt-button data-approve-all variant="ghost" .disabled=${blocked || this.readError !== ""} @click=${(event: Event) => this.#emit(event, "hours-approval-approve-days", { days: eligible })}>${this.#t("hours.approve_all", { count: String(eligible.length) })}</wt-button>` : nothing}
               </header>
               ${asked.length + disputed.length + finishedDays.length === 0 ? html`<p>${this.#t("hours.no_approvals")}</p>` : nothing}
               <ul class="finished" role="list">

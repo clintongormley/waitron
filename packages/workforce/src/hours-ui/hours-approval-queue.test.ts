@@ -344,6 +344,18 @@ it("blocks every action while busy, reading or awaiting an answer", async () => 
   }
 });
 
+it("holds Approve all disabled while the queue's read has failed, leaving the per-card actions", async () => {
+  const { root } = await mount(
+    { items: [requested], finishedDays: [{ ...other, times: [...times] }] },
+    { readError: "Could not read the hours to approve." },
+  );
+  const approveAll = root.querySelector<HTMLElementTagNameMap["wt-button"]>("[data-approve-all]");
+  expect(approveAll?.disabled).toBe(true);
+  expect(
+    root.querySelector<HTMLElementTagNameMap["wt-button"]>("[data-approve-request]")?.disabled,
+  ).toBe(false);
+});
+
 it("shows reading, refusal and retry lines and asks the app to read or send again", async () => {
   const { el, root } = await mount(null, { reading: true });
   expect(root.querySelector("[role=status]")?.textContent).toBe("Reading the hours to approve…");

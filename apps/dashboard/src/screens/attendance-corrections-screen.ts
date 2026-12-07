@@ -40,9 +40,12 @@ import {
 } from "../widgets/attendance-history.js";
 import "@waitron/dashboard-modules/hours-ui";
 import {
+  canSettle,
   firstName,
   personName,
   proposalCommand,
+  settleCommand,
+  type ApprovalDecision,
   type ManagerDay,
 } from "@waitron/dashboard-modules/hours-ui";
 import "@waitron/ui/src/components/wt-number-stepper.js";
@@ -241,7 +244,7 @@ export class AttendanceCorrectionsScreen extends LitElement {
     this.#resetCloseGrace();
     void this.#loadExportOptions();
     this.#commands.reset();
-    for (const slot of ["lookups", "queue", "day", "hours"]) this.#queries.release(slot);
+    for (const slot of ["lookups", "day", "hours"]) this.#queries.release(slot);
     this.hours = null;
     this.periodDate = "";
     this.periodFrom = null;
@@ -255,28 +258,24 @@ export class AttendanceCorrectionsScreen extends LitElement {
     this.editorOpen = false;
     this.readError = "";
     try {
-      await Promise.all([
-        this.#queries.watch("lookups", this.#api.lookupsQuery(), (value) => {
-          const previousPerson = this.personId;
-          this.lookups = value;
-          if (
-            !(this.hours?.people ?? value.people).some(
-              (person) => person.personId === this.personId,
-            )
-          )
-            this.personId = value.people[0]?.personId ?? "";
-          if (previousPerson !== this.personId) {
-            this.#queries.release("day");
-            this.view = null;
-            this.selectedItemId = null;
-            this.reading = false;
-          }
-        }),
-        this.#watchHours(),
-      ]);
+      await Promise.all([this.#watchLookups(), this.#watchHours()]);
     } catch {
       /* QueryController publishes the read's failure. */
     }
+  }
+  #watchLookups(): Promise<void> {
+    return this.#queries.watch("lookups", this.#api!.lookupsQuery(), (value) => {
+      const previousPerson = this.personId;
+      this.lookups = value;
+      if (!(this.hours?.people ?? value.people).some((person) => person.personId === this.personId))
+        this.personId = value.people[0]?.personId ?? "";
+      if (previousPerson !== this.personId) {
+        this.#queries.release("day");
+        this.view = null;
+        this.selectedItemId = null;
+        this.reading = false;
+      }
+    });
   }
   get #personHours() {
     return this.hours?.people.find((person) => person.personId === this.personId)?.hours;
@@ -592,28 +591,10 @@ export class AttendanceCorrectionsScreen extends LitElement {
     this.#commands.actionError = this.#commands.reasonRefusal = "";
     this.editorOpen = true;
   }
-  #canApprove(item: CorrectionItem): boolean {
-    if (item.direction === "manager_proposal")
-      return (
-        item.status === "disputed" &&
-        !!item.workerVersion &&
-        item.personId !== this.lookups?.viewer.personId
-      );
-    return (
-      item.direction === "worker_request" &&
-      item.status === "waiting-manager" &&
-      item.readyToApply &&
-      (item.personId !== this.lookups?.viewer.personId || this.lookups.viewer.canSelfApprove)
-    );
+  #canSettle(item: CorrectionItem, action: ApprovalDecision): boolean {
+    return canSettle(this.lookups?.viewer.personId ?? "", this.lookups, item, action);
   }
-  #canDecline(item: CorrectionItem): boolean {
-    return (
-      item.direction === "worker_request" &&
-      item.status === "waiting-manager" &&
-      item.personId !== this.lookups?.viewer.personId
-    );
-  }
-  #settle(action: "approve" | "decline"): void {
+  #settle(action: ApprovalDecision): void {
     const item = this.#selected;
     if (
       !this.isConnected ||
@@ -621,15 +602,10 @@ export class AttendanceCorrectionsScreen extends LitElement {
       this.#blocked ||
       this.editorOpen ||
       !item ||
-      !(action === "approve" ? this.#canApprove(item) : this.#canDecline(item))
+      !this.#canSettle(item, action)
     )
       return;
-    void this.#commands.send({
-      commandId: crypto.randomUUID(),
-      expectedRevision: this.view.revision,
-      action,
-      itemId: item.id,
-    });
+    void this.#commands.send(settleCommand(this.view, item, action));
   }
   #propose(event: CustomEvent<{ changes: AttendanceChange[]; reason: string }>): void {
     event.stopPropagation();
@@ -660,7 +636,7 @@ export class AttendanceCorrectionsScreen extends LitElement {
     try {
       if (ownsBusy) await this.#commands.recover();
       else {
-        await this.#refresh();
+        await Promise.allSettled([this.#watchLookups(), this.#refresh()]);
         if (this.exportError) await this.#loadExportOptions();
       }
     } finally {
@@ -777,7 +753,7 @@ export class AttendanceCorrectionsScreen extends LitElement {
                   </article>`,
               )}
               ${selected?.status === "waiting-manager" && !selected.readyToApply ? html`<p>${t("attendance.sequence_blocked")}</p>` : nothing}
-              ${selected || !ownDay ? html`<div class="actions">${selected && this.#canApprove(selected) ? html`<wt-button data-approve variant="primary" .disabled=${disabled} @click=${() => this.#settle("approve")}>${t(selected.status === "disputed" ? "attendance.take_worker_time" : "attendance.approve")}</wt-button>` : nothing}${ownDay ? nothing : html`<wt-button data-edit-day variant="secondary" .disabled=${disabled} @click=${() => this.#edit(selected?.status === "waiting-manager" || selected?.status === "disputed" ? selected : undefined)}>${t("action.edit")}</wt-button>`}${selected && this.#canDecline(selected) ? html`<wt-button data-decline variant="danger" .disabled=${disabled} @click=${() => this.#settle("decline")}>${t("attendance.decline")}</wt-button>` : nothing}</div>` : nothing}
+              ${selected || !ownDay ? html`<div class="actions">${selected && this.#canSettle(selected, "approve") ? html`<wt-button data-approve variant="primary" .disabled=${disabled} @click=${() => this.#settle("approve")}>${t(selected.status === "disputed" ? "attendance.take_worker_time" : "attendance.approve")}</wt-button>` : nothing}${ownDay ? nothing : html`<wt-button data-edit-day variant="secondary" .disabled=${disabled} @click=${() => this.#edit(selected?.status === "waiting-manager" || selected?.status === "disputed" ? selected : undefined)}>${t("action.edit")}</wt-button>`}${selected && this.#canSettle(selected, "decline") ? html`<wt-button data-decline variant="danger" .disabled=${disabled} @click=${() => this.#settle("decline")}>${t("attendance.decline")}</wt-button>` : nothing}</div>` : nothing}
               ${ownDay ? html`<p><a data-own-hours href="/my-hours">${t("attendance.self_change")}</a></p>` : nothing}
             </section>`
           : nothing
