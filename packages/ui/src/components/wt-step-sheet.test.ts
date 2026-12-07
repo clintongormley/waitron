@@ -1468,6 +1468,21 @@ describe("on a phone, keeping clear of the row it acts on", () => {
     },
   );
 
+  it("gives an order the most room either of two sheets keeping clear in it needs", async () => {
+    const { step: first, row } = await phoneStep(1900, 1, { scrolled: 1156 });
+    const second = (await mount(
+      `<wt-step-sheet heading="Why?" back-label="Hake">${reasons(3)}</wt-step-sheet>`,
+    )) as WtStepSheet;
+    second.clear = row;
+    await opened(second);
+    first.insertAdjacentHTML("beforeend", reasons(5));
+    await frames(3);
+    first.reposition();
+    await frames(3);
+    expect(box(sheet(first)).top).toBeLessThan(box(sheet(second)).top);
+    expect(box(row).bottom).toBeCloseTo(box(sheet(first)).top - 8, 0);
+  });
+
   it("gives the room back when it no longer keeps clear of a row", async () => {
     const { step, order } = await phoneStep(1900, 3, { scrolled: 1156 });
     expect(order.scrollHeight).toBeGreaterThan(2000);

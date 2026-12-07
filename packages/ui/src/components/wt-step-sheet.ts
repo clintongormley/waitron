@@ -350,7 +350,6 @@ export class WtStepSheet extends LitElement {
     }),
   );
   #watchedRows = new Set<Element>();
-  // The scroller this sheet gives room at the end of.
   #roomIn: HTMLElement | null = null;
   // A step replaces its rows while `open` stays true; the removed row took focus with it.
   readonly #rowsWatch = new MutationObserver(() => {
