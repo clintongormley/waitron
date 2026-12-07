@@ -139,7 +139,7 @@ describe("attendance questions before work", () => {
     }
     el.locale = "es-ES";
     await el.updateComplete;
-    expect(monday!.querySelector("h2")!.textContent).toBe("lunes, 23 de noviembre");
+    expect(monday!.querySelector("h2")!.textContent).toBe("lun 23 nov");
     expect(lines(monday!)).toEqual([
       "Fichaste la entrada a las 19:10",
       "Fichaste la salida a las 19:35 · añadida automáticamente",
@@ -347,7 +347,7 @@ describe("attendance questions before work", () => {
       ["in", "out"],
       "2026-11-26T00:00:00.000Z",
       "clocking in at 09:00 and out at 01:00, Thu 26 Nov",
-      "fichar la entrada a las 09:00 y la salida a la 01:00, jueves, 26 de noviembre",
+      "fichar la entrada a las 09:00 y la salida a la 01:00, jue 26 nov",
     ],
   ] as const)(
     "names the missing clock events above the decision (%j, %s)",
@@ -377,7 +377,7 @@ describe("attendance questions before work", () => {
       el.locale = "es-ES";
       await el.updateComplete;
       expect(words(card)).toBe(
-        `miércoles, 25 de noviembre. Un responsable propuso ${spanish}: The till was offline Aceptar No estoy de acuerdo`,
+        `mié 25 nov. Un responsable propuso ${spanish}: The till was offline Aceptar No estoy de acuerdo`,
       );
     },
   );
