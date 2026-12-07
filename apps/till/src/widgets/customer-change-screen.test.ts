@@ -47,6 +47,26 @@ describe("Change customer screen", () => {
     expect(bar.backLabel).toBe("F/7");
   });
 
+  it("keeps the printer's name with the dot before it when the way's line wraps", async () => {
+    const { screen } = await mount(
+      changeView({
+        delivery: {
+          default: { medium: "a4", printerId: "office", printerName: "Office" },
+          printers: [{ id: "office", name: "Office", kind: "a4" }],
+          emailAvailable: false,
+          emailNeedsReceiptContact: false,
+        },
+      }),
+    );
+    expect(wayLine(screen)).toBe("Corrective invoice: printed on A4 · Office");
+    const way = screen
+      .shadowRoot!.querySelector("till-corrective-choice")!
+      .shadowRoot!.querySelector("[data-corrective-way]")!;
+    const kept = [...way.querySelectorAll("*")].find((part) => part.textContent === "· Office");
+    expect(kept).toBeDefined();
+    expect(getComputedStyle(kept!).display).toBe("inline-block");
+  });
+
   it("switches the line and the button with the tax number as typed", async () => {
     const { screen } = await mount();
     expect(changeLine(screen)).toBe(sameLine);

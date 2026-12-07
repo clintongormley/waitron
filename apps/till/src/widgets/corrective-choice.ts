@@ -1,4 +1,4 @@
-import { LitElement, css, html, nothing } from "lit";
+import { LitElement, css, html, nothing, type TemplateResult } from "lit";
 import { live } from "lit/directives/live.js";
 import { customElement, property, state } from "lit/decorators.js";
 import { isValidEmail } from "@waitron/shared";
@@ -125,15 +125,20 @@ const WAY_WORDS = {
   },
 } as const satisfies Record<WayDocument, Record<string, StringKey>>;
 
+/** The printer's name is drawn in one piece with the word before it (the dot), so a wrapping line
+ * never leaves the name alone on the next line. */
 function printedOn(
   printer: { name: string; kind: "a4" | "receipt" },
   words: (typeof WAY_WORDS)[WayDocument],
-): string {
+): string | TemplateResult {
   if (printer.kind === "receipt" && printer.name === "") return t(words.receipt);
-  return t(printer.kind === "receipt" ? words.receiptOn : words.a4).replace(
-    "{printer}",
-    () => printer.name,
-  );
+  const [before = "", after = ""] = t(
+    printer.kind === "receipt" ? words.receiptOn : words.a4,
+  ).split("{printer}");
+  const lead = before.trimEnd();
+  const cut = lead.lastIndexOf(" ") + 1;
+  return html`${lead.slice(0, cut)}<span class="kept">${lead.slice(cut)} ${printer.name}</span
+    >${after}`;
 }
 
 function wayText(
@@ -141,7 +146,7 @@ function wayText(
   chosen: CorrectiveDelivery | null,
   memory: CorrectiveMemory,
   document: WayDocument,
-): string {
+): string | TemplateResult {
   const words = WAY_WORDS[document];
   if (chosen?.medium === "email")
     return t(words.emailed).replace("{address}", () => chosen.recipient);
@@ -198,6 +203,10 @@ export class TillCorrectiveChoice extends LitElement {
       [data-corrective-way] {
         flex: 1 1 0;
         min-width: 0;
+      }
+      .kept {
+        display: inline-block;
+        max-width: 100%;
       }
       .error {
         flex-basis: 100%;
