@@ -165,6 +165,47 @@ it("shows a refusal inside the sheet and keeps it open", async () => {
   expect(open()).toBe(true);
 });
 
+it("draws a refusal as plain text in the danger colour, with no stripe, in both themes", async () => {
+  for (const theme of ["light", "dark"] as const) {
+    const { root, button } = await opened(
+      {
+        printers: printAgainPrinters(roleOf("receipt", terrace, [terrace]), true, []),
+        print: vi.fn().mockResolvedValue("That receipt printer is unavailable."),
+      },
+      theme,
+    );
+    await userEvent.click(button());
+    const refusal = await vi.waitFor(() => root.querySelector("[data-print-again-refusal]")!);
+    const danger = document.createElement("span");
+    danger.style.color = "var(--wt-color-danger)";
+    refusal.after(danger);
+    const drawn = getComputedStyle(refusal);
+    expect(drawn.color, theme).toBe(getComputedStyle(danger).color);
+    expect(drawn.borderInlineStartWidth, theme).toBe("0px");
+    expect(drawn.paddingInlineStart, theme).toBe("0px");
+    cleanupWidgets();
+  }
+});
+
+it("draws its title at the frame's line height and each dropdown arrow 16px in the text colour", async () => {
+  const { root } = await opened({
+    printers: printAgainPrinters(roleOf("receipt", terrace, [terrace, bar]), true, []),
+    languages: ["es-ES", "en-GB"],
+    defaultLanguage: "en-GB",
+  });
+  const title = getComputedStyle(root.querySelector("[data-print-again-title]")!);
+  expect(parseFloat(title.lineHeight) / parseFloat(title.fontSize)).toBeCloseTo(1.35, 2);
+  const text = getComputedStyle(root.querySelector(".print-again-content")!).color;
+  const boxes = [...root.querySelectorAll<WtCombobox>(".print-again-content wt-combobox")];
+  expect(boxes).toHaveLength(2);
+  for (const box of boxes) {
+    const arrow = box.shadowRoot!.querySelector<HTMLElement>("[part=chevron]")!;
+    expect(arrow.getBoundingClientRect().width).toBe(16);
+    expect(arrow.getBoundingClientRect().height).toBe(16);
+    expect(getComputedStyle(arrow).color).toBe(text);
+  }
+});
+
 it("leaves out the device's own printer while it is switched off", () => {
   const terraceOff = { ...terrace, available: false };
   expect(printAgainPrinters(roleOf("receipt", terraceOff, [terraceOff, bar]), true, [])).toEqual([

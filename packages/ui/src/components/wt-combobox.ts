@@ -1326,7 +1326,7 @@ export class WtCombobox extends LitElement {
             ),
           )}
           ${this.renderIcon(this.chosenOption, true, `${this.valueId}-icon`)}
-          <wt-icon class="chevron" name="chevron-down"></wt-icon>
+          <wt-icon class="chevron" part="chevron" name="chevron-down"></wt-icon>
         </button>
       </div>
     `;

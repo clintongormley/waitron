@@ -953,6 +953,24 @@ test("exposes its error text as the error part, so a screen can line it up with 
   );
 });
 
+test("exposes its arrow as the chevron part, so one screen can size and colour it without changing the others", async () => {
+  const { el } = await mountCombobox(
+    '<wt-combobox label="Printer"></wt-combobox><wt-combobox label="Language" data-sized></wt-combobox>',
+  );
+  const style = document.createElement("style");
+  style.textContent =
+    "wt-combobox[data-sized]::part(chevron) { width: 16px; height: 16px; color: rgb(1, 2, 3); }";
+  host.appendChild(style);
+  const sized = host.querySelector<WtCombobox>("wt-combobox[data-sized]")!;
+  await sized.updateComplete;
+  const arrow = (box: Element) => box.shadowRoot!.querySelector<HTMLElement>(".chevron")!;
+  expect(arrow(sized).getAttribute("part")).toBe("chevron");
+  expect(arrow(sized).getBoundingClientRect().width).toBe(16);
+  expect(getComputedStyle(arrow(sized)).color).toBe("rgb(1, 2, 3)");
+  expect(arrow(el).getBoundingClientRect().width).toBeGreaterThanOrEqual(18);
+  expect(getComputedStyle(arrow(el)).color).not.toBe("rgb(1, 2, 3)");
+});
+
 test("wires the invalid property to aria-invalid independently of error text", async () => {
   const el = await mount("<wt-combobox invalid></wt-combobox>");
   expect(el.shadowRoot!.querySelector(".trigger")!.getAttribute("aria-invalid")).toBe("true");

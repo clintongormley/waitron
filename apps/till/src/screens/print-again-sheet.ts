@@ -178,6 +178,7 @@ export const printAgainSheetStyles = css`
     padding: var(--wt-space-1) var(--wt-space-4) var(--wt-space-2);
     font-size: var(--wt-font-size-lg);
     font-weight: var(--wt-print-again-title-weight);
+    line-height: 1.35;
   }
 
   .print-again-content wt-combobox {
@@ -193,6 +194,12 @@ export const printAgainSheetStyles = css`
     font-weight: var(--wt-font-weight-bold);
   }
 
+  .print-again-content wt-combobox::part(chevron) {
+    width: calc((var(--wt-font-size-md) + var(--wt-font-size-lg)) / 2);
+    height: calc((var(--wt-font-size-md) + var(--wt-font-size-lg)) / 2);
+    color: var(--wt-color-text);
+  }
+
   .print-again-content .note {
     margin: var(--wt-space-2) var(--wt-space-4) 0;
   }
@@ -203,8 +210,7 @@ export const printAgainSheetStyles = css`
 
   .print-again-content .refusal {
     margin: var(--wt-space-2) var(--wt-space-4) 0;
-    padding-inline-start: var(--wt-space-2);
-    border-inline-start: var(--wt-space-1) solid var(--wt-color-danger);
+    color: var(--wt-color-danger);
     overflow-wrap: anywhere;
   }
 
