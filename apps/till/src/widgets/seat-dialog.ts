@@ -1,4 +1,4 @@
-import { LitElement, css, html, nothing } from "lit";
+import { LitElement, css, html, nothing, unsafeCSS } from "lit";
 import { live } from "lit/directives/live.js";
 import { customElement, property, state } from "lit/decorators.js";
 import type { FloorSeatBooking } from "@waitron/module";
@@ -12,6 +12,7 @@ import "@waitron/ui/src/components/wt-full-screen-panel.js";
 import "@waitron/ui/src/components/wt-input.js";
 import "@waitron/ui/src/components/wt-top-bar.js";
 import "./numeric-pad.js";
+import { LANDSCAPE_PHONE } from "./chooser-styles.js";
 import { trackDialog } from "./track-dialog.js";
 import { firstReadNotice, firstReadNoticeStyles } from "./first-read-notice.js";
 import { watchFirstRead, type FirstReadView } from "../state/first-read.js";
@@ -52,14 +53,15 @@ export class TillSeatDialog extends LitElement {
       }
 
       .booking p {
-        margin: 0 0 var(--wt-space-1);
+        margin: 0 0 var(--wt-space-2);
       }
 
       .booking .caption {
         display: flex;
         align-items: center;
         gap: var(--wt-space-2);
-        color: inherit;
+        margin-block-end: var(--wt-space-1);
+        color: color-mix(in srgb, currentColor 80%, var(--wt-color-table-reserved));
       }
 
       .booking wt-icon {
@@ -71,18 +73,16 @@ export class TillSeatDialog extends LitElement {
         font-weight: var(--wt-font-weight-bold);
       }
 
-      .booking-note,
-      .walk-in-divider {
-        font-size: var(--wt-font-size-sm);
+      .booking-note {
+        color: color-mix(in srgb, currentColor 85%, var(--wt-color-table-reserved));
+        font-size: var(--wt-font-size-md);
       }
 
       .booking wt-button {
         display: block;
-        margin-block-start: var(--wt-space-3);
-      }
-
-      .booking wt-button::part(button) {
-        min-block-size: var(--wt-field-height);
+        margin-block-start: var(--wt-space-4);
+        --wt-tap-min: var(--wt-menu-row-height);
+        --wt-action-font-size: calc((var(--wt-font-size-md) + var(--wt-font-size-lg)) / 2);
       }
 
       .walk-in-divider {
@@ -90,6 +90,7 @@ export class TillSeatDialog extends LitElement {
         align-items: center;
         gap: var(--wt-space-3);
         color: var(--wt-color-text-muted);
+        font-size: var(--wt-font-size-sm);
         margin: 0;
       }
 
@@ -175,6 +176,21 @@ export class TillSeatDialog extends LitElement {
       [data-seat-confirm] {
         inline-size: min(100%, var(--wt-form-max-width));
         justify-self: center;
+      }
+
+      @media ${unsafeCSS(LANDSCAPE_PHONE)} {
+        .fields:has(.booking) {
+          margin-block-start: var(--wt-space-2);
+          gap: var(--wt-space-1);
+        }
+
+        .booking ~ [role="group"] #seat-guests {
+          margin-block-end: var(--wt-space-1);
+        }
+
+        wt-full-screen-panel:has(.booking) wt-foot-button-bar {
+          --wt-foot-padding-bottom: var(--wt-space-3);
+        }
       }
     `,
   ];

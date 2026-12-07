@@ -196,3 +196,47 @@ it("shows the booking first and sends only its ID when the guest arrives", async
   await userEvent.click(page.getByRole("button", { name: "Garcia has arrived · seat 4" }));
   expect(seen).toEqual([{ bookingId: "booking-8" }]);
 });
+
+it("keeps the booking note readable and the arrival label as large as the footer action", async () => {
+  const { el } = await mountWidget<TillSeatDialog>("till-seat-dialog", {
+    tableLabel: "8",
+    booking: { id: "booking-8", time: "21:30", name: "Garcia", partySize: 4, note: "Nut allergy" },
+  });
+  const card = el.renderRoot.querySelector("wt-card")!;
+  const note = card.querySelector("q")!;
+  const arrival = card.querySelector("wt-button")!.shadowRoot!.querySelector("button")!;
+  const footer = seat(el).shadowRoot!.querySelector("button")!;
+
+  expect(parseFloat(getComputedStyle(note).fontSize)).toBeGreaterThanOrEqual(14);
+  expect(getComputedStyle(arrival).fontSize).toBe(getComputedStyle(footer).fontSize);
+});
+
+it("shows the start of the walk-in guest tiles and scrolls to the name field on a sideways phone", async () => {
+  const previous = { width: innerWidth, height: innerHeight };
+  await page.viewport(844, 390);
+  try {
+    const { el } = await mountWidget<TillSeatDialog>("till-seat-dialog", {
+      tableLabel: "8",
+      room: "Dining room",
+      seats: 6,
+      booking: {
+        id: "booking-8",
+        time: "21:30",
+        name: "Garcia",
+        partySize: 4,
+        note: "Nut allergy",
+      },
+    });
+    const body = el.renderRoot
+      .querySelector("wt-full-screen-panel")!
+      .shadowRoot!.querySelector<HTMLElement>('[part="body"]')!;
+    const bodyBottom = body.getBoundingClientRect().bottom;
+    expect(bodyBottom - count(el, "1").getBoundingClientRect().top).toBeGreaterThanOrEqual(8);
+
+    body.scrollTop = body.scrollHeight;
+    expect(field(el).getBoundingClientRect().bottom).toBeLessThanOrEqual(bodyBottom);
+    expect(seat(el).getBoundingClientRect().top).toBeGreaterThanOrEqual(bodyBottom);
+  } finally {
+    await page.viewport(previous.width, previous.height);
+  }
+});
