@@ -439,9 +439,13 @@ export class HoursApprovalQueue extends LitElement {
     return `${dateWords(this.locale, date, { weekday: "short" })} ${dateWords(this.locale, date, { day: "numeric" })}`;
   }
 
+  #onDate(change: { at: string; offsetMinutes: number }, date: string) {
+    return storedAttendanceTime(change.at, change.offsetMinutes).slice(0, 10) === date;
+  }
+
   #timeText(change: { at: string; offsetMinutes: number }, date: string) {
     const value = storedAttendanceTime(change.at, change.offsetMinutes);
-    return value.slice(0, 10) === date
+    return this.#onDate(change, date)
       ? value.slice(11, 16)
       : `${this.#shortDate(value.slice(0, 10))} ${value.slice(11, 16)}`;
   }
@@ -524,8 +528,6 @@ export class HoursApprovalQueue extends LitElement {
     const clock = (time: FinishedAttendanceDay["times"][number]) => this.#timeText(time, day.date);
     const starts = day.times.filter((time) => time.kind === "in");
     const ends = day.times.filter((time) => time.kind === "out");
-    const onDay = (time: FinishedAttendanceDay["times"][number]) =>
-      storedAttendanceTime(time.at, time.offsetMinutes).slice(0, 10) === day.date;
     const notes = [
       day.breakMinutes ? this.#t("hours.break_minutes", { minutes: String(day.breakMinutes) }) : "",
       ends.some((time) => time.automatic) ? this.#t("hours.automatic_out") : "",
@@ -537,7 +539,7 @@ export class HoursApprovalQueue extends LitElement {
       <strong>${this.#name(day.personId)}</strong>
       <span>
         <time datetime=${day.date}>${this.#weekdayAndDay(day.date)}</time>
-        ${starts.map((start, i) => html` · <span class="time-range" ?data-dated=${![start, ends[i]!].every(onDay)}><span>${clock(start)} –</span> <span>${clock(ends[i]!)}</span></span>`)}
+        ${starts.map((start, i) => html` · <span class="time-range" ?data-dated=${![start, ends[i]!].every((time) => this.#onDate(time, day.date))}><span>${clock(start)} –</span> <span>${clock(ends[i]!)}</span></span>`)}
         ${notes ? html`<small class="muted">${notes}</small>` : nothing}
       </span>
       ${

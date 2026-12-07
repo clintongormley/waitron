@@ -179,7 +179,7 @@ it("labels each side of a dispute with the person who gave that time", async () 
   expect(root.querySelector("#disputed")?.textContent).toBe("Disputed · 3");
 });
 
-it("keeps the finished day’s times together and keeps both notes visible at phone width", async () => {
+it("keeps a same-day finished day’s times together and keeps both notes visible at phone width", async () => {
   const size = { width: window.innerWidth, height: window.innerHeight };
   await page.viewport(320, 844);
   try {
