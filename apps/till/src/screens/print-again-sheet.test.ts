@@ -555,6 +555,41 @@ it.each([
   },
 );
 
+it("draws a line along the top of the refusal and Print on a sideways phone only while the fields scroll under them", async () => {
+  const before = { width: window.innerWidth, height: window.innerHeight };
+  const line = (el: SheetHost) =>
+    getComputedStyle(el.shadowRoot!.querySelector(".pinned")!).boxShadow;
+  try {
+    const fits = await openedWide([844, 390], { row: 360, left: 460, top: 90 }, refusing());
+    await refused(fits.el);
+    expect(fits.rows().scrollHeight).toBe(fits.rows().clientHeight);
+    expect(line(fits.el), "nothing scrolls").toBe("none");
+    cleanupWidgets();
+
+    const { el, rows } = await openedWide([740, 360], { row: 360, left: 370, top: 90 }, refusing());
+    await refused(el);
+    expect(rows().scrollHeight).toBeGreaterThan(rows().clientHeight);
+    const border = document.createElement("span");
+    border.style.color = "var(--wt-color-border)";
+    el.shadowRoot!.append(border);
+    const drawn = `${getComputedStyle(border).color} 0px 1px 0px 0px inset`;
+    expect(line(el), "the fields scroll under them").toBe(drawn);
+    rows().scrollTop = rows().scrollHeight - rows().clientHeight - 1;
+    await frame();
+    await frame();
+    expect(line(el), "a pixel short of the end").toBe(drawn);
+    rows().scrollTop = rows().scrollHeight;
+    await frame();
+    await frame();
+    expect(rows().scrollTop).toBeGreaterThan(0);
+    expect(line(el), "scrolled to the end, the line is transparent").toMatch(
+      /^rgba\(0, 0, 0, 0\) /,
+    );
+  } finally {
+    await page.viewport(before.width, before.height);
+  }
+});
+
 it.each([
   [1280, 800, 360, 460, 360],
   [800, 1280, 360, 220, 820],

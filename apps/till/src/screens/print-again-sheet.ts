@@ -226,6 +226,12 @@ export const printAgainSheetStyles = css`
     --wt-action-font-size: calc((var(--wt-font-size-md) + var(--wt-font-size-lg)) / 2);
   }
 
+  @keyframes print-again-scrolls {
+    from {
+      box-shadow: inset 0 var(--wt-field-line-width) 0 var(--wt-color-border);
+    }
+  }
+
   /* A sideways phone's panel may end at the window's foot: the refusal and Print stay at its foot
      while the fields above scroll behind them. A sticky box stops short of its scroller's padding,
      so its ::after paints the rows' bottom padding. */
@@ -238,10 +244,14 @@ export const printAgainSheetStyles = css`
       padding-block-end: var(--print-again-end);
     }
 
+    /* A line along its top while the fields scroll under it: a scroll timeline is inactive while
+       the rows do not scroll, and step-end drops the line at their end. */
     .print-again-content .pinned {
       position: sticky;
       inset-block-end: 0;
       background: var(--wt-color-surface);
+      animation: print-again-scrolls step-end;
+      animation-timeline: scroll(nearest block);
     }
 
     .print-again-content .pinned::after {
