@@ -91,6 +91,11 @@ export function dangerPanelStyles(panel: string): CSSResult {
       margin-inline-start: calc(${iconSize} + ${columnGap});
     }
 
+    /* Capped to the line beside the icon, so long words wrap inside their box rather than away from it. */
+    ${at}:has(> [data-danger-icon]) > :is([data-danger-title], [data-danger-words]) {
+      max-inline-size: calc(100% - ${iconSize} - ${columnGap});
+    }
+
     ${at}:has(> [data-danger-icon])
       > :not([data-danger-icon], [data-danger-title], [data-danger-words], wt-button) {
       flex-basis: calc(100% - ${iconSize} - ${columnGap});

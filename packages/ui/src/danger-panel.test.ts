@@ -103,3 +103,53 @@ it("without an icon, puts a wrapped button at the panel's inner edge, under the 
   expect(button.getBoundingClientRect().top).toBeGreaterThanOrEqual(words.bottom);
   expect(button.getBoundingClientRect().left).toBeCloseTo(words.left, 0);
 });
+
+const longTitle = "Las listas de pedidos no se pudieron actualizar.";
+
+it.each([
+  ["the title alone", false],
+  ["the title and a second line", true],
+] as const)(
+  "keeps %s, when long, beside the icon in a narrow panel, the button wrapping under the words",
+  async (_case, secondLine) => {
+    host = document.createElement("div");
+    host.style.width = "300px";
+    document.body.append(host);
+    applyTokens(host);
+    const root = host.attachShadow({ mode: "open" });
+    root.adoptedStyleSheets = [baseStyles, dangerPanelStyles(".panel")].map(
+      (style) => style.styleSheet!,
+    );
+    render(
+      html`<div class="panel">
+        ${dangerPanelIcon("warning")}
+        ${
+          secondLine
+            ? html`<div data-danger-words>
+                <p data-danger-title>${longTitle}</p>
+                <p>Se reintentará en 5 segundos.</p>
+              </div>`
+            : html`<p data-danger-title>${longTitle}</p>`
+        }
+        <wt-button variant="secondary">Reintentar</wt-button>
+      </div>`,
+      root,
+    );
+    const button = root.querySelector<WtButton>("wt-button")!;
+    await button.updateComplete;
+    const icon = root.querySelector("[data-danger-icon]")!.getBoundingClientRect();
+    const title = root.querySelector("[data-danger-title]")!.getBoundingClientRect();
+    const words = (
+      secondLine
+        ? root.querySelector("[data-danger-words]")!
+        : root.querySelector("[data-danger-title]")!
+    ).getBoundingClientRect();
+    const control = button.getBoundingClientRect();
+    expect(title.height).toBeGreaterThan(icon.height);
+    expect(words.left).toBeGreaterThan(icon.right);
+    expect(words.top).toBeLessThanOrEqual(icon.top);
+    expect(words.bottom).toBeGreaterThanOrEqual(icon.bottom);
+    expect(control.top).toBeGreaterThanOrEqual(words.bottom);
+    expect(control.left).toBeCloseTo(words.left, 0);
+  },
+);
