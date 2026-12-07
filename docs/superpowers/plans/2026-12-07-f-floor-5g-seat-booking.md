@@ -1,0 +1,17 @@
+# Floor 5g.1 — Seat a booking
+
+From the Floor, open seating at a table booked soon. See the time, guest name, count and note in the booking card. Seat the booking in one tap and open its order with the menu up. The walk-in choices remain below. This delivers the first part of [§9.7 and frame u 2](../specs/2026-11-26-till-handheld-redesign-design.md#97-seating-a-party), using the walk-in screen on main from #4880. The due-on-occupied job and **Move the booking**, including from the Take off refusal (watcher, Lane F `questions.md`, 7 December 00:32), are 5g.2. That slice uses the Take off refusal from #5413. Frame u shows a booking source. The booking schema has no source field; propose showing the count alone.
+
+## Read and seat
+
+- In `packages/bookings/src/{floor,bookings,index}.ts`, add a table-scoped read for one `booked` row, returning `{ id, time, name, partySize, note }`. Use the venue wall clock, the next 30 minutes and the Floor’s existing 30-minute late window, which also admits frame u 2’s 21:30 booking shown at 21:42. Keep the existing Floor projection of `{ time }`. Share the booking-to-tab update with dashboard seating. The enabled bookings module supplies the read and link through a small contribution in `packages/{module,composition}/src`; use the existing enabled-module assembly in `apps/server/src/{modules,boot,till-api-deps}.ts`.
+- In `apps/server/src/till-table-routes.ts`, add `GET /api/tables/:id/seat-booking`, with the take-orders and table-zone checks and a private, no-store response. In the existing seat POST, accept an optional `bookingId`. After the same checks, reread the active booking for that table and time. Require the selected ID to match. Use the saved name and guest count for seating, then link the new tab before committing the same transaction. Use the existing seat result with the saved name and count for that path. Reuse the closed-zone confirmation and taken-off checks. Keep the booking note in the seating view. A walk-in leaves the booking untouched.
+
+## Show the choice
+
+- In `apps/till/src/api/floor-api.ts`, add the private read and carry the selected ID through the seat request. In `screens/till-floor-screen.ts` and `widgets/seat-dialog.ts`, fetch on opening, discard responses after leaving seating, and show the booked-colour card above the existing form. Use the shared button and tokens. In `state/{floor-job-actions,till-table-opening}.ts`, carry the selected ID into the existing order-opening path and seed the party from the saved reply. In `i18n/{strings,codes}.ts`, add English and Spanish copy for the card and the stale-booking refusal.
+
+## Verify and finish
+
+- Start with failing checks in `packages/bookings/src/floor.test.ts` (window, current table and status), `apps/server/src/floor-today-seat-api.test.ts` (out-of-zone read, link and saved party, stale ID leaves no party, walk-in leaves booking) and `apps/till/src/{widgets/seat-dialog,till-app-parties}.test.ts` (card and explicit booking action, normal walk-in, real opening request and menu). Keep the Floor projection check in `floor-annotations.test.ts` and run the dashboard booking lifecycle checks.
+- Update both table-service guides and the redesign backlog. Two Claude run-it reads cover the booking read and write across packages. Capture frame u 2 at 390 px and wide in both themes and languages, phone and tablet orientations, for Lane P and the owner. Estimate 300–400 product lines and 180–250 test lines, plus guides, for one PR.
