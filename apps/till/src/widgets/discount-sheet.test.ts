@@ -454,7 +454,6 @@ it("shows no Dish and extras tile on a dish without priced extras", async () => 
 });
 
 it.each([
-  ["adjustment.note_required", "Noted", "few-words", codeMessage("adjustment.note_required")],
   [
     "adjustment.action_not_allowed",
     "Complaint",
@@ -480,12 +479,6 @@ it.each([
   async (code, picked, step, words) => {
     const { el } = await mount();
     await tap(el, `[data-reason="${picked}"]`);
-    if (picked === "Noted") {
-      find(el, "wt-input")!.dispatchEvent(
-        new CustomEvent("wt-change", { detail: { value: "x" }, bubbles: true, composed: true }),
-      );
-      await tap(el, "[data-few-words-confirm]");
-    }
     await answer(el, null, code);
     expect(sheet(el).message).toBe(words);
     expect(sheet(el).messageTone).toBe("danger");
@@ -497,6 +490,25 @@ it.each([
     expect(shown[step]).toBe(true);
   },
 );
+
+it("the refusal of a missing note lands on few words beside the note, not as the sheet's alert", async () => {
+  const { el } = await mount();
+  await tap(el, '[data-reason="Noted"]');
+  find(el, "wt-input")!.dispatchEvent(
+    new CustomEvent("wt-change", { detail: { value: "x" }, bubbles: true, composed: true }),
+  );
+  await tap(el, "[data-few-words-confirm]");
+  await answer(el, null, "adjustment.note_required");
+  expect(find(el, "[data-few-words-confirm]")).not.toBeNull();
+  expect(sheet(el).message).toBe("");
+  const note = find<HTMLElement & { error: string }>(el, "wt-input")!;
+  expect(note.error).toBe(codeMessage("adjustment.note_required"));
+  note.dispatchEvent(
+    new CustomEvent("wt-change", { detail: { value: "cold" }, bubbles: true, composed: true }),
+  );
+  await settle(el);
+  expect(find<HTMLElement & { error: string }>(el, "wt-input")!.error).toBe("");
+});
 
 it("a refusal after a one-tap Free stays on the reasons", async () => {
   const { el } = await mount();

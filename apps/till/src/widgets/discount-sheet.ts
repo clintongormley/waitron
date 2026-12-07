@@ -21,6 +21,7 @@ import {
   refusalStep,
   valueError,
   type DiscountKind,
+  type RefusalStep,
   type DiscountState,
 } from "../state/discount-answers.js";
 import type { AdjustTarget, AdjustmentChoice } from "./adjustment-dialog.js";
@@ -120,6 +121,8 @@ export class TillDiscountSheet extends LitElement {
   /** A typed value was sent for, so its own check shows. */
   @state() private attempted = false;
   @state() private shownRefusal = "";
+  /** The step `shownRefusal` belongs to; on few words it shows beside the note. */
+  @state() private shownRefusalStep: RefusalStep = null;
   /** The last `adjust-preview` sent: what the preview answers. */
   #asked: DiscountPreviewDetail | null = null;
   /** The preview on hand when `#asked` was sent, which answers an earlier choice. */
@@ -194,6 +197,7 @@ export class TillDiscountSheet extends LitElement {
         oneTap: this.#asked?.oneTap === true,
       });
       this.shownRefusal = message;
+      this.shownRefusalStep = step;
       if (step === "reasons" || step === "how_many") this.step = "reasons";
       else if (step === "few_words" && this.reason !== null) this.step = "few-words";
       else if (step === "how_much" && this.reason !== null) this.step = "how-much";
@@ -337,6 +341,10 @@ export class TillDiscountSheet extends LitElement {
     if (!this.busy) this.#emit("adjust-close");
   }
 
+  #noteRefused(): boolean {
+    return this.step === "few-words" && this.shownRefusalStep === "few_words";
+  }
+
   #heading(): string {
     if (this.step === "few-words") return t("cancel.few_words");
     if (this.step === "how-much") return "";
@@ -400,7 +408,7 @@ export class TillDiscountSheet extends LitElement {
       note: this.note,
       confirm: freeOnly ? buttonWords(this.#state()!, null) : t("adjust.continue"),
       busy: this.busy,
-      error: "",
+      error: this.#noteRefused() ? this.shownRefusal : "",
       variant: "primary",
       input: (note) => {
         if (this.busy) return;
@@ -532,7 +540,7 @@ export class TillDiscountSheet extends LitElement {
       aria-label=${step === "how-much" ? t("comp.how_much") : nothing}
       back-label=${this.#backLabel()}
       ?busy=${this.busy}
-      message=${this.shownRefusal}
+      message=${this.#noteRefused() ? "" : this.shownRefusal}
       message-tone="danger"
       @wt-step-sheet-back=${(event: Event) => {
         event.stopPropagation();
