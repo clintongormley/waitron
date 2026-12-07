@@ -10,17 +10,17 @@ import type {
 } from "../api/devices-api.js";
 import { KITCHEN_SCREEN_KINDS } from "../api/devices-api.js";
 import type { Station } from "../api/kitchen-api.js";
-import {
-  CAPABILITY_FLAGS,
-  PROFILE_ACTIONS,
-  isSharedDisplay,
-  sharedDisplayMay,
-  type CapabilityFlag,
-} from "../device-profile-types.js";
+import { CAPABILITY_FLAGS, isSharedDisplay, type CapabilityFlag } from "../device-profile-types.js";
 import type { StringKey } from "../i18n/strings.js";
 import { currentLocale, fill, t } from "../i18n/t.js";
 import { devicesAddress } from "../navigation.js";
-import { KITCHEN_NAVIGATION, tillKitchenKind } from "../widgets/device-profile-kitchen.js";
+import {
+  KITCHEN_ACTIONS,
+  KITCHEN_NAVIGATION,
+  kitchenActionEnabled,
+  kitchenScreenKind,
+  tillKitchenKind,
+} from "../widgets/device-profile-kitchen.js";
 
 export const deviceProfilesListStyles = css`
   wt-data-table::part(profile-line) {
@@ -186,7 +186,7 @@ function scopeSummary(
       `${t(`device_profiles.kitchen_screen.${kind}`)}: ${stations}, ${zonesSummary(context, scope.zoneIds, undefined, true)}`,
     ];
   });
-  return parts.length ? parts.join(SEPARATOR) : t("device_profiles.kitchen_screen.none");
+  return parts.length ? parts.join(SEPARATOR) : t("device_profiles.scope_no_kitchen_screen");
 }
 
 function capabilityLabels(
@@ -194,21 +194,27 @@ function capabilityLabels(
   profile: DeviceProfile,
   screens: ProfileKitchenScreens | undefined,
 ) {
-  const display = isSharedDisplay(profile.formFactor);
-  const kind = !display && screens ? tillKitchenKind(screens, profile.capabilities) : undefined;
+  if (isSharedDisplay(profile.formFactor)) {
+    const kind = kitchenScreenKind(screens ?? {});
+    const actions = kind === undefined ? [] : KITCHEN_ACTIONS[kind];
+    const full = actions
+      .filter(({ flag }) => kitchenActionEnabled(flag, profile.capabilities))
+      .map(({ label }) => t(label))
+      .join(SEPARATOR);
+    return { full, compact: full || t("device_profiles.no_capabilities") };
+  }
+  const kind = screens ? tillKitchenKind(screens, profile.capabilities) : undefined;
   const known = CAPABILITY_FLAGS.filter((flag) => {
     if (!profile.capabilities.includes(flag)) return false;
-    if (display) return true;
     if (flag === "run-the-pass") return kind === "pass";
     if (flag === "show-station" || flag === "show-expo")
       return kind !== undefined && flag === KITCHEN_NAVIGATION[kind];
     return true;
   });
-  const order = display ? PROFILE_ACTIONS.filter(sharedDisplayMay) : context.tillCapabilityOrder;
   const labels = [
     ...new Set(
-      order.flatMap((flag) => {
-        if (flag === "run-the-pass" && !display)
+      context.tillCapabilityOrder.flatMap((flag) => {
+        if (flag === "run-the-pass")
           return kind === undefined ? [] : [t(`device_profiles.kitchen_screen.${kind}`)];
         return known.includes(flag)
           ? [t(SHORT_CAPABILITIES[flag] ?? `device_profiles.capability.${flag}`)]

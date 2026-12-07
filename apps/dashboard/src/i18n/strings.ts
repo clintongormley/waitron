@@ -3683,8 +3683,11 @@ export const en = {
   "device_profiles.capability.close-deferred": "Closes bills as deferred payments",
   "device_profiles.no_printers": "Add a printer first.",
   "device_profiles.printers_loading": "Loading printers…",
-  "device_profiles.kitchen_screens": "Screen",
-  "device_profiles.kitchen_screen.none": "No screen",
+  "device_profiles.kitchen_question": "Which screen it shows",
+  "device_profiles.kitchen_hint.station":
+    "Shows the dishes for its stations; cooks mark them ready.",
+  "device_profiles.kitchen_action.move": "Moves dishes to another station",
+  "device_profiles.scope_no_kitchen_screen": "No screen",
   "device_profiles.kitchen_screen.station": "Station screen",
   "device_profiles.kitchen_screen.pass": "Pass",
   "device_profiles.kitchen_screen.pass_monitor": "Pass display (view only)",
@@ -3726,9 +3729,6 @@ export const en = {
   "device_profiles.roles": "Job roles that can sign in",
   "device_profiles.admitted_nobody": "Nobody can sign in on devices with this profile.",
   "device_profiles.actions": "What it can do",
-  "device_profiles.shared_display_actions_hint":
-    "A prep station display has nobody signed in, so it can only prepare orders, take and hand them over from a pass view, and move dishes between stations.",
-  "device_profiles.screens": "Screens it shows",
   "device_profiles.till.orders_and_payment": "Orders and payment",
   "device_profiles.till.staff": "Staff",
   "device_profiles.till.kitchen": "Kitchen",
@@ -9123,8 +9123,11 @@ export const es: Record<StringKey, string> = {
   "device_profiles.capability.close-deferred": "Cierra cuentas como pago aplazado",
   "device_profiles.no_printers": "Añade primero una impresora.",
   "device_profiles.printers_loading": "Cargando impresoras…",
-  "device_profiles.kitchen_screens": "Pantalla",
-  "device_profiles.kitchen_screen.none": "Sin pantalla",
+  "device_profiles.kitchen_question": "Qué pantalla muestra",
+  "device_profiles.kitchen_hint.station":
+    "Muestra los platos de sus estaciones para que el personal de cocina los marque como listos.",
+  "device_profiles.kitchen_action.move": "Mueve platos a otra estación",
+  "device_profiles.scope_no_kitchen_screen": "Sin pantalla",
   "device_profiles.kitchen_screen.station": "Pantalla de estación",
   "device_profiles.kitchen_screen.pass": "Pase",
   "device_profiles.kitchen_screen.pass_monitor": "Pantalla de pase (solo lectura)",
@@ -9167,9 +9170,6 @@ export const es: Record<StringKey, string> = {
   "device_profiles.admitted_nobody":
     "Nadie puede iniciar sesión en los dispositivos con este perfil.",
   "device_profiles.actions": "Qué puede hacer",
-  "device_profiles.shared_display_actions_hint":
-    "En una pantalla de estación no inicia sesión nadie, así que solo puede preparar pedidos, tomarlos y entregarlos desde una vista de pase, y cambiar platos de estación.",
-  "device_profiles.screens": "Pantallas que muestra",
   "device_profiles.till.orders_and_payment": "Pedidos y cobros",
   "device_profiles.till.staff": "Personal",
   "device_profiles.till.kitchen": "Cocina",

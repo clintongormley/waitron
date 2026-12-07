@@ -235,8 +235,11 @@ caja a una pantalla de cocina, añade un perfil nuevo.
 En un perfil de TPV, abre **Qué puede hacer**. Elige la pantalla de cocina y las estaciones o
 zonas que abarca. Después, usa **Se abre en** para elegir la primera pantalla. Para dar salida y
 marcar pedidos como listos desde el pase, activa **Permite dar salida y marcar pedidos como
-listos** y **Marca platos como listos**. En un perfil de pantalla de cocina, elige la pantalla
-en **Pantallas de estación**. Abre una pestaña marcada para corregir su campo y pulsa **Guardar**.
+listos** y **Marca platos como listos**.
+
+En un perfil de cocina, abre **Pantalla de cocina**. Elige la pantalla y las estaciones o zonas
+que abarca. En **Qué puede hacer**, elige las acciones disponibles para la pantalla de estación
+o el pase. Elige **Pantalla de pase (solo lectura)** para una pantalla de consulta. Pulsa **Guardar**.
 
 En **Impresoras y lectores de tarjetas**, marca las tareas que puede hacer cada impresora para
 este perfil. La primera impresora disponible que marques para una tarea será la predeterminada.

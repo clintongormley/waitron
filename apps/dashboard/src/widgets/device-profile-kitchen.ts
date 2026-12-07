@@ -5,6 +5,7 @@ import type {
   ProfileKitchenScreens,
 } from "../api/devices-api.js";
 import { KITCHEN_SCREEN_KINDS } from "../api/devices-api.js";
+import type { CapabilityFlag } from "../device-profile-types.js";
 import { t } from "../i18n/t.js";
 import { radioChoiceStyles, renderRadioChoices } from "./radio-choice-row.js";
 import { renderGroupError, renderSwitchGroup } from "./device-profile-switch-group.js";
@@ -15,9 +16,29 @@ export const KITCHEN_NAVIGATION = {
   pass_monitor: "show-expo",
 } as const;
 
+export function kitchenScreenKind(screens: ProfileKitchenScreens) {
+  return KITCHEN_SCREEN_KINDS.find((kind) => screens[kind] !== undefined);
+}
+
 export function tillKitchenKind(screens: ProfileKitchenScreens, capabilities: readonly string[]) {
-  const kind = KITCHEN_SCREEN_KINDS.find((kind) => screens[kind] !== undefined);
+  const kind = kitchenScreenKind(screens);
   return kind !== undefined && capabilities.includes(KITCHEN_NAVIGATION[kind]) ? kind : undefined;
+}
+
+export const KITCHEN_ACTIONS = {
+  station: [
+    { flag: "prepare-orders", label: "device_profiles.till.marks_ready" },
+    { flag: "take-orders", label: "device_profiles.kitchen_action.move" },
+  ],
+  pass: [{ flag: "run-the-pass", label: "device_profiles.till.pass_actions" }],
+  pass_monitor: [],
+} as const;
+
+export function kitchenActionEnabled(flag: CapabilityFlag, capabilities: readonly string[]) {
+  return (
+    capabilities.includes(flag) &&
+    (flag !== "run-the-pass" || capabilities.includes("prepare-orders"))
+  );
 }
 
 type ListKey = "stationIds" | "zoneIds";
@@ -48,7 +69,9 @@ interface KitchenScreensProps {
   selected: KitchenScreenKind | undefined;
   error: string;
   lists: KitchenListsProps | undefined;
-  onKind: (event: CustomEvent<{ value: string }>) => void;
+  onKind: (kind: KitchenScreenKind | undefined) => void;
+  kitchenDisplay?: boolean;
+  passActions?: TemplateResult;
 }
 
 function listChoices(
@@ -178,35 +201,6 @@ function renderKindLists(
   </div>`;
 }
 
-export function renderDeviceProfileKitchenScreens({
-  selected,
-  error,
-  lists,
-  onKind,
-}: KitchenScreensProps): TemplateResult {
-  return html`<p class="hint" data-test="kitchen-lead">${t("device_profiles.kitchen_lead")}</p>
-    <wt-combobox
-      class="field"
-      data-test="profile-kitchen-screens"
-      name="kitchenScreens"
-      label=${t("device_profiles.kitchen_screens")}
-      search="never"
-      show-empty-option
-      .options=${[
-        { value: "", label: t("device_profiles.kitchen_screen.none") },
-        ...KITCHEN_SCREEN_KINDS.map((kind) => ({
-          value: kind,
-          label: t(`device_profiles.kitchen_screen.${kind}`),
-        })),
-      ]}
-      .value=${selected ?? ""}
-      .error=${error}
-      .invalid=${Boolean(error)}
-      @wt-change=${onKind}
-    ></wt-combobox>
-    ${lists === undefined ? nothing : renderKindLists(lists)}`;
-}
-
 export const tillKitchenChoiceStyles = [
   radioChoiceStyles,
   css`
@@ -225,31 +219,38 @@ export function renderTillKitchenChoice({
   lists,
   onKind,
   passActions,
-}: Omit<KitchenScreensProps, "onKind"> & {
-  onKind: (kind: KitchenScreenKind | undefined) => void;
-  passActions: TemplateResult;
-}): TemplateResult {
-  return html`<fieldset class="till-kitchen-choices" data-test="profile-kitchen-choice">
-    <legend class="hint">${t("device_profiles.till.kitchen_question")}</legend>
+  kitchenDisplay = false,
+}: KitchenScreensProps): TemplateResult {
+  return html`<fieldset
+    class="till-kitchen-choices"
+    data-test="profile-kitchen-choice"
+    aria-labelledby=${kitchenDisplay ? "profile-kitchen-heading" : nothing}
+  >
+    ${kitchenDisplay ? nothing : html`<legend class="hint">${t("device_profiles.till.kitchen_question")}</legend>`}
     ${renderRadioChoices({
       name: "kitchenScreens",
       selected: selected ?? "",
-      choices: [undefined, ...KITCHEN_SCREEN_KINDS].map((kind) => ({
-        value: kind ?? "",
-        label:
-          kind === undefined
-            ? t("device_profiles.till.kitchen_none")
-            : t(`device_profiles.kitchen_screen.${kind}`),
-        hint: t(`device_profiles.till.kitchen_hint.${kind ?? "none"}`),
-        test: `profile-kitchen-choice-${kind ?? "none"}`,
-        details:
-          kind === selected && lists !== undefined
-            ? renderKindLists(lists, kind === "pass" ? passActions : nothing)
-            : undefined,
-      })),
+      choices: (kitchenDisplay ? KITCHEN_SCREEN_KINDS : [undefined, ...KITCHEN_SCREEN_KINDS]).map(
+        (kind) => ({
+          value: kind ?? "",
+          label:
+            kind === undefined
+              ? t("device_profiles.till.kitchen_none")
+              : t(`device_profiles.kitchen_screen.${kind}`),
+          hint:
+            kitchenDisplay && kind === "station"
+              ? t("device_profiles.kitchen_hint.station")
+              : t(`device_profiles.till.kitchen_hint.${kind ?? "none"}`),
+          test: `profile-kitchen-choice-${kind ?? "none"}`,
+          details:
+            kind === selected && lists !== undefined
+              ? renderKindLists(lists, kind === "pass" ? passActions : undefined)
+              : undefined,
+        }),
+      ),
       errorId: error ? "profile-kitchen-choice-error" : undefined,
       onChoice: (value) => onKind(KITCHEN_SCREEN_KINDS.find((kind) => kind === value)),
-      onReselect: () => onKind(selected),
+      onReselect: kitchenDisplay ? undefined : () => onKind(selected),
     })}
     ${renderGroupError("profile-kitchen-choice", error)}
   </fieldset>`;

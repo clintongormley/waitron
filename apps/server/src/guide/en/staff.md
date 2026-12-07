@@ -221,9 +221,11 @@ a kitchen screen, add a new profile.
 
 For a till profile, open **What it can do**. Choose the kitchen screen and the stations or zones
 it covers, then use **Opens on** to pick the first screen. To fire and mark orders ready from a
-Pass, switch on both **Can fire and mark orders ready** and **Marks dishes ready**. For a kitchen
-screen, choose its screen under **Station screens**. Open a marked tab to fix its field,
-then choose **Save**.
+Pass, switch on both **Can fire and mark orders ready** and **Marks dishes ready**.
+
+For a kitchen profile, open **Kitchen screen**. Choose the board and the stations or zones it
+covers. Under **What it can do**, choose the actions available on a Station screen or Pass.
+Choose **Pass display (view only)** for a screen people watch. Then choose **Save**.
 
 In **Printers and card readers**, tick the jobs each printer can do for this profile. The first
 usable printer you tick for a job becomes its default. When several printers are ticked, use

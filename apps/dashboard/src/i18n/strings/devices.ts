@@ -172,8 +172,11 @@ export const catalanDevices = {
   "device_profiles.capability.close-deferred": "Tanca comptes per cobrar-los més endavant",
   "device_profiles.no_printers": "Primer afegeix una impressora.",
   "device_profiles.printers_loading": "Carregant les impressores…",
-  "device_profiles.kitchen_screens": "Pantalla",
-  "device_profiles.kitchen_screen.none": "Cap pantalla",
+  "device_profiles.kitchen_question": "Quina pantalla mostra",
+  "device_profiles.kitchen_hint.station":
+    "Mostra els plats de les seves estacions perquè el personal de cuina els marqui com a preparats.",
+  "device_profiles.kitchen_action.move": "Mou plats a una altra estació",
+  "device_profiles.scope_no_kitchen_screen": "Cap pantalla",
   "device_profiles.kitchen_screen.station": "Pantalla d’estació",
   "device_profiles.kitchen_screen.pass": "Passaplats",
   "device_profiles.kitchen_screen.pass_monitor": "Pantalla del passaplats (només consulta)",
@@ -218,9 +221,6 @@ export const catalanDevices = {
   "device_profiles.admitted_nobody":
     "Ningú no pot iniciar sessió als dispositius amb aquest perfil.",
   "device_profiles.actions": "Què pot fer",
-  "device_profiles.shared_display_actions_hint":
-    "En una pantalla d’estació no hi ha ningú amb la sessió iniciada. Només s’hi poden preparar comandes, recollir-les i lliurar-les des del passaplats, i moure plats entre estacions.",
-  "device_profiles.screens": "Pantalles que mostra",
   "device_profiles.till.orders_and_payment": "Comandes i cobraments",
   "device_profiles.till.staff": "Personal",
   "device_profiles.till.kitchen": "Cuina",
@@ -392,8 +392,6 @@ export const valencianDevices = {
   "device_profiles.starting_zone_hint":
     "Zona que s’obri a cada persona quan inicia sessió en el dispositiu",
   "device_profiles.admitted_nobody": "Ningú pot iniciar sessió en els dispositius amb este perfil.",
-  "device_profiles.shared_display_actions_hint":
-    "En una pantalla d’estació no hi ha ningú amb la sessió iniciada. Només s’hi poden preparar comandes, arreplegar-les i entregar-les des del passaplats, i moure plats entre estacions.",
   "device_profiles.till.pay_later": "Permet deixar un compte per a cobrar-lo més avant",
   "device_profiles.till.prints_receipts": "Imprimix tiquets i comprovants de pagament",
   "device_profiles.till.opens_drawer": "Obri el calaix de caixa",
@@ -411,6 +409,8 @@ export const valencianDevices = {
     "Les accions del passaplats continuen activades. Torna a seleccionar l’opció de cuina actual per a desactivar-les.",
   "device_profiles.till.stored_opening":
     "La pantalla inicial guardada no està disponible. Tria on s’ha d’obrir este punt de venda.",
+  "device_profiles.kitchen_hint.station":
+    "Mostra els plats de les seues estacions perquè el personal de cuina els marque com a preparats.",
   "device_profiles.kitchen_lead":
     "Ningú inicia sessió en una pantalla de cuina. Qualsevol persona que estiga al davant pot usar el que mostra.",
   "device_profiles.err_department_required":

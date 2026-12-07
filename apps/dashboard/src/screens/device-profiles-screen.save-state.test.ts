@@ -486,7 +486,7 @@ describe("the device profile editor's Save", () => {
     expect(q(el, "profile-station-screen-station-s-off")).toBeNull();
     expect(checked(el, "profile-station-screen-station-s1")).toBe(true);
     expect(checked(el, "profile-station-screen-every-station")).toBe(false);
-    expect(value(el, "profile-kitchen-screens")).toBe("station");
+    expect(checked(el, "profile-kitchen-choice-station")).toBe(true);
     expect(await state(el)).toEqual(quiet);
     await press(el);
     expect(api.updateDeviceProfile).not.toHaveBeenCalled();
@@ -645,11 +645,11 @@ describe("the device profile editor's Save", () => {
     },
   );
 
-  it("on a kitchen profile, wakes on switching a kind off and goes quiet when it is switched back on", async () => {
+  it("on a kitchen profile, wakes when the board changes and goes quiet when it is restored", async () => {
     const { el } = await openEdit("p2");
-    await change(el, "profile-kitchen-screens", "");
+    q(el, "profile-kitchen-choice-pass")!.click();
     expect(await state(el)).toEqual(ready);
-    await change(el, "profile-kitchen-screens", "station");
+    q(el, "profile-kitchen-choice-station")!.click();
     expect(await state(el)).toEqual(quiet);
   });
 
