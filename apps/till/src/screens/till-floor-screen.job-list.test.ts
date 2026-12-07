@@ -136,7 +136,7 @@ it.each([
       zones: [{ ...zone, name: "Dining room", hasPlan: true }],
       tables: [
         seated({ nextReservation: { time: "21:30", due: true } }),
-        table({ id: "t5", label: "5", nextReservation: { time: "22:30" } }),
+        seated({ id: "t5", label: "5", signals: [noOrderWarning()] }),
       ],
       tablesAnswered: true,
       handheld: width === 390,
@@ -144,6 +144,7 @@ it.each([
       wideFloor: width === 1024,
       useFloorFooter: true,
       canChangeToday: true,
+      canSnoozeWarnings: true,
       now,
     });
     host.id = "app";
@@ -152,21 +153,20 @@ it.each([
     await expect.element(action, { timeout: 2000 }).toBeVisible();
     const root = el.shadowRoot!;
     const row = root.querySelector('[data-job-table="t4"]')!;
-    const nextTitle = root.querySelector('[data-job-table="t5"] .floor-job-title')!;
+    const neighbor = root.querySelector('[data-job-table="t5"]')!;
     expect
       .soft(row.querySelector(".floor-job-title")!.getBoundingClientRect().left)
-      .toBe(nextTitle.getBoundingClientRect().left);
+      .toBe(neighbor.querySelector(".floor-job-title")!.getBoundingClientRect().left);
+    expect
+      .soft(row.querySelector("wt-button")!.getBoundingClientRect().right)
+      .toBe(neighbor.querySelector("wt-button")!.getBoundingClientRect().right);
     for (const selector of [".floor-job-title", ".floor-job-detail"]) {
       const line = row.querySelector(selector)!;
       const range = document.createRange();
       range.selectNodeContents(line);
       const rects = [...range.getClientRects()].filter(({ width }) => width > 0);
-      expect
-        .soft(
-          Math.max(...rects.map(({ top }) => top)) - Math.min(...rects.map(({ top }) => top)),
-          `${selector} (${line.clientWidth}px in a ${row.clientWidth}px row)`,
-        )
-        .toBeLessThan(5);
+      const tops = rects.map(({ top }) => top);
+      expect.soft(Math.max(...tops) - Math.min(...tops), selector).toBeLessThan(5);
       expect.soft(line.scrollWidth).toBeLessThanOrEqual(line.clientWidth);
     }
     expect

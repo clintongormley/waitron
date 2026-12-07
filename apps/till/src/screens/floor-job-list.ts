@@ -72,6 +72,7 @@ function row(
   warning = false,
 ): TemplateResult {
   const room = actions.rooms?.find(({ key }) => key === table.zoneId)?.name;
+  const roomLabel = room ? html`<span class="floor-job-room"> · ${room}</span>` : nothing;
   return html`<li
     class="floor-job"
     data-job=${kind}
@@ -86,13 +87,11 @@ function row(
       @click=${() => actions.open(table, kind === "not-sent" ? { draft: true } : undefined)}
     >
       <span class="floor-job-title"
-        >${title}${
-          room && kind === "ready" ? html`<span class="floor-job-room"> · ${room}</span>` : nothing
-        }${time === undefined ? nothing : html` <span class="floor-job-time">${time}</span>`}</span
+        >${title}${kind === "ready" ? roomLabel : nothing}${
+          time === undefined ? nothing : html` <span class="floor-job-time">${time}</span>`
+        }</span
       >
-      <span class="floor-job-detail"
-        >${detail}${room && kind !== "ready" ? ` · ${room}` : nothing}</span
-      >
+      <span class="floor-job-detail">${detail}${kind === "ready" ? nothing : roomLabel}</span>
     </button>
     ${button}
   </li>`;
@@ -264,7 +263,7 @@ function otherRows(other: Jobs["other"], actions: ListActions) {
                       ><span
                         >&nbsp;${fill(suffix.trimStart(), { n: String(guest.partySize) })}</span
                       >`,
-                html`${before}<strong>${label}</strong>${after}`,
+                html`<span class="booking-table">${before}<strong>${label}</strong>${after}</span>`,
                 time,
                 actions,
                 actions.moveBooking === undefined
@@ -532,15 +531,7 @@ export const floorJobListStyles = css`
     --job-color: var(--wt-color-table-seated);
   }
   .floor-job:is([data-job="table-warning"], [data-job="reserved"]) > wt-button {
-    --wt-button-padding-inline: var(--floor-job-action-padding, var(--wt-space-2));
-  }
-  .floor-job[data-job="reserved"]:has(> wt-button) {
-    --floor-job-action-padding: var(--wt-space-1);
-    column-gap: var(--wt-space-1);
-    padding-inline-end: calc(var(--wt-space-1) / 2);
-  }
-  .floor-job[data-job="reserved"]:has(> wt-button) .floor-job-open {
-    padding-inline-end: 0;
+    --wt-button-padding-inline: var(--wt-space-2);
   }
   .floor-job-open {
     align-self: stretch;
@@ -556,6 +547,9 @@ export const floorJobListStyles = css`
   .floor-job-open:focus-visible {
     outline: 1px solid var(--wt-color-focus);
     outline-offset: -1px;
+  }
+  .floor-job-open:has(.booking-table):has(+ wt-button) {
+    padding-inline-end: 0;
   }
   [data-transfer-job] > button {
     display: grid;
@@ -581,11 +575,9 @@ export const floorJobListStyles = css`
     white-space: nowrap;
   }
   .floor-booking-name,
-  [data-job="reserved"] .floor-job-detail {
-    min-inline-size: 0;
+  .booking-table + .floor-job-room {
     overflow: hidden;
     text-overflow: ellipsis;
-    white-space: nowrap;
   }
   .floor-job-room {
     color: var(--wt-color-text-muted);
@@ -609,6 +601,11 @@ export const floorJobListStyles = css`
     display: block;
     color: var(--wt-color-text-muted);
     font-size: var(--wt-font-size-md);
+  }
+  .floor-job-detail:has(.booking-table) {
+    display: flex;
+    gap: var(--wt-space-1);
+    white-space: nowrap;
   }
   .floor-job-detail strong {
     color: var(--wt-color-text);
