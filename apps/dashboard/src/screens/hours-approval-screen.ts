@@ -55,6 +55,9 @@ export class HoursApprovalScreen extends LitElement {
         margin: 0;
         overflow-wrap: anywhere;
       }
+      a {
+        color: var(--wt-color-primary-text);
+      }
       .screen {
         display: grid;
         gap: var(--wt-space-3);

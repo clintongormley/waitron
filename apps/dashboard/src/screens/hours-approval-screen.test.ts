@@ -395,6 +395,18 @@ it("choosing the manager's own day sends them to My hours and opens no editor", 
   expect(ownHours?.getAttribute("href")).toBe("/my-hours");
 });
 
+it("draws the My hours link in the link colour, not the browser's default blue", async () => {
+  const m = await mount();
+  await change(m.root, "attendancePerson", "manager");
+  const ownHours = m.root.querySelector<HTMLElement>("a[data-own-hours]")!;
+  const reference = document.createElement("span");
+  reference.style.color = "var(--wt-color-primary-text)";
+  ownHours.parentElement!.append(reference);
+  const linkColour = getComputedStyle(reference).color;
+  expect(linkColour).not.toBe("rgb(0, 0, 238)");
+  expect(getComputedStyle(ownHours).color).toBe(linkColour);
+});
+
 it("a day for the wrong person is refused without opening its editor", async () => {
   const m = await mount();
   m.hold("/day?", Promise.resolve({ ...day, personId: "foreign" }));
