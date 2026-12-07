@@ -1,5 +1,5 @@
 import { html, nothing, type TemplateResult } from "lit";
-import { MONEY_SCALE, decimal, subtractDecimal, toScale } from "@waitron/shared";
+import { MONEY_SCALE, toScale } from "@waitron/shared";
 import { isNetworkFailure, type TillApi } from "../api/client.js";
 import type { StaffMember } from "../api/device-session-api.js";
 import type { PartyBill, TableParty } from "../api/floor-api.js";
@@ -32,6 +32,7 @@ import {
   type AdjustTarget,
 } from "../widgets/adjustment-dialog.js";
 import type { StoredLines } from "../widgets/basket.js";
+import { receivedOf } from "../state/bill-state.js";
 import { approvalText, appliesAtOnce } from "../state/discount-answers.js";
 import { discountSheetView } from "../widgets/discount-sheet-view.js";
 import type { DiscountPreviewDetail } from "../widgets/discount-sheet.js";
@@ -164,9 +165,7 @@ export class TillAdjustments {
   /** What the table's bill has already taken, as the sheet weighs a one-tap Free against it. */
   #received(open: Adjusting): string | undefined {
     const bill = this.host.partyBills.find((row) => row.workingOrderId === open.orderId);
-    return (
-      bill && toScale(subtractDecimal(decimal(bill.total), decimal(bill.outstanding)), MONEY_SCALE)
-    );
+    return bill && toScale(receivedOf(bill), MONEY_SCALE);
   }
 
   wholeBillComp(): boolean {

@@ -7,6 +7,7 @@ import {
   isZeroDecimal,
   subtractDecimal,
   toScale,
+  type Decimal,
 } from "@waitron/shared";
 import type { MealEndUnservedDish, PartyBill } from "../api/floor-api.js";
 import type { BillBalance } from "../api/payments-api.js";
@@ -140,8 +141,12 @@ export function stillToPay(
  */
 export function stillOwed(bill: Pick<PartyBill, "total" | "outstanding" | "amountDue">): string {
   if (bill.amountDue === undefined) return bill.outstanding;
-  const received = subtractDecimal(decimal(bill.total), decimal(bill.outstanding));
-  return toScale(subtractDecimal(decimal(bill.amountDue), received), MONEY_SCALE);
+  return toScale(subtractDecimal(decimal(bill.amountDue), receivedOf(bill)), MONEY_SCALE);
+}
+
+/** What a bill has received: its total less what it still owes. */
+export function receivedOf(bill: { total: string; outstanding: string }): Decimal {
+  return subtractDecimal(decimal(bill.total), decimal(bill.outstanding));
 }
 
 /** What a held-list row's `outstanding` leaves to pay: the list gives an order paid over its total a
