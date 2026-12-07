@@ -149,7 +149,9 @@ export function renderQueueJobStatus(job: PrintJobRow) {
   const waiting = queueWaitMessage(job);
   const error = jobErrorMessage(job);
   const failedSend = jobHasFailedSend(job);
-  const details = connectionDetails(job.lastError, job.printerName) ?? `${job.printerName}.`;
+  const details =
+    connectionDetails(job.lastError, job.printerName) ??
+    fill("printers.job_failed_details", { printer: job.printerName });
   const tries =
     job.attempts === 1
       ? t("printers.job_one_try")

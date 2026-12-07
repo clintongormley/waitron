@@ -1,7 +1,7 @@
+import { formatRelativeDay } from "@waitron/shared";
 import { cardFrameStyles } from "@waitron/ui";
 import { css, html, nothing, type TemplateResult } from "lit";
 import type {
-  DiscoveredPrinter,
   PagePrinterRow,
   Printer,
   PrinterProfileOffer,
@@ -11,7 +11,7 @@ import { formatRecentMinute } from "../date-utils.js";
 import { transportName } from "../i18n/domain.js";
 import { holderText } from "../i18n/equipment.js";
 import type { StringKey } from "../i18n/strings.js";
-import { fill, t } from "../i18n/t.js";
+import { currentLocale, fill, t } from "../i18n/t.js";
 import { jobReason } from "../widgets/printer-job-status.js";
 import { settingsRows, type SettingsRow } from "../widgets/settings-card.js";
 import {
@@ -24,11 +24,10 @@ export const printerDetailsStyles = css`
   .status-grid {
     display: grid;
     gap: var(--wt-space-4);
-    max-width: var(--wt-form-max-width);
   }
   .status-grid h3 {
     margin: 0 0 var(--wt-space-2);
-    font-size: var(--wt-font-size-md);
+    font-size: var(--wt-font-size-lg);
   }
   .printer-summary {
     ${cardFrameStyles}
@@ -39,13 +38,15 @@ export const printerDetailsStyles = css`
   }
   .printer-summary[data-tone="danger"] {
     background: var(--wt-color-notice-danger-tint);
-    border-color: color-mix(in srgb, var(--wt-color-danger) 45%, var(--wt-color-border));
+    border-color: var(--wt-color-danger-pulse-dim);
   }
   .printer-summary[data-tone="warning"] {
     background: var(--wt-color-notice-warning-tint);
-    border-color: color-mix(in srgb, var(--wt-color-warning) 45%, var(--wt-color-border));
+    border-color: var(--wt-color-warning-pulse-dim);
   }
   .printer-summary wt-icon {
+    inline-size: var(--wt-space-5);
+    block-size: var(--wt-space-5);
     color: var(--wt-color-warning);
     flex: none;
   }
@@ -59,8 +60,15 @@ export const printerDetailsStyles = css`
   .printer-summary-body {
     min-width: 0;
   }
+  .printer-summary h3 {
+    font-size: var(--wt-font-size-md);
+  }
+  .printer-summary p {
+    color: var(--wt-color-text-muted);
+  }
   .printer-summary wt-button {
-    --wt-action-text: color-mix(in srgb, var(--wt-color-primary-text) 85%, var(--wt-color-text));
+    margin-block: calc((1lh - var(--wt-tap-min)) / 2);
+    --wt-action-text: var(--wt-color-text);
   }
   .printer-details .settings-rows {
     grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
@@ -76,6 +84,10 @@ export const printerDetailsStyles = css`
     min-height: var(--wt-tap-min);
     color: var(--wt-color-primary-text);
   }
+  /* The tap target can extend into the next row when that row has no links. */
+  .used-by dd:has(+ dt + dd):not(:has(+ dt + dd a)) > a:only-child {
+    margin-block-end: calc(1lh - var(--wt-tap-min));
+  }
   .used-by a:focus-visible {
     outline: var(--wt-focus-ring);
     outline-offset: var(--wt-focus-offset);
@@ -88,7 +100,7 @@ interface PrinterDetails {
   usageRead: ReadonlySet<"profiles" | "stations">;
   canChangeProfiles: boolean;
   canOpen: (screen: "venue-operations" | "prep-stations") => boolean;
-  seen?: Pick<DiscoveredPrinter, "agentName" | "lastSeenAt">;
+  reach: string;
   lastPrintAgent?: string;
   lastPrintAt: string | null;
   lastFailure: Printer["lastDeliveryFailure"];
@@ -105,6 +117,17 @@ export function renderPrinterDetails(
     : renderOfficeDetails(row.row, row, details);
 }
 
+function printMinute(at: string): string {
+  const stamp = formatRecentMinute(at);
+  const day = stamp.slice(0, -6);
+  const locale = currentLocale();
+  const recent = day === formatRelativeDay(0, locale) || day === formatRelativeDay(1, locale);
+  return fill(recent ? "printers.summary_recent_minute" : "printers.summary_dated_minute", {
+    minute: stamp.slice(-5),
+    day: recent ? day.toLocaleLowerCase(locale) : day,
+  });
+}
+
 function renderSummary(row: PrinterTableRow, details: PrinterDetails): TemplateResult {
   const { status, failureAt } = row;
   const pending = row.pending ?? 0;
@@ -119,8 +142,11 @@ function renderSummary(row: PrinterTableRow, details: PrinterDetails): TemplateR
   const failure =
     failed && failureAt && lastFailure
       ? fill("printers.summary_failure", {
-          cause: jobReason(lastFailure),
-          time: formatRecentMinute(failureAt),
+          cause:
+            lastFailure === "print_job.could_not_connect"
+              ? t("printers.summary_could_not_connect")
+              : jobReason(lastFailure),
+          time: printMinute(failureAt),
         })
       : status === "unreachable"
         ? t("printers.list_no_agent_sees")
@@ -130,7 +156,7 @@ function renderSummary(row: PrinterTableRow, details: PrinterDetails): TemplateR
         status === "working" && lastPrintAgent
           ? "printers.summary_printed_via"
           : "printers.summary_printed",
-        { time: formatRecentMinute(lastPrintAt), agent: lastPrintAgent ?? "" },
+        { time: printMinute(lastPrintAt), agent: lastPrintAgent ?? "" },
       )
     : "";
   return html`<section
@@ -193,19 +219,9 @@ function detailsSection(section: {
 const USE_WORDS = {
   receipt: "printers.use_receipt",
   payment_slip: "printers.use_payment_slip",
-  cash_drawer: "printers.use_cash_drawer",
   invoice: "printers.use_invoice",
+  cash_drawer: "printers.use_cash_drawer",
 } as const satisfies Record<PrinterProfileOffer["roles"][number], StringKey>;
-
-/** `printers.used_by_profile` with the profile's name, or its link, in place of `{profile}`. */
-function usedByProfileLine(
-  profile: TemplateResult | string,
-  uses: string,
-): (TemplateResult | string)[] {
-  return t("printers.used_by_profile")
-    .split(/(\{profile\}|\{uses\})/)
-    .map((part) => (part === "{profile}" ? profile : part === "{uses}" ? uses : part));
-}
 
 function commaList(items: (TemplateResult | string)[]): TemplateResult {
   return html`${items.flatMap((item, index) => (index === 0 ? [item] : [", ", item]))}`;
@@ -219,7 +235,7 @@ function renderOfficeDetails(
   return html`<section class="printer-details" data-test="page-printer-status">
     <div class="status-grid">
       ${renderSummary(status, details)}
-      ${renderUsedBy(
+      ${renderPrints(
         details,
         details.profiles
           .filter((offer) => offer.pagePrinterId === row.id && offer.roles.includes("invoice"))
@@ -264,74 +280,27 @@ function renderReceiptDetails(
   row: PrinterTableRow,
   details: PrinterDetails,
 ): TemplateResult {
-  const { seen } = details;
-  const address = p.host ? `${p.host}${p.port === null ? "" : `:${p.port}`}` : null;
   const yesNo = (value: boolean) => t(value ? "printers.yes" : "printers.no");
   const connection: SettingsRow[] = [
     {
-      label: t("printers.transport"),
-      value: transportName(p.transport),
+      label: t("printers.connected_by"),
+      value:
+        p.transport === "network_tcp"
+          ? t("printers.connection_network_short")
+          : transportName(p.transport),
       dataTest: `printer-transport-${p.id}`,
     },
-  ];
-  if (p.transport === "network_tcp") {
-    connection.push({
-      label: t("printers.connection"),
-      value: t("printers.connection_network"),
-      dataTest: `printer-connection-${p.id}`,
-    });
-    if (address)
-      connection.push({
-        label: t("printers.address"),
-        value: address,
-        dataTest: "printer-detail-address",
-      });
-    connection.push({
-      label: t("printers.last_seen_by"),
-      value: seen?.agentName ?? "—",
-      dataTest: "printer-detail-last-seen-by",
-    });
-  } else if (p.transport === "cloud_poll") {
-    connection.push({
-      label: t("printers.connection"),
-      value: t("printers.connection_direct"),
-      dataTest: `printer-connection-${p.id}`,
-    });
-    if (p.pollId)
-      connection.push({
-        label: t("printers.poll_id"),
-        value: p.pollId,
-        dataTest: "printer-detail-poll-id",
-      });
-  } else {
-    connection.push({
-      label: t("printers.connected_through"),
-      value: seen?.agentName ?? "—",
+    {
+      label: t("printers.list_reached_through"),
+      value: details.reach,
       dataTest: "printer-detail-connected-through",
-    });
-  }
-  if (p.localKey)
-    connection.push({
-      label: t("printers.local_key"),
-      value: p.localKey,
-      dataTest: "printer-detail-local-key",
-    });
-  if (seen)
-    connection.push({
-      label: t("printers.last_seen"),
-      value: formatRecentMinute(seen.lastSeenAt),
-      dataTest: "printer-detail-last-seen",
-    });
+    },
+  ];
   const paper: SettingsRow[] = [
     {
-      label: t("printers.paper_width"),
-      value: t(p.paperWidth === "58mm" ? "printers.paper_width_58" : "printers.paper_width_80"),
-      dataTest: "printer-detail-paper-width",
-    },
-    {
-      label: t("printers.resolution"),
-      value: t(p.resolution === "180dpi" ? "printers.resolution_180" : "printers.resolution_203"),
-      dataTest: "printer-detail-resolution",
+      label: t("printers.invoice_printer_paper"),
+      value: `${t(p.paperWidth === "58mm" ? "printers.paper_roll_58" : "printers.paper_roll_80")} · ${t(p.resolution === "180dpi" ? "printers.resolution_180" : "printers.resolution_203")}`,
+      dataTest: "printer-detail-paper",
     },
     {
       label: t("printers.drawer_attached"),
@@ -346,7 +315,7 @@ function renderReceiptDetails(
   return html`<section class="printer-details" data-test="printer-status">
     <div class="status-grid">
       ${renderSummary(row, details)}
-      ${renderUsedBy(
+      ${renderPrints(
         details,
         details.profiles.filter((offer) => offer.printerId === p.id),
         details.stations.filter((station) => station.printerId === p.id),
@@ -368,55 +337,17 @@ function renderReceiptDetails(
   </section>`;
 }
 
-function renderUsedBy(
+function renderPrints(
   details: PrinterDetails,
   profiles: PrinterProfileOffer[],
   stations: PrinterStationName[],
 ): TemplateResult {
   const link = (allowed: boolean, href: string, name: string) =>
     allowed ? html`<a href=${href}>${name}</a>` : name;
-  const departments = new Map<string, string>();
-  for (const { departmentId, departmentName } of profiles)
-    if (departmentId !== null && departmentName !== null)
-      departments.set(departmentId, departmentName);
   const rows: SettingsRow[] = [];
-  if (profiles.length > 0)
+  if (stations.length > 0) {
     rows.push({
-      label: t("nav.device_profiles"),
-      value: profiles.map(
-        (offer) =>
-          html`<div data-test=${`printer-used-by-profile-${offer.profileId}`}>
-            ${usedByProfileLine(
-              link(
-                details.canChangeProfiles,
-                `/device-profiles/profile/${encodeURIComponent(offer.profileId)}`,
-                offer.profileName,
-              ),
-              offer.roles.map((role) => t(USE_WORDS[role])).join(", "),
-            )}
-          </div>`,
-      ),
-      dataTest: "printer-used-by-profiles",
-    });
-  if (departments.size > 0)
-    rows.push({
-      label: t("printers.used_by_departments"),
-      value: commaList(
-        [...departments]
-          .sort(([, a], [, b]) => a.localeCompare(b))
-          .map(([id, name]) =>
-            link(
-              details.canOpen("venue-operations"),
-              `/venue-operations/department/${encodeURIComponent(id)}`,
-              name,
-            ),
-          ),
-      ),
-      dataTest: "printer-used-by-departments",
-    });
-  if (stations.length > 0)
-    rows.push({
-      label: t("printers.used_by_stations"),
+      label: t("printers.list_kitchen_tickets"),
       value: commaList(
         stations.map(({ stationId, stationName }) =>
           link(
@@ -428,6 +359,43 @@ function renderUsedBy(
       ),
       dataTest: "printer-used-by-stations",
     });
+  }
+  for (const role of Object.keys(USE_WORDS) as (keyof typeof USE_WORDS)[]) {
+    const offers = profiles.filter((offer) => offer.roles.includes(role));
+    if (offers.length === 0) {
+      if (role === "receipt" && stations.length > 0 && details.usageRead.has("profiles"))
+        rows.push({
+          label: t(USE_WORDS.receipt),
+          value: t("printers.prints_no_tills"),
+          dataTest: "printer-prints-receipt",
+        });
+      continue;
+    }
+    const departments = new Map<string, string>();
+    for (const { departmentId, departmentName } of offers)
+      if (departmentId !== null && departmentName !== null)
+        departments.set(departmentId, departmentName);
+    const names = offers.map(({ profileId, profileName }) =>
+      link(
+        details.canChangeProfiles,
+        `/device-profiles/profile/${encodeURIComponent(profileId)}`,
+        profileName,
+      ),
+    );
+    for (const [id, name] of departments)
+      names.push(
+        link(
+          details.canOpen("venue-operations"),
+          `/venue-operations/department/${encodeURIComponent(id)}`,
+          name,
+        ),
+      );
+    rows.push({
+      label: t(USE_WORDS[role]),
+      value: commaList(names),
+      dataTest: `printer-prints-${role}`,
+    });
+  }
   return detailsSection({
     id: "printer-details-used-by",
     heading: t("printers.list_prints"),

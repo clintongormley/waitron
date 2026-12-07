@@ -376,11 +376,18 @@ export class PrintersScreen extends LitElement {
       .printer-tab-help {
         position: relative;
       }
-      .printer-tab-help:has(> wt-help-tooltip[data-help-on]) {
+      .printer-tab-help:not(.agent-actions):has(> wt-help-tooltip[data-help-on]) {
         padding-inline-end: var(--wt-help-badge-target);
       }
       .printer-tab-help > wt-help-tooltip {
         inset-inline-end: calc(var(--wt-help-badge-target) / 2);
+      }
+      .agent-actions.printer-tab-help:has(> wt-help-tooltip[data-help-on]) {
+        min-block-size: var(--wt-help-badge-target);
+      }
+      .agent-actions.printer-tab-help > wt-help-tooltip {
+        inset-inline: 0 auto;
+        margin: 0;
       }
       .status-fields {
         display: grid;
@@ -3324,10 +3331,13 @@ export class PrintersScreen extends LitElement {
                         usageRead: this.usageRead,
                         canChangeProfiles: this.canChangeProfiles,
                         canOpen: (screen) => this.canOpen(screen),
-                        seen: p ? this.#seenPrinters.get(p.id) : undefined,
-                        lastPrintAgent: p
-                          ? this.agents.find((agent) => agent.id === p.lastPrintAgentId)?.name
-                          : (a4?.agentName ?? undefined),
+                        reach:
+                          p?.transport === "cloud_poll"
+                            ? t("printers.connection_direct")
+                            : printerReach(row, this.agents, this.discovered),
+                        lastPrintAgent: this.agents.find(
+                          (agent) => agent.id === p?.lastPrintAgentId,
+                        )?.name,
                         lastPrintAt: facts?.lastPrintAt ?? null,
                         lastFailure: facts?.lastDeliveryFailure ?? null,
                         afterConnection: p

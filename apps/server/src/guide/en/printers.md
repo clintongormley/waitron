@@ -57,7 +57,8 @@ Choose a printer's row in the **Printers** tab, or its name in the **Print queue
 
 The status at the top tells you when it last printed and names a reported failure. If jobs are
 waiting, choose **See them** to open the **Print queue** for this printer. Under **Prints**,
-open a linked device profile, department or station to check its assignment.
+look for the type of printout you need. Open a linked profile, department or station to check its
+assignment.
 
 If a network printer can't be reached, check that it is switched on and its network cable is in.
 If a USB or Bluetooth printer can't be reached, check its connection to the agent that reaches it.

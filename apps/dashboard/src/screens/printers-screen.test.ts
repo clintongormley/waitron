@@ -2,6 +2,7 @@ import { useLocale } from "../testing/locale-setup.js";
 import { LitElement, html } from "lit";
 import {
   LeaveController,
+  navigationGuardFor,
   setHelpMode,
   UrlStateController,
   type WtButton,
@@ -2050,7 +2051,7 @@ describe("printers-screen", () => {
     await flush(el);
     const status = q(el, "[data-test=printer-section-status]")!;
     expect(status.textContent).toContain("7");
-    expect(timeSentence(q(el, "[data-test=printer-detail-last-print]")).at).toBe(
+    expect(timeSentence(q(el, "[data-test=printer-section-status]")).at).toBe(
       "2026-09-11T12:34:00.000Z",
     );
     pressCloseDetails(el);
@@ -2304,19 +2305,17 @@ describe("printers-screen", () => {
     expect(text(el, "[data-test=printer-agent-p2]")).toBe("—");
     printerRowLink(el, "p1").click();
     await flush(el);
-    expect(text(el, "[data-test=printer-transport-p1]")).toBe(
-      transportName("network_tcp", "es-ES"),
-    );
-    expect(text(el, "[data-test=printer-connection-p1]")).toBe("Cualquier agente del local");
+    expect(text(el, "[data-test=printer-transport-p1]")).toBe("Red");
+    expect(text(el, "[data-test=printer-detail-connected-through]")).toBe("—");
     await closeDetails(el);
     printerRowLink(el, "p2").click();
     await flush(el);
     expect(text(el, "[data-test=printer-transport-p2]")).toBe(transportName("cloud_poll", "es-ES"));
-    expect(text(el, "[data-test=printer-connection-p2]")).toBe("Directa (sin agente)");
+    expect(text(el, "[data-test=printer-detail-connected-through]")).toBe("Directa (sin agente)");
     await closeDetails(el);
     printerRowLink(el, "p3").click();
     await flush(el);
-    expect(text(el, "[data-test=printer-detail-connected-through]")).toBe("Kitchen agent");
+    expect(text(el, "[data-test=printer-detail-connected-through]")).toBe("Kitchen agent (USB)");
   });
 
   it("ignores saved sort and filter settings for removed printer columns", async () => {
@@ -2355,7 +2354,7 @@ describe("printers-screen", () => {
     expect(text(el, "[data-test=job-printer-j1]")).toBe("Kitchen"); // resolved from the printer list
     expect(text(el, "[data-test=job-error-j1]")).toBe(codeMessage("print_job.delivery_failed"));
     expect(text(el, "[data-test=job-send-attempts-j1]")).toBe(
-      `Kitchen. ${fill("printers.job_tries", { count: "2" })}`,
+      "La impresión falló en Kitchen. Se ha intentado 2 veces.",
     );
     expect(q(el, "[data-test=job-error-j2]")).toBeNull();
   });
@@ -4487,7 +4486,7 @@ describe("printers-screen", () => {
     const { el } = await mountWidget<PrintersScreen>("dashboard-printers-screen", { api });
     await flush(el);
     await openPrinterDetails(el, "p3");
-    expect(text(el, "[data-test=printer-section-connection]")).toContain("SN-1");
+    expect(text(el, "[data-test=printer-section-connection]")).not.toContain("SN-1");
     expect(q(el, '[name="printer-detail-local-key"]')).toBeNull();
     expect(q(el, '[name="printer-detail-host"]')).toBeNull();
     expect(q(el, '[name="printer-detail-poll-id"]')).toBeNull();
@@ -4534,7 +4533,7 @@ describe("printers-screen", () => {
     printerRowLink(el, "p3").click();
     await flush(el);
 
-    expect(text(el, "[data-test=printer-section-connection]")).toContain("SN-1");
+    expect(text(el, "[data-test=printer-section-connection]")).not.toContain("SN-1");
     expect(q(el, '[name="printer-detail-local-key"]')).toBeNull();
     openDetailsEdit(el);
     await flush(el);
@@ -4556,7 +4555,7 @@ describe("printers-screen", () => {
     await flush(el);
 
     // p2 is cloud_poll + inactive: host/port/localKey are empty, pollId is "poll-1".
-    expect(text(el, "[data-test=printer-section-connection]")).toContain("poll-1");
+    expect(text(el, "[data-test=printer-section-connection]")).not.toContain("poll-1");
     openDetailsEdit(el);
     await flush(el);
     typeField(el, '[name="printer-detail-name"]', "Updated cloud");
@@ -4573,7 +4572,7 @@ describe("printers-screen", () => {
     expect(patch).not.toHaveProperty("pollId");
   });
 
-  it("does not accept changes to the displayed cloud poll ID", async () => {
+  it("does not display or update the cloud poll ID", async () => {
     const api = stubApi();
     const { el } = await mountWidget<PrintersScreen>("dashboard-printers-screen", { api });
     await flush(el);
@@ -4581,7 +4580,7 @@ describe("printers-screen", () => {
     printerRowLink(el, "p2").click();
     await flush(el);
 
-    expect(text(el, "[data-test=printer-section-connection]")).toContain("poll-1");
+    expect(text(el, "[data-test=printer-section-connection]")).not.toContain("poll-1");
     expect(q(el, '[name="printer-detail-poll-id"]')).toBeNull();
     openDetailsEdit(el);
     await flush(el);
@@ -4828,7 +4827,6 @@ it("cancel discards printer name and connection edits and reopening restores sav
   await flush(el);
   await flush(el);
   expect(api.updatePrinter).not.toHaveBeenCalled();
-  expect(text(el, "[data-test=printer-detail-address]")).toBe("10.0.0.9:9100");
   openDetailsEdit(el);
   await flush(el);
   expect((q(el, '[name="printer-detail-name"]') as import("@waitron/ui").WtInput).value).toBe(
@@ -5350,7 +5348,7 @@ it.each(["printers", "queue"] as const)(
     await flush(el);
     expect(q(el, "[data-test=printer-status]")?.checkVisibility()).toBe(true);
     expect(q(el, "[data-test=edit-printer-modal]")).toBeNull();
-    expect(text(el, "[data-test=printer-status]")).toContain("10.0.0.9:9100");
+    expect(text(el, "[data-test=printer-status]")).not.toContain("10.0.0.9:9100");
     openDetailsEdit(el);
     await flush(el);
     expect(q(el, "[data-test=edit-printer-modal]")).toBeNull();
@@ -5538,9 +5536,15 @@ it("shows each detail once, with the status summary above Prints, Connection and
     t("printers.details_paper"),
   ]);
   expect(modal.querySelector("h1")).toBeNull();
-  const value = q(el, "[data-test=printer-detail-address]")!;
+  const connection = q(el, "[data-test=printer-section-connection]")!;
+  expect([...connection.querySelectorAll("dt")].map((label) => label.textContent?.trim())).toEqual([
+    "Conectada por",
+    t("printers.list_reached_through"),
+  ]);
+  expect(connection.textContent).not.toContain("10.0.0.9");
+  expect(modal.textContent).not.toContain(t("printers.status_active"));
+  const value = connection.querySelector("dd")!;
   const label = value.previousElementSibling as HTMLElement;
-  expect(label.textContent!.trim()).toBe(t("printers.address"));
   expect(
     Math.abs(label.getBoundingClientRect().top - value.getBoundingClientRect().top),
   ).toBeLessThanOrEqual(2);
@@ -5549,7 +5553,50 @@ it("shows each detail once, with the status summary above Prints, Connection and
   );
 });
 
-it("shows the named delivery failure and last success together in the details summary", async () => {
+it("names the printer in a sentence when the queue has only a general send failure", async () => {
+  const { el } = await mountWidget<PrintersScreen>("dashboard-printers-screen", { api: stubApi() });
+  await flush(el);
+  await selectTab(el, "queue");
+  expect(text(el, "[data-test=job-send-attempts-j1]")).toBe(
+    "La impresión falló en Kitchen. Se ha intentado 2 veces.",
+  );
+});
+
+it("keeps a refused queue jump from changing the next close", async () => {
+  history.replaceState(null, "", "/printers/view/printers");
+  const { el, app } = await mountSharedPrinter(
+    stubApi({
+      listPrinters: vi.fn().mockResolvedValue([{ ...printers[0], pendingJobs: 1 }]),
+    }),
+  );
+  await flush(el);
+  await openPrinterDetails(el);
+  let name = "Kitchen";
+  const draft = app.leave.coordinator.register({
+    id: {},
+    current: () => name,
+    snapshot: (value) => value,
+    equal: Object.is,
+    restore: (value) => {
+      name = value;
+    },
+  });
+  name = "Edited";
+  draft.changed();
+  q(el, "[data-test=see-waiting-print-jobs]")!.click();
+  await choosePrinter(el, "keep");
+  expect(location.pathname).toBe("/printers/view/printers/printer/p1");
+  pressCloseDetails(el);
+  await choosePrinter(el, "discard");
+  await expect.poll(() => location.pathname).toBe("/printers/view/printers");
+  expect(selectedTab(el)).toBe("printers");
+});
+
+it("describes the named delivery failure and last success in sentences", async () => {
+  vi.setSystemTime(new Date(2026, 11, 5, 22));
+  onTestFinished(() => {
+    vi.useRealTimers();
+  });
   const lastPrintAt = new Date(2026, 11, 5, 20, 52).toISOString();
   const lastDeliveryFailureAt = new Date(2026, 11, 5, 21, 4).toISOString();
   history.replaceState(null, "", "/printers/view/printers/printer/p1");
@@ -5569,9 +5616,8 @@ it("shows the named delivery failure and last success together in the details su
   await flush(el);
   const summary = q(el, "[data-test=printer-section-status]");
   expect(summary?.querySelector("h3")?.textContent?.trim()).toBe(t("printers.list_unreachable"));
-  expect(summary?.textContent).toContain("La impresora rechazó la conexión");
-  expect(summary?.textContent).toContain(formatRecentMinute(lastDeliveryFailureAt));
-  expect(summary?.textContent).toContain(formatRecentMinute(lastPrintAt));
+  expect(summary?.textContent).toContain("La impresora rechazó la conexión a las 21:04 de hoy.");
+  expect(summary?.textContent).toContain("Imprimió por última vez a las 20:52 de hoy.");
   expect(summary?.querySelector("[data-test=see-waiting-print-jobs]")).not.toBeNull();
 });
 
@@ -5583,7 +5629,7 @@ it("opens the selected printer’s jobs from its details and restores the saved 
     listPrinters: vi.fn().mockResolvedValue([{ ...printers[0], pendingJobs: 1 }, printers[1]]),
     listRecentJobs: vi.fn().mockResolvedValue([printing, other, jobs[1]]),
   });
-  const { el } = await mountWidget<PrintersScreen>("dashboard-printers-screen", { api });
+  const { el } = await mountSharedPrinter(api);
   await flush(el);
   await selectTab(el, "queue");
   const table = () => q(el, "[data-test=jobs-table]") as import("@waitron/ui").WtDataTable;
@@ -5599,10 +5645,12 @@ it("opens the selected printer’s jobs from its details and restores the saved 
   await flush(el);
   const see = q(el, "[data-test=see-waiting-print-jobs]");
   expect(see).not.toBeNull();
+  const detailPosition = navigationGuardFor(window)!.position;
   see!.click();
   await expect.poll(() => detailsOpen(el)).toBe(false);
   await expect.poll(() => table().shownKeys()).toEqual(["waiting", "j2"]);
   expect(location.pathname).toBe("/printers/view/queue");
+  expect(navigationGuardFor(window)!.position).toEqual(detailPosition);
   history.back();
   await expect.poll(() => location.pathname).toBe("/printers/view/printers");
   await expect.poll(() => selectedTab(el)).toBe("printers");
@@ -5633,9 +5681,9 @@ it.each(["en", "es-ES"] as const)(
       const { el } = await mountWidget<PrintersScreen>("dashboard-printers-screen", { api });
       await flush(el);
       const row = q(el, "[data-test=printer-detail-connected-through]")!;
-      expect(row.textContent!.trim()).toBe("Kitchen agent");
+      expect(row.textContent!.trim()).toBe("Kitchen agent (USB)");
       expect((row.previousElementSibling as HTMLElement).textContent!.trim()).toBe(
-        locale === "en" ? "Connected through" : "Conectada a través de",
+        locale === "en" ? "Reached through" : "Conexión a través de",
       );
       expect(el.shadowRoot!.textContent).not.toMatch(
         /Can roam between agents|Puede cambiar de agente/,
@@ -5652,15 +5700,25 @@ it.each(["en", "es-ES"] as const)(
   },
 );
 
-it("says a network printer may print through any venue agent", async () => {
+it("names the last successful agent for network printing and keeps the address in Edit", async () => {
   history.replaceState(null, "", "/printers/view/printers/printer/p1");
   const { el } = await mountWidget<PrintersScreen>("dashboard-printers-screen", {
-    api: stubApi(),
+    api: stubApi({
+      listPrinters: vi
+        .fn()
+        .mockResolvedValue([
+          { ...printers[0], lastPrintAt: "2026-09-11T12:34:00Z", lastPrintAgentId: "a1" },
+        ]),
+    }),
   });
   await flush(el);
-  expect(text(el, "[data-test=printer-connection-p1]")).toBe(t("printers.connection_network"));
-  expect(text(el, "[data-test=printer-detail-address]")).toBe("10.0.0.9:9100");
-  expect(q(el, "[data-test=printer-detail-connected-through]")).toBeNull();
+  expect(text(el, "[data-test=printer-transport-p1]")).toBe("Red");
+  expect(text(el, "[data-test=printer-detail-connected-through]")).toBe("Kitchen agent");
+  expect(text(el, "[data-test=printer-section-connection]")).not.toContain("10.0.0.9");
+  openDetailsEdit(el);
+  await flush(el);
+  expect(q(el, '[name="printer-detail-host"]')).toHaveProperty("value", "10.0.0.9");
+  expect(q(el, '[name="printer-detail-port"]')).toHaveProperty("value", "9100");
 });
 
 it("shows when a receipt printer last printed as an elapsed time", async () => {
@@ -6044,7 +6102,11 @@ it("saves network connection edits from printer details", async () => {
     expect(api.updatePrinter).toHaveBeenCalledWith("p1", { host: "10.0.0.88", port: 9101 }),
   );
   await flush(el);
-  expect(text(el, "[data-test=printer-section-connection]")).toContain("10.0.0.88:9101");
+  await expect.poll(() => q(el, '[name="printer-detail-port"]')).toBeNull();
+  openDetailsEdit(el);
+  await flush(el);
+  expect(q(el, '[name="printer-detail-host"]')).toHaveProperty("value", "10.0.0.88");
+  expect(q(el, '[name="printer-detail-port"]')).toHaveProperty("value", "9101");
 });
 
 it("marks an invalid network port beside the field and keeps Save disabled", async () => {
@@ -6203,9 +6265,10 @@ it("shows the saved drawer independently of the profiles offering it, and the de
   await flush(el);
   expect(text(el, "[data-test=printer-drawer]")).toBe(t("printers.yes"));
   expect(text(el, "[data-test=printer-used-by-nothing]")).toBe(t("printers.used_by_nothing"));
-  expect(timeSentence(q(el, "[data-test=printer-detail-last-print]")).at).toBe(
+  expect(timeSentence(q(el, "[data-test=printer-section-status]")).at).toBe(
     "2026-09-26T14:00:00.000Z",
   );
+  expect(text(el, "[data-test=printer-detail-connected-through]")).toBe("Kitchen agent");
 });
 
 it("lists the profiles that offer a printer, following their changes but not a device's", async () => {
@@ -6216,28 +6279,16 @@ it("lists the profiles that offer a printer, following their changes but not a d
   await selectTab(el, "printers");
   printerRowLink(el, "p1").click();
   await flush(el);
-  const receipts = t("printers.use_receipt");
-  const profilesField = q(el, "[data-test=printer-used-by-profiles]")!;
-  expect(
-    [...profilesField.querySelectorAll("[data-test^=printer-used-by-profile-]")].map((line) =>
-      line.textContent!.trim(),
-    ),
-  ).toEqual([
-    fill("printers.used_by_profile", { profile: "Waitstaff", uses: receipts }),
-    fill("printers.used_by_profile", { profile: "Counter", uses: receipts }),
-  ]);
-  expect(profilesField.previousElementSibling!.textContent!.trim()).toBe(t("nav.device_profiles"));
+  const profilesField = q(el, "[data-test=printer-prints-receipt]")!;
+  expect(text(el, "[data-test=printer-prints-receipt]")).toBe("Waitstaff, Counter");
+  expect(profilesField.previousElementSibling!.textContent!.trim()).toBe(t("printers.use_receipt"));
   // A device's heartbeat changes `devices`; the offers do not read it.
   liveData.invalidate([{ type: "devices", id: "seen" }]);
   await new Promise((resolve) => setTimeout(resolve, 50));
   expect(api.listPrinterProfiles).toHaveBeenCalledTimes(1);
   vi.mocked(api.listPrinterProfiles).mockResolvedValue([printerProfiles[0]!]);
   liveData.invalidate([{ type: "device_profiles", id: "changed" }]);
-  await vi.waitFor(() =>
-    expect(text(el, "[data-test=printer-used-by-profiles]")).toBe(
-      fill("printers.used_by_profile", { profile: "Waitstaff", uses: receipts }),
-    ),
-  );
+  await vi.waitFor(() => expect(text(el, "[data-test=printer-prints-receipt]")).toBe("Waitstaff"));
 });
 
 const usedByProfiles: PrinterProfileOffer[] = [
@@ -6312,82 +6363,58 @@ it("says which profiles use the printer and for what, which departments they bel
   const section = q(el, "[data-test=printer-section-used-by]")!;
   expect(section.querySelector("h3")!.textContent!.trim()).toBe(t("printers.list_prints"));
   expect([...section.querySelectorAll("dt")].map((label) => label.textContent!.trim())).toEqual([
-    t("nav.device_profiles"),
-    t("printers.used_by_departments"),
-    t("printers.used_by_stations"),
+    t("printers.list_kitchen_tickets"),
+    t("printers.use_receipt"),
+    t("printers.use_payment_slip"),
+    t("printers.use_invoice"),
+    t("printers.use_cash_drawer"),
   ]);
-  expect(
-    [...section.querySelectorAll("[data-test^=printer-used-by-profile-]")].map((line) =>
-      line.textContent!.trim(),
-    ),
-  ).toEqual([
-    fill("printers.used_by_profile", {
-      profile: "Waitstaff",
-      uses: `${t("printers.use_receipt")}, ${t("printers.use_cash_drawer")}`,
-    }),
-    fill("printers.used_by_profile", {
-      profile: "Counter",
-      uses: `${t("printers.use_receipt")}, ${t("printers.use_payment_slip")}, ${t("printers.use_invoice")}`,
-    }),
-    fill("printers.used_by_profile", {
-      profile: "Kitchen screen",
-      uses: t("printers.use_receipt"),
-    }),
-  ]);
-  expect(text(el, "[data-test=printer-used-by-departments]")).toBe("Dining room");
+  expect(text(el, "[data-test=printer-prints-receipt]")).toBe(
+    "Waitstaff, Counter, Kitchen screen, Dining room",
+  );
+  expect(text(el, "[data-test=printer-prints-payment_slip]")).toBe("Counter, Dining room");
+  expect(text(el, "[data-test=printer-prints-invoice]")).toBe("Counter, Dining room");
+  expect(text(el, "[data-test=printer-prints-cash_drawer]")).toBe("Waitstaff, Dining room");
   expect(text(el, "[data-test=printer-used-by-stations]")).toBe("Bar");
   expect(q(el, "[data-test=printer-used-by-nothing]")).toBeNull();
   expect(section.querySelector("a")).toBeNull();
 });
 
+const printsLinks = (el: PrintersScreen) =>
+  Object.fromEntries(
+    [...q(el, "[data-test=printer-section-used-by]")!.querySelectorAll("a")].map((link) => [
+      link.textContent!.trim(),
+      link.getAttribute("href"),
+    ]),
+  );
+
 it("links each name to its screen only where the person may open it", async () => {
   const el = await openUsedBy((screen) => screen === "venue-operations");
-  const section = q(el, "[data-test=printer-section-used-by]")!;
-  const links = [...section.querySelectorAll("a")];
-  expect(links.map((link) => [link.textContent!.trim(), link.getAttribute("href")])).toEqual([
-    ["Dining room", "/venue-operations/department/d1"],
-  ]);
-  expect(text(el, "[data-test=printer-used-by-profile-dp1]")).toBe(
-    fill("printers.used_by_profile", {
-      profile: "Waitstaff",
-      uses: `${t("printers.use_receipt")}, ${t("printers.use_cash_drawer")}`,
-    }),
+  expect(printsLinks(el)).toEqual({ "Dining room": "/venue-operations/department/d1" });
+  expect(text(el, "[data-test=printer-prints-receipt]")).toBe(
+    "Waitstaff, Counter, Kitchen screen, Dining room",
   );
   expect(text(el, "[data-test=printer-used-by-stations]")).toBe("Bar");
   cleanupWidgets();
 
   const all = await openUsedBy(() => true);
-  expect(
-    [...q(all, "[data-test=printer-section-used-by]")!.querySelectorAll("a")].map((link) => [
-      link.textContent!.trim(),
-      link.getAttribute("href"),
-    ]),
-  ).toEqual([
-    ["Waitstaff", "/device-profiles/profile/dp1"],
-    ["Counter", "/device-profiles/profile/dp2"],
-    ["Kitchen screen", "/device-profiles/profile/dp3"],
-    ["Dining room", "/venue-operations/department/d1"],
-    ["Bar", "/prep-stations/view/stations/station/s1"],
-  ]);
+  expect(printsLinks(all)).toEqual({
+    Waitstaff: "/device-profiles/profile/dp1",
+    Counter: "/device-profiles/profile/dp2",
+    "Kitchen screen": "/device-profiles/profile/dp3",
+    "Dining room": "/venue-operations/department/d1",
+    Bar: "/prep-stations/view/stations/station/s1",
+  });
 });
 
 it("leaves profile names unlinked for a person who can open Device profiles but not load its profiles", async () => {
   const el = await openUsedBy(() => true, usedByProfiles, usedByStations, false);
-  const section = q(el, "[data-test=printer-section-used-by]")!;
-  expect(
-    [...section.querySelectorAll("a")].map((link) => [
-      link.textContent!.trim(),
-      link.getAttribute("href"),
-    ]),
-  ).toEqual([
-    ["Dining room", "/venue-operations/department/d1"],
-    ["Bar", "/prep-stations/view/stations/station/s1"],
-  ]);
-  expect(text(el, "[data-test=printer-used-by-profile-dp1]")).toBe(
-    fill("printers.used_by_profile", {
-      profile: "Waitstaff",
-      uses: `${t("printers.use_receipt")}, ${t("printers.use_cash_drawer")}`,
-    }),
+  expect(printsLinks(el)).toEqual({
+    "Dining room": "/venue-operations/department/d1",
+    Bar: "/prep-stations/view/stations/station/s1",
+  });
+  expect(text(el, "[data-test=printer-prints-receipt]")).toBe(
+    "Waitstaff, Counter, Kitchen screen, Dining room",
   );
 });
 
@@ -6395,7 +6422,7 @@ it.each([
   [1280, 800],
   [390, 844],
 ])(
-  "gives each Used by link a full-height touch target no other link covers at %ix%i",
+  "gives each Prints link a full-height touch target no other link covers at %ix%i",
   async (w, h) => {
     const width = window.innerWidth,
       height = window.innerHeight;
@@ -6403,7 +6430,7 @@ it.each([
     try {
       const el = await openUsedBy(() => true);
       const links = [...q(el, "[data-test=printer-section-used-by]")!.querySelectorAll("a")];
-      expect(links).toHaveLength(5);
+      expect(links).toHaveLength(11);
       for (const link of links) {
         link.scrollIntoView({ block: "center" });
         const box = link.getBoundingClientRect();
@@ -6558,8 +6585,8 @@ it("keeps printer status live without replacing a name draft in the details form
   );
   cancelDetailsEdit(el);
   await flush(el);
-  expect(text(el, "[data-test=printer-status]")).toContain("Kitchen agent");
-  expect(timeSentence(q(el, "[data-test=printer-detail-last-print]")).at).toBe(
+  expect(text(el, "[data-test=printer-section-status]")).toContain("Kitchen agent");
+  expect(timeSentence(q(el, "[data-test=printer-section-status]")).at).toBe(
     "2026-09-26T16:00:00.000Z",
   );
 });
@@ -7638,7 +7665,7 @@ describe("printer setup refinements", () => {
     const { el } = await mountWidget<PrintersScreen>("dashboard-printers-screen", { api });
     await flush(el);
     await openPrinterDetails(el, "p3");
-    expect(text(el, "[data-test=printer-section-connection]")).toContain("SN-2");
+    expect(text(el, "[data-test=printer-section-connection]")).not.toContain("SN-2");
     expect(q(el, '[name="printer-detail-local-key"]')).toBeNull();
     openDetailsEdit(el);
     await flush(el);
@@ -8372,7 +8399,7 @@ describe("printers-screen tabs, tables and refresh edges", () => {
     });
   });
 
-  it("shows a network printer with no port by its host alone", async () => {
+  it("keeps a network printer's host and empty port available in Edit", async () => {
     const { el } = await mountWidget<PrintersScreen>("dashboard-printers-screen", {
       api: stubApi({
         listPrinters: vi.fn().mockResolvedValue([{ ...printers[0]!, port: null }]),
@@ -8383,11 +8410,11 @@ describe("printers-screen tabs, tables and refresh edges", () => {
 
     printerRowLink(el, "p1").click();
     await flush(el);
-    const cells = Array.from(q(el, "[data-test=printer-status]")!.querySelectorAll("dd")).map(
-      (cell) => cell.textContent!.trim(),
-    );
-    expect(cells).toContain("10.0.0.9");
-    expect(cells.some((cell) => cell.startsWith("10.0.0.9:"))).toBe(false);
+    expect(text(el, "[data-test=printer-section-connection]")).not.toContain("10.0.0.9");
+    openDetailsEdit(el);
+    await flush(el);
+    expect(q(el, '[name="printer-detail-host"]')).toHaveProperty("value", "10.0.0.9");
+    expect(q(el, '[name="printer-detail-port"]')).toHaveProperty("value", "");
   });
 
   it("sorts the printers by name, pending jobs and last print", async () => {
@@ -11681,11 +11708,11 @@ describe("Bluetooth calibration transport outcomes", () => {
     expect(text(el, "[data-test=job-error-j11]")).toBe(codeMessage(TRANSPORT_FAILURE));
     expect(text(el, "[data-test=job-attempts-j11]")).toBe("5");
     expect(text(el, "[data-test=job-send-attempts-j11]")).toBe(
-      `Bar Bluetooth. ${fill("printers.job_tries", { count: "5" })}`,
+      "La impresión falló en Bar Bluetooth. Se ha intentado 5 veces.",
     );
     expect(text(el, "[data-test=job-attempts-j1]")).toBe("1");
     expect(text(el, "[data-test=job-send-attempts-j1]")).toBe(
-      `Kitchen. ${t("printers.job_one_try")}`,
+      `La impresión falló en Kitchen. ${t("printers.job_one_try")}`,
     );
   });
   for (const theme of ["light", "dark"] as const) {
@@ -15499,14 +15526,7 @@ describe("an A4 printer's details", () => {
       t("printers.invoice_printer_a4"),
     );
     expect(inDetails(el, '[name="page-printer-detail-active"]')).toBeNull();
-    const profiles = inDetails(el, "[data-test=printer-used-by-profiles]")!;
-    expect(
-      [...profiles.querySelectorAll("[data-test^=printer-used-by-profile-]")].map((line) =>
-        line.textContent!.trim(),
-      ),
-    ).toEqual([
-      fill("printers.used_by_profile", { profile: "Office", uses: t("printers.use_invoice") }),
-    ]);
+    expect(detailText(el, "[data-test=printer-prints-invoice]")).toBe("Office");
     for (const absent of [
       "calibrate-printer-details",
       "delete-printer-detail",
@@ -16159,8 +16179,9 @@ describe("the printer details' footer and its one Edit form", () => {
     expect(api.updatePrinter).toHaveBeenCalledWith("p1", { host: "10.0.0.9", port: 9101 });
     await vi.waitFor(() => expect(q(el, '[name="printer-detail-port"]')).toBeNull());
     await flush(el);
-    expect(text(el, "[data-test=printer-detail-address]")).toBe("10.0.0.9:9101");
     expect(q(el, "[data-test=edit-printer-details]")).not.toBeNull();
+    await pressEdit(el);
+    expect(fieldValue(el, "printer-detail-port")).toBe("9101");
   });
 
   it("Edit holds only the name for a USB, Bluetooth or polling printer", async () => {
