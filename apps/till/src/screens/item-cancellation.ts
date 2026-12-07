@@ -449,7 +449,7 @@ export class ItemCancellation {
             : this.cancellationCurrent(open),
       );
       if (!this.itemCancellationShown(open)) {
-        if (open.counter !== undefined && answer.invoice !== undefined && this.#sameSession(open))
+        if (answer.invoice !== undefined && this.#sameSession(open))
           void this.host.printOwedReceipt(open.billId);
         if (this.#counterOrderHeld(open))
           await this.#refreshCounterOrder(open.billId, open.session, answer.invoice !== undefined);

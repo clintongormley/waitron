@@ -3,11 +3,15 @@ import { page, userEvent } from "vitest/browser";
 import type { PendingDiscountView } from "@waitron/shared";
 import type { WtRowActions, WtStepSheet } from "@waitron/ui";
 import {
+  api,
   banner,
   checkBill,
+  emit,
   flush,
   mountApp,
   openPartyTable,
+  saleResult,
+  shell,
   tabBill,
   tabLine,
 } from "../test/party-app-fixture.js";
@@ -309,6 +313,23 @@ describe("a table's sent dish cancels in a step sheet", () => {
       .shadowRoot!.querySelector("[data-order-foot-bar]");
     expect(foot).not.toBeNull();
     expect(more.floor).toBe(foot);
+  });
+
+  it("asks the box to print the receipt when a cancel answered after staff left the table closed the bill", async () => {
+    let answer!: (value: unknown) => void;
+    const cancelItem = vi.fn(() => new Promise((resolve) => (answer = resolve)));
+    const el = await tableWithSentWine({ cancelItem });
+    await openCancelSheet(el);
+    await tapInSheet(el, '[data-answer="cancel.started_charge"]');
+    await tapInSheet(el, "[data-no-reason]");
+    await expect.poll(() => cancelItem.mock.calls.length).toBe(1);
+    emit(shell(el), "screen-select", { screen: "floor" });
+    await flush(el);
+    expect(el.shadowRoot!.querySelector("till-floor-screen")).not.toBeNull();
+    answer({ revision: 2, invoice: saleResult });
+    await flush(el);
+    expect(api.printReceipt).toHaveBeenCalledExactlyOnceWith("wo-4", { ifOwed: true });
+    expect(el.shadowRoot!.querySelector("till-settlement-document-dialog")).toBeNull();
   });
 
   it("closes on Escape, cancelling nothing", async () => {
