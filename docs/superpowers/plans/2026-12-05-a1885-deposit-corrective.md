@@ -5,7 +5,8 @@ _2026-12-06: the owner chose Route A (09:17); its build plan, which replaces §4
 
 _2026-12-07: Route A's PR 2c closes Task B1's path: once a table's ticket has taken an advance off,
 the advance's own ticket refuses Give money back, Correct invoice and a refund of its money, emptied
-or not (DA6 of the Route A plan, §3)._
+or not (DA6 of the Route A plan, §3); its tip, and its money when the table's ticket is printed with
+nothing paid and cannot be reopened, still go back there._
 
 Status: plan for the watcher (lane L, 2026-12-05; revised the same day after a fresh-context
 read). Fiscal: the owner lands it. Two routes are set out for a choice; Route B is recommended.

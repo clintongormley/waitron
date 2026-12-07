@@ -593,7 +593,8 @@ En un ticket anterior, elige **Devolución**. **¿Qué se devuelve?** ofrece tre
 En el ticket de una mesa que descontó pagos con su propio ticket o factura, **Devolución** también
 puede devolver lo que tienen esos pagos, después de los pagos propios del ticket. Sus tickets o
 facturas se registran entonces a cero y el ticket de la mesa se rectifica sin ellos. Una vez que la
-cuenta ha descontado un pago así, **Devolución** en el ticket o factura propios del pago se rechaza.
+cuenta ha descontado un pago así, **Devolución** en el ticket o factura propios del pago solo devuelve
+su propina, salvo que la cuenta se imprimiera, no se pagara nada más en ella y ya no se pueda reabrir.
 
 Elige un motivo en **Por qué**. Si eliges uno como **Otro motivo**, escribe también una nota. Pulsa
 **Siguiente**.

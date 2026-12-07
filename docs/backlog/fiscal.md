@@ -103,8 +103,9 @@ what the advances' payments hold too, once the invoice's own payments' money is 
 and when any of it comes from an advance, every advance the invoice took off is credited to zero and
 filed with the invoice's corrective, which restates the invoice without them at its own dishes'
 rates. From the moment the table's ticket takes the deposit off, the advance's own ticket refuses
-Give money back, Correct invoice and a plain refund of its money with
-`advance.taken_off_final_invoice`, however much the table's invoice still holds (decision DA6
+Correct invoice with `advance.taken_off_final_invoice`, and refuses Give money back or a plain
+refund of anything but its tip the same way unless the table's bill is the one below that cannot be
+reopened and has nothing paid on it, however much the table's invoice still holds (decision DA6
 under _Decisions and deliberate limits_; `refuseTakenOffAdvance` and `refusePlainRefundOfAdvance`,
 the same file; `apps/server/src/advance-taken-off.test.ts`), and a
 bill refund of its payment is refused the same way (`refuseAdvanceRefund`). The till says only what

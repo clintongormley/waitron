@@ -15,7 +15,10 @@ import {
   workingOrders,
 } from "@waitron/db";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
-import { filedRecipientsOf } from "@waitron/fiscal-verifactu/test/invoice-records.js";
+import {
+  filedInvoiceOf,
+  filedRecipientsOf,
+} from "@waitron/fiscal-verifactu/test/invoice-records.js";
 import { refusedByAeat } from "@waitron/fiscal-verifactu/test/write-path-fixtures.js";
 import { loginWithPin } from "@waitron/identity";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
@@ -551,7 +554,7 @@ describe("money back on an advance made a full invoice", () => {
   it("€10.00 given back from the full invoice before the bill is printed files an R1 of the full invoice, and the bill takes off €20.00", async () => {
     const billId = await seated("Tasting menu");
     const advanceId = await advanceOn19November(billId);
-    const { invoiceSaleId } = await swappedOn25November(advanceId);
+    const { invoiceSaleId, invoiceNumber } = await swappedOn25November(advanceId);
 
     const given = await giveBackFrom(invoiceSaleId, "10.00");
 
@@ -573,6 +576,9 @@ describe("money back on an advance made a full invoice", () => {
     expect(more).toEqual([]);
     expect(await salesCorrecting(advanceId)).toEqual([]);
     expect(await storedAndFiledFigures(venue().db, r1!)).toEqual(advanceRestatedAt20);
+    expect(filedInvoiceOf(venue().db, r1!).corrects.map((invoice) => invoice.number)).toEqual([
+      invoiceNumber,
+    ]);
     expect(filedRecipientsOf(venue().db, r1!)).toEqual([
       { name: "Acme SL", taxId: CUSTOMER_TAX_ID },
     ]);

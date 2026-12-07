@@ -559,7 +559,8 @@ On a past receipt, choose **Refund**. **What is the refund for?** offers three c
 On a table's receipt that took off payments with their own receipt or invoice, **Refund** can also
 give back what those payments hold, after the receipt's own payments. Their receipts or invoices are
 then filed at zero, and the table's receipt is restated without them. Once the bill has taken such a
-payment off, **Refund** on the payment's own receipt or invoice is refused.
+payment off, **Refund** on the payment's own receipt or invoice gives back only its tip, unless the
+bill was printed, nothing else was paid on it and it can no longer be reopened.
 
 Choose a reason under **Why**. A reason such as **Other** also asks for a note. Choose **Next**.
 

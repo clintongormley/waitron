@@ -887,7 +887,8 @@ describe("Correct invoice on the rest's invoice for more than its payments hold"
   }
 
   /** A corrective of the advance `advanceId` for `gross`, written straight to its ticket: no route
-   * corrects an advance on its own ticket once the rest's invoice took it off. */
+   * files a corrective giving money back on an advance's own ticket once the rest's invoice took it
+   * off. */
   async function ownCorrective(advanceId: string, gross: string) {
     await inTx(venue(), async (tx) => {
       const own = await previewCorrectionAmounts(

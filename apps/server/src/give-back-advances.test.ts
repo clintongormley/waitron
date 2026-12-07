@@ -768,7 +768,8 @@ describe("Filing a correction of the table's ticket that gave a deposit's money 
   it("a deposit with a corrective of its own after the table's ticket took it off is not offered on the table's ticket: its view, preview and press agree", async () => {
     const { saleId, advanceId } = await exampleTable("cash");
     await giveBack(saleId, "49.50");
-    // No route corrects the deposit on its own ticket once the table's ticket took it off.
+    // No route files a corrective giving money back on the deposit's own ticket once the table's
+    // ticket took it off.
     await fileCorrectiveOf(venue(), brandSaleId(advanceId), "5.00", await adminSessionOf(venue()));
 
     const view = await viewOf(saleId);
