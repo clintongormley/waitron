@@ -90,7 +90,9 @@ it("Remove shows the bar first in the dock, and Undo puts back the same dish wit
   expect(undoButton(el).textContent).toBe("Undo");
   const dock = el.shadowRoot!.querySelector("[data-order-dock]")!;
   expect(bar(el)!.parentElement).toBe(dock);
-  expect(dock.firstElementChild).toBe(bar(el));
+  expect([...dock.children].find((child) => child.getBoundingClientRect().height > 0)).toBe(
+    bar(el),
+  );
   const barBox = bar(el)!.getBoundingClientRect();
   const dockBox = dock.getBoundingClientRect();
   expect(barBox.left - dockBox.left - dock.clientLeft).toBe(12);
@@ -106,6 +108,38 @@ it("Remove shows the bar first in the dock, and Undo puts back the same dish wit
     place: { kind: "new", slot: 1 },
   });
   expect(bar(el)).toBeNull();
+});
+
+it("keeps the served announcement in place and shows only Undo when the order has no foot actions", async () => {
+  const { el } = await mount({ draftStore: null, canSettle: false });
+  const served = document.createElement("wt-toast");
+  served.slot = "served-undo";
+  served.variant = "bar";
+  served.duration = 0;
+  const undo = document.createElement("button");
+  undo.slot = "action";
+  undo.textContent = "Undo";
+  served.append(undo);
+  el.append(served);
+  await served.updateComplete;
+
+  const announcement = served.shadowRoot!.querySelector('[role="status"]')!;
+  const slot = served.assignedSlot;
+  expect.soft(slot).not.toBeNull();
+  expect(announcement.textContent).toBe("");
+  expect(el.shadowRoot!.querySelector("[data-order-dock]")).toBeNull();
+
+  el.servedUndoPending = true;
+  served.message = "Flan · Served";
+  served.open = true;
+  await el.updateComplete;
+  await served.updateComplete;
+
+  const dock = el.shadowRoot!.querySelector("[data-order-dock]")!;
+  expect.soft(dock.querySelector("wt-foot-button-bar")).toBeNull();
+  expect(served.assignedSlot).toBe(slot);
+  expect(announcement.textContent?.trim()).toBe("Flan · Served");
+  await expect.element(undo).toBeVisible();
 });
 
 it("the opened row's bin offers Undo, in Spanish too", async () => {

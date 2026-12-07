@@ -11,9 +11,8 @@ export type WtToastVariant = "notice" | "bar";
  * A brief notice. Both live regions are always in the document, so a screen reader announces the
  * message when it appears. Positioning belongs to the consumer. While the most recently opened
  * modal window is one it is not inside, an open toast waits unseen, and its countdown with it: that
- * window makes everything outside it impossible to press. A `bar` has a plain-text message,
- * a slotted action and a close button when given a label. Set `duration=0` when the caller owns
- * the expiry.
+ * window makes everything outside it impossible to press. A `bar` has a plain-text message and
+ * a slotted action. Set `duration=0` when the caller owns the expiry.
  */
 @customElement("wt-toast")
 export class WtToast extends LitElement {
@@ -81,9 +80,6 @@ export class WtToast extends LitElement {
         font: inherit;
         font-weight: var(--wt-font-weight-bold);
         cursor: pointer;
-      }
-      :host([variant="bar"]) .close {
-        --wt-action-native-icon-color: var(--wt-color-on-toast-bar);
       }
       :host([variant="bar"]) ::slotted(button[slot="action"]:disabled) {
         ${disabledStyles}
@@ -204,9 +200,7 @@ export class WtToast extends LitElement {
   }
 
   #barContent() {
-    return html`<span class="message">${this.message}</span><slot name="action"></slot>${
-        this.closeLabel ? this.#closeButton() : nothing
-      }`;
+    return html`<span class="message">${this.message}</span><slot name="action"></slot>`;
   }
 
   #noticeContent() {

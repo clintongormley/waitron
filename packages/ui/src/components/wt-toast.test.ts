@@ -468,9 +468,9 @@ test("the pointer over the action pauses the countdown until it leaves", async (
 const bar = (attrs = "") =>
   `<wt-toast variant="bar" open duration="0" message="Croquettes removed" ${attrs}><button slot="action">Undo</button></wt-toast>`;
 
-test("a bar shows its message as plain text in a polite region, its action, and no close button", async () => {
+test("a bar shows its message as plain text in a polite region and gives Undo as its only action", async () => {
   vi.useFakeTimers();
-  const el = (await mount(bar())) as WtToast;
+  const el = (await mount(bar('close-label="Close"'))) as WtToast;
   const message = part(el, '[role="status"] .message')!;
   expect(message.textContent).toBe("Croquettes removed");
   expect(message.tagName).not.toBe("BUTTON");

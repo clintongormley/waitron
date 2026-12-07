@@ -2334,25 +2334,28 @@ export class TillTableOrderScreen extends LitElement {
   /** At the order's foot, held at the window's foot while the order shows: the sentence a quiet Pay
    * shows and the foot, which give way to the selection foot while selecting, and to the bin while a
    * new dish is dragged. */
-  #orderDock(draft: WorkingOrderStore | null): TemplateResult | typeof nothing {
+  #orderDock(draft: WorkingOrderStore | null): TemplateResult {
     const pays = this.#footPays();
-    if (draft === null && !pays && !this.servedUndoPending) return nothing;
+    const hasFoot = draft !== null || pays;
+    const docked = hasFoot || this.servedUndoPending;
     const sendHelp =
       draft !== null && !this.tablePayFirst && !this.#showingSetMenuBill && draft.lineCount > 0;
     return html`<div
-      class="order-dock"
-      data-order-dock
+      class=${docked ? "order-dock" : nothing}
+      ?data-order-dock=${docked}
       ?hidden=${!this.wide && draft !== null && this.view !== "order"}
       ?inert=${!this.wide && draft !== null && this.view !== "order"}
     >
       <slot name="served-undo"></slot>
       ${!this.wide && this.#undoInMenu ? nothing : undoBar(this.#undo, () => void this.#undoRemoval())}
       ${
-        this.#drag.dragging
-          ? html`<till-drag-bin data-draft-bin></till-drag-bin>`
-          : draft !== null && this.#selecting.active
-            ? this.#selectionFoot(draft)
-            : html`${this.#payUnsent()} ${this.#foot(draft, pays, sendHelp)}`
+        !hasFoot
+          ? nothing
+          : this.#drag.dragging
+            ? html`<till-drag-bin data-draft-bin></till-drag-bin>`
+            : draft !== null && this.#selecting.active
+              ? this.#selectionFoot(draft)
+              : html`${this.#payUnsent()} ${this.#foot(draft, pays, sendHelp)}`
       }
     </div>`;
   }
