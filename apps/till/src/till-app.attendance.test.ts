@@ -118,8 +118,10 @@ describe("till attendance sign-in flow", () => {
 
     const retry = () => open.shadowRoot!.querySelector("[data-retry]");
     await questionButton(f.el, "[data-retry]");
-    await vi.waitFor(() => expect(f.api.getAttendanceInbox).toHaveBeenCalledTimes(2));
-    expect(open.shadowRoot!.querySelector('p[role="status"]')?.textContent?.trim()).toBe(words);
+    await vi.waitFor(() => {
+      expect(f.api.getAttendanceInbox).toHaveBeenCalledTimes(2);
+      expect(open.shadowRoot!.querySelector('p[role="status"]')?.textContent?.trim()).toBe(words);
+    });
     expect(retry()).not.toBeNull();
     expect(banner()).toBeNull();
 
