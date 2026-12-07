@@ -758,21 +758,28 @@ describe("the device table", () => {
     expect(tableSearchInput(table().shadowRoot!)).toBeVisible();
   });
 
-  it("keeps search and filters but hides the column chooser at phone width", async () => {
+  it("keeps the saved columns and chooser on a short phone list", async () => {
     const viewport: [number, number] = [innerWidth, innerHeight];
-    onTestFinished(() => page.viewport(...viewport));
+    const key = "waitron.devices.table:columns";
+    localStorage.setItem(key, JSON.stringify({ battery: false }));
+    onTestFinished(async () => {
+      localStorage.removeItem(key);
+      await page.viewport(...viewport);
+    });
     await page.viewport(390, 844);
     const { el } = await mountWidget<DevicesScreen>("dashboard-devices-screen", {
       api: stubApi(),
     });
-    const chooser = page.getByRole("button", { name: t("table.customise_columns") });
     await expect
       .element(page.getByRole("button", { name: t("table.filters"), exact: true }))
       .toBeVisible();
     expect(tableSearchInput(devicesTable(el).shadowRoot!)).toBeVisible();
-    await expect.element(chooser).not.toBeInTheDocument();
-    await page.viewport(1280, 900);
-    await expect.element(chooser).toBeVisible();
+    await expect
+      .element(page.getByRole("columnheader", { name: t("devices.column_battery") }))
+      .not.toBeInTheDocument();
+    await expect
+      .element(page.getByRole("button", { name: t("table.customise_columns") }))
+      .toBeVisible();
   });
 
   it("is a remembered table of name, profile, what it shows, battery and last seen, with its menu pinned last", async () => {

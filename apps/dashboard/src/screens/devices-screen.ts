@@ -48,7 +48,6 @@ import {
 import { HardwareDeleteDialog } from "../widgets/hardware-delete-dialog.js";
 import { deviceDeleteCopy } from "../widgets/device-delete-copy.js";
 import { relativeTime } from "../widgets/relative-time.js";
-import { PhoneRows } from "../widgets/phone-row.js";
 import "../widgets/row-actions.js";
 import { CARD_PROVIDER_PANELS } from "@waitron/dashboard-modules";
 import {
@@ -572,7 +571,6 @@ export class DevicesScreen extends LitElement {
   #requestedEdit?: { device: DeviceRow; opener?: HTMLElement };
   #editOpener?: HTMLElement;
   readonly #url = new UrlStateController(this, () => this.#restoreDeviceAddress(), dashboardPath);
-  readonly #phone = new PhoneRows(this);
   readonly #deviceHistory = new DialogEntryHistory(this.#url, "device");
 
   #restoreDeviceAddress(): void {
@@ -1755,7 +1753,6 @@ export class DevicesScreen extends LitElement {
   }
 
   #renderDevicesTable(): TemplateResult {
-    const choosable = !this.#phone.narrow ? "shown" : undefined;
     const columns: DataTableColumn<DeviceRow>[] = [
       {
         key: "name",
@@ -1784,7 +1781,7 @@ export class DevicesScreen extends LitElement {
             { value: "retired", fixed: true, label: t("devices.profile_deleted") },
           ],
         },
-        choosable,
+        choosable: "shown",
         label: t("devices.device_profile"),
         sortValue: (d) =>
           d.profileRetired ? t("devices.profile_deleted") : this.#profileName(d.deviceProfileId),
@@ -1801,7 +1798,7 @@ export class DevicesScreen extends LitElement {
         (column) => column.role !== "card_terminal" || this.canManageReaders,
       ).map((column): DataTableColumn<DeviceRow> => ({
         key: column.key,
-        choosable,
+        choosable: "shown",
         label: t(column.label),
         sortValue: (d) => equipmentName(d, column.role, this.pagePrinters),
         cell: (d) => {
@@ -1819,14 +1816,14 @@ export class DevicesScreen extends LitElement {
       })),
       {
         key: "battery",
-        choosable,
+        choosable: "shown",
         label: t("devices.column_battery"),
         sortValue: (d) => d.batteryLevel,
         cell: (d) => this.#battery(d),
       },
       {
         key: "lastSeen",
-        choosable,
+        choosable: "shown",
         label: t("devices.column_last_seen"),
         sortValue: (d) => d.lastSeenAt,
         cell: (d) =>
@@ -1846,7 +1843,6 @@ export class DevicesScreen extends LitElement {
       filterSearchPlaceholder=${t("categories.combobox_search")}
       filterNoResultsLabel=${t("categories.combobox_no_results")}
       searchable
-      keep-toolbar-when-empty
       wrap-to-fit
       searchLabel=${t("devices.search")}
       data-test="devices-table"

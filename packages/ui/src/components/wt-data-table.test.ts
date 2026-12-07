@@ -644,7 +644,7 @@ test("shows loading shapes and a waiting notice until the read settles", async (
 });
 
 test("returns keyboard focus to Try again after a second read failure", async () => {
-  const el = await table({ rows: [] });
+  const el = await table({ rows: [], searchable: true });
   const retry = () => {
     el.loading = true;
   };
@@ -652,6 +652,7 @@ test("returns keyboard focus to Try again after a second read failure", async ()
   await el.updateComplete;
   const root = el.shadowRoot!;
   const button = () => root.querySelector<HTMLElement>("[data-first-read-retry]");
+  expect(root.querySelector(".table-toolbar")).toBeNull();
   button()!.focus();
   await userEvent.keyboard("{Enter}");
   await el.updateComplete;
@@ -2783,7 +2784,7 @@ test("with a filter column, typing a search that matches nothing, and then one t
   expect(root.activeElement?.shadowRoot?.activeElement).toBe(input);
 });
 
-test("an empty source table shows only its empty state, even with an initial filter", async () => {
+test("an empty source table keeps Search and its initial filter above the empty message", async () => {
   const status = withStatus[1]!;
   const el = await tableS({
     rows: [],
@@ -2791,12 +2792,14 @@ test("an empty source table shows only its empty state, even with an initial fil
     columns: [withStatus[0]!, { ...status, filter: { ...status.filter!, initial: "active" } }],
     emptyMessage: "No users yet",
   });
-  expect(el.shadowRoot!.querySelector(".table-toolbar")).toBeNull();
-  expect(el.shadowRoot!.querySelector(".empty")!.textContent).toContain("No users yet");
+  const root = el.shadowRoot!;
+  expect(root.querySelector(".table-search")).not.toBeNull();
+  expect(root.querySelector(".filters-trigger")?.textContent).toContain("1");
+  expect(root.querySelector(".empty")!.textContent).toContain("No users yet");
 });
 
-test("a table that keeps its empty toolbar keeps an open Filters panel after its last row leaves", async () => {
-  const el = await tableS({ columns: withStatus, keepToolbarWhenEmpty: true });
+test("a table keeps its open Filters panel after its last row leaves", async () => {
+  const el = await tableS({ columns: withStatus });
   const root = el.shadowRoot!;
   const trigger = root.querySelector<HTMLButtonElement>(".filters-trigger")!;
   trigger.click();
@@ -2804,8 +2807,15 @@ test("a table that keeps its empty toolbar keeps an open Filters panel after its
   expect(trigger.getAttribute("aria-expanded")).toBe("true");
   el.rows = [];
   await el.updateComplete;
+  expect(root.querySelector(".filters-trigger")).toBe(trigger);
   expect(trigger.getAttribute("aria-expanded")).toBe("true");
-  expect(root.querySelector(".filters-panel")!.matches(":popover-open")).toBe(true);
+  expect(root.querySelector(".filters-panel")?.matches(":popover-open")).toBe(true);
+  trigger.click();
+  await el.updateComplete;
+  el.rows = rowsS;
+  await el.updateComplete;
+  expect(root.querySelector(".filters-panel")?.matches(":popover-open")).toBe(false);
+  expect(trigger.getAttribute("aria-expanded")).toBe("false");
 });
 
 test("a filter on its initial choice counts in the panel badge and can be cleared", async () => {
@@ -3232,18 +3242,6 @@ test("a pointer click on the open Filters trigger closes the side panel", async 
   } finally {
     await page.viewport(previousWidth, previousHeight);
   }
-});
-
-test("restoring source rows does not announce a closed Filters panel as expanded", async () => {
-  const el = await tableS({ columns: withStatus });
-  const root = el.shadowRoot!;
-  root.querySelector<HTMLButtonElement>(".filters-trigger")!.click();
-  el.rows = [];
-  await el.updateComplete;
-  el.rows = rowsS;
-  await el.updateComplete;
-  expect(root.querySelector(".filters-panel")!.matches(":popover-open")).toBe(false);
-  expect(root.querySelector(".filters-trigger")!.getAttribute("aria-expanded")).toBe("false");
 });
 
 test("a press on the rows beside the side Filters panel leaves it open and its trigger expanded", async () => {
@@ -9776,7 +9774,7 @@ test("A462 Customise follows search through forwarded slot changes in a narrow c
   expect(trigger(el).getBoundingClientRect().width).toBeGreaterThan(0);
 });
 
-test("A462 Customise stays after both search channels and survives no matches, but not empty source rows", async () => {
+test("A462 Customise stays after both search channels with no matches or no source rows", async () => {
   const el = await table({ columns: choosable, searchable: true });
   const forwarded = document.createElement("input");
   forwarded.slot = "toolbar-search";
@@ -9797,7 +9795,9 @@ test("A462 Customise stays after both search channels and survives no matches, b
   expect(trigger(el).getBoundingClientRect().width).toBeGreaterThan(0);
   el.rows = [];
   await el.updateComplete;
-  expect(el.shadowRoot!.querySelector(".table-toolbar")).toBeNull();
+  expect(el.shadowRoot!.querySelector(".table-search")).not.toBeNull();
+  expect(tableSearchInput(el.shadowRoot!)).toBe(own);
+  expect(trigger(el)).toBeVisible();
 });
 
 test("A462 Customise without search is last and no chooser is introduced without a choice", async () => {

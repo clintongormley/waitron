@@ -2673,7 +2673,6 @@ export class PaymentsScreen extends LitElement {
         filtersCloseLabel=${t("table.filters_close")}
         aria-label=${t("nav.payments")}
         searchable
-        keep-toolbar-when-empty
         searchLabel=${t("payments.readers_search")}
         viewKey="waitron.payments.readers.table"
         customiseColumnsLabel=${t("table.customise_columns")}
