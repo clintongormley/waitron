@@ -1,6 +1,6 @@
 import { render } from "lit";
 import { afterEach, describe, expect, it } from "vitest";
-import { cdp } from "vitest/browser";
+import { page } from "vitest/browser";
 import { codeMessage } from "../i18n/codes.js";
 import { t } from "../i18n/t.js";
 import { partyScope, tableTarget } from "./table-targets.js";
@@ -95,20 +95,6 @@ describe("tableTarget", () => {
     return { host, row, picked };
   }
 
-  async function buttonNames(): Promise<(string | undefined)[]> {
-    const session = cdp();
-    const frames = (await session.send("Page.getFrameTree" as never)) as {
-      frameTree: { childFrames: { frame: { id: string } }[] };
-    };
-    const tree = (await session.send(
-      "Accessibility.getFullAXTree" as never,
-      { frameId: frames.frameTree.childFrames[0]!.frame.id } as never,
-    )) as { nodes: { role?: { value: string }; name?: { value: string } }[] };
-    return tree.nodes
-      .filter((node) => node.role?.value === "button")
-      .map((node) => node.name?.value);
-  }
-
   it.each(blocked)(
     "draws a %s table as a disabled tile, with its state word and no line saying why",
     async (code, table) => {
@@ -134,8 +120,15 @@ describe("tableTarget", () => {
   });
 
   it("names a blocked tile to a screen reader by its table, then its state, kept apart", async () => {
-    await drawn(tableRow("t6", "Table 6", { condition: "needs_clearing" }));
+    const { row } = await drawn(tableRow("t6", "Table 6", { condition: "needs_clearing" }));
 
-    expect(await buttonNames()).toEqual([`Table 6 ${t("floor.needs_clearing")}`]);
+    await expect
+      .element(
+        page.elementLocator(row).getByRole("button", {
+          name: `Table 6 ${t("floor.needs_clearing")}`,
+          exact: true,
+        }),
+      )
+      .toBeInTheDocument();
   });
 });

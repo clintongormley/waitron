@@ -108,7 +108,7 @@ it("lists the zone's other tables with their condition and sends the pick", asyn
   expect(seen).toEqual([{ pick: { tableId: "t1", targetId: "t3" } }, "close"]);
 });
 
-it("lists a table that needs moving but cannot pick it, saying why, and Needs clearing first", async () => {
+it("lists a table that needs moving but cannot pick it, showing only its state, and Needs clearing first", async () => {
   const today = {
     placement: { x: 0, y: 0, width: 2, height: 2, shape: "round" as const, rotation: 0 },
     seats: 2,

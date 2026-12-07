@@ -833,10 +833,11 @@ describe.each(["light", "dark"] as const)("till-table-order-screen a11y (%s them
     it("has no violations in the table list, with a free, a seated and a disabled table needing clearing", async () => {
       const { el, host } = await toAction("move");
       if (
-        el.shadowRoot!.querySelector<HTMLElement & { disabled?: boolean }>('[data-target="t6"]')
-          ?.disabled !== true
+        el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-choice-tile"]>(
+          'wt-choice-tile[data-target="t6"]',
+        )?.disabled !== true
       )
-        throw new Error("the scan must include the table needing clearing");
+        throw new Error("the scan must include the disabled tile of the table needing clearing");
       await expectNoA11yViolations(host);
     });
 
@@ -861,10 +862,11 @@ describe.each(["light", "dark"] as const)("till-table-order-screen a11y (%s them
       if (el.shadowRoot!.querySelector('[data-target="counter"]') === null)
         throw new Error("the scan must include the counter");
       if (
-        el.shadowRoot!.querySelector<HTMLElement & { disabled?: boolean }>('[data-target="t6"]')
-          ?.disabled !== true
+        el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-choice-tile"]>(
+          'wt-choice-tile[data-target="t6"]',
+        )?.disabled !== true
       )
-        throw new Error("the scan must include the table needing clearing");
+        throw new Error("the scan must include the disabled tile of the table needing clearing");
       await expectNoA11yViolations(host);
     });
 

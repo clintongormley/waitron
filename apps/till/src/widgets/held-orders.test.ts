@@ -754,7 +754,7 @@ describe("till-held-orders: moving a counter order to a table", () => {
     ).toEqual(["c3", "c4", "c5", "long", "stool-2"]);
   });
 
-  it("Move to table lists a table that needs moving but cannot pick it, saying why", async () => {
+  it("Move to table lists a table that needs moving but cannot pick it, showing only its state", async () => {
     const onMap = (needsMoving: boolean) => ({
       placement: { x: 0, y: 0, width: 2, height: 2, shape: "round" as const, rotation: 0 },
       seats: 2,

@@ -4150,7 +4150,7 @@ describe("till-table-order-screen", () => {
       ).toContain(t("table.action_split_table"));
     });
 
-    it("Move guests lists every other table with its condition, a table needing clearing disabled with its reason", async () => {
+    it("Move guests lists every other table with its condition, a table needing clearing disabled, showing only its state", async () => {
       const { el } = await mount({ lines: [pendingLine], orderId: "wo-4", ...partyTables() });
       await toMenu(el);
       click(el, '[data-action="move"]');
@@ -4604,7 +4604,7 @@ describe("till-table-order-screen", () => {
       ["Move guests", "move"],
       ["Move this bill", "move-bill"],
     ])(
-      "%s lists a table that needs moving but cannot pick it, saying why",
+      "%s lists a table that needs moving but cannot pick it, showing only its state",
       async (_name, action) => {
         const onMap = (needsMoving: boolean) => ({
           placement: { x: 0, y: 0, width: 2, height: 2, shape: "round" as const, rotation: 0 },
