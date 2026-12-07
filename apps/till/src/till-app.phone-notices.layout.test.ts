@@ -130,7 +130,7 @@ it("insets the both-lists notice on a 390 px phone Counter like the New order bu
   expect(notice.right).toBeCloseTo(button.right, 0);
 });
 
-it("draws the both-lists notice on a 390 px phone Counter as the danger panel, its Try again under the words", async () => {
+it("draws the both-lists notice on a 390 px phone Counter as the danger panel with the warning icon, its Try again under the words", async () => {
   const el = await phoneCounter(true);
   await vi.waitFor(() =>
     expect(el.shadowRoot!.querySelector("[data-refresh-notice=both][data-active]")).not.toBeNull(),
@@ -154,6 +154,9 @@ it("draws the both-lists notice on a 390 px phone Counter as the danger panel, i
   expect(button.height).toBe(40);
   expect(button.top).toBeGreaterThan(message.getBoundingClientRect().bottom);
   expect(button.left).toBeCloseTo(message.getBoundingClientRect().left, 0);
+  const icon = notice.querySelector("svg[data-danger-icon]")!;
+  expect(icon.querySelector("path")!.getAttribute("d")).toContain("M12 3 2 21h20L12 3Z");
+  expect(icon.getBoundingClientRect().right).toBeLessThan(message.getBoundingClientRect().left);
 });
 
 it("insets the no-box notice on a 390 px phone Counter like the New order button below it", async () => {

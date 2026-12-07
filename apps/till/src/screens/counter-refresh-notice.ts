@@ -1,4 +1,5 @@
 import { html, nothing, type TemplateResult } from "lit";
+import { dangerPanelIcon } from "@waitron/ui/src/danger-panel.js";
 import { t } from "../i18n/t.js";
 import type { RefreshList, RefreshRetry } from "../state/till-app-types.js";
 
@@ -9,14 +10,14 @@ export function renderRefreshNotice(
 ): TemplateResult {
   // The status region stays in the page and holds only the message, so the countdown's ticks never
   // change what it announces.
+  const message = retry === undefined ? "" : t(retry.messageKey);
   return html`<div
     class="refresh-notice"
     data-refresh-notice=${list}
     ?data-active=${retry !== undefined}
   >
-    <p class="refresh-message" role="status" data-danger-title>
-      ${retry === undefined ? "" : t(retry.messageKey)}
-    </p>
+    ${retry === undefined ? nothing : dangerPanelIcon("warning")}
+    <p class="refresh-message" role="status" data-danger-title>${message}</p>
     ${
       retry === undefined
         ? nothing
