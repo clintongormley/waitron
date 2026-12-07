@@ -2562,7 +2562,7 @@ jobs:
       - name: Restore cached WebKit library packages
         uses: actions/cache/restore@v6
         id: webkit-apt-cache
-        timeout-minutes: 1
+        timeout-minutes: 2
         continue-on-error: true
         with:
           path: ~/.cache/webkit-apt/*.deb
@@ -2572,12 +2572,11 @@ jobs:
             webkit-apt-${{ runner.os }}-${{ runner.arch }}-${{ steps.playwright-version.outputs.release }}-
 
       - name: Clear incomplete WebKit library packages
-        if: steps.webkit-apt-cache.outcome == 'failure'
+        if: steps.webkit-apt-cache.outputs.cache-matched-key == ''
         timeout-minutes: 1
         run: rm -rf -- "$HOME/.cache/webkit-apt"
 
       - name: Install WebKit system libraries
-        id: webkit-libraries
         timeout-minutes: 5
         run: |
           set -euo pipefail
@@ -2641,16 +2640,11 @@ jobs:
           done
           exit 1
 
-      # Pull requests never save: the repository's cache budget is shared and already full.
-      - name: Let the runner read the WebKit library packages
-        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main' && steps.webkit-apt-cache.outputs.cache-hit != 'true' && steps.webkit-libraries.outcome == 'success'
-        timeout-minutes: 1
-        run: sudo -n timeout 30 chown -R "$(id -u):$(id -g)" "$HOME/.cache/webkit-apt" || true
-
+      # Only main saves: a pull request's entry would serve only that pull request's own later runs.
       - name: Save the WebKit library packages
-        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main' && steps.webkit-apt-cache.outputs.cache-hit != 'true' && steps.webkit-libraries.outcome == 'success'
+        if: github.ref == 'refs/heads/main' && steps.webkit-apt-cache.outputs.cache-hit != 'true'
         uses: actions/cache/save@v6
-        timeout-minutes: 1
+        timeout-minutes: 2
         continue-on-error: true
         with:
           path: ~/.cache/webkit-apt/*.deb

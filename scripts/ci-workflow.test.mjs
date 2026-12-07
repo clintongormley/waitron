@@ -4419,7 +4419,7 @@ describe("the WebKit start-up job", () => {
     expect(body[keysAt + 3].trim()).toBe("");
     expect(restore.if).toBeUndefined();
     const clear = steps[restoreAt + 1];
-    expect(clear.if).toBe(`steps.${restore.id}.outcome == 'failure'`);
+    expect(clear.if).toBe(`steps.${restore.id}.outputs.cache-matched-key == ''`);
     expect(clear.timeoutMinutes).toBe("1");
     expect(clear.command.trim()).toBe('rm -rf -- "$HOME/.cache/webkit-apt"');
     const version = steps.find((step) => step.id === "playwright-version");
@@ -4429,24 +4429,18 @@ describe("the WebKit start-up job", () => {
     expect(saves).toHaveLength(1);
     const [save] = saves;
     expect(steps.indexOf(save)).toBeGreaterThan(installAt);
-    expect(install.id).toBeDefined();
-    const onlyMain = `github.event_name != 'pull_request' && github.ref == 'refs/heads/main' && steps.${restore.id}.outputs.cache-hit != 'true' && steps.${install.id}.outcome == 'success'`;
-    expect(save.if).toBe(onlyMain);
+    expect(save.if).toBe(
+      `github.ref == 'refs/heads/main' && steps.${restore.id}.outputs.cache-hit != 'true'`,
+    );
     expect(save.with.path).toBe(path);
     expect(save.with.key).toBe(`\${{ steps.${restore.id}.outputs.cache-primary-key }}`);
-    const own = steps.find((step) => step.command.includes("chown -R"));
-    expect(own?.if).toBe(onlyMain);
-    expect(steps.indexOf(own)).toBeLessThan(steps.indexOf(save));
-    expect(own.command.trim()).toBe(
-      'sudo -n timeout 30 chown -R "$(id -u):$(id -g)" "$HOME/.cache/webkit-apt" || true',
-    );
     for (const cacheStep of [restore, save]) {
       expect(cacheStep.continueOnError, cacheStep.step).toBe("true");
-      expect(cacheStep.timeoutMinutes, cacheStep.step).toBe("1");
+      expect(cacheStep.timeoutMinutes, cacheStep.step).toBe("2");
     }
   });
 
-  it("restores Chromium and saves only WebKit under a separate cache key", () => {
+  it("restores Chromium and caches the WebKit browser under its own key", () => {
     const steps = workflowSteps(job("test-webkit-startup").body.join("\n"));
     const [chromium, webkit] = steps.filter((step) => step.uses?.startsWith("actions/cache"));
     expect(chromium.uses).toMatch(/^actions\/cache\/restore@/);

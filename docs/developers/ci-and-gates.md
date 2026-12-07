@@ -57,7 +57,8 @@ for its sudo and APT installation. Vitest's driver uses the existing Chromium ca
 mode, with a headless-shell install on a miss. The same browser directory holds WebKit, but
 the WebKit cache archives only `webkit-*` under a key for the OS, architecture, Ubuntu release
 and Playwright version. Before a matching default-branch cache exists, each selected pull request
-can save its own copy. See [GitHub's cache access rules](https://docs.github.com/en/actions/reference/workflows-and-actions/dependency-caching#restrictions-for-accessing-a-cache)
+can save its own copy. The job's WebKit library packages are cached separately (see
+[Every apt wait is bounded](#every-apt-wait-is-bounded)); only full runs on `main` save them. See [GitHub's cache access rules](https://docs.github.com/en/actions/reference/workflows-and-actions/dependency-caching#restrictions-for-accessing-a-cache)
 
 After full verification on main, the run publishes its pinned SHA images and asks the existing
 `main-tag-guard.sh` before moving `:main`. Ordinary main pushes and pushes to `maintenance/*` publish no container image.
@@ -3812,24 +3813,38 @@ plain counter that only the replaced install (by its 90-second deadline) and `sl
 check that the APT configuration file the step writes holds exactly `Dpkg::Use-Pty "false";`,
 `DPkg::Lock::Timeout "60";`, a `Dir::Cache::Archives` line naming `$HOME/.cache/webkit-apt/` and
 `APT::Keep-Downloaded-Packages "true";`, and that the recovery stops once dpkg succeeds, waits between
-refusals, never passes timeout 0 or less, and goes on to attempt 2. They never run real dpkg or
-apt, so nothing checks that APT honours those settings. Mirror fallback has only one-off verification.
+refusals, never passes timeout 0 or less, and goes on to attempt 2. They never run real dpkg or apt;
+that APT keeps downloads in the cache folder has only the one-off container check below. Mirror
+fallback has only one-off verification.
 
-The library install downloads about 150 MB of packages, mostly GStreamer plugins, codecs and
-fonts. On 7 December the Azure mirror served about 200 KB/s, and both 90-second attempts were killed
-in 3 of 514 runs since 4 December (runs 47840044719, 47841013949 and 47857701479). So the job keeps
-APT's downloaded `.deb` files in `~/.cache/webkit-apt` and restores them from the Actions cache
-before the install, under a key for the OS, architecture, Ubuntu release, Playwright version and
-UTC month, falling back to the newest set without the month, then without the Playwright version.
-Only a run on `main` that is not a pull request (the nightly or a manual full run; an ordinary push
-to `main` skips this job) and missed the exact key saves the set: the repository's cache budget is
-shared and already full, so a pull request never saves one. A miss, or a package the restored set
-lacks, still downloads under the same deadlines and mirror retry. In an `ubuntu:26.04` container,
-installing `libwoff1 libhyphen0 libopus0` with those two settings left the four `.deb` files in the
-folder; a fresh container given only those files printed `Need to get 0 B/3979 kB of archives.`,
-and one without them printed `Need to get 3979 kB of archives.` The workflow guard's
-"installs the WebKit libraries from cached packages that only main saves" case reads the settings,
-the step order and the save step's condition; it does not run a cache transfer.
+The library install downloads 150 to 180 MB of packages, mostly GStreamer plugins, codecs and
+fonts (151 MB in run 47840044719, 176 MB in the other two below).
+On 7 December the Azure mirror slowed to about 150 kB/s
+([run 47840044719](https://github.com/clintongormley/waitron/actions/runs/47840044719/job/146702027574)'s
+first attempt fetched 13 of 151 MB before its 90-second deadline), and both attempts were killed in
+pull-request runs including
+[47840044719](https://github.com/clintongormley/waitron/actions/runs/47840044719/job/146702027574),
+[47841013949](https://github.com/clintongormley/waitron/actions/runs/47841013949/job/146705807798)
+and [47857701479](https://github.com/clintongormley/waitron/actions/runs/47857701479/job/146763519276),
+the second on `mirrors.edge.kernel.org` after the mirror switch. In each of them the first
+attempt's package-list download took about a second; the package files stalled, and the retry on
+the other mirror was killed too. So the job keeps APT's downloaded `.deb` files in
+`~/.cache/webkit-apt` and restores them from the Actions cache before the install, under a key for the OS, architecture, Ubuntu release, Playwright version
+and UTC month, falling back to the newest set without the month, then without the Playwright
+version. The packages are cleared before the install whenever the restore reports no matched key,
+because a restore that fails while extracting only warns, can leave partial files behind, and APT
+reuses a damaged `.deb` of the expected size. Only a run on `main` (the nightly or a manual full
+run; an ordinary push to `main` skips this job) that missed the exact key saves the set. A pull
+request never saves one: its entry would serve only that pull request's own later runs, and on 7
+December the repository held 10.8 GB of active caches in 98 entries, over GitHub's 10 GB
+per-repository budget, about 4.7 GB of it in 51 `playwright-webkit-*` browser copies, 50 of them scoped to
+single pull requests. A miss, or a package the restored set lacks, still downloads under the same
+deadlines and mirror retry. In an `ubuntu:26.04` container, installing
+`libwoff1 libhyphen0 libopus0` with those two settings left the four `.deb` files in the folder; a
+fresh container given only those files printed `Need to get 0 B/3979 kB of archives.`, and one
+without them printed `Need to get 3979 kB of archives.` The workflow guard's "installs the WebKit
+libraries from cached packages that only main saves" case reads the settings, the step order and the
+save step's condition; it does not run a cache transfer.
 
 Image smoke restores the newest `image-apt-<Ubuntu release>-<architecture>-<UTC date>`
 package set before contacting Ubuntu. It installs BlueZ, python3-dbus and python3-gi
@@ -3850,8 +3865,8 @@ with the failed set's date, finishes any interrupted package configuration under
 90-second bound, and uses that loop. A cache-restore failure also falls back to downloads.
 A green smoke alone therefore does
 not prove a cache hit: check that **Install the saved Ubuntu packages offline** succeeded.
-These sets share the repository's cache budget with `node-cache-*`, `playwright-*`
-and `lint-results-*`; there is no extra storage allocation or cache deletion.
+These sets share the repository's cache budget with `node-cache-*`, `playwright-*`,
+`lint-results-*` and `webkit-apt-*`; there is no extra storage allocation or cache deletion.
 
 Cold installation and daily refresh each give the hosted runner's native Ubuntu lookup
 five seconds. If it fails, they warn, point that runner's resolver at `1.1.1.1` once,
