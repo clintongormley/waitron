@@ -688,6 +688,7 @@ export class TillTableOrderScreen extends LitElement {
   @property({ attribute: false }) mealEnd: MealEndShown | null = null;
   @property({ attribute: false }) mealEndRefusal: string | null = null;
   @property({ attribute: false }) mealEndServedToast: TemplateResult | typeof nothing = nothing;
+  @property({ attribute: false }) servedUndoPending = false;
   /** This sign-in's Print the bill request has no answer yet, for any bill: it sends one at a time. */
   @property({ type: Boolean }) billPrintPending = false;
   /** This device's profile hands over orders, which marking a dish served needs. */
@@ -2287,7 +2288,10 @@ export class TillTableOrderScreen extends LitElement {
               <div class="menu-sheet-service">${zoneClosed(this.service, this.zoneName)}</div>`
           : this.#servicePeriod(),
         body: this.#gridBody(draft),
-        footer: separate ? html`${this.#lastAdded(draft)} ${this.#menuFoot(draft)}` : nothing,
+        footer: separate
+          ? html`${onOrder || !this.#undoInMenu ? nothing : undoBar(this.#undo, () => void this.#undoRemoval())}
+            ${this.#lastAdded(draft)} ${this.#menuFoot(draft)}`
+          : nothing,
         footerHidden: this.weigher !== null,
       })}
       <section
@@ -2330,24 +2334,28 @@ export class TillTableOrderScreen extends LitElement {
   /** At the order's foot, held at the window's foot while the order shows: the sentence a quiet Pay
    * shows and the foot, which give way to the selection foot while selecting, and to the bin while a
    * new dish is dragged. */
-  #orderDock(draft: WorkingOrderStore | null): TemplateResult | typeof nothing {
+  #orderDock(draft: WorkingOrderStore | null): TemplateResult {
     const pays = this.#footPays();
-    if (draft === null && !pays) return nothing;
+    const hasFoot = draft !== null || pays;
+    const docked = hasFoot || this.servedUndoPending;
     const sendHelp =
       draft !== null && !this.tablePayFirst && !this.#showingSetMenuBill && draft.lineCount > 0;
     return html`<div
-      class="order-dock"
-      data-order-dock
+      class=${docked ? "order-dock" : nothing}
+      ?data-order-dock=${docked}
       ?hidden=${!this.wide && draft !== null && this.view !== "order"}
       ?inert=${!this.wide && draft !== null && this.view !== "order"}
     >
-      ${undoBar(this.#undo, () => void this.#undoRemoval())}
+      <slot name="served-undo"></slot>
+      ${!this.wide && this.#undoInMenu ? nothing : undoBar(this.#undo, () => void this.#undoRemoval())}
       ${
-        this.#drag.dragging
-          ? html`<till-drag-bin data-draft-bin></till-drag-bin>`
-          : draft !== null && this.#selecting.active
-            ? this.#selectionFoot(draft)
-            : html`${this.#payUnsent()} ${this.#foot(draft, pays, sendHelp)}`
+        !hasFoot
+          ? nothing
+          : this.#drag.dragging
+            ? html`<till-drag-bin data-draft-bin></till-drag-bin>`
+            : draft !== null && this.#selecting.active
+              ? this.#selectionFoot(draft)
+              : html`${this.#payUnsent()} ${this.#foot(draft, pays, sendHelp)}`
       }
     </div>`;
   }
@@ -2790,10 +2798,13 @@ export class TillTableOrderScreen extends LitElement {
   }
 
   #lastAdded(store: WorkingOrderStore): TemplateResult | typeof nothing {
-    return store.lastAdded === undefined
+    const line = store.lastAdded;
+    return line === undefined
       ? nothing
       : html`<till-last-added
           .store=${store}
+          .readOnly=${!this.#canEditDraftLine(store, line)}
+          @remove-last-added=${(event: CustomEvent<{ line: OrderLine }>) => void this.#removeDraftLines(store, [event.detail.line])}
           @open-line-details=${(event: CustomEvent<{ line: OrderLine }>) => void this.#openLastAdded(store, event.detail.line)}
         ></till-last-added>`;
   }
@@ -3344,28 +3355,37 @@ export class TillTableOrderScreen extends LitElement {
   ): Promise<void> {
     const lines = chosen.filter((line) => this.#canEditDraftLine(store, line));
     if (lines.length === 0) return;
+    this.#undoInMenu = !this.wide && this.view === "menu";
     this.#undo.remove(store, lines);
     for (const line of lines) this.#selected.delete(line);
     this.requestUpdate();
-    // The pressed Remove turns disabled, or the pressed bin leaves with its row, so focus goes to the order's heading.
-    if (refocus) await this.#focusDraftTitle();
+    if (refocus) await this.#focusAfterRemoval();
   }
 
   readonly #undo = new DraftUndo(this);
+  #undoInMenu = false;
 
-  /** A phone's Menu view hides the dock, and with it the bar. */
   #undoAllowed(): boolean {
     return (
       this.#undo.store === this.#draftStore &&
       (this.draftActionsAllowed ?? this.orderingAllowed) &&
-      (this.wide || this.view === "order")
+      (this.wide || this.#undoInMenu === (this.view === "menu"))
     );
   }
 
   async #undoRemoval(): Promise<void> {
     if (!this.#undoAllowed()) return;
     this.#undo.undo();
-    await this.#focusDraftTitle();
+    await this.#focusAfterRemoval();
+  }
+
+  async #focusAfterRemoval(): Promise<void> {
+    await this.updateComplete;
+    this.renderRoot
+      .querySelector<HTMLElement>(
+        !this.wide && this.view === "menu" ? "[data-menu-sheet]" : "#draft-title",
+      )
+      ?.focus();
   }
 
   async #focusDraftTitle(): Promise<void> {

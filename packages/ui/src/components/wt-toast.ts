@@ -1,6 +1,6 @@
 import { LitElement, css, html, nothing, type PropertyValues } from "lit";
 import { customElement, property } from "lit/decorators.js";
-import { baseStyles } from "../base-styles.js";
+import { baseStyles, disabledStyles } from "../base-styles.js";
 import { onModalChange, underModal } from "../modal-layer.js";
 import "./wt-icon.js";
 
@@ -11,8 +11,8 @@ export type WtToastVariant = "notice" | "bar";
  * A brief notice. Both live regions are always in the document, so a screen reader announces the
  * message when it appears. Positioning belongs to the consumer. While the most recently opened
  * modal window is one it is not inside, an open toast waits unseen, and its countdown with it: that
- * window makes everything outside it impossible to press. A `bar` is a strip in the text colour with its message as
- * plain text and only its slotted action to press; its owner opens it with `duration=0` and closes it.
+ * window makes everything outside it impossible to press. A `bar` has a plain-text message and
+ * a slotted action. Set `duration=0` when the caller owns the expiry.
  */
 @customElement("wt-toast")
 export class WtToast extends LitElement {
@@ -62,10 +62,10 @@ export class WtToast extends LitElement {
         align-items: center;
         min-height: var(--wt-toast-bar-height);
         padding: 0 calc(var(--wt-space-1) * 1.5) 0 var(--wt-space-4);
-        border: 0;
+        border: var(--wt-toast-bar-border-width, 0px) solid var(--wt-color-border);
         border-radius: var(--wt-radius-md);
-        background: var(--wt-color-text);
-        color: var(--wt-color-surface);
+        background: var(--wt-color-toast-bar);
+        color: var(--wt-color-on-toast-bar);
         font-size: var(--wt-toast-bar-font-size);
       }
       :host([variant="bar"]) .message {
@@ -76,10 +76,13 @@ export class WtToast extends LitElement {
         padding: 0 var(--wt-space-3);
         border: 0;
         background: transparent;
-        color: var(--wt-color-surface);
+        color: var(--wt-color-toast-bar-action);
         font: inherit;
         font-weight: var(--wt-font-weight-bold);
         cursor: pointer;
+      }
+      :host([variant="bar"]) ::slotted(button[slot="action"]:disabled) {
+        ${disabledStyles}
       }
     `,
   ];
@@ -185,6 +188,17 @@ export class WtToast extends LitElement {
     this.#close();
   }
 
+  #closeButton() {
+    return html`<button
+      class="close"
+      type="button"
+      aria-label=${this.closeLabel}
+      @click=${this.#onClose}
+    >
+      <wt-icon name="close"></wt-icon>
+    </button>`;
+  }
+
   #barContent() {
     return html`<span class="message">${this.message}</span><slot name="action"></slot>`;
   }
@@ -192,10 +206,7 @@ export class WtToast extends LitElement {
   #noticeContent() {
     const text = this.message;
     return html`<button class="message" type="button" @click=${this.#onMessage}>${text}</button>
-      <slot name="action"></slot>
-      <button class="close" type="button" aria-label=${this.closeLabel} @click=${this.#onClose}>
-        <wt-icon name="close"></wt-icon>
-      </button>`;
+      <slot name="action"></slot>${this.#closeButton()}`;
   }
 
   override render() {

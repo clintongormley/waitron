@@ -6,7 +6,10 @@ import { currentLocale, setLocale, t } from "../i18n/t.js";
 import { TillPartyAllergyDialog } from "./party-allergy-dialog.js";
 async function capture(el: TillPartyAllergyDialog, name: string) {
   await measured();
-  const dialog = el.shadowRoot!.querySelector("wt-dialog")!;
+  const shared = el.shadowRoot!.querySelector("wt-delete-dialog");
+  await shared?.updateComplete;
+  const dialog =
+    shared?.shadowRoot?.querySelector("wt-modal") ?? el.shadowRoot!.querySelector("wt-dialog")!;
   await dialog.updateComplete;
   const box = dialog.shadowRoot!.querySelector("dialog")!.getBoundingClientRect();
   expect(box.width).toBeGreaterThan(0);
@@ -20,7 +23,8 @@ afterEach(async () => {
   await page.viewport(1280, 768);
 });
 async function click(el: TillPartyAllergyDialog, selector: string) {
-  await userEvent.click(page.elementLocator(el.shadowRoot!.querySelector<HTMLElement>(selector)!));
+  const root = el.shadowRoot!.querySelector("wt-delete-dialog")?.shadowRoot ?? el.shadowRoot!;
+  await userEvent.click(page.elementLocator(root.querySelector<HTMLElement>(selector)!));
   await el.updateComplete;
 }
 for (const width of [390, 1280])
@@ -123,13 +127,13 @@ for (const width of [390, 1280])
         await click(el, '[data-delete="0"]');
         await expectNoA11yViolations(host);
         await capture(el, `delete-${locale}-${theme}-${width}`);
-        await click(el, "[data-confirm-cancel]");
+        await click(el, '[data-test="delete-cancel"]');
         await click(el, "[data-none]");
         await expectNoA11yViolations(host);
         await capture(el, `none-${locale}-${theme}-${width}`);
         await click(el, "[data-confirm-cancel]");
         await click(el, '[data-delete="0"]');
-        await click(el, "[data-confirm-delete]");
+        await click(el, '[data-test="delete-confirm"]');
         expect(el.shadowRoot!.textContent).toContain(t("allergy.empty"));
         await expectNoA11yViolations(host);
         await capture(el, `empty-${locale}-${theme}-${width}`);

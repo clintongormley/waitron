@@ -14473,6 +14473,7 @@ export class TillApp extends LitElement {
 
   #embeddedOrderBody(): TemplateResult {
     const draft = this.tableOpening ? null : this.#tableDraft();
+    const served = this.#tableServiceActions.currentServedCommand();
     return html`<till-table-order-screen
       .api=${this.api}
       .zoneId=${this.#tableZoneId ?? ""}
@@ -14544,7 +14545,8 @@ export class TillApp extends LitElement {
       .finishRefused=${this.finishRefused}
       .mealEnd=${this.#printBill.shown()}
       .mealEndRefusal=${this.#saidInDialog()?.text ?? null}
-      .mealEndServedToast=${this.#tableServiceActions.renderServedToast(this.#tableServiceActions.currentServedCommand(), true)}
+      .mealEndServedToast=${this.#tableServiceActions.renderServedToast(served, true)}
+      .servedUndoPending=${served !== null}
       .canMarkServed=${this.capabilities.includes("hand-over-orders")}
       .canPrintReceipt=${this.#mayPrintReceipt}
       .takesPayment=${this.permissions.includes("payment.take")}
@@ -14565,7 +14567,8 @@ export class TillApp extends LitElement {
       .groupCommandBusy=${this.groupCommandBusy}
       .handheld=${this.handheldMode}
       .takesCash=${this.#takesCash()}
-    ></till-table-order-screen>`;
+      >${this.#tableServiceActions.renderServedToast(served)}</till-table-order-screen
+    >`;
   }
 
   #kitchenBody(): TemplateResult | typeof nothing {
@@ -14697,6 +14700,7 @@ export class TillApp extends LitElement {
         return nothing;
       case "table-order": {
         const draft = this.tableOpening ? null : this.#tableDraft();
+        const served = this.#tableServiceActions.currentServedCommand();
         return html`<till-table-order-screen
           .api=${this.api}
           .zoneId=${this.#tableZoneId ?? ""}
@@ -14768,7 +14772,8 @@ export class TillApp extends LitElement {
           .finishRefused=${this.finishRefused}
           .mealEnd=${this.#printBill.shown()}
           .mealEndRefusal=${this.#saidInDialog()?.text ?? null}
-          .mealEndServedToast=${this.#tableServiceActions.renderServedToast(this.#tableServiceActions.currentServedCommand(), true)}
+          .mealEndServedToast=${this.#tableServiceActions.renderServedToast(served, true)}
+          .servedUndoPending=${served !== null}
           .canMarkServed=${this.capabilities.includes("hand-over-orders")}
           .canPrintReceipt=${this.#mayPrintReceipt}
           .takesPayment=${this.permissions.includes("payment.take")}
@@ -14788,7 +14793,8 @@ export class TillApp extends LitElement {
           .groupCommandBusy=${this.groupCommandBusy}
           .handheld=${this.handheldMode}
           .takesCash=${this.#takesCash()}
-        ></till-table-order-screen>`;
+          >${this.#tableServiceActions.renderServedToast(served)}</till-table-order-screen
+        >`;
       }
       case "ticket":
         if (this.historicalReceipt?.kind === "refund")
@@ -15427,7 +15433,6 @@ export class TillApp extends LitElement {
           close-label=${t("table.submitted_close")}
           @wt-close=${() => (this.submittedNotice = null)}
         ></wt-toast>
-        ${this.#tableServiceActions.renderServedToast(served)}
         <till-make-now
           .items=${this.#makeNow.items}
           @dismiss=${this.#makeNow.dismiss}

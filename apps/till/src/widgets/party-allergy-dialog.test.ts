@@ -99,6 +99,13 @@ async function click(el: TillPartyAllergyDialog, selector: string) {
   await userEvent.click(page.elementLocator(target!));
   await el.updateComplete;
 }
+async function clickGuestDeletion(el: TillPartyAllergyDialog, action: "cancel" | "confirm") {
+  const dialog = el.shadowRoot!.querySelector("wt-delete-dialog")!;
+  await dialog.updateComplete;
+  const button = dialog.shadowRoot!.querySelector<HTMLElement>(`[data-test="delete-${action}"]`)!;
+  await userEvent.click(page.elementLocator(button));
+  await el.updateComplete;
+}
 async function fill(el: TillPartyAllergyDialog, name: string, value: string) {
   const field = el.shadowRoot!.querySelector(
     `wt-input[name="${name}"],wt-textarea[name="${name}"]`,
@@ -123,6 +130,7 @@ describe("A669 refreshed editor recovery", () => {
     const el = await mount("allergies", "edit");
     const result = confirmations(el);
     await click(el, '[data-delete="1"]');
+    await clickGuestDeletion(el, "confirm");
     await click(el, '[data-edit="0"]');
     await fill(el, "guest-0-note", "Local kitchen instruction");
     await click(el, '[data-guest="0"] [data-code="milk"]');
@@ -221,7 +229,7 @@ describe("A669 refreshed editor recovery", () => {
   it("Escape dismisses only deletion confirmation and retains the guest and their dish", async () => {
     const el = await mount("allergies", "edit");
     await click(el, '[data-delete="0"]');
-    const confirm = el.shadowRoot!.querySelectorAll("wt-dialog")[1]!;
+    const confirm = el.shadowRoot!.querySelector("wt-delete-dialog")!;
     await confirm.updateComplete;
     const closed = new Promise<void>((resolve) =>
       confirm.addEventListener("wt-close", () => resolve(), { once: true }),
@@ -229,7 +237,8 @@ describe("A669 refreshed editor recovery", () => {
     await userEvent.keyboard("{Escape}");
     await closed;
     await el.updateComplete;
-    expect(el.shadowRoot!.querySelectorAll("wt-dialog")).toHaveLength(1);
+    expect(el.shadowRoot!.querySelector("wt-delete-dialog")).toBeNull();
+    expect(el.shadowRoot!.querySelector("wt-dialog")!.open).toBe(true);
     expect(el.shadowRoot!.querySelector('[data-delete="0"]')).not.toBeNull();
     expect(el.shadowRoot!.querySelector<HTMLInputElement>('[data-tick="0:0"]')!.checked).toBe(true);
   });
@@ -363,15 +372,61 @@ describe("A669 allergy dialog", () => {
     await fill(el, "guest-0-who", "Seat 5");
     expect(save.disabled).toBe(false);
   });
+  it("keeps an unticked guest until Delete is confirmed and saves the removal with Save", async () => {
+    const el = await mount("allergies", "edit");
+    const result = confirmations(el);
+    await click(el, '[data-delete="1"]');
+    expect(el.shadowRoot!.textContent).toContain("Blue shirt");
+    const confirm = el.shadowRoot!.querySelector("wt-delete-dialog")!;
+    await confirm.updateComplete;
+    expect(confirm.shadowRoot!.querySelector("wt-modal")!.heading).toBe("Delete Blue shirt?");
+    const question = page.getByRole("dialog", { name: "Delete Blue shirt?" });
+    await expect.element(question).toBeVisible();
+    const timing = page.getByText("This guest will be deleted when you press Save.");
+    await expect.element(timing).toBeVisible();
+    await expect.element(page.getByText("This guest has no dishes assigned.")).toBeVisible();
+    await clickGuestDeletion(el, "cancel");
+    await expect.element(question).not.toBeInTheDocument();
+    expect(el.shadowRoot!.textContent).toContain("Blue shirt");
+    await click(el, '[data-delete="1"]');
+    await clickGuestDeletion(el, "confirm");
+    expect(el.shadowRoot!.textContent).not.toContain("Blue shirt");
+    expect(result).toHaveLength(0);
+    await click(el, "[data-primary]");
+    expect(result[0]!.patch.party!.guests.map(({ id }) => id)).toEqual(["guest-a"]);
+    expect(result[0]!.patch.ticks).toEqual([]);
+  });
+  it("explains when a guest with assigned dishes will be removed while sending an order", async () => {
+    const el = await mount("allergies");
+    const result = confirmations(el);
+    await click(el, "[data-back]");
+    await click(el, '[data-delete="0"]');
+    await expect.element(page.getByText("This clears the guest’s dish assignments.")).toBeVisible();
+    await expect
+      .element(page.getByText("This guest will be deleted when you send the order."))
+      .toBeVisible();
+    await clickGuestDeletion(el, "confirm");
+    expect(result).toHaveLength(0);
+    await click(el, "[data-primary]");
+    await click(el, "[data-primary]");
+    expect(result[0]!.patch.party!.guests.map(({ id }) => id)).toEqual(["guest-b"]);
+    expect(result[0]!.patch.ticks).toEqual([
+      { line: { kind: "draft", id: "new" }, guestIndex: null },
+    ]);
+  });
   it("confirms deletion with ticks, preserves Cancel and leaves Allergies after the last deletion", async () => {
     const el = await mount("allergies", "edit");
     const results = confirmations(el);
     await click(el, '[data-delete="0"]');
-    await click(el, "[data-confirm-cancel]");
+    await expect
+      .element(page.getByText("This guest will be deleted when you press Save."))
+      .toBeVisible();
+    await clickGuestDeletion(el, "cancel");
     expect(el.shadowRoot!.textContent).toContain("Seat 3");
     await click(el, '[data-delete="0"]');
-    await click(el, "[data-confirm-delete]");
+    await clickGuestDeletion(el, "confirm");
     await click(el, '[data-delete="0"]');
+    await clickGuestDeletion(el, "confirm");
     await click(el, "[data-primary]");
     expect(results[0]!.patch).toEqual({
       party: { answer: "allergies", guests: [] },

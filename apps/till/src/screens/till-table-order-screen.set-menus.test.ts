@@ -222,7 +222,9 @@ it.each([
     const barControls = () => allBar.filter((selector) => root.querySelector(selector) !== null);
     // The dock holds one foot and nothing else, and is exactly as tall as that foot.
     const expectDockHolds = (foot: string) => {
-      const held = [...dock().children];
+      const held = [...dock().children].flatMap((child) =>
+        child instanceof HTMLSlotElement ? child.assignedElements({ flatten: true }) : [child],
+      );
       expect(held.map((child) => child.matches(foot))).toEqual([true]);
       const height = dock().getBoundingClientRect().height;
       expect(height).toBeGreaterThan(0);

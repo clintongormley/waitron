@@ -10699,7 +10699,7 @@ describe("till-app: Current orders", () => {
         button.click();
         await flush(el);
         expect(original.unmarkServed).not.toHaveBeenCalled();
-        expect(notice(el).open).toBe(false);
+        expect(notice(el)?.open ?? false).toBe(false);
       },
     );
 
@@ -10731,7 +10731,7 @@ describe("till-app: Current orders", () => {
         await flush(el);
         accept({ revision: 44 });
         await flush(el);
-        expect(notice(el).open).toBe(false);
+        expect(notice(el)?.open ?? false).toBe(false);
         expect(order.party?.revision).not.toBe(44);
       },
     );
@@ -10748,15 +10748,10 @@ describe("till-app: Current orders", () => {
       expect(notice(el).open).toBe(false);
     });
 
-    it("closing its success notice dismisses Undo without changing service", async () => {
+    it("offers Undo as the only action after serving", async () => {
       const { el } = await served();
-      const button = undo(el);
-      notice(el).shadowRoot!.querySelector<HTMLButtonElement>(".close")!.click();
-      await flush(el);
-      expect(notice(el).open).toBe(false);
-      button.click();
-      await flush(el);
-      expect(api.unmarkServed).not.toHaveBeenCalled();
+      expect(notice(el).shadowRoot!.querySelector("button")).toBeNull();
+      await expect.element(undo(el)).toHaveAccessibleName("Undo");
     });
 
     describe.each(["light", "dark"] as const)("accessibility in %s", (theme) => {
@@ -10778,11 +10773,11 @@ describe("till-app: Current orders", () => {
           await flush(el);
           const toast = notice(el);
           await toast.updateComplete;
-          const button = undo(el);
-          const native = button.shadowRoot!.querySelector<HTMLButtonElement>("button")!;
-          const close = toast.shadowRoot!.querySelector<HTMLButtonElement>(".close")!;
+          const native = toast.querySelector<HTMLButtonElement>("button[data-undo-served]")!;
+          const bar = toast.shadowRoot!.querySelector<HTMLElement>('[part="toast"]')!;
           expect(innerWidth).toBe(width);
-          expect(close.getAttribute("aria-label")).toBe(locale === "es" ? "Cerrar" : "Close");
+          expect(getComputedStyle(bar).backgroundColor).toBe("rgb(35, 31, 32)");
+          expect(getComputedStyle(native).color).toBe("rgb(127, 211, 234)");
           await expect.element(native).toHaveAccessibleName(locale === "es" ? "Deshacer" : "Undo");
           expect(toast.message).toBe(locale === "es" ? "Vino · Servido" : "Vino · Served");
           const rect = toast.getBoundingClientRect();

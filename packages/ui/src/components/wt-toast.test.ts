@@ -468,9 +468,9 @@ test("the pointer over the action pauses the countdown until it leaves", async (
 const bar = (attrs = "") =>
   `<wt-toast variant="bar" open duration="0" message="Croquettes removed" ${attrs}><button slot="action">Undo</button></wt-toast>`;
 
-test("a bar shows its message as plain text in a polite region, its action, and no close button", async () => {
+test("a bar shows its message as plain text in a polite region and gives Undo as its only action", async () => {
   vi.useFakeTimers();
-  const el = (await mount(bar())) as WtToast;
+  const el = (await mount(bar('close-label="Close"'))) as WtToast;
   const message = part(el, '[role="status"] .message')!;
   expect(message.textContent).toBe("Croquettes removed");
   expect(message.tagName).not.toBe("BUTTON");
@@ -484,23 +484,46 @@ test("a bar paints its fill, text, shape and shadow from tokens", async () => {
   const el = await mount(bar());
   host.style.setProperty("--wt-color-text", "rgb(1, 2, 3)");
   host.style.setProperty("--wt-color-surface", "rgb(4, 5, 6)");
+  host.style.setProperty("--wt-color-toast-bar", "rgb(7, 8, 9)");
+  host.style.setProperty("--wt-color-on-toast-bar", "rgb(10, 11, 12)");
+  host.style.setProperty("--wt-color-toast-bar-action", "rgb(13, 14, 15)");
   host.style.setProperty("--wt-radius-md", "7px");
-  host.style.setProperty("--wt-shadow-2", "rgb(7, 8, 9) 0px 2px 3px 0px");
+  host.style.setProperty("--wt-shadow-2", "rgb(16, 17, 18) 0px 2px 3px 0px");
   host.style.setProperty("--wt-toast-bar-height", "61px");
   host.style.setProperty("--wt-toast-bar-font-size", "13px");
   host.style.setProperty("--wt-tap-min", "47px");
   host.style.setProperty("--wt-font-weight-bold", "800");
   const toast = getComputedStyle(part(el, ".toast")!);
-  expect(toast.backgroundColor).toBe("rgb(1, 2, 3)");
-  expect(toast.color).toBe("rgb(4, 5, 6)");
+  expect(toast.backgroundColor).toBe("rgb(7, 8, 9)");
+  expect(toast.color).toBe("rgb(10, 11, 12)");
   expect(toast.borderTopLeftRadius).toBe("7px");
-  expect(toast.boxShadow).toBe("rgb(7, 8, 9) 0px 2px 3px 0px");
+  expect(toast.boxShadow).toBe("rgb(16, 17, 18) 0px 2px 3px 0px");
   expect(toast.minHeight).toBe("61px");
   expect(toast.fontSize).toBe("13px");
   const action = getComputedStyle(el.querySelector("button")!);
-  expect(action.color).toBe("rgb(4, 5, 6)");
+  expect(action.color).toBe("rgb(13, 14, 15)");
   expect(action.fontWeight).toBe("800");
   expect(action.minHeight).toBe("47px");
+});
+
+test.each([
+  ["light", "0px"],
+  ["dark", "1px"],
+])("a bar has the right border width in %s", async (theme, borderWidth) => {
+  const el = await mount(bar());
+  host.setAttribute("data-theme", theme);
+  const toast = getComputedStyle(part(el, ".toast")!);
+  expect(toast.borderTopWidth).toBe(borderWidth);
+  if (theme === "dark") expect(toast.borderTopColor).toBe("rgb(51, 57, 69)");
+});
+
+test("a bar gives a disabled action the shared disabled treatment", async () => {
+  const el = await mount(bar());
+  host.style.setProperty("--wt-opacity-disabled", "0.3");
+  const action = el.querySelector<HTMLButtonElement>("button")!;
+  action.disabled = true;
+  expect(getComputedStyle(action).opacity).toBe("0.3");
+  expect(getComputedStyle(action).cursor).toBe("not-allowed");
 });
 
 test("a bar keeps its action one and a half small spaces from its end, and its message a large space from its start", async () => {

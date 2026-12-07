@@ -29,6 +29,7 @@ const SIZES: Record<ContrastGroupId, readonly [light: number, dark: number]> = {
   "disabled-text": [0, 2],
   "google-button": [5, 5],
   camera: [1, 1],
+  "toast-bar": [2, 2],
   "calendar-text": [18, 18],
   "calendar-days": [1, 1],
   "table-text": [5, 5],
@@ -74,8 +75,8 @@ describe("the rule groups", () => {
   }
 
   test("all the rules, in table order", () => {
-    expect(allRules("light")).toHaveLength(415);
-    expect(allRules("dark")).toHaveLength(424);
+    expect(allRules("light")).toHaveLength(417);
+    expect(allRules("dark")).toHaveLength(426);
     expect(allRules("dark")).toEqual(CONTRAST_GROUPS.flatMap((group) => rulesIn(group.id, "dark")));
   });
 

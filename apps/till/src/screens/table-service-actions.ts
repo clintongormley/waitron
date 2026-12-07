@@ -384,10 +384,6 @@ export class TableServiceActions {
       inPrintChoice,
       this.host.groupCommandBusy,
       (command) => void this.#undoServed(command),
-      () => {
-        this.host.servedCommand = null;
-        clearTimeout(this.#servedTimer);
-      },
     );
   }
 

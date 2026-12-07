@@ -8,43 +8,41 @@ export function servedToast(
   inPrintChoice: boolean,
   busy: boolean,
   undoServed: (command: ServedCommand) => void,
-  close: () => void,
 ): TemplateResult {
-  const undo =
+  const dish = served?.items.length === 1 ? served.names[0] : undefined;
+  const message =
     served === null
-      ? nothing
-      : keyed(
-          served,
-          html`<wt-button
-            slot=${inPrintChoice ? nothing : "action"}
-            variant=${inPrintChoice ? "ghost" : "secondary"}
-            data-undo-served
-            ?disabled=${busy}
-            @click=${() => undoServed(served)}
-            >${t("expo.undo")}</wt-button
-          >`,
-        );
-  if (inPrintChoice) {
-    const dish = served?.items.length === 1 ? served.names[0] : undefined;
-    const message =
-      served === null
-        ? ""
+      ? ""
+      : !inPrintChoice
+        ? [...served.names, t("table.row_served")].join(" · ")
         : dish === undefined
           ? t("table.row_served")
           : fill(t("meal_end.served_named"), { dish });
-    return html`<div class=${served === null ? "" : "print-served"} data-print-served>
-      <span role="status">${message}</span>${undo}
-    </div>`;
-  }
   return html`<wt-toast
-    class="submitted-toast"
-    data-served-toast
-    .duration=${0}
-    .open=${served !== null}
-    .message=${served === null ? "" : [...served.names, t("table.row_served")].join(" · ")}
-    close-label=${t("table.submitted_close")}
-    @wt-close=${close}
+    class=${inPrintChoice && served !== null ? "print-served" : nothing}
+    slot=${inPrintChoice ? nothing : "served-undo"}
+    ?data-print-served=${inPrintChoice}
+    ?data-served-toast=${!inPrintChoice}
+    variant="bar"
+    duration="0"
+    ?open=${served !== null}
+    .message=${message}
   >
-    ${undo}
+    ${
+      served === null
+        ? nothing
+        : keyed(
+            served,
+            html`<button
+              slot="action"
+              type="button"
+              data-undo-served
+              ?disabled=${busy}
+              @click=${() => undoServed(served)}
+            >
+              ${t("expo.undo")}
+            </button>`,
+          )
+    }
   </wt-toast>`;
 }

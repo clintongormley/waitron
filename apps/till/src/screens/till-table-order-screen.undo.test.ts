@@ -18,6 +18,7 @@ import {
   beer,
   burger,
   flan,
+  lastAddedStep,
   mount,
   resized,
   showView,
@@ -89,7 +90,9 @@ it("Remove shows the bar first in the dock, and Undo puts back the same dish wit
   expect(undoButton(el).textContent).toBe("Undo");
   const dock = el.shadowRoot!.querySelector("[data-order-dock]")!;
   expect(bar(el)!.parentElement).toBe(dock);
-  expect(dock.firstElementChild).toBe(bar(el));
+  expect([...dock.children].find((child) => child.getBoundingClientRect().height > 0)).toBe(
+    bar(el),
+  );
   const barBox = bar(el)!.getBoundingClientRect();
   const dockBox = dock.getBoundingClientRect();
   expect(barBox.left - dockBox.left - dock.clientLeft).toBe(12);
@@ -105,6 +108,38 @@ it("Remove shows the bar first in the dock, and Undo puts back the same dish wit
     place: { kind: "new", slot: 1 },
   });
   expect(bar(el)).toBeNull();
+});
+
+it("keeps the served announcement in place and shows only Undo when the order has no foot actions", async () => {
+  const { el } = await mount({ draftStore: null, canSettle: false });
+  const served = document.createElement("wt-toast");
+  served.slot = "served-undo";
+  served.variant = "bar";
+  served.duration = 0;
+  const undo = document.createElement("button");
+  undo.slot = "action";
+  undo.textContent = "Undo";
+  served.append(undo);
+  el.append(served);
+  await served.updateComplete;
+
+  const announcement = served.shadowRoot!.querySelector('[role="status"]')!;
+  const slot = served.assignedSlot;
+  expect.soft(slot).not.toBeNull();
+  expect(announcement.textContent).toBe("");
+  expect(el.shadowRoot!.querySelector("[data-order-dock]")).toBeNull();
+
+  el.servedUndoPending = true;
+  served.message = "Flan · Served";
+  served.open = true;
+  await el.updateComplete;
+  await served.updateComplete;
+
+  const dock = el.shadowRoot!.querySelector("[data-order-dock]")!;
+  expect.soft(dock.querySelector("wt-foot-button-bar")).toBeNull();
+  expect(served.assignedSlot).toBe(slot);
+  expect(announcement.textContent?.trim()).toBe("Flan · Served");
+  await expect.element(undo).toBeVisible();
 });
 
 it("the opened row's bin offers Undo, in Spanish too", async () => {
@@ -291,6 +326,58 @@ it("a flush, as Send or a bill switch runs, ends the bar and saves the removal",
   await settled(el);
   expect(bar(el)).toBeNull();
   expect(savedIds(server)).toEqual(["offer-beer"]);
+});
+
+it("on a phone, the Menu bin offers Undo in the menu and restores the dish there", async () => {
+  await page.viewport(390, 844);
+  const draft = new DraftStore();
+  draft.loadFrom("draft", [{ product: beer, quantity: "2" }]);
+  const el = await open(draft, {}, 390);
+  await showView(el, "menu");
+  draft.addProduct(burger, "1");
+  await settled(el);
+  const sheet = el.shadowRoot!.querySelector("[data-menu-sheet]")!;
+  await userEvent.click(await lastAddedStep(sheet, -1));
+  expect(draft.lines.map(({ product }) => product.id)).toEqual(["beer"]);
+  const offer = sheet.querySelector("[data-undo-bar]");
+  expect(offer?.getAttribute("message")).toBe("Burger removed");
+  const foot = sheet.querySelector("wt-foot-button-bar")!;
+  expect(foot.getBoundingClientRect().top - offer!.getBoundingClientRect().bottom).toBe(10);
+  await userEvent.click(offer!.querySelector<HTMLButtonElement>("[data-undo]")!);
+  expect(draft.lines.map(({ product, quantity }) => [product.id, quantity])).toEqual([
+    ["beer", "2"],
+    ["burger", "1"],
+  ]);
+  expect(sheet.querySelector("[data-undo-bar]")).toBeNull();
+});
+
+it("disables the phone Menu's quantity and Remove controls when draft edits are blocked", async () => {
+  await page.viewport(390, 844);
+  const draft = new DraftStore();
+  draft.loadFrom("draft", []);
+  const el = await open(draft, {}, 390);
+  await showView(el, "menu");
+  draft.addProduct(burger, "1");
+  await settled(el);
+  el.draftActionsAllowed = false;
+  await settled(el);
+  const sheet = el.shadowRoot!.querySelector("[data-menu-sheet]")!;
+  expect((await lastAddedStep(sheet, -1)).disabled).toBe(true);
+  expect((await lastAddedStep(sheet, 1)).disabled).toBe(true);
+});
+
+it("switching from phone Menu to Order ends its Undo offer and saves the removal", async () => {
+  await page.viewport(390, 844);
+  const { server, sync, el } = await synced(390);
+  await showView(el, "menu");
+  const sheet = el.shadowRoot!.querySelector("[data-menu-sheet]")!;
+  expect(sync.store.lastAdded?.product.id).toBe("flan");
+  await userEvent.click(await lastAddedStep(sheet, -1));
+  expect(sheet.querySelector("[data-undo-bar]")).not.toBeNull();
+  await showView(el, "order");
+  await vi.waitFor(() => expect(server.saveDraft).toHaveBeenCalledOnce());
+  expect(savedIds(server)).toEqual(["offer-beer"]);
+  expect(bar(el)).toBeNull();
 });
 
 it("on a phone, Menu hides the dock, so it ends the bar and the removal saves", async () => {

@@ -7,7 +7,7 @@ test("the contrast rules build when their module loads", async () => {
   const { THEME_RULES, CONTRAST_GROUPS } = await import("./contrast-rules.js");
   expect(THEME_RULES.light).toHaveLength(120);
   expect(THEME_RULES.dark).toHaveLength(128);
-  expect(CONTRAST_GROUPS).toHaveLength(30);
+  expect(CONTRAST_GROUPS).toHaveLength(31);
 });
 
 test("Waitron's values are read from the token text when their module loads", async () => {

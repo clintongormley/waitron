@@ -40,11 +40,15 @@ describe.each(["light", "dark"] as const)("wt-toast a11y (%s theme)", (theme) =>
 });
 
 describe.each(["light", "dark"] as const)("wt-toast bar a11y (%s theme)", (theme) => {
-  test("an open bar with its action", async () => {
-    await mountThemed(
+  test("the teal Undo action is readable on a dark bar", async () => {
+    const el = await mountThemed(
       '<wt-toast variant="bar" open duration="0" message="Croquettes removed"><button slot="action">Undo</button></wt-toast>',
       theme,
     );
+    const toast = el.shadowRoot!.querySelector(".toast")!;
+    const action = el.querySelector("button")!;
+    expect(getComputedStyle(toast).backgroundColor).toBe("rgb(35, 31, 32)");
+    expect(getComputedStyle(action).color).toBe("rgb(127, 211, 234)");
     await expectNoA11yViolations(host);
   });
 });

@@ -46,7 +46,7 @@ it("keeps the browser menu off the last-added dish during a touch hold", async (
   expect(touchContextMenu(detail(el))).toBe(true);
 });
 
-it("A738 last-added steps exactly its saved line and removes it at one", async () => {
+it("A738 last-added steps exactly its line and hands removal of that line to its host", async () => {
   const { el, store } = await mount();
   const first = store.lines[0]!;
   store.addProduct(dish, "1");
@@ -60,10 +60,16 @@ it("A738 last-added steps exactly its saved line and removes it at one", async (
   await el.updateComplete;
   expect(latest.quantity).toBe("1");
   expect((await step(el, -1)).getAttribute("aria-label")).toBe("Remove Staff soup");
+  const removal = new Promise<CustomEvent>((resolve) =>
+    el.parentElement!.addEventListener(
+      "remove-last-added",
+      (event) => resolve(event as CustomEvent),
+      { once: true },
+    ),
+  );
   await userEvent.click(await step(el, -1));
-  await el.updateComplete;
-  expect(store.lines).toEqual([first]);
-  expect(el.shadowRoot!.querySelector("[data-last-added]")).toBeNull();
+  expect((await removal).detail.line).toBe(latest);
+  expect(store.lines).toEqual([first, latest]);
 });
 it.each(["weight", "fractional"])(
   "A738 last-added never offers whole steps for %s",
