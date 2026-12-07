@@ -65,6 +65,7 @@ export const deviceProfilesListStyles = css`
 
 const SEPARATOR = "\u00a0· ";
 const SUMMARY_LENGTH = 5;
+const PHONE_SUMMARY_LENGTH = 3;
 const SHORT_CAPABILITIES: Partial<Record<CapabilityFlag, StringKey>> = {
   "take-orders": "device_profiles.list.orders",
   "take-cash": "device_profiles.list.cash",
@@ -215,11 +216,15 @@ function capabilityLabels(
       }),
     ),
   ];
-  const extra = labels.length - SUMMARY_LENGTH;
-  const compact = labels.slice(0, SUMMARY_LENGTH);
-  if (extra > 0) compact.push(fill("device_profiles.more_capabilities", { count: String(extra) }));
+  const compact = (limit: number) => {
+    const extra = labels.length - limit;
+    const shown = labels.slice(0, limit);
+    if (extra > 0) shown.push(fill("device_profiles.more_capabilities", { count: String(extra) }));
+    return shown.join(SEPARATOR) || t("device_profiles.no_capabilities");
+  };
   return {
-    compact: compact.join(SEPARATOR) || t("device_profiles.no_capabilities"),
+    compact: compact(SUMMARY_LENGTH),
+    phone: compact(PHONE_SUMMARY_LENGTH),
     full: [
       ...new Set([...labels, ...known.map((flag) => t(`device_profiles.capability.${flag}`))]),
     ].join(SEPARATOR),
@@ -300,7 +305,7 @@ function profileList(context: DeviceProfilesList) {
   const phoneRow = (profile: DeviceProfile): TablePhoneRow => {
     const { kind, scope, caps } = summary(profile);
     const kitchen = isSharedDisplay(profile.formFactor);
-    let details = kitchen ? scope : caps.compact;
+    let details = kitchen ? scope : caps.phone;
     if (!matches([profile.name, kind, details])) {
       if (kitchen) details = `${scope}${SEPARATOR}${caps.full}`;
       else if (matches([profile.name, kind, caps.full])) details = caps.full;

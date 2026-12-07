@@ -835,8 +835,8 @@ know which objects are table columns, so every object with that literal key is h
 data column must take another key.
 
 **Long dashboard tables keep their controls and column headings while their rows scroll.** The
-dashboard's main column supplies `--wt-table-max` (and, at the drawer breakpoint,
-`--wt-table-bleed-inline`); `wt-dialog` resets both, so the dialog body owns its scrolling. Outside
+dashboard's main column supplies `--wt-table-max`. The table card and toolbar share the same inline
+edges. `wt-dialog` resets `--wt-table-max` and `--wt-table-bleed-inline`, so the dialog body owns its scrolling. Outside
 the dashboard a table grows unless its caller caps it. Guards: the capped-table cases in
 `packages/ui/src/components/wt-data-table.test.ts`, heading resize and reconnect cases in
 `wt-data-table.lifecycle.test.ts`, both-theme cases in `wt-data-table.a11y.test.ts`, and the shell's
