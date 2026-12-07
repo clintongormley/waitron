@@ -83,12 +83,24 @@ it.each(["ca-ES", "ca-ES-valencia"])(
   "words the saved timing warning and product counts in %s",
   (locale) => {
     expect(t("courses.warn_after", locale)).toBe(
-      "En espera · aviseu si no s’envia {n} min després de servir els plats anteriors",
+      "En espera · avisa si no s’envia {n} min després de servir els plats anteriors",
     );
     expect(t("courses.product_count_one", locale)).toBe("{count} producte");
     expect(t("courses.product_count", locale)).toBe("{count} productes");
   },
 );
+
+it.each([
+  ["ca-ES", "En espera · avisa quan se serveixin els plats anteriors"],
+  ["ca-ES-valencia", "En espera · avisa quan se servisquen els plats anteriors"],
+])("words the immediate timing warning in %s", (locale, words) => {
+  expect(t("courses.warn_at_once", locale)).toBe(words);
+});
+
+it("uses Valencian purpose wording in the Units help", () => {
+  expect(t("units.help", "ca-ES-valencia")).toContain("per a editar la unitat");
+  expect(t("units.help", "ca-ES-valencia")).toContain("per a moure els productes");
+});
 
 it.each(["ca-ES", "ca-ES-valencia"])("uses the on-screen action labels in help in %s", (locale) => {
   expect(t("units.help", locale)).toContain(`«${t("units.products", locale)}»`);

@@ -13,8 +13,8 @@ export const catalanCataloguePages = {
   "courses.timing_help":
     "«Prepareu ara» envia els plats amb la comanda. Els plats «En espera» també s’envien amb la comanda, excepte si queden plats anteriors de tipus «Prepareu ara» o «En espera» per servir, o si ja hi ha plats del mateix ordre en espera. El personal de sala pot enviar a la cuina els plats que estan en espera. «Prepareu ara, en qualsevol moment» envia els plats amb la comanda sense endarrerir els plats en espera ni els seus avisos.",
   "courses.warn_after":
-    "En espera · aviseu si no s’envia {n} min després de servir els plats anteriors",
-  "courses.warn_at_once": "En espera · aviseu quan se serveixin els plats anteriors",
+    "En espera · avisa si no s’envia {n} min després de servir els plats anteriors",
+  "courses.warn_at_once": "En espera · avisa quan se serveixin els plats anteriors",
   "courses.when_at_table": "Quan es demana a taula",
   "extras.add": "Afegeix una llista d’extres",
   "extras.description":
@@ -114,7 +114,7 @@ export const valencianCataloguePages = {
   "courses.description":
     "L’ordre en què se servixen els plats i quins esperen a taula fins que el personal de sala els envia a la cuina.",
   "courses.hold_group": "En espera fins que s’envie, amb avís",
-  "courses.warn_at_once": "En espera · aviseu quan se servisquen els plats anteriors",
+  "courses.warn_at_once": "En espera · avisa quan se servisquen els plats anteriors",
   "extras.add": "Afig una llista d’extres",
   "extras.description":
     "Productes que el client pot afegir a un plat, com ara una ració de creïlles o una dosi extra de café. Cada extra té la seua pròpia línia en el compte, amb preu i IVA. Per a oferir una tria gratuïta, com ara el punt de cocció, feu servir les",
@@ -130,6 +130,8 @@ export const valencianCataloguePages = {
   "units.delete_in_use_one": "Es ven 1 producte en esta unitat.",
   "units.delete_irreversible":
     "No es ven cap producte en esta unitat. No es pot desfer l’eliminació.",
+  "units.help":
+    "Obriu una fila per a editar la unitat. Obriu «Productes» per a moure els productes que la fan servir abans d’eliminar-la.",
   "units.in_use_empty": "No es ven cap producte en esta unitat.",
   "units.in_use_title": "Productes venuts en esta unitat",
 } satisfies Partial<Record<StringKey, string>>;
