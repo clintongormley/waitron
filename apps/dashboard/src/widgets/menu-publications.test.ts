@@ -249,9 +249,9 @@ describe("a menu's scheduled versions", () => {
       const repeated = cell(el, "time-v-lunch-4");
       expect.soft(repeated).toContain("25 d’oct.");
       expect.soft(repeated).toMatch(/02:30 \(UTC\+01:00\)$/);
-      await openCancel(el);
+      await openCancel(el, "v-lunch-4");
       expect(inShadow(el, "cancel-question")?.textContent?.trim()).toContain(
-        "8 d’oct. 2026, 08:00",
+        "25 d’oct. 2026, 02:30 (UTC+01:00)?",
       );
     },
   );
@@ -1083,6 +1083,16 @@ describe("overtakeSentence", () => {
       "Version 4, scheduled for 25 Oct 2026, 02:30 (UTC+01:00), must go live after this one.",
     );
   });
+
+  it.each(["ca-ES", "ca-ES-valencia"])(
+    "names the repeated hour and version that must go live first in %s",
+    (locale) => {
+      setLocale(locale);
+      expect(overtakeSentence([V4_IN_THE_WAY], "now", queue())).toContain(
+        "25 d’oct. 2026, 02:30 (UTC+01:00), s’ha de publicar primer.",
+      );
+    },
+  );
 
   it("names several versions on each side, the lower ones first", () => {
     expect(overtakeSentence([V4_IN_THE_WAY, V3_IN_THE_WAY, V2_IN_THE_WAY], 1, queue())).toBe(

@@ -21,7 +21,7 @@ export const catalanMenuPublishing = {
   "menu_publications.cancel_dialog": "Cancel·la aquesta versió…",
   "menu_publications.cancel_heading": "Cancel·la una versió programada",
   "menu_publications.cancel_question":
-    "Vols cancel·lar la versió {number} ({time})? El número no es tornarà a fer servir.",
+    "Vols cancel·lar la versió {number}, amb publicació prevista el {time}? El número no es tornarà a fer servir.",
   "menu_publications.keep": "Conserva-la",
   "menu_publications.schedule": "Publica més tard",
   "menu_publications.schedule_heading": "Programa la publicació de {menu}",
@@ -43,13 +43,15 @@ export const catalanMenuPublishing = {
   "menu_publications.occurrence_earlier": "Primer cop: {time} (UTC{offset})",
   "menu_publications.occurrence_later": "Segon cop: {time} (UTC{offset})",
   "menu_publications.in_the_way_item": "{number} ({time})",
-  "menu_publications.in_the_way_earlier": "La versió {number} ({time}) s’ha de publicar primer.",
+  "menu_publications.in_the_way_earlier":
+    "La versió {number}, amb publicació prevista el {time}, s’ha de publicar primer.",
   "menu_publications.in_the_way_earlier_many": "Les versions {list} s’han de publicar primer.",
   "menu_publications.in_the_way_later":
-    "La versió {number} ({time}) s’ha de publicar després d’aquesta.",
+    "La versió {number}, amb publicació prevista el {time}, s’ha de publicar després d’aquesta.",
   "menu_publications.in_the_way_later_many":
     "Les versions {list} s’han de publicar després d’aquesta.",
-  "menu_publications.in_the_way_now": "La versió {number} ({time}) s’ha de publicar primer.",
+  "menu_publications.in_the_way_now":
+    "La versió {number}, amb publicació prevista el {time}, s’ha de publicar primer.",
   "menu_publications.in_the_way_now_many": "Les versions {list} s’han de publicar primer.",
   "menu_publications.move": "Canvia l’hora",
   "menu_publications.move_dialog": "Canvia l’hora…",
@@ -138,7 +140,7 @@ export const valencianMenuPublishing = {
 
   "menu_publications.cancel_dialog": "Cancel·la esta versió…",
   "menu_publications.cancel_question":
-    "Vols cancel·lar la versió {number} ({time})? El número no es tornarà a usar.",
+    "Vols cancel·lar la versió {number}, amb publicació prevista el {time}? El número no es tornarà a usar.",
   "menu_publications.schedule_intro":
     "La carta de la previsualització es publicarà el dia i a l’hora que tries, segons el rellotge del local ({zone}).",
   "menu_publications.time_repeated":
@@ -146,7 +148,7 @@ export const valencianMenuPublishing = {
   "menu_publications.occurrence_earlier": "Primera volta: {time} (UTC{offset})",
   "menu_publications.occurrence_later": "Segona volta: {time} (UTC{offset})",
   "menu_publications.in_the_way_later":
-    "La versió {number} ({time}) s’ha de publicar després d’esta.",
+    "La versió {number}, amb publicació prevista el {time}, s’ha de publicar després d’esta.",
   "menu_publications.in_the_way_later_many":
     "Les versions {list} s’han de publicar després d’esta.",
   "menu_publications.move_intro":
