@@ -208,7 +208,7 @@ disposable guest is qualified (watcher, 2026-11-09 08:20). CI still passes
 
 PR planning (`changes`) uses a server guest only on the first attempt of a same-repository
 PR, with server mode and the existing selected-head and hosted-attempt gates. The published
-snapshot must show no waiting server jobs and fewer occupied slots than usable slots.
+snapshot must show no waiting server jobs and fewer occupied slots than the slots it offers to new work (`slots`).
 Absent, partial or zero capacity selects GitHub. The capacity variable must contain valid JSON,
 as must the existing hosted-attempt variable. This placement uses the snapshot available before
 the planner starts. Later planner attempts, forks, pushes, schedules and manual runs use GitHub.
@@ -266,8 +266,8 @@ renew an expired token.
 | --- | --- | --- |
 | [Variable API](https://docs.github.com/en/rest/actions/variables#get-a-repository-variable) | “Variables” repository permissions (read) | Grant the capacity credential this read permission. |
 
-The controller publishes `DISPOSABLE_TESTS_CAPACITY`: observed time, usable server slots,
-occupied slots and waiting jobs, plus hosted counts. Preparation and manual work occupy capacity.
+The controller publishes `DISPOSABLE_TESTS_CAPACITY`: observed time, the slots it offers to new work (`slots`),
+occupied slots and waiting jobs, plus hosted counts; a controller with A1910's change also publishes its usable slots as `serverSlots`. Preparation and manual work occupy capacity.
 A controller with the [A1831 publisher change](../superpowers/plans/2026-12-03-a1831-server-health-full-pool.md)
 counts each promised or admitted job once. If a promise clears before the worker takes the slot,
 the next reading can show that slot as free. Earlier controllers count the job from the time its
@@ -417,7 +417,8 @@ The independent Server health workflow runs on GitHub every five minutes, or by 
 dispatch, on trusted `main` only. Its `recover-planners` command can cancel and retry an
 untouched, current-head PR's first attempt when its server `changes` job has waited five
 minutes without assignment. It skips runs already marked for hosted recovery and a server
-whose capacity snapshot under five minutes old shows every positive slot occupied.
+whose capacity snapshot under five minutes old shows one or more usable slots, all occupied,
+counting `serverSlots` as the usable slots when the snapshot carries it, else `slots`.
 The recovery step reads the current capacity variable with its dedicated read credential.
 If the credential is absent or the read fails, it uses the workflow snapshot. The log names
 the source and reports the observation's age and slot counts when available.
@@ -482,10 +483,10 @@ moving queue if at least that many server jobs got runners and started in the fi
 the scan. Those jobs are counted from the queued and running CI runs the scan read, and from
 those of the first 100 completed CI runs GitHub lists that were updated in the last five minutes.
 GitHub lists completed runs newest-created first, so a re-run of a run created before those 100 is
-not read. The check requires a complete queued workflow list, readable job inventories and a
-readable completed run list to confirm the queue is moving. It reads completed runs only when a
-current observation shows free slots, neither inventory gap occurred, and some waiting run has no
-recent pickup of its own. An individual run can stay out of the alarm indefinitely while recent
+not read. The check requires a readable completed run list to confirm the queue is moving. The
+check counts the starts it read even when the queued workflow list is short or a job list is
+unreadable. It reads completed runs only when a current observation shows free
+slots and some waiting run has no recent pickup of its own. An individual run can stay out of the alarm indefinitely while recent
 starts cover the free slots. Once fewer starts remain in the five-minute window than slots are
 free, the next check raises the alarm for waiting runs without a recent pickup of their own.
 When `check` finds a waiting job old enough to raise the alarm, it reads the current capacity
@@ -494,8 +495,10 @@ workflow snapshot if that read is unavailable. On an alarm, the job log and step
 controller's occupied and promised counts and the UTC time it read them, when the chosen observation carries
 `serverOccupied`, `serverPromised` and `serverOccupancyObservedAt` (Unix milliseconds). With an older
 publisher, the alert says the breakdown is unavailable. The observed total and age still appear
-in the capacity line. A snapshot with zero slots cannot establish that the pool is full. The
-machine-local stall watcher reports failed health workflows for intervention.
+in the capacity line. During a GitHub API quota hold the controller offers zero slots to new
+work. When the snapshot carries `serverSlots`, the controller's usable slots, the check and
+planner rescue judge the pool by it. A snapshot with zero slots and no `serverSlots` cannot establish that the pool is
+full. The machine-local stall watcher reports failed health workflows for intervention.
 `check` accepts a short queued workflow list after its existing reread and
 logs `Queued workflow discovery count shortfall` with counts and IDs. Running lists and job
 lists stay strict. A partial no-stall answer stays green, says that unread runs may hold

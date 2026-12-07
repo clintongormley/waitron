@@ -515,16 +515,19 @@ function currentServerCapacity(options, checkingQueue = false) {
   } catch {
     capacity = undefined;
   }
-  const { slots, serverRunning, observedAt } = capacity ?? {};
+  const { slots, serverSlots, serverRunning, observedAt } = capacity ?? {};
+  // During a quota hold `slots` offers nothing to new work; `serverSlots` is the usable pool.
+  const pool = Number.isSafeInteger(serverSlots) && serverSlots >= 0 ? serverSlots : slots;
   const age = (options.now ?? Date.now()) - observedAt;
   const readable = [slots, serverRunning, observedAt].every(Number.isSafeInteger);
   if (readable && (checkingQueue || validCapacity(capacity)))
     options.report?.(
-      `${checkingQueue ? "Queue check" : "Planner rescue"} capacity: ${serverRunning}/${slots} server slots occupied; observation age ${age} ms.`,
+      `${checkingQueue ? "Queue check" : "Planner rescue"} capacity: ${serverRunning}/${pool} server slots occupied; observation age ${age} ms${slots === 0 && pool > 0 ? "; no slots offered to new work" : ""}.`,
     );
   else if (checkingQueue) options.report?.("Queue check capacity unavailable.");
-  const current = readable && slots > 0 && serverRunning >= 0 && age >= 0 && age < 300_000;
-  return { observation: capacity, current: current ? capacity : undefined };
+  const current =
+    readable && slots >= 0 && pool > 0 && serverRunning >= 0 && age >= 0 && age < 300_000;
+  return { observation: capacity, current: current ? { ...capacity, slots: pool } : undefined };
 }
 
 function controllerOccupancy(observation) {
@@ -869,7 +872,7 @@ export async function healthCommand(command, requestOptions, { report, output, r
           );
         const candidates = state.waitingRuns.filter((run) => !waitingWithRecentPickup.has(run.id));
         let pickups;
-        if (capacity && candidates.length && !short && !unreadableRuns.length) {
+        if (capacity && candidates.length) {
           try {
             const completed = await completedServerPickups(options, state.scanStartedAt);
             pickups = [
