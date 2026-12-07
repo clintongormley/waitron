@@ -34,7 +34,7 @@ import { countedExtraText, trimQuantity } from "../widgets/dish-format.js";
 import { savedDishChoices } from "../widgets/option-snapshot.js";
 import type { PayLine, PayRefusal } from "../widgets/bill-pay-dialog.js";
 import type { ItemsPart } from "./pay-for-items.js";
-import { apartInSetMenus, heldDiscountIds, tabLinePortionKey } from "./portion-groups.js";
+import { apartInSetMenus, tabLineHeldDiscountIds, tabLinePortionKey } from "./portion-groups.js";
 import { discountsOf } from "./discount-check-words.js";
 
 /** What the operator chose to pay. A pick with no `units` is the whole line. An equal share names
@@ -446,19 +446,7 @@ export function itemsPayLines(
   discounts: readonly PendingDiscountView[],
 ): PayLine[] {
   const heldKey = (line: TabLine) =>
-    tabLinePortionKey(
-      line,
-      lines,
-      heldDiscountIds(
-        {
-          lineId: line.id,
-          extras: lines
-            .filter((extra) => extra.parentLineNo === line.lineNo)
-            .map((extra) => ({ lineId: extra.id })),
-        },
-        discounts,
-      ),
-    );
+    tabLinePortionKey(line, lines, tabLineHeldDiscountIds(line, lines, discounts));
   if (setMenus === undefined) return payLines(lines, name, undefined, heldKey);
   const menus = new Set(setMenus.setMenus.map(({ lineId }) => lineId));
   const menuByDish = new Map<string, NonNullable<PayLine["setMenu"]>>();

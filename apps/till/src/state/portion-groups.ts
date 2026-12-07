@@ -82,10 +82,12 @@ export function portionLineFacts(line: TabLine) {
   ];
 }
 
+const extrasOf = (dish: TabLine, lines: readonly TabLine[]) =>
+  lines.filter((line) => line.parentLineNo === dish.lineNo);
+
 /** The facts of a dish line, its extras and `shown` that serving it does not change. */
 function unservedFacts(dish: TabLine, lines: readonly TabLine[], shown: unknown) {
-  const extras = lines
-    .filter((line) => line.parentLineNo === dish.lineNo)
+  const extras = extrasOf(dish, lines)
     .map((extra) => JSON.stringify(portionLineFacts(extra)))
     .sort();
   return [
@@ -200,6 +202,18 @@ export function heldDiscountIds(
     .filter(({ lineIds }) => lineIds.some((id) => own.has(id)))
     .map(({ id }) => id)
     .sort();
+}
+
+/** {@link heldDiscountIds} for a bill line, its extras found among `lines`. */
+export function tabLineHeldDiscountIds(
+  dish: TabLine,
+  lines: readonly TabLine[],
+  discounts: readonly PendingDiscountView[],
+): string[] {
+  return heldDiscountIds(
+    { lineId: dish.id, extras: extrasOf(dish, lines).map((extra) => ({ lineId: extra.id })) },
+    discounts,
+  );
 }
 
 /** What besides the dish keeps sent portions apart, as {@link sentRowPortionKey}'s `shown`: each

@@ -7,6 +7,7 @@ import {
   sentPortionsApart,
   sentRowId,
   sentRowPortionKey,
+  tabLineHeldDiscountIds,
   tabLinePortionKey,
 } from "./portion-groups.js";
 import { withRowRequestedAt } from "../../test/kitchen-stamps.js";
@@ -433,6 +434,13 @@ describe("A803 portion grouping: sent rows", () => {
       const slices = [withCheese("b1", 1, "c1"), withCheese("b2", 2, "c2")];
       expect(rowsOf(slices, [], known)).toEqual([["b1", "b2"]]);
       expect(rowsOf(slices, [free("d1", ["c1"])], known)).toEqual([["b1"], ["b2"]]);
+    });
+
+    it("tabLineHeldDiscountIds finds a bill line's discounts on it and on its own extras only", () => {
+      const bill = [line("b1", 1), cheese("c1", 1), line("b2", 2), cheese("c2", 2)];
+      const discounts = [free("d2", ["c2"]), free("d1", ["c1"]), free("d0", ["b1"])];
+      expect(tabLineHeldDiscountIds(bill[0]!, bill, discounts)).toEqual(["d0", "d1"]);
+      expect(tabLineHeldDiscountIds(bill[2]!, bill, discounts)).toEqual(["d2"]);
     });
 
     it("draws one row per portion once a moved whole-bill discount gives each line its own share", () => {

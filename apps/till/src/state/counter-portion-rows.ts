@@ -1,8 +1,7 @@
 import type { PendingDiscountView } from "@waitron/shared";
-import type { TabLine } from "../api/kitchen-api.js";
 import type { SaleLine } from "../api/order-types.js";
 import type { StoredLines } from "../widgets/basket.js";
-import { heldDiscountIds, portionGroups, tabLinePortionKey } from "./portion-groups.js";
+import { portionGroups, tabLineHeldDiscountIds, tabLinePortionKey } from "./portion-groups.js";
 import type { OrderLine } from "./working-order.js";
 
 /**
@@ -24,10 +23,6 @@ export function foldRetrievedPortions(
       : listed.lines.find(
           (dish) => dish.id === line.workingOrderLineId && (dish.parentLineNo ?? null) === null,
         );
-  const extrasOf = (dish: TabLine) =>
-    listed.lines
-      .filter((extra) => extra.parentLineNo === dish.lineNo)
-      .map((extra) => ({ lineId: extra.id }));
   const groups = portionGroups(
     lines,
     (line) => {
@@ -38,7 +33,7 @@ export function foldRetrievedPortions(
         ? null
         : tabLinePortionKey(dish, listed.lines, [
             line.makeAt ?? null,
-            heldDiscountIds({ lineId: dish.id, extras: extrasOf(dish) }, discounts),
+            tabLineHeldDiscountIds(dish, listed.lines, discounts),
           ]);
     },
     (line) => dishOf(line)?.lineNo ?? 0,

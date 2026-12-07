@@ -4,7 +4,7 @@ import type { PartyBill } from "../api/floor-api.js";
 import type { Draft as PartyDraft, SplitSources } from "../api/drafts-api.js";
 import type { BillBalance } from "../api/payments-api.js";
 import type { TabLine } from "../api/kitchen-api.js";
-import { heldDiscountIds, tabLinePortionKey } from "../state/portion-groups.js";
+import { tabLineHeldDiscountIds, tabLinePortionKey } from "../state/portion-groups.js";
 import { allergyGuestId } from "../widgets/party-allergy-mark.js";
 
 /** What Split a table's rows are made from. */
@@ -57,14 +57,6 @@ export function fallbackPortionKeys({
   return (dish) =>
     tabLinePortionKey(dish, lines, [
       allergyGuestId(allergy, { kind: "working", id: dish.id }),
-      heldDiscountIds(
-        {
-          lineId: dish.id,
-          extras: lines
-            .filter((extra) => extra.parentLineNo === dish.lineNo)
-            .map((extra) => ({ lineId: extra.id })),
-        },
-        discounts,
-      ),
+      tabLineHeldDiscountIds(dish, lines, discounts),
     ]);
 }
