@@ -1,4 +1,4 @@
-import { css, html, nothing } from "lit";
+import { html, nothing } from "lit";
 import { customElement, property } from "lit/decorators.js";
 import { HoursView } from "@waitron/workforce/hours-ui";
 import { currentLocale, t } from "../i18n/t.js";
@@ -9,17 +9,7 @@ import "@waitron/ui/src/components/wt-top-bar.js";
 
 @customElement("till-hours-screen")
 export class TillHoursScreen extends HoursView {
-  static override styles = [
-    ...HoursView.styles,
-    ...firstReadNoticeStyles,
-    css`
-      wt-top-bar {
-        display: block;
-        margin-inline: auto;
-        max-inline-size: var(--wt-form-max-width);
-      }
-    `,
-  ];
+  static override styles = [...HoursView.styles, ...firstReadNoticeStyles];
   @property() firstRead: FirstReadView = "quiet";
   @property() backLabel = "";
 

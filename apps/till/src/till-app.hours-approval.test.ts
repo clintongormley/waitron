@@ -7,6 +7,7 @@ import type {
   AttendanceManagerQueue,
 } from "@waitron/workforce/attendance-contract";
 import { attendanceEntry, attendanceItem } from "../test/attendance-fixtures.js";
+import { asPage, expectAtEdges } from "../test/page-layout.js";
 import { clockApp, clockState, deferred, shellAction, signIn, working } from "../test/clock-app.js";
 import { TillApi } from "./api/client.js";
 import { en, es } from "./i18n/strings.js";
@@ -753,6 +754,27 @@ it("shows only the approval screen’s bar at phone width and restores More on r
     await page.viewport(size.width, size.height);
   }
 });
+
+it.each([
+  [390, 844, 0],
+  [1280, 800, 24],
+])(
+  "at %i × %i the approval screen's bar reaches the window's top and sides and its list starts %ipx in",
+  async (width, height, listStart) => {
+    const size = { width: window.innerWidth, height: window.innerHeight };
+    await page.viewport(width, height);
+    try {
+      const f = await manager({ items: [requested, disputed], finishedDays: [] });
+      asPage(f.el.parentElement!, f.el);
+      await open(f.el);
+      const root = screen(f.el)!.shadowRoot!;
+      await expectAtEdges(root.querySelector("wt-top-bar")!, "the approval screen's bar");
+      expect(root.querySelector(".list")!.getBoundingClientRect().left).toBe(listStart);
+    } finally {
+      await page.viewport(size.width, size.height);
+    }
+  },
+);
 
 it("counts a dispute the manager can edit even without a worker time to take", async () => {
   const unsolved = { ...disputed, workerVersion: undefined };

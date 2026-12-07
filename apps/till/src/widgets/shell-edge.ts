@@ -2,7 +2,8 @@ import { css } from "lit";
 
 /** The table order's foot runs to the window's sides and bottom, so the shell's box holding the
  * screen does too, and the screen pads itself back by --wt-screen-edge. A sticky box stops at its
- * scroller's padding, so that box has none. */
+ * scroller's padding, so that box has none. A drill screen with its own top bar (`drillEdge`) gets
+ * the same box, so its bar reaches the window's top and sides. */
 export const shellEdgeStyles = css`
   /* The overlay reaches the page edges while its content stays inside the page padding. */
   .drill {
@@ -15,6 +16,13 @@ export const shellEdgeStyles = css`
   .shell:has(> [data-drill-controls]) .drill {
     inset-block-end: 0;
     padding-block-end: 0;
+  }
+  /* Beside a sideways floor's job list the region already reaches the window's sides
+     (floor-bar-styles.ts), so the drill box reaches no further. */
+  @media (orientation: landscape) {
+    .drill {
+      margin-inline: calc(-1 * var(--wt-floor-job-list-margin, 0px));
+    }
   }
 
   :host([data-order-edge]:not([data-order-edge="counter"])) .shell {
@@ -56,23 +64,29 @@ export const shellEdgeStyles = css`
 const holds = (nodes: readonly Element[], name: string) =>
   nodes.some((node) => node.localName === name);
 
-/** Sets the shell's `data-order-edge` to the box holding the table order screen, "body" for the
- * shell's own children and "drill" for those in its drill slot, to "counter" where the body holds
- * the Counter, or removes it when none does. */
-export function markOrderEdge(shell: HTMLElement, drill: readonly Element[]): void {
+/** Sets the shell's `data-order-edge` to the box whose screen reaches the window's edges, "body"
+ * for the shell's own children and "drill" for those in its drill slot or when `drillEdge` says the
+ * drill's screen reaches the window's edges too, to "counter" where the body holds the Counter, or
+ * removes it when none does. */
+export function markOrderEdge(
+  shell: HTMLElement,
+  drill: readonly Element[],
+  drillEdge = false,
+): void {
   const body = [...shell.children].filter((node) => !node.slot);
-  const edge = holds(drill, "till-table-order-screen")
-    ? "drill"
-    : holds(body, "till-table-order-screen")
-      ? "body"
-      : holds(body, "till-counter-screen")
-        ? "counter"
-        : null;
+  const edge =
+    drillEdge || holds(drill, "till-table-order-screen")
+      ? "drill"
+      : holds(body, "till-table-order-screen")
+        ? "body"
+        : holds(body, "till-counter-screen")
+          ? "counter"
+          : null;
   if (edge === null) shell.removeAttribute("data-order-edge");
   else shell.setAttribute("data-order-edge", edge);
 }
 
-/** Whether the shell's edge mark takes its header away: the table order draws its own head, the
- * Counter does not. */
+/** True when the shell's edge mark is set for anything but the Counter; the shell then draws no
+ * fallback bottom bar. */
 export const edgeHidesHeader = (shell: HTMLElement): boolean =>
   shell.hasAttribute("data-order-edge") && shell.getAttribute("data-order-edge") !== "counter";

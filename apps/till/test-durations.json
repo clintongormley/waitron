@@ -699,7 +699,6 @@
   "src/widgets/reprint-language-dialog.a11y.test.ts": 1.3,
   "src/widgets/reprint-language-dialog.test.ts": 1.4,
   "src/widgets/row-text.test.ts": 3.3,
-  "src/widgets/screen-card-styles.test.ts": 1.3,
   "src/widgets/seat-dialog.a11y.test.ts": 1.6,
   "src/widgets/seat-dialog.test.ts": 3.2,
   "src/widgets/seat-dialog.unsaved.test.ts": 2,

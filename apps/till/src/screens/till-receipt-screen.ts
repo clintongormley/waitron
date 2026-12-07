@@ -173,6 +173,11 @@ export const receiptScreenStyles = css`
 
   .receipt-screen {
     --receipt-rows-width: min(100%, var(--wt-till-ticket-column-width) + 2 * var(--wt-space-1));
+    --receipt-edge: var(--wt-screen-edge, 0px);
+  }
+
+  .receipt-screen::part(body) {
+    padding-inline: var(--receipt-edge);
   }
 
   /* The bar caps Back at a third of its width; here the short number gives way instead. */
@@ -202,11 +207,12 @@ export const receiptScreenStyles = css`
     line-height: 1.5;
   }
 
-  /* A phone's paper and rows take its width, as frame bf draws them; the ticket column's cap is
-     for wider screens. */
+  /* A phone's paper and rows run across the window, less the body's and the foot's side padding,
+     as frame bf draws them; the ticket column's cap is for wider screens. */
   @media ${unsafeCSS(PHONE_WIDTH)} {
     .receipt-screen {
       --receipt-rows-width: 100%;
+      --receipt-edge: 0px;
     }
 
     .receipt-body :is(.ticket, .full-invoice-line, .taken-off-by) {
@@ -229,9 +235,11 @@ export const receiptScreenStyles = css`
     border-block-start-style: dashed;
   }
 
+  /* The foot's white and top line run to the drill's sides; its rows keep --receipt-edge more
+     inside it. */
   wt-foot-button-bar {
     --wt-foot-action-height: var(--wt-tap-min);
-    --wt-foot-padding-inline: var(--wt-space-3);
+    --wt-foot-padding-inline: calc(var(--wt-space-3) + var(--receipt-edge));
     --wt-foot-padding-bottom: calc(var(--wt-space-5) + env(safe-area-inset-bottom));
   }
 
@@ -259,8 +267,10 @@ export const receiptScreenStyles = css`
       grid-area: 2 / 1;
     }
 
+    /* Beside the receipt the column's start line stays where the body's padding ends. */
     .receipt-screen > wt-foot-button-bar {
       grid-area: 2 / 2;
+      margin-inline-start: var(--receipt-edge);
       overflow-y: auto;
       overscroll-behavior: contain;
       border-inline-start: var(--wt-field-line-width) solid var(--wt-color-border);
@@ -269,6 +279,7 @@ export const receiptScreenStyles = css`
 
     wt-foot-button-bar::part(footer) {
       border-block-start: 0;
+      padding-inline-start: var(--wt-space-3);
     }
   }
 `;

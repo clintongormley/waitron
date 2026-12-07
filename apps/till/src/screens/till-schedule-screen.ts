@@ -14,7 +14,6 @@ import {
 import "@waitron/ui/src/components/wt-combobox.js";
 import "@waitron/ui/src/components/wt-form-actions.js";
 import "@waitron/ui/src/components/wt-top-bar.js";
-import { screenCardStyles } from "../widgets/screen-card-styles.js";
 import { t } from "../i18n/t.js";
 import { codeMessage } from "../i18n/codes.js";
 import type { TillApi } from "../api/client.js";
@@ -85,23 +84,22 @@ function wallClock(iso: string, offsetMinutes: number): { date: string; time: st
 export class TillScheduleScreen extends LitElement {
   static override styles = [
     baseStyles,
-    screenCardStyles,
     css`
       :host {
         display: block;
       }
 
+      /* The top bar reaches the drill's edges; the content keeps its side inset inside the page's
+         padding (--wt-screen-edge, where the shell gives the drill the window's edges). */
       .screen {
-        padding-block-start: 0;
-        padding-inline: var(--wt-space-4);
+        --schedule-edge: calc(var(--wt-space-4) + var(--wt-screen-edge, 0px));
+        padding: 0 var(--schedule-edge) var(--wt-space-4);
+        --wt-form-actions-surface: var(--wt-color-bg);
       }
 
       wt-top-bar {
         margin-block-end: var(--wt-space-4);
-        margin-inline: calc(-1 * var(--wt-space-4));
-        border-start-start-radius: inherit;
-        border-start-end-radius: inherit;
-        overflow: clip;
+        margin-inline: calc(-1 * var(--schedule-edge));
       }
 
       .notice {

@@ -57,9 +57,16 @@ function contentBox(el: HTMLElement, selector: string): { left: number; width: n
   return { left: rect.left + left, width: rect.width - left - right };
 }
 
+/** Lays `host` out as the shell's drill box for a screen opened over Floor or the Counter
+ * (shellEdgeStyles, widgets/shell-edge.ts): over the page's padding to the window's top and sides,
+ * with --wt-screen-edge set to that padding. */
+function asDrill(host: HTMLElement): void {
+  const over = "calc(-1 * var(--wt-page-padding))";
+  host.style.margin = `${over} ${over} 0`;
+  host.style.setProperty("--wt-screen-edge", "var(--wt-page-padding)");
+}
+
 const TILL_SPACING = { left: 40, width: 1200 };
-/** A screen drawn as one card: the page's 24px, then the card's 1px border and 16px padding. */
-const CARD_SPACING = { left: 41, width: 1198 };
 
 /** The table order and the Counter side by side: the menu column keeps the till's spacing, less the
  * 420px order column beside it. */
@@ -147,33 +154,32 @@ describe("device screens at phone width", () => {
   }
 
   it.each([
-    [411, { left: 24, width: 363 }, 0],
-    [1280, CARD_SPACING, 1],
+    [411, { left: 24, width: 363 }],
+    [1280, TILL_SPACING],
   ] as const)(
-    "insets schedule content under a full-width bar at %i px",
-    async (width, spacing, border) => {
+    "insets schedule content, with no card around it, under a bar spanning the screen at %i px",
+    async (width, spacing) => {
       await onPage(width);
       const { el } = await mountWidget<TillScheduleScreen>("till-schedule-screen", {
         api: pendingApi,
       });
-      const frame = el.getBoundingClientRect();
+      const screenEl = el.shadowRoot!.querySelector<HTMLElement>(".screen")!;
+      const screen = screenEl.getBoundingClientRect();
       const bar = el.shadowRoot!.querySelector("wt-top-bar")!.getBoundingClientRect();
       expect.soft(contentBox(el, "[role=status]")).toEqual(spacing);
-      expect([bar.left, bar.top, bar.right]).toEqual([
-        frame.left + border,
-        frame.top + border,
-        frame.right - border,
-      ]);
+      expect(getComputedStyle(screenEl).borderTopWidth).toBe("0px");
+      expect([bar.left, bar.top, bar.right]).toEqual([screen.left, screen.top, screen.right]);
     },
   );
 
   it.each(["till-station-screen", "till-pass-screen"])(
-    "gives the signed-in %s a 16px inset under a full-width phone bar",
+    "gives the signed-in %s opened over the till a 16px inset under a full-width phone bar",
     async (tag) => {
       await onPage(411);
-      const { el } = await mountWidget<TillStationScreen | TillPassScreen>(tag, {
+      const { el, host } = await mountWidget<TillStationScreen | TillPassScreen>(tag, {
         api: pendingApi,
       });
+      asDrill(host);
       const bar = el.shadowRoot!.querySelector("wt-top-bar")!.getBoundingClientRect();
       expect.soft(contentBox(el, ".screen")).toEqual({ left: 16, width: 379 });
       expect.soft([bar.left, bar.right]).toEqual([0, 411]);
