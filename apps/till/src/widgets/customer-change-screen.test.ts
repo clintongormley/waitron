@@ -55,7 +55,7 @@ describe("Change customer screen", () => {
     const { screen, api } = await mount();
     expect(confirmButton(screen).disabled).toBe(true);
     expect(confirmButton(screen).variant).not.toBe("primary");
-    await fill(screen, "legalName", "Acme Restauración SL");
+    await fill(screen, "legalName", "Acme Catering SL");
     expect(confirmButton(screen).disabled).toBe(false);
     expect(confirmButton(screen).variant).toBe("primary");
     expect(api.changeCustomer).not.toHaveBeenCalled();
@@ -82,14 +82,14 @@ describe("Change customer screen", () => {
     api.changeCustomer.mockResolvedValue(outcome);
     const done: CustomEvent[] = [];
     screen.addEventListener("customer-change-done", (event) => done.push(event as CustomEvent));
-    await fill(screen, "legalName", "Acme Restauración SL");
+    await fill(screen, "legalName", "Acme Catering SL");
     confirmButton(screen).click();
     await vi.waitFor(() => expect(done).toHaveLength(1));
     expect(api.changeCustomer).toHaveBeenCalledExactlyOnceWith("sale-1", {
       submissionId: change.submissionId,
       recipient: {
         taxId: "B12345674",
-        legalName: "Acme Restauración SL",
+        legalName: "Acme Catering SL",
         address: "Calle Mayor 1, 28013 Madrid, Madrid",
         countryCode: "ES",
       },
@@ -131,7 +131,7 @@ describe("Change customer screen", () => {
     api.changeCustomer.mockRejectedValue(
       Object.assign(new Error("refused"), { code: "customer_change.failed", status: 500 }),
     );
-    await fill(screen, "legalName", "Acme Restauración SL");
+    await fill(screen, "legalName", "Acme Catering SL");
     confirmButton(screen).click();
     await vi.waitFor(() => expect(api.changeCustomer).toHaveBeenCalledOnce());
     await screen.updateComplete;

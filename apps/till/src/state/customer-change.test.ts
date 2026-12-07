@@ -50,7 +50,7 @@ describe("sameCustomer", () => {
 describe("CustomerChange", () => {
   it("sends the recipient under one submission id, with no delivery when the form shows none", () => {
     const change = new CustomerChange("sale-1", view());
-    const recipient = { ...acme, legalName: "Acme Restauración SL" };
+    const recipient = { ...acme, legalName: "Acme Catering SL" };
     const body = change.body(recipient);
     expect(body).toEqual({ submissionId: change.submissionId, recipient });
     expect(change.body(recipient).submissionId).toBe(body.submissionId);

@@ -727,6 +727,7 @@ export class TillApp extends LitElement {
     host: this,
     api: () => this.api,
     lookupAddress: this.#lookupInvoiceAddress,
+    invoiceNumber: () => this.result?.invoiceNumber ?? "",
     openInvoice: (saleId) =>
       this.#openHistoricalReceipt({ saleId, workingOrderId: null, refundId: null }),
     focusTicket: () => void this.renderRoot.querySelector("till-ticket-view")?.focusFullInvoice(),

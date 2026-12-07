@@ -8,6 +8,8 @@ export interface CustomerChangeFlowDeps {
   host: ReactiveControllerHost;
   api(): Pick<TillApi, "changeCustomer">;
   lookupAddress: TillApi["addressLookup"];
+  /** The number heading the ticket the screen goes back to. */
+  invoiceNumber(): string;
   /** Opens a sale's ticket as Find a bill opens a row. */
   openInvoice(saleId: string): Promise<void>;
   /** Hands focus back to the ticket once the screen closes. */
@@ -48,7 +50,7 @@ export class CustomerChangeFlow {
       .change=${open}
       .api=${this.#deps.api()}
       .lookupAddress=${this.#deps.lookupAddress}
-      .backLabel=${open.view.latestNumber}
+      .backLabel=${this.#deps.invoiceNumber()}
       @customer-change-done=${() => this.#left(open, true)}
       @customer-change-cancel=${() => this.#left(open, false)}
     ></till-customer-change-screen>`;

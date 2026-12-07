@@ -70,6 +70,15 @@ describe("Change customer on a past full invoice", () => {
     expect(opened[0]!.detail).toEqual({ saleId: "sale-1", view: answer });
   });
 
+  it("reads again when the ticket opens the sale again", async () => {
+    const { mounted, readCustomerChange } = mountPast(view());
+    const { el } = await mounted;
+    await vi.waitFor(() => expect(readCustomerChange).toHaveBeenCalledOnce());
+    el.result = { ...result };
+    await el.updateComplete;
+    await vi.waitFor(() => expect(readCustomerChange).toHaveBeenCalledTimes(2));
+  });
+
   it("offers nothing where the read does not", async () => {
     const { mounted, readCustomerChange } = mountPast(view({ offered: false }));
     const { el } = await mounted;

@@ -374,6 +374,17 @@ export function stubApi(overrides: Record<string, unknown> = {}): TillApi {
     listZones: vi.fn().mockResolvedValue([zone]),
     getPartyBills: vi.fn().mockResolvedValue([billOf()]),
     getInvoiceDeliveryOptions: vi.fn().mockResolvedValue({ printers: [] }),
+    readCustomerChange: vi.fn().mockResolvedValue({
+      customer: null,
+      latestNumber: "",
+      offered: false,
+      delivery: {
+        default: null,
+        printers: [],
+        emailAvailable: false,
+        emailNeedsReceiptContact: false,
+      },
+    }),
     getTabLines: vi.fn().mockResolvedValue({ lines: bill120, revision: 0 }),
     listGroups: vi.fn().mockResolvedValue({ revision: 3, groups: [], printProblems: [] }),
     moveDishes: vi.fn().mockResolvedValue({ billId: "wo-check" }),

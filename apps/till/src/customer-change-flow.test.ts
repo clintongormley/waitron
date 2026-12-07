@@ -9,6 +9,7 @@ function flow() {
     host: { requestUpdate: vi.fn() },
     api: () => ({ changeCustomer: vi.fn() }),
     lookupAddress: vi.fn(),
+    invoiceNumber: () => "F/7",
     openInvoice: vi.fn().mockResolvedValue(undefined),
     focusTicket: vi.fn(),
   } as unknown as CustomerChangeFlowDeps & {
@@ -29,7 +30,7 @@ describe("CustomerChangeFlow", () => {
   it("opens the screen on the answer the ticket read, Back naming the invoice", () => {
     const { opener, screen } = flow();
     expect(screen()).toBeNull();
-    const view = changeView();
+    const view = changeView({ latestNumber: "R/1" });
     opener.start({ saleId: "sale-1", view });
     const shown = screen()!;
     expect(shown.change.saleId).toBe("sale-1");

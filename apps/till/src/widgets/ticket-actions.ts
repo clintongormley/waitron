@@ -32,11 +32,13 @@ export class TillReceiptCustomerChange extends LitElement {
 
   @property({ attribute: false }) api?: CustomerChangeReadApi;
   @property() saleId = "";
+  /** The receipt the ticket shows; a new one, even for the same sale, is read again. */
+  @property({ attribute: false }) receipt?: object;
   @state() private view: CustomerChangeView | null = null;
   #reading = 0;
 
   protected override willUpdate(changed: PropertyValues<this>): void {
-    if (changed.has("saleId") || changed.has("api")) this.read();
+    if (changed.has("saleId") || changed.has("api") || changed.has("receipt")) this.read();
   }
 
   read(): void {
@@ -44,17 +46,14 @@ export class TillReceiptCustomerChange extends LitElement {
     this.view = null;
     const { api, saleId } = this;
     if (api === undefined || saleId === "") return;
-    // A read that fails in any way, even before it is sent, offers nothing.
-    Promise.resolve()
-      .then(() => api.readCustomerChange(saleId))
-      .then(
-        (view) => {
-          if (reading === this.#reading) this.view = view;
-        },
-        () => {
-          if (reading === this.#reading) this.view = null;
-        },
-      );
+    api.readCustomerChange(saleId).then(
+      (view) => {
+        if (reading === this.#reading) this.view = view;
+      },
+      () => {
+        if (reading === this.#reading) this.view = null;
+      },
+    );
   }
 
   #open(view: CustomerChangeView): void {
@@ -117,6 +116,7 @@ export function ticketActions(a: TicketActions) {
       ? html`<till-receipt-customer-change
           .api=${a.customerChangeApi}
           .saleId=${a.saleId}
+          .receipt=${r}
         ></till-receipt-customer-change>`
       : nothing
   }

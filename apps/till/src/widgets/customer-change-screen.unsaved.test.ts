@@ -49,14 +49,14 @@ async function question(app: CustomerChangeLeaveApp) {
 
 it("Back with a change asks, keeps the edit, then discards once", async () => {
   const { app, screen } = await mount();
-  const input = await fill(screen, "legalName", "Acme Restauración SL");
+  const input = await fill(screen, "legalName", "Acme Catering SL");
   invoiceBack(screen).click();
   const q = await question(app);
   await expect.poll(() => q.open).toBe(true);
   expect(app.closes).toBe(0);
   q.shadowRoot!.querySelector<HTMLElement>("[data-choice=keep]")!.click();
   await expect.poll(() => q.open).toBe(false);
-  expect(input.value).toBe("Acme Restauración SL");
+  expect(input.value).toBe("Acme Catering SL");
   invoiceBack(screen).click();
   await expect.poll(() => q.open).toBe(true);
   q.shadowRoot!.querySelector<HTMLElement>("[data-choice=discard]")!.click();
