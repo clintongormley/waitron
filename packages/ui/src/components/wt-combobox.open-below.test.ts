@@ -1,5 +1,5 @@
 import { afterEach, expect, test } from "vitest";
-import { userEvent } from "vitest/browser";
+import { page, userEvent } from "vitest/browser";
 import { cleanup, host, mount } from "../test-helpers.js";
 import "./wt-combobox.js";
 import "./wt-full-screen-panel.js";
@@ -599,4 +599,50 @@ test("with stay-in-box the part of a box above the window is no room for the lis
   expect(trigger.getBoundingClientRect().top).toBeCloseTo(150, 0);
   expect(list.top).toBeCloseTo(trigger.getBoundingClientRect().bottom, 0);
   expect(list.bottom).toBeCloseTo(400 - 8, 0);
+});
+
+test("with reserve-popup-space the open list's height is kept below the field as the host's margin, and the host's own margin comes back on close", async () => {
+  // The till's other-card payment form (other-card-pay.ts) reserves the room.
+  const { el, trigger, popup } = await inPanel({
+    height: 600,
+    before: 40,
+    after: 600,
+    attributes: "open-below reserve-popup-space",
+  });
+  el.style.marginBlockEnd = "12px";
+  await open(trigger);
+  expect(el.style.marginBlockEnd).toBe(`${popup.getBoundingClientRect().height}px`);
+  await userEvent.keyboard("{Escape}");
+  expect(el.style.marginBlockEnd).toBe("12px");
+});
+
+test("with open-below, a field that already has room below opens its list without scrolling or adding room", async () => {
+  const { el, body, trigger, popup } = await inPanel({
+    height: 600,
+    before: 300,
+    after: 600,
+    rows: 3,
+  });
+  body.scrollTop = 100;
+  await open(trigger);
+  expect(body.scrollTop).toBe(100);
+  expect(el.style.marginBlockEnd).toBe("");
+  expect(popup.getBoundingClientRect().top).toBeCloseTo(trigger.getBoundingClientRect().bottom, 0);
+});
+
+test("without open-below a list too tall for the window fills the room below the field to 8 px above the window's foot", async () => {
+  const [width, height] = [innerWidth, innerHeight];
+  // 314 px leaves a room that cuts a row past three quarters of its height.
+  await page.viewport(360, 314);
+  try {
+    const { trigger, popup } = await inPanel({ height: 314, before: 20, rows: 80, attributes: "" });
+    await open(trigger);
+    expect(popup.getBoundingClientRect().top).toBeCloseTo(
+      trigger.getBoundingClientRect().bottom,
+      0,
+    );
+    expect(popup.getBoundingClientRect().bottom).toBeCloseTo(innerHeight - 8, 0);
+  } finally {
+    await page.viewport(width, height);
+  }
 });
