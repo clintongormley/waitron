@@ -729,12 +729,13 @@ it("offers a removed row's product again", async () => {
   expect(text(el, "item-1-product")).toBe("Bacon");
 });
 
-it("says every product is already on the list once none is left to add, in English and Spanish", async () => {
+it("says every product is already on the list once none is left to add", async () => {
   const expected = {
     en: "Every product is already on the list.",
     es: "Todos los productos ya están en la lista.",
+    "ca-ES-valencia": "Tots els productes ja estan en la llista.",
   };
-  for (const locale of ["en", "es"] as const) {
+  for (const locale of ["en", "es", "ca-ES-valencia"] as const) {
     setLocale(locale);
     try {
       const { el } = await mount({ value: addons });
@@ -849,9 +850,6 @@ it("paints its own error text with the danger token and keeps the row controls t
   expect({ width: width >= 44, height: height >= 44 }).toEqual({ width: true, height: true });
 });
 
-// A lone `wt-input` in a `<td>` has no width of its own, so an automatic table layout gives the
-// column whatever its HEADER needs and nothing more. Measured, not asserted on text — `.value` reads
-// "12.50" either way.
 it("labels the phone price per portion in Catalan", async () => {
   const locale = currentLocale();
   const { innerWidth, innerHeight } = window;
@@ -865,6 +863,9 @@ it("labels the phone price per portion in Catalan", async () => {
   expect(label.textContent).toBe("Preu per ració");
 });
 
+// A lone `wt-input` in a `<td>` has no width of its own, so an automatic table layout gives the
+// column whatever its HEADER needs and nothing more. Measured, not asserted on text — `.value` reads
+// "12.50" either way.
 it("shows a whole price, not a truncated one, at phone width", async () => {
   const width = window.innerWidth,
     height = window.innerHeight;

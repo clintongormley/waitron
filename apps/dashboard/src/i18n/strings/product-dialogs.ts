@@ -114,6 +114,7 @@ export const catalanProductDialogs = {
 
 export const valencianProductDialogs = {
   "courses.help": "Posa nom als ordres de plat i ordena’ls tal com se servixen.",
+  "extras.all_products_listed": "Tots els productes ja estan en la llista.",
   "extras.choose_product": "Afig un producte",
   "extras.create": "Afig una llista d’extres",
   "extras.duplicate_product": "Este producte ja està en la llista.",
