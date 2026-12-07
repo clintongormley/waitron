@@ -903,6 +903,38 @@ describe("till-bill-refund-dialog: the part refund window's layout", () => {
     expect(chosen.bottom).toBeLessThanOrEqual(visible.bottom);
   });
 
+  it("leaves space for the amount error only when it is visible in the overpaid sheet", async () => {
+    setLocale("es");
+    await pageAt(390, 844);
+    const payment = paymentOf({ method: "card", entry: "reader", tendered: null, change: null });
+    const el = await mount({
+      payment,
+      takesCash: true,
+      suggested: "10.00",
+      overpaid: { excess: "10.00", bill: "Bill 1", payments: [payment] },
+    });
+    await settled(el);
+    const amount = field(el, "amount")!;
+    const legend = root(el).querySelector("fieldset legend")!;
+    const gap = () =>
+      legend.getBoundingClientRect().top -
+      amount.shadowRoot!.querySelector('[part="field"]')!.getBoundingClientRect().bottom;
+    const restingGap = gap();
+    expect(restingGap).toBeLessThanOrEqual(24);
+
+    await type(el, "amount", "50.01");
+    await settled(el);
+    const error = amount.shadowRoot!.querySelector('[part="error"]')!;
+    expect(error.textContent).toBe(amount.error);
+    expect(error.getBoundingClientRect().height).toBeGreaterThan(0);
+    expect(gap()).toBeGreaterThan(restingGap);
+
+    await type(el, "amount", "10.00");
+    await settled(el);
+    expect(amount.shadowRoot!.querySelector('[part="error"]')).toBeNull();
+    expect(gap()).toBeCloseTo(restingGap);
+  });
+
   it.each(["amount", "keypad"] as const)(
     "fits the overpaid keypad when the %s takes focus after a wide resize",
     async (focus) => {

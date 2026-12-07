@@ -89,6 +89,10 @@ export class TillBillRefundDialog extends LitElement {
         inline-size: 100%;
       }
 
+      wt-step-sheet wt-price-input + .choice {
+        margin-block-start: var(--wt-space-2);
+      }
+
       wt-step-sheet .choice {
         font-size: var(--wt-font-size-md);
       }
@@ -217,7 +221,7 @@ export class TillBillRefundDialog extends LitElement {
   @state() private note = "";
   @state() private cashInstead = false;
   readonly #feedback = new FormFeedback(this);
-  readonly #keys = new DialogKeysFit(this, () => this.#amountInvalid());
+  readonly #keys = new DialogKeysFit(this, () => (this.overpaid ? null : this.#amountInvalid()));
   /** The refusal still shown: it goes when the field it names changes, or at the next request. */
   @state() private shownRefusal: DialogRefusal | null = null;
 
