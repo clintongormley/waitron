@@ -141,9 +141,10 @@ Si el tuyo acepta correo sin iniciar sesión, consulta [Configura un servidor de
 Si el servidor de correo rechaza el cifrado, comprueba **Cifrado** y **Puerto** en los ajustes de
 tu proveedor antes de enviar otra prueba. Cambiar el cifrado conserva el puerto que has escrito.
 
-Si el servidor rechaza el usuario o la contraseña, revisa ambos antes de repetir la prueba. Si no
-responde a tiempo o rechaza la prueba por otro motivo, revisa el puerto y el cifrado y vuelve a
-intentarlo.
+Si el servidor rechaza el usuario o la contraseña, revisa ambos antes de repetir la prueba. Si
+Waitron no puede confirmar que el servidor de correo haya aceptado la prueba, es posible que el
+mensaje llegue igualmente. Si el servidor no responde a tiempo o no se confirma la prueba, revisa
+el puerto y el cifrado antes de enviar otra prueba.
 
 Si la configuración te pide probar el correo, repite la prueba después de cambiar los ajustes o
 la dirección del administrador. Continuar se habilita cuando el servidor acepta una prueba con
