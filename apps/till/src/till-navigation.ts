@@ -446,6 +446,13 @@ export class TillNavigation {
     return this.#currentPay()?.phase === phase && this.back();
   }
 
+  dismissRefundApproval(): void {
+    if (!this.#payLocked() && this.backFromPayChild("refund-approval")) return;
+    // The prompt has already closed. A running refund keeps its own address and lock.
+    this.retirePayChild("refund-approval");
+    this.screen.closeRefundApprovalFromHistory();
+  }
+
   #childParent(pay: PayStep, index = pay.index): PayParent | undefined {
     const step = this.#steps.get(index);
     if (step?.epoch !== pay.epoch) return;

@@ -8325,9 +8325,7 @@ export class TillApp extends LitElement {
         if (!this.#navigation.backFromPayChild("refund")) this.#closeBillRefunding();
       },
       approve: (event) => void this.#onRefundApproverConfirm(event),
-      cancelApproval: () => {
-        if (!this.#navigation.backFromPayChild("refund-approval")) this.#closeRefundApprovers();
-      },
+      cancelApproval: () => this.#navigation.dismissRefundApproval(),
     });
   }
 

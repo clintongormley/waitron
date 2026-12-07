@@ -9735,6 +9735,25 @@ describe("till-app: giving back a bill payment", () => {
     },
   );
 
+  it("can reopen approval if Escape dismissed it before the box refused a PIN", async () => {
+    const reply = deferred<BillRefundResult>();
+    const el = await askRefund(
+      { refundBillPayment: needsApproval(vi.fn(() => reply.promise)) },
+      cashPaid,
+    );
+    await pinPad(el, "1234");
+    expect(refundDialog(el)?.busy).toBe(true);
+    await userEvent.keyboard("{Escape}");
+    await expect.poll(() => approval(el) === null).toBe(true);
+    expect(location.pathname).toMatch(/\/payment\/refund$/);
+    expect(refundDialog(el)?.busy).toBe(true);
+    reply.reject({ code: "pin.invalid", status: 401 });
+    await expect.poll(() => refundDialog(el)?.busy).toBe(false);
+    inRefund(el, "[data-refund-continue]")!.click();
+    await expect.poll(() => approval(el)?.shadowRoot?.querySelector("wt-dialog")?.open).toBe(true);
+    expect(location.pathname).toMatch(/\/payment\/refund-approval$/);
+  });
+
   it("Back asks about a typed approval PIN and keeps the separate Refund draft", async () => {
     const el = await askRefund({ refundBillPayment: needsApproval(vi.fn()) }, cashPaid);
     const prompt = approval(el)!;
