@@ -165,7 +165,7 @@ export function toggleRow(row: PickRow, picks: Picks): Picks {
  * counts in the order they are drawn, each its first members and never more than its limit over
  * the picks already placed: together they keep within the floor the rows' limits work out, and a
  * row left short could not take one more. An id in no row now is dropped, and its row's count
- * stays, taken from the members left.
+ * stays as far as the old row's members left can take it.
  */
 export function tidyPicks(before: readonly PickRow[], bill: PickGroups, picks: Picks): Picks {
   const none: Picks = new Set();
