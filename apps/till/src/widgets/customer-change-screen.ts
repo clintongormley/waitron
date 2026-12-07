@@ -25,7 +25,7 @@ import {
   type TillInvoiceDetailsFields,
 } from "./invoice-details-fields.js";
 import { chosenDelivery, correctiveError, correctiveLine } from "./corrective-choice.js";
-import { readApprovers } from "./give-back-steps.js";
+import { APPROVER_OR_RIGHT_REFUSALS, readApprovers } from "./give-back-steps.js";
 import { trackDialog } from "./track-dialog.js";
 import { sameCustomer } from "@waitron/country-packs";
 import type { CustomerChange } from "../state/customer-change.js";
@@ -37,8 +37,6 @@ import type { CustomerChangeApi, CustomerChangeOutcome } from "../api/customer-c
 import type { StaffMember } from "../api/device-session-api.js";
 import type { TillApi } from "../api/client.js";
 import type { CorrectiveDelivery } from "../api/give-back-types.js";
-
-const PIN_REFUSALS = new Set(["pin.invalid", "pin.throttled", "authorization.not_permitted"]);
 
 /**
  * Change customer over a past full invoice: the latest customer in the invoice details block, the
@@ -219,7 +217,7 @@ export class TillCustomerChangeScreen extends LitElement {
   async #refused(error: unknown): Promise<void> {
     const { code, field } = (error ?? {}) as { code?: unknown; field?: unknown };
     const approver = this.change.override?.personId;
-    if (approver !== undefined && PIN_REFUSALS.has(code as string)) {
+    if (approver !== undefined && APPROVER_OR_RIGHT_REFUSALS.has(code as string)) {
       this.pinError = approverRefusal(error, approver);
       return;
     }

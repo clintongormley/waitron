@@ -6,6 +6,7 @@ import "@waitron/ui/src/components/wt-icon.js";
 import type { StringKey } from "../i18n/strings.js";
 import { codeMessage, giveBackReasonMessage } from "../i18n/codes.js";
 import { documentWent } from "../state/document-went.js";
+import { APPROVER_REFUSALS } from "../state/late-send.js";
 import type { OverrideConfirmDetail } from "./supervisor-override-dialog.js";
 import type {
   GiveBackAsk,
@@ -105,7 +106,11 @@ export function signInEnded(host: HTMLElement, code: string): boolean {
   host.dispatchEvent(new CustomEvent("give-back-signed-out", { bubbles: true, composed: true }));
   return true;
 }
-export const APPROVER_PIN_REFUSALS = new Set(["pin.invalid", "pin.throttled"]);
+/** The approver a press named was refused: a wrong or throttled PIN, or no right to approve. */
+export const APPROVER_OR_RIGHT_REFUSALS = new Set([
+  ...APPROVER_REFUSALS,
+  "authorization.not_permitted",
+]);
 export const NEEDS_APPROVER = new Set([
   "authorization.not_permitted",
   "tender.manual_refund_pin_required",
