@@ -1,9 +1,9 @@
 // Reads source TEXT, which makes it weaker than its name. It finds a translation placeholder
-// followed by a size unit (`{size} MB`), a template-literal interpolation followed by one
-// (`${…} MB`, holding at most one level of `{…}` inside it), a quoted size unit on its own (`"MB"`,
+// followed by a size unit (`{size} MB`), a template-literal interpolation followed by kB, MB, GB,
+// KiB, MiB or GiB (`${…} MB`, holding at most one level of `{…}` inside it), a quoted size unit on its own (`"MB"`,
 // but not `"GB"` given to a name starting `country`, the United Kingdom's code), and an
-// `Intl.NumberFormat` byte unit (`unit: "megabyte"`). Test files, `test`/`testing` folders and each
-// app's or package's `scripts` folder are not read. Any other copy passes: arithmetic such as
+// `Intl.NumberFormat` byte unit (`unit: "megabyte"`). Test files, `test`/`testing` folders and the A1751 and
+// A1761 measurement scripts under `apps/server/scripts/` are not read. Any other copy passes: arithmetic such as
 // `/ 1e6` or `/ (1024 * 1024)` feeding a sentence, `toLocaleString` on a byte count, a unit inside a
 // longer string (`"3 MB"`), a unit joined on with `+`, an interpolation nesting braces two deep, a
 // unit held in a variable, or a size written in another file type.
@@ -31,7 +31,7 @@ it("writes every file size on screen through the shared formatBytes", () => {
       (file) =>
         file.endsWith(".ts") &&
         file !== SHARED &&
-        !/\.test\.ts$|\/(?:test|testing)\/|^(?:apps|packages)\/[^/]+\/scripts\//.test(file),
+        !/\.test\.ts$|\/(?:test|testing)\/|^apps\/server\/scripts\/(?:a1751|a1761)\//.test(file),
     );
   const copies = files.flatMap((file) => {
     const source = readFileSync(join(root, file), "utf8");

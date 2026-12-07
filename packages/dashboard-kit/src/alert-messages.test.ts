@@ -124,7 +124,7 @@ describe("a bytes placeholder", () => {
     expect(alertMessage("test.space", { free: 12_345_678_901 }, "en-GB")).toBe("Left: 12.3 GB.");
   });
 
-  it("writes whole megabytes from half a megabyte up to that, and gigabytes once they would round to 1000", () => {
+  it("writes whole kilobytes above zero below half a megabyte, 0 MB at zero, whole megabytes from half a megabyte, and gigabytes once they would round to 1000", () => {
     expect(alertMessage("test.space", { free: 950_000_000 }, "en-GB")).toBe("Left: 950 MB.");
     expect(alertMessage("test.space", { free: 950_000_000 }, "es-ES")).toBe("ES left: 950 MB.");
     expect(alertMessage("test.space", { free: 999_499_999 }, "en-GB")).toBe("Left: 999 MB.");
