@@ -33,7 +33,8 @@ export class MenuCopyDialog extends LitElement {
     `,
   ];
   @property({ type: Boolean }) open = false;
-  @property({ attribute: false }) menu: Pick<MenuSummary, "id" | "name"> | null = null;
+  @property({ attribute: false }) menu:
+    (Pick<MenuSummary, "id" | "name"> & { kind?: MenuSummary["kind"] }) | null = null;
   @property({ attribute: false }) menus: readonly MenuSummary[] = [];
   @property({ attribute: false }) api!: Pick<DashboardApi, "duplicateMenu">;
   @state() private name = "";
@@ -92,10 +93,16 @@ export class MenuCopyDialog extends LitElement {
       scope.commit("");
     }
   }
+  private get nameTaken(): string {
+    return t(this.menu?.kind === "set_menu" ? "menus.set_menu_name_taken" : "menus.name_taken");
+  }
   private get ownError(): string {
-    if (!this.name.trim()) return t("menus.name_required");
+    if (!this.name.trim())
+      return t(
+        this.menu?.kind === "set_menu" ? "menus.set_menu_name_required" : "menus.name_required",
+      );
     if (this.menus.some((menu) => menu.active && foldName(menu.name) === foldName(this.name)))
-      return t("menus.name_taken");
+      return this.nameTaken;
     return "";
   }
   private readonly beforeClose = async (reason: LeaveReason): Promise<boolean> => {
@@ -131,7 +138,7 @@ export class MenuCopyDialog extends LitElement {
       const field = (error as { params?: { field?: unknown } } | null)?.params?.field;
       this.requestError = {
         field: field === "name" || field === "internalName",
-        message: code === "menu.name_taken" ? t("menus.name_taken") : codeMessage(code),
+        message: code === "menu.name_taken" ? this.nameTaken : codeMessage(code),
       };
       return;
     } finally {

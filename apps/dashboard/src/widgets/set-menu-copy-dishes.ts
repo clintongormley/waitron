@@ -103,6 +103,8 @@ export class SetMenuCopyDishes extends LitElement {
     return html`<wt-combobox
       name="sourceMenu"
       label=${t("menus.set_menu_kind")}
+      searchPlaceholder=${t("categories.combobox_search")}
+      noResultsLabel=${t("categories.combobox_no_results")}
       required
       .value=${this.source}
       .disabled=${this.saving}

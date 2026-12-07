@@ -1,6 +1,7 @@
 import { catalanProducts, valencianProducts } from "./strings/products.js";
 import { catalanMenuPublishing, valencianMenuPublishing } from "./strings/menu-publishing.js";
 import { catalanMenuStructure, valencianMenuStructure } from "./strings/menu-structure.js";
+import { catalanSetMenus, valencianSetMenus } from "./strings/set-menus.js";
 import { catalanMenuEditor, valencianMenuEditor } from "./strings/menu-editor.js";
 import { catalanAppearance, valencianAppearance } from "./strings/appearance.js";
 import { catalanBackupRecovery, valencianBackupRecovery } from "./strings/backup-recovery.js";
@@ -4165,6 +4166,10 @@ export const en = {
   "menu_preview.set_menu_problems_in_editor": "Open its editor to see what to fix.",
   "menus.name_required": "Enter a name for the menu.",
   "menus.set_menu_name_required": "Enter a name for the set menu.",
+  "menus.set_menu_name_taken": "Another menu or set menu already has this name.",
+  "menus.set_menu_delete_product_count_one": "This set menu has 1 product.",
+  "menus.set_menu_delete_product_count": "This set menu has {count} products.",
+  "menus.set_menu_trail": "Path to this set menu",
   "menus.create": "Add menu",
   "menus.rename": "Rename…",
   "menus.copy": "Copy…",
@@ -9601,6 +9606,10 @@ export const es: Record<StringKey, string> = {
   "menu_preview.set_menu_problems_in_editor": "Abre su editor para ver qué debes corregir.",
   "menus.name_required": "Introduce un nombre para la carta.",
   "menus.set_menu_name_required": "Introduce un nombre para el menú.",
+  "menus.set_menu_name_taken": "Otra carta u otro menú ya tiene este nombre.",
+  "menus.set_menu_delete_product_count_one": "Este menú incluye 1 producto.",
+  "menus.set_menu_delete_product_count": "Este menú incluye {count} productos.",
+  "menus.set_menu_trail": "Ruta hasta este menú",
   "menus.create": "Añadir carta",
   "menus.rename": "Cambiar nombre…",
   "menus.copy": "Copiar…",
@@ -10849,6 +10858,7 @@ export const regionalDashboardCatalogues = {
     ...catalanMenuPublishing,
     ...catalanMenuStructure,
     ...catalanMenuEditor,
+    ...catalanSetMenus,
   },
   "ca-ES-valencia": {
     ...valencianSignInAndShell,
@@ -10865,6 +10875,7 @@ export const regionalDashboardCatalogues = {
     ...valencianMenuPublishing,
     ...valencianMenuStructure,
     ...valencianMenuEditor,
+    ...valencianSetMenus,
   },
 };
 

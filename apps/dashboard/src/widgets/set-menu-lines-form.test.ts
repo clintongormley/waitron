@@ -1,6 +1,7 @@
 import { afterEach, expect, it, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import type { DashboardApi, SetMenuLine } from "../api/client.js";
+import { setLocale } from "../i18n/t.js";
 import { useLocale } from "../testing/locale-setup.js";
 import { cleanupWidgets, mountWidget } from "./test-helpers.js";
 import "./set-menu-lines-form.js";
@@ -52,6 +53,22 @@ it("refuses to save an added line until it has a course, then saves both lines",
       { count: 1, courseIds: ["sharing"] },
     ]),
   );
+});
+
+it("uses Catalan search words when choosing a course", async () => {
+  setLocale("ca-ES");
+  const { el } = await mountWidget("dashboard-set-menu-lines-form", {
+    lines: [{ id: "first", count: 1, courseIds: [] }],
+    courses: Array.from({ length: 8 }, (_, i) => ({ id: String(i), name: `Course ${i + 1}` })),
+  } as Partial<HTMLElement>);
+  (page.getByRole("combobox").element() as HTMLElement).focus();
+  await userEvent.keyboard("{Enter}");
+  const search = page.elementLocator(
+    el.shadowRoot!.querySelector("wt-combobox")!.shadowRoot!.querySelector("input.search")!,
+  );
+  await expect.element(search).toHaveAttribute("placeholder", "Cerca");
+  await search.fill("missing");
+  await expect.element(page.getByText("Cap resultat", { exact: true })).toBeVisible();
 });
 
 it("removes a course from a line and a whole line, and saves the rest on Enter", async () => {

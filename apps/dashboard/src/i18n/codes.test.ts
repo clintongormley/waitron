@@ -1447,20 +1447,26 @@ it.each([
   ["es", "surcharge", "0,00 a 10.000,00"],
   ["en", "lines", "20 inclusion lines"],
   ["es", "courseId", "orden de plato que siga disponible"],
+  ["ca-ES", "setPrice", "El preu del menú tancat ha d’estar entre 0,00 i 10.000,00."],
 ])("explains an invalid set-menu field in %s (%s)", (locale, field, expected) => {
   expect(codeMessage("set_menu.invalid", locale, { field })).toContain(expected);
 });
 
 it.each([
-  ["en", "Daily menu has 3 problems."],
-  ["es", "Daily menu tiene 3 problemas."],
-])("names the set menu and problem count in a publication refusal in %s", (locale, expected) => {
-  const message = codeMessage("set_menu.not_publishable", locale, {
-    name: "Daily menu",
-    count: 3,
-  });
-  expect(message).toBe(expected);
-});
+  ["en", 3, "Daily menu has 3 problems."],
+  ["es", 3, "Daily menu tiene 3 problemas."],
+  ["ca-ES", 1, "Daily menu té 1 problema."],
+  ["ca-ES", 3, "Daily menu té 3 problemes."],
+])(
+  "names the set menu and its publication problems in %s (count %i)",
+  (locale, count, expected) => {
+    const message = codeMessage("set_menu.not_publishable", locale, {
+      name: "Daily menu",
+      count,
+    });
+    expect(message).toBe(expected);
+  },
+);
 
 it.each([
   ["en", "This item is no longer on the menu."],

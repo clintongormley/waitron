@@ -1,5 +1,6 @@
 import { afterEach, expect, it, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
+import { setLocale } from "../i18n/t.js";
 import { useLocale } from "../testing/locale-setup.js";
 import type { DashboardApi } from "../api/client.js";
 import { details } from "./set-menu-dishes.test-fixture.js";
@@ -77,6 +78,23 @@ it("offers Try again when the set menus fail to load, and then lists the other s
       .map((option) => option.textContent?.trim())
       .filter(Boolean),
   ).toEqual(["Special menu"]);
+});
+
+it("uses the Valencian search words when choosing a source set menu", async () => {
+  setLocale("ca-ES-valencia");
+  const api = fakeApi();
+  api.listMenus.mockResolvedValue([
+    daily,
+    ...Array.from({ length: 8 }, (_, i) => ({ ...special, id: String(i), name: `Offer ${i + 1}` })),
+  ]);
+  const { el } = await mountCopy(api);
+  await page.getByRole("combobox").click();
+  const search = page.elementLocator(
+    el.shadowRoot!.querySelector("wt-combobox")!.shadowRoot!.querySelector("input.search")!,
+  );
+  await expect.element(search).toHaveAttribute("placeholder", "Busca");
+  await search.fill("missing");
+  await expect.element(page.getByText("Cap resultat", { exact: true })).toBeVisible();
 });
 
 it("says there is nothing to copy from when this is the only set menu", async () => {

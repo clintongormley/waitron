@@ -223,7 +223,7 @@ it("retries the set menu removal check before deleting it from the list", async 
   await expect.element(confirm).toBeDisabled();
   expect(client.deleteMenu).not.toHaveBeenCalled();
   await page.getByRole("button", { name: "Try again", exact: true }).click();
-  await expect.element(page.getByText("This menu has 1 product.")).toBeVisible();
+  await expect.element(page.getByText("This set menu has 1 product.")).toBeVisible();
   await expect
     .element(page.getByText("Lunch will drop this set menu the next time you publish it."))
     .toBeVisible();
@@ -699,7 +699,7 @@ it("keeps the creation form editable and names a duplicate beside the name field
   await save.click();
   await expect
     .element(form.getByRole("textbox", { name: /^Name/ }).first())
-    .toHaveAccessibleDescription("Another menu already has this name.");
+    .toHaveAccessibleDescription("Another menu or set menu already has this name.");
   await expect.element(save).toBeEnabled();
   expect(location.pathname).toBe("/set-menus");
 });

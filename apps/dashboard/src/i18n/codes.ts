@@ -837,22 +837,27 @@ export const CODE_MESSAGES: Readonly<
   "set_menu.not_found": {
     en: "That set menu could not be found.",
     es: "No se ha encontrado ese menú.",
+    "ca-ES": "No s’ha trobat el menú tancat.",
   },
   "set_menu.invalid": {
     en: "The set-menu details were not accepted.",
     es: "No se han aceptado los datos del menú.",
+    "ca-ES": "No s’han acceptat les dades del menú tancat.",
   },
   "set_menu.dishes_only": {
     en: "A set menu lists dishes only.",
     es: "Un menú solo admite platos.",
+    "ca-ES": "Un menú tancat només admet plats.",
   },
   "set_menu.not_publishable": {
     en: "The menu could not be published because a set menu has problems.",
     es: "No se pudo publicar la carta porque hay problemas en un menú.",
+    "ca-ES": "No s’ha pogut publicar la carta perquè hi ha problemes en un menú tancat.",
   },
   "set_menu.wrong_place": {
     en: "A set menu can only be sold as part of a menu.",
     es: "Un menú solo se puede vender como parte de una carta.",
+    "ca-ES": "Un menú tancat només es pot vendre com a part d’una carta.",
   },
   "node.operation_page_required": {
     en: "This operation needs an encrypted connection (HTTPS) from this box's own page.",
@@ -2787,34 +2792,43 @@ export const CODE_MESSAGES: Readonly<
   },
 };
 
-export const SET_MENU_FIELDS: Record<string, { en: string; es: string }> = {
+export const SET_MENU_FIELDS: Readonly<NameTable> = {
   setPrice: {
     en: "Enter a set-menu price from 0.00 to 10,000.00.",
     es: "Indica un precio entre 0,00 y 10.000,00 para el menú.",
+    "ca-ES": "El preu del menú tancat ha d’estar entre 0,00 i 10.000,00.",
   },
   surcharge: {
     en: "Enter a surcharge from 0.00 to 10,000.00.",
     es: "Indica un suplemento de 0,00 a 10.000,00.",
+    "ca-ES": "El suplement ha d’estar entre 0,00 i 10.000,00.",
   },
   lines: {
     en: "A set menu can have up to 20 inclusion lines. Combine courses in one line or remove a line.",
     es: "Un menú puede tener hasta 20 líneas. Combina varios órdenes de plato en una línea o elimina una.",
+    "ca-ES": "Un menú tancat admet com a màxim 20 línies.",
   },
   count: {
     en: "Enter a whole number from 1 to 99.",
     es: "Indica un número entero del 1 al 99.",
+    "ca-ES": "La quantitat de plats ha de ser un nombre enter entre 1 i 99.",
   },
   courseId: {
     en: "Choose a course that is still available.",
     es: "Elige un orden de plato que siga disponible.",
+    "ca-ES": "Aquest ordre de plat ja no està disponible.",
+    "ca-ES-valencia": "Este ordre de plat ja no està disponible.",
   },
   courseIds: {
     en: "Choose at least one available course and select each course only once per line.",
     es: "Elige al menos un orden de plato disponible. Selecciona cada uno solo una vez por línea.",
+    "ca-ES": "Cada línia ha de tenir com a mínim un ordre de plat disponible i sense repetir.",
   },
   variants: {
     en: "The choices no longer match the dish's current variants.",
     es: "Las opciones ya no corresponden a las variantes actuales del plato.",
+    "ca-ES": "Les opcions enviades no coincideixen amb les variants actuals del plat.",
+    "ca-ES-valencia": "Les opcions enviades no coincidixen amb les variants actuals del plat.",
   },
 };
 
@@ -2969,12 +2983,14 @@ export function codeMessage(
     typeof params.count === "number"
   ) {
     const { name, count } = params;
-    return pickLocale(
-      {
-        en: `${name} has ${count} ${count === 1 ? "problem" : "problems"}.`,
-        es: `${name} tiene ${count} ${count === 1 ? "problema" : "problemas"}.`,
-      },
-      locale,
+    const key =
+      count === 1
+        ? "menu_preview.set_menu_problem_count_one"
+        : "menu_preview.set_menu_problem_count";
+    return (
+      t(key, locale)
+        .replace("{count}", String(count))
+        .replace("{name}", () => name) + "."
     );
   }
   if (code === "unit.name_taken" && typeof params?.name === "string") {

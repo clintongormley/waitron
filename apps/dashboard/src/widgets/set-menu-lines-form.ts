@@ -199,6 +199,8 @@ export class SetMenuLinesForm extends LitElement {
         <wt-combobox
           name="course"
           label=${names.length ? t("menus.set_menu_or_course") : t("menus.set_menu_choose_course")}
+          searchPlaceholder=${t("categories.combobox_search")}
+          noResultsLabel=${t("categories.combobox_no_results")}
           .options=${choices.map(({ id, name }) => ({ value: id, label: name }))}
           .value=${live("")}
           .error=${errors[coursesField(id)] ?? ""}
