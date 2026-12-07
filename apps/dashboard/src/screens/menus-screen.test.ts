@@ -3405,7 +3405,7 @@ it.each([
     expect(text(question.querySelector(".summary"))).toBe(
       locale === "en-GB" ? "This section is empty." : "Esta sección está vacía.",
     );
-    expect(text(question.querySelector("[data-irreversible]"))).toBe(onSave);
+    expect(text(question.querySelector("[data-note]"))).toBe(onSave);
     inModal(el, "delete-section", '[data-test="delete-confirm"]').click();
     await vi.waitFor(() => expect(topLevelKeys(el)).toEqual(["m-drinks"]));
     expect(el.shadowRoot!.querySelector("wt-toast")?.open).toBe(false);

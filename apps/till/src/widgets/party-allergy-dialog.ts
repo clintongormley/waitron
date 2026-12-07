@@ -532,7 +532,7 @@ export class TillPartyAllergyDialog extends LitElement {
         summary: () => ({
           sentence: t(assigned ? "allergy.delete_message" : "allergy.delete_no_assignments"),
           ends: [],
-          irreversible: staged,
+          note: staged,
         }),
         ends: "",
         refusals: "",

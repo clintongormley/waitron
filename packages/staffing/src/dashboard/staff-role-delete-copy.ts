@@ -10,7 +10,7 @@ export function staffRoleDeleteCopy(
     refusals: "",
     ends: "",
     removes: "",
-    irreversible:
+    note:
       tf(
         holderCount === 1 ? "staffing.role.delete_question_one" : "staffing.role.delete_question",
         { count: String(holderCount) },

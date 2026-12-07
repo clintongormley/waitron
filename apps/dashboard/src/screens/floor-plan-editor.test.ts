@@ -1095,7 +1095,7 @@ const deleteButton = (dialog: NonNullable<ReturnType<typeof deleteDialog>>, kind
   dialog.shadowRoot!.querySelector<WtButton>(`[data-test="delete-${kind}"]`)!;
 
 const deleteText = (dialog: NonNullable<ReturnType<typeof deleteDialog>>) =>
-  [".summary", "[data-irreversible]"]
+  [".summary", "[data-note]"]
     .map((selector) => dialog.shadowRoot!.querySelector(selector)!.textContent!.trim())
     .join(" ");
 

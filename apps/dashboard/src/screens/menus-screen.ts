@@ -3207,9 +3207,7 @@ export class MenusScreen extends LitElement {
           ends: bulk
             ? members.map(({ name, list }) => fill("menus.remove_selected_from", { name, list }))
             : [],
-          irreversible: t(
-            bulk && count > 1 ? "menus.removals_on_save" : "menus.section_removal_on_save",
-          ),
+          note: t(bulk && count > 1 ? "menus.removals_on_save" : "menus.section_removal_on_save"),
         }),
         ends: t("action.delete_changes"),
         refusals: "",

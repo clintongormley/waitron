@@ -768,7 +768,7 @@ export class UnitsScreen extends LitElement {
       item: (item) => item.key,
       ...(target.impact?.refusals.length
         ? { secondary: t("units.show_products") }
-        : { irreversible: t("units.delete_irreversible") }),
+        : { note: t("units.delete_unused"), irreversible: t("units.delete_irreversible") }),
     };
     return html`<wt-delete-dialog
       open

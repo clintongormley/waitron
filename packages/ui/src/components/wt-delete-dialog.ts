@@ -40,6 +40,7 @@ type DeleteDialogWords<Line = string> = {
 
 export type DeleteDialogCopy = DeleteDialogWords & {
   removes: string;
+  note?: string;
   irreversible?: DeleteDialogLine;
   targetDetail?: string;
   nameInHeading?: boolean;
@@ -52,6 +53,7 @@ export type DeleteDialogSummaryCopy = DeleteDialogWords<DeleteDialogLine> & {
     sentence: DeleteDialogLine;
     paragraphs?: DeleteDialogLine[];
     ends: string[];
+    note?: string;
     irreversible?: string;
   };
 };
@@ -135,8 +137,18 @@ export class WtDeleteDialog extends LitElement {
         color: var(--wt-color-primary-text);
       }
 
+      .note {
+        margin: 0 0 var(--wt-space-3);
+        overflow-wrap: anywhere;
+      }
+
+      .note:last-child {
+        margin: 0;
+      }
+
       .irreversible {
         margin: 0;
+        font-weight: var(--wt-font-weight-bold);
       }
     `,
   ];
@@ -295,6 +307,7 @@ export class WtDeleteDialog extends LitElement {
     const compact = "summary" in copy;
     const summary = compact && impact && !closeOnly ? copy.summary(impact) : undefined;
     const irreversible = compact ? summary?.irreversible : copy.irreversible;
+    const note = compact ? summary?.note : copy.note;
     const beforeRefusals = compact && impact?.refusals.length ? copy.beforeRefusals?.(impact) : "";
     const refused = !closeOnly && impact?.refusals.length ? copy.refused?.(impact) : undefined;
     const alternative = !closeOnly && impact && !refused ? copy.alternative?.(impact) : undefined;
@@ -344,6 +357,7 @@ export class WtDeleteDialog extends LitElement {
                 )}
                 ${this.impactDetails(copy, impact, summary)}
                 <slot></slot>
+                ${note ? html`<p class="note" data-note>${note}</p>` : nothing}
                 ${
                   irreversible
                     ? html`<p class="irreversible" data-irreversible>${irreversible}</p>`

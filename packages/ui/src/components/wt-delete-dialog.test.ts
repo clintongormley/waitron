@@ -895,22 +895,52 @@ test.each([false, true])(
   },
 );
 
-test.each([false, true])(
-  "draws the kept-history line in the body's weight (name in heading: %s)",
-  async (nameInHeading) => {
-    const el = await openDialog();
-    el.copy = { ...copy, nameInHeading, irreversible: "Its payment history is kept." };
-    await settle(el);
-    const root = el.shadowRoot!;
-    const warning = root.querySelector("[data-irreversible]")!;
-    expect(warning.querySelector("strong")).toBeNull();
-    const kept = getComputedStyle(warning).fontWeight;
-    expect(kept).toBe(getComputedStyle(root.querySelector('[data-group="ends"] li')!).fontWeight);
-    expect(kept).not.toBe(
-      getComputedStyle(root.querySelector('[data-group="ends"] h3')!).fontWeight,
-    );
-  },
-);
+/** Asserts a plain note paragraph sits before a bold irreversible paragraph. */
+function expectPlainNoteThenBoldIrreversible(el: WtDeleteDialog, note: string, last: string) {
+  const root = el.shadowRoot!;
+  const noteLine = root.querySelector<HTMLElement>("[data-note]")!;
+  const irreversible = root.querySelector<HTMLElement>("[data-irreversible]")!;
+  expect(noteLine.textContent!.trim()).toBe(note);
+  expect(irreversible.textContent!.trim()).toBe(last);
+  expect(noteLine.compareDocumentPosition(irreversible) & Node.DOCUMENT_POSITION_FOLLOWING).toBe(
+    Node.DOCUMENT_POSITION_FOLLOWING,
+  );
+  expect(Number(getComputedStyle(irreversible).fontWeight)).toBeGreaterThanOrEqual(600);
+  expect(Number(getComputedStyle(noteLine).fontWeight)).toBe(400);
+  expect(parseFloat(getComputedStyle(noteLine).marginBottom)).toBeGreaterThan(0);
+}
+
+test("draws the irreversible sentence bold and a plain note before it", async () => {
+  const el = await openDialog();
+  el.copy = { ...copy, note: "Its payment history is kept." };
+  await settle(el);
+  expectPlainNoteThenBoldIrreversible(el, "Its payment history is kept.", copy.irreversible!);
+});
+
+test("a summary copy draws its plain note before its bold irreversible sentence", async () => {
+  const el = await openDialog();
+  el.copy = {
+    ...copy,
+    summary: () => ({
+      sentence: "First setting.",
+      ends: [],
+      note: "Removed when you save.",
+      irreversible: "This cannot be undone.",
+    }),
+  };
+  await settle(el);
+  expectPlainNoteThenBoldIrreversible(el, "Removed when you save.", "This cannot be undone.");
+});
+
+test.each([undefined, ""])("a note of %j draws no note paragraph", async (note) => {
+  const el = await openDialog();
+  el.copy = { ...copy, note };
+  await settle(el);
+  expect(el.shadowRoot!.querySelector("[data-note]")).toBeNull();
+  el.copy = { ...copy, summary: () => ({ sentence: "First.", ends: [], note }) };
+  await settle(el);
+  expect(el.shadowRoot!.querySelector("[data-note]")).toBeNull();
+});
 
 test("a named delete question renders warning markup and omits the separate name", async () => {
   const el = await openDialog();

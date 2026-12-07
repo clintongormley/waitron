@@ -59,8 +59,8 @@ const en = {
   "adjustments.delete_refusals": "Why this cannot be deleted",
   "adjustments.delete_ends": "Work that ends",
   "adjustments.delete_removes": "Settings that are removed",
-  "adjustments.delete_irreversible":
-    "Past cancellations and discounts keep its name. This cannot be undone.",
+  "adjustments.delete_kept": "Past cancellations and discounts keep its name.",
+  "adjustments.delete_irreversible": "This cannot be undone.",
   "adjustments.delete_retry": "Try again",
   "adjustments.delete_loading": "Checking what changes…",
   "adjustments.delete_load_error": "Could not check whether it can be deleted: {reason}",
@@ -257,8 +257,8 @@ const es: Record<keyof typeof en, string> = {
   "adjustments.delete_refusals": "Por qué no se puede eliminar",
   "adjustments.delete_ends": "Trabajo que finaliza",
   "adjustments.delete_removes": "Configuración que se elimina",
-  "adjustments.delete_irreversible":
-    "Las cancelaciones y descuentos ya hechos conservan su nombre. Esta acción no se puede deshacer.",
+  "adjustments.delete_kept": "Las cancelaciones y descuentos ya hechos conservan su nombre.",
+  "adjustments.delete_irreversible": "Esta acción no se puede deshacer.",
   "adjustments.delete_retry": "Reintentar",
   "adjustments.delete_loading": "Comprobando qué cambia…",
   "adjustments.delete_load_error": "No se pudo comprobar si se puede eliminar: {reason}",

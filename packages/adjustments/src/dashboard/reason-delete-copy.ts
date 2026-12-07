@@ -31,6 +31,7 @@ export function reasonDeleteCopy(blockedName?: string): DeleteDialogCopy {
     refusals: t("adjustments.delete_refusals"),
     ends: t("adjustments.delete_ends"),
     removes: t("adjustments.delete_removes"),
+    note: t("adjustments.delete_kept"),
     irreversible: t("adjustments.delete_irreversible"),
     cancel: t(
       blockedName === undefined ? "adjustments.cancel" : "adjustments.delete_blocked.close",

@@ -8,7 +8,7 @@ afterEach(() => setLocale(before));
 it.each(["en", "es"] as const)("confirms the holder count without a preview in %s", (locale) => {
   setLocale(locale);
   const copy = staffRoleDeleteCopy(3);
-  expect(copy.irreversible).toBe(
+  expect(copy.note).toBe(
     STAFFING_STRINGS[locale]["staffing.role.delete_question"].replace("{count}", "3"),
   );
   expect(copy.confirm).toBe(STAFFING_STRINGS[locale]["staffing.role.delete"]);

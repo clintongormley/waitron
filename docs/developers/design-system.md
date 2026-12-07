@@ -2136,6 +2136,9 @@ for the closing line. Set `copy.secondary` to offer a secondary choice, handled 
 When a failed refresh leaves an impact usable, you can show its refusal with `actionError` and
 wire Try again through the secondary action. Set `confirmDescription` to the visible reason that
 an unfinished choice holds Delete disabled, then clear it once the choice is complete.
+The dialog draws `irreversible` in bold, so give it only the "can't be undone" sentence; any other
+closing line, such as what is kept or what happens on Save, goes in `note`, drawn in normal weight
+just before it.
 
 The guard in `scripts/shared-delete-dialog.test.ts` reads written modal markup in product
 TypeScript files under `apps/` and `packages/`. It counts button labels of exactly `Delete` or

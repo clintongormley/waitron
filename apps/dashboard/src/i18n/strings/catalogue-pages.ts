@@ -72,8 +72,8 @@ export const catalanCataloguePages = {
   "units.change_unit_placeholder": "Trieu una destinació",
   "units.delete_in_use": "Es venen {count} productes en aquesta unitat.",
   "units.delete_in_use_one": "Es ven 1 producte en aquesta unitat.",
-  "units.delete_irreversible":
-    "No es ven cap producte en aquesta unitat. No es pot desfer l’eliminació.",
+  "units.delete_unused": "No es ven cap producte en aquesta unitat.",
+  "units.delete_irreversible": "No es pot desfer l’eliminació.",
   "units.delete_loading": "S’està comprovant quins productes fan servir la unitat…",
   "units.delete_refused": "Encara no es pot eliminar",
   "units.delete_retry": "Torna-ho a provar",
@@ -130,8 +130,7 @@ export const valencianCataloguePages = {
   "units.add": "Afig una unitat",
   "units.delete_in_use": "Es venen {count} productes en esta unitat.",
   "units.delete_in_use_one": "Es ven 1 producte en esta unitat.",
-  "units.delete_irreversible":
-    "No es ven cap producte en esta unitat. No es pot desfer l’eliminació.",
+  "units.delete_unused": "No es ven cap producte en esta unitat.",
   "units.help":
     "Obriu una fila per a editar la unitat. Obriu «Productes» per a moure els productes que la fan servir abans d’eliminar-la.",
   "units.in_use_empty": "No es ven cap producte en esta unitat.",

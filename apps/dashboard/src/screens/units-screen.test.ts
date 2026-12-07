@@ -1270,6 +1270,28 @@ describe("units-screen", () => {
     },
   );
 
+  it.each([
+    ["en-GB", "No products are sold in this unit.", "Deleting it can't be undone."],
+    [
+      "es-ES",
+      "No se vende ningún producto en esta unidad.",
+      "No se puede deshacer la eliminación.",
+    ],
+    ["ca-ES", "No es ven cap producte en aquesta unitat.", "No es pot desfer l’eliminació."],
+    ["ca-ES-valencia", "No es ven cap producte en esta unitat.", "No es pot desfer l’eliminació."],
+  ])(
+    "in %s, closes an unused unit's delete with a plain note, then the undone sentence",
+    async (locale, note, irreversible) => {
+      setLocale(locale);
+      const el = await mount();
+      unitsTable(el).shadowRoot!.querySelector<HTMLElement>("[data-test=delete-u2]")!.click();
+      await flush(el);
+      const root = el.shadowRoot!.querySelector("wt-delete-dialog")!.shadowRoot!;
+      await vi.waitFor(() => expect(root.querySelector("[data-note]")?.textContent).toBe(note));
+      expect(root.querySelector("[data-irreversible]")!.textContent).toBe(irreversible);
+    },
+  );
+
   it("gives the Units delete copy room to read at desktop width", async () => {
     const before = [window.innerWidth, window.innerHeight] as const;
     try {

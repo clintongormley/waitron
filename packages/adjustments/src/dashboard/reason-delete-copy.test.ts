@@ -22,6 +22,7 @@ it.each(["en", "es"] as const)("writes every fixed line of the question in %s", 
     refusals: copy.refusals,
     ends: copy.ends,
     removes: copy.removes,
+    note: copy.note,
     irreversible: copy.irreversible,
     cancel: copy.cancel,
     confirm: copy.confirm,
@@ -32,6 +33,7 @@ it.each(["en", "es"] as const)("writes every fixed line of the question in %s", 
     refusals: strings["adjustments.delete_refusals"],
     ends: strings["adjustments.delete_ends"],
     removes: strings["adjustments.delete_removes"],
+    note: strings["adjustments.delete_kept"],
     irreversible: strings["adjustments.delete_irreversible"],
     cancel: strings["adjustments.cancel"],
     confirm: strings["adjustments.delete"],
@@ -43,10 +45,11 @@ it.each(["en", "es"] as const)("writes every fixed line of the question in %s", 
 it("writes the English question in the agreed words", () => {
   setLocale("en");
   const copy = reasonDeleteCopy();
-  expect([copy.heading, copy.confirm, copy.irreversible, copy.loading]).toEqual([
+  expect([copy.heading, copy.confirm, copy.note, copy.irreversible, copy.loading]).toEqual([
     "Delete reason",
     "Delete",
-    "Past cancellations and discounts keep its name. This cannot be undone.",
+    "Past cancellations and discounts keep its name.",
+    "This cannot be undone.",
     "Checking what changes…",
   ]);
 });

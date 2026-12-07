@@ -34,7 +34,7 @@ export function deviceDeleteCopy(): DeleteDialogCopy {
     refusals: t("devices.delete_refusals"),
     ends: t("devices.delete_ends"),
     removes: t("devices.delete_removes"),
-    irreversible: t("devices.delete_irreversible"),
+    note: t("devices.delete_irreversible"),
     cancel: t("action.cancel"),
     confirm: t("action.delete"),
     retry: t("devices.delete_retry"),

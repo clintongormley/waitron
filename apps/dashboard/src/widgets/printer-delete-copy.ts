@@ -67,7 +67,7 @@ export function deleteAgentCopy(): DeleteDialogCopy {
     ...deleteDialogWords(),
     heading: t("printers.delete_agent_heading"),
     removes: t("printers.delete_removes"),
-    irreversible: t("printers.delete_agent_hint"),
+    note: t("printers.delete_agent_hint"),
     item: () => "",
   };
 }

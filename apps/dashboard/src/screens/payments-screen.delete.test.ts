@@ -416,9 +416,9 @@ describe("Deleting a card reader", () => {
       ["At Acme Pay", "It's unpaired from your Acme Pay account"],
       ["Where it's used now", "Chosen on 1 device: Waiter 1"],
     ]);
-    expect(
-      dialogOf(el)!.shadowRoot!.querySelector("[data-irreversible]")!.textContent!.trim(),
-    ).toBe("Its payment history is kept. Adding it again doesn't bring back where it was used.");
+    expect(dialogOf(el)!.shadowRoot!.querySelector("[data-note]")!.textContent!.trim()).toBe(
+      "Its payment history is kept. Adding it again doesn't bring back where it was used.",
+    );
     expect(dialogOf(el)!.shadowRoot!.querySelector("[data-target]")).toBeNull();
   });
 
