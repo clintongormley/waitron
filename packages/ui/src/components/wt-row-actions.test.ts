@@ -19,7 +19,12 @@ import {
 } from "../test-helpers.js";
 import { expectNoA11yViolations, mountThemed } from "../a11y-helpers.js";
 import { setHelpMode } from "../help-mode.js";
-import { actionChoiceStyles, rowActionTail, WtRowActions } from "./wt-row-actions.js";
+import {
+  actionChoiceStyles,
+  menuSheetSectionHeadingStyles,
+  rowActionTail,
+  WtRowActions,
+} from "./wt-row-actions.js";
 
 async function mountWidget<T extends HTMLElement>(tag: string, props: Partial<T>) {
   const el = (await mount(`<${tag}></${tag}>`)) as T & { updateComplete: Promise<unknown> };
@@ -123,6 +128,22 @@ it("keeps focus on a slotted opener when Escape closes its menu", async () => {
   await userEvent.keyboard("{Escape}");
   expect(popup.matches(":popover-open")).toBe(false);
   expect(document.activeElement).toBe(opener);
+});
+
+it("opens a slotted opener's menu at least as wide as the opener", async () => {
+  const menu = (await mount(`<wt-row-actions align="end">
+    <wt-button slot="opener" variant="secondary" style="inline-size: 320px">Language</wt-button>
+    <div role="menu">
+      <button role="menuitemradio" aria-checked="true">English</button>
+      <button role="menuitemradio" aria-checked="false">Spanish</button>
+    </div>
+  </wt-row-actions>`)) as WtRowActions;
+  const opener = menu.querySelector<WtButton>("wt-button")!;
+  await opener.updateComplete;
+  await userEvent.click(opener.shadowRoot!.querySelector("button")!);
+  const popup = menu.shadowRoot!.querySelector<HTMLElement>("[popover]")!;
+  expect(popup.matches(":popover-open")).toBe(true);
+  expect(popup.getBoundingClientRect().width).toBeCloseTo(opener.getBoundingClientRect().width, 0);
 });
 
 it("closes a menu with a slotted opener when focus moves elsewhere on the page, but not between its choices", async () => {
@@ -840,6 +861,16 @@ test("the menu sheet leaves --wt-space-5 under its last row", async () => {
   } finally {
     await page.viewport(1280, 900);
   }
+});
+
+test("a section heading in a menu sheet reads as a heading, with --wt-space-4 above it", async () => {
+  const { el } = await menuSheet(`<style>[data-section-heading] { ${menuSheetSectionHeadingStyles.cssText} }</style>
+    <button>Bar 1</button><h3 data-section-heading>Terrace</h3><button>Terrace 4</button>`);
+  host.style.setProperty("--wt-space-4", "23px");
+  const heading = getComputedStyle(el.querySelector("[data-section-heading]")!);
+  expect(heading.paddingTop).toBe("23px");
+  expect(heading.textTransform).toBe("uppercase");
+  expect(heading.fontWeight).not.toBe(getComputedStyle(el.querySelector("button")!).fontWeight);
 });
 
 test("rows in a wide menu without a fixed heading scroll through its top gap", async () => {
