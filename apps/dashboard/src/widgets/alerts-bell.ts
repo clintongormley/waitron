@@ -77,6 +77,9 @@ export class AlertsBell extends LitElement {
         padding: var(--wt-space-1) var(--wt-space-2);
         font-size: var(--wt-font-size-md);
       }
+      h2:has(+ .empty-read-message) {
+        padding-block-end: 0;
+      }
       ul {
         display: flex;
         flex-direction: column;
@@ -222,11 +225,13 @@ export class AlertsBell extends LitElement {
       <h2>${t("alerts.title")}</h2>
       ${this.error === null ? nothing : html`<p class="error" role="alert">${codeMessage(this.error)}</p>`}
       ${
-        count === 0
-          ? emptyReadMessage(t("alerts.none"))
-          : html`<ul>
+        count > 0
+          ? html`<ul>
               ${this.alerts.slice(0, PANEL_LIMIT).map((alert) => this.#item(alert))}
             </ul>`
+          : this.error === null
+            ? emptyReadMessage(t("alerts.none"))
+            : nothing
       }
       <wt-button data-test="alerts-see-all" @click=${this.#onSeeAll}
         >${t("alerts.see_all")}</wt-button

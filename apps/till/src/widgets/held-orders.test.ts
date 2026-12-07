@@ -917,7 +917,10 @@ describe("till-held-orders: moving a counter order to a table", () => {
     const moved = heard(el, "move-held-order");
     await openPicker(el);
 
-    el.shadowRoot!.querySelector<HTMLElement>("[data-picker-cancel]")!.click();
+    const cancel =
+      picker(el)!.querySelector<HTMLElementTagNameMap["wt-button"]>("[data-picker-cancel]")!;
+    expect(cancel.variant).toBe("secondary");
+    cancel.click();
     await el.updateComplete;
 
     expect(picker(el)).toBeNull();

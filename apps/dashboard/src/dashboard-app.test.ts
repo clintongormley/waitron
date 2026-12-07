@@ -7821,6 +7821,36 @@ describe("alerts in the shell", () => {
     expect(listAlerts).toHaveBeenCalledTimes(reads);
   });
 
+  it("shows a failed alerts refresh until an empty list is read again", async () => {
+    const liveData = new LiveData();
+    const listAlerts = vi
+      .fn()
+      .mockResolvedValueOnce({ visible: true, alerts: [] })
+      .mockRejectedValueOnce({ code: "server.internal" })
+      .mockResolvedValue({ visible: true, alerts: [] });
+    const { el } = await mountWidget<DashboardApp>("dashboard-app", {
+      api: alertsApi({ listAlerts, liveData }),
+      request: stubRequest,
+    });
+    await flush(el);
+    const popup = bell(el) as AlertsBell;
+    popup.open();
+    const empty = () => popup.shadowRoot!.querySelector('[role="status"]');
+    const refusal = () => popup.shadowRoot!.querySelector('[role="alert"]');
+    expect(empty()?.textContent?.trim()).toBe("Nothing needs attention.");
+
+    liveData.invalidate([{ type: "incidents" }]);
+    await expect
+      .poll(() => refusal()?.textContent?.trim())
+      .toBe("Request unsuccessful, please try again.");
+    expect(empty()).toBeNull();
+    expect(popup.shadowRoot!.querySelector('[data-test="alerts-see-all"]')).toBeVisible();
+
+    liveData.invalidate([{ type: "incidents" }]);
+    await expect.poll(() => empty()?.textContent?.trim()).toBe("Nothing needs attention.");
+    expect(refusal()).toBeNull();
+  });
+
   it("keeps the last alerts when a later read fails", async () => {
     const liveData = new LiveData();
     const listAlerts = vi

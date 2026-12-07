@@ -491,6 +491,21 @@ describe("dashboard-device-home-preview", () => {
     },
   );
 
+  it("centres a no-match sentence below the search field", async () => {
+    const { el } = await mount();
+    await search(el, "chips");
+    const range = document.createRange();
+    range.selectNodeContents(root(el).querySelector('[data-region="results"] [role="status"]')!);
+    const sentence = range.getBoundingClientRect();
+    const field = root(el)
+      .querySelector('[data-region="search"] wt-input')!
+      .getBoundingClientRect();
+    const frame = root(el).querySelector(".frame")!.getBoundingClientRect();
+    const above = sentence.top - field.bottom;
+    const below = frame.bottom - sentence.bottom;
+    expect(Math.abs(above - below)).toBeLessThan(3);
+  });
+
   it("searches this menu's products only", async () => {
     const { el } = await mount();
     await search(el, "LÉMO");

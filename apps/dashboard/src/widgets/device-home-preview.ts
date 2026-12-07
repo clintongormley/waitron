@@ -133,6 +133,9 @@ export class DeviceHomePreview extends LitElement {
         border-radius: var(--wt-radius-md);
         background: var(--wt-color-bg);
       }
+      .frame:has(> [data-region="results"] > .empty-read-message) {
+        row-gap: var(--wt-space-3);
+      }
       /* At 360px wide, inside the dashboard's 12px phone gutters, three of HOME_GRID_COLUMNS' 100px
          columns fit only with this padding. */
       @media (max-width: 48rem) {

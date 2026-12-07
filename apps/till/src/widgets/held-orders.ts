@@ -403,7 +403,7 @@ export class TillHeldOrders extends LitElement {
       <wt-button
         slot="footer"
         data-picker-cancel
-        variant="ghost"
+        variant="secondary"
         @click=${() => this.#closePicker()}
       >
         ${t("action.cancel")}

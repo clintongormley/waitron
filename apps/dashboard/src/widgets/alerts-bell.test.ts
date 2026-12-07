@@ -227,6 +227,21 @@ describe("dashboard-alerts-bell", () => {
     expect(q(el, '[role="status"]')?.textContent?.trim()).toBe("Nothing needs attention.");
   });
 
+  it("centres the empty sentence between the heading and See all", async () => {
+    setLocale("en-GB");
+    const { el } = await mountWidget<AlertsBell>("dashboard-alerts-bell", {});
+    el.open();
+    const range = document.createRange();
+    range.selectNodeContents(q(el, "h2")!);
+    const heading = range.getBoundingClientRect();
+    range.selectNodeContents(q(el, '[role="status"]')!);
+    const sentence = range.getBoundingClientRect();
+    const seeAll = q(el, "[data-test=alerts-see-all]")!.getBoundingClientRect();
+    const above = sentence.top - heading.bottom;
+    const below = seeAll.top - sentence.bottom;
+    expect(Math.abs(above - below)).toBeLessThan(3);
+  });
+
   it("asks to handle an event without closing the panel", async () => {
     const { el } = await mountWidget<AlertsBell>("dashboard-alerts-bell", { alerts: [event("9")] });
     const handle = vi.fn();

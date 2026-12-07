@@ -1079,6 +1079,7 @@ export class DashboardApp extends LitElement {
   readonly #loadLocales = () => this.api.getLocales().then((r) => r.locales);
   @state() private alerts: AlertView[] = [];
   @state() private alertsVisible = false;
+  @state() private alertReadError: string | null = null;
   @state() private alertError: string | null = null;
   @state() private alertBusyKey: string | null = null;
   @state() private saveRefusal: { key: StringKey; name: string } | null = null;
@@ -1091,7 +1092,11 @@ export class DashboardApp extends LitElement {
   readonly #alertQueries = new DashboardQueries(
     this,
     () => this.api,
-    (error) => diag.record("warn", "alerts.load_failed", { code: codeOf(error) }),
+    (error) => {
+      const code = codeOf(error);
+      this.alertReadError = code;
+      diag.record("warn", "alerts.load_failed", { code });
+    },
   );
   @state() private diskStop: DiskStopResponse | null = null;
   @state() private diskStopSignIn = false;
@@ -1754,6 +1759,7 @@ export class DashboardApp extends LitElement {
   }
 
   #applyAlerts(response: AlertsResponse): void {
+    this.alertReadError = null;
     this.alertsVisible = response.visible;
     if (!response.visible) {
       this.alerts = [];
@@ -1777,6 +1783,7 @@ export class DashboardApp extends LitElement {
     this.#alertArrivals.reset();
     this.alerts = [];
     this.alertsVisible = false;
+    this.alertReadError = null;
     this.alertError = null;
     this.alertBusyKey = null;
     this.alertToast = null;
@@ -2730,7 +2737,7 @@ export class DashboardApp extends LitElement {
                     ? html`<dashboard-alerts-bell
                         data-test="alerts-bell"
                         .alerts=${this.alerts}
-                        .error=${this.alertError}
+                        .error=${this.alertError ?? this.alertReadError}
                         .busyKey=${this.alertBusyKey}
                         .canOpen=${this.#canOpenScreen}
                         @wt-alert-handle=${(e: CustomEvent<{ incidentId: string; key: string }>) =>
