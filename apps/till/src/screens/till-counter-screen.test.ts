@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { UNDECLARED_DIET } from "@waitron/shared";
-import { page, userEvent } from "vitest/browser";
+import { commands, page, userEvent } from "vitest/browser";
 import { TillShell } from "../widgets/till-shell.js";
 import {
   cleanupWidgets,
@@ -563,7 +563,8 @@ describe("the Counter's menu cover", () => {
       ),
       service,
     });
-    const { shell, notice } = await inTillShell(el);
+    // The app fits inside the page’s 24 px padding at both ends of this 800 px viewport.
+    const { shell, notice } = await inTillShell(el, "", { height: 752 });
     const trigger = zoneTrigger(shell);
     await el.updateComplete;
     const switcher = menuSwitcherOf(el);
@@ -571,7 +572,8 @@ describe("the Counter's menu cover", () => {
     await el.updateComplete;
     expect(hitAt(notice)).toBe(menuClearOutsideOf(el));
     expect(hitAt(trigger)).toBe(menuClearOutsideOf(el));
-    await userEvent.click(trigger, { force: true });
+    await commands.mouseDownOn("[data-floor-zone-chooser] button[part=trigger]");
+    await commands.mouseUp();
     await vi.waitFor(() => expect(menuBoxIsOpen(switcher)).toBe(false));
     await vi.waitFor(() => expect(isShown(menuClearOutsideOf(el))).toBe(false));
     await new Promise((resolve) => requestAnimationFrame(resolve));
