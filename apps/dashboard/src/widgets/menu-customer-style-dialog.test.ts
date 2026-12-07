@@ -6,6 +6,7 @@ import {
   type CustomerMenuAppearance,
   type CustomerMenuStyle,
   type CustomerMenuStyleAppearance,
+  type CustomerMenuStyleInput,
 } from "@waitron/shared";
 import { afterEach, expect, it, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
@@ -801,7 +802,7 @@ it("saves an uploaded heading font as its file name and bytes, leaving the text 
   await expect.element(saveButton()).toBeEnabled();
   await saveButton().click();
   await expect.poll(() => saveCustomerStyle.mock.calls.length).toBe(1);
-  const sent = saveCustomerStyle.mock.calls[0]![2] as CustomerMenuAppearance;
+  const sent = saveCustomerStyle.mock.calls[0]![2] as CustomerMenuStyleInput;
   expect(sent.headingFontFile).toEqual({
     name: "Menu face.woff2",
     base64: btoa(bytes.reduce((text, byte) => text + String.fromCharCode(byte), "")),
@@ -819,7 +820,7 @@ it("removes a saved uploaded font when a built-in font is chosen instead", async
   await expect.element(saveButton()).toBeEnabled();
   await saveButton().click();
   await expect.poll(() => saveCustomerStyle.mock.calls.length).toBe(1);
-  const sent = saveCustomerStyle.mock.calls[0]![2] as CustomerMenuAppearance;
+  const sent = saveCustomerStyle.mock.calls[0]![2] as CustomerMenuStyleInput;
   expect(sent.headingFontFile).toBeNull();
   expect(sent.headingFont).toBe("serif");
 });
