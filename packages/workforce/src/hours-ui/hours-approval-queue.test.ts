@@ -814,7 +814,7 @@ it.each([
   { width: 320, dashboard: false, wide: true, large: true },
   { width: 320, dashboard: true, wide: true, large: true },
 ])(
-  "wraps a dated clock-out clear of the worked total at $width px (dashboard: $dashboard, wider letters: $wide, 130% text: $large)",
+  "keeps each finished day's times clear of the worked total at $width px (dashboard: $dashboard, wider letters: $wide, 130% text: $large)",
   async ({ width, dashboard, wide, large }) => {
     const size = { width: window.innerWidth, height: window.innerHeight };
     const sheets = document.adoptedStyleSheets;
@@ -842,10 +842,18 @@ it.each([
       const [dated, ownRange, sameDay] = rows.map((row) => row.querySelector(".time-range")!);
       expect(getComputedStyle(dated!).fontFamily).toBe(PHONE_FONT);
       // Wider letters stand in for a device whose fonts are wider than this machine's.
-      if (wide) (dated as HTMLElement).style.letterSpacing = "2px";
+      const ranges = [dated, ownRange, sameDay] as HTMLElement[];
+      if (wide) for (const range of ranges) range.style.letterSpacing = "2px";
       expect(dated!.textContent).toBe("20:00 – Wed 14 Oct 01:30");
-      const total = rows[0]!.querySelector("[data-worked]")!.getBoundingClientRect();
-      expect(dated!.getBoundingClientRect().right).toBeLessThanOrEqual(total.left);
+      const overruns = rows.map(
+        (row, i) =>
+          ranges[i]!.getBoundingClientRect().right -
+          row.querySelector("[data-worked]")!.getBoundingClientRect().left,
+      );
+      expect(
+        overruns.every((overrun) => overrun <= 0),
+        `overruns ${overruns.join(", ")}`,
+      ).toBe(true);
       const rights = rows.map(
         (row) => row.querySelector("[data-worked]")!.getBoundingClientRect().right,
       );
@@ -864,7 +872,14 @@ it.each([
         "10:00 – 17:00",
         "10:00 – 17:00",
       ]);
-      expect([ownRange, sameDay].map((range) => lineCount(range!))).toEqual([1, 1]);
+      for (const range of [ownRange!, sameDay!]) {
+        const whole = range.cloneNode(true) as HTMLElement;
+        whole.style.cssText += "; position: absolute; display: inline-block; text-wrap: nowrap";
+        range.after(whole);
+        const fits = whole.getBoundingClientRect().width <= range.parentElement!.clientWidth;
+        whole.remove();
+        expect(lineCount(range) === 1, `"${range.textContent}" on one line`).toBe(fits);
+      }
     } finally {
       document.adoptedStyleSheets = sheets;
       document.fonts.delete(font);

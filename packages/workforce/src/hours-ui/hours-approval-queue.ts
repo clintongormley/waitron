@@ -362,15 +362,16 @@ export class HoursApprovalQueue extends LitElement {
       .day-facts time,
       .time-range,
       [data-worked] {
-        text-wrap: nowrap;
         font-variant-numeric: tabular-nums;
       }
-      .time-range[data-dated] {
-        text-wrap: wrap;
+      .day-facts time,
+      [data-worked] {
+        text-wrap: nowrap;
       }
       /* Each atomic piece moves to the next line whole, and breaks inside only when it
          cannot fit a line by itself. */
-      .time-range[data-dated] span {
+      .time-range,
+      .time-range span {
         display: inline-block;
       }
       .day-facts small {
@@ -547,7 +548,7 @@ export class HoursApprovalQueue extends LitElement {
       <strong>${this.#name(day.personId)}</strong>
       <span>
         <time datetime=${day.date}>${this.#weekdayAndDay(day.date)}</time
-        >${starts.map((start, i) => html` · <span class="time-range" ?data-dated=${![start, ends[i]!].every((time) => this.#onDate(time, day.date))}>${clock(start, " –")} ${clock(ends[i]!)}</span>`)}
+        >${starts.map((start, i) => html` · <span class="time-range">${clock(start, " –")} ${clock(ends[i]!)}</span>`)}
         ${notes ? html`<small class="muted">${notes}</small>` : nothing}
       </span>
       ${
