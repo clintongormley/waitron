@@ -56,9 +56,9 @@ const lookups = {
 
 describe.each(["light", "dark"] as const)("To approve in %s", (theme) => {
   it.each(["en-GB", "es-ES"])(
-    "reading/refused/empty/queue/awaiting an answer in %s",
+    "reading/refused/empty/queue/awaiting an answer/uncertain in %s",
     async (language) => {
-      for (const state of ["reading", "refused", "empty", "queue", "awaiting"]) {
+      for (const state of ["reading", "refused", "empty", "queue", "awaiting", "uncertain"]) {
         for (const dashboard of [false, true]) {
           const el = (await mountThemed(
             `<workforce-hours-approval-queue ${dashboard ? "dashboard" : ""}></workforce-hours-approval-queue>`,
@@ -77,7 +77,7 @@ describe.each(["light", "dark"] as const)("To approve in %s", (theme) => {
             reading: state === "reading",
             readError: state === "refused" ? "Could not read the hours to approve." : "",
             actionError: state === "awaiting" ? "Could not confirm the change." : "",
-            canRetry: state === "awaiting",
+            recovery: state === "awaiting" ? "retry" : state === "uncertain" ? "uncertain" : null,
           });
           await el.updateComplete;
           await expectNoA11yViolations(host);

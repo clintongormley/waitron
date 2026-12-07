@@ -2,13 +2,24 @@ import { afterEach, expect, it, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import { cleanup, mount as mountHost } from "@waitron/ui/src/test-helpers.js";
 import type {
+  AttendanceDayView,
   AttendanceLookups,
   AttendanceManagerQueue,
   CorrectionItem,
 } from "../attendance-contract.js";
 import { attendanceEntry, attendanceItem } from "../../test/attendance-questions.js";
 import { formatDuration } from "@waitron/shared";
-import { HoursApprovalQueue, approvalCount } from "./hours-approval-queue.js";
+import {
+  HoursApprovalQueue,
+  approvalCount,
+  currentItem,
+  finishedDayCurrent,
+  firstName,
+  onApprovalEvents,
+  personName,
+  proposalCommand,
+  settleCommand,
+} from "./hours-approval-queue.js";
 import { hoursText, type hoursViewSpanish } from "./strings.js";
 
 afterEach(cleanup);
@@ -313,13 +324,20 @@ it("sends each decision and edit as an event naming the item", async () => {
 });
 
 it("blocks every action while busy, reading or awaiting an answer", async () => {
-  for (const props of [{ busy: true }, { reading: true }, { canRetry: true }]) {
+  for (const props of [
+    { busy: true },
+    { reading: true },
+    { recovery: "retry" as const },
+    { recovery: "uncertain" as const },
+  ]) {
     const { root } = await mount(
       { items: [requested], finishedDays: [{ ...other, times: [...times] }] },
       props,
     );
     const buttons = [...root.querySelectorAll<HTMLElementTagNameMap["wt-button"]>("wt-button")];
-    const actions = buttons.filter((b) => b.textContent?.trim() !== "Retry response");
+    const actions = buttons.filter(
+      (b) => !["Retry response", "Retry read"].includes(b.textContent!.trim()),
+    );
     expect(actions.length).toBeGreaterThan(0);
     expect(actions.every((b) => b.disabled)).toBe(true);
     cleanup();
@@ -333,22 +351,27 @@ it("shows reading, refusal and retry lines and asks the app to read or send agai
   expect(root.querySelector("[data-finished-days]")).toBeNull();
   const refresh = vi.fn();
   const retry = vi.fn();
-  el.addEventListener("hours-approval-refresh", refresh);
-  el.addEventListener("hours-approval-retry-response", retry);
+  el.addEventListener("retry-attendance", refresh);
+  el.addEventListener("retry-attendance-command", retry);
   Object.assign(el, { reading: false, readError: "Could not read the hours to approve." });
   await el.updateComplete;
-  expect(root.querySelector("[role=status]")).toBeNull();
-  expect(root.querySelector("[role=alert]")?.textContent).toBe(
+  expect(root.textContent).not.toContain("Reading the hours to approve…");
+  expect(root.querySelector("[role=alert]")?.textContent?.trim()).toBe(
     "Could not read the hours to approve.",
   );
-  await page.getByRole("button", { name: "Retry", exact: true }).click();
+  await page.getByRole("button", { name: "Retry read", exact: true }).click();
   expect(refresh).toHaveBeenCalledOnce();
+  el.busy = true;
+  await el.updateComplete;
+  root.querySelector<HTMLElement>("[data-first-read-retry]")!.click();
+  expect(refresh).toHaveBeenCalledOnce();
+  el.busy = false;
 
   Object.assign(el, {
     readError: "",
     queue: { items: [requested], finishedDays: [] },
     actionError: "Could not confirm the change.",
-    canRetry: true,
+    recovery: "retry",
   });
   await el.updateComplete;
   expect(root.querySelector("[role=alert]")?.textContent).toBe("Could not confirm the change.");
@@ -432,4 +455,187 @@ it("names added times, unknown entries and unknown people plainly", async () => 
   expect(dispute!.querySelectorAll("dd")[1]!.textContent?.trim()).toBe("“I closed the bar.”");
   expect(silent!.querySelectorAll("dd")[1]!.textContent?.trim()).toMatch(/^Wed,? 14 Oct 01:15$/);
   expect(root.querySelector(".day-facts small")).toBeNull();
+});
+
+it("draws an uncertain answer and an unanswered one, each with its own retry", async () => {
+  const { el, root } = await mount(
+    { items: [requested], finishedDays: [] },
+    { recovery: "uncertain" },
+  );
+  const read = vi.fn();
+  const resend = vi.fn();
+  el.addEventListener("retry-attendance", read);
+  el.addEventListener("retry-attendance-command", resend);
+  expect(root.querySelector("[role=status]")?.textContent).toBe(
+    "Could not confirm whether your response was recorded.",
+  );
+  expect(labels(root)).not.toContain("Retry response");
+  await page.getByRole("button", { name: "Retry read" }).click();
+  expect(read).toHaveBeenCalledOnce();
+  el.readError = "Could not read the hours to approve.";
+  await el.updateComplete;
+  expect(root.querySelectorAll("[data-retry-read]")).toHaveLength(0);
+  expect(labels(root).filter((label) => label === "Retry read")).toHaveLength(1);
+
+  Object.assign(el, { readError: "", recovery: "retry" });
+  await el.updateComplete;
+  expect(root.textContent).not.toContain("No response was recorded.");
+  expect(root.querySelector("[data-retry-read]")).toBeNull();
+  await page.getByRole("button", { name: "Retry response" }).click();
+  expect(resend).toHaveBeenCalledOnce();
+  el.dashboard = true;
+  await el.updateComplete;
+  expect(root.querySelector("[role=status]")?.textContent).toBe("No response was recorded.");
+});
+
+it("keeps a pressed action inside the queue and ignores it while busy, reading or awaiting an answer", async () => {
+  const { el, root } = await mount({
+    items: [requested],
+    finishedDays: [{ ...other, times: [...times] }],
+  });
+  const settle = vi.fn();
+  const clicks = vi.fn();
+  el.addEventListener("hours-approval-settle", settle);
+  el.addEventListener("click", clicks);
+  const approve = root.querySelector<HTMLElement>("[data-approve-request]")!;
+  await userEvent.click(approve);
+  expect(settle).toHaveBeenCalledOnce();
+  expect(clicks).not.toHaveBeenCalled();
+  for (const props of [
+    { busy: true },
+    { reading: true },
+    { recovery: "retry" as const },
+    { recovery: "uncertain" as const },
+  ]) {
+    Object.assign(el, { busy: false, reading: false, recovery: null, ...props });
+    await el.updateComplete;
+    approve.click();
+    root.querySelector<HTMLElement>("[data-approve-all]")!.click();
+    root.querySelector<HTMLElement>("[data-edit-day]")!.click();
+  }
+  expect(settle).toHaveBeenCalledOnce();
+  el.remove();
+  const retry = vi.fn();
+  el.addEventListener("retry-attendance-command", retry);
+  el.recovery = "retry";
+  await el.updateComplete;
+  root.querySelector<HTMLElement>("[data-retry-command]")!.click();
+  expect(retry).not.toHaveBeenCalled();
+});
+
+it("says a request is current only while a fresh read shows what its card showed", () => {
+  const view = (items: CorrectionItem[], patch: Partial<AttendanceDayView> = {}) =>
+    ({
+      personId: "worker",
+      date: other.date,
+      timeZone: "Europe/Madrid",
+      revision: "fresh",
+      record: { sessions: [], entries: [], closures: [], closedPeriodImpacts: [] },
+      items,
+      ...patch,
+    }) as AttendanceDayView;
+  const fresh = structuredClone(disputed);
+  expect(currentItem(view([requested, fresh]), disputed)).toBe(fresh);
+  const moved = { ...requested.changes[0]!, at: "2026-10-13T21:00:00.000Z" };
+  const recorded = disputed.history[0]!;
+  for (const changed of [
+    { ...disputed, workerVersion: { changes: [moved] } },
+    { ...disputed, workerVersion: undefined },
+    { ...disputed, changes: [moved] },
+    { ...disputed, status: "waiting-manager" as const },
+    { ...disputed, requestedByPersonId: "p1" },
+    { ...disputed, reason: "Another reason" },
+    {
+      ...disputed,
+      history: [{ ...recorded, eventAt: "2026-10-13T14:00:00.000Z" }, disputed.history[1]!],
+    },
+    {
+      ...disputed,
+      history: [recorded, { ...disputed.history[1]!, correctionReason: "I mopped the floor." }],
+    },
+  ])
+    expect(currentItem(view([changed]), disputed)).toBeUndefined();
+  expect(currentItem(view([fresh], { date: "2026-10-14" }), disputed)).toBeUndefined();
+  expect(currentItem(view([fresh], { personId: "colleague" }), disputed)).toBeUndefined();
+  expect(currentItem(view([]), disputed)).toBeUndefined();
+
+  expect(settleCommand(view([]), requested, "decline")).toEqual({
+    action: "decline",
+    itemId: requested.id,
+    expectedRevision: "fresh",
+    commandId: expect.any(String),
+  });
+  const detail = { changes: requested.changes, reason: "Confirmed" };
+  expect(proposalCommand(view([]), requested, detail)).toEqual({
+    action: "propose",
+    personId: "worker",
+    date: other.date,
+    replaces: requested.id,
+    expectedRevision: "fresh",
+    commandId: expect.any(String),
+    ...detail,
+  });
+  expect(proposalCommand(view([]), undefined, detail)).not.toHaveProperty("replaces");
+});
+
+it("re-reads the queue for a finished day only when its fresh read holds a request", async () => {
+  const day = (items: CorrectionItem[]) =>
+    ({
+      personId: other.personId,
+      date: other.date,
+      timeZone: "Europe/Madrid",
+      revision: "fresh",
+      record: { sessions: [], entries: [], closures: [], closedPeriodImpacts: [] },
+      items,
+    }) as AttendanceDayView;
+  const readQueue = vi.fn(async () => ({ items: [], finishedDays: [] }) as AttendanceManagerQueue);
+  const settled = { ...requested, status: "approved" as const };
+  expect(await finishedDayCurrent("p1", day([settled]), readQueue)).toBe(true);
+  expect(readQueue).not.toHaveBeenCalled();
+  for (const waiting of [requested, disputed, { ...requested, status: "waiting-worker" as const }])
+    expect(await finishedDayCurrent("p1", day([waiting]), readQueue)).toBe(false);
+  expect(readQueue).toHaveBeenCalledTimes(3);
+  readQueue.mockResolvedValue({ items: [], finishedDays: [{ ...other, times: [...times] }] });
+  expect(await finishedDayCurrent("p1", day([requested]), readQueue)).toBe(true);
+  expect(await finishedDayCurrent("p1", day([{ ...requested, personId: "p1" }]), readQueue)).toBe(
+    true,
+  );
+});
+
+it("names people from the first list that knows them, by id otherwise", () => {
+  const people = lookups().people;
+  expect(personName("worker", undefined, people)).toBe("Javier Torres");
+  expect(personName("worker", [{ personId: "worker", displayName: "Javi" }], people)).toBe("Javi");
+  expect(personName("stranger", null, people)).toBe("stranger");
+  expect(firstName("Javier Torres")).toBe("Javier");
+});
+
+it("answers the queue's and the dialog's events once each and stops them at the page", () => {
+  const page = document.createElement("div");
+  const outer = vi.fn();
+  document.body.append(page);
+  document.body.addEventListener("retry-attendance", outer);
+  const handlers = {
+    retryRead: vi.fn(),
+    retryCommand: vi.fn(),
+    settle: vi.fn(),
+    edit: vi.fn(),
+    approveDays: vi.fn(),
+  };
+  onApprovalEvents(page, handlers);
+  const send = (type: string, detail: unknown = null) =>
+    page.dispatchEvent(new CustomEvent(type, { detail, bubbles: true, composed: true }));
+  send("retry-attendance");
+  send("retry-attendance-command");
+  send("hours-approval-settle", { item: requested, action: "decline" });
+  send("hours-approval-edit", { personId: "worker", date: other.date });
+  send("hours-approval-approve-days", { days: [own] });
+  expect(handlers.retryRead).toHaveBeenCalledOnce();
+  expect(handlers.retryCommand).toHaveBeenCalledOnce();
+  expect(handlers.settle).toHaveBeenCalledWith(requested, "decline");
+  expect(handlers.edit).toHaveBeenCalledWith({ personId: "worker", date: other.date });
+  expect(handlers.approveDays).toHaveBeenCalledWith([own]);
+  expect(outer).not.toHaveBeenCalled();
+  document.body.removeEventListener("retry-attendance", outer);
+  page.remove();
 });

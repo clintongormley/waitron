@@ -39,7 +39,12 @@ import {
   managerAttendanceHistory,
 } from "../widgets/attendance-history.js";
 import "@waitron/dashboard-modules/hours-ui";
-import type { ManagerDay } from "@waitron/dashboard-modules/hours-ui";
+import {
+  firstName,
+  personName,
+  proposalCommand,
+  type ManagerDay,
+} from "@waitron/dashboard-modules/hours-ui";
 import "@waitron/ui/src/components/wt-number-stepper.js";
 import "@waitron/ui/src/components/wt-combobox.js";
 import "@waitron/ui/src/components/wt-input.js";
@@ -523,11 +528,7 @@ export class AttendanceCorrectionsScreen extends LitElement {
     }`;
   }
   #person(id: string): string {
-    return (
-      this.hours?.people.find((person) => person.personId === id)?.displayName ??
-      this.lookups?.people.find((person) => person.personId === id)?.displayName ??
-      id
-    );
+    return personName(id, this.hours?.people, this.lookups?.people);
   }
   get #selected(): CorrectionItem | undefined {
     return this.view?.items.find((item) => item.id === this.selectedItemId);
@@ -586,7 +587,7 @@ export class AttendanceCorrectionsScreen extends LitElement {
     this.editorDay = {
       view: structuredClone(this.view),
       ...(item && { item: structuredClone(item) }),
-      name: this.#person(this.view.personId).split(" ")[0]!,
+      name: firstName(this.#person(this.view.personId)),
     };
     this.#commands.actionError = this.#commands.reasonRefusal = "";
     this.editorOpen = true;
@@ -642,16 +643,7 @@ export class AttendanceCorrectionsScreen extends LitElement {
     )
       return;
     const { view, item } = this.editorDay;
-    void this.#commands.send({
-      action: "propose",
-      commandId: crypto.randomUUID(),
-      expectedRevision: view.revision,
-      personId: view.personId,
-      date: view.date,
-      ...(item && { replaces: item.id }),
-      changes: event.detail.changes,
-      reason: event.detail.reason,
-    });
+    void this.#commands.send(proposalCommand(view, item, event.detail));
   }
   async #refresh(): Promise<void> {
     await Promise.allSettled([this.#watchHours(), this.#day()]);

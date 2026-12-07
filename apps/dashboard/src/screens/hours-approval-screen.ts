@@ -19,9 +19,15 @@ import { AttendanceCommands, staleEditor } from "../state/attendance-commands.js
 import "@waitron/dashboard-modules/hours-ui";
 import {
   canSettle,
+  currentItem,
+  finishedDayCurrent,
+  firstName,
+  onApprovalEvents,
+  personName,
+  proposalCommand,
+  settleCommand,
   workerDate,
   type ApprovalDecision,
-  type ApprovalEdit,
   type ManagerDay,
 } from "@waitron/dashboard-modules/hours-ui";
 import "@waitron/ui/src/components/wt-combobox.js";
@@ -34,25 +40,13 @@ export class HoursApprovalScreen extends LitElement {
     super();
     new ChangeObserver(this, subscribeLocalDay);
     new LocaleChangeController(this);
-    const handle = <T>(type: string, handler: (detail: T) => void) =>
-      this.addEventListener(type, (event) => {
-        event.stopPropagation();
-        handler((event as CustomEvent<T>).detail);
-      });
-    handle("hours-approval-refresh", () => void this.#retryRead());
-    handle("hours-approval-retry-response", () => this.#commands.retryCommand());
-    handle<{ item: CorrectionItem; action: ApprovalDecision }>(
-      "hours-approval-settle",
-      ({ item, action }) => void this.#settle(item, action),
-    );
-    handle<ApprovalEdit>(
-      "hours-approval-edit",
-      ({ personId, date, item }) => void this.#edit(personId, date, item),
-    );
-    handle<{ days: FinishedAttendanceDay[] }>(
-      "hours-approval-approve-days",
-      ({ days }) => void this.#approveDays(days),
-    );
+    onApprovalEvents(this, {
+      retryRead: () => void this.#retryRead(),
+      retryCommand: () => this.#commands.retryCommand(),
+      settle: (item, action) => void this.#settle(item, action),
+      edit: ({ personId, date, item }) => void this.#edit(personId, date, item, !item),
+      approveDays: (days) => void this.#approveDays(days),
+    });
   }
   static override styles = [
     baseStyles,
@@ -177,9 +171,6 @@ export class HoursApprovalScreen extends LitElement {
       this.queue = value;
     });
   }
-  #person(id: string): string {
-    return this.lookups?.people.find((person) => person.personId === id)?.displayName ?? id;
-  }
   get #blocked(): boolean {
     return this.#commands.blocked;
   }
@@ -200,8 +191,16 @@ export class HoursApprovalScreen extends LitElement {
         : active
     ) as HTMLElement | undefined;
   }
-  /** Watches the chosen day, so a change while its editor is open marks the editor stale. */
-  async #edit(personId: string, date: string, item?: CorrectionItem): Promise<void> {
+  /**
+   * Watches the chosen day, so a change while its editor is open marks the editor stale. A day
+   * opened from the finished list is refused once it has a request waiting.
+   */
+  async #edit(
+    personId: string,
+    date: string,
+    item?: CorrectionItem,
+    finished = false,
+  ): Promise<void> {
     if (
       !this.isConnected ||
       this.#blocked ||
@@ -216,7 +215,9 @@ export class HoursApprovalScreen extends LitElement {
     const opener = this.#opener();
     this.#commands.busy = true;
     this.#commands.actionError = this.#commands.reasonRefusal = "";
+    const viewerId = this.lookups.viewer.personId;
     let view: AttendanceDayView | null = null;
+    let refusal: string | null = null;
     try {
       await this.#queries.watch("day", this.#api!.dayQuery(personId, date), (value) => {
         if (value.personId !== personId || value.date !== date)
@@ -225,25 +226,33 @@ export class HoursApprovalScreen extends LitElement {
       });
     } catch {
       /* QueryController publishes the read's failure. */
-    } finally {
-      if (generation === this.#generation) this.#commands.busy = false;
     }
-    if (generation !== this.#generation || opening !== this.#opening || !view || !this.isConnected)
+    const read = view as AttendanceDayView | null;
+    if (read && finished && generation === this.#generation)
+      try {
+        if (!(await finishedDayCurrent(viewerId, read, () => this.#api!.background.queue())))
+          refusal = "attendance.state_changed";
+      } catch (error) {
+        refusal = codeOf(error);
+      }
+    if (generation === this.#generation) this.#commands.busy = false;
+    if (generation !== this.#generation || opening !== this.#opening || !read || !this.isConnected)
       return;
-    const opened: AttendanceDayView = view;
     const current = item
-      ? opened.items.find(({ id, status }) => id === item.id && status === item.status)
+      ? read.items.find(({ id, status }) => id === item.id && status === item.status)
       : undefined;
-    if (item && !current) {
+    if (item && !current) refusal = "attendance.state_changed";
+    if (refusal !== null) {
       this.#queries.release("day");
-      this.#commands.actionError = codeMessage("attendance.state_changed");
+      this.#commands.actionError = codeMessage(refusal);
+      if (finished) await this.#refresh();
       return;
     }
     this.#editorReturnFocus = opener;
     this.editorDay = {
-      view: structuredClone(opened),
+      view: structuredClone(read),
       ...(current && { item: structuredClone(current) }),
-      name: this.#person(personId).split(" ")[0]!,
+      name: firstName(personName(personId, this.lookups.people)),
     };
     this.editorOpen = true;
   }
@@ -264,22 +273,13 @@ export class HoursApprovalScreen extends LitElement {
     }
     if (generation !== this.#generation) return;
     this.#commands.busy = false;
-    const current = view.items.find(({ id, status }) => id === item.id && status === item.status);
-    if (
-      view.personId !== item.personId ||
-      !current ||
-      !canSettle(this.lookups.viewer.personId, this.lookups, current, action)
-    ) {
+    const current = currentItem(view, item);
+    if (!current || !canSettle(this.lookups.viewer.personId, this.lookups, current, action)) {
       this.#commands.actionError = codeMessage("attendance.state_changed");
       await this.#refresh();
       return;
     }
-    await this.#commands.send({
-      commandId: crypto.randomUUID(),
-      expectedRevision: view.revision,
-      action,
-      itemId: item.id,
-    });
+    await this.#commands.send(settleCommand(view, current, action));
   }
   #propose(event: CustomEvent<{ changes: AttendanceChange[]; reason: string }>): void {
     event.stopPropagation();
@@ -293,16 +293,7 @@ export class HoursApprovalScreen extends LitElement {
     )
       return;
     const { view, item } = this.editorDay;
-    void this.#commands.send({
-      action: "propose",
-      commandId: crypto.randomUUID(),
-      expectedRevision: view.revision,
-      personId: view.personId,
-      date: view.date,
-      ...(item && { replaces: item.id }),
-      changes: event.detail.changes,
-      reason: event.detail.reason,
-    });
+    void this.#commands.send(proposalCommand(view, item, event.detail));
   }
   async #refresh(): Promise<void> {
     await this.#watchQueue().catch(() => undefined);
@@ -383,8 +374,6 @@ export class HoursApprovalScreen extends LitElement {
             </div>`
       }
       ${this.#staleEditor ? html`<p role="status">${t("attendance.stale")}</p>` : nothing}
-      ${commands.recovery ? html`<p role="status">${t(commands.uncertain ? "attendance.uncertain" : "attendance.retry_response_message")}</p>` : nothing}
-      ${commands.uncertain && !this.readError ? html`<wt-button data-retry-read variant="secondary" .disabled=${commands.busy} @click=${() => void this.#retryRead()}>${t("attendance.retry_read")}</wt-button>` : nothing}
       <workforce-hours-approval-queue
         dashboard
         .locale=${currentLocale()}
@@ -392,8 +381,8 @@ export class HoursApprovalScreen extends LitElement {
         .lookups=${this.lookups}
         .queue=${this.lookups ? this.queue : null}
         .reading=${(!this.lookups || !this.queue) && !this.readError}
-        .busy=${commands.busy || this.editorOpen || (commands.pending && !commands.retry)}
-        .canRetry=${commands.retry}
+        .busy=${commands.busy || this.editorOpen}
+        .recovery=${commands.recovery}
         .readError=${this.readError}
         .actionError=${commands.actionError}
       ></workforce-hours-approval-queue>
@@ -415,8 +404,6 @@ export class HoursApprovalScreen extends LitElement {
         @correction-cancel=${() => {
           this.editorOpen = false;
         }}
-        @retry-attendance=${() => void this.#retryRead()}
-        @retry-attendance-command=${() => this.#commands.retryCommand()}
       ></workforce-attendance-correction-dialog>`;
   }
 }

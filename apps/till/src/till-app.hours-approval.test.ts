@@ -833,7 +833,7 @@ it.each([
   { refusal: { code: "management.request_invalid" }, message: "The form could not be accepted." },
   { refusal: new Error("Server down"), message: "Could not read the hours to approve." },
 ])(
-  "shows a refused queue read ($message) above phone width and reads it again on Retry",
+  "shows a refused queue read ($message) above phone width and reads it again on Retry read",
   async ({ refusal, message }) => {
     await pageAt(1024, 768);
     try {
@@ -848,7 +848,7 @@ it.each([
         items: [],
         finishedDays: [{ ...other, times: [...times] }],
       });
-      await userEvent.click(buttonLabelled(f.el, "Retry"));
+      await userEvent.click(buttonLabelled(f.el, "Retry read"));
       await vi.waitFor(() =>
         expect(screen(f.el)!.shadowRoot!.textContent).toContain("Javier Torres"),
       );
@@ -912,6 +912,23 @@ it("sends nothing and re-reads the queue when the day no longer holds the reques
       "No hours are waiting for your approval.",
     ),
   );
+  expect(f.sendAttendanceManagerCommand).not.toHaveBeenCalled();
+});
+
+it("sends nothing and re-reads the queue when the worker's time changed since the card was drawn", async () => {
+  const f = await manager({ items: [disputed], finishedDays: [] });
+  await open(f.el);
+  expect(screen(f.el)!.shadowRoot!.textContent).toContain("01:15");
+  const moved = { ...requested.changes[0]!, at: "2026-10-13T21:00:00.000Z" };
+  f.getAttendanceManagerDay.mockResolvedValue({
+    ...view,
+    revision: "worker-moved",
+    items: [{ ...disputed, workerVersion: { changes: [moved] } }],
+  });
+  f.getAttendanceManagerQueue.mockClear();
+  await userEvent.click(buttonLabelled(f.el, "Take Javier’s time"));
+  await vi.waitFor(() => expect(alertText(f.el)).toBe("These hours changed."));
+  await vi.waitFor(() => expect(f.getAttendanceManagerQueue).toHaveBeenCalledTimes(1));
   expect(f.sendAttendanceManagerCommand).not.toHaveBeenCalled();
 });
 

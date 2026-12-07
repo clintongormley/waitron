@@ -10,11 +10,16 @@ import type {
 import {
   HoursApprovalQueue,
   approvalCount,
-  canEdit,
   canSettle,
+  currentItem,
+  finishedDayCurrent,
+  firstName,
+  onApprovalEvents,
+  personName,
+  proposalCommand,
+  settleCommand,
   workerDate,
   type ApprovalDecision,
-  type ApprovalEdit,
 } from "@waitron/workforce/hours-approval-queue";
 import "@waitron/ui/src/components/wt-full-screen-panel.js";
 import "@waitron/ui/src/components/wt-top-bar.js";
@@ -57,23 +62,17 @@ export class TillHoursApprovalScreen extends HoursApprovalQueue {
   constructor() {
     super();
     new LocaleChangeController(this);
-    const handle = <T>(type: string, handler: (detail: T) => void) =>
-      this.addEventListener(type, (event) => {
-        event.stopPropagation();
-        handler((event as CustomEvent<T>).detail);
-      });
-    handle("hours-approval-refresh", () => void this.refresh());
-    handle("hours-approval-retry-response", () => this.#retryCommand());
-    handle<{ item: CorrectionItem; action: ApprovalDecision }>(
-      "hours-approval-settle",
-      ({ item, action }) => this.#settle(item, action),
-    );
-    handle<ApprovalEdit>("hours-approval-edit", ({ item, ...selection }) =>
-      this.#editDay(selection, item),
-    );
-    handle<{ days: FinishedAttendanceDay[] }>("hours-approval-approve-days", ({ days }) =>
-      this.#approveDays(days),
-    );
+    onApprovalEvents(this, {
+      retryRead: () => void this.refresh(),
+      retryCommand: () => this.#retryCommand(),
+      settle: (item, action) => this.#settle(item, action),
+      edit: ({ item, ...selection }) => this.#editDay(selection, item),
+      approveDays: (days) => this.#approveDays(days),
+    });
+  }
+
+  #tell(type: string, detail: unknown = null): void {
+    this.dispatchEvent(new CustomEvent(type, { detail, bubbles: true, composed: true }));
   }
 
   override disconnectedCallback(): void {
@@ -92,7 +91,7 @@ export class TillHoursApprovalScreen extends HoursApprovalQueue {
       this.reading = this.busy = false;
     }
     if (!this.active) this.editor = null;
-    this.canRetry = this.pending !== null;
+    this.recovery = this.pending ? "retry" : null;
     if (this.active && (changed.has("active") || changed.has("api") || changed.has("personId")))
       void this.refresh();
   }
@@ -110,7 +109,7 @@ export class TillHoursApprovalScreen extends HoursApprovalQueue {
       code === "session.not_open" ||
       code === "session.person_not_signed_in"
     )
-      this.emit("hours-approval-session-ended");
+      this.#tell("hours-approval-session-ended");
     if (code === "attendance.state_changed" || code === "correction.not_pending")
       return t("hours.approvals_changed");
     if (
@@ -142,12 +141,6 @@ export class TillHoursApprovalScreen extends HoursApprovalQueue {
     }
   }
 
-  #name(personId: string): string {
-    return (
-      this.lookups?.people.find((person) => person.personId === personId)?.displayName ?? personId
-    );
-  }
-
   async refresh(): Promise<void> {
     if (!this.isConnected || this.reading) return;
     const lifetime = this.#lifetime.signal;
@@ -165,11 +158,11 @@ export class TillHoursApprovalScreen extends HoursApprovalQueue {
         throw new TypeError("Hours approvals belong to another operator");
       this.lookups = lookups;
       this.queue = queue;
-      this.emit("hours-approval-count", approvalCount(this.personId, lookups, queue));
+      this.#tell("hours-approval-count", approvalCount(this.personId, lookups, queue));
     } catch (error) {
       if (lifetime.aborted) return;
       this.queue = this.lookups = null;
-      this.emit("hours-approval-count", null);
+      this.#tell("hours-approval-count", null);
       this.readError = this.#message(error, true);
     } finally {
       if (!lifetime.aborted) this.reading = false;
@@ -224,20 +217,17 @@ export class TillHoursApprovalScreen extends HoursApprovalQueue {
       if (item && !current) throw { code: "attendance.state_changed" };
       if (
         !item &&
-        view.items.some((row) => canEdit(this.personId, row) || row.status === "waiting-worker")
-      ) {
-        const { finishedDays } = await this.#call(lifetime, (options) =>
-          this.api.getAttendanceManagerQueue(options),
-        );
-        if (
-          !finishedDays.some(
-            ({ personId, date }) => personId === view.personId && date === view.date,
-          )
-        )
-          throw { code: "attendance.state_changed" };
-      }
+        !(await finishedDayCurrent(this.personId, view, () =>
+          this.#call(lifetime, (options) => this.api.getAttendanceManagerQueue(options)),
+        ))
+      )
+        throw { code: "attendance.state_changed" };
       if (lifetime.aborted || !this.active) return;
-      this.editor = { view, item: current, name: this.#name(view.personId).split(" ")[0]! };
+      this.editor = {
+        view,
+        item: current,
+        name: firstName(personName(view.personId, this.lookups?.people)),
+      };
     });
   }
 
@@ -246,16 +236,7 @@ export class TillHoursApprovalScreen extends HoursApprovalQueue {
     const editor = this.editor;
     if (!editor || this.pending || editor.view.personId === this.personId) return;
     void this.#perform((lifetime) =>
-      this.#send(lifetime, {
-        action: "propose",
-        commandId: crypto.randomUUID(),
-        expectedRevision: editor.view.revision,
-        personId: editor.view.personId,
-        date: editor.view.date,
-        ...(editor.item && { replaces: editor.item.id }),
-        changes: event.detail.changes,
-        reason: event.detail.reason,
-      }),
+      this.#send(lifetime, proposalCommand(editor.view, editor.item, event.detail)),
     );
   }
 
@@ -267,17 +248,10 @@ export class TillHoursApprovalScreen extends HoursApprovalQueue {
         date: workerDate(item),
       });
       if (lifetime.aborted || !this.active) return;
-      const current = view.items.find(
-        (entry) => entry.id === item.id && entry.status === item.status,
-      );
+      const current = currentItem(view, item);
       if (!current || !canSettle(this.personId, this.lookups, current, action))
         throw { code: "attendance.state_changed" };
-      await this.#send(lifetime, {
-        action,
-        itemId: item.id,
-        commandId: crypto.randomUUID(),
-        expectedRevision: view.revision,
-      });
+      await this.#send(lifetime, settleCommand(view, current, action));
     });
   }
 
@@ -333,7 +307,6 @@ export class TillHoursApprovalScreen extends HoursApprovalQueue {
             this.editor = null;
             this.actionError = "";
           }}
-          @retry-attendance-command=${this.#retryCommand}
         ></till-attendance-correction-dialog>`
       : nothing;
   }
@@ -345,7 +318,7 @@ export class TillHoursApprovalScreen extends HoursApprovalQueue {
         <wt-top-bar
           .backLabel=${this.backLabel}
           .backDisabled=${this.busy}
-          @wt-back=${() => this.emit("hours-approval-close")}
+          @wt-back=${() => this.#tell("hours-approval-close")}
         >
           <span slot="title" tabindex="-1" data-heading>${t("hours.approval")}</span>
         </wt-top-bar>

@@ -1,20 +1,25 @@
 import { LitElement, css, html, nothing, type TemplateResult } from "lit";
 import { customElement, property } from "lit/decorators.js";
 import { baseStyles, visuallyHiddenStyles } from "@waitron/ui";
-import { calendarDateFormatter, formatDuration } from "@waitron/shared";
+import { firstReadNotice, firstReadNoticeStyles } from "@waitron/ui/src/first-read-notice.js";
+import { formatDuration } from "@waitron/shared";
 import type {
   AttendanceChange,
+  AttendanceCommand,
+  AttendanceDayView,
   AttendanceLookups,
   AttendanceManagerQueue,
   CorrectionItem,
   FinishedAttendanceDay,
 } from "../attendance-contract.js";
+import { dateWords } from "./hours-view.js";
 import { hoursText, type hoursViewEnglish } from "./strings.js";
 import { storedAttendanceTime } from "./time.js";
 import "@waitron/ui/src/components/wt-button.js";
 import "@waitron/ui/src/components/wt-icon.js";
 
 type StringKey = keyof typeof hoursViewEnglish;
+type Named = { personId: string; displayName: string };
 export type ApprovalDecision = "approve" | "decline";
 export interface ApprovalEdit {
   personId: string;
@@ -27,7 +32,23 @@ export function workerDate(item: CorrectionItem): string {
   return item.date ?? storedAttendanceTime(first.at, first.offsetMinutes).slice(0, 10);
 }
 
-export function canApproveDay(
+/** The first list that names the person wins; an unnamed person is shown by id. */
+export function personName(
+  personId: string,
+  ...lists: (readonly Named[] | null | undefined)[]
+): string {
+  for (const people of lists) {
+    const person = people?.find((candidate) => candidate.personId === personId);
+    if (person) return person.displayName;
+  }
+  return personId;
+}
+
+export function firstName(name: string): string {
+  return name.split(" ")[0]!;
+}
+
+function canApproveDay(
   viewerId: string,
   lookups: AttendanceLookups | null,
   personId: string,
@@ -49,7 +70,7 @@ export function canSettle(
     : item.personId !== viewerId;
 }
 
-export function canEdit(viewerId: string, item: CorrectionItem): boolean {
+function canEdit(viewerId: string, item: CorrectionItem): boolean {
   return (
     item.personId !== viewerId && (item.status === "waiting-manager" || item.status === "disputed")
   );
@@ -68,10 +89,142 @@ export function approvalCount(
   );
 }
 
+function recordedEntry(item: CorrectionItem, change: AttendanceChange) {
+  const target = change.target;
+  return "entryId" in target
+    ? item.history.find((entry) => entry.entryId === target.entryId)
+    : undefined;
+}
+
+function disputeReply(item: CorrectionItem): string | null | undefined {
+  return item.status === "disputed"
+    ? item.history
+        .filter(
+          (entry) =>
+            item.responseEntryIds.includes(entry.entryId) && entry.correctionStatus === "disputed",
+        )
+        .at(-1)?.correctionReason
+    : undefined;
+}
+
+/** Everything a request's card shows, the worker's time included. */
+function shownFacts(item: CorrectionItem): string {
+  const time = (change: AttendanceChange) => [change.target, change.at, change.offsetMinutes];
+  return JSON.stringify([
+    item.personId,
+    workerDate(item),
+    item.status,
+    item.requestedByPersonId,
+    item.reason,
+    item.changes.map((change) => {
+      const recorded = recordedEntry(item, change);
+      return [
+        ...time(change),
+        recorded && [
+          recorded.eventAt,
+          recorded.offsetMinutes,
+          recorded.entryKind,
+          recorded.extension?.missingEntryKind,
+          recorded.extension?.authorKind,
+        ],
+      ];
+    }),
+    item.workerVersion?.changes.map(time),
+    disputeReply(item),
+  ]);
+}
+
+/**
+ * The request in a fresh read of its day, only while it still shows what its card showed: an
+ * answer sent against a request that kept its id but changed would approve times nobody saw.
+ */
+export function currentItem(
+  view: AttendanceDayView,
+  shown: CorrectionItem,
+): CorrectionItem | undefined {
+  if (view.personId !== shown.personId || view.date !== workerDate(shown)) return undefined;
+  const fresh = view.items.find(({ id }) => id === shown.id);
+  return fresh && shownFacts(fresh) === shownFacts(shown) ? fresh : undefined;
+}
+
+export function settleCommand(
+  view: AttendanceDayView,
+  item: CorrectionItem,
+  action: ApprovalDecision,
+): AttendanceCommand {
+  return {
+    action,
+    itemId: item.id,
+    commandId: crypto.randomUUID(),
+    expectedRevision: view.revision,
+  };
+}
+
+export function proposalCommand(
+  view: AttendanceDayView,
+  item: CorrectionItem | undefined,
+  { changes, reason }: { changes: AttendanceChange[]; reason: string },
+): AttendanceCommand {
+  return {
+    action: "propose",
+    commandId: crypto.randomUUID(),
+    expectedRevision: view.revision,
+    personId: view.personId,
+    date: view.date,
+    ...(item && { replaces: item.id }),
+    changes,
+    reason,
+  };
+}
+
+/**
+ * Whether a finished day can still be opened as one: when its fresh read holds a request, the
+ * queue is read again, since a day with a request waiting leaves the finished list.
+ */
+export async function finishedDayCurrent(
+  viewerId: string,
+  view: AttendanceDayView,
+  readQueue: () => Promise<AttendanceManagerQueue>,
+): Promise<boolean> {
+  if (!view.items.some((row) => canEdit(viewerId, row) || row.status === "waiting-worker"))
+    return true;
+  const { finishedDays } = await readQueue();
+  return finishedDays.some(
+    ({ personId, date }) => personId === view.personId && date === view.date,
+  );
+}
+
+export interface ApprovalHandlers {
+  retryRead(): void;
+  retryCommand(): void;
+  settle(item: CorrectionItem, action: ApprovalDecision): void;
+  edit(edit: ApprovalEdit): void;
+  approveDays(days: FinishedAttendanceDay[]): void;
+}
+
+/** Answers the queue's and the correction dialog's events on the page that holds them. */
+export function onApprovalEvents(host: HTMLElement, handlers: ApprovalHandlers): void {
+  const on = <T>(type: string, handler: (detail: T) => void) =>
+    host.addEventListener(type, (event) => {
+      event.stopPropagation();
+      handler((event as CustomEvent<T>).detail);
+    });
+  on("retry-attendance", () => handlers.retryRead());
+  on("retry-attendance-command", () => handlers.retryCommand());
+  on<{ item: CorrectionItem; action: ApprovalDecision }>("hours-approval-settle", (detail) =>
+    handlers.settle(detail.item, detail.action),
+  );
+  on<ApprovalEdit>("hours-approval-edit", (detail) => handlers.edit(detail));
+  on<{ days: FinishedAttendanceDay[] }>("hours-approval-approve-days", (detail) =>
+    handlers.approveDays(detail.days),
+  );
+}
+
 @customElement("workforce-hours-approval-queue")
 export class HoursApprovalQueue extends LitElement {
   static override styles = [
     baseStyles,
+    firstReadNoticeStyles,
     css`
       :host {
         display: block;
@@ -227,39 +380,40 @@ export class HoursApprovalQueue extends LitElement {
   @property({ attribute: false }) lookups: AttendanceLookups | null = null;
   @property({ type: Boolean }) reading = false;
   @property({ type: Boolean }) busy = false;
-  /** A command was sent and its answer is unknown: offer to send it again, and block the rest. */
-  @property({ type: Boolean }) canRetry = false;
+  /**
+   * A sent command's answer is unknown: "uncertain" until its receipt is read, "retry" once it
+   * is known to be unanswered. Either blocks every other action.
+   */
+  @property({ attribute: false }) recovery: "uncertain" | "retry" | null = null;
   @property() readError = "";
   @property() actionError = "";
+  #names = new Map<string, string>();
 
   #t(key: StringKey, values?: Record<string, string>): string {
     return hoursText(this.locale, key, values);
   }
 
-  protected emit(type: string, detail: unknown = null): void {
+  #emit(event: Event | null, type: string, detail: unknown = null): void {
+    event?.stopPropagation();
+    if (
+      !this.isConnected ||
+      this.busy ||
+      ((this.reading || this.recovery) && !type.startsWith("retry-attendance"))
+    )
+      return;
     this.dispatchEvent(new CustomEvent(type, { detail, bubbles: true, composed: true }));
   }
 
   #name(personId: string): string {
-    return (
-      this.lookups?.people.find((person) => person.personId === personId)?.displayName ?? personId
-    );
+    return this.#names.get(personId) ?? personId;
   }
 
   #shortDate(date: string): string {
-    return calendarDateFormatter(this.locale, {
-      weekday: "short",
-      day: "numeric",
-      month: "short",
-    }).format(new Date(`${date}T00:00:00Z`));
+    return dateWords(this.locale, date, { weekday: "short", day: "numeric", month: "short" });
   }
 
   #weekdayAndDay(date: string): string {
-    const parts = calendarDateFormatter(this.locale, {
-      weekday: "short",
-      day: "numeric",
-    }).formatToParts(new Date(`${date}T00:00:00Z`));
-    return `${parts.find((part) => part.type === "weekday")?.value} ${parts.find((part) => part.type === "day")?.value}`;
+    return `${dateWords(this.locale, date, { weekday: "short" })} ${dateWords(this.locale, date, { day: "numeric" })}`;
   }
 
   #timeText(change: { at: string; offsetMinutes: number }, date: string) {
@@ -271,10 +425,7 @@ export class HoursApprovalQueue extends LitElement {
 
   #changeLine(item: CorrectionItem, change: AttendanceChange, date: string) {
     const target = change.target;
-    const recorded =
-      "entryId" in target
-        ? item.history.find((entry) => entry.entryId === target.entryId)
-        : undefined;
+    const recorded = recordedEntry(item, change);
     const kind =
       "missingKind" in target
         ? target.missingKind
@@ -301,22 +452,13 @@ export class HoursApprovalQueue extends LitElement {
     const name = this.#name(item.personId);
     const date = workerDate(item);
     const disputed = item.status === "disputed";
-    const firstName = name.split(" ")[0]!;
-    const managerName = this.lookups?.people
-      .find((person) => person.personId === item.requestedByPersonId)
-      ?.displayName.split(" ")[0];
+    const worker = firstName(name);
+    const manager = this.#names.get(item.requestedByPersonId);
+    const managerName = manager === undefined ? undefined : firstName(manager);
     const changes = item.changes.map(
       (change) => html`<p>${this.#changeLine(item, change, date)}</p>`,
     );
-    const reply = disputed
-      ? item.history
-          .filter(
-            (entry) =>
-              item.responseEntryIds.includes(entry.entryId) &&
-              entry.correctionStatus === "disputed",
-          )
-          .at(-1)?.correctionReason
-      : undefined;
+    const reply = disputeReply(item);
     const workerTimes = item.workerVersion?.changes
       .map((change) => this.#timeText(change, date))
       .join(" · ");
@@ -340,7 +482,7 @@ export class HoursApprovalQueue extends LitElement {
                   }
                 </dt>
                 <dd>${changes}</dd>
-                <dt class="muted">${this.#t("hours.dispute_worker_says", { name: firstName })}</dt>
+                <dt class="muted">${this.#t("hours.dispute_worker_says", { name: worker })}</dt>
                 <dd>${workerTimes}${reply ? `${workerTimes ? ": " : ""}${quoted(reply)}` : ""}</dd>
               </dl>
               <p class="muted">${this.#t("hours.both_versions")}</p>`
@@ -348,9 +490,9 @@ export class HoursApprovalQueue extends LitElement {
               <p class="muted">${quoted(item.reason)}</p>`
       }
       <div class="actions">
-        ${settle("approve") ? html`<wt-button data-approve-request variant=${blocked || disputed ? "secondary" : "primary"} .disabled=${blocked} @click=${() => this.emit("hours-approval-settle", { item, action: "approve" })}>${disputed ? this.#t("hours.take_worker_time", { name: firstName }) : this.#t("hours.approve")}</wt-button>` : nothing}
-        ${canEdit(this.personId, item) ? html`<wt-button variant="secondary" .disabled=${blocked} @click=${() => this.emit("hours-approval-edit", { personId: item.personId, date, item } satisfies ApprovalEdit)}>${this.#t("hours.edit")}</wt-button>` : nothing}
-        ${settle("decline") ? html`<wt-button variant="secondary" .disabled=${blocked} @click=${() => this.emit("hours-approval-settle", { item, action: "decline" })}>${this.#t("hours.decline")}</wt-button>` : nothing}
+        ${settle("approve") ? html`<wt-button data-approve-request variant=${blocked || disputed ? "secondary" : "primary"} .disabled=${blocked} @click=${(event: Event) => this.#emit(event, "hours-approval-settle", { item, action: "approve" })}>${disputed ? this.#t("hours.take_worker_time", { name: worker }) : this.#t("hours.approve")}</wt-button>` : nothing}
+        ${canEdit(this.personId, item) ? html`<wt-button variant="secondary" .disabled=${blocked} @click=${(event: Event) => this.#emit(event, "hours-approval-edit", { personId: item.personId, date, item } satisfies ApprovalEdit)}>${this.#t("hours.edit")}</wt-button>` : nothing}
+        ${settle("decline") ? html`<wt-button variant="secondary" .disabled=${blocked} @click=${(event: Event) => this.#emit(event, "hours-approval-settle", { item, action: "decline" })}>${this.#t("hours.decline")}</wt-button>` : nothing}
       </div>
     </article>`;
   }
@@ -394,8 +536,8 @@ export class HoursApprovalQueue extends LitElement {
               data-edit-day
               variant="ghost"
               .disabled=${blocked}
-              @click=${() =>
-                this.emit("hours-approval-edit", {
+              @click=${(event: Event) =>
+                this.#emit(event, "hours-approval-edit", {
                   personId: day.personId,
                   date: day.date,
                 } satisfies ApprovalEdit)}
@@ -413,26 +555,65 @@ export class HoursApprovalQueue extends LitElement {
     </li>`;
   }
 
+  /** `noticeRetries`: the failed-read notice already offers the same read again. */
+  #recovery(noticeRetries: boolean) {
+    if (this.recovery === "retry")
+      return html`${
+          // The till holds a command as unanswered while it is still being sent, so only the
+          // dashboard, which marks it after reading its receipt, says no response was recorded.
+          this.dashboard
+            ? html`<p role="status">${this.#t("attendance.retry_response_message")}</p>`
+            : nothing
+        }
+        <wt-button
+          data-retry-command
+          variant="secondary"
+          .disabled=${this.busy}
+          @click=${(event: Event) => this.#emit(event, "retry-attendance-command")}
+          >${this.#t("attendance.retry_response")}</wt-button
+        >`;
+    if (this.recovery === "uncertain")
+      return html`<p role="status">${this.#t("attendance.uncertain")}</p>
+        ${
+          noticeRetries
+            ? nothing
+            : html`<wt-button
+                data-retry-read
+                variant="secondary"
+                .disabled=${this.busy}
+                @click=${(event: Event) => this.#emit(event, "retry-attendance")}
+                >${this.#t("attendance.retry_read")}</wt-button
+              >`
+        }`;
+    return nothing;
+  }
+
   override render(): TemplateResult | typeof nothing {
+    this.#names = new Map(
+      this.lookups?.people.map(({ personId, displayName }) => [personId, displayName]),
+    );
     const { items = [], finishedDays = [] } = this.queue ?? {};
     const asked = items.filter((item) => item.status === "waiting-manager");
     const disputed = items.filter((item) => item.status === "disputed");
     const eligible = finishedDays.filter((day) =>
       canApproveDay(this.personId, this.lookups, day.personId),
     );
-    const blocked = this.busy || this.reading || this.canRetry;
+    const blocked = this.busy || this.reading || this.recovery !== null;
     return html`<div class="list" aria-busy=${this.reading}>
       ${this.reading && !this.queue ? html`<p role="status">${this.#t("hours.approvals_reading")}</p>` : nothing}
       ${
         this.readError
-          ? html`<p role="alert">${this.readError}</p>
-              <wt-button variant="secondary" @click=${() => this.emit("hours-approval-refresh")}
-                >${this.#t("hours.retry")}</wt-button
-              >`
+          ? firstReadNotice(
+              { failed: this.readError },
+              { waiting: "", retry: this.#t("attendance.retry_read") },
+              () => this.#emit(null, "retry-attendance"),
+              true,
+              this.busy,
+            )
           : nothing
       }
       ${this.actionError ? html`<p role="alert">${this.actionError}</p>` : nothing}
-      ${this.canRetry ? html`<wt-button variant="secondary" .disabled=${this.busy} @click=${() => this.emit("hours-approval-retry-response")}>${this.#t("attendance.retry_response")}</wt-button>` : nothing}
+      ${this.#recovery(this.readError !== "")}
       ${
         asked.length
           ? html`<section aria-labelledby="asked">
@@ -454,7 +635,7 @@ export class HoursApprovalQueue extends LitElement {
           ? html`<section data-finished-days aria-labelledby="finished">
               <header>
                 <h2 id="finished">${this.#t("hours.finished")} · ${finishedDays.length}</h2>
-                ${eligible.length ? html`<wt-button data-approve-all variant="ghost" .disabled=${blocked} @click=${() => this.emit("hours-approval-approve-days", { days: eligible })}>${this.#t("hours.approve_all", { count: String(eligible.length) })}</wt-button>` : nothing}
+                ${eligible.length ? html`<wt-button data-approve-all variant="ghost" .disabled=${blocked} @click=${(event: Event) => this.#emit(event, "hours-approval-approve-days", { days: eligible })}>${this.#t("hours.approve_all", { count: String(eligible.length) })}</wt-button>` : nothing}
               </header>
               ${asked.length + disputed.length + finishedDays.length === 0 ? html`<p>${this.#t("hours.no_approvals")}</p>` : nothing}
               <ul class="finished" role="list">

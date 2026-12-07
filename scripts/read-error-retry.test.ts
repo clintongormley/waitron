@@ -18,7 +18,6 @@ const EXISTING: Readonly<Record<string, number>> = {
   "apps/dashboard/src/screens/content-languages-screen.ts": 2,
   "apps/dashboard/src/screens/department-receipt-editor.ts": 1,
   "apps/dashboard/src/screens/email-settings-panel.ts": 1,
-  "apps/dashboard/src/screens/hours-approval-screen.ts": 1,
   "apps/dashboard/src/screens/menus-screen.ts": 2,
   "apps/dashboard/src/screens/modifiers-screen.ts": 1,
   "apps/dashboard/src/screens/modules-screen.ts": 1,
@@ -47,7 +46,6 @@ const EXISTING: Readonly<Record<string, number>> = {
   "packages/ui/src/components/wt-delete-dialog.ts": 1,
   "packages/venue-service/src/dashboard/floor-plan-set-delete-dialog.ts": 1,
   "packages/venue-service/src/dashboard/period-delete-dialog.ts": 1,
-  "packages/workforce/src/hours-ui/hours-approval-queue.ts": 1,
 };
 const readFailure =
   /\b(?:(?:read|load)[_.-]?(?:error|failed)|could not be loaded|couldn't load)\b/i;

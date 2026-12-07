@@ -78,6 +78,8 @@ export const hoursViewEnglish = {
   "attendance.overtaken": "A newer change replaced this request.",
   "attendance.retry_read": "Retry read",
   "attendance.retry_response": "Retry response",
+  "attendance.retry_response_message": "No response was recorded.",
+  "attendance.uncertain": "Could not confirm whether your response was recorded.",
   "attendance.settled": "Dispute settled",
   "attendance.waiting_manager": "Waiting for a manager",
   "attendance.waiting_worker": "Waiting for the worker",
@@ -159,7 +161,6 @@ export const hoursViewEnglish = {
   "hours.no_approvals": "No hours are waiting for your approval.",
   "hours.approvals_reading": "Reading the hours to approve…",
   "hours.cannot_approve_own": "You don’t have permission to approve your own hours.",
-  "hours.retry": "Retry",
 };
 
 export const hoursViewSpanish: Record<keyof typeof hoursViewEnglish, string> = {
@@ -238,10 +239,11 @@ export const hoursViewSpanish: Record<keyof typeof hoursViewEnglish, string> = {
   "attendance.declined": "Rechazado",
   "attendance.disputed": "En desacuerdo — ambas versiones quedan registradas",
   "attendance.no_times": "No hay horas registradas en esta fecha.",
-  "attendance.overtaken":
-    "Un cambio posterior ha sustituido esta solicitud.",
+  "attendance.overtaken": "Un cambio posterior ha sustituido esta solicitud.",
   "attendance.retry_read": "Reintentar",
   "attendance.retry_response": "Reintentar respuesta",
+  "attendance.retry_response_message": "No se registró ninguna respuesta.",
+  "attendance.uncertain": "No se pudo confirmar si se registró tu respuesta.",
   "attendance.settled": "Desacuerdo resuelto",
   "attendance.waiting_manager": "Pendiente de un responsable",
   "attendance.waiting_worker": "Pendiente del trabajador",
@@ -324,7 +326,6 @@ export const hoursViewSpanish: Record<keyof typeof hoursViewEnglish, string> = {
   "hours.no_approvals": "No hay horas pendientes de tu aprobación.",
   "hours.approvals_reading": "Cargando las horas por aprobar…",
   "hours.cannot_approve_own": "No tienes permiso para aprobar tus propias horas.",
-  "hours.retry": "Reintentar",
 };
 
 const attendanceStatuses = {
