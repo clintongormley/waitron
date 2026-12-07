@@ -21,7 +21,7 @@ import {
   type StationReady,
   type TableWarning,
 } from "../state/table-signals.js";
-import { POS_WIDE } from "../widgets/chooser-styles.js";
+import { LANDSCAPE_PHONE, POS_WIDE } from "../widgets/chooser-styles.js";
 import { quantityText } from "../widgets/dish-format.js";
 import { orderLabel } from "../widgets/order-label.js";
 import { unsentText } from "../widgets/table-details-sheet.js";
@@ -579,6 +579,11 @@ export const floorJobListStyles = css`
     display: flex;
     flex-wrap: wrap;
     gap: var(--wt-space-1) var(--wt-space-3);
+  }
+  @media ${unsafeCSS(POS_WIDE)} and ${unsafeCSS(LANDSCAPE_PHONE)} {
+    .station-collection {
+      padding-block-start: var(--wt-space-1);
+    }
   }
   @media not all and ${unsafeCSS(POS_WIDE)} {
     .station-collection li {
