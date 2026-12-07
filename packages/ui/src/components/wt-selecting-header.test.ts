@@ -515,7 +515,18 @@ it("reserves the plural count's width at one selected, so the actions stay put a
   expect(moveLeft()).toBe(reserved);
 });
 
-it("keeps focus on Delete when the bar narrows to phone width and puts the other actions under More", async () => {
+it("lets the count take its own label's width where the screen reserves none", async () => {
+  const el = await dashboardBar();
+  el.parentElement!.style.inlineSize = "900px";
+  el.open = true;
+  await el.updateComplete;
+  const narrow = region(el).getBoundingClientRect().width;
+  el.label = "22 selected";
+  await el.updateComplete;
+  expect(region(el).getBoundingClientRect().width).toBeGreaterThan(narrow);
+});
+
+it("keeps focus on Delete when the bar narrows to phone width and More replaces Mark available", async () => {
   const el = (await mount(
     '<wt-selecting-header layout="dashboard" open label="2 selected" cancel-label="Cancel" more-label="More actions">',
   )) as WtSelectingHeader;
@@ -613,6 +624,7 @@ it("keeps More enabled at phone width while it holds a running action, lists onl
 
   el.actions = el.actions.map(({ id, label, destructive }) => ({ id, label, destructive }));
   await el.updateComplete;
+  expect(bar.querySelector('wt-spinner[slot="badge"]')).toBeNull();
   await more.click();
   await page.getByRole("menuitem", { name: "Mark unavailable" }).click();
   expect(more.element().matches(":focus")).toBe(true);
