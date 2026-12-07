@@ -8,6 +8,44 @@ import { radioChoiceStyles, renderRadioChoices } from "./radio-choice-row.js";
 export const devicePairingStyles = [
   radioChoiceStyles,
   css`
+    .pairing-dialog::part(dialog) {
+      height: fit-content;
+    }
+    .pairing-underlay::part(dialog) {
+      opacity: 0;
+      --wt-dialog-scrim: transparent;
+    }
+    .pair-instructions {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: var(--wt-space-3);
+    }
+    .pair-directions {
+      flex: 1 1 calc(var(--wt-space-6) * 7);
+    }
+    .pair-directions p:last-child {
+      margin-bottom: 0;
+    }
+    .number-deny {
+      --wt-action-text: var(--wt-color-danger);
+      --wt-action-border-color: var(--wt-color-danger);
+      --wt-action-hover: var(--wt-color-notice-danger-tint);
+    }
+    .waiting-title {
+      margin: var(--wt-space-3) 0 var(--wt-space-2);
+      font-size: var(--wt-font-size-md);
+    }
+    .qr {
+      display: block;
+      width: calc(var(--wt-space-6) * 6);
+      max-width: 100%;
+      height: auto;
+    }
+    .pair-directions strong {
+      overflow-wrap: anywhere;
+      color: var(--wt-color-text);
+    }
     .pair-fields > wt-input {
       --wt-field-max-width: none;
     }
