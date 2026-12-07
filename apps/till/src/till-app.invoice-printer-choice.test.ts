@@ -880,7 +880,7 @@ it("Back to Find a bill leaves a pending device save without changing the return
   await userEvent.click(
     panelBackButton(ticket(el).shadowRoot!.querySelector<HTMLElement>("[data-back-to-find-bill]")!),
   );
-  await flush(el);
+  await expect.poll(() => ticket(el)).toBeNull();
   expect(el.shadowRoot!.querySelector("till-find-bill-screen")).toBe(view);
   const reads = vi.mocked(api.getInvoiceDeliveries).mock.calls.length;
   saving.resolve(equipment(bar));

@@ -533,7 +533,7 @@ it("orderless handover targets the sale and ignores its answer after Back and re
   await press(el, "confirm-handover");
   expect(api.confirmTransactionReceiptHandover).toHaveBeenCalledWith("sale-history");
   emit(ticket(el), "back-to-find-bill");
-  await flush(el);
+  await expect.poll(() => ticket(el)).toBeNull();
   emit(el.shadowRoot!.querySelector("till-find-bill-screen")!, "find-transaction-open", {
     row: transactionRow({ saleId: "sale-new", workingOrderId: null }),
   });
