@@ -204,6 +204,47 @@ it("types a receipt's credit F2 and its full invoice F1, as filed, each naming t
   ]);
 });
 
+it("lists a full invoice moved to another customer: its R4 corrects it, and the new F1 names no receipt", async () => {
+  const original = await sale(customer, "12.10");
+  await file((tx) => backend.recordSale(tx, original));
+  const credit = await sale(customer, "-12.10", {
+    correctsSaleId: original.saleId,
+    reason: "other",
+  });
+  await file((tx) =>
+    backend.recordCorrection(tx, credit, { correctsSaleId: original.saleId, reason: "other" }),
+  );
+  const invoice = await sale(
+    { taxId: "A58818501", legalName: "Lighthouse Supplies SA", countryCode: "ES" },
+    "12.10",
+  );
+  await file((tx) => backend.recordSale(tx, invoice));
+  await suite.db.insert(saleReissues).values({
+    originalSaleId: original.saleId,
+    creditSaleId: credit.saleId,
+    invoiceSaleId: invoice.saleId,
+  });
+
+  const page = await file((tx) =>
+    listTaxOfficeInvoices(tx, {
+      issued: { from: "2026-03-01", to: "2026-03-01", timeZone: "Europe/Madrid" },
+      limit: 50,
+    }),
+  );
+  const byId = new Map(page.rows.map((row) => [row.id, row]));
+  const originalNumber = byId.get(original.saleId)!.number;
+  expect(
+    [original, credit, invoice].map(({ saleId }) => {
+      const row = byId.get(saleId)!;
+      return [row.kind, row.corrects, row.reissueOf];
+    }),
+  ).toEqual([
+    ["F1", [], null],
+    ["R4", [originalNumber], null],
+    ["F1", [], null],
+  ]);
+});
+
 type Split = [rate: string, base: string, tax: string][];
 const asFiled = (split: Split) =>
   split.map(([rate, base, tax]) => ({

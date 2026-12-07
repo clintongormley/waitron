@@ -16,6 +16,7 @@ import { createErrorBoundary, readRawJsonBody } from "@waitron/server-kit";
 import { saleId as brandSaleId, seriesId as brandSeriesId, type SaleId } from "@waitron/shared";
 import { asObject } from "./bill-payments-api.js";
 import { refuseUnansweredCopiedBill } from "./copied-bill-mark.js";
+import { reissueRequestKey } from "./corrective-delivery.js";
 import { resolveTransactionScope } from "./find-bill-transactions.js";
 import { readInvoicePrinterChoices } from "./document-printer-offers.js";
 import { checkedInvoiceChoiceDelivery } from "./invoice-choice-delivery.js";
@@ -162,7 +163,7 @@ export function mountFullInvoiceReissueApi(app: Hono, deps: TillApiDeps, log: Lo
 }
 
 /**
- * Sends the full invoice the way chosen, under request key `reissue:<invoice sale id>`: on receipt
+ * Sends the full invoice the way chosen, under its `reissueRequestKey`: on receipt
  * paper, the full invoice then the credit at the device's receipt printer; on A4, the full invoice
  * to the chosen A4 printer and the credit at the device's receipt printer; by email, the full invoice
  * only. Receipt paper prints only where the device's profile may print receipts.
@@ -176,7 +177,7 @@ async function deliver(
 ): Promise<InvoiceDeliveryAttempt | null> {
   const { creditSaleId, invoiceSaleId, delivery } = written;
   if (delivery === null) return null;
-  const requestKey = `reissue:${invoiceSaleId}`;
+  const requestKey = reissueRequestKey(invoiceSaleId);
   const printOriginal = async (saleId: SaleId, enrol?: { personId: string; requestKey: string }) =>
     enqueueOriginalReceipt(
       tx,

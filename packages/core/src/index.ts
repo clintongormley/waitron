@@ -19,7 +19,7 @@ export type {
   RecordCustomerCorrectionInput,
 } from "./record-customer-correction.js";
 export { sameCustomer } from "./same-customer.js";
-export { customerColumns, customerOfVersion } from "./counterparty.js";
+export { customerColumns, customerOfVersion, storedCounterparty } from "./counterparty.js";
 export {
   correctionTargetFor,
   correctionTargetsFor,
@@ -33,8 +33,14 @@ export { standingCredit } from "./standing-credit.js";
 export { readReceiptStanding, setMenuPartsLeft } from "./receipt-standing.js";
 export { previewReissue, recordReissue } from "./record-reissue.js";
 export type { RecordReissueInput, ReissueRefusal } from "./record-reissue.js";
+export { previewCustomerReissue, recordCustomerReissue } from "./record-customer-reissue.js";
+export type { RecordCustomerReissueInput } from "./record-customer-reissue.js";
 export type { ReceiptStanding } from "./receipt-standing.js";
-export { refuseCreditCorrection, requireSupportedCorrection } from "./correction-eligibility.js";
+export {
+  refuseCreditCorrection,
+  requireSupportedCorrection,
+  requireTaxpayerDomicile,
+} from "./correction-eligibility.js";
 export type { RecordReplacementInput } from "./record-replacement.js";
 export {
   admittedAsFullInvoice,

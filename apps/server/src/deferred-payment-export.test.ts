@@ -29,6 +29,7 @@ import { mountReportApi } from "./report-api.js";
 import { DEFERRED_PAYMENT_EXPORT_WORDS } from "./i18n/deferred-payment-export.js";
 import { deferredPaymentsSheet, listDeferredPaymentInvoices } from "./deferred-payment-export.js";
 import { reissue } from "./testing/reissued-receipt.js";
+import { movedDeferredInvoice } from "./testing/moved-deferred-invoice.js";
 import { printedLines } from "./testing/decode-ticket.js";
 import { layOutSaleReceipt } from "./receipt-print.js";
 import "./errors.js";
@@ -248,7 +249,11 @@ describe("listDeferredPaymentInvoices", () => {
     expect(row(sheet, 2).slice(11)).toEqual([replacedBy, reissuedAs]);
     expect(deferredPaymentsSheet([], "en").rows[1]!.slice(11)).toEqual([
       "Replaced by",
-      "Made full invoice",
+      "Invoiced again as",
+    ]);
+    expect(deferredPaymentsSheet([], "es").rows[1]!.slice(11)).toEqual([
+      "Sustituida por",
+      "Emitida de nuevo como",
     ]);
     expect(
       worksheetRows(sheet)
@@ -321,6 +326,51 @@ describe("listDeferredPaymentInvoices", () => {
       recipientTaxId: RECIPIENT.taxId,
       total: "12.00",
     });
+  });
+
+  it("keeps a full invoice moved to another customer standing, its credit left out, naming the new invoice as Invoiced again as", async () => {
+    const moved = await movedDeferredInvoice(t);
+    const day = closedDay(moved.billId);
+    const number = numberOf(moved.originalSaleId);
+
+    expect((await list(day, day)).find((row) => row.invoiceNumber === number)).toMatchObject({
+      recipientName: RECIPIENT.legalName,
+      total: "12.00",
+      correctedBy: [],
+      correctionsTotal: "0.00",
+      reissuedAs: numberOf(moved.invoiceSaleId),
+    });
+    const numbers = (await list(day, day)).map((row) => row.invoiceNumber);
+    expect(numbers).not.toContain(numberOf(moved.creditSaleId));
+    expect(numbers).not.toContain(numberOf(moved.invoiceSaleId));
+    const sheet = await deferredSheet(await accountantDownload(day));
+    expect(
+      worksheetRows(sheet)
+        .find(([cell]) => cell === number)
+        ?.slice(8),
+    ).toEqual(["12.00", "", "0.00", "", numberOf(moved.invoiceSaleId)]);
+  });
+
+  it("counts a refund of a moved invoice's new invoice on the moved invoice's row", async () => {
+    const moved = await movedDeferredInvoice(t);
+    const refund = await inTx(t.venue, (tx) =>
+      insertCorrective(tx, moved.invoiceSaleId, { total: "-1.21" }),
+    );
+    const day = closedDay(moved.billId);
+    const number = numberOf(moved.originalSaleId);
+
+    expect((await list(day, day)).find((row) => row.invoiceNumber === number)).toMatchObject({
+      total: "12.00",
+      correctedBy: [numberOf(refund)],
+      correctionsTotal: "-1.21",
+      reissuedAs: numberOf(moved.invoiceSaleId),
+    });
+    const sheet = await deferredSheet(await accountantDownload(day));
+    expect(
+      worksheetRows(sheet)
+        .find(([cell]) => cell === number)
+        ?.slice(8),
+    ).toEqual(["12.00", numberOf(refund), "-1.21", "", numberOf(moved.invoiceSaleId)]);
   });
 });
 

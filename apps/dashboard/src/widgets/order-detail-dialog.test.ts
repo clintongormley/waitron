@@ -321,6 +321,93 @@ it.each(["en-GB", "es-ES"])(
   },
 );
 
+it.each([
+  ["en-GB", null],
+  ["es-ES", null],
+  ["en-GB", "R/7"],
+  ["es-ES", "R/7"],
+])(
+  "says a full invoice was invoiced to another customer, not made from a receipt, in %s (credit replaced by %s)",
+  async (locale, replacement) => {
+    setLocale(locale);
+    const strings = locale === "es-ES" ? es : en;
+    const api = {
+      getOrder: vi.fn().mockResolvedValue({
+        ...detail,
+        reissue: {
+          moved: true,
+          invoice: { number: "F/12", customer: "Lighthouse Supplies SA" },
+          credit: { number: "R/140", replacement },
+        },
+      }),
+      liveData: new LiveData(),
+    } as unknown as DashboardApi;
+    const { el } = await mountWidget<OrderDetailDialog>("dashboard-order-detail-dialog", {
+      api,
+      orderId: "bill-1",
+    });
+    await vi.waitFor(() => expect(el.shadowRoot!.textContent).toContain("F/12"));
+    const shown = [...el.shadowRoot!.querySelectorAll("li")]
+      .map((item) => item.textContent!.replace(/\s+/g, " ").trim())
+      .filter((text) => text.includes("F/12"));
+    const words =
+      replacement === null
+        ? strings["orders.detail.moved"]
+        : strings["orders.detail.moved_credit_replaced"].replace("{replacement}", replacement);
+    expect(shown).toEqual([
+      words
+        .replace("{invoice}", "F/12")
+        .replace("{customer}", "Lighthouse Supplies SA")
+        .replace("{credit}", "R/140"),
+    ]);
+  },
+);
+
+it.each([
+  ["en-GB", null],
+  ["es-ES", null],
+  ["en-GB", "R/7"],
+  ["es-ES", "R/7"],
+])(
+  "says a full invoice was invoiced again with its customer's corrected details, not moved, in %s (credit replaced by %s)",
+  async (locale, replacement) => {
+    setLocale(locale);
+    const strings = locale === "es-ES" ? es : en;
+    const api = {
+      getOrder: vi.fn().mockResolvedValue({
+        ...detail,
+        reissue: {
+          correctedDetails: true,
+          invoice: { number: "F/12", customer: "Harbour Foods Ltd" },
+          credit: { number: "R/140", replacement },
+        },
+      }),
+      liveData: new LiveData(),
+    } as unknown as DashboardApi;
+    const { el } = await mountWidget<OrderDetailDialog>("dashboard-order-detail-dialog", {
+      api,
+      orderId: "bill-1",
+    });
+    await vi.waitFor(() => expect(el.shadowRoot!.textContent).toContain("F/12"));
+    const shown = [...el.shadowRoot!.querySelectorAll("li")]
+      .map((item) => item.textContent!.replace(/\s+/g, " ").trim())
+      .filter((text) => text.includes("F/12"));
+    const words =
+      replacement === null
+        ? strings["orders.detail.details_corrected"]
+        : strings["orders.detail.details_corrected_credit_replaced"].replace(
+            "{replacement}",
+            replacement,
+          );
+    expect(shown).toEqual([
+      words
+        .replace("{invoice}", "F/12")
+        .replace("{customer}", "Harbour Foods Ltd")
+        .replace("{credit}", "R/140"),
+    ]);
+  },
+);
+
 it("draws no full-invoice line for a receipt never made one", async () => {
   setLocale("en-GB");
   const api = {

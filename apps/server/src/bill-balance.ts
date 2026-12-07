@@ -102,7 +102,7 @@ export interface BillBalance {
   collectedAt?: string;
   /** The sale the bill issued; absent while it has none. */
   saleId?: SaleId;
-  /** That sale was made a full invoice. */
+  /** That sale was made a full invoice, or reissued by Change customer. */
   reissued?: true;
   dayClosed?: true;
   status: "open" | "placed" | "settled" | "abandoned";

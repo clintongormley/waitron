@@ -270,6 +270,44 @@ describe("an own-receipt payment on a bill set for a full invoice", () => {
     ]);
   });
 
+  it("refuses moving the advance's full invoice to another customer before any invoice takes it off, writing nothing", async () => {
+    const billId = await fullInvoiceBill("Tasting menu");
+    expect((await cash(billId, "30.00", { ownReceipt: true })).status).toBe(200);
+    const advanceId = await advanceOf(billId);
+    const written = () =>
+      venue().db.all(sql`select
+        (select count(*) from sales) as sales,
+        (select count(*) from verifactu_records) as records,
+        (select count(*) from sale_reissues) as links,
+        (select coalesce(max(invoice_number), 0) from sales) as numbers`)[0];
+    const before = written();
+
+    const moved = await send(
+      venue().app,
+      adminCookie,
+      "POST",
+      `/api/transactions/${advanceId}/customer-change`,
+      {
+        submissionId: randomUUID(),
+        recipient: {
+          taxId: "A58818501",
+          legalName: "Lighthouse Supplies SA",
+          address: "9 Quay Street, 08001 Barcelona, Barcelona",
+          countryCode: "ES",
+        },
+      },
+    );
+
+    expect(moved).toEqual({
+      status: 409,
+      json: {
+        code: "sale.reissue_not_admitted",
+        params: { saleId: advanceId, reason: "is_advance" },
+      },
+    });
+    expect(written()).toEqual(before);
+  });
+
   it("staged for email, queues the advance's email original and no receipt", async () => {
     const billId = await fullInvoiceBill("Tasting menu");
     await stage(billId, {

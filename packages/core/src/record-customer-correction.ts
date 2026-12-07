@@ -26,6 +26,7 @@ import {
   requireRecipientAddress,
   sameStoredCustomer,
   storedCounterparty,
+  storedCustomerOf,
   type StoredCustomer,
 } from "./counterparty.js";
 import { sameCustomer } from "./same-customer.js";
@@ -129,14 +130,7 @@ export async function recordCustomerCorrection(
 
   const counterparty = checkedCounterparty(backend, input.counterparty);
   requireRecipientAddress(input.recipientAddress);
-  const customer: StoredCustomer = {
-    counterpartyTaxId: counterparty.taxId,
-    counterpartyLegalName: counterparty.legalName,
-    counterpartyCountryCode: counterparty.countryCode,
-    counterpartyIdentifierType: counterparty.identifierType ?? null,
-    counterpartyIdentifierCountryCode: counterparty.identifierCountryCode ?? null,
-    counterpartyAddress: input.recipientAddress,
-  };
+  const customer = storedCustomerOf(counterparty, input.recipientAddress);
   // Compared as the insert below stores them, so a fix that changes nothing takes no number.
   if (sameStoredCustomer(customer, latest)) {
     throw new AppError("sale.customer_unchanged", { saleId: targetId });

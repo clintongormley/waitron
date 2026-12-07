@@ -11,7 +11,7 @@ import {
   type SQLWrapper,
 } from "drizzle-orm";
 import { alias } from "drizzle-orm/sqlite-core";
-import { saleReissues, type Transaction } from "@waitron/db";
+import { originalIsReceipt, saleReissues, type Transaction } from "@waitron/db";
 import { AppError } from "@waitron/shared";
 import "./errors.js";
 import { verifactuSubmissions } from "./schema/verifactu-submissions.js";
@@ -389,8 +389,20 @@ export async function openFilingCases(tx: Transaction, limit: number | null) {
     .from(cases)
     .innerJoin(verifactuRecords, eq(verifactuRecords.id, cases.registroId))
     .innerJoin(verifactuIdentities, eq(verifactuIdentities.id, verifactuRecords.sifId))
-    .leftJoin(creditReissue, eq(creditReissue.creditSaleId, verifactuRecords.saleId))
-    .leftJoin(madeFrom, eq(madeFrom.invoiceSaleId, verifactuRecords.saleId))
+    .leftJoin(
+      creditReissue,
+      and(
+        eq(creditReissue.creditSaleId, verifactuRecords.saleId),
+        originalIsReceipt(creditReissue.originalSaleId),
+      ),
+    )
+    .leftJoin(
+      madeFrom,
+      and(
+        eq(madeFrom.invoiceSaleId, verifactuRecords.saleId),
+        originalIsReceipt(madeFrom.originalSaleId),
+      ),
+    )
     .where(openCase)
     .orderBy(desc(cases.caseOpenSeq));
   const listed = limit === null ? query : query.limit(limit);

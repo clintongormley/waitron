@@ -28,8 +28,8 @@ export interface DeferredPaymentInvoice {
   correctionsTotal: Decimal;
   /** The replacement's number; its total repeats the invoice's and is in no column. */
   replacedBy: string | null;
-  /** The full invoice made from this receipt, or that full invoice's replacement: the number the
-   * customer's latest paper quotes. */
+  /** The full invoice made from this receipt, or issued to another customer in this full
+   * invoice's place, or that full invoice's replacement: the number the latest paper quotes. */
   reissuedAs: string | null;
 }
 

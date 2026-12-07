@@ -63,14 +63,19 @@ export async function seedTaxpayer(db: Database): Promise<SeededTaxpayer> {
 /**
  * Adds a `corrective` series to an existing node, as `recordCorrection` requires.
  */
-export async function seedCorrectiveSeries(
+export function seedCorrectiveSeries(db: Database, nodeId: NodeId, code = "R"): Promise<SeriesId> {
+  return seedSeries(db, nodeId, code, "corrective");
+}
+
+export async function seedSeries(
   db: Database,
   nodeId: NodeId,
-  code = "R",
+  code: string,
+  purpose: "standard" | "full" | "corrective" | "full_corrective",
 ): Promise<SeriesId> {
   const [row] = await db
     .insert(invoiceSeries)
-    .values({ nodeId, code, purpose: "corrective" })
+    .values({ nodeId, code, purpose })
     .returning({ id: invoiceSeries.id });
   return brandSeriesId(row!.id);
 }

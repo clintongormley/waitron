@@ -86,7 +86,7 @@ const ALLOWED: readonly { file: string; fragment: string; lines: number; reason:
     fragment: "eq(fullReplacement.correctsSaleId, fullInvoice.id)",
     lines: 1,
     reason:
-      "finds the full invoice's replacement itself (joined with replacesOriginal), to name it as Made full invoice; it sums nothing",
+      "finds the full invoice's replacement itself (joined with replacesOriginal), to name it as Invoiced again as; it sums nothing",
   },
   {
     file: "apps/server/src/find-bill-bills.ts",

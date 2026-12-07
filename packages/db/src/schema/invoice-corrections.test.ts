@@ -332,6 +332,46 @@ describe("invoice_corrections and invoice_correction_refunds", () => {
     expect(filed!.delivery).toEqual(chosen);
   });
 
+  it("keeps the customer stored at the press, and refuses a change of it", async () => {
+    const customer = {
+      taxId: "B99999999",
+      legalName: "Acme Corp SL",
+      countryCode: "ES",
+    };
+    const [written] = await open({ customer });
+    const [unchosen] = await open({ originalSaleId: correctiveSaleId });
+    const read = await db
+      .select({ id: invoiceCorrections.id, customer: invoiceCorrections.customer })
+      .from(invoiceCorrections);
+    expect(read).toEqual(
+      expect.arrayContaining([
+        { id: written!.id, customer },
+        { id: unchosen!.id, customer: null },
+      ]),
+    );
+    for (const [id, to] of [
+      [written!.id, sql`${JSON.stringify({ ...customer, legalName: "Acme SL" })}`],
+      [written!.id, sql`null`],
+      [unchosen!.id, sql`${JSON.stringify(customer)}`],
+    ] as const) {
+      const change = await captureError(() =>
+        db.run(
+          sql`update invoice_corrections set state = 'filed', corrective_sale_id = ${correctiveSaleId}, ended_at = ${AT}, customer = ${to} where id = ${id}`,
+        ),
+      );
+      expect(triggerRaised(change, GUARD)).toBe(true);
+    }
+    await db
+      .update(invoiceCorrections)
+      .set({ state: "filed", correctiveSaleId, endedAt: AT })
+      .where(eq(invoiceCorrections.id, written!.id));
+    const [filed] = await db
+      .select({ customer: invoiceCorrections.customer })
+      .from(invoiceCorrections)
+      .where(eq(invoiceCorrections.id, written!.id));
+    expect(filed!.customer).toEqual(customer);
+  });
+
   it("names who ended a discarded or closed correction, and nobody while it is open", async () => {
     const openedWithEnder = await captureError(() => open({ endedBy: refunder }));
     expect(isRefusal(openedWithEnder, CHECK_VIOLATION)).toBe(true);

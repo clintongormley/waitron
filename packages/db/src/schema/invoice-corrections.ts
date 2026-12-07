@@ -30,6 +30,14 @@ export type InvoiceCorrectionDelivery = (
   | { medium: "email"; recipient: string }
 ) & { byDefault?: true };
 
+export type InvoiceCorrectionCustomer = {
+  taxId: string;
+  legalName: string;
+  countryCode: string;
+  identifierType?: string;
+  identifierCountryCode?: string;
+};
+
 export type InvoiceCorrectionAllocation = Record<string, { count: number; cents: number }>;
 
 export const invoiceCorrectionState = enumType(["open", "filed", "discarded", "closed"]);
@@ -61,6 +69,7 @@ export const invoiceCorrections = table(
     // Null: no way was there at the press, so nothing is sent.
     // The printer id has no foreign key: filing records a failed delivery when that printer is gone.
     delivery: json<InvoiceCorrectionDelivery>("delivery"),
+    customer: json<InvoiceCorrectionCustomer>("customer"),
   },
   (t) => [
     foreignKey({

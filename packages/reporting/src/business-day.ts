@@ -213,13 +213,16 @@ function notReplacementClause(): SQL {
 }
 
 /**
- * A receipt made a full invoice keeps carrying the sale, so its full invoice is never counted, nor
- * its credit (left out by {@link saleInTradingWindow}'s `leaveOutCredits`). A later refund of the
- * full invoice is an ordinary corrective and is counted.
+ * A receipt made a full invoice, or a full invoice reissued by Change customer, keeps carrying the
+ * sale, so the new full invoice is never counted, nor the credit (a receipt's is left out by
+ * {@link saleInTradingWindow}'s `leaveOutCredits` too). A later refund of the new full invoice is
+ * an ordinary corrective and is counted.
  */
 function notReissuedClause(): SQL {
   return sql`not exists (select 1 from sale_reissues ri
-    indexed by sale_reissues_invoice_key where ri.invoice_sale_id = s.id)`;
+    indexed by sale_reissues_invoice_key where ri.invoice_sale_id = s.id)
+    and not exists (select 1 from sale_reissues rc
+    indexed by sale_reissues_credit_key where rc.credit_sale_id = s.id)`;
 }
 
 /**

@@ -1,9 +1,12 @@
 import { randomUUID } from "node:crypto";
 import { sql } from "drizzle-orm";
 import { describe, expect, it } from "vitest";
-import { correctivesOf, ownCorrectivesOf } from "./correctives-of.js";
+import { correctivesOf, originalIsReceipt, ownCorrectivesOf } from "./correctives-of.js";
+import { triggerRaised } from "./constraint-target.js";
+import { COVERAGE_REFUSAL } from "./trigger-refusals.js";
+import { captureError } from "./testing/errors.js";
 import { CORE_MIGRATIONS } from "./migrations.js";
-import { sales } from "./schema/sales.js";
+import { saleSettlements, sales, tenders } from "./schema/sales.js";
 import { invoiceSeries } from "./schema/series.js";
 import { correctionReasonFor, seedDevice, seedNode, seedVenue } from "./testing/seed.js";
 import { useVenueDb } from "./testing/venue-db.js";
@@ -24,6 +27,7 @@ async function seller() {
     correction: {
       correctsSaleId?: string;
       replacesOriginal?: boolean;
+      correctionReason?: "article_80" | "other";
       creditsSaleId?: string;
       counterpartyTaxId?: string;
       counterpartyLegalName?: string;
@@ -58,6 +62,12 @@ async function seller() {
 const CUSTOMER = {
   counterpartyTaxId: "B99999999",
   counterpartyLegalName: "Acme Corp SL",
+  counterpartyCountryCode: "ES",
+};
+
+const OTHER_CUSTOMER = {
+  counterpartyTaxId: "B88888888",
+  counterpartyLegalName: "Beta Foods SL",
   counterpartyCountryCode: "ES",
 };
 
@@ -157,6 +167,113 @@ describe("correctivesOf", () => {
   });
 });
 
+describe("correctivesOf — a full invoice moved to another customer", () => {
+  /** A paid full invoice of 36.30 €, credited to zero (R4 "I") naming its customer and reissued to another. */
+  async function movedInvoice() {
+    const sell = await seller();
+    const original = await sell(3630, CUSTOMER);
+    const credit = await sell(-3630, {
+      ...CUSTOMER,
+      correctsSaleId: original,
+      correctionReason: "other",
+    });
+    const invoice = await sell(3630, OTHER_CUSTOMER);
+    await reissue(original, credit, invoice);
+    return { sell, original, credit, invoice };
+  }
+
+  async function owed(saleId: string): Promise<number> {
+    const result = await suite.db.execute<{ owed: number }>(
+      sql`select s.total + coalesce((select sum(c.total) from sales c
+            where ${correctivesOf(sql`c`, sql`s.id`)}), 0) as owed
+          from sales s where s.id = ${saleId}`,
+    );
+    return result.rows[0]!.owed;
+  }
+
+  async function settle(saleId: string, tendered: number): Promise<void> {
+    await suite.db
+      .insert(tenders)
+      .values({ saleId, method: "card", amount: tendered, settledAt: "2026-11-01T12:00:00.000Z" });
+    await suite.db
+      .insert(saleSettlements)
+      .values({ saleId, settledAt: "2026-11-01T12:00:00.000Z" });
+  }
+
+  it("leaves the credit out, so the original still owes 36.30 €", async () => {
+    const { original } = await movedInvoice();
+
+    expect(await correctives(original)).toEqual([]);
+    expect(await owed(original)).toBe(3630);
+  });
+
+  it("counts a later R1 of −5 € on the new invoice against the original: 31.30 €", async () => {
+    const { sell, original, invoice } = await movedInvoice();
+    const r1 = await sell(-500, { ...OTHER_CUSTOMER, correctsSaleId: invoice });
+
+    expect(await correctives(original)).toEqual([r1]);
+    expect(await owed(original)).toBe(3130);
+  });
+
+  it("leaves out a credit of the original's replacement, so the original still owes 36.30 €", async () => {
+    const sell = await seller();
+    const original = await sell(3630, CUSTOMER);
+    const replacement = await sell(3630, {
+      ...CUSTOMER,
+      correctsSaleId: original,
+      replacesOriginal: true,
+    });
+    const credit = await sell(-3630, {
+      ...CUSTOMER,
+      correctsSaleId: replacement,
+      correctionReason: "other",
+    });
+    const invoice = await sell(3630, OTHER_CUSTOMER);
+    await reissue(original, credit, invoice);
+
+    expect(await correctives(original)).toEqual([]);
+    expect(await owed(original)).toBe(3630);
+  });
+
+  it('still counts an R4 "I" credit that no link names', async () => {
+    const sell = await seller();
+    const original = await sell(3630, CUSTOMER);
+    const credit = await sell(-3630, {
+      ...CUSTOMER,
+      correctsSaleId: original,
+      correctionReason: "other",
+    });
+
+    expect(await correctives(original)).toEqual([credit]);
+    expect(await owed(original)).toBe(0);
+  });
+
+  it("agrees with the coverage trigger: 36.30 € of tenders settles the moved invoice", async () => {
+    const { original } = await movedInvoice();
+    await settle(original, 3630);
+  });
+
+  it("agrees with the coverage trigger: after the R1, 31.30 € settles", async () => {
+    const { sell, original, invoice } = await movedInvoice();
+    await sell(-500, { ...OTHER_CUSTOMER, correctsSaleId: invoice });
+    await settle(original, 3130);
+  });
+
+  it("agrees with the coverage trigger: after the R1, 36.30 € does not settle", async () => {
+    const { sell, original, invoice } = await movedInvoice();
+    await sell(-500, { ...OTHER_CUSTOMER, correctsSaleId: invoice });
+    const refused = await captureError(() => settle(original, 3630));
+    expect(triggerRaised(refused, COVERAGE_REFUSAL)).toBe(true);
+  });
+
+  it('agrees with the coverage trigger on an unlinked R4 "I": 31.30 € settles after −5 €', async () => {
+    const sell = await seller();
+    const original = await sell(3630, CUSTOMER);
+    await sell(-500, { ...CUSTOMER, correctsSaleId: original, correctionReason: "other" });
+    await settle(original, 3130);
+  });
+});
+
 describe("ownCorrectivesOf", () => {
   it("lists a reissued receipt's own correctives and its replacement's, but none of its full invoice's", async () => {
     const sell = await seller();
@@ -172,5 +289,34 @@ describe("ownCorrectivesOf", () => {
     await sell(-100, { correctsSaleId: invoiceReplacement });
 
     expect(await correctives(receipt, ownCorrectivesOf)).toEqual([refund, refundOfReplacement]);
+  });
+});
+
+describe("originalIsReceipt", () => {
+  it("holds for a receipt made a full invoice, never for a full invoice moved to another customer", async () => {
+    const sell = await seller();
+    const receipt = await sell(900);
+    const receiptCredit = await sell(-900, { creditsSaleId: receipt });
+    const fromReceipt = await sell(900, CUSTOMER);
+    await reissue(receipt, receiptCredit, fromReceipt);
+    const original = await sell(3630, CUSTOMER);
+    const credit = await sell(-3630, {
+      ...CUSTOMER,
+      correctsSaleId: original,
+      correctionReason: "other",
+    });
+    const moved = await sell(3630, OTHER_CUSTOMER);
+    await reissue(original, credit, moved);
+
+    const result = await suite.db.execute<{ id: string; fromReceipt: number }>(
+      sql`select ri.invoice_sale_id as id,
+            ${originalIsReceipt(sql`ri.original_sale_id`)} as fromReceipt
+          from sale_reissues ri`,
+    );
+
+    expect(Object.fromEntries(result.rows.map((row) => [row.id, row.fromReceipt]))).toEqual({
+      [fromReceipt]: 1,
+      [moved]: 0,
+    });
   });
 });

@@ -129,6 +129,30 @@ function attemptLine(attempt: OrderDeliveryAttempt, mayExport: boolean): string 
   return parts.join(" · ");
 }
 
+/** The words for each kind of reissue: with the credit as filed, and with its replacement. */
+const REISSUE_WORDS = {
+  receipt: ["orders.detail.reissued", "orders.detail.reissued_credit_replaced"],
+  moved: ["orders.detail.moved", "orders.detail.moved_credit_replaced"],
+  correctedDetails: [
+    "orders.detail.details_corrected",
+    "orders.detail.details_corrected_credit_replaced",
+  ],
+} as const satisfies Record<string, readonly [StringKey, StringKey]>;
+
+function reissueLine(reissue: NonNullable<OrderDetailDto["reissue"]>): string {
+  const [asFiled, replaced] =
+    REISSUE_WORDS[
+      reissue.moved ? "moved" : reissue.correctedDetails ? "correctedDetails" : "receipt"
+    ];
+  const { replacement } = reissue.credit;
+  return fill(replacement === null ? asFiled : replaced, {
+    invoice: reissue.invoice.number,
+    customer: reissue.invoice.customer,
+    credit: reissue.credit.number,
+    ...(replacement !== null && { replacement }),
+  });
+}
+
 /** Newest first, as the server lists attempts. At one time an attempt comes before a download, and
  * each list keeps the order the server sent it in. */
 function historyLines(
@@ -484,22 +508,7 @@ export class OrderDetailDialog extends LitElement {
                     )}
                     ${
                       detail.reissue
-                        ? html`<li data-reissue>
-                            ${
-                              detail.reissue.credit.replacement === null
-                                ? fill("orders.detail.reissued", {
-                                    invoice: detail.reissue.invoice.number,
-                                    customer: detail.reissue.invoice.customer,
-                                    credit: detail.reissue.credit.number,
-                                  })
-                                : fill("orders.detail.reissued_credit_replaced", {
-                                    invoice: detail.reissue.invoice.number,
-                                    customer: detail.reissue.invoice.customer,
-                                    credit: detail.reissue.credit.number,
-                                    replacement: detail.reissue.credit.replacement,
-                                  })
-                            }
-                          </li>`
+                        ? html`<li data-reissue>${reissueLine(detail.reissue)}</li>`
                         : nothing
                     }
                   </ul>

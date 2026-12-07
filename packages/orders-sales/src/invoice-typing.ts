@@ -1,6 +1,7 @@
 import { and, eq, isNotNull, sql, type SQL, type SQLWrapper } from "drizzle-orm";
 import {
   invoiceSeries,
+  originalIsReceipt,
   returnedSaleBills,
   saleLines,
   saleReissues,
@@ -213,7 +214,8 @@ async function takesToZero(
   return earlier.reduce((sum, row) => sum + row.total, target!.total) === 0;
 }
 
-/** Only a full invoice can be a reissue's (`sale_reissues_check_pair`), so a ticket reads nothing. */
+/** Only a full invoice can be a reissue's (`sale_reissues_check_pair`), so a ticket reads nothing;
+ * a full invoice reissued from another full invoice replaces no receipt. */
 async function reissueLinks(
   tx: Transaction,
   sale: TypedSale,
@@ -234,7 +236,9 @@ async function reissueLinks(
       creditSaleId: saleReissues.creditSaleId,
     })
     .from(saleReissues)
-    .where(eq(saleReissues.invoiceSaleId, sale.id));
+    .where(
+      and(eq(saleReissues.invoiceSaleId, sale.id), originalIsReceipt(saleReissues.originalSaleId)),
+    );
   return reissue === undefined
     ? {}
     : { replaces: await standingAtReissue(tx, reissue.originalSaleId, reissue.creditSaleId) };

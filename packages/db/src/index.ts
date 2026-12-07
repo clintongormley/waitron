@@ -29,7 +29,7 @@ export type {
 // For a contract that hands a query fragment across a package boundary.
 export type { SQL } from "drizzle-orm";
 export { runMigrations } from "./migrate.js";
-export { correctivesOf, ownCorrectivesOf } from "./correctives-of.js";
+export { correctivesOf, originalIsReceipt, ownCorrectivesOf } from "./correctives-of.js";
 export { tableExists } from "./table-exists.js";
 export { tableInService } from "./table-in-service.js";
 export { orderDiningLocked, ordersDiningLocked } from "./order-dining.js";
@@ -163,6 +163,7 @@ export {
   invoiceCorrections,
   invoiceCorrectionState,
   type InvoiceCorrectionAllocation,
+  type InvoiceCorrectionCustomer,
   type InvoiceCorrectionDelivery,
 } from "./schema/invoice-corrections.js";
 export { invoiceCorrectionRefunds } from "./schema/invoice-correction-refunds.js";

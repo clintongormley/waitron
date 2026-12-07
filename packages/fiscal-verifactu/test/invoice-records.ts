@@ -204,6 +204,40 @@ export function filedRecipientsOf(db: Database, saleId: string): { name: string;
   }));
 }
 
+/** The sale's one record's place on its chain, under English names: its sequence number,
+ * invoice number and hash, and the invoice number and hash it names as the record before it (null
+ * at a chain's start). */
+export function chainPlaceOf(
+  db: Database,
+  saleId: string,
+): {
+  sequence: number;
+  number: string;
+  hash: string;
+  previous: { number: string; hash: string } | null;
+} {
+  const rows = db.all<{
+    sequence: number;
+    number: string;
+    hash: string;
+    previous_number: string | null;
+    previous_hash: string | null;
+  }>(sql`select secuencia as sequence, num_serie_factura as number, huella as hash,
+           anterior_num_serie_factura as previous_number, anterior_huella as previous_hash
+         from verifactu_records where sale_id = ${saleId}`);
+  if (rows.length !== 1) throw new Error(`sale ${saleId} has ${rows.length} records`);
+  const [row] = rows;
+  return {
+    sequence: row!.sequence,
+    number: row!.number,
+    hash: row!.hash,
+    previous:
+      row!.previous_hash === null
+        ? null
+        : { number: row!.previous_number!, hash: row!.previous_hash },
+  };
+}
+
 /** Whether the sale's one record sits on the chain `nodeId` holds open now. */
 export function onOpenChainOf(db: Database, saleId: string, nodeId: string): boolean {
   const rows = db.all<{ open: number }>(sql`

@@ -186,7 +186,7 @@ BEGIN
     AND (SELECT coalesce(sum(amount), 0) FROM tenders WHERE sale_id = new.sale_id)
         <> (SELECT total FROM sales WHERE id = new.sale_id)
            + (SELECT coalesce(sum(total), 0) FROM sales
-              WHERE (corrects_sale_id = new.sale_id AND replaces_original = 0)
+              WHERE ((corrects_sale_id = new.sale_id AND replaces_original = 0)
                  OR corrects_sale_id IN (SELECT id FROM sales
                    WHERE corrects_sale_id = new.sale_id AND replaces_original = 1)
                  OR (corrects_sale_id IN (SELECT invoice_sale_id FROM sale_reissues
@@ -195,24 +195,42 @@ BEGIN
                  OR corrects_sale_id IN (SELECT r.id FROM sale_reissues ri
                    JOIN sales r ON r.corrects_sale_id = ri.invoice_sale_id AND r.replaces_original = 1
                    WHERE ri.original_sale_id = new.sale_id))
+                AND NOT exists (SELECT 1 FROM sale_reissues WHERE credit_sale_id = sales.id))
            + (SELECT coalesce(sum(tip_amount), 0) FROM tenders WHERE sale_id = new.sale_id);
 END;
 --> statement-breakpoint
--- The receipt is always an original: a replacement's reissue is recorded against the receipt it
+-- The original is never a corrective: a replacement's reissue is recorded against the sale it
 -- replaces.
 CREATE TRIGGER sale_reissues_check_pair
 BEFORE INSERT ON sale_reissues
 FOR EACH ROW
 BEGIN
-  SELECT raise(abort, 'a reissue names a receipt, its credit and a full invoice')
-  WHERE NOT exists (
-      SELECT 1 FROM sales WHERE id = new.credit_sale_id AND credits_sale_id = new.original_sale_id)
+  SELECT raise(abort, 'a reissue names an original, its credit and a full invoice')
+  WHERE new.invoice_sale_id = new.original_sale_id
+    OR exists (SELECT 1 FROM sale_reissues WHERE original_sale_id = new.invoice_sale_id)
     OR NOT exists (
       SELECT 1 FROM sales WHERE id = new.invoice_sale_id AND counterparty_tax_id IS NOT NULL
         AND corrects_sale_id IS NULL AND credits_sale_id IS NULL)
-    OR NOT exists (
-      SELECT 1 FROM sales WHERE id = new.original_sale_id AND corrects_sale_id IS NULL
-        AND counterparty_tax_id IS NULL AND credits_sale_id IS NULL);
+    OR NOT (
+      (exists (
+          SELECT 1 FROM sales WHERE id = new.credit_sale_id AND credits_sale_id = new.original_sale_id)
+        AND exists (
+          SELECT 1 FROM sales WHERE id = new.original_sale_id AND corrects_sale_id IS NULL
+            AND counterparty_tax_id IS NULL AND credits_sale_id IS NULL))
+      OR exists (
+        SELECT 1 FROM sales o JOIN sales c ON c.id = new.credit_sale_id
+        WHERE o.id = new.original_sale_id AND o.corrects_sale_id IS NULL
+          AND o.credits_sale_id IS NULL AND o.counterparty_tax_id IS NOT NULL
+          AND NOT exists (SELECT 1 FROM sale_reissues WHERE invoice_sale_id = o.id)
+          AND c.correction_reason = 'other' AND c.replaces_original = 0
+          AND c.restates_sale_id IS NULL AND c.total < 0
+          AND (SELECT total FROM sales WHERE id = new.invoice_sale_id) = -c.total
+          AND (c.corrects_sale_id = o.id
+            OR c.corrects_sale_id IN (SELECT r.id FROM sales r
+              WHERE r.corrects_sale_id = o.id AND r.replaces_original = 1))
+          AND c.counterparty_tax_id = o.counterparty_tax_id
+          AND c.counterparty_identifier_type IS o.counterparty_identifier_type
+          AND c.counterparty_identifier_country_code IS o.counterparty_identifier_country_code));
 END;
 --> statement-breakpoint
 CREATE TRIGGER working_order_lines_require_open_parent_delete
@@ -469,6 +487,7 @@ BEGIN
     AND new.node_id IS old.node_id
     AND new.created_at IS old.created_at
     AND new.delivery IS old.delivery
+    AND new.customer IS old.customer
     AND old.state = 'open'
     AND new.state IN ('filed', 'discarded', 'closed')
   );

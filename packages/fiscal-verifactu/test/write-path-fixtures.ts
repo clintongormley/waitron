@@ -7,6 +7,8 @@ import type { NodeId, SeriesId } from "@waitron/shared";
 import type { RegistroAlta, VerifactuClient } from "@waitron/verifactu";
 import { appendToChain } from "../src/chain.js";
 import { caseEventByActionKey, openFilingCase } from "../src/filing-cases.js";
+import { readFilingOverview } from "../src/filing-overview.js";
+import type { FilingCaseView } from "../src/filing-overview-types.js";
 import { decodeRegistroRow, fromRegistroRow } from "../src/registro-row.js";
 import { verifactuRecords } from "../src/schema/verifactu-records.js";
 import { verifactuSubmissions } from "../src/schema/verifactu-submissions.js";
@@ -136,6 +138,19 @@ export async function refusedWithCaseOpen(
     now,
   });
   return record!;
+}
+
+/** {@link refusedWithCaseOpen} on `saleId`'s record, and that case as node `nodeId`'s filing
+ * overview shows it, for suites outside this package that may not name its Spanish fields. */
+export async function refusedCaseOf(
+  tx: Transaction,
+  saleId: string,
+  now: Date,
+  nodeId: string,
+): Promise<FilingCaseView> {
+  const { recordId } = await refusedWithCaseOpen(tx, saleId, now);
+  const overview = await readFilingOverview(tx, { nodeId, limit: null });
+  return overview.cases.find((each) => each.registroId === recordId)!;
 }
 
 /** The kind of the case event `actionKey` recorded, and the sale whose record it names as its
