@@ -21,6 +21,7 @@ import {
   sales,
   saleSettlements,
   type InvoiceCorrectionAllocation,
+  type InvoiceCorrectionCustomer,
   type Transaction,
 } from "@waitron/db";
 import {
@@ -66,6 +67,7 @@ import {
   type CorrectiveDelivery,
   type SentCorrective,
 } from "./corrective-delivery.js";
+import { correctedCustomerInput } from "./give-back-customer.js";
 import { optionalDocument } from "./optional-document.js";
 import { fingerprint } from "./parties.js";
 import { deviceMayPrintReceipts, enqueueOriginalReceipt } from "./receipt-print.js";
@@ -114,6 +116,8 @@ export interface InvoiceCorrectionAsk {
    * checked at the press; absent, the way the give-back form shows this device, worked out when the
    * correction opens. */
   delivery?: CorrectiveDelivery;
+  /** The customer as corrected, filed with the corrective; absent, the latest version's. */
+  customer?: InvoiceCorrectionCustomer;
 }
 
 export interface InvoiceCorrectionView {
@@ -364,6 +368,7 @@ export async function openInvoiceCorrection(
     note: ask.note,
     expectedSplit: splitKey(ask.expectedSplit),
     ...(ask.delivery === undefined ? {} : { delivery: ask.delivery }),
+    ...(ask.customer === undefined ? {} : { customer: ask.customer }),
   });
   const [earlier] = await tx
     .select({ id: invoiceCorrections.id, fingerprint: invoiceCorrections.fingerprint })
@@ -414,6 +419,7 @@ export async function openInvoiceCorrection(
             ? await readShownCorrectiveDelivery(tx, deps, cfg, saleId)
             : null),
       ),
+      customer: ask.customer ?? null,
       reason: (ask.note === null ? reason.name : `${reason.name}: ${ask.note}`).slice(0, 500),
       requestedBy: actor.personId,
       authorizedBy: actor.authorization.authorizedBy,
@@ -667,6 +673,7 @@ export async function fileCorrectionIn(
     authz,
     clock,
     ...(fullInvoice && { fullInvoice: true as const }),
+    ...(correction.customer !== null && correctedCustomerInput(correction.customer)),
   });
 
   const filed = await tx

@@ -1,0 +1,330 @@
+import { eq, sql } from "drizzle-orm";
+import { afterEach, describe, expect, it } from "vitest";
+import { listAdjustmentReasons } from "@waitron/adjustments";
+import { invoiceCorrections, sales, taxpayer } from "@waitron/db";
+import { useVenueDb } from "@waitron/db/testing/venue-db.js";
+import { correctiveRecipientsOf } from "@waitron/fiscal-verifactu/test/invoice-records.js";
+import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
+import { saleId as brandSaleId } from "@waitron/shared";
+import { refundProvidersOf } from "./bill-refunds.js";
+import type { GiveBackRequest } from "./give-back-plan.js";
+import { recoverTenderRefunds } from "./tender-refund-recovery.js";
+import { inTx, provisionBillVenue, send, tabWith, type BillVenue } from "./testing/bill-venue.js";
+import * as fixture from "./testing/full-invoice-give-back.js";
+import { ask } from "./testing/full-invoice-give-back.js";
+import { adminSessionOf, seedFullInvoiceCorrection } from "./testing/invoice-correction.js";
+import { testTradingAdmission } from "./testing/trading-admission.js";
+
+let venue: BillVenue;
+let reasonId: string;
+/** The administrator, holding every right, signed in on the first till. */
+let adminCookie: string;
+
+useVenueDb({
+  resetPerTest: false,
+  migrations: migrationOptionsFor(manifestSets(), null),
+  timeoutMs: 60_000,
+  setup: async (db) => {
+    venue = await provisionBillVenue(db);
+    await inTx(venue, async (tx) => {
+      await tx.update(taxpayer).set({ taxpayerDomicile: "Calle Fiscal 8, Madrid" });
+      reasonId = (await listAdjustmentReasons(tx))[0]!.id;
+      adminCookie = await fixture.adminTillCookie(tx, venue);
+    });
+  },
+});
+
+afterEach(() => {
+  venue.card.scriptLookups(null);
+});
+
+/** The customer every full invoice here names, as its latest version stores them. */
+const HARBOUR = {
+  taxId: fixture.CUSTOMER_TAX_ID,
+  legalName: "Harbour Foods",
+  address: "2 Main Street, 28013 Madrid, Madrid",
+  countryCode: "ES",
+};
+const FIXED = {
+  ...HARBOUR,
+  legalName: "Harbour Foods Ltd",
+  address: "4 Quay Street, 28013 Madrid, Madrid",
+};
+
+const supervisor = () => ({ personId: venue.adminId, pin: "1234" });
+const fullInvoice = async (...parts: fixture.Part[]) =>
+  (await fixture.fullInvoice(venue, ...parts)).saleId;
+
+/** The press body for `request`, previewed as it is, plus `more`. */
+async function bodyFor(saleId: string, request: GiveBackRequest, more: object = {}) {
+  return {
+    ...(await fixture.giveBackBody(venue, adminCookie, saleId, request, reasonId)),
+    ...(request.way === "cash" ? {} : { manualConfirmed: true, override: supervisor() }),
+    ...more,
+  };
+}
+
+const press = (saleId: string, body: object) =>
+  send(venue.app, adminCookie, "POST", `/api/transactions/${saleId}/give-back`, body);
+
+const recipientsOf = (saleId: string) => correctiveRecipientsOf(venue.db, saleId);
+
+function moneyOf(saleId: string) {
+  return venue.db.all<{ applied: number; state: string }>(
+    sql`select applied_amount as applied, state from refunds where sale_id = ${saleId}`,
+  );
+}
+
+const correctionsOf = (saleId: string) =>
+  venue.db
+    .select({
+      customer: invoiceCorrections.customer,
+      corrective: invoiceCorrections.correctiveSaleId,
+    })
+    .from(invoiceCorrections)
+    .where(eq(invoiceCorrections.originalSaleId, saleId));
+
+async function storedCustomerOf(saleId: string) {
+  const [row] = await venue.db
+    .select({ legalName: sales.counterpartyLegalName, address: sales.counterpartyAddress })
+    .from(sales)
+    .where(eq(sales.id, saleId));
+  return row;
+}
+
+/** Expects `body` refused with `code` on `saleId`, before any money moved or a correction opened. */
+async function expectRefusedBeforeMoney(saleId: string, body: object, code: string) {
+  const answer = await press(saleId, body);
+  expect(answer.json, JSON.stringify(answer.json)).toMatchObject({ code });
+  expect(moneyOf(saleId)).toEqual([]);
+  expect(await correctionsOf(saleId)).toEqual([]);
+  expect(recipientsOf(saleId)).toEqual([]);
+}
+
+describe("Give money back carrying a corrected customer", () => {
+  it("files one R1 'S' restating the figures and naming the corrected customer", async () => {
+    const saleId = await fullInvoice({ cash: "37.00" });
+
+    const answer = await press(
+      saleId,
+      await bodyFor(saleId, ask("goodwill", "5.00", { customer: FIXED })),
+    );
+
+    expect(answer.status, JSON.stringify(answer.json)).toBe(200);
+    expect(recipientsOf(saleId)).toEqual([
+      {
+        type: "R1",
+        by: "replacement",
+        number: expect.any(String),
+        customers: [{ name: "Harbour Foods Ltd", taxId: HARBOUR.taxId }],
+        corrects: [expect.any(String)],
+      },
+    ]);
+    const [restated] = venue.db.all<{ total: number; restated: number }>(
+      sql`select total, restated_total as restated from sales where corrects_sale_id = ${saleId}`,
+    );
+    expect(restated).toEqual({ total: -500, restated: 3200 });
+    const [row] = await correctionsOf(saleId);
+    expect(row!.customer).toEqual({
+      taxId: HARBOUR.taxId,
+      legalName: "Harbour Foods Ltd",
+      countryCode: "ES",
+      address: FIXED.address,
+    });
+    expect(await storedCustomerOf(row!.corrective!)).toEqual({
+      legalName: "Harbour Foods Ltd",
+      address: FIXED.address,
+    });
+    const read = await send(
+      venue.app,
+      adminCookie,
+      "GET",
+      `/api/transactions/${saleId}/customer-change`,
+    );
+    expect(read.json).toMatchObject({ customer: FIXED });
+  });
+
+  it("names the corrected customer when a late card answer files it", async () => {
+    const saleId = await fullInvoice({ reader: "37.00" });
+    const card = fixture.tenderOf(venue, saleId, "card");
+    venue.card.scriptNextRefund({ made: false, answer: { kind: "uncertain", reason: "network" } });
+    const answer = await press(
+      saleId,
+      await bodyFor(saleId, ask("goodwill", "10.00", { way: card, customer: FIXED })),
+    );
+    expect(answer.status, JSON.stringify(answer.json)).toBe(200);
+    expect(recipientsOf(saleId)).toEqual([]);
+    const [leg] = venue.db.all<{ id: string }>(
+      sql`select id from refunds where sale_id = ${saleId}`,
+    );
+    venue.card.scriptLookups({
+      kind: "match",
+      providerRefundRef: `confirmed-${leg!.id}`,
+      outcome: "completed",
+      providerStatus: "succeeded",
+    });
+
+    await recoverTenderRefunds({
+      db: venue.db,
+      backend: venue.backend,
+      clock: venue.clock,
+      admission: testTradingAdmission(),
+      cfg: venue.cfg,
+      refundProviderFor: refundProvidersOf({ pool: venue.pool }),
+    });
+
+    expect(recipientsOf(saleId)).toEqual([
+      expect.objectContaining({
+        type: "R1",
+        by: "replacement",
+        customers: [{ name: "Harbour Foods Ltd", taxId: HARBOUR.taxId }],
+      }),
+    ]);
+  });
+
+  it("refuses another tax number before the card reader is asked for any money", async () => {
+    const saleId = await fullInvoice({ reader: "37.00" });
+    const way = fixture.tenderOf(venue, saleId, "card");
+    const body = await bodyFor(saleId, ask("goodwill", "5.00", { way }), {
+      customer: { ...FIXED, taxId: "A58818501" },
+    });
+
+    expect((await press(saleId, body)).status).toBe(409);
+    await expectRefusedBeforeMoney(saleId, body, "sale.customer_different");
+  });
+
+  it("refuses a give-back of everything left carrying a customer before any money moves", async () => {
+    const saleId = await fullInvoice({ cash: "37.00" });
+    const body = await bodyFor(saleId, ask("goodwill", "37.00"), { customer: FIXED });
+
+    await expectRefusedBeforeMoney(saleId, body, "give_back.customer_leaves_nothing");
+  });
+
+  it("refuses a fix after a correction by differences before any money moves", async () => {
+    const saleId = await fullInvoice({ cash: "37.00" });
+    await seedFullInvoiceCorrection(venue, brandSaleId(saleId), "3.00", {
+      sessionId: await adminSessionOf(venue),
+    });
+    const body = await bodyFor(saleId, ask("goodwill", "5.00"), { customer: FIXED });
+    const filed = recipientsOf(saleId);
+
+    const answer = await press(saleId, body);
+
+    expect(answer.json).toMatchObject({ code: "sale.customer_fix_after_difference" });
+    expect(moneyOf(saleId)).toEqual([]);
+    expect(await correctionsOf(saleId)).toEqual([]);
+    expect(recipientsOf(saleId)).toEqual(filed);
+  });
+
+  it("refuses a customer on a receipt before any money moves", async () => {
+    const saleId = await receiptSale();
+    const body = await bodyFor(saleId, ask("goodwill", "5.00"), { customer: FIXED });
+
+    const answer = await press(saleId, body);
+
+    expect(answer.json).toMatchObject({
+      code: "management.request_invalid",
+      params: { field: "customer" },
+    });
+    expect(moneyOf(saleId)).toEqual([]);
+    expect(await correctionsOf(saleId)).toEqual([]);
+  });
+
+  it("files as without one a customer the invoice already names, storing none", async () => {
+    const saleId = await fullInvoice({ cash: "37.00" });
+
+    const answer = await press(
+      saleId,
+      await bodyFor(saleId, ask("goodwill", "5.00", { customer: HARBOUR })),
+    );
+
+    expect(answer.status, JSON.stringify(answer.json)).toBe(200);
+    expect(recipientsOf(saleId)).toEqual([
+      expect.objectContaining({
+        by: "replacement",
+        customers: [{ name: "Harbour Foods", taxId: HARBOUR.taxId }],
+      }),
+    ]);
+    expect((await correctionsOf(saleId)).map((row) => row.customer)).toEqual([null]);
+  });
+
+  it("answers a resend with the same customer as the first, and refuses one naming another", async () => {
+    const saleId = await fullInvoice({ cash: "37.00" });
+    const body = await bodyFor(saleId, ask("goodwill", "5.00", { customer: FIXED }));
+    const first = await press(saleId, body);
+    expect(first.status, JSON.stringify(first.json)).toBe(200);
+
+    expect(await press(saleId, body)).toEqual(first);
+    const renamed = await press(saleId, {
+      ...body,
+      customer: { ...FIXED, legalName: "Harbour Foods Limited" },
+    });
+    expect(renamed.json).toMatchObject({ code: "submission.id_reused" });
+    expect(recipientsOf(saleId)).toHaveLength(1);
+  });
+
+  it("answers a resend of a customer the invoice already names as the first", async () => {
+    const saleId = await fullInvoice({ cash: "37.00" });
+    const body = await bodyFor(saleId, ask("goodwill", "5.00", { customer: HARBOUR }));
+    const first = await press(saleId, body);
+    expect(first.status, JSON.stringify(first.json)).toBe(200);
+
+    expect(await press(saleId, body)).toEqual(first);
+    expect(recipientsOf(saleId)).toHaveLength(1);
+  });
+});
+
+describe("the give-back preview offers a customer fix", () => {
+  const preview = (saleId: string, request: GiveBackRequest) =>
+    send(venue.app, adminCookie, "POST", `/api/transactions/${saleId}/give-back/preview`, request);
+
+  it("with the latest version's customer when the give-back leaves money standing", async () => {
+    const saleId = await fullInvoice({ cash: "37.00" });
+
+    expect((await preview(saleId, ask("goodwill", "5.00"))).json).toMatchObject({
+      customerFix: HARBOUR,
+    });
+  });
+
+  it("not when the give-back takes everything left", async () => {
+    const saleId = await fullInvoice({ cash: "37.00" });
+
+    const shown = await preview(saleId, ask("goodwill", "37.00"));
+
+    expect(shown.status, JSON.stringify(shown.json)).toBe(200);
+    expect(shown.json.customerFix).toBeUndefined();
+  });
+});
+
+describe("the rest a reader's pending extra leaves", () => {
+  it("keeps the corrected customer", async () => {
+    const billId = await tabWith(venue, "Steak", "House salad");
+    await fixture.chooseFullInvoice(venue, billId);
+    await fixture.payPart(venue, billId, { reader: "40.00" }, { applied: "37.00", tip: "3.00" });
+    const saleId = await fixture.saleOf(venue, billId);
+    const way = fixture.tenderOf(venue, saleId, "card");
+    const body = await bodyFor(
+      saleId,
+      ask("goodwill", "10.00", { extra: "3.00", way, customer: FIXED }),
+    );
+    venue.card.scriptNextRefund({ made: false, answer: { kind: "uncertain", reason: "network" } });
+
+    const answer = await press(saleId, body);
+
+    expect(answer.status, JSON.stringify(answer.json)).toBe(200);
+    expect((answer.json as { rest: GiveBackRequest }).rest).toEqual({
+      purpose: "goodwill",
+      amount: "10.00",
+      extra: "0.00",
+      way,
+      customer: FIXED,
+    });
+  });
+});
+
+/** A paid receipt, naming nobody; its sale. */
+async function receiptSale() {
+  const billId = await tabWith(venue, "Steak", "House salad");
+  await fixture.payPart(venue, billId, { cash: "37.00" });
+  return fixture.saleOf(venue, billId);
+}

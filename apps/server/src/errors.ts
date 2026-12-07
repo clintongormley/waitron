@@ -745,6 +745,8 @@ declare module "@waitron/shared" {
     "meal_end.unserved_dishes": { workingOrderId: string; dishes: UnservedBillDish[] };
     /** What giving money back on the receipt would do now is not what its preview showed. */
     "give_back.changed": { saleId: string };
+    /** A give-back carrying a corrected customer would leave the full invoice at zero. */
+    "give_back.customer_leaves_nothing": { saleId: string };
     /** A give-back's card refund was not made, so nothing went back on that part. */
     "give_back.refund_failed": { refundId: string; tenderId: string };
     /** Why Give money back shows a dish nothing to give back: the payments on account

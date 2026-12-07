@@ -36,6 +36,7 @@ export type InvoiceCorrectionCustomer = {
   countryCode: string;
   identifierType?: string;
   identifierCountryCode?: string;
+  address: string;
 };
 
 export type InvoiceCorrectionAllocation = Record<string, { count: number; cents: number }>;

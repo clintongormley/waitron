@@ -8,7 +8,7 @@ import {
   type InvoiceCorrectionAllocation,
   type Transaction,
 } from "@waitron/db";
-import type { TrustedReading } from "@waitron/fiscal";
+import type { FiscalBackend, TrustedReading } from "@waitron/fiscal";
 import type { Authorization } from "@waitron/identity";
 import type { RefundRefusalReason } from "@waitron/payments";
 import {
@@ -28,6 +28,7 @@ import {
   type GiveBackPart,
   type GiveBackRequest,
 } from "./give-back-plan.js";
+import { storedGiveBackCustomer } from "./give-back-customer.js";
 import { readFacts, reasonOf, type GiveBackDeps, type WaitReason } from "./give-back-read.js";
 import { perDatabase } from "./live-in-process.js";
 import { correctionSelection, readCorrectionLegs } from "./invoice-correction-legs.js";
@@ -137,8 +138,11 @@ export interface GiveBackWrite {
   manualConfirmed: boolean;
 }
 
-export function parseGiveBackWrite(body: Record<string, unknown>): GiveBackWrite {
-  const request = parseGiveBackRequest(body);
+export function parseGiveBackWrite(
+  body: Record<string, unknown>,
+  backend: Pick<FiscalBackend, "recipientNameMaxLength">,
+): GiveBackWrite {
+  const request = parseGiveBackRequest(body, backend);
   const reasonId = uuidOf(body.reasonId, "reasonId");
   const note = body.note ?? null;
   if (note !== null && typeof note !== "string") throw invalid("note");
@@ -247,7 +251,7 @@ function restOf(ask: GiveBackWrite, answer: GiveBackOutcome["parts"]): GiveBackR
       .reduce((total, part) => total + part.amount, 0);
   const amount = sum(["refund", "correction"]);
   const extra = sum(["extra"]);
-  const { purpose, lineIds, way, correctiveDelivery, portionCounts } = ask.request;
+  const { purpose, lineIds, way, correctiveDelivery, customer, portionCounts } = ask.request;
   const allocation = left.find((part) => part.kind === "correction")?.allocation;
   if (amount === 0) return { purpose: "extra", amount: centsToDecimal(extra), extra: "0.00", way };
   return {
@@ -257,6 +261,9 @@ function restOf(ask: GiveBackWrite, answer: GiveBackOutcome["parts"]): GiveBackR
     ...(allocation === undefined ? {} : { allocation }),
     ...(correctiveDelivery !== undefined && left.some((part) => part.kind === "correction")
       ? { correctiveDelivery }
+      : {}),
+    ...(customer !== undefined && left.some((part) => part.kind === "correction")
+      ? { customer }
       : {}),
     amount: centsToDecimal(amount),
     extra: centsToDecimal(extra),
@@ -369,6 +376,7 @@ export async function openCorrectionPart(
     decimalToCents(decimal(part.amount)),
   );
   const split = await previewInvoiceCorrection(tx, deps.backend, cfg, reading, saleId, selection);
+  const customer = await storedGiveBackCustomer(tx, saleId, ask.request.customer);
   return openInvoiceCorrection(
     tx,
     deps,
@@ -385,6 +393,7 @@ export async function openCorrectionPart(
       ...(ask.request.correctiveDelivery === undefined
         ? {}
         : { delivery: ask.request.correctiveDelivery }),
+      ...(customer === null ? {} : { customer }),
     },
     actor,
   );
@@ -420,6 +429,6 @@ export function readGiveBackOutcome(
     deps,
     cfg,
     saleId,
-    parseGiveBackWrite(body as Record<string, unknown>),
+    parseGiveBackWrite(body as Record<string, unknown>, deps.backend),
   );
 }

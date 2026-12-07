@@ -1,6 +1,6 @@
 import { shareByMenuPrice } from "@waitron/core";
 import type { InvoiceCorrectionAllocation, Transaction } from "@waitron/db";
-import type { TrustedReading } from "@waitron/fiscal";
+import type { FiscalBackend, TrustedReading } from "@waitron/fiscal";
 import { holds, type PersonAuthority } from "@waitron/identity";
 import {
   AppError,
@@ -17,6 +17,8 @@ import {
 } from "@waitron/shared";
 import { refusePlainRefundOfAdvance } from "./advance-taken-off.js";
 import { invalid } from "./bill-allocation.js";
+import { checkGiveBackCustomer, customerFixOffer } from "./give-back-customer.js";
+import { checkedInvoiceRecipient, type InvoiceRecipient } from "./invoice-selection.js";
 import {
   checkCorrectiveDelivery,
   parseCorrectiveDelivery,
@@ -64,6 +66,8 @@ export interface GiveBackRequest {
   /** Where the corrective full invoice goes, as staff chose it or, `byDefault`, kept the form's;
    * only for a give-back that files one. */
   correctiveDelivery?: CorrectiveDelivery;
+  /** The customer as corrected, for a give-back that restates a full invoice. */
+  customer?: InvoiceRecipient;
 }
 
 export type GiveBackPart =
@@ -88,6 +92,9 @@ export interface GiveBackPlan {
   manual: boolean;
   /** Present only when the give-back files a corrective full invoice: where it would go. */
   corrective?: CorrectiveChoice;
+  /** The customer the invoice's latest version names, present only when this give-back may carry
+   * a correction of their details. */
+  customerFix?: InvoiceRecipient;
 }
 
 const PURPOSES: readonly string[] = ["dishes", "goodwill", "extra"] satisfies GiveBackPurpose[];
@@ -140,7 +147,10 @@ export function parseDishAllocation(value: unknown, field: string): InvoiceCorre
 }
 
 /** `body` as a {@link GiveBackRequest}, refusing the first field that is not one. */
-export function parseGiveBackRequest(body: Record<string, unknown>): GiveBackRequest {
+export function parseGiveBackRequest(
+  body: Record<string, unknown>,
+  backend: Pick<FiscalBackend, "recipientNameMaxLength">,
+): GiveBackRequest {
   if (typeof body.purpose !== "string" || !PURPOSES.includes(body.purpose))
     throw invalid("purpose");
   const purpose = body.purpose as GiveBackPurpose;
@@ -177,6 +187,9 @@ export function parseGiveBackRequest(body: Record<string, unknown>): GiveBackReq
     ...(body.correctiveDelivery === undefined
       ? {}
       : { correctiveDelivery: parseCorrectiveDelivery(body.correctiveDelivery) }),
+    ...(body.customer === undefined
+      ? {}
+      : { customer: checkedInvoiceRecipient(backend, body.customer) }),
   };
 }
 
@@ -234,7 +247,7 @@ export async function planGiveBack(
   who: { device: DeviceBinding | null; authority: PersonAuthority },
   body: object,
 ): Promise<GiveBackPlan> {
-  const request = parseGiveBackRequest(body as Record<string, unknown>);
+  const request = parseGiveBackRequest(body as Record<string, unknown>, deps.backend);
   const { plan, rights, filesFullCorrective } = await planWithRights(
     tx,
     deps,
@@ -244,6 +257,11 @@ export async function planGiveBack(
     who.device,
     request,
   );
+  const correction = plan.parts.find((part) => part.kind === "correction");
+  const fix =
+    filesFullCorrective && correction !== undefined
+      ? await customerFixOffer(tx, saleId, cents(correction.amount))
+      : null;
   return {
     ...plan,
     needs: rights.filter(
@@ -252,6 +270,7 @@ export async function planGiveBack(
     ...(filesFullCorrective && who.device !== null
       ? { corrective: await readCorrectiveChoice(tx, deps, cfg, who.device, saleId) }
       : {}),
+    ...(fix === null ? {} : { customerFix: fix }),
   };
 }
 
@@ -468,6 +487,10 @@ export async function planWithRights(
   if (request.correctiveDelivery !== undefined) {
     if (!filesFullCorrective || device === null) throw invalid("correctiveDelivery");
     await checkCorrectiveDelivery(tx, deps, cfg, device, saleId, request.correctiveDelivery);
+  }
+  if (request.customer !== undefined) {
+    if (!filesFullCorrective) throw invalid("customer");
+    await checkGiveBackCustomer(tx, saleId, rest, request.customer);
   }
   const rights = rightsFor({
     refund: refund > 0,

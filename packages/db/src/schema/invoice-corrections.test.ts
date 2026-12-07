@@ -337,6 +337,7 @@ describe("invoice_corrections and invoice_correction_refunds", () => {
       taxId: "B99999999",
       legalName: "Acme Corp SL",
       countryCode: "ES",
+      address: "Calle Mayor 2, 28013 Madrid",
     };
     const [written] = await open({ customer });
     const [unchosen] = await open({ originalSaleId: correctiveSaleId });

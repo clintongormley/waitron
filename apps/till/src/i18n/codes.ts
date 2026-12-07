@@ -538,6 +538,14 @@ const CODE_MESSAGES: Record<string, { en: string; es: string }> = {
     en: "A refund on this invoice is still under way.",
     es: "Aún se está devolviendo dinero de esta factura.",
   },
+  "sale.customer_different": {
+    en: "The tax number differs from the invoice's.",
+    es: "El NIF no coincide con el de la factura.",
+  },
+  "give_back.customer_leaves_nothing": {
+    en: "This refund takes everything left on the invoice, so its customer's details are not corrected with it.",
+    es: "Esta devolución se lleva todo lo que queda de la factura, así que con ella no se corrigen los datos de su cliente.",
+  },
   "sale.customer_unchanged": {
     en: "These details match the invoice, so nothing was issued.",
     es: "Estos datos coinciden con los de la factura, así que no se ha emitido nada.",

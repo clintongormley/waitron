@@ -20,6 +20,7 @@ import { AppError, centsToDecimal, hasCode, type SaleId } from "@waitron/shared"
 import { invalid } from "./bill-allocation.js";
 import { correctionPaymentSales } from "./correction-payments.js";
 import { sameCorrectiveDelivery } from "./corrective-delivery.js";
+import { sameGiveBackCustomer } from "./give-back-customer.js";
 import type { DeviceBinding } from "./device-session.js";
 import {
   cents,
@@ -143,6 +144,7 @@ async function checkResend(
   const kinds = new Set(ask.expected.map((part) => part.kind));
   if (ask.request.correctiveDelivery !== undefined && !kinds.has("correction"))
     throw invalid("correctiveDelivery");
+  if (ask.request.customer !== undefined && !kinds.has("correction")) throw invalid("customer");
   if (
     (stored.refund.length > 0 &&
       !ask.expected.some(
@@ -199,7 +201,8 @@ async function checkResend(
           ) !== JSON.stringify(ask.request.portionCounts ?? {})) ||
         (ask.request.allocation !== undefined &&
           JSON.stringify(ask.request.allocation) !== JSON.stringify(part.allocation)) ||
-        !sameCorrectiveDelivery(row.delivery, ask.request.correctiveDelivery)
+        !sameCorrectiveDelivery(row.delivery, ask.request.correctiveDelivery) ||
+        !(await sameGiveBackCustomer(tx, row, ask.request.customer))
       )
         throw new AppError("submission.id_reused", { submissionId: ask.ids.correction });
       if (row.allocation !== null && counted.length === 0) {
@@ -421,7 +424,7 @@ export async function giveBack(
   who: GiveBackActor,
   body: object,
 ): Promise<GiveBackResult> {
-  const ask = parseGiveBackWrite(body as Record<string, unknown>);
+  const ask = parseGiveBackWrite(body as Record<string, unknown>, deps.backend);
   const reading = deps.clock.now();
   await requireEconomicWrite(tx, cfg, deps.admission);
   const manualFor = (manual: boolean) => {
