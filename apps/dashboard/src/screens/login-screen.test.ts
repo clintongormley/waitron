@@ -1538,6 +1538,8 @@ describe("login-screen", () => {
     expect(await bottomOf(el)).toBe(
       codeMessage("passkey.wrong_address", undefined, { address: "https://waitron.local" }),
     );
+    const link = (await bottomMessageOf(el))!.querySelector("a");
+    expect(link?.getAttribute("href")).toBe("https://waitron.local");
     expect(el.shadowRoot!.querySelector("[data-test=setup-passkey]")).not.toBeNull();
   });
 

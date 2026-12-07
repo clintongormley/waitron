@@ -1,4 +1,4 @@
-import { LitElement, css, html, nothing, type PropertyValues } from "lit";
+import { LitElement, css, html, nothing, type PropertyValues, type TemplateResult } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import { cancelPasskeyAuthentication } from "@waitron/ui/src/passkey-sign-in.js";
 import { autofillUsername, autofillUsernameStyles, baseStyles } from "@waitron/ui";
@@ -12,7 +12,7 @@ import { passwordVisibility, t } from "../i18n/t.js";
 import {
   authenticateWithPasskey,
   classifyPasskeySignInError,
-  passkeyParams,
+  linkedCodeMessage,
 } from "../passkey-errors.js";
 import { LocaleChangeController } from "../state/locale-controller.js";
 
@@ -210,7 +210,7 @@ export class FreshSignIn extends LitElement {
    * Shows a sign-in refusal: under its field when it names one (answering ""), otherwise answers
    * the sentence for the screen's bottom message.
    */
-  refuse(error: unknown): string {
+  refuse(error: unknown): string | TemplateResult {
     this.message = "";
     const passkey = classifyPasskeySignInError(error);
     if (passkey === "cancelled") return "";
@@ -231,7 +231,7 @@ export class FreshSignIn extends LitElement {
       return this.ways?.password
         ? t("fresh_sign_in.passkey_not_registered")
         : `${t("fresh_sign_in.no_way_in")} ${t("profile.password_recovery")}`;
-    return codeMessage(code, undefined, passkeyParams(code, error));
+    return linkedCodeMessage(code, error);
   }
 
   /** Forgets everything typed, and closes a passkey prompt still open, dropping its answer. */

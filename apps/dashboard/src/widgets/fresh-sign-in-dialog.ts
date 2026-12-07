@@ -1,10 +1,11 @@
-import { LitElement, css, html, nothing } from "lit";
+import { LitElement, css, html, nothing, type TemplateResult } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import { keyed } from "lit/directives/keyed.js";
 import {
   baseStyles,
   draftScopeFor,
   focusFirstInvalid,
+  joinMessages,
   submitOnEnter,
   type DraftScope,
   type LeaveCoordinator,
@@ -43,7 +44,7 @@ export class FreshSignInDialog extends LitElement {
   @state() private passwordOnly = false;
   @state() private busy = false;
   @state() private ways: SignInWays | null = null;
-  @state() private refusal = "";
+  @state() private refusal: string | TemplateResult = "";
   #scope?: DraftScope<boolean>;
   #leave?: LeaveCoordinator;
   #finish?: (value: boolean) => void;
@@ -169,10 +170,7 @@ export class FreshSignInDialog extends LitElement {
                   submitOnEnter(event, this.renderRoot.querySelector("[data-test=confirm-proof]"));
                 }}
               ></dashboard-fresh-sign-in>
-              <wt-form-actions
-                slot="footer"
-                .error=${[this.refusal, signIn?.notice].filter(Boolean).join(" ")}
-              >
+              <wt-form-actions slot="footer" .error=${joinMessages(this.refusal, signIn?.notice)}>
                 <wt-button
                   slot="cancel"
                   variant="secondary"

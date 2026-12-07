@@ -1425,7 +1425,7 @@ export class LoginScreen extends LitElement {
                       ></wt-input>`
                     : nothing
                 }
-                <wt-form-actions .error=${form.bottom}>
+                <wt-form-actions .error=${linkAddress(form.bottom, this.refusal?.params)}>
                   <wt-button
                     slot="cancel"
                     variant="secondary"

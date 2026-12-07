@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { WebAuthnAbortService } from "@simplewebauthn/browser";
+import { render } from "lit";
 import type { DashboardApi } from "../api/client.js";
 import type { OwnProfile } from "../api/account-api.js";
 import { LiveData } from "@waitron/dashboard-kit";
@@ -549,7 +550,11 @@ describe("refusals", () => {
       new DOMException("x", "SecurityError"),
     );
     const error = await el.signIn("passkey").catch((thrown: unknown) => thrown);
-    expect(el.refuse(error)).toBe(message);
+    const drawn = document.createElement("div");
+    render(el.refuse(error), drawn);
+    expect(drawn.textContent).toBe(message);
+    const link = drawn.querySelector("a");
+    expect(link?.getAttribute("href") ?? null).toBe(rpId === location.hostname ? null : origin);
   });
 
   it("hands a passkey the server refuses back for the bottom message", async () => {
