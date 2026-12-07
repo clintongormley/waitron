@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { formatDuration, formatElapsedAgo } from "./index.js";
+import { formatDayLength, formatDuration, formatElapsedAgo } from "./index.js";
 
 const S = 1_000;
 const M = 60 * S;
@@ -57,4 +57,16 @@ it.each([
   ["en-GB", -1, "0 min ago"],
 ])("formats an age of %s %d ms as %s", (locale, ms, label) => {
   expect(formatElapsedAgo(100_000, 100_000 + ms, locale)).toBe(label);
+});
+
+describe("formatDayLength", () => {
+  it("writes no time as 0 min", () => {
+    expect(formatDayLength(0)).toBe("0 min");
+  });
+
+  it("puts a minus sign before a negative length", () => {
+    expect(formatDayLength(-65)).toBe("−1 h 5 min");
+    expect(formatDayLength(-45)).toBe("−45 min");
+    expect(formatDayLength(-120)).toBe("−2 h");
+  });
 });

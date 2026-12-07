@@ -29,9 +29,11 @@ export function formatDuration(value: unknown, l: string): string {
 }
 
 export function formatDayLength(minutes: number): string {
+  if (minutes < 0) return `−${formatDayLength(-minutes)}`;
   const hours = Math.floor(minutes / 60);
   const rest = minutes % 60;
-  return [hours > 0 ? `${hours} h` : "", rest > 0 ? `${rest} min` : ""].filter(Boolean).join(" ");
+  const parts = [hours > 0 ? `${hours} h` : "", rest > 0 ? `${rest} min` : ""].filter(Boolean);
+  return parts.length > 0 ? parts.join(" ") : "0 min";
 }
 
 export function formatElapsedAgo(sinceMs: number, nowMs: number, locale: string): string {
@@ -39,7 +41,7 @@ export function formatElapsedAgo(sinceMs: number, nowMs: number, locale: string)
   if (minutes >= 1_440) {
     return new Intl.RelativeTimeFormat(locale).format(-Math.floor(minutes / 1_440), "day");
   }
-  return formatAgo(formatDayLength(minutes) || "0 min", locale);
+  return formatAgo(formatDayLength(minutes), locale);
 }
 
 /** A duration such as "3 h" as how long ago: "3 h ago", "hace 3 h", "fa 3 h". */

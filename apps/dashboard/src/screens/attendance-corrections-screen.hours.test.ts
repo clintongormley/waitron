@@ -30,7 +30,9 @@ it("opens the configured pay period, counted automatic hours and retained worker
   expect(m.root.querySelector("h1")!.textContent).toBe("Hours");
   expect(m.root.querySelector("[data-hours-period]")?.textContent?.trim()).toBe("January 2026");
   expect(m.root.querySelector('[name="hoursPeriodDate"]')).toBeNull();
-  expect(view.shadowRoot!.querySelector("[data-total]")!.textContent).toContain("8 h 00 min");
+  expect(view.shadowRoot!.querySelector("[data-total]")!.textContent?.trim()).toBe(
+    "Worked time: 8 h",
+  );
   expect(view.shadowRoot!.textContent).toContain("already counts");
   expect(view.shadowRoot!.textContent).toContain("Waiting for the worker’s acknowledgement.");
   expect(m.root.textContent).toContain("Old pending hours");
@@ -39,7 +41,9 @@ it("opens the configured pay period, counted automatic hours and retained worker
   expect(m.reads.every((r) => r.passive === "1")).toBe(true);
   await change(m.root, "attendancePerson", "retained");
   await expect.poll(() => view.view?.personId).toBe("retained");
-  expect(view.shadowRoot!.querySelector("[data-total]")!.textContent).toContain("0 h 00 min");
+  expect(view.shadowRoot!.querySelector("[data-total]")!.textContent?.trim()).toBe(
+    "Worked time: 0 min",
+  );
   await openDay(m.root);
   expect(m.root.querySelector("[data-day]")!.textContent).toContain("Retained worker");
   expect(m.root.querySelector("[data-edit-day]")).toBeTruthy();
@@ -302,9 +306,11 @@ it("a worker response refreshes counted and frozen changes without replacing a s
   m.liveData!.invalidate([{ type: "time_entries" }]);
   const view = await record(m.root);
   await expect
-    .poll(() => view.shadowRoot!.querySelector("[data-total]")?.textContent)
-    .toContain("9 h 00 min");
-  expect(view.shadowRoot!.querySelector("[data-impact]")!.textContent).toContain("+1 h 00 min");
+    .poll(() => view.shadowRoot!.querySelector("[data-total]")?.textContent?.trim())
+    .toBe("Worked time: 9 h");
+  expect(
+    view.shadowRoot!.querySelector("[data-impact]")!.textContent?.replace(/\s+/g, " ").trim(),
+  ).toBe("Change after closure Closed total 8 h Now 9 h Difference +1 h");
   await expect.poll(() => editor.blocked).toBe(true);
   expect(editor.shadowRoot!.querySelector("wt-textarea")!.value).toBe("Keep this proposal");
   editor.dispatchEvent(
@@ -410,7 +416,9 @@ it("does not invent completed minutes for an open break and keeps stored self-ap
   await expect
     .poll(() => view.shadowRoot!.querySelector("[data-open-shift]")?.textContent)
     .toContain("On a break");
-  expect(view.shadowRoot!.querySelector("[data-total]")!.textContent).toContain("8 h 00 min");
+  expect(view.shadowRoot!.querySelector("[data-total]")!.textContent?.trim()).toBe(
+    "Worked time: 8 h",
+  );
   expect(view.shadowRoot!.textContent).toContain("Self-approved by an admin");
 });
 

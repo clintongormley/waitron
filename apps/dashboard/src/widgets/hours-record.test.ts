@@ -21,7 +21,7 @@ async function mount(view = hoursView(), dayActionLabel = "") {
 it("shows authoritative completed totals, readable shift times and an empty calendar day", async () => {
   const { el } = await mount();
   const root = el.shadowRoot!;
-  expect(root.querySelector("[data-total]")!.textContent).toContain("8 h 00 min");
+  expect(root.querySelector("[data-total]")!.textContent?.trim()).toBe("Worked time: 8 h");
   expect(root.querySelector('[data-day="2026-01-05"]')!.textContent).toContain(
     "Mon 5 Jan, 10:00–18:00",
   );
@@ -62,13 +62,13 @@ it("keeps pending outside the selected week and preserves480 until the server pu
   expect(root.textContent).toContain("Finished the stock count");
   expect(root.textContent).toContain("Tue 13 Oct, 17:00");
   expect(root.textContent).toContain("Tue 13 Oct, 18:00");
-  expect(root.querySelector("[data-total]")!.textContent).toContain("8 h 00 min");
+  expect(root.querySelector("[data-total]")!.textContent?.trim()).toBe("Worked time: 8 h");
   el.view = hoursView({
     workedMinutes: 540,
     pending: { prompts: [], items: [], automaticEntryIds: [] },
   });
   await el.updateComplete;
-  expect(root.querySelector("[data-total]")!.textContent).toContain("9 h 00 min");
+  expect(root.querySelector("[data-total]")!.textContent?.trim()).toBe("Worked time: 9 h");
   expect(root.textContent).not.toContain("Waiting for a manager");
 });
 it("separates open break, worker acknowledgement, frozen month and later impact", async () => {
@@ -122,7 +122,7 @@ it("separates open break, worker acknowledgement, frozen month and later impact"
   expect(closed.querySelector("h2")!.textContent!.trim()).toBe("January 2026 is closed");
   expect([...closed.querySelectorAll("dt, dd")].map((el) => el.textContent!.trim())).toEqual([
     "Closed total",
-    "8 h 00 min",
+    "8 h",
     "Closed on",
     "Yesterday 05:00",
   ]);
@@ -130,11 +130,11 @@ it("separates open break, worker acknowledgement, frozen month and later impact"
   const impact = root.querySelector("[data-impact]")!;
   expect([...impact.querySelectorAll("dt, dd")].map((el) => el.textContent!.trim())).toEqual([
     "Closed total",
-    "8 h 00 min",
+    "8 h",
     "Now",
-    "9 h 00 min",
+    "9 h",
     "Difference",
-    "+1 h 00 min",
+    "+1 h",
   ]);
 });
 it("keeps the month lowercase inside the Spanish closed-month heading", async () => {
@@ -241,7 +241,7 @@ it.each(["en-GB", "es-ES"] as const)(
     await el.updateComplete;
     const total = el.shadowRoot!.querySelector("[data-total]")!;
     expect(total.nextElementSibling?.textContent?.trim()).toBe(t("hours.paidBreakNote"));
-    expect(total.textContent).toContain("8 h 00 min");
+    expect(total.textContent?.trim()).toBe(`${t("hours.total")}: 8 h`);
   },
 );
 
@@ -277,5 +277,5 @@ it("names a frozen period that is not a whole month and shows a lowered total wi
   const impact = [...root.querySelector("[data-impact]")!.querySelectorAll("dd")].map((dd) =>
     dd.textContent!.trim(),
   );
-  expect(impact).toEqual(["8 h 00 min", "6 h 30 min", "−1 h 30 min"]);
+  expect(impact).toEqual(["8 h", "6 h 30 min", "−1 h 30 min"]);
 });

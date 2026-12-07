@@ -98,7 +98,7 @@ it("shows each finished day's worked total and offers only the eligible days to 
   expect(root.textContent).toContain("Javier Torres");
   expect(root.textContent).toContain("Marta Ruiz");
   const worked = root.querySelector("[data-worked]")!;
-  expect(worked.querySelector<HTMLElement>('[aria-hidden="true"]')?.innerText).toBe("7 h 00");
+  expect(worked.querySelector<HTMLElement>('[aria-hidden="true"]')?.innerText).toBe("7 h");
   expect(worked.textContent).toContain("7 hours");
   await expect.element(page.getByRole("button", { name: /Edit.*Javier.*7 hours/ })).toBeVisible();
   expect(root.textContent).toContain("You don’t have permission to approve your own hours.");

@@ -1,8 +1,9 @@
 import { css, html, nothing } from "lit";
+import { formatDayLength } from "@waitron/shared";
 import type { TillClockState } from "../api/attendance-api.js";
 import { currentLocale, fill, t } from "../i18n/t.js";
 import type { TillClockAction } from "../state/clocking.js";
-import { attendanceDuration, storedAttendanceTime, withHourArticle } from "./attendance-history.js";
+import { storedAttendanceTime, withHourArticle } from "./attendance-history.js";
 import "@waitron/ui/src/components/wt-button.js";
 import "@waitron/ui/src/components/wt-initials.js";
 
@@ -90,7 +91,7 @@ export const floorClockStyles = css`
 `;
 
 function elapsed(now: number, start: string): string {
-  return attendanceDuration(Math.max(0, Math.floor((now - Date.parse(start)) / 60_000)), true);
+  return formatDayLength(Math.max(0, Math.floor((now - Date.parse(start)) / 60_000)));
 }
 
 export function floorOperatorLine(

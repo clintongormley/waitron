@@ -12,7 +12,7 @@ import {
   submitOnEnter,
 } from "@waitron/ui";
 import type { DraftScope, LeaveCoordinator, LeaveReason, WtDialog } from "@waitron/ui";
-import { calendarDateFormatter, formatDuration } from "@waitron/shared";
+import { calendarDateFormatter, formatDayLength, formatDuration } from "@waitron/shared";
 import {
   attendanceEditDateInRange,
   dayEditorRows,
@@ -36,7 +36,6 @@ import {
 import "@waitron/ui/src/components/wt-full-screen-panel.js";
 import "@waitron/ui/src/components/wt-top-bar.js";
 import {
-  attendanceDuration,
   offsetLabel,
   wallTime,
   validDate,
@@ -708,7 +707,7 @@ export class AttendanceCorrectionDialog extends LitElement {
       }
       ${lastNote === -1 && worked !== nothing ? html`<p>${worked}</p>` : nothing}
       ${manager ? html`<span class="spoken-total" aria-live="polite">${minutes === undefined ? "" : this.#t("hours.worked_would_be", { time: formatDuration(minutes * 60_000, this.locale) })}</span>` : nothing}
-      ${workerMinutes === undefined ? nothing : html`<p class="preview" role="status">${this.#t("hours.worked_would_be", { time: attendanceDuration(workerMinutes) })}</p>`}
+      ${workerMinutes === undefined ? nothing : html`<p class="preview" role="status">${this.#t("hours.worked_would_be", { time: formatDayLength(workerMinutes) })}</p>`}
       <div class=${manager ? "manager-reason" : nothing}>
         ${manager || worker ? html`<span class="clock-label" aria-hidden="true">${this.#t("hours.why")} <strong>*</strong></span>` : nothing}
         <wt-textarea

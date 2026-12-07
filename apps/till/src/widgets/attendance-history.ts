@@ -9,7 +9,7 @@ import {
   attendanceHourArticle,
   storedAttendanceTime,
 } from "@waitron/workforce/hours-time";
-export { attendanceDuration, storedAttendanceTime } from "@waitron/workforce/hours-time";
+export { storedAttendanceTime } from "@waitron/workforce/hours-time";
 
 type AttendanceEntry = AttendancePrompt["history"][number];
 
