@@ -517,7 +517,6 @@ it.each([
   },
 );
 
-/** 374 px is the till's hours column on a 390 px phone, inside the till's own margins. */
 it.each([
   ["en-GB", false, 374],
   ["es-ES", false, 374],
