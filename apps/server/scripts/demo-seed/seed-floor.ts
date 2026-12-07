@@ -20,6 +20,7 @@ import {
   setRoutingCell,
   setProfileServiceScope,
   STARTER_OPEN_PERIOD_NAMES,
+  type LastOrderAdjustment,
 } from "@waitron/venue-service";
 import type { CountryDemoIdentity, DemoPlainText } from "@waitron/country";
 import { starterName } from "@waitron/country-packs";
@@ -114,29 +115,43 @@ export async function seedFloor(
     .set({ orderStart: "counter" })
     .where(eq(floorZones.id, upstairsBarZone.id));
 
+  let lunchLastOrders: LastOrderAdjustment[] = [];
   if (menuIds !== undefined) {
     const downstairsBarZoneId = zoneIds.get("bar");
     if (downstairsBarZoneId === undefined) throw new Error("seedFloor: no downstairs bar zone");
-    const barStations = await tx
+    const prepStations = await tx
       .select({ id: kitchenStations.id, name: kitchenStations.name })
       .from(kitchenStations)
       .where(
         and(
           inArray(kitchenStations.name, [
+            plain(dataSet.stations.kitchen),
             plain(dataSet.stations.downstairsBar),
             plain(dataSet.stations.upstairsBar),
           ]),
         ),
       );
-    const downstairsStationId = barStations.find(
+    const downstairsStationId = prepStations.find(
       (station) => station.name === plain(dataSet.stations.downstairsBar),
     )?.id;
-    const upstairsStationId = barStations.find(
+    const upstairsStationId = prepStations.find(
       (station) => station.name === plain(dataSet.stations.upstairsBar),
     )?.id;
-    if (downstairsStationId === undefined || upstairsStationId === undefined) {
-      throw new Error("seedFloor: bar preparation stations were not created");
+    const kitchenStationId = prepStations.find(
+      (station) => station.name === plain(dataSet.stations.kitchen),
+    )?.id;
+    if (
+      kitchenStationId === undefined ||
+      downstairsStationId === undefined ||
+      upstairsStationId === undefined
+    ) {
+      throw new Error("seedFloor: the kitchen and bar preparation stations were not created");
     }
+    lunchLastOrders = [
+      { kind: "station", stationId: kitchenStationId, minutes: -30 },
+      { kind: "station", stationId: downstairsStationId, minutes: 60 },
+      { kind: "station", stationId: upstairsStationId, minutes: 60 },
+    ];
     const barCategories = await tx
       .select({ id: categories.id })
       .from(categories)
@@ -207,6 +222,7 @@ export async function seedFloor(
       name: plain(names.lunch),
       menuId: menuIds.restaurant,
       staffMenuIds: [menuIds.lunch],
+      lastOrders: lunchLastOrders,
     });
     const dinner = await saveMenuPeriod(tx, restaurantId, {
       name: plain(names.dinner),

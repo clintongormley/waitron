@@ -3272,7 +3272,20 @@ for (const locale of ["en", "es"] as const) {
           dflt_value: "'[]'",
           pk: 0,
         });
-        for (const period of Object.values(menuPeriods.rows)) period.last_orders = [];
+        const [lunch, kitchen, downstairsBar, upstairsBar] =
+          locale === "en"
+            ? ["Lunch", "Kitchen", "Downstairs bar prep", "Upstairs bar prep"]
+            : ["Comida", "Cocina", "Preparación del bar de abajo", "Preparación del bar de arriba"];
+        const station = (name: string, minutes: number) => ({
+          kind: "station",
+          minutes,
+          stationId: `@kitchen_stations:${stable([name])}`,
+        });
+        for (const period of Object.values(menuPeriods.rows))
+          period.last_orders =
+            period.name === lunch
+              ? [station(kitchen, -30), station(downstairsBar, 60), station(upstairsBar, 60)]
+              : [];
         return semantics;
       }
       for (const period of Object.values(expected[phase].tables.menu_periods!.rows))

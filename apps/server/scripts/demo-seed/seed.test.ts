@@ -575,6 +575,22 @@ describe("seedDemoRestaurant", () => {
         },
       ]);
 
+      const { rows: lastOrders } = await tx.execute<{
+        period: string;
+        station: string;
+        minutes: number;
+      }>(sql`
+        select p.name as period, s.name as station,
+          json_extract(o.value, '$.minutes') as minutes
+        from menu_periods p, json_each(p.last_orders) o
+        join kitchen_stations s on s.id = json_extract(o.value, '$.stationId')
+        order by p.name, s.name`);
+      expect(lastOrders).toEqual([
+        { period: "Lunch", station: "Downstairs bar prep", minutes: 60 },
+        { period: "Lunch", station: "Kitchen", minutes: -30 },
+        { period: "Lunch", station: "Upstairs bar prep", minutes: 60 },
+      ]);
+
       const { rows: zones } = await tx.execute<{ id: string }>(sql`
         select id from floor_zones
         where name = 'Upstairs bar'`);
