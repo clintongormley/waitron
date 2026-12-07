@@ -44,7 +44,7 @@ import {
   type PartRow,
 } from "./box-status-rows.js";
 
-/** The least `formatBytes` writes as "1 MB" rather than "0 MB". */
+/** The least `formatBytes` writes in megabytes. */
 const LEAST_TO_FREE = 500_000;
 
 /** After a restart, a read this long after it was accepted counts as the box being back, even
@@ -1226,7 +1226,7 @@ export class BoxStatusScreen extends LitElement {
         ${
           file
             ? html`<p>
-                  ${fill("box_status.shutdown.check_file", { name: file.name, bytes: file.bytes.toLocaleString(currentLocale()) })}
+                  ${fill("box_status.shutdown.check_file", { name: file.name, size: formatBytes(file.bytes, currentLocale()) })}
                 </p>
                 <p>${t("box_status.shutdown.keys")}</p>`
             : anyway

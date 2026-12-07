@@ -602,10 +602,10 @@ string pieces. Where a kind says UNDECIDED, the owner has not yet picked between
 
 ### File sizes
 
-- **Rule:** `346 MB`, `1.2 GB` / `1,2 GB`, everywhere. Produced by `formatBytes` in
-  `packages/shared/src/bytes-format.ts`. The file picker, the image upload error and Box status
-  still write their own until lane E's A1913.
-- **Owner decision:** 7 Dec 2026, "One form everywhere (Recommended)" (`~/waitron-campaign-shared/desk/done/20261207-1148-p-a1906-file-sizes.md`).
+- **Rule:** `346 MB`, `1.2 GB` / `1,2 GB`, everywhere; a size above zero and under half a
+  megabyte in whole kilobytes, `4 kB`; zero is `0 MB`. Produced by `formatBytes` in `packages/shared/src/bytes-format.ts`.
+- **Owner decision:** 7 Dec 2026, "One form everywhere (Recommended)" (`~/waitron-campaign-shared/desk/done/20261207-1148-p-a1906-file-sizes.md`); kilobytes below half a megabyte are the watcher's ruling of
+  7 Dec 2026 17:16 (`~/waitron-campaign-c/questions.md`, A1918).
 
 ### Time zones
 

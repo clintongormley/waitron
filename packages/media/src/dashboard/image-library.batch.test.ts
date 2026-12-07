@@ -247,7 +247,7 @@ it("continues all failed uploads and keeps their filenames and errors when a liv
     expect(el.shadowRoot!.querySelectorAll("[data-upload-error]")).toHaveLength(2),
   );
   expect(text()).toContain("0 of 2 photos uploaded.");
-  expect(text()).toContain("Too large (20.1 MB). Export a smaller copy, up to 20 MB.");
+  expect(text()).toContain("Too large (21 MB). The limit is 20 MB.");
   api.liveData.invalidate([{ type: "media_images" }]);
   await vi.waitFor(() => expect(api.listImages).toHaveBeenCalledTimes(2));
   expect(el.shadowRoot!.querySelectorAll("[data-upload-error]")).toHaveLength(2);

@@ -62,7 +62,7 @@ const en = {
     "Low resolution ({dimensions} px). It will look blurry on the customer menu.",
   "image.upload_wide": "Very wide photo. Check what shows in the square.",
   "image.upload_tall": "Very tall photo. Check what shows in the square.",
-  "image.upload_too_large": "Too large ({size} MB). Export a smaller copy, up to 20 MB.",
+  "image.upload_too_large": "Too large ({size}). The limit is 20 MB.",
   "image.upload_unreadable":
     "This file couldn't be read as a photo. Use a JPEG, PNG or WebP photo.",
   "image.upload_connection": "Not uploaded: the connection dropped.",
@@ -207,8 +207,7 @@ const es: Record<keyof typeof en, string> = {
     "Baja resolución ({dimensions} px). Se verá borrosa en la carta para clientes.",
   "image.upload_wide": "Foto muy ancha. Comprueba qué se ve en el cuadrado.",
   "image.upload_tall": "Foto muy alta. Comprueba qué se ve en el cuadrado.",
-  "image.upload_too_large":
-    "Demasiado grande ({size} MB). Exporta una copia más pequeña, de hasta 20 MB.",
+  "image.upload_too_large": "Demasiado grande ({size}). El límite es de 20 MB.",
   "image.upload_unreadable":
     "No se ha podido leer este archivo como foto. Usa una foto JPEG, PNG o WebP.",
   "image.upload_connection": "No se ha subido: se ha cortado la conexión.",
@@ -351,7 +350,7 @@ const catalanMedia = {
     "Resolució baixa ({dimensions} px). A la carta per als clients es veurà borrosa.",
   "image.upload_wide": "Foto molt ampla. Comprova què es veu al quadrat.",
   "image.upload_tall": "Foto molt alta. Comprova què es veu al quadrat.",
-  "image.upload_too_large": "El fitxer ocupa {size} MB i supera el límit de 20 MB.",
+  "image.upload_too_large": "El fitxer ocupa {size} i supera el límit de 20 MB.",
   "image.upload_unreadable": "No s’ha pogut llegir el fitxer com a foto.",
   "image.upload_connection": "No s’ha pujat: s’ha tallat la connexió.",
   "image.upload_refused": "No s’ha pujat: {reason}",
@@ -502,8 +501,8 @@ export const MEDIA_CODE_MESSAGES = {
     "ca-ES-valencia": valencianMedia["image.in_use"],
   },
   "image.too_large": {
-    en: "The photo file is too large. Export a smaller copy and try again.",
-    es: "El archivo de la foto es demasiado grande. Exporta una copia más pequeña e inténtalo de nuevo.",
+    en: "The photo file is too large.",
+    es: "El archivo de la foto es demasiado grande.",
     "ca-ES": "El fitxer de la foto és massa gran.",
   },
   "image.invalid_file": {
@@ -542,8 +541,8 @@ export const MEDIA_CODE_MESSAGES = {
     "ca-ES-valencia": "La foto guardada no coincidix amb el seu fitxer.",
   },
   "image.too_many_pixels": {
-    en: "The photo has too many pixels. Export a smaller copy and try again.",
-    es: "La foto tiene demasiados píxeles. Exporta una copia más pequeña e inténtalo de nuevo.",
+    en: "The photo has too many pixels.",
+    es: "La foto tiene demasiados píxeles.",
     "ca-ES": "La foto té massa píxels.",
   },
 };

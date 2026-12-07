@@ -8,6 +8,7 @@ import { DECLARATION_LINK_WORDS } from "./i18n/declaration-page.js";
 import { CERTIFICATE_WORDS, NOT_SET_UP_WORDS } from "./i18n/trust-page.js";
 import { RECOVERY_PAGE_WORDS } from "./i18n/recovery-page.js";
 import type { TrustPageInput } from "./trust-page.js";
+import { formatBytes } from "@waitron/shared";
 
 function escape(value: string): string {
   return value
@@ -66,7 +67,7 @@ export function renderConnectionPage(
   const freeSpace =
     status.storageFreeBytes === undefined
       ? ""
-      : `<section data-storage-warning role="status"><h2>${words.spaceLow}</h2><p>${escape(RECOVERY_PAGE_WORDS[recoveryLocale].freeSpace(`${new Intl.NumberFormat(recoveryLocale, { maximumFractionDigits: 1 }).format(status.storageFreeBytes / 1_000_000)} MB`).join(": "))}</p><p>${words.spaceAction.replace("{retry}", repairOffered ? words.spaceRetry : words.spaceCheckAgain)}</p></section>`;
+      : `<section data-storage-warning role="status"><h2>${words.spaceLow}</h2><p>${escape(RECOVERY_PAGE_WORDS[recoveryLocale].freeSpace(formatBytes(status.storageFreeBytes, recoveryLocale)).join(": "))}</p><p>${words.spaceAction.replace("{retry}", repairOffered ? words.spaceRetry : words.spaceCheckAgain)}</p></section>`;
   const hidden = (visible: boolean) => (visible ? "" : " hidden");
   const help = locale === "es" ? CONNECTION_DEVICE_ES : DEVICE_HELP;
   const previous = status.previousCertificate;

@@ -436,7 +436,7 @@ it("the public page leaves a combined certificate file untouched and exposes no 
 it.each(["en", "es"] as const)(
   "rereads low disk space on the public connection page in %s",
   async (lang) => {
-    let bytes: number | null = 500_000;
+    let bytes: number | null = 400_000;
     let fail = false;
     const f = await fixture(false, undefined, async () => {
       if (fail) throw Object.assign(new Error("Space cannot be read"), { code: "EIO" });
@@ -449,9 +449,7 @@ it.each(["en", "es"] as const)(
     expect(html).toContain(CONNECTION_TEXT[lang].spaceRetry);
     expect(html).not.toContain(RECOVERY_PAGE_WORDS[lang === "en" ? "en-GB" : "es-ES"].retry);
     expect(html).toContain(
-      RECOVERY_PAGE_WORDS[lang === "en" ? "en-GB" : "es-ES"]
-        .freeSpace(lang === "en" ? "0.5 MB" : "0,5 MB")
-        .join(": "),
+      RECOVERY_PAGE_WORDS[lang === "en" ? "en-GB" : "es-ES"].freeSpace("400 kB").join(": "),
     );
     expect(html).toContain('id="connection-check"');
     bytes = 32 * 1024 * 1024;

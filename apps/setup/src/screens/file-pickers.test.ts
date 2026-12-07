@@ -37,10 +37,12 @@ it.each(["setup-cert-screen", "setup-live-source-screen"])(
     setLocale("es-ES");
     const { el } = await mountWidget<LitElement>(tag, {});
     const picker = el.shadowRoot!.querySelector<LitElement>("wt-file-input")!;
-    chooseFiles(picker, new File([new Uint8Array(48_200)], "chosen.bin"));
+    const chosen = new File([new Uint8Array(48_200)], "chosen.bin");
+    Object.defineProperty(chosen, "size", { value: 1_800_000_000 });
+    chooseFiles(picker, chosen);
     await el.updateComplete;
     await picker.updateComplete;
-    expect(picker.shadowRoot!.textContent!).toContain("48,2 kB");
+    expect(picker.shadowRoot!.textContent!).toContain("1,8 GB");
   },
 );
 

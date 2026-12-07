@@ -13,7 +13,7 @@ import {
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { Hono } from "hono";
-import type { SupportedLocale } from "@waitron/shared";
+import { formatBytes, type SupportedLocale } from "@waitron/shared";
 import { LOG_FILE_NAME } from "@waitron/db";
 import type { StartAgainSurvey, chooseStartAgainLeftovers } from "@waitron/provisioning";
 import type { Statfs } from "./free-bytes.js";
@@ -234,14 +234,10 @@ async function readFreeSpace(deps: RecoveryDeps): Promise<FreeSpaceReading> {
   return bytes;
 }
 
-function megabytes(bytes: number, locale: SupportedLocale): string {
-  return `${new Intl.NumberFormat(locale, { maximumFractionDigits: 1 }).format(bytes / 1_000_000)} MB`;
-}
-
 function freeSpaceRow(bytes: FreeSpaceReading, locale: SupportedLocale): string {
   if (bytes === undefined) return "";
   const page = RECOVERY_PAGE_WORDS[locale];
-  const amount = bytes === null ? page.unknownSpace : megabytes(bytes, locale);
+  const amount = bytes === null ? page.unknownSpace : formatBytes(bytes, locale);
   return detailRow(page.freeSpace(amount));
 }
 

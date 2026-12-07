@@ -1,5 +1,6 @@
 import { LitElement, css, html, nothing, type PropertyValues } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
+import { formatBytes } from "@waitron/shared";
 import { fieldLabel, fieldStyles } from "@waitron/ui-core/field-styles";
 import { baseStyles } from "../base-styles.js";
 import { delegatesFocusShadowRootOptions, dispatchWtChange, uniqueId } from "../interactive.js";
@@ -176,11 +177,6 @@ export class WtFileInput extends LitElement {
     event.preventDefault();
     this.#change(event, [...event.dataTransfer!.files]);
   }
-  #size(file: File): string {
-    const unit = Math.round(file.size / 100) / 10 >= 1_000 ? "MB" : file.size >= 1_000 ? "kB" : "B";
-    const divisor = unit === "MB" ? 1_000_000 : unit === "kB" ? 1_000 : 1;
-    return `${new Intl.NumberFormat(this.locale, { maximumFractionDigits: 1 }).format(file.size / divisor)} ${unit}`;
-  }
   override render() {
     const id = this.name || this.#id;
     const described = [this.hint ? this.#hintId : "", this.error ? this.#errorId : ""]
@@ -241,7 +237,7 @@ export class WtFileInput extends LitElement {
                         ${this.#previews.has(file) ? html`<img src=${this.#previews.get(file)!} alt=${this.copy.previewAlt} />` : nothing}
                         <div class="details">
                           <strong>${file.name}</strong>
-                          <div class="size">${this.#size(file)}</div>
+                          <div class="size">${formatBytes(file.size, this.locale)}</div>
                           <span class="choose">${this.copy.replace}</span>
                         </div>
                       </div>`,

@@ -243,17 +243,22 @@ test("a queued file update after disconnect allocates no preview URL", async () 
   await el.updateComplete;
   expect(create).not.toHaveBeenCalled();
 });
-test("file sizes keep bytes and format megabytes in the selected locale", async () => {
+test("file sizes are written by the shared size format in the selected locale", async () => {
   const el = await setup();
   el.files = [photo()];
   await el.updateComplete;
-  expect(el.shadowRoot!.querySelector(".size")!.textContent).toBe("5 B");
+  expect(el.shadowRoot!.querySelector(".size")!.textContent).toBe("1 kB");
   Object.assign(el, {
     locale: "es",
     files: [new File([new Uint8Array(3_100_000)], "large.png", { type: "image/png" })],
   });
   await el.updateComplete;
-  expect(el.shadowRoot!.querySelector(".size")!.textContent).toBe("3,1 MB");
+  expect(el.shadowRoot!.querySelector(".size")!.textContent).toBe("3 MB");
+  const huge = new File([], "huge.mp4", { type: "video/mp4" });
+  Object.defineProperty(huge, "size", { value: 1_800_000_000 });
+  el.files = [huge];
+  await el.updateComplete;
+  expect(el.shadowRoot!.querySelector(".size")!.textContent).toBe("1,8 GB");
 });
 
 test("unnamed file controls retain an accessible chooser and show non-image sizes without a preview", async () => {
@@ -263,14 +268,15 @@ test("unnamed file controls retain an accessible chooser and show non-image size
   el.files = [new File([new Uint8Array(1500)], "invoice.pdf", { type: "application/pdf" })];
   await el.updateComplete;
   expect(el.shadowRoot!.textContent).toContain("invoice.pdf");
-  expect(el.shadowRoot!.querySelector(".size")!.textContent).toBe("1.5 kB");
+  expect(el.shadowRoot!.querySelector(".size")!.textContent).toBe("2 kB");
   expect(el.shadowRoot!.querySelector("img")).toBeNull();
   expect(input(el).getAttribute("aria-invalid")).toBe("false");
 });
 
 test.each([
   [999999, "1 MB"],
-  [999949, "999.9 kB"],
+  [999949, "1 MB"],
+  [499999, "500 kB"],
 ])("rounds %s bytes without a thousand-unit label", async (bytes, wanted) => {
   const el = await setup();
   el.files = [new File([new Uint8Array(bytes)], "photo.png", { type: "image/png" })];

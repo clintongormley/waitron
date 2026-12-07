@@ -154,7 +154,7 @@ describe("a start below the free-space floor", () => {
     const page = await (await app.request("/")).text();
     expect(page).toContain(TITLE);
     expect(page).toContain(DELETED);
-    expect(page).toContain("Free space on the box&#39;s disk:</dt> <dd>0 MB.");
+    expect(page).toContain("Free space on the box&#39;s disk:</dt> <dd>1 kB.");
     const status = (await (await app.request("/recovery-api/status")).json()) as Record<
       string,
       unknown

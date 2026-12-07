@@ -4455,7 +4455,7 @@ export const en = {
   "customer_menu.style.textFont": "Text font",
   "customer_menu.style.headingFontUpload": "Upload a heading font",
   "customer_menu.style.textFontUpload": "Upload a text font",
-  "customer_menu.style.font_format": "WOFF2, up to 256 KiB",
+  "customer_menu.style.font_format": "WOFF2, up to {size}",
   "customer_menu.style.font_drop": "Drop a file here or",
   "customer_menu.style.font_choose": "Choose file",
   "customer_menu.style.font_replace": "Choose another file",
@@ -4463,8 +4463,7 @@ export const en = {
     "Check that your font licence allows online use, PDF embedding and configuration export.",
   "customer_menu.style.font_invalid":
     "This file must contain a single WOFF2 font. Your current font stays in use.",
-  "customer_menu.style.font_too_large":
-    "This file exceeds 256 KiB. Your current font stays in use.",
+  "customer_menu.style.font_too_large": "This file exceeds {size}. Your current font stays in use.",
   "customer_menu.style.font_unreadable":
     "The browser couldn’t read this font file. Your current font stays in use.",
   "customer_menu.style.uppercaseNames": "Dish names",
@@ -5298,7 +5297,7 @@ export const en = {
   "box_status.shutdown.download_backup": "Download checked backup",
   "box_status.shutdown.backup_saved": "I saved the backup",
   "box_status.shutdown.saved_question": "Have you saved the backup and the master key?",
-  "box_status.shutdown.check_file": "Check that you saved {name} ({bytes} bytes) in Downloads.",
+  "box_status.shutdown.check_file": "Check that you saved {name} ({size}) in Downloads.",
   "box_status.shutdown.keys": "To restore this backup, you need the master key.",
   "box_status.shutdown.question": "Shut down this box?",
   "box_status.shutdown.clock_out_first":
@@ -9900,7 +9899,7 @@ export const es: Record<StringKey, string> = {
   "customer_menu.style.textFont": "Fuente del texto",
   "customer_menu.style.headingFontUpload": "Subir fuente de títulos",
   "customer_menu.style.textFontUpload": "Subir fuente de texto",
-  "customer_menu.style.font_format": "WOFF2, hasta 256 KiB",
+  "customer_menu.style.font_format": "WOFF2, hasta {size}",
   "customer_menu.style.font_drop": "Suelta un archivo aquí o",
   "customer_menu.style.font_choose": "Elige un archivo",
   "customer_menu.style.font_replace": "Elige otro archivo",
@@ -9909,7 +9908,7 @@ export const es: Record<StringKey, string> = {
   "customer_menu.style.font_invalid":
     "El archivo debe contener una sola fuente WOFF2. Se mantiene la fuente actual.",
   "customer_menu.style.font_too_large":
-    "El archivo supera los 256 KiB. Se mantiene la fuente actual.",
+    "El archivo supera los {size}. Se mantiene la fuente actual.",
   "customer_menu.style.font_unreadable":
     "El navegador no ha podido leer el archivo de fuente. Se mantiene la fuente actual.",
   "customer_menu.style.uppercaseNames": "Nombres de los platos",
@@ -10779,8 +10778,7 @@ export const es: Record<StringKey, string> = {
   "box_status.shutdown.download_backup": "Descargar la copia comprobada",
   "box_status.shutdown.backup_saved": "He guardado la copia",
   "box_status.shutdown.saved_question": "¿Has guardado la copia de seguridad y la clave maestra?",
-  "box_status.shutdown.check_file":
-    "Comprueba que has guardado {name} ({bytes} bytes) en Descargas.",
+  "box_status.shutdown.check_file": "Comprueba que has guardado {name} ({size}) en Descargas.",
   "box_status.shutdown.keys": "Para restaurar esta copia necesitas la clave maestra.",
   "box_status.shutdown.question": "¿Apagar este servidor?",
   "box_status.shutdown.clock_out_first":

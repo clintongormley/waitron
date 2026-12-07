@@ -1429,15 +1429,18 @@ describe("the full-disk page's free space and uncounted start", () => {
   }
 
   it("shows the free space on the box's disk in each language", async () => {
-    const some = appWith({ freeSpace: async () => 1_228_800 });
+    const some = appWith({ freeSpace: async () => 1_234_567_890 });
     expect(await bodyOf(some)).toContain(
-      `<p>${escapeHtml("Free space on the box's disk: 1.2 MB.")}</p>`,
+      `<p>${escapeHtml("Free space on the box's disk: 1.2 GB.")}</p>`,
     );
     expect(await bodyOf(some)).toContain(
-      `<p>${escapeHtml("Level: recovery. Failed 0 times.")}</p>\n<p>${escapeHtml("Free space on the box's disk: 1.2 MB.")}</p>`,
+      `<p>${escapeHtml("Level: recovery. Failed 0 times.")}</p>\n<p>${escapeHtml("Free space on the box's disk: 1.2 GB.")}</p>`,
     );
     expect(await bodyOf(some, SPANISH)).toContain(
-      `<p>${escapeHtml("Espacio libre en el disco del servidor: 1,2 MB.")}</p>`,
+      `<p>${escapeHtml("Espacio libre en el disco del servidor: 1,2 GB.")}</p>`,
+    );
+    expect(await bodyOf(appWith({ freeSpace: async () => 4_321 }))).toContain(
+      `<p>${escapeHtml("Free space on the box's disk: 4 kB.")}</p>`,
     );
     expect(await bodyOf(appWith({ freeSpace: async () => 0 }))).toContain(
       `<p>${escapeHtml("Free space on the box's disk: 0 MB.")}</p>`,

@@ -1503,9 +1503,9 @@ Two of the recovery pages `runEntry` serves, the one served at once and the ordi
 free space just below the status line; the page for a start refused before it began shows none,
 and only two Start again answers mention the disk: the full-disk refusal, and the refusal of a
 Move across what the system treats as separate disks (A1042 plan, Task 5b; `expectRefusedPage` in
-`apps/server/src/first-setup-resolution.boot.test.ts`). The line reads: "Free space on the box's disk: 1.2 MB." («Espacio libre en el
-disco del equipo: 1,2 MB.»). It is read again on every `GET /`, from the lower of the state and
-venue folders, in decimal megabytes with at most one decimal, formatted for the page's language,
+`apps/server/src/first-setup-resolution.boot.test.ts`). The line reads, for example: "Free space on the box's disk: 1.2 GB." («Espacio libre en el
+disco del servidor: 1,2 GB.»). It is read again on every `GET /`, from the lower of the state and
+venue folders, written by `formatBytes` (`packages/shared/src/bytes-format.ts`) for the page's language,
 and reads "unknown" («desconocido») when the filesystem cannot say; each such read logs
 `recovery.free_space_unreadable` to the process's standard output (`docker logs`; `bootThisProcess`,
 `apps/server/src/node-entry.ts`), with `errno` null: `freeBytes` (`apps/server/src/free-bytes.ts`)

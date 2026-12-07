@@ -6,6 +6,7 @@ import {
 import {
   CUSTOMER_MENU_FONT_FIELDS,
   CUSTOMER_MENU_FONT_MAX_BYTES,
+  formatBytes,
   isCustomerMenuFontFile,
   isStoredColor,
   type CustomerMenuFontField,
@@ -47,6 +48,10 @@ import type { ImageUploader } from "./image-upload.js";
 import "./image-upload.js";
 import type { CustomerStyleChange } from "./menu-online-save.js";
 import "./menu-online-preview.js";
+
+function fontLimit(): string {
+  return formatBytes(CUSTOMER_MENU_FONT_MAX_BYTES, currentLocale());
+}
 
 function formatNames(names: string[]): string {
   return new Intl.ListFormat(currentLocale(), { type: "conjunction" }).format(names);
@@ -530,7 +535,13 @@ export class MenuCustomerStyleDialog extends LitElement {
     this.#feedback.dismiss(key, "_form");
     const refuse = (reason: "too_large" | "invalid" | "unreadable") => {
       if (this.#fontRequests.get(key) === request)
-        this.fontErrors = { ...this.fontErrors, [key]: t(`customer_menu.style.font_${reason}`) };
+        this.fontErrors = {
+          ...this.fontErrors,
+          [key]:
+            reason === "too_large"
+              ? fill("customer_menu.style.font_too_large", { size: fontLimit() })
+              : t(`customer_menu.style.font_${reason}`),
+        };
     };
     try {
       if (file.size > CUSTOMER_MENU_FONT_MAX_BYTES) {
@@ -594,7 +605,7 @@ export class MenuCustomerStyleDialog extends LitElement {
           replace: t("customer_menu.style.font_replace"),
           previewAlt: "",
         }}
-        .hint=${t("customer_menu.style.font_format")}
+        .hint=${fill("customer_menu.style.font_format", { size: fontLimit() })}
         .error=${this.fontErrors[field] ?? refusal}
         .files=${font?.file ? [font.file] : []}
         ?disabled=${this.busy}
