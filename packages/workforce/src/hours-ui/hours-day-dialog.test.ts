@@ -309,7 +309,9 @@ it("groups the break and shows the reason for a correction beside the affected t
     staff: [{ personId: "known", displayName: "Sam" }],
   });
   const root = el.shadowRoot!;
-  expect(root.querySelector("wt-amount-block")!.textContent).toContain("8 h 00 min");
+  expect(root.querySelector("wt-amount-block")!.textContent?.replace(/\s+/g, " ").trim()).toBe(
+    "Worked 8 h",
+  );
   expect(root.querySelector("[data-effective=start] dd")!.textContent).not.toContain("Added by");
   const breakRow = root.querySelector("[data-effective=break-start]")!;
   expect(breakRow.querySelector("dt")!.textContent).toBe("Break");

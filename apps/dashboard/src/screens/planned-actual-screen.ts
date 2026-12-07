@@ -169,7 +169,7 @@ export class PlannedActualScreen extends LitElement {
           key,
           label: t(`planned.${kind}`),
           numeric: true,
-          cell: (row: PlannedVsActualRow) => formatDayLength(minutes(row)) || "0 min",
+          cell: (row: PlannedVsActualRow) => formatDayLength(minutes(row)),
           sortValue: minutes,
         };
       }),

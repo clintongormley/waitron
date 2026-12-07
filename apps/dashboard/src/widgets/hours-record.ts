@@ -1,4 +1,4 @@
-import { formatRecentMinute, subscribeLocalDay } from "@waitron/shared";
+import { formatDayLength, formatRecentMinute, subscribeLocalDay } from "@waitron/shared";
 import { LitElement, css, html, nothing } from "lit";
 import { customElement, property } from "lit/decorators.js";
 import { baseStyles, ChangeObserver, formatMonthInSentence } from "@waitron/ui";
@@ -9,9 +9,6 @@ import { attendanceHistory, attendanceStatus } from "./attendance-history.js";
 import { wallClock } from "../date-utils.js";
 import { hoursDate, hoursTime, hoursZone, periodLabel, wholeMonth } from "../hours-format.js";
 import "@waitron/ui/src/components/wt-button.js";
-function duration(minutes: number): string {
-  return `${minutes < 0 ? "−" : ""}${Math.floor(Math.abs(minutes) / 60)} h ${String(Math.abs(minutes) % 60).padStart(2, "0")} min`;
-}
 @customElement("dashboard-hours-record")
 export class HoursRecord extends LitElement {
   constructor() {
@@ -148,7 +145,7 @@ export class HoursRecord extends LitElement {
       );
     return html`<div class="content">
       ${this.manager ? nothing : html`<p>${periodLabel(view.period)}</p>`}
-      <p data-total>${t("hours.total")}: ${duration(view.workedMinutes)}</p>
+      <p data-total>${t("hours.total")}: ${formatDayLength(view.workedMinutes)}</p>
       <p data-paid-break-note>${t("hours.paidBreakNote")}</p>
       ${view.openShifts.map((open) => {
         const prompt = grouped && open.questionId ? byQuestion.get(open.questionId) : undefined;
@@ -171,7 +168,7 @@ export class HoursRecord extends LitElement {
         (day) =>
           html`<article data-day=${day.date}>
             <h2>${hoursDate(day.date, view.period.start)}</h2>
-            <p>${duration(day.workedMinutes)}</p>
+            <p>${formatDayLength(day.workedMinutes)}</p>
             ${
               day.sessions.length
                 ? day.sessions.map((session) => {
@@ -183,7 +180,7 @@ export class HoursRecord extends LitElement {
                           >${time(session.endedAt, session.endOffsetMinutes, zone, session.workDate)}</time
                         >
                       </p>
-                      <p>${t("hours.breaks")}: ${duration(session.breakMinutes)}</p>`;
+                      <p>${t("hours.breaks")}: ${formatDayLength(session.breakMinutes)}</p>`;
                   })
                 : html`<p>${t("attendance.no_times")}</p>`
             }${this.dayActionLabel ? html`<wt-button data-fix=${day.date} variant="secondary" .disabled=${this.blocked} @click=${(event: Event) => this.#day(event, day.date)}>${this.dayActionLabel}</wt-button>` : nothing}
@@ -239,7 +236,7 @@ export class HoursRecord extends LitElement {
           ${monthly ? nothing : html`<p>${periodLabel(closure.period)}</p>`}
           <dl>
             <dt>${t("hours.closed_total")}</dt>
-            <dd>${duration(closure.frozenWorkedMinutes)}</dd>
+            <dd>${formatDayLength(closure.frozenWorkedMinutes)}</dd>
             <dt>${t("hours.closed_on")}</dt>
             <dd>
               <time datetime=${closure.closedAt}
@@ -255,12 +252,12 @@ export class HoursRecord extends LitElement {
             <h2>${t("hours.late_change")}</h2>
             <dl>
               <dt>${t("hours.closed_total")}</dt>
-              <dd>${duration(impact.beforeWorkedMinutes)}</dd>
+              <dd>${formatDayLength(impact.beforeWorkedMinutes)}</dd>
               <dt>${t("hours.current_total")}</dt>
-              <dd>${duration(impact.afterWorkedMinutes)}</dd>
+              <dd>${formatDayLength(impact.afterWorkedMinutes)}</dd>
               <dt>${t("hours.total_difference")}</dt>
               <dd>
-                ${impact.deltaWorkedMinutes >= 0 ? "+" : ""}${duration(impact.deltaWorkedMinutes)}
+                ${impact.deltaWorkedMinutes >= 0 ? "+" : ""}${formatDayLength(impact.deltaWorkedMinutes)}
               </dd>
             </dl>
           </section>`,

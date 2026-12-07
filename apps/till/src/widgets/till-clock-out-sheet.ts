@@ -1,17 +1,13 @@
 import { LitElement, css, html, nothing, type PropertyValues } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import { TickingClock, baseStyles } from "@waitron/ui";
-import { localCalendarDate, timeZoneOffsetMinutes } from "@waitron/shared";
+import { formatDayLength, localCalendarDate, timeZoneOffsetMinutes } from "@waitron/shared";
 import type { AttendanceDayView } from "@waitron/workforce/attendance-contract";
 import type { AttendanceApi, TillClockState } from "../api/attendance-api.js";
 import { t } from "../i18n/t.js";
 import { clockOutDate, clockOutPreview } from "../state/clock-out-preview.js";
 import { LocaleChangeController } from "../state/locale-controller.js";
-import {
-  attendanceDateInWords,
-  attendanceDuration,
-  storedAttendanceTime,
-} from "./attendance-history.js";
+import { attendanceDateInWords, storedAttendanceTime } from "./attendance-history.js";
 import { trackDialog } from "./track-dialog.js";
 import "@waitron/ui/src/components/wt-dialog.js";
 import "@waitron/ui/src/components/wt-foot-button-bar.js";
@@ -184,18 +180,16 @@ export class TillClockOutSheet extends LitElement {
                     <div>
                       <dt>${t("hours.breaks")}</dt>
                       <dd>
-                        ${attendanceDuration(
+                        ${formatDayLength(
                           sessions.reduce((sum, session) => sum + session.breakMinutes, 0),
-                          true,
                         )}
                       </dd>
                     </div>
                     <div>
                       <dt>${t("clock.out_worked")}</dt>
                       <dd>
-                        ${attendanceDuration(
+                        ${formatDayLength(
                           sessions.reduce((sum, session) => sum + session.workedMinutes, 0),
-                          true,
                         )}
                       </dd>
                     </div>

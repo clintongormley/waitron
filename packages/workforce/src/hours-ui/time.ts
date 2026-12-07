@@ -16,12 +16,6 @@ export function shortAttendanceTime(at: string, offset: number, workDate: string
   >`;
 }
 
-export function attendanceDuration(minutes: number, omitZeroHours = false): string {
-  const absolute = Math.abs(minutes);
-  if (omitZeroHours && absolute < 60) return `${absolute} min`;
-  return `${minutes < 0 ? "−" : ""}${Math.floor(absolute / 60)} h ${String(absolute % 60).padStart(2, "0")} min`;
-}
-
 export function wallTime(change: AttendanceChange): string {
   return change.at === ""
     ? ""

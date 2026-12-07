@@ -608,7 +608,9 @@ it("a finished day the queue reads with totals shows its worked total and break"
     ],
   });
   const row = () => m.view.querySelector("[data-finished-days] li");
-  await expect.poll(() => row()?.querySelector("[data-worked]")?.textContent).toContain("7 h 30");
+  await expect
+    .poll(() => row()?.querySelector("[data-worked]")?.textContent)
+    .toContain("7 h 30 min");
   expect(row()!.textContent).toContain("Break 30 min");
 });
 

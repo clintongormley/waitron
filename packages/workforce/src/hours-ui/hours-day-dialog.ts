@@ -1,6 +1,6 @@
 import { LitElement, css, html, nothing, type PropertyValues } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
-import { formatClockTime } from "@waitron/shared";
+import { formatClockTime, formatDayLength } from "@waitron/shared";
 import { baseStyles, cardFrameStyles, type WtDialog } from "@waitron/ui";
 import { watchFirstRead, type FirstReadView } from "@waitron/ui/src/first-read.js";
 import { firstReadNotice, firstReadNoticeStyles } from "@waitron/ui/src/first-read-notice.js";
@@ -10,7 +10,7 @@ import "@waitron/ui/src/components/wt-full-screen-panel.js";
 import type { AttendanceDayView, CorrectionItem } from "../attendance-contract.js";
 import { effectiveClockEntries, originalEntry } from "../attendance-day-edit.js";
 import { dateWords, hoursAmountStyles } from "./hours-view.js";
-import { attendanceDuration, shortAttendanceTime, storedAttendanceTime } from "./time.js";
+import { shortAttendanceTime, storedAttendanceTime } from "./time.js";
 import { attendanceStatusKey, hoursText, type hoursViewEnglish } from "./strings.js";
 
 type RotaShift = {
@@ -308,7 +308,7 @@ export class HoursDayDialog extends LitElement {
         view && !waiting.length
           ? html`<wt-amount-block>
               <span slot="label">${this.#t("hours.worked")}</span>
-              ${attendanceDuration(view.record.sessions.reduce((sum, row) => sum + row.workedMinutes, 0))}
+              ${formatDayLength(view.record.sessions.reduce((sum, row) => sum + row.workedMinutes, 0))}
               ${
                 rota?.length
                   ? html`<span slot="breakdown"

@@ -2,7 +2,7 @@ import { LitElement, css, html, nothing, type TemplateResult } from "lit";
 import { customElement, property } from "lit/decorators.js";
 import { baseStyles, visuallyHiddenStyles } from "@waitron/ui";
 import { firstReadNotice, firstReadNoticeStyles } from "@waitron/ui/src/first-read-notice.js";
-import { formatDuration } from "@waitron/shared";
+import { formatDayLength, formatDuration } from "@waitron/shared";
 import type {
   AttendanceChange,
   AttendanceCommand,
@@ -555,9 +555,7 @@ export class HoursApprovalQueue extends LitElement {
         minutes === undefined
           ? nothing
           : html`<strong data-worked>
-              <span aria-hidden="true"
-                >${Math.floor(minutes / 60)} h ${String(minutes % 60).padStart(2, "0")}</span
-              >
+              <span aria-hidden="true">${formatDayLength(minutes)}</span>
               <span class="spoken-duration">${formatDuration(minutes * 60_000, this.locale)}</span>
             </strong>`
       }

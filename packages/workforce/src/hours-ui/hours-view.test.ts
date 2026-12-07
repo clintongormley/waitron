@@ -37,7 +37,7 @@ it("marks only the day of a pending retime while the recorded total still counts
   view.pending.items = [attendanceItem({ date: "2026-01-06", status: "waiting-manager" })];
   const { el } = await mount({ view });
   const root = el.shadowRoot!;
-  expect(root.querySelector("[data-total]")!.textContent).toContain("8 h 00 min");
+  expect(root.querySelector("[data-total]")!.textContent?.trim()).toBe("8 h");
   expect(root.querySelector('[data-day="2026-01-05"]')!.textContent).not.toContain("Pending");
   expect(root.querySelector('[data-day="2026-01-06"]')!.textContent).toContain("Pending");
   expect(root.querySelector("[data-prompt-action]")).toBeNull();
@@ -67,7 +67,7 @@ it("an open break stays separate from totals and retains its stored offset", asy
     },
   ];
   const { el } = await mount({ view });
-  expect(el.shadowRoot!.querySelector("[data-total]")!.textContent).toContain("0 h 00 min");
+  expect(el.shadowRoot!.querySelector("[data-total]")!.textContent?.trim()).toBe("0 min");
   const root = el.shadowRoot!;
   expect(root.querySelector('[data-day="2026-01-05"] [data-open-shift]')).toBeNull();
   const open = root.querySelector('[data-day="2026-01-06"] [data-open-shift]')!;
@@ -91,7 +91,7 @@ it("keeps payroll adjustments visible and a closed day openable", async () => {
     "Up to 31 January is with the payroll and cannot change here.",
   );
   expect(root.querySelector('[data-impact="closed"]')!.textContent).toMatch(
-    /Before 8 h 00 min · after 9 h 00 min \(\+1 h 00 min\)/,
+    /Before 8 h · after 9 h \(\+1 h\)/,
   );
   const seen: unknown[] = [];
   host.addEventListener("hours-day", (event) => seen.push((event as CustomEvent).detail));
@@ -287,7 +287,7 @@ it("shows recorded and rota totals while keeping split and overnight time ranges
   await el.updateComplete;
   const root = el.shadowRoot!;
   expect(root.querySelector("[data-rota-total]")?.textContent ?? "").toContain("5 h 30 min");
-  expect(root.querySelector("[data-total]")?.textContent).toContain("10 h 00 min");
+  expect(root.querySelector("[data-total]")?.textContent?.trim()).toBe("10 h");
   const monday = root.querySelector('[data-day="2026-01-05"]')!;
   expect([...monday.querySelectorAll("time")].map((time) => time.textContent?.trim())).toEqual([
     "10:00",
@@ -401,6 +401,7 @@ it("draws each status as a badge in its tone, each on its own line", async () =>
 
 it("shows each status in full on a phone, still one badge per line", async () => {
   const view = hoursView();
+  view.days[0]!.workedMinutes = 485;
   view.days[0]!.approval = { status: "pending", digest: "digest" };
   view.pending.items = [attendanceItem({ date: "2026-01-05", status: "waiting-manager" })];
   const { el, host } = await mount({ view });

@@ -337,6 +337,9 @@ it("keeps an amended overnight clock-out on the day after the shift starts", asy
   await fill(el, "attendanceTime0", "00:45");
   const date = field(el, "attendanceDate0") as HTMLElementTagNameMap["wt-input"];
   expect(date.value).toBe("2026-01-06");
+  expect(el.shadowRoot!.querySelector(".preview")!.textContent).toBe(
+    "Worked would be 13 hours and 45 minutes.",
+  );
   await fill(el, "attendanceReason", "Finished after midnight");
   await userEvent.click(save(el));
   expect(sent.map((event) => event.detail.changes)).toEqual([
@@ -405,7 +408,9 @@ describe("a manager's direct edit of an unfinished shift", () => {
     const { el } = await mount({ managerDay: { name: "Javier", view: openShift(false) } });
     expect(el.shadowRoot!.textContent).not.toContain("Worked would be");
     await fill(el, "attendanceTime1", "17:00");
-    expect(el.shadowRoot!.textContent).toContain("Worked would be 8\u00a0h\u00a000\u00a0min.");
+    expect(el.shadowRoot!.querySelector("p span[aria-hidden=true]")!.textContent).toBe(
+      "Worked would be 8 hours.",
+    );
     expect(el.shadowRoot!.querySelector(".spoken-total")!.textContent).toContain("Worked would be");
   });
 

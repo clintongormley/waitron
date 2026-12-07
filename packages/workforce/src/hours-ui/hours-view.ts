@@ -7,14 +7,10 @@ import {
   periodStepper,
   periodStepperStyles,
 } from "@waitron/ui";
-import { calendarDateFormatter } from "@waitron/shared";
+import { calendarDateFormatter, formatDayLength } from "@waitron/shared";
 import type { HoursSelection, PersonHours } from "../attendance-contract.js";
 import { attendanceStatusKey, hoursText, type hoursViewEnglish } from "./strings.js";
-import {
-  attendanceDuration as duration,
-  shortAttendanceTime,
-  storedAttendanceTime,
-} from "./time.js";
+import { shortAttendanceTime, storedAttendanceTime } from "./time.js";
 import "@waitron/ui/src/components/wt-amount-block.js";
 import "@waitron/ui/src/components/wt-button.js";
 import "@waitron/ui/src/components/wt-icon.js";
@@ -342,7 +338,7 @@ export class HoursView extends LitElement {
         ${approval?.status === "pending" ? html`<wt-lozenge tone="neutral" wrap>${this.#t("hours.not_approved")}</wt-lozenge>` : nothing}
         ${items.map(({ status }) => html`<wt-lozenge tone="neutral" wrap>${status === "waiting-manager" ? this.#t("hours.request_waiting") : this.#t(attendanceStatusKey(status))}</wt-lozenge>`)}
       </span>
-      <strong class="minutes">${duration(workedMinutes).slice(0, -4)}</strong>
+      <strong class="minutes">${formatDayLength(workedMinutes)}</strong>
       <wt-icon name="chevron-right"></wt-icon>
     </button>`;
   }
@@ -436,8 +432,8 @@ export class HoursView extends LitElement {
           view
             ? html`<wt-amount-block>
                 <span slot="label">${this.#t(label)}</span
-                ><span data-total>${duration(view.workedMinutes)}</span>
-                ${rotaMinutes === undefined ? nothing : html`<span slot="breakdown" data-rota-total>${this.#t("hours.rota_total", { time: duration(Math.round(rotaMinutes)) })}</span>`}
+                ><span data-total>${formatDayLength(view.workedMinutes)}</span>
+                ${rotaMinutes === undefined ? nothing : html`<span slot="breakdown" data-rota-total>${this.#t("hours.rota_total", { time: formatDayLength(Math.round(rotaMinutes)) })}</span>`}
               </wt-amount-block>`
             : this.reading
               ? this.renderLoading()
@@ -450,9 +446,9 @@ export class HoursView extends LitElement {
         (impact) =>
           html`<p class="adjustment note" data-impact=${impact.closureId}>
             ${this.#t("hours.late_change", {
-              before: duration(impact.beforeWorkedMinutes),
-              after: duration(impact.afterWorkedMinutes),
-              difference: `${impact.deltaWorkedMinutes >= 0 ? "+" : "−"}${duration(Math.abs(impact.deltaWorkedMinutes), true)}`,
+              before: formatDayLength(impact.beforeWorkedMinutes),
+              after: formatDayLength(impact.afterWorkedMinutes),
+              difference: `${impact.deltaWorkedMinutes >= 0 ? "+" : ""}${formatDayLength(impact.deltaWorkedMinutes)}`,
             })}
           </p>`,
       )}

@@ -98,7 +98,7 @@ it("shows each finished day's worked total and offers only the eligible days to 
   expect(root.textContent).toContain("Javier Torres");
   expect(root.textContent).toContain("Marta Ruiz");
   const worked = root.querySelector("[data-worked]")!;
-  expect(worked.querySelector<HTMLElement>('[aria-hidden="true"]')?.innerText).toBe("7 h 00");
+  expect(worked.querySelector<HTMLElement>('[aria-hidden="true"]')?.innerText).toBe("7 h");
   expect(worked.textContent).toContain("7 hours");
   await expect.element(page.getByRole("button", { name: /Edit.*Javier.*7 hours/ })).toBeVisible();
   expect(root.textContent).toContain("You don’t have permission to approve your own hours.");
@@ -860,12 +860,24 @@ it.each([
       expect(new Set(rights).size).toBe(1);
       const pieces = leafTexts(dated!);
       expect(pieces.map((piece) => piece.textContent)).toEqual(["20:00 –", "Wed 14 Oct", "01:30"]);
-      expect(pieces.map(lineCount)).toEqual([1, large ? 2 : 1, 1]);
+      const piecesFit = pieces.map((piece) => {
+        const whole = piece.cloneNode(true) as HTMLElement;
+        whole.style.cssText = "position: absolute; display: inline-block; text-wrap: nowrap";
+        dated!.append(whole);
+        const fits =
+          whole.getBoundingClientRect().width <=
+          parseFloat(getComputedStyle(dated!.parentElement!).width);
+        whole.remove();
+        return fits;
+      });
+      expect(pieces.map((piece) => lineCount(piece) === 1)).toEqual(piecesFit);
       const [, date, time] = pieces.map((piece) => piece.getBoundingClientRect());
       const end = pieces[1]!.parentElement!.cloneNode(true) as HTMLElement;
       end.style.cssText = "position: absolute; display: inline-block; text-wrap: nowrap";
       dated!.append(end);
-      const endFits = end.getBoundingClientRect().width <= dated!.parentElement!.clientWidth;
+      const endFits =
+        end.getBoundingClientRect().width <=
+        parseFloat(getComputedStyle(dated!.parentElement!).width);
       end.remove();
       expect(date!.top === time!.top).toBe(endFits);
       expect([ownRange, sameDay].map((range) => range!.textContent)).toEqual([
@@ -876,7 +888,9 @@ it.each([
         const whole = range.cloneNode(true) as HTMLElement;
         whole.style.cssText += "; position: absolute; display: inline-block; text-wrap: nowrap";
         range.after(whole);
-        const fits = whole.getBoundingClientRect().width <= range.parentElement!.clientWidth;
+        const fits =
+          whole.getBoundingClientRect().width <=
+          parseFloat(getComputedStyle(range.parentElement!).width);
         whole.remove();
         expect(lineCount(range) === 1, `"${range.textContent}" on one line`).toBe(fits);
       }

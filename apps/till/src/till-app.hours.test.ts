@@ -418,7 +418,9 @@ it("previews a split day and sends only the chosen change before showing it wait
     root.querySelector<HTMLElementTagNameMap["wt-input"]>('wt-input[type="date"]')?.value,
   ).toBe("2026-01-06");
   await userEvent.fill(page.elementLocator(time.shadowRoot!.querySelector("input")!), "19:30");
-  expect(root.querySelector(".preview")!.textContent).toContain("Worked would be 8 h 30 min");
+  expect(root.querySelector(".preview")!.textContent).toBe(
+    "Worked would be 8 hours and 30 minutes.",
+  );
   await userEvent.click(save);
   await vi.waitFor(() => expect(f.api.sendAttendanceCommand).toHaveBeenCalledTimes(1));
   expect(f.api.sendAttendanceCommand.mock.calls[0]![0]).toEqual({
