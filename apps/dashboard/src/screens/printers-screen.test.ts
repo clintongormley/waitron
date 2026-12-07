@@ -1035,12 +1035,15 @@ describe("guided printer calibration", () => {
   it("opens the drawer only on an explicit test and records the operator's observation", async () => {
     let complete!: () => void;
     const api = stubApi({
-      testPrinterDrawer: vi.fn().mockImplementationOnce(
-        () =>
-          new Promise((resolve) => {
-            complete = () => resolve({ jobId: "drawer-test" });
-          }),
-      ),
+      testPrinterDrawer: vi
+        .fn()
+        .mockImplementationOnce(
+          () =>
+            new Promise((resolve) => {
+              complete = () => resolve({ jobId: "drawer-test" });
+            }),
+        )
+        .mockResolvedValueOnce({ jobId: "drawer-retest" }),
     });
     const el = await openStepThree(api);
     expect(q(el, "[data-test=test-printer-drawer]")).toBeNull();
@@ -1074,6 +1077,15 @@ describe("guided printer calibration", () => {
     expect(q(el, '[data-test="calibration-step-3"]')!.textContent).not.toContain(
       t("printers.drawer_check_cable"),
     );
+    chooseSegment(el, '[name="printer-drawer-result"]', "closed");
+    await flush(el);
+    toggleSwitch(el, '[name="printer-cash-drawer"]', false);
+    await flush(el);
+    toggleSwitch(el, '[name="printer-cash-drawer"]', true);
+    await flush(el);
+    expect(q(el, '[name="printer-drawer-result"], .calibration-checks')).toBeNull();
+    q(el, "[data-test=test-printer-drawer]")!.click();
+    await flush(el);
     chooseSegment(el, '[name="printer-drawer-result"]', "closed");
     await flush(el);
     q(el, "[data-test=calibration-back]")!.click();
