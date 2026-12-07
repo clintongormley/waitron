@@ -11,7 +11,7 @@ import {
   type SQLWrapper,
 } from "drizzle-orm";
 import { alias } from "drizzle-orm/sqlite-core";
-import { saleReissues, type Transaction } from "@waitron/db";
+import { originalIsReceipt, saleReissues, type Transaction } from "@waitron/db";
 import { AppError } from "@waitron/shared";
 import "./errors.js";
 import { verifactuSubmissions } from "./schema/verifactu-submissions.js";
@@ -318,13 +318,6 @@ const openCase = and(isNotNull(cases.caseOpenedAt), isNull(cases.caseResolvedAt)
 const creditReissue = alias(saleReissues, "credit_reissue");
 const madeFrom = alias(saleReissues, "made_from");
 
-/** A reissue whose original `originalSaleId` is a receipt; a full invoice moved to another customer
- * cancels no receipt. */
-function fromReceipt(originalSaleId: SQLWrapper): SQL {
-  return sql`exists (select 1 from sales original
-    where original.id = ${originalSaleId} and original.counterparty_tax_id is null)`;
-}
-
 /** The invoice number on an alta record of `saleId`'s sale; null when `saleId` is null. */
 function altaNumberOf(saleId: SQLWrapper) {
   return sql<string | null>`case when ${saleId} is not null then (
@@ -400,14 +393,14 @@ export async function openFilingCases(tx: Transaction, limit: number | null) {
       creditReissue,
       and(
         eq(creditReissue.creditSaleId, verifactuRecords.saleId),
-        fromReceipt(creditReissue.originalSaleId),
+        originalIsReceipt(creditReissue.originalSaleId),
       ),
     )
     .leftJoin(
       madeFrom,
       and(
         eq(madeFrom.invoiceSaleId, verifactuRecords.saleId),
-        fromReceipt(madeFrom.originalSaleId),
+        originalIsReceipt(madeFrom.originalSaleId),
       ),
     )
     .where(openCase)

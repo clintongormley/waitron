@@ -1,9 +1,10 @@
-import { and, asc, between, eq, isNull, or, sql } from "drizzle-orm";
+import { and, asc, between, eq, or, sql } from "drizzle-orm";
 import { alias } from "drizzle-orm/sqlite-core";
 import {
   correctivesOf,
   ownCorrectivesOf,
   invoiceSeries,
+  originalIsReceipt,
   saleReissues,
   sales,
   deferredClosures,
@@ -108,7 +109,6 @@ export async function listDeferredPaymentInvoices(
       .map((row) => [row.saleId, formatInvoiceNumber(row.code, row.number)]),
   );
 
-  const madeFrom = alias(sales, "made_from");
   const fullInvoice = alias(sales, "full_invoice");
   const fullReplacement = alias(sales, "full_replacement");
   const fullSeries = alias(invoiceSeries, "full_series");
@@ -119,10 +119,12 @@ export async function listDeferredPaymentInvoices(
       number: sql<number>`coalesce(${fullReplacement.invoiceNumber}, ${fullInvoice.invoiceNumber})`,
     })
     .from(deferredClosures)
-    .innerJoin(saleReissues, eq(saleReissues.originalSaleId, deferredClosures.saleId))
     .innerJoin(
-      madeFrom,
-      and(eq(madeFrom.id, saleReissues.originalSaleId), isNull(madeFrom.counterpartyTaxId)),
+      saleReissues,
+      and(
+        eq(saleReissues.originalSaleId, deferredClosures.saleId),
+        originalIsReceipt(saleReissues.originalSaleId),
+      ),
     )
     .innerJoin(fullInvoice, eq(fullInvoice.id, saleReissues.invoiceSaleId))
     .leftJoin(

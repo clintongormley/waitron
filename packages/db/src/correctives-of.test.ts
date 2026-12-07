@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { sql } from "drizzle-orm";
 import { describe, expect, it } from "vitest";
-import { correctivesOf, ownCorrectivesOf } from "./correctives-of.js";
+import { correctivesOf, originalIsReceipt, ownCorrectivesOf } from "./correctives-of.js";
 import { triggerRaised } from "./constraint-target.js";
 import { COVERAGE_REFUSAL } from "./trigger-refusals.js";
 import { captureError } from "./testing/errors.js";
@@ -289,5 +289,34 @@ describe("ownCorrectivesOf", () => {
     await sell(-100, { correctsSaleId: invoiceReplacement });
 
     expect(await correctives(receipt, ownCorrectivesOf)).toEqual([refund, refundOfReplacement]);
+  });
+});
+
+describe("originalIsReceipt", () => {
+  it("holds for a receipt made a full invoice, never for a full invoice moved to another customer", async () => {
+    const sell = await seller();
+    const receipt = await sell(900);
+    const receiptCredit = await sell(-900, { creditsSaleId: receipt });
+    const fromReceipt = await sell(900, CUSTOMER);
+    await reissue(receipt, receiptCredit, fromReceipt);
+    const original = await sell(3630, CUSTOMER);
+    const credit = await sell(-3630, {
+      ...CUSTOMER,
+      correctsSaleId: original,
+      correctionReason: "other",
+    });
+    const moved = await sell(3630, OTHER_CUSTOMER);
+    await reissue(original, credit, moved);
+
+    const result = await suite.db.execute<{ id: string; fromReceipt: number }>(
+      sql`select ri.invoice_sale_id as id,
+            ${originalIsReceipt(sql`ri.original_sale_id`)} as fromReceipt
+          from sale_reissues ri`,
+    );
+
+    expect(Object.fromEntries(result.rows.map((row) => [row.id, row.fromReceipt]))).toEqual({
+      [fromReceipt]: 1,
+      [moved]: 0,
+    });
   });
 });

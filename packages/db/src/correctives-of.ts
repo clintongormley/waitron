@@ -1,5 +1,5 @@
 import { sql } from "drizzle-orm";
-import type { SQL } from "drizzle-orm";
+import type { SQL, SQLWrapper } from "drizzle-orm";
 
 /**
  * A condition true when the `sales` row the caller names `corrective` is one of the correctives
@@ -46,4 +46,14 @@ export function ownCorrectivesOf(corrective: SQL, saleId: SQL): SQL {
       or ${corrective}.corrects_sale_id in
         (select correctives_of_r.id from sales correctives_of_r
           where correctives_of_r.corrects_sale_id = ${saleId} and correctives_of_r.replaces_original = 1))`;
+}
+
+/**
+ * A condition true when `originalSaleId`, a `sale_reissues` row's original, is a receipt: the link
+ * made a receipt a full invoice. False when the original is a full invoice (it names a customer),
+ * which the link invoiced again, to another customer or to the same one with corrected details.
+ */
+export function originalIsReceipt(originalSaleId: SQLWrapper): SQL {
+  return sql`exists (select 1 from sales original_is_receipt_o
+    where original_is_receipt_o.id = ${originalSaleId} and original_is_receipt_o.counterparty_tax_id is null)`;
 }

@@ -1,6 +1,7 @@
-import { and, eq, isNotNull, isNull, sql, type SQL, type SQLWrapper } from "drizzle-orm";
+import { and, eq, isNotNull, sql, type SQL, type SQLWrapper } from "drizzle-orm";
 import {
   invoiceSeries,
+  originalIsReceipt,
   returnedSaleBills,
   saleLines,
   saleReissues,
@@ -235,8 +236,9 @@ async function reissueLinks(
       creditSaleId: saleReissues.creditSaleId,
     })
     .from(saleReissues)
-    .innerJoin(sales, eq(sales.id, saleReissues.originalSaleId))
-    .where(and(eq(saleReissues.invoiceSaleId, sale.id), isNull(sales.counterpartyTaxId)));
+    .where(
+      and(eq(saleReissues.invoiceSaleId, sale.id), originalIsReceipt(saleReissues.originalSaleId)),
+    );
   return reissue === undefined
     ? {}
     : { replaces: await standingAtReissue(tx, reissue.originalSaleId, reissue.creditSaleId) };
