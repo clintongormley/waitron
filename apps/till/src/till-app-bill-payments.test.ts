@@ -8423,7 +8423,10 @@ describe("till-app: giving back a bill payment", () => {
     const newestCash = { ...cashPaid, id: "cash-new", receivedAt: "2026-09-30T20:06:00.000Z" };
     const oldCash = { ...cashPaid, id: "cash-old", createdAt: "2026-09-30T20:01:00.000Z" };
     const card = { ...readerCard, id: "card", createdAt: "2026-09-30T20:08:00.000Z" };
+    const withPin = vi.fn().mockResolvedValue(givenBack(newestCash, refundOf()));
     const { el } = await mountApp({
+      listRefundAuthorizers: vi.fn().mockResolvedValue(manager),
+      refundBillPayment: needsApproval(withPin),
       getPartyBills: vi
         .fn()
         .mockResolvedValue([
@@ -8440,6 +8443,7 @@ describe("till-app: giving back a bill payment", () => {
       ...refundReasons(),
     });
     const order = await openTable(el);
+    const orderPath = location.pathname;
     const button = () => order.shadowRoot!.querySelector<HTMLElement>("[data-give-back]");
     await expect.poll(button).not.toBeNull();
     button()!.click();
@@ -8448,6 +8452,30 @@ describe("till-app: giving back a bill payment", () => {
     expect(dialog(el) !== null).toBe(false);
     expect(refundDialog(el)?.payment.id).toBe("cash-new");
     expect(refundDialog(el)?.pinFreeUpTo).toBe("30.00");
+    const refund = refundDialog(el);
+    const refundPath = location.pathname;
+    inRefund(el, "[data-refund-continue]")!.click();
+    await expect.poll(() => approval(el)).not.toBeNull();
+    history.back();
+    await expect.poll(() => approval(el)).toBeNull();
+    expect(location.pathname).toBe(refundPath);
+    const replace = vi.spyOn(history, "replaceState");
+    onTestFinished(() => replace.mockRestore());
+    history.forward();
+    await expect.poll(() => replace.mock.calls.length).toBeGreaterThan(0);
+    expect(refundDialog(el)).toBe(refund);
+    expect(approval(el)).toBeNull();
+    expect(location.pathname).toBe(refundPath);
+    inRefund(el, "[data-refund-continue]")!.click();
+    await expect.poll(() => approval(el)).not.toBeNull();
+    replace.mockClear();
+    await pinPad(el, "1234");
+    await expect.poll(() => location.pathname).toBe(orderPath);
+    expect(dialog(el)).toBeNull();
+    expect(refundDialog(el)).toBeNull();
+    expect(
+      replace.mock.calls.map(([, , url]) => new URL(String(url), location.href).pathname),
+    ).not.toContain(orderPath + "/payment/pay");
   });
 
   it.each([
@@ -9036,6 +9064,8 @@ describe("till-app: giving back a bill payment", () => {
     expect(inRefund(el, "[data-refund-terminal]")).toBeNull();
     expect(refunds()).toEqual([]);
     await pinPad(el, "1234");
+    expect(approval(el)).toBeNull();
+    expect(location.pathname).toMatch(/\/payment\/refund$/);
     expect(inRefund(el, "wt-form-actions")!.error).toBe("This device has no cash drawer assigned.");
     expect(refunds()[0]).toEqual({
       billId: "wo-4",
@@ -9510,9 +9540,20 @@ describe("till-app: giving back a bill payment", () => {
     const approve = () => emit(approval(el)!, "override-confirm", { personId: "m-1", pin: "1234" });
     approve();
     approve();
+    await flush(el);
+    expect(refundDialog(el)?.busy).toBe(true);
+    const go = vi.spyOn(history, "go");
+    onTestFinished(() => go.mockRestore());
+    history.back();
+    await expect.poll(() => go.mock.calls.some(([distance]) => distance === 1)).toBe(true);
+    await expect.poll(() => location.pathname).toMatch(/\/payment\/refund-approval$/);
+    expect(approval(el)).not.toBeNull();
     refunded(givenBack(cashPaid, refundOf()));
     await flush(el);
     expect(withPin).toHaveBeenCalledOnce();
+    expect(approval(el)).toBeNull();
+    expect(refundDialog(el)).toBeNull();
+    expect(location.pathname).toMatch(/\/payment\/pay$/);
   });
 
   it.each([
@@ -9661,6 +9702,78 @@ describe("till-app: giving back a bill payment", () => {
     expect(api.listRefundAuthorizers).not.toHaveBeenCalled();
     expect(approval(el)).toBeNull();
     expect(refundDialog(el)).toBeNull();
+  });
+
+  it.each(["browser Back", "Cancel", "Escape"])(
+    "%s closes only the refund approval PIN prompt",
+    async (close) => {
+      const withPin = vi.fn();
+      const push = vi.spyOn(history, "pushState");
+      onTestFinished(() => push.mockRestore());
+      const el = await askRefund({ refundBillPayment: needsApproval(withPin) }, cashPaid);
+      const refund = refundDialog(el);
+      expect(refund).not.toBeNull();
+      expect(approval(el)).not.toBeNull();
+      expect(
+        push.mock.calls.filter(([, , url]) =>
+          new URL(String(url), location.href).pathname.endsWith("/payment/refund-approval"),
+        ),
+      ).toHaveLength(1);
+
+      if (close === "browser Back") history.back();
+      else if (close === "Escape") await userEvent.keyboard("{Escape}");
+      else approval(el)!.shadowRoot!.querySelector<HTMLElement>(".cancel")!.click();
+
+      await expect.poll(() => approval(el) === null).toBe(true);
+      expect(location.pathname).toMatch(/^\/pos\/.*\/payment\/refund$/);
+      expect(refundDialog(el)).toBe(refund);
+      expect(inRefund(el, '[name="reason"]')).toHaveProperty("value", "Charged twice");
+      await expect
+        .poll(() => refund?.shadowRoot?.activeElement)
+        .toBe(inRefund(el, "[data-refund-continue]"));
+      expect(withPin).not.toHaveBeenCalled();
+    },
+  );
+
+  it("can reopen approval if Escape dismissed it before the box refused a PIN", async () => {
+    const reply = deferred<BillRefundResult>();
+    const el = await askRefund(
+      { refundBillPayment: needsApproval(vi.fn(() => reply.promise)) },
+      cashPaid,
+    );
+    await pinPad(el, "1234");
+    expect(refundDialog(el)?.busy).toBe(true);
+    await userEvent.keyboard("{Escape}");
+    await expect.poll(() => approval(el) === null).toBe(true);
+    expect(location.pathname).toMatch(/\/payment\/refund$/);
+    expect(refundDialog(el)?.busy).toBe(true);
+    reply.reject({ code: "pin.invalid", status: 401 });
+    await expect.poll(() => refundDialog(el)?.busy).toBe(false);
+    inRefund(el, "[data-refund-continue]")!.click();
+    await expect.poll(() => approval(el)?.shadowRoot?.querySelector("wt-dialog")?.open).toBe(true);
+    expect(location.pathname).toMatch(/\/payment\/refund-approval$/);
+  });
+
+  it("Back asks about a typed approval PIN and keeps the separate Refund draft", async () => {
+    const el = await askRefund({ refundBillPayment: needsApproval(vi.fn()) }, cashPaid);
+    const prompt = approval(el)!;
+    prompt.shadowRoot!.querySelector<HTMLElement>('[data-person="m-1"]')!.click();
+    await prompt.updateComplete;
+    const pad = prompt.shadowRoot!.querySelector("till-numeric-pad")!;
+    pad.shadowRoot!.querySelector<HTMLElement>('[data-key="1"]')!.click();
+    await prompt.updateComplete;
+    const question = el.shadowRoot!.querySelector("wt-unsaved-changes")!;
+    history.back();
+    await expect.poll(() => question.open).toBe(true);
+    question.shadowRoot!.querySelector<HTMLElement>("[data-choice=keep]")!.click();
+    await expect.poll(() => question.open).toBe(false);
+    expect(approval(el)).toBe(prompt);
+    expect(pad.value).toBe("1");
+    history.back();
+    await discardUnsavedLeave(el);
+    await expect.poll(() => approval(el)).toBeNull();
+    expect(refundDialog(el)).not.toBeNull();
+    expect(inRefund(el, '[name="reason"]')).toHaveProperty("value", "Charged twice");
   });
 
   it("goes back to the refund when the PIN prompt is cancelled, and retains it until Discard", async () => {

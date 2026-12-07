@@ -4416,5 +4416,10 @@ describe("till-app: giving back money just taken on this bill", () => {
 
     expect(refunds()).toEqual([]);
     expect(approval(el)).not.toBeNull();
+    history.back();
+    await expect.poll(() => approval(el)).toBeNull();
+    await expect
+      .poll(() => refundDialog(el)?.shadowRoot?.activeElement)
+      .toBe(inRefund(el, "[data-refund-terminal-done]"));
   });
 });

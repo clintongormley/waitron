@@ -16,12 +16,19 @@ import {
   foundDocumentKey,
   foundDocumentRefund,
   historyStepAt,
+  isPayChild,
+  isRefundPhase,
   noFoundDocument,
   retireDocumentStep,
   retiredStepTarget,
-  type HistoryStep,
+  type PayChildStep,
+  type PayParent,
+  type PayPhase,
+  type PayRoot,
+  type PayStep,
   type Position,
   type RoutePosition,
+  type Step,
 } from "./till-history-steps.js";
 import type { Drill, SettlementDocument, SettlementNext } from "./state/till-app-types.js";
 
@@ -36,46 +43,6 @@ export interface TableAddress {
   billId: string;
   pane: TablePane;
 }
-
-export type PayChild =
-  | "items"
-  | "items-review"
-  | "amount"
-  | "amount-review"
-  | "cash"
-  | "other-card"
-  | "confirm"
-  | "second-card"
-  | "qr"
-  | "paid"
-  | "refund-acknowledgment";
-type PayChildStep = PayChild | "refund";
-type PayParent = [index: number, phase: PayPhase];
-type PayRoot = "pay" | "payments" | "refund" | "receipt";
-type PayPhase = PayRoot | "share" | PayChildStep | "split";
-
-function isPayChild(phase: string | null | undefined): phase is PayChildStep {
-  return (
-    phase === "items" ||
-    phase === "items-review" ||
-    phase === "amount" ||
-    phase === "amount-review" ||
-    phase === "cash" ||
-    phase === "other-card" ||
-    phase === "confirm" ||
-    phase === "second-card" ||
-    phase === "qr" ||
-    phase === "paid" ||
-    phase === "refund" ||
-    phase === "refund-acknowledgment"
-  );
-}
-type PayStep = RoutePosition & {
-  parent: number;
-  phase: PayPhase;
-  counterBill?: string;
-};
-type Step = HistoryStep & { payment?: PayPhase };
 
 interface TablePaneScreen extends HTMLElement {
   historyPane: TablePane;
@@ -109,6 +76,7 @@ interface TillNavigationScreen {
   counterBusy(): boolean;
   releaseCounterOrder(billId: string): void;
   closePay(surface: "table" | "counter"): void;
+  closeRefundApprovalFromHistory(): void;
   closeRefundFromHistory(): void;
   closePayReceipt(next: SettlementNext): void;
   counterPaidOpen(): boolean;
@@ -425,6 +393,11 @@ export class TillNavigation {
     const pay = this.#currentPay();
     if (!pay) return false;
     const from = pay.phase;
+    if (phase === "refund-approval") {
+      if (from !== "refund") return false;
+      this.#writePay(phase, pay.parent, false, pay.counterBill);
+      return true;
+    }
     if (
       phase === "refund" &&
       from !== "payments" &&
@@ -473,20 +446,33 @@ export class TillNavigation {
     return this.#currentPay()?.phase === phase && this.back();
   }
 
+  dismissRefundApproval(): void {
+    if (!this.#payLocked() && this.backFromPayChild("refund-approval")) return;
+    // The prompt has already closed. A running refund keeps its own address and lock.
+    this.retirePayChild("refund-approval");
+    this.screen.closeRefundApprovalFromHistory();
+  }
+
   #childParent(pay: PayStep, index = pay.index): PayParent | undefined {
     const step = this.#steps.get(index);
     if (step?.epoch !== pay.epoch) return;
-    const parentIndex =
-      step.retiredParent === undefined
-        ? step.parent
-        : beforeDuplicateSteps(this.#steps, step.retiredParent, step);
+    const parentIndex = this.#payParentIndex(step);
     const parent = this.#steps.get(parentIndex);
     if (parent?.epoch === pay.epoch && parent.payment !== undefined)
       return [parentIndex, parent.payment];
   }
 
+  #payParentIndex(step: Step): number {
+    return step.retiredParent === undefined
+      ? step.parent
+      : beforeDuplicateSteps(this.#steps, step.retiredParent, step);
+  }
+
   #isDirectRefund(pay: PayStep): boolean {
-    return pay.phase === "refund" && this.#steps.get(pay.index)?.parent === pay.parent;
+    if (!isRefundPhase(pay.phase)) return false;
+    const index = pay.phase === "refund-approval" ? this.#childParent(pay)?.[0] : pay.index;
+    const step = index === undefined ? undefined : this.#steps.get(index);
+    return step !== undefined && this.#payParentIndex(step) === pay.parent;
   }
 
   *#payAncestors(pay: PayStep): IterableIterator<PayParent> {
@@ -536,9 +522,11 @@ export class TillNavigation {
     if (!parent) return null;
     const from = new URL(navigationGuardFor(window)!.href).pathname;
     if (new URL(destination).pathname !== from.slice(0, -phase.length) + parent) return null;
-    if (phase === "refund") {
-      if (parent === "payments") return null;
-      const scopes = refund ? [refund] : [];
+    if (isRefundPhase(phase)) {
+      if (phase === "refund" && parent === "payments") return null;
+      const scope =
+        phase === "refund" ? refund : this.host.renderRoot.querySelector("[data-refund-approval]");
+      const scopes = scope ? [scope] : [];
       const leave = leaveCoordinatorFor(this.host);
       if (!leave) return null;
       return {
@@ -556,9 +544,13 @@ export class TillNavigation {
     );
   }
 
-  #leavePayChild(dialog: HTMLElementTagNameMap["till-bill-pay-dialog"], phase: PayChildStep): void {
+  #leavePayChild(
+    dialog: HTMLElementTagNameMap["till-bill-pay-dialog"] | null,
+    phase: PayChildStep,
+  ): void {
     if (phase === "refund") this.screen.closeRefundFromHistory();
-    else dialog.leavePayChild(phase);
+    else if (phase === "refund-approval") this.screen.closeRefundApprovalFromHistory();
+    else dialog?.leavePayChild(phase);
   }
 
   #withinPay(): boolean {
@@ -601,7 +593,7 @@ export class TillNavigation {
     const found = this.host.renderRoot.querySelector("till-find-bill-dialog");
     return !!(
       bill?.busy ||
-      ((this.read("till-payment") === "refund" || bill?.paymentsOnly) &&
+      ((isRefundPhase(this.read("till-payment")) || bill?.paymentsOnly) &&
         this.host.renderRoot.querySelector("till-bill-refund-dialog")?.busy) ||
       (!bill?.paymentsOnly && bill?.confirmationLocked) ||
       presented?.busy ||
@@ -827,7 +819,8 @@ export class TillNavigation {
       return;
     }
     const step = this.#step();
-    if (pay && this.#isDirectRefund(pay) && position?.epoch === pay.epoch) {
+    const directRefund = pay !== undefined && this.#isDirectRefund(pay);
+    if (pay && directRefund && position?.epoch === pay.epoch) {
       if (position.index <= pay.parent) {
         this.screen.closeRefundFromHistory();
         if (position.index === pay.parent && phase === null) {
@@ -849,7 +842,7 @@ export class TillNavigation {
       return;
     }
     const betweenPayScreens = phase === "pay" || phase === "split";
-    if (dialog && step && pay && position?.epoch === pay.epoch) {
+    if ((dialog || directRefund) && step && pay && position?.epoch === pay.epoch) {
       const leaving: PayChildStep[] = [];
       let child = pay.phase;
       for (const [index, ancestor] of this.#payAncestors(pay)) {

@@ -449,6 +449,9 @@ Elige **Devolver** con el importe mostrado. Si no puedes aprobar devoluciones, u
 encargado introduce su PIN. En una devolución en efectivo, entrega el dinero al cliente cuando el
 resultado te lo indique.
 
+Usa el botón o el gesto Atrás del navegador para salir de la aprobación y volver al mismo importe y
+motivo.
+
 Si una cuenta abierta muestra que se ha pagado de más, elige **Devolver** con el importe que sobra
 en esa cuenta. La ventana de devolución elige un pago. Si se puede devolver otro, puedes elegirlo allí.
 

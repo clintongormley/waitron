@@ -79,7 +79,7 @@ import type { PayNotice } from "./pay-equipment.js";
 import { trackDialog } from "./track-dialog.js";
 import { nextShareLabel } from "./next-share-label.js";
 import { PEOPLE, SplitOpening, focusPayWay, splitEquallyScreen } from "./split-equally-pay.js";
-import type { PayChild } from "../till-navigation.js";
+import type { PayChild } from "../till-history-steps.js";
 import type { PayHistory } from "./split-equally-pay.js";
 import {
   billPayBalance,
