@@ -1,7 +1,7 @@
 import { css, html, nothing, type TemplateResult } from "lit";
 import {
   firstReadNotice as renderFirstReadNotice,
-  firstReadNoticeStyles as noticeStyles,
+  firstReadNoticeBaseStyles as noticeStyles,
 } from "@waitron/ui/src/first-read-notice.js";
 import { dangerPanelStyles } from "@waitron/ui/src/danger-panel.js";
 import { emptyReadMessage, emptyReadMessageStyles } from "@waitron/ui/src/empty-read-message.js";

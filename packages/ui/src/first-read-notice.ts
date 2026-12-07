@@ -5,7 +5,8 @@ import { css, html, nothing } from "lit";
 import { dangerPanelIcon } from "./danger-panel.js";
 import type { FirstReadView } from "./first-read.js";
 
-export const firstReadNoticeStyles = css`
+/** Everything but a failed read's own look, which the till replaces with the danger panel. */
+export const firstReadNoticeBaseStyles = css`
   .first-content-read {
     position: relative;
     display: grid;
@@ -55,26 +56,16 @@ export const firstReadNoticeStyles = css`
     z-index: auto;
   }
 
-  .first-read-notice:is([data-stage="waiting"], [data-first-read-failed]) {
+  .first-read-notice[data-stage="waiting"] {
     display: flex;
     align-items: center;
     gap: var(--wt-space-3);
     padding: var(--wt-space-3) var(--wt-space-4);
     border-radius: var(--wt-radius-lg);
     font-size: var(--wt-font-size-md);
-  }
-
-  .first-read-notice[data-stage="waiting"] {
     background: var(--wt-color-surface-lifted);
     color: var(--wt-color-text-muted);
     box-shadow: var(--wt-shadow-2);
-  }
-
-  .first-read-notice[data-first-read-failed] {
-    flex-wrap: wrap;
-    border: 1px solid var(--wt-color-danger-pulse-dim);
-    background: var(--wt-color-notice-danger-tint);
-    color: var(--wt-color-text);
   }
 
   .first-read-notice wt-spinner {
@@ -85,19 +76,8 @@ export const firstReadNoticeStyles = css`
     block-size: var(--wt-space-4);
   }
 
-  .first-read-notice svg {
-    flex: none;
-    inline-size: calc(var(--wt-space-5) - var(--wt-space-1) / 2);
-    block-size: calc(var(--wt-space-5) - var(--wt-space-1) / 2);
-    color: var(--wt-color-danger);
-  }
-
   .first-read-notice :is([role="alert"], [role="status"]):not([data-first-read-status]) {
     position: absolute;
-  }
-
-  .first-read-notice [data-floor-read-failed] {
-    flex: 1 1 min(calc(var(--wt-tap-min) * 3), 100%);
   }
 
   .first-read-notice wt-button {
@@ -106,10 +86,47 @@ export const firstReadNoticeStyles = css`
   }
 
   @media (forced-colors: active) {
-    .first-read-notice:is([data-stage="waiting"], [data-first-read-failed]) {
+    .first-read-notice[data-stage="waiting"] {
       outline: 1px solid CanvasText;
     }
   }
+`;
+
+const failedReadLookStyles = css`
+  .first-read-notice[data-first-read-failed] {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--wt-space-3);
+    padding: var(--wt-space-3) var(--wt-space-4);
+    border: 1px solid var(--wt-color-danger-pulse-dim);
+    border-radius: var(--wt-radius-lg);
+    background: var(--wt-color-notice-danger-tint);
+    color: var(--wt-color-text);
+    font-size: var(--wt-font-size-md);
+  }
+
+  .first-read-notice svg {
+    flex: none;
+    inline-size: calc(var(--wt-space-5) - var(--wt-space-1) / 2);
+    block-size: calc(var(--wt-space-5) - var(--wt-space-1) / 2);
+    color: var(--wt-color-danger);
+  }
+
+  .first-read-notice [data-floor-read-failed] {
+    flex: 1 1 min(calc(var(--wt-tap-min) * 3), 100%);
+  }
+
+  @media (forced-colors: active) {
+    .first-read-notice[data-first-read-failed] {
+      outline: 1px solid CanvasText;
+    }
+  }
+`;
+
+export const firstReadNoticeStyles = css`
+  ${firstReadNoticeBaseStyles}
+  ${failedReadLookStyles}
 `;
 
 export function firstReadNotice(
