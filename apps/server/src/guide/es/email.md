@@ -145,7 +145,8 @@ Si el servidor rechaza el usuario o la contraseña, revisa ambos antes de repeti
 servidor de correo no responde a tiempo, revisa el puerto y el cifrado antes de enviar otra prueba.
 
 La prueba puede terminar sin confirmar que el servidor de correo haya aceptado el mensaje.
-Es posible que el mensaje llegue igualmente.
+El mensaje puede llegar igualmente, así que revisa tu bandeja de entrada. Durante la configuración,
+envía otra prueba para confirmar los ajustes.
 
 Si la configuración te pide probar el correo, repite la prueba después de cambiar los ajustes o
 la dirección del administrador. Continuar se habilita cuando el servidor acepta una prueba con

@@ -129,7 +129,7 @@ If the mail server refuses the username or password, check both before testing a
 server does not answer in time, check the port and encryption before sending another test.
 
 A test can end without confirming that the mail server accepted the message. The message may
-still arrive.
+still arrive, so check your inbox. During setup, send another test to confirm your settings.
 
 If setup asks you to test email, test again after changing the settings or administrator address.
 Continue becomes available after the mail server accepts a test of those settings for that address.
