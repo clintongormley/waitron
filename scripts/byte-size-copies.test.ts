@@ -1,10 +1,12 @@
 // Reads source TEXT, which makes it weaker than its name. It finds a translation placeholder
-// followed by a size unit (`{size} MB`), a quoted size unit on its own (`"MB"`, but not `"GB"`
-// given to a name starting `country`, the United Kingdom's code), and an
-// `Intl.NumberFormat` byte unit (`unit: "megabyte"`). Test files and `test`/`testing` folders are
-// not read. Any other copy passes: arithmetic such as `/ 1e6` or `/ (1024 * 1024)` feeding a
-// sentence, `toLocaleString` on a byte count, a unit inside a longer string (`"3 MB"`), a unit
-// held in a variable, or a size written in another file type.
+// followed by a size unit (`{size} MB`), a template-literal interpolation followed by one
+// (`${…} MB`, holding at most one level of `{…}` inside it), a quoted size unit on its own (`"MB"`,
+// but not `"GB"` given to a name starting `country`, the United Kingdom's code), and an
+// `Intl.NumberFormat` byte unit (`unit: "megabyte"`). Test files, `test`/`testing` folders and each
+// app's or package's `scripts` folder are not read. Any other copy passes: arithmetic such as
+// `/ 1e6` or `/ (1024 * 1024)` feeding a sentence, `toLocaleString` on a byte count, a unit inside a
+// longer string (`"3 MB"`), a unit joined on with `+`, an interpolation nesting braces two deep, a
+// unit held in a variable, or a size written in another file type.
 import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
@@ -14,6 +16,7 @@ const root = join(import.meta.dirname, "..");
 const SHARED = "packages/shared/src/bytes-format.ts";
 const COPIES = [
   /(?<!\$)\{\w+\}\s*(?:B|kB|KB|MB|GB|bytes)\b/g,
+  /(?<=\$\{[^{}`]*(?:\{[^{}`]*\}[^{}`]*)*)\}\s*(?:kB|KB|MB|GB|KiB|MiB|GiB)\b/g,
   /(?<![cC]ountry\w*\s*[:=]\s*)["'`](?:kB|KB|MB|GB|KiB|MiB|GiB)["'`]/g,
   /unit:\s*["'](?:kilo|mega|giga|tera)?byte["']/g,
 ];
@@ -26,7 +29,9 @@ it("writes every file size on screen through the shared formatBytes", () => {
     .split("\0")
     .filter(
       (file) =>
-        file.endsWith(".ts") && file !== SHARED && !/\.test\.ts$|\/(?:test|testing)\//.test(file),
+        file.endsWith(".ts") &&
+        file !== SHARED &&
+        !/\.test\.ts$|\/(?:test|testing)\/|^(?:apps|packages)\/[^/]+\/scripts\//.test(file),
     );
   const copies = files.flatMap((file) => {
     const source = readFileSync(join(root, file), "utf8");
