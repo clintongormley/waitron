@@ -1292,7 +1292,27 @@ describe("till-lock-screen", () => {
       }
     });
 
-    it("draws Check again like the panel's own buttons: large, filled and worded the other way round", async () => {
+    it("offers one Try again, which asks the boxes again, and no Check again", async () => {
+      const before = currentLocale();
+      onTestFinished(() => setLocale(before));
+      setLocale("en-GB");
+      const { el, panel } = await mountPanel();
+      const checks = vi.fn();
+      el.addEventListener("check-again", checks);
+      const labelled = (word: string) =>
+        [
+          ...panel.querySelectorAll<Updating>("wt-button"),
+          ...panel.shadowRoot!.querySelectorAll<Updating>("wt-button"),
+        ].filter((button) => button.textContent!.trim() === word);
+
+      expect(labelled("Check again")).toHaveLength(0);
+      const tryAgain = labelled("Try again");
+      expect(tryAgain).toHaveLength(1);
+      (await nativeButton(tryAgain[0]!)).click();
+      expect(checks).toHaveBeenCalledOnce();
+    });
+
+    it("draws Try again like the panel's own buttons: large, filled and worded the other way round", async () => {
       const { panel } = await mountPanel();
       const checkAgain = await nativeButton(panel.querySelector("[data-check-again]")!);
       const switchButton = await nativeButton(
@@ -1313,7 +1333,7 @@ describe("till-lock-screen", () => {
       ]);
     });
 
-    it("gives Check again a hover cue that keeps its label's colours", async () => {
+    it("gives Try again a hover cue that keeps its label's colours", async () => {
       const { panel } = await mountPanel();
       const checkAgain = await nativeButton(panel.querySelector("[data-check-again]")!);
       const resting = getComputedStyle(checkAgain);

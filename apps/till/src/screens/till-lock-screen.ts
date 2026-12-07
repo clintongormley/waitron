@@ -22,6 +22,7 @@ import { pressIfEnabled } from "../state/pad-keys.js";
 import type { StringKey } from "../i18n/strings.js";
 import "../widgets/numeric-pad.js";
 import { chooserStyles, PHONE_WIDTH } from "../widgets/chooser-styles.js";
+import { listReadShapes } from "@waitron/ui/src/first-read-notice.js";
 import { firstReadNotice, firstReadNoticeStyles } from "../widgets/first-read-notice.js";
 import { themeChooser } from "../widgets/theme-chooser.js";
 import "../widgets/about-button.js";
@@ -693,7 +694,7 @@ export class TillLockScreen extends LitElement {
         this.serverWaiting
           ? html`<p class="servers status" role="status" data-server-status>
               <wt-button variant="secondary" size="lg" data-check-again @click=${this.#checkAgain}
-                >${t("server.check_again")}</wt-button
+                >${t("server.try_again")}</wt-button
               >
             </p>`
           : nothing
@@ -757,7 +758,8 @@ export class TillLockScreen extends LitElement {
       return html`<p class="status" role="status">${t("login.loading")}</p>`;
     }
     if (this.staff.length === 0) {
-      if (this.errorKey === "login.load_failed" && this.#noBoxCausedFailure()) return nothing;
+      if (this.errorKey === "login.load_failed" && this.#noBoxCausedFailure())
+        return listReadShapes();
       return this.errorKey
         ? html`<p class="status error" role="alert">
             ${this.errorKey === "storage.disk_full" ? codeMessage(this.errorKey) : t(this.errorKey)}

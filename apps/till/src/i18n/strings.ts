@@ -2908,7 +2908,6 @@ export const en = {
   // Server status
   "server.waiting_sales": "No box is taking sales right now.",
   "server.checking_backup": "The box is checking its backup before taking sales.",
-  "server.check_again": "Check again",
   "server.cover.unreachable.heading": "Can't reach the box",
   "server.cover.unreachable.description":
     "It may be restarting, or this device may be off the venue's WiFi.",
@@ -5953,7 +5952,6 @@ export const es: Record<StringKey, string> = {
   "server.waiting_sales": "Ningún servidor acepta ventas ahora mismo.",
   "server.checking_backup":
     "El servidor está comprobando su copia de seguridad antes de aceptar ventas.",
-  "server.check_again": "Comprobar de nuevo",
   "server.cover.unreachable.heading": "No se puede conectar con el\u00a0servidor",
   "server.cover.unreachable.description":
     "Puede que se esté reiniciando o que este dispositivo no esté conectado a la red WiFi del local.",
