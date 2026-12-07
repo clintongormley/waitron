@@ -1,6 +1,7 @@
 import type { PlanRect } from "@waitron/ui";
 import "@waitron/ui/src/components/wt-lozenge.js";
 import {
+  floorCollectionMark,
   floorOtherZone,
   pendingFloorControls,
   floorZoneControls,
@@ -998,6 +999,7 @@ export class TillFloorScreen extends LitElement {
           stations: this.#zone.collection.map(([row]) => ({
             id: row!.station.stationId,
             name: row!.station.stationName,
+            mark: floorCollectionMark(row!, this.#drawnAt),
           })),
           select: (station) => {
             this.refusal = null;

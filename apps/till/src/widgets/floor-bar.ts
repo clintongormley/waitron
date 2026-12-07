@@ -8,7 +8,7 @@ import type { TillFloorScreen } from "../screens/till-floor-screen.js";
 import type { FloorZone, TableState } from "../api/floor-api.js";
 import type { CounterReadyZone } from "../state/counter-ready.js";
 import { helpBadgeLabel, helpText, type HelpKey } from "../i18n/help-strings.js";
-import { countText, t } from "../i18n/t.js";
+import { countText, elapsedAgo, t } from "../i18n/t.js";
 import type { BarTable } from "../state/bar-tables.js";
 import type { TillClockAction } from "../state/clocking.js";
 import {
@@ -22,6 +22,7 @@ import {
 
 import { floorBreakStrip } from "./floor-clock-controls.js";
 import { floorMenuLayers, type FloorMenuLayer } from "./floor-menu-layers.js";
+import { collectedMinutes, type FloorCollectionJob } from "../state/floor-jobs.js";
 
 import "@waitron/ui/src/components/wt-menu-row.js";
 
@@ -374,7 +375,7 @@ export function floorZoneControls(
     layout?: FloorMenuLayer;
     collection?: {
       active: FloorCollectionChoice | null;
-      stations: readonly FloorCollectionChoice[];
+      stations: readonly (FloorCollectionChoice & { mark: ZoneJob })[];
       select: (station: FloorCollectionChoice) => void;
     };
   },
@@ -471,11 +472,14 @@ export function floorZoneControls(
                             type="button"
                             role="menuitemradio"
                             data-row-choice
+                            data-floor-collection-station
                             aria-checked=${String(selectedStation?.id === station.id)}
-                            @click=${() => collection.select(station)}
+                            @click=${() => collection.select({ id: station.id, name: station.name })}
                           >
                             <wt-icon data-row-check name="menu-check" size="lg"></wt-icon>
-                            <wt-menu-row label=${station.name}></wt-menu-row>
+                            <wt-menu-row label=${station.name}
+                              >${zoneMark(station.mark)}</wt-menu-row
+                            >
                           </button>`,
                       )}
                     </div>
@@ -622,4 +626,14 @@ export function floorZoneMarks(
     });
   }
   return marks;
+}
+
+export function floorCollectionMark({ station, since }: FloorCollectionJob, now: number): ZoneJob {
+  const action = t("floor.job_collect_short");
+  if (!Number.isFinite(since)) return { kind: "ready", words: action };
+  return {
+    kind: "ready",
+    words: `${action} ${elapsedAgo(since, now)}`,
+    warning: collectedMinutes(since, now) >= station.readyWarningAfterMinutes,
+  };
 }

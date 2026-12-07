@@ -5,6 +5,7 @@ import type { TableSignal } from "@waitron/shared";
 import { balanceOf } from "../test/bill-pay-app.js";
 import { deferred } from "../test/clock-app.js";
 import { deviceZonesFixture } from "../test/device-zones.js";
+import { asPage } from "../test/page-layout.js";
 import {
   api,
   checkBill,
@@ -383,6 +384,7 @@ it("shows the chosen collection station across the device’s zones until staff 
   const tableItems = [...items, ...kitchenItems];
   const barRow = {
     ...bar,
+    oldestReadyAt: new Date(Date.now() - 9 * 60_000).toISOString(),
     collection: { ...bar.collection!, items: tableItems, stationItems: items },
   };
   const kitchen: TableSignal = {
@@ -428,14 +430,15 @@ it("shows the chosen collection station across the device’s zones until staff 
   });
 
   await page.getByRole("button", { name: "Comedor", exact: true }).click();
-  await page.getByRole("menuitemradio", { name: "Bar" }).click();
+  await page.getByRole("menuitemradio", { name: /Bar.*Collect.*min ago/ }).click();
   const heading = page.getByRole("heading", { name: "Bar", exact: true });
-  const table4 = page.getByRole("button", { name: "Collect · Table 4", exact: true });
+  const table4 = page.getByRole("button", { name: "Collected · Table 4", exact: true });
   const table7Row = page.getByRole("button", { name: /Table 7.*Terrace.*Lager/ });
   await expect.element(heading).toBeVisible();
+  await expect.element(page.getByText("To collect · 2 tables", { exact: true })).toBeVisible();
   await expect.element(table4).toBeVisible();
   await expect.element(table7Row).toBeVisible();
-  expect(page.getByRole("button", { name: "Collect · Table 8", exact: true }).query()).toBeNull();
+  expect(page.getByRole("button", { name: "Collected · Table 8", exact: true }).query()).toBeNull();
   expect(page.getByRole("button", { name: "Map", exact: true }).query()).toBeNull();
 
   (table4.element() as HTMLElement).focus();
@@ -450,6 +453,29 @@ it("shows the chosen collection station across the device’s zones until staff 
   await page.getByRole("menuitemradio", { name: "Comedor", exact: true }).click();
   await expect.element(page.getByRole("button", { name: "Comedor", exact: true })).toBeVisible();
   await expect.element(heading).not.toBeInTheDocument();
+});
+
+it("fits three station rows above the footer on a sideways 844 × 390 demo till", async () => {
+  await pageAt(844, 390);
+  const { el, host } = await mountApp({
+    getTill: vi.fn(async () => ({ ...till, formFactor: "pos", onboardingIntent: "demo" })),
+    getTablesState: vi.fn(async () => [
+      seated({ signals: [ready] }),
+      { ...table7, signals: [ready] },
+      seated({ id: "t9", label: "9", signals: [ready] }, { id: "v9", tableIds: ["t9"] }),
+    ]),
+  });
+  asPage(host, el);
+  await toFloor(el);
+  await page.getByRole("button", { name: "Comedor", exact: true }).click();
+  await page.getByRole("menuitemradio", { name: "Bar Collect", exact: true }).click();
+  await expect.element(page.getByText("To collect · 3 tables", { exact: true })).toBeVisible();
+  const rows = floor(el)!.shadowRoot!.querySelectorAll(".station-collection [data-job=ready]");
+  const footer = shell(el).shadowRoot!.querySelector("[data-floor-bar]")!;
+  expect(rows).toHaveLength(3);
+  expect(rows[2]!.getBoundingClientRect().bottom).toBeLessThanOrEqual(
+    footer.getBoundingClientRect().top - 12,
+  );
 });
 
 it("collects the table across stations and restores both rows with one Undo", async () => {
@@ -493,9 +519,10 @@ it("collects the table across stations and restores both rows with one Undo", as
   expect(markServed.mock.calls).toEqual([
     ["v1", tableItems, { expectedPartyRevision: 3, submissionId: expect.any(String) }],
   ]);
-  await expect.element(page.getByText("1.5 Lager", { exact: true })).not.toBeInTheDocument();
-  await expect.element(page.getByText("1 Bravas", { exact: true })).not.toBeInTheDocument();
+  await expect.element(page.getByText("1.5 × Lager", { exact: true })).not.toBeInTheDocument();
+  await expect.element(page.getByText("1 × Bravas", { exact: true })).not.toBeInTheDocument();
   await expect.element(page.getByText("Collected for Table 4", { exact: true })).toBeVisible();
+  expect(floor(el)!.shadowRoot!.querySelector('wt-toast[variant="bar"]')).toBeVisible();
   const scroller = shell(el).shadowRoot!.querySelector("main")!;
   scroller.scrollTop = scroller.scrollHeight;
   expect(scroller.scrollTop).toBeGreaterThan(0);
@@ -571,6 +598,6 @@ it("shows a collection refusal and refreshes without offering Undo", async () =>
 
 it("leaves collection rows openable on a profile that cannot hand over orders", async () => {
   await phone({}, ["take-orders"]);
-  await expect.element(page.getByRole("button", { name: /4.*1.5 Lager/ })).toBeVisible();
+  await expect.element(page.getByRole("button", { name: /4.*1\.5 × Lager/ })).toBeVisible();
   expect(collect().query()).toBeNull();
 });

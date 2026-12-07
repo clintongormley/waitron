@@ -145,8 +145,8 @@ Usa la etiqueta de platos listos de cada estación en **Mesas** para decidir qu�
 Una ración vendida por peso o medida muestra **1**, y tres raciones enteras muestran **3**.
 Para ver los platos de una estación en todas tus zonas de mesas, abre el selector de zonas en
 **Mesas** y elige la estación en **Para recoger**. Las mesas que más llevan esperando aparecen
-primero. Toca **Entregar** para marcar como servidos los platos de esa fila que estén listos por
-completo. Si un plato tiene partes en dos estaciones, **Entregar** marca el plato entero como
+primero. Toca **Recogido** para marcar como servidos los platos de esa fila que estén listos por
+completo. Si un plato tiene partes en dos estaciones, **Recogido** marca el plato entero como
 servido cuando ambas partes están listas. Toca la fila para abrir el pedido de la mesa. El botón
 **Recogido** de la lista de mesas abarca todos los platos de la mesa que estén listos por completo.
 

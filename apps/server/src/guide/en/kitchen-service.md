@@ -127,9 +127,9 @@ still needs serving. **Serve all** in a fired heading marks the dishes under it 
 Use each station’s ready chip on **Tables** to choose what to collect there. A weighed or measured
 serving shows **1**, and three whole portions show **3**.
 To see one station’s dishes across your table zones, open the zone picker on **Tables** and choose
-the station under **To collect**. The longest waits appear first. Tap **Collect** to mark the fully
+the station under **To collect**. The longest waits appear first. Tap **Collected** to mark the fully
 ready dishes on that row as served. If a dish has parts at two stations, it is ready to collect
-once both parts are ready, and **Collect** marks the whole dish served. Tap the row to open the
+once both parts are ready, and **Collected** marks the whole dish served. Tap the row to open the
 table’s order. The Floor list’s **Collected** button covers all fully ready dishes at the table.
 
 When you serve one of two dishes on a line, the pass shows the one still to serve. Undo restores
