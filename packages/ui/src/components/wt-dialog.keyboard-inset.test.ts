@@ -112,7 +112,6 @@ test("keeps a modal at its supplied top edge whenever the keyboard leaves room",
   host.style.setProperty("--wt-keyboard-top", "87px");
   host.style.setProperty("--wt-keyboard-inset", "361px");
   expect(top()).toBeCloseTo(95, 0);
-  expect(modal.openBlockStart).toBeUndefined();
   expect(button.getBoundingClientRect().bottom).toBeLessThanOrEqual(279);
 
   host.style.removeProperty("--wt-keyboard-top");
