@@ -2352,14 +2352,21 @@ describe("till-app: Print the bill with dishes not served", () => {
       .poll(() => text(warning(el)?.querySelector("[data-print-choice-refusal]")))
       .toContain(codeMessage("group.not_found"));
     expect(text(warning(el))).toContain("Paella");
-    const announcement = warning(el)!.querySelector('[data-print-served] [role="status"]');
+    const toast =
+      warning(el)!.querySelector<HTMLElementTagNameMap["wt-toast"]>("[data-print-served]")!;
+    await toast.updateComplete;
+    const announcement = toast.shadowRoot!.querySelector('[role="status"]');
     expect(announcement?.textContent?.trim()).toBe("");
     mark.click();
     await expect.poll(() => text(warning(el)?.querySelector("ul"))).not.toContain("Paella");
     expect(text(warning(el))).toContain("Ribeye");
     expect(announcement!.textContent?.trim()).toBe("Paella served");
-    const undo = warning(el)!.querySelector<HTMLElement>("[data-print-served] [data-undo-served]");
-    await userEvent.click(undo!);
+    const undo = toast.querySelector<HTMLButtonElement>("button[data-undo-served]")!;
+    expect(
+      getComputedStyle(toast.shadowRoot!.querySelector('[part="toast"]')!).backgroundColor,
+    ).toBe("rgb(35, 31, 32)");
+    expect(getComputedStyle(undo).color).toBe("rgb(127, 211, 234)");
+    await userEvent.click(undo);
     await expect
       .poll(() => unmarkServed.mock.calls.map((call) => call.slice(0, 2)))
       .toEqual([["v1", [{ lineId: "line-1", quantity: "1" }]]]);

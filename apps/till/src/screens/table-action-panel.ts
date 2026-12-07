@@ -82,21 +82,7 @@ export const tableActionPanelStyles = css`
   }
 
   .print-served {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: var(--wt-space-2);
-    min-block-size: calc(var(--wt-tap-min) + var(--wt-space-2));
     margin: 0 var(--wt-space-3) calc(var(--wt-space-2) + var(--wt-space-1) / 2);
-    padding-inline: var(--wt-space-3);
-    border-radius: calc(var(--wt-radius-md) + var(--wt-field-line-width-active));
-    background: var(--wt-color-text);
-    color: var(--wt-color-surface);
-    box-shadow: var(--wt-shadow-2);
-  }
-
-  .print-served wt-button {
-    --wt-action-text: var(--wt-color-surface);
   }
 `;
 

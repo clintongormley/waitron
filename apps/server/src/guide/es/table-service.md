@@ -1091,7 +1091,8 @@ la cuenta sin imprimir. Si los clientes ya han tomado esos platos, elige **Marca
 servidos** si aparece y vuelve a elegir **Imprimir la cuenta**. Si no, elige **Imprimir de todos
 modos**: un plato que al final no llegue se devuelve después del cobro con [Devolución desde un ticket](table-service.md#give-money-back). En una factura completa a nombre
 de un cliente, esa devolución emite una factura rectificativa, así que en esas cuentas quita antes de
-imprimir los platos que puedan no llegar.
+imprimir los platos que puedan no llegar. Si marcas un plato como servido por error, toca
+**Deshacer** al pie del panel.
 
 Una cuenta impresa no admite más platos. Si los clientes piden algo más, ponlo en **+ Cuenta
 nueva**.

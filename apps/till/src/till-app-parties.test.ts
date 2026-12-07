@@ -10778,10 +10778,12 @@ describe("till-app: Current orders", () => {
           await flush(el);
           const toast = notice(el);
           await toast.updateComplete;
-          const button = undo(el);
-          const native = button.shadowRoot!.querySelector<HTMLButtonElement>("button")!;
+          const native = toast.querySelector<HTMLButtonElement>("button[data-undo-served]")!;
+          const bar = toast.shadowRoot!.querySelector<HTMLElement>('[part="toast"]')!;
           const close = toast.shadowRoot!.querySelector<HTMLButtonElement>(".close")!;
           expect(innerWidth).toBe(width);
+          expect(getComputedStyle(bar).backgroundColor).toBe("rgb(35, 31, 32)");
+          expect(getComputedStyle(native).color).toBe("rgb(127, 211, 234)");
           expect(close.getAttribute("aria-label")).toBe(locale === "es" ? "Cerrar" : "Close");
           await expect.element(native).toHaveAccessibleName(locale === "es" ? "Deshacer" : "Undo");
           expect(toast.message).toBe(locale === "es" ? "Vino · Servido" : "Vino · Served");

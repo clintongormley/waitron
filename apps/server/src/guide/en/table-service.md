@@ -1023,7 +1023,7 @@ without printing. If the guests have had the dishes, choose **Mark sent dishes s
 appears, then **Print the bill** again. Otherwise choose **Print anyway**: a dish that then never comes is refunded after payment with
 [Refund from a receipt](table-service.md#give-money-back). On a full invoice naming a customer,
 that refund issues a corrective invoice, so on one of those take off any dish that may not come
-before you print.
+before you print. If you mark a dish served by mistake, tap **Undo** at the bottom of the panel.
 
 A printed bill takes no more dishes. If the guests order something else, put it on **+ New bill**.
 

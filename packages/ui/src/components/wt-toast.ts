@@ -11,8 +11,8 @@ export type WtToastVariant = "notice" | "bar";
  * A brief notice. Both live regions are always in the document, so a screen reader announces the
  * message when it appears. Positioning belongs to the consumer. While the most recently opened
  * modal window is one it is not inside, an open toast waits unseen, and its countdown with it: that
- * window makes everything outside it impossible to press. A `bar` has a plain-text message and
- * only its slotted action to press. Its owner opens it with `duration=0` and closes it.
+ * window makes everything outside it impossible to press. A `bar` has a plain-text message,
+ * a slotted action and a close button when given a label. Its owner controls its lifetime.
  */
 @customElement("wt-toast")
 export class WtToast extends LitElement {
@@ -80,6 +80,10 @@ export class WtToast extends LitElement {
         font: inherit;
         font-weight: var(--wt-font-weight-bold);
         cursor: pointer;
+      }
+      :host([variant="bar"]) ::slotted(button[slot="action"]:disabled) {
+        opacity: var(--wt-opacity-disabled);
+        cursor: default;
       }
     `,
   ];
@@ -185,17 +189,27 @@ export class WtToast extends LitElement {
     this.#close();
   }
 
+  #closeButton() {
+    return html`<button
+      class="close"
+      type="button"
+      aria-label=${this.closeLabel}
+      @click=${this.#onClose}
+    >
+      <wt-icon name="close"></wt-icon>
+    </button>`;
+  }
+
   #barContent() {
-    return html`<span class="message">${this.message}</span><slot name="action"></slot>`;
+    return html`<span class="message">${this.message}</span><slot name="action"></slot>${
+        this.closeLabel ? this.#closeButton() : nothing
+      }`;
   }
 
   #noticeContent() {
     const text = this.message;
     return html`<button class="message" type="button" @click=${this.#onMessage}>${text}</button>
-      <slot name="action"></slot>
-      <button class="close" type="button" aria-label=${this.closeLabel} @click=${this.#onClose}>
-        <wt-icon name="close"></wt-icon>
-      </button>`;
+      <slot name="action"></slot>${this.#closeButton()}`;
   }
 
   override render() {
