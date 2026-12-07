@@ -1,43 +1,28 @@
 import { LitElement, css, html } from "lit";
-import { live } from "lit/directives/live.js";
 import { customElement, property, state } from "lit/decorators.js";
 import { trackDialog } from "./track-dialog.js";
 import { baseStyles, focusFirstInvalid, draftScopeFor, saveActionState } from "@waitron/ui";
-import type { WtDialog, DraftScope, LeaveCoordinator, LeaveReason } from "@waitron/ui";
-import "@waitron/ui/src/components/wt-form-actions.js";
-import {
-  countOf,
-  decreaseLabel,
-  focusCountRow,
-  increaseLabel,
-  submitCountOnEnter,
-  textOf,
-} from "./count-row.js";
+import type { DraftScope, LeaveCoordinator, LeaveReason } from "@waitron/ui";
+import "@waitron/ui/src/components/wt-step-sheet.js";
+import "@waitron/ui/src/components/wt-foot-button-bar.js";
+import { floorQuestionStyles, floorSeatCount, seatsFrom } from "./floor-question.js";
+import { focusCountRow, submitCountOnEnter, textOf } from "./count-row.js";
 import { t } from "../i18n/t.js";
 
 export interface TodaySeatsDetail {
   seats: number;
 }
 
-const SEATS_MAX = 999;
-
-function seatsFrom(value: string): number | null {
-  const trimmed = value.trim();
-  if (!/^\d+$/.test(trimmed)) return null;
-  const seats = Number(trimmed);
-  return seats >= 1 && seats <= SEATS_MAX ? seats : null;
-}
-
 @customElement("till-today-seats-dialog")
 export class TillTodaySeatsDialog extends LitElement {
   static override styles = [
     baseStyles,
+    floorQuestionStyles,
     css`
-      .fields {
-        display: flex;
-        flex-direction: column;
-        gap: var(--wt-space-4);
-        --wt-count-row-inset: 0;
+      .question {
+        margin: 0;
+        color: var(--wt-color-text-muted);
+        font-size: calc(var(--wt-font-size-md) + var(--wt-field-line-width-active));
       }
     `,
   ];
@@ -45,6 +30,7 @@ export class TillTodaySeatsDialog extends LitElement {
   @property() heading = "";
   @property({ attribute: false }) seats: number | null = null;
   @property() action: "join" | "save" = "save";
+  @property({ attribute: false }) guestCount: number | null = null;
 
   @state() private value = "";
   @state() private attempted = false;
@@ -52,8 +38,6 @@ export class TillTodaySeatsDialog extends LitElement {
   #scope?: DraftScope<string>;
   #leave?: LeaveCoordinator;
   #baseline?: string;
-  readonly #beforeClose = async (reason: LeaveReason): Promise<boolean> =>
-    (await this.#leave!.request({ scopes: [this], reason, proceed() {} })) === "proceeded";
 
   override connectedCallback(): void {
     super.connectedCallback();
@@ -89,7 +73,7 @@ export class TillTodaySeatsDialog extends LitElement {
   }
 
   override async firstUpdated(): Promise<void> {
-    await this.renderRoot.querySelector<WtDialog>("wt-dialog")!.updateComplete;
+    await this.renderRoot.querySelector("wt-step-sheet")!.updateComplete;
     await focusCountRow(this.renderRoot.querySelector("wt-count-row")!);
   }
 
@@ -135,14 +119,14 @@ export class TillTodaySeatsDialog extends LitElement {
     );
   }
 
-  #cancel(): void {
+  async #cancel(reason: LeaveReason): Promise<void> {
     if (!this.isConnected || !this.active) return;
-    void this.shadowRoot!.querySelector<WtDialog>("wt-dialog")!.requestClose("cancel");
-  }
-
-  #closed(event: Event): void {
-    event.stopPropagation();
-    if (event.target !== event.currentTarget || !this.isConnected || !this.active) return;
+    if (
+      this.#leave &&
+      (await this.#leave.request({ scopes: [this], reason, proceed() {} })) !== "proceeded"
+    )
+      return;
+    if (!this.isConnected || !this.active) return;
     this.active = false;
     this.#scope?.dispose();
     this.#scope = undefined;
@@ -152,38 +136,35 @@ export class TillTodaySeatsDialog extends LitElement {
   override render() {
     const invalid = this.#invalid();
     const actionState = this.#actionState();
-    return html`<wt-dialog
+    return html`<wt-step-sheet
       ${trackDialog()}
+      modal
+      centered
       .open=${this.active}
-      .beforeClose=${this.#leave ? this.#beforeClose : undefined}
-      .heading=${this.heading}
-      @wt-close=${(event: Event) => this.#closed(event)}
+      aria-label=${this.heading}
+      @wt-step-sheet-dismiss=${(
+        event: CustomEvent<{ reason: "escape" | "backdrop" | "swipe" }>,
+      ) => {
+        event.stopPropagation();
+        void this.#cancel(event.detail.reason === "swipe" ? "cancel" : event.detail.reason);
+      }}
     >
+      <h2 slot="heading">${this.heading}</h2>
       <div class="fields">
-        <wt-count-row
-          name="seats"
-          required
-          .min=${1}
-          .max=${SEATS_MAX}
-          .label=${t("floor.seats_label")}
-          .requiredLabel=${t("form.required")}
-          .decreaseLabel=${decreaseLabel}
-          .increaseLabel=${increaseLabel}
-          .value=${live(countOf(this.value))}
-          .error=${this.#error()}
-          @wt-count-change=${(event: CustomEvent<{ value: number | null }>) => this.#onCount(event)}
-          @keydown=${(event: KeyboardEvent) =>
-            submitCountOnEnter(
-              event,
-              this.shadowRoot!.querySelector<HTMLElement>("[data-seats-action]"),
-            )}
-        ></wt-count-row>
-        <wt-form-actions>
+        <p class="question">${t("floor.seats_question")}</p>
+        ${floorSeatCount({
+          value: this.value,
+          error: this.#error(),
+          guestCount: this.guestCount,
+          onChange: (event) => this.#onCount(event),
+          onKeydown: (event) =>
+            submitCountOnEnter(event, this.renderRoot.querySelector("[data-seats-action]")),
+        })}
+        <wt-foot-button-bar layout="row">
           <wt-button
-            slot="cancel"
             data-seats-cancel
             variant="secondary"
-            @click=${() => this.#cancel()}
+            @click=${() => void this.#cancel("cancel")}
           >
             ${t("action.cancel")}
           </wt-button>
@@ -195,9 +176,9 @@ export class TillTodaySeatsDialog extends LitElement {
           >
             ${t(this.action === "join" ? "floor.seats_join" : "floor.seats_save")}
           </wt-button>
-        </wt-form-actions>
+        </wt-foot-button-bar>
       </div>
-    </wt-dialog>`;
+    </wt-step-sheet>`;
   }
 }
 

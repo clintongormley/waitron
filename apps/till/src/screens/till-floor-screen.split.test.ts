@@ -1,3 +1,8 @@
+import {
+  splitChoiceError,
+  splitChoices,
+  chooseSplitParts,
+} from "../widgets/split-joined-dialog.test-helpers.js";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { cleanupWidgets, mountWidget } from "../widgets/test-helpers.js";
 import { setLocale } from "../i18n/t.js";
@@ -69,6 +74,7 @@ const twoJoined = () => [
   ...floor(),
   table("b1", "Bar 1", 40, { joinId: "h", joinName: "Bar table" }),
   table("b2", "Bar 2", 42, { joinId: "h", joinName: "Bar table" }),
+  table("b3", "Bar 3", 44, { joinId: "h", joinName: "Bar table" }),
 ];
 
 function stubApi() {
@@ -133,14 +139,10 @@ const windowOf = (el: TillFloorScreen) =>
     "till-split-joined-dialog",
   );
 
-const pickError = (el: TillFloorScreen) =>
-  windowOf(el)!.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-combobox"]>("wt-combobox")!
-    .error;
+const pickError = (el: TillFloorScreen) => splitChoiceError(windowOf(el)!);
 
 const footError = (el: TillFloorScreen) =>
-  windowOf(el)!.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-form-actions"]>(
-    "wt-form-actions",
-  )!.error;
+  windowOf(el)!.renderRoot.querySelector("[data-split-refusal]")?.textContent?.trim() ?? "";
 
 function countRefreshes(el: TillFloorScreen): { count: number } {
   const seen = { count: 0 };
@@ -407,8 +409,7 @@ describe("till-floor-screen: splitting a saved ordinary group", () => {
       expect(windowOf(el)).toBeNull();
 
       const bar = await openSplit(el, "b1");
-      const pick = bar.shadowRoot!.querySelector("wt-combobox")!;
-      send(pick, "wt-change", { values: ["b1"] });
+      await chooseSplitParts(bar, ["b1"]);
       await settle(el);
       await bar.updateComplete;
 
@@ -420,7 +421,11 @@ describe("till-floor-screen: splitting a saved ordinary group", () => {
       expect(bar.joined.id).toBe("b1");
       expect(bar.busy).toBe(false);
       expect(bar.refusal).toBeNull();
-      expect(pick.values).toEqual(["b1"]);
+      expect(
+        splitChoices(bar)
+          .filter((choice) => choice.checked)
+          .map((choice) => choice.value),
+      ).toEqual(["b1"]);
       expect(floorRefusal(el)).toBeNull();
     },
   );
@@ -545,9 +550,6 @@ describe("till-floor-screen: Split tables… on a group", () => {
     expect(opened.joined.id).toBe("bar");
     expect(opened.name).toBe("Bar+Counter 3+Counter 4+Counter 5");
     expect(opened.parts.map((each) => each.id)).toEqual(["bar", "c3", "c4", "c5"]);
-    expect(opened.seatsRequired).toBe(false);
-    expect(opened.asksSeats(["c3", "c4", "c5"])).toBe(true);
-    expect(opened.asksSeats(["c3", "c4"])).toBe(true);
   });
 
   it("Split with Bar ticked sends Bar off the group with seats for the remaining group, closes the window and re-reads the floor", async () => {
@@ -589,42 +591,28 @@ describe("till-floor-screen: Split tables… on a group", () => {
     expect(floorRefusal(el)).toBeNull();
   });
 
-  for (const code of ["merge.seats_required", "merge.seats_required"]) {
-    it(`a ${code} refusal asks for seats, required, and says why at the window's foot`, async () => {
-      const api = stubApi();
-      api.splitOffToday.mockRejectedValueOnce({ code });
-      const el = await mount(groupFloor(), api);
-      const opened = await openSplit(el, "bar");
-      send(opened, "split-joined-confirm", { partIds: ["bar"], seats: null });
-      await settle(el);
-      expect(windowOf(el)).toBe(opened);
-      expect(opened.seatsRequired).toBe(true);
-      await opened.updateComplete;
-      expect(opened.shadowRoot!.querySelector("[name=seats]")).not.toBeNull();
-      expect(footError(el)).toBe(codeMessage(code));
-    });
-  }
-
-  it("keeps Seats required after a seats_required refusal is followed by a member_invalid one", async () => {
+  it("shows a seats refusal on the seats step and a later selection refusal back at the choices", async () => {
     const api = stubApi();
     api.splitOffToday
       .mockRejectedValueOnce({ code: "merge.seats_required" })
       .mockRejectedValueOnce({ code: "merge.member_invalid", field: "partIds" });
     const el = await mount(groupFloor(), api);
     const opened = await openSplit(el, "bar");
-    send(opened, "split-joined-confirm", { partIds: ["bar"], seats: null });
-    await settle(el);
-    send(opened, "split-joined-confirm", { partIds: ["c5"], seats: 8 });
-    await settle(el);
-    expect(api.splitOffToday).toHaveBeenCalledTimes(2);
-    expect(windowOf(el)).toBe(opened);
-    expect(opened.seatsRequired).toBe(true);
+    await chooseSplitParts(opened, ["c5"]);
+    const confirm = () =>
+      opened.renderRoot.querySelector<HTMLElement>("[data-split-action]")!.click();
+    confirm();
     await opened.updateComplete;
-    const seats = opened.shadowRoot!.querySelector<HTMLElement & { required: boolean }>(
-      "[name=seats]",
-    );
-    expect(seats).not.toBeNull();
-    expect(seats!.required).toBe(true);
+    confirm();
+    await settle(el);
+    expect(windowOf(el)).toBe(opened);
+    expect(opened.renderRoot.querySelector("[name=seats]")).not.toBeNull();
+    expect(footError(el)).toBe(codeMessage("merge.seats_required"));
+    confirm();
+    await settle(el);
+    expect(windowOf(el)).toBe(opened);
+    expect(pickError(el)).toBe(codeMessage("merge.member_invalid"));
+    expect(opened.renderRoot.querySelector("[name=seats]")).toBeNull();
   });
 
   it("lists the group as the floor reads it while the window is open", async () => {

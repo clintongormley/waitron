@@ -43,6 +43,18 @@ describe("counting", () => {
     expect(Math.abs(box.right - (el.getBoundingClientRect().right - 20))).toBeLessThan(1);
   });
 
+  it("uses the requested size for the round stepper's buttons and count", async () => {
+    const { el } = await countRow('label="Seats" value="2" variant="round"');
+    el.style.setProperty("--wt-stepper-round-size", "64px");
+    el.style.setProperty("--wt-stepper-round-number", "48px");
+    const control = stepper(el);
+    await control.updateComplete;
+    const plus = control.renderRoot.querySelector('button[data-step="1"]')!;
+    const count = control.renderRoot.querySelector("[aria-live]")!;
+    expect(plus.getBoundingClientRect().width).toBe(64);
+    expect(getComputedStyle(count).fontSize).toBe("48px");
+  });
+
   it("insets the row and its error by --wt-count-row-inset, from the row's edges to the label and box", async () => {
     const { el } = await countRow();
     el.style.setProperty("--wt-count-row-inset", "0px");

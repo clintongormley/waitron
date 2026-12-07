@@ -1361,10 +1361,15 @@ el panel.
 
 Arrastra una mesa o un grupo sobre otra mesa u otro grupo hasta que se resalte. Suelta y confirma.
 En una pantalla táctil, mantén pulsada la mesa un momento antes de arrastrarla. Para unir desde
-el menú, mantén pulsada una mesa sin unir, levanta el dedo y elige **Unir mesas**.
+el menú, mantén pulsada una mesa sin unir, levanta el dedo y elige **Unir mesas**. Usa **−** y **+**
+si se te pregunta cuántas plazas tiene el grupo.
 
-Para sacar mesas de un grupo, ábrelo y elige **Separar mesas…**. Marca las mesas que quieres sacar
-y confirma **Separar**. Para separar el grupo y devolver las mesas a su sitio, abre el grupo y
+Para sacar mesas de un grupo, ábrelo y elige **Separar mesas…**. Si se te pregunta en qué mesa se
+quedan los clientes, elige esa mesa. Si aparecen casillas, marca las mesas que quieres sacar.
+Pulsa **Separar**. Si quedan dos o más mesas unidas, indica sus plazas en la siguiente ventana y
+confirma.
+
+Para separar el grupo y devolver las mesas a su sitio, abre el grupo y
 elige **Volver a su sitio**. Si hay comida en camino a una mesa que volvería a quedar de
 reserva, esa mesa se queda donde está con su propio nombre. La comida sigue yendo a esa mesa,
 aunque otra mesa quede superpuesta en el plano al volver a su sitio. Busca la mesa de entrega

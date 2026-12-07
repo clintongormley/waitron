@@ -229,7 +229,7 @@ describe("till-floor-screen: dragging on today's plan", () => {
     expect(dialog).not.toBeNull();
     expect(dialog.action).toBe("join");
     expect(dialog.seats).toBe(8);
-    expect(dialog.heading).toBe("Seats for 1+2");
+    expect(dialog.heading).toBe("Join 1 and 2");
     expect(drawnAt(el, "t2")).toBe(4);
     expect(refusal(el)).toBeNull();
 
@@ -271,7 +271,7 @@ describe("till-floor-screen: dragging on today's plan", () => {
     const dialog = el.shadowRoot!.querySelector("till-today-seats-dialog")!;
     expect(dialog.action).toBe("join");
     expect(dialog.seats).toBe(10);
-    expect(dialog.heading).toBe("Seats for 1+2+3");
+    expect(dialog.heading).toBe("Join 1+2 and 3");
   });
 
   it("a re-read while the seats are asked keeps the table where it was dropped", async () => {
@@ -1213,11 +1213,7 @@ describe("till-floor-screen: today's names", () => {
     await press(el, "t5", "split-off");
     expect(splitWindow(el).name).toBe("García birthday");
     await splitWindow(el).updateComplete;
-    const options =
-      splitWindow(el).shadowRoot!.querySelector<HTMLElementTagNameMap["wt-combobox"]>(
-        "[name=split-off]",
-      )!.options;
-    expect(options.map((option) => option.label)).toEqual(["Window", "Counter 5"]);
+    expect(splitWindow(el).renderRoot.textContent).toContain("Split Window and Counter 5?");
   });
 
   it("Split tables… on a named group is headed with its name for today", async () => {

@@ -179,6 +179,25 @@ export function mergeMembersOf(tables: readonly TableState[], table: TableState)
   return joinId === null ? [table] : tables.filter((each) => each.today?.joinId === joinId);
 }
 
+export function joinSeatHeading(
+  tables: readonly TableState[],
+  moving: string,
+  target: string,
+  fallback: string,
+): string {
+  const names = [moving, target]
+    .flatMap((id) => {
+      const table = tables.find((each) => each.id === id);
+      if (!table) return [];
+      const members = mergeMembersOf(tables, table).sort((a, b) => inNumberOrder(a.label, b.label));
+      return [groupName(members)];
+    })
+    .sort(inNumberOrder);
+  return names.length === 2
+    ? fill(t("floor.join_seats_title"), { first: names[0]!, second: names[1]! })
+    : fill(t("floor.seats_title"), { table: fallback });
+}
+
 function groupOf(zoneTables: readonly TableState[], table: TableState): Group {
   const members = mergeMembersOf(zoneTables, table);
   return {
@@ -460,7 +479,6 @@ export function splitsGroup(table: TableState): boolean {
 export interface GroupSplit {
   members: TableState[];
   name: string;
-  asksSeats(staying: readonly string[]): boolean;
   /** For each party a ticked table holds, the tables it keeps, as `splitGroup` leaves them. A party
    * that would keep none is refused by the server, and one keeping a table off `zoneTables` is left
    * out rather than named wrongly. */
@@ -496,13 +514,12 @@ export function groupSplitOf(
       const names = tables.map((each) =>
         groupStays || !members.includes(each) ? shownUnder(each) : shownName(each),
       );
-      return [mergeLabel([...new Set(names)].sort(inNumberOrder))];
+      return [[...new Set(names)].sort(inNumberOrder).join(" + ")];
     });
   };
   return {
     members,
     name: groupName(members),
-    asksSeats: (staying) => staying.length >= 2,
     guestsMoveTo,
     strandsGuests: (ticked) => keptBy(ticked).some((kept) => kept.length === 0),
   };

@@ -56,6 +56,7 @@
   --wt-menu-sheet-bottom-offset: 0px;
   --wt-menu-sheet-panel-breakpoint: 480px;
   --wt-menu-sheet-panel-width: 420px;
+  --wt-choice-mark-size: 22px;
   --wt-color-sheet-pill: light-dark(var(--wt-color-surface-sunken), var(--wt-color-surface-raised));
   --wt-menu-sheet-handle-width: 40px;
   --wt-menu-sheet-handle-height: 5px;
@@ -153,6 +154,10 @@
   --wt-till-chooser-width: 32rem;
   --wt-till-chooser-dialog-width: 40rem;
   --wt-till-enrol-number-size: 4rem;
+  --wt-till-floor-question-width: 400px;
+  --wt-till-floor-seat-button-size: 64px;
+  --wt-till-floor-seat-number-size: 3rem;
+  --wt-till-floor-choice-name-size: 1.0625rem;
   --wt-till-table-card-min-width: 9rem;
   --wt-till-roster-card-min-width: 10rem;
   --wt-till-ticket-column-width: 22rem;
