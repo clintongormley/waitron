@@ -15,25 +15,17 @@ import {
 import type { DashboardApi } from "../api/client.js";
 import type { PurchaseInvoice, PurchaseInvoiceInput } from "../api/reporting-api.js";
 
+import { titleRowStyles } from "../widgets/title-row.js";
+
 @customElement("dashboard-purchases-screen")
 export class PurchasesScreen extends LitElement {
   static override styles = [
     baseStyles,
     pageTitleStyles,
+    titleRowStyles,
     css`
       :host {
         display: block;
-      }
-      .header {
-        display: flex;
-        align-items: center;
-        justify-content: space-between;
-        gap: var(--wt-space-3);
-        margin-bottom: var(--wt-space-4);
-      }
-      .title {
-        margin: 0;
-        color: var(--wt-color-text);
       }
       .prompt {
         color: var(--wt-color-text);
@@ -197,8 +189,8 @@ export class PurchasesScreen extends LitElement {
   override render(): TemplateResult {
     const hasInvoices = this.invoices.length > 0;
     return html`
-      <div class="header">
-        <h1 class="title">${t("purchase.title")}</h1>
+      <div class="heading">
+        <h1>${t("purchase.title")}</h1>
         <wt-button variant="primary" data-test="add-purchase" @click=${() => this.#openForm()}
           >${t("purchase.add")}</wt-button
         >

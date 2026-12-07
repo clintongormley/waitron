@@ -1,5 +1,5 @@
 import { readFileSync } from "node:fs";
-import { join } from "node:path";
+import { dirname, join, posix } from "node:path";
 import { expect, it } from "vitest";
 import { sourceFilesIn } from "./no-till-as-issuer.mjs";
 
@@ -126,4 +126,60 @@ it("uses the shared title style in dashboard, module and setup literal-H1 owners
       ),
     );
   expect(failures).toEqual([]);
+});
+
+// Reads literal wrappers immediately around an h1, bare class selectors, and one level of
+// named relative CSS imports. Editor headings supplied to a template are outside this scan.
+const existingTitleRows = new Set([
+  "apps/dashboard/src/screens/courses-screen.ts:.heading",
+  "apps/dashboard/src/screens/device-profiles-screen.ts:.list-heading",
+  "apps/dashboard/src/screens/hours-approval-screen.ts:.screen",
+  "apps/dashboard/src/screens/menus-screen.ts:.header",
+  "apps/dashboard/src/screens/modules-screen.ts:.toolbar",
+  "apps/dashboard/src/screens/printers-screen.ts:.page-heading",
+  "apps/dashboard/src/screens/set-menus-screen.ts:.header",
+  "packages/bookings/src/dashboard/bookings-screen.ts:.header",
+  "packages/staffing/src/dashboard/staff-roles-screen.ts:.heading",
+]);
+
+function localTitleRows(path: string, source: string, sources: ReadonlyMap<string, string>) {
+  const wrappers = [...source.matchAll(/<div\s+class="([\w-]+)"[^>]*>\s*<h1\b/g)];
+  const styles = source.match(/static\s+(?:override\s+)?styles\s*=\s*\[([\s\S]*?)\]\s*;/)?.[1];
+  if (!wrappers.length || !styles) return [];
+  const importedStyles = [
+    ...source.matchAll(/import\s*{([^{}]*)}\s*from\s*"(\.[^"]+\.js)"/g),
+  ].flatMap(([, names, target]) => {
+    const module = sources.get(posix.join(dirname(path), target!.replace(/\.js$/, ".ts")));
+    return [...(module ?? "").matchAll(/export const (\w+) = css`([^`]*)`/g)]
+      .filter(
+        ([, name]) =>
+          name !== "titleRowStyles" &&
+          names!.split(",").some((entry) => entry.trim() === name) &&
+          new RegExp(`\\b${name}\\b`).test(styles),
+      )
+      .map(([, , css]) => css!);
+  });
+  const rules = [...source.matchAll(/css`([^`]*)`/g)].map(([, css]) => css!).concat(importedStyles);
+  return wrappers.flatMap(([, name]) =>
+    rules.some((css) =>
+      new RegExp(`\\.${name}\\s*\\{[^{}]*\\bdisplay:\\s*(?:inline-)?(?:flex|grid)\\b`).test(css),
+    )
+      ? [`${path}:.${name}`]
+      : [],
+  );
+}
+
+it("uses the shared dashboard title row instead of declaring another row layout", () => {
+  const root = join(import.meta.dirname, "..");
+  const sources = new Map(
+    sourceFilesIn(root)
+      .filter((path: string) => /\/src\/.*\.ts$/.test(path) && !path.includes(".test."))
+      .map((path: string) => [path, readFileSync(join(root, path), "utf8")]),
+  );
+  const failures = [...sources].flatMap(([path, source]) =>
+    /^(apps\/dashboard\/src\/screens\/|packages\/[^/]+\/src\/dashboard\/)/.test(path)
+      ? localTitleRows(path, source, sources)
+      : [],
+  );
+  expect(failures.filter((row) => !existingTitleRows.has(row))).toEqual([]);
 });

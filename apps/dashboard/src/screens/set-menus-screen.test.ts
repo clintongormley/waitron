@@ -134,6 +134,44 @@ it("refreshes offering links when a placement is added and removed", async () =>
   expect(lunch.elements()).toHaveLength(0);
 });
 
+it.each(["reply", "disconnect"] as const)("shows list shapes until %s", async (end) => {
+  let reply!: (menus: DashboardMenuSummary[]) => void;
+  const pending = new Promise<DashboardMenuSummary[]>((resolve) => {
+    reply = resolve;
+  });
+  history.replaceState(null, "", "/set-menus");
+  vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+  onTestFinished(() => {
+    vi.useRealTimers();
+  });
+  const { el } = await mountWidget<SetMenusScreen>("dashboard-set-menus-screen", {
+    api: {
+      liveData: new LiveData(),
+      listMenus: () => pending,
+      getContentLanguages: async () => ({ defaultLanguage: "en", languages: ["en"] }),
+    } as unknown as DashboardApi,
+  });
+  const shapes = '[aria-hidden="true"] > wt-placeholder';
+  await vi.advanceTimersByTimeAsync(1_000);
+  expect(el.shadowRoot!.querySelector(shapes)).not.toBeNull();
+  if (end === "disconnect") {
+    el.remove();
+    const update = vi.spyOn(el, "requestUpdate");
+    onTestFinished(() => {
+      update.mockRestore();
+    });
+    await vi.advanceTimersByTimeAsync(10_000);
+    expect(update).not.toHaveBeenCalled();
+    expect(el.shadowRoot!.querySelector('[data-stage="waiting"]')).toBeNull();
+  }
+  reply([daily]);
+  vi.useRealTimers();
+  if (end === "reply") {
+    await expect.element(page.getByRole("link", { name: "Open: Daily menu" })).toBeVisible();
+    expect(el.shadowRoot!.querySelector(shapes)).toBeNull();
+  }
+});
+
 it("retries a failed set menu list read and follows an offering to Structure", async () => {
   const listMenus = vi
     .fn()

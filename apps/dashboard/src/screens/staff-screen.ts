@@ -31,30 +31,22 @@ import type {
   PersonPageQuery,
 } from "../api/staff-api.js";
 
+import { titleRowStyles } from "../widgets/title-row.js";
+
 @customElement("dashboard-staff-screen")
 export class StaffScreen extends LitElement {
   static override styles = [
     baseStyles,
     pageTitleStyles,
+    titleRowStyles,
     css`
       :host {
         display: block;
-      }
-      .header {
-        display: flex;
-        align-items: center;
-        justify-content: space-between;
-        gap: var(--wt-space-3);
-        margin-bottom: var(--wt-space-4);
       }
       .actions {
         display: flex;
         align-items: center;
         gap: var(--wt-space-3);
-      }
-      .title {
-        margin: 0;
-        color: var(--wt-color-text);
       }
       .error {
         color: var(--wt-color-danger);
@@ -459,7 +451,7 @@ export class StaffScreen extends LitElement {
       await this.updateComplete;
       // The empty table's add button is gone once the person it made is listed.
       if (closed && opener?.isConnected === false)
-        this.renderRoot.querySelector<HTMLElement>(".header [data-test=add]")?.focus();
+        this.renderRoot.querySelector<HTMLElement>(".heading [data-test=add]")?.focus();
     } catch (error) {
       const code = codeOf(error);
       const email = event.detail.email.trim().toLocaleLowerCase();
@@ -542,8 +534,8 @@ export class StaffScreen extends LitElement {
     const emailNeedsAdmin =
       this.rowAction !== null && this.errorKey === "person.email_missing" && !this.canChangeEmail;
     return html`
-      <div class="header">
-        <h1 class="title">${t("staff.title")}</h1>
+      <div class="heading">
+        <h1>${t("staff.title")}</h1>
         <div class="actions">${this.#renderAdd()}</div>
       </div>
       <dashboard-staff-list

@@ -34,7 +34,12 @@ import "../widgets/menu-copy-dialog.js";
 import "../widgets/menu-delete-dialog.js";
 import "../widgets/set-menu-editor.js";
 import { menuEditorHeading, menuEditorHeadingStyles } from "./menu-editor-heading.js";
-import { MenuListLayout, menuListStyles, type ListLayout } from "./menu-list-layout.js";
+import {
+  MenuListLayout,
+  MenuListRead,
+  menuListStyles,
+  type ListLayout,
+} from "./menu-list-layout.js";
 
 @customElement("dashboard-set-menus-screen")
 export class SetMenusScreen extends LitElement {
@@ -86,6 +91,7 @@ export class SetMenusScreen extends LitElement {
   @state() private menuId: string | null = null;
   @state() private customer = false;
   @state() private loading = true;
+  readonly #listRead = new MenuListRead(this, () => this.loading && this.menuId === null);
   @state() private loadError = false;
   @state() private unavailableMenu = false;
   @state() private layout: ListLayout = "wide";
@@ -399,8 +405,11 @@ export class SetMenusScreen extends LitElement {
       }`;
   }
 
-  #renderLoadState() {
-    if (this.loading) return html`<p role="status" data-test="loading">${t("menus.loading")}</p>`;
+  #renderLoadState(editor = false) {
+    if (this.loading)
+      return editor
+        ? html`<p role="status" data-test="loading">${t("menus.loading")}</p>`
+        : this.#listRead.render();
     if (!this.loadError) return nothing;
     return html`<p class="error" role="alert" data-test="load-error">${t("menus.load_error")}</p>
       <wt-button data-test="retry" variant="secondary" @click=${() => void this.#load()}
@@ -425,7 +434,7 @@ export class SetMenusScreen extends LitElement {
           >`
         : nothing,
     })}
-    ${this.#renderLoadState()}
+    ${this.#renderLoadState(true)}
     ${
       menu
         ? html`<wt-tabs

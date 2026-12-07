@@ -107,7 +107,8 @@ import { MenuReadController } from "../api/menu-read-controller.js";
 import { DashboardQueries } from "../api/query-controller.js";
 import { HOME_ORDERS } from "@waitron/shared";
 import { dashboardPath, leftToBrowser, menuClashesAddress } from "../navigation.js";
-import { MenuListLayout, menuListStyles, type ListLayout } from "./menu-list-layout.js";
+import { MenuListLayout, MenuListRead, menuListStyles } from "./menu-list-layout.js";
+import type { ListLayout } from "./menu-list-layout.js";
 import { menuStatusOptions, menuStatusTags, type MenuStatusFilter } from "./menu-list-filter.js";
 import {
   clearStructureAddress,
@@ -473,6 +474,7 @@ export class MenusScreen extends LitElement {
   @state() private categories: CategorySummary[] = [];
 
   @state() private loading = true;
+  readonly #listRead = new MenuListRead(this, () => this.loading && this.menuId === null);
   @state() private loadError = false;
   @state() private unavailableMenu = false;
 
@@ -934,8 +936,6 @@ export class MenusScreen extends LitElement {
       name: last ? this.#nodeName(last) : this.#menuName(),
     };
   }
-
-  // ── Loading and the address ─────────────────────────────────────────────────────────────────
 
   async #load(): Promise<void> {
     this.loadError = false;
@@ -2230,9 +2230,13 @@ export class MenusScreen extends LitElement {
       }`;
   }
 
-  #renderLoadState() {
+  #renderLoadState(editor = false) {
     return html`${
-      this.loading ? html`<p role="status" data-test="loading">${t("menus.loading")}</p>` : nothing
+      this.loading
+        ? editor
+          ? html`<p role="status" data-test="loading">${t("menus.loading")}</p>`
+          : this.#listRead.render()
+        : nothing
     }
     ${
       this.loadError
@@ -3381,7 +3385,7 @@ export class MenusScreen extends LitElement {
           ? this.#renderPublicationActions(menuId, name)
           : this.#renderReviewAction(),
     })}
-    ${this.#renderLoadState()} ${this.#renderMemberError()} ${this.#structureSave.dropNotice()}
+    ${this.#renderLoadState(true)} ${this.#renderMemberError()} ${this.#structureSave.dropNotice()}
     ${this.#renderFullMenuEditor(menuId, name)}
     ${
       this.view === "structure" && this.#structureSave.draft.structure !== null
