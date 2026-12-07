@@ -476,9 +476,9 @@ export class TillBillPayDialog extends LitElement {
     this.#changedDraft();
   }
 
-  /** A tip belongs to the way to pay it was given on, so it goes only when the way changes. */
+  /** Returning to Whole bill keeps a tip, as browser Back from Items does; leaving it drops one. */
   #chooseWay(way: PayWay): void {
-    if (way !== this.chosenWay) [this.cardTip, this.quietTip] = ["", false];
+    if (way !== this.chosenWay && way !== "whole") [this.cardTip, this.quietTip] = ["", false];
     this.chosenWay = way;
   }
 

@@ -1546,6 +1546,22 @@ describe("till-bill-pay-dialog: contributing and splitting equally", () => {
     });
   });
 
+  it("keeps a card's tip typed on Items when Whole bill is chosen again", async () => {
+    const el = await mount({ way: "items" });
+    const asked = capture<PayRequest>(el, "bill-pay-preview");
+    await pick(el, "method", "card");
+    await pick(el, "line", "1");
+    await type(el, "cardTip", "10");
+    await pick(el, "way", "whole");
+    await type(el, "externalRef", "000123");
+    await click(el, "[data-pay-continue]");
+
+    expect(asked[0]).toMatchObject({
+      choice: { kind: "whole" },
+      pay: { method: "card", addedTip: "10" },
+    });
+  });
+
   it("drops a card's tip typed on Whole bill when Items is chosen", async () => {
     const el = await mount({ way: "whole" });
     const asked = capture<PayRequest>(el, "bill-pay-preview");

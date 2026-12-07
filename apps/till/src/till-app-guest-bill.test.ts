@@ -29,6 +29,8 @@ import {
   press,
   pressPayDish,
   readyBillCharge,
+  reviewAmount,
+  reviewItems,
   splitAmong,
   takeBillPaymentFromDialog,
   type,
@@ -715,6 +717,19 @@ describe("the guest's tip, charged once with the card", () => {
       expect(asked(api).at(-1)).not.toHaveProperty("addedTip");
     });
 
+    it("on An amount: the amount's card payment carries no tip", async () => {
+      const { el, api } = await mountApp({ ...handKeyed, previewBillPayment: shares() });
+      await openPay(el);
+      await tip(el);
+      await expect.poll(() => asked(api).at(-1)).toHaveProperty("addedTip");
+      await choosePayWay(el, "contribution");
+      await type(el, "amount", "40");
+      await reviewAmount(el);
+
+      await expect.poll(() => asked(api).at(-1)).toMatchObject({ amount: "40" });
+      expect(asked(api).at(-1)).not.toHaveProperty("addedTip");
+    });
+
     it("on Items: the dishes' card payment carries no tip", async () => {
       const payForItems = vi.fn().mockResolvedValue({
         billId: "wo-9",
@@ -765,6 +780,39 @@ describe("the guest's tip, charged once with the card", () => {
       expect(previewItemPayment.mock.calls.at(-1)![1]).not.toHaveProperty("addedTip");
       expect(api.takeBillPayment).not.toHaveBeenCalled();
     });
+  });
+
+  it("keeps the tip the waiter typed on Items when the browser's Back returns to Whole bill", async () => {
+    const { el, api } = await mountApp({
+      ...handKeyed,
+      previewBillPayment: previewBillPayment(),
+      previewItemPayment: vi.fn().mockResolvedValue({
+        total: "12.00",
+        applied: "12.00",
+        tip: "0.00",
+        change: null,
+        bill: {
+          lines: [bill120[3]!],
+          setMenus: { copies: [], recorded: {}, exact: true, setMenus: [], dishes: [] },
+          discounts: [],
+        },
+      }),
+    });
+    await openPay(el);
+    await handBack(el, "skip");
+    await choosePayWay(el, "items");
+    await pressPayDish(el, 4);
+    await reviewItems(el);
+    await type(el, "cardTip", "5");
+
+    history.back();
+    await flush(el);
+    await expect.poll(() => inDialog(el, "[data-items-continue]")).not.toBeNull();
+    history.back();
+    await flush(el);
+
+    await expect.poll(() => inDialog(el, '[data-quiet-pay-way="whole"]')).not.toBeNull();
+    await expect.poll(() => asked(api).at(-1)).toMatchObject({ method: "card", addedTip: "5" });
   });
 
   describe("the browser's Back from the guest's tip", () => {
