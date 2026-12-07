@@ -542,6 +542,10 @@ const CODE_MESSAGES: Record<string, { en: string; es: string }> = {
     en: "The tax number differs from the invoice's.",
     es: "El NIF no coincide con el de la factura.",
   },
+  "sale.customer_fix_after_difference": {
+    en: "An earlier refund on this invoice keeps its customer's details, so they cannot be corrected now.",
+    es: "Una devolución anterior de esta factura conserva los datos de su cliente, así que ahora no se pueden corregir.",
+  },
   "give_back.customer_leaves_nothing": {
     en: "This refund takes everything left on the invoice, so its customer's details are not corrected with it.",
     es: "Esta devolución se lleva todo lo que queda de la factura, así que con ella no se corrigen los datos de su cliente.",

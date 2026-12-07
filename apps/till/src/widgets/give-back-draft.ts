@@ -9,6 +9,7 @@ import type {
 } from "../api/give-back-types.js";
 
 import { typedMoney } from "../state/bill-payment.js";
+import type { InvoiceRecipient } from "./invoice-details-fields.js";
 
 export type Draft = {
   lineIds: string[];
@@ -21,6 +22,8 @@ export type Draft = {
   note: string;
   /** Where staff chose to send the corrective full invoice; null for the way it goes anyway. */
   corrective: CorrectiveDelivery | null;
+  /** The customer as staff corrected them; null while unchanged. */
+  customer: InvoiceRecipient | null;
 };
 export type Field = "amount" | "reason" | "note";
 /** What Cancel and refund or Finish table hands on: the window opens on A dish with the dishes
@@ -40,6 +43,7 @@ export const blank = (): Draft => ({
   reasonId: "",
   note: "",
   corrective: null,
+  customer: null,
 });
 export const PURPOSES: readonly GiveBackPurpose[] = ["dishes", "goodwill", "extra"];
 export const AMOUNT_REFUSALS = new Set([
@@ -148,6 +152,7 @@ export function comparable(value: Draft) {
     reasonId: value.reasonId,
     note: value.note.trim(),
     corrective: value.corrective,
+    customer: value.customer,
   };
 }
 

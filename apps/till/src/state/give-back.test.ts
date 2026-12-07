@@ -225,6 +225,18 @@ it.each([
   },
 );
 
+it.each([
+  "sale.customer_different",
+  "sale.customer_fix_after_difference",
+  "give_back.customer_leaves_nothing",
+])("forgets a press whose corrected customer the server refused with %s", async (code) => {
+  const api = fakeApi();
+  api.giveBack.mockRejectedValueOnce({ code, status: 409 });
+  const session = new GiveBackSession(scope, api);
+  await expect(session.submit("sale-1", ask)).rejects.toMatchObject({ code });
+  expect(session.read("sale-1")).toBeNull();
+});
+
 it("sends a press refused for a PIN again with the same ids once a PIN is given", async () => {
   const api = fakeApi();
   api.giveBack.mockRejectedValueOnce({ code: "authorization.not_permitted", status: 403 });

@@ -1,5 +1,6 @@
 import type { InvoiceCorrectionView } from "./invoice-correction-types.js";
 import type { InvoiceDeliveryAttempt } from "./invoice-delivery-api.js";
+import type { InvoiceRecipient } from "../widgets/invoice-details-fields.js";
 
 /** The code (and params) the write would answer for a choice, line or payment that must wait. */
 export interface GiveBackWaitReason {
@@ -73,6 +74,8 @@ export interface GiveBackRequest {
   fromCancel?: string[];
   /** Where the corrective full invoice goes. */
   correctiveDelivery?: PressedCorrectiveDelivery;
+  /** The customer as staff corrected them, for a give-back that restates a full invoice. */
+  customer?: InvoiceRecipient;
 }
 
 /** A way staff may choose for a corrective full invoice. */
@@ -124,6 +127,8 @@ export interface GiveBackPreview {
   manual: boolean;
   /** Present only when the give-back files a corrective full invoice. */
   corrective?: CorrectiveChoice;
+  /** The customer the invoice names, present only when this give-back may correct their details. */
+  customerFix?: InvoiceRecipient;
 }
 
 /** The ids one press writes under, one per part it may write; a resend reuses them. */

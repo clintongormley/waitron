@@ -66,13 +66,8 @@ import type { InvoiceCorrectionSession } from "../state/invoice-correction.js";
 import type { InvoiceCorrectionView } from "../api/invoice-correction-types.js";
 import type { TenderRefundSession } from "../state/tender-refund.js";
 import { pressIfEnabled } from "../state/pad-keys.js";
-import {
-  chosenDelivery,
-  correctiveError,
-  correctiveLine,
-  correctiveMemory,
-  withCorrective,
-} from "./corrective-choice.js";
+import { correctiveError, correctiveMemory } from "./corrective-choice.js";
+import { correctiveBlock, keptCustomer, pressedRequest } from "./corrective-customer.js";
 import "./give-back-under-way.js";
 import type { GiveBackUnderWayApi } from "./give-back-under-way.js";
 import "./supervisor-override-dialog.js";
@@ -342,7 +337,7 @@ export class TillGiveBackDialog extends LitElement {
     this.draft = { ...this.draft, ...change };
     this.sendRefusal = null;
     this.#scope?.changed();
-    if (!("reasonId" in change) && !("note" in change) && !("corrective" in change))
+    if (!["reasonId", "note", "corrective", "customer"].some((key) => key in change))
       void this.#preview();
   }
   #pickPortions(line: GiveBackLine, count: number): void {
@@ -402,7 +397,9 @@ export class TillGiveBackDialog extends LitElement {
     } catch (error) {
       next = { key, refusal: refusalOf(error) };
     }
-    if (asked === this.#previewRequest) this.preview = next;
+    if (asked !== this.#previewRequest) return;
+    this.preview = next;
+    this.draft = keptCustomer(this.draft, next);
   }
   #key(): string | null {
     const request = this.#request();
@@ -446,7 +443,7 @@ export class TillGiveBackDialog extends LitElement {
     const request = this.#request()!;
     const reason = this.reasons!.find((row) => row.id === this.draft.reasonId)!;
     const ask: GiveBackAsk = {
-      request: withCorrective(request, answer.corrective, this.draft.corrective),
+      request: pressedRequest(request, answer, this.draft),
       reasonId: reason.id,
       note: reason.noteRequired ? this.draft.note.trim() : null,
       expected: answer.parts,
@@ -791,13 +788,8 @@ export class TillGiveBackDialog extends LitElement {
         this.confirming || this.sending,
       )}
       ${refundTip(purpose, this.#way(), this.draft.extraOn, (extraOn) => this.#set({ extraOn }))}
-      ${correctiveLine(
-        answer?.corrective,
-        this.draft.corrective,
-        this.#corrective,
-        onCorrective,
-        (delivery) =>
-          this.#set({ corrective: chosenDelivery(answer?.corrective, delivery) ?? null }),
+      ${correctiveBlock(answer, this.draft, this.#corrective, onCorrective, (change) =>
+        this.#set(change),
       )}`,
       footer: refundMethodActions(
         [

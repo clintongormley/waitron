@@ -168,3 +168,29 @@ it("lists the approvers holding every right a give-back needs", async () => {
     "/api/adjustment-approvers?permission=sale.refund&permission=sale.rectify",
   );
 });
+
+it("sends the corrected customer with the request's fields", async () => {
+  const customer = {
+    taxId: "B12345674",
+    legalName: "Acme Catering SL",
+    address: "Calle Mayor 1, 28013 Madrid, Madrid",
+    countryCode: "ES",
+  };
+  const request = { purpose: "goodwill" as const, amount: "5.00", extra: "0.00", way: "cash" };
+  const press = {
+    reasonId: "reason-1",
+    note: null,
+    expected: [{ kind: "refund" as const, amount: "5.00", way: "cash" }],
+    submissionIds: { refund: "a", extra: "b", correction: "c", leg: "d" },
+  };
+  const fetcher = vi.fn().mockResolvedValue(response({ parts: [] }));
+  await new TillApi("", fetcher).giveBack("sale/1", {
+    request: { ...request, customer },
+    ...press,
+  });
+  expect(JSON.parse(fetcher.mock.calls[0]![1].body as string)).toEqual({
+    ...request,
+    customer,
+    ...press,
+  });
+});
