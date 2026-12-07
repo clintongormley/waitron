@@ -83,6 +83,6 @@ it.each(
     },
     refused,
   ),
-)("%s heads the list of what stops a delete the one agreed way in %s", (key, locale, line) => {
+)("%s heads its refusal list with Units' words in %s",(key, locale, line) => {
   expect(t(key, locale)).toBe(line);
 });
