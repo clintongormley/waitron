@@ -1,8 +1,7 @@
 import { css, html, type TemplateResult } from "lit";
 
-/** `parts` joined by " · ", each wrapping as one unit, so a line breaks only after a dot unless a
- * part's last word and its dot are wider than the column. The dot sits inside the part before it:
- * a line may break on either side of an inline block, whatever text is beside it. */
+/** `parts` joined by " · ", each an inline block ending in its own dot, so no line starts with a
+ * dot unless a part's last word and its dot together are wider than the column. */
 export function dotParts(parts: readonly string[]): TemplateResult[] {
   return parts.map((part, index) =>
     index === parts.length - 1

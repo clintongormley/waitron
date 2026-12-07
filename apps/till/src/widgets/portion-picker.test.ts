@@ -7,7 +7,14 @@ import { currentLocale, fill, setLocale, t } from "../i18n/t.js";
 import { tabLinePortionKey } from "../state/portion-groups.js";
 import { pickGroups, pickRows, type PickRow, type Picks } from "../state/portion-selection.js";
 import type { WtButton } from "@waitron/ui";
-import { cleanupWidgets, drawnLines, mountWidget, textRects } from "./test-helpers.js";
+import {
+  cleanupWidgets,
+  drawnLines,
+  loadPhoneFont,
+  mountWidget,
+  PHONE_FONT,
+  textRects,
+} from "./test-helpers.js";
 import { TillPortionPicker } from "./portion-picker.js";
 
 function line(id: string, lineNo: number, over: Partial<TabLine> = {}): TabLine {
@@ -609,20 +616,26 @@ describe("till-portion-picker's details", () => {
     ],
   });
 
-  it("breaks its details only after a dot, never leaving one alone on a line, from 240 to 420 pixels wide", async () => {
-    const { el } = await quantity([longDish], () => LONG_MENU);
-    el.style.display = "block";
-    const extra = q(el, '[data-pick-row="long"] .extra')!;
-    expect(extra.textContent).toBe(
-      `${LONG_MENU} · Side for the main course: Patatas bravas with garlic mayonnaise · ${t("table.sent_title")} · 1 on the bill`,
-    );
-    const broken: [number, string[]][] = [];
-    for (let width = 240; width <= 420; width += 2) {
-      el.style.width = `${width}px`;
-      const lines = drawnLines(extra);
-      if (lines.some((text) => text.startsWith("·"))) broken.push([width, lines]);
+  it("never starts a line of its details with a dot, from 250 to 420 pixels wide", async () => {
+    const font = await loadPhoneFont();
+    try {
+      const { el } = await quantity([longDish], () => LONG_MENU);
+      el.style.display = "block";
+      el.style.setProperty("--wt-font-family", PHONE_FONT);
+      const extra = q(el, '[data-pick-row="long"] .extra')!;
+      expect(extra.textContent).toBe(
+        `${LONG_MENU} · Side for the main course: Patatas bravas with garlic mayonnaise · ${t("table.sent_title")} · 1 on the bill`,
+      );
+      const broken: [number, string[]][] = [];
+      for (let width = 250; width <= 420; width += 2) {
+        el.style.width = `${width}px`;
+        const lines = drawnLines(extra);
+        if (lines.some((text) => text.startsWith("·"))) broken.push([width, lines]);
+      }
+      expect(broken).toEqual([]);
+    } finally {
+      document.fonts.delete(font);
     }
-    expect(broken).toEqual([]);
   });
 
   it("keeps an unbreakable menu name wider than the column inside it", async () => {

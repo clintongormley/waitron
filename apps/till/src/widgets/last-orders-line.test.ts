@@ -2,7 +2,14 @@ import { LitElement } from "lit";
 import { afterEach, describe, expect, it } from "vitest";
 import { baseStyles } from "@waitron/ui";
 import { lastOrdersNote, lastOrdersNoteStyles } from "./last-orders-line.js";
-import { cleanupWidgets, drawnLines, mountWidget, textRects } from "./test-helpers.js";
+import {
+  cleanupWidgets,
+  drawnLines,
+  loadPhoneFont,
+  mountWidget,
+  PHONE_FONT,
+  textRects,
+} from "./test-helpers.js";
 
 class NoteHost extends LitElement {
   static override styles = [baseStyles, lastOrdersNoteStyles];
@@ -23,17 +30,23 @@ const note = async (parts: string[], width: number) => {
 afterEach(cleanupWidgets);
 
 describe("lastOrdersNote", () => {
-  it("breaks only after a dot, never leaving one alone on a line, from 160 to 420 pixels wide", async () => {
+  it("never starts a line with a dot, from 160 to 420 pixels wide", async () => {
     const parts = ["Kitchen downstairs and Terrace grill closed", "Bar last orders in 8 min"];
-    const { el, line } = await note(parts, 400);
-    expect(line.textContent!.replace(/\s+/g, " ").trim()).toBe(parts.join(" · "));
-    const broken: [number, string[]][] = [];
-    for (let width = 160; width <= 420; width += 2) {
-      el.style.width = `${width}px`;
-      const lines = drawnLines(line);
-      if (lines.some((text) => text.startsWith("·"))) broken.push([width, lines]);
+    const font = await loadPhoneFont();
+    try {
+      const { el, line } = await note(parts, 400);
+      el.style.setProperty("--wt-font-family", PHONE_FONT);
+      expect(line.textContent!.replace(/\s+/g, " ").trim()).toBe(parts.join(" · "));
+      const broken: [number, string[]][] = [];
+      for (let width = 160; width <= 420; width += 2) {
+        el.style.width = `${width}px`;
+        const lines = drawnLines(line);
+        if (lines.some((text) => text.startsWith("·"))) broken.push([width, lines]);
+      }
+      expect(broken).toEqual([]);
+    } finally {
+      document.fonts.delete(font);
     }
-    expect(broken).toEqual([]);
   });
 
   it("keeps a part wider than the line inside it", async () => {
