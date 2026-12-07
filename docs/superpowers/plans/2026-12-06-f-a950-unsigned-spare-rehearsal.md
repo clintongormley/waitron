@@ -71,3 +71,48 @@ stack and shared test resources. The reset clears the installed stack's named vo
 checked installs need separate test storage. After removing the temporary download store, the
 original app container was still healthy, its setup status returned HTTP 200, and the upgrade timer
 was inactive. [Reset implementation](../../../deploy/waitron.sh#L1483-L1507)
+
+## 7 December 2026 checked upgrade and Restore result
+
+Both paths fit the default 03:00–05:00 `Europe/Madrid` window in the projection below. The watcher
+cleared the use of the M710q's own NVMe disk and test network on 6 December at 17:57 and 18:11 CET.
+The box held a synthetic preproduction Prepare venue. Its two seeded copies used 13.46 MB and
+13.41 MB of state, each with a fiscal cash sale and an open order with one line. The automatic
+upgrade timer stayed off during the rehearsal.
+
+The installed `/opt/waitron-host/waitron.sh install <commit>` upgraded
+[A](https://github.com/clintongormley/waitron/commit/490f6335edf7f1812e2e9eedb76fe17584a64315)
+to [B](https://github.com/clintongormley/waitron/commit/7ac2d7d8c0d09efc7d4c4487eb91020daf27a475).
+The commits differ only in two guide headings, so this run used matching migrations. The retained
+command loaded B's driver, passed the online trial and readiness, made a €1.00 VeriFactu sale on
+the disposable copy, and exited 0 with B healthy on its first start. The live venue still held
+one fiscal record after the copy sale. The full command took 128.61 seconds to reach healthy B.
+BuildKit logged 41.7 seconds to load B's git source and recorded 51.72 seconds across the three
+image builds. The stopped interval from the app stopping to the readiness container being
+created was 1.39 seconds.
+
+After resetting and reseeding A, the second trial passed. The probe held port 443 after the
+stopped copy began. The readiness container exited 1 while the probe held the port, and the
+installer exited 1 with `awaiting-choice` and `copied=true`. The stopped interval to readiness
+container creation was 1.67 seconds. The driver released the port and started Restore 0.40 seconds
+after the installer exited. Restore reached healthy A on its first start in 7.36 seconds.
+
+| Step from the 03:00 timer tick       | Measured intervals used                                        | Projected local time | Margin          |
+| ------------------------------------ | -------------------------------------------------------------- | -------------------- | --------------- |
+| Preparation through the 04:30 cutoff | 18.344 s download + 2.268 s online capture and trial           | 03:00:21             | 1 h 29 min 39 s |
+| Healthy B by 05:00                   | Preparation + 18.035 s after the trial                         | 03:00:39             | 1 h 59 min 21 s |
+| Healthy A by 05:00                   | Preparation + 3.007 s to the held result + 7.365 s for Restore | 03:00:31             | 1 h 59 min 29 s |
+
+The projection uses the online capture container's creation and the installer's trial-passed message,
+followed by the time to the relevant exit or verified health. The table leaves operator wait as a
+separate interval. The local git fetch and builds belong to the manual source install, and the
+download time comes from the three public `main` images measured on 6 December. The first two signed
+numbered releases still need their own rehearsal with actual offers, verification and migrations.
+[Timer](../../../deploy/box/waitron-upgrade.timer) · [Offered install](../../../scripts/box/upgrades/cli.mjs#L304)
+
+The first baseline build stopped before the reset because Docker's configured `docker0` bridge was
+missing. A disposable container reproduced the error. Recreating the bridge from Docker's saved
+configuration fixed that command without restarting Docker. After the rehearsal, the original
+build returned to preproduction setup with HTTP 200, the app and print agent were healthy, the
+timer was inactive and the installed command showed no pending upgrade. The other lane's container
+IDs, volume names and image tags matched their values before the run.
