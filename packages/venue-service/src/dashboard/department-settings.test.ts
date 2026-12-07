@@ -1905,7 +1905,8 @@ it("the estimated margin shows the saved value in the screen's decimal mark, aft
   expect(margin.label).toBe(VENUE_SERVICE_STRINGS.es["venue.estimated_margin"]);
   expect(margin.required).toBe(false);
   const native = margin.shadowRoot!.querySelector<HTMLInputElement>("input")!;
-  expect(native.value).toBe("30,50");
+  expect(native.value).toBe("30,5");
+  expect(margin.value).toBe("30.50");
   expect(native.placeholder).toBe("");
   const help = margin.shadowRoot!.querySelector<HTMLElement>("[data-hint]")!;
   expect(help.textContent).toBe(VENUE_SERVICE_STRINGS.es["venue.estimated_margin_hint"]);
@@ -1914,7 +1915,7 @@ it("the estimated margin shows the saved value in the screen's decimal mark, aft
   );
   expect(help.getBoundingClientRect().height).toBeGreaterThan(1);
   expect(native.getAttribute("aria-describedby")?.split(" ")).toContain(help.id);
-  expect(margin.shadowRoot!.querySelector("[part=unit]")?.textContent).toBe("%");
+  expect(margin.shadowRoot!.querySelector("[part=unit]")?.textContent).toBe("\u00a0%");
   const names = [
     ...el.shadowRoot!.querySelectorAll("[slot=details] :is(wt-input, wt-price-input)"),
   ].map((input) => input.getAttribute("name"));

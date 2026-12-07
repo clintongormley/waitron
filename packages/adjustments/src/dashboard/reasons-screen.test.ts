@@ -2719,11 +2719,15 @@ for (const locale of ["en", "es"]) {
     const control = field(el, "maxPercent") as Named & { updateComplete: Promise<unknown> };
     await control.updateComplete;
     const native = control.shadowRoot!.querySelector("input")!;
+    native.focus();
     for (const separator of [".", ","]) {
       await type(el, "maxPercent", `12${separator}50`);
       await control.updateComplete;
       expect(native.value).toBe(locale === "es" ? "12,50" : "12.50");
     }
+    native.blur();
+    await control.updateComplete;
+    expect(native.value).toBe(locale === "es" ? "12,5" : "12.5");
     await press(el, "save-editor");
     expect(api.updateReason).toHaveBeenCalledWith(
       "d",

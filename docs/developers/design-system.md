@@ -1309,9 +1309,10 @@ inside the number are refused beside the field rather than interpreted as groupi
 
 Use `wt-price-input` with `locale` for money. Add `align-amount-end` in table columns. For a percentage, use `wt-price-input` with `fixed-unit`,
 `unit="%"` and `decimal-locale=${currentLocale()}`. Keep the percent sign out of the label.
-When the field loses focus, it displays the value with `formatPercent` from `@waitron/shared`.
+When the field loses focus, it displays a valid value with `formatPercent` from `@waitron/shared`.
 You see the locale's usual spacing and up to two decimals. The field keeps the entered decimal
-string for submission and restores its full precision for editing.
+string for submission and restores its full precision for editing. A field with an error keeps
+the entered digits visible for correction.
 For another decimal without a currency sign, give
 `wt-input` or `wt-price-input` `decimal-locale=${currentLocale()}`. The controls forward a valid
 entry as an exact dot-decimal string in `wt-change.detail.value`; invalid text stays available to

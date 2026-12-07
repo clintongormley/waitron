@@ -859,6 +859,28 @@ describe("staff-screen", () => {
     expect(root.querySelector("[role=alert]")).toBeNull();
   });
 
+  it("retries both first Users reads when both the access roles and the page fail", async () => {
+    const listAccessRoles = vi
+      .fn()
+      .mockRejectedValueOnce({ code: "server.internal" })
+      .mockResolvedValue(accessRoleChoices);
+    const listStaff = vi
+      .fn()
+      .mockRejectedValueOnce({ code: "server.internal" })
+      .mockResolvedValue(people);
+    const { el } = await mountWidget<StaffScreen>("dashboard-staff-screen", {
+      api: stubApi({ listAccessRoles, listStaff }),
+    });
+    const root = list(el).shadowRoot!.querySelector("wt-data-table")!.shadowRoot!;
+    const retry = () => root.querySelector<HTMLElement>("[data-first-read-retry]");
+    await vi.waitFor(() => expect(retry()).not.toBeNull());
+    retry()!.click();
+    await vi.waitFor(async () => expect(await drawn(el)).toHaveLength(people.length));
+    expect(listAccessRoles).toHaveBeenCalledTimes(2);
+    expect(list(el).accessRoles).toEqual(accessRoleChoices);
+    expect(retry()).toBeNull();
+  });
+
   it("falls back to server.internal when the rejected staff load carries no code", async () => {
     const api = stubApi({ listStaff: vi.fn().mockRejectedValue({}) });
     const { el } = await mountWidget<StaffScreen>("dashboard-staff-screen", {

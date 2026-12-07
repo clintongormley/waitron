@@ -481,6 +481,7 @@ export class WtPriceInput extends WtInput {
   protected override formatInputValue(value: string): string {
     if (this.editing || this.keepEditing) return super.formatInputValue(value);
     if (this.showsPercent) {
+      if (this.error) return super.formatInputValue(value);
       const decimal = parseDecimalInput(value);
       if (decimal !== null && Number.isFinite(Number(decimal))) {
         const shown = formatPercent(Number(decimal), this.inputLocale);

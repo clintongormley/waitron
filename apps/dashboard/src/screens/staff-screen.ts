@@ -506,7 +506,10 @@ export class StaffScreen extends LitElement {
             ? undefined
             : {
                 message: codeMessage(firstPageError),
-                retry: () => void this.#pages.reload(),
+                retry: () =>
+                  void (this.#queries.failing("listAccessRoles")
+                    ? this.#load(true)
+                    : this.#pages.reload()),
               }
         }
         .accessRoles=${this.accessRoles}

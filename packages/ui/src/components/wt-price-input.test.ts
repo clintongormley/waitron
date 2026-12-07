@@ -569,6 +569,18 @@ test.each([
   },
 );
 
+test("keeps a refused percentage's entered digits visible for correction", async () => {
+  const { el, input } = await mountPrice(
+    '<wt-price-input label="Margin" unit="%" fixed-unit decimal-locale="es-ES"></wt-price-input>',
+  );
+  await userEvent.fill(input, "30,555");
+  el.error = "Use up to two decimal places";
+  input.blur();
+  await el.updateComplete;
+  expect(input.value).toBe("30,555");
+  expect(el.value).toBe("30.555");
+});
+
 test("a long price with a fixed unit stays within the configured amount width", async () => {
   const { input } = await mountPrice(
     '<wt-price-input label="Price" value="123456789012.50" unit="kg" fixed-unit></wt-price-input>',
