@@ -291,6 +291,9 @@ without paying and the counter orders not yet finished: tap it and choose one to
 yet finished, and card refunds still waiting for the card company, sit in a strip of their own above
 it, oldest first, whatever day they were made: tap it and choose one to carry on.
 
+Open a receipt or refund acknowledgment from the list. Browser Back and the document’s
+**Find a bill** button return you to the same search.
+
 On a handheld, tap a table shortcut beside **More** to open that table. Use the back arrow on the
 table order to return to **Find a bill**.
 

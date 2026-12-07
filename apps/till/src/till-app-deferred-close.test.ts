@@ -211,6 +211,7 @@ it.each([
 
     const ticket = () => el.shadowRoot!.querySelector("till-ticket-view");
     await vi.waitFor(() => expect(ticket()?.saleId).toBe("s-ff"));
+    expect(location.pathname).not.toContain("/document/");
     await flush(el, 8);
     expect(ticket()?.saleId).toBe("s-ff");
     expect(documents(el)).toBeNull();

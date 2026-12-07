@@ -8,12 +8,26 @@ import type { LitElement } from "lit";
 import type { BuiltInScreen } from "./built-in-screens.js";
 import { diag } from "./diagnostics.js";
 import { isTillDestination, tillPath, type TillDestination } from "./navigation.js";
+import {
+  beforeDuplicateSteps,
+  replacementRetiredParent,
+  documentParentAddress,
+  foundDocumentChanges,
+  foundDocumentKey,
+  foundDocumentRefund,
+  historyStepAt,
+  noFoundDocument,
+  retiredStepTarget,
+  type HistoryStep,
+  type Position,
+  type RoutePosition,
+} from "./till-found-document-history.js";
 import type { Drill, SettlementDocument, SettlementNext } from "./state/till-app-types.js";
 
 const noPayment = { "till-payment": null };
 const noTable = { "till-table": null, "till-bill": null, "till-pane": null };
 const noCollect = { "till-collect": null };
-const noOrder = { ...noTable, ...noCollect, ...noPayment };
+const noOrder = { ...noTable, ...noCollect, ...noPayment, ...noFoundDocument };
 
 export type TablePane = "order" | "menu";
 export interface TableAddress {
@@ -22,8 +36,6 @@ export interface TableAddress {
   pane: TablePane;
 }
 
-type Position = { epoch: string; index: number };
-type RoutePosition = Position & { route: string };
 export type PayChild =
   | "items"
   | "items-review"
@@ -62,15 +74,7 @@ type PayStep = RoutePosition & {
   phase: PayPhase;
   counterBill?: string;
 };
-interface Step {
-  epoch: string;
-  route: string;
-  pathname: string;
-  parent: number;
-  opening?: number;
-  payment?: PayPhase;
-  retiredPayParent?: number;
-}
+type Step = HistoryStep & { payment?: PayPhase };
 
 interface TablePaneScreen extends HTMLElement {
   historyPane: TablePane;
@@ -107,6 +111,7 @@ interface TillNavigationScreen {
   closeRefundFromHistory(): void;
   closePayReceipt(next: SettlementNext): void;
   counterPaidOpen(): boolean;
+  closeFoundDocument(): void;
 }
 
 export class TillNavigation {
@@ -124,6 +129,8 @@ export class TillNavigation {
     private readonly screen: TillNavigationScreen,
     private readonly leave: NavigationLeave,
   ) {
+    const foundRefund = () =>
+      this.read(foundDocumentKey) === null ? null : foundDocumentRefund(host);
     this.#url = new UrlStateController(host, () => this.onHistory(), {
       ...tillPath,
       leave: {
@@ -131,9 +138,15 @@ export class TillNavigation {
         isDirty: () =>
           !this.#writingWithinStep &&
           this.#approvedPayTraversal === undefined &&
-          (this.#payLocked() ||
+          (foundRefund() !== null ||
+            this.#payLocked() ||
             (this.#childBack(location.href)?.isDirty() ?? (!this.#withinPay() && leave.isDirty()))),
         request: async (proceed, signal, destination) => {
+          const refund = foundRefund();
+          if (refund) {
+            await refund.requestClose("navigation");
+            return "kept";
+          }
           if (this.#payLocked()) return "kept";
           const child = this.#childBack(destination);
           return (child ?? leave).request(proceed, signal, destination);
@@ -207,6 +220,7 @@ export class TillNavigation {
       {
         ...(this.tableAddress() === undefined ? noPayment : {}),
         ...(this.#counterCollect() === undefined ? noCollect : {}),
+        ...noFoundDocument,
         "till-view": destination,
         "till-station": destination === "station" ? this.read("till-station") : null,
       },
@@ -384,16 +398,8 @@ export class TillNavigation {
   #replacePayBill(pay: PayStep, billId: string): void {
     if (this.tableAddress()?.billId === billId) return;
     const step = this.#step();
-    // A prior copy may name an earlier bill. Resolve its Back target before rewriting the address.
-    if (step?.retiredPayParent !== undefined) {
-      const prior = this.#steps.get(step.retiredPayParent);
-      step.retiredPayParent =
-        prior?.epoch === step.epoch &&
-        prior.payment === step.payment &&
-        prior.retiredPayParent !== undefined
-          ? this.#beforePayDuplicates(prior.retiredPayParent, prior)
-          : this.#beforePayDuplicates(step.retiredPayParent, step);
-    }
+    if (step?.retiredParent !== undefined)
+      step.retiredParent = replacementRetiredParent(this.#steps, step, step.retiredParent);
     this.#writeStep({ "till-bill": billId }, true, undefined, true);
     this.#livePay = { ...pay, route: this.#route() };
   }
@@ -470,9 +476,9 @@ export class TillNavigation {
     const step = this.#steps.get(index);
     if (step?.epoch !== pay.epoch) return;
     const parentIndex =
-      step.retiredPayParent === undefined
+      step.retiredParent === undefined
         ? step.parent
-        : this.#beforePayDuplicates(step.retiredPayParent, step);
+        : beforeDuplicateSteps(this.#steps, step.retiredParent, step);
     const parent = this.#steps.get(parentIndex);
     if (parent?.epoch === pay.epoch && parent.payment !== undefined)
       return [parentIndex, parent.payment];
@@ -509,7 +515,7 @@ export class TillNavigation {
   #replacePayStep(pay: PayStep, phase: PayPhase, duplicate?: number): void {
     this.#writePay(phase, pay.parent, true, pay.counterBill);
     const step = this.#step();
-    if (step) step.retiredPayParent = duplicate;
+    if (step) step.retiredParent = duplicate;
     if (pay.phase === "refund-acknowledgment" && phase !== pay.phase)
       this.host.renderRoot.querySelector("till-bill-pay-dialog")?.leavePayChild(pay.phase);
   }
@@ -568,12 +574,12 @@ export class TillNavigation {
       (phase === "share" && location.pathname === parent + "split") ||
       (phase === "split" && location.pathname === parent + "pay") ||
       (pay !== undefined &&
-        step?.retiredPayParent !== undefined &&
-        step.retiredPayParent < pay.index - 1 &&
+        step?.retiredParent !== undefined &&
+        step.retiredParent < pay.index - 1 &&
         previous?.epoch === pay.epoch &&
         previous.pathname === location.pathname) ||
       ((phase === "share" || phase === "split" || isPayChild(phase)) &&
-        step?.retiredPayParent !== undefined &&
+        step?.retiredParent !== undefined &&
         (location.pathname === from ||
           (phase === "items" &&
             location.pathname.startsWith(parent) &&
@@ -681,27 +687,19 @@ export class TillNavigation {
       parent > 0 &&
       (previous?.epoch !== step.epoch || previous.pathname !== step.pathname)
     )
-      step.retiredPayParent = parent - 1;
+      step.retiredParent = parent - 1;
   }
 
   #retirePay(parent: number): void {
     this.#livePay = undefined;
     this.#writeStep(noPayment, true, undefined, true);
     const step = this.#step();
-    if (step) step.retiredPayParent = parent;
+    if (step) step.retiredParent = parent;
   }
 
-  #skipRetiredPay(from: RoutePosition | undefined, to: Position | undefined): boolean {
-    if (!from || !to || from.epoch !== to.epoch || to.index >= from.index) return false;
-    const step = this.#steps.get(from.index);
-    if (
-      step?.epoch !== from.epoch ||
-      step.route !== from.route ||
-      step.retiredPayParent === undefined
-    )
-      return false;
-    const toIndex = this.#beforePayDuplicates(step.retiredPayParent, step);
-    if (to.index <= toIndex) return false;
+  #skipRetiredStep(from: RoutePosition | undefined, to: Position | undefined): boolean {
+    const toIndex = retiredStepTarget(this.#steps, from, to);
+    if (toIndex === undefined || !from || !to) return false;
     const pay = this.#livePay;
     if (pay?.epoch === from.epoch && pay.index === from.index) {
       if (this.#step()?.route === from.route) {
@@ -720,15 +718,6 @@ export class TillNavigation {
     }
     history.go(toIndex - to.index);
     return true;
-  }
-
-  #beforePayDuplicates(index: number, step: Step): number {
-    let parent = this.#steps.get(index);
-    while (parent?.epoch === step.epoch && parent.route === step.route) {
-      index = parent.retiredPayParent ?? parent.parent;
-      parent = this.#steps.get(index);
-    }
-    return index;
   }
 
   back(toOpening = false): boolean {
@@ -750,6 +739,7 @@ export class TillNavigation {
     const table = this.tableAddress();
     if (table) return JSON.stringify([table.tableId, table.billId, pane ?? table.pane, phase]);
     const view = this.read("till-view");
+    if (this.read(foundDocumentKey) !== null) return location.pathname;
     const collect = this.read("till-collect");
     return collect === null && phase === null
       ? (view ?? "")
@@ -758,9 +748,7 @@ export class TillNavigation {
 
   #step(): Step | undefined {
     const position = this.#position();
-    if (!position) return undefined;
-    const step = this.#steps.get(position.index);
-    return step?.epoch === position.epoch && step.route === this.#route() ? step : undefined;
+    return position && historyStepAt(this.#steps, position, this.#route());
   }
 
   #writeStep(
@@ -786,6 +774,7 @@ export class TillNavigation {
         pathname: location.pathname,
         parent: before.index,
         opening,
+        foundDocument: changes[foundDocumentKey] ? true : undefined,
       });
     } else if (replace && step) {
       this.#steps.set(after.index, {
@@ -805,7 +794,8 @@ export class TillNavigation {
     const approvedPayTraversal = this.#approvedPayTraversal;
     this.#approvedPayTraversal = undefined;
     if (!this.screen.inShell()) return;
-    if (this.#skipRetiredPay(from, position)) return;
+    if (this.#skipRetiredStep(from, position)) return;
+    if (this.#restoreFoundDocument(from, position)) return;
     const phase = this.read("till-payment");
     const pay = this.#livePay;
     const dialog = this.host.renderRoot.querySelector("till-bill-pay-dialog");
@@ -942,6 +932,38 @@ export class TillNavigation {
     }
     const key = this.requestedTab();
     if (key !== undefined) this.screen.restoreTab(key, key === "counter");
+  }
+
+  openFoundDocument(): void {
+    this.#writeStep(foundDocumentChanges, false, undefined, true);
+  }
+  backFromFoundDocument(): boolean {
+    return this.#step()?.foundDocument === true && this.back();
+  }
+
+  retireFoundDocument(): boolean {
+    if (this.read(foundDocumentKey) === null) return false;
+    const step = this.#step();
+    if (step) {
+      step.retiredParent = step.parent;
+      delete step.foundDocument;
+    }
+    if (this.host.isConnected) this.#writeStep(noFoundDocument, true, undefined, true);
+    else history.replaceState(history.state, "", documentParentAddress(location.href));
+    return true;
+  }
+
+  #restoreFoundDocument(from: RoutePosition | undefined, to: Position | undefined): boolean {
+    if (this.retireFoundDocument()) {
+      this.restoreDestination();
+      return true;
+    }
+    const step = from && historyStepAt(this.#steps, from, from.route);
+    if (!step?.foundDocument) return false;
+    this.screen.closeFoundDocument();
+    if (to?.epoch !== step.epoch || to.index !== step.parent) return false;
+    this.screen.setDrill({ kind: "find-bill" });
+    return true;
   }
 
   #leaveCounterPaid(): void {
