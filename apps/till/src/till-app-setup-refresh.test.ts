@@ -731,6 +731,36 @@ describe("A768 the till follows the venue's setup revision", () => {
     expect(choice()).toBeNull();
   });
 
+  it("a device profile's Run the pass switch reaches a signed-in till without a restart", async () => {
+    const info = { ...noCourses, capabilities: ["show-expo"] as CapabilityFlag[] };
+    const { el } = await mountApp({
+      getTill: vi.fn().mockResolvedValue(info),
+      getDeviceIdentity: vi.fn().mockResolvedValue({
+        deviceId: "till-dev",
+        name: "Till",
+        formFactor: "pos",
+        kitchenScreens: [{ kind: "pass", available: true, stations: [], zones: null }],
+      }),
+    });
+    await signIn(el);
+    emit(shell(el), "show-expo");
+    await flush(el);
+    const pass = () => el.shadowRoot!.querySelector("till-pass-screen")!;
+    expect(pass().runsPass).toBe(false);
+
+    const withPass = [...info.capabilities, "run-the-pass"] as CapabilityFlag[];
+    api.getTill.mockResolvedValue({ ...info, setupRevision: "s2", capabilities: withPass });
+    api.menuState.mockResolvedValue(state("v1", "lf-1", "s2"));
+    await poll(el);
+    expect(pass().runsPass).toBe(true);
+
+    api.getTill.mockResolvedValue({ ...info, setupRevision: "s3" });
+    api.menuState.mockResolvedValue(state("v1", "lf-1", "s3"));
+    await poll(el);
+    expect(pass().runsPass).toBe(false);
+    expect(lock(el)).toBeNull();
+  });
+
   it("keeps a newer profile read when an older poll answers afterwards", async () => {
     const info = { ...noCourses, capabilities: ["show-station", "show-expo"] };
     const identity = (kind: "station" | "pass") => ({
