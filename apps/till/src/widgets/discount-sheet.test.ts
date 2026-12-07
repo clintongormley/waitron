@@ -385,7 +385,7 @@ describe("the button's amount on a 390 px phone", () => {
 
   it.each([
     ["en", "Hand-cut Iberian ham croquettes with garlic mayonnaise"],
-    ["es", "Croquetas caseras de jamón ibérico con alioli de la casa"],
+    ["es", "Homemade Iberian ham croquettes with the house garlic mayonnaise"],
     ["es", "Croquettes"],
   ])(
     "in %s, puts the amount on its own line, with no dot, where they do not fit: %s",
