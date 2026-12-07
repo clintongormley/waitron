@@ -75,11 +75,16 @@ export const tableFilterStyles = css`
   }
 
   .table-search-end {
+    --compact-search-basis: calc(var(--wt-tap-min) * 3);
     display: flex;
     align-items: center;
     gap: var(--wt-space-3);
     min-width: 0;
     margin-inline-start: auto;
+  }
+
+  .table-search-end[data-chooser] {
+    --compact-search-basis: calc(var(--wt-tap-min) * 4 + var(--wt-space-3));
   }
 
   .table-search-end:not([data-search]):not([data-chooser]) {
@@ -98,9 +103,7 @@ export const tableFilterStyles = css`
     flex-basis: 100%;
   }
 
-  :host([stacked-search])
-    .table-toolbar:has(> .filters-trigger)
-    .table-search-end[data-search]:not([data-chooser]) {
-    flex-basis: calc(var(--wt-tap-min) * 3);
+  :host([stacked-search]) .table-toolbar:has(> .filters-trigger) .table-search-end[data-search] {
+    flex-basis: var(--compact-search-basis);
   }
 `;

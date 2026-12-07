@@ -11,7 +11,7 @@ The owner replaced the nine-row decision on 7 Dec 2026 at 18:07 CET with “keep
 
 ## Pieces used
 
-- `packages/ui/src/components/wt-data-table.ts` draws the existing Search, Filters, removable tags, column chooser, empty state and Actions heading. `wt-data-table-filter-styles.ts` puts body-size text in tags and fits Filters and Search on one line on phones when there is no chooser.
+- `packages/ui/src/components/wt-data-table.ts` draws the existing Search, Filters, removable tags, column chooser, empty state and Actions heading. `wt-data-table-filter-styles.ts` puts body-size text in tags and fits Filters, Search and the chooser on one line at phone width, as shown in the 7 Dec Products phone-rows frame and directed by the watcher at 18:39.
 - The Devices screen uses the existing profile-link filter and Battery cell. Card readers uses `reader-list-columns.ts` and `PhoneRows` as before to fit the phone summary. Set menus, Print agents and Access roles use their existing table settings.
 
 ## Build and checks

@@ -3743,31 +3743,25 @@ function toolbarBoxes(el: WtDataTable<RowS>) {
   };
 }
 
-test.each([390, 640])(
-  "in a table %i px wide, Filters takes the first line and search ends with Customise on the full-width line below",
-  async (width) => {
-    const el = await tableS({ searchable: true, columns: withStatusAndChooser });
-    el.style.width = `${width}px`;
-    await el.updateComplete;
-    await vi.waitFor(() => {
-      const { toolbar, filters, search, chooser } = toolbarBoxes(el);
-      expect(search.top).toBeGreaterThanOrEqual(filters.bottom);
-      expect(chooser.top).toBeCloseTo(search.top, 0);
-      expect(search.right).toBeLessThan(chooser.left);
-      expect(filters.left).toBeCloseTo(toolbar.left, 0);
-      expect(chooser.right).toBeGreaterThanOrEqual(toolbar.right - 8);
-      expect(search.left).toBeCloseTo(toolbar.left, 0);
-      expect(chooser.right).toBeCloseTo(toolbar.right, 0);
-    });
-  },
-);
+test("in a 220 px table, Filters takes the first line and Search and Customise share the line below", async () => {
+  const el = await tableS({ searchable: true, columns: withStatusAndChooser });
+  el.style.width = "220px";
+  await vi.waitFor(() => expect(el.hasAttribute("stacked-search")).toBe(true));
+  const { toolbar, filters, search, chooser } = toolbarBoxes(el);
+  expect(search.top).toBeGreaterThanOrEqual(filters.bottom);
+  expect(chooser.top).toBeCloseTo(search.top, 0);
+  expect(search.right).toBeLessThan(chooser.left);
+  expect(filters.left).toBeCloseTo(toolbar.left, 0);
+  expect(search.left).toBeCloseTo(toolbar.left, 0);
+  expect(chooser.right).toBeCloseTo(toolbar.right, 0);
+});
 
-test.each([641, 1280])(
+test.each([358, 390, 640, 641, 1280])(
   "in a table %i px wide, Filters, search and Customise share one line in that order",
   async (width) => {
     const el = await tableS({ searchable: true, columns: withStatusAndChooser });
     el.style.width = `${width}px`;
-    await el.updateComplete;
+    await vi.waitFor(() => expect(el.hasAttribute("stacked-search")).toBe(width <= 640));
     await vi.waitFor(() => {
       const { toolbar, filters, search, chooser } = toolbarBoxes(el);
       expect(search.top).toBeLessThan(filters.bottom);

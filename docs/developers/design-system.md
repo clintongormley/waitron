@@ -876,8 +876,8 @@ A press outside does not close it: its Close button, Escape inside it, or the Fi
 the first two return focus to the button.
 Toolbar controls follow their markup order at every width: Filters, `toolbar-start`, Expand all,
 `toolbar-end`, search, then Customise. Put a screen-owned search field in `toolbar-search`. The
-table groups Search and Customise on the final line at 640 px or less (`STACKED_SEARCH_WIDTH`).
-When the narrow toolbar offers Filters and Search without a chooser, they share one line.
+table groups Search and Customise at 640 px or less (`STACKED_SEARCH_WIDTH`). When the narrow
+toolbar offers Filters and Search, they share one line with Customise wherever the controls fit.
 
 Style a column's header cell by its `column-<key>` part, its sort button by `column-sort-<key>`,
 and its text label by `column-heading-<key>`.
