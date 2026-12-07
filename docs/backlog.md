@@ -1017,8 +1017,9 @@ Not in any track until the standalone primary is done.
   third-box cases from A1342 need their own approved scope; the owner accepted the two-box bucket
   stop as clearing A947 3b-6 on 2026-11-09. [Detail](backlog/replication-cloud.md#a-box-the-chart-no-longer-names-main-keeps-filing-its-earlier-records)
 
-- **The shared preparation file keeps growing after promotion.** Both filled fixtures had room for
-  two more wait-and-select attempts. [Detail](backlog/replication-cloud.md#the-shared-preparation-file-keeps-growing-after-promotion)
+- **The preparation budget still limits later operations.** A1724’s two test spares filled with
+  prepared revisions had room for two more wait-and-select attempts after promotion.
+  [Detail](backlog/replication-cloud.md#the-preparation-budget-still-limits-later-operations)
 
 
 - **Two safe handover states stay open for good.** A box handed a fencing chart between the role and

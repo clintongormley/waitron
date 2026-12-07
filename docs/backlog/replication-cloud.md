@@ -414,11 +414,11 @@ back is signed by M2's own key. `mintNextMembershipDocument`'s `minTerm` exists 
 <a id="the-module-preparation-file-grows-with-every-write-and-a-handover-cannot-promise-room-in-it"></a>
 <a id="bundle-series-and-module-preparation-gaps-at-handover"></a>
 
-## The shared preparation file keeps growing after promotion
+## The preparation budget still limits later operations
 
-The shared 1 MiB preparation budget still limits later operations. After promotion, both filled
-fixtures had room for two more wait-and-select attempts before another selection was refused.
-How a deployed spare reaches that much retained history is unverified. Left open by A1899.
+The shared 1 MiB preparation budget still limits later operations. In A1724, both test spares filled
+with prepared revisions had room for two more wait-and-select attempts after promotion. How a
+deployed spare reaches the retained-history size tested in A1899 remains unverified.
 [A1724 measurements](https://github.com/clintongormley/waitron/pull/4839).
 
 ## A1185: a venue not yet connected sees no prices

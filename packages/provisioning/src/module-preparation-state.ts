@@ -138,8 +138,8 @@ function largestRevisionBytes(revisions: readonly Revision[]): number {
 }
 /**
  * Estimates room for three more writes: the dormant setup, the wait and the selection.
- * Later writes can fill the shared preparation file. See the open entry in
- * docs/backlog/replication-cloud.md#the-shared-preparation-file-keeps-growing-after-promotion.
+ * Later writes can exhaust the shared preparation budget. See the open entry in
+ * docs/backlog/replication-cloud.md#the-preparation-budget-still-limits-later-operations.
  */
 export async function modulePreparationMergeFits(
   options: { stateDir: string },

@@ -357,7 +357,7 @@ async function settingsRefused(
   );
   if (difference !== null) return refuse(difference);
   const incoming: readonly RetainedRevision[] = rowOf(body, MODULE_PREPARED_ITEM)?.revisions ?? [];
-  // Standby activation consumes a prepared operation, even when the old box sends no revisions.
+  // The spare needs room to prepare standby activation even if the old box sends no revisions.
   const promotionModules = deps.modules
     .filter((module) => module.provisioning?.standby?.activate !== undefined)
     .map((module) => module.name);
