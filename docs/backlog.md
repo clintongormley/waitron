@@ -500,13 +500,6 @@ _Formerly the kitchen entries in the opening part of the old Track A (before A1)
   list of that station's ready dishes in order of lateness.
   [Design and box measurement](superpowers/specs/2026-12-01-a1761-pos-device-design.md).
 
-- **A1766. Back through till dialogs.** Give the remaining dialogs and full-screen pages their
-  own steps so Back closes the top one. **Refund** over **Check again** still closes in place
-  under the payment lock.
-  Check whether a refused change can open Pay while a payment is unresolved and, if it can,
-  make sure Back keeps the payment window open.
-  [Design](superpowers/specs/2026-12-01-till-browser-back-design.md)
-
 - **Overpaid open bills (OVERPAID-BILLS, lane F).** Cash back for a card uses Refund payments and asks for a PIN.
   The till offers the cash choice for a card in both refund windows, including an open correction.
   Owner, 2 December 2026: rebuild the rest on the simpler design. A bill or Counter order may be

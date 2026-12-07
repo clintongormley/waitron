@@ -7632,6 +7632,9 @@ return to the same Refund form. Back asks whether to discard an entered PIN and 
 box records the refund.
 After a refused change to a table bill, **Refund** adds `/payment/refund` over `/payment/pay`.
 Back, Cancel and Escape return to Pay. Back from Pay returns to the bill named by the refusal.
+If the till still has an unanswered part payment after a change of operator, **Refund** on a
+refused dish move reopens **Check again** at `/payment/pay`. Browser Back keeps that payment
+window open and sends no payment request.
 When **Give back** opens Refund directly, it adds `/payment/refund` over the bill or Counter order.
 Back, Cancel and Escape return you to that order. Back asks whether to keep an edited amount and
 waits while the box records the refund.
