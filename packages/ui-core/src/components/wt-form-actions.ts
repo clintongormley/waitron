@@ -2,7 +2,11 @@ import { LitElement, css, html, nothing, type TemplateResult } from "lit";
 import { customElement, property } from "lit/decorators.js";
 import { baseStyles } from "../base-styles.js";
 
-/** The look of a form's one message about a failed submission, for any shadow root that shows it. */
+/**
+ * The look of a form's one message about a failed submission, for any shadow root that shows it.
+ * A link in it that fits on a line moves to the next line whole rather than breaking, at a hyphen
+ * or anywhere else; one longer than the line wraps within it.
+ */
 export const formMessageStyles = css`
   .form-message {
     display: block;
@@ -13,18 +17,18 @@ export const formMessageStyles = css`
     font-size: var(--wt-font-size-sm);
     text-align: start;
   }
+  .form-message a {
+    display: inline-block;
+    overflow-wrap: anywhere;
+  }
 `;
 
 /**
  * A link in that message, for a shadow root with no link colour of its own: kept apart from
- * `formMessageStyles` so a screen that colours its own links keeps its colour. A link that fits on
- * a line moves to the next line whole rather than breaking, at a hyphen or anywhere else; one
- * longer than the line wraps within it.
+ * `formMessageStyles` so a screen that colours its own links keeps its colour.
  */
 export const formMessageLinkStyles = css`
   .form-message a {
-    display: inline-block;
-    overflow-wrap: anywhere;
     color: var(--wt-color-text);
   }
 `;

@@ -1,9 +1,10 @@
 import { afterEach, expect, onTestFinished, test, vi } from "vitest";
 import { userEvent } from "vitest/browser";
-import { html } from "lit";
+import { css, html, render } from "lit";
 import { cleanup, host, mount, nextFrame } from "../test-helpers.js";
 import "./wt-button.js";
 import type { WtFormActions } from "./wt-form-actions.js";
+import { formMessage, formMessageStyles } from "./wt-form-actions.js";
 import "./wt-form-actions.js";
 
 afterEach(cleanup);
@@ -147,6 +148,27 @@ test("moves a link that fits a line but not the rest of this one to the next lin
   expect(message.getBoundingClientRect().width).toBe(Math.ceil(width) + 10);
   expect(linesOf(message)).toBeGreaterThan(1);
   expect(linesOf(link)).toBe(1);
+});
+
+test("keeps a link whole in a message a screen draws itself with only the message's styles", async () => {
+  const root = (await mount("<div></div>")).attachShadow({ mode: "open" });
+  root.adoptedStyleSheets = [
+    formMessageStyles.styleSheet!,
+    css`
+      a {
+        color: rgb(1, 2, 3);
+      }
+    `.styleSheet!,
+  ];
+  host.style.width = "800px";
+  const address = "https://box-abcd.waitron.local";
+  render(formMessage(html`Open <a href=${address}>${address}</a>.`), root);
+  const link = root.querySelector<HTMLElement>(".form-message a")!;
+  const width = link.getBoundingClientRect().width;
+  host.style.width = `${Math.ceil(width) + 10}px`;
+
+  expect(linesOf(link)).toBe(1);
+  expect(getComputedStyle(link).color).toBe("rgb(1, 2, 3)");
 });
 
 test("wraps a link longer than its message's line within the message", async () => {
