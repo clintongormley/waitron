@@ -112,8 +112,8 @@ fila para editar su unidad. Ajusta **Decimales** según la precisión con la que
 incluye mililitros, litros, gramos, kilogramos y miligramos con **Se vende por peso o volumen**
 activado. Publica las cartas que venden los productos de la unidad para enviar tus cambios a la caja.
 
-Abre **Productos** en el menú de la fila de una unidad para ver qué vendes en esa unidad.
-Pulsa la fila de un producto para abrir su editor. Si lo abres en la misma pestaña, **Atrás** te
+Abre **Productos** en el menú de la fila de una unidad para ver qué vendes en esa unidad. Desde
+el menú puedes abrir **Editar** o **Productos** en una pestaña nueva. Pulsa la fila de un producto para abrir su editor. Si lo abres en la misma pestaña, **Atrás** te
 devuelve a la ventana de Productos de esa unidad.
 
 Para eliminar una unidad que sigues usando, abre **Productos** en el menú de su fila. Pulsa

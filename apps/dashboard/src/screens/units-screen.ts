@@ -6,6 +6,7 @@ import {
   pageTitleStyles,
   setContentLanguages,
   leaveCoordinatorFor,
+  UrlStateController,
 } from "@waitron/ui";
 import type { DraftScope, LeaveCoordinator, LeaveReason } from "@waitron/ui";
 import type { DataTableColumn } from "@waitron/ui/src/components/wt-data-table.js";
@@ -24,7 +25,15 @@ import type {
 } from "../api/catalog-api.js";
 import { DashboardQueries } from "../api/query-controller.js";
 import { codeMessage, codeOf } from "../i18n/codes.js";
-import { productAddress } from "../navigation.js";
+import { dashboardPath, productAddress } from "../navigation.js";
+import {
+  unitAddress,
+  unitMenuLinks,
+  unitMenuOpener,
+  unitOpener,
+  UnitsAddress,
+  type UnitWindow,
+} from "./units-address.js";
 import { guideHref } from "../help-guide.js";
 import { currentLocale, t } from "../i18n/t.js";
 import { REASSIGN_EACH, unitMovePicker } from "../widgets/unit-move-picker.js";
@@ -37,6 +46,7 @@ import "@waitron/ui/src/components/wt-button.js";
 import "@waitron/ui/src/components/wt-data-table.js";
 import "@waitron/ui/src/components/wt-delete-dialog.js";
 import "@waitron/ui/src/components/wt-modal.js";
+import "@waitron/ui/src/components/wt-notice.js";
 import "@waitron/ui/src/components/wt-form-actions.js";
 import "@waitron/ui/src/components/wt-help-tooltip.js";
 import "@waitron/ui/src/components/wt-input.js";
@@ -54,11 +64,6 @@ type UnitDeletion = {
 };
 
 const productKey = (product: ProductUsingUnit) => product.id;
-
-function rowMenuOpener(control: HTMLElement | null): HTMLElement | null {
-  const menu = control?.closest("wt-row-actions");
-  return menu?.shadowRoot?.querySelector("button") ?? null;
-}
 
 @customElement("dashboard-units-screen")
 export class UnitsScreen extends LitElement {
@@ -116,7 +121,13 @@ export class UnitsScreen extends LitElement {
   ];
 
   @property({ attribute: false }) api!: DashboardApi;
-  @property({ attribute: false }) resumeProductsUnitId: string | null = null;
+  // The screen observes navigation while the shell owns its history across remounts.
+  @property({ attribute: false }) address = new UnitsAddress(
+    new UrlStateController(this, () => void this.#restoreAddress(), dashboardPath),
+  );
+  #unitsLoaded = false;
+  #productsAddressRead: string | null = null;
+  @state() private linkUnavailable = false;
   readonly #queries = new DashboardQueries(
     this,
     () => this.api,
@@ -208,6 +219,8 @@ export class UnitsScreen extends LitElement {
 
   override disconnectedCallback(): void {
     this.#releaseReassignment();
+    this.#pendingProductsRead = undefined;
+    this.#productsAddressRead = null;
     super.disconnectedCallback();
   }
 
@@ -230,6 +243,8 @@ export class UnitsScreen extends LitElement {
       await Promise.all([
         this.#queries.watch("listUnitsWithProductCounts", [], (value) => {
           this.units = value;
+          this.#unitsLoaded = true;
+          void this.#restoreAddress();
         }),
         this.#queries.watch("getContentLanguages", [], (value) => {
           this.languages = value;
@@ -241,23 +256,65 @@ export class UnitsScreen extends LitElement {
     } finally {
       this.loading = false;
     }
-    const resume = this.units.find((unit) => unit.id === this.resumeProductsUnitId);
-    if (!this.isConnected || this.inUseUnitId !== null || !resume) return;
+  }
+
+  async #restoreAddress(): Promise<void> {
     await this.updateComplete;
-    const table = this.shadowRoot!.querySelector("wt-data-table")!;
-    await table.updateComplete;
+    if (!this.isConnected) return;
+    const target = this.address.target;
     if (
-      !this.isConnected ||
+      this.#productsAddressRead !== null &&
+      (target?.window !== "view" || this.#productsAddressRead !== target.id)
+    ) {
+      this.#pendingProductsRead = undefined;
+      this.#productsAddressRead = null;
+    }
+    if (!this.address.onList) return;
+    if (this.editing && (target?.window !== "unit" || target.id !== this.editing.id))
+      this.#closeEditor();
+    if (this.inUseUnitId !== null && (target?.window !== "view" || target.id !== this.inUseUnitId))
+      this.#closeInUse();
+    if (
+      !target ||
+      !this.#unitsLoaded ||
       this.editorOpen ||
       this.deleting ||
-      this.inUseUnitId !== null ||
-      this.resumeProductsUnitId !== resume.id
+      this.inUseUnitId !== null
     )
       return;
-    this.focusTarget = rowMenuOpener(
-      table.shadowRoot!.querySelector(`[data-test="products-${CSS.escape(resume.id)}"]`),
-    );
-    await this.#openUnitProducts(resume);
+    const unit = this.units.find((row) => row.id === target.id);
+    if (!unit) {
+      this.linkUnavailable = true;
+      await this.address.clear();
+      return;
+    }
+    this.focusTarget ??= unitOpener(this.shadowRoot, unit.id, target.window);
+    if (target.window === "unit") this.#openEditor(unit);
+    else if (this.#productsAddressRead !== unit.id) {
+      this.#productsAddressRead = unit.id;
+      await this.#openUnitProducts(unit);
+    }
+  }
+
+  async #openLinkedUnit(unit: Unit, window: UnitWindow, opener: HTMLElement | null): Promise<void> {
+    if (this.busy) return;
+    this.focusTarget = opener;
+    this.linkUnavailable = false;
+    if (!this.address.onList) {
+      if (window === "unit") this.#openEditor(unit);
+      else await this.#openUnitProducts(unit);
+      return;
+    }
+    if (window === "view" && !this.#pendingProductsRead) this.#productsAddressRead = null;
+    await this.address.open(window, unit.id);
+    await this.#restoreAddress();
+  }
+
+  #discardPendingAddress(): void {
+    this.#pendingProductsRead = undefined;
+    const target = this.address.target;
+    if (target) void this.address.close(target.window, target.id);
+    this.linkUnavailable = false;
   }
 
   #showError(error: UnitError | null, fromRead = false): void {
@@ -282,36 +339,37 @@ export class UnitsScreen extends LitElement {
 
   #openCreate(event: Event): void {
     event.stopPropagation();
-    this.#pendingProductsRead = undefined;
+    this.#discardPendingAddress();
     this.focusTarget = event.currentTarget as HTMLElement;
-    this.editing = null;
-    this.#showError(null);
-    this.fieldErrors = {};
-    this.editorOpen = true;
+    this.#openEditor(null);
   }
 
-  #openEdit(unit: Unit, event?: Event): void {
-    event?.stopPropagation();
-    this.#pendingProductsRead = undefined;
-    const opener = event
-      ? rowMenuOpener(event.currentTarget as HTMLElement)
-      : this.shadowRoot!.querySelector("wt-data-table")?.shadowRoot?.activeElement;
-    this.focusTarget = opener instanceof HTMLElement ? opener : null;
+  #openEditor(unit: Unit | null): void {
     this.editing = unit;
     this.#showError(null);
     this.fieldErrors = {};
     this.editorOpen = true;
   }
 
+  async #closeWindow(window: UnitWindow, id: string | null): Promise<void> {
+    if (id !== null && this.address.target?.window === window) {
+      await this.address.close(window, id);
+      await this.#restoreAddress();
+    } else if (window === "unit") this.#closeEditor();
+    else this.#closeInUse();
+  }
+
   #closeEditor(): void {
     this.editorOpen = false;
     this.editing = null;
+    const opener = this.focusTarget;
+    this.focusTarget = null;
     requestAnimationFrame(() => {
       // The empty table's create button is gone once the unit it made is listed.
       const header = this.shadowRoot!.querySelector<HTMLElement>(
         ".header-actions [data-test=create]",
       );
-      (this.focusTarget?.isConnected ? this.focusTarget : header)?.focus();
+      (opener?.isConnected ? opener : header)?.focus();
     });
   }
 
@@ -331,7 +389,7 @@ export class UnitsScreen extends LitElement {
           )
         : [...this.units, { ...canonical, productCount: 0 }];
       this.shadowRoot!.querySelector("dashboard-unit-form")!.closeSaved(event.detail.value);
-      this.#closeEditor();
+      void this.#closeWindow("unit", this.editing?.id ?? null);
       this.api.liveData.invalidate([{ type: "units" }]);
     } catch (error) {
       this.fieldErrors = unitRefusalErrors(error);
@@ -368,9 +426,9 @@ export class UnitsScreen extends LitElement {
   #requestDelete(unit: Unit, event: Event): void {
     event.stopPropagation();
     if (this.busy || this.deleting) return;
-    this.#pendingProductsRead = undefined;
+    this.#discardPendingAddress();
     this.#showError(null);
-    this.focusTarget = rowMenuOpener(event.currentTarget as HTMLElement);
+    this.focusTarget = unitMenuOpener(event.currentTarget as HTMLElement);
     this.deleting = { unit, impact: null, readError: "", actionError: "" };
     this.#readDeleteImpact(unit.id);
   }
@@ -399,7 +457,7 @@ export class UnitsScreen extends LitElement {
     const unit = this.deleting.unit;
     this.#closeDelete();
     await this.updateComplete;
-    await this.#openUnitProducts(unit);
+    await this.#openLinkedUnit(unit, "view", this.focusTarget);
   }
 
   async #openUnitProducts(unit: Unit): Promise<void> {
@@ -410,7 +468,7 @@ export class UnitsScreen extends LitElement {
     try {
       const products = await this.api.listUnitProducts(unit.id);
       if (this.#pendingProductsRead !== read) return;
-      this.#openInUse(unit.id, products);
+      this.#setInUse(unit.id, products);
       await this.updateComplete;
       const modal = this.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-modal"]>(
         "[data-test=in-use-dialog]",
@@ -428,7 +486,7 @@ export class UnitsScreen extends LitElement {
     }
   }
 
-  #openInUse(unitId: string, products: ProductUsingUnit[]): void {
+  #setInUse(unitId: string | null, products: ProductUsingUnit[]): void {
     this.#releaseReassignment();
     this.inUseUnitId = unitId;
     this.inUseProducts = products;
@@ -439,23 +497,10 @@ export class UnitsScreen extends LitElement {
   }
 
   #closeInUse(): void {
-    const unitId = this.inUseUnitId;
-    this.#releaseReassignment();
-    this.inUseUnitId = null;
-    this.inUseProducts = [];
-    this.inUseSearch = "";
-    this.selectedProducts = [];
-    this.selectingProducts = false;
-    this.#resetMove();
-    if (unitId !== null)
-      this.dispatchEvent(
-        new CustomEvent("wt-unit-products-closed", {
-          detail: { unitId },
-          bubbles: true,
-          composed: true,
-        }),
-      );
-    requestAnimationFrame(() => this.focusTarget?.focus());
+    this.#setInUse(null, []);
+    const opener = this.focusTarget;
+    this.focusTarget = null;
+    requestAnimationFrame(() => opener?.focus());
   }
 
   #onSelectionChange(event: CustomEvent<{ selected: string[] }>): void {
@@ -554,7 +599,7 @@ export class UnitsScreen extends LitElement {
   #editProduct(productId: string): void {
     this.dispatchEvent(
       new CustomEvent("wt-edit-product", {
-        detail: { productId, unitId: this.inUseUnitId },
+        detail: { productId },
         bubbles: true,
         composed: true,
       }),
@@ -676,23 +721,16 @@ export class UnitsScreen extends LitElement {
         pinned: "end",
         cell: (unit) => html`
           <wt-row-actions align="end" label=${`${t("units.actions")}: ${unit.staffName}`}>
-            <wt-button
-              icon="menu-edit"
-              data-test=${`edit-${unit.id}`}
-              @click=${(event: Event) => this.#openEdit(unit, event)}
-              >${t("action.edit")}</wt-button
-            >
-            <wt-button
-              icon="menu-list"
-              data-test=${`products-${unit.id}`}
-              @click=${(event: Event) => {
-                event.stopPropagation();
-                if (this.busy) return;
-                this.focusTarget = rowMenuOpener(event.currentTarget as HTMLElement);
-                void this.#openUnitProducts(unit);
-              }}
-              >${t("units.products_action").replace("{count}", String(unit.productCount))}</wt-button
-            >
+            ${unitMenuLinks(
+              unit,
+              this.busy,
+              (window) =>
+                void this.#openLinkedUnit(
+                  unit,
+                  window,
+                  unitOpener(this.shadowRoot, unit.id, "view"),
+                ),
+            )}
             ${rowActionTail(true, [
               html`<wt-button
                 icon="menu-delete"
@@ -783,14 +821,11 @@ export class UnitsScreen extends LitElement {
         <div class="header-actions">${this.#renderCreate()}</div>
       </div>
       <p class="description">${t("units.description")}</p>
+      ${this.linkUnavailable ? html`<wt-notice duration="0">${codeMessage("unit.not_found")}</wt-notice>` : nothing}
       ${
         this.error
           ? html`<div class="error" role="alert">
-              ${
-                // A failure carrying a domain code states itself; only a codeless failure (a
-                // network drop during the initial load) falls back to the load message.
-                this.error.code ? codeMessage(this.error.code) : t("units.load_error")
-              }
+              ${this.error.code ? codeMessage(this.error.code) : t("units.load_error")}
             </div>`
           : nothing
       }
@@ -821,7 +856,9 @@ export class UnitsScreen extends LitElement {
         .rows=${this.units}
         .columns=${this.#columns()}
         .rowKey=${(unit: Unit) => unit.id}
-        .rowClick=${(unit: Unit) => this.#openEdit(unit)}
+        .rowHref=${(unit: Unit) => unitAddress("unit", unit.id)}
+        .rowLinkDraggable=${false}
+        .rowClick=${(unit: Unit, opener: HTMLElement) => void this.#openLinkedUnit(unit, "unit", opener)}
         .rowClickLabel=${(unit: Unit) => t("units.edit_named").replace("{name}", () => unit.staffName)}
         .loading=${this.loading}
         emptyMessage=${t("units.empty")}
@@ -837,7 +874,7 @@ export class UnitsScreen extends LitElement {
         @wt-submit=${(event: CustomEvent<{ value: UnitInput }>) => void this.#save(event)}
         @wt-cancel=${(event: Event) => {
           event.stopPropagation();
-          this.#closeEditor();
+          void this.#closeWindow("unit", this.editing?.id ?? null);
         }}
       ></dashboard-unit-form>
       ${this.#deleteDialog()}
@@ -852,7 +889,7 @@ export class UnitsScreen extends LitElement {
         @wt-close=${(event: Event) => {
           event.stopPropagation();
           if (event.target !== event.currentTarget) return;
-          this.#closeInUse();
+          void this.#closeWindow("view", this.inUseUnitId);
         }}
       >
         ${
