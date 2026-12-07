@@ -315,7 +315,7 @@ compara el cambio del responsable con la respuesta de la persona. Para cambiar l
 **(+1)** es del día siguiente. Puedes cambiar su fecha en la misma fila. Comprueba el nuevo total,
 indica el **Motivo** y pulsa **Guardar y enviar a** la persona.
 
-En el menú del panel, abre **Por aprobar**. Muestra las mismas listas que la caja. Pulsa
+En el panel, abre **Equipo** y elige **Por aprobar**. Muestra las mismas listas que la caja. Pulsa
 **Aprobar** o **Rechazar** en una solicitud de **Cambios solicitados**. En **En desacuerdo**, compara
 las horas propuestas con la respuesta de la persona y pulsa **Aceptar la hora de** la persona si está
 disponible. Para cambiar las horas, pulsa **Editar** en una solicitud o un desacuerdo, o abre una
