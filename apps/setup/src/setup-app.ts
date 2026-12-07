@@ -745,12 +745,13 @@ interface ConnectionFailure {
 
 /**
  * `fetch` rejects when nothing answers, and `SetupApi` rejects with a `status` when the server did,
- * so a status means the box is alive. A 404 is read as "already set up", though a wrong base URL or
- * a proxy answering 404 would read the same.
+ * so a status means an HTTP server answered. A 404 tells us the setup route was unavailable at this
+ * address, including when a proxy or a different server answers.
  */
 function describeConnectionFailure(error: unknown): ConnectionFailure {
   const status = (error as { status?: number } | null)?.status;
-  if (status === 404) return { message: say("shell.connection.already_set_up"), canRetry: false };
+  if (status === 404)
+    return { message: say("shell.connection.setup_unavailable"), canRetry: false };
   if (status !== undefined)
     return { message: say("shell.connection.server_problem"), canRetry: true };
   return { message: say("shell.connection.unreachable"), canRetry: true };

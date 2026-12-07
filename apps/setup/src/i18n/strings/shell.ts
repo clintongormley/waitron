@@ -54,12 +54,10 @@ export const shellEn = {
   "shell.about.title": "About Waitron",
   "shell.about.close": "Close",
 
-  "shell.connection.already_set_up": "This box is already set up. Reload to open it.",
-  "shell.connection.server_problem": "This box reported a problem. Try again in a moment.",
-  "shell.connection.provision_secure":
-    "Setup needs a secure connection to show your master key. Follow the instructions above before continuing.",
-  "shell.connection.unreachable":
-    "We could not reach the box. Check its power and your network connection.",
+  "shell.connection.setup_unavailable": "Setup is unavailable at this address.",
+  "shell.connection.server_problem": "Request unsuccessful, please try again.",
+  "shell.connection.provision_secure": "Setup needs a secure connection to show your master key.",
+  "shell.connection.unreachable": "We could not reach the box.",
 
   "shell.not_ready": "The box isn't ready yet.",
   "shell.operation_conflict":
@@ -257,13 +255,11 @@ export const shellEs: Record<keyof typeof shellEn, string> = {
   "shell.about.title": "Acerca de Waitron",
   "shell.about.close": "Cerrar",
 
-  "shell.connection.already_set_up": "Este servidor ya está configurado. Recarga para abrirlo.",
-  "shell.connection.server_problem":
-    "Este servidor ha informado de un problema. Inténtalo de nuevo en un momento.",
+  "shell.connection.setup_unavailable": "La configuración no está disponible en esta dirección.",
+  "shell.connection.server_problem": "No se pudo completar la solicitud. Inténtalo de nuevo.",
   "shell.connection.provision_secure":
-    "La configuración necesita una conexión segura para mostrarte la clave maestra. Sigue las instrucciones de arriba antes de continuar.",
-  "shell.connection.unreachable":
-    "No hemos podido contactar con el servidor. Comprueba que está encendido y tu conexión de red.",
+    "La configuración necesita una conexión segura para mostrarte la clave maestra.",
+  "shell.connection.unreachable": "No hemos podido contactar con el servidor.",
 
   "shell.not_ready": "El servidor aún no está listo.",
   "shell.operation_conflict":
@@ -468,14 +464,11 @@ export const shellCa: Record<keyof typeof shellEn, string> = {
   "shell.about.title": "Quant a Waitron",
   "shell.about.close": "Tanca",
 
-  "shell.connection.already_set_up":
-    "El servidor ja està configurat. Torna a carregar la pàgina per obrir-lo.",
-  "shell.connection.server_problem":
-    "El servidor ha detectat un problema. Torna-ho a provar d’aquí a un moment.",
+  "shell.connection.setup_unavailable": "La configuració no està disponible en aquesta adreça.",
+  "shell.connection.server_problem": "No s’ha pogut completar la sol·licitud. Torna-ho a provar.",
   "shell.connection.provision_secure":
-    "La configuració necessita una connexió segura per mostrar-te la clau mestra. Segueix les instruccions de més amunt abans de continuar.",
-  "shell.connection.unreachable":
-    "No s’ha pogut contactar amb el servidor. Comprova l’alimentació del servidor i la connexió del dispositiu a la xarxa.",
+    "La configuració necessita una connexió segura per mostrar-te la clau mestra.",
+  "shell.connection.unreachable": "No s’ha pogut contactar amb el servidor.",
 
   "shell.not_ready": "El servidor encara no està a punt.",
   "shell.operation_conflict":
@@ -638,12 +631,10 @@ export const shellValencia = {
   "shell.first_setup.disk_full":
     "El disc del servidor és ple i Waitron no pot guardar res. Reinicia el servidor. En arrencar, elimina registres antics i informes d’errors per a fer lloc. Després, torna-ho a provar. Si el disc continua ple, Waitron no pot alliberar més espai tot sol. Si reinstal·les Waitron, el servidor comença de zero i perds tot el que hi havia, incloses les vendes. Només ho podràs recuperar restaurant una còpia de seguretat.",
   "shell.reload_open_till": "Torna a carregar per a obrir Punt de venda",
-  "shell.connection.already_set_up":
-    "El servidor ja està configurat. Torna a carregar la pàgina per a obrir-lo.",
-  "shell.connection.server_problem":
-    "El servidor ha detectat un problema. Torna-ho a provar d’ací a un moment.",
+  "shell.connection.setup_unavailable": "La configuració no està disponible en esta adreça.",
+  "shell.connection.server_problem": "No s’ha pogut completar la sol·licitud. Torna-ho a provar.",
   "shell.connection.provision_secure":
-    "La configuració necessita una connexió segura per a mostrar-te la clau mestra. Seguix les instruccions de més amunt abans de continuar.",
+    "La configuració necessita una connexió segura per a mostrar-te la clau mestra.",
   "shell.operation_conflict":
     "Les dades de configuració que conserva el servidor no coincidixen amb les de la sol·licitud. El servidor no ha fet l’operació.",
   "shell.fiscal_test.required":

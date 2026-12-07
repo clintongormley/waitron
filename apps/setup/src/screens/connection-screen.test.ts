@@ -83,17 +83,17 @@ describe("setup-connection-screen", () => {
   it("drops Continue but keeps Install certificate when this server cannot be set up from here", async () => {
     const { el } = await mountWidget<SetupConnectionScreen>("setup-connection-screen", {
       setupUnavailable: true,
-      errorMessage: "This box is already set up. Reload to open it.",
+      errorMessage: "Setup is unavailable at this address.",
     });
     expect(q(el, "[data-test=continue]")).toBeNull();
     expect(text(q(el, "h1")!)).toBe("Is this page secure?");
     expect(q(el, "[data-test=trust-help]")).not.toBeNull();
-    expect(text(q(el, ".error")!)).toContain("already set up");
+    expect(text(q(el, ".error")!)).toBe("Setup is unavailable at this address.");
   });
 
   it("keeps Continue for a failure that is worth retrying", async () => {
     const { el } = await mountWidget<SetupConnectionScreen>("setup-connection-screen", {
-      errorMessage: "We could not reach the box. Check its power and your network connection.",
+      errorMessage: "We could not reach the box.",
     });
     expect(q(el, "[data-test=continue]")).not.toBeNull();
     expect(q(el, "[data-test=trust-help]")).not.toBeNull();
