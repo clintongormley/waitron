@@ -5816,6 +5816,47 @@ describe("a sent dish's Discount… opens the Discount sheet", () => {
     ]);
   });
 
+  describe("weighed against what the table's bill has already taken", () => {
+    const toPaid = () =>
+      vi
+        .fn()
+        .mockResolvedValue(
+          preview({ reduction: "7.80", billTotal: { before: "30.00", after: "22.20" } }),
+        );
+
+    it("stops a one-tap Free that takes the bill to what it has taken on How much, and its button applies", async () => {
+      const el = await openSentDiscount({
+        getPartyBills: vi
+          .fn()
+          .mockResolvedValue([{ ...bill, outstanding: "7.80", hasPayments: true }]),
+        previewAdjustment: toPaid(),
+      });
+      await tap(el, '[data-reason="r-house"]');
+      await expect.poll(() => inSheet(el, "[data-discount-confirm]")).not.toBeNull();
+      expect(api.previewAdjustment).toHaveBeenCalledTimes(1);
+      expect(api.applyAdjustment).not.toHaveBeenCalled();
+      expect(inSheet(el, "[data-discount-fact]")!.textContent).toContain(
+        t("adjust.bill_goes")
+          .replace("{before}", formatMoney("30.00", "en"))
+          .replace("{after}", formatMoney("22.20", "en")),
+      );
+      await tap(el, "[data-discount-confirm]");
+      expect(applied()).toEqual([
+        { orderId: "wo-4", command: { ...houseAsk, submissionId: expect.any(String) } },
+      ]);
+    });
+
+    it("applies the same one-tap Free at once on a bill that has taken nothing", async () => {
+      const el = await openSentDiscount({ previewAdjustment: toPaid() });
+      await tap(el, '[data-reason="r-house"]');
+      await expect.poll(() => vi.mocked(api.applyAdjustment).mock.calls.length).toBe(1);
+      expect(applied()).toEqual([
+        { orderId: "wo-4", command: { ...houseAsk, submissionId: expect.any(String) } },
+      ]);
+      await expect.poll(() => sheet(el)).toBeNull();
+    });
+  });
+
   it("issues the invoice when a discount closes the table's bill, and reads the bill again", async () => {
     const receipt: TillSaleResult = {
       receiptTrim: {},
