@@ -943,6 +943,28 @@ describe("a table's sent dish cancels in a step sheet", () => {
     },
   );
 
+  it("closes, saying someone else changed the order, when the order changed and reading the dish again fails", async () => {
+    const read = cancellationStubs().getCancellation;
+    let changed = false;
+    const getCancellation = vi.fn(async (...args: [unknown, string]) => {
+      if (changed) throw { code: "server.internal", status: 500 };
+      return read(...args);
+    });
+    const previewAdjustment = vi.fn(async () => {
+      changed = true;
+      throw { code: "working_order.out_of_date", status: 409 };
+    });
+    const el = await tableWithSentWine({ getCancellation, previewAdjustment });
+    await openCancelSheet(el);
+    await tapInSheet(el, '[data-answer="cancel.started_no_charge"]');
+    await tapInSheet(el, "[data-reason]");
+    expect(previewAdjustment).toHaveBeenCalledTimes(1);
+    await expect.poll(() => getCancellation.mock.calls.length).toBe(2);
+    await flush(el);
+    expect(cancelSheet(el)).toBeNull();
+    expect(banner(el)?.textContent?.trim()).toBe("Someone else changed this order.");
+  });
+
   it("opens afresh on the dish, saying someone else changed the order, when the order changed but the dish read again is all there", async () => {
     const read = cancellationStubs().getCancellation;
     let reads = 0;

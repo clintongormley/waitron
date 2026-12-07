@@ -663,12 +663,9 @@ export class ItemCancellation {
       refused?.code === "management.request_invalid" &&
       refused.field === "lineIds";
     // The open sheet's choices name the revision it was read at; once the Counter's order is read
-    // again they would be refused, so the sheet is opened afresh on what that read lists.
-    if (open.counter !== undefined && (rowRefused || refused?.code === "working_order.out_of_date"))
-      return void (await this.#reopenCounter(
-        open,
-        rowRefused ? "row" : { code: "working_order.out_of_date" },
-      ));
+    // again they would be refused.
+    if (open.counter !== undefined && rowRefused)
+      return void (await this.#reopenCounter(open, "row"));
     const after = rowRefused ? await this.#membersAfterChange(open) : undefined;
     if (!this.itemCancellationShown(open)) return;
     // The box refuses a row's lines alike for a fault in Waitron and for a row another till has
@@ -753,10 +750,17 @@ export class ItemCancellation {
           busy: false,
           refusal: said,
         };
-      } catch {
+      } catch (reread) {
         if (this.itemCancellationShown(open)) {
           this.closeCancelItem();
-          this.host.errorKey = typeof reason === "string" ? { code, reason } : { code };
+          // After an order changed elsewhere, only the box no longer finding the dish says the
+          // dish itself changed; a failed read leaves it unknown.
+          this.host.errorKey =
+            outOfDate && (reread as { code?: unknown } | undefined)?.code !== "tab.line_not_found"
+              ? { code: "working_order.out_of_date" }
+              : typeof reason === "string"
+                ? { code, reason }
+                : { code };
         }
       }
     } else if (
