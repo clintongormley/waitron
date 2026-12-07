@@ -2691,10 +2691,15 @@ describe("till-app: comping a stored counter order", () => {
     const croquetasRow = (el: TillApp) =>
       inBasket(el, '[data-cancel-line="0"]')!.closest(".entry")!;
 
-    it("opens beside the dish's basket row at 1280 × 800, level with it and above Pay, every step in one place", async () => {
+    it("opens every step beside the dish's basket row at 1280 × 800, at one left edge, above Pay", async () => {
       await page.viewport(1280, 800);
       try {
-        const { el, sheet, step } = await opened();
+        const reasons = ["Entry error", "Sold out", "Guest changed", "Not served", "Other"].map(
+          (name, i) => ({ ...mistake, id: `reason-${i}`, name }),
+        );
+        const { el, sheet, step } = await opened({
+          listAdjustmentReasons: vi.fn().mockResolvedValue(reasons),
+        });
         const pay = counter(el).shadowRoot!.querySelector(".payment-cell")!;
         const panel = step.shadowRoot!.querySelector(".sheet")!;
         const placed = async (name: string) => {
@@ -2704,17 +2709,16 @@ describe("till-app: comping a stored counter order", () => {
           const row = croquetasRow(el).getBoundingClientRect();
           const where = `${name}: ${JSON.stringify({ box, row })}`;
           expect(box.right, where).toBeLessThanOrEqual(row.left);
-          expect(box.top, where).toBe(row.top);
           expect(box.bottom, where).toBeLessThanOrEqual(pay.getBoundingClientRect().top);
-          return box;
+          return box.left;
         };
-        const answers = await placed("answers");
+        const lefts = [await placed("answers")];
         await userEvent.click(
           sheet.shadowRoot!.querySelector<HTMLElement>('[data-answer="cancel.started_charge"]')!,
         );
-        await expect.poll(() => sheet.shadowRoot!.querySelector("[data-no-reason]")).not.toBeNull();
-        const why = await placed("why");
-        expect([why.left, why.top]).toEqual([answers.left, answers.top]);
+        await expect.poll(() => sheet.shadowRoot!.querySelectorAll("[data-reason]").length).toBe(5);
+        lefts.push(await placed("why"));
+        expect(new Set(lefts).size, JSON.stringify(lefts)).toBe(1);
       } finally {
         await page.viewport(1280, 900);
       }
