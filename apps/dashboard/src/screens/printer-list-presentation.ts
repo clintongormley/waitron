@@ -274,9 +274,9 @@ function renderPrinterListStatus(row: PrinterTableRow) {
   const attempt =
     failureAt === null
       ? ""
-      : fill(
-          status === "failed" ? "printers.list_last_print_failed" : "printers.list_last_failed",
-          { time: formatRecentMinute(failureAt) },
+      : relativeTime(
+          t(status === "failed" ? "printers.list_last_print_failed" : "printers.list_last_failed"),
+          failureAt,
         );
   const part =
     status === "unreachable"
@@ -286,14 +286,12 @@ function renderPrinterListStatus(row: PrinterTableRow) {
         : printerAttentionStatuses.includes(status)
           ? "job-held printer-warning"
           : "";
-  let detail = "";
-  if (status === "unreachable")
-    detail = [attempt || t("printers.list_no_agent_sees"), waiting]
-      .filter(Boolean)
-      .join("\u00a0· ");
-  if (isHold(status) || status === "failed") {
-    const reason = isHold(status) ? t(HOLD_STATUS[status][1]) : attempt;
-    detail = [reason, waiting].filter(Boolean).join("\u00a0· ");
+  let detail: string | TemplateResult = "";
+  if (status === "unreachable" || isHold(status) || status === "failed") {
+    const reason = isHold(status)
+      ? t(HOLD_STATUS[status][1])
+      : attempt || (status === "unreachable" ? t("printers.list_no_agent_sees") : "");
+    detail = reason && waiting ? html`${reason} · ${waiting}` : reason || waiting;
   }
   if (canAddAgain) detail = t("printers.add_again_hint");
   if (status === "working" || status === "unused")

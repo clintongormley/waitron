@@ -4101,18 +4101,6 @@ export class PrintersScreen extends LitElement {
     ];
   }
 
-  #tabHelp(tab: "queue" | "agents"): TemplateResult {
-    const title = t(tab === "queue" ? "printers.jobs_title" : "printers.agents_tab");
-    return html`<wt-help-tooltip
-      mode="help-mode"
-      data-test=${`${tab}-help`}
-      aria-label=${fill("help.badge_label", { part: title })}
-      guide-href=${guideHref(tab === "queue" ? "printers.print-queue" : "printers.print-agents")}
-      guide-label=${t("help.guide_link")}
-      >${t(tab === "queue" ? "printers.queue_help" : "printers.agents_help")}</wt-help-tooltip
-    >`;
-  }
-
   #renderJobsSection(): TemplateResult {
     const delivered = this.jobs.filter((job) => job.status === "done" || job.status === "unknown");
     const hasOlder = delivered.length >= 100;
@@ -4121,7 +4109,14 @@ export class PrintersScreen extends LitElement {
         this.jobs.length === 0 && this.#queries.failing("listRecentJobs"),
         (errorMessage) =>
           html`<div class="printer-tab-help">
-              ${this.#tabHelp("queue")}
+              <wt-help-tooltip
+                mode="help-mode"
+                data-test="queue-help"
+                aria-label=${fill("help.badge_label", { part: t("printers.jobs_title") })}
+                guide-href=${guideHref("printers.print-queue")}
+                guide-label=${t("help.guide_link")}
+                >${t("printers.queue_help")}</wt-help-tooltip
+              >
               <p class="hint">${t("printers.jobs_limit")}</p>
             </div>
             ${renderMoveResult(this.moveResult)}

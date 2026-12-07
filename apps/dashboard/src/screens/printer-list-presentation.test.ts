@@ -57,7 +57,7 @@ describe("printer list status", () => {
 it.each([
   ["print_job.delivery_failed", "Last print failed"],
   ["print_job.connection_refused", "Last try failed"],
-] as const)("gives an earlier day for %s", (failure, label) => {
+] as const)("shows the elapsed time for %s", async (failure, label) => {
   vi.setSystemTime(new Date(2026, 11, 5, 12));
   onTestFinished(() => {
     vi.useRealTimers();
@@ -97,8 +97,13 @@ it.each([
     true,
   );
   const target = document.createElement("div");
+  document.body.append(target);
+  onTestFinished(() => target.remove());
   render(printerStatusColumn().cell(row!, { ancestorOnly: false }), target);
-  expect(target.querySelector('[part~="printer-status-detail"]')?.textContent?.trim()).toBe(
-    `${label} · Yesterday 18:11`,
-  );
+  const detail = target.querySelector('[part~="printer-status-detail"]');
+  expect(detail?.textContent?.trim()).toBe(`${label} ·`);
+  const time = detail?.querySelector("wt-relative-time");
+  await time?.updateComplete;
+  expect(time?.shadowRoot?.querySelector("time")?.textContent).toBe("17 h 49 min ago");
+  expect(time?.getAttribute("datetime")).toBe(new Date(2026, 11, 4, 18, 11).toISOString());
 });

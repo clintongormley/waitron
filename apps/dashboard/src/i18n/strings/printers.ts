@@ -64,8 +64,6 @@ export const catalanPrinters = {
   "printers.summary_printed": "Va imprimir per última vegada {time}.",
   "printers.summary_printed_via": "Va imprimir per última vegada {time} a través de {agent}.",
   "printers.summary_printed_box": "Va imprimir per última vegada {time} a través del servidor.",
-  "printers.summary_recent_minute": "a les {minute} d’{day}",
-  "printers.summary_dated_minute": "a les {minute} del {day}",
   "printers.summary_could_not_connect": "Waitron no s’ha pogut connectar amb la impressora",
   "printers.connected_by": "Connectada per",
   "printers.connection_network_short": "Xarxa",

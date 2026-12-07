@@ -1,4 +1,3 @@
-import { formatClockTime, formatRecentDate, formatRelativeDay } from "@waitron/shared";
 import { cardFrameStyles } from "@waitron/ui";
 import { css, html, nothing, type TemplateResult } from "lit";
 import type {
@@ -11,8 +10,9 @@ import type {
 import { transportName } from "../i18n/domain.js";
 import { holderText } from "../i18n/equipment.js";
 import type { StringKey } from "../i18n/strings.js";
-import { currentLocale, fill, t } from "../i18n/t.js";
+import { fill, t } from "../i18n/t.js";
 import { jobReason } from "../widgets/printer-job-status.js";
+import { relativeTime } from "../widgets/relative-time.js";
 import { settingsRows, type SettingsRow } from "../widgets/settings-card.js";
 import {
   printerAttentionStatuses,
@@ -117,16 +117,6 @@ export function renderPrinterDetails(
     : renderOfficeDetails(row.row, row, details);
 }
 
-function printMinute(at: string): string {
-  const locale = currentLocale();
-  const day = formatRecentDate(at, locale);
-  const recent = day === formatRelativeDay(0, locale) || day === formatRelativeDay(1, locale);
-  return fill(recent ? "printers.summary_recent_minute" : "printers.summary_dated_minute", {
-    minute: formatClockTime(at),
-    day: recent ? day.toLocaleLowerCase(locale) : day,
-  });
-}
-
 function renderSummary(row: PrinterTableRow, details: PrinterDetails): TemplateResult {
   const { status, failureAt } = row;
   const pending = row.pending ?? 0;
@@ -140,24 +130,29 @@ function renderSummary(row: PrinterTableRow, details: PrinterDetails): TemplateR
         : nothing;
   const failure =
     failed && failureAt && lastFailure
-      ? fill("printers.summary_failure", {
-          cause:
-            lastFailure === "print_job.could_not_connect"
-              ? t("printers.summary_could_not_connect")
-              : jobReason(lastFailure),
-          time: printMinute(failureAt),
-        })
+      ? relativeTime(
+          fill("printers.summary_failure", {
+            cause:
+              lastFailure === "print_job.could_not_connect"
+                ? t("printers.summary_could_not_connect")
+                : jobReason(lastFailure),
+          }),
+          failureAt,
+        )
       : status === "unreachable"
         ? `${t("printers.list_no_agent_sees")}.`
         : "";
   const latest = lastPrintAt
-    ? fill(
-        status !== "working" || !lastPrintAgent
-          ? "printers.summary_printed"
-          : lastPrintAgent.onThisBox
-            ? "printers.summary_printed_box"
-            : "printers.summary_printed_via",
-        { time: printMinute(lastPrintAt), agent: lastPrintAgent?.name ?? "" },
+    ? relativeTime(
+        fill(
+          status !== "working" || !lastPrintAgent
+            ? "printers.summary_printed"
+            : lastPrintAgent.onThisBox
+              ? "printers.summary_printed_box"
+              : "printers.summary_printed_via",
+          { agent: lastPrintAgent?.name ?? "" },
+        ),
+        lastPrintAt,
       )
     : "";
   return html`<section

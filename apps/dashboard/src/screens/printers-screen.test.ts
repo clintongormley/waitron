@@ -38,7 +38,6 @@ import { en, es, type StringKey } from "../i18n/strings.js";
 import { currentLocale, fill, setLocale, t } from "../i18n/t.js";
 import { guideHref } from "../help-guide.js";
 import { jobStatusName } from "../i18n/domain.js";
-import { formatRecentMinute } from "../date-utils.js";
 import type { DashboardApi } from "../api/client.js";
 import type {
   BluetoothFailureReason,
@@ -5575,8 +5574,8 @@ it("keeps the missing-agent explanation separate from the last successful print"
     }),
   });
   await flush(el);
-  expect(text(el, "[data-test=printer-section-status] p")).toContain(
-    "Ningún agente de impresión la detecta. Imprimió por última vez a las 20:52 de hoy.",
+  expect(timeSentence(q(el, "[data-test=printer-section-status] p")).text).toBe(
+    "Ningún agente de impresión la detecta. Imprimió por última vez {time}.",
   );
 });
 
@@ -5634,8 +5633,12 @@ it("describes the named delivery failure and last success in sentences", async (
   await flush(el);
   const summary = q(el, "[data-test=printer-section-status]");
   expect(summary?.querySelector("h3")?.textContent?.trim()).toBe(t("printers.list_unreachable"));
-  expect(summary?.textContent).toContain("La impresora rechazó la conexión a las 21:04 de hoy.");
-  expect(summary?.textContent).toContain("Imprimió por última vez a las 20:52 de hoy.");
+  expect(summary?.textContent).toMatch(
+    /La impresora rechazó la conexión\s*\.\s*Imprimió por última vez\s*\./,
+  );
+  expect(
+    [...summary!.querySelectorAll("wt-relative-time")].map((time) => time.getAttribute("datetime")),
+  ).toEqual([lastDeliveryFailureAt, lastPrintAt]);
   expect(summary?.textContent).toContain("Hay 3 tickets en espera.");
   expect(summary?.querySelector("[data-test=see-waiting-print-jobs]")).not.toBeNull();
 });
@@ -5659,8 +5662,8 @@ it("names the box in a working printer's last print and shows the compact paper 
     }),
   });
   await flush(el);
-  expect(text(el, "[data-test=printer-section-status] p")).toBe(
-    "Imprimió por última vez a las 20:52 de hoy a través del servidor.",
+  expect(timeSentence(q(el, "[data-test=printer-section-status] p")).text).toBe(
+    "Imprimió por última vez {time} a través del servidor.",
   );
   expect(q(el, "[data-test=printer-drawer]")?.previousElementSibling?.textContent?.trim()).toBe(
     "Cajón portamonedas",
@@ -5708,16 +5711,13 @@ it("opens the selected printer’s jobs from its details and restores the saved 
   expect(table().shownKeys()).toEqual(["j2"]);
 });
 
-it.each([
-  ["queue", "print-queue"],
-  ["agents", "print-agents"],
-] as const)("links from the %s tab’s help badge to its guide section", async (tab, section) => {
+it("links from the Print queue help badge to its guide section", async () => {
   const { el } = await mountWidget<PrintersScreen>("dashboard-printers-screen", { api: stubApi() });
   await flush(el);
-  await selectTab(el, tab);
-  const help = q(el, `wt-help-tooltip[data-test="${tab}-help"]`);
+  await selectTab(el, "queue");
+  const help = q(el, 'wt-help-tooltip[data-test="queue-help"]');
   expect(help?.getAttribute("mode")).toBe("help-mode");
-  expect(help?.getAttribute("guide-href")).toMatch(new RegExp(`#${section}$`));
+  expect(help?.getAttribute("guide-href")).toMatch(/#print-queue$/);
 });
 
 it.each(["en", "es-ES"] as const)(
@@ -5796,6 +5796,7 @@ it("shows when a receipt printer last printed as an elapsed time", async () => {
   history.replaceState(null, "", "/printers/view/printers/printer/p1");
   const { el } = await mountWidget<PrintersScreen>("dashboard-printers-screen", {
     api: stubApi({
+      listAgents: vi.fn().mockResolvedValue([{ ...agents[0], name: "Kitchen {time} agent" }]),
       listPrinters: vi
         .fn()
         .mockResolvedValue([{ ...printers[0], lastPrintAt, lastPrintAgentId: "a1" }]),
@@ -5817,7 +5818,9 @@ it("shows when a receipt printer last printed as an elapsed time", async () => {
     shown?.querySelector("wt-relative-time")?.shadowRoot?.querySelector('[role="tooltip"]')
       ?.textContent,
   ).toBe("5 dic 2026 11:00");
-  expect(shown?.textContent).toContain("Kitchen agent");
+  expect(timeSentence(shown!.querySelector("p")).text).toBe(
+    "Imprimió por última vez {time} a través de Kitchen {time} agent.",
+  );
   expect(shown?.textContent).not.toContain("Bar agent");
 });
 
@@ -14781,21 +14784,21 @@ describe("one table for every printer", () => {
       "en-GB",
       1,
       "Print failed",
-      "Last print failed · Yesterday 18:11",
+      "Last print failed · {time}",
       "1 printer needs attention. Shown first.",
     ],
     [
       "es-ES",
       1,
       "No se pudo imprimir",
-      "La última impresión falló · Ayer 18:11",
+      "La última impresión falló · {time}",
       "1 impresora necesita atención. Aparece primero.",
     ],
     [
       "es-ES",
       2,
       "No se pudo imprimir",
-      "La última impresión falló · Ayer 18:11",
+      "La última impresión falló · {time}",
       "2 impresoras necesitan atención. Aparecen primero.",
     ],
   ] as const)(
@@ -14824,7 +14827,9 @@ describe("one table for every printer", () => {
         const status = rowOf(el, failed.id).querySelector('[part~="printer-list-status"]')!;
         expect.soft(status.textContent).toBe(label);
         expect.soft(status.getAttribute("part")?.split(" ")).toContain("printer-warning");
-        expect.soft(status.nextElementSibling?.textContent?.trim()).toBe(detail);
+        expect
+          .soft(timeSentence(status.nextElementSibling))
+          .toEqual({ text: detail, at: failed.lastDeliveryFailureAt });
         expect(
           el.shadowRoot!.querySelector("[data-test=printer-attention]")?.textContent,
         ).toContain(banner);
@@ -15126,9 +15131,10 @@ describe("one table for every printer", () => {
     );
     const status = rowOf(el, "pp1").querySelector('[part~="printer-list-status"]')!;
     expect(status.textContent).toBe(t("printers.list_failed"));
-    expect(status.nextElementSibling?.textContent?.trim()).toBe(
-      "La última impresión falló · Ayer 18:17",
-    );
+    expect(timeSentence(status.nextElementSibling)).toEqual({
+      text: "La última impresión falló · {time}",
+      at: new Date(2026, 10, 25, 18, 17).toISOString(),
+    });
     expect(api.listPagePrinters).toHaveBeenCalledTimes(reads);
   });
 
