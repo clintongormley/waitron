@@ -72,6 +72,9 @@ it.each(
 it.each(["list", "server"])("explains a set menu name clash found by the %s", async (check) => {
   const previous = currentLocale();
   setLocale("ca-ES");
+  const duplicateMenu = vi.fn();
+  if (check === "server")
+    duplicateMenu.mockRejectedValue({ code: "menu.name_taken", params: { field: "name" } });
   try {
     const { el } = await mountWidget<MenuCopyDialog>("dashboard-menu-copy-dialog", {
       open: true,
@@ -80,11 +83,7 @@ it.each(["list", "server"])("explains a set menu name clash found by the %s", as
         check === "list"
           ? [{ id: "lunch", name: "Lunch", active: true, kind: "menu", setPrice: null }]
           : [],
-      api: {
-        duplicateMenu: vi
-          .fn()
-          .mockRejectedValue({ code: "menu.name_taken", params: { field: "name" } }),
-      },
+      api: { duplicateMenu },
     });
     const input = el.shadowRoot!.querySelector("wt-input")!;
     await userEvent.fill(page.elementLocator(input.shadowRoot!.querySelector("input")!), "Lunch");

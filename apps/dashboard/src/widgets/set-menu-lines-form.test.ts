@@ -70,11 +70,21 @@ it.each([
       ...Array.from({ length: 8 }, (_, i) => ({ id: String(i), name: `Course ${i + 1}` })),
     ],
   } as Partial<HTMLElement>);
-  const removeLine = `${t("action.remove")} ${fill("menus.set_menu_line_number", { number: "1" })}`;
-  expect(page.getByRole("button", { name: removeLine, exact: true }).elements()).toHaveLength(1);
+  const remove = t("action.remove");
+  const line = fill("menus.set_menu_line_number", { number: "1" });
+  await expect
+    .element(page.getByRole("button", { name: `${remove} ${line}`, exact: true }))
+    .toBeVisible();
+  expect(el.shadowRoot!.querySelector("wt-button.remove")!.textContent?.trim()).toMatch(
+    new RegExp(`^${remove} `),
+  );
+  await expect
+    .element(page.getByRole("button", { name: `${remove} ${starters.name}`, exact: true }))
+    .toBeVisible();
   const picker = el.shadowRoot!.querySelector("wt-combobox")!;
   const label = picker.shadowRoot!.querySelector(".field-label-text")!;
   await document.fonts.ready;
+  expect(label.textContent).toMatch(/^O .*ordre de plat$/);
   expect(label.scrollWidth, "the additional course label fits on a phone").toBeLessThanOrEqual(
     label.clientWidth,
   );

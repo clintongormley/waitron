@@ -46,7 +46,7 @@ export const catalanSetMenus = {
   "menus.set_menu_cannot_add_measured_unnamed":
     "No s’ha pogut afegir un plat al menú tancat perquè es ven a pes o per mesura.",
   "menus.set_menu_choose_course": "Tria un ordre de plat",
-  "menus.set_menu_or_course": "O afegeix un ordre",
+  "menus.set_menu_or_course": "O un ordre de plat",
   "menus.set_menu_remove_course": "Treu {name}",
   "menus.set_menu_remove_line_named": "Treu {line}",
   "menus.set_menu_remove_line": "Treu la línia",
@@ -80,7 +80,6 @@ export const valencianSetMenus = {
   "menus.set_menu_add_selected": "Afig els seleccionats",
   "menus.set_menu_no_copy_source":
     "No hi ha cap altre menú tancat del qual es puguen copiar plats.",
-  "menus.set_menu_or_course": "O afig un ordre",
   "menus.set_menu_remove_course": "Trau {name}",
   "menus.set_menu_remove_line_named": "Trau {line}",
   "menus.set_menu_remove_line": "Trau la línia",
