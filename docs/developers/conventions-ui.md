@@ -2407,7 +2407,7 @@ That suite checks the default reader beside a profile switch. The other values l
 the same assignment in `#applyVenueSetup`.
 The same suite checks live profile timing and counter payment controls.
 The Equipment poll also picks up a replaced profile reader for **Pay**. Run the
-"offers the changed profile default" case in `apps/till/src/till-app.test.ts`.
+"offers the changed profile default" case in `apps/till/src/till-app-device-management.test.ts`.
 On the server, `apps/server/src/till-api.setup-revision.test.ts` checks that the revision matches on both
 reads, stays while nothing changes, and moves when a course is added or renamed, the profile's default
 reader changes, the theme in use is switched or saved with new choices, or its light logo is reframed.

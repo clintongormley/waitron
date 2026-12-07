@@ -3172,9 +3172,12 @@ after, with two cases added; its CI time after the change was not measured here.
 ### The Till’s nine CI groups
 
 A1027 moved the Till to nine groups on 5 December 2026 using the table available that day.
-CI merges all nine coverage reports. The sequencer assigns whole files, so
-`src/till-app.test.ts` stays in one group. See the [6 December refresh](#package-duration-tables)
-for the measured weights. The following measurements record the earlier move from two groups to seven.
+CI merges all nine coverage reports. The sequencer assigns whole files. A1870 moves the three
+equipment and profile suites out of `src/till-app.test.ts` into
+`src/till-app-device-management.test.ts` so they can run in a different group. The two
+files share the original app fixture and divide the original file's weight in proportion
+to their local Chromium times. See the [6 December refresh](#package-duration-tables) for the
+other measured weights. The following measurements record the earlier move from two groups to seven.
 
 A929 (2026-10-20). On four runs (39392294060, 39394031377, 39397847779, 39398967206), timed from the
 first to the last line of each job's log, `test-till (2)` took 7.7 to 9.1 minutes and `test-till
