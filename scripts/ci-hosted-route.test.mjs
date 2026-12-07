@@ -186,6 +186,31 @@ describe("queue-pressure routing", () => {
   );
 
   it.each([
+    ["a first batch", true],
+    ["a later attempt", false],
+  ])(
+    "sends %s to GitHub while the server offers no slots and jobs run",
+    async (_case, firstBatch) => {
+      const { options } = fixture();
+      options.now = 2;
+      options.capacity = {
+        observedAt: 1,
+        slots: 0,
+        serverRunning: 12,
+        serverWaiting: 0,
+        hostedRunning: 0,
+        hostedWaiting: 0,
+      };
+      if (firstBatch) options.families = [{ id: "test-server", count: 30, enabled: true }];
+      else options.attempt = 2;
+
+      const answer = await serverRoute(options);
+      expect(answer.route).toBe("hosted");
+      expect(answer.serverJobLimit).toBe(firstBatch ? 0 : undefined);
+    },
+  );
+
+  it.each([
     ["a lively hosted queue", [20, 39], 1_000, 0, 31],
     ["earlier server assignments visible in the queue", [20, 39], 1_000, 25, 16],
     ["a full batch worth moving", [20, 119], 1_000, 0, 45],

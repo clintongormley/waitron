@@ -372,6 +372,22 @@ describe("server health recovery", () => {
       { own: true, history: false },
     ],
     [
+      "a held pool with one job running and no recent start",
+      pickups(1, { started_at: "2026-12-04T23:10:00Z" }),
+      { slots: 0, serverSlots: 12, ...room(1) },
+      true,
+      /SERVER STUCK: runs 12 have.*Controller occupancy: 1 occupied, 0 promised/,
+      { history: true },
+    ],
+    [
+      "a held pool whose free slot recent starts cover",
+      pickups(11),
+      { slots: 0, serverSlots: 12 },
+      false,
+      /Queue check capacity: 11\/12 server slots occupied; observation age \d+ ms; no slots offered to new work\.[\s\S]*queue is moving: 11 server jobs.*runs 12 are still waiting;.*1 of 12 slots free/,
+      { history: true },
+    ],
+    [
       "completed runs that cannot be read",
       pickups(11),
       {},
@@ -383,17 +399,41 @@ describe("server health recovery", () => {
       "an unreadable job inventory",
       pickups(11),
       {},
-      true,
-      /SERVER STUCK: runs 12 have.*Unreadable job inventory for run IDs 16\./,
-      { unreadable: true, history: false },
+      false,
+      /queue is moving: 11 server jobs.*runs 12 are still waiting;.*1 of 12 slots free/,
+      { unreadable: true, history: true },
     ],
     [
       "a short queued workflow list",
       pickups(11),
       {},
+      false,
+      /queue is moving: 11 server jobs.*runs 12 are still waiting;.*1 of 12 slots free[\s\S]*Queued workflow inventory was short/,
+      { short: true, history: true },
+    ],
+    [
+      "one start covering the free slot while the queued list is a row short",
+      pickups(1),
+      {},
+      false,
+      /queue is moving: 1 server jobs.*runs 12 are still waiting;.*1 of 12 slots free/,
+      { short: true, history: true },
+    ],
+    [
+      "an unreadable job inventory and no recent start",
+      pickups(11, { started_at: "2026-12-04T23:10:00Z" }),
+      {},
+      true,
+      /SERVER STUCK: runs 12 have.*Unreadable job inventory for run IDs 16\./,
+      { unreadable: true, history: true },
+    ],
+    [
+      "a short queued workflow list and no recent start",
+      pickups(11, { started_at: "2026-12-04T23:10:00Z" }),
+      {},
       true,
       /SERVER STUCK: runs 12 have/,
-      { short: true, history: false },
+      { short: true, history: true },
     ],
     [
       "a recent start on a job with no runner",
@@ -559,6 +599,97 @@ describe("server health recovery", () => {
       expect(reports.at(-1)).toBe(detail);
     },
   );
+
+  function threeWaitingRuns() {
+    const f = fixture(),
+      calls = [];
+    const ids = [12, 14, 15];
+    const request = f.options.request;
+    f.options.request = (path, options = {}) => {
+      calls.push([path, options]);
+      if (path.includes("/runs?") && !path.includes("/actions/runs?"))
+        return {
+          total_count: path.includes("status=in_progress") ? ids.length : 0,
+          workflow_runs: path.includes("status=in_progress")
+            ? ids.map((id) => ({ ...f.run, id }))
+            : [],
+        };
+      const own = /\/runs\/(1[45])\/attempts\/1\/jobs\?/.exec(path);
+      if (own) {
+        const runId = Number(own[1]);
+        return {
+          total_count: 1,
+          jobs: [
+            {
+              ...f.job,
+              id: runId * 10,
+              run_id: runId,
+              labels: ["self-hosted", `dt-42-${runId}-1-lint-1`],
+            },
+          ],
+        };
+      }
+      return request(path, options);
+    };
+    return { f, calls };
+  }
+  const stuckThree = /SERVER STUCK: runs 12, 14, 15 have jobs waiting/;
+  it.each([
+    [
+      "while every usable slot runs a job",
+      { serverSlots: 12, serverRunning: 12, serverOccupied: 12 },
+      "12/12 server slots occupied; observation age 20000 ms; no slots offered to new work.",
+      "Server runner pool is full. Runs 12, 14, 15 are still waiting.",
+    ],
+    [
+      "while one usable slot runs a job",
+      { serverSlots: 12, serverRunning: 1, serverOccupied: 1 },
+      "1/12 server slots occupied; observation age 20000 ms; no slots offered to new work.",
+      stuckThree,
+    ],
+    [
+      "while one usable slot is only promised",
+      { serverSlots: 12, serverRunning: 1, serverOccupied: 0, serverPromised: 1 },
+      "1/12 server slots occupied; observation age 20000 ms; no slots offered to new work.",
+      stuckThree,
+    ],
+    [
+      "from an older controller while jobs run",
+      { serverRunning: 12, serverOccupied: 12 },
+      "12/0 server slots occupied; observation age 20000 ms.",
+      stuckThree,
+    ],
+    [
+      "from an older controller with nothing running",
+      {},
+      "0/0 server slots occupied; observation age 20000 ms.",
+      stuckThree,
+    ],
+  ])("reads a fresh reading offering no server slots %s", async (_case, fields, line, outcome) => {
+    const { f, calls } = threeWaitingRuns(),
+      reports = [];
+    const capacity = {
+      observedAt: now - 20_000,
+      slots: 0,
+      serverRunning: 0,
+      serverWaiting: 30,
+      serverOccupied: 0,
+      serverPromised: 0,
+      serverOccupancyObservedAt: now - 20_000,
+      ...fields,
+    };
+    const check = health.healthCommand("check", f.options, {
+      report: (line) => reports.push(line),
+      refreshCapacity: async () => ({ read: () => capacity, live: true }),
+    });
+    if (outcome instanceof RegExp) await expect(check).rejects.toThrow(outcome);
+    else {
+      await check;
+      expect(reports).toContain(outcome);
+    }
+    expect(reports).toContain(`Queue check capacity: ${line}`);
+    expect(calls.every(([, options]) => !options.method)).toBe(true);
+  });
 
   it("defers the incident's queue alarm while that run is picking up jobs", async () => {
     const f = fixture(),
@@ -2678,6 +2809,37 @@ describe("scheduled PR planner recovery", () => {
       report: (line) => reports.push(line),
     });
     expect(reports.join("\n")).toMatch(/full.*snapshot/);
+  });
+  it.each([
+    [
+      "skips planner rescue while every usable slot is occupied",
+      { serverSlots: 12, serverRunning: 12 },
+      true,
+    ],
+    [
+      "rescues planners while one usable slot is occupied",
+      { serverSlots: 12, serverRunning: 1 },
+      false,
+    ],
+    ["rescues planners when an older controller shows jobs running", { serverRunning: 12 }, false],
+  ])("%s during a quota hold", async (_case, fields, full) => {
+    const f = planner(),
+      reports = [];
+    f.options.capacity = { observedAt: now, slots: 0, serverWaiting: 0, ...fields };
+    await health.healthCommand("recover-planners", f.options, {
+      report: (line) => reports.push(line),
+    });
+    expect(
+      reports.includes("Planner rescue skipped: server is full in a fresh capacity snapshot."),
+    ).toBe(full);
+    expect(f.calls.filter(([, options]) => options?.method).map(([path]) => path)).toEqual(
+      full
+        ? []
+        : [
+            "/repos/fixture/waitron/actions/runs/12/force-cancel",
+            "/repos/fixture/waitron/actions/runs/12/rerun",
+          ],
+    );
   });
   it.each(["check", "probe"])("keeps malformed recovery markers out of %s", async (command) => {
     const f = fixture(),
