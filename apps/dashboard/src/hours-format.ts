@@ -1,5 +1,6 @@
 import { formatBusinessDate } from "@waitron/dashboard-kit";
 import { calendarDateFormatter } from "@waitron/shared";
+import { formatMonthTitle, formatWeekTitle } from "@waitron/ui";
 import type { ManagerHours, PersonHours } from "@waitron/dashboard-modules";
 import { localTimeOccurrences } from "@waitron/venue-service/hours-occurrences";
 import { MS_PER_DAY, wallClock } from "./date-utils.js";
@@ -20,13 +21,8 @@ export function wholeMonth(period: Period): boolean {
 
 export function periodLabel(period: Period): string {
   return wholeMonth(period)
-    ? calendarDateFormatter(currentLocale(), { month: "long", year: "numeric" }).format(
-        utc(period.start),
-      )
-    : calendarDateFormatter(currentLocale(), { dateStyle: "medium" }).formatRange(
-        utc(period.start),
-        previousDay(period.end),
-      );
+    ? formatMonthTitle(period.start.slice(0, 7), currentLocale())
+    : formatWeekTitle(period.start, dateOf(previousDay(period.end)), currentLocale());
 }
 
 export function periodStep(period: Period, direction: -1 | 1): string {

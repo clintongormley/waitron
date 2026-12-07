@@ -578,6 +578,29 @@ async function stepThrough(m: Awaited<ReturnType<typeof mountManagerHours>>) {
 }
 
 it.each([
+  [
+    "en-GB",
+    ["December 2025", "5 – 11 Jan 2026", "29 Dec 2025 – 11 Jan 2026", "May 2026", "September 2026"],
+  ],
+  [
+    "es-ES",
+    [
+      "Diciembre de 2025",
+      "5–11 ene 2026",
+      "29 dic 2025 – 11 ene 2026",
+      "Mayo de 2026",
+      "Septiembre de 2026",
+    ],
+  ],
+])("titles pay periods as the Rota titles weeks and months in %s", async (language, expected) => {
+  setLocale(language);
+  const m = await mountManagerHours();
+  await record(m.root);
+  const boxes = await stepThrough(m);
+  expect(boxes.map(({ title }) => title)).toEqual(expected);
+});
+
+it.each([
   ["en-GB", 900],
   ["es-ES", 900],
   ["es-ES", 366],
