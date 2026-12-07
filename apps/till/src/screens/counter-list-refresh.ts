@@ -191,7 +191,7 @@ export class CounterListRefresh {
     void this.#retryRefresh(list);
   }
 
-  /** Called by the countdown and by "Try now"; an attempt already in flight is not doubled. */
+  /** Called by the countdown and by "Try again"; an attempt already in flight is not doubled. */
   async #retryRefresh(list: RefreshList): Promise<void> {
     const retry = this.#refreshRetries[list];
     if (retry === undefined || retry.inFlight) return;

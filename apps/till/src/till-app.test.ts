@@ -19158,7 +19158,7 @@ describe("a failed list refresh after a successful write", () => {
     notice(el, list).querySelector<HTMLElement>(".refresh-message")!.textContent!.trim();
   const countdown = (el: TillApp, list: "held") =>
     notice(el, list).querySelector<HTMLElement>(".refresh-countdown")?.textContent?.trim() ?? "";
-  const tryNow = (el: TillApp, list: "held") =>
+  const tryAgain = (el: TillApp, list: "held") =>
     notice(el, list).querySelector<HTMLElement>("wt-button[data-refresh-retry]");
   const alertText = (el: TillApp) =>
     el.shadowRoot!.querySelector('[role="alert"]')?.textContent ?? "";
@@ -19190,7 +19190,7 @@ describe("a failed list refresh after a successful write", () => {
     expect(alertText(el)).not.toContain(t("held.park_error"));
     expect(message(el, "held")).toBe(t("refresh.held_after_park"));
     expect(countdown(el, "held")).toBe(secondsLeft(5));
-    expect(tryNow(el, "held")).not.toBeNull();
+    expect(tryAgain(el, "held")).not.toBeNull();
   });
 
   it("counts down each second, retries after 5 s, then 10 s, then every 30 s", async () => {
@@ -19225,11 +19225,11 @@ describe("a failed list refresh after a successful write", () => {
     expect(counter(el)!.heldOrders).toEqual([heldSummary]);
   });
 
-  it("Try now retries at once, and a failure restarts the countdown at the next step", async () => {
+  it("Try again retries at once, and a failure restarts the countdown at the next step", async () => {
     const { el, listWorkingOrders } = await parkWithFailingRefresh();
     await tick(el, 2000);
 
-    tryNow(el, "held")!.click();
+    tryAgain(el, "held")!.click();
     await settle(el);
 
     expect(listWorkingOrders).toHaveBeenCalledTimes(3);
@@ -19277,17 +19277,17 @@ describe("a failed list refresh after a successful write", () => {
     expect(el.shadowRoot!.querySelector("[data-refresh-retry]")).toBeNull();
   });
 
-  it("while a retry is running it says so, and Try now does not start a second one", async () => {
+  it("while a retry is running it says so, and Try again does not start a second one", async () => {
     const { el, listWorkingOrders } = await parkWithFailingRefresh();
     let fail: (error: unknown) => void = () => undefined;
     listWorkingOrders.mockImplementationOnce(
       () => new Promise((_resolve, reject) => (fail = reject)),
     );
 
-    tryNow(el, "held")!.click();
+    tryAgain(el, "held")!.click();
     await settle(el);
     expect(countdown(el, "held")).toBe(t("refresh.retrying"));
-    tryNow(el, "held")!.click();
+    tryAgain(el, "held")!.click();
     await settle(el);
     expect(listWorkingOrders).toHaveBeenCalledTimes(3);
 
@@ -19302,7 +19302,7 @@ describe("a failed list refresh after a successful write", () => {
     listWorkingOrders.mockImplementationOnce(
       () => new Promise((_resolve, reject) => (fail = reject)),
     );
-    tryNow(el, "held")!.click();
+    tryAgain(el, "held")!.click();
     await settle(el);
 
     emit(counter(el)!, "logout");
@@ -19401,7 +19401,7 @@ describe("a failed list refresh after a successful write", () => {
           reject = no;
         }),
     );
-    tryNow(el, "held")!.click();
+    tryAgain(el, "held")!.click();
     await settle(el);
     emit(counter(el)!, "logout");
     await settle(el);
@@ -19453,15 +19453,15 @@ describe("a failed list refresh after a successful write", () => {
     emit(c, "park-order", { label: "Table 5" });
     await settle(el);
     listWorkingOrders.mockResolvedValueOnce([heldSummary]);
-    tryNow(el, "held")!.click();
+    tryAgain(el, "held")!.click();
     await settle(el);
-    expect(tryNow(el, "held")).toBeNull();
+    expect(tryAgain(el, "held")).toBeNull();
 
     fail(new TypeError("Failed to fetch"));
     await tick(el, 60_000);
 
     expect(message(el, "held")).toBe("");
-    expect(tryNow(el, "held")).toBeNull();
+    expect(tryAgain(el, "held")).toBeNull();
     expect(counter(el)!.heldOrders).toEqual([heldSummary]);
     expect(listWorkingOrders).toHaveBeenCalledTimes(4);
   });
@@ -19470,7 +19470,7 @@ describe("a failed list refresh after a successful write", () => {
     const { el, c, listWorkingOrders } = await parkWithFailingRefresh();
     let resolve: (rows: HeldOrderSummary[]) => void = () => undefined;
     listWorkingOrders.mockImplementationOnce(() => new Promise((yes) => (resolve = yes)));
-    tryNow(el, "held")!.click();
+    tryAgain(el, "held")!.click();
     await settle(el);
     expect(countdown(el, "held")).toBe(t("refresh.retrying"));
 
@@ -19555,7 +19555,7 @@ describe("a failed list refresh after a successful write", () => {
 
       let resolve: (rows: HeldOrderSummary[]) => void = () => undefined;
       listWorkingOrders.mockImplementationOnce(() => new Promise((yes) => (resolve = yes)));
-      tryNow(el, "held")!.click();
+      tryAgain(el, "held")!.click();
       await settle(el);
       emit(c, "discard-order", { id: "wo-1" });
       await settle(el);
@@ -19699,7 +19699,7 @@ describe("a failed list refresh after a successful write", () => {
               });
               await tick(el, 150_000);
               expect(message(el, "held")).toBe(t("refresh.held_after_park"));
-              tryNow(el, "held")!.click();
+              tryAgain(el, "held")!.click();
               await settle(el);
               expect(countdown(el, "held")).toBe(t("refresh.retrying"));
               await page.screenshot({
@@ -19739,14 +19739,14 @@ describe("a failed list refresh after a successful write", () => {
       expect(counter(el)!.busy).toBe(false);
     });
 
-    it.each(["automatic", "Try now"])(
+    it.each(["automatic", "Try again"])(
       "A318: a never-answering %s retry returns to the countdown at 150 seconds",
       async (trigger) => {
         const { el, listWorkingOrders } = await parkWithFailingRefresh();
         listWorkingOrders.mockImplementation(unanswered);
         if (trigger === "automatic") await tick(el, 5000);
         else {
-          tryNow(el, "held")!.click();
+          tryAgain(el, "held")!.click();
           await settle(el);
         }
         expect(countdown(el, "held")).toBe(t("refresh.retrying"));

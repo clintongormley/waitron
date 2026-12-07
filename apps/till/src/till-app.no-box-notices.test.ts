@@ -173,10 +173,10 @@ describe("the Counter while no box answers", () => {
     expect(words).not.toContain(t("refresh.waiting"));
     expect(words).not.toContain(UNREACHABLE);
     expect(el.shadowRoot!.querySelectorAll("[data-refresh-notice][data-active]")).toHaveLength(1);
-    const tryNow = deepButtons(el.shadowRoot!).filter(
+    const tryAgainButtons = deepButtons(el.shadowRoot!).filter(
       (button) => button.textContent!.trim() === t("server.try_again"),
     );
-    expect(tryNow).toHaveLength(1);
+    expect(tryAgainButtons).toHaveLength(1);
   });
 });
 

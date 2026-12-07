@@ -38,7 +38,7 @@ function active(host: HTMLElement): HTMLElement[] {
 }
 
 describe("the Counter's list refresh notices", () => {
-  it("says in one notice that both lists could not refresh, with one Try now that retries both", async () => {
+  it("says in one notice that both lists could not refresh, with one Try again that retries both", async () => {
     const listWorkingOrders = failing();
     const listCounterWaiting = failing();
     const { refresh, host } = refresher({ listWorkingOrders, listCounterWaiting });
