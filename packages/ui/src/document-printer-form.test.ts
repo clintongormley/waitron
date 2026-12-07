@@ -1217,7 +1217,8 @@ describe("what a new load or a changed sale context resets", () => {
 
 describe("a device's saved Invoice choice", () => {
   const context = { surface: "till", deviceId, profileId } as const;
-  const sale = (id: string) => offers({ context, saleId: id, chosenPrinterId: a, invoiceRevision: 0 });
+  const sale = (id: string) =>
+    offers({ context, saleId: id, chosenPrinterId: a, invoiceRevision: 0 });
   const saveResult = (saveId: string, resolvedId = b): InvoiceSaveResult => ({
     origin,
     saveId,
@@ -1244,13 +1245,11 @@ describe("a device's saved Invoice choice", () => {
   });
   it("a failed check holds the choice as unknown unless a save already confirmed it", async () => {
     const { model } = await form("invoice");
-    const offline: InvoiceChoiceApi = {
-      ...seat({
-        inventory: async () => {
-          throw new Error("offline");
-        },
-      }),
-    };
+    const offline = seat({
+      inventory: async () => {
+        throw new Error("offline");
+      },
+    });
     let during = "";
     const saves: InvoiceChoiceApi = {
       ...seat(),
@@ -1258,6 +1257,7 @@ describe("a device's saved Invoice choice", () => {
         during = model.state;
         return { state: "accepted", result: saveResult(save.saveId) };
       },
+      accept: async () => ({ state: "prepared" }),
     };
     model.open(sale(saleId), null);
     await model.recover(seat());
@@ -1290,6 +1290,7 @@ describe("a device's saved Invoice choice", () => {
         state: "accepted",
         result: saveResult(save.saveId, crypto.randomUUID()),
       }),
+      accept: async () => ({ state: "prepared" }),
     });
     expect(model.printerId).toBeNull();
     expect(model.canPrint).toBe(false);
@@ -1432,5 +1433,88 @@ describe("a device's saved Invoice choice", () => {
     await model.saveInvoice(a, api);
     expect(model.state).toBe("unknown");
     expect(prepares).toBe(1);
+  });
+});
+
+describe("print answers", () => {
+  it("a refused print returns to ready with its reason, and a lost answer after reopening changes nothing", async () => {
+    const { model } = await form();
+    let fail!: (error: Error) => void;
+    model.open(offers(), a);
+    await model.recover(seat());
+    await model.submit(
+      seat({ prepare: async () => ({ state: "refused", code: "printer.unavailable" }) }),
+    );
+    expect(model.state).toBe("ready");
+    expect(model.refusal).toBe("printer.unavailable");
+    expect(model.canPrint).toBe(true);
+    const sending = model.submit(
+      seat({ prepare: () => new Promise((_resolve, reject) => (fail = reject)) }),
+    );
+    await vi.waitFor(() => expect(fail).toBeTypeOf("function"));
+    model.open(offers({ saleId: b }), a);
+    fail(new Error("lost response"));
+    await sending;
+    expect(model.state).toBe("ready");
+  });
+  it("an accepted dashboard Invoice stays accepted when recovery runs again", async () => {
+    const { model } = await form("invoice");
+    const api = seat({
+      accept: async (operation) => ({
+        state: "accepted",
+        result: result(operation.key, { document: "invoice" }),
+      }),
+    });
+    model.open(offers(), a);
+    await model.recover(api);
+    await model.submit(api);
+    await model.recover(api);
+    expect(model.state).toBe("accepted");
+  });
+  it("recovery acknowledges a found acceptance, not after reopening, and holds for another tab's undecided print", async () => {
+    const { model } = await form();
+    const acknowledged: string[] = [];
+    const late = deferred<Awaited<ReturnType<DocumentDeliveryApi["inventory"]>>>();
+    const found = (key: string, subjectId = saleId, accepted = true) => ({
+      operation: { origin, key },
+      subjectId,
+      fingerprint: "a".repeat(64),
+      outcome: accepted
+        ? { state: "accepted" as const, result: result(key) }
+        : { state: "prepared" as const },
+    });
+    const acknowledge = async (operation: { key: string }) => {
+      acknowledged.push(operation.key);
+    };
+    const first = crypto.randomUUID();
+    model.open(offers(), a);
+    await model.recover(seat({ inventory: async () => [found(first)], acknowledge }));
+    expect(model.state).toBe("accepted");
+    expect(acknowledged).toEqual([first]);
+    const recovering = model.recover(seat({ inventory: () => late.promise, acknowledge }));
+    model.open(offers({ saleId: b }), a);
+    late.resolve([found(crypto.randomUUID())]);
+    await recovering;
+    expect(model.state).toBe("ready");
+    expect(acknowledged).toEqual([first]);
+    await model.recover(
+      seat({
+        inventory: async () => [found(crypto.randomUUID(), b, false)],
+        recover: async () => ({ state: "prepared" }),
+      }),
+    );
+    expect(model.state).toBe("unknown");
+    expect(model.canPrint).toBe(false);
+  });
+  it("a dashboard print signed in on a device leaves the dashboard's remembered printer alone", async () => {
+    const { model, recovery } = await form();
+    model.open(
+      offers({ context: { surface: "dashboard", deviceId, profileId }, chosenPrinterId: a }),
+      null,
+    );
+    await model.recover(seat());
+    await model.submit(seat());
+    expect(model.state).toBe("accepted");
+    expect(await recovery.readPreference("receipt")).toBeNull();
   });
 });
